@@ -14,6 +14,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.87.0 — 2026-11-29
+
 - **ASIO: an entry can keep the device at one sample rate and convert the
   application's.** A player that follows each file's rate used to switch the
   device between 44.1 and 48 kHz, and a configuration built on 48 kHz
