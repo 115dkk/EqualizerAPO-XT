@@ -138,9 +138,8 @@ namespace eapo::asio
 		bool fillFormat(long bufferSize);
 		void setError(const char* message) noexcept;
 
-		bool holdDeviceRate();
-		ASIOError applyDeviceRate();
-		long deviceBufferSize(long applicationFrames);
+		bool resamplingDeviceRate(ASIOSampleRate& rate);
+		long deviceBufferSize(long applicationFrames, double deviceRate);
 		void prepareBridge();
 		void switchBridge(long index, ASIOBool direct, const ASIOTime* time) noexcept;
 		double** processBridge(Direction direction) noexcept;
@@ -176,8 +175,9 @@ namespace eapo::asio
 		long outputCount_ = 0;
 		long applicationFrames_ = 0;
 		long deviceFrames_ = 0;
-		bool rateChecked_ = false;
-		std::atomic<bool> rateHeld_{false};
+		bool rateUnavailableLogged_ = false;
+		// Fixed for the prepared stream so notifications need no driver query or logging.
+		std::atomic<bool> streamResampling_{false};
 		double chosenRate_ = 0.0;
 		double applicationRate_ = 0.0;
 		std::unique_ptr<RateBridge> bridge_;
@@ -193,10 +193,10 @@ namespace eapo::asio
 		static_assert(std::atomic<uint64_t>::is_always_lock_free, "ASIO positions must be lock-free on every target");
 		std::atomic<uint64_t> applicationCalls_{0};
 		// The device position at which this run's first device period began.
-		// asio.h has the position return to zero at start(), but the WASAPI
-		// exclusive target (and drivers like it) carry it on across stop/start,
-		// so the origin is taken from the device's own clock at the first valid
-		// reading of each run, less the periods that have passed by then.
+		// asio.h has the position return to zero at start(), but some drivers
+		// carry it on across stop/start, so the origin is taken from the device's
+		// own clock at the first valid reading of each run, less the periods
+		// that have passed by then.
 		std::atomic<uint64_t> deviceOrigin_{0};
 		std::atomic<bool> deviceOriginKnown_{false};
 		uint64_t devicePeriods_ = 0;   // buffer-switch thread only

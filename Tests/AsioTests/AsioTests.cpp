@@ -12,8 +12,10 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <bit>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <exception>
@@ -903,6 +905,56 @@ namespace
 			harness.expect(host.latencyChanges() >= 1, "the host is told that rebridge changed latency");
 			host.disposeBuffers();
 		}
+	}
+
+	// The position the first buffer switch of a run reports, read from the
+	// ASIOTime the endpoint target hands the host.
+	struct FirstSwitchPosition
+	{
+		std::atomic<unsigned> switches{0};
+		std::atomic<uint64_t> position{UINT64_MAX};
+	};
+	FirstSwitchPosition firstSwitchPosition;
+
+	void recordFirstSwitchPosition(asiotest::HostStub& host, long)
+	{
+		if (firstSwitchPosition.switches.fetch_add(1, std::memory_order_acq_rel) == 0)
+		{
+			const ASIOSamples& samples = host.lastTimeInfo().timeInfo.samplePosition;
+			firstSwitchPosition.position.store((static_cast<uint64_t>(samples.hi) << 32) | samples.lo,
+				std::memory_order_release);
+		}
+	}
+
+	// asio.h has the sample position return to zero at start(). The endpoint
+	// target used to reset it only in createBuffers, so a run after a stop
+	// began where the previous one had ended.
+	TEST_CASE(AsioTests, testWasapiEndpointRestartResetsSamplePosition)
+	{
+		auto endpoint = std::make_unique<asiotest::FakeEndpointClient>(5);
+		eapo::asio::WasapiExclusiveTarget target(fakeRenderSetup(std::move(endpoint), 256), {});
+		asiotest::HostStub::Options hostOptions;
+		hostOptions.sampleType = ASIOSTFloat32LSB;
+		hostOptions.outputSeed = 0;
+		asiotest::HostStub host(hostOptions);
+		host.openChannels(0, 2);
+		host.onSwitch = &recordFirstSwitchPosition;
+		harness.requireEqual(target.init(nullptr), ASIOTrue, "the restart endpoint initializes");
+		harness.requireEqual(host.createBuffers(&target, 256), ASE_OK, "its stream buffers open");
+		for (unsigned run = 0; run < 2; run++)
+		{
+			firstSwitchPosition.switches.store(0, std::memory_order_release);
+			firstSwitchPosition.position.store(UINT64_MAX, std::memory_order_release);
+			harness.requireEqual(target.start(), ASE_OK, "the stream starts");
+			const bool switched = waitUntil([] {
+				return firstSwitchPosition.switches.load(std::memory_order_acquire) >= 4;
+			}, 5000);
+			target.stop();
+			harness.expect(switched, "the run reaches four buffer switches before the deadline");
+			harness.expectEqual(firstSwitchPosition.position.load(std::memory_order_acquire), uint64_t(0),
+				run == 0 ? "the first run starts at sample position 0" : "a run after a stop starts at sample position 0 again");
+		}
+		host.disposeBuffers();
 	}
 
 	TEST_CASE(AsioTests, testWasapiEndpointClientDeviceLost)
@@ -1933,7 +1985,7 @@ namespace
 		record.targetName = L"Some USB ASIO";
 		record.options.processInput = false;
 		record.options.float64Samples = true;
-		record.options.deviceSampleRate = 96000;
+		record.options.allowResampling = true;
 		record.options.mode = Mode::Sync;
 		record.options.deadlineUs = 333;
 		record.options.readyTimeoutMs = 4444;
@@ -1960,7 +2012,7 @@ namespace
 		harness.expectFalse(back.options.processInput, "ProcessInput round-trips");
 		harness.expectTrue(back.options.processOutput, "ProcessOutput round-trips");
 		harness.expectTrue(back.options.float64Samples, "Float64Samples round-trips");
-		harness.expectEqual(back.options.deviceSampleRate, 96000.0, "DeviceSampleRate round-trips");
+		harness.expectTrue(back.options.allowResampling, "AllowResampling round-trips");
 		harness.expect(back.options.mode == Mode::Sync, "Mode round-trips");
 		harness.expectEqual(back.options.deadlineUs, 333u, "DeadlineUs round-trips");
 		harness.expectEqual(back.options.readyTimeoutMs, 4444u, "ReadyTimeoutMs round-trips");
@@ -1982,16 +2034,16 @@ namespace
 		harness.expectFalse(sparse.autoStart, "a record without AutoStart does not start the host at boot");
 		harness.expectFalse(sparse.register32, "a record without Register32 serves 64-bit hosts only");
 		harness.expectFalse(sparse.options.float64Samples, "a record without Float64Samples uses the target type");
-		harness.expectEqual(sparse.options.deviceSampleRate, 0.0, "a missing DeviceSampleRate is off");
+		harness.expectFalse(sparse.options.allowResampling, "a record without AllowResampling does not resample");
 
 		eapo::asio::EntryOptions entryOptions = eapo::asio::WrapperRecords::entryOptions(back);
 		harness.expectTrue(entryOptions.float64Samples, "entryOptions carries Float64Samples from the record");
-		harness.expectEqual(entryOptions.deviceSampleRate, 96000u, "entry options copy the device rate");
-		entryOptions.deviceSampleRate = 48000;
+		harness.expectTrue(entryOptions.allowResampling, "entry options copy AllowResampling");
+		entryOptions.allowResampling = false;
 		entryOptions.float64Samples = false;
 		eapo::asio::WrapperRecords::setEntryOptions(back, entryOptions);
 		harness.expectFalse(back.options.float64Samples, "setEntryOptions carries Float64Samples to the record");
-		harness.expectEqual(back.options.deviceSampleRate, 48000.0, "entry options write the device rate");
+		harness.expectFalse(back.options.allowResampling, "entry options write AllowResampling");
 
 		eapo::asio::WrapperRecords::remove(registry, record.wrapperClsid);
 		harness.expectFalse(registry.keyExists(key), "remove deletes the record");

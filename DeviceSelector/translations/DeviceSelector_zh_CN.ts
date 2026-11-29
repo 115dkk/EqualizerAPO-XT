@@ -56,19 +56,19 @@ It is optional because while it converts it uses CPU and a little latency, and t
     <message>
         <location line="-35"/>
         <location line="+17"/>
-        <location line="+349"/>
+        <location line="+353"/>
         <location line="+13"/>
         <source>Error while accessing the registry</source>
         <translation>访问注册表时出错</translation>
     </message>
     <message>
-        <location line="-367"/>
-        <location line="+487"/>
+        <location line="-371"/>
+        <location line="+491"/>
         <source>Info</source>
         <translation>信息</translation>
     </message>
     <message>
-        <location line="-487"/>
+        <location line="-491"/>
         <source>A registry value that is required for the operation of Equalizer APO was not set correctly. This might have been caused by a driver installation or uninstallation. The value has been corrected. A reboot may be required so that the changes can take effect.</source>
         <translation>未正确设置 Equalizer APO 操作所需的注册表值。这可能是由驱动程序安装或卸载引起的。该值已更正。可能需要重新启动才能使更改生效。</translation>
     </message>
@@ -95,7 +95,7 @@ It is optional because while it converts it uses CPU and a little latency, and t
         <translation type="vanished">详情请查看 %1。</translation>
     </message>
     <message>
-        <location line="+788"/>
+        <location line="+794"/>
         <source>APO will be uninstalled</source>
         <translation>APO 将被卸载</translation>
     </message>
@@ -145,7 +145,7 @@ It is optional because while it converts it uses CPU and a little latency, and t
         <translation>未连接</translation>
     </message>
     <message>
-        <location line="-419"/>
+        <location line="-421"/>
         <source>Upgrades available</source>
         <translation>更新可用</translation>
     </message>
@@ -165,13 +165,13 @@ It is optional because while it converts it uses CPU and a little latency, and t
         <translation>要应用更改，应重新启动 Windows。立即重新启动？</translation>
     </message>
     <message>
-        <location line="+360"/>
+        <location line="+362"/>
         <source>APO will be installed</source>
         <translation>将安装 APO</translation>
     </message>
     <message>
-        <location line="-784"/>
-        <location line="+602"/>
+        <location line="-790"/>
+        <location line="+606"/>
         <source>Cancel</source>
         <translation>取消</translation>
     </message>
@@ -211,7 +211,7 @@ It is optional because while it converts it uses CPU and a little latency, and t
         <translation type="vanished">状态</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="-415"/>
+        <location filename="../DeviceSelector.cpp" line="-419"/>
         <source>Troubleshooting options (only use in case of problems)</source>
         <translation>故障排除选项（仅在出现问题时使用）</translation>
     </message>
@@ -353,6 +353,16 @@ CAUTION: Some sound card drivers can produce unwanted sounds when this is enable
         <translation>使用 64 位浮点采样数据</translation>
     </message>
     <message>
+        <location line="+27"/>
+        <source>Keeps the device at the sample rate it is set to (in the driver&apos;s control panel, or Windows&apos; default format for an endpoint) and converts the application&apos;s audio when it plays at another rate. One configuration then serves every source rate, convolution included. Conversion adds about 2.4 ms in each direction, and on input one more buffer. At the device&apos;s own rate nothing is converted.</source>
+        <translation>保持设备当前设置的采样率（在驱动程序控制面板中设置，或在 Windows 中为端点设置默认格式），并在应用程序以其他采样率播放时转换其音频。这样，一套配置就适用于所有音源采样率，包括卷积处理。转换会在输入和输出方向各增加约 2.4 ms 的延迟，输入还会额外增加一个缓冲区的延迟。采样率与设备相同时不进行转换。</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Allow resampling</source>
+        <translation>允许重采样</translation>
+    </message>
+    <message>
         <location line="+68"/>
         <source>Copy Device command to clipboard</source>
         <translation>复制设备命令到剪贴板</translation>
@@ -363,7 +373,7 @@ CAUTION: Some sound card drivers can produce unwanted sounds when this is enable
         <translation>请选择要安装 Equalizer APO 的设备：</translation>
     </message>
     <message>
-        <location line="-366"/>
+        <location line="-396"/>
         <source>Please select exactly one activated device by clicking on its name</source>
         <translation>请点击名称选择一个已激活的设备</translation>
     </message>
@@ -1024,7 +1034,7 @@ CAUTION: Some sound card drivers can produce unwanted sounds when this is enable
 <context>
     <name>TitleBar</name>
     <message>
-        <location filename="../../Editor/widgets/TitleBar.cpp" line="+119"/>
+        <location filename="../../Editor/widgets/TitleBar.cpp" line="+120"/>
         <source>Restore</source>
         <translation>还原</translation>
     </message>

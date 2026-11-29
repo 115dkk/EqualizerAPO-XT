@@ -185,8 +185,6 @@ ASIOError FakeAsioDriver::getBufferSize(long* minSize, long* maxSize, long* pref
 
 ASIOError FakeAsioDriver::canSampleRate(ASIOSampleRate sampleRate)
 {
-	if (config_.refusedRate != 0.0 && sampleRate == config_.refusedRate)
-		return ASE_NoClock;
 	return sampleRate == 44100.0 || sampleRate == 48000.0 || sampleRate == 96000.0 || sampleRate == config_.sampleRate
 		? ASE_OK : ASE_NoClock;
 }
@@ -195,12 +193,15 @@ ASIOError FakeAsioDriver::getSampleRate(ASIOSampleRate* sampleRate)
 {
 	if (sampleRate == nullptr)
 		return ASE_InvalidParameter;
+	if (config_.failGetSampleRate == 1 || (config_.failGetSampleRate == 2 && !buffersCreated_))
+		return ASE_NoClock;
 	*sampleRate = sampleRate_;
 	return ASE_OK;
 }
 
 ASIOError FakeAsioDriver::setSampleRate(ASIOSampleRate sampleRate)
 {
+	counters_.setSampleRateCalls++;
 	if (canSampleRate(sampleRate) != ASE_OK)
 		return ASE_NoClock;
 	if (sampleRate != sampleRate_)
