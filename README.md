@@ -73,7 +73,7 @@ Current work areas:
    progress: an entry can hold the device at one sample rate and convert the
    application's, so 44.1 kHz files play through a configuration built for
    48 kHz ([#556](https://github.com/115dkk/EqualizerAPO-XT/pull/556)), now
-   with its choice in the Device Selector ([#557](https://github.com/115dkk/EqualizerAPO-XT/pull/557)). Remaining: runs under more DAWs, the x64 entry for x64
+   an on/off option, Allow resampling, in the Device Selector ([#557](https://github.com/115dkk/EqualizerAPO-XT/pull/557)). Remaining: runs under more DAWs, the x64 entry for x64
    DAWs on ARM64 machines, the 64-bit float option under an application that
    outputs 64-bit float, and the held sample rate on a real device.
 8. Recording devices ([#321](https://github.com/115dkk/EqualizerAPO-XT/pull/321)) -

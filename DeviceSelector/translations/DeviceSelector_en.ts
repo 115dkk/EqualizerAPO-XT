@@ -4,7 +4,7 @@
 <context>
     <name>DeviceSelector</name>
     <message>
-        <location filename="../DeviceSelector.cpp" line="+215"/>
+        <location filename="../DeviceSelector.cpp" line="+196"/>
         <source>Multi-core convolution processing</source>
         <translation>Multi-core convolution processing</translation>
     </message>
@@ -56,19 +56,19 @@ It is optional because while it converts it uses CPU and a little latency, and t
     <message>
         <location line="-35"/>
         <location line="+17"/>
-        <location line="+356"/>
+        <location line="+353"/>
         <location line="+13"/>
         <source>Error while accessing the registry</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="-374"/>
-        <location line="+494"/>
+        <location line="-371"/>
+        <location line="+491"/>
         <source>Info</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="-494"/>
+        <location line="-491"/>
         <source>A registry value that is required for the operation of Equalizer APO was not set correctly. This might have been caused by a driver installation or uninstallation. The value has been corrected. A reboot may be required so that the changes can take effect.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -84,7 +84,7 @@ It is optional because while it converts it uses CPU and a little latency, and t
     </message>
     <message>
         <location line="+1"/>
-        <location line="+609"/>
+        <location line="+606"/>
         <source>Cancel</source>
         <translation type="unfinished"></translation>
     </message>
@@ -131,7 +131,7 @@ It is optional because while it converts it uses CPU and a little latency, and t
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+180"/>
+        <location line="+179"/>
         <source>APO will be installed</source>
         <translation type="unfinished"></translation>
     </message>
@@ -309,52 +309,6 @@ CAUTION: Some sound card drivers can produce unwanted sounds when this is enable
         <translation>Up to three quarters of the buffer</translation>
     </message>
     <message>
-        <location line="+24"/>
-        <location line="+10"/>
-        <source>Keeps the device at this sample rate whatever rate the application plays at, and converts between the two. One configuration then serves every source rate, convolution included. Conversion adds about 2.4 ms in each direction, and on input one more buffer. If the device refuses the rate, it follows the application as before.</source>
-        <translation>Keeps the device at this sample rate whatever rate the application plays at, and converts between the two. One configuration then serves every source rate, convolution included. Conversion adds about 2.4 ms in each direction, and on input one more buffer. If the device refuses the rate, it follows the application as before.</translation>
-    </message>
-    <message>
-        <location line="-7"/>
-        <source>Device sample rate:</source>
-        <translation>Device sample rate:</translation>
-    </message>
-    <message>
-        <location line="+11"/>
-        <source>Follow the application</source>
-        <translation>Follow the application</translation>
-    </message>
-    <message>
-        <location line="+5"/>
-        <source>44.1 kHz</source>
-        <translation>44.1 kHz</translation>
-    </message>
-    <message>
-        <location line="+5"/>
-        <source>48 kHz</source>
-        <translation>48 kHz</translation>
-    </message>
-    <message>
-        <location line="+5"/>
-        <source>88.2 kHz</source>
-        <translation>88.2 kHz</translation>
-    </message>
-    <message>
-        <location line="+5"/>
-        <source>96 kHz</source>
-        <translation>96 kHz</translation>
-    </message>
-    <message>
-        <location line="+5"/>
-        <source>176.4 kHz</source>
-        <translation>176.4 kHz</translation>
-    </message>
-    <message>
-        <location line="+5"/>
-        <source>192 kHz</source>
-        <translation>192 kHz</translation>
-    </message>
-    <message>
         <location line="+28"/>
         <source>Unchecked, the first application that opens the driver starts the host, and it leaves a minute after the last one closes it.</source>
         <translation>Unchecked, the first application that opens the driver starts the host, and it leaves a minute after the last one closes it.</translation>
@@ -385,6 +339,16 @@ CAUTION: Some sound card drivers can produce unwanted sounds when this is enable
         <translation>Use 64-bit float samples</translation>
     </message>
     <message>
+        <location line="+23"/>
+        <source>Keeps the device at the sample rate it is set to (in the driver&apos;s control panel, or Windows&apos; default format for an endpoint) and converts the application&apos;s audio when it plays at another rate. One configuration then serves every source rate, convolution included. Conversion adds about 2.4 ms in each direction, and on input one more buffer. At the device&apos;s own rate nothing is converted.</source>
+        <translation>Keeps the device at the sample rate it is set to (in the driver&apos;s control panel, or Windows&apos; default format for an endpoint) and converts the application&apos;s audio when it plays at another rate. One configuration then serves every source rate, convolution included. Conversion adds about 2.4 ms in each direction, and on input one more buffer. At the device&apos;s own rate nothing is converted.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Allow resampling</source>
+        <translation>Allow resampling</translation>
+    </message>
+    <message>
         <location line="+61"/>
         <source>Please select the devices for which Equalizer APO is to be installed:</source>
         <translation type="unfinished"></translation>
@@ -395,7 +359,7 @@ CAUTION: Some sound card drivers can produce unwanted sounds when this is enable
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="-820"/>
+        <location filename="../DeviceSelector.cpp" line="-816"/>
         <source>Troubleshooting options (only use in case of problems)</source>
         <translation type="unfinished"></translation>
     </message>

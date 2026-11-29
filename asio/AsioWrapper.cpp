@@ -11,7 +11,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
 #include <cstring>
 #include <exception>
 #include <limits>
@@ -183,20 +182,22 @@ namespace eapo::asio
 
 	ASIOError AsioWrapper::canSampleRate(ASIOSampleRate sampleRate)
 	{
-		if (holdDeviceRate())
-			return sampleRate == options_.deviceSampleRate
-				|| (RateConverter::supports(sampleRate, options_.deviceSampleRate) && RateConverter::supports(options_.deviceSampleRate, sampleRate))
+		ASIOSampleRate deviceRate = 0.0;
+		if (resamplingDeviceRate(deviceRate))
+			return sampleRate == deviceRate
+				|| (RateConverter::supports(sampleRate, deviceRate) && RateConverter::supports(deviceRate, sampleRate))
 				? ASE_OK : ASE_NoClock;
 		return target_->canSampleRate(sampleRate);
 	}
 
 	ASIOError AsioWrapper::getSampleRate(ASIOSampleRate* sampleRate)
 	{
-		if (holdDeviceRate() && (chosenRate_ != 0.0 || state() >= State::Prepared))
+		ASIOSampleRate deviceRate = 0.0;
+		if (resamplingDeviceRate(deviceRate))
 		{
 			if (sampleRate == nullptr)
 				return ASE_InvalidParameter;
-			*sampleRate = state() >= State::Prepared ? applicationRate_ : chosenRate_;
+			*sampleRate = state() >= State::Prepared ? applicationRate_ : (chosenRate_ != 0.0 ? chosenRate_ : deviceRate);
 			return ASE_OK;
 		}
 		return target_->getSampleRate(sampleRate);
@@ -206,17 +207,16 @@ namespace eapo::asio
 	{
 		// The target answers with sampleRateDidChange, which is where a live
 		// stream is marked stale and the DAW is asked to reset.
-		// With a held device clock, the application changes independently, so
+		// With resampling allowed, the application changes independently, so
 		// its notification and reset originate here instead.
-		if (holdDeviceRate())
+		ASIOSampleRate deviceRate = 0.0;
+		if (resamplingDeviceRate(deviceRate))
 		{
-			if (canSampleRate(sampleRate) != ASE_OK)
+			if (sampleRate != deviceRate
+				&& !(RateConverter::supports(sampleRate, deviceRate) && RateConverter::supports(deviceRate, sampleRate)))
 				return ASE_NoClock;
-			const bool changed = chosenRate_ != sampleRate;
+			const bool changed = (chosenRate_ != 0.0 ? chosenRate_ : applicationRate_) != sampleRate;
 			chosenRate_ = sampleRate;
-			const ASIOError error = applyDeviceRate();
-			if (error != ASE_OK)
-				return error;
 			if (changed && state() >= State::Prepared)
 			{
 				formatStale_.store(true, std::memory_order_release);
@@ -280,38 +280,21 @@ namespace eapo::asio
 		return target_->future(selector, opt);
 	}
 
-	bool AsioWrapper::holdDeviceRate()
+	bool AsioWrapper::resamplingDeviceRate(ASIOSampleRate& rate)
 	{
-		if (!rateChecked_)
+		if (!options_.allowResampling)
+			return false;
+		if (target_->getSampleRate(&rate) == ASE_OK && rate > 0.0)
+			return true;
+		if (!rateUnavailableLogged_)
 		{
-			rateChecked_ = true;
-			if (options_.deviceSampleRate != 0.0)
-			{
-				const bool held = target_->canSampleRate(options_.deviceSampleRate) == ASE_OK;
-				rateHeld_.store(held, std::memory_order_release);
-				if (!held)
-					LogFStatic(L"ASIO wrapper: the target refuses device rate %.0f Hz; following the application's rate", options_.deviceSampleRate);
-			}
+			rateUnavailableLogged_ = true;
+			LogFStatic(L"ASIO wrapper: the target did not report a sample rate; following the application's rate");
 		}
-		return rateHeld_.load(std::memory_order_acquire);
+		return false;
 	}
 
-	ASIOError AsioWrapper::applyDeviceRate()
-	{
-		ASIOSampleRate current = 0.0;
-		ASIOError error = target_->getSampleRate(&current);
-		if (error == ASE_OK && current != options_.deviceSampleRate)
-			error = target_->setSampleRate(options_.deviceSampleRate);
-		if (error != ASE_OK)
-		{
-			char message[errorMessageBytes] = {};
-			std::snprintf(message, sizeof(message), "Could not set the device to %.0f Hz", options_.deviceSampleRate);
-			setError(message);
-		}
-		return error;
-	}
-
-	long AsioWrapper::deviceBufferSize(long applicationFrames)
+	long AsioWrapper::deviceBufferSize(long applicationFrames, double deviceRate)
 	{
 		long minimum = 0, maximum = 0, preferred = 0, granularity = 0;
 		if (target_->getBufferSize(&minimum, &maximum, &preferred, &granularity) != ASE_OK
@@ -319,7 +302,7 @@ namespace eapo::asio
 			return applicationFrames;
 		if (granularity == 0)
 			return preferred > 0 ? preferred : applicationFrames;
-		const double wanted = applicationFrames * options_.deviceSampleRate / applicationRate_;
+		const double wanted = applicationFrames * deviceRate / applicationRate_;
 		long selected = minimum;
 		double best = (std::numeric_limits<double>::infinity)();
 		auto consider = [&](int64_t candidate) {
@@ -722,22 +705,18 @@ namespace eapo::asio
 
 		applicationFrames_ = bufferSize;
 		deviceFrames_ = bufferSize;
-		if (holdDeviceRate())
+		ASIOSampleRate deviceRate = 0.0;
+		const bool resampling = resamplingDeviceRate(deviceRate);
+		streamResampling_.store(resampling, std::memory_order_release);
+		if (resampling)
 		{
-			if (chosenRate_ == 0.0)
+			applicationRate_ = chosenRate_ != 0.0 ? chosenRate_ : deviceRate;
+			if (applicationRate_ != deviceRate)
 			{
-				const ASIOError rateError = target_->getSampleRate(&chosenRate_);
-				if (rateError != ASE_OK)
-					return rateError;
+				if (!(RateConverter::supports(applicationRate_, deviceRate) && RateConverter::supports(deviceRate, applicationRate_)))
+					return ASE_NoClock;
+				deviceFrames_ = deviceBufferSize(bufferSize, deviceRate);
 			}
-			if (canSampleRate(chosenRate_) != ASE_OK)
-				return ASE_NoClock;
-			applicationRate_ = chosenRate_;
-			const ASIOError rateError = applyDeviceRate();
-			if (rateError != ASE_OK)
-				return rateError;
-			if (applicationRate_ != options_.deviceSampleRate)
-				deviceFrames_ = deviceBufferSize(bufferSize);
 		}
 		host_.set(*callbacks);
 
@@ -792,7 +771,7 @@ namespace eapo::asio
 			return ASE_HWMalfunction;
 		}
 
-		if (!rateHeld_.load(std::memory_order_acquire))
+		if (!resampling)
 			applicationRate_ = format_.sampleRate;
 		try
 		{
@@ -1115,9 +1094,9 @@ namespace eapo::asio
 
 	void AsioWrapper::onSampleRateDidChange(ASIOSampleRate rate) noexcept
 	{
-		if (rateHeld_.load(std::memory_order_acquire))
+		if (streamResampling_.load(std::memory_order_acquire))
 		{
-			if (rate != options_.deviceSampleRate && state() >= State::Prepared)
+			if (state() >= State::Prepared && rate != format_.sampleRate)
 			{
 				formatStale_.store(true, std::memory_order_release);
 				if (host_.present && host_.supportsResetRequest)

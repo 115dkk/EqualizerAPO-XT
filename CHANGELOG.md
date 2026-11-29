@@ -14,13 +14,26 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
-- **Device Selector: an ASIO entry's options include the device sample
-  rate.** The setting that keeps the device at one sample rate and converts
-  the application's (added in v2.87.0) could only be set from a terminal or
-  the registry. An ASIO entry's troubleshooting options now have a **Device
-  sample rate** choice: **Follow the application** (the default, as before)
-  or 44.1, 48, 88.2, 96, 176.4 or 192 kHz. It sits on the row of **Remove the
-  buffer**, for a driver's entry and for an endpoint with **Use in ASIO apps**
+- **ASIO: an endpoint's entry starts its sample position from zero each time
+  the application starts the stream.** After the application stopped and
+  started the device again without reopening it, the position carried on
+  from the previous run, where the ASIO specification has it return to zero.
+  An application that lines its timeline up with the position could place
+  the restarted audio late. Driver entries were not affected; they report
+  the driver's own position. Checked with a test endpoint.
+  ([#557](https://github.com/115dkk/EqualizerAPO-XT/pull/557))
+
+- **ASIO: resampling is an on/off option, Allow resampling, in the Device
+  Selector.** The conversion added in v2.87.0 held the device at a rate given
+  in hertz, set from a terminal or the registry only. It now keeps the device
+  at the rate it is already set to (in the driver's control panel, or for an
+  endpoint in Windows' default format) and converts whatever rate the
+  application opens the entry at; the entry no longer changes the device's
+  rate. An ASIO entry's troubleshooting options have an **Allow resampling**
+  check box next to **Use 64-bit float samples**, for a driver's entry and
+  for an endpoint with **Use in ASIO apps** ticked. From a terminal it is
+  `--asio-allow-resampling`, in the registry the entry's `AllowResampling`
+  value; a record from v2.87.0 with a nonzero `DeviceSampleRate` reads as
   ticked. ([#557](https://github.com/115dkk/EqualizerAPO-XT/pull/557))
 
 ## v2.87.0 — 2026-11-29

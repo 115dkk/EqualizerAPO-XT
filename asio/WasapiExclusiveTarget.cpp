@@ -1185,6 +1185,11 @@ namespace eapo::asio
 			SetEvent(stopEvent_.get());
 			thread_.join();
 		}
+		// asio.h: "The sample position is reset to zero when ASIOStart() gets
+		// called." Until v2.87.0 it was reset only in createBuffers, so after a
+		// stop and start the application saw the position carry on. No stream
+		// thread runs at this point, so nothing else writes it.
+		samplePosition_.store(0, std::memory_order_relaxed);
 		stopRequested_.store(false, std::memory_order_release);
 		ResetEvent(stopEvent_.get());
 		threadAlive_.store(true, std::memory_order_release);

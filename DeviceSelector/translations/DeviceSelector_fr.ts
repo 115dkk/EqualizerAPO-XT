@@ -4,7 +4,7 @@
 <context>
     <name>DeviceSelector</name>
     <message>
-        <location filename="../DeviceSelector.cpp" line="+215"/>
+        <location filename="../DeviceSelector.cpp" line="+196"/>
         <source>Multi-core convolution processing</source>
         <translation>Traitement de la convolution sur plusieurs cœurs</translation>
     </message>
@@ -56,24 +56,24 @@ Cette option est facultative, car la conversion utilise le processeur et ajoute 
     <message>
         <location line="-35"/>
         <location line="+17"/>
-        <location line="+356"/>
+        <location line="+353"/>
         <location line="+13"/>
         <source>Error while accessing the registry</source>
         <translation>Erreur durant l&apos;accès au registre</translation>
     </message>
     <message>
-        <location line="-374"/>
-        <location line="+494"/>
+        <location line="-371"/>
+        <location line="+491"/>
         <source>Info</source>
         <translation>Information</translation>
     </message>
     <message>
-        <location line="-494"/>
+        <location line="-491"/>
         <source>A registry value that is required for the operation of Equalizer APO was not set correctly. This might have been caused by a driver installation or uninstallation. The value has been corrected. A reboot may be required so that the changes can take effect.</source>
         <translation>Une valeur de registre requise pour le fonctionnement d’Equalizer APO n’a pas été définie correctement. Cela peut être dû à l&apos;installation ou à la désinstallation d&apos;un pilote. La valeur a été corrigée. Un redémarrage peut être nécessaire pour que les modifications puissent prendre effet.</translation>
     </message>
     <message>
-        <location line="+470"/>
+        <location line="+467"/>
         <source>Upgrades available</source>
         <translation>Mises à niveau disponibles</translation>
     </message>
@@ -98,13 +98,13 @@ Cette option est facultative, car la conversion utilise le processeur et ajoute 
         <translation>Pour appliquer les modifications, Windows doit être redémarré. Redémarrer maintenant?</translation>
     </message>
     <message>
-        <location line="-431"/>
-        <location line="+609"/>
+        <location line="-428"/>
+        <location line="+606"/>
         <source>Cancel</source>
         <translation>Annuler</translation>
     </message>
     <message>
-        <location line="-672"/>
+        <location line="-669"/>
         <source>The registry repair did not finish. Reinstall Equalizer APO or see DeviceSelector.log for details.</source>
         <translation>La réparation du registre n’a pas abouti. Réinstallez Equalizer APO ou consultez DeviceSelector.log pour plus de détails.</translation>
     </message>
@@ -126,12 +126,12 @@ Cette option est facultative, car la conversion utilise le processeur et ajoute 
         <translation type="vanished">Les détails se trouvent dans %1.</translation>
     </message>
     <message>
-        <location line="+615"/>
+        <location line="+612"/>
         <source>Close</source>
         <translation>Fermer</translation>
     </message>
     <message>
-        <location line="+180"/>
+        <location line="+179"/>
         <source>APO will be installed</source>
         <translation>APO va être installé</translation>
     </message>
@@ -199,7 +199,7 @@ Cette option est facultative, car la conversion utilise le processeur et ajoute 
         <translation>Ajoute `&lt;périphérique&gt; - &lt;point de terminaison&gt; (EQ APO XT)` à la liste des pilotes ASIO. Une application qui la choisit ouvre ce périphérique en mode exclusif WASAPI avec l’égaliseur appliqué.</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="-820"/>
+        <location filename="../DeviceSelector.cpp" line="-816"/>
         <source>Troubleshooting options (only use in case of problems)</source>
         <translation>Options de dépannage (à utiliser uniquement en cas de problèmes)</translation>
     </message>
@@ -290,53 +290,7 @@ ATTENTION: Certains pilotes de carte son peuvent produire des sons indésirables
         <translation>Temps d&apos;attente :</translation>
     </message>
     <message>
-        <location line="+45"/>
-        <location line="+10"/>
-        <source>Keeps the device at this sample rate whatever rate the application plays at, and converts between the two. One configuration then serves every source rate, convolution included. Conversion adds about 2.4 ms in each direction, and on input one more buffer. If the device refuses the rate, it follows the application as before.</source>
-        <translation>Maintient le périphérique à cette fréquence d&apos;échantillonnage, quelle que soit celle utilisée par l&apos;application, et convertit entre les deux. Une seule configuration convient alors à toutes les fréquences des sources, convolution comprise. La conversion ajoute environ 2,4 ms de latence dans chaque sens, plus un tampon en entrée. Si le périphérique refuse cette fréquence, il suit l&apos;application comme auparavant.</translation>
-    </message>
-    <message>
-        <location line="-7"/>
-        <source>Device sample rate:</source>
-        <translation>Fréquence d&apos;échantillonnage du périphérique :</translation>
-    </message>
-    <message>
-        <location line="+11"/>
-        <source>Follow the application</source>
-        <translation>Suivre l&apos;application</translation>
-    </message>
-    <message>
-        <location line="+5"/>
-        <source>44.1 kHz</source>
-        <translation>44,1 kHz</translation>
-    </message>
-    <message>
-        <location line="+5"/>
-        <source>48 kHz</source>
-        <translation>48 kHz</translation>
-    </message>
-    <message>
-        <location line="+5"/>
-        <source>88.2 kHz</source>
-        <translation>88,2 kHz</translation>
-    </message>
-    <message>
-        <location line="+5"/>
-        <source>96 kHz</source>
-        <translation>96 kHz</translation>
-    </message>
-    <message>
-        <location line="+5"/>
-        <source>176.4 kHz</source>
-        <translation>176,4 kHz</translation>
-    </message>
-    <message>
-        <location line="+5"/>
-        <source>192 kHz</source>
-        <translation>192 kHz</translation>
-    </message>
-    <message>
-        <location line="+80"/>
+        <location line="+101"/>
         <source>Tells the application that all channels use 64-bit float, so an application that mixes in that format can send its audio without converting it first. The device keeps its own format; the conversion happens after the EQ. If the application cannot open the device or the sound is wrong, turn this off.</source>
         <translation>Indique à l&apos;application que tous les canaux utilisent le format à virgule flottante 64 bits, ce qui permet à une application qui mixe dans ce format d&apos;envoyer l&apos;audio sans le convertir au préalable. Le périphérique conserve son propre format ; la conversion se fait après l&apos;EQ. Si l&apos;application ne peut pas ouvrir le périphérique ou si le son est incorrect, désactivez cette option.</translation>
     </message>
@@ -346,7 +300,17 @@ ATTENTION: Certains pilotes de carte son peuvent produire des sons indésirables
         <translation>Échantillons flottants 64 bits</translation>
     </message>
     <message>
-        <location line="-175"/>
+        <location line="+23"/>
+        <source>Keeps the device at the sample rate it is set to (in the driver&apos;s control panel, or Windows&apos; default format for an endpoint) and converts the application&apos;s audio when it plays at another rate. One configuration then serves every source rate, convolution included. Conversion adds about 2.4 ms in each direction, and on input one more buffer. At the device&apos;s own rate nothing is converted.</source>
+        <translation>Conserve la fréquence d&apos;échantillonnage définie pour le périphérique (dans le panneau de configuration du pilote ou dans le format par défaut de Windows pour un point de terminaison) et convertit le son de l&apos;application lorsqu&apos;elle le lit à une autre fréquence. Une seule configuration sert ainsi à toutes les fréquences d&apos;échantillonnage des sources, convolution comprise. La conversion ajoute environ 2,4 ms de latence dans chaque sens et, en entrée, la durée d&apos;un tampon supplémentaire. À la fréquence du périphérique, aucune conversion n&apos;est effectuée.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Allow resampling</source>
+        <translation>Autoriser le rééchantillonnage</translation>
+    </message>
+    <message>
+        <location line="-133"/>
         <location line="+10"/>
         <source>Sets how long to wait for processing once the buffer is removed. The longer the wait, the less sound without the EQ, but the more latency.</source>
         <translation>Définit combien de temps attendre le traitement une fois le tampon supprimé. Plus l&apos;attente est longue, moins il y a de son sans EQ, mais plus la latence augmente.</translation>
@@ -372,7 +336,7 @@ ATTENTION: Certains pilotes de carte son peuvent produire des sons indésirables
         <translation>Supprimer le tampon réduit la latence. Mais si le traitement ne se termine parfois pas à temps, un son sans EQ peut être émis un instant. S&apos;applique à l&apos;entrée et à la sortie.</translation>
     </message>
     <message>
-        <location line="+149"/>
+        <location line="+81"/>
         <source>Start the engine host automatically at boot</source>
         <translation>Démarrer automatiquement l&apos;hôte du moteur au démarrage du système</translation>
     </message>
@@ -404,7 +368,7 @@ ATTENTION: Certains pilotes de carte son peuvent produire des sons indésirables
         <translation type="vanished">Statut</translation>
     </message>
     <message>
-        <location line="+90"/>
+        <location line="+116"/>
         <source>Please select the devices for which Equalizer APO is to be installed:</source>
         <translation>Veuillez sélectionner les appareils pour lesquels Equalizer APO doit être installé:</translation>
     </message>
