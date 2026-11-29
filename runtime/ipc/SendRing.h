@@ -138,6 +138,10 @@ namespace eapo::ipc::send
 		uint32_t delayFrames = 0;
 		double senderSampleRate = 0.0;
 		uint32_t resamplerTargetFrames = 0;
+		// With resample: how far behind the sender the reader plays, in sender
+		// frames. delayFrames, or more when that latency is too short for one
+		// sender block, one receiver block and the kernel delay together.
+		uint32_t resampleDelayFrames = 0;
 		bool resample = false;
 		std::vector<std::wstring> ignoredNames;
 	};

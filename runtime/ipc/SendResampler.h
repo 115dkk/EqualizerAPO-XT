@@ -36,6 +36,9 @@ namespace eapo::ipc::send
 	public:
 		static constexpr double maximumCorrectionPpm = 1000.0;
 		static constexpr double maximumSlewPpmPerSecond = 200.0;
+		// The controller's proportional gain: ppm of correction per second by
+		// which the output plays later (or earlier) than its target.
+		static constexpr double proportionalPpmPerSecond = 0.3e6;
 		static constexpr uint32_t phaseCount = 1024;
 
 		enum class RenderStatus
@@ -60,6 +63,15 @@ namespace eapo::ipc::send
 		// source/destination ratio so the 6 percent transition band remains useful.
 		static uint32_t filterDelayFrames(double sourceRate, double destinationRate);
 
+		// How far the output may run ahead of its target, in source frames, while
+		// the controller catches up with a consumer whose clock is faster than the
+		// producer's: the error at which the proportional term alone asks for the
+		// maximum correction (3.3 ms). A reader that keeps this much queued beyond
+		// what one block takes does not run dry while the controller settles.
+		// Measured on the reader: 0.5 ms at 200 ppm, 1.3 ms at 500 ppm, 2.7 ms at
+		// 1000 ppm.
+		static uint32_t settlingHeadroomFrames(double sourceRate);
+
 		void prepare(uint32_t channels, double sourceRate, double destinationRate,
 			uint32_t capacityFrames, uint32_t targetFrames);
 		void reset() noexcept;
@@ -69,14 +81,25 @@ namespace eapo::ipc::send
 		// Null planes discard their channel while time advances. When add is false,
 		// every non-null destination is cleared before rendering; when true, rendered
 		// samples are added and silence leaves the destination unchanged.
-		RenderStatus render(double* const* channels, uint32_t frameCount, bool add) noexcept;
+		//
+		// arrivalLead is how many source frames the producer has made since the
+		// last frame that was pushed, at the moment this block starts playing: a
+		// sender that writes a block every 10 ms and wrote 4 ms ago is 4 ms of
+		// frames ahead of the queue. The controller holds
+		//   queued frames + arrivalLead (+ what arrives while the block plays)
+		// at the target, which is how far the output plays behind the producer
+		// (less the kernel delay), and not the queue length itself: the queue
+		// is filled a block at a time, so its length depends on when it is read.
+		// A caller that pushes just before it renders passes 0.
+		RenderStatus render(double* const* channels, uint32_t frameCount, bool add,
+			double arrivalLead = 0.0) noexcept;
 
 		Stats stats() const noexcept;
 
 	private:
 		void clearConsumerState() noexcept;
 		void discardQueued() noexcept;
-		void updateCorrection(uint32_t bufferedFrames) noexcept;
+		void updateCorrection(double occupancyFrames) noexcept;
 
 		uint32_t channels_ = 0;
 		uint32_t capacityFrames_ = 0;
