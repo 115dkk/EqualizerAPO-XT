@@ -180,6 +180,7 @@ namespace
 		uint64_t previousTime = 0;
 		long frames = 0;
 		bool correct = true;
+		IASIO* device = nullptr;      // the target, to read its own clock in the callback
 	};
 	ClockCheck clockCheck;
 
@@ -194,6 +195,17 @@ namespace
 			&& joined(forwarded.timeInfo.samplePosition) == expectedPosition && index == static_cast<long>(clockCheck.calls & 1u)
 			&& std::abs(static_cast<double>(joined(time)) - static_cast<double>(joined(forwarded.timeInfo.systemTime))) < 2.0
 			&& forwarded.timeInfo.sampleRate == 44100 && forwarded.timeCode.flags == 0;
+		if (clockCheck.calls == 0 && clockCheck.device != nullptr)
+		{
+			// The first call of a run plays the run's first device block: its
+			// time stamp is the device's own for that block, whatever position
+			// the device carried over from an earlier run.
+			ASIOSamples devicePosition = {};
+			ASIOTimeStamp deviceTime = {};
+			clockCheck.correct = clockCheck.correct
+				&& clockCheck.device->getSamplePosition(&devicePosition, &deviceTime) == ASE_OK
+				&& std::abs(static_cast<double>(joined(time)) - static_cast<double>(joined(deviceTime))) < 2.0;
+		}
 		if (clockCheck.calls > 0)
 		{
 			const double interval = static_cast<double>(joined(time)) - static_cast<double>(clockCheck.previousTime);
@@ -319,9 +331,13 @@ TEST_CASE(ResamplingTests, testTonePassthroughEngineAndDaemonModes)
 
 TEST_CASE(ResamplingTests, testApplicationClockAndRestart)
 {
+	for (const long keepPosition : {0L, 1L})
 	for (const long frames : {64L,512L,-64L,-512L})
 	{
 		FakeAsioConfig config = configFor();
+		// A target that carries its position on across stop/start (the WASAPI
+		// exclusive target does) must not shift the restarted run's time stamps.
+		config.keepPositionOnStart = keepPosition;
 		const long appFrames = std::abs(frames);
 		if (frames < 0)
 		{
@@ -333,7 +349,7 @@ TEST_CASE(ResamplingTests, testApplicationClockAndRestart)
 		rig.host.onSwitch = &inspectClock;
 		for (unsigned run = 0; run < 2; run++)
 		{
-			clockCheck = {rig.wrapper, 0, 0, appFrames, true};
+			clockCheck = {rig.wrapper, 0, 0, appFrames, true, rig.fake};
 			ASIOSamples position = {};
 			ASIOTimeStamp stamp = {};
 			rig.wrapper->getSamplePosition(&position, &stamp);

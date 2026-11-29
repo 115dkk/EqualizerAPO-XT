@@ -137,7 +137,8 @@ ASIOError FakeAsioDriver::start()
 	if (!buffersCreated_)
 		return ASE_NotPresent;
 	counters_.startCalls++;
-	samplePosition_ = 0;
+	if (config_.keepPositionOnStart == 0)
+		samplePosition_ = 0;
 	started_ = true;
 	return ASE_OK;
 }

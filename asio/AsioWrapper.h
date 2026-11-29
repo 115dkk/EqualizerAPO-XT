@@ -192,6 +192,14 @@ namespace eapo::asio
 		long applicationIndex_ = 0;
 		static_assert(std::atomic<uint64_t>::is_always_lock_free, "ASIO positions must be lock-free on every target");
 		std::atomic<uint64_t> applicationCalls_{0};
+		// The device position at which this run's first device period began.
+		// asio.h has the position return to zero at start(), but the WASAPI
+		// exclusive target (and drivers like it) carry it on across stop/start,
+		// so the origin is taken from the device's own clock at the first valid
+		// reading of each run, less the periods that have passed by then.
+		std::atomic<uint64_t> deviceOrigin_{0};
+		std::atomic<bool> deviceOriginKnown_{false};
+		uint64_t devicePeriods_ = 0;   // buffer-switch thread only
 		ASIOError targetOutputReady_ = ASE_NotPresent;
 		ASIOCallbacks* trampolines_ = nullptr;
 		ASIOCallbacks* quarantinedCallbacks_ = nullptr;

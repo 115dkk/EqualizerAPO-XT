@@ -383,9 +383,13 @@ namespace eapo::asio
 	{
 		const uint64_t applicationPosition = applicationCalls_.load(std::memory_order_acquire) * static_cast<uint64_t>(applicationFrames_);
 		split(applicationPosition, result.samplePosition);
+		// Before this run's origin is known (no device period yet, or no valid
+		// clock so far), the device's current position stands in for it.
+		const uint64_t origin = deviceOriginKnown_.load(std::memory_order_acquire)
+			? deviceOrigin_.load(std::memory_order_relaxed) : joined(position);
 		const double nanos = static_cast<double>(joined(stamp))
 			+ (static_cast<double>(applicationPosition) * format_.sampleRate / applicationRate_
-				- static_cast<double>(joined(position))) * 1.0e9 / format_.sampleRate;
+				+ static_cast<double>(origin) - static_cast<double>(joined(position))) * 1.0e9 / format_.sampleRate;
 		// A device may latch a near-zero stamp slightly after its position.
 		// ASIOTimeStamp is unsigned; do not wrap a negative extrapolation.
 		split(static_cast<uint64_t>((std::max)(0.0, nanos)), result.systemTime);
@@ -434,6 +438,11 @@ namespace eapo::asio
 		}
 		else
 			clockValid = target_->getSamplePosition(&devicePosition, &deviceTime) == ASE_OK;
+		if (clockValid && !deviceOriginKnown_.load(std::memory_order_relaxed))
+		{
+			deviceOrigin_.store(joined(devicePosition) - devicePeriods_ * static_cast<uint64_t>(deviceFrames_), std::memory_order_relaxed);
+			deviceOriginKnown_.store(true, std::memory_order_release);
+		}
 		for (uint32_t call = 0; call < bridge_->maxCallsPerPeriod() && bridge_->applicationDue(); call++)
 		{
 			bridge_->popApplicationInput(applicationPlanes_[inputSlot].pointers.data());
@@ -479,6 +488,7 @@ namespace eapo::asio
 		}
 		if (hostUsesOutputReady_.load(std::memory_order_acquire) && targetOutputReady_ == ASE_OK)
 			target_->outputReady();
+		devicePeriods_++;
 	}
 
 	// ---- buffers ----
@@ -863,6 +873,8 @@ namespace eapo::asio
 			bridge_->reset();
 			applicationIndex_ = 0;
 			applicationCalls_.store(0, std::memory_order_release);
+			deviceOriginKnown_.store(false, std::memory_order_release);
+			devicePeriods_ = 0;
 		}
 		state_.store(State::Running, std::memory_order_release);
 		const ASIOError error = target_->start();

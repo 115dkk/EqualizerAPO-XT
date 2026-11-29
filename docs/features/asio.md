@@ -328,7 +328,9 @@ no processing, through the engine in the same process, and through the real
 engine host in both modes), the input direction against an independent
 conversion, the reported latencies against an impulse, equal and refused
 rates bit for bit, rate changes, the device's buffer size, and the sample
-position and time stamps. Not yet run with a real device, DAW or player.
+position and time stamps, also across a stop and start on a device that
+carries its own position on (the endpoint entry's device does). Not yet run
+with a real device, DAW or player.
 
 ## Options in the Device Selector
 

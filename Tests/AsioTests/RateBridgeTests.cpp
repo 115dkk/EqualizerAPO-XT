@@ -86,10 +86,16 @@ TEST_CASE(RateBridgeTests, testSchedulingMatrix)
 				for (unsigned direction = 0; direction < 3; direction++)
 				{
 					const bool inputs = direction != 1, outputs = direction != 2;
+					// The schedule, the queue levels and the shortfall count do not
+					// depend on which channels the application opened: an unopened
+					// direction still runs its converter's phase, only without the
+					// FIR. Leaving both channels closed keeps 252 cases of 20000
+					// periods inside a few seconds (under AddressSanitizer too);
+					// the audio through opened channels is checked in the next test.
 					eapo::asio::RateBridge bridge;
 					bridge.prepare(rates[0], rates[1], appFrames, deviceFrames,
-						inputs ? std::vector<bool>{true, false} : std::vector<bool>{},
-						outputs ? std::vector<bool>{true, false} : std::vector<bool>{});
+						inputs ? std::vector<bool>{false, false} : std::vector<bool>{},
+						outputs ? std::vector<bool>{false, false} : std::vector<bool>{});
 					std::vector<double> app(appFrames, 0.0), device(deviceFrames, 0.0);
 					double* appPlanes[] = {app.data(), nullptr};
 					double* devicePlanes[] = {device.data(), nullptr};
