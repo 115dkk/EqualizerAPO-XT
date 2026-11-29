@@ -1933,6 +1933,7 @@ namespace
 		record.targetName = L"Some USB ASIO";
 		record.options.processInput = false;
 		record.options.float64Samples = true;
+		record.options.deviceSampleRate = 96000;
 		record.options.mode = Mode::Sync;
 		record.options.deadlineUs = 333;
 		record.options.readyTimeoutMs = 4444;
@@ -1959,6 +1960,7 @@ namespace
 		harness.expectFalse(back.options.processInput, "ProcessInput round-trips");
 		harness.expectTrue(back.options.processOutput, "ProcessOutput round-trips");
 		harness.expectTrue(back.options.float64Samples, "Float64Samples round-trips");
+		harness.expectEqual(back.options.deviceSampleRate, 96000.0, "DeviceSampleRate round-trips");
 		harness.expect(back.options.mode == Mode::Sync, "Mode round-trips");
 		harness.expectEqual(back.options.deadlineUs, 333u, "DeadlineUs round-trips");
 		harness.expectEqual(back.options.readyTimeoutMs, 4444u, "ReadyTimeoutMs round-trips");
@@ -1980,12 +1982,16 @@ namespace
 		harness.expectFalse(sparse.autoStart, "a record without AutoStart does not start the host at boot");
 		harness.expectFalse(sparse.register32, "a record without Register32 serves 64-bit hosts only");
 		harness.expectFalse(sparse.options.float64Samples, "a record without Float64Samples uses the target type");
+		harness.expectEqual(sparse.options.deviceSampleRate, 0.0, "a missing DeviceSampleRate is off");
 
 		eapo::asio::EntryOptions entryOptions = eapo::asio::WrapperRecords::entryOptions(back);
 		harness.expectTrue(entryOptions.float64Samples, "entryOptions carries Float64Samples from the record");
+		harness.expectEqual(entryOptions.deviceSampleRate, 96000u, "entry options copy the device rate");
+		entryOptions.deviceSampleRate = 48000;
 		entryOptions.float64Samples = false;
 		eapo::asio::WrapperRecords::setEntryOptions(back, entryOptions);
 		harness.expectFalse(back.options.float64Samples, "setEntryOptions carries Float64Samples to the record");
+		harness.expectEqual(back.options.deviceSampleRate, 48000.0, "entry options write the device rate");
 
 		eapo::asio::WrapperRecords::remove(registry, record.wrapperClsid);
 		harness.expectFalse(registry.keyExists(key), "remove deletes the record");
@@ -2105,6 +2111,8 @@ int main()
 		return test::runAll("AsioTests", {
 			"StreamRingTests",
 			"RateConverterTests",
+			"RateBridgeTests",
+			"ResamplingTests",
 			"DaemonTests",
 			"DeviceRecordTests",
 			"ReceiverKeepaliveTests",

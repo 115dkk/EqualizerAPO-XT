@@ -137,6 +137,7 @@ ASIOError FakeAsioDriver::start()
 	if (!buffersCreated_)
 		return ASE_NotPresent;
 	counters_.startCalls++;
+	samplePosition_ = 0;
 	started_ = true;
 	return ASE_OK;
 }
@@ -183,6 +184,8 @@ ASIOError FakeAsioDriver::getBufferSize(long* minSize, long* maxSize, long* pref
 
 ASIOError FakeAsioDriver::canSampleRate(ASIOSampleRate sampleRate)
 {
+	if (config_.refusedRate != 0.0 && sampleRate == config_.refusedRate)
+		return ASE_NoClock;
 	return sampleRate == 44100.0 || sampleRate == 48000.0 || sampleRate == 96000.0 || sampleRate == config_.sampleRate
 		? ASE_OK : ASE_NoClock;
 }
@@ -301,6 +304,7 @@ ASIOError FakeAsioDriver::createBuffers(ASIOBufferInfo* bufferInfos, long numCha
 	}
 
 	counters_.createBuffersCalls++;
+	counters_.lastBufferSize = bufferSize;
 	channels_.clear();
 	for (long i = 0; i < numChannels; i++)
 	{
@@ -428,8 +432,9 @@ void FakeAsioDriver::fillInputs(long half)
 			if (!channel.input)
 				continue;
 			for (long n = 0; n < bufferSize_; n++)
-				samples[static_cast<size_t>(n)] = static_cast<double>(generatorSample(
-					config_.seed, channel.index, generatorPosition_ + static_cast<uint64_t>(n)));
+				samples[static_cast<size_t>(n)] = config_.inputImpulseFrame != 0
+					? (generatorPosition_ + static_cast<uint64_t>(n) == config_.inputImpulseFrame ? 0.5 : 0.0)
+					: static_cast<double>(generatorSample(config_.seed, channel.index, generatorPosition_ + static_cast<uint64_t>(n)));
 			codec.fromDouble(samples.data(), channel.buffers[half].data(), static_cast<unsigned>(bufferSize_));
 			std::vector<unsigned char>& bytes = record(true, channel.index).bytes;
 			bytes.insert(bytes.end(), channel.buffers[half].begin(), channel.buffers[half].end());

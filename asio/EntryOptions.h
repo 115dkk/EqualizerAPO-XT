@@ -32,6 +32,8 @@ namespace eapo::asio
 		// Report 64-bit float samples to the application on every channel; the
 		// wrapper converts between them and the device's own sample type.
 		bool float64Samples = false;
+		// Keep the device at this rate; zero leaves rate selection to the app.
+		unsigned deviceSampleRate = 0;
 
 		bool operator==(const EntryOptions&) const = default;
 	};

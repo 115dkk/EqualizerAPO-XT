@@ -25,6 +25,8 @@ inline constexpr GUID IID_IFakeAsioControl = {0xa1f0c7d2, 0x3b6e, 0x4f1a, {0x9c,
 struct FakeAsioConfig
 {
 	double sampleRate = 48000.0;
+	double refusedRate = 0.0; // test-only rate rejection; zero keeps the default
+	unsigned inputImpulseFrame = 0; // nonzero: an impulse instead of the generator
 	long preferredSize = 64;
 	long minSize = 8;
 	long maxSize = 1024;
@@ -44,6 +46,7 @@ struct FakeAsioCounters
 {
 	unsigned long initCalls = 0;
 	unsigned long createBuffersCalls = 0;
+	long lastBufferSize = 0;
 	unsigned long disposeBuffersCalls = 0;
 	unsigned long startCalls = 0;
 	unsigned long stopCalls = 0;

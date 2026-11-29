@@ -169,6 +169,8 @@ void AsioAPOInfo::installWithin(RegistryTransaction& plan)
 		options.host32 = selected.host32;
 	if (selected.float64Samples != current.float64Samples)
 		options.float64Samples = selected.float64Samples;
+	if (selected.deviceSampleRate != current.deviceSampleRate)
+		options.deviceSampleRate = selected.deviceSampleRate;
 	AsioEntryWriter::writeEntry(plan, target, record, options, directory);
 }
 

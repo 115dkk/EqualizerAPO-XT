@@ -23,6 +23,7 @@
     <ClInclude Include="$(MSBuildThisFileDirectory)HostProtocol.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)SampleCodec.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)RateConverter.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)RateBridge.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)StreamProcessor.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)WasapiExclusiveTarget.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)..\platform\windows\EndpointId.h" />
@@ -33,6 +34,7 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)CallbackTrampolines.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)SampleCodec.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)RateConverter.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)RateBridge.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)DaemonProcessor.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)Win32HostLink.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)WasapiExclusiveTarget.cpp" />

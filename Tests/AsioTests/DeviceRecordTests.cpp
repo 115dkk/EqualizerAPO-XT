@@ -427,6 +427,70 @@ namespace
 		input->uninstall();
 	}
 
+	TEST_CASE(DeviceRecordTests, testDeviceSampleRateSurvivesTheOtherDirectionInstall)
+	{
+		test::FakeRegistry registry;
+		seedTargets(registry);
+		std::vector<std::shared_ptr<AbstractAPOInfo>> playback;
+		std::vector<std::shared_ptr<AbstractAPOInfo>> capture;
+		AsioAPOInfo::appendInfos(playback, false, registry);
+		AsioAPOInfo::appendInfos(capture, true, registry);
+		AsioAPOInfo* output = nullptr;
+		AsioAPOInfo* input = nullptr;
+		for (const std::shared_ptr<AbstractAPOInfo>& info : playback)
+		{
+			if (info->getDeviceGuid() == toppingClsid)
+				output = static_cast<AsioAPOInfo*>(info.get());
+		}
+		for (const std::shared_ptr<AbstractAPOInfo>& info : capture)
+		{
+			if (info->getDeviceGuid() == toppingClsid)
+				input = static_cast<AsioAPOInfo*>(info.get());
+		}
+		harness.require(output != nullptr && input != nullptr, "both directions of the target exist");
+		harness.expectEqual(output->getDeviceSampleRate(), 0u, "a held device rate is off by default");
+		harness.expectEqual(input->getDeviceSampleRate(), 0u, "the untouched input row also starts off");
+
+		output->setDeviceSampleRate(48000);
+		output->install();
+		eapo::asio::WrapperRecord record;
+		harness.require(eapo::asio::WrapperRecords::read(registry, output->getWrapperClsid(), record),
+			"the output install writes a wrapper record");
+		harness.expectEqual(record.options.deviceSampleRate, 48000.0, "the selected output row writes DeviceSampleRate");
+
+		// This input row was loaded before the output changed the shared option.
+		// Its untouched zero selection must not overwrite that change.
+		input->install();
+		harness.require(eapo::asio::WrapperRecords::read(registry, output->getWrapperClsid(), record),
+			"the shared record survives the input install");
+		harness.expectEqual(record.options.deviceSampleRate, 48000.0,
+			"the untouched input row preserves the output row's DeviceSampleRate choice");
+		const std::wstring key = eapo::asio::WrapperRecords::recordKey(output->getWrapperClsid());
+		harness.expectEqual(registry.readDWORDValue(key, L"DeviceSampleRate"), 48000ul,
+			"the shared record stores DeviceSampleRate in Hz");
+
+		std::vector<std::shared_ptr<AbstractAPOInfo>> reloaded;
+		AsioAPOInfo::appendInfos(reloaded, true, registry);
+		AsioAPOInfo* reloadedInput = nullptr;
+		for (const std::shared_ptr<AbstractAPOInfo>& info : reloaded)
+		{
+			if (info->getDeviceGuid() == toppingClsid)
+				reloadedInput = static_cast<AsioAPOInfo*>(info.get());
+		}
+		harness.require(reloadedInput != nullptr, "the input row reloads");
+		harness.expectEqual(reloadedInput->getDeviceSampleRate(), 48000u,
+			"the input row reads DeviceSampleRate back as its current option");
+		// A change to the device rate alone must be a pending change.
+		harness.expectFalse(reloadedInput->hasChanges(), "a reloaded row has nothing pending");
+		reloadedInput->setDeviceSampleRate(0);
+		harness.expectTrue(reloadedInput->hasChanges(), "the Device rate option alone is a pending change");
+		reloadedInput->setDeviceSampleRate(48000);
+		harness.expectFalse(reloadedInput->hasChanges(), "putting it back leaves nothing pending");
+
+		output->uninstall();
+		input->uninstall();
+	}
+
 	TEST_CASE(DeviceRecordTests, testReceiverOnlyAutoStart)
 	{
 		test::FakeRegistry registry;

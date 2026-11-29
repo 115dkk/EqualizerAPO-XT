@@ -43,6 +43,7 @@
 #include "asio/CallbackTrampolines.h"
 #include "asio/ComObject.h"
 #include "asio/HostCallbacks.h"
+#include "asio/RateBridge.h"
 #include "asio/SampleCodec.h"
 #include "asio/StreamProcessor.h"
 #include "platform/windows/ComPtr.h"
@@ -137,6 +138,13 @@ namespace eapo::asio
 		bool fillFormat(long bufferSize);
 		void setError(const char* message) noexcept;
 
+		bool holdDeviceRate();
+		ASIOError applyDeviceRate();
+		long deviceBufferSize(long applicationFrames);
+		void prepareBridge();
+		void switchBridge(long index, ASIOBool direct, const ASIOTime* time) noexcept;
+		double** processBridge(Direction direction) noexcept;
+		void applicationTime(AsioTimeInfo& result, const ASIOSamples& position, const ASIOTimeStamp& stamp) const noexcept;
 		void switchBuffers(long index, ASIOBool direct, ASIOTime* time) noexcept;
 		void runInput(long index) noexcept;
 		void commitOutput(long index) noexcept;
@@ -166,7 +174,25 @@ namespace eapo::asio
 		std::vector<double> conversion_[directionCount];
 		long inputCount_ = 0;
 		long outputCount_ = 0;
-		long frames_ = 0;
+		long applicationFrames_ = 0;
+		long deviceFrames_ = 0;
+		bool rateChecked_ = false;
+		std::atomic<bool> rateHeld_{false};
+		double chosenRate_ = 0.0;
+		double applicationRate_ = 0.0;
+		std::unique_ptr<RateBridge> bridge_;
+		struct Planes
+		{
+			std::vector<double> storage;
+			std::vector<double*> pointers;
+			void prepare(long channels, long frames);
+		};
+		Planes applicationPlanes_[directionCount];
+		Planes devicePlanes_[directionCount];
+		long applicationIndex_ = 0;
+		static_assert(std::atomic<uint64_t>::is_always_lock_free, "ASIO positions must be lock-free on every target");
+		std::atomic<uint64_t> applicationCalls_{0};
+		ASIOError targetOutputReady_ = ASE_NotPresent;
 		ASIOCallbacks* trampolines_ = nullptr;
 		ASIOCallbacks* quarantinedCallbacks_ = nullptr;
 		bool quarantineDisposesTarget_ = false;
