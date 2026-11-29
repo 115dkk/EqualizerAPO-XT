@@ -25,6 +25,8 @@ inline constexpr GUID IID_IFakeAsioControl = {0xa1f0c7d2, 0x3b6e, 0x4f1a, {0x9c,
 struct FakeAsioConfig
 {
 	double sampleRate = 48000.0;
+	double refusedRate = 0.0; // test-only rate rejection; zero keeps the default
+	unsigned inputImpulseFrame = 0; // nonzero: an impulse instead of the generator
 	long preferredSize = 64;
 	long minSize = 8;
 	long maxSize = 1024;
@@ -38,12 +40,14 @@ struct FakeAsioConfig
 	long failInit = 0;              // 1 = init() answers ASIOFalse
 	long failCreateAfterCallbacks = 0; // 1 = createBuffers() starts callbacks, then fails
 	long fullPrecision = 0;        // 1 = the input generator carries more significant bits than a float32 holds
+	long keepPositionOnStart = 0;  // 1 = start() carries the sample position on, as the WASAPI exclusive target does
 };
 
 struct FakeAsioCounters
 {
 	unsigned long initCalls = 0;
 	unsigned long createBuffersCalls = 0;
+	long lastBufferSize = 0;
 	unsigned long disposeBuffersCalls = 0;
 	unsigned long startCalls = 0;
 	unsigned long stopCalls = 0;

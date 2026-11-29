@@ -199,6 +199,7 @@ void say(const wchar_t* format, ...)
 
 // --install-endpoint {guid} [--install-mode lfx-gfx|sfx-mfx|sfx-efx]
 //                           [--no-original-apo] [--asio-entry] [--asio-float64] [--receive] [--no-test]
+//                           [--asio-device-rate <hz>]
 // --uninstall-endpoint {guid}
 //
 // The dialog's OK for one endpoint, without the dialog: the same
@@ -217,7 +218,7 @@ int runEndpointCommand(QApplication& app, bool install)
 	const int flagIndex = args.indexOf(flag);
 	if (flagIndex < 0 || flagIndex + 1 >= args.size())
 	{
-		say(L"usage: DeviceSelector %s {endpoint-guid} [--install-mode lfx-gfx|sfx-mfx|sfx-efx] [--no-original-apo] [--asio-entry] [--asio-float64] [--receive] [--no-test]\n", reinterpret_cast<const wchar_t*>(flag.utf16()));
+		say(L"usage: DeviceSelector %s {endpoint-guid} [--install-mode lfx-gfx|sfx-mfx|sfx-efx] [--no-original-apo] [--asio-entry] [--asio-float64] [--asio-device-rate <hz>] [--receive] [--no-test]\n", reinterpret_cast<const wchar_t*>(flag.utf16()));
 		return 2;
 	}
 	const std::wstring guid = args[flagIndex + 1].toStdWString();
@@ -273,6 +274,21 @@ int runEndpointCommand(QApplication& app, bool install)
 		state.asioEntry = true;
 	if (args.contains(QStringLiteral("--asio-float64")))
 		state.asioEntryOptions.float64Samples = true;
+	const int rateIndex = args.indexOf(QStringLiteral("--asio-device-rate"));
+	if (rateIndex >= 0)
+	{
+		bool valid = false;
+		const QString rateText = rateIndex + 1 < args.size() ? args[rateIndex + 1] : QString();
+		const unsigned rate = rateText.toUInt(&valid);
+		for (const QChar character : rateText)
+			valid = valid && character >= QLatin1Char('0') && character <= QLatin1Char('9');
+		if (!valid || rate < 8000 || rate > 768000)
+		{
+			say(L"--asio-device-rate requires a whole number from 8000 to 768000 Hz\n");
+			return 2;
+		}
+		state.asioEntryOptions.deviceSampleRate = rate;
+	}
 	if (install && args.contains(QStringLiteral("--receive")))
 	{
 		state.receiveFromEndpoints = true;

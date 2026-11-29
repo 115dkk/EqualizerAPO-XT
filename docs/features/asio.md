@@ -247,6 +247,91 @@ an application does, and requires the driver to report 64-bit float and the
 configured preamp to arrive on the far side. Not yet run under a DAW or
 player that outputs 64-bit float.
 
+## Holding the device at one sample rate
+
+An entry can keep the device at one sample rate whatever rate the
+application plays at. The application opens the entry at its own rate (a
+player usually follows the file: 44.1 kHz for a CD rip, 48 kHz for a film
+soundtrack) and the wrapper converts between that rate and the device's, in
+both directions. The engine runs at the device's rate, so the configuration
+sees one rate however the source changes. That matters for convolution: the
+engine refuses an impulse response whose sample rate differs from the
+stream's, so without the option a configuration built on 48 kHz impulse
+responses loses its convolution filters whenever a 44.1 kHz file plays.
+
+When the application asks for the held rate itself, nothing is converted
+and the device receives exactly what it receives without the option. The
+same holds when the device refuses the held rate: the entry then behaves as
+if the option were off and says so in `EqualizerAPOAsio.log`.
+
+**Which rates.** Any rate in whole hertz, as long as the larger of the two
+rates divided by their greatest common divisor is 4096 or less. Every pair
+among 44.1, 48, 88.2, 96, 176.4 and 192 kHz qualifies.
+
+**Buffer size.** The application picks its buffer size from what the device
+offers, as without the option. The device runs at the size it allows that
+is nearest to the application's buffer scaled by the ratio of the rates, and
+each device period calls the application as many times as the device needs
+output for: once in most periods, sometimes twice or not at all.
+
+**Quality.** One linear-phase filter (a Kaiser-windowed sinc, computed in
+64-bit float), flat to 20 kHz when the lower of the two rates is 44.1 kHz and
+to the same fraction of its Nyquist frequency at other rates. Everything
+above the lower rate's Nyquist frequency is suppressed by at least 150 dB.
+Measured on 44.1, 48, 88.2, 96 and 192 kHz pairs in both directions: passband
+error under 0.0000002 dB, the residual of passband tones at -159 dB or lower,
+images and aliases at -154.7 dB or lower. The output does not depend on how
+the audio is cut into buffers.
+
+**Latency.** Conversion adds the filter's delay in each direction: 2.41 ms
+for 44.1 kHz audio on a 48 kHz device, 2.42 ms for 48 kHz audio on a
+44.1 kHz device, and 2.22 ms for 48 or 96 kHz audio on a device at another
+rate of that family. The input direction also waits one application buffer
+and two frames. The application is called at the moments the device needs
+output, and those can come up to a buffer before the device has delivered
+that much input. Both delays are part of what the entry reports through the
+driver's latency query, so an application that compensates for latency
+keeps recordings in place. The device's own latency comes on top, and in
+the default mode one buffer of the engine host. Measured with the test
+driver, 44.1 kHz audio on a 48 kHz device:
+
+| Application buffer | Added on output | Added on input |
+|---|---|---|
+| 64 frames | 2.4 ms | 3.9 ms |
+| 512 frames | 2.4 ms | 14.1 ms |
+| 2048 frames | 2.4 ms | 48.9 ms |
+
+The application's sample position moves on by its own buffer size at each
+call, and its time stamps are those positions placed on the device's clock.
+
+**Rate changes.** If the application changes its rate while it has the
+device open, the entry asks it to reset, and the new rate applies when it
+reopens the device. If something else moves the device to another rate, the
+entry also asks the application to reset, and puts the device back at the
+held rate when the application reopens it. Without the option the device
+follows the application, as before.
+
+**Turning it on.** The Device Selector has no check box for it yet. Two ways
+reach the setting:
+
+- For an endpoint's entry, from an elevated terminal: `DeviceSelector
+  --install-endpoint {guid} --asio-entry --asio-device-rate 48000`.
+- For any entry, the `DeviceSampleRate` value (DWORD, in hertz; 0 turns it
+  off) of the entry's record, described under
+  [Options in the Device Selector](#options-in-the-device-selector).
+
+The application reads the setting when it opens the driver.
+
+Checked on CI with the test driver and a test endpoint: the rate calls, a
+1 kHz tone at 44.1 kHz arriving on a 48 kHz device with its level (through
+no processing, through the engine in the same process, and through the real
+engine host in both modes), the input direction against an independent
+conversion, the reported latencies against an impulse, equal and refused
+rates bit for bit, rate changes, the device's buffer size, and the sample
+position and time stamps, also across a stop and start on a device that
+carries its own position on (the endpoint entry's device does). Not yet run
+with a real device, DAW or player.
+
 ## Options in the Device Selector
 
 Besides the synchronous mode and its wait time, an ASIO entry's
@@ -273,7 +358,9 @@ The record behind an entry lives under
 `HKEY_LOCAL_MACHINE\SOFTWARE\EqualizerAPO\ASIO\<wrapper CLSID>`: `Mode`,
 `DeadlinePercent`, `DeadlineUs` (an explicit microsecond budget, normally 0),
 `AutoStart`, `Register32`, `Float64Samples` (see
-[Sample precision and 64-bit float](#sample-precision-and-64-bit-float)).
+[Sample precision and 64-bit float](#sample-precision-and-64-bit-float)),
+`DeviceSampleRate` (see
+[Holding the device at one sample rate](#holding-the-device-at-one-sample-rate)).
 
 ## When something is off
 
@@ -324,4 +411,5 @@ DAW; hosts that process outside the buffer callback without calling
 `ASIOOutputReady` get their first buffer committed early once, before the
 wrapper learns their habit. The 64-bit float option has been exercised by
 the probe standing in for the application, not by an application that
-outputs 64-bit float.
+outputs 64-bit float. Holding the device at one sample rate has been run
+with the test driver and a test endpoint only.

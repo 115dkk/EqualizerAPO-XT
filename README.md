@@ -69,9 +69,13 @@ Current work areas:
    in the Device Selector that is off by default
    ([#530](https://github.com/115dkk/EqualizerAPO-XT/pull/530),
    [#531](https://github.com/115dkk/EqualizerAPO-XT/pull/531), proposed in
-   [#528](https://github.com/115dkk/EqualizerAPO-XT/issues/528)). Remaining:
-   runs under more DAWs, the x64 entry for x64 DAWs on ARM64 machines, and
-   the 64-bit float option under an application that outputs 64-bit float.
+   [#528](https://github.com/115dkk/EqualizerAPO-XT/issues/528)). In
+   progress: an entry can hold the device at one sample rate and convert the
+   application's, so 44.1 kHz files play through a configuration built for
+   48 kHz ([#556](https://github.com/115dkk/EqualizerAPO-XT/pull/556)); its Device Selector check box comes in a
+   separate change. Remaining: runs under more DAWs, the x64 entry for x64
+   DAWs on ARM64 machines, the 64-bit float option under an application that
+   outputs 64-bit float, and the held sample rate on a real device.
 8. Recording devices ([#321](https://github.com/115dkk/EqualizerAPO-XT/pull/321)) -
    a field report of a microphone with neither the EQ nor a VST applied.
    The path is now measured on every build: a CI gate installs a virtual

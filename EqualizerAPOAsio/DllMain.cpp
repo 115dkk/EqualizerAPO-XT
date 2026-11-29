@@ -193,6 +193,8 @@ namespace
 				options.processInput = value == L"1";
 			else if (key == L"float64")
 				options.float64Samples = value == L"1";
+			else if (key == L"rate")
+				options.deviceSampleRate = static_cast<double>(std::wcstoul(value.c_str(), nullptr, 10));
 			else if (key == L"mode")
 				options.mode = value == L"pipelined" ? Mode::Pipelined : Mode::Sync;
 			else if (key == L"deadline")

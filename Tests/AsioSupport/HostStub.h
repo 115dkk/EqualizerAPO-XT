@@ -206,6 +206,7 @@ namespace asiotest
 		size_t switchLogOverflow() const noexcept {return switchLogOverflow_;}
 		int64_t qpcFrequency() const noexcept {return qpcFrequency_;}
 		ASIOCallbacks* callbacks() noexcept {return &callbacks_;}
+		const ASIOTime& lastTimeInfo() const noexcept {return lastTimeInfo_;}
 
 		// Optional: something to run inside every switch (a test stopping
 		// the driver from the callback, for instance).
@@ -223,7 +224,11 @@ namespace asiotest
 		static ASIOTime* bufferSwitchTimeInfoThunk(ASIOTime* params, long index, ASIOBool direct)
 		{
 			if (current_ != nullptr)
+			{
+				if (params != nullptr)
+					current_->lastTimeInfo_ = *params;
 				current_->onBufferSwitch(index, direct, true);
+			}
 			return params;
 		}
 
@@ -351,6 +356,7 @@ namespace asiotest
 
 		Options options_;
 		ASIOCallbacks callbacks_ = {};
+		ASIOTime lastTimeInfo_ = {};
 		eapo::asio::SampleCodec codec_;
 		IASIO* driver_ = nullptr;
 		long frames_ = 0;

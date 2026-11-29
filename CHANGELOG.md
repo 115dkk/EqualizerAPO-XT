@@ -14,6 +14,27 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+- **ASIO: an entry can keep the device at one sample rate and convert the
+  application's.** A player that follows each file's rate used to switch the
+  device between 44.1 and 48 kHz, and a configuration built on 48 kHz
+  impulse responses lost its convolution filters whenever a 44.1 kHz file
+  played, because the engine refuses an impulse response at another rate.
+  With the entry's new `DeviceSampleRate` setting the device stays at that
+  rate, the application opens the entry at any rate that relates to it
+  (44.1, 48, 88.2, 96, 176.4, 192 kHz and so on), and the engine always runs
+  at the device's rate. The conversion is flat to 20 kHz and keeps
+  everything above the lower Nyquist frequency at least 150 dB down. It adds
+  2.4 ms in each direction for 44.1 kHz audio on a 48 kHz device, and on
+  input one more application buffer; the entry reports both to the
+  application. When the application uses the held rate, nothing changes.
+  Set it with `DeviceSelector --install-endpoint {guid} --asio-entry
+  --asio-device-rate 48000` or the entry's `DeviceSampleRate` registry
+  value; the Device Selector has no check box for it yet. Checked with the
+  test driver and a test endpoint; not yet run with a real device, DAW or
+  player. Proposed in
+  [#528](https://github.com/115dkk/EqualizerAPO-XT/issues/528).
+  ([#556](https://github.com/115dkk/EqualizerAPO-XT/pull/556))
+
 ## v2.86.6 — 2026-11-29
 
 - **Send: a receiving endpoint that resamples now starts, and keeps the
