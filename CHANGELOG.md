@@ -14,6 +14,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.88.1 — 2026-11-29
+
 - **ASIO: with Allow resampling, an entry goes silent instead of playing at
   the wrong speed when the device's sample rate changes under it.** Until the
   application reopened the device, the entry kept converting for the old
