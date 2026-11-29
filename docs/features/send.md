@@ -169,15 +169,19 @@ timing as without resampling.
 
 **The latency it needs.** When a read starts, the sender can be a whole block
 ahead of what it has written, and the read then takes one receiver block; the
-kernel delay comes on top. D therefore has to be at least the kernel delay
-plus one sender block plus one receiver block (counted in sender frames, with
-0.1 percent to spare). With a smaller D the receiver holds that sum instead
-and says so in the log, with the `Latency=` value to write on the Send line;
-until the line has it, the receiving endpoint plays later than the sender's
-compensation allows for, by the difference. The default D (twice the sender's
-block) is such a case when both endpoints have the same period: it is short
-by the kernel delay and the spare, 49 frames or 1.1 ms at 44.1 kHz. A latency
-no larger than the kernel delay is refused.
+kernel delay comes on top. And while the controller catches up with a
+receiver whose clock is faster than the sender's, the output runs ahead of
+its target for a moment: by 0.5 ms at 200 ppm, 1.3 ms at 500 ppm and 2.7 ms
+at 1000 ppm, measured on the reader. D therefore has to be at least the
+kernel delay plus one sender block plus one receiver block (counted in sender
+frames, with 0.1 percent to spare) plus 3.3 ms, the error at which the
+controller asks for its largest correction. With a smaller D the receiver
+holds that sum instead and says so in the log, with the `Latency=` value to
+write on the Send line; until the line has it, the receiving endpoint plays
+later than the sender's compensation allows for, by the difference. The
+default D (twice the sender's block) is such a case when both endpoints have
+the same period: it is 196 frames short at 44.1 kHz, 4.4 ms. A latency no
+larger than the kernel delay is refused.
 
 Checked on the reader with explicit clock values (sender 44.1 kHz in
 441-frame blocks every 10 ms, receiver 48 kHz in 480-frame reads, reads
@@ -186,7 +190,10 @@ delivered from the first one on, and the output stayed within half a sender
 frame of the held latency. With 0.3 ms of jitter on the read times it stayed
 within 23 frames (the jitter itself is 13). With the receiver's clock 500 ppm
 off it stayed within 59 frames while the controller settled and within a
-fifth of a frame afterwards. Through v2.86.5 the reader emptied its queue
+fifth of a frame afterwards. With the default D and the receiver's clock 500
+or 900 ppm fast, with and without jitter, no read ran dry in two minutes;
+without the 3.3 ms, the 500 ppm case ran dry six times in that time. Through
+v2.86.5 the reader emptied its queue
 whenever the queue was not yet full, so it started only when a read came
 within half a sender frame of one of the sender's writes (on the same
 timeline with reads 5 ms after the writes, none of 6000 reads was delivered),

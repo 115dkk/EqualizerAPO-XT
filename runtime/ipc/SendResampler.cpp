@@ -59,6 +59,16 @@ namespace eapo::ipc::send
 		return static_cast<uint32_t>(delay);
 	}
 
+	uint32_t SendResampler::settlingHeadroomFrames(double sourceRate)
+	{
+		if (!std::isfinite(sourceRate) || sourceRate <= 0.0)
+			throw std::invalid_argument("SendResampler rates must be finite and positive");
+		const double frames = std::ceil(sourceRate * maximumCorrectionPpm / proportionalPpmPerSecond);
+		if (!std::isfinite(frames) || frames > static_cast<double>(UINT32_MAX))
+			throw std::invalid_argument("SendResampler rate is not representable");
+		return static_cast<uint32_t>(frames);
+	}
+
 	void SendResampler::prepare(uint32_t channels, double sourceRate, double destinationRate,
 		uint32_t capacityFrames, uint32_t targetFrames)
 	{
@@ -204,7 +214,7 @@ namespace eapo::ipc::send
 		if (driftCorrectionEnabled_)
 		{
 			const double errorSeconds = (filteredOccupancy_ - targetFrames_) * inverseSourceRate_;
-			const double proportionalPpm = 0.3e6 * errorSeconds;
+			const double proportionalPpm = proportionalPpmPerSecond * errorSeconds;
 			const double candidate = (std::clamp)(integralPpm_ + 0.02e6 * errorSeconds * outputPeriod_,
 				-maximumCorrectionPpm, maximumCorrectionPpm);
 			const double requested = proportionalPpm + candidate;

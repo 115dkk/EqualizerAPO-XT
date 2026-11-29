@@ -36,6 +36,9 @@ namespace eapo::ipc::send
 	public:
 		static constexpr double maximumCorrectionPpm = 1000.0;
 		static constexpr double maximumSlewPpmPerSecond = 200.0;
+		// The controller's proportional gain: ppm of correction per second by
+		// which the output plays later (or earlier) than its target.
+		static constexpr double proportionalPpmPerSecond = 0.3e6;
 		static constexpr uint32_t phaseCount = 1024;
 
 		enum class RenderStatus
@@ -59,6 +62,15 @@ namespace eapo::ipc::send
 		// upsampling it is 48 source frames; downsampling scales it by the nominal
 		// source/destination ratio so the 6 percent transition band remains useful.
 		static uint32_t filterDelayFrames(double sourceRate, double destinationRate);
+
+		// How far the output may run ahead of its target, in source frames, while
+		// the controller catches up with a consumer whose clock is faster than the
+		// producer's: the error at which the proportional term alone asks for the
+		// maximum correction (3.3 ms). A reader that keeps this much queued beyond
+		// what one block takes does not run dry while the controller settles.
+		// Measured on the reader: 0.5 ms at 200 ppm, 1.3 ms at 500 ppm, 2.7 ms at
+		// 1000 ppm.
+		static uint32_t settlingHeadroomFrames(double sourceRate);
 
 		void prepare(uint32_t channels, double sourceRate, double destinationRate,
 			uint32_t capacityFrames, uint32_t targetFrames);

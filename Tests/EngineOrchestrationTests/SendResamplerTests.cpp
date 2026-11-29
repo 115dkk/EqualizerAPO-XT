@@ -13,6 +13,7 @@
 #include <cstdlib>
 #include <limits>
 #include <new>
+#include <stdexcept>
 #include <vector>
 
 #include "runtime/ipc/SendResampler.h"
@@ -276,6 +277,28 @@ TEST_CASE(EngineOrchestrationTests, testSendResamplerScrubsNonfiniteInput)
 TEST_CASE(EngineOrchestrationTests, testSendResamplerArrivalLeadCompletesPriming)
 {
 	checkArrivalLeadCompletesPriming(harness);
+}
+
+TEST_CASE(EngineOrchestrationTests, testSendResamplerSettlingHeadroom)
+{
+	// The error at which the proportional term asks for the maximum correction:
+	// 1000 ppm / 0.3e6 ppm per second = 1/300 s of source frames, rounded up.
+	harness.expectEqual(SendResampler::settlingHeadroomFrames(44'100.0), uint32_t(147),
+		"the settling headroom at 44.1 kHz is 147 frames");
+	harness.expectEqual(SendResampler::settlingHeadroomFrames(48'000.0), uint32_t(160),
+		"the settling headroom at 48 kHz is 160 frames");
+	harness.expectEqual(SendResampler::settlingHeadroomFrames(96'000.0), uint32_t(320),
+		"the settling headroom at 96 kHz is 320 frames");
+	bool refusedZero = false;
+	try
+	{
+		(void)SendResampler::settlingHeadroomFrames(0.0);
+	}
+	catch (const std::invalid_argument&)
+	{
+		refusedZero = true;
+	}
+	harness.expect(refusedZero, "a zero rate has no settling headroom");
 }
 
 TEST_CASE(EngineOrchestrationTests, testSendResamplerReadPathAllocatesNothing)

@@ -27,9 +27,10 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
   it plays. It now starts at its first read and holds the latency itself, to
   within half a frame on steady timing. One thing to check in an existing
   setup: resampling needs a `Latency` of at least one block of each endpoint
-  plus 48 frames. A Send line without `Latency` is about 1 ms short of that
-  when both endpoints have the same period; the receiving endpoint then plays
-  that much later, and the log names the value to put on the line. Checked on
+  plus 4.4 ms (the filter's delay, and room for the drift correction to
+  settle). A Send line without `Latency` is that 4.4 ms short when both
+  endpoints have the same period; the receiving endpoint then plays that much
+  later, and the log names the value to put on the line. Checked on
   the receiving code with explicit clock values; not run on two audio devices
   at different sample rates.
   ([#555](https://github.com/115dkk/EqualizerAPO-XT/pull/555))

@@ -272,8 +272,8 @@ namespace
 			};
 			const ResamplingTimelineResult result = runResamplingTimeline(harness, timeline);
 			const std::string label = "default latency offset " + std::to_string(offset);
-			harness.expectEqual(result.resampleDelayFrames, uint32_t(931),
-				label + " holds one sender block, one receiver block and the filter delay");
+			harness.expectEqual(result.resampleDelayFrames, uint32_t(1'078),
+				label + " holds one sender block, one receiver block, the filter delay and the settling headroom");
 			harness.expectEqual(result.delivered, timeline.reads,
 				label + " delivers every read");
 			harness.expectEqual(result.firstDelivered, 0,
@@ -281,7 +281,7 @@ namespace
 			harness.expectEqual(result.underruns, uint64_t(0),
 				label + " has no underruns");
 			harness.expect(result.worstLagDeviation <= 1.0,
-				label + " holds the enlarged 931-frame lag within one frame");
+				label + " holds the enlarged 1078-frame lag within one frame");
 		}
 	}
 
@@ -357,7 +357,7 @@ namespace
 		for (const ResamplingTimeline& timeline : timelines)
 		{
 			const ResamplingTimelineResult result = runResamplingTimeline(harness, timeline);
-			const uint32_t expectedDelay = timeline.delayFrames == 960 ? 1'014 : 1'920;
+			const uint32_t expectedDelay = timeline.delayFrames == 960 ? 1'174 : 1'920;
 			harness.expectEqual(result.resampleDelayFrames, expectedDelay,
 				std::string(timeline.name) + " reports the delay it holds");
 			harness.expectEqual(result.delivered, timeline.reads,
@@ -368,6 +368,45 @@ namespace
 				std::string(timeline.name) + " has no underruns");
 			harness.expect(result.worstLagDeviation <= 1.0,
 				std::string(timeline.name) + " holds lag within one sender frame");
+		}
+	}
+
+	// The default latency leaves nothing to spare beyond what the plan holds, and
+	// a receiver whose clock is faster than the sender's runs ahead of its
+	// target while the controller catches up. The plan's settling headroom has
+	// to cover that, or the queue runs dry each time the reads drift through
+	// the phase just before the sender's writes.
+	void checkResamplingDefaultLatencyWithClockOffset(test::Harness& harness)
+	{
+		const ResamplingTimeline timelines[] = {
+			{"default latency, receiver minus 500 ppm", 44'100.0, 48'000.0, 441, 480,
+				882, -1.0, 105.0, 9.995, 0.0, 12'000},
+			{"default latency, receiver plus 500 ppm", 44'100.0, 48'000.0, 441, 480,
+				882, -1.0, 105.0, 10.005, 0.0, 12'000},
+			{"default latency, receiver minus 900 ppm", 44'100.0, 48'000.0, 441, 480,
+				882, -1.0, 105.0, 9.991, 0.0, 12'000},
+			{"default latency, receiver minus 500 ppm with jitter", 44'100.0, 48'000.0, 441, 480,
+				882, -1.0, 105.0, 9.995, 0.3, 12'000},
+			{"default latency downsampling, receiver minus 500 ppm", 48'000.0, 44'100.0, 480, 441,
+				960, -1.0, 105.0, 9.995, 0.0, 12'000}
+		};
+		for (const ResamplingTimeline& timeline : timelines)
+		{
+			const ResamplingTimelineResult result = runResamplingTimeline(harness, timeline);
+			const uint32_t headroom = SendResampler::settlingHeadroomFrames(timeline.senderSampleRate);
+			harness.expectEqual(result.delivered, timeline.reads,
+				std::string(timeline.name) + " delivers every read");
+			harness.expectEqual(result.firstDelivered, 0,
+				std::string(timeline.name) + " delivers its first read");
+			harness.expectEqual(result.underruns, uint64_t(0),
+				std::string(timeline.name) + " has no underruns");
+			harness.expect(result.worstLagDeviation <= static_cast<double>(headroom),
+				std::string(timeline.name) + " stays within the settling headroom the plan holds");
+			if (timeline.jitterMilliseconds == 0.0)
+			{
+				harness.expectNear(result.finalMeanLag, static_cast<double>(result.resampleDelayFrames), 1.0,
+					std::string(timeline.name) + " settles its final mean lag at what the plan holds");
+			}
 		}
 	}
 
@@ -782,10 +821,10 @@ namespace
 		const AttachPlan enlargedRatePlan = attach(region, {L"L"}, 0, blockFrames, true);
 		harness.expectTrue(enlargedRatePlan.ok,
 			"attach accepts the different rate with a full receiver block");
-		harness.expectEqual(enlargedRatePlan.resamplerTargetFrames, uint32_t(922),
-			"the full receiver block raises the resampler target to 922 frames");
-		harness.expectEqual(enlargedRatePlan.resampleDelayFrames, uint32_t(970),
-			"the full receiver block raises the held delay to 970 frames");
+		harness.expectEqual(enlargedRatePlan.resamplerTargetFrames, uint32_t(1'069),
+			"the full receiver block raises the resampler target to 1069 frames");
+		harness.expectEqual(enlargedRatePlan.resampleDelayFrames, uint32_t(1'117),
+			"the full receiver block raises the held delay to 1117 frames");
 
 		writer.publish(valid, qpcFrequency);
 		const AttachPlan equalRatePlan = attach(region, {L"L"}, 0, blockFrames, true);
@@ -976,6 +1015,7 @@ TEST_CASE(EngineOrchestrationTests, testSendRingResamplingTimelines)
 	checkResamplingAnchorsAtFirstRead(harness);
 	checkResamplingWithJitter(harness);
 	checkResamplingClockOffset(harness);
+	checkResamplingDefaultLatencyWithClockOffset(harness);
 	checkResamplingDownsample(harness);
 }
 

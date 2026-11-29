@@ -300,9 +300,11 @@ namespace eapo::ipc::send
 		uint64_t heldDelayFrames = delayFrames;
 		if (resample)
 		{
+			uint32_t settlingHeadroom = 0;
 			try
 			{
 				filterDelay = SendResampler::filterDelayFrames(senderSampleRate, ownSampleRate);
+				settlingHeadroom = SendResampler::settlingHeadroomFrames(senderSampleRate);
 			}
 			catch (const std::invalid_argument&)
 			{
@@ -330,11 +332,15 @@ namespace eapo::ipc::send
 				static_cast<uint64_t>(receiverDemand));
 			// When a read starts, the sender can be a whole block ahead of what it
 			// has written, and the read then takes receiverDemand frames; the
-			// kernel delay comes on top. A latency below that sum would leave the
-			// queue short at that phase, so the reader holds the sum instead and
-			// the receiver names the difference in its log.
+			// kernel delay comes on top. While the controller catches up with a
+			// receiver clock that runs faster than the sender's, the output also
+			// runs ahead of its target for a moment (settlingHeadroomFrames). A
+			// latency below that sum would leave the queue short at that phase,
+			// so the reader holds the sum instead and the receiver names the
+			// difference in its log.
 			heldDelayFrames = (std::max)(heldDelayFrames,
-				uint64_t(filterDelay) + senderMaximum + static_cast<uint64_t>(receiverDemand));
+				uint64_t(filterDelay) + senderMaximum + static_cast<uint64_t>(receiverDemand)
+				+ settlingHeadroom);
 		}
 		if (reserve >= capacityFrames || heldDelayFrames >= capacityFrames - reserve)
 		{
