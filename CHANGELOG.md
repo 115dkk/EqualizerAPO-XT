@@ -14,6 +14,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.88.0 — 2026-11-29
+
 - **ASIO: an endpoint's entry starts its sample position from zero each time
   the application starts the stream.** After the application stopped and
   started the device again without reopening it, the position carried on
