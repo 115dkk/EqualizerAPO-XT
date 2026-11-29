@@ -294,9 +294,12 @@ namespace eapo::ipc::send
 		const uint32_t delayFrames = readWord(&header->delayFrames);
 		uint64_t reserve = uint64_t(ownMaxFrameCount) * 2;
 		uint32_t resamplerTargetFrames = 0;
+		uint32_t filterDelay = 0;
+		// How far behind the sender a resampling reader plays, in sender frames:
+		// the Send line's latency, unless that is too short (below).
+		uint64_t heldDelayFrames = delayFrames;
 		if (resample)
 		{
-			uint32_t filterDelay = 0;
 			try
 			{
 				filterDelay = SendResampler::filterDelayFrames(senderSampleRate, ownSampleRate);
@@ -314,7 +317,6 @@ namespace eapo::ipc::send
 				plan.reason = stream.str();
 				return plan;
 			}
-			resamplerTargetFrames = delayFrames - filterDelay;
 			const double receiverDemand = std::ceil(static_cast<double>(ownMaxFrameCount)
 				* senderSampleRate / ownSampleRate * 1.001);
 			if (!std::isfinite(receiverDemand)
@@ -326,12 +328,21 @@ namespace eapo::ipc::send
 			const uint64_t senderMaximum = readWord(&header->senderMaxFrameCount);
 			reserve = 2 * (std::max)(senderMaximum,
 				static_cast<uint64_t>(receiverDemand));
+			// When a read starts, the sender can be a whole block ahead of what it
+			// has written, and the read then takes receiverDemand frames; the
+			// kernel delay comes on top. A latency below that sum would leave the
+			// queue short at that phase, so the reader holds the sum instead and
+			// the receiver names the difference in its log.
+			heldDelayFrames = (std::max)(heldDelayFrames,
+				uint64_t(filterDelay) + senderMaximum + static_cast<uint64_t>(receiverDemand));
 		}
-		if (reserve >= capacityFrames || delayFrames >= capacityFrames - reserve)
+		if (reserve >= capacityFrames || heldDelayFrames >= capacityFrames - reserve)
 		{
 			plan.reason = L"latency too large for the ring";
 			return plan;
 		}
+		if (resample)
+			resamplerTargetFrames = static_cast<uint32_t>(heldDelayFrames) - filterDelay;
 		const int64_t qpcFrequency = readSigned64(&header->qpcFrequency);
 		if (qpcFrequency <= 0)
 		{
@@ -366,6 +377,7 @@ namespace eapo::ipc::send
 		plan.delayFrames = delayFrames;
 		plan.senderSampleRate = senderSampleRate;
 		plan.resamplerTargetFrames = resamplerTargetFrames;
+		plan.resampleDelayFrames = resample ? static_cast<uint32_t>(heldDelayFrames) : 0;
 		plan.resample = resample;
 		for (uint32_t channel = 0; channel < channelCount; channel++)
 		{
@@ -403,7 +415,10 @@ namespace eapo::ipc::send
 		  sourceFeedPos_(plan.readPos),
 		  resamplerTargetFrames_(plan.resamplerTargetFrames),
 		  resample_(plan.resample),
-		  anchored_(plan.anchored)
+		  // A resampling reader anchors at its first read: the read position has
+		  // to be taken at the moment the block starts playing, and attaching
+		  // happens some time before that on another thread.
+		  anchored_(plan.anchored && !plan.resample)
 	{
 		assert(region != nullptr);
 		assert(plan.ok);
@@ -491,12 +506,27 @@ namespace eapo::ipc::send
 					outputPlanes[ringChannel] = channels[target];
 				}
 			}
+			// How far the sender has moved on since its last block, by its own
+			// clock. The resampler holds the lag behind that position, not the
+			// length of the queue, which depends on when in the sender's period
+			// this read happens.
+			const double arrivalLead = (std::clamp)(static_cast<double>(nowQpc - cursor.qpc)
+				* senderSampleRate_ / static_cast<double>(qpcFrequency_),
+				0.0, static_cast<double>(capacityFrames));
 			const SendResampler::RenderStatus renderStatus = resampler_.render(
-				outputPlanes.data(), frameCount, mixMode_ == MixMode::Mix);
-			if (renderStatus != SendResampler::RenderStatus::Delivered)
+				outputPlanes.data(), frameCount, mixMode_ == MixMode::Mix, arrivalLead);
+			if (renderStatus == SendResampler::RenderStatus::Underrun)
 			{
+				// The queue ran dry and was dropped; the next read anchors again.
 				underrun = true;
 				anchored_ = false;
+			}
+			else if (renderStatus == SendResampler::RenderStatus::Priming)
+			{
+				// Nothing was played, and what is queued stays queued. Anchoring
+				// again here would empty the queue on every read, and the reader
+				// would never start.
+				underrun = true;
 			}
 
 			const SendResampler::Stats stats = resampler_.stats();

@@ -8,6 +8,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <random>
 #include <string>
 #include <vector>
 
@@ -123,6 +124,251 @@ namespace
 		int64_t nowQpc, uint32_t maxFrames = blockFrames, bool resample = false)
 	{
 		return prepareAttach(region.get(), sampleRate, maxFrames, deviceChannels, nowQpc, resample);
+	}
+
+	int64_t timelineQpc(double milliseconds)
+	{
+		return 1'000'000 + std::llround(milliseconds * 10'000.0);
+	}
+
+	struct ResamplingTimeline
+	{
+		const char* name;
+		double senderSampleRate;
+		double receiverSampleRate;
+		uint32_t senderBlockFrames;
+		uint32_t receiverBlockFrames;
+		uint32_t delayFrames;
+		double attachMilliseconds;
+		double firstReadMilliseconds;
+		double readPeriodMilliseconds;
+		double jitterMilliseconds;
+		int reads;
+	};
+
+	struct ResamplingTimelineResult
+	{
+		uint32_t resampleDelayFrames = 0;
+		int delivered = 0;
+		int firstDelivered = -1;
+		uint64_t underruns = 0;
+		double worstLagDeviation = 0.0;
+		double finalMeanLag = 0.0;
+	};
+
+	ResamplingTimelineResult runResamplingTimeline(test::Harness& harness,
+		const ResamplingTimeline& timeline)
+	{
+		AlignedRegion region;
+		SendWriterCore writer(region.get());
+		SendParams sendParams;
+		sendParams.senderId = 90;
+		sendParams.sampleRate = timeline.senderSampleRate;
+		sendParams.delayFrames = timeline.delayFrames;
+		sendParams.senderMaxFrameCount = timeline.senderBlockFrames;
+		sendParams.mixMode = MixMode::Replace;
+		sendParams.targetNames = {L"L"};
+		writer.publish(sendParams, qpcFrequency);
+
+		const double senderPeriodMilliseconds = 1'000.0 * timeline.senderBlockFrames
+			/ timeline.senderSampleRate;
+		uint64_t writtenFrames = 0;
+		int senderBlocks = 0;
+		std::vector<float> input(timeline.senderBlockFrames);
+		const float* const inputPlanes[] = {input.data()};
+		auto writeUntil = [&](double milliseconds) {
+			while (senderBlocks * senderPeriodMilliseconds <= milliseconds)
+			{
+				for (uint32_t frame = 0; frame < timeline.senderBlockFrames; frame++)
+					input[frame] = static_cast<float>(writtenFrames + frame);
+				writer.write(inputPlanes, 1, timeline.senderBlockFrames,
+					timelineQpc(senderBlocks * senderPeriodMilliseconds));
+				writtenFrames += timeline.senderBlockFrames;
+				senderBlocks++;
+			}
+		};
+
+		writeUntil(timeline.attachMilliseconds);
+		const AttachPlan plan = prepareAttach(region.get(), timeline.receiverSampleRate,
+			timeline.receiverBlockFrames, {L"L"}, timelineQpc(timeline.attachMilliseconds), true);
+		harness.require(plan.ok, std::string(timeline.name) + " attaches the resampling reader");
+		ResamplingTimelineResult result;
+		result.resampleDelayFrames = plan.resampleDelayFrames;
+		SendReaderCore reader(region.get(), plan, timeline.receiverSampleRate,
+			timeline.receiverBlockFrames);
+		std::vector<double> output(timeline.receiverBlockFrames, 0.0);
+		double* const outputPlanes[] = {output.data()};
+		std::mt19937 random(12345);
+		std::uniform_real_distribution<double> jitter(
+			-timeline.jitterMilliseconds, timeline.jitterMilliseconds);
+		double finalLagSum = 0.0;
+		int finalLagCount = 0;
+		for (int index = 0; index < timeline.reads; index++)
+		{
+			const double readMilliseconds = timeline.firstReadMilliseconds
+				+ index * timeline.readPeriodMilliseconds
+				+ (timeline.jitterMilliseconds > 0.0 ? jitter(random) : 0.0);
+			writeUntil(readMilliseconds);
+			std::fill(output.begin(), output.end(), 0.0);
+			const SendReaderCore::Status status = reader.read(outputPlanes, 1,
+				timeline.receiverBlockFrames, timelineQpc(readMilliseconds));
+			if (status != SendReaderCore::Status::Delivered)
+				continue;
+			if (result.firstDelivered < 0)
+				result.firstDelivered = index;
+			result.delivered++;
+			const double lastWriteMilliseconds = (senderBlocks - 1) * senderPeriodMilliseconds;
+			const double senderPosition = static_cast<double>(writtenFrames)
+				+ (readMilliseconds - lastWriteMilliseconds)
+					* timeline.senderSampleRate / 1'000.0;
+			const double lag = senderPosition - output[0];
+			if (result.delivered >= 2)
+			{
+				result.worstLagDeviation = (std::max)(result.worstLagDeviation,
+					std::abs(lag - plan.resampleDelayFrames));
+			}
+			if (index >= timeline.reads - 200)
+			{
+				finalLagSum += lag;
+				finalLagCount++;
+			}
+		}
+		result.underruns = reader.underruns();
+		if (finalLagCount != 0)
+			result.finalMeanLag = finalLagSum / finalLagCount;
+		return result;
+	}
+
+	void checkResamplingFirstFillAndLag(test::Harness& harness)
+	{
+		const double offsets[] = {0.02, 1.0, 2.5, 5.0, 7.5, 9.9};
+		for (double offset : offsets)
+		{
+			const ResamplingTimeline timeline = {
+				"44.1-to-48 kHz first fill", 44'100.0, 48'000.0, 441, 480,
+				1'920, -1.0, 100.0 + offset, 10.0, 0.0, 300
+			};
+			const ResamplingTimelineResult result = runResamplingTimeline(harness, timeline);
+			const std::string label = "44.1-to-48 kHz offset " + std::to_string(offset);
+			harness.expectEqual(result.delivered, timeline.reads,
+				label + " delivers every read");
+			harness.expectEqual(result.firstDelivered, 0,
+				label + " delivers its first read");
+			harness.expectEqual(result.underruns, uint64_t(0),
+				label + " has no underruns");
+			harness.expect(result.worstLagDeviation <= 1.0,
+				label + " holds the requested 1920-frame lag within one frame");
+		}
+	}
+
+	void checkResamplingDefaultLatency(test::Harness& harness)
+	{
+		const double offsets[] = {0.02, 1.0, 2.5, 5.0, 7.5, 9.9};
+		for (double offset : offsets)
+		{
+			const ResamplingTimeline timeline = {
+				"44.1-to-48 kHz default latency", 44'100.0, 48'000.0, 441, 480,
+				882, -1.0, 100.0 + offset, 10.0, 0.0, 300
+			};
+			const ResamplingTimelineResult result = runResamplingTimeline(harness, timeline);
+			const std::string label = "default latency offset " + std::to_string(offset);
+			harness.expectEqual(result.resampleDelayFrames, uint32_t(931),
+				label + " holds one sender block, one receiver block and the filter delay");
+			harness.expectEqual(result.delivered, timeline.reads,
+				label + " delivers every read");
+			harness.expectEqual(result.firstDelivered, 0,
+				label + " delivers its first read");
+			harness.expectEqual(result.underruns, uint64_t(0),
+				label + " has no underruns");
+			harness.expect(result.worstLagDeviation <= 1.0,
+				label + " holds the enlarged 931-frame lag within one frame");
+		}
+	}
+
+	void checkResamplingAnchorsAtFirstRead(test::Harness& harness)
+	{
+		const ResamplingTimeline timelines[] = {
+			{"attach at 103 ms and read at 105 ms", 44'100.0, 48'000.0, 441, 480,
+				1'920, 103.0, 105.0, 10.0, 0.0, 300},
+			{"attach at 103 ms and read at 112 ms", 44'100.0, 48'000.0, 441, 480,
+				1'920, 103.0, 112.0, 10.0, 0.0, 300}
+		};
+		for (const ResamplingTimeline& timeline : timelines)
+		{
+			const ResamplingTimelineResult result = runResamplingTimeline(harness, timeline);
+			harness.expectEqual(result.delivered, timeline.reads,
+				std::string(timeline.name) + " delivers every read");
+			harness.expectEqual(result.underruns, uint64_t(0),
+				std::string(timeline.name) + " has no underruns");
+			harness.expect(result.worstLagDeviation <= 1.0,
+				std::string(timeline.name) + " anchors at the first read and holds lag");
+		}
+	}
+
+	void checkResamplingWithJitter(test::Harness& harness)
+	{
+		const ResamplingTimeline timeline = {
+			"44.1-to-48 kHz jitter", 44'100.0, 48'000.0, 441, 480,
+			1'920, -1.0, 105.0, 10.0, 0.3, 3'000
+		};
+		const ResamplingTimelineResult result = runResamplingTimeline(harness, timeline);
+		harness.expectEqual(result.delivered, timeline.reads,
+			"the jitter timeline delivers every read");
+		harness.expectEqual(result.firstDelivered, 0,
+			"the jitter timeline delivers its first read");
+		harness.expectEqual(result.underruns, uint64_t(0),
+			"the jitter timeline has no underruns");
+		harness.expect(result.worstLagDeviation <= 30.0,
+			"the jitter timeline keeps lag within 30 sender frames");
+	}
+
+	void checkResamplingClockOffset(test::Harness& harness)
+	{
+		const ResamplingTimeline timelines[] = {
+			{"44.1-to-48 kHz receiver plus 500 ppm", 44'100.0, 48'000.0, 441, 480,
+				1'920, -1.0, 105.0, 10.005, 0.0, 12'000},
+			{"44.1-to-48 kHz receiver minus 500 ppm", 44'100.0, 48'000.0, 441, 480,
+				1'920, -1.0, 105.0, 9.995, 0.0, 12'000}
+		};
+		for (const ResamplingTimeline& timeline : timelines)
+		{
+			const ResamplingTimelineResult result = runResamplingTimeline(harness, timeline);
+			harness.expectEqual(result.delivered, timeline.reads,
+				std::string(timeline.name) + " delivers every read");
+			harness.expectEqual(result.firstDelivered, 0,
+				std::string(timeline.name) + " delivers its first read");
+			harness.expectEqual(result.underruns, uint64_t(0),
+				std::string(timeline.name) + " has no underruns");
+			harness.expect(result.worstLagDeviation <= 80.0,
+				std::string(timeline.name) + " keeps transient lag within 80 frames");
+			harness.expectNear(result.finalMeanLag, 1'920.0, 1.0,
+				std::string(timeline.name) + " settles its final mean lag at the target");
+		}
+	}
+
+	void checkResamplingDownsample(test::Harness& harness)
+	{
+		const ResamplingTimeline timelines[] = {
+			{"48-to-44.1 kHz requested latency", 48'000.0, 44'100.0, 480, 441,
+				1'920, -1.0, 105.0, 10.0, 0.0, 300},
+			{"48-to-44.1 kHz enlarged latency", 48'000.0, 44'100.0, 480, 441,
+				960, -1.0, 109.9, 10.0, 0.0, 300}
+		};
+		for (const ResamplingTimeline& timeline : timelines)
+		{
+			const ResamplingTimelineResult result = runResamplingTimeline(harness, timeline);
+			const uint32_t expectedDelay = timeline.delayFrames == 960 ? 1'014 : 1'920;
+			harness.expectEqual(result.resampleDelayFrames, expectedDelay,
+				std::string(timeline.name) + " reports the delay it holds");
+			harness.expectEqual(result.delivered, timeline.reads,
+				std::string(timeline.name) + " delivers every read");
+			harness.expectEqual(result.firstDelivered, 0,
+				std::string(timeline.name) + " delivers its first read");
+			harness.expectEqual(result.underruns, uint64_t(0),
+				std::string(timeline.name) + " has no underruns");
+			harness.expect(result.worstLagDeviation <= 1.0,
+				std::string(timeline.name) + " holds lag within one sender frame");
+		}
 	}
 
 	void checkWriterOwnershipAfterIdleTakeover(test::Harness& harness)
@@ -524,13 +770,22 @@ namespace
 		harness.expectFalse(ratePlan.ok, "attach refuses a different sample rate");
 		harness.expect(ratePlan.reason == L"sample rate 44100 differs from this endpoint's 48000",
 			"sample-rate refusal names both rates");
-		const AttachPlan resampledRatePlan = attach(region, {L"L"}, 0, blockFrames, true);
+		const AttachPlan resampledRatePlan = attach(region, {L"L"}, 0, 240, true);
 		harness.expectTrue(resampledRatePlan.ok,
 			"attach accepts a different sample rate when receiving resampling is enabled");
 		harness.expectEqual(resampledRatePlan.resamplerTargetFrames, uint32_t(912),
 			"the 48-frame sinc delay is folded into the 960-frame Send latency");
+		harness.expectEqual(resampledRatePlan.resampleDelayFrames, uint32_t(960),
+			"a 240-frame receiver block fits within the requested Send latency");
 		harness.expectTrue(resampledRatePlan.resample,
 			"a different sample rate turns the resampler on");
+		const AttachPlan enlargedRatePlan = attach(region, {L"L"}, 0, blockFrames, true);
+		harness.expectTrue(enlargedRatePlan.ok,
+			"attach accepts the different rate with a full receiver block");
+		harness.expectEqual(enlargedRatePlan.resamplerTargetFrames, uint32_t(922),
+			"the full receiver block raises the resampler target to 922 frames");
+		harness.expectEqual(enlargedRatePlan.resampleDelayFrames, uint32_t(970),
+			"the full receiver block raises the held delay to 970 frames");
 
 		writer.publish(valid, qpcFrequency);
 		const AttachPlan equalRatePlan = attach(region, {L"L"}, 0, blockFrames, true);
@@ -540,6 +795,8 @@ namespace
 		harness.expectEqual(equalRatePlan.resamplerTargetFrames, uint32_t(0),
 			"an equal-rate plan has no resampler target");
 		const AttachPlan directPlan = attach(region, {L"L"}, 0);
+		harness.expectEqual(directPlan.resampleDelayFrames, uint32_t(0),
+			"a non-resampling plan has no held resampling delay");
 		harness.expectEqual(equalRatePlan.readPos, directPlan.readPos,
 			"an equal-rate plan anchors exactly like the option-off plan");
 		writer.publish(wrongRate, qpcFrequency);
@@ -710,6 +967,16 @@ namespace
 		harness.expectEqual(WaitForSingleObject(first.readyEvent(), 0), DWORD(WAIT_TIMEOUT),
 			"first event handle observes the reset");
 	}
+}
+
+TEST_CASE(EngineOrchestrationTests, testSendRingResamplingTimelines)
+{
+	checkResamplingFirstFillAndLag(harness);
+	checkResamplingDefaultLatency(harness);
+	checkResamplingAnchorsAtFirstRead(harness);
+	checkResamplingWithJitter(harness);
+	checkResamplingClockOffset(harness);
+	checkResamplingDownsample(harness);
 }
 
 TEST_CASE(EngineOrchestrationTests, runSendRingTests)

@@ -234,6 +234,26 @@ namespace
 			return sample == 0.0;
 		}), "NaN and infinity are scrubbed to exact silence");
 	}
+
+	void checkArrivalLeadCompletesPriming(test::Harness& harness)
+	{
+		SendResampler resampler;
+		resampler.prepare(1, 44'100.0, 48'000.0, 4'096, 960);
+		std::vector<float> input(760, 0.25f);
+		const float* const inputPlanes[] = {input.data()};
+		harness.requireEqual(resampler.push(inputPlanes, static_cast<uint32_t>(input.size())),
+			uint32_t(760), "arrival-lead test queues 760 source frames");
+		std::vector<double> output(128, 0.0);
+		double* const outputPlanes[] = {output.data()};
+		harness.expect(resampler.render(outputPlanes, 128, false)
+			== SendResampler::RenderStatus::Priming,
+			"the bare queue remains priming below its target");
+		harness.expectEqual(resampler.stats().bufferedFrames, uint32_t(760),
+			"a priming render keeps every queued frame");
+		harness.expect(resampler.render(outputPlanes, 128, false, 200.0)
+			== SendResampler::RenderStatus::Delivered,
+			"arrival lead completes priming without another push");
+	}
 }
 
 TEST_CASE(EngineOrchestrationTests, testSendResamplerDcGainAndSineConversion)
@@ -251,6 +271,11 @@ TEST_CASE(EngineOrchestrationTests, testSendResamplerTracksPositiveAndNegativeCl
 TEST_CASE(EngineOrchestrationTests, testSendResamplerScrubsNonfiniteInput)
 {
 	checkNonfiniteInput(harness);
+}
+
+TEST_CASE(EngineOrchestrationTests, testSendResamplerArrivalLeadCompletesPriming)
+{
+	checkArrivalLeadCompletesPriming(harness);
 }
 
 TEST_CASE(EngineOrchestrationTests, testSendResamplerReadPathAllocatesNothing)

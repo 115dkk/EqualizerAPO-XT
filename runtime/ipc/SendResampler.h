@@ -69,14 +69,25 @@ namespace eapo::ipc::send
 		// Null planes discard their channel while time advances. When add is false,
 		// every non-null destination is cleared before rendering; when true, rendered
 		// samples are added and silence leaves the destination unchanged.
-		RenderStatus render(double* const* channels, uint32_t frameCount, bool add) noexcept;
+		//
+		// arrivalLead is how many source frames the producer has made since the
+		// last frame that was pushed, at the moment this block starts playing: a
+		// sender that writes a block every 10 ms and wrote 4 ms ago is 4 ms of
+		// frames ahead of the queue. The controller holds
+		//   queued frames + arrivalLead (+ what arrives while the block plays)
+		// at the target, which is how far the output plays behind the producer
+		// (less the kernel delay), and not the queue length itself: the queue
+		// is filled a block at a time, so its length depends on when it is read.
+		// A caller that pushes just before it renders passes 0.
+		RenderStatus render(double* const* channels, uint32_t frameCount, bool add,
+			double arrivalLead = 0.0) noexcept;
 
 		Stats stats() const noexcept;
 
 	private:
 		void clearConsumerState() noexcept;
 		void discardQueued() noexcept;
-		void updateCorrection(uint32_t bufferedFrames) noexcept;
+		void updateCorrection(double occupancyFrames) noexcept;
 
 		uint32_t channels_ = 0;
 		uint32_t capacityFrames_ = 0;

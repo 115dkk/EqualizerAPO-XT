@@ -145,19 +145,53 @@ A receiving endpoint can instead use a fractional, drift-correcting resampler.
 It runs only when the sender's sample rate differs from the receiver's; at
 equal rates the option changes nothing and the direct read above (with its
 one-frame drift step) is used. It accepts a sender at a different sample rate
-and continuously trims the
-sender/receiver ratio by up to 1000 ppm. The trim follows a 0.5-second filtered
-ring lag and changes by at most 200 ppm per second, so endpoints on independent
-clocks stay near the requested latency without repeated or dropped frames.
-Non-finite input is replaced with silence.
+and continuously trims the sender/receiver ratio by up to 1000 ppm, changing
+it by at most 200 ppm per second, so endpoints on independent clocks keep
+their distance without repeated or dropped frames. Non-finite input is
+replaced with silence.
+
+**What it holds.** The receiver plays D behind the sender's position, the
+same rule as the direct read. The sender's position is its write position
+moved on by the time since its last block (by the sender's own timestamp), so
+it does not jump by a block each time the sender writes. The controller's
+input is that distance, smoothed over half a second, and not the number of
+frames queued: the queue is filled a block at a time, and how full it is when
+a read starts depends on where in the sender's period the read falls. The
+receiver takes its position at its first read, and again after an underrun or
+when an idle sender resumes.
 
 The Blackman-windowed sinc kernel has 1024 fractional phases and at least 96
 taps. Its group delay is 48 source frames when the rates are equal or the
 receiver rate is higher. Downsampling uses
 `ceil(48 * senderRate / receiverRate)` source frames. This delay is part of D,
-not added after it: the controller targets `D - groupDelay` queued source
-frames. `Latency` and `Compensate` therefore keep the same total timing. A
-latency no larger than the kernel delay is refused.
+not added after it. `Latency` and `Compensate` therefore keep the same total
+timing as without resampling.
+
+**The latency it needs.** When a read starts, the sender can be a whole block
+ahead of what it has written, and the read then takes one receiver block; the
+kernel delay comes on top. D therefore has to be at least the kernel delay
+plus one sender block plus one receiver block (counted in sender frames, with
+0.1 percent to spare). With a smaller D the receiver holds that sum instead
+and says so in the log, with the `Latency=` value to write on the Send line;
+until the line has it, the receiving endpoint plays later than the sender's
+compensation allows for, by the difference. The default D (twice the sender's
+block) is such a case when both endpoints have the same period: it is short
+by the kernel delay and the spare, 49 frames or 1.1 ms at 44.1 kHz. A latency
+no larger than the kernel delay is refused.
+
+Checked on the reader with explicit clock values (sender 44.1 kHz in
+441-frame blocks every 10 ms, receiver 48 kHz in 480-frame reads, reads
+placed from 0.02 to 9.9 ms after the sender's writes): every read was
+delivered from the first one on, and the output stayed within half a sender
+frame of the held latency. With 0.3 ms of jitter on the read times it stayed
+within 23 frames (the jitter itself is 13). With the receiver's clock 500 ppm
+off it stayed within 59 frames while the controller settled and within a
+fifth of a frame afterwards. Through v2.86.5 the reader emptied its queue
+whenever the queue was not yet full, so it started only when a read came
+within half a sender frame of one of the sender's writes (on the same
+timeline with reads 5 ms after the writes, none of 6000 reads was delivered),
+and once it ran it played later than D by half a receiver block plus the
+time since the sender's last block (5 to 10 ms on these timelines).
 
 Resampling is off by default. While it runs it costs CPU, the kernel delay
 occupies a few milliseconds at low sample rates, and its output is not
@@ -190,7 +224,9 @@ Before anyone logs on there is no host and therefore no receiving.
 
 - `Tests/EngineOrchestrationTests/SendRingTests.cpp`: the ring alone, with
   explicit clock values (attach arithmetic, idle and resuming senders, drift
-  steps, underruns, a second sender taking the ring over).
+  steps, underruns, a second sender taking the ring over, and the resampling
+  reader on timelines where the reads fall anywhere in the sender's period,
+  with jitter and with clocks 500 ppm apart).
 - `Tests/EngineOrchestrationTests/SendTests.cpp`: two engines in one process
   over the real Win32 mapping and event (routing, compensation, both modes,
   crossfades, refusals, a receiver that starts before the sender writes).
@@ -224,6 +260,9 @@ built in or a place in this document to record the result.
   stream opens.
 - **The time difference between the two physical outputs across sessions**
   (it should equal D every time).
+- **Resampling between two real endpoints.** What the section on resampling
+  says was run on the reader with explicit clock values, not on two audio
+  devices at different sample rates.
 - **Topping E4x4 Pre**: which endpoint wins when the two run at different
   sample rates, and whether the hardware offset between its endpoints is the
   same in every session. If it is not, `SubwooferRouting:` path delays have

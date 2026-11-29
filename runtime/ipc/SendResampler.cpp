@@ -196,10 +196,10 @@ namespace eapo::ipc::send
 		return accepted;
 	}
 
-	void SendResampler::updateCorrection(uint32_t bufferedFrames) noexcept
+	void SendResampler::updateCorrection(double occupancyFrames) noexcept
 	{
 		filteredOccupancy_ += occupancyFilterAlpha_
-			* (static_cast<double>(bufferedFrames) - filteredOccupancy_);
+			* (occupancyFrames - filteredOccupancy_);
 		double desiredPpm = 0.0;
 		if (driftCorrectionEnabled_)
 		{
@@ -227,10 +227,12 @@ namespace eapo::ipc::send
 	}
 
 	SendResampler::RenderStatus SendResampler::render(double* const* channels,
-		uint32_t frameCount, bool add) noexcept
+		uint32_t frameCount, bool add, double arrivalLead) noexcept
 	{
 		if (channels_ == 0 || channels == nullptr || frameCount == 0)
 			return RenderStatus::Priming;
+		if (!std::isfinite(arrivalLead) || arrivalLead < 0.0)
+			arrivalLead = 0.0;
 
 		bool hasOutput = false;
 		for (uint32_t channel = 0; channel < channels_; channel++)
@@ -250,8 +252,15 @@ namespace eapo::ipc::send
 		}
 		if (!primed_)
 		{
-			if (producerWrite_ - consumerRead_ < targetFrames_)
+			// The frames the producer has made count whether they are in the queue
+			// or still ahead of it. A reader that anchors by the producer's clock
+			// queues the target less that lead, rounded to a whole frame, hence
+			// the one frame of allowance.
+			if (static_cast<double>(producerWrite_ - consumerRead_) + arrivalLead + 1.0
+				< static_cast<double>(targetFrames_))
+			{
 				return RenderStatus::Priming;
+			}
 			primed_ = true;
 		}
 
@@ -329,9 +338,14 @@ namespace eapo::ipc::send
 				}
 			}
 
+			// This output frame plays `frame` output periods after the block starts,
+			// and the producer has moved on by then. The kernel is centred
+			// (1 - fraction) frames before the next frame to consume. Together:
+			// how far this frame plays behind the producer, less the kernel delay.
 			const uint64_t remaining = producerWrite_ - consumerRead_;
-			updateCorrection(static_cast<uint32_t>((std::min)(remaining,
-				static_cast<uint64_t>(UINT32_MAX))));
+			updateCorrection(static_cast<double>((std::min)(remaining,
+				static_cast<uint64_t>(UINT32_MAX))) + (1.0 - fraction) + arrivalLead
+				+ static_cast<double>(frame) * nominalStep_);
 			sourcePhase_ = fraction + nominalStep_ * (1.0 + correctionPpm_ * 1.0e-6);
 		}
 		return RenderStatus::Delivered;
