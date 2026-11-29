@@ -27,6 +27,12 @@ struct SendReceiverNews
 	bool senderLeft = false;
 	bool underrunsChanged = false;
 	uint64_t underruns = 0;
+	// Set with `attached` when the resampling reader plays further behind the
+	// sender than the Send line's latency, because that latency is too short
+	// for it. Both are in sender frames.
+	uint32_t sendDelayFrames = 0;
+	uint32_t heldDelayFrames = 0;
+	double senderSampleRate = 0.0;
 };
 
 class SendWriter
@@ -108,6 +114,9 @@ private:
 	bool pendingAttached_ = false;
 	uint64_t pendingSenderId_ = 0;
 	uint32_t pendingChannelCount_ = 0;
+	uint32_t pendingSendDelayFrames_ = 0;
+	uint32_t pendingHeldDelayFrames_ = 0;
+	double pendingSenderSampleRate_ = 0.0;
 	std::vector<std::wstring> pendingTargetNames_;
 	std::vector<std::wstring> pendingIgnoredNames_;
 	std::wstring pendingRefusal_;

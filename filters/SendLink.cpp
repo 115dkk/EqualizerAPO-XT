@@ -198,6 +198,9 @@ void SendReceiver::reset()
 	pendingAttached_ = false;
 	pendingSenderId_ = 0;
 	pendingChannelCount_ = 0;
+	pendingSendDelayFrames_ = 0;
+	pendingHeldDelayFrames_ = 0;
+	pendingSenderSampleRate_ = 0.0;
 	pendingTargetNames_.clear();
 	pendingIgnoredNames_.clear();
 	pendingRefusal_.clear();
@@ -301,6 +304,9 @@ void SendReceiver::tryAttach()
 	pendingAttached_ = true;
 	pendingSenderId_ = plan.senderId;
 	pendingChannelCount_ = plan.channelCount;
+	pendingSendDelayFrames_ = plan.delayFrames;
+	pendingHeldDelayFrames_ = plan.resample ? plan.resampleDelayFrames : plan.delayFrames;
+	pendingSenderSampleRate_ = plan.senderSampleRate;
 	pendingIgnoredNames_ = plan.ignoredNames;
 	pendingTargetNames_.clear();
 	for (uint32_t channel = 0; channel < plan.channelCount; channel++)
@@ -325,6 +331,9 @@ SendReceiverNews SendReceiver::takeNews()
 	news.attached = pendingAttached_;
 	news.senderId = pendingSenderId_;
 	news.channelCount = pendingChannelCount_;
+	news.sendDelayFrames = pendingSendDelayFrames_;
+	news.heldDelayFrames = pendingHeldDelayFrames_;
+	news.senderSampleRate = pendingSenderSampleRate_;
 	news.targetNames = std::move(pendingTargetNames_);
 	news.ignoredNames = std::move(pendingIgnoredNames_);
 	news.refusal = std::move(pendingRefusal_);
@@ -336,6 +345,9 @@ SendReceiverNews SendReceiver::takeNews()
 	pendingAttached_ = false;
 	pendingSenderId_ = 0;
 	pendingChannelCount_ = 0;
+	pendingSendDelayFrames_ = 0;
+	pendingHeldDelayFrames_ = 0;
+	pendingSenderSampleRate_ = 0.0;
 	return news;
 }
 

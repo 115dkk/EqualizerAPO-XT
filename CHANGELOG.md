@@ -14,6 +14,29 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.86.6 — 2026-11-29
+
+- **Send: a receiving endpoint that resamples now starts, and keeps the
+  latency the Send line asks for.** With **Resample received audio** on and
+  the sender at another sample rate, the receiving endpoint could stay silent
+  long after the sender had started, and once it played it was later than the
+  Send line's `Latency` (by 5 to 10 ms on the timelines measured), so
+  `Compensate` no longer lined the two endpoints up. The receiver emptied its
+  queue whenever the queue was not yet full, which left it waiting for a read
+  that happened to fall within a few microseconds of one of the sender's
+  blocks. It also kept the number of queued frames steady, which depends on
+  when in the sender's period it reads, instead of how far behind the sender
+  it plays. It now starts at its first read and holds the latency itself, to
+  within half a frame on steady timing. One thing to check in an existing
+  setup: resampling needs a `Latency` of at least one block of each endpoint
+  plus 4.4 ms (the filter's delay, and room for the drift correction to
+  settle). A Send line without `Latency` is that 4.4 ms short when both
+  endpoints have the same period; the receiving endpoint then plays that much
+  later, and the log names the value to put on the line. Checked on
+  the receiving code with explicit clock values; not run on two audio devices
+  at different sample rates.
+  ([#555](https://github.com/115dkk/EqualizerAPO-XT/pull/555))
+
 ## v2.86.5 — 2026-11-27
 
 - **Editor: changing a control in zDolbi's panel no longer closes the
