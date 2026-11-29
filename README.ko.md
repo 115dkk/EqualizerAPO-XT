@@ -65,8 +65,8 @@ EqualizerAPO-XT는 Windows용 시스템 전체 이퀄라이저인 [Equalizer APO
    [#528](https://github.com/115dkk/EqualizerAPO-XT/issues/528)). 진행 중인
    것은 항목이 장치를 한 샘플레이트에 묶어 두고 앱의 샘플레이트를 변환하는
    기능으로, 48 kHz용으로 만든 설정에서 44.1 kHz 파일을 재생할 수 있게
-   합니다([#556](https://github.com/115dkk/EqualizerAPO-XT/pull/556)). 장치 선택기의 체크박스는 다른 변경으로 넣을
-   예정입니다. 남은 것은 더 많은 DAW에서의 구동, ARM64 기기에서 x64 DAW가 읽을
+   합니다([#556](https://github.com/115dkk/EqualizerAPO-XT/pull/556)). 장치 선택기에서도
+   고를 수 있게 했습니다([#557](https://github.com/115dkk/EqualizerAPO-XT/pull/557)). 남은 것은 더 많은 DAW에서의 구동, ARM64 기기에서 x64 DAW가 읽을
    x64 항목, 64비트 부동소수점을 출력하는 앱에서의 64비트 부동소수점 옵션 확인,
    실제 장치에서의 샘플레이트 고정 확인입니다.
 8. 녹음 장치([#321](https://github.com/115dkk/EqualizerAPO-XT/pull/321)) —

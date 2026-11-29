@@ -58,6 +58,25 @@ namespace
 	{
 		return percent == 50 ? 1 : (percent == 75 ? 2 : 0);
 	}
+
+	// The device-rate combo's rows against the rate the record stores
+	// (DeviceSampleRate; 0 = follow the application).
+	constexpr unsigned heldDeviceRates[] = {0, 44100, 48000, 88200, 96000, 176400, 192000};
+	constexpr int heldDeviceRateCount = static_cast<int>(sizeof(heldDeviceRates) / sizeof(heldDeviceRates[0]));
+
+	// A rate written to the record by hand that is not one of the rows gets a
+	// row of its own, so the combo never shows a different rate than the one
+	// the entry holds.
+	void selectDeviceRate(QComboBox* combo, unsigned rate)
+	{
+		int row = combo->findData(rate);
+		if (row < 0)
+		{
+			combo->addItem(QStringLiteral("%1 Hz").arg(rate), rate);
+			row = combo->count() - 1;
+		}
+		combo->setCurrentIndex(row);
+	}
 }
 
 DeviceSelector::DeviceSelector(QWidget* parent)
@@ -219,6 +238,9 @@ void DeviceSelector::setupChrome()
 	ui.gridLayout_3->addWidget(resampleReceivedCheckBox, 4, 2, 1, 3);
 	resampleReceivedCheckBox->setVisible(false);
 
+	for (int row = 0; row < ui.asioRateComboBox->count() && row < heldDeviceRateCount; row++)
+		ui.asioRateComboBox->setItemData(row, heldDeviceRates[row]);
+
 	// Last, after the window flags and the title: the skin's caption in place
 	// of the native one, as on the Editor's dialogs.
 	DeviceCaption::mount(this);
@@ -253,6 +275,7 @@ void DeviceSelector::finishSetup()
 	connect(ui.asioAutoStartCheckBox, &QCheckBox::clicked, this, &DeviceSelector::onTroubleShootingOptionChanged);
 	connect(ui.asioHost32CheckBox, &QCheckBox::clicked, this, &DeviceSelector::onTroubleShootingOptionChanged);
 	connect(ui.asioFloat64CheckBox, &QCheckBox::clicked, this, &DeviceSelector::onTroubleShootingOptionChanged);
+	connect(ui.asioRateComboBox, QOverload<int>::of(&QComboBox::activated), this, &DeviceSelector::onTroubleShootingOptionChanged);
 	connect(ignoreConvolutionSilenceCheckBox, &QCheckBox::clicked, this, &DeviceSelector::updateButtons);
 	connect(parallelConvolutionCheckBox, &QCheckBox::clicked, this, &DeviceSelector::updateButtons);
 
@@ -346,7 +369,8 @@ void DeviceSelector::previewAsioEntry()
 	placeAsioOptions(true);
 	ui.asioOptionsBox->setVisible(true);
 	for (QWidget* control : {static_cast<QWidget*>(ui.asioSyncCheckBox), static_cast<QWidget*>(ui.asioAutoStartCheckBox),
-		static_cast<QWidget*>(ui.asioHost32CheckBox), static_cast<QWidget*>(ui.asioFloat64CheckBox)})
+		static_cast<QWidget*>(ui.asioHost32CheckBox), static_cast<QWidget*>(ui.asioFloat64CheckBox),
+		static_cast<QWidget*>(ui.asioRateLabel), static_cast<QWidget*>(ui.asioRateComboBox)})
 		control->setEnabled(true);
 }
 
@@ -402,6 +426,8 @@ bool DeviceSelector::readAsioOption(const QObject* sender, eapo::asio::EntryOpti
 		options.host32 = ui.asioHost32CheckBox->isChecked();
 	else if (sender == ui.asioFloat64CheckBox)
 		options.float64Samples = ui.asioFloat64CheckBox->isChecked();
+	else if (sender == ui.asioRateComboBox)
+		options.deviceSampleRate = ui.asioRateComboBox->currentData().toUInt();
 	else
 		return false;
 	return true;
@@ -857,6 +883,9 @@ void DeviceSelector::updateButtons()
 	ui.asioHost32CheckBox->setChecked(asioOptions.host32 && asioCanHost32);
 	ui.asioFloat64CheckBox->setEnabled(asioEnabled);
 	ui.asioFloat64CheckBox->setChecked(asioOptions.float64Samples);
+	ui.asioRateLabel->setEnabled(asioEnabled);
+	ui.asioRateComboBox->setEnabled(asioEnabled);
+	selectDeviceRate(ui.asioRateComboBox, asioOptions.deviceSampleRate);
 
 	ui.installPreMixCheckBox->setChecked(installState.installPreMix);
 	ui.installPostMixCheckBox->setChecked(installState.installPostMix);

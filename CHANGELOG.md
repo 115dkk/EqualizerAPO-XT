@@ -14,6 +14,15 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+- **Device Selector: an ASIO entry's options include the device sample
+  rate.** The setting that keeps the device at one sample rate and converts
+  the application's (added in v2.87.0) could only be set from a terminal or
+  the registry. An ASIO entry's troubleshooting options now have a **Device
+  sample rate** choice: **Follow the application** (the default, as before)
+  or 44.1, 48, 88.2, 96, 176.4 or 192 kHz. It sits on the row of **Remove the
+  buffer**, for a driver's entry and for an endpoint with **Use in ASIO apps**
+  ticked. ([#557](https://github.com/115dkk/EqualizerAPO-XT/pull/557))
+
 ## v2.87.0 — 2026-11-29
 
 - **ASIO: an entry can keep the device at one sample rate and convert the

@@ -4,7 +4,7 @@
 <context>
     <name>DeviceSelector</name>
     <message>
-        <location filename="../DeviceSelector.cpp" line="+196"/>
+        <location filename="../DeviceSelector.cpp" line="+215"/>
         <source>Multi-core convolution processing</source>
         <translation>多核卷积处理</translation>
     </message>
@@ -56,19 +56,19 @@ It is optional because while it converts it uses CPU and a little latency, and t
     <message>
         <location line="-35"/>
         <location line="+17"/>
-        <location line="+349"/>
+        <location line="+356"/>
         <location line="+13"/>
         <source>Error while accessing the registry</source>
         <translation>访问注册表时出错</translation>
     </message>
     <message>
-        <location line="-367"/>
-        <location line="+487"/>
+        <location line="-374"/>
+        <location line="+494"/>
         <source>Info</source>
         <translation>信息</translation>
     </message>
     <message>
-        <location line="-487"/>
+        <location line="-494"/>
         <source>A registry value that is required for the operation of Equalizer APO was not set correctly. This might have been caused by a driver installation or uninstallation. The value has been corrected. A reboot may be required so that the changes can take effect.</source>
         <translation>未正确设置 Equalizer APO 操作所需的注册表值。这可能是由驱动程序安装或卸载引起的。该值已更正。可能需要重新启动才能使更改生效。</translation>
     </message>
@@ -95,7 +95,7 @@ It is optional because while it converts it uses CPU and a little latency, and t
         <translation type="vanished">详情请查看 %1。</translation>
     </message>
     <message>
-        <location line="+788"/>
+        <location line="+798"/>
         <source>APO will be uninstalled</source>
         <translation>APO 将被卸载</translation>
     </message>
@@ -145,7 +145,7 @@ It is optional because while it converts it uses CPU and a little latency, and t
         <translation>未连接</translation>
     </message>
     <message>
-        <location line="-419"/>
+        <location line="-422"/>
         <source>Upgrades available</source>
         <translation>更新可用</translation>
     </message>
@@ -165,13 +165,13 @@ It is optional because while it converts it uses CPU and a little latency, and t
         <translation>要应用更改，应重新启动 Windows。立即重新启动？</translation>
     </message>
     <message>
-        <location line="+360"/>
+        <location line="+363"/>
         <source>APO will be installed</source>
         <translation>将安装 APO</translation>
     </message>
     <message>
-        <location line="-784"/>
-        <location line="+602"/>
+        <location line="-794"/>
+        <location line="+609"/>
         <source>Cancel</source>
         <translation>取消</translation>
     </message>
@@ -211,7 +211,7 @@ It is optional because while it converts it uses CPU and a little latency, and t
         <translation type="vanished">状态</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="-415"/>
+        <location filename="../DeviceSelector.cpp" line="-422"/>
         <source>Troubleshooting options (only use in case of problems)</source>
         <translation>故障排除选项（仅在出现问题时使用）</translation>
     </message>
@@ -297,12 +297,58 @@ CAUTION: Some sound card drivers can produce unwanted sounds when this is enable
         <translation>等待时间：</translation>
     </message>
     <message>
-        <location line="+101"/>
+        <location line="+45"/>
+        <location line="+10"/>
+        <source>Keeps the device at this sample rate whatever rate the application plays at, and converts between the two. One configuration then serves every source rate, convolution included. Conversion adds about 2.4 ms in each direction, and on input one more buffer. If the device refuses the rate, it follows the application as before.</source>
+        <translation>无论应用程序以何种采样率播放，设备都保持此采样率，并在两种采样率之间转换音频。这样，一套配置就能用于所有音源采样率，包括卷积处理。转换会在输入和输出方向各增加约 2.4 ms 的延迟，输入还会额外增加一个缓冲区的延迟。如果设备拒绝此采样率，则像以前一样跟随应用程序。</translation>
+    </message>
+    <message>
+        <location line="-7"/>
+        <source>Device sample rate:</source>
+        <translation>设备采样率：</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>Follow the application</source>
+        <translation>跟随应用程序</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>44.1 kHz</source>
+        <translation>44.1 kHz</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>48 kHz</source>
+        <translation>48 kHz</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>88.2 kHz</source>
+        <translation>88.2 kHz</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>96 kHz</source>
+        <translation>96 kHz</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>176.4 kHz</source>
+        <translation>176.4 kHz</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>192 kHz</source>
+        <translation>192 kHz</translation>
+    </message>
+    <message>
+        <location line="+80"/>
         <source>Tells the application that all channels use 64-bit float, so an application that mixes in that format can send its audio without converting it first. The device keeps its own format; the conversion happens after the EQ. If the application cannot open the device or the sound is wrong, turn this off.</source>
         <translation>向应用程序报告所有通道均使用 64 位浮点格式，让以此格式混音的应用程序无需预先转换即可发送音频。设备仍使用自身的格式，格式转换在应用 EQ 后进行。如果应用程序无法打开设备或声音异常，请关闭此选项。</translation>
     </message>
     <message>
-        <location line="-104"/>
+        <location line="-172"/>
         <location line="+10"/>
         <source>Sets how long to wait for processing once the buffer is removed. The longer the wait, the less sound without the EQ, but the more latency.</source>
         <translation>设置移除缓冲区后等待处理的时长。等待越久，未应用 EQ 的声音越少，但延迟也随之增加。</translation>
@@ -328,7 +374,7 @@ CAUTION: Some sound card drivers can produce unwanted sounds when this is enable
         <translation>移除缓冲区可降低延迟。但如果处理偶尔未能及时完成，可能会瞬间输出未应用 EQ 的声音。对输入和输出都生效。</translation>
     </message>
     <message>
-        <location line="+81"/>
+        <location line="+149"/>
         <source>Start the engine host automatically at boot</source>
         <translation>开机时自动启动引擎主机</translation>
     </message>
@@ -363,7 +409,7 @@ CAUTION: Some sound card drivers can produce unwanted sounds when this is enable
         <translation>请选择要安装 Equalizer APO 的设备：</translation>
     </message>
     <message>
-        <location line="-366"/>
+        <location line="-434"/>
         <source>Please select exactly one activated device by clicking on its name</source>
         <translation>请点击名称选择一个已激活的设备</translation>
     </message>
@@ -1024,7 +1070,7 @@ CAUTION: Some sound card drivers can produce unwanted sounds when this is enable
 <context>
     <name>TitleBar</name>
     <message>
-        <location filename="../../Editor/widgets/TitleBar.cpp" line="+119"/>
+        <location filename="../../Editor/widgets/TitleBar.cpp" line="+120"/>
         <source>Restore</source>
         <translation>还原</translation>
     </message>

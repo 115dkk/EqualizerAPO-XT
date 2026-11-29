@@ -267,6 +267,74 @@ CAUTION: Some sound card drivers can produce unwanted sounds when this is enable
             </widget>
            </item>
            <item>
+            <spacer name="asioRateGap">
+             <property name="orientation">
+              <enum>Qt::Horizontal</enum>
+             </property>
+             <property name="sizeType">
+              <enum>QSizePolicy::Fixed</enum>
+             </property>
+             <property name="sizeHint" stdset="0">
+              <size>
+               <width>16</width>
+               <height>20</height>
+              </size>
+             </property>
+            </spacer>
+           </item>
+           <item>
+            <widget class="QLabel" name="asioRateLabel">
+             <property name="toolTip">
+              <string>Keeps the device at this sample rate whatever rate the application plays at, and converts between the two. One configuration then serves every source rate, convolution included. Conversion adds about 2.4 ms in each direction, and on input one more buffer. If the device refuses the rate, it follows the application as before.</string>
+             </property>
+             <property name="text">
+              <string>Device sample rate:</string>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QComboBox" name="asioRateComboBox">
+             <property name="toolTip">
+              <string>Keeps the device at this sample rate whatever rate the application plays at, and converts between the two. One configuration then serves every source rate, convolution included. Conversion adds about 2.4 ms in each direction, and on input one more buffer. If the device refuses the rate, it follows the application as before.</string>
+             </property>
+           <item>
+            <property name="text">
+             <string>Follow the application</string>
+            </property>
+           </item>
+           <item>
+            <property name="text">
+             <string>44.1 kHz</string>
+            </property>
+           </item>
+           <item>
+            <property name="text">
+             <string>48 kHz</string>
+            </property>
+           </item>
+           <item>
+            <property name="text">
+             <string>88.2 kHz</string>
+            </property>
+           </item>
+           <item>
+            <property name="text">
+             <string>96 kHz</string>
+            </property>
+           </item>
+           <item>
+            <property name="text">
+             <string>176.4 kHz</string>
+            </property>
+           </item>
+           <item>
+            <property name="text">
+             <string>192 kHz</string>
+            </property>
+           </item>
+            </widget>
+           </item>
+           <item>
             <spacer name="asioBufferSpacer">
              <property name="orientation">
               <enum>Qt::Horizontal</enum>

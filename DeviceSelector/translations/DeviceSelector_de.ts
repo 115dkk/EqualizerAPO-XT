@@ -4,7 +4,7 @@
 <context>
     <name>DeviceSelector</name>
     <message>
-        <location filename="../DeviceSelector.cpp" line="+196"/>
+        <location filename="../DeviceSelector.cpp" line="+215"/>
         <source>Multi-core convolution processing</source>
         <translation>Faltung auf mehreren CPU-Kernen</translation>
     </message>
@@ -56,19 +56,19 @@ Die Funktion ist optional, weil die Umwandlung Rechenleistung benötigt und etwa
     <message>
         <location line="-35"/>
         <location line="+17"/>
-        <location line="+349"/>
+        <location line="+356"/>
         <location line="+13"/>
         <source>Error while accessing the registry</source>
         <translation>Fehler beim Zugriff auf die Registry</translation>
     </message>
     <message>
-        <location line="-367"/>
-        <location line="+487"/>
+        <location line="-374"/>
+        <location line="+494"/>
         <source>Info</source>
         <translation>Info</translation>
     </message>
     <message>
-        <location line="-487"/>
+        <location line="-494"/>
         <source>A registry value that is required for the operation of Equalizer APO was not set correctly. This might have been caused by a driver installation or uninstallation. The value has been corrected. A reboot may be required so that the changes can take effect.</source>
         <translation>Ein Registrywert, der für den Betrieb von Equalizer APO erforderlich ist, war nicht korrekt gesetzt. Dies könnte durch eine Treiberinstallation oder -deinstallation ausgelöst worden sein. Der Wert ist nun korrigiert. Ein Neustart kann erforderlich sein, damit die Änderungen wirksam werden.</translation>
     </message>
@@ -95,7 +95,7 @@ Die Funktion ist optional, weil die Umwandlung Rechenleistung benötigt und etwa
         <translation type="vanished">Einzelheiten finden Sie in %1.</translation>
     </message>
     <message>
-        <location line="+788"/>
+        <location line="+798"/>
         <source>APO will be uninstalled</source>
         <translation>APO wird deinstalliert</translation>
     </message>
@@ -145,7 +145,7 @@ Die Funktion ist optional, weil die Umwandlung Rechenleistung benötigt und etwa
         <translation>Nicht angeschlossen</translation>
     </message>
     <message>
-        <location line="-419"/>
+        <location line="-422"/>
         <source>Upgrades available</source>
         <translation>Aktualisierungen verfügbar</translation>
     </message>
@@ -165,13 +165,13 @@ Die Funktion ist optional, weil die Umwandlung Rechenleistung benötigt und etwa
         <translation>Um die Änderungen anzuwenden, sollte Windows neugestartet werden. Jetzt neustarten?</translation>
     </message>
     <message>
-        <location line="+360"/>
+        <location line="+363"/>
         <source>APO will be installed</source>
         <translation>APO wird installiert</translation>
     </message>
     <message>
-        <location line="-784"/>
-        <location line="+602"/>
+        <location line="-794"/>
+        <location line="+609"/>
         <source>Cancel</source>
         <translation>Abbrechen</translation>
     </message>
@@ -211,7 +211,7 @@ Die Funktion ist optional, weil die Umwandlung Rechenleistung benötigt und etwa
         <translation type="vanished">Status</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="-415"/>
+        <location filename="../DeviceSelector.cpp" line="-422"/>
         <source>Troubleshooting options (only use in case of problems)</source>
         <translation>Problemlösungsoptionen (nur im Fall von Problemen verwenden)</translation>
     </message>
@@ -297,12 +297,58 @@ ACHTUNG: Einige Soundkartentreiber erzeugen unerwünschte Geräusche, wenn diese
         <translation>Wartezeit:</translation>
     </message>
     <message>
-        <location line="+101"/>
+        <location line="+45"/>
+        <location line="+10"/>
+        <source>Keeps the device at this sample rate whatever rate the application plays at, and converts between the two. One configuration then serves every source rate, convolution included. Conversion adds about 2.4 ms in each direction, and on input one more buffer. If the device refuses the rate, it follows the application as before.</source>
+        <translation>Hält das Gerät auf dieser Abtastrate, unabhängig von der Wiedergaberate der Anwendung, und wandelt zwischen beiden Raten um. So gilt eine Konfiguration für alle Quellabtastraten, einschließlich der Faltung. Die Umwandlung fügt in jeder Richtung etwa 2,4 ms Latenz hinzu, am Eingang zusätzlich einen Puffer. Lehnt das Gerät die Abtastrate ab, folgt es wie bisher der Anwendung.</translation>
+    </message>
+    <message>
+        <location line="-7"/>
+        <source>Device sample rate:</source>
+        <translation>Abtastrate des Geräts:</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>Follow the application</source>
+        <translation>Anwendung folgen</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>44.1 kHz</source>
+        <translation>44,1 kHz</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>48 kHz</source>
+        <translation>48 kHz</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>88.2 kHz</source>
+        <translation>88,2 kHz</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>96 kHz</source>
+        <translation>96 kHz</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>176.4 kHz</source>
+        <translation>176,4 kHz</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>192 kHz</source>
+        <translation>192 kHz</translation>
+    </message>
+    <message>
+        <location line="+80"/>
         <source>Tells the application that all channels use 64-bit float, so an application that mixes in that format can send its audio without converting it first. The device keeps its own format; the conversion happens after the EQ. If the application cannot open the device or the sound is wrong, turn this off.</source>
         <translation>Meldet der Anwendung, dass alle Kanäle 64-Bit-Gleitkomma verwenden, sodass eine Anwendung, die in diesem Format mischt, ihre Audiodaten ohne vorherige Konvertierung senden kann. Das Gerät behält sein eigenes Format; die Konvertierung erfolgt nach dem EQ. Deaktivieren Sie diese Option, wenn die Anwendung das Gerät nicht öffnen kann oder der Ton nicht stimmt.</translation>
     </message>
     <message>
-        <location line="-104"/>
+        <location line="-172"/>
         <location line="+10"/>
         <source>Sets how long to wait for processing once the buffer is removed. The longer the wait, the less sound without the EQ, but the more latency.</source>
         <translation>Legt fest, wie lange nach dem Entfernen des Puffers auf die Verarbeitung gewartet wird. Je länger gewartet wird, desto seltener kommt Ton ohne EQ, aber desto höher die Latenz.</translation>
@@ -328,7 +374,7 @@ ACHTUNG: Einige Soundkartentreiber erzeugen unerwünschte Geräusche, wenn diese
         <translation>Ohne den Puffer sinkt die Latenz. Wird die Verarbeitung aber gelegentlich nicht rechtzeitig fertig, kann kurzzeitig Ton ohne EQ ausgegeben werden. Gilt für Eingang und Ausgang.</translation>
     </message>
     <message>
-        <location line="+81"/>
+        <location line="+149"/>
         <source>Start the engine host automatically at boot</source>
         <translation>Engine-Host beim Systemstart automatisch starten</translation>
     </message>
@@ -363,7 +409,7 @@ ACHTUNG: Einige Soundkartentreiber erzeugen unerwünschte Geräusche, wenn diese
         <translation>Bitte die Geräte auswählen, für die Equalizer APO installiert werden soll:</translation>
     </message>
     <message>
-        <location line="-366"/>
+        <location line="-434"/>
         <source>Please select exactly one activated device by clicking on its name</source>
         <translation>Bitte genau ein aktiviertes Gerät durch Klick auf den Namen wählen</translation>
     </message>
@@ -1031,7 +1077,7 @@ ACHTUNG: Einige Soundkartentreiber erzeugen unerwünschte Geräusche, wenn diese
 <context>
     <name>TitleBar</name>
     <message>
-        <location filename="../../Editor/widgets/TitleBar.cpp" line="+119"/>
+        <location filename="../../Editor/widgets/TitleBar.cpp" line="+120"/>
         <source>Restore</source>
         <translation>Wiederherstellen</translation>
     </message>

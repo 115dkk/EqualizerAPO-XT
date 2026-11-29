@@ -311,8 +311,10 @@ entry also asks the application to reset, and puts the device back at the
 held rate when the application reopens it. Without the option the device
 follows the application, as before.
 
-**Turning it on.** The Device Selector has no check box for it yet. Two ways
-reach the setting:
+**Turning it on.** Select the driver's entry in the Device Selector, or an
+endpoint with **Use in ASIO apps** ticked, open the troubleshooting options
+and choose a rate under **Device sample rate**; **Follow the application**
+turns it off. Two other ways reach the same setting:
 
 - For an endpoint's entry, from an elevated terminal: `DeviceSelector
   --install-endpoint {guid} --asio-entry --asio-device-rate 48000`.
@@ -335,7 +337,7 @@ with a real device, DAW or player.
 ## Options in the Device Selector
 
 Besides the synchronous mode and its wait time, an ASIO entry's
-troubleshooting panel has three options, all off by default. A driver's
+troubleshooting panel has four options, all off by default. A driver's
 entry shows them on its own page; an endpoint's entry shows them under
 **Use in ASIO apps**.
 
@@ -353,6 +355,11 @@ entry shows them on its own page; an endpoint's entry shows them under
   [Sample precision and 64-bit float](#sample-precision-and-64-bit-float)).
   Turn it off again if the application cannot open the device or the sound
   is wrong.
+- **Device sample rate** keeps the device at the chosen rate whatever rate
+  the application plays at, converting between the two (see
+  [Holding the device at one sample rate](#holding-the-device-at-one-sample-rate)).
+  **Follow the application** is the default. A rate the device refuses
+  leaves the entry following the application.
 
 The record behind an entry lives under
 `HKEY_LOCAL_MACHINE\SOFTWARE\EqualizerAPO\ASIO\<wrapper CLSID>`: `Mode`,
