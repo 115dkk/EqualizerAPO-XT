@@ -70,6 +70,7 @@
     <ClCompile Include="AsioTests.cpp" />
     <ClCompile Include="PrecisionTests.cpp" />
     <ClCompile Include="StreamRingTests.cpp" />
+    <ClCompile Include="RateConverterTests.cpp" />
     <ClCompile Include="DaemonTests.cpp" />
     <ClCompile Include="DeviceRecordTests.cpp" />
     <ClCompile Include="ReceiverKeepaliveTests.cpp" />

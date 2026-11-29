@@ -2104,6 +2104,7 @@ int main()
 	{
 		return test::runAll("AsioTests", {
 			"StreamRingTests",
+			"RateConverterTests",
 			"DaemonTests",
 			"DeviceRecordTests",
 			"ReceiverKeepaliveTests",
