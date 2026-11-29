@@ -300,12 +300,12 @@ CAUTION: Some sound card drivers can produce unwanted sounds when this is enable
         <translation>64비트 부동소수점 사용</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.ui" line="370"/>
+        <location filename="../DeviceSelector.ui" line="374"/>
         <source>Keeps the device at the sample rate it is set to (in the driver&apos;s control panel, or Windows&apos; default format for an endpoint) and converts the application&apos;s audio when it plays at another rate. One configuration then serves every source rate, convolution included. Conversion adds about 2.4 ms in each direction, and on input one more buffer. At the device&apos;s own rate nothing is converted.</source>
         <translation>드라이버 제어판이나 Windows의 엔드포인트 기본 형식에서 설정한 장치의 샘플레이트를 유지하고, 애플리케이션이 다른 샘플레이트로 재생하면 오디오를 변환합니다. 따라서 원본의 샘플레이트와 관계없이 컨볼루션까지 하나의 설정으로 처리합니다. 변환하면 입력과 출력에 각각 약 2.4 ms의 지연이 생기며, 입력에는 버퍼 하나 분량의 지연이 더해집니다. 장치와 같은 샘플레이트에서는 변환하지 않습니다.</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.ui" line="373"/>
+        <location filename="../DeviceSelector.ui" line="377"/>
         <source>Allow resampling</source>
         <translation>리샘플링 허용</translation>
     </message>
@@ -368,12 +368,12 @@ CAUTION: Some sound card drivers can produce unwanted sounds when this is enable
         <translation type="vanished">상태</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.ui" line="434"/>
+        <location filename="../DeviceSelector.ui" line="438"/>
         <source>Please select the devices for which Equalizer APO is to be installed:</source>
         <translation>Equalizer APO를 설치할 장치를 선택하십시오:</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.ui" line="441"/>
+        <location filename="../DeviceSelector.ui" line="445"/>
         <source>Copy Device command to clipboard</source>
         <translation>Device 명령을 클립보드에 복사</translation>
     </message>

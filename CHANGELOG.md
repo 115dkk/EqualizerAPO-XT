@@ -30,7 +30,7 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
   endpoint in Windows' default format) and converts whatever rate the
   application opens the entry at; the entry no longer changes the device's
   rate. An ASIO entry's troubleshooting options have an **Allow resampling**
-  check box next to **Use 64-bit float samples**, for a driver's entry and
+  check box on its own line below **Use 64-bit float samples**, for a driver's entry and
   for an endpoint with **Use in ASIO apps** ticked. From a terminal it is
   `--asio-allow-resampling`, in the registry the entry's `AllowResampling`
   value; a record from v2.87.0 with a nonzero `DeviceSampleRate` reads as

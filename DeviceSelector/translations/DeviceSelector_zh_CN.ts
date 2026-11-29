@@ -353,7 +353,7 @@ CAUTION: Some sound card drivers can produce unwanted sounds when this is enable
         <translation>使用 64 位浮点采样数据</translation>
     </message>
     <message>
-        <location line="+23"/>
+        <location line="+27"/>
         <source>Keeps the device at the sample rate it is set to (in the driver&apos;s control panel, or Windows&apos; default format for an endpoint) and converts the application&apos;s audio when it plays at another rate. One configuration then serves every source rate, convolution included. Conversion adds about 2.4 ms in each direction, and on input one more buffer. At the device&apos;s own rate nothing is converted.</source>
         <translation>保持设备当前设置的采样率（在驱动程序控制面板中设置，或在 Windows 中为端点设置默认格式），并在应用程序以其他采样率播放时转换其音频。这样，一套配置就适用于所有音源采样率，包括卷积处理。转换会在输入和输出方向各增加约 2.4 ms 的延迟，输入还会额外增加一个缓冲区的延迟。采样率与设备相同时不进行转换。</translation>
     </message>
@@ -373,7 +373,7 @@ CAUTION: Some sound card drivers can produce unwanted sounds when this is enable
         <translation>请选择要安装 Equalizer APO 的设备：</translation>
     </message>
     <message>
-        <location line="-392"/>
+        <location line="-396"/>
         <source>Please select exactly one activated device by clicking on its name</source>
         <translation>请点击名称选择一个已激活的设备</translation>
     </message>

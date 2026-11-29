@@ -349,21 +349,25 @@ CAUTION: Some sound card drivers can produce unwanted sounds when this is enable
             </widget>
            </item>
            <item>
-            <spacer name="asioResampleGap">
+            <spacer name="asioHostSpacer">
              <property name="orientation">
               <enum>Qt::Horizontal</enum>
              </property>
              <property name="sizeType">
-              <enum>QSizePolicy::Fixed</enum>
+              <enum>QSizePolicy::Expanding</enum>
              </property>
              <property name="sizeHint" stdset="0">
               <size>
-               <width>16</width>
+               <width>40</width>
                <height>20</height>
               </size>
              </property>
             </spacer>
            </item>
+          </layout>
+         </item>
+         <item>
+          <layout class="QHBoxLayout" name="asioResampleRow">
            <item>
             <widget class="QCheckBox" name="asioResampleCheckBox">
              <property name="toolTip">
@@ -375,7 +379,7 @@ CAUTION: Some sound card drivers can produce unwanted sounds when this is enable
             </widget>
            </item>
            <item>
-            <spacer name="asioHostSpacer">
+            <spacer name="asioResampleSpacer">
              <property name="orientation">
               <enum>Qt::Horizontal</enum>
              </property>

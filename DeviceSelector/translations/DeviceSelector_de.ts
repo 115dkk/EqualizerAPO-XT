@@ -353,7 +353,7 @@ ACHTUNG: Einige Soundkartentreiber erzeugen unerwünschte Geräusche, wenn diese
         <translation>64-Bit-Gleitkomma verwenden</translation>
     </message>
     <message>
-        <location line="+23"/>
+        <location line="+27"/>
         <source>Keeps the device at the sample rate it is set to (in the driver&apos;s control panel, or Windows&apos; default format for an endpoint) and converts the application&apos;s audio when it plays at another rate. One configuration then serves every source rate, convolution included. Conversion adds about 2.4 ms in each direction, and on input one more buffer. At the device&apos;s own rate nothing is converted.</source>
         <translation>Behält die für das Gerät eingestellte Abtastrate bei (in der Systemsteuerung des Treibers oder im Windows-Standardformat für einen Endpunkt) und wandelt die Audiodaten der Anwendung um, wenn sie mit einer anderen Abtastrate wiedergibt. So gilt eine Konfiguration für alle Abtastraten der Quellen, einschließlich der Faltung. Die Umwandlung fügt in jeder Richtung etwa 2,4 ms Latenz hinzu, am Eingang zusätzlich die Dauer eines Puffers. Bei der Abtastrate des Geräts wird nichts umgewandelt.</translation>
     </message>
@@ -373,7 +373,7 @@ ACHTUNG: Einige Soundkartentreiber erzeugen unerwünschte Geräusche, wenn diese
         <translation>Bitte die Geräte auswählen, für die Equalizer APO installiert werden soll:</translation>
     </message>
     <message>
-        <location line="-392"/>
+        <location line="-396"/>
         <source>Please select exactly one activated device by clicking on its name</source>
         <translation>Bitte genau ein aktiviertes Gerät durch Klick auf den Namen wählen</translation>
     </message>

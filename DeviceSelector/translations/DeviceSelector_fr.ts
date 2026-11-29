@@ -300,7 +300,7 @@ ATTENTION: Certains pilotes de carte son peuvent produire des sons indésirables
         <translation>Échantillons flottants 64 bits</translation>
     </message>
     <message>
-        <location line="+23"/>
+        <location line="+27"/>
         <source>Keeps the device at the sample rate it is set to (in the driver&apos;s control panel, or Windows&apos; default format for an endpoint) and converts the application&apos;s audio when it plays at another rate. One configuration then serves every source rate, convolution included. Conversion adds about 2.4 ms in each direction, and on input one more buffer. At the device&apos;s own rate nothing is converted.</source>
         <translation>Conserve la fréquence d&apos;échantillonnage définie pour le périphérique (dans le panneau de configuration du pilote ou dans le format par défaut de Windows pour un point de terminaison) et convertit le son de l&apos;application lorsqu&apos;elle le lit à une autre fréquence. Une seule configuration sert ainsi à toutes les fréquences d&apos;échantillonnage des sources, convolution comprise. La conversion ajoute environ 2,4 ms de latence dans chaque sens et, en entrée, la durée d&apos;un tampon supplémentaire. À la fréquence du périphérique, aucune conversion n&apos;est effectuée.</translation>
     </message>
@@ -310,7 +310,7 @@ ATTENTION: Certains pilotes de carte son peuvent produire des sons indésirables
         <translation>Autoriser le rééchantillonnage</translation>
     </message>
     <message>
-        <location line="-133"/>
+        <location line="-137"/>
         <location line="+10"/>
         <source>Sets how long to wait for processing once the buffer is removed. The longer the wait, the less sound without the EQ, but the more latency.</source>
         <translation>Définit combien de temps attendre le traitement une fois le tampon supprimé. Plus l&apos;attente est longue, moins il y a de son sans EQ, mais plus la latence augmente.</translation>
@@ -368,7 +368,7 @@ ATTENTION: Certains pilotes de carte son peuvent produire des sons indésirables
         <translation type="vanished">Statut</translation>
     </message>
     <message>
-        <location line="+116"/>
+        <location line="+120"/>
         <source>Please select the devices for which Equalizer APO is to be installed:</source>
         <translation>Veuillez sélectionner les appareils pour lesquels Equalizer APO doit être installé:</translation>
     </message>
