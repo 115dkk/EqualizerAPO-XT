@@ -101,6 +101,11 @@ namespace
 		return decode(bytes, size);
 	}
 
+	bool allZero(const std::vector<double>& signal, size_t first = 0)
+	{
+		return first < signal.size() && std::all_of(signal.begin() + first, signal.end(), [](double sample) {return sample == 0.0;});
+	}
+
 	size_t peak(const std::vector<double>& signal)
 	{
 		size_t result = 0;
@@ -584,6 +589,133 @@ TEST_CASE(ResamplingTests, testDeviceRateChangeReopensAtNewDeviceRate)
 	directory.removeAll();
 }
 
+TEST_CASE(ResamplingTests, testNotifiedRateChangeSilencesUntilReset)
+{
+	asiotest::HostStub::Options hostOptions;
+	hostOptions.sampleRate = 44100;
+	hostOptions.sineHz = 1000;
+	hostOptions.outputScale = 0.25f;
+	test::TestDirectory directory(L"ResamplingNotifiedRateChange");
+	const std::wstring path = directory.trackFile(L"config.txt");
+	{
+		std::ofstream config(path);
+		config << "Preamp: 0 dB\n";
+	}
+	StreamOptions options = resamplingOptions();
+	options.configPath = path;
+	Rig rig(configFor(), options, hostOptions, std::make_unique<InProcProcessor>());
+	rig.open(512);
+	rig.fake->pump(10);
+	const size_t firstStaleInput = rig.host.inputRecord(0).size() / sizeof(int32_t) + 512u;
+	const unsigned long switchesBefore = rig.host.switches();
+	rig.fake->raiseSampleRateChange(96000);
+	rig.fake->clearRecords();
+	rig.fake->pump(10);
+	harness.expectEqual(rig.host.resetRequests(), 1ul, "a notified device rate change requests one reset");
+	harness.expect(rig.host.switches() > switchesBefore, "application callbacks continue while the changed stream is silent");
+	harness.expect(allZero(captured(rig)), "notified rate change silences device output until reset");
+	const auto& inputBytes = rig.host.inputRecord(0);
+	harness.expect(allZero(decode(inputBytes.data(), inputBytes.size()), firstStaleInput),
+		"notified rate change silences application input after the queued buffer");
+	rig.wrapper->disposeBuffers();
+	rig.fake->clearRecords();
+	rig.open(512);
+	harness.expectEqual(rig.wrapper->format().sampleRate, 96000.0, "reopened notified stream uses the new device rate");
+	rig.fake->pump(200);
+	rig.wrapper->stop();
+	checkTone(captured(rig), 1.0, 96000);
+	rig.wrapper->disposeBuffers();
+	directory.removeAll();
+}
+
+TEST_CASE(ResamplingTests, testRateChangeInTimeInfoOnlyIsNoticed)
+{
+	asiotest::HostStub::Options hostOptions;
+	hostOptions.sampleRate = 44100;
+	hostOptions.sineHz = 1000;
+	hostOptions.outputScale = 0.25f;
+	test::TestDirectory directory(L"ResamplingTimeInfoRateChange");
+	const std::wstring path = directory.trackFile(L"config.txt");
+	{
+		std::ofstream config(path);
+		config << "Preamp: 0 dB\n";
+	}
+	StreamOptions options = resamplingOptions();
+	options.configPath = path;
+	Rig rig(configFor(), options, hostOptions, std::make_unique<InProcProcessor>());
+	rig.open(512);
+	rig.fake->pump(10);
+	rig.fake->changeSampleRateSilently(96000);
+	rig.fake->pump(1);
+	harness.expectEqual(rig.host.resetRequests(), 1ul, "a time-info-only rate change requests reset");
+	harness.expect(rig.wrapper->stats().staleBlocks > 0, "a time-info-only rate change marks the stream stale");
+	rig.fake->clearRecords();
+	rig.fake->pump(10);
+	harness.expectEqual(rig.host.resetRequests(), 1ul, "repeated changed time info does not request another reset");
+	harness.expect(allZero(captured(rig)), "a time-info-only rate change silences device output");
+	rig.wrapper->disposeBuffers();
+	rig.fake->clearRecords();
+	rig.open(512);
+	harness.expectEqual(rig.wrapper->format().sampleRate, 96000.0, "reopened time-info stream uses the new device rate");
+	rig.fake->pump(200);
+	rig.wrapper->stop();
+	checkTone(captured(rig), 1.0, 96000);
+	rig.wrapper->disposeBuffers();
+	directory.removeAll();
+}
+
+TEST_CASE(ResamplingTests, testMeasuredExternalClockRateKeepsPlaying)
+{
+	FakeAsioConfig fakeConfig = configFor();
+	fakeConfig.timeInfoRate = 47999.8;
+	asiotest::HostStub::Options hostOptions;
+	hostOptions.sampleRate = 44100;
+	hostOptions.sineHz = 1000;
+	hostOptions.outputScale = 0.25f;
+	test::TestDirectory directory(L"ResamplingMeasuredClock");
+	const std::wstring path = directory.trackFile(L"config.txt");
+	{
+		std::ofstream config(path);
+		config << "Preamp: 0 dB\n";
+	}
+	StreamOptions options = resamplingOptions();
+	options.configPath = path;
+	Rig rig(fakeConfig, options, hostOptions, std::make_unique<InProcProcessor>());
+	rig.open(512);
+	rig.fake->pump(200);
+	rig.wrapper->stop();
+	harness.expectEqual(rig.host.resetRequests(), 0ul, "a measured external clock rate does not request reset");
+	harness.expectEqual(rig.wrapper->stats().staleBlocks, uint64_t(0), "a measured external clock rate does not stale the stream");
+	checkTone(captured(rig), 1.0);
+	rig.wrapper->disposeBuffers();
+	directory.removeAll();
+}
+
+TEST_CASE(ResamplingTests, testEqualRateResamplingStreamSilencesOnRateChange)
+{
+	asiotest::HostStub::Options hostOptions;
+	hostOptions.sampleRate = 48000;
+	hostOptions.sineHz = 1000;
+	hostOptions.outputScale = 0.25f;
+	test::TestDirectory directory(L"ResamplingEqualRateChange");
+	const std::wstring path = directory.trackFile(L"config.txt");
+	{
+		std::ofstream config(path);
+		config << "Preamp: 0 dB\n";
+	}
+	StreamOptions options = resamplingOptions();
+	options.configPath = path;
+	Rig rig(configFor(), options, hostOptions, std::make_unique<InProcProcessor>());
+	rig.open(512, 48000);
+	rig.fake->raiseSampleRateChange(96000);
+	rig.fake->clearRecords();
+	rig.fake->pump(10);
+	harness.expectEqual(rig.host.resetRequests(), 1ul, "equal-rate resampling stream requests reset after a device rate change");
+	harness.expect(allZero(captured(rig)), "equal-rate resampling stream silences device output after a rate change");
+	rig.wrapper->disposeBuffers();
+	directory.removeAll();
+}
+
 TEST_CASE(ResamplingTests, testNoChosenRateFollowsDeviceBetweenStreams)
 {
 	Rig rig(configFor(), resamplingOptions(), {});
@@ -683,7 +815,7 @@ TEST_CASE(ResamplingTests, testFakeEndpointEntry)
 	wrapper->Release();
 }
 
-TEST_CASE(ResamplingTests, testOriginalAudioSurvivesProcessorOutcomesAndStaleFormat)
+TEST_CASE(ResamplingTests, testOriginalAudioSurvivesProcessorOutcomesAndStaleResamplingIsSilent)
 {
 	class MutatingProcessor final : public IStreamProcessor
 	{
@@ -735,10 +867,12 @@ TEST_CASE(ResamplingTests, testOriginalAudioSurvivesProcessorOutcomesAndStaleFor
 		bool correct = true;
 		for (size_t frame = 0; frame < result.size(); frame++)
 		{
-			const double expected = outcome == Outcome::Processed && frame < 30u * 64u ? original[frame] * 0.25 : original[frame];
+			double expected = original[frame];
+			if (outcome == Outcome::Processed)
+				expected = frame < 30u * 64u ? original[frame] * 0.25 : 0.0;
 			correct = correct && std::abs(result[frame] - expected) <= 1e-9;
 		}
-		harness.expect(correct, "no-audio outcomes and stale buffers use the unmodified converted originals");
+		harness.expect(correct, "no-audio outcomes preserve originals and stale resampling buffers are silent");
 		if (outcome == Outcome::Processed)
 			harness.expectEqual(rig.wrapper->stats().staleBlocks, 60u, "both stale directions bypass processing");
 	}

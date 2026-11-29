@@ -314,6 +314,18 @@ entry asks the application to reset as well and follows the new rate when
 the application reopens it. A configuration built for one rate then needs
 the device set back to that rate.
 
+Until the application reopens the device, the entry is silent in both
+directions: audio converted for the old device rate would play at the wrong
+speed and pitch (twice as fast after a change from 48 kHz to 96 kHz). The
+entry notices the change from the driver's rate notification, and also from
+the rate the driver reports with each buffer, since some drivers report a
+change only there (the ASIO SDK's sample driver does). A reported rate within
+2 percent of the stream's counts as unchanged, because drivers on an
+external clock may report a measured value such as 47999.8 Hz. When the
+application closes the stream, the log names the rate the device reported.
+An application that ignores the reset request stays silent until it closes
+and reopens the device. ([#558](https://github.com/115dkk/EqualizerAPO-XT/pull/558))
+
 **Turning it on.** Select the driver's entry in the Device Selector, or an
 endpoint with **Use in ASIO apps** ticked, open the troubleshooting options
 and tick **Allow resampling**. Two other ways reach the same setting:
@@ -389,7 +401,9 @@ The record behind an entry lives under
   on a real update.)
 - The interface's sample rate changes while a stream runs: the wrapper asks
   the application to reopen the device, and buffers pass through unprocessed
-  until it does.
+  until it does. With **Allow resampling** ticked the entry is silent until
+  then instead (see the rate changes paragraph under
+  [Holding the device at one sample rate](#holding-the-device-at-one-sample-rate)).
 - The host crashes mid-stream: buffers pass through unprocessed for the rest
   of that session; reopening the device starts a fresh host. The DAW is not
   affected beyond that.

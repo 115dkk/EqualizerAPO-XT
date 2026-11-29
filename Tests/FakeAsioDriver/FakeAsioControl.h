@@ -41,6 +41,7 @@ struct FakeAsioConfig
 	long failCreateAfterCallbacks = 0; // 1 = createBuffers() starts callbacks, then fails
 	long fullPrecision = 0;        // 1 = the input generator carries more significant bits than a float32 holds
 	long keepPositionOnStart = 0;  // 1 = start() carries the sample position on instead of resetting it
+	double timeInfoRate = 0.0; // nonzero: the time info reports this rate instead of sampleRate (an external clock's measured rate)
 };
 
 struct FakeAsioCounters
@@ -80,4 +81,5 @@ interface IFakeAsioControl : public IUnknown
 	// Changes the rate and sends sampleRateDidChange.
 	virtual HRESULT STDMETHODCALLTYPE raiseSampleRateChange(double rate) = 0;
 	virtual HRESULT STDMETHODCALLTYPE counters(FakeAsioCounters* out) = 0;
+	virtual HRESULT STDMETHODCALLTYPE changeSampleRateSilently(double rate) = 0;
 };

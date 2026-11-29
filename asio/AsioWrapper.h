@@ -139,10 +139,11 @@ namespace eapo::asio
 		void setError(const char* message) noexcept;
 
 		bool resamplingDeviceRate(ASIOSampleRate& rate);
+		void deviceRateReported(ASIOSampleRate rate) noexcept;
 		long deviceBufferSize(long applicationFrames, double deviceRate);
 		void prepareBridge();
 		void switchBridge(long index, ASIOBool direct, const ASIOTime* time) noexcept;
-		double** processBridge(Direction direction) noexcept;
+		double** processBridge(Direction direction, bool silent) noexcept;
 		void applicationTime(AsioTimeInfo& result, const ASIOSamples& position, const ASIOTimeStamp& stamp) const noexcept;
 		void switchBuffers(long index, ASIOBool direct, ASIOTime* time) noexcept;
 		void runInput(long index) noexcept;
@@ -166,6 +167,9 @@ namespace eapo::asio
 		std::atomic<bool> hostUsesOutputReady_{false};
 		std::atomic<long> pendingOutputIndex_{-1};
 		std::atomic<bool> formatStale_{false};
+		// The device rate that silenced a resampling stream, kept from the
+		// callback thread for the log line disposeBuffers writes.
+		std::atomic<double> staleDeviceRate_{0.0};
 		std::atomic<bool> processorGone_{false};
 
 		std::vector<Channel> channels_;   // every physical channel, inputs first
