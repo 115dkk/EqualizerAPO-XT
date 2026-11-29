@@ -380,13 +380,13 @@ namespace eapo::asio
 		result.flags = kSystemTimeValid | kSamplePositionValid | kSampleRateValid;
 	}
 
-	double** AsioWrapper::processBridge(Direction direction) noexcept
+	double** AsioWrapper::processBridge(Direction direction, bool silent) noexcept
 	{
 		const unsigned slot = slotOf(direction);
 		double** original = devicePlanes_[slot].pointers.data();
 		if (!processorEnabled(direction) || processorGone_.load(std::memory_order_acquire))
 			return original;
-		if (formatStale_.load(std::memory_order_acquire))
+		if (silent)
 		{
 			stats_.staleBlocks++;
 			return original;
@@ -404,12 +404,19 @@ namespace eapo::asio
 
 	void AsioWrapper::switchBridge(long index, ASIOBool direct, const ASIOTime* time) noexcept
 	{
+		const bool silent = formatStale_.load(std::memory_order_acquire);
 		for (const Channel& channel : channels_)
 		{
 			if (channel.input)
-				channel.targetCodec.toDouble(channel.targetBuffers[index], devicePlanes_[inputSlot].pointers[static_cast<size_t>(channel.index)], static_cast<unsigned>(deviceFrames_));
+			{
+				double* const plane = devicePlanes_[inputSlot].pointers[static_cast<size_t>(channel.index)];
+				if (silent)
+					std::fill_n(plane, deviceFrames_, 0.0);
+				else
+					channel.targetCodec.toDouble(channel.targetBuffers[index], plane, static_cast<unsigned>(deviceFrames_));
+			}
 		}
-		bridge_->pushDeviceInput(processBridge(Direction::Input));
+		bridge_->pushDeviceInput(processBridge(Direction::Input, silent));
 		ASIOSamples devicePosition = {};
 		ASIOTimeStamp deviceTime = {};
 		bool clockValid = false;
@@ -429,6 +436,11 @@ namespace eapo::asio
 		for (uint32_t call = 0; call < bridge_->maxCallsPerPeriod() && bridge_->applicationDue(); call++)
 		{
 			bridge_->popApplicationInput(applicationPlanes_[inputSlot].pointers.data());
+			if (silent)
+			{
+				// Do not hand old-rate input to the application while it resets.
+				std::fill(applicationPlanes_[inputSlot].storage.begin(), applicationPlanes_[inputSlot].storage.end(), 0.0);
+			}
 			for (const Channel& channel : channels_)
 			{
 				if (channel.input && channel.hostBuffers[applicationIndex_] != nullptr)
@@ -459,11 +471,21 @@ namespace eapo::asio
 						std::fill_n(plane, applicationFrames_, 0.0);
 				}
 			}
+			if (silent)
+			{
+				// Keep the callback cadence, but discard output made for the stale format.
+				std::fill(applicationPlanes_[outputSlot].storage.begin(), applicationPlanes_[outputSlot].storage.end(), 0.0);
+			}
 			bridge_->pushApplicationOutput(applicationPlanes_[outputSlot].pointers.data());
 			applicationIndex_ ^= 1;
 		}
 		bridge_->popDeviceOutput(devicePlanes_[outputSlot].pointers.data());
-		double** output = processBridge(Direction::Output);
+		if (silent)
+		{
+			// Converter history can still contain audio from before the rate change.
+			std::fill(devicePlanes_[outputSlot].storage.begin(), devicePlanes_[outputSlot].storage.end(), 0.0);
+		}
+		double** output = processBridge(Direction::Output, silent);
 		for (const Channel& channel : channels_)
 		{
 			if (!channel.input)
@@ -813,6 +835,7 @@ namespace eapo::asio
 		stats_ = StreamStats();
 		targetOutputReady_ = bridge_ != nullptr ? target_->outputReady() : ASE_NotPresent;
 		formatStale_.store(false, std::memory_order_release);
+		staleDeviceRate_.store(0.0, std::memory_order_relaxed);
 		processorGone_.store(false, std::memory_order_release);
 		hostUsesOutputReady_.store(false, std::memory_order_release);
 		pendingOutputIndex_.store(-1, std::memory_order_release);
@@ -827,6 +850,10 @@ namespace eapo::asio
 			stop();
 		if (state() != State::Prepared)
 			return ASE_InvalidMode;
+		const double staleRate = staleDeviceRate_.exchange(0.0, std::memory_order_relaxed);
+		if (staleRate > 0.0)
+			LogFStatic(L"ASIO wrapper: the device reported %.1f Hz while the entry was converting to %.1f Hz; it stayed silent until the application reopened it",
+				staleRate, format_.sampleRate);
 
 		// Refuse new switches first, then retire callbacks. The target and
 		// processor buffers stay alive until a switch already inside leaves.
@@ -901,6 +928,8 @@ namespace eapo::asio
 
 	ASIOTime* AsioWrapper::onBufferSwitchTimeInfo(ASIOTime* params, long doubleBufferIndex, ASIOBool directProcess) noexcept
 	{
+		if (params != nullptr && (params->timeInfo.flags & kSampleRateValid) != 0)
+			deviceRateReported(params->timeInfo.sampleRate);
 		switchBuffers(doubleBufferIndex, directProcess, params);
 		return params;
 	}
@@ -985,10 +1014,12 @@ namespace eapo::asio
 		const size_t first = 0;
 		const size_t end = static_cast<size_t>(inputCount_);
 		bool processed = false;
+		const bool stale = formatStale_.load(std::memory_order_acquire);
+		const bool silent = streamResampling_.load(std::memory_order_acquire) && stale;
 
 		if (processorEnabled(Direction::Input) && !processorGone_.load(std::memory_order_acquire))
 		{
-			if (formatStale_.load(std::memory_order_acquire))
+			if (stale)
 			{
 				stats_.staleBlocks++;
 			}
@@ -1015,17 +1046,22 @@ namespace eapo::asio
 			}
 		}
 
-		// processed is set inside the branch above; cppcheck 2.22 follows only
-		// its initial value.
-		// cppcheck-suppress knownConditionTrueFalse
 		if (!processed)
 		{
 			for (size_t i = first; i < end; i++)
 			{
 				if (channels_[i].hostBuffers[index] != nullptr)
 				{
-					copyOriginal(Direction::Input, channels_[i].targetCodec, channels_[i].targetBuffers[index],
-						channels_[i].hostCodec, channels_[i].hostBuffers[index]);
+					if (silent)
+					{
+						const size_t bytes = static_cast<size_t>(channels_[i].hostCodec.bytesPerSample) * static_cast<size_t>(deviceFrames_);
+						std::memset(channels_[i].hostBuffers[index], 0, bytes);
+					}
+					else
+					{
+						copyOriginal(Direction::Input, channels_[i].targetCodec, channels_[i].targetBuffers[index],
+							channels_[i].hostCodec, channels_[i].hostBuffers[index]);
+					}
 				}
 			}
 		}
@@ -1038,10 +1074,12 @@ namespace eapo::asio
 		const size_t first = static_cast<size_t>(inputCount_);
 		const size_t end = channels_.size();
 		bool processed = false;
+		const bool stale = formatStale_.load(std::memory_order_acquire);
+		const bool silent = streamResampling_.load(std::memory_order_acquire) && stale;
 
 		if (processorEnabled(Direction::Output) && !processorGone_.load(std::memory_order_acquire))
 		{
-			if (formatStale_.load(std::memory_order_acquire))
+			if (stale)
 			{
 				stats_.staleBlocks++;
 			}
@@ -1071,15 +1109,14 @@ namespace eapo::asio
 			}
 		}
 
-		// processed is set inside the branch above; cppcheck 2.22 follows only
-		// its initial value.
-		// cppcheck-suppress knownConditionTrueFalse
 		if (!processed)
 		{
 			for (size_t i = first; i < end; i++)
 			{
 				const size_t bytes = static_cast<size_t>(channels_[i].targetCodec.bytesPerSample) * static_cast<size_t>(deviceFrames_);
-				if (channels_[i].hostBuffers[index] != nullptr)
+				if (silent)
+					std::memset(channels_[i].targetBuffers[index], 0, bytes);
+				else if (channels_[i].hostBuffers[index] != nullptr)
 				{
 					copyOriginal(Direction::Output, channels_[i].hostCodec, channels_[i].hostBuffers[index],
 						channels_[i].targetCodec, channels_[i].targetBuffers[index]);
@@ -1092,16 +1129,29 @@ namespace eapo::asio
 
 	// ---- target notifications ----
 
+	void AsioWrapper::deviceRateReported(ASIOSampleRate rate) noexcept
+	{
+		if (!streamResampling_.load(std::memory_order_acquire) || state() < State::Prepared || !(rate > 0.0))
+			return;
+		// External clocks report measured rates such as 47999.8, while the
+		// closest standard rates are 8.8 percent apart.
+		if (std::abs(rate - format_.sampleRate) <= 0.02 * format_.sampleRate)
+			return;
+		const bool wasStale = formatStale_.exchange(true, std::memory_order_acq_rel);
+		if (wasStale)
+			return;
+		// This can run on the device's callback thread, so the log line waits
+		// for disposeBuffers.
+		staleDeviceRate_.store(rate, std::memory_order_relaxed);
+		if (host_.present && host_.supportsResetRequest)
+			host_.calls.asioMessage(kAsioResetRequest, 0, nullptr, nullptr);
+	}
+
 	void AsioWrapper::onSampleRateDidChange(ASIOSampleRate rate) noexcept
 	{
 		if (streamResampling_.load(std::memory_order_acquire))
 		{
-			if (state() >= State::Prepared && rate != format_.sampleRate)
-			{
-				formatStale_.store(true, std::memory_order_release);
-				if (host_.present && host_.supportsResetRequest)
-					host_.calls.asioMessage(kAsioResetRequest, 0, nullptr, nullptr);
-			}
+			deviceRateReported(rate);
 			return;
 		}
 		bool askForReset = false;

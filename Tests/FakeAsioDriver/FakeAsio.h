@@ -65,6 +65,7 @@ public:
 	HRESULT STDMETHODCALLTYPE raiseResetRequest() override;
 	HRESULT STDMETHODCALLTYPE raiseSampleRateChange(double rate) override;
 	HRESULT STDMETHODCALLTYPE counters(FakeAsioCounters* out) override;
+	HRESULT STDMETHODCALLTYPE changeSampleRateSilently(double rate) override;
 
 	static long instanceCount() noexcept;
 	ASIOCallbacks* callbackSetForTesting() const noexcept {return callbackSet_;}
@@ -118,5 +119,6 @@ private:
 	uint64_t generatorPosition_ = 0;
 	long pendingHalf_ = -1;
 	bool capturedThisPeriod_ = false;
+	bool sampleRateChanged_ = false;
 	FakeAsioCounters counters_;
 };

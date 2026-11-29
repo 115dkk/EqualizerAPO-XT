@@ -99,7 +99,7 @@ namespace eapo::asio
 		uint64_t gone[directionCount] = {0, 0};
 		uint32_t maxProcessUs[directionCount] = {0, 0};
 		uint32_t lastProcessUs[directionCount] = {0, 0};
-		uint32_t staleBlocks = 0;         // passed through between sampleRateDidChange and the DAW's reset
+		uint32_t staleBlocks = 0;         // passed through between sampleRateDidChange and the DAW's reset (silent when resampling)
 	};
 
 	struct OpenReport

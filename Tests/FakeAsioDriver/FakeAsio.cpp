@@ -114,6 +114,7 @@ ASIOBool FakeAsioDriver::init(void*)
 		return ASIOFalse;
 	initialized_ = true;
 	sampleRate_ = config_.sampleRate;
+	sampleRateChanged_ = false;
 	return ASIOTrue;
 }
 
@@ -402,6 +403,7 @@ HRESULT STDMETHODCALLTYPE FakeAsioDriver::configure(const FakeAsioConfig* config
 		return E_UNEXPECTED;
 	config_ = *config;
 	sampleRate_ = config_.sampleRate;
+	sampleRateChanged_ = false;
 	return S_OK;
 }
 
@@ -472,9 +474,12 @@ HRESULT STDMETHODCALLTYPE FakeAsioDriver::pump(long periods)
 			splitInt64(samplePosition_, time.timeInfo.samplePosition.hi, time.timeInfo.samplePosition.lo);
 			const uint64_t nanos = static_cast<uint64_t>(static_cast<double>(samplePosition_) * 1e9 / sampleRate_);
 			splitInt64(nanos, time.timeInfo.systemTime.hi, time.timeInfo.systemTime.lo);
-			time.timeInfo.sampleRate = sampleRate_;
+			time.timeInfo.sampleRate = config_.timeInfoRate != 0.0 ? config_.timeInfoRate : sampleRate_;
 			time.timeInfo.flags = kSystemTimeValid | kSamplePositionValid | kSampleRateValid;
+			if (sampleRateChanged_)
+				time.timeInfo.flags |= kSampleRateChanged;
 			callbacks_.bufferSwitchTimeInfo(&time, half, ASIOTrue);
+			sampleRateChanged_ = false;
 			counters_.timeInfoSwitches++;
 		}
 		else if (callbacks_.bufferSwitch != nullptr)
@@ -546,5 +551,12 @@ HRESULT STDMETHODCALLTYPE FakeAsioDriver::counters(FakeAsioCounters* out)
 	if (out == nullptr)
 		return E_POINTER;
 	*out = counters_;
+	return S_OK;
+}
+
+HRESULT STDMETHODCALLTYPE FakeAsioDriver::changeSampleRateSilently(double rate)
+{
+	sampleRate_ = rate;
+	sampleRateChanged_ = true;
 	return S_OK;
 }

@@ -14,6 +14,17 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+- **ASIO: with Allow resampling, an entry goes silent instead of playing at
+  the wrong speed when the device's sample rate changes under it.** Until the
+  application reopened the device, the entry kept converting for the old
+  rate, so a change from 48 kHz to 96 kHz played the application's audio
+  twice as fast and an octave high; an application that ignores reset
+  requests heard it that way until it closed the device. The entry now stays
+  silent in both directions until the application reopens it at the new
+  rate. It also notices a driver that reports the new rate only with its
+  buffers, without a rate notification, and the log names the rate the
+  device reported. ([#558](https://github.com/115dkk/EqualizerAPO-XT/pull/558))
+
 ## v2.88.0 — 2026-11-29
 
 - **ASIO: an endpoint's entry starts its sample position from zero each time
