@@ -14,6 +14,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.86.6 — 2026-11-29
+
 - **Send: a receiving endpoint that resamples now starts, and keeps the
   latency the Send line asks for.** With **Resample received audio** on and
   the sender at another sample rate, the receiving endpoint could stay silent
