@@ -21,23 +21,30 @@ the maintainer is far more likely to read and answer it in person.
 
 ## When a pull request is closed
 
-A pull request is closed in these six cases only.
+A pull request is closed in these seven cases only.
 
 - **A. Trolling:** a pull request made to prank or harass. The author is also
   blocked, without exception.
 - **B. A flat violation of the latency policy:** a pull request that breaks
   rule 1 (add no delay in the default state) or rule 3 (no hidden buffering to
   cover a problem) under "What to keep" in the
-  [latency policy](docs/LatencyPolicy.md). A pull request that misses one of the other rules (an option with
-  its cost stated, channel alignment, latency reporting, sample-position
-  tests and so on) is not closed; it gets a change request.
+  [latency policy](docs/LatencyPolicy.md). A pull request that misses one of
+  the other rules (an option with its cost stated, channel alignment, latency
+  reporting, sample-position tests and so on) is not closed; it gets a change
+  request.
 - **C. A change that has to drop backward compatibility:** for example, one
   after which existing configuration files or saved settings can no longer be
   read.
 - **D. A port to another language or framework:** a rewrite in Rust, a
   web-view frontend and the like.
 - **E. Work XT has already finished, submitted again**
-- **F. Anything else that tries to take the project the opposite way from the
+- **F. A feature or app wholly unrelated to EqualizerAPO-XT:** a pull request
+  that suddenly adds video playback, or puts a new app unrelated to this
+  project into the repository. The project covers system-wide audio
+  processing on Windows: the APO engine, the Editor, the Device Selector, the
+  ASIO wrapper, plug-in hosting and the tools around them. Unlike trolling, F
+  does not get the author blocked.
+- **G. Anything else that tries to take the project the opposite way from the
   direction it has set**
 
 ## Review and merging
