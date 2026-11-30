@@ -43,7 +43,6 @@
 :!CHANGES*
 :!SECURITY.md
 :!AGENTS.md
-:!Agent.md
 :!CLAUDE.md
 :!CONTEXT.md
 :!*.mermaid

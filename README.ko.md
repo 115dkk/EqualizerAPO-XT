@@ -222,6 +222,13 @@ Qt 도구는 CI에서도, 문서화된 로컬 설정에서도 qmake로 빌드합
 
 변형별 테스트 정책은 [docs/SimdBuildMatrix.md](docs/SimdBuildMatrix.md)에 있습니다.
 
+## 기여
+
+PR을 환영합니다. 어느 언어로 써도 되지만 한국어를 권하고, AI로 만든 PR도
+받습니다. PR을 반려하는 경우, 리뷰와 머지 절차, 라이선스 조건은
+[CONTRIBUTING.ko.md](CONTRIBUTING.ko.md)에 있습니다. 보안 취약점은
+[SECURITY.md](SECURITY.md)에 적힌 대로 비공개로 알려 주세요.
+
 ## 라이선스
 
 Equalizer APO와 EqualizerAPO-XT 자체 코드는 GNU General Public License
