@@ -66,8 +66,9 @@ The maintainer does not have much time. Thank you for understanding.
 ### How the maintainer adds commits
 
 The maintainer only adds new commits on top of the contributor's commits, and
-never rewrites them or force-pushes. Pull requests are squash-merged, so each
-one lands on main as a single commit.
+never rewrites them or force-pushes. Pull requests are squash-merged: the
+contributor's commits and the maintainer's are combined into one commit when
+they land on main.
 
 For that the maintainer has to be able to push to the pull request's branch.
 Leave **Allow edits by maintainers** ticked when you open the pull request.
@@ -75,15 +76,20 @@ When the fork has workflows, the box reads "Allow edits and access to secrets
 by maintainers"; the maintainer does not touch the fork's workflows or
 secrets.
 
-If the option is off, the maintainer opens a new pull request carrying the
-contributor's commits, links it from the original pull request and closes the
-original. The contributor's commits still go in.
+The option exists only on forks owned by a personal account; a fork owned by
+an organization cannot turn it on. Fork to a personal account where you can.
+
+If the option is off, or the fork cannot turn it on, the maintainer opens a new
+pull request carrying the contributor's commits, links it from the original
+pull request and closes the original. The contributor's changes still land on
+main with the new pull request.
 
 ### Credit
 
-Every merge commit that contains an outside contribution names the
-contributor in a `Co-authored-by:` line, including when the maintainer
-finished the work.
+A squash merge combines a pull request's commits into one, so the
+contributor's own commits do not remain on main. Every squashed commit that
+contains an outside contribution therefore names the contributor in a
+`Co-authored-by:` line, including when the maintainer finished the work.
 
 ## Pull requests made with AI
 
@@ -146,7 +152,7 @@ time.
   CHANGELOG's Unreleased section each time, so editing it in a pull request
   causes frequent conflicts.
 - Title the pull request in Conventional Commits form (`fix:`, `feat:`,
-  `docs:` and so on). The title becomes the merge commit's title, and the
+  `docs:` and so on). The title becomes the squashed commit's title, and the
   prefix decides how the version goes up.
 - Write C++ sources in ASCII with CRLF line endings.
 - A single compiler warning or cppcheck finding fails CI.

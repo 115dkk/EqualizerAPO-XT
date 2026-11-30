@@ -4,7 +4,9 @@
 You do not need to have read the code. Describe these three in your own words.
 기여 안내 / Contributing guide: CONTRIBUTING.ko.md, CONTRIBUTING.md
 PR을 만드는 화면에서 'Allow edits by maintainers'를 켜 두세요.
+조직 계정이 소유한 포크에는 이 옵션이 없으니, 되도록 개인 계정으로 포크해 주세요.
 Leave "Allow edits by maintainers" ticked when you open the pull request.
+Forks owned by an organization do not have this option; fork to a personal account where you can.
 -->
 
 ## 무엇이 문제였나요 / What was wrong
