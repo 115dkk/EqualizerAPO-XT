@@ -242,6 +242,14 @@ Qt tools are built through qmake in CI and in the documented local setup. The Vi
 
 Test policy per variant is part of [docs/SimdBuildMatrix.md](docs/SimdBuildMatrix.md).
 
+## Contributing
+
+Pull requests are welcome in any language, Korean preferred, and pull requests
+made with AI are accepted. When a pull request is closed, how review and
+merging work, and the license terms are in [CONTRIBUTING.md](CONTRIBUTING.md).
+Report security vulnerabilities privately as [SECURITY.md](SECURITY.md)
+describes.
+
 ## License
 
 Equalizer APO and EqualizerAPO-XT's own code are licensed under the GNU

@@ -1,0 +1,152 @@
+# Contributing to EqualizerAPO-XT
+
+[한국어](CONTRIBUTING.ko.md)
+
+Pull requests are welcome, and this project accepts them by default.
+
+## Language
+
+Write pull requests and issues in any language. Korean is preferred: it is a
+less efficient language for AI, but it is the maintainer's first language, so
+the maintainer is far more likely to read and answer it in person.
+
+## Before you start
+
+- For a large piece of work, open an issue first and say what you plan to do.
+  The maintainer releases several times a day, so work started without notice
+  may already be done or in progress. Work in progress is listed under
+  "Project Status" in the README and in the open issues and pull requests.
+- Do not open a public issue or pull request for a suspected security
+  vulnerability. Report it privately as [SECURITY.md](SECURITY.md) describes.
+
+## When a pull request is closed
+
+A pull request is closed in these six cases only.
+
+- **A. Trolling:** a pull request made to prank or harass. The author is also
+  blocked, without exception.
+- **B. A flat violation of the latency policy:** a pull request that breaks
+  rule 1 (add no delay in the default state) or rule 3 (no hidden buffering to
+  cover a problem) under "What to keep" in the
+  [latency policy](docs/LatencyPolicy.md). A pull request that misses one of the other rules (an option with
+  its cost stated, channel alignment, latency reporting, sample-position
+  tests and so on) is not closed; it gets a change request.
+- **C. A change that has to drop backward compatibility:** for example, one
+  after which existing configuration files or saved settings can no longer be
+  read.
+- **D. A port to another language or framework:** a rewrite in Rust, a
+  web-view frontend and the like.
+- **E. Work XT has already finished, submitted again**
+- **F. Anything else that tries to take the project the opposite way from the
+  direction it has set**
+
+## Review and merging
+
+A pull request that can be taken as it is gets approved and merged right away.
+Most contributions need changes, though, and then the maintainer leaves a
+change request (Request changes). A change request means the pull request will
+be accepted.
+
+A pull request is merged once CI passes. For a first-time contributor, CI
+starts after the maintainer approves the workflow run.
+
+### When there is no answer
+
+If a week passes after a change request with no commit or comment, the
+maintainer leaves a reminder comment. If another week passes with no commit or
+comment, **the maintainer adds commits on top and merges it.** A pull request
+with a change request is not dropped, but a timely answer helps everyone.
+
+### Hotfixes
+
+For a fix that has to ship urgently (a hotfix), or a feature just as urgent,
+the maintainer may add commits and merge right away without a change request.
+The maintainer does not have much time. Thank you for understanding.
+
+### How the maintainer adds commits
+
+The maintainer only adds new commits on top of the contributor's commits, and
+never rewrites them or force-pushes. Pull requests are squash-merged, so each
+one lands on main as a single commit.
+
+For that the maintainer has to be able to push to the pull request's branch.
+Leave **Allow edits by maintainers** ticked when you open the pull request.
+When the fork has workflows, the box reads "Allow edits and access to secrets
+by maintainers"; the maintainer does not touch the fork's workflows or
+secrets.
+
+If the option is off, the maintainer opens a new pull request carrying the
+contributor's commits, links it from the original pull request and closes the
+original. The contributor's commits still go in.
+
+### Credit
+
+Every merge commit that contains an outside contribution names the
+contributor in a `Co-authored-by:` line, including when the maintainer
+finished the work.
+
+## Pull requests made with AI
+
+The maintainer is a *vibe coder*, so pull requests made with AI are of course
+accepted. You do not need to read a single line of the code. Please accept
+that an AI may review the code instead of the maintainer.
+
+- Claude Code reads [CLAUDE.md](CLAUDE.md) on its own, and tools such as Codex
+  read [AGENTS.md](AGENTS.md), which points to CLAUDE.md. The build commands,
+  tests and code rules are in CLAUDE.md.
+- In the pull request's description, say in your own words what the problem
+  was. That is what a reviewer needs most.
+- Say which builds or tests you ran, or that you ran none.
+
+## License
+
+EqualizerAPO-XT's code is licensed under the GNU General Public License,
+version 2 or (at your option) any later version (GPL-2.0-or-later).
+Contributed code comes in under the same terms; opening a pull request means
+you agree to them.
+
+Start a new C++ file with the header below. The year is the year the file was
+created; a GitHub user name is fine as the name.
+
+```
+/*
+	This file is part of EqualizerAPO-XT, a system-wide equalizer.
+	Copyright (C) 2026 (contributor's name)
+	Merged by 115dkk
+	SPDX-License-Identifier: GPL-2.0-or-later
+*/
+```
+
+When you bring in code from another project, check that its license can be
+combined with GPL-2.0-or-later. Code that can only be used under GPL version 3
+or later, and code with no license, cannot go in. The same goes for code an AI
+produced. A pull request containing such code is not closed; it gets a change
+request for that part. For a license that asks for a notice, such as MIT, add
+the notice to [ThirdPartyNotices.txt](ThirdPartyNotices.txt).
+
+## Building and testing
+
+You can open a pull request without building locally. CI builds the x64 AVX2
+variant and runs the tests for every pull request. To build yourself, follow
+[Building](README.md#building) in the README and "빌드와 검증" (build and
+verification) in [CLAUDE.md](CLAUDE.md). `setup-build.ps1` downloads the
+dependencies and Qt.
+
+For a pull request that changes audio processing, read the
+[latency policy](docs/LatencyPolicy.md)'s "What to keep" first.
+
+## Rules you may miss
+
+These are welcome, but if you miss them the maintainer fixes them at merge
+time.
+
+- Do not edit `version.h`. CI raises the version after the merge to main.
+- You do not need to edit the CHANGELOG or the README; the maintainer writes
+  those. This repository releases several times a day and moves the
+  CHANGELOG's Unreleased section each time, so editing it in a pull request
+  causes frequent conflicts.
+- Title the pull request in Conventional Commits form (`fix:`, `feat:`,
+  `docs:` and so on). The title becomes the merge commit's title, and the
+  prefix decides how the version goes up.
+- Write C++ sources in ASCII with CRLF line endings.
+- A single compiler warning or cppcheck finding fails CI.
