@@ -42,8 +42,7 @@ A pull request is closed in these seven cases only.
   that suddenly adds video playback, or puts a new app unrelated to this
   project into the repository. The project covers system-wide audio
   processing on Windows: the APO engine, the Editor, the Device Selector, the
-  ASIO wrapper, plug-in hosting and the tools around them. Unlike trolling, F
-  does not get the author blocked.
+  ASIO wrapper, plug-in hosting and the tools around them.
 - **G. Anything else that tries to take the project the opposite way from the
   direction it has set**
 
