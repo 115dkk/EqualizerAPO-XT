@@ -115,6 +115,12 @@ int runCloseSaveSweep(const QStringList& arguments);
 // (#459).
 int runVstUntouchedTest();
 
+// Entry point behind --analysis-pointer-test [outDir]: the analysis graph's
+// layered picture equals its one-pass picture in every skin, and a pointer
+// move does not draw the resting part again. Writes the two pictures of a
+// mismatch to outDir when one is given.
+int runAnalysisPointerTest(const QStringList& arguments);
+
 // Entry point behind --scroll-bench: per-skin wall time of wheel-sized
 // scroll steps on a maximized-width viewport, for the "rack lags when
 // maximized" report. Diagnostic, not a CI gate.

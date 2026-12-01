@@ -300,6 +300,7 @@ SOURCES += main.cpp\
 	guis/LoudnessCorrectionFilterGUIDialog.cpp \
 	helpers/CrashHandler.cpp \
 	helpers/QtSndfileHandle.cpp \
+	gallery/GalleryAnalysisPointer.cpp \
 	gallery/GalleryGates.cpp \
 	gallery/GalleryKnobSpecimen.cpp \
 	gallery/GalleryOutlineCheck.cpp \

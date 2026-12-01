@@ -177,6 +177,39 @@ struct AnalysisGraphState
 	QPointF cursor;
 	double curveYAtCursor = 0;
 	QString cursorText;
+	// Which part of the picture this call paints. The graph is drawn in two
+	// parts so that a moving pointer costs only its own marks. Resting is
+	// everything that is the same wherever the pointer is and whether or not
+	// it is there at all. Pointer is everything else: the rule, the mark on the
+	// response, the readout, and also what merely answers the pointer's
+	// presence - a caption that yields to the readout belongs to Pointer in
+	// both of its states, shown and withheld. While the pointer is over the
+	// graph EqGraphView keeps the resting part as an image and paints the
+	// pointer part over it on each move, so Resting followed by Pointer must
+	// give the same pixels as All. Editor --analysis-pointer-test compares them
+	// in every skin.
+	//
+	// A Resting call arrives with the cursor fields empty (cursorValid false).
+	// A Pointer call arrives with or without a cursor and with curves empty -
+	// the response's height under the cursor is curveYAtCursor, and the trace
+	// itself is the one thing the pointer part must not draw. Nothing of the
+	// resting part may be drawn after the pointer part in an All call: the
+	// image lies under the pointer part, never over it.
+	enum class Layer
+	{
+		All,
+		Resting,
+		Pointer
+	};
+	Layer layer = Layer::All;
+	bool paintsResting() const
+	{
+		return layer != Layer::Pointer;
+	}
+	bool paintsPointer() const
+	{
+		return layer != Layer::Resting;
+	}
 	// Widget hover progress, 0..1, animated (150ms in / 110ms out).
 	double hover = 0.0;
 };
@@ -672,7 +705,9 @@ public:
 	// response trace, the clip emphasis above 0 dB and the cursor readout.
 	// The default is a neutral token-driven rendering (also the heritage
 	// look); each shipped skin answers with the same instrument family it
-	// chose for the GraphicEQ plot.
+	// chose for the GraphicEQ plot. Every answer paints the part state.layer
+	// names (AnalysisGraphState::Layer): the widget asks for the resting part
+	// once and for the pointer part on every pointer move.
 	virtual void paintAnalysisGraph(QPainter& painter, const AnalysisGraphState& state, const SkinTokens& tokens) const;
 
 	// A row of mutually exclusive choices, all visible at once: the analysis
