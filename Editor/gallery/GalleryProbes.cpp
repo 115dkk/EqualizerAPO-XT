@@ -387,12 +387,13 @@ bool SkinGallery::armVstPanelFeedProbe(MainWindow& window, const QString& durati
 
 namespace
 {
+// The action a probe triggers to change the skin and nothing else: the
+// window's skin shortcut, which keeps the presentation (cards or rows). The
+// Interface menu's own actions each choose a presentation with their skin,
+// and carry both in a map.
 QAction* findSkinAction(const MainWindow& window, const QString& skinId)
 {
-	for (QAction* action : window.findChildren<QAction*>())
-		if (action->isCheckable() && action->data().toString() == skinId)
-			return action;
-	return nullptr;
+	return window.findChild<QAction*>(QStringLiteral("SkinShortcut_%1").arg(skinId), Qt::FindDirectChildrenOnly);
 }
 
 void reportFontDatabase()
