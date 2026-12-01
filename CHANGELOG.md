@@ -14,6 +14,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.90.0 — 2026-12-01
+
 - **Editor: Modern rows, a third way to show the filter list.** View >
   Interface now offers Modern cards, Modern rows and Legacy editor. In Modern
   rows every line is one row: its number, power switch, add, remove and
