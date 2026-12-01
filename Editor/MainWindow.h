@@ -124,6 +124,10 @@ public:
 		void onAnalysisPanelUpdated(std::function<void(double, double, double)> hook);
 		// The hidden skin-switch storm (Editor/diagnostics/SkinSwitchStorm.cpp).
 		void startSkinSwitchStorm();
+		// The toolbar and dock arrangement as the window stores it, and the
+		// step that applies a stored one when the window opens.
+		QByteArray windowState() const;
+		void restoreWindowState(const QByteArray& state);
 
 	private:
 		MainWindow& mainWindow;
@@ -215,6 +219,8 @@ private:
 	void setupRedesignActions();
 	void setupWindowChrome();
 	void applyRedesignPreferences();
+	QByteArray currentWindowState() const;
+	void applyWindowState(const QByteArray& state);
 	// How far above its floor the analysis dock stands: the height the user
 	// dragged on top of what the contents need. Read before a change to the
 	// contents and handed to updateAnalysisDockFloor after it.

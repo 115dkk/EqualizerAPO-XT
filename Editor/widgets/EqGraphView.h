@@ -66,10 +66,10 @@ public:
 	bool prepareRestingLayer();
 
 	// Gate hooks (Editor --analysis-pointer-test). How many times the resting
-	// part has been drawn into an image and how long the last drawing took; a
-	// pointer move must not raise the count. Switching the layered painting off
-	// draws every frame in one pass, which is the picture the layered one is
-	// compared with.
+	// part has been drawn into an image, and how long the last drawing of it
+	// took, alone or within a whole picture; a pointer move must not raise the
+	// count. Switching the layered painting off draws every frame in one pass,
+	// which is the picture the layered one is compared with.
 	int restingPaintCount() const;
 	double lastRestingPaintMs() const;
 	void setLayeredPainting(bool layered);

@@ -61,3 +61,13 @@ void MainWindow::Probe::startSkinSwitchStorm()
 {
 	mainWindow.startSkinSwitchStorm();
 }
+
+QByteArray MainWindow::Probe::windowState() const
+{
+	return mainWindow.currentWindowState();
+}
+
+void MainWindow::Probe::restoreWindowState(const QByteArray& state)
+{
+	mainWindow.applyWindowState(state);
+}

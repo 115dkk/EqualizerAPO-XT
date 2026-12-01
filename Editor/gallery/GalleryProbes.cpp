@@ -814,6 +814,8 @@ bool SkinGallery::armWindowShotProbe(MainWindow& window, const QStringList& argu
 //     has no band under the column.
 //   - The dock keeps the height dragged on top of its minimum when the
 //     base-delay row comes and goes, and across a skin switch.
+//   - A window state saved with the dock floating, as earlier versions could
+//     save it, brings the dock back docked in its area.
 // ---------------------------------------------------------------------------
 
 bool SkinGallery::armAnalysisDockProbe(MainWindow& window)
@@ -826,6 +828,8 @@ bool SkinGallery::armAnalysisDockProbe(MainWindow& window)
 		return false;
 	}
 
+	// The probe walks the skin menu; none of it is the user's choice.
+	window.probe().suppressPreferenceWrites();
 	window.showNormal();
 	window.resize(1100, 760);
 	dock->show();
@@ -1068,6 +1072,31 @@ bool SkinGallery::armAnalysisDockProbe(MainWindow& window)
 				QStringLiteral("the start skin measured fields %1, column %2, dock %3 at start and %4, %5, %6 after the walk")
 					.arg(atStart.field).arg(atStart.column).arg(atStart.dockHeight)
 					.arg(atEnd.field).arg(atEnd.column).arg(atEnd.dockHeight));
+		}
+
+		// A stored state with the dock floating. The dock is floated by code
+		// to make one, then the state goes through the step the window runs
+		// when it opens, followed by the placement that step is followed by.
+		{
+			MainWindow::Probe probe = window.probe();
+			dock->setFloating(true);
+			settleFor(200);
+			const bool floated = dock->isFloating();
+			const QByteArray floatingState = probe.windowState();
+			dock->setFloating(false);
+			settleFor(200);
+			probe.restoreWindowState(floatingState);
+			settleFor(200);
+			const bool dockedByRestore = !dock->isFloating();
+			QMetaObject::invokeMethod(&window, "on_graphPositionComboBox_currentIndexChanged",
+				Qt::DirectConnection, Q_ARG(int, 1));
+			settleFor(300);
+			fprintf(stderr, "  stored floating state: floated=%d, floating after the restore=%d, area=%d, visible=%d\n",
+				floated ? 1 : 0, dock->isFloating() ? 1 : 0, int(window.dockWidgetArea(dock)), dock->isVisible() ? 1 : 0);
+			check(floated, QStringLiteral("the dock could not be floated to store that state"));
+			check(dockedByRestore && !dock->isFloating() && dock->isVisible()
+				&& window.dockWidgetArea(dock) == Qt::BottomDockWidgetArea,
+				QStringLiteral("a stored state with the dock floating did not bring it back docked at the bottom"));
 		}
 
 		metric->setCurrentIndex(originalMetric);

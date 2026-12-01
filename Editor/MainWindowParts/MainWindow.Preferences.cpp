@@ -176,12 +176,7 @@ void MainWindow::loadPreferences()
 	// load window state after initializing channels as it may trigger on_analysisDockWidget_visibilityChanged when analysis panel is detached
 	QVariant stateValue = analysisLayoutTestMode ? QVariant() : settings.value(QLatin1String(EditorSettings::Keys::WindowState));
 	if (stateValue.isValid())
-		restoreState(stateValue.toByteArray(), kWindowStateVersion);
-	// A state saved while the dock could still be torn off may hold it as a
-	// window of its own. It can no longer be dragged back, so it is docked
-	// here; applyRedesignPreferences below puts it in the chosen area.
-	if (ui->analysisDockWidget->isFloating())
-		ui->analysisDockWidget->setFloating(false);
+		applyWindowState(stateValue.toByteArray());
 	// The saved window state can carry a hidden main toolbar (e.g. the app
 	// was closed while the graph was fullscreen, which hides it), and nothing
 	// else ever re-shows it - the "the save/tools row is gone" report, with
@@ -205,7 +200,7 @@ void MainWindow::savePreferences()
 
 	QSettings settings(QString::fromWCharArray(EDITOR_REGPATH), QSettings::NativeFormat);
 	settings.setValue(QLatin1String(EditorSettings::Keys::Geometry), saveGeometry());
-	settings.setValue(QLatin1String(EditorSettings::Keys::WindowState), saveState(kWindowStateVersion));
+	settings.setValue(QLatin1String(EditorSettings::Keys::WindowState), currentWindowState());
 	settings.setValue(QLatin1String(EditorSettings::Keys::InstantMode), instantModeCheckBox->isChecked());
 	shared_ptr<AbstractAPOInfo> selectedDevice = deviceComboBox->currentData().value<shared_ptr<AbstractAPOInfo>>();
 	EditorSettings::writeSelectedDevice(settings, selectedDevice != nullptr ? EditorSettings::DeviceChoice{
@@ -537,6 +532,21 @@ void MainWindow::applyRedesignPreferences()
 	updateAnalysisDockFloor(dockExtra);
 
 	setCurrentRenderMode(currentRenderMode);
+}
+
+QByteArray MainWindow::currentWindowState() const
+{
+	return saveState(kWindowStateVersion);
+}
+
+// A state saved while the dock could still be torn off may hold it as a window
+// of its own. It can no longer be dragged back, so it is docked here; the
+// applyRedesignPreferences that follows puts it in the chosen area.
+void MainWindow::applyWindowState(const QByteArray& state)
+{
+	restoreState(state, kWindowStateVersion);
+	if (ui->analysisDockWidget->isFloating())
+		ui->analysisDockWidget->setFloating(false);
 }
 
 bool MainWindow::analysisControlsBesideGraph() const

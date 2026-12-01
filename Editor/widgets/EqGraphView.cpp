@@ -27,11 +27,12 @@ constexpr double MinHz = 20.0;
 // The resting images kept at once: one per end of the hover fade.
 constexpr int MaxRestingLayers = 2;
 
-// The hover fade redraws the resting part on every step. A part that takes
-// longer than this to draw cannot follow the fade; each step would hold the
-// pointer's marks back by a whole drawing, which is the lag the kept image
-// removes. Such a picture lands on the fade's end value in one drawing.
-constexpr double HoverFadeBudgetMs = 8.0;
+// The hover fade redraws the resting part on every step. A picture that takes
+// longer than a thirtieth of a second to draw cannot follow the fade: each
+// step would hold the pointer's marks back by a whole drawing, which is the
+// lag the kept image removes. Such a picture lands on the fade's end value in
+// one drawing.
+constexpr double HoverFadeBudgetMs = 33.0;
 
 // Decade markers plus the two ends. Any tick above the graph's upper limit is
 // dropped rather than crowded against the right edge, which is what happens at
@@ -454,8 +455,12 @@ void EqGraphView::paintEvent(QPaintEvent*)
 	if (kept < 0)
 	{
 		// No image for this picture: at rest, mid-fade, or just changed. One
-		// pass draws all of it.
+		// pass draws all of it, and its time tells the next hover whether
+		// the picture can follow a fade.
+		QElapsedTimer timer;
+		timer.start();
 		SkinManager::instance()->paintAnalysisGraph(painter, state);
+		restingPaintMs = timer.nsecsElapsed() / 1e6;
 		return;
 	}
 
