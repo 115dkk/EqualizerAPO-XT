@@ -152,11 +152,12 @@ void MainWindow::applySkinAndRebuild()
 		if (filterTable != nullptr)
 			filterTable->clearRows();
 	}
+	const int dockExtra = analysisDockExtra();
 	SkinManager::instance()->applySkin(skinId, skinDark);
 	skinId = SkinManager::instance()->currentSkinId();
-	// The new sheet re-polished the analysis bar; re-pin the dock floor so a
-	// graph parked at the floor keeps its size across the switch.
-	updateAnalysisDockFloor();
+	// The new sheet re-polished the analysis bar, whose column is a different
+	// height in each skin; the dock's floor and height follow it.
+	updateAnalysisDockFloor(dockExtra);
 	// Each skin supplies its own Copy routing renderer (node graph, crosspoint
 	// matrix, step list, ...) and per-skin card chrome. Those widgets are built
 	// once when the row is created, so the rows must be rebuilt for the new
@@ -227,6 +228,10 @@ void MainWindow::knobRangeSelected(QAction* action)
 
 void MainWindow::toggleGraphFullscreen()
 {
+	// Read while the dock still has the height the user gave it: filling the
+	// window, its height is the window's.
+	if (!graphFullscreen)
+		analysisDockExtraBeforeFullscreen = analysisDockExtra();
 	graphFullscreen = !graphFullscreen;
 	if (graphFullscreen)
 	{
@@ -244,6 +249,10 @@ void MainWindow::toggleGraphFullscreen()
 		ui->mainToolBar->setVisible(toolbarVisibleBeforeGraphFullscreen);
 	}
 	ui->analysisDockWidget->setVisible(true);
+	// Back from filling the window, the dock takes the height it had. Left to
+	// the layout it kept most of the window and the list got its minimum.
+	if (!graphFullscreen)
+		updateAnalysisDockFloor(analysisDockExtraBeforeFullscreen);
 	if (fullscreenGraphAction != nullptr)
 		fullscreenGraphAction->setChecked(graphFullscreen);
 }

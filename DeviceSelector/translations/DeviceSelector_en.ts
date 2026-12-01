@@ -56,19 +56,19 @@ It is optional because while it converts it uses CPU and a little latency, and t
     <message>
         <location line="-35"/>
         <location line="+17"/>
-        <location line="+349"/>
+        <location line="+353"/>
         <location line="+13"/>
         <source>Error while accessing the registry</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="-367"/>
-        <location line="+487"/>
+        <location line="-371"/>
+        <location line="+491"/>
         <source>Info</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="-487"/>
+        <location line="-491"/>
         <source>A registry value that is required for the operation of Equalizer APO was not set correctly. This might have been caused by a driver installation or uninstallation. The value has been corrected. A reboot may be required so that the changes can take effect.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -84,7 +84,7 @@ It is optional because while it converts it uses CPU and a little latency, and t
     </message>
     <message>
         <location line="+1"/>
-        <location line="+602"/>
+        <location line="+606"/>
         <source>Cancel</source>
         <translation type="unfinished"></translation>
     </message>
@@ -131,7 +131,7 @@ It is optional because while it converts it uses CPU and a little latency, and t
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+177"/>
+        <location line="+179"/>
         <source>APO will be installed</source>
         <translation type="unfinished"></translation>
     </message>
@@ -339,6 +339,16 @@ CAUTION: Some sound card drivers can produce unwanted sounds when this is enable
         <translation>Use 64-bit float samples</translation>
     </message>
     <message>
+        <location line="+27"/>
+        <source>Keeps the device at the sample rate it is set to (in the driver&apos;s control panel, or Windows&apos; default format for an endpoint) and converts the application&apos;s audio when it plays at another rate. One configuration then serves every source rate, convolution included. Conversion adds about 2.4 ms in each direction, and on input one more buffer. At the device&apos;s own rate nothing is converted.</source>
+        <translation>Keeps the device at the sample rate it is set to (in the driver&apos;s control panel, or Windows&apos; default format for an endpoint) and converts the application&apos;s audio when it plays at another rate. One configuration then serves every source rate, convolution included. Conversion adds about 2.4 ms in each direction, and on input one more buffer. At the device&apos;s own rate nothing is converted.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Allow resampling</source>
+        <translation>Allow resampling</translation>
+    </message>
+    <message>
         <location line="+61"/>
         <source>Please select the devices for which Equalizer APO is to be installed:</source>
         <translation type="unfinished"></translation>
@@ -349,7 +359,7 @@ CAUTION: Some sound card drivers can produce unwanted sounds when this is enable
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="-810"/>
+        <location filename="../DeviceSelector.cpp" line="-816"/>
         <source>Troubleshooting options (only use in case of problems)</source>
         <translation type="unfinished"></translation>
     </message>
@@ -812,7 +822,7 @@ CAUTION: Some sound card drivers can produce unwanted sounds when this is enable
 <context>
     <name>TitleBar</name>
     <message>
-        <location filename="../../Editor/widgets/TitleBar.cpp" line="+119"/>
+        <location filename="../../Editor/widgets/TitleBar.cpp" line="+120"/>
         <source>Restore</source>
         <translation>Restore</translation>
     </message>

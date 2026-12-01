@@ -415,6 +415,11 @@ jobs:
     #   seconds-per-switch repolish storms) have shipped before.
     # - analysis-layout reproduces the right-dock placement at 1024x768 and
     #   the bottom/back relayout.
+    # - analysis-dock holds the dock to the window (no tearing off, resize
+    #   from the separator), its fields to one height from the first paint,
+    #   and its height to its contents, in five skins and both finishes.
+    # - analysis-pointer compares the graph's layered picture with its
+    #   one-pass picture and counts resting drawings over 200 pointer moves.
     # - card-move keeps the drag-move on the incremental splice path (a full
     #   rebuild costs 1.4-1.6 s per move on this runner and fails the gate).
     # - card-selection pins pointer-selection chrome across skins.
@@ -552,6 +557,22 @@ jobs:
         & .\.github\scripts\Invoke-EditorOffscreenTest.ps1 `
           -WorkspaceRoot "${{ github.workspace }}" -Gate analysis-layout -Platform "${{ matrix.platform }}"
 
+    - name: Run analysis dock test (offscreen)
+      if: matrix.primary == true
+      timeout-minutes: 5
+      shell: pwsh
+      run: |
+        & .\.github\scripts\Invoke-EditorOffscreenTest.ps1 `
+          -WorkspaceRoot "${{ github.workspace }}" -Gate analysis-dock -Platform "${{ matrix.platform }}"
+
+    - name: Run analysis pointer test (offscreen)
+      if: matrix.primary == true
+      timeout-minutes: 15
+      shell: pwsh
+      run: |
+        & .\.github\scripts\Invoke-EditorOffscreenTest.ps1 `
+          -WorkspaceRoot "${{ github.workspace }}" -Gate analysis-pointer -Platform "${{ matrix.platform }}"
+
     - name: Run plug-in load responsiveness test (offscreen)
       if: matrix.primary == true
       timeout-minutes: 5
@@ -622,6 +643,16 @@ jobs:
         name: analysis-layout
         path: analysis-layout/*
         if-no-files-found: error
+
+    - name: Upload analysis dock and pointer logs
+      if: always() && matrix.primary == true
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: analysis-dock-pointer
+        path: |
+          analysis-dock/*
+          analysis-pointer/*
+        if-no-files-found: ignore
 
     - name: Upload card selection proof
       if: matrix.primary == true

@@ -56,24 +56,24 @@ Cette option est facultative, car la conversion utilise le processeur et ajoute 
     <message>
         <location line="-35"/>
         <location line="+17"/>
-        <location line="+349"/>
+        <location line="+353"/>
         <location line="+13"/>
         <source>Error while accessing the registry</source>
         <translation>Erreur durant l&apos;accès au registre</translation>
     </message>
     <message>
-        <location line="-367"/>
-        <location line="+487"/>
+        <location line="-371"/>
+        <location line="+491"/>
         <source>Info</source>
         <translation>Information</translation>
     </message>
     <message>
-        <location line="-487"/>
+        <location line="-491"/>
         <source>A registry value that is required for the operation of Equalizer APO was not set correctly. This might have been caused by a driver installation or uninstallation. The value has been corrected. A reboot may be required so that the changes can take effect.</source>
         <translation>Une valeur de registre requise pour le fonctionnement d’Equalizer APO n’a pas été définie correctement. Cela peut être dû à l&apos;installation ou à la désinstallation d&apos;un pilote. La valeur a été corrigée. Un redémarrage peut être nécessaire pour que les modifications puissent prendre effet.</translation>
     </message>
     <message>
-        <location line="+463"/>
+        <location line="+467"/>
         <source>Upgrades available</source>
         <translation>Mises à niveau disponibles</translation>
     </message>
@@ -98,13 +98,13 @@ Cette option est facultative, car la conversion utilise le processeur et ajoute 
         <translation>Pour appliquer les modifications, Windows doit être redémarré. Redémarrer maintenant?</translation>
     </message>
     <message>
-        <location line="-424"/>
-        <location line="+602"/>
+        <location line="-428"/>
+        <location line="+606"/>
         <source>Cancel</source>
         <translation>Annuler</translation>
     </message>
     <message>
-        <location line="-665"/>
+        <location line="-669"/>
         <source>The registry repair did not finish. Reinstall Equalizer APO or see DeviceSelector.log for details.</source>
         <translation>La réparation du registre n’a pas abouti. Réinstallez Equalizer APO ou consultez DeviceSelector.log pour plus de détails.</translation>
     </message>
@@ -126,12 +126,12 @@ Cette option est facultative, car la conversion utilise le processeur et ajoute 
         <translation type="vanished">Les détails se trouvent dans %1.</translation>
     </message>
     <message>
-        <location line="+608"/>
+        <location line="+612"/>
         <source>Close</source>
         <translation>Fermer</translation>
     </message>
     <message>
-        <location line="+177"/>
+        <location line="+179"/>
         <source>APO will be installed</source>
         <translation>APO va être installé</translation>
     </message>
@@ -199,7 +199,7 @@ Cette option est facultative, car la conversion utilise le processeur et ajoute 
         <translation>Ajoute `&lt;périphérique&gt; - &lt;point de terminaison&gt; (EQ APO XT)` à la liste des pilotes ASIO. Une application qui la choisit ouvre ce périphérique en mode exclusif WASAPI avec l’égaliseur appliqué.</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="-810"/>
+        <location filename="../DeviceSelector.cpp" line="-816"/>
         <source>Troubleshooting options (only use in case of problems)</source>
         <translation>Options de dépannage (à utiliser uniquement en cas de problèmes)</translation>
     </message>
@@ -300,7 +300,17 @@ ATTENTION: Certains pilotes de carte son peuvent produire des sons indésirables
         <translation>Échantillons flottants 64 bits</translation>
     </message>
     <message>
-        <location line="-107"/>
+        <location line="+27"/>
+        <source>Keeps the device at the sample rate it is set to (in the driver&apos;s control panel, or Windows&apos; default format for an endpoint) and converts the application&apos;s audio when it plays at another rate. One configuration then serves every source rate, convolution included. Conversion adds about 2.4 ms in each direction, and on input one more buffer. At the device&apos;s own rate nothing is converted.</source>
+        <translation>Conserve la fréquence d&apos;échantillonnage définie pour le périphérique (dans le panneau de configuration du pilote ou dans le format par défaut de Windows pour un point de terminaison) et convertit le son de l&apos;application lorsqu&apos;elle le lit à une autre fréquence. Une seule configuration sert ainsi à toutes les fréquences d&apos;échantillonnage des sources, convolution comprise. La conversion ajoute environ 2,4 ms de latence dans chaque sens et, en entrée, la durée d&apos;un tampon supplémentaire. À la fréquence du périphérique, aucune conversion n&apos;est effectuée.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Allow resampling</source>
+        <translation>Autoriser le rééchantillonnage</translation>
+    </message>
+    <message>
+        <location line="-137"/>
         <location line="+10"/>
         <source>Sets how long to wait for processing once the buffer is removed. The longer the wait, the less sound without the EQ, but the more latency.</source>
         <translation>Définit combien de temps attendre le traitement une fois le tampon supprimé. Plus l&apos;attente est longue, moins il y a de son sans EQ, mais plus la latence augmente.</translation>
@@ -358,7 +368,7 @@ ATTENTION: Certains pilotes de carte son peuvent produire des sons indésirables
         <translation type="vanished">Statut</translation>
     </message>
     <message>
-        <location line="+90"/>
+        <location line="+120"/>
         <source>Please select the devices for which Equalizer APO is to be installed:</source>
         <translation>Veuillez sélectionner les appareils pour lesquels Equalizer APO doit être installé:</translation>
     </message>
@@ -1032,7 +1042,7 @@ ATTENTION: Certains pilotes de carte son peuvent produire des sons indésirables
 <context>
     <name>TitleBar</name>
     <message>
-        <location filename="../../Editor/widgets/TitleBar.cpp" line="+119"/>
+        <location filename="../../Editor/widgets/TitleBar.cpp" line="+120"/>
         <source>Restore</source>
         <translation>Restaurer</translation>
     </message>

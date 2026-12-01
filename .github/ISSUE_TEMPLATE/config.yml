@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 보안 취약점 제보 / Report a security vulnerability
+    url: https://github.com/115dkk/EqualizerAPO-XT/security/advisories/new
+    about: 공개 이슈 대신 비공개로 알려 주세요. / Report it privately instead of in a public issue.
+  - name: 설치와 설정 안내 / Installation and configuration
+    url: https://github.com/115dkk/EqualizerAPO-XT/wiki
+    about: 영어와 한국어로 된 설치 안내와 설정 레퍼런스 / Installation help and the configuration reference, in English and Korean

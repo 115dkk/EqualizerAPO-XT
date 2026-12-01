@@ -69,9 +69,13 @@ Current work areas:
    in the Device Selector that is off by default
    ([#530](https://github.com/115dkk/EqualizerAPO-XT/pull/530),
    [#531](https://github.com/115dkk/EqualizerAPO-XT/pull/531), proposed in
-   [#528](https://github.com/115dkk/EqualizerAPO-XT/issues/528)). Remaining:
-   runs under more DAWs, the x64 entry for x64 DAWs on ARM64 machines, and
-   the 64-bit float option under an application that outputs 64-bit float.
+   [#528](https://github.com/115dkk/EqualizerAPO-XT/issues/528)). In
+   progress: an entry can hold the device at one sample rate and convert the
+   application's, so 44.1 kHz files play through a configuration built for
+   48 kHz ([#556](https://github.com/115dkk/EqualizerAPO-XT/pull/556)), now
+   an on/off option, Allow resampling, in the Device Selector ([#557](https://github.com/115dkk/EqualizerAPO-XT/pull/557)). Remaining: runs under more DAWs, the x64 entry for x64
+   DAWs on ARM64 machines, the 64-bit float option under an application that
+   outputs 64-bit float, and the held sample rate on a real device.
 8. Recording devices ([#321](https://github.com/115dkk/EqualizerAPO-XT/pull/321)) -
    a field report of a microphone with neither the EQ nor a VST applied.
    The path is now measured on every build: a CI gate installs a virtual
@@ -241,6 +245,14 @@ Qt tools are built through qmake in CI and in the documented local setup. The Vi
 - **Panel input gate:** `.github/scripts/Invoke-PanelInputGate.ps1` opens the panels of DPF-Plugins' 3 Band EQ and MVerb (VST2 and VST3, built from pinned sources by `Build-DpfTestPlugins.ps1`) in the Editor, drags their controls with real mouse input, presses OK and Save, and checks the saved state, the reopened panel and what Benchmark renders from the saved line. CI runs it with the shipped Editor and with an Editor built with AddressSanitizer.
 
 Test policy per variant is part of [docs/SimdBuildMatrix.md](docs/SimdBuildMatrix.md).
+
+## Contributing
+
+Pull requests are welcome in any language, Korean preferred, and pull requests
+made with AI are accepted. When a pull request is closed, how review and
+merging work, and the license terms are in [CONTRIBUTING.md](CONTRIBUTING.md).
+Report security vulnerabilities privately as [SECURITY.md](SECURITY.md)
+describes.
 
 ## License
 

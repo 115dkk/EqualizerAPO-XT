@@ -18,6 +18,8 @@ namespace eapo::asio
 		const wchar_t* const processOutputValue = L"ProcessOutput";
 		const wchar_t* const processInputValue = L"ProcessInput";
 		const wchar_t* const float64SamplesValue = L"Float64Samples";
+		const wchar_t* const allowResamplingValue = L"AllowResampling";
+		const wchar_t* const deviceSampleRateValue = L"DeviceSampleRate"; // v2.87.0 migration only
 		const wchar_t* const modeValue = L"Mode";
 		const wchar_t* const deadlineValue = L"DeadlineUs";
 		const wchar_t* const readyTimeoutValue = L"ReadyTimeoutMs";
@@ -64,6 +66,9 @@ namespace eapo::asio
 			record.options.processOutput = readDwordOr(registry, key, processOutputValue, defaults.processOutput ? 1 : 0) != 0;
 			record.options.processInput = readDwordOr(registry, key, processInputValue, defaults.processInput ? 1 : 0) != 0;
 			record.options.float64Samples = readDwordOr(registry, key, float64SamplesValue, defaults.float64Samples ? 1 : 0) != 0;
+			record.options.allowResampling = registry.valueExists(key, allowResamplingValue)
+				? registry.readDWORDValue(key, allowResamplingValue) != 0
+				: readDwordOr(registry, key, deviceSampleRateValue, 0) != 0;
 			record.options.mode = readDwordOr(registry, key, modeValue, defaults.mode == Mode::Pipelined ? 1 : 0) == 1 ? Mode::Pipelined : Mode::Sync;
 			record.options.deadlineUs = readDwordOr(registry, key, deadlineValue, defaults.deadlineUs);
 			record.options.readyTimeoutMs = readDwordOr(registry, key, readyTimeoutValue, defaults.readyTimeoutMs);
@@ -86,6 +91,7 @@ namespace eapo::asio
 			registry.writeDWORDValue(key, processOutputValue, record.options.processOutput ? 1 : 0);
 			registry.writeDWORDValue(key, processInputValue, record.options.processInput ? 1 : 0);
 			registry.writeDWORDValue(key, float64SamplesValue, record.options.float64Samples ? 1 : 0);
+			registry.writeDWORDValue(key, allowResamplingValue, record.options.allowResampling ? 1 : 0);
 			registry.writeDWORDValue(key, modeValue, record.options.mode == Mode::Pipelined ? 1 : 0);
 			registry.writeDWORDValue(key, deadlineValue, record.options.deadlineUs);
 			registry.writeDWORDValue(key, readyTimeoutValue, record.options.readyTimeoutMs);
@@ -114,6 +120,7 @@ namespace eapo::asio
 			options.autoStart = record.autoStart;
 			options.host32 = record.register32;
 			options.float64Samples = record.options.float64Samples;
+			options.allowResampling = record.options.allowResampling;
 			return options;
 		}
 
@@ -124,6 +131,7 @@ namespace eapo::asio
 			record.autoStart = options.autoStart;
 			record.register32 = options.host32;
 			record.options.float64Samples = options.float64Samples;
+			record.options.allowResampling = options.allowResampling;
 		}
 
 		bool autoStartWanted(const IRegistry& registry)

@@ -55,12 +55,32 @@ TEST_CASE(EditorLogicTests, testSelectedDeviceSettingsMigrateNamesAndSurviveRena
 	expectEqual(settings.value(QStringLiteral("selectedDevice")).toString(), QStringLiteral("missing device"), "unmatched settings are not rewritten");
 }
 
+// The analysis dock's height is stored as what the user dragged on top of the
+// height its controls need. A stored value is taken as it is. Without one, the
+// first start after an update, a restored height the old layout could reach by
+// itself fits the contents, and a taller one keeps its height.
+TEST_CASE(EditorLogicTests, testAnalysisDockExtraHeightKeepsAChosenHeightAndFitsALegacyOne)
+{
+	expectEqual(EditorSettings::analysisDockExtraHeight(QVariant(70), 500, 238), 70, "a stored extra is the user's");
+	expectEqual(EditorSettings::analysisDockExtraHeight(QVariant(0), 500, 238), 0, "a stored zero parks the dock whatever height was restored");
+	expectEqual(EditorSettings::analysisDockExtraHeight(QVariant(-5), 500, 238), 0, "a stored extra below zero parks the dock");
+
+	expectEqual(EditorSettings::analysisDockExtraHeight(QVariant(), 306, 238), 0, "a restored height the old layout could reach fits the contents");
+	expectEqual(EditorSettings::analysisDockExtraHeight(QVariant(), EditorSettings::LegacyAnalysisDockCeiling, 238), 0,
+		"the ceiling itself still counts as the old layout's doing");
+	expectEqual(EditorSettings::analysisDockExtraHeight(QVariant(), EditorSettings::LegacyAnalysisDockCeiling + 1, 238),
+		EditorSettings::LegacyAnalysisDockCeiling + 1 - 238, "a dock dragged above the ceiling keeps its height");
+	expectEqual(EditorSettings::analysisDockExtraHeight(QVariant(QStringLiteral("tall")), 480, 238), 242,
+		"a stored value that is not a number counts as none");
+}
+
 TEST_CASE(EditorLogicTests, testPreferenceKeysKeepPersistedSpellings)
 {
 	const std::pair<const char*, const char*> names[] = {
 		{ EditorSettings::Keys::ListMode, "interface/listMode" },
 		{ EditorSettings::Keys::RetiredLegacyRows, "interface/legacyRows" },
 		{ EditorSettings::Keys::GraphDockPosition, "interface/graphDockPosition" },
+		{ EditorSettings::Keys::AnalysisDockExtraHeight, "analysis/dockExtraHeight" },
 		{ EditorSettings::Keys::Geometry, "geometry" },
 		{ EditorSettings::Keys::WindowState, "windowState" },
 		{ EditorSettings::Keys::InstantMode, "instantMode" },

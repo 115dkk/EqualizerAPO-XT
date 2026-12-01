@@ -185,68 +185,81 @@ void ISkin::paintAnalysisGraph(QPainter& painter, const AnalysisGraphState& stat
 	const QColor muted(tokens.mutedText);
 	const bool dark = tokens.dark;
 
+	// The picture comes in two parts (AnalysisGraphState::Layer). Everything up
+	// to the axis captions rests; the cursor follows the pointer and is drawn
+	// last, inside the clip both parts set. The label font is derived before
+	// any part changes the painter's font, so both parts get the same one.
+	const bool resting = state.paintsResting();
+	QFont labelFont = painter.font();
+	labelFont.setPointSizeF(qMax(7.0, labelFont.pointSizeF() - 1.0));
+
 	QRectF bgRect = QRectF(state.rect).adjusted(0.5, 0.5, -0.5, -0.5);
 	const qreal radius = qMax(0, tokens.borderRadius - 2);
 	QPainterPath bgPath;
 	bgPath.addRoundedRect(bgRect, radius, radius);
-	painter.fillPath(bgPath, QColor(tokens.graph));
-	painter.setPen(QPen(QColor(tokens.border), 1));
-	painter.drawPath(bgPath);
+	if (resting)
+	{
+		painter.fillPath(bgPath, QColor(tokens.graph));
+		painter.setPen(QPen(QColor(tokens.border), 1));
+		painter.drawPath(bgPath);
+	}
 	painter.setClipPath(bgPath);
 
-	QPen gridPen(QColor(tokens.graphGridMinor.isEmpty() ? tokens.border : tokens.graphGridMinor), 1);
-	gridPen.setCosmetic(true);
-	painter.setPen(gridPen);
-	for (const AnalysisGraphState::GridLine& line : state.vertical)
-		painter.drawLine(QPointF(line.pos, state.plotRect.top()), QPointF(line.pos, state.plotRect.bottom()));
-	for (const AnalysisGraphState::GridLine& line : state.horizontal)
-		painter.drawLine(QPointF(state.plotRect.left(), line.pos), QPointF(state.plotRect.right(), line.pos));
-
-	if (state.zeroVisible)
+	if (resting)
 	{
-		QPen zeroPen(accent, 1.4);
-		zeroPen.setCosmetic(true);
-		painter.setPen(zeroPen);
-		painter.drawLine(QPointF(state.plotRect.left(), state.zeroY), QPointF(state.plotRect.right(), state.zeroY));
+		QPen gridPen(QColor(tokens.graphGridMinor.isEmpty() ? tokens.border : tokens.graphGridMinor), 1);
+		gridPen.setCosmetic(true);
+		painter.setPen(gridPen);
+		for (const AnalysisGraphState::GridLine& line : state.vertical)
+			painter.drawLine(QPointF(line.pos, state.plotRect.top()), QPointF(line.pos, state.plotRect.bottom()));
+		for (const AnalysisGraphState::GridLine& line : state.horizontal)
+			painter.drawLine(QPointF(state.plotRect.left(), line.pos), QPointF(state.plotRect.right(), line.pos));
+
+		if (state.zeroVisible)
+		{
+			QPen zeroPen(accent, 1.4);
+			zeroPen.setCosmetic(true);
+			painter.setPen(zeroPen);
+			painter.drawLine(QPointF(state.plotRect.left(), state.zeroY), QPointF(state.plotRect.right(), state.zeroY));
+		}
+
+		for (const QPolygonF& segment : state.curves)
+		{
+			if (segment.size() < 2)
+				continue;
+			QPainterPath curvePath;
+			curvePath.addPolygon(segment);
+			// Closed on the segment's own ends, not the plot's: with more than one
+			// segment, sweeping to the plot edges would wash the accent under the
+			// gap where the metric had no reading. A single full-width segment ends
+			// exactly at the plot edges, so the resting magnitude view is unchanged.
+			QPainterPath fillPath = curvePath;
+			fillPath.lineTo(segment.last().x(), state.zeroY);
+			fillPath.lineTo(segment.first().x(), state.zeroY);
+			fillPath.closeSubpath();
+			painter.fillPath(fillPath, withAlpha(accent, dark ? 30 : 18));
+
+			QPen curvePen(accent, 2.4, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
+			curvePen.setCosmetic(true);
+			painter.setPen(curvePen);
+			painter.drawPath(curvePath);
+		}
+
+		painter.setFont(labelFont);
+		painter.setPen(muted);
+		const QRectF footer(state.plotRect.left(), state.plotRect.bottom() + 3, state.plotRect.width(), 18);
+		painter.drawText(footer, Qt::AlignLeft | Qt::AlignVCenter, state.leftFooterText);
+		painter.drawText(footer, Qt::AlignCenter, state.channelText);
+		painter.drawText(footer, Qt::AlignRight | Qt::AlignVCenter, state.rightFooterText);
+		painter.drawText(QRectF(state.plotRect.left() + 4, state.plotRect.top() + 3, 70, 18),
+			Qt::AlignLeft | Qt::AlignVCenter, state.topValueText);
+		painter.drawText(QRectF(state.plotRect.left() + 4, state.plotRect.bottom() - 21, 70, 18),
+			Qt::AlignLeft | Qt::AlignVCenter, state.bottomValueText);
 	}
 
-	for (const QPolygonF& segment : state.curves)
+	if (state.paintsPointer() && state.cursorValid)
 	{
-		if (segment.size() < 2)
-			continue;
-		QPainterPath curvePath;
-		curvePath.addPolygon(segment);
-		// Closed on the segment's own ends, not the plot's: with more than one
-		// segment, sweeping to the plot edges would wash the accent under the
-		// gap where the metric had no reading. A single full-width segment ends
-		// exactly at the plot edges, so the resting magnitude view is unchanged.
-		QPainterPath fillPath = curvePath;
-		fillPath.lineTo(segment.last().x(), state.zeroY);
-		fillPath.lineTo(segment.first().x(), state.zeroY);
-		fillPath.closeSubpath();
-		painter.fillPath(fillPath, withAlpha(accent, dark ? 30 : 18));
-
-		QPen curvePen(accent, 2.4, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
-		curvePen.setCosmetic(true);
-		painter.setPen(curvePen);
-		painter.drawPath(curvePath);
-	}
-
-	QFont labelFont = painter.font();
-	labelFont.setPointSizeF(qMax(7.0, labelFont.pointSizeF() - 1.0));
-	painter.setFont(labelFont);
-	painter.setPen(muted);
-	const QRectF footer(state.plotRect.left(), state.plotRect.bottom() + 3, state.plotRect.width(), 18);
-	painter.drawText(footer, Qt::AlignLeft | Qt::AlignVCenter, state.leftFooterText);
-	painter.drawText(footer, Qt::AlignCenter, state.channelText);
-	painter.drawText(footer, Qt::AlignRight | Qt::AlignVCenter, state.rightFooterText);
-	painter.drawText(QRectF(state.plotRect.left() + 4, state.plotRect.top() + 3, 70, 18),
-		Qt::AlignLeft | Qt::AlignVCenter, state.topValueText);
-	painter.drawText(QRectF(state.plotRect.left() + 4, state.plotRect.bottom() - 21, 70, 18),
-		Qt::AlignLeft | Qt::AlignVCenter, state.bottomValueText);
-
-	if (state.cursorValid)
-	{
+		painter.setFont(labelFont);
 		QPen cursorPen(withAlpha(muted, 160), 1, Qt::DashLine);
 		cursorPen.setCosmetic(true);
 		painter.setPen(cursorPen);

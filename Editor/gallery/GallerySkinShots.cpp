@@ -1260,6 +1260,7 @@ void renderChromeScenes(SkinRenderContext& ctx)
 		QMenu* menu = new QMenu();
 		menu->setObjectName(QStringLiteral("GalleryMenu"));
 		menu->addAction(QStringLiteral("APO settings"));
+		menu->addAction(QStringLiteral("Open configuration folder"));
 		menu->addAction(QStringLiteral("Open program folder"));
 		menu->addSeparator();
 		menu->addMenu(QStringLiteral("Language"));

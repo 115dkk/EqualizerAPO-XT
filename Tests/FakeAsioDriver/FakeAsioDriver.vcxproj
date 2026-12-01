@@ -74,12 +74,14 @@
     <ClCompile Include="DllMain.cpp" />
     <ClCompile Include="FakeAsio.cpp" />
     <ClCompile Include="..\..\asio\SampleCodec.cpp" />
+    <ClCompile Include="..\..\asio\RateConverter.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="FakeAsio.h" />
     <ClInclude Include="FakeAsioControl.h" />
     <ClInclude Include="..\AsioSupport\SampleOracle.h" />
     <ClInclude Include="..\..\asio\SampleCodec.h" />
+    <ClInclude Include="..\..\asio\RateConverter.h" />
   </ItemGroup>
   <ItemGroup>
     <None Include="FakeAsioDriver.def" />

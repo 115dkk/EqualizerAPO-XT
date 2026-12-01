@@ -1,0 +1,129 @@
+# =============================================================================
+# Heavy VST real-time check (diagnostic, not a gate)
+# =============================================================================
+#
+# A maintainer heard dropouts after putting a convolution reverb plug-in
+# (Wet 50%) behind a 22-channel binaural MultiConvolution. Offline renders on
+# that PC stayed far inside the 10 ms block, so the question has to be asked
+# where the audio engine runs the APO under its own deadline and its log can
+# be read without an elevation prompt: a hosted runner, which runs as an
+# administrator. .github/scripts/Invoke-HeavyVstRealtime.ps1 explains the
+# rounds; the step summary has the tables.
+#
+# The reverb comes from the HEAVY_REVERB_URL repository secret. Its author
+# asked that its link not be spread, so this file does not name it, the log
+# does not print it, and no artifact carries the plug-in. The upmixer (the
+# maintainer reported upmixer -> binaural response -> reverb) comes from the
+# ZDOLBI_BINARY secret. A run without a secret (a fork) skips the variants
+# that need it.
+#
+# The product under test is the x64-avx2 artifact of a "Build EqualizerAPO"
+# run: build_run_id when given, otherwise the newest successful run that still
+# has that artifact and capture-probes.
+#
+# Triggers: workflow_dispatch, and pull requests that change this file or its
+# script, so that the PR that edits the check also shows what it measures.
+# =============================================================================
+name: Heavy VST real-time check
+
+on:
+  workflow_dispatch:
+    inputs:
+      seconds:
+        description: Seconds of tone per variant
+        required: false
+        default: "60"
+      build_run_id:
+        description: A Build EqualizerAPO run id to take the product from (empty = newest successful run with artifacts)
+        required: false
+        default: ""
+  pull_request:
+    paths:
+      - .github/workflows/heavy-vst-realtime.yml
+      - .github/scripts/Invoke-HeavyVstRealtime.ps1
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: heavy-vst-realtime-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  realtime:
+    # windows-2022, like the capture gate: the VB-CABLE recipe is verified there.
+    runs-on: windows-2022
+    timeout-minutes: 75
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+    - name: Pick the build run
+      id: pick
+      shell: pwsh
+      env:
+        GH_TOKEN: ${{ github.token }}
+        REQUESTED: ${{ github.event.inputs.build_run_id }}
+      run: |
+        $repo = "${{ github.repository }}"
+        $needed = @("EqualizerAPO-x64-avx2", "capture-probes")
+        function Test-Run([string] $id) {
+          $names = gh api "repos/$repo/actions/runs/$id/artifacts?per_page=100" --jq '.artifacts[] | select(.expired == false) | .name'
+          foreach ($name in $needed) { if (@($names) -notcontains $name) { return $false } }
+          return $true
+        }
+        $chosen = $null
+        if ($env:REQUESTED) {
+          if (-not (Test-Run $env:REQUESTED)) { throw "run $($env:REQUESTED) lacks one of: $($needed -join ', ')" }
+          $chosen = $env:REQUESTED
+        } else {
+          $ids = gh run list --repo $repo --workflow build.yml --status success --limit 40 --json databaseId --jq '.[].databaseId'
+          foreach ($id in $ids) { if (Test-Run "$id") { $chosen = "$id"; break } }
+          if (-not $chosen) { throw "no recent successful Build EqualizerAPO run has $($needed -join ' and ')" }
+        }
+        Write-Host "product from run $chosen"
+        "run_id=$chosen" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+    - name: Download the product
+      uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+      with:
+        name: EqualizerAPO-x64-avx2
+        path: artifacts/product
+        run-id: ${{ steps.pick.outputs.run_id }}
+        github-token: ${{ github.token }}
+
+    - name: Download the capture probes
+      uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+      with:
+        name: capture-probes
+        path: artifacts/capture-probes
+        run-id: ${{ steps.pick.outputs.run_id }}
+        github-token: ${{ github.token }}
+
+    - name: Run the check
+      shell: pwsh
+      env:
+        HEAVY_REVERB_URL: ${{ secrets.HEAVY_REVERB_URL }}
+        UPMIXER_BINARY: ${{ secrets.ZDOLBI_BINARY }}
+        SECONDS_PER_VARIANT: ${{ github.event.inputs.seconds || '60' }}
+      run: |
+        $probes = Get-ChildItem -Path "${{ github.workspace }}\artifacts\capture-probes" -Recurse -Include "*.exe", "*.dll"
+        $probeDir = Join-Path "${{ github.workspace }}" "artifacts\capture-probes-flat"
+        New-Item -ItemType Directory -Force -Path $probeDir | Out-Null
+        foreach ($probe in $probes) { Copy-Item -LiteralPath $probe.FullName -Destination $probeDir -Force }
+        & "${{ github.workspace }}\.github\scripts\Invoke-HeavyVstRealtime.ps1" `
+          -WorkspaceRoot "${{ github.workspace }}" `
+          -ArtifactPath "${{ github.workspace }}\artifacts\product" `
+          -ProbeDirectory $probeDir `
+          -SnapshotDirectory "${{ runner.temp }}\heavy-vst" `
+          -Seconds ([int]$env:SECONDS_PER_VARIANT)
+
+    - name: Upload the measurements
+      if: always()
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: heavy-vst-realtime
+        path: ${{ runner.temp }}\heavy-vst
+        retention-days: 30
+        if-no-files-found: warn

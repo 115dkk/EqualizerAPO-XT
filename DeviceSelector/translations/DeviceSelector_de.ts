@@ -56,19 +56,19 @@ Die Funktion ist optional, weil die Umwandlung Rechenleistung benötigt und etwa
     <message>
         <location line="-35"/>
         <location line="+17"/>
-        <location line="+349"/>
+        <location line="+353"/>
         <location line="+13"/>
         <source>Error while accessing the registry</source>
         <translation>Fehler beim Zugriff auf die Registry</translation>
     </message>
     <message>
-        <location line="-367"/>
-        <location line="+487"/>
+        <location line="-371"/>
+        <location line="+491"/>
         <source>Info</source>
         <translation>Info</translation>
     </message>
     <message>
-        <location line="-487"/>
+        <location line="-491"/>
         <source>A registry value that is required for the operation of Equalizer APO was not set correctly. This might have been caused by a driver installation or uninstallation. The value has been corrected. A reboot may be required so that the changes can take effect.</source>
         <translation>Ein Registrywert, der für den Betrieb von Equalizer APO erforderlich ist, war nicht korrekt gesetzt. Dies könnte durch eine Treiberinstallation oder -deinstallation ausgelöst worden sein. Der Wert ist nun korrigiert. Ein Neustart kann erforderlich sein, damit die Änderungen wirksam werden.</translation>
     </message>
@@ -95,7 +95,7 @@ Die Funktion ist optional, weil die Umwandlung Rechenleistung benötigt und etwa
         <translation type="vanished">Einzelheiten finden Sie in %1.</translation>
     </message>
     <message>
-        <location line="+788"/>
+        <location line="+794"/>
         <source>APO will be uninstalled</source>
         <translation>APO wird deinstalliert</translation>
     </message>
@@ -145,7 +145,7 @@ Die Funktion ist optional, weil die Umwandlung Rechenleistung benötigt und etwa
         <translation>Nicht angeschlossen</translation>
     </message>
     <message>
-        <location line="-419"/>
+        <location line="-421"/>
         <source>Upgrades available</source>
         <translation>Aktualisierungen verfügbar</translation>
     </message>
@@ -165,13 +165,13 @@ Die Funktion ist optional, weil die Umwandlung Rechenleistung benötigt und etwa
         <translation>Um die Änderungen anzuwenden, sollte Windows neugestartet werden. Jetzt neustarten?</translation>
     </message>
     <message>
-        <location line="+360"/>
+        <location line="+362"/>
         <source>APO will be installed</source>
         <translation>APO wird installiert</translation>
     </message>
     <message>
-        <location line="-784"/>
-        <location line="+602"/>
+        <location line="-790"/>
+        <location line="+606"/>
         <source>Cancel</source>
         <translation>Abbrechen</translation>
     </message>
@@ -211,7 +211,7 @@ Die Funktion ist optional, weil die Umwandlung Rechenleistung benötigt und etwa
         <translation type="vanished">Status</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="-415"/>
+        <location filename="../DeviceSelector.cpp" line="-419"/>
         <source>Troubleshooting options (only use in case of problems)</source>
         <translation>Problemlösungsoptionen (nur im Fall von Problemen verwenden)</translation>
     </message>
@@ -353,6 +353,16 @@ ACHTUNG: Einige Soundkartentreiber erzeugen unerwünschte Geräusche, wenn diese
         <translation>64-Bit-Gleitkomma verwenden</translation>
     </message>
     <message>
+        <location line="+27"/>
+        <source>Keeps the device at the sample rate it is set to (in the driver&apos;s control panel, or Windows&apos; default format for an endpoint) and converts the application&apos;s audio when it plays at another rate. One configuration then serves every source rate, convolution included. Conversion adds about 2.4 ms in each direction, and on input one more buffer. At the device&apos;s own rate nothing is converted.</source>
+        <translation>Behält die für das Gerät eingestellte Abtastrate bei (in der Systemsteuerung des Treibers oder im Windows-Standardformat für einen Endpunkt) und wandelt die Audiodaten der Anwendung um, wenn sie mit einer anderen Abtastrate wiedergibt. So gilt eine Konfiguration für alle Abtastraten der Quellen, einschließlich der Faltung. Die Umwandlung fügt in jeder Richtung etwa 2,4 ms Latenz hinzu, am Eingang zusätzlich die Dauer eines Puffers. Bei der Abtastrate des Geräts wird nichts umgewandelt.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Allow resampling</source>
+        <translation>Neuabtastung zulassen</translation>
+    </message>
+    <message>
         <location line="+68"/>
         <source>Copy Device command to clipboard</source>
         <translation>Kopiere Device-Befehl in die Zwischenablage</translation>
@@ -363,7 +373,7 @@ ACHTUNG: Einige Soundkartentreiber erzeugen unerwünschte Geräusche, wenn diese
         <translation>Bitte die Geräte auswählen, für die Equalizer APO installiert werden soll:</translation>
     </message>
     <message>
-        <location line="-366"/>
+        <location line="-396"/>
         <source>Please select exactly one activated device by clicking on its name</source>
         <translation>Bitte genau ein aktiviertes Gerät durch Klick auf den Namen wählen</translation>
     </message>
@@ -1031,7 +1041,7 @@ ACHTUNG: Einige Soundkartentreiber erzeugen unerwünschte Geräusche, wenn diese
 <context>
     <name>TitleBar</name>
     <message>
-        <location filename="../../Editor/widgets/TitleBar.cpp" line="+119"/>
+        <location filename="../../Editor/widgets/TitleBar.cpp" line="+120"/>
         <source>Restore</source>
         <translation>Wiederherstellen</translation>
     </message>

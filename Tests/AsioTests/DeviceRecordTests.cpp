@@ -427,6 +427,107 @@ namespace
 		input->uninstall();
 	}
 
+	TEST_CASE(DeviceRecordTests, testAllowResamplingSurvivesTheOtherDirectionInstall)
+	{
+		test::FakeRegistry registry;
+		seedTargets(registry);
+		std::vector<std::shared_ptr<AbstractAPOInfo>> playback;
+		std::vector<std::shared_ptr<AbstractAPOInfo>> capture;
+		AsioAPOInfo::appendInfos(playback, false, registry);
+		AsioAPOInfo::appendInfos(capture, true, registry);
+		AsioAPOInfo* output = nullptr;
+		AsioAPOInfo* input = nullptr;
+		for (const std::shared_ptr<AbstractAPOInfo>& info : playback)
+		{
+			if (info->getDeviceGuid() == toppingClsid)
+				output = static_cast<AsioAPOInfo*>(info.get());
+		}
+		for (const std::shared_ptr<AbstractAPOInfo>& info : capture)
+		{
+			if (info->getDeviceGuid() == toppingClsid)
+				input = static_cast<AsioAPOInfo*>(info.get());
+		}
+		harness.require(output != nullptr && input != nullptr, "both directions of the target exist");
+		harness.expectFalse(output->isAllowResampling(), "resampling is off by default");
+		harness.expectFalse(input->isAllowResampling(), "the untouched input row also starts off");
+
+		output->setAllowResampling(true);
+		output->install();
+		eapo::asio::WrapperRecord record;
+		harness.require(eapo::asio::WrapperRecords::read(registry, output->getWrapperClsid(), record),
+			"the output install writes a wrapper record");
+		harness.expectTrue(record.options.allowResampling, "the selected output row writes AllowResampling");
+
+		// This input row was loaded before the output changed the shared option.
+		// Its untouched false selection must not overwrite that change.
+		input->install();
+		harness.require(eapo::asio::WrapperRecords::read(registry, output->getWrapperClsid(), record),
+			"the shared record survives the input install");
+		harness.expectTrue(record.options.allowResampling,
+			"the untouched input row preserves the output row's AllowResampling choice");
+		const std::wstring key = eapo::asio::WrapperRecords::recordKey(output->getWrapperClsid());
+		harness.expectEqual(registry.readDWORDValue(key, L"AllowResampling"), 1ul,
+			"the shared record stores AllowResampling as one");
+
+		std::vector<std::shared_ptr<AbstractAPOInfo>> reloaded;
+		AsioAPOInfo::appendInfos(reloaded, true, registry);
+		AsioAPOInfo* reloadedInput = nullptr;
+		for (const std::shared_ptr<AbstractAPOInfo>& info : reloaded)
+		{
+			if (info->getDeviceGuid() == toppingClsid)
+				reloadedInput = static_cast<AsioAPOInfo*>(info.get());
+		}
+		harness.require(reloadedInput != nullptr, "the input row reloads");
+		harness.expectTrue(reloadedInput->isAllowResampling(),
+			"the input row reads AllowResampling back as its current option");
+		// A change to resampling alone must be a pending change.
+		harness.expectFalse(reloadedInput->hasChanges(), "a reloaded row has nothing pending");
+		reloadedInput->setAllowResampling(false);
+		harness.expectTrue(reloadedInput->hasChanges(), "the resampling option alone is a pending change");
+		reloadedInput->setAllowResampling(true);
+		harness.expectFalse(reloadedInput->hasChanges(), "putting it back leaves nothing pending");
+
+		output->uninstall();
+		input->uninstall();
+	}
+
+	TEST_CASE(DeviceRecordTests, testAllowResamplingRoundTripAndLegacyRate)
+	{
+		test::FakeRegistry registry;
+		eapo::asio::WrapperRecord record;
+		record.wrapperClsid = AsioRegistration::wrapperClsidFor(toppingClsid);
+		record.targetClsid = toppingClsid;
+		const std::wstring key = eapo::asio::WrapperRecords::recordKey(record.wrapperClsid);
+		for (const bool enabled : {false, true})
+		{
+			eapo::asio::EntryOptions options;
+			options.allowResampling = enabled;
+			eapo::asio::WrapperRecords::setEntryOptions(record, options);
+			eapo::asio::WrapperRecords::write(registry, record);
+			eapo::asio::WrapperRecord back;
+			harness.require(eapo::asio::WrapperRecords::read(registry, record.wrapperClsid, back), "the resampling record reads back");
+			harness.expectEqual(back.options.allowResampling, enabled, "the stream option round-trips");
+			harness.expectEqual(eapo::asio::WrapperRecords::entryOptions(back).allowResampling, enabled, "the entry option round-trips");
+			harness.expectEqual(registry.readDWORDValue(key, L"AllowResampling"), enabled ? 1ul : 0ul, "resampling is a boolean DWORD");
+			harness.expectFalse(registry.valueExists(key, L"DeviceSampleRate"), "new writes never create the legacy rate value");
+		}
+		registry.deleteValue(key, L"AllowResampling");
+		harness.require(eapo::asio::WrapperRecords::read(registry, record.wrapperClsid, record), "a record without either option reads");
+		harness.expectFalse(record.options.allowResampling, "without either value resampling is off");
+		registry.seedDword(key, L"DeviceSampleRate", 48000);
+		harness.require(eapo::asio::WrapperRecords::read(registry, record.wrapperClsid, record), "a v2.87.0 record reads");
+		harness.expectTrue(record.options.allowResampling, "a nonzero legacy rate enables resampling");
+		registry.seedDword(key, L"AllowResampling", 0);
+		harness.require(eapo::asio::WrapperRecords::read(registry, record.wrapperClsid, record), "an explicit off record reads");
+		harness.expectFalse(record.options.allowResampling, "explicit off overrides a nonzero legacy rate");
+		eapo::asio::WrapperRecords::write(registry, record);
+		harness.expectEqual(registry.readDWORDValue(key, L"DeviceSampleRate"), 48000ul, "writes leave the obsolete value alone");
+		registry.deleteValue(key, L"AllowResampling");
+		registry.seedDword(key, L"DeviceSampleRate", 0);
+		harness.require(eapo::asio::WrapperRecords::read(registry, record.wrapperClsid, record), "a disabled legacy record reads");
+		harness.expectFalse(record.options.allowResampling, "a zero legacy rate keeps resampling off");
+	}
+
 	TEST_CASE(DeviceRecordTests, testReceiverOnlyAutoStart)
 	{
 		test::FakeRegistry registry;

@@ -53,6 +53,7 @@
 // Complete type for frameChildForwarder's destructor in ~MainWindow.
 #include "Editor/helpers/WindowFrameHitTest.h"
 #include "Editor/widgets/SkinComboBox.h"
+#include "Editor/widgets/StyleRefresh.h"
 #include "Editor/widgets/MainToolbarKit.h"
 #include "version.h"
 #include "FilterTable.h"
@@ -177,10 +178,25 @@ MainWindow::MainWindow(QDir configDir, UpdateSession* updateSession, QWidget* pa
 	eqGraphView->setObjectName(QStringLiteral("ModernAnalysisGraph"));
 	ui->analysisDockLayout->insertWidget(1, eqGraphView, 1);
 
+	// The graph is a panel of this window: where it sits is chosen with the
+	// Position field, and it is shown and hidden from the View menu. Left
+	// movable, a press on its title started a drag that tore it off into a
+	// window of its own - and the title's top rows lie inside the reach Qt
+	// gives a 1 px separator, where the pointer already shows the resize
+	// arrows. Without the feature the title ignores the press and it reaches
+	// the separator. The close and float buttons go with it; the skins drew
+	// both without an icon.
+	ui->analysisDockWidget->setFeatures(QDockWidget::NoDockWidgetFeatures);
+
+	// The form's parts get the names the skins' sheets address. They were
+	// polished under the names the .ui gave them when the dock was measured,
+	// so each is renamed through renameForStyle (StyleRefresh.h): a plain
+	// setObjectName left the fields at the global field height until the
+	// first skin switch.
 	ui->analysisControlBar->setObjectName(QStringLiteral("analysisControlBar"));
 	ui->analysisControlBar->setAttribute(Qt::WA_StyledBackground, true);
-	for (QLabel* label : { ui->startFromLabel, ui->analysisChannelLabel, ui->resolutionLabel })
-		label->setObjectName(QStringLiteral("AnalysisFormLabel"));
+	for (QLabel* label : { ui->startFromLabel, ui->analysisChannelLabel, ui->resolutionLabel, ui->graphPositionLabel })
+		renameForStyle(label, QStringLiteral("AnalysisFormLabel"));
 	// Ignored rather than Preferred: these sit in a bar capped at
 	// analysisControlBarWidth, and a combo's own size hint is its widest item
 	// plus the drop-down and whatever padding the active skin gives it. That
@@ -191,12 +207,12 @@ MainWindow::MainWindow(QDir configDir, UpdateSession* updateSession, QWidget* pa
 	// and elide, which is what a fixed-width bar needs them to do.
 	for (QComboBox* combo : { ui->startFromComboBox, ui->analysisChannelComboBox, ui->graphPositionComboBox })
 	{
-		combo->setObjectName(QStringLiteral("AnalysisFormCombo"));
+		renameForStyle(combo, QStringLiteral("AnalysisFormCombo"));
 		combo->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
 		combo->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
 		combo->setMinimumContentsLength(6);
 	}
-	ui->resolutionSpinBox->setObjectName(QStringLiteral("AnalysisFormSpin"));
+	renameForStyle(ui->resolutionSpinBox, QStringLiteral("AnalysisFormSpin"));
 	ui->resolutionSpinBox->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
 	// With the hints ignored the control column has nothing left asking for
 	// width, so it has to be told to take what is spare. The label column keeps
@@ -204,15 +220,15 @@ MainWindow::MainWindow(QDir configDir, UpdateSession* updateSession, QWidget* pa
 	ui->analysisControlLayout->setColumnStretch(1, 1);
 	for (QFrame* chip : { ui->peakChip, ui->latencyChip, ui->initChip, ui->cpuChip })
 	{
-		chip->setObjectName(QStringLiteral("AnalysisStatChip"));
 		chip->setAttribute(Qt::WA_StyledBackground, true);
+		renameForStyle(chip, QStringLiteral("AnalysisStatChip"));
 	}
 	for (QLabel* label : { ui->peakGainLabel, ui->latencyLabel, ui->initTimeLabel, ui->cpuUsageLabel })
-		label->setObjectName(QStringLiteral("AnalysisStatLabel"));
+		renameForStyle(label, QStringLiteral("AnalysisStatLabel"));
 	for (QLabel* value : { ui->peakGainValueLabel, ui->latencyValueLabel, ui->initTimeValueLabel, ui->cpuUsageValueLabel })
 	{
-		value->setObjectName(QStringLiteral("AnalysisStatValue"));
 		value->setProperty("severity", QStringLiteral("normal"));
+		renameForStyle(value, QStringLiteral("AnalysisStatValue"));
 	}
 	ui->tabWidget->setObjectName(QStringLiteral("MainTabWidget"));
 	setupAnalysisMetricControls();
@@ -594,6 +610,14 @@ void MainWindow::checkAudioEnhancements()
 void MainWindow::on_actionApoSettings_triggered()
 {
 	runDeviceSelector();
+}
+
+// The configuration lives outside the program folder (the install keeps the
+// two apart so an update can replace the program without touching it), so the
+// program folder alone does not lead to config.txt.
+void MainWindow::on_actionOpenConfigFolder_triggered()
+{
+	QDesktopServices::openUrl(QUrl::fromLocalFile(configDir.absolutePath()));
 }
 
 void MainWindow::on_actionOpenProgramFolder_triggered()

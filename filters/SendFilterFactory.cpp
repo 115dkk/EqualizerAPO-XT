@@ -110,6 +110,19 @@ void SendFilterFactory::reportReceiverNews(const SendReceiverNews& news)
 		LogF(L"Receiving %u channel(s) from sender %s into %s",
 			news.channelCount, senderText(news.senderId).c_str(),
 			text::join(news.targetNames, L", ").c_str());
+		if (news.heldDelayFrames > news.sendDelayFrames && news.senderSampleRate > 0.0)
+		{
+			// The sender delays its own channels by the Send line's latency, so
+			// the two endpoints are apart by the difference until the line asks
+			// for at least what the resampler needs.
+			LogF(L"Resampling the received audio needs a Send latency of %u samples (%.1f ms) at the sender's rate; "
+				L"the Send line has %u, so this endpoint plays %.1f ms later than the sender allows for. "
+				L"Set Latency=%usamples or more on the Send line to keep both in time",
+				news.heldDelayFrames, 1000.0 * news.heldDelayFrames / news.senderSampleRate,
+				news.sendDelayFrames,
+				1000.0 * (news.heldDelayFrames - news.sendDelayFrames) / news.senderSampleRate,
+				news.heldDelayFrames);
+		}
 	}
 	if (!news.ignoredNames.empty())
 		LogF(L"Ignoring Send target channel(s) this endpoint does not have: %s",

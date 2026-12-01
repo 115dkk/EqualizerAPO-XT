@@ -129,6 +129,15 @@ public:
 		void onAnalysisPanelUpdated(std::function<void(double, double, double)> hook);
 		// The hidden skin-switch storm (Editor/diagnostics/SkinSwitchStorm.cpp).
 		void startSkinSwitchStorm();
+		// The toolbar and dock arrangement as the window stores it, and the
+		// step that applies a stored one when the window opens.
+		QByteArray windowState() const;
+		void restoreWindowState(const QByteArray& state);
+		// The analysis dock's height on opening, from a stored extra height
+		// (an invalid QVariant for none), and the switch that lets the next
+		// show of the window run that step again.
+		void restoreAnalysisDockHeight(const QVariant& stored);
+		void rearmAnalysisDockHeightRestore();
 
 	private:
 		MainWindow& mainWindow;
@@ -137,6 +146,7 @@ public:
 
 protected:
 	void closeEvent(QCloseEvent* event) override;
+	void showEvent(QShowEvent* event) override;
 	// Custom window chrome: removes the native caption while keeping native
 	// move/snap/resize (see MainWindowParts/MainWindow.Frame.cpp).
 	bool nativeEvent(const QByteArray& eventType, void* message, qintptr* result) override;
@@ -174,6 +184,7 @@ private slots:
 	void on_actionAnalysisPanel_triggered(bool checked);
 
 	void on_actionApoSettings_triggered();
+	void on_actionOpenConfigFolder_triggered();
 	void on_actionOpenProgramFolder_triggered();
 	void on_actionAutomaticUpdates_toggled(bool checked);
 	void on_actionRestartAudioService_triggered();
@@ -221,7 +232,20 @@ private:
 	void setupRedesignActions();
 	void setupWindowChrome();
 	void applyRedesignPreferences();
-	void updateAnalysisDockFloor();
+	QByteArray currentWindowState() const;
+	void applyWindowState(const QByteArray& state);
+	// How far above its floor the analysis dock stands: the height the user
+	// dragged on top of what the contents need. Read before a change to the
+	// contents and handed to updateAnalysisDockFloor after it.
+	int analysisDockExtra() const;
+	void updateAnalysisDockFloor(int extra);
+	// Gives the analysis dock the extra height the user last chose, from the
+	// stored value (EditorSettings::analysisDockExtraHeight). Runs once, after
+	// the window is first shown and the docks have their sizes.
+	void restoreAnalysisDockHeight(const QVariant& stored);
+	// Whether the controls sit beside the graph (dock above or below the list)
+	// rather than over it (dock on the right).
+	bool analysisControlsBesideGraph() const;
 	// Re-tint the toolbar and menu action icons from the active skin's
 	// tokens; wired to SkinManager::skinChanged in the constructor so every
 	// switch path (menu, shortcut, preferences) re-dresses the chrome.
@@ -297,6 +321,12 @@ private:
 	QString skinId = QStringLiteral("studio");
 	bool skinDark = true;
 	bool graphFullscreen = false;
+	bool analysisDockHeightRestored = false;
+	// The dock's least height as updateAnalysisDockFloor last set it; 0 before.
+	int analysisDockFloorHeight = 0;
+	// The dock's extra height when the graph went fullscreen, given back when
+	// it leaves.
+	int analysisDockExtraBeforeFullscreen = 0;
 	// Snapshot for leaving graph fullscreen: hiding the toolbar on the way in
 	// unchecks actionToolbar through the visibilityChanged sync, so the
 	// action's checked state cannot say whether the user wanted the bar.

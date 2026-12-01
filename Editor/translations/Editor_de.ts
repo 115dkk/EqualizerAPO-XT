@@ -223,12 +223,12 @@
 <context>
     <name>BlockChipView</name>
     <message>
-        <location filename="../skins/flat/routing/BlockChipRoutingRenderer.cpp" line="227"/>
+        <location filename="../skins/flat/routing/BlockChipRoutingRenderer.cpp" line="232"/>
         <source>Show fewer channels</source>
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
-        <location filename="../skins/flat/routing/BlockChipRoutingRenderer.cpp" line="228"/>
+        <location filename="../skins/flat/routing/BlockChipRoutingRenderer.cpp" line="233"/>
         <source>Show %n more channel(s)</source>
         <translation type="unfinished">
             <numerusform></numerusform>
@@ -236,7 +236,7 @@
         </translation>
     </message>
     <message>
-        <location filename="../skins/flat/routing/BlockChipRoutingRenderer.cpp" line="241"/>
+        <location filename="../skins/flat/routing/BlockChipRoutingRenderer.cpp" line="246"/>
         <source>Add channel</source>
         <translation type="unfinished">Kanal hinzufügen</translation>
     </message>
@@ -1019,7 +1019,7 @@ Wählen Sie eine andere Datei oder ändern Sie die Konfiguration des Geräts.</t
 <context>
     <name>EqGraphView</name>
     <message>
-        <location filename="../widgets/EqGraphView.cpp" line="228"/>
+        <location filename="../widgets/EqGraphView.cpp" line="295"/>
         <source> · frozen Velvet snapshot</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1668,32 +1668,32 @@ Wählen Sie eine andere Datei oder ändern Sie die Konfiguration des Geräts.</t
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../skins/flat/FlatSkin.Analysis.cpp" line="223"/>
+        <location filename="../skins/flat/FlatSkin.Analysis.cpp" line="236"/>
         <source>Over 0 dB</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../skins/flat/FlatSkin.Analysis.cpp" line="224"/>
+        <location filename="../skins/flat/FlatSkin.Analysis.cpp" line="237"/>
         <source>Sound may distort - keep it below 0 dB</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../skins/flat/FlatSkin.Analysis.cpp" line="234"/>
+        <location filename="../skins/flat/FlatSkin.Analysis.cpp" line="247"/>
         <source>Phase in %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../skins/flat/FlatSkin.Analysis.cpp" line="235"/>
+        <location filename="../skins/flat/FlatSkin.Analysis.cpp" line="248"/>
         <source>Delay in %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../skins/flat/FlatSkin.Analysis.cpp" line="236"/>
+        <location filename="../skins/flat/FlatSkin.Analysis.cpp" line="249"/>
         <source>How far each pitch is turned - the volume stays the same</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../skins/flat/FlatSkin.Analysis.cpp" line="237"/>
+        <location filename="../skins/flat/FlatSkin.Analysis.cpp" line="250"/>
         <source>How long each pitch is held back before you hear it</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2308,17 +2308,17 @@ Alexander Walch</translation>
         <translation>Datei</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="358"/>
+        <location filename="../MainWindow.ui" line="359"/>
         <source>Lat</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="543"/>
+        <location filename="../MainWindow.ui" line="544"/>
         <source>APO settings</source>
         <translation>APO-Einstellungen</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="546"/>
+        <location filename="../MainWindow.ui" line="547"/>
         <source>Run the Device Selector to install or remove Equalizer APO on audio devices</source>
         <translation>Startet den Device Selector, um Equalizer APO auf Audiogeräten zu installieren oder zu entfernen</translation>
     </message>
@@ -2343,203 +2343,213 @@ Alexander Walch</translation>
         <translation>Sprache</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="108"/>
+        <location filename="../MainWindow.ui" line="109"/>
         <source>Troubleshooting</source>
         <translation>Problembehandlung</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="122"/>
-        <location filename="../MainWindow.ui" line="626"/>
+        <location filename="../MainWindow.ui" line="123"/>
+        <location filename="../MainWindow.ui" line="635"/>
         <source>Toolbar</source>
         <translation>Werkzeugleiste</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="139"/>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="546"/>
+        <location filename="../MainWindow.ui" line="140"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="551"/>
         <source>Graph</source>
         <translation>Diagramm</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="201"/>
+        <location filename="../MainWindow.ui" line="202"/>
         <source>From</source>
         <translation>Von</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="222"/>
+        <location filename="../MainWindow.ui" line="223"/>
         <source>Channel</source>
         <translation>Kanal</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="232"/>
+        <location filename="../MainWindow.ui" line="233"/>
         <source>Res</source>
         <translation>Aufl.</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="258"/>
+        <location filename="../MainWindow.ui" line="259"/>
         <source>Pos</source>
         <translation>Pos.</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="266"/>
+        <location filename="../MainWindow.ui" line="267"/>
         <source>Top</source>
         <translation>Oben</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="271"/>
+        <location filename="../MainWindow.ui" line="272"/>
         <source>Bottom</source>
         <translation>Unten</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="276"/>
+        <location filename="../MainWindow.ui" line="277"/>
         <source>Right</source>
         <translation>Rechts</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="287"/>
+        <location filename="../MainWindow.ui" line="288"/>
         <source>Include base delay</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="320"/>
+        <location filename="../MainWindow.ui" line="321"/>
         <source>Peak</source>
         <translation>Spitze</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="403"/>
+        <location filename="../MainWindow.ui" line="404"/>
         <source>Init</source>
         <translation>Init</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="441"/>
+        <location filename="../MainWindow.ui" line="442"/>
         <source>CPU</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="551"/>
+        <location filename="../MainWindow.ui" line="552"/>
+        <source>Open configuration folder</source>
+        <translation>Konfigurationsordner öffnen</translation>
+    </message>
+    <message>
+        <location filename="../MainWindow.ui" line="555"/>
+        <source>Show the folder the configuration files are read from</source>
+        <translation>Zeigt den Ordner, aus dem die Konfigurationsdateien gelesen werden</translation>
+    </message>
+    <message>
+        <location filename="../MainWindow.ui" line="560"/>
         <source>Open program folder</source>
-        <translation type="unfinished"></translation>
+        <translation>Programmordner öffnen</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="554"/>
+        <location filename="../MainWindow.ui" line="563"/>
         <source>Show the folder this program is installed in</source>
-        <translation type="unfinished"></translation>
+        <translation>Zeigt den Ordner, in dem dieses Programm installiert ist</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="559"/>
+        <location filename="../MainWindow.ui" line="568"/>
         <source>Undo</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="567"/>
+        <location filename="../MainWindow.ui" line="576"/>
         <source>Redo</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="634"/>
+        <location filename="../MainWindow.ui" line="643"/>
         <source>Analysis panel</source>
         <translation>Analysepanel</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="214"/>
+        <location filename="../MainWindow.ui" line="215"/>
         <source>Current file</source>
         <translation>Aktuelle Datei</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="482"/>
+        <location filename="../MainWindow.ui" line="483"/>
         <source>New</source>
         <translation>Neu</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="494"/>
-        <location filename="../MainWindow.ui" line="497"/>
+        <location filename="../MainWindow.ui" line="495"/>
+        <location filename="../MainWindow.ui" line="498"/>
         <source>Open</source>
         <translation>Öffnen</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="509"/>
-        <location filename="../MainWindow.ui" line="512"/>
+        <location filename="../MainWindow.ui" line="510"/>
+        <location filename="../MainWindow.ui" line="513"/>
         <source>Save</source>
         <translation>Speichern</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="524"/>
-        <location filename="../MainWindow.ui" line="527"/>
+        <location filename="../MainWindow.ui" line="525"/>
+        <location filename="../MainWindow.ui" line="528"/>
         <source>Save as...</source>
         <translation>Speichern unter...</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="535"/>
+        <location filename="../MainWindow.ui" line="536"/>
         <source>Exit</source>
         <translation>Beenden</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="579"/>
+        <location filename="../MainWindow.ui" line="588"/>
         <source>Cut</source>
         <translation>Ausschneiden</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="591"/>
+        <location filename="../MainWindow.ui" line="600"/>
         <source>Copy</source>
         <translation>Kopieren</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="603"/>
+        <location filename="../MainWindow.ui" line="612"/>
         <source>Paste</source>
         <translation>Einfügen</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="615"/>
+        <location filename="../MainWindow.ui" line="624"/>
         <source>Delete</source>
         <translation>Löschen</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="639"/>
+        <location filename="../MainWindow.ui" line="648"/>
         <source>Reset all global preferences</source>
         <translation>Alle globalen Einstellungen zurücksetzen</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="644"/>
+        <location filename="../MainWindow.ui" line="653"/>
         <source>Reset all file-specific preferences</source>
         <translation>Alle dateispezifischen Einstellungen zurücksetzen</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="655"/>
+        <location filename="../MainWindow.ui" line="664"/>
         <source>Automatic updates</source>
         <translation>Automatische Updates</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="660"/>
+        <location filename="../MainWindow.ui" line="669"/>
         <source>Restart Windows audio service</source>
         <translation>Windows-Audiodienst neu starten</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="665"/>
-        <location filename="../MainWindow.cpp" line="386"/>
+        <location filename="../MainWindow.ui" line="674"/>
+        <location filename="../MainWindow.cpp" line="402"/>
         <source>Check for updates</source>
         <translation>Nach Updates suchen</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="670"/>
+        <location filename="../MainWindow.ui" line="679"/>
         <source>Report a problem</source>
         <translation>Problem melden</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="679"/>
+        <location filename="../MainWindow.ui" line="688"/>
         <source>Select all</source>
         <translation>Alles auswählen</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="117"/>
+        <location filename="../MainWindow.cpp" line="118"/>
         <source>Equalizer APO %0 Configuration Editor</source>
         <translation>Equalizer APO %0 Konfigurationseditor</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="132"/>
+        <location filename="../MainWindow.cpp" line="133"/>
         <source>Instant mode</source>
         <translation>Sofort-Modus</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="136"/>
+        <location filename="../MainWindow.cpp" line="137"/>
         <source>Changes are saved immediately</source>
         <translation>Änderungen werden sofort gespeichert</translation>
     </message>
@@ -2548,38 +2558,38 @@ Alexander Walch</translation>
         <translation type="vanished">Standard</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="154"/>
+        <location filename="../MainWindow.cpp" line="155"/>
         <source>Playback devices:</source>
         <translation>Wiedergabegeräte:</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="165"/>
+        <location filename="../MainWindow.cpp" line="166"/>
         <source>Capture devices:</source>
         <translation>Aufnahmegeräte:</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="483"/>
+        <location filename="../MainWindow.cpp" line="499"/>
         <source>Registry problem</source>
         <translation>Registry-Problem</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="492"/>
+        <location filename="../MainWindow.cpp" line="508"/>
         <source>APO not installed to device</source>
         <translation>APO nicht für das Gerät installiert</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="586"/>
+        <location filename="../MainWindow.cpp" line="602"/>
         <source>Audio enhancements disabled</source>
         <translation>Signalverbesserungen deaktiviert</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="617"/>
-        <location filename="../MainWindow.cpp" line="621"/>
+        <location filename="../MainWindow.cpp" line="641"/>
+        <location filename="../MainWindow.cpp" line="645"/>
         <source>Device Selector</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="618"/>
+        <location filename="../MainWindow.cpp" line="642"/>
         <source>The Device Selector was not opened. It needs administrator approval to manage audio devices; you can try again anytime via File &gt; APO settings.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2719,25 +2729,25 @@ Alexander Walch</translation>
         <translation>%0 ms</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="208"/>
+        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="209"/>
         <source>Gain knobs will cover ± this many dB:</source>
         <translation>Verstärkungsregler decken ± so viele dB ab:</translation>
     </message>
     <message>
         <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="100"/>
-        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="257"/>
-        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="284"/>
-        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="311"/>
-        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="335"/>
+        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="266"/>
+        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="293"/>
+        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="320"/>
+        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="344"/>
         <source>Restart required</source>
         <translation>Neustart erforderlich</translation>
     </message>
     <message>
         <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="100"/>
-        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="257"/>
-        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="284"/>
-        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="311"/>
-        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="335"/>
+        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="266"/>
+        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="293"/>
+        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="320"/>
+        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="344"/>
         <source>Configuration Editor will be restarted to apply the changed settings. Proceed?</source>
         <translation>Konfigurationseditor wird neugestartet, um die geänderten Einstellungen zu übernehmen. Fortsetzen?</translation>
     </message>
@@ -2773,105 +2783,105 @@ Alexander Walch</translation>
         <translation>Datei öffnen</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="133"/>
+        <location filename="../MainWindow.cpp" line="134"/>
         <location filename="../MainWindowParts/MainWindow.Edit.cpp" line="95"/>
         <source>Saved</source>
         <translation>Gespeichert</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="137"/>
+        <location filename="../MainWindow.cpp" line="138"/>
         <source>Current file save state</source>
         <translation>Aktueller Speicherstatus der Datei</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="134"/>
+        <location filename="../MainWindow.cpp" line="135"/>
         <source>Device</source>
         <translation>Gerät</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="138"/>
+        <location filename="../MainWindow.cpp" line="139"/>
         <source>Whether EqualizerAPO is processing this device&apos;s stream natively, or forwarding it without applying filters.</source>
         <translation>Ob EqualizerAPO den Stream dieses Geräts nativ verarbeitet oder ihn ohne Filterung weiterleitet.</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="135"/>
+        <location filename="../MainWindow.cpp" line="136"/>
         <source>Channels</source>
         <translation>Kanäle</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="151"/>
+        <location filename="../MainWindow.cpp" line="152"/>
         <source>Default (%1 - %2)</source>
         <translation>Standard (%1 - %2)</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="255"/>
+        <location filename="../MainWindow.cpp" line="271"/>
         <source>Automatic (%0)</source>
         <translation>Automatisch (%0)</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="298"/>
+        <location filename="../MainWindow.cpp" line="314"/>
         <source>An update has been downloaded and will be applied when you close the editor.</source>
         <translation>Ein Update wurde heruntergeladen und wird beim Schließen des Editors angewendet.</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="299"/>
+        <location filename="../MainWindow.cpp" line="315"/>
         <source>Update %0 has been downloaded and will be applied when you close the editor.</source>
         <translation>Update %0 wurde heruntergeladen und wird beim Schließen des Editors angewendet.</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="306"/>
-        <location filename="../MainWindow.cpp" line="329"/>
-        <location filename="../MainWindow.cpp" line="333"/>
+        <location filename="../MainWindow.cpp" line="322"/>
+        <location filename="../MainWindow.cpp" line="345"/>
+        <location filename="../MainWindow.cpp" line="349"/>
         <source>Restart Windows audio</source>
         <translation>Windows-Audio neu starten</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="307"/>
+        <location filename="../MainWindow.cpp" line="323"/>
         <source>Restart Windows audio now? Sound stops for a few seconds.</source>
         <translation>Windows-Audio jetzt neu starten? Der Ton wird für einige Sekunden unterbrochen.</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="330"/>
+        <location filename="../MainWindow.cpp" line="346"/>
         <source>Windows audio has been restarted.</source>
         <translation>Windows-Audio wurde neu gestartet.</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="334"/>
+        <location filename="../MainWindow.cpp" line="350"/>
         <source>Windows audio could not be restarted. Restart the computer to load the installed version.</source>
         <translation>Windows-Audio konnte nicht neu gestartet werden. Starten Sie den Computer neu, um die installierte Version zu laden.</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="391"/>
+        <location filename="../MainWindow.cpp" line="407"/>
         <source>This copy was not installed by the installer, so it cannot update itself.</source>
         <translation>Diese Kopie wurde nicht mit dem Installationsprogramm installiert und kann sich daher nicht selbst aktualisieren.</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="394"/>
+        <location filename="../MainWindow.cpp" line="410"/>
         <source>You have the latest version (%1).</source>
         <translation>Sie verwenden die neueste Version (%1).</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="402"/>
+        <location filename="../MainWindow.cpp" line="418"/>
         <source>Could not check for updates. Check the internet connection and try again.</source>
         <translation>Die Suche nach Updates ist fehlgeschlagen. Prüfen Sie die Internetverbindung und versuchen Sie es erneut.</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="429"/>
+        <location filename="../MainWindow.cpp" line="445"/>
         <source>Windows audio service</source>
         <translation>Windows-Audiodienst</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="430"/>
+        <location filename="../MainWindow.cpp" line="446"/>
         <source>The Windows audio service is not running. Sound will not play until it is started.</source>
         <translation>Der Windows-Audiodienst läuft nicht. Es wird kein Ton wiedergegeben, bis er gestartet wird.</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="446"/>
+        <location filename="../MainWindow.cpp" line="462"/>
         <source>Audio engine out of date</source>
         <translation>Audio-Engine veraltet</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="447"/>
+        <location filename="../MainWindow.cpp" line="463"/>
         <source>The audio engine is still running Equalizer APO %1, but %2 is installed. Windows audio has to restart before the new version takes over.
 
 Restart Windows audio now? Sound stops for a few seconds.</source>
@@ -2880,12 +2890,12 @@ Restart Windows audio now? Sound stops for a few seconds.</source>
 Windows-Audio jetzt neu starten? Der Ton wird für einige Sekunden unterbrochen.</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="477"/>
+        <location filename="../MainWindow.cpp" line="493"/>
         <source>Audio folder access</source>
         <translation>Ordnerzugriff für den Audiodienst</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="478"/>
+        <location filename="../MainWindow.cpp" line="494"/>
         <source>The Windows audio service cannot read this folder:
 %0
 
@@ -2896,26 +2906,26 @@ Run tools\Repair-EqualizerAPO.ps1 from the installation folder as administrator 
 Führen Sie tools\Repair-EqualizerAPO.ps1 aus dem Installationsordner als Administrator aus, um die Zugriffsrechte zu reparieren.</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="483"/>
+        <location filename="../MainWindow.cpp" line="499"/>
         <source>A registry value that is required for the operation of Equalizer APO is not set correctly.
 Do you want to run the Device Selector application to fix the problem?</source>
         <translation>Ein Registrywert, der für den Betrieb von Equalizer APO erforderlich ist, ist nicht korrekt gesetzt.
 Möchten Sie die Device Selector-Anwendung starten, um das Problem zu beheben?</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="492"/>
+        <location filename="../MainWindow.cpp" line="508"/>
         <source>Equalizer APO has not been installed to the selected device.
 Do you want to run the Device Selector application to fix the problem?</source>
         <translation>Equalizer APO wurde nicht für das gewählte Gerät installiert.
 Möchten Sie die Device Selector-Anwendung starten, um das Problem zu beheben?</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="550"/>
+        <location filename="../MainWindow.cpp" line="566"/>
         <source>EQ inactive on some devices</source>
         <translation>EQ auf einigen Geräten inaktiv</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="551"/>
+        <location filename="../MainWindow.cpp" line="567"/>
         <source>EqualizerAPO can only process IEEE_FLOAT 32/64-bit streams natively. The following installed devices currently use a different format, so audio passes through them without any filter being applied:
 
 %0
@@ -2928,7 +2938,7 @@ This is not a crash — sound still reaches the device, but no EQ. Switch the de
 Dies ist kein Absturz: Der Ton erreicht das Gerät weiterhin, jedoch ohne EQ. Stellen Sie in den Sound-Einstellungen das Standardformat des Geräts auf ein 32-Bit-IEEE_FLOAT-Format um, wenn Sie dafür eine Filterung benötigen.</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="586"/>
+        <location filename="../MainWindow.cpp" line="602"/>
         <source>Audio enhancements are not enabled for the device
 %0 %1.
 Do you want to run the Device Selector application to fix the problem?</source>
@@ -2937,7 +2947,7 @@ Do you want to run the Device Selector application to fix the problem?</source>
 Möchten Sie die Device Selector-Anwendung starten, um das Problem zu beheben?</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="621"/>
+        <location filename="../MainWindow.cpp" line="645"/>
         <source>The Device Selector could not be opened:
 %1</source>
         <translation>Device Selector konnte nicht geöffnet werden:
@@ -2960,12 +2970,12 @@ Möchten Sie die Device Selector-Anwendung starten, um das Problem zu beheben?</
         <translation>Ungespeichert</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="316"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="321"/>
         <source>Interface</source>
         <translation>Oberfläche</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="320"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="325"/>
         <source>Modern cards</source>
         <translation>Moderne Karten</translation>
     </message>
@@ -2974,79 +2984,79 @@ Möchten Sie die Device Selector-Anwendung starten, um das Problem zu beheben?</
         <translation type="vanished">Klassische Zeilen</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="356"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="361"/>
         <source>Legacy editor</source>
         <translation>Klassischer Editor</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="305"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="310"/>
         <source>Studio Glass</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="306"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="311"/>
         <source>Precision Minimal</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="307"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="312"/>
         <source>Stock Flat</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="308"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="313"/>
         <source>Hardware Rack</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="309"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="314"/>
         <source>Signal Matrix</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="321"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="326"/>
         <source>Modern rows</source>
         <translation>Moderne Zeilen</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="363"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="368"/>
         <source>Dark theme</source>
         <translation>Dunkles Design</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="377"/>
-        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="207"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="382"/>
+        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="208"/>
         <source>Knob gain range</source>
         <translation>Verstärkungsbereich der Regler</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="382"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="387"/>
         <source>±%1 dB</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="387"/>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="489"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="392"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="494"/>
         <source>Custom...</source>
         <translation>Benutzerdefiniert …</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="397"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="402"/>
         <source>Fullscreen graph</source>
         <translation>Diagramm im Vollbild</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="406"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="411"/>
         <source>Native title bar</source>
         <translation>Native Titelleiste</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="414"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="419"/>
         <source>Windows file dialog</source>
         <translation>Windows-Dateidialog</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="490"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="495"/>
         <source>Custom (±%1 dB)...</source>
         <translation>Benutzerdefiniert (±%1 dB) …</translation>
     </message>
@@ -4175,7 +4185,7 @@ Change the file permissions or copy the files to the config directory.</source>
 <context>
     <name>VSTPluginFilterGUI</name>
     <message>
-        <location filename="../widgets/cards/VSTPluginSession.cpp" line="709"/>
+        <location filename="../widgets/cards/VSTPluginSession.cpp" line="735"/>
         <source>The Editor closed unexpectedly while this plug-in&apos;s panel was open, so the panel was not reopened. Open it again from the card.</source>
         <translation>Der Editor wurde unerwartet beendet, während das Panel dieses Plugins geöffnet war. Deshalb wurde das Panel nicht automatisch wieder geöffnet. Öffnen Sie es erneut über die Karte.</translation>
     </message>
@@ -4302,7 +4312,7 @@ Change the file permissions or copy the files to the config directory.</source>
         <translation>VST-Plugins (*.dll *.vst3)</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTPluginSession.cpp" line="718"/>
+        <location filename="../widgets/cards/VSTPluginSession.cpp" line="744"/>
         <source>Plugin crashed when opening panel.</source>
         <translation>Plugin ist beim Öffnen des Panels abgestürzt.</translation>
     </message>
@@ -4312,14 +4322,14 @@ Change the file permissions or copy the files to the config directory.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTPluginSession.cpp" line="528"/>
+        <location filename="../widgets/cards/VSTPluginSession.cpp" line="538"/>
         <source>The library is not readable by the audio service.
 Change the file permissions or copy the file to the VSTPlugins directory.</source>
         <translation>Die Bibliothek ist für den Audiodienst nicht lesbar.
 Ändern Sie die Dateiberechtigungen oder kopieren Sie die Datei in das VSTPlugins-Verzeichnis.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTPluginSession.cpp" line="560"/>
+        <location filename="../widgets/cards/VSTPluginSession.cpp" line="570"/>
         <source>The plugin seemingly accesses these files not readable by the audio service:
 %0
 Change the file permissions or copy the files to the config directory.</source>

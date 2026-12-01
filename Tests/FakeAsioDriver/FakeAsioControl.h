@@ -25,6 +25,8 @@ inline constexpr GUID IID_IFakeAsioControl = {0xa1f0c7d2, 0x3b6e, 0x4f1a, {0x9c,
 struct FakeAsioConfig
 {
 	double sampleRate = 48000.0;
+	long failGetSampleRate = 0; // 1 = always fail; 2 = fail until buffers exist
+	unsigned inputImpulseFrame = 0; // nonzero: an impulse instead of the generator
 	long preferredSize = 64;
 	long minSize = 8;
 	long maxSize = 1024;
@@ -38,12 +40,16 @@ struct FakeAsioConfig
 	long failInit = 0;              // 1 = init() answers ASIOFalse
 	long failCreateAfterCallbacks = 0; // 1 = createBuffers() starts callbacks, then fails
 	long fullPrecision = 0;        // 1 = the input generator carries more significant bits than a float32 holds
+	long keepPositionOnStart = 0;  // 1 = start() carries the sample position on instead of resetting it
+	double timeInfoRate = 0.0; // nonzero: the time info reports this rate instead of sampleRate (an external clock's measured rate)
 };
 
 struct FakeAsioCounters
 {
 	unsigned long initCalls = 0;
+	unsigned long setSampleRateCalls = 0;
 	unsigned long createBuffersCalls = 0;
+	long lastBufferSize = 0;
 	unsigned long disposeBuffersCalls = 0;
 	unsigned long startCalls = 0;
 	unsigned long stopCalls = 0;
@@ -75,4 +81,5 @@ interface IFakeAsioControl : public IUnknown
 	// Changes the rate and sends sampleRateDidChange.
 	virtual HRESULT STDMETHODCALLTYPE raiseSampleRateChange(double rate) = 0;
 	virtual HRESULT STDMETHODCALLTYPE counters(FakeAsioCounters* out) = 0;
+	virtual HRESULT STDMETHODCALLTYPE changeSampleRateSilently(double rate) = 0;
 };

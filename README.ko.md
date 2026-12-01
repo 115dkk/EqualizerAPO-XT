@@ -62,9 +62,13 @@ EqualizerAPO-XT는 Windows용 시스템 전체 이퀄라이저인 [Equalizer APO
    항목 옵션이고 기본값은 꺼짐입니다
    ([#530](https://github.com/115dkk/EqualizerAPO-XT/pull/530),
    [#531](https://github.com/115dkk/EqualizerAPO-XT/pull/531), 제안은
-   [#528](https://github.com/115dkk/EqualizerAPO-XT/issues/528)). 남은 것은
-   더 많은 DAW에서의 구동, ARM64 기기에서 x64 DAW가 읽을 x64 항목, 64비트
-   부동소수점을 출력하는 앱에서의 64비트 부동소수점 옵션 확인입니다.
+   [#528](https://github.com/115dkk/EqualizerAPO-XT/issues/528)). 진행 중인
+   것은 항목이 장치를 한 샘플레이트에 묶어 두고 앱의 샘플레이트를 변환하는
+   기능으로, 48 kHz용으로 만든 설정에서 44.1 kHz 파일을 재생할 수 있게
+   합니다([#556](https://github.com/115dkk/EqualizerAPO-XT/pull/556)). 장치 선택기의
+   **리샘플링 허용**으로 켜고 끌 수 있습니다([#557](https://github.com/115dkk/EqualizerAPO-XT/pull/557)). 남은 것은 더 많은 DAW에서의 구동, ARM64 기기에서 x64 DAW가 읽을
+   x64 항목, 64비트 부동소수점을 출력하는 앱에서의 64비트 부동소수점 옵션 확인,
+   실제 장치에서의 샘플레이트 고정 확인입니다.
 8. 녹음 장치([#321](https://github.com/115dkk/EqualizerAPO-XT/pull/321)) —
    마이크에 EQ도 VST도 적용되지 않는다는 제보가 출발점입니다. 이제 이 경로는
    빌드마다 측정됩니다. CI 게이트가 가상 케이블 드라이버를 설치하고, 장치
@@ -222,6 +226,13 @@ Qt 도구는 CI에서도, 문서화된 로컬 설정에서도 qmake로 빌드합
 - **패널 입력 게이트:** `.github/scripts/Invoke-PanelInputGate.ps1`이 DPF-Plugins의 3 Band EQ와 MVerb(VST2와 VST3, `Build-DpfTestPlugins.ps1`이 고정한 소스에서 빌드) 패널을 Editor에서 열고, 실제 마우스 입력으로 조작부를 끈 뒤 OK와 Save를 누릅니다. 그런 다음 저장된 상태, 다시 연 패널, 저장된 줄로 Benchmark가 낸 소리를 확인합니다. CI는 출시본 Editor와 AddressSanitizer로 빌드한 Editor 두 가지로 돌립니다.
 
 변형별 테스트 정책은 [docs/SimdBuildMatrix.md](docs/SimdBuildMatrix.md)에 있습니다.
+
+## 기여
+
+PR을 환영합니다. 어느 언어로 써도 되지만 한국어를 권하고, AI로 만든 PR도
+받습니다. PR을 반려하는 경우, 리뷰와 머지 절차, 라이선스 조건은
+[CONTRIBUTING.ko.md](CONTRIBUTING.ko.md)에 있습니다. 보안 취약점은
+[SECURITY.md](SECURITY.md)에 적힌 대로 비공개로 알려 주세요.
 
 ## 라이선스
 

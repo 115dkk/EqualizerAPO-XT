@@ -114,6 +114,7 @@ ASIOBool FakeAsioDriver::init(void*)
 		return ASIOFalse;
 	initialized_ = true;
 	sampleRate_ = config_.sampleRate;
+	sampleRateChanged_ = false;
 	return ASIOTrue;
 }
 
@@ -137,6 +138,8 @@ ASIOError FakeAsioDriver::start()
 	if (!buffersCreated_)
 		return ASE_NotPresent;
 	counters_.startCalls++;
+	if (config_.keepPositionOnStart == 0)
+		samplePosition_ = 0;
 	started_ = true;
 	return ASE_OK;
 }
@@ -191,12 +194,15 @@ ASIOError FakeAsioDriver::getSampleRate(ASIOSampleRate* sampleRate)
 {
 	if (sampleRate == nullptr)
 		return ASE_InvalidParameter;
+	if (config_.failGetSampleRate == 1 || (config_.failGetSampleRate == 2 && !buffersCreated_))
+		return ASE_NoClock;
 	*sampleRate = sampleRate_;
 	return ASE_OK;
 }
 
 ASIOError FakeAsioDriver::setSampleRate(ASIOSampleRate sampleRate)
 {
+	counters_.setSampleRateCalls++;
 	if (canSampleRate(sampleRate) != ASE_OK)
 		return ASE_NoClock;
 	if (sampleRate != sampleRate_)
@@ -301,6 +307,7 @@ ASIOError FakeAsioDriver::createBuffers(ASIOBufferInfo* bufferInfos, long numCha
 	}
 
 	counters_.createBuffersCalls++;
+	counters_.lastBufferSize = bufferSize;
 	channels_.clear();
 	for (long i = 0; i < numChannels; i++)
 	{
@@ -396,6 +403,7 @@ HRESULT STDMETHODCALLTYPE FakeAsioDriver::configure(const FakeAsioConfig* config
 		return E_UNEXPECTED;
 	config_ = *config;
 	sampleRate_ = config_.sampleRate;
+	sampleRateChanged_ = false;
 	return S_OK;
 }
 
@@ -428,8 +436,9 @@ void FakeAsioDriver::fillInputs(long half)
 			if (!channel.input)
 				continue;
 			for (long n = 0; n < bufferSize_; n++)
-				samples[static_cast<size_t>(n)] = static_cast<double>(generatorSample(
-					config_.seed, channel.index, generatorPosition_ + static_cast<uint64_t>(n)));
+				samples[static_cast<size_t>(n)] = config_.inputImpulseFrame != 0
+					? (generatorPosition_ + static_cast<uint64_t>(n) == config_.inputImpulseFrame ? 0.5 : 0.0)
+					: static_cast<double>(generatorSample(config_.seed, channel.index, generatorPosition_ + static_cast<uint64_t>(n)));
 			codec.fromDouble(samples.data(), channel.buffers[half].data(), static_cast<unsigned>(bufferSize_));
 			std::vector<unsigned char>& bytes = record(true, channel.index).bytes;
 			bytes.insert(bytes.end(), channel.buffers[half].begin(), channel.buffers[half].end());
@@ -465,9 +474,12 @@ HRESULT STDMETHODCALLTYPE FakeAsioDriver::pump(long periods)
 			splitInt64(samplePosition_, time.timeInfo.samplePosition.hi, time.timeInfo.samplePosition.lo);
 			const uint64_t nanos = static_cast<uint64_t>(static_cast<double>(samplePosition_) * 1e9 / sampleRate_);
 			splitInt64(nanos, time.timeInfo.systemTime.hi, time.timeInfo.systemTime.lo);
-			time.timeInfo.sampleRate = sampleRate_;
+			time.timeInfo.sampleRate = config_.timeInfoRate != 0.0 ? config_.timeInfoRate : sampleRate_;
 			time.timeInfo.flags = kSystemTimeValid | kSamplePositionValid | kSampleRateValid;
+			if (sampleRateChanged_)
+				time.timeInfo.flags |= kSampleRateChanged;
 			callbacks_.bufferSwitchTimeInfo(&time, half, ASIOTrue);
+			sampleRateChanged_ = false;
 			counters_.timeInfoSwitches++;
 		}
 		else if (callbacks_.bufferSwitch != nullptr)
@@ -539,5 +551,12 @@ HRESULT STDMETHODCALLTYPE FakeAsioDriver::counters(FakeAsioCounters* out)
 	if (out == nullptr)
 		return E_POINTER;
 	*out = counters_;
+	return S_OK;
+}
+
+HRESULT STDMETHODCALLTYPE FakeAsioDriver::changeSampleRateSilently(double rate)
+{
+	sampleRate_ = rate;
+	sampleRateChanged_ = true;
 	return S_OK;
 }

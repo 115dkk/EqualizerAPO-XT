@@ -99,7 +99,7 @@ namespace eapo::asio
 		uint64_t gone[directionCount] = {0, 0};
 		uint32_t maxProcessUs[directionCount] = {0, 0};
 		uint32_t lastProcessUs[directionCount] = {0, 0};
-		uint32_t staleBlocks = 0;         // passed through between sampleRateDidChange and the DAW's reset
+		uint32_t staleBlocks = 0;         // passed through between sampleRateDidChange and the DAW's reset (silent when resampling)
 	};
 
 	struct OpenReport
@@ -131,6 +131,7 @@ namespace eapo::asio
 		// type the target takes; the wrapper converts at its edge. Off: the
 		// application sees the target's own sample types.
 		bool float64Samples = false;
+		bool allowResampling = false; // Keep the device's rate; convert only when rates differ
 		Mode mode = Mode::Pipelined;
 		uint32_t deadlineUs = 0;          // 0 = automatic: deadlinePercent of the period
 		uint32_t deadlinePercent = 0;     // Sync only; 0 = 25. The Device Selector offers 25, 50 and 75

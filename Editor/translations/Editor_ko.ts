@@ -239,19 +239,19 @@
 <context>
     <name>BlockChipView</name>
     <message>
-        <location filename="../skins/flat/routing/BlockChipRoutingRenderer.cpp" line="227"/>
+        <location filename="../skins/flat/routing/BlockChipRoutingRenderer.cpp" line="232"/>
         <source>Show fewer channels</source>
         <translation>채널 접기</translation>
     </message>
     <message numerus="yes">
-        <location filename="../skins/flat/routing/BlockChipRoutingRenderer.cpp" line="228"/>
+        <location filename="../skins/flat/routing/BlockChipRoutingRenderer.cpp" line="233"/>
         <source>Show %n more channel(s)</source>
         <translation>
             <numerusform>채널 %n개 더 보기</numerusform>
         </translation>
     </message>
     <message>
-        <location filename="../skins/flat/routing/BlockChipRoutingRenderer.cpp" line="241"/>
+        <location filename="../skins/flat/routing/BlockChipRoutingRenderer.cpp" line="246"/>
         <source>Add channel</source>
         <translation>채널 추가</translation>
     </message>
@@ -1032,7 +1032,7 @@ Select a different file or change the device configuration.</source>
 <context>
     <name>EqGraphView</name>
     <message>
-        <location filename="../widgets/EqGraphView.cpp" line="228"/>
+        <location filename="../widgets/EqGraphView.cpp" line="295"/>
         <source> · frozen Velvet snapshot</source>
         <translation> · 고정된 Velvet 스냅샷</translation>
     </message>
@@ -1681,32 +1681,32 @@ Select a different file or change the device configuration.</source>
         <translation>오디오에 반영되지 않습니다.</translation>
     </message>
     <message>
-        <location filename="../skins/flat/FlatSkin.Analysis.cpp" line="223"/>
+        <location filename="../skins/flat/FlatSkin.Analysis.cpp" line="236"/>
         <source>Over 0 dB</source>
         <translation>0 dB 초과</translation>
     </message>
     <message>
-        <location filename="../skins/flat/FlatSkin.Analysis.cpp" line="224"/>
+        <location filename="../skins/flat/FlatSkin.Analysis.cpp" line="237"/>
         <source>Sound may distort - keep it below 0 dB</source>
         <translation>소리가 일그러질 수 있습니다. 0 dB 아래로 낮추십시오</translation>
     </message>
     <message>
-        <location filename="../skins/flat/FlatSkin.Analysis.cpp" line="234"/>
+        <location filename="../skins/flat/FlatSkin.Analysis.cpp" line="247"/>
         <source>Phase in %1</source>
         <translation>%1의 위상</translation>
     </message>
     <message>
-        <location filename="../skins/flat/FlatSkin.Analysis.cpp" line="235"/>
+        <location filename="../skins/flat/FlatSkin.Analysis.cpp" line="248"/>
         <source>Delay in %1</source>
         <translation>%1의 지연</translation>
     </message>
     <message>
-        <location filename="../skins/flat/FlatSkin.Analysis.cpp" line="236"/>
+        <location filename="../skins/flat/FlatSkin.Analysis.cpp" line="249"/>
         <source>How far each pitch is turned - the volume stays the same</source>
         <translation>각 음높이가 얼마나 돌아가는지 - 음량은 그대로입니다</translation>
     </message>
     <message>
-        <location filename="../skins/flat/FlatSkin.Analysis.cpp" line="237"/>
+        <location filename="../skins/flat/FlatSkin.Analysis.cpp" line="250"/>
         <source>How long each pitch is held back before you hear it</source>
         <translation>각 음높이가 귀에 닿기까지 얼마나 늦춰지는지</translation>
     </message>
@@ -2324,7 +2324,7 @@ Alexander Walch</translation>
 <context>
     <name>MainWindow</name>
     <message>
-        <location filename="../MainWindow.cpp" line="117"/>
+        <location filename="../MainWindow.cpp" line="118"/>
         <source>Equalizer APO %0 Configuration Editor</source>
         <translation>Equalizer APO %0 구성 편집기</translation>
     </message>
@@ -2334,100 +2334,100 @@ Alexander Walch</translation>
         <translation>파일</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="543"/>
+        <location filename="../MainWindow.ui" line="544"/>
         <source>APO settings</source>
         <translation>APO 설정</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="546"/>
+        <location filename="../MainWindow.ui" line="547"/>
         <source>Run the Device Selector to install or remove Equalizer APO on audio devices</source>
         <translation>장치 선택기를 실행해 오디오 장치에 Equalizer APO를 설치하거나 제거합니다</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="201"/>
+        <location filename="../MainWindow.ui" line="202"/>
         <source>From</source>
         <translation>소스</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="108"/>
+        <location filename="../MainWindow.ui" line="109"/>
         <source>Troubleshooting</source>
         <translation>문제 해결</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="214"/>
+        <location filename="../MainWindow.ui" line="215"/>
         <source>Current file</source>
         <translation>현재 파일</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="222"/>
+        <location filename="../MainWindow.ui" line="223"/>
         <source>Channel</source>
         <translation>채널</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="232"/>
+        <location filename="../MainWindow.ui" line="233"/>
         <source>Res</source>
         <translation>해상도</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="258"/>
+        <location filename="../MainWindow.ui" line="259"/>
         <source>Pos</source>
         <translation>위치</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="266"/>
+        <location filename="../MainWindow.ui" line="267"/>
         <source>Top</source>
         <translation>위</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="271"/>
+        <location filename="../MainWindow.ui" line="272"/>
         <source>Bottom</source>
         <translation>아래</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="276"/>
+        <location filename="../MainWindow.ui" line="277"/>
         <source>Right</source>
         <translation>오른쪽</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="320"/>
+        <location filename="../MainWindow.ui" line="321"/>
         <source>Peak</source>
         <translation>피크</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="403"/>
+        <location filename="../MainWindow.ui" line="404"/>
         <source>Init</source>
         <translation>초기화</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="441"/>
+        <location filename="../MainWindow.ui" line="442"/>
         <source>CPU</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="482"/>
+        <location filename="../MainWindow.ui" line="483"/>
         <source>New</source>
         <translation>새로 만들기</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="494"/>
-        <location filename="../MainWindow.ui" line="497"/>
+        <location filename="../MainWindow.ui" line="495"/>
+        <location filename="../MainWindow.ui" line="498"/>
         <source>Open</source>
         <translation>열기</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="509"/>
-        <location filename="../MainWindow.ui" line="512"/>
+        <location filename="../MainWindow.ui" line="510"/>
+        <location filename="../MainWindow.ui" line="513"/>
         <source>Save</source>
         <translation>저장</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="524"/>
-        <location filename="../MainWindow.ui" line="527"/>
+        <location filename="../MainWindow.ui" line="525"/>
+        <location filename="../MainWindow.ui" line="528"/>
         <source>Save as...</source>
         <translation>다른 이름으로 저장...</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="535"/>
+        <location filename="../MainWindow.ui" line="536"/>
         <source>Exit</source>
         <translation>종료</translation>
     </message>
@@ -2437,88 +2437,98 @@ Alexander Walch</translation>
         <translation>편집</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="287"/>
+        <location filename="../MainWindow.ui" line="288"/>
         <source>Include base delay</source>
         <translation>기본 지연 포함</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="358"/>
+        <location filename="../MainWindow.ui" line="359"/>
         <source>Lat</source>
         <translation>지연</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="551"/>
+        <location filename="../MainWindow.ui" line="552"/>
+        <source>Open configuration folder</source>
+        <translation>구성 폴더 열기</translation>
+    </message>
+    <message>
+        <location filename="../MainWindow.ui" line="555"/>
+        <source>Show the folder the configuration files are read from</source>
+        <translation>구성 파일을 읽어 오는 폴더를 엽니다</translation>
+    </message>
+    <message>
+        <location filename="../MainWindow.ui" line="560"/>
         <source>Open program folder</source>
-        <translation type="unfinished"></translation>
+        <translation>프로그램 폴더 열기</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="554"/>
+        <location filename="../MainWindow.ui" line="563"/>
         <source>Show the folder this program is installed in</source>
-        <translation type="unfinished"></translation>
+        <translation>프로그램이 설치된 폴더를 엽니다</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="559"/>
+        <location filename="../MainWindow.ui" line="568"/>
         <source>Undo</source>
         <translation>수정 취소</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="567"/>
+        <location filename="../MainWindow.ui" line="576"/>
         <source>Redo</source>
         <translation>다시 수정</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="579"/>
+        <location filename="../MainWindow.ui" line="588"/>
         <source>Cut</source>
         <translation>잘라내기</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="591"/>
+        <location filename="../MainWindow.ui" line="600"/>
         <source>Copy</source>
         <translation>복사</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="603"/>
+        <location filename="../MainWindow.ui" line="612"/>
         <source>Paste</source>
         <translation>붙여넣기</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="615"/>
+        <location filename="../MainWindow.ui" line="624"/>
         <source>Delete</source>
         <translation>삭제</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="639"/>
+        <location filename="../MainWindow.ui" line="648"/>
         <source>Reset all global preferences</source>
         <translation>모든 전역 설정 초기화</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="644"/>
+        <location filename="../MainWindow.ui" line="653"/>
         <source>Reset all file-specific preferences</source>
         <translation>모든 파일별 설정 초기화</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="655"/>
+        <location filename="../MainWindow.ui" line="664"/>
         <source>Automatic updates</source>
         <translation>자동 업데이트</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="660"/>
+        <location filename="../MainWindow.ui" line="669"/>
         <source>Restart Windows audio service</source>
         <translation>Windows 오디오 서비스 다시 시작</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="665"/>
-        <location filename="../MainWindow.cpp" line="386"/>
+        <location filename="../MainWindow.ui" line="674"/>
+        <location filename="../MainWindow.cpp" line="402"/>
         <source>Check for updates</source>
         <translation>업데이트 확인</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="670"/>
+        <location filename="../MainWindow.ui" line="679"/>
         <source>Report a problem</source>
         <translation>문제 신고</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="679"/>
+        <location filename="../MainWindow.ui" line="688"/>
         <source>Select all</source>
         <translation>모두 선택</translation>
     </message>
@@ -2528,13 +2538,13 @@ Alexander Walch</translation>
         <translation>보기</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="122"/>
-        <location filename="../MainWindow.ui" line="626"/>
+        <location filename="../MainWindow.ui" line="123"/>
+        <location filename="../MainWindow.ui" line="635"/>
         <source>Toolbar</source>
         <translation>도구 모음</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="634"/>
+        <location filename="../MainWindow.ui" line="643"/>
         <source>Analysis panel</source>
         <translation>분석 패널</translation>
     </message>
@@ -2549,115 +2559,115 @@ Alexander Walch</translation>
         <translation>설정</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="132"/>
+        <location filename="../MainWindow.cpp" line="133"/>
         <source>Instant mode</source>
         <translation>즉시 적용 모드</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="136"/>
+        <location filename="../MainWindow.cpp" line="137"/>
         <source>Changes are saved immediately</source>
         <translation>변경 사항을 즉시 저장합니다</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="133"/>
+        <location filename="../MainWindow.cpp" line="134"/>
         <location filename="../MainWindowParts/MainWindow.Edit.cpp" line="95"/>
         <source>Saved</source>
         <translation>저장됨</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="137"/>
+        <location filename="../MainWindow.cpp" line="138"/>
         <source>Current file save state</source>
         <translation>현재 파일 저장 상태</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="134"/>
+        <location filename="../MainWindow.cpp" line="135"/>
         <source>Device</source>
         <translation>장치</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="138"/>
+        <location filename="../MainWindow.cpp" line="139"/>
         <source>Whether EqualizerAPO is processing this device&apos;s stream natively, or forwarding it without applying filters.</source>
         <translation>EqualizerAPO가 이 장치의 스트림을 직접 처리하는지, 필터 없이 그대로 전달하는지 나타냅니다.</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="135"/>
+        <location filename="../MainWindow.cpp" line="136"/>
         <source>Channels</source>
         <translation>채널</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="151"/>
+        <location filename="../MainWindow.cpp" line="152"/>
         <source>Default (%1 - %2)</source>
         <translation>기본값 (%1 - %2)</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="255"/>
+        <location filename="../MainWindow.cpp" line="271"/>
         <source>Automatic (%0)</source>
         <translation>자동 (%0)</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="298"/>
+        <location filename="../MainWindow.cpp" line="314"/>
         <source>An update has been downloaded and will be applied when you close the editor.</source>
         <translation>업데이트를 내려받았습니다. 편집기를 닫으면 자동으로 적용됩니다.</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="299"/>
+        <location filename="../MainWindow.cpp" line="315"/>
         <source>Update %0 has been downloaded and will be applied when you close the editor.</source>
         <translation>%0 업데이트를 내려받았습니다. 편집기를 닫으면 자동으로 적용됩니다.</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="306"/>
-        <location filename="../MainWindow.cpp" line="329"/>
-        <location filename="../MainWindow.cpp" line="333"/>
+        <location filename="../MainWindow.cpp" line="322"/>
+        <location filename="../MainWindow.cpp" line="345"/>
+        <location filename="../MainWindow.cpp" line="349"/>
         <source>Restart Windows audio</source>
         <translation>Windows 오디오 다시 시작</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="307"/>
+        <location filename="../MainWindow.cpp" line="323"/>
         <source>Restart Windows audio now? Sound stops for a few seconds.</source>
         <translation>지금 Windows 오디오를 다시 시작할까요? 몇 초 동안 소리가 끊깁니다.</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="330"/>
+        <location filename="../MainWindow.cpp" line="346"/>
         <source>Windows audio has been restarted.</source>
         <translation>Windows 오디오가 다시 동작하고 있습니다.</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="334"/>
+        <location filename="../MainWindow.cpp" line="350"/>
         <source>Windows audio could not be restarted. Restart the computer to load the installed version.</source>
         <translation>Windows 오디오를 다시 시작하지 못했습니다. 설치된 버전을 사용하려면 컴퓨터를 다시 시작하세요.</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="391"/>
+        <location filename="../MainWindow.cpp" line="407"/>
         <source>This copy was not installed by the installer, so it cannot update itself.</source>
         <translation>설치 프로그램으로 설치하지 않아 편집기에서 업데이트할 수 없습니다.</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="394"/>
+        <location filename="../MainWindow.cpp" line="410"/>
         <source>You have the latest version (%1).</source>
         <translation>최신 버전(%1)을 사용하고 있습니다.</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="402"/>
+        <location filename="../MainWindow.cpp" line="418"/>
         <source>Could not check for updates. Check the internet connection and try again.</source>
         <translation>업데이트를 확인하지 못했습니다. 인터넷 연결을 확인하고 다시 시도하세요.</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="429"/>
+        <location filename="../MainWindow.cpp" line="445"/>
         <source>Windows audio service</source>
         <translation>Windows 오디오 서비스</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="430"/>
+        <location filename="../MainWindow.cpp" line="446"/>
         <source>The Windows audio service is not running. Sound will not play until it is started.</source>
         <translation>Windows 오디오 서비스가 실행되지 않았습니다. 서비스를 시작해야 소리를 재생할 수 있습니다.</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="446"/>
+        <location filename="../MainWindow.cpp" line="462"/>
         <source>Audio engine out of date</source>
         <translation>오디오 엔진이 이전 버전입니다</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="447"/>
+        <location filename="../MainWindow.cpp" line="463"/>
         <source>The audio engine is still running Equalizer APO %1, but %2 is installed. Windows audio has to restart before the new version takes over.
 
 Restart Windows audio now? Sound stops for a few seconds.</source>
@@ -2666,12 +2676,12 @@ Restart Windows audio now? Sound stops for a few seconds.</source>
 지금 Windows 오디오를 다시 시작할까요? 몇 초 동안 소리가 끊깁니다.</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="477"/>
+        <location filename="../MainWindow.cpp" line="493"/>
         <source>Audio folder access</source>
         <translation>오디오 서비스의 폴더 접근</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="478"/>
+        <location filename="../MainWindow.cpp" line="494"/>
         <source>The Windows audio service cannot read this folder:
 %0
 
@@ -2682,36 +2692,36 @@ Run tools\Repair-EqualizerAPO.ps1 from the installation folder as administrator 
 접근 권한을 복구하려면 설치 폴더에서 tools\Repair-EqualizerAPO.ps1을 관리자 권한으로 실행하십시오.</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="483"/>
+        <location filename="../MainWindow.cpp" line="499"/>
         <source>Registry problem</source>
         <translation>레지스트리 문제</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="483"/>
+        <location filename="../MainWindow.cpp" line="499"/>
         <source>A registry value that is required for the operation of Equalizer APO is not set correctly.
 Do you want to run the Device Selector application to fix the problem?</source>
         <translation>Equalizer APO 작동에 필요한 레지스트리 값이 올바르게 설정되지 않았습니다.
 문제를 해결하기 위해 장치 선택기 앱을 실행하시겠습니까?</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="492"/>
+        <location filename="../MainWindow.cpp" line="508"/>
         <source>APO not installed to device</source>
         <translation>장치에 APO 미설치</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="492"/>
+        <location filename="../MainWindow.cpp" line="508"/>
         <source>Equalizer APO has not been installed to the selected device.
 Do you want to run the Device Selector application to fix the problem?</source>
         <translation>선택한 장치에 Equalizer APO가 설치되지 않았습니다.
 문제를 해결하기 위해 장치 선택기 앱을 실행하시겠습니까?</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="550"/>
+        <location filename="../MainWindow.cpp" line="566"/>
         <source>EQ inactive on some devices</source>
         <translation>일부 장치에서 EQ 비활성</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="551"/>
+        <location filename="../MainWindow.cpp" line="567"/>
         <source>EqualizerAPO can only process IEEE_FLOAT 32/64-bit streams natively. The following installed devices currently use a different format, so audio passes through them without any filter being applied:
 
 %0
@@ -2724,12 +2734,12 @@ This is not a crash — sound still reaches the device, but no EQ. Switch the de
 충돌은 아닙니다. 소리는 장치로 전달되지만 EQ는 적용되지 않습니다. 이 장치에 필터링이 필요하면 소리 설정에서 장치 기본 형식을 32비트 IEEE_FLOAT로 바꾸세요.</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="586"/>
+        <location filename="../MainWindow.cpp" line="602"/>
         <source>Audio enhancements disabled</source>
         <translation>오디오 향상 사용 안 함</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="586"/>
+        <location filename="../MainWindow.cpp" line="602"/>
         <source>Audio enhancements are not enabled for the device
 %0 %1.
 Do you want to run the Device Selector application to fix the problem?</source>
@@ -2738,30 +2748,30 @@ Do you want to run the Device Selector application to fix the problem?</source>
 문제를 해결하기 위해 장치 선택기 앱을 실행하시겠습니까?</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="617"/>
-        <location filename="../MainWindow.cpp" line="621"/>
+        <location filename="../MainWindow.cpp" line="641"/>
+        <location filename="../MainWindow.cpp" line="645"/>
         <source>Device Selector</source>
         <translation>장치 선택기</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="618"/>
+        <location filename="../MainWindow.cpp" line="642"/>
         <source>The Device Selector was not opened. It needs administrator approval to manage audio devices; you can try again anytime via File &gt; APO settings.</source>
         <translation>장치 선택기를 열지 않았습니다. 오디오 장치를 관리하려면 관리자 승인이 필요하며, 파일 &gt; APO 설정에서 언제든 다시 열 수 있습니다.</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="621"/>
+        <location filename="../MainWindow.cpp" line="645"/>
         <source>The Device Selector could not be opened:
 %1</source>
         <translation>Device Selector를 열지 못했습니다.
 %1</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="154"/>
+        <location filename="../MainWindow.cpp" line="155"/>
         <source>Playback devices:</source>
         <translation>재생 장치:</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="165"/>
+        <location filename="../MainWindow.cpp" line="166"/>
         <source>Capture devices:</source>
         <translation>캡처 장치:</translation>
     </message>
@@ -2770,18 +2780,18 @@ Do you want to run the Device Selector application to fix the problem?</source>
         <translation type="vanished">기본값</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="139"/>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="546"/>
+        <location filename="../MainWindow.ui" line="140"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="551"/>
         <source>Graph</source>
         <translation>그래프</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="316"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="321"/>
         <source>Interface</source>
         <translation>인터페이스</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="320"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="325"/>
         <source>Modern cards</source>
         <translation>모던 카드</translation>
     </message>
@@ -2790,102 +2800,102 @@ Do you want to run the Device Selector application to fix the problem?</source>
         <translation type="vanished">레거시 행</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="305"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="310"/>
         <source>Studio Glass</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="306"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="311"/>
         <source>Precision Minimal</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="307"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="312"/>
         <source>Stock Flat</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="308"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="313"/>
         <source>Hardware Rack</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="309"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="314"/>
         <source>Signal Matrix</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="321"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="326"/>
         <source>Modern rows</source>
         <translation>모던 행</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="377"/>
-        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="207"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="382"/>
+        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="208"/>
         <source>Knob gain range</source>
         <translation>노브 게인 범위</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="382"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="387"/>
         <source>±%1 dB</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="387"/>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="489"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="392"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="494"/>
         <source>Custom...</source>
         <translation>사용자 지정...</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="406"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="411"/>
         <source>Native title bar</source>
         <translation>기본 제목 표시줄</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="414"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="419"/>
         <source>Windows file dialog</source>
         <translation>Windows 기본 파일 대화상자</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="490"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="495"/>
         <source>Custom (±%1 dB)...</source>
         <translation>사용자 지정 (±%1 dB)...</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="363"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="368"/>
         <source>Dark theme</source>
         <translation>어두운 테마</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="356"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="361"/>
         <source>Legacy editor</source>
         <translation>레거시 에디터</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="397"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="402"/>
         <source>Fullscreen graph</source>
         <translation>그래프 전체화면</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="208"/>
+        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="209"/>
         <source>Gain knobs will cover ± this many dB:</source>
         <translation>게인 노브가 담당할 ± dB 범위:</translation>
     </message>
     <message>
         <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="100"/>
-        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="257"/>
-        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="284"/>
-        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="311"/>
-        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="335"/>
+        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="266"/>
+        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="293"/>
+        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="320"/>
+        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="344"/>
         <source>Restart required</source>
         <translation>다시 시작 필요</translation>
     </message>
     <message>
         <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="100"/>
-        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="257"/>
-        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="284"/>
-        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="311"/>
-        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="335"/>
+        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="266"/>
+        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="293"/>
+        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="320"/>
+        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="344"/>
         <source>Configuration Editor will be restarted to apply the changed settings. Proceed?</source>
         <translation>변경된 설정을 적용하려면 구성 편집기를 다시 시작해야 합니다. 계속하시겠습니까?</translation>
     </message>
@@ -4216,7 +4226,7 @@ Change the file permissions or copy the files to the config directory.</source>
 <context>
     <name>VSTPluginFilterGUI</name>
     <message>
-        <location filename="../widgets/cards/VSTPluginSession.cpp" line="709"/>
+        <location filename="../widgets/cards/VSTPluginSession.cpp" line="735"/>
         <source>The Editor closed unexpectedly while this plug-in&apos;s panel was open, so the panel was not reopened. Open it again from the card.</source>
         <translation>이 플러그인의 패널을 열어 둔 상태에서 편집기가 비정상적으로 종료되어, 이번에는 패널을 자동으로 열지 않았습니다. 카드에서 다시 열어 주세요.</translation>
     </message>
@@ -4343,7 +4353,7 @@ Change the file permissions or copy the files to the config directory.</source>
         <translation>VST 플러그인 (*.dll *.vst3)</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTPluginSession.cpp" line="718"/>
+        <location filename="../widgets/cards/VSTPluginSession.cpp" line="744"/>
         <source>Plugin crashed when opening panel.</source>
         <translation>패널을 여는 중 플러그인이 충돌했습니다.</translation>
     </message>
@@ -4353,14 +4363,14 @@ Change the file permissions or copy the files to the config directory.</source>
         <translation>패널 닫기</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTPluginSession.cpp" line="528"/>
+        <location filename="../widgets/cards/VSTPluginSession.cpp" line="538"/>
         <source>The library is not readable by the audio service.
 Change the file permissions or copy the file to the VSTPlugins directory.</source>
         <translation>오디오 서비스가 이 라이브러리를 읽을 수 없습니다.
 파일 권한을 바꾸거나 VSTPlugins 디렉터리로 파일을 복사하세요.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTPluginSession.cpp" line="560"/>
+        <location filename="../widgets/cards/VSTPluginSession.cpp" line="570"/>
         <source>The plugin seemingly accesses these files not readable by the audio service:
 %0
 Change the file permissions or copy the files to the config directory.</source>

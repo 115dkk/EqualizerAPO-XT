@@ -1,6 +1,6 @@
 #define MAJOR 2
-#define MINOR 86
-#define REVISION 5
+#define MINOR 89
+#define REVISION 0
 
 // Audit #250 F019: the "MAJOR.MINOR, append REVISION when non-zero" display
 // rule used to be copied into four binaries, and the copies had diverged. This

@@ -92,6 +92,8 @@ public:
 	// the driver keeps its own sample type. Off by default.
 	bool isFloat64Samples() const {return selected.float64Samples;}
 	void setFloat64Samples(bool float64Samples) {selected.float64Samples = float64Samples;}
+	bool isAllowResampling() const {return selected.allowResampling;}
+	void setAllowResampling(bool allowResampling) {selected.allowResampling = allowResampling;}
 
 private:
 	void loadState();

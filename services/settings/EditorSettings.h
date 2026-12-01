@@ -47,6 +47,11 @@ inline constexpr char KnobGainRange[] = "interface/knobGainRange";
 inline constexpr char AnalysisViewMetric[] = "analysis/viewMetric";
 inline constexpr char AnalysisIncludeLatency[] = "analysis/includeLatency";
 inline constexpr char GraphDockPosition[] = "interface/graphDockPosition";
+// How much taller than its contents the analysis dock stands above or below
+// the list: what the user dragged on top of the height the controls need.
+// WindowState stores the dock's whole height, and a whole height keeps a blank
+// band under the controls as soon as a skin or a version makes them shorter.
+inline constexpr char AnalysisDockExtraHeight[] = "analysis/dockExtraHeight";
 inline constexpr char Geometry[] = "geometry";
 inline constexpr char WindowState[] = "windowState";
 inline constexpr char InstantMode[] = "instantMode";
@@ -60,6 +65,25 @@ inline constexpr char AnalysisResolution[] = "analysis/resolution";
 inline constexpr char OpenFiles[] = "openFiles";
 inline constexpr char TabIndex[] = "tabIndex";
 inline constexpr char RecentFiles[] = "recentFiles";
+}
+
+// A dock height the layout before AnalysisDockExtraHeight could reach without
+// the user dragging it: its tallest control column, with the base-delay row
+// that phase and group delay add and never took back.
+inline constexpr int LegacyAnalysisDockCeiling = 360;
+
+// The extra height the analysis dock gets when the window opens. A stored
+// value is the user's. Without one - the first start after an update from a
+// version that stored none - a restored height at or below the ceiling is
+// taken for that layout's own doing and the dock fits its contents; a taller
+// dock was dragged there and keeps its height.
+inline int analysisDockExtraHeight(const QVariant& stored, int restoredHeight, int contentHeight)
+{
+	bool ok = false;
+	const int value = stored.toInt(&ok);
+	if (stored.isValid() && ok)
+		return qMax(0, value);
+	return restoredHeight > LegacyAnalysisDockCeiling ? qMax(0, restoredHeight - contentHeight) : 0;
 }
 
 // How the filter list is presented. Stored as a word, so a mode added later

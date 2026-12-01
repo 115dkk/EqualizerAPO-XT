@@ -49,6 +49,134 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
   made the Send row scroll sideways in Modern rows.
   ([#550](https://github.com/115dkk/EqualizerAPO-XT/pull/550))
 
+## v2.89.0 — 2026-12-01
+
+- **Analysis graph: the readout keeps up with the pointer.** Every pointer
+  move over the graph redrew the whole picture, and Hardware Rack and Studio
+  Glass stroke the response several times for its glow. On a busy response at
+  200% display scale one move took about 150 ms in Hardware Rack, so the
+  cursor line and the reading trailed the pointer. While the pointer is over
+  the graph, the picture under the pointer's marks is now kept and only the
+  marks are redrawn: about 1 ms a move in the same window. The picture is
+  still drawn once when the pointer arrives and once after the response
+  changes. A picture that takes longer than a thirtieth of a second to draw
+  no longer fades in under the pointer; it is lit at once.
+  ([#565](https://github.com/115dkk/EqualizerAPO-XT/pull/565))
+- **Analysis panel: the four fields are slim from the moment the window
+  opens.** Source, Channel, Resolution and Position stood at the general field
+  height (36 px in Hardware Rack) until the skin was switched once, because
+  the slim rules written for them were not applied when the window opened.
+  They are applied from the start now, the Resolution field is as tall as the
+  selectors beside it in every skin, and in Hardware Rack the four fields are
+  22 px, like the caps in the filter list. The readings under them show in
+  their own type from the start as well.
+  ([#565](https://github.com/115dkk/EqualizerAPO-XT/pull/565))
+- **Analysis panel: as tall as its controls.** A blank band could stay under
+  the controls. The panel grew by one row when Phase or Group delay brought
+  the Include base delay option and kept that height afterwards, and its least
+  height was a fixed 268 px whatever the controls needed. The least height is
+  now what the controls need, the control column no longer stretches its frame
+  over empty space, and a height dragged on top of the minimum is kept when
+  the reading or the skin changes, and comes back when Fullscreen graph is
+  switched off. The first time this version opens, a panel no taller than
+  360 px is fitted to its controls once; a taller one keeps its height.
+  ([#565](https://github.com/115dkk/EqualizerAPO-XT/pull/565))
+- **Analysis panel: it stays in the window.** Pressing just under the line
+  between the list and the panel, where the pointer already shows the resize
+  arrows, dragged the panel out into a window of its own. The panel can no
+  longer be moved or torn off by dragging. Position chooses where it sits, and
+  that press now resizes it. A panel that an earlier version stored as a
+  separate window comes back docked.
+  ([#565](https://github.com/115dkk/EqualizerAPO-XT/pull/565))
+- **Settings: Open configuration folder.** The configuration files live
+  outside the program folder, so Open program folder did not lead to them.
+  Both items are translated into Korean, German, French and Chinese; Open
+  program folder was not translated before.
+  ([#565](https://github.com/115dkk/EqualizerAPO-XT/pull/565))
+
+## v2.88.1 — 2026-11-29
+
+- **ASIO: with Allow resampling, an entry goes silent instead of playing at
+  the wrong speed when the device's sample rate changes under it.** Until the
+  application reopened the device, the entry kept converting for the old
+  rate, so a change from 48 kHz to 96 kHz played the application's audio
+  twice as fast and an octave high; an application that ignores reset
+  requests heard it that way until it closed the device. The entry now stays
+  silent in both directions until the application reopens it at the new
+  rate. It also notices a driver that reports the new rate only with its
+  buffers, without a rate notification, and the log names the rate the
+  device reported. ([#558](https://github.com/115dkk/EqualizerAPO-XT/pull/558))
+
+## v2.88.0 — 2026-11-29
+
+- **ASIO: an endpoint's entry starts its sample position from zero each time
+  the application starts the stream.** After the application stopped and
+  started the device again without reopening it, the position carried on
+  from the previous run, where the ASIO specification has it return to zero.
+  An application that lines its timeline up with the position could place
+  the restarted audio late. Driver entries were not affected; they report
+  the driver's own position. Checked with a test endpoint.
+  ([#557](https://github.com/115dkk/EqualizerAPO-XT/pull/557))
+
+- **ASIO: resampling is an on/off option, Allow resampling, in the Device
+  Selector.** The conversion added in v2.87.0 held the device at a rate given
+  in hertz, set from a terminal or the registry only. It now keeps the device
+  at the rate it is already set to (in the driver's control panel, or for an
+  endpoint in Windows' default format) and converts whatever rate the
+  application opens the entry at; the entry no longer changes the device's
+  rate. An ASIO entry's troubleshooting options have an **Allow resampling**
+  check box on its own line below **Use 64-bit float samples**, for a driver's entry and
+  for an endpoint with **Use in ASIO apps** ticked. From a terminal it is
+  `--asio-allow-resampling`, in the registry the entry's `AllowResampling`
+  value; a record from v2.87.0 with a nonzero `DeviceSampleRate` reads as
+  ticked. ([#557](https://github.com/115dkk/EqualizerAPO-XT/pull/557))
+
+## v2.87.0 — 2026-11-29
+
+- **ASIO: an entry can keep the device at one sample rate and convert the
+  application's.** A player that follows each file's rate used to switch the
+  device between 44.1 and 48 kHz, and a configuration built on 48 kHz
+  impulse responses lost its convolution filters whenever a 44.1 kHz file
+  played, because the engine refuses an impulse response at another rate.
+  With the entry's new `DeviceSampleRate` setting the device stays at that
+  rate, the application opens the entry at any rate that relates to it
+  (44.1, 48, 88.2, 96, 176.4, 192 kHz and so on), and the engine always runs
+  at the device's rate. The conversion is flat to 20 kHz and keeps
+  everything above the lower Nyquist frequency at least 150 dB down. It adds
+  2.4 ms in each direction for 44.1 kHz audio on a 48 kHz device, and on
+  input one more application buffer; the entry reports both to the
+  application. When the application uses the held rate, nothing changes.
+  Set it with `DeviceSelector --install-endpoint {guid} --asio-entry
+  --asio-device-rate 48000` or the entry's `DeviceSampleRate` registry
+  value; the Device Selector has no check box for it yet. Checked with the
+  test driver and a test endpoint; not yet run with a real device, DAW or
+  player. Proposed in
+  [#528](https://github.com/115dkk/EqualizerAPO-XT/issues/528).
+  ([#556](https://github.com/115dkk/EqualizerAPO-XT/pull/556))
+
+## v2.86.6 — 2026-11-29
+
+- **Send: a receiving endpoint that resamples now starts, and keeps the
+  latency the Send line asks for.** With **Resample received audio** on and
+  the sender at another sample rate, the receiving endpoint could stay silent
+  long after the sender had started, and once it played it was later than the
+  Send line's `Latency` (by 5 to 10 ms on the timelines measured), so
+  `Compensate` no longer lined the two endpoints up. The receiver emptied its
+  queue whenever the queue was not yet full, which left it waiting for a read
+  that happened to fall within a few microseconds of one of the sender's
+  blocks. It also kept the number of queued frames steady, which depends on
+  when in the sender's period it reads, instead of how far behind the sender
+  it plays. It now starts at its first read and holds the latency itself, to
+  within half a frame on steady timing. One thing to check in an existing
+  setup: resampling needs a `Latency` of at least one block of each endpoint
+  plus 4.4 ms (the filter's delay, and room for the drift correction to
+  settle). A Send line without `Latency` is that 4.4 ms short when both
+  endpoints have the same period; the receiving endpoint then plays that much
+  later, and the log names the value to put on the line. Checked on
+  the receiving code with explicit clock values; not run on two audio devices
+  at different sample rates.
+  ([#555](https://github.com/115dkk/EqualizerAPO-XT/pull/555))
+
 ## v2.86.5 — 2026-11-27
 
 - **Editor: changing a control in zDolbi's panel no longer closes the

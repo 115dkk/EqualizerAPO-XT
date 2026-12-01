@@ -44,7 +44,7 @@ Describe "Invoke-EditorOffscreenTest.ps1 planning" {
     }
 
     It "copies the velopack SONAME for every gate" {
-        foreach ($gate in @("selftest-vst", "skin-gallery", "skin-switch", "analysis-layout", "card-move", "card-selection", "power-toggle", "routing-edit", "close-save", "close-save-sweep", "vst-untouched", "frame-hittest")) {
+        foreach ($gate in @("selftest-vst", "skin-gallery", "skin-switch", "analysis-layout", "analysis-dock", "analysis-pointer", "card-move", "card-selection", "power-toggle", "routing-edit", "close-save", "close-save-sweep", "vst-untouched", "frame-hittest")) {
             (PlanFor $gate).VelopackDllSource |
                 Should -Be "C:\ws\deps\velopack_libc\lib\velopack_libc_win_x64_msvc.dll"
         }
@@ -194,6 +194,14 @@ Describe "Invoke-EditorOffscreenTest.ps1 planning" {
         $plan.PostChecks | Should -Contain "analysis-screenshot"
     }
 
+    It "runs the analysis dock probe on the shipped sample config and the pointer gate into its proof directory" {
+        (PlanFor "analysis-dock").Arguments |
+            Should -Be @("--analysis-dock-test", "C:\ws\Setup\config\config.txt")
+        $pointer = PlanFor "analysis-pointer"
+        $pointer.Arguments | Should -Be @("--analysis-pointer-test", "C:\ws\analysis-pointer")
+        $pointer.LogPath | Should -Be "C:\ws\analysis-pointer\analysis-pointer-test.log"
+    }
+
     It "takes the velopack DLL from -DepsRoot when a worktree has no deps of its own" {
         $plan = & $scriptPath -WorkspaceRoot "C:\wt" -DepsRoot "C:\ws" -Gate selftest-vst -Platform x64 -PlanOnly
         $plan.EditorExe | Should -Be "C:\wt\build-Editor-x64\release\Editor.exe"
@@ -219,7 +227,7 @@ Describe "Invoke-EditorOffscreenTest.ps1 planning" {
     }
 
     It "captures stderr for the GUI-subsystem gates that log through qWarning" {
-        foreach ($gate in @("skin-switch", "analysis-layout", "card-move", "card-selection", "power-toggle", "routing-edit", "close-save", "close-save-sweep", "vst-untouched", "frame-hittest")) {
+        foreach ($gate in @("skin-switch", "analysis-layout", "analysis-dock", "analysis-pointer", "card-move", "card-selection", "power-toggle", "routing-edit", "close-save", "close-save-sweep", "vst-untouched", "frame-hittest")) {
             $plan = PlanFor $gate
             $plan.LogPath | Should -Not -BeNullOrEmpty
             $plan.ExtraEnv["QT_FORCE_STDERR_LOGGING"] | Should -Be "1"
@@ -230,7 +238,7 @@ Describe "Invoke-EditorOffscreenTest.ps1 planning" {
         $plan = PlanFor "frame-hittest"
         $plan.Arguments | Should -Be @("--frame-hittest-test", "C:\ws\Setup\config\config.txt")
         $plan.QtPlatform | Should -Be "windows"
-        foreach ($gate in @("selftest-vst", "skin-gallery", "skin-switch", "analysis-layout", "plugin-load", "card-move", "card-selection", "power-toggle", "routing-edit", "close-save", "close-save-sweep", "vst-untouched")) {
+        foreach ($gate in @("selftest-vst", "skin-gallery", "skin-switch", "analysis-layout", "analysis-dock", "analysis-pointer", "plugin-load", "card-move", "card-selection", "power-toggle", "routing-edit", "close-save", "close-save-sweep", "vst-untouched")) {
             (PlanFor $gate).QtPlatform | Should -Be "offscreen"
         }
     }

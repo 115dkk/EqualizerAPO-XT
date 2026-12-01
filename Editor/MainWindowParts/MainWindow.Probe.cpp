@@ -61,3 +61,23 @@ void MainWindow::Probe::startSkinSwitchStorm()
 {
 	mainWindow.startSkinSwitchStorm();
 }
+
+QByteArray MainWindow::Probe::windowState() const
+{
+	return mainWindow.currentWindowState();
+}
+
+void MainWindow::Probe::restoreWindowState(const QByteArray& state)
+{
+	mainWindow.applyWindowState(state);
+}
+
+void MainWindow::Probe::restoreAnalysisDockHeight(const QVariant& stored)
+{
+	mainWindow.restoreAnalysisDockHeight(stored);
+}
+
+void MainWindow::Probe::rearmAnalysisDockHeightRestore()
+{
+	mainWindow.analysisDockHeightRestored = false;
+}

@@ -99,6 +99,7 @@ with the trade stated beside it.
 | "Resample received audio" | None beyond D: the resampler's 48-frame delay is counted inside D. The smallest D that can be asked for grows by that much. | Device Selector |
 | A linear-phase impulse response | Half its length. A property of the response. | The file the user loads |
 | ASIO wrapper: buffered (default) or "Remove the buffer" | Buffered adds one ASIO buffer and reports it to the application. Removing it adds none; a block that is not ready in time is then played unprocessed. | Device Selector |
+| ASIO entry: "Allow resampling" (off by default) | Only while the application's rate differs from the device's: the conversion filter's delay in each direction (2.41 ms for 44.1 kHz audio on a 48 kHz device), and on input one application buffer and two frames more. Both are reported to the application. At equal rates nothing is converted and nothing is added. | Device Selector |
 
 The ASIO wrapper's default is the one place where the default adds delay: one
 buffer, 1.3 ms at 64 frames and 48 kHz. The wrapper hands each block to a

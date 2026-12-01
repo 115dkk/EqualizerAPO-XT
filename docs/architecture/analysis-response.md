@@ -125,6 +125,38 @@ delay is not a danger state.
 older test — is `zeroY` inside `plotRect` — was always true, because the
 value-to-y mapping clamps.
 
+## Two parts of one picture
+
+A skin's trace is the expensive part of the picture: several of the skins
+stroke it more than once for a glow. Painting the whole picture on every
+pointer move made the cursor readout trail the pointer by a tenth of a second
+and more on a large, busy graph.
+
+`AnalysisGraphState::layer` therefore names the part a call paints. `Resting`
+is everything that is the same wherever the pointer is and whether or not it is
+there. `Pointer` is the rest: the rule, the mark on the response, the readout,
+and anything that only answers the pointer's presence. `All` is both in one
+call, and `Resting` followed by `Pointer` must give the same pixels as `All`.
+
+While the pointer is over the graph, `EqGraphView` keeps the resting part as an
+image and paints the pointer part over it on each move. It makes the image in
+its pointer handlers, not in the paint event, so an analysis result arriving
+with no pointer over the graph still costs one drawing. The image is drawn
+through `QWidget::render` of the parent, restricted to the graph: that gives it
+the ground the window has under the graph and the painter a direct paint has
+(the widget's font above all), which is what makes it equal to the direct
+picture. It lies on whole device pixels with the painter's own transform, so a
+fractional display scale changes nothing.
+
+A pointer call receives no trace (`curves` is empty); the response's height
+under the cursor is `curveYAtCursor`. The hover fade redraws the resting part
+on every step, so a picture that takes more than a frame to draw lands on the
+fade's end value in one drawing.
+
+`Editor --analysis-pointer-test` compares the layered picture with the one-pass
+picture byte for byte in every skin, at 1x, 1.5x and 2x, and counts the resting
+drawings across 200 pointer moves.
+
 ## The frequency axis
 
 20 Hz to 20 kHz, capped at Nyquist. Above Nyquist there is no response, and the

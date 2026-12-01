@@ -95,6 +95,7 @@
      <addaction name="separator"/>
     </widget>
     <addaction name="actionApoSettings"/>
+    <addaction name="actionOpenConfigFolder"/>
     <addaction name="actionOpenProgramFolder"/>
     <addaction name="separator"/>
     <addaction name="menuLanguage"/>
@@ -544,6 +545,14 @@
    </property>
    <property name="toolTip">
     <string>Run the Device Selector to install or remove Equalizer APO on audio devices</string>
+   </property>
+  </action>
+  <action name="actionOpenConfigFolder">
+   <property name="text">
+    <string>Open configuration folder</string>
+   </property>
+   <property name="toolTip">
+    <string>Show the folder the configuration files are read from</string>
    </property>
   </action>
   <action name="actionOpenProgramFolder">
