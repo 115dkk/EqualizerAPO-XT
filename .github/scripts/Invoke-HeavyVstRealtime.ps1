@@ -30,7 +30,11 @@
     and -UpmixerSource (the ZDOLBI_BINARY secret). A secret's value is an
     http(s) address or base64 text; its bytes may be a zip, an installer or
     the binary itself (Install-SecretPlugin). A variant whose plug-in has no
-    secret in this run is skipped. The binaural response is a synthetic one
+    secret in this run is skipped. The reverb's default room is small, so
+    each generic room category (church, stadium, concert hall) adds two more
+    variants with a large room picked from the installed library: the
+    upmixer chain with the reverb in that room, and that reverb alone.
+    The binaural response is a synthetic one
     of the same size as the maintainer's (22 channels, 2 s): theirs is a
     personal file, and so is the upmixer's saved state (it runs with its
     defaults here).
@@ -425,6 +429,60 @@ if ($reverbLine) { $variants += [pscustomobject]@{ Name = "base+reverb"; Text = 
 if ($upmixChain) { $variants += [pscustomobject]@{ Name = "upmixer"; Text = $upmixChain } }
 if ($upmixChain -and $reverbLine) { $variants += [pscustomobject]@{ Name = "upmixer+reverb"; Text = "$upmixChain`r`n$reverbLine" } }
 if ($reverbLine) { $variants += [pscustomobject]@{ Name = "reverb"; Text = "Preamp: -20 dB`r`n$reverbLine" } }
+
+# Rooms. The reverb's default room is a small one, and a large room means a
+# much longer response. Its state, as XT stores it, is: int32 4, float wet in
+# percent, the IR library root and the selected room's path inside it (both
+# NUL-terminated UTF-8), then 82 constant bytes (decay, flags and JUCE's
+# private block, no path). The room is picked from the installed library: for
+# each generic category, the true-stereo position with the farthest
+# microphone. Tables and logs name the category only.
+$roomTail = [Convert]::FromHexString("0000000000000000000000000000000001000000c84200000000000000004a554345507269766174654461746100010142797061737300010103001d000000000000004a5543455072697661746544617461")
+function New-ReverbState([string] $libraryRoot, [string] $room, [single] $wetPercent) {
+    $memory = New-Object System.IO.MemoryStream
+    $writer = New-Object System.IO.BinaryWriter($memory)
+    $writer.Write([int32]4)
+    $writer.Write($wetPercent)
+    $writer.Write([System.Text.Encoding]::UTF8.GetBytes($libraryRoot)); $writer.Write([byte]0)
+    $writer.Write([System.Text.Encoding]::UTF8.GetBytes($room)); $writer.Write([byte]0)
+    $writer.Write($roomTail)
+    $writer.Flush()
+    return [Convert]::ToBase64String($memory.ToArray())
+}
+$roomCategories = [ordered]@{ "church" = "church"; "stadium" = "stadium"; "concert hall" = "concert halls" }
+$summary.rooms = @()
+if ($reverbBundle) {
+    $libraryRoot = Join-Path $reverbBundle "Contents\Resources\Factory IRs"
+    $rooms = @()
+    foreach ($bulk in Get-ChildItem -LiteralPath $libraryRoot -Filter "*.irbulk" -File -ErrorAction SilentlyContinue) {
+        $stream = [System.IO.File]::OpenRead($bulk.FullName)
+        try {
+            # [long] on both sides: a library file is larger than Int32 allows.
+            $head = New-Object byte[] ([int][Math]::Min([long]4MB, [long]$bulk.Length))
+            [void]$stream.Read($head, 0, $head.Length)
+        } finally { $stream.Dispose() }
+        $text = [System.Text.Encoding]::Latin1.GetString($head)
+        $rooms += @([regex]::Matches($text, 'ir_ae/[\x20-\x7e]{3,160}?info\.iri2') | ForEach-Object Value)
+    }
+    $rooms = @($rooms | Sort-Object -Unique)
+    Write-Host "reverb library: $($rooms.Count) rooms"
+    foreach ($label in $roomCategories.Keys) {
+        $category = $roomCategories[$label]
+        $room = $rooms | Where-Object { $_ -like "*/$category/*" -and $_ -like "* s-s/info.iri2" } |
+            Sort-Object @{ Expression = { if ($_ -match '/([0-9.]+)m[^/]*/info\.iri2$') { [double]$Matches[1] } else { 0.0 } }; Descending = $true }, @{ Expression = { $_ } } |
+            Select-Object -First 1
+        if (-not $room) { Write-Host "no true-stereo $label room in the library"; continue }
+        $distance = if ($room -match '/([0-9.]+)m[^/]*/info\.iri2$') { "$($Matches[1]) m" } else { "?" }
+        $summary.rooms += [pscustomobject]@{ label = $label; microphone = $distance }
+        Write-Host "room for '$label': the farthest true-stereo position, microphone at $distance"
+        $roomLine = "VSTPlugin: Library `"$reverbLibrary`" Input Stereo Output Stereo InputChannels L,R OutputChannels L,R ChunkData `"$(New-ReverbState $libraryRoot $room 50)`""
+        $front = if ($upmixChain) { "upmixer" } else { "base" }
+        $frontChain = if ($upmixChain) { $upmixChain } else { $chain }
+        $slug = $label -replace ' ', '-'
+        $variants += [pscustomobject]@{ Name = "$front+reverb-$slug"; Text = "$frontChain`r`n$roomLine" }
+        $variants += [pscustomobject]@{ Name = "reverb-$slug"; Text = "Preamp: -20 dB`r`n$roomLine" }
+    }
+}
 
 function Publish-Diagnostics {
     $names = @()
