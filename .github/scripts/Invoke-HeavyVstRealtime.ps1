@@ -34,6 +34,16 @@
     each generic room category (church, stadium, concert hall) adds two more
     variants with a large room picked from the installed library: the
     upmixer chain with the reverb in that room, and that reverb alone.
+    Each room then adds the same two variants with XT in the reverb's place
+    (xt-room-*). The plug-in is a linear true-stereo convolution, so an
+    impulse on L and one on R rendered through it at Wet 100% give its four
+    paths, and Wet 50% is 0.5 dry plus 0.5 of that response: one
+    MultiConvolution and a Copy. The run checks the substitution: the plug-in
+    at Wet 50% and those lines, each behind the base chain, render the same
+    noise (independent on L and R, longer than the response), and the step
+    summary prints the difference; the real-time rows of a room must also
+    carry the tone at the same gain. The rendered response is the library's
+    audio, so it stays in the stage folder, out of the log and the upload.
     The binaural response is a synthetic one
     of the same size as the maintainer's (22 channels, 2 s): theirs is a
     personal file, and so is the upmixer's saved state (it runs with its
@@ -275,6 +285,9 @@ with open(path, "wb") as out:
 & python $generator $brirPath $rate
 if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $brirPath)) { throw "could not write the synthetic response" }
 Write-Host ("{0}: {1:N1} MB" -f $brirName, ((Get-Item -LiteralPath $brirPath).Length / 1MB))
+# Every response file a variant names; the offline config folder gets copies.
+$responseFiles = @($brirPath)
+$bench = Join-Path $current "Benchmark.exe"
 
 # The maintainer's chain with its personal parts replaced (see .DESCRIPTION).
 $ears = "VFL=0 EFL=1 VFC=2 EFC=3 VFR=4 EFR=5 VSL=6 ESL=7 VSR=8 ESR=9 VBL=10 EBL=11 VBR=12 EBR=13 VTFL=14 ETFL=15 VTFR=16 ETFR=17 VTBL=18 ETBL=19 VTBR=20 ETBR=21"
@@ -449,8 +462,171 @@ function New-ReverbState([string] $libraryRoot, [string] $room, [single] $wetPer
     $writer.Flush()
     return [Convert]::ToBase64String($memory.ToArray())
 }
+
+# XT in the reverb's place (see .DESCRIPTION). On the maintainer's PC, behind
+# the base chain and on noise longer than the church response, the plug-in's
+# Wet 50% and these lines differed by -111 dB RMS (what is left is the tail
+# under -120 dB that the response drops), and by -5 dB with the two cross
+# paths swapped. Everything here works in $bakeRoot, inside the stage folder:
+# the impulse renders and the response are the library's audio, and
+# Benchmark's logs name the plug-in.
+$bakeRoot = Join-Path $StageRoot "bake"
+$bakeSeconds = 24
+$roomHelper = Join-Path ([System.IO.Path]::GetTempPath()) "heavy_vst_room.py"
+@'
+import array, json, math, random, struct, sys
+
+# 32-bit float WAV, WAVE_FORMAT_EXTENSIBLE with the IEEE float subformat.
+SUBFORMAT = struct.pack("<IHH", 3, 0, 0x10) + bytes([0x80, 0x00, 0x00, 0xAA, 0x00, 0x38, 0x9B, 0x71])
+
+def write_wav(path, rate, tracks):
+    channels, frames = len(tracks), len(tracks[0])
+    data = array.array("f", bytes(4 * frames * channels))
+    for c, track in enumerate(tracks):
+        data[c::channels] = array.array("f", track)
+    fmt = struct.pack("<HHIIHHHHI", 0xFFFE, channels, rate, rate * 4 * channels, 4 * channels, 32, 22, 32, 0) + SUBFORMAT
+    payload = data.tobytes()
+    with open(path, "wb") as out:
+        out.write(b"RIFF" + struct.pack("<I", 4 + 8 + len(fmt) + 8 + len(payload)) + b"WAVE")
+        out.write(b"fmt " + struct.pack("<I", len(fmt)) + fmt)
+        out.write(b"data" + struct.pack("<I", len(payload)) + payload)
+
+def read_wav(path):
+    raw = open(path, "rb").read()
+    pos, channels, rate, payload = 12, None, None, None
+    while pos + 8 <= len(raw):
+        tag, size = raw[pos:pos + 4], struct.unpack("<I", raw[pos + 4:pos + 8])[0]
+        if tag == b"fmt ":
+            code, channels, rate = struct.unpack("<HHI", raw[pos + 8:pos + 16])
+            bits = struct.unpack("<H", raw[pos + 22:pos + 24])[0]
+            if bits != 32 or code not in (3, 0xFFFE):
+                sys.exit(f"{path}: not 32-bit float")
+        elif tag == b"data":
+            payload = raw[pos + 8:pos + 8 + size]
+        pos += 8 + size + (size & 1)
+    data = array.array("f")
+    data.frombytes(payload[:len(payload) // 4 * 4])
+    return rate, [data[c::channels] for c in range(channels)]
+
+def last_above(track, limit):
+    for i in range(len(track) - 1, -1, -1):
+        if abs(track[i]) > limit:
+            return i + 1
+    return 0
+
+command = sys.argv[1]
+if command == "impulse":
+    path, rate, seconds, side = sys.argv[2], int(sys.argv[3]), float(sys.argv[4]), int(sys.argv[5])
+    tracks = [array.array("f", bytes(4 * int(rate * seconds))) for _ in range(2)]
+    tracks[side][0] = 1.0
+    write_wav(path, rate, tracks)
+elif command == "noise":
+    path, rate, seconds = sys.argv[2], int(sys.argv[3]), float(sys.argv[4])
+    random.seed(7351)
+    frames = int(rate * seconds)
+    write_wav(path, rate, [[(random.random() * 2.0 - 1.0) * 0.1 for _ in range(frames)] for _ in range(2)])
+elif command == "pack":
+    # from_left renders an impulse on L (L->L, L->R), from_right one on R.
+    out, from_left, from_right = sys.argv[2], sys.argv[3], sys.argv[4]
+    rate, (ll, lr) = read_wav(from_left)
+    _, (rl, rr) = read_wav(from_right)
+    tracks = [ll, rl, lr, rr]
+    peak = max(max(abs(v) for v in t) for t in tracks)
+    # Keep everything down to -120 dB of the peak.
+    end = max(last_above(t, peak * 1e-6) for t in tracks)
+    write_wav(out, rate, [t[:end] for t in tracks])
+    # A response that reaches the last second of the render was cut short.
+    print(json.dumps({"seconds": round(end / rate, 3), "renderSeconds": round(len(ll) / rate, 3),
+                      "tailCut": end > len(ll) - rate}))
+elif command == "null":
+    # The difference of two renders of the same input, at lag 0.
+    _, a = read_wav(sys.argv[2])
+    _, b = read_wav(sys.argv[3])
+    signal = residual = peak = residual_peak = 0.0
+    for x, y in zip(a, b):
+        for u, v in zip(x, y):
+            d = u - v
+            signal += u * u
+            residual += d * d
+            peak = max(peak, abs(u))
+            residual_peak = max(residual_peak, abs(d))
+    def db(ratio):
+        return round(10 * math.log10(ratio), 1) if ratio > 0 else -999.0
+    print(json.dumps({"residualRmsDb": db(residual / signal) if signal else None,
+                      "residualPeakDb": db(residual_peak ** 2 / peak ** 2) if peak else None}))
+else:
+    sys.exit(f"unknown command {command}")
+'@ | Set-Content -LiteralPath $roomHelper -Encoding ascii
+
+function Invoke-RoomHelper([string[]] $arguments) {
+    $output = & python $roomHelper @arguments
+    if ($LASTEXITCODE -ne 0) { throw "heavy_vst_room.py $($arguments[0]) exited with $LASTEXITCODE" }
+    $line = @($output | Where-Object { "$_".Trim().StartsWith("{") }) | Select-Object -Last 1
+    if ($line) { return $line | ConvertFrom-Json }
+    return $null
+}
+
+# One offline render of a file through a config. Benchmark's output names the
+# plug-in, so it stays beside the render.
+function Invoke-OfflineRender([string] $directory, [string] $text, [string] $source, [string] $target) {
+    Set-Config (Join-Path $directory "config.txt") "$text`r`n"
+    $log = [System.IO.Path]::ChangeExtension($target, ".log")
+    $arguments = @("--config-path", "`"$directory`"", "-i", "`"$source`"", "-o", "`"$target`"", "--format", "float32",
+        "--batchsize", "$([int]($rate / 100))", "--nopause")
+    $process = Start-Process -FilePath $bench -ArgumentList $arguments -WorkingDirectory $current -NoNewWindow -PassThru -Wait `
+        -RedirectStandardOutput $log -RedirectStandardError "$log.err"
+    if ($process.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $target)) {
+        throw "Benchmark exited with $($process.ExitCode) rendering $(Split-Path -Leaf $target)"
+    }
+}
+
+function Get-XtRoomLines([string] $file) {
+    return @(
+        "NewChannel: WLL WRL WLR WRR",
+        "Copy: WLL=L WRL=R WLR=L WRR=R",
+        "MultiConvolution: WLL=0 WRL=1 WLR=2 WRR=3 $file",
+        "Copy: L=0.5*L+0.5*WLL+0.5*WRL R=0.5*R+0.5*WLR+0.5*WRR"
+    ) -join "`r`n"
+}
+
+# Renders a room's four paths, writes the response into the config folder,
+# and measures the difference between the plug-in's $wetLine (Wet 50%) and the
+# XT lines, both behind the base chain.
+function New-XtRoom([string] $slug, [string] $libraryRoot, [string] $room, [string] $wetLine) {
+    $work = Join-Path $bakeRoot $slug
+    if (Test-Path -LiteralPath $work) { Remove-Item -LiteralPath $work -Recurse -Force }
+    New-Item -ItemType Directory -Force -Path $work | Out-Null
+    $fullWet = "VSTPlugin: Library `"$reverbLibrary`" Input Stereo Output Stereo InputChannels L,R OutputChannels L,R ChunkData `"$(New-ReverbState $libraryRoot $room 100)`""
+    foreach ($side in 0, 1) {
+        $impulse = Join-Path $work "impulse-$side.wav"
+        [void](Invoke-RoomHelper @("impulse", $impulse, "$rate", "$bakeSeconds", "$side"))
+        Invoke-OfflineRender $work $fullWet $impulse (Join-Path $work "from-$side.wav")
+    }
+    $name = "xt-room-$slug.wav"
+    $response = Join-Path $work $name
+    $packed = Invoke-RoomHelper @("pack", $response, (Join-Path $work "from-0.wav"), (Join-Path $work "from-1.wav"))
+    Copy-Item -LiteralPath $brirPath -Destination (Join-Path $work $brirName) -Force
+    $lines = Get-XtRoomLines $name
+    $noise = Join-Path $work "noise.wav"
+    [void](Invoke-RoomHelper @("noise", $noise, "$rate", "$([math]::Ceiling([double]$packed.seconds) + 4)"))
+    Invoke-OfflineRender $work "$chain`r`n$wetLine" $noise (Join-Path $work "null-plugin.wav")
+    Invoke-OfflineRender $work "$chain`r`n$lines" $noise (Join-Path $work "null-xt.wav")
+    $difference = Invoke-RoomHelper @("null", (Join-Path $work "null-plugin.wav"), (Join-Path $work "null-xt.wav"))
+    $installed = Join-Path $configDir $name
+    Copy-Item -LiteralPath $response -Destination $installed -Force
+    return [pscustomobject]@{
+        File = $installed
+        Lines = $lines
+        Seconds = [double]$packed.seconds
+        TailCut = [bool]$packed.tailCut
+        ResidualRmsDb = $difference.residualRmsDb
+        ResidualPeakDb = $difference.residualPeakDb
+    }
+}
+
 $roomCategories = [ordered]@{ "church" = "church"; "stadium" = "stadium"; "concert hall" = "concert halls" }
 $summary.rooms = @()
+$summary.xtRooms = @()
 if ($reverbBundle) {
     $libraryRoot = Join-Path $reverbBundle "Contents\Resources\Factory IRs"
     $rooms = @()
@@ -481,6 +657,29 @@ if ($reverbBundle) {
         $slug = $label -replace ' ', '-'
         $variants += [pscustomobject]@{ Name = "$front+reverb-$slug"; Text = "$frontChain`r`n$roomLine" }
         $variants += [pscustomobject]@{ Name = "reverb-$slug"; Text = "Preamp: -20 dB`r`n$roomLine" }
+        try {
+            $xt = New-XtRoom $slug $libraryRoot $room $roomLine
+        } catch {
+            $summary.notes += "XT could not stand in for the $label room: $($_.Exception.Message)"
+            Write-Host "::warning title=heavy-vst::XT could not stand in for the $label room: $($_.Exception.Message)"
+            continue
+        }
+        $reproduces = $null -ne $xt.ResidualRmsDb -and [double]$xt.ResidualRmsDb -le -80
+        $summary.xtRooms += [pscustomobject][ordered]@{
+            label = $label; responseSeconds = $xt.Seconds; tailCut = $xt.TailCut
+            residualRmsDb = $xt.ResidualRmsDb; residualPeakDb = $xt.ResidualPeakDb; reproduces = $reproduces
+        }
+        Write-Host ("XT for '{0}': response {1} s{2}; against the plug-in at Wet 50% the difference is {3} dB RMS, {4} dB at its peak" -f `
+            $label, $xt.Seconds, $(if ($xt.TailCut) { " (cut at the end of the $bakeSeconds s render)" } else { "" }), $xt.ResidualRmsDb, $xt.ResidualPeakDb)
+        if ($xt.TailCut) { $summary.notes += "the $label response reaches the end of its $bakeSeconds s render, so XT runs a shorter response than the plug-in" }
+        if (-not $reproduces) {
+            $summary.notes += "XT does not reproduce the plug-in in the $label room (difference $($xt.ResidualRmsDb) dB RMS); its rows are left out"
+            Write-Host "::warning title=heavy-vst::XT does not reproduce the plug-in in the $label room; its rows are left out"
+            continue
+        }
+        $responseFiles += $xt.File
+        $variants += [pscustomobject]@{ Name = "$front+xt-room-$slug"; Text = "$frontChain`r`n$($xt.Lines)" }
+        $variants += [pscustomobject]@{ Name = "xt-room-$slug"; Text = "Preamp: -20 dB`r`n$($xt.Lines)" }
     }
 }
 
@@ -558,11 +757,25 @@ Set-Config $configFile "Preamp: -20 dB`r`n"
 Start-Sleep -Seconds 3
 if (Test-Path -LiteralPath $apoLog) { Copy-Item -LiteralPath $apoLog -Destination (Join-Path $rawDirectory "audiodg-EqualizerAPO.log") -Force }
 
+# A convolution that did not load costs nothing, so an XT row stands for its
+# plug-in row only when both carried the tone at the same gain.
+foreach ($xtRow in @($summary.realtime | Where-Object { $_.variant -like "*xt-room-*" })) {
+    $pluginRow = @($summary.realtime | Where-Object { $_.variant -eq ($xtRow.variant -replace 'xt-room-', 'reverb-') }) | Select-Object -First 1
+    if (-not $pluginRow -or $null -eq $pluginRow.gainDb -or $null -eq $xtRow.gainDb) {
+        $summary.notes += "$($xtRow.variant): no gain to compare with its plug-in row"
+        continue
+    }
+    $gap = [math]::Round([math]::Abs([double]$xtRow.gainDb - [double]$pluginRow.gainDb), 2)
+    if ($gap -gt 1.0) {
+        $summary.notes += "$($xtRow.variant) carried the tone $gap dB away from $($pluginRow.variant): one of them did not process as rendered offline"
+        Write-Host "::warning title=heavy-vst::$($xtRow.variant) carried the tone $gap dB away from $($pluginRow.variant)"
+    }
+}
+
 # ---------------------------------------------------------------------------
 $offlineConfig = Join-Path $StageRoot "offline-config"
 New-Item -ItemType Directory -Force -Path $offlineConfig | Out-Null
-Copy-Item -LiteralPath $brirPath -Destination (Join-Path $offlineConfig $brirName) -Force
-$bench = Join-Path $current "Benchmark.exe"
+foreach ($file in $responseFiles) { Copy-Item -LiteralPath $file -Destination (Join-Path $offlineConfig (Split-Path -Leaf $file)) -Force }
 foreach ($variant in $variants) {
     foreach ($fanout in @("adaptive", "off")) {
         Write-Phase "offline: $($variant.Name), convolution workers $fanout"
@@ -618,6 +831,17 @@ if ($env:GITHUB_STEP_SUMMARY) {
         "| Variant | Workers | Median (ms) | p99 (ms) | Max (ms) | Blocks over 10 ms | Process CPU (s) |",
         "|---|---|---|---|---|---|---|")
     foreach ($r in $summary.offline) { $md += "| $($r.variant) | $($r.workers) | $($r.medianMs) | $($r.p99Ms) | $($r.maxMs) | $($r.over10ms) | $($r.processCpuSeconds) |" }
+    if (@($summary.xtRooms).Count) {
+        $md += @("", "### XT in the reverb's place", "",
+            "The xt-room rows run each room's four paths, rendered once through the plug-in at Wet 100%, as 0.5 dry + 0.5 response (Wet 50%). The difference is the plug-in at Wet 50% against those lines, both behind the base chain, on noise independent on L and R and longer than the response.", "",
+            "| Room | Response (s) | Tail cut | Difference, RMS (dB) | Difference, peak (dB) | Rows run |",
+            "|---|---|---|---|---|---|")
+        foreach ($r in $summary.xtRooms) { $md += "| $($r.label) | $($r.responseSeconds) | $($r.tailCut) | $($r.residualRmsDb) | $($r.residualPeakDb) | $($r.reproduces) |" }
+    }
+    if (@($summary.notes).Count) {
+        $md += @("", "### Notes", "")
+        foreach ($note in $summary.notes) { $md += "- $note" }
+    }
     $md -join "`n" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
 }
 exit 0
