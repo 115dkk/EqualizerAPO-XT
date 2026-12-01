@@ -6,7 +6,8 @@
 
 /*
 	The probes armed over the live MainWindow: --analysis-layout-test,
-	--vst-panel-feed-test, --skin-metrics-probe and --window-shot.
+	--vst-panel-feed-test, --skin-metrics-probe, --window-shot and
+	--analysis-dock-test.
 */
 
 #include "SkinGallery.h"
@@ -74,6 +75,7 @@
 #include "Editor/widgets/AudioKnob.h"
 #include "Editor/widgets/EditableValue.h"
 #include "Editor/widgets/FilterCardRow.h"
+#include "Editor/widgets/SegmentedControl.h"
 #include "Editor/widgets/cards/ReferenceCardView.h"
 #include "Editor/widgets/cards/VSTCardEditor.h"
 #include "Editor/widgets/cards/VSTPluginSession.h"
@@ -794,6 +796,396 @@ bool SkinGallery::armWindowShotProbe(MainWindow& window, const QStringList& argu
 			original->trigger();
 		settleFor(300);
 		QCoreApplication::exit(saved == skins.size() * modes.size() ? 0 : 1);
+	});
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// --analysis-dock-test (gate): the analysis dock on the live MainWindow, in
+// every skin and both finishes.
+//   - The dock is a panel of the window. It has no dock features; a drag on
+//     its title leaves it docked where it was; a drag on the separator
+//     resizes it, and so does a press on the title's top row, which lies in
+//     the reach Qt gives a 1 px separator and shows the resize arrows.
+//   - The form's fields are one height (the list's cap height where the skin
+//     promises one) from the first paint on: the skin the window started in
+//     measures the same before and after the walk through the others.
+//   - The control column is as tall as its rows, and a dock at its minimum
+//     has no band under the column.
+//   - The dock keeps the height dragged on top of its minimum when the
+//     base-delay row comes and goes, and across a skin switch.
+//   - A window state saved with the dock floating, as earlier versions could
+//     save it, brings the dock back docked in its area.
+//   - The fullscreen graph fills the window and gives the dock its height
+//     back, with a change of reading in between.
+//   - On opening, the dock gets its floor plus the stored extra height; with
+//     nothing stored, a height the old layout could reach fits the contents
+//     and a taller one stays. The window's own show runs that step.
+// ---------------------------------------------------------------------------
+
+bool SkinGallery::armAnalysisDockProbe(MainWindow& window)
+{
+	QDockWidget* dock = window.findChild<QDockWidget*>(QStringLiteral("analysisDockWidget"));
+	QAction* darkAction = findDarkThemeAction(window);
+	if (dock == nullptr || darkAction == nullptr)
+	{
+		fprintf(stderr, "Analysis dock test: analysis dock or dark theme action is missing\n");
+		return false;
+	}
+
+	// The probe walks the skin menu; none of it is the user's choice.
+	window.probe().suppressPreferenceWrites();
+	window.showNormal();
+	window.resize(1100, 760);
+	dock->show();
+	QTimer::singleShot(750, &window, [&window, dock, darkAction]() {
+		int failures = 0;
+		const auto check = [&failures](bool ok, const QString& what) {
+			if (ok)
+				return;
+			failures++;
+			fprintf(stderr, "  FAIL %s\n", qPrintable(what));
+		};
+
+		QMetaObject::invokeMethod(&window, "on_graphPositionComboBox_currentIndexChanged",
+			Qt::DirectConnection, Q_ARG(int, 1));
+		settleFor(300);
+		QWidget* controls = window.findChild<QWidget*>(QStringLiteral("analysisControlBar"));
+		QWidget* graph = window.findChild<QWidget*>(QStringLiteral("ModernAnalysisGraph"));
+		SegmentedControl* metric = window.findChild<SegmentedControl*>(QStringLiteral("analysisMetricSegment"));
+		QBoxLayout* layout = window.findChild<QBoxLayout*>(QStringLiteral("analysisDockLayout"));
+		if (controls == nullptr || graph == nullptr || metric == nullptr || layout == nullptr)
+		{
+			fprintf(stderr, "Analysis dock test: control bar, graph, metric switch or dock layout is missing\n");
+			QCoreApplication::exit(1);
+			return;
+		}
+		// The metric choice is a stored preference; the test reads magnitude
+		// and puts the user's choice back before it leaves.
+		const int originalMetric = metric->currentIndex();
+		metric->setCurrentIndex(0);
+		const QString startSkin = SkinManager::instance()->currentSkinId();
+		const bool startDark = SkinManager::instance()->isDark();
+		fprintf(stderr, "Analysis dock test: platform=%s window=%dx%d start skin=%s dark=%d\n",
+			qPrintable(QGuiApplication::platformName()), window.width(), window.height(),
+			qPrintable(startSkin), startDark ? 1 : 0);
+
+		const auto park = [&window, dock]() {
+			window.resizeDocks({ dock }, { 1 }, Qt::Vertical);
+			settleFor(200);
+		};
+
+		struct Measure
+		{
+			int field = -1;
+			int column = -1;
+			int dockHeight = -1;
+		};
+		// The dock is parked before this is called.
+		const auto measure = [&](const QString& label) {
+			Measure result;
+			const QList<QComboBox*> combos = controls->findChildren<QComboBox*>(QStringLiteral("AnalysisFormCombo"));
+			const QAbstractSpinBox* spin = controls->findChild<QAbstractSpinBox*>(QStringLiteral("AnalysisFormSpin"));
+			const int labels = int(controls->findChildren<QLabel*>(QStringLiteral("AnalysisFormLabel")).size());
+			if (combos.size() != 3 || spin == nullptr)
+			{
+				check(false, QStringLiteral("%1: the form has %2 selectors and %3 resolution field (3 and 1 expected)")
+					.arg(label).arg(combos.size()).arg(spin != nullptr ? 1 : 0));
+				return result;
+			}
+			result.field = combos.first()->height();
+			result.column = controls->height();
+			result.dockHeight = dock->height();
+			bool level = spin->height() == result.field;
+			for (const QComboBox* combo : combos)
+				level = level && combo->height() == result.field;
+			const int capHeight = SkinManager::instance()->controlContract().listCapHeight;
+			const int gap = dock->widget()->height() - (controls->y() + controls->height());
+			const int margin = layout->contentsMargins().bottom();
+			// The column's rows from the top, for the log: a height that
+			// differs between two measurements of one skin names its row.
+			QStringList rows;
+			int rowTop = -1;
+			QList<QWidget*> parts = controls->findChildren<QWidget*>(QString(), Qt::FindDirectChildrenOnly);
+			std::sort(parts.begin(), parts.end(), [](const QWidget* a, const QWidget* b) { return a->y() < b->y(); });
+			for (const QWidget* part : std::as_const(parts))
+			{
+				if (!part->isVisibleTo(controls) || part->y() == rowTop)
+					continue;
+				rowTop = part->y();
+				rows.append(QString::number(part->height()));
+			}
+			fprintf(stderr, "  %s: fields %d (resolution %d, cap promise %d), column %d (hint %d, rows %s), "
+				"dock %d (minimum %d), under the column %d (margin %d)\n",
+				qPrintable(label), result.field, spin->height(), capHeight, result.column,
+				controls->sizeHint().height(), qPrintable(rows.join(QLatin1Char(' '))),
+				result.dockHeight, dock->minimumHeight(), gap, margin);
+			check(labels == 4, QStringLiteral("%1: %2 of the four field labels carry the form's name").arg(label).arg(labels));
+			check(level, QStringLiteral("%1: the selectors and the resolution field are not one height").arg(label));
+			check(capHeight == 0 || result.field == capHeight,
+				QStringLiteral("%1: fields are %2 px, the skin's list caps are %3 px").arg(label).arg(result.field).arg(capHeight));
+			check(result.column == controls->sizeHint().height(),
+				QStringLiteral("%1: the column is not as tall as its rows").arg(label));
+			check(result.dockHeight == dock->minimumHeight(),
+				QStringLiteral("%1: the parked dock is not at its minimum").arg(label));
+			// The graph's own least height may hold the dock open above a
+			// shorter column; otherwise only the layout's margin lies below.
+			check(gap == margin || graph->height() <= graph->minimumHeight(),
+				QStringLiteral("%1: %2 px lie under the column where the margin is %3").arg(label).arg(gap).arg(margin));
+			return result;
+		};
+
+		// The base-delay row comes with phase and goes with magnitude; the
+		// dock's height on top of its minimum stays what it was.
+		const auto metricRoundTrip = [&](const QString& label) {
+			const int height = dock->height();
+			const int extra = height - dock->minimumHeight();
+			metric->setCurrentIndex(1);
+			settleFor(250);
+			const int withRow = dock->height();
+			check(dock->minimumHeight() > height - extra,
+				QStringLiteral("%1: the base-delay row did not raise the dock's minimum").arg(label));
+			check(withRow == dock->minimumHeight() + extra,
+				QStringLiteral("%1: with the row the dock is %2, minimum %3 + %4 expected")
+					.arg(label).arg(withRow).arg(dock->minimumHeight()).arg(extra));
+			metric->setCurrentIndex(0);
+			settleFor(250);
+			check(dock->height() == height,
+				QStringLiteral("%1: the dock was %2 before the row and is %3 after it left").arg(label).arg(height).arg(dock->height()));
+			fprintf(stderr, "  %s: dock %d, %d with the base-delay row, %d after it\n",
+				qPrintable(label), height, withRow, dock->height());
+		};
+
+		const auto sendMouse = [](QWidget* target, QEvent::Type type, const QPoint& local,
+			Qt::MouseButton button, Qt::MouseButtons buttons) {
+			QMouseEvent event(type, QPointF(local), QPointF(target->mapToGlobal(local)), button, buttons, Qt::NoModifier);
+			QApplication::sendEvent(target, &event);
+		};
+		// Drags the pointer straight up from a pressed place. The press goes
+		// to pressTarget, the rest to the window, which holds the pointer once
+		// the separator took the press.
+		const auto dragUp = [&](QWidget* pressTarget, const QPoint& pressLocal, int distance) {
+			const QPoint start = pressTarget == &window ? pressLocal : pressTarget->mapTo(&window, pressLocal);
+			sendMouse(pressTarget, QEvent::MouseButtonPress, pressLocal, Qt::LeftButton, Qt::LeftButton);
+			for (int step = 1; step <= 8; step++)
+			{
+				sendMouse(&window, QEvent::MouseMove, start - QPoint(0, distance * step / 8), Qt::NoButton, Qt::LeftButton);
+				settleFor(30);
+			}
+			sendMouse(&window, QEvent::MouseButtonRelease, start - QPoint(0, distance), Qt::LeftButton, Qt::NoButton);
+			settleFor(200);
+		};
+
+		park();
+		check(dock->features() == QDockWidget::NoDockWidgetFeatures,
+			QStringLiteral("the dock can still be moved, floated or closed from its title"));
+		const Measure atStart = measure(QStringLiteral("%1 %2 at start").arg(startSkin, startDark ? QStringLiteral("dark") : QStringLiteral("light")));
+		metricRoundTrip(QStringLiteral("parked"));
+
+		// The drags run in Hardware Rack: its separator is 1 px, the case in
+		// which the title's top row shows the resize arrows.
+		if (startSkin != QStringLiteral("rack"))
+		{
+			if (QAction* rack = findSkinAction(window, QStringLiteral("rack")))
+			{
+				rack->trigger();
+				settleFor(500);
+			}
+			park();
+		}
+
+		// A drag on the title.
+		{
+			const int height = dock->height();
+			const QPoint titlePoint(dock->width() / 2, qMax(3, dock->widget()->y() / 2));
+			sendMouse(dock, QEvent::MouseButtonPress, titlePoint, Qt::LeftButton, Qt::LeftButton);
+			for (int step = 1; step <= 8; step++)
+			{
+				sendMouse(dock, QEvent::MouseMove, titlePoint + QPoint(step * 12, -step * 10), Qt::NoButton, Qt::LeftButton);
+				settleFor(30);
+			}
+			sendMouse(dock, QEvent::MouseButtonRelease, titlePoint + QPoint(96, -80), Qt::LeftButton, Qt::NoButton);
+			settleFor(200);
+			const bool docked = !dock->isFloating() && window.dockWidgetArea(dock) == Qt::BottomDockWidgetArea;
+			fprintf(stderr, "  title drag: floating=%d area=%d dock %d -> %d\n", dock->isFloating() ? 1 : 0,
+				int(window.dockWidgetArea(dock)), height, dock->height());
+			check(docked, QStringLiteral("a drag on the title took the dock out of the bottom area"));
+			if (dock->isFloating())
+			{
+				dock->setFloating(false);
+				settleFor(200);
+			}
+			check(dock->height() == height, QStringLiteral("a drag on the title changed the dock's height"));
+		}
+
+		// A drag on the separator, and on the title's top row inside a 1 px
+		// separator's reach.
+		const int extent = window.style()->pixelMetric(QStyle::PM_DockWidgetSeparatorExtent, nullptr, &window);
+		{
+			const int height = dock->height();
+			dragUp(&window, QPoint(dock->x() + dock->width() / 2, dock->y() - (extent + 1) / 2), 40);
+			fprintf(stderr, "  separator drag (extent %d): dock %d -> %d\n", extent, height, dock->height());
+			check(!dock->isFloating() && qAbs(dock->height() - (height + 40)) <= 2,
+				QStringLiteral("a 40 px drag on the separator left the dock at %1 from %2").arg(dock->height()).arg(height));
+		}
+		check(extent == 1, QStringLiteral("Hardware Rack's separator is %1 px; the title-row drag needs the 1 px case").arg(extent));
+		if (extent == 1)
+		{
+			const int height = dock->height();
+			dragUp(dock, QPoint(dock->width() / 2, 1), 30);
+			fprintf(stderr, "  title top row drag: floating=%d dock %d -> %d\n", dock->isFloating() ? 1 : 0, height, dock->height());
+			check(!dock->isFloating() && qAbs(dock->height() - (height + 30)) <= 2,
+				QStringLiteral("a 30 px drag from the title's top row left the dock at %1 from %2, floating=%3")
+					.arg(dock->height()).arg(height).arg(dock->isFloating() ? 1 : 0));
+			if (dock->isFloating())
+			{
+				dock->setFloating(false);
+				settleFor(200);
+			}
+		}
+		metricRoundTrip(QStringLiteral("dragged taller"));
+
+		// The graph filling the window (Fullscreen graph) and coming back: the
+		// dock returns to the height it had, and what it had on top of its floor
+		// while it filled the window is not taken for a dragged height.
+		{
+			const int height = dock->height();
+			QMetaObject::invokeMethod(&window, "toggleGraphFullscreen", Qt::DirectConnection);
+			settleFor(300);
+			const int filling = dock->height();
+			metric->setCurrentIndex(1);
+			settleFor(250);
+			metric->setCurrentIndex(0);
+			settleFor(250);
+			QMetaObject::invokeMethod(&window, "toggleGraphFullscreen", Qt::DirectConnection);
+			settleFor(300);
+			fprintf(stderr, "  fullscreen graph: dock %d, %d filling the window, %d after\n", height, filling, dock->height());
+			check(filling > height, QStringLiteral("the fullscreen graph did not fill the window (%1 from %2)").arg(filling).arg(height));
+			check(dock->height() == height,
+				QStringLiteral("the dock was %1 before the fullscreen graph and is %2 after it").arg(height).arg(dock->height()));
+		}
+
+		// The walk through the skins. The dragged height is carried over the
+		// first switch, then each skin is measured parked.
+		const int carried = dock->height() - dock->minimumHeight();
+		bool firstSwitch = true;
+		const auto apply = [&](const QString& skinId, bool dark) {
+			QAction* action = findSkinAction(window, skinId);
+			if (action == nullptr)
+			{
+				check(false, QStringLiteral("skin %1 has no menu action").arg(skinId));
+				return false;
+			}
+			if (darkAction->isChecked() != dark)
+				darkAction->setChecked(dark);
+			action->trigger();
+			settleFor(500);
+			return true;
+		};
+		for (const QString& skinId : SkinThemeData::ids())
+		{
+			for (bool dark : { true, false })
+			{
+				if (skinId == startSkin && dark == startDark)
+					continue;
+				if (!apply(skinId, dark))
+					continue;
+				const QString label = QStringLiteral("%1 %2").arg(skinId, dark ? QStringLiteral("dark") : QStringLiteral("light"));
+				if (firstSwitch)
+				{
+					firstSwitch = false;
+					check(dock->height() == dock->minimumHeight() + carried,
+						QStringLiteral("%1: the dock is %2 after the switch, minimum %3 + %4 expected")
+							.arg(label).arg(dock->height()).arg(dock->minimumHeight()).arg(carried));
+				}
+				park();
+				measure(label);
+			}
+		}
+		if (apply(startSkin, startDark))
+		{
+			park();
+			const Measure atEnd = measure(QStringLiteral("%1 %2 again").arg(startSkin, startDark ? QStringLiteral("dark") : QStringLiteral("light")));
+			check(atEnd.field == atStart.field && atEnd.column == atStart.column && atEnd.dockHeight == atStart.dockHeight,
+				QStringLiteral("the start skin measured fields %1, column %2, dock %3 at start and %4, %5, %6 after the walk")
+					.arg(atStart.field).arg(atStart.column).arg(atStart.dockHeight)
+					.arg(atEnd.field).arg(atEnd.column).arg(atEnd.dockHeight));
+		}
+
+		// A stored state with the dock floating. The dock is floated by code
+		// to make one, then the state goes through the step the window runs
+		// when it opens, followed by the placement that step is followed by.
+		{
+			MainWindow::Probe probe = window.probe();
+			dock->setFloating(true);
+			settleFor(200);
+			const bool floated = dock->isFloating();
+			const QByteArray floatingState = probe.windowState();
+			dock->setFloating(false);
+			settleFor(200);
+			probe.restoreWindowState(floatingState);
+			settleFor(200);
+			const bool dockedByRestore = !dock->isFloating();
+			QMetaObject::invokeMethod(&window, "on_graphPositionComboBox_currentIndexChanged",
+				Qt::DirectConnection, Q_ARG(int, 1));
+			settleFor(300);
+			fprintf(stderr, "  stored floating state: floated=%d, floating after the restore=%d, area=%d, visible=%d\n",
+				floated ? 1 : 0, dock->isFloating() ? 1 : 0, int(window.dockWidgetArea(dock)), dock->isVisible() ? 1 : 0);
+			check(floated, QStringLiteral("the dock could not be floated to store that state"));
+			check(dockedByRestore && !dock->isFloating() && dock->isVisible()
+				&& window.dockWidgetArea(dock) == Qt::BottomDockWidgetArea,
+				QStringLiteral("a stored state with the dock floating did not bring it back docked at the bottom"));
+		}
+
+		// The height the dock is given when the window opens.
+		{
+			MainWindow::Probe probe = window.probe();
+			park();
+			const int floor = dock->height();
+			const auto openedFrom = [&](int restoredHeight, const QVariant& stored) {
+				window.resizeDocks({ dock }, { restoredHeight }, Qt::Vertical);
+				settleFor(200);
+				probe.restoreAnalysisDockHeight(stored);
+				settleFor(200);
+				return dock->height();
+			};
+			const int ceiling = EditorSettings::LegacyAnalysisDockCeiling;
+			const int legacyLow = openedFrom(floor + 60, QVariant());
+			const int legacyTall = openedFrom(ceiling + 40, QVariant());
+			const int storedExtra = openedFrom(floor, QVariant(70));
+			const int storedZero = openedFrom(floor + 120, QVariant(0));
+			// The same step as the window's own show runs it. The test window
+			// reads no stored value of the user's and takes zero.
+			window.resizeDocks({ dock }, { floor + 90 }, Qt::Vertical);
+			settleFor(200);
+			const int beforeShow = dock->height();
+			probe.rearmAnalysisDockHeightRestore();
+			window.hide();
+			settleFor(100);
+			window.show();
+			settleFor(400);
+			const int afterShow = dock->height();
+			fprintf(stderr, "  on opening (floor %d): nothing stored %d -> %d and %d -> %d, stored 70 -> %d, stored 0 from %d -> %d, "
+				"through a show %d -> %d\n",
+				floor, floor + 60, legacyLow, ceiling + 40, legacyTall, storedExtra, floor + 120, storedZero,
+				beforeShow, afterShow);
+			check(legacyLow == floor, QStringLiteral("with nothing stored a dock of %1 opened at %2, floor %3 expected")
+				.arg(floor + 60).arg(legacyLow).arg(floor));
+			check(legacyTall == ceiling + 40, QStringLiteral("with nothing stored a dock of %1 opened at %2")
+				.arg(ceiling + 40).arg(legacyTall));
+			check(storedExtra == floor + 70, QStringLiteral("a stored extra of 70 opened the dock at %1, %2 expected")
+				.arg(storedExtra).arg(floor + 70));
+			check(storedZero == floor, QStringLiteral("a stored extra of 0 opened the dock at %1, floor %2 expected")
+				.arg(storedZero).arg(floor));
+			check(beforeShow == floor + 90 && afterShow == floor,
+				QStringLiteral("the window's show took the dock from %1 to %2, floor %3 expected")
+					.arg(beforeShow).arg(afterShow).arg(floor));
+		}
+
+		metric->setCurrentIndex(originalMetric);
+		settleFor(100);
+		fprintf(stderr, "Analysis dock test: %d failures\n", failures);
+		QCoreApplication::exit(failures == 0 ? 0 : 1);
 	});
 	return true;
 }

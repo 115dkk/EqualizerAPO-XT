@@ -117,40 +117,40 @@
         <translation>全通滤波器</translation>
     </message>
     <message>
-        <location filename="../guis/BiQuadFilterGUI.cpp" line="226"/>
+        <location filename="../guis/BiQuadFilterGUI.cpp" line="238"/>
         <source>Center frequency</source>
         <translation>中心频率</translation>
     </message>
     <message>
-        <location filename="../guis/BiQuadFilterGUI.cpp" line="228"/>
+        <location filename="../guis/BiQuadFilterGUI.cpp" line="240"/>
         <source>Corner frequency</source>
         <translation>转角频率</translation>
     </message>
     <message>
-        <location filename="../guis/BiQuadFilterGUI.cpp" line="245"/>
+        <location filename="../guis/BiQuadFilterGUI.cpp" line="257"/>
         <source>Fixed Q</source>
         <translation>固定 Q</translation>
     </message>
     <message>
-        <location filename="../guis/BiQuadFilterGUI.cpp" line="247"/>
-        <location filename="../guis/BiQuadFilterGUI.cpp" line="292"/>
+        <location filename="../guis/BiQuadFilterGUI.cpp" line="259"/>
+        <location filename="../guis/BiQuadFilterGUI.cpp" line="304"/>
         <source>Fixed S</source>
         <translation>固定 S</translation>
     </message>
     <message>
-        <location filename="../guis/BiQuadFilterGUI.cpp" line="251"/>
-        <location filename="../guis/BiQuadFilterGUI.cpp" line="294"/>
+        <location filename="../guis/BiQuadFilterGUI.cpp" line="263"/>
+        <location filename="../guis/BiQuadFilterGUI.cpp" line="306"/>
         <source>Q factor</source>
         <translation>Q 因子</translation>
     </message>
     <message>
-        <location filename="../guis/BiQuadFilterGUI.cpp" line="258"/>
+        <location filename="../guis/BiQuadFilterGUI.cpp" line="270"/>
         <source>Bandwidth</source>
         <translation>带宽</translation>
     </message>
     <message>
-        <location filename="../guis/BiQuadFilterGUI.cpp" line="249"/>
-        <location filename="../guis/BiQuadFilterGUI.cpp" line="293"/>
+        <location filename="../guis/BiQuadFilterGUI.cpp" line="261"/>
+        <location filename="../guis/BiQuadFilterGUI.cpp" line="305"/>
         <source>Slope</source>
         <translation>斜率</translation>
     </message>
@@ -223,19 +223,19 @@
 <context>
     <name>BlockChipView</name>
     <message>
-        <location filename="../skins/flat/routing/BlockChipRoutingRenderer.cpp" line="214"/>
+        <location filename="../skins/flat/routing/BlockChipRoutingRenderer.cpp" line="219"/>
         <source>Show fewer channels</source>
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
-        <location filename="../skins/flat/routing/BlockChipRoutingRenderer.cpp" line="215"/>
+        <location filename="../skins/flat/routing/BlockChipRoutingRenderer.cpp" line="220"/>
         <source>Show %n more channel(s)</source>
         <translation type="unfinished">
             <numerusform></numerusform>
         </translation>
     </message>
     <message>
-        <location filename="../skins/flat/routing/BlockChipRoutingRenderer.cpp" line="228"/>
+        <location filename="../skins/flat/routing/BlockChipRoutingRenderer.cpp" line="233"/>
         <source>Add channel</source>
         <translation type="unfinished">添加声道</translation>
     </message>
@@ -1018,7 +1018,7 @@ Select a different file or change the device configuration.</source>
 <context>
     <name>EqGraphView</name>
     <message>
-        <location filename="../widgets/EqGraphView.cpp" line="228"/>
+        <location filename="../widgets/EqGraphView.cpp" line="294"/>
         <source> · frozen Velvet snapshot</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1666,32 +1666,32 @@ Select a different file or change the device configuration.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../skins/flat/FlatSkin.Analysis.cpp" line="223"/>
+        <location filename="../skins/flat/FlatSkin.Analysis.cpp" line="236"/>
         <source>Over 0 dB</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../skins/flat/FlatSkin.Analysis.cpp" line="224"/>
+        <location filename="../skins/flat/FlatSkin.Analysis.cpp" line="237"/>
         <source>Sound may distort - keep it below 0 dB</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../skins/flat/FlatSkin.Analysis.cpp" line="234"/>
+        <location filename="../skins/flat/FlatSkin.Analysis.cpp" line="247"/>
         <source>Phase in %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../skins/flat/FlatSkin.Analysis.cpp" line="235"/>
+        <location filename="../skins/flat/FlatSkin.Analysis.cpp" line="248"/>
         <source>Delay in %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../skins/flat/FlatSkin.Analysis.cpp" line="236"/>
+        <location filename="../skins/flat/FlatSkin.Analysis.cpp" line="249"/>
         <source>How far each pitch is turned - the volume stays the same</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../skins/flat/FlatSkin.Analysis.cpp" line="237"/>
+        <location filename="../skins/flat/FlatSkin.Analysis.cpp" line="250"/>
         <source>How long each pitch is held back before you hear it</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2306,17 +2306,17 @@ Alexander Walch</translation>
         <translation>文件</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="358"/>
+        <location filename="../MainWindow.ui" line="359"/>
         <source>Lat</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="543"/>
+        <location filename="../MainWindow.ui" line="544"/>
         <source>APO settings</source>
         <translation>APO 设置</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="546"/>
+        <location filename="../MainWindow.ui" line="547"/>
         <source>Run the Device Selector to install or remove Equalizer APO on audio devices</source>
         <translation>运行 Device Selector 以在音频设备上安装或移除 Equalizer APO</translation>
     </message>
@@ -2341,203 +2341,213 @@ Alexander Walch</translation>
         <translation>语言</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="108"/>
+        <location filename="../MainWindow.ui" line="109"/>
         <source>Troubleshooting</source>
         <translation>故障排除</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="122"/>
-        <location filename="../MainWindow.ui" line="626"/>
+        <location filename="../MainWindow.ui" line="123"/>
+        <location filename="../MainWindow.ui" line="635"/>
         <source>Toolbar</source>
         <translation>工具栏</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="139"/>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="461"/>
+        <location filename="../MainWindow.ui" line="140"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="471"/>
         <source>Graph</source>
         <translation>图表</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="201"/>
+        <location filename="../MainWindow.ui" line="202"/>
         <source>From</source>
         <translation>起始</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="222"/>
+        <location filename="../MainWindow.ui" line="223"/>
         <source>Channel</source>
         <translation>声道</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="232"/>
+        <location filename="../MainWindow.ui" line="233"/>
         <source>Res</source>
         <translation>分辨率</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="258"/>
+        <location filename="../MainWindow.ui" line="259"/>
         <source>Pos</source>
         <translation>位置</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="266"/>
+        <location filename="../MainWindow.ui" line="267"/>
         <source>Top</source>
         <translation>顶部</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="271"/>
+        <location filename="../MainWindow.ui" line="272"/>
         <source>Bottom</source>
         <translation>底部</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="276"/>
+        <location filename="../MainWindow.ui" line="277"/>
         <source>Right</source>
         <translation>右</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="287"/>
+        <location filename="../MainWindow.ui" line="288"/>
         <source>Include base delay</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="320"/>
+        <location filename="../MainWindow.ui" line="321"/>
         <source>Peak</source>
         <translation>峰值</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="403"/>
+        <location filename="../MainWindow.ui" line="404"/>
         <source>Init</source>
         <translation>初始化</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="441"/>
+        <location filename="../MainWindow.ui" line="442"/>
         <source>CPU</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="551"/>
+        <location filename="../MainWindow.ui" line="552"/>
+        <source>Open configuration folder</source>
+        <translation>打开配置文件夹</translation>
+    </message>
+    <message>
+        <location filename="../MainWindow.ui" line="555"/>
+        <source>Show the folder the configuration files are read from</source>
+        <translation>显示程序从中读取配置文件的文件夹</translation>
+    </message>
+    <message>
+        <location filename="../MainWindow.ui" line="560"/>
         <source>Open program folder</source>
-        <translation type="unfinished"></translation>
+        <translation>打开程序文件夹</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="554"/>
+        <location filename="../MainWindow.ui" line="563"/>
         <source>Show the folder this program is installed in</source>
-        <translation type="unfinished"></translation>
+        <translation>显示此程序的安装文件夹</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="559"/>
+        <location filename="../MainWindow.ui" line="568"/>
         <source>Undo</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="567"/>
+        <location filename="../MainWindow.ui" line="576"/>
         <source>Redo</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="634"/>
+        <location filename="../MainWindow.ui" line="643"/>
         <source>Analysis panel</source>
         <translation>分析面板</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="214"/>
+        <location filename="../MainWindow.ui" line="215"/>
         <source>Current file</source>
         <translation>当前文件</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="482"/>
+        <location filename="../MainWindow.ui" line="483"/>
         <source>New</source>
         <translation>新建</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="494"/>
-        <location filename="../MainWindow.ui" line="497"/>
+        <location filename="../MainWindow.ui" line="495"/>
+        <location filename="../MainWindow.ui" line="498"/>
         <source>Open</source>
         <translation>打开</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="509"/>
-        <location filename="../MainWindow.ui" line="512"/>
+        <location filename="../MainWindow.ui" line="510"/>
+        <location filename="../MainWindow.ui" line="513"/>
         <source>Save</source>
         <translation>保存</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="524"/>
-        <location filename="../MainWindow.ui" line="527"/>
+        <location filename="../MainWindow.ui" line="525"/>
+        <location filename="../MainWindow.ui" line="528"/>
         <source>Save as...</source>
         <translation>另存为...</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="535"/>
+        <location filename="../MainWindow.ui" line="536"/>
         <source>Exit</source>
         <translation>退出</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="579"/>
+        <location filename="../MainWindow.ui" line="588"/>
         <source>Cut</source>
         <translation>剪切</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="591"/>
+        <location filename="../MainWindow.ui" line="600"/>
         <source>Copy</source>
         <translation>复制</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="603"/>
+        <location filename="../MainWindow.ui" line="612"/>
         <source>Paste</source>
         <translation>粘贴</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="615"/>
+        <location filename="../MainWindow.ui" line="624"/>
         <source>Delete</source>
         <translation>删除</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="639"/>
+        <location filename="../MainWindow.ui" line="648"/>
         <source>Reset all global preferences</source>
         <translation>重置所有全局首选项</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="644"/>
+        <location filename="../MainWindow.ui" line="653"/>
         <source>Reset all file-specific preferences</source>
         <translation>重置所有文件特定的首选项</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="655"/>
+        <location filename="../MainWindow.ui" line="664"/>
         <source>Automatic updates</source>
         <translation>自动更新</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="660"/>
+        <location filename="../MainWindow.ui" line="669"/>
         <source>Restart Windows audio service</source>
         <translation>重启 Windows 音频服务</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="665"/>
-        <location filename="../MainWindow.cpp" line="384"/>
+        <location filename="../MainWindow.ui" line="674"/>
+        <location filename="../MainWindow.cpp" line="400"/>
         <source>Check for updates</source>
         <translation>检查更新</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="670"/>
+        <location filename="../MainWindow.ui" line="679"/>
         <source>Report a problem</source>
         <translation>报告问题</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="679"/>
+        <location filename="../MainWindow.ui" line="688"/>
         <source>Select all</source>
         <translation>全选</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="115"/>
+        <location filename="../MainWindow.cpp" line="116"/>
         <source>Equalizer APO %0 Configuration Editor</source>
         <translation>Equalizer APO %0 配置编辑器</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="130"/>
+        <location filename="../MainWindow.cpp" line="131"/>
         <source>Instant mode</source>
         <translation>即时模式</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="134"/>
+        <location filename="../MainWindow.cpp" line="135"/>
         <source>Changes are saved immediately</source>
         <translation>更改将立即保存</translation>
     </message>
@@ -2546,38 +2556,38 @@ Alexander Walch</translation>
         <translation type="vanished">默认</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="152"/>
+        <location filename="../MainWindow.cpp" line="153"/>
         <source>Playback devices:</source>
         <translation>播放设备：</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="163"/>
+        <location filename="../MainWindow.cpp" line="164"/>
         <source>Capture devices:</source>
         <translation>捕获设备：</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="481"/>
+        <location filename="../MainWindow.cpp" line="497"/>
         <source>Registry problem</source>
         <translation>注册表问题</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="490"/>
+        <location filename="../MainWindow.cpp" line="506"/>
         <source>APO not installed to device</source>
         <translation>未将 APO 安装到设备</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="584"/>
+        <location filename="../MainWindow.cpp" line="600"/>
         <source>Audio enhancements disabled</source>
         <translation>音频增强功能已禁用</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="615"/>
-        <location filename="../MainWindow.cpp" line="619"/>
+        <location filename="../MainWindow.cpp" line="639"/>
+        <location filename="../MainWindow.cpp" line="643"/>
         <source>Device Selector</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="616"/>
+        <location filename="../MainWindow.cpp" line="640"/>
         <source>The Device Selector was not opened. It needs administrator approval to manage audio devices; you can try again anytime via File &gt; APO settings.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2717,25 +2727,25 @@ Alexander Walch</translation>
         <translation>%0 毫秒</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="186"/>
+        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="187"/>
         <source>Gain knobs will cover ± this many dB:</source>
         <translation>增益旋钮将覆盖 ± 多少 dB：</translation>
     </message>
     <message>
         <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="102"/>
-        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="235"/>
-        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="262"/>
-        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="289"/>
-        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="313"/>
+        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="236"/>
+        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="263"/>
+        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="290"/>
+        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="314"/>
         <source>Restart required</source>
         <translation>需要重新启动</translation>
     </message>
     <message>
         <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="102"/>
-        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="235"/>
-        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="262"/>
-        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="289"/>
-        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="313"/>
+        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="236"/>
+        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="263"/>
+        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="290"/>
+        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="314"/>
         <source>Configuration Editor will be restarted to apply the changed settings. Proceed?</source>
         <translation>配置编辑器将重新启动以应用更改的设置。继续吗？</translation>
     </message>
@@ -2771,105 +2781,105 @@ Alexander Walch</translation>
         <translation>打开文件</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="131"/>
+        <location filename="../MainWindow.cpp" line="132"/>
         <location filename="../MainWindowParts/MainWindow.Edit.cpp" line="95"/>
         <source>Saved</source>
         <translation>已保存</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="135"/>
+        <location filename="../MainWindow.cpp" line="136"/>
         <source>Current file save state</source>
         <translation>当前文件保存状态</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="132"/>
+        <location filename="../MainWindow.cpp" line="133"/>
         <source>Device</source>
         <translation>设备</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="136"/>
+        <location filename="../MainWindow.cpp" line="137"/>
         <source>Whether EqualizerAPO is processing this device&apos;s stream natively, or forwarding it without applying filters.</source>
         <translation>EqualizerAPO 是原生处理此设备的音频流，还是不应用滤波器直接转发。</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="133"/>
+        <location filename="../MainWindow.cpp" line="134"/>
         <source>Channels</source>
         <translation>声道</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="149"/>
+        <location filename="../MainWindow.cpp" line="150"/>
         <source>Default (%1 - %2)</source>
         <translation>默认 (%1 - %2)</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="253"/>
+        <location filename="../MainWindow.cpp" line="269"/>
         <source>Automatic (%0)</source>
         <translation>自动 (%0)</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="296"/>
+        <location filename="../MainWindow.cpp" line="312"/>
         <source>An update has been downloaded and will be applied when you close the editor.</source>
         <translation>更新已下载，将在关闭编辑器时应用。</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="297"/>
+        <location filename="../MainWindow.cpp" line="313"/>
         <source>Update %0 has been downloaded and will be applied when you close the editor.</source>
         <translation>更新 %0 已下载，将在关闭编辑器时应用。</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="304"/>
-        <location filename="../MainWindow.cpp" line="327"/>
-        <location filename="../MainWindow.cpp" line="331"/>
+        <location filename="../MainWindow.cpp" line="320"/>
+        <location filename="../MainWindow.cpp" line="343"/>
+        <location filename="../MainWindow.cpp" line="347"/>
         <source>Restart Windows audio</source>
         <translation>重启 Windows 音频</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="305"/>
+        <location filename="../MainWindow.cpp" line="321"/>
         <source>Restart Windows audio now? Sound stops for a few seconds.</source>
         <translation>现在重启 Windows 音频吗？声音会中断几秒钟。</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="328"/>
+        <location filename="../MainWindow.cpp" line="344"/>
         <source>Windows audio has been restarted.</source>
         <translation>Windows 音频已重启。</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="332"/>
+        <location filename="../MainWindow.cpp" line="348"/>
         <source>Windows audio could not be restarted. Restart the computer to load the installed version.</source>
         <translation>无法重启 Windows 音频。请重启计算机以加载已安装的版本。</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="389"/>
+        <location filename="../MainWindow.cpp" line="405"/>
         <source>This copy was not installed by the installer, so it cannot update itself.</source>
         <translation>此副本并非通过安装程序安装，因此无法自行更新。</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="392"/>
+        <location filename="../MainWindow.cpp" line="408"/>
         <source>You have the latest version (%1).</source>
         <translation>您使用的是最新版本（%1）。</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="400"/>
+        <location filename="../MainWindow.cpp" line="416"/>
         <source>Could not check for updates. Check the internet connection and try again.</source>
         <translation>无法检查更新。请检查互联网连接后重试。</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="427"/>
+        <location filename="../MainWindow.cpp" line="443"/>
         <source>Windows audio service</source>
         <translation>Windows 音频服务</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="428"/>
+        <location filename="../MainWindow.cpp" line="444"/>
         <source>The Windows audio service is not running. Sound will not play until it is started.</source>
         <translation>Windows 音频服务未运行。启动该服务后才能播放声音。</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="444"/>
+        <location filename="../MainWindow.cpp" line="460"/>
         <source>Audio engine out of date</source>
         <translation>音频引擎尚未更新</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="445"/>
+        <location filename="../MainWindow.cpp" line="461"/>
         <source>The audio engine is still running Equalizer APO %1, but %2 is installed. Windows audio has to restart before the new version takes over.
 
 Restart Windows audio now? Sound stops for a few seconds.</source>
@@ -2878,12 +2888,12 @@ Restart Windows audio now? Sound stops for a few seconds.</source>
 现在重启 Windows 音频吗？声音会中断几秒钟。</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="475"/>
+        <location filename="../MainWindow.cpp" line="491"/>
         <source>Audio folder access</source>
         <translation>音频服务的文件夹访问权限</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="476"/>
+        <location filename="../MainWindow.cpp" line="492"/>
         <source>The Windows audio service cannot read this folder:
 %0
 
@@ -2894,26 +2904,26 @@ Run tools\Repair-EqualizerAPO.ps1 from the installation folder as administrator 
 请在安装文件夹中以管理员身份运行 tools\Repair-EqualizerAPO.ps1，以修复访问权限。</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="481"/>
+        <location filename="../MainWindow.cpp" line="497"/>
         <source>A registry value that is required for the operation of Equalizer APO is not set correctly.
 Do you want to run the Device Selector application to fix the problem?</source>
         <translation>Equalizer APO 操作所需的注册表值设置不正确。
 是否要运行设备选择器应用程序来修复此问题？</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="490"/>
+        <location filename="../MainWindow.cpp" line="506"/>
         <source>Equalizer APO has not been installed to the selected device.
 Do you want to run the Device Selector application to fix the problem?</source>
         <translation>Equalizer APO 尚未安装到所选设备。
 是否要运行设备选择器应用程序来修复此问题？</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="548"/>
+        <location filename="../MainWindow.cpp" line="564"/>
         <source>EQ inactive on some devices</source>
         <translation>部分设备上均衡器未启用</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="549"/>
+        <location filename="../MainWindow.cpp" line="565"/>
         <source>EqualizerAPO can only process IEEE_FLOAT 32/64-bit streams natively. The following installed devices currently use a different format, so audio passes through them without any filter being applied:
 
 %0
@@ -2926,7 +2936,7 @@ This is not a crash — sound still reaches the device, but no EQ. Switch the de
 这并非崩溃，声音仍会到达设备，只是没有均衡处理。如果你需要对这些设备进行滤波处理，请在声音设置中将其默认格式切换为 32 位 IEEE_FLOAT。</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="584"/>
+        <location filename="../MainWindow.cpp" line="600"/>
         <source>Audio enhancements are not enabled for the device
 %0 %1.
 Do you want to run the Device Selector application to fix the problem?</source>
@@ -2935,7 +2945,7 @@ Do you want to run the Device Selector application to fix the problem?</source>
 是否要运行设备选择器应用程序来修复此问题？</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="619"/>
+        <location filename="../MainWindow.cpp" line="643"/>
         <source>The Device Selector could not be opened:
 %1</source>
         <translation>无法打开 Device Selector：
@@ -2958,12 +2968,12 @@ Do you want to run the Device Selector application to fix the problem?</source>
         <translation>未保存</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="270"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="280"/>
         <source>Interface</source>
         <translation>界面</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="274"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="284"/>
         <source>Modern cards</source>
         <translation>现代卡片</translation>
     </message>
@@ -2972,74 +2982,74 @@ Do you want to run the Device Selector application to fix the problem?</source>
         <translation type="vanished">传统行</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="278"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="288"/>
         <source>Legacy editor</source>
         <translation>传统编辑器</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="293"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="303"/>
         <source>Studio Glass</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="294"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="304"/>
         <source>Precision Minimal</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="295"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="305"/>
         <source>Stock Flat</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="296"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="306"/>
         <source>Hardware Rack</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="297"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="307"/>
         <source>Signal Matrix</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="309"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="319"/>
         <source>Dark theme</source>
         <translation>深色主题</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="327"/>
-        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="185"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="337"/>
+        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="186"/>
         <source>Knob gain range</source>
         <translation>旋钮增益范围</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="332"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="342"/>
         <source>±%1 dB</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="337"/>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="395"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="347"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="405"/>
         <source>Custom...</source>
         <translation>自定义…</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="347"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="357"/>
         <source>Fullscreen graph</source>
         <translation>全屏图表</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="356"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="366"/>
         <source>Native title bar</source>
         <translation>原生标题栏</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="364"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="374"/>
         <source>Windows file dialog</source>
         <translation>Windows 文件对话框</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="396"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="406"/>
         <source>Custom (±%1 dB)...</source>
         <translation>自定义（±%1 dB）…</translation>
     </message>
@@ -4168,7 +4178,7 @@ Change the file permissions or copy the files to the config directory.</source>
 <context>
     <name>VSTPluginFilterGUI</name>
     <message>
-        <location filename="../widgets/cards/VSTPluginSession.cpp" line="709"/>
+        <location filename="../widgets/cards/VSTPluginSession.cpp" line="735"/>
         <source>The Editor closed unexpectedly while this plug-in&apos;s panel was open, so the panel was not reopened. Open it again from the card.</source>
         <translation>此插件的面板打开时，编辑器意外退出，因此本次启动时未自动重新打开面板。请从卡片中重新打开。</translation>
     </message>
@@ -4295,7 +4305,7 @@ Change the file permissions or copy the files to the config directory.</source>
         <translation>VST 插件 (*.dll *.vst3)</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTPluginSession.cpp" line="718"/>
+        <location filename="../widgets/cards/VSTPluginSession.cpp" line="744"/>
         <source>Plugin crashed when opening panel.</source>
         <translation>打开面板时插件崩溃。</translation>
     </message>
@@ -4305,14 +4315,14 @@ Change the file permissions or copy the files to the config directory.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTPluginSession.cpp" line="528"/>
+        <location filename="../widgets/cards/VSTPluginSession.cpp" line="538"/>
         <source>The library is not readable by the audio service.
 Change the file permissions or copy the file to the VSTPlugins directory.</source>
         <translation>音频服务无法读取该库。
 更改文件权限或将文件复制到 VSTPlugins 目录。</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTPluginSession.cpp" line="560"/>
+        <location filename="../widgets/cards/VSTPluginSession.cpp" line="570"/>
         <source>The plugin seemingly accesses these files not readable by the audio service:
 %0
 Change the file permissions or copy the files to the config directory.</source>

@@ -119,6 +119,11 @@ int runKnobSpecimen(const QStringList& arguments)
 	return SkinGallery::runKnobSpecimen(arguments);
 }
 
+int runAnalysisPointerTest(const QStringList& arguments)
+{
+	return SkinGallery::runAnalysisPointerTest(arguments);
+}
+
 // Headless live skin-switch robustness gate (crash + slowness), with the
 // offscreen contract of the gallery.
 int runSkinSwitchTest(const QStringList& arguments)
@@ -214,6 +219,11 @@ void armAnalysisLatency(MainWindow& window, const QCommandLineParser&)
 void armFrameHitTest(MainWindow& window, const QCommandLineParser&)
 {
 	deferArm(window, [&window]() { return FrameHitTestProbe::arm(window); });
+}
+
+void armAnalysisDock(MainWindow& window, const QCommandLineParser&)
+{
+	deferArm(window, [&window]() { return SkinGallery::armAnalysisDockProbe(window); });
 }
 
 void armSkinMetrics(MainWindow& window, const QCommandLineParser&)
@@ -396,12 +406,28 @@ static const GateEntry kGates[] = {
 		armPluginLoad
 	},
 	{
+		"--analysis-pointer-test",
+		Stage::Headless,
+		"outDir",
+		false,
+		runAnalysisPointerTest,
+		nullptr
+	},
+	{
 		"--analysis-layout-test",
 		Stage::Armed,
 		"screenshot",
 		true,
 		nullptr,
 		armAnalysisLayout
+	},
+	{
+		"--analysis-dock-test",
+		Stage::Armed,
+		nullptr,
+		true,
+		nullptr,
+		armAnalysisDock
 	},
 	{
 		"--analysis-latency-test",

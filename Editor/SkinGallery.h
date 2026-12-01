@@ -115,6 +115,12 @@ int runCloseSaveSweep(const QStringList& arguments);
 // (#459).
 int runVstUntouchedTest();
 
+// Entry point behind --analysis-pointer-test [outDir]: the analysis graph's
+// layered picture equals its one-pass picture in every skin, and a pointer
+// move does not draw the resting part again. Writes the two pictures of a
+// mismatch to outDir when one is given.
+int runAnalysisPointerTest(const QStringList& arguments);
+
 // Entry point behind --scroll-bench: per-skin wall time of wheel-sized
 // scroll steps on a maximized-width viewport, for the "rack lags when
 // maximized" report. Diagnostic, not a CI gate.
@@ -125,6 +131,14 @@ int runScrollBench();
 // exits the event loop with the verdict. Returns false when the required
 // dock is missing, in which case the caller exits 1 immediately.
 bool armAnalysisLayoutProbe(MainWindow& window, const QString& screenshotPath);
+
+// Entry point behind --analysis-dock-test: arms the timed probe over the live
+// MainWindow. The analysis dock stays docked under a drag on its title and
+// resizes from its separator; the form's fields are one height from the
+// first paint on; the control column leaves no band under it; and the dock
+// keeps a dragged height across the base-delay row and a skin switch.
+// Returns false when the dock is missing.
+bool armAnalysisDockProbe(MainWindow& window);
 
 // Entry point behind --plugin-load-test: measures the largest UI timer gap
 // while a positional config loads its VST cards, then exits with the verdict.

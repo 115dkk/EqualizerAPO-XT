@@ -85,6 +85,28 @@ $gates = @{
         LogPath    = Join-Path $WorkspaceRoot "analysis-layout\analysis-layout-test.log"
         PostChecks = @("analysis-screenshot")
     }
+    "analysis-dock" = [pscustomobject]@{
+        # The live window on the shipped sample config: the dock stays docked
+        # under a drag on its title, resizes from its separator, shows its
+        # fields at one height from the first paint, leaves no band under the
+        # control column and keeps a dragged height across the base-delay row
+        # and a skin switch. The probe walks all five skins in both finishes.
+        Arguments  = @("--analysis-dock-test", (Join-Path $WorkspaceRoot "Setup\config\config.txt"))
+        ExtraEnv   = @{ QT_FORCE_STDERR_LOGGING = "1" }
+        LogPath    = Join-Path $WorkspaceRoot "analysis-dock\analysis-dock-test.log"
+        PostChecks = @()
+    }
+    "analysis-pointer" = [pscustomobject]@{
+        # No window: graphs on their own, in every skin. The picture painted
+        # from the kept resting image equals the one-pass picture byte for
+        # byte, and 200 pointer moves draw the resting part zero times. The
+        # two pictures of a mismatch land in the proof directory beside the
+        # log; the times in the log are for reading, not judged.
+        Arguments  = @("--analysis-pointer-test", (Join-Path $WorkspaceRoot "analysis-pointer"))
+        ExtraEnv   = @{ QT_FORCE_STDERR_LOGGING = "1" }
+        LogPath    = Join-Path $WorkspaceRoot "analysis-pointer\analysis-pointer-test.log"
+        PostChecks = @()
+    }
     "plugin-load" = [pscustomobject]@{
         Arguments  = @("--plugin-load-test", (Join-Path $WorkspaceRoot "plugin-load\config.txt"))
         ExtraEnv   = @{

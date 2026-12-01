@@ -9,6 +9,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include <QElapsedTimer>
+#include <QEvent>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QVariantAnimation>
@@ -21,6 +23,16 @@
 namespace
 {
 constexpr double MinHz = 20.0;
+
+// The resting images kept at once: one per end of the hover fade.
+constexpr int MaxRestingLayers = 2;
+
+// The hover fade redraws the resting part on every step. A picture that takes
+// longer than a thirtieth of a second to draw cannot follow the fade: each
+// step would hold the pointer's marks back by a whole drawing, which is the
+// lag the kept image removes. Such a picture lands on the fade's end value in
+// one drawing.
+constexpr double HoverFadeBudgetMs = 33.0;
 
 // Decade markers plus the two ends. Any tick above the graph's upper limit is
 // dropped rather than crowded against the right edge, which is what happens at
@@ -43,6 +55,7 @@ EqGraphView::EqGraphView(QWidget* parent)
 	// The cursor readout follows the pointer without a button held.
 	setMouseTracking(true);
 	connect(SkinManager::instance(), &SkinManager::skinChanged, this, [this](const SkinTokens&) {
+		restingChanged();
 		update();
 	});
 }
@@ -52,6 +65,7 @@ void EqGraphView::setResponse(const std::shared_ptr<const AnalysisResponse>& res
 	currentResponse = response ? response : std::make_shared<AnalysisResponse>();
 	currentChannel = channel.isEmpty() ? QStringLiteral("All") : channel;
 	curveDirty = true;
+	restingChanged();
 	update();
 }
 
@@ -59,6 +73,7 @@ void EqGraphView::setChannel(const QString& channel)
 {
 	// Only the label changes; the cached curve geometry stays valid.
 	currentChannel = channel;
+	restingChanged();
 	update();
 }
 
@@ -71,6 +86,7 @@ void EqGraphView::setMetric(AnalysisMetric metric)
 	// measurement.
 	currentMetric = metric;
 	curveDirty = true;
+	restingChanged();
 	update();
 }
 
@@ -85,6 +101,7 @@ void EqGraphView::setIncludeLatency(bool include)
 		return;
 	currentIncludeLatency = include;
 	curveDirty = true;
+	restingChanged();
 	update();
 }
 
@@ -97,6 +114,27 @@ void EqGraphView::resizeEvent(QResizeEvent* event)
 {
 	QWidget::resizeEvent(event);
 	curveDirty = true;
+	restingChanged();
+}
+
+void EqGraphView::changeEvent(QEvent* event)
+{
+	// The resting part prints with the widget's font and palette and carries
+	// translated captions; a kept image of it is stale after any of these.
+	switch (event->type())
+	{
+	case QEvent::FontChange:
+	case QEvent::PaletteChange:
+	case QEvent::StyleChange:
+	case QEvent::LanguageChange:
+	case QEvent::LayoutDirectionChange:
+	case QEvent::EnabledChange:
+		restingChanged();
+		break;
+	default:
+		break;
+	}
+	QWidget::changeEvent(event);
 }
 
 const QString& EqGraphView::channel() const
@@ -116,6 +154,30 @@ void EqGraphView::setPreviewCursor(double xRatio)
 	previewCursorRatio = xRatio;
 	hoverValue = 1.0;
 	update();
+}
+
+int EqGraphView::restingPaintCount() const
+{
+	return restingPaints;
+}
+
+double EqGraphView::lastRestingPaintMs() const
+{
+	return restingPaintMs;
+}
+
+void EqGraphView::setLayeredPainting(bool layered)
+{
+	if (layeredPainting == layered)
+		return;
+	layeredPainting = layered;
+	restingLayers.clear();
+	update();
+}
+
+void EqGraphView::restingChanged()
+{
+	restingGeneration++;
 }
 
 QRectF EqGraphView::plotRect() const
@@ -141,6 +203,7 @@ void EqGraphView::mouseMoveEvent(QMouseEvent* event)
 	const QRectF graphRect = plotRect();
 	cursorValid = graphRect.contains(event->position());
 	cursorPos = event->position();
+	prepareRestingLayer();
 	update();
 	QWidget::mouseMoveEvent(event);
 }
@@ -160,6 +223,18 @@ void EqGraphView::leaveEvent(QEvent* event)
 
 void EqGraphView::animateHover(double target, int duration)
 {
+	if (restingPaintMs > HoverFadeBudgetMs)
+	{
+		if (hoverAnimation != nullptr)
+			hoverAnimation->stop();
+		hoverValue = target;
+		// Arriving: the moves that follow need the image. Leaving: nothing
+		// follows, and the one drawing the paint does is enough.
+		if (target > 0.0)
+			prepareRestingLayer();
+		update();
+		return;
+	}
 	if (hoverAnimation == nullptr)
 	{
 		hoverAnimation = new QVariantAnimation(this);
@@ -189,19 +264,11 @@ void EqGraphView::rebuildCurve(const QRectF& graphRect)
 	cachedSize = size();
 	cachedGraphRect = graphRect;
 	curveDirty = false;
+	restingChanged();
 }
 
-void EqGraphView::paintEvent(QPaintEvent*)
+AnalysisGraphState EqGraphView::graphState(const QRectF& graphRect) const
 {
-	QPainter painter(this);
-
-	const QRectF graphRect = plotRect();
-	if (graphRect.width() < 2 || graphRect.height() < 2)
-		return;
-
-	if (curveDirty || cachedSize != size() || cachedGraphRect != graphRect)
-		rebuildCurve(graphRect);
-
 	const AnalysisCurveRequest request = curveRequest(graphRect);
 
 	AnalysisGraphState state;
@@ -274,6 +341,140 @@ void EqGraphView::paintEvent(QPaintEvent*)
 					cachedCurve.formatValue(value));
 		}
 	}
+	return state;
+}
 
+bool EqGraphView::hoverMoving() const
+{
+	return hoverAnimation != nullptr && hoverAnimation->state() == QAbstractAnimation::Running;
+}
+
+int EqGraphView::findRestingLayer(const QTransform& deviceTransform, const QRect& deviceRect) const
+{
+	for (int i = 0; i < restingLayers.size(); i++)
+	{
+		const RestingLayer& kept = restingLayers.at(i);
+		if (kept.generation == restingGeneration && kept.deviceTransform == deviceTransform
+			&& kept.deviceRect == deviceRect && kept.hover == hoverValue)
+			return i;
+	}
+	return -1;
+}
+
+bool EqGraphView::prepareRestingLayer()
+{
+	// While the hover value is moving, the resting part differs on every frame
+	// and an image of each would only be a copy.
+	if (!layeredPainting || !paintTransformKnown || hoverMoving())
+		return false;
+	const QRectF graphRect = plotRect();
+	if (graphRect.width() < 2 || graphRect.height() < 2)
+		return false;
+	// Before the lookup: a pending rebuild starts a new generation.
+	if (curveDirty || cachedSize != size() || cachedGraphRect != graphRect)
+		rebuildCurve(graphRect);
+
+	const QRect deviceRect = paintTransform.mapRect(QRectF(rect())).toAlignedRect();
+	const int kept = findRestingLayer(paintTransform, deviceRect);
+	if (kept >= 0)
+	{
+		if (kept != 0)
+			restingLayers.move(kept, 0);
+		return true;
+	}
+
+	QElapsedTimer timer;
+	timer.start();
+	RestingLayer layer;
+	layer.generation = restingGeneration;
+	layer.deviceTransform = paintTransform;
+	layer.deviceRect = deviceRect;
+	layer.hover = hoverValue;
+	layer.pixmap = QPixmap(deviceRect.size());
+	layer.pixmap.fill(Qt::transparent);
+	{
+		QPainter layerPainter(&layer.pixmap);
+		// The widget's own mapping, moved so the image's first pixel is the
+		// widget's first device pixel.
+		layerPainter.setTransform(paintTransform * QTransform::fromTranslate(-deviceRect.x(), -deviceRect.y()));
+		// Drawn the way the window draws it, so the image holds what a direct
+		// paint leaves on screen: the parent's ground first, then this widget
+		// through its own paint event, whose painter carries the widget's
+		// font. A painter opened on the image itself would hand the skin the
+		// application's font, and the skin's partly covered edge pixels would
+		// be mixed with nothing under them.
+		restingBuild = true;
+		if (parentWidget() != nullptr && !isWindow())
+			parentWidget()->render(&layerPainter, QPoint(), QRegion(geometry()),
+				QWidget::DrawWindowBackground | QWidget::DrawChildren);
+		else
+			render(&layerPainter, QPoint(), QRegion(), QWidget::DrawWindowBackground);
+		restingBuild = false;
+	}
+	restingPaints++;
+	restingPaintMs = timer.nsecsElapsed() / 1e6;
+
+	restingLayers.removeIf([this](const RestingLayer& old) {
+		return old.generation != restingGeneration;
+	});
+	restingLayers.prepend(layer);
+	while (restingLayers.size() > MaxRestingLayers)
+		restingLayers.removeLast();
+	return true;
+}
+
+void EqGraphView::paintEvent(QPaintEvent*)
+{
+	QPainter painter(this);
+
+	const QRectF graphRect = plotRect();
+	if (graphRect.width() < 2 || graphRect.height() < 2)
+		return;
+
+	if (curveDirty || cachedSize != size() || cachedGraphRect != graphRect)
+		rebuildCurve(graphRect);
+
+	AnalysisGraphState state = graphState(graphRect);
+
+	if (restingBuild)
+	{
+		// The resting part knows nothing of the pointer, present or not.
+		state.layer = AnalysisGraphState::Layer::Resting;
+		state.cursorValid = false;
+		state.cursor = QPointF();
+		state.curveYAtCursor = 0.0;
+		state.cursorText.clear();
+		SkinManager::instance()->paintAnalysisGraph(painter, state);
+		return;
+	}
+
+	paintTransform = painter.deviceTransform();
+	paintTransformKnown = true;
+	const QRect deviceRect = paintTransform.mapRect(QRectF(rect())).toAlignedRect();
+	const int kept = layeredPainting && !hoverMoving() ? findRestingLayer(paintTransform, deviceRect) : -1;
+	if (kept < 0)
+	{
+		// No image for this picture: at rest, mid-fade, or just changed. One
+		// pass draws all of it, and its time tells the next hover whether
+		// the picture can follow a fade.
+		QElapsedTimer timer;
+		timer.start();
+		SkinManager::instance()->paintAnalysisGraph(painter, state);
+		restingPaintMs = timer.nsecsElapsed() / 1e6;
+		return;
+	}
+
+	const RestingLayer& layer = restingLayers.at(kept);
+	painter.save();
+	// Device pixel onto device pixel: the image already carries the painter's
+	// scale and offset.
+	painter.setTransform(layer.deviceTransform.inverted());
+	painter.drawPixmap(layer.deviceRect.topLeft(), layer.pixmap);
+	painter.restore();
+
+	// The pointer part is handed no trace: stroking it again is the cost the
+	// kept image exists to avoid.
+	state.layer = AnalysisGraphState::Layer::Pointer;
+	state.curves.clear();
 	SkinManager::instance()->paintAnalysisGraph(painter, state);
 }

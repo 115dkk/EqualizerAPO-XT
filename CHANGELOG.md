@@ -14,6 +14,49 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+- **Analysis graph: the readout keeps up with the pointer.** Every pointer
+  move over the graph redrew the whole picture, and Hardware Rack and Studio
+  Glass stroke the response several times for its glow. On a busy response at
+  200% display scale one move took about 150 ms in Hardware Rack, so the
+  cursor line and the reading trailed the pointer. While the pointer is over
+  the graph, the picture under the pointer's marks is now kept and only the
+  marks are redrawn: about 1 ms a move in the same window. The picture is
+  still drawn once when the pointer arrives and once after the response
+  changes. A picture that takes longer than a thirtieth of a second to draw
+  no longer fades in under the pointer; it is lit at once.
+  ([#565](https://github.com/115dkk/EqualizerAPO-XT/pull/565))
+- **Analysis panel: the four fields are slim from the moment the window
+  opens.** Source, Channel, Resolution and Position stood at the general field
+  height (36 px in Hardware Rack) until the skin was switched once, because
+  the slim rules written for them were not applied when the window opened.
+  They are applied from the start now, the Resolution field is as tall as the
+  selectors beside it in every skin, and in Hardware Rack the four fields are
+  22 px, like the caps in the filter list. The readings under them show in
+  their own type from the start as well.
+  ([#565](https://github.com/115dkk/EqualizerAPO-XT/pull/565))
+- **Analysis panel: as tall as its controls.** A blank band could stay under
+  the controls. The panel grew by one row when Phase or Group delay brought
+  the Include base delay option and kept that height afterwards, and its least
+  height was a fixed 268 px whatever the controls needed. The least height is
+  now what the controls need, the control column no longer stretches its frame
+  over empty space, and a height dragged on top of the minimum is kept when
+  the reading or the skin changes, and comes back when Fullscreen graph is
+  switched off. The first time this version opens, a panel no taller than
+  360 px is fitted to its controls once; a taller one keeps its height.
+  ([#565](https://github.com/115dkk/EqualizerAPO-XT/pull/565))
+- **Analysis panel: it stays in the window.** Pressing just under the line
+  between the list and the panel, where the pointer already shows the resize
+  arrows, dragged the panel out into a window of its own. The panel can no
+  longer be moved or torn off by dragging. Position chooses where it sits, and
+  that press now resizes it. A panel that an earlier version stored as a
+  separate window comes back docked.
+  ([#565](https://github.com/115dkk/EqualizerAPO-XT/pull/565))
+- **Settings: Open configuration folder.** The configuration files live
+  outside the program folder, so Open program folder did not lead to them.
+  Both items are translated into Korean, German, French and Chinese; Open
+  program folder was not translated before.
+  ([#565](https://github.com/115dkk/EqualizerAPO-XT/pull/565))
+
 ## v2.88.1 — 2026-11-29
 
 - **ASIO: with Allow resampling, an entry goes silent instead of playing at
