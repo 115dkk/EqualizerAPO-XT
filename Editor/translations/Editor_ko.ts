@@ -2453,7 +2453,7 @@ Alexander Walch</translation>
     <message>
         <location filename="../MainWindow.ui" line="555"/>
         <source>Show the folder the configuration files are read from</source>
-        <translation>구성 파일을 읽어 오는 폴더를 표시합니다</translation>
+        <translation>구성 파일을 읽어 오는 폴더를 엽니다</translation>
     </message>
     <message>
         <location filename="../MainWindow.ui" line="560"/>
@@ -2463,7 +2463,7 @@ Alexander Walch</translation>
     <message>
         <location filename="../MainWindow.ui" line="563"/>
         <source>Show the folder this program is installed in</source>
-        <translation>프로그램이 설치된 폴더를 표시합니다</translation>
+        <translation>프로그램이 설치된 폴더를 엽니다</translation>
     </message>
     <message>
         <location filename="../MainWindow.ui" line="568"/>
