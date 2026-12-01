@@ -84,9 +84,9 @@ std::shared_ptr<const AnalysisResponse> busyResponse()
 
 struct Scene
 {
-	const char* name;
-	AnalysisMetric metric;
-	bool includeLatency;
+	const char* name = "";
+	AnalysisMetric metric = AnalysisMetric::MagnitudeDb;
+	bool includeLatency = false;
 };
 
 const Scene kScenes[] = {
@@ -109,7 +109,11 @@ const QSize kGraphSize(940, 220);
 struct Stage
 {
 	QWidget ground;
+	// A child of ground, which deletes it.
 	EqGraphView* graph = nullptr;
+
+	Stage(const Stage&) = delete;
+	Stage& operator=(const Stage&) = delete;
 
 	Stage(const std::shared_ptr<const AnalysisResponse>& response, const Scene& scene, const QColor& color)
 	{

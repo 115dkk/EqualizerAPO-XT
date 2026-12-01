@@ -40,10 +40,9 @@ void MatrixSkin::paintAnalysisGraph(QPainter& painter, const AnalysisGraphState&
 
 		painter.setRenderHint(QPainter::Antialiasing, false);
 		if (resting)
+		{
 			painter.fillRect(state.rect, ground);
 
-		if (resting)
-		{
 			// Crisp 1px grid, integer-aligned; same rank derivation as the
 			// GraphicEQ plot.
 			QColor majorInk(mutedInk);
