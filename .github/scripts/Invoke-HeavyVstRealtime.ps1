@@ -20,14 +20,20 @@
     longer than the audio they carry (longest X ms ...)". With tracing on the
     APO writes that line for every stream that stops, overruns or not.
 
-    Variants (in order): base (the chain without a plug-in), base + reverb
-    (Wet 0.5, on L R), reverb alone. The reverb is the real plug-in, installed
-    from -ReverbUrl (a repository secret: the plug-in's author asked that its
-    link not be spread, so no workflow file names it, nothing prints it, and
-    no artifact carries the plug-in). Without -ReverbUrl only the base variant
-    runs. The upmixer is replaced by Copy lines and the binaural response by a
-    synthetic one of the same size (22 channels, 2 s at 48 kHz): the
-    maintainer's own response and upmixer are personal files.
+    Variants (in order): base (the chain with a Copy upmix and no plug-in),
+    base + reverb (Wet 0.5, on L R), upmixer (the upmixer plug-in writing the
+    twelve 7.1.4 channels instead of the Copy line), upmixer + reverb (the
+    chain the maintainer reported), reverb alone. Both plug-ins are the real
+    ones, installed from repository secrets: -ReverbUrl (the HEAVY_REVERB_URL
+    secret; the plug-in's author asked that its link not be spread, so no
+    workflow file names it, nothing prints it, and no artifact carries it)
+    and -UpmixerSource (the ZDOLBI_BINARY secret). A secret's value is an
+    http(s) address or base64 text; its bytes may be a zip, an installer or
+    the binary itself (Install-SecretPlugin). A variant whose plug-in has no
+    secret in this run is skipped. The binaural response is a synthetic one
+    of the same size as the maintainer's (22 channels, 2 s): theirs is a
+    personal file, and so is the upmixer's saved state (it runs with its
+    defaults here).
 
     The same configs also go through Benchmark offline, with the convolution
     workers adaptive and off (--fanout-fixed 0), which is where the
@@ -44,6 +50,10 @@ param(
     [Parameter(Mandatory)] [string] $ProbeDirectory,
     [Parameter(Mandatory)] [string] $SnapshotDirectory,
     [string] $ReverbUrl = $env:HEAVY_REVERB_URL,
+    [string] $UpmixerSource = $env:UPMIXER_BINARY,
+    # Where plug-in packages unpack; empty = the root of the drive with the
+    # most free space (a 5 GB package does not fit everywhere on a runner).
+    [string] $PluginWorkRoot,
     [int] $Seconds = 60,
     [string] $StageRoot = "C:\EqualizerAPO-XT-heavy-vst",
     [string] $VbCableUrl = "https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack43.zip",
@@ -275,58 +285,126 @@ $chain = @(
 ) -join "`r`n"
 
 # ---------------------------------------------------------------------------
-Write-Phase "reverb plug-in"
-$reverbLibrary = $null
-$reverbBundle = $null
-if ([string]::IsNullOrWhiteSpace($ReverbUrl)) {
-    $summary.reverb = [ordered]@{ verdict = "skipped"; reason = "no HEAVY_REVERB_URL secret (a fork, or the secret is not set)" }
-    Write-Host "::notice::the reverb variants are skipped: the HEAVY_REVERB_URL secret is not available to this run"
-} else {
-    $driveRoots = @(Get-PSDrive -PSProvider FileSystem | Where-Object { $_.Free -gt 15GB } | Sort-Object Free -Descending)
-    if ($driveRoots.Count -eq 0) { Write-Host "::error title=heavy-vst infrastructure::no drive with 15 GB free for the plug-in package"; exit $InfrastructureExitCode }
-    $work = Join-Path "$($driveRoots[0].Name):\" "heavy-reverb"
+function Get-Vst3Bundles {
+    return @(foreach ($folder in $vst3Folders) { if (Test-Path -LiteralPath $folder) { Get-ChildItem -LiteralPath $folder -Directory -Filter "*.vst3" | ForEach-Object FullName } })
+}
+
+function Test-InnoInstaller([string] $path) {
+    $file = Get-Item -LiteralPath $path
+    if ($file.Length -gt 200MB) { return $false }
+    $text = [System.Text.Encoding]::ASCII.GetString([System.IO.File]::ReadAllBytes($path))
+    return $text.Contains("Inno Setup")
+}
+
+# Installs one plug-in from a secret's value: an http(s) address or base64
+# text, whose bytes are a zip, an Inno Setup installer, or the plug-in binary
+# itself. A zip may hold an installer (run from where it unpacked, beside its
+# data), a .vst3 bundle folder, or a bare binary. Returns the bundle and its
+# x86_64-win binary, or $null for an empty secret. Nothing here prints the
+# value; the runner masks it as well.
+function Install-SecretPlugin([string] $source, [string] $label) {
+    if ([string]::IsNullOrWhiteSpace($source)) { return $null }
+    $workRoot = $PluginWorkRoot
+    if (-not $workRoot) {
+        $drive = Get-PSDrive -PSProvider FileSystem | Where-Object { $_.Free -gt 15GB } | Sort-Object Free -Descending | Select-Object -First 1
+        if (-not $drive) { Write-Host "::error title=heavy-vst infrastructure::no drive with 15 GB free for the $label package"; exit $InfrastructureExitCode }
+        $workRoot = "$($drive.Name):\"
+    }
+    $work = Join-Path $workRoot "secret-plugin-$label"
+    if (Test-Path -LiteralPath $work) { Remove-Item -LiteralPath $work -Recurse -Force }
     New-Item -ItemType Directory -Force -Path $work | Out-Null
-    $package = Join-Path $work "package.zip"
-    # curl.exe follows the download host's redirect; -s keeps the address out of
-    # the log (the runner masks the secret as well).
-    & curl.exe -s -S -L --retry 3 -A "Mozilla/5.0" -o $package $ReverbUrl
-    $global:LASTEXITCODE = 0
-    $size = if (Test-Path -LiteralPath $package) { (Get-Item -LiteralPath $package).Length } else { 0 }
-    Write-Host ("package: {0:N2} GB" -f ($size / 1GB))
-    if ($size -lt 1GB) { Write-Host "::error title=heavy-vst infrastructure::the plug-in package did not download (got $size bytes)"; exit $InfrastructureExitCode }
-    $unpacked = Join-Path $work "unpacked"
-    New-Item -ItemType Directory -Force -Path $unpacked | Out-Null
-    & tar.exe -xf $package -C $unpacked
-    if ($LASTEXITCODE -ne 0) { throw "tar could not unpack the plug-in package (exit $LASTEXITCODE)" }
-    Remove-Item -LiteralPath $package -Force
-    $installer = Get-ChildItem -LiteralPath $unpacked -Filter "*Setup*.exe" -Recurse | Select-Object -First 1
-    if (-not $installer) { throw "no installer in the plug-in package" }
-    $before = @(foreach ($folder in $vst3Folders) { if (Test-Path -LiteralPath $folder) { Get-ChildItem -LiteralPath $folder -Directory -Filter "*.vst3" | ForEach-Object FullName } })
-    # The installer's log names the plug-in, so it stays on the runner.
-    $installLog = Join-Path $work "install.log"
-    $run = Invoke-ExternalProgram $installer.FullName @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/ALLUSERS", "/LOG=$installLog") 1200 $installer.DirectoryName
-    Write-Host "installer exit code $($run.ExitCode)"
-    Remove-Item -LiteralPath $unpacked -Recurse -Force
-    $after = @(foreach ($folder in $vst3Folders) { if (Test-Path -LiteralPath $folder) { Get-ChildItem -LiteralPath $folder -Directory -Filter "*.vst3" | ForEach-Object FullName } })
-    $bundle = @($after | Where-Object { $before -notcontains $_ }) | Select-Object -First 1
-    if (-not $bundle) { throw "the installer added no VST3 bundle to Common Files or the user's VST3 folder" }
-    $reverbBundle = $bundle
-    # The audio engine runs as LOCAL SERVICE; a per-user install is not readable to it.
+    $payload = Join-Path $work "payload.bin"
+    $value = $source.Trim()
+    if ($value -match '^https?://') {
+        # -s keeps the address out of the log; -L follows the host's redirects.
+        & curl.exe -s -S -L --retry 3 -A "Mozilla/5.0" -o $payload $value
+        $global:LASTEXITCODE = 0
+    } else {
+        try { [System.IO.File]::WriteAllBytes($payload, [Convert]::FromBase64String(($value -replace '\s', ''))) }
+        catch { throw "the $label secret is neither an http(s) address nor base64" }
+    }
+    $size = if (Test-Path -LiteralPath $payload) { (Get-Item -LiteralPath $payload).Length } else { 0 }
+    Write-Host ("{0} payload: {1:N1} MB" -f $label, ($size / 1MB))
+    if ($size -lt 4KB) { Write-Host "::error title=heavy-vst infrastructure::the $label payload did not download (got $size bytes)"; exit $InfrastructureExitCode }
+    $magic = New-Object byte[] 2
+    $stream = [System.IO.File]::OpenRead($payload)
+    try { [void]$stream.Read($magic, 0, 2) } finally { $stream.Dispose() }
+    $root = Join-Path $work "unpacked"
+    New-Item -ItemType Directory -Force -Path $root | Out-Null
+    if ($magic[0] -eq 0x50 -and $magic[1] -eq 0x4B) {
+        # Windows' own tar (bsdtar): Git's tar, also on the runner's PATH, reads
+        # "D:" as a host name.
+        & (Join-Path $env:SystemRoot "System32\tar.exe") -xf $payload -C $root
+        if ($LASTEXITCODE -ne 0) { throw "tar could not unpack the $label package (exit $LASTEXITCODE)" }
+        Remove-Item -LiteralPath $payload -Force
+    } elseif ($magic[0] -eq 0x4D -and $magic[1] -eq 0x5A) {
+        Move-Item -LiteralPath $payload -Destination (Join-Path $root "payload.exe")
+    } else {
+        throw "the $label payload is neither a zip nor a Windows binary"
+    }
+
+    $bundle = $null
+    $installer = Get-ChildItem -LiteralPath $root -Recurse -File -Filter "*.exe" | Where-Object { Test-InnoInstaller $_.FullName } | Select-Object -First 1
+    if ($installer) {
+        $before = Get-Vst3Bundles
+        # The installer's log names the plug-in, so it stays on the runner.
+        $run = Invoke-ExternalProgram $installer.FullName @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/ALLUSERS", "/LOG=$(Join-Path $work 'install.log')") 1200 $installer.DirectoryName
+        Write-Host "$label installer exit code $($run.ExitCode)"
+        $bundle = @(Get-Vst3Bundles | Where-Object { $before -notcontains $_ }) | Select-Object -First 1
+        if (-not $bundle) { throw "the $label installer added no VST3 bundle to Common Files or the user's VST3 folder" }
+    } else {
+        $target = Join-Path $StageRoot "plugins\$label.vst3"
+        if (Test-Path -LiteralPath $target) { Remove-Item -LiteralPath $target -Recurse -Force }
+        $folder = Get-ChildItem -LiteralPath $root -Recurse -Directory -Filter "*.vst3" | Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName "Contents\x86_64-win") } | Select-Object -First 1
+        if ($folder) {
+            New-Item -ItemType Directory -Force -Path (Split-Path -Parent $target) | Out-Null
+            Copy-Item -LiteralPath $folder.FullName -Destination $target -Recurse -Force
+        } else {
+            $binary = Get-ChildItem -LiteralPath $root -Recurse -File | Where-Object { $_.Extension -in ".vst3", ".dll", ".exe" } | Sort-Object Length -Descending | Select-Object -First 1
+            if (-not $binary) { throw "the $label package holds no installer, bundle or binary" }
+            $binDir = Join-Path $target "Contents\x86_64-win"
+            New-Item -ItemType Directory -Force -Path $binDir | Out-Null
+            Copy-Item -LiteralPath $binary.FullName -Destination (Join-Path $binDir "$label.vst3") -Force
+        }
+        $bundle = $target
+    }
+    Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue
+    # The audio engine runs as LOCAL SERVICE; neither a per-user install nor
+    # the stage folder is readable to it by default.
     & icacls $bundle /grant "*S-1-5-19:(OI)(CI)RX" /T /Q | Out-Null
     $global:LASTEXITCODE = 0
-    $reverbLibrary = Get-ChildItem -LiteralPath (Join-Path $bundle "Contents\x86_64-win") -Filter "*.vst3" -File | Select-Object -First 1 -ExpandProperty FullName
-    if (-not $reverbLibrary) { throw "no x86_64-win binary in the installed bundle" }
-    $scope = if ($bundle.StartsWith($env:CommonProgramFiles, [System.StringComparison]::OrdinalIgnoreCase)) { "all users" } else { "this user (granted to LOCAL SERVICE)" }
-    $summary.reverb = [ordered]@{ verdict = "installed"; scope = $scope }
-    Write-Host "reverb installed for $scope"
+    $library = Get-ChildItem -LiteralPath (Join-Path $bundle "Contents\x86_64-win") -Filter "*.vst3" -File | Select-Object -First 1 -ExpandProperty FullName
+    if (-not $library) { throw "no x86_64-win binary in the $label bundle" }
+    $scope = if ($installer -and $bundle.StartsWith($env:CommonProgramFiles, [System.StringComparison]::OrdinalIgnoreCase)) { "installed for all users" }
+        elseif ($installer) { "installed for this user (granted to LOCAL SERVICE)" } else { "unpacked into the stage folder" }
+    Write-Host "${label}: $scope"
+    return [pscustomobject]@{ Bundle = $bundle; Library = $library; Scope = $scope }
+}
+
+Write-Phase "plug-ins"
+$reverb = Install-SecretPlugin $ReverbUrl "reverb"
+$upmixer = Install-SecretPlugin $UpmixerSource "upmixer"
+$reverbLibrary = if ($reverb) { $reverb.Library } else { $null }
+$reverbBundle = if ($reverb) { $reverb.Bundle } else { $null }
+$summary.reverb = if ($reverb) { [ordered]@{ verdict = "installed"; scope = $reverb.Scope } } else { [ordered]@{ verdict = "skipped"; reason = "no HEAVY_REVERB_URL secret (a fork, or the secret is not set)" } }
+$summary.upmixer = if ($upmixer) { [ordered]@{ verdict = "installed"; scope = $upmixer.Scope } } else { [ordered]@{ verdict = "skipped"; reason = "no ZDOLBI_BINARY secret" } }
+if (-not $reverb) { Write-Host "::notice::the reverb variants are skipped: the HEAVY_REVERB_URL secret is not available to this run" }
+if (-not $upmixer) { Write-Host "::notice::the upmixer variants are skipped: the ZDOLBI_BINARY secret is not available to this run" }
+
+# The upmixer chain: the plug-in writes the twelve 7.1.4 channels in place of
+# the Copy line (its default state, no ChunkData).
+$upmixChain = $null
+if ($upmixer) {
+    $upmixLine = "VSTPlugin: Library `"$($upmixer.Library)`" Input Stereo InputChannels L,R Output 7.1.4 OutputChannels VFL,VFR,VFC,VLFE,VBL,VBR,VSL,VSR,VTFL,VTFR,VTBL,VTBR"
+    $upmixChain =($chain -split "`r`n" | ForEach-Object { if ($_.StartsWith("Copy: VFL=L ")) { $upmixLine } else { $_ } }) -join "`r`n"
 }
 
 $variants = @([pscustomobject]@{ Name = "base"; Text = $chain })
-if ($reverbLibrary) {
-    $reverbLine = "VSTPlugin: Library `"$reverbLibrary`" Input Stereo Output Stereo InputChannels L,R OutputChannels L,R Wet 0.5"
-    $variants += [pscustomobject]@{ Name = "base+reverb"; Text = "$chain`r`n$reverbLine" }
-    $variants += [pscustomobject]@{ Name = "reverb"; Text = "Preamp: -20 dB`r`n$reverbLine" }
-}
+$reverbLine = if ($reverbLibrary) { "VSTPlugin: Library `"$reverbLibrary`" Input Stereo Output Stereo InputChannels L,R OutputChannels L,R Wet 0.5" } else { $null }
+if ($reverbLine) { $variants += [pscustomobject]@{ Name = "base+reverb"; Text = "$chain`r`n$reverbLine" } }
+if ($upmixChain) { $variants += [pscustomobject]@{ Name = "upmixer"; Text = $upmixChain } }
+if ($upmixChain -and $reverbLine) { $variants += [pscustomobject]@{ Name = "upmixer+reverb"; Text = "$upmixChain`r`n$reverbLine" } }
+if ($reverbLine) { $variants += [pscustomobject]@{ Name = "reverb"; Text = "Preamp: -20 dB`r`n$reverbLine" } }
 
 function Publish-Diagnostics {
     $names = @()

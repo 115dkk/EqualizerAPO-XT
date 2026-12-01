@@ -10,10 +10,12 @@
 # administrator. .github/scripts/Invoke-HeavyVstRealtime.ps1 explains the
 # rounds; the step summary has the tables.
 #
-# The plug-in comes from the HEAVY_REVERB_URL repository secret. Its author
+# The reverb comes from the HEAVY_REVERB_URL repository secret. Its author
 # asked that its link not be spread, so this file does not name it, the log
-# does not print it, and no artifact carries the plug-in. A run without the
-# secret (a fork) measures the chain without the plug-in only.
+# does not print it, and no artifact carries the plug-in. The upmixer (the
+# maintainer reported upmixer -> binaural response -> reverb) comes from the
+# ZDOLBI_BINARY secret. A run without a secret (a fork) skips the variants
+# that need it.
 #
 # The product under test is the x64-avx2 artifact of a "Build EqualizerAPO"
 # run: build_run_id when given, otherwise the newest successful run that still
@@ -103,6 +105,7 @@ jobs:
       shell: pwsh
       env:
         HEAVY_REVERB_URL: ${{ secrets.HEAVY_REVERB_URL }}
+        UPMIXER_BINARY: ${{ secrets.ZDOLBI_BINARY }}
         SECONDS_PER_VARIANT: ${{ github.event.inputs.seconds || '60' }}
       run: |
         $probes = Get-ChildItem -Path "${{ github.workspace }}\artifacts\capture-probes" -Recurse -Include "*.exe", "*.dll"
