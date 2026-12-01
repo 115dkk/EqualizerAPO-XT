@@ -289,6 +289,22 @@ function Get-Vst3Bundles {
     return @(foreach ($folder in $vst3Folders) { if (Test-Path -LiteralPath $folder) { Get-ChildItem -LiteralPath $folder -Directory -Filter "*.vst3" | ForEach-Object FullName } })
 }
 
+# A share page serves HTML rather than the file. Google Drive's file id goes to
+# its direct download host (confirm=t passes the large-file warning), and a
+# Dropbox link asks for the file with dl=1. Anything else is used as given.
+function Resolve-DownloadAddress([string] $address) {
+    if ($address -match '://(drive|docs)\.google\.com/|://drive\.usercontent\.google\.com/') {
+        if ($address -match '/file/d/([A-Za-z0-9_-]+)' -or $address -match '[?&]id=([A-Za-z0-9_-]+)') {
+            return "https://drive.usercontent.google.com/download?id=$($Matches[1])&export=download&confirm=t"
+        }
+    }
+    if ($address -match '://(www\.)?dropbox\.com/') {
+        if ($address -match '([?&])dl=0') { return $address -replace '([?&])dl=0', '${1}dl=1' }
+        if ($address -notmatch '[?&]dl=1') { return $address + $(if ($address.Contains('?')) { '&dl=1' } else { '?dl=1' }) }
+    }
+    return $address
+}
+
 function Test-InnoInstaller([string] $path) {
     $file = Get-Item -LiteralPath $path
     if ($file.Length -gt 200MB) { return $false }
@@ -317,7 +333,7 @@ function Install-SecretPlugin([string] $source, [string] $label) {
     $value = $source.Trim()
     if ($value -match '^https?://') {
         # -s keeps the address out of the log; -L follows the host's redirects.
-        & curl.exe -s -S -L --retry 3 -A "Mozilla/5.0" -o $payload $value
+        & curl.exe -s -S -L --retry 3 -A "Mozilla/5.0" -o $payload (Resolve-DownloadAddress $value)
         $global:LASTEXITCODE = 0
     } else {
         try { [System.IO.File]::WriteAllBytes($payload, [Convert]::FromBase64String(($value -replace '\s', ''))) }
@@ -329,6 +345,10 @@ function Install-SecretPlugin([string] $source, [string] $label) {
     $magic = New-Object byte[] 2
     $stream = [System.IO.File]::OpenRead($payload)
     try { [void]$stream.Read($magic, 0, 2) } finally { $stream.Dispose() }
+    if ($magic[0] -eq 0x3C) {
+        Write-Host "::error title=heavy-vst infrastructure::the $label address served a web page ($size bytes), not a file. Give the secret a direct download address (a Google Drive or Dropbox share link is converted; other hosts need their direct link)."
+        exit $InfrastructureExitCode
+    }
     $root = Join-Path $work "unpacked"
     New-Item -ItemType Directory -Force -Path $root | Out-Null
     if ($magic[0] -eq 0x50 -and $magic[1] -eq 0x4B) {
