@@ -70,7 +70,7 @@ inline constexpr char RecentFiles[] = "recentFiles";
 // A dock height the layout before AnalysisDockExtraHeight could reach without
 // the user dragging it: its tallest control column, with the base-delay row
 // that phase and group delay add and never took back.
-inline constexpr int LegacyAnalysisDockCeiling = 340;
+inline constexpr int LegacyAnalysisDockCeiling = 360;
 
 // The extra height the analysis dock gets when the window opens. A stored
 // value is the user's. Without one - the first start after an update from a

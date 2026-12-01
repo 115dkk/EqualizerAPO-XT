@@ -275,6 +275,8 @@ int judgeMoves(const QString& label)
 	{
 		Stage stage(response, scene, ground);
 		EqGraphView& graph = *stage.graph;
+		// Painted like a shown window, without a window on the desktop.
+		stage.ground.setAttribute(Qt::WA_DontShowOnScreen);
 		stage.ground.show();
 		settle(60);
 
@@ -289,9 +291,16 @@ int judgeMoves(const QString& label)
 		const QPointF entry(40.0, graph.height() * 0.5);
 		QEnterEvent enter(entry, entry, graph.mapToGlobal(entry));
 		QApplication::sendEvent(&graph, &enter);
-		// The hover fade, where the picture is light enough to play it.
-		settle(400);
+		// The hover fade plays where the picture is light enough, and no
+		// image is kept while it does. The count starts once one is.
+		QElapsedTimer fade;
+		fade.start();
 		moveTo(0.02);
+		while (!graph.prepareRestingLayer() && fade.elapsed() < 5000)
+		{
+			settle(50);
+			moveTo(0.02);
+		}
 
 		// Across the whole plot, the band without a reading included.
 		const int afterArrival = graph.restingPaintCount();

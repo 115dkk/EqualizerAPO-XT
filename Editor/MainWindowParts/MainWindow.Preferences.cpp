@@ -599,18 +599,11 @@ void MainWindow::updateAnalysisDockFloor(int extra)
 		resizeDocks({ dock }, { content.height() + extra }, Qt::Vertical);
 }
 
-void MainWindow::restoreAnalysisDockHeight()
+void MainWindow::restoreAnalysisDockHeight(const QVariant& stored)
 {
 	QDockWidget* dock = ui->analysisDockWidget;
 	if (dock->isHidden() || !analysisControlsBesideGraph() || analysisDockFloorHeight <= 0)
 		return;
-	// The layout probe starts without the user's saved arrangement.
-	QVariant stored(0);
-	if (!analysisLayoutTestMode)
-	{
-		QSettings settings(QString::fromWCharArray(EDITOR_REGPATH), QSettings::NativeFormat);
-		stored = settings.value(QLatin1String(EditorSettings::Keys::AnalysisDockExtraHeight));
-	}
 	const int height = analysisDockFloorHeight
 		+ EditorSettings::analysisDockExtraHeight(stored, dock->height(), analysisDockFloorHeight);
 	if (dock->height() != height)
@@ -620,11 +613,21 @@ void MainWindow::restoreAnalysisDockHeight()
 void MainWindow::showEvent(QShowEvent* event)
 {
 	QMainWindow::showEvent(event);
-	if (!analysisDockHeightRestored)
-	{
-		analysisDockHeightRestored = true;
-		restoreAnalysisDockHeight();
-	}
+	if (analysisDockHeightRestored)
+		return;
+	analysisDockHeightRestored = true;
+	// Queued: the docks take the sizes of the stored arrangement in the layout
+	// pass this show starts, and the height is read after it.
+	QMetaObject::invokeMethod(this, [this]() {
+		// The layout probe starts without the user's saved arrangement.
+		QVariant stored(0);
+		if (!analysisLayoutTestMode)
+		{
+			QSettings settings(QString::fromWCharArray(EDITOR_REGPATH), QSettings::NativeFormat);
+			stored = settings.value(QLatin1String(EditorSettings::Keys::AnalysisDockExtraHeight));
+		}
+		restoreAnalysisDockHeight(stored);
+	}, Qt::QueuedConnection);
 }
 
 void MainWindow::setCurrentRenderMode(FilterTable::RenderMode mode)

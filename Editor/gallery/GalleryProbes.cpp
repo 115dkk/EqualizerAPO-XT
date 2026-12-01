@@ -816,6 +816,9 @@ bool SkinGallery::armWindowShotProbe(MainWindow& window, const QStringList& argu
 //     base-delay row comes and goes, and across a skin switch.
 //   - A window state saved with the dock floating, as earlier versions could
 //     save it, brings the dock back docked in its area.
+//   - On opening, the dock gets its floor plus the stored extra height; with
+//     nothing stored, a height the old layout could reach fits the contents
+//     and a taller one stays. The window's own show runs that step.
 // ---------------------------------------------------------------------------
 
 bool SkinGallery::armAnalysisDockProbe(MainWindow& window)
@@ -977,6 +980,18 @@ bool SkinGallery::armAnalysisDockProbe(MainWindow& window)
 		const Measure atStart = measure(QStringLiteral("%1 %2 at start").arg(startSkin, startDark ? QStringLiteral("dark") : QStringLiteral("light")));
 		metricRoundTrip(QStringLiteral("parked"));
 
+		// The drags run in Hardware Rack: its separator is 1 px, the case in
+		// which the title's top row shows the resize arrows.
+		if (startSkin != QStringLiteral("rack"))
+		{
+			if (QAction* rack = findSkinAction(window, QStringLiteral("rack")))
+			{
+				rack->trigger();
+				settleFor(500);
+			}
+			park();
+		}
+
 		// A drag on the title.
 		{
 			const int height = dock->height();
@@ -1011,6 +1026,7 @@ bool SkinGallery::armAnalysisDockProbe(MainWindow& window)
 			check(!dock->isFloating() && qAbs(dock->height() - (height + 40)) <= 2,
 				QStringLiteral("a 40 px drag on the separator left the dock at %1 from %2").arg(dock->height()).arg(height));
 		}
+		check(extent == 1, QStringLiteral("Hardware Rack's separator is %1 px; the title-row drag needs the 1 px case").arg(extent));
 		if (extent == 1)
 		{
 			const int height = dock->height();
@@ -1097,6 +1113,51 @@ bool SkinGallery::armAnalysisDockProbe(MainWindow& window)
 			check(dockedByRestore && !dock->isFloating() && dock->isVisible()
 				&& window.dockWidgetArea(dock) == Qt::BottomDockWidgetArea,
 				QStringLiteral("a stored state with the dock floating did not bring it back docked at the bottom"));
+		}
+
+		// The height the dock is given when the window opens.
+		{
+			MainWindow::Probe probe = window.probe();
+			park();
+			const int floor = dock->height();
+			const auto openedFrom = [&](int restoredHeight, const QVariant& stored) {
+				window.resizeDocks({ dock }, { restoredHeight }, Qt::Vertical);
+				settleFor(200);
+				probe.restoreAnalysisDockHeight(stored);
+				settleFor(200);
+				return dock->height();
+			};
+			const int ceiling = EditorSettings::LegacyAnalysisDockCeiling;
+			const int legacyLow = openedFrom(floor + 60, QVariant());
+			const int legacyTall = openedFrom(ceiling + 40, QVariant());
+			const int storedExtra = openedFrom(floor, QVariant(70));
+			const int storedZero = openedFrom(floor + 120, QVariant(0));
+			// The same step as the window's own show runs it. The test window
+			// reads no stored value of the user's and takes zero.
+			window.resizeDocks({ dock }, { floor + 90 }, Qt::Vertical);
+			settleFor(200);
+			const int beforeShow = dock->height();
+			probe.rearmAnalysisDockHeightRestore();
+			window.hide();
+			settleFor(100);
+			window.show();
+			settleFor(400);
+			const int afterShow = dock->height();
+			fprintf(stderr, "  on opening (floor %d): nothing stored %d -> %d and %d -> %d, stored 70 -> %d, stored 0 from %d -> %d, "
+				"through a show %d -> %d\n",
+				floor, floor + 60, legacyLow, ceiling + 40, legacyTall, storedExtra, floor + 120, storedZero,
+				beforeShow, afterShow);
+			check(legacyLow == floor, QStringLiteral("with nothing stored a dock of %1 opened at %2, floor %3 expected")
+				.arg(floor + 60).arg(legacyLow).arg(floor));
+			check(legacyTall == ceiling + 40, QStringLiteral("with nothing stored a dock of %1 opened at %2")
+				.arg(ceiling + 40).arg(legacyTall));
+			check(storedExtra == floor + 70, QStringLiteral("a stored extra of 70 opened the dock at %1, %2 expected")
+				.arg(storedExtra).arg(floor + 70));
+			check(storedZero == floor, QStringLiteral("a stored extra of 0 opened the dock at %1, floor %2 expected")
+				.arg(storedZero).arg(floor));
+			check(beforeShow == floor + 90 && afterShow == floor,
+				QStringLiteral("the window's show took the dock from %1 to %2, floor %3 expected")
+					.arg(beforeShow).arg(afterShow).arg(floor));
 		}
 
 		metric->setCurrentIndex(originalMetric);

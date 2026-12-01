@@ -128,6 +128,11 @@ public:
 		// step that applies a stored one when the window opens.
 		QByteArray windowState() const;
 		void restoreWindowState(const QByteArray& state);
+		// The analysis dock's height on opening, from a stored extra height
+		// (an invalid QVariant for none), and the switch that lets the next
+		// show of the window run that step again.
+		void restoreAnalysisDockHeight(const QVariant& stored);
+		void rearmAnalysisDockHeightRestore();
 
 	private:
 		MainWindow& mainWindow;
@@ -226,10 +231,10 @@ private:
 	// contents and handed to updateAnalysisDockFloor after it.
 	int analysisDockExtra() const;
 	void updateAnalysisDockFloor(int extra);
-	// Gives the analysis dock the extra height the user last chose
-	// (EditorSettings::analysisDockExtraHeight). Runs once, when the window is
-	// first shown and the docks have their sizes.
-	void restoreAnalysisDockHeight();
+	// Gives the analysis dock the extra height the user last chose, from the
+	// stored value (EditorSettings::analysisDockExtraHeight). Runs once, after
+	// the window is first shown and the docks have their sizes.
+	void restoreAnalysisDockHeight(const QVariant& stored);
 	// Whether the controls sit beside the graph (dock above or below the list)
 	// rather than over it (dock on the right).
 	bool analysisControlsBesideGraph() const;
