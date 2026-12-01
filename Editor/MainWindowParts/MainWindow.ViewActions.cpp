@@ -206,6 +206,10 @@ void MainWindow::knobRangeSelected(QAction* action)
 
 void MainWindow::toggleGraphFullscreen()
 {
+	// Read while the dock still has the height the user gave it: filling the
+	// window, its height is the window's.
+	if (!graphFullscreen)
+		analysisDockExtraBeforeFullscreen = analysisDockExtra();
 	graphFullscreen = !graphFullscreen;
 	if (graphFullscreen)
 	{
@@ -223,6 +227,10 @@ void MainWindow::toggleGraphFullscreen()
 		ui->mainToolBar->setVisible(toolbarVisibleBeforeGraphFullscreen);
 	}
 	ui->analysisDockWidget->setVisible(true);
+	// Back from filling the window, the dock takes the height it had. Left to
+	// the layout it kept most of the window and the list got its minimum.
+	if (!graphFullscreen)
+		updateAnalysisDockFloor(analysisDockExtraBeforeFullscreen);
 	if (fullscreenGraphAction != nullptr)
 		fullscreenGraphAction->setChecked(graphFullscreen);
 }

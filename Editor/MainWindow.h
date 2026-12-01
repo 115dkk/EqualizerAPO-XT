@@ -316,6 +316,9 @@ private:
 	bool analysisDockHeightRestored = false;
 	// The dock's least height as updateAnalysisDockFloor last set it; 0 before.
 	int analysisDockFloorHeight = 0;
+	// The dock's extra height when the graph went fullscreen, given back when
+	// it leaves.
+	int analysisDockExtraBeforeFullscreen = 0;
 	// Snapshot for leaving graph fullscreen: hiding the toolbar on the way in
 	// unchecks actionToolbar through the visibilityChanged sync, so the
 	// action's checked state cannot say whether the user wanted the bar.

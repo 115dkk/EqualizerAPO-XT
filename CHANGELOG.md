@@ -40,9 +40,9 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
   height was a fixed 268 px whatever the controls needed. The least height is
   now what the controls need, the control column no longer stretches its frame
   over empty space, and a height dragged on top of the minimum is kept when
-  the reading or the skin changes. The first time this version opens, a panel
-  no taller than 360 px is fitted to its controls once; a taller one keeps its
-  height.
+  the reading or the skin changes, and comes back when Fullscreen graph is
+  switched off. The first time this version opens, a panel no taller than
+  360 px is fitted to its controls once; a taller one keeps its height.
   ([#565](https://github.com/115dkk/EqualizerAPO-XT/pull/565))
 - **Analysis panel: it stays in the window.** Pressing just under the line
   between the list and the panel, where the pointer already shows the resize

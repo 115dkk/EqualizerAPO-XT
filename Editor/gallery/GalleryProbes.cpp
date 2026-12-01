@@ -816,6 +816,8 @@ bool SkinGallery::armWindowShotProbe(MainWindow& window, const QStringList& argu
 //     base-delay row comes and goes, and across a skin switch.
 //   - A window state saved with the dock floating, as earlier versions could
 //     save it, brings the dock back docked in its area.
+//   - The fullscreen graph fills the window and gives the dock its height
+//     back, with a change of reading in between.
 //   - On opening, the dock gets its floor plus the stored extra height; with
 //     nothing stored, a height the old layout could reach fits the contents
 //     and a taller one stays. The window's own show runs that step.
@@ -1042,6 +1044,26 @@ bool SkinGallery::armAnalysisDockProbe(MainWindow& window)
 			}
 		}
 		metricRoundTrip(QStringLiteral("dragged taller"));
+
+		// The graph filling the window (Fullscreen graph) and coming back: the
+		// dock returns to the height it had, and what it had on top of its floor
+		// while it filled the window is not taken for a dragged height.
+		{
+			const int height = dock->height();
+			QMetaObject::invokeMethod(&window, "toggleGraphFullscreen", Qt::DirectConnection);
+			settleFor(300);
+			const int filling = dock->height();
+			metric->setCurrentIndex(1);
+			settleFor(250);
+			metric->setCurrentIndex(0);
+			settleFor(250);
+			QMetaObject::invokeMethod(&window, "toggleGraphFullscreen", Qt::DirectConnection);
+			settleFor(300);
+			fprintf(stderr, "  fullscreen graph: dock %d, %d filling the window, %d after\n", height, filling, dock->height());
+			check(filling > height, QStringLiteral("the fullscreen graph did not fill the window (%1 from %2)").arg(filling).arg(height));
+			check(dock->height() == height,
+				QStringLiteral("the dock was %1 before the fullscreen graph and is %2 after it").arg(height).arg(dock->height()));
+		}
 
 		// The walk through the skins. The dragged height is carried over the
 		// first switch, then each skin is measured parked.
