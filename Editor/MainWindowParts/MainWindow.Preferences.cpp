@@ -7,6 +7,7 @@
 
 #include <sstream>
 #include "services/registry/RegistryPaths.h"
+#include <QDockWidget>
 #include <QDrag>
 #include <QElapsedTimer>
 #include <QLabel>
@@ -176,6 +177,11 @@ void MainWindow::loadPreferences()
 	QVariant stateValue = analysisLayoutTestMode ? QVariant() : settings.value(QLatin1String(EditorSettings::Keys::WindowState));
 	if (stateValue.isValid())
 		restoreState(stateValue.toByteArray(), kWindowStateVersion);
+	// A state saved while the dock could still be torn off may hold it as a
+	// window of its own. It can no longer be dragged back, so it is docked
+	// here; applyRedesignPreferences below puts it in the chosen area.
+	if (ui->analysisDockWidget->isFloating())
+		ui->analysisDockWidget->setFloating(false);
 	// The saved window state can carry a hidden main toolbar (e.g. the app
 	// was closed while the graph was fullscreen, which hides it), and nothing
 	// else ever re-shows it - the "the save/tools row is gone" report, with
@@ -211,6 +217,10 @@ void MainWindow::savePreferences()
 	settings.setValue(QLatin1String(EditorSettings::Keys::AnalysisStartFrom), ui->startFromComboBox->currentIndex());
 	settings.setValue(QLatin1String(EditorSettings::Keys::AnalysisChannel), ui->analysisChannelComboBox->currentText());
 	settings.setValue(QLatin1String(EditorSettings::Keys::AnalysisResolution), ui->resolutionSpinBox->value());
+	// Only where the height is the user's: not while the graph fills the
+	// window, and not on the right, where the dock is as tall as the window.
+	if (isVisible() && !graphFullscreen && !ui->analysisDockWidget->isHidden() && analysisControlsBesideGraph())
+		settings.setValue(QLatin1String(EditorSettings::Keys::AnalysisDockExtraHeight), analysisDockExtra());
 	// analysis/zoomX/zoomY are intentionally not persisted: the active graph
 	// (EqGraphView) does not expose zoom, and persisting the hidden legacy
 	// view's zoom would only resurrect the bug where reloads applied stale
@@ -466,6 +476,9 @@ void MainWindow::applyRedesignPreferences()
 	else if (graphDockPosition == 2)
 		area = Qt::RightDockWidgetArea;
 	const bool dockAreaChanged = dockWidgetArea(ui->analysisDockWidget) != area;
+	// Read before the dock moves: an extra height dragged in one area says
+	// nothing about another, and a dock that changes area starts at its floor.
+	const int dockExtra = dockAreaChanged ? 0 : analysisDockExtra();
 	// Re-home the analysis dock only when it is not already in the target area.
 	// loadPreferences() runs this both before and after QMainWindow::restoreState();
 	// removing and re-adding a dock that restoreState has just laid out can free a
@@ -494,7 +507,12 @@ void MainWindow::applyRedesignPreferences()
 	// that orientation, while preserving the compact horizontal layout.
 	QSizePolicy controlPolicy = ui->analysisControlBar->sizePolicy();
 	controlPolicy.setHorizontalPolicy(dockOnRight ? QSizePolicy::Expanding : QSizePolicy::Maximum);
+	// The column is as tall as its rows and keeps to the top of the dock.
+	// Beside a graph the user dragged taller it does not stretch its frame
+	// over rows it does not have.
+	controlPolicy.setVerticalPolicy(QSizePolicy::Fixed);
 	ui->analysisControlBar->setSizePolicy(controlPolicy);
+	ui->analysisDockLayout->setAlignment(ui->analysisControlBar, dockOnRight ? Qt::Alignment() : Qt::AlignTop);
 	ui->analysisControlBar->setMaximumWidth(dockOnRight
 		? QWIDGETSIZE_MAX : analysisControlBarWidth);
 
@@ -516,27 +534,87 @@ void MainWindow::applyRedesignPreferences()
 		resizeDocks({ ui->analysisDockWidget }, { preferredWidth }, Qt::Horizontal);
 	}
 	ui->analysisDockWidget->setVisible(graphFullscreen || graphWasShown);
-	updateAnalysisDockFloor();
+	updateAnalysisDockFloor(dockExtra);
 
 	setCurrentRenderMode(currentRenderMode);
 }
 
+bool MainWindow::analysisControlsBesideGraph() const
+{
+	const Qt::DockWidgetArea area = dockWidgetArea(ui->analysisDockWidget);
+	return area == Qt::TopDockWidgetArea || area == Qt::BottomDockWidgetArea;
+}
+
+int MainWindow::analysisDockExtra() const
+{
+	const QDockWidget* dock = ui->analysisDockWidget;
+	if (analysisDockFloorHeight <= 0 || !isVisible() || graphFullscreen || dock->isHidden()
+		|| !analysisControlsBesideGraph())
+		return 0;
+	return qMax(0, dock->height() - analysisDockFloorHeight);
+}
+
 // The analysis dock can be dragged down to its minimum size, and users park
-// it there. That minimum used to be whatever the active skin's control bar
-// and dock title added up to, and the skins differ by up to 20px (rack's 10pt
-// bar is the smallest, minimal's tracked captions the widest), so a graph
-// parked at the floor in one skin grew on the next skin switch. Pin one
-// floor for every skin: the larger of a fixed budget sized to the biggest
-// skin and the live content minimum, so no skin can squeeze its controls
-// and none can undercut the others.
-void MainWindow::updateAnalysisDockFloor()
+// it there. That minimum is what the contents need: the control column of the
+// active skin or the graph's own least height, whichever is taller. A fixed
+// floor sized to the tallest skin left a blank band under every shorter
+// column.
+//
+// What the user drags on top of the minimum is theirs. When the contents
+// change height - another skin, the base-delay row that comes with phase and
+// group delay - the dock keeps that extra and follows, so a dock parked at
+// the minimum stays parked instead of growing with a taller column and
+// keeping the height once the column is short again. The caller reads the
+// extra (analysisDockExtra) before it changes the contents: showing a row
+// already stretches a parked dock by the time this runs.
+void MainWindow::updateAnalysisDockFloor(int extra)
 {
 	const int floorWidth = 296;
-	const int floorHeight = 268;
 	QDockWidget* dock = ui->analysisDockWidget;
 	dock->setMinimumSize(0, 0);
+	// A row that was just hidden has not told its layout yet - a hidden
+	// widget's geometry update stops at the widget - and the dock's contents
+	// still carry the minimum their layout set with the row in it. Both
+	// layouts work their sizes out again before the dock's is read.
+	ui->analysisControlLayout->invalidate();
+	ui->analysisControlLayout->activate();
+	ui->analysisDockLayout->invalidate();
+	ui->analysisDockLayout->activate();
 	const QSize content = dock->minimumSizeHint();
-	dock->setMinimumSize(qMax(floorWidth, content.width()), qMax(floorHeight, content.height()));
+	dock->setMinimumSize(qMax(floorWidth, content.width()), content.height());
+	analysisDockFloorHeight = content.height();
+	// Before the window is shown the docks have no sizes to keep.
+	if (isVisible() && !graphFullscreen && !dock->isHidden() && analysisControlsBesideGraph()
+		&& dock->height() != content.height() + extra)
+		resizeDocks({ dock }, { content.height() + extra }, Qt::Vertical);
+}
+
+void MainWindow::restoreAnalysisDockHeight()
+{
+	QDockWidget* dock = ui->analysisDockWidget;
+	if (dock->isHidden() || !analysisControlsBesideGraph() || analysisDockFloorHeight <= 0)
+		return;
+	// The layout probe starts without the user's saved arrangement.
+	QVariant stored(0);
+	if (!analysisLayoutTestMode)
+	{
+		QSettings settings(QString::fromWCharArray(EDITOR_REGPATH), QSettings::NativeFormat);
+		stored = settings.value(QLatin1String(EditorSettings::Keys::AnalysisDockExtraHeight));
+	}
+	const int height = analysisDockFloorHeight
+		+ EditorSettings::analysisDockExtraHeight(stored, dock->height(), analysisDockFloorHeight);
+	if (dock->height() != height)
+		resizeDocks({ dock }, { height }, Qt::Vertical);
+}
+
+void MainWindow::showEvent(QShowEvent* event)
+{
+	QMainWindow::showEvent(event);
+	if (!analysisDockHeightRestored)
+	{
+		analysisDockHeightRestored = true;
+		restoreAnalysisDockHeight();
+	}
 }
 
 void MainWindow::setCurrentRenderMode(FilterTable::RenderMode mode)

@@ -61,6 +61,7 @@ TEST_CASE(EditorLogicTests, testPreferenceKeysKeepPersistedSpellings)
 		{ EditorSettings::Keys::ListMode, "interface/listMode" },
 		{ EditorSettings::Keys::RetiredLegacyRows, "interface/legacyRows" },
 		{ EditorSettings::Keys::GraphDockPosition, "interface/graphDockPosition" },
+		{ EditorSettings::Keys::AnalysisDockExtraHeight, "analysis/dockExtraHeight" },
 		{ EditorSettings::Keys::Geometry, "geometry" },
 		{ EditorSettings::Keys::WindowState, "windowState" },
 		{ EditorSettings::Keys::InstantMode, "instantMode" },

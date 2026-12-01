@@ -221,6 +221,11 @@ void armFrameHitTest(MainWindow& window, const QCommandLineParser&)
 	deferArm(window, [&window]() { return FrameHitTestProbe::arm(window); });
 }
 
+void armAnalysisDock(MainWindow& window, const QCommandLineParser&)
+{
+	deferArm(window, [&window]() { return SkinGallery::armAnalysisDockProbe(window); });
+}
+
 void armSkinMetrics(MainWindow& window, const QCommandLineParser&)
 {
 	deferArm(window, [&window]() { return SkinGallery::armSkinMetricsProbe(window); });
@@ -415,6 +420,14 @@ static const GateEntry kGates[] = {
 		true,
 		nullptr,
 		armAnalysisLayout
+	},
+	{
+		"--analysis-dock-test",
+		Stage::Armed,
+		nullptr,
+		true,
+		nullptr,
+		armAnalysisDock
 	},
 	{
 		"--analysis-latency-test",

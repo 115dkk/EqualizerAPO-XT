@@ -132,6 +132,14 @@ int runScrollBench();
 // dock is missing, in which case the caller exits 1 immediately.
 bool armAnalysisLayoutProbe(MainWindow& window, const QString& screenshotPath);
 
+// Entry point behind --analysis-dock-test: arms the timed probe over the live
+// MainWindow. The analysis dock stays docked under a drag on its title and
+// resizes from its separator; the form's fields are one height from the
+// first paint on; the control column leaves no band under it; and the dock
+// keeps a dragged height across the base-delay row and a skin switch.
+// Returns false when the dock is missing.
+bool armAnalysisDockProbe(MainWindow& window);
+
 // Entry point behind --plugin-load-test: measures the largest UI timer gap
 // while a positional config loads its VST cards, then exits with the verdict.
 bool armPluginLoadProbe(MainWindow& window);
