@@ -14,6 +14,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.89.0 — 2026-12-01
+
 - **Analysis graph: the readout keeps up with the pointer.** Every pointer
   move over the graph redrew the whole picture, and Hardware Rack and Studio
   Glass stroke the response several times for its glow. On a busy response at
