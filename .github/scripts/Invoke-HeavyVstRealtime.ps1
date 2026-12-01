@@ -64,6 +64,12 @@ $vst3Folders = @((Join-Path $env:CommonProgramFiles "VST3"), (Join-Path $env:LOC
 New-Item -ItemType Directory -Force -Path $SnapshotDirectory | Out-Null
 $captureProbe = Join-Path $ProbeDirectory "CaptureProbe.exe"
 if (-not (Test-Path -LiteralPath $captureProbe)) { throw "CaptureProbe.exe not found in $ProbeDirectory" }
+# The APO's log and Benchmark's output name the plug-in's path. They are
+# written here, outside the uploaded folder, and only copies with the path
+# replaced reach -SnapshotDirectory (Publish-Diagnostics). A run that fails or
+# is cancelled midway therefore uploads nothing that names the plug-in.
+$rawDirectory = Join-Path $StageRoot "raw"
+New-Item -ItemType Directory -Force -Path $rawDirectory | Out-Null
 
 $summary = [ordered]@{
     runner = [ordered]@{ cores = [Environment]::ProcessorCount; cpu = (Get-CimInstance Win32_Processor | Select-Object -First 1).Name }
@@ -322,6 +328,22 @@ if ($reverbLibrary) {
     $variants += [pscustomobject]@{ Name = "reverb"; Text = "Preamp: -20 dB`r`n$reverbLine" }
 }
 
+function Publish-Diagnostics {
+    $names = @()
+    if ($reverbBundle) {
+        $leaf = Split-Path -Leaf $reverbBundle
+        $names = @($reverbBundle, $leaf, [System.IO.Path]::GetFileNameWithoutExtension($leaf)) | Sort-Object Length -Descending
+    }
+    foreach ($file in Get-ChildItem -LiteralPath $rawDirectory -File -ErrorAction SilentlyContinue) {
+        $text = [System.IO.File]::ReadAllText($file.FullName)
+        foreach ($name in $names) { $text = [regex]::Replace($text, [regex]::Escape($name), "<reverb>", [System.Text.RegularExpressions.RegexOptions]::IgnoreCase) }
+        [System.IO.File]::WriteAllText((Join-Path $SnapshotDirectory $file.Name), $text, (New-Object System.Text.UTF8Encoding($false)))
+    }
+}
+
+# Everything from here writes raw files; the finally block publishes their
+# cleaned copies whether the measurements finish or throw.
+try {
 # ---------------------------------------------------------------------------
 Write-Phase "install the APO on the cable's playback endpoint"
 $install = Invoke-ExternalProgram (Join-Path $current "DeviceSelector.exe") @("--install-endpoint", $endpoints.Render) 300 $current
@@ -378,7 +400,7 @@ foreach ($variant in $variants) {
 }
 Set-Config $configFile "Preamp: -20 dB`r`n"
 Start-Sleep -Seconds 3
-if (Test-Path -LiteralPath $apoLog) { Copy-Item -LiteralPath $apoLog -Destination (Join-Path $SnapshotDirectory "audiodg-EqualizerAPO.log") -Force }
+if (Test-Path -LiteralPath $apoLog) { Copy-Item -LiteralPath $apoLog -Destination (Join-Path $rawDirectory "audiodg-EqualizerAPO.log") -Force }
 
 # ---------------------------------------------------------------------------
 $offlineConfig = Join-Path $StageRoot "offline-config"
@@ -389,10 +411,10 @@ foreach ($variant in $variants) {
     foreach ($fanout in @("adaptive", "off")) {
         Write-Phase "offline: $($variant.Name), convolution workers $fanout"
         Set-Config (Join-Path $offlineConfig "config.txt") "$($variant.Text)`r`n"
-        $csv = Join-Path $SnapshotDirectory ("offline-{0}-{1}.csv" -f ($variant.Name -replace '\+', '-'), $fanout)
+        $csv = Join-Path $rawDirectory ("offline-{0}-{1}.csv" -f ($variant.Name -replace '\+', '-'), $fanout)
         $arguments = @("--config-path", "`"$offlineConfig`"", "-r", "$rate", "-c", "2", "-l", "30", "--batchsize", "$([int]($rate / 100))", "--dump-batches", "`"$csv`"", "--nopause")
         if ($fanout -eq "off") { $arguments += @("--fanout-fixed", "0") }
-        $stdoutFile = Join-Path $SnapshotDirectory ("offline-{0}-{1}.txt" -f ($variant.Name -replace '\+', '-'), $fanout)
+        $stdoutFile = Join-Path $rawDirectory ("offline-{0}-{1}.txt" -f ($variant.Name -replace '\+', '-'), $fanout)
         # Benchmark reports a plug-in's latency on stderr with its path, so both
         # streams go to files rather than to the public job log.
         $process = Start-Process -FilePath $bench -ArgumentList $arguments -WorkingDirectory $current -NoNewWindow -PassThru `
@@ -422,21 +444,13 @@ foreach ($variant in $variants) {
             $record.variant, $fanout, $record.medianMs, $record.p99Ms, $record.maxMs, $record.over10ms, $record.processCpuSeconds)
     }
 }
+} finally {
+    if (Test-Path -LiteralPath $apoLog) { Copy-Item -LiteralPath $apoLog -Destination (Join-Path $rawDirectory "audiodg-EqualizerAPO.log") -Force -ErrorAction SilentlyContinue }
+    Publish-Diagnostics
+}
 
 # ---------------------------------------------------------------------------
 $summary | ConvertTo-Json -Depth 6 | Out-File -FilePath (Join-Path $SnapshotDirectory "summary.json") -Encoding utf8
-# The APO's log and Benchmark's output name the plug-in's path; the uploaded
-# copies say <reverb> instead (see .DESCRIPTION).
-if ($reverbBundle) {
-    $leaf = Split-Path -Leaf $reverbBundle
-    $names = @($reverbBundle, $leaf, [System.IO.Path]::GetFileNameWithoutExtension($leaf)) | Sort-Object Length -Descending
-    foreach ($file in Get-ChildItem -LiteralPath $SnapshotDirectory -File -Recurse) {
-        $text = [System.IO.File]::ReadAllText($file.FullName)
-        $clean = $text
-        foreach ($name in $names) { $clean = [regex]::Replace($clean, [regex]::Escape($name), "<reverb>", [System.Text.RegularExpressions.RegexOptions]::IgnoreCase) }
-        if ($clean -ne $text) { [System.IO.File]::WriteAllText($file.FullName, $clean, (New-Object System.Text.UTF8Encoding($false))) }
-    }
-}
 if ($env:GITHUB_STEP_SUMMARY) {
     $md = @("## Heavy VST real-time check", "",
         "Runner: $($summary.runner.cores) cores, $($summary.runner.cpu). Reverb: $($summary.reverb.verdict).", "",
