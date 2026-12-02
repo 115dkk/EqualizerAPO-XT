@@ -901,8 +901,13 @@ jobs:
         # went down on 2026-10-23 (site and API answering 404) while its
         # package CDN kept serving, so the last resort downloads the package
         # from the CDN and unpacks it only when it matches the pinned hash.
+        # A package that does not match is not a failed download: the name
+        # and version are right and the bytes are not. Nothing else is tried
+        # after that, because the gallery installers that would come next
+        # are not checked against the hash at all (TECH_DEBT_AUDIT TD-69).
         $ErrorActionPreference = "Stop"
         $version = $env:PESTER_VERSION
+        $script:hashMismatch = $null
         $installers = @(
           @{ Name = "PSResourceGet"; Run = {
             Install-PSResource Pester -Version $version -Repository PSGallery -TrustRepository -Scope CurrentUser -Reinstall -Quiet -ErrorAction Stop
@@ -918,7 +923,10 @@ jobs:
             $archive = Join-Path $env:RUNNER_TEMP "pester.$version.zip"
             Invoke-WebRequest "https://cdn.powershellgallery.com/packages/pester.$version.nupkg" -OutFile $archive -ErrorAction Stop
             $hash = (Get-FileHash $archive -Algorithm SHA256).Hash
-            if ($hash -ne $env:PESTER_NUPKG_SHA256) { throw "pester.$version.nupkg is $hash, not the pinned $env:PESTER_NUPKG_SHA256" }
+            if ($hash -ne $env:PESTER_NUPKG_SHA256) {
+              $script:hashMismatch = "pester.$version.nupkg is $hash, not the pinned $env:PESTER_NUPKG_SHA256"
+              throw $script:hashMismatch
+            }
             $target = Join-Path ([Environment]::GetFolderPath("MyDocuments")) "PowerShell\Modules\Pester\$version"
             Remove-Item -LiteralPath $target -Recurse -Force -ErrorAction SilentlyContinue
             Expand-Archive -LiteralPath $archive -DestinationPath $target -Force
@@ -951,6 +959,7 @@ jobs:
               }
               Write-Host "$($installer.Name) returned without installing Pester $version"
             } catch {
+              if ($script:hashMismatch) { throw "Pester was not installed: $script:hashMismatch" }
               Write-Host "$($installer.Name) failed (round $round): $($_.Exception.Message)"
             }
           }
