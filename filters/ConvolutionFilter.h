@@ -25,7 +25,7 @@
 
 #include "engine/IFilter.h"
 #include "ConvolverBank.h"
-#include "IrCache.h"
+#include "ImpulseResponseConvolver.h"
 #include "runtime/concurrency/FanOutGovernor.h"
 #include "runtime/concurrency/RealtimeFanOut.h"
 
@@ -59,19 +59,14 @@ protected:
 	float sampleRate = 0.0f;
 	unsigned channelCount = 0;
 	ConvolverBank bank;
+private:
+	void cleanup();
+
 	// Keeps the cached impulse response alive for this filter's lifetime. The
 	// process-wide cache only holds weak references, so this is what pins the IR
 	// in memory while the filter exists. GraphicEQFilter synthesizes its own IR
 	// and leaves this null.
-	std::shared_ptr<const IrCacheEntry> irEntry;
-
-private:
-	void cleanup();
-
-	JudgedPath filename;
-	std::function<void(const std::wstring&)> reportLoadFailure;
-	bool ignoreTrailingSilence;
-	bool parallelConvolution;
+	ImpulseResponseConvolver impulseResponse;
 	bool parallelWork = false;
 	eapo::rt::FanOut::Lease fanOutLease;
 	eapo::rt::FanOutGovernor fanOutGovernor;

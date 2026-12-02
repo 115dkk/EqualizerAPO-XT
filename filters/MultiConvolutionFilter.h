@@ -25,7 +25,7 @@
 
 #include "engine/IFilter.h"
 #include "ConvolverBank.h"
-#include "IrCache.h"
+#include "ImpulseResponseConvolver.h"
 #include "MultiConvolutionCommand.h"
 #include "runtime/concurrency/FanOutGovernor.h"
 #include "runtime/concurrency/RealtimeFanOut.h"
@@ -67,10 +67,9 @@ private:
 	void cleanup();
 
 	std::vector<MultiConvolutionCommand::Mapping> mappings;
-	JudgedPath filename;
-	std::function<void(const std::wstring&)> reportLoadFailure;
-	bool ignoreTrailingSilence;
-	bool parallelConvolution;
+	// Pins the cached impulse response for this filter's lifetime; the
+	// process-wide cache holds only weak references.
+	ImpulseResponseConvolver impulseResponse;
 	bool parallelWork = false;
 	eapo::rt::FanOut::Lease fanOutLease;
 	eapo::rt::FanOutGovernor fanOutGovernor;
@@ -97,9 +96,6 @@ private:
 	// Linear scale per unit (dB factors already converted), aligned with the
 	// flat convolution-state array.
 	std::vector<double> unitFactors;
-	// Pins the cached impulse response for this filter's lifetime; the
-	// process-wide cache holds only weak references.
-	std::shared_ptr<const IrCacheEntry> irEntry;
 	// Scratch buffer for one unit's convolution result before it is summed into
 	// the mapping's output. Sized in initialize() so process() never allocates
 	// on the audio thread.

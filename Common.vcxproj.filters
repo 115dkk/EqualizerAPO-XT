@@ -51,6 +51,9 @@
     <ClInclude Include="filters\ConvolutionFilter.h">
       <Filter>filters</Filter>
     </ClInclude>
+    <ClInclude Include="filters\ImpulseResponseConvolver.h">
+      <Filter>filters</Filter>
+    </ClInclude>
     <ClInclude Include="filters\ConfigPathPolicy.h">
       <Filter>filters</Filter>
     </ClInclude>
@@ -488,6 +491,9 @@
       <Filter>filters</Filter>
     </ClCompile>
     <ClCompile Include="filters\ConvolutionFilter.cpp">
+      <Filter>filters</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\ImpulseResponseConvolver.cpp">
       <Filter>filters</Filter>
     </ClCompile>
     <ClCompile Include="filters\ConfigPathPolicy.cpp">
