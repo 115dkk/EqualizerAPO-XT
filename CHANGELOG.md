@@ -14,6 +14,91 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+- **ASIO entry of an endpoint: a device that carries 24-bit samples in a
+  32-bit word plays at its proper level.** The wrapper described such a
+  device's samples to the application as sitting in the low bits of the word,
+  while WASAPI keeps them in the high bits, so playback came out far too quiet
+  and capture arrived wrong. The wrapper now announces the whole 32-bit word.
+  The tests check this with a fake audio client; it was not checked on a real
+  device of this kind.
+  ([#568](https://github.com/115dkk/EqualizerAPO-XT/pull/568))
+- **Engine: a filter that fails to set up inside an included file no longer
+  leaves half a configuration running.** The engine used to carry on with the
+  lines it had read and replace the running configuration with them. The whole
+  load is now undone and the configuration that was running stays, as it
+  already did for a failure in the main file.
+  ([#568](https://github.com/115dkk/EqualizerAPO-XT/pull/568))
+- **Engine: a configuration file that another program holds open no longer
+  switches every filter off.** When the file existed but could not be opened,
+  the engine published an empty configuration. It now keeps the one that is
+  running. A file that is not there still means an empty configuration.
+  ([#568](https://github.com/115dkk/EqualizerAPO-XT/pull/568))
+- **Engine: Windows initializing the APO again no longer waits on audio that
+  is not running.** If the configuration had just been reloaded at that
+  moment, initialization waited for the audio thread to take the new
+  configuration, and that thread does not run during the call. A test
+  reproduces the wait; it was not reproduced on a device.
+  ([#568](https://github.com/115dkk/EqualizerAPO-XT/pull/568))
+- **Engine: GraphicEQ refuses gains outside -200 to 200 dB, and an IIR filter
+  whose state runs away is reset before it reaches the output.** Either could
+  put an infinite value into the output. A Send receiver that cannot attach no
+  longer fails the whole load.
+  ([#568](https://github.com/115dkk/EqualizerAPO-XT/pull/568))
+- **Editor: a line that failed says so in three more cases.** A filter whose
+  setup threw, and an impulse response file that Convolution or
+  MultiConvolution could not use, used to leave their row looking loaded.
+  ([#568](https://github.com/115dkk/EqualizerAPO-XT/pull/568))
+- **VST: a plug-in's faults and refusals stay with its own line.** A second
+  instance of a plug-in that refuses to initialize is handled like the first:
+  its line passes the signal through, where it used to reject the whole
+  configuration or be reported as a crash. Restoring the saved parameters of a
+  VST3 plug-in that has no controller no longer crashes, and neither does a
+  block in a sample width the instance was not prepared for. A plug-in that
+  faults when asked for its name, when its panel is set up, closed, scaled or
+  idled, or when its state is read no longer ends the Editor.
+  ([#568](https://github.com/115dkk/EqualizerAPO-XT/pull/568))
+- **ASIO entry: values set by hand survive Apply.** Applying or reinstalling
+  an endpoint's entry put `DeadlineUs`, `ReadyTimeoutMs` and `LingerMs` back
+  to their defaults. They are kept now. The wrapper also reads the device's
+  sample rate once when buffers are created: a rate that changed between its
+  two reads could overrun the application's buffers.
+  ([#568](https://github.com/115dkk/EqualizerAPO-XT/pull/568))
+- **Device Selector: the install check hears every device and survives one
+  bad answer.** The check listened to one APO at a time and ended when one of
+  them connected and sent nothing, and an answer that arrived while another
+  was being read could be missed. It now keeps two listeners open and counts a
+  bad answer instead of stopping. Closing the window while the audio service
+  is restarting or a device is being reinstalled waits for that step instead
+  of abandoning it after five seconds, and a registration left behind by a
+  check that crashed is ignored by the APO after ten minutes. This was not run
+  against the real audio service on a development PC; CI runs the headless
+  check on its runners.
+  ([#568](https://github.com/115dkk/EqualizerAPO-XT/pull/568))
+- **The helper programs start on a PC whose desktop shell runs elevated.**
+  With User Account Control switched off, or in the built-in Administrator
+  account, starting the engine host and the other helpers with the shell's
+  rights was refused. They now start with the shell's token. Not checked on
+  such a PC.
+  ([#568](https://github.com/115dkk/EqualizerAPO-XT/pull/568))
+- **A vendor's APO chained under XT is released when Windows refuses the
+  lock.** It stayed locked, and its effect was dropped at the next attempt.
+  ([#568](https://github.com/115dkk/EqualizerAPO-XT/pull/568))
+- **Device Selector: a backup of the driver's chain that could not be written
+  stops the change.** The device was changed anyway, with a backup file that
+  was empty or cut short.
+  ([#568](https://github.com/115dkk/EqualizerAPO-XT/pull/568))
+- **Setup: old downloads are removed.** `EqualizerAPO-XT-Setup.exe` left each
+  installer it downloaded in the temporary folder. It now removes its own
+  download folders that are older than a day.
+  ([#568](https://github.com/115dkk/EqualizerAPO-XT/pull/568))
+- **Editor: three small fixes.** Opening a file that is already open under
+  another spelling of its path (upper and lower case, slashes) switches to its
+  tab instead of opening it twice. In the legacy editor, Normalize on an empty
+  GraphicEQ curve does nothing, and an impulse response file without a sample
+  rate shows 0 ms. A file check stuck on a folder that does not answer no
+  longer holds up the device checks or the Editor's exit.
+  ([#568](https://github.com/115dkk/EqualizerAPO-XT/pull/568))
+
 ## v2.90.0 — 2026-12-01
 
 - **Editor: Modern rows, a third way to show the filter list.** View >
