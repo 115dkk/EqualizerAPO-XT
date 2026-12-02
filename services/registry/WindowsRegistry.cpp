@@ -551,7 +551,7 @@ void WindowsRegistry::writeExport(const IRegistry& registry, const wstring& key,
 		: text::writeTextFile(filepath, stream.str(), text::FileEncoding::LocaleText);
 	// audit #566 TD-101: the caller may replace FxProperties only after a complete backup.
 	if (!written)
-		throw RegistryError(L"Error while writing or closing backup file " + filepath);
+		throw RegistryError(L"Error while opening or writing backup file " + filepath);
 }
 
 wstring WindowsRegistry::formatExportHeader(const wstring& key)
