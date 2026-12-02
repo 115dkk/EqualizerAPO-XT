@@ -4,6 +4,7 @@
 	SPDX-License-Identifier: GPL-2.0-or-later
 */
 
+#include "Editor/phone/PhoneLayout.h"
 #include "MinimalFilterPicker.h"
 
 #include <QHash>
@@ -23,7 +24,8 @@ namespace
 // taller so the hairline underline gets one clear pixel row of its own.
 int entryRowHeight()
 {
-	return 20;
+	// A phone's finger needs 48 px; the line stays one mono line.
+	return PhoneLayout::active() ? PhoneLayout::TouchTarget : 20;
 }
 
 int sectionRowHeight()
@@ -309,6 +311,8 @@ MinimalFilterPickerView::MinimalFilterPickerView(const SkinTokens& tokens, QWidg
 		+ QStringLiteral("RET INSERT"), this);
 	legend->setObjectName(QStringLiteral("MinimalPickerLegend"));
 	layout->addWidget(legend);
+	// The legend names keys a phone does not have.
+	legend->setVisible(!PhoneLayout::active());
 
 	// The host calls view->setFocus(); typing must land in the query line.
 	setFocusProxy(queryEdit);

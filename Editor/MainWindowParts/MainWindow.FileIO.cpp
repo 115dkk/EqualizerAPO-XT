@@ -31,6 +31,7 @@
 #include <shellapi.h>
 #endif
 
+#include "Editor/phone/PhoneMessage.h"
 #include "services/logging/Logging.h"
 #include "Editor/helpers/CrashHandler.h"
 #include "audio/ChannelLayout.h"
@@ -77,7 +78,7 @@ void MainWindow::load(QString path)
 	ConfigFileCodec::ReadResult readResult = ConfigFileCodec::readConfig(path);
 	if (!readResult.ok)
 	{
-		QMessageBox::critical(this, tr("Error"), tr("Error while reading configuration file: %0").arg(readResult.errorMessage));
+		PhoneMessage::critical(this, tr("Error"), tr("Error while reading configuration file: %0").arg(readResult.errorMessage));
 		return;
 	}
 
@@ -117,7 +118,7 @@ DocumentSaveTransition MainWindow::saveDocument(OpenDocument& document,
 
 	if (transition.failure == DocumentSaveFailure::WriteError)
 	{
-		QMessageBox::critical(this, tr("Error"),
+		PhoneMessage::critical(this, tr("Error"),
 			tr("Error while writing configuration file: %0").arg(transition.errorMessage));
 	}
 	else

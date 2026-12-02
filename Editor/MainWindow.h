@@ -28,6 +28,7 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDir>
+#include <QFileInfoList>
 #include <QActionGroup>
 #include <QTimer>
 
@@ -266,6 +267,12 @@ private:
 	void openPhoneSkinSheet();
 	void openPhoneKnobRangeSheet();
 	void openPhoneLanguageSheet();
+	// The phone's file sheets: the configuration folder's *.txt files,
+	// newest first, without navigation or paths.
+	QFileInfoList phoneConfigFiles() const;
+	void openPhoneFileSheet();
+	// The path to save to, or empty when the sheet was dismissed.
+	QString askPhoneSavePath(const QString& currentName);
 	void setupPhoneGraphDock();
 	void applyPhoneGraphDock();
 	void applyRedesignPreferences();

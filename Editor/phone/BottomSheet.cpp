@@ -7,6 +7,7 @@
 
 #include <QApplication>
 #include <QComboBox>
+#include <QEventLoop>
 #include <QKeyEvent>
 #include <QLabel>
 #include <QMouseEvent>
@@ -162,7 +163,7 @@ protected:
 
 const QString sheetChrome = QStringLiteral(
 	"#BottomSheet, #BottomSheetPanel, #BottomSheetTitle, #BottomSheetScroll, #BottomSheetList,"
-	" #BottomSheetSection, #BottomSheetRow, #BottomSheetRowButton,"
+	" #BottomSheetSection, #BottomSheetRow, #BottomSheetRowButton, #BottomSheetText, #BottomSheetWidgetRow,"
 	" #BottomSheetScroll > #qt_scrollarea_viewport { background: transparent; border: none; }");
 }
 
@@ -175,6 +176,12 @@ SheetRow::SheetRow(const QString& text, Trailing trailing, QWidget* parent)
 	setFocusPolicy(Qt::StrongFocus);
 	setCheckable(trailing == Trailing::Check || trailing == Trailing::Switch);
 	setAccessibleName(text);
+}
+
+void SheetRow::setDetail(const QString& detail)
+{
+	detailText = detail;
+	update();
 }
 
 void SheetRow::setDestructive(bool value)
@@ -267,6 +274,18 @@ void SheetRow::paintEvent(QPaintEvent*)
 	case Trailing::None:
 		break;
 	}
+	if (!detailText.isEmpty())
+	{
+		QFont small = font();
+		small.setPointSizeF(qMax(8.0, small.pointSizeF() - 1.0));
+		painter.setFont(small);
+		painter.setPen(QColor(tokens.mutedText));
+		const int detailWidth = QFontMetrics(small).horizontalAdvance(detailText);
+		painter.drawText(QRect(right - detailWidth, 0, detailWidth, height()), Qt::AlignRight | Qt::AlignVCenter,
+			detailText);
+		right -= detailWidth + 12;
+	}
+
 	QColor ink(destructive ? tokens.danger : tokens.text);
 	if (!isEnabled())
 		ink = QColor(tokens.mutedText);
@@ -359,6 +378,48 @@ SheetRow* BottomSheet::addSwitch(const QString& text, bool checked, std::functio
 	return row;
 }
 
+SheetRow* BottomSheet::addCheckedAction(const QString& text, std::function<bool()> chosen)
+{
+	auto* row = new SheetRow(text, SheetRow::Trailing::None, list);
+	listLayout->insertWidget(listLayout->count() - 1, row);
+	connect(row, &QAbstractButton::clicked, this, [this, chosen]() {
+		if (!chosen || chosen())
+			dismiss();
+	});
+	return row;
+}
+
+void BottomSheet::addText(const QString& text)
+{
+	auto* label = new QLabel(text, list);
+	label->setObjectName(QStringLiteral("BottomSheetText"));
+	label->setWordWrap(true);
+	label->setContentsMargins(20, 4, 20, 12);
+	QPalette palette = label->palette();
+	palette.setColor(QPalette::WindowText, QColor(activeTokens().text));
+	label->setPalette(palette);
+	listLayout->insertWidget(listLayout->count() - 1, label);
+}
+
+void BottomSheet::addWidget(QWidget* widget)
+{
+	auto* holder = new QWidget(list);
+	holder->setObjectName(QStringLiteral("BottomSheetWidgetRow"));
+	auto* layout = new QVBoxLayout(holder);
+	layout->setContentsMargins(20, 6, 20, 6);
+	widget->setParent(holder);
+	layout->addWidget(widget);
+	listLayout->insertWidget(listLayout->count() - 1, holder);
+}
+
+void BottomSheet::exec()
+{
+	QEventLoop loop;
+	connect(this, &BottomSheet::dismissed, &loop, &QEventLoop::quit);
+	open();
+	loop.exec();
+}
+
 void BottomSheet::setContentWidget(QWidget* content)
 {
 	scroll->hide();
@@ -425,10 +486,10 @@ void BottomSheet::open()
 	layoutPanel();
 	show();
 	raise();
-	if (contentWidget != nullptr)
-		contentWidget->setFocus(Qt::PopupFocusReason);
-	else
-		setFocus(Qt::PopupFocusReason);
+	// The sheet itself takes the focus, not a field in it: on a phone a
+	// focused field raises the keyboard over the list. A field takes the
+	// focus when it is tapped.
+	setFocus(Qt::PopupFocusReason);
 }
 
 void BottomSheet::dismiss()

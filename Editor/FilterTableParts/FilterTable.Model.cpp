@@ -32,6 +32,9 @@
 #include <QScreen>
 #include <QSettings>
 #include <QVBoxLayout>
+#include <QAbstractItemView>
+#include <QScroller>
+#include <QStyledItemDelegate>
 
 #include <algorithm>
 #include <functional>
@@ -501,6 +504,37 @@ QList<FilterPickerEntry> FilterTable::filterPickerEntries() const
 
 namespace
 {
+// Gives every selectable row of a picker list at least the phone's touch
+// height and leaves the painting to the skin's delegate; headings keep
+// their own height.
+class PhoneRowDelegate : public QStyledItemDelegate
+{
+public:
+	PhoneRowDelegate(QAbstractItemDelegate* skin, QObject* parent)
+		: QStyledItemDelegate(parent), skin(skin)
+	{
+	}
+
+	void paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override
+	{
+		if (skin != nullptr)
+			skin->paint(painter, option, index);
+		else
+			QStyledItemDelegate::paint(painter, option, index);
+	}
+
+	QSize sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const override
+	{
+		QSize size = skin != nullptr ? skin->sizeHint(option, index) : QStyledItemDelegate::sizeHint(option, index);
+		if (index.flags().testFlag(Qt::ItemIsSelectable))
+			size.setHeight(qMax(size.height(), PhoneLayout::TouchTarget));
+		return size;
+	}
+
+private:
+	QPointer<QAbstractItemDelegate> skin;
+};
+
 // Dropdown-style host for the skin's picker view: a frameless Qt::Popup that
 // closes on outside clicks and Esc like any combo box popup. hideEvent is the
 // single funnel for "the popup went away", whatever the reason.
@@ -547,6 +581,16 @@ bool FilterTable::chooseFilterTemplate(FilterTemplate* selectedTemplate, const Q
 		FilterPickerView* sheetView = SkinManager::instance()->createFilterPicker(created->panel());
 		sheetView->setEntries(filterPickerEntries());
 		created->setContentWidget(sheetView);
+		// A finger needs rows of 48 px, and the search field waits for a tap:
+		// focused on opening it would raise the keyboard over the list.
+		for (QLineEdit* field : sheetView->findChildren<QLineEdit*>())
+			field->setFocusPolicy(Qt::ClickFocus);
+		for (QAbstractItemView* list : sheetView->findChildren<QAbstractItemView*>())
+		{
+			list->setItemDelegate(new PhoneRowDelegate(list->itemDelegate(), list));
+			list->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
+			QScroller::grabGesture(list->viewport(), QScroller::TouchGesture);
+		}
 		int sheetChoice = -1;
 		QEventLoop sheetLoop;
 		connect(sheetView, &FilterPickerView::entryChosen, &sheetLoop, [&](int index) {
@@ -556,7 +600,6 @@ bool FilterTable::chooseFilterTemplate(FilterTemplate* selectedTemplate, const Q
 		connect(sheetView, &FilterPickerView::dismissed, &sheetLoop, &QEventLoop::quit);
 		connect(created, &BottomSheet::dismissed, &sheetLoop, &QEventLoop::quit);
 		created->open();
-		sheetView->setFocus();
 		sheetLoop.exec();
 		if (sheet != nullptr)
 			sheet->dismiss();

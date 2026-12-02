@@ -14,6 +14,10 @@
 #include <QActionGroup>
 #include <QClipboard>
 #include <QComboBox>
+#include <QDir>
+#include <QFileInfo>
+#include <QLineEdit>
+#include <QLocale>
 #include <QGuiApplication>
 #include <QMimeData>
 #include <QDockWidget>
@@ -32,6 +36,7 @@
 #include "Editor/phone/PhoneAppBar.h"
 #include "Editor/phone/PhoneGraphBar.h"
 #include "Editor/phone/PhoneLayout.h"
+#include "Editor/phone/PhoneMessage.h"
 #include "Editor/phone/PhoneStyle.h"
 #include "Editor/phone/ProcessingControl.h"
 #include "Editor/skins/SkinThemeData.h"
@@ -293,8 +298,10 @@ void MainWindow::openPhoneKnobRangeSheet()
 	syncKnobRangeActions();
 	auto* sheet = new BottomSheet(this);
 	sheet->setTitle(tr("Knob gain range"));
+	// The presets only: Custom... asks for a number in a desktop input dialog.
 	for (QAction* action : knobRangeActionGroup->actions())
-		sheet->addRow(plainText(action->text()), [action]() { action->trigger(); },
+		if (action->data().toDouble() != 0.0)
+			sheet->addRow(plainText(action->text()), [action]() { action->trigger(); },
 			SheetRow::Trailing::Check, action->isChecked());
 	sheet->open();
 }
@@ -394,6 +401,77 @@ void MainWindow::applyPhoneGraphDock()
 	}
 	if (phoneGraphExpanded)
 		startAnalysis();
+}
+
+QFileInfoList MainWindow::phoneConfigFiles() const
+{
+	// The configuration folder only, newest first: no navigation, no paths.
+	return QDir(configDir.absolutePath()).entryInfoList({ QStringLiteral("*.txt") }, QDir::Files, QDir::Time);
+}
+
+void MainWindow::openPhoneFileSheet()
+{
+	auto* sheet = new BottomSheet(this);
+	sheet->setObjectName(QStringLiteral("PhoneFileSheet"));
+	sheet->setTitle(tr("Open file"));
+	const QFileInfoList files = phoneConfigFiles();
+	if (files.isEmpty())
+		sheet->addText(tr("There are no configuration files yet."));
+	for (const QFileInfo& file : files)
+	{
+		const QString path = file.absoluteFilePath();
+		SheetRow* row = sheet->addRow(file.fileName(), [this, path]() { load(path); });
+		row->setDetail(QLocale().toString(file.lastModified(), QLocale::ShortFormat));
+	}
+	sheet->open();
+}
+
+QString MainWindow::askPhoneSavePath(const QString& currentName)
+{
+	auto* sheet = new BottomSheet(this);
+	sheet->setObjectName(QStringLiteral("PhoneSaveAsSheet"));
+	sheet->setTitle(tr("Save file as"));
+	auto* name = new QLineEdit(currentName);
+	name->setObjectName(QStringLiteral("PhoneSaveName"));
+	name->setPlaceholderText(tr("File name"));
+	name->setStyleSheet(QStringLiteral("QLineEdit { min-height: %1px; }").arg(PhoneLayout::FieldHeight));
+	sheet->addWidget(name);
+	QString chosen;
+	const QDir folder(configDir.absolutePath());
+	sheet->addCheckedAction(plainText(ui->actionSave->text()), [this, name, folder, &chosen]() {
+		QString fileName = name->text().trimmed();
+		// A name, not a path: the file goes into the configuration folder.
+		fileName.replace(QLatin1Char('/'), QLatin1Char('_')).replace(QLatin1Char('\\'), QLatin1Char('_'));
+		if (fileName.isEmpty() || fileName == QLatin1String(".txt"))
+		{
+			name->setFocus();
+			return false;
+		}
+		if (!fileName.endsWith(QLatin1String(".txt"), Qt::CaseInsensitive))
+			fileName += QLatin1String(".txt");
+		const QString path = folder.filePath(fileName);
+		if (QFileInfo::exists(path) && PhoneMessage::ask(this, tr("Save file as"),
+			tr("%1 already exists. Replace it?").arg(fileName), QString(),
+			QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes)
+			return false;
+		chosen = path;
+		return true;
+	});
+	const QFileInfoList files = phoneConfigFiles();
+	if (!files.isEmpty())
+		sheet->addSection(tr("Configuration files"));
+	for (const QFileInfo& file : files)
+	{
+		const QString fileName = file.fileName();
+		// A tap takes the name into the field; Save still decides.
+		SheetRow* row = sheet->addCheckedAction(fileName, [name, fileName]() {
+			name->setText(fileName);
+			return false;
+		});
+		row->setDetail(QLocale().toString(file.lastModified(), QLocale::ShortFormat));
+	}
+	sheet->exec();
+	return chosen;
 }
 
 ProcessingControl* MainWindow::Probe::processingControl() const

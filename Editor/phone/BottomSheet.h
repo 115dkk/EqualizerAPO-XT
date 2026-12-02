@@ -25,6 +25,8 @@ public:
 	enum class Trailing { None, Check, Switch, Submenu };
 	SheetRow(const QString& text, Trailing trailing, QWidget* parent = nullptr);
 	void setDestructive(bool destructive);
+	// A second, muted text at the row's right end (a file's date).
+	void setDetail(const QString& detail);
 	// A second tap target at the row's right end (closing a document from
 	// the document list); the row's own tap stays the primary action.
 	QAbstractButton* addTrailingButton(const QIcon& icon, const QString& accessibleName);
@@ -38,6 +40,7 @@ protected:
 private:
 	Trailing trailing;
 	bool destructive = false;
+	QString detailText;
 	QAbstractButton* trailingButton = nullptr;
 };
 
@@ -60,6 +63,16 @@ public:
 	// A row with a switch: a tap flips it, runs toggled with the new state,
 	// and leaves the sheet open.
 	SheetRow* addSwitch(const QString& text, bool checked, std::function<void(bool)> toggled);
+	// A row that runs chosen and closes the sheet only when it returns true
+	// (a Save that refuses an empty name).
+	SheetRow* addCheckedAction(const QString& text, std::function<bool()> chosen);
+	// A paragraph of wrapped text (a message's sentence).
+	void addText(const QString& text);
+	// Any widget as a row of the list (the Save as name field).
+	void addWidget(QWidget* widget);
+	// Opens the sheet and returns once it has closed: the sheet's own event
+	// loop, for callers that need the answer before they go on.
+	void exec();
 	// Replaces the list with one widget that scrolls by itself (the filter
 	// picker), given the panel's full width.
 	void setContentWidget(QWidget* content);
