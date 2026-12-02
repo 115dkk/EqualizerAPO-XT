@@ -12,6 +12,11 @@ name: Android
 # The host job is where the same POSIX sources are executed: it builds the
 # engine and the session core for the runner itself and runs their suites,
 # the comparison with the Windows audio references included.
+#
+# The editor job builds the Qt Editor into an APK with the Qt that
+# android/qt.lock pins, against the engine the engine job built, and checks
+# what the package declares and carries. It does not publish the APK: the
+# build signs it with a debug key the runner makes up for that one run.
 
 on:
   push:
@@ -34,6 +39,10 @@ env:
   ANDROID_NDK_VERSION: '27.2.12479018'
   ANDROID_PLATFORM_LEVEL: '30'
   ANDROID_ABI: 'arm64-v8a'
+  # What the Editor APK is packaged with. qmake would otherwise take the
+  # newest build tools the runner image happens to carry.
+  ANDROID_SDK_PLATFORM: 'android-36'
+  ANDROID_BUILD_TOOLS_REVISION: '36.0.0'
 
 jobs:
   engine:
@@ -142,6 +151,139 @@ jobs:
             build-android-engine/AudioRegressionTests
             build-android-session/libeapoxt_session.so
             build-android-session/session_core_tests
+
+  editor:
+    name: Editor APK (arm64-v8a)
+    needs: engine
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Check out
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      # The same step as in the engine job: the Editor is compiled with the
+      # NDK the engine was built with.
+      - name: Install the pinned NDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          "$sdkmanager" --install "ndk;${ANDROID_NDK_VERSION}" > /dev/null
+          ndk="$ANDROID_HOME/ndk/${ANDROID_NDK_VERSION}"
+          test -f "$ndk/build/cmake/android.toolchain.cmake"
+          grep -Fx "Pkg.Revision = ${ANDROID_NDK_VERSION}" "$ndk/source.properties"
+          {
+            echo "ANDROID_NDK_ROOT=$ndk"
+            echo "ANDROID_NDK_HOME=$ndk"
+            echo "ANDROID_NDK=$ndk"
+            echo "ANDROID_SDK_ROOT=$ANDROID_HOME"
+          } >> "$GITHUB_ENV"
+
+      - name: Install the SDK platform and build tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          "$sdkmanager" --install "platforms;${ANDROID_SDK_PLATFORM}" \
+            "build-tools;${ANDROID_BUILD_TOOLS_REVISION}" > /dev/null
+          test -f "$ANDROID_HOME/platforms/${ANDROID_SDK_PLATFORM}/android.jar"
+          test -x "$ANDROID_HOME/build-tools/${ANDROID_BUILD_TOOLS_REVISION}/aapt2"
+
+      # install-qt.sh leaves a stamp of the pins and of itself in the prefix
+      # and reinstalls unless it matches.
+      - name: Restore Qt
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: deps/qt
+          key: android-qt-x86_64-${{ hashFiles('android/qt.lock', 'android/scripts/install-qt.sh') }}
+
+      - name: Install Qt
+        shell: bash
+        run: |
+          set -euo pipefail
+          android/scripts/install-qt.sh
+
+      # The Editor compiles against the dependency headers the engine was
+      # built with. The engine job saved this prefix under the same key, so
+      # the build step below finds its stamp and does nothing.
+      - name: Restore the dependency prefix
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: deps/android/${{ env.ANDROID_ABI }}
+          key: android-deps-${{ env.ANDROID_ABI }}-ndk${{ env.ANDROID_NDK_VERSION }}-api${{ env.ANDROID_PLATFORM_LEVEL }}-${{ hashFiles('android/deps.lock', 'android/scripts/build-deps.sh') }}
+
+      - name: Build the dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          android/scripts/build-deps.sh "$ANDROID_ABI"
+
+      # The artifact keeps the paths the engine job built in, which are the
+      # ones Editor/android.pri looks in.
+      - name: Download the engine
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: android-engine-${{ env.ANDROID_ABI }}
+
+      # lrelease first, as the Windows build does: the .qm files the resource
+      # file lists are made from the .ts files of this commit.
+      - name: Build the Editor APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          qt_host="$GITHUB_WORKSPACE/deps/qt/host/x86_64"
+          qt_android="$GITHUB_WORKSPACE/deps/qt/android/$ANDROID_ABI"
+          test -f build-android-engine/libeapoxt_engine.so
+          "$qt_host/bin/lrelease" Editor/Editor.pro
+          mkdir build-editor-android
+          cd build-editor-android
+          "$qt_host/bin/qmake6" -o Makefile ../Editor/Editor.pro -qtconf "$qt_android/bin/target_qt.conf"
+          make -j"$(nproc)" apk
+
+      # What installing it would otherwise find out late: the wrong package
+      # or API levels, a library missing from the package, or a library that
+      # a device with 16 KiB pages refuses to load.
+      - name: Check the APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk=build-editor-android/android-build/Editor.apk
+          tools="$ANDROID_HOME/build-tools/$ANDROID_BUILD_TOOLS_REVISION"
+          readelf="$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          test -f "$apk"
+          "$tools/aapt2" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
+          status=0
+          for expected in "package: name='dev.eqapoxt.app'" "minSdkVersion:'33'" \
+              "targetSdkVersion:'36'" "native-code: 'arm64-v8a'"; do
+            if ! grep -Fq "$expected" "$RUNNER_TEMP/badging.txt"; then
+              echo "::error::the APK does not declare $expected"; status=1
+            fi
+          done
+          # Libraries stored uncompressed must sit on 16 KiB boundaries.
+          if ! "$tools/zipalign" -c -P 16 4 "$apk"; then
+            echo "::error::the APK is not aligned for 16 KiB pages"; status=1
+          fi
+          unpacked="$RUNNER_TEMP/apk"
+          mkdir "$unpacked"
+          unzip -q "$apk" 'lib/*' -d "$unpacked"
+          for name in "libEditor_$ANDROID_ABI.so" libeapoxt_engine.so libc++_shared.so; do
+            if [[ ! -f "$unpacked/lib/$ANDROID_ABI/$name" ]]; then
+              echo "::error::$name is not in the APK"; status=1
+            fi
+          done
+          for file in "$unpacked/lib/$ANDROID_ABI"/*.so; do
+            if ! "$readelf" -hW "$file" | grep -Eq 'Machine: +AArch64'; then
+              echo "::error::${file##*/} is not an AArch64 object"; status=1
+            fi
+            if ! "$readelf" -lW "$file" | awk '$1 == "LOAD" { seen = 1; if ($NF != "0x4000") bad = 1 } END { exit (seen && !bad) ? 0 : 1 }'; then
+              echo "::error::${file##*/} has a LOAD segment that is not aligned to 16 KiB"; status=1
+            fi
+            if "$readelf" -dW "$file" | grep -q 'TEXTREL'; then
+              echo "::error::${file##*/} has text relocations"; status=1
+            fi
+          done
+          exit "$status"
 
   host:
     name: engine suites on Linux (x86_64)
