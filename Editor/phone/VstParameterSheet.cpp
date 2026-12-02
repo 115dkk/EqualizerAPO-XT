@@ -20,6 +20,7 @@
 
 #include "BottomSheet.h"
 #include "PhoneLayout.h"
+#include "PhoneStyle.h"
 #include "Editor/widgets/ElidedLabel.h"
 
 namespace
@@ -76,7 +77,7 @@ public:
 			button->setText(glyph);
 			button->setAccessibleName(name);
 			button->setToolTip(name);
-			button->setFixedSize(PhoneLayout::FieldHeight, PhoneLayout::FieldHeight);
+			PhoneStyle::holdSize(button, PhoneStyle::controlHeight(), PhoneStyle::controlHeight(), true, true);
 			button->setAutoRepeat(true);
 			connect(button, &QToolButton::clicked, this, [this, delta]() {
 				step(delta);
@@ -87,7 +88,7 @@ public:
 		slider = new QSlider(Qt::Horizontal, this);
 		slider->setObjectName(QStringLiteral("VstParameterSlider"));
 		slider->setRange(0, SliderSteps);
-		slider->setMinimumHeight(PhoneLayout::FieldHeight);
+		slider->setMinimumHeight(PhoneStyle::controlHeight());
 		slider->setAccessibleName(parameter.name);
 		// The skins paint every plain widget with the window colour; the
 		// slider's own area shows the sheet under its groove instead.
@@ -220,8 +221,8 @@ bool openVstParameterPanel(QWidget* parent, VstParameterSource* source)
 		filter->setPlaceholderText(QCoreApplication::translate("VstParameterSheet", "Filter parameters"));
 		filter->setClearButtonEnabled(true);
 		filter->setFocusPolicy(Qt::ClickFocus);
-		filter->setStyleSheet(QStringLiteral("QLineEdit { min-height: %1px; }").arg(PhoneLayout::FieldHeight));
 		sheet->addWidget(filter);
+		PhoneStyle::holdControlHeight(filter);
 		QObject::connect(filter, &QLineEdit::textChanged, sheet, [sheet](const QString& text) {
 			for (ParameterRow* row : parameterRows(sheet))
 				row->parentWidget()->setVisible(text.isEmpty() || row->name().contains(text, Qt::CaseInsensitive));

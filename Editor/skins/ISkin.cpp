@@ -21,6 +21,7 @@
 #include <QtMath>
 
 #include "Editor/helpers/GUIHelper.h"
+#include "Editor/phone/PhoneLayout.h"
 #include "Editor/widgets/FilterPickerView.h"
 #include "Editor/widgets/cards/DefaultReferenceCardView.h"
 #include "Editor/widgets/cards/VSTSlotFillRail.h"
@@ -544,4 +545,21 @@ void ISkin::styleFileDialog(QFileDialog* dialog, const SkinTokens& tokens) const
 			toolButton->setIconSize(QSize(18, 18));
 		}
 	}
+}
+
+PhoneControlMetrics ISkin::phoneControlMetrics(int textHeight, const SkinTokens& tokens) const
+{
+	Q_UNUSED(tokens);
+	// A phone field was FieldHeight px of content around one line of text,
+	// plus the skin's own padding and border (about 4 px). Half of the space
+	// that left above the text, and as much below, is kept.
+	const int around = (PhoneLayout::FieldHeight - textHeight + 1) / 2 + 4;
+	const int halved = (around + 1) / 2;
+	PhoneControlMetrics metrics;
+	metrics.slim = true;
+	metrics.control = textHeight + 2 * halved;
+	metrics.headerControl = metrics.control;
+	// The header keeps the skin's margin above and below its controls.
+	metrics.headerInset = -1;
+	return metrics;
 }

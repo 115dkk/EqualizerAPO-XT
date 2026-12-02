@@ -24,6 +24,7 @@
 #include "Editor/widgets/ElidedLabel.h"
 #include "Editor/widgets/FlowLayout.h"
 #include "Editor/phone/PhoneLayout.h"
+#include "Editor/phone/PhoneStyle.h"
 
 #include <QFileInfo>
 #include <QLabel>
@@ -131,7 +132,7 @@ void ReferenceCardView::setPhoneWidth(bool phoneWidth)
 	auto* badgeSlot = new QWidget(actionsHost);
 	badgeSlot->setObjectName(QStringLiteral("RefPhoneBadgeSlot"));
 	badgeSlot->setStyleSheet(QStringLiteral("#RefPhoneBadgeSlot { background: transparent; }"));
-	badgeSlot->setFixedHeight(PhoneLayout::FieldHeight);
+	badgeSlot->setFixedHeight(PhoneStyle::controlHeight());
 	auto* badgeLayout = new QVBoxLayout(badgeSlot);
 	badgeLayout->setContentsMargins(0, 0, 0, 0);
 	phoneBadge = new QLabel(badgeSlot);
@@ -189,17 +190,10 @@ void ReferenceCardView::dressPhoneAction(QAbstractButton* button)
 {
 	// The button's own sheet outranks the skin's sizes. A skin may set that
 	// sheet again on every state (flat's Locate pill), so the rule is put
-	// back after each one; a sheet of bare declarations becomes a rule first
-	// so the two can stand together.
-	static const QString marker = QStringLiteral("/* phone action */");
-	QString sheet = button->styleSheet();
-	if (sheet.contains(marker))
+	// back after each one.
+	if (button->styleSheet().contains(QLatin1String("/* phone size */")))
 		return;
-	if (!sheet.isEmpty() && !sheet.contains(QLatin1Char('{')))
-		sheet = QStringLiteral("* { %1 } ").arg(sheet);
-	button->setStyleSheet(sheet + marker + QStringLiteral(" %1 { min-height: %2px; max-height: %2px; min-width: %2px; }")
-		.arg(QString::fromLatin1(button->metaObject()->className())).arg(PhoneLayout::FieldHeight));
-	button->setFixedHeight(PhoneLayout::FieldHeight);
+	PhoneStyle::holdControlHeight(button, PhoneStyle::controlHeight());
 }
 
 void ReferenceCardView::updatePhonePage()

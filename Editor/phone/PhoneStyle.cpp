@@ -8,9 +8,13 @@
 #include <QGuiApplication>
 #include <QPainter>
 #include <QPixmap>
+#include <QVariant>
+#include <QWidget>
 
+#include "Editor/SkinManager.h"
 #include "Editor/SkinTokens.h"
 #include "Editor/helpers/GUIHelper.h"
+#include "Editor/skins/ISkin.h"
 #include "Editor/skins/SkinThemeData.h"
 #include "PhoneLayout.h"
 
@@ -19,42 +23,119 @@ namespace PhoneStyle
 QString listSheet(const SkinTokens& tokens)
 {
 	// Later rules of equal weight win, and this sheet comes after the skin's,
-	// so each selector repeats the skin's own spelling (object name and the
-	// property it keys on) with the header in front to outweigh it.
-	//
-	// Card header: every control a finger aims at is a 48 px square. The
-	// margin keeps the drawn cap (power) or glyph at the skin's size inside
-	// that square; the hit area is the whole widget.
-	//
-	// Card bodies: a value the user types into is at least 44 px tall.
+	// so each selector repeats the skin's own spelling with the container in
+	// front to outweigh it. The card header and the controls the card row
+	// builds take their sizes from their own sheets (FilterCardRow,
+	// holdControlHeight); what is here covers fields a card adds later.
 	static const char* const sheet =
-		"QWidget#FilterCardHeader { min-height: @HEADER@px; }"
-		"QWidget#FilterCardHeader QToolButton#FilterCardIconButton,"
-		"QWidget#FilterCardHeader QToolButton#FilterCardIconButton[headerAction=\"true\"],"
-		"QWidget#FilterCardHeader QToolButton#FilterCardIconButton[powerToggle=\"true\"] {"
-		" min-width: @CAP@px; max-width: @CAP@px; min-height: @CAP@px; max-height: @CAP@px;"
-		" margin: @INSET@px; padding: 0px; }"
 		// The tab bar is hidden (the document sheet replaces it); its pane
 		// keeps no rule under the app bar.
 		"QTabWidget#MainTabWidget::pane { border: none; margin: 0px; padding: 0px; }"
 		// The graph panel's source fields are tap targets too.
 		"QComboBox#AnalysisFormCombo, QAbstractSpinBox#AnalysisFormSpin {"
 		" min-height: @DOCKFIELD@px; max-height: @DOCKFIELD@px; }"
+		// A spin box's own line edit fills the box; the box carries the height.
+		"QWidget#FilterCardBody QAbstractSpinBox > QLineEdit { min-height: 0px; }"
+		"@FIELDS@";
+	// A skin that keeps its padding gets the 44 px content floor for any
+	// field; a slim skin's fields keep the skin's own height until the card
+	// row holds them.
+	static const char* const fields =
 		"QWidget#FilterCardBody QLineEdit, QWidget#FilterCardBody QAbstractSpinBox {"
 		" min-height: @FIELD@px; max-height: 1000px; }"
 		"QWidget#FilterCardBody QComboBox[filterSelector=\"true\"],"
 		"QWidget#FilterCardBody QComboBox[paramSelector=\"true\"],"
-		"QWidget#FilterCardBody QComboBox { min-height: @FIELD@px; max-height: 1000px; }"
-		// A spin box's own line edit fills the box; the box carries the height.
-		"QWidget#FilterCardBody QAbstractSpinBox > QLineEdit { min-height: 0px; }";
+		"QWidget#FilterCardBody QComboBox { min-height: @FIELD@px; max-height: 1000px; }";
 	QString qss = QString::fromLatin1(sheet);
-	const int inset = 6;
-	qss.replace(QLatin1String("@HEADER@"), QString::number(PhoneLayout::CardHeaderHeight));
-	qss.replace(QLatin1String("@CAP@"), QString::number(PhoneLayout::TouchTarget - 2 * inset));
-	qss.replace(QLatin1String("@INSET@"), QString::number(inset));
+	const bool slim = SkinManager::instance()->phoneControlMetrics(0).slim;
+	qss.replace(QLatin1String("@FIELDS@"), slim ? QString() : QString::fromLatin1(fields));
 	qss.replace(QLatin1String("@FIELD@"), QString::number(PhoneLayout::FieldHeight));
 	qss.replace(QLatin1String("@DOCKFIELD@"), QString::number(PhoneLayout::FieldHeight - 8));
 	return SkinThemeData::substituteTokens(qss, tokens);
+}
+
+const PhoneControlMetrics& controlMetrics()
+{
+	static PhoneControlMetrics metrics;
+	static QString key;
+	SkinManager* skins = SkinManager::instance();
+	const QString current = skins->isHeritage() ? QStringLiteral("heritage")
+		: skins->currentSkinId() + (skins->isDark() ? QStringLiteral("/dark") : QStringLiteral("/light"));
+	if (current == key)
+		return metrics;
+	key = current;
+	if (skins->isHeritage())
+	{
+		metrics = PhoneControlMetrics();
+		metrics.slim = false;
+		return metrics;
+	}
+	// A line of the skin's body text, as its sheet sets the font.
+	QWidget probe;
+	probe.ensurePolished();
+	metrics = skins->phoneControlMetrics(probe.fontMetrics().height());
+	return metrics;
+}
+
+int controlHeight()
+{
+	return controlMetrics().control;
+}
+
+void holdSize(QWidget* widget, int height, int width, bool square, bool exact, const QString& extra)
+{
+	if (widget == nullptr)
+		return;
+	// The rule is keyed on a property of the widget itself, so it does not
+	// reach the widget's children (a spin box's line edit), and the widget's
+	// own sheet outranks every skin rule.
+	static const QString marker = QStringLiteral("/* phone size */");
+	QString base = widget->styleSheet();
+	const qsizetype at = base.indexOf(marker);
+	if (at >= 0)
+		base.truncate(at);
+	// A sheet of bare declarations cannot take a rule after it; it becomes the
+	// rule it always meant (the widget and its children).
+	if (!base.trimmed().isEmpty() && !base.contains(QLatin1Char('{')))
+		base = QStringLiteral("* { %1 } ").arg(base);
+	widget->setProperty("phoneSized", true);
+	const QString selector = QStringLiteral("*[phoneSized=\"true\"]");
+	if (!exact)
+	{
+		const QString widthRule = width > 0 ? QStringLiteral("min-width: %1px;").arg(width) : QString();
+		widget->setStyleSheet(base + marker + QStringLiteral(" %1 { min-height: %2px; max-height: 1000px; %3 %4 }")
+			.arg(selector).arg(height).arg(widthRule, extra));
+		return;
+	}
+	// The style sheet sizes a widget's contents; its padding, border and
+	// margin come on top. They are read off a polish with no content height.
+	const QString widthRule = width > 0 ? QStringLiteral("min-width: 0px;") : QString();
+	widget->setStyleSheet(base + marker + QStringLiteral(" %1 { min-height: 0px; max-height: 1000px; %2 %3 }")
+		.arg(selector, widthRule, extra));
+	widget->ensurePolished();
+	const int frameHeight = widget->minimumHeight();
+	const int frameWidth = width > 0 ? widget->minimumWidth() : 0;
+	const int content = qMax(0, height - frameHeight);
+	QString sizeRule = QStringLiteral("min-height: %1px; max-height: %1px;").arg(content);
+	if (width > 0)
+	{
+		const int contentWidth = qMax(0, width - frameWidth);
+		sizeRule += square ? QStringLiteral(" min-width: %1px; max-width: %1px;").arg(contentWidth)
+			: QStringLiteral(" min-width: %1px;").arg(contentWidth);
+	}
+	widget->setStyleSheet(base + marker + QStringLiteral(" %1 { %2 %3 }").arg(selector, sizeRule, extra));
+}
+
+void holdChip(QWidget* chip)
+{
+	if (PhoneLayout::active() && controlMetrics().slim)
+		holdControlHeight(chip);
+}
+
+void holdControlHeight(QWidget* widget, int minimumWidth)
+{
+	const PhoneControlMetrics& metrics = controlMetrics();
+	holdSize(widget, metrics.control, minimumWidth, false, metrics.slim);
 }
 
 QColor strongBorder(const SkinTokens& tokens)

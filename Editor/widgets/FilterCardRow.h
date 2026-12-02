@@ -76,6 +76,9 @@ private slots:
 	void openOverflowSheet();
 	// Places a phone header's title and summary in their box.
 	void layoutPhoneHeaderText();
+	// Sizes the header and its buttons on a phone (docs/PhoneLayout.md).
+	void fitPhoneHeader();
+	void dressPhoneHeaderButton(QToolButton* button, bool narrow);
 	// The fold control's glyph: the shared letters on the desktop, a drawn
 	// chevron on a phone.
 	void syncExpandGlyph();
@@ -142,6 +145,8 @@ private:
 	// How far a phone header gave up room for its title (layoutPhoneHeaderText):
 	// 0 nothing, 2 letter spacing, 3 also the badge, 4 also the chevron's width.
 	int phoneCompactStage = 0;
+	int phoneHeaderInsetTop = 0;
+	int phoneHeaderInsetBottom = 0;
 	QFont titleFullFont;
 	int badgeFullWidth = 0;
 	int chevronFullWidth = 0;

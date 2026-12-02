@@ -6,6 +6,7 @@
 
 #include "Editor/widgets/FlowLayout.h"
 #include "Editor/phone/PhoneReflow.h"
+#include "Editor/phone/PhoneStyle.h"
 #include "NewChannelCardEditor.h"
 
 #include <algorithm>
@@ -151,6 +152,7 @@ void NewChannelCardEditor::reloadChips()
 		// Stable QSS handle: skins draw a refused name in their warning
 		// colour.
 		chip->setProperty("invalid", problem != NewChannelCommand::Problem::None);
+		PhoneStyle::holdChip(chip);
 		chip->setToolTip(problem == NewChannelCommand::Problem::None
 			? tr("Remove %1").arg(name)
 			: tr("%1: %2. Click to remove it.").arg(name, NewChannelListModel::problemText(problem)));

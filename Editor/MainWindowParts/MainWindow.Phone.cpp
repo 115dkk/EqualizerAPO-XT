@@ -434,8 +434,8 @@ QString MainWindow::askPhoneSavePath(const QString& currentName)
 	auto* name = new QLineEdit(currentName);
 	name->setObjectName(QStringLiteral("PhoneSaveName"));
 	name->setPlaceholderText(tr("File name"));
-	name->setStyleSheet(QStringLiteral("QLineEdit { min-height: %1px; }").arg(PhoneLayout::FieldHeight));
 	sheet->addWidget(name);
+	PhoneStyle::holdControlHeight(name);
 	QString chosen;
 	const QDir folder(configDir.absolutePath());
 	sheet->addCheckedAction(plainText(ui->actionSave->text()), [this, name, folder, &chosen]() {

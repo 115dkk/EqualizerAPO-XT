@@ -41,12 +41,14 @@
 #include "Editor/widgets/CommandRowFacts.h"
 #include "Editor/widgets/routing/ChannelIdentity.h"
 #include "Editor/widgets/ElidedLabel.h"
+#include "Editor/widgets/SegmentedControl.h"
 #include "Editor/widgets/routing/IRoutingRenderer.h"
 #include "Editor/widgets/routing/CopyRoutingAdapter.h"
 #include "Editor/phone/BottomSheet.h"
 #include "Editor/widgets/cards/ReferenceCardView.h"
 #include "Editor/phone/PhoneLayout.h"
 #include "Editor/phone/PhoneStyle.h"
+#include "Editor/skins/ISkin.h"
 #include "filters/MultiConvolutionCommand.h"
 
 // The box that holds a phone header's title and summary and leaves their
@@ -132,6 +134,8 @@ FilterCardRow::FilterCardRow(FilterTable* table, int number, FilterTable::Item* 
 	// (FilterTable::updateGuis), so construction time is the right moment for
 	// the active skin to tag or extend this row.
 	SkinManager::instance()->prepareCommandRow(currentRowInfo(), cardFrame, headerWidget, bodyStack);
+	if (phoneHeader)
+		fitPhoneHeader();
 	applyDescriptor();
 	// A phone opens a card's choices in a sheet, not in Qt's pop-up list.
 	if (phoneHeader)
@@ -142,37 +146,44 @@ FilterCardRow::FilterCardRow(FilterTable* table, int number, FilterTable::Item* 
 			reference->setPhoneWidth(true);
 		for (QComboBox* combo : bodyStack->findChildren<QComboBox*>())
 			BottomSheet::routeComboBox(combo);
-		// A value the user types into is at least 44 px tall. A widget's own
-		// sheet outranks the skin's, which pins some fields to its row height.
-		const QString field = QStringLiteral(" { min-height: %1px; max-height: 1000px; }").arg(PhoneLayout::FieldHeight);
+		// Every one-line control takes the skin's phone control height
+		// (PhoneStyle::holdControlHeight). A widget's own sheet outranks the
+		// skin's, which pins some fields to its row height.
+		const int control = PhoneStyle::controlHeight();
+		const bool slim = PhoneStyle::controlMetrics().slim;
 		for (QWidget* widget : bodyStack->findChildren<QWidget*>())
 		{
 			const char* type = qobject_cast<QComboBox*>(widget) != nullptr ? "QComboBox"
 				: qobject_cast<QAbstractSpinBox*>(widget) != nullptr ? "QAbstractSpinBox"
 				: qobject_cast<QLineEdit*>(widget) != nullptr && qobject_cast<QAbstractSpinBox*>(widget->parentWidget()) == nullptr
 					&& qobject_cast<QComboBox*>(widget->parentWidget()) == nullptr ? "QLineEdit" : nullptr;
-			// A small button gets a 44 px hit area (its glyph keeps its size), and
-			// a spin box loses its arrows: typing the number is enough, and the
-			// arrows are targets of a few pixels.
+			// A button takes the control height unless its editor pinned it
+			// smaller; under a slim skin a pinned button with a label (a chip)
+			// takes it too, and only an icon cell keeps its size. A tool button
+			// is at least as wide as it is tall, and a spin box loses its
+			// arrows: typing the number is enough, and the arrows are targets
+			// of a few pixels.
 			if (qobject_cast<QToolButton*>(widget) != nullptr || qobject_cast<QPushButton*>(widget) != nullptr
 				|| qobject_cast<QCheckBox*>(widget) != nullptr)
 			{
-				if (widget->minimumHeight() < PhoneLayout::FieldHeight && widget->maximumHeight() >= PhoneLayout::FieldHeight)
-					widget->setMinimumHeight(PhoneLayout::FieldHeight);
-				if (qobject_cast<QToolButton*>(widget) != nullptr && widget->maximumWidth() >= PhoneLayout::FieldHeight)
-					widget->setMinimumWidth(qMax(widget->minimumWidth(), PhoneLayout::FieldHeight));
+				const auto* tool = qobject_cast<QToolButton*>(widget);
+				const bool chip = slim && !static_cast<QAbstractButton*>(widget)->text().isEmpty();
+				if (widget->maximumHeight() >= PhoneLayout::FieldHeight || chip)
+					PhoneStyle::holdControlHeight(widget, tool != nullptr && widget->maximumWidth() >= control ? control : 0);
+				continue;
+			}
+			// A one-line row of choices stands as tall as the fields.
+			if (auto* segments = qobject_cast<SegmentedControl*>(widget))
+			{
+				if (slim && segments->sizeHint().height() < control + control / 2)
+					segments->setFixedHeight(control);
 				continue;
 			}
 			if (auto* spin = qobject_cast<QAbstractSpinBox*>(widget))
 				spin->setButtonSymbols(QAbstractSpinBox::NoButtons);
 			if (type == nullptr || widget == lineEdit)
 				continue;
-			// A sheet of bare declarations cannot take a rule after it; it
-			// becomes the rule it always meant (the widget and its children).
-			QString sheet = widget->styleSheet();
-			if (!sheet.isEmpty() && !sheet.contains(QLatin1Char('{')))
-				sheet = QStringLiteral("* { %1 } ").arg(sheet);
-			widget->setStyleSheet(sheet + QLatin1String(type) + field);
+			PhoneStyle::holdControlHeight(widget);
 		}
 	}
 
@@ -216,9 +227,10 @@ QVBoxLayout* FilterCardRow::buildCardFrame()
 	headerWidget = new QWidget(cardFrame);
 	headerWidget->setObjectName(QStringLiteral("FilterCardHeader"));
 	headerWidget->setAttribute(Qt::WA_StyledBackground, true);
-	headerWidget->setMinimumHeight(phoneHeader
-		? qMax(PhoneLayout::CardHeaderHeight, SkinManager::instance()->tokens().rowHeight)
-		: SkinManager::instance()->tokens().rowHeight);
+	// A phone header takes its height once the skin has set its margins
+	// (fitPhoneHeader).
+	if (!phoneHeader)
+		headerWidget->setMinimumHeight(SkinManager::instance()->tokens().rowHeight);
 	if (inlineRow)
 	{
 		// A row: the header becomes the left column and the editor or content
@@ -1583,6 +1595,40 @@ void FilterCardRow::syncExpandGlyph()
 	expandButton->setIconSize(QSize(16, 16));
 }
 
+void FilterCardRow::fitPhoneHeader()
+{
+	// The band is the header's controls plus the skin's margin above and
+	// below them (or the skin's own answer), and no more. The margin moves
+	// from the layout into the buttons, so each tap area runs the band's full
+	// height while the cap is drawn at the control height.
+	const PhoneControlMetrics& metrics = PhoneStyle::controlMetrics();
+	QLayout* layout = headerWidget->layout();
+	const QMargins margins = layout->contentsMargins();
+	phoneHeaderInsetTop = metrics.headerInset >= 0 ? metrics.headerInset : margins.top();
+	phoneHeaderInsetBottom = metrics.headerInset >= 0 ? metrics.headerInset : margins.bottom();
+	layout->setContentsMargins(margins.left(), 0, margins.right(), 0);
+	headerWidget->setFixedHeight(metrics.headerControl + phoneHeaderInsetTop + phoneHeaderInsetBottom);
+	for (QToolButton* button : { expandButton, enabledButton, overflowButton })
+		dressPhoneHeaderButton(button, button == expandButton && phoneCompactStage >= 4);
+	// The kind badge stands as tall as the header's controls.
+	typeBadge->setMaximumHeight(metrics.headerControl);
+}
+
+void FilterCardRow::dressPhoneHeaderButton(QToolButton* button, bool narrow)
+{
+	// The cap is drawn at the header's control height (square, or the
+	// chevron's glyph with 8 px each side when a long title needs the room).
+	if (button == nullptr)
+		return;
+	const PhoneControlMetrics& metrics = PhoneStyle::controlMetrics();
+	const QString margin = narrow
+		? QStringLiteral("min-width: 16px; max-width: 16px; margin: %1px 8px %2px 8px; padding: 0px;")
+			.arg(phoneHeaderInsetTop).arg(phoneHeaderInsetBottom)
+		: QStringLiteral("margin: %1px 0px %2px 0px; padding: 0px;").arg(phoneHeaderInsetTop).arg(phoneHeaderInsetBottom);
+	PhoneStyle::holdSize(button, metrics.headerControl + phoneHeaderInsetTop + phoneHeaderInsetBottom,
+		narrow ? 0 : metrics.headerControl, true, true, margin);
+}
+
 void FilterCardRow::layoutPhoneHeaderText()
 {
 	if (phoneTextBox == nullptr)
@@ -1652,9 +1698,7 @@ void FilterCardRow::layoutPhoneHeaderText()
 		phoneCompactStage = stage;
 		titleLabel->setStyleSheet(stage >= 2 ? QStringLiteral("QLabel { letter-spacing: 0px; }") : QString());
 		typeBadge->setVisible(stage < 3);
-		expandButton->setStyleSheet(stage >= 4
-			? QStringLiteral("QToolButton { min-width: 16px; max-width: 16px; margin: 6px 8px; padding: 0px; }")
-			: QString());
+		dressPhoneHeaderButton(expandButton, stage >= 4);
 		// Hiding the badge or narrowing the chevron resizes the box, which
 		// runs this again with the room it then has.
 	}

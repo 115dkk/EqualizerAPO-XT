@@ -9,9 +9,11 @@
 #include <QIcon>
 #include <QString>
 
+struct PhoneControlMetrics;
 struct SkinTokens;
 class QPainter;
 class QRectF;
+class QWidget;
 
 // What the phone shell takes from the active skin. The shell's own widgets
 // (app bar, banner, sheets, graph bar) paint themselves from SkinTokens, so
@@ -23,6 +25,28 @@ namespace PhoneStyle
 {
 // The shared phone sheet, with the @TOKEN@ sentinels already substituted.
 QString listSheet(const SkinTokens& tokens);
+
+// The one control metric of the phone layout (docs/PhoneLayout.md): the
+// active skin's answer (ISkin::phoneControlMetrics) for a line of its body
+// text. Under the Heritage presentation the 44 px floor stands. Asked after
+// the skin's sheet is applied.
+const PhoneControlMetrics& controlMetrics();
+// The height of every one-line control in card bodies and sheets.
+int controlHeight();
+
+// Holds a one-line control at the phone control height through its own
+// style sheet: border included under a slim skin, a content floor of that
+// height otherwise. minimumWidth, when given, is a least width, border
+// included. Calling it again replaces the rule it added.
+void holdControlHeight(QWidget* widget, int minimumWidth = 0);
+// A chip an editor builds after its card (channel chips): held at the
+// control height on a phone under a slim skin, left alone elsewhere.
+void holdChip(QWidget* chip);
+// The general form: outer height (border and margin included), an outer
+// width (exact when square, else a least width; 0 for none) and extra
+// declarations. A content floor instead of an exact height when exact is
+// false.
+void holdSize(QWidget* widget, int height, int width, bool square, bool exact, const QString& extra = QString());
 
 // Token colours with the fallbacks the shell needs: a skin that leaves
 // borderStrong or onAccent empty gets one derived from its other tokens.

@@ -553,6 +553,23 @@ struct SkinControlContract
 	int listCapHeight = 0;
 };
 
+// The phone layout's control metrics for a skin (docs/PhoneLayout.md),
+// in logical pixels.
+struct PhoneControlMetrics
+{
+	// True when one-line controls are held to control, border included; false
+	// when the skin keeps its own padding around a content floor of control.
+	bool slim = true;
+	// The height of every one-line control in card bodies and sheets.
+	int control = 44;
+	// The height of the card header's controls (power, kind badge, chevron,
+	// overflow), border included, and the margin above and below them: -1
+	// keeps the margin the header's layout has in the skin. The header band
+	// is headerControl plus that margin.
+	int headerControl = 44;
+	int headerInset = -1;
+};
+
 class ISkin
 {
 public:
@@ -692,6 +709,12 @@ public:
 	// gallery measures it on every capture it saves, so a promise made here
 	// is checked on rendered pixels. Default: no promise, nothing checked.
 	virtual SkinControlContract controlContract() const { return {}; }
+
+	// The phone layout's control metrics, given the height of a line of the
+	// skin's body text. The default halves the padding a 44 px field left
+	// around that text (docs/PhoneLayout.md); a skin whose controls are slim
+	// already keeps its padding.
+	virtual PhoneControlMetrics phoneControlMetrics(int textHeight, const SkinTokens& tokens) const;
 
 	// The persistent "add card" row at the end of the filter list (shared
 	// insertion contract, docs/skins/README.md). The AddCardRow widget owns

@@ -33,6 +33,7 @@ struct KnobState;
 enum class KnobGesture;
 struct ListChromeState;
 struct SegmentedControlState;
+struct PhoneControlMetrics;
 struct SkinControlContract;
 struct VstBusFrameState;
 struct VstBusSelectorState;
@@ -95,6 +96,8 @@ public:
 	bool showsUnusableVstBusStrip() const;
 	// What the active skin promises about its controls (ISkin::controlContract).
 	SkinControlContract controlContract() const;
+	// The active skin's phone control metrics (ISkin::phoneControlMetrics).
+	PhoneControlMetrics phoneControlMetrics(int textHeight) const;
 
 	// List-level insertion chrome, delegated to the active skin (see
 	// ISkin::paintAddRow / ISkin::paintInsertSeam). In heritage mode the

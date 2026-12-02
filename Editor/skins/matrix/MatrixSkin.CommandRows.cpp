@@ -16,6 +16,7 @@
 #include <QtMath>
 
 #include "Editor/helpers/GUIHelper.h"
+#include "Editor/phone/PhoneLayout.h"
 #include "Editor/skins/shared/SkinPaint.h"
 #include "Editor/skins/shared/SkinSupport.h"
 #include "Editor/widgets/FilterCardModel.h"
@@ -207,6 +208,19 @@ QString MatrixSkin::cardHeaderStyle(const CommandRowInfo& info, const SkinTokens
 bool MatrixSkin::supportsRowMode() const
 {
 	return true;
+}
+
+PhoneControlMetrics MatrixSkin::phoneControlMetrics(int textHeight, const SkinTokens& tokens) const
+{
+	Q_UNUSED(textHeight);
+	// The board's fields are slim already and keep their padding. The header
+	// band is one grid row, and the ON key fills it from edge to edge.
+	PhoneControlMetrics metrics;
+	metrics.slim = false;
+	metrics.control = PhoneLayout::FieldHeight;
+	metrics.headerControl = tokens.rowHeight;
+	metrics.headerInset = 0;
+	return metrics;
 }
 
 BadgeTreatment MatrixSkin::badgeTreatment(const CommandRowInfo& info, const QString& typeColor,

@@ -6,6 +6,7 @@
 
 #include "Editor/widgets/FlowLayout.h"
 #include "Editor/phone/PhoneReflow.h"
+#include "Editor/phone/PhoneStyle.h"
 #include "ChannelCardEditor.h"
 
 #include <QAbstractButton>
@@ -156,6 +157,7 @@ void ChannelCardEditor::reloadChips()
 		// use a dashed outline for them; skins may do the same here).
 		button->setProperty("customChannel", !chip.fromDevice);
 		button->setChecked(chip.selected && !all);
+		PhoneStyle::holdChip(button);
 		const QString name = chip.name;
 		connect(button, &QToolButton::toggled, this, [this, name](bool) {
 			if (updating)

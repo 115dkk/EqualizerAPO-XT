@@ -256,6 +256,11 @@ SkinControlContract SkinManager::controlContract() const
 	return activeSkin->controlContract();
 }
 
+PhoneControlMetrics SkinManager::phoneControlMetrics(int textHeight) const
+{
+	return activeSkin->phoneControlMetrics(textHeight, currentTokens);
+}
+
 void SkinManager::paintAddRow(QPainter& painter, const QRect& rect, const ListChromeState& state) const
 {
 	activeSkin->paintAddRow(painter, rect, state, currentTokens);

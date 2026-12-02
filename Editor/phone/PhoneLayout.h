@@ -24,7 +24,8 @@ void setPreviewActive(bool active);
 constexpr int AppBarHeight = 56;
 constexpr int TouchTarget = 48;
 constexpr int SheetRowHeight = 52;
-constexpr int CardHeaderHeight = 56;
+// The 44 px floor a phone field had; the control height is derived from it
+// (PhoneStyle::controlHeight).
 constexpr int FieldHeight = 44;
 constexpr int GraphBarHeight = 48;
 // Below this width the list never uses the one-line rows.
