@@ -4,10 +4,14 @@ name: Android
 # library with the pinned NDK, on every pull request, because a change to the
 # shared engine sources can break this build without touching android/.
 #
-# This is a compile and link gate. The runner is x86_64 and cannot execute
-# arm64 bionic programs, so the suites these jobs build are run on a device
-# (docs/adr/0002-android-port.md says how). The job uploads what it built so
-# a device run can use exactly these binaries.
+# The engine job is a compile and link gate. The runner is x86_64 and cannot
+# execute arm64 bionic programs, so the suites that job builds are run on a
+# device (docs/adr/0002-android-port.md says how). The job uploads what it
+# built so a device run can use exactly these binaries.
+#
+# The host job is where the same POSIX sources are executed: it builds the
+# engine and the session core for the runner itself and runs their suites,
+# the comparison with the Windows audio references included.
 
 on:
   push:
@@ -138,3 +142,67 @@ jobs:
             build-android-engine/AudioRegressionTests
             build-android-session/libeapoxt_session.so
             build-android-session/session_core_tests
+
+  host:
+    name: engine suites on Linux (x86_64)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      # clang, as the Android build is. With GCC 13 four bit-identity checks of
+      # the BiQuad kernels (multi-channel against mono) fail on aarch64; the
+      # cause has not been looked into, so the gate stays on the compiler the
+      # port ships with.
+      CC: clang-18
+      CXX: clang++-18
+    steps:
+      - name: Check out
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      # The prefix carries a stamp of the pins, the script, the compiler
+      # version and the machine; build-host-deps.sh rebuilds unless it matches.
+      - name: Restore the host dependency prefix
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: deps/host/x86_64
+          key: host-deps-x86_64-clang18-${{ hashFiles('android/deps.lock', 'android/scripts/build-host-deps.sh') }}
+
+      - name: Build the dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          "$CXX" --version | head -1
+          android/scripts/build-host-deps.sh
+
+      - name: Build the engine, the session core and their suites
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmake -S android/engine -B build-host-engine -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-host-engine
+          cmake -S android/session -B build-host-session -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-host-session
+
+      # The suites refuse to run without a writable TMPDIR of their own.
+      - name: Run the suites
+        shell: bash
+        run: |
+          set -euo pipefail
+          export TMPDIR="$RUNNER_TEMP/eapo-suites"
+          mkdir -p "$TMPDIR"
+          export LD_LIBRARY_PATH="$GITHUB_WORKSPACE/build-host-engine"
+          ./build-host-engine/HybridConvTests
+          ./build-host-engine/EngineOrchestrationTests
+          ./build-host-session/session_core_tests
+
+      # The references are the ones the Windows build records and verifies
+      # against; the comparison tolerance is the suite's default (-120 dBFS).
+      - name: Compare with the Windows audio references
+        shell: bash
+        working-directory: Tests/AudioRegressionTests
+        run: |
+          set -euo pipefail
+          export TMPDIR="$RUNNER_TEMP/eapo-suites"
+          export LD_LIBRARY_PATH="$GITHUB_WORKSPACE/build-host-engine"
+          "$GITHUB_WORKSPACE/build-host-engine/AudioRegressionTests" \
+            --variant linux-x86_64 --config-dir configs --ref-dir references \
+            --out-dir "$RUNNER_TEMP/audio-regression"

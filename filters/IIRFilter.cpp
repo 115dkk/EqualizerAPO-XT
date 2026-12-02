@@ -19,6 +19,7 @@
 
 #include "stdafx.h"
 #include <algorithm>
+#include <cfloat>
 #include <cmath>
 #include <limits>
 #include <new>

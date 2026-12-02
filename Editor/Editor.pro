@@ -944,6 +944,7 @@ win32: QMAKE_LIBDIR += $$LIBSNDFILE_LIB $$FFTW_LIB $$MUPARSERX_LIB $$VELOPACK_LI
 HEADERS += widgets/cards/VstCardBackend.h
 win32: SOURCES += widgets/cards/VstCardBackendWin.cpp
 android: include(android.pri)
+linux:!android: include(linuxhost.pri)
 
 # The Editor deliberately does NOT link Common.lib: every engine source it
 # needs is compiled directly (SOURCES above) under the Editor's own SIMD

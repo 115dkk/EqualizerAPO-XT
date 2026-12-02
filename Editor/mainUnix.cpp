@@ -17,6 +17,9 @@
 #include "helpers/SpinBoxEditFieldFix.h"
 #include "helpers/BackgroundProbe.h"
 #include "dsp/FftwPlanningPolicy.h"
+#ifdef EAPO_HOST_PREVIEW
+#include "preview/PhoneShots.h"
+#endif
 #ifdef Q_OS_ANDROID
 #include <QDebug>
 #include <QJniObject>
@@ -64,6 +67,10 @@ int main(int argc, char* argv[])
 		QApplication application(argc, argv);
 		QCoreApplication::setOrganizationName(QStringLiteral("eqapoxt"));
 		QCoreApplication::setApplicationName(QStringLiteral("Editor"));
+#ifdef EAPO_HOST_PREVIEW
+		if (application.arguments().contains(QStringLiteral("--phone-shots")))
+			return PhoneShots::run(application.arguments());
+#endif
 		QSettings settings(EditorSettingsStore::path(EDITOR_REGPATH), QSettings::NativeFormat);
 		const bool legacy = EditorSettings::adoptListMode(settings) == EditorSettings::ListMode::LegacyEditor;
 		SpinBoxEditFieldFix::installIfAffected(application);

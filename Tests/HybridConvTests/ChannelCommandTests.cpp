@@ -8,6 +8,7 @@
 	Editor GUI both consume.
 */
 
+#include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <string>
@@ -151,7 +152,7 @@ TEST_CASE(ChannelCommandTests, testSelectionLogsOnlyForTheEngine)
 		Logging::useFile(logPath, false, true, false);
 		ChannelCommand::resolveSelection({L"9", L"NOSUCH"}, names, logUnknown);
 		Logging::set(stdout, true, true, false);
-		std::ifstream stream(logPath, std::ios::binary);
+		std::ifstream stream(std::filesystem::path(logPath), std::ios::binary);
 		return std::string((std::istreambuf_iterator<char>(stream)), std::istreambuf_iterator<char>());
 	};
 
