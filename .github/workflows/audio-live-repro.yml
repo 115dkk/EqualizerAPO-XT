@@ -245,15 +245,19 @@ jobs:
       #   (assetName() in Installer/AutoInstaller.cpp), Setup.exe accepts --silent, and
       #   we verify against SHA256SUMS.txt if present.
       # -----------------------------------------------------------------------
-      - name: Download + silently install x64-avx2 release (25)
+      - name: Download + silently install the primary variant's release (25)
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          # The Primary variant's channel, from the manifest (TECH_DEBT_AUDIT TD-35).
+          Import-Module "$env:GITHUB_WORKSPACE\.github\scripts\Provisioning.psm1" -Force
+          $manifest = Import-PowerShellDataFile -Path "$env:GITHUB_WORKSPACE\.github\simd-variants.psd1"
+          $channel = (Resolve-BuildVariant -Manifest $manifest -Platform x64 -Simd "").Channel
           & "$env:GITHUB_WORKSPACE\.github\scripts\Install-ReleaseBuild.ps1" `
               -Repository "${{ github.repository }}" `
               -Tag "${{ github.event.inputs.release_tag }}" `
-              -Channel "x64-avx2" `
+              -Channel $channel `
               -DownloadDirectory (Join-Path $env:RUNNER_TEMP "release-dl") `
               -GitHubEnvironmentPath $env:GITHUB_ENV
 

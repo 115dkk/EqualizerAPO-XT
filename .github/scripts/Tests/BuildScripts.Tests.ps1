@@ -120,6 +120,21 @@ Describe "extracted build script decisions" {
         (Resolve-BuildVariant -Manifest $manifest -Platform ARM64 -Simd "").MsBuildArchFlag | Should -Be ""
         (Resolve-BuildVariant -Manifest $manifest -Platform x64 -Simd avx10_1).QtArchFlag | Should -Be "/arch:AVX10.1"
         { Resolve-BuildVariant -Manifest $manifest -Platform x64 -Simd nonsense } | Should -Throw
+        # TECH_DEBT_AUDIT TD-35: the name a build leg uploads its product
+        # under has one definition; Package-Artifacts.ps1 must agree with it.
+        $pack = & (Join-Path $PSScriptRoot "..\Package-Artifacts.ps1") `
+            -WorkspaceRoot (Join-Path $PSScriptRoot "..\..\..") -Platform x64 -SimdVariant sse2 -PlanOnly
+        (Resolve-BuildVariant -Manifest $manifest -Platform x64 -Simd sse2).ArtifactName | Should -Be $pack.ArtifactName
+        (Resolve-BuildVariant -Manifest $manifest -Platform x64 -Simd "").ArtifactName |
+            Should -Be "EqualizerAPO-x64-$((Get-PrimaryVariant -Manifest $manifest).Simd)"
+        # New-BuildMatrix.ps1 runs without this module and writes the name itself.
+        # Its GITHUB_OUTPUT lines stay out of the real step output in a job.
+        $savedGithubOutput = $env:GITHUB_OUTPUT
+        $env:GITHUB_OUTPUT = $null
+        try {
+            $matrix = & (Join-Path $PSScriptRoot "..\New-BuildMatrix.ps1") -EventName pull_request -PassThru
+        } finally { $env:GITHUB_OUTPUT = $savedGithubOutput }
+        $matrix.PrimaryArtifact | Should -Be (Resolve-BuildVariant -Manifest $manifest -Platform x64 -Simd "").ArtifactName
 
         # EditorLogicTests' fallback Qt location is the one setup-build.ps1
         # installs to (TECH_DEBT_AUDIT TD-71).
@@ -374,6 +389,10 @@ Describe "extracted build script decisions" {
         # maps to its project, which the CodeQL plan must compile.
         $repo = Join-Path $PSScriptRoot "..\..\.."
         $codeql = & (Join-Path $PSScriptRoot "..\Invoke-CodeQLBuild.ps1") -PlanOnly
+        # The scan compiles what the Primary variant compiles (TECH_DEBT_AUDIT TD-35).
+        Import-Module (Join-Path $PSScriptRoot "..\Provisioning.psm1") -Force
+        $codeqlManifest = Import-PowerShellDataFile -Path (Join-Path $PSScriptRoot "..\..\simd-variants.psd1")
+        $codeql.ArchFlag | Should -Be (Get-PrimaryVariant -Manifest $codeqlManifest).ArchFlag
         $scanned = @($codeql.Targets | ForEach-Object { "$($_.Project)|$($_.Platform)" })
         $pack = & (Join-Path $PSScriptRoot "..\Package-Artifacts.ps1") `
             -WorkspaceRoot $repo -Platform x64 -SimdVariant avx2 -PlanOnly

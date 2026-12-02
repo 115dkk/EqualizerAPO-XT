@@ -67,7 +67,12 @@ jobs:
         REQUESTED: ${{ github.event.inputs.build_run_id }}
       run: |
         $repo = "${{ github.repository }}"
-        $needed = @("EqualizerAPO-x64-avx2", "capture-probes")
+        # The Primary variant's product, named by the manifest (TECH_DEBT_AUDIT TD-35).
+        Import-Module "${{ github.workspace }}\.github\scripts\Provisioning.psm1" -Force
+        $manifest = Import-PowerShellDataFile -Path "${{ github.workspace }}\.github\simd-variants.psd1"
+        $product = (Resolve-BuildVariant -Manifest $manifest -Platform x64 -Simd "").ArtifactName
+        "product_artifact=$product" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+        $needed = @($product, "capture-probes")
         function Test-Run([string] $id) {
           $names = gh api "repos/$repo/actions/runs/$id/artifacts?per_page=100" --jq '.artifacts[] | select(.expired == false) | .name'
           foreach ($name in $needed) { if (@($names) -notcontains $name) { return $false } }
@@ -88,7 +93,7 @@ jobs:
     - name: Download the product
       uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
       with:
-        name: EqualizerAPO-x64-avx2
+        name: ${{ steps.pick.outputs.product_artifact }}
         path: artifacts/product
         run-id: ${{ steps.pick.outputs.run_id }}
         github-token: ${{ github.token }}

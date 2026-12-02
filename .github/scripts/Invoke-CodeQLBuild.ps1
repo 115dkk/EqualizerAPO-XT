@@ -31,7 +31,12 @@ $targets = @(
     # The auto-detect installer: Win32-only, a separate release asset.
     [pscustomobject]@{ Project = "Installer\Installer.vcxproj"; Target = "ClCompile"; Platform = "Win32" }
 )
-if ($PlanOnly) { return [pscustomobject]@{ Targets = $targets } }
+# The Primary variant's code paths are the ones most users run; its arch
+# flag comes from the manifest (TECH_DEBT_AUDIT TD-35).
+Import-Module (Join-Path $PSScriptRoot "Provisioning.psm1") -Force
+$manifest = Import-PowerShellDataFile -Path (Join-Path $PSScriptRoot ".." "simd-variants.psd1")
+$archFlag = (Resolve-BuildVariant -Manifest $manifest -Platform x64 -Simd "").MsBuildArchFlag
+if ($PlanOnly) { return [pscustomobject]@{ Targets = $targets; ArchFlag = $archFlag } }
 
 $ErrorActionPreference = "Stop"
 if (-not $DepsPath) { $DepsPath = Join-Path $WorkspaceRoot "deps" }
@@ -49,9 +54,8 @@ $env:HIGHWAY_INCLUDE = "$DepsPath\highway"
 $env:ASIO_SDK = "$DepsPath\asiosdk\ASIOSDK"
 Import-Module (Join-Path $PSScriptRoot "BuildModel.psm1") -Force
 foreach ($target in $targets) {
-    # The avx2 code paths are the ones most users run.
     $params = Get-EapoMsBuildArguments -Platform $target.Platform -Target $target.Target `
-        -ArchFlag AdvancedVectorExtensions2 -Dependencies Includes -Only @(
+        -ArchFlag $archFlag -Dependencies Includes -Only @(
             "FFTW_INCLUDE", "MUPARSERX_INCLUDE", "LIBSNDFILE_INCLUDE", "TCLAP_ROOT",
             "VST3_SDK", "HIGHWAY_INCLUDE", "ASIO_SDK")
     Write-Host "`n=== $($target.Target) $($target.Project) ($($target.Platform)) ==="

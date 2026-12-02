@@ -80,7 +80,9 @@ function Resolve-BuildVariant {
     .DESCRIPTION
         Simd defaults to the Primary variant on x64 and to the platform's
         only variant on ARM64 (a caller's x64 SIMD name is ignored there, as
-        the build scripts always did). MsBuildArchFlag is what
+        the build scripts always did). ArtifactName is the name the build
+        leg uploads its product under, which the checks that download a
+        product ask for. MsBuildArchFlag is what
         /p:EnableEnhancedInstructionSet takes: "NotSet" for the x64 baseline
         so a build never falls back to the projects' local AVX2 default, and
         empty on ARM64, which passes no override.
@@ -105,6 +107,7 @@ function Resolve-BuildVariant {
         Entry           = $entry
         Platform        = $Platform
         Simd            = $entry.Simd
+        ArtifactName    = "EqualizerAPO-$Platform-$($entry.Simd)"
         IsPrimary       = [bool]$entry.Primary
         MsBuildArchFlag = if ($isArm) { '' } elseif ($entry.ArchFlag) { $entry.ArchFlag } else { 'NotSet' }
         QtArchFlag      = if ($entry.QtArchFlag) { $entry.QtArchFlag } else { '' }
