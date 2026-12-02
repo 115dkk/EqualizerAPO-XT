@@ -14,6 +14,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.90.1 — 2026-12-02
+
 - **ASIO entry of an endpoint: a device that carries 24-bit samples in a
   32-bit word plays at its proper level.** The wrapper described such a
   device's samples to the application as sitting in the low bits of the word,
