@@ -8,7 +8,9 @@
 
 #include <QAbstractButton>
 #include <QAbstractSpinBox>
+#include <QCheckBox>
 #include <QComboBox>
+#include <QPushButton>
 #include <QLineEdit>
 #include <QApplication>
 #include <QEvent>
@@ -149,6 +151,20 @@ FilterCardRow::FilterCardRow(FilterTable* table, int number, FilterTable::Item* 
 				: qobject_cast<QAbstractSpinBox*>(widget) != nullptr ? "QAbstractSpinBox"
 				: qobject_cast<QLineEdit*>(widget) != nullptr && qobject_cast<QAbstractSpinBox*>(widget->parentWidget()) == nullptr
 					&& qobject_cast<QComboBox*>(widget->parentWidget()) == nullptr ? "QLineEdit" : nullptr;
+			// A small button gets a 44 px hit area (its glyph keeps its size), and
+			// a spin box loses its arrows: typing the number is enough, and the
+			// arrows are targets of a few pixels.
+			if (qobject_cast<QToolButton*>(widget) != nullptr || qobject_cast<QPushButton*>(widget) != nullptr
+				|| qobject_cast<QCheckBox*>(widget) != nullptr)
+			{
+				if (widget->minimumHeight() < PhoneLayout::FieldHeight && widget->maximumHeight() >= PhoneLayout::FieldHeight)
+					widget->setMinimumHeight(PhoneLayout::FieldHeight);
+				if (qobject_cast<QToolButton*>(widget) != nullptr && widget->maximumWidth() >= PhoneLayout::FieldHeight)
+					widget->setMinimumWidth(qMax(widget->minimumWidth(), PhoneLayout::FieldHeight));
+				continue;
+			}
+			if (auto* spin = qobject_cast<QAbstractSpinBox*>(widget))
+				spin->setButtonSymbols(QAbstractSpinBox::NoButtons);
 			if (type == nullptr || widget == lineEdit)
 				continue;
 			// A sheet of bare declarations cannot take a rule after it; it
@@ -455,6 +471,10 @@ void FilterCardRow::buildHeaderIdentity(QHBoxLayout* headerLayout)
 		box->setObjectName(QStringLiteral("PhoneHeaderText"));
 		box->setStyleSheet(QStringLiteral("#PhoneHeaderText { background: transparent; }"));
 		box->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+		// setGeometry honours a minimum width, and the desktop's 92 px floor
+		// would let a title run past a narrow box unelided.
+		titleLabel->setMinimumWidth(0);
+		summaryLabel->setMinimumWidth(0);
 		titleLabel->setParent(box);
 		summaryLabel->setParent(box);
 		titleLabel->show();
@@ -1550,6 +1570,8 @@ void FilterCardRow::syncExpandGlyph()
 	// Letters read as typed text on a phone; the shared chevron in the
 	// header's ink points down on an open card and right on a closed one.
 	expandButton->setText(QString());
+	expandButton->setProperty("phoneExpand", true);
+	expandButton->setProperty("expanded", expanded);
 	expandButton->setIcon(PhoneStyle::icon(expanded ? QStringLiteral(":/icons/modern/chevron-down.svg")
 		: QStringLiteral(":/icons/modern/chevron-right.svg"), QColor(SkinManager::instance()->tokens().text), 16));
 	expandButton->setIconSize(QSize(16, 16));
@@ -1562,8 +1584,8 @@ void FilterCardRow::layoutPhoneHeaderText()
 	// An open card shows its values in the body, so the title takes the
 	// whole width between the badge and the overflow button. A closed card
 	// gives the title its natural width, at most 60 %, and the summary the
-	// rest; a summary that would show fewer than eight characters is left
-	// out and the title takes the width again.
+	// rest; a summary elided to fewer than eight characters is left out and
+	// the title takes the width again (a short summary shown whole stays).
 	const int width = phoneTextBox->width();
 	const int height = phoneTextBox->height();
 	const int gap = 8;
@@ -1580,7 +1602,7 @@ void FilterCardRow::layoutPhoneHeaderText()
 		const int summaryText = width - titleWidth - gap - summaryMargins.left() - summaryMargins.right();
 		const QString shown = summaryLabel->fontMetrics().elidedText(summary, Qt::ElideRight, qMax(0, summaryText));
 		const int visible = int(shown.size()) - (shown == summary ? 0 : 1);
-		if (summaryText <= 0 || visible < 8)
+		if (summaryText <= 0 || (shown != summary && visible < 8))
 		{
 			showSummary = false;
 			titleWidth = width;

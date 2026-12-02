@@ -109,7 +109,11 @@ GraphicEQCardEditor::GraphicEQCardEditor(const vector<FilterNode>& nodes, const 
 	// right edge; the stretch owns the leftover width.
 	controlsLayout->addStretch(1);
 
-	mainLayout->addLayout(controlsLayout);
+	// With 44 px targets the tools wrap onto a second line on a narrow phone.
+	if (QWidget* wrapped = PhoneReflow::wrap(controlsLayout, this, 6, 6))
+		mainLayout->addWidget(wrapped);
+	else
+		mainLayout->addLayout(controlsLayout);
 
 	plot = new GraphicEQPlotWidget(this);
 	plot->setFixedHeight(210);

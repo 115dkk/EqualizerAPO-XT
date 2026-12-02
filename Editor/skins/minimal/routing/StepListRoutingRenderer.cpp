@@ -4,6 +4,7 @@
 	SPDX-License-Identifier: GPL-2.0-or-later
 */
 
+#include "Editor/phone/PhoneLayout.h"
 #include "StepListRoutingRenderer.h"
 #include "Editor/skins/shared/SkinPaint.h"
 
@@ -50,7 +51,17 @@ QSize StepListView::sizeHint() const
 		for (const Assignment::Summand& s : a.sourceSum)
 		{
 			const QString ch = QString::fromStdWString(s.channel);
-			w += 18 + tokenMetrics.horizontalAdvance(ch) + 18 + fm.horizontalAdvance(QStringLiteral("x-0.000")) + 18;
+			// A phone measures the gain label the row paints; the desktop
+			// keeps room for the widest one ("x-0.000").
+			QString gain = QStringLiteral("x-0.000");
+			if (PhoneLayout::active())
+			{
+				const double magnitude = s.factor < 0 ? -s.factor : s.factor;
+				gain = s.factor != 1.0 || s.isDecibel
+					? (s.isDecibel ? QStringLiteral("%1dB").arg(s.factor) : QStringLiteral("×%1").arg(magnitude))
+					: QString();
+			}
+			w += 18 + tokenMetrics.horizontalAdvance(ch) + 18 + fm.horizontalAdvance(gain) + 18;
 		}
 		maxWidth = qMax(maxWidth, w);
 	}

@@ -4,6 +4,7 @@
 	SPDX-License-Identifier: GPL-2.0-or-later
 */
 
+#include "Editor/phone/PhoneLayout.h"
 #include "Editor/phone/PhoneReflow.h"
 #include "HilbertCardEditor.h"
 
@@ -198,6 +199,9 @@ private:
 		add->setPlaceholderText(tr("Add channel"));
 		add->setMaximumWidth(124);
 		add->setMinimumHeight(40);
+		if (PhoneLayout::active())
+			add->setStyleSheet(QStringLiteral("QLineEdit { min-height: %1px; max-height: 1000px; }")
+				.arg(PhoneLayout::FieldHeight));
 		add->setEnabled(!all);
 		connect(add, &QLineEdit::returnPressed, this, [this, add]() {
 			if (!model.addCustom(add->text()))

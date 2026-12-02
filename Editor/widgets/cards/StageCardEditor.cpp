@@ -16,6 +16,7 @@
     51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 */
 
+#include "Editor/phone/PhoneReflow.h"
 #include "StageCardEditor.h"
 
 #include <QGridLayout>
@@ -61,7 +62,14 @@ StageCardEditor::StageCardEditor(const QString& parameters, QWidget* parent)
 	grid->setHorizontalSpacing(10);
 	grid->setVerticalSpacing(6);
 
-	grid->addWidget(makeLaneCaption(tr("Playback")), 0, 0, Qt::AlignRight | Qt::AlignVCenter);
+	// A phone puts each lane's caption above its chips, and the chain wraps
+	// onto a second line when the skin's chips are wide.
+	const bool phone = PhoneReflow::cards();
+	QWidget* playbackCaption = makeLaneCaption(tr("Playback"));
+	if (phone)
+		grid->addWidget(playbackCaption, 0, 0, Qt::AlignLeft | Qt::AlignVCenter);
+	else
+		grid->addWidget(playbackCaption, 0, 0, Qt::AlignRight | Qt::AlignVCenter);
 	QHBoxLayout* playbackLane = new QHBoxLayout();
 	playbackLane->setContentsMargins(0, 0, 0, 0);
 	playbackLane->setSpacing(6);
@@ -74,9 +82,16 @@ StageCardEditor::StageCardEditor(const QString& parameters, QWidget* parent)
 	playbackLane->addWidget(makeChip(QStringLiteral("post-mix"), tr("Post-mix"), QStringLiteral("post"),
 		tr("Apply to the device's mixed output (the default stage)")));
 	playbackLane->addStretch(1);
-	grid->addLayout(playbackLane, 0, 1);
+	if (QWidget* wrapped = PhoneReflow::wrap(playbackLane, this, 6, 6))
+		grid->addWidget(wrapped, 1, 0);
+	else
+		grid->addLayout(playbackLane, 0, 1);
 
-	grid->addWidget(makeLaneCaption(tr("Recording")), 1, 0, Qt::AlignRight | Qt::AlignVCenter);
+	QWidget* recordingCaption = makeLaneCaption(tr("Recording"));
+	if (phone)
+		grid->addWidget(recordingCaption, 2, 0, Qt::AlignLeft | Qt::AlignVCenter);
+	else
+		grid->addWidget(recordingCaption, 1, 0, Qt::AlignRight | Qt::AlignVCenter);
 	QHBoxLayout* recordingLane = new QHBoxLayout();
 	recordingLane->setContentsMargins(0, 0, 0, 0);
 	recordingLane->setSpacing(6);
@@ -95,7 +110,10 @@ StageCardEditor::StageCardEditor(const QString& parameters, QWidget* parent)
 		recordingLane->addWidget(unknownChip);
 	}
 	recordingLane->addStretch(1);
-	grid->addLayout(recordingLane, 1, 1);
+	if (QWidget* wrapped = PhoneReflow::wrap(recordingLane, this, 6, 6))
+		grid->addWidget(wrapped, 3, 0);
+	else
+		grid->addLayout(recordingLane, 1, 1);
 
 	grid->setColumnStretch(1, 1);
 }

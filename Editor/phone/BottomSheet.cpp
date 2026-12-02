@@ -17,6 +17,8 @@
 #include <QScrollBar>
 #include <QScroller>
 #include <QStandardItemModel>
+#include <QStyleOptionComboBox>
+#include <QStylePainter>
 #include <QVBoxLayout>
 
 #include "Editor/SkinManager.h"
@@ -131,17 +133,46 @@ private:
 	bool title = false;
 };
 
-// Turns the presses that would open a combo box's own list into the sheet.
+// Turns the presses that would open a combo box's own list into the sheet,
+// and paints the current text elided at its end: QComboBox cuts a text that
+// is wider than its field.
 class ComboSheetRouter : public QObject
 {
 public:
 	using QObject::QObject;
 
+	static bool paintElided(QComboBox* combo)
+	{
+		QStylePainter painter(combo);
+		// QComboBox's own initStyleOption is protected; these are the fields
+		// it fills for a non-editable box.
+		QStyleOptionComboBox option;
+		option.initFrom(combo);
+		option.editable = combo->isEditable();
+		option.frame = combo->hasFrame();
+		option.currentText = combo->currentText();
+		option.currentIcon = combo->itemIcon(combo->currentIndex());
+		option.iconSize = combo->iconSize();
+		option.subControls = QStyle::SC_All;
+		painter.drawComplexControl(QStyle::CC_ComboBox, option);
+		const QRect field = combo->style()->subControlRect(QStyle::CC_ComboBox, &option,
+			QStyle::SC_ComboBoxEditField, combo);
+		const int iconWidth = option.currentIcon.isNull() ? 0 : option.iconSize.width() + 4;
+		option.currentText = combo->fontMetrics().elidedText(option.currentText, Qt::ElideRight,
+			qMax(0, field.width() - iconWidth));
+		painter.drawControl(QStyle::CE_ComboBoxLabel, option);
+		return true;
+	}
+
 protected:
 	bool eventFilter(QObject* watched, QEvent* event) override
 	{
 		auto* combo = qobject_cast<QComboBox*>(watched);
-		if (combo == nullptr || !combo->isEnabled())
+		if (combo == nullptr)
+			return false;
+		if (event->type() == QEvent::Paint)
+			return paintElided(combo);
+		if (!combo->isEnabled())
 			return false;
 		bool opens = false;
 		if (event->type() == QEvent::MouseButtonPress)
