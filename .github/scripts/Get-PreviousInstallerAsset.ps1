@@ -40,7 +40,7 @@ param(
         "Installer",
         "release",
         "platform/windows",
-        "Editor/icons/applications-graphics-rotated.ico",
+        "Editor/icons/app-icon.ico",
         "Directory.Build.props",
         ".github/scripts/BuildModel.psm1",
         ".github/scripts/Build-Solution.ps1"

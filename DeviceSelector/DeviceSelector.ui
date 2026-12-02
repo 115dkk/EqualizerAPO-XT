@@ -15,7 +15,7 @@
   </property>
   <property name="windowIcon">
    <iconset resource="DeviceSelector.qrc">
-    <normaloff>:/icons/preferences-system.ico</normaloff>:/icons/preferences-system.ico</iconset>
+    <normaloff>:/icons/app-icon.ico</normaloff>:/icons/app-icon.ico</iconset>
   </property>
   <property name="sizeGripEnabled">
    <bool>true</bool>

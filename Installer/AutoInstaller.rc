@@ -7,7 +7,7 @@
 #define EAPO_VERSION_STR EAPO_STR(MAJOR) "." EAPO_STR(MINOR) "." EAPO_STR(REVISION) ".0"
 
 // Application icon (reuses the Editor's icon).
-1 ICON "..\\Editor\\icons\\applications-graphics-rotated.ico"
+1 ICON "..\\Editor\\icons\\app-icon.ico"
 
 VS_VERSION_INFO VERSIONINFO
  FILEVERSION MAJOR,MINOR,REVISION,0
