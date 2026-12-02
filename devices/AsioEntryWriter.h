@@ -37,18 +37,12 @@ inline bool readAndOverlayOptions(const IRegistry& registry, eapo::asio::Wrapper
 	{
 		record = existing;
 		options = eapo::asio::WrapperRecords::entryOptions(record);
-		if (selected.synchronous != current.synchronous)
-			options.synchronous = selected.synchronous;
-		if (selected.deadlinePercent != current.deadlinePercent)
-			options.deadlinePercent = selected.deadlinePercent;
-		if (selected.autoStart != current.autoStart)
-			options.autoStart = selected.autoStart;
-		if (selected.host32 != current.host32)
-			options.host32 = selected.host32;
-		if (selected.float64Samples != current.float64Samples)
-			options.float64Samples = selected.float64Samples;
-		if (selected.allowResampling != current.allowResampling)
-			options.allowResampling = selected.allowResampling;
+		for (const eapo::asio::EntryOptionField& field : eapo::asio::entryOptionFields)
+		{
+			const uint32_t selectedValue = eapo::asio::entryOptionValue(selected, field.id);
+			if (selectedValue != eapo::asio::entryOptionValue(current, field.id))
+				eapo::asio::setEntryOptionValue(options, field.id, selectedValue);
+		}
 	}
 	eapo::asio::WrapperRecords::setEntryOptions(record, options);
 	return fresh;
