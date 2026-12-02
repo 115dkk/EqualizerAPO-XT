@@ -362,29 +362,17 @@ void runOneSwitch(SwitchRun& run, ISkin* skin, bool dark, int round)
 	const int warningMs = run.warningMs;
 	const QString name = QStringLiteral("%1/%2").arg(skin->id(), dark ? QStringLiteral("dark") : QStringLiteral("light"));
 
-	QElapsedTimer timer;
-	timer.start();
-	qint64 clearMs = 0;
-	qint64 applyMs = 0;
-	qint64 rebuildMs = 0;
+	SkinSwitchTimes times;
 	{
 		// Prints the GUI thread's stacks when the switch runs long.
 		const GalleryStallWatch watch("SkinSwitchTest",
 			name + QStringLiteral(" round %1").arg(round),
 			stallThreshold(run.switchTimes, warningMs > 0 ? warningMs : limitMs / 2, 1.5));
-		// MainWindow::skinSelected's exact live sequence: tear the
-		// rows down BEFORE the global stylesheet swap (which also
-		// re-derives the palette), rebuild after.
-		table->clearRows();
-		clearMs = timer.restart();
-		SkinManager::instance()->applySkin(skin->id(), dark);
-		EditorGates::noteListModeSkin(skin->id());
-		applyMs = timer.restart();
-		table->updateGuis();
-		VSTPluginSession::waitForPendingLoads(30000);
-		settleEvents();
-		rebuildMs = timer.elapsed();
+		times = switchTableSkin(*table, skin->id(), dark);
 	}
+	const qint64 clearMs = times.clearMs;
+	const qint64 applyMs = times.applyMs;
+	const qint64 rebuildMs = times.rebuildMs;
 	const qint64 elapsed = clearMs + applyMs + rebuildMs;
 	run.switchTimes.append(elapsed);
 
@@ -632,12 +620,7 @@ int runCardMoveTest(const QStringList& arguments)
 
 		// Fresh rows under this skin, in the live switch order (tear down
 		// before the stylesheet swap, rebuild after).
-		table->clearRows();
-		SkinManager::instance()->applySkin(skin->id(), dark);
-		EditorGates::noteListModeSkin(skin->id());
-		table->updateGuis();
-		VSTPluginSession::waitForPendingLoads(30000);
-		settleEvents();
+		switchTableSkin(*table, skin->id(), dark);
 
 		const int rowCount = int(table->documentItems().count());
 		if (rowCount != lines.size())
@@ -778,7 +761,10 @@ int runCardMoveTest(const QStringList& arguments)
 			check("full rebuild", before, settle());
 			// The live skin switch tears down first and rebuilds after the
 			// stylesheet swap (MainWindow::skinSelected); the position must
-			// survive that gap too.
+			// survive that gap too. Not switchTableSkin: this step notes no
+			// skin for --list-mode (the first skin was noted already) and
+			// reads the scroll position from its own settle, which a settle
+			// inside the switch would come before.
 			before = bar->value();
 			table->clearRows();
 			SkinManager::instance()->applySkin(Skins::all().first()->id(), false);

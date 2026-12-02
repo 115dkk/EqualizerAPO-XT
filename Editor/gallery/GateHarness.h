@@ -8,13 +8,17 @@
 	The scene harness of the offscreen checks (audit #566 TD-38): what every
 	check over the Editor's widgets does around its scenario. The checks keep
 	their scenarios and their expectations; the harness owns letting the event
-	loop settle and counting a check's failures into its closing line.
+	loop settle, switching the skin under a check's rows, and counting a
+	check's failures into its closing line.
 */
 
 #pragma once
 
 #include <QByteArray>
 #include <QString>
+#include <QtGlobal>
+
+class FilterTable;
 
 namespace SkinGalleryDetail
 {
@@ -26,6 +30,19 @@ void settleEvents();
 bool settleLoads(int timeoutMs = 30000);
 // settleEvents repeated until this much time has passed, for timers a step armed.
 void settleFor(int milliseconds);
+
+// How long each phase of switchTableSkin took.
+struct SkinSwitchTimes
+{
+	qint64 clearMs = 0;
+	qint64 applyMs = 0;
+	qint64 rebuildMs = 0;
+};
+// MainWindow::skinSelected's exact live sequence on a table that stays:
+// tear the rows down BEFORE the global stylesheet swap (which also
+// re-derives the palette), rebuild after, then wait for the queued plug-in
+// loads and settle. The skin is noted for --list-mode (EditorGates).
+SkinSwitchTimes switchTableSkin(FilterTable& table, const QString& skinId, bool dark);
 
 // A check's failures and its closing line. Every check ends with exactly one
 // closing line on stderr,

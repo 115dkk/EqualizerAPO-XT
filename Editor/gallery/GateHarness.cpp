@@ -11,6 +11,9 @@
 #include <QApplication>
 #include <QElapsedTimer>
 
+#include "Editor/EditorGates.h"
+#include "Editor/FilterTable.h"
+#include "Editor/SkinManager.h"
 #include "Editor/widgets/cards/VSTPluginSession.h"
 
 namespace SkinGalleryDetail
@@ -42,6 +45,23 @@ void settleFor(int milliseconds)
 	clock.start();
 	while (clock.elapsed() < milliseconds)
 		settleEvents();
+}
+
+SkinSwitchTimes switchTableSkin(FilterTable& table, const QString& skinId, bool dark)
+{
+	SkinSwitchTimes times;
+	QElapsedTimer timer;
+	timer.start();
+	table.clearRows();
+	times.clearMs = timer.restart();
+	SkinManager::instance()->applySkin(skinId, dark);
+	EditorGates::noteListModeSkin(skinId);
+	times.applyMs = timer.restart();
+	table.updateGuis();
+	VSTPluginSession::waitForPendingLoads(30000);
+	settleEvents();
+	times.rebuildMs = timer.elapsed();
+	return times;
 }
 
 GateVerdict::GateVerdict(const char* name)
