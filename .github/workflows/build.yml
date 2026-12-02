@@ -165,7 +165,7 @@ jobs:
   # The variant matrix is authored once in .github/simd-variants.psd1 and expanded
   # here, so adding or renaming a variant cannot silently diverge between the
   # manifest, this matrix, the installer, and the release tooling. The same job
-  # lints the channel strings compiled into Installer/AutoInstaller.cpp against
+  # lints the channel strings compiled into Installer/AutoInstallerLogic.cpp against
   # the manifest, and the engine source list Editor.pro keeps in step with
   # Common.vcxproj. Both drifts otherwise surface only inside a matrix leg, and
   # the source-list one only at the Editor link step twenty minutes in.
@@ -1272,8 +1272,9 @@ jobs:
         retention-days: 30
         if-no-files-found: ignore
 
-  # The release waits for every blocking gate (audit #348 D5). main has no
-  # branch protection, so these needs are what keeps a red memcheck, capture
+  # The release waits for every blocking gate (audit #348 D5). main's
+  # "Required checks" ruleset decides what may merge, not what the run after
+  # the merge publishes, so these needs are what keeps a red memcheck, capture
   # gate, installer gate, panel input gate, cppcheck or Pester run from
   # publishing installers and a Velopack feed. New-ReleaseNotes.ps1 reads this list to say what the release waited
   # for. The cross-variant comparison is not a gate; it runs alongside.

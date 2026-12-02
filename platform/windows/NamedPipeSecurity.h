@@ -36,7 +36,8 @@
 namespace winutil::pipes
 {
 	// The device test pipe. SYSTEM and Administrators get everything: the
-	// elevated Device Selector serves the pipe and writes its own "stop", and
+	// elevated Device Selector serves the pipe and writes nothing to it (its
+	// receive loop is stopped with CancelSynchronousIo), and
 	// the CI's ApoHostProbe loads the APO as an administrator. audiodg.exe
 	// runs the APO as LOCAL SERVICE and only has to write one message, so it
 	// gets 0x12019b: FILE_GENERIC_READ with FILE_WRITE_DATA, FILE_WRITE_EA and
@@ -54,7 +55,7 @@ namespace winutil::pipes
 	// the LOCAL SERVICE grant above.
 	inline constexpr DWORD kDeviceTestClientAccess = FILE_WRITE_DATA;
 
-	// The UI's stop message may wait for an instance; audiodg must not. A
+	// A blocking open may wait for an instance; audiodg must not. A
 	// server that never reads must not stall audiodg or impersonate its token
 	// (testTheNarrowGrantIsEnoughToSendAndNoMore, audit #467 TD-55).
 	inline UniqueHandle openDeviceTestClient(const std::wstring& fullPipeName, bool nonBlocking = false)

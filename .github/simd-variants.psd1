@@ -16,9 +16,9 @@
 #                                            DependencyReleases into download specs)
 #   - setup-build.ps1                       (dependency download + pinned tags/hashes,
 #                                            via Provisioning.psm1)
-#   - .github/workflows/build.yml           ("Download dependency release assets"
-#                                            and "Clone pinned source dependencies"
-#                                            steps, via Provisioning.psm1)
+#   - .github/workflows/build.yml           (the steps named
+#                                            "Prepare the workspace (dependencies, Qt, environment)",
+#                                            via Initialize-Workspace.ps1)
 #   - .github/scripts/New-BuildMatrix.ps1   (expands Variants into the build.yml
 #                                            job matrix — the matrix is no longer
 #                                            hand-written in YAML)
@@ -105,8 +105,8 @@
             Title     = 'EQ APO XT'
             Fftw      = $null                                   # built from vcpkg
             # The avx2 zip is a SOURCE carrier here: CI recompiles muparserx from
-            # parser/*.cpp with this variant's /arch flag (build.yml "Build
-            # lower-SIMD dependency binaries"), so no AVX2 code is linked in.
+            # parser/*.cpp with this variant's /arch flag (Build-VcpkgDependencies
+            # in Provisioning.psm1), so no AVX2 code is linked in.
             Muparserx = 'muparserx-msvc-release-x64-avx2.zip'
             Sndfile   = $null                                   # built from vcpkg
             UsesVcpkg = $true
