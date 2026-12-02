@@ -20,6 +20,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
+#include <filesystem>
 #include <fstream>
 #include <string>
 #include <vector>
@@ -75,7 +76,7 @@ void removeTestDirectory()
 std::wstring writeConfig(const test::Harness& harness, const std::wstring& fileName, const std::string& content)
 {
 	const std::wstring path = testDirectoryFixture().trackFile(fileName);
-	std::ofstream stream(path, std::ios::binary | std::ios::trunc);
+	std::ofstream stream(std::filesystem::path(path), std::ios::binary | std::ios::trunc);
 	stream << content;
 	stream.close();
 	if (!stream)

@@ -12,12 +12,26 @@
 
 namespace EditorSettingsStore
 {
+inline QString& temporaryRoot()
+{
+	static QString root;
+	return root;
+}
+
+inline void setTemporaryRoot(const QString& root)
+{
+	temporaryRoot() = QDir::cleanPath(root);
+	QDir().mkpath(temporaryRoot());
+}
+
 inline QString path(const wchar_t* registryPath)
 {
 #ifdef Q_OS_WIN
 	return QString::fromWCharArray(registryPath);
 #else
-	const QString directory = QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
+	const QString directory = temporaryRoot().isEmpty()
+		? QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation)
+		: QDir(temporaryRoot()).filePath(QStringLiteral("settings"));
 	QDir().mkpath(directory);
 	const bool perFile = QString::fromWCharArray(registryPath) == QString::fromWCharArray(EDITOR_PER_FILE_REGPATH);
 	return QDir(directory).filePath(perFile ? QStringLiteral("file-specific.ini") : QStringLiteral("editor.ini"));
@@ -39,7 +53,9 @@ inline QSettings openStore()
 
 inline QString configDirectory()
 {
-	const QString directory = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + QStringLiteral("/config");
+	const QString directory = temporaryRoot().isEmpty()
+		? QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + QStringLiteral("/config")
+		: QDir(temporaryRoot()).filePath(QStringLiteral("config"));
 	QDir().mkpath(directory);
 	return directory;
 }

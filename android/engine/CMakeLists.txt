@@ -2,8 +2,12 @@ cmake_minimum_required(VERSION 3.22)
 set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
 project(EqualizerApoXtAndroidEngine LANGUAGES C CXX)
 
-if(NOT ANDROID)
-    message(FATAL_ERROR "android/engine is an Android-only CMake project")
+if(ANDROID)
+    set(EAPO_LINUX_HOST OFF)
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    set(EAPO_LINUX_HOST ON)
+else()
+    message(FATAL_ERROR "android/engine supports Android or a Linux host")
 endif()
 
 set(CMAKE_CXX_STANDARD 20)
@@ -11,8 +15,13 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 get_filename_component(EAPO_ROOT "${CMAKE_CURRENT_LIST_DIR}/../.." ABSOLUTE)
-set(EAPO_DEPS "${EAPO_ROOT}/deps/android/${ANDROID_ABI}")
-set(EAPO_ANDROID_SYSROOT_LIB "${CMAKE_SYSROOT}/usr/lib/aarch64-linux-android/${ANDROID_PLATFORM_LEVEL}")
+if(ANDROID)
+    set(EAPO_DEPS "${EAPO_ROOT}/deps/android/${ANDROID_ABI}")
+    set(EAPO_ANDROID_SYSROOT_LIB "${CMAKE_SYSROOT}/usr/lib/aarch64-linux-android/${ANDROID_PLATFORM_LEVEL}")
+else()
+    set(EAPO_DEPS "${EAPO_ROOT}/deps/host/${CMAKE_SYSTEM_PROCESSOR}")
+    find_package(Threads REQUIRED)
+endif()
 
 set(EAPO_ENGINE_SOURCES
     ${EAPO_ROOT}/audio/ChannelLayout.cpp
@@ -132,9 +141,15 @@ target_include_directories(eapoxt_engine PUBLIC
     ${EAPO_DEPS}/include
     ${EAPO_DEPS}/include/muparserx/parser
 )
-target_link_directories(eapoxt_engine PRIVATE ${EAPO_DEPS}/lib ${EAPO_ANDROID_SYSROOT_LIB})
-target_link_libraries(eapoxt_engine PRIVATE fftw3_threads fftw3 sndfile muparserx android log)
-target_link_options(eapoxt_engine PRIVATE -Wl,-z,max-page-size=16384)
+target_link_directories(eapoxt_engine PRIVATE ${EAPO_DEPS}/lib)
+target_link_libraries(eapoxt_engine PRIVATE fftw3_threads fftw3 sndfile muparserx)
+if(ANDROID)
+    target_link_directories(eapoxt_engine PRIVATE ${EAPO_ANDROID_SYSROOT_LIB})
+    target_link_libraries(eapoxt_engine PRIVATE android log)
+    target_link_options(eapoxt_engine PRIVATE -Wl,-z,max-page-size=16384)
+else()
+    target_link_libraries(eapoxt_engine PRIVATE Threads::Threads ${CMAKE_DL_LIBS})
+endif()
 
 function(eapo_android_test target)
     add_executable(${target} ${ARGN})
@@ -148,9 +163,11 @@ function(eapo_android_test target)
         ${EAPO_DEPS}/include
         ${EAPO_DEPS}/include/muparserx/parser
     )
-    target_link_directories(${target} PRIVATE ${EAPO_ANDROID_SYSROOT_LIB})
     target_link_libraries(${target} PRIVATE eapoxt_engine)
-    target_link_options(${target} PRIVATE -Wl,-z,max-page-size=16384)
+    if(ANDROID)
+        target_link_directories(${target} PRIVATE ${EAPO_ANDROID_SYSROOT_LIB})
+        target_link_options(${target} PRIVATE -Wl,-z,max-page-size=16384)
+    endif()
 endfunction()
 
 set(HYBRID_CONV_TEST_SOURCES

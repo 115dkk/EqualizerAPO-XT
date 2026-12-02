@@ -15,6 +15,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
 #include <fstream>
 #include <stdexcept>
 #include <string>
@@ -118,7 +119,7 @@ public:
 			return LineOutcome::notMine();
 		const std::wstring saved = configPath + L".saving";
 		{
-			std::ofstream stream(saved, std::ios::binary | std::ios::trunc);
+			std::ofstream stream(std::filesystem::path(saved), std::ios::binary | std::ios::trunc);
 			stream << "Preamp: -1 dB\n";
 		}
 		lastError = MoveFileExW(saved.c_str(), configPath.c_str(), MOVEFILE_REPLACE_EXISTING)
@@ -164,7 +165,7 @@ void writeUint32(std::ofstream& stream, uint32_t value)
 std::wstring writeOversizedWavHeader(test::Harness& harness, const std::wstring& fileName)
 {
 	const std::wstring path = testFilePath(fileName);
-	std::ofstream stream(path, std::ios::binary | std::ios::trunc);
+	std::ofstream stream(std::filesystem::path(path), std::ios::binary | std::ios::trunc);
 	stream.write("RIFF", 4);
 	writeUint32(stream, UINT32_MAX);
 	stream.write("WAVEfmt ", 8);
