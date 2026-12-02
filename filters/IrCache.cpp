@@ -46,7 +46,7 @@ namespace
 	// bound. Cap the decoded working set at the audit's fallback of 2^28 samples
 	// before IrCache makes its interleaved and channel-major copies.
 	constexpr uint64_t kMaxIrSamples = uint64_t{1} << 28;
-	constexpr size_t kParallelDeinterleaveMinimumSamples = 1u << 18;
+	constexpr size_t kIrReadChunkSamples = 1u << 18;
 
 	// Cache of decoded impulse-response PCM, keyed by path + mtime + sample rate
 	// + trailing-silence setting.
@@ -357,13 +357,39 @@ std::shared_ptr<const IrCacheEntry> loadIrCached(
 		const uint64_t fileBytes = signedBytes > 0 ? static_cast<uint64_t>(signedBytes) : 0;
 		return rejectIr(sampleLimitProblem(filename, totalSamples, fileBytes), failureReason);
 	}
-	std::vector<double> interleaved(static_cast<size_t>(totalSamples));
+	auto entry = std::make_shared<IrCacheEntry>();
+	entry->channels = channels;
+	entry->frames = frames;
+	entry->buffers.resize(channels);
+	for (size_t c = 0; c < entry->buffers.size(); ++c)
+		entry->buffers[c].resize(frames);
+
+	std::vector<double> interleaved(kIrReadChunkSamples);
+	const size_t chunkFrameCapacity = interleaved.size() / channels;
 	sf_count_t numRead = 0;
 	while (numRead < info.frames)
 	{
-		sf_count_t got = sf_readf_double(in.get(), interleaved.data() + numRead * channels, info.frames - numRead);
+		const sf_count_t requested = (std::min)(info.frames - numRead,
+			static_cast<sf_count_t>(chunkFrameCapacity));
+		const sf_count_t got = sf_readf_double(in.get(), interleaved.data(), requested);
 		if (got <= 0)
 			break;
+
+		const size_t firstFrame = static_cast<size_t>(numRead);
+		const size_t gotFrames = static_cast<size_t>(got);
+		auto deinterleaveChannel = [&](size_t index) {
+			const unsigned c = static_cast<unsigned>(index);
+			double* dst = entry->buffers[c].data() + firstFrame;
+			const double* src = interleaved.data() + c;
+			for (size_t i = 0; i < gotFrames; ++i)
+				dst[i] = src[i * channels];
+		};
+		if (channels > 1 && gotFrames * channels >= kIrReadChunkSamples)
+			ParallelExecutor::forEach(channels, deinterleaveChannel);
+		else
+			for (unsigned c = 0; c < channels; ++c)
+				deinterleaveChannel(c);
+
 		numRead += got;
 	}
 	if (numRead != info.frames)
@@ -373,24 +399,6 @@ std::shared_ptr<const IrCacheEntry> loadIrCached(
 			+ std::to_wstring(static_cast<long long>(numRead)) + L"); ignoring "
 			+ filename, failureReason);
 	}
-
-	auto entry = std::make_shared<IrCacheEntry>();
-	entry->channels = channels;
-	entry->frames = frames;
-	entry->buffers.resize(channels);
-	auto deinterleaveChannel = [&](size_t index) {
-		const unsigned c = static_cast<unsigned>(index);
-		entry->buffers[c].resize(frames);
-		double* dst = entry->buffers[c].data();
-		const double* src = interleaved.data() + c;
-		for (unsigned i = 0; i < frames; ++i)
-			dst[i] = src[i * channels];
-	};
-	if (channels > 1 && interleaved.size() >= kParallelDeinterleaveMinimumSamples)
-		ParallelExecutor::forEach(channels, deinterleaveChannel);
-	else
-		for (unsigned c = 0; c < channels; ++c)
-			deinterleaveChannel(c);
 
 	if (ignoreTrailingSilence)
 	{
