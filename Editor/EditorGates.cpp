@@ -27,6 +27,7 @@
 #include "Editor/SkinGallery.h"
 #include "Editor/diagnostics/FrameHitTestProbe.h"
 #include "Editor/diagnostics/SkinSwitchStorm.h"
+#include "Editor/gallery/GateHarness.h"
 #include "Editor/helpers/CrashHandler.h"
 #include "Editor/import/LegacyMigration.h"
 #include "Editor/skins/SkinThemeData.h"
@@ -230,6 +231,17 @@ int runCrashSelfTest(const QStringList&)
 	// cppcheck-suppress nullPointer ; the dereference is the whole point of the self-test
 	*fault = 1; // intentional access violation
 	return 1;
+}
+
+// The harness's negative control: a check that must fail. It records one
+// failure and returns its verdict's exit code, so a harness that stops
+// counting failures, printing the closing line or returning 1 for FAIL
+// shows here as an exit 0 (audit #566 TD-38).
+int runHarnessNegativeControl(const QStringList&)
+{
+	SkinGalleryDetail::GateVerdict verdict("HarnessNegativeControl");
+	verdict.add(1);
+	return verdict.finish();
 }
 
 int listGates(const QStringList&)
@@ -487,6 +499,14 @@ static const GateEntry kGates[] = {
 		nullptr,
 		false,
 		listGates,
+		nullptr
+	},
+	{
+		"--harness-negative-control",
+		Stage::Headless,
+		nullptr,
+		false,
+		runHarnessNegativeControl,
 		nullptr
 	},
 	{
