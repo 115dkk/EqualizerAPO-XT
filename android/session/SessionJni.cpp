@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "AAudioOutput.h"
+#include "SessionStatsJson.h"
 
 #include <android/log.h>
+#include <android/sharedmem_jni.h>
 #include <jni.h>
 #include <fcntl.h>
 #include <sys/mman.h>
@@ -91,28 +93,11 @@ std::string pathUtf8(JNIEnv* env, jstring value)
 
 std::string statsJson(const eapo::session::OutputStats& output)
 {
-	const auto& s = output.core;
 	std::ostringstream json;
 	json.imbue(std::locale::classic());
-	json << std::boolalpha << '{'
-		<< "\"ringFillFrames\":" << s.ringFillFrames
-		<< ",\"correctionPpm\":" << s.correctionPpm
-		<< ",\"bufferedFrames\":" << s.bufferedFrames
-		<< ",\"underruns\":" << s.underruns
-		<< ",\"overruns\":" << s.overruns
-		<< ",\"producerDroppedFrames\":" << s.producerDroppedFrames
-		<< ",\"framesRendered\":" << s.framesRendered
-		<< ",\"engineLatencyFrames\":" << s.engineLatencyFrames
-		<< ",\"lastRenderUs\":" << s.lastRenderUs
-		<< ",\"worstRenderUs\":" << s.worstRenderUs
-		<< ",\"configLoaded\":" << s.configLoaded
-		<< ",\"configGeneration\":" << s.configGeneration
-		<< ",\"primed\":" << s.primed
-		<< ",\"targetFrames\":" << s.targetFrames
-		<< ",\"outputSampleRate\":" << s.outputSampleRate
-		<< ",\"maxBlockFrames\":" << s.maxBlockFrames
-		<< ",\"invalidCallbacks\":" << s.invalidCallbacks
-		<< ",\"outputLatencyMs\":";
+	json << std::boolalpha << '{';
+	eapo::session::writeSessionStatsJson(json, output.core);
+	json << ",\"outputLatencyMs\":";
 	if (output.outputLatencyMs < 0) json << "null";
 	else json << output.outputLatencyMs;
 	json << ",\"outputBufferFrames\":" << output.bufferFrames
@@ -123,6 +108,15 @@ std::string statsJson(const eapo::session::OutputStats& output)
 		<< ",\"running\":" << output.running << '}';
 	return json.str();
 }
+}
+
+extern "C" JNIEXPORT jint JNICALL
+Java_dev_eqapoxt_app_NativeSession_nativeDupRingFd(JNIEnv* env, jobject, jobject memory)
+{
+	std::lock_guard lock(sessionsMutex);
+	const int fd = memory != nullptr ? ASharedMemory_dupFromJava(env, memory) : -1;
+	if (fd < 0) failure("Could not duplicate SharedMemory descriptor");
+	return fd;
 }
 
 extern "C" JNIEXPORT jlong JNICALL
