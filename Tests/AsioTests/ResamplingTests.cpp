@@ -185,7 +185,17 @@ namespace
 		ASIOError getBufferSize(long* minimum, long* maximum, long* preferred, long* granularity) override
 			{return target_->getBufferSize(minimum, maximum, preferred, granularity);}
 		ASIOError canSampleRate(ASIOSampleRate rate) override {return target_->canSampleRate(rate);}
-		ASIOError getSampleRate(ASIOSampleRate* rate) override {return target_->getSampleRate(rate);}
+		ASIOError getSampleRate(ASIOSampleRate* rate) override
+		{
+			if (scriptRates)
+			{
+				if (rate == nullptr)
+					return ASE_InvalidParameter;
+				*rate = rateReads++ == 0 ? firstRate : secondRate;
+				return ASE_OK;
+			}
+			return target_->getSampleRate(rate);
+		}
 		ASIOError setSampleRate(ASIOSampleRate rate) override
 		{
 			setSampleRateCalls++;
@@ -202,6 +212,10 @@ namespace
 		ASIOError future(long selector, void* option) override {return target_->future(selector, option);}
 		ASIOError outputReady() override {return target_->outputReady();}
 		unsigned setSampleRateCalls = 0;
+		bool scriptRates = false;
+		double firstRate = 96000.0;
+		double secondRate = 48000.0;
+		unsigned rateReads = 0;
 	private:
 		winutil::ComPtr<IASIO> target_;
 	};
@@ -737,6 +751,55 @@ TEST_CASE(ResamplingTests, testNoChosenRateFollowsDeviceBetweenStreams)
 			harness.expectEqual(rig.host.resetRequests(), 0ul, "the first explicit selection of an unchanged rate needs no reset");
 		}
 		rig.wrapper->disposeBuffers();
+	}
+}
+
+TEST_CASE(ResamplingTests, testBufferCreationUsesOneDeviceRateForFrameCountAndConversion)
+{
+	for (const double deviceRate : {96000.0, 48000.0})
+	{
+		auto* fake = new FakeAsioDriver();
+		const auto config = configFor(deviceRate);
+		fake->configure(&config);
+		auto* observed = new ObservedTarget(fake);
+		fake->Release();
+		auto* wrapper = new AsioWrapper(observed, wrapperId, CLSID_FakeAsioText,
+			resamplingOptions(), std::make_unique<PassthroughProcessor>());
+		observed->Release();
+		asiotest::HostStub host({});
+		host.openChannels(1, 1);
+		harness.requireEqual(wrapper->init(nullptr), ASIOTrue, "the scripted rate target initializes");
+		harness.requireEqual(wrapper->setSampleRate(48000), ASE_OK, "the application selects 48 kHz");
+		observed->firstRate = deviceRate;
+		observed->secondRate = 48000.0;
+		observed->scriptRates = true;
+		const ASIOError result = host.createBuffers(wrapper, 64);
+		harness.expectEqual(result, ASE_OK, "one valid rate snapshot opens the stream");
+		harness.expectEqual(observed->rateReads, 1u, "buffer creation reads the device rate only once");
+		observed->scriptRates = false;
+		if (result == ASE_OK)
+		{
+			FakeAsioCounters counters;
+			fake->counters(&counters);
+			harness.expectEqual(counters.lastBufferSize, deviceRate == 96000.0 ? 128L : 64L,
+				"the target buffer count follows the first device rate");
+			harness.expectEqual(wrapper->format().sampleRate, deviceRate,
+				"the processor format keeps the rate used to select device frames");
+			const bool unsafe = wrapper->format().sampleRate == 48000.0 && counters.lastBufferSize != 64;
+			harness.expectFalse(unsafe, "an unconverted stream never opens with mismatched host and device frames");
+			// Do not pump the inconsistent pre-fix stream: its input copy would
+			// write 128 frames into a 64-frame application allocation.
+			if (!unsafe)
+			{
+				harness.requireEqual(wrapper->start(), ASE_OK, "the consistent stream starts");
+				fake->pump(20);
+				wrapper->stop();
+				harness.expectEqual(host.switches(), 20ul, "the application receives its own 64-frame periods");
+				harness.expectEqual(host.inputRecord(0).size(), size_t(5120), "twenty application periods contain 1280 four-byte samples");
+			}
+			host.disposeBuffers();
+		}
+		wrapper->Release();
 	}
 }
 

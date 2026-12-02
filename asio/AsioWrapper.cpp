@@ -651,11 +651,10 @@ namespace eapo::asio
 		quarantineClosesProcessor_ = closeProcessor;
 	}
 
-	bool AsioWrapper::fillFormat(long bufferSize)
+	bool AsioWrapper::fillFormat(long bufferSize, ASIOSampleRate rate)
 	{
 		format_ = StreamFormat();
-		ASIOSampleRate rate = 0.0;
-		if (target_->getSampleRate(&rate) != ASE_OK || !(rate > 0.0))
+		if (!(rate > 0.0) && (target_->getSampleRate(&rate) != ASE_OK || !(rate > 0.0)))
 		{
 			setError("The wrapped driver did not report a sample rate");
 			return false;
@@ -754,7 +753,9 @@ namespace eapo::asio
 				deferBufferCleanup(true, closeProcessor);
 		};
 
-		if (!fillFormat(deviceFrames_))
+		// audit #566 TD-93: frame selection and conversion use the same device
+		// rate snapshot. Only an unavailable initial rate needs a late query.
+		if (!fillFormat(deviceFrames_, resampling ? deviceRate : 0.0))
 		{
 			unwind(false);
 			return ASE_HWMalfunction;
@@ -772,6 +773,13 @@ namespace eapo::asio
 			unwind(false);
 			setError("Could not prepare the sample rate bridge");
 			return ASE_NoMemory;
+		}
+
+		if (bridge_ == nullptr && deviceFrames_ != applicationFrames_)
+		{
+			unwind(false);
+			setError("The unconverted stream has mismatched application and device buffer sizes");
+			return ASE_HWMalfunction;
 		}
 
 		OpenReport report;
