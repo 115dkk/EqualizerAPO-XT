@@ -121,17 +121,18 @@ void Logging::log(const char* file, int line, const void* caller, bool trace,
 	if (trace)
 		std::fputws(L"(TRACE) ", output);
 	std::vfwprintf(output, normalized.c_str(), args);
-	va_end(args);
 	std::fputwc(L'\n', output);
 #else
-	if (std::fwide(output, 0) >= 0)
+	// glibc fixes a stream's orientation at its first use and then refuses
+	// the other kind of write, so the line follows what the stream already is.
+	const bool wideStream = std::fwide(output, 0) >= 0;
+	if (wideStream)
 	{
 		if (!compact)
 			std::fwprintf(output, L"%hs:%d %p ", file, line, caller);
 		if (trace)
 			std::fputws(L"(TRACE) ", output);
 		std::vfwprintf(output, normalized.c_str(), args);
-		va_end(args);
 		std::fputwc(L'\n', output);
 	}
 	else
@@ -141,11 +142,12 @@ void Logging::log(const char* file, int line, const void* caller, bool trace,
 		if (trace)
 			std::fputs("(TRACE) ", output);
 		const std::string message = text::toUtf8(formatMessage(normalized, args));
-		va_end(args);
 		std::fwrite(message.data(), 1, message.size(), output);
 		std::fputc('\n', output);
 	}
 #endif
+	// Every branch above leaves args started.
+	va_end(args);
 	std::fflush(output);
 	initialized.store(true, std::memory_order_release);
 }
