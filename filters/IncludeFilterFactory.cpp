@@ -66,6 +66,7 @@ LineOutcome IncludeFilterFactory::createFilter(const wstring& configPath, wstrin
 	// A nested setup failure skips endOfFile; restore the saved depth so the
 	// next load starts at the root (audit #566 TD-82).
 	const int outerDepth = recursionDepth;
+	// cppcheck-suppress redundantAssignment ; runs when the scope ends, after the nested load has changed the depth
 	SCOPE_EXIT { recursionDepth = outerDepth; };
 	engine()->loadConfigFile(std::move(file.path));
 	return LineOutcome::consumed();
