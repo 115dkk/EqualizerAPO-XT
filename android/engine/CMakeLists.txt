@@ -236,6 +236,7 @@ set(ENGINE_ORCHESTRATION_TEST_SOURCES
     ${CMAKE_CURRENT_LIST_DIR}/AndroidAllocationGate.cpp
     ${EAPO_ROOT}/Tests/EngineOrchestrationTests/ChannelInheritanceTests.cpp
     ${EAPO_ROOT}/Tests/EngineOrchestrationTests/ConfigLoadTests.cpp
+    ${EAPO_ROOT}/Tests/EngineOrchestrationTests/ConfigWatcherPosixTests.cpp
     ${EAPO_ROOT}/Tests/EngineOrchestrationTests/EngineOrchestrationTests.cpp
     ${EAPO_ROOT}/Tests/EngineOrchestrationTests/EngineRoutingTests.cpp
     ${EAPO_ROOT}/Tests/EngineOrchestrationTests/BlockTimingTests.cpp
