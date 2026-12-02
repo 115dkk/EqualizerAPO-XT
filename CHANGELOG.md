@@ -14,6 +14,15 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+- **The Editor, the Device Selector and the installers have their own icons.**
+  The Editor showed a placeholder logo, the Device Selector Qt's stock settings
+  icon, and the auto-detect installer a rotated stock graphics icon. The Editor,
+  the auto-detect installer and the Velopack installer now carry the main logo,
+  and the Device Selector has its own icon in the same style. Each icon has
+  frames from 16 to 256 px, with the 16 and 24 px frames drawn for their size.
+  Not checked on a Windows desktop at every display scale.
+  ([#574](https://github.com/115dkk/EqualizerAPO-XT/pull/574))
+
 ## v2.90.2 — 2026-12-02
 
 - **VST: a plug-in's panel is opened in one order, and the plug-in is told its
