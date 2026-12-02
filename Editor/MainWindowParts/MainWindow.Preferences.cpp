@@ -104,9 +104,7 @@ void MainWindow::loadPreferences()
 	const auto headlessMode = EditorGates::headlessListMode();
 	// A headless window has its own configuration folder. Even the preference
 	// migrations must use a throwaway store, never the user's registry.
-	QSettings settings(headlessMode.has_value() ? configDir.filePath(QStringLiteral("editor-test.ini"))
-		: QString::fromWCharArray(EDITOR_REGPATH),
-		headlessMode.has_value() ? QSettings::IniFormat : QSettings::NativeFormat);
+	QSettings settings = EditorSettings::openStore();
 	{
 		const QSignalBlocker blocker(ui->actionAutomaticUpdates);
 		ui->actionAutomaticUpdates->setChecked(EditorSettings::readAutomaticUpdates(settings));
@@ -216,7 +214,7 @@ void MainWindow::loadPreferences()
 
 void MainWindow::on_actionAutomaticUpdates_toggled(bool checked)
 {
-	QSettings settings(QString::fromWCharArray(EDITOR_REGPATH), QSettings::NativeFormat);
+	QSettings settings = EditorSettings::openStore();
 	EditorSettings::writeAutomaticUpdates(settings, checked);
 }
 
@@ -225,7 +223,7 @@ void MainWindow::savePreferences()
 	if (noSavePreferences)
 		return;
 
-	QSettings settings(QString::fromWCharArray(EDITOR_REGPATH), QSettings::NativeFormat);
+	QSettings settings = EditorSettings::openStore();
 	settings.setValue(QLatin1String(EditorSettings::Keys::Geometry), saveGeometry());
 	settings.setValue(QLatin1String(EditorSettings::Keys::WindowState), currentWindowState());
 	settings.setValue(QLatin1String(EditorSettings::Keys::InstantMode), instantModeCheckBox->isChecked());
@@ -462,7 +460,7 @@ void MainWindow::persistSkinChoice()
 {
 	if (skinPersistenceSuppressed)
 		return;
-	QSettings settings(QString::fromWCharArray(EDITOR_REGPATH), QSettings::NativeFormat);
+	QSettings settings = EditorSettings::openStore();
 	EditorSettings::writeSkinChoice(settings, { skinId, skinDark });
 	EditorSettings::writeListMode(settings, listModeForRenderMode(currentRenderMode));
 }
@@ -708,7 +706,7 @@ void MainWindow::showEvent(QShowEvent* event)
 		QVariant stored(0);
 		if (!analysisLayoutTestMode)
 		{
-			QSettings settings(QString::fromWCharArray(EDITOR_REGPATH), QSettings::NativeFormat);
+			QSettings settings = EditorSettings::openStore();
 			stored = settings.value(QLatin1String(EditorSettings::Keys::AnalysisDockExtraHeight));
 		}
 		restoreAnalysisDockHeight(stored);

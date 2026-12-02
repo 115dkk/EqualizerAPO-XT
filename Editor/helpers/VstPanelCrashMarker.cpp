@@ -13,6 +13,7 @@
 #include <QVariant>
 
 #include "services/registry/RegistryPaths.h"
+#include "services/settings/EditorSettings.h"
 
 namespace
 {
@@ -49,19 +50,19 @@ QString VstPanelCrashMarker::normalizedIdentity(const QString& libraryPath)
 
 void VstPanelCrashMarker::markOpen(const QString& libraryPath)
 {
-	QSettings settings(QString::fromWCharArray(EDITOR_REGPATH), QSettings::NativeFormat);
+	QSettings settings = EditorSettings::openStore();
 	markOpen(settings, libraryPath);
 }
 
 void VstPanelCrashMarker::markClosed(const QString& libraryPath)
 {
-	QSettings settings(QString::fromWCharArray(EDITOR_REGPATH), QSettings::NativeFormat);
+	QSettings settings = EditorSettings::openStore();
 	markClosed(settings, libraryPath);
 }
 
 bool VstPanelCrashMarker::takeLeftover(const QString& libraryPath)
 {
-	QSettings settings(QString::fromWCharArray(EDITOR_REGPATH), QSettings::NativeFormat);
+	QSettings settings = EditorSettings::openStore();
 	return takeLeftover(settings, libraryPath);
 }
 

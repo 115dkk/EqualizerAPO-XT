@@ -500,7 +500,7 @@ int main(int argc, char* argv[])
 			// none saved (a new installation starts in Modern rows) and
 			// stores it; the main window reads the stored word afterwards.
 			// A headless check never comes here, so it never writes one.
-			QSettings settings(QString::fromWCharArray(EDITOR_REGPATH), QSettings::NativeFormat);
+			QSettings settings = EditorSettings::openStore();
 			legacyEditorMode = EditorSettings::adoptListMode(settings) == EditorSettings::ListMode::LegacyEditor;
 		}
 
@@ -546,6 +546,13 @@ int main(int argc, char* argv[])
 		// Headless gates run before the registry skin and translator setup on
 		// purpose. The gallery applies each skin itself and renders untranslated
 		// English strings for deterministic output.
+		if (hasEditorGateArgument(argc, argv))
+		{
+			const QDir checkConfigDir(EqAPO::Import::LegacyMigration::configRoot(systemRegistry()));
+			EditorSettings::setTestStoreFile(checkConfigDir.filePath(QStringLiteral("editor-test.ini")));
+		}
+		else
+			EditorSettings::setTestStoreFile(QString());
 		if (const std::optional<int> gateResult = EditorGates::runHeadless(application.arguments()))
 		{
 			result = *gateResult;
@@ -555,7 +562,7 @@ int main(int argc, char* argv[])
 			continue;
 		}
 
-		QSettings settings(QString::fromWCharArray(EDITOR_REGPATH), QSettings::NativeFormat);
+		QSettings settings = EditorSettings::openStore();
 		if (legacyEditorMode)
 		{
 			SkinManager::instance()->applyHeritage();
@@ -637,7 +644,7 @@ int main(int argc, char* argv[])
 			// its own worker thread and just stages the update for apply-on-exit.
 			QTimer::singleShot(60000, qApp, [session = updateSession.get()]() {
 				// Respect a choice made from the menu during the launch delay too.
-				QSettings settings(QString::fromWCharArray(EDITOR_REGPATH), QSettings::NativeFormat);
+				QSettings settings = EditorSettings::openStore();
 				if (shouldCheckAutomatically(EditorSettings::readAutomaticUpdates(settings), false, session != nullptr))
 					session->startDownload();
 			});

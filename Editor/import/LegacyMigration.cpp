@@ -585,8 +585,8 @@ void LegacyMigration::maybeShowStartupNotice(QWidget* parent)
     if (stamp.isEmpty())
         return;
 
-    QSettings settings(QString::fromWCharArray(EDITOR_REGPATH), QSettings::NativeFormat);
-    if (settings.value(QStringLiteral("interface/migrationNoticeShown")).toString() == stamp)
+    QSettings settings = EditorSettings::openStore();
+    if (settings.value(QLatin1String(EditorSettings::Keys::MigrationNoticeShown)).toString() == stamp)
         return;
 
     const QString from = readRegistryString(systemRegistry(), migratedFromValueName).value_or(QString());
@@ -597,7 +597,7 @@ void LegacyMigration::maybeShowStartupNotice(QWidget* parent)
                     "pipeline reads. The previous folder is no longer used:\n\n%2")
         .arg(QDir::toNativeSeparators(root), QDir::toNativeSeparators(from)));
 
-    settings.setValue(QStringLiteral("interface/migrationNoticeShown"), stamp);
+    settings.setValue(QLatin1String(EditorSettings::Keys::MigrationNoticeShown), stamp);
 }
 
 }

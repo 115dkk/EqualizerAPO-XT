@@ -65,6 +65,25 @@ inline constexpr char AnalysisResolution[] = "analysis/resolution";
 inline constexpr char OpenFiles[] = "openFiles";
 inline constexpr char TabIndex[] = "tabIndex";
 inline constexpr char RecentFiles[] = "recentFiles";
+inline constexpr char MigrationNoticeShown[] = "interface/migrationNoticeShown";
+inline constexpr char VstLastDir[] = "vst/lastDir";
+}
+
+// Every global Editor preference opens through this function. Check runs set a
+// disposable INI file before their first store; normal runs retain the native
+// EDITOR_REGPATH store (audit #566 TD-50).
+inline QString testStoreFile;
+
+inline void setTestStoreFile(const QString& fileName)
+{
+	testStoreFile = fileName;
+}
+
+inline QSettings openStore()
+{
+	if (!testStoreFile.isEmpty())
+		return QSettings(testStoreFile, QSettings::IniFormat);
+	return QSettings(QString::fromWCharArray(EDITOR_REGPATH), QSettings::NativeFormat);
 }
 
 // A dock height the layout before AnalysisDockExtraHeight could reach without

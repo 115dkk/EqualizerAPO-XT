@@ -44,6 +44,7 @@
 #include "platform/windows/Win32Error.h"
 #include "audio/ChannelLayout.h"
 #include "services/audio/AudioFormatProbe.h"
+#include "services/settings/EditorSettings.h"
 #include "services/update/UpdateSession.h"
 #include "Editor/widgets/UpdateToast.h"
 #include "Editor/helpers/BackgroundProbe.h"
@@ -95,6 +96,8 @@ MainWindow::MainWindow(QDir configDir, UpdateSession* updateSession, QWidget* pa
 	updateSession(updateSession),
 	analysisLayoutTestMode(analysisLayoutTestMode)
 {
+	EditorSettings::setTestStoreFile(analysisLayoutTestMode
+		? this->configDir.filePath(QStringLiteral("editor-test.ini")) : QString());
 	if (analysisLayoutTestMode)
 		probe().suppressPreferenceWrites();
 	outputDevices = toQList(DeviceAPOInfo::loadAllInfos(false));
