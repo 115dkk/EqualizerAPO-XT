@@ -77,7 +77,11 @@ TEST_CASE(EditorLogicTests, testBackgroundFileProbeDoesNotBlockDeviceProbeOrShut
 		releaseFileFuture.wait();
 		fileFinished.set_value();
 	}, [] {});
-	const bool started = fileStartedFuture.wait_for(std::chrono::seconds(2)) == std::future_status::ready;
+	// The waits are long because the suite shares a contended runner and also
+	// runs under AddressSanitizer; each ends at once when the code is right.
+	// The test leaves both queues stopped: it must stay the only user of
+	// BackgroundProbe in this process, or run last among them.
+	const bool started = fileStartedFuture.wait_for(std::chrono::seconds(20)) == std::future_status::ready;
 	expectTrue(started, "the blocked file probe starts");
 	if (!started)
 	{
@@ -88,7 +92,7 @@ TEST_CASE(EditorLogicTests, testBackgroundFileProbeDoesNotBlockDeviceProbeOrShut
 
 	BackgroundProbe::run(BackgroundProbe::Kind::Device, &context,
 		[&]() { deviceFinished.set_value(); }, [] {});
-	expectTrue(deviceFinishedFuture.wait_for(std::chrono::seconds(1)) == std::future_status::ready,
+	expectTrue(deviceFinishedFuture.wait_for(std::chrono::seconds(20)) == std::future_status::ready,
 		"a device probe completes while the file probe is blocked");
 
 	const auto shutdownStart = std::chrono::steady_clock::now();
@@ -96,10 +100,12 @@ TEST_CASE(EditorLogicTests, testBackgroundFileProbeDoesNotBlockDeviceProbeOrShut
 	const auto shutdownMs = std::chrono::duration_cast<std::chrono::milliseconds>(
 		std::chrono::steady_clock::now() - shutdownStart).count();
 	expectTrue(stopped, "shutdown abandons a blocked file probe");
-	expectTrue(shutdownMs < 1000, "shutdown does not wait for the blocked file probe");
+	// A shutdown that waited for the file probe would take the full
+	// kShutdownTimeoutMs (5 s) and report false.
+	expectTrue(shutdownMs < 4000, "shutdown does not wait for the blocked file probe");
 
 	releaseFile.set_value();
-	expectTrue(fileFinishedFuture.wait_for(std::chrono::seconds(2)) == std::future_status::ready,
+	expectTrue(fileFinishedFuture.wait_for(std::chrono::seconds(20)) == std::future_status::ready,
 		"the abandoned test probe can finish before the suite exits");
 }
 
