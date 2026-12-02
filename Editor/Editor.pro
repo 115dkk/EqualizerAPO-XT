@@ -36,6 +36,7 @@ DEFINES += NOMINMAX
 
 SOURCES += main.cpp\
 	EditorGates.cpp \
+	EditorGateArguments.cpp \
 	gallery/GalleryInterfaceMenuTest.cpp \
 	../services/logging/Logging.cpp \
 	../text/WideString.cpp \
@@ -693,6 +694,7 @@ HEADERS  += \
 	diagnostics/SkinSwitchStorm.h \
 	helpers/QtSndfileHandle.h \
 	EditorGates.h \
+	EditorGateArguments.h \
 	SkinGallery.h \
 	gallery/GalleryOutlineCheck.h \
 	gallery/GalleryStallWatch.h \

@@ -113,6 +113,7 @@
     <ClCompile Include="PluginUiThreadBridgeTests.cpp" />
     <ClCompile Include="..\..\Editor\helpers\PluginUiThreadBridge.cpp" />
     <ClCompile Include="InfrastructureTests.cpp" />
+    <ClCompile Include="..\..\Editor\EditorGateArguments.cpp" />
     <ClCompile Include="..\..\Editor\helpers\CrashHandler.cpp" />
     <ClCompile Include="FilterCardModelTests.cpp" />
     <ClCompile Include="FilterListModelTests.cpp" />
@@ -244,6 +245,7 @@
     <ClInclude Include="..\..\Editor\analysis\AnalysisPanelState.h" />
     <ClInclude Include="..\..\Editor\widgets\DeviceFormatBadgeState.h" />
     <ClInclude Include="..\..\Editor\MainWindowParts\OpenDocument.h" />
+    <ClInclude Include="..\..\Editor\EditorGateArguments.h" />
     <ClInclude Include="..\..\filters\BiQuad.h" />
     <ClInclude Include="..\..\filters\DeviceCommand.h" />
     <ClInclude Include="..\..\platform\windows\TextEncoding.h" />

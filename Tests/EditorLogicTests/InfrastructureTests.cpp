@@ -23,12 +23,38 @@
 
 #include "Benchmark/BatchPlan.h"
 #include "Benchmark/OutputFormat.h"
+#include "Editor/EditorGateArguments.h"
 #include "Editor/helpers/AnalysisWorkerRecovery.h"
 #include "Editor/skins/SkinThemeData.h"
 #include "Editor/widgets/EditableValueText.h"
 #include "Editor/widgets/cards/FileReferenceController.h"
 #include "runtime/memory/AlignedMemory.h"
 #include "runtime/concurrency/ShutdownSequence.h"
+
+TEST_CASE(EditorLogicTests, testEditorCheckRunRecognizesEverySupportedFlagSpelling)
+{
+	const QStringList checkFlags = {
+		QStringLiteral("--analysis-layout-test"),
+		QStringLiteral("--analysis-dock-test")
+	};
+	expectTrue(EditorGateArguments::isCheckRun({
+		QStringLiteral("Editor.exe"), QStringLiteral("--analysis-layout-test") }, checkFlags),
+		"a bare check flag marks the run as a check");
+	expectTrue(EditorGateArguments::isCheckRun({
+		QStringLiteral("Editor.exe"), QStringLiteral("--analysis-layout-test=shot.png") }, checkFlags),
+		"a check flag joined to its value marks the run as a check");
+	expectTrue(EditorGateArguments::isCheckRun({
+		QStringLiteral("Editor.exe"), QStringLiteral("--analysis-layout-test"), QStringLiteral("shot.png") }, checkFlags),
+		"a check flag followed by its value marks the run as a check");
+	expectFalse(EditorGateArguments::isCheckRun({
+		QStringLiteral("Editor.exe"), QStringLiteral("--unknown-test") }, checkFlags),
+		"an unknown flag does not mark the run as a check");
+	expectFalse(EditorGateArguments::isCheckRun({
+		QStringLiteral("Editor.exe"), QStringLiteral("--analysis-layout-test-extra") }, checkFlags),
+		"a known flag that prefixes another name does not match it");
+	expectFalse(EditorGateArguments::isCheckRun({ QStringLiteral("Editor.exe") }, checkFlags),
+		"a run without a check flag is not a check");
+}
 
 TEST_CASE(EditorLogicTests, testShutdownSequenceAppliesOnlyAfterEveryWait)
 {

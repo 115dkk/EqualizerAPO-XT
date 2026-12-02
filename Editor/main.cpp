@@ -46,6 +46,7 @@
 #include <Velopack.hpp>
 
 #include "CustomStyle.h"
+#include "EditorGateArguments.h"
 #include "EditorGates.h"
 #include "MainWindow.h"
 #include "SkinManager.h"
@@ -110,19 +111,13 @@ bool hasArgument(int argc, const char* const argv[], const char* expected)
 
 bool hasEditorGateArgument(int argc, const char* const argv[])
 {
-	const QStringList gateFlags = EditorGates::flags();
+	QStringList arguments;
 	for (int i = 1; i < argc; i++)
 	{
-		if (argv[i] == nullptr)
-			continue;
-		const QString argument = QString::fromLatin1(argv[i]);
-		for (const QString& flag : gateFlags)
-		{
-			if (argument == flag || argument.startsWith(flag + QLatin1Char('=')))
-				return true;
-		}
+		if (argv[i] != nullptr)
+			arguments.append(QString::fromLatin1(argv[i]));
 	}
-	return false;
+	return EditorGateArguments::isCheckRun(arguments, EditorGates::flags());
 }
 
 std::string configuredUpdateChannel()
