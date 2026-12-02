@@ -21,8 +21,6 @@
  // provenance note (the vendored originals were removed in audit #250 F025).
 
 #include "stdafx.h"
-#ifndef _M_ARM64
-#endif
 #include <algorithm>
 #include <memory>
 #include <mutex>
@@ -31,8 +29,7 @@
 #include <string.h>
 #include <unordered_map>
 #include <vector>
-#ifdef WIN32
-#else
+#ifndef WIN32
 #include <sys/time.h>
 #endif
 #include <math.h>
