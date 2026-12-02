@@ -34,7 +34,7 @@ public:
 	// Told by MatrixSkin::prepareCommandRow that this view is the editor of
 	// a Modern row (CommandRowInfo::inlineRow). One-way: a skin or mode
 	// switch rebuilds the row.
-	void setInlineRow(bool inlineRow);
+	void setInlineRow(bool inlineRow) override;
 
 protected:
 	void placeActionButton(ActionRole role, QAbstractButton* button) override;

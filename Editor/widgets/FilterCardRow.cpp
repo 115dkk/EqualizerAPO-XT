@@ -150,7 +150,7 @@ QVBoxLayout* FilterCardRow::buildCardFrame()
 		// whether the editor beside them is one line, many lines or none (a
 		// body-less line is one band tall). A Copy row centres the band on
 		// the row instead (centresRowMarkers).
-		headerWidget->setFixedHeight(InlineBandHeight);
+		headerWidget->setFixedHeight(CommandRowInfo::inlineBandHeight);
 		cardLayout->addWidget(headerWidget, 0, centresRowMarkers() ? Qt::AlignVCenter : Qt::AlignTop);
 		return cardLayout;
 	}
@@ -529,7 +529,7 @@ CommandRowInfo FilterCardRow::currentRowInfo() const
 	if (inlineRow && centresRowMarkers() && height() > 0)
 		info.headerCenterY = height() / 2.0;
 	else if (inlineRow)
-		info.headerCenterY = CommandRowInfo::cardMarginTop + 1 + InlineBandHeight / 2.0;
+		info.headerCenterY = CommandRowInfo::cardMarginTop + 1 + CommandRowInfo::inlineBandHeight / 2.0;
 	return info;
 }
 
@@ -859,7 +859,7 @@ void FilterCardRow::addRowCell(QBoxLayout* layout, QWidget* cell, int stretch)
 	// the band too.
 	if (hasEditor && cell != lineEdit)
 	{
-		cell->setFixedHeight(InlineBandHeight);
+		cell->setFixedHeight(CommandRowInfo::inlineBandHeight);
 		layout->addWidget(cell, stretch, centresRowMarkers() ? Qt::AlignVCenter : Qt::AlignTop);
 	}
 	else

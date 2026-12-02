@@ -126,7 +126,10 @@ void paintRowChrome(QPainter& painter, const QRect& content, const CommandRowInf
 	painter.fillRect(content, QColor(info.selected ? tokens.surfaceRaised : tokens.background));
 
 	const bool remark = info.kind() == FilterCardKind::Comment;
-	const int band = qMin(MatrixMetrics::rowBandHeight, content.height());
+	// The top band of a Modern row, where the left column, the name cell and
+	// a one-line editor stand (CommandRowInfo::inlineBandHeight). The row's
+	// status lamp sits on this band's centre line.
+	const int band = qMin(CommandRowInfo::inlineBandHeight, content.height());
 
 	// Crosspoint hover: the row band is the whole row and the coordinate
 	// column band runs down the left column; their intersection is the

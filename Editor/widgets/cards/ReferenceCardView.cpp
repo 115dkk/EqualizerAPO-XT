@@ -90,6 +90,12 @@ void ReferenceCardView::placeBusStrip(QWidget* strip)
 		box->addWidget(strip, 0, Qt::AlignVCenter);
 }
 
+void ReferenceCardView::setInlineRow(bool inlineRow)
+{
+	// Neutral default: the view keeps its card arrangement in a row.
+	Q_UNUSED(inlineRow);
+}
+
 bool ReferenceCardView::locateMode() const
 {
 	return referenceCardNeedsLocate(currentState);

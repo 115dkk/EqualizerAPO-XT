@@ -169,7 +169,7 @@ public:
 	// readout). Convolution and MultiConvolution keep their one line, and
 	// Include keeps its face. In every row unit an LCD readout keeps its
 	// whole text and the name keeps 12 characters; the path elides first.
-	void setInlineRow(bool inlineRow);
+	void setInlineRow(bool inlineRow) override;
 
 protected:
 	void placeActionButton(ActionRole role, QAbstractButton* button) override;

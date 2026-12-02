@@ -164,6 +164,12 @@ public:
 	// The default appends it to the content layout; each skin's view
 	// overrides to seat it in its own geometry.
 	virtual void placeBusStrip(QWidget* strip);
+	// Told by the skin's prepareCommandRow that the view is the editor of a
+	// Modern row (CommandRowInfo::inlineRow), after the view is mounted in
+	// the row's body. One-way: a skin or mode switch rebuilds the row. The
+	// default keeps the card arrangement; each skin's view that lays itself
+	// out differently in a row overrides it.
+	virtual void setInlineRow(bool inlineRow);
 
 	// Stores the state, lets the subclass apply it, and re-evaluates QSS
 	// against the refreshed dynamic properties (refKind/refMissing/

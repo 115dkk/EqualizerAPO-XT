@@ -40,7 +40,7 @@ public:
 	// unit with its bus expression prints on two lines, with the status
 	// sentence whole on a line of its own. A card keeps its present
 	// arrangement.
-	void setInlineRow(bool inlineRow);
+	void setInlineRow(bool inlineRow) override;
 
 protected:
 	void placeActionButton(ActionRole role, QAbstractButton* button) override;

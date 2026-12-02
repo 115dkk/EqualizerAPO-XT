@@ -151,10 +151,6 @@ private:
 	// The row mounts an editor (its GUI or the Copy routing view); otherwise
 	// it is a body-less line. Set before the frame is built.
 	bool hasEditor = false;
-	// The inner height of a one-line Filter row: the 66 px knob row plus the
-	// editor wrapper's 4 px margins. The left column of every row with an
-	// editor is this tall, at the row's top.
-	static constexpr int InlineBandHeight = 74;
 	// The fixed title cell after the left column of a row.
 	static constexpr int InlineTitleWidth = 132;
 	// Adds a cell after the left column of a row: in a row with an editor it

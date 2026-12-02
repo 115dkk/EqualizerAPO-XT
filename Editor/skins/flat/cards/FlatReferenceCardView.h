@@ -39,7 +39,7 @@ public:
 	// rebuilds the row. A VST unit says itself in two lines there (name, tag
 	// and buttons on the first; where it points and its bus strip on the
 	// second); every kind keeps 12 characters of its name before eliding.
-	void setInlineRow(bool inlineRow);
+	void setInlineRow(bool inlineRow) override;
 
 protected:
 	void placeActionButton(ActionRole role, QAbstractButton* button) override;
