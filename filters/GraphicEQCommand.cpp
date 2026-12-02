@@ -22,6 +22,7 @@
 #include "parser/NumericText.h"
 
 #include "GraphicEQCommand.h"
+#include "PreampCommand.h"
 
 #include <algorithm>
 #include <cmath>
@@ -41,6 +42,7 @@ void GraphicEQCommand::parse(const wstring& parameters)
 	static const wregex regexNumber(L"[-+0-9.eE]+");
 	nodes.clear();
 	valid = true;
+	error.clear();
 
 	// The graphiceq_15band regression reference pins this parse. When no period
 	// is present the parameter is assumed to use a comma decimal mark and the
@@ -69,10 +71,18 @@ void GraphicEQCommand::parse(const wstring& parameters)
 				freqMatch.str(0).c_str(), gainMatch.str(0).c_str());
 			continue;
 		}
-		if (!std::isfinite(gain) || !std::isfinite(std::pow(10.0, gain / 20.0)))
+		if (!std::isfinite(gain) || gain < PreampCommand::minimumDbGain
+			|| gain > PreampCommand::maximumDbGain
+			|| !std::isfinite(std::pow(10.0, gain / 20.0)))
 		{
-			LogFStatic(L"GraphicEQ gain must produce a finite linear value; rejecting pair %s %s",
-				freqMatch.str(0).c_str(), gainMatch.str(0).c_str());
+			wchar_t range[64] = {};
+			swprintf(range, sizeof(range) / sizeof(range[0]), L"%g to %g",
+				PreampCommand::minimumDbGain, PreampCommand::maximumDbGain);
+			const wstring reason = L"GraphicEQ gain \"" + gainMatch.str(0)
+				+ L"\" must be a finite value from " + range + L" dB; no equalizer was applied";
+			LogFStatic(L"%s", reason.c_str());
+			if (error.empty())
+				error = reason;
 			valid = false;
 			continue;
 		}

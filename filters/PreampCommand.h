@@ -32,6 +32,9 @@
 // PreampFilter and with which gain.
 struct PreampCommand
 {
+	static constexpr double minimumDbGain = -200.0;
+	static constexpr double maximumDbGain = 200.0;
+
 	double dbGain = 0.0;
 	bool valid = false;
 	bool noOp = false;

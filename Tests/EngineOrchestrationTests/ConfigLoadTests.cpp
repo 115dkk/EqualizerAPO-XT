@@ -645,8 +645,8 @@ TEST_CASE(EngineOrchestrationTests, testNonFiniteFilterOutputIsRejectedOrRecover
 	harness.expectNear(preampOutput[0], 1.0f, 1e-6f,
 		"a rejected non-finite Preamp changed the signal");
 
-	const std::wstring graphicEqPath = writeConfig(harness, L"nonfinite-graphic-eq.txt",
-		"GraphicEQ: 100 99999; 1000 0\n");
+	const std::wstring graphicEqPath = writeConfig(harness, L"out-of-range-graphic-eq.txt",
+		"GraphicEQ: 100 6000; 1000 0\n");
 	TraceCollector graphicEqTrace;
 	FilterEngine graphicEq;
 	graphicEq.setLoadTraceSink(&graphicEqTrace);
@@ -654,18 +654,29 @@ TEST_CASE(EngineOrchestrationTests, testNonFiniteFilterOutputIsRejectedOrRecover
 	const std::vector<float> graphicEqOutput = processDcBlock(graphicEq, 1.0f, 1.0f, 2048);
 	const std::vector<const ConfigLoadTraceEntry*> graphicEqErrors = parseErrors(graphicEqTrace);
 	harness.requireEqual(graphicEqErrors.size(), size_t(1),
-		"a GraphicEQ gain with non-finite linear value reports exactly one parse error");
+		"a GraphicEQ gain outside the accepted dB range reports exactly one parse error");
 	harness.expectEqual(graphicEqErrors[0]->line, 1,
 		"the GraphicEQ parse error is attached to its line");
+	harness.expect(graphicEqErrors[0]->text.find(L"6000") != std::wstring::npos
+		&& graphicEqErrors[0]->text.find(L"-200 to 200") != std::wstring::npos,
+		"the GraphicEQ parse error names the value and accepted range");
 	harness.expect(allFinite(graphicEqOutput), "GraphicEQ with an unbounded gain emitted non-finite samples");
 	harness.expectNear(graphicEqOutput[0], 1.0f, 1e-6f,
 		"a rejected non-finite GraphicEQ changed the signal");
+}
 
+TEST_CASE(EngineOrchestrationTests, testUnstableIirBlockStaysFiniteAndRecovers)
+{
+	auto allFinite = [](const std::vector<float>& samples) {
+		return std::all_of(samples.begin(), samples.end(), [](float sample) {
+			return std::isfinite(sample);
+		});
+	};
 	const std::wstring iirPath = writeConfig(harness, L"nonfinite-iir.txt",
 		"Filter: ON IIR Order 1 Coefficients 1 0 1 -2\n");
 	FilterEngine iir;
-	initializeEngine(iir, 48000, 2, 2048, iirPath);
-	const std::vector<float> overflowingBlock = processDcBlock(iir, 1.0f, 1.0f, 2048);
+	initializeEngine(iir, 48000, 2, 480, iirPath);
+	const std::vector<float> overflowingBlock = processDcBlock(iir, 1.0f, 1.0f, 480);
 	harness.expect(allFinite(overflowingBlock), "an unstable IIR emitted non-finite samples");
 	harness.expect(std::all_of(overflowingBlock.begin(), overflowingBlock.end(), [](float sample) {
 		return sample == 0.0f;
