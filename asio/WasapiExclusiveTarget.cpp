@@ -30,7 +30,6 @@ namespace eapo::asio
 		{
 			const Container float32Container = {ASIOSTFloat32LSB, 32, 32, true};
 			const Container int32Container = {ASIOSTInt32LSB, 32, 32, false};
-			const Container int24In32Container = {ASIOSTInt32LSB24, 32, 24, false};
 			const Container int24Container = {ASIOSTInt24LSB, 24, 24, false};
 			const Container int16Container = {ASIOSTInt16LSB, 16, 16, false};
 
@@ -55,7 +54,10 @@ namespace eapo::asio
 				switch (described.bits)
 				{
 				case 32:
-					out = described.validBits >= 32 ? int32Container : int24In32Container;
+					// audit #566 TD-81: WASAPI valid bits are left-aligned. Only
+					// the device format retains their count; ASIO sees the full container.
+					out = int32Container;
+					out.validBits = described.validBits;
 					return true;
 				case 24:
 					out = int24Container;
@@ -75,7 +77,7 @@ namespace eapo::asio
 			Container own;
 			if (containerOf(deviceFormat, deviceFormatBytes, own))
 				list.push_back(own);
-			for (const Container* candidate : {&float32Container, &int32Container, &int24In32Container, &int24Container, &int16Container})
+			for (const Container* candidate : {&float32Container, &int32Container, &int24Container, &int16Container})
 			{
 				bool present = false;
 				for (const Container& have : list)

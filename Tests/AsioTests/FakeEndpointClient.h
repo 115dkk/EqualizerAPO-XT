@@ -7,6 +7,7 @@
 #pragma once
 
 #include <atomic>
+#include <cstring>
 #include <thread>
 #include <vector>
 
@@ -42,6 +43,12 @@ namespace asiotest
 			latency = 0;
 			const size_t bytes = format != nullptr ? static_cast<size_t>(expectedFrames) * format->nBlockAlign : 0;
 			buffer_.assign(bytes, 0);
+			if (captureSampleEnabled_)
+				for (size_t i = 0; i + 4 <= bytes; i += 4)
+					std::memcpy(buffer_.data() + i, captureSample_, 4);
+			captureFrames_ = captureSampleEnabled_ ? expectedFrames : 0;
+			if (format != nullptr && format->wFormatTag == WAVE_FORMAT_EXTENSIBLE)
+				validBits_ = reinterpret_cast<const WAVEFORMATEXTENSIBLE*>(format)->Samples.wValidBitsPerSample;
 			return event_ && stop_ ? S_OK : E_FAIL;
 		}
 
@@ -99,12 +106,27 @@ namespace asiotest
 		{
 			if (frames == nullptr)
 				return E_POINTER;
-			*frames = 0;
+			*frames = captureFrames_;
 			return S_OK;
 		}
 
-		HRESULT getCaptureBuffer(BYTE**, UINT32*, DWORD*, UINT64*) noexcept override {return AUDCLNT_S_BUFFER_EMPTY;}
-		HRESULT releaseCaptureBuffer(UINT32) noexcept override {return S_OK;}
+		HRESULT getCaptureBuffer(BYTE** data, UINT32* frames, DWORD* flags, UINT64* position) noexcept override
+		{
+			*data = buffer_.data();
+			*frames = captureFrames_;
+			*flags = 0;
+			*position = 0;
+			return S_OK;
+		}
+		HRESULT releaseCaptureBuffer(UINT32) noexcept override {captureFrames_ = 0; return S_OK;}
+
+		void setCaptureSample(const BYTE (&sample)[4]) noexcept
+		{
+			std::memcpy(captureSample_, sample, 4);
+			captureSampleEnabled_ = true;
+		}
+		const std::vector<BYTE>& buffer() const noexcept {return buffer_;}
+		unsigned validBits() const noexcept {return validBits_;}
 
 		unsigned initializeCalls() const noexcept {return initializeCalls_.load(std::memory_order_relaxed);}
 		unsigned startCalls() const noexcept {return startCalls_.load(std::memory_order_relaxed);}
@@ -146,6 +168,10 @@ namespace asiotest
 			}
 		}
 
+		BYTE captureSample_[4] = {};
+		bool captureSampleEnabled_ = false;
+		UINT32 captureFrames_ = 0;
+		unsigned validBits_ = 0;
 		DWORD cadenceMs_;
 		unsigned invalidateAfterReleases_;
 		winutil::UniqueHandle event_;
