@@ -307,11 +307,11 @@ void SheetRow::paintEvent(QPaintEvent*)
 	}
 	if (!detailText.isEmpty())
 	{
-		QFont small = font();
-		small.setPointSizeF(qMax(8.0, small.pointSizeF() - 1.0));
-		painter.setFont(small);
+		QFont detailFont = font();
+		detailFont.setPointSizeF(qMax(8.0, detailFont.pointSizeF() - 1.0));
+		painter.setFont(detailFont);
 		painter.setPen(QColor(tokens.mutedText));
-		const int detailWidth = QFontMetrics(small).horizontalAdvance(detailText);
+		const int detailWidth = QFontMetrics(detailFont).horizontalAdvance(detailText);
 		painter.drawText(QRect(right - detailWidth, 0, detailWidth, height()), Qt::AlignRight | Qt::AlignVCenter,
 			detailText);
 		right -= detailWidth + 12;
