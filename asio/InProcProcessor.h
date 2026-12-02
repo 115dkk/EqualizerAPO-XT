@@ -34,6 +34,7 @@ namespace eapo::asio
 		double** planes(Direction direction) noexcept override;
 		Outcome process(Direction direction) noexcept override;
 		void close() noexcept override;
+		uint32_t engineLatencyFrames(Direction direction) const noexcept override;
 
 	private:
 		struct Lane

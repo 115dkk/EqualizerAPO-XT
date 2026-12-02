@@ -81,6 +81,12 @@ namespace eapo::asio
 		return Outcome::Processed;
 	}
 
+	uint32_t InProcProcessor::engineLatencyFrames(Direction direction) const noexcept
+	{
+		const Lane& lane = lanes_[slotOf(direction)];
+		return lane.engine != nullptr ? lane.engine->getRealLatency() : 0;
+	}
+
 	void InProcProcessor::close() noexcept
 	{
 		for (Lane& lane : lanes_)

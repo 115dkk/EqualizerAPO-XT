@@ -122,7 +122,13 @@ namespace eapo::ipc
 		// threads spinning on one core serialize on the scheduler quantum,
 		// so the consumer keeps its thread off this one.
 		LONG producerCpu;
-		uint8_t reserved[ringHeaderBytes - (16 + sizeof(eapo::asio::StreamFormat) + 16 + 2 * sizeof(RingLane) + 48 + 4)];
+		// The fixed delay, in frames, of the configuration each lane's engine
+		// ran for its latest block (FilterEngine::getRealLatency), written by
+		// the consumer before it releases that block. A host that does not
+		// write it leaves the producer's zero, which reads as no configuration
+		// delay; the layout version therefore stays the same.
+		LONG engineLatency[eapo::asio::directionCount];
+		uint8_t reserved[ringHeaderBytes - (16 + sizeof(eapo::asio::StreamFormat) + 16 + 2 * sizeof(RingLane) + 48 + 4 + 8)];
 	};
 
 	static_assert(std::is_standard_layout_v<RingLane> && std::is_trivially_copyable_v<RingLane>,
@@ -133,6 +139,8 @@ namespace eapo::ipc
 	static_assert(sizeof(RingHeader) == ringHeaderBytes, "RingHeader must be exactly 512 bytes");
 	static_assert(offsetof(RingHeader, format) == 16, "StreamFormat sits at offset 16");
 	static_assert(offsetof(RingHeader, lanes) == 16 + sizeof(eapo::asio::StreamFormat) + 16, "lanes follow the state words");
+	static_assert(offsetof(RingHeader, engineLatency) == 16 + sizeof(eapo::asio::StreamFormat) + 16 + 2 * sizeof(RingLane) + 48 + 4,
+		"engineLatency follows producerCpu");
 
 	// Sizes both sides derive from the format alone.
 	namespace RingGeometry
@@ -189,6 +197,10 @@ namespace eapo::ipc
 		RingWait poll(eapo::asio::Direction direction, uint32_t seq, uint32_t budgetUs) noexcept;
 		bool completed(eapo::asio::Direction direction, uint32_t seq) const noexcept;
 		bool peerGone() const noexcept;
+		// The configuration delay the consumer published for a lane, in
+		// frames: 0 before its first block, and from a host that does not
+		// write it. Any thread.
+		uint32_t engineLatency(eapo::asio::Direction direction) const noexcept;
 
 		void close() noexcept;
 		RingState state() const noexcept;
@@ -254,6 +266,10 @@ namespace eapo::ipc
 		// see ProAudioScope in EngineHostCore.cpp for what a spinning
 		// MMCSS thread measured.
 		bool acquire(Acquired& out, uint32_t timeoutMs) noexcept;
+		// Before release(): the fixed delay, in frames, of the configuration
+		// the lane's engine ran for the block, so a producer that sees the
+		// block completed reads that figure. Saturates at the field's range.
+		void publishEngineLatency(eapo::asio::Direction direction, uint32_t frames) noexcept;
 		void release(const Acquired& acquired) noexcept;
 		bool peerGone() const noexcept {return peerGone_;}
 		// The processor the producer last published from, or -1.

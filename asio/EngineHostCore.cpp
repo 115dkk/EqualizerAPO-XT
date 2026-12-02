@@ -279,6 +279,10 @@ namespace eapo::asio
 					for (size_t c = 0; c < lane.planes.size(); c++)
 						lane.planes[c] = acquired.slot + c * format.frames;
 					lane.engine->process(lane.planes.data(), lane.planes.data(), format.frames);
+					// Before release, so the producer that sees this block done
+					// reads the delay of the configuration that processed it
+					// (audit #566 question 8).
+					consumer.publishEngineLatency(acquired.direction, lane.engine->getRealLatency());
 				}
 				if (slow != nullptr)
 					slow->note(options.traceSlowUs, acquired, woke, started, Clock::ticks());
