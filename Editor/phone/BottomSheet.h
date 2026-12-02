@@ -13,6 +13,7 @@
 #include <QWidget>
 
 class QComboBox;
+class QLabel;
 class QScrollArea;
 class QVBoxLayout;
 
@@ -55,6 +56,8 @@ class BottomSheet : public QWidget
 public:
 	explicit BottomSheet(QWidget* window);
 	void setTitle(const QString& title);
+	// A quiet note at the title's right end; empty removes it.
+	void setTitleHint(const QString& hint);
 	void addSection(const QString& title);
 	// A row that runs chosen and closes the sheet. A Check row shows a mark
 	// when checked; a Submenu row shows that another sheet follows.
@@ -67,7 +70,11 @@ public:
 	// (a Save that refuses an empty name).
 	SheetRow* addCheckedAction(const QString& text, std::function<bool()> chosen);
 	// A paragraph of wrapped text (a message's sentence).
-	void addText(const QString& text);
+	QLabel* addText(const QString& text);
+	// Removes every row, heading and text (a list that rebuilds itself).
+	void clearRows();
+	// Fits the panel to rows added while the sheet is open.
+	void refit();
 	// Any widget as a row of the list (the Save as name field).
 	void addWidget(QWidget* widget);
 	// Opens the sheet and returns once it has closed: the sheet's own event

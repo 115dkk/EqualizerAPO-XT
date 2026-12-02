@@ -147,7 +147,10 @@ public:
 		// It stays available while the reference is broken, because choosing
 		// one is the repair; views place it right after OpenPanel and dress it
 		// like their other worded actions.
-		Preset
+		Preset,
+		// The plug-in's parameters as a sheet (phone only; no skin places it,
+		// the shared phone arrangement does).
+		Parameters
 	};
 
 	explicit ReferenceCardView(QWidget* parent = nullptr);

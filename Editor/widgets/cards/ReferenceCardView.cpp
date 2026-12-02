@@ -42,6 +42,7 @@ QString actionRoleName(ReferenceCardView::ActionRole role)
 	case ReferenceCardView::ActionRole::Options: return QStringLiteral("options");
 	case ReferenceCardView::ActionRole::EditPath: return QStringLiteral("editPath");
 	case ReferenceCardView::ActionRole::Preset: return QStringLiteral("preset");
+	case ReferenceCardView::ActionRole::Parameters: return QStringLiteral("parameters");
 	}
 	return QString();
 }
@@ -139,7 +140,7 @@ void ReferenceCardView::setPhoneWidth(bool phoneWidth)
 	badgeLayout->addWidget(phoneBadge, 0, Qt::AlignVCenter);
 	actions->addWidget(badgeSlot);
 	// Display order, as the hosts registered them.
-	const ActionRole order[] = { ActionRole::Browse, ActionRole::OpenTarget, ActionRole::Import,
+	const ActionRole order[] = { ActionRole::Parameters, ActionRole::Browse, ActionRole::OpenTarget, ActionRole::Import,
 		ActionRole::EditPath, ActionRole::Preset, ActionRole::OpenPanel, ActionRole::Options };
 	for (const ActionRole role : order)
 	{

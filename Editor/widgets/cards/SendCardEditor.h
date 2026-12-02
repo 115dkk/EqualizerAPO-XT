@@ -71,6 +71,8 @@ private:
 	RoutingSectionHead* routingHead = nullptr;
 	QVBoxLayout* routingLayout = nullptr;
 	RoutingView* routingView = nullptr;
+	// The phone's sideways pan around routingView; nullptr on the desktop.
+	QWidget* routingHost = nullptr;
 	// True once the user folded or opened the section, or a stored choice
 	// was loaded.
 	bool routingFoldChosen = false;

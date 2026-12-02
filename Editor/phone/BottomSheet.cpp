@@ -19,6 +19,7 @@
 #include <QStandardItemModel>
 #include <QStyleOptionComboBox>
 #include <QStylePainter>
+#include <QTimer>
 #include <QVBoxLayout>
 
 #include "Editor/SkinManager.h"
@@ -107,6 +108,12 @@ public:
 		update();
 	}
 
+	void setHint(const QString& value)
+	{
+		hint = value;
+		update();
+	}
+
 	QSize sizeHint() const override
 	{
 		return QSize(0, title ? PhoneLayout::TouchTarget + 8 : fontMetrics().height() + 20);
@@ -121,7 +128,21 @@ protected:
 		font.setWeight(title ? QFont::Bold : QFont::DemiBold);
 		painter.setFont(font);
 		painter.setPen(QColor(title ? activeTokens().text : activeTokens().mutedText));
-		const QRect area = rect().adjusted(20, title ? 0 : 8, -20, 0);
+		QRect area = rect().adjusted(20, title ? 0 : 8, -20, 0);
+		if (!hint.isEmpty())
+		{
+			// A quiet note at the title's right end (a plug-in still busy).
+			QFont hintFont = this->font();
+			hintFont.setPointSizeF(qMax(8.0, hintFont.pointSizeF() - 1.5));
+			const int hintWidth = QFontMetrics(hintFont).horizontalAdvance(hint);
+			painter.save();
+			painter.setFont(hintFont);
+			painter.setPen(QColor(activeTokens().mutedText));
+			painter.drawText(QRect(area.right() - hintWidth, area.top(), hintWidth, area.height()),
+				Qt::AlignRight | Qt::AlignVCenter, hint);
+			painter.restore();
+			area.setRight(area.right() - hintWidth - 12);
+		}
 		painter.drawText(area, Qt::AlignLeft | Qt::AlignVCenter,
 			QFontMetrics(font).elidedText(text, Qt::ElideRight, area.width()));
 		if (title)
@@ -130,6 +151,7 @@ protected:
 
 private:
 	QString text;
+	QString hint;
 	bool title = false;
 };
 
@@ -378,6 +400,12 @@ void BottomSheet::setTitle(const QString& title)
 	static_cast<SectionLabel*>(titleLabel)->setText(title);
 }
 
+void BottomSheet::setTitleHint(const QString& hint)
+{
+	if (titleLabel != nullptr)
+		static_cast<SectionLabel*>(titleLabel)->setHint(hint);
+}
+
 void BottomSheet::addSection(const QString& title)
 {
 	listLayout->insertWidget(listLayout->count() - 1, new SectionLabel(title, false, list));
@@ -420,7 +448,31 @@ SheetRow* BottomSheet::addCheckedAction(const QString& text, std::function<bool(
 	return row;
 }
 
-void BottomSheet::addText(const QString& text)
+void BottomSheet::refit()
+{
+	if (!isVisible())
+		return;
+	layoutPanel();
+	// Rows added just now are measured once their sheet has polished them.
+	QTimer::singleShot(0, this, [this]() {
+		if (isVisible())
+			layoutPanel();
+	});
+}
+
+void BottomSheet::clearRows()
+{
+	// Everything but the closing stretch.
+	while (listLayout->count() > 1)
+	{
+		QLayoutItem* item = listLayout->takeAt(0);
+		if (QWidget* widget = item->widget())
+			widget->deleteLater();
+		delete item;
+	}
+}
+
+QLabel* BottomSheet::addText(const QString& text)
 {
 	auto* label = new QLabel(text, list);
 	label->setObjectName(QStringLiteral("BottomSheetText"));
@@ -430,6 +482,9 @@ void BottomSheet::addText(const QString& text)
 	palette.setColor(QPalette::WindowText, QColor(activeTokens().text));
 	label->setPalette(palette);
 	listLayout->insertWidget(listLayout->count() - 1, label);
+	if (isVisible())
+		layoutPanel();
+	return label;
 }
 
 void BottomSheet::addWidget(QWidget* widget)
@@ -542,6 +597,8 @@ void BottomSheet::layoutPanel()
 		wanted = available;
 	else
 	{
+		listLayout->invalidate();
+		listLayout->activate();
 		list->adjustSize();
 		const QMargins margins = panelLayout->contentsMargins();
 		wanted = margins.top() + margins.bottom() + list->sizeHint().height()

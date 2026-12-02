@@ -4,6 +4,7 @@
 	SPDX-License-Identifier: GPL-2.0-or-later
 */
 
+#include "Editor/phone/PhoneReflow.h"
 #include "IIRCardEditor.h"
 
 #include <QHBoxLayout>
@@ -69,6 +70,10 @@ IIRCardEditor::IIRCardEditor(unsigned order, const std::vector<double>& coeffici
 	orderBox->setKeyboardTracking(false);
 	orderBox->setValue(static_cast<int>(order));
 	connect(orderBox, QOverload<int>::of(&QSpinBox::valueChanged), this, &IIRCardEditor::orderChanged);
+	// Without its arrows on a phone the box would shrink to one digit and
+	// squeeze its field under the skin's padding.
+	if (PhoneReflow::cards())
+		orderBox->setMinimumWidth(88);
 	orderBlockLayout->addWidget(orderBox);
 
 	orderLayout->addWidget(orderBlock, 0, Qt::AlignVCenter);
@@ -174,8 +179,13 @@ void IIRCardEditor::rebuildRow(FlowLayout* flow, QVector<ValueScrubBox*>& boxes,
 		box->setSingleStep(0.01);
 		box->setKeyboardTracking(false);
 		// A fixed width keeps the flow rows a regular grid; long typed values
-		// scroll inside the field instead of stretching it.
-		box->setFixedWidth(96);
+		// scroll inside the field instead of stretching it. A phone gives each
+		// box its least width instead, so a negative coefficient keeps its
+		// last digit, and the flow puts fewer boxes on a line.
+		if (PhoneReflow::cards())
+			box->setSizePolicy(QSizePolicy::Minimum, QSizePolicy::Fixed);
+		else
+			box->setFixedWidth(96);
 		box->setValue(values[i]);
 		connect(box, QOverload<double>::of(&QDoubleSpinBox::valueChanged), this, &IIRCardEditor::coefficientChanged);
 		blockLayout->addWidget(box);

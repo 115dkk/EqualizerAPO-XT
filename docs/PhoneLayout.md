@@ -1,16 +1,14 @@
 # Phone layout
 
-The phone layout is a shell around the same document, filter list and skins
-the desktop Editor uses. It is active in the Android build and in the host
-preview. On Windows and on desktop Linux nothing changes.
+The phone layout is a shell around the desktop Editor's document, list and
+skins, active on Android and in the host preview; elsewhere nothing changes.
 
 ## The switch
 
-`PhoneLayout::active()` (`Editor/phone/PhoneLayout.h`) is the only test. It
-is true when the Editor is built for Android (`Q_OS_ANDROID`), or when the
-host preview turned it on with `PhoneLayout::setPreviewActive(true)` before
-it applied a skin and built the window. Every phone difference branches on
-it; nothing branches on the platform or on the window size by itself.
+`PhoneLayout::active()` (`Editor/phone/PhoneLayout.h`) is the only test: true
+on Android (`Q_OS_ANDROID`) or after the host preview's
+`PhoneLayout::setPreviewActive(true)`, set before any skin or window. Every
+phone difference branches on it.
 
 ## Where the pieces live
 
@@ -26,15 +24,13 @@ it; nothing branches on the platform or on the window size by itself.
 | Token helpers and the shared phone style sheet | `Editor/phone/PhoneStyle.*` |
 | Window integration: shell, menu, document, skin, knob range, language and file sheets, graph dock, scroll bars | `Editor/MainWindowParts/MainWindow.Phone.cpp` |
 | Reference rows (Include, Convolution, VST, Subwoofer routing) | `ReferenceCardView::setPhoneWidth`, one default for every skin |
+| VST parameter sheet (the POSIX `VstParameterPanel.h` functions) and plug-in sheet (the phone's Locate) | `Editor/phone/VstParameterSheet.*`, `Editor/phone/VstPluginSheet.*` |
 
 The shell's own widgets paint themselves from `SkinTokens`, so they follow
-every skin and also the Heritage presentation, which has no style sheet. The
-one style sheet, `PhoneStyle::listSheet`, resizes widgets that already exist
-(card header buttons to 48 px, typed fields in card bodies to 44 px, the
-graph panel's fields). `SkinManager::applySkin` passes it to
-`SkinThemeData::applyToApplication`, which appends it after the skin's sheet
-with the `@TOKEN@` sentinels substituted. Nothing in the shell branches on a
-skin id.
+every skin and the Heritage presentation, which has no style sheet. The one
+style sheet, `PhoneStyle::listSheet`, resizes existing widgets (card header
+buttons, typed fields, the graph panel's fields); `SkinManager::applySkin`
+appends it after the skin's sheet. Nothing branches on a skin id.
 
 Other phone changes sit where the desktop code they replace lives, each
 behind `PhoneLayout::active()`: the card header and its overflow sheet in
@@ -53,13 +49,17 @@ Inside the build container, with a fresh `XDG_CONFIG_HOME`:
 
 `--shot-shell phone` (the default) writes, per skin and mode, `_main`,
 `_graph`, `_menu`, `_cardmenu`, `_picker`, `_combo`, `_filesheet`, `_saveas`,
-`_closed`, `_message` and `_cards`, one
-`_dark_states` picture per skin, Heritage `_main` and `_menu`, studio dark at
-360 x 800, and `shots.json`. Every scene is opened through the real widgets.
-The run also prints `PHONE_CLIP`, `PHONE_SQUEEZE`, `PHONE_FIELD` and
-`PHONE_ELIDE` lines for card body widgets that pass the list's right edge,
-sit under their least width, are typed fields under 44 px, or show a button
-label cut or a name elided to fewer than eight characters.
+`_vstparams`, `_plugins`, `_plugins_empty`, `_plugins_error`, `_closed`,
+`_message` and `_cards`; `_dark_states` per skin, `_vstparams_many` for
+studio dark, Heritage `_main` and `_menu`, studio dark at 360 x 800, and
+`shots.json`. Every scene is opened through the real widgets.
+The run also prints `PHONE_CLIP`, `PHONE_SQUEEZE`, `PHONE_FIELD`,
+`PHONE_ELIDE` and `PHONE_TITLE` lines for card widgets that pass an edge,
+sit under their least width, are typed fields under 44 px, show text cut or
+elided too far, or a card title elided. A header icon button held to a
+44 px square (or the narrowed chevron, its glyph plus 8 px each side) is not
+a squeeze: its least width counts padding the cap never draws. The VST card
+is staged loaded with preview stand-ins (`preview/PhoneShotsVst.*`).
 
 `--shot-shell desktop --shot-size 1360x810` renders the desktop window.
 
@@ -68,10 +68,10 @@ label cut or a name elided to fewer than eight characters.
 - Wiring the processing control: `createProcessingControl` returns an
   `UnavailableProcessingControl` on Android, and the banner's Set up and Open
   Shizuku signals are not connected.
-- Picking files from device storage: the reference rows' Locate buttons and
-  importing a configuration still open `QFileDialog`.
-- The plug-in panel and the `SubwooferRoutingEditorDialog` (a 1360 x 810
-  window) are not offered; the other `QDialog` subclasses and the Custom...
+- Picking files from device storage: the reference rows' Locate buttons
+  (except the VST card's, which opens the plug-in sheet) and importing a
+  configuration still open `QFileDialog`.
+- The `SubwooferRoutingEditorDialog` (a 1360 x 810 window) is not offered; the other `QDialog` subclasses and the Custom...
   knob range input are desktop dialogs or left out.
 - The Heritage legacy rows are frozen (docs/FilterListUiPolicy.md): they
   only pan by touch inside the shell.

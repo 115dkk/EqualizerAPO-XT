@@ -6,6 +6,7 @@
 #include "PhoneShots.h"
 
 #include <cstdio>
+#include <functional>
 
 #include <QApplication>
 #include <QCoreApplication>
@@ -24,6 +25,7 @@
 #include <QMouseEvent>
 #include <QPainter>
 #include <QTimer>
+#include <QUrl>
 #include <QToolButton>
 #include <QLayout>
 #include <QLocale>
@@ -45,6 +47,8 @@
 #include "Editor/helpers/SpinBoxEditFieldFix.h"
 #include "Editor/phone/BottomSheet.h"
 #include "Editor/phone/PhoneLayout.h"
+#include "Editor/preview/PhoneShotsVst.h"
+#include "Editor/widgets/cards/VstPluginLibrary.h"
 #include "Editor/phone/ProcessingControl.h"
 #include "Editor/widgets/ElidedLabel.h"
 #include "Editor/widgets/FilterCardRow.h"
@@ -188,12 +192,23 @@ QStringList representativeLines()
 	};
 }
 
-bool writeDefaultConfiguration(const QString& path)
+bool writeDefaultConfiguration(const QString& path, const QString& stagedVstLibrary = QString())
 {
 	QFile file(path);
 	if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate))
 		return false;
-	QByteArray bytes = representativeLines().join(QLatin1Char('\n')).toUtf8();
+	QStringList lines = representativeLines();
+	// The phone gallery shows the VST card loaded (PhoneShotsVst.h); the
+	// desktop pictures keep the sample as it always was.
+	if (!stagedVstLibrary.isEmpty())
+	{
+		for (QString& line : lines)
+		{
+			if (line.startsWith(QLatin1String("VSTPlugin:")))
+				line = QStringLiteral("VSTPlugin: Library %1 Input Stereo Output Stereo").arg(stagedVstLibrary);
+		}
+	}
+	QByteArray bytes = lines.join(QLatin1Char('\n')).toUtf8();
 	bytes.append('\n');
 	return file.write(bytes) == bytes.size();
 }
@@ -398,7 +413,16 @@ int reportBodyFit(const QString& skin, const QString& mode, FilterTable& table)
 			const int right = origin.x() + widget->width();
 			const QString name = QStringLiteral("%1#%2").arg(QString::fromLatin1(widget->metaObject()->className()),
 				widget->objectName());
-			if (right > limit + 1)
+			// A widget inside a scroll area's viewport that stays inside the
+			// list pans within that area; it is not past the card's edge.
+			bool pansInside = false;
+			for (QWidget* parent = widget->parentWidget(); parent != nullptr && parent != card && !pansInside;
+				parent = parent->parentWidget())
+			{
+				if (parent->objectName() == QLatin1String("qt_scrollarea_viewport"))
+					pansInside = parent->mapTo(&table, QPoint(0, 0)).x() + parent->width() <= limit + 1;
+			}
+			if (right > limit + 1 && !pansInside)
 			{
 				std::printf("PHONE_CLIP %s_%s card=\"%s\" widget=%s right=%d limit=%d\n", qPrintable(skin),
 					qPrintable(mode), qPrintable(cardName), qPrintable(name), right, limit);
@@ -407,7 +431,22 @@ int reportBodyFit(const QString& skin, const QString& mode, FilterTable& table)
 			const bool control = qobject_cast<QLabel*>(widget) != nullptr || qobject_cast<QAbstractButton*>(widget) != nullptr
 				|| qobject_cast<QLineEdit*>(widget) != nullptr || qobject_cast<QComboBox*>(widget) != nullptr
 				|| qobject_cast<QAbstractSpinBox*>(widget) != nullptr;
-			if (control && widget->sizePolicy().horizontalPolicy() != QSizePolicy::Ignored
+			// A card header's icon button is held to a 48 px square by the
+			// phone sheet; its least width counts padding the cap never draws
+			// (docs/PhoneLayout.md), so a header button of at least 44 x 44 is
+			// not a squeeze.
+			// The narrowed chevron (a header short of room for its title) is
+			// its 16 px glyph with 8 px each side; it counts too while the glyph
+			// has that room.
+			const auto* headerButton = qobject_cast<QToolButton*>(widget);
+			const bool headerTarget = headerButton != nullptr
+				&& widget->objectName() == QLatin1String("FilterCardIconButton")
+				&& widget->parentWidget() != nullptr
+				&& widget->parentWidget()->objectName() == QLatin1String("FilterCardHeader")
+				&& widget->height() >= 44
+				&& (widget->width() >= 44
+					|| (headerButton->text().isEmpty() && widget->width() >= headerButton->iconSize().width() + 16));
+			if (control && !headerTarget && widget->sizePolicy().horizontalPolicy() != QSizePolicy::Ignored
 				&& widget->width() + 1 < widget->minimumSizeHint().width()
 				&& qobject_cast<ElidedLabel*>(widget) == nullptr)
 			{
@@ -627,6 +666,54 @@ bool renderPhoneShot(const Options& options, const QSize& size, const QString& c
 		ok = saveShot && ok;
 		closeSheets(window);
 
+		// The VST card's sheets, opened from its own actions.
+		auto findVstButton = [&](const QString& objectName, const QString& role) -> QAbstractButton* {
+			for (QAbstractButton* button : table->findChildren<QAbstractButton*>())
+			{
+				bool inVstCard = false;
+				for (QWidget* parent = button->parentWidget(); parent != nullptr && !inVstCard; parent = parent->parentWidget())
+					inVstCard = parent->inherits("VSTCardEditor");
+				if (inVstCard && (objectName.isEmpty() || button->objectName() == objectName)
+					&& (role.isEmpty() || button->property("refActionRole").toString() == role))
+					return button;
+			}
+			return nullptr;
+		};
+		auto vstScene = [&](QAbstractButton* button, const QString& sheetName, const QString& scene,
+			const std::function<void()>& before) {
+			if (button == nullptr)
+				return false;
+			button->click();
+			settleEvents();
+			if (before)
+				before();
+			settleEvents();
+			BottomSheet* sheet = window.findChild<BottomSheet*>(sheetName);
+			const bool shot = sheet != nullptr && sheet->isVisible() && shoot(scene);
+			closeSheets(window);
+			return shot;
+		};
+		QAbstractButton* parameters = findVstButton(QStringLiteral("VSTCardParametersButton"), QString());
+		ok = vstScene(parameters, QStringLiteral("VstParameterSheet"), QStringLiteral("vstparams"), nullptr) && ok;
+		if (skin == QLatin1String("studio") && dark && suffix.isEmpty())
+		{
+			PhoneShotsVst::setParameterCount(40);
+			ok = vstScene(parameters, QStringLiteral("VstParameterSheet"), QStringLiteral("vstparams_many"), nullptr) && ok;
+			PhoneShotsVst::setParameterCount(6);
+		}
+		QAbstractButton* locate = findVstButton(QString(), QStringLiteral("browse"));
+		PhoneShotsVst::setLibrary(PhoneShotsVst::Library::Three);
+		ok = vstScene(locate, QStringLiteral("VstPluginSheet"), QStringLiteral("plugins"), nullptr) && ok;
+		PhoneShotsVst::setLibrary(PhoneShotsVst::Library::Empty);
+		ok = vstScene(locate, QStringLiteral("VstPluginSheet"), QStringLiteral("plugins_empty"), nullptr) && ok;
+		// The system file picker cannot run headless; the import it would
+		// start is handed to the library directly, which then fails.
+		PhoneShotsVst::setLibrary(PhoneShotsVst::Library::FailingImport);
+		ok = vstScene(locate, QStringLiteral("VstPluginSheet"), QStringLiteral("plugins_error"), []() {
+			PhoneShotsVst::library()->importFrom(QUrl::fromLocalFile(QStringLiteral("/sdcard/Download/notes.pdf")));
+		}) && ok;
+		PhoneShotsVst::setLibrary(PhoneShotsVst::Library::Three);
+
 		// Every card closed, so the summaries show.
 		const QList<QToolButton*> buttons = table->findChildren<QToolButton*>(QStringLiteral("FilterCardIconButton"));
 		QList<QToolButton*> folded;
@@ -765,7 +852,22 @@ int run(const QStringList& arguments)
 	if (configPath.isEmpty())
 	{
 		configPath = QDir(EditorSettingsStore::configDirectory()).filePath(QStringLiteral("phone-shots.txt"));
-		if (!writeDefaultConfiguration(configPath))
+		QString stagedVst;
+		if (options.phoneShell)
+		{
+			// A stand-in plug-in file, so the card's reference resolves.
+			const QDir plugins(QDir(EditorSettingsStore::configDirectory()).filePath(QStringLiteral("VSTPlugins")));
+			stagedVst = plugins.filePath(QStringLiteral("RoomReverb.vst3"));
+			QFile stand(stagedVst);
+			if (plugins.mkpath(QStringLiteral(".")) && stand.open(QIODevice::WriteOnly | QIODevice::Truncate))
+			{
+				stand.write("preview");
+				PhoneShotsVst::setStaged(true, stagedVst);
+			}
+			else
+				stagedVst.clear();
+		}
+		if (!writeDefaultConfiguration(configPath, stagedVst))
 		{
 			std::fprintf(stderr, "phone shots: cannot write default configuration\n");
 			return 1;

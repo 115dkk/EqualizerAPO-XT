@@ -12,6 +12,11 @@
 	--selftest-vst. See VSTCardEditor.h for the presentation.
 */
 
+#include "Editor/phone/PhoneLayout.h"
+#ifndef Q_OS_WIN
+#include "Editor/phone/VstPluginSheet.h"
+#include "Editor/widgets/cards/VstPluginLibrary.h"
+#endif
 #include "VSTCardEditor.h"
 
 #include <algorithm>
@@ -22,6 +27,7 @@
 #include <QHBoxLayout>
 #include <QMenu>
 #include <QPlainTextEdit>
+#include <QPointer>
 #include <QPushButton>
 #include <QRegularExpression>
 #include <QScopedValueRollback>
@@ -108,6 +114,18 @@ VSTCardEditor::VSTCardEditor(std::unique_ptr<VstCardBackend> backend, bool stere
 	importButton->setVisible(false);
 	connect(importButton, SIGNAL(clicked()), this, SLOT(importToConfig()));
 	view->addActionButton(ReferenceCardView::ActionRole::Import, importButton);
+
+	// A phone shows the plug-in's parameters as a sheet (VstParameterPanel.h)
+	// when the backend can reach them; the desktop's Open panel stays hidden
+	// there (ReferenceCardView::setPhoneWidth).
+	if (PhoneLayout::active())
+	{
+		parametersButton = new QPushButton(tr("Parameters"), view);
+		parametersButton->setObjectName(QStringLiteral("VSTCardParametersButton"));
+		parametersButton->setVisible(false);
+		connect(parametersButton, &QPushButton::clicked, this, &VSTCardEditor::openPanel);
+		view->addActionButton(ReferenceCardView::ActionRole::Parameters, parametersButton);
+	}
 
 	openPanelButton = new QPushButton(tr("Open panel"), view);
 	openPanelButton->setObjectName(QStringLiteral("VSTCardPanelButton"));
@@ -554,6 +572,11 @@ void VSTCardEditor::updateReferenceState()
 	openPanelButton->setEnabled(!state.missing && !state.checking && !reference->writtenPath().isEmpty()
 		&& session->panelsAvailable() && !session->loading());
 	embedAction->setEnabled(session->panelsAvailable());
+	// The phone's Parameters action exists only while the parameters can be
+	// reached.
+	if (parametersButton != nullptr)
+		parametersButton->setVisible(!state.missing && !state.checking && session->panelsAvailable()
+			&& !session->loading());
 
 	view->setState(state);
 	if (state.checking)
@@ -629,6 +652,26 @@ void VSTCardEditor::pathCommitted(const QString& text)
 
 void VSTCardEditor::selectFile()
 {
+	// A phone loads plug-ins only from the application's own folder: Locate
+	// lists it, with an import from the phone's storage. The library exists
+	// in the POSIX builds only (VstPluginLibrary.h).
+#ifndef Q_OS_WIN
+	if (PhoneLayout::active())
+	{
+		if (VstPluginLibrary* library = vstPluginLibrary())
+		{
+			const QPointer<VSTCardEditor> self(this);
+			openVstPluginSheet(this, library, session->libraryPath(), [self](const QString& path) {
+				if (self == nullptr)
+					return;
+				const QString pluginsDirectory = self->session->defaultPluginsDirectory();
+				self->reference->adoptChosenFile(path, QDir(pluginsDirectory).absolutePath());
+				self->pathCommitted(self->reference->writtenPath());
+			});
+			return;
+		}
+	}
+#endif
 	const QString pluginsDirectory = session->defaultPluginsDirectory();
 	const QString absolutePath = FileReferenceController::chooseVstLibrary(this,
 		tr("Select VST plugin"), tr("VST plugins (*.dll *.vst3)"), reference->writtenPath(),

@@ -6,6 +6,9 @@
 #include "VstCardBackend.h"
 #include <QDir>
 #include <QStandardPaths>
+#ifdef EAPO_HOST_PREVIEW
+#include "Editor/preview/PhoneShotsVst.h"
+#endif
 
 namespace
 {
@@ -56,8 +59,16 @@ private:
 };
 }
 
+#ifndef EAPO_VST_ISOLATED
 std::unique_ptr<VstCardBackend> makeVstCardBackend(VstCardBackend::Row,
 	const std::wstring& path, const std::wstring& chunk, const VstCardBackend::Parameters& parameters)
 {
+#ifdef EAPO_HOST_PREVIEW
+	// The phone gallery's loaded VST card (preview/PhoneShotsVst.h); nullptr
+	// unless the gallery staged it.
+	if (std::unique_ptr<VstCardBackend> preview = PhoneShotsVst::makeBackend(path, chunk, parameters))
+		return preview;
+#endif
 	return std::make_unique<VstCardBackendUnavailable>(path, chunk, parameters);
 }
+#endif
