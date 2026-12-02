@@ -57,6 +57,20 @@ Describe "Get-PreviousInstallerAsset.ps1" {
         $script:Output | Should -Not -Exist
     }
 
+    It "counts the build settings among the installer's inputs" {
+        # TECH_DEBT_AUDIT TD-110: the list held source folders only, so a
+        # change of toolset or of a compile option kept publishing the previous
+        # release's installer bytes while pull requests tested a fresh build.
+        # The release job compiles the installer with the toolset
+        # Build-Solution.ps1 names, the arguments BuildModel.psm1 assembles and
+        # the options Directory.Build.props sets.
+        Invoke-Decision $script:Output | Out-Null
+        $diff = @($global:PrevInstFake.Calls | Where-Object { $_ -like "git diff*" })[0]
+        foreach ($input in @("Directory.Build.props", ".github/scripts/BuildModel.psm1", ".github/scripts/Build-Solution.ps1")) {
+            $diff | Should -BeLike "* $input*" -Because "$input decides how the installer is compiled"
+        }
+    }
+
     It "builds fresh when the previous release has no installer asset" {
         $global:PrevInstFake.Assets = '{"assets":[{"name":"Other.zip"}]}'
         $decision = Invoke-Decision $script:Output
@@ -85,7 +99,9 @@ Describe "Test-VariantSync.ps1" {
             Copy-Item $script:ManifestPath (Join-Path $root ".github" "simd-variants.psd1")
             $literals = ($channels | ForEach-Object { "`tL`"$_`"," }) -join "`n"
             Set-Content -LiteralPath (Join-Path $root "Installer" "AutoInstallerLogic.cpp") -Value "static const wchar_t* channels[] = {`n$literals`n};"
-            Set-Content -LiteralPath (Join-Path $root "Common.vcxproj") -Value "<Project><ItemGroup><Lib>Common.lib</Lib></ItemGroup></Project>"
+            # Common.vcxproj is in the build graph as a shipped project, so the
+            # stand-in carries the two hardening switches its Release build must have.
+            Set-Content -LiteralPath (Join-Path $root "Common.vcxproj") -Value "<Project><ItemDefinitionGroup Condition=`"'`$(Configuration)'=='Release'`"><ClCompile><ControlFlowGuard>Guard</ControlFlowGuard><SDLCheck>true</SDLCheck></ClCompile></ItemDefinitionGroup><ItemGroup><Lib>Common.lib</Lib></ItemGroup></Project>"
             $root
         }
 
@@ -170,5 +186,33 @@ Describe "Test-VariantSync.ps1" {
         $result = Invoke-VariantSync $root
         $result.ExitCode | Should -Be 0
         $result.Output | Should -Match "Every project states its settings per configuration"
+    }
+
+    It "fails when a shipped project's Release build lacks the SDL checks or control-flow guard" {
+        # TECH_DEBT_AUDIT TD-111: the Subwoofer Routing VST3 plug-in shipped
+        # with control-flow guard and without the SDL checks, while a comment
+        # said every MSBuild product has both.
+        $root = New-VariantFixture $script:Channels
+        New-Item -ItemType Directory -Force -Path (Join-Path $root "VST3\SubwooferRouting") | Out-Null
+        $project = Join-Path $root "VST3\SubwooferRouting\SubwooferRoutingVst3.vcxproj"
+        Set-Content -LiteralPath $project -Value "<Project><ItemDefinitionGroup Condition=`"'`$(Configuration)'=='Release'`"><ClCompile><ControlFlowGuard>Guard</ControlFlowGuard></ClCompile></ItemDefinitionGroup></Project>"
+        $result = Invoke-VariantSync $root
+        $result.ExitCode | Should -Not -Be 0
+        $result.Output | Should -Match "Hardening switches missing: VST3.SubwooferRouting.SubwooferRoutingVst3\.vcxproj \(SDLCheck\)"
+
+        # The Debug configuration having them does not count for what ships.
+        Set-Content -LiteralPath $project -Value "<Project><ItemDefinitionGroup Condition=`"'`$(Configuration)'=='Debug'`"><ClCompile><ControlFlowGuard>Guard</ControlFlowGuard><SDLCheck>true</SDLCheck></ClCompile></ItemDefinitionGroup><ItemDefinitionGroup Condition=`"'`$(Configuration)'=='Release'`"><ClCompile><SDLCheck>true</SDLCheck></ClCompile></ItemDefinitionGroup></Project>"
+        $result = Invoke-VariantSync $root
+        $result.ExitCode | Should -Not -Be 0
+        $result.Output | Should -Match "Hardening switches missing: VST3.SubwooferRouting.SubwooferRoutingVst3\.vcxproj \(ControlFlowGuard\)"
+    }
+
+    It "passes a shipped project whose Release build has both switches" {
+        $root = New-VariantFixture $script:Channels
+        New-Item -ItemType Directory -Force -Path (Join-Path $root "VST3\SubwooferRouting") | Out-Null
+        Set-Content -LiteralPath (Join-Path $root "VST3\SubwooferRouting\SubwooferRoutingVst3.vcxproj") -Value "<Project><ItemDefinitionGroup Condition=`"'`$(Configuration)'=='Release'`"><ClCompile><ControlFlowGuard>Guard</ControlFlowGuard><SDLCheck>true</SDLCheck></ClCompile></ItemDefinitionGroup></Project>"
+        $result = Invoke-VariantSync $root
+        $result.ExitCode | Should -Be 0
+        $result.Output | Should -Match "Every shipped project compiles its Release build with control-flow guard and the SDL checks"
     }
 }

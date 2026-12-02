@@ -54,8 +54,9 @@
 #include "devices/DeviceAPOInfo.h"
 #include "devices/DeviceChange.h"
 #include "devices/DeviceEnumeration.h"
+#include "devices/DeviceUninstallSweep.h"
 #include "devices/VoicemeeterAPOInfo.h"
-#include "devices/DeviceAPOInfoKeys.h"
+#include "services/registry/DeviceAPOInfoKeys.h"
 #include "devices/VoicemeeterDetection.h"
 #include "services/install/ApoRegistration.h"
 #include "services/security/AudioEngineAccess.h"
@@ -1247,12 +1248,12 @@ TEST_CASE(EngineOrchestrationTests, testUninstallSweepSurvivesAnUnreadableEndpoi
 	};
 	const TestEndpointProbe probe;
 	std::vector<std::wstring> errors;
-	const ApoRegistration::Result result = ApoRegistration::uninstallAllDeviceApos(
+	const bool result = DeviceUninstallSweep::run(
 		[&](const std::wstring& message) { errors.push_back(message); },
 		registry,
 		probe);
 
-	harness.expect(result == ApoRegistration::Result::DeviceUninstallFailed,
+	harness.expectFalse(result,
 		"the sweep reports that one endpoint could not be handled");
 	harness.expectEqual(errors.size(), static_cast<size_t>(1),
 		"exactly the unreadable endpoint is reported");

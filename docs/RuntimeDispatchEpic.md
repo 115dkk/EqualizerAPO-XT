@@ -32,7 +32,7 @@ FFTW는 별도 선빌드 라이브러리이고 **변형별로 컴파일·배포*
 build.yml은 6변형을 빌드하고 변형별로 deps(FFTW/libsndfile/muparserx + Highway 헤더)를 받는다. x64를 단일 바이너리로 합치면 matrix(단일 x64 + arm64), 의존성 취득(선택한 FFTW 전략에 따라 어떤 FFTW를 받거나 번들할지), 산출물 이름, 회귀/cross-variant 테스트 배선을 다시 짜야 한다.
 
 ### 4. 설치/Velopack 채널 마이그레이션 (사용자 영향)
-채널이 변형별이다(`releases.x64-avx2.json` 등). Editor/UpdateChecker 자동 업데이트가 `EAPO_UPDATE_CHANNEL`로 맞는 피드를 받는다. x64를 단일 채널로 합치면 **기존 설치를 이전**해야 한다. 예컨대 x64-avx2 채널 사용자가 자동 업데이트 연속성을 잃지 않고 통합 x64 채널로 넘어가야 한다. Velopack 채널 마이그레이션, `New-ReleaseNotes.ps1`, Editor/UpdateChecker에 박힌 채널 키, `ApoRegistration`이 함께 바뀌어야 한다. **기존 사용자를 조용히 깨뜨릴 위험이 가장 큰 부분**이라 마이그레이션 경로 설계가 핵심이다.
+채널이 변형별이다(`releases.x64-avx2.json` 등). Editor의 자동 업데이트(UpdateChecker는 #352에서 제거)가 `EAPO_UPDATE_CHANNEL`로 맞는 피드를 받는다. x64를 단일 채널로 합치면 **기존 설치를 이전**해야 한다. 예컨대 x64-avx2 채널 사용자가 자동 업데이트 연속성을 잃지 않고 통합 x64 채널로 넘어가야 한다. Velopack 채널 마이그레이션, `New-ReleaseNotes.ps1`, Editor에 박힌 채널 키, `ApoRegistration`이 함께 바뀌어야 한다. **기존 사용자를 조용히 깨뜨릴 위험이 가장 큰 부분**이라 마이그레이션 경로 설계가 핵심이다.
 
 ### 5. APO 런타임 제약
 APO DLL은 audiodg.exe(제한적·실시간·격리 프로세스)에서 돈다. CPU 감지 + Highway dispatch 테이블 초기화가 거기서 안전해야 한다(RT 경로에서 무거운 초기화 금지, init/LockForProcess에서 1회 감지). audiodg 제약 아래 `SupportedTargets()` 런타임 감지가 안전한지 확인.
@@ -53,7 +53,7 @@ AudioRegressionTests가 **각 타깃 커널**을 검증해야 하는데, 호스�
 - Highway 배선: `Common.vcxproj`(HIGHWAY_INCLUDE), `Editor.pro`(HIGHWAY_INCLUDE), `.github/workflows/build.yml`(Download Highway), `setup-build.ps1`.
 - FFTW: build.yml 변형별 fetch + `deps/fftw`; libHybridConv·GraphicEQ·Convolution이 사용.
 - CI/릴리스: build.yml matrix + create-release(`vpk pack`) + `.github/scripts/New-ReleaseNotes.ps1`, `Bump-Version.ps1`.
-- 채널/업데이트: `EAPO_UPDATE_CHANNEL`(Editor.pro/UpdateChecker.pro), Editor/UpdateChecker 업데이트 로직, `services/install/ApoRegistration`, `services/update/VelopackBootstrap`.
+- 채널/업데이트: `EAPO_UPDATE_CHANNEL`(Editor.pro), Editor의 업데이트 로직(`Editor/main.cpp`, `services/update/UpdateSession`), `services/install/ApoRegistration`, `services/update/VelopackBootstrap`.
 - 문서: `docs/SimdBuildMatrix.md`.
 
 ## 참고

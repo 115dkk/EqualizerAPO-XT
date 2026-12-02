@@ -36,13 +36,13 @@ constexpr int LcdCardMaxWidth = 320;
 // strings). The Include caption echoes the PATCH designation the ear
 // engraving and the patchbay jacks already give that unit type. A
 // Subwoofer Routing unit holds a routing profile, not an impulse response.
-QString captionForKind(const QString& kind)
+QString captionForKind(ReferenceCardKind kind)
 {
-	if (kind == QLatin1String("include"))
+	if (kind == ReferenceCardKind::Include)
 		return QStringLiteral("PATCH");
-	if (kind == QLatin1String("vst"))
+	if (kind == ReferenceCardKind::Vst)
 		return QStringLiteral("MODULE");
-	if (kind == QLatin1String("subwoofer"))
+	if (kind == ReferenceCardKind::Subwoofer)
 		return QStringLiteral("PROFILE");
 	return QStringLiteral("IR PROGRAM");
 }
@@ -447,7 +447,7 @@ void RackLcdWindow::paintEvent(QPaintEvent*)
 
 // ---- RackReferenceCardView -------------------------------------------------
 
-RackReferenceCardView::RackReferenceCardView(const QString& kind, const SkinTokens& tokens, QWidget* parent)
+RackReferenceCardView::RackReferenceCardView(ReferenceCardKind kind, const SkinTokens& tokens, QWidget* parent)
 	: ReferenceCardView(parent), skinTokens(tokens), unitKind(kind)
 {
 	QWidget* page = contentWidget();
@@ -493,7 +493,7 @@ RackReferenceCardView::RackReferenceCardView(const QString& kind, const SkinToke
 	// lamp, the readout and the name sit on one line. The brass nameplate
 	// that used to carry the ABI at the header's right edge is gone (issue
 	// #508: the unit said VST three times).
-	const bool moduleUnit = kind == QLatin1String("vst");
+	const bool moduleUnit = kind == ReferenceCardKind::Vst;
 	if (moduleUnit)
 	{
 		moduleReadout = new RackLcdWindow(skinTokens, captionRow);
@@ -606,14 +606,14 @@ void RackReferenceCardView::setInlineRow(bool inlineRow)
 {
 	if (!inlineRow || rowMode)
 		return;
-	const bool profileUnit = unitKind == QLatin1String("subwoofer");
+	const bool profileUnit = unitKind == ReferenceCardKind::Subwoofer;
 	if (moduleReadout == nullptr && !profileUnit)
 	{
 		// Convolution and MultiConvolution keep the card's one line, which
 		// fits the 960 px row; the display clause still holds there: the
 		// readout shows its whole text and the name gives way, down to 12
 		// characters. Include carries no readout and keeps its face.
-		if (unitKind != QLatin1String("include"))
+		if (unitKind != ReferenceCardKind::Include)
 		{
 			lcdWindow->setWholeText(true);
 			nameLabel->setMinimumCharacters(12);

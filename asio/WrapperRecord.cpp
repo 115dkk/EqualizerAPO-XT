@@ -7,6 +7,8 @@
 #include "stdafx.h"
 #include "asio/WrapperRecord.h"
 
+#include <cwchar>
+
 #include "services/registry/RegistryPaths.h"
 
 namespace eapo::asio
@@ -17,16 +19,10 @@ namespace eapo::asio
 		const wchar_t* const targetNameValue = L"TargetName";
 		const wchar_t* const processOutputValue = L"ProcessOutput";
 		const wchar_t* const processInputValue = L"ProcessInput";
-		const wchar_t* const float64SamplesValue = L"Float64Samples";
-		const wchar_t* const allowResamplingValue = L"AllowResampling";
 		const wchar_t* const deviceSampleRateValue = L"DeviceSampleRate"; // v2.87.0 migration only
-		const wchar_t* const modeValue = L"Mode";
 		const wchar_t* const deadlineValue = L"DeadlineUs";
 		const wchar_t* const readyTimeoutValue = L"ReadyTimeoutMs";
 		const wchar_t* const lingerValue = L"LingerMs";
-		const wchar_t* const deadlinePercentValue = L"DeadlinePercent";
-		const wchar_t* const autoStartValue = L"AutoStart";
-		const wchar_t* const register32Value = L"Register32";
 		const wchar_t* const targetKindValue = L"TargetKind";
 		const wchar_t* const renderEndpointValue = L"RenderEndpoint";
 		const wchar_t* const captureEndpointValue = L"CaptureEndpoint";
@@ -37,6 +33,86 @@ namespace eapo::asio
 				return fallback;
 			return registry.readDWORDValue(key, name);
 		}
+
+		// Where each option of EAPO_ASIO_ENTRY_OPTION_FIELDS lives in a record and
+		// how it is encoded there, in the registry and in the wrapper factory's
+		// text. C4062 is an error for these switches, so an option added to the
+		// list does not compile until every conversion names it (audit #566 TD-95).
+#pragma warning(push)
+#pragma warning(error: 4062)
+		uint32_t entryValueFromRecord(const WrapperRecord& record, const EntryOptionField& field)
+		{
+			switch (field.id)
+			{
+			case EntryOptionFieldId::synchronous: return record.options.mode == Mode::Sync ? 1u : 0u;
+			// A record written before DeadlinePercent existed holds 0 and reads as the default.
+			case EntryOptionFieldId::deadlinePercent: return record.options.deadlinePercent != 0 ? record.options.deadlinePercent : field.defaultValue;
+			case EntryOptionFieldId::autoStart: return record.autoStart ? 1u : 0u;
+			case EntryOptionFieldId::host32: return record.register32 ? 1u : 0u;
+			case EntryOptionFieldId::float64Samples: return record.options.float64Samples ? 1u : 0u;
+			case EntryOptionFieldId::allowResampling: return record.options.allowResampling ? 1u : 0u;
+			}
+			return field.defaultValue;
+		}
+
+		void applyEntryValueToRecord(WrapperRecord& record, EntryOptionFieldId id, uint32_t value)
+		{
+			switch (id)
+			{
+			case EntryOptionFieldId::synchronous: record.options.mode = value != 0 ? Mode::Sync : Mode::Pipelined; return;
+			case EntryOptionFieldId::deadlinePercent: record.options.deadlinePercent = value; return;
+			case EntryOptionFieldId::autoStart: record.autoStart = value != 0; return;
+			case EntryOptionFieldId::host32: record.register32 = value != 0; return;
+			case EntryOptionFieldId::float64Samples: record.options.float64Samples = value != 0; return;
+			case EntryOptionFieldId::allowResampling: record.options.allowResampling = value != 0; return;
+			}
+		}
+
+		// The Mode value stores 1 for pipelined; EntryOptions asks the opposite question.
+		uint32_t registryValueFromRecord(const WrapperRecord& record, EntryOptionFieldId id)
+		{
+			switch (id)
+			{
+			case EntryOptionFieldId::synchronous: return record.options.mode == Mode::Pipelined ? 1u : 0u;
+			case EntryOptionFieldId::deadlinePercent: return record.options.deadlinePercent;
+			case EntryOptionFieldId::autoStart: return record.autoStart ? 1u : 0u;
+			case EntryOptionFieldId::host32: return record.register32 ? 1u : 0u;
+			case EntryOptionFieldId::float64Samples: return record.options.float64Samples ? 1u : 0u;
+			case EntryOptionFieldId::allowResampling: return record.options.allowResampling ? 1u : 0u;
+			}
+			return 0;
+		}
+
+		void applyRegistryValueToRecord(WrapperRecord& record, EntryOptionFieldId id, uint32_t value)
+		{
+			switch (id)
+			{
+			case EntryOptionFieldId::synchronous: record.options.mode = value == 1 ? Mode::Pipelined : Mode::Sync; return;
+			case EntryOptionFieldId::deadlinePercent: record.options.deadlinePercent = value; return;
+			case EntryOptionFieldId::autoStart: record.autoStart = value != 0; return;
+			case EntryOptionFieldId::host32: record.register32 = value != 0; return;
+			case EntryOptionFieldId::float64Samples: record.options.float64Samples = value != 0; return;
+			case EntryOptionFieldId::allowResampling: record.options.allowResampling = value != 0; return;
+			}
+		}
+
+		// The options the wrapper's factory text can set; the two without a text
+		// key belong to the registration, not to a stream.
+		bool applyTextToStreamOptions(StreamOptions& options, EntryOptionFieldId id, const std::wstring& value)
+		{
+			switch (id)
+			{
+			case EntryOptionFieldId::synchronous: options.mode = value == L"pipelined" ? Mode::Pipelined : Mode::Sync; return true;
+			case EntryOptionFieldId::deadlinePercent: options.deadlinePercent = static_cast<uint32_t>(std::wcstoul(value.c_str(), nullptr, 10)); return true;
+			case EntryOptionFieldId::float64Samples: options.float64Samples = value == L"1"; return true;
+			case EntryOptionFieldId::allowResampling: options.allowResampling = value == L"1"; return true;
+			case EntryOptionFieldId::autoStart:
+			case EntryOptionFieldId::host32:
+				return false;
+			}
+			return false;
+		}
+#pragma warning(pop)
 	}
 
 	namespace WrapperRecords
@@ -65,17 +141,16 @@ namespace eapo::asio
 			record.options = defaults;
 			record.options.processOutput = readDwordOr(registry, key, processOutputValue, defaults.processOutput ? 1 : 0) != 0;
 			record.options.processInput = readDwordOr(registry, key, processInputValue, defaults.processInput ? 1 : 0) != 0;
-			record.options.float64Samples = readDwordOr(registry, key, float64SamplesValue, defaults.float64Samples ? 1 : 0) != 0;
-			record.options.allowResampling = registry.valueExists(key, allowResamplingValue)
-				? registry.readDWORDValue(key, allowResamplingValue) != 0
-				: readDwordOr(registry, key, deviceSampleRateValue, 0) != 0;
-			record.options.mode = readDwordOr(registry, key, modeValue, defaults.mode == Mode::Pipelined ? 1 : 0) == 1 ? Mode::Pipelined : Mode::Sync;
+			for (const EntryOptionField& field : entryOptionFields)
+			{
+				if (registry.valueExists(key, field.registryValueName))
+					applyRegistryValueToRecord(record, field.id, registry.readDWORDValue(key, field.registryValueName));
+				else if (field.id == EntryOptionFieldId::allowResampling)
+					applyRegistryValueToRecord(record, field.id, readDwordOr(registry, key, deviceSampleRateValue, 0));
+			}
 			record.options.deadlineUs = readDwordOr(registry, key, deadlineValue, defaults.deadlineUs);
 			record.options.readyTimeoutMs = readDwordOr(registry, key, readyTimeoutValue, defaults.readyTimeoutMs);
 			record.options.lingerMs = readDwordOr(registry, key, lingerValue, defaults.lingerMs);
-			record.options.deadlinePercent = readDwordOr(registry, key, deadlinePercentValue, defaults.deadlinePercent);
-			record.autoStart = readDwordOr(registry, key, autoStartValue, 0) != 0;
-			record.register32 = readDwordOr(registry, key, register32Value, 0) != 0;
 			record.targetKind = readDwordOr(registry, key, targetKindValue, 0) == 1 ? TargetKind::WasapiExclusive : TargetKind::AsioDriver;
 			record.renderEndpoint = registry.valueExists(key, renderEndpointValue) ? registry.readValue(key, renderEndpointValue) : L"";
 			record.captureEndpoint = registry.valueExists(key, captureEndpointValue) ? registry.readValue(key, captureEndpointValue) : L"";
@@ -90,15 +165,11 @@ namespace eapo::asio
 			registry.writeValue(key, targetNameValue, record.targetName);
 			registry.writeDWORDValue(key, processOutputValue, record.options.processOutput ? 1 : 0);
 			registry.writeDWORDValue(key, processInputValue, record.options.processInput ? 1 : 0);
-			registry.writeDWORDValue(key, float64SamplesValue, record.options.float64Samples ? 1 : 0);
-			registry.writeDWORDValue(key, allowResamplingValue, record.options.allowResampling ? 1 : 0);
-			registry.writeDWORDValue(key, modeValue, record.options.mode == Mode::Pipelined ? 1 : 0);
+			for (const EntryOptionField& field : entryOptionFields)
+				registry.writeDWORDValue(key, field.registryValueName, registryValueFromRecord(record, field.id));
 			registry.writeDWORDValue(key, deadlineValue, record.options.deadlineUs);
 			registry.writeDWORDValue(key, readyTimeoutValue, record.options.readyTimeoutMs);
 			registry.writeDWORDValue(key, lingerValue, record.options.lingerMs);
-			registry.writeDWORDValue(key, deadlinePercentValue, record.options.deadlinePercent);
-			registry.writeDWORDValue(key, autoStartValue, record.autoStart ? 1 : 0);
-			registry.writeDWORDValue(key, register32Value, record.register32 ? 1 : 0);
 			registry.writeDWORDValue(key, targetKindValue, record.targetKind == TargetKind::WasapiExclusive ? 1 : 0);
 			registry.writeValue(key, renderEndpointValue, record.renderEndpoint);
 			registry.writeValue(key, captureEndpointValue, record.captureEndpoint);
@@ -114,24 +185,25 @@ namespace eapo::asio
 		EntryOptions entryOptions(const WrapperRecord& record)
 		{
 			EntryOptions options;
-			options.synchronous = record.options.mode == Mode::Sync;
-			if (record.options.deadlinePercent != 0)
-				options.deadlinePercent = record.options.deadlinePercent;
-			options.autoStart = record.autoStart;
-			options.host32 = record.register32;
-			options.float64Samples = record.options.float64Samples;
-			options.allowResampling = record.options.allowResampling;
+			for (const EntryOptionField& field : entryOptionFields)
+				setEntryOptionValue(options, field.id, entryValueFromRecord(record, field));
 			return options;
 		}
 
 		void setEntryOptions(WrapperRecord& record, const EntryOptions& options)
 		{
-			record.options.mode = options.synchronous ? Mode::Sync : Mode::Pipelined;
-			record.options.deadlinePercent = options.deadlinePercent;
-			record.autoStart = options.autoStart;
-			record.register32 = options.host32;
-			record.options.float64Samples = options.float64Samples;
-			record.options.allowResampling = options.allowResampling;
+			for (const EntryOptionField& field : entryOptionFields)
+				applyEntryValueToRecord(record, field.id, entryOptionValue(options, field.id));
+		}
+
+		bool parseEntryOptionText(StreamOptions& options, const std::wstring& key, const std::wstring& value)
+		{
+			for (const EntryOptionField& field : entryOptionFields)
+			{
+				if (field.textKey != nullptr && key == field.textKey)
+					return applyTextToStreamOptions(options, field.id, value);
+			}
+			return false;
 		}
 
 		bool autoStartWanted(const IRegistry& registry)

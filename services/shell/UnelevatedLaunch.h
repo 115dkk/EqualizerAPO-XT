@@ -18,6 +18,22 @@ auto chooseUnelevatedLaunch(const ElevationQuery& isElevated, const ShellLaunche
 	return isElevated() ? shell() : plain();
 }
 
+enum class HelperLaunch
+{
+	CallerToken,
+	ShellToken,
+	Refuse
+};
+
+inline HelperLaunch helperLaunch(bool callerElevated, bool shellFound, bool /*shellElevated*/)
+{
+	if (!callerElevated)
+		return HelperLaunch::CallerToken;
+	// audit #566 TD-88: even an elevated shell supplies the interactive user's
+	// token; never substitute the elevated caller when there is no shell.
+	return shellFound ? HelperLaunch::ShellToken : HelperLaunch::Refuse;
+}
+
 struct UnelevatedLaunchResult
 {
 	DWORD error = ERROR_SUCCESS;
@@ -47,7 +63,7 @@ inline UnelevatedLaunchResult launchUnelevated(const std::wstring& executable, s
 	};
 	const auto shell = [&]() -> DWORD {
 		const HWND window = GetShellWindow();
-		if (!window)
+		if (helperLaunch(true, window != nullptr, false) == HelperLaunch::Refuse)
 		{
 			// No interactive user is safer than loading a user-writable plugin
 			// as administrator (testHelperLaunchDropsTheAdministratorToken,
@@ -67,7 +83,7 @@ inline UnelevatedLaunchResult launchUnelevated(const std::wstring& executable, s
 		TOKEN_ELEVATION shellElevation{};
 		if (!GetTokenInformation(token.get(), TokenElevation, &shellElevation, sizeof(shellElevation), &returned))
 			return GetLastError();
-		if (shellElevation.TokenIsElevated)
+		if (helperLaunch(true, true, shellElevation.TokenIsElevated != 0) == HelperLaunch::Refuse)
 			return ERROR_ACCESS_DENIED;
 		UniqueHandle primary;
 		if (!DuplicateTokenEx(token.get(), TOKEN_QUERY | TOKEN_DUPLICATE | TOKEN_ASSIGN_PRIMARY,

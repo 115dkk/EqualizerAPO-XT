@@ -36,9 +36,11 @@ DEFINES += NOMINMAX
 
 SOURCES += main.cpp\
 	EditorGates.cpp \
+	EditorGateArguments.cpp \
 	gallery/GalleryInterfaceMenuTest.cpp \
 	../services/logging/Logging.cpp \
 	../text/WideString.cpp \
+	../text/TextFile.cpp \
 	../platform/windows/TextEncoding.cpp \
 	../platform/windows/Win32Error.cpp \
 	../parser/NumericText.cpp \
@@ -92,6 +94,7 @@ SOURCES += main.cpp\
 	guis/DeviceFilterGUIFactory.cpp \
 	../devices/DeviceAPOInfo.cpp \
 	../devices/DeviceAPOInfo.Change.cpp \
+	../devices/DeviceUninstallSweep.cpp \
 	../devices/ApoRuntimeFacts.cpp \
 	../devices/HostAutoStart.cpp \
 	../devices/ReceiverEndpoints.cpp \
@@ -99,6 +102,8 @@ SOURCES += main.cpp\
 	../devices/DeviceInstallReport.cpp \
 	../devices/DevicePlan.cpp \
 	../devices/DeviceTestPlan.cpp \
+	../devices/DeviceTestRun.cpp \
+	../devices/DeviceTestReceiver.cpp \
 	../devices/ReportedOperation.cpp \
 	guis/DeviceFilterGUIDialog.cpp \
 	../filters/DeviceCommand.cpp \
@@ -228,8 +233,9 @@ SOURCES += main.cpp\
 	../filters/IncludeFilterFactory.cpp \
 	../filters/ChannelFilter.cpp \
 	../filters/ConvolutionFilter.cpp \
-	../filters/ConfigFileReference.cpp \
-	../filters/ConfigPathPolicy.cpp \
+	../filters/ImpulseResponseConvolver.cpp \
+	../services/security/ConfigFileReference.cpp \
+	../services/security/ConfigPathPolicy.cpp \
 	../filters/MultiConvolutionCommand.cpp \
 	../filters/MultiConvolutionFilter.cpp \
 	../filters/MultiConvolutionFilterFactory.cpp \
@@ -285,6 +291,7 @@ SOURCES += main.cpp\
 	../filters/VSTPluginFilter.cpp \
 	../filters/VSTPluginFilterFactory.cpp \
 	../vst/PluginUiThread.cpp \
+	../vst/PanelOpening.cpp \
 	../vst/VSTPluginInstance.cpp \
 	../vst/VST2Instance.cpp \
 	../vst/VST3Instance.cpp \
@@ -310,6 +317,7 @@ SOURCES += main.cpp\
 	gallery/GallerySkinShots.cpp \
 	gallery/GalleryStallWatch.cpp \
 	gallery/GallerySupport.cpp \
+	gallery/GateHarness.cpp \
 	SkinManager.cpp \
 	skins/ISkin.cpp \
 	skins/Skins.cpp \
@@ -326,6 +334,7 @@ SOURCES += main.cpp\
 	widgets/SkinComboBox.cpp \
 	widgets/cards/ChannelCardEditor.cpp \
 	widgets/cards/ChannelSelectionModel.cpp \
+	widgets/cards/ConvolutionFileInfo.cpp \
 	widgets/cards/ConvolutionCardEditor.cpp \
 	widgets/cards/SubwooferRoutingCardEditor.cpp \
 	widgets/subwooferrouting/SubwooferRoutingDefaults.cpp \
@@ -425,6 +434,7 @@ HEADERS  += \
 	../services/logging/Logging.h \
 	../services/logging/TaggedLogger.h \
 	../text/WideString.h \
+	../text/TextFile.h \
 	../platform/windows/TextEncoding.h \
 	../services/install/ComSelfRegistration.h \
 	../platform/windows/ProcessCommandLine.h \
@@ -446,6 +456,7 @@ HEADERS  += \
 	../services/windows/AudioServiceNames.h \
 	../devices/DeviceChange.h \
 	../devices/DeviceEnumeration.h \
+	../devices/DeviceUninstallSweep.h \
 	../services/security/AudioEngineAccess.h \
 	../services/diagnostics/InstallDiagnostics.h \
 	../services/windows/AudioEngineRestart.h \
@@ -504,6 +515,8 @@ HEADERS  += \
 	../devices/DeviceAPOInfo.h \
 	../devices/DevicePlan.h \
 	../devices/DeviceTestPlan.h \
+	../devices/DeviceTestRun.h \
+	../devices/DeviceTestReceiver.h \
 	../devices/DeviceTestWire.h \
 	../devices/ReportedOperation.h \
 	../devices/DeviceException.h \
@@ -598,6 +611,7 @@ HEADERS  += \
 	analysis/ImpulseMeasurement.h \
 	analysis/ResponseCurveBuilder.h \
 	../engine/FilterEngine.h \
+	../engine/FilterSetupFailure.h \
 	../engine/IInputTap.h \
 	../engine/ConfigWatcher.h \
 	../engine/FilterConfiguration.h \
@@ -609,8 +623,8 @@ HEADERS  += \
 	../filters/IfFilterFactory.h \
 	../filters/StageCommand.h \
 	../filters/StageFilterFactory.h \
-	../filters/ConfigFileReference.h \
-	../filters/ConfigPathPolicy.h \
+	../services/security/ConfigFileReference.h \
+	../services/security/ConfigPathPolicy.h \
 	../filters/ConvolutionFilterFactory.h \
 	../filters/IIRCommand.h \
 	../filters/IIRFilter.h \
@@ -624,6 +638,7 @@ HEADERS  += \
 	../filters/ChannelFilter.h \
 	../filters/ConvolutionCommand.h \
 	../filters/ConvolutionFilter.h \
+	../filters/ImpulseResponseConvolver.h \
 	../filters/IrCache.h \
 	../filters/ConvolverArray.h \
 	../filters/ConvolverBank.h \
@@ -668,6 +683,8 @@ HEADERS  += \
 	../filters/VSTPluginFilter.h \
 	../filters/VSTPluginFilterFactory.h \
 	../vst/PluginUiThread.h \
+	../vst/PluginCallGuard.h \
+	../vst/PanelOpening.h \
 	../vst/VSTPluginInstance.h \
 	../vst/VST3Instance.h \
 	../vst/VST3HostContext.h \
@@ -689,10 +706,12 @@ HEADERS  += \
 	diagnostics/SkinSwitchStorm.h \
 	helpers/QtSndfileHandle.h \
 	EditorGates.h \
+	EditorGateArguments.h \
 	SkinGallery.h \
 	gallery/GalleryOutlineCheck.h \
 	gallery/GalleryStallWatch.h \
 	gallery/GallerySupport.h \
+	gallery/GateHarness.h \
 	SkinTokens.h \
 	SkinManager.h \
 	skins/ISkin.h \
@@ -716,6 +735,7 @@ HEADERS  += \
 	widgets/SkinComboBox.h \
 	widgets/cards/ChannelCardEditor.h \
 	widgets/cards/ChannelSelectionModel.h \
+	widgets/cards/ConvolutionFileInfo.h \
 	widgets/cards/ConvolutionCardEditor.h \
 	widgets/cards/SubwooferRoutingCardEditor.h \
 	widgets/subwooferrouting/SubwooferRoutingDefaults.h \

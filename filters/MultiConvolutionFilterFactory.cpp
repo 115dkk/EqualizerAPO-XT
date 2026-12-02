@@ -23,9 +23,9 @@
 #include "services/registry/RegistrySettings.h"
 #include "engine/FilterEngine.h"
 #include "MultiConvolutionCommand.h"
-#include "ConfigFileReference.h"
+#include "services/security/ConfigFileReference.h"
 #include "MultiConvolutionFilter.h"
-#include "IrCache.h"
+#include "ImpulseResponseConvolver.h"
 #include "filters/FilterFactoryRegistry.h"
 #include "MultiConvolutionFilterFactory.h"
 
@@ -46,21 +46,12 @@ LineOutcome MultiConvolutionFilterFactory::createFilter(const wstring& configPat
 		return LineOutcome::malformed(L"expected channel mappings followed by the path of an impulse response file");
 	}
 
-	ConfigFileReference::Target file = ConfigFileReference::target(configPath, cmd.path);
-	if (!file)
-		return LineOutcome::malformed(file.problem(L"impulse response file"));
-	const wstring sizeProblem = validateIrSize(file.path);
-	if (!sizeProblem.empty())
-		return LineOutcome::malformed(sizeProblem);
+	ImpulseResponseFilterSetup setup;
+	wstring problem;
+	if (!prepareImpulseResponseFilter(engine(), configPath, cmd.path, command, setup, problem))
+		return LineOutcome::malformed(problem);
 
-	bool ignoreTrailingSilence = true;
-	bool parallelConvolution = true;
-	if (engine() != nullptr)
-	{
-		engine()->watchRegistryKey(APP_REGPATH);
-		ignoreTrailingSilence = readIgnoreConvolutionSilence(engine()->registryAccess());
-		parallelConvolution = readParallelConvolution(engine()->registryAccess());
-	}
 	return LineOutcome::produced(singleFilter(makeFilter<MultiConvolutionFilter>(
-		cmd.mappings, std::move(file.path), ignoreTrailingSilence, parallelConvolution)));
+		cmd.mappings, std::move(setup.file), setup.ignoreTrailingSilence,
+		setup.parallelConvolution, std::move(setup.reportLoadFailure))));
 }

@@ -30,7 +30,7 @@ class MinimalReferenceCardView : public ReferenceCardView
 	Q_OBJECT
 
 public:
-	explicit MinimalReferenceCardView(const QString& kind, QWidget* parent = nullptr);
+	explicit MinimalReferenceCardView(ReferenceCardKind kind, QWidget* parent = nullptr);
 
 	void addLeadingWidget(QWidget* widget) override;
 	void placeBusStrip(QWidget* strip) override;
@@ -40,7 +40,7 @@ public:
 	// unit with its bus expression prints on two lines, with the status
 	// sentence whole on a line of its own. A card keeps its present
 	// arrangement.
-	void setInlineRow(bool inlineRow);
+	void setInlineRow(bool inlineRow) override;
 
 protected:
 	void placeActionButton(ActionRole role, QAbstractButton* button) override;
@@ -70,7 +70,7 @@ private:
 
 	// The reference kind, kept for the command words: placeActionButton runs
 	// before the first setState, so the state's kind is not there yet.
-	QString cardKind;
+	ReferenceCardKind cardKind;
 	QHBoxLayout* lineLayout = nullptr;
 	ElidedLabel* nameLabel = nullptr;
 	QLabel* missingToken = nullptr;

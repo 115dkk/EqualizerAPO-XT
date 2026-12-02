@@ -86,7 +86,7 @@ std::wstring writeConfig(const test::Harness& harness, const std::wstring& fileN
 EngineSetup testEngineSetup(unsigned sampleRate, unsigned inputChannels, unsigned outputChannels,
 	unsigned maxFrameCount, const std::wstring& configPath)
 {
-	EngineSetup setup;
+	EngineSetup setup{EngineHost::Test};
 	setup.sampleRate = (float)sampleRate;
 	setup.inputChannelCount = inputChannels;
 	setup.realChannelCount = inputChannels;

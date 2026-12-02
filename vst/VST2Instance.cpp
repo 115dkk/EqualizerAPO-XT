@@ -25,9 +25,8 @@
 #include "stdafx.h"
 #include <array>
 #include <atomic>
-#include <malloc.h>
 #include "../Version.h"
-#include "dsp/MxcsrGuard.h"
+#include "PluginCallGuard.h"
 #include "text/WideString.h"
 #include "platform/windows/TextEncoding.h"
 #include "services/logging/Logging.h"
@@ -36,7 +35,6 @@
 #include "VSTPluginInstance.h"
 #include "VSTChunkBase64.h"
 #include "VSTBoundedString.h"
-#include "platform/windows/StackGuarantee.h"
 
 using namespace std;
 using vstchunk::decodeBase64;
@@ -123,24 +121,12 @@ struct VST2EffectDeleter
 	{
 		if (effect != NULL)
 		{
-			const unsigned __int64 fpControlState = captureFpControlState();
-			ensurePluginCallStackGuarantee();
-			volatile bool stackOverflow = false;
-			__try
-			{
-				effect->control(effect, VST_EFFECT_OPCODE_DESTROY, 0, 0, NULL, 0.0f);
-				restoreFpControlState(fpControlState);
-			}
-			__except ((stackOverflow = GetExceptionCode() == EXCEPTION_STACK_OVERFLOW)
-				? EXCEPTION_EXECUTE_HANDLER : EXCEPTION_EXECUTE_HANDLER)
-			{
-				restoreFpControlState(fpControlState);
-				// A broken plugin must not take down the host while its RAII owner
-				// unwinds. The plugin's memory is no longer safely reclaimable here.
-			}
+			// A broken plugin must not take down the host while its RAII owner
+			// unwinds. The plugin's memory is no longer safely reclaimable here.
 			// A caught overflow consumes the thread's guard page; re-arm it after SEH unwinds.
-			if (stackOverflow)
-				_resetstkoflw();
+			pluginCallGuarded([&] {
+				effect->control(effect, VST_EFFECT_OPCODE_DESTROY, 0, 0, NULL, 0.0f);
+			});
 		}
 	}
 };
@@ -496,12 +482,8 @@ intptr_t callback(struct vst_effect_t* effect, int32_t opcode, int32_t index, in
 VST2Instance::LoadResult VST2Instance::load()
 {
 	LoadResult result = LoadResult::Loaded;
-	const unsigned __int64 fpControlState = captureFpControlState();
-	ensurePluginCallStackGuarantee();
-	volatile bool stackOverflow = false;
-
-	__try
-	{
+	// A caught overflow consumes the thread's guard page; re-arm it after SEH unwinds.
+	if (!pluginCallGuarded([&] {
 		vst_effect_t* candidate = library->VSTPluginMain(callback);
 		if (candidate == NULL)
 		{
@@ -519,17 +501,8 @@ VST2Instance::LoadResult VST2Instance::load()
 
 			usedChannelCount = max(numInputs(), numOutputs());
 		}
-		restoreFpControlState(fpControlState);
-	}
-	__except ((stackOverflow = GetExceptionCode() == EXCEPTION_STACK_OVERFLOW)
-				? EXCEPTION_EXECUTE_HANDLER : EXCEPTION_EXECUTE_HANDLER)
-	{
-		restoreFpControlState(fpControlState);
+	}))
 		result = LoadResult::Crashed;
-	}
-	// A caught overflow consumes the thread's guard page; re-arm it after SEH unwinds.
-	if (stackOverflow)
-		_resetstkoflw();
 
 	return result;
 }

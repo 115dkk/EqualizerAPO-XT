@@ -98,11 +98,26 @@ std::stringstream readHandle(HANDLE file, const std::wstring& path)
 std::stringstream ConfigurationFileReader::readWithRetry(
 	const std::wstring& path, HANDLE cancel, DWORD deadlineMilliseconds)
 {
-	return readWithRetry(path, cancel, deadlineMilliseconds, systemFileSharingRetryPolicy());
+	ReadResult result = readWithRetryResult(path, cancel, deadlineMilliseconds);
+	return std::move(result.stream);
 }
 
 std::stringstream ConfigurationFileReader::readWithRetry(const std::wstring& path, HANDLE cancel,
 	DWORD deadlineMilliseconds, const FileSharingRetryPolicy& retryPolicy)
+{
+	ReadResult result = readWithRetryResult(path, cancel, deadlineMilliseconds, retryPolicy);
+	return std::move(result.stream);
+}
+
+ConfigurationFileReader::ReadResult ConfigurationFileReader::readWithRetryResult(
+	const std::wstring& path, HANDLE cancel, DWORD deadlineMilliseconds)
+{
+	return readWithRetryResult(path, cancel, deadlineMilliseconds, systemFileSharingRetryPolicy());
+}
+
+ConfigurationFileReader::ReadResult ConfigurationFileReader::readWithRetryResult(
+	const std::wstring& path, HANDLE cancel, DWORD deadlineMilliseconds,
+	const FileSharingRetryPolicy& retryPolicy)
 {
 	DWORD error = ERROR_SUCCESS;
 	winutil::UniqueHandle file = openFileWithSharingRetry(
@@ -111,10 +126,15 @@ std::stringstream ConfigurationFileReader::readWithRetry(const std::wstring& pat
 	if (!file)
 	{
 		LogFStatic(L"Error while reading configuration file %s: %s", path.c_str(), win32::errorMessage(error).c_str());
-		return makeFailedStream();
+		ReadResult result;
+		result.stream = makeFailedStream();
+		result.openError = error;
+		return result;
 	}
 
-	return readHandle(file.get(), path);
+	ReadResult result;
+	result.stream = readHandle(file.get(), path);
+	return result;
 }
 
 bool ConfigurationFileReader::readBytes(const JudgedPath& path, std::string& bytes)

@@ -123,7 +123,7 @@ namespace
 		const std::function<double(long, uint64_t)>& source)
 	{
 		FilterEngine engine;
-		EngineSetup setup;
+		EngineSetup setup{EngineHost::Test};
 		setup.sampleRate = static_cast<float>(rate);
 		setup.inputChannelCount = static_cast<unsigned>(channelCount);
 		setup.realChannelCount = static_cast<unsigned>(channelCount);

@@ -193,7 +193,30 @@ void FilterEngine::initialize(const EngineSetup& setup)
 
 	if (shouldLoadConfig)
 	{
-		const bool loaded = loadConfig(customPath);
+		bool loaded = false;
+		for (;;)
+		{
+			const ConfigSwapChannel<FilterConfigurationPtr>::PublishPermitResult permit =
+				configChannel.acquirePublishPermitResult(50);
+			if (permit == ConfigSwapChannel<FilterConfigurationPtr>::PublishPermitResult::Acquired)
+			{
+				loaded = loadConfigWithPublishPermit(customPath);
+				break;
+			}
+			if (permit == ConfigSwapChannel<FilterConfigurationPtr>::PublishPermitResult::ShuttingDown)
+				break;
+
+			lock_guard<mutex> lock(loadMutex);
+			// No audio thread runs during initialize(): the APO calls it inside
+			// LockForProcess, VoicemeeterClient calls it between streams, and the
+			// ASIO hosts initialize an engine they have just created. The reset at
+			// the top of initialize() already relies on this (audit #566 TD-84).
+			// A loader that holds the permit but has not published keeps it because
+			// reset() returns only a published slot's permit (audit #467 TD-09).
+			// Taking loadMutex waits for that loader, then reset drops its published slot.
+			FilterConfigurationPtr seed = std::move(configChannel.current());
+			configChannel.reset(std::move(seed));
+		}
 
 		lock_guard<mutex> lock(loadMutex);
 		// Initial/re-initialization loads still travel through ConfigSwapChannel,

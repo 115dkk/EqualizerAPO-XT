@@ -21,6 +21,7 @@
 #endif
 
 #include "services/registry/RegistryPaths.h"
+#include "services/settings/EditorSettings.h"
 #include "Editor/helpers/GUIHelper.h"
 #include "Editor/import/ConfigDependencyScanner.h"
 #include "Editor/import/ImportDialog.h"
@@ -98,8 +99,8 @@ QString FileReferenceController::chooseVstLibrary(QWidget* parent, const QString
 {
 	const QDir pluginsDir(pluginsDirectory);
 
-	QSettings settings(EditorSettingsStore::path(EDITOR_REGPATH), QSettings::NativeFormat);
-	QString lastDir = settings.value("vst/lastDir", "").toString();
+	QSettings settings = EditorSettingsStore::openStore();
+	QString lastDir = settings.value(QLatin1String(EditorSettings::Keys::VstLastDir), "").toString();
 	if (lastDir == "")
 		lastDir = pluginsDir.absolutePath();
 
@@ -110,7 +111,8 @@ QString FileReferenceController::chooseVstLibrary(QWidget* parent, const QString
 	const QString selected = runExistingFileDialog(parent, title, fileInfo.absoluteFilePath(), nameFilter,
 		writtenPath.isEmpty() ? QString() : fileInfo.fileName(), /*selectVst3Bundles=*/ true, skinned);
 	if (!selected.isEmpty())
-		settings.setValue("vst/lastDir", QDir::toNativeSeparators(QFileInfo(selected).absolutePath()));
+		settings.setValue(QLatin1String(EditorSettings::Keys::VstLastDir),
+			QDir::toNativeSeparators(QFileInfo(selected).absolutePath()));
 	return selected;
 }
 

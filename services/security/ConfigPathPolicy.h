@@ -7,7 +7,7 @@
 #pragma once
 
 #include <string>
-#include "ConfigFileReference.h"
+#include "services/security/ConfigFileReference.h"
 
 // Whether the engine may open a file that a configuration line names.
 //

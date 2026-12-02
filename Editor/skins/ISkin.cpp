@@ -484,7 +484,7 @@ FilterPickerView* ISkin::createFilterPicker(QWidget* parent, const SkinTokens& t
 	return new DefaultFilterPickerView(parent);
 }
 
-ReferenceCardView* ISkin::createReferenceCardView(const QString& kind, QWidget* parent,
+ReferenceCardView* ISkin::createReferenceCardView(ReferenceCardKind kind, QWidget* parent,
 	const SkinTokens& tokens) const
 {
 	// Neutral default: the plain token-styled information hierarchy. kind is

@@ -128,6 +128,9 @@ struct InstallOperations
 
 InstallResult install(const CpuFeatures& features, bool silent, const InstallOperations& operations);
 
+// now is in 100 ns ticks since the Windows FILETIME epoch. Cleanup is best effort.
+void removeOldDownloads(const std::wstring& directory, unsigned long long now) noexcept;
+
 bool hasFlag(int argc, wchar_t** argv, const wchar_t* flag);
 const wchar_t* flagValue(int argc, wchar_t** argv, const wchar_t* flag);
 }

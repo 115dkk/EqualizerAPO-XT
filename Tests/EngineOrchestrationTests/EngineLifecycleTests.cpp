@@ -15,7 +15,9 @@
 #include <atomic>
 #include <chrono>
 #include <cmath>
+#include <cwchar>
 #include <fstream>
+#include <limits>
 #include <memory>
 #include <string>
 #include <thread>
@@ -27,7 +29,11 @@
 
 #include "engine/ConfigSwapChannel.h"
 #include "engine/ConfigWatcher.h"
+#include "platform/windows/FileSharingRetry.h"
 #include "platform/windows/Win32Event.h"
+#include "platform/windows/Win32Resource.h"
+#include "runtime/ipc/SendRing.h"
+#include "runtime/ipc/SendRingWin32.h"
 #include "runtime/memory/AlignedMemory.h"
 #include "services/registry/RegistryPaths.h"
 #include "Tests/FakeRegistry.h"
@@ -36,6 +42,25 @@
 
 namespace
 {
+class ImmediateRetryPolicy final : public FileSharingRetryPolicy
+{
+public:
+	ULONGLONG now() const override
+	{
+		return elapsedMilliseconds;
+	}
+
+	bool wait(HANDLE, DWORD milliseconds) const override
+	{
+		++waitCount;
+		elapsedMilliseconds += milliseconds;
+		return false;
+	}
+
+	mutable ULONGLONG elapsedMilliseconds = 0;
+	mutable unsigned waitCount = 0;
+};
+
 template<typename Predicate>
 bool waitForCondition(Predicate&& predicate, std::chrono::milliseconds timeout)
 {
@@ -209,7 +234,7 @@ TEST_CASE(EngineOrchestrationTests, testInitialLoadUsesPublicationChannel)
 
 	FilterEngine engine;
 	const std::wstring deviceName = L"EngineOrchestrationTests";
-	EngineSetup setup;
+	EngineSetup setup{EngineHost::Test};
 	setup.inputChannelCount = 2;
 	setup.realChannelCount = 2;
 	setup.outputChannelCount = 2;
@@ -297,14 +322,13 @@ TEST_CASE(EngineOrchestrationTests, testLoadConfigOwnsPublicationPermit)
 	harness.expect(loaded.load(), "the waiting configuration load publishes successfully");
 }
 
-// Audit #467 TD-09: re-initializing discards the unconsumed initial slot, but
-// the permit released for that slot may go to only one producer. The other
-// producer must remain blocked until the audio thread consumes the new slot.
-TEST_CASE(EngineOrchestrationTests, testLiveReinitializeKeepsOnePublishPermitOwner)
+// Audit #566 TD-84: initialize() runs while its host has stopped the audio
+// thread, so it must take over a slot another configuration loader published.
+TEST_CASE(EngineOrchestrationTests, testLiveReinitializeReturnsWithoutTheAudioThread)
 {
-	const std::wstring configA = writeConfig(harness, L"reinitialize-permit-a.txt", "Preamp: -3 dB\n");
-	const std::wstring configB = writeConfig(harness, L"reinitialize-permit-b.txt", "Preamp: -9 dB\n");
-	const std::wstring configC = writeConfig(harness, L"reinitialize-permit-c.txt", "Preamp: -12 dB\n");
+	const std::wstring configA = writeConfig(harness, L"reinitialize-no-audio-a.txt", "Preamp: -3 dB\n");
+	const std::wstring configB = writeConfig(harness, L"reinitialize-no-audio-b.txt", "Preamp: -20 dB\n");
+	const std::wstring configC = writeConfig(harness, L"reinitialize-no-audio-c.txt", "Preamp: -6.0206 dB\n");
 	FilterEngine engine;
 	initializeEngine(engine, 1600, 2, 16, configA);
 
@@ -313,15 +337,107 @@ TEST_CASE(EngineOrchestrationTests, testLiveReinitializeKeepsOnePublishPermitOwn
 	Win32Event reinitializeStarted(true, false);
 	Win32Event reinitializeCompleted(true, false);
 	std::atomic<bool> reloaded = false;
-	std::atomic<bool> reinitialized = false;
 
 	std::thread reload([&] {
 		reloadStarted.set();
 		reloaded.store(engine.loadConfig(configB));
 		reloadCompleted.set();
 	});
-	harness.require(WaitForSingleObject(reloadStarted.get(), 2000) == WAIT_OBJECT_0,
-		"the loader waiting behind the initial publication starts");
+	harness.require(WaitForSingleObject(reloadStarted.get(), 20000) == WAIT_OBJECT_0,
+		"the competing configuration loader starts");
+	harness.expect(WaitForSingleObject(reloadCompleted.get(), 20) == WAIT_TIMEOUT,
+		"the competing loader waits behind the unconsumed initial publication");
+
+	const EngineSetup setup = testEngineSetup(1600, 2, 2, 16, configC);
+	std::thread reinitialize([&] {
+		reinitializeStarted.set();
+		engine.initialize(setup);
+		reinitializeCompleted.set();
+	});
+	harness.require(WaitForSingleObject(reinitializeStarted.get(), 20000) == WAIT_OBJECT_0,
+		"the live engine re-initialization starts");
+
+	bool reinitializeFinished =
+		WaitForSingleObject(reinitializeCompleted.get(), 20000) == WAIT_OBJECT_0;
+	harness.expect(reinitializeFinished,
+		"live re-initialization returns without waiting for the audio thread");
+	if (!reinitializeFinished)
+	{
+		// A red run must release the blocked helper instead of hanging the suite.
+		processDcBlock(engine, 1.0f, 1.0f, 16);
+		reinitializeFinished =
+			WaitForSingleObject(reinitializeCompleted.get(), 20000) == WAIT_OBJECT_0;
+	}
+
+	reinitialize.join();
+
+	std::vector<float> output = processDcBlock(engine, 1.0f, 1.0f, 16);
+	bool reloadFinished =
+		WaitForSingleObject(reloadCompleted.get(), 20000) == WAIT_OBJECT_0;
+	if (!reloadFinished)
+	{
+		processDcBlock(engine, 1.0f, 1.0f, 16);
+		reloadFinished =
+			WaitForSingleObject(reloadCompleted.get(), 20000) == WAIT_OBJECT_0;
+	}
+	reload.join();
+
+	harness.expect(reinitializeFinished,
+		"the blocked re-initialization helper is released during test cleanup");
+	harness.expect(reloadFinished,
+		"the competing configuration loader finishes during test cleanup");
+	harness.expect(reloaded.load(), "the competing configuration loader publishes successfully");
+	harness.expectNear(output[0], 0.5f, 1e-3f,
+		"the configuration supplied to re-initialization is the one that runs");
+}
+
+// Audit #467 TD-09: re-initializing discards the unconsumed initial slot, and
+// the permit released for that slot may go to only one producer. A loader is
+// waiting for the permit when the engine is initialized again; whichever of the
+// two publishes first, one permit exists afterwards.
+// Since audit #566 TD-84 the re-initialization returns without the audio thread
+// (it takes over a slot the loader published), so this test processes a block
+// only after initialize() has returned. A host stops its audio thread for that
+// call, and a block processed meanwhile races the slot being dropped: the
+// earlier form of this test did that and ended in an access violation at times.
+TEST_CASE(EngineOrchestrationTests, testLiveReinitializeKeepsOnePublishPermitOwner)
+{
+	const std::wstring configA = writeConfig(harness, L"reinitialize-permit-a.txt", "Preamp: -3 dB\n");
+	const std::wstring configB = writeConfig(harness, L"reinitialize-permit-b.txt", "Preamp: -9 dB\n");
+	const std::wstring configC = writeConfig(harness, L"reinitialize-permit-c.txt", "Preamp: -12 dB\n");
+	const std::wstring configD = writeConfig(harness, L"reinitialize-permit-d.txt", "Preamp: -15 dB\n");
+	const std::wstring configE = writeConfig(harness, L"reinitialize-permit-e.txt", "Preamp: -18 dB\n");
+	FilterEngine engine;
+	initializeEngine(engine, 1600, 2, 16, configA);
+
+	// The waits below that expect something to happen are long: the suite shares
+	// a contended runner and also runs under AddressSanitizer. Each ends at once
+	// when the code is right.
+	constexpr DWORD kHappensMs = 20000;
+	// Each block consumes a published slot, which lets a waiting loader publish.
+	const auto processUntil = [&](HANDLE completed) {
+		for (int block = 0; block < 200; block++)
+		{
+			processDcBlock(engine, 1.0f, 1.0f, 16);
+			if (WaitForSingleObject(completed, 100) == WAIT_OBJECT_0)
+				return true;
+		}
+		return false;
+	};
+
+	Win32Event reloadStarted(true, false);
+	Win32Event reloadCompleted(true, false);
+	Win32Event reinitializeStarted(true, false);
+	Win32Event reinitializeCompleted(true, false);
+	std::atomic<bool> reloaded = false;
+
+	std::thread reload([&] {
+		reloadStarted.set();
+		reloaded.store(engine.loadConfig(configB));
+		reloadCompleted.set();
+	});
+	const bool reloadRan = WaitForSingleObject(reloadStarted.get(), kHappensMs) == WAIT_OBJECT_0;
+	harness.expect(reloadRan, "the loader waiting behind the initial publication starts");
 	harness.expect(WaitForSingleObject(reloadCompleted.get(), 20) == WAIT_TIMEOUT,
 		"the loader is waiting before re-initialization starts");
 
@@ -329,30 +445,46 @@ TEST_CASE(EngineOrchestrationTests, testLiveReinitializeKeepsOnePublishPermitOwn
 	std::thread reinitialize([&] {
 		reinitializeStarted.set();
 		engine.initialize(setup);
-		reinitialized.store(true);
 		reinitializeCompleted.set();
 	});
-	harness.require(WaitForSingleObject(reinitializeStarted.get(), 2000) == WAIT_OBJECT_0,
-		"the live engine re-initialization starts");
-
-	HANDLE completions[2] = {reloadCompleted.get(), reinitializeCompleted.get()};
-	const DWORD first = WaitForMultipleObjects(2, completions, FALSE, 2000);
-	harness.require(first == WAIT_OBJECT_0 || first == WAIT_OBJECT_0 + 1,
-		"one producer publishes after re-initialization discards the initial slot");
-	const DWORD otherIndex = first == WAIT_OBJECT_0 ? 1 : 0;
-	const bool otherStayedBlocked = WaitForSingleObject(completions[otherIndex], 50) == WAIT_TIMEOUT;
-	harness.expect(otherStayedBlocked,
-		"both configuration producers published before process consumed either slot");
-
-	processDcBlock(engine, 1.0f, 1.0f, 16);
-	const bool reloadFinished = WaitForSingleObject(reloadCompleted.get(), 2000) == WAIT_OBJECT_0;
-	const bool reinitializeFinished = WaitForSingleObject(reinitializeCompleted.get(), 2000) == WAIT_OBJECT_0;
-	harness.expect(reloadFinished && reinitializeFinished,
-		"consuming the published slot did not release the remaining producer");
-	reload.join();
+	const bool reinitializeRan = WaitForSingleObject(reinitializeStarted.get(), kHappensMs) == WAIT_OBJECT_0;
+	harness.expect(reinitializeRan, "the live engine re-initialization starts");
+	bool reinitializeFinished = WaitForSingleObject(reinitializeCompleted.get(), kHappensMs) == WAIT_OBJECT_0;
+	harness.expect(reinitializeFinished,
+		"the re-initialization returns while no block is processed");
+	// A red run releases the helper instead of hanging the suite.
+	if (!reinitializeFinished)
+		reinitializeFinished = processUntil(reinitializeCompleted.get());
 	reinitialize.join();
-	harness.expect(reloaded.load(), "the explicit loader eventually publishes successfully");
-	harness.expect(reinitialized.load(), "the live engine re-initialization eventually publishes successfully");
+
+	// The loader either published before the re-initialization took its slot
+	// over, or is still waiting behind the slot the re-initialization published.
+	const bool reloadFinished = processUntil(reloadCompleted.get());
+	harness.expect(reloadFinished, "the waiting loader publishes once blocks are processed again");
+	reload.join();
+	harness.expect(reloaded.load(), "the explicit loader publishes successfully");
+	// Whatever the loader published last is consumed, so the permit is back.
+	processDcBlock(engine, 1.0f, 1.0f, 16);
+
+	// One permit: a load publishes and keeps it, and the next loader waits until
+	// a block consumes that slot. With two permits the second would not wait.
+	harness.expect(engine.loadConfig(configD), "a loader publishes after the race");
+	Win32Event secondStarted(true, false);
+	Win32Event secondCompleted(true, false);
+	std::atomic<bool> secondLoaded = false;
+	std::thread second([&] {
+		secondStarted.set();
+		secondLoaded.store(engine.loadConfig(configE));
+		secondCompleted.set();
+	});
+	const bool secondRan = WaitForSingleObject(secondStarted.get(), kHappensMs) == WAIT_OBJECT_0;
+	harness.expect(secondRan, "the second loader starts");
+	harness.expect(WaitForSingleObject(secondCompleted.get(), 100) == WAIT_TIMEOUT,
+		"a second loader waits while the first one's slot is unconsumed");
+	const bool secondFinished = processUntil(secondCompleted.get());
+	harness.expect(secondFinished, "consuming the slot releases the waiting loader");
+	second.join();
+	harness.expect(secondLoaded.load(), "the second loader publishes successfully");
 }
 
 // Windows may give a render APO fewer input channels than the endpoint output
@@ -366,7 +498,7 @@ TEST_CASE(EngineOrchestrationTests, testEmptyConfigurationExpandsRenderChannels)
 
 	FilterEngine engine;
 	const std::wstring deviceName = L"EngineOrchestrationTests";
-	EngineSetup setup;
+	EngineSetup setup{EngineHost::Test};
 	setup.inputChannelCount = 2;
 	setup.realChannelCount = 2;
 	setup.outputChannelCount = 8;
@@ -419,7 +551,7 @@ TEST_CASE(EngineOrchestrationTests, testSeedConfigurationSupportsAsymmetricChann
 	auto processShape = [&](bool capture, unsigned realChannels,
 		unsigned outputChannels, const char* label) {
 		FilterEngine engine;
-		EngineSetup setup;
+		EngineSetup setup{EngineHost::Test};
 		setup.inputChannelCount = realChannels;
 		setup.realChannelCount = realChannels;
 		setup.outputChannelCount = outputChannels;
@@ -607,6 +739,92 @@ TEST_CASE(EngineOrchestrationTests, testFailedConfigLoadKeepsActiveConfiguration
 	std::vector<float> after = processDcBlock(engine, 1.0f, 1.0f, 480);
 	harness.expectNear(after[0], 0.5f, 1e-3f,
 		"failed reload replaced or damaged the active configuration");
+}
+
+TEST_CASE(EngineOrchestrationTests, testLockedRootConfigurationKeepsTheRunningConfiguration)
+{
+	const std::wstring good = writeConfig(harness, L"root-open-good.txt", "Preamp: -6.0206 dB\n");
+	const std::wstring locked = writeConfig(harness, L"root-open-locked.txt", "Preamp: -20 dB\n");
+	ImmediateRetryPolicy retryPolicy;
+	FilterEngine engine;
+	initializeEngine(engine, 48000, 2, 480, good);
+	processDcBlock(engine, 0.0f, 0.0f, 480);
+
+	winutil::UniqueHandle lock(CreateFileW(locked.c_str(), GENERIC_READ, 0, nullptr,
+		OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr));
+	harness.require(static_cast<bool>(lock), "the root configuration is held without sharing");
+	engine.setConfigReadRetryPolicyForTesting(100, &retryPolicy);
+
+	harness.expectFalse(engine.loadConfig(locked),
+		"a root configuration blocked by sharing reports that the load failed");
+	harness.expectEqual(retryPolicy.elapsedMilliseconds, ULONGLONG(100),
+		"the locked-root test reaches the injected retry deadline without sleeping");
+	const std::vector<float> after = processDcBlock(engine, 1.0f, 1.0f, 480);
+	harness.expectNear(after[(size_t)478 * 2], 0.5f, 1e-3f,
+		"a root configuration blocked by sharing leaves the running configuration active");
+}
+
+TEST_CASE(EngineOrchestrationTests, testMissingRootConfigurationPublishesAnEmptyConfiguration)
+{
+	const std::wstring good = writeConfig(harness, L"root-missing-good.txt", "Preamp: -6.0206 dB\n");
+	const std::wstring missing = testDirectory() + L"\\root-does-not-exist.txt";
+	DeleteFileW(missing.c_str());
+	ImmediateRetryPolicy retryPolicy;
+	FilterEngine engine;
+	initializeEngine(engine, 48000, 2, 480, good);
+	processDcBlock(engine, 0.0f, 0.0f, 480);
+	engine.setConfigReadRetryPolicyForTesting(100, &retryPolicy);
+
+	harness.expect(engine.loadConfig(missing),
+		"a missing root configuration still loads as an empty configuration");
+	const std::vector<float> after = processDcBlock(engine, 1.0f, 1.0f, 480);
+	harness.expectNear(after[(size_t)478 * 2], 1.0f, 1e-3f,
+		"a missing root configuration passes the signal through unprocessed");
+}
+
+TEST_CASE(EngineOrchestrationTests, testSendReceiverAttachFailureDoesNotFailConfigurationLoad)
+{
+	using namespace eapo::ipc::send;
+	const std::wstring receiverGuid = L"{22222222-2222-2222-2222-222222222222}";
+	const std::wstring sendPrefix = L"Local\\EAPOTest." + std::to_wstring(GetCurrentProcessId())
+		+ L".attach-failure.Send.";
+	const std::wstring configPath = writeConfig(harness, L"send-attach-failure.txt", "# empty\n");
+	FilterEngine engine;
+	EngineSetup setup = testEngineSetup(48000, 2, 2, 480, configPath);
+	setup.host = EngineHost::Apo;
+	setup.deviceGuid = receiverGuid;
+	setup.sendNamePrefix = sendPrefix;
+	setup.resampleReceived = true;
+	engine.initialize(setup);
+	processDcBlock(engine, 0.0f, 0.0f, 480);
+
+	SendRingWin32 ring(mappingName(sendPrefix, receiverGuid), eventName(sendPrefix, receiverGuid));
+	auto* header = static_cast<Header*>(ring.region());
+	harness.require(header != nullptr, "the receiver attach-failure ring is mapped");
+	LARGE_INTEGER frequency = {};
+	harness.require(QueryPerformanceFrequency(&frequency) != FALSE,
+		"the receiver attach-failure ring has a QPC frequency");
+	header->magic = static_cast<LONG>(magic);
+	header->version = static_cast<LONG>(layoutVersion);
+	header->generation = 1;
+	header->senderId = 1;
+	header->sampleRate = (std::numeric_limits<double>::denorm_min)();
+	header->channelCount = 1;
+	header->capacity = static_cast<LONG>(capacityFrames);
+	header->delayFrames = 960;
+	header->senderMaxFrameCount = 480;
+	header->mixMode = static_cast<LONG>(MixMode::Mix);
+	header->qpcFrequency = frequency.QuadPart;
+	std::wmemcpy(header->targetNames[0], L"L", 2);
+	header->state = static_cast<LONG>(State::Ready);
+
+	harness.expect(engine.loadConfig(configPath),
+		"a Send receiver attachment failure does not fail the configuration load");
+	const std::vector<float> after = processDcBlock(engine, 1.0f, 2.0f, 480);
+	harness.expectNear(after[(size_t)478 * 2], 1.0f, 1e-6f,
+		"a failed Send receiver attachment leaves the left input unchanged");
+	harness.expectNear(after[(size_t)478 * 2 + 1], 2.0f, 1e-6f,
+		"a failed Send receiver attachment leaves the right input unchanged");
 }
 
 // Audit #467 TD-27: exercise the production watcher mode while process() runs.

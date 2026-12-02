@@ -41,8 +41,9 @@ set(EAPO_ENGINE_SOURCES
     ${EAPO_ROOT}/filters/NewChannelFilterFactory.cpp
     ${EAPO_ROOT}/filters/ConvolutionCommand.cpp
     ${EAPO_ROOT}/filters/ConvolutionFilter.cpp
-    ${EAPO_ROOT}/filters/ConfigFileReferencePosix.cpp
-    ${EAPO_ROOT}/filters/ConfigPathPolicyPosix.cpp
+    ${EAPO_ROOT}/filters/ImpulseResponseConvolver.cpp
+    ${EAPO_ROOT}/services/security/ConfigFileReferencePosix.cpp
+    ${EAPO_ROOT}/services/security/ConfigPathPolicyPosix.cpp
     ${EAPO_ROOT}/filters/ConvolutionFilterFactory.cpp
     ${EAPO_ROOT}/filters/IrCache.cpp
     ${EAPO_ROOT}/filters/MultiConvolutionCommand.cpp

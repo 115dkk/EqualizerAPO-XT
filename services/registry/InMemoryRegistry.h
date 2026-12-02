@@ -17,6 +17,7 @@ class InMemoryRegistry final : public IRegistry
 public:
 	std::wstring readValue(const std::wstring& key, const std::wstring& name) const override;
 	unsigned long readDWORDValue(const std::wstring& key, const std::wstring& name) const override;
+	std::uint64_t readQWORDValue(const std::wstring& key, const std::wstring& name) const override;
 	std::vector<std::wstring> readMultiValue(const std::wstring& key, const std::wstring& name) const override;
 	std::vector<unsigned char> readBinaryValue(const std::wstring& key, const std::wstring& name) const override;
 	std::vector<std::wstring> enumSubKeys(const std::wstring& key) const override;
@@ -26,6 +27,7 @@ public:
 	bool keyEmpty(const std::wstring& key) const override;
 	void writeValue(const std::wstring& key, const std::wstring& name, const std::wstring& value) override;
 	void writeDWORDValue(const std::wstring& key, const std::wstring& name, unsigned long value) override;
+	void writeQWORDValue(const std::wstring& key, const std::wstring& name, std::uint64_t value) override;
 	void writeMultiValue(const std::wstring& key, const std::wstring& name,
 		const std::vector<std::wstring>& values) override;
 	void deleteValue(const std::wstring& key, const std::wstring& name) override;
@@ -37,7 +39,12 @@ public:
 		const std::wstring& path) override;
 
 private:
-	using Value = std::variant<std::wstring, unsigned long, std::vector<std::wstring>, std::vector<unsigned char>>;
+	struct Qword
+	{
+		std::uint64_t value = 0;
+	};
+	using Value = std::variant<std::wstring, unsigned long, Qword,
+		std::vector<std::wstring>, std::vector<unsigned char>>;
 	using Values = std::map<std::wstring, Value>;
 	const Values& requireKey(const std::wstring& key) const;
 	Values& requireKey(const std::wstring& key);

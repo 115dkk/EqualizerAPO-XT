@@ -33,6 +33,14 @@ using std::wstring;
 
 #define IS_DENORMAL(d) (abs(d) < DBL_MIN)
 
+namespace
+{
+	// Legal line gains stop at 1e10. This leaves twenty orders of magnitude for
+	// filter overshoot while staying more than eight orders below FLT_MAX, so a
+	// recursive state cannot overflow float output (audit #566 TD-11).
+	constexpr double kMaximumIirStateMagnitude = 1.0e30;
+}
+
 IIRFilter::IIRFilter(const vector<double>& coefficients)
 {
 	if (coefficients.size() < 4 || coefficients.size() % 2 != 0)
@@ -124,17 +132,20 @@ void IIRFilter::process(double** output, double** input, unsigned frameCount)
 		}
 	}
 
-	bool finiteState = true;
+	bool safeState = true;
 	for (size_t i = 0; i < x.size(); i++)
 	{
-		if (!std::isfinite(x[i]) || !std::isfinite(y[i]))
-			finiteState = false;
+		if (!std::isfinite(x[i]) || !std::isfinite(y[i])
+			|| abs(x[i]) > kMaximumIirStateMagnitude || abs(y[i]) > kMaximumIirStateMagnitude)
+		{
+			safeState = false;
+		}
 		if (IS_DENORMAL(x[i]))
 			x[i] = 0.0;
 		if (IS_DENORMAL(y[i]))
 			y[i] = 0.0;
 	}
-	if (!finiteState)
+	if (!safeState)
 	{
 		// Check once after the block rather than adding a branch to every sample.
 		// A non-finite recursive state would poison every later block, so discard

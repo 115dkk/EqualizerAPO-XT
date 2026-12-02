@@ -11,6 +11,10 @@
 */
 
 #include <string>
+#include <fstream>
+#include "Tests/TestDirectory.h"
+#include "platform/windows/Win32Resource.h"
+#include "runtime/lifetime/ScopeExit.h"
 
 #include "Installer/AutoInstallerLogic.h"
 
@@ -369,4 +373,74 @@ TEST_CASE(EditorLogicTests, testAutoInstallerFlagScan)
 		"flag value returns the following argument");
 	expectTrue(flagValue(4, argv, L"C:\\out.txt") == nullptr,
 		"a trailing token has no value slot");
+}
+
+TEST_CASE(EditorLogicTests, testInstallerRemovesOnlyItsOldDownloadDirectories)
+{
+	test::TestDirectory temp(L"InstallerCleanup");
+	const auto cleanup = lifetime::ScopeExit([&]() { temp.removeAll(); });
+	FILETIME clock{};
+	GetSystemTimeAsFileTime(&clock);
+	const unsigned long long now = (static_cast<unsigned long long>(clock.dwHighDateTime) << 32) | clock.dwLowDateTime;
+	constexpr unsigned long long day = 24ull * 60 * 60 * 10000000;
+	const auto setTime = [&](const std::wstring& path, unsigned long long ticks) {
+		winutil::UniqueHandle directory(CreateFileW(path.c_str(), FILE_WRITE_ATTRIBUTES, FILE_SHARE_READ,
+			nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
+		FILETIME time{static_cast<DWORD>(ticks), static_cast<DWORD>(ticks >> 32)};
+		requireTrue(directory && SetFileTime(directory.get(), nullptr, nullptr, &time), "set fixture directory age");
+	};
+	const auto folder = [&](wchar_t digit) {
+		return temp.subdirectory(L"EqualizerAPO-XT-" + std::wstring(32, digit));
+	};
+	const auto setup = [&](const std::wstring& path) {
+		const std::wstring file = path + L"\\" + assetName(L"x64-avx2");
+		temp.track(file);
+		std::ofstream stream(file, std::ios::binary);
+		stream << "fixture setup";
+		requireTrue(stream.good(), "create fixture setup file");
+		return file;
+	};
+	const auto exists = [](const std::wstring& path) { return GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES; };
+	const std::wstring old = folder(L'0');
+	setup(old);
+	setTime(old, now - day - 1);
+	const std::wstring fresh = folder(L'1');
+	const auto freshSetup = setup(fresh);
+	setTime(fresh, now);
+	const std::wstring unknown = folder(L'2');
+	const auto unknownSetup = setup(unknown);
+	const std::wstring extra = unknown + L"/keep.txt";
+	temp.track(extra);
+	{ std::ofstream file(extra); file << "keep"; }
+	setTime(unknown, now - 2 * day);
+	const std::wstring shortName = temp.subdirectory(L"EqualizerAPO-XT-" + std::wstring(31, L'a'));
+	const auto shortSetup = setup(shortName);
+	setTime(shortName, now - 2 * day);
+	const std::wstring upperName = folder(L'A');
+	const auto upperSetup = setup(upperName);
+	setTime(upperName, now - 2 * day);
+	const std::wstring nested = folder(L'3');
+	const auto nestedSetup = setup(nested);
+	const std::wstring child = nested + L"/child";
+	requireTrue(CreateDirectoryW(child.c_str(), nullptr), "create nested directory");
+	temp.trackDirectory(child);
+	setTime(nested, now - 2 * day);
+	const std::wstring regular = temp.trackFile(L"EqualizerAPO-XT-" + std::wstring(32, L'4'));
+	{ std::ofstream file(regular); file << "not a folder"; }
+	const std::wstring boundary = folder(L'5');
+	const auto boundarySetup = setup(boundary);
+	setTime(boundary, now - day);
+	const std::wstring future = folder(L'6');
+	const auto futureSetup = setup(future);
+	setTime(future, now + day);
+
+	removeOldDownloads(temp.path(), now);
+	expectFalse(exists(old), "old matching directory with only the setup is removed");
+	expectTrue(exists(freshSetup), "fresh download stays untouched");
+	expectTrue(exists(unknownSetup) && exists(extra), "unknown file preserves the whole folder");
+	expectTrue(exists(shortSetup) && exists(upperSetup), "31 digits and uppercase names stay untouched");
+	expectTrue(exists(nestedSetup) && exists(child), "subdirectory preserves the whole folder");
+	expectTrue(exists(regular), "matching regular file stays untouched");
+	expectTrue(exists(boundarySetup), "exactly 24 hours is not old enough");
+	expectTrue(exists(futureSetup), "future timestamp never underflows into an old download");
 }

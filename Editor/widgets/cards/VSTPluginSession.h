@@ -196,7 +196,6 @@ private:
 	bool readAndStoreState(bool automated, bool forceRawState = false, bool announce = true);
 	void captureSemanticBaseline();
 	bool embedPlugin(QWidget* host);
-	void acquirePanelProcessing();
 	void releasePanelProcessing();
 	void markPanelOpen();
 	void clearPanelMarker();

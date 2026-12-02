@@ -272,7 +272,7 @@ void MainWindow::nativeTitleBarToggled(bool checked)
 	// follows the language flow: persist the choice and offer a restart.
 	if (QMessageBox::question(this, tr("Restart required"), tr("Configuration Editor will be restarted to apply the changed settings. Proceed?")) == QMessageBox::Yes)
 	{
-		QSettings settings(EditorSettingsStore::path(EDITOR_REGPATH), QSettings::NativeFormat);
+		QSettings settings = EditorSettingsStore::openStore();
 		settings.setValue(QLatin1String(EditorSettings::Keys::NativeTitleBar), checked);
 		restart = true;
 		close();
@@ -299,7 +299,7 @@ void MainWindow::languageSelected(bool selected)
 
 	if (QMessageBox::question(this, tr("Restart required"), tr("Configuration Editor will be restarted to apply the changed settings. Proceed?")) == QMessageBox::Yes)
 	{
-		QSettings settings(EditorSettingsStore::path(EDITOR_REGPATH), QSettings::NativeFormat);
+		QSettings settings = EditorSettingsStore::openStore();
 		if (language == QLocale::AnyLanguage)
 		{
 			settings.remove(QLatin1String(EditorSettings::Keys::Language));
@@ -326,7 +326,7 @@ void MainWindow::on_actionResetAllGlobalPreferences_triggered()
 {
 	if (QMessageBox::question(this, tr("Restart required"), tr("Configuration Editor will be restarted to apply the changed settings. Proceed?")) == QMessageBox::Yes)
 	{
-		QSettings settings(EditorSettingsStore::path(EDITOR_REGPATH), QSettings::NativeFormat);
+		QSettings settings = EditorSettingsStore::openStore();
 		for (const QString& key : settings.childGroups())
 		{
 			if (key != "file-specific")

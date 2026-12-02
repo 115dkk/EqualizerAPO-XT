@@ -4,7 +4,7 @@
 	SPDX-License-Identifier: GPL-2.0-or-later
 */
 
-#include "filters/ConfigFileReference.h"
+#include "ConfigFileReference.h"
 
 #include <cerrno>
 #include <cstdlib>
@@ -13,7 +13,7 @@
 #include <filesystem>
 #include <sys/stat.h>
 
-#include "filters/ConfigPathPolicy.h"
+#include "ConfigPathPolicy.h"
 #include "runtime/errors/WideError.h"
 #include "text/WideString.h"
 

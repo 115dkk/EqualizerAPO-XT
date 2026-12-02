@@ -31,6 +31,7 @@
 #include "Editor/SkinManager.h"
 #include "Editor/analysis/AnalysisMetric.h"
 #include "Editor/analysis/AnalysisResponse.h"
+#include "Editor/gallery/GateHarness.h"
 #include "Editor/skins/SkinThemeData.h"
 #include "Editor/widgets/EqGraphView.h"
 
@@ -177,14 +178,6 @@ Difference compare(const QImage& a, const QImage& b)
 	return difference;
 }
 
-void settle(int milliseconds)
-{
-	QElapsedTimer clock;
-	clock.start();
-	while (clock.elapsed() < milliseconds)
-		QApplication::processEvents(QEventLoop::AllEvents, 20);
-}
-
 QString placeName(double place)
 {
 	return QString::number(qRound(place * 1000.0)).rightJustified(4, QLatin1Char('0'));
@@ -278,7 +271,7 @@ int judgeMoves(const QString& label)
 		// Painted like a shown window, without a window on the desktop.
 		stage.ground.setAttribute(Qt::WA_DontShowOnScreen);
 		stage.ground.show();
-		settle(60);
+		SkinGalleryDetail::settleFor(60);
 
 		const auto moveTo = [&graph](double place) {
 			const QPointF local(18.0 + (graph.width() - 36.0) * place, graph.height() * 0.5);
@@ -298,7 +291,7 @@ int judgeMoves(const QString& label)
 		moveTo(0.02);
 		while (!graph.prepareRestingLayer() && fade.elapsed() < 5000)
 		{
-			settle(50);
+			SkinGalleryDetail::settleFor(50);
 			moveTo(0.02);
 		}
 
@@ -331,6 +324,7 @@ int judgeMoves(const QString& label)
 
 int SkinGallery::runAnalysisPointerTest(const QStringList& arguments)
 {
+	SkinGalleryDetail::GateVerdict verdict("Analysis pointer test");
 	QDir outDir;
 	bool saveProof = false;
 	const int flagIndex = arguments.indexOf(QStringLiteral("--analysis-pointer-test"));
@@ -341,17 +335,16 @@ int SkinGallery::runAnalysisPointerTest(const QStringList& arguments)
 		saveProof = outDir.mkpath(QStringLiteral("."));
 		if (!saveProof)
 		{
-			fprintf(stderr, "Analysis pointer test: cannot create %s\n", qPrintable(outDir.absolutePath()));
-			return 2;
+			verdict.fail(QStringLiteral("cannot create %1").arg(outDir.absolutePath()));
+			return verdict.finish();
 		}
 	}
 
 	fprintf(stderr, "Analysis pointer test: platform=%s scale=%.2f\n",
 		qPrintable(QGuiApplication::platformName()), qApp->devicePixelRatio());
-	int failures = 0;
 	const auto judgeSkin = [&](const QString& label) {
-		failures += judgePicture(label, outDir, saveProof);
-		failures += judgeMoves(label);
+		verdict.add(judgePicture(label, outDir, saveProof));
+		verdict.add(judgeMoves(label));
 	};
 	for (const QString& skinId : SkinThemeData::ids())
 	{
@@ -364,6 +357,5 @@ int SkinGallery::runAnalysisPointerTest(const QStringList& arguments)
 	SkinManager::instance()->applyHeritage();
 	judgeSkin(QStringLiteral("heritage"));
 
-	fprintf(stderr, "Analysis pointer test: %d failures\n", failures);
-	return failures == 0 ? 0 : 1;
+	return verdict.finish();
 }

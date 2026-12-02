@@ -33,6 +33,10 @@
 #include "runtime/memory/AlignedMemory.h"
 #include "runtime/concurrency/ParallelExecutor.h"
 #include "audio/io/SndfileRAII.h"
+#include "text/WideString.h"
+#ifdef _WIN32
+#include "platform/windows/TextEncoding.h"
+#endif
 #include "ConvolverArray.h"
 #include "IrCache.h"
 
@@ -45,7 +49,7 @@ namespace
 	// bound. Cap the decoded working set at the audit's fallback of 2^28 samples
 	// before IrCache makes its interleaved and channel-major copies.
 	constexpr uint64_t kMaxIrSamples = uint64_t{1} << 28;
-	constexpr size_t kParallelDeinterleaveMinimumSamples = 1u << 18;
+	constexpr size_t kIrReadChunkSamples = 1u << 18;
 
 	// Cache of decoded impulse-response PCM, keyed by path + mtime + sample rate
 	// + trailing-silence setting.
@@ -152,6 +156,15 @@ namespace
 		return L"The impulse response file \"" + filename + L"\" declares "
 			+ std::to_wstring(declaredAudioBytes) + L" audio bytes but contains only "
 			+ std::to_wstring(availableAudioBytes) + L" bytes after its data header";
+	}
+
+	std::shared_ptr<const IrCacheEntry> rejectIr(
+		const std::wstring& reason, std::wstring* failureReason)
+	{
+		LogFStatic(L"%s", reason.c_str());
+		if (failureReason != nullptr)
+			*failureReason = reason;
+		return nullptr;
 	}
 
 	// RIFF/WAVE exposes its declared data bytes and block alignment directly.
@@ -272,8 +285,11 @@ std::wstring validateIrSize(const JudgedPath& judged)
 }
 
 std::shared_ptr<const IrCacheEntry> loadIrCached(
-	const JudgedPath& judged, double sampleRate, bool ignoreTrailingSilence)
+	const JudgedPath& judged, double sampleRate, bool ignoreTrailingSilence,
+	std::wstring* failureReason)
 {
+	if (failureReason != nullptr)
+		failureReason->clear();
 	const std::wstring& filename = judged.path();
 	platform::FileHandle file = judged.leaf();
 #ifdef _WIN32
@@ -301,15 +317,20 @@ std::shared_ptr<const IrCacheEntry> loadIrCached(
 	SNDFILE* opened = sf_open_virtual(&io, SFM_READ, &info, platform::fileHandleUserData(file));
 	if (opened == nullptr)
 	{
-		LogFStatic(L"Error while reading impulse response file %s: %S", filename.c_str(), sf_strerror(opened));
-		return nullptr;
+#ifdef _WIN32
+		const std::wstring reason = wintext::toWideString(sf_strerror(opened), CP_ACP);
+#else
+		const std::wstring reason = text::fromUtf8(sf_strerror(opened));
+#endif
+		return rejectIr(L"Error while reading impulse response file " + filename + L": "
+			+ reason, failureReason);
 	}
 	sndfile::Handle in(opened);
 	if (abs(sampleRate - info.samplerate) > 1.0)
 	{
-		LogFStatic(L"Impulse response file %s has sample rate %d Hz, which does not match device sample rate %f Hz",
-			filename.c_str(), info.samplerate, sampleRate);
-		return nullptr;
+		return rejectIr(L"Impulse response file " + filename + L" has sample rate "
+			+ std::to_wstring(info.samplerate) + L" Hz, which does not match device sample rate "
+			+ std::to_wstring(sampleRate) + L" Hz", failureReason);
 	}
 
 	// Reject impulse responses with no usable audio before they reach the
@@ -320,60 +341,68 @@ std::shared_ptr<const IrCacheEntry> loadIrCached(
 	if (info.frames <= 0 || info.channels <= 0 || info.frames > INT_MAX
 		|| static_cast<unsigned>(info.channels) > kMaxIrChannels)
 	{
-		LogFStatic(L"Impulse response has no usable audio (frames=%lld, channels=%d); ignoring %s",
-			static_cast<long long>(info.frames), info.channels, filename.c_str());
-		return nullptr;
+		return rejectIr(L"Impulse response has no usable audio (frames="
+			+ std::to_wstring(static_cast<long long>(info.frames)) + L", channels="
+			+ std::to_wstring(info.channels) + L"); ignoring " + filename, failureReason);
 	}
 
 	const unsigned channels = static_cast<unsigned>(info.channels);
 	const unsigned frames = static_cast<unsigned>(info.frames);
 	if (static_cast<size_t>(frames) > (std::numeric_limits<size_t>::max)() / channels)
 	{
-		LogFStatic(L"Impulse response dimensions are too large (frames=%u, channels=%u); ignoring %s",
-			frames, channels, filename.c_str());
-		return nullptr;
+		return rejectIr(L"Impulse response dimensions are too large (frames="
+			+ std::to_wstring(frames) + L", channels=" + std::to_wstring(channels)
+			+ L"); ignoring " + filename, failureReason);
 	}
 	const uint64_t totalSamples = static_cast<uint64_t>(frames) * channels;
 	if (totalSamples > kMaxIrSamples)
 	{
 		const sf_count_t signedBytes = platform::fileSize(file);
 		const uint64_t fileBytes = signedBytes > 0 ? static_cast<uint64_t>(signedBytes) : 0;
-		LogFStatic(L"%s", sampleLimitProblem(filename, totalSamples, fileBytes).c_str());
-		return nullptr;
+		return rejectIr(sampleLimitProblem(filename, totalSamples, fileBytes), failureReason);
 	}
-	std::vector<double> interleaved(static_cast<size_t>(totalSamples));
-	sf_count_t numRead = 0;
-	while (numRead < info.frames)
-	{
-		sf_count_t got = sf_readf_double(in.get(), interleaved.data() + numRead * channels, info.frames - numRead);
-		if (got <= 0)
-			break;
-		numRead += got;
-	}
-	if (numRead != info.frames)
-	{
-		LogFStatic(L"Impulse response ended early (expected %lld frames, read %lld); ignoring %s",
-			static_cast<long long>(info.frames), static_cast<long long>(numRead), filename.c_str());
-		return nullptr;
-	}
-
 	auto entry = std::make_shared<IrCacheEntry>();
 	entry->channels = channels;
 	entry->frames = frames;
 	entry->buffers.resize(channels);
-	auto deinterleaveChannel = [&](size_t index) {
-		const unsigned c = static_cast<unsigned>(index);
+	for (size_t c = 0; c < entry->buffers.size(); ++c)
 		entry->buffers[c].resize(frames);
-		double* dst = entry->buffers[c].data();
-		const double* src = interleaved.data() + c;
-		for (unsigned i = 0; i < frames; ++i)
-			dst[i] = src[i * channels];
-	};
-	if (channels > 1 && interleaved.size() >= kParallelDeinterleaveMinimumSamples)
-		ParallelExecutor::forEach(channels, deinterleaveChannel);
-	else
-		for (unsigned c = 0; c < channels; ++c)
-			deinterleaveChannel(c);
+
+	std::vector<double> interleaved(kIrReadChunkSamples);
+	const size_t chunkFrameCapacity = interleaved.size() / channels;
+	sf_count_t numRead = 0;
+	while (numRead < info.frames)
+	{
+		const sf_count_t requested = (std::min)(info.frames - numRead,
+			static_cast<sf_count_t>(chunkFrameCapacity));
+		const sf_count_t got = sf_readf_double(in.get(), interleaved.data(), requested);
+		if (got <= 0)
+			break;
+
+		const size_t firstFrame = static_cast<size_t>(numRead);
+		const size_t gotFrames = static_cast<size_t>(got);
+		auto deinterleaveChannel = [&](size_t index) {
+			const unsigned c = static_cast<unsigned>(index);
+			double* dst = entry->buffers[c].data() + firstFrame;
+			const double* src = interleaved.data() + c;
+			for (size_t i = 0; i < gotFrames; ++i)
+				dst[i] = src[i * channels];
+		};
+		if (channels > 1 && gotFrames * channels >= kIrReadChunkSamples)
+			ParallelExecutor::forEach(channels, deinterleaveChannel);
+		else
+			for (unsigned c = 0; c < channels; ++c)
+				deinterleaveChannel(c);
+
+		numRead += got;
+	}
+	if (numRead != info.frames)
+	{
+		return rejectIr(L"Impulse response ended early (expected "
+			+ std::to_wstring(static_cast<long long>(info.frames)) + L" frames, read "
+			+ std::to_wstring(static_cast<long long>(numRead)) + L"); ignoring "
+			+ filename, failureReason);
+	}
 
 	if (ignoreTrailingSilence)
 	{

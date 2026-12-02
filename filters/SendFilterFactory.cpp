@@ -101,8 +101,28 @@ FilterVector SendFilterFactory::startOfConfiguration()
 
 	if (engine_ != nullptr && receiverInstalled_)
 	{
+		// Shared ring metadata and attachment allocation can still throw after
+		// configure succeeds. Receiving stays optional, so an attach failure must
+		// not reject the configuration (audit #566 TD-99).
+		try
+		{
+			receiver_.tryAttach();
+		}
+		catch (const std::exception& e)
+		{
+			engine_->setInputTap(nullptr);
+			receiverInstalled_ = false;
+			receiver_.reset();
+#ifdef _WIN32
+			LogF(L"Receiving Send audio is unavailable: %s",
+				wintext::toWideString(e.what(), CP_UTF8).c_str());
+#else
+			LogF(L"Receiving Send audio is unavailable: %s",
+				text::fromUtf8(e.what()).c_str());
+#endif
+			return {};
+		}
 		engine_->watchEvent(receiver_.readyEventName());
-		receiver_.tryAttach();
 		reportReceiverNews(receiver_.takeNews());
 	}
 	return {};

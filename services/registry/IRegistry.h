@@ -19,6 +19,7 @@
 
 #pragma once
 
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -98,6 +99,8 @@ public:
 	virtual std::wstring readValue(const std::wstring& key, const std::wstring& valuename) const = 0;
 	// Throws if the key is missing or the value is not REG_DWORD.
 	virtual unsigned long readDWORDValue(const std::wstring& key, const std::wstring& valuename) const = 0;
+	// UTC FILETIME publication stamps use REG_QWORD, never a narrowed DWORD.
+	virtual std::uint64_t readQWORDValue(const std::wstring& key, const std::wstring& valuename) const = 0;
 	// The strings of a REG_MULTI_SZ. Throws if the key is missing or the value is
 	// not REG_MULTI_SZ.
 	virtual std::vector<std::wstring> readMultiValue(const std::wstring& key, const std::wstring& valuename) const = 0;
@@ -123,6 +126,7 @@ public:
 	// Writes REG_SZ, overwriting whatever type was there.
 	virtual void writeValue(const std::wstring& key, const std::wstring& valuename, const std::wstring& value) = 0;
 	virtual void writeDWORDValue(const std::wstring& key, const std::wstring& valuename, unsigned long value) = 0;
+	virtual void writeQWORDValue(const std::wstring& key, const std::wstring& valuename, std::uint64_t value) = 0;
 	// Writes a REG_MULTI_SZ holding every string given: install() writes the
 	// processing-mode lists through it, and a rollback puts back a driver's
 	// list verbatim. An empty string ends the list, so trailing empty strings

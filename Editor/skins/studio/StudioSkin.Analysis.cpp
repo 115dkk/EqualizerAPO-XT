@@ -361,7 +361,7 @@ void StudioSkin::paintAnalysisGraph(QPainter& painter, const AnalysisGraphState&
 		// and neither the dot nor the chip appears - a dot on a column
 		// with no reading is a number the config never produced. Never
 		// the case under magnitude, which floors instead of breaking.
-		const bool reading = magnitude || !state.cursorText.isEmpty();
+		const bool reading = state.hasReading;
 		const double poolAt = reading
 			? qBound(0.05, (curveY - plot.top()) / qMax(1.0, plot.height()), 0.95)
 			: 0.5;

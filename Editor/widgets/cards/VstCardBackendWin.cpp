@@ -6,6 +6,7 @@
 #include "VstCardBackend.h"
 #include "VSTPluginSession.h"
 #include "VSTBusVerdict.h"
+#include "Editor/helpers/VstPanelCall.h"
 #include <algorithm>
 
 namespace
@@ -63,8 +64,11 @@ public:
 		request.channelNames = channelNames;
 		request.channelCount = !channelNames.empty() ? static_cast<int>(channelNames.size())
 			: std::max({2, effect->numInputs(), effect->numOutputs()});
-		const auto result = effect->negotiate(request);
-		facts.accepted = result.accepted;
+		VSTPluginInstance::NegotiationResult result;
+		facts.accepted = vstPanelCallGuarded([&] {
+			result = effect->negotiate(request);
+			return result.accepted;
+		});
 		if (facts.accepted && facts.anyAuto())
 		{
 			facts.negotiatedInput = result.inputLayout;

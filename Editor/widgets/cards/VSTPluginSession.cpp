@@ -11,6 +11,8 @@
 
 #include "VSTPluginSession.h"
 
+#include <optional>
+
 #include <QAbstractEventDispatcher>
 #include <QCheckBox>
 #include <QCoreApplication>
@@ -37,6 +39,7 @@
 #include "Editor/helpers/VstPanelCall.h"
 #include "Editor/helpers/VstPanelCrashMarker.h"
 #include "vst/VSTStateSemantic.h"
+#include "vst/PanelOpening.h"
 
 using std::unordered_map;
 using std::wstring;
@@ -145,6 +148,12 @@ void VSTPluginSession::initPlugin()
 		return;
 	}
 
+	// Not behind the plug-in call guard, on purpose: VSTPluginLibrary::load holds
+	// the library map's mutex and the library's own while the plug-in's entry
+	// code runs. A structured exception caught above them unwinds without
+	// releasing either, and every later load would wait for good. A fault while
+	// loading ends the Editor, and its crash report names the plug-in
+	// (audit #566 TD-90).
 	applyLoadResult(VSTPluginLibrary::load(pluginLibrary->getLibPath()).status);
 }
 
@@ -236,11 +245,13 @@ void VSTPluginSession::applyLoadResult(AbstractLibrary::InitializeResult result)
 	else
 	{
 		effect = VSTPluginInstance::create(pluginLibrary, VSTPluginInstance::ProcessLevel::User);
-		if (effect->initialize())
+		if (vstPanelCallGuarded([&] { return effect->initialize(); }))
 		{
 			effect->setLanguage(QLocale().language() == QLocale::German ? 2 : 1);
 			effect->setAutomateFunc([this]() { onAutomate(); });
-			currentStatus.text = QString::fromStdWString(effect->getName());
+			wstring name;
+			pluginCallGuarded([&] { name = effect->getName(); });
+			currentStatus.text = QString::fromStdWString(name);
 		}
 		else
 		{
@@ -398,42 +409,45 @@ void VSTPluginSession::openDialog(QWidget* dialogParent)
 	if (effect == nullptr)
 		return;
 
-	writingState = true;
-	const bool restored = vstPanelCallGuarded([&]() {
-		effect->writeToEffect(currentChunkData, currentParamMap);
-		return true;
-	});
-	writingState = false;
-	if (!restored)
-	{
-		reportPanelCrash();
-		return;
-	}
-	captureSemanticBaseline();
-
-	// Before the dialog's startEditing: the feed prepares the instance for
-	// the loopback mix format, which must happen while the processor is
-	// still deactivated.
-	previewFeeder.start(effect.get());
+	const bool feed = previewFeeder.open();
+	vst::PanelProcessFormat format;
+	if (feed)
+		format.sampleRate = previewFeeder.sampleRate();
+	format.maxBlockFrames = PanelFeedEngine::maxBlockFrames;
 
 	markPanelOpen();
 	[[maybe_unused]] const auto markerCleanup = qScopeGuard([this]() { clearPanelMarker(); });
-	VSTPluginFilterGUIDialog dialog(dialogParent, effect.get(), autoApply);
-	if (!dialog.isEditorOpen())
+	std::optional<VSTPluginFilterGUIDialog> dialog;
+	const auto result = vst::openPanel(*effect, format, {
+		[&] {
+			writingState = true;
+			effect->writeToEffect(currentChunkData, currentParamMap);
+			writingState = false;
+			captureSemanticBaseline();
+		},
+		[&] {
+			dialog.emplace(dialogParent, effect.get(), autoApply);
+			return dialog->isEditorOpen();
+		}}, panelProcessing);
+	writingState = false;
+	if (result.ending != vst::PanelOpenResult::Ending::Opened)
 	{
 		// Same report as a failed embed, instead of an empty dialog.
 		previewFeeder.stop();
 		reportPanelCrash();
 		return;
 	}
-	acquirePanelProcessing();
-	connect(dialog.getApplyButton(), &QPushButton::pressed, this, &VSTPluginSession::applyDialog);
-	connect(dialog.getAutoApplyCheckBox(), &QCheckBox::toggled, this, &VSTPluginSession::setAutoApplyDialog);
+	if (feed && result.prepared)
+		previewFeeder.attach(effect.get());
+	else
+		previewFeeder.stop();
+	connect(dialog->getApplyButton(), &QPushButton::pressed, this, &VSTPluginSession::applyDialog);
+	connect(dialog->getAutoApplyCheckBox(), &QCheckBox::toggled, this, &VSTPluginSession::setAutoApplyDialog);
 	connect(QAbstractEventDispatcher::instance(), &QAbstractEventDispatcher::aboutToBlock,
 		this, &VSTPluginSession::onIdle);
 
 	// OK and Apply store the state only when it moved, like the read-back.
-	const bool accepted = dialog.exec() == QDialog::Accepted;
+	const bool accepted = dialog->exec() == QDialog::Accepted;
 	// With auto apply on, an edit is stored as it is made, whichever way the
 	// dialog closes afterwards. The read an automate call asked for may still
 	// be waiting for its turn when the dialog closes; it is made here.
@@ -462,12 +476,28 @@ bool VSTPluginSession::setEmbedded(bool enable, QWidget* host)
 	{
 		// Before embedPlugin()'s startEditing, for the same deactivation
 		// contract as the dialog path.
-		previewFeeder.start(effect.get());
+		const bool feed = previewFeeder.open();
+		vst::PanelProcessFormat format;
+		if (feed)
+			format.sampleRate = previewFeeder.sampleRate();
+		format.maxBlockFrames = PanelFeedEngine::maxBlockFrames;
 		markPanelOpen();
 
-		if (embedPlugin(host))
+		const auto result = vst::openPanel(*effect, format, {
+			[&] {
+				writingState = true;
+				effect->writeToEffect(currentChunkData, currentParamMap);
+				writingState = false;
+				captureSemanticBaseline();
+			},
+			[&] { return embedPlugin(host); }}, panelProcessing);
+		writingState = false;
+		if (result.ending == vst::PanelOpenResult::Ending::Opened)
 		{
-			acquirePanelProcessing();
+			if (feed && result.prepared)
+				previewFeeder.attach(effect.get());
+			else
+				previewFeeder.stop();
 			// Moving to a display with another scale changes the top-level
 			// window's device pixel ratio; eventFilter re-scales the panel.
 			embeddedScale = host->devicePixelRatioF();
@@ -498,7 +528,7 @@ bool VSTPluginSession::setEmbedded(bool enable, QWidget* host)
 		{
 			stateStoredOnClose = readAndStoreState(false, true, false);
 			releasePanelProcessing();
-			effect->stopEditing();
+			pluginCallGuarded([&] { effect->stopEditing(); });
 			effect->setSizeWindowFunc(nullptr);
 		}
 		clearPanelMarker();
@@ -524,7 +554,7 @@ bool VSTPluginSession::eventFilter(QObject* watched, QEvent* event)
 			embeddedScale = scale;
 			// The plug-in lays out again and asks for its new size through
 			// sizeRequested.
-			effect->setEditorScale(scale);
+			vstPanelCallGuarded([&] { return effect->setEditorScale(scale); });
 		}
 	}
 	return QObject::eventFilter(watched, event);
@@ -556,7 +586,7 @@ QString VSTPluginSession::chunkPermissionWarning()
 		const std::wstring chunk = currentChunkData;
 		chunkScanChunk = chunk;
 		chunkScanRunning = true;
-		BackgroundProbe::runFor(this,
+		BackgroundProbe::runFor(BackgroundProbe::Kind::File, this,
 			[chunk]() { return vstChunkUnreadablePaths(chunk); },
 			[this, chunk](const QStringList& files) {
 				if (chunk == chunkScanChunk)
@@ -589,7 +619,8 @@ void VSTPluginSession::onIdle()
 	if (effect == nullptr)
 		return;
 
-	effect->doIdle();
+	if (!pluginCallGuarded([&] { effect->doIdle(); }))
+		return;
 
 	if (isEmbedded || autoApply)
 	{
@@ -621,10 +652,15 @@ bool VSTPluginSession::readAndStoreState(bool automated, bool forceRawState, boo
 	// An automate call that arrives during these reads is the plug-in
 	// answering them and asks for no further read (VSTAutomatedRead).
 	automatedRead.stateReadStarted();
-	effect->readFromEffect(newChunkData, newParamMap);
 	VSTPluginInstance::WritableParameterValues writableParameters;
-	const bool newSemanticStateAvailable = effect->readWritableParameterValues(writableParameters);
+	bool newSemanticStateAvailable = false;
+	const auto readResult = pluginCallGuarded([&] {
+		effect->readFromEffect(newChunkData, newParamMap);
+		newSemanticStateAvailable = effect->readWritableParameterValues(writableParameters);
+	});
 	automatedRead.stateReadEnded();
+	if (!readResult)
+		return false;
 	const uint64_t editSequence = effect->parameterEditSequence();
 	// Some plug-ins (Kilohearts) write their state as a ZIP archive anew on
 	// every read, so only its file times move. Compared byte for byte, that
@@ -655,7 +691,9 @@ bool VSTPluginSession::readAndStoreState(bool automated, bool forceRawState, boo
 
 void VSTPluginSession::captureSemanticBaseline()
 {
-	semanticStateAvailable = effect->readWritableParameterValues(committedWritableParameters);
+	semanticStateAvailable = vstPanelCallGuarded([&] {
+		return effect->readWritableParameterValues(committedWritableParameters);
+	});
 	committedParameterEditSequence = effect->parameterEditSequence();
 }
 
@@ -677,16 +715,6 @@ void VSTPluginSession::onAutomate()
 
 bool VSTPluginSession::embedPlugin(QWidget* host)
 {
-	writingState = true;
-	const bool restored = vstPanelCallGuarded([&]() {
-		effect->writeToEffect(currentChunkData, currentParamMap);
-		return true;
-	});
-	writingState = false;
-	if (!restored)
-		return false;
-	captureSemanticBaseline();
-
 	HWND hwnd = (HWND)host->winId();
 	short width = 0, height = 0;
 	// startEditing also fails without an exception (no view, attach
@@ -698,11 +726,6 @@ bool VSTPluginSession::embedPlugin(QWidget* host)
 	if (result)
 		host->setFixedSize(width, height);
 	return result;
-}
-
-void VSTPluginSession::acquirePanelProcessing()
-{
-	panelProcessing.acquire(effect.get());
 }
 
 void VSTPluginSession::releasePanelProcessing()

@@ -63,7 +63,7 @@ private:
 	QColor lampColor;
 };
 
-FlatReferenceCardView::FlatReferenceCardView(const QString& kind, const SkinTokens& tokens, QWidget* parent)
+FlatReferenceCardView::FlatReferenceCardView(ReferenceCardKind kind, const SkinTokens& tokens, QWidget* parent)
 	: ReferenceCardView(parent), skinTokens(tokens), cardKind(kind)
 {
 	const SkinTokens& t = skinTokens;
@@ -209,7 +209,7 @@ void FlatReferenceCardView::setInlineRow(bool inlineRow)
 		return;
 	rowMode = true;
 	keepNameCharacters();
-	if (cardKind != QStringLiteral("vst"))
+	if (cardKind != ReferenceCardKind::Vst)
 		return;
 
 	// Name, tag, path, bus strip and buttons on one line ran past a 960 px

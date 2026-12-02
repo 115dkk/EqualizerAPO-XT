@@ -31,7 +31,7 @@
 #include <unordered_set>
 #include <vector>
 
-#include "filters/ConfigFileReference.h"
+#include "services/security/ConfigFileReference.h"
 #include "IFilterFactory.h"
 #include "ChannelRoutingPlan.h"
 #include "FilterConfiguration.h"
@@ -42,6 +42,7 @@
 
 struct ConfigLoadTraceEntry;
 class ConfigLoadTraceSink;
+class FileSharingRetryPolicy;
 class IInputTap;
 class IRegistry;
 
@@ -49,8 +50,28 @@ enum class EngineHost
 {
 	Apo,
 	AsioHost,
+	Benchmark,
 	Editor,
+	VoicemeeterClient,
 	Test
+};
+
+class RequiredEngineHost
+{
+public:
+	RequiredEngineHost() = delete;
+	constexpr RequiredEngineHost(EngineHost value) : value(value) {}
+
+	constexpr RequiredEngineHost& operator=(EngineHost newValue)
+	{
+		value = newValue;
+		return *this;
+	}
+
+	constexpr operator EngineHost() const {return value;}
+
+private:
+	EngineHost value;
 };
 
 // Everything initialize() needs, in one value (audit #250 A6). The old shape
@@ -66,6 +87,7 @@ enum class EngineHost
 // and starts no watcher.
 struct EngineSetup
 {
+	RequiredEngineHost host;
 	float sampleRate = 48000.0f;
 	unsigned inputChannelCount = 0;
 	unsigned realChannelCount = 0;
@@ -80,7 +102,6 @@ struct EngineSetup
 	std::wstring deviceName;
 	std::wstring connectionName;
 	std::wstring deviceGuid;
-	EngineHost host = EngineHost::Test;
 	// Prefix of the Send ring's mapping and event names. The audio service
 	// uses the default; tests use their own so they never meet a live APO.
 	std::wstring sendNamePrefix = L"Local\\EAPO.Send.";
@@ -106,6 +127,14 @@ public:
 	// configuration and returns false; no initialization exception is allowed to
 	// escape the configuration-loading boundary.
 	bool loadConfig(const std::wstring& customPath = L"");
+	// Keeps sharing-violation tests on a fake clock; production retains the
+	// reader's 10-second deadline and system wait policy (audit #566 TD-83).
+	void setConfigReadRetryPolicyForTesting(uint32_t deadlineMilliseconds,
+		const FileSharingRetryPolicy* retryPolicy)
+	{
+		configReadDeadlineMilliseconds = deadlineMilliseconds;
+		configReadRetryPolicy = retryPolicy;
+	}
 	// Takes the judged file: its handles are let go once the bytes are read,
 	// before the lines in it are parsed (issue #477).
 	void loadConfigFile(JudgedPath path);
@@ -215,7 +244,8 @@ public:
 	bool hasStatefulOrTailFilters() const;
 
 private:
-	void loadConfigFile(const std::wstring& path);
+	bool loadConfigWithPublishPermit(const std::wstring& customPath);
+	uint32_t loadConfigFile(const std::wstring& path);
 	void loadConfigStream(const std::wstring& path, std::stringstream inputStream);
 	struct FilterConfigurationDeleter
 	{
@@ -245,6 +275,8 @@ private:
 	std::wstring deviceGuid;
 	std::wstring deviceString;
 	std::wstring configPath;
+	uint32_t configReadDeadlineMilliseconds = 10000;
+	const FileSharingRetryPolicy* configReadRetryPolicy = nullptr;
 	// Set by initialize() from the setup; null until then (registryAccess()
 	// falls back to the live registry).
 	IRegistry* registryPort = nullptr;

@@ -706,6 +706,15 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, LPWSTR, int)
     if (uiShotDir != nullptr)
         return InstallerUi::InstallerWindow::renderShots(uiShotDir) ? 0 : 1;
 
+    wchar_t temp[MAX_PATH] = {};
+    const DWORD tempLength = GetTempPathW(MAX_PATH, temp);
+    if (tempLength != 0 && tempLength < MAX_PATH)
+    {
+        FILETIME now = {};
+        GetSystemTimeAsFileTime(&now);
+        removeOldDownloads(temp, (static_cast<unsigned long long>(now.dwHighDateTime) << 32) | now.dwLowDateTime);
+    }
+
     if (silent)
         return runInstallFlow(nullptr, true);
 

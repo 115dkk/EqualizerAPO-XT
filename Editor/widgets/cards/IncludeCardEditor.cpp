@@ -46,7 +46,7 @@
 
 IncludeCardEditor::IncludeCardEditor(FilterTable* filterTable, const QString& path, QWidget* parent)
 	: IFilterGUI(parent), filterTable(filterTable),
-	  reference(new FileReferenceController(QStringLiteral("include"), path, this))
+	  reference(new FileReferenceController(ReferenceCardKind::Include, path, this))
 {
 	setObjectName(QStringLiteral("IncludeCardEditor"));
 	setAttribute(Qt::WA_StyledBackground, true);
@@ -55,7 +55,7 @@ IncludeCardEditor::IncludeCardEditor(FilterTable* filterTable, const QString& pa
 	layout->setContentsMargins(0, 0, 0, 0);
 	layout->setSpacing(0);
 
-	view = SkinManager::instance()->createReferenceCardView(QStringLiteral("include"), this);
+	view = SkinManager::instance()->createReferenceCardView(ReferenceCardKind::Include, this);
 	connect(view, SIGNAL(nameActivated()), this, SLOT(openFile()));
 	connect(view, SIGNAL(pathCommitted(QString)), this, SLOT(pathCommitted(QString)));
 	layout->addWidget(view);

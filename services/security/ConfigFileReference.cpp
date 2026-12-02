@@ -12,8 +12,8 @@
 #include <windows.h>
 #include <Shlwapi.h>
 
-#include "ConfigPathPolicy.h"
-#include "ConfigFileReference.h"
+#include "services/security/ConfigPathPolicy.h"
+#include "services/security/ConfigFileReference.h"
 #include "platform/windows/Win32Error.h"
 
 using std::wstring;

@@ -49,6 +49,8 @@
 #include "audio/ChannelLayout.h"
 #ifdef Q_OS_WIN
 #include "services/audio/AudioFormatProbe.h"
+#include "services/settings/EditorSettings.h"
+#include "Editor/EditorGates.h"
 #include "services/update/UpdateSession.h"
 #endif
 #include "Editor/widgets/UpdateToast.h"
@@ -110,6 +112,14 @@ MainWindow::MainWindow(QDir configDir, UpdateSession* updateSession, QWidget* pa
 	updateSession(updateSession),
 	analysisLayoutTestMode(analysisLayoutTestMode)
 {
+	// A headless check window has its own configuration folder; its preferences
+	// live there and go with it, so every store opened while it exists is that
+	// one. A live window, a check's included, keeps the user's store as before
+	// (audit #566 TD-50).
+#ifdef Q_OS_WIN
+	if (EditorGates::headlessListMode().has_value())
+		EditorSettings::setTestStoreFile(this->configDir.filePath(QStringLiteral("editor-test.ini")));
+#endif
 	if (analysisLayoutTestMode)
 		probe().suppressPreferenceWrites();
 	outputDevices = toQList(EditorDeviceProvider::loadAllInfos(false));

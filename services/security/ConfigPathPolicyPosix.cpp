@@ -4,7 +4,7 @@
 	SPDX-License-Identifier: GPL-2.0-or-later
 */
 
-#include "filters/ConfigPathPolicy.h"
+#include "ConfigPathPolicy.h"
 
 #include <cerrno>
 #include <climits>

@@ -27,13 +27,13 @@
 int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int)
 {
 	PluginResidency::keepLoadedForProcessLifetime(true);
+	Logging::useUserFile(L"EqualizerAPOHost.log", false, false, false);
 
 	int argc = 0;
 	wchar_t** argv = CommandLineToArgvW(GetCommandLineW(), &argc);
 	const eapo::asio::HostLaunch::Arguments arguments = eapo::asio::HostLaunch::parseCommandLine(argc, argv);
 	if (argv != nullptr)
 		LocalFree(argv);
-	Logging::useUserFile(L"EqualizerAPOHost.log", false, false, false);
 
 	winutil::UniqueHandle owner(CreateMutexW(nullptr, TRUE, eapo::asio::HostNames::owner(arguments.endpoint).c_str()));
 	if (!owner)

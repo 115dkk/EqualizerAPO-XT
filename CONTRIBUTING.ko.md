@@ -147,5 +147,8 @@ GitHub 아이디여도 됩니다.
   PR에서 고치면 충돌이 자주 납니다.
 - PR 제목은 Conventional Commits 형식(`fix:`, `feat:`, `docs:` 등)으로 써
   주세요. PR 제목이 squash한 커밋의 제목이 되고, 이 접두어에 따라 버전이 오릅니다.
-- C++ 소스는 ASCII 문자와 CRLF 줄 끝으로 써 주세요.
+- C++ 소스는 ASCII 문자로 써 주세요. 줄 끝은 손으로 바꾸지 않아도 됩니다.
+  저장소는 소스를 LF로 보관하고, 체크아웃할 때는 git이 각자의 git
+  설정(`core.autocrlf`)에 따라 줄 끝을 정합니다. `.gitattributes`가 소스를 텍스트로
+  표시해 두었으므로, CRLF로 저장한 파일도 커밋할 때 git이 LF로 바꿉니다.
 - 컴파일러 경고나 cppcheck 경고가 하나라도 있으면 CI가 실패합니다.

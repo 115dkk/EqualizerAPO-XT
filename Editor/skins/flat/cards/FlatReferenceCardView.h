@@ -29,7 +29,7 @@ class FlatReferenceCardView : public ReferenceCardView
 	Q_OBJECT
 
 public:
-	explicit FlatReferenceCardView(const QString& kind, const SkinTokens& tokens, QWidget* parent = nullptr);
+	explicit FlatReferenceCardView(ReferenceCardKind kind, const SkinTokens& tokens, QWidget* parent = nullptr);
 
 	void addLeadingWidget(QWidget* widget) override;
 	void placeBusStrip(QWidget* strip) override;
@@ -39,7 +39,7 @@ public:
 	// rebuilds the row. A VST unit says itself in two lines there (name, tag
 	// and buttons on the first; where it points and its bus strip on the
 	// second); every kind keeps 12 characters of its name before eliding.
-	void setInlineRow(bool inlineRow);
+	void setInlineRow(bool inlineRow) override;
 
 protected:
 	void placeActionButton(ActionRole role, QAbstractButton* button) override;
@@ -53,7 +53,7 @@ private:
 	void keepNameCharacters();
 	void keepReadoutWhole();
 
-	QString cardKind;
+	ReferenceCardKind cardKind;
 	bool rowMode = false;
 	QHBoxLayout* rootLayout = nullptr;
 	QWidget* textColumn = nullptr;

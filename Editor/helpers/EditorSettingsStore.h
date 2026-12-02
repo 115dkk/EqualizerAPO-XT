@@ -24,6 +24,19 @@ inline QString path(const wchar_t* registryPath)
 #endif
 }
 
+// Preserve main's disposable headless store on Windows while keeping the
+// Android preferences in the application's private directory.
+inline QSettings openStore()
+{
+#ifdef Q_OS_WIN
+	return EditorSettings::openStore();
+#else
+	if (!EditorSettings::testStoreFile.isEmpty())
+		return EditorSettings::openStore();
+	return QSettings(path(EDITOR_REGPATH), QSettings::NativeFormat);
+#endif
+}
+
 inline QString configDirectory()
 {
 	const QString directory = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + QStringLiteral("/config");

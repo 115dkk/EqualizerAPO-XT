@@ -24,6 +24,7 @@
 #include <cstring>
 #include <limits>
 #include <mutex>
+#include <stdexcept>
 
 #include "pluginterfaces/base/funknown.h"
 #include "pluginterfaces/base/ibstream.h"
@@ -62,9 +63,15 @@ bool uiThreadBoundMode = false;
 std::mutex uiThreadMutex;
 testvst3::UiThreadCounters uiThreadCounters;
 bool rejectComponentInitialize = false;
+bool rejectControllerCreation = false;
+bool rejectSecondInitialize = false;
+bool throwSecondInitialize = false;
+unsigned componentInitializeCount = 0;
 bool componentStateUnavailable = false;
 bool upmixerMode = false;
 bool declaredUpmixerMode = false;
+bool panelOrderMode = false;
+testvst3::PanelCalls panelCalls;
 bool rejectSetupMode = false;
 bool rejectActiveMode = false;
 bool rejectProcessingMode = false;
@@ -495,6 +502,11 @@ public:
 			if (uiThreadCounters.boundThread != 0 && uiThreadCounters.boundThread != GetCurrentThreadId())
 				++uiThreadCounters.initializeViolations;
 		}
+		const unsigned initializeNumber = ++componentInitializeCount;
+		if (initializeNumber == 2 && throwSecondInitialize)
+			throw std::runtime_error("second component refused initialization");
+		if (initializeNumber == 2 && rejectSecondInitialize)
+			return kResultFalse;
 		if (rejectComponentInitialize)
 			return kResultFalse;
 		if (context == nullptr)
@@ -590,6 +602,8 @@ public:
 			RaiseException(EXCEPTION_ACCESS_VIOLATION, 0, 0, nullptr);
 		if (refuseStateMode)
 			return kResultFalse;
+		if (panelOrderMode)
+			panelCalls.sequence = panelCalls.sequence * 10 + 2;
 		const bool restored = readState(stream, state);
 		if (restored)
 			stateRestored = true;
@@ -650,10 +664,18 @@ public:
 		if (rejectSetupMode)
 			return kResultFalse;
 		setup = newSetup;
+		if (panelOrderMode)
+		{
+			panelCalls.sampleRate = newSetup.sampleRate;
+			panelCalls.blockFrames = newSetup.maxSamplesPerBlock;
+			panelCalls.sequence = panelCalls.sequence * 10 + 1;
+		}
 		return kResultOk;
 	}
 	tresult PLUGIN_API setProcessing(TBool state) override
 	{
+		if (state && panelOrderMode)
+			panelCalls.sequence = panelCalls.sequence * 10 + 3;
 		if (state && rejectProcessingMode)
 			return kResultFalse;
 		if (state != 0 && idleFlushInProgress.load())
@@ -1475,13 +1497,18 @@ public:
 					ComponentScenario::combinedDouble,
 					ComponentScenario::splitFloat
 				};
-				const ComponentScenario scenario = editInGetStateMode ? ComponentScenario::combinedDouble
+				const ComponentScenario scenario = rejectControllerCreation ? ComponentScenario::splitDouble
+					: editInGetStateMode ? ComponentScenario::combinedDouble
 					: floatOnlyMode ? ComponentScenario::splitFloat : scenarios[componentInstanceCount++ % 3];
 				instance = static_cast<IComponent*>(new TestComponent(scenario));
 			}
 		}
 		else if (FUnknownPrivate::iidEqual(cid, controllerCid))
+		{
+			if (rejectControllerCreation)
+				return kResultFalse;
 			instance = static_cast<IEditController*>(new TestController());
+		}
 		else
 			return kNoInterface;
 		tresult result = instance->queryInterface(iid, obj);
@@ -1585,11 +1612,17 @@ extern "C" __declspec(dllexport) bool InitDll()
 	if (wcsstr(moduleName, testvst3::mode::rejectInit) != nullptr)
 		return false;
 	wcscpy_s(loadedModulePath, modulePath);
+	rejectControllerCreation = wcsstr(moduleName, testvst3::mode::rejectControllerCreation) != nullptr;
 	rejectComponentInitialize = wcsstr(moduleName, testvst3::mode::rejectComponent) != nullptr;
+	rejectSecondInitialize = wcsstr(moduleName, testvst3::mode::rejectSecondInitialize) != nullptr;
+	throwSecondInitialize = wcsstr(moduleName, testvst3::mode::throwSecondInitialize) != nullptr;
+	componentInitializeCount = 0;
 	componentStateUnavailable = wcsstr(moduleName, testvst3::mode::controllerState) != nullptr;
 	busInfoMismatchMode = wcsstr(moduleName, testvst3::mode::busInfoMismatch) != nullptr;
 	upmixerMode = wcsstr(moduleName, testvst3::mode::upmixer) != nullptr || busInfoMismatchMode;
 	declaredUpmixerMode = wcsstr(moduleName, testvst3::mode::declaredUpmixer) != nullptr;
+	panelOrderMode = wcsstr(moduleName, testvst3::mode::panelOrder) != nullptr;
+	panelCalls = {};
 	rejectSetupMode = wcsstr(moduleName, testvst3::mode::rejectSetup) != nullptr;
 	rejectActiveMode = wcsstr(moduleName, testvst3::mode::rejectActive) != nullptr;
 	rejectProcessingMode = wcsstr(moduleName, testvst3::mode::rejectProcessing) != nullptr;
@@ -1658,6 +1691,12 @@ extern "C" __declspec(dllexport) bool ExitDll()
 // In-process test hook: the host test asserts that a multichannel device is
 // served by exactly one full-width component instance rather than several
 // stereo copies.
+extern "C" __declspec(dllexport) void GetPanelCalls(testvst3::PanelCalls* calls)
+{
+	if (calls != nullptr)
+		*calls = panelCalls;
+}
+
 extern "C" __declspec(dllexport) void GetUiThreadCounters(testvst3::UiThreadCounters* counters)
 {
 	std::lock_guard<std::mutex> lock(uiThreadMutex);

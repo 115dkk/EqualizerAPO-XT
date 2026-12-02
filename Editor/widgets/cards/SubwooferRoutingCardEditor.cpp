@@ -153,7 +153,7 @@ SubwooferRoutingCardEditor::SubwooferRoutingCardEditor(
 	// is, so the card is a reference card: the profile's name, a few facts
 	// and two worded actions, drawn by each skin's reference view.
 	view = SkinManager::instance()->createReferenceCardView(
-		QStringLiteral("subwoofer"), this);
+		ReferenceCardKind::Subwoofer, this);
 	layout->addWidget(view);
 	connect(view, &ReferenceCardView::nameActivated,
 		this, &SubwooferRoutingCardEditor::openFullEditor);
@@ -163,7 +163,7 @@ SubwooferRoutingCardEditor::SubwooferRoutingCardEditor(
 	// their LOCATE form while the file is missing. It exists only for a line
 	// that links a file; showCard hides it for an embedded profile.
 	profileReference = new FileReferenceController(
-		QStringLiteral("subwoofer"), QString(), this);
+		ReferenceCardKind::Subwoofer, QString(), this);
 	browseButton = new QToolButton(view);
 	browseButton->setObjectName(QStringLiteral("FilterCardIconButton"));
 	browseButton->setIcon(GUIHelper::tintedIcon(
@@ -575,7 +575,7 @@ void SubwooferRoutingCardEditor::showCard(
 	const bool loaded = currentState.has_value();
 
 	ReferenceCardState state;
-	state.kind = QStringLiteral("subwoofer");
+	state.kind = ReferenceCardKind::Subwoofer;
 	if (card.linkedProfile)
 	{
 		// Named and located the way the other reference cards name their

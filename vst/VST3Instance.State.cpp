@@ -191,7 +191,8 @@ VSTPluginInstance::StateRestoreResult VST3Instance::writeToEffect(const std::wst
 			{
 				if (isVST3ParameterReadOnly(parameter.id))
 					continue;
-				vst3Controller->setParamNormalized(parameter.id, parameter.value);
+				if (vst3Controller != NULL)
+					vst3Controller->setParamNormalized(parameter.id, parameter.value);
 				if (!queueRestoredParameterEdit(parameter.id, parameter.value))
 					dropped++;
 				parameterQueued = true;

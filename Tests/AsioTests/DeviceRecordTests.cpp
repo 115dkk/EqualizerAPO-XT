@@ -18,7 +18,8 @@
 #include "asio/StreamFacts.h"
 #include "asio/WrapperRecord.h"
 #include "devices/AsioAPOInfo.h"
-#include "devices/DeviceAPOInfoKeys.h"
+#include "devices/DeviceAPOInfo.h"
+#include "services/registry/DeviceAPOInfoKeys.h"
 #include "devices/DeviceException.h"
 #include "devices/HostAutoStart.h"
 #include "runtime/errors/WideError.h"
@@ -129,6 +130,95 @@ namespace
 		harness.expectTrue(registry.keyExists(entry64), "64-bit entry without a 32-bit DLL");
 		harness.expectFalse(registry.keyExists(entry32), "no 32-bit entry without a 32-bit DLL");
 		AsioRegistration::unregisterWrapper(registry, target);
+	}
+
+	TEST_CASE(DeviceRecordTests, testEntryOptionRegistryNamesAndEncodingsStayCompatible)
+	{
+		test::FakeRegistry registry;
+		eapo::asio::WrapperRecord record;
+		record.wrapperClsid = L"{11111111-2222-3333-4444-555555555555}";
+		record.targetClsid = toppingClsid;
+		eapo::asio::EntryOptions options;
+		options.synchronous = true;
+		options.deadlinePercent = 75;
+		options.autoStart = true;
+		options.host32 = true;
+		options.float64Samples = true;
+		options.allowResampling = true;
+		eapo::asio::WrapperRecords::setEntryOptions(record, options);
+		eapo::asio::WrapperRecords::write(registry, record);
+
+		const std::wstring key = eapo::asio::WrapperRecords::recordKey(record.wrapperClsid);
+		const std::vector<std::wstring> names = registry.enumValues(key);
+		const auto hasExactName = [&names](const wchar_t* name) {
+			return std::find(names.begin(), names.end(), name) != names.end();
+		};
+		harness.expectTrue(hasExactName(L"Mode"), "the synchronous option keeps the Mode value name");
+		harness.expectTrue(hasExactName(L"DeadlinePercent"), "the wait option keeps the DeadlinePercent value name");
+		harness.expectTrue(hasExactName(L"AutoStart"), "the startup option keeps the AutoStart value name");
+		harness.expectTrue(hasExactName(L"Register32"), "the 32-bit option keeps the Register32 value name");
+		harness.expectTrue(hasExactName(L"Float64Samples"), "the sample option keeps the Float64Samples value name");
+		harness.expectTrue(hasExactName(L"AllowResampling"), "the rate option keeps the AllowResampling value name");
+		harness.expectEqual(registry.readDWORDValue(key, L"Mode"), 0ul, "synchronous is the DWORD Mode 0");
+		harness.expectEqual(registry.readDWORDValue(key, L"DeadlinePercent"), 75ul, "the wait share is a DWORD percentage");
+		harness.expectEqual(registry.readDWORDValue(key, L"AutoStart"), 1ul, "startup is the DWORD one");
+		harness.expectEqual(registry.readDWORDValue(key, L"Register32"), 1ul, "32-bit registration is the DWORD one");
+		harness.expectEqual(registry.readDWORDValue(key, L"Float64Samples"), 1ul, "Float64 samples are the DWORD one");
+		harness.expectEqual(registry.readDWORDValue(key, L"AllowResampling"), 1ul, "resampling is the DWORD one");
+	}
+
+	TEST_CASE(DeviceRecordTests, testApplyingAndReinstallingAnEndpointAsioEntryKeepHandSetTimingValues)
+	{
+		test::FakeRegistry registry;
+		const std::wstring endpoint = L"{A6974EEF-CBB1-4E81-B9CA-34B91FFF5279}";
+		const std::wstring endpointKey = std::wstring(renderKeyPath) + L"\\" + endpoint;
+		registry.seedString(APP_REGPATH, L"InstallPath", installDirectory().path());
+		registry.seedDword(endpointKey, L"DeviceState", 1);
+		registry.seedString(endpointKey + L"\\Properties", connectionValueName, L"Speakers");
+		registry.seedString(endpointKey + L"\\Properties", deviceValueName, L"TOPPING USB DAC");
+
+		DeviceAPOInfo first(registry);
+		harness.require(first.load(endpoint, toppingClsid), "the endpoint loads before its first install");
+		DeviceAPOInfo::InstallState& firstSelection = first.getSelectedInstallState();
+		firstSelection.installPreMix = true;
+		firstSelection.installPostMix = true;
+		firstSelection.asioEntry = true;
+		first.install();
+
+		const std::wstring recordKey = eapo::asio::WrapperRecords::recordKey(
+			eapo::asio::AsioRegistration::wrapperClsidFor(endpoint));
+		registry.writeDWORDValue(recordKey, L"DeadlineUs", 4321);
+		registry.writeDWORDValue(recordKey, L"ReadyTimeoutMs", 8765);
+		registry.writeDWORDValue(recordKey, L"LingerMs", 9876);
+
+		DeviceAPOInfo applied(registry);
+		harness.require(applied.load(endpoint, toppingClsid), "the installed endpoint reloads for an apply");
+		applied.getSelectedInstallState().asioEntryOptions.allowResampling = true;
+		applied.install();
+		harness.expectEqual(registry.readDWORDValue(recordKey, L"DeadlineUs"), 4321ul,
+			"applying the entry keeps its hand-set deadline");
+		harness.expectEqual(registry.readDWORDValue(recordKey, L"ReadyTimeoutMs"), 8765ul,
+			"applying the entry keeps its hand-set ready timeout");
+		harness.expectEqual(registry.readDWORDValue(recordKey, L"LingerMs"), 9876ul,
+			"applying the entry keeps its hand-set linger time");
+		harness.expectEqual(registry.readDWORDValue(recordKey, L"AllowResampling"), 1ul,
+			"applying the entry stores the selected option");
+
+		registry.writeDWORDValue(recordKey, L"DeadlineUs", 4321);
+		registry.writeDWORDValue(recordKey, L"ReadyTimeoutMs", 8765);
+		registry.writeDWORDValue(recordKey, L"LingerMs", 9876);
+		DeviceAPOInfo reinstalled(registry);
+		harness.require(reinstalled.load(endpoint, toppingClsid), "the endpoint reloads for a reinstall");
+		reinstalled.getSelectedInstallState().asioEntryOptions.float64Samples = true;
+		reinstalled.reinstall();
+		harness.expectEqual(registry.readDWORDValue(recordKey, L"DeadlineUs"), 4321ul,
+			"reinstalling the entry keeps its hand-set deadline");
+		harness.expectEqual(registry.readDWORDValue(recordKey, L"ReadyTimeoutMs"), 8765ul,
+			"reinstalling the entry keeps its hand-set ready timeout");
+		harness.expectEqual(registry.readDWORDValue(recordKey, L"LingerMs"), 9876ul,
+			"reinstalling the entry keeps its hand-set linger time");
+		harness.expectEqual(registry.readDWORDValue(recordKey, L"Float64Samples"), 1ul,
+			"reinstalling the entry stores the selected option");
 	}
 
 	// The second kind of record: a WASAPI endpoint as the target. The kind
@@ -362,133 +452,94 @@ namespace
 		harness.expectFalse(eapo::asio::WrapperRecords::read(registry, topping->getWrapperClsid(), record), "the record goes with the last direction");
 	}
 
-	TEST_CASE(DeviceRecordTests, testFloat64SamplesSurvivesTheOtherDirectionInstall)
+	TEST_CASE(DeviceRecordTests, testEveryEntryOptionRoundTripsAndApplyingOneChangesOnlyThatOption)
 	{
-		test::FakeRegistry registry;
-		seedTargets(registry);
-		std::vector<std::shared_ptr<AbstractAPOInfo>> playback;
-		std::vector<std::shared_ptr<AbstractAPOInfo>> capture;
-		AsioAPOInfo::appendInfos(playback, false, registry);
-		AsioAPOInfo::appendInfos(capture, true, registry);
-		AsioAPOInfo* output = nullptr;
-		AsioAPOInfo* input = nullptr;
-		for (const std::shared_ptr<AbstractAPOInfo>& info : playback)
+		for (const eapo::asio::EntryOptionField& field : eapo::asio::entryOptionFields)
 		{
-			if (info->getDeviceGuid() == toppingClsid)
-				output = static_cast<AsioAPOInfo*>(info.get());
+			const uint32_t changedValue = field.defaultValue == 0 ? 1u : field.defaultValue + 50u;
+			const std::string fieldName = field.memberName;
+
+			test::FakeRegistry roundTripRegistry;
+			eapo::asio::WrapperRecord record;
+			record.wrapperClsid = AsioRegistration::wrapperClsidFor(toppingClsid);
+			record.targetClsid = toppingClsid;
+			eapo::asio::EntryOptions roundTripOptions;
+			eapo::asio::setEntryOptionValue(roundTripOptions, field.id, changedValue);
+			eapo::asio::WrapperRecords::setEntryOptions(record, roundTripOptions);
+			eapo::asio::WrapperRecords::write(roundTripRegistry, record);
+			eapo::asio::WrapperRecord roundTripRecord;
+			harness.require(eapo::asio::WrapperRecords::read(roundTripRegistry, record.wrapperClsid, roundTripRecord),
+				fieldName + " record reads back");
+			const eapo::asio::EntryOptions roundTripResult = eapo::asio::WrapperRecords::entryOptions(roundTripRecord);
+			harness.expectEqual(eapo::asio::entryOptionValue(roundTripResult, field.id), changedValue,
+				fieldName + " survives a record write and read");
+
+			test::FakeRegistry registry;
+			seedTargets(registry);
+			std::vector<std::shared_ptr<AbstractAPOInfo>> playback;
+			std::vector<std::shared_ptr<AbstractAPOInfo>> capture;
+			AsioAPOInfo::appendInfos(playback, false, registry);
+			AsioAPOInfo::appendInfos(capture, true, registry);
+			const auto findTarget = [](const std::vector<std::shared_ptr<AbstractAPOInfo>>& records) {
+				for (const std::shared_ptr<AbstractAPOInfo>& info : records)
+				{
+					if (info->getDeviceGuid() == toppingClsid)
+						return static_cast<AsioAPOInfo*>(info.get());
+				}
+				return static_cast<AsioAPOInfo*>(nullptr);
+			};
+			AsioAPOInfo* output = findTarget(playback);
+			AsioAPOInfo* input = findTarget(capture);
+			harness.require(output != nullptr && input != nullptr, fieldName + " has both target directions");
+
+			eapo::asio::EntryOptions selected = output->getEntryOptions();
+			eapo::asio::setEntryOptionValue(selected, field.id, changedValue);
+			output->setEntryOptions(selected);
+			output->install();
+			harness.require(eapo::asio::WrapperRecords::read(registry, output->getWrapperClsid(), record),
+				fieldName + " output install writes a wrapper record");
+			eapo::asio::EntryOptions applied = eapo::asio::WrapperRecords::entryOptions(record);
+			for (const eapo::asio::EntryOptionField& observed : eapo::asio::entryOptionFields)
+			{
+				const uint32_t expected = observed.id == field.id ? changedValue : observed.defaultValue;
+				harness.expectEqual(eapo::asio::entryOptionValue(applied, observed.id), expected,
+					fieldName + " apply leaves " + observed.memberName + " at the selected value");
+			}
+
+			// This input row was loaded before the output changed the shared option.
+			// Its untouched false selection must not overwrite that change.
+			input->install();
+			harness.require(eapo::asio::WrapperRecords::read(registry, output->getWrapperClsid(), record),
+				fieldName + " shared record survives the input install");
+			applied = eapo::asio::WrapperRecords::entryOptions(record);
+			for (const eapo::asio::EntryOptionField& observed : eapo::asio::entryOptionFields)
+			{
+				const uint32_t expected = observed.id == field.id ? changedValue : observed.defaultValue;
+				harness.expectEqual(eapo::asio::entryOptionValue(applied, observed.id), expected,
+					fieldName + " survives the untouched other direction's install for " + observed.memberName);
+			}
+
+			std::vector<std::shared_ptr<AbstractAPOInfo>> reloaded;
+			AsioAPOInfo::appendInfos(reloaded, true, registry);
+			AsioAPOInfo* reloadedInput = findTarget(reloaded);
+			harness.require(reloadedInput != nullptr, fieldName + " input row reloads");
+			harness.expectEqual(eapo::asio::entryOptionValue(reloadedInput->getEntryOptions(), field.id), changedValue,
+				fieldName + " reads back into the input row");
+			// The Device Selector's checkbox changes this one option. On its own it
+			// has to be a pending change, or OK stays hidden and nothing is written.
+			// A change to resampling alone must be a pending change.
+			harness.expectFalse(reloadedInput->hasChanges(), fieldName + " reloaded row has nothing pending");
+			eapo::asio::EntryOptions pending = reloadedInput->getEntryOptions();
+			eapo::asio::setEntryOptionValue(pending, field.id, field.defaultValue);
+			reloadedInput->setEntryOptions(pending);
+			harness.expectTrue(reloadedInput->hasChanges(), fieldName + " alone is a pending change");
+			eapo::asio::setEntryOptionValue(pending, field.id, changedValue);
+			reloadedInput->setEntryOptions(pending);
+			harness.expectFalse(reloadedInput->hasChanges(), fieldName + " restored leaves nothing pending");
+
+			output->uninstall();
+			input->uninstall();
 		}
-		for (const std::shared_ptr<AbstractAPOInfo>& info : capture)
-		{
-			if (info->getDeviceGuid() == toppingClsid)
-				input = static_cast<AsioAPOInfo*>(info.get());
-		}
-		harness.require(output != nullptr && input != nullptr, "both directions of the target exist");
-		harness.expectFalse(output->isFloat64Samples(), "Float64 samples are off by default");
-		harness.expectFalse(input->isFloat64Samples(), "the untouched input row also starts off");
-
-		output->setFloat64Samples(true);
-		output->install();
-		eapo::asio::WrapperRecord record;
-		harness.require(eapo::asio::WrapperRecords::read(registry, output->getWrapperClsid(), record),
-			"the output install writes a wrapper record");
-		harness.expectTrue(record.options.float64Samples, "the selected output row writes Float64Samples");
-
-		// This input row was loaded before the output changed the shared option.
-		// Its untouched false selection must not overwrite that change.
-		input->install();
-		harness.require(eapo::asio::WrapperRecords::read(registry, output->getWrapperClsid(), record),
-			"the shared record survives the input install");
-		harness.expectTrue(record.options.float64Samples,
-			"the untouched input row preserves the output row's Float64Samples choice");
-		const std::wstring key = eapo::asio::WrapperRecords::recordKey(output->getWrapperClsid());
-		harness.expectEqual(registry.readDWORDValue(key, L"Float64Samples"), 1ul,
-			"the shared record stores Float64Samples as one");
-
-		std::vector<std::shared_ptr<AbstractAPOInfo>> reloaded;
-		AsioAPOInfo::appendInfos(reloaded, true, registry);
-		AsioAPOInfo* reloadedInput = nullptr;
-		for (const std::shared_ptr<AbstractAPOInfo>& info : reloaded)
-		{
-			if (info->getDeviceGuid() == toppingClsid)
-				reloadedInput = static_cast<AsioAPOInfo*>(info.get());
-		}
-		harness.require(reloadedInput != nullptr, "the input row reloads");
-		harness.expectTrue(reloadedInput->isFloat64Samples(),
-			"the input row reads Float64Samples back as its current option");
-		// The Device Selector's checkbox changes this one option. On its own it
-		// has to be a pending change, or OK stays hidden and nothing is written.
-		harness.expectFalse(reloadedInput->hasChanges(), "a reloaded row has nothing pending");
-		reloadedInput->setFloat64Samples(false);
-		harness.expectTrue(reloadedInput->hasChanges(), "the Float64 option alone is a pending change");
-		reloadedInput->setFloat64Samples(true);
-		harness.expectFalse(reloadedInput->hasChanges(), "putting it back leaves nothing pending");
-
-		output->uninstall();
-		input->uninstall();
-	}
-
-	TEST_CASE(DeviceRecordTests, testAllowResamplingSurvivesTheOtherDirectionInstall)
-	{
-		test::FakeRegistry registry;
-		seedTargets(registry);
-		std::vector<std::shared_ptr<AbstractAPOInfo>> playback;
-		std::vector<std::shared_ptr<AbstractAPOInfo>> capture;
-		AsioAPOInfo::appendInfos(playback, false, registry);
-		AsioAPOInfo::appendInfos(capture, true, registry);
-		AsioAPOInfo* output = nullptr;
-		AsioAPOInfo* input = nullptr;
-		for (const std::shared_ptr<AbstractAPOInfo>& info : playback)
-		{
-			if (info->getDeviceGuid() == toppingClsid)
-				output = static_cast<AsioAPOInfo*>(info.get());
-		}
-		for (const std::shared_ptr<AbstractAPOInfo>& info : capture)
-		{
-			if (info->getDeviceGuid() == toppingClsid)
-				input = static_cast<AsioAPOInfo*>(info.get());
-		}
-		harness.require(output != nullptr && input != nullptr, "both directions of the target exist");
-		harness.expectFalse(output->isAllowResampling(), "resampling is off by default");
-		harness.expectFalse(input->isAllowResampling(), "the untouched input row also starts off");
-
-		output->setAllowResampling(true);
-		output->install();
-		eapo::asio::WrapperRecord record;
-		harness.require(eapo::asio::WrapperRecords::read(registry, output->getWrapperClsid(), record),
-			"the output install writes a wrapper record");
-		harness.expectTrue(record.options.allowResampling, "the selected output row writes AllowResampling");
-
-		// This input row was loaded before the output changed the shared option.
-		// Its untouched false selection must not overwrite that change.
-		input->install();
-		harness.require(eapo::asio::WrapperRecords::read(registry, output->getWrapperClsid(), record),
-			"the shared record survives the input install");
-		harness.expectTrue(record.options.allowResampling,
-			"the untouched input row preserves the output row's AllowResampling choice");
-		const std::wstring key = eapo::asio::WrapperRecords::recordKey(output->getWrapperClsid());
-		harness.expectEqual(registry.readDWORDValue(key, L"AllowResampling"), 1ul,
-			"the shared record stores AllowResampling as one");
-
-		std::vector<std::shared_ptr<AbstractAPOInfo>> reloaded;
-		AsioAPOInfo::appendInfos(reloaded, true, registry);
-		AsioAPOInfo* reloadedInput = nullptr;
-		for (const std::shared_ptr<AbstractAPOInfo>& info : reloaded)
-		{
-			if (info->getDeviceGuid() == toppingClsid)
-				reloadedInput = static_cast<AsioAPOInfo*>(info.get());
-		}
-		harness.require(reloadedInput != nullptr, "the input row reloads");
-		harness.expectTrue(reloadedInput->isAllowResampling(),
-			"the input row reads AllowResampling back as its current option");
-		// A change to resampling alone must be a pending change.
-		harness.expectFalse(reloadedInput->hasChanges(), "a reloaded row has nothing pending");
-		reloadedInput->setAllowResampling(false);
-		harness.expectTrue(reloadedInput->hasChanges(), "the resampling option alone is a pending change");
-		reloadedInput->setAllowResampling(true);
-		harness.expectFalse(reloadedInput->hasChanges(), "putting it back leaves nothing pending");
-
-		output->uninstall();
-		input->uninstall();
 	}
 
 	TEST_CASE(DeviceRecordTests, testAllowResamplingRoundTripAndLegacyRate)

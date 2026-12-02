@@ -20,22 +20,22 @@ namespace
 // Board designation of a feed kind: the untranslated mono token the marker
 // cell posts while the reference resolves. ASCII ">" - DM Mono has no glyph
 // for U+25B8 and the offscreen platform renders tofu.
-QString feedDesignation(const QString& kind)
+QString feedDesignation(ReferenceCardKind kind)
 {
-	if (kind == QStringLiteral("include"))
+	if (kind == ReferenceCardKind::Include)
 		return QStringLiteral("> SRC");
-	if (kind == QStringLiteral("convolution"))
+	if (kind == ReferenceCardKind::Convolution)
 		return QStringLiteral("> IR");
-	if (kind == QStringLiteral("multiconvolution"))
+	if (kind == ReferenceCardKind::MultiConvolution)
 		return QStringLiteral("> IR+");
 	// A Subwoofer Routing feed carries a routing profile.
-	if (kind == QStringLiteral("subwoofer"))
+	if (kind == ReferenceCardKind::Subwoofer)
 		return QStringLiteral("> PROFILE");
 	return QStringLiteral("> DEV");
 }
 }
 
-MatrixReferenceCardView::MatrixReferenceCardView(const QString& kind, QWidget* parent)
+MatrixReferenceCardView::MatrixReferenceCardView(ReferenceCardKind kind, QWidget* parent)
 	: ReferenceCardView(parent), cardKind(kind)
 {
 	QWidget* page = contentWidget();
@@ -45,7 +45,7 @@ MatrixReferenceCardView::MatrixReferenceCardView(const QString& kind, QWidget* p
 
 	// VST: the port strip heads the body. Monochrome furniture under the
 	// colour rationing - the ports are muted ink, never accent.
-	if (cardKind == QStringLiteral("vst"))
+	if (cardKind == ReferenceCardKind::Vst)
 	{
 		portStrip = new QWidget(page);
 		portStrip->setObjectName(QStringLiteral("MatrixRefPortStrip"));

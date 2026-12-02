@@ -34,12 +34,12 @@ QLabel* makeChip(const QString& text, const QString& role, QWidget* parent)
 }
 }
 
-StudioReferenceCardView::StudioReferenceCardView(const QString& kind, QWidget* parent)
+StudioReferenceCardView::StudioReferenceCardView(ReferenceCardKind kind, QWidget* parent)
 	: ReferenceCardView(parent)
 {
 	// The base sets refKind at the first setState; setting it here too lets
 	// children polish against the kind from the very first show.
-	setProperty("refKind", kind);
+	setProperty("refKind", referenceCardKindName(kind));
 
 	QWidget* page = contentWidget();
 	QVBoxLayout* root = new QVBoxLayout(page);

@@ -27,7 +27,7 @@
 #include <cmath>
 
 #include "vst/VSTPluginPath.h"
-#include "ConfigFileReference.h"
+#include "services/security/ConfigFileReference.h"
 #include "VSTPluginCommand.h"
 
 using std::vector;

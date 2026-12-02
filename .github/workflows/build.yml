@@ -165,7 +165,7 @@ jobs:
   # The variant matrix is authored once in .github/simd-variants.psd1 and expanded
   # here, so adding or renaming a variant cannot silently diverge between the
   # manifest, this matrix, the installer, and the release tooling. The same job
-  # lints the channel strings compiled into Installer/AutoInstaller.cpp against
+  # lints the channel strings compiled into Installer/AutoInstallerLogic.cpp against
   # the manifest, and the engine source list Editor.pro keeps in step with
   # Common.vcxproj. Both drifts otherwise surface only inside a matrix leg, and
   # the source-list one only at the Editor link step twenty minutes in.
@@ -608,6 +608,20 @@ jobs:
         & .\.github\scripts\Invoke-EditorOffscreenTest.ps1 `
           -WorkspaceRoot "${{ github.workspace }}" -Gate interface-menu -Platform "${{ matrix.platform }}"
 
+    # The one check that must fail. It records a failure through the verdict
+    # every offscreen check shares (Editor/gallery/GateHarness.h) and does
+    # nothing else; the script passes only when the Editor exits 1 and its
+    # closing line says FAIL. If a recorded failure ever stops failing a
+    # check, this step turns red instead of every other check staying green
+    # (audit #566 TD-38).
+    - name: Run the offscreen checks' negative control
+      if: matrix.primary == true
+      timeout-minutes: 3
+      shell: pwsh
+      run: |
+        & .\.github\scripts\Invoke-EditorOffscreenTest.ps1 `
+          -WorkspaceRoot "${{ github.workspace }}" -Gate harness-negative-control -Platform "${{ matrix.platform }}"
+
     # The list checks above once more in Modern rows. A row holds the same
     # editors as a card in a different layout, and the save sweep found a
     # Send line rewritten without an edit only there. Each run must report
@@ -901,8 +915,13 @@ jobs:
         # went down on 2026-10-23 (site and API answering 404) while its
         # package CDN kept serving, so the last resort downloads the package
         # from the CDN and unpacks it only when it matches the pinned hash.
+        # A package that does not match is not a failed download: the name
+        # and version are right and the bytes are not. Nothing else is tried
+        # after that, because the gallery installers that would come next
+        # are not checked against the hash at all (TECH_DEBT_AUDIT TD-69).
         $ErrorActionPreference = "Stop"
         $version = $env:PESTER_VERSION
+        $script:hashMismatch = $null
         $installers = @(
           @{ Name = "PSResourceGet"; Run = {
             Install-PSResource Pester -Version $version -Repository PSGallery -TrustRepository -Scope CurrentUser -Reinstall -Quiet -ErrorAction Stop
@@ -918,7 +937,10 @@ jobs:
             $archive = Join-Path $env:RUNNER_TEMP "pester.$version.zip"
             Invoke-WebRequest "https://cdn.powershellgallery.com/packages/pester.$version.nupkg" -OutFile $archive -ErrorAction Stop
             $hash = (Get-FileHash $archive -Algorithm SHA256).Hash
-            if ($hash -ne $env:PESTER_NUPKG_SHA256) { throw "pester.$version.nupkg is $hash, not the pinned $env:PESTER_NUPKG_SHA256" }
+            if ($hash -ne $env:PESTER_NUPKG_SHA256) {
+              $script:hashMismatch = "pester.$version.nupkg is $hash, not the pinned $env:PESTER_NUPKG_SHA256"
+              throw $script:hashMismatch
+            }
             $target = Join-Path ([Environment]::GetFolderPath("MyDocuments")) "PowerShell\Modules\Pester\$version"
             Remove-Item -LiteralPath $target -Recurse -Force -ErrorAction SilentlyContinue
             Expand-Archive -LiteralPath $archive -DestinationPath $target -Force
@@ -951,6 +973,7 @@ jobs:
               }
               Write-Host "$($installer.Name) returned without installing Pester $version"
             } catch {
+              if ($script:hashMismatch) { throw "Pester was not installed: $script:hashMismatch" }
               Write-Host "$($installer.Name) failed (round $round): $($_.Exception.Message)"
             }
           }
@@ -1263,8 +1286,9 @@ jobs:
         retention-days: 30
         if-no-files-found: ignore
 
-  # The release waits for every blocking gate (audit #348 D5). main has no
-  # branch protection, so these needs are what keeps a red memcheck, capture
+  # The release waits for every blocking gate (audit #348 D5). main's
+  # "Required checks" ruleset decides what may merge, not what the run after
+  # the merge publishes, so these needs are what keeps a red memcheck, capture
   # gate, installer gate, panel input gate, cppcheck or Pester run from
   # publishing installers and a Velopack feed. New-ReleaseNotes.ps1 reads this list to say what the release waited
   # for. The cross-variant comparison is not a gate; it runs alongside.

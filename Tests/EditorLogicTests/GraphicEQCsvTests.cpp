@@ -12,6 +12,19 @@
 
 // The frequency-response operations both GraphicEQ editors share (audit #467
 // TD-40): the rules the two former copies held, pinned once.
+TEST_CASE(EditorLogicTests, testGraphicEQNormalizationRejectsACurveWithoutAUsableMaximum)
+{
+	std::vector<FilterNode> empty;
+	expectFalse(GraphicEQCsv::normalize(empty),
+		"an empty gain curve has no maximum to normalize with");
+	expectTrue(empty.empty(), "rejecting normalization leaves the empty curve alone");
+
+	std::vector<FilterNode> nodes = { FilterNode(100, -3.0), FilterNode(1000, 2.0) };
+	expectTrue(GraphicEQCsv::normalize(nodes), "a curve with a nonzero maximum is normalized");
+	expectNear(nodes[0].dbGain, -5.0, 1e-12, "normalization shifts the lower node");
+	expectNear(nodes[1].dbGain, 0.0, 1e-12, "normalization puts the maximum at zero");
+}
+
 TEST_CASE(EditorLogicTests, testGraphicEQCsvReadsWritesAndInverts)
 {
 	QString text = QStringLiteral(

@@ -27,7 +27,7 @@
 #include "DeviceEnumeration.h"
 #include "AsioAPOInfo.h"
 #include "VoicemeeterAPOInfo.h"
-#include "DeviceAPOInfoKeys.h"
+#include "services/registry/DeviceAPOInfoKeys.h"
 #include "asio/WrapperRecord.h"
 
 #include "services/registry/RegistryError.h"

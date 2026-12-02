@@ -13,6 +13,7 @@
 #include "SkinGallery.h"
 #include "Editor/gallery/GalleryOutlineCheck.h"
 #include "Editor/gallery/GallerySupport.h"
+#include "Editor/gallery/GateHarness.h"
 
 #include <cmath>
 #include <complex>
@@ -854,9 +855,8 @@ int renderStates(const QDir& outDir, const QString& skinId, const QString& mode,
 	for (const GalleryRow& row : rows)
 		lines.append(commented ? QStringLiteral("# ") + row.line : row.line);
 
-	QScrollArea scrollArea;
-	scrollArea.resize(960, 720);
-	QList<FilterCardRow*> rowWidgets = buildRows(scrollArea, configPath, lines);
+	RowScene scene;
+	QList<FilterCardRow*> rowWidgets = scene.buildRows(configPath, lines);
 	if (rowWidgets.size() != rows.size())
 	{
 		qWarning("SkinGallery: expected %lld rows, got %lld (%s %s)",
@@ -906,9 +906,8 @@ int renderReferenceCheckingScenes(const QDir& outDir, const QString& skinId, con
 	for (const GalleryRow& row : galleryLines)
 		lines.append(row.line);
 
-	QScrollArea scrollArea;
-	scrollArea.resize(960, 720);
-	const QList<FilterCardRow*> allRows = buildRows(scrollArea, configPath, lines);
+	RowScene scene;
+	const QList<FilterCardRow*> allRows = scene.buildRows(configPath, lines);
 	if (allRows.size() != galleryLines.size())
 	{
 		qWarning("SkinGallery: checking scenes expected %lld rows, got %lld (%s %s)",
@@ -971,8 +970,8 @@ int renderReferenceCheckingScenes(const QDir& outDir, const QString& skinId, con
 		}
 	}
 	QApplication::processEvents();
-	if (scrollArea.widget() != nullptr && scrollArea.widget()->layout() != nullptr)
-		scrollArea.widget()->layout()->activate();
+	if (scene.scrollArea().widget() != nullptr && scene.scrollArea().widget()->layout() != nullptr)
+		scene.scrollArea().widget()->layout()->activate();
 	QApplication::processEvents();
 
 	int failures = 0;
@@ -1013,10 +1012,9 @@ void renderPickerScenes(SkinRenderContext& ctx)
 	const QString& mode = ctx.mode;
 	const QString& configPath = ctx.configPath;
 	int& failures = ctx.failures;
-	QScrollArea scrollArea;
-	scrollArea.resize(960, 720);
-	buildRows(scrollArea, configPath, { QStringLiteral("Preamp: -6 dB") });
-	const FilterTable* table = qobject_cast<FilterTable*>(scrollArea.widget());
+	RowScene scene;
+	scene.buildRows(configPath, { QStringLiteral("Preamp: -6 dB") });
+	const FilterTable* table = scene.table();
 	FilterPickerView* picker = SkinManager::instance()->createFilterPicker(nullptr);
 	picker->setEntries(table != nullptr ? table->filterPickerEntries() : QList<FilterPickerEntry>());
 	picker->adjustSize();
@@ -1741,9 +1739,8 @@ void renderCopyFoldScene(SkinRenderContext& ctx)
 	int& failures = ctx.failures;
 	auto surround = std::make_shared<GalleryAPOInfo>(
 		L"Speakers", L"Example Audio 7.1", false, true, 8, 0x63F);
-	QScrollArea scrollArea;
-	scrollArea.resize(960, 720);
-	QList<FilterCardRow*> rows = buildRows(scrollArea, configPath,
+	RowScene scene;
+	QList<FilterCardRow*> rows = scene.buildRows(configPath,
 		{ QStringLiteral("Copy: VC=0.5*L+0.5*R R=L"), QStringLiteral("Copy:") },
 		surround, 0x63F);
 	if (rows.size() != 2)
@@ -1754,7 +1751,7 @@ void renderCopyFoldScene(SkinRenderContext& ctx)
 	}
 	else
 	{
-		FilterTable* table = qobject_cast<FilterTable*>(scrollArea.widget());
+		FilterTable* table = scene.table();
 		auto settle = [&]() {
 			QApplication::processEvents();
 			if (table != nullptr && table->layout() != nullptr)
@@ -1806,9 +1803,8 @@ void renderMultiConvFoldScene(SkinRenderContext& ctx)
 	int& failures = ctx.failures;
 	auto surround = std::make_shared<GalleryAPOInfo>(
 		L"Speakers", L"Example Audio 7.1", false, true, 8, 0x63F);
-	QScrollArea scrollArea;
-	scrollArea.resize(960, 720);
-	QList<FilterCardRow*> rows = buildRows(scrollArea, configPath,
+	RowScene scene;
+	QList<FilterCardRow*> rows = scene.buildRows(configPath,
 		{ QStringLiteral("MultiConvolution: L=0+1 R=2+3 brir.wav") },
 		surround, 0x63F);
 	if (rows.size() != 1)
@@ -1819,7 +1815,7 @@ void renderMultiConvFoldScene(SkinRenderContext& ctx)
 	}
 	else
 	{
-		FilterTable* table = qobject_cast<FilterTable*>(scrollArea.widget());
+		FilterTable* table = scene.table();
 		auto settle = [&]() {
 			QApplication::processEvents();
 			if (table != nullptr && table->layout() != nullptr)
@@ -1874,9 +1870,8 @@ void renderRoutingSectionScene(SkinRenderContext& ctx)
 		QStringLiteral("long") };
 	auto surround = std::make_shared<GalleryAPOInfo>(
 		L"Speakers", L"Example Audio 7.1", false, true, 8, 0x63F);
-	QScrollArea scrollArea;
-	scrollArea.resize(960, 720);
-	QList<FilterCardRow*> rows = buildRows(scrollArea, configPath,
+	RowScene scene;
+	QList<FilterCardRow*> rows = scene.buildRows(configPath,
 		{ QStringLiteral("Send: {0d6a0000-0000-4000-8000-000000000002} L=L+0.5*R R=R Latency=20"),
 		  QStringLiteral("MultiConvolution: L=0+1 R=2+3 brir.wav"),
 		  QStringLiteral("Send: {0d6a0000-0000-4000-8000-000000000002}"
@@ -1892,7 +1887,7 @@ void renderRoutingSectionScene(SkinRenderContext& ctx)
 		return;
 	}
 
-	FilterTable* table = qobject_cast<FilterTable*>(scrollArea.widget());
+	FilterTable* table = scene.table();
 	auto settle = [&]() {
 		QApplication::processEvents();
 		if (table != nullptr && table->layout() != nullptr)
@@ -1952,10 +1947,9 @@ void renderProbeScenes(SkinRenderContext& ctx)
 		std::shared_ptr<GalleryAPOInfo> device;
 		if (channels > 0)
 			device = std::make_shared<GalleryAPOInfo>(L"Speakers", L"Probe Audio", false, true, channels, mask);
-		QScrollArea scrollArea;
-		scrollArea.resize(width, 720);
-		QList<FilterCardRow*> rows = buildGateRows(scrollArea, ctx.configPath, lines, device, mask);
-		FilterTable* table = qobject_cast<FilterTable*>(scrollArea.widget());
+		RowScene scene(QSize(width, 720));
+		QList<FilterCardRow*> rows = scene.buildGateRows(ctx.configPath, lines, device, mask);
+		FilterTable* table = scene.table();
 		for (int pass = 0; pass < 6; pass++)
 		{
 			QApplication::processEvents();
@@ -1996,9 +1990,8 @@ void renderTableScenes(SkinRenderContext& ctx)
 	// are injected synthetically: the outer If is taken, the nested If is
 	// false, the ElseIf chain is short-circuited and the Else is dead.
 	{
-		QScrollArea scrollArea;
-		scrollArea.resize(960, 720);
-		buildRows(scrollArea, configPath, {
+		RowScene scene;
+		scene.buildRows(configPath, {
 			QStringLiteral("Eval: bassBoost = 6"),
 			QStringLiteral("If: outputChannelCount >= 6"),
 			QStringLiteral("Preamp: -3 dB"),
@@ -2012,7 +2005,7 @@ void renderTableScenes(SkinRenderContext& ctx)
 			QStringLiteral("EndIf:"),
 			QStringLiteral("Delay: 5 ms")
 		});
-		FilterTable* table = qobject_cast<FilterTable*>(scrollArea.widget());
+		FilterTable* table = scene.table();
 		if (table == nullptr)
 		{
 			qWarning("SkinGallery: logic scene has no table (%s %s)", qPrintable(skinId), qPrintable(mode));
@@ -2050,13 +2043,12 @@ void renderTableScenes(SkinRenderContext& ctx)
 	// the way the logic scene injects its facts. No skin paints it yet: the row
 	// carries it only as a tooltip, so this shot pins the row as it looks today.
 	{
-		QScrollArea scrollArea;
-		scrollArea.resize(960, 240);
-		buildRows(scrollArea, configPath, {
+		RowScene scene(QSize(960, 240));
+		scene.buildRows(configPath, {
 			QStringLiteral("Filter 1: ON PK Fc 1000 Hz Gain 6 dB Q 0.71"),
 			QStringLiteral("VSTPlugin: Library missing.dll")
 		});
-		FilterTable* table = qobject_cast<FilterTable*>(scrollArea.widget());
+		FilterTable* table = scene.table();
 		if (table == nullptr)
 		{
 			qWarning("SkinGallery: setup error scene has no table (%s %s)", qPrintable(skinId), qPrintable(mode));
@@ -2080,9 +2072,8 @@ void renderTableScenes(SkinRenderContext& ctx)
 	// where the rail only shows extent), the Copy member keeps its own
 	// destination badges, and Channel: ALL returns the tail to unbadged.
 	{
-		QScrollArea scrollArea;
-		scrollArea.resize(960, 560);
-		buildRows(scrollArea, configPath, {
+		RowScene scene(QSize(960, 560));
+		scene.buildRows(configPath, {
 			QStringLiteral("Channel: L R"),
 			QStringLiteral("Filter 1: ON PK Fc 1000 Hz Gain 6 dB Q 0.71"),
 			QStringLiteral("Delay: 5 ms"),
@@ -2090,7 +2081,7 @@ void renderTableScenes(SkinRenderContext& ctx)
 			QStringLiteral("Channel: ALL"),
 			QStringLiteral("Preamp: -3 dB")
 		});
-		FilterTable* table = qobject_cast<FilterTable*>(scrollArea.widget());
+		FilterTable* table = scene.table();
 		if (table == nullptr)
 		{
 			qWarning("SkinGallery: channel scope scene has no table (%s %s)", qPrintable(skinId), qPrintable(mode));
@@ -2115,9 +2106,8 @@ void renderVelvetScenes(SkinRenderContext& ctx)
 	// The expanded state is part of the card contract: all expert controls
 	// remain reachable without changing the compact default presentation.
 	{
-		QScrollArea scrollArea;
-		scrollArea.resize(960, 720);
-		const QList<FilterCardRow*> rows = buildRows(scrollArea, configPath, {
+		RowScene scene;
+		const QList<FilterCardRow*> rows = scene.buildRows(configPath, {
 			QStringLiteral("Velvet: Mode=Dynamic Amount=100% Length=27.5625ms Density=1088.435/s Evolution=5s Transition=250ms Decay=-60dB Variation=2050083136")
 		});
 		if (rows.size() != 1)
@@ -2154,9 +2144,8 @@ void renderVelvetScenes(SkinRenderContext& ctx)
 	// parameter row. The primary controls must wrap/contract without forcing a
 	// horizontal scrollbar; advanced controls stay folded.
 	{
-		QScrollArea scrollArea;
-		scrollArea.resize(520, 640);
-		const QList<FilterCardRow*> rows = buildRows(scrollArea, configPath, {
+		RowScene scene(QSize(520, 640));
+		const QList<FilterCardRow*> rows = scene.buildRows(configPath, {
 			QStringLiteral("Velvet: Mode=Dynamic Amount=100% Length=27.5625ms Density=1088.435/s Evolution=5s Transition=250ms Decay=-60dB Variation=2050083136")
 		});
 		if (rows.size() != 1)
@@ -2187,10 +2176,9 @@ void renderFocusScenes(SkinRenderContext& ctx)
 	for (const GalleryRow& row : galleryLines)
 		lines.append(row.line);
 
-	QScrollArea scrollArea;
-	scrollArea.resize(960, 720);
-	const QList<FilterCardRow*> allRows = buildRows(scrollArea, ctx.configPath, lines);
-	FilterTable* table = qobject_cast<FilterTable*>(scrollArea.widget());
+	RowScene scene;
+	const QList<FilterCardRow*> allRows = scene.buildRows(ctx.configPath, lines);
+	FilterTable* table = scene.table();
 	if (allRows.size() != galleryLines.size() || table == nullptr
 		|| table->documentItems().size() != galleryLines.size())
 	{
@@ -2261,9 +2249,8 @@ void renderRowScenes(SkinRenderContext& ctx)
 		QList<QString> lines;
 		for (const GalleryRow& row : galleryLines)
 			lines.append(row.line);
-		QScrollArea scrollArea;
-		scrollArea.resize(960, 720);
-		const QList<FilterCardRow*> rows = buildRows(scrollArea, configPath, lines, nullptr, 0, FilterTable::ModernRows);
+		RowScene scene;
+		const QList<FilterCardRow*> rows = scene.buildRows(configPath, lines, nullptr, 0, FilterTable::ModernRows);
 		if (rows.size() != galleryLines.size())
 		{
 			qWarning("SkinGallery: expected %lld rows in rows, got %lld (%s %s)",
@@ -2288,9 +2275,8 @@ void renderRowScenes(SkinRenderContext& ctx)
 	// beside rows. The outer condition is taken and the Else is not, injected
 	// as the logic scene injects its facts.
 	{
-		QScrollArea scrollArea;
-		scrollArea.resize(960, 720);
-		const QList<FilterCardRow*> rows = buildRows(scrollArea, configPath, {
+		RowScene scene;
+		const QList<FilterCardRow*> rows = scene.buildRows(configPath, {
 			QStringLiteral("Preamp: -6 dB"),
 			QStringLiteral("Filter 1: ON PK Fc 1000 Hz Gain 6 dB Q 0.71"),
 			QStringLiteral("If: outputChannelCount >= 6"),
@@ -2300,7 +2286,7 @@ void renderRowScenes(SkinRenderContext& ctx)
 			QStringLiteral("EndIf:"),
 			QStringLiteral("Copy: SL=L SR=R")
 		}, nullptr, 0, FilterTable::ModernRows);
-		FilterTable* table = qobject_cast<FilterTable*>(scrollArea.widget());
+		FilterTable* table = scene.table();
 		if (table == nullptr)
 		{
 			qWarning("SkinGallery: rows table scene has no table (%s %s)", qPrintable(skinId), qPrintable(mode));
@@ -2337,15 +2323,14 @@ void renderRowScenes(SkinRenderContext& ctx)
 	// virtual channel the line has nine seats and fits in every skin.
 	{
 		auto surround = std::make_shared<GalleryAPOInfo>(L"Speakers", L"Example Audio 7.1", false, true, 8, 0x63F);
-		QScrollArea scrollArea;
-		scrollArea.resize(960, 720);
-		const QList<FilterCardRow*> rows = buildRows(scrollArea, configPath, {
+		RowScene scene;
+		const QList<FilterCardRow*> rows = scene.buildRows(configPath, {
 			QStringLiteral("Copy: VC=0.5*L+0.5*R"),
 			QStringLiteral("Channel: L R"),
 			QStringLiteral("Filter 1: ON PK Fc 4000 Hz Gain -3 dB Q 4.5"),
 			QStringLiteral("Channel: all")
 		}, surround, 0x63F, FilterTable::ModernRows);
-		FilterTable* table = qobject_cast<FilterTable*>(scrollArea.widget());
+		FilterTable* table = scene.table();
 		if (table == nullptr || rows.size() != 4)
 		{
 			qWarning("SkinGallery: rows channels8 scene could not build its table (%s %s)", qPrintable(skinId), qPrintable(mode));
@@ -2365,11 +2350,10 @@ void renderRowScenes(SkinRenderContext& ctx)
 	const QString filterLine = QStringLiteral("Filter 1: ON PK Fc 1000 Hz Gain 6 dB Q 0.71");
 	const auto stateScene = [&](const QString& state, const QString& subject,
 		const std::function<void(QScrollArea&, FilterTable*, const QList<FilterCardRow*>&)>& stage) {
-		QScrollArea scrollArea;
-		scrollArea.resize(960, 400);
-		const QList<FilterCardRow*> rows = buildRows(scrollArea, configPath,
+		RowScene scene(QSize(960, 400));
+		const QList<FilterCardRow*> rows = scene.buildRows(configPath,
 			{ QStringLiteral("Preamp: -3 dB"), subject, QStringLiteral("Delay: 5 ms") }, nullptr, 0, FilterTable::ModernRows);
-		FilterTable* table = qobject_cast<FilterTable*>(scrollArea.widget());
+		FilterTable* table = scene.table();
 		if (table == nullptr || rows.size() != 3 || table->documentItems().size() != 3)
 		{
 			qWarning("SkinGallery: rows state %s could not build its table (%s %s)", qPrintable(state),
@@ -2377,7 +2361,7 @@ void renderRowScenes(SkinRenderContext& ctx)
 			failures++;
 			return;
 		}
-		stage(scrollArea, table, rows);
+		stage(scene.scrollArea(), table, rows);
 		QApplication::processEvents();
 		checkRowLayout(rows, QStringLiteral("rows-states"), state);
 		failures += saveGrab(table, outDir, skinId, mode, QStringLiteral("rows-states"), state) ? 0 : 1;
@@ -2584,13 +2568,12 @@ int renderHeritage(const QDir& outDir, const QString& configPath)
 		for (const GalleryRow& row : galleryRows())
 			lines.append(commented ? QStringLiteral("# ") + row.line : row.line);
 
-		QScrollArea scrollArea;
-		scrollArea.resize(960, 720);
-		buildRows(scrollArea, configPath, lines);
-		scrollArea.show();
+		RowScene scene;
+		scene.buildRows(configPath, lines);
+		scene.scrollArea().show();
 		QCoreApplication::processEvents();
 
-		QPixmap dump = scrollArea.widget()->grab();
+		QPixmap dump = scene.scrollArea().widget()->grab();
 		const QString fileName = outDir.filePath(QStringLiteral("heritage_%1.png")
 				.arg(commented ? QStringLiteral("disabled") : QStringLiteral("normal")));
 		if (dump.isNull() || !dump.save(fileName))
@@ -2610,12 +2593,13 @@ int run(const QStringList& arguments)
 		qWarning("Usage: Editor --skin-gallery <outDir> [--skin-gallery-skins id,id,...] [--list-mode cards|rows]");
 		return 2;
 	}
+	GateVerdict verdict("SkinGallery");
 
 	QDir outDir(arguments.at(flagIndex + 1));
 	if (!outDir.mkpath(QStringLiteral(".")))
 	{
-		qWarning("SkinGallery: cannot create output directory %s", qPrintable(outDir.absolutePath()));
-		return 2;
+		verdict.fail(QStringLiteral("cannot create output directory %1").arg(outDir.absolutePath()));
+		return verdict.finish();
 	}
 
 	QStringList skinIds;
@@ -2651,39 +2635,37 @@ int run(const QStringList& arguments)
 	QDir fixtureRoot = galleryFixtureRoot();
 	if (fixtureRoot.exists() && !fixtureRoot.removeRecursively())
 	{
-		qWarning("SkinGallery: cannot clear the fixture directory %s", qPrintable(fixtureRoot.absolutePath()));
-		return 2;
+		verdict.fail(QStringLiteral("cannot clear the fixture directory %1").arg(fixtureRoot.absolutePath()));
+		return verdict.finish();
 	}
 	const QString configPath = fixtureRoot.mkpath(QStringLiteral(".")) ? buildReferenceFiles(fixtureRoot) : QString();
 	if (configPath.isEmpty())
 	{
-		qWarning("SkinGallery: cannot write reference target files under %s", qPrintable(fixtureRoot.absolutePath()));
-		return 2;
+		verdict.fail(QStringLiteral("cannot write reference target files under %1").arg(fixtureRoot.absolutePath()));
+		return verdict.finish();
 	}
 
-	int failures = 0;
 	if (qEnvironmentVariableIsSet("EAPO_GALLERY_LEGACY"))
 	{
 		// Heritage mode is skin-independent; render its two dumps and return
 		// through main's shared worker shutdown.
-		failures += renderHeritage(outDir, configPath);
-		std::fflush(nullptr);
-		return failures == 0 ? 0 : 1;
+		verdict.add(renderHeritage(outDir, configPath));
+		return verdict.finish();
 	}
 	for (const QString& skinId : skinIds)
 	{
-		failures += renderSkin(outDir, skinId.trimmed(), configPath, true);
-		failures += renderSkin(outDir, skinId.trimmed(), configPath, false);
+		verdict.add(renderSkin(outDir, skinId.trimmed(), configPath, true));
+		verdict.add(renderSkin(outDir, skinId.trimmed(), configPath, false));
 	}
 	// The rack reference cards' labels print whole whenever the label strip
 	// got the width they asked for.
 	for (const QString& skinId : skinIds)
 	{
 		if (skinId.trimmed() == QStringLiteral("rack"))
-			failures += checkEngravedLabelFit();
+			verdict.add(checkEngravedLabelFit());
 	}
 	// Tooltips wear the skin's type, not the system message font.
-	failures += checkTooltipFaces(skinIds);
+	verdict.add(checkTooltipFaces(skinIds));
 
 	// Self-check the shot count so a silently dropped skin, row or state fails
 	// the run even when every attempted grab succeeded. galleryRows() drives the
@@ -2703,7 +2685,7 @@ int run(const QStringList& arguments)
 		qWarning("SkinGallery: expected %d shots (%d skins x 2 modes x (%d rows x %d + %d extras) + %d row skins x 2 modes x %d), wrote %d",
 			expected, static_cast<int>(skinIds.size()), static_cast<int>(galleryRows().size()), kStatesPerRow, extraShots,
 			rowSkins, rowShots, actual);
-		failures++;
+		verdict.add(1);
 	}
 	for (const QString& skinId : skinIds)
 	{
@@ -2722,7 +2704,7 @@ int run(const QStringList& arguments)
 					{
 						qWarning("SkinGallery: registered scenario output is missing: %s",
 							qPrintable(fileName));
-						failures++;
+						verdict.add(1);
 					}
 				}
 			}
@@ -2738,7 +2720,7 @@ int run(const QStringList& arguments)
 		if (!list.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text))
 		{
 			qWarning("SkinGallery: could not write nondeterministic.txt");
-			failures++;
+			verdict.add(1);
 		}
 		else if (!skinIds.isEmpty())
 		{
@@ -2766,8 +2748,6 @@ int run(const QStringList& arguments)
 	// --skin-gallery is a headless one-shot: by this point every screenshot has
 	// been rendered and flushed to disk. Return the verdict so main can stop the
 	// shared background workers before static destruction (audit #467 TD-33).
-	const int status = failures == 0 ? 0 : 1;
-	std::fflush(nullptr);
-	return status;
+	return verdict.finish();
 }
 }

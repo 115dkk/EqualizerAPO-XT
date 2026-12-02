@@ -91,6 +91,25 @@ $plan = [pscustomobject]@{
 }
 if ($PlanOnly) { return $plan }
 
+# The hooks' elevated relaunch (relaunchElevatedAndWait in Editor/main.cpp) runs
+# in no check: this script starts the hooks from a process that is already
+# elevated (TECH_DEBT_AUDIT TD-04). Whether a runner could start one without
+# elevation depends on its UAC settings and on the token this job has, which
+# nobody had written down. They are printed here, read-only, so that the next
+# attempt starts from facts.
+try {
+    $uacPolicy = Get-ItemProperty -Path "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System" -ErrorAction Stop
+    $identity = [System.Security.Principal.WindowsIdentity]::GetCurrent()
+    $isAdministrator = ([System.Security.Principal.WindowsPrincipal]::new($identity)).IsInRole(
+        [System.Security.Principal.WindowsBuiltInRole]::Administrator)
+    $integrity = @(& whoami.exe /groups 2>$null | Select-String -Pattern "Mandatory Label") -join "; "
+    Write-Host ("Runner elevation facts: EnableLUA={0} ConsentPromptBehaviorAdmin={1} administrator={2} shell={3} {4}" -f
+        $uacPolicy.EnableLUA, $uacPolicy.ConsentPromptBehaviorAdmin, $isAdministrator,
+        [bool](Get-Process -Name explorer -ErrorAction SilentlyContinue), $integrity.Trim())
+} catch {
+    Write-Host "Runner elevation facts: could not be read ($($_.Exception.Message))"
+}
+
 function Get-AudioServiceState {
     $service = Get-Service -Name Audiosrv -ErrorAction SilentlyContinue
     if ($service) { return "$($service.Status)" }

@@ -39,16 +39,20 @@ namespace
 	ConvolverMuteDiagnostics convolutionMuteDiagnostics;
 }
 
-ConvolutionFilter::ConvolutionFilter(JudgedPath filename, bool ignoreTrailingSilence, bool parallelConvolution)
+ConvolutionFilter::ConvolutionFilter(JudgedPath filename, bool ignoreTrailingSilence,
+	bool parallelConvolution, std::function<void(const std::wstring&)> reportLoadFailure)
 	: ConvolutionFilter(std::move(filename), convolutionMuteDiagnostics,
-		kFrameCountMismatchLogPrefix, ignoreTrailingSilence, parallelConvolution)
+		kFrameCountMismatchLogPrefix, ignoreTrailingSilence, parallelConvolution,
+		std::move(reportLoadFailure))
 {
 }
 
 ConvolutionFilter::ConvolutionFilter(JudgedPath filename, ConvolverMuteDiagnostics& muteDiagnostics,
-	const wchar_t* muteLogPrefix, bool ignoreTrailingSilence, bool parallelConvolution)
-	: bank(muteDiagnostics, muteLogPrefix), filename(std::move(filename)),
-	  ignoreTrailingSilence(ignoreTrailingSilence), parallelConvolution(parallelConvolution)
+	const wchar_t* muteLogPrefix, bool ignoreTrailingSilence, bool parallelConvolution,
+	std::function<void(const std::wstring&)> reportLoadFailure)
+	: bank(muteDiagnostics, muteLogPrefix),
+	  impulseResponse(std::move(filename), ignoreTrailingSilence, parallelConvolution,
+		  std::move(reportLoadFailure))
 {
 }
 
@@ -99,32 +103,25 @@ void ConvolutionFilter::process(double** output, double** input, unsigned frameC
 
 void ConvolutionFilter::cleanup()
 {
-	fanOutLease = {};
-	fanOutGovernor = {};
-	parallelWork = false;
 	// Deferred report of the mute path that process() took on the audio
 	// thread, then disarm and release the units (close-then-free), in one call.
-	bank.finishAndReport();
 	// Release this filter's hold on the cached IR. With the cache holding only weak
 	// references, dropping the last shared_ptr frees the entry.
-	irEntry.reset();
+	impulseResponse.cleanup(bank, parallelWork, fanOutLease, fanOutGovernor);
 }
 
 void ConvolutionFilter::initializeFilters(unsigned frameCount)
 {
-	const wstring displayPath = filename.path();
-	auto ir = loadIrCached(filename, sampleRate, ignoreTrailingSilence);
-	filename = JudgedPath{};
-	if (!ir)
-		return;
-
 	// Pin the cached IR for this filter's lifetime. The process-wide cache keeps
 	// only a weak reference, so this member is what keeps the entry resident while
 	// the filter exists; cleanup() releases it.
-	irEntry = ir;
+	const ImpulseResponseConvolver::Loaded loaded = impulseResponse.load(sampleRate);
+	if (!loaded)
+		return;
+	const IrCacheEntry* const ir = loaded.entry;
 
 	TraceF(L"Convolving using impulse response file %s (%u channels, %u frames)",
-		displayPath.c_str(), ir->channels, ir->frames);
+		loaded.displayPath.c_str(), ir->channels, ir->frames);
 
 	// Build one immutable frequency-domain filter bank per distinct IR channel.
 	// Output channels that reuse a mono/stereo IR still receive independent
@@ -138,14 +135,7 @@ void ConvolutionFilter::initializeFilters(unsigned frameCount)
 			i < distinctIrChannels ? i : irChannel };
 	}
 	bank.install(buildConvolverArray(sources, frameCount), frameCount);
-	if (bank.installed() && parallelConvolution && channelCount >= 2)
-	{
-		// Workers are started only for a filter that will use them.
-		parallelWork = useConvolverFanOut(channelCount, ir->frames, *bank.unit(0));
-		if (parallelWork)
-		{
-			fanOutGovernor = {};
-			fanOutLease = eapo::rt::FanOut::Lease::acquire();
-		}
-	}
+	// Workers are started only for a filter that will use them.
+	impulseResponse.armFanOut(bank, channelCount, ir->frames, parallelWork,
+		fanOutLease, fanOutGovernor);
 }

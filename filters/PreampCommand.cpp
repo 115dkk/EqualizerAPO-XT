@@ -41,7 +41,7 @@ bool PreampCommand::parse(const std::wstring& command,
 	const int matched = swscanf(value.c_str(), L" %lf dB", &preampDb);
 #endif
 	if (matched == 1 && std::isfinite(preampDb)
-		&& preampDb >= -200.0 && preampDb <= 200.0
+		&& preampDb >= minimumDbGain && preampDb <= maximumDbGain
 		&& std::isfinite(std::pow(10.0, preampDb / 20.0)))
 	{
 		out.valid = true;

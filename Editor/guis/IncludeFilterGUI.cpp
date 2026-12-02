@@ -19,7 +19,7 @@
 
 #include <QFileDialog>
 
-#include "filters/ConfigFileReference.h"
+#include "services/security/ConfigFileReference.h"
 #include "Editor/widgets/cards/FileReferenceController.h"
 #include "services/security/AudioEngineAccess.h"
 #include "Editor/SkinManager.h"

@@ -24,6 +24,7 @@ class QRect;
 class QToolBar;
 class QWidget;
 class ReferenceCardView;
+enum class ReferenceCardKind;
 struct AnalysisGraphState;
 struct BadgeTreatment;
 struct CommandRowInfo;
@@ -144,7 +145,7 @@ public:
 
 	// The reference-card body view for the active skin
 	// (ISkin::createReferenceCardView). kind is ReferenceCardState::kind.
-	ReferenceCardView* createReferenceCardView(const QString& kind, QWidget* parent) const;
+	ReferenceCardView* createReferenceCardView(ReferenceCardKind kind, QWidget* parent) const;
 
 	// Main toolbar icons/chrome for the active skin (ISkin::styleMainToolbar).
 	void styleMainToolbar(QToolBar* toolBar) const;

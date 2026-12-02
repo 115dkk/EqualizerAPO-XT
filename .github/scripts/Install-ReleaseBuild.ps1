@@ -65,7 +65,10 @@ else {
 }
 
 if (-not $SkipInstall) {
-    $process = Start-Process -FilePath $setup -ArgumentList "--silent" -PassThru -Wait
+    # The downloads above needed the job's token; the installer does not
+    # (TECH_DEBT_AUDIT TD-114).
+    Import-Module (Join-Path $PSScriptRoot "ApoEndpointHarness.psm1") -Force
+    $process = Invoke-WithoutJobCredentials { Start-Process -FilePath $setup -ArgumentList "--silent" -PassThru -Wait }
     if ($process.ExitCode -ne 0) {
         throw "Setup exited with $($process.ExitCode)"
     }

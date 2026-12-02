@@ -83,4 +83,42 @@ function Invoke-TestExecutable {
     }
 }
 
-Export-ModuleMember -Function Invoke-TestExecutable
+function Invoke-TestSuites {
+    <#
+    .SYNOPSIS
+        Runs every suite, each under the same deadline, and fails once at
+        the end with all the failures.
+
+    .DESCRIPTION
+        A caller that threw at the first failing suite hid the suites after
+        it: one failure in the first suite and nothing was known about the
+        other three (TECH_DEBT_AUDIT TD-86). A suite is a hashtable with
+        Name and FilePath and, optionally, Arguments. An executable that is
+        not there is that suite's failure and does not stop the others.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)] [hashtable[]] $Suites,
+        [Parameter(Mandatory)] [ValidateRange(0.1, 86400.0)] [double] $TimeoutSeconds
+    )
+
+    $failures = @()
+    foreach ($suite in $Suites) {
+        try {
+            if (-not (Test-Path -LiteralPath $suite.FilePath)) {
+                throw "$($suite.Name): Test executable not found: $($suite.FilePath)"
+            }
+            $arguments = if ($suite.ContainsKey("Arguments")) { @($suite.Arguments) } else { @() }
+            Invoke-TestExecutable -Name $suite.Name -FilePath $suite.FilePath -Arguments $arguments `
+                -TimeoutSeconds $TimeoutSeconds
+        } catch {
+            $failures += $_.Exception.Message
+            Write-Host "FAILED: $($_.Exception.Message)"
+        }
+    }
+    if ($failures.Count -gt 0) {
+        throw "$($failures.Count) of $($Suites.Count) test suites failed: $($failures -join '; ')"
+    }
+}
+
+Export-ModuleMember -Function Invoke-TestExecutable, Invoke-TestSuites

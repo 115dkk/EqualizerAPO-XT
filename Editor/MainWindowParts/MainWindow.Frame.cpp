@@ -40,7 +40,7 @@
 
 void MainWindow::setupWindowChrome()
 {
-	QSettings settings(EditorSettingsStore::path(EDITOR_REGPATH), QSettings::NativeFormat);
+	QSettings settings = EditorSettingsStore::openStore();
 	// The legacy editor keeps the stock Windows caption: the custom title strip
 	// is part of the modern presentation.
 	useCustomFrame = !settings.value(QLatin1String(EditorSettings::Keys::NativeTitleBar), false).toBool()

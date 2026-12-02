@@ -68,7 +68,7 @@
 
 	Key paths and value names compare case-insensitively, which is what the
 	Windows registry does. The device code always builds its paths from the
-	constants in devices/DeviceAPOInfoKeys.h, so this never actually matters -
+	constants in services/registry/DeviceAPOInfoKeys.h, so this never actually matters -
 	it is here so that the fake cannot be stricter than the thing it stands in
 	for.
 */
@@ -103,6 +103,7 @@ public:
 		{
 			String,
 			Dword,
+			Qword,
 			Binary,
 			MultiString
 		};
@@ -110,6 +111,7 @@ public:
 		Type type = Type::String;
 		std::wstring stringValue;
 		unsigned long dwordValue = 0;
+		std::uint64_t qwordValue = 0;
 		std::vector<unsigned char> binaryValue;
 		std::vector<std::wstring> multiValue;
 	};
@@ -160,6 +162,14 @@ public:
 		Value stored;
 		stored.type = Value::Type::Dword;
 		stored.dwordValue = value;
+		ensureKey(key)[valuename] = stored;
+	}
+
+	void seedQword(const std::wstring& key, const std::wstring& valuename, std::uint64_t value)
+	{
+		Value stored;
+		stored.type = Value::Type::Qword;
+		stored.qwordValue = value;
 		ensureKey(key)[valuename] = stored;
 	}
 
@@ -239,6 +249,14 @@ public:
 		if (value.type != Value::Type::Dword)
 			throw RegistryError(L"Registry value " + key + L"\\" + valuename + L" has wrong type");
 		return value.dwordValue;
+	}
+
+	std::uint64_t readQWORDValue(const std::wstring& key, const std::wstring& valuename) const override
+	{
+		const Value& value = requireValue(key, valuename);
+		if (value.type != Value::Type::Qword)
+			throw RegistryError(L"Registry value " + key + L"\\" + valuename + L" has wrong type");
+		return value.qwordValue;
 	}
 
 	std::vector<std::wstring> readMultiValue(const std::wstring& key, const std::wstring& valuename) const override
@@ -328,6 +346,14 @@ public:
 		Value stored;
 		stored.type = Value::Type::Dword;
 		stored.dwordValue = value;
+		store(key, valuename, stored);
+	}
+
+	void writeQWORDValue(const std::wstring& key, const std::wstring& valuename, std::uint64_t value) override
+	{
+		Value stored;
+		stored.type = Value::Type::Qword;
+		stored.qwordValue = value;
 		store(key, valuename, stored);
 	}
 

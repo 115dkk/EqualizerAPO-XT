@@ -101,7 +101,7 @@ private:
 	// Accumulates the engine facts across the APO lifecycle (premix at
 	// Initialize, device identity when the endpoint is known, stream format
 	// at LockForProcess) for the one initialize(setup) call (audit #250 A6).
-	EngineSetup engineSetup;
+	EngineSetup engineSetup{EngineHost::Apo};
 	bool allowSilentBufferModification;
 
 	void sendMessage(std::wstring& deviceTestPipeName, const std::wstring& deviceGuid, GUID apoGuid, const std::string& phase);

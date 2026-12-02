@@ -1,3 +1,8 @@
+# Written for and tested with PowerShell 7 (pwsh), the shell every CI job
+# runs it in. Windows PowerShell 5.1, which a VS Developer PowerShell
+# shortcut may open, stopped at the first line with a positional-parameter
+# error instead of saying so (TECH_DEBT_AUDIT TD-109).
+#requires -Version 7.0
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)] [string] $WorkspaceRoot,
@@ -25,8 +30,9 @@ if (-not $PSBoundParameters.ContainsKey("ArchFlag")) { $ArchFlag = $variant.MsBu
 # rot; their own gates execute them.
 Import-Module (Join-Path $PSScriptRoot "BuildModel.psm1") -Force
 $projects = @(Get-EapoProjectGraph -Tag solution | ForEach-Object Path)
-# Both runner images ship VS 2026. The ARM64 image (windows-11-arm, which moved
-# to windows-11-vs2026-arm64 in September 2026) keeps the v143 ARM64 compilers
+# Both runner images ship VS 2026. The ARM64 image (label
+# windows-11-vs2026-arm; the windows-11-arm label moved onto it in
+# September 2026) keeps the v143 ARM64 compilers
 # but carries ATL for ARM64 only for the default v145 toolset, so a v143 build
 # of EqualizerAPO.dll stopped linking there (LNK1104 atls.lib).
 $platformToolset = "v145"
@@ -135,8 +141,11 @@ if ($installerProject) {
 
 $env:PATH = "$env:FFTW_LIB;$env:LIBSNDFILE_LIB;$qtRoot\bin;$env:PATH"
 Import-Module (Join-Path $PSScriptRoot "TestExecution.psm1") -Force
-foreach ($name in $runtimeTests) {
-    $testExe = Join-Path $WorkspaceRoot "Tests\$name\$Platform\Release\$name.exe"
-    if (-not (Test-Path $testExe)) { throw "Test executable not found: $testExe" }
-    Invoke-TestExecutable -Name $name -FilePath $testExe -TimeoutSeconds ($SuiteTimeoutMinutes * 60)
+# Every suite runs; the failures are reported together at the end
+# (TECH_DEBT_AUDIT TD-86).
+$suiteRuns = @($runtimeTests | ForEach-Object {
+    @{ Name = $_; FilePath = (Join-Path $WorkspaceRoot "Tests\$_\$Platform\Release\$_.exe") }
+})
+if ($suiteRuns.Count -gt 0) {
+    Invoke-TestSuites -Suites $suiteRuns -TimeoutSeconds ($SuiteTimeoutMinutes * 60)
 }

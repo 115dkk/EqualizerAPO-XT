@@ -49,20 +49,27 @@ public:
 	ConfigSwapChannel(const ConfigSwapChannel&) = delete;
 	ConfigSwapChannel& operator=(const ConfigSwapChannel&) = delete;
 
-	bool acquirePublishPermit(DWORD milliseconds = INFINITE)
+	enum class PublishPermitResult
+	{
+		Acquired,
+		TimedOut,
+		ShuttingDown
+	};
+
+	PublishPermitResult acquirePublishPermitResult(DWORD milliseconds)
 	{
 #ifdef _WIN32
 		HANDLE handles[2] = {shutdownEvent.get(), publishPermit.get()};
 		const DWORD result = Win32Event::waitAny(2, handles, milliseconds);
 		if (result == WAIT_OBJECT_0)
-			return false;
+			return PublishPermitResult::ShuttingDown;
 		if (result == WAIT_OBJECT_0 + 1)
 		{
 			permitHeld.store(true, std::memory_order_release);
-			return true;
+			return PublishPermitResult::Acquired;
 		}
 		if (result == WAIT_TIMEOUT)
-			return false;
+			return PublishPermitResult::TimedOut;
 		throw std::system_error(static_cast<int>(GetLastError()),
 			std::system_category(), "WaitForMultipleObjects");
 #else
@@ -76,18 +83,23 @@ public:
 				: (std::min)(std::chrono::milliseconds(100),
 					std::chrono::duration_cast<std::chrono::milliseconds>(deadline - std::chrono::steady_clock::now()));
 			if (wait.count() < 0)
-				return false;
+				return PublishPermitResult::TimedOut;
 			if (publishPermit.try_acquire_for(wait))
 			{
 				permitHeld.store(true, std::memory_order_release);
-				return true;
+				return PublishPermitResult::Acquired;
 			}
 			if (deadline != std::chrono::steady_clock::time_point::max()
 				&& std::chrono::steady_clock::now() >= deadline)
-				return false;
+				return PublishPermitResult::TimedOut;
 		}
-		return false;
+		return PublishPermitResult::ShuttingDown;
 #endif
+	}
+
+	bool acquirePublishPermit(DWORD milliseconds = INFINITE)
+	{
+		return acquirePublishPermitResult(milliseconds) == PublishPermitResult::Acquired;
 	}
 
 	// Safe on the RT thread: no C++ mutex, allocation, or wait.

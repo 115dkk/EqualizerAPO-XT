@@ -1,4 +1,4 @@
-﻿/*
+/*
     This file is part of EqualizerAPO, a system-wide equalizer.
     Copyright (C) 2012  Jonas Thedering
 
@@ -117,6 +117,39 @@ unsigned long WindowsRegistry::readDWORDValue(const wstring& key, const wstring&
 	return result;
 }
 
+std::uint64_t WindowsRegistry::readQWORDValue(const wstring& key, const wstring& valuename) const
+{
+	std::uint64_t result = 0;
+
+	winutil::UniqueRegistryKey keyHandle(openKey(key, KEY_QUERY_VALUE | KEY_WOW64_64KEY));
+
+	LSTATUS status;
+	DWORD type;
+	DWORD bufSize;
+	status = RegQueryValueExW(keyHandle.get(), valuename.c_str(), nullptr, &type, nullptr, &bufSize);
+	if (status != ERROR_SUCCESS)
+	{
+		throw RegistryError(L"Error while reading registry value " + key + L"\\" + valuename + L": " + win32::errorMessage(status));
+	}
+
+	if (type != REG_QWORD || bufSize != sizeof(result))
+	{
+		throw RegistryError(L"Registry value " + key + L"\\" + valuename + L" has wrong type");
+	}
+
+	status = RegQueryValueExW(keyHandle.get(), valuename.c_str(), nullptr, &type, reinterpret_cast<LPBYTE>(&result), &bufSize);
+
+	if (status != ERROR_SUCCESS)
+	{
+		throw RegistryError(L"Error while reading registry value " + key + L"\\" + valuename + L": " + win32::errorMessage(status));
+	}
+
+	if (type != REG_QWORD || bufSize != sizeof(result))
+		throw RegistryError(L"Registry value " + key + L"\\" + valuename + L" has wrong type");
+
+	return result;
+}
+
 vector<wstring> WindowsRegistry::readMultiValue(const wstring& key, const wstring& valuename) const
 {
 	vector<wstring> result;
@@ -210,6 +243,16 @@ void WindowsRegistry::writeDWORDValue(const wstring& key, const wstring& valuena
 	winutil::UniqueRegistryKey keyHandle(openKey(key, KEY_SET_VALUE | KEY_WOW64_64KEY));
 
 	LSTATUS status = RegSetValueExW(keyHandle.get(), valuename.c_str(), 0, REG_DWORD, reinterpret_cast<const BYTE*>(&value), sizeof(unsigned long));
+
+	if (status != ERROR_SUCCESS)
+		throw RegistryError(L"Error while writing to registry value " + key + L"\\" + valuename + L": " + win32::errorMessage(status));
+}
+
+void WindowsRegistry::writeQWORDValue(const wstring& key, const wstring& valuename, std::uint64_t value)
+{
+	winutil::UniqueRegistryKey keyHandle(openKey(key, KEY_SET_VALUE | KEY_WOW64_64KEY));
+
+	LSTATUS status = RegSetValueExW(keyHandle.get(), valuename.c_str(), 0, REG_QWORD, reinterpret_cast<const BYTE*>(&value), sizeof(std::uint64_t));
 
 	if (status != ERROR_SUCCESS)
 		throw RegistryError(L"Error while writing to registry value " + key + L"\\" + valuename + L": " + win32::errorMessage(status));
@@ -531,22 +574,27 @@ void WindowsRegistry::saveToFile(const wstring& key, const vector<wstring>& valu
 		directoryPins.push_back(openBackupDirectory(productDir));
 		directoryPins.push_back(openBackupDirectory(backupDir));
 	}
-	wofstream stream(filepath);
-	if (!stream.good())
-		throw RegistryError(L"Error while opening file " + filepath + L" for writing");
+	writeExport(*this, key, valuenames, filepath);
+}
 
+void WindowsRegistry::writeExport(const IRegistry& registry, const wstring& key,
+	const vector<wstring>& valuenames, const wstring& filepath, text::TextFileSink* sink)
+{
+	std::wostringstream stream;
 	stream << L"Windows Registry Editor Version 5.00\n" << endl;
 	stream << formatExportHeader(key) << endl;
-	for (vector<wstring>::const_iterator it = valuenames.cbegin(); it != valuenames.cend(); it++)
+	for (const auto& valuename : valuenames)
 	{
-		const wstring& valuename = *it;
-		wstring value = readValue(key, valuename);
-
+		const wstring value = registry.readValue(key, valuename);
 		stream << L"\"" << valuename << L"\"=\"" << value << L"\"" << endl;
 	}
 	stream << endl;
-
-	stream.close();
+	const bool written = sink
+		? text::writeTextFile(*sink, stream.str(), text::FileEncoding::LocaleText)
+		: text::writeTextFile(filepath, stream.str(), text::FileEncoding::LocaleText);
+	// audit #566 TD-101: the caller may replace FxProperties only after a complete backup.
+	if (!written)
+		throw RegistryError(L"Error while opening or writing backup file " + filepath);
 }
 
 wstring WindowsRegistry::formatExportHeader(const wstring& key)

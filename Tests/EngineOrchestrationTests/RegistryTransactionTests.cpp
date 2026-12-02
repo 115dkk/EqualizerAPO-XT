@@ -247,4 +247,18 @@ TEST_CASE(EngineOrchestrationTests, testPermissionChangesAreReportedAsIrreversib
 		"a security descriptor is not something this port can store and put back, so the transaction says so instead of pretending");
 	plan.commit();
 }
+TEST_CASE(EngineOrchestrationTests, testQwordPublicationValuesSurviveTransactionRollback)
+{
+	FakeRegistry registry;
+	registry.seedQword(rootKey, L"Stamp", 0x123456789abcdef0ULL);
+	{
+		RegistryTransaction transaction(registry);
+		harness.expectEqual(transaction.readQWORDValue(rootKey, L"Stamp"), std::uint64_t(0x123456789abcdef0ULL), "transaction forwards the full timestamp");
+		transaction.writeQWORDValue(rootKey, L"Stamp", 1);
+		transaction.writeQWORDValue(rootKey, L"NewStamp", 2);
+	}
+	harness.expectEqual(registry.readQWORDValue(rootKey, L"Stamp"), std::uint64_t(0x123456789abcdef0ULL), "rollback restores the previous QWORD without narrowing");
+	harness.expect(!registry.valueExists(rootKey, L"NewStamp"), "rollback removes a newly published QWORD");
+}
+
 } // namespace

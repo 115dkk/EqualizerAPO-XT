@@ -8,6 +8,8 @@
 
 #include <new>
 #include <atomic>
+#include <chrono>
+#include <future>
 #include <thread>
 #include "Editor/helpers/CrashHandler.h"
 #include "version.h"
@@ -18,17 +20,94 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QLocale>
+#include <QObject>
 #include <QRegularExpression>
 #include <QTemporaryDir>
 
 #include "Benchmark/BatchPlan.h"
 #include "Benchmark/OutputFormat.h"
+#include "Editor/EditorGateArguments.h"
 #include "Editor/helpers/AnalysisWorkerRecovery.h"
+#include "Editor/helpers/BackgroundProbe.h"
 #include "Editor/skins/SkinThemeData.h"
 #include "Editor/widgets/EditableValueText.h"
 #include "Editor/widgets/cards/FileReferenceController.h"
 #include "runtime/memory/AlignedMemory.h"
 #include "runtime/concurrency/ShutdownSequence.h"
+
+TEST_CASE(EditorLogicTests, testEditorCheckRunRecognizesEverySupportedFlagSpelling)
+{
+	const QStringList checkFlags = {
+		QStringLiteral("--analysis-layout-test"),
+		QStringLiteral("--analysis-dock-test")
+	};
+	expectTrue(EditorGateArguments::isCheckRun({
+		QStringLiteral("Editor.exe"), QStringLiteral("--analysis-layout-test") }, checkFlags),
+		"a bare check flag marks the run as a check");
+	expectTrue(EditorGateArguments::isCheckRun({
+		QStringLiteral("Editor.exe"), QStringLiteral("--analysis-layout-test=shot.png") }, checkFlags),
+		"a check flag joined to its value marks the run as a check");
+	expectTrue(EditorGateArguments::isCheckRun({
+		QStringLiteral("Editor.exe"), QStringLiteral("--analysis-layout-test"), QStringLiteral("shot.png") }, checkFlags),
+		"a check flag followed by its value marks the run as a check");
+	expectFalse(EditorGateArguments::isCheckRun({
+		QStringLiteral("Editor.exe"), QStringLiteral("--unknown-test") }, checkFlags),
+		"an unknown flag does not mark the run as a check");
+	expectFalse(EditorGateArguments::isCheckRun({
+		QStringLiteral("Editor.exe"), QStringLiteral("--analysis-layout-test-extra") }, checkFlags),
+		"a known flag that prefixes another name does not match it");
+	expectFalse(EditorGateArguments::isCheckRun({ QStringLiteral("Editor.exe") }, checkFlags),
+		"a run without a check flag is not a check");
+}
+
+TEST_CASE(EditorLogicTests, testBackgroundFileProbeDoesNotBlockDeviceProbeOrShutdown)
+{
+	std::promise<void> fileStarted;
+	std::future<void> fileStartedFuture = fileStarted.get_future();
+	std::promise<void> releaseFile;
+	std::shared_future<void> releaseFileFuture = releaseFile.get_future().share();
+	std::promise<void> fileFinished;
+	std::future<void> fileFinishedFuture = fileFinished.get_future();
+	std::promise<void> deviceFinished;
+	std::future<void> deviceFinishedFuture = deviceFinished.get_future();
+	QObject context;
+
+	BackgroundProbe::run(BackgroundProbe::Kind::File, &context, [&]() {
+		fileStarted.set_value();
+		releaseFileFuture.wait();
+		fileFinished.set_value();
+	}, [] {});
+	// The waits are long because the suite shares a contended runner and also
+	// runs under AddressSanitizer; each ends at once when the code is right.
+	// The test leaves both queues stopped: it must stay the only user of
+	// BackgroundProbe in this process, or run last among them.
+	const bool started = fileStartedFuture.wait_for(std::chrono::seconds(20)) == std::future_status::ready;
+	expectTrue(started, "the blocked file probe starts");
+	if (!started)
+	{
+		releaseFile.set_value();
+		BackgroundProbe::shutdown();
+		return;
+	}
+
+	BackgroundProbe::run(BackgroundProbe::Kind::Device, &context,
+		[&]() { deviceFinished.set_value(); }, [] {});
+	expectTrue(deviceFinishedFuture.wait_for(std::chrono::seconds(20)) == std::future_status::ready,
+		"a device probe completes while the file probe is blocked");
+
+	const auto shutdownStart = std::chrono::steady_clock::now();
+	const bool stopped = BackgroundProbe::shutdown();
+	const auto shutdownMs = std::chrono::duration_cast<std::chrono::milliseconds>(
+		std::chrono::steady_clock::now() - shutdownStart).count();
+	expectTrue(stopped, "shutdown abandons a blocked file probe");
+	// A shutdown that waited for the file probe would take the full
+	// kShutdownTimeoutMs (5 s) and report false.
+	expectTrue(shutdownMs < 4000, "shutdown does not wait for the blocked file probe");
+
+	releaseFile.set_value();
+	expectTrue(fileFinishedFuture.wait_for(std::chrono::seconds(20)) == std::future_status::ready,
+		"the abandoned test probe can finish before the suite exits");
+}
 
 TEST_CASE(EditorLogicTests, testShutdownSequenceAppliesOnlyAfterEveryWait)
 {
@@ -316,7 +395,7 @@ TEST_CASE(EditorLogicTests, testFileReferenceControllerOwnsPathState)
 	FileReferenceController::installPolicy(synchronous);
 
 	FileReferenceController reference(
-		QStringLiteral("convolution"), QStringLiteral("irs/room.wav"));
+		ReferenceCardKind::Convolution, QStringLiteral("irs/room.wav"));
 	reference.resolveAgainstConfig(configPath);
 	ReferenceCardState state = reference.describe(QStringLiteral("No file selected"));
 	expectFalse(state.missing, "controller resolves a config-relative reference");
@@ -382,7 +461,7 @@ TEST_CASE(EditorLogicTests, testFileReferenceControllerChecksPresenceInBackgroun
 	requireTrue(impulse.open(QIODevice::WriteOnly), "presence test creates the file");
 	impulse.close();
 
-	FileReferenceController reference(QStringLiteral("convolution"), QStringLiteral("room.wav"));
+	FileReferenceController reference(ReferenceCardKind::Convolution, QStringLiteral("room.wav"));
 	reference.resolveAgainstConfig(QDir(temp.path()).filePath(QStringLiteral("config.txt")));
 	const ReferenceCardState state = reference.describe(QStringLiteral("No file selected"));
 	expectTrue(state.checking, "an existing file is checking until the background answer");
@@ -390,7 +469,7 @@ TEST_CASE(EditorLogicTests, testFileReferenceControllerChecksPresenceInBackgroun
 	expectTrue(state.fullPath.isEmpty(), "checking exposes no confirmed path");
 	expectEqual(state.name, QStringLiteral("room.wav"), "the name is shown while checking");
 
-	FileReferenceController empty(QStringLiteral("convolution"), QString());
+	FileReferenceController empty(ReferenceCardKind::Convolution, QString());
 	const ReferenceCardState emptyState = empty.describe(QStringLiteral("No file selected"));
 	expectTrue(emptyState.missing, "an empty reference is missing at once");
 	expectFalse(emptyState.checking, "and nothing is asked about it");
@@ -400,7 +479,7 @@ TEST_CASE(EditorLogicTests, testFileReferenceControllerChecksPresenceInBackgroun
 // typed text commits once, and resolution follows the attached configuration.
 TEST_CASE(EditorLogicTests, testFileReferenceControllerCommitsForItsCard)
 {
-	FileReferenceController reference(QStringLiteral("convolution"), QStringLiteral("irs/room.wav"));
+	FileReferenceController reference(ReferenceCardKind::Convolution, QStringLiteral("irs/room.wav"));
 	expectTrue(reference.resolvedAbsolutePath().isEmpty(), "without a configuration nothing resolves");
 
 	QString configPath = QStringLiteral("C:/EqualizerAPO/config/config.txt");

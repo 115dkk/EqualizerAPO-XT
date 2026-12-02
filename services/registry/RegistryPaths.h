@@ -13,6 +13,11 @@
 
 #include "platform/PlatformTypes.h"
 
+#include <optional>
+#include <string>
+
+#include "services/registry/IRegistry.h"
+
 // APO identities are registry vocabulary shared by the engine, installer,
 // diagnostics, and tests. They do not belong to the live registry adapter.
 inline constexpr GUID EQUALIZERAPO_PRE_MIX_GUID =
@@ -35,6 +40,24 @@ inline constexpr wchar_t enableTraceValueName[] = L"EnableTrace";
 inline constexpr wchar_t migratedFromValueName[] = L"MigratedFrom";
 inline constexpr wchar_t migrationStampValueName[] = L"MigrationStamp";
 inline constexpr wchar_t migratedFilesValueName[] = L"MigratedFiles";
+inline constexpr wchar_t engineHostAutoStartKeyPath[] =
+	L"HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run";
+inline constexpr wchar_t engineHostAutoStartValueName[] = L"EqualizerAPOHost";
+
+// The folder the installer recorded, or nothing when the value is not there (a
+// development tree, a CI runner). Every reader of InstallPath asks here. What a
+// missing value means is each caller's own decision and differs on purpose:
+// an ASIO entry is not written without it, the registration repair and the VST
+// search folder fall back to the folder of the running executable. A program
+// that starts its sibling (the Editor starting the Device Selector) does not
+// ask the registry at all: it must start the copy beside itself
+// (audit #566 TD-47).
+inline std::optional<std::wstring> installedDirectory(const IRegistry& registry)
+{
+	if (!registry.valueExists(APP_REGPATH, installPathValueName))
+		return std::nullopt;
+	return registry.readValue(APP_REGPATH, installPathValueName);
+}
 
 #define protectedDGKeyPath L"HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Audio"
 inline constexpr wchar_t protectedDGValueName[] = L"DisableProtectedAudioDG";
@@ -48,3 +71,5 @@ inline constexpr wchar_t protectedDGValueName[] = L"DisableProtectedAudioDG";
 // Audit #250 F020: the DeviceSelector <-> APO DLL test protocol. A divergent
 // value name means the device test silently never answers.
 inline constexpr wchar_t deviceTestPipeValueName[] = L"DeviceTestPipeName";
+
+inline constexpr wchar_t deviceTestPipeStampValueName[] = L"DeviceTestPipePublishedAt";

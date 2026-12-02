@@ -4,6 +4,16 @@
 
 namespace testvst3
 {
+// audit #566 TD-32: the fixture records calls, not the host's intended order.
+struct PanelCalls
+{
+	unsigned sequence = 0;
+	double sampleRate = 0.0;
+	int blockFrames = 0;
+};
+using ReadPanelCalls = void (*)(PanelCalls*);
+constexpr char panelCallsExport[] = "GetPanelCalls";
+
 constexpr uint32_t stateMagic = 0x33545354u; // TST3
 
 struct UiThreadCounters
@@ -20,9 +30,13 @@ constexpr char uiThreadCountersExport[] = "GetUiThreadCounters";
 
 namespace mode
 {
+constexpr wchar_t panelOrder[] = L"PanelOrder.vst3";
 constexpr wchar_t floatOnly[] = L"FloatOnly.vst3";
 constexpr wchar_t rejectInit[] = L"RejectInit.vst3";
+constexpr wchar_t rejectControllerCreation[] = L"RejectControllerCreation.vst3";
 constexpr wchar_t rejectComponent[] = L"RejectComponent.vst3";
+constexpr wchar_t rejectSecondInitialize[] = L"RejectSecondInitialize.vst3";
+constexpr wchar_t throwSecondInitialize[] = L"ThrowSecondInitialize.vst3";
 constexpr wchar_t controllerState[] = L"ControllerState.vst3";
 constexpr wchar_t busInfoMismatch[] = L"BusInfoMismatch.vst3";
 constexpr wchar_t upmixer[] = L"Upmixer.vst3";

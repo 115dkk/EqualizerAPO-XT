@@ -27,6 +27,7 @@
 #include "platform/windows/Win32Resource.h"
 #include "services/registry/IRegistry.h"
 #include "services/registry/RegistryError.h"
+#include "text/TextFile.h"
 
 // The live adapter IS the port implementation (audit #275 C1): the former
 // 142-line SystemRegistry forwarder in IRegistry.cpp existed only to give
@@ -45,10 +46,12 @@ class WindowsRegistry final : public IRegistry
 public:
 	std::wstring readValue(const std::wstring& key, const std::wstring& valuename) const override;
 	unsigned long readDWORDValue(const std::wstring& key, const std::wstring& valuename) const override;
+	std::uint64_t readQWORDValue(const std::wstring& key, const std::wstring& valuename) const override;
 	std::vector<std::wstring> readMultiValue(const std::wstring& key, const std::wstring& valuename) const override;
 	std::vector<unsigned char> readBinaryValue(const std::wstring& key, const std::wstring& valuename) const override;
 	void writeValue(const std::wstring& key, const std::wstring& valuename, const std::wstring& value) override;
 	void writeDWORDValue(const std::wstring& key, const std::wstring& valuename, unsigned long value) override;
+	void writeQWORDValue(const std::wstring& key, const std::wstring& valuename, std::uint64_t value) override;
 	void writeMultiValue(const std::wstring& key, const std::wstring& valuename, const std::vector<std::wstring>& values) override;
 	void deleteValue(const std::wstring& key, const std::wstring& valuename) override;
 	void createKey(const std::wstring& key) override;
@@ -66,6 +69,9 @@ public:
 	static std::wstring deviceBackupDirectory(const std::wstring& programData);
 	// Pins an explicitly protected directory until the export has closed.
 	static winutil::UniqueHandle openBackupDirectory(const std::wstring& path);
+	static void writeExport(const IRegistry& registry, const std::wstring& key,
+		const std::vector<std::wstring>& valuenames, const std::wstring& filepath,
+		text::TextFileSink* sink = nullptr);
 	static std::wstring formatExportHeader(const std::wstring& key);
 	static winutil::UniqueRegistryKey openKey(const std::wstring& key, REGSAM samDesired);
 

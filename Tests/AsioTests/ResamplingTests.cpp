@@ -185,7 +185,17 @@ namespace
 		ASIOError getBufferSize(long* minimum, long* maximum, long* preferred, long* granularity) override
 			{return target_->getBufferSize(minimum, maximum, preferred, granularity);}
 		ASIOError canSampleRate(ASIOSampleRate rate) override {return target_->canSampleRate(rate);}
-		ASIOError getSampleRate(ASIOSampleRate* rate) override {return target_->getSampleRate(rate);}
+		ASIOError getSampleRate(ASIOSampleRate* rate) override
+		{
+			if (scriptRates)
+			{
+				if (rate == nullptr)
+					return ASE_InvalidParameter;
+				*rate = rateReads++ == 0 ? firstRate : secondRate;
+				return ASE_OK;
+			}
+			return target_->getSampleRate(rate);
+		}
 		ASIOError setSampleRate(ASIOSampleRate rate) override
 		{
 			setSampleRateCalls++;
@@ -202,6 +212,10 @@ namespace
 		ASIOError future(long selector, void* option) override {return target_->future(selector, option);}
 		ASIOError outputReady() override {return target_->outputReady();}
 		unsigned setSampleRateCalls = 0;
+		bool scriptRates = false;
+		double firstRate = 96000.0;
+		double secondRate = 48000.0;
+		unsigned rateReads = 0;
 	private:
 		winutil::ComPtr<IASIO> target_;
 	};
@@ -230,6 +244,38 @@ namespace
 	{
 		return (static_cast<uint64_t>(value.hi) << 32) | value.lo;
 	}
+
+	class MutatingProcessor final : public IStreamProcessor
+	{
+	public:
+		explicit MutatingProcessor(Outcome result, bool overwrite = false) : result_(result), overwrite_(overwrite) {}
+		OpenReport open(const StreamFormat& format, const StreamOptions&) override
+		{
+			for (unsigned slot = 0; slot < directionCount; slot++)
+			{
+				samples_[slot].assign(format.frames, 0.0);
+				planes_[slot] = samples_[slot].data();
+			}
+			OpenReport report;
+			report.status = OpenReport::Status::Ok;
+			return report;
+		}
+		double** planes(Direction direction) noexcept override {return &planes_[slotOf(direction)];}
+		Outcome process(Direction direction) noexcept override
+		{
+			calls++;
+			for (double& sample : samples_[slotOf(direction)])
+				sample = overwrite_ ? 0.25 : sample * 0.25;
+			return result_;
+		}
+		void close() noexcept override {}
+		unsigned calls = 0;
+	private:
+		Outcome result_;
+		bool overwrite_;
+		std::vector<double> samples_[directionCount];
+		double* planes_[directionCount] = {};
+	};
 
 	struct ClockCheck
 	{
@@ -716,6 +762,12 @@ TEST_CASE(ResamplingTests, testEqualRateResamplingStreamSilencesOnRateChange)
 	rig.fake->pump(10);
 	harness.expectEqual(rig.host.resetRequests(), 1ul, "equal-rate resampling stream requests reset after a device rate change");
 	harness.expect(allZero(captured(rig)), "equal-rate resampling stream silences device output after a rate change");
+	const auto& inputBytes = rig.host.inputRecord(0);
+	harness.expect(allZero(decode(inputBytes.data(), inputBytes.size())),
+		"equal-rate resampling stream silences application input after a rate change");
+	harness.expectEqual(rig.host.switches(), 10ul, "equal-rate stale stream keeps every application callback");
+	harness.expectEqual(rig.wrapper->stats().staleBlocks, 20ull,
+		"equal-rate stale stream counts both directions once per period");
 	rig.wrapper->disposeBuffers();
 	directory.removeAll();
 }
@@ -737,6 +789,55 @@ TEST_CASE(ResamplingTests, testNoChosenRateFollowsDeviceBetweenStreams)
 			harness.expectEqual(rig.host.resetRequests(), 0ul, "the first explicit selection of an unchanged rate needs no reset");
 		}
 		rig.wrapper->disposeBuffers();
+	}
+}
+
+TEST_CASE(ResamplingTests, testBufferCreationUsesOneDeviceRateForFrameCountAndConversion)
+{
+	for (const double deviceRate : {96000.0, 48000.0})
+	{
+		auto* fake = new FakeAsioDriver();
+		const auto config = configFor(deviceRate);
+		fake->configure(&config);
+		auto* observed = new ObservedTarget(fake);
+		fake->Release();
+		auto* wrapper = new AsioWrapper(observed, wrapperId, CLSID_FakeAsioText,
+			resamplingOptions(), std::make_unique<PassthroughProcessor>());
+		observed->Release();
+		asiotest::HostStub host({});
+		host.openChannels(1, 1);
+		harness.requireEqual(wrapper->init(nullptr), ASIOTrue, "the scripted rate target initializes");
+		harness.requireEqual(wrapper->setSampleRate(48000), ASE_OK, "the application selects 48 kHz");
+		observed->firstRate = deviceRate;
+		observed->secondRate = 48000.0;
+		observed->scriptRates = true;
+		const ASIOError result = host.createBuffers(wrapper, 64);
+		harness.expectEqual(result, ASE_OK, "one valid rate snapshot opens the stream");
+		harness.expectEqual(observed->rateReads, 1u, "buffer creation reads the device rate only once");
+		observed->scriptRates = false;
+		if (result == ASE_OK)
+		{
+			FakeAsioCounters counters;
+			fake->counters(&counters);
+			harness.expectEqual(counters.lastBufferSize, deviceRate == 96000.0 ? 128L : 64L,
+				"the target buffer count follows the first device rate");
+			harness.expectEqual(wrapper->format().sampleRate, deviceRate,
+				"the processor format keeps the rate used to select device frames");
+			const bool unsafe = wrapper->format().sampleRate == 48000.0 && counters.lastBufferSize != 64;
+			harness.expectFalse(unsafe, "an unconverted stream never opens with mismatched host and device frames");
+			// Do not pump the inconsistent pre-fix stream: its input copy would
+			// write 128 frames into a 64-frame application allocation.
+			if (!unsafe)
+			{
+				harness.requireEqual(wrapper->start(), ASE_OK, "the consistent stream starts");
+				fake->pump(20);
+				wrapper->stop();
+				harness.expectEqual(host.switches(), 20ul, "the application receives its own 64-frame periods");
+				harness.expectEqual(host.inputRecord(0).size(), size_t(5120), "twenty application periods contain 1280 four-byte samples");
+			}
+			host.disposeBuffers();
+		}
+		wrapper->Release();
 	}
 }
 
@@ -819,36 +920,31 @@ TEST_CASE(ResamplingTests, testFakeEndpointEntry)
 	wrapper->Release();
 }
 
+TEST_CASE(ResamplingTests, testBridgeNoAudioOutcomesDiscardMutatedInputPlanes)
+{
+	for (const Outcome outcome : {Outcome::Off, Outcome::LateDropped, Outcome::Gone})
+	{
+		FakeAsioConfig config = configFor();
+		// The fake supplies silence throughout this run; the impulse is far beyond it.
+		// Nonzero processor planes must never replace those original input samples.
+		config.inputImpulseFrame = 1000000;
+		auto processor = std::make_unique<MutatingProcessor>(outcome, true);
+		const MutatingProcessor* observed = processor.get();
+		Rig rig(config, resamplingOptions(), {}, std::move(processor));
+		rig.open(64);
+		harness.requireEqual(rig.fake->pump(60), S_OK, "pump bridge fallback through converter history");
+		harness.requireEqual(rig.wrapper->stop(), ASE_OK, "stop bridge fallback stream");
+		harness.expectEqual(observed->calls, outcome == Outcome::Gone ? 1u : 120u,
+			"bridge processing runs per direction until Gone makes it stop");
+		harness.expect(rig.host.switches() > 30, "the application receives callbacks beyond converter startup");
+		const auto& bytes = rig.host.inputRecord(0);
+		harness.expect(allZero(decode(bytes.data(), bytes.size())),
+			"Off, LateDropped and Gone preserve silent original input instead of nonzero processor planes");
+	}
+}
+
 TEST_CASE(ResamplingTests, testOriginalAudioSurvivesProcessorOutcomesAndStaleResamplingIsSilent)
 {
-	class MutatingProcessor final : public IStreamProcessor
-	{
-	public:
-		explicit MutatingProcessor(Outcome result) : result_(result) {}
-		OpenReport open(const StreamFormat& format, const StreamOptions&) override
-		{
-			for (unsigned slot = 0; slot < directionCount; slot++)
-			{
-				samples_[slot].assign(format.frames, 0.0);
-				planes_[slot] = samples_[slot].data();
-			}
-			OpenReport report;
-			report.status = OpenReport::Status::Ok;
-			return report;
-		}
-		double** planes(Direction direction) noexcept override {return &planes_[slotOf(direction)];}
-		Outcome process(Direction direction) noexcept override
-		{
-			for (double& sample : samples_[slotOf(direction)])
-				sample *= 0.25;
-			return result_;
-		}
-		void close() noexcept override {}
-	private:
-		Outcome result_;
-		std::vector<double> samples_[directionCount];
-		double* planes_[directionCount] = {};
-	};
 	std::vector<double> original;
 	{
 		Rig rig(configFor(), resamplingOptions(), {});

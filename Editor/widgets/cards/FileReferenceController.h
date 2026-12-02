@@ -20,7 +20,7 @@ class QWidget;
 class FileReferenceController : public QObject
 {
 public:
-	FileReferenceController(const QString& kind, const QString& writtenPath,
+	FileReferenceController(ReferenceCardKind kind, const QString& writtenPath,
 		QObject* parent = nullptr);
 
 	// A card that points at a file hands the controller the two things the
@@ -181,7 +181,7 @@ private:
 	std::function<void()> pendingPresence;
 	std::function<QString()> configPathSource;
 	std::function<void()> onCommitted;
-	QString referenceKind;
+	ReferenceCardKind referenceKind;
 	QString written;
 	QString resolved;
 };

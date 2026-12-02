@@ -27,21 +27,21 @@ class MatrixReferenceCardView : public ReferenceCardView
 	Q_OBJECT
 
 public:
-	explicit MatrixReferenceCardView(const QString& kind, QWidget* parent = nullptr);
+	explicit MatrixReferenceCardView(ReferenceCardKind kind, QWidget* parent = nullptr);
 
 	void addLeadingWidget(QWidget* widget) override;
 	void placeBusStrip(QWidget* strip) override;
 	// Told by MatrixSkin::prepareCommandRow that this view is the editor of
 	// a Modern row (CommandRowInfo::inlineRow). One-way: a skin or mode
 	// switch rebuilds the row.
-	void setInlineRow(bool inlineRow);
+	void setInlineRow(bool inlineRow) override;
 
 protected:
 	void placeActionButton(ActionRole role, QAbstractButton* button) override;
 	void applyState(const ReferenceCardState& state) override;
 
 private:
-	QString cardKind;
+	ReferenceCardKind cardKind;
 	bool rowMode = false;
 	QVBoxLayout* root = nullptr;
 	QHBoxLayout* feedLayout = nullptr;

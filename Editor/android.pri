@@ -2,7 +2,7 @@
 # second copy of its factories, parser, FFTW planner or global registry here.
 SOURCES -= $$find(SOURCES, ^\.\./)
 HEADERS -= $$find(HEADERS, ^\.\./)
-SOURCES -= main.cpp EditorGates.cpp \
+SOURCES -= main.cpp EditorGates.cpp EditorGateArguments.cpp \
     $$find(SOURCES, ^gallery/) $$find(SOURCES, ^diagnostics/) \
     helpers/CrashHandler.cpp helpers/FileDialogShellMenu.cpp \
     helpers/PanelFeedEngine.cpp helpers/PanelPreviewFeeder.cpp \
@@ -10,7 +10,7 @@ SOURCES -= main.cpp EditorGates.cpp \
     helpers/VstPanelCrashMarker.cpp helpers/VstChunkScan.cpp \
     widgets/cards/VSTPluginSession.cpp guis/VSTPluginFilterGUIDialog.cpp \
     import/CallerProfileCheck.cpp import/LegacyMigration.cpp
-HEADERS -= helpers/PluginLoadQueue.h helpers/PluginUiThreadBridge.h helpers/PanelPreviewFeeder.h \
+HEADERS -= EditorGateArguments.h helpers/PluginLoadQueue.h helpers/PluginUiThreadBridge.h helpers/PanelPreviewFeeder.h \
     widgets/cards/VSTPluginSession.h guis/VSTPluginFilterGUIDialog.h
 
 SOURCES += mainUnix.cpp helpers/EditorDeviceProviderUnix.cpp \

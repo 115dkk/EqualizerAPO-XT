@@ -6,6 +6,8 @@
 
 #include "EditorGates.h"
 
+#include "EditorGateArguments.h"
+
 #include <cstdio>
 #include <share.h>
 #include <string>
@@ -17,6 +19,7 @@
 #include <QCoreApplication>
 #include <QScopeGuard>
 #include <QSet>
+#include <QTemporaryDir>
 #include <QTimer>
 
 #include "Editor/MainWindow.h"
@@ -24,10 +27,12 @@
 #include "Editor/SkinGallery.h"
 #include "Editor/diagnostics/FrameHitTestProbe.h"
 #include "Editor/diagnostics/SkinSwitchStorm.h"
+#include "Editor/gallery/GateHarness.h"
 #include "Editor/helpers/CrashHandler.h"
 #include "Editor/import/LegacyMigration.h"
 #include "Editor/skins/SkinThemeData.h"
 #include "services/logging/Logging.h"
+#include "services/settings/EditorSettings.h"
 
 namespace
 {
@@ -226,6 +231,17 @@ int runCrashSelfTest(const QStringList&)
 	// cppcheck-suppress nullPointer ; the dereference is the whole point of the self-test
 	*fault = 1; // intentional access violation
 	return 1;
+}
+
+// The harness's negative control: a check that must fail. It records one
+// failure and returns its verdict's exit code, so a harness that stops
+// counting failures, printing the closing line or returning 1 for FAIL
+// shows here as an exit 0 (audit #566 TD-38).
+int runHarnessNegativeControl(const QStringList&)
+{
+	SkinGalleryDetail::GateVerdict verdict("HarnessNegativeControl");
+	verdict.add(1);
+	return verdict.finish();
 }
 
 int listGates(const QStringList&)
@@ -486,6 +502,14 @@ static const GateEntry kGates[] = {
 		nullptr
 	},
 	{
+		"--harness-negative-control",
+		Stage::Headless,
+		nullptr,
+		false,
+		runHarnessNegativeControl,
+		nullptr
+	},
+	{
 		"--plugin-load-test",
 		Stage::Armed,
 		nullptr,
@@ -691,9 +715,14 @@ std::optional<int> EditorGates::runHeadless(const QStringList& arguments)
 	for (const GateEntry& entry : kGates)
 	{
 		if (entry.stage == Stage::Headless && entry.runHeadless != nullptr
-			&& arguments.contains(QString::fromLatin1(entry.flag)))
+			&& EditorGateArguments::isCheckRun(arguments, { QString::fromLatin1(entry.flag) }))
 		{
 			redirectHeadlessLog();
+			// The check's own preferences, thrown away with it: nothing a headless
+			// check opens reaches the user's registry. A check window replaces this
+			// with a store in its own configuration folder (audit #566 TD-50).
+			QTemporaryDir checkStore;
+			EditorSettings::setTestStoreFile(checkStore.filePath(QStringLiteral("editor-test.ini")));
 			activeListMode = requestedMode;
 			activeWindowSkin = windowSkin;
 			windowSkinAsked = false;
@@ -702,6 +731,7 @@ std::optional<int> EditorGates::runHeadless(const QStringList& arguments)
 			const auto reset = qScopeGuard([] {
 				activeListMode.reset();
 				activeWindowSkin.reset();
+				EditorSettings::setTestStoreFile(QString());
 			});
 			return listModeVerdict(entry.runHeadless(arguments));
 		}
@@ -718,7 +748,8 @@ bool EditorGates::wantsTestWindow(const QStringList& arguments)
 {
 	for (const GateEntry& entry : kGates)
 	{
-		if (entry.testWindow && arguments.contains(QString::fromLatin1(entry.flag)))
+		if (entry.testWindow
+			&& EditorGateArguments::isCheckRun(arguments, { QString::fromLatin1(entry.flag) }))
 			return true;
 	}
 	return false;
@@ -740,10 +771,11 @@ void EditorGates::registerOptions(QCommandLineParser& parser)
 
 bool EditorGates::arm(MainWindow& window, const QCommandLineParser& parser)
 {
+	const QStringList arguments = QCoreApplication::arguments();
 	for (const GateEntry& entry : kGates)
 	{
 		if (entry.stage == Stage::Armed && entry.arm != nullptr
-			&& parser.isSet(optionName(entry)))
+			&& EditorGateArguments::isCheckRun(arguments, { QString::fromLatin1(entry.flag) }))
 		{
 			entry.arm(window, parser);
 			return true;

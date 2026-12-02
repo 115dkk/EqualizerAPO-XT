@@ -46,6 +46,7 @@
 #include <Velopack.hpp>
 
 #include "CustomStyle.h"
+#include "EditorGateArguments.h"
 #include "EditorGates.h"
 #include "MainWindow.h"
 #include "SkinManager.h"
@@ -56,6 +57,7 @@
 #include "platform/windows/CommandLineQuoting.h"
 #include "services/app/ProcessShutdown.h"
 #include "services/install/ApoRegistration.h"
+#include "devices/DeviceUninstallSweep.h"
 #include "services/windows/AudioEngineRestart.h"
 #include "services/registry/WindowsRegistry.h"
 #include "platform/windows/Win32Resource.h"
@@ -110,19 +112,13 @@ bool hasArgument(int argc, const char* const argv[], const char* expected)
 
 bool hasEditorGateArgument(int argc, const char* const argv[])
 {
-	const QStringList gateFlags = EditorGates::flags();
+	QStringList arguments;
 	for (int i = 1; i < argc; i++)
 	{
-		if (argv[i] == nullptr)
-			continue;
-		const QString argument = QString::fromLatin1(argv[i]);
-		for (const QString& flag : gateFlags)
-		{
-			if (argument == flag || argument.startsWith(flag + QLatin1Char('=')))
-				return true;
-		}
+		if (argv[i] != nullptr)
+			arguments.append(QString::fromLatin1(argv[i]));
 	}
-	return false;
+	return EditorGateArguments::isCheckRun(arguments, EditorGates::flags());
 }
 
 std::string configuredUpdateChannel()
@@ -282,7 +278,11 @@ int handleVelopackHook(int argc, char* argv[])
 			// handler instead of with an exit code (audit #348 TD-02).
 			try
 			{
-				auto rc = ApoRegistration::uninstall(exeDir);
+				IRegistry& registry = systemRegistry();
+				auto rc = ApoRegistration::uninstall(exeDir,
+					[&](const ApoRegistration::DeviceUninstallErrorSink& errorSink) {
+						return DeviceUninstallSweep::run(errorSink, registry);
+					}, registry);
 				return ApoRegistration::hookCanComplete(rc) ? 0 : static_cast<int>(rc);
 			}
 			catch (const RegistryError& e)
@@ -505,7 +505,7 @@ int main(int argc, char* argv[])
 			// none saved (a new installation starts in Modern rows) and
 			// stores it; the main window reads the stored word afterwards.
 			// A headless check never comes here, so it never writes one.
-			QSettings settings(QString::fromWCharArray(EDITOR_REGPATH), QSettings::NativeFormat);
+			QSettings settings = EditorSettings::openStore();
 			legacyEditorMode = EditorSettings::adoptListMode(settings) == EditorSettings::ListMode::LegacyEditor;
 		}
 
@@ -560,7 +560,7 @@ int main(int argc, char* argv[])
 			continue;
 		}
 
-		QSettings settings(QString::fromWCharArray(EDITOR_REGPATH), QSettings::NativeFormat);
+		QSettings settings = EditorSettings::openStore();
 		if (legacyEditorMode)
 		{
 			SkinManager::instance()->applyHeritage();
@@ -642,7 +642,7 @@ int main(int argc, char* argv[])
 			// its own worker thread and just stages the update for apply-on-exit.
 			QTimer::singleShot(60000, qApp, [session = updateSession.get()]() {
 				// Respect a choice made from the menu during the launch delay too.
-				QSettings settings(QString::fromWCharArray(EDITOR_REGPATH), QSettings::NativeFormat);
+				QSettings settings = EditorSettings::openStore();
 				if (shouldCheckAutomatically(EditorSettings::readAutomaticUpdates(settings), false, session != nullptr))
 					session->startDownload();
 			});

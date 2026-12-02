@@ -23,11 +23,11 @@ QString iconResourceFor(const ReferenceCardState& state)
 {
 	if (state.missing)
 		return QStringLiteral(":/icons/modern/alert-triangle.svg");
-	if (state.kind == QStringLiteral("vst"))
+	if (state.kind == ReferenceCardKind::Vst)
 		return QStringLiteral(":/icons/modern/plugin.svg");
-	if (state.kind == QStringLiteral("include"))
+	if (state.kind == ReferenceCardKind::Include)
 		return QStringLiteral(":/icons/modern/file-include.svg");
-	if (state.kind == QStringLiteral("subwoofer"))
+	if (state.kind == ReferenceCardKind::Subwoofer)
 		return QStringLiteral(":/icons/modern/subwoofer-routing.svg");
 	return QStringLiteral(":/icons/modern/waveform.svg");
 }

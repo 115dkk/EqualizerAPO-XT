@@ -58,7 +58,7 @@ MultiConvolutionCardEditor::MultiConvolutionCardEditor(FilterTable* filterTable,
 	const std::vector<MultiConvolutionCommand::Mapping>& mappings,
 	const QString& path, QWidget* parent)
 	: IFilterGUI(parent), filterTable(filterTable),
-	  reference(new FileReferenceController(QStringLiteral("multiconvolution"), path, this)),
+	  reference(new FileReferenceController(ReferenceCardKind::MultiConvolution, path, this)),
 	  mappings(mappings)
 {
 	setObjectName(QStringLiteral("MultiConvolutionCardEditor"));
@@ -75,7 +75,7 @@ MultiConvolutionCardEditor::MultiConvolutionCardEditor(FilterTable* filterTable,
 	layout->setContentsMargins(0, 0, 0, 0);
 	layout->setSpacing(6);
 
-	view = SkinManager::instance()->createReferenceCardView(QStringLiteral("multiconvolution"), this);
+	view = SkinManager::instance()->createReferenceCardView(ReferenceCardKind::MultiConvolution, this);
 	connect(view, SIGNAL(pathCommitted(QString)), this, SLOT(pathCommitted(QString)));
 	layout->addWidget(view);
 

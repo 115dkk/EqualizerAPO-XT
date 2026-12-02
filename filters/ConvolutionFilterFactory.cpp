@@ -25,9 +25,9 @@
 #include "services/registry/RegistrySettings.h"
 #include "engine/FilterEngine.h"
 #include "ConvolutionCommand.h"
-#include "ConfigFileReference.h"
+#include "services/security/ConfigFileReference.h"
 #include "ConvolutionFilter.h"
-#include "IrCache.h"
+#include "ImpulseResponseConvolver.h"
 #include "filters/FilterFactoryRegistry.h"
 #include "ConvolutionFilterFactory.h"
 
@@ -44,21 +44,12 @@ LineOutcome ConvolutionFilterFactory::createFilter(const wstring& configPath, ws
 	if (!ConvolutionCommand::parse(command, parameters, cmd))
 		return LineOutcome::notMine();
 
-	ConfigFileReference::Target file = ConfigFileReference::target(configPath, cmd.path);
-	if (!file)
-		return LineOutcome::malformed(file.problem(L"impulse response file"));
-	const wstring sizeProblem = validateIrSize(file.path);
-	if (!sizeProblem.empty())
-		return LineOutcome::malformed(sizeProblem);
+	ImpulseResponseFilterSetup setup;
+	wstring problem;
+	if (!prepareImpulseResponseFilter(engine(), configPath, cmd.path, command, setup, problem))
+		return LineOutcome::malformed(problem);
 
-	bool ignoreTrailingSilence = true;
-	bool parallelConvolution = true;
-	if (engine() != nullptr)
-	{
-		engine()->watchRegistryKey(APP_REGPATH);
-		ignoreTrailingSilence = readIgnoreConvolutionSilence(engine()->registryAccess());
-		parallelConvolution = readParallelConvolution(engine()->registryAccess());
-	}
 	return LineOutcome::produced(singleFilter(makeFilter<ConvolutionFilter>(
-		std::move(file.path), ignoreTrailingSilence, parallelConvolution)));
+		std::move(setup.file), setup.ignoreTrailingSilence, setup.parallelConvolution,
+		std::move(setup.reportLoadFailure))));
 }

@@ -10,6 +10,7 @@
 #include <cstdio>
 #include "Editor/helpers/EditorSettingsStore.h"
 #include "Editor/widgets/cards/VstCardBackend.h"
+#include "Editor/MainWindowParts/OpenDocument.h"
 
 int main(int argc, char** argv)
 {
@@ -57,6 +58,28 @@ int main(int argc, char** argv)
 		QSettings files(perFile, QSettings::NativeFormat);
 		check(!files.contains(QStringLiteral("interface/skin")), "per-file preferences are isolated");
 	}
+	const QString testStore = directory.filePath(QStringLiteral("headless.ini"));
+	EditorSettings::setTestStoreFile(testStore);
+	{
+		QSettings settings = EditorSettingsStore::openStore();
+		check(settings.fileName() == testStore, "headless store override is honored");
+		settings.setValue(QStringLiteral("interface/skin"), QStringLiteral("rack"));
+		settings.sync();
+		check(settings.status() == QSettings::NoError, "headless settings write succeeds");
+	}
+	EditorSettings::setTestStoreFile(QString());
+	{
+		QSettings settings = EditorSettingsStore::openStore();
+		check(settings.fileName() == global, "clearing the override restores the private store");
+		check(settings.value(QStringLiteral("interface/skin")) == QStringLiteral("matrix"),
+			"headless writes leave normal preferences untouched");
+	}
+	check(DocumentPaths::sameFile(QStringLiteral("/config/sub/../config.txt"), QStringLiteral("/config/config.txt")),
+		"document paths normalize redundant components");
+	check(!DocumentPaths::sameFile(QStringLiteral("/config/Config.txt"), QStringLiteral("/config/config.txt")),
+		"non-Windows document identity distinguishes case");
+	check(DocumentPaths::findOpenDocument({QStringLiteral("/config/Config.txt"), QStringLiteral("/config/config.txt")},
+		QStringLiteral("/config/config.txt")) == 1, "case-distinct documents keep separate tabs");
 	std::printf("Portable state tests: %d failure(s)\n", failures);
 	return failures == 0 ? 0 : 1;
 }

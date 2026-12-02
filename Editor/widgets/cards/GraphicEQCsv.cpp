@@ -7,6 +7,7 @@
 #include "GraphicEQCsv.h"
 
 #include <algorithm>
+#include <cfloat>
 
 #include <QFile>
 #include <QRegularExpression>
@@ -86,4 +87,19 @@ std::vector<FilterNode> GraphicEQCsv::inverted(std::vector<FilterNode> nodes)
 	for (FilterNode& node : nodes)
 		node.dbGain = -node.dbGain;
 	return nodes;
+}
+
+bool GraphicEQCsv::normalize(std::vector<FilterNode>& nodes)
+{
+	double maxGain = -DBL_MAX;
+	for (const FilterNode& node : nodes)
+	{
+		if (node.dbGain > maxGain)
+			maxGain = node.dbGain;
+	}
+	if (maxGain == 0 || maxGain == -DBL_MAX)
+		return false;
+	for (FilterNode& node : nodes)
+		node.dbGain -= maxGain;
+	return true;
 }

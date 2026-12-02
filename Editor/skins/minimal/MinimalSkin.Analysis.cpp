@@ -311,7 +311,7 @@ void MinimalSkin::paintAnalysisGraph(QPainter& painter, const AnalysisGraphState
 		// the axis floor; a tick parked there would print a measurement that was
 		// never taken. The prepared readout is the state's own answer to whether
 		// the column has a value, and a magnitude column always has one.
-		if (magnitudeSheet || !state.cursorText.isEmpty())
+		if (state.hasReading)
 			painter.drawLine(QPointF(cursorX - 6.0, readingY), QPointF(cursorX + 6.0, readingY));
 	}
 

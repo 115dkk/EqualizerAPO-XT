@@ -5,6 +5,7 @@
 */
 
 #include "asio/AsioWrapper.h"
+#include "asio/RatePlan.h"
 #include "asio/Clock.h"
 #include "asio/DriverNameText.h"
 #include "services/logging/Logging.h"
@@ -184,8 +185,7 @@ namespace eapo::asio
 	{
 		ASIOSampleRate deviceRate = 0.0;
 		if (resamplingDeviceRate(deviceRate))
-			return sampleRate == deviceRate
-				|| (RateConverter::supports(sampleRate, deviceRate) && RateConverter::supports(deviceRate, sampleRate))
+			return rateplan::accepts(sampleRate, deviceRate, options_.allowResampling)
 				? ASE_OK : ASE_NoClock;
 		return target_->canSampleRate(sampleRate);
 	}
@@ -197,7 +197,7 @@ namespace eapo::asio
 		{
 			if (sampleRate == nullptr)
 				return ASE_InvalidParameter;
-			*sampleRate = state() >= State::Prepared ? applicationRate_ : (chosenRate_ != 0.0 ? chosenRate_ : deviceRate);
+			*sampleRate = rateplan::applicationRate(deviceRate, chosenRate_, applicationRate_, state() >= State::Prepared);
 			return ASE_OK;
 		}
 		return target_->getSampleRate(sampleRate);
@@ -212,10 +212,9 @@ namespace eapo::asio
 		ASIOSampleRate deviceRate = 0.0;
 		if (resamplingDeviceRate(deviceRate))
 		{
-			if (sampleRate != deviceRate
-				&& !(RateConverter::supports(sampleRate, deviceRate) && RateConverter::supports(deviceRate, sampleRate)))
+			if (!rateplan::accepts(sampleRate, deviceRate, options_.allowResampling))
 				return ASE_NoClock;
-			const bool changed = (chosenRate_ != 0.0 ? chosenRate_ : applicationRate_) != sampleRate;
+			const bool changed = rateplan::rateChanged(chosenRate_, applicationRate_, sampleRate);
 			chosenRate_ = sampleRate;
 			if (changed && state() >= State::Prepared)
 			{
@@ -296,41 +295,9 @@ namespace eapo::asio
 
 	long AsioWrapper::deviceBufferSize(long applicationFrames, double deviceRate)
 	{
-		long minimum = 0, maximum = 0, preferred = 0, granularity = 0;
-		if (target_->getBufferSize(&minimum, &maximum, &preferred, &granularity) != ASE_OK
-			|| minimum <= 0 || maximum < minimum)
-			return applicationFrames;
-		if (granularity == 0)
-			return preferred > 0 ? preferred : applicationFrames;
-		const double wanted = applicationFrames * deviceRate / applicationRate_;
-		long selected = minimum;
-		double best = (std::numeric_limits<double>::infinity)();
-		auto consider = [&](int64_t candidate) {
-			if (candidate < minimum || candidate > maximum)
-				return;
-			// exp(abs(log(candidate / wanted))) has the same ordering,
-			// without unequal log rounding at an exact geometric tie.
-			const double distance = candidate < wanted ? wanted / static_cast<double>(candidate) : static_cast<double>(candidate) / wanted;
-			if (distance < best || (distance == best && candidate < selected))
-			{
-				best = distance;
-				selected = static_cast<long>(candidate);
-			}
-		};
-		if (granularity == -1)
-		{
-			for (int64_t candidate = 1; candidate <= maximum; candidate *= 2)
-				consider(candidate);
-		}
-		else if (granularity > 0)
-		{
-			const int64_t steps = static_cast<int64_t>(std::floor((wanted - minimum) / granularity));
-			const int64_t last = (static_cast<int64_t>(maximum) - minimum) / granularity;
-			const int64_t lower = (std::clamp)(steps, int64_t(0), last);
-			consider(minimum + lower * granularity);
-			consider(minimum + (lower + 1) * granularity);
-		}
-		return selected;
+		rateplan::BufferLimits limits;
+		limits.reported = target_->getBufferSize(&limits.minimum, &limits.maximum, &limits.preferred, &limits.granularity) == ASE_OK;
+		return rateplan::deviceFrames(applicationFrames, applicationRate_, deviceRate, limits);
 	}
 
 	void AsioWrapper::Planes::prepare(long channels, long frames)
@@ -380,31 +347,49 @@ namespace eapo::asio
 		result.flags = kSystemTimeValid | kSamplePositionValid | kSampleRateValid;
 	}
 
+	bool AsioWrapper::silenceWhileStale(bool stale) const noexcept
+	{
+		// audit #566 TD-94: without resampling, createBuffers makes the two rates
+		// equal. needsBridge compares those rates, and prepareBridge has only that
+		// caller. switchBuffers enters switchBridge only when a bridge exists, so
+		// bridge streams always have streamResampling_ set and share this rule.
+		return streamResampling_.load(std::memory_order_acquire) && stale;
+	}
+
+	template<class Fill>
+	double** AsioWrapper::processBlock(Direction direction, bool stale, Fill&& fill) noexcept
+	{
+		if (!processorEnabled(direction) || processorGone_.load(std::memory_order_acquire))
+			return nullptr;
+		if (stale)
+		{
+			stats_.staleBlocks++;
+			return nullptr;
+		}
+		double** planes = processor_->planes(direction);
+		if (planes == nullptr)
+			return nullptr;
+		fill(planes);
+		const uint64_t started = static_cast<uint64_t>(Clock::ticks());
+		const Outcome outcome = processor_->process(direction);
+		account(direction, outcome, started);
+		return planesCarryAudio(outcome) ? planes : nullptr;
+	}
+
 	double** AsioWrapper::processBridge(Direction direction, bool silent) noexcept
 	{
 		const unsigned slot = slotOf(direction);
 		double** original = devicePlanes_[slot].pointers.data();
-		if (!processorEnabled(direction) || processorGone_.load(std::memory_order_acquire))
-			return original;
-		if (silent)
-		{
-			stats_.staleBlocks++;
-			return original;
-		}
-		double** planes = processor_->planes(direction);
-		if (planes == nullptr)
-			return original;
-		for (size_t channel = 0; channel < devicePlanes_[slot].pointers.size(); channel++)
-			std::copy_n(original[channel], deviceFrames_, planes[channel]);
-		const uint64_t started = static_cast<uint64_t>(Clock::ticks());
-		const Outcome outcome = processor_->process(direction);
-		account(direction, outcome, started);
-		return planesCarryAudio(outcome) ? planes : original;
+		double** planes = processBlock(direction, silent, [&](double** block) noexcept {
+			for (size_t channel = 0; channel < devicePlanes_[slot].pointers.size(); channel++)
+				std::copy_n(original[channel], deviceFrames_, block[channel]);
+		});
+		return planes != nullptr ? planes : original;
 	}
 
 	void AsioWrapper::switchBridge(long index, ASIOBool direct, const ASIOTime* time) noexcept
 	{
-		const bool silent = formatStale_.load(std::memory_order_acquire);
+		const bool silent = silenceWhileStale(formatStale_.load(std::memory_order_acquire));
 		for (const Channel& channel : channels_)
 		{
 			if (channel.input)
@@ -684,11 +669,10 @@ namespace eapo::asio
 		quarantineClosesProcessor_ = closeProcessor;
 	}
 
-	bool AsioWrapper::fillFormat(long bufferSize)
+	bool AsioWrapper::fillFormat(long bufferSize, ASIOSampleRate rate)
 	{
 		format_ = StreamFormat();
-		ASIOSampleRate rate = 0.0;
-		if (target_->getSampleRate(&rate) != ASE_OK || !(rate > 0.0))
+		if (!(rate > 0.0) && (target_->getSampleRate(&rate) != ASE_OK || !(rate > 0.0)))
 		{
 			setError("The wrapped driver did not report a sample rate");
 			return false;
@@ -732,10 +716,10 @@ namespace eapo::asio
 		streamResampling_.store(resampling, std::memory_order_release);
 		if (resampling)
 		{
-			applicationRate_ = chosenRate_ != 0.0 ? chosenRate_ : deviceRate;
-			if (applicationRate_ != deviceRate)
+			applicationRate_ = rateplan::applicationRate(deviceRate, chosenRate_, applicationRate_, false);
+			if (rateplan::needsBridge(applicationRate_, deviceRate))
 			{
-				if (!(RateConverter::supports(applicationRate_, deviceRate) && RateConverter::supports(deviceRate, applicationRate_)))
+				if (!rateplan::convertible(applicationRate_, deviceRate))
 					return ASE_NoClock;
 				deviceFrames_ = deviceBufferSize(bufferSize, deviceRate);
 			}
@@ -787,7 +771,9 @@ namespace eapo::asio
 				deferBufferCleanup(true, closeProcessor);
 		};
 
-		if (!fillFormat(deviceFrames_))
+		// audit #566 TD-93: frame selection and conversion use the same device
+		// rate snapshot. Only an unavailable initial rate needs a late query.
+		if (!fillFormat(deviceFrames_, resampling ? deviceRate : 0.0))
 		{
 			unwind(false);
 			return ASE_HWMalfunction;
@@ -797,7 +783,7 @@ namespace eapo::asio
 			applicationRate_ = format_.sampleRate;
 		try
 		{
-			if (applicationRate_ != format_.sampleRate)
+			if (rateplan::needsBridge(applicationRate_, format_.sampleRate))
 				prepareBridge();
 		}
 		catch (const std::exception&)
@@ -805,6 +791,13 @@ namespace eapo::asio
 			unwind(false);
 			setError("Could not prepare the sample rate bridge");
 			return ASE_NoMemory;
+		}
+
+		if (bridge_ == nullptr && deviceFrames_ != applicationFrames_)
+		{
+			unwind(false);
+			setError("The unconverted stream has mismatched application and device buffer sizes");
+			return ASE_HWMalfunction;
 		}
 
 		OpenReport report;
@@ -905,7 +898,7 @@ namespace eapo::asio
 			return targetOutputReady_;
 		const long index = pendingOutputIndex_.exchange(-1, std::memory_order_acq_rel);
 		if (index >= 0 && state() == State::Running)
-			commitOutput(index);
+			runDirect(Direction::Output, index);
 		return target_->outputReady();
 	}
 
@@ -944,7 +937,7 @@ namespace eapo::asio
 			switchBridge(index, direct, time);
 			return;
 		}
-		runInput(index);
+		runDirect(Direction::Input, index);
 
 		pendingOutputIndex_.store(index, std::memory_order_release);
 		if (host_.supportsTimeInfo)
@@ -972,7 +965,7 @@ namespace eapo::asio
 		{
 			const long pending = pendingOutputIndex_.exchange(-1, std::memory_order_acq_rel);
 			if (pending == index)
-				commitOutput(index);
+				runDirect(Direction::Output, index);
 		}
 	}
 
@@ -1007,122 +1000,48 @@ namespace eapo::asio
 		to.fromDouble(converted, destination, static_cast<unsigned>(deviceFrames_));
 	}
 
-	void AsioWrapper::runInput(long index) noexcept
+	void AsioWrapper::runDirect(Direction direction, long index) noexcept
 	{
-		if (inputCount_ == 0)
+		const bool input = direction == Direction::Input;
+		const size_t first = input ? 0 : static_cast<size_t>(inputCount_);
+		const size_t end = input ? static_cast<size_t>(inputCount_) : channels_.size();
+		if (first == end)
 			return;
-		const size_t first = 0;
-		const size_t end = static_cast<size_t>(inputCount_);
-		bool processed = false;
 		const bool stale = formatStale_.load(std::memory_order_acquire);
-		const bool silent = streamResampling_.load(std::memory_order_acquire) && stale;
-
-		if (processorEnabled(Direction::Input) && !processorGone_.load(std::memory_order_acquire))
-		{
-			if (stale)
-			{
-				stats_.staleBlocks++;
-			}
-			else
-			{
-				double** planes = processor_->planes(Direction::Input);
-				if (planes != nullptr)
-				{
-					for (size_t i = first; i < end; i++)
-						channels_[i].targetCodec.toDouble(channels_[i].targetBuffers[index], planes[i], static_cast<unsigned>(deviceFrames_));
-					const uint64_t started = static_cast<uint64_t>(Clock::ticks());
-					const Outcome outcome = processor_->process(Direction::Input);
-					account(Direction::Input, outcome, started);
-					if (planesCarryAudio(outcome))
-					{
-						for (size_t i = first; i < end; i++)
-						{
-							if (channels_[i].hostBuffers[index] != nullptr)
-								channels_[i].hostCodec.fromDouble(planes[i], channels_[i].hostBuffers[index], static_cast<unsigned>(deviceFrames_));
-						}
-						processed = true;
-					}
-				}
-			}
-		}
-
-		if (!processed)
-		{
+		const bool silent = silenceWhileStale(stale);
+		double** planes = processBlock(direction, stale, [&](double** block) noexcept {
 			for (size_t i = first; i < end; i++)
 			{
-				if (channels_[i].hostBuffers[index] != nullptr)
+				const Channel& channel = channels_[i];
+				const void* source = input ? channel.targetBuffers[index] : channel.hostBuffers[index];
+				if (source != nullptr)
 				{
-					if (silent)
-					{
-						const size_t bytes = static_cast<size_t>(channels_[i].hostCodec.bytesPerSample) * static_cast<size_t>(deviceFrames_);
-						std::memset(channels_[i].hostBuffers[index], 0, bytes);
-					}
-					else
-					{
-						copyOriginal(Direction::Input, channels_[i].targetCodec, channels_[i].targetBuffers[index],
-							channels_[i].hostCodec, channels_[i].hostBuffers[index]);
-					}
-				}
-			}
-		}
-	}
-
-	void AsioWrapper::commitOutput(long index) noexcept
-	{
-		if (outputCount_ == 0)
-			return;
-		const size_t first = static_cast<size_t>(inputCount_);
-		const size_t end = channels_.size();
-		bool processed = false;
-		const bool stale = formatStale_.load(std::memory_order_acquire);
-		const bool silent = streamResampling_.load(std::memory_order_acquire) && stale;
-
-		if (processorEnabled(Direction::Output) && !processorGone_.load(std::memory_order_acquire))
-		{
-			if (stale)
-			{
-				stats_.staleBlocks++;
-			}
-			else
-			{
-				double** planes = processor_->planes(Direction::Output);
-				if (planes != nullptr)
-				{
-					for (size_t i = first; i < end; i++)
-					{
-						double* plane = planes[i - first];
-						if (channels_[i].hostBuffers[index] != nullptr)
-							channels_[i].hostCodec.toDouble(channels_[i].hostBuffers[index], plane, static_cast<unsigned>(deviceFrames_));
-						else
-							std::memset(plane, 0, sizeof(double) * static_cast<size_t>(deviceFrames_));
-					}
-					const uint64_t started = static_cast<uint64_t>(Clock::ticks());
-					const Outcome outcome = processor_->process(Direction::Output);
-					account(Direction::Output, outcome, started);
-					if (planesCarryAudio(outcome))
-					{
-						for (size_t i = first; i < end; i++)
-							channels_[i].targetCodec.fromDouble(planes[i - first], channels_[i].targetBuffers[index], static_cast<unsigned>(deviceFrames_));
-						processed = true;
-					}
-				}
-			}
-		}
-
-		if (!processed)
-		{
-			for (size_t i = first; i < end; i++)
-			{
-				const size_t bytes = static_cast<size_t>(channels_[i].targetCodec.bytesPerSample) * static_cast<size_t>(deviceFrames_);
-				if (silent)
-					std::memset(channels_[i].targetBuffers[index], 0, bytes);
-				else if (channels_[i].hostBuffers[index] != nullptr)
-				{
-					copyOriginal(Direction::Output, channels_[i].hostCodec, channels_[i].hostBuffers[index],
-						channels_[i].targetCodec, channels_[i].targetBuffers[index]);
+					const SampleCodec& codec = input ? channel.targetCodec : channel.hostCodec;
+					codec.toDouble(source, block[i - first], static_cast<unsigned>(deviceFrames_));
 				}
 				else
-					std::memset(channels_[i].targetBuffers[index], 0, bytes);
+					std::memset(block[i - first], 0, sizeof(double) * static_cast<size_t>(deviceFrames_));
+			}
+		});
+		for (size_t i = first; i < end; i++)
+		{
+			const Channel& channel = channels_[i];
+			void* destination = input ? channel.hostBuffers[index] : channel.targetBuffers[index];
+			if (destination == nullptr)
+				continue;
+			const SampleCodec& to = input ? channel.hostCodec : channel.targetCodec;
+			if (planes != nullptr)
+				to.fromDouble(planes[i - first], destination, static_cast<unsigned>(deviceFrames_));
+			else
+			{
+				const void* source = input ? channel.targetBuffers[index] : channel.hostBuffers[index];
+				if (!silent && source != nullptr)
+				{
+					const SampleCodec& from = input ? channel.targetCodec : channel.hostCodec;
+					copyOriginal(direction, from, source, to, destination);
+				}
+				else
+					std::memset(destination, 0, static_cast<size_t>(to.bytesPerSample) * static_cast<size_t>(deviceFrames_));
 			}
 		}
 	}

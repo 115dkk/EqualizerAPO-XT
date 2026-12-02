@@ -221,8 +221,7 @@ void AnalysisThread::analyseRequest(PendingRequest& request, bool& resultPublish
 	FilterEngine engine;
 	engine.setAnalysisMode(true);
 	engine.setLoadTraceSink(&traceCollector);
-	EngineSetup setup;
-	setup.host = EngineHost::Editor;
+	EngineSetup setup{EngineHost::Editor};
 	setup.sampleRate = sampleRate;
 	setup.inputChannelCount = channelCount;
 	setup.realChannelCount = channelCount;

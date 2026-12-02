@@ -90,6 +90,12 @@ void ReferenceCardView::placeBusStrip(QWidget* strip)
 		box->addWidget(strip, 0, Qt::AlignVCenter);
 }
 
+void ReferenceCardView::setInlineRow(bool inlineRow)
+{
+	// Neutral default: the view keeps its card arrangement in a row.
+	Q_UNUSED(inlineRow);
+}
+
 bool ReferenceCardView::locateMode() const
 {
 	return referenceCardNeedsLocate(currentState);
@@ -125,7 +131,7 @@ void ReferenceCardView::updateSharedProperties()
 	const std::array<QWidget*, 2> surfaces = { this, content };
 	for (QWidget* surface : surfaces)
 	{
-		surface->setProperty("refKind", currentState.kind);
+		surface->setProperty("refKind", referenceCardKindName(currentState.kind));
 		surface->setProperty("refMissing", currentState.missing);
 		surface->setProperty("refChecking", currentState.checking);
 		surface->setProperty("refAbsolute", currentState.absolutePath);

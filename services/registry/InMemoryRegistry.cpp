@@ -59,6 +59,15 @@ unsigned long InMemoryRegistry::readDWORDValue(const std::wstring& key, const st
 	return *value;
 }
 
+std::uint64_t InMemoryRegistry::readQWORDValue(const std::wstring& key,
+	const std::wstring& name) const
+{
+	std::lock_guard lock(mutex_);
+	const auto* value = std::get_if<Qword>(&requireValue(key, name));
+	if (!value) throw RegistryError(L"Registry value has wrong type");
+	return value->value;
+}
+
 std::vector<std::wstring> InMemoryRegistry::readMultiValue(const std::wstring& key, const std::wstring& name) const
 {
 	std::lock_guard lock(mutex_);
@@ -128,6 +137,11 @@ void InMemoryRegistry::writeValue(const std::wstring& key, const std::wstring& n
 void InMemoryRegistry::writeDWORDValue(const std::wstring& key, const std::wstring& name, unsigned long value)
 {
 	std::lock_guard lock(mutex_); requireKey(key)[name] = value;
+}
+void InMemoryRegistry::writeQWORDValue(const std::wstring& key, const std::wstring& name,
+	std::uint64_t value)
+{
+	std::lock_guard lock(mutex_); requireKey(key)[name] = Qword{value};
 }
 void InMemoryRegistry::writeMultiValue(const std::wstring& key, const std::wstring& name,
 	const std::vector<std::wstring>& values)

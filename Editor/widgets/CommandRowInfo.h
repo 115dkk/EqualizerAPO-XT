@@ -76,6 +76,12 @@ struct CommandRowInfo
 	// row's top edge.
 	static constexpr int cardMarginLeft = 8;
 	static constexpr int cardMarginTop = 4;
+	// The inner height of a one-line Filter row: the 66 px knob row plus the
+	// editor wrapper's 4 px margins. The left column of every row with an
+	// editor is this tall, at the row's top. Here rather than in
+	// FilterCardRow because the Matrix skin paints its row band to this
+	// height and the skins do not include the row widget (audit #566 TD-104).
+	static constexpr int inlineBandHeight = 74;
 	// Left edge of the outermost indent band.
 	int laneOrigin() const
 	{

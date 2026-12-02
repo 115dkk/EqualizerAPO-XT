@@ -27,6 +27,7 @@
 #include "Editor/SkinManager.h"
 #include "Editor/skins/ISkin.h"
 #include "Editor/helpers/GUIHelper.h"
+#include "ConvolutionFileInfo.h"
 #include "ReferenceCardView.h"
 #include "FileReferenceController.h"
 #include "filters/ConvolutionCommand.h"
@@ -35,7 +36,7 @@
 
 ConvolutionCardEditor::ConvolutionCardEditor(FilterTable* filterTable, const QString& path, QWidget* parent)
 	: IFilterGUI(parent), filterTable(filterTable),
-	  reference(new FileReferenceController(QStringLiteral("convolution"), path, this))
+	  reference(new FileReferenceController(ReferenceCardKind::Convolution, path, this))
 {
 	setObjectName(QStringLiteral("ConvolutionCardEditor"));
 	setAttribute(Qt::WA_StyledBackground, true);
@@ -51,7 +52,7 @@ ConvolutionCardEditor::ConvolutionCardEditor(FilterTable* filterTable, const QSt
 	layout->setContentsMargins(0, 0, 0, 0);
 	layout->setSpacing(0);
 
-	view = SkinManager::instance()->createReferenceCardView(QStringLiteral("convolution"), this);
+	view = SkinManager::instance()->createReferenceCardView(ReferenceCardKind::Convolution, this);
 	connect(view, SIGNAL(pathCommitted(QString)), this, SLOT(pathCommitted(QString)));
 	layout->addWidget(view);
 
@@ -141,7 +142,7 @@ void ConvolutionCardEditor::updateFileInfo()
 			else
 			{
 				const int sampleRate = sfInfo.samplerate;
-				const double lengthMs = sampleRate > 0 ? sfInfo.frames * 1000.0 / sampleRate : 0.0;
+				const double lengthMs = ConvolutionFileInfo::durationMilliseconds(sfInfo.frames, sampleRate);
 				state.readout << tr("%1 ms").arg(QString::number(lengthMs, 'f', 1))
 					<< tr("%1 samples").arg(static_cast<qlonglong>(sfInfo.frames))
 					<< tr("%1 Hz").arg(sampleRate);

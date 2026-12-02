@@ -19,6 +19,7 @@ namespace eapo::asio::HostLaunch
 	inline constexpr wchar_t lingerFlag[] = L"--linger";
 	inline constexpr wchar_t residentFlag[] = L"--resident";
 	inline constexpr uint32_t defaultLingerMs = 60000;
+	inline constexpr uint32_t maxLingerMs = 10u * 60u * 1000u;
 
 	struct Arguments
 	{

@@ -12,6 +12,8 @@
 
 #include <windows.h>
 #include <wchar.h>
+#include <vector>
+#include "../platform/windows/Win32Resource.h"
 
 #include "../release/ReleaseAssetNames.h"
 #include "../version.h"
@@ -305,4 +307,115 @@ const wchar_t* flagValue(int argc, wchar_t** argv, const wchar_t* flag)
 	}
 	return nullptr;
 }
+}
+
+namespace
+{
+unsigned long long fileTimeTicks(const FILETIME& time)
+{
+	return (static_cast<unsigned long long>(time.dwHighDateTime) << 32) | time.dwLowDateTime;
+}
+
+bool downloadFolderName(const std::wstring& name)
+{
+	const std::wstring prefix = L"EqualizerAPO-XT-";
+	if (name.size() != prefix.size() + 32 || !name.starts_with(prefix))
+		return false;
+	for (size_t i = prefix.size(); i < name.size(); ++i)
+		if (!((name[i] >= L'0' && name[i] <= L'9') || (name[i] >= L'a' && name[i] <= L'f')))
+			return false;
+	return true;
+}
+
+bool downloadedSetupName(const std::wstring& name)
+{
+	for (const auto& channel : AutoInstallerLogic::kChannels)
+		if (name == AutoInstallerLogic::assetName(channel.id))
+			return true;
+	return false;
+}
+
+winutil::UniqueHandle pinPlainDirectory(const std::wstring& path, BY_HANDLE_FILE_INFORMATION& info)
+{
+	winutil::UniqueHandle handle(CreateFileW(path.c_str(), FILE_READ_ATTRIBUTES, FILE_SHARE_READ,
+		nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
+	if (!handle || !GetFileInformationByHandle(handle.get(), &info)
+		|| (info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0
+		|| (info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0)
+		return {};
+	return handle;
+}
+
+void removeOldDownload(const std::wstring& path, unsigned long long now)
+{
+	BY_HANDLE_FILE_INFORMATION info{};
+	auto directory = pinPlainDirectory(path, info);
+	if (!directory)
+		return;
+	constexpr unsigned long long day = 24ull * 60 * 60 * 10000000;
+	const auto modified = fileTimeTicks(info.ftLastWriteTime);
+	if (now <= modified || now - modified <= day)
+		return;
+
+	// audit #566 TD-117: validate and pin every entry before deleting anything.
+	// Unknown files, directories and links leave the entire folder untouched.
+	std::vector<winutil::UniqueHandle> files;
+	WIN32_FIND_DATAW entry{};
+	winutil::UniqueFindHandle search(FindFirstFileW((path + L"/*").c_str(), &entry));
+	if (!search)
+		return;
+	do
+	{
+		const std::wstring name = entry.cFileName;
+		if (name == L"." || name == L"..")
+			continue;
+		if (!downloadedSetupName(name)
+			|| (entry.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT | FILE_ATTRIBUTE_DEVICE)))
+			return;
+		winutil::UniqueHandle file(CreateFileW((path + L"/" + name).c_str(), DELETE | FILE_READ_ATTRIBUTES,
+			FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
+		BY_HANDLE_FILE_INFORMATION fileInfo{};
+		if (!file || !GetFileInformationByHandle(file.get(), &fileInfo)
+			|| (fileInfo.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT | FILE_ATTRIBUTE_DEVICE))
+			|| fileInfo.nNumberOfLinks != 1)
+			return;
+		files.push_back(std::move(file));
+	} while (FindNextFileW(search.get(), &entry));
+	if (GetLastError() != ERROR_NO_MORE_FILES)
+		return;
+	search.reset();
+	for (auto& file : files)
+	{
+		FILE_DISPOSITION_INFO disposition{TRUE};
+		if (!SetFileInformationByHandle(file.get(), FileDispositionInfo, &disposition, sizeof(disposition)))
+			return;
+		file.reset();
+	}
+	directory.reset();
+	RemoveDirectoryW(path.c_str());
+}
+}
+
+void AutoInstallerLogic::removeOldDownloads(const std::wstring& directory, unsigned long long now) noexcept
+{
+	try
+	{
+		BY_HANDLE_FILE_INFORMATION info{};
+		auto root = pinPlainDirectory(directory, info);
+		if (!root)
+			return;
+		WIN32_FIND_DATAW entry{};
+		winutil::UniqueFindHandle search(FindFirstFileW((directory + L"/*").c_str(), &entry));
+		if (!search)
+			return;
+		do
+		{
+			if (downloadFolderName(entry.cFileName))
+				removeOldDownload(directory + L"/" + entry.cFileName, now);
+		} while (FindNextFileW(search.get(), &entry));
+	}
+	catch (...)
+	{
+		// Cleanup must never prevent this run's install, including on allocation failure.
+	}
 }

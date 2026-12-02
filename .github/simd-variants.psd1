@@ -15,10 +15,10 @@
 #                                            Qt provisioning; expands Variants +
 #                                            DependencyReleases into download specs)
 #   - setup-build.ps1                       (dependency download + pinned tags/hashes,
-#                                            via Provisioning.psm1)
-#   - .github/workflows/build.yml           ("Download dependency release assets"
-#                                            and "Clone pinned source dependencies"
-#                                            steps, via Provisioning.psm1)
+#                                            via Initialize-Workspace.ps1)
+#   - .github/workflows/build.yml           (the steps named
+#                                            "Prepare the workspace (dependencies, Qt, environment)",
+#                                            via Initialize-Workspace.ps1)
 #   - .github/scripts/New-BuildMatrix.ps1   (expands Variants into the build.yml
 #                                            job matrix — the matrix is no longer
 #                                            hand-written in YAML)
@@ -105,8 +105,8 @@
             Title     = 'EQ APO XT'
             Fftw      = $null                                   # built from vcpkg
             # The avx2 zip is a SOURCE carrier here: CI recompiles muparserx from
-            # parser/*.cpp with this variant's /arch flag (build.yml "Build
-            # lower-SIMD dependency binaries"), so no AVX2 code is linked in.
+            # parser/*.cpp with this variant's /arch flag (Build-VcpkgDependencies
+            # in Provisioning.psm1), so no AVX2 code is linked in.
             Muparserx = 'muparserx-msvc-release-x64-avx2.zip'
             Sndfile   = $null                                   # built from vcpkg
             UsesVcpkg = $true
@@ -182,11 +182,27 @@
             Muparserx = 'muparserx-msvc-release-ARM64.zip'
             Sndfile   = 'libsndfile-arm64.zip'
             UsesVcpkg = $false
-            RunnerCanExecute = $true                            # windows-11-arm runs NEON natively
+            RunnerCanExecute = $true                            # the arm64 runner runs NEON natively
         }
     )
 
     Shared = @{
+        # The virtual audio drivers the live-audio checks install on a runner,
+        # each pinned by the SHA-256 of its download. They are kernel drivers
+        # (Scream is signed again with a runner-local test certificate), and
+        # the pins used to be written into every script and workflow that
+        # installs one, so raising one copy left two checks on different
+        # drivers (TECH_DEBT_AUDIT TD-108). Scream's hash was measured
+        # 2026-09-24 from its address.
+        VbCable = @{
+            Url    = "https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack43.zip"
+            Sha256 = "66FD0A4D9F4896FF41632B7E3D53892C085C4561F53E8AE8D0F0BC10EEDD1CDD"
+        }
+        Scream = @{
+            Url    = "https://github.com/duncanthrax/scream/releases/download/4.0/Scream4.0.zip"
+            Sha256 = "FA33E25F9A46C61E4E0CD83362C51C3D2A45C6FE4091AAD7507E240E40F1A520"
+        }
+
         # Qt plugin folders windeployqt deploys next to the Qt apps. Spelled
         # once here: Package-Artifacts.ps1 asserts the staged artifact carries
         # no DLL folder outside this list (so a new windeployqt folder fails

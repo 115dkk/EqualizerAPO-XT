@@ -51,11 +51,14 @@
     <ClInclude Include="filters\ConvolutionFilter.h">
       <Filter>filters</Filter>
     </ClInclude>
-    <ClInclude Include="filters\ConfigPathPolicy.h">
+    <ClInclude Include="filters\ImpulseResponseConvolver.h">
       <Filter>filters</Filter>
     </ClInclude>
-    <ClInclude Include="filters\ConfigFileReference.h">
-      <Filter>filters</Filter>
+    <ClInclude Include="services\security\ConfigPathPolicy.h">
+      <Filter>services</Filter>
+    </ClInclude>
+    <ClInclude Include="services\security\ConfigFileReference.h">
+      <Filter>services</Filter>
     </ClInclude>
     <ClInclude Include="filters\ConvolutionFilterFactory.h">
       <Filter>filters</Filter>
@@ -226,6 +229,9 @@
     <ClInclude Include="runtime\ipc\SendRing.h">
       <Filter>runtime</Filter>
     </ClInclude>
+    <ClInclude Include="runtime\ipc\SendResampler.h">
+      <Filter>runtime</Filter>
+    </ClInclude>
     <ClInclude Include="runtime\ipc\EngineBeacon.h">
       <Filter>runtime</Filter>
     </ClInclude>
@@ -295,6 +301,9 @@
     <ClInclude Include="text\WideString.h">
       <Filter>text</Filter>
     </ClInclude>
+    <ClInclude Include="text\TextFile.h">
+      <Filter>text</Filter>
+    </ClInclude>
     <ClInclude Include="platform\windows\TextEncoding.h">
       <Filter>platform</Filter>
     </ClInclude>
@@ -305,6 +314,12 @@
       <Filter>parser</Filter>
     </ClInclude>
     <ClInclude Include="vst\PluginUiThread.h">
+      <Filter>vst</Filter>
+    </ClInclude>
+    <ClInclude Include="vst\PluginCallGuard.h">
+      <Filter>vst</Filter>
+    </ClInclude>
+    <ClInclude Include="vst\PanelOpening.h">
       <Filter>vst</Filter>
     </ClInclude>
     <ClInclude Include="vst\VSTPluginInstance.h">
@@ -374,6 +389,7 @@
     <ClInclude Include="engine\ConfigWatcher.h" />
     <ClInclude Include="engine\FilterConfiguration.h" />
     <ClInclude Include="engine\FilterEngine.h" />
+    <ClInclude Include="engine\FilterSetupFailure.h" />
     <ClInclude Include="engine\LatencyMath.h" />
     <ClInclude Include="engine\IInputTap.h" />
     <ClInclude Include="engine\IFilter.h" />
@@ -417,6 +433,8 @@
     <ClInclude Include="devices\ReceiverEndpoints.h"><Filter>devices</Filter></ClInclude>
     <ClInclude Include="devices\DevicePlan.h"><Filter>devices</Filter></ClInclude>
     <ClInclude Include="devices\DeviceTestPlan.h"><Filter>devices</Filter></ClInclude>
+    <ClInclude Include="devices\DeviceTestRun.h"><Filter>devices</Filter></ClInclude>
+    <ClInclude Include="devices\DeviceTestReceiver.h"><Filter>devices</Filter></ClInclude>
     <ClInclude Include="devices\DeviceTestWire.h"><Filter>devices</Filter></ClInclude>
     <ClInclude Include="filters\MultiConvolutionCommand.h"><Filter>filters</Filter></ClInclude>
     <ClInclude Include="filters\MultiConvolutionFilter.h"><Filter>filters</Filter></ClInclude>
@@ -427,8 +445,9 @@
     <ClInclude Include="platform\windows\Win32Event.h"><Filter>platform</Filter></ClInclude>
     <ClInclude Include="platform\windows\WindowsPath.h"><Filter>platform</Filter></ClInclude>
     <ClInclude Include="platform\windows\CommandLineQuoting.h"><Filter>platform</Filter></ClInclude>
-    <ClInclude Include="devices\DeviceAPOInfoKeys.h"><Filter>devices</Filter></ClInclude>
+    <ClInclude Include="services\registry\DeviceAPOInfoKeys.h"><Filter>services</Filter></ClInclude>
     <ClInclude Include="devices\DeviceInstallReport.h"><Filter>devices</Filter></ClInclude>
+    <ClInclude Include="devices\DeviceUninstallSweep.h"><Filter>devices</Filter></ClInclude>
     <ClInclude Include="devices\ReportedOperation.h"><Filter>devices</Filter></ClInclude>
     <ClInclude Include="devices\DeviceException.h"><Filter>devices</Filter></ClInclude>
     <ClInclude Include="devices\VoicemeeterDetection.h"><Filter>devices</Filter></ClInclude>
@@ -478,11 +497,14 @@
     <ClCompile Include="filters\ConvolutionFilter.cpp">
       <Filter>filters</Filter>
     </ClCompile>
-    <ClCompile Include="filters\ConfigPathPolicy.cpp">
+    <ClCompile Include="filters\ImpulseResponseConvolver.cpp">
       <Filter>filters</Filter>
     </ClCompile>
-    <ClCompile Include="filters\ConfigFileReference.cpp">
-      <Filter>filters</Filter>
+    <ClCompile Include="services\security\ConfigPathPolicy.cpp">
+      <Filter>services</Filter>
+    </ClCompile>
+    <ClCompile Include="services\security\ConfigFileReference.cpp">
+      <Filter>services</Filter>
     </ClCompile>
     <ClCompile Include="filters\ConvolutionFilterFactory.cpp">
       <Filter>filters</Filter>
@@ -632,6 +654,9 @@
     <ClCompile Include="runtime\ipc\SendRing.cpp">
       <Filter>runtime</Filter>
     </ClCompile>
+    <ClCompile Include="runtime\ipc\SendResampler.cpp">
+      <Filter>runtime</Filter>
+    </ClCompile>
     <ClCompile Include="runtime\ipc\EngineBeacon.cpp">
       <Filter>runtime</Filter>
     </ClCompile>
@@ -659,6 +684,9 @@
     <ClCompile Include="text\WideString.cpp">
       <Filter>text</Filter>
     </ClCompile>
+    <ClCompile Include="text\TextFile.cpp">
+      <Filter>text</Filter>
+    </ClCompile>
     <ClCompile Include="platform\windows\TextEncoding.cpp">
       <Filter>platform</Filter>
     </ClCompile>
@@ -678,6 +706,9 @@
       <Filter>vst</Filter>
     </ClCompile>
     <ClCompile Include="vst\PluginUiThread.cpp">
+      <Filter>vst</Filter>
+    </ClCompile>
+    <ClCompile Include="vst\PanelOpening.cpp">
       <Filter>vst</Filter>
     </ClCompile>
     <ClCompile Include="vst\VSTPluginInstance.cpp">
@@ -733,10 +764,13 @@
     <ClCompile Include="devices\ReceiverEndpoints.cpp" />
     <ClCompile Include="devices\DeviceAPOInfo.cpp" />
     <ClCompile Include="devices\DeviceAPOInfo.Change.cpp" />
+    <ClCompile Include="devices\DeviceUninstallSweep.cpp" />
     <ClCompile Include="devices\EndpointProbe.cpp" />
     <ClCompile Include="devices\DeviceInstallReport.cpp" />
     <ClCompile Include="devices\DevicePlan.cpp" />
     <ClCompile Include="devices\DeviceTestPlan.cpp" />
+    <ClCompile Include="devices\DeviceTestRun.cpp" />
+    <ClCompile Include="devices\DeviceTestReceiver.cpp" />
     <ClCompile Include="engine\ChannelRoutingPlan.cpp" />
     <ClCompile Include="engine\FilterConfiguration.cpp" />
     <ClCompile Include="engine\FilterEngine.cpp" />

@@ -24,7 +24,6 @@
 #include <vector>
 
 #include "services/registry/IRegistry.h"
-#include "devices/EndpointProbe.h"
 
 class ApoRegistration
 {
@@ -55,22 +54,10 @@ public:
 	{
 		return !installGrantsPrepared;
 	}
-	static Result uninstall(const std::wstring& installDir,
-		IRegistry& registry = systemRegistry());
 	using DeviceUninstallErrorSink = std::function<void(const std::wstring&)>;
-	// The default endpoint (render or capture) the device sweep hands to each
-	// endpoint's load(). The system probe asks COM; tests supply a probe
-	// with fixed answers so the sweep runs on a fake registry.
-	// Removes the APO from every endpoint, Voicemeeter strip and ASIO entry.
-	// A failure on one item (an endpoint whose values cannot be read, an
-	// enumeration that throws) is reported through errorSink and the sweep
-	// goes on with the rest; the result is DeviceUninstallFailed then. It
-	// never lets a RegistryError or DeviceException escape (audit #348
-	// TD-02: one unreadable endpoint used to abort the whole uninstall hook
-	// with AudioSrv still stopped).
-	static Result uninstallAllDeviceApos(const DeviceUninstallErrorSink& errorSink,
-		IRegistry& registry = systemRegistry(),
-		const EndpointProbe& probe = systemEndpointProbe());
+	using DeviceSweep = std::function<bool(const DeviceUninstallErrorSink&)>;
+	static Result uninstall(const std::wstring& installDir, const DeviceSweep& sweepDevices,
+		IRegistry& registry = systemRegistry());
 
 	// The registry role of install()/uninstall(), named and callable on its
 	// own: writes (or cleans) the HKLM app vocabulary - InstallPath, the

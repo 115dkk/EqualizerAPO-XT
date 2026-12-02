@@ -28,7 +28,7 @@
 
 #include "engine/ConfigurationFileReader.h"
 #include "filters/ConvolutionFilter.h"
-#include "filters/ConfigFileReference.h"
+#include "services/security/ConfigFileReference.h"
 #include "text/WideString.h"
 #include "filters/IrCache.h"
 #include "services/logging/Logging.h"

@@ -30,6 +30,9 @@
     Target platform. Default: x64
     Options: x64, ARM64
 #>
+# PowerShell 7 (pwsh), like the build scripts this one points to
+# (TECH_DEBT_AUDIT TD-109).
+#requires -Version 7.0
 param(
     [switch]$SkipQt,
     # Audit #250 F059: empty means "use Shared.QtVersion from the manifest".
@@ -116,8 +119,8 @@ if ($allOk) {
     # name the platform and the variant and nothing else.
     Write-Host @"
 
-To build exactly what CI builds, open a VS Developer PowerShell (msbuild on
-PATH) in $workspace and run:
+To build exactly what CI builds, start PowerShell 7 (pwsh) from a VS Developer
+PowerShell or Developer Command Prompt (msbuild on PATH) in $workspace and run:
 
   .\.github\scripts\Build-Solution.ps1 -WorkspaceRoot "$workspace" -Platform $($plan.Platform) -SimdVariant $($plan.Simd)
   .\.github\scripts\Build-QtApps.ps1 -WorkspaceRoot "$workspace" -Platform $($plan.Platform) -SimdVariant $($plan.Simd)

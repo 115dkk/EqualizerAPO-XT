@@ -106,7 +106,7 @@ void initializeEngine(
 	unsigned channels,
 	unsigned channelMask)
 {
-	EngineSetup setup;
+	EngineSetup setup{EngineHost::Test};
 	setup.sampleRate = static_cast<float>(kSampleRate);
 	setup.inputChannelCount = channels;
 	setup.realChannelCount = channels;

@@ -34,7 +34,6 @@
 
 using eapo::asio::AsioWrapper;
 using eapo::asio::IStreamProcessor;
-using eapo::asio::Mode;
 using eapo::asio::PassthroughProcessor;
 using eapo::asio::StreamOptions;
 using eapo::asio::WrapperRecord;
@@ -191,16 +190,10 @@ namespace
 				options.processOutput = value == L"1";
 			else if (key == L"input")
 				options.processInput = value == L"1";
-			else if (key == L"float64")
-				options.float64Samples = value == L"1";
-			else if (key == L"resample")
-				options.allowResampling = value == L"1";
-			else if (key == L"mode")
-				options.mode = value == L"pipelined" ? Mode::Pipelined : Mode::Sync;
+			else if (eapo::asio::WrapperRecords::parseEntryOptionText(options, key, value))
+				continue;
 			else if (key == L"deadline")
 				options.deadlineUs = static_cast<uint32_t>(std::wcstoul(value.c_str(), nullptr, 10));
-			else if (key == L"deadlinepercent")
-				options.deadlinePercent = static_cast<uint32_t>(std::wcstoul(value.c_str(), nullptr, 10));
 			else if (key == L"ready")
 				options.readyTimeoutMs = static_cast<uint32_t>(std::wcstoul(value.c_str(), nullptr, 10));
 			else if (key == L"linger")

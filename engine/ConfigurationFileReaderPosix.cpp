@@ -9,9 +9,10 @@
 #include <cerrno>
 #include <cstdint>
 #include <sys/stat.h>
+#include <utility>
 #include <unistd.h>
 
-#include "filters/ConfigPathPolicy.h"
+#include "services/security/ConfigPathPolicy.h"
 #include "services/logging/Logging.h"
 
 namespace
@@ -69,16 +70,40 @@ std::stringstream readJudged(const JudgedPath& path)
 }
 }
 
-std::stringstream ConfigurationFileReader::readWithRetry(const std::wstring& path, HANDLE, DWORD)
+std::stringstream ConfigurationFileReader::readWithRetry(const std::wstring& path, HANDLE cancel,
+	DWORD deadlineMilliseconds)
 {
-	auto target = ConfigPathPolicy::judge(path, path);
-	return target ? readJudged(target.path) : failedStream();
+	ReadResult result = readWithRetryResult(path, cancel, deadlineMilliseconds);
+	return std::move(result.stream);
 }
 
 std::stringstream ConfigurationFileReader::readWithRetry(const std::wstring& path, HANDLE cancel,
-	DWORD deadlineMilliseconds, const FileSharingRetryPolicy&)
+	DWORD deadlineMilliseconds, const FileSharingRetryPolicy& retryPolicy)
 {
-	return readWithRetry(path, cancel, deadlineMilliseconds);
+	ReadResult result = readWithRetryResult(path, cancel, deadlineMilliseconds, retryPolicy);
+	return std::move(result.stream);
+}
+
+ConfigurationFileReader::ReadResult ConfigurationFileReader::readWithRetryResult(
+	const std::wstring& path, HANDLE, DWORD)
+{
+	auto target = ConfigPathPolicy::judge(path, path);
+	ReadResult result;
+	if (target)
+		result.stream = readJudged(target.path);
+	else
+	{
+		result.stream = failedStream();
+		result.openError = target.error;
+	}
+	return result;
+}
+
+ConfigurationFileReader::ReadResult ConfigurationFileReader::readWithRetryResult(
+	const std::wstring& path, HANDLE cancel, DWORD deadlineMilliseconds,
+	const FileSharingRetryPolicy&)
+{
+	return readWithRetryResult(path, cancel, deadlineMilliseconds);
 }
 
 bool ConfigurationFileReader::readBytes(const JudgedPath& path, std::string& bytes)

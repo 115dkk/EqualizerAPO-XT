@@ -23,10 +23,21 @@
 
 #pragma once
 
+#include <cstdint>
+#include <optional>
 #include <string>
 
 namespace devicetest::wire
 {
+inline bool registrationIsStale(std::optional<std::uint64_t> stamp, std::uint64_t now) noexcept
+{
+	// audit #566 TD-55: absence belongs to older writers, not an expired run.
+	if (!stamp)
+		return false;
+	constexpr std::uint64_t tenMinutes = 600ULL * 10000000ULL;
+	return *stamp > now ? *stamp - now > tenMinutes : now - *stamp > tenMinutes;
+}
+
 // The pipe name the Device Selector publishes for the test. It has to pass
 // sanitizeDeviceTestPipeName (DeviceAPOInfoKeys.h), which the APO applies.
 inline constexpr wchar_t kPipeName[] = L"EqualizerAPODeviceTest";
@@ -40,10 +51,6 @@ inline constexpr char kStagePostMix[] = "PostMix";
 
 inline constexpr char kPhaseInitialize[] = "Initialize";
 inline constexpr char kPhaseChildApo[] = "ChildAPO";
-
-// Not an APO message: the Device Selector writes it into its own pipe to end
-// the receiving thread (ReceiveThread::stop).
-inline constexpr char kStopMessage[] = "stop";
 
 // The message the APO sends. deviceGuidUtf8 is the endpoint GUID string as the
 // endpoint property store gives it, in UTF-8; GUID strings need no escaping.

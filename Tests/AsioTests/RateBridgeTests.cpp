@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "asio/RateBridge.h"
+#include "asio/RatePlan.h"
 #include "../TestHarness.h"
 
 namespace
@@ -18,13 +19,6 @@ namespace
 	test::HarnessAccess harness;
 	constexpr double pi = 3.14159265358979323846;
 
-	uint32_t nearestPower(double wanted)
-	{
-		uint32_t lower = 1;
-		while (lower * 2.0 <= wanted)
-			lower *= 2;
-		return wanted * wanted <= 2.0 * lower * lower ? lower : lower * 2;
-	}
 
 	size_t peak(const std::vector<double>& samples)
 	{
@@ -82,7 +76,7 @@ TEST_CASE(RateBridgeTests, testSchedulingMatrix)
 		{
 			for (const bool scaled : {false, true})
 			{
-				const uint32_t deviceFrames = scaled ? nearestPower(appFrames * rates[1] / rates[0]) : appFrames;
+				const uint32_t deviceFrames = scaled ? static_cast<uint32_t>(eapo::asio::rateplan::deviceFrames(appFrames, rates[0], rates[1], {1, 16384, 0, -1, true})) : appFrames;
 				for (unsigned direction = 0; direction < 3; direction++)
 				{
 					const bool inputs = direction != 1, outputs = direction != 2;
@@ -131,7 +125,7 @@ TEST_CASE(RateBridgeTests, testImpulseLatencyResetAndTone)
 {
 	for (const uint32_t appFrames : {64u, 512u, 2048u})
 	{
-		const uint32_t deviceFrames = nearestPower(appFrames * 48000.0 / 44100.0);
+		const uint32_t deviceFrames = static_cast<uint32_t>(eapo::asio::rateplan::deviceFrames(appFrames, 44100, 48000, {1, 16384, 0, -1, true}));
 		eapo::asio::RateBridge bridge;
 		bridge.prepare(44100, 48000, appFrames, deviceFrames, {true}, {true});
 		std::vector<double> firstInput, firstOutput;
