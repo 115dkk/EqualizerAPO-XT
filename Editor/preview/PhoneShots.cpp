@@ -13,7 +13,18 @@
 #include <QElapsedTimer>
 #include <QEventLoop>
 #include <QFile>
+#include <QAbstractSpinBox>
+#include <QComboBox>
 #include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QLabel>
+#include <QLineEdit>
+#include <QMouseEvent>
+#include <QPainter>
+#include <QTimer>
+#include <QToolButton>
 #include <QLayout>
 #include <QLocale>
 #include <QPixmap>
@@ -31,6 +42,11 @@
 #include "Editor/SkinManager.h"
 #include "Editor/helpers/EditorSettingsStore.h"
 #include "Editor/helpers/SpinBoxEditFieldFix.h"
+#include "Editor/phone/BottomSheet.h"
+#include "Editor/phone/PhoneLayout.h"
+#include "Editor/phone/ProcessingControl.h"
+#include "Editor/widgets/ElidedLabel.h"
+#include "Editor/widgets/FilterCardRow.h"
 #include "Editor/skins/SkinThemeData.h"
 #include "services/registry/RegistryPaths.h"
 #include "services/settings/EditorSettings.h"
@@ -46,13 +62,17 @@ struct Options
 	QStringList skins;
 	QString config;
 	QString language = QStringLiteral("en");
+	// "phone" renders the phone shell and its gallery scenes; "desktop" the
+	// desktop window exactly as before the shell existed.
+	bool phoneShell = true;
 };
 
 void usage()
 {
 	std::fprintf(stderr,
 		"usage: Editor --phone-shots <outDir> [--shot-size <W>x<H>] "
-		"[--shot-skins id,id,...] [--shot-config <file>] [--shot-language <code>]\n");
+		"[--shot-skins id,id,...] [--shot-config <file>] [--shot-language <code>] "
+		"[--shot-shell phone|desktop]\n");
 }
 
 bool parseOptions(const QStringList& arguments, Options& options)
@@ -96,6 +116,15 @@ bool parseOptions(const QStringList& arguments, Options& options)
 		}
 		else if (option == QLatin1String("--shot-config"))
 			options.config = value;
+		else if (option == QLatin1String("--shot-shell"))
+		{
+			if (value == QLatin1String("phone"))
+				options.phoneShell = true;
+			else if (value == QLatin1String("desktop"))
+				options.phoneShell = false;
+			else
+				return false;
+		}
 		else if (option == QLatin1String("--shot-language"))
 		{
 			if (value.isEmpty())
@@ -263,6 +292,304 @@ bool renderShot(const Options& options, const QString& configPath, const QString
 	settleEvents();
 	return ok;
 }
+
+// The phone gallery: every scene opened through the real widgets, the way a
+// tap would open it.
+struct Manifest
+{
+	QJsonArray entries;
+};
+
+bool savePhonePicture(const QPixmap& picture, const QDir& output, const QString& file, const QString& skin,
+	const QString& mode, const QString& scene, const MainWindow& window, const FilterTable& table, Manifest& manifest)
+{
+	const QString path = output.filePath(file);
+	if (!savePicture(picture, path, window, table))
+		return false;
+	manifest.entries.append(QJsonObject{
+		{ QStringLiteral("file"), file }, { QStringLiteral("skin"), skin }, { QStringLiteral("mode"), mode },
+		{ QStringLiteral("scene"), scene }, { QStringLiteral("width"), picture.width() },
+		{ QStringLiteral("height"), picture.height() } });
+	return true;
+}
+
+BottomSheet* openSheet(const MainWindow& window)
+{
+	const QList<BottomSheet*> sheets = window.findChildren<BottomSheet*>();
+	for (BottomSheet* sheet : sheets)
+	{
+		if (sheet->isVisible())
+			return sheet;
+	}
+	return nullptr;
+}
+
+void closeSheets(MainWindow& window)
+{
+	while (BottomSheet* sheet = openSheet(window))
+		sheet->dismiss();
+	settleEvents();
+}
+
+// Lists what does not fit a phone in the card bodies: a visible widget that
+// reaches past the list's right edge, a control squeezed under its least
+// width, and a typed value field under the phone field height.
+int reportBodyFit(const QString& skin, const QString& mode, FilterTable& table)
+{
+	int findings = 0;
+	const int limit = table.width();
+	for (FilterCardRow* card : table.findChildren<FilterCardRow*>())
+	{
+		if (!card->isVisibleTo(&table))
+			continue;
+		const QString cardName = card->findChild<QLabel*>(QStringLiteral("FilterCardTitle")) != nullptr
+			? static_cast<ElidedLabel*>(card->findChild<QLabel*>(QStringLiteral("FilterCardTitle")))->fullText()
+			: QString();
+		for (QWidget* widget : card->findChildren<QWidget*>())
+		{
+			if (!widget->isVisibleTo(&table) || widget->width() <= 0)
+				continue;
+			const QPoint origin = widget->mapTo(&table, QPoint(0, 0));
+			const int right = origin.x() + widget->width();
+			const QString name = QStringLiteral("%1#%2").arg(QString::fromLatin1(widget->metaObject()->className()),
+				widget->objectName());
+			if (right > limit + 1)
+			{
+				std::printf("PHONE_CLIP %s_%s card=\"%s\" widget=%s right=%d limit=%d\n", qPrintable(skin),
+					qPrintable(mode), qPrintable(cardName), qPrintable(name), right, limit);
+				++findings;
+			}
+			const bool control = qobject_cast<QLabel*>(widget) != nullptr || qobject_cast<QAbstractButton*>(widget) != nullptr
+				|| qobject_cast<QLineEdit*>(widget) != nullptr || qobject_cast<QComboBox*>(widget) != nullptr
+				|| qobject_cast<QAbstractSpinBox*>(widget) != nullptr;
+			if (control && widget->sizePolicy().horizontalPolicy() != QSizePolicy::Ignored
+				&& widget->width() + 1 < widget->minimumSizeHint().width()
+				&& qobject_cast<ElidedLabel*>(widget) == nullptr)
+			{
+				std::printf("PHONE_SQUEEZE %s_%s card=\"%s\" widget=%s width=%d least=%d\n", qPrintable(skin),
+					qPrintable(mode), qPrintable(cardName), qPrintable(name), widget->width(),
+					widget->minimumSizeHint().width());
+				++findings;
+			}
+			const bool field = qobject_cast<QLineEdit*>(widget) != nullptr || qobject_cast<QAbstractSpinBox*>(widget) != nullptr
+				|| qobject_cast<QComboBox*>(widget) != nullptr;
+			const bool inBody = widget->parentWidget() != nullptr
+				&& card->findChild<QWidget*>(QStringLiteral("FilterCardBody")) != nullptr
+				&& card->findChild<QWidget*>(QStringLiteral("FilterCardBody"))->isAncestorOf(widget);
+			if (field && inBody && qobject_cast<QLineEdit*>(widget->parentWidget()) == nullptr
+				&& qobject_cast<QAbstractSpinBox*>(widget->parentWidget()) == nullptr
+				&& qobject_cast<QComboBox*>(widget->parentWidget()) == nullptr
+				&& widget->height() < PhoneLayout::FieldHeight)
+			{
+				std::printf("PHONE_FIELD %s_%s card=\"%s\" widget=%s height=%d\n", qPrintable(skin),
+					qPrintable(mode), qPrintable(cardName), qPrintable(name), widget->height());
+				++findings;
+			}
+		}
+	}
+	std::fflush(stdout);
+	return findings;
+}
+
+bool renderCardsPicture(MainWindow& window, FilterTable& table, QScrollArea& area, const QDir& output,
+	const QString& file, const QString& skin, const QString& mode, Manifest& manifest)
+{
+	area.setWidgetResizable(false);
+	const QSize contentHint = table.layout()->sizeHint();
+	const int contentWidth = qMax(table.width(), area.viewport()->width());
+	const int contentHeight = qMax(table.height(), contentHint.height());
+	table.resize(qMax(1, contentWidth), qMax(1, contentHeight));
+	table.layout()->activate();
+	settleEvents();
+	reportBodyFit(skin, mode, table);
+	const bool ok = savePhonePicture(table.grab(), output, file, skin, mode, QStringLiteral("cards"), window, table, manifest);
+	area.setWidgetResizable(true);
+	settleEvents();
+	return ok;
+}
+
+bool renderPhoneShot(const Options& options, const QSize& size, const QString& configPath, const QString& skin,
+	bool dark, const QDir& output, const QString& suffix, bool fullGallery, Manifest& manifest)
+{
+	const bool heritage = skin == QLatin1String("heritage");
+	setShotPreferences(heritage ? QStringLiteral("studio") : skin, dark, heritage);
+	if (heritage)
+		SkinManager::instance()->applyHeritage();
+	else
+		SkinManager::instance()->applySkin(skin, dark);
+
+	MainWindow window(QDir(EditorSettingsStore::configDirectory()), nullptr);
+	window.probe().suppressPreferenceWrites();
+	window.resize(size);
+	window.load(configPath);
+	window.show();
+	settleEvents();
+	Q_UNUSED(options);
+
+	FilterTable* table = window.probe().currentFilterTable();
+	QScrollArea* area = owningScrollArea(table);
+	if (table == nullptr || area == nullptr || table->layout() == nullptr)
+	{
+		std::fprintf(stderr, "phone shots: filter list was not created for %s\n", qPrintable(skin));
+		return false;
+	}
+	const QString mode = dark ? QStringLiteral("dark") : QStringLiteral("light");
+	const QString base = skin + QLatin1Char('_') + mode + suffix;
+	auto shoot = [&](const QString& scene) {
+		return savePhonePicture(window.grab(), output, base + QLatin1Char('_') + scene + QStringLiteral(".png"),
+			skin, mode, scene, window, *table, manifest);
+	};
+	auto click = [&](QAbstractButton* button) {
+		if (button == nullptr)
+			return false;
+		button->click();
+		settleEvents();
+		return true;
+	};
+
+	bool ok = shoot(QStringLiteral("main"));
+	if (fullGallery || heritage)
+	{
+		ok = click(window.findChild<QAbstractButton*>(QStringLiteral("PhoneOverflowButton"))) && ok;
+		ok = openSheet(window) != nullptr && shoot(QStringLiteral("menu")) && ok;
+		closeSheets(window);
+	}
+	if (fullGallery)
+	{
+		window.probe().setPhoneGraphExpanded(true);
+		settleEvents();
+		ok = shoot(QStringLiteral("graph")) && ok;
+		if (qEnvironmentVariableIsSet("EAPO_PHONE_DEBUG_WIDTH"))
+		{
+			for (QWidget* child : window.findChildren<QWidget*>())
+			{
+				if (child->isVisible() && child->minimumSizeHint().width() > 200)
+					std::printf("DEBUG_WIDE %s#%s min=%d\n", child->metaObject()->className(),
+						qPrintable(child->objectName()), child->minimumSizeHint().width());
+			}
+		}
+
+		// A tap on the Channel field of the open graph panel.
+		QComboBox* channel = nullptr;
+		for (QComboBox* combo : window.findChildren<QComboBox*>())
+		{
+			if (combo->isVisible() && combo->accessibleName() == QLatin1String("Channel"))
+				channel = combo;
+		}
+		if (channel != nullptr)
+		{
+			QMouseEvent press(QEvent::MouseButtonPress, QPointF(10, 10), channel->mapToGlobal(QPointF(10, 10)),
+				Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+			QCoreApplication::sendEvent(channel, &press);
+			settleEvents();
+		}
+		ok = channel != nullptr && openSheet(window) != nullptr && shoot(QStringLiteral("combo")) && ok;
+		closeSheets(window);
+		window.probe().setPhoneGraphExpanded(false);
+		settleEvents();
+
+		// The overflow of the first card whose header is on screen.
+		QAbstractButton* cardOverflow = nullptr;
+		for (QToolButton* button : table->findChildren<QToolButton*>(QStringLiteral("FilterCardIconButton")))
+		{
+			if (!button->property("phoneOverflow").toBool() || !button->isVisible())
+				continue;
+			const QPoint inViewport = button->mapTo(area->viewport(), QPoint(0, 0));
+			if (inViewport.y() >= 0 && inViewport.y() + button->height() <= area->viewport()->height()
+				&& (cardOverflow == nullptr || inViewport.y() < cardOverflow->mapTo(area->viewport(), QPoint(0, 0)).y()))
+				cardOverflow = button;
+		}
+		ok = click(cardOverflow) && openSheet(window) != nullptr && shoot(QStringLiteral("cardmenu")) && ok;
+
+		// Add filter below, from that sheet: the picker runs its own event
+		// loop, so the picture is taken from inside it.
+		SheetRow* addBelow = nullptr;
+		if (BottomSheet* cardSheet = openSheet(window))
+		{
+			for (SheetRow* row : cardSheet->findChildren<SheetRow*>())
+			{
+				if (row->text() == QLatin1String("Add filter below"))
+					addBelow = row;
+			}
+		}
+		bool pickerShot = false;
+		if (addBelow != nullptr)
+		{
+			QTimer::singleShot(900, &window, [&]() {
+				settleEvents();
+				BottomSheet* picker = window.findChild<BottomSheet*>(QStringLiteral("FilterPickerSheet"));
+				pickerShot = picker != nullptr && picker->isVisible() && shoot(QStringLiteral("picker"));
+				if (picker != nullptr)
+					picker->dismiss();
+			});
+			addBelow->click();
+			settleEvents();
+		}
+		ok = pickerShot && ok;
+		closeSheets(window);
+	}
+	ok = renderCardsPicture(window, *table, *area, output, base + QStringLiteral("_cards.png"), skin, mode, manifest) && ok;
+	window.hide();
+	settleEvents();
+	return ok;
+}
+
+// The app bar with its banner in each of the seven processing states, one
+// picture under the other.
+bool renderStates(const QString& configPath, const QString& skin, const QDir& output, Manifest& manifest)
+{
+	setShotPreferences(skin, true, false);
+	SkinManager::instance()->applySkin(skin, true);
+	MainWindow window(QDir(EditorSettingsStore::configDirectory()), nullptr);
+	window.probe().suppressPreferenceWrites();
+	window.resize(412, 915);
+	window.load(configPath);
+	window.show();
+	settleEvents();
+	auto* control = dynamic_cast<PreviewProcessingControl*>(window.probe().processingControl());
+	FilterTable* table = window.probe().currentFilterTable();
+	if (control == nullptr || window.menuWidget() == nullptr || table == nullptr)
+		return false;
+	using State = ProcessingControl::State;
+	const QList<QPair<State, QString>> states = {
+		{ State::Off, QString() }, { State::ShizukuMissing, QString() }, { State::ShizukuNotRunning, QString() },
+		{ State::ShizukuPermissionNeeded, QString() }, { State::Starting, QString() }, { State::On, QString() },
+		{ State::Failed, QStringLiteral("The audio policy was refused (error -38).\nregisterAudioPolicy returned -38") }
+	};
+	QList<QPixmap> pictures;
+	for (const auto& state : states)
+	{
+		control->setState(state.first, state.second);
+		settleEvents();
+		pictures.append(window.menuWidget()->grab());
+	}
+	const qreal ratio = pictures.first().devicePixelRatio();
+	const int gap = qRound(8 * ratio);
+	int height = 0;
+	int width = 0;
+	for (const QPixmap& picture : pictures)
+	{
+		height += picture.height() + gap;
+		width = qMax(width, picture.width());
+	}
+	QPixmap stack(width, height - gap);
+	stack.fill(QColor(SkinManager::instance()->tokens().background));
+	QPainter painter(&stack);
+	int y = 0;
+	for (const QPixmap& picture : pictures)
+	{
+		QPixmap plain = picture;
+		plain.setDevicePixelRatio(1.0);
+		painter.drawPixmap(0, y, plain);
+		y += picture.height() + gap;
+	}
+	painter.end();
+	const bool ok = savePhonePicture(stack, output, skin + QStringLiteral("_dark_states.png"), skin,
+		QStringLiteral("dark"), QStringLiteral("states"), window, *table, manifest);
+	window.hide();
+	settleEvents();
+	return ok;
+}
 }
 
 int run(const QStringList& arguments)
@@ -273,6 +600,10 @@ int run(const QStringList& arguments)
 		usage();
 		return 2;
 	}
+
+	// Before any skin is applied and any window built: the phone sheet rides
+	// on the skin's style sheet, and the window builds its shell once.
+	PhoneLayout::setPreviewActive(options.phoneShell);
 
 	QTemporaryDir temporary;
 	if (!temporary.isValid())
@@ -324,6 +655,31 @@ int run(const QStringList& arguments)
 	SpinBoxEditFieldFix::installIfAffected(*qApp);
 
 	bool succeeded = true;
+	if (options.phoneShell)
+	{
+		Manifest manifest;
+		for (const QString& skin : options.skins)
+		{
+			if (skin == QLatin1String("heritage"))
+			{
+				succeeded = renderPhoneShot(options, options.size, configPath, skin, false, output, QString(), false,
+					manifest) && succeeded;
+				continue;
+			}
+			for (const bool dark : { true, false })
+				succeeded = renderPhoneShot(options, options.size, configPath, skin, dark, output, QString(), true,
+					manifest) && succeeded;
+			succeeded = renderStates(configPath, skin, output, manifest) && succeeded;
+		}
+		// The narrowest common phone, once.
+		if (options.skins.contains(QStringLiteral("studio")))
+			succeeded = renderPhoneShot(options, QSize(360, 800), configPath, QStringLiteral("studio"), true, output,
+				QStringLiteral("_360x800"), false, manifest) && succeeded;
+		QFile manifestFile(output.filePath(QStringLiteral("shots.json")));
+		succeeded = manifestFile.open(QIODevice::WriteOnly | QIODevice::Truncate)
+			&& manifestFile.write(QJsonDocument(manifest.entries).toJson()) > 0 && succeeded;
+		return succeeded ? 0 : 1;
+	}
 	for (const QString& skin : options.skins)
 	{
 		if (skin == QLatin1String("heritage"))
