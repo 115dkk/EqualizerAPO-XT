@@ -292,6 +292,23 @@ namespace
 		harness.expectTrue(shellCalls == 1 && plainCalls == 1, "each launch chooses one token path");
 	}
 
+	TEST_CASE(AsioTests, testHelperUsesTheShellTokenEvenWhenTheShellIsElevated)
+	{
+		using winutil::HelperLaunch;
+		harness.expectTrue(winutil::helperLaunch(true, true, true) == HelperLaunch::ShellToken,
+			"elevated shell starts helper with the shell token");
+		harness.expectTrue(winutil::helperLaunch(true, true, false) == HelperLaunch::ShellToken,
+			"ordinary shell starts helper with the shell token");
+		harness.expectTrue(winutil::helperLaunch(true, false, false) == HelperLaunch::Refuse,
+			"missing shell refuses elevated helper");
+		harness.expectTrue(winutil::helperLaunch(true, false, true) == HelperLaunch::Refuse,
+			"missing shell never uses caller token");
+		for (bool found : {false, true})
+			for (bool elevated : {false, true})
+				harness.expectTrue(winutil::helperLaunch(false, found, elevated) == HelperLaunch::CallerToken,
+					"unelevated caller uses its own token regardless of shell");
+	}
+
 	TEST_CASE(AsioTests, testCodecRoundTrips)
 	{
 		const long types[] = {
