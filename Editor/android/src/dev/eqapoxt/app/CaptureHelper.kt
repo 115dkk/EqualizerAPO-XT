@@ -29,6 +29,7 @@ class CaptureHelper() : CaptureBinder() {
     @Volatile private var acceptedFrames = 0L
     @Volatile private var droppedFrames = 0L
     @Volatile private var lastWriteNs = 0L
+    @Volatile private var largestBurstFrames = 0
 
     override fun start(appUid: Int, client: IBinder): Bundle = synchronized(lock) {
         require(appUid >= 10000 && Binder.getCallingUid() == appUid) { "Client UID mismatch" }
@@ -60,6 +61,7 @@ class CaptureHelper() : CaptureBinder() {
                 acceptedFrames = 0
                 droppedFrames = 0
                 lastWriteNs = 0
+                largestBurstFrames = 0
                 running = true
                 val capture = record
                 val route = policy
@@ -67,7 +69,7 @@ class CaptureHelper() : CaptureBinder() {
                 val mapping = mapped
                 val response = Bundle().apply {
                     putParcelable("ring", shared)
-                    putInt("capturePeriodFrames", CaptureRing.PERIOD)
+                    putInt("capturePeriodFrames", CaptureRing.BURST)
                     putInt("helperUid", Process.myUid())
                 }
                 worker = Thread({ pump(capture, route, memory, mapping, ring) }, "eqapoxt-capture").also { it.start() }
@@ -88,11 +90,15 @@ class CaptureHelper() : CaptureBinder() {
             val reader = CaptureRing.Reader { destination, bytes ->
                 record.read(destination, bytes, AudioRecord.READ_NON_BLOCKING)
             }
+            var burst = 0
             while (running) {
                 val count = ring.readPeriod(reader)
                 acceptedFrames = ring.writtenFrames()
                 droppedFrames = ring.droppedFrames()
                 lastWriteNs = ring.lastWriteMonotonicNs()
+                // The most frames that arrived without a pause: what BURST has to cover.
+                burst = if (count == 0) 0 else burst + count
+                if (burst > largestBurstFrames) largestBurstFrames = burst
                 // An idle submix is not a capture error. A nonblocking read also makes stop bounded.
                 if (count == 0) LockSupport.parkNanos(1_000_000)
             }
@@ -141,7 +147,8 @@ class CaptureHelper() : CaptureBinder() {
         putBoolean("running", running)
         putString("registration", registration)
         putString("record", recordInfo)
-        putInt("capturePeriodFrames", CaptureRing.PERIOD)
+        putInt("capturePeriodFrames", CaptureRing.BURST)
+        putInt("largestBurstFrames", largestBurstFrames)
         putLong("acceptedFrames", acceptedFrames)
         putLong("producerDroppedFrames", droppedFrames)
         putLong("lastWriteMonotonicNs", lastWriteNs)

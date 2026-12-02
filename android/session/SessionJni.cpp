@@ -3,11 +3,11 @@
 #include "SessionStatsJson.h"
 
 #include <android/log.h>
+#include <android/sharedmem.h>
 #include <android/sharedmem_jni.h>
 #include <jni.h>
 #include <fcntl.h>
 #include <sys/mman.h>
-#include <sys/stat.h>
 #include <unistd.h>
 
 #include <cerrno>
@@ -133,11 +133,13 @@ Java_dev_eqapoxt_app_NativeSession_nativeStart(JNIEnv* env, jobject, jint ringFd
 		auto created = std::make_unique<Session>();
 		created->fd = fcntl(ringFd, F_DUPFD_CLOEXEC, 0);
 		if (created->fd < 0) throw std::runtime_error("Could not duplicate the capture ring descriptor");
-		struct stat info{};
-		if (fstat(created->fd, &info) != 0 || info.st_size < static_cast<off_t>(SharedRing::dataOffset)
-			|| static_cast<uint64_t>(info.st_size) > SharedRing::mappingBytes(SharedRing::maximumCapacity))
+		// SharedMemory is an ashmem region on a device: fstat describes the
+		// ashmem node and reports a size of zero. ASharedMemory_getSize reads
+		// the region's size, and returns zero for a descriptor that is not one.
+		const size_t ringBytes = ASharedMemory_getSize(created->fd);
+		if (ringBytes < SharedRing::dataOffset || ringBytes > SharedRing::mappingBytes(SharedRing::maximumCapacity))
 			throw std::runtime_error("Capture ring descriptor has an invalid mapping size");
-		created->bytes = static_cast<size_t>(info.st_size);
+		created->bytes = ringBytes;
 		created->mapping = mmap(nullptr, created->bytes, PROT_READ | PROT_WRITE, MAP_SHARED, created->fd, 0);
 		if (created->mapping == MAP_FAILED) throw std::runtime_error("Could not map the capture ring");
 		SharedRing checked;

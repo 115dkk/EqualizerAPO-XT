@@ -13,7 +13,13 @@ public final class CaptureRing {
     public static final int MAGIC = 0x42525145, VERSION = 1;
     public static final int DATA = 256, WRITE = 64, READ = 128, TIME = 192, DROPPED = 200;
     public static final int CHANNELS = 2, RATE = 48000, FRAME_BYTES = 4;
-    public static final int CAPACITY = 4096, PERIOD = 240;
+    public static final int CAPACITY = 8192, PERIOD = 240;
+    /** What the session is told the capture period is. The helper reads PERIOD frames at a
+     * time, but a loopback AudioRecord hands them over in bursts: 960 frames (20 ms) at a time
+     * on the Galaxy S26 Ultra this was first run on. A queue sized for 240 threw half of each
+     * burst away and ran dry before the next. The session needs CAPACITY to be at least four
+     * times its target fill, which is this plus an output block and the resampler's headroom. */
+    public static final int BURST = 960;
     private static final VarHandle LONGS = MethodHandles.byteBufferViewVarHandle(long[].class, ByteOrder.LITTLE_ENDIAN);
     private final ByteBuffer memory;
     private final ByteBuffer[] views;
