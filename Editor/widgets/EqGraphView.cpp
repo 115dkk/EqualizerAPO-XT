@@ -341,6 +341,7 @@ AnalysisGraphState EqGraphView::graphState(const QRectF& graphRect) const
 					cachedCurve.formatValue(value));
 		}
 	}
+	state.hasReading = state.metric == AnalysisMetric::MagnitudeDb || !state.cursorText.isEmpty();
 	return state;
 }
 
@@ -444,6 +445,7 @@ void EqGraphView::paintEvent(QPaintEvent*)
 		state.cursor = QPointF();
 		state.curveYAtCursor = 0.0;
 		state.cursorText.clear();
+		state.hasReading = false;
 		SkinManager::instance()->paintAnalysisGraph(painter, state);
 		return;
 	}

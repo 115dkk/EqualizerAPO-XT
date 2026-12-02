@@ -178,6 +178,14 @@ struct AnalysisGraphState
 	QPointF cursor;
 	double curveYAtCursor = 0;
 	QString cursorText;
+	// Whether the column under the cursor has a value to mark: always under
+	// magnitude, which floors instead of breaking; under phase and group
+	// delay only where cursorText is not empty, because inside a null
+	// curveYAtCursor is clamped into the pane and cannot be tested for it.
+	// EqGraphView fills it so the skins do not each restate the condition
+	// (audit #566 TD-105). False in a Resting call, with the other cursor
+	// fields.
+	bool hasReading = false;
 	// Which part of the picture this call paints. The graph is drawn in two
 	// parts so that a moving pointer costs only its own marks. Resting is
 	// everything that is the same wherever the pointer is and whether or not

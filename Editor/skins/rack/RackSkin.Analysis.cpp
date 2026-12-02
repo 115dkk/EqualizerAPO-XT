@@ -396,7 +396,7 @@ void RackSkin::paintAnalysisGraph(QPainter& painter, const AnalysisGraphState& s
 		// curveYAtCursor is clamped into the pane before it arrives, so it is
 		// finite even where nothing was measured and cannot be tested for it. A
 		// magnitude column always has a value.
-		if (magnitude || !state.cursorText.isEmpty())
+		if (state.hasReading)
 		{
 			QRadialGradient halo(measured, 8.0);
 			halo.setColorAt(0.0, withAlpha(mark, 90));

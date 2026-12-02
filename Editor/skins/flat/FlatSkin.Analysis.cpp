@@ -280,7 +280,7 @@ void FlatSkin::paintAnalysisGraph(QPainter& painter, const AnalysisGraphState& s
 		// A column the metric has no reading for gets the hairline but no
 		// dot: the pointer's frequency is real, a dot parked on the axis edge
 		// would claim a value nobody measured.
-		if (magnitude || !state.cursorText.isEmpty())
+		if (state.hasReading)
 		{
 			const bool overshoot = magnitude && state.clipping && state.curveYAtCursor < state.zeroY - 0.5;
 			painter.setPen(QPen(overshoot ? danger : accent, 2.0));
