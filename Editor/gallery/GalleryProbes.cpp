@@ -71,6 +71,7 @@
 #include "Editor/MainWindowProbe.h"
 #include "Editor/SkinManager.h"
 #include "Editor/gallery/GallerySupport.h"
+#include "Editor/gallery/GateHarness.h"
 #include "Editor/skins/SkinThemeData.h"
 #include "Editor/widgets/AudioKnob.h"
 #include "Editor/widgets/EditableValue.h"
@@ -508,10 +509,7 @@ void reportDockMetrics(const MainWindow& window, const QDockWidget* dock)
 void settle()
 {
 	for (int i = 0; i < 4; i++)
-	{
-		QCoreApplication::sendPostedEvents();
-		QApplication::processEvents(QEventLoop::AllEvents, 50);
-	}
+		SkinGalleryDetail::settleEvents();
 }
 }
 
@@ -624,18 +622,9 @@ QString probeOptionValue(const QStringList& arguments, const QString& name, cons
 	return index >= 0 && index + 1 < arguments.size() ? arguments.at(index + 1) : fallback;
 }
 
-void settleFor(int milliseconds)
-{
-	// Skin swaps rebuild every row and the analysis thread redraws the graph
-	// asynchronously; a plain settle() grabs half-built windows.
-	QElapsedTimer clock;
-	clock.start();
-	while (clock.elapsed() < milliseconds)
-	{
-		QCoreApplication::sendPostedEvents();
-		QApplication::processEvents(QEventLoop::AllEvents, 50);
-	}
-}
+// Skin swaps rebuild every row and the analysis thread redraws the graph
+// asynchronously; a plain settle() grabs half-built windows.
+using SkinGalleryDetail::settleFor;
 }
 
 bool SkinGallery::armWindowShotProbe(MainWindow& window, const QStringList& arguments)

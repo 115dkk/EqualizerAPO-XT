@@ -12,6 +12,7 @@
 #include "SkinGallery.h"
 #include "Editor/gallery/GallerySupport.h"
 #include "Editor/gallery/GalleryStallWatch.h"
+#include "Editor/gallery/GateHarness.h"
 
 #include <algorithm>
 #include <cmath>
@@ -380,15 +381,7 @@ void runOneSwitch(SwitchRun& run, ISkin* skin, bool dark, int round)
 		applyMs = timer.restart();
 		table->updateGuis();
 		VSTPluginSession::waitForPendingLoads(30000);
-		QApplication::processEvents();
-		// The live editor returns to the event loop between switches,
-		// which is when deleteLater victims (combo popup containers,
-		// editor internals) actually die; a bare processEvents() does
-		// not deliver DeferredDelete, and without this the harness
-		// accumulates a dead generation per switch that the real app
-		// never keeps.
-		QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
-		QApplication::processEvents();
+		settleEvents();
 		rebuildMs = timer.elapsed();
 	}
 	const qint64 elapsed = clearMs + applyMs + rebuildMs;
@@ -629,9 +622,7 @@ int runCardMoveTest(const QStringList& arguments)
 		EditorGates::noteListModeSkin(skin->id());
 		table->updateGuis();
 		VSTPluginSession::waitForPendingLoads(30000);
-		QApplication::processEvents();
-		QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
-		QApplication::processEvents();
+		settleEvents();
 
 		const int rowCount = int(table->documentItems().count());
 		if (rowCount != lines.size())
@@ -738,9 +729,7 @@ int runCardMoveTest(const QStringList& arguments)
 		const int middle = rowCount / 2;
 		const int target = bar->maximum() / 2;
 		const auto settle = [&bar]() {
-			QApplication::processEvents();
-			QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
-			QApplication::processEvents();
+			settleEvents();
 			return bar->value();
 		};
 		const auto check = [&](const char* what, int before, int after) {

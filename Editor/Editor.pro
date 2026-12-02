@@ -316,6 +316,7 @@ SOURCES += main.cpp\
 	gallery/GallerySkinShots.cpp \
 	gallery/GalleryStallWatch.cpp \
 	gallery/GallerySupport.cpp \
+	gallery/GateHarness.cpp \
 	SkinManager.cpp \
 	skins/ISkin.cpp \
 	skins/Skins.cpp \
@@ -708,6 +709,7 @@ HEADERS  += \
 	gallery/GalleryOutlineCheck.h \
 	gallery/GalleryStallWatch.h \
 	gallery/GallerySupport.h \
+	gallery/GateHarness.h \
 	SkinTokens.h \
 	SkinManager.h \
 	skins/ISkin.h \

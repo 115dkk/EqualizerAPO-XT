@@ -12,6 +12,7 @@
 
 #include "SkinGallery.h"
 #include "Editor/gallery/GallerySupport.h"
+#include "Editor/gallery/GateHarness.h"
 
 #include <algorithm>
 #include <climits>
@@ -1056,11 +1057,6 @@ int SkinGallery::runRoutingEditTest()
 	const QString& configPath = fixture.configPath();
 
 	int failures = 0;
-	const auto settle = []() {
-		QApplication::processEvents();
-		QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
-		QApplication::processEvents();
-	};
 	const auto check = [&failures](bool ok, const QString& what) {
 		if (!ok)
 		{
@@ -1104,7 +1100,7 @@ int SkinGallery::runRoutingEditTest()
 			return nullptr;
 		editor->setText(token);
 		pressEnter(editor);
-		settle();
+		settleEvents();
 		return editor;
 	};
 
@@ -1139,7 +1135,7 @@ int SkinGallery::runRoutingEditTest()
 				prompt->setText(name);
 				check(editorFits(prompt), QStringLiteral("the add-channel prompt clips '%1'").arg(name));
 				pressEnter(prompt);
-				settle();
+				settleEvents();
 			}
 			const QStringList before = view->sourceCandidates(QStringLiteral("L"));
 			check(before == QStringList({ QStringLiteral("L"), QStringLiteral("R"), QStringLiteral("VL"), QStringLiteral("VR") }),
@@ -1147,7 +1143,7 @@ int SkinGallery::runRoutingEditTest()
 
 			check(view->connectSource(QStringLiteral("L"), QStringLiteral("L")),
 				QStringLiteral("connecting L to L was refused"));
-			settle();
+			settleEvents();
 			check(lineText(scrollArea, 0) == QStringLiteral("Copy: L=L"),
 				QStringLiteral("after L=L the line is '%1'").arg(lineText(scrollArea, 0)));
 			check(rows[0]->findChild<RoutingView*>() == view,
@@ -1174,7 +1170,7 @@ int SkinGallery::runRoutingEditTest()
 					QStringLiteral("the source editor (%1 px) clips a full token").arg(editor->width()));
 				editor->setText(QStringLiteral("0.5*R"));
 				pressEnter(editor);
-				settle();
+				settleEvents();
 				check(lineText(scrollArea, 0) == QStringLiteral("Copy: L=0.5*R"),
 					QStringLiteral("after retyping 0.5*R the line is '%1'").arg(lineText(scrollArea, 0)));
 			}
@@ -1232,7 +1228,7 @@ int SkinGallery::runRoutingEditTest()
 					.arg(editor->width()).arg(editor->height()).arg(editor->text()));
 				editor->setText(QStringLiteral("1"));
 				pressEnter(editor);
-				settle();
+				settleEvents();
 				check(lineText(scrollArea, 0) == QStringLiteral("MultiConvolution: L=0 R=1 brir.wav"),
 					QStringLiteral("after retyping port 1 the line is '%1'").arg(lineText(scrollArea, 0)));
 			}
@@ -1270,11 +1266,11 @@ int SkinGallery::runRoutingEditTest()
 			{
 				if (QLatin1String(state) == QLatin1String("expanded"))
 					view->galleryShowcase(QStringLiteral("expanded"));
-				settle();
+				settleEvents();
 				if (FilterTable* table = qobject_cast<FilterTable*>(scrollArea.widget()))
 					if (table->layout() != nullptr)
 						table->layout()->activate();
-				settle();
+				settleEvents();
 				QScrollArea* body = rows[0]->findChild<QScrollArea*>(QStringLiteral("FilterCardEditorScroll"));
 				if (!check(body != nullptr && body->widget() != nullptr,
 					QStringLiteral("%1 row has no editor body").arg(who)))
@@ -1370,7 +1366,7 @@ int SkinGallery::runRoutingEditTest()
 				return;
 			editor->setText(text);
 			pressEnter(editor);
-			settle();
+			settleEvents();
 		};
 		for (const QString& invalid : { QStringLiteral("inf"), QStringLiteral("bad*L") })
 		{
@@ -1404,7 +1400,7 @@ int SkinGallery::runRoutingEditTest()
 				break;
 			editor->setText(channel);
 			pressEnter(editor);
-			settle();
+			settleEvents();
 		}
 		// Qt delivers routingChanged through the connected lambda during
 		// pressEnter/settle; cppcheck cannot see that callback write.
@@ -1442,7 +1438,7 @@ int SkinGallery::runRoutingEditTest()
 			check(allChannels->isChecked(), QStringLiteral("%1: ALL is not checked for 'Channel: ALL'").arg(name));
 			check(seat->isEnabled(), QStringLiteral("%1: the R chip is inert while ALL is on").arg(name));
 			seat->click();
-			settle();
+			settleEvents();
 			check(lineText(scrollArea, 0) == QStringLiteral("Channel: R"),
 				QStringLiteral("%1: after picking R the line is '%2'").arg(name, lineText(scrollArea, 0)));
 			check(!allChannels->isChecked(), QStringLiteral("%1: ALL stayed checked after the pick").arg(name));
@@ -1465,7 +1461,7 @@ int SkinGallery::runRoutingEditTest()
 			check(allDevices->isChecked(), QStringLiteral("%1: All devices is not checked for 'Device: all'").arg(name));
 			check(device->isEnabled(), QStringLiteral("%1: the device chip is inert while all is on").arg(name));
 			device->click();
-			settle();
+			settleEvents();
 			const QString line = lineText(scrollArea, 1);
 			check(line.startsWith(QStringLiteral("Device: ")) && line != QStringLiteral("Device: all") && line.size() > 8,
 				QStringLiteral("%1: after picking a device the line is '%2'").arg(name, line));
@@ -1488,7 +1484,7 @@ int SkinGallery::runRoutingEditTest()
 		{
 			add->setText(QStringLiteral("VX"));
 			pressEnter(add);
-			settle();
+			settleEvents();
 			check(lineText(scrollArea, 0).contains(QStringLiteral("VX")),
 				QStringLiteral("Hilbert card: the added channel is missing from '%1'").arg(lineText(scrollArea, 0)));
 		}
@@ -1527,7 +1523,7 @@ int SkinGallery::runRoutingEditTest()
 			QList<int> heights;
 			for (int pass = 0; pass < 20; pass++)
 			{
-				settle();
+				settleEvents();
 				if (table->layout() != nullptr)
 					table->layout()->activate();
 				QApplication::processEvents();
@@ -1787,12 +1783,6 @@ int SkinGallery::runPowerToggleTest()
 			}
 			return nullptr;
 		};
-		const auto settle = []() {
-			QApplication::processEvents();
-			QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
-			QApplication::processEvents();
-		};
-
 		for (int i = 0; i < lines.size(); i++)
 		{
 			const QString original = table->documentItems().at(i)->text;
@@ -1818,7 +1808,7 @@ int SkinGallery::runPowerToggleTest()
 					break;
 				}
 				button->setChecked(phase == 1);
-				settle();
+				settleEvents();
 				const QString text = table->documentItems().at(i)->text;
 				const QString expected = phase == 0
 					? QStringLiteral("# ") + original : original;
