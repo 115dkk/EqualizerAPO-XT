@@ -20,7 +20,7 @@
 #include <string>
 #include <vector>
 
-#include "filters/ConfigPathPolicy.h"
+#include "services/security/ConfigPathPolicy.h"
 #include "platform/windows/Win32Resource.h"
 #include <aclapi.h>
 #include <sddl.h>

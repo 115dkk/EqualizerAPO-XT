@@ -10,7 +10,7 @@
 #include <memory>
 #include <string>
 
-#include "ConfigFileReference.h"
+#include "services/security/ConfigFileReference.h"
 #include "IrCache.h"
 #include "runtime/concurrency/FanOutGovernor.h"
 #include "runtime/concurrency/RealtimeFanOut.h"

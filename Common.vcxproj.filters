@@ -54,11 +54,11 @@
     <ClInclude Include="filters\ImpulseResponseConvolver.h">
       <Filter>filters</Filter>
     </ClInclude>
-    <ClInclude Include="filters\ConfigPathPolicy.h">
-      <Filter>filters</Filter>
+    <ClInclude Include="services\security\ConfigPathPolicy.h">
+      <Filter>services</Filter>
     </ClInclude>
-    <ClInclude Include="filters\ConfigFileReference.h">
-      <Filter>filters</Filter>
+    <ClInclude Include="services\security\ConfigFileReference.h">
+      <Filter>services</Filter>
     </ClInclude>
     <ClInclude Include="filters\ConvolutionFilterFactory.h">
       <Filter>filters</Filter>
@@ -496,11 +496,11 @@
     <ClCompile Include="filters\ImpulseResponseConvolver.cpp">
       <Filter>filters</Filter>
     </ClCompile>
-    <ClCompile Include="filters\ConfigPathPolicy.cpp">
-      <Filter>filters</Filter>
+    <ClCompile Include="services\security\ConfigPathPolicy.cpp">
+      <Filter>services</Filter>
     </ClCompile>
-    <ClCompile Include="filters\ConfigFileReference.cpp">
-      <Filter>filters</Filter>
+    <ClCompile Include="services\security\ConfigFileReference.cpp">
+      <Filter>services</Filter>
     </ClCompile>
     <ClCompile Include="filters\ConvolutionFilterFactory.cpp">
       <Filter>filters</Filter>

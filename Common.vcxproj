@@ -174,8 +174,8 @@
     <ClInclude Include="filters\ConvolutionCommand.h" />
     <ClInclude Include="filters\ConvolutionFilter.h" />
     <ClInclude Include="filters\ImpulseResponseConvolver.h" />
-    <ClInclude Include="filters\ConfigFileReference.h" />
-    <ClInclude Include="filters\ConfigPathPolicy.h" />
+    <ClInclude Include="services\security\ConfigFileReference.h" />
+    <ClInclude Include="services\security\ConfigPathPolicy.h" />
     <ClInclude Include="filters\ConvolutionFilterFactory.h" />
     <ClInclude Include="filters\IrCache.h" />
     <ClInclude Include="filters\MultiConvolutionCommand.h" />
@@ -361,8 +361,8 @@
     <ClCompile Include="filters\ConvolutionCommand.cpp" />
     <ClCompile Include="filters\ConvolutionFilter.cpp" />
     <ClCompile Include="filters\ImpulseResponseConvolver.cpp" />
-    <ClCompile Include="filters\ConfigFileReference.cpp" />
-    <ClCompile Include="filters\ConfigPathPolicy.cpp" />
+    <ClCompile Include="services\security\ConfigFileReference.cpp" />
+    <ClCompile Include="services\security\ConfigPathPolicy.cpp" />
     <ClCompile Include="filters\ConvolutionFilterFactory.cpp" />
     <ClCompile Include="filters\IrCache.cpp" />
     <ClCompile Include="filters\MultiConvolutionCommand.cpp" />

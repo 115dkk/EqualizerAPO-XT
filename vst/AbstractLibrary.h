@@ -23,7 +23,7 @@
 #include <string>
 
 #include "platform/windows/Win32Resource.h"
-#include "filters/ConfigFileReference.h"
+#include "services/security/ConfigFileReference.h"
 
 class AbstractLibrary
 {

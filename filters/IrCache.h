@@ -23,7 +23,7 @@
 #include <string>
 #include <vector>
 
-#include "ConfigFileReference.h"
+#include "services/security/ConfigFileReference.h"
 
 // Decoded impulse-response PCM, shared between filters that reference the same
 // IR file. Each live filter keeps a shared_ptr to its entry; the process-wide

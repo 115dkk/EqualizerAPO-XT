@@ -23,7 +23,7 @@
 #include "services/logging/Logging.h"
 #include "VSTPluginCommand.h"
 #include "VSTPluginFilter.h"
-#include "filters/ConfigFileReference.h"
+#include "services/security/ConfigFileReference.h"
 #include "filters/FilterFactoryRegistry.h"
 #include "VSTPluginFilterFactory.h"
 

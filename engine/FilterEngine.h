@@ -31,7 +31,7 @@
 #include <unordered_set>
 #include <vector>
 
-#include "filters/ConfigFileReference.h"
+#include "services/security/ConfigFileReference.h"
 #include "IFilterFactory.h"
 #include "ChannelRoutingPlan.h"
 #include "FilterConfiguration.h"

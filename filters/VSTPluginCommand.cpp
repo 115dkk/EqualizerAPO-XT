@@ -28,7 +28,7 @@
 
 #include "vst/VSTPluginInstance.h"
 #include "vst/VSTPluginLibrary.h"
-#include "ConfigFileReference.h"
+#include "services/security/ConfigFileReference.h"
 #include "VSTPluginCommand.h"
 
 using std::vector;

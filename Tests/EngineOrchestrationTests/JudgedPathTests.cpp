@@ -25,7 +25,7 @@
 #include <sddl.h>
 
 #include "engine/ConfigurationFileReader.h"
-#include "filters/ConfigFileReference.h"
+#include "services/security/ConfigFileReference.h"
 #include "platform/windows/Win32Resource.h"
 
 #include "EngineOrchestrationTestSupport.h"

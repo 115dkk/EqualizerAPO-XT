@@ -10,8 +10,8 @@
 #include <QDir>
 #include <QFileInfo>
 
-#include "filters/ConfigFileReference.h"
-#include "filters/ConfigPathPolicy.h"
+#include "services/security/ConfigFileReference.h"
+#include "services/security/ConfigPathPolicy.h"
 #include "services/security/AudioEngineAccess.h"
 
 FileReferenceController::FileReferenceController(const QString& kind,

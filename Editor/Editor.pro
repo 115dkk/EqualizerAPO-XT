@@ -233,8 +233,8 @@ SOURCES += main.cpp\
 	../filters/ChannelFilter.cpp \
 	../filters/ConvolutionFilter.cpp \
 	../filters/ImpulseResponseConvolver.cpp \
-	../filters/ConfigFileReference.cpp \
-	../filters/ConfigPathPolicy.cpp \
+	../services/security/ConfigFileReference.cpp \
+	../services/security/ConfigPathPolicy.cpp \
 	../filters/MultiConvolutionCommand.cpp \
 	../filters/MultiConvolutionFilter.cpp \
 	../filters/MultiConvolutionFilterFactory.cpp \
@@ -619,8 +619,8 @@ HEADERS  += \
 	../filters/IfFilterFactory.h \
 	../filters/StageCommand.h \
 	../filters/StageFilterFactory.h \
-	../filters/ConfigFileReference.h \
-	../filters/ConfigPathPolicy.h \
+	../services/security/ConfigFileReference.h \
+	../services/security/ConfigPathPolicy.h \
 	../filters/ConvolutionFilterFactory.h \
 	../filters/IIRCommand.h \
 	../filters/IIRFilter.h \

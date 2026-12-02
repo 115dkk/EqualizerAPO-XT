@@ -25,7 +25,7 @@
 #include "services/registry/RegistrySettings.h"
 #include "engine/FilterEngine.h"
 #include "ConvolutionCommand.h"
-#include "ConfigFileReference.h"
+#include "services/security/ConfigFileReference.h"
 #include "ConvolutionFilter.h"
 #include "ImpulseResponseConvolver.h"
 #include "filters/FilterFactoryRegistry.h"

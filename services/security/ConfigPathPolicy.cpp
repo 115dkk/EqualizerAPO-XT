@@ -16,7 +16,7 @@
 #include <winternl.h>
 #include <limits>
 
-#include "ConfigPathPolicy.h"
+#include "services/security/ConfigPathPolicy.h"
 
 using std::vector;
 using std::wstring;

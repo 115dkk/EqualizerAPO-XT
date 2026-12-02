@@ -24,7 +24,7 @@
 #include "runtime/lifetime/ScopeExit.h"
 #include "filters/FilterFactoryRegistry.h"
 #include "IncludeCommand.h"
-#include "ConfigFileReference.h"
+#include "services/security/ConfigFileReference.h"
 #include "IncludeFilterFactory.h"
 
 REGISTER_FILTER_FACTORY(FilterFactoryPriority::Include, IncludeFilterFactory, L"Include")

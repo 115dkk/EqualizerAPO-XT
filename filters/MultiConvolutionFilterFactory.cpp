@@ -23,7 +23,7 @@
 #include "services/registry/RegistrySettings.h"
 #include "engine/FilterEngine.h"
 #include "MultiConvolutionCommand.h"
-#include "ConfigFileReference.h"
+#include "services/security/ConfigFileReference.h"
 #include "MultiConvolutionFilter.h"
 #include "ImpulseResponseConvolver.h"
 #include "filters/FilterFactoryRegistry.h"

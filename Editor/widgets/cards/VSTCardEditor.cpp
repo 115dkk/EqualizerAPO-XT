@@ -29,7 +29,7 @@
 #include <QToolButton>
 #include <QVBoxLayout>
 
-#include "filters/ConfigPathPolicy.h"
+#include "services/security/ConfigPathPolicy.h"
 #include "filters/VSTPluginCommand.h"
 #include "vst/VST3SpeakerMapping.h"
 #include "Editor/helpers/GUIHelper.h"

@@ -7,7 +7,7 @@
 #pragma once
 
 #include <istream>
-#include "filters/ConfigFileReference.h"
+#include "services/security/ConfigFileReference.h"
 #include "text/WideString.h"
 #include "platform/windows/TextEncoding.h"
 #include <sstream>

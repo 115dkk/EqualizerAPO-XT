@@ -23,7 +23,7 @@
 #include <QProcess>
 #include <QScopeGuard>
 
-#include "filters/ConfigFileReference.h"
+#include "services/security/ConfigFileReference.h"
 #include <QFile>
 #include <QFileInfo>
 #include <QString>
