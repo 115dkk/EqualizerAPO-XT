@@ -95,6 +95,11 @@ env:
   # Claude Code knows this model from 2.1.321 on; the CLI installs below are
   # unpinned, so every run gets a release that has it.
   AUDIT_MODEL: claude-mythos-5-2
+  # The 2026-12-02 audit used all of the previous limit of 150 and wrote its
+  # closing message on the last turn (audit #566). A session that runs out
+  # inside Part 2 would leave a shorter TECH_DEBT_AUDIT.md behind, so the
+  # limit is twice what that audit needed and reaching it is reported.
+  AUDIT_MAX_TURNS: 300
   # The audit starts only with more than this share of the weekly Fable
   # allowance left (check-quota job).
   FABLE_MIN_LEFT_PERCENT: 25
@@ -447,6 +452,7 @@ jobs:
           fi
 
       - name: Run combined audit
+        id: session
         env:
           AUDITED_SHA: ${{ steps.head.outputs.sha }}
         run: |
@@ -486,7 +492,7 @@ jobs:
             --effort xhigh \
             --settings "{\"availableModels\": [\"$AUDIT_MODEL\"]}" \
             --permission-mode auto \
-            --max-turns 150 \
+            --max-turns "$AUDIT_MAX_TURNS" \
             -p "
           Task tools (TaskCreate, TaskUpdate, TaskList) are available. Before
           each part, create one task per dimension or step it requires, then
@@ -576,6 +582,14 @@ jobs:
           CLAUDE_EXIT=$?
           set -e
 
+          # The CLI prints this line and still exits 0 when the session uses
+          # its last turn. The deliverable checks below cannot tell a report
+          # that was cut short from a complete one, so say it happened.
+          if grep -q "Reached max turns" combined-audit-report.md; then
+            echo "::warning::The audit session ended on its turn limit (${AUDIT_MAX_TURNS}). Check that both reports run to their last section."
+            echo "turn_limit=true" >> "$GITHUB_OUTPUT"
+          fi
+
           # The prompt asks the session not to commit; say so when it did,
           # because its reports may then describe code the repository does
           # not have. The checkpoint tag stays on the audited commit either
@@ -628,6 +642,9 @@ jobs:
             echo "Changed relevant files: **${COUNT}**"
             echo "Model: \`${AUDIT_MODEL}\` - Effort: xhigh - 1M context"
             echo "Audit skills: 115dkk-skills (${{ steps.skills.outputs.plugin_ref }})"
+            if [ "${{ steps.session.outputs.turn_limit }}" = "true" ]; then
+              echo "The session ended on its turn limit (${AUDIT_MAX_TURNS}); check that both reports run to their last section."
+            fi
             echo ""
             echo "This issue body corresponds to the generated \`issue-body.md\` artifact."
             echo "The remaining audit outputs are posted in full as file-specific comments below."
