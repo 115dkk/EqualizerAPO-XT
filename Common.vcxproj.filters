@@ -226,6 +226,9 @@
     <ClInclude Include="runtime\ipc\SendRing.h">
       <Filter>runtime</Filter>
     </ClInclude>
+    <ClInclude Include="runtime\ipc\SendResampler.h">
+      <Filter>runtime</Filter>
+    </ClInclude>
     <ClInclude Include="runtime\ipc\EngineBeacon.h">
       <Filter>runtime</Filter>
     </ClInclude>
@@ -633,6 +636,9 @@
       <Filter>platform</Filter>
     </ClCompile>
     <ClCompile Include="runtime\ipc\SendRing.cpp">
+      <Filter>runtime</Filter>
+    </ClCompile>
+    <ClCompile Include="runtime\ipc\SendResampler.cpp">
       <Filter>runtime</Filter>
     </ClCompile>
     <ClCompile Include="runtime\ipc\EngineBeacon.cpp">

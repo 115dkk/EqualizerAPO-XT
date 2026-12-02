@@ -159,6 +159,10 @@ foreach ($relative in @($projectFiles | Where-Object { $_ -notlike '*.filters' }
 
 # A .filters file only groups the entries of its project for the IDE. An entry
 # the project does not list is a leftover of a rename or a removal.
+# The other direction is not an error: an entry the project lists and its
+# .filters file does not is shown at the top of the project in the IDE and
+# builds the same, and seventy such entries exist, most of them in the test
+# projects (TECH_DEBT_AUDIT TD-72, audit #566).
 $checkedFilters = 0
 foreach ($relative in @($projectFiles | Where-Object { $_ -like '*.vcxproj.filters' })) {
   $checkedFilters++
@@ -225,6 +229,70 @@ if ($plainTests.Count -gt 0) {
   throw "A self-registering suite defines a test outside TEST_CASE."
 }
 Write-Host "All $registeredCases tests in the self-registering suites use TEST_CASE."
+
+# TECH_DEBT_AUDIT TD-72 (audit #566): a test registers itself only when its
+# file is compiled, and the suites' source lists are written by hand. A .cpp
+# that sits in a suite's folder and is not in the suite's project builds
+# nothing and fails nothing; its cases never run. A wildcard in the project
+# would close the same gap, but it changes what an incremental build and the
+# IDE do with a new file, so the list stays explicit and is checked here.
+$uncompiledTests = @()
+$suitesWithProject = 0
+foreach ($suite in $selfRegisteringSuites) {
+  $suiteProject = "Tests/$suite/$suite.vcxproj"
+  $suiteEntries = $entriesByProject[$suiteProject.ToLowerInvariant()]
+  # A fixture tree may hold a suite's folder without its project.
+  if ($null -eq $suiteEntries) { continue }
+  $suitesWithProject++
+  $compiled = [System.Collections.Generic.HashSet[string]]::new(
+    [string[]]@($suiteEntries | ForEach-Object { $_.FullPath }), [System.StringComparer]::OrdinalIgnoreCase)
+  foreach ($file in @(Get-ChildItem -LiteralPath (Join-Path $RepoRoot "Tests" $suite) -Filter "*.cpp" -File)) {
+    if (-not $compiled.Contains([System.IO.Path]::GetFullPath($file.FullName))) {
+      $uncompiledTests += "::error file=Tests/$suite/$($file.Name)::Tests/$suite/$($file.Name) is not compiled by $suiteProject, so the tests in it never run. Add it to the project or delete it."
+    }
+  }
+}
+foreach ($message in $uncompiledTests) {
+  Write-Host $message
+}
+if ($uncompiledTests.Count -gt 0) {
+  throw "A self-registering suite has a test source on disk that its project does not compile."
+}
+Write-Host "The $suitesWithProject self-registering suites compile every test source in their folders."
+
+# TECH_DEBT_AUDIT TD-72: the installation closure is listed three times. The
+# suites import services/install/InstallSources.props; the two Qt applications
+# list the same sources in their .pro files. Each application has to compile
+# every one of them, and nothing compared the three lists.
+$installEntries = $entriesByProject["services/install/installsources.props"]
+if ($null -ne $installEntries) {
+  $fullRoot = [System.IO.Path]::GetFullPath($RepoRoot)
+  $installSources = @($installEntries | Where-Object { $_.FullPath -like '*.cpp' } | ForEach-Object {
+      [System.IO.Path]::GetRelativePath($fullRoot, $_.FullPath) -replace '\\', '/' })
+  $installErrors = @()
+  foreach ($pro in @("Editor/Editor.pro", "DeviceSelector/DeviceSelector.pro")) {
+    $proFile = Join-Path $RepoRoot $pro
+    if (-not (Test-Path -LiteralPath $proFile)) {
+      $installErrors += "::error::$pro is missing, so its install sources could not be compared."
+      continue
+    }
+    $listed = [System.Collections.Generic.HashSet[string]]::new([string[]]@(
+        [regex]::Matches((Get-Content -LiteralPath $proFile -Raw), '(?m)^\s*\.\./(\S+\.cpp)(?:\s*\\)?\s*$') |
+          ForEach-Object { $_.Groups[1].Value }), [System.StringComparer]::OrdinalIgnoreCase)
+    foreach ($source in $installSources) {
+      if (-not $listed.Contains($source)) {
+        $installErrors += "::error file=$pro::$pro does not compile $source, which services/install/InstallSources.props lists. Add '../$source' to its SOURCES."
+      }
+    }
+  }
+  foreach ($message in $installErrors) {
+    Write-Host $message
+  }
+  if ($installErrors.Count -gt 0) {
+    throw "A Qt application does not compile an install source that InstallSources.props lists."
+  }
+  Write-Host "Both Qt applications compile the $($installSources.Count) install sources of InstallSources.props."
+}
 
 # Audit #348 TD-80: docs/EnvironmentVariables.md calls itself the one list of
 # EAPO_* variables, and ten the code reads were missing from it. Every EAPO_*
