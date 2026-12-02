@@ -57,6 +57,20 @@ Describe "Get-PreviousInstallerAsset.ps1" {
         $script:Output | Should -Not -Exist
     }
 
+    It "counts the build settings among the installer's inputs" {
+        # TECH_DEBT_AUDIT TD-110: the list held source folders only, so a
+        # change of toolset or of a compile option kept publishing the previous
+        # release's installer bytes while pull requests tested a fresh build.
+        # The release job compiles the installer with the toolset
+        # Build-Solution.ps1 names, the arguments BuildModel.psm1 assembles and
+        # the options Directory.Build.props sets.
+        Invoke-Decision $script:Output | Out-Null
+        $diff = @($global:PrevInstFake.Calls | Where-Object { $_ -like "git diff*" })[0]
+        foreach ($input in @("Directory.Build.props", ".github/scripts/BuildModel.psm1", ".github/scripts/Build-Solution.ps1")) {
+            $diff | Should -BeLike "* $input*" -Because "$input decides how the installer is compiled"
+        }
+    }
+
     It "builds fresh when the previous release has no installer asset" {
         $global:PrevInstFake.Assets = '{"assets":[{"name":"Other.zip"}]}'
         $decision = Invoke-Decision $script:Output

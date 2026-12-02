@@ -31,12 +31,19 @@ param(
     [Parameter(Mandatory)] [string] $OutputPath,
     # Everything the installer binary is built from. AutoInstaller's includes
     # outside its own directory are the release grammar, the shared Win32
-    # helpers and the Editor icon its .rc embeds.
+    # helpers and the Editor icon its .rc embeds. The last three are how it
+    # is compiled: the options every project gets, the msbuild arguments,
+    # and the script that names the toolset. Without them a new toolset or
+    # compile option left the published installer on the old build
+    # (TECH_DEBT_AUDIT TD-110).
     [string[]] $WatchPaths = @(
         "Installer",
         "release",
         "platform/windows",
-        "Editor/icons/applications-graphics-rotated.ico"
+        "Editor/icons/applications-graphics-rotated.ico",
+        "Directory.Build.props",
+        ".github/scripts/BuildModel.psm1",
+        ".github/scripts/Build-Solution.ps1"
     )
 )
 
