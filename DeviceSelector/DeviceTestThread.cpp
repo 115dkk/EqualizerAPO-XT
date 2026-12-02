@@ -22,6 +22,7 @@
 #include <services/windows/WindowsService.h>
 #include <services/windows/AudioServiceNames.h>
 #include <devices/DeviceTestWire.h>
+#include <services/logging/Logging.h>
 #include <platform/windows/ComPtr.h>
 #include <ObjBase.h>
 #include "DeviceTestThread.h"
@@ -205,7 +206,10 @@ void DeviceTestThread::onEvent(const devicetest::Event& event)
 		emit logError(detail);
 		break;
 	case Kind::ClientFailures:
-		emit logError(tr("Ignored %n incomplete device response(s).", nullptr, event.count));
+		// A client that connected and sent nothing whole. Its device shows as
+		// unanswered in this round, which the window already says; the count goes
+		// to the log file, not to the window, whose sentences are the reviewed ones.
+		LogFStatic(L"Device test: ignored %d incomplete response(s) on the pipe", event.count);
 		break;
 	case Kind::CleanupFailed:
 		emit logError(tr("Could not remove the device test registration: %1").arg(detail));
