@@ -14,14 +14,14 @@ phone difference branches on it.
 
 | Piece | File |
 | --- | --- |
-| Switch and shared metrics (56 px app bar, 48 px targets, 52 px sheet rows, 44 px fields) | `Editor/phone/PhoneLayout.*` |
+| Switch and shared metrics (56 px app bar, 48 px targets, 52 px sheet rows, the 44 px field floor) | `Editor/phone/PhoneLayout.*` |
 | Processing interface, preview and unavailable implementations, factory | `Editor/phone/ProcessingControl.*` |
 | App bar (document name, undo, redo, processing pill, menu) and the processing banner | `Editor/phone/PhoneAppBar.*` |
 | Bottom sheet, sheet rows, combo boxes routed to sheets | `Editor/phone/BottomSheet.*` |
 | Message boxes asked as sheets (`question`, `critical`, `ask`) | `Editor/phone/PhoneMessage.*` |
 | Graph bar (the folded analysis dock) | `Editor/phone/PhoneGraphBar.*` |
 | Card editors that wrap or stack their rows | `Editor/phone/PhoneReflow.*` |
-| Token helpers and the shared phone style sheet | `Editor/phone/PhoneStyle.*` |
+| Token helpers, the control height and the shared phone style sheet | `Editor/phone/PhoneStyle.*` |
 | Window integration: shell, menu, document, skin, knob range, language and file sheets, graph dock, scroll bars | `Editor/MainWindowParts/MainWindow.Phone.cpp` |
 | Reference rows (Include, Convolution, VST, Subwoofer routing) | `ReferenceCardView::setPhoneWidth`, one default for every skin |
 | VST parameter sheet (the POSIX `VstParameterPanel.h` functions) and plug-in sheet (the phone's Locate) | `Editor/phone/VstParameterSheet.*`, `Editor/phone/VstPluginSheet.*` |
@@ -40,6 +40,29 @@ combo sheet in `SkinComboBox::showPopup`, no caption in `DialogChrome::attach`,
 touch panning of the list in `MainWindow::addTab`, and the Open and Save as
 sheets in `MainWindow.FileActions.cpp`.
 
+## Control height
+
+Every one-line control in card bodies and sheets (fields, combo boxes,
+buttons, check boxes, the reference rows' actions, the parameter sheet's
+steps and filter, the Save as name) has one height per skin:
+`PhoneStyle::controlHeight()`, the active skin's
+`ISkin::phoneControlMetrics` for the height of a line of its body text.
+The default halves the padding a 44 px field left around that text: the
+space above the text was (44 - text) / 2 plus about 4 px of the skin's own
+padding and border, and half of it is kept above and below. That gives 36 px
+for Studio, Flat and Minimal and 35 px for Rack. `PhoneStyle::holdSize`
+holds a control at that height, border included, through its own style
+sheet. The card header's controls (power, kind badge, chevron, overflow)
+take the same height, and the header band is that height plus the margin
+the skin gives the header's layout (2 px above and below, 4 px in Rack). The
+margin moves into the buttons, so each tap area runs the band's full height
+while the cap is drawn at the control height.
+
+Matrix keeps its padding: its fields keep the 44 px content floor, and its
+header band is one grid row (`rowHeight`, 36 px), the ON key filling it from
+edge to edge. Heritage, the app bar, the graph bar and the sheets' list rows
+do not use the control height.
+
 ## Rendering the gallery
 
 Inside the build container, with a fresh `XDG_CONFIG_HOME`:
@@ -55,11 +78,17 @@ studio dark, Heritage `_main` and `_menu`, studio dark at 360 x 800, and
 `shots.json`. Every scene is opened through the real widgets.
 The run also prints `PHONE_CLIP`, `PHONE_SQUEEZE`, `PHONE_FIELD`,
 `PHONE_ELIDE` and `PHONE_TITLE` lines for card widgets that pass an edge,
-sit under their least width, are typed fields under 44 px, show text cut or
-elided too far, or a card title elided. A header icon button held to a
-44 px square (or the narrowed chevron, its glyph plus 8 px each side) is not
-a squeeze: its least width counts padding the cap never draws. The VST card
+sit under their least width, are typed fields under the skin's control
+height, show text cut or elided too far, or a card title elided. A header
+icon button at least the header control height tall and wide (or the
+narrowed chevron, its glyph plus 8 px each side) is not a squeeze: its least
+width counts padding the cap never draws. The VST card
 is staged loaded with preview stand-ins (`preview/PhoneShotsVst.*`).
+
+With `PHONE_METRICS=1` in the environment the run also prints a
+`PHONE_METRIC` line per card (the control height and the heights of its
+header, buttons and fields), and `PHONE_CARDS_ONLY=1` renders only `_main`
+and `_cards` per skin and mode.
 
 `--shot-shell desktop --shot-size 1360x810` renders the desktop window.
 
