@@ -513,6 +513,20 @@ Describe "extracted build script decisions" {
 
         (Get-Content -LiteralPath $script -Raw) | Should -Match 'Invoke-TestExecutable -Name "AudioRegressionTests"'
     }
+
+    It "says which PowerShell the scripts a developer starts by hand need" {
+        # TECH_DEBT_AUDIT TD-109: under Windows PowerShell 5.1 the build
+        # scripts stopped at their first line with a positional-parameter
+        # error. CI only ever runs them with pwsh, so that is what they ask for.
+        $repo = Join-Path $PSScriptRoot "..\..\.."
+        foreach ($entry in @("setup-build.ps1", ".github\scripts\Build-Solution.ps1", ".github\scripts\Build-QtApps.ps1")) {
+            $path = Join-Path $repo $entry
+            $tokens = $null
+            $errors = $null
+            $ast = [System.Management.Automation.Language.Parser]::ParseFile($path, [ref] $tokens, [ref] $errors)
+            $ast.ScriptRequirements.RequiredPSVersion | Should -Be ([version] "7.0") -Because "$entry is run by hand"
+        }
+    }
 }
 
 Describe "BuildModel.psm1" {

@@ -1,3 +1,8 @@
+# Written for and tested with PowerShell 7 (pwsh), the shell every CI job
+# runs it in. Windows PowerShell 5.1, which a VS Developer PowerShell
+# shortcut may open, stopped at the first line with a positional-parameter
+# error instead of saying so (TECH_DEBT_AUDIT TD-109).
+#requires -Version 7.0
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)] [string] $WorkspaceRoot,

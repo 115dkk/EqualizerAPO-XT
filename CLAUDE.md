@@ -95,10 +95,10 @@ x64 AVX2 변형의 바이너리 자산은 CI에서 사용하는 GitHub Release�
 .\setup-build.ps1
 ```
 
-MSBuild 프로젝트(엔진, DLL, 테스트)와 Qt 앱(Editor, DeviceSelector)은 각각 스크립트 하나가 빌드합니다. 두 스크립트는 arch 플래그, 업데이트 채널, 의존성과 Qt의 위치를 `.github/simd-variants.psd1`과 체크아웃에서 읽으므로, 준비를 마친 체크아웃이면 새 셸에서도 플랫폼과 변형만 주면 됩니다. `-SimdVariant`를 빼면 매니페스트의 기본 변형(avx2)이 빌드됩니다. `msbuild`가 `PATH`에 있어야 하므로 VS Developer PowerShell에서 실행하십시오.
+MSBuild 프로젝트(엔진, DLL, 테스트)와 Qt 앱(Editor, DeviceSelector)은 각각 스크립트 하나가 빌드합니다. 두 스크립트는 arch 플래그, 업데이트 채널, 의존성과 Qt의 위치를 `.github/simd-variants.psd1`과 체크아웃에서 읽으므로, 준비를 마친 체크아웃이면 새 셸에서도 플랫폼과 변형만 주면 됩니다. `-SimdVariant`를 빼면 매니페스트의 기본 변형(avx2)이 빌드됩니다. `msbuild`가 `PATH`에 있어야 하므로 VS Developer PowerShell이나 Developer Command Prompt에서 `pwsh`를 띄워 실행하십시오. `setup-build.ps1`과 두 빌드 스크립트는 PowerShell 7용이고, Windows PowerShell 5.1에서는 PowerShell 7이 필요하다는 오류로 끝납니다.
 
 ```powershell
-# 저장소 루트에서, VS Developer PowerShell
+# 저장소 루트에서, VS 개발자 환경에서 띄운 PowerShell 7(pwsh)
 $root = (Get-Location).Path
 .\.github\scripts\Build-Solution.ps1 -WorkspaceRoot $root -Platform x64 -SimdVariant avx2
 .\.github\scripts\Build-QtApps.ps1 -WorkspaceRoot $root -Platform x64 -SimdVariant avx2
