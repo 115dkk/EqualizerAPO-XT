@@ -39,6 +39,15 @@ Describe "Invoke-EditorOffscreenTest.ps1 planning" {
         }
     }
 
+    It "expects the harness's negative control, and no other gate, to fail" {
+        $plan = PlanFor "harness-negative-control"
+        $plan.EditorFlags | Should -Be @("--harness-negative-control")
+        $plan.ExpectedFailure | Should -Be "HarnessNegativeControl"
+        $plan.LogPath | Should -Be "C:\ws\harness-negative-control.log"
+        (PlanFor "selftest-vst").ExpectedFailure | Should -Be ""
+        (PlanFor "close-save").ExpectedFailure | Should -Be ""
+    }
+
     It "rejects an unknown gate with the valid names" {
         { PlanFor "not-a-gate" } | Should -Throw "*Unknown Editor offscreen gate 'not-a-gate'. Valid gates:*"
     }
