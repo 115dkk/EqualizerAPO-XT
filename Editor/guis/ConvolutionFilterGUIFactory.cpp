@@ -17,7 +17,8 @@
     51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 */
 
-#include "devices/DeviceAPOInfo.h"
+#include "devices/AbstractAPOInfo.h"
+#include <memory>
 #include "Editor/FilterTable.h"
 #include "filters/ConvolutionCommand.h"
 #include "ConvolutionFilterGUI.h"

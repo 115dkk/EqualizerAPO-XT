@@ -22,8 +22,10 @@
 #include <QSettings>
 
 #define WIN32_LEAN_AND_MEAN
+#ifdef Q_OS_WIN
 #include <windows.h>
 #include <shellapi.h>
+#endif
 
 #include "services/logging/Logging.h"
 #include "audio/ChannelLayout.h"
@@ -38,7 +40,8 @@
 #include "MainWindow.h"
 #include "Editor/MainWindowParts/OpenDocument.h"
 #include "ui_MainWindow.h"
-#include "devices/DeviceAPOInfo.h"
+#include "devices/AbstractAPOInfo.h"
+#include <memory>
 
 using std::find;
 using std::list;
@@ -180,6 +183,7 @@ FilterTable* MainWindow::addTab(QString title, QString tooltip, QString configPa
 
 void MainWindow::updateDeviceFormatBadge(const shared_ptr<AbstractAPOInfo>& apoInfo)
 {
+#ifdef Q_OS_WIN
 	if (deviceFormatBadge == nullptr)
 		return;
 
@@ -222,6 +226,10 @@ void MainWindow::updateDeviceFormatBadge(const shared_ptr<AbstractAPOInfo>& apoI
 	}
 	applyDeviceFormatBadge(DeviceFormatBadgeState::describe(facts));
 	deviceFormatEndpoint.clear();
+#else
+	Q_UNUSED(apoInfo);
+	applyDeviceFormatBadge(DeviceFormatBadgeState{});
+#endif
 }
 
 void MainWindow::applyDeviceFormatBadge(const DeviceFormatBadgeState& badge)

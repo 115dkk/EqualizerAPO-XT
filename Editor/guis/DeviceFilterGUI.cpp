@@ -21,7 +21,9 @@
 #include "DeviceFilterGUI.h"
 #include "DeviceFilterGUIDialog.h"
 #include <filters/DeviceCommand.h>
+#ifdef Q_OS_WIN
 #include <devices/VoicemeeterAPOInfo.h>
+#endif
 #include "ui_DeviceFilterGUI.h"
 
 using std::shared_ptr;

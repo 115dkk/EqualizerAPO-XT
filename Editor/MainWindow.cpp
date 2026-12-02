@@ -36,37 +36,52 @@
 #include <QSettings>
 
 #define WIN32_LEAN_AND_MEAN
+#ifdef Q_OS_WIN
 #include <windows.h>
 #include <shellapi.h>
+#endif
 
 #include "services/logging/Logging.h"
+#ifdef Q_OS_WIN
 #include "platform/windows/ElevatedLaunch.h"
 #include "platform/windows/Win32Error.h"
+#endif
 #include "audio/ChannelLayout.h"
+#ifdef Q_OS_WIN
 #include "services/audio/AudioFormatProbe.h"
 #include "services/update/UpdateSession.h"
+#endif
 #include "Editor/widgets/UpdateToast.h"
 #include "Editor/helpers/BackgroundProbe.h"
+#ifdef Q_OS_WIN
 #include "Editor/helpers/TroubleshootingNotices.h"
 #include "platform/windows/WindowsPath.h"
+#endif
 #include "Editor/helpers/GUIChannelHelper.h"
 // Complete type for frameChildForwarder's destructor in ~MainWindow.
+#ifdef Q_OS_WIN
 #include "Editor/helpers/WindowFrameHitTest.h"
+#endif
 #include "Editor/widgets/SkinComboBox.h"
 #include "Editor/widgets/StyleRefresh.h"
 #include "Editor/widgets/MainToolbarKit.h"
 #include "version.h"
 #include "FilterTable.h"
 #include "MainWindow.h"
+#include "Editor/helpers/EditorDeviceProvider.h"
 #include "Editor/MainWindowParts/OpenDocument.h"
+#ifdef Q_OS_WIN
 #include "services/install/ApoRegistration.h"
 #include "services/windows/WindowsService.h"
 #include "services/windows/AudioServiceNames.h"
 #include "services/security/AudioEngineAccess.h"
+#endif
 #include "services/registry/RegistryPaths.h"
 #include "SkinManager.h"
 #include "ui_MainWindow.h"
+#ifdef Q_OS_WIN
 #include "devices/DeviceAPOInfo.h"
+#endif
 
 using std::find;
 using std::list;
@@ -97,8 +112,8 @@ MainWindow::MainWindow(QDir configDir, UpdateSession* updateSession, QWidget* pa
 {
 	if (analysisLayoutTestMode)
 		probe().suppressPreferenceWrites();
-	outputDevices = toQList(DeviceAPOInfo::loadAllInfos(false));
-	inputDevices = toQList(DeviceAPOInfo::loadAllInfos(true));
+	outputDevices = toQList(EditorDeviceProvider::loadAllInfos(false));
+	inputDevices = toQList(EditorDeviceProvider::loadAllInfos(true));
 
 	defaultOutputDevice = nullptr;
 	for (shared_ptr<AbstractAPOInfo>& apoInfo : outputDevices)
@@ -111,6 +126,9 @@ MainWindow::MainWindow(QDir configDir, UpdateSession* updateSession, QWidget* pa
 	}
 
 	ui->setupUi(this);
+#ifndef Q_OS_WIN
+	removeWindowsActions();
+#endif
 	resize(QSize(1024, 768));
 
 	// Audit #250 F019: one display-version rule for all binaries (version.h).
@@ -281,9 +299,12 @@ MainWindow::MainWindow(QDir configDir, UpdateSession* updateSession, QWidget* pa
 
 	setupRedesignActions();
 	loadPreferences();
+#ifdef Q_OS_WIN
 	watchForPendingUpdate();
+#endif
 }
 
+#ifdef Q_OS_WIN
 void MainWindow::watchForPendingUpdate()
 {
 	// The background download (main.cpp) starts 60s after launch and stages
@@ -422,6 +443,8 @@ void MainWindow::showManualCheckNotice(ManualCheckNotice notice)
 	}
 }
 
+#endif
+
 void MainWindow::on_actionReportProblem_triggered()
 {
 	QDesktopServices::openUrl(QUrl(QStringLiteral(EAPO_REPO_URL "/issues/new")));
@@ -430,6 +453,7 @@ void MainWindow::on_actionReportProblem_triggered()
 MainWindow::~MainWindow()
 = default;
 
+#ifdef Q_OS_WIN
 void MainWindow::doChecks()
 {
 	// Query only: no transition wait on the UI thread (audit #467 TD-13).
@@ -612,6 +636,8 @@ void MainWindow::on_actionApoSettings_triggered()
 	runDeviceSelector();
 }
 
+#endif
+
 // The configuration lives outside the program folder (the install keeps the
 // two apart so an update can replace the program without touching it), so the
 // program folder alone does not lead to config.txt.
@@ -626,6 +652,7 @@ void MainWindow::on_actionOpenProgramFolder_triggered()
 		QUrl::fromLocalFile(QCoreApplication::applicationDirPath()));
 }
 
+#ifdef Q_OS_WIN
 void MainWindow::runDeviceSelector()
 {
 	// cannot use QProcess::startDetached because of UAC
@@ -649,3 +676,5 @@ void MainWindow::runDeviceSelector()
 		break;
 	}
 }
+
+#endif

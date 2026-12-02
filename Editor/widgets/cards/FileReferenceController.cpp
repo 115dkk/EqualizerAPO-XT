@@ -189,13 +189,23 @@ void FileReferenceController::askNothing()
 
 namespace
 {
+// Only Windows has an audio service that opens these files under another
+// account, so the question is never asked elsewhere.
+FileReferenceController::Policy forThisPlatform(FileReferenceController::Policy policy)
+{
+#ifndef Q_OS_WIN
+	policy.checkAudioService = false;
+#endif
+	return policy;
+}
+
 // Written at start-up (or by a test) on the UI thread, read there too.
-FileReferenceController::Policy installedPolicy;
+FileReferenceController::Policy installedPolicy = forThisPlatform({});
 }
 
 void FileReferenceController::installPolicy(const Policy& policy)
 {
-	installedPolicy = policy;
+	installedPolicy = forThisPlatform(policy);
 }
 
 bool FileReferenceController::checksAudioService()
@@ -215,8 +225,10 @@ FileReferenceController::AudioServiceVerdict FileReferenceController::audioServi
 	std::wstring reason;
 	if (!ConfigPathPolicy::allowsOpen(path, QDir::toNativeSeparators(configPath).toStdWString(), reason))
 		return AudioServiceVerdict::NotOnLocalDrive;
+#ifdef Q_OS_WIN
 	if (!AudioEngineAccess::isReadableByAudioEngine(path))
 		return AudioServiceVerdict::NotReadable;
+#endif
 	return AudioServiceVerdict::Opens;
 }
 

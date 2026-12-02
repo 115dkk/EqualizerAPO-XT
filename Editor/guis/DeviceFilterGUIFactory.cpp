@@ -21,7 +21,8 @@
 #include "DeviceFilterGUI.h"
 #include "DeviceFilterGUIFactory.h"
 #include "../FilterGUIFactoryRegistry.h"
-#include "devices/DeviceAPOInfo.h"
+#include "devices/AbstractAPOInfo.h"
+#include <memory>
 
 REGISTER_FILTER_GUI_FACTORY(FilterGUIFactoryOrder::Device, DeviceFilterGUIFactory)
 

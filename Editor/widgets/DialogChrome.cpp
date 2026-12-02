@@ -12,11 +12,16 @@
 #include <QLayout>
 
 #define WIN32_LEAN_AND_MEAN
+#include <QtGlobal>
+#ifdef Q_OS_WIN
 #include <windows.h>
 #include <windowsx.h>
+#endif
 
 #include "TitleBar.h"
+#ifdef Q_OS_WIN
 #include "Editor/helpers/WindowFrameHitTest.h"
+#endif
 
 void DialogChrome::attach(QDialog* dialog)
 {
@@ -45,8 +50,10 @@ DialogChrome::DialogChrome(QDialog* dialog)
 	dialog->installEventFilter(this);
 
 	// Recalculate the non-client area now that WM_NCCALCSIZE is handled.
+#ifdef Q_OS_WIN
 	SetWindowPos(reinterpret_cast<HWND>(hostWinId), nullptr, 0, 0, 0, 0,
 		SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+#endif
 }
 
 DialogChrome::~DialogChrome()
@@ -86,6 +93,7 @@ bool DialogChrome::eventFilter(QObject* watched, QEvent* event)
 
 bool DialogChrome::nativeEventFilter(const QByteArray& eventType, void* message, qintptr* result)
 {
+#ifdef Q_OS_WIN
 	if (eventType != QByteArrayLiteral("windows_generic_MSG"))
 		return false;
 
@@ -97,4 +105,10 @@ bool DialogChrome::nativeEventFilter(const QByteArray& eventType, void* message,
 		return WindowFrameHitTest::forwardFromChild(dialog, titleBar, host, msg, result);
 
 	return WindowFrameHitTest::handle(dialog, titleBar, msg, result);
+#else
+	Q_UNUSED(eventType);
+	Q_UNUSED(message);
+	Q_UNUSED(result);
+	return false;
+#endif
 }

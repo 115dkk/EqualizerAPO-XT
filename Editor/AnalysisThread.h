@@ -31,7 +31,7 @@
 #include <fftw3.h>
 
 #include "engine/ConfigLoadTrace.h"
-#include "devices/DeviceAPOInfo.h"
+#include "devices/AbstractAPOInfo.h"
 #include "Editor/analysis/AnalysisRequestFence.h"
 #include "Editor/analysis/AnalysisResponse.h"
 #include "dsp/FftwRAII.h"

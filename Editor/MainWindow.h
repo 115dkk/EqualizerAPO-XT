@@ -32,10 +32,10 @@
 #include <QTimer>
 
 #include "FilterTable.h"
-#include "devices/DeviceAPOInfo.h"
+#include "devices/AbstractAPOInfo.h"
 #include "Editor/AnalysisThread.h"
 #include "Editor/widgets/EqGraphView.h"
-#include "services/registry/WindowsRegistry.h"
+#include "services/registry/IRegistry.h"
 #include "services/settings/EditorSettings.h"
 
 namespace Ui {
@@ -183,12 +183,16 @@ private slots:
 	void on_actionToolbar_triggered(bool checked);
 	void on_actionAnalysisPanel_triggered(bool checked);
 
+#ifdef Q_OS_WIN
 	void on_actionApoSettings_triggered();
+#endif
 	void on_actionOpenConfigFolder_triggered();
 	void on_actionOpenProgramFolder_triggered();
+#ifdef Q_OS_WIN
 	void on_actionAutomaticUpdates_toggled(bool checked);
 	void on_actionRestartAudioService_triggered();
 	void on_actionCheckForUpdates_triggered();
+#endif
 	void on_actionReportProblem_triggered();
 	void languageSelected(bool selected);
 	void interfaceModeSelected(QAction* action);
@@ -202,6 +206,9 @@ private slots:
 	void on_actionResetAllFileSpecificPreferences_triggered();
 
 private:
+#ifndef Q_OS_WIN
+	void removeWindowsActions();
+#endif
 	void startSkinSwitchStorm();
 	void applySkinAndRebuild();
 	void selectInterface(FilterTable::RenderMode mode, const QString& selectedSkin);
@@ -347,7 +354,9 @@ private:
 	bool useCustomFrame = true;
 	// Hands caption and edge hit tests from native child windows back to
 	// the frame (WindowFrameHitTest::forwardFromChild).
+#ifdef Q_OS_WIN
 	std::unique_ptr<WindowFrameHitTest::ChildHitForwarder> frameChildForwarder;
+#endif
 	// Bottom-centre notice for the staged auto-update (created on demand).
 	UpdateToast* updateToast = nullptr;
 	// Bottom-centre notice that the last analysis found a line whose filter could

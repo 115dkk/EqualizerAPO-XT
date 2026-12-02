@@ -117,10 +117,12 @@ void IncludeFilterGUI::updateFileInfo()
 		}
 		else
 		{
+#ifdef Q_OS_WIN
 			path = QDir::toNativeSeparators(fileInfo.absoluteFilePath());
 
 			if (!AudioEngineAccess::isReadableByAudioEngine(path.toStdWString()))
 				error = tr("The file is not readable for the audio service.\nChange the file permissions or copy the file to the config directory.");
+#endif
 		}
 	}
 

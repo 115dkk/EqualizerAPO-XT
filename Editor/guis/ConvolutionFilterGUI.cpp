@@ -17,6 +17,7 @@
     51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 */
 
+#include "Editor/helpers/SndfilePath.h"
 #include <QFileDialog>
 
 #include "Editor/widgets/cards/FileReferenceController.h"
@@ -110,15 +111,17 @@ void ConvolutionFilterGUI::updateFileInfo()
 		{
 			path = QDir::toNativeSeparators(fileInfo.absoluteFilePath());
 
+#ifdef Q_OS_WIN
 			if (!AudioEngineAccess::isReadableByAudioEngine(path.toStdWString()))
 			{
 				error = tr("The file is not readable for the audio service.\nChange the file permissions or copy the file to the config directory.");
 				labelsVisible = false;
 			}
 			else
+#endif
 			{
 				SF_INFO info = {};
-				sndfile::Handle file(sf_wchar_open(path.toStdWString().c_str(), SFM_READ, &info));
+				sndfile::Handle file(openSndfile(path, SFM_READ, &info));
 				if (!file)
 				{
 					error = tr("Unsupported file format");

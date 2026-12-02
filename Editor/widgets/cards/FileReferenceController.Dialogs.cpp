@@ -4,6 +4,7 @@
 	SPDX-License-Identifier: GPL-2.0-or-later
 */
 
+#include "Editor/helpers/EditorSettingsStore.h"
 #include "FileReferenceController.h"
 
 #include <QCoreApplication>
@@ -14,7 +15,10 @@
 #include <QSettings>
 
 #define WIN32_LEAN_AND_MEAN
+#include <QtGlobal>
+#ifdef Q_OS_WIN
 #include <windows.h>
+#endif
 
 #include "services/registry/RegistryPaths.h"
 #include "Editor/helpers/GUIHelper.h"
@@ -94,7 +98,7 @@ QString FileReferenceController::chooseVstLibrary(QWidget* parent, const QString
 {
 	const QDir pluginsDir(pluginsDirectory);
 
-	QSettings settings(QString::fromWCharArray(EDITOR_REGPATH), QSettings::NativeFormat);
+	QSettings settings(EditorSettingsStore::path(EDITOR_REGPATH), QSettings::NativeFormat);
 	QString lastDir = settings.value("vst/lastDir", "").toString();
 	if (lastDir == "")
 		lastDir = pluginsDir.absolutePath();
@@ -132,6 +136,7 @@ bool FileReferenceController::importIntoConfig(
 		return false;
 	EqAPO::Import::ExecutionResult result = EqAPO::Import::ImportExecutor::execute(
 		manifest, configDir, EqAPO::Import::Disposition::KeepSources);
+#ifdef Q_OS_WIN
 	if (result.success && result.filesAlreadyInPlace > 0)
 	{
 		for (const QString& destination : result.alreadyInPlace)
@@ -145,6 +150,7 @@ bool FileReferenceController::importIntoConfig(
 			}
 		}
 	}
+#endif
 	if (!result.success)
 	{
 		QMessageBox::warning(parent,

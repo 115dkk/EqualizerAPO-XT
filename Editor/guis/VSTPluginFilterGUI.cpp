@@ -40,27 +40,29 @@
 using std::unordered_map;
 using std::wstring;
 
-namespace
-{
-QString defaultPluginsDirectory()
-{
-	return QString::fromStdWString(VSTPluginLibrary::getDefaultPluginPath());
-}
-}
-
+#ifdef Q_OS_WIN
 VSTPluginFilterGUI::VSTPluginFilterGUI(std::shared_ptr<VSTPluginLibrary> library, const std::wstring& chunkData, const std::unordered_map<std::wstring, float>& paramMap,
+	bool stereoInput, const std::optional<VST3BusContract>& busContract,
+	std::vector<std::wstring> inputChannels, std::vector<std::wstring> outputChannels)
+	: VSTPluginFilterGUI(makeVstCardBackend(VstCardBackend::Row::Legacy, std::move(library), chunkData, paramMap),
+		stereoInput, busContract, std::move(inputChannels), std::move(outputChannels))
+{
+}
+#endif
+
+VSTPluginFilterGUI::VSTPluginFilterGUI(std::unique_ptr<VstCardBackend> backend,
 	bool stereoInput, const std::optional<VST3BusContract>& busContract,
 	std::vector<std::wstring> inputChannels, std::vector<std::wstring> outputChannels)
 	: ui(std::make_unique<Ui::VSTPluginFilterGUI>()), stereoInput(stereoInput),
 	document(busContract, false, std::move(inputChannels), std::move(outputChannels)),
-	session(std::make_unique<VSTPluginSession>(VSTPluginSession::Row::Legacy, library, chunkData, paramMap))
+	session(std::move(backend))
 {
 	ui->setupUi(this);
 	ui->frame->setVisible(false);
 	updatePermissionWarning();
 
 	ui->pathLineEdit->setText(FileReferenceController::displayPathForLibrary(
-		QString::fromStdWString(library->getLibPath()), defaultPluginsDirectory()));
+		session->libraryPath(), session->defaultPluginsDirectory()));
 
 	QMenu* menu = new QMenu(ui->optionsButton);
 	menu->setToolTipsVisible(true);
@@ -114,14 +116,14 @@ VSTPluginFilterGUI::VSTPluginFilterGUI(std::shared_ptr<VSTPluginLibrary> library
 	rowInfo.legacyRow = true;
 	SkinManager::instance()->prepareCommandRow(rowInfo, nullptr, nullptr, this);
 
-	connect(session.get(), &VSTPluginSession::statusChanged, this, &VSTPluginFilterGUI::showStatus);
-	connect(session.get(), &VSTPluginSession::stateChanged, this, &VSTPluginFilterGUI::pluginStateChanged);
-	connect(session.get(), &VSTPluginSession::automated, this, &VSTPluginFilterGUI::pluginStateChanged);
-	connect(session.get(), &VSTPluginSession::embedStateChanged, this, &VSTPluginFilterGUI::embedStateChanged);
+	connect(session.get(), &VstCardBackend::statusChanged, this, &VSTPluginFilterGUI::showStatus);
+	connect(session.get(), &VstCardBackend::stateChanged, this, &VSTPluginFilterGUI::pluginStateChanged);
+	connect(session.get(), &VstCardBackend::automated, this, &VSTPluginFilterGUI::pluginStateChanged);
+	connect(session.get(), &VstCardBackend::embedStateChanged, this, &VSTPluginFilterGUI::embedStateChanged);
 	// The chunk scan answers from the background probe thread (audit #467 TD-59).
-	connect(session.get(), &VSTPluginSession::chunkPermissionWarningChanged,
+	connect(session.get(), &VstCardBackend::chunkPermissionWarningChanged,
 		this, &VSTPluginFilterGUI::updatePermissionWarning);
-	connect(session.get(), &VSTPluginSession::sizeRequested, this, [this](int w, int h) {
+	connect(session.get(), &VstCardBackend::sizeRequested, this, [this](int w, int h) {
 		ui->frame->setFixedSize(w, h);
 	});
 	// The status label gives way to the embedded panel.
@@ -133,7 +135,7 @@ VSTPluginFilterGUI::VSTPluginFilterGUI(std::shared_ptr<VSTPluginLibrary> library
 
 VSTPluginFilterGUI::~VSTPluginFilterGUI()
 {
-	if (session->instance() != nullptr && session->embedded())
+	if (session->loaded() && session->embedded())
 		on_embedAction_toggled(false);
 }
 
@@ -142,7 +144,7 @@ void VSTPluginFilterGUI::store(QString& command, QString& parameters)
 	command = "VSTPlugin";
 
 	QString relativePath = FileReferenceController::displayPathForLibrary(
-		QString::fromStdWString(session->library()->getLibPath()), defaultPluginsDirectory());
+		session->libraryPath(), session->defaultPluginsDirectory());
 
 	if (relativePath.contains(" "))
 		relativePath = "\"" + relativePath + "\"";
@@ -302,7 +304,7 @@ void VSTPluginFilterGUI::updateBusControls()
 
 	// The row has no separate repair affordance, so the dropdowns stay enabled
 	// even for a loaded VST2 module; the tooltip carries the caveat instead.
-	const bool loadedVst2 = session->instance() != nullptr && !session->library()->isVST3();
+	const bool loadedVst2 = session->loaded() && !session->isVST3();
 	const QString busToolTip = loadedVst2
 		? tr("A VST2 plugin ignores the Input and Output layouts.") : QString();
 	ui->busInputComboBox->setToolTip(busToolTip);
@@ -325,7 +327,7 @@ void VSTPluginFilterGUI::loadPreferences(const QVariantMap& prefs)
 		updateFillRows();
 	}
 
-	if (prefs.value("embed").toBool())
+	if (session->panelsAvailable() && prefs.value("embed").toBool())
 		// The toggle requests the load before embedding.
 		ui->embedAction->setChecked(true);
 	else
@@ -364,14 +366,15 @@ void VSTPluginFilterGUI::pluginStateChanged()
 // embed toggle shows and hides the label).
 void VSTPluginFilterGUI::showStatus()
 {
-	const VSTPluginSession::Status& status = session->status();
+	const VstCardBackend::Status status = session->status();
 	const QColor color = status.critical && !status.loading ? QColor(Qt::red) : QColor(Qt::black);
 	QPalette palette = ui->statusLabel->palette();
 	palette.setColor(QPalette::Active, QPalette::WindowText, color);
 	palette.setColor(QPalette::Inactive, QPalette::WindowText, color);
 	ui->statusLabel->setPalette(palette);
 	ui->statusLabel->setText(status.loading ? tr("Loading plugin...") : status.text);
-	ui->openPanelButton->setEnabled(!session->loading());
+	ui->openPanelButton->setEnabled(session->panelsAvailable() && !session->loading());
+	ui->embedAction->setEnabled(session->panelsAvailable());
 	updateBusControls();
 }
 
@@ -383,7 +386,7 @@ void VSTPluginFilterGUI::on_pathLineEdit_editingFinished()
 
 void VSTPluginFilterGUI::on_selectButton_clicked()
 {
-	const QString pluginsDirectory = defaultPluginsDirectory();
+	const QString pluginsDirectory = session->defaultPluginsDirectory();
 	const QString absolutePath = FileReferenceController::chooseVstLibrary(this,
 		tr("Select VST plugin"), tr("VST plugins (*.dll *.vst3)"), ui->pathLineEdit->text(),
 		pluginsDirectory, /*skinned=*/ false);
@@ -424,7 +427,7 @@ void VSTPluginFilterGUI::updatePermissionWarning()
 	// silently vanished on the next row rebuild, while the file stayed
 	// unreadable for the audio service - a real problem reading as a false
 	// alarm.
-	if (session->library()->getLibPath().empty())
+	if (session->libraryPath().isEmpty())
 	{
 		ui->warningTextEdit->setVisible(false);
 		return;

@@ -36,8 +36,12 @@ LoudnessCorrectionFilterGUI::LoudnessCorrectionFilterGUI(double refLevel, double
 	ui->refOffsetSpinBox->setValue(static_cast<int>(refOffset));
 	ui->attSpinBox->setValue(att);
 
+#ifdef Q_OS_WIN
 	connect(&timer, SIGNAL(timeout()), this, SLOT(updateVolume()));
 	timer.start(10);
+#else
+	ui->calibrateButton->setEnabled(false);
+#endif
 }
 
 LoudnessCorrectionFilterGUI::~LoudnessCorrectionFilterGUI() = default;
@@ -78,6 +82,7 @@ void LoudnessCorrectionFilterGUI::on_attSpinBox_valueChanged(double value)
 	emit updateModel();
 }
 
+#ifdef Q_OS_WIN
 void LoudnessCorrectionFilterGUI::on_calibrateButton_clicked()
 {
 	state = false;
@@ -95,8 +100,11 @@ void LoudnessCorrectionFilterGUI::on_calibrateButton_clicked()
 	emit updateModel();
 }
 
+#endif
+
 void LoudnessCorrectionFilterGUI::updateVolume()
 {
+#ifdef Q_OS_WIN
 	double volume;
 	HRESULT res = volumeController.getVolume(volume);
 
@@ -105,4 +113,5 @@ void LoudnessCorrectionFilterGUI::updateVolume()
 		ui->volumeSpinBox->setValue(volume);
 		lastVolume = volume;
 	}
+#endif
 }

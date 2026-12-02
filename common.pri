@@ -18,6 +18,7 @@ CONFIG += c++20
 # and /sdl judge only the code this repository owns. Without it /sdl stops on
 # Qt's own headers: qguiapplication.h and qapplication.h reference
 # compressEvent, which Qt marks deprecated (C4996).
+win32 {
 QMAKE_CXXFLAGS += /guard:cf /sdl /WX
 QMAKE_CFLAGS += /guard:cf /sdl /WX
 QMAKE_LFLAGS += /guard:cf
@@ -40,4 +41,5 @@ contains(QT_ARCH, arm64) {
 	# the documented local + CI command passes EAPO_SIMD_FLAGS and EAPO_UPDATE_CHANNEL
 	# (e.g. EAPO_SIMD_FLAGS=/arch:AVX2 EAPO_UPDATE_CHANNEL=x64-avx2).
 	error("EAPO_SIMD_FLAGS must be set for x64 builds (e.g. EAPO_SIMD_FLAGS=/arch:AVX2), or pass EAPO_SIMD_BASELINE=1 for the SSE2 baseline. Also set EAPO_UPDATE_CHANNEL to the matching channel (e.g. x64-avx2). See .github/simd-variants.psd1 for the variant/channel map.")
+}
 }

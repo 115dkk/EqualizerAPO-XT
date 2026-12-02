@@ -17,6 +17,7 @@
 	caption with one toggle + restart.
 */
 
+#include "Editor/helpers/EditorSettingsStore.h"
 #include <QLayout>
 #include "services/registry/RegistryPaths.h"
 #include <QMenuBar>
@@ -24,18 +25,22 @@
 #include <QVBoxLayout>
 
 #define WIN32_LEAN_AND_MEAN
+#ifdef Q_OS_WIN
 #include <windows.h>
 #include <windowsx.h>
+#endif
 
 #include "Editor/widgets/TitleBar.h"
 #include "services/settings/EditorSettings.h"
+#ifdef Q_OS_WIN
 #include "Editor/helpers/WindowFrameHitTest.h"
+#endif
 #include "MainWindow.h"
 #include "ui_MainWindow.h"
 
 void MainWindow::setupWindowChrome()
 {
-	QSettings settings(QString::fromWCharArray(EDITOR_REGPATH), QSettings::NativeFormat);
+	QSettings settings(EditorSettingsStore::path(EDITOR_REGPATH), QSettings::NativeFormat);
 	// The legacy editor keeps the stock Windows caption: the custom title strip
 	// is part of the modern presentation.
 	useCustomFrame = !settings.value(QLatin1String(EditorSettings::Keys::NativeTitleBar), false).toBool()
@@ -57,6 +62,7 @@ void MainWindow::setupWindowChrome()
 	chromeLayout->addWidget(menu);
 	setMenuWidget(chromeHost);
 
+#ifdef Q_OS_WIN
 	// Recalculate the non-client area now that WM_NCCALCSIZE is handled.
 	HWND hwnd = reinterpret_cast<HWND>(winId());
 	SetWindowPos(hwnd, nullptr, 0, 0, 0, 0,
@@ -65,10 +71,13 @@ void MainWindow::setupWindowChrome()
 	// nativeEvent below only sees this window's own HWND; native children
 	// that cover the caption or the edges hand those points back to it.
 	frameChildForwarder = std::make_unique<WindowFrameHitTest::ChildHitForwarder>(this, titleBar, hwnd);
+#endif
+
 }
 
 bool MainWindow::nativeEvent(const QByteArray& eventType, void* message, qintptr* result)
 {
+#ifdef Q_OS_WIN
 	if (!useCustomFrame || eventType != QByteArrayLiteral("windows_generic_MSG"))
 		return QMainWindow::nativeEvent(eventType, message, result);
 
@@ -76,5 +85,6 @@ bool MainWindow::nativeEvent(const QByteArray& eventType, void* message, qintptr
 	if (WindowFrameHitTest::handle(this, titleBar, msg, result))
 		return true;
 
+#endif
 	return QMainWindow::nativeEvent(eventType, message, result);
 }

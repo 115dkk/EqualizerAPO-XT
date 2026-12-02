@@ -4,6 +4,10 @@
 	SPDX-License-Identifier: GPL-2.0-or-later
 */
 
+#include <QtGlobal>
+#ifndef Q_OS_WIN
+#include <sys/stat.h>
+#endif
 #include "ConfigDependencyScanner.h"
 #include "ImportFileSystem.h"
 #include "../ConfigFileCodec.h"
@@ -231,6 +235,7 @@ ImportManifest ConfigDependencyScanner::scanPluginLibrary(const QString& library
             {
                 const auto bundleTarget = ConfigFileReference::library(L"",
                     QDir::toNativeSeparators(candidate.absolutePath()).toStdWString(), configPath.toStdWString());
+#ifdef Q_OS_WIN
                 BY_HANDLE_FILE_INFORMATION namedInfo = {};
                 BY_HANDLE_FILE_INFORMATION bundleInfo = {};
                 if (bundleTarget
@@ -239,6 +244,12 @@ ImportManifest ConfigDependencyScanner::scanPluginLibrary(const QString& library
                     && namedInfo.dwVolumeSerialNumber == bundleInfo.dwVolumeSerialNumber
                     && namedInfo.nFileIndexHigh == bundleInfo.nFileIndexHigh
                     && namedInfo.nFileIndexLow == bundleInfo.nFileIndexLow)
+#else
+                struct stat namedInfo{}, bundleInfo{};
+                if (bundleTarget && fstat(target.path.leaf(), &namedInfo) == 0
+                    && fstat(bundleTarget.path.leaf(), &bundleInfo) == 0
+                    && namedInfo.st_dev == bundleInfo.st_dev && namedInfo.st_ino == bundleInfo.st_ino)
+#endif
                     bundle = candidate.absolutePath();
             }
         }

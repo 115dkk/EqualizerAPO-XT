@@ -19,7 +19,8 @@
 
 #pragma once
 
-#include "devices/DeviceAPOInfo.h"
+#include "devices/AbstractAPOInfo.h"
+#include <memory>
 #include "Editor/IFilterGUIFactory.h"
 
 class ChannelFilterGUIFactory : public IFilterGUIFactory

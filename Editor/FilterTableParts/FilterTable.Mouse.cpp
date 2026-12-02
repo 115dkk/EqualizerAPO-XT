@@ -27,12 +27,17 @@
 #include "Editor/helpers/GUIHelper.h"
 #include "services/logging/Logging.h"
 #include "audio/ChannelLayout.h"
-#include "services/registry/WindowsRegistry.h"
+#include "services/registry/IRegistry.h"
 #include "FilterTable.h"
 #include "FilterTemplate.h"
 #include "IFilterGUI.h"
 #include "IFilterGUIFactory.h"
+#ifdef Q_OS_WIN
 #include "devices/DeviceAPOInfo.h"
+#else
+#include "devices/AbstractAPOInfo.h"
+#include <memory>
+#endif
 #include "Editor/widgets/FilterCardModel.h"
 #include "Editor/widgets/FilterPickerView.h"
 #include "Editor/widgets/FilterCardRow.h"

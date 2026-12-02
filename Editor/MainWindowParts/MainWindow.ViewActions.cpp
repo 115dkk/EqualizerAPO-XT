@@ -5,6 +5,7 @@
 	SPDX-License-Identifier: GPL-2.0-or-later
 */
 
+#include "Editor/helpers/EditorSettingsStore.h"
 #include <sstream>
 #include "services/registry/RegistryPaths.h"
 #include <QDrag>
@@ -24,8 +25,14 @@
 #include <QSettings>
 
 #define WIN32_LEAN_AND_MEAN
+#include <QtGlobal>
+#ifdef Q_OS_WIN
 #include <windows.h>
+#endif
+#include <QtGlobal>
+#ifdef Q_OS_WIN
 #include <shellapi.h>
+#endif
 
 #include "services/logging/Logging.h"
 #include "audio/ChannelLayout.h"
@@ -265,7 +272,7 @@ void MainWindow::nativeTitleBarToggled(bool checked)
 	// follows the language flow: persist the choice and offer a restart.
 	if (QMessageBox::question(this, tr("Restart required"), tr("Configuration Editor will be restarted to apply the changed settings. Proceed?")) == QMessageBox::Yes)
 	{
-		QSettings settings(QString::fromWCharArray(EDITOR_REGPATH), QSettings::NativeFormat);
+		QSettings settings(EditorSettingsStore::path(EDITOR_REGPATH), QSettings::NativeFormat);
 		settings.setValue(QLatin1String(EditorSettings::Keys::NativeTitleBar), checked);
 		restart = true;
 		close();
@@ -292,7 +299,7 @@ void MainWindow::languageSelected(bool selected)
 
 	if (QMessageBox::question(this, tr("Restart required"), tr("Configuration Editor will be restarted to apply the changed settings. Proceed?")) == QMessageBox::Yes)
 	{
-		QSettings settings(QString::fromWCharArray(EDITOR_REGPATH), QSettings::NativeFormat);
+		QSettings settings(EditorSettingsStore::path(EDITOR_REGPATH), QSettings::NativeFormat);
 		if (language == QLocale::AnyLanguage)
 		{
 			settings.remove(QLatin1String(EditorSettings::Keys::Language));
@@ -319,7 +326,7 @@ void MainWindow::on_actionResetAllGlobalPreferences_triggered()
 {
 	if (QMessageBox::question(this, tr("Restart required"), tr("Configuration Editor will be restarted to apply the changed settings. Proceed?")) == QMessageBox::Yes)
 	{
-		QSettings settings(QString::fromWCharArray(EDITOR_REGPATH), QSettings::NativeFormat);
+		QSettings settings(EditorSettingsStore::path(EDITOR_REGPATH), QSettings::NativeFormat);
 		for (const QString& key : settings.childGroups())
 		{
 			if (key != "file-specific")
@@ -343,7 +350,7 @@ void MainWindow::on_actionResetAllFileSpecificPreferences_triggered()
 {
 	if (QMessageBox::question(this, tr("Restart required"), tr("Configuration Editor will be restarted to apply the changed settings. Proceed?")) == QMessageBox::Yes)
 	{
-		QSettings settings(QString::fromWCharArray(EDITOR_PER_FILE_REGPATH), QSettings::NativeFormat);
+		QSettings settings(EditorSettingsStore::path(EDITOR_PER_FILE_REGPATH), QSettings::NativeFormat);
 		for (const QString& key : settings.childGroups())
 			settings.remove(key);
 		for (const QString& key : settings.childKeys())

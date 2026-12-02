@@ -16,6 +16,7 @@
     51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 */
 
+#include "Editor/helpers/SndfilePath.h"
 #include "MultiConvolutionCardEditor.h"
 
 #include <algorithm>
@@ -32,7 +33,10 @@
 #include <QVBoxLayout>
 
 #define WIN32_LEAN_AND_MEAN
+#include <QtGlobal>
+#ifdef Q_OS_WIN
 #include <windows.h>
+#endif
 
 #include "devices/AbstractAPOInfo.h"
 #include "Editor/FilterTable.h"
@@ -47,7 +51,7 @@
 #include "Editor/widgets/routing/RoutingViewScroll.h"
 #include "ReferenceCardView.h"
 #include "FileReferenceController.h"
-#include "services/registry/WindowsRegistry.h"
+#include "services/registry/IRegistry.h"
 #include "audio/io/SndfileRAII.h"
 
 MultiConvolutionCardEditor::MultiConvolutionCardEditor(FilterTable* filterTable,
@@ -310,7 +314,7 @@ void MultiConvolutionCardEditor::updateFileInfo()
 	{
 		QFileInfo fileInfo(absolute);
 			SF_INFO sfInfo = {};
-			sndfile::Handle file(sf_wchar_open(state.fullPath.toStdWString().c_str(), SFM_READ, &sfInfo));
+			sndfile::Handle file(openSndfile(state.fullPath, SFM_READ, &sfInfo));
 			if (!file)
 			{
 				state.statusText = tr("Unsupported file format");
