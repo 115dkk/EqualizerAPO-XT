@@ -224,6 +224,7 @@ public:
 	bool hasStatefulOrTailFilters() const;
 
 private:
+	bool loadConfigWithPublishPermit(const std::wstring& customPath);
 	uint32_t loadConfigFile(const std::wstring& path);
 	void loadConfigStream(const std::wstring& path, std::stringstream inputStream);
 	struct FilterConfigurationDeleter

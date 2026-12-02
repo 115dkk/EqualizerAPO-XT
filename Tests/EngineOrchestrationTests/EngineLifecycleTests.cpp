@@ -322,6 +322,75 @@ TEST_CASE(EngineOrchestrationTests, testLoadConfigOwnsPublicationPermit)
 	harness.expect(loaded.load(), "the waiting configuration load publishes successfully");
 }
 
+// Audit #566 TD-84: initialize() runs while its host has stopped the audio
+// thread, so it must take over a slot another configuration loader published.
+TEST_CASE(EngineOrchestrationTests, testLiveReinitializeReturnsWithoutTheAudioThread)
+{
+	const std::wstring configA = writeConfig(harness, L"reinitialize-no-audio-a.txt", "Preamp: -3 dB\n");
+	const std::wstring configB = writeConfig(harness, L"reinitialize-no-audio-b.txt", "Preamp: -20 dB\n");
+	const std::wstring configC = writeConfig(harness, L"reinitialize-no-audio-c.txt", "Preamp: -6.0206 dB\n");
+	FilterEngine engine;
+	initializeEngine(engine, 1600, 2, 16, configA);
+
+	Win32Event reloadStarted(true, false);
+	Win32Event reloadCompleted(true, false);
+	Win32Event reinitializeStarted(true, false);
+	Win32Event reinitializeCompleted(true, false);
+	std::atomic<bool> reloaded = false;
+
+	std::thread reload([&] {
+		reloadStarted.set();
+		reloaded.store(engine.loadConfig(configB));
+		reloadCompleted.set();
+	});
+	harness.require(WaitForSingleObject(reloadStarted.get(), 2000) == WAIT_OBJECT_0,
+		"the competing configuration loader starts");
+	harness.expect(WaitForSingleObject(reloadCompleted.get(), 20) == WAIT_TIMEOUT,
+		"the competing loader waits behind the unconsumed initial publication");
+
+	const EngineSetup setup = testEngineSetup(1600, 2, 2, 16, configC);
+	std::thread reinitialize([&] {
+		reinitializeStarted.set();
+		engine.initialize(setup);
+		reinitializeCompleted.set();
+	});
+	harness.require(WaitForSingleObject(reinitializeStarted.get(), 2000) == WAIT_OBJECT_0,
+		"the live engine re-initialization starts");
+
+	bool reinitializeFinished =
+		WaitForSingleObject(reinitializeCompleted.get(), 2000) == WAIT_OBJECT_0;
+	harness.expect(reinitializeFinished,
+		"live re-initialization returns without waiting for the audio thread");
+	if (!reinitializeFinished)
+	{
+		// A red run must release the blocked helper instead of hanging the suite.
+		processDcBlock(engine, 1.0f, 1.0f, 16);
+		reinitializeFinished =
+			WaitForSingleObject(reinitializeCompleted.get(), 2000) == WAIT_OBJECT_0;
+	}
+
+	reinitialize.join();
+
+	std::vector<float> output = processDcBlock(engine, 1.0f, 1.0f, 16);
+	bool reloadFinished =
+		WaitForSingleObject(reloadCompleted.get(), 2000) == WAIT_OBJECT_0;
+	if (!reloadFinished)
+	{
+		processDcBlock(engine, 1.0f, 1.0f, 16);
+		reloadFinished =
+			WaitForSingleObject(reloadCompleted.get(), 2000) == WAIT_OBJECT_0;
+	}
+	reload.join();
+
+	harness.expect(reinitializeFinished,
+		"the blocked re-initialization helper is released during test cleanup");
+	harness.expect(reloadFinished,
+		"the competing configuration loader finishes during test cleanup");
+	harness.expect(reloaded.load(), "the competing configuration loader publishes successfully");
+	harness.expectNear(output[0], 0.5f, 1e-3f,
+		"the configuration supplied to re-initialization is the one that runs");
+}
+
 // Audit #467 TD-09: re-initializing discards the unconsumed initial slot, but
 // the permit released for that slot may go to only one producer. The other
 // producer must remain blocked until the audio thread consumes the new slot.

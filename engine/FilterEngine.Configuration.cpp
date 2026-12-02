@@ -214,6 +214,11 @@ bool FilterEngine::loadConfig(const wstring& customPath)
 	if (!configChannel.acquirePublishPermit())
 		return false;
 
+	return loadConfigWithPublishPermit(customPath);
+}
+
+bool FilterEngine::loadConfigWithPublishPermit(const wstring& customPath)
+{
 	lock_guard<mutex> lock(loadMutex);
 	const uint64_t observedOversizedBlockCount = oversizedBlockCount.load(std::memory_order_relaxed);
 	if (observedOversizedBlockCount != reportedOversizedBlockCount)
