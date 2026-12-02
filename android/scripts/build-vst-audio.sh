@@ -69,7 +69,10 @@ fi
 # The pinned source names its own toolchain (rust-toolchain.toml). Unless told
 # to stay offline, give that toolchain the Android target and put the crates
 # of the two lock files into Cargo's cache. The builds below never touch the
-# network, so what they compile is what the lock files name.
+# network, so what they compile is what the lock files name. The fetch names
+# the build machine as well as Android: build scripts run on the build
+# machine, and a crate only they need (cc, under a Linux-only condition) is
+# not fetched for the Android target alone.
 if [[ "${EAPO_VST_AUDIO_OFFLINE:-0}" != 1 ]]; then
     (
         cd -- "$source_dir"
@@ -81,8 +84,10 @@ if [[ "${EAPO_VST_AUDIO_OFFLINE:-0}" != 1 ]]; then
                 rustup target add "$target"
             fi
         fi
-        cargo fetch --locked --target "$target"
-        cargo fetch --locked --target "$target" --manifest-path bindings/ffi/Cargo.toml
+        host=$(rustc -vV | sed -n 's/^host: //p')
+        [[ -n "$host" ]] || { echo "rustc did not report its host" >&2; exit 1; }
+        cargo fetch --locked --target "$target" --target "$host"
+        cargo fetch --locked --target "$target" --target "$host" --manifest-path bindings/ffi/Cargo.toml
     )
 fi
 export CC_aarch64_linux_android="$tool_bin/${target}${api}-clang"
