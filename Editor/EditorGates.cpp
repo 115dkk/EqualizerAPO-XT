@@ -19,6 +19,7 @@
 #include <QCoreApplication>
 #include <QScopeGuard>
 #include <QSet>
+#include <QTemporaryDir>
 #include <QTimer>
 
 #include "Editor/MainWindow.h"
@@ -30,6 +31,7 @@
 #include "Editor/import/LegacyMigration.h"
 #include "Editor/skins/SkinThemeData.h"
 #include "services/logging/Logging.h"
+#include "services/settings/EditorSettings.h"
 
 namespace
 {
@@ -696,6 +698,11 @@ std::optional<int> EditorGates::runHeadless(const QStringList& arguments)
 			&& EditorGateArguments::isCheckRun(arguments, { QString::fromLatin1(entry.flag) }))
 		{
 			redirectHeadlessLog();
+			// The check's own preferences, thrown away with it: nothing a headless
+			// check opens reaches the user's registry. A check window replaces this
+			// with a store in its own configuration folder (audit #566 TD-50).
+			QTemporaryDir checkStore;
+			EditorSettings::setTestStoreFile(checkStore.filePath(QStringLiteral("editor-test.ini")));
 			activeListMode = requestedMode;
 			activeWindowSkin = windowSkin;
 			windowSkinAsked = false;
@@ -704,6 +711,7 @@ std::optional<int> EditorGates::runHeadless(const QStringList& arguments)
 			const auto reset = qScopeGuard([] {
 				activeListMode.reset();
 				activeWindowSkin.reset();
+				EditorSettings::setTestStoreFile(QString());
 			});
 			return listModeVerdict(entry.runHeadless(arguments));
 		}

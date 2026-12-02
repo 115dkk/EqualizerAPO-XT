@@ -69,9 +69,10 @@ inline constexpr char MigrationNoticeShown[] = "interface/migrationNoticeShown";
 inline constexpr char VstLastDir[] = "vst/lastDir";
 }
 
-// Every global Editor preference opens through this function. Check runs set a
-// disposable INI file before their first store; normal runs retain the native
-// EDITOR_REGPATH store (audit #566 TD-50).
+// Every global Editor preference opens through this function. A headless check
+// sets a disposable INI file for as long as it runs (EditorGates::runHeadless,
+// then each check window for its own folder); every other run, a live-window
+// check's included, opens the native EDITOR_REGPATH store (audit #566 TD-50).
 inline QString testStoreFile;
 
 inline void setTestStoreFile(const QString& fileName)

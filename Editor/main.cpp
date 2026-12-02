@@ -546,13 +546,6 @@ int main(int argc, char* argv[])
 		// Headless gates run before the registry skin and translator setup on
 		// purpose. The gallery applies each skin itself and renders untranslated
 		// English strings for deterministic output.
-		if (hasEditorGateArgument(argc, argv))
-		{
-			const QDir checkConfigDir(EqAPO::Import::LegacyMigration::configRoot(systemRegistry()));
-			EditorSettings::setTestStoreFile(checkConfigDir.filePath(QStringLiteral("editor-test.ini")));
-		}
-		else
-			EditorSettings::setTestStoreFile(QString());
 		if (const std::optional<int> gateResult = EditorGates::runHeadless(application.arguments()))
 		{
 			result = *gateResult;
