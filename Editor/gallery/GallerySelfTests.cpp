@@ -628,6 +628,7 @@ int SkinGalleryDetail::checkButtonNames(QWidget* scene, const QString& capture)
 
 int SkinGalleryDetail::checkEngravedLabelFit()
 {
+	GateVerdict verdict("label fit selftest");
 	ISkin* rack = nullptr;
 	for (ISkin* skin : Skins::all())
 	{
@@ -636,8 +637,9 @@ int SkinGalleryDetail::checkEngravedLabelFit()
 	}
 	if (rack == nullptr)
 	{
-		fprintf(stderr, "[label fit selftest] FAIL, no rack skin\n");
-		return 1;
+		verdict.fail(QStringLiteral("no rack skin"));
+		verdict.finish();
+		return verdict.failures();
 	}
 
 	QStringList texts = {
@@ -657,7 +659,6 @@ int SkinGalleryDetail::checkEngravedLabelFit()
 	// The values RackReferenceCardView gives nameLabel and dirLabel.
 	const Face faces[] = { { "name", 14, 0.4, true }, { "location", 11, 0.0, false } };
 
-	int failures = 0;
 	int checked = 0;
 	for (const bool dark : { true, false })
 	{
@@ -692,22 +693,21 @@ int SkinGalleryDetail::checkEngravedLabelFit()
 				const char* mode = dark ? "dark" : "light";
 				if (!printedWhole(hint.width()))
 				{
-					failures++;
+					verdict.add(1);
 					fprintf(stderr, "[label fit selftest] %s %s '%s': elided at its own hint width %d px\n",
 						mode, face.name, text.toUtf8().constData(), hint.width());
 				}
 				else if (text.size() > 6 && printedWhole(hint.width() - 8))
 				{
-					failures++;
+					verdict.add(1);
 					fprintf(stderr, "[label fit selftest] %s %s '%s': printed whole in %d px, below its hint %d px\n",
 						mode, face.name, text.toUtf8().constData(), hint.width() - 8, hint.width());
 				}
 			}
 		}
 	}
-	fprintf(stderr, "[label fit selftest] %s (%d texts, %d failure(s))\n", failures == 0 ? "PASS" : "FAIL",
-		checked, failures);
-	return failures;
+	verdict.finish(QStringLiteral("%1 texts").arg(checked));
+	return verdict.failures();
 }
 
 // A tooltip label matches only the sheets' QToolTip selectors, never their
@@ -719,7 +719,7 @@ int SkinGalleryDetail::checkEngravedLabelFit()
 // weight.
 int SkinGalleryDetail::checkTooltipFaces(const QStringList& skinIds)
 {
-	int failures = 0;
+	GateVerdict verdict("tooltip face selftest");
 	for (const QString& listed : skinIds)
 	{
 		const QString skinId = listed.trimmed();
@@ -751,7 +751,7 @@ int SkinGalleryDetail::checkTooltipFaces(const QStringList& skinIds)
 
 			if (tip == nullptr)
 			{
-				failures++;
+				verdict.add(1);
 				fprintf(stderr, "[tooltip face selftest] %s %s: the tooltip did not open\n", qPrintable(skinId), mode);
 			}
 			else
@@ -761,13 +761,13 @@ int SkinGalleryDetail::checkTooltipFaces(const QStringList& skinIds)
 				const QString face = tipFont.families().value(0);
 				if (face != tokens.fontFamily && face != tokens.monoFontFamily)
 				{
-					failures++;
+					verdict.add(1);
 					fprintf(stderr, "[tooltip face selftest] %s %s: set in \"%s\", not in the skin's face\n",
 						qPrintable(skinId), mode, qPrintable(face));
 				}
 				if (!qFuzzyCompare(tipFont.pointSizeF(), body.pointSizeF()) || tipFont.weight() != body.weight())
 				{
-					failures++;
+					verdict.add(1);
 					fprintf(stderr, "[tooltip face selftest] %s %s: %.1fpt weight %d, the body text is %.1fpt weight %d\n",
 						qPrintable(skinId), mode, tipFont.pointSizeF(), int(tipFont.weight()), body.pointSizeF(),
 						int(body.weight()));
@@ -777,8 +777,8 @@ int SkinGalleryDetail::checkTooltipFaces(const QStringList& skinIds)
 			QApplication::processEvents();
 		}
 	}
-	fprintf(stderr, "[tooltip face selftest] %s (%d failure(s))\n", failures == 0 ? "PASS" : "FAIL", failures);
-	return failures;
+	verdict.finish();
+	return verdict.failures();
 }
 
 // Mechanical round-trip check for VST plugin data: parse a VSTPlugin line, feed
@@ -800,7 +800,7 @@ int SkinGallery::runVstRoundTripSelfTest()
 		  L"Library fake.vst3 Input 5.1 InputChannels L,R,C,-,SL,SR Output 5.1 OutputChannels L,R,C,LFE,RL,RR Gain 0.5" }
 	};
 
-	int failures = 0;
+	GateVerdict verdict("VST selftest");
 	for (const Case& c : cases)
 	{
 		VSTPluginFilterFactory factory(VSTPluginFilterFactory::Mode::ParseOnly);
@@ -810,7 +810,7 @@ int SkinGallery::runVstRoundTripSelfTest()
 		if (filters.empty())
 		{
 			fprintf(stderr, "[VST selftest] %ls: parse produced no filter\n", c.name);
-			failures++;
+			verdict.add(1);
 			continue;
 		}
 		VSTPluginFilter* f0 = static_cast<VSTPluginFilter*>(filters[0].get());
@@ -831,7 +831,7 @@ int SkinGallery::runVstRoundTripSelfTest()
 		if (filters2.empty())
 		{
 			fprintf(stderr, "[VST selftest] %ls: re-parse produced no filter (params='%ls')\n", c.name, params2.c_str());
-			failures++;
+			verdict.add(1);
 			continue;
 		}
 		VSTPluginFilter* f1 = static_cast<VSTPluginFilter*>(filters2[0].get());
@@ -845,7 +845,7 @@ int SkinGallery::runVstRoundTripSelfTest()
 		bool ok = (chunk0 == chunk1) && (map0 == map1) && (stereo0 == stereo1) && sameBusContract && sameSlotFill;
 		if (!ok)
 		{
-			failures++;
+			verdict.add(1);
 			fprintf(stderr, "[VST selftest] %ls: LOSS. chunk %ls->%ls, params %zu->%zu, stereoInput %d->%d, bus %d->%d, fill %zu/%zu->%zu/%zu\n",
 				c.name, chunk0.c_str(), chunk1.c_str(), map0.size(), map1.size(), stereo0 ? 1 : 0,
 				stereo1 ? 1 : 0, bus0 ? 1 : 0, bus1 ? 1 : 0,
@@ -872,24 +872,24 @@ int SkinGallery::runVstRoundTripSelfTest()
 	{
 		const QByteArray previousMode = qgetenv("EAPO_TEST_VST_METADATA");
 		qputenv("EAPO_TEST_VST_METADATA", "name-query");
+		GateVerdict nameFault("VST name fault selftest");
 		auto loaded = VSTPluginLibrary::load(nameFaultFixture.toStdWString());
 		if (!loaded.succeeded())
 		{
-			fprintf(stderr, "[VST name fault selftest] FAIL: fixture did not load\n");
-			++failures;
+			nameFault.fail(QStringLiteral("fixture did not load"));
 		}
 		else
 		{
 			auto instance = VSTPluginInstance::create(loaded.library, VSTPluginInstance::ProcessLevel::User);
 			if (!instance->initialize())
-				++failures;
+				nameFault.add(1);
 			else
 			{
 				fprintf(stderr, "[VST name fault selftest] querying dialog name\n");
 				std::fflush(stderr);
 				VSTPluginFilterGUIDialog dialog(nullptr, instance.get(), false);
 				if (!dialog.windowTitle().isEmpty())
-					++failures;
+					nameFault.add(1);
 			}
 			for (const auto row : {VSTPluginSession::Row::Card, VSTPluginSession::Row::Legacy})
 			{
@@ -899,21 +899,21 @@ int SkinGallery::runVstRoundTripSelfTest()
 				session.requestPlugin();
 				if (!VSTPluginSession::waitForPendingLoads(10000) || session.instance() == nullptr
 					|| session.status().critical || !session.status().text.isEmpty())
-					++failures;
+					nameFault.add(1);
 			}
 		}
 		if (previousMode.isNull())
 			qunsetenv("EAPO_TEST_VST_METADATA");
 		else
 			qputenv("EAPO_TEST_VST_METADATA", previousMode);
-		fprintf(stderr, "[VST name fault selftest] %s\n", failures == 0 ? "PASS" : "FAIL");
+		nameFault.finish();
+		verdict.add(nameFault.failures());
 	}
 	else
 		fprintf(stderr, "[VST name fault selftest] SKIP: EAPO_GALLERY_VST2_PLUGIN is not set\n");
 #endif
 
-	fprintf(stderr, "[VST selftest] %s (%d failure(s))\n", failures == 0 ? "PASS" : "FAIL", failures);
-	return failures == 0 ? 0 : 1;
+	return verdict.finish();
 }
 
 int SkinGallery::runVstFillSelfTest()
@@ -936,7 +936,7 @@ int SkinGallery::runVstFillSelfTest()
 	};
 	const QString vstLine = QStringLiteral("VSTPlugin: Library example.vst3 Input Stereo Output 5.1");
 
-	int failures = 0;
+	GateVerdict verdict("VST fill selftest");
 	for (const Case& c : cases)
 	{
 		for (int modeIndex = 0; modeIndex < 2; modeIndex++)
@@ -973,7 +973,7 @@ int SkinGallery::runVstFillSelfTest()
 			{
 				fprintf(stderr, "[VST fill selftest] %s: the wait for a load that fails at once took %lld ms (settled=%d)\n",
 					label.constData(), static_cast<long long>(loadWaitMs), loadsSettled ? 1 : 0);
-				failures++;
+				verdict.add(1);
 			}
 			scrollArea.show();
 			QApplication::processEvents();
@@ -989,7 +989,7 @@ int SkinGallery::runVstFillSelfTest()
 				if (gui == nullptr)
 				{
 					fprintf(stderr, "[VST fill selftest] %s: no VSTPluginFilterGUI row\n", label.constData());
-					failures++;
+					verdict.add(1);
 					continue;
 				}
 				QCheckBox* latch = gui->findChild<QCheckBox*>();
@@ -1017,7 +1017,7 @@ int SkinGallery::runVstFillSelfTest()
 			{
 				fprintf(stderr, "[VST fill selftest] %s: expected 8 slot menus, found %d\n",
 					label.constData(), int(menus.size()));
-				failures++;
+				verdict.add(1);
 				continue;
 			}
 			bool ok = true;
@@ -1030,7 +1030,7 @@ int SkinGallery::runVstFillSelfTest()
 			}
 			if (!ok)
 			{
-				failures++;
+				verdict.add(1);
 				fprintf(stderr, "[VST fill selftest] %s: expected %s, menus offer:\n", label.constData(),
 					c.expected.join(QLatin1Char(',')).toUtf8().constData());
 				for (const QStringList& menu : menus)
@@ -1043,27 +1043,24 @@ int SkinGallery::runVstFillSelfTest()
 			}
 		}
 	}
-	failures += checkFillCellFit();
-	fprintf(stderr, "[VST fill selftest] %s (%d failure(s))\n", failures == 0 ? "PASS" : "FAIL", failures);
-	return failures == 0 ? 0 : 1;
+	verdict.add(checkFillCellFit());
+	return verdict.finish();
 }
 
 int SkinGallery::runRoutingEditTest()
 {
 	qWarning("RoutingEditTest: starting");
+	GateVerdict verdict("RoutingEditTest");
 	const GalleryFixture fixture("RoutingEditTest");
 	if (!fixture.isValid())
-		return 2;
+	{
+		verdict.add(1);
+		return verdict.finish();
+	}
 	const QString& configPath = fixture.configPath();
 
-	int failures = 0;
-	const auto check = [&failures](bool ok, const QString& what) {
-		if (!ok)
-		{
-			qWarning("RoutingEditTest: %s", qPrintable(what));
-			failures++;
-		}
-		return ok;
+	const auto check = [&verdict](bool ok, const QString& what) {
+		return verdict.expect(ok, what);
 	};
 	const auto lineText = [](QScrollArea& scrollArea, int row) {
 		const FilterTable* table = qobject_cast<FilterTable*>(scrollArea.widget());
@@ -1117,7 +1114,7 @@ int SkinGallery::runRoutingEditTest()
 		RoutingView* view = rows.size() == 1 ? rows[0]->findChild<RoutingView*>() : nullptr;
 		if (!check(view != nullptr, QStringLiteral("minimal Copy row has no routing view")))
 		{
-			failures += 10;
+			verdict.add(10);
 		}
 		else
 		{
@@ -1208,7 +1205,7 @@ int SkinGallery::runRoutingEditTest()
 		RoutingView* view = rows.size() == 1 ? liveView(rows[0]) : nullptr;
 		if (!check(view != nullptr, QStringLiteral("minimal MultiConvolution row has no routing view")))
 		{
-			failures += 4;
+			verdict.add(4);
 		}
 		else
 		{
@@ -1670,16 +1667,19 @@ int SkinGallery::runRoutingEditTest()
 			QStringLiteral("a button named by hand was renamed to '%1'").arg(spokenName(&named)));
 	}
 
-	qWarning("RoutingEditTest: %s (%d failure(s))", failures == 0 ? "PASS" : "FAIL", failures);
-	return GalleryFixture::finish(failures == 0 ? 0 : 1);
+	return verdict.finish();
 }
 
 int SkinGallery::runScrollBench()
 {
 	qWarning("ScrollBench: starting");
+	GateVerdict verdict("ScrollBench");
 	const GalleryFixture fixture("ScrollBench");
 	if (!fixture.isValid())
-		return 2;
+	{
+		verdict.add(1);
+		return verdict.finish();
+	}
 
 	QList<QString> lines;
 	for (int repeat = 0; repeat < 6; repeat++)
@@ -1718,15 +1718,19 @@ int SkinGallery::runScrollBench()
 			qPrintable(skin->id()), steps, static_cast<long long>(elapsed),
 			steps > 0 ? double(elapsed) / steps : 0.0);
 	}
-	return GalleryFixture::finish(0);
+	return verdict.finish();
 }
 
 int SkinGallery::runPowerToggleTest()
 {
 	qWarning("PowerToggleTest: starting");
+	GateVerdict verdict("PowerToggleTest");
 	const GalleryFixture fixture("PowerToggleTest");
 	if (!fixture.isValid())
-		return 2;
+	{
+		verdict.add(1);
+		return verdict.finish();
+	}
 
 	// Gain-less biquads (the field report) and full-grammar controls must
 	// keep a real editor through load and an off/on round trip; a peaking
@@ -1748,7 +1752,6 @@ int SkinGallery::runPowerToggleTest()
 	for (const Case& c : cases)
 		lines.append(c.line);
 
-	int failures = 0;
 	for (ISkin* skin : Skins::all())
 	{
 		const QString name = skin->id();
@@ -1760,7 +1763,7 @@ int SkinGallery::runPowerToggleTest()
 		if (table == nullptr)
 		{
 			qWarning("PowerToggleTest: %s table construction failed", qPrintable(name));
-			failures++;
+			verdict.add(1);
 			continue;
 		}
 		table->openConfig(QString());
@@ -1794,7 +1797,7 @@ int SkinGallery::runPowerToggleTest()
 				qWarning("PowerToggleTest: %s row %d editor presence %d at load (expected %d)",
 					qPrintable(name), i + 1,
 					table->documentItems().at(i)->gui != nullptr ? 1 : 0, cases[i].editor ? 1 : 0);
-				failures++;
+				verdict.add(1);
 			}
 			for (int phase = 0; phase < 2; phase++)
 			{
@@ -1804,7 +1807,7 @@ int SkinGallery::runPowerToggleTest()
 				{
 					qWarning("PowerToggleTest: %s row %d lost its power button in phase %d",
 						qPrintable(name), i + 1, phase);
-					failures++;
+					verdict.add(1);
 					break;
 				}
 				button->setChecked(phase == 1);
@@ -1817,7 +1820,7 @@ int SkinGallery::runPowerToggleTest()
 					qWarning("PowerToggleTest: %s row %d phase %d text '%s' (expected '%s')",
 						qPrintable(name), i + 1, phase,
 						qPrintable(text), qPrintable(expected));
-					failures++;
+					verdict.add(1);
 				}
 			}
 			FilterCardRow* row = rowWidget(i);
@@ -1826,11 +1829,10 @@ int SkinGallery::runPowerToggleTest()
 			{
 				qWarning("PowerToggleTest: %s row %d editor presence %d after the toggle (expected %d)",
 					qPrintable(name), i + 1, hasGui ? 1 : 0, cases[i].editor ? 1 : 0);
-				failures++;
+				verdict.add(1);
 			}
 			Q_UNUSED(row);
 		}
 	}
-	qWarning("PowerToggleTest: %s (%d failure(s))", failures == 0 ? "PASS" : "FAIL", failures);
-	return GalleryFixture::finish(failures == 0 ? 0 : 1);
+	return verdict.finish();
 }

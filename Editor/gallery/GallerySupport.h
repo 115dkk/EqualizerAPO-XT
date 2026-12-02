@@ -212,12 +212,11 @@ public:
 	GalleryFixture& operator=(const GalleryFixture&) = delete;
 
 	// False when the scratch directory or a reference file could not be
-	// written; the constructor has said which, and the gate returns 2.
+	// written; the constructor has said which, and the gate counts it as a
+	// failure of its GateVerdict (GateHarness.h).
 	bool isValid() const;
 	// The synthetic config file the rows resolve their references against.
 	const QString& configPath() const;
-	// Flushes a finished gate's diagnostics and returns its process status.
-	static int finish(int status);
 
 private:
 	QTemporaryDir scratch;

@@ -13,6 +13,7 @@
 #include "SkinGallery.h"
 #include "Editor/gallery/GalleryOutlineCheck.h"
 #include "Editor/gallery/GallerySupport.h"
+#include "Editor/gallery/GateHarness.h"
 
 #include <cmath>
 #include <complex>
@@ -2610,12 +2611,13 @@ int run(const QStringList& arguments)
 		qWarning("Usage: Editor --skin-gallery <outDir> [--skin-gallery-skins id,id,...] [--list-mode cards|rows]");
 		return 2;
 	}
+	GateVerdict verdict("SkinGallery");
 
 	QDir outDir(arguments.at(flagIndex + 1));
 	if (!outDir.mkpath(QStringLiteral(".")))
 	{
-		qWarning("SkinGallery: cannot create output directory %s", qPrintable(outDir.absolutePath()));
-		return 2;
+		verdict.fail(QStringLiteral("cannot create output directory %1").arg(outDir.absolutePath()));
+		return verdict.finish();
 	}
 
 	QStringList skinIds;
@@ -2651,39 +2653,37 @@ int run(const QStringList& arguments)
 	QDir fixtureRoot = galleryFixtureRoot();
 	if (fixtureRoot.exists() && !fixtureRoot.removeRecursively())
 	{
-		qWarning("SkinGallery: cannot clear the fixture directory %s", qPrintable(fixtureRoot.absolutePath()));
-		return 2;
+		verdict.fail(QStringLiteral("cannot clear the fixture directory %1").arg(fixtureRoot.absolutePath()));
+		return verdict.finish();
 	}
 	const QString configPath = fixtureRoot.mkpath(QStringLiteral(".")) ? buildReferenceFiles(fixtureRoot) : QString();
 	if (configPath.isEmpty())
 	{
-		qWarning("SkinGallery: cannot write reference target files under %s", qPrintable(fixtureRoot.absolutePath()));
-		return 2;
+		verdict.fail(QStringLiteral("cannot write reference target files under %1").arg(fixtureRoot.absolutePath()));
+		return verdict.finish();
 	}
 
-	int failures = 0;
 	if (qEnvironmentVariableIsSet("EAPO_GALLERY_LEGACY"))
 	{
 		// Heritage mode is skin-independent; render its two dumps and return
 		// through main's shared worker shutdown.
-		failures += renderHeritage(outDir, configPath);
-		std::fflush(nullptr);
-		return failures == 0 ? 0 : 1;
+		verdict.add(renderHeritage(outDir, configPath));
+		return verdict.finish();
 	}
 	for (const QString& skinId : skinIds)
 	{
-		failures += renderSkin(outDir, skinId.trimmed(), configPath, true);
-		failures += renderSkin(outDir, skinId.trimmed(), configPath, false);
+		verdict.add(renderSkin(outDir, skinId.trimmed(), configPath, true));
+		verdict.add(renderSkin(outDir, skinId.trimmed(), configPath, false));
 	}
 	// The rack reference cards' labels print whole whenever the label strip
 	// got the width they asked for.
 	for (const QString& skinId : skinIds)
 	{
 		if (skinId.trimmed() == QStringLiteral("rack"))
-			failures += checkEngravedLabelFit();
+			verdict.add(checkEngravedLabelFit());
 	}
 	// Tooltips wear the skin's type, not the system message font.
-	failures += checkTooltipFaces(skinIds);
+	verdict.add(checkTooltipFaces(skinIds));
 
 	// Self-check the shot count so a silently dropped skin, row or state fails
 	// the run even when every attempted grab succeeded. galleryRows() drives the
@@ -2703,7 +2703,7 @@ int run(const QStringList& arguments)
 		qWarning("SkinGallery: expected %d shots (%d skins x 2 modes x (%d rows x %d + %d extras) + %d row skins x 2 modes x %d), wrote %d",
 			expected, static_cast<int>(skinIds.size()), static_cast<int>(galleryRows().size()), kStatesPerRow, extraShots,
 			rowSkins, rowShots, actual);
-		failures++;
+		verdict.add(1);
 	}
 	for (const QString& skinId : skinIds)
 	{
@@ -2722,7 +2722,7 @@ int run(const QStringList& arguments)
 					{
 						qWarning("SkinGallery: registered scenario output is missing: %s",
 							qPrintable(fileName));
-						failures++;
+						verdict.add(1);
 					}
 				}
 			}
@@ -2738,7 +2738,7 @@ int run(const QStringList& arguments)
 		if (!list.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text))
 		{
 			qWarning("SkinGallery: could not write nondeterministic.txt");
-			failures++;
+			verdict.add(1);
 		}
 		else if (!skinIds.isEmpty())
 		{
@@ -2766,8 +2766,6 @@ int run(const QStringList& arguments)
 	// --skin-gallery is a headless one-shot: by this point every screenshot has
 	// been rendered and flushed to disk. Return the verdict so main can stop the
 	// shared background workers before static destruction (audit #467 TD-33).
-	const int status = failures == 0 ? 0 : 1;
-	std::fflush(nullptr);
-	return status;
+	return verdict.finish();
 }
 }

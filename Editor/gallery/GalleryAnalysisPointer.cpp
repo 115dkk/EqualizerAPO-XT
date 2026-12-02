@@ -324,6 +324,7 @@ int judgeMoves(const QString& label)
 
 int SkinGallery::runAnalysisPointerTest(const QStringList& arguments)
 {
+	SkinGalleryDetail::GateVerdict verdict("Analysis pointer test");
 	QDir outDir;
 	bool saveProof = false;
 	const int flagIndex = arguments.indexOf(QStringLiteral("--analysis-pointer-test"));
@@ -334,17 +335,16 @@ int SkinGallery::runAnalysisPointerTest(const QStringList& arguments)
 		saveProof = outDir.mkpath(QStringLiteral("."));
 		if (!saveProof)
 		{
-			fprintf(stderr, "Analysis pointer test: cannot create %s\n", qPrintable(outDir.absolutePath()));
-			return 2;
+			verdict.fail(QStringLiteral("cannot create %1").arg(outDir.absolutePath()));
+			return verdict.finish();
 		}
 	}
 
 	fprintf(stderr, "Analysis pointer test: platform=%s scale=%.2f\n",
 		qPrintable(QGuiApplication::platformName()), qApp->devicePixelRatio());
-	int failures = 0;
 	const auto judgeSkin = [&](const QString& label) {
-		failures += judgePicture(label, outDir, saveProof);
-		failures += judgeMoves(label);
+		verdict.add(judgePicture(label, outDir, saveProof));
+		verdict.add(judgeMoves(label));
 	};
 	for (const QString& skinId : SkinThemeData::ids())
 	{
@@ -357,6 +357,5 @@ int SkinGallery::runAnalysisPointerTest(const QStringList& arguments)
 	SkinManager::instance()->applyHeritage();
 	judgeSkin(QStringLiteral("heritage"));
 
-	fprintf(stderr, "Analysis pointer test: %d failures\n", failures);
-	return failures == 0 ? 0 : 1;
+	return verdict.finish();
 }

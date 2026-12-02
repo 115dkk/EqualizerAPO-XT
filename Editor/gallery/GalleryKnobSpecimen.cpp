@@ -17,6 +17,7 @@
 #include <QPainter>
 
 #include "Editor/SkinManager.h"
+#include "Editor/gallery/GateHarness.h"
 #include "Editor/skins/ISkin.h"
 
 // ---------------------------------------------------------------------------
@@ -151,17 +152,17 @@ int SkinGallery::runKnobSpecimen(const QStringList& arguments)
 		qWarning("Usage: Editor --knob-specimen <outDir> [--knob-specimen-skins id,id,...]");
 		return 2;
 	}
+	SkinGalleryDetail::GateVerdict verdict("KnobSpecimen");
 	QDir outDir(arguments.at(flagIndex + 1));
 	if (!outDir.mkpath(QStringLiteral(".")))
 	{
-		qWarning("KnobSpecimen: cannot create output directory %s", qPrintable(outDir.absolutePath()));
-		return 2;
+		verdict.fail(QStringLiteral("cannot create output directory %1").arg(outDir.absolutePath()));
+		return verdict.finish();
 	}
 	QStringList skins = { QStringLiteral("minimal") };
 	const int skinsIndex = arguments.indexOf(QStringLiteral("--knob-specimen-skins"));
 	if (skinsIndex >= 0 && skinsIndex + 1 < arguments.size())
 		skins = arguments.at(skinsIndex + 1).split(QLatin1Char(','), Qt::SkipEmptyParts);
-	int failures = 0;
 	for (const QString& skinId : skins)
 	{
 		for (bool dark : { true, false })
@@ -169,9 +170,8 @@ int SkinGallery::runKnobSpecimen(const QStringList& arguments)
 			SkinManager::instance()->applySkin(skinId, dark);
 			for (bool dials : { false, true })
 				for (int scale : { 3, 1 })
-					failures += renderKnobSpecimen(outDir, skinId, dark, dials, scale) ? 0 : 1;
+					verdict.add(renderKnobSpecimen(outDir, skinId, dark, dials, scale) ? 0 : 1);
 		}
 	}
-	qWarning("KnobSpecimen: %d failures", failures);
-	return failures == 0 ? 0 : 1;
+	return verdict.finish();
 }

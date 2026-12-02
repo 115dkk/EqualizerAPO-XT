@@ -132,8 +132,12 @@ bool SkinGallery::armPluginLoadProbe(MainWindow& window)
 		std::fflush(stderr);
 		tickTimer->stop();
 		checkTimer->stop();
-		QCoreApplication::exit(!cards.isEmpty() && loaded == cards.size()
-			&& state->maxUiGapMs < limitMs ? 0 : 1);
+		SkinGalleryDetail::GateVerdict verdict("Plugin load test");
+		verdict.expect(!cards.isEmpty(), QStringLiteral("no plug-in card was built"));
+		verdict.expect(loaded == cards.size(), QStringLiteral("%1 of %2 plug-in cards loaded").arg(loaded).arg(cards.size()));
+		verdict.expect(state->maxUiGapMs < limitMs,
+			QStringLiteral("the UI thread stalled %1 ms (limit %2 ms)").arg(state->maxUiGapMs).arg(limitMs));
+		QCoreApplication::exit(verdict.finish());
 	});
 	checkTimer->start();
 	return true;
@@ -225,7 +229,11 @@ bool SkinGallery::armAnalysisLayoutProbe(MainWindow& window, const QString& scre
 						&& restoredControls->width() >= restoredGraph->width() - 2;
 					fprintf(stderr, "Analysis layout test (right restored): pass=%d\n",
 						rightRestored ? 1 : 0);
-					const int exitCode = rightPass && bottomPass && rightRestored ? 0 : 1;
+					SkinGalleryDetail::GateVerdict verdict("Analysis layout test");
+					verdict.expect(rightPass, QStringLiteral("the dock on the right failed"));
+					verdict.expect(bottomPass, QStringLiteral("the dock at the bottom failed"));
+					verdict.expect(rightRestored, QStringLiteral("the dock did not return to the right"));
+					const int exitCode = verdict.finish();
 					bool holdOk = false;
 					const int requestedHold = qEnvironmentVariableIntValue(
 						"EAPO_ANALYSIS_LAYOUT_HOLD_MS", &holdOk);
@@ -829,11 +837,11 @@ bool SkinGallery::armAnalysisDockProbe(MainWindow& window)
 	window.resize(1100, 760);
 	dock->show();
 	QTimer::singleShot(750, &window, [&window, dock, darkAction]() {
-		int failures = 0;
-		const auto check = [&failures](bool ok, const QString& what) {
+		SkinGalleryDetail::GateVerdict verdict("Analysis dock test");
+		const auto check = [&verdict](bool ok, const QString& what) {
 			if (ok)
 				return;
-			failures++;
+			verdict.add(1);
 			fprintf(stderr, "  FAIL %s\n", qPrintable(what));
 		};
 
@@ -846,8 +854,8 @@ bool SkinGallery::armAnalysisDockProbe(MainWindow& window)
 		QBoxLayout* layout = window.findChild<QBoxLayout*>(QStringLiteral("analysisDockLayout"));
 		if (controls == nullptr || graph == nullptr || metric == nullptr || layout == nullptr)
 		{
-			fprintf(stderr, "Analysis dock test: control bar, graph, metric switch or dock layout is missing\n");
-			QCoreApplication::exit(1);
+			verdict.fail(QStringLiteral("control bar, graph, metric switch or dock layout is missing"));
+			QCoreApplication::exit(verdict.finish());
 			return;
 		}
 		// The metric choice is a stored preference; the test reads magnitude
@@ -1174,8 +1182,7 @@ bool SkinGallery::armAnalysisDockProbe(MainWindow& window)
 
 		metric->setCurrentIndex(originalMetric);
 		settleFor(100);
-		fprintf(stderr, "Analysis dock test: %d failures\n", failures);
-		QCoreApplication::exit(failures == 0 ? 0 : 1);
+		QCoreApplication::exit(verdict.finish());
 	});
 	return true;
 }
@@ -1633,6 +1640,7 @@ QString readConfigText(const QString& path)
 int SkinGallery::runCloseSaveTest()
 {
 	qWarning("CloseSaveTest: starting");
+	SkinGalleryDetail::GateVerdict verdict("CloseSaveTest");
 	const CloseSaveCase cases[] = {
 		{ "knob", CloseSaveEdit::Knob, false, false },
 		{ "value-entered", CloseSaveEdit::ValueEntered, false, false },
@@ -1651,13 +1659,12 @@ int SkinGallery::runCloseSaveTest()
 	QTemporaryDir configDir;
 	if (!configDir.isValid())
 	{
-		qWarning("CloseSaveTest: no temporary directory");
-		return 1;
+		verdict.fail(QStringLiteral("no temporary directory"));
+		return verdict.finish();
 	}
 	// The windows close one after another; none of them ends the session.
 	qApp->setQuitOnLastWindowClosed(false);
 
-	int failures = 0;
 	for (const CloseSaveCase& testCase : cases)
 	{
 		const QString path = QDir::toNativeSeparators(
@@ -1667,7 +1674,7 @@ int SkinGallery::runCloseSaveTest()
 			if (!file.open(QIODevice::WriteOnly) || file.write("Preamp: -3 dB\r\nDelay: 1 ms\r\n") < 0)
 			{
 				qWarning("CloseSaveTest: %s cannot write its configuration", testCase.name);
-				failures++;
+				verdict.add(1);
 				continue;
 			}
 		}
@@ -1740,14 +1747,13 @@ int SkinGallery::runCloseSaveTest()
 		}
 		else
 		{
-			failures++;
+			verdict.add(1);
 			qWarning("CloseSaveTest: %s FAIL: %s (file: %s)", testCase.name,
 				qPrintable(problems.join(QStringLiteral("; "))), qPrintable(onDisk.simplified()));
 		}
 	}
 
-	qWarning("CloseSaveTest: %s (%d failure(s))", failures == 0 ? "PASS" : "FAIL", failures);
-	return failures == 0 ? 0 : 1;
+	return verdict.finish();
 }
 
 namespace
@@ -2067,6 +2073,7 @@ int SkinGallery::runCloseSaveSweep(const QStringList& arguments)
 {
 	const int repeats = qMax(1, probeOptionValue(arguments, QStringLiteral("--close-save-sweep"), QStringLiteral("1")).toInt());
 	qWarning("CloseSaveSweep: starting (%d repeat(s))", repeats);
+	SkinGalleryDetail::GateVerdict verdict("CloseSaveSweep");
 	const QList<SweepRoute> routes = {
 		{ "slider", [](const FilterCardRow* r, int) { return sweepSlider(r); } },
 		{ "spin-step", [](const FilterCardRow* r, int) { return sweepSpin(r, false, false); } },
@@ -2088,15 +2095,14 @@ int SkinGallery::runCloseSaveSweep(const QStringList& arguments)
 	QTemporaryDir configDir;
 	if (!configDir.isValid())
 	{
-		qWarning("CloseSaveSweep: no temporary directory");
-		return 1;
+		verdict.fail(QStringLiteral("no temporary directory"));
+		return verdict.finish();
 	}
 	qApp->setQuitOnLastWindowClosed(false);
 	const QString path = QDir::toNativeSeparators(configDir.filePath(QStringLiteral("sweep.txt")));
 
 	int cases = 0;
 	int unchanged = 0;
-	int problems = 0;
 	for (const SkinGalleryDetail::GalleryRow& galleryRow : closeSaveSweepRows())
 	{
 		for (const SweepRoute& route : routes)
@@ -2114,8 +2120,8 @@ int SkinGallery::runCloseSaveSweep(const QStringList& arguments)
 							if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)
 								|| file.write((galleryRow.line + QStringLiteral("\r\nPreamp: -1 dB\r\n")).toUtf8()) < 0)
 							{
-								qWarning("CloseSaveSweep: cannot write %s", qPrintable(path));
-								return 1;
+								verdict.fail(QStringLiteral("cannot write %1").arg(path));
+								return verdict.finish();
 							}
 						}
 						QStringList before;
@@ -2216,7 +2222,7 @@ int SkinGallery::runCloseSaveSweep(const QStringList& arguments)
 								unchanged++;
 							continue;
 						}
-						problems++;
+						verdict.add(1);
 						qWarning("CloseSaveSweep: FAIL %s / %s / %s / repeat %d: %s\n  before: %s\n  edited: %s\n"
 							"  at prompt (%d): %s\n  at exit: %s\n  on disk: %s",
 							qPrintable(galleryRow.name), route.name, saveAction ? "Ctrl+S" : "prompt", repeat,
@@ -2228,9 +2234,9 @@ int SkinGallery::runCloseSaveSweep(const QStringList& arguments)
 			}
 		}
 	}
-	qWarning("CloseSaveSweep: %s (%d case(s), %d left the line unchanged, %d failure(s))",
-		problems == 0 ? "PASS" : "FAIL", cases, unchanged, problems);
-	return problems == 0 && cases > 0 ? 0 : 1;
+	// A sweep that ran no case tested nothing.
+	verdict.expect(cases > 0, QStringLiteral("no case ran"));
+	return verdict.finish(QStringLiteral("%1 case(s), %2 left the line unchanged").arg(cases).arg(unchanged));
 }
 
 namespace
@@ -2354,39 +2360,35 @@ bool closeVstTestWindow(MainWindow& window, QMessageBox::StandardButton answer,
 
 int SkinGallery::runVstUntouchedTest()
 {
+	SkinGalleryDetail::GateVerdict verdict("VstUntouchedTest");
 	const QString fixturePath = qEnvironmentVariable("EAPO_GALLERY_VST2_PLUGIN");
 	if (fixturePath.isEmpty() || !QFileInfo::exists(fixturePath))
 	{
-		qWarning("VstUntouchedTest: setup FAIL: fixture path '%s' exists was 0, expected 1",
-			qPrintable(fixturePath));
-		qWarning("VstUntouchedTest: FAIL (1 failure(s))");
-		return 1;
+		verdict.fail(QStringLiteral("setup FAIL: fixture path '%1' exists was 0, expected 1").arg(fixturePath));
+		return verdict.finish();
 	}
 
 	qputenv("EAPO_TEST_VST_EDITOR", "fixed");
 	QLibrary library(fixturePath);
 	if (!library.load())
 	{
-		qWarning("VstUntouchedTest: setup FAIL: loading '%s' returned 0, expected 1 (%s)",
-			qPrintable(fixturePath), qPrintable(library.errorString()));
-		qWarning("VstUntouchedTest: FAIL (1 failure(s))");
-		return 1;
+		verdict.fail(QStringLiteral("setup FAIL: loading '%1' returned 0, expected 1 (%2)")
+			.arg(fixturePath, library.errorString()));
+		return verdict.finish();
 	}
 	auto moveGain = reinterpret_cast<void (*)(float, int)>(library.resolve("EapoTestVst2MoveGain"));
 	if (moveGain == nullptr)
 	{
-		qWarning("VstUntouchedTest: setup FAIL: EapoTestVst2MoveGain resolved to null");
-		qWarning("VstUntouchedTest: FAIL (1 failure(s))");
-		return 1;
+		verdict.fail(QStringLiteral("setup FAIL: EapoTestVst2MoveGain resolved to null"));
+		return verdict.finish();
 	}
 
 	qApp->setQuitOnLastWindowClosed(false);
 	QTemporaryDir configDir;
 	if (!configDir.isValid())
 	{
-		qWarning("VstUntouchedTest: setup FAIL: temporary directory valid was 0, expected 1");
-		qWarning("VstUntouchedTest: FAIL (1 failure(s))");
-		return 1;
+		verdict.fail(QStringLiteral("setup FAIL: temporary directory valid was 0, expected 1"));
+		return verdict.finish();
 	}
 
 	qputenv("EAPO_TEST_VST_STATE", "zip-clock");
@@ -2394,10 +2396,8 @@ int SkinGallery::runVstUntouchedTest()
 	const QString initialText = QStringLiteral("VSTPlugin: Library \"%1\"\r\nPreamp: -3 dB\r\n").arg(fixturePath);
 	if (!writeConfigText(primedPath, initialText))
 	{
-		qWarning("VstUntouchedTest: priming FAIL: writing '%s' returned 0, expected 1",
-			qPrintable(primedPath));
-		qWarning("VstUntouchedTest: FAIL (1 failure(s))");
-		return 1;
+		verdict.fail(QStringLiteral("priming FAIL: writing '%1' returned 0, expected 1").arg(primedPath));
+		return verdict.finish();
 	}
 
 	QStringList primingProblems;
@@ -2428,10 +2428,8 @@ int SkinGallery::runVstUntouchedTest()
 		primingProblems << QStringLiteral("ChunkData occurrence count was 0, expected at least 1");
 	if (!primingProblems.isEmpty())
 	{
-		qWarning("VstUntouchedTest: priming FAIL: %s",
-			qPrintable(primingProblems.join(QStringLiteral("; "))));
-		qWarning("VstUntouchedTest: FAIL (1 failure(s))");
-		return 1;
+		verdict.fail(QStringLiteral("priming FAIL: %1").arg(primingProblems.join(QStringLiteral("; "))));
+		return verdict.finish();
 	}
 
 	const VstUntouchedCase cases[] = {
@@ -2456,7 +2454,6 @@ int SkinGallery::runVstUntouchedTest()
 			VstUntouchedAction::DialogMovedThenRejected, 1, true },
 	};
 
-	int failures = 0;
 	for (const VstUntouchedCase& testCase : cases)
 	{
 		const QString path = QDir::toNativeSeparators(
@@ -2579,12 +2576,11 @@ int SkinGallery::runVstUntouchedTest()
 			qWarning("VstUntouchedTest: %s ok", testCase.name);
 		else
 		{
-			failures++;
+			verdict.add(1);
 			qWarning("VstUntouchedTest: %s FAIL: %s", testCase.name,
 				qPrintable(problems.join(QStringLiteral("; "))));
 		}
 	}
 
-	qWarning("VstUntouchedTest: %s (%d failure(s))", failures == 0 ? "PASS" : "FAIL", failures);
-	return failures == 0 ? 0 : 1;
+	return verdict.finish();
 }

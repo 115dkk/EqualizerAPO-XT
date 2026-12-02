@@ -6,6 +6,8 @@
 
 #include "Editor/gallery/GateHarness.h"
 
+#include <cstdio>
+
 #include <QApplication>
 #include <QElapsedTimer>
 
@@ -40,5 +42,45 @@ void settleFor(int milliseconds)
 	clock.start();
 	while (clock.elapsed() < milliseconds)
 		settleEvents();
+}
+
+GateVerdict::GateVerdict(const char* name)
+	: name(name)
+{
+}
+
+bool GateVerdict::expect(bool condition, const QString& what)
+{
+	if (!condition)
+		fail(what);
+	return condition;
+}
+
+void GateVerdict::fail(const QString& what)
+{
+	count++;
+	std::fprintf(stderr, "%s: %s\n", name.constData(), what.toUtf8().constData());
+	std::fflush(stderr);
+}
+
+void GateVerdict::add(int failures)
+{
+	count += failures;
+}
+
+int GateVerdict::failures() const
+{
+	return count;
+}
+
+int GateVerdict::finish(const QString& detail)
+{
+	std::fprintf(stderr, "%s: %s (%d failure(s))%s%s\n", name.constData(), count == 0 ? "PASS" : "FAIL", count,
+		detail.isEmpty() ? "" : "; ", detail.toUtf8().constData());
+	// A gate is a headless one-shot: when it finishes, every verdict has been
+	// printed. Flush before returning its status to main, which now stops the
+	// shared background workers before static destruction (audit #467 TD-33).
+	std::fflush(nullptr);
+	return count == 0 ? 0 : 1;
 }
 }
