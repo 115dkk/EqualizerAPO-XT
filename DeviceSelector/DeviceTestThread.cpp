@@ -74,6 +74,7 @@ class TestChannel : public devicetest::Channel
 {
 public:
 	explicit TestChannel(const std::wstring& name) : receiver(name) {}
+	unsigned failedClients() const override { return receiver.failedClients(); }
 	devicetest::ChannelItem waitUntil(std::chrono::steady_clock::time_point timeout) override
 	{
 		devicetest::ChannelItem item;
@@ -192,6 +193,12 @@ void DeviceTestThread::onEvent(const devicetest::Event& event)
 		break;
 	case Kind::TryingOtherConfigurations:
 		emit log(tr("Trying other configurations..."));
+		break;
+	case Kind::Unreadable:
+		emit logError(detail);
+		break;
+	case Kind::ClientFailures:
+		emit logError(tr("Ignored %n incomplete device response(s).", nullptr, event.count));
 		break;
 	case Kind::CleanupFailed:
 		emit logError(tr("Could not remove the device test registration: %1").arg(detail));

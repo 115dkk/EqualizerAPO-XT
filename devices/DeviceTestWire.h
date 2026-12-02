@@ -41,10 +41,6 @@ inline constexpr char kStagePostMix[] = "PostMix";
 inline constexpr char kPhaseInitialize[] = "Initialize";
 inline constexpr char kPhaseChildApo[] = "ChildAPO";
 
-// Not an APO message: the Device Selector writes it into its own pipe to end
-// the receiving thread (ReceiveThread::stop).
-inline constexpr char kStopMessage[] = "stop";
-
 // The message the APO sends. deviceGuidUtf8 is the endpoint GUID string as the
 // endpoint property store gives it, in UTF-8; GUID strings need no escaping.
 inline std::string composeMessage(const std::string& deviceGuidUtf8, bool preMix, const char* phase)

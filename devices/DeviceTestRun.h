@@ -43,6 +43,7 @@ struct ChannelItem
 struct Channel
 {
 	virtual ~Channel() = default;
+	virtual unsigned failedClients() const { return 0; }
 	virtual ChannelItem waitUntil(std::chrono::steady_clock::time_point deadline) = 0;
 };
 
@@ -84,7 +85,7 @@ struct Event
 	{
 		Restarting, Checking, Row, Unreachable, UnknownGuid, CheckFailed,
 		GaveUp, SettingMode, Refused, TryingOtherConfigurations,
-		Stopped, CleanupFailed, Done
+		Stopped, CleanupFailed, Unreadable, ClientFailures, Done
 	};
 	enum class FailureSite { None, StartupCleanup, Publication, Service, Parse, Channel };
 	Kind kind;

@@ -102,6 +102,7 @@ SOURCES += main.cpp\
 	../devices/DevicePlan.cpp \
 	../devices/DeviceTestPlan.cpp \
 	../devices/DeviceTestRun.cpp \
+	../devices/DeviceTestReceiver.cpp \
 	../devices/ReportedOperation.cpp \
 	guis/DeviceFilterGUIDialog.cpp \
 	../filters/DeviceCommand.cpp \
@@ -510,6 +511,7 @@ HEADERS  += \
 	../devices/DevicePlan.h \
 	../devices/DeviceTestPlan.h \
 	../devices/DeviceTestRun.h \
+	../devices/DeviceTestReceiver.h \
 	../devices/DeviceTestWire.h \
 	../devices/ReportedOperation.h \
 	../devices/DeviceException.h \

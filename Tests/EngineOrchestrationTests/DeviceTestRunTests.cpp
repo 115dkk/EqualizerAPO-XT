@@ -220,7 +220,7 @@ TEST_CASE(EngineOrchestrationTests, testUnknownGuidDoesNotEndTheRound)
 		"an unknown endpoint is reported and the round still accepts the known endpoint");
 }
 
-TEST_CASE(EngineOrchestrationTests, testUnreadableItemStopsButMissingFieldsRemainMessages)
+TEST_CASE(EngineOrchestrationTests, testUnreadableItemIsReportedBetweenValidMessages)
 {
 	Fixture f;
 	ChannelItem empty;
@@ -230,12 +230,17 @@ TEST_CASE(EngineOrchestrationTests, testUnreadableItemStopsButMissingFieldsRemai
 	ChannelItem bad;
 	bad.kind = ChannelItem::Kind::Unreadable;
 	bad.detail = L"parser detail";
-	f.channels.rounds = {{empty, missing, bad, answer(L"{a}")}};
+	f.a.selected.installPostMix = true;
+	ChannelItem post = answer(L"{a}");
+	post.stage = DeviceTestStage::PostMix;
+	f.channels.rounds = {{empty, missing, answer(L"{a}"), bad, post}};
 	f.run({&f.a});
 	const Event* stopped = f.events.find(Kind::Stopped);
 	harness.expect(f.events.find(Kind::UnknownGuid) != nullptr, "empty object remains an unknown-GUID message");
-	harness.expect(stopped && stopped->reason == DeviceTestStop::ChannelBroken && stopped->detail == L"parser detail",
-		"syntax failure preserves ChannelBroken and the adapter's detail");
-	harness.expect(!f.events.find(Kind::Done), "unreadable input produces no verdict");
+	harness.expect(stopped == nullptr, "one unreadable message does not stop the round");
+	const Event* unreadable = f.events.find(Kind::Unreadable);
+	harness.expect(unreadable && unreadable->detail == L"parser detail", "the malformed message detail is reported");
+	const Event* done = f.events.find(Kind::Done);
+	harness.expect(done && done->verdict == Verdict::Passed, "valid messages before and after malformed input complete the round");
 }
 }

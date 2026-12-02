@@ -58,7 +58,7 @@ namespace winutil::pipes
 	// A blocking open may wait for an instance; audiodg must not. A
 	// server that never reads must not stall audiodg or impersonate its token
 	// (testTheNarrowGrantIsEnoughToSendAndNoMore, audit #467 TD-55).
-	inline UniqueHandle openDeviceTestClient(const std::wstring& fullPipeName, bool nonBlocking = false)
+	inline UniqueHandle openDeviceTestClient(const std::wstring& fullPipeName, bool nonBlocking)
 	{
 		const DWORD access = kDeviceTestClientAccess | (nonBlocking ? FILE_WRITE_ATTRIBUTES : 0);
 		constexpr DWORD flags = SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION;

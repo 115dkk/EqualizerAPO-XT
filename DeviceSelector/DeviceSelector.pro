@@ -149,6 +149,7 @@ HEADERS += \
 	../services/windows/AudioServiceNames.h \
 	../devices/DeviceChange.h \
 	../devices/DeviceTestRun.h \
+	../devices/DeviceTestReceiver.h \
 	../devices/DeviceEnumeration.h \
 	../platform/windows/TokenPrivilege.h \
 	../platform/windows/WellKnownSids.h \

@@ -44,6 +44,7 @@
     <ClCompile Include="DevicePlanTests.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="DeviceTestReceiverTests.cpp" />
     <ClCompile Include="DeviceTestRunTests.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>

@@ -149,17 +149,28 @@ void Run::execute()
 			}
 		}
 		const auto timeout = std::chrono::steady_clock::now() + std::chrono::seconds{3};
+		unsigned reportedFailures = 0;
 		try
 		{
 			while (!control.interrupted())
 			{
 				const ChannelItem item = channel->waitUntil(timeout);
+				const unsigned failures = channel->failedClients();
+				if (failures != reportedFailures)
+				{
+					Event event{Event::Kind::ClientFailures};
+					event.count = static_cast<int>(failures - reportedFailures);
+					listener.onEvent(event);
+					reportedFailures = failures;
+				}
 				if (item.kind == ChannelItem::Kind::Timeout)
 					break;
 				if (item.kind == ChannelItem::Kind::Unreadable)
 				{
-					stop(DeviceTestStop::ChannelBroken, Event::FailureSite::Parse, item.detail);
-					return;
+					Event event{Event::Kind::Unreadable};
+					event.detail = item.detail;
+					listener.onEvent(event);
+					continue;
 				}
 				const auto found = std::find_if(states.begin(), states.end(), [&](const State& state) { return state.guid == keyOf(item.guid); });
 				if (found == states.end())
