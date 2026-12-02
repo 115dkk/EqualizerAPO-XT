@@ -146,8 +146,14 @@ namespace eapo::asio
 		double** processBridge(Direction direction, bool silent) noexcept;
 		void applicationTime(AsioTimeInfo& result, const ASIOSamples& position, const ASIOTimeStamp& stamp) const noexcept;
 		void switchBuffers(long index, ASIOBool direct, ASIOTime* time) noexcept;
-		void runInput(long index) noexcept;
-		void commitOutput(long index) noexcept;
+		void runDirect(Direction direction, long index) noexcept;
+		bool silenceWhileStale(bool stale) const noexcept;
+		// Runs the processor on one block of one direction. fill(planes) puts the block
+		// into the processor's planes. Returns the planes when they carry processed
+		// audio, nullptr when the caller must use the original block: the direction is
+		// off, the processor is gone, the format is stale, there are no planes, or the
+		// outcome carries no audio. Real-time: no allocation, no lock, no logging.
+		template<class Fill> double** processBlock(Direction direction, bool stale, Fill&& fill) noexcept;
 		// Original audio from one buffer of a channel to the other when no processed block is used.
 		void copyOriginal(Direction direction, const SampleCodec& from, const void* source,
 			const SampleCodec& to, void* destination) noexcept;
