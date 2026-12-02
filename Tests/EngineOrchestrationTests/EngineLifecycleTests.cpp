@@ -15,7 +15,9 @@
 #include <atomic>
 #include <chrono>
 #include <cmath>
+#include <cwchar>
 #include <fstream>
+#include <limits>
 #include <memory>
 #include <string>
 #include <thread>
@@ -30,6 +32,8 @@
 #include "platform/windows/FileSharingRetry.h"
 #include "platform/windows/Win32Event.h"
 #include "platform/windows/Win32Resource.h"
+#include "runtime/ipc/SendRing.h"
+#include "runtime/ipc/SendRingWin32.h"
 #include "runtime/memory/AlignedMemory.h"
 #include "services/registry/RegistryPaths.h"
 #include "Tests/FakeRegistry.h"
@@ -669,6 +673,51 @@ TEST_CASE(EngineOrchestrationTests, testMissingRootConfigurationPublishesAnEmpty
 	const std::vector<float> after = processDcBlock(engine, 1.0f, 1.0f, 480);
 	harness.expectNear(after[(size_t)478 * 2], 1.0f, 1e-3f,
 		"a missing root configuration passes the signal through unprocessed");
+}
+
+TEST_CASE(EngineOrchestrationTests, testSendReceiverAttachFailureDoesNotFailConfigurationLoad)
+{
+	using namespace eapo::ipc::send;
+	const std::wstring receiverGuid = L"{22222222-2222-2222-2222-222222222222}";
+	const std::wstring sendPrefix = L"Local\\EAPOTest." + std::to_wstring(GetCurrentProcessId())
+		+ L".attach-failure.Send.";
+	const std::wstring configPath = writeConfig(harness, L"send-attach-failure.txt", "# empty\n");
+	FilterEngine engine;
+	EngineSetup setup = testEngineSetup(48000, 2, 2, 480, configPath);
+	setup.host = EngineHost::Apo;
+	setup.deviceGuid = receiverGuid;
+	setup.sendNamePrefix = sendPrefix;
+	setup.resampleReceived = true;
+	engine.initialize(setup);
+	processDcBlock(engine, 0.0f, 0.0f, 480);
+
+	SendRingWin32 ring(mappingName(sendPrefix, receiverGuid), eventName(sendPrefix, receiverGuid));
+	auto* header = static_cast<Header*>(ring.region());
+	harness.require(header != nullptr, "the receiver attach-failure ring is mapped");
+	LARGE_INTEGER frequency = {};
+	harness.require(QueryPerformanceFrequency(&frequency) != FALSE,
+		"the receiver attach-failure ring has a QPC frequency");
+	header->magic = static_cast<LONG>(magic);
+	header->version = static_cast<LONG>(layoutVersion);
+	header->generation = 1;
+	header->senderId = 1;
+	header->sampleRate = (std::numeric_limits<double>::denorm_min)();
+	header->channelCount = 1;
+	header->capacity = static_cast<LONG>(capacityFrames);
+	header->delayFrames = 960;
+	header->senderMaxFrameCount = 480;
+	header->mixMode = static_cast<LONG>(MixMode::Mix);
+	header->qpcFrequency = frequency.QuadPart;
+	std::wmemcpy(header->targetNames[0], L"L", 2);
+	header->state = static_cast<LONG>(State::Ready);
+
+	harness.expect(engine.loadConfig(configPath),
+		"a Send receiver attachment failure does not fail the configuration load");
+	const std::vector<float> after = processDcBlock(engine, 1.0f, 2.0f, 480);
+	harness.expectNear(after[(size_t)478 * 2], 1.0f, 1e-6f,
+		"a failed Send receiver attachment leaves the left input unchanged");
+	harness.expectNear(after[(size_t)478 * 2 + 1], 2.0f, 1e-6f,
+		"a failed Send receiver attachment leaves the right input unchanged");
 }
 
 // Audit #467 TD-27: exercise the production watcher mode while process() runs.
