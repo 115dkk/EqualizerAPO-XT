@@ -25,6 +25,7 @@
 #include <algorithm>
 #include <exception>
 #include <set>
+#include <system_error>
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 
@@ -256,10 +257,16 @@ bool FilterEngine::loadConfig(const wstring& customPath)
 				addFilters(move(newFilters));
 		}
 
-		if (customPath.empty())
-			loadConfigFile(configPath + L"\\config.txt");
-		else
-			loadConfigFile(customPath);
+		// A missing root still means an empty configuration. Any other open error
+		// leaves the running configuration unchanged (audit #566 TD-83).
+		const uint32_t rootOpenError = customPath.empty()
+			? loadConfigFile(configPath + L"\\config.txt") : loadConfigFile(customPath);
+		if (rootOpenError != ERROR_SUCCESS && rootOpenError != ERROR_FILE_NOT_FOUND
+			&& rootOpenError != ERROR_PATH_NOT_FOUND)
+		{
+			throw std::system_error(static_cast<int>(rootOpenError), std::system_category(),
+				"could not open the root configuration file");
+		}
 
 		for (auto it = factories.cbegin(); it != factories.cend(); it++)
 		{
@@ -329,11 +336,23 @@ bool FilterEngine::loadConfig(const wstring& customPath)
 	return false;
 }
 
-void FilterEngine::loadConfigFile(const wstring& path)
+uint32_t FilterEngine::loadConfigFile(const wstring& path)
 {
 	TraceF(L"Loading configuration from %s", path.c_str());
 
-	loadConfigStream(path, ConfigurationFileReader::readWithRetry(path, configChannel.shutdownHandle()));
+	ConfigurationFileReader::ReadResult result;
+	if (configReadRetryPolicy != nullptr)
+	{
+		result = ConfigurationFileReader::readWithRetryResult(path, configChannel.shutdownHandle(),
+			configReadDeadlineMilliseconds, *configReadRetryPolicy);
+	}
+	else
+	{
+		result = ConfigurationFileReader::readWithRetryResult(path, configChannel.shutdownHandle(),
+			configReadDeadlineMilliseconds);
+	}
+	loadConfigStream(path, move(result.stream));
+	return result.openError;
 }
 
 ConfigFileReference::Target FilterEngine::judgeIncludedFile(const wstring& configPath, const wstring& written)

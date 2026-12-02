@@ -42,6 +42,7 @@
 
 struct ConfigLoadTraceEntry;
 class ConfigLoadTraceSink;
+class FileSharingRetryPolicy;
 class IInputTap;
 class IRegistry;
 
@@ -106,6 +107,14 @@ public:
 	// configuration and returns false; no initialization exception is allowed to
 	// escape the configuration-loading boundary.
 	bool loadConfig(const std::wstring& customPath = L"");
+	// Keeps sharing-violation tests on a fake clock; production retains the
+	// reader's 10-second deadline and system wait policy (audit #566 TD-83).
+	void setConfigReadRetryPolicyForTesting(uint32_t deadlineMilliseconds,
+		const FileSharingRetryPolicy* retryPolicy)
+	{
+		configReadDeadlineMilliseconds = deadlineMilliseconds;
+		configReadRetryPolicy = retryPolicy;
+	}
 	// Takes the judged file: its handles are let go once the bytes are read,
 	// before the lines in it are parsed (issue #477).
 	void loadConfigFile(JudgedPath path);
@@ -215,7 +224,7 @@ public:
 	bool hasStatefulOrTailFilters() const;
 
 private:
-	void loadConfigFile(const std::wstring& path);
+	uint32_t loadConfigFile(const std::wstring& path);
 	void loadConfigStream(const std::wstring& path, std::stringstream inputStream);
 	struct FilterConfigurationDeleter
 	{
@@ -245,6 +254,8 @@ private:
 	std::wstring deviceGuid;
 	std::wstring deviceString;
 	std::wstring configPath;
+	uint32_t configReadDeadlineMilliseconds = 10000;
+	const FileSharingRetryPolicy* configReadRetryPolicy = nullptr;
 	// Set by initialize() from the setup; null until then (registryAccess()
 	// falls back to the live registry).
 	IRegistry* registryPort = nullptr;

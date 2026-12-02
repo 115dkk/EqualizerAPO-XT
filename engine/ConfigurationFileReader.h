@@ -24,6 +24,14 @@ class FileSharingRetryPolicy;
 class ConfigurationFileReader
 {
 public:
+	struct ReadResult
+	{
+		// Only opening sets openError; a later read failure keeps the existing
+		// failed-stream behavior for callers that do not distinguish root files.
+		std::stringstream stream;
+		DWORD openError = ERROR_SUCCESS;
+	};
+
 	static bool readBytes(const JudgedPath& path, std::string& bytes);
 	static std::stringstream read(const JudgedPath& path);
 	static ConfigFileReference::Target judgeWithRetry(const std::wstring& configPath, const std::wstring& written,
@@ -31,6 +39,10 @@ public:
 	static std::stringstream readWithRetry(
 		const std::wstring& path, HANDLE cancel = nullptr, DWORD deadlineMilliseconds = 10000);
 	static std::stringstream readWithRetry(const std::wstring& path, HANDLE cancel,
+		DWORD deadlineMilliseconds, const FileSharingRetryPolicy& retryPolicy);
+	static ReadResult readWithRetryResult(
+		const std::wstring& path, HANDLE cancel = nullptr, DWORD deadlineMilliseconds = 10000);
+	static ReadResult readWithRetryResult(const std::wstring& path, HANDLE cancel,
 		DWORD deadlineMilliseconds, const FileSharingRetryPolicy& retryPolicy);
 
 	static std::vector<std::wstring> decodeLines(std::istream& input)

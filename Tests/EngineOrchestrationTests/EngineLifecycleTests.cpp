@@ -27,7 +27,9 @@
 
 #include "engine/ConfigSwapChannel.h"
 #include "engine/ConfigWatcher.h"
+#include "platform/windows/FileSharingRetry.h"
 #include "platform/windows/Win32Event.h"
+#include "platform/windows/Win32Resource.h"
 #include "runtime/memory/AlignedMemory.h"
 #include "services/registry/RegistryPaths.h"
 #include "Tests/FakeRegistry.h"
@@ -36,6 +38,25 @@
 
 namespace
 {
+class ImmediateRetryPolicy final : public FileSharingRetryPolicy
+{
+public:
+	ULONGLONG now() const override
+	{
+		return elapsedMilliseconds;
+	}
+
+	bool wait(HANDLE, DWORD milliseconds) const override
+	{
+		++waitCount;
+		elapsedMilliseconds += milliseconds;
+		return false;
+	}
+
+	mutable ULONGLONG elapsedMilliseconds = 0;
+	mutable unsigned waitCount = 0;
+};
+
 template<typename Predicate>
 bool waitForCondition(Predicate&& predicate, std::chrono::milliseconds timeout)
 {
@@ -607,6 +628,47 @@ TEST_CASE(EngineOrchestrationTests, testFailedConfigLoadKeepsActiveConfiguration
 	std::vector<float> after = processDcBlock(engine, 1.0f, 1.0f, 480);
 	harness.expectNear(after[0], 0.5f, 1e-3f,
 		"failed reload replaced or damaged the active configuration");
+}
+
+TEST_CASE(EngineOrchestrationTests, testLockedRootConfigurationKeepsTheRunningConfiguration)
+{
+	const std::wstring good = writeConfig(harness, L"root-open-good.txt", "Preamp: -6.0206 dB\n");
+	const std::wstring locked = writeConfig(harness, L"root-open-locked.txt", "Preamp: -20 dB\n");
+	ImmediateRetryPolicy retryPolicy;
+	FilterEngine engine;
+	initializeEngine(engine, 48000, 2, 480, good);
+	processDcBlock(engine, 0.0f, 0.0f, 480);
+
+	winutil::UniqueHandle lock(CreateFileW(locked.c_str(), GENERIC_READ, 0, nullptr,
+		OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr));
+	harness.require(static_cast<bool>(lock), "the root configuration is held without sharing");
+	engine.setConfigReadRetryPolicyForTesting(100, &retryPolicy);
+
+	harness.expectFalse(engine.loadConfig(locked),
+		"a root configuration blocked by sharing reports that the load failed");
+	harness.expectEqual(retryPolicy.elapsedMilliseconds, ULONGLONG(100),
+		"the locked-root test reaches the injected retry deadline without sleeping");
+	const std::vector<float> after = processDcBlock(engine, 1.0f, 1.0f, 480);
+	harness.expectNear(after[(size_t)478 * 2], 0.5f, 1e-3f,
+		"a root configuration blocked by sharing leaves the running configuration active");
+}
+
+TEST_CASE(EngineOrchestrationTests, testMissingRootConfigurationPublishesAnEmptyConfiguration)
+{
+	const std::wstring good = writeConfig(harness, L"root-missing-good.txt", "Preamp: -6.0206 dB\n");
+	const std::wstring missing = testDirectory() + L"\\root-does-not-exist.txt";
+	DeleteFileW(missing.c_str());
+	ImmediateRetryPolicy retryPolicy;
+	FilterEngine engine;
+	initializeEngine(engine, 48000, 2, 480, good);
+	processDcBlock(engine, 0.0f, 0.0f, 480);
+	engine.setConfigReadRetryPolicyForTesting(100, &retryPolicy);
+
+	harness.expect(engine.loadConfig(missing),
+		"a missing root configuration still loads as an empty configuration");
+	const std::vector<float> after = processDcBlock(engine, 1.0f, 1.0f, 480);
+	harness.expectNear(after[(size_t)478 * 2], 1.0f, 1e-3f,
+		"a missing root configuration passes the signal through unprocessed");
 }
 
 // Audit #467 TD-27: exercise the production watcher mode while process() runs.
