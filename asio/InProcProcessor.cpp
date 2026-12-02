@@ -44,6 +44,7 @@ namespace eapo::asio
 
 				lane.engine = std::make_unique<FilterEngine>();
 				lane.engine->initialize(streamEngineSetup(format, direction, options.configPath));
+				lane.latency.store(lane.engine->getStartingLatency(), std::memory_order_relaxed);
 			}
 			catch (const std::exception& e)
 			{
@@ -78,13 +79,13 @@ namespace eapo::asio
 		if (lane.engine == nullptr)
 			return Outcome::Off;
 		lane.engine->process(lane.planes.data(), lane.planes.data(), lane.frames);
+		lane.latency.store(lane.engine->getRealLatency(), std::memory_order_relaxed);
 		return Outcome::Processed;
 	}
 
 	uint32_t InProcProcessor::engineLatencyFrames(Direction direction) const noexcept
 	{
-		const Lane& lane = lanes_[slotOf(direction)];
-		return lane.engine != nullptr ? lane.engine->getRealLatency() : 0;
+		return lanes_[slotOf(direction)].latency.load(std::memory_order_relaxed);
 	}
 
 	void InProcProcessor::close() noexcept
@@ -95,6 +96,7 @@ namespace eapo::asio
 			lane.planes.clear();
 			lane.storage.clear();
 			lane.frames = 0;
+			lane.latency.store(0, std::memory_order_relaxed);
 		}
 	}
 }

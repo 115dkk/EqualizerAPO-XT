@@ -12,6 +12,8 @@
 
 #pragma once
 
+#include <atomic>
+#include <cstdint>
 #include <memory>
 #include <vector>
 
@@ -43,6 +45,10 @@ namespace eapo::asio
 			std::vector<double> storage;
 			std::vector<double*> planes;
 			unsigned frames = 0;
+			// The configuration delay engineLatencyFrames reports: the
+			// starting figure from open, then the engine's after each block,
+			// written on the processing thread and read from any thread.
+			std::atomic<uint32_t> latency{0};
 		};
 
 		Lane lanes_[directionCount];

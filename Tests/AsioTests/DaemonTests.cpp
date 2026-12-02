@@ -466,10 +466,13 @@ namespace
 	}
 
 	// Audit #566 question 8: the engine host publishes the fixed delay of the
-	// configuration each lane ran, and the daemon adapter reads it back from
+	// configuration each lane runs, and the daemon adapter reads it back from
 	// the ring. "Delay: 37 samples" delays by exactly 37 samples
-	// (docs/LatencyPolicy.md, "Delay the user chooses").
-	TEST_CASE(DaemonTests, testDaemonReportsTheConfigurationDelayAfterTheFirstBlock)
+	// (docs/LatencyPolicy.md, "Delay the user chooses"). The figure is there
+	// from open on: a DAW reads the latencies after createBuffers, before any
+	// block, and a figure that only appeared with the first block would make
+	// every such stream announce a change right after it started.
+	TEST_CASE(DaemonTests, testDaemonReportsTheConfigurationDelayFromOpen)
 	{
 		test::TestDirectory directory(L"DaemonTests");
 		const std::wstring configPath = writeConfig(directory, "Delay: 37 samples\n");
@@ -484,13 +487,15 @@ namespace
 		DaemonProcessor processor(std::make_unique<ThreadHostLink>());
 		const OpenReport report = processor.open(format, options);
 		harness.require(report.status == OpenReport::Status::Ok, "the daemon adapter opens over the thread host");
+		harness.expectEqual(processor.engineLatencyFrames(Direction::Output), 37u,
+			"the output lane reports the configuration's 37-sample delay before its first block");
 		double** planes = processor.planes(Direction::Output);
 		harness.require(planes != nullptr, "the output lane has planes");
 		for (uint32_t c = 0; c < format.channels[static_cast<unsigned>(Direction::Output)]; c++)
 			std::memset(planes[c], 0, sizeof(double) * format.frames);
 		harness.expect(processor.process(Direction::Output) == Outcome::Processed, "the first block comes back processed");
 		harness.expectEqual(processor.engineLatencyFrames(Direction::Output), 37u,
-			"the output lane reports the configuration's 37-sample delay");
+			"the output lane still reports the 37-sample delay after its first block");
 		harness.expectEqual(processor.engineLatencyFrames(Direction::Input), 0u, "a lane the stream does not process reports none");
 		processor.close();
 		directory.removeAll();
