@@ -76,7 +76,7 @@ keeps building the rest of the filter graph, with no exception crossing the
 graph-construction path. The caller branches on "did it load". After a `false`
 it can ask `VSTPluginInstance::initializationFailure()` which of two kinds it
 was, `InitializationFailure::Refused` or `StructuredException` (only the VST2
-implementation reports the second); `VSTPluginFilter::createFirstInstance` uses
+implementation reports the second); `VSTPluginFilter::initializeInstance` uses
 that to choose the log line, and both kinds end in the same pass-through.
 
 ### Configuration parsing reports malformed lines and continues
