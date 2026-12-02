@@ -70,6 +70,8 @@ unsigned componentInitializeCount = 0;
 bool componentStateUnavailable = false;
 bool upmixerMode = false;
 bool declaredUpmixerMode = false;
+bool panelOrderMode = false;
+testvst3::PanelCalls panelCalls;
 bool rejectSetupMode = false;
 bool rejectActiveMode = false;
 bool rejectProcessingMode = false;
@@ -600,6 +602,8 @@ public:
 			RaiseException(EXCEPTION_ACCESS_VIOLATION, 0, 0, nullptr);
 		if (refuseStateMode)
 			return kResultFalse;
+		if (panelOrderMode)
+			panelCalls.sequence = panelCalls.sequence * 10 + 2;
 		const bool restored = readState(stream, state);
 		if (restored)
 			stateRestored = true;
@@ -660,10 +664,18 @@ public:
 		if (rejectSetupMode)
 			return kResultFalse;
 		setup = newSetup;
+		if (panelOrderMode)
+		{
+			panelCalls.sampleRate = newSetup.sampleRate;
+			panelCalls.blockFrames = newSetup.maxSamplesPerBlock;
+			panelCalls.sequence = panelCalls.sequence * 10 + 1;
+		}
 		return kResultOk;
 	}
 	tresult PLUGIN_API setProcessing(TBool state) override
 	{
+		if (state && panelOrderMode)
+			panelCalls.sequence = panelCalls.sequence * 10 + 3;
 		if (state && rejectProcessingMode)
 			return kResultFalse;
 		if (state != 0 && idleFlushInProgress.load())
@@ -1609,6 +1621,8 @@ extern "C" __declspec(dllexport) bool InitDll()
 	busInfoMismatchMode = wcsstr(moduleName, testvst3::mode::busInfoMismatch) != nullptr;
 	upmixerMode = wcsstr(moduleName, testvst3::mode::upmixer) != nullptr || busInfoMismatchMode;
 	declaredUpmixerMode = wcsstr(moduleName, testvst3::mode::declaredUpmixer) != nullptr;
+	panelOrderMode = wcsstr(moduleName, testvst3::mode::panelOrder) != nullptr;
+	panelCalls = {};
 	rejectSetupMode = wcsstr(moduleName, testvst3::mode::rejectSetup) != nullptr;
 	rejectActiveMode = wcsstr(moduleName, testvst3::mode::rejectActive) != nullptr;
 	rejectProcessingMode = wcsstr(moduleName, testvst3::mode::rejectProcessing) != nullptr;
@@ -1677,6 +1691,12 @@ extern "C" __declspec(dllexport) bool ExitDll()
 // In-process test hook: the host test asserts that a multichannel device is
 // served by exactly one full-width component instance rather than several
 // stereo copies.
+extern "C" __declspec(dllexport) void GetPanelCalls(testvst3::PanelCalls* calls)
+{
+	if (calls != nullptr)
+		*calls = panelCalls;
+}
+
 extern "C" __declspec(dllexport) void GetUiThreadCounters(testvst3::UiThreadCounters* counters)
 {
 	std::lock_guard<std::mutex> lock(uiThreadMutex);

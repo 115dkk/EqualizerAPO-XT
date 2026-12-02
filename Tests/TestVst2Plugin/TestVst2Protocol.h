@@ -10,6 +10,16 @@
 
 namespace testvst2
 {
+// audit #566 TD-32: the fixture records calls, not the host's intended order.
+struct PanelCalls
+{
+	unsigned sequence = 0;
+	double sampleRate = 0.0;
+	int blockFrames = 0;
+};
+using ReadPanelCalls = void (*)(PanelCalls*);
+constexpr char panelCallsExport[] = "GetPanelCalls";
+
 // Chunk blob layout: magic + version + the two float parameters, all
 // little-endian. The host stores this base64-encoded, so its exact bytes must
 // be stable for the round-trip assertion.
