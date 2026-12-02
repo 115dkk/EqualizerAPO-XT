@@ -160,5 +160,9 @@ time.
 - Title the pull request in Conventional Commits form (`fix:`, `feat:`,
   `docs:` and so on). The title becomes the squashed commit's title, and the
   prefix decides how the version goes up.
-- Write C++ sources in ASCII with CRLF line endings.
+- Write C++ sources in ASCII. Leave the line endings to git: the repository
+  stores sources with LF, and a checkout gets the line endings your own git
+  settings ask for (`core.autocrlf`). `.gitattributes` marks the sources as
+  text, so a file you saved with CRLF is still stored with LF when you commit
+  it.
 - A single compiler warning or cppcheck finding fails CI.
