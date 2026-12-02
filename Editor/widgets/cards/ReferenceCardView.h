@@ -229,6 +229,7 @@ private:
 	void updateSharedProperties();
 	void leaveEditMode();
 	void updatePhonePage();
+	void dressPhoneAction(QAbstractButton* button);
 	QWidget* restingPage() const;
 
 	ReferenceCardState currentState;
@@ -243,4 +244,5 @@ private:
 	ElidedLabel* phoneName = nullptr;
 	QLabel* phoneBadge = nullptr;
 	QLabel* phoneDetail = nullptr;
+	QWidget* phoneActions = nullptr;
 };

@@ -139,6 +139,12 @@ private:
 	QToolButton* editButton = nullptr;
 	QToolButton* overflowButton = nullptr;
 	QWidget* phoneTextBox = nullptr;
+	// How far a phone header gave up room for its title (layoutPhoneHeaderText):
+	// 0 nothing, 2 letter spacing, 3 also the badge, 4 also the chevron's width.
+	int phoneCompactStage = 0;
+	QFont titleFullFont;
+	int badgeFullWidth = 0;
+	int chevronFullWidth = 0;
 	// The phone shell's card header: chevron, power, badge, title and one
 	// overflow button; number, +, bin and code mark leave the header.
 	bool phoneHeader = false;

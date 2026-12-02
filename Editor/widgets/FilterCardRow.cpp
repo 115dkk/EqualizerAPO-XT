@@ -475,6 +475,12 @@ void FilterCardRow::buildHeaderIdentity(QHBoxLayout* headerLayout)
 		// would let a title run past a narrow box unelided.
 		titleLabel->setMinimumWidth(0);
 		summaryLabel->setMinimumWidth(0);
+		titleLabel->setIndent(0);
+		summaryLabel->setIndent(0);
+		// The label elides against its contents rectangle; a right margin
+		// keeps a text that only just fits by its advance from being drawn
+		// past the label's edge, where it would be cut without an ellipsis.
+		summaryLabel->setContentsMargins(0, 0, 8, 0);
 		titleLabel->setParent(box);
 		summaryLabel->setParent(box);
 		titleLabel->show();
@@ -1581,34 +1587,81 @@ void FilterCardRow::layoutPhoneHeaderText()
 {
 	if (phoneTextBox == nullptr)
 		return;
-	// An open card shows its values in the body, so the title takes the
-	// whole width between the badge and the overflow button. A closed card
-	// gives the title its natural width, at most 60 %, and the summary the
-	// rest; a summary elided to fewer than eight characters is left out and
-	// the title takes the width again (a short summary shown whole stays).
+	// A card's name is shown whole. Where the header is short of room the
+	// row gives up, in this order: the summary, the title's letter spacing,
+	// the kind badge, the width of the chevron's slot (the whole header
+	// folds the card anyway); only then does the title elide. A closed card
+	// shows its summary when the title fits in 60 % of the room and the
+	// summary keeps at least eight characters.
+	const QString title = titleLabel->fullText().isEmpty() ? titleLabel->text() : titleLabel->fullText();
+	const int spacing = headerWidget->layout() != nullptr ? qMax(0, headerWidget->layout()->spacing()) : 8;
+	const int narrowChevron = 16 + 2 * 8;
+	if (phoneCompactStage < 2)
+		titleFullFont = titleLabel->font();
+	if (phoneCompactStage < 3)
+		badgeFullWidth = typeBadge->isVisible() ? typeBadge->width() : 0;
+	if (phoneCompactStage < 4)
+		chevronFullWidth = expandButton->width();
 	const int width = phoneTextBox->width();
 	const int height = phoneTextBox->height();
+	// The room the title would have with every part of the header shown:
+	// the box is wider by what the stages already gave up.
+	const int room = width - (phoneCompactStage >= 3 && badgeFullWidth > 0 ? badgeFullWidth + spacing : 0)
+		- (phoneCompactStage >= 4 ? qMax(0, chevronFullWidth - narrowChevron) : 0);
+	const QMargins titleMargins = titleLabel->contentsMargins();
+	// A few pixels of slack: a label can draw a little wider than its
+	// font's advance (an indent, a skin's padding).
+	const int slack = titleMargins.left() + titleMargins.right() + 6;
+	QFont tight = titleFullFont;
+	tight.setLetterSpacing(QFont::AbsoluteSpacing, 0);
+	const int natural = QFontMetrics(titleFullFont).horizontalAdvance(title) + slack;
+	const int naturalTight = QFontMetrics(tight).horizontalAdvance(title) + slack;
+
 	const int gap = 8;
-	const QString summary = summaryLabel->fullText();
-	bool showSummary = !expanded && !summary.isEmpty();
-	int titleWidth = width;
-	if (showSummary)
+	// A skin may reword the summary with QLabel::setText (flat's "Set bass to
+	// 3"), which the label's elision does not see; it is taken as the text to
+	// elide, keeping the skin's tooltip.
+	if (!summaryLabel->text().isEmpty() && summaryLabel->text() != summaryLabel->fullText())
 	{
-		const QMargins titleMargins = titleLabel->contentsMargins();
-		const int natural = titleLabel->fontMetrics().horizontalAdvance(titleLabel->fullText().isEmpty()
-			? titleLabel->text() : titleLabel->fullText()) + titleMargins.left() + titleMargins.right() + 2;
-		titleWidth = qMin(natural, width * 6 / 10);
+		const QString toolTip = summaryLabel->toolTip();
+		summaryLabel->setFullText(summaryLabel->text());
+		summaryLabel->setToolTip(toolTip);
+	}
+	const QString summary = summaryLabel->fullText();
+	bool showSummary = false;
+	if (!expanded && !summary.isEmpty() && natural <= room * 6 / 10)
+	{
 		const QMargins summaryMargins = summaryLabel->contentsMargins();
-		const int summaryText = width - titleWidth - gap - summaryMargins.left() - summaryMargins.right();
+		const int summaryText = room - natural - gap - summaryMargins.left() - summaryMargins.right() - 6;
 		const QString shown = summaryLabel->fontMetrics().elidedText(summary, Qt::ElideRight, qMax(0, summaryText));
 		const int visible = int(shown.size()) - (shown == summary ? 0 : 1);
-		if (summaryText <= 0 || (shown != summary && visible < 8))
-		{
-			showSummary = false;
-			titleWidth = width;
-		}
+		showSummary = summaryText > 0 && (shown == summary || visible >= 8);
 	}
-	titleLabel->setGeometry(0, 0, titleWidth, height);
+	int stage = 0;
+	if (!showSummary && natural > room)
+	{
+		if (naturalTight <= room)
+			stage = 2;
+		else if (naturalTight <= room + (badgeFullWidth > 0 ? badgeFullWidth + spacing : 0))
+			stage = 3;
+		else
+			stage = 4;
+	}
+	if (stage != phoneCompactStage)
+	{
+		phoneCompactStage = stage;
+		titleLabel->setStyleSheet(stage >= 2 ? QStringLiteral("QLabel { letter-spacing: 0px; }") : QString());
+		typeBadge->setVisible(stage < 3);
+		expandButton->setStyleSheet(stage >= 4
+			? QStringLiteral("QToolButton { min-width: 16px; max-width: 16px; margin: 6px 8px; padding: 0px; }")
+			: QString());
+		// Hiding the badge or narrowing the chevron resizes the box, which
+		// runs this again with the room it then has.
+	}
+	const int titleWidth = showSummary ? natural : width;
+	titleLabel->setGeometry(0, 0, qMin(titleWidth, width), height);
+	// The summary's label stops short of the box by the same slack, so a
+	// text that only just fits by its advance is elided rather than cut.
 	summaryLabel->setGeometry(titleWidth + gap, 0, qMax(0, width - titleWidth - gap), height);
 	summaryLabel->setVisible(showSummary);
 }

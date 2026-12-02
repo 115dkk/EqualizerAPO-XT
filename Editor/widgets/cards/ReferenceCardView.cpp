@@ -124,10 +124,20 @@ void ReferenceCardView::setPhoneWidth(bool phoneWidth)
 	actionsHost->setObjectName(QStringLiteral("RefPhoneActions"));
 	actionsHost->setStyleSheet(QStringLiteral("#RefPhoneActions { background: transparent; }"));
 	auto* actions = new FlowLayout(actionsHost, 0, 8, 8);
-	phoneBadge = new QLabel(actionsHost);
+	// Every item of the line is one touch target tall, so a line of them
+	// stands level: the badge keeps its own height, centred in a slot of
+	// that height, and each action is exactly that tall.
+	auto* badgeSlot = new QWidget(actionsHost);
+	badgeSlot->setObjectName(QStringLiteral("RefPhoneBadgeSlot"));
+	badgeSlot->setStyleSheet(QStringLiteral("#RefPhoneBadgeSlot { background: transparent; }"));
+	badgeSlot->setFixedHeight(PhoneLayout::FieldHeight);
+	auto* badgeLayout = new QVBoxLayout(badgeSlot);
+	badgeLayout->setContentsMargins(0, 0, 0, 0);
+	phoneBadge = new QLabel(badgeSlot);
 	phoneBadge->setObjectName(QStringLiteral("RefPhoneBadge"));
 	phoneBadge->setAlignment(Qt::AlignCenter);
-	actions->addWidget(phoneBadge);
+	badgeLayout->addWidget(phoneBadge, 0, Qt::AlignVCenter);
+	actions->addWidget(badgeSlot);
 	// Display order, as the hosts registered them.
 	const ActionRole order[] = { ActionRole::Browse, ActionRole::OpenTarget, ActionRole::Import,
 		ActionRole::EditPath, ActionRole::Preset, ActionRole::OpenPanel, ActionRole::Options };
@@ -140,11 +150,16 @@ void ReferenceCardView::setPhoneWidth(bool phoneWidth)
 		// A label is never cut on a phone: the line wraps instead.
 		button->setMinimumWidth(0);
 		button->setMaximumWidth(QWIDGETSIZE_MAX);
-		button->setMinimumHeight(PhoneLayout::TouchTarget - 4);
 		button->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+		dressPhoneAction(button);
 		actions->addWidget(button);
 	}
 	column->addWidget(actionsHost);
+	// A flow's height depends on its width, which the stacked page above it
+	// does not ask; the host holds the height its lines need, so the card
+	// grows to contain a wrapped line.
+	actionsHost->installEventFilter(this);
+	phoneActions = actionsHost;
 
 	phoneDetail = new QLabel(phonePage);
 	phoneDetail->setObjectName(QStringLiteral("RefPhoneDetail"));
@@ -169,10 +184,29 @@ void ReferenceCardView::setPhoneWidth(bool phoneWidth)
 	updatePhonePage();
 }
 
+void ReferenceCardView::dressPhoneAction(QAbstractButton* button)
+{
+	// The button's own sheet outranks the skin's sizes. A skin may set that
+	// sheet again on every state (flat's Locate pill), so the rule is put
+	// back after each one; a sheet of bare declarations becomes a rule first
+	// so the two can stand together.
+	static const QString marker = QStringLiteral("/* phone action */");
+	QString sheet = button->styleSheet();
+	if (sheet.contains(marker))
+		return;
+	if (!sheet.isEmpty() && !sheet.contains(QLatin1Char('{')))
+		sheet = QStringLiteral("* { %1 } ").arg(sheet);
+	button->setStyleSheet(sheet + marker + QStringLiteral(" %1 { min-height: %2px; max-height: %2px; min-width: %2px; }")
+		.arg(QString::fromLatin1(button->metaObject()->className())).arg(PhoneLayout::FieldHeight));
+	button->setFixedHeight(PhoneLayout::FieldHeight);
+}
+
 void ReferenceCardView::updatePhonePage()
 {
 	if (phonePage == nullptr)
 		return;
+	for (QAbstractButton* button : std::as_const(actionRegistry))
+		dressPhoneAction(button);
 	QString name = currentState.name;
 	if (name.isEmpty())
 		name = QFileInfo(currentState.editText).fileName();
@@ -184,7 +218,7 @@ void ReferenceCardView::updatePhonePage()
 		? Qt::PointingHandCursor : Qt::ArrowCursor);
 
 	const SkinTokens& tokens = SkinManager::instance()->tokens();
-	phoneBadge->setVisible(currentState.missing);
+	phoneBadge->parentWidget()->setVisible(currentState.missing);
 	phoneBadge->setText(tr("Missing"));
 	phoneBadge->setStyleSheet(QStringLiteral(
 		"#RefPhoneBadge { color: %1; background: transparent; border: 1px solid %1; border-radius: %2px;"
@@ -323,6 +357,13 @@ void ReferenceCardView::editCommitted()
 
 bool ReferenceCardView::eventFilter(QObject* watched, QEvent* event)
 {
+	if (watched == phoneActions && phoneActions->layout() != nullptr
+		&& (event->type() == QEvent::Resize || event->type() == QEvent::LayoutRequest))
+	{
+		const int needed = phoneActions->layout()->heightForWidth(phoneActions->width());
+		if (needed > 0 && phoneActions->minimumHeight() != needed)
+			phoneActions->setMinimumHeight(needed);
+	}
 	if (watched == pathEdit && event->type() == QEvent::KeyPress)
 	{
 		QKeyEvent* keyEvent = static_cast<QKeyEvent*>(event);

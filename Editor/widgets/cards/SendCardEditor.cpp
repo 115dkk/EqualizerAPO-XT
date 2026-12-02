@@ -13,6 +13,8 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QGridLayout>
+#include <QHBoxLayout>
+#include <QMouseEvent>
 #include <QLabel>
 #include <QLineEdit>
 #include <QStyle>
@@ -36,6 +38,32 @@ QLabel* makeCaption(const QString& text, QWidget* parent)
 	caption->setObjectName(QStringLiteral("SendFieldCaption"));
 	return caption;
 }
+
+// A check box's sentence that wraps: QCheckBox draws its text on one line,
+// which a phone's card is too narrow for. A tap on the sentence toggles the
+// box, as a tap on a check box's own text does.
+class CheckSentence : public QLabel
+{
+public:
+	CheckSentence(const QString& text, QCheckBox* box, QWidget* parent)
+		: QLabel(text, parent), box(box)
+	{
+		setObjectName(QStringLiteral("SendCompensateText"));
+		setWordWrap(true);
+		setStyleSheet(QStringLiteral("#SendCompensateText { background: transparent; }"));
+	}
+
+protected:
+	void mouseReleaseEvent(QMouseEvent* event) override
+	{
+		QLabel::mouseReleaseEvent(event);
+		if (box != nullptr && box->isEnabled())
+			box->toggle();
+	}
+
+private:
+	QCheckBox* box;
+};
 
 void appendOnce(std::vector<std::wstring>& list, const std::wstring& name)
 {
@@ -105,8 +133,24 @@ SendCardEditor::SendCardEditor(FilterTable* filterTable, const QString& paramete
 	fields->addWidget(compensateCheck, 1, 2);
 	// A phone gives each field the width under its caption: the mode under
 	// the endpoint, the switch under the latency.
+	QWidget* compensateRow = compensateCheck;
+	if (PhoneReflow::cards())
+	{
+		// The box keeps its indicator; its sentence wraps beside it.
+		const QString sentence = compensateCheck->text();
+		compensateCheck->setText(QString());
+		compensateCheck->setAccessibleName(sentence);
+		compensateRow = new QWidget(this);
+		compensateRow->setObjectName(QStringLiteral("SendCompensateRow"));
+		compensateRow->setStyleSheet(QStringLiteral("#SendCompensateRow { background: transparent; }"));
+		auto* rowLayout = new QHBoxLayout(compensateRow);
+		rowLayout->setContentsMargins(0, 0, 0, 0);
+		rowLayout->setSpacing(4);
+		rowLayout->addWidget(compensateCheck, 0, Qt::AlignVCenter);
+		rowLayout->addWidget(new CheckSentence(sentence, compensateCheck, compensateRow), 1);
+	}
 	PhoneReflow::regrid(fields, { { toCaption, 0, 0 }, { targetCombo, 0, 1 }, { modeCombo, 1, 1 },
-		{ latencyCaption, 2, 0 }, { latencyEdit, 2, 1 }, { compensateCheck, 3, 1 } });
+		{ latencyCaption, 2, 0 }, { latencyEdit, 2, 1 }, { compensateRow, 3, 0, 1, 2 } });
 	if (PhoneReflow::cards())
 		fields->setColumnStretch(1, 1);
 	layout->addLayout(fields);

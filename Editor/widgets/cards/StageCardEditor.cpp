@@ -115,7 +115,9 @@ StageCardEditor::StageCardEditor(const QString& parameters, QWidget* parent)
 	else
 		grid->addLayout(recordingLane, 1, 1);
 
-	grid->setColumnStretch(1, 1);
+	// On a phone everything stands in the first column, which takes the
+	// card's width so a chain that fits stays on one line.
+	grid->setColumnStretch(phone ? 0 : 1, 1);
 }
 
 void StageCardEditor::store(QString& command, QString& parameters)
