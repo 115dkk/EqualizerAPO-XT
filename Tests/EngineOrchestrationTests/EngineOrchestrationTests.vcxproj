@@ -99,6 +99,7 @@
     <ClCompile Include="RegistryConformanceTests.cpp" />
     <ClCompile Include="RegistryTransactionTests.cpp" />
     <ClCompile Include="RuntimeUtilityTests.cpp" />
+    <ClCompile Include="TextFileTests.cpp" />
     <ClCompile Include="RealtimeFanOutTests.cpp" />
     <ClCompile Include="RealLatencyTests.cpp" />
     <ClCompile Include="SendRingTests.cpp" />

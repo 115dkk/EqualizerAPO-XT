@@ -298,6 +298,9 @@
     <ClInclude Include="text\WideString.h">
       <Filter>text</Filter>
     </ClInclude>
+    <ClInclude Include="text\TextFile.h">
+      <Filter>text</Filter>
+    </ClInclude>
     <ClInclude Include="platform\windows\TextEncoding.h">
       <Filter>platform</Filter>
     </ClInclude>
@@ -667,6 +670,9 @@
       <Filter>services</Filter>
     </ClCompile>
     <ClCompile Include="text\WideString.cpp">
+      <Filter>text</Filter>
+    </ClCompile>
+    <ClCompile Include="text\TextFile.cpp">
       <Filter>text</Filter>
     </ClCompile>
     <ClCompile Include="platform\windows\TextEncoding.cpp">

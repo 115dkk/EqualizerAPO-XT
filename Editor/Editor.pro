@@ -39,6 +39,7 @@ SOURCES += main.cpp\
 	gallery/GalleryInterfaceMenuTest.cpp \
 	../services/logging/Logging.cpp \
 	../text/WideString.cpp \
+	../text/TextFile.cpp \
 	../platform/windows/TextEncoding.cpp \
 	../platform/windows/Win32Error.cpp \
 	../parser/NumericText.cpp \
@@ -425,6 +426,7 @@ HEADERS  += \
 	../services/logging/Logging.h \
 	../services/logging/TaggedLogger.h \
 	../text/WideString.h \
+	../text/TextFile.h \
 	../platform/windows/TextEncoding.h \
 	../services/install/ComSelfRegistration.h \
 	../platform/windows/ProcessCommandLine.h \

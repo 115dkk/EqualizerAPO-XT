@@ -86,6 +86,9 @@
     <ClCompile Include="RuntimeUtilityTests.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="TextFileTests.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="SendRingTests.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>

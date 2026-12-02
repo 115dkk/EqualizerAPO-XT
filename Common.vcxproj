@@ -284,6 +284,7 @@
     <ClInclude Include="runtime\lifetime\ScopeExit.h" />
     <ClInclude Include="audio\io\SndfileRAII.h" />
     <ClInclude Include="text\WideString.h" />
+    <ClInclude Include="text\TextFile.h" />
     <ClInclude Include="platform\windows\TextEncoding.h" />
     <ClInclude Include="services\install\ComSelfRegistration.h" />
     <ClInclude Include="platform\windows\ProcessCommandLine.h" />
@@ -430,6 +431,7 @@
     <ClCompile Include="diagnostics\performance\PerfProfile.cpp" />
     <ClCompile Include="services\registry\WindowsRegistry.cpp" />
     <ClCompile Include="text\WideString.cpp" />
+    <ClCompile Include="text\TextFile.cpp" />
     <ClCompile Include="platform\windows\TextEncoding.cpp" />
     <ClCompile Include="platform\windows\Win32Error.cpp" />
     <ClCompile Include="parser\NumericText.cpp" />
