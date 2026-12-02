@@ -33,6 +33,7 @@
 #include "asio/DaemonProcessor.h"
 #include "asio/EngineHostCore.h"
 #include "asio/HostControlServer.h"
+#include "asio/HostLaunch.h"
 #include "asio/HostProtocol.h"
 #include "asio/InProcProcessor.h"
 #include "asio/SampleCodec.h"
@@ -822,6 +823,49 @@ namespace
 				return false;
 			Sleep(10);
 		} while (true);
+	}
+
+	TEST_CASE(DaemonTests, testHostCommandLineAcceptsOnlyWholeLingerValuesInRangeAndReportsRejectedArguments)
+	{
+		FILE* logFile = nullptr;
+		harness.require(tmpfile_s(&logFile) == 0 && logFile != nullptr, "host command-line log opens");
+		Logging::useStream(logFile, false, true, false);
+		const auto parse = [](std::initializer_list<std::wstring> arguments) {
+			std::vector<std::wstring> storage(arguments);
+			std::vector<wchar_t*> argv;
+			for (std::wstring& argument : storage)
+				argv.push_back(argument.data());
+			return eapo::asio::HostLaunch::parseCommandLine(static_cast<int>(argv.size()), argv.data());
+		};
+
+		harness.expectEqual(parse({L"host", L"--linger", L"1500"}).lingerMs, 1500u,
+			"a whole linger value in range is accepted");
+		harness.expectEqual(parse({L"host", L"--linger", L"600000"}).lingerMs, 600000u,
+			"the maximum linger value is accepted");
+		harness.expectEqual(parse({L"host", L"--linger", L"abc"}).lingerMs, 60000u,
+			"letters fall back to the default linger value");
+		harness.expectEqual(parse({L"host", L"--linger", L"-1"}).lingerMs, 60000u,
+			"a negative value falls back to the default linger value");
+		harness.expectEqual(parse({L"host", L"--linger", L"12x"}).lingerMs, 60000u,
+			"trailing characters fall back to the default linger value");
+		harness.expectEqual(parse({L"host", L"--linger", L"600001"}).lingerMs, 60000u,
+			"a value above the host's range falls back to the default linger value");
+		harness.expectEqual(parse({L"host", L"--unknown"}).lingerMs, 60000u,
+			"an unknown argument is otherwise ignored");
+
+		std::fflush(logFile);
+		std::rewind(logFile);
+		std::wstring log;
+		wchar_t text[1024] = {};
+		while (std::fgetws(text, 1024, logFile) != nullptr)
+			log.append(text);
+		Logging::useStream(stdout, true, true, false);
+		std::fclose(logFile);
+		harness.expect(log.find(L"--linger abc") != std::wstring::npos, "the malformed text value is reported");
+		harness.expect(log.find(L"--linger -1") != std::wstring::npos, "the negative value is reported");
+		harness.expect(log.find(L"--linger 12x") != std::wstring::npos, "the trailing characters are reported");
+		harness.expect(log.find(L"--linger 600001") != std::wstring::npos, "the out-of-range value is reported");
+		harness.expect(log.find(L"--unknown") != std::wstring::npos, "the unknown argument is reported");
 	}
 
 	TEST_CASE(DaemonTests, testHostControlServerWithWin32Client)

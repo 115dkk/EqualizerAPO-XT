@@ -6,8 +6,6 @@
 
 #include "asio/HostLaunch.h"
 
-#include <cwchar>
-
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
@@ -18,10 +16,31 @@
 
 #include "asio/HostProtocol.h"
 #include "platform/windows/Win32Resource.h"
+#include "services/logging/Logging.h"
 #include "services/shell/UnelevatedLaunch.h"
 
 namespace eapo::asio::HostLaunch
 {
+	namespace
+	{
+		bool parseLinger(const wchar_t* text, uint32_t& value) noexcept
+		{
+			if (text == nullptr || *text == L'\0')
+				return false;
+			uint32_t parsed = 0;
+			for (const wchar_t* character = text; *character != L'\0'; character++)
+			{
+				if (*character < L'0' || *character > L'9')
+					return false;
+				const uint32_t digit = static_cast<uint32_t>(*character - L'0');
+				if (parsed > (maxLingerMs - digit) / 10)
+					return false;
+				parsed = parsed * 10 + digit;
+			}
+			value = parsed;
+			return true;
+		}
+	}
 	Arguments parseCommandLine(int argc, wchar_t* const* argv)
 	{
 		Arguments arguments;
@@ -31,9 +50,19 @@ namespace eapo::asio::HostLaunch
 			if (key == endpointFlag && i + 1 < argc)
 				arguments.endpoint = argv[++i];
 			else if (key == lingerFlag && i + 1 < argc)
-				arguments.lingerMs = static_cast<uint32_t>(std::wcstoul(argv[++i], nullptr, 10));
+			{
+				const wchar_t* value = argv[++i];
+				uint32_t lingerMs = 0;
+				if (parseLinger(value, lingerMs))
+					arguments.lingerMs = lingerMs;
+				else
+					LogFStatic(L"ASIO host: ignoring command-line argument %s %s; using %u ms", lingerFlag, value,
+						defaultLingerMs);
+			}
 			else if (key == residentFlag)
 				arguments.resident = true;
+			else
+				LogFStatic(L"ASIO host: ignoring unknown command-line argument %s", key.c_str());
 		}
 		if (arguments.endpoint.empty())
 			arguments.endpoint = HostNames::defaultEndpoint();
