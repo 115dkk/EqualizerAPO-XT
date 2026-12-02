@@ -101,15 +101,8 @@ on:
 permissions:
   contents: read
 
-env:
-  # Scream release pin (the self-signed recipe is verified against 4.0).
-  SCREAM_VERSION: "4.0"
-  SCREAM_URL: "https://github.com/duncanthrax/scream/releases/download/4.0/Scream4.0.zip"
-  # The zip is signed again with a runner-local test certificate and loaded as
-  # a kernel driver, so it is pinned by hash like the capture gate's VB-CABLE
-  # and the XTC fixture (audit #348 TD-76). Measured 2026-09-24 from the URL
-  # above.
-  SCREAM_SHA256: "FA33E25F9A46C61E4E0CD83362C51C3D2A45C6FE4091AAD7507E240E40F1A520"
+# The Scream driver's address and hash are in .github/simd-variants.psd1
+# (Shared.Scream); Install-ScreamDriver.ps1 reads them there.
 
 jobs:
   live-repro:
@@ -162,7 +155,7 @@ jobs:
       - name: Install Scream virtual audio driver (10)
         shell: pwsh
         run: |
-          & .\.github\scripts\Install-ScreamDriver.ps1 -Url $env:SCREAM_URL -Sha256 $env:SCREAM_SHA256 `
+          & .\.github\scripts\Install-ScreamDriver.ps1 `
             -WorkDir (Join-Path $env:RUNNER_TEMP "scream") `
             -MmDevicesRoot $env:MMDEVICES_ROOT -FriendlyNameValue $env:DEVICE_FRIENDLY_VALUE `
             -LogPath (Join-Path $env:SNAP_DIR "10-scream-install.log")

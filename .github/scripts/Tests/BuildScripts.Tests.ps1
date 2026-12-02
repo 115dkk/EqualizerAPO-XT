@@ -301,6 +301,18 @@ Describe "extracted build script decisions" {
             Should -Be @("plugin-load")
         $plan.VbCableSha256 | Should -Match "^[0-9A-F]{64}$"
         $plan.VbCableUrl | Should -Match "^https://download\.vb-audio\.com/"
+        # TECH_DEBT_AUDIT TD-108: the virtual drivers are pinned once, in the
+        # manifest. Every script and workflow that installs one used to carry
+        # its own copy of the address and the hash.
+        $pins = (Import-PowerShellDataFile -Path (Join-Path $PSScriptRoot "..\..\simd-variants.psd1")).Shared
+        $plan.VbCableUrl | Should -Be $pins.VbCable.Url
+        $plan.VbCableSha256 | Should -Be $pins.VbCable.Sha256
+        $pins.Scream.Sha256 | Should -Match "^[0-9A-F]{64}$"
+        $elsewhere = @(Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot "..\..") -Recurse -File -Include *.ps1, *.psm1, *.yml |
+            Where-Object { $_.FullName -notmatch '[\\/]Tests[\\/]' } |
+            Select-String -SimpleMatch -Pattern $pins.VbCable.Sha256, $pins.Scream.Sha256, $pins.VbCable.Url, $pins.Scream.Url |
+            ForEach-Object { $_.Path } | Sort-Object -Unique)
+        $elsewhere | Should -BeNullOrEmpty -Because "a second copy of a driver pin lets two checks run on different drivers"
         $plan.RenderConnection | Should -Be "CABLE Input"
         # Send: the receiving instance plays the sender's tone at unity.
         $plan.SendRound.ExpectGainDb | Should -Be 0

@@ -187,6 +187,22 @@
     )
 
     Shared = @{
+        # The virtual audio drivers the live-audio checks install on a runner,
+        # each pinned by the SHA-256 of its download. They are kernel drivers
+        # (Scream is signed again with a runner-local test certificate), and
+        # the pins used to be written into every script and workflow that
+        # installs one, so raising one copy left two checks on different
+        # drivers (TECH_DEBT_AUDIT TD-108). Scream's hash was measured
+        # 2026-09-24 from its address.
+        VbCable = @{
+            Url    = "https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack43.zip"
+            Sha256 = "66FD0A4D9F4896FF41632B7E3D53892C085C4561F53E8AE8D0F0BC10EEDD1CDD"
+        }
+        Scream = @{
+            Url    = "https://github.com/duncanthrax/scream/releases/download/4.0/Scream4.0.zip"
+            Sha256 = "FA33E25F9A46C61E4E0CD83362C51C3D2A45C6FE4091AAD7507E240E40F1A520"
+        }
+
         # Qt plugin folders windeployqt deploys next to the Qt apps. Spelled
         # once here: Package-Artifacts.ps1 asserts the staged artifact carries
         # no DLL folder outside this list (so a new windeployqt folder fails
