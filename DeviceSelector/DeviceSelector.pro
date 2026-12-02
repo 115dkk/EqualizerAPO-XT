@@ -29,6 +29,7 @@ SOURCES += \
 	../Editor/skins/rack/RackTitleBarChrome.cpp \
 	../Editor/skins/studio/StudioTitleBarChrome.cpp \
 	../Editor/widgets/DialogChrome.cpp \
+	../Editor/phone/PhoneLayout.cpp \
 	../Editor/widgets/TitleBar.cpp \
 	../Editor/widgets/TitleBarSkin.cpp \
 	main.cpp \
@@ -74,6 +75,7 @@ HEADERS += \
 	../Editor/skins/studio/StudioTitleBarChrome.h \
 	../Editor/helpers/WindowFrameHitTest.h \
 	../Editor/widgets/DialogChrome.h \
+	../Editor/phone/PhoneLayout.h \
 	../Editor/widgets/TitleBar.h \
 	../Editor/widgets/ButtonName.h \
 	../Editor/widgets/TitleBarSkin.h \
