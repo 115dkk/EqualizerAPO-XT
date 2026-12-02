@@ -33,9 +33,17 @@
 
 #include "FilterTable.h"
 #include "devices/AbstractAPOInfo.h"
+#ifdef _WIN32
+#include "devices/DeviceAPOInfo.h"
+#endif
 #include "Editor/AnalysisThread.h"
 #include "Editor/widgets/EqGraphView.h"
 #include "services/registry/IRegistry.h"
+#ifdef _WIN32
+// RegistryError and the Windows registry spelling reach MainWindow.cpp and
+// its parts through this header, as they did before it became portable.
+#include "services/registry/WindowsRegistry.h"
+#endif
 #include "services/settings/EditorSettings.h"
 
 namespace Ui {

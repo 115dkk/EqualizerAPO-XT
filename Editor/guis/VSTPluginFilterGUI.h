@@ -24,6 +24,12 @@
 #include "Editor/IFilterGUI.h"
 #include "Editor/widgets/cards/VstCardBackend.h"
 #include "Editor/widgets/cards/VSTRowDocument.h"
+#ifdef _WIN32
+// Windows sources still expect the session and the plug-in library to
+// arrive with this header, as they did before it became portable.
+#include "Editor/widgets/cards/VSTPluginSession.h"
+#include "vst/VSTPluginLibrary.h"
+#endif
 
 
 class QCheckBox;

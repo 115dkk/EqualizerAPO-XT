@@ -20,6 +20,9 @@
 #pragma once
 
 #include "devices/AbstractAPOInfo.h"
+#ifdef _WIN32
+#include "devices/DeviceAPOInfo.h"
+#endif
 #include <memory>
 #include "Editor/IFilterGUIFactory.h"
 
