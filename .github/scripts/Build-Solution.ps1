@@ -30,8 +30,9 @@ if (-not $PSBoundParameters.ContainsKey("ArchFlag")) { $ArchFlag = $variant.MsBu
 # rot; their own gates execute them.
 Import-Module (Join-Path $PSScriptRoot "BuildModel.psm1") -Force
 $projects = @(Get-EapoProjectGraph -Tag solution | ForEach-Object Path)
-# Both runner images ship VS 2026. The ARM64 image (windows-11-arm, which moved
-# to windows-11-vs2026-arm64 in September 2026) keeps the v143 ARM64 compilers
+# Both runner images ship VS 2026. The ARM64 image (label
+# windows-11-vs2026-arm; the windows-11-arm label moved onto it in
+# September 2026) keeps the v143 ARM64 compilers
 # but carries ATL for ARM64 only for the default v145 toolset, so a v143 build
 # of EqualizerAPO.dll stopped linking there (LNK1104 atls.lib).
 $platformToolset = "v145"

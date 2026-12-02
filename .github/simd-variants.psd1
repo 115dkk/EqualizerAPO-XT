@@ -182,7 +182,7 @@
             Muparserx = 'muparserx-msvc-release-ARM64.zip'
             Sndfile   = 'libsndfile-arm64.zip'
             UsesVcpkg = $false
-            RunnerCanExecute = $true                            # windows-11-arm runs NEON natively
+            RunnerCanExecute = $true                            # the arm64 runner runs NEON natively
         }
     )
 
