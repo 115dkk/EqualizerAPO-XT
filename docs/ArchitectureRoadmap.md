@@ -202,6 +202,13 @@ S4 가 없앤 것은 조용한 실패입니다. 스킨을 하나 추가하려면
   이것을 파괴하므로 하면 안 됩니다.
 - **`filters/*Command.{h,cpp}` 공용 코덱.** Qt 를 모르는 `parse`/`serialize` 쌍을 엔진 팩토리와 구형 GUI 와
   카드 편집기가 함께 씁니다. 아홉 번 성공한 패턴이고, S1 의 Preamp 는 이 패턴을 안 따른 예외였을 뿐입니다.
+
+  새 코덱은 `parse(command, parameters, out, error)` 한 가지 모양으로 만드십시오(감사 #566 TD-48). '내 줄이 아님'은
+  팩토리가 `parse` 를 부르기 전에 키워드로 판정합니다. 그래서 새 코덱의 `parse` 가 돌려주는 `false` 는 언제나
+  깨진 줄이라는 뜻입니다. 지금 있는 코덱은 `parse` 의 모양이 여럿이고 `false` 가 '내 줄이 아님'과 깨진 줄을 함께
+  뜻하지만, 위에 적은 대로 고치지 않습니다. 그 때문에 `filters/MultiConvolutionFilterFactory.cpp` 와
+  `filters/BiQuadFilterFactory.cpp` 는 `parse` 가 실패한 뒤 키워드를 다시 검사하고,
+  `filters/VSTPluginFilterFactory.cpp` 는 '내 줄이 아님'을 `return {};` 로 돌려줍니다. 셋 다 알려진 예외입니다.
 - **`FilterConfiguration` 의 매크로 디인터리브.** 1/2/6/8 채널 분기 매크로는 흔한 레이아웃에서 채널 수를
   컴파일 시간 상수로 만들려고 있습니다. 주석에 측정값이 있고 ARM64 에서 Highway 인터리브 저장이 스칼라보다
   느려서 뺐다는 기록까지 있습니다. 일반 루프로 바꾸면 쓰기 경로에서 측정된 2.8~5.1배를 도로 내놓습니다.
