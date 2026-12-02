@@ -66,6 +66,25 @@ if [[ -z "${EAPO_VST_AUDIO_SOURCE:-}" ]]; then
     mkdir -p "$source_dir"
     tar -xzf "$archive" -C "$source_dir" --strip-components=1
 fi
+# The pinned source names its own toolchain (rust-toolchain.toml). Unless told
+# to stay offline, give that toolchain the Android target and put the crates
+# of the two lock files into Cargo's cache. The builds below never touch the
+# network, so what they compile is what the lock files name.
+if [[ "${EAPO_VST_AUDIO_OFFLINE:-0}" != 1 ]]; then
+    (
+        cd -- "$source_dir"
+        if command -v rustup > /dev/null; then
+            channel=$(sed -n 's/^channel *= *"\(.*\)" *$/\1/p' rust-toolchain.toml 2>/dev/null | head -1)
+            if [[ -n "$channel" ]]; then
+                rustup toolchain install "$channel" --profile minimal --target "$target" --no-self-update
+            else
+                rustup target add "$target"
+            fi
+        fi
+        cargo fetch --locked --target "$target"
+        cargo fetch --locked --target "$target" --manifest-path bindings/ffi/Cargo.toml
+    )
+fi
 export CC_aarch64_linux_android="$tool_bin/${target}${api}-clang"
 export CXX_aarch64_linux_android="$tool_bin/${target}${api}-clang++"
 export AR_aarch64_linux_android="$tool_bin/llvm-ar"

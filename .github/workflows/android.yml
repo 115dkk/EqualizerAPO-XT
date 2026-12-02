@@ -62,17 +62,28 @@ jobs:
 
       # The prefix carries a stamp of the pins, the script, the NDK revision,
       # the API level and the ABI; build-deps.sh rebuilds unless it matches.
+      # vst-audio installs into the same prefix under a stamp of its own.
       - name: Restore the dependency prefix
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: deps/android/${{ env.ANDROID_ABI }}
-          key: android-deps-${{ env.ANDROID_ABI }}-ndk${{ env.ANDROID_NDK_VERSION }}-api${{ env.ANDROID_PLATFORM_LEVEL }}-${{ hashFiles('android/deps.lock', 'android/scripts/build-deps.sh') }}
+          key: android-deps-${{ env.ANDROID_ABI }}-ndk${{ env.ANDROID_NDK_VERSION }}-api${{ env.ANDROID_PLATFORM_LEVEL }}-${{ hashFiles('android/deps.lock', 'android/scripts/build-deps.sh', 'android/vst-audio.lock', 'android/scripts/build-vst-audio.sh') }}
 
       - name: Build the dependencies
         shell: bash
         run: |
           set -euo pipefail
           android/scripts/build-deps.sh "$ANDROID_ABI"
+
+      # The out-of-process VST host (115dkk/vst-audio, Rust) at the commit
+      # android/vst-audio.lock pins. The script installs the toolchain that
+      # source names, fetches the crates its lock files name, then builds
+      # offline; it does nothing when the prefix already holds this pin.
+      - name: Build vst-audio
+        shell: bash
+        run: |
+          set -euo pipefail
+          android/scripts/build-vst-audio.sh "$ANDROID_ABI"
 
       - name: Build the engine and its suites
         shell: bash
@@ -83,6 +94,7 @@ jobs:
             -DANDROID_ABI="$ANDROID_ABI" \
             -DANDROID_PLATFORM="android-$ANDROID_PLATFORM_LEVEL" \
             -DANDROID_STL=c++_shared \
+            -DEAPO_ANDROID_VST_ISOLATED=ON \
             -DCMAKE_BUILD_TYPE=Release
           cmake --build build-android-engine
 
@@ -112,6 +124,10 @@ jobs:
               build-android-engine/HybridConvTests \
               build-android-engine/EngineOrchestrationTests \
               build-android-engine/AudioRegressionTests \
+              build-android-engine/QuantumAdapterTests \
+              build-android-engine/IsolatedVstTests \
+              "deps/android/$ANDROID_ABI/lib/libvst_audio_ffi.so" \
+              "deps/android/$ANDROID_ABI/libexec/vst-audio-worker" \
               build-android-session/libeapoxt_session.so \
               build-android-session/session_core_tests; do
             if [[ ! -f "$file" ]]; then
@@ -140,6 +156,10 @@ jobs:
             build-android-engine/HybridConvTests
             build-android-engine/EngineOrchestrationTests
             build-android-engine/AudioRegressionTests
+            build-android-engine/QuantumAdapterTests
+            build-android-engine/IsolatedVstTests
+            deps/android/${{ env.ANDROID_ABI }}/lib/libvst_audio_ffi.so
+            deps/android/${{ env.ANDROID_ABI }}/libexec/vst-audio-worker
             build-android-session/libeapoxt_session.so
             build-android-session/session_core_tests
 
