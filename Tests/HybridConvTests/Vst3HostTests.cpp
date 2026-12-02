@@ -30,6 +30,7 @@
 
 #include "vst/VSTPluginLibrary.h"
 #include "vst/VSTPluginInstance.h"
+#include "vst/PanelOpening.h"
 #include "filters/VSTPluginFilter.h"
 #include "filters/VSTPluginFilterFactory.h"
 // After VSTPluginLibrary.h: the VST3 SDK defines a VST_VERSION macro that
@@ -2448,4 +2449,61 @@ TEST_CASE(Vst3HostTests, testRestoringParametersWithoutAControllerReachesTheProc
 	harness.expectTrue(chunk == encodeState(restored),
 		"the processor applies the queued value instead of the component state's default gain");
 #endif
+}
+
+TEST_CASE(Vst3HostTests, testPanelPreparesVst3BeforeRestoringAndResuming)
+{
+	auto library = loadScenarioLibrary(L"PanelOrderBundle.vst3", testvst3::mode::panelOrder);
+	auto instance = VSTPluginInstance::create(library, VSTPluginInstance::ProcessLevel::User);
+	harness.require(instance->initialize(), "VST3 panel order fixture initializes");
+	const auto readCalls = reinterpret_cast<testvst3::ReadPanelCalls>(
+		GetProcAddress(GetModuleHandleW(testvst3::mode::panelOrder), testvst3::panelCallsExport));
+	harness.require(readCalls != nullptr, "VST3 panel call observations are available");
+	VSTPluginInstance::ProcessingLease lease;
+	const auto result = vst::openPanel(*instance, {}, {
+		[&] { instance->writeToEffect(encodeState({testvst3::stateMagic, 0.25}), {}); },
+		[&] {
+			testvst3::PanelCalls calls;
+			readCalls(&calls);
+			harness.expectEqual(calls.sequence, 12u, "VST3 panel: preparation and state precede the editor step");
+			harness.expectFalse(instance->canProcessNow(), "VST3 panel: processing waits for the editor step");
+			return true;
+		}}, lease);
+	testvst3::PanelCalls calls;
+	readCalls(&calls);
+	harness.expectEqual(calls.sequence, 123u, "VST3 panel: preparation and restoration precede processing");
+	harness.expectEqual(calls.sampleRate, 48000.0, "VST3 panel: fallback rate reaches the plug-in");
+	harness.expectEqual(calls.blockFrames, 8192, "VST3 panel: fallback block bound reaches the plug-in");
+	harness.expectTrue(result.ending == vst::PanelOpenResult::Ending::Opened && result.prepared && result.processing,
+		"VST3 panel: the opened result includes preparation and processing");
+	std::vector<float> input(8192, 0.5f), left(8192, -1.0f), right(8192, -1.0f);
+	float* inputs[] = {input.data(), input.data()};
+	float* outputs[] = {left.data(), right.data()};
+	harness.expectTrue(instance->processBlock(inputs, outputs, 8192), "VST3 no-feed panel: all 8192 frames process");
+	bool correct = true;
+	for (size_t i = 0; i < left.size(); ++i)
+		correct = correct && left[i] == 0.125f && right[i] == 0.125f;
+	harness.expectTrue(correct, "VST3 no-feed panel: restored gain reaches both channels for the full block");
+	lease.reset();
+	harness.expectFalse(instance->canProcessNow(), "VST3 panel: releasing the lease stops processing");
+}
+
+TEST_CASE(Vst3HostTests, testPanelStillOpensWhenThePluginRefusesPreparation)
+{
+	auto library = loadScenarioLibrary(L"PanelRejectSetupBundle.vst3", testvst3::mode::rejectSetup);
+	auto instance = VSTPluginInstance::create(library, VSTPluginInstance::ProcessLevel::User);
+	harness.require(instance->initialize(), "refused setup panel fixture initializes");
+	VSTPluginInstance::ProcessingLease lease;
+	bool restored = false;
+	bool editorCalled = false;
+	const auto result = vst::openPanel(*instance, {}, {
+		[&] { restored = true; }, [&] { editorCalled = true; return true; }}, lease);
+	harness.expectTrue(result.ending == vst::PanelOpenResult::Ending::Opened, "prepare refusal: the panel still opens");
+	harness.expectFalse(result.prepared, "prepare refusal: audio feeding is not permitted");
+	harness.expectTrue(restored && editorCalled, "prepare refusal: restore and editor steps both ran");
+	float input[1] = {0.5f}, output[1] = {-1.0f};
+	float* inputs[] = {input, input};
+	float* outputs[] = {output, output};
+	harness.expectFalse(instance->processBlock(inputs, outputs, 1), "prepare refusal: no unprepared block reaches the plug-in");
+	harness.expectEqual(output[0], -1.0f, "prepare refusal: output remains untouched");
 }

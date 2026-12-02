@@ -130,6 +130,8 @@ enum class StatePersona
 	zipClockAutomateOnRead
 };
 
+testvst2::PanelCalls panelCalls;
+
 struct PluginState
 {
 	vst_host_callback_t host = nullptr;
@@ -145,6 +147,7 @@ struct PluginState
 	bool editorOpen = false;
 	bool dispatcherActive = false;
 	bool editorFailed = false;
+	bool panelOrder = false;
 	bool faultState = false;
 	bool faultEditor = false;
 	bool faultProcess = false;
@@ -405,10 +408,25 @@ intptr_t VST_FUNCTION_INTERFACE dispatcher(vst_effect_t* effect, int32_t opcode,
 
 	switch (opcode)
 	{
-	case VST_EFFECT_OPCODE_INITIALIZE: // effOpen
 	case VST_EFFECT_OPCODE_SET_SAMPLE_RATE:
+		if (state != nullptr && state->panelOrder)
+		{
+			panelCalls.sampleRate = opt;
+			panelCalls.sequence = panelCalls.sequence * 10 + 1;
+		}
+		return 0;
 	case VST_EFFECT_OPCODE_SET_BLOCK_SIZE:
+		if (state != nullptr && state->panelOrder)
+		{
+			panelCalls.blockFrames = static_cast<int>(value);
+			panelCalls.sequence = panelCalls.sequence * 10 + 2;
+		}
+		return 0;
 	case VST_EFFECT_OPCODE_SUSPEND: // mainsChanged (resume/suspend)
+		if (state != nullptr && state->panelOrder && value != 0)
+			panelCalls.sequence = panelCalls.sequence * 10 + 4;
+		return 0;
+	case VST_EFFECT_OPCODE_INITIALIZE: // effOpen
 	case VST_EFFECT_OPCODE_PROCESS_BEGIN:
 	case VST_EFFECT_OPCODE_PROCESS_END:
 		return 0;
@@ -526,6 +544,8 @@ intptr_t VST_FUNCTION_INTERFACE dispatcher(vst_effect_t* effect, int32_t opcode,
 		std::memcpy(&blob, blobData, sizeof(ChunkBlob));
 		if (blob.magic != kChunkMagic)
 			return 0;
+		if (state->panelOrder)
+			panelCalls.sequence = panelCalls.sequence * 10 + 3;
 		state->params[kParamGain] = blob.gain;
 		state->params[kParamBypass] = blob.bypass;
 		if (state->stateLatency)
@@ -682,6 +702,9 @@ vst_effect_t* createEffect(vst_host_callback_t callback)
 	wchar_t faultMode[32] = {};
 	if (GetEnvironmentVariableW(L"EAPO_TEST_VST_METADATA", faultMode, 32) > 0)
 	{
+		state->panelOrder = wcscmp(faultMode, L"panel-order") == 0;
+		if (state->panelOrder)
+			panelCalls = {};
 		state->faultState = wcscmp(faultMode, L"state") == 0;
 		state->faultEditor = wcscmp(faultMode, L"editor") == 0;
 		state->faultProcess = wcscmp(faultMode, L"process") == 0;
@@ -826,6 +849,12 @@ private:
 	std::atomic<Steinberg::uint32> refCount{1};
 };
 } // namespace
+
+extern "C" __declspec(dllexport) void GetPanelCalls(testvst2::PanelCalls* calls)
+{
+	if (calls != nullptr)
+		*calls = panelCalls;
+}
 
 extern "C" __declspec(dllexport) void EapoTestVst2MoveGain(float gain, int automate)
 {

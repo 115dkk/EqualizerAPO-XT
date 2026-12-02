@@ -14,6 +14,17 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+- **VST: a plug-in's panel is opened in one order, and the plug-in is told its
+  sample rate even when no audio can be fed to the panel.** On a PC with no
+  playback device, or with `EAPO_DISABLE_PANEL_FEED` set, a VST2 plug-in whose
+  panel was opened was started without a sample rate or a block size. It is
+  now prepared at 48000 Hz in that case. A panel opened in its own dialog now
+  prepares the plug-in before it restores the saved state, as a panel embedded
+  in a card already did. Checked with the two test plug-ins and, on CI, with
+  the panels of two real plug-ins; not checked with other third-party plug-ins
+  or on a PC without a playback device.
+  ([#570](https://github.com/115dkk/EqualizerAPO-XT/pull/570))
+
 ## v2.90.1 — 2026-12-02
 
 - **ASIO entry of an endpoint: a device that carries 24-bit samples in a

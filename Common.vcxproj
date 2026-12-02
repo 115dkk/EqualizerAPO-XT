@@ -297,6 +297,7 @@
     <ClInclude Include="parser\NumericText.h" />
     <ClInclude Include="vst\PluginUiThread.h" />
     <ClInclude Include="vst\PluginCallGuard.h" />
+    <ClInclude Include="vst\PanelOpening.h" />
     <ClInclude Include="vst\VSTPluginInstance.h" />
     <ClInclude Include="vst\VST3BusLayout.h" />
     <ClInclude Include="vst\VST3Lifecycle.h" />
@@ -447,6 +448,7 @@
     <ClCompile Include="vst\VST3Lifecycle.cpp" />
     <ClCompile Include="vst\VST3SpeakerMapping.cpp" />
     <ClCompile Include="vst\PluginUiThread.cpp" />
+    <ClCompile Include="vst\PanelOpening.cpp" />
     <ClCompile Include="vst\VSTPluginInstance.cpp" />
     <ClCompile Include="vst\VST2Instance.cpp" />
     <ClCompile Include="vst\VST3Instance.cpp" />

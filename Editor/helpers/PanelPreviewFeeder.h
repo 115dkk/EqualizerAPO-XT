@@ -26,12 +26,10 @@ public:
 	PanelPreviewFeeder();
 	~PanelPreviewFeeder() override;
 
-	// Call before startEditing(): capturing prepares the instance for the
-	// mix format, and VST3 setupProcessing is only legal while the processor
-	// is still deactivated. The first pump() can only fire once the event
-	// loop runs again, by which time the caller's editor session holds the
-	// Processing state.
-	void start(VSTPluginInstance* effect);
+	// Opening capture precedes the editor; attach starts the timer afterwards.
+	bool open();
+	float sampleRate() const;
+	bool attach(VSTPluginInstance* effect);
 	void stop();
 
 private slots:
