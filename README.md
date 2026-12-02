@@ -212,6 +212,8 @@ By default, project files look for dependencies under the repo-local `deps/` dir
 - `deps/tclap`
 - `deps/highway`
 - `deps/vst3sdk`
+- `deps/asiosdk/ASIOSDK`
+- `deps/velopack_libc`
 
 The same environment variables can override those defaults:
 
@@ -221,6 +223,8 @@ The same environment variables can override those defaults:
 - `TCLAP_ROOT`
 - `HIGHWAY_INCLUDE`
 - `VST3_SDK`
+- `ASIO_SDK`
+- `VELOPACK_INCLUDE`, `VELOPACK_LIB`
 
 The SIMD variant set is defined once in `.github/simd-variants.psd1`. That manifest drives the CI matrix, the pinned dependency downloads, the installer channel names, and the release notes. CI currently builds these variants:
 

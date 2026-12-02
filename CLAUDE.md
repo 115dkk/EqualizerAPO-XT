@@ -25,7 +25,7 @@ EqualizerAPO-XT는 Windows용 시스템 전체 이퀄라이저인 Equalizer APO 
 
 ## 저장소 구조
 
-- `EqualizerAPO.sln`: Visual Studio 솔루션입니다. `Common`, `EqualizerAPO`, `SubwooferRoutingCore`, `SubwooferRoutingVst3`, `Benchmark`, `VoicemeeterClient`, `Installer`, `EqualizerAPOAsio`, `EqualizerAPOHost`, `TestVst2Plugin`, `TestVst3Plugin`, `FakeAsioDriver`, `HybridConvTests`, `EditorLogicTests`, `EngineOrchestrationTests`, `AudioRegressionTests`, `AsioTests`, `VstPreviewProbe`, `AsioProbe`, `ApoHostProbe`, `CaptureProbe` 프로젝트를 묶습니다. Qt 앱(Editor, DeviceSelector)은 솔루션에 없고 `.pro`로만 빌드합니다.
+- `EqualizerAPO.sln`: Visual Studio 솔루션입니다. `Common`, `EqualizerAPO`, `SubwooferRoutingCore`, `SubwooferRoutingVst3`, `Benchmark`, `VoicemeeterClient`, `Installer`, `EqualizerAPOAsio`, `EqualizerAPOHost`, `TestVst2Plugin`, `TestVst3Plugin`, `FakeAsioDriver`, `TestChildApo`, `HybridConvTests`, `EditorLogicTests`, `EngineOrchestrationTests`, `AudioRegressionTests`, `AsioTests`, `VstPreviewProbe`, `AsioProbe`, `ApoHostProbe`, `CaptureProbe` 프로젝트를 묶습니다. Qt 앱(Editor, DeviceSelector)은 솔루션에 없고 `.pro`로만 빌드합니다.
 - `Common.vcxproj`: 필터 엔진, 필터 구현, 파서 확장, 헬퍼 코드를 포함하는 정적 라이브러리입니다.
 - `EqualizerAPO/`: Windows Audio Processing Object DLL 프로젝트입니다. ATL 기반이므로 `atls.lib`가 필요합니다.
 - `Editor/`: Qt 기반 설정 편집기입니다. `.pro`, `.ui`, 리소스, 번역 파일, 필터별 GUI가 있습니다.
@@ -34,13 +34,13 @@ EqualizerAPO-XT는 Windows용 시스템 전체 이퀄라이저인 Equalizer APO 
 - `VoicemeeterClient/`: Voicemeeter 연동용 보조 프로그램입니다.
 - `EqualizerAPOAsio/`, `EqualizerAPOHost/`: DAW가 불러오는 ASIO 래퍼 드라이버 DLL과, 래퍼가 필요할 때 띄우는 엔진 호스트입니다. 둘이 공유하는 소스는 `asio/`에 있습니다.
 - `Installer/`: Win32 전용 자동 감지 설치기(`EqualizerAPO-XT-Setup.exe`)입니다.
-- `Tests/`: 테스트 스위트(`EditorLogicTests`, `HybridConvTests`, `EngineOrchestrationTests`, `AudioRegressionTests`, `AsioTests`), 스위트가 불러 쓰는 픽스처(`TestVst2Plugin`, `TestVst3Plugin`, `FakeAsioDriver`, `AsioSupport`), CI가 돌리는 프로브(`VstPreviewProbe`, `AsioProbe`, `ApoHostProbe`, `CaptureProbe`)가 있습니다.
+- `Tests/`: 테스트 스위트(`EditorLogicTests`, `HybridConvTests`, `EngineOrchestrationTests`, `AudioRegressionTests`, `AsioTests`), 스위트가 불러 쓰는 픽스처(`TestVst2Plugin`, `TestVst3Plugin`, `FakeAsioDriver`, `TestChildApo`, `AsioSupport`), CI가 돌리는 프로브(`VstPreviewProbe`, `AsioProbe`, `ApoHostProbe`, `CaptureProbe`)가 있습니다. `TestChildApo`는 고정 게인(-6 dB)만 거는 실제 APO DLL이고, EngineOrchestrationTests와 CI의 캡처 검사가 EqualizerAPO의 자식 효과로 불러 씁니다.
 - `filters/`: 실제 오디오 필터 구현과 각 필터의 factory가 있습니다. 새 필터는 구현 파일, 헤더, factory, 필요하면 GUI를 함께 봅니다.
 - `parser/`: muparserx에 붙는 논리 연산자, 문자열 함수, 정규식 함수, 레지스트리 함수입니다.
 - `audio/`, `dsp/`, `platform/`, `runtime/`, `services/`, `text/`, `vst/`: 오디오 지식, 자원 수명, Windows 어댑터, 서비스, VST 호스트 같은 공용 모듈을 책임별로 나눕니다. 범용 `helpers/` 폴더는 사용하지 않습니다.
 - `engine/`: FilterEngine, 설정 파일 읽기와 적재, 설정 교체 같은 엔진 핵심입니다.
 - `devices/`: 장치 목록과 APO 설치·제거(DeviceAPOInfo, ASIO·Voicemeeter 항목, 적용 계획)입니다.
-- `asio/`: ASIO 래퍼와 엔진 호스트가 함께 쓰는 소스입니다. 소스 목록은 `asio/*Sources.props`가 한 번만 적습니다.
+- `asio/`: ASIO 래퍼와 엔진 호스트가 함께 쓰는 소스입니다. 래퍼, 호스트, `AsioTests`, `AsioProbe`가 함께 컴파일하는 소스의 목록은 `asio/*Sources.props`에 있습니다. 그 목록의 `.cpp`를 직접 다시 적는 프로젝트는 둘입니다. `Tests/FakeAsioDriver/FakeAsioDriver.vcxproj`는 `SampleCodec.cpp`와 `RateConverter.cpp`를, qmake 프로젝트인 `DeviceSelector.pro`는 `HostLaunch.cpp`를 적습니다.
 - `diagnostics/`: 성능 측정 같은 진단 코드입니다.
 - `libHybridConv-0.1.1/`: convolution 처리에 쓰는 libHybridConv 코드와 Equalizer APO 연결 코드입니다.
 - `Setup/`: 설치 시 함께 들어가는 기본 설정 파일입니다.
@@ -55,7 +55,7 @@ EqualizerAPO-XT는 Windows용 시스템 전체 이퀄라이저인 Equalizer APO 
 
 ### 도구와 표준
 
-C++ 프로젝트는 Visual Studio 2022/2026 계열 도구와 Windows SDK 10.0을 기준으로 합니다. 현재 로컬 프로젝트는 VS 2026 `v145`에서 빌드하며, VS 2022만 있는 환경에서는 `/p:PlatformToolset=v143`으로 덮어쓰면 됩니다. CI도 같은 방식으로 처리합니다.
+C++ 프로젝트는 Visual Studio 2022/2026 계열 도구와 Windows SDK 10.0을 기준으로 합니다. 프로젝트의 기본 toolset은 VS 2026의 `v145`입니다(`Directory.Build.props`). `Build-Solution.ps1`은 `v145`로만 빌드하고 toolset 인자를 받지 않으며, CI(`build.yml`)도 VS 2026 이미지에서 `v145`로 빌드합니다. VS 2022만 있는 환경에서는 `msbuild`를 직접 실행하면서 `/p:PlatformToolset=v143`으로 덮어쓰십시오.
 
 `.vcxproj`는 C++20을 사용하며 `/Zc:__cplusplus` 설정은 `Directory.Build.props`에서 공통으로 관리합니다. `UNICODE`, `_UNICODE`, `MUP_USE_WIDE_STRING` 정의를 유지합니다. Qt 도구는 `Editor`, `DeviceSelector`에서 `.pro` 파일 중심으로 관리합니다.
 
@@ -114,17 +114,15 @@ msbuild Common.vcxproj /m /p:Configuration=Release /p:Platform=x64 /p:PlatformTo
   /p:EnableEnhancedInstructionSet=AdvancedVectorExtensions2 /p:QT_ROOT=$root\Qt\6.12.0\msvc2022_64
 ```
 
-VS 2022만 있는 환경에서는 `/p:PlatformToolset=v143`으로 바꾸십시오. 설치기(`Installer\Installer.vcxproj`)는 Win32 전용이라 `/p:Platform=Win32`로 따로 빌드되며, `Build-Solution.ps1`이 기본 변형을 빌드할 때 함께 빌드합니다.
+VS 2022만 있는 환경에서는 이 명령의 `/p:PlatformToolset=v145`를 `v143`으로 바꾸십시오. `Build-Solution.ps1`에는 toolset을 바꾸는 인자가 없습니다. 설치기(`Installer\Installer.vcxproj`)는 Win32 전용이라 `/p:Platform=Win32`로 따로 빌드되며, `Build-Solution.ps1`이 기본 변형을 빌드할 때 함께 빌드합니다.
 
 MSBuild 제품과 스위트는 경고를 오류로 다룹니다(`Directory.Build.props`의 `/WX`). 의존성 헤더는 external로 컴파일해 경고를 끄므로, 새 경고는 이 저장소의 코드에서 나온 것입니다.
 
 ### 테스트 실행
 
-테스트 실행 파일은 빌드 산출물과 함께 같은 디렉터리에 만들어집니다. FFTW와 libsndfile DLL이 `PATH`에 있어야 합니다.
+테스트 실행 파일은 빌드 산출물과 함께 같은 디렉터리에 만들어집니다. 빌드가 끝나면 `Tests/Tests.props`가 FFTW와 libsndfile DLL을 실행 파일 옆에 복사하고, EditorLogicTests 옆에는 Qt DLL 셋(`Qt6Core`, `Qt6Gui`, `Qt6Widgets`)도 복사합니다. 그래서 `PATH`에 의존성 폴더나 Qt의 `bin`을 넣지 않아도 실행할 수 있습니다.
 
 ```powershell
-$root = (Get-Location).Path
-$env:PATH = "$root\deps\fftw\Release;$root\deps\libsndfile\build\Release;$root\Qt\6.12.0\msvc2022_64\bin;$env:PATH"
 Tests\EditorLogicTests\x64\Release\EditorLogicTests.exe
 Tests\HybridConvTests\x64\Release\HybridConvTests.exe
 ```
