@@ -346,10 +346,54 @@ int reportBodyFit(const QString& skin, const QString& mode, FilterTable& table)
 		const QString cardName = card->findChild<QLabel*>(QStringLiteral("FilterCardTitle")) != nullptr
 			? static_cast<ElidedLabel*>(card->findChild<QLabel*>(QStringLiteral("FilterCardTitle")))->fullText()
 			: QString();
+		const int windowWidth = table.window() != nullptr ? table.window()->width() : 0;
+		// A card's name is shown whole; an elided title is a finding (at 360 px
+		// the rules allow it, so the line names the window width).
+		if (auto* title = static_cast<ElidedLabel*>(card->findChild<QLabel*>(QStringLiteral("FilterCardTitle")));
+			title != nullptr && title->isVisibleTo(&table) && !title->fullText().isEmpty()
+			&& title->fontMetrics().elidedText(title->fullText(), Qt::ElideRight, title->contentsRect().width())
+				!= title->fullText())
+		{
+			std::printf("PHONE_TITLE %s_%s window=%d card=\"%s\" width=%d needs=%d\n", qPrintable(skin),
+				qPrintable(mode), windowWidth, qPrintable(cardName), title->contentsRect().width(),
+				title->fontMetrics().horizontalAdvance(title->fullText()));
+			++findings;
+		}
+		// A summary drawn whole but wider than its label is cut without an
+		// ellipsis (a skin's setText bypasses the label's elision).
+		if (auto* summary = static_cast<ElidedLabel*>(card->findChild<QLabel*>(QStringLiteral("FilterCardSummary")));
+			summary != nullptr && summary->isVisibleTo(&table) && !summary->text().isEmpty()
+			&& summary->fontMetrics().elidedText(summary->fullText(), Qt::ElideRight, summary->contentsRect().width())
+				== summary->fullText()
+			&& summary->fontMetrics().horizontalAdvance(summary->text()) > summary->contentsRect().width())
+		{
+			std::printf("PHONE_ELIDE %s_%s window=%d card=\"%s\" summary cut: \"%s\"\n", qPrintable(skin),
+				qPrintable(mode), windowWidth, qPrintable(cardName), qPrintable(summary->text()));
+			++findings;
+		}
+		QWidget* frame = card->findChild<QWidget*>(QStringLiteral("FilterCardRow"));
 		for (QWidget* widget : card->findChildren<QWidget*>())
 		{
 			if (!widget->isVisibleTo(&table) || widget->width() <= 0)
 				continue;
+			// A button must lie wholly inside what its card shows: inside the
+			// card's frame and inside every parent between them.
+			if (qobject_cast<QAbstractButton*>(widget) != nullptr && frame != nullptr && frame->isAncestorOf(widget))
+			{
+				const QRect rect(widget->mapTo(frame, QPoint(0, 0)), widget->size());
+				QRect shown = rect;
+				for (QWidget* parent = widget->parentWidget(); parent != nullptr && parent != frame->parentWidget();
+					parent = parent->parentWidget())
+					shown &= QRect(parent->mapTo(frame, QPoint(0, 0)), parent->size());
+				if (shown != rect)
+				{
+					std::printf("PHONE_CLIP %s_%s window=%d card=\"%s\" widget=%s#%s button cut: %d,%d %dx%d shows %dx%d\n",
+						qPrintable(skin), qPrintable(mode), windowWidth, qPrintable(cardName),
+						widget->metaObject()->className(), qPrintable(widget->objectName()), rect.x(), rect.y(),
+						rect.width(), rect.height(), shown.width(), shown.height());
+					++findings;
+				}
+			}
 			const QPoint origin = widget->mapTo(&table, QPoint(0, 0));
 			const int right = origin.x() + widget->width();
 			const QString name = QStringLiteral("%1#%2").arg(QString::fromLatin1(widget->metaObject()->className()),
