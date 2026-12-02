@@ -2248,6 +2248,7 @@ int main()
 		return test::runAll("AsioTests", {
 			"StreamRingTests",
 			"RateConverterTests",
+			"RatePlanTests",
 			"RateBridgeTests",
 			"ResamplingTests",
 			"DaemonTests",

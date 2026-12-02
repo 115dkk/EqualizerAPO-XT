@@ -72,6 +72,7 @@
     <ClCompile Include="StreamRingTests.cpp" />
     <ClCompile Include="RateConverterTests.cpp" />
     <ClCompile Include="RateBridgeTests.cpp" />
+    <ClCompile Include="RatePlanTests.cpp" />
     <ClCompile Include="ResamplingTests.cpp" />
     <ClCompile Include="DaemonTests.cpp" />
     <ClCompile Include="DeviceRecordTests.cpp" />
