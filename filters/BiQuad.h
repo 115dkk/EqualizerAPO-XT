@@ -20,6 +20,7 @@
 #pragma once
 
 #include <cmath>
+#include <cfloat>
 #include <climits>
 #include <string>
 

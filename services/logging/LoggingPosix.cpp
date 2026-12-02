@@ -13,6 +13,9 @@
 #include <memory>
 #include <mutex>
 #include <utility>
+#ifndef __ANDROID__
+#include <vector>
+#endif
 
 #include "text/WideString.h"
 
@@ -81,6 +84,25 @@ std::wstring portableFormat(const wchar_t* format)
 	}
 	return result;
 }
+
+#ifndef __ANDROID__
+std::wstring formatMessage(const std::wstring& format, va_list args)
+{
+	std::vector<wchar_t> buffer(1024);
+	for (;;)
+	{
+		va_list copy;
+		va_copy(copy, args);
+		const int count = std::vswprintf(buffer.data(), buffer.size(), format.c_str(), copy);
+		va_end(copy);
+		if (count >= 0 && static_cast<size_t>(count) < buffer.size())
+			return std::wstring(buffer.data(), static_cast<size_t>(count));
+		if (buffer.size() >= 1024 * 1024)
+			return std::wstring();
+		buffer.resize(count >= 0 ? static_cast<size_t>(count) + 1 : buffer.size() * 2);
+	}
+}
+#endif
 }
 
 void Logging::log(const char* file, int line, const void* caller, bool trace,
@@ -90,16 +112,40 @@ void Logging::log(const char* file, int line, const void* caller, bool trace,
 		return;
 	std::lock_guard<std::mutex> lock(logMutex());
 	FILE* output = presetFP != nullptr ? presetFP : stderr;
+	const std::wstring normalized = portableFormat(format);
+	va_list args;
+	va_start(args, format);
+#ifdef __ANDROID__
 	if (!compact)
 		std::fprintf(output, "%s:%d %p ", file, line, caller);
 	if (trace)
 		std::fputws(L"(TRACE) ", output);
-	const std::wstring normalized = portableFormat(format);
-	va_list args;
-	va_start(args, format);
 	std::vfwprintf(output, normalized.c_str(), args);
 	va_end(args);
 	std::fputwc(L'\n', output);
+#else
+	if (std::fwide(output, 0) >= 0)
+	{
+		if (!compact)
+			std::fwprintf(output, L"%hs:%d %p ", file, line, caller);
+		if (trace)
+			std::fputws(L"(TRACE) ", output);
+		std::vfwprintf(output, normalized.c_str(), args);
+		va_end(args);
+		std::fputwc(L'\n', output);
+	}
+	else
+	{
+		if (!compact)
+			std::fprintf(output, "%s:%d %p ", file, line, caller);
+		if (trace)
+			std::fputs("(TRACE) ", output);
+		const std::string message = text::toUtf8(formatMessage(normalized, args));
+		va_end(args);
+		std::fwrite(message.data(), 1, message.size(), output);
+		std::fputc('\n', output);
+	}
+#endif
 	std::fflush(output);
 	initialized.store(true, std::memory_order_release);
 }

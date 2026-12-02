@@ -5,6 +5,7 @@
 */
 
 #include <cstdint>
+#include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <string>
@@ -136,7 +137,7 @@ TEST_CASE(EngineOrchestrationTests, testHostBlockTimingReportWritesOneLine)
 	engine.reportHostBlockTiming(L"with only a late start");
 	Logging::useStream(stderr, false, false, false);
 
-	std::ifstream stream(logPath, std::ios::binary);
+	std::ifstream stream(std::filesystem::path(logPath), std::ios::binary);
 	const std::string contents((std::istreambuf_iterator<char>(stream)), std::istreambuf_iterator<char>());
 	stream.close();
 	DeleteFileW(logPath.c_str());
