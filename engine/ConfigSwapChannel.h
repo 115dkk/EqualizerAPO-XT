@@ -93,11 +93,12 @@ public:
 	// Safe on the RT thread: no C++ mutex, allocation, or wait.
 	void releasePublishPermit() noexcept
 	{
+#ifdef _WIN32
+		if (permitHeld.exchange(false, std::memory_order_acq_rel))
+			ReleaseSemaphore(publishPermit.get(), 1, nullptr);
+#else
 		if (!permitHeld.exchange(false, std::memory_order_acq_rel))
 			return;
-#ifdef _WIN32
-		ReleaseSemaphore(publishPermit.get(), 1, nullptr);
-#else
 		publishPermit.release();
 #endif
 	}

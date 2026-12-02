@@ -4,10 +4,10 @@
 	SPDX-License-Identifier: GPL-2.0-or-later
 */
 
-#include "filters/VSTPluginFilterFactory.h"
+#include "VSTPluginFilterFactory.h"
 
-#include "filters/FilterFactoryRegistry.h"
-#include "filters/VSTPluginCommand.h"
+#include "FilterFactoryRegistry.h"
+#include "VSTPluginCommand.h"
 #include "services/logging/Logging.h"
 
 REGISTER_FILTER_FACTORY(FilterFactoryPriority::VSTPlugin, VSTPluginFilterFactory, L"VSTPlugin")

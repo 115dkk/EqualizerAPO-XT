@@ -88,7 +88,6 @@ namespace
 	}
 
 	// libsndfile fixes user_data to void*; HANDLE has the same non-const ABI.
-	// cppcheck-suppress constParameterCallback
 	sf_count_t fileLength(void* file)
 	{
 		return platform::fileSize(platform::fileHandleFromUserData(file));
@@ -100,7 +99,6 @@ namespace
 	}
 
 	// SF_VIRTUAL_IO requires this exact callback signature, including void*.
-	// cppcheck-suppress constParameterCallback
 	sf_count_t readFile(void* data, sf_count_t count, void* file)
 	{
 		sf_count_t total = 0;
@@ -278,9 +276,17 @@ std::shared_ptr<const IrCacheEntry> loadIrCached(
 {
 	const std::wstring& filename = judged.path();
 	platform::FileHandle file = judged.leaf();
+#ifdef _WIN32
+	FILE_BASIC_INFO attributes = {};
+	if (file == platform::invalidFileHandle
+		|| !GetFileInformationByHandleEx(file, FileBasicInfo, &attributes, sizeof(attributes)))
+		return nullptr;
+	const uint64_t modified = static_cast<uint64_t>(attributes.LastWriteTime.QuadPart);
+#else
 	const uint64_t modified = platform::modificationTime(file);
 	if (file == platform::invalidFileHandle || modified == 0)
 		return nullptr;
+#endif
 	const int sampleRateKey = static_cast<int>(sampleRate);
 	IrCacheKey key{ filename, modified,
 		sampleRateKey, ignoreTrailingSilence };

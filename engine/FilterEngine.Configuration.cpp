@@ -19,6 +19,9 @@
 
 #include "stdafx.h"
 #include "text/WideString.h"
+#ifdef _WIN32
+#include "platform/windows/TextEncoding.h"
+#endif
 #include <cmath>
 #include <sstream>
 #include <fstream>
@@ -483,8 +486,13 @@ void FilterEngine::addFilters(FilterVector filters)
 			ConfigLoadTraceEntry traceEntry;
 			traceEntry.kind = ConfigLoadTraceEntry::Kind::SetupError;
 			traceEntry.error = true;
+#ifdef _WIN32
+			traceEntry.text = L"could not be set up (" + wintext::toWideString(e.what(), CP_UTF8)
+				+ L"), so the configuration was not applied";
+#else
 			traceEntry.text = L"could not be set up (" + text::fromUtf8(e.what())
 				+ L"), so the configuration was not applied";
+#endif
 			traceLoadEvent(std::move(traceEntry));
 			throw;
 		}

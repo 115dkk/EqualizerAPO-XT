@@ -4,10 +4,10 @@
 	SPDX-License-Identifier: GPL-2.0-or-later
 */
 
-#include "filters/loudnessCorrection/LoudnessCorrectionFilterFactory.h"
+#include "LoudnessCorrectionFilterFactory.h"
 
-#include "filters/FilterFactoryRegistry.h"
-#include "filters/loudnessCorrection/LoudnessCorrectionCommand.h"
+#include "../FilterFactoryRegistry.h"
+#include "LoudnessCorrectionCommand.h"
 #include "services/logging/Logging.h"
 
 REGISTER_FILTER_FACTORY(FilterFactoryPriority::LoudnessCorrection,

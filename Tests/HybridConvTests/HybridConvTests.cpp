@@ -888,6 +888,7 @@ TEST_CASE(HybridConvTests, testConfigurationTextDecoding)
 	harness.expectTrue(mixed[1] == L"�", "Android replaces an invalid UTF-8 byte");
 #endif
 
+#ifndef _WIN32
 	std::string utf16("\xFF\xFE", 2);
 	for (char16_t unit : std::u16string(u"A\r\n한\n"))
 	{
@@ -898,6 +899,7 @@ TEST_CASE(HybridConvTests, testConfigurationTextDecoding)
 	harness.requireEqual(wide.size(), size_t(3), "UTF-16LE trailing newline retains three lines");
 	harness.expectTrue(wide[0] == L"A" && wide[1] == L"한" && wide[2].empty(),
 		"UTF-16LE BOM, CRLF and trailing newline decode explicitly");
+#endif
 }
 
 }

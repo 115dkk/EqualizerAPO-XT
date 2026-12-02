@@ -12,6 +12,11 @@
 #include <set>
 #include <utility>
 
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <objbase.h>
+#endif
 
 #include "filters/SendCommand.h"
 #include "parser/NumericText.h"
@@ -67,6 +72,19 @@ namespace
 
 std::wstring SendCommand::canonicalEndpoint(const std::wstring& value)
 {
+#ifdef _WIN32
+	if (value.size() < 2 || value.front() != L'{' || value.back() != L'}')
+		return L"";
+
+	GUID guid = {};
+	if (FAILED(CLSIDFromString(value.c_str(), &guid)))
+		return L"";
+
+	wchar_t buffer[40] = {};
+	if (StringFromGUID2(guid, buffer, static_cast<int>(sizeof(buffer) / sizeof(buffer[0]))) == 0)
+		return L"";
+	return text::toLower(buffer);
+#else
 	if (value.size() != 38 || value.front() != L'{' || value.back() != L'}')
 		return L"";
 	for (size_t index = 1; index + 1 < value.size(); ++index)
@@ -80,6 +98,7 @@ std::wstring SendCommand::canonicalEndpoint(const std::wstring& value)
 			return L"";
 	}
 	return text::toLower(value);
+#endif
 }
 
 bool SendCommand::parse(const std::wstring& command, const std::wstring& parameters,

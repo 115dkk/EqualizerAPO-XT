@@ -10,7 +10,9 @@
 #include <cstdlib>
 #include <cwchar>
 #include <filesystem>
+#include <memory>
 #include <mutex>
+#include <utility>
 
 #include "text/WideString.h"
 
@@ -27,6 +29,14 @@ std::mutex& logMutex()
 {
 	static std::mutex mutex;
 	return mutex;
+}
+
+using OwnedLogFile = std::unique_ptr<FILE, decltype(&std::fclose)>;
+
+OwnedLogFile& ownedLogFile()
+{
+	static OwnedLogFile file(nullptr, &std::fclose);
+	return file;
 }
 
 std::wstring portableFormat(const wchar_t* format)
@@ -101,9 +111,15 @@ void Logging::useDefaultApoLog()
 
 void Logging::useFile(const std::wstring& path, bool trace, bool compactValue, bool colors)
 {
-	FILE* file = std::fopen(text::toUtf8(path).c_str(), "ab");
-	set(file != nullptr ? file : stderr, trace, compactValue, colors);
+	OwnedLogFile opened(std::fopen(text::toUtf8(path).c_str(), "ab"), &std::fclose);
+	std::lock_guard<std::mutex> lock(logMutex());
+	ownedLogFile() = std::move(opened);
+	presetFP = ownedLogFile() != nullptr ? ownedLogFile().get() : stderr;
+	enableTrace.store(trace, std::memory_order_relaxed);
+	compact = compactValue;
+	useConsoleColors = colors;
 	logPath = path;
+	initialized.store(true, std::memory_order_release);
 }
 
 bool Logging::useUserFile(const std::wstring& fileName, bool trace, bool compactValue, bool colors)
@@ -128,6 +144,8 @@ void Logging::refreshTrace()
 void Logging::set(FILE* fp, bool trace, bool compactValue, bool colors)
 {
 	std::lock_guard<std::mutex> lock(logMutex());
+	if (fp != ownedLogFile().get())
+		ownedLogFile().reset();
 	presetFP = fp;
 	enableTrace.store(trace, std::memory_order_relaxed);
 	compact = compactValue;

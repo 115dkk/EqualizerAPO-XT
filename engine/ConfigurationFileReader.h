@@ -33,8 +33,42 @@ public:
 	static std::stringstream readWithRetry(const std::wstring& path, HANDLE cancel,
 		DWORD deadlineMilliseconds, const FileSharingRetryPolicy& retryPolicy);
 
+	static std::vector<std::wstring> decodeLines(std::istream& input)
+	{
+#ifdef _WIN32
+		std::vector<std::wstring> lines;
+		while (input.good())
+		{
+			std::string encodedLine;
+			std::getline(input, encodedLine);
+			if (!encodedLine.empty() && encodedLine.back() == '\r')
+				encodedLine.pop_back();
+			// Notepad's "UTF-8 with BOM" starts the file with EF BB BF. Kept, it decodes
+			// to U+FEFF in front of the first key, which no factory then claims, so the
+			// first command was dropped as prose without a report.
+			if (lines.empty() && encodedLine.starts_with("\xEF\xBB\xBF"))
+				encodedLine.erase(0, 3);
+
+			std::wstring line = wintext::toWideString(encodedLine, CP_UTF8);
+			if (line.find(L'\uFFFD') != std::wstring::npos)
+				line = wintext::toWideString(encodedLine, CP_ACP);
+			lines.push_back(std::move(line));
+		}
+		return lines;
+#else
+		std::string bytes((std::istreambuf_iterator<char>(input)), std::istreambuf_iterator<char>());
+		return decodeLines(bytes);
+#endif
+	}
+
 	static std::vector<std::wstring> decodeLines(const std::string& bytes)
 	{
+#ifdef _WIN32
+		std::stringstream input;
+		input.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+		input.seekg(0);
+		return decodeLines(input);
+#else
 		std::vector<std::wstring> lines;
 		if (bytes.starts_with("\xFF\xFE"))
 		{
@@ -66,24 +100,12 @@ public:
 			if (lines.empty() && encodedLine.starts_with("\xEF\xBB\xBF"))
 				encodedLine.erase(0, 3);
 
-			std::wstring line = text::fromUtf8(encodedLine);
-#ifdef _WIN32
-			// Keep the historical per-line fallback: one legacy ANSI line must not
-			// reinterpret valid UTF-8 text elsewhere in the same configuration.
-			if (line.find(L'\uFFFD') != std::wstring::npos)
-				line = wintext::toWideString(encodedLine, CP_ACP);
-#endif
-			lines.push_back(std::move(line));
+			lines.push_back(text::fromUtf8(encodedLine));
 			if (end == std::string::npos)
 				break;
 			start = end + 1;
 		}
 		return lines;
-	}
-
-	static std::vector<std::wstring> decodeLines(std::istream& input)
-	{
-		std::string bytes((std::istreambuf_iterator<char>(input)), std::istreambuf_iterator<char>());
-		return decodeLines(bytes);
+#endif
 	}
 };

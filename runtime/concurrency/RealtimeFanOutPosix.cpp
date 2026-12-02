@@ -80,7 +80,7 @@ void stopTeam()
 {
 	if (!team) return;
 	team->stopping.store(true, std::memory_order_release);
-	for (auto& wake : team->wake) wake->release();
+	for (auto& wake : team->wake) (*wake).release();
 	for (auto& thread : team->threads) thread.join();
 	team.reset();
 }
