@@ -478,7 +478,7 @@ if (Test-Path -LiteralPath $apoHarnessPath) {
   }
 
   $registry = Read-ContractHeader 'services/registry/RegistryPaths.h'
-  $device = Read-ContractHeader 'devices/DeviceAPOInfoKeys.h'
+  $device = Read-ContractHeader 'services/registry/DeviceAPOInfoKeys.h'
   $expected = [ordered]@{
     EQ_PREMIX_GUID = Get-ContractGuid $registry 'EQUALIZERAPO_PRE_MIX_GUID'
     EQ_POSTMIX_GUID = Get-ContractGuid $registry 'EQUALIZERAPO_POST_MIX_GUID'

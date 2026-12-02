@@ -68,7 +68,7 @@
 
 	Key paths and value names compare case-insensitively, which is what the
 	Windows registry does. The device code always builds its paths from the
-	constants in devices/DeviceAPOInfoKeys.h, so this never actually matters -
+	constants in services/registry/DeviceAPOInfoKeys.h, so this never actually matters -
 	it is here so that the fake cannot be stricter than the thing it stands in
 	for.
 */

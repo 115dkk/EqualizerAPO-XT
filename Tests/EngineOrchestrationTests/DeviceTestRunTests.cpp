@@ -12,7 +12,7 @@
 #include <vector>
 
 #include "devices/DeviceTestRun.h"
-#include "devices/DeviceAPOInfoKeys.h"
+#include "services/registry/DeviceAPOInfoKeys.h"
 #include "devices/DeviceTestWire.h"
 #include "services/registry/RegistryPaths.h"
 #include "Tests/FakeRegistry.h"

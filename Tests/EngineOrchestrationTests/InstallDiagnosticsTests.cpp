@@ -28,7 +28,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 
-#include "devices/DeviceAPOInfoKeys.h"
+#include "services/registry/DeviceAPOInfoKeys.h"
 #include "services/diagnostics/InstallDiagnostics.h"
 #include "services/registry/WindowsRegistry.h"
 #include "../TestHarness.h"

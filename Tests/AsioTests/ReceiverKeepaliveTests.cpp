@@ -12,7 +12,7 @@
 
 #include "EqualizerAPOHost/Keepalive.h"
 #include "EqualizerAPOHost/KeepaliveFill.h"
-#include "devices/DeviceAPOInfoKeys.h"
+#include "services/registry/DeviceAPOInfoKeys.h"
 #include "devices/ReceiverEndpoints.h"
 #include "Tests/FakeRegistry.h"
 #include "../TestHarness.h"

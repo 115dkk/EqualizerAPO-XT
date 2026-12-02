@@ -100,7 +100,7 @@ $items
         param([string]$Root)
         $realRoot = Split-Path -Parent $script:SolutionPath
         foreach ($relative in @('.github/scripts/ApoEndpointHarness.psm1',
-                'services/registry/RegistryPaths.h', 'devices/DeviceAPOInfoKeys.h')) {
+                'services/registry/RegistryPaths.h', 'services/registry/DeviceAPOInfoKeys.h')) {
             $destination = Join-Path $Root $relative
             New-Item -ItemType Directory -Path (Split-Path -Parent $destination) -Force | Out-Null
             Copy-Item -LiteralPath (Join-Path $realRoot $relative) -Destination $destination
@@ -147,7 +147,7 @@ Describe "Test-SourceSync.ps1" {
     It "rejects a missing C++ APO contract declaration" {
         $root = New-FixtureRepo -CommonSources @('FilterEngine.cpp') -EditorSources @('../FilterEngine.cpp')
         Add-ApoContractFixture -Root $root
-        $header = Join-Path $root 'devices/DeviceAPOInfoKeys.h'
+        $header = Join-Path $root 'services/registry/DeviceAPOInfoKeys.h'
         $text = [System.IO.File]::ReadAllText($header).Replace('sfxGuidValueName', 'renamedGuidValueName')
         [System.IO.File]::WriteAllText($header, $text)
         $result = Invoke-SourceSync -RepoRoot $root

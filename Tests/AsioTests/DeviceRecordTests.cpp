@@ -19,7 +19,7 @@
 #include "asio/WrapperRecord.h"
 #include "devices/AsioAPOInfo.h"
 #include "devices/DeviceAPOInfo.h"
-#include "devices/DeviceAPOInfoKeys.h"
+#include "services/registry/DeviceAPOInfoKeys.h"
 #include "devices/DeviceException.h"
 #include "devices/HostAutoStart.h"
 #include "runtime/errors/WideError.h"

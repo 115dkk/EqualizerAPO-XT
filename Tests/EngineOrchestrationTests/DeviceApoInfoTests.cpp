@@ -55,7 +55,7 @@
 #include "devices/DeviceChange.h"
 #include "devices/DeviceEnumeration.h"
 #include "devices/VoicemeeterAPOInfo.h"
-#include "devices/DeviceAPOInfoKeys.h"
+#include "services/registry/DeviceAPOInfoKeys.h"
 #include "devices/VoicemeeterDetection.h"
 #include "services/install/ApoRegistration.h"
 #include "services/security/AudioEngineAccess.h"

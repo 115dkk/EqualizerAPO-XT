@@ -43,7 +43,7 @@
 #include "DeviceCaption.h"
 #include "DeviceSelector.h"
 #include "DeviceTestThread.h"
-#include <devices/DeviceAPOInfoKeys.h>
+#include <services/registry/DeviceAPOInfoKeys.h>
 #include <services/windows/WindowsService.h>
 #include "ScreenshotHarness.h"
 #include "skins/DeviceSkinPainter.h"

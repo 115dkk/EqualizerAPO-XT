@@ -40,7 +40,7 @@
 #include "services/security/AudioEngineAccess.h"
 #include "devices/DeviceAPOInfo.h"
 #include "devices/DeviceEnumeration.h"
-#include "devices/DeviceAPOInfoKeys.h"
+#include "services/registry/DeviceAPOInfoKeys.h"
 #include "devices/AsioAPOInfo.h"
 #include "devices/VoicemeeterAPOInfo.h"
 #include "runtime/lifetime/ScopeExit.h"

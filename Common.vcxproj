@@ -239,7 +239,7 @@
     <ClInclude Include="platform\windows\Win32Event.h" />
     <ClInclude Include="platform\windows\WindowsPath.h" />
     <ClInclude Include="platform\windows\CommandLineQuoting.h" />
-    <ClInclude Include="devices\DeviceAPOInfoKeys.h" />
+    <ClInclude Include="services\registry\DeviceAPOInfoKeys.h" />
     <ClInclude Include="devices\DeviceInstallReport.h" />
     <ClInclude Include="devices\ReportedOperation.h" />
     <ClInclude Include="devices\DeviceException.h" />

@@ -33,7 +33,7 @@
 #include "platform/windows/ConsoleOutput.h"
 #include "platform/windows/TimeStamp.h"
 #include "services/logging/Logging.h"
-#include "devices/DeviceAPOInfoKeys.h"
+#include "services/registry/DeviceAPOInfoKeys.h"
 
 using std::vector;
 using std::wstring;

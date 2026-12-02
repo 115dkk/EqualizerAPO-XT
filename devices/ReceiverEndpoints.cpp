@@ -7,7 +7,7 @@
 #include "stdafx.h"
 #include "devices/ReceiverEndpoints.h"
 
-#include "devices/DeviceAPOInfoKeys.h"
+#include "services/registry/DeviceAPOInfoKeys.h"
 #include "services/logging/Logging.h"
 #include "services/registry/IRegistry.h"
 #include "services/registry/RegistryError.h"

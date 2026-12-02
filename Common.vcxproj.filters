@@ -442,7 +442,7 @@
     <ClInclude Include="platform\windows\Win32Event.h"><Filter>platform</Filter></ClInclude>
     <ClInclude Include="platform\windows\WindowsPath.h"><Filter>platform</Filter></ClInclude>
     <ClInclude Include="platform\windows\CommandLineQuoting.h"><Filter>platform</Filter></ClInclude>
-    <ClInclude Include="devices\DeviceAPOInfoKeys.h"><Filter>devices</Filter></ClInclude>
+    <ClInclude Include="services\registry\DeviceAPOInfoKeys.h"><Filter>services</Filter></ClInclude>
     <ClInclude Include="devices\DeviceInstallReport.h"><Filter>devices</Filter></ClInclude>
     <ClInclude Include="devices\ReportedOperation.h"><Filter>devices</Filter></ClInclude>
     <ClInclude Include="devices\DeviceException.h"><Filter>devices</Filter></ClInclude>

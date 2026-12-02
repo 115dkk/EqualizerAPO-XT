@@ -21,7 +21,7 @@
 #include <windows.h>
 
 #include "devices/DeviceAPOInfo.h"
-#include "devices/DeviceAPOInfoKeys.h"
+#include "services/registry/DeviceAPOInfoKeys.h"
 #include "devices/VoicemeeterAPOInfo.h"
 #include "devices/VoicemeeterDetection.h"
 #include "platform/windows/ProcessCommandLine.h"

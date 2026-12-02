@@ -8,7 +8,7 @@
 #include "devices/DeviceTestRun.h"
 
 #include <algorithm>
-#include "devices/DeviceAPOInfoKeys.h"
+#include "services/registry/DeviceAPOInfoKeys.h"
 #include "devices/DeviceTestWire.h"
 #include "runtime/lifetime/ScopeExit.h"
 #include "services/registry/RegistryPaths.h"

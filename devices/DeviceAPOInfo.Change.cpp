@@ -15,7 +15,7 @@
 
 #include "DeviceAPOInfo.h"
 #include "VoicemeeterAPOInfo.h"
-#include "DeviceAPOInfoKeys.h"
+#include "services/registry/DeviceAPOInfoKeys.h"
 #include "ReportedOperation.h"
 #include "AsioEntryWriter.h"
 

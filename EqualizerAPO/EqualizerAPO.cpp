@@ -43,7 +43,7 @@
 #include "../devices/ApoRuntimeFacts.h"
 #include "../platform/windows/NamedPipeSecurity.h"
 #include "../devices/DeviceAPOInfo.h"
-#include "../devices/DeviceAPOInfoKeys.h"
+#include "services/registry/DeviceAPOInfoKeys.h"
 #include "../devices/DeviceTestWire.h"
 #include "EqualizerAPO.h"
 
