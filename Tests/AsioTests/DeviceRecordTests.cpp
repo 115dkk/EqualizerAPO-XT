@@ -131,6 +131,41 @@ namespace
 		AsioRegistration::unregisterWrapper(registry, target);
 	}
 
+	TEST_CASE(DeviceRecordTests, testEntryOptionRegistryNamesAndEncodingsStayCompatible)
+	{
+		test::FakeRegistry registry;
+		eapo::asio::WrapperRecord record;
+		record.wrapperClsid = L"{11111111-2222-3333-4444-555555555555}";
+		record.targetClsid = toppingClsid;
+		eapo::asio::EntryOptions options;
+		options.synchronous = true;
+		options.deadlinePercent = 75;
+		options.autoStart = true;
+		options.host32 = true;
+		options.float64Samples = true;
+		options.allowResampling = true;
+		eapo::asio::WrapperRecords::setEntryOptions(record, options);
+		eapo::asio::WrapperRecords::write(registry, record);
+
+		const std::wstring key = eapo::asio::WrapperRecords::recordKey(record.wrapperClsid);
+		const std::vector<std::wstring> names = registry.enumValues(key);
+		const auto hasExactName = [&names](const wchar_t* name) {
+			return std::find(names.begin(), names.end(), name) != names.end();
+		};
+		harness.expectTrue(hasExactName(L"Mode"), "the synchronous option keeps the Mode value name");
+		harness.expectTrue(hasExactName(L"DeadlinePercent"), "the wait option keeps the DeadlinePercent value name");
+		harness.expectTrue(hasExactName(L"AutoStart"), "the startup option keeps the AutoStart value name");
+		harness.expectTrue(hasExactName(L"Register32"), "the 32-bit option keeps the Register32 value name");
+		harness.expectTrue(hasExactName(L"Float64Samples"), "the sample option keeps the Float64Samples value name");
+		harness.expectTrue(hasExactName(L"AllowResampling"), "the rate option keeps the AllowResampling value name");
+		harness.expectEqual(registry.readDWORDValue(key, L"Mode"), 0ul, "synchronous is the DWORD Mode 0");
+		harness.expectEqual(registry.readDWORDValue(key, L"DeadlinePercent"), 75ul, "the wait share is a DWORD percentage");
+		harness.expectEqual(registry.readDWORDValue(key, L"AutoStart"), 1ul, "startup is the DWORD one");
+		harness.expectEqual(registry.readDWORDValue(key, L"Register32"), 1ul, "32-bit registration is the DWORD one");
+		harness.expectEqual(registry.readDWORDValue(key, L"Float64Samples"), 1ul, "Float64 samples are the DWORD one");
+		harness.expectEqual(registry.readDWORDValue(key, L"AllowResampling"), 1ul, "resampling is the DWORD one");
+	}
+
 	// The second kind of record: a WASAPI endpoint as the target. The kind
 	// and both endpoint GUIDs survive the registry, an old record without
 	// the values reads as a driver record, and the endpoint target names its
