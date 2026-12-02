@@ -48,6 +48,17 @@ $gates = @{
         LogPath    = $null
         PostChecks = @()
     }
+    "harness-negative-control" = [pscustomobject]@{
+        # The one check that must fail (audit #566 TD-38). It records one
+        # failure through the verdict every check shares and does nothing
+        # else. ExpectedFailure names its closing line: this run passes only
+        # when the Editor exits 1 and that line says FAIL.
+        Arguments  = @("--harness-negative-control")
+        ExtraEnv   = @{ QT_FORCE_STDERR_LOGGING = "1" }
+        LogPath    = Join-Path $WorkspaceRoot "harness-negative-control.log"
+        PostChecks = @()
+        ExpectedFailure = "HarnessNegativeControl"
+    }
     "skin-gallery" = [pscustomobject]@{
         Arguments  = @("--skin-gallery", (Join-Path $WorkspaceRoot "skin-gallery"))
         # Deterministic VST bus scenes against the actually loaded ABI: the
@@ -297,6 +308,7 @@ $plan = [pscustomobject]@{
     ExtraEnv   = $spec.ExtraEnv
     LogPath    = $spec.LogPath
     PostChecks = @($spec.PostChecks)
+    ExpectedFailure = if ($spec.PSObject.Properties["ExpectedFailure"]) { [string]$spec.ExpectedFailure } else { "" }
     QtPlatform = if ($spec.PSObject.Properties["QtPlatform"]) { $spec.QtPlatform } else { "offscreen" }
     TranslatedGalleryLanguages = @($translatedGalleryLanguages)
     # The row runs: every generated gate in the order CI runs them, the
@@ -394,7 +406,16 @@ $proc = Start-Process @startArgs
 if ($spec.LogPath -and (Test-Path $spec.LogPath)) {
     Get-Content $spec.LogPath | Write-Host
 }
-if ($proc.ExitCode -ne 0) {
+if ($plan.ExpectedFailure) {
+    Import-Module (Join-Path $PSScriptRoot "GateVerdicts.psm1") -Force
+    $logLines = if ($spec.LogPath -and (Test-Path $spec.LogPath)) { @(Get-Content $spec.LogPath) } else { @() }
+    $verdict = Get-ExpectedFailureVerdict -LogLines $logLines -Name $plan.ExpectedFailure -ExitCode $proc.ExitCode
+    if (-not $verdict.Passed) {
+        throw "Editor offscreen gate '$Gate' must fail and did not fail as expected: $($verdict.Reasons -join '; ')"
+    }
+    Write-Host "Gate '$Gate' failed as it must (exit code $($proc.ExitCode))."
+}
+elseif ($proc.ExitCode -ne 0) {
     throw "Editor offscreen gate '$Gate' failed (exit code $($proc.ExitCode))"
 }
 

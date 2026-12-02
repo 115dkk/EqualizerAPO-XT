@@ -20,6 +20,7 @@
 #include "Editor/MainWindow.h"
 #include "Editor/MainWindowProbe.h"
 #include "Editor/SkinManager.h"
+#include "Editor/gallery/GateHarness.h"
 #include "Editor/skins/SkinThemeData.h"
 #include "Editor/widgets/TitleBar.h"
 
@@ -102,11 +103,11 @@ QAction* otherSkinAction(const MainWindow& window)
 
 void runChecks(MainWindow& window, TitleBar* titleBar, QWidget* chromeHost)
 {
-	int failures = 0;
-	const auto expect = [&failures](bool ok, const char* what) {
+	SkinGalleryDetail::GateVerdict verdict("Frame hit-test probe");
+	const auto expect = [&verdict](bool ok, const char* what) {
 		fprintf(stderr, "  %-58s %s\n", what, ok ? "ok" : "FAILED");
 		if (!ok)
-			failures++;
+			verdict.add(1);
 	};
 
 	// The precondition: without a native chrome host the probe no longer
@@ -171,7 +172,7 @@ void runChecks(MainWindow& window, TitleBar* titleBar, QWidget* chromeHost)
 	// exercised.
 	expect(innermostChildAt(host, cases[0].point) != host, "a native child covers the caption");
 
-	fprintf(stderr, "Frame hit-test probe: %s (%d failed)\n", failures == 0 ? "PASS" : "FAIL", failures);
+	const int exitCode = verdict.finish();
 	// EAPO_FRAME_PROBE_LINGER=1 leaves the window open in this state, so the
 	// caption and the edges can be dragged by hand (or by an input script).
 	if (qEnvironmentVariableIntValue("EAPO_FRAME_PROBE_LINGER") == 1)
@@ -179,7 +180,7 @@ void runChecks(MainWindow& window, TitleBar* titleBar, QWidget* chromeHost)
 		fprintf(stderr, "Frame hit-test probe: lingering; close the window to exit\n");
 		return;
 	}
-	QCoreApplication::exit(failures == 0 ? 0 : 1);
+	QCoreApplication::exit(exitCode);
 }
 }
 

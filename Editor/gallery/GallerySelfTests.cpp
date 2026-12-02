@@ -12,6 +12,7 @@
 
 #include "SkinGallery.h"
 #include "Editor/gallery/GallerySupport.h"
+#include "Editor/gallery/GateHarness.h"
 
 #include <algorithm>
 #include <climits>
@@ -627,6 +628,7 @@ int SkinGalleryDetail::checkButtonNames(QWidget* scene, const QString& capture)
 
 int SkinGalleryDetail::checkEngravedLabelFit()
 {
+	GateVerdict verdict("label fit selftest");
 	ISkin* rack = nullptr;
 	for (ISkin* skin : Skins::all())
 	{
@@ -635,8 +637,9 @@ int SkinGalleryDetail::checkEngravedLabelFit()
 	}
 	if (rack == nullptr)
 	{
-		fprintf(stderr, "[label fit selftest] FAIL, no rack skin\n");
-		return 1;
+		verdict.fail(QStringLiteral("no rack skin"));
+		verdict.finish();
+		return verdict.failures();
 	}
 
 	QStringList texts = {
@@ -656,7 +659,6 @@ int SkinGalleryDetail::checkEngravedLabelFit()
 	// The values RackReferenceCardView gives nameLabel and dirLabel.
 	const Face faces[] = { { "name", 14, 0.4, true }, { "location", 11, 0.0, false } };
 
-	int failures = 0;
 	int checked = 0;
 	for (const bool dark : { true, false })
 	{
@@ -691,22 +693,21 @@ int SkinGalleryDetail::checkEngravedLabelFit()
 				const char* mode = dark ? "dark" : "light";
 				if (!printedWhole(hint.width()))
 				{
-					failures++;
+					verdict.add(1);
 					fprintf(stderr, "[label fit selftest] %s %s '%s': elided at its own hint width %d px\n",
 						mode, face.name, text.toUtf8().constData(), hint.width());
 				}
 				else if (text.size() > 6 && printedWhole(hint.width() - 8))
 				{
-					failures++;
+					verdict.add(1);
 					fprintf(stderr, "[label fit selftest] %s %s '%s': printed whole in %d px, below its hint %d px\n",
 						mode, face.name, text.toUtf8().constData(), hint.width() - 8, hint.width());
 				}
 			}
 		}
 	}
-	fprintf(stderr, "[label fit selftest] %s (%d texts, %d failure(s))\n", failures == 0 ? "PASS" : "FAIL",
-		checked, failures);
-	return failures;
+	verdict.finish(QStringLiteral("%1 texts").arg(checked));
+	return verdict.failures();
 }
 
 // A tooltip label matches only the sheets' QToolTip selectors, never their
@@ -718,7 +719,7 @@ int SkinGalleryDetail::checkEngravedLabelFit()
 // weight.
 int SkinGalleryDetail::checkTooltipFaces(const QStringList& skinIds)
 {
-	int failures = 0;
+	GateVerdict verdict("tooltip face selftest");
 	for (const QString& listed : skinIds)
 	{
 		const QString skinId = listed.trimmed();
@@ -750,7 +751,7 @@ int SkinGalleryDetail::checkTooltipFaces(const QStringList& skinIds)
 
 			if (tip == nullptr)
 			{
-				failures++;
+				verdict.add(1);
 				fprintf(stderr, "[tooltip face selftest] %s %s: the tooltip did not open\n", qPrintable(skinId), mode);
 			}
 			else
@@ -760,13 +761,13 @@ int SkinGalleryDetail::checkTooltipFaces(const QStringList& skinIds)
 				const QString face = tipFont.families().value(0);
 				if (face != tokens.fontFamily && face != tokens.monoFontFamily)
 				{
-					failures++;
+					verdict.add(1);
 					fprintf(stderr, "[tooltip face selftest] %s %s: set in \"%s\", not in the skin's face\n",
 						qPrintable(skinId), mode, qPrintable(face));
 				}
 				if (!qFuzzyCompare(tipFont.pointSizeF(), body.pointSizeF()) || tipFont.weight() != body.weight())
 				{
-					failures++;
+					verdict.add(1);
 					fprintf(stderr, "[tooltip face selftest] %s %s: %.1fpt weight %d, the body text is %.1fpt weight %d\n",
 						qPrintable(skinId), mode, tipFont.pointSizeF(), int(tipFont.weight()), body.pointSizeF(),
 						int(body.weight()));
@@ -776,8 +777,8 @@ int SkinGalleryDetail::checkTooltipFaces(const QStringList& skinIds)
 			QApplication::processEvents();
 		}
 	}
-	fprintf(stderr, "[tooltip face selftest] %s (%d failure(s))\n", failures == 0 ? "PASS" : "FAIL", failures);
-	return failures;
+	verdict.finish();
+	return verdict.failures();
 }
 
 // Mechanical round-trip check for VST plugin data: parse a VSTPlugin line, feed
@@ -799,7 +800,7 @@ int SkinGallery::runVstRoundTripSelfTest()
 		  L"Library fake.vst3 Input 5.1 InputChannels L,R,C,-,SL,SR Output 5.1 OutputChannels L,R,C,LFE,RL,RR Gain 0.5" }
 	};
 
-	int failures = 0;
+	GateVerdict verdict("VST selftest");
 	for (const Case& c : cases)
 	{
 		VSTPluginFilterFactory factory(VSTPluginFilterFactory::Mode::ParseOnly);
@@ -809,7 +810,7 @@ int SkinGallery::runVstRoundTripSelfTest()
 		if (filters.empty())
 		{
 			fprintf(stderr, "[VST selftest] %ls: parse produced no filter\n", c.name);
-			failures++;
+			verdict.add(1);
 			continue;
 		}
 		VSTPluginFilter* f0 = static_cast<VSTPluginFilter*>(filters[0].get());
@@ -830,7 +831,7 @@ int SkinGallery::runVstRoundTripSelfTest()
 		if (filters2.empty())
 		{
 			fprintf(stderr, "[VST selftest] %ls: re-parse produced no filter (params='%ls')\n", c.name, params2.c_str());
-			failures++;
+			verdict.add(1);
 			continue;
 		}
 		VSTPluginFilter* f1 = static_cast<VSTPluginFilter*>(filters2[0].get());
@@ -844,7 +845,7 @@ int SkinGallery::runVstRoundTripSelfTest()
 		bool ok = (chunk0 == chunk1) && (map0 == map1) && (stereo0 == stereo1) && sameBusContract && sameSlotFill;
 		if (!ok)
 		{
-			failures++;
+			verdict.add(1);
 			fprintf(stderr, "[VST selftest] %ls: LOSS. chunk %ls->%ls, params %zu->%zu, stereoInput %d->%d, bus %d->%d, fill %zu/%zu->%zu/%zu\n",
 				c.name, chunk0.c_str(), chunk1.c_str(), map0.size(), map1.size(), stereo0 ? 1 : 0,
 				stereo1 ? 1 : 0, bus0 ? 1 : 0, bus1 ? 1 : 0,
@@ -871,24 +872,24 @@ int SkinGallery::runVstRoundTripSelfTest()
 	{
 		const QByteArray previousMode = qgetenv("EAPO_TEST_VST_METADATA");
 		qputenv("EAPO_TEST_VST_METADATA", "name-query");
+		GateVerdict nameFault("VST name fault selftest");
 		auto loaded = VSTPluginLibrary::load(nameFaultFixture.toStdWString());
 		if (!loaded.succeeded())
 		{
-			fprintf(stderr, "[VST name fault selftest] FAIL: fixture did not load\n");
-			++failures;
+			nameFault.fail(QStringLiteral("fixture did not load"));
 		}
 		else
 		{
 			auto instance = VSTPluginInstance::create(loaded.library, VSTPluginInstance::ProcessLevel::User);
 			if (!instance->initialize())
-				++failures;
+				nameFault.add(1);
 			else
 			{
 				fprintf(stderr, "[VST name fault selftest] querying dialog name\n");
 				std::fflush(stderr);
 				VSTPluginFilterGUIDialog dialog(nullptr, instance.get(), false);
 				if (!dialog.windowTitle().isEmpty())
-					++failures;
+					nameFault.add(1);
 			}
 			for (const auto row : {VSTPluginSession::Row::Card, VSTPluginSession::Row::Legacy})
 			{
@@ -898,21 +899,21 @@ int SkinGallery::runVstRoundTripSelfTest()
 				session.requestPlugin();
 				if (!VSTPluginSession::waitForPendingLoads(10000) || session.instance() == nullptr
 					|| session.status().critical || !session.status().text.isEmpty())
-					++failures;
+					nameFault.add(1);
 			}
 		}
 		if (previousMode.isNull())
 			qunsetenv("EAPO_TEST_VST_METADATA");
 		else
 			qputenv("EAPO_TEST_VST_METADATA", previousMode);
-		fprintf(stderr, "[VST name fault selftest] %s\n", failures == 0 ? "PASS" : "FAIL");
+		nameFault.finish();
+		verdict.add(nameFault.failures());
 	}
 	else
 		fprintf(stderr, "[VST name fault selftest] SKIP: EAPO_GALLERY_VST2_PLUGIN is not set\n");
 #endif
 
-	fprintf(stderr, "[VST selftest] %s (%d failure(s))\n", failures == 0 ? "PASS" : "FAIL", failures);
-	return failures == 0 ? 0 : 1;
+	return verdict.finish();
 }
 
 int SkinGallery::runVstFillSelfTest()
@@ -935,7 +936,7 @@ int SkinGallery::runVstFillSelfTest()
 	};
 	const QString vstLine = QStringLiteral("VSTPlugin: Library example.vst3 Input Stereo Output 5.1");
 
-	int failures = 0;
+	GateVerdict verdict("VST fill selftest");
 	for (const Case& c : cases)
 	{
 		for (int modeIndex = 0; modeIndex < 2; modeIndex++)
@@ -972,7 +973,7 @@ int SkinGallery::runVstFillSelfTest()
 			{
 				fprintf(stderr, "[VST fill selftest] %s: the wait for a load that fails at once took %lld ms (settled=%d)\n",
 					label.constData(), static_cast<long long>(loadWaitMs), loadsSettled ? 1 : 0);
-				failures++;
+				verdict.add(1);
 			}
 			scrollArea.show();
 			QApplication::processEvents();
@@ -988,7 +989,7 @@ int SkinGallery::runVstFillSelfTest()
 				if (gui == nullptr)
 				{
 					fprintf(stderr, "[VST fill selftest] %s: no VSTPluginFilterGUI row\n", label.constData());
-					failures++;
+					verdict.add(1);
 					continue;
 				}
 				QCheckBox* latch = gui->findChild<QCheckBox*>();
@@ -1016,7 +1017,7 @@ int SkinGallery::runVstFillSelfTest()
 			{
 				fprintf(stderr, "[VST fill selftest] %s: expected 8 slot menus, found %d\n",
 					label.constData(), int(menus.size()));
-				failures++;
+				verdict.add(1);
 				continue;
 			}
 			bool ok = true;
@@ -1029,7 +1030,7 @@ int SkinGallery::runVstFillSelfTest()
 			}
 			if (!ok)
 			{
-				failures++;
+				verdict.add(1);
 				fprintf(stderr, "[VST fill selftest] %s: expected %s, menus offer:\n", label.constData(),
 					c.expected.join(QLatin1Char(',')).toUtf8().constData());
 				for (const QStringList& menu : menus)
@@ -1042,307 +1043,294 @@ int SkinGallery::runVstFillSelfTest()
 			}
 		}
 	}
-	failures += checkFillCellFit();
-	fprintf(stderr, "[VST fill selftest] %s (%d failure(s))\n", failures == 0 ? "PASS" : "FAIL", failures);
-	return failures == 0 ? 0 : 1;
+	verdict.add(checkFillCellFit());
+	return verdict.finish();
 }
 
-int SkinGallery::runRoutingEditTest()
+namespace
 {
-	qWarning("RoutingEditTest: starting");
-	const GalleryFixture fixture("RoutingEditTest");
-	if (!fixture.isValid())
-		return 2;
-	const QString& configPath = fixture.configPath();
+// What the routing edit steps share.
+QString lineText(const RowScene& scene, int row)
+{
+	const FilterTable* table = scene.table();
+	return table != nullptr && row < table->documentItems().size()
+		? table->documentItems().at(row)->text.trimmed() : QString();
+}
 
-	int failures = 0;
-	const auto settle = []() {
-		QApplication::processEvents();
-		QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
-		QApplication::processEvents();
-	};
-	const auto check = [&failures](bool ok, const QString& what) {
-		if (!ok)
+RoutingView* liveView(FilterCardRow* row)
+{
+	// MultiConvolution rebuilds its view after file metadata arrives and
+	// hides the superseded one until deleteLater lands.
+	RoutingView* view = nullptr;
+	for (RoutingView* candidate : row->findChildren<RoutingView*>())
+		if (candidate->isVisible())
+			view = candidate;
+	return view;
+}
+
+void pressEnter(QWidget* editor)
+{
+	QKeyEvent enterPress(QEvent::KeyPress, Qt::Key_Return, Qt::NoModifier);
+	QApplication::sendEvent(editor, &enterPress);
+}
+
+// The source editor's own accounting: text plus the sheet's padding and
+// hairline must fit the field, or the token is unreadable.
+bool editorFits(const QLineEdit* editor)
+{
+	return editor->fontMetrics().horizontalAdvance(editor->text()) + 14 <= editor->width()
+		&& editor->height() >= editor->fontMetrics().height() + 4;
+}
+
+// Retype the open source editor's token and commit it with Enter; the
+// editor must be the focus widget the view just opened.
+QLineEdit* retype(RoutingView* view, const QString& target, const QString& token)
+{
+	view->grab();
+	view->galleryShowcase(QStringLiteral("editSource:") + target);
+	QApplication::processEvents();
+	QLineEdit* editor = view->findChild<QLineEdit*>(QStringLiteral("StepSourceEditor"));
+	if (editor == nullptr || !editor->isVisible())
+		return nullptr;
+	editor->setText(token);
+	pressEnter(editor);
+	settleEvents();
+	return editor;
+}
+
+// Part 1: the minimal step list over an empty Copy on a stereo endpoint.
+void stepListEditsFollowTheTokenGrammar(GateVerdict& verdict, const QString& configPath, const std::shared_ptr<GalleryAPOInfo>& stereo)
+{
+	SkinManager::instance()->applySkin(QStringLiteral("minimal"), true);
+	RowScene scene;
+	QList<FilterCardRow*> rows = scene.buildGateRows(configPath,
+		{ QStringLiteral("Copy:") }, stereo, 0x3);
+	RoutingView* view = rows.size() == 1 ? rows[0]->findChild<RoutingView*>() : nullptr;
+	if (!verdict.expect(view != nullptr, QStringLiteral("minimal Copy row has no routing view")))
+	{
+		verdict.add(10);
+	}
+	else
+	{
+		// Two virtual channels typed at the prompt, the way an upmix is
+		// started: they must be offered as sources from then on.
+		for (const QString& name : { QStringLiteral("VL"), QStringLiteral("VR") })
 		{
-			qWarning("RoutingEditTest: %s", qPrintable(what));
-			failures++;
+			view->galleryShowcase(QStringLiteral("addChannel"));
+			QApplication::processEvents();
+			QLineEdit* prompt = qobject_cast<QLineEdit*>(QApplication::focusWidget());
+			if (!verdict.expect(prompt != nullptr, QStringLiteral("the add-channel prompt did not take focus")))
+				break;
+			verdict.expect(editorFits(prompt) || prompt->text().isEmpty(),
+				QStringLiteral("the add-channel prompt clips its text"));
+			prompt->setText(name);
+			verdict.expect(editorFits(prompt), QStringLiteral("the add-channel prompt clips '%1'").arg(name));
+			pressEnter(prompt);
+			settleEvents();
 		}
-		return ok;
-	};
-	const auto lineText = [](QScrollArea& scrollArea, int row) {
-		const FilterTable* table = qobject_cast<FilterTable*>(scrollArea.widget());
-		return table != nullptr && row < table->documentItems().size()
-			? table->documentItems().at(row)->text.trimmed() : QString();
-	};
-	const auto liveView = [](FilterCardRow* row) -> RoutingView* {
-		// MultiConvolution rebuilds its view after file metadata arrives and
-		// hides the superseded one until deleteLater lands.
-		RoutingView* view = nullptr;
-		for (RoutingView* candidate : row->findChildren<RoutingView*>())
-			if (candidate->isVisible())
-				view = candidate;
-		return view;
-	};
-	const auto pressEnter = [](QWidget* editor) {
-		QKeyEvent enterPress(QEvent::KeyPress, Qt::Key_Return, Qt::NoModifier);
-		QApplication::sendEvent(editor, &enterPress);
-	};
-	// The source editor's own accounting: text plus the sheet's padding and
-	// hairline must fit the field, or the token is unreadable.
-	const auto editorFits = [](QLineEdit* editor) {
-		return editor->fontMetrics().horizontalAdvance(editor->text()) + 14 <= editor->width()
-			&& editor->height() >= editor->fontMetrics().height() + 4;
-	};
-	// Retype the open source editor's token and commit it with Enter; the
-	// editor must be the focus widget the view just opened.
-	const auto retype = [&](RoutingView* view, const QString& target, const QString& token) -> QLineEdit* {
+		const QStringList before = view->sourceCandidates(QStringLiteral("L"));
+		verdict.expect(before == QStringList({ QStringLiteral("L"), QStringLiteral("R"), QStringLiteral("VL"), QStringLiteral("VR") }),
+			QStringLiteral("first source hint for L is '%1' (expected L R VL VR)").arg(before.join(' ')));
+
+		verdict.expect(view->connectSource(QStringLiteral("L"), QStringLiteral("L")),
+			QStringLiteral("connecting L to L was refused"));
+		settleEvents();
+		verdict.expect(lineText(scene, 0) == QStringLiteral("Copy: L=L"),
+			QStringLiteral("after L=L the line is '%1'").arg(lineText(scene, 0)));
+		verdict.expect(rows[0]->findChild<RoutingView*>() == view,
+			QStringLiteral("the Copy row rebuilt its routing view on an edit"));
+		// The report: from the second source on, the hint shrank to R.
+		const QStringList after = view->sourceCandidates(QStringLiteral("L"));
+		verdict.expect(after == QStringList({ QStringLiteral("R"), QStringLiteral("VL"), QStringLiteral("VR") }),
+			QStringLiteral("second source hint for L is '%1' (expected R VL VR)").arg(after.join(' ')));
+
+		// The source editor: readable, and the token grammar of the line.
 		view->grab();
-		view->galleryShowcase(QStringLiteral("editSource:") + target);
+		view->galleryShowcase(QStringLiteral("editSource:L"));
 		QApplication::processEvents();
 		QLineEdit* editor = view->findChild<QLineEdit*>(QStringLiteral("StepSourceEditor"));
-		if (editor == nullptr || !editor->isVisible())
-			return nullptr;
-		editor->setText(token);
-		pressEnter(editor);
-		settle();
-		return editor;
-	};
-
-	auto stereo = std::make_shared<GalleryAPOInfo>(
-		L"Speakers", L"Example Audio", false, true, 2, 0x3);
-
-	// Part 1: the minimal step list over an empty Copy on a stereo endpoint.
-	{
-		SkinManager::instance()->applySkin(QStringLiteral("minimal"), true);
-		QScrollArea scrollArea;
-		scrollArea.resize(960, 720);
-		QList<FilterCardRow*> rows = buildGateRows(scrollArea, configPath,
-			{ QStringLiteral("Copy:") }, stereo, 0x3);
-		RoutingView* view = rows.size() == 1 ? rows[0]->findChild<RoutingView*>() : nullptr;
-		if (!check(view != nullptr, QStringLiteral("minimal Copy row has no routing view")))
+		if (verdict.expect(editor != nullptr && editor->isVisible(), QStringLiteral("the source editor did not open")))
 		{
-			failures += 10;
+			verdict.expect(editor->text() == QStringLiteral("L"),
+				QStringLiteral("the source editor holds '%1' (expected L)").arg(editor->text()));
+			verdict.expect(editorFits(editor),
+				QStringLiteral("the source editor (%1x%2) clips '%3'")
+				.arg(editor->width()).arg(editor->height()).arg(editor->text()));
+			editor->setText(QStringLiteral("-0.000dB*LFE"));
+			verdict.expect(editorFits(editor),
+				QStringLiteral("the source editor (%1 px) clips a full token").arg(editor->width()));
+			editor->setText(QStringLiteral("0.5*R"));
+			pressEnter(editor);
+			settleEvents();
+			verdict.expect(lineText(scene, 0) == QStringLiteral("Copy: L=0.5*R"),
+				QStringLiteral("after retyping 0.5*R the line is '%1'").arg(lineText(scene, 0)));
 		}
+		if (retype(view, QStringLiteral("L"), QStringLiteral("INV")) != nullptr)
+			verdict.expect(lineText(scene, 0) == QStringLiteral("Copy: L=-1.0*R"),
+				QStringLiteral("a bare INV keeps the channel: line is '%1'").arg(lineText(scene, 0)));
 		else
+			verdict.expect(false, QStringLiteral("the source editor did not reopen for INV"));
+		if (retype(view, QStringLiteral("L"), QStringLiteral("VL")) != nullptr)
+			verdict.expect(lineText(scene, 0) == QStringLiteral("Copy: L=VL"),
+				QStringLiteral("a bare channel is unity: line is '%1'").arg(lineText(scene, 0)));
+		else
+			verdict.expect(false, QStringLiteral("the source editor did not reopen for VL"));
+		if (retype(view, QStringLiteral("L"), QStringLiteral("L+R")) != nullptr)
+			verdict.expect(lineText(scene, 0) == QStringLiteral("Copy: L=VL"),
+				QStringLiteral("an unreadable token must leave the line: it is '%1'").arg(lineText(scene, 0)));
+		else
+			verdict.expect(false, QStringLiteral("the source editor did not reopen for L+R"));
+		if (retype(view, QStringLiteral("L"), QString()) != nullptr)
+			verdict.expect(lineText(scene, 0) == QStringLiteral("Copy:"),
+				QStringLiteral("an emptied token removes the source: line is '%1'").arg(lineText(scene, 0)));
+		else
+			verdict.expect(false, QStringLiteral("the source editor did not reopen for removal"));
+	}
+}
+
+// Part 2: MultiConvolution over the 4-channel BRIR - a port retyped in
+// the same editor is the port, not a gain.
+void retypedMultiConvolutionPortStaysAPort(GateVerdict& verdict, const QString& configPath, const std::shared_ptr<GalleryAPOInfo>& stereo)
+{
+	SkinManager::instance()->applySkin(QStringLiteral("minimal"), true);
+	RowScene scene;
+	QList<FilterCardRow*> rows = scene.buildGateRows(configPath,
+		{ QStringLiteral("MultiConvolution: L=0 R=0 brir.wav") }, stereo, 0x3);
+	RoutingView* view = rows.size() == 1 ? liveView(rows[0]) : nullptr;
+	if (!verdict.expect(view != nullptr, QStringLiteral("minimal MultiConvolution row has no routing view")))
+	{
+		verdict.add(4);
+	}
+	else
+	{
+		const QStringList hint = view->sourceCandidates(QStringLiteral("R"));
+		verdict.expect(hint == QStringList({ QStringLiteral("1"), QStringLiteral("2"), QStringLiteral("3") }),
+			QStringLiteral("MultiConvolution source hint for R is '%1' (expected 1 2 3)").arg(hint.join(' ')));
+		view->grab();
+		view->galleryShowcase(QStringLiteral("editSource:R"));
+		QApplication::processEvents();
+		QLineEdit* editor = view->findChild<QLineEdit*>(QStringLiteral("StepSourceEditor"));
+		if (verdict.expect(editor != nullptr && editor->isVisible(), QStringLiteral("the MultiConvolution source editor did not open")))
 		{
-			// Two virtual channels typed at the prompt, the way an upmix is
-			// started: they must be offered as sources from then on.
-			for (const QString& name : { QStringLiteral("VL"), QStringLiteral("VR") })
-			{
-				view->galleryShowcase(QStringLiteral("addChannel"));
-				QApplication::processEvents();
-				QLineEdit* prompt = qobject_cast<QLineEdit*>(QApplication::focusWidget());
-				if (!check(prompt != nullptr, QStringLiteral("the add-channel prompt did not take focus")))
-					break;
-				check(editorFits(prompt) || prompt->text().isEmpty(),
-					QStringLiteral("the add-channel prompt clips its text"));
-				prompt->setText(name);
-				check(editorFits(prompt), QStringLiteral("the add-channel prompt clips '%1'").arg(name));
-				pressEnter(prompt);
-				settle();
-			}
-			const QStringList before = view->sourceCandidates(QStringLiteral("L"));
-			check(before == QStringList({ QStringLiteral("L"), QStringLiteral("R"), QStringLiteral("VL"), QStringLiteral("VR") }),
-				QStringLiteral("first source hint for L is '%1' (expected L R VL VR)").arg(before.join(' ')));
-
-			check(view->connectSource(QStringLiteral("L"), QStringLiteral("L")),
-				QStringLiteral("connecting L to L was refused"));
-			settle();
-			check(lineText(scrollArea, 0) == QStringLiteral("Copy: L=L"),
-				QStringLiteral("after L=L the line is '%1'").arg(lineText(scrollArea, 0)));
-			check(rows[0]->findChild<RoutingView*>() == view,
-				QStringLiteral("the Copy row rebuilt its routing view on an edit"));
-			// The report: from the second source on, the hint shrank to R.
-			const QStringList after = view->sourceCandidates(QStringLiteral("L"));
-			check(after == QStringList({ QStringLiteral("R"), QStringLiteral("VL"), QStringLiteral("VR") }),
-				QStringLiteral("second source hint for L is '%1' (expected R VL VR)").arg(after.join(' ')));
-
-			// The source editor: readable, and the token grammar of the line.
-			view->grab();
-			view->galleryShowcase(QStringLiteral("editSource:L"));
-			QApplication::processEvents();
-			QLineEdit* editor = view->findChild<QLineEdit*>(QStringLiteral("StepSourceEditor"));
-			if (check(editor != nullptr && editor->isVisible(), QStringLiteral("the source editor did not open")))
-			{
-				check(editor->text() == QStringLiteral("L"),
-					QStringLiteral("the source editor holds '%1' (expected L)").arg(editor->text()));
-				check(editorFits(editor),
-					QStringLiteral("the source editor (%1x%2) clips '%3'")
-					.arg(editor->width()).arg(editor->height()).arg(editor->text()));
-				editor->setText(QStringLiteral("-0.000dB*LFE"));
-				check(editorFits(editor),
-					QStringLiteral("the source editor (%1 px) clips a full token").arg(editor->width()));
-				editor->setText(QStringLiteral("0.5*R"));
-				pressEnter(editor);
-				settle();
-				check(lineText(scrollArea, 0) == QStringLiteral("Copy: L=0.5*R"),
-					QStringLiteral("after retyping 0.5*R the line is '%1'").arg(lineText(scrollArea, 0)));
-			}
-			if (retype(view, QStringLiteral("L"), QStringLiteral("INV")) != nullptr)
-				check(lineText(scrollArea, 0) == QStringLiteral("Copy: L=-1.0*R"),
-					QStringLiteral("a bare INV keeps the channel: line is '%1'").arg(lineText(scrollArea, 0)));
-			else
-				check(false, QStringLiteral("the source editor did not reopen for INV"));
-			if (retype(view, QStringLiteral("L"), QStringLiteral("VL")) != nullptr)
-				check(lineText(scrollArea, 0) == QStringLiteral("Copy: L=VL"),
-					QStringLiteral("a bare channel is unity: line is '%1'").arg(lineText(scrollArea, 0)));
-			else
-				check(false, QStringLiteral("the source editor did not reopen for VL"));
-			if (retype(view, QStringLiteral("L"), QStringLiteral("L+R")) != nullptr)
-				check(lineText(scrollArea, 0) == QStringLiteral("Copy: L=VL"),
-					QStringLiteral("an unreadable token must leave the line: it is '%1'").arg(lineText(scrollArea, 0)));
-			else
-				check(false, QStringLiteral("the source editor did not reopen for L+R"));
-			if (retype(view, QStringLiteral("L"), QString()) != nullptr)
-				check(lineText(scrollArea, 0) == QStringLiteral("Copy:"),
-					QStringLiteral("an emptied token removes the source: line is '%1'").arg(lineText(scrollArea, 0)));
-			else
-				check(false, QStringLiteral("the source editor did not reopen for removal"));
+			verdict.expect(editor->text() == QStringLiteral("0"),
+				QStringLiteral("the MultiConvolution source editor holds '%1' (expected 0)").arg(editor->text()));
+			verdict.expect(editorFits(editor),
+				QStringLiteral("the MultiConvolution source editor (%1x%2) clips '%3'")
+				.arg(editor->width()).arg(editor->height()).arg(editor->text()));
+			editor->setText(QStringLiteral("1"));
+			pressEnter(editor);
+			settleEvents();
+			verdict.expect(lineText(scene, 0) == QStringLiteral("MultiConvolution: L=0 R=1 brir.wav"),
+				QStringLiteral("after retyping port 1 the line is '%1'").arg(lineText(scene, 0)));
 		}
 	}
+}
 
-	// Part 2: MultiConvolution over the 4-channel BRIR - a port retyped in
-	// the same editor is the port, not a gain.
+// Part 3: the card's body never scrolls on its own. The row hosts its
+// editor in a scroll area whose vertical bar is off; if that area is ever
+// shorter than its content the wheel moves the body inside the card, with
+// nothing on screen to say so. A 16-channel file over a 7.1.4 endpoint,
+// with the target fold opened, is the tallest body a MultiConvolution row
+// has.
+void cardBodyNeverScrollsOnItsOwn(GateVerdict& verdict, const QString& configPath)
+{
+	const QDir refs = QFileInfo(configPath).dir();
+	verdict.expect(writeWavFile(refs.filePath(QStringLiteral("brir16.wav")), 16, 48000, 4800),
+		QStringLiteral("could not write the 16-channel test file"));
+	auto atmos = std::make_shared<GalleryAPOInfo>(
+		L"Speakers", L"Example Audio 7.1.4", false, true, 12, 0x2D63F);
+	// Copy rides the same body and the same boards, with the endpoint's
+	// twelve channels on both sides.
+	const QStringList lines = { QStringLiteral("MultiConvolution: L=0 R=1 brir16.wav"), QStringLiteral("Copy: L=R") };
+	for (const QString& line : lines)
+	for (ISkin* skin : Skins::all())
 	{
-		SkinManager::instance()->applySkin(QStringLiteral("minimal"), true);
-		QScrollArea scrollArea;
-		scrollArea.resize(960, 720);
-		QList<FilterCardRow*> rows = buildGateRows(scrollArea, configPath,
-			{ QStringLiteral("MultiConvolution: L=0 R=0 brir.wav") }, stereo, 0x3);
+		const QString command = line.section(QLatin1Char(':'), 0, 0);
+		SkinManager::instance()->applySkin(skin->id(), true);
+		const QString who = skin->id() + QLatin1Char(' ') + command;
+		RowScene scene;
+		QList<FilterCardRow*> rows = scene.buildGateRows(configPath, { line }, atmos, 0x2D63F);
 		RoutingView* view = rows.size() == 1 ? liveView(rows[0]) : nullptr;
-		if (!check(view != nullptr, QStringLiteral("minimal MultiConvolution row has no routing view")))
+		if (!verdict.expect(view != nullptr, QStringLiteral("%1 row has no routing view").arg(who)))
+			continue;
+		for (const char* state : { "collapsed", "expanded" })
 		{
-			failures += 4;
-		}
-		else
-		{
-			const QStringList hint = view->sourceCandidates(QStringLiteral("R"));
-			check(hint == QStringList({ QStringLiteral("1"), QStringLiteral("2"), QStringLiteral("3") }),
-				QStringLiteral("MultiConvolution source hint for R is '%1' (expected 1 2 3)").arg(hint.join(' ')));
-			view->grab();
-			view->galleryShowcase(QStringLiteral("editSource:R"));
-			QApplication::processEvents();
-			QLineEdit* editor = view->findChild<QLineEdit*>(QStringLiteral("StepSourceEditor"));
-			if (check(editor != nullptr && editor->isVisible(), QStringLiteral("the MultiConvolution source editor did not open")))
-			{
-				check(editor->text() == QStringLiteral("0"),
-					QStringLiteral("the MultiConvolution source editor holds '%1' (expected 0)").arg(editor->text()));
-				check(editorFits(editor),
-					QStringLiteral("the MultiConvolution source editor (%1x%2) clips '%3'")
-					.arg(editor->width()).arg(editor->height()).arg(editor->text()));
-				editor->setText(QStringLiteral("1"));
-				pressEnter(editor);
-				settle();
-				check(lineText(scrollArea, 0) == QStringLiteral("MultiConvolution: L=0 R=1 brir.wav"),
-					QStringLiteral("after retyping port 1 the line is '%1'").arg(lineText(scrollArea, 0)));
-			}
-		}
-	}
+			if (QLatin1String(state) == QLatin1String("expanded"))
+				view->galleryShowcase(QStringLiteral("expanded"));
+			settleEvents();
+			if (FilterTable* table = scene.table())
+				if (table->layout() != nullptr)
+					table->layout()->activate();
+			settleEvents();
+			QScrollArea* body = rows[0]->findChild<QScrollArea*>(QStringLiteral("FilterCardEditorScroll"));
+			if (!verdict.expect(body != nullptr && body->widget() != nullptr,
+				QStringLiteral("%1 row has no editor body").arg(who)))
+				break;
+			const int reach = body->verticalScrollBar()->maximum();
+			const QScrollBar* across = body->horizontalScrollBar();
+			const int sideways = across->maximum();
+			qWarning("RoutingEditTest: body %s %s: scroll %d, content %dx%d (hint %d), reach %d, sideways %d (bar %s, %d px), viewport %dx%d",
+				qPrintable(who), state, body->height(), body->widget()->width(), body->widget()->height(),
+				body->widget()->sizeHint().height(), reach, sideways, across->isVisible() ? "shown" : "hidden",
+				across->height(), body->viewport()->width(), body->viewport()->height());
+			verdict.expect(sideways == 0,
+				QStringLiteral("%1 body (%2) is %3 px wider than its card: only the board scrolls sideways")
+				.arg(who, QLatin1String(state)).arg(sideways));
 
-	// Part 3: the card's body never scrolls on its own. The row hosts its
-	// editor in a scroll area whose vertical bar is off; if that area is ever
-	// shorter than its content the wheel moves the body inside the card, with
-	// nothing on screen to say so. A 16-channel file over a 7.1.4 endpoint,
-	// with the target fold opened, is the tallest body a MultiConvolution row
-	// has.
-	{
-		const QDir refs = QFileInfo(configPath).dir();
-		check(writeWavFile(refs.filePath(QStringLiteral("brir16.wav")), 16, 48000, 4800),
-			QStringLiteral("could not write the 16-channel test file"));
-		auto atmos = std::make_shared<GalleryAPOInfo>(
-			L"Speakers", L"Example Audio 7.1.4", false, true, 12, 0x2D63F);
-		// Copy rides the same body and the same boards, with the endpoint's
-		// twelve channels on both sides.
-		const QStringList lines = { QStringLiteral("MultiConvolution: L=0 R=1 brir16.wav"), QStringLiteral("Copy: L=R") };
-		for (const QString& line : lines)
-		for (ISkin* skin : Skins::all())
-		{
-			const QString command = line.section(QLatin1Char(':'), 0, 0);
-			SkinManager::instance()->applySkin(skin->id(), true);
-			const QString who = skin->id() + QLatin1Char(' ') + command;
-			QScrollArea scrollArea;
-			scrollArea.resize(960, 720);
-			QList<FilterCardRow*> rows = buildGateRows(scrollArea, configPath, { line }, atmos, 0x2D63F);
-			RoutingView* view = rows.size() == 1 ? liveView(rows[0]) : nullptr;
-			if (!check(view != nullptr, QStringLiteral("%1 row has no routing view").arg(who)))
-				continue;
-			for (const char* state : { "collapsed", "expanded" })
-			{
-				if (QLatin1String(state) == QLatin1String("expanded"))
-					view->galleryShowcase(QStringLiteral("expanded"));
-				settle();
-				if (FilterTable* table = qobject_cast<FilterTable*>(scrollArea.widget()))
-					if (table->layout() != nullptr)
-						table->layout()->activate();
-				settle();
-				QScrollArea* body = rows[0]->findChild<QScrollArea*>(QStringLiteral("FilterCardEditorScroll"));
-				if (!check(body != nullptr && body->widget() != nullptr,
-					QStringLiteral("%1 row has no editor body").arg(who)))
-					break;
-				const int reach = body->verticalScrollBar()->maximum();
-				const QScrollBar* across = body->horizontalScrollBar();
-				const int sideways = across->maximum();
-				qWarning("RoutingEditTest: body %s %s: scroll %d, content %dx%d (hint %d), reach %d, sideways %d (bar %s, %d px), viewport %dx%d",
-					qPrintable(who), state, body->height(), body->widget()->width(), body->widget()->height(),
-					body->widget()->sizeHint().height(), reach, sideways, across->isVisible() ? "shown" : "hidden",
-					across->height(), body->viewport()->width(), body->viewport()->height());
-				check(sideways == 0,
-					QStringLiteral("%1 body (%2) is %3 px wider than its card: only the board scrolls sideways")
-					.arg(who, QLatin1String(state)).arg(sideways));
-
-				// The board is never cut off at the card's edge. When it is
-				// wider than the card its own scroll shows a bar, below the
-				// board and not over its last row.
-				QScrollArea* boardScroll = qobject_cast<QScrollArea*>(view->parentWidget() != nullptr
-					? view->parentWidget()->parentWidget() : nullptr);
-				if (!check(boardScroll != nullptr,
-					QStringLiteral("%1 board (%2) has no sideways scroll").arg(who, QLatin1String(state))))
-					break;
-				const QScrollBar* boardBar = boardScroll->horizontalScrollBar();
-				qWarning("RoutingEditTest: board %s %s: view %dx%d (hint %dx%d), viewport %dx%d, sideways %d, bar %s",
-					qPrintable(who), state, view->width(), view->height(), view->sizeHint().width(),
-					view->sizeHint().height(), boardScroll->viewport()->width(), boardScroll->viewport()->height(),
-					boardBar->maximum(), boardBar->isVisible() ? "shown" : "hidden");
-				check(view->width() >= view->sizeHint().width(),
-					QStringLiteral("%1 board (%2) is %3 px wide and needs %4")
-					.arg(who, QLatin1String(state)).arg(view->width()).arg(view->sizeHint().width()));
-				check(boardScroll->verticalScrollBar()->maximum() == 0 && boardScroll->viewport()->height() >= view->height(),
-					QStringLiteral("%1 board (%2): %3 px of its height is under the bar or out of reach")
-					.arg(who, QLatin1String(state)).arg(view->height() - boardScroll->viewport()->height()));
-				if (view->width() > boardScroll->viewport()->width())
-					check(boardBar->isVisible() && boardBar->maximum() > 0,
-						QStringLiteral("%1 board (%2) is wider than its card and shows no bar")
-						.arg(who, QLatin1String(state)));
-				check(reach == 0,
-					QStringLiteral("%1 body (%2) scrolls %3 px inside its card")
-					.arg(who, QLatin1String(state)).arg(reach));
-				check(body->widget()->height() <= body->widget()->sizeHint().height() + 1,
-					QStringLiteral("%1 body (%2) is %3 px tall for %4 px of content")
-					.arg(who, QLatin1String(state)).arg(body->widget()->height()).arg(body->widget()->sizeHint().height()));
-				// The card follows its body. The body had the right height
-				// while the row above it kept the old one, and the opened
-				// board was cut off at the card's lower edge, with the control
-				// that folds it again (Matrix and Minimal Copy cards).
-				const int bodyBottom = body->mapTo(rows[0], QPoint(0, body->height())).y();
-				check(bodyBottom <= rows[0]->height(),
-					QStringLiteral("%1 body (%2) ends %3 px below its card, which is %4 px tall")
-					.arg(who, QLatin1String(state)).arg(bodyBottom - rows[0]->height()).arg(rows[0]->height()));
-			}
+			// The board is never cut off at the card's edge. When it is
+			// wider than the card its own scroll shows a bar, below the
+			// board and not over its last row.
+			QScrollArea* boardScroll = qobject_cast<QScrollArea*>(view->parentWidget() != nullptr
+				? view->parentWidget()->parentWidget() : nullptr);
+			if (!verdict.expect(boardScroll != nullptr,
+				QStringLiteral("%1 board (%2) has no sideways scroll").arg(who, QLatin1String(state))))
+				break;
+			const QScrollBar* boardBar = boardScroll->horizontalScrollBar();
+			qWarning("RoutingEditTest: board %s %s: view %dx%d (hint %dx%d), viewport %dx%d, sideways %d, bar %s",
+				qPrintable(who), state, view->width(), view->height(), view->sizeHint().width(),
+				view->sizeHint().height(), boardScroll->viewport()->width(), boardScroll->viewport()->height(),
+				boardBar->maximum(), boardBar->isVisible() ? "shown" : "hidden");
+			verdict.expect(view->width() >= view->sizeHint().width(),
+				QStringLiteral("%1 board (%2) is %3 px wide and needs %4")
+				.arg(who, QLatin1String(state)).arg(view->width()).arg(view->sizeHint().width()));
+			verdict.expect(boardScroll->verticalScrollBar()->maximum() == 0 && boardScroll->viewport()->height() >= view->height(),
+				QStringLiteral("%1 board (%2): %3 px of its height is under the bar or out of reach")
+				.arg(who, QLatin1String(state)).arg(view->height() - boardScroll->viewport()->height()));
+			if (view->width() > boardScroll->viewport()->width())
+				verdict.expect(boardBar->isVisible() && boardBar->maximum() > 0,
+					QStringLiteral("%1 board (%2) is wider than its card and shows no bar")
+					.arg(who, QLatin1String(state)));
+			verdict.expect(reach == 0,
+				QStringLiteral("%1 body (%2) scrolls %3 px inside its card")
+				.arg(who, QLatin1String(state)).arg(reach));
+			verdict.expect(body->widget()->height() <= body->widget()->sizeHint().height() + 1,
+				QStringLiteral("%1 body (%2) is %3 px tall for %4 px of content")
+				.arg(who, QLatin1String(state)).arg(body->widget()->height()).arg(body->widget()->sizeHint().height()));
+			// The card follows its body. The body had the right height
+			// while the row above it kept the old one, and the opened
+			// board was cut off at the card's lower edge, with the control
+			// that folds it again (Matrix and Minimal Copy cards).
+			const int bodyBottom = body->mapTo(rows[0], QPoint(0, body->height())).y();
+			verdict.expect(bodyBottom <= rows[0]->height(),
+				QStringLiteral("%1 body (%2) ends %3 px below its card, which is %4 px tall")
+				.arg(who, QLatin1String(state)).arg(bodyBottom - rows[0]->height()).arg(rows[0]->height()));
 		}
 	}
+}
 
-	// Shared routing commit contract, through each renderer's real editor:
-	// rejected input must not notify the host, not just retain the bytes.
+// Shared routing commit contract, through each renderer's real editor:
+// rejected input must not notify the host, not just retain the bytes.
+void rejectedRoutingTextNeverNotifies(GateVerdict& verdict, const QString& configPath, const std::shared_ptr<GalleryAPOInfo>& stereo)
+{
 	for (ISkin* skin : Skins::all())
 	{
 		const QString name = skin->id();
 		SkinManager::instance()->applySkin(name, true);
-		QScrollArea scrollArea;
-		scrollArea.resize(960, 720);
-		QList<FilterCardRow*> rows = buildGateRows(scrollArea, configPath,
+		RowScene scene;
+		QList<FilterCardRow*> rows = scene.buildGateRows(configPath,
 			{ QStringLiteral("Copy: VC=0.5*L") }, stereo, 0x3);
 		RoutingView* view = rows.size() == 1 ? liveView(rows[0]) : nullptr;
-		if (!check(view != nullptr, QStringLiteral("%1: routing commit view missing").arg(name)))
+		if (!verdict.expect(view != nullptr, QStringLiteral("%1: routing commit view missing").arg(name)))
 			continue;
 
 		int notifications = 0;
@@ -1366,64 +1354,66 @@ int SkinGallery::runRoutingEditTest()
 						if (candidate->isVisible())
 							editor = candidate;
 				}
-			if (!check(editor != nullptr, QStringLiteral("%1: routing editor did not open").arg(name)))
+			if (!verdict.expect(editor != nullptr, QStringLiteral("%1: routing editor did not open").arg(name)))
 				return;
 			editor->setText(text);
 			pressEnter(editor);
-			settle();
+			settleEvents();
 		};
 		for (const QString& invalid : { QStringLiteral("inf"), QStringLiteral("bad*L") })
 		{
-			const QString before = lineText(scrollArea, 0);
+			const QString before = lineText(scene, 0);
 			// A bare word is a channel in the step-list grammar, so qualify
 			// infinity as a factor there rather than testing a valid name.
 			commit(name == QLatin1String("minimal") && invalid == QLatin1String("inf")
 				? QStringLiteral("inf*L") : invalid);
-			check(notifications == 0, QStringLiteral("%1: rejected routing text emitted a change").arg(name));
-			check(lineText(scrollArea, 0) == before,
+			verdict.expect(notifications == 0, QStringLiteral("%1: rejected routing text emitted a change").arg(name));
+			verdict.expect(lineText(scene, 0) == before,
 				QStringLiteral("%1: rejected routing text changed the line").arg(name));
 		}
 		commit(QStringLiteral("INV"));
-		check(notifications == 1, QStringLiteral("%1: INV did not emit exactly one change").arg(name));
-		check(lineText(scrollArea, 0) == QStringLiteral("Copy: VC=-1.0*L"),
+		verdict.expect(notifications == 1, QStringLiteral("%1: INV did not emit exactly one change").arg(name));
+		verdict.expect(lineText(scene, 0) == QStringLiteral("Copy: VC=-1.0*L"),
 			QStringLiteral("%1: INV did not invert the source").arg(name));
 		if (name == QLatin1String("flat") || name == QLatin1String("minimal"))
 		{
 			commit(QStringLiteral("L"));
-			check(lineText(scrollArea, 0) == QStringLiteral("Copy: VC=L"),
+			verdict.expect(lineText(scene, 0) == QStringLiteral("Copy: VC=L"),
 				QStringLiteral("%1: re-entering a source did not restore unity").arg(name));
 		}
 		const int beforeAdd = notifications;
-		const QString lineBeforeAdd = lineText(scrollArea, 0);
+		const QString lineBeforeAdd = lineText(scene, 0);
 		for (const QString& channel : { QStringLiteral("NewBus"), QStringLiteral("newbus"), QStringLiteral("VC") })
 		{
 			view->galleryShowcase(QStringLiteral("addChannel"));
 			QApplication::processEvents();
 			QLineEdit* editor = qobject_cast<QLineEdit*>(QApplication::focusWidget());
-			if (!check(editor != nullptr, QStringLiteral("%1: channel editor missing").arg(name)))
+			if (!verdict.expect(editor != nullptr, QStringLiteral("%1: channel editor missing").arg(name)))
 				break;
 			editor->setText(channel);
 			pressEnter(editor);
-			settle();
+			settleEvents();
 		}
 		// Qt delivers routingChanged through the connected lambda during
 		// pressEnter/settle; cppcheck cannot see that callback write.
 		// cppcheck-suppress knownConditionTrueFalse
-		check(notifications == beforeAdd && lineText(scrollArea, 0) == lineBeforeAdd,
+		verdict.expect(notifications == beforeAdd && lineText(scene, 0) == lineBeforeAdd,
 			QStringLiteral("%1: empty channel additions changed the routing").arg(name));
 		QObject::disconnect(connection);
 	}
+}
 
-	// Part 3: ALL releases on the next pick, in every skin, on both cards.
+// Part 3: ALL releases on the next pick, in every skin, on both cards.
+void allReleasesOnTheNextPick(GateVerdict& verdict, const QString& configPath, const std::shared_ptr<GalleryAPOInfo>& stereo)
+{
 	for (ISkin* skin : Skins::all())
 	{
 		const QString name = skin->id();
 		SkinManager::instance()->applySkin(skin->id(), true);
-		QScrollArea scrollArea;
-		scrollArea.resize(960, 720);
-		QList<FilterCardRow*> rows = buildGateRows(scrollArea, configPath,
+		RowScene scene;
+		QList<FilterCardRow*> rows = scene.buildGateRows(configPath,
 			{ QStringLiteral("Channel: ALL"), QStringLiteral("Device: all") }, stereo, 0x3);
-		if (!check(rows.size() == 2, QStringLiteral("%1: expected 2 rows").arg(name)))
+		if (!verdict.expect(rows.size() == 2, QStringLiteral("%1: expected 2 rows").arg(name)))
 			continue;
 
 		QToolButton* seat = nullptr;
@@ -1437,16 +1427,16 @@ int SkinGallery::runRoutingEditTest()
 			else if (button->text() == QStringLiteral("R"))
 				seat = button;
 		}
-		if (check(seat != nullptr && allChannels != nullptr, QStringLiteral("%1: Channel card chips not found").arg(name)))
+		if (verdict.expect(seat != nullptr && allChannels != nullptr, QStringLiteral("%1: Channel card chips not found").arg(name)))
 		{
-			check(allChannels->isChecked(), QStringLiteral("%1: ALL is not checked for 'Channel: ALL'").arg(name));
-			check(seat->isEnabled(), QStringLiteral("%1: the R chip is inert while ALL is on").arg(name));
+			verdict.expect(allChannels->isChecked(), QStringLiteral("%1: ALL is not checked for 'Channel: ALL'").arg(name));
+			verdict.expect(seat->isEnabled(), QStringLiteral("%1: the R chip is inert while ALL is on").arg(name));
 			seat->click();
-			settle();
-			check(lineText(scrollArea, 0) == QStringLiteral("Channel: R"),
-				QStringLiteral("%1: after picking R the line is '%2'").arg(name, lineText(scrollArea, 0)));
-			check(!allChannels->isChecked(), QStringLiteral("%1: ALL stayed checked after the pick").arg(name));
-			check(seat->isChecked(), QStringLiteral("%1: the picked R chip is not checked").arg(name));
+			settleEvents();
+			verdict.expect(lineText(scene, 0) == QStringLiteral("Channel: R"),
+				QStringLiteral("%1: after picking R the line is '%2'").arg(name, lineText(scene, 0)));
+			verdict.expect(!allChannels->isChecked(), QStringLiteral("%1: ALL stayed checked after the pick").arg(name));
+			verdict.expect(seat->isChecked(), QStringLiteral("%1: the picked R chip is not checked").arg(name));
 		}
 
 		QToolButton* device = nullptr;
@@ -1460,60 +1450,62 @@ int SkinGallery::runRoutingEditTest()
 			else if (device == nullptr && button->isVisible())
 				device = button;
 		}
-		if (check(device != nullptr && allDevices != nullptr, QStringLiteral("%1: Device card chips not found").arg(name)))
+		if (verdict.expect(device != nullptr && allDevices != nullptr, QStringLiteral("%1: Device card chips not found").arg(name)))
 		{
-			check(allDevices->isChecked(), QStringLiteral("%1: All devices is not checked for 'Device: all'").arg(name));
-			check(device->isEnabled(), QStringLiteral("%1: the device chip is inert while all is on").arg(name));
+			verdict.expect(allDevices->isChecked(), QStringLiteral("%1: All devices is not checked for 'Device: all'").arg(name));
+			verdict.expect(device->isEnabled(), QStringLiteral("%1: the device chip is inert while all is on").arg(name));
 			device->click();
-			settle();
-			const QString line = lineText(scrollArea, 1);
-			check(line.startsWith(QStringLiteral("Device: ")) && line != QStringLiteral("Device: all") && line.size() > 8,
+			settleEvents();
+			const QString line = lineText(scene, 1);
+			verdict.expect(line.startsWith(QStringLiteral("Device: ")) && line != QStringLiteral("Device: all") && line.size() > 8,
 				QStringLiteral("%1: after picking a device the line is '%2'").arg(name, line));
-			check(!allDevices->isChecked(), QStringLiteral("%1: All devices stayed checked after the pick").arg(name));
-			check(device->isChecked(), QStringLiteral("%1: the picked device chip is not checked").arg(name));
+			verdict.expect(!allDevices->isChecked(), QStringLiteral("%1: All devices stayed checked after the pick").arg(name));
+			verdict.expect(device->isChecked(), QStringLiteral("%1: the picked device chip is not checked").arg(name));
 		}
 	}
+}
 
-	// Part 4: a channel added with Enter in the Hilbert card's add field. The
-	// field sits among the chips that Enter rebuilds, and the rebuild deleted
-	// it while QLineEdit was still handling the key: the Editor crashed.
+// Part 4: a channel added with Enter in the Hilbert card's add field. The
+// field sits among the chips that Enter rebuilds, and the rebuild deleted
+// it while QLineEdit was still handling the key: the Editor crashed.
+void hilbertAddFieldTakesAChannelOnEnter(GateVerdict& verdict, const QString& configPath, const std::shared_ptr<GalleryAPOInfo>& stereo)
+{
+	SkinManager::instance()->applySkin(QStringLiteral("studio"), true);
+	RowScene scene;
+	QList<FilterCardRow*> rows = scene.buildGateRows(configPath,
+		{ QStringLiteral("Hilbert: Shift=L Align=R Direction=-90") }, stereo, 0x3);
+	QLineEdit* add = rows.size() == 1 ? rows[0]->findChild<QLineEdit*>(QStringLiteral("ChannelChipAdd")) : nullptr;
+	if (verdict.expect(add != nullptr, QStringLiteral("Hilbert card: add-channel field not found")))
 	{
-		SkinManager::instance()->applySkin(QStringLiteral("studio"), true);
-		QScrollArea scrollArea;
-		scrollArea.resize(960, 720);
-		QList<FilterCardRow*> rows = buildGateRows(scrollArea, configPath,
-			{ QStringLiteral("Hilbert: Shift=L Align=R Direction=-90") }, stereo, 0x3);
-		QLineEdit* add = rows.size() == 1 ? rows[0]->findChild<QLineEdit*>(QStringLiteral("ChannelChipAdd")) : nullptr;
-		if (check(add != nullptr, QStringLiteral("Hilbert card: add-channel field not found")))
-		{
-			add->setText(QStringLiteral("VX"));
-			pressEnter(add);
-			settle();
-			check(lineText(scrollArea, 0).contains(QStringLiteral("VX")),
-				QStringLiteral("Hilbert card: the added channel is missing from '%1'").arg(lineText(scrollArea, 0)));
-		}
+		add->setText(QStringLiteral("VX"));
+		pressEnter(add);
+		settleEvents();
+		verdict.expect(lineText(scene, 0).contains(QStringLiteral("VX")),
+			QStringLiteral("Hilbert card: the added channel is missing from '%1'").arg(lineText(scene, 0)));
 	}
+}
 
-	// Part 5: the channel-mapping section of the Send and MultiConvolution
-	// cards. It is open unless the user folded it. Folding is a view state:
-	// the line stays as it is and the document is not marked edited. The
-	// folded section says its routing in the line's own grammar, the focus
-	// that was inside it goes to the fold button (not to another card), and a
-	// rebuilt row (a skin switch, an undo) comes back in the state the user
-	// left it in.
+// Part 5: the channel-mapping section of the Send and MultiConvolution
+// cards. It is open unless the user folded it. Folding is a view state:
+// the line stays as it is and the document is not marked edited. The
+// folded section says its routing in the line's own grammar, the focus
+// that was inside it goes to the fold button (not to another card), and a
+// rebuilt row (a skin switch, an undo) comes back in the state the user
+// left it in.
+void routingSectionFoldIsAViewState(GateVerdict& verdict, const QString& configPath, const std::shared_ptr<GalleryAPOInfo>& stereo)
+{
 	for (ISkin* skin : Skins::all())
 	{
 		const QString name = skin->id();
 		SkinManager::instance()->applySkin(name, true);
-		QScrollArea scrollArea;
-		scrollArea.resize(960, 720);
+		RowScene scene;
 		const QList<QString> lines = {
 			QStringLiteral("Send: {0d6a0000-0000-4000-8000-000000000002} L=L+0.5*R R=R Latency=20"),
 			QStringLiteral("MultiConvolution: L=0+1 R=2+3 brir.wav") };
 		const QStringList summaries = { QStringLiteral("L=L+0.5*R R=R"), QStringLiteral("L=0+1 R=2+3") };
-		buildGateRows(scrollArea, configPath, lines, stereo, 0x3);
-		FilterTable* table = qobject_cast<FilterTable*>(scrollArea.widget());
-		if (!check(table != nullptr, QStringLiteral("%1: the routing fold table was not built").arg(name)))
+		scene.buildGateRows(configPath, lines, stereo, 0x3);
+		FilterTable* table = scene.table();
+		if (!verdict.expect(table != nullptr, QStringLiteral("%1: the routing fold table was not built").arg(name)))
 			continue;
 		const auto rowAt = [&](int index) -> FilterCardRow* {
 			const QList<FilterCardRow*> current = table->findChildren<FilterCardRow*>(QString(), Qt::FindDirectChildrenOnly);
@@ -1527,7 +1519,7 @@ int SkinGallery::runRoutingEditTest()
 			QList<int> heights;
 			for (int pass = 0; pass < 20; pass++)
 			{
-				settle();
+				settleEvents();
 				if (table->layout() != nullptr)
 					table->layout()->activate();
 				QApplication::processEvents();
@@ -1547,7 +1539,7 @@ int SkinGallery::runRoutingEditTest()
 		};
 		int edits = 0;
 		QObject::connect(table, &FilterTable::linesChanged, table, [&edits]() { edits++; });
-		scrollArea.activateWindow();
+		scene.scrollArea().activateWindow();
 		relayout();
 
 		for (int i = 0; i < lines.size(); i++)
@@ -1556,10 +1548,10 @@ int SkinGallery::runRoutingEditTest()
 			FilterCardRow* row = rowAt(i);
 			RoutingSectionHead* head = row != nullptr ? row->findChild<RoutingSectionHead*>() : nullptr;
 			RoutingView* view = row != nullptr ? liveView(row) : nullptr;
-			if (!check(head != nullptr && head->isVisibleTo(row) && view != nullptr,
+			if (!verdict.expect(head != nullptr && head->isVisibleTo(row) && view != nullptr,
 				QStringLiteral("%1: no section head or no routing view").arg(label)))
 				continue;
-			check(!head->isFolded(), QStringLiteral("%1: the section starts folded").arg(label));
+			verdict.expect(!head->isFolded(), QStringLiteral("%1: the section starts folded").arg(label));
 
 			// The row's bare-glyph buttons (the header's actions, the section's
 			// fold arrow, MultiConvolution's "+") have a name in words. Qt hands
@@ -1571,56 +1563,56 @@ int SkinGallery::runRoutingEditTest()
 				if (!button->isVisibleTo(row))
 					continue;
 				const QString spoken = spokenName(button);
-				check(buttonLabelHasWords(spoken),
+				verdict.expect(buttonLabelHasWords(spoken),
 					QStringLiteral("%1: a button is named '%2' for a screen reader (text '%3', tooltip '%4')")
 					.arg(label, spoken, button->text(), button->toolTip()));
 			}
 			const QString openFoldName = spokenName(head->foldButton());
 			const int openHeight = row->height();
-			const QString lineBefore = lineText(scrollArea, i);
+			const QString lineBefore = lineText(scene, i);
 
 			// The focus is inside the section when it folds.
 			if (view->focusPolicy() == Qt::NoFocus)
 				view->setFocusPolicy(Qt::StrongFocus);
 			view->setFocus(Qt::OtherFocusReason);
 			const bool focusInside = QApplication::focusWidget() == view;
-			check(focusInside, QStringLiteral("%1: the routing view did not take the focus").arg(label));
+			verdict.expect(focusInside, QStringLiteral("%1: the routing view did not take the focus").arg(label));
 
 			head->foldButton()->click();
 			relayout();
-			check(head->isFolded() && !view->isVisibleTo(row),
+			verdict.expect(head->isFolded() && !view->isVisibleTo(row),
 				QStringLiteral("%1: the section did not fold").arg(label));
 			const int foldedHeight = row->height();
-			check(foldedHeight < openHeight,
+			verdict.expect(foldedHeight < openHeight,
 				QStringLiteral("%1: folded the card is %2 px, open it was %3 px").arg(label).arg(foldedHeight).arg(openHeight));
-			check(head->summaryText() == summaries.at(i),
+			verdict.expect(head->summaryText() == summaries.at(i),
 				QStringLiteral("%1: the folded summary is '%2' (expected '%3')").arg(label, head->summaryText(), summaries.at(i)));
-			check(!focusInside || QApplication::focusWidget() == head->foldButton(),
+			verdict.expect(!focusInside || QApplication::focusWidget() == head->foldButton(),
 				QStringLiteral("%1: folding moved the focus away from the section head").arg(label));
-			check(buttonLabelHasWords(spokenName(head->foldButton())) && spokenName(head->foldButton()) != openFoldName,
+			verdict.expect(buttonLabelHasWords(spokenName(head->foldButton())) && spokenName(head->foldButton()) != openFoldName,
 				QStringLiteral("%1: the fold button is named '%2' folded and '%3' open for a screen reader")
 				.arg(label, spokenName(head->foldButton()), openFoldName));
-			check(lineText(scrollArea, i) == lineBefore && edits == 0,
-				QStringLiteral("%1: folding changed the document ('%2', %3 edit(s))").arg(label, lineText(scrollArea, i)).arg(edits));
+			verdict.expect(lineText(scene, i) == lineBefore && edits == 0,
+				QStringLiteral("%1: folding changed the document ('%2', %3 edit(s))").arg(label, lineText(scene, i)).arg(edits));
 
 			// A rebuilt row keeps the fold the user chose.
 			table->updateGuis();
 			relayout();
 			row = rowAt(i);
 			head = row != nullptr ? row->findChild<RoutingSectionHead*>() : nullptr;
-			if (!check(head != nullptr && head->isFolded(),
+			if (!verdict.expect(head != nullptr && head->isFolded(),
 				QStringLiteral("%1: the fold did not survive a rebuilt row").arg(label)))
 				continue;
-			check(row->height() == foldedHeight,
+			verdict.expect(row->height() == foldedHeight,
 				QStringLiteral("%1: the rebuilt folded card is %2 px (was %3 px)").arg(label).arg(row->height()).arg(foldedHeight));
 
 			// Opened again, the board is back and the card is as tall as before.
 			head->foldButton()->click();
 			relayout();
 			view = liveView(row);
-			check(!head->isFolded() && view != nullptr,
+			verdict.expect(!head->isFolded() && view != nullptr,
 				QStringLiteral("%1: the section did not open again").arg(label));
-			check(row->height() == openHeight,
+			verdict.expect(row->height() == openHeight,
 				QStringLiteral("%1: reopened the card is %2 px, it was %3 px").arg(label).arg(row->height()).arg(openHeight));
 
 			// And a section the user opened again stays open.
@@ -1628,62 +1620,91 @@ int SkinGallery::runRoutingEditTest()
 			relayout();
 			row = rowAt(i);
 			head = row != nullptr ? row->findChild<RoutingSectionHead*>() : nullptr;
-			check(head != nullptr && !head->isFolded(),
+			verdict.expect(head != nullptr && !head->isFolded(),
 				QStringLiteral("%1: the reopened section folded again on a rebuilt row").arg(label));
-			check(lineText(scrollArea, i) == lineBefore && edits == 0,
+			verdict.expect(lineText(scene, i) == lineBefore && edits == 0,
 				QStringLiteral("%1: the fold round trip changed the document ('%2', %3 edit(s))")
-				.arg(label, lineText(scrollArea, i)).arg(edits));
+				.arg(label, lineText(scene, i)).arg(edits));
 		}
 	}
+}
 
-	// Part 6: the name a button takes from its tooltip follows its label. A
-	// skin swaps a reference card's browse icon for a word (LOCATE, BROWSE)
-	// and back as the state changes, on the same button. Without words the
-	// button is named by its tooltip; with a word it is named by that word,
-	// which is what a user sees and says; and a name given by hand is never
-	// replaced.
+// Part 6: the name a button takes from its tooltip follows its label. A
+// skin swaps a reference card's browse icon for a word (LOCATE, BROWSE)
+// and back as the state changes, on the same button. Without words the
+// button is named by its tooltip; with a word it is named by that word,
+// which is what a user sees and says; and a name given by hand is never
+// replaced.
+void buttonNameFollowsItsLabel(GateVerdict& verdict)
+{
+	const auto spokenName = [](QWidget* widget) -> QString {
+		QAccessibleInterface* accessible = QAccessible::queryAccessibleInterface(widget);
+		return accessible != nullptr ? accessible->text(QAccessible::Name) : QString();
+	};
+	QToolButton browse;
+	browse.setToolTip(QStringLiteral("Select impulse response file"));
+	nameButtonByToolTip(&browse);
+	verdict.expect(spokenName(&browse) == QLatin1String("Select impulse response file"),
+		QStringLiteral("an icon-only button is named '%1', not by its tooltip").arg(spokenName(&browse)));
+
+	browse.setText(QStringLiteral("LOCATE"));
+	browse.setToolTip(QStringLiteral("Locate the missing file"));
+	nameButtonByToolTip(&browse);
+	verdict.expect(browse.accessibleName().isEmpty() && spokenName(&browse) == QLatin1String("LOCATE"),
+		QStringLiteral("a button that gained the label LOCATE is named '%1' (accessible name '%2')")
+		.arg(spokenName(&browse), browse.accessibleName()));
+
+	browse.setText(QString());
+	browse.setToolTip(QStringLiteral("Select impulse response file"));
+	nameButtonByToolTip(&browse);
+	verdict.expect(spokenName(&browse) == QLatin1String("Select impulse response file"),
+		QStringLiteral("a button that lost its label is named '%1', not by its tooltip").arg(spokenName(&browse)));
+
+	QToolButton named;
+	named.setAccessibleName(QStringLiteral("Remove filter"));
+	named.setToolTip(QStringLiteral("Remove this filter."));
+	nameButtonByToolTip(&named);
+	verdict.expect(spokenName(&named) == QLatin1String("Remove filter"),
+		QStringLiteral("a button named by hand was renamed to '%1'").arg(spokenName(&named)));
+}
+}
+
+int SkinGallery::runRoutingEditTest()
+{
+	qWarning("RoutingEditTest: starting");
+	GateVerdict verdict("RoutingEditTest");
+	const GalleryFixture fixture("RoutingEditTest");
+	if (!fixture.isValid())
 	{
-		const auto spokenName = [](QWidget* widget) -> QString {
-			QAccessibleInterface* accessible = QAccessible::queryAccessibleInterface(widget);
-			return accessible != nullptr ? accessible->text(QAccessible::Name) : QString();
-		};
-		QToolButton browse;
-		browse.setToolTip(QStringLiteral("Select impulse response file"));
-		nameButtonByToolTip(&browse);
-		check(spokenName(&browse) == QLatin1String("Select impulse response file"),
-			QStringLiteral("an icon-only button is named '%1', not by its tooltip").arg(spokenName(&browse)));
-
-		browse.setText(QStringLiteral("LOCATE"));
-		browse.setToolTip(QStringLiteral("Locate the missing file"));
-		nameButtonByToolTip(&browse);
-		check(browse.accessibleName().isEmpty() && spokenName(&browse) == QLatin1String("LOCATE"),
-			QStringLiteral("a button that gained the label LOCATE is named '%1' (accessible name '%2')")
-			.arg(spokenName(&browse), browse.accessibleName()));
-
-		browse.setText(QString());
-		browse.setToolTip(QStringLiteral("Select impulse response file"));
-		nameButtonByToolTip(&browse);
-		check(spokenName(&browse) == QLatin1String("Select impulse response file"),
-			QStringLiteral("a button that lost its label is named '%1', not by its tooltip").arg(spokenName(&browse)));
-
-		QToolButton named;
-		named.setAccessibleName(QStringLiteral("Remove filter"));
-		named.setToolTip(QStringLiteral("Remove this filter."));
-		nameButtonByToolTip(&named);
-		check(spokenName(&named) == QLatin1String("Remove filter"),
-			QStringLiteral("a button named by hand was renamed to '%1'").arg(spokenName(&named)));
+		verdict.add(1);
+		return verdict.finish();
 	}
+	const QString& configPath = fixture.configPath();
 
-	qWarning("RoutingEditTest: %s (%d failure(s))", failures == 0 ? "PASS" : "FAIL", failures);
-	return GalleryFixture::finish(failures == 0 ? 0 : 1);
+	auto stereo = std::make_shared<GalleryAPOInfo>(
+		L"Speakers", L"Example Audio", false, true, 2, 0x3);
+
+	stepListEditsFollowTheTokenGrammar(verdict, configPath, stereo);
+	retypedMultiConvolutionPortStaysAPort(verdict, configPath, stereo);
+	cardBodyNeverScrollsOnItsOwn(verdict, configPath);
+	rejectedRoutingTextNeverNotifies(verdict, configPath, stereo);
+	allReleasesOnTheNextPick(verdict, configPath, stereo);
+	hilbertAddFieldTakesAChannelOnEnter(verdict, configPath, stereo);
+	routingSectionFoldIsAViewState(verdict, configPath, stereo);
+	buttonNameFollowsItsLabel(verdict);
+	return verdict.finish();
 }
 
 int SkinGallery::runScrollBench()
 {
 	qWarning("ScrollBench: starting");
+	GateVerdict verdict("ScrollBench");
 	const GalleryFixture fixture("ScrollBench");
 	if (!fixture.isValid())
-		return 2;
+	{
+		verdict.add(1);
+		return verdict.finish();
+	}
 
 	QList<QString> lines;
 	for (int repeat = 0; repeat < 6; repeat++)
@@ -1692,18 +1713,17 @@ int SkinGallery::runScrollBench()
 
 	for (ISkin* skin : Skins::all())
 	{
-		QScrollArea scrollArea;
 		// A maximized QHD editor: the card column is ~2500 px wide.
-		scrollArea.resize(2560, 1300);
+		RowScene scene(QSize(2560, 1300));
 		SkinManager::instance()->applySkin(skin->id(), true);
-		buildRows(scrollArea, fixture.configPath(), lines);
-		FilterTable* table = qobject_cast<FilterTable*>(scrollArea.widget());
+		scene.buildRows(fixture.configPath(), lines);
+		FilterTable* table = scene.table();
 		if (table == nullptr)
 			continue;
 		table->openConfig(QString());
 		QApplication::processEvents();
 
-		QScrollBar* bar = scrollArea.verticalScrollBar();
+		QScrollBar* bar = scene.scrollArea().verticalScrollBar();
 		bar->setValue(0);
 		QApplication::processEvents();
 		// Force real rasterization per step: grab() renders the viewport
@@ -1715,22 +1735,26 @@ int SkinGallery::runScrollBench()
 		{
 			bar->setValue(value);
 			QApplication::processEvents();
-			scrollArea.viewport()->grab();
+			scene.scrollArea().viewport()->grab();
 		}
 		const qint64 elapsed = timer.elapsed();
 		qWarning("ScrollBench: %s %d steps in %lld ms (%.1f ms/step)",
 			qPrintable(skin->id()), steps, static_cast<long long>(elapsed),
 			steps > 0 ? double(elapsed) / steps : 0.0);
 	}
-	return GalleryFixture::finish(0);
+	return verdict.finish();
 }
 
 int SkinGallery::runPowerToggleTest()
 {
 	qWarning("PowerToggleTest: starting");
+	GateVerdict verdict("PowerToggleTest");
 	const GalleryFixture fixture("PowerToggleTest");
 	if (!fixture.isValid())
-		return 2;
+	{
+		verdict.add(1);
+		return verdict.finish();
+	}
 
 	// Gain-less biquads (the field report) and full-grammar controls must
 	// keep a real editor through load and an off/on round trip; a peaking
@@ -1752,19 +1776,17 @@ int SkinGallery::runPowerToggleTest()
 	for (const Case& c : cases)
 		lines.append(c.line);
 
-	int failures = 0;
 	for (ISkin* skin : Skins::all())
 	{
 		const QString name = skin->id();
-		QScrollArea scrollArea;
-		scrollArea.resize(960, 720);
+		RowScene scene;
 		SkinManager::instance()->applySkin(skin->id(), true);
-		buildGateRows(scrollArea, fixture.configPath(), lines);
-		FilterTable* table = qobject_cast<FilterTable*>(scrollArea.widget());
+		scene.buildGateRows(fixture.configPath(), lines);
+		FilterTable* table = scene.table();
 		if (table == nullptr)
 		{
 			qWarning("PowerToggleTest: %s table construction failed", qPrintable(name));
-			failures++;
+			verdict.add(1);
 			continue;
 		}
 		table->openConfig(QString());
@@ -1787,12 +1809,6 @@ int SkinGallery::runPowerToggleTest()
 			}
 			return nullptr;
 		};
-		const auto settle = []() {
-			QApplication::processEvents();
-			QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
-			QApplication::processEvents();
-		};
-
 		for (int i = 0; i < lines.size(); i++)
 		{
 			const QString original = table->documentItems().at(i)->text;
@@ -1804,7 +1820,7 @@ int SkinGallery::runPowerToggleTest()
 				qWarning("PowerToggleTest: %s row %d editor presence %d at load (expected %d)",
 					qPrintable(name), i + 1,
 					table->documentItems().at(i)->gui != nullptr ? 1 : 0, cases[i].editor ? 1 : 0);
-				failures++;
+				verdict.add(1);
 			}
 			for (int phase = 0; phase < 2; phase++)
 			{
@@ -1814,11 +1830,11 @@ int SkinGallery::runPowerToggleTest()
 				{
 					qWarning("PowerToggleTest: %s row %d lost its power button in phase %d",
 						qPrintable(name), i + 1, phase);
-					failures++;
+					verdict.add(1);
 					break;
 				}
 				button->setChecked(phase == 1);
-				settle();
+				settleEvents();
 				const QString text = table->documentItems().at(i)->text;
 				const QString expected = phase == 0
 					? QStringLiteral("# ") + original : original;
@@ -1827,7 +1843,7 @@ int SkinGallery::runPowerToggleTest()
 					qWarning("PowerToggleTest: %s row %d phase %d text '%s' (expected '%s')",
 						qPrintable(name), i + 1, phase,
 						qPrintable(text), qPrintable(expected));
-					failures++;
+					verdict.add(1);
 				}
 			}
 			FilterCardRow* row = rowWidget(i);
@@ -1836,11 +1852,10 @@ int SkinGallery::runPowerToggleTest()
 			{
 				qWarning("PowerToggleTest: %s row %d editor presence %d after the toggle (expected %d)",
 					qPrintable(name), i + 1, hasGui ? 1 : 0, cases[i].editor ? 1 : 0);
-				failures++;
+				verdict.add(1);
 			}
 			Q_UNUSED(row);
 		}
 	}
-	qWarning("PowerToggleTest: %s (%d failure(s))", failures == 0 ? "PASS" : "FAIL", failures);
-	return GalleryFixture::finish(failures == 0 ? 0 : 1);
+	return verdict.finish();
 }

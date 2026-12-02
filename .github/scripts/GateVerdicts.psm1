@@ -145,6 +145,28 @@ function Get-RowCoverageVerdict([string] $Line, [string[]] $ExpectedSkins) {
     Get-CaptureGateVerdict $reasons
 }
 
+# The closing line every offscreen check of the Editor ends with
+# (Editor/gallery/GateHarness.h): "<Name>: PASS (0 failure(s))" or
+# "<Name>: FAIL (<n> failure(s))". A check that must fail, the harness's
+# negative control, passes here only when the Editor exited 1 and that line
+# reports a failure. Anything else means a recorded failure no longer fails a
+# check, and then the green of every other check says nothing.
+function Get-ExpectedFailureVerdict([string[]] $LogLines, [string] $Name, [int] $ExitCode) {
+    $reasons = @()
+    if ($ExitCode -ne 1) { $reasons += "exit code $ExitCode, expected 1" }
+    $pattern = '^' + [regex]::Escape($Name) + ': (?<word>PASS|FAIL) \((?<count>\d+) failure\(s\)\)'
+    $closing = @(@($LogLines) | Where-Object { $_ -match $pattern })
+    if ($closing.Count -ne 1) {
+        $reasons += "$($closing.Count) closing line(s) of $Name, expected 1"
+    } else {
+        $match = [regex]::Match([string]$closing[0], $pattern)
+        if ($match.Groups['word'].Value -ne 'FAIL' -or [int]$match.Groups['count'].Value -lt 1) {
+            $reasons += "the closing line does not report a failure: '$($closing[0])'"
+        }
+    }
+    Get-CaptureGateVerdict $reasons
+}
+
 Export-ModuleMember -Function Get-CaptureGateVerdict, Get-GateFileVerdict, Get-CaptureMeasurementVerdict,
     Get-PluginLoadReuseVerdict, Get-PanelMeasurementVerdict, Get-PanelSettleVerdict, Get-PanelStateVerdict, Get-PanelGateVerdict,
-    Get-RowCoverageVerdict
+    Get-RowCoverageVerdict, Get-ExpectedFailureVerdict

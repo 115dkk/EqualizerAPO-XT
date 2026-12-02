@@ -511,15 +511,6 @@ const QString& GalleryFixture::configPath() const
 	return config;
 }
 
-// A gate is a headless one-shot: when it finishes, every verdict has been
-// printed. Flush before returning its status to main, which now stops the
-// shared background workers before static destruction (audit #467 TD-33).
-int GalleryFixture::finish(int status)
-{
-	std::fflush(nullptr);
-	return status;
-}
-
 void forEachSkinMode(const std::function<void(ISkin* skin, bool dark)>& fn)
 {
 	for (ISkin* skin : Skins::all())

@@ -12,6 +12,7 @@
 #include "SkinGallery.h"
 #include "Editor/gallery/GallerySupport.h"
 #include "Editor/gallery/GalleryStallWatch.h"
+#include "Editor/gallery/GateHarness.h"
 
 #include <algorithm>
 #include <cmath>
@@ -201,20 +202,101 @@ int checkSwitchToolbar(const QMainWindow& probeWindow, QToolBar* probeToolBar, c
 	return problems;
 }
 
-// Generous ceiling: a healthy switch is well under a second offscreen,
-// the regression class this guards against cost multiple seconds per
-// switch, and CI runners are slow and variable. Overridable for local
-// tuning.
-void readSwitchBudget(int& limitMs, int& warningMs)
+// The time budget of a timed check (the skin switch and card move checks)
+// and what its operations took: the limit fails the check, the warning only
+// logs, and the worst operation goes into the closing line.
+struct TimingBudget
 {
-	bool limitOk = false;
-	limitMs = qEnvironmentVariableIntValue("EAPO_SWITCH_LIMIT_MS", &limitOk);
-	if (!limitOk || limitMs <= 0)
-		limitMs = 8000;
-	bool warningOk = false;
-	warningMs = qEnvironmentVariableIntValue("EAPO_SWITCH_WARN_MS", &warningOk);
-	if (!warningOk || warningMs <= 0 || warningMs >= limitMs)
-		warningMs = 0;
+	TimingBudget(int limit, int warning)
+		: limitMs(limit), warningMs(warning)
+	{
+	}
+
+	// The stall watch threshold for the next operation (stallThreshold).
+	int stallThresholdMs(double factor) const
+	{
+		return stallThreshold(times, warningMs > 0 ? warningMs : limitMs / 2, factor);
+	}
+
+	// Counts a failure when the operation ran past the limit, logs one that
+	// ran past the warning, and keeps the worst. operation names it in the
+	// messages ("switch to rack/dark", "rack/dark move 1"), name in the
+	// closing line.
+	void judge(GateVerdict& verdict, const char* gate, const QString& operation, const QString& name,
+		qint64 elapsedMs)
+	{
+		if (elapsedMs > limitMs)
+		{
+			qWarning("%s: %s took %lld ms (limit %d ms)",
+				gate, qPrintable(operation), static_cast<long long>(elapsedMs), limitMs);
+			verdict.add(1);
+		}
+		else if (warningMs > 0 && elapsedMs > warningMs)
+		{
+			qWarning("%s: %s took %lld ms (warning %d ms; hard limit %d ms)",
+				gate, qPrintable(operation), static_cast<long long>(elapsedMs), warningMs, limitMs);
+		}
+		if (elapsedMs > worstMs)
+		{
+			worstMs = elapsedMs;
+			worstName = name;
+		}
+	}
+
+	// The closing line's account of the budget.
+	QString summary() const
+	{
+		return QStringLiteral("worst %1 ms (%2), warning %3 ms, limit %4 ms")
+			.arg(worstMs).arg(worstName).arg(warningMs).arg(limitMs);
+	}
+
+	const int limitMs;
+	const int warningMs;
+	qint64 worstMs = 0;
+	QString worstName;
+	QList<qint64> times;
+};
+
+// The budget from the values its environment variables gave (0 when a
+// variable is unset or not a number): the limit, or defaultLimitMs, and the
+// warning when it is below the limit. The callers read the variables by
+// name, so the environment variable lint (Test-SourceSync.ps1) sees them.
+TimingBudget makeTimingBudget(int requestedLimitMs, int defaultLimitMs, int requestedWarningMs)
+{
+	const int limitMs = requestedLimitMs > 0 ? requestedLimitMs : defaultLimitMs;
+	const int warningMs = requestedWarningMs > 0 && requestedWarningMs < limitMs ? requestedWarningMs : 0;
+	return TimingBudget(limitMs, warningMs);
+}
+
+// The 100+ row document both timed checks run on: the field crash and the
+// seconds-per-switch regression both needed a loaded document, not the
+// empty tree the gallery switches under. Six copies of the representative
+// rows exercise every card type at over a hundred rows.
+QList<QString> heavyDocument()
+{
+	QList<QString> lines;
+	for (int repeat = 0; repeat < 6; repeat++)
+		for (const GalleryRow& row : galleryRows())
+			lines.append(row.line);
+	return lines;
+}
+
+// The document's rows in the scene; null, counted as a failure, when the
+// table was not built.
+FilterTable* buildTimedTable(RowScene& scene, const QString& configPath, const QList<QString>& lines,
+	GateVerdict& verdict)
+{
+	scene.buildGateRows(configPath, lines);
+	FilterTable* table = scene.table();
+	if (table == nullptr)
+	{
+		verdict.fail(QStringLiteral("table construction failed"));
+		return nullptr;
+	}
+	// Gallery tables deliberately have no MainWindow. This supported host mode
+	// must keep navigation callbacks harmless.
+	table->openConfig(QString());
+	return table;
 }
 
 int checkPaintOnlyChrome(const QScrollArea& scrollArea, const QString& objectName)
@@ -332,96 +414,56 @@ int checkDriveGlyph(const QString& skinId)
 // probe, the budget, and the running failure count and timings.
 struct SwitchRun
 {
-	SwitchRun(FilterTable* filterTable, const QScrollArea& area, const QToolButton* caption,
-		const QMainWindow& window, QToolBar* toolBar, int limit, int warning)
-		: table(filterTable), scrollArea(area), captionButton(caption), probeWindow(window),
-		probeToolBar(toolBar), limitMs(limit), warningMs(warning)
+	SwitchRun(GateVerdict& gateVerdict, FilterTable* filterTable, const QScrollArea& area,
+		const QToolButton* caption, const QMainWindow& window, QToolBar* toolBar, const TimingBudget& timing)
+		: verdict(gateVerdict), table(filterTable), scrollArea(area), captionButton(caption), probeWindow(window),
+		probeToolBar(toolBar), budget(timing)
 	{
 	}
+
+	GateVerdict& verdict;
 
 	FilterTable* table;
 	const QScrollArea& scrollArea;
 	const QToolButton* captionButton;
 	const QMainWindow& probeWindow;
 	QToolBar* probeToolBar;
-	const int limitMs;
-	const int warningMs;
-	int failures = 0;
-	qint64 worstMs = 0;
-	QString worstName;
-	QList<qint64> switchTimes;
+	TimingBudget budget;
 };
 
 void runOneSwitch(SwitchRun& run, ISkin* skin, bool dark, int round)
 {
 	FilterTable* table = run.table;
-	int& failures = run.failures;
-	const int limitMs = run.limitMs;
-	const int warningMs = run.warningMs;
+	GateVerdict& verdict = run.verdict;
 	const QString name = QStringLiteral("%1/%2").arg(skin->id(), dark ? QStringLiteral("dark") : QStringLiteral("light"));
 
-	QElapsedTimer timer;
-	timer.start();
-	qint64 clearMs = 0;
-	qint64 applyMs = 0;
-	qint64 rebuildMs = 0;
+	SkinSwitchTimes times;
 	{
 		// Prints the GUI thread's stacks when the switch runs long.
 		const GalleryStallWatch watch("SkinSwitchTest",
 			name + QStringLiteral(" round %1").arg(round),
-			stallThreshold(run.switchTimes, warningMs > 0 ? warningMs : limitMs / 2, 1.5));
-		// MainWindow::skinSelected's exact live sequence: tear the
-		// rows down BEFORE the global stylesheet swap (which also
-		// re-derives the palette), rebuild after.
-		table->clearRows();
-		clearMs = timer.restart();
-		SkinManager::instance()->applySkin(skin->id(), dark);
-		EditorGates::noteListModeSkin(skin->id());
-		applyMs = timer.restart();
-		table->updateGuis();
-		VSTPluginSession::waitForPendingLoads(30000);
-		QApplication::processEvents();
-		// The live editor returns to the event loop between switches,
-		// which is when deleteLater victims (combo popup containers,
-		// editor internals) actually die; a bare processEvents() does
-		// not deliver DeferredDelete, and without this the harness
-		// accumulates a dead generation per switch that the real app
-		// never keeps.
-		QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
-		QApplication::processEvents();
-		rebuildMs = timer.elapsed();
+			run.budget.stallThresholdMs(1.5));
+		times = switchTableSkin(*table, skin->id(), dark);
 	}
+	const qint64 clearMs = times.clearMs;
+	const qint64 applyMs = times.applyMs;
+	const qint64 rebuildMs = times.rebuildMs;
 	const qint64 elapsed = clearMs + applyMs + rebuildMs;
-	run.switchTimes.append(elapsed);
+	run.budget.times.append(elapsed);
 
 	if (SkinManager::instance()->currentSkinId() != skin->id())
 	{
 		qWarning("SkinSwitchTest: switch to %s resolved to %s",
 			qPrintable(name), qPrintable(SkinManager::instance()->currentSkinId()));
-		failures++;
+		verdict.add(1);
 	}
 	if (skin->id() == QLatin1String("flat"))
-		failures += checkPaintOnlyChrome(run.scrollArea, QStringLiteral("FlatReferenceTile"));
-	failures += checkCaptionInk(run.captionButton, name);
-	failures += checkSwitchToolbar(run.probeWindow, run.probeToolBar, name);
+		verdict.add(checkPaintOnlyChrome(run.scrollArea, QStringLiteral("FlatReferenceTile")));
+	verdict.add(checkCaptionInk(run.captionButton, name));
+	verdict.add(checkSwitchToolbar(run.probeWindow, run.probeToolBar, name));
 	if (round == 1 && dark)
-		failures += checkDriveGlyph(skin->id());
-	if (elapsed > limitMs)
-	{
-		qWarning("SkinSwitchTest: switch to %s took %lld ms (limit %d ms)",
-			qPrintable(name), static_cast<long long>(elapsed), limitMs);
-		failures++;
-	}
-	else if (warningMs > 0 && elapsed > warningMs)
-	{
-		qWarning("SkinSwitchTest: switch to %s took %lld ms (warning %d ms; hard limit %d ms)",
-			qPrintable(name), static_cast<long long>(elapsed), warningMs, limitMs);
-	}
-	if (elapsed > run.worstMs)
-	{
-		run.worstMs = elapsed;
-		run.worstName = name;
-	}
+		verdict.add(checkDriveGlyph(skin->id()));
+	run.budget.judge(verdict, "SkinSwitchTest", QStringLiteral("switch to ") + name, name, elapsed);
 	qWarning("SkinSwitchTest: round %d %s: %lld ms (clear %lld, apply %lld, rebuild %lld, widgets %lld)",
 		round, qPrintable(name), static_cast<long long>(elapsed),
 		static_cast<long long>(clearMs), static_cast<long long>(applyMs), static_cast<long long>(rebuildMs),
@@ -468,45 +510,43 @@ int runSwitchTest(const QStringList& arguments)
 	qWarning("SkinSwitchTest: starting");
 	// What else ran on the machine during the gate, printed before the verdict.
 	const GalleryLoadSummary load("SkinSwitchTest");
+	GateVerdict verdict("SkinSwitchTest");
 
 	if (!switchRosterComplete())
-		return 1;
+	{
+		verdict.add(1);
+		return verdict.finish();
+	}
 
 	FilterInsertSeam accessibilitySeam;
 	int seamActivations = 0;
 	if (!seamHasKeyboardParity(accessibilitySeam, seamActivations))
-		return 1;
+	{
+		verdict.add(1);
+		return verdict.finish();
+	}
 
 	QWidget toastHost;
 	UpdateToast timerProbe(&toastHost);
 	if (!toastTimerBehaves(timerProbe))
-		return 1;
+	{
+		verdict.add(1);
+		return verdict.finish();
+	}
 
 	const GalleryFixture fixture("SkinSwitchTest");
 	if (!fixture.isValid())
-		return 2;
-
-	// A config heavy enough for the historical failure mode: the field crash
-	// and the seconds-per-switch regression both needed a loaded document,
-	// not the empty tree the gallery switches under. Six copies of the
-	// representative rows exercise every card type at over a hundred rows.
-	QList<QString> lines;
-	for (int repeat = 0; repeat < 6; repeat++)
-		for (const GalleryRow& row : galleryRows())
-			lines.append(row.line);
-
-	QScrollArea scrollArea;
-	scrollArea.resize(960, 720);
-	buildGateRows(scrollArea, fixture.configPath(), lines);
-	FilterTable* table = qobject_cast<FilterTable*>(scrollArea.widget());
-	if (table == nullptr)
 	{
-		qWarning("SkinSwitchTest: table construction failed");
-		return 1;
+		verdict.add(1);
+		return verdict.finish();
 	}
-	// Gallery tables deliberately have no MainWindow. This supported host mode
-	// must keep navigation callbacks harmless.
-	table->openConfig(QString());
+
+	// A config heavy enough for the historical failure mode (heavyDocument).
+	const QList<QString> lines = heavyDocument();
+	RowScene scene;
+	FilterTable* table = buildTimedTable(scene, fixture.configPath(), lines, verdict);
+	if (table == nullptr)
+		return verdict.finish();
 
 	// A live TitleBar rides along: its caption glyphs are tinted icons, not
 	// QSS, so a switch path that forgets to re-dress them leaves them in the
@@ -518,8 +558,8 @@ int runSwitchTest(const QStringList& arguments)
 	QToolButton* captionButton = titleBar.findChild<QToolButton*>(QStringLiteral("TitleBarMin"));
 	if (captionButton == nullptr)
 	{
-		qWarning("SkinSwitchTest: TitleBarMin caption button not found");
-		return 1;
+		verdict.fail(QStringLiteral("TitleBarMin caption button not found"));
+		return verdict.finish();
 	}
 
 	// The main toolbar rides along in a real QMainWindow top area, wired the
@@ -541,14 +581,16 @@ int runSwitchTest(const QStringList& arguments)
 	QObject::connect(SkinManager::instance(), &SkinManager::skinChanged, probeToolBar,
 		[probeToolBar](const SkinTokens&) { SkinManager::instance()->styleMainToolbar(probeToolBar); });
 
-	int limitMs = 0;
-	int warningMs = 0;
-	readSwitchBudget(limitMs, warningMs);
-
-	SwitchRun run(table, scrollArea, captionButton, probeWindow, probeToolBar, limitMs, warningMs);
+	// Generous ceiling: a healthy switch is well under a second offscreen,
+	// the regression class this guards against cost multiple seconds per
+	// switch, and CI runners are slow and variable. Overridable for local
+	// tuning.
+	SwitchRun run(verdict, table, scene.scrollArea(), captionButton, probeWindow, probeToolBar,
+		makeTimingBudget(qEnvironmentVariableIntValue("EAPO_SWITCH_LIMIT_MS"), 8000,
+			qEnvironmentVariableIntValue("EAPO_SWITCH_WARN_MS")));
 	QApplication::processEvents();
-	run.failures += checkSwitchToolbar(probeWindow, probeToolBar, QStringLiteral("baseline (before any switch)"));
-	run.failures += checkLegacyCopyScene(table);
+	verdict.add(checkSwitchToolbar(probeWindow, probeToolBar, QStringLiteral("baseline (before any switch)")));
+	verdict.add(checkLegacyCopyScene(table));
 	const int rounds = 3;
 	for (int round = 1; round <= rounds; round++)
 	{
@@ -557,14 +599,11 @@ int runSwitchTest(const QStringList& arguments)
 		});
 	}
 
-	run.failures += reportWidgetCensus();
+	verdict.add(reportWidgetCensus());
 
 	load.report();
-	qWarning("SkinSwitchTest: %d switches over %d rows, worst %lld ms (%s), warning %d ms, limit %d ms, failures %d",
-		rounds * int(Skins::all().size()) * 2, int(lines.size()), static_cast<long long>(run.worstMs),
-		qPrintable(run.worstName), warningMs, limitMs, run.failures);
-
-	return GalleryFixture::finish(run.failures == 0 ? 0 : 1);
+	return verdict.finish(QStringLiteral("%1 switches over %2 rows, %3")
+		.arg(rounds * int(Skins::all().size()) * 2).arg(int(lines.size())).arg(run.budget.summary()));
 }
 
 int runCardMoveTest(const QStringList& arguments)
@@ -574,71 +613,46 @@ int runCardMoveTest(const QStringList& arguments)
 	qWarning("CardMoveTest: starting");
 	// What else ran on the machine during the gate, printed before the verdict.
 	const GalleryLoadSummary load("CardMoveTest");
+	GateVerdict verdict("CardMoveTest");
 
 	const GalleryFixture fixture("CardMoveTest");
 	if (!fixture.isValid())
-		return 2;
+	{
+		verdict.add(1);
+		return verdict.finish();
+	}
 
 	// The same 100+ row document as the switch test: the field lag needs a
 	// loaded document, and six copies of the representative rows exercise
 	// every card type.
-	QList<QString> lines;
-	for (int repeat = 0; repeat < 6; repeat++)
-		for (const GalleryRow& row : galleryRows())
-			lines.append(row.line);
-
-	QScrollArea scrollArea;
-	scrollArea.resize(960, 720);
-	buildGateRows(scrollArea, fixture.configPath(), lines);
-	FilterTable* table = qobject_cast<FilterTable*>(scrollArea.widget());
+	const QList<QString> lines = heavyDocument();
+	RowScene scene;
+	FilterTable* table = buildTimedTable(scene, fixture.configPath(), lines, verdict);
 	if (table == nullptr)
-	{
-		qWarning("CardMoveTest: table construction failed");
-		return 1;
-	}
-	// Gallery tables deliberately have no MainWindow; navigation callbacks
-	// must stay harmless in this supported host mode.
-	table->openConfig(QString());
+		return verdict.finish();
 
 	// Budget contract like the switch test: the limit fails the gate, the
 	// warning only logs. The field regression class this measures cost 5-6 s
 	// per move on a fast desktop, so even the generous default limit would
 	// catch a return to a full rebuild on a slow runner.
-	bool limitOk = false;
-	int limitMs = qEnvironmentVariableIntValue("EAPO_MOVE_LIMIT_MS", &limitOk);
-	if (!limitOk || limitMs <= 0)
-		limitMs = 20000;
-	bool warningOk = false;
-	int warningMs = qEnvironmentVariableIntValue("EAPO_MOVE_WARN_MS", &warningOk);
-	if (!warningOk || warningMs <= 0 || warningMs >= limitMs)
-		warningMs = 0;
+	TimingBudget budget = makeTimingBudget(qEnvironmentVariableIntValue("EAPO_MOVE_LIMIT_MS"), 20000,
+		qEnvironmentVariableIntValue("EAPO_MOVE_WARN_MS"));
 
-	int failures = 0;
 	int moves = 0;
-	qint64 worstMs = 0;
-	QString worstName;
-	QList<qint64> moveTimes;
 	forEachSkinMode([&](ISkin* skin, bool dark) {
 		const QString name = QStringLiteral("%1/%2").arg(skin->id(),
 			dark ? QStringLiteral("dark") : QStringLiteral("light"));
 
 		// Fresh rows under this skin, in the live switch order (tear down
 		// before the stylesheet swap, rebuild after).
-		table->clearRows();
-		SkinManager::instance()->applySkin(skin->id(), dark);
-		EditorGates::noteListModeSkin(skin->id());
-		table->updateGuis();
-		VSTPluginSession::waitForPendingLoads(30000);
-		QApplication::processEvents();
-		QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
-		QApplication::processEvents();
+		switchTableSkin(*table, skin->id(), dark);
 
 		const int rowCount = int(table->documentItems().count());
 		if (rowCount != lines.size())
 		{
 			qWarning("CardMoveTest: %s expected %lld rows, found %d",
 				qPrintable(name), static_cast<long long>(lines.size()), rowCount);
-			failures++;
+			verdict.add(1);
 			return;
 		}
 
@@ -661,13 +675,13 @@ int runCardMoveTest(const QStringList& arguments)
 				// Prints the GUI thread's stacks when the move runs long.
 				const GalleryStallWatch watch("CardMoveTest",
 					name + QStringLiteral(" move %1").arg(pass + 1),
-					stallThreshold(moveTimes, warningMs > 0 ? warningMs : limitMs / 2, 2.0));
+					budget.stallThresholdMs(2.0));
 				table->moveRows({ moved }, dropRow);
 				QApplication::processEvents();
 				elapsed = timer.elapsed();
 			}
 			moves++;
-			moveTimes.append(elapsed);
+			budget.times.append(elapsed);
 
 			QList<QString> expected = before;
 			expected.move(sourceRow, targetRow);
@@ -675,7 +689,7 @@ int runCardMoveTest(const QStringList& arguments)
 			{
 				qWarning("CardMoveTest: %s move %d produced a wrong document order",
 					qPrintable(name), pass + 1);
-				failures++;
+				verdict.add(1);
 			}
 			// The moved line must stay the (only) selection, at its new
 			// row - by position, not pointer, so both the copy-splice and
@@ -686,7 +700,7 @@ int runCardMoveTest(const QStringList& arguments)
 			{
 				qWarning("CardMoveTest: %s move %d did not leave the moved row selected",
 					qPrintable(name), pass + 1);
-				failures++;
+				verdict.add(1);
 			}
 			const int rowWidgets = int(table->findChildren<FilterCardRow*>(
 				QString(), Qt::FindDirectChildrenOnly).count());
@@ -694,35 +708,15 @@ int runCardMoveTest(const QStringList& arguments)
 			{
 				qWarning("CardMoveTest: %s move %d left %d row widgets for %d rows",
 					qPrintable(name), pass + 1, rowWidgets, rowCount);
-				failures++;
+				verdict.add(1);
 			}
 
-			if (elapsed > limitMs)
-			{
-				qWarning("CardMoveTest: %s move %d took %lld ms (limit %d ms)",
-					qPrintable(name), pass + 1, static_cast<long long>(elapsed), limitMs);
-				failures++;
-			}
-			else if (warningMs > 0 && elapsed > warningMs)
-			{
-				qWarning("CardMoveTest: %s move %d took %lld ms (warning %d ms; hard limit %d ms)",
-					qPrintable(name), pass + 1, static_cast<long long>(elapsed), warningMs, limitMs);
-			}
-			if (elapsed > worstMs)
-			{
-				worstMs = elapsed;
-				worstName = name;
-			}
+			budget.judge(verdict, "CardMoveTest", QStringLiteral("%1 move %2").arg(name).arg(pass + 1), name, elapsed);
 			qWarning("CardMoveTest: %s move %d: %lld ms (rows %d, widgets %lld)",
 				qPrintable(name), pass + 1, static_cast<long long>(elapsed), rowCount,
 				static_cast<long long>(QApplication::allWidgets().size()));
 		}
 	});
-
-	load.report();
-	qWarning("CardMoveTest: %d moves over %lld rows, worst %lld ms (%s), warning %d ms, limit %d ms, failures %d",
-		moves, static_cast<long long>(lines.size()), static_cast<long long>(worstMs),
-		qPrintable(worstName), warningMs, limitMs, failures);
 
 	// Scroll-position contract for the row edits a user makes from a card's
 	// own header (+ / - / text edit) and for the full rebuild behind every
@@ -731,16 +725,14 @@ int runCardMoveTest(const QStringList& arguments)
 	// long document every edit cost a scroll back down. The scrolled view
 	// must stay where it was, within the height of the row that changed.
 	{
-		scrollArea.show();
+		scene.scrollArea().show();
 		QApplication::processEvents();
-		QScrollBar* bar = scrollArea.verticalScrollBar();
+		QScrollBar* bar = scene.scrollArea().verticalScrollBar();
 		const int rowCount = int(table->documentItems().count());
 		const int middle = rowCount / 2;
 		const int target = bar->maximum() / 2;
 		const auto settle = [&bar]() {
-			QApplication::processEvents();
-			QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
-			QApplication::processEvents();
+			settleEvents();
 			return bar->value();
 		};
 		const auto check = [&](const char* what, int before, int after) {
@@ -750,7 +742,7 @@ int runCardMoveTest(const QStringList& arguments)
 			if (std::abs(after - before) > tolerance)
 			{
 				qWarning("CardMoveTest: scroll after %s jumped %d -> %d (max %d)", what, before, after, bar->maximum());
-				failures++;
+				verdict.add(1);
 			}
 			else
 			{
@@ -763,7 +755,7 @@ int runCardMoveTest(const QStringList& arguments)
 		if (before <= 0)
 		{
 			qWarning("CardMoveTest: the document does not scroll (max %d); scroll contract not exercised", bar->maximum());
-			failures++;
+			verdict.add(1);
 		}
 		else
 		{
@@ -779,7 +771,10 @@ int runCardMoveTest(const QStringList& arguments)
 			check("full rebuild", before, settle());
 			// The live skin switch tears down first and rebuilds after the
 			// stylesheet swap (MainWindow::skinSelected); the position must
-			// survive that gap too.
+			// survive that gap too. Not switchTableSkin: this step notes no
+			// skin for --list-mode (the first skin was noted already) and
+			// reads the scroll position from its own settle, which a settle
+			// inside the switch would come before.
 			before = bar->value();
 			table->clearRows();
 			SkinManager::instance()->applySkin(Skins::all().first()->id(), false);
@@ -789,7 +784,8 @@ int runCardMoveTest(const QStringList& arguments)
 		}
 	}
 
-	return GalleryFixture::finish(failures == 0 ? 0 : 1);
+	load.report();
+	return verdict.finish(QStringLiteral("%1 moves over %2 rows, %3").arg(moves).arg(lines.size()).arg(budget.summary()));
 }
 
 }
@@ -852,15 +848,15 @@ void cardSendMouse(QWidget* target, QEvent::Type type, const QPointF& localPos,
 
 struct CardSelectionRun
 {
-	CardSelectionRun(const QString& config, const QDir& output, bool capture)
-		: configPath(config), outputDir(output), captureRequested(capture)
+	CardSelectionRun(const QString& config, const QDir& output, bool capture, GateVerdict& gateVerdict)
+		: configPath(config), outputDir(output), captureRequested(capture), verdict(gateVerdict)
 	{
 	}
 
 	const QString& configPath;
 	const QDir& outputDir;
 	const bool captureRequested;
-	int failures = 0;
+	GateVerdict& verdict;
 	int scenes = 0;
 };
 
@@ -1295,9 +1291,8 @@ KnobGestureResult checkKnobGestures(const QString& scene, const FilterTable* foc
 // header carries it only while the card is closed.
 bool checkCommentNoteOnce(const QString& configPath)
 {
-	QScrollArea noteArea;
-	noteArea.resize(960, 240);
-	QList<FilterCardRow*> noteRows = buildGateRows(noteArea, configPath, { QStringLiteral("# Living room preset") });
+	RowScene noteScene(QSize(960, 240));
+	QList<FilterCardRow*> noteRows = noteScene.buildGateRows(configPath, { QStringLiteral("# Living room preset") });
 	const QLabel* noteSummary = noteRows.size() == 1
 		? noteRows.first()->findChild<QLabel*>(QStringLiteral("FilterCardSummary")) : nullptr;
 	bool noteOnce = false;
@@ -1317,29 +1312,28 @@ bool checkCommentNoteOnce(const QString& configPath)
 void runCardSelectionScene(CardSelectionRun& run, ISkin* skin, bool dark)
 {
 	const QString& configPath = run.configPath;
-	int& failures = run.failures;
+	GateVerdict& verdict = run.verdict;
 	const QString mode = dark ? QStringLiteral("dark") : QStringLiteral("light");
 	const QString scene = QStringLiteral("%1/%2").arg(skin->id(), mode);
 	SkinManager::instance()->applySkin(skin->id(), dark);
 
-	QScrollArea scrollArea;
-	scrollArea.resize(960, 720);
-	QList<FilterCardRow*> rows = buildGateRows(scrollArea, configPath, {
+	RowScene rowScene;
+	QList<FilterCardRow*> rows = rowScene.buildGateRows(configPath, {
 		QStringLiteral("Preamp: -1 dB"),
 		QStringLiteral("Preamp: -2 dB"),
 		QStringLiteral("Preamp: -3 dB")
 	});
-	FilterTable* table = qobject_cast<FilterTable*>(scrollArea.widget());
+	FilterTable* table = rowScene.table();
 	if (table == nullptr || rows.size() != 3)
 	{
 		qWarning("CardSelectionTest: %s table construction failed", qPrintable(scene));
-		failures++;
+		verdict.add(1);
 		return;
 	}
 
-	failures += checkHeaderClick(scene, table, rows);
-	failures += checkKeyboardMove(scene, table, rows);
-	failures += checkEditorClick(scene, table, rows);
+	verdict.add(checkHeaderClick(scene, table, rows));
+	verdict.add(checkKeyboardMove(scene, table, rows));
+	verdict.add(checkEditorClick(scene, table, rows));
 
 	if (run.captureRequested)
 	{
@@ -1349,7 +1343,7 @@ void runCardSelectionScene(CardSelectionRun& run, ISkin* skin, bool dark)
 		{
 			qWarning("CardSelectionTest: %s could not write %s",
 				qPrintable(scene), qPrintable(shot));
-			failures++;
+			verdict.add(1);
 		}
 	}
 
@@ -1358,14 +1352,13 @@ void runCardSelectionScene(CardSelectionRun& run, ISkin* skin, bool dark)
 	QList<QString> focusLines;
 	for (int i = 0; i < 16; i++)
 		focusLines.append(QStringLiteral("Preamp: -1 dB"));
-	QScrollArea focusArea;
-	focusArea.resize(960, 320);
-	QList<FilterCardRow*> focusRows = buildGateRows(focusArea, configPath, focusLines);
-	FilterTable* focusTable = qobject_cast<FilterTable*>(focusArea.widget());
+	RowScene focusScene(QSize(960, 320));
+	QList<FilterCardRow*> focusRows = focusScene.buildGateRows(configPath, focusLines);
+	FilterTable* focusTable = focusScene.table();
 	focusTable->setFocusPolicy(Qt::StrongFocus);
-	focusArea.activateWindow();
+	focusScene.scrollArea().activateWindow();
 	QApplication::processEvents();
-	QScrollBar* bar = focusArea.verticalScrollBar();
+	QScrollBar* bar = focusScene.scrollArea().verticalScrollBar();
 	FilterCardRow* subject = focusRows[2];
 	subject->editText();
 	QLineEdit* focusEditor = subject->findChild<QLineEdit*>(QStringLiteral("FilterCardRawEditor"));
@@ -1374,46 +1367,46 @@ void runCardSelectionScene(CardSelectionRun& run, ISkin* skin, bool dark)
 	QApplication::processEvents();
 	focusTable->layout()->activate();
 	QApplication::processEvents();
-	FocusScene focus(focusLines, focusArea, focusTable, bar, subject, focusEditor);
+	FocusScene focus(focusLines, focusScene.scrollArea(), focusTable, bar, subject, focusEditor);
 
 	const bool tallClick = checkTallClick(focus);
 	if (!tallClick)
-		failures++;
+		verdict.add(1);
 	const bool foldStable = checkFoldStable(focus);
 	if (!foldStable)
-		failures++;
+		verdict.add(1);
 	const bool replaceStable = checkReplaceStable(focus);
 	if (!replaceStable)
-		failures++;
+		verdict.add(1);
 	int pickerScroll = 0;
 	const bool dismissStable = checkDismissStable(focus, pickerScroll);
 	if (!dismissStable)
-		failures++;
+		verdict.add(1);
 	const bool rebuildStable = checkRebuildStable(focus, pickerScroll);
 	if (!rebuildStable)
-		failures++;
+		verdict.add(1);
 	const bool rawPickerStable = checkRawPickerStable(focus);
 	if (!rawPickerStable)
-		failures++;
+		verdict.add(1);
 	const QGridLayout* focusGrid = qobject_cast<QGridLayout*>(focusTable->layout());
 	const bool removeStable = checkRemoveStable(focus, focusGrid);
 	if (!removeStable)
-		failures++;
+		verdict.add(1);
 	qWarning("CardSelectionTest: %s focus tall-click=%d fold=%d replace=%d dismiss=%d rebuild=%d raw-picker=%d remove=%d",
 		qPrintable(scene), tallClick, foldStable, replaceStable, dismissStable, rebuildStable, rawPickerStable, removeStable);
 
 	const bool codeToggleOnce = checkCodeToggleOnce(scene, focusGrid);
 	if (!codeToggleOnce)
-		failures++;
+		verdict.add(1);
 	const KnobGestureResult knob = checkKnobGestures(scene, focusTable, focusGrid);
 	if (!knob.knobGrab || !knob.knobTurn || !knob.knobReset)
-		failures++;
+		verdict.add(1);
 	qWarning("CardSelectionTest: %s code-toggle-once=%d knob grab=%d turn=%d reset=%d",
 		qPrintable(scene), codeToggleOnce, knob.knobGrab, knob.knobTurn, knob.knobReset);
 
 	const bool noteOnce = checkCommentNoteOnce(configPath);
 	if (!noteOnce)
-		failures++;
+		verdict.add(1);
 	qWarning("CardSelectionTest: %s comment note-once=%d", qPrintable(scene), noteOnce);
 
 	qWarning("CardSelectionTest: %s complete", qPrintable(scene));
@@ -1426,6 +1419,7 @@ namespace SkinGallery
 int runCardSelectionTest(const QStringList& arguments)
 {
 	qWarning("CardSelectionTest: starting");
+	GateVerdict verdict("CardSelectionTest");
 	QScreen* screen = QGuiApplication::primaryScreen();
 	qWarning("CardSelectionTest: target platform=%s style=%s dpr=%.2f locale=%s",
 		qPrintable(QGuiApplication::platformName()), qPrintable(qApp->style()->objectName()),
@@ -1441,20 +1435,21 @@ int runCardSelectionTest(const QStringList& arguments)
 		captureRequested = true;
 		if (!outputDir.mkpath(QStringLiteral(".")))
 		{
-			qWarning("CardSelectionTest: cannot create output directory %s",
-				qPrintable(outputDir.absolutePath()));
-			return 2;
+			verdict.fail(QStringLiteral("cannot create output directory %1").arg(outputDir.absolutePath()));
+			return verdict.finish();
 		}
 	}
 
 	const GalleryFixture fixture("CardSelectionTest");
 	if (!fixture.isValid())
-		return 2;
+	{
+		verdict.add(1);
+		return verdict.finish();
+	}
 
-	CardSelectionRun run{ fixture.configPath(), outputDir, captureRequested };
+	CardSelectionRun run{ fixture.configPath(), outputDir, captureRequested, verdict };
 	forEachSkinMode([&run](ISkin* skin, bool dark) { runCardSelectionScene(run, skin, dark); });
 
-	qWarning("CardSelectionTest: %d scenes, failures %d", run.scenes, run.failures);
-	return GalleryFixture::finish(run.failures == 0 ? 0 : 1);
+	return verdict.finish(QStringLiteral("%1 scenes").arg(run.scenes));
 }
 }

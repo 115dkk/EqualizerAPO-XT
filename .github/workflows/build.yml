@@ -608,6 +608,20 @@ jobs:
         & .\.github\scripts\Invoke-EditorOffscreenTest.ps1 `
           -WorkspaceRoot "${{ github.workspace }}" -Gate interface-menu -Platform "${{ matrix.platform }}"
 
+    # The one check that must fail. It records a failure through the verdict
+    # every offscreen check shares (Editor/gallery/GateHarness.h) and does
+    # nothing else; the script passes only when the Editor exits 1 and its
+    # closing line says FAIL. If a recorded failure ever stops failing a
+    # check, this step turns red instead of every other check staying green
+    # (audit #566 TD-38).
+    - name: Run the offscreen checks' negative control
+      if: matrix.primary == true
+      timeout-minutes: 3
+      shell: pwsh
+      run: |
+        & .\.github\scripts\Invoke-EditorOffscreenTest.ps1 `
+          -WorkspaceRoot "${{ github.workspace }}" -Gate harness-negative-control -Platform "${{ matrix.platform }}"
+
     # The list checks above once more in Modern rows. A row holds the same
     # editors as a card in a different layout, and the save sweep found a
     # Send line rewritten without an edit only there. Each run must report

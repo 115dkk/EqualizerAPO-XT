@@ -17,6 +17,36 @@ BeforeAll {
     }
 }
 
+Describe 'A check that must fail' {
+    It 'passes when the Editor exits 1 and its closing line reports the failure' {
+        $verdict = Get-ExpectedFailureVerdict -LogLines @('a line before', 'HarnessNegativeControl: FAIL (1 failure(s))') -Name 'HarnessNegativeControl' -ExitCode 1
+        $verdict.Passed | Should -BeTrue
+    }
+    It 'fails when the Editor exits 0, whatever the line says' {
+        $verdict = Get-ExpectedFailureVerdict -LogLines @('HarnessNegativeControl: FAIL (1 failure(s))') -Name 'HarnessNegativeControl' -ExitCode 0
+        $verdict.Passed | Should -BeFalse
+        $verdict.Reasons | Should -Contain 'exit code 0, expected 1'
+    }
+    It 'fails when the closing line says PASS' {
+        $verdict = Get-ExpectedFailureVerdict -LogLines @('HarnessNegativeControl: PASS (0 failure(s))') -Name 'HarnessNegativeControl' -ExitCode 1
+        $verdict.Passed | Should -BeFalse
+        ($verdict.Reasons -join ' ') | Should -Match 'does not report a failure'
+    }
+    It 'fails when there is no closing line' {
+        $verdict = Get-ExpectedFailureVerdict -LogLines @() -Name 'HarnessNegativeControl' -ExitCode 1
+        $verdict.Passed | Should -BeFalse
+        $verdict.Reasons | Should -Contain '0 closing line(s) of HarnessNegativeControl, expected 1'
+    }
+    It 'does not take another check''s closing line for it' {
+        $verdict = Get-ExpectedFailureVerdict -LogLines @('CloseSaveTest: FAIL (2 failure(s))') -Name 'HarnessNegativeControl' -ExitCode 1
+        $verdict.Passed | Should -BeFalse
+    }
+    It 'reads a closing line that carries a detail' {
+        $verdict = Get-ExpectedFailureVerdict -LogLines @('HarnessNegativeControl: FAIL (3 failure(s)); 12 rows') -Name 'HarnessNegativeControl' -ExitCode 1
+        $verdict.Passed | Should -BeTrue
+    }
+}
+
 Describe 'Row coverage of a list check' {
     It 'passes when exactly the expected skins drew rows' {
         (Get-RowCoverageVerdict -Line 'ListMode: rows in flat, matrix, minimal, rack, studio; cards in no skin' -ExpectedSkins @('flat', 'matrix', 'minimal', 'rack', 'studio')).Passed | Should -BeTrue
