@@ -67,13 +67,17 @@ specifically.
 ### VST plugin loading returns `bool`
 
 `VSTPluginInstance::initialize` (and the format implementations behind it,
-`VST2Instance::initialize` / `VST3Instance::initialize`) return `bool`. Loading a third-party plugin is runtime work
+`VST2Instance::initializeImpl` / `VST3Instance::initializeImpl`) return `bool`. Loading a third-party plugin is runtime work
 that can fail in ordinary ways (wrong magic number, a VST3 interface that will
 not instantiate) or crash outright; the VST2 loader even wraps the plugin entry
 point in a structured-exception guard and reports the crash as `false`. A plain
-`bool` keeps that failure local: the engine skips the plugin and keeps building
-the rest of the filter graph, with no exception crossing the graph-construction
-path. The caller only needs "did it load," not a failure taxonomy.
+`bool` keeps that failure local: the filter passes audio through and the engine
+keeps building the rest of the filter graph, with no exception crossing the
+graph-construction path. The caller branches on "did it load". After a `false`
+it can ask `VSTPluginInstance::initializationFailure()` which of two kinds it
+was, `InitializationFailure::Refused` or `StructuredException` (only the VST2
+implementation reports the second); `VSTPluginFilter::createFirstInstance` uses
+that to choose the log line, and both kinds end in the same pass-through.
 
 ### Configuration parsing reports malformed lines and continues
 
