@@ -1347,7 +1347,7 @@ Select a different file or change the device configuration.</source>
     <message>
         <location filename="../widgets/FilterCardRow.cpp" line="495"/>
         <source>More actions</source>
-        <translation>추가 작업</translation>
+        <translation>더 보기</translation>
     </message>
     <message>
         <location filename="../widgets/FilterCardRow.cpp" line="1403"/>
