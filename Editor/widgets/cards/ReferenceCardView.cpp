@@ -21,6 +21,13 @@
 #include "Editor/SkinManager.h"
 #include "Editor/widgets/ButtonName.h"
 #include "Editor/widgets/StyleRefresh.h"
+#include "Editor/widgets/ElidedLabel.h"
+#include "Editor/widgets/FlowLayout.h"
+#include "Editor/phone/PhoneLayout.h"
+
+#include <QFileInfo>
+#include <QLabel>
+#include <QVBoxLayout>
 
 namespace
 {
@@ -90,6 +97,124 @@ void ReferenceCardView::placeBusStrip(QWidget* strip)
 		box->addWidget(strip, 0, Qt::AlignVCenter);
 }
 
+void ReferenceCardView::setPhoneWidth(bool phoneWidth)
+{
+	if (!phoneWidth || phonePage != nullptr)
+		return;
+	phonePage = new QWidget(this);
+	// The content page's name, so every skin's rules for its actions
+	// (#RefCardContent QPushButton ...) dress them here too.
+	phonePage->setObjectName(QStringLiteral("RefCardContent"));
+	phonePage->setAttribute(Qt::WA_StyledBackground, true);
+	auto* column = new QVBoxLayout(phonePage);
+	column->setContentsMargins(0, 0, 0, 0);
+	column->setSpacing(8);
+
+	phoneName = new ElidedLabel(phonePage);
+	phoneName->setObjectName(QStringLiteral("RefPhoneName"));
+	phoneName->setElideMode(Qt::ElideMiddle);
+	phoneName->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+	QFont nameFont = phoneName->font();
+	nameFont.setWeight(QFont::DemiBold);
+	phoneName->setFont(nameFont);
+	column->addWidget(phoneName);
+	installNameActivation(phoneName);
+
+	auto* actionsHost = new QWidget(phonePage);
+	actionsHost->setObjectName(QStringLiteral("RefPhoneActions"));
+	actionsHost->setStyleSheet(QStringLiteral("#RefPhoneActions { background: transparent; }"));
+	auto* actions = new FlowLayout(actionsHost, 0, 8, 8);
+	phoneBadge = new QLabel(actionsHost);
+	phoneBadge->setObjectName(QStringLiteral("RefPhoneBadge"));
+	phoneBadge->setAlignment(Qt::AlignCenter);
+	actions->addWidget(phoneBadge);
+	// Display order, as the hosts registered them.
+	const ActionRole order[] = { ActionRole::Browse, ActionRole::OpenTarget, ActionRole::Import,
+		ActionRole::EditPath, ActionRole::Preset, ActionRole::OpenPanel, ActionRole::Options };
+	for (const ActionRole role : order)
+	{
+		QAbstractButton* button = actionButton(role);
+		if (button == nullptr)
+			continue;
+		button->setParent(actionsHost);
+		// A label is never cut on a phone: the line wraps instead.
+		button->setMinimumWidth(0);
+		button->setMaximumWidth(QWIDGETSIZE_MAX);
+		button->setMinimumHeight(PhoneLayout::TouchTarget - 4);
+		button->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+		actions->addWidget(button);
+	}
+	column->addWidget(actionsHost);
+
+	phoneDetail = new QLabel(phonePage);
+	phoneDetail->setObjectName(QStringLiteral("RefPhoneDetail"));
+	phoneDetail->setWordWrap(true);
+	column->addWidget(phoneDetail);
+
+	// The VST bus instrument gets a line of its own under the actions.
+	if (QWidget* strip = findChild<QWidget*>(QStringLiteral("VSTBusStrip")))
+	{
+		strip->setParent(phonePage);
+		column->addWidget(strip);
+		strip->show();
+	}
+	stack->addWidget(phonePage);
+	// A stacked layout takes its least size from every page, shown or not;
+	// the skin's card page stays built (its widgets carry the state) but
+	// must not hold the phone page to its desktop width.
+	content->setMinimumSize(0, 0);
+	content->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Ignored);
+	if (stack->currentWidget() != pathEdit)
+		stack->setCurrentWidget(phonePage);
+	updatePhonePage();
+}
+
+void ReferenceCardView::updatePhonePage()
+{
+	if (phonePage == nullptr)
+		return;
+	QString name = currentState.name;
+	if (name.isEmpty())
+		name = QFileInfo(currentState.editText).fileName();
+	if (name.isEmpty())
+		name = currentState.editText;
+	phoneName->setFullText(name);
+	phoneName->setToolTip(currentState.fullPath.isEmpty() ? currentState.editText : currentState.fullPath);
+	phoneName->setCursor(currentState.nameClickable && !currentState.missing && !currentState.checking
+		? Qt::PointingHandCursor : Qt::ArrowCursor);
+
+	const SkinTokens& tokens = SkinManager::instance()->tokens();
+	phoneBadge->setVisible(currentState.missing);
+	phoneBadge->setText(tr("Missing"));
+	phoneBadge->setStyleSheet(QStringLiteral(
+		"#RefPhoneBadge { color: %1; background: transparent; border: 1px solid %1; border-radius: %2px;"
+		" padding: 4px 8px; font-weight: 600; }").arg(tokens.danger).arg(qMin(tokens.borderRadius, 6)));
+
+	// The measured facts of a healthy file, or its warning; a missing file's
+	// status would only repeat the badge.
+	QString detail = currentState.readout.join(QStringLiteral(" · "));
+	if (!currentState.missing && !currentState.statusText.isEmpty())
+		detail = detail.isEmpty() ? currentState.statusText : detail + QLatin1Char('\n') + currentState.statusText;
+	phoneDetail->setText(detail);
+	phoneDetail->setVisible(!detail.isEmpty());
+	phoneDetail->setStyleSheet(QStringLiteral("#RefPhoneDetail { color: %1; background: transparent; }")
+		.arg(currentState.statusSeverity == ReferenceCardState::Severity::Critical && !currentState.missing
+			? tokens.danger : tokens.mutedText));
+
+	// No plug-in window and no subwoofer editor window fit a phone, and the
+	// options menu only switches the panel's embedding.
+	for (const ActionRole role : { ActionRole::OpenPanel, ActionRole::Options })
+	{
+		if (QAbstractButton* button = actionButton(role))
+			button->hide();
+	}
+}
+
+QWidget* ReferenceCardView::restingPage() const
+{
+	return phonePage != nullptr ? phonePage : content;
+}
+
 void ReferenceCardView::setInlineRow(bool inlineRow)
 {
 	// Neutral default: the view keeps its card arrangement in a row.
@@ -122,6 +247,7 @@ void ReferenceCardView::setState(const ReferenceCardState& state)
 
 	if (!pathEdit->hasFocus())
 		pathEdit->setText(state.editText);
+	updatePhonePage();
 }
 
 void ReferenceCardView::updateSharedProperties()
@@ -174,7 +300,7 @@ void ReferenceCardView::enterEditMode()
 
 void ReferenceCardView::leaveEditMode()
 {
-	stack->setCurrentWidget(content);
+	stack->setCurrentWidget(restingPage());
 }
 
 void ReferenceCardView::editCommitted()

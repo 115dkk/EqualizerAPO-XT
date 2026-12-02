@@ -74,6 +74,11 @@ private slots:
 	// The phone header's one overflow button: add below, edit as text, move,
 	// delete, in a sheet (docs/PhoneLayout.md).
 	void openOverflowSheet();
+	// Places a phone header's title and summary in their box.
+	void layoutPhoneHeaderText();
+	// The fold control's glyph: the shared letters on the desktop, a drawn
+	// chevron on a phone.
+	void syncExpandGlyph();
 
 private:
 	// Construction steps, called by the constructor in this order (audit #467
@@ -133,6 +138,7 @@ private:
 	QToolButton* removeButton = nullptr;
 	QToolButton* editButton = nullptr;
 	QToolButton* overflowButton = nullptr;
+	QWidget* phoneTextBox = nullptr;
 	// The phone shell's card header: chevron, power, badge, title and one
 	// overflow button; number, +, bin and code mark leave the header.
 	bool phoneHeader = false;
