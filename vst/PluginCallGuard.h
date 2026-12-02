@@ -31,8 +31,11 @@ PluginCallResult pluginCallGuarded(const Call& call)
 	{
 		call();
 	}
-	__except ((result.exceptionCode = GetExceptionCode(),
-		stackOverflow = result.exceptionCode == EXCEPTION_STACK_OVERFLOW), EXCEPTION_EXECUTE_HANDLER)
+	// One parenthesized filter expression: cppcheck's Windows library reads
+	// __except as a macro with one parameter and stops analyzing every file
+	// that includes this header at a comma outside parentheses.
+	__except (((result.exceptionCode = GetExceptionCode(),
+		stackOverflow = result.exceptionCode == EXCEPTION_STACK_OVERFLOW), EXCEPTION_EXECUTE_HANDLER))
 	{
 		result.ending = stackOverflow ? PluginCallResult::Ending::StackOverflow
 			: PluginCallResult::Ending::StructuredException;
