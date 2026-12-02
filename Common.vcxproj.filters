@@ -444,6 +444,7 @@
     <ClInclude Include="platform\windows\CommandLineQuoting.h"><Filter>platform</Filter></ClInclude>
     <ClInclude Include="services\registry\DeviceAPOInfoKeys.h"><Filter>services</Filter></ClInclude>
     <ClInclude Include="devices\DeviceInstallReport.h"><Filter>devices</Filter></ClInclude>
+    <ClInclude Include="devices\DeviceUninstallSweep.h"><Filter>devices</Filter></ClInclude>
     <ClInclude Include="devices\ReportedOperation.h"><Filter>devices</Filter></ClInclude>
     <ClInclude Include="devices\DeviceException.h"><Filter>devices</Filter></ClInclude>
     <ClInclude Include="devices\VoicemeeterDetection.h"><Filter>devices</Filter></ClInclude>
@@ -757,6 +758,7 @@
     <ClCompile Include="devices\ReceiverEndpoints.cpp" />
     <ClCompile Include="devices\DeviceAPOInfo.cpp" />
     <ClCompile Include="devices\DeviceAPOInfo.Change.cpp" />
+    <ClCompile Include="devices\DeviceUninstallSweep.cpp" />
     <ClCompile Include="devices\EndpointProbe.cpp" />
     <ClCompile Include="devices\DeviceInstallReport.cpp" />
     <ClCompile Include="devices\DevicePlan.cpp" />

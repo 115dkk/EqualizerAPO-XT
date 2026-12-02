@@ -94,6 +94,7 @@ SOURCES += main.cpp\
 	guis/DeviceFilterGUIFactory.cpp \
 	../devices/DeviceAPOInfo.cpp \
 	../devices/DeviceAPOInfo.Change.cpp \
+	../devices/DeviceUninstallSweep.cpp \
 	../devices/ApoRuntimeFacts.cpp \
 	../devices/HostAutoStart.cpp \
 	../devices/ReceiverEndpoints.cpp \
@@ -453,6 +454,7 @@ HEADERS  += \
 	../services/windows/AudioServiceNames.h \
 	../devices/DeviceChange.h \
 	../devices/DeviceEnumeration.h \
+	../devices/DeviceUninstallSweep.h \
 	../services/security/AudioEngineAccess.h \
 	../services/diagnostics/InstallDiagnostics.h \
 	../services/windows/AudioEngineRestart.h \

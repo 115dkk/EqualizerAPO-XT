@@ -11,7 +11,7 @@
 	Deliberately NOT driven here: the full install()/uninstall() hooks
 	(they restart services, run icacls and write Public Start Menu entries
 	on the machine running the tests). The device sweep they call,
-	uninstallAllDeviceApos, takes an injected default-device lookup and is
+	DeviceUninstallSweep::run, takes an injected default-device lookup and is
 	driven in DeviceApoInfoTests next to the per-device uninstall semantics;
 	the pieces here are the registry role those hooks delegate to.
 

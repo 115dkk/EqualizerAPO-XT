@@ -57,6 +57,7 @@
 #include "platform/windows/CommandLineQuoting.h"
 #include "services/app/ProcessShutdown.h"
 #include "services/install/ApoRegistration.h"
+#include "devices/DeviceUninstallSweep.h"
 #include "services/windows/AudioEngineRestart.h"
 #include "services/registry/WindowsRegistry.h"
 #include "platform/windows/Win32Resource.h"
@@ -277,7 +278,11 @@ int handleVelopackHook(int argc, char* argv[])
 			// handler instead of with an exit code (audit #348 TD-02).
 			try
 			{
-				auto rc = ApoRegistration::uninstall(exeDir);
+				IRegistry& registry = systemRegistry();
+				auto rc = ApoRegistration::uninstall(exeDir,
+					[&](const ApoRegistration::DeviceUninstallErrorSink& errorSink) {
+						return DeviceUninstallSweep::run(errorSink, registry);
+					}, registry);
 				return ApoRegistration::hookCanComplete(rc) ? 0 : static_cast<int>(rc);
 			}
 			catch (const RegistryError& e)

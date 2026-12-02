@@ -277,6 +277,7 @@
     <ClInclude Include="services\windows\AudioServiceNames.h" />
     <ClInclude Include="devices\DeviceChange.h" />
     <ClInclude Include="devices\DeviceEnumeration.h" />
+    <ClInclude Include="devices\DeviceUninstallSweep.h" />
     <ClInclude Include="diagnostics\performance\BlockTiming.h" />
     <ClInclude Include="diagnostics\performance\PerfProfile.h" />
     <ClInclude Include="diagnostics\performance\PrecisionTimer.h" />
@@ -333,6 +334,7 @@
     <ClCompile Include="devices\ReceiverEndpoints.cpp" />
     <ClCompile Include="devices\DeviceAPOInfo.cpp" />
     <ClCompile Include="devices\DeviceAPOInfo.Change.cpp" />
+    <ClCompile Include="devices\DeviceUninstallSweep.cpp" />
     <ClCompile Include="devices\EndpointProbe.cpp" />
     <ClCompile Include="devices\DeviceInstallReport.cpp" />
     <ClCompile Include="devices\DevicePlan.cpp" />

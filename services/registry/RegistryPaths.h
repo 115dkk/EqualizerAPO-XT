@@ -41,6 +41,9 @@ inline constexpr wchar_t enableTraceValueName[] = L"EnableTrace";
 inline constexpr wchar_t migratedFromValueName[] = L"MigratedFrom";
 inline constexpr wchar_t migrationStampValueName[] = L"MigrationStamp";
 inline constexpr wchar_t migratedFilesValueName[] = L"MigratedFiles";
+inline constexpr wchar_t engineHostAutoStartKeyPath[] =
+	L"HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run";
+inline constexpr wchar_t engineHostAutoStartValueName[] = L"EqualizerAPOHost";
 
 // The folder the installer recorded, or nothing when the value is not there (a
 // development tree, a CI runner). Every reader of InstallPath asks here. What a

@@ -22,6 +22,7 @@
 #include <devices/DeviceAPOInfo.h>
 #include <devices/DevicePlan.h>
 #include <devices/DeviceChange.h>
+#include <devices/DeviceUninstallSweep.h>
 #include <services/registry/WindowsRegistry.h>
 #include <ObjBase.h>
 #include <QDir>
@@ -410,12 +411,11 @@ int main(int argc, char* argv[])
 		// exit code instead of a crash (audit #348 TD-02/TD-06).
 		try
 		{
-			const ApoRegistration::Result uninstallResult = ApoRegistration::uninstallAllDeviceApos(
-				[](const std::wstring& message) {
-					// /u is unattended: stderr cannot block on a modal dialog.
-					fwprintf(stderr, L"DeviceSelector /u: %ls\n", message.c_str());
-				});
-			if (uninstallResult != ApoRegistration::Result::Success)
+			const bool uninstallResult = DeviceUninstallSweep::run([](const std::wstring& message) {
+				// /u is unattended: stderr cannot block on a modal dialog.
+				fwprintf(stderr, L"DeviceSelector /u: %ls\n", message.c_str());
+			});
+			if (!uninstallResult)
 				result = -1;
 		}
 		catch (const std::exception& e)
