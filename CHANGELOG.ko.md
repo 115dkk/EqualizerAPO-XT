@@ -8,6 +8,24 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
 
 ## Unreleased
 
+- **ASIO: 설정이 소리를 늦출 때도 EqualizerAPO-XT의 ASIO 항목으로 녹음한
+  소리가 재생과 맞습니다.** 래퍼는 DAW에 자기 버퍼만 알리고, `Delay:` 줄이나
+  선형 위상 FIR, 지연을 보고하는 플러그인 같은 필터의 고정 지연은 알리지
+  않았습니다. 그래서 재생에 맞춰 녹음한 소리가 그만큼 늦게 놓였습니다. 이제
+  DAW가 스트림을 열 때 읽는 지연에 이 지연이 들어가고, `kAsioLatenciesChanged`
+  메시지를 받는 DAW에는 설정이 바뀌어 지연이 달라질 때 알립니다. 시험 스위트와
+  가짜 드라이버를 쓴 ASIO 프로브로 확인했고, 실제 DAW와 오디오 인터페이스로는
+  확인하지 못했습니다. ([#584](https://github.com/115dkk/EqualizerAPO-XT/pull/584))
+- **컨볼루션: 스트림으로 쓴 임펄스 응답 WAV를 불러옵니다.** 길이를 모른 채
+  WAV를 쓰는 프로그램은 data 크기를 0xFFFFFFFF로 적어 둡니다. 이런 파일은 몇
+  KB짜리여도 샘플 수 한도를 넘는다며 거절됐습니다. 이제 파일 끝까지 읽습니다.
+  복사가 중간에 끊긴 파일처럼 다른 까닭으로 적힌 크기가 파일보다 크면 지금처럼
+  거절합니다. ([#584](https://github.com/115dkk/EqualizerAPO-XT/pull/584))
+- **장치 선택기가 Windows의 섀도 스택 보호를 받습니다.** Intel CET나 AMD 섀도
+  스택을 지원하는 CPU에서는, 관리자 권한으로 도는 장치 선택기의 돌아갈 주소가
+  망가지면 그 주소의 코드를 실행하는 대신 프로세스가 끝납니다. 그런 CPU에서는
+  확인하지 못했습니다. ([#584](https://github.com/115dkk/EqualizerAPO-XT/pull/584))
+
 ## v2.91.0 — 2026-12-02
 
 - **Editor, Device Selector, 설치 프로그램에 XT의 아이콘이 생겼습니다.**
