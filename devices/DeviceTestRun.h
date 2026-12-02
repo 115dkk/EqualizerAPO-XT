@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include <atomic>
 #include <chrono>
 #include <memory>
 #include <string>
@@ -109,14 +110,36 @@ struct Listener
 	virtual void onEvent(const Event& event) = 0;
 };
 
+class RunActivity
+{
+public:
+	bool active() const { return (state.load() & 1u) != 0; }
+	bool stopRequested() const { return (state.load() & 2u) != 0; }
+	void requestStop() { state.fetch_or(2u); }
+	bool enter()
+	{
+		unsigned idle = 0;
+		return state.compare_exchange_strong(idle, 1u);
+	}
+	void leave() { state.fetch_and(2u); }
+private:
+	// audit #566 TD-92: closing prevents new protected sections atomically
+	// with observing the existing one; a sampled busy flag alone races entry.
+	std::atomic<unsigned> state{0};
+};
+
 class Run
 {
 public:
 	Run(IRegistry& registry, AudioService& service, ChannelFactory& channels,
-		const std::vector<Device*>& devices, Control& control, Listener& listener);
+		const std::vector<Device*>& devices, Control& control, Listener& listener, RunActivity* activity = nullptr);
 	void execute();
+	bool protectedSectionActive() const { return activity.active(); }
+	void requestStop() { activity.requestStop(); }
 
 private:
+	RunActivity ownedActivity;
+	RunActivity& activity;
 	IRegistry& registry;
 	AudioService& service;
 	ChannelFactory& channels;

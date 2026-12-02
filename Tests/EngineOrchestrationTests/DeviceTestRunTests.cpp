@@ -6,6 +6,8 @@
 
 #include <algorithm>
 #include <functional>
+#include <future>
+#include <thread>
 #include <memory>
 #include <vector>
 
@@ -243,4 +245,71 @@ TEST_CASE(EngineOrchestrationTests, testUnreadableItemIsReportedBetweenValidMess
 	const Event* done = f.events.find(Kind::Done);
 	harness.expect(done && done->verdict == Verdict::Passed, "valid messages before and after malformed input complete the round");
 }
+TEST_CASE(EngineOrchestrationTests, testServiceRestartRemainsProtectedUntilTheServiceReturns)
+{
+	Fixture f;
+	std::promise<void> entered;
+	std::promise<void> release;
+	auto ready = entered.get_future();
+	auto released = release.get_future();
+	f.service.action = [&] { entered.set_value(); released.wait(); };
+	f.channels.rounds = {{answer(L"{a}")}};
+	Run run(f.registry, f.service, f.channels, {&f.a}, f.control, f.events);
+	harness.expect(!run.protectedSectionActive(), "a service section is inactive before execution");
+	std::thread worker([&] { run.execute(); });
+	harness.expect(ready.wait_for(std::chrono::seconds(5)) == std::future_status::ready, "fake restart entered");
+	harness.expect(run.protectedSectionActive(), "a blocked audio restart stays protected until it returns");
+	release.set_value();
+	worker.join();
+	harness.expect(!run.protectedSectionActive(), "the protected service section ends after restart returns");
+}
+
+TEST_CASE(EngineOrchestrationTests, testReinstallRemainsProtectedUntilTheDeviceReturns)
+{
+	Fixture f;
+	f.a.selected.autoAdjust = false;
+	std::promise<void> entered;
+	std::promise<void> release;
+	auto ready = entered.get_future();
+	auto released = release.get_future();
+	f.a.installing = [&] { entered.set_value(); released.wait(); };
+	Run run(f.registry, f.service, f.channels, {&f.a}, f.control, f.events);
+	harness.expect(!run.protectedSectionActive(), "a reinstall section is inactive before execution");
+	std::thread worker([&] { run.execute(); });
+	harness.expect(ready.wait_for(std::chrono::seconds(5)) == std::future_status::ready, "fake reinstall entered");
+	harness.expect(run.protectedSectionActive(), "a blocked reinstall stays protected until it returns");
+	release.set_value();
+	worker.join();
+	harness.expect(!run.protectedSectionActive(), "the protected reinstall section ends after the device returns");
+}
+
+TEST_CASE(EngineOrchestrationTests, testClosingBeforeASectionPreventsItFromStarting)
+{
+	Fixture f;
+	Run run(f.registry, f.service, f.channels, {&f.a}, f.control, f.events);
+	run.requestStop();
+	run.execute();
+	harness.expectEqual(f.service.calls, 0, "a close request prevents a new service restart");
+	harness.expect(f.a.installs.empty() && !f.events.find(Kind::Done), "closing before execution neither reinstalls nor reports a verdict");
+}
+
+TEST_CASE(EngineOrchestrationTests, testClosingDuringRestartWaitsForItAndPreventsAnotherSection)
+{
+	Fixture f;
+	std::promise<void> entered;
+	std::promise<void> release;
+	auto ready = entered.get_future();
+	auto released = release.get_future();
+	f.service.action = [&] { entered.set_value(); released.wait(); };
+	Run run(f.registry, f.service, f.channels, {&f.a}, f.control, f.events);
+	std::thread worker([&] { run.execute(); });
+	harness.expect(ready.wait_for(std::chrono::seconds(5)) == std::future_status::ready, "restart entered before closing");
+	run.requestStop();
+	harness.expect(run.protectedSectionActive(), "closing does not clear the in-progress restart");
+	release.set_value();
+	worker.join();
+	harness.expect(!run.protectedSectionActive() && f.a.asks == 0 && f.a.installs.empty(), "the completed restart is followed by cancellation, not another section");
+	harness.expect(!f.events.find(Kind::Done), "closing during restart produces no verdict");
+}
+
 }

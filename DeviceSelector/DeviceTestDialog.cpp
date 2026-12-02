@@ -659,7 +659,12 @@ void DeviceTestDialog::stopTestThread()
 	// it never waits for the GUI thread that performs this bounded wait.
 	if (thread != nullptr && thread->isRunning())
 	{
-		thread->requestInterruption();
+		thread->requestStop();
+		// A restart or reinstall in progress is waited for: cutting it off
+		// would leave the audio service stopped or a device between installed
+		// and not (audit #566 TD-92).
+		if (thread->protectedSectionActive())
+			thread->wait();
 		if (!thread->wait(5000))
 		{
 			LogFStatic(L"Device test thread did not stop within 5000 ms; detaching it from the closing dialog");

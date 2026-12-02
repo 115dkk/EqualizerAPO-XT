@@ -149,7 +149,7 @@ void DeviceTestThread::run()
 		adapters.push_back(std::make_unique<TestDevice>(info));
 		endpoints.push_back(adapters.back().get());
 	}
-	devicetest::Run run(systemRegistry(), service, channels, endpoints, *this, *this);
+	devicetest::Run run(systemRegistry(), service, channels, endpoints, *this, *this, &activity);
 	run.execute();
 }
 

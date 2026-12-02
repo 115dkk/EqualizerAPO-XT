@@ -58,6 +58,12 @@ public:
 	// the headless command (DeviceSelector --install-endpoint) needs it as a
 	// value, and treats Incomplete as a failure.
 	Verdict verdict() const {return verdictValue.load();}
+	bool protectedSectionActive() const { return activity.active(); }
+	void requestStop()
+	{
+		activity.requestStop();
+		requestInterruption();
+	}
 
 signals:
 	void log(const QString& message);
@@ -90,6 +96,7 @@ private:
 
 	bool interrupted() const override { return isInterruptionRequested(); }
 	void onEvent(const devicetest::Event& event) override;
+	devicetest::RunActivity activity;
 	QVector<std::shared_ptr<DeviceAPOInfo>> devices;
 	std::atomic<int> nonWorking{0};
 	std::atomic<Verdict> verdictValue{Verdict::Incomplete};

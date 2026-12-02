@@ -17,13 +17,14 @@
 namespace devicetest
 {
 Run::Run(IRegistry& registry, AudioService& service, ChannelFactory& channels,
-	const std::vector<Device*>& devices, Control& control, Listener& listener)
-	: registry(registry), service(service), channels(channels), devices(devices), control(control), listener(listener)
+	const std::vector<Device*>& devices, Control& control, Listener& listener, RunActivity* activity)
+	: activity(activity ? *activity : ownedActivity), registry(registry), service(service), channels(channels), devices(devices), control(control), listener(listener)
 {
 }
 
 void Run::execute()
 {
+	const auto interrupted = [&] { return control.interrupted() || activity.stopRequested(); };
 	const auto tell = [&](Event::Kind kind) { listener.onEvent(Event{kind}); };
 	const auto stop = [&](DeviceTestStop reason, Event::FailureSite site, const std::wstring& detail) {
 		Event event{Event::Kind::Stopped};
@@ -36,6 +37,9 @@ void Run::execute()
 		try
 		{
 			tell(Event::Kind::Restarting);
+			if (interrupted() || !activity.enter())
+				return false;
+			SCOPE_EXIT{activity.leave(); };
 			service.restart();
 			return true;
 		}
@@ -70,7 +74,7 @@ void Run::execute()
 	const auto remaining = [&] {
 		return static_cast<int>(std::count_if(states.begin(), states.end(), [](const State& state) { return state.remaining; }));
 	};
-	if (control.interrupted())
+	if (interrupted())
 		return;
 	try
 	{
@@ -90,7 +94,7 @@ void Run::execute()
 	int nonWorkingDevices = 0;
 	while (remaining() != 0)
 	{
-		if (control.interrupted())
+		if (interrupted())
 			return;
 		tell(Event::Kind::Checking);
 		std::unique_ptr<Channel> channel;
@@ -128,7 +132,7 @@ void Run::execute()
 		{
 			if (!state.remaining)
 				continue;
-			if (control.interrupted())
+			if (interrupted())
 				return;
 			try
 			{
@@ -152,7 +156,7 @@ void Run::execute()
 		unsigned reportedFailures = 0;
 		try
 		{
-			while (!control.interrupted())
+			while (!interrupted())
 			{
 				const ChannelItem item = channel->waitUntil(timeout);
 				const unsigned failures = channel->failedClients();
@@ -200,7 +204,7 @@ void Run::execute()
 			stop(DeviceTestStop::ChannelBroken, Event::FailureSite::Channel, e.getMessage());
 			return;
 		}
-		if (control.interrupted())
+		if (interrupted())
 			return;
 		if (remaining() == 0)
 			continue;
@@ -211,7 +215,7 @@ void Run::execute()
 		{
 			if (!state.remaining)
 				continue;
-			if (control.interrupted())
+			if (interrupted())
 				return;
 			// The rows show this round against the state it was tried in,
 			// so the selection is read before the mode changes.
@@ -253,6 +257,9 @@ void Run::execute()
 			// tested and counts as not working.
 			try
 			{
+				if (interrupted() || !activity.enter())
+					return;
+				SCOPE_EXIT{activity.leave(); };
 				state.device->reinstall(pre, post);
 			}
 			catch (const WideError& e)
@@ -273,7 +280,7 @@ void Run::execute()
 		if (!restart())
 			return;
 	}
-	if (control.interrupted())
+	if (interrupted())
 		return;
 	Event done{Event::Kind::Done};
 	done.count = nonWorkingDevices;
