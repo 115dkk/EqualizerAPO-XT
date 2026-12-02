@@ -97,6 +97,36 @@ function Test-ApoEqClsid {
 # GUI-subsystem programs (DeviceSelector) print to the console they attach
 # to and to their log; their stdout here is often empty, and their exit code
 # is the verdict.
+# The job's GitHub token, under both names a step may be given it by.
+$script:JobCredentialVariables = @("GH_TOKEN", "GITHUB_TOKEN")
+
+function Invoke-WithoutJobCredentials([scriptblock] $Action) {
+    <#
+    .SYNOPSIS
+        Runs a block with the job's GitHub token taken out of this process's
+        environment, and puts it back afterwards.
+
+    .DESCRIPTION
+        A child process inherits the environment of the moment it is
+        started. The programs the checks start are installers, the product
+        and probes, some of them third-party, and none needs the token; in
+        the release job that token can write (TECH_DEBT_AUDIT TD-114,
+        audit #566). Downloads that do need it (gh) run outside the block.
+    #>
+    $withheld = @{}
+    foreach ($name in $script:JobCredentialVariables) {
+        $value = [Environment]::GetEnvironmentVariable($name)
+        if ($null -ne $value) {
+            $withheld[$name] = $value
+            [Environment]::SetEnvironmentVariable($name, $null)
+        }
+    }
+    try { & $Action }
+    finally {
+        foreach ($name in $withheld.Keys) { [Environment]::SetEnvironmentVariable($name, $withheld[$name]) }
+    }
+}
+
 function Invoke-ExternalProgram([string] $file, [string[]] $arguments, [int] $timeoutSeconds, [string] $workingDirectory) {
     $stdout = [System.IO.Path]::GetTempFileName()
     $stderr = [System.IO.Path]::GetTempFileName()
@@ -112,7 +142,12 @@ function Invoke-ExternalProgram([string] $file, [string[]] $arguments, [int] $ti
         RedirectStandardError = $stderr
     }
     if ($workingDirectory) { $startArgs.WorkingDirectory = $workingDirectory }
-    $process = Start-Process @startArgs
+    try {
+        $process = Invoke-WithoutJobCredentials { Start-Process @startArgs -ErrorAction Stop }
+    } catch {
+        Remove-Item -LiteralPath $stdout, $stderr -Force -ErrorAction SilentlyContinue
+        throw
+    }
     $exited = $process.WaitForExit($timeoutSeconds * 1000)
     if (-not $exited) {
         Write-Warning "$file did not exit within ${timeoutSeconds}s; killing it"
@@ -131,5 +166,5 @@ function Invoke-ExternalProgram([string] $file, [string[]] $arguments, [int] $ti
     return $result
 }
 
-Export-ModuleMember -Function Invoke-ExternalProgram, Get-ApoEndpointContract, Export-ApoEndpointContract, Get-ApoFxValueNames, `
+Export-ModuleMember -Function Invoke-ExternalProgram, Invoke-WithoutJobCredentials, Get-ApoEndpointContract, Export-ApoEndpointContract, Get-ApoFxValueNames, `
     Get-ApoFxSlots, Get-ApoFxProperties, Format-ApoEffectChain, Test-ApoEqClsid

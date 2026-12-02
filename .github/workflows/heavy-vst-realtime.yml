@@ -37,6 +37,10 @@ on:
         description: A Build EqualizerAPO run id to take the product from (empty = newest successful run with artifacts)
         required: false
         default: ""
+  # A change to the check has to run the check, and that run gets the secrets:
+  # GitHub passes them only to pull requests from branches of this repository,
+  # which only the maintainer can push to, and withholds them from forks
+  # (TECH_DEBT_AUDIT TD-114).
   pull_request:
     paths:
       - .github/workflows/heavy-vst-realtime.yml
@@ -110,6 +114,7 @@ jobs:
       shell: pwsh
       env:
         HEAVY_REVERB_URL: ${{ secrets.HEAVY_REVERB_URL }}
+        HEAVY_REVERB_SHA256: ${{ secrets.HEAVY_REVERB_SHA256 }}
         UPMIXER_BINARY: ${{ secrets.ZDOLBI_BINARY }}
         SECONDS_PER_VARIANT: ${{ github.event.inputs.seconds || '60' }}
       run: |
