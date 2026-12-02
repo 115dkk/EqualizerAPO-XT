@@ -87,6 +87,11 @@ Describe 'Capture script wiring with a fake probe' {
         }
         $captureConnection = 'fake capture'; $renderConnection = 'fake render'; $captureProbe = 'not-executed.exe'
         $roundRequired = $true
+        # Add-Failure prints an "::error::" workflow command. Printed for real
+        # from this test, it put a failure annotation ("default/tone: the tone
+        # arrived at -6 dB, expected -6 +- 1.5 dB") on every green pester job.
+        # The lines stay out of the job log and the test counts them instead.
+        Mock Write-Host { }
     }
     It 'uses the extracted verdict for probe exit <Exit>' -ForEach @(
         @{ Exit = 0; FailureCount = 0; Passed = $true }
@@ -99,6 +104,8 @@ Describe 'Capture script wiring with a fake probe' {
         $record.passed | Should -Be $Passed
         $summary.measurements.Count | Should -Be 1
         $summary.failures.Count | Should -Be $FailureCount
+        Should -Invoke Write-Host -Exactly -Times $FailureCount -ParameterFilter { "$Object".StartsWith('::error::default/tone: the tone arrived at ') }
+        Should -Invoke Write-Host -Exactly -Times 1 -ParameterFilter { "$Object".StartsWith('measurement default/tone: ') }
     }
 }
 
