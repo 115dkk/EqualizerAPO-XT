@@ -6,6 +6,7 @@
 #include <fstream>
 #include <iterator>
 #include "text/TextFile.h"
+#include "Tests/FakeRegistry.h"
 #include "EngineOrchestrationTestSupport.h"
 
 namespace
@@ -63,4 +64,28 @@ TEST_CASE(EngineOrchestrationTests, testTextFileReportsShortWritesAndCloseFailur
 	closeFailure.closeResult = false;
 	harness.expectFalse(text::writeTextFile(closeFailure, L"complete", text::FileEncoding::Utf8), "close failure is a failure");
 	harness.expect(closeFailure.bytes == "complete" && closeFailure.closed, "close failure follows the complete write");
+}
+
+TEST_CASE(EngineOrchestrationTests, testRegistryExportThrowsWhenTheBackupWriteOrCloseFails)
+{
+	test::FakeRegistry registry;
+	const std::wstring key = L"HKEY_LOCAL_MACHINE\\Software\\TestBackup";
+	registry.seedString(key, L"effect", L"{1234}");
+	for (bool failClose : {false, true})
+	{
+		ShortSink sink;
+		sink.limit = failClose ? 4096 : 7;
+		sink.closeResult = !failClose;
+		bool threw = false;
+		try
+		{
+			WindowsRegistry::writeExport(registry, key, {L"effect"}, L"backup.reg", &sink);
+		}
+		catch (const RegistryError& error)
+		{
+			threw = error.getMessage().find(L"backup.reg") != std::wstring::npos;
+		}
+		harness.expect(threw, "failed backup write or close throws RegistryError naming the file");
+		harness.expect(sink.closed && !sink.bytes.empty(), "export reaches and closes the failing destination");
+	}
 }

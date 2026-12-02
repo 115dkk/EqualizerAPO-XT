@@ -531,22 +531,27 @@ void WindowsRegistry::saveToFile(const wstring& key, const vector<wstring>& valu
 		directoryPins.push_back(openBackupDirectory(productDir));
 		directoryPins.push_back(openBackupDirectory(backupDir));
 	}
-	wofstream stream(filepath);
-	if (!stream.good())
-		throw RegistryError(L"Error while opening file " + filepath + L" for writing");
+	writeExport(*this, key, valuenames, filepath);
+}
 
+void WindowsRegistry::writeExport(const IRegistry& registry, const wstring& key,
+	const vector<wstring>& valuenames, const wstring& filepath, text::TextFileSink* sink)
+{
+	std::wostringstream stream;
 	stream << L"Windows Registry Editor Version 5.00\n" << endl;
 	stream << formatExportHeader(key) << endl;
-	for (vector<wstring>::const_iterator it = valuenames.cbegin(); it != valuenames.cend(); it++)
+	for (const auto& valuename : valuenames)
 	{
-		const wstring& valuename = *it;
-		wstring value = readValue(key, valuename);
-
+		const wstring value = registry.readValue(key, valuename);
 		stream << L"\"" << valuename << L"\"=\"" << value << L"\"" << endl;
 	}
 	stream << endl;
-
-	stream.close();
+	const bool written = sink
+		? text::writeTextFile(*sink, stream.str(), text::FileEncoding::LocaleText)
+		: text::writeTextFile(filepath, stream.str(), text::FileEncoding::LocaleText);
+	// audit #566 TD-101: the caller may replace FxProperties only after a complete backup.
+	if (!written)
+		throw RegistryError(L"Error while writing or closing backup file " + filepath);
 }
 
 wstring WindowsRegistry::formatExportHeader(const wstring& key)

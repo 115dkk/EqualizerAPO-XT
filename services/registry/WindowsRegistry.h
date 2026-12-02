@@ -27,6 +27,7 @@
 #include "platform/windows/Win32Resource.h"
 #include "services/registry/IRegistry.h"
 #include "services/registry/RegistryError.h"
+#include "text/TextFile.h"
 
 // The live adapter IS the port implementation (audit #275 C1): the former
 // 142-line SystemRegistry forwarder in IRegistry.cpp existed only to give
@@ -66,6 +67,9 @@ public:
 	static std::wstring deviceBackupDirectory(const std::wstring& programData);
 	// Pins an explicitly protected directory until the export has closed.
 	static winutil::UniqueHandle openBackupDirectory(const std::wstring& path);
+	static void writeExport(const IRegistry& registry, const std::wstring& key,
+		const std::vector<std::wstring>& valuenames, const std::wstring& filepath,
+		text::TextFileSink* sink = nullptr);
 	static std::wstring formatExportHeader(const std::wstring& key);
 	static winutil::UniqueRegistryKey openKey(const std::wstring& key, REGSAM samDesired);
 
