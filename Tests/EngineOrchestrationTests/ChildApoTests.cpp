@@ -33,6 +33,7 @@ struct ChildState
 	HRESULT formatResult = S_OK;
 	HRESULT latencyResult = S_OK;
 	HRESULT lockResult = S_OK;
+	bool locked = false;
 	HRESULT unlockResult = S_OK;
 	std::array<Call, 32> calls = {};
 	size_t callCount = 0;
@@ -142,12 +143,17 @@ public:
 		state.outputCount = outputCount;
 		state.inputDescriptors = inputs;
 		state.outputDescriptors = outputs;
+		if (state.locked)
+			return APOERR_APO_LOCKED;
+		if (SUCCEEDED(state.lockResult))
+			state.locked = true;
 		return state.lockResult;
 	}
 
 	HRESULT STDMETHODCALLTYPE UnlockForProcess() override
 	{
 		state.record(Call::Unlock);
+		state.locked = false;
 		return state.unlockResult;
 	}
 
@@ -620,6 +626,25 @@ TEST_CASE(ChildApoTests, testChildSuccessfulLockAndUnlock)
 	f.child.unlockForProcess();
 	harness.expect(f.state.calls[3] == Call::Lock && f.state.calls[4] == Call::Unlock, "lock and unlock reach the configuration interface");
 	harness.expect(f.child.attached(), "successful unlock retains the child for relocking");
+}
+
+TEST_CASE(ChildApoTests, testBaseLockFailureUnlocksTheChildAndAllowsTheNextLock)
+{
+	Fixture f;
+	harness.require(f.attach() == AttachResult::Attached, "base-lock fixture attaches");
+	const auto fail = [&]() {
+		harness.expect(f.state.locked, "child locks before the base is called");
+		return E_INVALIDARG;
+	};
+	harness.expectEqual(f.child.lockWithBase(0, nullptr, 0, nullptr, fail), E_INVALIDARG,
+		"base failure is returned unchanged");
+	harness.expectFalse(f.state.locked, "base lock failure leaves the child unlocked");
+	harness.expect(f.child.attached(), "base failure retains the child");
+	harness.expectEqual(f.child.lockWithBase(0, nullptr, 0, nullptr, []() { return S_OK; }), S_OK,
+		"the next base lock succeeds");
+	harness.expect(f.state.locked && f.child.attached(), "the next lock keeps the vendor effect attached and locked");
+	f.child.unlockForProcess();
+	harness.expectFalse(f.state.locked, "normal unlock releases the successful second lock");
 }
 
 TEST_CASE(ChildApoTests, testChildLockFailureDetaches)

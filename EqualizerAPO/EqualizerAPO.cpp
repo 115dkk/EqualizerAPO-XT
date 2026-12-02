@@ -369,11 +369,11 @@ HRESULT EqualizerAPO::LockForProcess(UINT32 u32NumInputConnections,
 			outFormat.dwBytesPerSampleContainer, outFormat.dwValidBitsPerSample);
 	}
 
-	child.lockForProcess(u32NumInputConnections, ppInputConnections, u32NumOutputConnections,
-		ppOutputConnections);
-
-	hr = CBaseAudioProcessingObject::LockForProcess(u32NumInputConnections, ppInputConnections,
-		u32NumOutputConnections, ppOutputConnections);
+	hr = child.lockWithBase(u32NumInputConnections, ppInputConnections, u32NumOutputConnections,
+		ppOutputConnections, [&]() {
+			return CBaseAudioProcessingObject::LockForProcess(u32NumInputConnections, ppInputConnections,
+				u32NumOutputConnections, ppOutputConnections);
+		});
 	if (FAILED(hr))
 	{
 		LogF(L"Error in CBaseAudioProcessingObject::LockForProcess");
