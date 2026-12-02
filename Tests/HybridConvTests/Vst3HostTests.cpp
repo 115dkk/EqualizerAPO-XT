@@ -2412,3 +2412,41 @@ TEST_CASE(Vst3HostTests, testPluginCallGuardRearmsTheStackAndRestoresFloatingPoi
 	}
 #endif
 }
+
+TEST_CASE(Vst3HostTests, testRestoringParametersWithoutAControllerReachesTheProcessor)
+{
+#ifdef __SANITIZE_ADDRESS__
+	harness.skip("The null-controller regression deliberately faults before the fix; excluded under AddressSanitizer");
+#else
+	auto library = loadScenarioLibrary(L"RejectControllerCreationBundle.vst3", testvst3::mode::rejectControllerCreation);
+	auto instance = VSTPluginInstance::create(library, VSTPluginInstance::ProcessLevel::Realtime);
+	harness.require(instance->initialize(), "a component initializes when its controller cannot be created");
+	using CountFunc = int (*)();
+	HMODULE module = GetModuleHandleW(testvst3::mode::rejectControllerCreation);
+	const auto receivedChanges = reinterpret_cast<CountFunc>(GetProcAddress(module, "GetReceivedParameterChangeCount"));
+	harness.require(receivedChanges != nullptr, "the processor parameter-count probe is available");
+
+	PluginState component;
+	CombinedStateHeader header;
+	header.componentSize = sizeof(component);
+	header.parameterCount = 1;
+	CombinedStateParameter parameter;
+	parameter.id = 100;
+	parameter.value = 0.625;
+	std::vector<char> blob(sizeof(header) + sizeof(component) + sizeof(parameter));
+	memcpy(blob.data(), &header, sizeof(header));
+	memcpy(blob.data() + sizeof(header), &component, sizeof(component));
+	memcpy(blob.data() + sizeof(header) + sizeof(component), &parameter, sizeof(parameter));
+	const int before = receivedChanges();
+	harness.expectTrue(static_cast<bool>(instance->writeToEffect(encodeBytes(blob), {})),
+		"restoring a parameter snapshot succeeds without a controller");
+	harness.expectEqual(receivedChanges() - before, 1, "the restored parameter reaches the processor queue");
+	wstring chunk;
+	std::unordered_map<wstring, float> parameters;
+	instance->readFromEffect(chunk, parameters);
+	PluginState restored;
+	restored.gain = 0.625;
+	harness.expectTrue(chunk == encodeState(restored),
+		"the processor applies the queued value instead of the component state's default gain");
+#endif
+}

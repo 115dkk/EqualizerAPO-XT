@@ -63,6 +63,7 @@ bool uiThreadBoundMode = false;
 std::mutex uiThreadMutex;
 testvst3::UiThreadCounters uiThreadCounters;
 bool rejectComponentInitialize = false;
+bool rejectControllerCreation = false;
 bool rejectSecondInitialize = false;
 bool throwSecondInitialize = false;
 unsigned componentInitializeCount = 0;
@@ -1484,13 +1485,18 @@ public:
 					ComponentScenario::combinedDouble,
 					ComponentScenario::splitFloat
 				};
-				const ComponentScenario scenario = editInGetStateMode ? ComponentScenario::combinedDouble
+				const ComponentScenario scenario = rejectControllerCreation ? ComponentScenario::splitDouble
+					: editInGetStateMode ? ComponentScenario::combinedDouble
 					: floatOnlyMode ? ComponentScenario::splitFloat : scenarios[componentInstanceCount++ % 3];
 				instance = static_cast<IComponent*>(new TestComponent(scenario));
 			}
 		}
 		else if (FUnknownPrivate::iidEqual(cid, controllerCid))
+		{
+			if (rejectControllerCreation)
+				return kResultFalse;
 			instance = static_cast<IEditController*>(new TestController());
+		}
 		else
 			return kNoInterface;
 		tresult result = instance->queryInterface(iid, obj);
@@ -1594,6 +1600,7 @@ extern "C" __declspec(dllexport) bool InitDll()
 	if (wcsstr(moduleName, testvst3::mode::rejectInit) != nullptr)
 		return false;
 	wcscpy_s(loadedModulePath, modulePath);
+	rejectControllerCreation = wcsstr(moduleName, testvst3::mode::rejectControllerCreation) != nullptr;
 	rejectComponentInitialize = wcsstr(moduleName, testvst3::mode::rejectComponent) != nullptr;
 	rejectSecondInitialize = wcsstr(moduleName, testvst3::mode::rejectSecondInitialize) != nullptr;
 	throwSecondInitialize = wcsstr(moduleName, testvst3::mode::throwSecondInitialize) != nullptr;
