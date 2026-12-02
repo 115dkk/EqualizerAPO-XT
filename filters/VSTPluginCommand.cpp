@@ -26,8 +26,7 @@
 #include <cerrno>
 #include <cmath>
 
-#include "vst/VSTPluginInstance.h"
-#include "vst/VSTPluginLibrary.h"
+#include "vst/VSTPluginPath.h"
 #include "ConfigFileReference.h"
 #include "VSTPluginCommand.h"
 
@@ -40,7 +39,7 @@ wstring resolveLibraryReference(const wstring& libraryReference)
 {
 	if (libraryReference.empty())
 		return L"";
-	return ConfigFileReference::resolveLibrary(VSTPluginLibrary::getDefaultPluginPath(), libraryReference);
+	return ConfigFileReference::resolveLibrary(vstpath::defaultPluginPath(), libraryReference);
 }
 
 wstring quoteCommandToken(const wstring& token, bool force = false)

@@ -16,6 +16,7 @@
 #include <cwctype>
 
 #include "parser/NumericText.h"
+#include "platform/NumericLocale.h"
 
 std::wstring numeric_text::normalizeDecimalComma(const std::wstring& value)
 {
@@ -28,18 +29,9 @@ std::wstring numeric_text::normalizeDecimalComma(const std::wstring& value)
 	return result;
 }
 
-namespace
-{
-	_locale_t cLocale()
-	{
-		static const _locale_t locale = _create_locale(LC_NUMERIC, "C");
-		return locale;
-	}
-}
-
 double numeric_text::parseDouble(const std::wstring& value)
 {
-	return _wcstod_l(value.c_str(), nullptr, cLocale());
+	return platform::parseWideDouble(value.c_str(), nullptr);
 }
 
 numeric_text::Number numeric_text::readNumber(const std::wstring& text)
@@ -49,7 +41,7 @@ numeric_text::Number numeric_text::readNumber(const std::wstring& text)
 	const std::wstring normalized = normalizeDecimalComma(text);
 	const wchar_t* begin = normalized.c_str();
 	wchar_t* end = nullptr;
-	const double value = _wcstod_l(begin, &end, cLocale());
+	const double value = platform::parseWideDouble(begin, &end);
 	const size_t length = static_cast<size_t>(end - begin);
 	if (length == 0 || !std::isfinite(value))
 		return Number();

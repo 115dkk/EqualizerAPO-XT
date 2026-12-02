@@ -11,8 +11,7 @@
 
 #pragma once
 
-#define WIN32_LEAN_AND_MEAN
-#include <windows.h>
+#include "platform/PlatformTypes.h"
 
 // APO identities are registry vocabulary shared by the engine, installer,
 // diagnostics, and tests. They do not belong to the live registry adapter.

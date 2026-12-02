@@ -1,0 +1,207 @@
+cmake_minimum_required(VERSION 3.22)
+set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
+project(EqualizerApoXtAndroidEngine LANGUAGES C CXX)
+
+if(NOT ANDROID)
+    message(FATAL_ERROR "android/engine is an Android-only CMake project")
+endif()
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+get_filename_component(EAPO_ROOT "${CMAKE_CURRENT_LIST_DIR}/../.." ABSOLUTE)
+set(EAPO_DEPS "${EAPO_ROOT}/deps/android/${ANDROID_ABI}")
+set(EAPO_ANDROID_SYSROOT_LIB "${CMAKE_SYSROOT}/usr/lib/aarch64-linux-android/${ANDROID_PLATFORM_LEVEL}")
+
+set(EAPO_ENGINE_SOURCES
+    ${EAPO_ROOT}/audio/ChannelLayout.cpp
+    ${EAPO_ROOT}/dsp/DelayLine.cpp
+    ${EAPO_ROOT}/dsp/FftwPlanningPolicyPosix.cpp
+    ${EAPO_ROOT}/diagnostics/performance/PerfProfile.cpp
+    ${EAPO_ROOT}/engine/ChannelRoutingPlan.cpp
+    ${EAPO_ROOT}/engine/ConfigWatcherPosix.cpp
+    ${EAPO_ROOT}/engine/ConfigurationFileReaderPosix.cpp
+    ${EAPO_ROOT}/engine/FilterConfiguration.cpp
+    ${EAPO_ROOT}/engine/FilterEngine.cpp
+    ${EAPO_ROOT}/engine/FilterEngine.Configuration.cpp
+    ${EAPO_ROOT}/engine/FilterEngine.Process.cpp
+    ${EAPO_ROOT}/engine/FilterEngine.Runtime.cpp
+    ${EAPO_ROOT}/engine/IFilter.cpp
+    ${EAPO_ROOT}/filters/FilterFactoryRegistry.cpp
+    ${EAPO_ROOT}/filters/BiQuad.cpp
+    ${EAPO_ROOT}/filters/BiQuadCommand.cpp
+    ${EAPO_ROOT}/filters/BiQuadFilter.cpp
+    ${EAPO_ROOT}/filters/BiQuadFilterFactory.cpp
+    ${EAPO_ROOT}/filters/ChannelCommand.cpp
+    ${EAPO_ROOT}/filters/ChannelFilter.cpp
+    ${EAPO_ROOT}/filters/ChannelFilterFactory.cpp
+    ${EAPO_ROOT}/filters/NewChannelCommand.cpp
+    ${EAPO_ROOT}/filters/NewChannelFilter.cpp
+    ${EAPO_ROOT}/filters/NewChannelFilterFactory.cpp
+    ${EAPO_ROOT}/filters/ConvolutionCommand.cpp
+    ${EAPO_ROOT}/filters/ConvolutionFilter.cpp
+    ${EAPO_ROOT}/filters/ConfigFileReferencePosix.cpp
+    ${EAPO_ROOT}/filters/ConfigPathPolicyPosix.cpp
+    ${EAPO_ROOT}/filters/ConvolutionFilterFactory.cpp
+    ${EAPO_ROOT}/filters/IrCache.cpp
+    ${EAPO_ROOT}/filters/MultiConvolutionCommand.cpp
+    ${EAPO_ROOT}/filters/MultiConvolutionFilter.cpp
+    ${EAPO_ROOT}/filters/MultiConvolutionFilterFactory.cpp
+    ${EAPO_ROOT}/filters/subwooferRouting/SubwooferRoutingCommand.cpp
+    ${EAPO_ROOT}/filters/subwooferRouting/SubwooferRoutingFilter.cpp
+    ${EAPO_ROOT}/filters/subwooferRouting/SubwooferRoutingFilterFactory.cpp
+    ${EAPO_ROOT}/filters/HilbertCommand.cpp
+    ${EAPO_ROOT}/filters/HilbertFilter.cpp
+    ${EAPO_ROOT}/filters/HilbertFilterFactory.cpp
+    ${EAPO_ROOT}/filters/VelvetCommand.cpp
+    ${EAPO_ROOT}/filters/VelvetFilter.cpp
+    ${EAPO_ROOT}/filters/VelvetFilterFactory.cpp
+    ${EAPO_ROOT}/filters/velvet/VelvetProcessor.cpp
+    ${EAPO_ROOT}/filters/CopyCommand.cpp
+    ${EAPO_ROOT}/filters/CopyFilter.cpp
+    ${EAPO_ROOT}/filters/CopyFilterFactory.cpp
+    ${EAPO_ROOT}/filters/SendCommand.cpp
+    ${EAPO_ROOT}/filters/SendFilter.cpp
+    ${EAPO_ROOT}/filters/SendFilterFactory.cpp
+    ${EAPO_ROOT}/filters/SendLink.cpp
+    ${EAPO_ROOT}/filters/DelayCommand.cpp
+    ${EAPO_ROOT}/filters/DelayFilter.cpp
+    ${EAPO_ROOT}/filters/DelayFilterFactory.cpp
+    ${EAPO_ROOT}/filters/DeviceCommand.cpp
+    ${EAPO_ROOT}/filters/DeviceFilterFactory.cpp
+    ${EAPO_ROOT}/filters/ExpressionCommand.cpp
+    ${EAPO_ROOT}/filters/ExpressionFilterFactory.cpp
+    ${EAPO_ROOT}/filters/GraphicEQCommand.cpp
+    ${EAPO_ROOT}/filters/GraphicEQFilter.cpp
+    ${EAPO_ROOT}/filters/GraphicEQFilterFactory.cpp
+    ${EAPO_ROOT}/filters/IfCommand.cpp
+    ${EAPO_ROOT}/filters/IfFilterFactory.cpp
+    ${EAPO_ROOT}/filters/IIRCommand.cpp
+    ${EAPO_ROOT}/filters/IIRFilter.cpp
+    ${EAPO_ROOT}/filters/IIRFilterFactory.cpp
+    ${EAPO_ROOT}/filters/IncludeCommand.cpp
+    ${EAPO_ROOT}/filters/IncludeFilterFactory.cpp
+    ${EAPO_ROOT}/filters/loudnessCorrection/LoudnessCorrectionCommand.cpp
+    ${EAPO_ROOT}/filters/loudnessCorrection/LoudnessCorrectionFilterFactoryPosix.cpp
+    ${EAPO_ROOT}/filters/PreampCommand.cpp
+    ${EAPO_ROOT}/filters/PreampFilter.cpp
+    ${EAPO_ROOT}/filters/PreampFilterFactory.cpp
+    ${EAPO_ROOT}/filters/StageCommand.cpp
+    ${EAPO_ROOT}/filters/StageFilterFactory.cpp
+    ${EAPO_ROOT}/filters/VSTPluginCommand.cpp
+    ${EAPO_ROOT}/filters/VSTChannelPlan.cpp
+    ${EAPO_ROOT}/filters/VSTPluginFilterFactoryPosix.cpp
+    ${EAPO_ROOT}/filters/graphicEq/GainCurveIterator.cpp
+    ${EAPO_ROOT}/libHybridConv-0.1.1/libHybridConv_eapo.cpp
+    ${EAPO_ROOT}/parser/NumericText.cpp
+    ${EAPO_ROOT}/parser/LogicalOperators.cpp
+    ${EAPO_ROOT}/parser/ParserExtensions.cpp
+    ${EAPO_ROOT}/parser/EngineParser.cpp
+    ${EAPO_ROOT}/parser/RegexFunctions.cpp
+    ${EAPO_ROOT}/parser/RegistryFunctions.cpp
+    ${EAPO_ROOT}/parser/StringOperators.cpp
+    ${EAPO_ROOT}/runtime/concurrency/ParallelExecutor.cpp
+    ${EAPO_ROOT}/runtime/concurrency/RealtimeFanOutPosix.cpp
+    ${EAPO_ROOT}/runtime/ipc/SendRing.cpp
+    ${EAPO_ROOT}/runtime/ipc/SendRingPosix.cpp
+    ${EAPO_ROOT}/runtime/ipc/SendResampler.cpp
+    ${EAPO_ROOT}/runtime/memory/AlignedMemoryPosix.cpp
+    ${EAPO_ROOT}/services/logging/LoggingPosix.cpp
+    ${EAPO_ROOT}/services/registry/InMemoryRegistry.cpp
+    ${EAPO_ROOT}/services/registry/RegistrySettings.cpp
+    ${EAPO_ROOT}/text/WideString.cpp
+    ${EAPO_ROOT}/text/TextEncodingPosix.cpp
+    ${EAPO_ROOT}/SubwooferRoutingCore/src/Compiler.cpp
+    ${EAPO_ROOT}/SubwooferRoutingCore/src/Crossover.cpp
+    ${EAPO_ROOT}/SubwooferRoutingCore/src/Graph.cpp
+    ${EAPO_ROOT}/SubwooferRoutingCore/src/Json.cpp
+    ${EAPO_ROOT}/SubwooferRoutingCore/src/Preset.cpp
+    ${EAPO_ROOT}/SubwooferRoutingCore/src/Processor.cpp
+    ${EAPO_ROOT}/SubwooferRoutingCore/src/StateCodec.cpp
+    ${EAPO_ROOT}/SubwooferRoutingCore/src/Text.cpp
+)
+
+add_library(eapoxt_engine SHARED ${EAPO_ENGINE_SOURCES})
+target_compile_definitions(eapoxt_engine PRIVATE MUP_USE_WIDE_STRING)
+target_compile_options(eapoxt_engine PRIVATE -Wall -Wextra -ffp-contract=fast)
+target_include_directories(eapoxt_engine PUBLIC
+    ${EAPO_ROOT}
+    ${EAPO_ROOT}/SubwooferRoutingCore/include
+    ${EAPO_DEPS}/include
+    ${EAPO_DEPS}/include/muparserx/parser
+)
+target_link_directories(eapoxt_engine PRIVATE ${EAPO_DEPS}/lib ${EAPO_ANDROID_SYSROOT_LIB})
+target_link_libraries(eapoxt_engine PRIVATE fftw3_threads fftw3 sndfile muparserx android log)
+target_link_options(eapoxt_engine PRIVATE -Wl,-z,max-page-size=16384)
+
+function(eapo_android_test target)
+    add_executable(${target} ${ARGN})
+    target_compile_definitions(${target} PRIVATE MUP_USE_WIDE_STRING)
+    target_compile_options(${target} PRIVATE -Wall -Wextra -ffp-contract=fast
+        -include ${EAPO_ROOT}/Tests/AndroidTestCompat.h)
+    target_include_directories(${target} PRIVATE
+        ${CMAKE_CURRENT_LIST_DIR}/compat
+        ${EAPO_ROOT}
+        ${EAPO_ROOT}/SubwooferRoutingCore/include
+        ${EAPO_DEPS}/include
+        ${EAPO_DEPS}/include/muparserx/parser
+    )
+    target_link_directories(${target} PRIVATE ${EAPO_ANDROID_SYSROOT_LIB})
+    target_link_libraries(${target} PRIVATE eapoxt_engine)
+    target_link_options(${target} PRIVATE -Wl,-z,max-page-size=16384)
+endfunction()
+
+set(HYBRID_CONV_TEST_SOURCES
+    ${EAPO_ROOT}/Tests/HybridConvTests/HybridConvTests.cpp
+    ${EAPO_ROOT}/Tests/HybridConvTests/AllPassTests.cpp
+    ${EAPO_ROOT}/Tests/HybridConvTests/SubwooferRoutingCodecTests.cpp
+    ${EAPO_ROOT}/Tests/HybridConvTests/SubwooferRoutingCommandTests.cpp
+    ${EAPO_ROOT}/Tests/HybridConvTests/SubwooferRoutingCompilerTests.cpp
+    ${EAPO_ROOT}/Tests/HybridConvTests/SubwooferRoutingEngineTests.cpp
+    ${EAPO_ROOT}/Tests/HybridConvTests/SubwooferRoutingJsonTests.cpp
+    ${EAPO_ROOT}/Tests/HybridConvTests/SubwooferRoutingProcessorTests.cpp
+    ${EAPO_ROOT}/Tests/HybridConvTests/BiQuadKernelTests.cpp
+    ${EAPO_ROOT}/Tests/HybridConvTests/BiQuadCommandTests.cpp
+    ${EAPO_ROOT}/Tests/HybridConvTests/ChannelCommandTests.cpp
+    ${EAPO_ROOT}/Tests/HybridConvTests/CommonLogicTests.cpp
+    ${EAPO_ROOT}/Tests/HybridConvTests/ConvolutionCommandTests.cpp
+    ${EAPO_ROOT}/Tests/HybridConvTests/MultiConvolutionTests.cpp
+    ${EAPO_ROOT}/Tests/HybridConvTests/ParallelConvolutionTests.cpp
+    ${EAPO_ROOT}/Tests/HybridConvTests/CopyCommandTests.cpp
+    ${EAPO_ROOT}/Tests/HybridConvTests/SendCommandTests.cpp
+    ${EAPO_ROOT}/Tests/HybridConvTests/DelayCommandTests.cpp
+    ${EAPO_ROOT}/Tests/HybridConvTests/DeviceCommandTests.cpp
+    ${EAPO_ROOT}/Tests/HybridConvTests/ExpressionCommandTests.cpp
+    ${EAPO_ROOT}/Tests/HybridConvTests/FilterFactoryRegistryTests.cpp
+    ${EAPO_ROOT}/Tests/HybridConvTests/GraphicEQCommandTests.cpp
+    ${EAPO_ROOT}/Tests/HybridConvTests/HilbertVelvetTests.cpp
+    ${EAPO_ROOT}/Tests/HybridConvTests/IfCommandTests.cpp
+    ${EAPO_ROOT}/Tests/HybridConvTests/IIRCommandTests.cpp
+    ${EAPO_ROOT}/Tests/HybridConvTests/IncludeCommandTests.cpp
+    ${EAPO_ROOT}/Tests/HybridConvTests/StageCommandTests.cpp
+    ${EAPO_ROOT}/Tests/HybridConvTests/VSTPluginCommandTests.cpp
+    ${EAPO_ROOT}/Tests/HybridConvTests/VSTChannelPlanTests.cpp
+    ${EAPO_ROOT}/Tests/HybridConvTests/NumericTextTests.cpp
+    ${EAPO_ROOT}/Tests/HybridConvTests/ParserPreampTests.cpp
+    ${EAPO_ROOT}/Tests/HybridConvTests/ParserTests.cpp
+)
+eapo_android_test(HybridConvTests ${HYBRID_CONV_TEST_SOURCES})
+
+set(ENGINE_ORCHESTRATION_TEST_SOURCES
+    ${CMAKE_CURRENT_LIST_DIR}/AndroidAllocationGate.cpp
+    ${EAPO_ROOT}/Tests/EngineOrchestrationTests/ChannelInheritanceTests.cpp
+    ${EAPO_ROOT}/Tests/EngineOrchestrationTests/ConfigLoadTests.cpp
+    ${EAPO_ROOT}/Tests/EngineOrchestrationTests/EngineOrchestrationTests.cpp
+    ${EAPO_ROOT}/Tests/EngineOrchestrationTests/EngineRoutingTests.cpp
+    ${EAPO_ROOT}/Tests/EngineOrchestrationTests/BlockTimingTests.cpp
+    ${EAPO_ROOT}/Tests/EngineOrchestrationTests/FanOutGovernorTests.cpp
+    ${EAPO_ROOT}/Tests/EngineOrchestrationTests/NewChannelTests.cpp
+    ${EAPO_ROOT}/Tests/EngineOrchestrationTests/RealtimeFanOutTests.cpp
+    ${EAPO_ROOT}/Tests/EngineOrchestrationTests/RealLatencyTests.cpp
+    ${EAPO_ROOT}/Tests/EngineOrchestrationTests/SendResamplerTests.cpp
+)
+eapo_android_test(EngineOrchestrationTests ${ENGINE_ORCHESTRATION_TEST_SOURCES})
+
+eapo_android_test(AudioRegressionTests
+    ${EAPO_ROOT}/Tests/AudioRegressionTests/AudioRegressionTests.cpp)

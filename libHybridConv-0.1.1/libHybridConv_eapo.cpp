@@ -22,7 +22,6 @@
 
 #include "stdafx.h"
 #ifndef _M_ARM64
-#include <immintrin.h>   // only for _mm_prefetch; vector math goes through Highway
 #endif
 #include <algorithm>
 #include <memory>
@@ -33,7 +32,6 @@
 #include <unordered_map>
 #include <vector>
 #ifdef WIN32
-#include <Windows.h>
 #else
 #include <sys/time.h>
 #endif
@@ -43,6 +41,7 @@
 #include "../dsp/FftwPlanningPolicy.h"
 #include "../services/logging/Logging.h"
 #include "HcAlignedStorage.h"
+#include "platform/Prefetch.h"
 #include "libHybridConv_eapo.h"
 
 #include "hwy/highway.h"
@@ -196,8 +195,8 @@ void hcProcessSingle(HConvSingle* filter)
 		// For large filter banks, prefetch 2 segments ahead for better performance.
 		const int prefetch_distance = (stop - start > 4) ? 2 : 1;
 		if (s + prefetch_distance < stop) {
-			_mm_prefetch(reinterpret_cast<const char*>(filter->filterbuf_freq_real[s + prefetch_distance]), _MM_HINT_T0);
-			_mm_prefetch(reinterpret_cast<const char*>(filter->filterbuf_freq_imag[s + prefetch_distance]), _MM_HINT_T0);
+			platform::prefetch(filter->filterbuf_freq_real[s + prefetch_distance]);
+			platform::prefetch(filter->filterbuf_freq_imag[s + prefetch_distance]);
 		}
 #endif
 

@@ -128,3 +128,148 @@ std::vector<std::wstring> text::splitQuoted(const std::wstring& value, wchar_t d
 		result.push_back(current);
 	return result;
 }
+
+namespace
+{
+constexpr char32_t replacementCharacter = 0xfffd;
+
+void appendWide(std::wstring& output, char32_t codePoint)
+{
+	if constexpr (sizeof(wchar_t) == 2)
+	{
+		if (codePoint <= 0xffff)
+			output.push_back(static_cast<wchar_t>(codePoint));
+		else
+		{
+			codePoint -= 0x10000;
+			output.push_back(static_cast<wchar_t>(0xd800 + (codePoint >> 10)));
+			output.push_back(static_cast<wchar_t>(0xdc00 + (codePoint & 0x3ff)));
+		}
+	}
+	else
+		output.push_back(static_cast<wchar_t>(codePoint));
+}
+
+void appendUtf8(std::string& output, char32_t codePoint)
+{
+	if (codePoint <= 0x7f)
+		output.push_back(static_cast<char>(codePoint));
+	else if (codePoint <= 0x7ff)
+	{
+		output.push_back(static_cast<char>(0xc0 | (codePoint >> 6)));
+		output.push_back(static_cast<char>(0x80 | (codePoint & 0x3f)));
+	}
+	else if (codePoint <= 0xffff)
+	{
+		output.push_back(static_cast<char>(0xe0 | (codePoint >> 12)));
+		output.push_back(static_cast<char>(0x80 | ((codePoint >> 6) & 0x3f)));
+		output.push_back(static_cast<char>(0x80 | (codePoint & 0x3f)));
+	}
+	else
+	{
+		output.push_back(static_cast<char>(0xf0 | (codePoint >> 18)));
+		output.push_back(static_cast<char>(0x80 | ((codePoint >> 12) & 0x3f)));
+		output.push_back(static_cast<char>(0x80 | ((codePoint >> 6) & 0x3f)));
+		output.push_back(static_cast<char>(0x80 | (codePoint & 0x3f)));
+	}
+}
+}
+
+std::wstring text::fromUtf8(const std::string& value)
+{
+	std::wstring result;
+	result.reserve(value.size());
+	for (size_t index = 0; index < value.size();)
+	{
+		const unsigned char first = static_cast<unsigned char>(value[index]);
+		char32_t codePoint = 0;
+		size_t length = 0;
+		if (first < 0x80) { codePoint = first; length = 1; }
+		else if ((first & 0xe0) == 0xc0) { codePoint = first & 0x1f; length = 2; }
+		else if ((first & 0xf0) == 0xe0) { codePoint = first & 0x0f; length = 3; }
+		else if ((first & 0xf8) == 0xf0) { codePoint = first & 0x07; length = 4; }
+		else { appendWide(result, replacementCharacter); ++index; continue; }
+
+		bool valid = index + length <= value.size();
+		for (size_t offset = 1; valid && offset < length; ++offset)
+		{
+			const unsigned char next = static_cast<unsigned char>(value[index + offset]);
+			valid = (next & 0xc0) == 0x80;
+			codePoint = (codePoint << 6) | (next & 0x3f);
+		}
+		const char32_t minimum = length == 1 ? 0 : length == 2 ? 0x80 : length == 3 ? 0x800 : 0x10000;
+		valid = valid && codePoint >= minimum && codePoint <= 0x10ffff
+			&& !(codePoint >= 0xd800 && codePoint <= 0xdfff);
+		if (!valid)
+		{
+			appendWide(result, replacementCharacter);
+			++index;
+			continue;
+		}
+		appendWide(result, codePoint);
+		index += length;
+	}
+	return result;
+}
+
+std::string text::toUtf8(const std::wstring& value)
+{
+	std::string result;
+	result.reserve(value.size());
+	for (size_t index = 0; index < value.size(); ++index)
+	{
+		char32_t codePoint = static_cast<char32_t>(value[index]);
+		if constexpr (sizeof(wchar_t) == 2)
+		{
+			if (codePoint >= 0xd800 && codePoint <= 0xdbff && index + 1 < value.size())
+			{
+				const char32_t low = static_cast<char32_t>(value[index + 1]);
+				if (low >= 0xdc00 && low <= 0xdfff)
+				{
+					codePoint = 0x10000 + ((codePoint - 0xd800) << 10) + (low - 0xdc00);
+					++index;
+				}
+				else codePoint = replacementCharacter;
+			}
+			else if (codePoint >= 0xd800 && codePoint <= 0xdfff)
+				codePoint = replacementCharacter;
+		}
+		if (codePoint > 0x10ffff || (codePoint >= 0xd800 && codePoint <= 0xdfff))
+			codePoint = replacementCharacter;
+		appendUtf8(result, codePoint);
+	}
+	return result;
+}
+
+std::wstring text::fromUtf16Le(const std::string& bytes)
+{
+	std::wstring result;
+	result.reserve(bytes.size() / 2);
+	for (size_t index = 0; index + 1 < bytes.size(); index += 2)
+	{
+		const auto unit = static_cast<char32_t>(static_cast<unsigned char>(bytes[index]))
+			| (static_cast<char32_t>(static_cast<unsigned char>(bytes[index + 1])) << 8);
+		char32_t codePoint = unit;
+		if (unit >= 0xd800 && unit <= 0xdbff)
+		{
+			if (index + 3 < bytes.size())
+			{
+				const char32_t low = static_cast<char32_t>(static_cast<unsigned char>(bytes[index + 2]))
+					| (static_cast<char32_t>(static_cast<unsigned char>(bytes[index + 3])) << 8);
+				if (low >= 0xdc00 && low <= 0xdfff)
+				{
+					codePoint = 0x10000 + ((unit - 0xd800) << 10) + (low - 0xdc00);
+					index += 2;
+				}
+				else codePoint = replacementCharacter;
+			}
+			else codePoint = replacementCharacter;
+		}
+		else if (unit >= 0xdc00 && unit <= 0xdfff)
+			codePoint = replacementCharacter;
+		appendWide(result, codePoint);
+	}
+	if ((bytes.size() & 1u) != 0)
+		appendWide(result, replacementCharacter);
+	return result;
+}

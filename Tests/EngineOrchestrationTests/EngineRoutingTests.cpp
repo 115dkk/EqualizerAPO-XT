@@ -32,12 +32,11 @@ namespace
 // to load. Registered for cleanup like the configs.
 std::wstring writeStereoDeltaIr(test::Harness& harness, const std::wstring& fileName)
 {
-	const std::wstring path = testDirectory() + L"\\" + fileName;
+	const std::wstring path = testFilePath(fileName);
 	const int frames = 16;
 	std::vector<double> interleaved((size_t)frames * 2, 0.0);
 	interleaved[0] = 1.0; // channel 0, first sample
 	interleaved[1] = 1.0; // channel 1, first sample
-	trackWrittenFile(path);
 	harness.require(test::writeWavFile(path, 48000, 2, interleaved), "the stereo delta IR is written completely");
 	return path;
 }

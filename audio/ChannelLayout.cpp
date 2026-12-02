@@ -22,10 +22,7 @@
 #include <array>
 #include <string_view>
 #include <utility>
-#define WIN32_LEAN_AND_MEAN
-#include <windows.h>
-#include <Ks.h>
-#include <KsMedia.h>
+#include "audio/SpeakerMasks.h"
 
 #include "services/logging/Logging.h"
 #include "audio/ChannelLayout.h"

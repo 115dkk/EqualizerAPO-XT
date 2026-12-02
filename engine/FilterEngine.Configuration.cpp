@@ -25,16 +25,12 @@
 #include <algorithm>
 #include <exception>
 #include <set>
-#define WIN32_LEAN_AND_MEAN
-#include <windows.h>
-
-#include "services/registry/WindowsRegistry.h"
+#include "services/registry/RegistryError.h"
 #include "services/logging/Logging.h"
 #include "runtime/memory/AlignedMemory.h"
 #include "audio/ChannelLayout.h"
 #include "ConfigLoadTrace.h"
 #include "ConfigurationFileReader.h"
-#include "platform/windows/TextEncoding.h"
 #include "FilterEngine.h"
 // The individual filter factories self-register via REGISTER_FILTER_FACTORY, and
 // every consumer links Common.lib with /WHOLEARCHIVE, which forces each factory
@@ -487,7 +483,7 @@ void FilterEngine::addFilters(FilterVector filters)
 			ConfigLoadTraceEntry traceEntry;
 			traceEntry.kind = ConfigLoadTraceEntry::Kind::SetupError;
 			traceEntry.error = true;
-			traceEntry.text = L"could not be set up (" + wintext::toWideString(e.what(), CP_UTF8)
+			traceEntry.text = L"could not be set up (" + text::fromUtf8(e.what())
 				+ L"), so the configuration was not applied";
 			traceLoadEvent(std::move(traceEntry));
 			throw;

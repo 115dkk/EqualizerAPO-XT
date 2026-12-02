@@ -220,7 +220,7 @@ TEST_CASE(EngineOrchestrationTests, testRealtimeFanOutFpControlAndLimit)
 	MxcsrFtzDazGuard guard;
 	struct FpJob
 	{
-		unsigned __int64 expected;
+		std::uint64_t expected;
 		std::atomic<unsigned> mismatches{0};
 	} fp{captureFpControlState()};
 	FanOut::run(64, [](void* context, size_t) noexcept {

@@ -21,7 +21,7 @@
 #include <memory>
 #include <regex>
 
-#include "platform/windows/TextEncoding.h"
+#include "text/WideString.h"
 #include "RegexFunctions.h"
 
 using std::make_unique;
@@ -66,7 +66,7 @@ void RegexSearchFunction::Eval(ptr_val_type& ret, const ptr_val_type* arg, int a
 	}
 	catch (const std::regex_error& e)
 	{
-		throw ParserError(wintext::toWideString(e.what(), CP_UTF8));
+		throw ParserError(text::fromUtf8(e.what()));
 	}
 }
 
@@ -107,7 +107,7 @@ void RegexReplaceFunction::Eval(ptr_val_type& ret, const ptr_val_type* arg, int 
 	}
 	catch (const std::regex_error& e)
 	{
-		throw ParserError(wintext::toWideString(e.what(), CP_UTF8));
+		throw ParserError(text::fromUtf8(e.what()));
 	}
 }
 

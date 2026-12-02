@@ -24,6 +24,7 @@ inline test::HarnessAccess harness;
 // the end.
 std::wstring testDirectory();
 std::wstring testSubdirectory(const std::wstring& name);
+std::wstring testFilePath(const std::wstring& name);
 // Registers a file or specially-created directory under testDirectory() for
 // removal at the end.
 void trackWrittenFile(const std::wstring& path);

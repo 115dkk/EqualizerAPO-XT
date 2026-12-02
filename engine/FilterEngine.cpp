@@ -23,11 +23,9 @@
 #include <cmath>
 #include <numbers>
 #include <algorithm>
-#define WIN32_LEAN_AND_MEAN
-#include <windows.h>
-
 #include "services/registry/IRegistry.h"
-#include "services/registry/WindowsRegistry.h"
+#include "services/registry/RegistryError.h"
+#include "platform/SteadyClock.h"
 #include "services/logging/Logging.h"
 #include "runtime/memory/AlignedMemory.h"
 #include "audio/ChannelLayout.h"
@@ -69,9 +67,7 @@ FilterEngine::FilterEngine()
       outputChannelCount(0),
 	  transitionCounter(0)
 {
-	LARGE_INTEGER frequency{};
-	if (QueryPerformanceFrequency(&frequency))
-		performanceFrequency = frequency.QuadPart;
+	performanceFrequency = platform::steadyFrequency();
 }
 
 FilterEngine::~FilterEngine()

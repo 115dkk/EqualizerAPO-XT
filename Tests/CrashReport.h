@@ -16,6 +16,12 @@
 
 #pragma once
 
+#ifndef _WIN32
+namespace test::crash_report
+{
+inline void install() {}
+}
+#else
 #include <windows.h>
 
 namespace test
@@ -138,3 +144,4 @@ inline void install()
 }
 }
 }
+#endif

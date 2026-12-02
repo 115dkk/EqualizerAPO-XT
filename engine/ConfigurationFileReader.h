@@ -7,17 +7,17 @@
 #pragma once
 
 #include <istream>
+#include <iterator>
 #include "filters/ConfigFileReference.h"
 #include "text/WideString.h"
+#include "platform/PlatformTypes.h"
+#ifdef _WIN32
 #include "platform/windows/TextEncoding.h"
+#endif
 #include <sstream>
 #include <string>
 #include <utility>
 #include <vector>
-
-#define WIN32_LEAN_AND_MEAN
-#include <windows.h>
-
 
 class FileSharingRetryPolicy;
 
@@ -33,34 +33,57 @@ public:
 	static std::stringstream readWithRetry(const std::wstring& path, HANDLE cancel,
 		DWORD deadlineMilliseconds, const FileSharingRetryPolicy& retryPolicy);
 
-	static std::vector<std::wstring> decodeLines(std::istream& input)
+	static std::vector<std::wstring> decodeLines(const std::string& bytes)
 	{
 		std::vector<std::wstring> lines;
-		while (input.good())
+		if (bytes.starts_with("\xFF\xFE"))
 		{
-			std::string encodedLine;
-			std::getline(input, encodedLine);
+			const std::wstring decoded = text::fromUtf16Le(bytes.substr(2));
+			size_t start = 0;
+			while (start <= decoded.size())
+			{
+				const size_t end = decoded.find(L'\n', start);
+				std::wstring line = decoded.substr(start,
+					end == std::wstring::npos ? std::wstring::npos : end - start);
+				if (!line.empty() && line.back() == L'\r')
+					line.pop_back();
+				lines.push_back(std::move(line));
+				if (end == std::wstring::npos)
+					break;
+				start = end + 1;
+			}
+			return lines;
+		}
+
+		size_t start = 0;
+		while (start <= bytes.size())
+		{
+			const size_t end = bytes.find('\n', start);
+			std::string encodedLine = bytes.substr(start,
+				end == std::string::npos ? std::string::npos : end - start);
 			if (!encodedLine.empty() && encodedLine.back() == '\r')
 				encodedLine.pop_back();
-			// Notepad's "UTF-8 with BOM" starts the file with EF BB BF. Kept, it decodes
-			// to U+FEFF in front of the first key, which no factory then claims, so the
-			// first command was dropped as prose without a report.
 			if (lines.empty() && encodedLine.starts_with("\xEF\xBB\xBF"))
 				encodedLine.erase(0, 3);
 
-			std::wstring line = wintext::toWideString(encodedLine, CP_UTF8);
+			std::wstring line = text::fromUtf8(encodedLine);
+#ifdef _WIN32
+			// Keep the historical per-line fallback: one legacy ANSI line must not
+			// reinterpret valid UTF-8 text elsewhere in the same configuration.
 			if (line.find(L'\uFFFD') != std::wstring::npos)
 				line = wintext::toWideString(encodedLine, CP_ACP);
+#endif
 			lines.push_back(std::move(line));
+			if (end == std::string::npos)
+				break;
+			start = end + 1;
 		}
 		return lines;
 	}
 
-	static std::vector<std::wstring> decodeLines(const std::string& bytes)
+	static std::vector<std::wstring> decodeLines(std::istream& input)
 	{
-		std::stringstream input;
-		input.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
-		input.seekg(0);
-		return decodeLines(input);
+		std::string bytes((std::istreambuf_iterator<char>(input)), std::istreambuf_iterator<char>());
+		return decodeLines(bytes);
 	}
 };

@@ -46,10 +46,9 @@ void expectLatency(test::Harness& harness, const FilterEngine& engine,
 
 std::wstring writeMonoDeltaIr(test::Harness& harness, const std::wstring& fileName)
 {
-	const std::wstring path = testDirectory() + L"\\" + fileName;
+	const std::wstring path = testFilePath(fileName);
 	std::vector<double> samples(64, 0.0);
 	samples[0] = 1.0;
-	trackWrittenFile(path);
 	harness.require(test::writeWavFile(path, 48000, 1, samples),
 		"the real-latency delta IR is written completely");
 	return path;

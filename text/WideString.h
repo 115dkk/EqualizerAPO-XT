@@ -26,4 +26,9 @@ namespace text
 	std::wstring join(const std::vector<std::wstring>& values, const std::wstring& separator);
 	std::vector<std::wstring> splitQuoted(const std::wstring& value, wchar_t delimiter,
 		wchar_t quote = L'"');
+	// Unicode conversions used by the portable engine boundary. Invalid UTF-8
+	// and unpaired UTF-16 surrogates become U+FFFD.
+	std::wstring fromUtf8(const std::string& value);
+	std::string toUtf8(const std::wstring& value);
+	std::wstring fromUtf16Le(const std::string& bytes);
 }

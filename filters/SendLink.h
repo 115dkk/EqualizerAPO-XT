@@ -14,7 +14,7 @@
 
 #include "engine/IInputTap.h"
 #include "runtime/ipc/SendRing.h"
-#include "runtime/ipc/SendRingWin32.h"
+#include "runtime/ipc/SendRingPlatform.h"
 
 struct SendReceiverNews
 {
@@ -58,7 +58,7 @@ public:
 private:
 	bool ownsPublishedRing() const noexcept;
 
-	eapo::ipc::send::SendRingWin32 ring_;
+	eapo::ipc::send::SendRingPlatform ring_;
 	eapo::ipc::send::SendWriterCore core_;
 	eapo::ipc::send::SendParams lastParams_;
 	uint64_t senderId_ = 0;
@@ -98,7 +98,7 @@ private:
 	void clearAttachment(bool senderLeft);
 	void cleanRetired();
 
-	std::shared_ptr<eapo::ipc::send::SendRingWin32> ring_;
+	std::shared_ptr<eapo::ipc::send::SendRingPlatform> ring_;
 	std::unique_ptr<Attachment> currentOwner_;
 	std::vector<std::unique_ptr<Attachment>> retired_;
 	std::atomic<Attachment*> current_{nullptr};

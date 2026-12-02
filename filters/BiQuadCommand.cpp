@@ -130,7 +130,7 @@ double getFreq(const wstring& freqString)
 	double result;
 	// remove thousand's separator for locales utilizing non-breaking space
 	wstring s = text::replaceCharacters(freqString, L"\u00A0", L"");
-	int matched = swscanf_s(s.c_str(), L"%lf", &result);
+	int matched = swscanf(s.c_str(), L"%lf", &result);
 	if (matched == 1)
 	{
 		if (s.length() >= 5 && s.find_first_of(L"eE") == wstring::npos)

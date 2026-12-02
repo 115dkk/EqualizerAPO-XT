@@ -23,6 +23,8 @@
 #include <climits>
 #include <string>
 
+#include "platform/Compiler.h"
+
 #define IS_DENORMAL(d) (abs(d) < DBL_MIN)
 
 class BiQuad
@@ -47,7 +49,7 @@ public:
 	BiQuad() {}
 	BiQuad(Type type, double dbGain, double freq, double srate, double bandwidthOrQOrS, bool isBandwidthOrS);
 
-	__forceinline
+	EAPO_FORCE_INLINE
 	void removeDenormals()
 	{
 		if (IS_DENORMAL(x1))
@@ -60,7 +62,7 @@ public:
 			y2 = 0.0;
 	}
 
-	__forceinline
+	EAPO_FORCE_INLINE
 	double process(double sample)
 	{
 		// changed order of additions leads to better pipelining
@@ -75,7 +77,7 @@ public:
 		return result;
 	}
 
-	__forceinline
+	EAPO_FORCE_INLINE
 	void setCoefficients(const double ain[], const double& a0in)
 	{
 		for (int i = 0; i < 4; i++)
@@ -87,7 +89,7 @@ public:
 	void getCoefficients(double(&out_coeffs)[4], double& out_a0) const;
 
 private:
-	__declspec(align(16)) double a[4];
+	alignas(16) double a[4];
 	double a0;
 
 	double x1, x2;

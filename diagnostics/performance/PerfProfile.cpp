@@ -30,8 +30,7 @@
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
-#define WIN32_LEAN_AND_MEAN
-#include <windows.h>
+#include "platform/SteadyClock.h"
 
 namespace PerfProfile
 {
@@ -140,18 +139,16 @@ namespace
 	// stream lifetime that is typically all the locking that happens.
 	thread_local ThreadLocalStats tls_stats;
 
-	LARGE_INTEGER qpc_frequency()
+	std::int64_t qpc_frequency()
 	{
-		LARGE_INTEGER f;
-		QueryPerformanceFrequency(&f);
-		return f;
+		return platform::steadyFrequency();
 	}
 }
 
 double qpc_to_seconds(std::int64_t delta)
 {
-	static LARGE_INTEGER freq = qpc_frequency();
-	return static_cast<double>(delta) / static_cast<double>(freq.QuadPart);
+	static const std::int64_t freq = qpc_frequency();
+	return static_cast<double>(delta) / static_cast<double>(freq);
 }
 
 void enable()
@@ -308,9 +305,7 @@ PerfScope::PerfScope(const char* label)
 {
 	if (active_)
 	{
-		LARGE_INTEGER c;
-		QueryPerformanceCounter(&c);
-		start_count_ = c.QuadPart;
+		start_count_ = platform::steadyTicks();
 	}
 }
 
@@ -318,8 +313,7 @@ PerfScope::~PerfScope()
 {
 	if (active_)
 	{
-		LARGE_INTEGER c;
-		QueryPerformanceCounter(&c);
-		PerfProfile::record(label_, PerfProfile::qpc_to_seconds(c.QuadPart - start_count_));
+		PerfProfile::record(label_, PerfProfile::qpc_to_seconds(
+			platform::steadyTicks() - start_count_));
 	}
 }

@@ -32,9 +32,11 @@
 #include <exception>
 #include <unordered_map>
 #include <unordered_set>
+#ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
 #include <windows.h>
 #include <Shlwapi.h>
+#endif

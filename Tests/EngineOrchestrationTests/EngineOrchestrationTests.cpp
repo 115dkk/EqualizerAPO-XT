@@ -52,6 +52,11 @@ std::wstring testSubdirectory(const std::wstring& name)
 	return testDirectoryFixture().subdirectory(name);
 }
 
+std::wstring testFilePath(const std::wstring& name)
+{
+	return testDirectoryFixture().trackFile(name);
+}
+
 void trackWrittenFile(const std::wstring& path)
 {
 	testDirectoryFixture().track(path);

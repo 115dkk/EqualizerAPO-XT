@@ -5,6 +5,8 @@
 
 #include <array>
 #include <charconv>
+#include <cerrno>
+#include "platform/NumericLocale.h"
 #include <cmath>
 #include <cstdint>
 #include <stdexcept>
@@ -549,13 +551,13 @@ private:
 			}
 		}
 
-		double value = 0.0;
 		const char* first = text_.data() + start;
 		const char* last = text_.data() + offset_;
-		const auto conversion = std::from_chars(first, last, value);
+		char* convertedEnd = nullptr;
+		errno = 0;
+		const double value = platform::parseNarrowDouble(first, &convertedEnd);
 
-		if (conversion.ec == std::errc::result_out_of_range
-			|| !std::isfinite(value))
+		if (errno == ERANGE || !std::isfinite(value))
 		{
 			return fail(
 				JsonParseErrorCode::NumberOutOfRange,
@@ -563,8 +565,7 @@ private:
 				"JSON number is outside the supported double range");
 		}
 
-		if (conversion.ec != std::errc()
-			|| conversion.ptr != last)
+		if (convertedEnd != last)
 		{
 			return fail(
 				JsonParseErrorCode::InvalidNumber,

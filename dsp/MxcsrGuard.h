@@ -19,29 +19,37 @@
 
 #pragma once
 
-#if !defined(_M_ARM64)
-#include <immintrin.h>
-#else
+#include <cstdint>
+
+#if defined(_M_ARM64)
 #include <intrin.h>
+#elif !defined(__aarch64__)
+#include <immintrin.h>
 #endif
 
 // VST plug-in FP state, 2026-11-19: plain functions let SEH call sites restore
 // host state without an object whose destructor would require C++ unwinding.
-inline unsigned __int64 captureFpControlState() noexcept
+inline std::uint64_t captureFpControlState() noexcept
 {
-#if !defined(_M_ARM64)
-	return static_cast<unsigned __int64>(_mm_getcsr());
+#if defined(_M_ARM64)
+	return static_cast<std::uint64_t>(_ReadStatusReg(ARM64_FPCR));
+#elif defined(__aarch64__)
+	std::uint64_t state;
+	__asm__ volatile("mrs %0, fpcr" : "=r"(state));
+	return state;
 #else
-	return static_cast<unsigned __int64>(_ReadStatusReg(ARM64_FPCR));
+	return static_cast<std::uint64_t>(_mm_getcsr());
 #endif
 }
 
-inline void restoreFpControlState(unsigned __int64 state) noexcept
+inline void restoreFpControlState(std::uint64_t state) noexcept
 {
-#if !defined(_M_ARM64)
-	_mm_setcsr(static_cast<unsigned>(state));
-#else
+#if defined(_M_ARM64)
 	_WriteStatusReg(ARM64_FPCR, static_cast<__int64>(state));
+#elif defined(__aarch64__)
+	__asm__ volatile("msr fpcr, %0" :: "r"(state));
+#else
+	_mm_setcsr(static_cast<unsigned>(state));
 #endif
 }
 
@@ -62,7 +70,7 @@ inline void restoreFpControlState(unsigned __int64 state) noexcept
 // one pair per process invocation regardless of filter count.
 class MxcsrFtzDazGuard
 {
-#if !defined(_M_ARM64)
+#if !defined(_M_ARM64) && !defined(__aarch64__)
 	unsigned saved_;
 public:
 	MxcsrFtzDazGuard() : saved_(_mm_getcsr())
@@ -74,16 +82,16 @@ public:
 		_mm_setcsr(saved_);
 	}
 #else
-	static constexpr unsigned __int64 kFpcrFlushToZero = 1ull << 24;
-	unsigned __int64 saved_;
+	static constexpr std::uint64_t kFpcrFlushToZero = 1ull << 24;
+	std::uint64_t saved_;
 public:
-	MxcsrFtzDazGuard() : saved_(static_cast<unsigned __int64>(_ReadStatusReg(ARM64_FPCR)))
+	MxcsrFtzDazGuard() : saved_(captureFpControlState())
 	{
-		_WriteStatusReg(ARM64_FPCR, static_cast<__int64>(saved_ | kFpcrFlushToZero));
+		restoreFpControlState(saved_ | kFpcrFlushToZero);
 	}
 	~MxcsrFtzDazGuard()
 	{
-		_WriteStatusReg(ARM64_FPCR, static_cast<__int64>(saved_));
+		restoreFpControlState(saved_);
 	}
 #endif
 

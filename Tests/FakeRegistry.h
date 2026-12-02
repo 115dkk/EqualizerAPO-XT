@@ -86,7 +86,7 @@
 #include "services/registry/IRegistry.h"
 // For RegistryError: the port throws it, and callers up to and including
 // DeviceAPOInfo::load catch it by that type.
-#include "services/registry/WindowsRegistry.h"
+#include "services/registry/RegistryError.h"
 
 namespace test
 {

@@ -35,7 +35,7 @@ bool PreampCommand::parse(const std::wstring& command,
 
 	const std::wstring value = numeric_text::normalizeDecimalComma(parameters);
 	double preampDb;
-	const int matched = swscanf_s(value.c_str(), L" %lf dB", &preampDb);
+	const int matched = swscanf(value.c_str(), L" %lf dB", &preampDb);
 	if (matched == 1 && std::isfinite(preampDb)
 		&& preampDb >= -200.0 && preampDb <= 200.0
 		&& std::isfinite(std::pow(10.0, preampDb / 20.0)))
@@ -51,7 +51,7 @@ std::wstring PreampCommand::serialize() const
 {
 	// %g matches QString::arg(double)'s default formatting (C locale, format 'g',
 	// six significant digits with trailing zeros stripped). The "<value> dB" shape
-	// is exactly what the factory parser reads back via swscanf_s(" %lf dB").
+	// is exactly what the factory parser reads back via swscanf(" %lf dB").
 	wchar_t buffer[64];
 	swprintf(buffer, sizeof(buffer) / sizeof(buffer[0]), L"%g dB", dbGain);
 	return std::wstring(buffer);

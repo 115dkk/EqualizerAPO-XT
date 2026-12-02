@@ -15,13 +15,7 @@
 
 #include "runtime/ipc/SendResampler.h"
 
-#ifndef WIN32_LEAN_AND_MEAN
-#define WIN32_LEAN_AND_MEAN
-#endif
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif
-#include <windows.h>
+#include "platform/AtomicWord.h"
 
 namespace eapo::ipc::send
 {
@@ -50,31 +44,32 @@ namespace eapo::ipc::send
 	// Fixed shared-memory layout. Sender settings occupy the first cache line
 	// and the target-name area. The realtime sender cursor and receiver-only
 	// diagnostics each have their own cache line.
+	using RingNameChar = char16_t;
 	struct alignas(64) Header
 	{
-		volatile LONG magic;
-		volatile LONG version;
-		volatile LONG state;
-		volatile LONG generation;
-		volatile LONG64 senderId;
+		volatile platform::AtomicWord32 magic;
+		volatile platform::AtomicWord32 version;
+		volatile platform::AtomicWord32 state;
+		volatile platform::AtomicWord32 generation;
+		volatile platform::AtomicWord64 senderId;
 		double sampleRate;
-		volatile LONG channelCount;
-		volatile LONG capacity;
-		volatile LONG delayFrames;
-		volatile LONG senderMaxFrameCount;
-		volatile LONG mixMode;
-		volatile LONG64 qpcFrequency;
+		volatile platform::AtomicWord32 channelCount;
+		volatile platform::AtomicWord32 capacity;
+		volatile platform::AtomicWord32 delayFrames;
+		volatile platform::AtomicWord32 senderMaxFrameCount;
+		volatile platform::AtomicWord32 mixMode;
+		volatile platform::AtomicWord64 qpcFrequency;
 
-		wchar_t targetNames[maxChannels][nameChars];
+		RingNameChar targetNames[maxChannels][nameChars];
 
-		volatile LONG64 writePos;
-		volatile LONG64 writeQpc;
+		volatile platform::AtomicWord64 writePos;
+		volatile platform::AtomicWord64 writeQpc;
 		uint8_t writeReserved[48];
 
-		volatile LONG64 readPos;
-		volatile LONG64 underruns;
-		volatile LONG64 driftSteps;
-		volatile LONG64 attachedSenderId;
+		volatile platform::AtomicWord64 readPos;
+		volatile platform::AtomicWord64 underruns;
+		volatile platform::AtomicWord64 driftSteps;
+		volatile platform::AtomicWord64 attachedSenderId;
 		uint8_t receiverReserved[32];
 
 		uint8_t reserved[832];

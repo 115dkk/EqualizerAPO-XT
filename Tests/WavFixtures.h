@@ -17,12 +17,14 @@
 
 #pragma once
 
+#include <algorithm>
 #include <string>
 #include <vector>
 
 #include <sndfile.h>
 
 #include "audio/io/SndfileRAII.h"
+#include "text/WideString.h"
 
 namespace test
 {
@@ -39,7 +41,13 @@ inline bool writeWavFile(const std::wstring& path, int sampleRate, unsigned chan
 	info.channels = static_cast<int>(channelCount);
 	info.format = SF_FORMAT_WAV | SF_FORMAT_DOUBLE;
 
+#ifdef _WIN32
 	sndfile::Handle file(sf_wchar_open(path.c_str(), SFM_WRITE, &info));
+#else
+	std::string nativePath = text::toUtf8(path);
+	std::replace(nativePath.begin(), nativePath.end(), '\\', '/');
+	sndfile::Handle file(sf_open(nativePath.c_str(), SFM_WRITE, &info));
+#endif
 	if (!file)
 		return false;
 	const sf_count_t frames = static_cast<sf_count_t>(interleaved.size() / channelCount);

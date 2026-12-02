@@ -14,15 +14,13 @@
 #include <iomanip>
 #include <sstream>
 
-#define WIN32_LEAN_AND_MEAN
-#include <windows.h>
 
 #include "audio/ChannelLayout.h"
 #include "engine/FilterEngine.h"
 #include "filters/FilterFactoryRegistry.h"
 #include "filters/SendCommand.h"
 #include "filters/SendFilter.h"
-#include "platform/windows/TextEncoding.h"
+#include "text/WideString.h"
 #include "runtime/ipc/SendRing.h"
 #include "services/logging/Logging.h"
 #include "text/WideString.h"
@@ -74,7 +72,7 @@ void SendFilterFactory::onInitialize(FilterEngine& engine)
 		{
 			receiver_.reset();
 			LogF(L"Receiving Send audio is unavailable: %s",
-				wintext::toWideString(e.what(), CP_UTF8).c_str());
+				text::fromUtf8(e.what()).c_str());
 		}
 	}
 	else if (engine_->getHost() == EngineHost::Apo && !engine_->isCapture() && engine_->isPreMix()
@@ -219,7 +217,7 @@ LineOutcome SendFilterFactory::createFilter(const std::wstring& configPath,
 		catch (const std::exception& e)
 		{
 			return LineOutcome::malformed(L"Could not open the Send ring for " + parsed.endpoint
-				+ L": " + wintext::toWideString(e.what(), CP_UTF8));
+				+ L": " + text::fromUtf8(e.what()));
 		}
 		writerIt = writers_.emplace(parsed.endpoint, std::move(writer)).first;
 	}

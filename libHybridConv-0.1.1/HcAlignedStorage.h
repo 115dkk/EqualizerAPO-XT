@@ -1,7 +1,7 @@
 #pragma once
 
 #include <fftw3.h>
-#include <malloc.h>
+#include "platform/AlignedAllocation.h"
 
 #include <cstddef>
 #include <limits>
@@ -46,7 +46,7 @@ struct HcSlabRelease
 {
 	void operator()(T* ptr) const
 	{
-		_aligned_free(ptr);
+		platform::freeAligned(ptr);
 	}
 };
 
@@ -56,7 +56,7 @@ using HcSlabPtr = std::unique_ptr<T, HcSlabRelease<T>>;
 template<typename T>
 HcSlabPtr<T> makeHcSlab(std::size_t count)
 {
-	HcSlabPtr<T> result(static_cast<T*>(_aligned_malloc(checkedHcMultiply(sizeof(T), count), 64)));
+	HcSlabPtr<T> result(static_cast<T*>(platform::allocateAligned(checkedHcMultiply(sizeof(T), count), 64)));
 	if (!result)
 		throw std::bad_alloc();
 	return result;
