@@ -1108,7 +1108,7 @@ TEST_CASE(Vst3HostTests, testAuxiliaryBusNegotiation)
 	double* outputs[8] = {};
 	for (int channel = 0; channel < 8; channel++)
 		outputs[channel] = outputData[channel];
-	instance.processBlock(inputs, outputs, 4);
+	harness.expectTrue(instance.processBlock(inputs, outputs, 4), "the prepared instance processes the block");
 	instance.stopProcessing();
 	harness.expectNear(outputData[2][3], 0.75, 1e-9, "auxiliary-bus upmixer fills the centre from the stereo input");
 	harness.expectNear(outputData[6][3], 0.125, 1e-9, "auxiliary-bus upmixer fills the left side channel");
@@ -1237,7 +1237,7 @@ TEST_CASE(Vst3HostTests, testStateRoundTripAndNativeEditor)
 	double doubleOutRight[4] = {};
 	double* doubleInputs[] = {doubleInLeft, doubleInRight};
 	double* doubleOutputs[] = {doubleOutLeft, doubleOutRight};
-	instance.processBlock(doubleInputs, doubleOutputs, 4);
+	harness.expectTrue(instance.processBlock(doubleInputs, doubleOutputs, 4), "the prepared instance processes the block");
 	harness.expectTrue(test::nearlyEqual(doubleOutLeft[2], 0.375, 1.0e-9) && test::nearlyEqual(doubleOutRight[0], -0.5, 1.0e-9),
 		"VST3 double processing applies restored state");
 
@@ -1331,7 +1331,7 @@ TEST_CASE(Vst3HostTests, testStateRoundTripAndNativeEditor)
 		"live VST3 edits are not saved before the audio block consumes them");
 	std::fill_n(doubleOutLeft, 4, 0.0);
 	std::fill_n(doubleOutRight, 4, 0.0);
-	instance.processBlock(doubleInputs, doubleOutputs, 4);
+	harness.expectTrue(instance.processBlock(doubleInputs, doubleOutputs, 4), "the prepared instance processes the block");
 	harness.expectTrue(test::nearlyEqual(doubleOutLeft[2], 0.5625, 1.0e-9) && test::nearlyEqual(doubleOutRight[0], -0.75, 1.0e-9),
 		"VST3 editor parameter edits reach audio processing");
 	instance.stopProcessing();
@@ -1489,7 +1489,7 @@ TEST_CASE(Vst3HostTests, testUnimplementedSetProcessingStillProcesses)
 	float outRight[4] = {};
 	float* inputs[] = {inLeft, inRight};
 	float* outputs[] = {outLeft, outRight};
-	instance.processBlock(inputs, outputs, 4);
+	harness.expectTrue(instance.processBlock(inputs, outputs, 4), "the prepared instance processes the block");
 	harness.expectTrue(test::nearlyEqual(outLeft[2], 0.375, 1.0e-9) && test::nearlyEqual(outRight[0], -0.5, 1.0e-9),
 		"the plug-in's gain reaches the audio");
 	instance.stopProcessing();

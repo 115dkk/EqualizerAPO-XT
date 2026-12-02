@@ -133,8 +133,8 @@ public:
 	bool prepareForProcessing(float sampleRate, int blockSize,
 		InputWidth width = InputWidth::Double,
 		const std::shared_ptr<ProcessingWorkspace>& sharedWorkspace = nullptr);
-	void processBlock(double** input, double** output, unsigned frames);
-	void processBlock(float** input, float** output, unsigned frames);
+	bool processBlock(double** input, double** output, unsigned frames);
+	bool processBlock(float** input, float** output, unsigned frames);
 
 	class ProcessingLease
 	{

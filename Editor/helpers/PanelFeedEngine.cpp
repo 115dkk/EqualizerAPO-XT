@@ -157,9 +157,10 @@ bool processGuarded(VSTPluginInstance* effect, float** inputPointers,
 	float** outputPointers, unsigned frameCount) noexcept
 {
 	// A caught overflow consumes the thread's guard page; re-arm it after SEH unwinds.
-	return static_cast<bool>(pluginCallGuarded([&] {
-		effect->processBlock(inputPointers, outputPointers, frameCount);
-	}));
+	bool processed = false;
+	return pluginCallGuarded([&] {
+		processed = effect->processBlock(inputPointers, outputPointers, frameCount);
+	}) && processed;
 }
 }
 

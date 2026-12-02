@@ -400,10 +400,10 @@ return;
 				input[channel][sample] = nextNoise(randomState);
 		}
 
-		instance.processBlock(
+		harness.expectTrue(instance.processBlock(
 			inputPlanes,
 			pluginPlanes,
-			blockSize);
+			blockSize), "the prepared instance processes the block");
 
 		AudioBlock referenceBlock(
 			referenceInputs,
@@ -439,7 +439,7 @@ return;
 	}
 	// cppcheck-suppress unreadVariable // read through the impulseInputs pointer array
 	impulseInput[0][0] = 1.0;
-	instance.processBlock(impulseInputs, impulseOutputs, blockSize);
+	harness.expectTrue(instance.processBlock(impulseInputs, impulseOutputs, blockSize), "the prepared instance processes the block");
 
 	instance.stopProcessing();
 	instance.startProcessing();
@@ -453,7 +453,7 @@ return;
 		silenceInputs[channel] = silenceInput[channel];
 		silenceOutputs[channel] = silenceOutput[channel];
 	}
-	instance.processBlock(silenceInputs, silenceOutputs, blockSize);
+	harness.expectTrue(instance.processBlock(silenceInputs, silenceOutputs, blockSize), "the prepared instance processes the block");
 	harness.expectTrue(below(silenceOutput, 1.0e-9),
 		"deactivate/reactivate resets delay and IIR residue");
 

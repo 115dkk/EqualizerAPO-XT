@@ -565,8 +565,9 @@ void VSTPluginFilter::process(double** output, double** input, unsigned frameCou
 		}
 
 		// A caught overflow consumes the thread's guard page; re-arm it after SEH unwinds.
+		bool processed = false;
 		if (!pluginCallGuarded([&] {
-			effect->processBlock(inputArray.data(), outputArray.data(), frameCount);
+			processed = effect->processBlock(inputArray.data(), outputArray.data(), frameCount);
 		}))
 		{
 			// TestVst2Plugin's process and TestVst3Plugin's FaultProcess modes raise
@@ -587,6 +588,15 @@ void VSTPluginFilter::process(double** output, double** input, unsigned frameCou
 
 			for (unsigned i = 0; i < channelCount; i++)
 				std::copy_n(input[i], frameCount, output[i]);
+			return;
+		}
+
+		if (!processed)
+		{
+			reportProcessingFailure = false;
+			skipProcessing = true;
+			for (unsigned channel = 0; channel < channelCount; channel++)
+				std::copy_n(input[channel], frameCount, output[channel]);
 			return;
 		}
 
@@ -738,6 +748,12 @@ void VSTPluginFilter::cleanup()
 	{
 		LogF(L"The VST plugin %s produced NaN or infinite samples; passing audio through.", libPath.c_str());
 		reportNonFinite = true;
+	}
+
+	if (!reportProcessingFailure)
+	{
+		LogF(L"The VST plugin %s could not process a block; passing audio through.", libPath.c_str());
+		reportProcessingFailure = true;
 	}
 
 	for (const auto& effect : effects)

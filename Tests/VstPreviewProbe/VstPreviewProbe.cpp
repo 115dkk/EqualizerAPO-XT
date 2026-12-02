@@ -141,9 +141,10 @@ private:
 
 bool processFloatGuarded(VSTPluginInstance* instance, float** input, float** output, int frames) noexcept
 {
-	return static_cast<bool>(pluginCallGuarded([&] {
-		instance->processBlock(input, output, static_cast<unsigned>(frames));
-	}));
+	bool processed = false;
+	return pluginCallGuarded([&] {
+		processed = instance->processBlock(input, output, static_cast<unsigned>(frames));
+	}) && processed;
 }
 
 struct PluginProbeLayout
