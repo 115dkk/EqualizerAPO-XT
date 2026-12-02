@@ -321,7 +321,7 @@ TEST_CASE(EngineOrchestrationTests, testClosingDuringRestartWaitsForItAndPrevent
 
 TEST_CASE(EngineOrchestrationTests, testPipeRegistrationAgePreservesOldWritersAndRejectsExpiredStamps)
 {
-	struct Case { std::optional<std::uint64_t> stamp; std::uint64_t now; bool stale; };
+	struct Case { std::optional<std::uint64_t> stamp; std::uint64_t now = 0; bool stale = false; };
 	const Case cases[] = {
 		{std::nullopt, 20000000000ULL, false},
 		{20000000000ULL, 20000000000ULL, false},

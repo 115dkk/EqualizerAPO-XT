@@ -63,7 +63,7 @@ void Run::execute()
 	};
 	struct State
 	{
-		Device* device;
+		Device* device = nullptr;
 		std::wstring guid;
 		DeviceTestPlan plan;
 		bool remaining = true;
@@ -161,9 +161,9 @@ void Run::execute()
 			}
 		}
 		const auto timeout = std::chrono::steady_clock::now() + std::chrono::seconds{3};
-		unsigned reportedFailures = 0;
 		try
 		{
+			unsigned reportedFailures = 0;
 			while (!interrupted())
 			{
 				const ChannelItem item = channel->waitUntil(timeout);
