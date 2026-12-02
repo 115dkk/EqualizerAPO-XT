@@ -293,6 +293,78 @@ std::set<pid_t> workerChildren()
 	}
 	return result;
 }
+
+std::wstring latencyState(bool vst3, uint8_t mode)
+{
+	if (!vst3)
+		return base64({1, mode});
+	// vst-audio's version-1 state envelope: "SSV3", version byte, then
+	// little-endian u32 length + bytes for the component and controller.
+	// Both Matrix states are {1, mode}; modes 7/8 report 128 instead of 64.
+	return base64({'S', 'S', 'V', '3', 1, 2, 0, 0, 0, 1, mode, 2, 0, 0, 0, 1, mode});
+}
+
+void checkConfiguredLatencyAndDryImpulse(test::Harness& harness, const VSTPluginCommand& command,
+	unsigned callbackFrames, unsigned pluginLatency, const char* label)
+{
+	IsolatedVstFilter filter(command);
+	const auto names = channelNames(channels);
+	harness.require(filter.initialize(48000, callbackFrames, names) == names, "latency fixture keeps the channel selection");
+	const unsigned blockQuantum = IsolatedVstFilter::quantumFor(48000, callbackFrames);
+	// The C ABI's default block geometry has depth 1. Do not process a warm-up
+	// block: initialize must see restore/set-parameter latency before any audio.
+	const unsigned expectedLatency = blockQuantum + blockQuantum + pluginLatency;
+	const std::vector<unsigned> inputLatency(channels, 0);
+	std::vector<unsigned> outputLatency(channels, 0);
+	filter.reportLatency(inputLatency, outputLatency);
+	for (const unsigned latency : outputLatency)
+		harness.requireEqual(latency, expectedLatency, "control-thread latency includes the final plugin report on every output");
+	harness.expectEqual(filter.missedBlocks(), uint64_t{0}, "initialization submits no audio blocks");
+
+	const auto children = workerChildren();
+	harness.requireEqual(children.size(), size_t{1}, "latency fixture has exactly one child worker");
+	harness.requireEqual(kill(*children.begin(), SIGKILL), 0, "kill the latency fixture before submitting audio");
+
+	// The fixture's test modes change its advertised latency, not its DSP
+	// delay. Only dry fallback is tested here; each channel has its own impulse
+	// position and exact binary amplitude to catch both timing and mapping bugs.
+	const unsigned impulseFrame = 5 * blockQuantum + 17;
+	const unsigned length = impulseFrame + channels * 3 + expectedLatency + 2 * blockQuantum;
+	Planes input(channels, callbackFrames);
+	Planes output(channels, callbackFrames);
+	std::vector<unsigned> firstImpulse(channels, length);
+	bool exact = true;
+	for (unsigned offset = 0; offset < length;)
+	{
+		const unsigned frames = (std::min)(callbackFrames, length - offset);
+		for (unsigned channel = 0; channel < channels; ++channel)
+			for (unsigned frame = 0; frame < frames; ++frame)
+				input.samples[channel][frame] = offset + frame == impulseFrame + channel * 3
+					? (channel + 1) / 8.0 : 0.0;
+		filter.process(output.pointers.data(), input.pointers.data(), frames);
+		for (unsigned channel = 0; channel < channels; ++channel)
+		{
+			for (unsigned frame = 0; frame < frames; ++frame)
+			{
+				const unsigned absolute = offset + frame;
+				const double expected = absolute == impulseFrame + channel * 3 + expectedLatency
+					? (channel + 1) / 8.0 : 0.0;
+				const double actual = output.samples[channel][frame];
+				exact &= std::bit_cast<uint64_t>(actual) == std::bit_cast<uint64_t>(expected);
+				if (actual != 0.0)
+					firstImpulse[channel] = (std::min)(firstImpulse[channel], absolute);
+			}
+		}
+		offset += frames;
+	}
+	harness.expectEqual(filter.missedBlocks(), static_cast<uint64_t>(length / blockQuantum), "every submitted quantum misses after worker death");
+	harness.expect(exact, "dry fallback preserves every impulse and zero sample bit-exactly at the reported delay");
+	for (unsigned channel = 0; channel < channels; ++channel)
+		harness.expectEqual(firstImpulse[channel], impulseFrame + channel * 3 + outputLatency[channel], "dry impulse position matches reportLatency exactly");
+	std::printf("ISOLATED_VST_LATENCY case=%s callback=%u quantum=%u depth=1 plugin=%u reported=%u impulseIn=%u impulseOut=%u missed=%llu\n",
+		label, callbackFrames, blockQuantum, pluginLatency, outputLatency.front(), impulseFrame, firstImpulse.front(),
+		static_cast<unsigned long long>(filter.missedBlocks()));
+}
 }
 
 TEST_CASE(IsolatedVstTests, case2FixturesAndImpulse)
@@ -343,6 +415,52 @@ TEST_CASE(IsolatedVstTests, case3ChunkDataRoundTrip)
 	checkSignal(harness, named, initialize(harness, named), false, 0.25);
 	IsolatedVstFilter restored(commandFor(true, L"ChunkData \"" + base64(state) + L"\""));
 	checkSignal(harness, restored, initialize(harness, restored), true, 0.25);
+}
+
+TEST_CASE(IsolatedVstTests, case3Vst2RestoredLatencyAndDryImpulse)
+{
+	configureRuntime();
+	for (const unsigned frames : {96u, 480u})
+	{
+		checkConfiguredLatencyAndDryImpulse(harness, commandFor(false), frames, 64, "VST2-default");
+		checkConfiguredLatencyAndDryImpulse(harness,
+			commandFor(false, L"ChunkData \"" + latencyState(false, 8) + L"\""), frames, 128, "VST2-state8");
+	}
+}
+
+TEST_CASE(IsolatedVstTests, case3Vst3RestoredLatencyAndDryImpulse)
+{
+	configureRuntime();
+	const EnvironmentValue stateLatency("VST_AUDIO_TEST_STATE_LATENCY", "1");
+	for (const unsigned frames : {96u, 480u})
+	{
+		checkConfiguredLatencyAndDryImpulse(harness, commandFor(true), frames, 64, "VST3-default");
+		// Restoring mode 0 is an additional control: a restore operation alone
+		// must not force 128. Mode 7 notifies; mode 8 changes latency silently.
+		for (const uint8_t mode : {uint8_t{0}, uint8_t{7}, uint8_t{8}})
+		{
+			const char* label = mode == 0 ? "VST3-state0" : mode == 7 ? "VST3-state7" : "VST3-state8";
+			checkConfiguredLatencyAndDryImpulse(harness,
+				commandFor(true, L"ChunkData \"" + latencyState(true, mode) + L"\""),
+				frames, mode == 0 ? 64 : 128, label);
+		}
+	}
+}
+
+TEST_CASE(IsolatedVstTests, case4Vst2ParameterLatencyAndDryImpulse)
+{
+	configureRuntime();
+	const EnvironmentValue parameterLatency("VST_AUDIO_TEST_PARAMETER_LATENCY", "1");
+	for (const unsigned frames : {96u, 480u})
+	{
+		checkConfiguredLatencyAndDryImpulse(harness, commandFor(false, L"Width 0.25"), frames, 64, "VST2-parameterLow");
+		checkConfiguredLatencyAndDryImpulse(harness, commandFor(false, L"Width 0.75"), frames, 128, "VST2-parameterHigh");
+		// Parameters are applied after state, so the setter's 64-frame report
+		// must replace the state's 128-frame report before block info is read.
+		checkConfiguredLatencyAndDryImpulse(harness,
+			commandFor(false, L"ChunkData \"" + latencyState(false, 8) + L"\" Width 0.25"),
+			frames, 64, "VST2-stateThenParameter");
+	}
 }
 
 TEST_CASE(IsolatedVstTests, case4NamedAndUnknownParameters)
