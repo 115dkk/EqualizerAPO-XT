@@ -21,6 +21,7 @@
 
 #include "services/logging/Logging.h"
 #include "engine/FilterEngine.h"
+#include "runtime/lifetime/ScopeExit.h"
 #include "filters/FilterFactoryRegistry.h"
 #include "IncludeCommand.h"
 #include "ConfigFileReference.h"
@@ -62,6 +63,10 @@ LineOutcome IncludeFilterFactory::createFilter(const wstring& configPath, wstrin
 	if (recursionDepth >= RECURSION_LIMIT)
 		return LineOutcome::malformed(L"not included: includes are nested more than " + std::to_wstring(RECURSION_LIMIT) + L" deep");
 
+	// A nested setup failure skips endOfFile; restore the saved depth so the
+	// next load starts at the root (audit #566 TD-82).
+	const int outerDepth = recursionDepth;
+	SCOPE_EXIT { recursionDepth = outerDepth; };
 	engine()->loadConfigFile(std::move(file.path));
 	return LineOutcome::consumed();
 }

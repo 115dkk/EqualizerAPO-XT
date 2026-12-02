@@ -34,6 +34,7 @@
 #include "audio/ChannelLayout.h"
 #include "ConfigLoadTrace.h"
 #include "ConfigurationFileReader.h"
+#include "FilterSetupFailure.h"
 #include "platform/windows/TextEncoding.h"
 #include "FilterEngine.h"
 // The individual filter factories self-register via REGISTER_FILTER_FACTORY, and
@@ -305,10 +306,11 @@ bool FilterEngine::loadConfig(const wstring& customPath)
 	}
 	catch (const exception& e)
 	{
-		// An exception out of a line leaves the load positioned on it, since
-		// loadConfigFile restores the position only on its way out normally.
-		const wstring where = load.traceLine > 0
-			? L" (line " + std::to_wstring(load.traceLine) + L" of " + load.traceFile + L")" : wstring();
+		const FilterSetupFailure* const setupFailure = dynamic_cast<const FilterSetupFailure*>(&e);
+		const int traceLine = setupFailure != nullptr ? setupFailure->traceLine : load.traceLine;
+		const wstring& traceFile = setupFailure != nullptr ? setupFailure->traceFile : load.traceFile;
+		const wstring where = traceLine > 0
+			? L" (line " + std::to_wstring(traceLine) + L" of " + traceFile + L")" : wstring();
 		rollback();
 		timer.stop();
 		configChannel.releasePublishPermit();
@@ -419,6 +421,10 @@ void FilterEngine::loadConfigStream(const wstring& path, stringstream inputStrea
 				{
 					outcome = factory->createFilter(path, key, value);
 				}
+				catch (const FilterSetupFailure&)
+				{
+					throw;
+				}
 				catch (const exception& e)
 				{
 					// Stamped like reportParseError's log line, so an exception
@@ -490,7 +496,7 @@ void FilterEngine::addFilters(FilterVector filters)
 			traceEntry.text = L"could not be set up (" + wintext::toWideString(e.what(), CP_UTF8)
 				+ L"), so the configuration was not applied";
 			traceLoadEvent(std::move(traceEntry));
-			throw;
+			throw FilterSetupFailure(e.what(), load.traceFile, load.traceLine);
 		}
 
 		filterInfo->outChannels = load.routing.leave(newChannelNames, filterInfo->inPlace, filter->getSelectChannels());

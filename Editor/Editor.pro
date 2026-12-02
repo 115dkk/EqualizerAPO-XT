@@ -598,6 +598,7 @@ HEADERS  += \
 	analysis/ImpulseMeasurement.h \
 	analysis/ResponseCurveBuilder.h \
 	../engine/FilterEngine.h \
+	../engine/FilterSetupFailure.h \
 	../engine/IInputTap.h \
 	../engine/ConfigWatcher.h \
 	../engine/FilterConfiguration.h \

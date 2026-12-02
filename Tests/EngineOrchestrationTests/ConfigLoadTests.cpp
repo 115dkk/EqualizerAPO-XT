@@ -652,6 +652,40 @@ TEST_CASE(EngineOrchestrationTests, testFilterSetupFailureNamesItsLine)
 	harness.expectNear(after[0], 0.5f, 1e-3f, "and the previous configuration keeps running");
 }
 
+TEST_CASE(EngineOrchestrationTests, testFilterSetupFailureInsideAnIncludedFileRollsBackTheWholeLoad)
+{
+	const std::wstring good = writeConfig(harness, L"setup-include-good.txt", "Preamp: -6.0206 dB\n");
+	const std::wstring included = writeConfig(harness, L"setup-include-bad-inner.txt",
+		"Preamp: -20 dB\n"
+		"EapoTestThrowOnSetup: now\n");
+	const std::wstring bad = writeConfig(harness, L"setup-include-bad-root.txt",
+		"Include: setup-include-bad-inner.txt\n"
+		"Preamp: -20 dB\n");
+
+	FilterEngine engine;
+	initializeEngine(engine, 48000, 2, 480, good);
+	processDcBlock(engine, 0.0f, 0.0f, 480);
+	TraceCollector collector;
+	engine.setLoadTraceSink(&collector);
+
+	harness.expectFalse(engine.loadConfig(bad),
+		"a filter setup failure inside an included file fails the whole load");
+	const ConfigLoadTraceEntry* setup = nullptr;
+	for (const ConfigLoadTraceEntry& entry : collector.entries)
+	{
+		if (entry.kind == ConfigLoadTraceEntry::Kind::SetupError)
+			setup = &entry;
+	}
+	harness.require(setup != nullptr, "the included filter failure is on the load trace");
+	harness.expectEqual(setup->line, 2, "the included filter failure names its line");
+	harness.expect(setup->file == included, "the included filter failure names its file");
+	harness.expect(setup->error, "the included filter failure is flagged as an error");
+
+	const std::vector<float> after = processDcBlock(engine, 1.0f, 1.0f, 480);
+	harness.expectNear(after[(size_t)478 * 2], 0.5f, 1e-3f,
+		"the configuration before the failed include keeps running");
+}
+
 // Audit #348 TD-18: these reached only the log; now they are on the line.
 TEST_CASE(EngineOrchestrationTests, testControlFlowAndStageMistakesAreReported)
 {
