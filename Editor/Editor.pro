@@ -193,6 +193,14 @@ SOURCES += main.cpp\
 	MainWindowParts/MainWindow.FileActions.cpp \
 	MainWindowParts/MainWindow.FileIO.cpp \
 	MainWindowParts/MainWindow.Frame.cpp \
+	MainWindowParts/MainWindow.Phone.cpp \
+	phone/BottomSheet.cpp \
+	phone/PhoneAppBar.cpp \
+	phone/PhoneGraphBar.cpp \
+	phone/PhoneLayout.cpp \
+	phone/PhoneReflow.cpp \
+	phone/PhoneStyle.cpp \
+	phone/ProcessingControl.cpp \
 	MainWindowParts/MainWindow.Preferences.cpp \
 	MainWindowParts/MainWindow.Probe.cpp \
 	MainWindowParts/MainWindow.ViewActions.cpp \
@@ -599,6 +607,13 @@ HEADERS  += \
 	../stdafx.h \
 	MainWindow.h \
 	MainWindowProbe.h \
+	phone/BottomSheet.h \
+	phone/PhoneAppBar.h \
+	phone/PhoneGraphBar.h \
+	phone/PhoneLayout.h \
+	phone/PhoneReflow.h \
+	phone/PhoneStyle.h \
+	phone/ProcessingControl.h \
 	MainWindowParts/OpenDocument.h \
 	ConfigFileCodec.h \
 	guis/StageFilterGUI.h \

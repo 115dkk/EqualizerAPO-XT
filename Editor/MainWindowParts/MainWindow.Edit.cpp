@@ -125,6 +125,7 @@ bool MainWindow::on_tabWidget_tabCloseRequested(int index)
 		if (page != nullptr)
 			page->deleteLater();
 		updateDirtyStatus();
+		syncPhoneTitle();
 	}
 	return true;
 }

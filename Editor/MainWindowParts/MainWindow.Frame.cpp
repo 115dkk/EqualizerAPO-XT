@@ -30,6 +30,7 @@
 #include <windowsx.h>
 #endif
 
+#include "Editor/phone/PhoneLayout.h"
 #include "Editor/widgets/TitleBar.h"
 #include "services/settings/EditorSettings.h"
 #ifdef Q_OS_WIN
@@ -40,6 +41,11 @@
 
 void MainWindow::setupWindowChrome()
 {
+	if (PhoneLayout::active())
+	{
+		setupPhoneShell();
+		return;
+	}
 	QSettings settings = EditorSettingsStore::openStore();
 	// The legacy editor keeps the stock Windows caption: the custom title strip
 	// is part of the modern presentation.

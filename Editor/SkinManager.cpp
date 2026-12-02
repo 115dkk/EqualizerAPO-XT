@@ -18,6 +18,8 @@
 #include "skins/Skins.h"
 #include "Editor/skins/HeritageSkin.h"
 #include "skins/SkinThemeData.h"
+#include "Editor/phone/PhoneLayout.h"
+#include "Editor/phone/PhoneStyle.h"
 #include "Editor/widgets/TitleBarSkin.h"
 
 namespace
@@ -160,7 +162,8 @@ void SkinManager::applySkin(const QString& newSkinId, bool dark)
 
 	// The process-wide QSS/palette/font contract is shared with companion
 	// executables. The Editor keeps its CustomStyle, so Fusion is not reset.
-	SkinThemeData::applyToApplication(*qApp, skinId, darkMode, false, true);
+	SkinThemeData::applyToApplication(*qApp, skinId, darkMode, false, true,
+		PhoneLayout::active() ? PhoneStyle::listSheet(currentTokens) : QString());
 
 	sheetApplied = true;
 	emit skinChanged(currentTokens);

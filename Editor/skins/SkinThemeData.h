@@ -68,8 +68,10 @@ void registerBundledFonts(bool includeSarasa = false);
 
 // Applies the complete process theme contract: optional Fusion base style,
 // token palette, QSS with Studio fallback, and common widget overrides.
+// extraSheet comes last, after the overrides, so its rules win over the
+// skin's (the Editor's phone shell passes its sheet here).
 void applyToApplication(QApplication& app, const QString& skinId, bool dark,
-	bool setFusionStyle = true, bool includeSarasa = false);
+	bool setFusionStyle = true, bool includeSarasa = false, const QString& extraSheet = QString());
 
 // Canonical skin id for any stored value: applies the legacy aliases
 // (glassy -> studio, industrial -> rack) and falls back to "studio" for

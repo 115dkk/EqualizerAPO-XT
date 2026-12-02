@@ -36,6 +36,7 @@
 
 #include <utility>
 
+#include "Editor/phone/PhoneLayout.h"
 #include "services/settings/EditorSettings.h"
 #include "SkinManager.h"
 #include "FilterTableRow.h"
@@ -359,7 +360,9 @@ void FilterTable::insertSeamActivated()
 
 void FilterTable::syncListChrome()
 {
-	if (!usesCardRows())
+	// The seam answers a hovering pointer; a phone has none, and adds a
+	// filter from a card's overflow sheet instead.
+	if (!usesCardRows() || PhoneLayout::active())
 	{
 		if (insertSeam != nullptr)
 			insertSeam->setVisible(false);

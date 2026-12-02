@@ -42,6 +42,7 @@
 #ifdef Q_OS_WIN
 #include "Editor/import/LegacyMigration.h"
 #endif
+#include "Editor/phone/PhoneLayout.h"
 #include "Editor/widgets/TitleBar.h"
 #include "FilterTable.h"
 #include "MainWindow.h"
@@ -230,7 +231,7 @@ void MainWindow::loadPreferences()
 	// else ever re-shows it - the "the save/tools row is gone" report, with
 	// no obvious way back for the user. Toolbar visibility is session
 	// chrome, not a persisted preference: every session starts with it on.
-	ui->mainToolBar->setVisible(true);
+	ui->mainToolBar->setVisible(!PhoneLayout::active());
 	applyRedesignPreferences();
 	updateUndoRedoActions();
 }
@@ -265,7 +266,8 @@ void MainWindow::savePreferences()
 	settings.setValue(QLatin1String(EditorSettings::Keys::AnalysisResolution), ui->resolutionSpinBox->value());
 	// Only where the height is the user's: not while the graph fills the
 	// window, and not on the right, where the dock is as tall as the window.
-	if (isVisible() && !graphFullscreen && !ui->analysisDockWidget->isHidden() && analysisControlsBesideGraph())
+	if (isVisible() && !graphFullscreen && !ui->analysisDockWidget->isHidden() && analysisControlsBesideGraph()
+		&& !PhoneLayout::active())
 		settings.setValue(QLatin1String(EditorSettings::Keys::AnalysisDockExtraHeight), analysisDockExtra());
 	// analysis/zoomX/zoomY are intentionally not persisted: the active graph
 	// (EqGraphView) does not expose zoom, and persisting the hidden legacy
@@ -579,6 +581,9 @@ void MainWindow::applyRedesignPreferences()
 		area = Qt::BottomDockWidgetArea;
 	else if (graphDockPosition == 2)
 		area = Qt::RightDockWidgetArea;
+	// A phone keeps the graph at the bottom edge whatever the stored choice.
+	if (PhoneLayout::active())
+		area = Qt::BottomDockWidgetArea;
 	const bool dockAreaChanged = dockWidgetArea(ui->analysisDockWidget) != area;
 	// Read before the dock moves: an extra height dragged in one area says
 	// nothing about another, and a dock that changes area starts at its floor.
@@ -639,6 +644,8 @@ void MainWindow::applyRedesignPreferences()
 	}
 	ui->analysisDockWidget->setVisible(graphFullscreen || graphWasShown);
 	updateAnalysisDockFloor(dockExtra);
+	if (PhoneLayout::active())
+		applyPhoneGraphDock();
 
 	setCurrentRenderMode(currentRenderMode);
 }
@@ -711,7 +718,8 @@ void MainWindow::updateAnalysisDockFloor(int extra)
 void MainWindow::restoreAnalysisDockHeight(const QVariant& stored)
 {
 	QDockWidget* dock = ui->analysisDockWidget;
-	if (dock->isHidden() || !analysisControlsBesideGraph() || analysisDockFloorHeight <= 0)
+	// The phone dock opens folded; its height is not a stored preference.
+	if (PhoneLayout::active() || dock->isHidden() || !analysisControlsBesideGraph() || analysisDockFloorHeight <= 0)
 		return;
 	const int height = analysisDockFloorHeight
 		+ EditorSettings::analysisDockExtraHeight(stored, dock->height(), analysisDockFloorHeight);
@@ -797,6 +805,7 @@ void MainWindow::showDocumentTitle(const OpenDocument& document)
 		ui->tabWidget->setTabText(tabIndex, text);
 	if (ui->tabWidget->tabToolTip(tabIndex) != document.state.path())
 		ui->tabWidget->setTabToolTip(tabIndex, document.state.path());
+	syncPhoneTitle();
 }
 
 void MainWindow::forEachFilterTable(const std::function<void(int, FilterTable*)>& visitor) const

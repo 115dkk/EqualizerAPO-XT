@@ -62,6 +62,8 @@
 #endif
 #include "Editor/widgets/FilterCardModel.h"
 #include "Editor/widgets/FilterPickerView.h"
+#include "Editor/phone/BottomSheet.h"
+#include "Editor/phone/PhoneLayout.h"
 #include "Editor/widgets/FilterCardRow.h"
 #include "Editor/widgets/subwooferrouting/SubwooferRoutingDefaults.h"
 
@@ -536,6 +538,36 @@ bool FilterTable::chooseFilterTemplate(FilterTemplate* selectedTemplate, const Q
 	// The picker itself comes from the active skin so the control matches the
 	// skin's design language; this host only provides dropdown behaviour.
 	const QPointer<QWidget> focusAnchor(anchor);
+	if (PhoneLayout::active() && window() != nullptr)
+	{
+		// On a phone the same view sits in a sheet at the window's full width.
+		QPointer<BottomSheet> sheet = new BottomSheet(window());
+		sheet->setObjectName(QStringLiteral("FilterPickerSheet"));
+		FilterPickerView* sheetView = SkinManager::instance()->createFilterPicker(sheet->panel());
+		sheetView->setEntries(filterPickerEntries());
+		sheet->setContentWidget(sheetView);
+		int sheetChoice = -1;
+		QEventLoop sheetLoop;
+		connect(sheetView, &FilterPickerView::entryChosen, &sheetLoop, [&](int index) {
+			sheetChoice = index;
+			sheetLoop.quit();
+		});
+		connect(sheetView, &FilterPickerView::dismissed, &sheetLoop, &QEventLoop::quit);
+		connect(sheet, &BottomSheet::dismissed, &sheetLoop, &QEventLoop::quit);
+		sheet->open();
+		sheetView->setFocus();
+		sheetLoop.exec();
+		if (sheet != nullptr)
+			sheet->dismiss();
+		const bool picked = sheetChoice >= 0 && sheetChoice < templates.size();
+		QWidget* sheetFocus = !picked && focusAnchor != nullptr
+			&& focusAnchor->isVisible() && focusAnchor->isEnabled() ? focusAnchor.data() : this;
+		sheetFocus->setFocus(Qt::OtherFocusReason);
+		if (!picked)
+			return false;
+		*selectedTemplate = templates[sheetChoice];
+		return true;
+	}
 	FilterPickerPopup popup(this);
 	popup.setObjectName(QStringLiteral("FilterPickerPopup"));
 	popup.setAttribute(Qt::WA_StyledBackground, true);
@@ -686,7 +718,9 @@ FilterTable::RenderMode FilterTable::effectiveRenderMode() const
 {
 	if (renderMode == LegacyEditor)
 		return LegacyEditor;
-	const bool rowsWanted = renderMode == ModernRows;
+	// A phone narrower than RowsMinimumWidth lays every line out as a card,
+	// whatever the stored choice says; the choice itself is left alone.
+	const bool rowsWanted = renderMode == ModernRows && !PhoneLayout::narrow(this);
 	return rowsWanted && SkinManager::instance()->supportsRowMode() ? ModernRows : ModernCards;
 }
 

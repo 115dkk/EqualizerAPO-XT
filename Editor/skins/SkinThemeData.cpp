@@ -444,7 +444,7 @@ QString resolveId(const QString& id)
 }
 
 void applyToApplication(QApplication& app, const QString& skinId, bool dark,
-	bool setFusionStyle, bool includeSarasa)
+	bool setFusionStyle, bool includeSarasa, const QString& extraSheet)
 {
 	registerBundledFonts(includeSarasa);
 	if (setFusionStyle)
@@ -461,7 +461,7 @@ void applyToApplication(QApplication& app, const QString& skinId, bool dark,
 
 	app.setPalette(palette(themeTokens, dark));
 	app.setStyleSheet(substituteTokens(styleSheet, themeTokens)
-		+ comboArrowOverride() + fileDialogOverride());
+		+ comboArrowOverride() + fileDialogOverride() + extraSheet);
 }
 
 SkinTokens tokens(const QString& id, bool dark)

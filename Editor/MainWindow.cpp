@@ -64,6 +64,7 @@
 #ifdef Q_OS_WIN
 #include "Editor/helpers/WindowFrameHitTest.h"
 #endif
+#include "Editor/phone/PhoneLayout.h"
 #include "Editor/widgets/SkinComboBox.h"
 #include "Editor/widgets/StyleRefresh.h"
 #include "Editor/widgets/MainToolbarKit.h"
@@ -260,6 +261,8 @@ MainWindow::MainWindow(QDir configDir, UpdateSession* updateSession, QWidget* pa
 	}
 	ui->tabWidget->setObjectName(QStringLiteral("MainTabWidget"));
 	setupAnalysisMetricControls();
+	if (PhoneLayout::active())
+		setupPhoneGraphDock();
 
 	analysisThread = std::make_unique<AnalysisThread>();
 	analysisThread->start();

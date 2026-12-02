@@ -1,0 +1,104 @@
+/*
+	This file is part of EqualizerAPO-XT.
+	Copyright (C) 2026 115dkk
+	SPDX-License-Identifier: GPL-2.0-or-later
+*/
+#pragma once
+
+#include <functional>
+
+#include <QAbstractButton>
+#include <QIcon>
+#include <QPointer>
+#include <QWidget>
+
+class QComboBox;
+class QScrollArea;
+class QVBoxLayout;
+
+// One entry of a sheet: a full-width row at least
+// PhoneLayout::SheetRowHeight tall, painted from the skin's tokens.
+class SheetRow : public QAbstractButton
+{
+	Q_OBJECT
+public:
+	enum class Trailing { None, Check, Switch, Submenu };
+	SheetRow(const QString& text, Trailing trailing, QWidget* parent = nullptr);
+	void setDestructive(bool destructive);
+	// A second tap target at the row's right end (closing a document from
+	// the document list); the row's own tap stays the primary action.
+	QAbstractButton* addTrailingButton(const QIcon& icon, const QString& accessibleName);
+	QSize sizeHint() const override;
+	QSize minimumSizeHint() const override;
+
+protected:
+	void paintEvent(QPaintEvent* event) override;
+	void resizeEvent(QResizeEvent* event) override;
+
+private:
+	Trailing trailing;
+	bool destructive = false;
+	QAbstractButton* trailingButton = nullptr;
+};
+
+// A panel anchored to the bottom edge of a window, over a scrim. It is a
+// child of the window, not a pop-up, so nothing drawn by the platform or by
+// Qt's default pop-ups shows through the skin. It closes on a tap on the
+// scrim, on Back or Escape, and when an entry is chosen (switch rows stay
+// open: the switch is the answer). It deletes itself once closed.
+class BottomSheet : public QWidget
+{
+	Q_OBJECT
+public:
+	explicit BottomSheet(QWidget* window);
+	void setTitle(const QString& title);
+	void addSection(const QString& title);
+	// A row that runs chosen and closes the sheet. A Check row shows a mark
+	// when checked; a Submenu row shows that another sheet follows.
+	SheetRow* addRow(const QString& text, std::function<void()> chosen,
+		SheetRow::Trailing trailing = SheetRow::Trailing::None, bool checked = false);
+	// A row with a switch: a tap flips it, runs toggled with the new state,
+	// and leaves the sheet open.
+	SheetRow* addSwitch(const QString& text, bool checked, std::function<void(bool)> toggled);
+	// Replaces the list with one widget that scrolls by itself (the filter
+	// picker), given the panel's full width.
+	void setContentWidget(QWidget* content);
+	// Opens a sheet of choices for a combo box and applies the chosen one
+	// (setCurrentIndex, then activated) when the user picks it.
+	static BottomSheet* forComboBox(QComboBox* combo);
+	// Makes a plain combo box open that sheet instead of Qt's pop-up list,
+	// on a tap or on the keys that would open the list.
+	static void routeComboBox(QComboBox* combo);
+	void open();
+
+	QWidget* panel() const
+	{
+		return panelWidget;
+	}
+
+public slots:
+	void dismiss();
+
+signals:
+	void dismissed();
+
+protected:
+	bool event(QEvent* event) override;
+	void paintEvent(QPaintEvent* event) override;
+	void mousePressEvent(QMouseEvent* event) override;
+	void keyPressEvent(QKeyEvent* event) override;
+	bool eventFilter(QObject* watched, QEvent* event) override;
+
+private:
+	void layoutPanel();
+
+	QPointer<QWidget> host;
+	QWidget* panelWidget = nullptr;
+	QVBoxLayout* panelLayout = nullptr;
+	QWidget* titleLabel = nullptr;
+	QScrollArea* scroll = nullptr;
+	QWidget* list = nullptr;
+	QVBoxLayout* listLayout = nullptr;
+	QWidget* contentWidget = nullptr;
+	bool closing = false;
+};
