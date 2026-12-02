@@ -462,6 +462,62 @@ TEST_CASE(Vst3HostTests, testInitializationRefusalIsNotReportedAsACrash)
 		"the initialization-refusal log identifies the library");
 }
 
+TEST_CASE(Vst3HostTests, testLaterInitializationFailureKeepsTheConfigurationAndNamesTheReason)
+{
+	test::TestDirectory files(L"LaterVstInitialization");
+	for (const wchar_t* mode : {testvst3::mode::rejectSecondInitialize, testvst3::mode::throwSecondInitialize})
+	{
+		const wstring bundle = prepareBundle(exeDirectory(), (wstring(L"Audit566-") + mode).c_str(), mode);
+		auto library = loadScenarioLibrary((wstring(L"Audit566-") + mode).c_str(), mode);
+		const wstring baseline = files.trackFile(L"baseline.txt");
+		const wstring configPath = files.trackFile(L"later-instance.txt");
+		const wstring logPath = files.trackFile(wstring(mode) + L".log");
+		{
+			std::ofstream config(baseline, std::ios::binary);
+			config << "Preamp: 0 dB\n";
+		}
+		{
+			std::ofstream config(configPath, std::ios::binary);
+			config << "Copy: 1=0.5*1 2=0.5*2 3=0.5*3 4=0.5*4\n"
+				<< "VSTPlugin: Library \"" << wintext::toNarrowString(bundle, CP_UTF8)
+				<< "\" Gain 0.25\nCopy: 1=0.5*1 2=0.5*2 3=0.5*3 4=0.5*4\n";
+		}
+		Logging::useFile(logPath, false, true, false);
+		{
+			FilterEngine engine;
+			EngineSetup setup;
+			setup.inputChannelCount = 4;
+			setup.realChannelCount = 4;
+			setup.outputChannelCount = 4;
+			setup.maxFrameCount = 1024;
+			setup.customPath = baseline;
+			engine.initialize(setup);
+			std::vector<double> input(4 * 1024, 1.0);
+			std::vector<double> output(input.size(), 0.0);
+			engine.process(output.data(), input.data(), 1024);
+			harness.expectTrue(engine.loadConfig(configPath),
+				"a second instance initialization failure does not reject the configuration");
+			engine.process(output.data(), input.data(), 1024);
+			engine.process(output.data(), input.data(), 1024);
+			harness.expectTrue(std::all_of(output.begin(), output.end(), [](double sample) {
+				return test::nearlyEqual(sample, 0.25, 1.0e-12);
+			}), "a failed second instance passes through while the lines before and after it still process audio");
+		}
+		Logging::useStream(stdout, true, true, false);
+		std::ifstream stream(logPath, std::ios::binary);
+		const std::string log{std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>()};
+		const char* reason = wcscmp(mode, testvst3::mode::rejectSecondInitialize) == 0
+			? "refused initialization" : "threw a C++ exception during initialization";
+		harness.expectTrue(log.find(reason) != std::string::npos,
+			"the second instance failure log names the actual refusal or C++ exception");
+		harness.expectTrue(log.find("crashed during initialization") == std::string::npos,
+			"the second instance refusal is not reported as a crash");
+		auto third = VSTPluginInstance::create(library, VSTPluginInstance::ProcessLevel::Realtime);
+		harness.expectTrue(third->initialize(), "the fixture fails only its second initialization");
+	}
+	files.removeAll();
+}
+
 TEST_CASE(Vst3HostTests, testEngineFaultContainment)
 {
 	for (const wchar_t* mode : {L"FaultProcess.vst3", L"FaultActive.vst3", L"FaultState.vst3"})

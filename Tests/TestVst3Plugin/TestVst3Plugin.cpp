@@ -24,6 +24,7 @@
 #include <cstring>
 #include <limits>
 #include <mutex>
+#include <stdexcept>
 
 #include "pluginterfaces/base/funknown.h"
 #include "pluginterfaces/base/ibstream.h"
@@ -62,6 +63,9 @@ bool uiThreadBoundMode = false;
 std::mutex uiThreadMutex;
 testvst3::UiThreadCounters uiThreadCounters;
 bool rejectComponentInitialize = false;
+bool rejectSecondInitialize = false;
+bool throwSecondInitialize = false;
+unsigned componentInitializeCount = 0;
 bool componentStateUnavailable = false;
 bool upmixerMode = false;
 bool declaredUpmixerMode = false;
@@ -495,6 +499,11 @@ public:
 			if (uiThreadCounters.boundThread != 0 && uiThreadCounters.boundThread != GetCurrentThreadId())
 				++uiThreadCounters.initializeViolations;
 		}
+		const unsigned initializeNumber = ++componentInitializeCount;
+		if (initializeNumber == 2 && throwSecondInitialize)
+			throw std::runtime_error("second component refused initialization");
+		if (initializeNumber == 2 && rejectSecondInitialize)
+			return kResultFalse;
 		if (rejectComponentInitialize)
 			return kResultFalse;
 		if (context == nullptr)
@@ -1586,6 +1595,9 @@ extern "C" __declspec(dllexport) bool InitDll()
 		return false;
 	wcscpy_s(loadedModulePath, modulePath);
 	rejectComponentInitialize = wcsstr(moduleName, testvst3::mode::rejectComponent) != nullptr;
+	rejectSecondInitialize = wcsstr(moduleName, testvst3::mode::rejectSecondInitialize) != nullptr;
+	throwSecondInitialize = wcsstr(moduleName, testvst3::mode::throwSecondInitialize) != nullptr;
+	componentInitializeCount = 0;
 	componentStateUnavailable = wcsstr(moduleName, testvst3::mode::controllerState) != nullptr;
 	busInfoMismatchMode = wcsstr(moduleName, testvst3::mode::busInfoMismatch) != nullptr;
 	upmixerMode = wcsstr(moduleName, testvst3::mode::upmixer) != nullptr || busInfoMismatchMode;

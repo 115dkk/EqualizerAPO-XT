@@ -227,21 +227,13 @@ bool VSTPluginFilter::negotiateInstance(VSTPluginInstance* effect, unsigned targ
 	return result.accepted;
 }
 
-bool VSTPluginFilter::createFirstInstance(InitContext& context, const std::vector<std::wstring>& channelNames)
+bool VSTPluginFilter::initializeInstance(VSTPluginInstance* effect)
 {
 	try
 	{
-		context.firstEffect = VSTPluginInstance::create(library, VSTPluginInstance::ProcessLevel::Realtime);
-	}
-	catch (const std::bad_alloc&)
-	{
-		return passThrough(L"The VST plugin %s could not allocate its host instance; passing audio through.");
-	}
-	try
-	{
-		if (!context.firstEffect->initialize())
+		if (!effect->initialize())
 		{
-			if (context.firstEffect->initializationFailure() == VSTPluginInstance::InitializationFailure::StructuredException)
+			if (effect->initializationFailure() == VSTPluginInstance::InitializationFailure::StructuredException)
 				return passThrough(L"The VST plugin %s raised a structured exception during initialization; passing audio through.");
 			return passThrough(L"The VST plugin %s refused initialization; passing audio through.");
 		}
@@ -254,6 +246,22 @@ bool VSTPluginFilter::createFirstInstance(InitContext& context, const std::vecto
 	{
 		return passThrough(L"The VST plugin %s threw an exception of unknown type during initialization; passing audio through.");
 	}
+
+	return true;
+}
+
+bool VSTPluginFilter::createFirstInstance(InitContext& context, const std::vector<std::wstring>& channelNames)
+{
+	try
+	{
+		context.firstEffect = VSTPluginInstance::create(library, VSTPluginInstance::ProcessLevel::Realtime);
+	}
+	catch (const std::bad_alloc&)
+	{
+		return passThrough(L"The VST plugin %s could not allocate its host instance; passing audio through.");
+	}
+	if (!initializeInstance(context.firstEffect.get()))
+		return false;
 
 	// A multichannel-capable plugin must see the full device width before its
 	// channel counts are frozen below. Without this, the stereo probe from
@@ -375,8 +383,8 @@ bool VSTPluginFilter::createRemainingInstances(InitContext& context, const std::
 		{
 			return passThrough(L"The VST plugin %s could not allocate instance %Iu; passing audio through.", i);
 		}
-		if (!effects[i]->initialize())
-			return passThrough(L"The VST plugin %s crashed during initialization.");
+		if (!initializeInstance(effects[i].get()))
+			return false;
 
 		// Every additional instance is brought to the same negotiated layout
 		// as the first one before the consistency check below.

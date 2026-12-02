@@ -23,6 +23,8 @@ namespace mode
 constexpr wchar_t floatOnly[] = L"FloatOnly.vst3";
 constexpr wchar_t rejectInit[] = L"RejectInit.vst3";
 constexpr wchar_t rejectComponent[] = L"RejectComponent.vst3";
+constexpr wchar_t rejectSecondInitialize[] = L"RejectSecondInitialize.vst3";
+constexpr wchar_t throwSecondInitialize[] = L"ThrowSecondInitialize.vst3";
 constexpr wchar_t controllerState[] = L"ControllerState.vst3";
 constexpr wchar_t busInfoMismatch[] = L"BusInfoMismatch.vst3";
 constexpr wchar_t upmixer[] = L"Upmixer.vst3";

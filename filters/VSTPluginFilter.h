@@ -79,6 +79,7 @@ private:
 	// Brings one instance to the bus layout this line asks for.
 	bool negotiateInstance(VSTPluginInstance* effect, unsigned targetChannelCount,
 		const std::vector<std::wstring>& outputChannelNames, bool upmixerLayout);
+	bool initializeInstance(VSTPluginInstance* effect);
 	// Creates, initializes and negotiates the full-width first instance.
 	bool createFirstInstance(InitContext& context, const std::vector<std::wstring>& channelNames);
 	// Snapshots the metadata validated by the instance's negotiation.
