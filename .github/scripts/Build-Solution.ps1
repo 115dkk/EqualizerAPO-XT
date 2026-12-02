@@ -141,8 +141,11 @@ if ($installerProject) {
 
 $env:PATH = "$env:FFTW_LIB;$env:LIBSNDFILE_LIB;$qtRoot\bin;$env:PATH"
 Import-Module (Join-Path $PSScriptRoot "TestExecution.psm1") -Force
-foreach ($name in $runtimeTests) {
-    $testExe = Join-Path $WorkspaceRoot "Tests\$name\$Platform\Release\$name.exe"
-    if (-not (Test-Path $testExe)) { throw "Test executable not found: $testExe" }
-    Invoke-TestExecutable -Name $name -FilePath $testExe -TimeoutSeconds ($SuiteTimeoutMinutes * 60)
+# Every suite runs; the failures are reported together at the end
+# (TECH_DEBT_AUDIT TD-86).
+$suiteRuns = @($runtimeTests | ForEach-Object {
+    @{ Name = $_; FilePath = (Join-Path $WorkspaceRoot "Tests\$_\$Platform\Release\$_.exe") }
+})
+if ($suiteRuns.Count -gt 0) {
+    Invoke-TestSuites -Suites $suiteRuns -TimeoutSeconds ($SuiteTimeoutMinutes * 60)
 }
