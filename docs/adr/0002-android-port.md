@@ -1,0 +1,156 @@
+# ADR 0002: 안드로이드판은 셸 UID 도우미의 재라우팅 믹스로 소리를 받고, Windows판과 같은 엔진과 Editor를 쓴다
+
+- 상태: 제안. 실제 기기(SM-S948N, Android 17)에서 캡처 스파이크로 확인한 뒤 채택한다.
+- 날짜: 2026-12-02
+- 결정한 사람: 메인테이너 요청(2026-12-02), 설계는 에이전트
+- 관련: [115dkk/vst-audio](https://github.com/115dkk/vst-audio), [RootlessJamesDSP](https://github.com/timschneeb/RootlessJamesDSP)
+
+## 배경
+
+Windows판은 APO로 오디오 엔진 안에서 돈다. 안드로이드에는 루트 없이 시스템 오디오 처리에
+사용자 코드를 끼울 자리가 없다. 오디오 효과 라이브러리는 시스템 이미지에만 넣을 수 있고, 전역
+세션(0)에 효과를 붙이는 방식은 사용 중단되었으며 그마저 내장 효과만 붙는다. 그래서 다른 앱의
+소리를 받아 처리한 뒤 다시 내보내야 한다.
+
+메인테이너의 요구는 네 가지다.
+
+- EQ APO XT를 안드로이드에서 쓸 수 있게 한다.
+- RootlessJamesDSP의 두 문제, 곧 처리하는 동안 알림이 가려지는 것과 여러 앱에 적용되지 않는
+  것을 해결한다.
+- 모든 스킨을 쓸 수 있게 한다.
+- VST를 지원한다. 핵심 기능이므로 미지원은 받아들이지 않는다.
+
+RootlessJamesDSP는 공개 API인 AudioPlaybackCapture로 소리를 받는다. 이 API는 MediaProjection을
+요구하고, 내부에서는 `ROUTE_FLAG_LOOP_BACK | ROUTE_FLAG_RENDER` 믹스를 만든다. 원래 소리는 앱
+세션마다 음소거 효과(DynamicsProcessing 입력 이득 -200 dB)를 붙여 지운다. 두 문제는 여기서
+생긴다.
+
+- **알림 가림:** Android 15부터 `SensitiveContentProtectionManagerService`와 SystemUI의
+  `SensitiveNotificationProtectionControllerImpl`이 MediaProjection이 시작되면 알림 내용을 가린다.
+  오디오만 받는 프로젝션을 구분하지 않는다. RootlessJamesDSP 이슈 #243과 #293(Galaxy S25,
+  One UI 7 포함)에 보고되어 있고, 개발자 옵션의 화면 공유 보호 끄기 말고는 해결책이 없다.
+- **처리되지 않는 앱:** RENDER가 붙은 루프백 믹스에는 `AudioPolicyMix.cpp`의 `mixMatch`가 거부
+  검사(usage 허용 목록, `AUDIO_FLAG_NO_SYSTEM_CAPTURE`, `AUDIO_FLAG_NO_MEDIA_PROJECTION`)를 건다.
+  매니페스트에서 캡처를 거부한 앱(Spotify, Chrome)의 소리는 받지 못한다.
+
+## 결정
+
+### 1. 소리 받기
+
+Shizuku로 셸 UID(2000)에서 도는 도우미 프로세스가 동적 AudioPolicy를 등록한다. 믹스는
+`MIX_TYPE_PLAYERS`에 `ROUTE_FLAG_LOOP_BACK`만 둔 재라우팅 믹스이고, usage MEDIA, GAME,
+UNKNOWN을 받으며, 처리한 소리를 내는 UID는 `RULE_EXCLUDE_UID`로 뺀다. 녹음은 그 믹스의
+AudioRecord(`createAudioRecordSink`)로 하고, 처리한 소리는 AudioTrack으로 실제 출력 장치에 낸다.
+
+근거는 AOSP 13~17 소스에서 확인했다.
+
+- `mixMatch`의 거부 검사는 모두 `if (is_mix_loopback_render(mix->mRouteFlags))` 블록 안에 있다.
+  RENDER가 없는 재라우팅 믹스는 `ALLOW_CAPTURE_BY_NONE`을 지정한 앱의 소리도 받는다. 이 블록은
+  android14-release부터 android17-qpr2-release, main까지 같다.
+- `com.android.shell`의 매니페스트에는 Android 13부터 `MODIFY_AUDIO_ROUTING`이 있다. Android 12에는
+  없으므로 최소 판은 Android 13(API 33)이다.
+- 이 믹스에서 녹음하면 `EXT_POLICY_REROUTE`로 분류되고, 녹음하는 UID가
+  `MODIFY_AUDIO_ROUTING`을 가져야 한다. 그래서 AudioRecord는 도우미 프로세스가 만든다.
+- MediaProjection을 만들지 않으므로 알림을 가리는 두 구성 요소가 돌지 않는다. 화면이 잠기면
+  프로젝션을 끊는 `MediaProjectionStopController`도 해당하지 않는다.
+- REMOTE_SUBMIX 녹음에 쓰는 앱 작업은 `OP_RECORD_AUDIO_OUTPUT`이고, AOSP SystemUI의 마이크
+  표시 대상(`OPS_MIC`)에 들어 있지 않다. One UI도 같은지는 확인하지 못했다.
+
+엔진을 어느 프로세스에서 돌릴지는 스파이크(`android/capture-spike/`)로 정한다. 하나는 도우미가
+녹음과 처리와 재생을 모두 하는 방식이다. 다른 하나는 도우미가 녹음만 하고 공유 메모리 링으로
+앱 프로세스에 넘기면 앱이 처리하고 재생하는 방식이다. 뒤쪽은 앱 전용 폴더의 설정과 IR 파일을
+읽는 일과 VST 워커를 띄우는 일을 앱 권한으로 그대로 할 수 있는 대신, 소리를 한 번 더 건넨다.
+두 방식이 더하는 지연을 마이크로 재서 고른다.
+
+### 2. 엔진
+
+Windows판과 같은 FilterEngine(`engine`, `filters`, `parser`, `libHybridConv-0.1.1`, `audio`,
+`dsp`, `runtime`, `text`)을 NDK로 빌드해 `libeapoxt_engine.so`를 만든다. Windows 전용 기능은
+`platform/posix`에 대응물을 두고 빌드 파일에서 고른다. 빌드 파일은 `android/engine/CMakeLists.txt`
+하나다. 의존성(FFTW, libsndfile, muparserx, Highway)은 저장소에 넣지 않고 `android/deps.lock`의
+SHA-256으로 고정해 내려받는다. 엔진 시험(HybridConvTests, EngineOrchestrationTests 가운데
+Windows 전용이 아닌 것, AudioRegressionTests)은 안드로이드 기기에서 네이티브로 돌려 Windows판의
+참조 출력과 대조한다.
+
+### 3. 화면
+
+Editor를 Qt for Android 6.12로 빌드한다. 스킨 여섯 가지(Flat, Matrix, Minimal, Rack, Studio,
+Heritage)는 Qt 페인터로 그리므로 그대로 쓴다. 휴대폰에 맞추는 일(터치 크기, 좁은 폭의 배치)과
+안드로이드에만 있는 화면(Shizuku 상태, 처리 켜기와 끄기, 출력 장치)은 ISkin 훅을 거쳐 그리고,
+스킨마다 따로 그리지 않는다. DeviceSelector는 옮기지 않는다. 안드로이드에는 장치마다 APO를
+설치하는 단계가 없다.
+
+### 4. VST
+
+115dkk/vst-audio의 프로세스 분리 호스트를 C ABI(`bindings/ffi`, `vsta_*`)로 엔진에 잇는다.
+플러그인은 워커 프로세스에서 돌고 엔진 프로세스에는 들어오지 않는다. targetSdk 29부터 앱 데이터
+폴더의 파일은 실행할 수 없으므로, 워커 실행 파일은 APK의 네이티브 라이브러리 폴더에
+`libvst_audio_worker.so`로 넣는다. 플러그인은 단계를 나눠 지원한다.
+
+- **1단계:** 안드로이드(bionic)용으로 빌드한 VST2 `.so`와 VST3 번들. vst-audio의 시험 플러그인으로
+  확인한다. VST3 SDK는 안드로이드에서도 번들 폴더를 `uname -m`에 `-linux`를 붙여 고르므로
+  (`module_linux.cpp`), 안드로이드용 번들도 `Contents/aarch64-linux/`에 들어 있을 수 있다. 그래서
+  폴더 이름이 아니라 ELF로 구분한다. 해석기가 `/system/bin/linker64`이거나 `libc.so`만 필요하면
+  bionic이고, `libc.so.6`을 필요로 하면 glibc다. `Contents/aarch64-android/`가 있으면 먼저 본다.
+- **2단계:** 리눅스 aarch64용 glibc 플러그인. LSP Plugins, Dragonfly Reverb, Airwindows
+  Consolidated, DPF-Plugins, ZL Equalizer 등이 공식 aarch64 빌드를 낸다. 워커는 vst-audio의 리눅스
+  워커를 그대로 쓰고, 네이티브 라이브러리 폴더에 넣은 glibc 동적 로더를 실행해 그 로더가 워커와
+  `libc.so.6`과 플러그인을 올리게 한다. 실행 권한이 필요한 파일은 로더 하나뿐이다. 앱의 seccomp
+  필터가 막는 시스템 호출(`rseq`, `set_robust_list`, `faccessat2`, SysV IPC 등)은 Termux의 glibc처럼
+  고친 glibc로 피해야 한다. 이 방식은 SELinux 정책 소스로만 확인했고 기기에서는 아직 돌려 보지
+  않았다.
+- **3단계:** Windows x64 플러그인. 선례로 GuitarRackCraft가 bionic용 Wine(arm64ec)과 FEX로
+  안드로이드에서 Windows 플러그인을 돌린다. 하지만 PE 재배치에 execmod가 필요해 targetSdk 28에
+  머물고, 크기가 약 1 GB다.
+
+2단계와 3단계에는 정석이 없다. 시험 플러그인이 숫자 오디오 시험을 통과하는지와 블록 처리
+시간이 실시간의 몇 배인지를 재는 시험 명령을 먼저 만들고, 그 숫자를 목표로 ASTRA2에게 맡긴다.
+3단계에서 풀 문제는 targetSdk 34 이상에서 execmod 없이 PE 이미지를 올리는 방법이다(익명 메모리의
+execmem은 앱에 허용되어 있다).
+
+플러그인 편집기 창은 1단계에서 지원하지 않고 일반 매개변수 화면으로 대신한다. 이 화면은 모든
+단계에 필요하다. X11 편집기는 앱 안에 X 서버를 두면 띄울 수 있다(Termux:X11, Winlator,
+GuitarRackCraft가 그렇게 한다). 하지만 glibc판 X11·GL 라이브러리를 함께 넣어야 하므로 나중으로
+미룬다. Windows에서 저장한 상태(chunk)를 같은 플러그인의 안드로이드판이 읽을 수 있는지는
+플러그인마다 다르다.
+
+배포와 프로세스에도 제약이 있다. Google Play는 Play 밖에서 받은 실행 코드(.so 포함)를 올리는
+앱을 금지한다. 그래서 사용자가 플러그인을 가져오는 판은 지금처럼 GitHub 릴리스로 배포한다.
+Android 12부터는 시스템 전체에서 앱의 자식 프로세스가 32개를 넘으면 오래된 것부터 죽는다
+(phantom process 제한). 플러그인마다 워커 하나를 띄우는 vst-audio의 계약은 여기에 걸릴 수 있다.
+그래서 안드로이드에서는 워커 하나가 플러그인 여럿을 맡는 방식을 따로 검토한다. 모든 네이티브
+결과물은 16 KB 페이지 기기를 위해 `-Wl,-z,max-page-size=16384`로 링크한다.
+
+### 5. 빌드와 CI
+
+APK는 CI가 만들어 아티팩트로 올린다. 엔진 시험은 안드로이드 에뮬레이터나 기기에서 네이티브로
+돌린다. CI 설계는 이 ADR의 범위 밖에서 따로 정한다.
+
+## 검토한 방안
+
+1. **RootlessJamesDSP 방식(MediaProjection과 세션 음소거):** 두 문제가 그대로 남는다.
+2. **세션마다 DynamicsProcessing을 붙이는 방식(Wavelet):** 프로젝션도 재라우팅도 없이 모든 앱에
+   붙는다. 하지만 내장 효과의 EQ와 압축기만 쓸 수 있어 컨볼루션, VST, 식 필터를 처리할 수 없다.
+3. **REMOTE_SUBMIX를 바로 녹음하는 방식(scrcpy의 output):** `CAPTURE_AUDIO_OUTPUT`만 있으면
+   되지만 UID를 뺄 수 없어 우리가 낸 소리가 다시 들어온다.
+4. **루트(효과 라이브러리를 Magisk 모듈로 설치):** 원래 JamesDSP의 방식이다. 루트가 있어야 하므로
+   기본 방식으로 삼지 않는다. 나중에 선택지로 더할 수는 있다.
+
+## 결과
+
+- **지연:** r_submix 파이프만 약 4096프레임(48 kHz에서 약 85 ms)이고, 출력 지연이 더해진다.
+  영상은 소리보다 그만큼 앞선다. 이 지연은 필터가 아니라 소리를 받고 내보내는 구조에서 생기므로,
+  기본 처리에 지연을 붙이지 않는다는 [지연 정책](../LatencyPolicy.ko.md)과 따로 다룬다. 실제
+  수치는 스파이크에서 잰다.
+- **16비트 입력:** AOSP의 r_submix는 16비트 PCM만 낸다. 처리 자체는 지금처럼 64비트로 한다.
+- **처리되지 않는 소리:** 출력 장치를 직접 고른 앱(`setPreferredDevice`, USB DAC 전용 플레이어
+  등), 먼저 등록된 다른 정책이 가져간 소리, 셸 UID로 도는 프로세스(Shizuku 자신과 adb로 띄운
+  프로세스), MMAP만 허용하는 앱.
+- **도우미가 죽으면:** AudioService가 BECOMING_NOISY를 보내 재생이 멈춘다. 정책도 함께 사라지므로
+  다시 재생하면 처리되지 않은 원래 소리가 난다.
+- **재부팅:** Shizuku를 다시 켜야 한다(무선 디버깅으로 자동 시작 가능). RootlessJamesDSP는 권한을
+  한 번 받으면 재부팅 뒤에도 돌지만 이 방식은 그렇지 않다.
+- **권한의 근거:** 셸의 `MODIFY_AUDIO_ROUTING`에는 CTS 시험용이라는 주석이 달려 있다. 구글이
+  빼면 이 방식은 막힌다.
+- **실제 기기 근거:** 아직 없다. 에뮬레이터 측정(McMelonTV/AndroidEffects)과 같은 설계를 쓴
+  Quve의 README(Galaxy S21 포함)가 전부다. 그래서 상태를 제안으로 두고 스파이크로 확인한다.
