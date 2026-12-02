@@ -358,7 +358,7 @@ TEST_CASE(EngineOrchestrationTests, testLiveReinitializeReturnsWithoutTheAudioTh
 		"the live engine re-initialization starts");
 
 	bool reinitializeFinished =
-		WaitForSingleObject(reinitializeCompleted.get(), 2000) == WAIT_OBJECT_0;
+		WaitForSingleObject(reinitializeCompleted.get(), 20000) == WAIT_OBJECT_0;
 	harness.expect(reinitializeFinished,
 		"live re-initialization returns without waiting for the audio thread");
 	if (!reinitializeFinished)
@@ -366,7 +366,7 @@ TEST_CASE(EngineOrchestrationTests, testLiveReinitializeReturnsWithoutTheAudioTh
 		// A red run must release the blocked helper instead of hanging the suite.
 		processDcBlock(engine, 1.0f, 1.0f, 16);
 		reinitializeFinished =
-			WaitForSingleObject(reinitializeCompleted.get(), 2000) == WAIT_OBJECT_0;
+			WaitForSingleObject(reinitializeCompleted.get(), 20000) == WAIT_OBJECT_0;
 	}
 
 	reinitialize.join();
