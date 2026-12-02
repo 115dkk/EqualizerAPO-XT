@@ -427,6 +427,7 @@
     <ClInclude Include="devices\ReceiverEndpoints.h"><Filter>devices</Filter></ClInclude>
     <ClInclude Include="devices\DevicePlan.h"><Filter>devices</Filter></ClInclude>
     <ClInclude Include="devices\DeviceTestPlan.h"><Filter>devices</Filter></ClInclude>
+    <ClInclude Include="devices\DeviceTestRun.h"><Filter>devices</Filter></ClInclude>
     <ClInclude Include="devices\DeviceTestWire.h"><Filter>devices</Filter></ClInclude>
     <ClInclude Include="filters\MultiConvolutionCommand.h"><Filter>filters</Filter></ClInclude>
     <ClInclude Include="filters\MultiConvolutionFilter.h"><Filter>filters</Filter></ClInclude>
@@ -753,6 +754,7 @@
     <ClCompile Include="devices\DeviceInstallReport.cpp" />
     <ClCompile Include="devices\DevicePlan.cpp" />
     <ClCompile Include="devices\DeviceTestPlan.cpp" />
+    <ClCompile Include="devices\DeviceTestRun.cpp" />
     <ClCompile Include="engine\ChannelRoutingPlan.cpp" />
     <ClCompile Include="engine\FilterConfiguration.cpp" />
     <ClCompile Include="engine\FilterEngine.cpp" />

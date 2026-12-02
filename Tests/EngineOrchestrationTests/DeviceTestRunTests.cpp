@@ -1,0 +1,241 @@
+/*
+	This file is part of EqualizerAPO-XT, a system-wide equalizer.
+	Copyright (C) 2026 115dkk
+	SPDX-License-Identifier: GPL-2.0-or-later
+*/
+
+#include <algorithm>
+#include <functional>
+#include <memory>
+#include <vector>
+
+#include "devices/DeviceTestRun.h"
+#include "devices/DeviceAPOInfoKeys.h"
+#include "devices/DeviceTestWire.h"
+#include "services/registry/RegistryPaths.h"
+#include "Tests/FakeRegistry.h"
+#include "../TestHarness.h"
+
+namespace
+{
+using namespace devicetest;
+using Kind = Event::Kind;
+
+struct FakeControl : Control
+{
+	bool stop = false;
+	bool interrupted() const override { return stop; }
+};
+
+struct FakeService : AudioService
+{
+	int calls = 0;
+	bool refuse = false;
+	std::function<void()> action;
+	void restart() override
+	{
+		++calls;
+		if (action) action();
+		if (refuse) throw WideError(L"restart refused");
+	}
+};
+
+struct FakeDevice : Device
+{
+	std::wstring id = L"{a}";
+	DeviceTestSelection selected;
+	int asks = 0;
+	bool refuse = false;
+	std::vector<DeviceTestMode> installs;
+	std::function<void()> asking;
+	std::function<void()> installing;
+	FakeDevice()
+	{
+		selected.installPreMix = true;
+		selected.autoAdjust = true;
+	}
+	std::wstring guid() const override { return id; }
+	std::wstring deviceName() const override { return L"device"; }
+	std::wstring connectionName() const override { return L"connection"; }
+	DeviceTestSelection selection() const override { return selected; }
+	void ask() override { ++asks; if (asking) asking(); }
+	void setMode(DeviceTestMode mode) override { selected.mode = mode; }
+	bool hasOriginal(DeviceTestStage) const override { return false; }
+	void reinstall(bool pre, bool post) override
+	{
+		selected.useOriginalApoPreMix = pre;
+		selected.useOriginalApoPostMix = post;
+		installs.push_back(selected.mode);
+		if (installing) installing();
+		if (refuse) throw WideError(L"reinstall refused");
+	}
+};
+
+struct ScriptedChannel : Channel
+{
+	std::vector<ChannelItem> items;
+	size_t next = 0;
+	ChannelItem waitUntil(std::chrono::steady_clock::time_point) override
+	{
+		return next < items.size() ? items[next++] : ChannelItem{};
+	}
+};
+
+struct FakeChannels : ChannelFactory
+{
+	std::vector<std::vector<ChannelItem>> rounds;
+	size_t opened = 0;
+	std::unique_ptr<Channel> open(const std::wstring&) override
+	{
+		auto channel = std::make_unique<ScriptedChannel>();
+		if (opened < rounds.size()) channel->items = rounds[opened];
+		++opened;
+		return channel;
+	}
+};
+
+struct Events : Listener
+{
+	std::vector<Event> values;
+	void onEvent(const Event& event) override { values.push_back(event); }
+	const Event* find(Kind kind) const
+	{
+		for (const Event& event : values)
+			if (event.kind == kind) return &event;
+		return nullptr;
+	}
+};
+
+ChannelItem answer(const std::wstring& guid)
+{
+	ChannelItem item;
+	item.kind = ChannelItem::Kind::Message;
+	item.guid = guid;
+	item.stage = DeviceTestStage::PreMix;
+	item.phase = DeviceTestPhase::Initialize;
+	return item;
+}
+
+struct Fixture
+{
+	test::FakeRegistry registry;
+	FakeService service;
+	FakeChannels channels;
+	FakeControl control;
+	Events events;
+	FakeDevice a;
+	FakeDevice b;
+	Fixture() { registry.seedKey(APP_REGPATH); b.id = L"{b}"; }
+	void run(std::vector<Device*> devices)
+	{
+		Run run(registry, service, channels, devices, control, events);
+		run.execute();
+	}
+};
+
+TEST_CASE(EngineOrchestrationTests, testEveryDeviceAnswersWithoutReinstallation)
+{
+	Fixture f;
+	f.registry.seedString(APP_REGPATH, deviceTestPipeValueName, L"stale");
+	f.service.action = [&] {
+		harness.expect(!f.registry.valueExists(APP_REGPATH, deviceTestPipeValueName), "stale registration is removed before the first restart");
+	};
+	f.a.asking = f.b.asking = [&] {
+		harness.expect(f.registry.readValue(APP_REGPATH, deviceTestPipeValueName) == devicetest::wire::kPipeName,
+			"the receiver is published before an endpoint is asked");
+		harness.expectEqual(f.channels.opened, size_t(1), "the channel opens before publication");
+	};
+	f.channels.rounds = {{answer(L"{A}"), answer(L"{b}")}};
+	f.run({&f.a, &f.b});
+	const Event* done = f.events.find(Kind::Done);
+	harness.expect(done && done->verdict == Verdict::Passed && done->count == 0, "every answer produces Passed with zero failures");
+	harness.expect(f.a.installs.empty() && f.b.installs.empty(), "working endpoints are not reinstalled");
+	harness.expect(!f.registry.valueExists(APP_REGPATH, deviceTestPipeValueName), "registration is removed at the end");
+}
+
+TEST_CASE(EngineOrchestrationTests, testSilentDeviceExhaustsTheLadderAndGivesUpBeforeItsRows)
+{
+	Fixture f;
+	f.run({&f.a});
+	harness.expect(f.a.installs == std::vector<DeviceTestMode>{DeviceTestMode::SfxEfx, DeviceTestMode::SfxMfx, DeviceTestMode::LfxGfx},
+		"a silent LFX device tries SFX/EFX, SFX/MFX, then restores LFX/GFX");
+	const Event* done = f.events.find(Kind::Done);
+	harness.expect(done && done->verdict == Verdict::Failed && done->count == 1, "the silent endpoint counts once");
+	const auto gaveUp = std::find_if(f.events.values.begin(), f.events.values.end(), [](const Event& e) { return e.kind == Kind::GaveUp; });
+	harness.expect(gaveUp != f.events.values.end() && std::next(gaveUp) != f.events.values.end()
+		&& std::next(gaveUp)->kind == Kind::Row && std::next(gaveUp)->status == DeviceTestItemStatus::Error,
+		"the give-up verdict precedes that attempt's row status");
+}
+
+TEST_CASE(EngineOrchestrationTests, testRefusedReinstallRemovesOnlyThatDevice)
+{
+	Fixture f;
+	f.a.refuse = true;
+	f.channels.rounds = {{}, {answer(L"{b}")}};
+	f.run({&f.a, &f.b});
+	harness.expectEqual(f.a.asks, 1, "a refused endpoint is not asked again");
+	harness.expectEqual(f.b.asks, 2, "another endpoint continues into the next round");
+	const Event* done = f.events.find(Kind::Done);
+	harness.expect(done && done->count == 1 && done->verdict == Verdict::Failed, "only the refused endpoint fails");
+	harness.expect(f.events.find(Kind::Refused) != nullptr, "the refusal is reported");
+}
+
+TEST_CASE(EngineOrchestrationTests, testFailedServiceRestartStopsWithoutAVerdict)
+{
+	Fixture f;
+	f.service.refuse = true;
+	f.run({&f.a});
+	const Event* stopped = f.events.find(Kind::Stopped);
+	harness.expect(stopped && stopped->reason == DeviceTestStop::AudioRestartFailed, "restart failure stops with AudioRestartFailed");
+	harness.expect(!f.events.find(Kind::Done) && f.a.asks == 0, "a failed restart produces no verdict and asks no device");
+}
+
+TEST_CASE(EngineOrchestrationTests, testRefusedPublicationStopsWithoutAVerdict)
+{
+	Fixture f;
+	f.registry.failValueWrite(APP_REGPATH, deviceTestPipeValueName);
+	f.run({&f.a});
+	const Event* stopped = f.events.find(Kind::Stopped);
+	harness.expect(stopped && stopped->reason == DeviceTestStop::SetupRefused, "publication failure stops with SetupRefused");
+	harness.expect(!f.events.find(Kind::Done) && f.a.asks == 0, "a refused publication produces no verdict and asks no device");
+}
+
+TEST_CASE(EngineOrchestrationTests, testInterruptionBetweenRoundsProducesNoVerdict)
+{
+	Fixture f;
+	f.service.action = [&] { if (f.service.calls == 2) f.control.stop = true; };
+	f.run({&f.a});
+	harness.expectEqual(f.a.asks, 1, "interruption between rounds prevents another probe");
+	harness.expect(!f.events.find(Kind::Done), "an interrupted run has no verdict");
+	harness.expect(!f.registry.valueExists(APP_REGPATH, deviceTestPipeValueName), "interruption removes publication");
+}
+
+TEST_CASE(EngineOrchestrationTests, testUnknownGuidDoesNotEndTheRound)
+{
+	Fixture f;
+	f.channels.rounds = {{answer(L"{other}"), answer(L"{a}")}};
+	f.run({&f.a});
+	const Event* done = f.events.find(Kind::Done);
+	harness.expect(f.events.find(Kind::UnknownGuid) && done && done->verdict == Verdict::Passed,
+		"an unknown endpoint is reported and the round still accepts the known endpoint");
+}
+
+TEST_CASE(EngineOrchestrationTests, testUnreadableItemStopsButMissingFieldsRemainMessages)
+{
+	Fixture f;
+	ChannelItem empty;
+	empty.kind = ChannelItem::Kind::Message;
+	ChannelItem missing = empty;
+	missing.guid = L"{a}";
+	ChannelItem bad;
+	bad.kind = ChannelItem::Kind::Unreadable;
+	bad.detail = L"parser detail";
+	f.channels.rounds = {{empty, missing, bad, answer(L"{a}")}};
+	f.run({&f.a});
+	const Event* stopped = f.events.find(Kind::Stopped);
+	harness.expect(f.events.find(Kind::UnknownGuid) != nullptr, "empty object remains an unknown-GUID message");
+	harness.expect(stopped && stopped->reason == DeviceTestStop::ChannelBroken && stopped->detail == L"parser detail",
+		"syntax failure preserves ChannelBroken and the adapter's detail");
+	harness.expect(!f.events.find(Kind::Done), "unreadable input produces no verdict");
+}
+}
