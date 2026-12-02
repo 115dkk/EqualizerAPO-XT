@@ -478,6 +478,22 @@ Describe "extracted build script decisions" {
         $variant = & $script -WorkspaceRoot $workspace -Platform x64 -SimdVariant sse2 -Regenerate -PlanOnly
         $variant.Mode | Should -Be "RecordVariant"
     }
+
+    It "runs the suite under a deadline, like the other four" {
+        # TECH_DEBT_AUDIT TD-29: without one, a hang here lasted until the
+        # job's own limit of six hours.
+        $workspace = Join-Path $TestDrive "art-deadline"
+        $script = Join-Path $PSScriptRoot "..\Invoke-AudioRegression.ps1"
+
+        $default = & $script -WorkspaceRoot $workspace -Platform x64 -SimdVariant avx2 -PlanOnly
+        $default.TimeoutSeconds | Should -Be 900
+        $default.WorkingDirectory | Should -Be (Join-Path $workspace "Tests\AudioRegressionTests")
+
+        $short = & $script -WorkspaceRoot $workspace -Platform x64 -SimdVariant avx2 -TimeoutMinutes 2 -PlanOnly
+        $short.TimeoutSeconds | Should -Be 120
+
+        (Get-Content -LiteralPath $script -Raw) | Should -Match 'Invoke-TestExecutable -Name "AudioRegressionTests"'
+    }
 }
 
 Describe "BuildModel.psm1" {

@@ -760,6 +760,9 @@ bool runCase(const TestCase& tc, const Options& opts, bool& outFailed)
 	std::wstring outPath = outVariantDir + L"\\" + toWide(tc.name) + L".raw";
 
 	printf("\n[%s] config=%S frames=%u channels=%u block=%u\n", tc.name, configPath.c_str(), tc.frames, tc.channels, tc.blockFrames);
+	// The runner's deadline message quotes the last line it received, so the
+	// case that hangs has to be on it (TECH_DEBT_AUDIT TD-29).
+	fflush(stdout);
 
 	// A short final block would be muted by the convolution filters rather than
 	// processed, which would quietly weaken the case instead of failing it.
