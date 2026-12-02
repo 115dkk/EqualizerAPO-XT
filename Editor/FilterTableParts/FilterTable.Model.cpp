@@ -541,11 +541,12 @@ bool FilterTable::chooseFilterTemplate(FilterTemplate* selectedTemplate, const Q
 	if (PhoneLayout::active() && window() != nullptr)
 	{
 		// On a phone the same view sits in a sheet at the window's full width.
-		QPointer<BottomSheet> sheet = new BottomSheet(window());
-		sheet->setObjectName(QStringLiteral("FilterPickerSheet"));
-		FilterPickerView* sheetView = SkinManager::instance()->createFilterPicker(sheet->panel());
+		auto* created = new BottomSheet(window());
+		const QPointer<BottomSheet> sheet(created);
+		created->setObjectName(QStringLiteral("FilterPickerSheet"));
+		FilterPickerView* sheetView = SkinManager::instance()->createFilterPicker(created->panel());
 		sheetView->setEntries(filterPickerEntries());
-		sheet->setContentWidget(sheetView);
+		created->setContentWidget(sheetView);
 		int sheetChoice = -1;
 		QEventLoop sheetLoop;
 		connect(sheetView, &FilterPickerView::entryChosen, &sheetLoop, [&](int index) {
@@ -553,8 +554,8 @@ bool FilterTable::chooseFilterTemplate(FilterTemplate* selectedTemplate, const Q
 			sheetLoop.quit();
 		});
 		connect(sheetView, &FilterPickerView::dismissed, &sheetLoop, &QEventLoop::quit);
-		connect(sheet, &BottomSheet::dismissed, &sheetLoop, &QEventLoop::quit);
-		sheet->open();
+		connect(created, &BottomSheet::dismissed, &sheetLoop, &QEventLoop::quit);
+		created->open();
 		sheetView->setFocus();
 		sheetLoop.exec();
 		if (sheet != nullptr)
@@ -720,7 +721,7 @@ FilterTable::RenderMode FilterTable::effectiveRenderMode() const
 		return LegacyEditor;
 	// A phone narrower than RowsMinimumWidth lays every line out as a card,
 	// whatever the stored choice says; the choice itself is left alone.
-	const bool rowsWanted = renderMode == ModernRows && !PhoneLayout::narrow(this);
+	const bool rowsWanted = renderMode == ModernRows && !(PhoneLayout::active() && PhoneLayout::narrow(this));
 	return rowsWanted && SkinManager::instance()->supportsRowMode() ? ModernRows : ModernCards;
 }
 

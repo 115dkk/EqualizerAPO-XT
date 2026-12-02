@@ -324,7 +324,7 @@ BottomSheet* openSheet(const MainWindow& window)
 	return nullptr;
 }
 
-void closeSheets(MainWindow& window)
+void closeSheets(const MainWindow& window)
 {
 	while (BottomSheet* sheet = openSheet(window))
 		sheet->dismiss();
@@ -391,7 +391,7 @@ int reportBodyFit(const QString& skin, const QString& mode, FilterTable& table)
 	return findings;
 }
 
-bool renderCardsPicture(MainWindow& window, FilterTable& table, QScrollArea& area, const QDir& output,
+bool renderCardsPicture(const MainWindow& window, FilterTable& table, QScrollArea& area, const QDir& output,
 	const QString& file, const QString& skin, const QString& mode, Manifest& manifest)
 {
 	area.setWidgetResizable(false);
@@ -459,15 +459,6 @@ bool renderPhoneShot(const Options& options, const QSize& size, const QString& c
 		window.probe().setPhoneGraphExpanded(true);
 		settleEvents();
 		ok = shoot(QStringLiteral("graph")) && ok;
-		if (qEnvironmentVariableIsSet("EAPO_PHONE_DEBUG_WIDTH"))
-		{
-			for (QWidget* child : window.findChildren<QWidget*>())
-			{
-				if (child->isVisible() && child->minimumSizeHint().width() > 200)
-					std::printf("DEBUG_WIDE %s#%s min=%d\n", child->metaObject()->className(),
-						qPrintable(child->objectName()), child->minimumSizeHint().width());
-			}
-		}
 
 		// A tap on the Channel field of the open graph panel.
 		QComboBox* channel = nullptr;

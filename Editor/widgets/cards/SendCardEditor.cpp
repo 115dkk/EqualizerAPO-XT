@@ -348,7 +348,9 @@ void SendCardEditor::rebuildRoutingView()
 void SendCardEditor::updateWarning()
 {
 	const QString text = model.warning();
-	warning->setText(text);
+	// An endpoint id has no spaces; on a phone it may break after each
+	// hyphen instead of running past the card's edge.
+	warning->setText(PhoneReflow::cards() ? QString(text).replace(QLatin1Char('-'), QStringLiteral("-\u200B")) : text);
 	warning->setVisible(!text.isEmpty());
 }
 

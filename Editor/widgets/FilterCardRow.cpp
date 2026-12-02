@@ -7,7 +7,9 @@
 #include "FilterCardRow.h"
 
 #include <QAbstractButton>
+#include <QAbstractSpinBox>
 #include <QComboBox>
+#include <QLineEdit>
 #include <QApplication>
 #include <QEvent>
 #include <QIcon>
@@ -105,6 +107,24 @@ FilterCardRow::FilterCardRow(FilterTable* table, int number, FilterTable::Item* 
 	{
 		for (QComboBox* combo : bodyStack->findChildren<QComboBox*>())
 			BottomSheet::routeComboBox(combo);
+		// A value the user types into is at least 44 px tall. A widget's own
+		// sheet outranks the skin's, which pins some fields to its row height.
+		const QString field = QStringLiteral(" { min-height: %1px; max-height: 1000px; }").arg(PhoneLayout::FieldHeight);
+		for (QWidget* widget : bodyStack->findChildren<QWidget*>())
+		{
+			const char* type = qobject_cast<QComboBox*>(widget) != nullptr ? "QComboBox"
+				: qobject_cast<QAbstractSpinBox*>(widget) != nullptr ? "QAbstractSpinBox"
+				: qobject_cast<QLineEdit*>(widget) != nullptr && qobject_cast<QAbstractSpinBox*>(widget->parentWidget()) == nullptr
+					&& qobject_cast<QComboBox*>(widget->parentWidget()) == nullptr ? "QLineEdit" : nullptr;
+			if (type == nullptr || widget == lineEdit)
+				continue;
+			// A sheet of bare declarations cannot take a rule after it; it
+			// becomes the rule it always meant (the widget and its children).
+			QString sheet = widget->styleSheet();
+			if (!sheet.isEmpty() && !sheet.contains(QLatin1Char('{')))
+				sheet = QStringLiteral("* { %1 } ").arg(sheet);
+			widget->setStyleSheet(sheet + QLatin1String(type) + field);
+		}
 	}
 
 	// Mouse events from the header's blank/label surface naturally bubble to
@@ -397,8 +417,13 @@ void FilterCardRow::buildHeaderIdentity(QHBoxLayout* headerLayout)
 		// elided stub, and the summary after it gives way first.
 		titleLabel->setMinimumWidth(48);
 		typeBadge->setSizePolicy(QSizePolicy::Fixed, typeBadge->sizePolicy().verticalPolicy());
+		// The title takes two thirds of the room after the controls and the
+		// summary, whose hint is ignored, the rest. A size hint cannot be the
+		// measure here: the skins' uppercase and letter spacing make a title
+		// wider than the hint QLabel reports.
+		titleLabel->setSizePolicy(QSizePolicy::Preferred, titleLabel->sizePolicy().verticalPolicy());
 		summaryLabel->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
-		headerLayout->setStretch(headerLayout->indexOf(titleLabel), 1);
+		headerLayout->setStretch(headerLayout->indexOf(titleLabel), 2);
 		headerLayout->setStretch(headerLayout->indexOf(summaryLabel), 1);
 		overflowButton = new QToolButton(headerWidget);
 		overflowButton->setObjectName(QStringLiteral("FilterCardIconButton"));
@@ -1492,6 +1517,14 @@ void FilterCardRow::syncSummaryVisibility()
 		// gates) closes its editor, and the summary then stands in for it
 		// as on a body-less line.
 		summaryLabel->setVisible((!hasEditor || !expanded) && !rawEditing());
+		return;
+	}
+	if (phoneHeader)
+	{
+		// A phone header shows the summary only for a closed card, where it is
+		// the card's one readout; an open card shows the same values in its
+		// body, and the title takes the room.
+		summaryLabel->setVisible(!expanded && !summaryLabel->fullText().isEmpty());
 		return;
 	}
 	summaryLabel->setVisible(!(expanded && descriptor.kind == FilterCardKind::Comment));

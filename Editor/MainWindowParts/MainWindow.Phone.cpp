@@ -46,7 +46,7 @@ QString plainText(const QString& text)
 }
 
 // Takes a nested layout out of a grid without deleting it.
-void takeNestedLayout(QGridLayout* grid, QLayout* nested)
+void takeNestedLayout(QGridLayout* grid, const QLayout* nested)
 {
 	for (int index = 0; index < grid->count(); ++index)
 	{

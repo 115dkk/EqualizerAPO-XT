@@ -207,12 +207,9 @@ QSize ProcessingToggle::sizeHint() const
 	QFont bold = font();
 	bold.setWeight(QFont::DemiBold);
 	const QFontMetrics metrics(bold);
-	// As wide as the longest of the three words, so the bar does not shift
-	// when the state changes.
-	int widest = 0;
-	for (const QString& word : { tr("Off"), tr("Starting…"), tr("On") })
-		widest = qMax(widest, metrics.horizontalAdvance(word));
-	return QSize(qMax(PhoneLayout::TouchTarget, widest + 36), PhoneLayout::TouchTarget);
+	// As wide as its word: the document name beside it keeps the rest.
+	return QSize(qMax(PhoneLayout::TouchTarget + 16, metrics.horizontalAdvance(text()) + 32),
+		PhoneLayout::TouchTarget);
 }
 
 void ProcessingToggle::paintEvent(QPaintEvent*)
@@ -317,7 +314,9 @@ ProcessingBanner::ProcessingBanner(ProcessingControl* control, QWidget* parent)
 {
 	setObjectName(QStringLiteral("PhoneProcessingBanner"));
 	setStyleSheet(QStringLiteral("#PhoneProcessingBanner { background: transparent; }"));
-	setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+	QSizePolicy policy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+	policy.setHeightForWidth(true);
+	setSizePolicy(policy);
 	button = new BannerButton(this);
 	button->setObjectName(QStringLiteral("PhoneProcessingBannerButton"));
 	connect(button, &QAbstractButton::clicked, this, &ProcessingBanner::act);
@@ -329,7 +328,23 @@ ProcessingBanner::ProcessingBanner(ProcessingControl* control, QWidget* parent)
 
 QSize ProcessingBanner::sizeHint() const
 {
-	return QSize(0, PhoneLayout::TouchTarget + 8);
+	return QSize(0, heightForWidth(width() > 0 ? width() : 412));
+}
+
+bool ProcessingBanner::hasHeightForWidth() const
+{
+	return true;
+}
+
+int ProcessingBanner::heightForWidth(int width) const
+{
+	// The fixed sentences wrap rather than lose words; a failure's first
+	// line is elided (it can be any length).
+	const int textWidth = qMax(1, width - 16 - button->sizeHint().width() - 20);
+	const bool failed = control != nullptr && control->state() == ProcessingControl::State::Failed;
+	const int textHeight = failed ? fontMetrics().height()
+		: fontMetrics().boundingRect(QRect(0, 0, textWidth, 10000), Qt::TextWordWrap, sentence).height();
+	return qMax(PhoneLayout::TouchTarget + 8, textHeight + 20);
 }
 
 void ProcessingBanner::sync()
@@ -361,7 +376,8 @@ void ProcessingBanner::sync()
 	button->setText(action);
 	button->resize(button->sizeHint());
 	setVisible(!action.isEmpty());
-	resizeEvent(nullptr);
+	updateGeometry();
+	placeButton();
 	update();
 }
 
@@ -388,9 +404,14 @@ void ProcessingBanner::act()
 	}
 }
 
-void ProcessingBanner::resizeEvent(QResizeEvent*)
+void ProcessingBanner::placeButton()
 {
 	button->move(width() - button->width() - 8, (height() - button->height()) / 2);
+}
+
+void ProcessingBanner::resizeEvent(QResizeEvent*)
+{
+	placeButton();
 }
 
 void ProcessingBanner::paintEvent(QPaintEvent*)
@@ -407,6 +428,9 @@ void ProcessingBanner::paintEvent(QPaintEvent*)
 	painter.setPen(QColor(tokens.text));
 	painter.setFont(font());
 	const QRect textRect(16, 0, qMax(0, button->x() - 16 - 12), height());
-	painter.drawText(textRect, Qt::AlignLeft | Qt::AlignVCenter,
-		fontMetrics().elidedText(sentence, Qt::ElideRight, textRect.width()));
+	if (failed)
+		painter.drawText(textRect, Qt::AlignLeft | Qt::AlignVCenter,
+			fontMetrics().elidedText(sentence, Qt::ElideRight, textRect.width()));
+	else
+		painter.drawText(textRect, Qt::AlignLeft | Qt::AlignVCenter | Qt::TextWordWrap, sentence);
 }

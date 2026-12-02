@@ -30,8 +30,8 @@ constexpr int GraphBarHeight = 48;
 // Below this width the list never uses the one-line rows.
 constexpr int RowsMinimumWidth = 600;
 
-// True when phone mode is on and widget's window is narrower than
-// RowsMinimumWidth (the window's own width once it has one, else the
-// primary screen's).
+// True when widget's window is narrower than RowsMinimumWidth (the window's
+// own width once it has one, else the primary screen's). Callers ask
+// active() first.
 bool narrow(const QWidget* widget);
 }

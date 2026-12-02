@@ -98,6 +98,8 @@ class ProcessingBanner : public QWidget
 public:
 	explicit ProcessingBanner(ProcessingControl* control, QWidget* parent = nullptr);
 	QSize sizeHint() const override;
+	bool hasHeightForWidth() const override;
+	int heightForWidth(int width) const override;
 
 signals:
 	// The two states whose cure lives outside the Editor (installing or
@@ -112,6 +114,7 @@ protected:
 private:
 	void sync();
 	void act();
+	void placeButton();
 
 	QPointer<ProcessingControl> control;
 	QString sentence;

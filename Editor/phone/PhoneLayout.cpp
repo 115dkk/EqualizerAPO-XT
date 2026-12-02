@@ -19,10 +19,11 @@ namespace PhoneLayout
 bool active()
 {
 #ifdef Q_OS_ANDROID
-	return true;
+	constexpr bool android = true;
 #else
-	return previewActive;
+	constexpr bool android = false;
 #endif
+	return android || previewActive;
 }
 
 void setPreviewActive(bool active)
@@ -32,8 +33,6 @@ void setPreviewActive(bool active)
 
 bool narrow(const QWidget* widget)
 {
-	if (!active())
-		return false;
 	const QWidget* window = widget != nullptr ? widget->window() : nullptr;
 	int width = window != nullptr ? window->width() : 0;
 	if (width <= 0)
