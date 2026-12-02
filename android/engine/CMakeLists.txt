@@ -132,7 +132,33 @@ set(EAPO_ENGINE_SOURCES
     ${EAPO_ROOT}/SubwooferRoutingCore/src/Text.cpp
 )
 
+set(EAPO_ANDROID_VST_ISOLATED_DEFAULT OFF)
+if(EXISTS "${EAPO_DEPS}/include/vst_audio.h" AND EXISTS "${EAPO_DEPS}/lib/libvst_audio_ffi.so")
+    set(EAPO_ANDROID_VST_ISOLATED_DEFAULT ON)
+endif()
+option(EAPO_ANDROID_VST_ISOLATED "Enable the isolated vst-audio C ABI host" ${EAPO_ANDROID_VST_ISOLATED_DEFAULT})
+if(EAPO_ANDROID_VST_ISOLATED)
+    if(NOT EXISTS "${EAPO_DEPS}/include/vst_audio.h" OR NOT EXISTS "${EAPO_DEPS}/lib/libvst_audio_ffi.so")
+        message(FATAL_ERROR "Run android/scripts/build-vst-audio.sh before enabling the isolated VST host")
+    endif()
+    add_library(vst_audio_ffi SHARED IMPORTED)
+    # Rust's cdylib has no SONAME. Link by name so the APK does not retain a
+    # dependency on this build machine's absolute dependency-prefix path.
+    set_target_properties(vst_audio_ffi PROPERTIES
+        IMPORTED_LOCATION "${EAPO_DEPS}/lib/libvst_audio_ffi.so"
+        IMPORTED_NO_SONAME TRUE)
+    list(APPEND EAPO_ENGINE_SOURCES
+        ${EAPO_ROOT}/vst/isolated/IsolatedVstRuntime.cpp
+        ${EAPO_ROOT}/vst/isolated/IsolatedVstHost.cpp
+        ${EAPO_ROOT}/vst/isolated/QuantumAdapter.cpp
+        ${EAPO_ROOT}/filters/IsolatedVstFilter.cpp)
+endif()
+
 add_library(eapoxt_engine SHARED ${EAPO_ENGINE_SOURCES})
+if(EAPO_ANDROID_VST_ISOLATED)
+    target_compile_definitions(eapoxt_engine PRIVATE EAPO_VST_ISOLATED)
+    target_link_libraries(eapoxt_engine PRIVATE vst_audio_ffi)
+endif()
 target_compile_definitions(eapoxt_engine PRIVATE MUP_USE_WIDE_STRING)
 target_compile_options(eapoxt_engine PRIVATE -Wall -Wextra -ffp-contract=fast)
 target_include_directories(eapoxt_engine PUBLIC
@@ -223,3 +249,18 @@ eapo_android_test(EngineOrchestrationTests ${ENGINE_ORCHESTRATION_TEST_SOURCES})
 
 eapo_android_test(AudioRegressionTests
     ${EAPO_ROOT}/Tests/AudioRegressionTests/AudioRegressionTests.cpp)
+
+eapo_android_test(QuantumAdapterTests
+    ${CMAKE_CURRENT_LIST_DIR}/AndroidAllocationGate.cpp
+    ${EAPO_ROOT}/vst/isolated/QuantumAdapter.cpp
+    ${EAPO_ROOT}/Tests/IsolatedVstTests/QuantumAdapterTests.cpp)
+target_compile_definitions(QuantumAdapterTests PRIVATE EAPO_QUANTUM_ADAPTER_TEST_MAIN)
+
+if(EAPO_ANDROID_VST_ISOLATED)
+    eapo_android_test(IsolatedVstTests
+        ${CMAKE_CURRENT_LIST_DIR}/AndroidAllocationGate.cpp
+        ${EAPO_ROOT}/Tests/IsolatedVstTests/QuantumAdapterTests.cpp
+        ${EAPO_ROOT}/Tests/IsolatedVstTests/IsolatedVstTests.cpp)
+    target_compile_definitions(IsolatedVstTests PRIVATE EAPO_VST_TEST_PREFIX="${EAPO_DEPS}")
+    target_link_libraries(IsolatedVstTests PRIVATE vst_audio_ffi)
+endif()
