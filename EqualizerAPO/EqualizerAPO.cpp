@@ -1,4 +1,4 @@
-﻿/*
+/*
 	This file is part of EqualizerAPO, a system-wide equalizer.
 	Copyright (C) 2012  Jonas Thedering
 
@@ -191,9 +191,17 @@ HRESULT EqualizerAPO::Initialize(UINT32 cbDataSize, BYTE* pbyData)
 		if (systemRegistry().valueExists(APP_REGPATH, deviceTestPipeValueName))
 		{
 			const wstring rawPipeName = systemRegistry().readValue(APP_REGPATH, deviceTestPipeValueName);
-			deviceTestPipeName = sanitizeDeviceTestPipeName(rawPipeName);
-			if (deviceTestPipeName.empty() && !rawPipeName.empty())
-				LogF(L"Ignoring device test pipe name with characters outside the pipe namespace");
+			std::optional<std::uint64_t> stamp;
+			if (systemRegistry().valueExists(APP_REGPATH, deviceTestPipeStampValueName))
+				stamp = systemRegistry().readQWORDValue(APP_REGPATH, deviceTestPipeStampValueName);
+			FILETIME now;
+			GetSystemTimeAsFileTime(&now);
+			if (!devicetest::wire::registrationIsStale(stamp, (std::uint64_t(now.dwHighDateTime) << 32) | now.dwLowDateTime))
+			{
+				deviceTestPipeName = sanitizeDeviceTestPipeName(rawPipeName);
+				if (deviceTestPipeName.empty() && !rawPipeName.empty())
+					LogF(L"Ignoring device test pipe name with characters outside the pipe namespace");
+			}
 		}
 	}
 	catch (const RegistryError& e)

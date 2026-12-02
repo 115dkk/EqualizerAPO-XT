@@ -81,8 +81,10 @@ void Run::execute()
 		// A crashed test can leave its old pipe name behind. Clear it before
 		// restarting AudioSrv, so newly loaded APOs cannot contact that server
 		// before this run publishes its receiver (audit #467 TD-55).
-		if (registry.keyExists(APP_REGPATH) && registry.valueExists(APP_REGPATH, deviceTestPipeValueName))
-			registry.deleteValue(APP_REGPATH, deviceTestPipeValueName);
+		if (registry.keyExists(APP_REGPATH))
+			for (const auto* name : {deviceTestPipeValueName, deviceTestPipeStampValueName})
+				if (registry.valueExists(APP_REGPATH, name))
+					registry.deleteValue(APP_REGPATH, name);
 	}
 	catch (const RegistryError& e)
 	{
@@ -107,8 +109,25 @@ void Run::execute()
 			stop(DeviceTestStop::ChannelBroken, Event::FailureSite::Channel, e.getMessage());
 			return;
 		}
+		SCOPE_EXIT{
+			for (const auto* name : {deviceTestPipeValueName, deviceTestPipeStampValueName})
+			{
+				try
+				{
+					if (registry.valueExists(APP_REGPATH, name))
+						registry.deleteValue(APP_REGPATH, name);
+				}
+				catch (const RegistryError& e)
+				{
+					Event event{Event::Kind::CleanupFailed};
+					event.detail = e.getMessage();
+					listener.onEvent(event);
+				}
+			}
+		};
 		try
 		{
+			registry.writeQWORDValue(APP_REGPATH, deviceTestPipeStampValueName, control.utcFileTime());
 			registry.writeValue(APP_REGPATH, deviceTestPipeValueName, wire::kPipeName);
 		}
 		catch (const RegistryError& e)
@@ -116,18 +135,7 @@ void Run::execute()
 			stop(DeviceTestStop::SetupRefused, Event::FailureSite::Publication, e.getMessage());
 			return;
 		}
-		SCOPE_EXIT{
-			try
-			{
-				registry.deleteValue(APP_REGPATH, deviceTestPipeValueName);
-			}
-			catch (const RegistryError& e)
-			{
-				Event event{Event::Kind::CleanupFailed};
-				event.detail = e.getMessage();
-				listener.onEvent(event);
-			}
-		};
+
 		for (State& state : states)
 		{
 			if (!state.remaining)

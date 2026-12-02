@@ -69,3 +69,5 @@ inline constexpr wchar_t protectedDGValueName[] = L"DisableProtectedAudioDG";
 // Audit #250 F020: the DeviceSelector <-> APO DLL test protocol. A divergent
 // value name means the device test silently never answers.
 inline constexpr wchar_t deviceTestPipeValueName[] = L"DeviceTestPipeName";
+
+inline constexpr wchar_t deviceTestPipeStampValueName[] = L"DeviceTestPipePublishedAt";

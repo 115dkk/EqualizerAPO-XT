@@ -1,4 +1,4 @@
-﻿/*
+/*
     This file is part of EqualizerAPO, a system-wide equalizer.
     Copyright (C) 2012  Jonas Thedering
 
@@ -117,6 +117,39 @@ unsigned long WindowsRegistry::readDWORDValue(const wstring& key, const wstring&
 	return result;
 }
 
+std::uint64_t WindowsRegistry::readQWORDValue(const wstring& key, const wstring& valuename) const
+{
+	std::uint64_t result = 0;
+
+	winutil::UniqueRegistryKey keyHandle(openKey(key, KEY_QUERY_VALUE | KEY_WOW64_64KEY));
+
+	LSTATUS status;
+	DWORD type;
+	DWORD bufSize;
+	status = RegQueryValueExW(keyHandle.get(), valuename.c_str(), nullptr, &type, nullptr, &bufSize);
+	if (status != ERROR_SUCCESS)
+	{
+		throw RegistryError(L"Error while reading registry value " + key + L"\\" + valuename + L": " + win32::errorMessage(status));
+	}
+
+	if (type != REG_QWORD || bufSize != sizeof(result))
+	{
+		throw RegistryError(L"Registry value " + key + L"\\" + valuename + L" has wrong type");
+	}
+
+	status = RegQueryValueExW(keyHandle.get(), valuename.c_str(), nullptr, &type, reinterpret_cast<LPBYTE>(&result), &bufSize);
+
+	if (status != ERROR_SUCCESS)
+	{
+		throw RegistryError(L"Error while reading registry value " + key + L"\\" + valuename + L": " + win32::errorMessage(status));
+	}
+
+	if (type != REG_QWORD || bufSize != sizeof(result))
+		throw RegistryError(L"Registry value " + key + L"\\" + valuename + L" has wrong type");
+
+	return result;
+}
+
 vector<wstring> WindowsRegistry::readMultiValue(const wstring& key, const wstring& valuename) const
 {
 	vector<wstring> result;
@@ -210,6 +243,16 @@ void WindowsRegistry::writeDWORDValue(const wstring& key, const wstring& valuena
 	winutil::UniqueRegistryKey keyHandle(openKey(key, KEY_SET_VALUE | KEY_WOW64_64KEY));
 
 	LSTATUS status = RegSetValueExW(keyHandle.get(), valuename.c_str(), 0, REG_DWORD, reinterpret_cast<const BYTE*>(&value), sizeof(unsigned long));
+
+	if (status != ERROR_SUCCESS)
+		throw RegistryError(L"Error while writing to registry value " + key + L"\\" + valuename + L": " + win32::errorMessage(status));
+}
+
+void WindowsRegistry::writeQWORDValue(const wstring& key, const wstring& valuename, std::uint64_t value)
+{
+	winutil::UniqueRegistryKey keyHandle(openKey(key, KEY_SET_VALUE | KEY_WOW64_64KEY));
+
+	LSTATUS status = RegSetValueExW(keyHandle.get(), valuename.c_str(), 0, REG_QWORD, reinterpret_cast<const BYTE*>(&value), sizeof(std::uint64_t));
 
 	if (status != ERROR_SUCCESS)
 		throw RegistryError(L"Error while writing to registry value " + key + L"\\" + valuename + L": " + win32::errorMessage(status));

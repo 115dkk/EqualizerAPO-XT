@@ -95,6 +95,7 @@ private:
 	void showStatus(const QString& deviceGuid, DeviceTestStage stage, DeviceTestItemStatus status);
 
 	bool interrupted() const override { return isInterruptionRequested(); }
+	std::uint64_t utcFileTime() const override;
 	void onEvent(const devicetest::Event& event) override;
 	devicetest::RunActivity activity;
 	QVector<std::shared_ptr<DeviceAPOInfo>> devices;

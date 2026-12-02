@@ -78,6 +78,7 @@ struct Control
 {
 	virtual ~Control() = default;
 	virtual bool interrupted() const = 0;
+	virtual std::uint64_t utcFileTime() const = 0;
 };
 
 struct Event

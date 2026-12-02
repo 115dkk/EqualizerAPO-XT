@@ -26,6 +26,13 @@ using Kind = Event::Kind;
 struct FakeControl : Control
 {
 	bool stop = false;
+	mutable std::uint64_t now = 20000000000ULL;
+	std::uint64_t utcFileTime() const override
+	{
+		const auto value = now;
+		now += 10000000ULL;
+		return value;
+	}
 	bool interrupted() const override { return stop; }
 };
 
@@ -310,6 +317,74 @@ TEST_CASE(EngineOrchestrationTests, testClosingDuringRestartWaitsForItAndPrevent
 	worker.join();
 	harness.expect(!run.protectedSectionActive() && f.a.asks == 0 && f.a.installs.empty(), "the completed restart is followed by cancellation, not another section");
 	harness.expect(!f.events.find(Kind::Done), "closing during restart produces no verdict");
+}
+
+TEST_CASE(EngineOrchestrationTests, testPipeRegistrationAgePreservesOldWritersAndRejectsExpiredStamps)
+{
+	struct Case { std::optional<std::uint64_t> stamp; std::uint64_t now; bool stale; };
+	const Case cases[] = {
+		{std::nullopt, 20000000000ULL, false},
+		{20000000000ULL, 20000000000ULL, false},
+		{14000000000ULL, 20000000000ULL, false},
+		{13990000000ULL, 20000000000ULL, true},
+		{26000000000ULL, 20000000000ULL, false},
+		{26010000000ULL, 20000000000ULL, true},
+		{0, 20000000000ULL, true},
+		{18446744073709551615ULL, 0, true},
+	};
+	for (const auto& c : cases)
+		harness.expect(wire::registrationIsStale(c.stamp, c.now) == c.stale, "stamp age follows the literal ten-minute boundaries without overflow");
+}
+
+TEST_CASE(EngineOrchestrationTests, testPublicationRefreshesBothValuesAndRemovesBothOnExit)
+{
+	Fixture f;
+	f.registry.seedString(APP_REGPATH, deviceTestPipeValueName, L"stale");
+	f.registry.seedQword(APP_REGPATH, deviceTestPipeStampValueName, 1);
+	f.service.action = [&] {
+		if (f.service.calls == 1)
+			harness.expect(!f.registry.valueExists(APP_REGPATH, deviceTestPipeValueName)
+				&& !f.registry.valueExists(APP_REGPATH, deviceTestPipeStampValueName), "startup removes the old name and stamp before restarting");
+	};
+	std::vector<std::uint64_t> stamps;
+	f.a.asking = [&] {
+		harness.expect(f.registry.valueExists(APP_REGPATH, deviceTestPipeStampValueName), "each probe sees the stamp beside the pipe name");
+		stamps.push_back(f.registry.readQWORDValue(APP_REGPATH, deviceTestPipeStampValueName));
+	};
+	f.channels.rounds = {{}, {answer(L"{a}")}};
+	f.run({&f.a});
+	harness.expect(stamps == std::vector<std::uint64_t>{20000000000ULL, 20010000000ULL}, "publication refreshes the UTC FILETIME for every round");
+	harness.expect(!f.registry.valueExists(APP_REGPATH, deviceTestPipeValueName)
+		&& !f.registry.valueExists(APP_REGPATH, deviceTestPipeStampValueName), "completion removes both registration values");
+}
+
+TEST_CASE(EngineOrchestrationTests, testStartupRemovesAnOrphanStampWithoutAPipeName)
+{
+	Fixture f;
+	f.registry.seedQword(APP_REGPATH, deviceTestPipeStampValueName, 1);
+	f.service.refuse = true;
+	f.run({&f.a});
+	harness.expect(!f.registry.valueExists(APP_REGPATH, deviceTestPipeStampValueName), "startup removes the orphan stamp even when restart fails");
+}
+
+TEST_CASE(EngineOrchestrationTests, testRefusedPipeNameDoesNotLeaveItsNewStampBehind)
+{
+	Fixture f;
+	f.registry.failValueWrite(APP_REGPATH, deviceTestPipeValueName);
+	f.run({&f.a});
+	harness.expect(!f.registry.valueExists(APP_REGPATH, deviceTestPipeStampValueName), "failure publishing the name removes the stamp already written");
+	harness.expect(!f.registry.valueExists(APP_REGPATH, deviceTestPipeValueName), "failed publication leaves no pipe name");
+}
+
+TEST_CASE(EngineOrchestrationTests, testRefusedStampDoesNotPublishAnUnstampedPipeName)
+{
+	Fixture f;
+	f.registry.failValueWrite(APP_REGPATH, deviceTestPipeStampValueName);
+	f.run({&f.a});
+	harness.expect(!f.registry.valueExists(APP_REGPATH, deviceTestPipeValueName), "stamp failure never publishes the pipe name");
+	harness.expect(f.a.asks == 0 && !f.events.find(Kind::Done), "stamp failure asks no endpoint and produces no verdict");
+	const Event* stopped = f.events.find(Kind::Stopped);
+	harness.expect(stopped && stopped->reason == DeviceTestStop::SetupRefused, "stamp failure reports SetupRefused");
 }
 
 }

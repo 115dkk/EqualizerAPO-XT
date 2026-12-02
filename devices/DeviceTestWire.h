@@ -23,10 +23,21 @@
 
 #pragma once
 
+#include <cstdint>
+#include <optional>
 #include <string>
 
 namespace devicetest::wire
 {
+inline bool registrationIsStale(std::optional<std::uint64_t> stamp, std::uint64_t now) noexcept
+{
+	// audit #566 TD-55: absence belongs to older writers, not an expired run.
+	if (!stamp)
+		return false;
+	constexpr std::uint64_t tenMinutes = 600ULL * 10000000ULL;
+	return *stamp > now ? *stamp - now > tenMinutes : now - *stamp > tenMinutes;
+}
+
 // The pipe name the Device Selector publishes for the test. It has to pass
 // sanitizeDeviceTestPipeName (DeviceAPOInfoKeys.h), which the APO applies.
 inline constexpr wchar_t kPipeName[] = L"EqualizerAPODeviceTest";

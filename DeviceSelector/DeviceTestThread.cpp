@@ -125,6 +125,13 @@ void DeviceTestThread::showStatus(const QString& deviceGuid, DeviceTestStage sta
 	emit setItemStatus(deviceGuid, stage == DeviceTestStage::PostMix, itemStatusType(status));
 }
 
+std::uint64_t DeviceTestThread::utcFileTime() const
+{
+	FILETIME now;
+	GetSystemTimeAsFileTime(&now);
+	return (std::uint64_t(now.dwHighDateTime) << 32) | now.dwLowDateTime;
+}
+
 void DeviceTestThread::run()
 {
 	SCOPE_EXIT{emit finished(); };
