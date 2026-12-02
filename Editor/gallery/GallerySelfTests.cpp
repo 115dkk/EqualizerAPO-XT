@@ -52,6 +52,7 @@
 #include "Editor/FilterTable.h"
 #include "Editor/SkinManager.h"
 #include "Editor/guis/VSTPluginFilterGUI.h"
+#include "Editor/guis/VSTPluginFilterGUIDialog.h"
 #include "Editor/skins/HeritageSkin.h"
 #include "Editor/skins/ISkin.h"
 #include "Editor/skins/Skins.h"
@@ -863,6 +864,52 @@ int SkinGallery::runVstRoundTripSelfTest()
 				c.name, chunk0.size(), map0.size());
 		}
 	}
+
+#ifndef __SANITIZE_ADDRESS__
+	const QString nameFaultFixture = qEnvironmentVariable("EAPO_GALLERY_VST2_PLUGIN");
+	if (!nameFaultFixture.isEmpty())
+	{
+		const QByteArray previousMode = qgetenv("EAPO_TEST_VST_METADATA");
+		qputenv("EAPO_TEST_VST_METADATA", "name-query");
+		auto loaded = VSTPluginLibrary::load(nameFaultFixture.toStdWString());
+		if (!loaded.succeeded())
+		{
+			fprintf(stderr, "[VST name fault selftest] FAIL: fixture did not load\n");
+			++failures;
+		}
+		else
+		{
+			auto instance = VSTPluginInstance::create(loaded.library, VSTPluginInstance::ProcessLevel::User);
+			if (!instance->initialize())
+				++failures;
+			else
+			{
+				fprintf(stderr, "[VST name fault selftest] querying dialog name\n");
+				std::fflush(stderr);
+				VSTPluginFilterGUIDialog dialog(nullptr, instance.get(), false);
+				if (!dialog.windowTitle().isEmpty())
+					++failures;
+			}
+			for (const auto row : {VSTPluginSession::Row::Card, VSTPluginSession::Row::Legacy})
+			{
+				fprintf(stderr, "[VST name fault selftest] querying session name\n");
+				std::fflush(stderr);
+				VSTPluginSession session(row, loaded.library, {}, {});
+				session.requestPlugin();
+				if (!VSTPluginSession::waitForPendingLoads(10000) || session.instance() == nullptr
+					|| session.status().critical || !session.status().text.isEmpty())
+					++failures;
+			}
+		}
+		if (previousMode.isNull())
+			qunsetenv("EAPO_TEST_VST_METADATA");
+		else
+			qputenv("EAPO_TEST_VST_METADATA", previousMode);
+		fprintf(stderr, "[VST name fault selftest] %s\n", failures == 0 ? "PASS" : "FAIL");
+	}
+	else
+		fprintf(stderr, "[VST name fault selftest] SKIP: EAPO_GALLERY_VST2_PLUGIN is not set\n");
+#endif
 
 	fprintf(stderr, "[VST selftest] %s (%d failure(s))\n", failures == 0 ? "PASS" : "FAIL", failures);
 	return failures == 0 ? 0 : 1;

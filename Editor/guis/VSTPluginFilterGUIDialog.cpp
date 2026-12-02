@@ -31,7 +31,9 @@ VSTPluginFilterGUIDialog::VSTPluginFilterGUIDialog(QWidget* parent, VSTPluginIns
 	ui->setupUi(this);
 	ui->autoApplyCheckBox->setChecked(autoApply);
 
-	QString name = QString::fromStdWString(effect->getName());
+	std::wstring pluginName;
+	pluginCallGuarded([&] { pluginName = effect->getName(); });
+	QString name = QString::fromStdWString(pluginName);
 	setWindowTitle(name);
 
 	HWND hwnd = (HWND)ui->frame->winId();

@@ -149,6 +149,7 @@ struct PluginState
 	bool faultEditor = false;
 	bool faultProcess = false;
 	bool faultPrepare = false;
+	bool faultName = false;
 	bool nanOutput = false;
 	bool stateLatency = false;
 	bool zeroStateResult = false;
@@ -393,7 +394,8 @@ intptr_t VST_FUNCTION_INTERFACE dispatcher(vst_effect_t* effect, int32_t opcode,
 	if (state != nullptr
 		&& ((state->faultState && opcode == VST_EFFECT_OPCODE_SET_CHUNK_DATA)
 			|| (state->faultEditor && opcode == VST_EFFECT_OPCODE_EDITOR_OPEN)
-			|| (state->faultPrepare && opcode == VST_EFFECT_OPCODE_SET_SAMPLE_RATE)))
+			|| (state->faultPrepare && opcode == VST_EFFECT_OPCODE_SET_SAMPLE_RATE)
+			|| (state->faultName && opcode == VST_EFFECT_OPCODE_EFFECT_NAME)))
 		RaiseException(EXCEPTION_ACCESS_VIOLATION, 0, 0, nullptr);
 	if (state != nullptr && state->dispatcherActive)
 	{
@@ -684,6 +686,7 @@ vst_effect_t* createEffect(vst_host_callback_t callback)
 		state->faultEditor = wcscmp(faultMode, L"editor") == 0;
 		state->faultProcess = wcscmp(faultMode, L"process") == 0;
 		state->faultPrepare = wcscmp(faultMode, L"prepare") == 0;
+		state->faultName = wcscmp(faultMode, L"name-query") == 0;
 		state->nanOutput = wcscmp(faultMode, L"NanOutput") == 0;
 		state->stateLatency = wcscmp(faultMode, L"StateLatency") == 0;
 		state->zeroStateResult = wcscmp(faultMode, L"state-zero-success") == 0;

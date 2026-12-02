@@ -145,6 +145,12 @@ void VSTPluginSession::initPlugin()
 		return;
 	}
 
+	// Not behind the plug-in call guard, on purpose: VSTPluginLibrary::load holds
+	// the library map's mutex and the library's own while the plug-in's entry
+	// code runs. A structured exception caught above them unwinds without
+	// releasing either, and every later load would wait for good. A fault while
+	// loading ends the Editor, and its crash report names the plug-in
+	// (audit #566 TD-90).
 	applyLoadResult(VSTPluginLibrary::load(pluginLibrary->getLibPath()).status);
 }
 
@@ -236,11 +242,13 @@ void VSTPluginSession::applyLoadResult(AbstractLibrary::InitializeResult result)
 	else
 	{
 		effect = VSTPluginInstance::create(pluginLibrary, VSTPluginInstance::ProcessLevel::User);
-		if (effect->initialize())
+		if (vstPanelCallGuarded([&] { return effect->initialize(); }))
 		{
 			effect->setLanguage(QLocale().language() == QLocale::German ? 2 : 1);
 			effect->setAutomateFunc([this]() { onAutomate(); });
-			currentStatus.text = QString::fromStdWString(effect->getName());
+			wstring name;
+			pluginCallGuarded([&] { name = effect->getName(); });
+			currentStatus.text = QString::fromStdWString(name);
 		}
 		else
 		{
