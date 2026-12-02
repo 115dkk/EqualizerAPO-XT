@@ -1,4 +1,4 @@
-# Audit #467 TD-39: these folder pairs included each other, so lower folders must not include higher ones.
+# Audits #467 TD-39 and #566 TD-115: lower folders must not include higher ones.
 
 BeforeAll {
     $script:RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
@@ -14,6 +14,14 @@ BeforeAll {
         @{
             Folder = 'runtime'
             Forbidden = @('asio', 'services', 'devices')
+        },
+        @{
+            Folder = 'services'
+            Forbidden = @('devices', 'asio', 'engine', 'filters', 'vst')
+        },
+        @{
+            Folder = 'vst'
+            Forbidden = @('filters', 'engine', 'devices')
         }
     )
     # AlignedMemory logs a failed allocation, and the allocator has no other way
@@ -47,7 +55,7 @@ Describe 'folder include layers' {
         }
 
         if ($offenses.Count -ne 0) {
-            throw "Audit #467 TD-39 include-layer violations:`n$($offenses -join "`n")"
+            throw "Audits #467 TD-39 and #566 TD-115 include-layer violations:`n$($offenses -join "`n")"
         }
     }
 }
