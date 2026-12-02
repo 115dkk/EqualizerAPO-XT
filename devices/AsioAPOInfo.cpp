@@ -143,10 +143,10 @@ void AsioAPOInfo::installWithin(RegistryTransaction& plan)
 	const std::wstring directory = AsioEntryWriter::installDirectory(plan, AsioEntryWriter::DirectoryRequirement::Required);
 	const std::wstring wrapperClsid = wrapperClsidFor(target.clsid);
 	WrapperRecord record;
-	const bool fresh = !WrapperRecords::read(plan, wrapperClsid, record);
+	record.wrapperClsid = wrapperClsid;
+	const bool fresh = AsioEntryWriter::readAndOverlayOptions(plan, record, current, selected);
 	if (fresh)
 	{
-		record.wrapperClsid = wrapperClsid;
 		record.targetClsid = target.clsid;
 		record.targetName = target.name;
 		record.options.processOutput = false;
@@ -156,22 +156,7 @@ void AsioAPOInfo::installWithin(RegistryTransaction& plan)
 		record.options.processInput = true;
 	else
 		record.options.processOutput = true;
-	// Options this row changed win; the other direction's row, installed in
-	// the same pass with an untouched selection, must not put them back.
-	eapo::asio::EntryOptions options = fresh ? selected : WrapperRecords::entryOptions(record);
-	if (selected.synchronous != current.synchronous)
-		options.synchronous = selected.synchronous;
-	if (selected.deadlinePercent != current.deadlinePercent)
-		options.deadlinePercent = selected.deadlinePercent;
-	if (selected.autoStart != current.autoStart)
-		options.autoStart = selected.autoStart;
-	if (selected.host32 != current.host32)
-		options.host32 = selected.host32;
-	if (selected.float64Samples != current.float64Samples)
-		options.float64Samples = selected.float64Samples;
-	if (selected.allowResampling != current.allowResampling)
-		options.allowResampling = selected.allowResampling;
-	AsioEntryWriter::writeEntry(plan, target, record, options, directory);
+	AsioEntryWriter::writeEntry(plan, target, record, directory);
 }
 
 void AsioAPOInfo::uninstallWithin(RegistryTransaction& plan)

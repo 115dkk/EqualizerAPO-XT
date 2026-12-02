@@ -115,6 +115,8 @@ void DeviceAPOInfo::applyAsioEntry(RegistryTransaction& plan)
 	const eapo::asio::AsioTarget target = eapo::asio::AsioRegistration::endpointTarget(deviceGuid, connectionName, deviceName);
 	eapo::asio::WrapperRecord record;
 	record.wrapperClsid = eapo::asio::AsioRegistration::wrapperClsidFor(deviceGuid);
+	AsioEntryWriter::readAndOverlayOptions(plan, record, currentInstallState.asioEntryOptions,
+		selectedInstallState.asioEntryOptions);
 	record.targetKind = eapo::asio::TargetKind::WasapiExclusive;
 	record.targetClsid = deviceGuid;
 	record.targetName = target.name;
@@ -124,7 +126,7 @@ void DeviceAPOInfo::applyAsioEntry(RegistryTransaction& plan)
 		record.renderEndpoint = deviceGuid;
 	record.options.processOutput = !input;
 	record.options.processInput = input;
-	AsioEntryWriter::writeEntry(plan, target, record, selectedInstallState.asioEntryOptions, installPath);
+	AsioEntryWriter::writeEntry(plan, target, record, installPath);
 	lastOperationReport.asioEntry = eapo::asio::AsioRegistration::entryNameFor(target.name);
 }
 

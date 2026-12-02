@@ -18,6 +18,7 @@
 #include "asio/StreamFacts.h"
 #include "asio/WrapperRecord.h"
 #include "devices/AsioAPOInfo.h"
+#include "devices/DeviceAPOInfo.h"
 #include "devices/DeviceAPOInfoKeys.h"
 #include "devices/DeviceException.h"
 #include "devices/HostAutoStart.h"
@@ -164,6 +165,60 @@ namespace
 		harness.expectEqual(registry.readDWORDValue(key, L"Register32"), 1ul, "32-bit registration is the DWORD one");
 		harness.expectEqual(registry.readDWORDValue(key, L"Float64Samples"), 1ul, "Float64 samples are the DWORD one");
 		harness.expectEqual(registry.readDWORDValue(key, L"AllowResampling"), 1ul, "resampling is the DWORD one");
+	}
+
+	TEST_CASE(DeviceRecordTests, testApplyingAndReinstallingAnEndpointAsioEntryKeepHandSetTimingValues)
+	{
+		test::FakeRegistry registry;
+		const std::wstring endpoint = L"{A6974EEF-CBB1-4E81-B9CA-34B91FFF5279}";
+		const std::wstring endpointKey = std::wstring(renderKeyPath) + L"\\" + endpoint;
+		registry.seedString(APP_REGPATH, L"InstallPath", installDirectory().path());
+		registry.seedDword(endpointKey, L"DeviceState", 1);
+		registry.seedString(endpointKey + L"\\Properties", connectionValueName, L"Speakers");
+		registry.seedString(endpointKey + L"\\Properties", deviceValueName, L"TOPPING USB DAC");
+
+		DeviceAPOInfo first(registry);
+		harness.require(first.load(endpoint, toppingClsid), "the endpoint loads before its first install");
+		DeviceAPOInfo::InstallState& firstSelection = first.getSelectedInstallState();
+		firstSelection.installPreMix = true;
+		firstSelection.installPostMix = true;
+		firstSelection.asioEntry = true;
+		first.install();
+
+		const std::wstring recordKey = eapo::asio::WrapperRecords::recordKey(
+			eapo::asio::AsioRegistration::wrapperClsidFor(endpoint));
+		registry.writeDWORDValue(recordKey, L"DeadlineUs", 4321);
+		registry.writeDWORDValue(recordKey, L"ReadyTimeoutMs", 8765);
+		registry.writeDWORDValue(recordKey, L"LingerMs", 9876);
+
+		DeviceAPOInfo applied(registry);
+		harness.require(applied.load(endpoint, toppingClsid), "the installed endpoint reloads for an apply");
+		applied.getSelectedInstallState().asioEntryOptions.allowResampling = true;
+		applied.install();
+		harness.expectEqual(registry.readDWORDValue(recordKey, L"DeadlineUs"), 4321ul,
+			"applying the entry keeps its hand-set deadline");
+		harness.expectEqual(registry.readDWORDValue(recordKey, L"ReadyTimeoutMs"), 8765ul,
+			"applying the entry keeps its hand-set ready timeout");
+		harness.expectEqual(registry.readDWORDValue(recordKey, L"LingerMs"), 9876ul,
+			"applying the entry keeps its hand-set linger time");
+		harness.expectEqual(registry.readDWORDValue(recordKey, L"AllowResampling"), 1ul,
+			"applying the entry stores the selected option");
+
+		registry.writeDWORDValue(recordKey, L"DeadlineUs", 4321);
+		registry.writeDWORDValue(recordKey, L"ReadyTimeoutMs", 8765);
+		registry.writeDWORDValue(recordKey, L"LingerMs", 9876);
+		DeviceAPOInfo reinstalled(registry);
+		harness.require(reinstalled.load(endpoint, toppingClsid), "the endpoint reloads for a reinstall");
+		reinstalled.getSelectedInstallState().asioEntryOptions.float64Samples = true;
+		reinstalled.reinstall();
+		harness.expectEqual(registry.readDWORDValue(recordKey, L"DeadlineUs"), 4321ul,
+			"reinstalling the entry keeps its hand-set deadline");
+		harness.expectEqual(registry.readDWORDValue(recordKey, L"ReadyTimeoutMs"), 8765ul,
+			"reinstalling the entry keeps its hand-set ready timeout");
+		harness.expectEqual(registry.readDWORDValue(recordKey, L"LingerMs"), 9876ul,
+			"reinstalling the entry keeps its hand-set linger time");
+		harness.expectEqual(registry.readDWORDValue(recordKey, L"Float64Samples"), 1ul,
+			"reinstalling the entry stores the selected option");
 	}
 
 	// The second kind of record: a WASAPI endpoint as the target. The kind
