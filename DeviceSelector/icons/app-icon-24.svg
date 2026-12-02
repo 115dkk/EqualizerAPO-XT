@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <!-- Device Selector icon drawn for 20 and 24 px. Rules: docs/icons.md -->
+  <rect x="0" y="0" width="24" height="24" rx="5" fill="#1E2228"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4.2 18 L6.6 11.8 Q7.9 8.2 10.6 8.2 L17.4 8.2" stroke="#FF6B4A" stroke-width="2.8"/>
+    <circle cx="17.4" cy="8.2" r="2.3" stroke="#1E2228" stroke-width="3.0"/>
+    <circle cx="17.4" cy="8.2" r="2.3" stroke="#F2EFE8" stroke-width="1.8"/>
+    <circle cx="17.4" cy="15.8" r="2.3" stroke="#F2EFE8" stroke-width="1.8"/>
+  </g>
+  <circle cx="17.4" cy="8.2" r="0.95" fill="#FF6B4A"/>
+</svg>

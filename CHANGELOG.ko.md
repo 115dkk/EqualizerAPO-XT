@@ -8,6 +8,15 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
 
 ## Unreleased
 
+- **Editor, Device Selector, 설치 프로그램에 XT의 아이콘이 생겼습니다.**
+  Editor는 임시 로고를, Device Selector는 Qt 기본 설정 아이콘을, 자동 감지
+  설치 프로그램은 기본 그래픽 아이콘을 돌린 것을 쓰고 있었습니다. 이제 Editor와
+  자동 감지 설치 프로그램, Velopack 설치 파일은 메인 로고를 쓰고, Device
+  Selector는 같은 모양새의 자기 아이콘을 씁니다. 아이콘마다 16px부터 256px까지
+  프레임이 있고, 16px와 24px는 그 크기에 맞춰 따로 그렸습니다. 모든 화면 배율의
+  Windows 바탕 화면에서 확인하지는 못했습니다.
+  ([#574](https://github.com/115dkk/EqualizerAPO-XT/pull/574))
+
 ## v2.90.2 — 2026-12-02
 
 - **VST: 플러그인 패널을 한 가지 순서로 열고, 패널에 소리를 보낼 수 없을
