@@ -18,6 +18,7 @@
 
 #pragma once
 
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -53,7 +54,8 @@ public:
 		L"MultiConvolutionFilter: frameCount";
 
 	MultiConvolutionFilter(const std::vector<MultiConvolutionCommand::Mapping>& mappingSpecs,
-		JudgedPath filename, bool ignoreTrailingSilence = true, bool parallelConvolution = true);
+		JudgedPath filename, bool ignoreTrailingSilence = true, bool parallelConvolution = true,
+		std::function<void(const std::wstring&)> reportLoadFailure = {});
 	virtual ~MultiConvolutionFilter();
 	bool getAllChannels() override {return true;}
 	bool getInPlace() override {return false;}
@@ -66,6 +68,7 @@ private:
 
 	std::vector<MultiConvolutionCommand::Mapping> mappings;
 	JudgedPath filename;
+	std::function<void(const std::wstring&)> reportLoadFailure;
 	bool ignoreTrailingSilence;
 	bool parallelConvolution;
 	bool parallelWork = false;

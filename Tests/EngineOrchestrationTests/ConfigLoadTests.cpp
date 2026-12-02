@@ -13,6 +13,7 @@
 
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <fstream>
 #include <stdexcept>
@@ -25,6 +26,7 @@
 #include "engine/ConfigLoadTrace.h"
 #include "engine/IFilterFactory.h"
 #include "filters/FilterFactoryRegistry.h"
+#include "services/logging/Logging.h"
 #include "Tests/FakeRegistry.h"
 #include "Tests/WavFixtures.h"
 
@@ -86,6 +88,20 @@ private:
 
 REGISTER_FILTER_FACTORY(1001, HookedMalformedFactory, L"EapoTestHookedMalformed")
 
+class ThrowingCreateFactory : public IFilterFactory
+{
+public:
+	LineOutcome createFilter(const std::wstring&, std::wstring& command,
+		std::wstring&) override
+	{
+		if (command != L"EapoTestThrowWhileParsing")
+			return LineOutcome::notMine();
+		throw std::runtime_error("the test factory refuses to parse");
+	}
+};
+
+REGISTER_FILTER_FACTORY(1003, ThrowingCreateFactory, L"EapoTestThrowWhileParsing")
+
 // Issue #477: replaces the file whose lines are being parsed the way the
 // Editor's QSaveFile commits a save (a rename over the original), while the
 // engine is still setting up that file. Records whether the rename went
@@ -122,6 +138,17 @@ struct TraceCollector : ConfigLoadTraceSink
 		entries.push_back(entry);
 	}
 };
+
+std::wstring readLog(FILE* stream)
+{
+	std::fflush(stream);
+	std::rewind(stream);
+	std::wstring result;
+	wchar_t buffer[1024] = {};
+	while (std::fgetws(buffer, static_cast<int>(sizeof(buffer) / sizeof(buffer[0])), stream) != nullptr)
+		result.append(buffer);
+	return result;
+}
 
 void writeUint32(std::ofstream& stream, uint32_t value)
 {
@@ -519,6 +546,70 @@ TEST_CASE(EngineOrchestrationTests, testParseErrorsAreReportedPerLineAndProseIsN
 		"a configuration with eight unusable lines still loads, because the working lines below them have to run");
 }
 
+TEST_CASE(EngineOrchestrationTests, testFactoryExceptionReportsAnErrorOnItsConfigLine)
+{
+	const std::wstring configPath = writeConfig(harness, L"throwing-factory.txt",
+		"EapoTestThrowWhileParsing: now\n"
+		"Preamp: -6.0206 dB\n");
+	TraceCollector collector;
+	FilterEngine engine;
+	engine.setLoadTraceSink(&collector);
+	initializeEngine(engine, 48000, 2, 480, configPath);
+
+	const ConfigLoadTraceEntry* error = nullptr;
+	for (const ConfigLoadTraceEntry& entry : collector.entries)
+	{
+		if (entry.kind == ConfigLoadTraceEntry::Kind::ParseError)
+			error = &entry;
+	}
+	harness.require(error != nullptr, "a factory exception is reported on the load trace");
+	harness.expectEqual(error->line, 1, "the factory exception is attached to its line");
+	harness.expect(error->file == configPath, "the factory exception names its configuration file");
+	harness.expect(error->error, "the factory exception is flagged as an error");
+	harness.expect(error->text.find(L"the test factory refuses to parse") != std::wstring::npos,
+		"the factory exception carries its reason");
+}
+
+TEST_CASE(EngineOrchestrationTests, testUnusableImpulseResponsesReportReasonsOnTheirConfigLines)
+{
+	const std::wstring mismatchName = L"ir-rate-mismatch.wav";
+	const std::wstring mismatchPath = testDirectory() + L"\\" + mismatchName;
+	trackWrittenFile(mismatchPath);
+	harness.require(test::writeWavFile(mismatchPath, 44100, std::vector<double>{1.0}),
+		"the sample-rate mismatch WAV is written");
+	const std::wstring emptyName = L"ir-empty.wav";
+	const std::wstring emptyPath = testDirectory() + L"\\" + emptyName;
+	trackWrittenFile(emptyPath);
+	harness.require(test::writeWavFile(emptyPath, 48000, std::vector<double>{}),
+		"the empty WAV is written");
+	const std::wstring configPath = writeConfig(harness, L"unusable-ir-lines.txt",
+		"Convolution: ir-rate-mismatch.wav\n"
+		"MultiConvolution: L=0 ir-empty.wav\n");
+	TraceCollector collector;
+	FilterEngine engine;
+	engine.setLoadTraceSink(&collector);
+	initializeEngine(engine, 48000, 2, 480, configPath);
+
+	std::vector<const ConfigLoadTraceEntry*> errors;
+	for (const ConfigLoadTraceEntry& entry : collector.entries)
+	{
+		if (entry.kind == ConfigLoadTraceEntry::Kind::ParseError)
+			errors.push_back(&entry);
+	}
+	harness.requireEqual(errors.size(), size_t(2),
+		"each unusable impulse response reports one load-trace error");
+	harness.expectEqual(errors[0]->line, 1, "the sample-rate mismatch is attached to its line");
+	harness.expect(errors[0]->file == configPath, "the sample-rate mismatch names its configuration file");
+	harness.expect(errors[0]->error, "the sample-rate mismatch is flagged as an error");
+	harness.expect(errors[0]->text.find(L"44100") != std::wstring::npos
+		&& errors[0]->text.find(L"48000") != std::wstring::npos,
+		"the sample-rate mismatch names both rates");
+	harness.expectEqual(errors[1]->line, 2, "the empty impulse response is attached to its line");
+	harness.expect(errors[1]->error, "the empty impulse response is flagged as an error");
+	harness.expect(errors[1]->text.find(L"no usable audio") != std::wstring::npos,
+		"the empty impulse response carries its reason");
+}
+
 // Audit #467 TD-11: load-time gains that cannot become finite linear values
 // are malformed, while a runtime IIR overflow silences that block and resets
 // its state so the next block can recover.
@@ -684,6 +775,33 @@ TEST_CASE(EngineOrchestrationTests, testFilterSetupFailureInsideAnIncludedFileRo
 	const std::vector<float> after = processDcBlock(engine, 1.0f, 1.0f, 480);
 	harness.expectNear(after[(size_t)478 * 2], 0.5f, 1e-3f,
 		"the configuration before the failed include keeps running");
+}
+
+TEST_CASE(EngineOrchestrationTests, testFailedLoadLogNamesTheIncludedSetupFailurePosition)
+{
+	const std::wstring good = writeConfig(harness, L"setup-log-good.txt", "Preamp: -6.0206 dB\n");
+	const std::wstring included = writeConfig(harness, L"setup-log-bad-inner.txt",
+		"Preamp: -20 dB\n"
+		"EapoTestThrowOnSetup: now\n");
+	const std::wstring bad = writeConfig(harness, L"setup-log-bad-root.txt",
+		"Include: setup-log-bad-inner.txt\n");
+	FilterEngine engine;
+	initializeEngine(engine, 48000, 2, 480, good);
+	processDcBlock(engine, 0.0f, 0.0f, 480);
+
+	FILE* logFile = nullptr;
+	harness.require(tmpfile_s(&logFile) == 0 && logFile != nullptr,
+		"the failed-load log capture is available");
+	Logging::useStream(logFile, false, true, false);
+	const bool loaded = engine.loadConfig(bad);
+	const std::wstring log = readLog(logFile);
+	Logging::useStream(stderr, false, false, false);
+	std::fclose(logFile);
+
+	harness.expectFalse(loaded, "the setup failure used for the log check fails the load");
+	const std::wstring position = L"(line 2 of " + included + L")";
+	harness.expect(log.find(position) != std::wstring::npos,
+		"the failed-load log names the included file and line");
 }
 
 // Audit #348 TD-18: these reached only the log; now they are on the line.

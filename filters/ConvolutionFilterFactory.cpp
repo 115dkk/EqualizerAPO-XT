@@ -59,6 +59,11 @@ LineOutcome ConvolutionFilterFactory::createFilter(const wstring& configPath, ws
 		ignoreTrailingSilence = readIgnoreConvolutionSilence(engine()->registryAccess());
 		parallelConvolution = readParallelConvolution(engine()->registryAccess());
 	}
+	FilterEngine* const owner = engine();
 	return LineOutcome::produced(singleFilter(makeFilter<ConvolutionFilter>(
-		std::move(file.path), ignoreTrailingSilence, parallelConvolution)));
+		std::move(file.path), ignoreTrailingSilence, parallelConvolution,
+		[owner, command](const std::wstring& reason) {
+			if (owner != nullptr)
+				owner->reportParseError(command, reason);
+		})));
 }

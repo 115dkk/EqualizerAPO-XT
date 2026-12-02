@@ -42,8 +42,10 @@ namespace
 
 MultiConvolutionFilter::MultiConvolutionFilter(
 	const vector<MultiConvolutionCommand::Mapping>& mappingSpecs, JudgedPath filename,
-	bool ignoreTrailingSilence, bool parallelConvolution)
+	bool ignoreTrailingSilence, bool parallelConvolution,
+	std::function<void(const std::wstring&)> reportLoadFailure)
 	: mappings(mappingSpecs), filename(std::move(filename)),
+	  reportLoadFailure(std::move(reportLoadFailure)),
 	  ignoreTrailingSilence(ignoreTrailingSilence), parallelConvolution(parallelConvolution), sampleRate(0.0f),
 	  bank(muteDiagnostics, kFrameCountMismatchLogPrefix), unitCount(0)
 {
@@ -86,10 +88,16 @@ vector<wstring> MultiConvolutionFilter::initialize(float sampleRate, unsigned ma
 	// to channel-major buffers, and lets a config reload (or another filter on
 	// the same IR) skip the disk read entirely.
 	const wstring displayPath = filename.path();
-	auto ir = loadIrCached(filename, sampleRate, ignoreTrailingSilence);
+	wstring failureReason;
+	auto ir = loadIrCached(filename, sampleRate, ignoreTrailingSilence, &failureReason);
 	filename = JudgedPath{};
+	auto reporter = std::move(reportLoadFailure);
 	if (!ir)
+	{
+		if (!failureReason.empty() && reporter)
+			reporter(failureReason);
 		return outChannelNames;
+	}
 	irEntry = ir;
 
 	const unsigned irChannels = ir->channels;

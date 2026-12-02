@@ -61,6 +61,11 @@ LineOutcome MultiConvolutionFilterFactory::createFilter(const wstring& configPat
 		ignoreTrailingSilence = readIgnoreConvolutionSilence(engine()->registryAccess());
 		parallelConvolution = readParallelConvolution(engine()->registryAccess());
 	}
+	FilterEngine* const owner = engine();
 	return LineOutcome::produced(singleFilter(makeFilter<MultiConvolutionFilter>(
-		cmd.mappings, std::move(file.path), ignoreTrailingSilence, parallelConvolution)));
+		cmd.mappings, std::move(file.path), ignoreTrailingSilence, parallelConvolution,
+		[owner, command](const std::wstring& reason) {
+			if (owner != nullptr)
+				owner->reportParseError(command, reason);
+		})));
 }

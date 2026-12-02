@@ -306,6 +306,9 @@ bool FilterEngine::loadConfig(const wstring& customPath)
 	}
 	catch (const exception& e)
 	{
+		// Include frames restore the engine's current trace position while unwinding.
+		// Setup failures carry their own position so the final log still names the
+		// failing line (audit #566 TD-98).
 		const FilterSetupFailure* const setupFailure = dynamic_cast<const FilterSetupFailure*>(&e);
 		const int traceLine = setupFailure != nullptr ? setupFailure->traceLine : load.traceLine;
 		const wstring& traceFile = setupFailure != nullptr ? setupFailure->traceFile : load.traceFile;
@@ -430,7 +433,7 @@ void FilterEngine::loadConfigStream(const wstring& path, stringstream inputStrea
 					// Stamped like reportParseError's log line, so an exception
 					// escaping a factory is as locatable as a parse error
 					// (audit #275 TD-03).
-					LogF(L"%S (line %d of %s)", e.what(), load.traceLine, load.traceFile.c_str());
+					reportParseError(key, wintext::toWideString(e.what(), CP_UTF8));
 				}
 
 				if (outcome.kind == LineOutcome::Kind::NotMine)

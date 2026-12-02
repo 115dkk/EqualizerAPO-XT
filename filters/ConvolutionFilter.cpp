@@ -39,15 +39,19 @@ namespace
 	ConvolverMuteDiagnostics convolutionMuteDiagnostics;
 }
 
-ConvolutionFilter::ConvolutionFilter(JudgedPath filename, bool ignoreTrailingSilence, bool parallelConvolution)
+ConvolutionFilter::ConvolutionFilter(JudgedPath filename, bool ignoreTrailingSilence,
+	bool parallelConvolution, std::function<void(const std::wstring&)> reportLoadFailure)
 	: ConvolutionFilter(std::move(filename), convolutionMuteDiagnostics,
-		kFrameCountMismatchLogPrefix, ignoreTrailingSilence, parallelConvolution)
+		kFrameCountMismatchLogPrefix, ignoreTrailingSilence, parallelConvolution,
+		std::move(reportLoadFailure))
 {
 }
 
 ConvolutionFilter::ConvolutionFilter(JudgedPath filename, ConvolverMuteDiagnostics& muteDiagnostics,
-	const wchar_t* muteLogPrefix, bool ignoreTrailingSilence, bool parallelConvolution)
+	const wchar_t* muteLogPrefix, bool ignoreTrailingSilence, bool parallelConvolution,
+	std::function<void(const std::wstring&)> reportLoadFailure)
 	: bank(muteDiagnostics, muteLogPrefix), filename(std::move(filename)),
+	  reportLoadFailure(std::move(reportLoadFailure)),
 	  ignoreTrailingSilence(ignoreTrailingSilence), parallelConvolution(parallelConvolution)
 {
 }
@@ -113,10 +117,16 @@ void ConvolutionFilter::cleanup()
 void ConvolutionFilter::initializeFilters(unsigned frameCount)
 {
 	const wstring displayPath = filename.path();
-	auto ir = loadIrCached(filename, sampleRate, ignoreTrailingSilence);
+	wstring failureReason;
+	auto ir = loadIrCached(filename, sampleRate, ignoreTrailingSilence, &failureReason);
 	filename = JudgedPath{};
+	auto reporter = std::move(reportLoadFailure);
 	if (!ir)
+	{
+		if (!failureReason.empty() && reporter)
+			reporter(failureReason);
 		return;
+	}
 
 	// Pin the cached IR for this filter's lifetime. The process-wide cache keeps
 	// only a weak reference, so this member is what keeps the entry resident while

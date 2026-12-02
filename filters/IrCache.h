@@ -55,5 +55,8 @@ unsigned trailingSilenceTrimmedLength(
 // frames > INT_MAX). One implementation shared by ConvolutionFilter and
 // MultiConvolutionFilter so the intake hardening and the cache cannot
 // diverge between them.
+// When failureReason is provided, it receives the same reason as the log so
+// filter setup can attach it to the owning config line (audit #566 TD-98).
 std::shared_ptr<const IrCacheEntry> loadIrCached(
-	const JudgedPath& filename, double sampleRate, bool ignoreTrailingSilence);
+	const JudgedPath& filename, double sampleRate, bool ignoreTrailingSilence,
+	std::wstring* failureReason = nullptr);
