@@ -4377,6 +4377,11 @@ Change the file permissions or copy the files to the config directory.</source>
         <source>Loading plugin...</source>
         <translation>플러그인을 불러오는 중...</translation>
     </message>
+    <message>
+        <location filename="../widgets/cards/VSTCardEditor.cpp" line="123"/>
+        <source>Parameters</source>
+        <translation>매개변수</translation>
+    </message>
 </context>
 <context>
     <name>VSTPluginFilterGUI</name>
@@ -4696,6 +4701,72 @@ Change the file permissions or copy the files to the config directory.</source>
         <location filename="../widgets/cards/VelvetCardEditor.cpp" line="117"/>
         <source>Choose the next deterministic variation</source>
         <translation>다음 결정적 변형을 선택합니다</translation>
+    </message>
+</context>
+<context>
+    <name>VstParameterSheet</name>
+    <message>
+        <location filename="../phone/VstParameterSheet.cpp" line="86"/>
+        <source>Decrease %1</source>
+        <translation>%1 줄이기</translation>
+    </message>
+    <message>
+        <location filename="../phone/VstParameterSheet.cpp" line="96"/>
+        <source>Increase %1</source>
+        <translation>%1 늘리기</translation>
+    </message>
+    <message>
+        <location filename="../phone/VstParameterSheet.cpp" line="220"/>
+        <source>Filter parameters</source>
+        <translation>매개변수 검색</translation>
+    </message>
+    <message>
+        <location filename="../phone/VstParameterSheet.cpp" line="238"/>
+        <source>Working…</source>
+        <translation>처리 중…</translation>
+    </message>
+</context>
+<context>
+    <name>VstPluginSheet</name>
+    <message>
+        <location filename="../phone/VstPluginSheet.cpp" line="61"/>
+        <source>There are no plug-ins yet. A VST plug-in can be imported from the phone&apos;s storage.</source>
+        <translation>아직 플러그인이 없습니다. 휴대폰에 저장된 VST 플러그인을 가져올 수 있습니다.</translation>
+    </message>
+    <message>
+        <location filename="../phone/VstPluginSheet.cpp" line="74"/>
+        <source>Remove %1</source>
+        <translation>%1 제거</translation>
+    </message>
+    <message>
+        <location filename="../phone/VstPluginSheet.cpp" line="80"/>
+        <source>Remove plug-in</source>
+        <translation>플러그인 제거</translation>
+    </message>
+    <message>
+        <location filename="../phone/VstPluginSheet.cpp" line="81"/>
+        <source>Remove %1 from this phone?</source>
+        <translation>이 휴대폰에서 %1 플러그인을 제거하시겠습니까?</translation>
+    </message>
+    <message>
+        <location filename="../phone/VstPluginSheet.cpp" line="89"/>
+        <source>Importing…</source>
+        <translation>가져오는 중…</translation>
+    </message>
+    <message>
+        <location filename="../phone/VstPluginSheet.cpp" line="89"/>
+        <source>Import…</source>
+        <translation>가져오기…</translation>
+    </message>
+    <message>
+        <location filename="../phone/VstPluginSheet.cpp" line="93"/>
+        <source>Import plug-in</source>
+        <translation>플러그인 가져오기</translation>
+    </message>
+    <message>
+        <location filename="../phone/VstPluginSheet.cpp" line="113"/>
+        <source>Plug-ins</source>
+        <translation>플러그인</translation>
     </message>
 </context>
 </TS>

@@ -4352,6 +4352,11 @@ Modifiez les autorisations des fichiers ou copiez les fichiers dans le dossier d
         <source>Loading plugin...</source>
         <translation>Chargement du plugin...</translation>
     </message>
+    <message>
+        <location filename="../widgets/cards/VSTCardEditor.cpp" line="123"/>
+        <source>Parameters</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>VSTPluginFilterGUI</name>
@@ -4670,6 +4675,72 @@ Modifiez les autorisations des fichiers ou copiez les fichiers dans le dossier d
     <message>
         <location filename="../widgets/cards/VelvetCardEditor.cpp" line="117"/>
         <source>Choose the next deterministic variation</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>VstParameterSheet</name>
+    <message>
+        <location filename="../phone/VstParameterSheet.cpp" line="86"/>
+        <source>Decrease %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../phone/VstParameterSheet.cpp" line="96"/>
+        <source>Increase %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../phone/VstParameterSheet.cpp" line="220"/>
+        <source>Filter parameters</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../phone/VstParameterSheet.cpp" line="238"/>
+        <source>Working…</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>VstPluginSheet</name>
+    <message>
+        <location filename="../phone/VstPluginSheet.cpp" line="61"/>
+        <source>There are no plug-ins yet. A VST plug-in can be imported from the phone&apos;s storage.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../phone/VstPluginSheet.cpp" line="74"/>
+        <source>Remove %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../phone/VstPluginSheet.cpp" line="80"/>
+        <source>Remove plug-in</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../phone/VstPluginSheet.cpp" line="81"/>
+        <source>Remove %1 from this phone?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../phone/VstPluginSheet.cpp" line="89"/>
+        <source>Importing…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../phone/VstPluginSheet.cpp" line="89"/>
+        <source>Import…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../phone/VstPluginSheet.cpp" line="93"/>
+        <source>Import plug-in</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../phone/VstPluginSheet.cpp" line="113"/>
+        <source>Plug-ins</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
