@@ -89,6 +89,7 @@ namespace
 	{
 	public:
 		float gain = 0.5f;
+		bool mutateOnFailure = false;
 		std::vector<Outcome> script;           // consumed per process() call, any direction
 		OpenReport::Status openStatus = OpenReport::Status::Ok;
 		uint32_t extraLatency = 0;
@@ -141,7 +142,14 @@ namespace
 		{
 			const unsigned index = calls++;
 			if (index < script.size() && script[index] != Outcome::Processed)
+			{
+				if (mutateOnFailure)
+				{
+					for (double& sample : storage_[eapo::asio::slotOf(direction)])
+						sample *= static_cast<double>(gain);
+				}
 				return script[index];
+			}
 			const unsigned slot = static_cast<unsigned>(direction);
 			for (double& sample : storage_[slot])
 				sample *= static_cast<double>(gain);
@@ -1618,6 +1626,111 @@ namespace
 		std::vector<double> opened = oracleDecoded(config.sampleType, captured(rig.control(), 2));
 		harness.expect(std::any_of(opened.begin(), opened.end(), [](double sample) {return sample != 0.0;}),
 			"an opened target channel carries its Float64 host signal");
+	}
+
+	TEST_CASE(AsioTests, testProcessedInputSkipsUnopenedHostChannels)
+	{
+		FakeAsioConfig config;
+		config.inputChannels = 4;
+		config.sampleType = ASIOSTInt24LSB;
+		StreamOptions options;
+		options.float64Samples = true;
+		options.processOutput = false;
+		Rig rig(config, options, {});
+		rig.host->openChannelList({0, 2}, {});
+		harness.requireEqual(rig.wrapper->init(nullptr), ASIOTrue, "initialize sparse input stream");
+		harness.requireEqual(rig.host->createBuffers(rig.wrapper, 16), ASE_OK, "create sparse input stream");
+		harness.requireEqual(rig.wrapper->start(), ASE_OK, "start sparse input stream");
+		harness.requireEqual(rig.control()->pump(2), S_OK, "pump both sparse input buffer halves");
+		harness.requireEqual(rig.wrapper->stop(), ASE_OK, "stop sparse input stream");
+		harness.expectEqual(rig.processor->calls, 2u, "input processing remains enabled for sparse host channels");
+		harness.expectEqual(rig.processor->openedWith.channelCount(Direction::Input), 4u,
+			"all physical input channels enter the processor");
+		for (size_t opened = 0; opened < 2; opened++)
+		{
+			const long channel = static_cast<long>(opened * 2);
+			std::vector<double> expected = oracleDecoded(config.sampleType, supplied(rig.control(), channel));
+			for (double& sample : expected)
+				sample *= 0.5;
+			expectExactBytes(rig.host->inputRecord(opened), oracleEncoded(ASIOSTFloat64LSB, expected),
+				"processed input reaches its opened host channel despite the unopened channels");
+		}
+		harness.requireEqual(rig.wrapper->disposeBuffers(), ASE_OK, "dispose sparse input stream");
+	}
+
+	TEST_CASE(AsioTests, testNoAudioOutcomesPreserveOriginalsAcrossDifferentCodecsInBothDirections)
+	{
+		for (const Direction direction : {Direction::Input, Direction::Output})
+		{
+			for (const Outcome outcome : {Outcome::Off, Outcome::LateDropped, Outcome::Gone})
+			{
+				FakeAsioConfig config;
+				config.inputChannels = 1;
+				config.outputChannels = 1;
+				config.sampleType = ASIOSTInt24LSB;
+				config.fullPrecision = 1;
+				StreamOptions options;
+				options.float64Samples = true;
+				options.processInput = direction == Direction::Input;
+				options.processOutput = direction == Direction::Output;
+				asiotest::HostStub::Options hostOptions;
+				hostOptions.fullPrecision = true;
+				Rig rig(config, options, hostOptions);
+				rig.processor->mutateOnFailure = true;
+				rig.processor->script = {outcome, outcome};
+				rig.host->openChannels(1, 1);
+				harness.requireEqual(rig.wrapper->init(nullptr), ASIOTrue, "initialize no-audio conversion stream");
+				harness.requireEqual(rig.host->createBuffers(rig.wrapper, 16), ASE_OK, "create no-audio conversion stream");
+				harness.requireEqual(rig.wrapper->start(), ASE_OK, "start no-audio conversion stream");
+				harness.requireEqual(rig.control()->pump(2), S_OK, "pump both no-audio conversion buffer halves");
+				harness.requireEqual(rig.wrapper->stop(), ASE_OK, "stop no-audio conversion stream");
+				harness.expectEqual(rig.processor->calls, outcome == Outcome::Gone ? 1u : 2u,
+					"each enabled direction returns the outcome and Gone suppresses the next call");
+				std::vector<double> expectedOutput(32);
+				for (size_t sample = 0; sample < expectedOutput.size(); sample++)
+					expectedOutput[sample] = rig.host->outputValue(0, sample);
+				expectExactBytes(captured(rig.control(), 0), oracleEncoded(config.sampleType, expectedOutput),
+					"original Float64 output reaches the Int24 device without the failed processor's gain");
+				expectExactBytes(rig.host->inputRecord(0),
+					oracleEncoded(ASIOSTFloat64LSB, oracleDecoded(config.sampleType, supplied(rig.control(), 0))),
+					"original Int24 input reaches the Float64 host without the failed processor's gain");
+				harness.requireEqual(rig.wrapper->disposeBuffers(), ASE_OK, "dispose no-audio conversion stream");
+			}
+		}
+	}
+
+	TEST_CASE(AsioTests, testStaleDirectStreamsPreserveBothOriginalDirectionsAndCountOnlyEnabledDirections)
+	{
+		for (const bool processOutput : {false, true})
+		{
+			FakeAsioConfig config;
+			config.inputChannels = 1;
+			config.outputChannels = 1;
+			config.sampleType = ASIOSTInt24LSB;
+			StreamOptions options;
+			options.float64Samples = true;
+			options.processOutput = processOutput;
+			Rig rig(config, options, {});
+			rig.host->openChannels(1, 1);
+			harness.requireEqual(rig.wrapper->init(nullptr), ASIOTrue, "initialize stale direct stream");
+			harness.requireEqual(rig.host->createBuffers(rig.wrapper, 16), ASE_OK, "create stale direct stream");
+			harness.requireEqual(rig.wrapper->start(), ASE_OK, "start stale direct stream");
+			harness.requireEqual(rig.control()->raiseSampleRateChange(96000), S_OK, "mark direct format stale");
+			harness.requireEqual(rig.control()->pump(2), S_OK, "pump both stale direct buffer halves");
+			harness.requireEqual(rig.wrapper->stop(), ASE_OK, "stop stale direct stream");
+			harness.expectEqual(rig.processor->calls, 0u, "stale directions never run the processor");
+			harness.expectEqual(rig.wrapper->stats().staleBlocks, processOutput ? 4ull : 2ull,
+				"stale blocks count once per enabled direction per period");
+			expectExactBytes(rig.host->inputRecord(0),
+				oracleEncoded(ASIOSTFloat64LSB, oracleDecoded(config.sampleType, supplied(rig.control(), 0))),
+				"stale input passes the original samples to the host");
+			std::vector<double> expectedOutput(32);
+			for (size_t sample = 0; sample < expectedOutput.size(); sample++)
+				expectedOutput[sample] = rig.host->outputValue(0, sample);
+			expectExactBytes(captured(rig.control(), 0), oracleEncoded(config.sampleType, expectedOutput),
+				"stale output passes the original samples to the device");
+			harness.requireEqual(rig.wrapper->disposeBuffers(), ASE_OK, "dispose stale direct stream");
+		}
 	}
 
 	TEST_CASE(AsioTests, testFloat64SamplesLeaveDsdAlone)
