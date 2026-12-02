@@ -197,6 +197,9 @@
     <ClCompile Include="..\..\Editor\widgets\cards\GraphicEQCsv.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Editor\widgets\cards\ConvolutionFileInfo.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\Editor\widgets\cards\ReferenceCardState.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -350,6 +353,9 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Editor\widgets\cards\GraphicEQCsv.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Editor\widgets\cards\ConvolutionFileInfo.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Editor\analysis\AnalysisRequestFence.h">

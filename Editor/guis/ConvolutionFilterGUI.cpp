@@ -19,6 +19,7 @@
 
 #include <QFileDialog>
 
+#include "Editor/widgets/cards/ConvolutionFileInfo.h"
 #include "Editor/widgets/cards/FileReferenceController.h"
 #include "Editor/helpers/GUIHelper.h"
 #include "filters/ConvolutionCommand.h"
@@ -127,7 +128,7 @@ void ConvolutionFilterGUI::updateFileInfo()
 				else
 				{
 					int sampleRate = info.samplerate;
-					double length = info.frames * 1000.0 / sampleRate;
+					double length = ConvolutionFileInfo::durationMilliseconds(info.frames, sampleRate);
 
 					ui->labelLengthValue->setText(tr("%0 ms (%1 samples)").arg(length).arg(info.frames));
 					ui->labelSampleRateValue->setText(tr("%0 Hz").arg(sampleRate));

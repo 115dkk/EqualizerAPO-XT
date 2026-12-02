@@ -10,9 +10,18 @@
 
 #include "EditorLogicTestSupport.h"
 
+#include "Editor/widgets/cards/ConvolutionFileInfo.h"
 #include "Editor/widgets/cards/ReferenceCardView.h"
 #include "Editor/widgets/cards/ReferencePresence.h"
 #include "Editor/widgets/cards/ReferenceProbeRequests.h"
+
+TEST_CASE(EditorLogicTests, testConvolutionDurationRejectsAZeroSampleRate)
+{
+	expectNear(ConvolutionFileInfo::durationMilliseconds(48000, 0), 0.0, 1e-12,
+		"a file with no sample rate has zero display duration");
+	expectNear(ConvolutionFileInfo::durationMilliseconds(48000, 48000), 1000.0, 1e-12,
+		"a valid sample rate produces the duration in milliseconds");
+}
 
 // A card asks about its file off the UI thread (audit #467 TD-59); these pin
 // which answers still reach it.

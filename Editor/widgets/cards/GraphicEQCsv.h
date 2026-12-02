@@ -44,4 +44,8 @@ bool writeNodesToFile(const QString& path, const std::vector<FilterNode>& nodes)
 
 // Every gain negated.
 std::vector<FilterNode> inverted(std::vector<FilterNode> nodes);
+
+// Subtracts the curve's maximum gain from every node. Returns false when the
+// curve has no usable maximum or is already normalized (audit #566 TD-40).
+bool normalize(std::vector<FilterNode>& nodes);
 }

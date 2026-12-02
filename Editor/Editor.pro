@@ -328,6 +328,7 @@ SOURCES += main.cpp\
 	widgets/SkinComboBox.cpp \
 	widgets/cards/ChannelCardEditor.cpp \
 	widgets/cards/ChannelSelectionModel.cpp \
+	widgets/cards/ConvolutionFileInfo.cpp \
 	widgets/cards/ConvolutionCardEditor.cpp \
 	widgets/cards/SubwooferRoutingCardEditor.cpp \
 	widgets/subwooferrouting/SubwooferRoutingDefaults.cpp \
@@ -722,6 +723,7 @@ HEADERS  += \
 	widgets/SkinComboBox.h \
 	widgets/cards/ChannelCardEditor.h \
 	widgets/cards/ChannelSelectionModel.h \
+	widgets/cards/ConvolutionFileInfo.h \
 	widgets/cards/ConvolutionCardEditor.h \
 	widgets/cards/SubwooferRoutingCardEditor.h \
 	widgets/subwooferrouting/SubwooferRoutingDefaults.h \

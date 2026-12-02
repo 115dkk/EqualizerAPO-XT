@@ -7,7 +7,6 @@
 #include "GraphicEQCardEditor.h"
 
 #include <algorithm>
-#include <cfloat>
 #include <cmath>
 
 #include <QComboBox>
@@ -365,16 +364,8 @@ void GraphicEQCardEditor::invertTriggered()
 void GraphicEQCardEditor::normalizeTriggered()
 {
 	vector<FilterNode> newNodes = plot->nodes();
-
-	double maxGain = -DBL_MAX;
-	for (const FilterNode& node : newNodes)
-		maxGain = qMax(maxGain, node.dbGain);
-
-	if (maxGain != 0 && maxGain != -DBL_MAX)
+	if (GraphicEQCsv::normalize(newNodes))
 	{
-		for (FilterNode& node : newNodes)
-			node.dbGain -= maxGain;
-
 		plot->setNodes(newNodes);
 		syncReadout();
 		emit updateModel();

@@ -181,6 +181,7 @@
     <ClCompile Include="..\..\Editor\widgets\cards\ReferenceProbeRequests.cpp" />
     <ClCompile Include="..\..\Editor\widgets\cards\ReferencePresence.cpp" />
     <ClCompile Include="..\..\Editor\widgets\cards\GraphicEQCsv.cpp" />
+    <ClCompile Include="..\..\Editor\widgets\cards\ConvolutionFileInfo.cpp" />
     <ClCompile Include="..\..\Editor\widgets\cards\ReferenceCardState.cpp" />
     <ClCompile Include="..\..\Editor\widgets\cards\VSTBusModel.cpp" />
     <ClCompile Include="..\..\Editor\widgets\cards\VSTSlotFillModel.cpp" />
@@ -239,6 +240,7 @@
     <ClInclude Include="..\..\Editor\widgets\cards\ReferenceProbeRequests.h" />
     <ClInclude Include="..\..\Editor\widgets\cards\ReferencePresence.h" />
     <ClInclude Include="..\..\Editor\widgets\cards\GraphicEQCsv.h" />
+    <ClInclude Include="..\..\Editor\widgets\cards\ConvolutionFileInfo.h" />
     <ClInclude Include="..\..\Editor\widgets\cards\VSTAutomatedRead.h" />
     <ClInclude Include="..\..\Editor\widgets\cards\VSTPanelIntent.h" />
     <ClInclude Include="..\..\Editor\widgets\cards\VSTBusVerdict.h" />
