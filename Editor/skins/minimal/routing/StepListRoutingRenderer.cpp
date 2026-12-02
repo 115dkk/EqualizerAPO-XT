@@ -57,9 +57,12 @@ QSize StepListView::sizeHint() const
 			if (PhoneLayout::active())
 			{
 				const double magnitude = s.factor < 0 ? -s.factor : s.factor;
-				gain = s.factor != 1.0 || s.isDecibel
-					? (s.isDecibel ? QStringLiteral("%1dB").arg(s.factor) : QStringLiteral("×%1").arg(magnitude))
-					: QString();
+				if (s.isDecibel)
+					gain = QStringLiteral("%1dB").arg(s.factor);
+				else if (s.factor != 1.0)
+					gain = QStringLiteral("×%1").arg(magnitude);
+				else
+					gain.clear();
 			}
 			w += 18 + tokenMetrics.horizontalAdvance(ch) + 18 + fm.horizontalAdvance(gain) + 18;
 		}

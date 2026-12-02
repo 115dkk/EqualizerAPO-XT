@@ -204,7 +204,7 @@ bool MainWindow::askForClose(int tabIndex)
 	{
 		ui->tabWidget->setCurrentIndex(tabIndex);
 		QString configPath = document->state.path();
-		int result = QMessageBox::Cancel;
+		int result;
 		if (PhoneLayout::active())
 		{
 			// A phone names the file, not the folder it lives in.
