@@ -181,7 +181,10 @@ FilterTable* MainWindow::addTab(QString title, QString tooltip, QString configPa
 	// A finger pans the list (both ways in the legacy editor, whose rows are
 	// wider than a phone).
 	if (PhoneLayout::active())
+	{
 		QScroller::grabGesture(scrollArea->viewport(), QScroller::TouchGesture);
+		dressPhoneScrollBars(scrollArea);
+	}
 	TraceF(L"addTab: setup %d, insert %d, setLines %d ms",
 		int(setupNs / 1000000), int(insertNs / 1000000), int(phaseTimer.nsecsElapsed() / 1000000));
 

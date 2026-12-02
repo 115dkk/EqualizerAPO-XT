@@ -19,6 +19,8 @@
 #include <QDockWidget>
 #include <QGridLayout>
 #include <QMenuBar>
+#include <QScrollArea>
+#include <QScrollBar>
 #include <QShortcut>
 #include <QTabBar>
 #include <QToolBar>
@@ -88,9 +90,35 @@ void MainWindow::setupPhoneShell()
 	// The document sheet stands in for the tab bar, with one document or many.
 	ui->tabWidget->tabBar()->hide();
 
+	connect(SkinManager::instance(), &SkinManager::skinChanged, this, [this](const SkinTokens&) {
+		for (int index = 0; index < ui->tabWidget->count(); ++index)
+			dressPhoneScrollBars(qobject_cast<QScrollArea*>(ui->tabWidget->widget(index)));
+	});
 	connect(phoneAppBar, &PhoneAppBar::menuRequested, this, &MainWindow::openPhoneMenuSheet);
 	connect(phoneAppBar, &PhoneAppBar::documentsRequested, this, &MainWindow::openPhoneDocumentSheet);
 	syncPhoneTitle();
+}
+
+void MainWindow::dressPhoneScrollBars(QScrollArea* area)
+{
+	if (area == nullptr)
+		return;
+	// A thin bar over the list's edge, no arrows, no trough: what a phone
+	// shows while a list scrolls. Set on the bars themselves, so the rows in
+	// the area (the Heritage rows above all) keep their style.
+	const SkinTokens& tokens = SkinManager::instance()->tokens();
+	const QColor ink(tokens.text);
+	const QString thumb = QStringLiteral("rgba(%1, %2, %3, 0.35)").arg(ink.red()).arg(ink.green()).arg(ink.blue());
+	area->verticalScrollBar()->setStyleSheet(QStringLiteral(
+		"QScrollBar:vertical { width: 4px; background: transparent; border: none; margin: 0px; }"
+		"QScrollBar::handle:vertical { background: %1; border: none; border-radius: 2px; min-height: 32px; }"
+		"QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0px; border: none; background: none; }"
+		"QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: transparent; }").arg(thumb));
+	area->horizontalScrollBar()->setStyleSheet(QStringLiteral(
+		"QScrollBar:horizontal { height: 4px; background: transparent; border: none; margin: 0px; }"
+		"QScrollBar::handle:horizontal { background: %1; border: none; border-radius: 2px; min-width: 32px; }"
+		"QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal { width: 0px; border: none; background: none; }"
+		"QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal { background: transparent; }").arg(thumb));
 }
 
 void MainWindow::syncPhoneTitle()
@@ -158,6 +186,15 @@ void MainWindow::openPhoneMenuSheet()
 	addAction(ui->actionSaveAs);
 
 	sheet->addSection(plainText(ui->menuEdit->title()));
+	// On a narrow phone undo and redo live here instead of in the bar.
+	if (phoneAppBar->editInMenu())
+	{
+		for (QAction* action : { ui->actionUndo, ui->actionRedo })
+		{
+			if (action->isEnabled())
+				addAction(action);
+		}
+	}
 	addAction(ui->actionSelectAll);
 	// The edit actions stay enabled on the desktop whatever is selected; the
 	// sheet lists them only when they would act on something.

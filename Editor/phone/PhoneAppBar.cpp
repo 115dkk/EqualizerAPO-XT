@@ -9,6 +9,7 @@
 #include <QHBoxLayout>
 #include <QPainter>
 #include <QPainterPath>
+#include <QResizeEvent>
 
 #include "Editor/SkinManager.h"
 #include "PhoneLayout.h"
@@ -299,6 +300,19 @@ void PhoneAppBar::setDocumentTitle(const QString& text, bool several)
 	title->setAccessibleName(several ? tr("Open documents: %1").arg(text) : text);
 	title->setMenuAvailable(several);
 	title->update();
+}
+
+bool PhoneAppBar::editInMenu() const
+{
+	return width() > 0 && width() < 400;
+}
+
+void PhoneAppBar::resizeEvent(QResizeEvent* event)
+{
+	QWidget::resizeEvent(event);
+	const bool inBar = !editInMenu();
+	undoButton->setVisible(inBar);
+	redoButton->setVisible(inBar);
 }
 
 void PhoneAppBar::paintEvent(QPaintEvent*)

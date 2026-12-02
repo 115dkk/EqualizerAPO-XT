@@ -72,6 +72,9 @@ class PhoneAppBar : public QWidget
 public:
 	PhoneAppBar(ProcessingControl* control, QAction* undo, QAction* redo, QWidget* parent = nullptr);
 	void setDocumentTitle(const QString& title, bool several);
+	// Below 400 px undo and redo leave the bar for the menu sheet, so the
+	// document name keeps their width.
+	bool editInMenu() const;
 
 signals:
 	void documentsRequested();
@@ -79,6 +82,7 @@ signals:
 
 protected:
 	void paintEvent(QPaintEvent* event) override;
+	void resizeEvent(QResizeEvent* event) override;
 
 private:
 	void dressIcons();

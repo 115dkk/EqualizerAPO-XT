@@ -260,6 +260,7 @@ private:
 	// sheets that replace the menus and the tab bar, and the graph bar.
 	void setupPhoneShell();
 	void syncPhoneTitle();
+	void dressPhoneScrollBars(class QScrollArea* area);
 	void openPhoneMenuSheet();
 	void openPhoneDocumentSheet();
 	void openPhoneSkinSheet();
