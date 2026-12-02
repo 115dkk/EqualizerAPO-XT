@@ -318,8 +318,16 @@ TEST_CASE(EditorLogicTests, testPluginBundleUnreadableResourcesBlockImportButKee
 		return;
 	}
 	qInfo("Bundle unreadable resources: directory listing deny applied");
-	expectTrue(QDir(resources).entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot).isEmpty(),
-		"Qt returns an empty listing for the denied resource folder");
+	// The deny entry does not bind every process: one whose token has
+	// SeBackupPrivilege enabled lists the folder anyway (a CI runner did,
+	// audit #566 TD-86). The case is about what the scanner does with a folder
+	// it cannot list, so where the folder can be listed there is nothing to check.
+	if (!QDir(resources).entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot).isEmpty())
+	{
+		harness.skip("the deny entry does not stop this process from listing the folder; "
+			"the unreadable-resources check was skipped");
+		return;
+	}
 	const auto manifest = EqAPO::Import::ConfigDependencyScanner::scanPluginLibrary(
 		bundle, temp.path() + "/config/config.txt");
 	// Keep scanning readable siblings for the dialog, but forbid an incomplete import.
