@@ -14,8 +14,10 @@
 // On a phone the watcher used to stop watching for the length of each reload:
 // a rename in that time was never reported, and the engine kept playing the
 // save before the last one until the next save came.
-
-#ifndef _WIN32
+//
+// It is part of the EngineOrchestrationTests suite in the POSIX builds and
+// lives here, not in Tests/EngineOrchestrationTests, because every source in
+// that folder has to be compiled by the Windows project too.
 
 #include <atomic>
 #include <chrono>
@@ -153,5 +155,3 @@ TEST_CASE(EngineOrchestrationTests, testPosixConfigWatcherFollowsSavesMadeByRena
 	fs::remove(config, ignored);
 	fs::remove(directory, ignored);
 }
-
-#endif
