@@ -17,9 +17,43 @@
 #include "helpers/SpinBoxEditFieldFix.h"
 #include "helpers/BackgroundProbe.h"
 #include "dsp/FftwPlanningPolicy.h"
+#ifdef Q_OS_ANDROID
+#include <QDebug>
+#include <QJniObject>
+#include <QStandardPaths>
+
+namespace
+{
+bool prepareAndroidProcessing()
+{
+	// Android AppDataLocation is Context.filesDir. Keep wisdom outside the
+	// watched config directory, and set it before Qt's analysis FilterEngine.
+	const QString config = EditorSettingsStore::configDirectory();
+	const QString wisdom = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
+		+ QStringLiteral("/fftw-wisdom");
+	if (!qputenv("EAPO_XT_FFTW_WISDOM_DIR", wisdom.toUtf8()))
+	{
+		qCritical() << "Cannot set FFTW wisdom directory";
+		return false;
+	}
+	const QJniObject configString = QJniObject::fromString(config);
+	const QJniObject wisdomString = QJniObject::fromString(wisdom);
+	const bool ready = QJniObject::callStaticMethod<jboolean>("dev/eqapoxt/app/Processing",
+		"prepareEditorPaths", "(Ljava/lang/String;Ljava/lang/String;)Z",
+		configString.object<jstring>(), wisdomString.object<jstring>()) == JNI_TRUE;
+	if (!ready)
+		qCritical() << "Editor/service configuration mismatch or session library initialization failure";
+	return ready;
+}
+}
+#endif
 
 int main(int argc, char* argv[])
 {
+#ifdef Q_OS_ANDROID
+	if (!prepareAndroidProcessing())
+		return 1;
+#endif
 	FftwPlanningPolicy::ensurePlannerThreadSafe();
 	QGuiApplication::setHighDpiScaleFactorRoundingPolicy(Qt::HighDpiScaleFactorRoundingPolicy::PassThrough);
 	QCoreApplication::setAttribute(Qt::AA_Use96Dpi);

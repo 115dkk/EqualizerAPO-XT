@@ -20,10 +20,13 @@ HEADERS += helpers/EditorDeviceProvider.h helpers/EditorSettingsStore.h
 
 isEmpty(EAPO_ANDROID_DEPS): EAPO_ANDROID_DEPS = $$PWD/../deps/android/arm64-v8a
 isEmpty(EAPO_ANDROID_ENGINE): EAPO_ANDROID_ENGINE = $$PWD/../build-android-engine/libeapoxt_engine.so
+isEmpty(EAPO_ANDROID_SESSION): EAPO_ANDROID_SESSION = $$PWD/../build-android-session/libeapoxt_session.so
 INCLUDEPATH = $$PWD $$PWD/.. $$PWD/../SubwooferRoutingCore/include \
     $$EAPO_ANDROID_DEPS/include $$EAPO_ANDROID_DEPS/include/muparserx/parser
 LIBS += $$EAPO_ANDROID_ENGINE
-ANDROID_EXTRA_LIBS += $$EAPO_ANDROID_ENGINE
+# ProcessingApplication loads the session before Qt constructs any FilterEngine.
+# Build engine and session from the same checkout (their C++ ABI is shared).
+ANDROID_EXTRA_LIBS += $$EAPO_ANDROID_ENGINE $$EAPO_ANDROID_SESSION
 QMAKE_LFLAGS += -Wl,-z,max-page-size=16384 -Wl,--no-undefined
 CONFIG += precompile_header
 PRECOMPILED_HEADER = $$PWD/stableUnix.h
