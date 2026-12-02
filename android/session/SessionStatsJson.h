@@ -28,6 +28,8 @@ inline void writeSessionStatsJson(std::ostream& json, const SessionStats& s)
 		<< ",\"outputSampleRate\":" << s.outputSampleRate
 		<< ",\"maxBlockFrames\":" << s.maxBlockFrames
 		<< ",\"invalidCallbacks\":" << s.invalidCallbacks
+		<< ",\"inputPeak\":" << s.inputPeak
+		<< ",\"outputPeak\":" << s.outputPeak
 		<< ",\"resyncs\":" << s.resyncs
 		<< ",\"staleFramesDropped\":" << s.staleFramesDropped;
 }

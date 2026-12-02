@@ -161,6 +161,8 @@ class ProcessingService : Service() {
         }
         val paths = ProcessingPaths.prepare(applicationContext)
         stats.put("capture", capture).put("configDir", paths.config).put("wisdomDir", paths.wisdom)
+        // With configGeneration: a file newer than the last reload was not picked up.
+        stats.put("configFileModifiedMs", java.io.File(paths.config, "config.txt").lastModified())
         ProcessingState.stats(token, stats.toString())
     }
 
