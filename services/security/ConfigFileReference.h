@@ -8,7 +8,8 @@
 
 #include <string>
 #include <vector>
-#include "platform/windows/Win32Resource.h"
+#include "platform/FileHandle.h"
+#include "platform/PlatformTypes.h"
 
 class ConfigPathPolicy;
 
@@ -19,7 +20,7 @@ class JudgedPath
 public:
 	JudgedPath() = default;
 	JudgedPath(JudgedPath&& other) noexcept
-		: name(std::move(other.name)), pins(std::move(other.pins)), file(std::exchange(other.file, nullptr)),
+		: name(std::move(other.name)), pins(std::move(other.pins)), file(std::exchange(other.file, platform::invalidFileHandle)),
 		  attributesOnlyPins(std::exchange(other.attributesOnlyPins, 0)),
 		  passedComponents(std::exchange(other.passedComponents, 0)) {}
 	JudgedPath& operator=(JudgedPath&& other) noexcept
@@ -28,7 +29,7 @@ public:
 		{
 			name = std::move(other.name);
 			pins = std::move(other.pins);
-			file = std::exchange(other.file, nullptr);
+			file = std::exchange(other.file, platform::invalidFileHandle);
 			attributesOnlyPins = std::exchange(other.attributesOnlyPins, 0);
 			passedComponents = std::exchange(other.passedComponents, 0);
 		}
@@ -38,7 +39,7 @@ public:
 	JudgedPath& operator=(const JudgedPath&) = delete;
 	const std::wstring& path() const { return name; }
 	bool empty() const { return name.empty(); }
-	HANDLE leaf() const;
+	platform::FileHandle leaf() const;
 	// Diagnostic: these handles identify a component but do not prevent rename.
 	size_t attributesOnlyPinCount() const { return attributesOnlyPins; }
 	// Diagnostic: folders the walk could not open at all and passed on its way
@@ -49,13 +50,13 @@ public:
 private:
 	friend class ConfigFileReference;
 	friend class ConfigPathPolicy;
-	JudgedPath(std::wstring name, std::vector<winutil::UniqueHandle> pins, HANDLE file, size_t attributesOnlyPins,
-		size_t passedComponents)
+	JudgedPath(std::wstring name, std::vector<platform::UniqueFileHandle> pins, platform::FileHandle file,
+		size_t attributesOnlyPins, size_t passedComponents)
 		: name(std::move(name)), pins(std::move(pins)), file(file), attributesOnlyPins(attributesOnlyPins),
 		  passedComponents(passedComponents) {}
 	std::wstring name;
-	std::vector<winutil::UniqueHandle> pins;
-	HANDLE file = nullptr;
+	std::vector<platform::UniqueFileHandle> pins;
+	platform::FileHandle file = platform::invalidFileHandle;
 	size_t attributesOnlyPins = 0;
 	size_t passedComponents = 0;
 };

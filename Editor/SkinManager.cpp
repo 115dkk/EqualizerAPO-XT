@@ -93,7 +93,9 @@ bool SkinManager::isHeritage() const
 
 void SkinManager::applyHeritage()
 {
+#ifdef Q_OS_WIN
 	CrashHandler::setBreadcrumb(L"applyHeritage (Legacy editor)");
+#endif
 	LogFStatic(L"Applying heritage presentation (Legacy editor)");
 
 	heritageMode = true;
@@ -136,7 +138,7 @@ void SkinManager::applySkin(const QString& newSkinId, bool dark)
 		&& Skins::byId(newSkinId)->id() == skinId)
 	{
 		LogFStatic(L"Skin %s (dark=%d) already active, skipping re-apply",
-			reinterpret_cast<const wchar_t*>(skinId.utf16()), dark ? 1 : 0);
+			skinId.toStdWString().c_str(), dark ? 1 : 0);
 		return;
 	}
 
@@ -144,8 +146,10 @@ void SkinManager::applySkin(const QString& newSkinId, bool dark)
 	// Breadcrumb + unconditional log line: a skin-switch crash reported from
 	// the field must identify the dying skin in the crash report and in
 	// %TEMP%\EqualizerAPO.log.
+#ifdef Q_OS_WIN
 	CrashHandler::setBreadcrumb(QStringLiteral("applySkin %1 dark=%2").arg(newSkinId).arg(dark).toStdWString());
-	LogFStatic(L"Applying skin %s (dark=%d)", reinterpret_cast<const wchar_t*>(newSkinId.utf16()), dark ? 1 : 0);
+#endif
+	LogFStatic(L"Applying skin %s (dark=%d)", newSkinId.toStdWString().c_str(), dark ? 1 : 0);
 
 	// Skins::byId applies legacy aliases (glassy->studio, industrial->rack) and
 	// falls back to the studio skin for unknown ids.
@@ -163,7 +167,7 @@ void SkinManager::applySkin(const QString& newSkinId, bool dark)
 	for (QWidget* widget : qApp->allWidgets())
 		widget->update();
 
-	LogFStatic(L"Skin %s applied", reinterpret_cast<const wchar_t*>(skinId.utf16()));
+	LogFStatic(L"Skin %s applied", skinId.toStdWString().c_str());
 }
 
 // The forwarders delegate without a null check because activeSkin always names

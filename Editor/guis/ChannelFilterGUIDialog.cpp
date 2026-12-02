@@ -18,8 +18,13 @@
 */
 
 #include <algorithm>
+#include <QtGlobal>
+#ifdef Q_OS_WIN
 #include <Ks.h>
 #include <KsMedia.h>
+#else
+#include "audio/SpeakerMasks.h"
+#endif
 
 #include "Editor/helpers/GUIChannelHelper.h"
 #include "ChannelFilterGUIDialog.h"

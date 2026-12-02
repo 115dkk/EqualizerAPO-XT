@@ -17,8 +17,13 @@
     51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 */
 
+#include <QtGlobal>
+#ifdef Q_OS_WIN
 #include <Ks.h>
 #include <KsMedia.h>
+#else
+#include "audio/SpeakerMasks.h"
+#endif
 
 #include "GUIChannelHelper.h"
 
@@ -27,6 +32,13 @@ GUIChannelHelper* GUIChannelHelper::getInstance()
 	static GUIChannelHelper instance;
 	return &instance;
 }
+
+#ifndef Q_OS_WIN
+namespace {
+constexpr int KSAUDIO_SPEAKER_SURROUND = SPEAKER_FRONT_LEFT | SPEAKER_FRONT_RIGHT | SPEAKER_FRONT_CENTER | SPEAKER_BACK_CENTER;
+constexpr int KSAUDIO_SPEAKER_5POINT1 = SPEAKER_FRONT_LEFT | SPEAKER_FRONT_RIGHT | SPEAKER_FRONT_CENTER | SPEAKER_LOW_FREQUENCY | SPEAKER_BACK_LEFT | SPEAKER_BACK_RIGHT;
+}
+#endif
 
 GUIChannelHelper::GUIChannelHelper()
 {

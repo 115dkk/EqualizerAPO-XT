@@ -28,7 +28,10 @@
 #include <QToolButton>
 
 #define WIN32_LEAN_AND_MEAN
+#include <QtGlobal>
+#ifdef Q_OS_WIN
 #include <windows.h>
+#endif
 
 #include "Editor/FilterTable.h"
 #include "Editor/SkinManager.h"
@@ -39,7 +42,7 @@
 #include "Editor/import/ImportExecutor.h"
 #include "ReferenceCardView.h"
 #include "FileReferenceController.h"
-#include "services/registry/WindowsRegistry.h"
+#include "services/registry/IRegistry.h"
 
 IncludeCardEditor::IncludeCardEditor(FilterTable* filterTable, const QString& path, QWidget* parent)
 	: IFilterGUI(parent), filterTable(filterTable),

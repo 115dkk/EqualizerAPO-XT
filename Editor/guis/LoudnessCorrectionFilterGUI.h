@@ -24,7 +24,9 @@
 #include <QTimer>
 
 #include "Editor/IFilterGUI.h"
+#ifdef Q_OS_WIN
 #include "filters/loudnessCorrection/VolumeController.h"
+#endif
 
 namespace Ui {
 class LoudnessCorrectionFilterGUI;
@@ -45,13 +47,17 @@ private slots:
 	void on_refOffsetSpinBox_valueChanged(int arg1);
 	void on_attDial_valueChanged(int value);
 	void on_attSpinBox_valueChanged(double arg1);
+#ifdef Q_OS_WIN
 	void on_calibrateButton_clicked();
+#endif
 	void updateVolume();
 
 private:
 	std::unique_ptr<Ui::LoudnessCorrectionFilterGUI> ui;
 	bool state = true;
 	QTimer timer;
+#ifdef Q_OS_WIN
 	VolumeController volumeController;
+#endif
 	double lastVolume = -1;
 };

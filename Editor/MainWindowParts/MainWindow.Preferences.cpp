@@ -5,6 +5,7 @@
 	SPDX-License-Identifier: GPL-2.0-or-later
 */
 
+#include "Editor/helpers/EditorSettingsStore.h"
 #include <sstream>
 #include "services/registry/RegistryPaths.h"
 #include <QDockWidget>
@@ -27,8 +28,10 @@
 #include <QSignalBlocker>
 
 #define WIN32_LEAN_AND_MEAN
+#ifdef Q_OS_WIN
 #include <windows.h>
 #include <shellapi.h>
+#endif
 
 #include "services/logging/Logging.h"
 #include "audio/ChannelLayout.h"
@@ -36,7 +39,9 @@
 #include "Editor/helpers/GUIHelper.h"
 #include "services/settings/EditorSettings.h"
 #include "version.h"
+#ifdef Q_OS_WIN
 #include "Editor/import/LegacyMigration.h"
+#endif
 #include "Editor/widgets/TitleBar.h"
 #include "FilterTable.h"
 #include "MainWindow.h"
@@ -45,7 +50,8 @@
 #include "SkinManager.h"
 #include "skins/SkinThemeData.h"
 #include "ui_MainWindow.h"
-#include "devices/DeviceAPOInfo.h"
+#include "devices/AbstractAPOInfo.h"
+#include <memory>
 
 using std::find;
 using std::list;
@@ -101,20 +107,28 @@ EditorSettings::ListMode listModeForRenderMode(FilterTable::RenderMode mode)
 
 void MainWindow::loadPreferences()
 {
+#ifdef Q_OS_WIN
 	const auto headlessMode = EditorGates::headlessListMode();
+#else
+	const std::optional<EditorSettings::ListMode> headlessMode;
+#endif
 	// A headless window has its own configuration folder. Even the preference
 	// migrations must use a throwaway store, never the user's registry.
-	QSettings settings = EditorSettings::openStore();
+	QSettings settings = EditorSettingsStore::openStore();
+#ifdef Q_OS_WIN
 	{
 		const QSignalBlocker blocker(ui->actionAutomaticUpdates);
 		ui->actionAutomaticUpdates->setChecked(EditorSettings::readAutomaticUpdates(settings));
 	}
+#endif
+
 	// Keep the live-window gates' existing skin choice, but only read it. The
 	// mode and any migration writes above belong to the throwaway settings.
-	const QSettings savedSettings(QString::fromWCharArray(EDITOR_REGPATH), QSettings::NativeFormat);
+	const QSettings savedSettings(EditorSettingsStore::path(EDITOR_REGPATH), QSettings::NativeFormat);
 	const EditorSettings::SkinChoice choice = EditorSettings::readSkinChoice(savedSettings, GUIHelper::isSystemDarkMode());
 	skinId = choice.id;
 	skinDark = choice.dark;
+#ifdef Q_OS_WIN
 	if (headlessMode.has_value())
 	{
 		// A check that names its window's skin does not depend on what this
@@ -127,9 +141,12 @@ void MainWindow::loadPreferences()
 			skinDark = false;
 		}
 	}
+#endif
 	currentRenderMode = renderModeForListMode(headlessMode.has_value() ? *headlessMode : EditorSettings::readListMode(settings));
+#ifdef Q_OS_WIN
 	if (headlessMode.has_value())
 		EditorGates::noteListModeSkin(skinId);
+#endif
 	// The layout probe starts from a clean, deterministic right dock without
 	// reading or mutating the user's saved window arrangement.
 	graphDockPosition = analysisLayoutTestMode ? 2
@@ -176,15 +193,21 @@ void MainWindow::loadPreferences()
 			// Saved absolute paths may predate a config migration; a tab
 			// restored into the legacy folder would edit files the audio
 			// pipeline no longer reads.
+#ifdef Q_OS_WIN
 			load(EqAPO::Import::LegacyMigration::adoptMigratedFile(fileList[i]));
+#else
+			load(fileList[i]);
+#endif
 			if (i == tabIndex)
 				tabIndex = ui->tabWidget->currentIndex();
 		}
 	}
 	ui->tabWidget->setCurrentIndex(tabIndex);
 	recentFiles = settings.value(QLatin1String(EditorSettings::Keys::RecentFiles)).toStringList();
+#ifdef Q_OS_WIN
 	for (QString& recentFile : recentFiles)
 		recentFile = EqAPO::Import::LegacyMigration::adoptMigratedFile(recentFile);
+#endif
 	recentFiles.removeDuplicates();
 	updateRecentFiles();
 
@@ -212,18 +235,21 @@ void MainWindow::loadPreferences()
 	updateUndoRedoActions();
 }
 
+#ifdef Q_OS_WIN
 void MainWindow::on_actionAutomaticUpdates_toggled(bool checked)
 {
-	QSettings settings = EditorSettings::openStore();
+	QSettings settings = EditorSettingsStore::openStore();
 	EditorSettings::writeAutomaticUpdates(settings, checked);
 }
+
+#endif
 
 void MainWindow::savePreferences()
 {
 	if (noSavePreferences)
 		return;
 
-	QSettings settings = EditorSettings::openStore();
+	QSettings settings = EditorSettingsStore::openStore();
 	settings.setValue(QLatin1String(EditorSettings::Keys::Geometry), saveGeometry());
 	settings.setValue(QLatin1String(EditorSettings::Keys::WindowState), currentWindowState());
 	settings.setValue(QLatin1String(EditorSettings::Keys::InstantMode), instantModeCheckBox->isChecked());
@@ -460,7 +486,7 @@ void MainWindow::persistSkinChoice()
 {
 	if (skinPersistenceSuppressed)
 		return;
-	QSettings settings = EditorSettings::openStore();
+	QSettings settings = EditorSettingsStore::openStore();
 	EditorSettings::writeSkinChoice(settings, { skinId, skinDark });
 	EditorSettings::writeListMode(settings, listModeForRenderMode(currentRenderMode));
 }
@@ -706,7 +732,7 @@ void MainWindow::showEvent(QShowEvent* event)
 		QVariant stored(0);
 		if (!analysisLayoutTestMode)
 		{
-			QSettings settings = EditorSettings::openStore();
+			QSettings settings = EditorSettingsStore::openStore();
 			stored = settings.value(QLatin1String(EditorSettings::Keys::AnalysisDockExtraHeight));
 		}
 		restoreAnalysisDockHeight(stored);

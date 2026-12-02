@@ -19,6 +19,9 @@
 
 #include "stdafx.h"
 #include "text/WideString.h"
+#ifdef _WIN32
+#include "platform/windows/TextEncoding.h"
+#endif
 #include <cmath>
 #include <sstream>
 #include <fstream>
@@ -26,17 +29,13 @@
 #include <exception>
 #include <set>
 #include <system_error>
-#define WIN32_LEAN_AND_MEAN
-#include <windows.h>
-
-#include "services/registry/WindowsRegistry.h"
+#include "services/registry/RegistryError.h"
 #include "services/logging/Logging.h"
 #include "runtime/memory/AlignedMemory.h"
 #include "audio/ChannelLayout.h"
 #include "ConfigLoadTrace.h"
 #include "ConfigurationFileReader.h"
 #include "FilterSetupFailure.h"
-#include "platform/windows/TextEncoding.h"
 #include "FilterEngine.h"
 // The individual filter factories self-register via REGISTER_FILTER_FACTORY, and
 // every consumer links Common.lib with /WHOLEARCHIVE, which forces each factory
@@ -457,7 +456,11 @@ void FilterEngine::loadConfigStream(const wstring& path, stringstream inputStrea
 					// Stamped like reportParseError's log line, so an exception
 					// escaping a factory is as locatable as a parse error
 					// (audit #275 TD-03).
+#ifdef _WIN32
 					reportParseError(key, wintext::toWideString(e.what(), CP_UTF8));
+#else
+					reportParseError(key, text::fromUtf8(e.what()));
+#endif
 				}
 
 				if (outcome.kind == LineOutcome::Kind::NotMine)
@@ -520,8 +523,13 @@ void FilterEngine::addFilters(FilterVector filters)
 			ConfigLoadTraceEntry traceEntry;
 			traceEntry.kind = ConfigLoadTraceEntry::Kind::SetupError;
 			traceEntry.error = true;
+#ifdef _WIN32
 			traceEntry.text = L"could not be set up (" + wintext::toWideString(e.what(), CP_UTF8)
 				+ L"), so the configuration was not applied";
+#else
+			traceEntry.text = L"could not be set up (" + text::fromUtf8(e.what())
+				+ L"), so the configuration was not applied";
+#endif
 			traceLoadEvent(std::move(traceEntry));
 			throw FilterSetupFailure(e.what(), load.traceFile, load.traceLine);
 		}

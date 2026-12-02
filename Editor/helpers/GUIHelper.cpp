@@ -17,6 +17,7 @@
 	51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 */
 
+#include "Editor/helpers/EditorSettingsStore.h"
 #include "GUIHelper.h"
 #include "services/registry/RegistryPaths.h"
 #include "services/settings/EditorSettings.h"
@@ -42,10 +43,12 @@
 #include <QTreeView>
 #include <QUrl>
 
-#include "services/registry/WindowsRegistry.h"
+#include "services/registry/IRegistry.h"
 #include "Editor/SkinManager.h"
 #include "Editor/helpers/FileDialogShellMenu.h"
+#ifdef Q_OS_WIN
 #include "Editor/import/LegacyMigration.h"
+#endif
 #include "Editor/widgets/DialogChrome.h"
 #include "platform/qt/TintedIcon.h"
 
@@ -75,26 +78,26 @@ QPixmap GUIHelper::fadedPixmap(const QPixmap& pixmap)
 
 double GUIHelper::knobGainRange()
 {
-	QSettings settings = EditorSettings::openStore();
+	QSettings settings = EditorSettingsStore::openStore();
 	const double range = settings.value(QLatin1String(EditorSettings::Keys::KnobGainRange), 20.0).toDouble();
 	return qBound(1.0, range, 100.0);
 }
 
 void GUIHelper::setKnobGainRange(double range)
 {
-	QSettings settings = EditorSettings::openStore();
+	QSettings settings = EditorSettingsStore::openStore();
 	settings.setValue(QLatin1String(EditorSettings::Keys::KnobGainRange), qBound(1.0, range, 100.0));
 }
 
 bool GUIHelper::useNativeFileDialog()
 {
-	QSettings settings = EditorSettings::openStore();
+	QSettings settings = EditorSettingsStore::openStore();
 	return settings.value(QLatin1String(EditorSettings::Keys::NativeFileDialog), false).toBool();
 }
 
 void GUIHelper::setUseNativeFileDialog(bool native)
 {
-	QSettings settings = EditorSettings::openStore();
+	QSettings settings = EditorSettingsStore::openStore();
 	settings.setValue(QLatin1String(EditorSettings::Keys::NativeFileDialog), native);
 }
 
@@ -135,7 +138,11 @@ void GUIHelper::prepareFileDialog(QFileDialog& dialog)
 		return true;
 	};
 
+#ifdef Q_OS_WIN
 	appendSidebar(EqAPO::Import::LegacyMigration::configRoot(systemRegistry()));
+#else
+	appendSidebar(EditorSettingsStore::configDirectory());
+#endif
 
 	// The original Equalizer APO's config folder, for setups that keep the
 	// upstream install (or its leftovers) side by side.
@@ -146,7 +153,7 @@ void GUIHelper::prepareFileDialog(QFileDialog& dialog)
 
 	// The folders of recently opened configurations (the File menu's list).
 	{
-		QSettings settings = EditorSettings::openStore();
+		QSettings settings = EditorSettingsStore::openStore();
 		const QStringList recent = settings.value(QLatin1String(EditorSettings::Keys::RecentFiles)).toStringList();
 		int added = 0;
 		for (const QString& file : recent)
@@ -225,7 +232,9 @@ void GUIHelper::prepareFileDialog(QFileDialog& dialog)
 	// Right-click opens Explorer's own menu instead of Qt's three-entry one,
 	// so shell extensions (search tools, archivers, Properties) work here as
 	// they do in the Windows dialog.
+#ifdef Q_OS_WIN
 	FileDialogShellMenu::attach(dialog);
+#endif
 
 	// Enough sidebar width for the location labels under the larger skin
 	// typefaces; the stock split truncates even short folder names on flat.
@@ -237,7 +246,7 @@ void GUIHelper::prepareFileDialog(QFileDialog& dialog)
 	// the one remaining piece of stock chrome on a skinned dialog. The
 	// registry escape hatch that restores the native caption on the main
 	// window applies here too.
-	QSettings settings = EditorSettings::openStore();
+	QSettings settings = EditorSettingsStore::openStore();
 	if (!settings.value(QLatin1String(EditorSettings::Keys::NativeTitleBar), false).toBool())
 		DialogChrome::attach(&dialog);
 

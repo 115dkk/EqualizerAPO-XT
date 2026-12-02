@@ -9,6 +9,7 @@
 #include <cmath>
 #include <cstddef>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -186,6 +187,43 @@ TEST_CASE(SubwooferRoutingJsonTests, testTrailingContentRejected)
 		result.error->offset,
 		std::size_t(5),
 		"trailing-content offset should identify the next token");
+}
+
+TEST_CASE(SubwooferRoutingJsonTests, testNumberConversionAndOverflow)
+{
+	struct NumberCase
+	{
+		const char* text;
+		double expected;
+	};
+	const NumberCase cases[] = {
+		{"-42", -42.0},
+		{"6.022e23", 6.022e23},
+		{"-0.125", -0.125},
+		{"9007199254740992", 9007199254740992.0}
+	};
+
+	for (const NumberCase& item : cases)
+	{
+		const auto result = subroute::parseJson(item.text);
+		harness.require(result.succeeded(), "valid JSON number should parse");
+		harness.require(result.value->isNumber(), "valid JSON number should produce a number");
+		harness.expectTrue(result.value->asNumber() == item.expected,
+			"JSON number should have the expected double value");
+	}
+
+	const std::string backing = "42e9";
+	const auto bounded = subroute::parseJson(std::string_view(backing.data(), 2));
+	harness.require(bounded.succeeded(), "number conversion should stop at the string-view boundary");
+	harness.expectTrue(bounded.value->asNumber() == 42.0,
+		"number conversion should not inspect bytes after the string-view boundary");
+
+	const auto overflow = subroute::parseJson("1e400");
+	harness.expectFalse(overflow.succeeded(), "overflowing JSON number should be rejected");
+	harness.require(overflow.error.has_value(), "overflowing JSON number should report an error");
+	harness.expectTrue(
+		overflow.error->code == subroute::JsonParseErrorCode::NumberOutOfRange,
+		"overflowing JSON number should use NumberOutOfRange");
 }
 
 TEST_CASE(SubwooferRoutingJsonTests, testTrailingCommaOffset)

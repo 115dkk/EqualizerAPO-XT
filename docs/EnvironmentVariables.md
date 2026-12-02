@@ -93,6 +93,19 @@ Both are kill switches for the field and the control arms of the
   start, instead of deciding from the first events, to exercise that path
   on a driver that does not need it.
 
+## Android engine
+
+- `EAPO_XT_FFTW_WISDOM_DIR` is read by
+  `dsp/FftwPlanningPolicyPosix.cpp` in the Android engine. It names the
+  directory that holds `fftw_wisdom.dat`; the engine imports that file before
+  planning and exports newly measured plans to it. When it is unset, the engine
+  uses `LOCALAPPDATA/EqualizerAPO`. An empty value falls back to `LOCALAPPDATA`
+  itself. If the selected directory is unavailable or empty, wisdom import and
+  export are disabled.
+- `EAPO_XT_LOG_DIR` is read by `services/logging/LoggingPosix.cpp` in the
+  Android engine. It names the directory for user log files. When it is unset,
+  the engine uses `TMPDIR`, then `/data/local/tmp` if `TMPDIR` is unset too.
+
 ## Tests
 
 - `EAPO_XT_BRIR_DIR` — points `EngineOrchestrationTests` at a directory

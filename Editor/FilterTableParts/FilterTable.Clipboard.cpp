@@ -5,6 +5,7 @@
 	SPDX-License-Identifier: GPL-2.0-or-later
 */
 
+#include "Editor/helpers/EditorSettingsStore.h"
 #include <QDrag>
 #include <QMimeData>
 #include <QApplication>
@@ -27,12 +28,17 @@
 #include "Editor/helpers/GUIHelper.h"
 #include "services/logging/Logging.h"
 #include "audio/ChannelLayout.h"
-#include "services/registry/WindowsRegistry.h"
+#include "services/registry/IRegistry.h"
 #include "FilterTable.h"
 #include "FilterTemplate.h"
 #include "IFilterGUI.h"
 #include "IFilterGUIFactory.h"
+#ifdef Q_OS_WIN
 #include "devices/DeviceAPOInfo.h"
+#else
+#include "devices/AbstractAPOInfo.h"
+#include <memory>
+#endif
 #include "Editor/widgets/FilterCardModel.h"
 #include "Editor/widgets/FilterPickerView.h"
 
@@ -208,7 +214,7 @@ void FilterTable::savePreferences()
 			}
 		}
 
-		QSettings settings(QString::fromWCharArray(EDITOR_PER_FILE_REGPATH), QSettings::NativeFormat);
+		QSettings settings(EditorSettingsStore::path(EDITOR_PER_FILE_REGPATH), QSettings::NativeFormat);
 		settings.beginGroup(EditorSettings::perFileGroup(configPath));
 		settings.setValue("rowPrefs", prefLines);
 		settings.setValue("scrollX", scrollArea->horizontalScrollBar()->value());

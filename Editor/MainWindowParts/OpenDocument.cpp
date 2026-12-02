@@ -128,7 +128,11 @@ bool DocumentPaths::sameFile(const QString& left, const QString& right)
 	// also removes redundant and trailing separators (audit #566 TD-102).
 	const QString cleanLeft = QDir::cleanPath(QDir::fromNativeSeparators(left));
 	const QString cleanRight = QDir::cleanPath(QDir::fromNativeSeparators(right));
+#ifdef Q_OS_WIN
 	return QString::compare(cleanLeft, cleanRight, Qt::CaseInsensitive) == 0;
+#else
+	return cleanLeft == cleanRight;
+#endif
 }
 
 int DocumentPaths::findOpenDocument(const QStringList& openPaths, const QString& path)

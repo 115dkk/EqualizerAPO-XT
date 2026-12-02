@@ -12,13 +12,17 @@
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
+#include <QtGlobal>
+#ifdef Q_OS_WIN
 #include <windows.h>
+#endif
 
 namespace EqAPO::Import
 {
 
 // QFileInfo::isSymLink does not identify every directory junction. Check
 // the entry itself before enumerating a directory or copying a file.
+#ifdef Q_OS_WIN
 inline bool isReparsePoint(const QString& path, DWORD requiredAttributes = 0)
 {
     const std::wstring native = QDir::toNativeSeparators(path).toStdWString();
@@ -40,5 +44,9 @@ inline bool canListDirectory(const QString& path)
     FindClose(search);
     return true;
 }
+#else
+bool isReparsePoint(const QString& path);
+bool canListDirectory(const QString& path);
+#endif
 
 }

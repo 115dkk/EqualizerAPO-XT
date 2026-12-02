@@ -7,7 +7,13 @@
 #include "ImportExecutor.h"
 #include "ImportFileSystem.h"
 
+#include <QtGlobal>
+#ifdef Q_OS_WIN
 #include "platform/windows/Win32Resource.h"
+#else
+#include <sys/stat.h>
+#include <cstdio>
+#endif
 
 #include <algorithm>
 
@@ -20,13 +26,21 @@
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
+#include <QtGlobal>
+#ifdef Q_OS_WIN
 #include <windows.h>
+#endif
 
 namespace EqAPO::Import
 {
 
 namespace
 {
+#ifdef Q_OS_WIN
+constexpr auto pathCaseSensitivity = Qt::CaseInsensitive;
+#else
+constexpr auto pathCaseSensitivity = Qt::CaseSensitive;
+#endif
 QString cleanAbsolutePath(const QString& path)
 {
     return QDir::cleanPath(QDir::fromNativeSeparators(QFileInfo(path).absoluteFilePath()));
@@ -34,18 +48,18 @@ QString cleanAbsolutePath(const QString& path)
 
 bool sameCleanPath(const QString& left, const QString& right)
 {
-    return QString::compare(cleanAbsolutePath(left), cleanAbsolutePath(right), Qt::CaseInsensitive) == 0;
+    return QString::compare(cleanAbsolutePath(left), cleanAbsolutePath(right), pathCaseSensitivity) == 0;
 }
 
 bool pathAtOrBelow(const QString& path, const QString& root)
 {
     const QString cleanPath = cleanAbsolutePath(path);
     const QString cleanRoot = cleanAbsolutePath(root);
-    if (QString::compare(cleanPath, cleanRoot, Qt::CaseInsensitive) == 0)
+    if (QString::compare(cleanPath, cleanRoot, pathCaseSensitivity) == 0)
         return true;
     const QString prefix = cleanRoot.endsWith(QLatin1Char('/'))
         ? cleanRoot : cleanRoot + QLatin1Char('/');
-    return cleanPath.startsWith(prefix, Qt::CaseInsensitive);
+    return cleanPath.startsWith(prefix, pathCaseSensitivity);
 }
 
 bool destinationForItem(const ImportItem& item, const QString& configRoot, QString& destination)
@@ -65,6 +79,7 @@ bool sameFileIdentity(const QString& left, const QString& right)
     if (sameCleanPath(left, right))
         return true;
 
+#ifdef Q_OS_WIN
     const std::wstring leftNative = QDir::toNativeSeparators(left).toStdWString();
     const std::wstring rightNative = QDir::toNativeSeparators(right).toStdWString();
     winutil::UniqueHandle leftHandle(CreateFileW(leftNative.c_str(), FILE_READ_ATTRIBUTES,
@@ -84,11 +99,21 @@ bool sameFileIdentity(const QString& left, const QString& right)
     return leftInfo.dwVolumeSerialNumber == rightInfo.dwVolumeSerialNumber
         && leftInfo.nFileIndexHigh == rightInfo.nFileIndexHigh
         && leftInfo.nFileIndexLow == rightInfo.nFileIndexLow;
+#else
+    struct stat leftInfo{}, rightInfo{};
+    return stat(QFile::encodeName(left).constData(), &leftInfo) == 0
+        && stat(QFile::encodeName(right).constData(), &rightInfo) == 0
+        && leftInfo.st_dev == rightInfo.st_dev && leftInfo.st_ino == rightInfo.st_ino;
+#endif
 }
 
 bool isReparseDirectory(const QString& path)
 {
+#ifdef Q_OS_WIN
     return isReparsePoint(path, FILE_ATTRIBUTE_DIRECTORY);
+#else
+    return isReparsePoint(path);
+#endif
 }
 
 void rememberSourceDirectories(const QString& source, const QString& sourceRoot,
@@ -206,10 +231,14 @@ ExecutionResult ImportExecutor::execute(const ImportManifest& manifest, const QS
             continue;
         }
 
+#ifdef Q_OS_WIN
         const std::wstring tempNative = QDir::toNativeSeparators(tempAbs).toStdWString();
         const std::wstring destNative = QDir::toNativeSeparators(destAbs).toStdWString();
         if (!MoveFileExW(tempNative.c_str(), destNative.c_str(),
                 MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+#else
+        if (::rename(QFile::encodeName(tempAbs).constData(), QFile::encodeName(destAbs).constData()) != 0)
+#endif
         {
             QFile::remove(tempAbs);
             result.success = false;

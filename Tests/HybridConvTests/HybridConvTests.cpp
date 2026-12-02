@@ -19,11 +19,17 @@
 #include <utility>
 #include <vector>
 
+#ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#else
+#include "Tests/AndroidTestCompat.h"
+#endif
 
+#include "engine/ConfigurationFileReader.h"
 #include "filters/ConvolutionFilter.h"
 #include "services/security/ConfigFileReference.h"
+#include "text/WideString.h"
 #include "filters/IrCache.h"
 #include "services/logging/Logging.h"
 #include "services/registry/RegistryPaths.h"
@@ -851,10 +857,49 @@ TEST_CASE(HybridConvTests, assertConvolutionPathParsing)
 		"a quoted local reference with a variable resolves and is allowed");
 	const ConfigFileReference::Target share =
 		ConfigFileReference::target(L"C:\\EqualizerAPO\\config\\config.txt", L"\\\\nas\\irs\\room.wav");
+#ifdef _WIN32
 	harness.expectTrue(share.path.empty() && !share.refusal.empty(),
 		"a refused reference carries the refusal and no path to open");
+#else
+	harness.expectTrue(!share.path.empty() && share.refusal.empty(),
+		"Android treats every path as local");
+#endif
 	const ConfigFileReference::Target none = ConfigFileReference::target(L"C:\\EqualizerAPO\\config\\config.txt", L"  ");
 	harness.expectTrue(none.path.empty() && none.refusal.empty(), "an empty reference has neither");
+}
+
+TEST_CASE(HybridConvTests, testConfigurationTextDecoding)
+{
+	const std::string korean = text::toUtf8(L"장치");
+	const std::string following = text::toUtf8(L"후속");
+	const std::vector<std::wstring> utf8 = ConfigurationFileReader::decodeLines(
+		std::string("\xEF\xBB\xBF") + korean + "\r\nsecond\n");
+	harness.requireEqual(utf8.size(), size_t(3), "UTF-8 CRLF and trailing newline retain three lines");
+	harness.expectTrue(utf8[0] == L"장치", "the UTF-8 BOM is removed from the first line only");
+	harness.expectTrue(utf8[1] == L"second", "CR is removed from a CRLF line");
+	harness.expectTrue(utf8[2].empty(), "a trailing newline retains the historical empty line");
+
+	const std::vector<std::wstring> mixed = ConfigurationFileReader::decodeLines(
+		korean + "\n\xFF\n" + following);
+	harness.requireEqual(mixed.size(), size_t(3), "mixed encoded input retains every line");
+	harness.expectTrue(mixed[0] == L"장치" && mixed[2] == L"후속",
+		"one invalid line does not reinterpret valid UTF-8 lines");
+#ifndef _WIN32
+	harness.expectTrue(mixed[1] == L"�", "Android replaces an invalid UTF-8 byte");
+#endif
+
+#ifndef _WIN32
+	std::string utf16("\xFF\xFE", 2);
+	for (char16_t unit : std::u16string(u"A\r\n한\n"))
+	{
+		utf16.push_back(static_cast<char>(unit & 0xff));
+		utf16.push_back(static_cast<char>(unit >> 8));
+	}
+	const std::vector<std::wstring> wide = ConfigurationFileReader::decodeLines(utf16);
+	harness.requireEqual(wide.size(), size_t(3), "UTF-16LE trailing newline retains three lines");
+	harness.expectTrue(wide[0] == L"A" && wide[1] == L"한" && wide[2].empty(),
+		"UTF-16LE BOM, CRLF and trailing newline decode explicitly");
+#endif
 }
 
 }

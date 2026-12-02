@@ -26,14 +26,17 @@
 #include <memory>
 #include <mutex>
 #include <unordered_map>
+#include <type_traits>
 #include "runtime/WeakValueCache.h"
-#define WIN32_LEAN_AND_MEAN
-#include <windows.h>
+#include "platform/FileIo.h"
 #include "services/logging/Logging.h"
 #include "runtime/memory/AlignedMemory.h"
 #include "runtime/concurrency/ParallelExecutor.h"
 #include "audio/io/SndfileRAII.h"
+#include "text/WideString.h"
+#ifdef _WIN32
 #include "platform/windows/TextEncoding.h"
+#endif
 #include "ConvolverArray.h"
 #include "IrCache.h"
 
@@ -89,33 +92,29 @@ namespace
 	}
 
 	// libsndfile fixes user_data to void*; HANDLE has the same non-const ABI.
-	// cppcheck-suppress constParameterCallback
 	sf_count_t fileLength(void* file)
 	{
-		LARGE_INTEGER size = {};
-		return GetFileSizeEx(file, &size) ? size.QuadPart : -1;
+		return platform::fileSize(platform::fileHandleFromUserData(file));
 	}
 
 	sf_count_t seekFile(sf_count_t offset, int whence, void* file)
 	{
-		const DWORD method = whence == SEEK_SET ? FILE_BEGIN : whence == SEEK_CUR ? FILE_CURRENT : FILE_END;
-		LARGE_INTEGER distance = {}, position = {};
-		distance.QuadPart = offset;
-		return SetFilePointerEx(file, distance, &position, method) ? position.QuadPart : -1;
+		return platform::seekFile(platform::fileHandleFromUserData(file), offset, whence);
 	}
 
 	// SF_VIRTUAL_IO requires this exact callback signature, including void*.
-	// cppcheck-suppress constParameterCallback
 	sf_count_t readFile(void* data, sf_count_t count, void* file)
 	{
 		sf_count_t total = 0;
 		while (total < count)
 		{
-			const DWORD request = static_cast<DWORD>((std::min)(count - total, sf_count_t(MAXDWORD)));
-			DWORD received = 0;
-			if (!ReadFile(file, static_cast<char*>(data) + total, request, &received, nullptr) || received == 0)
+			const size_t request = static_cast<size_t>((std::min)(count - total,
+				static_cast<sf_count_t>((std::numeric_limits<std::make_signed_t<size_t>>::max)())));
+			const size_t received = platform::readFile(platform::fileHandleFromUserData(file),
+				static_cast<char*>(data) + total, request);
+			if (received == 0)
 				break;
-			total += received;
+			total += static_cast<sf_count_t>(received);
 		}
 		return total;
 	}
@@ -137,17 +136,9 @@ namespace
 			| (static_cast<uint32_t>(bytes[3]) << 24);
 	}
 
-	bool readAt(HANDLE file, uint64_t offset, void* buffer, DWORD length)
+	bool readAt(platform::FileHandle file, uint64_t offset, void* buffer, size_t length)
 	{
-		if (offset > static_cast<uint64_t>((std::numeric_limits<LONGLONG>::max)()))
-			return false;
-		LARGE_INTEGER position = {};
-		position.QuadPart = static_cast<LONGLONG>(offset);
-		if (!SetFilePointerEx(file, position, nullptr, FILE_BEGIN))
-			return false;
-		DWORD received = 0;
-		return ReadFile(file, buffer, length, &received, nullptr) != FALSE
-			&& received == length;
+		return platform::readFileAt(file, offset, buffer, length);
 	}
 
 	std::wstring sampleLimitProblem(const std::wstring& filename, uint64_t samples,
@@ -179,7 +170,7 @@ namespace
 	// RIFF/WAVE exposes its declared data bytes and block alignment directly.
 	// Check those fields against the held file before libsndfile or IrCache can
 	// trust a crafted declaration (audit #467 TD-57).
-	std::wstring validateWaveDeclaration(HANDLE file, const std::wstring& filename,
+	std::wstring validateWaveDeclaration(platform::FileHandle file, const std::wstring& filename,
 		uint64_t fileBytes)
 	{
 		unsigned char header[12] = {};
@@ -264,9 +255,9 @@ unsigned trailingSilenceTrimmedLength(
 
 std::wstring validateIrSize(const JudgedPath& judged)
 {
-	HANDLE file = judged.leaf();
-	const sf_count_t signedLength = fileLength(file);
-	if (file == nullptr || signedLength < 0)
+	platform::FileHandle file = judged.leaf();
+	const sf_count_t signedLength = platform::fileSize(file);
+	if (file == platform::invalidFileHandle || signedLength < 0)
 		return L"";
 	const uint64_t bytes = static_cast<uint64_t>(signedLength);
 	const std::wstring waveProblem = validateWaveDeclaration(file, judged.path(), bytes);
@@ -274,10 +265,10 @@ std::wstring validateIrSize(const JudgedPath& judged)
 		return waveProblem;
 
 	SF_INFO info{};
-	if (seekFile(0, SEEK_SET, file) < 0)
+	if (platform::seekFile(file, 0, SEEK_SET) < 0)
 		return L"";
 	SF_VIRTUAL_IO io = {fileLength, seekFile, readFile, writeFile, tellFile};
-	SNDFILE* opened = sf_open_virtual(&io, SFM_READ, &info, file);
+	SNDFILE* opened = sf_open_virtual(&io, SFM_READ, &info, platform::fileHandleUserData(file));
 	if (opened == nullptr)
 		return L"";
 	sndfile::Handle in(opened);
@@ -300,26 +291,39 @@ std::shared_ptr<const IrCacheEntry> loadIrCached(
 	if (failureReason != nullptr)
 		failureReason->clear();
 	const std::wstring& filename = judged.path();
-	HANDLE file = judged.leaf();
+	platform::FileHandle file = judged.leaf();
+#ifdef _WIN32
 	FILE_BASIC_INFO attributes = {};
-	if (file == nullptr || !GetFileInformationByHandleEx(file, FileBasicInfo, &attributes, sizeof(attributes)))
+	if (file == platform::invalidFileHandle
+		|| !GetFileInformationByHandleEx(file, FileBasicInfo, &attributes, sizeof(attributes)))
 		return nullptr;
+	const uint64_t modified = static_cast<uint64_t>(attributes.LastWriteTime.QuadPart);
+#else
+	const uint64_t modified = platform::modificationTime(file);
+	if (file == platform::invalidFileHandle || modified == 0)
+		return nullptr;
+#endif
 	const int sampleRateKey = static_cast<int>(sampleRate);
-	IrCacheKey key{ filename, static_cast<unsigned long long>(attributes.LastWriteTime.QuadPart),
+	IrCacheKey key{ filename, modified,
 		sampleRateKey, ignoreTrailingSilence };
 
 	if (auto entry = irCache().find(key))
 		return entry;
 
 	SF_INFO info{};
-	if (seekFile(0, SEEK_SET, file) < 0)
+	if (platform::seekFile(file, 0, SEEK_SET) < 0)
 		return nullptr;
 	SF_VIRTUAL_IO io = {fileLength, seekFile, readFile, writeFile, tellFile};
-	SNDFILE* opened = sf_open_virtual(&io, SFM_READ, &info, file);
+	SNDFILE* opened = sf_open_virtual(&io, SFM_READ, &info, platform::fileHandleUserData(file));
 	if (opened == nullptr)
 	{
+#ifdef _WIN32
+		const std::wstring reason = wintext::toWideString(sf_strerror(opened), CP_ACP);
+#else
+		const std::wstring reason = text::fromUtf8(sf_strerror(opened));
+#endif
 		return rejectIr(L"Error while reading impulse response file " + filename + L": "
-			+ wintext::toWideString(sf_strerror(opened), CP_ACP), failureReason);
+			+ reason, failureReason);
 	}
 	sndfile::Handle in(opened);
 	if (abs(sampleRate - info.samplerate) > 1.0)
@@ -353,7 +357,7 @@ std::shared_ptr<const IrCacheEntry> loadIrCached(
 	const uint64_t totalSamples = static_cast<uint64_t>(frames) * channels;
 	if (totalSamples > kMaxIrSamples)
 	{
-		const sf_count_t signedBytes = fileLength(file);
+		const sf_count_t signedBytes = platform::fileSize(file);
 		const uint64_t fileBytes = signedBytes > 0 ? static_cast<uint64_t>(signedBytes) : 0;
 		return rejectIr(sampleLimitProblem(filename, totalSamples, fileBytes), failureReason);
 	}

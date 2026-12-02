@@ -5,6 +5,7 @@
 	SPDX-License-Identifier: GPL-2.0-or-later
 */
 
+#include "Editor/helpers/EditorSettingsStore.h"
 #include <sstream>
 #include <QDrag>
 #include <QElapsedTimer>
@@ -24,8 +25,14 @@
 #include <QSettings>
 
 #define WIN32_LEAN_AND_MEAN
+#include <QtGlobal>
+#ifdef Q_OS_WIN
 #include <windows.h>
+#endif
+#include <QtGlobal>
+#ifdef Q_OS_WIN
 #include <shellapi.h>
+#endif
 
 #include "Editor/analysis/AnalysisMetric.h"
 #include "Editor/analysis/AnalysisPanelState.h"
@@ -45,7 +52,12 @@
 #include "MainWindow.h"
 #include "Editor/MainWindowParts/OpenDocument.h"
 #include "ui_MainWindow.h"
+#ifdef Q_OS_WIN
 #include "devices/DeviceAPOInfo.h"
+#else
+#include "devices/AbstractAPOInfo.h"
+#include <memory>
+#endif
 
 using std::find;
 using std::list;
@@ -162,7 +174,7 @@ void MainWindow::setupAnalysisMetricControls()
 		tr("The analyzer removes the configuration's bulk delay before measuring, so a filter's own phase is readable. "
 		   "Switch this on to put that delay back into the reading."));
 
-	QSettings settings = EditorSettings::openStore();
+	QSettings settings = EditorSettingsStore::openStore();
 	// One-time migration (audit #275 TD-01): these two keys used to be written
 	// through a default-constructed QSettings, which lands in Qt's fallback
 	// registry location instead of EDITOR_REGPATH. That store survived "Reset
@@ -209,14 +221,14 @@ void MainWindow::setupAnalysisMetricControls()
 		ui->includeBaseDelayCheckBox->setVisible(chosen != AnalysisMetric::MagnitudeDb);
 		updateAnalysisDockFloor(dockExtra);
 		if (!skinPersistenceSuppressed)
-			EditorSettings::openStore()
+			EditorSettingsStore::openStore()
 			.setValue(QLatin1String(EditorSettings::Keys::AnalysisViewMetric), metricSettingName(chosen));
 	});
 	connect(ui->includeBaseDelayCheckBox, &QCheckBox::toggled, this, [this](bool checked) {
 		if (eqGraphView != nullptr)
 			eqGraphView->setIncludeLatency(checked);
 		if (!skinPersistenceSuppressed)
-			EditorSettings::openStore()
+			EditorSettingsStore::openStore()
 			.setValue(QLatin1String(EditorSettings::Keys::AnalysisIncludeLatency), checked);
 	});
 

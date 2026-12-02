@@ -31,9 +31,8 @@
 
 #include "services/security/ConfigPathPolicy.h"
 #include "filters/VSTPluginCommand.h"
-#include "vst/VST3SpeakerMapping.h"
+
 #include "Editor/helpers/GUIHelper.h"
-#include "Editor/helpers/VstPanelCall.h"
 #include "Editor/FilterTable.h"
 #include "Editor/SkinManager.h"
 #include "Editor/skins/ISkin.h"
@@ -49,22 +48,26 @@ using std::shared_ptr;
 using std::unordered_map;
 using std::wstring;
 
-namespace
-{
-QString defaultPluginsDirectory()
-{
-	return QString::fromStdWString(VSTPluginLibrary::getDefaultPluginPath());
-}
-}
-
+#ifdef Q_OS_WIN
 VSTCardEditor::VSTCardEditor(shared_ptr<VSTPluginLibrary> library, const wstring& chunkData,
 	const unordered_map<wstring, float>& paramMap, bool stereoInput,
 	const std::optional<VST3BusContract>& busContract,
 	std::vector<std::wstring> deviceChannelNames, FilterTable* filterTable, QWidget* parent,
 	std::vector<std::wstring> inputChannels, std::vector<std::wstring> outputChannels)
+	: VSTCardEditor(makeVstCardBackend(VstCardBackend::Row::Card, std::move(library), chunkData, paramMap),
+		stereoInput, busContract, std::move(deviceChannelNames), filterTable, parent,
+		std::move(inputChannels), std::move(outputChannels))
+{
+}
+#endif
+
+VSTCardEditor::VSTCardEditor(std::unique_ptr<VstCardBackend> backend, bool stereoInput,
+	const std::optional<VST3BusContract>& busContract,
+	std::vector<std::wstring> deviceChannelNames, FilterTable* filterTable, QWidget* parent,
+	std::vector<std::wstring> inputChannels, std::vector<std::wstring> outputChannels)
 	: IFilterGUI(parent),
 	document(busContract, stereoInput, std::move(inputChannels), std::move(outputChannels)),
-	session(std::make_unique<VSTPluginSession>(VSTPluginSession::Row::Card, library, chunkData, paramMap)),
+	session(std::move(backend)),
 	deviceChannelNames(std::move(deviceChannelNames)),
 	filterTable(filterTable)
 {
@@ -194,8 +197,8 @@ VSTCardEditor::VSTCardEditor(shared_ptr<VSTPluginLibrary> library, const wstring
 		root->addWidget(fillBlock);
 
 	reference = new FileReferenceController(ReferenceCardKind::Vst,
-		FileReferenceController::displayPathForLibrary(QString::fromStdWString(library->getLibPath()),
-			defaultPluginsDirectory()), this);
+		FileReferenceController::displayPathForLibrary(session->libraryPath(),
+			session->defaultPluginsDirectory()), this);
 
 	// Let the active skin decorate this VST body (the row is recreated on
 	// skin switches, so construction is the only moment needed).
@@ -206,15 +209,15 @@ VSTCardEditor::VSTCardEditor(shared_ptr<VSTPluginLibrary> library, const wstring
 
 	// The card draws what the session reports; the session never touches
 	// the card's widgets beyond the embed host it is handed.
-	connect(session.get(), &VSTPluginSession::statusChanged, this, &VSTCardEditor::updateReferenceState);
-	connect(session.get(), &VSTPluginSession::loadFinished, this, &VSTCardEditor::pluginLoadFinished);
-	connect(session.get(), &VSTPluginSession::stateChanged, this, &VSTCardEditor::pluginStateChanged);
-	connect(session.get(), &VSTPluginSession::automated, this, &VSTCardEditor::pluginStateChanged);
-	connect(session.get(), &VSTPluginSession::embedStateChanged, this, &VSTCardEditor::embedStateChanged);
+	connect(session.get(), &VstCardBackend::statusChanged, this, &VSTCardEditor::updateReferenceState);
+	connect(session.get(), &VstCardBackend::loadFinished, this, &VSTCardEditor::pluginLoadFinished);
+	connect(session.get(), &VstCardBackend::stateChanged, this, &VSTCardEditor::pluginStateChanged);
+	connect(session.get(), &VstCardBackend::automated, this, &VSTCardEditor::pluginStateChanged);
+	connect(session.get(), &VstCardBackend::embedStateChanged, this, &VSTCardEditor::embedStateChanged);
 	// The chunk scan answers from the background probe thread (audit #467 TD-59).
-	connect(session.get(), &VSTPluginSession::chunkPermissionWarningChanged,
+	connect(session.get(), &VstCardBackend::chunkPermissionWarningChanged,
 		this, &VSTCardEditor::updatePermissionWarning);
-	connect(session.get(), &VSTPluginSession::sizeRequested, this, [this](int w, int h) {
+	connect(session.get(), &VstCardBackend::sizeRequested, this, [this](int w, int h) {
 		frame->setFixedSize(w, h);
 	});
 	session->setEmbedHost(frame, [this](bool shown) { frame->setVisible(shown); });
@@ -227,7 +230,7 @@ VSTCardEditor::VSTCardEditor(shared_ptr<VSTPluginLibrary> library, const wstring
 
 VSTCardEditor::~VSTCardEditor()
 {
-	if (session->instance() != nullptr && session->embedded())
+	if (session->loaded() && session->embedded())
 		embedToggled(false);
 }
 
@@ -381,7 +384,7 @@ void VSTCardEditor::loadPreferences(const QVariantMap& prefs)
 		updateFillRails();
 	}
 
-	if (prefs.value("embed").toBool())
+	if (session->panelsAvailable() && prefs.value("embed").toBool())
 		embedAction->setChecked(true);   // embedToggled requests the load before embedding.
 	else
 		session->requestPlugin();
@@ -399,10 +402,13 @@ void VSTCardEditor::storePreferences(QVariantMap& prefs)
 		prefs.insert("slotFillCollapsed", fillCollapsed);
 }
 
+#ifdef Q_OS_WIN
 const VSTPluginSession* VSTCardEditor::pluginSession() const
 {
-	return session.get();
+	return session->windowsSession();
 }
+
+#endif
 
 void VSTCardEditor::openPanel()
 {
@@ -433,9 +439,8 @@ void VSTCardEditor::pluginStateChanged()
 void VSTCardEditor::updateReferenceState()
 {
 	const QScopedValueRollback<bool> updating(updatingReferenceState, true);
-	const std::shared_ptr<VSTPluginLibrary>& library = session->library();
-	const VSTPluginSession::Status& status = session->status();
-	reference->setResolvedPath(QString::fromStdWString(library->getLibPath()));
+	const VstCardBackend::Status status = session->status();
+	reference->setResolvedPath(session->libraryPath());
 	ReferenceCardState state = reference->describe(tr("No plugin selected"));
 	// Plugins routinely live in absolute system paths (Common Files\VST3);
 	// the ABS portability hazard badge is noise on a VST slot.
@@ -454,14 +459,14 @@ void VSTCardEditor::updateReferenceState()
 		// TD-59), nothing that needs the file is offered.
 		if (state.checking)
 			state.nameClickable = false;
-		else if (session->instance() != nullptr)
+		else if (session->loaded())
 		{
 			// A .dll can host VST3 and a .vst3 bundle can still load as VST2;
 			// the format badge speaks only after the loader established the
 			// actual ABI (the extension is not format evidence, issue #216).
-			state.formatBadge = library->isVST3()
+			state.formatBadge = session->isVST3()
 				? QStringLiteral("VST3") : QStringLiteral("VST2");
-			const QString pluginName = QString::fromStdWString(session->instance()->getName());
+			const QString pluginName = session->pluginName();
 			if (!pluginName.trimmed().isEmpty())
 				state.name = pluginName;
 			state.nameClickable = true;
@@ -469,7 +474,7 @@ void VSTCardEditor::updateReferenceState()
 		else if (!state.missing)
 		{
 			// A present library can be retried once the pending load finishes.
-			state.nameClickable = !status.loading;
+			state.nameClickable = session->panelsAvailable() && !status.loading;
 			if (status.critical && !status.text.isEmpty())
 			{
 				state.statusText = status.text;
@@ -496,7 +501,7 @@ void VSTCardEditor::updateReferenceState()
 	QString problem;
 	if (!reference->writtenPath().isEmpty() && !state.missing && !state.checking)
 	{
-		const QString libraryPath = QString::fromStdWString(library->getLibPath());
+		const QString libraryPath = session->libraryPath();
 		const QString configPath = filterTable != nullptr ? filterTable->getConfigPath() : QString();
 		const QString question = libraryPath + QLatin1Char('\n') + configPath;
 		if (audioServiceQuestion != question)
@@ -547,7 +552,8 @@ void VSTCardEditor::updateReferenceState()
 	selectButton->setText(locate ? tr("Locate...") : QString());
 	selectButton->setToolTip(locate ? tr("Locate the missing plugin library") : tr("Select VST plugin"));
 	openPanelButton->setEnabled(!state.missing && !state.checking && !reference->writtenPath().isEmpty()
-		&& !session->loading());
+		&& session->panelsAvailable() && !session->loading());
+	embedAction->setEnabled(session->panelsAvailable());
 
 	view->setState(state);
 	if (state.checking)
@@ -580,7 +586,6 @@ VstBusFrameState::Tone frameTone(VSTBusVerdict::Tone tone)
 void VSTCardEditor::updateBusControls()
 {
 	const VSTBusModel& busModel = document.bus();
-	VSTPluginInstance* effect = session->instance();
 
 	removeBusAction->setEnabled(busModel.contract().has_value());
 	busStrip->setBusLayouts(busModel.input(), busModel.output());
@@ -590,32 +595,10 @@ void VSTCardEditor::updateBusControls()
 	facts.requestedInput = busModel.input();
 	facts.requestedOutput = busModel.output();
 	facts.migratedLegacyStereoInput = busModel.migratedLegacyStereoInput();
-	facts.instanceLoaded = effect != nullptr;
-	facts.isVST3 = effect != nullptr && session->library()->isVST3();
+	facts.instanceLoaded = session->loaded();
+	facts.isVST3 = session->loaded() && session->isVST3();
 	facts.embedded = session->embedded();
-	if (facts.negotiates())
-	{
-		// An absent contract uses the engine's automatic request, including the
-		// plug-in's declared upmixer role (audit #467 TD-19).
-		VSTPluginInstance::NegotiationRequest request;
-		request.contract = busModel.contract();
-		request.channelNames = deviceChannelNames;
-		request.channelCount = !deviceChannelNames.empty()
-			? static_cast<int>(deviceChannelNames.size())
-			: std::max({2, effect->numInputs(), effect->numOutputs()});
-		VSTPluginInstance::NegotiationResult result;
-		facts.accepted = vstPanelCallGuarded([&] {
-			result = effect->negotiate(request);
-			return result.accepted;
-		});
-		if (facts.accepted && facts.anyAuto())
-		{
-			facts.negotiatedInput = result.inputLayout;
-			facts.negotiatedOutput = result.outputLayout;
-			facts.negotiatedInputChannels = result.inputs;
-			facts.negotiatedOutputChannels = result.outputs;
-		}
-	}
+	session->negotiate(facts, busModel.contract(), deviceChannelNames);
 
 	busVerdict = VSTBusVerdict::describe(facts);
 	// A strip whose selectors cannot be used is the skin's to keep or drop
@@ -646,7 +629,7 @@ void VSTCardEditor::pathCommitted(const QString& text)
 
 void VSTCardEditor::selectFile()
 {
-	const QString pluginsDirectory = defaultPluginsDirectory();
+	const QString pluginsDirectory = session->defaultPluginsDirectory();
 	const QString absolutePath = FileReferenceController::chooseVstLibrary(this,
 		tr("Select VST plugin"), tr("VST plugins (*.dll *.vst3)"), reference->writtenPath(),
 		pluginsDirectory, /*skinned=*/ true);
@@ -662,7 +645,7 @@ void VSTCardEditor::importToConfig()
 	if (filterTable == nullptr)
 		return;
 
-	reference->setResolvedPath(QString::fromStdWString(session->library()->getLibPath()));
+	reference->setResolvedPath(session->libraryPath());
 	if (!reference->importIntoConfig(this, filterTable->getConfigPath(), /*pluginLibrary=*/ true))
 		return;
 
@@ -738,7 +721,7 @@ void VSTCardEditor::updatePermissionWarning()
 #include <vector>
 
 #include "FilterCardEditorRegistry.h"
-#include "vst/VSTPluginLibrary.h"
+
 
 REGISTER_FILTER_CARD_EDITOR(VSTPlugin, [](FilterTable* filterTable, const QString&, const QString& parameters) -> IFilterGUI* {
 	// Parse straight into the shared command struct, like the legacy row's
@@ -760,7 +743,7 @@ REGISTER_FILTER_CARD_EDITOR(VSTPlugin, [](FilterTable* filterTable, const QStrin
 		// the StereoInput flag with it (the parser rejects the two together).
 		const std::optional<VST3BusContract> busContract = cmd.hasBusContract
 			? std::optional<VST3BusContract>(cmd.busContract) : std::nullopt;
-		editor = new VSTCardEditor(VSTPluginLibrary::getInstance(cmd.libraryPath), cmd.chunkData, cmd.paramMap,
+		editor = new VSTCardEditor(makeVstCardBackend(VstCardBackend::Row::Card, cmd.libraryPath, cmd.chunkData, cmd.paramMap),
 			cmd.hasBusContract ? false : cmd.stereoInput, busContract,
 			filterTable != nullptr ? filterTable->getChannelNames() : std::vector<std::wstring>(),
 			filterTable, nullptr,
@@ -769,7 +752,7 @@ REGISTER_FILTER_CARD_EDITOR(VSTPlugin, [](FilterTable* filterTable, const QStrin
 	}
 	else
 	{
-		editor = new VSTCardEditor(VSTPluginLibrary::getInstance(L""), L"", std::unordered_map<std::wstring, float>(),
+		editor = new VSTCardEditor(makeVstCardBackend(VstCardBackend::Row::Card, L"", L"", {}),
 			false, std::nullopt, std::vector<std::wstring>(), filterTable);
 	}
 	return editor;

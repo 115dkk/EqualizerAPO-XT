@@ -163,8 +163,7 @@ void writeUint32(std::ofstream& stream, uint32_t value)
 
 std::wstring writeOversizedWavHeader(test::Harness& harness, const std::wstring& fileName)
 {
-	const std::wstring path = testDirectory() + L"\\" + fileName;
-	trackWrittenFile(path);
+	const std::wstring path = testFilePath(fileName);
 	std::ofstream stream(path, std::ios::binary | std::ios::trunc);
 	stream.write("RIFF", 4);
 	writeUint32(stream, UINT32_MAX);
@@ -187,8 +186,7 @@ std::wstring writeOversizedWavHeader(test::Harness& harness, const std::wstring&
 std::wstring writeSparseFile(test::Harness& harness, const std::wstring& fileName,
 	uint64_t size)
 {
-	const std::wstring path = testDirectory() + L"\\" + fileName;
-	trackWrittenFile(path);
+	const std::wstring path = testFilePath(fileName);
 	HANDLE file = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
 		FILE_ATTRIBUTE_NORMAL, nullptr);
 	harness.require(file != INVALID_HANDLE_VALUE, "the oversized configuration file opens");
@@ -888,6 +886,7 @@ TEST_CASE(EngineOrchestrationTests, testConfigReferencedRemotePathsAreRefused)
 			errors.push_back(&entry);
 	}
 
+#ifdef _WIN32
 	harness.requireEqual(errors.size(), size_t(5),
 		"the five remote references are refused and the local lines still load");
 	for (size_t index = 0; index < errors.size(); ++index)
@@ -900,6 +899,23 @@ TEST_CASE(EngineOrchestrationTests, testConfigReferencedRemotePathsAreRefused)
 		harness.expect(entry.text.find(L"network share") != std::wstring::npos,
 			"a remote path refusal identifies the network-share policy");
 	}
+#else
+	// Android has no remote-drive policy: these spellings are local absolute
+	// names. Four file-backed commands report the missing files; the VST stub
+	// parses its line and supplies a pass-through filter without loading a module.
+	harness.requireEqual(errors.size(), size_t(4),
+		"the four missing local files are reported and the VST stub still loads");
+	for (size_t index = 0; index < errors.size(); ++index)
+	{
+		const ConfigLoadTraceEntry& entry = *errors[index];
+		harness.expectEqual(entry.line, static_cast<int>(index + 1),
+			"local file errors are reported on lines 1 through 4 in order");
+		harness.expect(entry.error, "a missing local file is flagged as an error");
+		harness.expect(entry.file == configPath, "a missing local file names its configuration file");
+		harness.expect(entry.text.find(L"errno") != std::wstring::npos,
+			"a missing local file names the POSIX error");
+	}
+#endif
 
 	processDcBlock(engine, 0.0f, 0.0f, 512);
 	harness.expect(engine.loadConfig(configPath),
@@ -947,8 +963,14 @@ TEST_CASE(EngineOrchestrationTests, testMissingReferencedFilesAreReportedAndLoad
 				"the missing-file error is attached to its reference line");
 			harness.expect(errors[0]->text.find(item.missingName) != std::wstring::npos,
 				"the missing-file error names the referenced file");
+#ifdef _WIN32
 			harness.expect(errors[0]->text.find(L"(error 2)") != std::wstring::npos,
 				"the missing-file error includes the Win32 code");
+#else
+			harness.expect(errors[0]->text.find(L"No such file or directory") != std::wstring::npos
+				&& errors[0]->text.find(L"(errno 2)") != std::wstring::npos,
+				"the missing-file error includes the POSIX reason and errno");
+#endif
 		}
 
 		const std::vector<float> output = processDcBlock(engine, 1.0f, 1.0f, 480);

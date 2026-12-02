@@ -12,9 +12,11 @@
 #include <set>
 #include <utility>
 
+#ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <objbase.h>
+#endif
 
 #include "filters/SendCommand.h"
 #include "parser/NumericText.h"
@@ -70,6 +72,7 @@ namespace
 
 std::wstring SendCommand::canonicalEndpoint(const std::wstring& value)
 {
+#ifdef _WIN32
 	if (value.size() < 2 || value.front() != L'{' || value.back() != L'}')
 		return L"";
 
@@ -81,6 +84,21 @@ std::wstring SendCommand::canonicalEndpoint(const std::wstring& value)
 	if (StringFromGUID2(guid, buffer, static_cast<int>(sizeof(buffer) / sizeof(buffer[0]))) == 0)
 		return L"";
 	return text::toLower(buffer);
+#else
+	if (value.size() != 38 || value.front() != L'{' || value.back() != L'}')
+		return L"";
+	for (size_t index = 1; index + 1 < value.size(); ++index)
+	{
+		const bool separator = index == 9 || index == 14 || index == 19 || index == 24;
+		const wchar_t character = value[index];
+		const bool asciiHex = (character >= L'0' && character <= L'9')
+			|| (character >= L'a' && character <= L'f')
+			|| (character >= L'A' && character <= L'F');
+		if (separator ? character != L'-' : !asciiHex)
+			return L"";
+	}
+	return text::toLower(value);
+#endif
 }
 
 bool SendCommand::parse(const std::wstring& command, const std::wstring& parameters,

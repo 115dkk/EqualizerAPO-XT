@@ -5,7 +5,10 @@
 */
 
 #include "BackgroundProbe.h"
+#include <QtGlobal>
+#ifdef Q_OS_WIN
 #include "platform/windows/ThreadWait.h"
+#endif
 
 #include <condition_variable>
 #include <deque>
@@ -18,8 +21,12 @@
 #include <QPointer>
 
 #define WIN32_LEAN_AND_MEAN
+#include <QtGlobal>
+#ifdef Q_OS_WIN
 #include <windows.h>
 #include <objbase.h>
+#endif
+#include <chrono>
 
 namespace
 {
@@ -75,7 +82,19 @@ public:
 	bool shutdown()
 	{
 		requestStop();
+#ifdef Q_OS_WIN
 		return winutil::joinThreadFor(worker, BackgroundProbe::kShutdownTimeoutMs);
+#else
+		if (!worker.joinable())
+			return true;
+		std::unique_lock<std::mutex> lock(mutex);
+		if (!condition.wait_for(lock, std::chrono::milliseconds(BackgroundProbe::kShutdownTimeoutMs),
+			[this] { return finished; }))
+			return false;
+		lock.unlock();
+		worker.join();
+		return true;
+#endif
 	}
 
 	void abandon()
@@ -108,7 +127,9 @@ private:
 	{
 		// The endpoint probes need COM on this thread; the multithreaded
 		// apartment needs no message pump.
+#ifdef Q_OS_WIN
 		const HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+#endif
 		for (;;)
 		{
 			Item item;
@@ -141,8 +162,16 @@ private:
 						done();
 				}, Qt::QueuedConnection);
 		}
+#ifdef Q_OS_WIN
 		if (SUCCEEDED(com))
 			CoUninitialize();
+#else
+		{
+			std::lock_guard<std::mutex> lock(mutex);
+			finished = true;
+		}
+		condition.notify_all();
+#endif
 	}
 
 	std::mutex mutex;
@@ -150,6 +179,9 @@ private:
 	std::deque<Item> queued;
 	Receiver* receiver = nullptr;
 	bool stopping = false;
+#ifndef Q_OS_WIN
+	bool finished = false;
+#endif
 	std::thread worker;
 };
 

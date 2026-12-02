@@ -25,9 +25,13 @@ BeforeAll {
         }
     )
     # AlignedMemory logs a failed allocation, and the allocator has no other way
-    # to report one. That include is the one known exception; nothing else under
-    # runtime/ may include services/.
-    $script:KnownOutOfScope = @('runtime/memory/AlignedMemory.cpp|services')
+    # to report one. That include is the one known exception, in the Windows
+    # implementation and in its POSIX sibling; nothing else under runtime/ may
+    # include services/.
+    $script:KnownOutOfScope = @(
+        'runtime/memory/AlignedMemory.cpp|services',
+        'runtime/memory/AlignedMemoryPosix.cpp|services'
+    )
 }
 
 Describe 'folder include layers' {

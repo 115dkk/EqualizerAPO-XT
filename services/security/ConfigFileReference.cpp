@@ -46,7 +46,7 @@ wstring expandEnvironmentStrings(const wstring& value)
 
 ConfigFileReference::Target::operator bool() const
 {
-	return refusal.empty() && path.leaf() != nullptr;
+	return refusal.empty() && path.leaf() != platform::invalidFileHandle;
 }
 
 wstring ConfigFileReference::Target::problem(const wchar_t* what) const
@@ -108,20 +108,20 @@ ConfigFileReference::Target ConfigFileReference::library(const wstring& pluginFo
 	return ConfigPathPolicy::judge(resolveLibrary(pluginFolder, reference), configPath, true);
 }
 
-HANDLE JudgedPath::leaf() const
+platform::FileHandle JudgedPath::leaf() const
 {
-	if (file == nullptr)
-		return nullptr;
+	if (file == platform::invalidFileHandle)
+		return platform::invalidFileHandle;
 	FILE_ATTRIBUTE_TAG_INFO info = {};
 	if (!GetFileInformationByHandleEx(file, FileAttributeTagInfo, &info, sizeof(info)))
-		return nullptr;
+		return platform::invalidFileHandle;
 	// A writer may set reparse data in place after judgment. Never follow it,
 	// and do not hand even a no-follow leaf to a reader once it became a link.
 	if ((info.FileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0
 		|| ((info.FileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0 && IsReparseTagNameSurrogate(info.ReparseTag)))
 	{
 		SetLastError(ERROR_CANT_ACCESS_FILE);
-		return nullptr;
+		return platform::invalidFileHandle;
 	}
 	return file;
 }

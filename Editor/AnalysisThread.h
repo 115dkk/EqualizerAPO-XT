@@ -31,7 +31,12 @@
 #include <fftw3.h>
 
 #include "engine/ConfigLoadTrace.h"
+#include "devices/AbstractAPOInfo.h"
+#ifdef _WIN32
+// Windows sources that include this header still expect the device type to
+// arrive with it, as it did before the header became portable.
 #include "devices/DeviceAPOInfo.h"
+#endif
 #include "Editor/analysis/AnalysisRequestFence.h"
 #include "Editor/analysis/AnalysisResponse.h"
 #include "dsp/FftwRAII.h"

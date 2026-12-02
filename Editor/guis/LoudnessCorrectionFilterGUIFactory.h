@@ -24,7 +24,9 @@
 #include <QTimer>
 #include "Editor/IFilterGUIFactory.h"
 #include "Editor/FilterTable.h"
+#ifdef Q_OS_WIN
 #include "filters/loudnessCorrection/VolumeController.h"
+#endif
 
 class LoudnessCorrectionFilterGUIFactory : public IFilterGUIFactory
 {
@@ -43,6 +45,8 @@ private slots:
 private:
 	FilterTable* filterTable = nullptr;
 	QTimer* timer = nullptr;
+#ifdef Q_OS_WIN
 	std::unique_ptr<VolumeController> volumeController;
+#endif
 	double lastVolume = -1;
 };

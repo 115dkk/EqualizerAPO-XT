@@ -6,7 +6,7 @@
 
 QT       += core gui
 # QGuiApplicationPrivate::qtGuiThreadPool (helpers/PluginLoadQueue.cpp).
-QT       += gui-private
+win32: QT += gui-private
 
 greaterThan(QT_MAJOR_VERSION, 4): QT += widgets
 
@@ -28,7 +28,7 @@ CONFIG += object_parallel_to_source no_batch
 
 PRECOMPILED_HEADER = stable.h
 QMAKE_CXXFLAGS_WARN_ON -= -w34100
-QMAKE_CXXFLAGS_RELEASE += /O2
+win32: QMAKE_CXXFLAGS_RELEASE += /O2
 
 DEFINES += _UNICODE
 DEFINES += MUP_USE_WIDE_STRING
@@ -924,12 +924,14 @@ contains(QT_ARCH, arm64) {
 }
 
 INCLUDEPATH += $$PWD/.. $$PWD/../SubwooferRoutingCore/include $$LIBSNDFILE_INCLUDE $$FFTW_INCLUDE $$MUPARSERX_INCLUDE $$VELOPACK_INCLUDE $$VST3_SDK $$HIGHWAY_INCLUDE
+win32 {
 LIBS += avrt.lib user32.lib shell32.lib comctl32.lib uuid.lib advapi32.lib version.lib ole32.lib Shlwapi.lib authz.lib crypt32.lib dbghelp.lib winmm.lib uiautomationcore.lib sndfile.lib libfftw3.lib $$VELOPACK_IMPORT_LIB
 
 build_pass:CONFIG(debug, debug|release) {
 	LIBS += muparserxd.lib
 } else {
 	LIBS += muparserx.lib
+}
 }
 
 include($$PWD/../common.pri)
@@ -938,7 +940,10 @@ include(skins/minimal/minimal.pri)
 include(skins/flat/flat.pri)
 include(skins/rack/rack.pri)
 include(skins/matrix/matrix.pri)
-QMAKE_LIBDIR += $$LIBSNDFILE_LIB $$FFTW_LIB $$MUPARSERX_LIB $$VELOPACK_LIB
+win32: QMAKE_LIBDIR += $$LIBSNDFILE_LIB $$FFTW_LIB $$MUPARSERX_LIB $$VELOPACK_LIB
+HEADERS += widgets/cards/VstCardBackend.h
+win32: SOURCES += widgets/cards/VstCardBackendWin.cpp
+android: include(android.pri)
 
 # The Editor deliberately does NOT link Common.lib: every engine source it
 # needs is compiled directly (SOURCES above) under the Editor's own SIMD
@@ -956,7 +961,7 @@ TRANSLATIONS += translations/Editor_de.ts \
 	translations/Editor_ko.ts \
 	translations/Editor_zh_CN.ts
 
-RC_FILE = Editor.rc
+win32: RC_FILE = Editor.rc
 
 DISTFILES += ../uncrustify.cfg
 

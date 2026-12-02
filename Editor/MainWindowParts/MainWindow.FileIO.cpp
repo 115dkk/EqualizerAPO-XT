@@ -22,8 +22,14 @@
 #include <QSettings>
 
 #define WIN32_LEAN_AND_MEAN
+#include <QtGlobal>
+#ifdef Q_OS_WIN
 #include <windows.h>
+#endif
+#include <QtGlobal>
+#ifdef Q_OS_WIN
 #include <shellapi.h>
+#endif
 
 #include "services/logging/Logging.h"
 #include "Editor/helpers/CrashHandler.h"
@@ -65,7 +71,9 @@ void MainWindow::load(QString path)
 	QElapsedTimer timer;
 	timer.start();
 
+#ifdef Q_OS_WIN
 	CrashHandler::setBreadcrumb(L"opening file " + path.toStdWString());
+#endif
 	ConfigFileCodec::ReadResult readResult = ConfigFileCodec::readConfig(path);
 	if (!readResult.ok)
 	{

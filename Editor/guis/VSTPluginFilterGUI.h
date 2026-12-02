@@ -22,9 +22,15 @@
 #include <memory>
 #include <optional>
 #include "Editor/IFilterGUI.h"
-#include "Editor/widgets/cards/VSTPluginSession.h"
+#include "Editor/widgets/cards/VstCardBackend.h"
 #include "Editor/widgets/cards/VSTRowDocument.h"
+#ifdef _WIN32
+// Windows sources still expect the session and the plug-in library to
+// arrive with this header, as they did before it became portable.
+#include "Editor/widgets/cards/VSTPluginSession.h"
 #include "vst/VSTPluginLibrary.h"
+#endif
+
 
 class QCheckBox;
 
@@ -41,7 +47,12 @@ class VSTPluginFilterGUI : public IFilterGUI
 	Q_OBJECT
 
 public:
+#ifdef Q_OS_WIN
 	explicit VSTPluginFilterGUI(std::shared_ptr<VSTPluginLibrary> library, const std::wstring& chunkData, const std::unordered_map<std::wstring, float>& paramMap,
+		bool stereoInput = false, const std::optional<VST3BusContract>& busContract = std::nullopt,
+		std::vector<std::wstring> inputChannels = {}, std::vector<std::wstring> outputChannels = {});
+#endif
+	explicit VSTPluginFilterGUI(std::unique_ptr<VstCardBackend> backend,
 		bool stereoInput = false, const std::optional<VST3BusContract>& busContract = std::nullopt,
 		std::vector<std::wstring> inputChannels = {}, std::vector<std::wstring> outputChannels = {});
 	~VSTPluginFilterGUI() override;
@@ -77,7 +88,7 @@ private:
 	// The bus contract and the per-slot channel fill, edited by the two bus
 	// dropdowns and the plain combo rows below them.
 	VSTRowDocument document;
-	std::unique_ptr<VSTPluginSession> session;
+	std::unique_ptr<VstCardBackend> session;
 	bool fillCollapsed = false;
 	bool fillCollapsedFromPrefs = false;
 	QWidget* inputFillRow = nullptr;

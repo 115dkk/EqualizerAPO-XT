@@ -18,7 +18,9 @@
 
 #include "stdafx.h"
 #include "text/WideString.h"
+#ifdef _WIN32
 #include "platform/windows/TextEncoding.h"
+#endif
 #include "SubwooferRoutingCommand.h"
 
 #include <cwctype>
@@ -27,7 +29,9 @@
 
 namespace
 {
+#ifdef _WIN32
 constexpr unsigned Utf8CodePage = 65001;
+#endif
 
 bool fail(std::wstring* error)
 {
@@ -46,12 +50,20 @@ size_t skipWhitespace(const std::wstring& text, size_t position)
 
 std::string subwooferRoutingToUtf8(const std::wstring& text)
 {
+#ifdef _WIN32
 	return wintext::toNarrowString(text, Utf8CodePage);
+#else
+	return text::toUtf8(text);
+#endif
 }
 
 std::wstring subwooferRoutingFromUtf8(const std::string& text)
 {
+#ifdef _WIN32
 	return wintext::toWideString(text, Utf8CodePage);
+#else
+	return text::fromUtf8(text);
+#endif
 }
 
 const subroute::ValidationDiagnostic* firstSubwooferRoutingValidationError(

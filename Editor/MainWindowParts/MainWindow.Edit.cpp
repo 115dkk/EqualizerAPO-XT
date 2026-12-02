@@ -26,8 +26,14 @@
 #include <QTimer>
 
 #define WIN32_LEAN_AND_MEAN
+#include <QtGlobal>
+#ifdef Q_OS_WIN
 #include <windows.h>
+#endif
+#include <QtGlobal>
+#ifdef Q_OS_WIN
 #include <shellapi.h>
+#endif
 
 #include "services/logging/Logging.h"
 #include "audio/ChannelLayout.h"

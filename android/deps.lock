@@ -1,0 +1,23 @@
+# Shell-sourceable dependency pins for android/scripts/build-deps.sh.
+# FFTW_SHA256 and LIBSNDFILE_SHA256 were computed from the official URLs below
+# on 2026-12-02. MUPARSERX_SHA256 comes from .github/simd-variants.psd1
+# DependencyReleases['115dkk/muparserx'] for the ARM64 asset. HIGHWAY_SHA256 was
+# computed from GitHub's source archive for the HighwayCommit already pinned in
+# .github/simd-variants.psd1.
+
+FFTW_VERSION='3.3.10'
+FFTW_URL='https://fftw.org/fftw-3.3.10.tar.gz'
+FFTW_SHA256='56c932549852cddcfafdab3820b0200c7742675be92179e59e6215b340e26467'
+
+LIBSNDFILE_VERSION='1.2.2'
+LIBSNDFILE_URL='https://github.com/libsndfile/libsndfile/releases/download/1.2.2/libsndfile-1.2.2.tar.xz'
+LIBSNDFILE_SHA256='3799ca9924d3125038880367bf1468e53a1b7e3686a934f098b7e1d286cdb80e'
+
+MUPARSERX_VERSION='4.0.13-eapo1'
+MUPARSERX_ASSET='muparserx-msvc-release-ARM64.zip'
+MUPARSERX_URL='https://github.com/115dkk/muparserx/releases/download/4.0.13-eapo1/muparserx-msvc-release-ARM64.zip'
+MUPARSERX_SHA256='7b2e9ce0e4398e8f3b1adc9ec1f2be346c025019654a73ead179430e06af2773'
+
+HIGHWAY_COMMIT='2607d3b5b0113992fe84d3848859eae13b3b52c1'
+HIGHWAY_URL='https://github.com/google/highway/archive/2607d3b5b0113992fe84d3848859eae13b3b52c1.tar.gz'
+HIGHWAY_SHA256='741d705781e0b3e406beda8f1f994fbae01321237ce8023a1ad90fbaf7940c25'

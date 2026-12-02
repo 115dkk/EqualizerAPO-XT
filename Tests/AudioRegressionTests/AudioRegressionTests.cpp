@@ -38,7 +38,9 @@
 #include "Tests/TestHarness.h"
 #include "Tests/WavFixtures.h"
 
+#ifdef _WIN32
 #pragma comment(lib, "bcrypt.lib")
+#endif
 
 namespace
 {

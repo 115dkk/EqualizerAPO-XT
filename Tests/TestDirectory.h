@@ -2,14 +2,6 @@
 	This file is part of EqualizerAPO-XT, a system-wide equalizer.
 	Copyright (C) 2026 115dkk
 	SPDX-License-Identifier: GPL-2.0-or-later
-
-	Per-process temporary test directory with tracked cleanup - the safest of
-	the seven hand-rolled temp-directory fixtures the suites used to carry
-	(audit #275 D5/TD-23; the pattern is EngineOrchestrationTests', which was
-	the only copy with a PID suffix and a cleanup list). Header-only and
-	framework-free like TestHarness.h. Audit #348 D4/TD-72 moved the
-	remaining hand-written temporary paths here; docs/TestSeams.md lists the
-	users and the one fixture that stays on its own.
 */
 
 #pragma once
@@ -18,85 +10,84 @@
 #include <string>
 #include <vector>
 
+#ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#else
+#include <cstdlib>
+#include <filesystem>
+#include <unistd.h>
+#include "text/WideString.h"
+#endif
 
 namespace test
 {
-
-// One directory per (suite, process): parallel runs on one machine cannot
-// collide, and removeAll() deletes exactly the files this object created.
 class TestDirectory
 {
 public:
 	explicit TestDirectory(const std::wstring& suiteName)
 	{
+#ifdef _WIN32
 		wchar_t tempPath[MAX_PATH] = {};
 		DWORD length = GetTempPathW(MAX_PATH, tempPath);
 		path_ = (length > 0 && length < MAX_PATH) ? tempPath : L".\\";
 		path_ += suiteName + L"-" + std::to_wstring(GetCurrentProcessId());
 		CreateDirectoryW(path_.c_str(), nullptr);
+#else
+		const char* temporary = std::getenv("TMPDIR");
+		path_ = text::fromUtf8(temporary == nullptr ? "/data/local/tmp" : temporary)
+			+ L"/" + suiteName + L"-" + std::to_wstring(getpid());
+		std::filesystem::create_directories(text::toUtf8(path_));
+#endif
 	}
 
-	const std::wstring& path() const {return path_;}
-
-	// Returns the full path for a file inside the directory and remembers it
-	// for removeAll(). The caller writes the file itself (or hands the path to
-	// the code under test to write).
+	const std::wstring& path() const { return path_; }
 	std::wstring trackFile(const std::wstring& fileName)
 	{
+#ifdef _WIN32
 		std::wstring full = path_ + L"\\" + fileName;
+#else
+		std::wstring nativeName = fileName;
+		std::replace(nativeName.begin(), nativeName.end(), L'\\', L'/');
+		std::wstring full = path_ + L"/" + nativeName;
+#endif
 		files_.push_back(full);
 		return full;
 	}
-
-	// Registers an already-computed full path for removeAll(); for call sites
-	// that build their paths through path() directly.
-	void track(const std::wstring& fullPath)
-	{
-		files_.push_back(fullPath);
-	}
-
-	// Creates and tracks a directory below this fixture. A name may itself have
-	// parent components that the caller created through earlier subdirectory()
-	// calls.
+	void track(const std::wstring& fullPath) { files_.push_back(fullPath); }
 	std::wstring subdirectory(const std::wstring& name)
 	{
+#ifdef _WIN32
 		std::wstring full = path_ + L"\\" + name;
 		CreateDirectoryW(full.c_str(), nullptr);
+#else
+		std::wstring nativeName = name;
+		std::replace(nativeName.begin(), nativeName.end(), L'\\', L'/');
+		std::wstring full = path_ + L"/" + nativeName;
+		std::filesystem::create_directories(text::toUtf8(full));
+#endif
 		directories_.push_back(full);
 		return full;
 	}
-
-	// Tracks a directory whose creation must stay at the call site, such as an
-	// ACL or reparse-point fixture.
-	void trackDirectory(const std::wstring& fullPath)
-	{
-		directories_.push_back(fullPath);
-	}
-
-	// Deletes every tracked file, then tracked directories from deepest to
-	// shallowest, then the fixture root. The final removal only succeeds if
-	// nothing untracked was left behind, so leaks remain visible on disk.
+	void trackDirectory(const std::wstring& fullPath) { directories_.push_back(fullPath); }
 	void removeAll()
 	{
-		for (const std::wstring& file : files_)
-			DeleteFileW(file.c_str());
-		files_.clear();
+#ifdef _WIN32
+		for (const std::wstring& file : files_) DeleteFileW(file.c_str());
 		std::stable_sort(directories_.begin(), directories_.end(),
-			[](const std::wstring& left, const std::wstring& right) {
-				return left.size() > right.size();
-			});
-		for (const std::wstring& directory : directories_)
-			RemoveDirectoryW(directory.c_str());
-		directories_.clear();
+			[](const std::wstring& left, const std::wstring& right) { return left.size() > right.size(); });
+		for (const std::wstring& directory : directories_) RemoveDirectoryW(directory.c_str());
 		RemoveDirectoryW(path_.c_str());
+#else
+		std::error_code error;
+		std::filesystem::remove_all(text::toUtf8(path_), error);
+#endif
+		files_.clear();
+		directories_.clear();
 	}
-
 private:
 	std::wstring path_;
 	std::vector<std::wstring> files_;
 	std::vector<std::wstring> directories_;
 };
-
-} // namespace test
+}

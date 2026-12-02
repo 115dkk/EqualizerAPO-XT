@@ -24,8 +24,14 @@
 #include <QSettings>
 
 #define WIN32_LEAN_AND_MEAN
+#include <QtGlobal>
+#ifdef Q_OS_WIN
 #include <windows.h>
+#endif
+#include <QtGlobal>
+#ifdef Q_OS_WIN
 #include <shellapi.h>
+#endif
 
 #include "services/logging/Logging.h"
 #include "audio/ChannelLayout.h"
@@ -35,7 +41,9 @@
 #include "FilterTable.h"
 #include "MainWindow.h"
 #include "Editor/MainWindowParts/OpenDocument.h"
+#ifdef Q_OS_WIN
 #include "Editor/widgets/cards/VSTPluginSession.h"
+#endif
 #include "ui_MainWindow.h"
 
 using std::find;
@@ -165,7 +173,9 @@ void MainWindow::commitPendingEdits()
 	}
 	// An embedded plug-in panel is otherwise read back only when the UI is
 	// idle and at most once a second.
+#ifdef Q_OS_WIN
 	VSTPluginSession::readBackEmbeddedPanels();
+#endif
 }
 
 bool MainWindow::askForClose(int tabIndex)

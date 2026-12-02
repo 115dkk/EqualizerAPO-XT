@@ -24,34 +24,34 @@ namespace eapo::ipc::send
 {
 	namespace
 	{
-		uint32_t readWord(const volatile LONG* value) noexcept
+		uint32_t readWord(const volatile platform::AtomicWord32* value) noexcept
 		{
-			return static_cast<uint32_t>(ReadAcquire(value));
+			return static_cast<uint32_t>(platform::loadAcquire(value));
 		}
 
-		uint64_t readWord64(const volatile LONG64* value) noexcept
+		uint64_t readWord64(const volatile platform::AtomicWord64* value) noexcept
 		{
-			return static_cast<uint64_t>(ReadAcquire64(value));
+			return static_cast<uint64_t>(platform::loadAcquire(value));
 		}
 
-		int64_t readSigned64(const volatile LONG64* value) noexcept
+		int64_t readSigned64(const volatile platform::AtomicWord64* value) noexcept
 		{
-			return static_cast<int64_t>(ReadAcquire64(value));
+			return static_cast<int64_t>(platform::loadAcquire(value));
 		}
 
-		void writeWord(volatile LONG* destination, uint32_t value) noexcept
+		void writeWord(volatile platform::AtomicWord32* destination, uint32_t value) noexcept
 		{
-			WriteRelease(destination, static_cast<LONG>(value));
+			platform::storeRelease(destination, static_cast<platform::AtomicWord32>(value));
 		}
 
-		void writeWord64(volatile LONG64* destination, uint64_t value) noexcept
+		void writeWord64(volatile platform::AtomicWord64* destination, uint64_t value) noexcept
 		{
-			WriteRelease64(destination, static_cast<LONG64>(value));
+			platform::storeRelease(destination, static_cast<platform::AtomicWord64>(value));
 		}
 
-		void writeSigned64(volatile LONG64* destination, int64_t value) noexcept
+		void writeSigned64(volatile platform::AtomicWord64* destination, int64_t value) noexcept
 		{
-			WriteRelease64(destination, static_cast<LONG64>(value));
+			platform::storeRelease(destination, static_cast<platform::AtomicWord64>(value));
 		}
 
 		float* plane(Header* header, uint32_t channel) noexcept
@@ -169,8 +169,9 @@ namespace eapo::ipc::send
 			const std::wstring& name = params.targetNames[channel];
 			assert(name.size() < nameChars);
 			const size_t count = (std::min)(name.size(), nameChars - 1);
-			std::wmemcpy(header_->targetNames[channel], name.data(), count);
-			header_->targetNames[channel][count] = L'\0';
+			for (size_t index = 0; index < count; ++index)
+				header_->targetNames[channel][index] = static_cast<RingNameChar>(name[index]);
+			header_->targetNames[channel][count] = 0;
 		}
 		writeWord(&header_->generation, nextGeneration);
 		writeSigned64(&header_->qpcFrequency, qpcFrequency);
@@ -356,11 +357,11 @@ namespace eapo::ipc::send
 			return plan;
 		}
 
-		wchar_t names[maxChannels][nameChars] = {};
+		std::wstring names[maxChannels];
 		for (uint32_t channel = 0; channel < channelCount; channel++)
 		{
-			std::wmemcpy(names[channel], header->targetNames[channel], nameChars);
-			names[channel][nameChars - 1] = L'\0';
+			for (size_t index = 0; index < nameChars && header->targetNames[channel][index] != 0; ++index)
+				names[channel].push_back(static_cast<wchar_t>(header->targetNames[channel][index]));
 		}
 
 		const WriteCursor cursor = readWriteCursor(header);
@@ -387,7 +388,7 @@ namespace eapo::ipc::send
 		plan.resample = resample;
 		for (uint32_t channel = 0; channel < channelCount; channel++)
 		{
-			const std::wstring name(names[channel]);
+			const std::wstring& name = names[channel];
 			const int index = name.empty()
 				? -1
 				: ChannelLayout::getChannelIndex(name, deviceChannels, true);

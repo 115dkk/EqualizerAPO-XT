@@ -21,7 +21,10 @@
 #include "services/logging/Logging.h"
 #include "parser/RegexFunctions.h"
 #include "parser/RegistryFunctions.h"
+#include "text/WideString.h"
+#ifdef _WIN32
 #include "platform/windows/TextEncoding.h"
+#endif
 #include "engine/ConfigLoadTrace.h"
 #include "engine/FilterEngine.h"
 #include "filters/FilterFactoryRegistry.h"
@@ -81,7 +84,11 @@ LineOutcome IfFilterFactory::createFilter(const wstring& configPath, wstring& co
 		}
 		catch (const std::exception& e)
 		{
+#ifdef _WIN32
 			const wstring reason = wintext::toWideString(e.what(), CP_UTF8);
+#else
+			const wstring reason = text::fromUtf8(e.what());
+#endif
 			LogF(L"Error while evaluating %s(%s): %s", commandName, expression.c_str(), reason.c_str());
 			malformedReason = L"condition could not be evaluated: " + reason;
 		}

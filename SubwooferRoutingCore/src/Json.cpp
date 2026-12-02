@@ -5,6 +5,11 @@
 
 #include <array>
 #include <charconv>
+#if !defined(__cpp_lib_to_chars) || __cpp_lib_to_chars < 201611L
+#include <cerrno>
+#include <cstdlib>
+#include <locale.h>
+#endif
 #include <cmath>
 #include <cstdint>
 #include <stdexcept>
@@ -234,6 +239,37 @@ bool JsonSerializeResult::succeeded() const noexcept
 
 namespace
 {
+
+#if !defined(__cpp_lib_to_chars) || __cpp_lib_to_chars < 201611L
+class CNumberLocale
+{
+public:
+	CNumberLocale() noexcept
+		: value_(newlocale(LC_NUMERIC_MASK, "C", nullptr))
+	{
+	}
+
+	~CNumberLocale()
+	{
+		if (value_ != nullptr)
+			freelocale(value_);
+	}
+
+	CNumberLocale(const CNumberLocale&) = delete;
+	CNumberLocale& operator=(const CNumberLocale&) = delete;
+
+	locale_t get() const noexcept { return value_; }
+
+private:
+	locale_t value_;
+};
+
+locale_t cNumberLocale() noexcept
+{
+	static const CNumberLocale locale;
+	return locale.get();
+}
+#endif
 
 int hexadecimalValue(char character)
 {
@@ -549,6 +585,7 @@ private:
 			}
 		}
 
+#if defined(__cpp_lib_to_chars) && __cpp_lib_to_chars >= 201611L
 		double value = 0.0;
 		const char* first = text_.data() + start;
 		const char* last = text_.data() + offset_;
@@ -571,6 +608,38 @@ private:
 				start,
 				"JSON number could not be converted to double");
 		}
+#else
+		const std::string number(text_.substr(start, offset_ - start));
+		const char* first = number.c_str();
+		const char* last = first + number.size();
+		char* convertedEnd = nullptr;
+		const locale_t locale = cNumberLocale();
+		if (locale == nullptr)
+		{
+			return fail(
+				JsonParseErrorCode::InvalidNumber,
+				start,
+				"C numeric locale is unavailable");
+		}
+		errno = 0;
+		const double value = strtod_l(first, &convertedEnd, locale);
+
+		if (errno == ERANGE || !std::isfinite(value))
+		{
+			return fail(
+				JsonParseErrorCode::NumberOutOfRange,
+				start,
+				"JSON number is outside the supported double range");
+		}
+
+		if (convertedEnd != last)
+		{
+			return fail(
+				JsonParseErrorCode::InvalidNumber,
+				start,
+				"JSON number could not be converted to double");
+		}
+#endif
 
 		output = Json(value);
 		return true;

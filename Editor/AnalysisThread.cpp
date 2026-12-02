@@ -19,7 +19,10 @@
 
 #include <QElapsedTimer>
 #include <QDeadlineTimer>
+#ifdef Q_OS_WIN
 #include "services/app/ProcessShutdown.h"
+#endif
+#include <cstdlib>
 
 #include <algorithm>
 #include <stdexcept>
@@ -29,7 +32,9 @@
 #include "engine/FilterEngine.h"
 #include "Editor/analysis/ImpulseMeasurement.h"
 #include "helpers/AnalysisWorkerRecovery.h"
+#ifdef Q_OS_WIN
 #include "helpers/PluginUiThreadBridge.h"
+#endif
 #include "services/logging/Logging.h"
 #include "AnalysisThread.h"
 
@@ -46,6 +51,7 @@ AnalysisThread::~AnalysisThread()
 	// Cooperative analysis stops between blocks; five seconds bounds a stuck
 	// third-party filter (testShutdownSequenceTimeoutSkipsApplyAndLaterWaits, audit #467 TD-58).
 	constexpr int kAnalysisShutdownTimeoutMs = 5000;
+#ifdef Q_OS_WIN
 	ProcessShutdown::run({{ [] { return L"analysis thread"; }, [this] {
 		QDeadlineTimer deadline(kAnalysisShutdownTimeoutMs);
 		if (!mutex.tryLock(deadline))
@@ -55,6 +61,16 @@ AnalysisThread::~AnalysisThread()
 		mutex.unlock();
 		return PluginUiThreadBridge::waitServicing(*this, deadline);
 	} }});
+#else
+	QDeadlineTimer deadline(kAnalysisShutdownTimeoutMs);
+	if (!mutex.tryLock(deadline))
+		std::_Exit(EXIT_FAILURE);
+	quit = true;
+	condition.wakeAll();
+	mutex.unlock();
+	if (!wait(deadline))
+		std::_Exit(EXIT_FAILURE);
+#endif
 }
 
 void AnalysisThread::setParameters(shared_ptr<AbstractAPOInfo> device, int channelMask, int channelIndex, const QString& configPath, int frameCount)

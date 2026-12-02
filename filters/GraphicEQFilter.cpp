@@ -26,8 +26,6 @@
 #include <new>
 #include <stdexcept>
 #include <unordered_map>
-#define WIN32_LEAN_AND_MEAN
-#include <windows.h>
 #define ENABLE_SNDFILE_WINDOWS_PROTOTYPES 1
 #include <sndfile.h>
 

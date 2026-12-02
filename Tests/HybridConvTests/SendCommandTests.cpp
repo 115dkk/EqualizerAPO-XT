@@ -46,6 +46,10 @@ namespace
 			"canonicalEndpoint returns the lower-case braced GUID");
 		harness.expectTrue(SendCommand::canonicalEndpoint(endpointUpper.substr(1, 36)).empty(),
 			"canonicalEndpoint rejects a GUID without braces");
+		std::wstring fullwidth = endpointUpper;
+		fullwidth[1] = L'Ａ';
+		harness.expectTrue(SendCommand::canonicalEndpoint(fullwidth).empty(),
+			"canonicalEndpoint rejects locale-specific fullwidth hex digits");
 		expectRejected(L"", L"endpoint GUID", "Send with no parameters");
 		expectRejected(L"not-a-guid L=R", L"brace-wrapped GUID", "invalid endpoint GUID");
 	}

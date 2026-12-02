@@ -51,12 +51,14 @@ IFilterGUI* LoudnessCorrectionFilterGUIFactory::createFilterGUI(QString& command
 	{
 		result = new LoudnessCorrectionFilterGUI(cmd.referenceLevel, cmd.referenceOffset, cmd.attenuation);
 
+#ifdef Q_OS_WIN
 		if (timer == nullptr)
 		{
 			timer = new QTimer(this);
 			connect(timer, SIGNAL(timeout()), this, SLOT(checkVolume()));
 			timer->start(10);
 		}
+#endif
 	}
 
 	return result;
@@ -64,6 +66,7 @@ IFilterGUI* LoudnessCorrectionFilterGUIFactory::createFilterGUI(QString& command
 
 void LoudnessCorrectionFilterGUIFactory::checkVolume()
 {
+#ifdef Q_OS_WIN
 	if (volumeController == nullptr)
 	{
 		volumeController = std::make_unique<VolumeController>();
@@ -80,4 +83,5 @@ void LoudnessCorrectionFilterGUIFactory::checkVolume()
 			lastVolume = volume;
 		}
 	}
+#endif
 }

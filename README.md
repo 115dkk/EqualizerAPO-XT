@@ -140,6 +140,14 @@ Current work areas:
     holds shortens its add field instead of wrapping, three German row names
     are shortened, and a few card readouts are still cut.
 
+12. Android port ([#567](https://github.com/115dkk/EqualizerAPO-XT/pull/567)). There is no app to download yet.
+    So far the same filter engine builds for Android (arm64) and matches the
+    32 Windows audio regression references, the Editor builds as an Android
+    APK, and receiving playback through Shizuku without the screen-capture
+    permission was measured on one real device. The design and the
+    measurements are in [ADR 0002](docs/adr/0002-android-port.md) (Korean).
+    The phone layout, VST plug-in support and distribution are still open.
+
 ## Features
 
 - No added latency by default. The engine processes each block in the callback it arrives in, and long convolutions, multi-core processing and plugin hosting are built so that stays true. Delay is something the user chooses ([docs/LatencyPolicy.md](docs/LatencyPolicy.md)).

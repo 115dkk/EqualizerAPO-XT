@@ -31,9 +31,15 @@
 #include "Editor/IFilterGUI.h"
 #include "Editor/widgets/cards/ReferenceCardView.h"
 #include "Editor/widgets/cards/VSTBusVerdict.h"
-#include "Editor/widgets/cards/VSTPluginSession.h"
+#include "Editor/widgets/cards/VstCardBackend.h"
 #include "Editor/widgets/cards/VSTRowDocument.h"
+#ifdef _WIN32
+// Windows sources still expect the session and the plug-in library to
+// arrive with this header, as they did before it became portable.
+#include "Editor/widgets/cards/VSTPluginSession.h"
 #include "vst/VSTPluginLibrary.h"
+#endif
+
 
 class QToolButton;
 class QPushButton;
@@ -51,8 +57,17 @@ class VSTCardEditor : public IFilterGUI
 	Q_OBJECT
 
 public:
+#ifdef Q_OS_WIN
 	VSTCardEditor(std::shared_ptr<VSTPluginLibrary> library, const std::wstring& chunkData,
 		const std::unordered_map<std::wstring, float>& paramMap, bool stereoInput = false,
+		const std::optional<VST3BusContract>& busContract = std::nullopt,
+		std::vector<std::wstring> deviceChannelNames = std::vector<std::wstring>(),
+		FilterTable* filterTable = nullptr,
+		QWidget* parent = nullptr,
+		std::vector<std::wstring> inputChannels = {},
+		std::vector<std::wstring> outputChannels = {});
+#endif
+	VSTCardEditor(std::unique_ptr<VstCardBackend> backend, bool stereoInput = false,
 		const std::optional<VST3BusContract>& busContract = std::nullopt,
 		std::vector<std::wstring> deviceChannelNames = std::vector<std::wstring>(),
 		FilterTable* filterTable = nullptr,
@@ -65,7 +80,9 @@ public:
 	void setChannelFlow(const ChannelFlowAtLine& flow) override;
 	void loadPreferences(const QVariantMap& prefs) override;
 	void storePreferences(QVariantMap& prefs) override;
+#ifdef Q_OS_WIN
 	const VSTPluginSession* pluginSession() const;
+#endif
 
 private slots:
 	void openPanel();
@@ -93,7 +110,7 @@ private:
 	// bus strip and the two fill rails, against the selection
 	// setChannelFlow delivers.
 	VSTRowDocument document;
-	std::unique_ptr<VSTPluginSession> session;
+	std::unique_ptr<VstCardBackend> session;
 	// The fold state of the two rails (only meaningful while both exist).
 	// Persisted per row; defaults to collapsed while both sides are still
 	// implicit so untouched contract cards keep their height.

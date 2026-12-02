@@ -14,18 +14,18 @@
 #include <iomanip>
 #include <sstream>
 
-#define WIN32_LEAN_AND_MEAN
-#include <windows.h>
 
 #include "audio/ChannelLayout.h"
 #include "engine/FilterEngine.h"
 #include "filters/FilterFactoryRegistry.h"
 #include "filters/SendCommand.h"
 #include "filters/SendFilter.h"
+#include "text/WideString.h"
+#ifdef _WIN32
 #include "platform/windows/TextEncoding.h"
+#endif
 #include "runtime/ipc/SendRing.h"
 #include "services/logging/Logging.h"
-#include "text/WideString.h"
 
 // cppcheck-suppress unknownMacro ; cppcheck does not expand this variadic self-registration macro, which MSVC does
 REGISTER_FILTER_FACTORY(FilterFactoryPriority::Send, SendFilterFactory, L"Send")
@@ -73,8 +73,13 @@ void SendFilterFactory::onInitialize(FilterEngine& engine)
 		catch (const std::exception& e)
 		{
 			receiver_.reset();
+#ifdef _WIN32
 			LogF(L"Receiving Send audio is unavailable: %s",
 				wintext::toWideString(e.what(), CP_UTF8).c_str());
+#else
+			LogF(L"Receiving Send audio is unavailable: %s",
+				text::fromUtf8(e.what()).c_str());
+#endif
 		}
 	}
 	else if (engine_->getHost() == EngineHost::Apo && !engine_->isCapture() && engine_->isPreMix()
@@ -108,8 +113,13 @@ FilterVector SendFilterFactory::startOfConfiguration()
 			engine_->setInputTap(nullptr);
 			receiverInstalled_ = false;
 			receiver_.reset();
+#ifdef _WIN32
 			LogF(L"Receiving Send audio is unavailable: %s",
 				wintext::toWideString(e.what(), CP_UTF8).c_str());
+#else
+			LogF(L"Receiving Send audio is unavailable: %s",
+				text::fromUtf8(e.what()).c_str());
+#endif
 			return {};
 		}
 		engine_->watchEvent(receiver_.readyEventName());
@@ -233,8 +243,13 @@ LineOutcome SendFilterFactory::createFilter(const std::wstring& configPath,
 		}
 		catch (const std::exception& e)
 		{
+#ifdef _WIN32
 			return LineOutcome::malformed(L"Could not open the Send ring for " + parsed.endpoint
 				+ L": " + wintext::toWideString(e.what(), CP_UTF8));
+#else
+			return LineOutcome::malformed(L"Could not open the Send ring for " + parsed.endpoint
+				+ L": " + text::fromUtf8(e.what()));
+#endif
 		}
 		writerIt = writers_.emplace(parsed.endpoint, std::move(writer)).first;
 	}

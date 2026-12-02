@@ -17,8 +17,6 @@
     51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 */
 
-#include "vst/VSTPluginInstance.h"
-#include "vst/VSTPluginLibrary.h"
 #include "filters/VSTPluginCommand.h"
 #include "VSTPluginFilterGUI.h"
 #include "VSTPluginFilterGUIFactory.h"
@@ -43,14 +41,10 @@ IFilterGUI* VSTPluginFilterGUIFactory::createFilterGUI(QString& command, QString
 		VSTPluginCommand cmd = VSTPluginCommand::parse(parameters.toStdWString());
 		const std::optional<VST3BusContract> busContract = cmd.hasBusContract
 			? std::optional<VST3BusContract>(cmd.busContract) : std::nullopt;
-		std::shared_ptr<VSTPluginLibrary> library = cmd.libraryPath.empty() ? nullptr : VSTPluginLibrary::getInstance(cmd.libraryPath);
-		if (library != nullptr)
-			result = new VSTPluginFilterGUI(library, cmd.chunkData, cmd.paramMap, cmd.stereoInput, busContract,
-				cmd.inputChannels, cmd.outputChannels);
-		else
-			result = new VSTPluginFilterGUI(VSTPluginLibrary::getInstance(L""), L"",
-				unordered_map<wstring, float>(), cmd.stereoInput, busContract,
-				cmd.inputChannels, cmd.outputChannels);
+		result = new VSTPluginFilterGUI(makeVstCardBackend(VstCardBackend::Row::Legacy,
+			cmd.libraryPath, cmd.libraryPath.empty() ? L"" : cmd.chunkData,
+			cmd.libraryPath.empty() ? unordered_map<wstring, float>() : cmd.paramMap),
+			cmd.stereoInput, busContract, cmd.inputChannels, cmd.outputChannels);
 	}
 
 	return result;

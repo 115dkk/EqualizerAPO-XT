@@ -13,8 +13,7 @@
 #include <atomic>
 #include <utility>
 
-#define WIN32_LEAN_AND_MEAN
-#include <windows.h>
+#include "platform/SteadyClock.h"
 
 using eapo::ipc::send::AttachPlan;
 using eapo::ipc::send::Header;
@@ -33,16 +32,12 @@ namespace
 
 	int64_t qpcNow() noexcept
 	{
-		LARGE_INTEGER counter = {};
-		QueryPerformanceCounter(&counter);
-		return counter.QuadPart;
+		return platform::steadyTicks();
 	}
 
 	int64_t qpcFrequency() noexcept
 	{
-		LARGE_INTEGER frequency = {};
-		QueryPerformanceFrequency(&frequency);
-		return frequency.QuadPart;
+		return platform::steadyFrequency();
 	}
 
 	bool sameParams(const SendParams& left, const SendParams& right)
@@ -60,7 +55,7 @@ namespace
 		if (region == nullptr)
 			return 0;
 		const auto* header = static_cast<const Header*>(region);
-		return static_cast<uint64_t>(ReadAcquire64(&header->senderId));
+		return static_cast<uint64_t>(platform::loadAcquire(&header->senderId));
 	}
 
 	State loadState(const void* region) noexcept
@@ -68,14 +63,14 @@ namespace
 		if (region == nullptr)
 			return State::Empty;
 		const auto* header = static_cast<const Header*>(region);
-		return static_cast<State>(static_cast<uint32_t>(ReadAcquire(&header->state)));
+		return static_cast<State>(static_cast<uint32_t>(platform::loadAcquire(&header->state)));
 	}
 }
 
 SendWriter::SendWriter(const std::wstring& prefix, const std::wstring& targetGuid)
 	: ring_(mappingName(prefix, targetGuid), eventName(prefix, targetGuid)),
 	  core_(ring_.region()),
-	  senderId_((uint64_t(GetCurrentProcessId()) << 32)
+	  senderId_((uint64_t(platform::processId()) << 32)
 		| static_cast<uint64_t>(senderCounter.fetch_add(1, std::memory_order_relaxed)))
 {
 	ring_.touchAllPages();
@@ -141,7 +136,7 @@ void SendWriter::write(const float* const* planes, uint32_t channelCount, uint32
 
 struct SendReceiver::Attachment
 {
-	Attachment(std::shared_ptr<eapo::ipc::send::SendRingWin32> ring,
+	Attachment(std::shared_ptr<eapo::ipc::send::SendRingPlatform> ring,
 		const AttachPlan& plan, double sampleRate, uint32_t maxFrameCount)
 		: ring(std::move(ring)),
 		  reader(this->ring->region(), scratchPlan(plan), sampleRate, maxFrameCount),
@@ -165,7 +160,7 @@ struct SendReceiver::Attachment
 		return plan;
 	}
 
-	std::shared_ptr<eapo::ipc::send::SendRingWin32> ring;
+	std::shared_ptr<eapo::ipc::send::SendRingPlatform> ring;
 	SendReaderCore reader;
 	MixMode realMixMode = MixMode::Mix;
 	uint64_t senderId = 0;
@@ -224,7 +219,7 @@ void SendReceiver::configure(const std::wstring& prefix, const std::wstring& own
 	deviceChannelNames_ = deviceChannelNames;
 	resample_ = resample;
 	readyEventName_ = eventName(prefix, ownGuid);
-	ring_ = std::make_shared<eapo::ipc::send::SendRingWin32>(
+	ring_ = std::make_shared<eapo::ipc::send::SendRingPlatform>(
 		mappingName(prefix, ownGuid), readyEventName_);
 	configured_ = true;
 }
