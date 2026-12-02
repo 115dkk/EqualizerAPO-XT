@@ -30,11 +30,6 @@ using winutil::CoTaskMem;
 
 namespace
 {
-// Capture packets are chopped into blocks of at most this many frames - the
-// same bound handed to prepareForProcessing, which freezes the VST3
-// maxSamplesPerBlock for the whole session (it may not change while the
-// component is active). It doubles as the per-tick processing cap below.
-constexpr UINT32 maxBlockFrames = 8192;
 // 500 ms of buffer headroom in 100-ns units, so short event-loop stalls lose
 // no capture audio and do not underrun the monitor playback.
 constexpr REFERENCE_TIME captureBufferDuration = 5000000;
@@ -97,8 +92,8 @@ struct PlanarBuffers
 
 	void allocate(int inputChannelCount, int outputChannelCount)
 	{
-		input.assign(inputChannelCount, std::vector<SampleType>(maxBlockFrames, SampleType(0)));
-		outputScratch.assign(outputChannelCount, std::vector<SampleType>(maxBlockFrames, SampleType(0)));
+		input.assign(inputChannelCount, std::vector<SampleType>(PanelFeedEngine::maxBlockFrames, SampleType(0)));
+		outputScratch.assign(outputChannelCount, std::vector<SampleType>(PanelFeedEngine::maxBlockFrames, SampleType(0)));
 		inputPointers.resize(inputChannelCount);
 		outputPointers.resize(outputChannelCount);
 		for (int channel = 0; channel < inputChannelCount; channel++)
@@ -223,6 +218,11 @@ PanelFeedEngine::~PanelFeedEngine()
 	stop();
 }
 
+bool PanelFeedEngine::running() const
+{
+	return state != nullptr && state->effect != nullptr;
+}
+
 int PanelFeedEngine::tickIntervalMs()
 {
 	return pumpIntervalMs;
@@ -238,28 +238,10 @@ long long PanelFeedEngine::renderedFrames() const
 	return state != nullptr ? state->renderedFramesTotal : 0;
 }
 
-bool PanelFeedEngine::start(VSTPluginInstance* effect, const Options& options)
+bool PanelFeedEngine::open(const Options& options)
 {
 	stop();
-
-	if (effect == nullptr)
-		return false;
-
-	// Keep the card's accepted buses; a zero automatic width only validates
-	// the current layout before any preview buffers are allocated.
-	VSTPluginInstance::NegotiationRequest request;
-	request.channelCount = 0;
-	VSTPluginInstance::NegotiationResult layout;
-	if (!vstPanelCallGuarded([&] {
-		layout = effect->negotiate(request);
-		return layout.accepted;
-	}) || layout.inputs <= 0 || layout.outputs <= 0)
-		return false;
-	const int inputChannelCount = layout.inputs;
-	const int outputChannelCount = layout.outputs;
-
 	auto s = std::make_unique<EngineState>();
-	s->effect = effect;
 	s->options = options;
 
 	ComPtr<IMMDeviceEnumerator> enumerator;
@@ -321,19 +303,67 @@ bool PanelFeedEngine::start(VSTPluginInstance* effect, const Options& options)
 		return false;
 	}
 
+	state = std::move(s);
+	return true;
+}
+
+float PanelFeedEngine::sampleRate() const
+{
+	return state != nullptr ? static_cast<float>(state->mixFormat->nSamplesPerSec) : 0.0f;
+}
+
+bool PanelFeedEngine::start(VSTPluginInstance* effect, const Options& options)
+{
+	if (!open(options))
+		return false;
+	if (effect == nullptr)
+	{
+		stop();
+		return false;
+	}
+	// Compatibility start() retains the preparation-before-editor contract.
+	// Before the dialog's startEditing: the feed prepares the instance for
+	// the loopback mix format, which must happen while the processor is
+	// still deactivated.
 	// VST3 setupProcessing is only legal while the processor is deactivated,
 	// which is why start() must precede the activation - see the header.
 	if (!vstPanelCallGuarded([&] {
-		return effect->prepareForProcessing(static_cast<float>(s->mixFormat->nSamplesPerSec), maxBlockFrames,
+		return effect->prepareForProcessing(sampleRate(), maxBlockFrames,
 			VSTPluginInstance::InputWidth::Float);
 	}))
+	{
+		stop();
 		return false;
+	}
+
+	return attach(effect);
+}
+
+bool PanelFeedEngine::attach(VSTPluginInstance* effect)
+{
+	auto s = std::move(state);
+	if (s == nullptr || effect == nullptr)
+		return false;
+	s->effect = effect;
+
+	// Keep the card's accepted buses; a zero automatic width only validates
+	// the current layout before any preview buffers are allocated.
+	VSTPluginInstance::NegotiationRequest request;
+	request.channelCount = 0;
+	VSTPluginInstance::NegotiationResult layout;
+	if (!vstPanelCallGuarded([&] {
+		layout = effect->negotiate(request);
+		return layout.accepted;
+	}) || layout.inputs <= 0 || layout.outputs <= 0)
+		return false;
+	const int inputChannelCount = layout.inputs;
+	const int outputChannelCount = layout.outputs;
 
 	s->floatBuffers.allocate(inputChannelCount, outputChannelCount);
 	s->monitoredChannels = std::min(static_cast<UINT32>(outputChannelCount),
 		static_cast<UINT32>(s->mixFormat->nChannels));
 
-	hr = s->audioClient->Start();
+	const HRESULT hr = s->audioClient->Start();
 	if (FAILED(hr))
 	{
 		LogF(L"Panel preview feed: capture Start failed (0x%08lx)", hr);
@@ -344,11 +374,11 @@ bool PanelFeedEngine::start(VSTPluginInstance* effect, const Options& options)
 		s->mixFormat->nSamplesPerSec, s->mixFormat->nChannels,
 		inputChannelCount, outputChannelCount,
 		"float32-host",
-		options.monitorEnabled ? "enabled" : "disabled");
+		s->options.monitorEnabled ? "enabled" : "disabled");
 
 	// A headless caller asks the feed to own processing. Editor panels wait
 	// for startEditing() to establish a process-ready session instead.
-	if (!options.requireVst3EditorSession && !vstPanelCallGuarded([&] {
+	if (!s->options.requireVst3EditorSession && !vstPanelCallGuarded([&] {
 		return s->processingLease.acquire(effect);
 	}))
 	{
@@ -463,7 +493,7 @@ void PanelFeedEngine::abandonMonitor(EngineState& s)
 // slow plug-in can take.
 bool PanelFeedEngine::tick()
 {
-	if (state == nullptr)
+	if (!running())
 		return false;
 	EngineState& s = *state;
 

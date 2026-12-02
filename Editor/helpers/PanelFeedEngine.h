@@ -41,6 +41,12 @@ class VSTPluginInstance;
 class PanelFeedEngine
 {
 public:
+	// Capture packets are chopped into blocks of at most this many frames - the
+	// same bound handed to prepareForProcessing, which freezes the VST3
+	// maxSamplesPerBlock for the whole session (it may not change while the
+	// component is active). It doubles as the per-tick processing cap below.
+	static constexpr unsigned maxBlockFrames = 8192;
+
 	struct Options
 	{
 		// Editor panels only process inside the VST3 editor session that
@@ -60,7 +66,17 @@ public:
 	// processor is still deactivated. Returns false when the feed could not
 	// start (no endpoint, unexpected mix format); the panel then simply has
 	// no live audio, as before the feed existed.
+	// Call before startEditing(): capturing prepares the instance for the
+	// mix format, and VST3 setupProcessing is only legal while the processor
+	// is still deactivated. The first pump() can only fire once the event
+	// loop runs again, by which time the caller's editor session holds the
+	// Processing state.
 	bool start(VSTPluginInstance* effect, const Options& options);
+	// Open capture without calling a plug-in; its rate is available on success.
+	bool open(const Options& options);
+	float sampleRate() const;
+	// The caller prepares with sampleRate() and maxBlockFrames before attaching.
+	bool attach(VSTPluginInstance* effect);
 	void stop();
 	// One pump step. Call roughly every tickIntervalMs() milliseconds and
 	// always from the same thread. VSTPluginInstance::canProcessNow() guards
@@ -70,7 +86,7 @@ public:
 	// plugin crash) and the owner can stop ticking.
 	bool tick();
 
-	bool running() const { return state != nullptr; }
+	bool running() const;
 	static int tickIntervalMs();
 
 	// Introspection for the probe harness and tests.
