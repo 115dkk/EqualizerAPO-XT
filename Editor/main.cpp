@@ -484,6 +484,12 @@ int main(int argc, char* argv[])
 	// exact instead of rounding them to 100%/200%.
 	QGuiApplication::setHighDpiScaleFactorRoundingPolicy(Qt::HighDpiScaleFactorRoundingPolicy::PassThrough);
 	QCoreApplication::setAttribute(Qt::AA_Use96Dpi);
+#ifdef Q_OS_ANDROID
+	// Qt hands a QMenuBar to Android as the options menu and shows an action
+	// bar for it. That bar lies over the top of the window, which is where the
+	// phone shell draws its own app bar. The Editor's menu stays a widget.
+	QCoreApplication::setAttribute(Qt::AA_DontUseNativeMenuBar);
+#endif
 
 	bool restart = false;
 	// Velopack reports the first run for the whole process, so an in-process
