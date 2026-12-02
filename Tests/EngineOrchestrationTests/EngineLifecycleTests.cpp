@@ -343,7 +343,7 @@ TEST_CASE(EngineOrchestrationTests, testLiveReinitializeReturnsWithoutTheAudioTh
 		reloaded.store(engine.loadConfig(configB));
 		reloadCompleted.set();
 	});
-	harness.require(WaitForSingleObject(reloadStarted.get(), 2000) == WAIT_OBJECT_0,
+	harness.require(WaitForSingleObject(reloadStarted.get(), 20000) == WAIT_OBJECT_0,
 		"the competing configuration loader starts");
 	harness.expect(WaitForSingleObject(reloadCompleted.get(), 20) == WAIT_TIMEOUT,
 		"the competing loader waits behind the unconsumed initial publication");
@@ -354,7 +354,7 @@ TEST_CASE(EngineOrchestrationTests, testLiveReinitializeReturnsWithoutTheAudioTh
 		engine.initialize(setup);
 		reinitializeCompleted.set();
 	});
-	harness.require(WaitForSingleObject(reinitializeStarted.get(), 2000) == WAIT_OBJECT_0,
+	harness.require(WaitForSingleObject(reinitializeStarted.get(), 20000) == WAIT_OBJECT_0,
 		"the live engine re-initialization starts");
 
 	bool reinitializeFinished =
@@ -373,12 +373,12 @@ TEST_CASE(EngineOrchestrationTests, testLiveReinitializeReturnsWithoutTheAudioTh
 
 	std::vector<float> output = processDcBlock(engine, 1.0f, 1.0f, 16);
 	bool reloadFinished =
-		WaitForSingleObject(reloadCompleted.get(), 2000) == WAIT_OBJECT_0;
+		WaitForSingleObject(reloadCompleted.get(), 20000) == WAIT_OBJECT_0;
 	if (!reloadFinished)
 	{
 		processDcBlock(engine, 1.0f, 1.0f, 16);
 		reloadFinished =
-			WaitForSingleObject(reloadCompleted.get(), 2000) == WAIT_OBJECT_0;
+			WaitForSingleObject(reloadCompleted.get(), 20000) == WAIT_OBJECT_0;
 	}
 	reload.join();
 
@@ -391,31 +391,53 @@ TEST_CASE(EngineOrchestrationTests, testLiveReinitializeReturnsWithoutTheAudioTh
 		"the configuration supplied to re-initialization is the one that runs");
 }
 
-// Audit #467 TD-09: re-initializing discards the unconsumed initial slot, but
-// the permit released for that slot may go to only one producer. The other
-// producer must remain blocked until the audio thread consumes the new slot.
+// Audit #467 TD-09: re-initializing discards the unconsumed initial slot, and
+// the permit released for that slot may go to only one producer. A loader is
+// waiting for the permit when the engine is initialized again; whichever of the
+// two publishes first, one permit exists afterwards.
+// Since audit #566 TD-84 the re-initialization returns without the audio thread
+// (it takes over a slot the loader published), so this test processes a block
+// only after initialize() has returned. A host stops its audio thread for that
+// call, and a block processed meanwhile races the slot being dropped: the
+// earlier form of this test did that and ended in an access violation at times.
 TEST_CASE(EngineOrchestrationTests, testLiveReinitializeKeepsOnePublishPermitOwner)
 {
 	const std::wstring configA = writeConfig(harness, L"reinitialize-permit-a.txt", "Preamp: -3 dB\n");
 	const std::wstring configB = writeConfig(harness, L"reinitialize-permit-b.txt", "Preamp: -9 dB\n");
 	const std::wstring configC = writeConfig(harness, L"reinitialize-permit-c.txt", "Preamp: -12 dB\n");
+	const std::wstring configD = writeConfig(harness, L"reinitialize-permit-d.txt", "Preamp: -15 dB\n");
+	const std::wstring configE = writeConfig(harness, L"reinitialize-permit-e.txt", "Preamp: -18 dB\n");
 	FilterEngine engine;
 	initializeEngine(engine, 1600, 2, 16, configA);
+
+	// The waits below that expect something to happen are long: the suite shares
+	// a contended runner and also runs under AddressSanitizer. Each ends at once
+	// when the code is right.
+	constexpr DWORD kHappensMs = 20000;
+	// Each block consumes a published slot, which lets a waiting loader publish.
+	const auto processUntil = [&](HANDLE completed) {
+		for (int block = 0; block < 200; block++)
+		{
+			processDcBlock(engine, 1.0f, 1.0f, 16);
+			if (WaitForSingleObject(completed, 100) == WAIT_OBJECT_0)
+				return true;
+		}
+		return false;
+	};
 
 	Win32Event reloadStarted(true, false);
 	Win32Event reloadCompleted(true, false);
 	Win32Event reinitializeStarted(true, false);
 	Win32Event reinitializeCompleted(true, false);
 	std::atomic<bool> reloaded = false;
-	std::atomic<bool> reinitialized = false;
 
 	std::thread reload([&] {
 		reloadStarted.set();
 		reloaded.store(engine.loadConfig(configB));
 		reloadCompleted.set();
 	});
-	harness.require(WaitForSingleObject(reloadStarted.get(), 2000) == WAIT_OBJECT_0,
-		"the loader waiting behind the initial publication starts");
+	const bool reloadRan = WaitForSingleObject(reloadStarted.get(), kHappensMs) == WAIT_OBJECT_0;
+	harness.expect(reloadRan, "the loader waiting behind the initial publication starts");
 	harness.expect(WaitForSingleObject(reloadCompleted.get(), 20) == WAIT_TIMEOUT,
 		"the loader is waiting before re-initialization starts");
 
@@ -423,30 +445,46 @@ TEST_CASE(EngineOrchestrationTests, testLiveReinitializeKeepsOnePublishPermitOwn
 	std::thread reinitialize([&] {
 		reinitializeStarted.set();
 		engine.initialize(setup);
-		reinitialized.store(true);
 		reinitializeCompleted.set();
 	});
-	harness.require(WaitForSingleObject(reinitializeStarted.get(), 2000) == WAIT_OBJECT_0,
-		"the live engine re-initialization starts");
-
-	HANDLE completions[2] = {reloadCompleted.get(), reinitializeCompleted.get()};
-	const DWORD first = WaitForMultipleObjects(2, completions, FALSE, 2000);
-	harness.require(first == WAIT_OBJECT_0 || first == WAIT_OBJECT_0 + 1,
-		"one producer publishes after re-initialization discards the initial slot");
-	const DWORD otherIndex = first == WAIT_OBJECT_0 ? 1 : 0;
-	const bool otherStayedBlocked = WaitForSingleObject(completions[otherIndex], 50) == WAIT_TIMEOUT;
-	harness.expect(otherStayedBlocked,
-		"both configuration producers published before process consumed either slot");
-
-	processDcBlock(engine, 1.0f, 1.0f, 16);
-	const bool reloadFinished = WaitForSingleObject(reloadCompleted.get(), 2000) == WAIT_OBJECT_0;
-	const bool reinitializeFinished = WaitForSingleObject(reinitializeCompleted.get(), 2000) == WAIT_OBJECT_0;
-	harness.expect(reloadFinished && reinitializeFinished,
-		"consuming the published slot did not release the remaining producer");
-	reload.join();
+	const bool reinitializeRan = WaitForSingleObject(reinitializeStarted.get(), kHappensMs) == WAIT_OBJECT_0;
+	harness.expect(reinitializeRan, "the live engine re-initialization starts");
+	bool reinitializeFinished = WaitForSingleObject(reinitializeCompleted.get(), kHappensMs) == WAIT_OBJECT_0;
+	harness.expect(reinitializeFinished,
+		"the re-initialization returns while no block is processed");
+	// A red run releases the helper instead of hanging the suite.
+	if (!reinitializeFinished)
+		reinitializeFinished = processUntil(reinitializeCompleted.get());
 	reinitialize.join();
-	harness.expect(reloaded.load(), "the explicit loader eventually publishes successfully");
-	harness.expect(reinitialized.load(), "the live engine re-initialization eventually publishes successfully");
+
+	// The loader either published before the re-initialization took its slot
+	// over, or is still waiting behind the slot the re-initialization published.
+	const bool reloadFinished = processUntil(reloadCompleted.get());
+	harness.expect(reloadFinished, "the waiting loader publishes once blocks are processed again");
+	reload.join();
+	harness.expect(reloaded.load(), "the explicit loader publishes successfully");
+	// Whatever the loader published last is consumed, so the permit is back.
+	processDcBlock(engine, 1.0f, 1.0f, 16);
+
+	// One permit: a load publishes and keeps it, and the next loader waits until
+	// a block consumes that slot. With two permits the second would not wait.
+	harness.expect(engine.loadConfig(configD), "a loader publishes after the race");
+	Win32Event secondStarted(true, false);
+	Win32Event secondCompleted(true, false);
+	std::atomic<bool> secondLoaded = false;
+	std::thread second([&] {
+		secondStarted.set();
+		secondLoaded.store(engine.loadConfig(configE));
+		secondCompleted.set();
+	});
+	const bool secondRan = WaitForSingleObject(secondStarted.get(), kHappensMs) == WAIT_OBJECT_0;
+	harness.expect(secondRan, "the second loader starts");
+	harness.expect(WaitForSingleObject(secondCompleted.get(), 100) == WAIT_TIMEOUT,
+		"a second loader waits while the first one's slot is unconsumed");
+	const bool secondFinished = processUntil(secondCompleted.get());
+	harness.expect(secondFinished, "consuming the slot releases the waiting loader");
+	second.join();
+	harness.expect(secondLoaded.load(), "the second loader publishes successfully");
 }
 
 // Windows may give a render APO fewer input channels than the endpoint output
