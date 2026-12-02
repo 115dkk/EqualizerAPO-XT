@@ -202,20 +202,101 @@ int checkSwitchToolbar(const QMainWindow& probeWindow, QToolBar* probeToolBar, c
 	return problems;
 }
 
-// Generous ceiling: a healthy switch is well under a second offscreen,
-// the regression class this guards against cost multiple seconds per
-// switch, and CI runners are slow and variable. Overridable for local
-// tuning.
-void readSwitchBudget(int& limitMs, int& warningMs)
+// The time budget of a timed check (the skin switch and card move checks)
+// and what its operations took: the limit fails the check, the warning only
+// logs, and the worst operation goes into the closing line.
+struct TimingBudget
 {
-	bool limitOk = false;
-	limitMs = qEnvironmentVariableIntValue("EAPO_SWITCH_LIMIT_MS", &limitOk);
-	if (!limitOk || limitMs <= 0)
-		limitMs = 8000;
-	bool warningOk = false;
-	warningMs = qEnvironmentVariableIntValue("EAPO_SWITCH_WARN_MS", &warningOk);
-	if (!warningOk || warningMs <= 0 || warningMs >= limitMs)
-		warningMs = 0;
+	TimingBudget(int limit, int warning)
+		: limitMs(limit), warningMs(warning)
+	{
+	}
+
+	// The stall watch threshold for the next operation (stallThreshold).
+	int stallThresholdMs(double factor) const
+	{
+		return stallThreshold(times, warningMs > 0 ? warningMs : limitMs / 2, factor);
+	}
+
+	// Counts a failure when the operation ran past the limit, logs one that
+	// ran past the warning, and keeps the worst. operation names it in the
+	// messages ("switch to rack/dark", "rack/dark move 1"), name in the
+	// closing line.
+	void judge(GateVerdict& verdict, const char* gate, const QString& operation, const QString& name,
+		qint64 elapsedMs)
+	{
+		if (elapsedMs > limitMs)
+		{
+			qWarning("%s: %s took %lld ms (limit %d ms)",
+				gate, qPrintable(operation), static_cast<long long>(elapsedMs), limitMs);
+			verdict.add(1);
+		}
+		else if (warningMs > 0 && elapsedMs > warningMs)
+		{
+			qWarning("%s: %s took %lld ms (warning %d ms; hard limit %d ms)",
+				gate, qPrintable(operation), static_cast<long long>(elapsedMs), warningMs, limitMs);
+		}
+		if (elapsedMs > worstMs)
+		{
+			worstMs = elapsedMs;
+			worstName = name;
+		}
+	}
+
+	// The closing line's account of the budget.
+	QString summary() const
+	{
+		return QStringLiteral("worst %1 ms (%2), warning %3 ms, limit %4 ms")
+			.arg(worstMs).arg(worstName).arg(warningMs).arg(limitMs);
+	}
+
+	const int limitMs;
+	const int warningMs;
+	qint64 worstMs = 0;
+	QString worstName;
+	QList<qint64> times;
+};
+
+// The budget from the values its environment variables gave (0 when a
+// variable is unset or not a number): the limit, or defaultLimitMs, and the
+// warning when it is below the limit. The callers read the variables by
+// name, so the environment variable lint (Test-SourceSync.ps1) sees them.
+TimingBudget makeTimingBudget(int requestedLimitMs, int defaultLimitMs, int requestedWarningMs)
+{
+	const int limitMs = requestedLimitMs > 0 ? requestedLimitMs : defaultLimitMs;
+	const int warningMs = requestedWarningMs > 0 && requestedWarningMs < limitMs ? requestedWarningMs : 0;
+	return TimingBudget(limitMs, warningMs);
+}
+
+// The 100+ row document both timed checks run on: the field crash and the
+// seconds-per-switch regression both needed a loaded document, not the
+// empty tree the gallery switches under. Six copies of the representative
+// rows exercise every card type at over a hundred rows.
+QList<QString> heavyDocument()
+{
+	QList<QString> lines;
+	for (int repeat = 0; repeat < 6; repeat++)
+		for (const GalleryRow& row : galleryRows())
+			lines.append(row.line);
+	return lines;
+}
+
+// The document's rows in the scene; null, counted as a failure, when the
+// table was not built.
+FilterTable* buildTimedTable(RowScene& scene, const QString& configPath, const QList<QString>& lines,
+	GateVerdict& verdict)
+{
+	scene.buildGateRows(configPath, lines);
+	FilterTable* table = scene.table();
+	if (table == nullptr)
+	{
+		verdict.fail(QStringLiteral("table construction failed"));
+		return nullptr;
+	}
+	// Gallery tables deliberately have no MainWindow. This supported host mode
+	// must keep navigation callbacks harmless.
+	table->openConfig(QString());
+	return table;
 }
 
 int checkPaintOnlyChrome(const QScrollArea& scrollArea, const QString& objectName)
@@ -334,9 +415,9 @@ int checkDriveGlyph(const QString& skinId)
 struct SwitchRun
 {
 	SwitchRun(GateVerdict& gateVerdict, FilterTable* filterTable, const QScrollArea& area,
-		const QToolButton* caption, const QMainWindow& window, QToolBar* toolBar, int limit, int warning)
+		const QToolButton* caption, const QMainWindow& window, QToolBar* toolBar, const TimingBudget& timing)
 		: verdict(gateVerdict), table(filterTable), scrollArea(area), captionButton(caption), probeWindow(window),
-		probeToolBar(toolBar), limitMs(limit), warningMs(warning)
+		probeToolBar(toolBar), budget(timing)
 	{
 	}
 
@@ -347,19 +428,13 @@ struct SwitchRun
 	const QToolButton* captionButton;
 	const QMainWindow& probeWindow;
 	QToolBar* probeToolBar;
-	const int limitMs;
-	const int warningMs;
-	qint64 worstMs = 0;
-	QString worstName;
-	QList<qint64> switchTimes;
+	TimingBudget budget;
 };
 
 void runOneSwitch(SwitchRun& run, ISkin* skin, bool dark, int round)
 {
 	FilterTable* table = run.table;
 	GateVerdict& verdict = run.verdict;
-	const int limitMs = run.limitMs;
-	const int warningMs = run.warningMs;
 	const QString name = QStringLiteral("%1/%2").arg(skin->id(), dark ? QStringLiteral("dark") : QStringLiteral("light"));
 
 	SkinSwitchTimes times;
@@ -367,14 +442,14 @@ void runOneSwitch(SwitchRun& run, ISkin* skin, bool dark, int round)
 		// Prints the GUI thread's stacks when the switch runs long.
 		const GalleryStallWatch watch("SkinSwitchTest",
 			name + QStringLiteral(" round %1").arg(round),
-			stallThreshold(run.switchTimes, warningMs > 0 ? warningMs : limitMs / 2, 1.5));
+			run.budget.stallThresholdMs(1.5));
 		times = switchTableSkin(*table, skin->id(), dark);
 	}
 	const qint64 clearMs = times.clearMs;
 	const qint64 applyMs = times.applyMs;
 	const qint64 rebuildMs = times.rebuildMs;
 	const qint64 elapsed = clearMs + applyMs + rebuildMs;
-	run.switchTimes.append(elapsed);
+	run.budget.times.append(elapsed);
 
 	if (SkinManager::instance()->currentSkinId() != skin->id())
 	{
@@ -388,22 +463,7 @@ void runOneSwitch(SwitchRun& run, ISkin* skin, bool dark, int round)
 	verdict.add(checkSwitchToolbar(run.probeWindow, run.probeToolBar, name));
 	if (round == 1 && dark)
 		verdict.add(checkDriveGlyph(skin->id()));
-	if (elapsed > limitMs)
-	{
-		qWarning("SkinSwitchTest: switch to %s took %lld ms (limit %d ms)",
-			qPrintable(name), static_cast<long long>(elapsed), limitMs);
-		verdict.add(1);
-	}
-	else if (warningMs > 0 && elapsed > warningMs)
-	{
-		qWarning("SkinSwitchTest: switch to %s took %lld ms (warning %d ms; hard limit %d ms)",
-			qPrintable(name), static_cast<long long>(elapsed), warningMs, limitMs);
-	}
-	if (elapsed > run.worstMs)
-	{
-		run.worstMs = elapsed;
-		run.worstName = name;
-	}
+	run.budget.judge(verdict, "SkinSwitchTest", QStringLiteral("switch to ") + name, name, elapsed);
 	qWarning("SkinSwitchTest: round %d %s: %lld ms (clear %lld, apply %lld, rebuild %lld, widgets %lld)",
 		round, qPrintable(name), static_cast<long long>(elapsed),
 		static_cast<long long>(clearMs), static_cast<long long>(applyMs), static_cast<long long>(rebuildMs),
@@ -481,26 +541,12 @@ int runSwitchTest(const QStringList& arguments)
 		return verdict.finish();
 	}
 
-	// A config heavy enough for the historical failure mode: the field crash
-	// and the seconds-per-switch regression both needed a loaded document,
-	// not the empty tree the gallery switches under. Six copies of the
-	// representative rows exercise every card type at over a hundred rows.
-	QList<QString> lines;
-	for (int repeat = 0; repeat < 6; repeat++)
-		for (const GalleryRow& row : galleryRows())
-			lines.append(row.line);
-
+	// A config heavy enough for the historical failure mode (heavyDocument).
+	const QList<QString> lines = heavyDocument();
 	RowScene scene;
-	scene.buildGateRows(fixture.configPath(), lines);
-	FilterTable* table = scene.table();
+	FilterTable* table = buildTimedTable(scene, fixture.configPath(), lines, verdict);
 	if (table == nullptr)
-	{
-		verdict.fail(QStringLiteral("table construction failed"));
 		return verdict.finish();
-	}
-	// Gallery tables deliberately have no MainWindow. This supported host mode
-	// must keep navigation callbacks harmless.
-	table->openConfig(QString());
 
 	// A live TitleBar rides along: its caption glyphs are tinted icons, not
 	// QSS, so a switch path that forgets to re-dress them leaves them in the
@@ -535,11 +581,13 @@ int runSwitchTest(const QStringList& arguments)
 	QObject::connect(SkinManager::instance(), &SkinManager::skinChanged, probeToolBar,
 		[probeToolBar](const SkinTokens&) { SkinManager::instance()->styleMainToolbar(probeToolBar); });
 
-	int limitMs = 0;
-	int warningMs = 0;
-	readSwitchBudget(limitMs, warningMs);
-
-	SwitchRun run(verdict, table, scene.scrollArea(), captionButton, probeWindow, probeToolBar, limitMs, warningMs);
+	// Generous ceiling: a healthy switch is well under a second offscreen,
+	// the regression class this guards against cost multiple seconds per
+	// switch, and CI runners are slow and variable. Overridable for local
+	// tuning.
+	SwitchRun run(verdict, table, scene.scrollArea(), captionButton, probeWindow, probeToolBar,
+		makeTimingBudget(qEnvironmentVariableIntValue("EAPO_SWITCH_LIMIT_MS"), 8000,
+			qEnvironmentVariableIntValue("EAPO_SWITCH_WARN_MS")));
 	QApplication::processEvents();
 	verdict.add(checkSwitchToolbar(probeWindow, probeToolBar, QStringLiteral("baseline (before any switch)")));
 	verdict.add(checkLegacyCopyScene(table));
@@ -554,9 +602,8 @@ int runSwitchTest(const QStringList& arguments)
 	verdict.add(reportWidgetCensus());
 
 	load.report();
-	return verdict.finish(QStringLiteral("%1 switches over %2 rows, worst %3 ms (%4), warning %5 ms, limit %6 ms")
-		.arg(rounds * int(Skins::all().size()) * 2).arg(int(lines.size())).arg(run.worstMs)
-		.arg(run.worstName).arg(warningMs).arg(limitMs));
+	return verdict.finish(QStringLiteral("%1 switches over %2 rows, %3")
+		.arg(rounds * int(Skins::all().size()) * 2).arg(int(lines.size())).arg(run.budget.summary()));
 }
 
 int runCardMoveTest(const QStringList& arguments)
@@ -578,40 +625,20 @@ int runCardMoveTest(const QStringList& arguments)
 	// The same 100+ row document as the switch test: the field lag needs a
 	// loaded document, and six copies of the representative rows exercise
 	// every card type.
-	QList<QString> lines;
-	for (int repeat = 0; repeat < 6; repeat++)
-		for (const GalleryRow& row : galleryRows())
-			lines.append(row.line);
-
+	const QList<QString> lines = heavyDocument();
 	RowScene scene;
-	scene.buildGateRows(fixture.configPath(), lines);
-	FilterTable* table = scene.table();
+	FilterTable* table = buildTimedTable(scene, fixture.configPath(), lines, verdict);
 	if (table == nullptr)
-	{
-		verdict.fail(QStringLiteral("table construction failed"));
 		return verdict.finish();
-	}
-	// Gallery tables deliberately have no MainWindow; navigation callbacks
-	// must stay harmless in this supported host mode.
-	table->openConfig(QString());
 
 	// Budget contract like the switch test: the limit fails the gate, the
 	// warning only logs. The field regression class this measures cost 5-6 s
 	// per move on a fast desktop, so even the generous default limit would
 	// catch a return to a full rebuild on a slow runner.
-	bool limitOk = false;
-	int limitMs = qEnvironmentVariableIntValue("EAPO_MOVE_LIMIT_MS", &limitOk);
-	if (!limitOk || limitMs <= 0)
-		limitMs = 20000;
-	bool warningOk = false;
-	int warningMs = qEnvironmentVariableIntValue("EAPO_MOVE_WARN_MS", &warningOk);
-	if (!warningOk || warningMs <= 0 || warningMs >= limitMs)
-		warningMs = 0;
+	TimingBudget budget = makeTimingBudget(qEnvironmentVariableIntValue("EAPO_MOVE_LIMIT_MS"), 20000,
+		qEnvironmentVariableIntValue("EAPO_MOVE_WARN_MS"));
 
 	int moves = 0;
-	qint64 worstMs = 0;
-	QString worstName;
-	QList<qint64> moveTimes;
 	forEachSkinMode([&](ISkin* skin, bool dark) {
 		const QString name = QStringLiteral("%1/%2").arg(skin->id(),
 			dark ? QStringLiteral("dark") : QStringLiteral("light"));
@@ -648,13 +675,13 @@ int runCardMoveTest(const QStringList& arguments)
 				// Prints the GUI thread's stacks when the move runs long.
 				const GalleryStallWatch watch("CardMoveTest",
 					name + QStringLiteral(" move %1").arg(pass + 1),
-					stallThreshold(moveTimes, warningMs > 0 ? warningMs : limitMs / 2, 2.0));
+					budget.stallThresholdMs(2.0));
 				table->moveRows({ moved }, dropRow);
 				QApplication::processEvents();
 				elapsed = timer.elapsed();
 			}
 			moves++;
-			moveTimes.append(elapsed);
+			budget.times.append(elapsed);
 
 			QList<QString> expected = before;
 			expected.move(sourceRow, targetRow);
@@ -684,22 +711,7 @@ int runCardMoveTest(const QStringList& arguments)
 				verdict.add(1);
 			}
 
-			if (elapsed > limitMs)
-			{
-				qWarning("CardMoveTest: %s move %d took %lld ms (limit %d ms)",
-					qPrintable(name), pass + 1, static_cast<long long>(elapsed), limitMs);
-				verdict.add(1);
-			}
-			else if (warningMs > 0 && elapsed > warningMs)
-			{
-				qWarning("CardMoveTest: %s move %d took %lld ms (warning %d ms; hard limit %d ms)",
-					qPrintable(name), pass + 1, static_cast<long long>(elapsed), warningMs, limitMs);
-			}
-			if (elapsed > worstMs)
-			{
-				worstMs = elapsed;
-				worstName = name;
-			}
+			budget.judge(verdict, "CardMoveTest", QStringLiteral("%1 move %2").arg(name).arg(pass + 1), name, elapsed);
 			qWarning("CardMoveTest: %s move %d: %lld ms (rows %d, widgets %lld)",
 				qPrintable(name), pass + 1, static_cast<long long>(elapsed), rowCount,
 				static_cast<long long>(QApplication::allWidgets().size()));
@@ -773,8 +785,7 @@ int runCardMoveTest(const QStringList& arguments)
 	}
 
 	load.report();
-	return verdict.finish(QStringLiteral("%1 moves over %2 rows, worst %3 ms (%4), warning %5 ms, limit %6 ms")
-		.arg(moves).arg(lines.size()).arg(worstMs).arg(worstName).arg(warningMs).arg(limitMs));
+	return verdict.finish(QStringLiteral("%1 moves over %2 rows, %3").arg(moves).arg(lines.size()).arg(budget.summary()));
 }
 
 }
