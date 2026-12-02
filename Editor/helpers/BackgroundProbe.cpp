@@ -74,16 +74,28 @@ public:
 
 	bool shutdown()
 	{
+		requestStop();
+		return winutil::joinThreadFor(worker, BackgroundProbe::kShutdownTimeoutMs);
+	}
+
+	void abandon()
+	{
+		requestStop();
+		if (worker.joinable())
+			worker.detach();
+	}
+
+private:
+	void requestStop()
+	{
 		{
 			std::lock_guard<std::mutex> lock(mutex);
 			stopping = true;
 			queued.clear();
 		}
 		condition.notify_one();
-		return winutil::joinThreadFor(worker, BackgroundProbe::kShutdownTimeoutMs);
 	}
 
-private:
 	struct Item
 	{
 		// Read on the UI thread only, when the completion runs.
@@ -148,22 +160,32 @@ Receiver::~Receiver()
 
 // Touched on the UI thread only; never deleted, so a late call after
 // shutdown still finds the object.
-Queue* existing = nullptr;
+Queue* existingDevice = nullptr;
+Queue* existingFile = nullptr;
 
-Queue& queue()
+Queue*& existing(BackgroundProbe::Kind kind)
 {
-	if (existing == nullptr)
-		existing = new Queue();
-	return *existing;
+	return kind == BackgroundProbe::Kind::File ? existingFile : existingDevice;
+}
+
+Queue& queue(BackgroundProbe::Kind kind)
+{
+	Queue*& selected = existing(kind);
+	if (selected == nullptr)
+		selected = new Queue();
+	return *selected;
 }
 }
 
-void BackgroundProbe::run(QObject* context, std::function<void()> work, std::function<void()> done)
+void BackgroundProbe::run(Kind kind, QObject* context, std::function<void()> work,
+	std::function<void()> done)
 {
-	queue().run(context, std::move(work), std::move(done));
+	queue(kind).run(context, std::move(work), std::move(done));
 }
 
 bool BackgroundProbe::shutdown()
 {
-	return existing == nullptr || existing->shutdown();
+	if (existingFile != nullptr)
+		existingFile->abandon();
+	return existingDevice == nullptr || existingDevice->shutdown();
 }

@@ -31,7 +31,7 @@ bool FileReferenceController::askPresence(std::function<void()> answered)
 	// Delivered only while this controller exists (BackgroundProbe checks its
 	// context on the UI thread), and the controller dies with its card.
 	const QString path = resolved;
-	BackgroundProbe::runFor(this,
+	BackgroundProbe::runFor(BackgroundProbe::Kind::File, this,
 		[path]() { return QFileInfo::exists(path); },
 		[this, key](bool exists) {
 			if (presence.finish(key, exists) && pendingPresence)
@@ -58,7 +58,7 @@ bool FileReferenceController::askAudioService(const QString& absolutePath, const
 	// The delivery runs only while this controller exists (BackgroundProbe
 	// checks its context on the UI thread), and the controller dies with its
 	// card, so pendingAnswer never reaches a destroyed card.
-	BackgroundProbe::runFor(this,
+	BackgroundProbe::runFor(BackgroundProbe::Kind::File, this,
 		[absolutePath, configPath]() { return audioServiceVerdict(absolutePath, configPath); },
 		[this, key](AudioServiceVerdict verdict) {
 			if (probes.finish(key) && pendingAnswer)

@@ -564,7 +564,7 @@ QString VSTPluginSession::chunkPermissionWarning()
 		const std::wstring chunk = currentChunkData;
 		chunkScanChunk = chunk;
 		chunkScanRunning = true;
-		BackgroundProbe::runFor(this,
+		BackgroundProbe::runFor(BackgroundProbe::Kind::File, this,
 			[chunk]() { return vstChunkUnreadablePaths(chunk); },
 			[this, chunk](const QStringList& files) {
 				if (chunk == chunkScanChunk)

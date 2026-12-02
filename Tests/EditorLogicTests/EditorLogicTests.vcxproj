@@ -112,6 +112,7 @@
     <ClCompile Include="PanelMonitorGateTests.cpp" />
     <ClCompile Include="PluginUiThreadBridgeTests.cpp" />
     <ClCompile Include="..\..\Editor\helpers\PluginUiThreadBridge.cpp" />
+    <ClCompile Include="..\..\Editor\helpers\BackgroundProbe.cpp" />
     <ClCompile Include="InfrastructureTests.cpp" />
     <ClCompile Include="..\..\Editor\EditorGateArguments.cpp" />
     <ClCompile Include="..\..\Editor\helpers\CrashHandler.cpp" />
@@ -219,6 +220,7 @@
     <ClInclude Include="..\..\Editor\skins\SkinThemeData.h" />
     <ClInclude Include="..\..\Editor\import\ImportManifest.h" />
     <ClInclude Include="..\..\Editor\helpers\PluginUiThreadBridge.h" />
+    <ClInclude Include="..\..\Editor\helpers\BackgroundProbe.h" />
     <ClInclude Include="..\..\Editor\helpers\VstChunkScan.h" />
     <ClInclude Include="..\..\Editor\helpers\VstChunkState.h" />
     <ClInclude Include="..\..\Editor\helpers\VstPanelCrashMarker.h" />

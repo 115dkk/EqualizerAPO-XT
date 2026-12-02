@@ -8,6 +8,8 @@
 
 #include <new>
 #include <atomic>
+#include <chrono>
+#include <future>
 #include <thread>
 #include "Editor/helpers/CrashHandler.h"
 #include "version.h"
@@ -18,6 +20,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QLocale>
+#include <QObject>
 #include <QRegularExpression>
 #include <QTemporaryDir>
 
@@ -25,6 +28,7 @@
 #include "Benchmark/OutputFormat.h"
 #include "Editor/EditorGateArguments.h"
 #include "Editor/helpers/AnalysisWorkerRecovery.h"
+#include "Editor/helpers/BackgroundProbe.h"
 #include "Editor/skins/SkinThemeData.h"
 #include "Editor/widgets/EditableValueText.h"
 #include "Editor/widgets/cards/FileReferenceController.h"
@@ -54,6 +58,49 @@ TEST_CASE(EditorLogicTests, testEditorCheckRunRecognizesEverySupportedFlagSpelli
 		"a known flag that prefixes another name does not match it");
 	expectFalse(EditorGateArguments::isCheckRun({ QStringLiteral("Editor.exe") }, checkFlags),
 		"a run without a check flag is not a check");
+}
+
+TEST_CASE(EditorLogicTests, testBackgroundFileProbeDoesNotBlockDeviceProbeOrShutdown)
+{
+	std::promise<void> fileStarted;
+	std::future<void> fileStartedFuture = fileStarted.get_future();
+	std::promise<void> releaseFile;
+	std::shared_future<void> releaseFileFuture = releaseFile.get_future().share();
+	std::promise<void> fileFinished;
+	std::future<void> fileFinishedFuture = fileFinished.get_future();
+	std::promise<void> deviceFinished;
+	std::future<void> deviceFinishedFuture = deviceFinished.get_future();
+	QObject context;
+
+	BackgroundProbe::run(BackgroundProbe::Kind::File, &context, [&]() {
+		fileStarted.set_value();
+		releaseFileFuture.wait();
+		fileFinished.set_value();
+	}, [] {});
+	const bool started = fileStartedFuture.wait_for(std::chrono::seconds(2)) == std::future_status::ready;
+	expectTrue(started, "the blocked file probe starts");
+	if (!started)
+	{
+		releaseFile.set_value();
+		BackgroundProbe::shutdown();
+		return;
+	}
+
+	BackgroundProbe::run(BackgroundProbe::Kind::Device, &context,
+		[&]() { deviceFinished.set_value(); }, [] {});
+	expectTrue(deviceFinishedFuture.wait_for(std::chrono::seconds(1)) == std::future_status::ready,
+		"a device probe completes while the file probe is blocked");
+
+	const auto shutdownStart = std::chrono::steady_clock::now();
+	const bool stopped = BackgroundProbe::shutdown();
+	const auto shutdownMs = std::chrono::duration_cast<std::chrono::milliseconds>(
+		std::chrono::steady_clock::now() - shutdownStart).count();
+	expectTrue(stopped, "shutdown abandons a blocked file probe");
+	expectTrue(shutdownMs < 1000, "shutdown does not wait for the blocked file probe");
+
+	releaseFile.set_value();
+	expectTrue(fileFinishedFuture.wait_for(std::chrono::seconds(2)) == std::future_status::ready,
+		"the abandoned test probe can finish before the suite exits");
 }
 
 TEST_CASE(EditorLogicTests, testShutdownSequenceAppliesOnlyAfterEveryWait)
