@@ -184,9 +184,14 @@ struct SimulationSample
 	double occupancy = 0;
 };
 
+// pause: the producer makes nothing in that span (capture that was lost).
+// stall: the consumer misses its deadlines in that span.
+// late: the producer writes nothing in that span and then writes all of it at
+// once, as a capture thread that was held up and reads its backlog does.
 RunResult simulateFor(Fixture& f, VirtualClock& clock, double seconds, double ppm,
 	uint32_t outputRate, const std::function<void(SimulationSample)>& observe,
-	double pauseStart = -1, double pauseEnd = -1, double stallStart = -1, double stallEnd = -1)
+	double pauseStart = -1, double pauseEnd = -1, double stallStart = -1, double stallEnd = -1,
+	double lateStart = -1, double lateEnd = -1)
 {
 	SharedRing producer;
 	require(producer.attach(f.mapping.data, f.mapping.bytes), "Simulated producer attach failed");
@@ -203,6 +208,7 @@ RunResult simulateFor(Fixture& f, VirtualClock& clock, double seconds, double pp
 	// no prefilled FIFO: all capture periods are dispatched on the event timeline.
 	const double outputStartNs = f.core.stats().targetFrames * (1.0e9 / 48000);
 	uint64_t producerTick = 1;
+	uint32_t heldPeriods = 0;
 	RunResult result;
 	const uint64_t blocks = static_cast<uint64_t>(seconds * outputRate / f.block);
 	for (uint64_t tick = 0; tick < blocks; ++tick)
@@ -214,6 +220,13 @@ RunResult simulateFor(Fixture& f, VirtualClock& clock, double seconds, double pp
 			const uint64_t arrival = epoch + static_cast<uint64_t>(producerTick * producerPeriodNs);
 			if (arrival > clock.now) break;
 			const double sourceTime = (double(arrival - epoch) - outputStartNs) / 1.0e9;
+			if (sourceTime >= lateStart && sourceTime < lateEnd)
+			{
+				++heldPeriods;
+				continue;
+			}
+			for (; heldPeriods != 0; --heldPeriods)
+				producer.produce(samples, 480, arrival);
 			if (sourceTime < pauseStart || sourceTime >= pauseEnd)
 				producer.produce(samples, 480, arrival);
 		}
@@ -389,51 +402,169 @@ void deterministicDrift(uint32_t block, uint32_t rate, double ppm)
 	std::puts("PASS deterministic drift");
 }
 
+double blockPower(const Fixture& f);
+
+// What a run looked like from a moment on: how far the time-normalized queue
+// strayed from its target, and the weakest and strongest block it played.
+struct Aftermath
+{
+	double worstDistance = 0;
+	double minimumPower = 1.0e30, maximumPower = 0;
+	void add(double occupancy, double target, double power)
+	{
+		worstDistance = (std::max)(worstDistance, std::abs(occupancy - target));
+		minimumPower = (std::min)(minimumPower, power);
+		maximumPower = (std::max)(maximumPower, power);
+	}
+};
+// -6 dB of the 0.4 sine.
+constexpr double steadyPower = amplitude * amplitude / 2 * 0.25118864315;
+
 void consumerStallTest()
 {
+	// A 50 ms stall leaves the queue 2400 frames late, more than
+	// resyncExcessFrames. The first block after it drops the excess and plays
+	// from the target; before this policy the output stayed late and rate
+	// correction took 49 s to bring it back.
 	VirtualClock clock;
 	Fixture f(96, 48000, "Preamp: -6 dB\n", clock.source());
-	double maximum = 0, recoveredAt = -1, finalSum = 0;
-	double previousCorrection = 0, peakCorrection = 0, peakSlew = 0;
-	uint64_t finalCount = 0;
 	const double target = f.core.stats().targetFrames;
 	const double headroom = eapo::ipc::send::SendResampler::settlingHeadroomFrames(48000);
-	const auto run = simulateFor(f, clock, 180, 0, 48000, [&](SimulationSample sample) {
+	uint64_t droppedBefore = 0, resyncsBefore = 0;
+	double peakCorrection = 0;
+	Aftermath after, settled;
+	const auto run = simulateFor(f, clock, 40, 0, 48000, [&](SimulationSample sample) {
+		const auto stats = f.core.stats();
+		peakCorrection = (std::max)(peakCorrection, std::abs(stats.correctionPpm));
+		if (sample.time < 30)
+		{
+			droppedBefore = stats.staleFramesDropped;
+			resyncsBefore = stats.resyncs;
+		}
+		else if (sample.time >= 30.05)
+		{
+			after.add(sample.occupancy, target, 0);
+			// The reader's kernel is 2 ms long; past it the level is back.
+			if (sample.time >= 30.06) settled.add(sample.occupancy, target, blockPower(f));
+		}
+	}, -1, -1, 30, 30.05);
+	const auto stats = f.core.stats();
+	const uint64_t dropped = stats.staleFramesDropped - droppedBefore;
+	std::printf("STALL 50ms resyncs=%llu droppedFrames=%llu startDropped=%llu worstDistanceAfter=%.3f headroom=%.0f target=%.0f powerAfter=[%.6f,%.6f] steady=%.6f peakCorrection=%.3fppm underruns=%llu overruns=%llu alloc/free=%llu\n",
+		static_cast<unsigned long long>(stats.resyncs), static_cast<unsigned long long>(dropped),
+		static_cast<unsigned long long>(droppedBefore), after.worstDistance, headroom, target,
+		settled.minimumPower, settled.maximumPower, steadyPower, peakCorrection,
+		static_cast<unsigned long long>(stats.underruns), static_cast<unsigned long long>(stats.overruns),
+		static_cast<unsigned long long>(run.gatedOperations));
+	require(resyncsBefore == 0 && stats.resyncs == 1, "A 50 ms stall did not resynchronize exactly once");
+	require(dropped >= 2400 - 2 && dropped <= 2400 + 2, "The resync did not drop the 50 ms the stall left queued");
+	require(droppedBefore < 96, "Playback start dropped a block or more");
+	require(after.worstDistance <= headroom, "The queue was not at its target right after the stall");
+	require(settled.minimumPower > steadyPower * 0.99 && settled.maximumPower < steadyPower * 1.01,
+		"The output level was wrong after the resync");
+	require(stats.producerDroppedFrames == 0 && stats.underruns == 0 && stats.overruns == 0,
+		"The stall caused an underrun or overrun");
+	require(run.gatedOperations == 0, "The resync allocated or freed memory");
+	std::puts("PASS deterministic consumer stall (one-step resync to the target)");
+}
+
+void shortStallTest()
+{
+	// A 10 ms stall leaves 480 frames, less than resyncExcessFrames: nothing is
+	// dropped and bounded rate correction drains it, as before.
+	VirtualClock clock;
+	Fixture f(96, 48000, "Preamp: -6 dB\n", clock.source());
+	const double target = f.core.stats().targetFrames;
+	const double headroom = eapo::ipc::send::SendResampler::settlingHeadroomFrames(48000);
+	uint64_t droppedBefore = 0;
+	double maximum = 0, recoveredAt = -1, previousCorrection = 0, peakCorrection = 0, peakSlew = 0;
+	Aftermath settled;
+	const auto run = simulateFor(f, clock, 80, 0, 48000, [&](SimulationSample sample) {
+		const auto stats = f.core.stats();
 		maximum = (std::max)(maximum, sample.occupancy);
-		const double correction = f.core.stats().correctionPpm;
-		peakCorrection = (std::max)(peakCorrection, std::abs(correction));
-		peakSlew = (std::max)(peakSlew, std::abs(correction - previousCorrection) / (96.0 / 48000));
-		previousCorrection = correction;
-		if (sample.time >= 30.05)
+		peakCorrection = (std::max)(peakCorrection, std::abs(stats.correctionPpm));
+		peakSlew = (std::max)(peakSlew, std::abs(stats.correctionPpm - previousCorrection) / (96.0 / 48000));
+		previousCorrection = stats.correctionPpm;
+		if (sample.time < 30) droppedBefore = stats.staleFramesDropped;
+		if (sample.time >= 30.01)
 		{
 			if (std::abs(sample.occupancy - target) <= headroom)
 			{
 				if (recoveredAt < 0) recoveredAt = sample.time;
 			}
 			else recoveredAt = -1; // Require the queue to stay in the band thereafter.
+			settled.add(sample.occupancy, target, blockPower(f));
 		}
-		if (sample.time >= 160) { finalSum += sample.occupancy; ++finalCount; }
-	}, -1, -1, 30, 30.05);
+	}, -1, -1, 30, 30.01);
 	const auto stats = f.core.stats();
-	const double recovery = recoveredAt - 30.05;
-	std::printf("STALL 50ms extraFrames=2400 peakOccupancy=%.3f target=%.0f recoverySeconds=%.3f finalMean=%.3f dropped=%llu underruns=%llu overruns=%llu alloc/free=%llu\n",
-		maximum, target, recovery, finalSum / finalCount,
-		static_cast<unsigned long long>(stats.producerDroppedFrames),
-		static_cast<unsigned long long>(stats.underruns), static_cast<unsigned long long>(stats.overruns),
-		static_cast<unsigned long long>(run.gatedOperations));
-	std::printf("STALL controller peakCorrection=%.6fppm peakSlew=%.6fppm/s\n", peakCorrection, peakSlew);
-	// 2400 captured frames fit in this ring/resampler. The core drops nothing;
-	// its existing capped PI correction drains the excess at at most 48 fps.
-	require(maximum > target + 2300 && maximum < target + 2500, "Stall did not queue 50 ms of capture");
-	require(stats.producerDroppedFrames == 0 && stats.underruns == 0 && stats.overruns == 0,
-		"50 ms consumer stall unexpectedly dropped audio");
-	require(recovery >= 40 && recovery <= 90 && std::abs(finalSum / finalCount - target) < 10,
-		"Stall queue did not settle through bounded rate correction");
+	const double recovery = recoveredAt - 30.01;
+	std::printf("STALL 10ms peakOccupancy=%.3f target=%.0f limit=%u recoverySeconds=%.3f resyncs=%llu dropped=%llu peakCorrection=%.3fppm peakSlew=%.3fppm/s power=[%.6f,%.6f] underruns=%llu alloc/free=%llu\n",
+		maximum, target, SessionCore::resyncExcessFrames(480), recovery,
+		static_cast<unsigned long long>(stats.resyncs),
+		static_cast<unsigned long long>(stats.staleFramesDropped - droppedBefore),
+		peakCorrection, peakSlew, settled.minimumPower, settled.maximumPower,
+		static_cast<unsigned long long>(stats.underruns), static_cast<unsigned long long>(run.gatedOperations));
+	require(maximum > target + 380 && maximum < target + 580, "The stall did not queue 10 ms of capture");
+	require(stats.resyncs == 0 && stats.staleFramesDropped == droppedBefore,
+		"A stall below the resync limit dropped audio");
+	require(recovery >= 3 && recovery <= 30, "The queue did not settle through bounded rate correction");
 	require(peakCorrection <= eapo::ipc::send::SendResampler::maximumCorrectionPpm
 		&& peakSlew <= eapo::ipc::send::SendResampler::maximumSlewPpmPerSecond + 1.0e-6,
 		"Stall recovery exceeded correction or slew limits");
-	require(run.gatedOperations == 0, "Stall recovery allocated or freed memory");
-	std::puts("PASS deterministic consumer stall (no drop; bounded-rate catch-up)");
+	require(settled.minimumPower > steadyPower * 0.99 && settled.maximumPower < steadyPower * 1.01,
+		"Rate correction after a short stall changed the level");
+	require(stats.underruns == 0 && stats.overruns == 0 && run.gatedOperations == 0,
+		"A short stall underran, overran or allocated");
+	std::puts("PASS deterministic short stall (no drop; bounded-rate catch-up)");
+}
+
+void lateCaptureTest()
+{
+	// The producer is held up for 60 ms and then writes its backlog at once.
+	// The queue runs dry meanwhile (one underrun, silence). When the backlog
+	// lands, playback restarts from the target instead of from 60 ms of old
+	// audio, which rate correction would have needed about 45 s to drain.
+	VirtualClock clock;
+	Fixture f(96, 48000, "Preamp: -6 dB\n", clock.source());
+	const double target = f.core.stats().targetFrames;
+	const double headroom = eapo::ipc::send::SendResampler::settlingHeadroomFrames(48000);
+	uint64_t droppedBefore = 0;
+	double silentPeak = 0, restartedAt = -1;
+	Aftermath after, settled;
+	const auto run = simulateFor(f, clock, 40, 0, 48000, [&](SimulationSample sample) {
+		const auto stats = f.core.stats();
+		if (sample.time < 30) droppedBefore = stats.staleFramesDropped;
+		if (sample.time >= 30.03 && sample.time < 30.055)
+			for (uint32_t i = 0; i < f.block * 2; ++i)
+				silentPeak = (std::max)(silentPeak, std::abs(double(f.output[i])));
+		if (sample.time >= 30.055 && restartedAt < 0 && stats.primed) restartedAt = sample.time;
+		if (restartedAt >= 0)
+		{
+			after.add(sample.occupancy, target, 0);
+			if (sample.time >= restartedAt + 0.01) settled.add(sample.occupancy, target, blockPower(f));
+		}
+	}, -1, -1, -1, -1, 30, 30.06);
+	const auto stats = f.core.stats();
+	const uint64_t dropped = stats.staleFramesDropped - droppedBefore;
+	std::printf("LATE 60ms restartedAfter=%.4fs droppedFrames=%llu worstDistanceAfter=%.3f headroom=%.0f target=%.0f silentPeak=%.8f powerAfter=[%.6f,%.6f] resyncs=%llu underruns=%llu overruns=%llu ringDropped=%llu alloc/free=%llu\n",
+		restartedAt - 30.06, static_cast<unsigned long long>(dropped), after.worstDistance, headroom, target,
+		silentPeak, settled.minimumPower, settled.maximumPower,
+		static_cast<unsigned long long>(stats.resyncs), static_cast<unsigned long long>(stats.underruns),
+		static_cast<unsigned long long>(stats.overruns),
+		static_cast<unsigned long long>(stats.producerDroppedFrames),
+		static_cast<unsigned long long>(run.gatedOperations));
+	require(stats.underruns == 1 && silentPeak == 0, "The capture gap did not play as one silent underrun");
+	require(restartedAt >= 30.06 && restartedAt < 30.07, "Playback did not restart when the backlog arrived");
+	// Six held periods and the one that arrived with them, less what stays
+	// queued: the target less a lead of at most one capture period.
+	require(dropped + 1 >= 7 * 480 - target && dropped <= 7 * 480 - target + 480,
+		"The backlog was not dropped down to the target");
+	require(after.worstDistance <= headroom, "Playback did not restart at the target");
+	require(settled.minimumPower > steadyPower * 0.99 && settled.maximumPower < steadyPower * 1.01,
+		"The output level was wrong after the restart");
+	require(stats.overruns == 0 && stats.producerDroppedFrames == 0 && run.gatedOperations == 0,
+		"The late capture overran or allocated");
+	std::puts("PASS deterministic late capture (restart from the target)");
 }
 
 double blockPower(const Fixture& f)
@@ -589,6 +720,8 @@ try
 				for (double ppm : {200.0, -200.0, 50.0, -50.0})
 					run("deterministic drift", [&] { deterministicDrift(burst, rate, ppm); });
 		run("consumer stall", consumerStallTest);
+		run("short stall", shortStallTest);
+		run("late capture", lateCaptureTest);
 	}
 	if (stress)
 	{

@@ -255,6 +255,63 @@ namespace
 			== SendResampler::RenderStatus::Delivered,
 			"arrival lead completes priming without another push");
 	}
+
+	void checkRestartWithNewest(test::Harness& harness)
+	{
+		// The old frames carry 0.25 and the newest 480 carry 0.75, so the level
+		// that comes out tells which frames were played.
+		constexpr uint32_t target = 480;
+		SendResampler resampler;
+		resampler.prepare(1, 48'000.0, 48'000.0, 4'096, target);
+		std::vector<float> input(2'000, 0.25f);
+		input.resize(2'480, 0.75f);
+		const float* const inputPlanes[] = {input.data()};
+		harness.requireEqual(resampler.push(inputPlanes, static_cast<uint32_t>(input.size())),
+			static_cast<uint32_t>(input.size()), "restart test input fits the queue");
+		std::vector<double> output(256, 0.0);
+		double* const outputPlanes[] = {output.data()};
+		harness.require(resampler.render(outputPlanes, 96, false)
+			== SendResampler::RenderStatus::Delivered, "the reader is playing before the restart");
+		const uint32_t queued = resampler.stats().bufferedFrames;
+
+		harness.expectEqual(resampler.restartWithNewest(target), queued - target,
+			"the restart drops everything but the frames it was told to keep");
+		const SendResampler::Stats restarted = resampler.stats();
+		harness.expectEqual(restarted.bufferedFrames, target, "the newest frames stay queued");
+		harness.expect(!restarted.primed && restarted.correctionPpm == 0.0,
+			"the restart clears the reader as an underrun does");
+		harness.expect(restarted.underruns == 0 && restarted.overruns == 0,
+			"a restart is counted neither as an underrun nor as an overrun");
+
+		harness.require(resampler.render(outputPlanes, 256, false)
+			== SendResampler::RenderStatus::Delivered,
+			"a queue kept at the target plays again at once");
+		harness.expect(std::abs(output[0]) < 0.01,
+			"the first frame after a restart comes from a cleared history");
+		for (size_t frame = 128; frame < output.size(); frame++)
+			harness.expectNear(output[frame], 0.75, 2.0e-9, "only the kept frames are played");
+
+		harness.expectEqual(resampler.restartWithNewest(4'096), uint32_t(0),
+			"keeping more than is queued drops nothing");
+		harness.expect(!resampler.stats().primed, "the reader still starts afresh");
+
+		// Below the target the reader waits, as it does after an underrun.
+		const uint32_t remaining = resampler.stats().bufferedFrames;
+		harness.require(remaining > 100, "frames remain queued for the second restart");
+		harness.expectEqual(resampler.restartWithNewest(100), remaining - 100,
+			"a second restart drops down to the smaller count");
+		harness.expect(resampler.render(outputPlanes, 64, false)
+			== SendResampler::RenderStatus::Priming,
+			"a queue kept below the target primes before it plays");
+		harness.expect(resampler.render(outputPlanes, 64, false, 400.0)
+			== SendResampler::RenderStatus::Delivered,
+			"the arrival lead completes priming after a restart");
+	}
+}
+
+TEST_CASE(EngineOrchestrationTests, testSendResamplerRestartWithNewestKeepsOnlyNewFrames)
+{
+	checkRestartWithNewest(harness);
 }
 
 TEST_CASE(EngineOrchestrationTests, testSendResamplerDcGainAndSineConversion)

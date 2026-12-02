@@ -42,6 +42,11 @@ struct SessionStats
 	uint32_t outputSampleRate = 0;
 	uint32_t maxBlockFrames = 0;
 	uint64_t invalidCallbacks = 0;
+	// Times playing audio was cut forward because the queue was late by more
+	// than rate correction should drain (see SessionCore::render).
+	uint64_t resyncs = 0;
+	// Captured frames dropped as stale, by a resync or when playback restarted.
+	uint64_t staleFramesDropped = 0;
 };
 
 // prepare/destruction require a stopped render callback. stats/setBypass may run
@@ -70,6 +75,15 @@ public:
 	SessionStats stats() const noexcept;
 	static uint32_t requiredTargetFrames(uint32_t outputSampleRate, uint32_t maxBlockFrames,
 		uint32_t capturePeriodFrames = 480);
+	// How far past its target the queue may be, in source frames, before
+	// render drops the excess in one step: two capture periods. Rate correction
+	// drains a millisecond of queue per second, so less than this is back at the
+	// target within 20 s at the default period; a producer that delivers two
+	// periods at a time stays below it.
+	static uint32_t resyncExcessFrames(uint32_t capturePeriodFrames = 480) noexcept
+	{
+		return capturePeriodFrames * 2;
+	}
 	static uint64_t monotonicNs() noexcept;
 
 private:
@@ -85,6 +99,7 @@ private:
 	std::vector<double> dry_, wet_;
 	uint32_t maxBlock_ = 0;
 	uint32_t capturePeriod_ = 0;
+	uint32_t targetFrames_ = 0;
 	double bypassMix_ = 0;
 	double fadeStep_ = 0;
 	uint64_t previousDropped_ = 0;
@@ -94,6 +109,7 @@ private:
 	std::atomic<uint64_t> configGeneration_{0};
 	std::atomic<uint32_t> ringFill_{0}, buffered_{0}, latency_{0}, target_{0}, rate_{0}, block_{0};
 	std::atomic<uint64_t> underruns_{0}, overruns_{0}, dropped_{0}, rendered_{0}, invalid_{0};
+	std::atomic<uint64_t> resyncs_{0}, staleDropped_{0};
 	std::atomic<double> correction_{0}, lastUs_{0}, worstUs_{0};
 	std::atomic<bool> primed_{false};
 };

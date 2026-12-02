@@ -158,6 +158,7 @@ void SessionCore::prepare(void* mapping, size_t bytes, uint32_t rate,
 	if (!ring_.discardPending())
 		throw std::invalid_argument("Shared audio ring counters changed to an invalid state");
 	capturePeriod_ = period;
+	targetFrames_ = target;
 	bypassMix_ = bypass_.load(std::memory_order_relaxed) ? 1.0 : 0.0;
 	fadeStep_ = 1.0 / (rate * 0.010);
 	previousDropped_ = ring_.droppedFrames();
@@ -173,6 +174,8 @@ void SessionCore::prepare(void* mapping, size_t bytes, uint32_t rate,
 	dropped_.store(previousDropped_);
 	rendered_.store(0);
 	invalid_.store(0);
+	resyncs_.store(0);
+	staleDropped_.store(0);
 	correction_.store(0);
 	lastUs_.store(0);
 	worstUs_.store(0);
@@ -198,13 +201,35 @@ void SessionCore::render(float* out, uint32_t frames) noexcept
 	const uint32_t count = ring_.consume(capture, ring_.capacity(), timestamp, invalid);
 	if (invalid)
 		invalid_.fetch_add(1, std::memory_order_relaxed);
-	const float* input[] = {capture[0], capture[1]};
-	resampler_.push(input, count);
 	// The timestamp is advisory, not a license to invent frames during a gap.
 	// Clamp age to one capture period; without this a stopped producer repeatedly
 	// primes an empty queue as its old timestamp recedes into the past.
 	const double lead = timestamp != 0 && start > timestamp
 		? (std::min)((start - timestamp) * (48000.0 / 1.0e9), double(capturePeriod_)) : 0.0;
+	// The reader holds the queue plus the lead at its target. Whatever is queued
+	// beyond that only makes the output late, and rate correction drains one
+	// millisecond of it per second. So playback starts, and restarts after an
+	// underrun, from the target; and while it plays, a queue late by more than
+	// resyncExcessFrames (a callback that stalled, capture that arrived in one
+	// piece after a gap) keeps its newest frames and drops the rest in one step.
+	// The output was interrupted just before either case. The reader restarts
+	// with a cleared history, so the new position fades in over its kernel.
+	const auto queue = resampler_.stats();
+	const uint64_t total = uint64_t(queue.bufferedFrames) + count;
+	const uint32_t keep = static_cast<uint32_t>(std::ceil(targetFrames_ - lead));
+	uint32_t skip = 0;
+	if (total > keep && (!queue.primed
+		|| double(total) + lead > double(targetFrames_) + resyncExcessFrames(capturePeriod_)))
+	{
+		const uint32_t fromCapture = (std::min)(keep, count);
+		skip = count - fromCapture;
+		resampler_.restartWithNewest(keep - fromCapture);
+		if (queue.primed)
+			resyncs_.fetch_add(1, std::memory_order_relaxed);
+		staleDropped_.fetch_add(total - keep, std::memory_order_relaxed);
+	}
+	const float* input[] = {capture[0] + skip, capture[1] + skip};
+	resampler_.push(input, count - skip);
 	double* dry[] = {dry_.data(), dry_.data() + maxBlock_};
 	double* wet[] = {wet_.data(), wet_.data() + maxBlock_};
 	const auto status = resampler_.render(dry, frames, false, lead);
@@ -264,6 +289,8 @@ SessionStats SessionCore::stats() const noexcept
 	result.outputSampleRate = rate_.load(std::memory_order_relaxed);
 	result.maxBlockFrames = block_.load(std::memory_order_relaxed);
 	result.invalidCallbacks = invalid_.load(std::memory_order_relaxed);
+	result.resyncs = resyncs_.load(std::memory_order_relaxed);
+	result.staleFramesDropped = staleDropped_.load(std::memory_order_relaxed);
 	return result;
 }
 }

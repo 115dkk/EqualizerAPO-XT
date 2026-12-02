@@ -94,6 +94,14 @@ namespace eapo::ipc::send
 		RenderStatus render(double* const* channels, uint32_t frameCount, bool add,
 			double arrivalLead = 0.0) noexcept;
 
+		// Drops the oldest queued frames so that at most keepFrames stay queued, and
+		// starts the reader afresh as an underrun does: history, phase and the
+		// controller are cleared and the reader primes again, at once if what
+		// stays queued reaches the target. For a caller whose queue holds more
+		// than rate correction should drain; nothing in this class calls it.
+		// Returns how many frames were dropped. Realtime-safe.
+		uint32_t restartWithNewest(uint32_t keepFrames) noexcept;
+
 		Stats stats() const noexcept;
 
 	private:

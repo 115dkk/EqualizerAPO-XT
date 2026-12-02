@@ -177,6 +177,19 @@ namespace eapo::ipc::send
 		clearConsumerState();
 	}
 
+	uint32_t SendResampler::restartWithNewest(uint32_t keepFrames) noexcept
+	{
+		const uint64_t queued = producerWrite_ - consumerRead_;
+		const uint64_t dropped = queued > keepFrames ? queued - keepFrames : 0;
+		if (dropped != 0 && capacityFrames_ != 0)
+		{
+			consumerRead_ += dropped;
+			consumerFrame_ = static_cast<uint32_t>((consumerFrame_ + dropped) % capacityFrames_);
+		}
+		clearConsumerState();
+		return static_cast<uint32_t>(dropped);
+	}
+
 	uint32_t SendResampler::push(const float* const* channels, uint32_t frameCount) noexcept
 	{
 		if (channels_ == 0 || frameCount == 0)
