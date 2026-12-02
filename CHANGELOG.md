@@ -14,6 +14,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.90.2 — 2026-12-02
+
 - **VST: a plug-in's panel is opened in one order, and the plug-in is told its
   sample rate even when no audio can be fed to the panel.** On a PC with no
   playback device, or with `EAPO_DISABLE_PANEL_FEED` set, a VST2 plug-in whose

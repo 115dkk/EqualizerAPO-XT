@@ -8,6 +8,8 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
 
 ## Unreleased
 
+## v2.90.2 — 2026-12-02
+
 - **VST: 플러그인 패널을 한 가지 순서로 열고, 패널에 소리를 보낼 수 없을
   때에도 플러그인에 샘플레이트를 알립니다.** 재생 장치가 없는 PC나
   `EAPO_DISABLE_PANEL_FEED`를 켠 실행에서는, 패널을 연 VST2 플러그인이
