@@ -565,6 +565,33 @@ TEST_CASE(EditorLogicTests, testDocumentSaveTransitionsCoverEveryReason)
 	}
 }
 
+TEST_CASE(EditorLogicTests, testDocumentPathsRecognizeOneWindowsFileAcrossSpellings)
+{
+	expectTrue(DocumentPaths::sameFile(QStringLiteral("C:\\EqualizerAPO\\config\\Config.txt"),
+		QStringLiteral("c:\\equalizerapo\\CONFIG\\config.TXT")),
+		"Windows document paths ignore case");
+	expectTrue(DocumentPaths::sameFile(QStringLiteral("C:\\EqualizerAPO\\config\\config.txt"),
+		QStringLiteral("C:/EqualizerAPO/config/config.txt")),
+		"Windows document paths normalize separators");
+	expectTrue(DocumentPaths::sameFile(QStringLiteral("C:\\EqualizerAPO\\config\\config.txt\\"),
+		QStringLiteral("C:\\EqualizerAPO\\config\\config.txt")),
+		"Windows document paths ignore a trailing separator");
+	expectFalse(DocumentPaths::sameFile(QStringLiteral("C:\\EqualizerAPO\\config\\config.txt"),
+		QStringLiteral("C:\\EqualizerAPO\\config\\other.txt")),
+		"different document files stay different");
+}
+
+TEST_CASE(EditorLogicTests, testOpenDocumentDecisionFindsTheSameFileWithDifferentCase)
+{
+	const QStringList openPaths = {
+		QStringLiteral("C:\\EqualizerAPO\\config\\config.txt"),
+		QStringLiteral("C:\\EqualizerAPO\\config\\other.txt")
+	};
+	expectEqual(DocumentPaths::findOpenDocument(openPaths,
+		QStringLiteral("c:\\equalizerapo\\CONFIG\\CONFIG.TXT")), 0,
+		"the same file with different case is already open");
+}
+
 TEST_CASE(EditorLogicTests, testRecentFilesRule)
 {
 	QStringList recent;

@@ -279,12 +279,11 @@ void MainWindow::updateAnalysisPanel()
 		forEachFilterTable([&](int, FilterTable* filterTable) {
 			if (filterTable->getConfigPath().isEmpty())
 				return;
-			const QString tabPath = QDir::toNativeSeparators(filterTable->getConfigPath());
 			QVector<ConfigLoadTraceEntry> tabFacts;
 			for (const ConfigLoadTraceEntry& entry : trace)
 			{
-				const QString entryPath = QDir::toNativeSeparators(QString::fromStdWString(entry.file));
-				if (entryPath.compare(tabPath, Qt::CaseInsensitive) == 0)
+				if (DocumentPaths::sameFile(QString::fromStdWString(entry.file),
+					filterTable->getConfigPath()))
 					tabFacts.append(entry);
 			}
 			filterTable->setLoadTraceFacts(tabFacts);
