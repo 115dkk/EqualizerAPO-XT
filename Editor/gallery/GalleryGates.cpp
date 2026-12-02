@@ -490,10 +490,9 @@ int runSwitchTest(const QStringList& arguments)
 		for (const GalleryRow& row : galleryRows())
 			lines.append(row.line);
 
-	QScrollArea scrollArea;
-	scrollArea.resize(960, 720);
-	buildGateRows(scrollArea, fixture.configPath(), lines);
-	FilterTable* table = qobject_cast<FilterTable*>(scrollArea.widget());
+	RowScene scene;
+	scene.buildGateRows(fixture.configPath(), lines);
+	FilterTable* table = scene.table();
 	if (table == nullptr)
 	{
 		verdict.fail(QStringLiteral("table construction failed"));
@@ -540,7 +539,7 @@ int runSwitchTest(const QStringList& arguments)
 	int warningMs = 0;
 	readSwitchBudget(limitMs, warningMs);
 
-	SwitchRun run(verdict, table, scrollArea, captionButton, probeWindow, probeToolBar, limitMs, warningMs);
+	SwitchRun run(verdict, table, scene.scrollArea(), captionButton, probeWindow, probeToolBar, limitMs, warningMs);
 	QApplication::processEvents();
 	verdict.add(checkSwitchToolbar(probeWindow, probeToolBar, QStringLiteral("baseline (before any switch)")));
 	verdict.add(checkLegacyCopyScene(table));
@@ -584,10 +583,9 @@ int runCardMoveTest(const QStringList& arguments)
 		for (const GalleryRow& row : galleryRows())
 			lines.append(row.line);
 
-	QScrollArea scrollArea;
-	scrollArea.resize(960, 720);
-	buildGateRows(scrollArea, fixture.configPath(), lines);
-	FilterTable* table = qobject_cast<FilterTable*>(scrollArea.widget());
+	RowScene scene;
+	scene.buildGateRows(fixture.configPath(), lines);
+	FilterTable* table = scene.table();
 	if (table == nullptr)
 	{
 		verdict.fail(QStringLiteral("table construction failed"));
@@ -715,9 +713,9 @@ int runCardMoveTest(const QStringList& arguments)
 	// long document every edit cost a scroll back down. The scrolled view
 	// must stay where it was, within the height of the row that changed.
 	{
-		scrollArea.show();
+		scene.scrollArea().show();
 		QApplication::processEvents();
-		QScrollBar* bar = scrollArea.verticalScrollBar();
+		QScrollBar* bar = scene.scrollArea().verticalScrollBar();
 		const int rowCount = int(table->documentItems().count());
 		const int middle = rowCount / 2;
 		const int target = bar->maximum() / 2;
@@ -1282,9 +1280,8 @@ KnobGestureResult checkKnobGestures(const QString& scene, const FilterTable* foc
 // header carries it only while the card is closed.
 bool checkCommentNoteOnce(const QString& configPath)
 {
-	QScrollArea noteArea;
-	noteArea.resize(960, 240);
-	QList<FilterCardRow*> noteRows = buildGateRows(noteArea, configPath, { QStringLiteral("# Living room preset") });
+	RowScene noteScene(QSize(960, 240));
+	QList<FilterCardRow*> noteRows = noteScene.buildGateRows(configPath, { QStringLiteral("# Living room preset") });
 	const QLabel* noteSummary = noteRows.size() == 1
 		? noteRows.first()->findChild<QLabel*>(QStringLiteral("FilterCardSummary")) : nullptr;
 	bool noteOnce = false;
@@ -1309,14 +1306,13 @@ void runCardSelectionScene(CardSelectionRun& run, ISkin* skin, bool dark)
 	const QString scene = QStringLiteral("%1/%2").arg(skin->id(), mode);
 	SkinManager::instance()->applySkin(skin->id(), dark);
 
-	QScrollArea scrollArea;
-	scrollArea.resize(960, 720);
-	QList<FilterCardRow*> rows = buildGateRows(scrollArea, configPath, {
+	RowScene rowScene;
+	QList<FilterCardRow*> rows = rowScene.buildGateRows(configPath, {
 		QStringLiteral("Preamp: -1 dB"),
 		QStringLiteral("Preamp: -2 dB"),
 		QStringLiteral("Preamp: -3 dB")
 	});
-	FilterTable* table = qobject_cast<FilterTable*>(scrollArea.widget());
+	FilterTable* table = rowScene.table();
 	if (table == nullptr || rows.size() != 3)
 	{
 		qWarning("CardSelectionTest: %s table construction failed", qPrintable(scene));
@@ -1345,14 +1341,13 @@ void runCardSelectionScene(CardSelectionRun& run, ISkin* skin, bool dark)
 	QList<QString> focusLines;
 	for (int i = 0; i < 16; i++)
 		focusLines.append(QStringLiteral("Preamp: -1 dB"));
-	QScrollArea focusArea;
-	focusArea.resize(960, 320);
-	QList<FilterCardRow*> focusRows = buildGateRows(focusArea, configPath, focusLines);
-	FilterTable* focusTable = qobject_cast<FilterTable*>(focusArea.widget());
+	RowScene focusScene(QSize(960, 320));
+	QList<FilterCardRow*> focusRows = focusScene.buildGateRows(configPath, focusLines);
+	FilterTable* focusTable = focusScene.table();
 	focusTable->setFocusPolicy(Qt::StrongFocus);
-	focusArea.activateWindow();
+	focusScene.scrollArea().activateWindow();
 	QApplication::processEvents();
-	QScrollBar* bar = focusArea.verticalScrollBar();
+	QScrollBar* bar = focusScene.scrollArea().verticalScrollBar();
 	FilterCardRow* subject = focusRows[2];
 	subject->editText();
 	QLineEdit* focusEditor = subject->findChild<QLineEdit*>(QStringLiteral("FilterCardRawEditor"));
@@ -1361,7 +1356,7 @@ void runCardSelectionScene(CardSelectionRun& run, ISkin* skin, bool dark)
 	QApplication::processEvents();
 	focusTable->layout()->activate();
 	QApplication::processEvents();
-	FocusScene focus(focusLines, focusArea, focusTable, bar, subject, focusEditor);
+	FocusScene focus(focusLines, focusScene.scrollArea(), focusTable, bar, subject, focusEditor);
 
 	const bool tallClick = checkTallClick(focus);
 	if (!tallClick)

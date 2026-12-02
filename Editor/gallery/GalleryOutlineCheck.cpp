@@ -14,6 +14,7 @@
 
 #include "Editor/gallery/GalleryOutlineCheck.h"
 #include "Editor/gallery/GallerySupport.h"
+#include "Editor/gallery/GateHarness.h"
 
 #include <algorithm>
 #include <array>
@@ -979,10 +980,9 @@ int checkFocusLightsOutlines(const QString& configPath, const QString& skinId, c
 	QList<QString> lines;
 	for (const GalleryRow& row : galleryRows())
 		lines.append(row.line);
-	QScrollArea scrollArea;
-	scrollArea.resize(960, 720);
-	const QList<FilterCardRow*> rows = buildRows(scrollArea, configPath, lines, nullptr, 0, renderMode);
-	QWidget* table = scrollArea.widget();
+	RowScene rowScene;
+	const QList<FilterCardRow*> rows = rowScene.buildRows(configPath, lines, nullptr, 0, renderMode);
+	QWidget* table = rowScene.scrollArea().widget();
 	if (rows.isEmpty() || table == nullptr)
 	{
 		qWarning("SkinGallery: OUTLINE FAIL focus %s %s: the focus self test could not build the rows", qPrintable(skinId),
@@ -992,7 +992,7 @@ int checkFocusLightsOutlines(const QString& configPath, const QString& skinId, c
 	if (!measuresAtThisScale(table->devicePixelRatioF()))
 		return 0;
 	// Offscreen, a widget takes keyboard focus only inside the active window.
-	scrollArea.activateWindow();
+	rowScene.scrollArea().activateWindow();
 	QApplication::processEvents();
 
 	OutlineReport report;

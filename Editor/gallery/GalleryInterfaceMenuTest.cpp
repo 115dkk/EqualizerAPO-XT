@@ -48,13 +48,13 @@ QAction* skinEntry(const QMenu* menu, const QString& skin)
 int SkinGallery::runInterfaceMenuTest()
 {
 	SkinGalleryDetail::GateVerdict verdict("InterfaceMenuTest");
-	QTemporaryDir scratch;
-	if (!scratch.isValid() || QApplication::platformName() != QLatin1String("offscreen"))
+	SkinGalleryDetail::WindowScene scene;
+	if (!scene.isValid() || QApplication::platformName() != QLatin1String("offscreen"))
 	{
 		verdict.fail(QStringLiteral("requires offscreen and a temporary directory"));
 		return verdict.finish();
 	}
-	QSettings testSettings(scratch.filePath(QStringLiteral("editor-test.ini")), QSettings::IniFormat);
+	QSettings testSettings(scene.filePath(QStringLiteral("editor-test.ini")), QSettings::IniFormat);
 	EditorSettings::writeListMode(testSettings, EditorSettings::ListMode::LegacyEditor);
 	testSettings.sync();
 	const QVariantMap savedPreferences = preferencesSnapshot();
@@ -64,8 +64,8 @@ int SkinGallery::runInterfaceMenuTest()
 		verdict.expect(condition, QString::fromLatin1(message));
 	};
 	{
-		MainWindow window(QDir(scratch.path()), nullptr, nullptr, true);
-		const QString path = scratch.filePath(QStringLiteral("menu.txt"));
+		MainWindow& window = scene.open();
+		const QString path = scene.filePath(QStringLiteral("menu.txt"));
 		QFile file(path);
 		if (!file.open(QIODevice::WriteOnly) || file.write("Preamp: -3 dB\r\nDelay: 1 ms\r\n") < 0)
 		{
@@ -261,6 +261,7 @@ int SkinGallery::runInterfaceMenuTest()
 			}
 		}
 	}
+	scene.close();
 	testSettings.sync();
 	check(EditorSettings::readListMode(testSettings) == EditorSettings::ListMode::LegacyEditor,
 		"headless menu test persisted a list-mode choice");

@@ -9,11 +9,15 @@
 #include <cstdio>
 
 #include <QApplication>
+#include <QCheckBox>
+#include <QDir>
 #include <QElapsedTimer>
 
 #include "Editor/EditorGates.h"
 #include "Editor/FilterTable.h"
+#include "Editor/MainWindow.h"
 #include "Editor/SkinManager.h"
+#include "Editor/gallery/GallerySupport.h"
 #include "Editor/widgets/cards/VSTPluginSession.h"
 
 namespace SkinGalleryDetail
@@ -62,6 +66,72 @@ SkinSwitchTimes switchTableSkin(FilterTable& table, const QString& skinId, bool 
 	settleEvents();
 	times.rebuildMs = timer.elapsed();
 	return times;
+}
+
+RowScene::RowScene(const QSize& size)
+{
+	area.resize(size);
+}
+
+QList<FilterCardRow*> RowScene::buildGateRows(const QString& configPath, const QList<QString>& lines,
+	std::shared_ptr<AbstractAPOInfo> device, unsigned long channelMask)
+{
+	return SkinGalleryDetail::buildGateRows(area, configPath, lines, device, channelMask);
+}
+
+QList<FilterCardRow*> RowScene::buildRows(const QString& configPath, const QList<QString>& lines,
+	std::shared_ptr<AbstractAPOInfo> device, unsigned long channelMask, FilterTable::RenderMode mode)
+{
+	return SkinGalleryDetail::buildRows(area, configPath, lines, device, channelMask, mode);
+}
+
+QScrollArea& RowScene::scrollArea()
+{
+	return area;
+}
+
+FilterTable* RowScene::table() const
+{
+	return qobject_cast<FilterTable*>(area.widget());
+}
+
+WindowScene::WindowScene() = default;
+
+WindowScene::~WindowScene() = default;
+
+bool WindowScene::isValid() const
+{
+	return folder.isValid();
+}
+
+QString WindowScene::filePath(const QString& name) const
+{
+	return folder.filePath(name);
+}
+
+MainWindow& WindowScene::open()
+{
+	window = std::make_unique<MainWindow>(QDir(folder.path()), nullptr, nullptr, true);
+	return *window;
+}
+
+MainWindow& WindowScene::openDocument(const QString& path, bool instantMode)
+{
+	MainWindow& opened = open();
+	MainWindow::Probe probe = opened.probe();
+	probe.suppressPreferenceWrites();
+	probe.instantModeControl()->setChecked(instantMode);
+	opened.load(path);
+	opened.show();
+	opened.activateWindow();
+	return opened;
+}
+
+void WindowScene::close()
+{
+	window.reset();
+	QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+	QCoreApplication::processEvents();
 }
 
 GateVerdict::GateVerdict(const char* name)

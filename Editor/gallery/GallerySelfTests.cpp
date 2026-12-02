@@ -1062,8 +1062,8 @@ int SkinGallery::runRoutingEditTest()
 	const auto check = [&verdict](bool ok, const QString& what) {
 		return verdict.expect(ok, what);
 	};
-	const auto lineText = [](QScrollArea& scrollArea, int row) {
-		const FilterTable* table = qobject_cast<FilterTable*>(scrollArea.widget());
+	const auto lineText = [](const RowScene& scene, int row) {
+		const FilterTable* table = scene.table();
 		return table != nullptr && row < table->documentItems().size()
 			? table->documentItems().at(row)->text.trimmed() : QString();
 	};
@@ -1107,9 +1107,8 @@ int SkinGallery::runRoutingEditTest()
 	// Part 1: the minimal step list over an empty Copy on a stereo endpoint.
 	{
 		SkinManager::instance()->applySkin(QStringLiteral("minimal"), true);
-		QScrollArea scrollArea;
-		scrollArea.resize(960, 720);
-		QList<FilterCardRow*> rows = buildGateRows(scrollArea, configPath,
+		RowScene scene;
+		QList<FilterCardRow*> rows = scene.buildGateRows(configPath,
 			{ QStringLiteral("Copy:") }, stereo, 0x3);
 		RoutingView* view = rows.size() == 1 ? rows[0]->findChild<RoutingView*>() : nullptr;
 		if (!check(view != nullptr, QStringLiteral("minimal Copy row has no routing view")))
@@ -1141,8 +1140,8 @@ int SkinGallery::runRoutingEditTest()
 			check(view->connectSource(QStringLiteral("L"), QStringLiteral("L")),
 				QStringLiteral("connecting L to L was refused"));
 			settleEvents();
-			check(lineText(scrollArea, 0) == QStringLiteral("Copy: L=L"),
-				QStringLiteral("after L=L the line is '%1'").arg(lineText(scrollArea, 0)));
+			check(lineText(scene, 0) == QStringLiteral("Copy: L=L"),
+				QStringLiteral("after L=L the line is '%1'").arg(lineText(scene, 0)));
 			check(rows[0]->findChild<RoutingView*>() == view,
 				QStringLiteral("the Copy row rebuilt its routing view on an edit"));
 			// The report: from the second source on, the hint shrank to R.
@@ -1168,27 +1167,27 @@ int SkinGallery::runRoutingEditTest()
 				editor->setText(QStringLiteral("0.5*R"));
 				pressEnter(editor);
 				settleEvents();
-				check(lineText(scrollArea, 0) == QStringLiteral("Copy: L=0.5*R"),
-					QStringLiteral("after retyping 0.5*R the line is '%1'").arg(lineText(scrollArea, 0)));
+				check(lineText(scene, 0) == QStringLiteral("Copy: L=0.5*R"),
+					QStringLiteral("after retyping 0.5*R the line is '%1'").arg(lineText(scene, 0)));
 			}
 			if (retype(view, QStringLiteral("L"), QStringLiteral("INV")) != nullptr)
-				check(lineText(scrollArea, 0) == QStringLiteral("Copy: L=-1.0*R"),
-					QStringLiteral("a bare INV keeps the channel: line is '%1'").arg(lineText(scrollArea, 0)));
+				check(lineText(scene, 0) == QStringLiteral("Copy: L=-1.0*R"),
+					QStringLiteral("a bare INV keeps the channel: line is '%1'").arg(lineText(scene, 0)));
 			else
 				check(false, QStringLiteral("the source editor did not reopen for INV"));
 			if (retype(view, QStringLiteral("L"), QStringLiteral("VL")) != nullptr)
-				check(lineText(scrollArea, 0) == QStringLiteral("Copy: L=VL"),
-					QStringLiteral("a bare channel is unity: line is '%1'").arg(lineText(scrollArea, 0)));
+				check(lineText(scene, 0) == QStringLiteral("Copy: L=VL"),
+					QStringLiteral("a bare channel is unity: line is '%1'").arg(lineText(scene, 0)));
 			else
 				check(false, QStringLiteral("the source editor did not reopen for VL"));
 			if (retype(view, QStringLiteral("L"), QStringLiteral("L+R")) != nullptr)
-				check(lineText(scrollArea, 0) == QStringLiteral("Copy: L=VL"),
-					QStringLiteral("an unreadable token must leave the line: it is '%1'").arg(lineText(scrollArea, 0)));
+				check(lineText(scene, 0) == QStringLiteral("Copy: L=VL"),
+					QStringLiteral("an unreadable token must leave the line: it is '%1'").arg(lineText(scene, 0)));
 			else
 				check(false, QStringLiteral("the source editor did not reopen for L+R"));
 			if (retype(view, QStringLiteral("L"), QString()) != nullptr)
-				check(lineText(scrollArea, 0) == QStringLiteral("Copy:"),
-					QStringLiteral("an emptied token removes the source: line is '%1'").arg(lineText(scrollArea, 0)));
+				check(lineText(scene, 0) == QStringLiteral("Copy:"),
+					QStringLiteral("an emptied token removes the source: line is '%1'").arg(lineText(scene, 0)));
 			else
 				check(false, QStringLiteral("the source editor did not reopen for removal"));
 		}
@@ -1198,9 +1197,8 @@ int SkinGallery::runRoutingEditTest()
 	// the same editor is the port, not a gain.
 	{
 		SkinManager::instance()->applySkin(QStringLiteral("minimal"), true);
-		QScrollArea scrollArea;
-		scrollArea.resize(960, 720);
-		QList<FilterCardRow*> rows = buildGateRows(scrollArea, configPath,
+		RowScene scene;
+		QList<FilterCardRow*> rows = scene.buildGateRows(configPath,
 			{ QStringLiteral("MultiConvolution: L=0 R=0 brir.wav") }, stereo, 0x3);
 		RoutingView* view = rows.size() == 1 ? liveView(rows[0]) : nullptr;
 		if (!check(view != nullptr, QStringLiteral("minimal MultiConvolution row has no routing view")))
@@ -1226,8 +1224,8 @@ int SkinGallery::runRoutingEditTest()
 				editor->setText(QStringLiteral("1"));
 				pressEnter(editor);
 				settleEvents();
-				check(lineText(scrollArea, 0) == QStringLiteral("MultiConvolution: L=0 R=1 brir.wav"),
-					QStringLiteral("after retyping port 1 the line is '%1'").arg(lineText(scrollArea, 0)));
+				check(lineText(scene, 0) == QStringLiteral("MultiConvolution: L=0 R=1 brir.wav"),
+					QStringLiteral("after retyping port 1 the line is '%1'").arg(lineText(scene, 0)));
 			}
 		}
 	}
@@ -1253,9 +1251,8 @@ int SkinGallery::runRoutingEditTest()
 			const QString command = line.section(QLatin1Char(':'), 0, 0);
 			SkinManager::instance()->applySkin(skin->id(), true);
 			const QString who = skin->id() + QLatin1Char(' ') + command;
-			QScrollArea scrollArea;
-			scrollArea.resize(960, 720);
-			QList<FilterCardRow*> rows = buildGateRows(scrollArea, configPath, { line }, atmos, 0x2D63F);
+			RowScene scene;
+			QList<FilterCardRow*> rows = scene.buildGateRows(configPath, { line }, atmos, 0x2D63F);
 			RoutingView* view = rows.size() == 1 ? liveView(rows[0]) : nullptr;
 			if (!check(view != nullptr, QStringLiteral("%1 row has no routing view").arg(who)))
 				continue;
@@ -1264,7 +1261,7 @@ int SkinGallery::runRoutingEditTest()
 				if (QLatin1String(state) == QLatin1String("expanded"))
 					view->galleryShowcase(QStringLiteral("expanded"));
 				settleEvents();
-				if (FilterTable* table = qobject_cast<FilterTable*>(scrollArea.widget()))
+				if (FilterTable* table = scene.table())
 					if (table->layout() != nullptr)
 						table->layout()->activate();
 				settleEvents();
@@ -1330,9 +1327,8 @@ int SkinGallery::runRoutingEditTest()
 	{
 		const QString name = skin->id();
 		SkinManager::instance()->applySkin(name, true);
-		QScrollArea scrollArea;
-		scrollArea.resize(960, 720);
-		QList<FilterCardRow*> rows = buildGateRows(scrollArea, configPath,
+		RowScene scene;
+		QList<FilterCardRow*> rows = scene.buildGateRows(configPath,
 			{ QStringLiteral("Copy: VC=0.5*L") }, stereo, 0x3);
 		RoutingView* view = rows.size() == 1 ? liveView(rows[0]) : nullptr;
 		if (!check(view != nullptr, QStringLiteral("%1: routing commit view missing").arg(name)))
@@ -1367,27 +1363,27 @@ int SkinGallery::runRoutingEditTest()
 		};
 		for (const QString& invalid : { QStringLiteral("inf"), QStringLiteral("bad*L") })
 		{
-			const QString before = lineText(scrollArea, 0);
+			const QString before = lineText(scene, 0);
 			// A bare word is a channel in the step-list grammar, so qualify
 			// infinity as a factor there rather than testing a valid name.
 			commit(name == QLatin1String("minimal") && invalid == QLatin1String("inf")
 				? QStringLiteral("inf*L") : invalid);
 			check(notifications == 0, QStringLiteral("%1: rejected routing text emitted a change").arg(name));
-			check(lineText(scrollArea, 0) == before,
+			check(lineText(scene, 0) == before,
 				QStringLiteral("%1: rejected routing text changed the line").arg(name));
 		}
 		commit(QStringLiteral("INV"));
 		check(notifications == 1, QStringLiteral("%1: INV did not emit exactly one change").arg(name));
-		check(lineText(scrollArea, 0) == QStringLiteral("Copy: VC=-1.0*L"),
+		check(lineText(scene, 0) == QStringLiteral("Copy: VC=-1.0*L"),
 			QStringLiteral("%1: INV did not invert the source").arg(name));
 		if (name == QLatin1String("flat") || name == QLatin1String("minimal"))
 		{
 			commit(QStringLiteral("L"));
-			check(lineText(scrollArea, 0) == QStringLiteral("Copy: VC=L"),
+			check(lineText(scene, 0) == QStringLiteral("Copy: VC=L"),
 				QStringLiteral("%1: re-entering a source did not restore unity").arg(name));
 		}
 		const int beforeAdd = notifications;
-		const QString lineBeforeAdd = lineText(scrollArea, 0);
+		const QString lineBeforeAdd = lineText(scene, 0);
 		for (const QString& channel : { QStringLiteral("NewBus"), QStringLiteral("newbus"), QStringLiteral("VC") })
 		{
 			view->galleryShowcase(QStringLiteral("addChannel"));
@@ -1402,7 +1398,7 @@ int SkinGallery::runRoutingEditTest()
 		// Qt delivers routingChanged through the connected lambda during
 		// pressEnter/settle; cppcheck cannot see that callback write.
 		// cppcheck-suppress knownConditionTrueFalse
-		check(notifications == beforeAdd && lineText(scrollArea, 0) == lineBeforeAdd,
+		check(notifications == beforeAdd && lineText(scene, 0) == lineBeforeAdd,
 			QStringLiteral("%1: empty channel additions changed the routing").arg(name));
 		QObject::disconnect(connection);
 	}
@@ -1412,9 +1408,8 @@ int SkinGallery::runRoutingEditTest()
 	{
 		const QString name = skin->id();
 		SkinManager::instance()->applySkin(skin->id(), true);
-		QScrollArea scrollArea;
-		scrollArea.resize(960, 720);
-		QList<FilterCardRow*> rows = buildGateRows(scrollArea, configPath,
+		RowScene scene;
+		QList<FilterCardRow*> rows = scene.buildGateRows(configPath,
 			{ QStringLiteral("Channel: ALL"), QStringLiteral("Device: all") }, stereo, 0x3);
 		if (!check(rows.size() == 2, QStringLiteral("%1: expected 2 rows").arg(name)))
 			continue;
@@ -1436,8 +1431,8 @@ int SkinGallery::runRoutingEditTest()
 			check(seat->isEnabled(), QStringLiteral("%1: the R chip is inert while ALL is on").arg(name));
 			seat->click();
 			settleEvents();
-			check(lineText(scrollArea, 0) == QStringLiteral("Channel: R"),
-				QStringLiteral("%1: after picking R the line is '%2'").arg(name, lineText(scrollArea, 0)));
+			check(lineText(scene, 0) == QStringLiteral("Channel: R"),
+				QStringLiteral("%1: after picking R the line is '%2'").arg(name, lineText(scene, 0)));
 			check(!allChannels->isChecked(), QStringLiteral("%1: ALL stayed checked after the pick").arg(name));
 			check(seat->isChecked(), QStringLiteral("%1: the picked R chip is not checked").arg(name));
 		}
@@ -1459,7 +1454,7 @@ int SkinGallery::runRoutingEditTest()
 			check(device->isEnabled(), QStringLiteral("%1: the device chip is inert while all is on").arg(name));
 			device->click();
 			settleEvents();
-			const QString line = lineText(scrollArea, 1);
+			const QString line = lineText(scene, 1);
 			check(line.startsWith(QStringLiteral("Device: ")) && line != QStringLiteral("Device: all") && line.size() > 8,
 				QStringLiteral("%1: after picking a device the line is '%2'").arg(name, line));
 			check(!allDevices->isChecked(), QStringLiteral("%1: All devices stayed checked after the pick").arg(name));
@@ -1472,9 +1467,8 @@ int SkinGallery::runRoutingEditTest()
 	// it while QLineEdit was still handling the key: the Editor crashed.
 	{
 		SkinManager::instance()->applySkin(QStringLiteral("studio"), true);
-		QScrollArea scrollArea;
-		scrollArea.resize(960, 720);
-		QList<FilterCardRow*> rows = buildGateRows(scrollArea, configPath,
+		RowScene scene;
+		QList<FilterCardRow*> rows = scene.buildGateRows(configPath,
 			{ QStringLiteral("Hilbert: Shift=L Align=R Direction=-90") }, stereo, 0x3);
 		QLineEdit* add = rows.size() == 1 ? rows[0]->findChild<QLineEdit*>(QStringLiteral("ChannelChipAdd")) : nullptr;
 		if (check(add != nullptr, QStringLiteral("Hilbert card: add-channel field not found")))
@@ -1482,8 +1476,8 @@ int SkinGallery::runRoutingEditTest()
 			add->setText(QStringLiteral("VX"));
 			pressEnter(add);
 			settleEvents();
-			check(lineText(scrollArea, 0).contains(QStringLiteral("VX")),
-				QStringLiteral("Hilbert card: the added channel is missing from '%1'").arg(lineText(scrollArea, 0)));
+			check(lineText(scene, 0).contains(QStringLiteral("VX")),
+				QStringLiteral("Hilbert card: the added channel is missing from '%1'").arg(lineText(scene, 0)));
 		}
 	}
 
@@ -1498,14 +1492,13 @@ int SkinGallery::runRoutingEditTest()
 	{
 		const QString name = skin->id();
 		SkinManager::instance()->applySkin(name, true);
-		QScrollArea scrollArea;
-		scrollArea.resize(960, 720);
+		RowScene scene;
 		const QList<QString> lines = {
 			QStringLiteral("Send: {0d6a0000-0000-4000-8000-000000000002} L=L+0.5*R R=R Latency=20"),
 			QStringLiteral("MultiConvolution: L=0+1 R=2+3 brir.wav") };
 		const QStringList summaries = { QStringLiteral("L=L+0.5*R R=R"), QStringLiteral("L=0+1 R=2+3") };
-		buildGateRows(scrollArea, configPath, lines, stereo, 0x3);
-		FilterTable* table = qobject_cast<FilterTable*>(scrollArea.widget());
+		scene.buildGateRows(configPath, lines, stereo, 0x3);
+		FilterTable* table = scene.table();
 		if (!check(table != nullptr, QStringLiteral("%1: the routing fold table was not built").arg(name)))
 			continue;
 		const auto rowAt = [&](int index) -> FilterCardRow* {
@@ -1540,7 +1533,7 @@ int SkinGallery::runRoutingEditTest()
 		};
 		int edits = 0;
 		QObject::connect(table, &FilterTable::linesChanged, table, [&edits]() { edits++; });
-		scrollArea.activateWindow();
+		scene.scrollArea().activateWindow();
 		relayout();
 
 		for (int i = 0; i < lines.size(); i++)
@@ -1570,7 +1563,7 @@ int SkinGallery::runRoutingEditTest()
 			}
 			const QString openFoldName = spokenName(head->foldButton());
 			const int openHeight = row->height();
-			const QString lineBefore = lineText(scrollArea, i);
+			const QString lineBefore = lineText(scene, i);
 
 			// The focus is inside the section when it folds.
 			if (view->focusPolicy() == Qt::NoFocus)
@@ -1593,8 +1586,8 @@ int SkinGallery::runRoutingEditTest()
 			check(buttonLabelHasWords(spokenName(head->foldButton())) && spokenName(head->foldButton()) != openFoldName,
 				QStringLiteral("%1: the fold button is named '%2' folded and '%3' open for a screen reader")
 				.arg(label, spokenName(head->foldButton()), openFoldName));
-			check(lineText(scrollArea, i) == lineBefore && edits == 0,
-				QStringLiteral("%1: folding changed the document ('%2', %3 edit(s))").arg(label, lineText(scrollArea, i)).arg(edits));
+			check(lineText(scene, i) == lineBefore && edits == 0,
+				QStringLiteral("%1: folding changed the document ('%2', %3 edit(s))").arg(label, lineText(scene, i)).arg(edits));
 
 			// A rebuilt row keeps the fold the user chose.
 			table->updateGuis();
@@ -1623,9 +1616,9 @@ int SkinGallery::runRoutingEditTest()
 			head = row != nullptr ? row->findChild<RoutingSectionHead*>() : nullptr;
 			check(head != nullptr && !head->isFolded(),
 				QStringLiteral("%1: the reopened section folded again on a rebuilt row").arg(label));
-			check(lineText(scrollArea, i) == lineBefore && edits == 0,
+			check(lineText(scene, i) == lineBefore && edits == 0,
 				QStringLiteral("%1: the fold round trip changed the document ('%2', %3 edit(s))")
-				.arg(label, lineText(scrollArea, i)).arg(edits));
+				.arg(label, lineText(scene, i)).arg(edits));
 		}
 	}
 
@@ -1688,18 +1681,17 @@ int SkinGallery::runScrollBench()
 
 	for (ISkin* skin : Skins::all())
 	{
-		QScrollArea scrollArea;
 		// A maximized QHD editor: the card column is ~2500 px wide.
-		scrollArea.resize(2560, 1300);
+		RowScene scene(QSize(2560, 1300));
 		SkinManager::instance()->applySkin(skin->id(), true);
-		buildRows(scrollArea, fixture.configPath(), lines);
-		FilterTable* table = qobject_cast<FilterTable*>(scrollArea.widget());
+		scene.buildRows(fixture.configPath(), lines);
+		FilterTable* table = scene.table();
 		if (table == nullptr)
 			continue;
 		table->openConfig(QString());
 		QApplication::processEvents();
 
-		QScrollBar* bar = scrollArea.verticalScrollBar();
+		QScrollBar* bar = scene.scrollArea().verticalScrollBar();
 		bar->setValue(0);
 		QApplication::processEvents();
 		// Force real rasterization per step: grab() renders the viewport
@@ -1711,7 +1703,7 @@ int SkinGallery::runScrollBench()
 		{
 			bar->setValue(value);
 			QApplication::processEvents();
-			scrollArea.viewport()->grab();
+			scene.scrollArea().viewport()->grab();
 		}
 		const qint64 elapsed = timer.elapsed();
 		qWarning("ScrollBench: %s %d steps in %lld ms (%.1f ms/step)",
@@ -1755,11 +1747,10 @@ int SkinGallery::runPowerToggleTest()
 	for (ISkin* skin : Skins::all())
 	{
 		const QString name = skin->id();
-		QScrollArea scrollArea;
-		scrollArea.resize(960, 720);
+		RowScene scene;
 		SkinManager::instance()->applySkin(skin->id(), true);
-		buildGateRows(scrollArea, fixture.configPath(), lines);
-		FilterTable* table = qobject_cast<FilterTable*>(scrollArea.widget());
+		scene.buildGateRows(fixture.configPath(), lines);
+		FilterTable* table = scene.table();
 		if (table == nullptr)
 		{
 			qWarning("PowerToggleTest: %s table construction failed", qPrintable(name));

@@ -1656,8 +1656,8 @@ int SkinGallery::runCloseSaveTest()
 		return text.section(QLatin1Char('\n'), 0, 0).trimmed();
 	};
 
-	QTemporaryDir configDir;
-	if (!configDir.isValid())
+	SkinGalleryDetail::WindowScene scene;
+	if (!scene.isValid())
 	{
 		verdict.fail(QStringLiteral("no temporary directory"));
 		return verdict.finish();
@@ -1668,7 +1668,7 @@ int SkinGallery::runCloseSaveTest()
 	for (const CloseSaveCase& testCase : cases)
 	{
 		const QString path = QDir::toNativeSeparators(
-			configDir.filePath(QStringLiteral("%1.txt").arg(QLatin1String(testCase.name))));
+			scene.filePath(QStringLiteral("%1.txt").arg(QLatin1String(testCase.name))));
 		{
 			QFile file(path);
 			if (!file.open(QIODevice::WriteOnly) || file.write("Preamp: -3 dB\r\nDelay: 1 ms\r\n") < 0)
@@ -1686,13 +1686,8 @@ int SkinGallery::runCloseSaveTest()
 		{
 			// The live-window probe mode: no saved geometry, dock layout or
 			// open files are read, and the session writes no preferences.
-			MainWindow window(QDir(configDir.path()), nullptr, nullptr, true);
+			MainWindow& window = scene.openDocument(path, testCase.instantMode);
 			MainWindow::Probe probe = window.probe();
-			probe.suppressPreferenceWrites();
-			probe.instantModeControl()->setChecked(testCase.instantMode);
-			window.load(path);
-			window.show();
-			window.activateWindow();
 			QCoreApplication::processEvents();
 
 			FilterTable* table = probe.currentFilterTable();
@@ -1722,8 +1717,7 @@ int SkinGallery::runCloseSaveTest()
 			closed = window.close();
 			answer.stop();
 		}
-		QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
-		QCoreApplication::processEvents();
+		scene.close();
 
 		const QString onDisk = readConfigText(path);
 		// Instant mode and the Save action leave nothing unsaved, so only the
@@ -2092,14 +2086,14 @@ int SkinGallery::runCloseSaveSweep(const QStringList& arguments)
 		{ "field-enter", [](const FilterCardRow* r, int index) { return sweepUntouchedField(r, index, UntouchedFieldAction::Enter); }, true },
 	};
 
-	QTemporaryDir configDir;
-	if (!configDir.isValid())
+	SkinGalleryDetail::WindowScene scene;
+	if (!scene.isValid())
 	{
 		verdict.fail(QStringLiteral("no temporary directory"));
 		return verdict.finish();
 	}
 	qApp->setQuitOnLastWindowClosed(false);
-	const QString path = QDir::toNativeSeparators(configDir.filePath(QStringLiteral("sweep.txt")));
+	const QString path = QDir::toNativeSeparators(scene.filePath(QStringLiteral("sweep.txt")));
 
 	int cases = 0;
 	int unchanged = 0;
@@ -2135,13 +2129,8 @@ int SkinGallery::runCloseSaveSweep(const QStringList& arguments)
 						int prompts = 0;
 						bool applied = false;
 						{
-							MainWindow window(QDir(configDir.path()), nullptr, nullptr, true);
+							MainWindow& window = scene.openDocument(path, false);
 							MainWindow::Probe probe = window.probe();
-							probe.suppressPreferenceWrites();
-							probe.instantModeControl()->setChecked(false);
-							window.load(path);
-							window.show();
-							window.activateWindow();
 							QCoreApplication::processEvents();
 							FilterTable* table = probe.currentFilterTable();
 							const FilterCardRow* row = table != nullptr ? firstCard(table) : nullptr;
@@ -2187,8 +2176,7 @@ int SkinGallery::runCloseSaveSweep(const QStringList& arguments)
 							if (table != nullptr)
 								finalLines = table->getLines();
 						}
-						QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
-						QCoreApplication::processEvents();
+						scene.close();
 						if (!applied)
 							break;
 
@@ -2276,12 +2264,6 @@ bool writeConfigText(const QString& path, const QString& text)
 		return false;
 	const QByteArray bytes = text.toUtf8();
 	return file.write(bytes) == static_cast<qint64>(bytes.size());
-}
-
-void drainVstTestDeletes()
-{
-	QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
-	QCoreApplication::processEvents();
 }
 
 bool waitAfterVstAction(QStringList& problems, const QString& action)
@@ -2384,15 +2366,15 @@ int SkinGallery::runVstUntouchedTest()
 	}
 
 	qApp->setQuitOnLastWindowClosed(false);
-	QTemporaryDir configDir;
-	if (!configDir.isValid())
+	SkinGalleryDetail::WindowScene scene;
+	if (!scene.isValid())
 	{
 		verdict.fail(QStringLiteral("setup FAIL: temporary directory valid was 0, expected 1"));
 		return verdict.finish();
 	}
 
 	qputenv("EAPO_TEST_VST_STATE", "zip-clock");
-	const QString primedPath = QDir::toNativeSeparators(configDir.filePath(QStringLiteral("primed.txt")));
+	const QString primedPath = QDir::toNativeSeparators(scene.filePath(QStringLiteral("primed.txt")));
 	const QString initialText = QStringLiteral("VSTPlugin: Library \"%1\"\r\nPreamp: -3 dB\r\n").arg(fixturePath);
 	if (!writeConfigText(primedPath, initialText))
 	{
@@ -2402,13 +2384,8 @@ int SkinGallery::runVstUntouchedTest()
 
 	QStringList primingProblems;
 	{
-		MainWindow window(QDir(configDir.path()), nullptr, nullptr, true);
+		MainWindow& window = scene.openDocument(primedPath, false);
 		MainWindow::Probe probe = window.probe();
-		probe.suppressPreferenceWrites();
-		probe.instantModeControl()->setChecked(false);
-		window.load(primedPath);
-		window.show();
-		window.activateWindow();
 		waitAfterVstAction(primingProblems, QStringLiteral("the priming load"));
 		VstUntouchedControls controls = findVstUntouchedControls(probe, primingProblems);
 		embedVstPanel(controls, primingProblems);
@@ -2421,7 +2398,7 @@ int SkinGallery::runVstUntouchedTest()
 		if (!closeVstTestWindow(window, QMessageBox::Discard, ignoredPrompts))
 			primingProblems << QStringLiteral("the priming window close result was 0, expected 1");
 	}
-	drainVstTestDeletes();
+	scene.close();
 
 	const QString primedText = readConfigText(primedPath);
 	if (!primedText.contains(QStringLiteral("ChunkData")))
@@ -2457,7 +2434,7 @@ int SkinGallery::runVstUntouchedTest()
 	for (const VstUntouchedCase& testCase : cases)
 	{
 		const QString path = QDir::toNativeSeparators(
-			configDir.filePath(QStringLiteral("%1.txt").arg(QLatin1String(testCase.name))));
+			scene.filePath(QStringLiteral("%1.txt").arg(QLatin1String(testCase.name))));
 		QStringList problems;
 		if (!writeConfigText(path, primedText))
 		{
@@ -2469,13 +2446,8 @@ int SkinGallery::runVstUntouchedTest()
 			int prompts = 0;
 			bool closed = false;
 			{
-				MainWindow window(QDir(configDir.path()), nullptr, nullptr, true);
+				MainWindow& window = scene.openDocument(path, false);
 				MainWindow::Probe probe = window.probe();
-				probe.suppressPreferenceWrites();
-				probe.instantModeControl()->setChecked(false);
-				window.load(path);
-				window.show();
-				window.activateWindow();
 				waitAfterVstAction(problems, QStringLiteral("the case load"));
 				VstUntouchedControls controls = findVstUntouchedControls(probe, problems);
 				idleFor(300);
@@ -2549,7 +2521,7 @@ int SkinGallery::runVstUntouchedTest()
 
 				closed = closeVstTestWindow(window, QMessageBox::Save, prompts);
 			}
-			drainVstTestDeletes();
+			scene.close();
 
 			if (!closed)
 				problems << QStringLiteral("the window close result was 0, expected 1");
