@@ -23,6 +23,9 @@ namespace eapo::asio::HostLaunch
 {
 	namespace
 	{
+		// Digits only. A whole number above the range is held to the maximum, as
+		// the control server holds every linger value it is given: the wrapper
+		// passes a LingerMs someone set by hand in the registry here unchanged.
 		bool parseLinger(const wchar_t* text, uint32_t& value) noexcept
 		{
 			if (text == nullptr || *text == L'\0')
@@ -33,9 +36,7 @@ namespace eapo::asio::HostLaunch
 				if (*character < L'0' || *character > L'9')
 					return false;
 				const uint32_t digit = static_cast<uint32_t>(*character - L'0');
-				if (parsed > (maxLingerMs - digit) / 10)
-					return false;
-				parsed = parsed * 10 + digit;
+				parsed = parsed > (maxLingerMs - digit) / 10 ? maxLingerMs : parsed * 10 + digit;
 			}
 			value = parsed;
 			return true;

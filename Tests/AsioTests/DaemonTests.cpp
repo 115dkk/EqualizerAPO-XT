@@ -833,8 +833,8 @@ namespace
 		const auto parse = [](std::initializer_list<std::wstring> arguments) {
 			std::vector<std::wstring> storage(arguments);
 			std::vector<wchar_t*> argv;
-			for (std::wstring& argument : storage)
-				argv.push_back(argument.data());
+			for (size_t index = 0; index < storage.size(); index++)
+				argv.push_back(storage[index].data());
 			return eapo::asio::HostLaunch::parseCommandLine(static_cast<int>(argv.size()), argv.data());
 		};
 
@@ -848,8 +848,10 @@ namespace
 			"a negative value falls back to the default linger value");
 		harness.expectEqual(parse({L"host", L"--linger", L"12x"}).lingerMs, 60000u,
 			"trailing characters fall back to the default linger value");
-		harness.expectEqual(parse({L"host", L"--linger", L"600001"}).lingerMs, 60000u,
-			"a value above the host's range falls back to the default linger value");
+		harness.expectEqual(parse({L"host", L"--linger", L"600001"}).lingerMs, 600000u,
+			"a whole value above the host's range is held to the maximum");
+		harness.expectEqual(parse({L"host", L"--linger", L"99999999999999999999"}).lingerMs, 600000u,
+			"a whole value too large for 32 bits is held to the maximum");
 		harness.expectEqual(parse({L"host", L"--unknown"}).lingerMs, 60000u,
 			"an unknown argument is otherwise ignored");
 
@@ -864,7 +866,7 @@ namespace
 		harness.expect(log.find(L"--linger abc") != std::wstring::npos, "the malformed text value is reported");
 		harness.expect(log.find(L"--linger -1") != std::wstring::npos, "the negative value is reported");
 		harness.expect(log.find(L"--linger 12x") != std::wstring::npos, "the trailing characters are reported");
-		harness.expect(log.find(L"--linger 600001") != std::wstring::npos, "the out-of-range value is reported");
+		harness.expect(log.find(L"--linger 600001") == std::wstring::npos, "a whole value above the range is not reported as ignored");
 		harness.expect(log.find(L"--unknown") != std::wstring::npos, "the unknown argument is reported");
 	}
 
