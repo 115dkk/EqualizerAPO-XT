@@ -34,71 +34,85 @@ namespace eapo::asio
 			return registry.readDWORDValue(key, name);
 		}
 
+		// Where each option of EAPO_ASIO_ENTRY_OPTION_FIELDS lives in a record and
+		// how it is encoded there, in the registry and in the wrapper factory's
+		// text. C4062 is an error for these switches, so an option added to the
+		// list does not compile until every conversion names it (audit #566 TD-95).
+#pragma warning(push)
+#pragma warning(error: 4062)
 		uint32_t entryValueFromRecord(const WrapperRecord& record, const EntryOptionField& field)
 		{
-#define EAPO_ENTRY_FROM_RECORD_mode(recordMember) (record.recordMember == Mode::Sync ? 1u : 0u)
-#define EAPO_ENTRY_FROM_RECORD_percentage(recordMember) (record.recordMember != 0 ? static_cast<uint32_t>(record.recordMember) : field.defaultValue)
-#define EAPO_ENTRY_FROM_RECORD_boolean(recordMember) (record.recordMember ? 1u : 0u)
-#define EAPO_READ_RECORD_ENTRY_CASE(type, member, registryName, textKey, defaultValue, recordMember, recordKind, streamMember, textKind) case EntryOptionFieldId::member: return EAPO_ENTRY_FROM_RECORD_##recordKind(recordMember);
 			switch (field.id)
 			{
-				EAPO_ASIO_ENTRY_OPTION_FIELDS(EAPO_READ_RECORD_ENTRY_CASE)
+			case EntryOptionFieldId::synchronous: return record.options.mode == Mode::Sync ? 1u : 0u;
+			// A record written before DeadlinePercent existed holds 0 and reads as the default.
+			case EntryOptionFieldId::deadlinePercent: return record.options.deadlinePercent != 0 ? record.options.deadlinePercent : field.defaultValue;
+			case EntryOptionFieldId::autoStart: return record.autoStart ? 1u : 0u;
+			case EntryOptionFieldId::host32: return record.register32 ? 1u : 0u;
+			case EntryOptionFieldId::float64Samples: return record.options.float64Samples ? 1u : 0u;
+			case EntryOptionFieldId::allowResampling: return record.options.allowResampling ? 1u : 0u;
 			}
-#undef EAPO_READ_RECORD_ENTRY_CASE
-#undef EAPO_ENTRY_FROM_RECORD_boolean
-#undef EAPO_ENTRY_FROM_RECORD_percentage
-#undef EAPO_ENTRY_FROM_RECORD_mode
 			return field.defaultValue;
 		}
 
 		void applyEntryValueToRecord(WrapperRecord& record, EntryOptionFieldId id, uint32_t value)
 		{
-#define EAPO_RECORD_FROM_ENTRY_mode(recordMember) record.recordMember = value != 0 ? Mode::Sync : Mode::Pipelined
-#define EAPO_RECORD_FROM_ENTRY_percentage(recordMember) record.recordMember = value
-#define EAPO_RECORD_FROM_ENTRY_boolean(recordMember) record.recordMember = value != 0
-#define EAPO_WRITE_RECORD_ENTRY_CASE(type, member, registryName, textKey, defaultValue, recordMember, recordKind, streamMember, textKind) case EntryOptionFieldId::member: EAPO_RECORD_FROM_ENTRY_##recordKind(recordMember); return;
 			switch (id)
 			{
-				EAPO_ASIO_ENTRY_OPTION_FIELDS(EAPO_WRITE_RECORD_ENTRY_CASE)
+			case EntryOptionFieldId::synchronous: record.options.mode = value != 0 ? Mode::Sync : Mode::Pipelined; return;
+			case EntryOptionFieldId::deadlinePercent: record.options.deadlinePercent = value; return;
+			case EntryOptionFieldId::autoStart: record.autoStart = value != 0; return;
+			case EntryOptionFieldId::host32: record.register32 = value != 0; return;
+			case EntryOptionFieldId::float64Samples: record.options.float64Samples = value != 0; return;
+			case EntryOptionFieldId::allowResampling: record.options.allowResampling = value != 0; return;
 			}
-#undef EAPO_WRITE_RECORD_ENTRY_CASE
-#undef EAPO_RECORD_FROM_ENTRY_boolean
-#undef EAPO_RECORD_FROM_ENTRY_percentage
-#undef EAPO_RECORD_FROM_ENTRY_mode
 		}
 
+		// The Mode value stores 1 for pipelined; EntryOptions asks the opposite question.
 		uint32_t registryValueFromRecord(const WrapperRecord& record, EntryOptionFieldId id)
 		{
-#define EAPO_REGISTRY_FROM_RECORD_mode(recordMember) (record.recordMember == Mode::Pipelined ? 1u : 0u)
-#define EAPO_REGISTRY_FROM_RECORD_percentage(recordMember) static_cast<uint32_t>(record.recordMember)
-#define EAPO_REGISTRY_FROM_RECORD_boolean(recordMember) (record.recordMember ? 1u : 0u)
-#define EAPO_READ_RECORD_REGISTRY_CASE(type, member, registryName, textKey, defaultValue, recordMember, recordKind, streamMember, textKind) case EntryOptionFieldId::member: return EAPO_REGISTRY_FROM_RECORD_##recordKind(recordMember);
 			switch (id)
 			{
-				EAPO_ASIO_ENTRY_OPTION_FIELDS(EAPO_READ_RECORD_REGISTRY_CASE)
+			case EntryOptionFieldId::synchronous: return record.options.mode == Mode::Pipelined ? 1u : 0u;
+			case EntryOptionFieldId::deadlinePercent: return record.options.deadlinePercent;
+			case EntryOptionFieldId::autoStart: return record.autoStart ? 1u : 0u;
+			case EntryOptionFieldId::host32: return record.register32 ? 1u : 0u;
+			case EntryOptionFieldId::float64Samples: return record.options.float64Samples ? 1u : 0u;
+			case EntryOptionFieldId::allowResampling: return record.options.allowResampling ? 1u : 0u;
 			}
-#undef EAPO_READ_RECORD_REGISTRY_CASE
-#undef EAPO_REGISTRY_FROM_RECORD_boolean
-#undef EAPO_REGISTRY_FROM_RECORD_percentage
-#undef EAPO_REGISTRY_FROM_RECORD_mode
 			return 0;
 		}
 
 		void applyRegistryValueToRecord(WrapperRecord& record, EntryOptionFieldId id, uint32_t value)
 		{
-#define EAPO_RECORD_FROM_REGISTRY_mode(recordMember) record.recordMember = value == 1 ? Mode::Pipelined : Mode::Sync
-#define EAPO_RECORD_FROM_REGISTRY_percentage(recordMember) record.recordMember = value
-#define EAPO_RECORD_FROM_REGISTRY_boolean(recordMember) record.recordMember = value != 0
-#define EAPO_WRITE_RECORD_REGISTRY_CASE(type, member, registryName, textKey, defaultValue, recordMember, recordKind, streamMember, textKind) case EntryOptionFieldId::member: EAPO_RECORD_FROM_REGISTRY_##recordKind(recordMember); return;
 			switch (id)
 			{
-				EAPO_ASIO_ENTRY_OPTION_FIELDS(EAPO_WRITE_RECORD_REGISTRY_CASE)
+			case EntryOptionFieldId::synchronous: record.options.mode = value == 1 ? Mode::Pipelined : Mode::Sync; return;
+			case EntryOptionFieldId::deadlinePercent: record.options.deadlinePercent = value; return;
+			case EntryOptionFieldId::autoStart: record.autoStart = value != 0; return;
+			case EntryOptionFieldId::host32: record.register32 = value != 0; return;
+			case EntryOptionFieldId::float64Samples: record.options.float64Samples = value != 0; return;
+			case EntryOptionFieldId::allowResampling: record.options.allowResampling = value != 0; return;
 			}
-#undef EAPO_WRITE_RECORD_REGISTRY_CASE
-#undef EAPO_RECORD_FROM_REGISTRY_boolean
-#undef EAPO_RECORD_FROM_REGISTRY_percentage
-#undef EAPO_RECORD_FROM_REGISTRY_mode
 		}
+
+		// The options the wrapper's factory text can set; the two without a text
+		// key belong to the registration, not to a stream.
+		bool applyTextToStreamOptions(StreamOptions& options, EntryOptionFieldId id, const std::wstring& value)
+		{
+			switch (id)
+			{
+			case EntryOptionFieldId::synchronous: options.mode = value == L"pipelined" ? Mode::Pipelined : Mode::Sync; return true;
+			case EntryOptionFieldId::deadlinePercent: options.deadlinePercent = static_cast<uint32_t>(std::wcstoul(value.c_str(), nullptr, 10)); return true;
+			case EntryOptionFieldId::float64Samples: options.float64Samples = value == L"1"; return true;
+			case EntryOptionFieldId::allowResampling: options.allowResampling = value == L"1"; return true;
+			case EntryOptionFieldId::autoStart:
+			case EntryOptionFieldId::host32:
+				return false;
+			}
+			return false;
+		}
+#pragma warning(pop)
 	}
 
 	namespace WrapperRecords
@@ -186,24 +200,8 @@ namespace eapo::asio
 		{
 			for (const EntryOptionField& field : entryOptionFields)
 			{
-				if (field.textKey == nullptr || key != field.textKey)
-					continue;
-				bool recognized = true;
-#define EAPO_PARSE_TEXT_mode(streamMember) options.streamMember = value == L"pipelined" ? Mode::Pipelined : Mode::Sync
-#define EAPO_PARSE_TEXT_unsignedInteger(streamMember) options.streamMember = static_cast<uint32_t>(std::wcstoul(value.c_str(), nullptr, 10))
-#define EAPO_PARSE_TEXT_boolean(streamMember) options.streamMember = value == L"1"
-#define EAPO_PARSE_TEXT_none(streamMember) recognized = false
-#define EAPO_PARSE_ENTRY_OPTION_CASE(type, member, registryName, textKey, defaultValue, recordMember, recordKind, streamMember, textKind) case EntryOptionFieldId::member: EAPO_PARSE_TEXT_##textKind(streamMember); break;
-				switch (field.id)
-				{
-					EAPO_ASIO_ENTRY_OPTION_FIELDS(EAPO_PARSE_ENTRY_OPTION_CASE)
-				}
-#undef EAPO_PARSE_ENTRY_OPTION_CASE
-#undef EAPO_PARSE_TEXT_none
-#undef EAPO_PARSE_TEXT_boolean
-#undef EAPO_PARSE_TEXT_unsignedInteger
-#undef EAPO_PARSE_TEXT_mode
-				return recognized;
+				if (field.textKey != nullptr && key == field.textKey)
+					return applyTextToStreamOptions(options, field.id, value);
 			}
 			return false;
 		}
