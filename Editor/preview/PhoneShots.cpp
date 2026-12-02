@@ -30,6 +30,7 @@
 #include <QPixmap>
 #include <QRegularExpression>
 #include <QScrollArea>
+#include <QScrollBar>
 #include <QSettings>
 #include <QStyleFactory>
 #include <QTemporaryDir>
@@ -371,6 +372,37 @@ int reportBodyFit(const QString& skin, const QString& mode, FilterTable& table)
 					widget->minimumSizeHint().width());
 				++findings;
 			}
+			// A button whose label is wider than the button shows it cut, and a
+			// name elided to fewer than eight characters says nothing.
+			if (auto* button = qobject_cast<QAbstractButton*>(widget); button != nullptr && !button->text().isEmpty())
+			{
+				QString label = button->text();
+				label.remove(QLatin1Char('&'));
+				const int textWidth = button->fontMetrics().horizontalAdvance(label);
+				const int iconWidth = button->icon().isNull() ? 0 : button->iconSize().width() + 4;
+				if (textWidth + iconWidth > button->width() - 4)
+				{
+					std::printf("PHONE_ELIDE %s_%s card=\"%s\" widget=%s text=\"%s\" width=%d needs=%d\n",
+						qPrintable(skin), qPrintable(mode), qPrintable(cardName), qPrintable(name), qPrintable(label),
+						button->width(), textWidth + iconWidth);
+					++findings;
+				}
+			}
+			if (auto* elided = qobject_cast<ElidedLabel*>(widget); elided != nullptr && !elided->fullText().isEmpty()
+				&& widget->objectName() != QLatin1String("FilterCardTitle")
+				&& widget->objectName() != QLatin1String("FilterCardSummary"))
+			{
+				const QString shown = elided->fontMetrics().elidedText(elided->fullText(), Qt::ElideMiddle,
+					elided->contentsRect().width());
+				const int visible = int(shown.size()) - (shown == elided->fullText() ? 0 : 1);
+				if (shown != elided->fullText() && visible < 8)
+				{
+					std::printf("PHONE_ELIDE %s_%s card=\"%s\" widget=%s text=\"%s\" shows=\"%s\"\n",
+						qPrintable(skin), qPrintable(mode), qPrintable(cardName), qPrintable(name),
+						qPrintable(elided->fullText()), qPrintable(shown));
+					++findings;
+				}
+			}
 			const bool field = qobject_cast<QLineEdit*>(widget) != nullptr || qobject_cast<QAbstractSpinBox*>(widget) != nullptr
 				|| qobject_cast<QComboBox*>(widget) != nullptr;
 			const bool inBody = widget->parentWidget() != nullptr
@@ -518,6 +550,78 @@ bool renderPhoneShot(const Options& options, const QSize& size, const QString& c
 		}
 		ok = pickerShot && ok;
 		closeSheets(window);
+
+		// The file sheets, opened from the menu sheet's rows.
+		auto openFromMenu = [&](const QString& rowText) {
+			if (!click(window.findChild<QAbstractButton*>(QStringLiteral("PhoneOverflowButton"))))
+				return false;
+			BottomSheet* menu = openSheet(window);
+			if (menu == nullptr)
+				return false;
+			for (SheetRow* row : menu->findChildren<SheetRow*>())
+			{
+				if (row->text() == rowText)
+				{
+					row->click();
+					settleEvents();
+					return true;
+				}
+			}
+			return false;
+		};
+		ok = openFromMenu(QStringLiteral("Open")) && openSheet(window) != nullptr && shoot(QStringLiteral("filesheet")) && ok;
+		closeSheets(window);
+		bool saveShot = false;
+		QTimer::singleShot(900, &window, [&]() {
+			settleEvents();
+			BottomSheet* sheet = window.findChild<BottomSheet*>(QStringLiteral("PhoneSaveAsSheet"));
+			saveShot = sheet != nullptr && sheet->isVisible() && shoot(QStringLiteral("saveas"));
+			if (sheet != nullptr)
+				sheet->dismiss();
+		});
+		openFromMenu(QStringLiteral("Save as..."));
+		ok = saveShot && ok;
+		closeSheets(window);
+
+		// Every card closed, so the summaries show.
+		const QList<QToolButton*> buttons = table->findChildren<QToolButton*>(QStringLiteral("FilterCardIconButton"));
+		QList<QToolButton*> folded;
+		for (QToolButton* button : buttons)
+		{
+			if (button->property("phoneExpand").toBool() && button->property("expanded").toBool() && button->isVisible())
+			{
+				button->click();
+				folded.append(button);
+			}
+		}
+		settleEvents();
+		area->verticalScrollBar()->setValue(0);
+		settleEvents();
+		ok = shoot(QStringLiteral("closed")) && ok;
+		for (QToolButton* button : folded)
+			button->click();
+		settleEvents();
+
+		// Unsaved changes, asked when the window closes: Instant mode is off
+		// in these pictures, so an edit leaves the document unsaved.
+		if (!table->documentItems().isEmpty())
+			table->setLineText(table->documentItems().value(2), QStringLiteral("# Living room preset - retuned"));
+		settleEvents();
+		bool messageShot = false;
+		QTimer::singleShot(900, &window, [&]() {
+			settleEvents();
+			BottomSheet* sheet = window.findChild<BottomSheet*>(QStringLiteral("PhoneMessageSheet"));
+			messageShot = sheet != nullptr && sheet->isVisible() && shoot(QStringLiteral("message"));
+			if (sheet != nullptr)
+				sheet->dismiss();
+		});
+		window.close();
+		settleEvents();
+		ok = messageShot && ok;
+		// The cards picture shows the sample as written.
+		if (table->canUndo())
+			table->undo();
+		settleEvents();
 	}
 	ok = renderCardsPicture(window, *table, *area, output, base + QStringLiteral("_cards.png"), skin, mode, manifest) && ok;
 	window.hide();

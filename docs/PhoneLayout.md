@@ -20,10 +20,12 @@ it; nothing branches on the platform or on the window size by itself.
 | Processing interface, preview and unavailable implementations, factory | `Editor/phone/ProcessingControl.*` |
 | App bar (document name, undo, redo, processing pill, menu) and the processing banner | `Editor/phone/PhoneAppBar.*` |
 | Bottom sheet, sheet rows, combo boxes routed to sheets | `Editor/phone/BottomSheet.*` |
+| Message boxes asked as sheets (`question`, `critical`, `ask`) | `Editor/phone/PhoneMessage.*` |
 | Graph bar (the folded analysis dock) | `Editor/phone/PhoneGraphBar.*` |
 | Card editors that wrap or stack their rows | `Editor/phone/PhoneReflow.*` |
 | Token helpers and the shared phone style sheet | `Editor/phone/PhoneStyle.*` |
-| Window integration: shell, menu sheet, document sheet, skin, knob range and language sheets, graph dock | `Editor/MainWindowParts/MainWindow.Phone.cpp` |
+| Window integration: shell, menu, document, skin, knob range, language and file sheets, graph dock, scroll bars | `Editor/MainWindowParts/MainWindow.Phone.cpp` |
+| Reference rows (Include, Convolution, VST, Subwoofer routing) | `ReferenceCardView::setPhoneWidth`, one default for every skin |
 
 The shell's own widgets paint themselves from `SkinTokens`, so they follow
 every skin and also the Heritage presentation, which has no style sheet. The
@@ -39,7 +41,8 @@ behind `PhoneLayout::active()`: the card header and its overflow sheet in
 `FilterCardRow`, the filter picker sheet in `FilterTable::chooseFilterTemplate`,
 the cards-only rule below 600 px in `FilterTable::effectiveRenderMode`, the
 combo sheet in `SkinComboBox::showPopup`, no caption in `DialogChrome::attach`,
-and touch panning of the list in `MainWindow::addTab`.
+touch panning of the list in `MainWindow::addTab`, and the Open and Save as
+sheets in `MainWindow.FileActions.cpp`.
 
 ## Rendering the gallery
 
@@ -49,25 +52,28 @@ Inside the build container, with a fresh `XDG_CONFIG_HOME`:
       ./build-host-editor/Editor --phone-shots <outDir>
 
 `--shot-shell phone` (the default) writes, per skin and mode, `_main`,
-`_graph`, `_menu`, `_cardmenu`, `_picker`, `_combo` and `_cards`, one
+`_graph`, `_menu`, `_cardmenu`, `_picker`, `_combo`, `_filesheet`, `_saveas`,
+`_closed`, `_message` and `_cards`, one
 `_dark_states` picture per skin, Heritage `_main` and `_menu`, studio dark at
 360 x 800, and `shots.json`. Every scene is opened through the real widgets.
-The run also prints `PHONE_CLIP`, `PHONE_SQUEEZE` and `PHONE_FIELD` lines for
-card body widgets that pass the list's right edge, sit under their least
-width, or are typed fields under 44 px.
+The run also prints `PHONE_CLIP`, `PHONE_SQUEEZE`, `PHONE_FIELD` and
+`PHONE_ELIDE` lines for card body widgets that pass the list's right edge,
+sit under their least width, are typed fields under 44 px, or show a button
+label cut or a name elided to fewer than eight characters.
 
-`--shot-shell desktop --shot-size 1360x810` renders the desktop window as
-before the shell existed, for byte comparison.
+`--shot-shell desktop --shot-size 1360x810` renders the desktop window.
 
-## What stage 1 leaves out
+## Not in stage 1
 
-- The Android processing implementation: `createProcessingControl` returns
-  an `UnavailableProcessingControl` on Android, and the banner's Set up and
-  Open Shizuku signals are not connected yet.
-- File dialogs, message boxes, input dialogs and the `QDialog` subclasses are
-  still desktop dialogs.
+- Wiring the processing control: `createProcessingControl` returns an
+  `UnavailableProcessingControl` on Android, and the banner's Set up and Open
+  Shizuku signals are not connected.
+- Picking files from device storage: the reference rows' Locate buttons and
+  importing a configuration still open `QFileDialog`.
+- The plug-in panel and the `SubwooferRoutingEditorDialog` (a 1360 x 810
+  window) are not offered; the other `QDialog` subclasses and the Custom...
+  knob range input are desktop dialogs or left out.
 - The Heritage legacy rows are frozen (docs/FilterListUiPolicy.md): they
   only pan by touch inside the shell.
-- Touch panning of the card list and the sheets was not tried on a device.
-- Crossing 600 px while the window is open does not rebuild the list; the
-  rows-or-cards decision is made when rows are built.
+- Touch panning was not tried on a device, and crossing 600 px while the
+  window is open does not rebuild the list.
