@@ -232,8 +232,7 @@ void exerciseUiThreadBinding(bool routed, int cycles, bool beforeAttach)
 		{
 			FilterEngine engine;
 			engine.setAnalysisMode(true);
-			EngineSetup setup;
-			setup.host = EngineHost::Editor;
+			EngineSetup setup{EngineHost::Editor};
 			setup.sampleRate = 48000;
 			setup.inputChannelCount = setup.realChannelCount = setup.outputChannelCount = 2;
 			setup.maxFrameCount = 64;
@@ -486,7 +485,7 @@ TEST_CASE(Vst3HostTests, testLaterInitializationFailureKeepsTheConfigurationAndN
 		Logging::useFile(logPath, false, true, false);
 		{
 			FilterEngine engine;
-			EngineSetup setup;
+			EngineSetup setup{EngineHost::Test};
 			setup.inputChannelCount = 4;
 			setup.realChannelCount = 4;
 			setup.outputChannelCount = 4;
@@ -2221,7 +2220,7 @@ TEST_CASE(Vst3HostTests, testChannelFillReachesUnselectedChannels)
 		Rendered rendered;
 		{
 			FilterEngine engine;
-			EngineSetup setup;
+			EngineSetup setup{EngineHost::Test};
 			setup.sampleRate = 48000.0f;
 			setup.inputChannelCount = channels;
 			setup.realChannelCount = channels;

@@ -50,8 +50,28 @@ enum class EngineHost
 {
 	Apo,
 	AsioHost,
+	Benchmark,
 	Editor,
+	VoicemeeterClient,
 	Test
+};
+
+class RequiredEngineHost
+{
+public:
+	RequiredEngineHost() = delete;
+	constexpr RequiredEngineHost(EngineHost value) : value(value) {}
+
+	constexpr RequiredEngineHost& operator=(EngineHost newValue)
+	{
+		value = newValue;
+		return *this;
+	}
+
+	constexpr operator EngineHost() const {return value;}
+
+private:
+	EngineHost value;
 };
 
 // Everything initialize() needs, in one value (audit #250 A6). The old shape
@@ -67,6 +87,7 @@ enum class EngineHost
 // and starts no watcher.
 struct EngineSetup
 {
+	RequiredEngineHost host;
 	float sampleRate = 48000.0f;
 	unsigned inputChannelCount = 0;
 	unsigned realChannelCount = 0;
@@ -81,7 +102,6 @@ struct EngineSetup
 	std::wstring deviceName;
 	std::wstring connectionName;
 	std::wstring deviceGuid;
-	EngineHost host = EngineHost::Test;
 	// Prefix of the Send ring's mapping and event names. The audio service
 	// uses the default; tests use their own so they never meet a live APO.
 	std::wstring sendNamePrefix = L"Local\\EAPO.Send.";

@@ -234,7 +234,7 @@ TEST_CASE(EngineOrchestrationTests, testInitialLoadUsesPublicationChannel)
 
 	FilterEngine engine;
 	const std::wstring deviceName = L"EngineOrchestrationTests";
-	EngineSetup setup;
+	EngineSetup setup{EngineHost::Test};
 	setup.inputChannelCount = 2;
 	setup.realChannelCount = 2;
 	setup.outputChannelCount = 2;
@@ -498,7 +498,7 @@ TEST_CASE(EngineOrchestrationTests, testEmptyConfigurationExpandsRenderChannels)
 
 	FilterEngine engine;
 	const std::wstring deviceName = L"EngineOrchestrationTests";
-	EngineSetup setup;
+	EngineSetup setup{EngineHost::Test};
 	setup.inputChannelCount = 2;
 	setup.realChannelCount = 2;
 	setup.outputChannelCount = 8;
@@ -551,7 +551,7 @@ TEST_CASE(EngineOrchestrationTests, testSeedConfigurationSupportsAsymmetricChann
 	auto processShape = [&](bool capture, unsigned realChannels,
 		unsigned outputChannels, const char* label) {
 		FilterEngine engine;
-		EngineSetup setup;
+		EngineSetup setup{EngineHost::Test};
 		setup.inputChannelCount = realChannels;
 		setup.realChannelCount = realChannels;
 		setup.outputChannelCount = outputChannels;

@@ -84,7 +84,7 @@ TEST_CASE(EngineOrchestrationTests, testSendBlockCounterCoversEveryProcessPath)
 	EngineSetup setup = testEngineSetup(48000, 1, 1, 16, configPath);
 	setup.sendNamePrefix = L"Local\\EAPO.Send.SeamTest.";
 	engine.initialize(setup);
-	harness.expectTrue(engine.getHost() == EngineHost::Test, "test engines keep the default host");
+	harness.expectTrue(engine.getHost() == EngineHost::Test, "the shared test fixture names its host");
 	harness.expectTrue(engine.getSendNamePrefix() == setup.sendNamePrefix,
 		"initialize stores the Send object-name prefix");
 	settleInitialConfiguration(engine, 1, 1);

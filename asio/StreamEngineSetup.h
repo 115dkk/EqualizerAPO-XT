@@ -30,6 +30,7 @@ namespace eapo::asio
 	{
 		const unsigned channels = format.channelCount(direction);
 		return EngineSetup{
+			.host = EngineHost::AsioHost,
 			.sampleRate = static_cast<float>(format.sampleRate),
 			.inputChannelCount = channels,
 			.realChannelCount = channels,
@@ -42,8 +43,7 @@ namespace eapo::asio
 			.postMixInstalled = true,
 			.deviceName = format.deviceName,
 			.connectionName = L"ASIO",
-			.deviceGuid = format.deviceGuid,
-			.host = EngineHost::AsioHost
+			.deviceGuid = format.deviceGuid
 		};
 	}
 }

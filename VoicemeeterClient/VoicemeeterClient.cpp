@@ -371,7 +371,7 @@ void VoicemeeterClient::detectVoicemeeterType()
 					// Audit #250 A6: the engine assembles the Device: match
 					// key from these parts. Device patterns match per word,
 					// so the assembled order change is behavior-neutral.
-					EngineSetup deviceSetup;
+					EngineSetup deviceSetup{EngineHost::VoicemeeterClient};
 					deviceSetup.deviceName = L"Voicemeeter";
 					deviceSetup.connectionName = output;
 					replacement.engineSetups.push_back(deviceSetup);
@@ -380,7 +380,7 @@ void VoicemeeterClient::detectVoicemeeterType()
 				else
 				{
 					replacement.engines.push_back(nullptr);
-					replacement.engineSetups.push_back(EngineSetup{});
+					replacement.engineSetups.push_back(EngineSetup{EngineHost::VoicemeeterClient});
 				}
 
 				replacement.idleSampleCounts.push_back(0);

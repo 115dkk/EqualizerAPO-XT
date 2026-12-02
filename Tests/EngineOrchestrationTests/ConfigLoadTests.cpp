@@ -1087,7 +1087,7 @@ TEST_CASE(EngineOrchestrationTests, testConfigRegistryReadsGoThroughThePort)
 	FilterEngine engine;
 	// The load resolves g = 6 from the seeded value and the preamp
 	// attenuates by 6 dB.
-	EngineSetup setup;
+	EngineSetup setup{EngineHost::Test};
 	setup.sampleRate = 48000.0f;
 	setup.inputChannelCount = 2;
 	setup.realChannelCount = 2;

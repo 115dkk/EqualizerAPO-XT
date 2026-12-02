@@ -578,7 +578,7 @@ std::vector<float> runEngineOverBlocks(const std::wstring& configPath, unsigned 
 	FilterEngine engine;
 	std::wstring deviceName = L"AudioRegressionTests";
 	std::wstring connectionName = L"File";
-	EngineSetup setup;
+	EngineSetup setup{EngineHost::Test};
 	setup.sampleRate = (float)sampleRate;
 	setup.inputChannelCount = channels;
 	setup.realChannelCount = channels;
@@ -793,7 +793,7 @@ bool runCase(const TestCase& tc, const Options& opts, bool& outFailed)
 		std::wstring deviceName = L"AudioRegressionTests";
 		std::wstring connectionName = L"File";
 		std::wstring deviceGuid = L"";
-		EngineSetup setup;
+		EngineSetup setup{EngineHost::Test};
 		setup.deviceName = deviceName;
 		setup.connectionName = connectionName;
 		setup.deviceGuid = deviceGuid;
