@@ -56,11 +56,18 @@ AudioRecord(`createAudioRecordSink`)로 하고, 처리한 소리는 AudioTrack�
 - REMOTE_SUBMIX 녹음에 쓰는 앱 작업은 `OP_RECORD_AUDIO_OUTPUT`이고, AOSP SystemUI의 마이크
   표시 대상(`OPS_MIC`)에 들어 있지 않다. One UI도 같은지는 확인하지 못했다.
 
-엔진을 어느 프로세스에서 돌릴지는 스파이크(`android/capture-spike/`)로 정한다. 하나는 도우미가
-녹음과 처리와 재생을 모두 하는 방식이다. 다른 하나는 도우미가 녹음만 하고 공유 메모리 링으로
-앱 프로세스에 넘기면 앱이 처리하고 재생하는 방식이다. 뒤쪽은 앱 전용 폴더의 설정과 IR 파일을
-읽는 일과 VST 워커를 띄우는 일을 앱 권한으로 그대로 할 수 있는 대신, 소리를 한 번 더 건넨다.
-두 방식이 더하는 지연을 마이크로 재서 고른다.
+엔진은 앱 프로세스에서 돌린다. 도우미는 녹음만 해서 공유 메모리 링에 쓰고, 앱 프로세스의 세션
+라이브러리(`android/session/`, `libeapoxt_session.so`)가 링을 읽어 처리한 뒤 AAudio로 낸다.
+도우미가 처리와 재생까지 하는 방식은 택하지 않는다. 셸 UID는 앱 전용 폴더의 설정과 IR 파일을
+읽지 못하고, VST 워커를 앱 권한으로 띄울 수도 없기 때문이다. 앱 프로세스 방식은 소리를 한 번 더
+건네므로 그만큼 지연이 붙는다. 두 방식의 실제 지연은 스파이크(`android/capture-spike/`)가 마이크로
+잰다.
+
+받는 쪽과 내는 쪽은 시계가 다르다. r_submix HAL은 시스템 시계(`uptimeNanos`)에 맞춰 읽기를
+재우고(AOSP android16-release `StreamRemoteSubmix.cpp`의 `transfer`. 삼성의 구현도 같은지는 확인하지
+못했다), 출력은 오디오 장치의 시계를 따른다. 그대로 두면 링이 조금씩 차거나 비어 몇 분마다 소리가 끊긴다. 그래서 세션은
+Send 필터가 쓰는 `SendResampler`로 링의 채움을 목표값에 맞춘다(최대 1000 ppm 보정). 출력 장치가
+48 kHz가 아닐 때의 변환도 같은 리샘플러가 맡는다.
 
 ### 2. 엔진
 
