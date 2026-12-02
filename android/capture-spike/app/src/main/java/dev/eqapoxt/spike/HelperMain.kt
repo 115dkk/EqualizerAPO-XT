@@ -12,13 +12,20 @@ import kotlin.math.sqrt
  * back, so rerouted media is silent while it runs, and the policy is removed on
  * exit.
  *
- *   CLASSPATH=<path of this APK> app_process / dev.eqapoxt.spike.HelperMain [seconds] [excludedUid]
+ *   CLASSPATH=<path of this APK> app_process / dev.eqapoxt.spike.HelperMain [seconds] [excludedUid] [readFrames] [onsetLevel]
+ *
+ * With a small readFrames (240, say) it also prints `onset_ns=<CLOCK_MONOTONIC>` for
+ * the first sample above onsetLevel (16 of 32768 by default) after 0.3 s below it,
+ * to be compared with the time a test source wrote that sample. A higher level
+ * finds a loudness step inside a continuous tone.
  */
 object HelperMain {
     @JvmStatic
     fun main(args: Array<String>) {
         val seconds = args.getOrNull(0)?.toIntOrNull()?.coerceIn(1, 120) ?: 8
         val excluded = args.getOrNull(1)?.toIntOrNull() ?: Process.myUid()
+        val readFrames = args.getOrNull(2)?.toIntOrNull()?.coerceIn(48, 4800) ?: 2400
+        val onsetLevel = args.getOrNull(3)?.toIntOrNull()?.coerceIn(1, 32767) ?: 16
         println("uid=${Process.myUid()} seconds=$seconds excludedUid=$excluded")
         var shell: ShellAudioPolicy? = null
         var record: AudioRecord? = null
@@ -33,7 +40,8 @@ object HelperMain {
                 "bufferFrames=${record.bufferSizeInFrames} state=${record.state}")
             record.startRecording()
             println("recordingState=${record.recordingState}")
-            val samples = ShortArray(2400 * 2)
+            val samples = ShortArray(readFrames * 2)
+            var silentFrames = 48000L
             val start = System.nanoTime()
             val end = start + seconds * 1_000_000_000L
             var windowEnd = start + 500_000_000L
@@ -48,11 +56,20 @@ object HelperMain {
                     code = 2
                     break
                 }
+                val readAt = System.nanoTime()
                 for (i in 0 until count) {
                     val v = samples[i].toInt()
                     val a = if (v < 0) -v else v
                     if (a > peak) peak = a
                     squares += v.toDouble() * v
+                    if (a > onsetLevel) {
+                        // 0.3 s below the level before it makes this the start of a new sound.
+                        if (silentFrames >= 14400) {
+                            val framesAfter = (count - i) / 2
+                            println("onset_ns=${readAt - framesAfter * 1_000_000_000L / 48000}")
+                        }
+                        silentFrames = 0
+                    } else if (i % 2 == 0) silentFrames++
                 }
                 frames += count / 2
                 total += count / 2
