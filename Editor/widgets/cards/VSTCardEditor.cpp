@@ -75,7 +75,7 @@ VSTCardEditor::VSTCardEditor(shared_ptr<VSTPluginLibrary> library, const wstring
 	root->setContentsMargins(0, 0, 0, 0);
 	root->setSpacing(6);
 
-	view = SkinManager::instance()->createReferenceCardView(QStringLiteral("vst"), this);
+	view = SkinManager::instance()->createReferenceCardView(ReferenceCardKind::Vst, this);
 	// DAW slot grammar: the device identity opens the panel.
 	connect(view, SIGNAL(nameActivated()), this, SLOT(openPanel()));
 	connect(view, SIGNAL(pathCommitted(QString)), this, SLOT(pathCommitted(QString)));
@@ -193,7 +193,7 @@ VSTCardEditor::VSTCardEditor(shared_ptr<VSTPluginLibrary> library, const wstring
 	if (fillBlock != nullptr)
 		root->addWidget(fillBlock);
 
-	reference = new FileReferenceController(QStringLiteral("vst"),
+	reference = new FileReferenceController(ReferenceCardKind::Vst,
 		FileReferenceController::displayPathForLibrary(QString::fromStdWString(library->getLibPath()),
 			defaultPluginsDirectory()), this);
 

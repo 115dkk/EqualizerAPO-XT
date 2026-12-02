@@ -413,7 +413,7 @@ TEST_CASE(EditorLogicTests, testFileReferencesReadLikeTheEngine)
 	expectTrue(destinations.contains("Source/sub dir/child.txt"), "the quoted include is imported");
 	expectTrue(destinations.contains("Source/by-variable.txt"), "the include through a variable is imported");
 
-	FileReferenceController quoted(QStringLiteral("include"), QStringLiteral("\"sub dir\\child.txt\""));
+	FileReferenceController quoted(ReferenceCardKind::Include, QStringLiteral("\"sub dir\\child.txt\""));
 	quoted.resolveAgainstConfig(sourceDir + "/main.txt");
 	expectPath(QDir::fromNativeSeparators(quoted.resolvedPath()), sourceDir + "/sub dir/child.txt");
 	// Answered synchronously, as under the gallery's policy (the product asks
@@ -426,7 +426,7 @@ TEST_CASE(EditorLogicTests, testFileReferencesReadLikeTheEngine)
 	expectFalse(state.missing, "the card finds the quoted include");
 	expectEqual(state.name, QStringLiteral("child.txt"), "and names it without the quotes");
 
-	FileReferenceController variable(QStringLiteral("include"),
+	FileReferenceController variable(ReferenceCardKind::Include,
 		QStringLiteral("%EAPO_XT_TEST_IMPORT_DIR%\\by-variable.txt"));
 	variable.resolveAgainstConfig(sourceDir + "/main.txt");
 	expectPath(QDir::fromNativeSeparators(variable.resolvedPath()), sourceDir + "/by-variable.txt");

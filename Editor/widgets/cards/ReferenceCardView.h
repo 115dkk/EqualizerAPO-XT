@@ -35,13 +35,33 @@ class QAbstractButton;
 class QLineEdit;
 class QStackedLayout;
 
+// What a reference card points at. The views branch on the enum; the text
+// referenceCardKindName gives is what the refKind dynamic property carries.
+// Not FilterCardKind: that enum has one Convolution for Convolution and
+// MultiConvolution, which the views tell apart, and spells the Subwoofer
+// Routing kind "subwooferrouting" (audit #566 TD-118). Unknown, the default,
+// takes every view's fallthrough branch and an empty refKind.
+enum class ReferenceCardKind
+{
+	Unknown,
+	Include,
+	Convolution,
+	MultiConvolution,
+	Vst,
+	Subwoofer
+};
+
+// "include", "convolution", "multiconvolution", "vst", "subwoofer"; empty for
+// Unknown.
+QString referenceCardKindName(ReferenceCardKind kind);
+
 // One render state of a reference card. The host editor computes it (resolving
 // the reference, probing the target) and hands it to setState whenever it
 // changes; views render it and never mutate it.
 struct ReferenceCardState
 {
 	// "include", "convolution", "multiconvolution", "vst" or "subwoofer".
-	QString kind;
+	ReferenceCardKind kind = ReferenceCardKind::Unknown;
 	// Primary label: the plugin display name (VST, once the library loaded) or
 	// the target file name (for "subwoofer", the profile's name).
 	QString name;

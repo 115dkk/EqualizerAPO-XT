@@ -32,7 +32,7 @@
 
 ConvolutionCardEditor::ConvolutionCardEditor(FilterTable* filterTable, const QString& path, QWidget* parent)
 	: IFilterGUI(parent), filterTable(filterTable),
-	  reference(new FileReferenceController(QStringLiteral("convolution"), path, this))
+	  reference(new FileReferenceController(ReferenceCardKind::Convolution, path, this))
 {
 	setObjectName(QStringLiteral("ConvolutionCardEditor"));
 	setAttribute(Qt::WA_StyledBackground, true);
@@ -48,7 +48,7 @@ ConvolutionCardEditor::ConvolutionCardEditor(FilterTable* filterTable, const QSt
 	layout->setContentsMargins(0, 0, 0, 0);
 	layout->setSpacing(0);
 
-	view = SkinManager::instance()->createReferenceCardView(QStringLiteral("convolution"), this);
+	view = SkinManager::instance()->createReferenceCardView(ReferenceCardKind::Convolution, this);
 	connect(view, SIGNAL(pathCommitted(QString)), this, SLOT(pathCommitted(QString)));
 	layout->addWidget(view);
 

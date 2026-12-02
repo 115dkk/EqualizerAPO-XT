@@ -125,7 +125,7 @@ void ReferenceCardView::updateSharedProperties()
 	const std::array<QWidget*, 2> surfaces = { this, content };
 	for (QWidget* surface : surfaces)
 	{
-		surface->setProperty("refKind", currentState.kind);
+		surface->setProperty("refKind", referenceCardKindName(currentState.kind));
 		surface->setProperty("refMissing", currentState.missing);
 		surface->setProperty("refChecking", currentState.checking);
 		surface->setProperty("refAbsolute", currentState.absolutePath);

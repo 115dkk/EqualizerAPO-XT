@@ -29,7 +29,7 @@ class FlatReferenceCardView : public ReferenceCardView
 	Q_OBJECT
 
 public:
-	explicit FlatReferenceCardView(const QString& kind, const SkinTokens& tokens, QWidget* parent = nullptr);
+	explicit FlatReferenceCardView(ReferenceCardKind kind, const SkinTokens& tokens, QWidget* parent = nullptr);
 
 	void addLeadingWidget(QWidget* widget) override;
 	void placeBusStrip(QWidget* strip) override;
@@ -53,7 +53,7 @@ private:
 	void keepNameCharacters();
 	void keepReadoutWhole();
 
-	QString cardKind;
+	ReferenceCardKind cardKind;
 	bool rowMode = false;
 	QHBoxLayout* rootLayout = nullptr;
 	QWidget* textColumn = nullptr;

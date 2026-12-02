@@ -34,7 +34,7 @@ FilterPickerView* FlatSkin::createFilterPicker(QWidget* parent, const SkinTokens
 }
 
 // The file-reference rows (flat/cards/FlatReferenceCardView.cpp).
-ReferenceCardView* FlatSkin::createReferenceCardView(const QString& kind, QWidget* parent,
+ReferenceCardView* FlatSkin::createReferenceCardView(ReferenceCardKind kind, QWidget* parent,
 	const SkinTokens& tokens) const
 {
 	return new FlatReferenceCardView(kind, tokens, parent);

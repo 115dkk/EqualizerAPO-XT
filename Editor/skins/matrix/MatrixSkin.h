@@ -64,6 +64,6 @@ public:
 	QAbstractFileIconProvider* fileIconProvider(const SkinTokens& tokens) const override;
 
 	FilterPickerView* createFilterPicker(QWidget* parent, const SkinTokens& tokens) const override;
-	ReferenceCardView* createReferenceCardView(const QString& kind, QWidget* parent,
+	ReferenceCardView* createReferenceCardView(ReferenceCardKind kind, QWidget* parent,
 		const SkinTokens& tokens) const override;
 };

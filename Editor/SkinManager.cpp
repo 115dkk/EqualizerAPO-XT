@@ -334,7 +334,7 @@ FilterPickerView* SkinManager::createFilterPicker(QWidget* parent) const
 	return activeSkin->createFilterPicker(parent, tokens());
 }
 
-ReferenceCardView* SkinManager::createReferenceCardView(const QString& kind, QWidget* parent) const
+ReferenceCardView* SkinManager::createReferenceCardView(ReferenceCardKind kind, QWidget* parent) const
 {
 	return activeSkin->createReferenceCardView(kind, parent, tokens());
 }

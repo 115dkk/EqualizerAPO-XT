@@ -395,7 +395,7 @@ TEST_CASE(EditorLogicTests, testFileReferenceControllerOwnsPathState)
 	FileReferenceController::installPolicy(synchronous);
 
 	FileReferenceController reference(
-		QStringLiteral("convolution"), QStringLiteral("irs/room.wav"));
+		ReferenceCardKind::Convolution, QStringLiteral("irs/room.wav"));
 	reference.resolveAgainstConfig(configPath);
 	ReferenceCardState state = reference.describe(QStringLiteral("No file selected"));
 	expectFalse(state.missing, "controller resolves a config-relative reference");
@@ -461,7 +461,7 @@ TEST_CASE(EditorLogicTests, testFileReferenceControllerChecksPresenceInBackgroun
 	requireTrue(impulse.open(QIODevice::WriteOnly), "presence test creates the file");
 	impulse.close();
 
-	FileReferenceController reference(QStringLiteral("convolution"), QStringLiteral("room.wav"));
+	FileReferenceController reference(ReferenceCardKind::Convolution, QStringLiteral("room.wav"));
 	reference.resolveAgainstConfig(QDir(temp.path()).filePath(QStringLiteral("config.txt")));
 	const ReferenceCardState state = reference.describe(QStringLiteral("No file selected"));
 	expectTrue(state.checking, "an existing file is checking until the background answer");
@@ -469,7 +469,7 @@ TEST_CASE(EditorLogicTests, testFileReferenceControllerChecksPresenceInBackgroun
 	expectTrue(state.fullPath.isEmpty(), "checking exposes no confirmed path");
 	expectEqual(state.name, QStringLiteral("room.wav"), "the name is shown while checking");
 
-	FileReferenceController empty(QStringLiteral("convolution"), QString());
+	FileReferenceController empty(ReferenceCardKind::Convolution, QString());
 	const ReferenceCardState emptyState = empty.describe(QStringLiteral("No file selected"));
 	expectTrue(emptyState.missing, "an empty reference is missing at once");
 	expectFalse(emptyState.checking, "and nothing is asked about it");
@@ -479,7 +479,7 @@ TEST_CASE(EditorLogicTests, testFileReferenceControllerChecksPresenceInBackgroun
 // typed text commits once, and resolution follows the attached configuration.
 TEST_CASE(EditorLogicTests, testFileReferenceControllerCommitsForItsCard)
 {
-	FileReferenceController reference(QStringLiteral("convolution"), QStringLiteral("irs/room.wav"));
+	FileReferenceController reference(ReferenceCardKind::Convolution, QStringLiteral("irs/room.wav"));
 	expectTrue(reference.resolvedAbsolutePath().isEmpty(), "without a configuration nothing resolves");
 
 	QString configPath = QStringLiteral("C:/EqualizerAPO/config/config.txt");

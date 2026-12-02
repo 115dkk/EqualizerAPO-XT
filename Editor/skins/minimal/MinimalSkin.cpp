@@ -29,7 +29,7 @@ FilterPickerView* MinimalSkin::createFilterPicker(QWidget* parent, const SkinTok
 }
 // The reference bodies as one line of type; see
 // MinimalReferenceCardView.h.
-ReferenceCardView* MinimalSkin::createReferenceCardView(const QString& kind, QWidget* parent,
+ReferenceCardView* MinimalSkin::createReferenceCardView(ReferenceCardKind kind, QWidget* parent,
 	const SkinTokens& tokens) const
 {
 	Q_UNUSED(tokens);

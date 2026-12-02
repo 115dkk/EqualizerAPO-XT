@@ -27,7 +27,7 @@ class MatrixReferenceCardView : public ReferenceCardView
 	Q_OBJECT
 
 public:
-	explicit MatrixReferenceCardView(const QString& kind, QWidget* parent = nullptr);
+	explicit MatrixReferenceCardView(ReferenceCardKind kind, QWidget* parent = nullptr);
 
 	void addLeadingWidget(QWidget* widget) override;
 	void placeBusStrip(QWidget* strip) override;
@@ -41,7 +41,7 @@ protected:
 	void applyState(const ReferenceCardState& state) override;
 
 private:
-	QString cardKind;
+	ReferenceCardKind cardKind;
 	bool rowMode = false;
 	QVBoxLayout* root = nullptr;
 	QHBoxLayout* feedLayout = nullptr;

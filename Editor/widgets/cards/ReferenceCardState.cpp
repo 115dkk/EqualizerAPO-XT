@@ -17,6 +17,26 @@ QString ReferenceCardState::locationPrefix() const
 	return directory + QDir::separator();
 }
 
+QString referenceCardKindName(ReferenceCardKind kind)
+{
+	switch (kind)
+	{
+	case ReferenceCardKind::Include:
+		return QStringLiteral("include");
+	case ReferenceCardKind::Convolution:
+		return QStringLiteral("convolution");
+	case ReferenceCardKind::MultiConvolution:
+		return QStringLiteral("multiconvolution");
+	case ReferenceCardKind::Vst:
+		return QStringLiteral("vst");
+	case ReferenceCardKind::Subwoofer:
+		return QStringLiteral("subwoofer");
+	case ReferenceCardKind::Unknown:
+	default:
+		return QString();
+	}
+}
+
 bool referenceCardNeedsLocate(const ReferenceCardState& state)
 {
 	return state.missing && !state.editText.trimmed().isEmpty();

@@ -38,6 +38,7 @@ class QPainter;
 class QToolBar;
 class QWidget;
 class ReferenceCardView;
+enum class ReferenceCardKind;
 
 // One value object owns both halves of the type-badge treatment.  Keeping the
 // stylesheet and pictogram ink together prevents a skin from changing one
@@ -831,7 +832,7 @@ public:
 	// of a palette swap. The default (ISkin.cpp) is the neutral
 	// DefaultReferenceCardView. Ownership passes to the caller via the usual
 	// QWidget parent mechanism.
-	virtual ReferenceCardView* createReferenceCardView(const QString& kind, QWidget* parent,
+	virtual ReferenceCardView* createReferenceCardView(ReferenceCardKind kind, QWidget* parent,
 		const SkinTokens& tokens) const;
 
 	// Painted decoration over the custom title bar's QSS background (screws,
