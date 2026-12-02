@@ -668,6 +668,7 @@ HEADERS  += \
 	../filters/VSTPluginFilter.h \
 	../filters/VSTPluginFilterFactory.h \
 	../vst/PluginUiThread.h \
+	../vst/PluginCallGuard.h \
 	../vst/VSTPluginInstance.h \
 	../vst/VST3Instance.h \
 	../vst/VST3HostContext.h \

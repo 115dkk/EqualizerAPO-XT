@@ -56,7 +56,7 @@ VSTPluginFilterGUIDialog::~VSTPluginFilterGUIDialog()
 {
 	// Unconditional: a VST3 startEditing that failed after creating its view
 	// still needs it released before this dialog's frame goes away.
-	effect->stopEditing();
+	pluginCallGuarded([&] { effect->stopEditing(); });
 	effect->setSizeWindowFunc(nullptr);
 }
 
@@ -77,7 +77,7 @@ bool VSTPluginFilterGUIDialog::event(QEvent* event)
 		&& !qFuzzyCompare(devicePixelRatioF(), editorScale))
 	{
 		editorScale = devicePixelRatioF();
-		effect->setEditorScale(editorScale);
+		vstPanelCallGuarded([&] { return effect->setEditorScale(editorScale); });
 	}
 	return handled;
 }

@@ -307,6 +307,9 @@
     <ClInclude Include="vst\PluginUiThread.h">
       <Filter>vst</Filter>
     </ClInclude>
+    <ClInclude Include="vst\PluginCallGuard.h">
+      <Filter>vst</Filter>
+    </ClInclude>
     <ClInclude Include="vst\VSTPluginInstance.h">
       <Filter>text</Filter>
     </ClInclude>

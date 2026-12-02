@@ -498,7 +498,7 @@ bool VSTPluginSession::setEmbedded(bool enable, QWidget* host)
 		{
 			stateStoredOnClose = readAndStoreState(false, true, false);
 			releasePanelProcessing();
-			effect->stopEditing();
+			pluginCallGuarded([&] { effect->stopEditing(); });
 			effect->setSizeWindowFunc(nullptr);
 		}
 		clearPanelMarker();
@@ -524,7 +524,7 @@ bool VSTPluginSession::eventFilter(QObject* watched, QEvent* event)
 			embeddedScale = scale;
 			// The plug-in lays out again and asks for its new size through
 			// sizeRequested.
-			effect->setEditorScale(scale);
+			vstPanelCallGuarded([&] { return effect->setEditorScale(scale); });
 		}
 	}
 	return QObject::eventFilter(watched, event);
@@ -589,7 +589,8 @@ void VSTPluginSession::onIdle()
 	if (effect == nullptr)
 		return;
 
-	effect->doIdle();
+	if (!pluginCallGuarded([&] { effect->doIdle(); }))
+		return;
 
 	if (isEmbedded || autoApply)
 	{
@@ -621,10 +622,15 @@ bool VSTPluginSession::readAndStoreState(bool automated, bool forceRawState, boo
 	// An automate call that arrives during these reads is the plug-in
 	// answering them and asks for no further read (VSTAutomatedRead).
 	automatedRead.stateReadStarted();
-	effect->readFromEffect(newChunkData, newParamMap);
 	VSTPluginInstance::WritableParameterValues writableParameters;
-	const bool newSemanticStateAvailable = effect->readWritableParameterValues(writableParameters);
+	bool newSemanticStateAvailable = false;
+	const auto readResult = pluginCallGuarded([&] {
+		effect->readFromEffect(newChunkData, newParamMap);
+		newSemanticStateAvailable = effect->readWritableParameterValues(writableParameters);
+	});
 	automatedRead.stateReadEnded();
+	if (!readResult)
+		return false;
 	const uint64_t editSequence = effect->parameterEditSequence();
 	// Some plug-ins (Kilohearts) write their state as a ZIP archive anew on
 	// every read, so only its file times move. Compared byte for byte, that
@@ -655,7 +661,9 @@ bool VSTPluginSession::readAndStoreState(bool automated, bool forceRawState, boo
 
 void VSTPluginSession::captureSemanticBaseline()
 {
-	semanticStateAvailable = effect->readWritableParameterValues(committedWritableParameters);
+	semanticStateAvailable = vstPanelCallGuarded([&] {
+		return effect->readWritableParameterValues(committedWritableParameters);
+	});
 	committedParameterEditSequence = effect->parameterEditSequence();
 }
 
@@ -702,7 +710,7 @@ bool VSTPluginSession::embedPlugin(QWidget* host)
 
 void VSTPluginSession::acquirePanelProcessing()
 {
-	panelProcessing.acquire(effect.get());
+	vstPanelCallGuarded([&] { return panelProcessing.acquire(effect.get()); });
 }
 
 void VSTPluginSession::releasePanelProcessing()

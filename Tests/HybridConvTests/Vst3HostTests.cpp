@@ -48,6 +48,7 @@
 #include "platform/windows/TextEncoding.h"
 #include "Tests/TestDirectory.h"
 #include "dsp/MxcsrGuard.h"
+#include "vst/PluginCallGuard.h"
 #include "platform/windows/StackGuarantee.h"
 
 using std::shared_ptr;
@@ -2327,4 +2328,87 @@ TEST_CASE(Vst3HostTests, testChannelFillReachesUnselectedChannels)
 		&& numbered.log.find("passing audio through") != std::string::npos,
 		"a channel number beyond the selection still disables the plug-in");
 	files.removeAll();
+}
+
+namespace
+{
+#ifndef __SANITIZE_ADDRESS__
+volatile unsigned guardStackStop = 0;
+
+__declspec(noinline) int overflowGuardTestStack(unsigned depth)
+{
+	volatile unsigned char frame[4096];
+	frame[0] = static_cast<unsigned char>(depth);
+	frame[sizeof(frame) - 1] = static_cast<unsigned char>(depth >> 8);
+	if (depth == guardStackStop)
+		return frame[0] + frame[sizeof(frame) - 1];
+	return frame[0] + frame[sizeof(frame) - 1] + overflowGuardTestStack(depth + 1);
+}
+#endif
+
+void changeGuardTestFpState(unsigned __int64 saved)
+{
+#if defined(_M_ARM64)
+	restoreFpControlState(saved ^ (3ull << 22));
+#else
+	restoreFpControlState(saved ^ 0x6000u);
+#endif
+}
+}
+
+TEST_CASE(Vst3HostTests, testPluginCallGuardReportsReturnAndRestoresFloatingPointState)
+{
+	const unsigned __int64 before = captureFpControlState();
+	int output = 0;
+	const auto result = pluginCallGuarded([&] {
+		changeGuardTestFpState(before);
+		output = 17;
+	});
+	const auto after = captureFpControlState();
+	restoreFpControlState(before);
+	harness.expectEqual(output, 17, "a guarded call writes its captured result");
+	harness.expectTrue(result.ending == PluginCallResult::Ending::Returned && result.exceptionCode == 0,
+		"a returning call reports a normal ending without an exception code");
+	harness.expectEqual(after, before, "the guard restores floating-point state after a normal return");
+}
+
+TEST_CASE(Vst3HostTests, testPluginCallGuardReportsAccessViolationAndRestoresFloatingPointState)
+{
+#ifdef __SANITIZE_ADDRESS__
+	harness.skip("AddressSanitizer does not run intentional access violations");
+#else
+	const unsigned __int64 before = captureFpControlState();
+	const auto result = pluginCallGuarded([&] {
+		changeGuardTestFpState(before);
+		RaiseException(EXCEPTION_ACCESS_VIOLATION, 0, 0, nullptr);
+	});
+	const auto after = captureFpControlState();
+	restoreFpControlState(before);
+	harness.expectTrue(result.ending == PluginCallResult::Ending::StructuredException
+		&& result.exceptionCode == EXCEPTION_ACCESS_VIOLATION,
+		"a guarded access violation reports its structured exception code");
+	harness.expectEqual(after, before, "the guard restores floating-point state after an access violation");
+#endif
+}
+
+TEST_CASE(Vst3HostTests, testPluginCallGuardRearmsTheStackAndRestoresFloatingPointStateAfterEachOverflow)
+{
+#ifdef __SANITIZE_ADDRESS__
+	harness.skip("AddressSanitizer terminates on intentional stack overflows before SEH");
+#else
+	for (int attempt = 0; attempt < 2; ++attempt)
+	{
+		const unsigned __int64 before = captureFpControlState();
+		const auto result = pluginCallGuarded([&] {
+			changeGuardTestFpState(before);
+			overflowGuardTestStack(1);
+		});
+		const auto after = captureFpControlState();
+		restoreFpControlState(before);
+		harness.expectTrue(result.ending == PluginCallResult::Ending::StackOverflow
+			&& result.exceptionCode == EXCEPTION_STACK_OVERFLOW,
+			"each consecutive stack overflow reports its ending and code");
+		harness.expectEqual(after, before, "the guard restores floating-point state after each stack overflow");
+	}
+#endif
 }

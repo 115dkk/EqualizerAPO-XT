@@ -25,17 +25,15 @@
 #include <exception>
 #include <limits>
 #include <new>
-#include <malloc.h>
 #include "services/logging/Logging.h"
 #include "audio/ChannelLayout.h"
 #include "engine/LatencyMath.h"
-#include "dsp/MxcsrGuard.h"
+#include "vst/PluginCallGuard.h"
 #include "dsp/SampleConversion.h"
 #include "VSTPluginFilter.h"
 // After VSTPluginFilter.h: the VST3 SDK defines VST_VERSION, which would
 // otherwise replace the VST2 enum of the same name in aeffectx.h.
 #include "vst/VST3SpeakerMapping.h"
-#include "platform/windows/StackGuarantee.h"
 
 using std::max;
 
@@ -468,11 +466,8 @@ void VSTPluginFilter::prepareForProcessing(float sampleRate, unsigned maxFrameCo
 	// TestVst2Plugin's prepare/state and TestVst3Plugin's FaultActive/FaultState
 	// modes raise AVs here. Both testEngineFaultContainment cases require
 	// pass-through and a load-time diagnostic (audit #467 TD-28).
-	const unsigned __int64 fpControlState = captureFpControlState();
-	ensurePluginCallStackGuarantee();
-	volatile bool stackOverflow = false;
-	__try
-	{
+	// A caught overflow consumes the thread's guard page; re-arm it after SEH unwinds.
+	if (!pluginCallGuarded([&] {
 		bool restoreFailureReported = false;
 		for (size_t i = 0; i < effects.size(); i++)
 		{
@@ -486,7 +481,6 @@ void VSTPluginFilter::prepareForProcessing(float sampleRate, unsigned maxFrameCo
 				VSTPluginInstance::InputWidth::Double, processingWorkspace))
 			{
 				passThrough(L"The VST plugin %s could not prepare for processing; passing audio through.");
-				restoreFpControlState(fpControlState);
 				return;
 			}
 			const auto restored = effect->writeToEffect(chunkData, paramMap);
@@ -500,22 +494,14 @@ void VSTPluginFilter::prepareForProcessing(float sampleRate, unsigned maxFrameCo
 			if (!effect->startProcessing())
 			{
 				passThrough(L"The VST plugin %s could not start processing; passing audio through.");
-				restoreFpControlState(fpControlState);
 				return;
 			}
 		}
-		restoreFpControlState(fpControlState);
-	}
-	__except ((stackOverflow = GetExceptionCode() == EXCEPTION_STACK_OVERFLOW)
-		? EXCEPTION_EXECUTE_HANDLER : EXCEPTION_EXECUTE_HANDLER)
+	}))
 	{
-		restoreFpControlState(fpControlState);
 		LogF(L"The VST plugin %s crashed while preparing for processing.", libPath.c_str());
 		skipProcessing = true;
 	}
-	// A caught overflow consumes the thread's guard page; re-arm it after SEH unwinds.
-	if (stackOverflow)
-		_resetstkoflw();
 }
 
 #pragma AVRT_CODE_BEGIN
@@ -529,150 +515,141 @@ void VSTPluginFilter::process(double** output, double** input, unsigned frameCou
 		return;
 	}
 
-	const unsigned __int64 fpControlState = captureFpControlState();
-	ensurePluginCallStackGuarantee();
-	volatile bool stackOverflow = false;
-	__try
+	const bool inputFill = !resolvedInputChannels.empty();
+	const bool outputFill = !resolvedOutputChannels.empty();
+	unsigned channelOffset = 0;
+	unsigned emptyChannelIndex = 0;
+	for (size_t i = 0; i < effects.size(); i++)
 	{
-		const bool inputFill = !resolvedInputChannels.empty();
-		const bool outputFill = !resolvedOutputChannels.empty();
-		unsigned channelOffset = 0;
-		unsigned emptyChannelIndex = 0;
-		for (size_t i = 0; i < effects.size(); i++)
+		VSTPluginInstance* effect = effects[i].get();
+		const std::vector<int>& inputMapping = effect->getVST3InputChannelMapping();
+		const std::vector<int>& outputMapping = effect->getVST3OutputChannelMapping();
+
+		// Setup double pointer arrays in VST3 bus-slot order. Each mapping
+		// is EAPO slot -> accepted VST3 bus slot; VST2 and invalid VST3
+		// mappings use the existing identity order.
+		for (unsigned eapoSlot = 0; eapoSlot < effectInputCount; eapoSlot++)
 		{
-			VSTPluginInstance* effect = effects[i].get();
-			const std::vector<int>& inputMapping = effect->getVST3InputChannelMapping();
-			const std::vector<int>& outputMapping = effect->getVST3OutputChannelMapping();
-
-			// Setup double pointer arrays in VST3 bus-slot order. Each mapping
-			// is EAPO slot -> accepted VST3 bus slot; VST2 and invalid VST3
-			// mappings use the existing identity order.
-			for (unsigned eapoSlot = 0; eapoSlot < effectInputCount; eapoSlot++)
+			const int mappedSlot = inputMapping.size() == effectInputCount
+				? inputMapping[eapoSlot] : static_cast<int>(eapoSlot);
+			const unsigned busSlot = mappedSlot >= 0 && mappedSlot < static_cast<int>(effectInputCount)
+				? static_cast<unsigned>(mappedSlot) : eapoSlot;
+			if (inputFill)
 			{
-				const int mappedSlot = inputMapping.size() == effectInputCount
-					? inputMapping[eapoSlot] : static_cast<int>(eapoSlot);
-				const unsigned busSlot = mappedSlot >= 0 && mappedSlot < static_cast<int>(effectInputCount)
-					? static_cast<unsigned>(mappedSlot) : eapoSlot;
-				if (inputFill)
-				{
-					const int sourceChannel = resolvedInputChannels[eapoSlot];
-					inputArray[busSlot] = sourceChannel >= 0
-						? input[sourceChannel] : emptyChannels[emptyChannelIndex++].get();
-				}
-				else if (channelOffset + eapoSlot < selectedChannelCount)
-					inputArray[busSlot] = input[channelOffset + eapoSlot];
-				else
-					inputArray[busSlot] = emptyChannels[emptyChannelIndex++].get();
+				const int sourceChannel = resolvedInputChannels[eapoSlot];
+				inputArray[busSlot] = sourceChannel >= 0
+					? input[sourceChannel] : emptyChannels[emptyChannelIndex++].get();
 			}
+			else if (channelOffset + eapoSlot < selectedChannelCount)
+				inputArray[busSlot] = input[channelOffset + eapoSlot];
+			else
+				inputArray[busSlot] = emptyChannels[emptyChannelIndex++].get();
+		}
 
-			for (unsigned eapoSlot = 0; eapoSlot < effectOutputCount; eapoSlot++)
+		for (unsigned eapoSlot = 0; eapoSlot < effectOutputCount; eapoSlot++)
+		{
+			const int mappedSlot = outputMapping.size() == effectOutputCount
+				? outputMapping[eapoSlot] : static_cast<int>(eapoSlot);
+			const unsigned busSlot = mappedSlot >= 0 && mappedSlot < static_cast<int>(effectOutputCount)
+				? static_cast<unsigned>(mappedSlot) : eapoSlot;
+			if (outputFill)
 			{
-				const int mappedSlot = outputMapping.size() == effectOutputCount
-					? outputMapping[eapoSlot] : static_cast<int>(eapoSlot);
-				const unsigned busSlot = mappedSlot >= 0 && mappedSlot < static_cast<int>(effectOutputCount)
-					? static_cast<unsigned>(mappedSlot) : eapoSlot;
-				if (outputFill)
-				{
-					const int targetChannel = resolvedOutputChannels[eapoSlot];
-					outputArray[busSlot] = targetChannel >= 0
-						? output[targetChannel] : emptyChannels[emptyChannelIndex++].get();
-				}
-				else if (channelOffset + eapoSlot < selectedChannelCount)
-					outputArray[busSlot] = output[channelOffset + eapoSlot];
-				else
-					outputArray[busSlot] = emptyChannels[emptyChannelIndex++].get();
+				const int targetChannel = resolvedOutputChannels[eapoSlot];
+				outputArray[busSlot] = targetChannel >= 0
+					? output[targetChannel] : emptyChannels[emptyChannelIndex++].get();
 			}
+			else if (channelOffset + eapoSlot < selectedChannelCount)
+				outputArray[busSlot] = output[channelOffset + eapoSlot];
+			else
+				outputArray[busSlot] = emptyChannels[emptyChannelIndex++].get();
+		}
 
+		// A caught overflow consumes the thread's guard page; re-arm it after SEH unwinds.
+		if (!pluginCallGuarded([&] {
 			effect->processBlock(inputArray.data(), outputArray.data(), frameCount);
-			restoreFpControlState(fpControlState);
+		}))
+		{
+			// TestVst2Plugin's process and TestVst3Plugin's FaultProcess modes raise
+			// AVs here; both testEngineFaultContainment cases verify this block,
+			// later blocks, and the one deferred report (audit #467 TD-28).
+			// Only arm the report here; cleanup() writes it. Two reasons not to log on
+			// this thread: Logging opens, writes and closes the log file per line
+			// (a file open that a filter driver can stall for milliseconds, on the
+			// audio thread, while the stream is already glitching), and the CRT state
+			// this handler would re-enter is exactly what the plugin just faulted
+			// inside. The fault repeats per block, so a one-shot flag loses nothing.
+			reportCrash = false;
 
-			// Non-finite output guard, adapted from Custom Audio Manager by weirdsoup (MIT): see Third-party notices.
-			bool nonFiniteOutput = false;
-			for (unsigned eapoSlot = 0; eapoSlot < effectOutputCount; eapoSlot++)
-			{
-				const bool realOutput = outputFill
-					? resolvedOutputChannels[eapoSlot] >= 0 : channelOffset + eapoSlot < selectedChannelCount;
-				if (!realOutput)
-					continue;
-				const int mappedSlot = outputMapping.size() == effectOutputCount
-					? outputMapping[eapoSlot] : static_cast<int>(eapoSlot);
-				const unsigned busSlot = mappedSlot >= 0 && mappedSlot < static_cast<int>(effectOutputCount)
-					? static_cast<unsigned>(mappedSlot) : eapoSlot;
-				const double* samples = outputArray[busSlot];
-				for (unsigned frame = 0; frame < frameCount; frame++)
-					nonFiniteOutput |= !std::isfinite(samples[frame]);
-			}
-			if (nonFiniteOutput)
-			{
-				reportNonFinite = false;
-				skipProcessing = true;
-				for (unsigned channel = 0; channel < channelCount; channel++)
-					std::copy_n(input[channel], frameCount, output[channel]);
-				return;
-			}
+			// Audit #250 F032: stop re-entering the plugin that just faulted -
+			// every later block takes the pass-through fast path above instead
+			// of stepping back into dead code.
+			skipProcessing = true;
 
-			if (!inputFill && !outputFill && effectOutputCount < effectInputCount)
-			{
-				for (unsigned j = effectOutputCount; j < effectInputCount; j++)
-				{
-					if (channelOffset + j < channelCount)
-						std::fill_n(output[channelOffset + j], frameCount, 0.0);
-				}
-			}
-
-			channelOffset += effectChannelCount;
+			for (unsigned i = 0; i < channelCount; i++)
+				std::copy_n(input[i], frameCount, output[i]);
+			return;
 		}
 
-		if (inputFill || outputFill)
+		// Non-finite output guard, adapted from Custom Audio Manager by weirdsoup (MIT): see Third-party notices.
+		bool nonFiniteOutput = false;
+		for (unsigned eapoSlot = 0; eapoSlot < effectOutputCount; eapoSlot++)
 		{
-			// A fill decides which channels the plugin writes, so every other
-			// channel keeps its own signal. Reading a channel into a bus slot
-			// does not consume it.
-			for (unsigned channel : passthroughChannels)
+			const bool realOutput = outputFill
+				? resolvedOutputChannels[eapoSlot] >= 0 : channelOffset + eapoSlot < selectedChannelCount;
+			if (!realOutput)
+				continue;
+			const int mappedSlot = outputMapping.size() == effectOutputCount
+				? outputMapping[eapoSlot] : static_cast<int>(eapoSlot);
+			const unsigned busSlot = mappedSlot >= 0 && mappedSlot < static_cast<int>(effectOutputCount)
+				? static_cast<unsigned>(mappedSlot) : eapoSlot;
+			const double* samples = outputArray[busSlot];
+			for (unsigned frame = 0; frame < frameCount; frame++)
+				nonFiniteOutput |= !std::isfinite(samples[frame]);
+		}
+		if (nonFiniteOutput)
+		{
+			reportNonFinite = false;
+			skipProcessing = true;
+			for (unsigned channel = 0; channel < channelCount; channel++)
 				std::copy_n(input[channel], frameCount, output[channel]);
-		}
-		else
-		{
-			// An explicit downmix or otherwise narrower contract owns one main bus,
-			// never repeated instances. Device channels outside that bus stay intact.
-			for (unsigned channel = channelOffset; channel < channelCount; channel++)
-				std::copy_n(input[channel], frameCount, output[channel]);
+			return;
 		}
 
-		// Apply delay compensation if needed
-		if (!latencyDelay.empty())
+		if (!inputFill && !outputFill && effectOutputCount < effectInputCount)
 		{
-			for (size_t i = 0; i < delayedChannels.size(); i++)
-				delayedOutputs[i] = output[delayedChannels[i]];
-			latencyDelay.process(delayedOutputs.data(), delayedOutputs.data(), frameCount);
+			for (unsigned j = effectOutputCount; j < effectInputCount; j++)
+			{
+				if (channelOffset + j < channelCount)
+					std::fill_n(output[channelOffset + j], frameCount, 0.0);
+			}
 		}
+
+		channelOffset += effectChannelCount;
 	}
-	__except ((stackOverflow = GetExceptionCode() == EXCEPTION_STACK_OVERFLOW)
-		? EXCEPTION_EXECUTE_HANDLER : EXCEPTION_EXECUTE_HANDLER)
+
+	if (inputFill || outputFill)
 	{
-		restoreFpControlState(fpControlState);
-		// TestVst2Plugin's process and TestVst3Plugin's FaultProcess modes raise
-		// AVs here; both testEngineFaultContainment cases verify this block,
-		// later blocks, and the one deferred report (audit #467 TD-28).
-		// Only arm the report here; cleanup() writes it. Two reasons not to log on
-		// this thread: Logging opens, writes and closes the log file per line
-		// (a file open that a filter driver can stall for milliseconds, on the
-		// audio thread, while the stream is already glitching), and the CRT state
-		// this handler would re-enter is exactly what the plugin just faulted
-		// inside. The fault repeats per block, so a one-shot flag loses nothing.
-		reportCrash = false;
-
-		// Audit #250 F032: stop re-entering the plugin that just faulted -
-		// every later block takes the pass-through fast path above instead
-		// of stepping back into dead code.
-		skipProcessing = true;
-
-		for (unsigned i = 0; i < channelCount; i++)
-			std::copy_n(input[i], frameCount, output[i]);
+		// A fill decides which channels the plugin writes, so every other
+		// channel keeps its own signal. Reading a channel into a bus slot
+		// does not consume it.
+		for (unsigned channel : passthroughChannels)
+			std::copy_n(input[channel], frameCount, output[channel]);
 	}
-	// A caught overflow consumes the thread's guard page; re-arm it after SEH unwinds.
-	if (stackOverflow)
-		_resetstkoflw();
+	else
+	{
+		// An explicit downmix or otherwise narrower contract owns one main bus,
+		// never repeated instances. Device channels outside that bus stay intact.
+		for (unsigned channel = channelOffset; channel < channelCount; channel++)
+			std::copy_n(input[channel], frameCount, output[channel]);
+	}
+
+	// Apply delay compensation if needed
+	if (!latencyDelay.empty())
+	{
+		for (size_t i = 0; i < delayedChannels.size(); i++)
+			delayedOutputs[i] = output[delayedChannels[i]];
+		latencyDelay.process(delayedOutputs.data(), delayedOutputs.data(), frameCount);
+	}
 }
 #pragma AVRT_CODE_END
 

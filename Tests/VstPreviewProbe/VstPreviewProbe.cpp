@@ -88,6 +88,7 @@
 #include "Tests/ProbeSupport/ToneMeter.h"
 #include "Tests/ProbeSupport/WasapiEndpoint.h"
 #include "vst/VSTPluginInstance.h"
+#include "vst/PluginCallGuard.h"
 #include "Tests/PluginUiThreadRunner.h"
 #include "vst/VSTPluginLibrary.h"
 
@@ -140,15 +141,9 @@ private:
 
 bool processFloatGuarded(VSTPluginInstance* instance, float** input, float** output, int frames) noexcept
 {
-	__try
-	{
+	return static_cast<bool>(pluginCallGuarded([&] {
 		instance->processBlock(input, output, static_cast<unsigned>(frames));
-		return true;
-	}
-	__except (EXCEPTION_EXECUTE_HANDLER)
-	{
-		return false;
-	}
+	}));
 }
 
 struct PluginProbeLayout

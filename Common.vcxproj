@@ -290,6 +290,7 @@
     <ClInclude Include="platform\windows\Win32Error.h" />
     <ClInclude Include="parser\NumericText.h" />
     <ClInclude Include="vst\PluginUiThread.h" />
+    <ClInclude Include="vst\PluginCallGuard.h" />
     <ClInclude Include="vst\VSTPluginInstance.h" />
     <ClInclude Include="vst\VST3BusLayout.h" />
     <ClInclude Include="vst\VST3Lifecycle.h" />

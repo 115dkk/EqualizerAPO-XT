@@ -33,6 +33,7 @@
 #include "filters/VSTPluginCommand.h"
 #include "vst/VST3SpeakerMapping.h"
 #include "Editor/helpers/GUIHelper.h"
+#include "Editor/helpers/VstPanelCall.h"
 #include "Editor/FilterTable.h"
 #include "Editor/SkinManager.h"
 #include "Editor/skins/ISkin.h"
@@ -602,8 +603,11 @@ void VSTCardEditor::updateBusControls()
 		request.channelCount = !deviceChannelNames.empty()
 			? static_cast<int>(deviceChannelNames.size())
 			: std::max({2, effect->numInputs(), effect->numOutputs()});
-		const auto result = effect->negotiate(request);
-		facts.accepted = result.accepted;
+		VSTPluginInstance::NegotiationResult result;
+		facts.accepted = vstPanelCallGuarded([&] {
+			result = effect->negotiate(request);
+			return result.accepted;
+		});
 		if (facts.accepted && facts.anyAuto())
 		{
 			facts.negotiatedInput = result.inputLayout;

@@ -21,7 +21,6 @@
 
 #include <cstdint>
 #include <functional>
-#include <malloc.h>
 #include <memory>
 #include <optional>
 #include <string>
@@ -30,10 +29,9 @@
 #include <vector>
 
 #include "platform/windows/Win32Resource.h"
-#include "dsp/MxcsrGuard.h"
+#include "PluginCallGuard.h"
 #include "VST3BusLayout.h"
 #include "runtime/memory/AlignedMemory.h"
-#include "platform/windows/StackGuarantee.h"
 
 class VSTPluginLibrary;
 class VSTPluginInstance;
@@ -178,23 +176,9 @@ public:
 	virtual void stopProcessing() = 0;
 	void stopProcessingSafely() noexcept
 	{
-		const unsigned __int64 fpControlState = captureFpControlState();
-		ensurePluginCallStackGuarantee();
-		volatile bool stackOverflow = false;
-		__try
-		{
-			stopProcessing();
-			restoreFpControlState(fpControlState);
-		}
-		__except ((stackOverflow = GetExceptionCode() == EXCEPTION_STACK_OVERFLOW)
-			? EXCEPTION_EXECUTE_HANDLER : EXCEPTION_EXECUTE_HANDLER)
-		{
-			restoreFpControlState(fpControlState);
-			// Cleanup is best effort across a third-party native-code boundary.
-		}
+		// Cleanup is best effort across a third-party native-code boundary.
 		// A caught overflow consumes the thread's guard page; re-arm it after SEH unwinds.
-		if (stackOverflow)
-			_resetstkoflw();
+		pluginCallGuarded([&] { stopProcessing(); });
 	}
 
 	bool startEditing(HWND hWnd, short* width, short* height, double scaleFactor = 1.0);
