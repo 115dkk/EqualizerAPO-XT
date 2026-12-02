@@ -197,10 +197,12 @@ wstring VSTPluginLibrary::getDefaultPluginPath()
 
 	if (defaultPluginPath == L"")
 	{
+		std::optional<wstring> installPath;
 		try
 		{
-			wstring installPath = systemRegistry().readValue(APP_REGPATH, installPathValueName);
-			defaultPluginPath = installPath + L"\\VSTPlugins";
+			installPath = installedDirectory(systemRegistry());
+			if (!installPath)
+				LogFStatic(L"No InstallPath value - falling back to the executable directory for VST plugins");
 		}
 		catch (const RegistryError& e)
 		{
@@ -211,6 +213,11 @@ wstring VSTPluginLibrary::getDefaultPluginPath()
 			// VSTPlugins folder beside the executable; installed systems have
 			// the registry value and never take this path.
 			LogFStatic(L"%s - falling back to the executable directory for VST plugins", e.getMessage().c_str());
+		}
+		if (installPath)
+			defaultPluginPath = *installPath + L"\\VSTPlugins";
+		else
+		{
 			const wstring exeDirectory = pathutil::exeDirectory();
 			defaultPluginPath = (exeDirectory.empty() ? wstring(L".") : exeDirectory) + L"\\VSTPlugins";
 		}

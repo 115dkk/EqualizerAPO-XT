@@ -623,8 +623,8 @@ ApoRegistration::Verification ApoRegistration::verify(IRegistry& registry, bool 
 		&& registry.keyExists(clsidKeyPath L"\\" + post);
 	if (fix && (!result.registration || refreshRegistration))
 	{
-		const auto directory = registry.valueExists(APP_REGPATH, installPathValueName)
-			? registry.readValue(APP_REGPATH, installPathValueName) : pathutil::exeDirectory();
+		const std::optional<std::wstring> installed = installedDirectory(registry);
+		const std::wstring directory = installed ? *installed : pathutil::exeDirectory();
 		if (directory.empty())
 		{
 			logLine(L"ERR", L"Could not resolve the APO installation directory");
