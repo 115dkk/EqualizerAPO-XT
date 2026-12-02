@@ -14,7 +14,18 @@ The original fork goals are complete: the convolution tail bug is fixed, the eng
 
 Current work areas:
 
-1. Acting on findings from the biweekly automated code audit. The 2026-10-15
+1. Acting on findings from the biweekly automated code audit. The 2026-12-02
+   audit ([#566](https://github.com/115dkk/EqualizerAPO-XT/issues/566)) was
+   handled in four pull requests
+   ([#568](https://github.com/115dkk/EqualizerAPO-XT/pull/568),
+   [#569](https://github.com/115dkk/EqualizerAPO-XT/pull/569),
+   [#570](https://github.com/115dkk/EqualizerAPO-XT/pull/570),
+   [#571](https://github.com/115dkk/EqualizerAPO-XT/pull/571)): a device that
+   carries 24-bit samples in a 32-bit word plays at its proper level through an
+   endpoint's ASIO entry, a configuration that fails to load no longer
+   half-applies or goes empty, one module owns the order a VST panel is opened
+   in, and the Editor's offscreen checks share one harness that includes a
+   check that must fail. The 2026-10-15
    audit ([#422](https://github.com/115dkk/EqualizerAPO-XT/issues/422)) was
    handled in one pull request
    ([#423](https://github.com/115dkk/EqualizerAPO-XT/pull/423)): compiler
