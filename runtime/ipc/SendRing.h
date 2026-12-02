@@ -44,7 +44,14 @@ namespace eapo::ipc::send
 	// Fixed shared-memory layout. Sender settings occupy the first cache line
 	// and the target-name area. The realtime sender cursor and receiver-only
 	// diagnostics each have their own cache line.
+	// Channel names are 16-bit code units. On Windows that is wchar_t, as it
+	// always was; elsewhere wchar_t is 32 bits wide, so the same layout is
+	// spelled char16_t.
+#ifdef _WIN32
+	using RingNameChar = wchar_t;
+#else
 	using RingNameChar = char16_t;
+#endif
 	struct alignas(64) Header
 	{
 		volatile platform::AtomicWord32 magic;

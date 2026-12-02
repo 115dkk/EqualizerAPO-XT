@@ -85,8 +85,13 @@
 
 #include "services/registry/IRegistry.h"
 // For RegistryError: the port throws it, and callers up to and including
-// DeviceAPOInfo::load catch it by that type.
+// DeviceAPOInfo::load catch it by that type. Windows suites also reach
+// WindowsRegistry through this header.
+#ifdef _WIN32
+#include "services/registry/WindowsRegistry.h"
+#else
 #include "services/registry/RegistryError.h"
+#endif
 
 namespace test
 {
