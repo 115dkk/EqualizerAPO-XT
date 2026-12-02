@@ -23,8 +23,8 @@ ca3c225708611efe865931a58eb8b17307f4250779d03152c0020b4b61471179  qttools-MacOS-
 0e438bac673c5e3d324f93f095dd1f380384c8eba66efb96011821bc811d5856  qttranslations-MacOS-MacOS_15-Clang-Android-Android_ANY-ARM64.7z
 '
 
-# The host Qt: qmake, moc, uic, rcc, lrelease and androiddeployqt run on the
-# build machine. x86_64 is what CI builds on.
+# The host Qt: qmake, moc, uic, rcc and androiddeployqt run on the build
+# machine. x86_64 is what CI builds on.
 QT_HOST_X86_64_PACKAGE='linux_x64/desktop/qt6_6120/qt6_6120/qt.qt6.6120.linux_gcc_64'
 QT_HOST_X86_64_ARCHIVES='
 943023b929d0c08eafe7341700b5ed7601284410b7afd6093f950be291d1d7cd  qtbase-Linux-RHEL_9_6-GCC-Linux-RHEL_9_6-X86_64.7z

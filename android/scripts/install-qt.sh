@@ -2,7 +2,10 @@
 # Installs the Qt that android/qt.lock pins, for building the Android Editor:
 #   deps/qt/android/arm64-v8a   Qt for Android
 #   deps/qt/host/<machine>      the host Qt whose tools (qmake, moc, uic, rcc,
-#                               lrelease, androiddeployqt) run on this machine
+#                               androiddeployqt) run on this machine
+# lrelease and lupdate are unpacked too, but the x86_64 builds of both and the
+# aarch64 lupdate load Qt's QML library, which is not among the pinned
+# archives; the .qm files are committed, so the Android build does not need them.
 # Every archive is checked against its SHA-256 before it is unpacked. Rerunning
 # does nothing while the installation matches the pins and this script.
 #
@@ -100,9 +103,18 @@ fi
 query() { "$host/bin/qmake6" -qtconf "$android/bin/target_qt.conf" -query "$1"; }
 [[ "$(query QT_VERSION)" == "$QT_VERSION" ]] || { echo "qmake does not report Qt $QT_VERSION" >&2; exit 1; }
 [[ "$(query QMAKE_XSPEC)" == android-clang ]] || { echo "qmake does not target android-clang" >&2; exit 1; }
-[[ -x "$host/bin/lrelease" && -x "$host/bin/androiddeployqt" ]] || {
-    echo "the host Qt lacks lrelease or androiddeployqt" >&2; exit 1;
-}
+# Run the host tools the build calls, so a missing shared library shows here
+# and not in the middle of a build. androiddeployqt has no option that only
+# reports and succeeds; a program the loader cannot start exits with 126 or 127.
+for tool in moc rcc uic; do
+    "$host/libexec/$tool" --version > /dev/null || { echo "the host Qt's $tool does not run" >&2; exit 1; }
+done
+status=0
+"$host/bin/androiddeployqt" --help > /dev/null 2>&1 || status=$?
+if [[ $status -eq 126 || $status -eq 127 ]]; then
+    echo "the host Qt's androiddeployqt does not run" >&2
+    exit 1
+fi
 
 printf '%s\n' "$stamp_value" > "$stamp"
 echo "Qt $QT_VERSION installed: host tools in $host, Qt for Android in $android."

@@ -225,8 +225,9 @@ jobs:
         with:
           name: android-engine-${{ env.ANDROID_ABI }}
 
-      # lrelease first, as the Windows build does: the .qm files the resource
-      # file lists are made from the .ts files of this commit.
+      # The .qm files the resource file lists are the ones committed with the
+      # .ts files; this job does not run lrelease (the x86_64 host lrelease
+      # needs Qt's QML library, which android/qt.lock does not install).
       - name: Build the Editor APK
         shell: bash
         run: |
@@ -235,7 +236,6 @@ jobs:
           qt_host="$GITHUB_WORKSPACE/deps/qt/host/x86_64"
           qt_android="$GITHUB_WORKSPACE/deps/qt/android/$ANDROID_ABI"
           test -f build-android-engine/libeapoxt_engine.so
-          "$qt_host/bin/lrelease" Editor/Editor.pro
           mkdir build-editor-android
           cd build-editor-android
           "$qt_host/bin/qmake6" -o Makefile ../Editor/Editor.pro -qtconf "$qt_android/bin/target_qt.conf"
