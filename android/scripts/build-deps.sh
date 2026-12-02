@@ -34,6 +34,20 @@ done
 
 mkdir -p "$cache" "$work" "$prefix"
 
+# A finished prefix records what it was built from: the pins, this script, the
+# NDK revision, the API level and the ABI. CI restores the prefix from a cache,
+# and with a matching stamp there is nothing to build. EAPO_DEPS_FORCE=1
+# rebuilds anyway.
+ndk_revision=$(sed -n 's/^Pkg\.Revision *= *//p' "$ndk/source.properties" 2>/dev/null || true)
+stamp="$prefix/.eapo-deps-stamp"
+stamp_value=$({ cat "$root/android/deps.lock" "${BASH_SOURCE[0]}"
+    echo "ndk=${ndk_revision:-$(basename "$ndk")} api=$api abi=$abi"; } | sha256sum | cut -d' ' -f1)
+if [[ "${EAPO_DEPS_FORCE:-0}" != 1 && -f "$stamp" && "$(cat "$stamp")" == "$stamp_value" ]]; then
+    echo "Android dependencies in $prefix are up to date."
+    exit 0
+fi
+rm -f "$stamp"
+
 fetch() {
     local name=$1 url=$2 expected=$3
     local archive="$cache/$name"
@@ -126,6 +140,7 @@ cp -a "$work/highway-src/hwy" "$prefix/include/hwy"
 mkdir -p "$prefix/share/licenses/highway"
 cp "$work/highway-src/LICENSE" "$prefix/share/licenses/highway/LICENSE"
 
+echo "$stamp_value" > "$stamp"
 echo "Android dependencies installed in $prefix"
 echo "FFTW uses double precision (libfftw3) with aarch64 NEON enabled."
 echo "libsndfile external codecs are disabled (no FLAC/Ogg/Opus IR support)."

@@ -1,0 +1,140 @@
+name: Android
+
+# Builds the Android (arm64-v8a) engine, its test executables and the session
+# library with the pinned NDK, on every pull request, because a change to the
+# shared engine sources can break this build without touching android/.
+#
+# This is a compile and link gate. The runner is x86_64 and cannot execute
+# arm64 bionic programs, so the suites these jobs build are run on a device
+# (docs/adr/0002-android-port.md says how). The job uploads what it built so
+# a device run can use exactly these binaries.
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  # r27c. The runner image carries a newer r27 as its default; the port is
+  # built and measured with this revision, so the job installs it and the
+  # install step fails if the SDK manager delivers anything else.
+  ANDROID_NDK_VERSION: '27.2.12479018'
+  ANDROID_PLATFORM_LEVEL: '30'
+  ANDROID_ABI: 'arm64-v8a'
+
+jobs:
+  engine:
+    name: engine and session (arm64-v8a)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Check out
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - name: Install the pinned NDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          "$sdkmanager" --install "ndk;${ANDROID_NDK_VERSION}" > /dev/null
+          ndk="$ANDROID_HOME/ndk/${ANDROID_NDK_VERSION}"
+          test -f "$ndk/build/cmake/android.toolchain.cmake"
+          grep -Fx "Pkg.Revision = ${ANDROID_NDK_VERSION}" "$ndk/source.properties"
+          # The image presets these to its own default NDK.
+          {
+            echo "ANDROID_NDK_ROOT=$ndk"
+            echo "ANDROID_NDK_HOME=$ndk"
+            echo "ANDROID_NDK=$ndk"
+          } >> "$GITHUB_ENV"
+
+      # The prefix carries a stamp of the pins, the script, the NDK revision,
+      # the API level and the ABI; build-deps.sh rebuilds unless it matches.
+      - name: Restore the dependency prefix
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: deps/android/${{ env.ANDROID_ABI }}
+          key: android-deps-${{ env.ANDROID_ABI }}-ndk${{ env.ANDROID_NDK_VERSION }}-api${{ env.ANDROID_PLATFORM_LEVEL }}-${{ hashFiles('android/deps.lock', 'android/scripts/build-deps.sh') }}
+
+      - name: Build the dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          android/scripts/build-deps.sh "$ANDROID_ABI"
+
+      - name: Build the engine and its suites
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmake -S android/engine -B build-android-engine -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_ROOT/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI="$ANDROID_ABI" \
+            -DANDROID_PLATFORM="android-$ANDROID_PLATFORM_LEVEL" \
+            -DANDROID_STL=c++_shared \
+            -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-android-engine
+
+      - name: Build the session library
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmake -S android/session -B build-android-session -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_ROOT/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI="$ANDROID_ABI" \
+            -DANDROID_PLATFORM="android-$ANDROID_PLATFORM_LEVEL" \
+            -DANDROID_STL=c++_shared \
+            -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-android-session
+
+      # What a device run would otherwise find out late: a library that is not
+      # an arm64 shared object, a segment not aligned for 16 KiB pages, or
+      # text relocations, which Android refuses to load.
+      - name: Check the built binaries
+        shell: bash
+        run: |
+          set -euo pipefail
+          readelf="$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          status=0
+          for file in \
+              build-android-engine/libeapoxt_engine.so \
+              build-android-engine/HybridConvTests \
+              build-android-engine/EngineOrchestrationTests \
+              build-android-engine/AudioRegressionTests \
+              build-android-session/libeapoxt_session.so \
+              build-android-session/session_core_tests; do
+            if [[ ! -f "$file" ]]; then
+              echo "::error::$file was not built"; status=1; continue
+            fi
+            if ! "$readelf" -hW "$file" | grep -Eq 'Machine: +AArch64'; then
+              echo "::error::$file is not an AArch64 object"; status=1
+            fi
+            if ! "$readelf" -lW "$file" | awk '$1 == "LOAD" { seen = 1; if ($NF != "0x4000") bad = 1 } END { exit (seen && !bad) ? 0 : 1 }'; then
+              echo "::error::$file has a LOAD segment that is not aligned to 16 KiB"; status=1
+            fi
+            if "$readelf" -dW "$file" | grep -q 'TEXTREL'; then
+              echo "::error::$file has text relocations"; status=1
+            fi
+          done
+          exit "$status"
+
+      - name: Upload the binaries
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-engine-${{ env.ANDROID_ABI }}
+          retention-days: 14
+          if-no-files-found: error
+          path: |
+            build-android-engine/libeapoxt_engine.so
+            build-android-engine/HybridConvTests
+            build-android-engine/EngineOrchestrationTests
+            build-android-engine/AudioRegressionTests
+            build-android-session/libeapoxt_session.so
+            build-android-session/session_core_tests
