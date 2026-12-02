@@ -159,5 +159,28 @@ APK는 CI가 만들어 아티팩트로 올린다. 엔진 시험은 안드로이�
   한 번 받으면 재부팅 뒤에도 돌지만 이 방식은 그렇지 않다.
 - **권한의 근거:** 셸의 `MODIFY_AUDIO_ROUTING`에는 CTS 시험용이라는 주석이 달려 있다. 구글이
   빼면 이 방식은 막힌다.
-- **실제 기기 근거:** 아직 없다. 에뮬레이터 측정(McMelonTV/AndroidEffects)과 같은 설계를 쓴
-  Quve의 README(Galaxy S21 포함)가 전부다. 그래서 상태를 제안으로 두고 스파이크로 확인한다.
+- **Shizuku 자체의 상태:** 공식 Shizuku 13.6.0은 Android 17에서 설치된 앱 목록을 읽지 못한다
+  (`IPackageManager.getInstalledPackages`의 반환 형식이 바뀌었다, RikkaApps/Shizuku#1988). 인증된 앱
+  목록이 비고, SM-S948N에서는 새 앱의 권한 창이 뜨지 않는 일도 있었다. 고쳐진 포크가 여럿 있다.
+  앱은 Shizuku가 연결됐는데 권한을 받지 못하는 경우를 따로 안내해야 한다.
+
+## 기기에서 확인한 것 (2026-12-02, SM-S948N, Android 17, One UI 9)
+
+adb 셸(UID 2000)에서 `app_process`로 도우미를 직접 띄워 확인했다(`android/capture-spike`의
+`HelperMain`). 소리는 Termux UID에서 AAudio로 낸 -12 dBFS 사인파다(`tools/tone.cpp`). 재생은 하지
+않고 받기만 했고, 미디어 음량은 0이었다.
+
+- `registerAudioPolicy`가 0(성공)을 돌려주었다. `dumpsys media.audio_policy`에는 `MIX_TYPE_PLAYERS`,
+  `MIX_ROUTE_FLAG_LOOP_BACK`, `AUDIO_DEVICE_OUT_REMOTE_SUBMIX`, `RULE_EXCLUDE_UID 2000`과 usage
+  세 가지가 그대로 나온다. 녹음은 48 kHz 스테레오 16비트로 열렸다(버퍼 3024프레임).
+- 캡처를 허용한 소리(`ALLOW_CAPTURE_BY_ALL`)는 최댓값 -12.0 dBFS, RMS -15.0 dBFS로 들어왔다.
+  보낸 값과 같다. 미디어 음량이 0이어도 그대로였다.
+- **캡처를 거부한 소리(`ALLOW_CAPTURE_BY_NONE`)도 같은 값으로 들어왔다.** usage MEDIA, GAME,
+  UNKNOWN 모두 그랬다. Spotify와 Chrome이 쓰는 것이 이 설정이다.
+- 받는 동안 `dumpsys media_projection`은 `null`이었다. 프로젝션이 없으므로 알림 가림이 걸릴 조건이
+  없다.
+- 셸에 기록된 앱 작업은 `RECORD_AUDIO_OUTPUT`이었고 `RECORD_AUDIO`는 아니었다.
+- 끝낼 때 정책은 정상으로 풀렸다.
+
+아직 확인하지 못한 것은 실제 앱(Spotify, Chrome)의 소리, 처리한 소리를 다시 내보냈을 때의 지연과
+음질, 화면에서 알림이 실제로 보이는지, 정책을 풀 때 재생이 멈추는지, 블루투스 출력이다.
