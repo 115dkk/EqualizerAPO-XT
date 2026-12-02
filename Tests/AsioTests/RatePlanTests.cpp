@@ -17,11 +17,11 @@ TEST_CASE(RatePlanTests, testDeviceFramesFollowReportedBufferLimits)
 	using eapo::asio::rateplan::BufferLimits;
 	struct Case
 	{
-		long frames;
-		double applicationRate;
-		double deviceRate;
+		long frames = 0;
+		double applicationRate = 0.0;
+		double deviceRate = 0.0;
 		BufferLimits limits;
-		long expected;
+		long expected = 0;
 	};
 	const Case cases[] = {
 		{256, 44100, 48000, {32, 2048, 256, -1, true}, 256},
