@@ -14,6 +14,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.91.0 — 2026-12-02
+
 - **The Editor, the Device Selector and the installers have their own icons.**
   The Editor showed a placeholder logo, the Device Selector Qt's stock settings
   icon, and the auto-detect installer a rotated stock graphics icon. The Editor,

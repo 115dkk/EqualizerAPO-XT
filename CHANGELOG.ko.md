@@ -8,6 +8,8 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
 
 ## Unreleased
 
+## v2.91.0 — 2026-12-02
+
 - **Editor, Device Selector, 설치 프로그램에 XT의 아이콘이 생겼습니다.**
   Editor는 임시 로고를, Device Selector는 Qt 기본 설정 아이콘을, 자동 감지
   설치 프로그램은 기본 그래픽 아이콘을 돌린 것을 쓰고 있었습니다. 이제 Editor와
