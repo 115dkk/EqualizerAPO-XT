@@ -15,7 +15,7 @@
 #                                            Qt provisioning; expands Variants +
 #                                            DependencyReleases into download specs)
 #   - setup-build.ps1                       (dependency download + pinned tags/hashes,
-#                                            via Provisioning.psm1)
+#                                            via Initialize-Workspace.ps1)
 #   - .github/workflows/build.yml           (the steps named
 #                                            "Prepare the workspace (dependencies, Qt, environment)",
 #                                            via Initialize-Workspace.ps1)
