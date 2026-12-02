@@ -4,6 +4,7 @@
 	SPDX-License-Identifier: GPL-2.0-or-later
 */
 
+#include "Editor/phone/PhoneReflow.h"
 #include "AllPassCardEditor.h"
 
 #include <cmath>
@@ -186,7 +187,11 @@ AllPassCardEditor::AllPassCardEditor(const BiQuadCommand& command, const QString
 	// analysis panel for that reading. The panel has its own metric switch,
 	// so the card's copy was removed (maintainer's verdict, 2026-11-26).
 	parameterRow->addStretch(1);
-	mainLayout->addLayout(parameterRow);
+	// A phone wraps the blocks onto as many lines as its width needs.
+	if (QWidget* wrapped = PhoneReflow::wrap(parameterRow, this, 24, 12))
+		mainLayout->addWidget(wrapped);
+	else
+		mainLayout->addLayout(parameterRow);
 
 	setFrequency(command.freq, false);
 	// A line that arrived as 1st order carries no width, so the card starts

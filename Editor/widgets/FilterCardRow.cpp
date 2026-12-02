@@ -7,6 +7,7 @@
 #include "FilterCardRow.h"
 
 #include <QAbstractButton>
+#include <QComboBox>
 #include <QApplication>
 #include <QEvent>
 #include <QIcon>
@@ -16,6 +17,7 @@
 #include <QPainter>
 #include <QPixmap>
 #include <QPixmapCache>
+#include <QPointer>
 #include <QPropertyAnimation>
 #include <QScrollArea>
 #include <QScrollBar>
@@ -37,6 +39,9 @@
 #include "Editor/widgets/ElidedLabel.h"
 #include "Editor/widgets/routing/IRoutingRenderer.h"
 #include "Editor/widgets/routing/CopyRoutingAdapter.h"
+#include "Editor/phone/BottomSheet.h"
+#include "Editor/phone/PhoneLayout.h"
+#include "Editor/phone/PhoneStyle.h"
 #include "filters/MultiConvolutionCommand.h"
 
 // The power toggle's glyph: the active skin's, or the shared one.
@@ -61,6 +66,7 @@ FilterCardRow::FilterCardRow(FilterTable* table, int number, FilterTable::Item* 
 	// blank line stays the thin spacer it is in a card list.
 	inlineRow = table != nullptr && table->effectiveRenderMode() == FilterTable::ModernRows
 		&& descriptor.kind != FilterCardKind::Spacer;
+	phoneHeader = PhoneLayout::active() && !inlineRow;
 	// Whether the row mounts an editor (its own GUI or the skin's Copy
 	// routing view) or is a body-less line whose content is its title and
 	// summary. The same test mountBody makes.
@@ -94,6 +100,12 @@ FilterCardRow::FilterCardRow(FilterTable* table, int number, FilterTable::Item* 
 	// the active skin to tag or extend this row.
 	SkinManager::instance()->prepareCommandRow(currentRowInfo(), cardFrame, headerWidget, bodyStack);
 	applyDescriptor();
+	// A phone opens a card's choices in a sheet, not in Qt's pop-up list.
+	if (phoneHeader)
+	{
+		for (QComboBox* combo : bodyStack->findChildren<QComboBox*>())
+			BottomSheet::routeComboBox(combo);
+	}
 
 	// Mouse events from the header's blank/label surface naturally bubble to
 	// FilterTable, which also owns drag selection. Interactive controls accept
@@ -135,7 +147,9 @@ QVBoxLayout* FilterCardRow::buildCardFrame()
 	headerWidget = new QWidget(cardFrame);
 	headerWidget->setObjectName(QStringLiteral("FilterCardHeader"));
 	headerWidget->setAttribute(Qt::WA_StyledBackground, true);
-	headerWidget->setMinimumHeight(SkinManager::instance()->tokens().rowHeight);
+	headerWidget->setMinimumHeight(phoneHeader
+		? qMax(PhoneLayout::CardHeaderHeight, SkinManager::instance()->tokens().rowHeight)
+		: SkinManager::instance()->tokens().rowHeight);
 	if (inlineRow)
 	{
 		// A row: the header becomes the left column and the editor or content
@@ -195,6 +209,8 @@ QHBoxLayout* FilterCardRow::buildHeaderControls(int number)
 	// 24 px still holds a three-digit line number in the row's mono face.
 	numberLabel->setMinimumWidth(inlineRow ? 24 : 28);
 	headerLayout->addWidget(numberLabel);
+	if (phoneHeader)
+		numberLabel->setVisible(false);
 
 	// The controls form a fixed column right after the number, the way the
 	// original rows laid them out (toolbar and power switch at the left,
@@ -281,7 +297,15 @@ QHBoxLayout* FilterCardRow::buildHeaderControls(int number)
 	// the accepted width.
 	// A one-line row has no pictogram after the column, and its width is
 	// what the editor needs, so the break is left out there.
-	if (!inlineRow)
+	if (phoneHeader)
+	{
+		// The three leave the header on a phone; they stay alive, hidden,
+		// because editText() and the tooltips keep them current.
+		for (QToolButton* action : { addButton, removeButton, editButton })
+			action->setVisible(false);
+		headerLayout->addSpacing(2);
+	}
+	else if (!inlineRow)
 		headerLayout->addSpacing(30);
 	else
 	{
@@ -367,6 +391,26 @@ void FilterCardRow::buildHeaderIdentity(QHBoxLayout* headerLayout)
 	if (rowLayout != nullptr)
 		return;
 	headerLayout->addWidget(channelBadgeContainer);
+	if (phoneHeader)
+	{
+		// The title is what a phone header has room for: it may shrink to an
+		// elided stub, and the summary after it gives way first.
+		titleLabel->setMinimumWidth(48);
+		typeBadge->setSizePolicy(QSizePolicy::Fixed, typeBadge->sizePolicy().verticalPolicy());
+		summaryLabel->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+		headerLayout->setStretch(headerLayout->indexOf(titleLabel), 1);
+		headerLayout->setStretch(headerLayout->indexOf(summaryLabel), 1);
+		overflowButton = new QToolButton(headerWidget);
+		overflowButton->setObjectName(QStringLiteral("FilterCardIconButton"));
+		overflowButton->setProperty("headerAction", true);
+		overflowButton->setProperty("phoneOverflow", true);
+		overflowButton->setIcon(PhoneStyle::overflowIcon(QColor(SkinManager::instance()->tokens().text), 16));
+		overflowButton->setToolTip(tr("More actions"));
+		nameButtonByToolTip(overflowButton);
+		connect(overflowButton, &QToolButton::clicked, this, &FilterCardRow::openOverflowSheet);
+		headerLayout->addWidget(overflowButton);
+		return;
+	}
 	headerLayout->addStretch(1);
 }
 
@@ -1212,7 +1256,8 @@ void FilterCardRow::buildChannelBadges(const QStringList& channels,
 			channelBadgeLayout->addWidget(new ChBadge(channel,
 				ChannelIdentity::isVirtual(channel, deviceChannels), channelBadgeContainer));
 	}
-	channelBadgeContainer->setVisible(!channels.isEmpty());
+	// A phone header has no room for the strip next to the title.
+	channelBadgeContainer->setVisible(!channels.isEmpty() && !phoneHeader);
 }
 
 void FilterCardRow::cardEdited()
@@ -1256,6 +1301,54 @@ void FilterCardRow::addAbove()
 		targetTable->insertLine(filterTemplate.getLine(), targetItem);
 		targetTable->setFocus(Qt::OtherFocusReason);
 	}
+}
+
+void FilterCardRow::openOverflowSheet()
+{
+	// The document anchor, not this widget: every entry below can replace or
+	// remove the row before its action has finished.
+	FilterTable* targetTable = table;
+	FilterTable::Item* targetItem = item;
+	const QPointer<FilterCardRow> self(this);
+	auto* sheet = new BottomSheet(window());
+	sheet->setObjectName(QStringLiteral("CardMenuSheet"));
+	sheet->setTitle(titleLabel->fullText());
+	sheet->addRow(tr("Add filter below"), [targetTable, targetItem]() {
+		FilterTemplate filterTemplate;
+		if (targetTable->chooseFilterTemplate(&filterTemplate)
+			&& targetTable->documentItems().contains(targetItem))
+		{
+			targetTable->insertLine(filterTemplate.getLine(), targetTable->itemAfter(targetItem));
+			targetTable->setFocus(Qt::OtherFocusReason);
+		}
+	});
+	sheet->addRow(tr("Edit as text"), [self]() {
+		if (self != nullptr)
+			self->editText();
+	});
+	// moveRows takes an insert-before row in the order before the move.
+	const int index = targetTable->documentItems().indexOf(targetItem);
+	const int count = int(targetTable->documentItems().size());
+	if (index > 0)
+		sheet->addRow(tr("Move up"), [targetTable, targetItem]() {
+			const int at = targetTable->documentItems().indexOf(targetItem);
+			if (at > 0)
+				targetTable->moveRows({ targetItem }, at - 1);
+		});
+	if (index >= 0 && index + 1 < count)
+		sheet->addRow(tr("Move down"), [targetTable, targetItem]() {
+			const int at = targetTable->documentItems().indexOf(targetItem);
+			if (at >= 0 && at + 1 < targetTable->documentItems().size())
+				targetTable->moveRows({ targetItem }, at + 2);
+		});
+	SheetRow* remove = sheet->addRow(tr("Delete"), [targetTable, targetItem]() {
+		QTimer::singleShot(0, targetTable, [targetTable, targetItem]() {
+			if (targetTable->documentItems().contains(targetItem))
+				targetTable->removeLine(targetItem);
+		});
+	});
+	remove->setDestructive(true);
+	sheet->open();
 }
 
 void FilterCardRow::removeThis()

@@ -10,6 +10,7 @@
 #include "NewChannelListModel.h"
 
 class QHBoxLayout;
+class QLayout;
 class QLabel;
 class QLineEdit;
 
@@ -38,7 +39,7 @@ private:
 	void commit();
 
 	NewChannelListModel model;
-	QHBoxLayout* chipLayout = nullptr;
+	QLayout* chipLayout = nullptr;
 	QLineEdit* addEdit = nullptr;
 	QLabel* warning = nullptr;
 };

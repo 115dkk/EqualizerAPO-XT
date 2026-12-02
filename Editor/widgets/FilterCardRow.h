@@ -71,6 +71,9 @@ private slots:
 	void enabledToggled(bool checked);
 	void setExpanded(bool open);
 	void routingEdited();
+	// The phone header's one overflow button: add below, edit as text, move,
+	// delete, in a sheet (docs/PhoneLayout.md).
+	void openOverflowSheet();
 
 private:
 	// Construction steps, called by the constructor in this order (audit #467
@@ -129,6 +132,10 @@ private:
 	QToolButton* addButton = nullptr;
 	QToolButton* removeButton = nullptr;
 	QToolButton* editButton = nullptr;
+	QToolButton* overflowButton = nullptr;
+	// The phone shell's card header: chevron, power, badge, title and one
+	// overflow button; number, +, bin and code mark leave the header.
+	bool phoneHeader = false;
 	QStackedWidget* bodyStack = nullptr;
 	QLineEdit* lineEdit = nullptr;
 	RoutingView* routingView = nullptr;

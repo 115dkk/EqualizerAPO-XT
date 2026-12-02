@@ -4,6 +4,7 @@
 	SPDX-License-Identifier: GPL-2.0-or-later
 */
 
+#include "Editor/phone/PhoneReflow.h"
 #include "HilbertCardEditor.h"
 
 #include <algorithm>
@@ -282,7 +283,10 @@ HilbertCardEditor::HilbertCardEditor(const HilbertCommand& command,
 	modeRow->addWidget(readoutBlock(this, tr("Passband"), magnitude));
 	magnitude->setText(QStringLiteral("0.0 dB"));
 	modeRow->addStretch(1);
-	root->addLayout(modeRow);
+	if (QWidget* wrapped = PhoneReflow::wrap(modeRow, this, 18, 10))
+		root->addWidget(wrapped);
+	else
+		root->addLayout(modeRow);
 
 	shiftedSelector = new ChannelRoleSelector(tr("Phase-shifted channels"),
 		selectionText(current.shiftedChannels), true, this);

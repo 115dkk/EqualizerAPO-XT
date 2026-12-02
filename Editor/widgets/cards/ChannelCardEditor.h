@@ -23,6 +23,7 @@
 #include "ChannelSelectionModel.h"
 
 class QHBoxLayout;
+class QLayout;
 class QLineEdit;
 class QToolButton;
 
@@ -53,7 +54,7 @@ private:
 	QString parameters;
 	std::vector<std::wstring> deviceChannels;
 	QToolButton* allChip = nullptr;
-	QHBoxLayout* chipLayout = nullptr;
+	QLayout* chipLayout = nullptr;
 	QLineEdit* customEdit = nullptr;
 	bool updating = false;
 };

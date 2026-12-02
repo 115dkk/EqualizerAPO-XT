@@ -4,6 +4,7 @@
 	SPDX-License-Identifier: GPL-2.0-or-later
 */
 
+#include "Editor/phone/PhoneReflow.h"
 #include "SendCardEditor.h"
 
 #include <algorithm>
@@ -64,7 +65,8 @@ SendCardEditor::SendCardEditor(FilterTable* filterTable, const QString& paramete
 	fields->setVerticalSpacing(6);
 	fields->setColumnStretch(1, 1);
 
-	fields->addWidget(makeCaption(tr("To"), this), 0, 0);
+	QWidget* toCaption = makeCaption(tr("To"), this);
+	fields->addWidget(toCaption, 0, 0);
 	targetCombo = new QComboBox(this);
 	targetCombo->setObjectName(QStringLiteral("SendTargetCombo"));
 	targetCombo->setToolTip(tr("The playback endpoint that receives these channels"));
@@ -83,7 +85,8 @@ SendCardEditor::SendCardEditor(FilterTable* filterTable, const QString& paramete
 	connect(modeCombo, SIGNAL(activated(int)), this, SLOT(modeChosen(int)));
 	fields->addWidget(modeCombo, 0, 2);
 
-	fields->addWidget(makeCaption(tr("Latency"), this), 1, 0);
+	QWidget* latencyCaption = makeCaption(tr("Latency"), this);
+	fields->addWidget(latencyCaption, 1, 0);
 	latencyEdit = new QLineEdit(this);
 	latencyEdit->setObjectName(QStringLiteral("SendLatencyEdit"));
 	latencyEdit->setPlaceholderText(tr("Default"));
@@ -100,6 +103,12 @@ SendCardEditor::SendCardEditor(FilterTable* filterTable, const QString& paramete
 	compensateCheck->setToolTip(tr("Delays this device's own channels by the same latency, so both devices play in time"));
 	connect(compensateCheck, SIGNAL(toggled(bool)), this, SLOT(compensateToggled(bool)));
 	fields->addWidget(compensateCheck, 1, 2);
+	// A phone gives each field the width under its caption: the mode under
+	// the endpoint, the switch under the latency.
+	PhoneReflow::regrid(fields, { { toCaption, 0, 0 }, { targetCombo, 0, 1 }, { modeCombo, 1, 1 },
+		{ latencyCaption, 2, 0 }, { latencyEdit, 2, 1 }, { compensateCheck, 3, 1 } });
+	if (PhoneReflow::cards())
+		fields->setColumnStretch(1, 1);
 	layout->addLayout(fields);
 
 	// The validation line Hilbert, Velvet and NewChannel use, which every

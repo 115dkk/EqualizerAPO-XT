@@ -17,6 +17,7 @@
     51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 */
 
+#include "Editor/phone/PhoneReflow.h"
 #include "filters/loudnessCorrection/LoudnessCorrectionCommand.h"
 #include "LoudnessCorrectionFilterGUIDialog.h"
 #include "LoudnessCorrectionFilterGUI.h"
@@ -31,6 +32,17 @@ LoudnessCorrectionFilterGUI::LoudnessCorrectionFilterGUI(double refLevel, double
 	ui->refLevelDial->setFixedSize(QSize(100, 66));
 	ui->refOffsetDial->setFixedSize(QSize(100, 66));
 	ui->attDial->setFixedSize(QSize(100, 66));
+	// A phone card stacks the three settings, each knob beside its caption
+	// and value, with the calibration under them (the Heritage rows keep the
+	// .ui grid).
+	PhoneReflow::regrid(ui->gridLayout, {
+		{ ui->label, 0, 0, 1, 2 }, { ui->label_2, 1, 0, 1, 2 },
+		{ ui->refLevelDial, 2, 0, 2, 1 }, { ui->refLevelLabel, 2, 1 }, { ui->refLevelSpinBox, 3, 1 },
+		{ ui->refOffsetDial, 4, 0, 2, 1 }, { ui->refOffsetLabel, 4, 1 }, { ui->refOffsetSpinBox, 5, 1 },
+		{ ui->attDial, 6, 0, 2, 1 }, { ui->attLabel, 6, 1 }, { ui->attSpinBox, 7, 1 },
+		{ ui->calibrateButton, 8, 0, 1, 2 }, { ui->volumeLabel, 9, 0, 1, 2 }, { ui->volumeSpinBox, 10, 0, 1, 2 } });
+	if (PhoneReflow::cards())
+		ui->gridLayout->setColumnStretch(1, 1);
 
 	ui->refLevelSpinBox->setValue(static_cast<int>(refLevel));
 	ui->refOffsetSpinBox->setValue(static_cast<int>(refOffset));
