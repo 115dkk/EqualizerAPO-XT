@@ -206,11 +206,6 @@ bool VoicemeeterAPOInfo::isDefaultDevice() const
 	return defaultDevice;
 }
 
-wstring VoicemeeterAPOInfo::stateNote() const
-{
-	return voicemeeterInstalled ? L"" : L"Voicemeeter was uninstalled";
-}
-
 bool VoicemeeterAPOInfo::isBackingProductMissing() const
 {
 	return !voicemeeterInstalled;
