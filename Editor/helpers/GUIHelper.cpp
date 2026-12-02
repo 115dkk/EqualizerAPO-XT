@@ -75,26 +75,26 @@ QPixmap GUIHelper::fadedPixmap(const QPixmap& pixmap)
 
 double GUIHelper::knobGainRange()
 {
-	QSettings settings(QString::fromWCharArray(EDITOR_REGPATH), QSettings::NativeFormat);
+	QSettings settings = EditorSettings::openStore();
 	const double range = settings.value(QLatin1String(EditorSettings::Keys::KnobGainRange), 20.0).toDouble();
 	return qBound(1.0, range, 100.0);
 }
 
 void GUIHelper::setKnobGainRange(double range)
 {
-	QSettings settings(QString::fromWCharArray(EDITOR_REGPATH), QSettings::NativeFormat);
+	QSettings settings = EditorSettings::openStore();
 	settings.setValue(QLatin1String(EditorSettings::Keys::KnobGainRange), qBound(1.0, range, 100.0));
 }
 
 bool GUIHelper::useNativeFileDialog()
 {
-	QSettings settings(QString::fromWCharArray(EDITOR_REGPATH), QSettings::NativeFormat);
+	QSettings settings = EditorSettings::openStore();
 	return settings.value(QLatin1String(EditorSettings::Keys::NativeFileDialog), false).toBool();
 }
 
 void GUIHelper::setUseNativeFileDialog(bool native)
 {
-	QSettings settings(QString::fromWCharArray(EDITOR_REGPATH), QSettings::NativeFormat);
+	QSettings settings = EditorSettings::openStore();
 	settings.setValue(QLatin1String(EditorSettings::Keys::NativeFileDialog), native);
 }
 
@@ -146,8 +146,8 @@ void GUIHelper::prepareFileDialog(QFileDialog& dialog)
 
 	// The folders of recently opened configurations (the File menu's list).
 	{
-		QSettings settings(QString::fromWCharArray(EDITOR_REGPATH), QSettings::NativeFormat);
-		const QStringList recent = settings.value(QStringLiteral("recentFiles")).toStringList();
+		QSettings settings = EditorSettings::openStore();
+		const QStringList recent = settings.value(QLatin1String(EditorSettings::Keys::RecentFiles)).toStringList();
 		int added = 0;
 		for (const QString& file : recent)
 		{
@@ -237,7 +237,7 @@ void GUIHelper::prepareFileDialog(QFileDialog& dialog)
 	// the one remaining piece of stock chrome on a skinned dialog. The
 	// registry escape hatch that restores the native caption on the main
 	// window applies here too.
-	QSettings settings(QString::fromWCharArray(EDITOR_REGPATH), QSettings::NativeFormat);
+	QSettings settings = EditorSettings::openStore();
 	if (!settings.value(QLatin1String(EditorSettings::Keys::NativeTitleBar), false).toBool())
 		DialogChrome::attach(&dialog);
 

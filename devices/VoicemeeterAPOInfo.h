@@ -48,7 +48,6 @@ public:
 	bool isInstalled() const override;
 	bool hasChanges() const override;
 	bool isDefaultDevice() const override;
-	std::wstring stateNote() const override;
 	Kind kind() const override {return Kind::Voicemeeter;}
 	bool isBackingProductMissing() const override;
 	void install() override;

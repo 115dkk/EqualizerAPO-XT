@@ -30,8 +30,10 @@
 #>
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)] [string] $Url,
-    [Parameter(Mandatory)] [string] $Sha256,
+    # Empty means the manifest's pin (Shared.Scream in simd-variants.psd1,
+    # TECH_DEBT_AUDIT TD-108).
+    [string] $Url = "",
+    [string] $Sha256 = "",
     [Parameter(Mandatory)] [string] $WorkDir,
     [Parameter(Mandatory)] [string] $MmDevicesRoot,
     [Parameter(Mandatory)] [string] $FriendlyNameValue,
@@ -41,6 +43,9 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+$screamPin = (Import-PowerShellDataFile -Path (Join-Path $PSScriptRoot "..\simd-variants.psd1")).Shared.Scream
+if (-not $Url) { $Url = $screamPin.Url }
+if (-not $Sha256) { $Sha256 = $screamPin.Sha256 }
 
 function Write-Log([string] $message) {
     $line = "[scream] $message"

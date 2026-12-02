@@ -31,7 +31,9 @@ VSTPluginFilterGUIDialog::VSTPluginFilterGUIDialog(QWidget* parent, VSTPluginIns
 	ui->setupUi(this);
 	ui->autoApplyCheckBox->setChecked(autoApply);
 
-	QString name = QString::fromStdWString(effect->getName());
+	std::wstring pluginName;
+	pluginCallGuarded([&] { pluginName = effect->getName(); });
+	QString name = QString::fromStdWString(pluginName);
 	setWindowTitle(name);
 
 	HWND hwnd = (HWND)ui->frame->winId();
@@ -56,7 +58,7 @@ VSTPluginFilterGUIDialog::~VSTPluginFilterGUIDialog()
 {
 	// Unconditional: a VST3 startEditing that failed after creating its view
 	// still needs it released before this dialog's frame goes away.
-	effect->stopEditing();
+	pluginCallGuarded([&] { effect->stopEditing(); });
 	effect->setSizeWindowFunc(nullptr);
 }
 
@@ -77,7 +79,7 @@ bool VSTPluginFilterGUIDialog::event(QEvent* event)
 		&& !qFuzzyCompare(devicePixelRatioF(), editorScale))
 	{
 		editorScale = devicePixelRatioF();
-		effect->setEditorScale(editorScale);
+		vstPanelCallGuarded([&] { return effect->setEditorScale(editorScale); });
 	}
 	return handled;
 }

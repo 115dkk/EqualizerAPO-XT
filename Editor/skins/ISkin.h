@@ -38,6 +38,7 @@ class QPainter;
 class QToolBar;
 class QWidget;
 class ReferenceCardView;
+enum class ReferenceCardKind;
 
 // One value object owns both halves of the type-badge treatment.  Keeping the
 // stylesheet and pictogram ink together prevents a skin from changing one
@@ -177,6 +178,14 @@ struct AnalysisGraphState
 	QPointF cursor;
 	double curveYAtCursor = 0;
 	QString cursorText;
+	// Whether the column under the cursor has a value to mark: always under
+	// magnitude, which floors instead of breaking; under phase and group
+	// delay only where cursorText is not empty, because inside a null
+	// curveYAtCursor is clamped into the pane and cannot be tested for it.
+	// EqGraphView fills it so the skins do not each restate the condition
+	// (audit #566 TD-105). False in a Resting call, with the other cursor
+	// fields.
+	bool hasReading = false;
 	// Which part of the picture this call paints. The graph is drawn in two
 	// parts so that a moving pointer costs only its own marks. Resting is
 	// everything that is the same wherever the pointer is and whether or not
@@ -831,7 +840,7 @@ public:
 	// of a palette swap. The default (ISkin.cpp) is the neutral
 	// DefaultReferenceCardView. Ownership passes to the caller via the usual
 	// QWidget parent mechanism.
-	virtual ReferenceCardView* createReferenceCardView(const QString& kind, QWidget* parent,
+	virtual ReferenceCardView* createReferenceCardView(ReferenceCardKind kind, QWidget* parent,
 		const SkinTokens& tokens) const;
 
 	// Painted decoration over the custom title bar's QSS background (screws,

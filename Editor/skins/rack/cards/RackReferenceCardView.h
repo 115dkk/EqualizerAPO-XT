@@ -155,7 +155,7 @@ class RackReferenceCardView : public ReferenceCardView
 	Q_OBJECT
 
 public:
-	explicit RackReferenceCardView(const QString& kind, const SkinTokens& tokens, QWidget* parent = nullptr);
+	explicit RackReferenceCardView(ReferenceCardKind kind, const SkinTokens& tokens, QWidget* parent = nullptr);
 
 	void addLeadingWidget(QWidget* widget) override;
 	void placeBusStrip(QWidget* strip) override;
@@ -169,7 +169,7 @@ public:
 	// readout). Convolution and MultiConvolution keep their one line, and
 	// Include keeps its face. In every row unit an LCD readout keeps its
 	// whole text and the name keeps 12 characters; the path elides first.
-	void setInlineRow(bool inlineRow);
+	void setInlineRow(bool inlineRow) override;
 
 protected:
 	void placeActionButton(ActionRole role, QAbstractButton* button) override;
@@ -185,7 +185,7 @@ private:
 	const SkinTokens skinTokens;
 	// ReferenceCardState::kind the view was built for ("vst", "subwoofer",
 	// ...): the row arrangement depends on it.
-	const QString unitKind;
+	const ReferenceCardKind unitKind;
 	bool rowMode = false;
 	// updateRowArrangement is running (it reparents the path).
 	bool arranging = false;

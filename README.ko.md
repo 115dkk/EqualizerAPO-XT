@@ -193,6 +193,8 @@ EqualizerAPO-XT는 Windows용 시스템 전체 이퀄라이저인 [Equalizer APO
 - `deps/tclap`
 - `deps/highway`
 - `deps/vst3sdk`
+- `deps/asiosdk/ASIOSDK`
+- `deps/velopack_libc`
 
 같은 기본값을 다음 환경 변수로 덮어쓸 수 있습니다.
 
@@ -202,6 +204,8 @@ EqualizerAPO-XT는 Windows용 시스템 전체 이퀄라이저인 [Equalizer APO
 - `TCLAP_ROOT`
 - `HIGHWAY_INCLUDE`
 - `VST3_SDK`
+- `ASIO_SDK`
+- `VELOPACK_INCLUDE`, `VELOPACK_LIB`
 
 SIMD 변형 집합은 `.github/simd-variants.psd1` 한 곳에 정의합니다. 이 매니페스트가 CI 매트릭스, 태그와 SHA-256으로 고정한 의존성 다운로드, 설치 파일 채널 이름, 릴리스 노트를 모두 결정합니다. CI는 현재 다음 변형을 빌드합니다.
 

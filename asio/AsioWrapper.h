@@ -135,7 +135,7 @@ namespace eapo::asio
 		bool retireCallbacks(const char* during) noexcept;
 		bool planesCarryAudio(Outcome outcome) const noexcept;
 		bool releaseQuarantine() noexcept;
-		bool fillFormat(long bufferSize);
+		bool fillFormat(long bufferSize, ASIOSampleRate rate);
 		void setError(const char* message) noexcept;
 
 		bool resamplingDeviceRate(ASIOSampleRate& rate);

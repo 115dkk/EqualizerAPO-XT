@@ -22,6 +22,7 @@
 #include <atomic>
 #include <devices/DeviceAPOInfo.h>
 #include <devices/DeviceTestPlan.h>
+#include <devices/DeviceTestRun.h>
 #include <QHash>
 #include <QThread>
 #include "ReceiveThread.h"
@@ -37,21 +38,9 @@ enum class ItemStatusType
 Q_DECLARE_METATYPE(ItemStatusType)
 Q_DECLARE_METATYPE(DeviceTestOutcome)
 
-// Why a run ended before it reached a verdict.
-enum class DeviceTestStop
-{
-	ComUnavailable,
-	AudioRestartFailed,
-	// The registry value the APO reads the pipe name from could not be
-	// written or cleared.
-	SetupRefused,
-	// The pipe could not be read, or what came through it was not a message.
-	ChannelBroken
-};
-
 Q_DECLARE_METATYPE(DeviceTestStop)
 
-class DeviceTestThread : public QThread
+class DeviceTestThread : public QThread, private devicetest::Control, private devicetest::Listener
 {
 	Q_OBJECT
 
@@ -63,17 +52,18 @@ public:
 	// service restart, an interruption. Audit #348 TD-19: the headless command
 	// used to read a count that starts at 0 and is only written at the very
 	// end, so a run that stopped early reported "the APO is alive".
-	enum class Verdict
-	{
-		Incomplete,
-		Passed,
-		Failed
-	};
+	using Verdict = devicetest::Verdict;
 
 	// Valid once finished() fired. The dialog reads the verdict off the log;
 	// the headless command (DeviceSelector --install-endpoint) needs it as a
 	// value, and treats Incomplete as a failure.
 	Verdict verdict() const {return verdictValue.load();}
+	bool protectedSectionActive() const { return activity.active(); }
+	void requestStop()
+	{
+		activity.requestStop();
+		requestInterruption();
+	}
 
 signals:
 	void log(const QString& message);
@@ -101,20 +91,14 @@ private:
 	// The ladder, the verdict and the rows' status are decided by
 	// devices/DeviceTestPlan (audit #348 F15); this thread restarts the
 	// service, reinstalls, listens on the pipe and reports.
-	struct DeviceUnderTest
-	{
-		DeviceUnderTest(std::shared_ptr<DeviceAPOInfo> deviceInfo, const DeviceTestSelection& selection)
-			: deviceInfo(std::move(deviceInfo)), plan(selection)
-		{
-		}
-
-		std::shared_ptr<DeviceAPOInfo> deviceInfo;
-		DeviceTestPlan plan;
-	};
 
 	void showStatus(const QString& deviceGuid, DeviceTestStage stage, DeviceTestItemStatus status);
 
-	QHash<QString, DeviceUnderTest> infoMap;
+	bool interrupted() const override { return isInterruptionRequested(); }
+	std::uint64_t utcFileTime() const override;
+	void onEvent(const devicetest::Event& event) override;
+	devicetest::RunActivity activity;
+	QVector<std::shared_ptr<DeviceAPOInfo>> devices;
 	std::atomic<int> nonWorking{0};
 	std::atomic<Verdict> verdictValue{Verdict::Incomplete};
 };

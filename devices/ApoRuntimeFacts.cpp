@@ -8,7 +8,7 @@
 #include "devices/ApoRuntimeFacts.h"
 
 #include "devices/DeviceAPOInfo.h"
-#include "devices/DeviceAPOInfoKeys.h"
+#include "services/registry/DeviceAPOInfoKeys.h"
 
 std::optional<ApoRuntimeFacts> readApoRuntimeFacts(IRegistry& registry, const std::wstring& deviceGuid, bool preMix)
 {

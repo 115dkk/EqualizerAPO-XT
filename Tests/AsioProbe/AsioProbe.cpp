@@ -418,7 +418,7 @@ namespace
 		if (filtering)
 		{
 			engine = std::make_unique<FilterEngine>();
-			EngineSetup setup;
+			EngineSetup setup{EngineHost::Test};
 			setup.sampleRate = static_cast<float>(a.rate);
 			setup.inputChannelCount = static_cast<unsigned>(channels);
 			setup.realChannelCount = static_cast<unsigned>(channels);

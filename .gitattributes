@@ -2,3 +2,16 @@
 # Windows runner: a CRLF checkout left a carriage return on every pathspec
 # (TECH_DEBT_AUDIT TD-23, audit #467).
 .github/audit-pathspecs.txt text eol=lf
+
+# C and C++ sources are stored with LF. `text` makes git store a file that was
+# saved with CRLF as LF when it is added, whatever the contributor's
+# core.autocrlf is. No eol is set: a checkout takes its line endings from the
+# contributor's core.autocrlf and core.eol (audit #566 TD-113).
+*.cpp text
+*.h text
+*.c text
+*.hpp text
+# The one UTF-16 source. A line-ending conversion works on single bytes and
+# puts a carriage return in the middle of its two-byte characters, so this
+# file stays out of it.
+EqualizerAPO/resource.h -text

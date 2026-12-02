@@ -79,8 +79,9 @@ param(
     [string] $ProbeDirectory,
     [string] $StageRoot = "C:\EqualizerAPO-XT-capture-gate",
     [string] $SnapshotDirectory,
-    [string] $VbCableUrl = "https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack43.zip",
-    [string] $VbCableSha256 = "66FD0A4D9F4896FF41632B7E3D53892C085C4561F53E8AE8D0F0BC10EEDD1CDD",
+    # Empty means the manifest's pin (Shared.VbCable in simd-variants.psd1).
+    [string] $VbCableUrl = "",
+    [string] $VbCableSha256 = "",
     # Optional, for a manual run: a plugin vendor's installer (pinned by
     # SHA-256) whose Clear.dll and Clear.vst3 the plugin-load phase then
     # measures too, as evidence only. CI does not pass these; PR #416 used
@@ -117,6 +118,12 @@ Set-StrictMode -Version Latest
 # shared module rather than copies here (audit #348 F23).
 Import-Module (Join-Path $PSScriptRoot "ApoEndpointHarness.psm1") -Force
 Import-Module (Join-Path $PSScriptRoot "GateVerdicts.psm1") -Force
+
+# The VB-CABLE pin is the manifest's unless a manual run names another one
+# (TECH_DEBT_AUDIT TD-108).
+$driverPins = (Import-PowerShellDataFile -Path (Join-Path $PSScriptRoot "..\simd-variants.psd1")).Shared
+if (-not $VbCableUrl) { $VbCableUrl = $driverPins.VbCable.Url }
+if (-not $VbCableSha256) { $VbCableSha256 = $driverPins.VbCable.Sha256 }
 
 $renderConnection = "CABLE Input"
 $captureConnection = "CABLE Output"
@@ -294,19 +301,6 @@ function Add-Failure([string] $what) {
 }
 
 
-function Get-EndpointGuid([string] $flow, [string] $connectionName) {
-    $root = "Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\$flow"
-    if (-not (Test-Path $root)) { return $null }
-    foreach ($key in Get-ChildItem $root -ErrorAction SilentlyContinue) {
-        $properties = Get-ItemProperty -Path "$($key.PSPath)\Properties" -ErrorAction SilentlyContinue
-        if ($null -eq $properties) { continue }
-        $connection = $properties."{a45c254e-df1c-4efd-8020-67d146a850e0},2"
-        $state = (Get-ItemProperty -Path $key.PSPath -Name DeviceState -ErrorAction SilentlyContinue).DeviceState
-        if ($connection -eq $connectionName -and [int]$state -eq 1) { return $key.PSChildName }
-    }
-    return $null
-}
-
 function Get-ActiveRenderEndpoints {
     $root = "Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\Render"
     if (-not (Test-Path $root)) { return @() }
@@ -322,17 +316,10 @@ function Get-ActiveRenderEndpoints {
     return $found
 }
 
+# The endpoint lookup and the wait are the harness's (TECH_DEBT_AUDIT
+# TD-108); this names the pair of connections this check plays through.
 function Wait-CableEndpoints([int] $timeoutSeconds) {
-    $deadline = (Get-Date).AddSeconds($timeoutSeconds)
-    do {
-        $render = Get-EndpointGuid "Render" $renderConnection
-        $capture = Get-EndpointGuid "Capture" $captureConnection
-        if ($render -and $capture) {
-            return [pscustomobject]@{ Render = $render; Capture = $capture }
-        }
-        Start-Sleep -Seconds 3
-    } while ((Get-Date) -lt $deadline)
-    return $null
+    return Wait-EndpointPair -RenderConnection $renderConnection -CaptureConnection $captureConnection -TimeoutSeconds $timeoutSeconds
 }
 
 function Save-EndpointSnapshot([string] $endpointGuid, [string] $phase, [string] $flow = "Capture") {

@@ -35,15 +35,18 @@ foreach ($variant in $manifest.Variants) {
   $isArm = $variant.Platform -eq 'ARM64'
 
   # Keys mirror what build.yml's hand-written matrix.include block used to define.
-  # Both images ship VS 2026 (v145): windows-2025-vs2026, and windows-11-arm,
-  # which GitHub moved to its VS 2026 image in September 2026. Build-Solution.ps1
+  # Both images ship VS 2026 (v145), and both are asked for by the label that
+  # names the image: windows-2025-vs2026 and windows-11-vs2026-arm. The arm64
+  # leg used windows-11-arm, which GitHub points at whichever arm64 image is
+  # current (it moved to the VS 2026 image in September 2026), so an image
+  # change arrived unannounced (TECH_DEBT_AUDIT TD-69). Build-Solution.ps1
   # builds every platform with v145.
   # The per-variant asset zip names are NOT expanded into the matrix: the
   # download step resolves them from the manifest by platform+simd via
   # .github/scripts/Provisioning.psm1 (Get-DependencyDownloadSpec).
   $entry = [ordered]@{
     name            = $variant.Name
-    os              = if ($isArm) { 'windows-11-arm' } else { 'windows-2025-vs2026' }
+    os              = if ($isArm) { 'windows-11-vs2026-arm' } else { 'windows-2025-vs2026' }
     platform        = $variant.Platform
     simd_variant    = $variant.Simd
     msvcdevplatform = if ($isArm) { 'arm64' } else { 'x64' }

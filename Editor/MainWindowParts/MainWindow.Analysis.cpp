@@ -162,7 +162,7 @@ void MainWindow::setupAnalysisMetricControls()
 		tr("The analyzer removes the configuration's bulk delay before measuring, so a filter's own phase is readable. "
 		   "Switch this on to put that delay back into the reading."));
 
-	QSettings settings(QString::fromWCharArray(EDITOR_REGPATH), QSettings::NativeFormat);
+	QSettings settings = EditorSettings::openStore();
 	// One-time migration (audit #275 TD-01): these two keys used to be written
 	// through a default-constructed QSettings, which lands in Qt's fallback
 	// registry location instead of EDITOR_REGPATH. That store survived "Reset
@@ -209,14 +209,14 @@ void MainWindow::setupAnalysisMetricControls()
 		ui->includeBaseDelayCheckBox->setVisible(chosen != AnalysisMetric::MagnitudeDb);
 		updateAnalysisDockFloor(dockExtra);
 		if (!skinPersistenceSuppressed)
-			QSettings(QString::fromWCharArray(EDITOR_REGPATH), QSettings::NativeFormat)
+			EditorSettings::openStore()
 			.setValue(QLatin1String(EditorSettings::Keys::AnalysisViewMetric), metricSettingName(chosen));
 	});
 	connect(ui->includeBaseDelayCheckBox, &QCheckBox::toggled, this, [this](bool checked) {
 		if (eqGraphView != nullptr)
 			eqGraphView->setIncludeLatency(checked);
 		if (!skinPersistenceSuppressed)
-			QSettings(QString::fromWCharArray(EDITOR_REGPATH), QSettings::NativeFormat)
+			EditorSettings::openStore()
 			.setValue(QLatin1String(EditorSettings::Keys::AnalysisIncludeLatency), checked);
 	});
 
@@ -279,12 +279,11 @@ void MainWindow::updateAnalysisPanel()
 		forEachFilterTable([&](int, FilterTable* filterTable) {
 			if (filterTable->getConfigPath().isEmpty())
 				return;
-			const QString tabPath = QDir::toNativeSeparators(filterTable->getConfigPath());
 			QVector<ConfigLoadTraceEntry> tabFacts;
 			for (const ConfigLoadTraceEntry& entry : trace)
 			{
-				const QString entryPath = QDir::toNativeSeparators(QString::fromStdWString(entry.file));
-				if (entryPath.compare(tabPath, Qt::CaseInsensitive) == 0)
+				if (DocumentPaths::sameFile(QString::fromStdWString(entry.file),
+					filterTable->getConfigPath()))
 					tabFacts.append(entry);
 			}
 			filterTable->setLoadTraceFacts(tabFacts);

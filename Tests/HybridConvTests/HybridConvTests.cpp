@@ -23,7 +23,7 @@
 #include <windows.h>
 
 #include "filters/ConvolutionFilter.h"
-#include "filters/ConfigFileReference.h"
+#include "services/security/ConfigFileReference.h"
 #include "filters/IrCache.h"
 #include "services/logging/Logging.h"
 #include "services/registry/RegistryPaths.h"

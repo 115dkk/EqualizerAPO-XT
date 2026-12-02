@@ -229,7 +229,7 @@ int main(int argc, char** argv)
 			// Audit #250 A6: the engine assembles the Device: match key from
 			// the parts (Benchmark's old hand-assembly had the name and
 			// connection reversed relative to production).
-			EngineSetup setup;
+			EngineSetup setup{EngineHost::Benchmark};
 			setup.sampleRate = static_cast<float>(sampleRate);
 			setup.inputChannelCount = channelCount;
 			setup.realChannelCount = channelCount;

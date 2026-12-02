@@ -14,7 +14,7 @@ public:
 	QString id() const override;
 	IRoutingRenderer* routingRenderer() const override;
 	FilterPickerView* createFilterPicker(QWidget* parent, const SkinTokens& tokens) const override;
-	ReferenceCardView* createReferenceCardView(const QString& kind, QWidget* parent,
+	ReferenceCardView* createReferenceCardView(ReferenceCardKind kind, QWidget* parent,
 		const SkinTokens& tokens) const override;
 
 	void styleMainToolbar(QToolBar* toolBar, const SkinTokens& tokens) const override;

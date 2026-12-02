@@ -26,7 +26,7 @@ FilterPickerView* MatrixSkin::createFilterPicker(QWidget* parent, const SkinToke
 	return new MatrixFilterPickerView(tokens, parent);
 }
 
-ReferenceCardView* MatrixSkin::createReferenceCardView(const QString& kind, QWidget* parent,
+ReferenceCardView* MatrixSkin::createReferenceCardView(ReferenceCardKind kind, QWidget* parent,
 	const SkinTokens& tokens) const
 {
 	Q_UNUSED(tokens);

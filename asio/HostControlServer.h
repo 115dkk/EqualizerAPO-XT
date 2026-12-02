@@ -23,7 +23,7 @@ namespace eapo::asio
 	// A host stays while an HKLM endpoint requests keepalive, then may linger for
 	// at most ten minutes after its last stream. Only --resident disables idle
 	// exit; a linger value supplied by a same-user client cannot do so.
-	inline constexpr uint32_t maxHostLingerMs = 10u * 60u * 1000u;
+	inline constexpr uint32_t maxHostLingerMs = HostLaunch::maxLingerMs;
 
 	class HostActivity
 	{

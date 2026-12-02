@@ -34,6 +34,22 @@
 #      with this key, because main's "Required checks" ruleset lets only
 #      deploy keys through and the commit has no checks of its own. The key
 #      is never given to the audit job, where the Claude session has a shell.
+#   5. The audit job holds no credential that can write. The workflow's
+#      token is read-only, the audit job's checkout does not keep it, and
+#      the issue and the audit/* tag are written by the publish-audit job,
+#      which runs no session and only handles the reports the audit job
+#      uploaded (TECH_DEBT_AUDIT TD-87, audit #566). A token with
+#      contents: write next to a session with a shell could push tags and
+#      branches and create or edit releases, which the Editor's updater
+#      reads.
+#
+# Runs of this workflow queue behind one another (the concurrency group
+# below). A scheduled run GitHub starts hours late, while an audit started by
+# hand is still running, used to pass the interval check, because the audit/*
+# tag is pushed only at the end; both audits then ran. Queued, it reads the
+# new tag and skips (audit #566: the 2026-12-01 scheduled run had not started
+# sixteen hours after its time when the audit was dispatched by hand).
+# A quota_check_only run started during an audit waits for it as well.
 #
 # Before the Windows runner is provisioned, the check-quota job asks whether
 # the weekly Fable allowance of the subscription has room for an audit. The
@@ -62,9 +78,13 @@ on:
         type: boolean
         default: false
 
+# Read-only for every job; publish-audit raises its own (requirement 5).
 permissions:
-  contents: write
-  issues: write
+  contents: read
+
+concurrency:
+  group: biweekly-audit
+  cancel-in-progress: false
 
 env:
   # A scheduled run this close to the newest audit/* tag is skipped. The
@@ -75,6 +95,11 @@ env:
   # Claude Code knows this model from 2.1.321 on; the CLI installs below are
   # unpinned, so every run gets a release that has it.
   AUDIT_MODEL: claude-mythos-5-2
+  # The 2026-12-02 audit used all of the previous limit of 150 and wrote its
+  # closing message on the last turn (audit #566). A session that runs out
+  # inside Part 2 would leave a shorter TECH_DEBT_AUDIT.md behind, so the
+  # limit is twice what that audit needed and reaching it is reported.
+  AUDIT_MAX_TURNS: 300
   # The audit starts only with more than this share of the weekly Fable
   # allowance left (check-quota job).
   FABLE_MIN_LEFT_PERCENT: 25
@@ -265,6 +290,8 @@ jobs:
     # Same image as the build matrix: VS 2026 (v145), MSBuild, Python, Node.
     runs-on: windows-2025-vs2026
     timeout-minutes: 240
+    outputs:
+      sha: ${{ steps.head.outputs.sha }}
     defaults:
       run:
         # Git Bash, which is also what Claude Code's own shell tool uses on
@@ -276,6 +303,9 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           fetch-depth: 0
+          # The session below has a shell; no token stays in .git/config
+          # for it to find (requirement 5).
+          persist-credentials: false
 
       # The checkpoint tag goes on this commit, not on whatever HEAD is after
       # the session: a session that commits must not move the tag onto code
@@ -422,6 +452,7 @@ jobs:
           fi
 
       - name: Run combined audit
+        id: session
         env:
           AUDITED_SHA: ${{ steps.head.outputs.sha }}
         run: |
@@ -461,7 +492,7 @@ jobs:
             --effort xhigh \
             --settings "{\"availableModels\": [\"$AUDIT_MODEL\"]}" \
             --permission-mode auto \
-            --max-turns 150 \
+            --max-turns "$AUDIT_MAX_TURNS" \
             -p "
           Task tools (TaskCreate, TaskUpdate, TaskList) are available. Before
           each part, create one task per dimension or step it requires, then
@@ -551,6 +582,14 @@ jobs:
           CLAUDE_EXIT=$?
           set -e
 
+          # The CLI prints this line and still exits 0 when the session uses
+          # its last turn. The deliverable checks below cannot tell a report
+          # that was cut short from a complete one, so say it happened.
+          if grep -q "Reached max turns" combined-audit-report.md; then
+            echo "::warning::The audit session ended on its turn limit (${AUDIT_MAX_TURNS}). Check that both reports run to their last section."
+            echo "turn_limit=true" >> "$GITHUB_OUTPUT"
+          fi
+
           # The prompt asks the session not to commit; say so when it did,
           # because its reports may then describe code the repository does
           # not have. The checkpoint tag stays on the audited commit either
@@ -590,11 +629,11 @@ jobs:
             exit 1
           fi
 
-      - name: Create GitHub Issue or summary
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # The issue is filed by the publish-audit job (requirement 5); this
+      # step only writes the body that job posts.
+      - name: Write the issue body
         run: |
-          DATE=$(date +%Y-%m-%d)
+          DATE=$(date -u +%Y-%m-%d)
           COUNT="${{ needs.check-changes.outputs.changed_files_count }}"
 
           {
@@ -603,6 +642,9 @@ jobs:
             echo "Changed relevant files: **${COUNT}**"
             echo "Model: \`${AUDIT_MODEL}\` - Effort: xhigh - 1M context"
             echo "Audit skills: 115dkk-skills (${{ steps.skills.outputs.plugin_ref }})"
+            if [ "${{ steps.session.outputs.turn_limit }}" = "true" ]; then
+              echo "The session ended on its turn limit (${AUDIT_MAX_TURNS}); check that both reports run to their last section."
+            fi
             echo ""
             echo "This issue body corresponds to the generated \`issue-body.md\` artifact."
             echo "The remaining audit outputs are posted in full as file-specific comments below."
@@ -614,6 +656,40 @@ jobs:
             echo "- \`TECH_DEBT_AUDIT.md\` - comments (Part 2)"
             echo "- \`combined-audit-report.md\` - comments (session log)"
           } > issue-body.md
+
+      - name: Upload report artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: "audit-report-${{ github.run_id }}"
+          path: |
+            combined-audit-report.md
+            change-summary.txt
+            ARCHITECTURE_AUDIT.md
+            TECH_DEBT_AUDIT.md
+            issue-body.md
+          retention-days: 90
+
+  publish-audit:
+    # Files the audit issue and pushes the checkpoint tag from the reports
+    # the audit job uploaded. It runs no session, so it is the one job of
+    # this workflow whose token can write (requirement 5).
+    needs: audit
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write   # the audit/* tag
+      issues: write     # the audit issue, its comments and its labels
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: "audit-report-${{ github.run_id }}"
+          path: audit-report
+
+      - name: Create GitHub Issue or summary
+        working-directory: audit-report
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          DATE=$(date -u +%Y-%m-%d)
 
           post_file_comments() {
             local issue_number="$1"
@@ -717,32 +793,27 @@ jobs:
             } >> "${GITHUB_STEP_SUMMARY}"
           fi
 
-      - name: Upload report artifact
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: "audit-report-${{ github.run_id }}"
-          path: |
-            combined-audit-report.md
-            change-summary.txt
-            ARCHITECTURE_AUDIT.md
-            TECH_DEBT_AUDIT.md
-            issue-body.md
-          retention-days: 90
-
+      # A lightweight tag, created through the API so this job needs no
+      # checkout. It goes on the commit the audit job recorded before its
+      # session started, not on whatever that checkout held afterwards. The
+      # name carries the audit time in UTC, which is how check-changes reads
+      # it.
       - name: Tag audit checkpoint
         env:
-          AUDITED_SHA: ${{ steps.head.outputs.sha }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          AUDITED_SHA: ${{ needs.audit.outputs.sha }}
         run: |
-          AUDIT_TAG="audit/$(date +%Y%m%d-%H%M%S)"
-          git tag "$AUDIT_TAG" "$AUDITED_SHA"
-          git push origin "refs/tags/$AUDIT_TAG"
+          AUDIT_TAG="audit/$(date -u +%Y%m%d-%H%M%S)"
+          gh api "repos/${GITHUB_REPOSITORY}/git/refs" \
+            -f "ref=refs/tags/${AUDIT_TAG}" -f "sha=${AUDITED_SHA}" > /dev/null
           echo "Tagged $AUDITED_SHA as $AUDIT_TAG."
 
   commit-baseline:
     # Commits this run's TECH_DEBT_AUDIT.md to main as the next audit's
     # baseline (requirement 4 in the header). It runs only after the audit
-    # job finished, deliverables checked, issue filed and checkpoint tagged.
-    needs: audit
+    # job finished and checked its deliverables and the publish-audit job
+    # filed the issue and pushed the checkpoint tag.
+    needs: [audit, publish-audit]
     # An audit dispatched on another branch is not main's baseline, and
     # checking that branch out here would rebase its unmerged commits onto
     # main and push them with the deploy key. Only a run on main commits, and

@@ -158,3 +158,36 @@ if ($shapeOffenders.Count -gt 0) {
 }
 
 Write-Host "Every project states its settings per configuration and leaves the language mode and the shared defines to Directory.Build.props."
+
+# TECH_DEBT_AUDIT TD-111 (audit #566): every project whose code ships (the
+# build graph's product and engine tags) compiles its Release configuration
+# with control-flow guard and the SDL checks. The Subwoofer Routing VST3
+# plug-in and the core library linked into it had the first and not the
+# second, while common.pri's comment said every MSBuild product has both.
+# The test projects get the pair from Tests/TestScaffold.props. A fixture
+# tree holds only the projects its case needs, so a graph project that is
+# not there is passed over; BuildScripts.Tests.ps1 holds the graph to the
+# real tree.
+Import-Module (Join-Path $PSScriptRoot "BuildModel.psm1") -Force
+$hardeningOffenders = @()
+$shipped = @(Get-EapoProjectGraph | Where-Object { $_.Tags -contains 'product' -or $_.Tags -contains 'engine' })
+foreach ($entry in $shipped) {
+  $projectPath = Join-Path $RepoRoot $entry.Path
+  if (-not (Test-Path -LiteralPath $projectPath)) { continue }
+  $content = [regex]::Replace((Get-Content -LiteralPath $projectPath -Raw), '<!--.*?-->', '',
+    [System.Text.RegularExpressions.RegexOptions]::Singleline)
+  $release = ([regex]::Matches($content, '<ItemDefinitionGroup[^>]*Release[^>]*>.*?</ItemDefinitionGroup>',
+      [System.Text.RegularExpressions.RegexOptions]::Singleline) | ForEach-Object Value) -join "`n"
+  $missing = @()
+  if (-not $release.Contains('<ControlFlowGuard>Guard</ControlFlowGuard>')) { $missing += 'ControlFlowGuard' }
+  if (-not $release.Contains('<SDLCheck>true</SDLCheck>')) { $missing += 'SDLCheck' }
+  if ($missing.Count -gt 0) { $hardeningOffenders += "$($entry.Path) ($($missing -join ', '))" }
+}
+if ($hardeningOffenders.Count -gt 0) {
+  foreach ($offender in $hardeningOffenders) {
+    Write-Host "::error file=$($offender.Split(' ')[0])::Hardening switches missing: $offender. A shipped project sets <ControlFlowGuard>Guard</ControlFlowGuard> and <SDLCheck>true</SDLCheck> in its Release ItemDefinitionGroup."
+  }
+  throw "A shipped project's Release build lacks control-flow guard or the SDL checks."
+}
+
+Write-Host "Every shipped project compiles its Release build with control-flow guard and the SDL checks."

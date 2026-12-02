@@ -100,7 +100,7 @@ $items
         param([string]$Root)
         $realRoot = Split-Path -Parent $script:SolutionPath
         foreach ($relative in @('.github/scripts/ApoEndpointHarness.psm1',
-                'services/registry/RegistryPaths.h', 'devices/DeviceAPOInfoKeys.h')) {
+                'services/registry/RegistryPaths.h', 'services/registry/DeviceAPOInfoKeys.h')) {
             $destination = Join-Path $Root $relative
             New-Item -ItemType Directory -Path (Split-Path -Parent $destination) -Force | Out-Null
             Copy-Item -LiteralPath (Join-Path $realRoot $relative) -Destination $destination
@@ -147,7 +147,7 @@ Describe "Test-SourceSync.ps1" {
     It "rejects a missing C++ APO contract declaration" {
         $root = New-FixtureRepo -CommonSources @('FilterEngine.cpp') -EditorSources @('../FilterEngine.cpp')
         Add-ApoContractFixture -Root $root
-        $header = Join-Path $root 'devices/DeviceAPOInfoKeys.h'
+        $header = Join-Path $root 'services/registry/DeviceAPOInfoKeys.h'
         $text = [System.IO.File]::ReadAllText($header).Replace('sfxGuidValueName', 'renamedGuidValueName')
         [System.IO.File]::WriteAllText($header, $text)
         $result = Invoke-SourceSync -RepoRoot $root
@@ -321,6 +321,70 @@ Describe "Test-SourceSync.ps1" {
 
         $result.ExitCode | Should -Be 0
         $result.Output | Should -Match "list only their projects' entries"
+    }
+
+    It "reports a test source on disk that its suite's project does not compile" {
+        # TECH_DEBT_AUDIT TD-72 (audit #566): static registration only happens
+        # for a file the project compiles. A .cpp left out of the list builds
+        # nothing, fails nothing, and its TEST_CASEs never run.
+        $root = New-FixtureRepo -CommonSources @('FilterEngine.cpp') -EditorSources @('../FilterEngine.cpp')
+        $suiteDir = Join-Path $root 'Tests' 'AsioTests'
+        New-Item -ItemType Directory -Path $suiteDir -Force | Out-Null
+        [System.IO.File]::WriteAllText((Join-Path $suiteDir 'Listed.cpp'), "TEST_CASE(AsioTests, testListed)`n{`n}`n")
+        [System.IO.File]::WriteAllText((Join-Path $suiteDir 'Forgotten.cpp'), "TEST_CASE(AsioTests, testForgotten)`n{`n}`n")
+        Write-Project -Path (Join-Path $suiteDir 'AsioTests.vcxproj') -Includes @('Listed.cpp')
+        $result = Invoke-SourceSync -RepoRoot $root
+
+        $result.ExitCode | Should -Not -Be 0
+        $result.Output | Should -Match ([regex]::Escape("Tests/AsioTests/Forgotten.cpp is not compiled by Tests/AsioTests/AsioTests.vcxproj"))
+        $result.Output | Should -Not -Match ([regex]::Escape("Listed.cpp is not compiled"))
+    }
+
+    It "passes a suite whose project compiles every test source in its folder" {
+        $root = New-FixtureRepo -CommonSources @('FilterEngine.cpp') -EditorSources @('../FilterEngine.cpp')
+        $suiteDir = Join-Path $root 'Tests' 'AsioTests'
+        New-Item -ItemType Directory -Path $suiteDir -Force | Out-Null
+        [System.IO.File]::WriteAllText((Join-Path $suiteDir 'Listed.cpp'), "TEST_CASE(AsioTests, testListed)`n{`n}`n")
+        Write-Project -Path (Join-Path $suiteDir 'AsioTests.vcxproj') -Includes @('Listed.cpp')
+        $result = Invoke-SourceSync -RepoRoot $root
+
+        $result.ExitCode | Should -Be 0
+        $result.Output | Should -Match "compile every test source in their folders"
+    }
+
+    It "reports an install source that one of the Qt applications does not compile" {
+        # TECH_DEBT_AUDIT TD-72: the installation closure is listed three
+        # times (InstallSources.props for the suites, the two .pro files for
+        # the applications) and nothing compared the three.
+        $root = New-FixtureRepo -CommonSources @('FilterEngine.cpp') -EditorSources @(
+            '../FilterEngine.cpp', '../services/install/ApoRegistration.cpp', '../services/windows/WindowsService.cpp')
+        $installDir = Join-Path $root 'services' 'install'
+        New-Item -ItemType Directory -Path $installDir, (Join-Path $root 'services' 'windows'), (Join-Path $root 'DeviceSelector') -Force | Out-Null
+        [System.IO.File]::WriteAllText((Join-Path $installDir 'ApoRegistration.cpp'), '')
+        [System.IO.File]::WriteAllText((Join-Path $root 'services' 'windows' 'WindowsService.cpp'), '')
+        $props = @"
+<?xml version="1.0" encoding="utf-8"?>
+<Project>
+  <ItemGroup>
+    <ClCompile Include="`$(MSBuildThisFileDirectory)ApoRegistration.cpp" />
+    <ClCompile Include="`$(MSBuildThisFileDirectory)..\windows\WindowsService.cpp" />
+  </ItemGroup>
+</Project>
+"@
+        [System.IO.File]::WriteAllText((Join-Path $installDir 'InstallSources.props'), $props, (New-Object System.Text.UTF8Encoding($true)))
+        [System.IO.File]::WriteAllLines((Join-Path $root 'DeviceSelector' 'DeviceSelector.pro'), @(
+            'SOURCES += main.cpp \', "`t../services/install/ApoRegistration.cpp \", "`tstdafx.cpp"))
+        $result = Invoke-SourceSync -RepoRoot $root
+
+        $result.ExitCode | Should -Not -Be 0
+        $result.Output | Should -Match ([regex]::Escape("DeviceSelector/DeviceSelector.pro does not compile services/windows/WindowsService.cpp"))
+        $result.Output | Should -Not -Match ([regex]::Escape("Editor/Editor.pro does not compile"))
+
+        [System.IO.File]::WriteAllLines((Join-Path $root 'DeviceSelector' 'DeviceSelector.pro'), @(
+            'SOURCES += main.cpp \', "`t../services/install/ApoRegistration.cpp \", "`t../services/windows/WindowsService.cpp \", "`tstdafx.cpp"))
+        $result = Invoke-SourceSync -RepoRoot $root
+        $result.ExitCode | Should -Be 0
+        $result.Output | Should -Match "Both Qt applications compile the 2 install sources"
     }
 
     It "accepts tests declared through the self-registration seam" {

@@ -97,6 +97,71 @@ function Test-ApoEqClsid {
 # GUI-subsystem programs (DeviceSelector) print to the console they attach
 # to and to their log; their stdout here is often empty, and their exit code
 # is the verdict.
+# The live-audio checks find the virtual cable's endpoints by the connection
+# name the driver gives them. Two scripts carried the same lookup and the same
+# wait (TECH_DEBT_AUDIT TD-108).
+function Get-EndpointGuid([string] $flow, [string] $connectionName) {
+    $root = "Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\$flow"
+    if (-not (Test-Path $root)) { return $null }
+    foreach ($key in Get-ChildItem $root -ErrorAction SilentlyContinue) {
+        $properties = Get-ItemProperty -Path "$($key.PSPath)\Properties" -ErrorAction SilentlyContinue
+        if ($null -eq $properties) { continue }
+        $connection = $properties."{a45c254e-df1c-4efd-8020-67d146a850e0},2"
+        $state = (Get-ItemProperty -Path $key.PSPath -Name DeviceState -ErrorAction SilentlyContinue).DeviceState
+        if ($connection -eq $connectionName -and [int]$state -eq 1) { return $key.PSChildName }
+    }
+    return $null
+}
+
+function Wait-EndpointPair {
+    param(
+        [Parameter(Mandatory)] [string] $RenderConnection,
+        [Parameter(Mandatory)] [string] $CaptureConnection,
+        [Parameter(Mandatory)] [int] $TimeoutSeconds,
+        [int] $PollSeconds = 3
+    )
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    do {
+        $render = Get-EndpointGuid "Render" $RenderConnection
+        $capture = Get-EndpointGuid "Capture" $CaptureConnection
+        if ($render -and $capture) {
+            return [pscustomobject]@{ Render = $render; Capture = $capture }
+        }
+        Start-Sleep -Seconds $PollSeconds
+    } while ((Get-Date) -lt $deadline)
+    return $null
+}
+
+# The job's GitHub token, under both names a step may be given it by.
+$script:JobCredentialVariables = @("GH_TOKEN", "GITHUB_TOKEN")
+
+function Invoke-WithoutJobCredentials([scriptblock] $Action) {
+    <#
+    .SYNOPSIS
+        Runs a block with the job's GitHub token taken out of this process's
+        environment, and puts it back afterwards.
+
+    .DESCRIPTION
+        A child process inherits the environment of the moment it is
+        started. The programs the checks start are installers, the product
+        and probes, some of them third-party, and none needs the token; in
+        the release job that token can write (TECH_DEBT_AUDIT TD-114,
+        audit #566). Downloads that do need it (gh) run outside the block.
+    #>
+    $withheld = @{}
+    foreach ($name in $script:JobCredentialVariables) {
+        $value = [Environment]::GetEnvironmentVariable($name)
+        if ($null -ne $value) {
+            $withheld[$name] = $value
+            [Environment]::SetEnvironmentVariable($name, $null)
+        }
+    }
+    try { & $Action }
+    finally {
+        foreach ($name in $withheld.Keys) { [Environment]::SetEnvironmentVariable($name, $withheld[$name]) }
+    }
+}
+
 function Invoke-ExternalProgram([string] $file, [string[]] $arguments, [int] $timeoutSeconds, [string] $workingDirectory) {
     $stdout = [System.IO.Path]::GetTempFileName()
     $stderr = [System.IO.Path]::GetTempFileName()
@@ -112,7 +177,12 @@ function Invoke-ExternalProgram([string] $file, [string[]] $arguments, [int] $ti
         RedirectStandardError = $stderr
     }
     if ($workingDirectory) { $startArgs.WorkingDirectory = $workingDirectory }
-    $process = Start-Process @startArgs
+    try {
+        $process = Invoke-WithoutJobCredentials { Start-Process @startArgs -ErrorAction Stop }
+    } catch {
+        Remove-Item -LiteralPath $stdout, $stderr -Force -ErrorAction SilentlyContinue
+        throw
+    }
     $exited = $process.WaitForExit($timeoutSeconds * 1000)
     if (-not $exited) {
         Write-Warning "$file did not exit within ${timeoutSeconds}s; killing it"
@@ -131,5 +201,5 @@ function Invoke-ExternalProgram([string] $file, [string[]] $arguments, [int] $ti
     return $result
 }
 
-Export-ModuleMember -Function Invoke-ExternalProgram, Get-ApoEndpointContract, Export-ApoEndpointContract, Get-ApoFxValueNames, `
+Export-ModuleMember -Function Invoke-ExternalProgram, Invoke-WithoutJobCredentials, Get-EndpointGuid, Wait-EndpointPair, Get-ApoEndpointContract, Export-ApoEndpointContract, Get-ApoFxValueNames, `
     Get-ApoFxSlots, Get-ApoFxProperties, Format-ApoEffectChain, Test-ApoEqClsid

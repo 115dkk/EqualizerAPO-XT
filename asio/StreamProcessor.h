@@ -49,6 +49,9 @@ namespace eapo::asio
 		double sampleRate = 0.0;
 		uint32_t frames = 0;
 		uint32_t channels[directionCount] = {0, 0};
+		// Diagnostic only: no reader acts on mode or deadlineUs. A future reader
+		// must validate them before use, and they cannot be removed because the
+		// ring layout is shared across versions (audit #566 TD-96).
 		Mode mode = Mode::Sync;
 		uint32_t deadlineUs = 0;          // Sync only; 0 = automatic (a quarter of the period)
 		wchar_t deviceName[64] = {};      // target getDriverName()

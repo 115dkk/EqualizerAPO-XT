@@ -66,6 +66,7 @@ namespace eapo::asio
 		// A record written before DeadlinePercent existed reads as 25.
 		EntryOptions entryOptions(const WrapperRecord& record);
 		void setEntryOptions(WrapperRecord& record, const EntryOptions& options);
+		bool parseEntryOptionText(StreamOptions& options, const std::wstring& key, const std::wstring& value);
 
 		// Whether any record with a direction enabled asks for the engine
 		// host at boot; the Run value follows this (refreshHostAutoStart).

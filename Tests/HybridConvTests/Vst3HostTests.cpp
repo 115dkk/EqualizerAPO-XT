@@ -48,6 +48,7 @@
 #include "platform/windows/TextEncoding.h"
 #include "Tests/TestDirectory.h"
 #include "dsp/MxcsrGuard.h"
+#include "vst/PluginCallGuard.h"
 #include "platform/windows/StackGuarantee.h"
 
 using std::shared_ptr;
@@ -231,8 +232,7 @@ void exerciseUiThreadBinding(bool routed, int cycles, bool beforeAttach)
 		{
 			FilterEngine engine;
 			engine.setAnalysisMode(true);
-			EngineSetup setup;
-			setup.host = EngineHost::Editor;
+			EngineSetup setup{EngineHost::Editor};
 			setup.sampleRate = 48000;
 			setup.inputChannelCount = setup.realChannelCount = setup.outputChannelCount = 2;
 			setup.maxFrameCount = 64;
@@ -460,6 +460,62 @@ TEST_CASE(Vst3HostTests, testInitializationRefusalIsNotReportedAsACrash)
 		"a VST3 initialization refusal is not called a crash");
 	harness.expectTrue(log.find(library->getLibPath()) != wstring::npos,
 		"the initialization-refusal log identifies the library");
+}
+
+TEST_CASE(Vst3HostTests, testLaterInitializationFailureKeepsTheConfigurationAndNamesTheReason)
+{
+	test::TestDirectory files(L"LaterVstInitialization");
+	for (const wchar_t* mode : {testvst3::mode::rejectSecondInitialize, testvst3::mode::throwSecondInitialize})
+	{
+		const wstring bundle = prepareBundle(exeDirectory(), (wstring(L"Audit566-") + mode).c_str(), mode);
+		auto library = loadScenarioLibrary((wstring(L"Audit566-") + mode).c_str(), mode);
+		const wstring baseline = files.trackFile(L"baseline.txt");
+		const wstring configPath = files.trackFile(L"later-instance.txt");
+		const wstring logPath = files.trackFile(wstring(mode) + L".log");
+		{
+			std::ofstream config(baseline, std::ios::binary);
+			config << "Preamp: 0 dB\n";
+		}
+		{
+			std::ofstream config(configPath, std::ios::binary);
+			config << "Copy: 1=0.5*1 2=0.5*2 3=0.5*3 4=0.5*4\n"
+				<< "VSTPlugin: Library \"" << wintext::toNarrowString(bundle, CP_UTF8)
+				<< "\" Gain 0.25\nCopy: 1=0.5*1 2=0.5*2 3=0.5*3 4=0.5*4\n";
+		}
+		Logging::useFile(logPath, false, true, false);
+		{
+			FilterEngine engine;
+			EngineSetup setup{EngineHost::Test};
+			setup.inputChannelCount = 4;
+			setup.realChannelCount = 4;
+			setup.outputChannelCount = 4;
+			setup.maxFrameCount = 1024;
+			setup.customPath = baseline;
+			engine.initialize(setup);
+			std::vector<double> input(4 * 1024, 1.0);
+			std::vector<double> output(input.size(), 0.0);
+			engine.process(output.data(), input.data(), 1024);
+			harness.expectTrue(engine.loadConfig(configPath),
+				"a second instance initialization failure does not reject the configuration");
+			engine.process(output.data(), input.data(), 1024);
+			engine.process(output.data(), input.data(), 1024);
+			harness.expectTrue(std::all_of(output.begin(), output.end(), [](double sample) {
+				return test::nearlyEqual(sample, 0.25, 1.0e-12);
+			}), "a failed second instance passes through while the lines before and after it still process audio");
+		}
+		Logging::useStream(stdout, true, true, false);
+		std::ifstream stream(logPath, std::ios::binary);
+		const std::string log{std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>()};
+		const char* reason = wcscmp(mode, testvst3::mode::rejectSecondInitialize) == 0
+			? "refused initialization" : "threw a C++ exception during initialization";
+		harness.expectTrue(log.find(reason) != std::string::npos,
+			"the second instance failure log names the actual refusal or C++ exception");
+		harness.expectTrue(log.find("crashed during initialization") == std::string::npos,
+			"the second instance refusal is not reported as a crash");
+		auto third = VSTPluginInstance::create(library, VSTPluginInstance::ProcessLevel::Realtime);
+		harness.expectTrue(third->initialize(), "the fixture fails only its second initialization");
+	}
+	files.removeAll();
 }
 
 TEST_CASE(Vst3HostTests, testEngineFaultContainment)
@@ -1051,7 +1107,7 @@ TEST_CASE(Vst3HostTests, testAuxiliaryBusNegotiation)
 	double* outputs[8] = {};
 	for (int channel = 0; channel < 8; channel++)
 		outputs[channel] = outputData[channel];
-	instance.processBlock(inputs, outputs, 4);
+	harness.expectTrue(instance.processBlock(inputs, outputs, 4), "the prepared instance processes the block");
 	instance.stopProcessing();
 	harness.expectNear(outputData[2][3], 0.75, 1e-9, "auxiliary-bus upmixer fills the centre from the stereo input");
 	harness.expectNear(outputData[6][3], 0.125, 1e-9, "auxiliary-bus upmixer fills the left side channel");
@@ -1180,7 +1236,7 @@ TEST_CASE(Vst3HostTests, testStateRoundTripAndNativeEditor)
 	double doubleOutRight[4] = {};
 	double* doubleInputs[] = {doubleInLeft, doubleInRight};
 	double* doubleOutputs[] = {doubleOutLeft, doubleOutRight};
-	instance.processBlock(doubleInputs, doubleOutputs, 4);
+	harness.expectTrue(instance.processBlock(doubleInputs, doubleOutputs, 4), "the prepared instance processes the block");
 	harness.expectTrue(test::nearlyEqual(doubleOutLeft[2], 0.375, 1.0e-9) && test::nearlyEqual(doubleOutRight[0], -0.5, 1.0e-9),
 		"VST3 double processing applies restored state");
 
@@ -1274,7 +1330,7 @@ TEST_CASE(Vst3HostTests, testStateRoundTripAndNativeEditor)
 		"live VST3 edits are not saved before the audio block consumes them");
 	std::fill_n(doubleOutLeft, 4, 0.0);
 	std::fill_n(doubleOutRight, 4, 0.0);
-	instance.processBlock(doubleInputs, doubleOutputs, 4);
+	harness.expectTrue(instance.processBlock(doubleInputs, doubleOutputs, 4), "the prepared instance processes the block");
 	harness.expectTrue(test::nearlyEqual(doubleOutLeft[2], 0.5625, 1.0e-9) && test::nearlyEqual(doubleOutRight[0], -0.75, 1.0e-9),
 		"VST3 editor parameter edits reach audio processing");
 	instance.stopProcessing();
@@ -1432,7 +1488,7 @@ TEST_CASE(Vst3HostTests, testUnimplementedSetProcessingStillProcesses)
 	float outRight[4] = {};
 	float* inputs[] = {inLeft, inRight};
 	float* outputs[] = {outLeft, outRight};
-	instance.processBlock(inputs, outputs, 4);
+	harness.expectTrue(instance.processBlock(inputs, outputs, 4), "the prepared instance processes the block");
 	harness.expectTrue(test::nearlyEqual(outLeft[2], 0.375, 1.0e-9) && test::nearlyEqual(outRight[0], -0.5, 1.0e-9),
 		"the plug-in's gain reaches the audio");
 	instance.stopProcessing();
@@ -2164,7 +2220,7 @@ TEST_CASE(Vst3HostTests, testChannelFillReachesUnselectedChannels)
 		Rendered rendered;
 		{
 			FilterEngine engine;
-			EngineSetup setup;
+			EngineSetup setup{EngineHost::Test};
 			setup.sampleRate = 48000.0f;
 			setup.inputChannelCount = channels;
 			setup.realChannelCount = channels;
@@ -2271,4 +2327,125 @@ TEST_CASE(Vst3HostTests, testChannelFillReachesUnselectedChannels)
 		&& numbered.log.find("passing audio through") != std::string::npos,
 		"a channel number beyond the selection still disables the plug-in");
 	files.removeAll();
+}
+
+namespace
+{
+#ifndef __SANITIZE_ADDRESS__
+volatile unsigned guardStackStop = 0;
+
+__declspec(noinline) int overflowGuardTestStack(unsigned depth)
+{
+	volatile unsigned char frame[4096];
+	frame[0] = static_cast<unsigned char>(depth);
+	frame[sizeof(frame) - 1] = static_cast<unsigned char>(depth >> 8);
+	if (depth == guardStackStop)
+		return frame[0] + frame[sizeof(frame) - 1];
+	return frame[0] + frame[sizeof(frame) - 1] + overflowGuardTestStack(depth + 1);
+}
+#endif
+
+void changeGuardTestFpState(unsigned __int64 saved)
+{
+#if defined(_M_ARM64)
+	restoreFpControlState(saved ^ (3ull << 22));
+#else
+	restoreFpControlState(saved ^ 0x6000u);
+#endif
+}
+}
+
+TEST_CASE(Vst3HostTests, testPluginCallGuardReportsReturnAndRestoresFloatingPointState)
+{
+	const unsigned __int64 before = captureFpControlState();
+	int output = 0;
+	const auto result = pluginCallGuarded([&] {
+		changeGuardTestFpState(before);
+		output = 17;
+	});
+	const auto after = captureFpControlState();
+	restoreFpControlState(before);
+	harness.expectEqual(output, 17, "a guarded call writes its captured result");
+	harness.expectTrue(result.ending == PluginCallResult::Ending::Returned && result.exceptionCode == 0,
+		"a returning call reports a normal ending without an exception code");
+	harness.expectEqual(after, before, "the guard restores floating-point state after a normal return");
+}
+
+TEST_CASE(Vst3HostTests, testPluginCallGuardReportsAccessViolationAndRestoresFloatingPointState)
+{
+#ifdef __SANITIZE_ADDRESS__
+	harness.skip("AddressSanitizer does not run intentional access violations");
+#else
+	const unsigned __int64 before = captureFpControlState();
+	const auto result = pluginCallGuarded([&] {
+		changeGuardTestFpState(before);
+		RaiseException(EXCEPTION_ACCESS_VIOLATION, 0, 0, nullptr);
+	});
+	const auto after = captureFpControlState();
+	restoreFpControlState(before);
+	harness.expectTrue(result.ending == PluginCallResult::Ending::StructuredException
+		&& result.exceptionCode == EXCEPTION_ACCESS_VIOLATION,
+		"a guarded access violation reports its structured exception code");
+	harness.expectEqual(after, before, "the guard restores floating-point state after an access violation");
+#endif
+}
+
+TEST_CASE(Vst3HostTests, testPluginCallGuardRearmsTheStackAndRestoresFloatingPointStateAfterEachOverflow)
+{
+#ifdef __SANITIZE_ADDRESS__
+	harness.skip("AddressSanitizer terminates on intentional stack overflows before SEH");
+#else
+	for (int attempt = 0; attempt < 2; ++attempt)
+	{
+		const unsigned __int64 before = captureFpControlState();
+		const auto result = pluginCallGuarded([&] {
+			changeGuardTestFpState(before);
+			overflowGuardTestStack(1);
+		});
+		const auto after = captureFpControlState();
+		restoreFpControlState(before);
+		harness.expectTrue(result.ending == PluginCallResult::Ending::StackOverflow
+			&& result.exceptionCode == EXCEPTION_STACK_OVERFLOW,
+			"each consecutive stack overflow reports its ending and code");
+		harness.expectEqual(after, before, "the guard restores floating-point state after each stack overflow");
+	}
+#endif
+}
+
+TEST_CASE(Vst3HostTests, testRestoringParametersWithoutAControllerReachesTheProcessor)
+{
+#ifdef __SANITIZE_ADDRESS__
+	harness.skip("The null-controller regression deliberately faults before the fix; excluded under AddressSanitizer");
+#else
+	auto library = loadScenarioLibrary(L"RejectControllerCreationBundle.vst3", testvst3::mode::rejectControllerCreation);
+	auto instance = VSTPluginInstance::create(library, VSTPluginInstance::ProcessLevel::Realtime);
+	harness.require(instance->initialize(), "a component initializes when its controller cannot be created");
+	using CountFunc = int (*)();
+	HMODULE module = GetModuleHandleW(testvst3::mode::rejectControllerCreation);
+	const auto receivedChanges = reinterpret_cast<CountFunc>(GetProcAddress(module, "GetReceivedParameterChangeCount"));
+	harness.require(receivedChanges != nullptr, "the processor parameter-count probe is available");
+
+	PluginState component;
+	CombinedStateHeader header;
+	header.componentSize = sizeof(component);
+	header.parameterCount = 1;
+	CombinedStateParameter parameter;
+	parameter.id = 100;
+	parameter.value = 0.625;
+	std::vector<char> blob(sizeof(header) + sizeof(component) + sizeof(parameter));
+	memcpy(blob.data(), &header, sizeof(header));
+	memcpy(blob.data() + sizeof(header), &component, sizeof(component));
+	memcpy(blob.data() + sizeof(header) + sizeof(component), &parameter, sizeof(parameter));
+	const int before = receivedChanges();
+	harness.expectTrue(static_cast<bool>(instance->writeToEffect(encodeBytes(blob), {})),
+		"restoring a parameter snapshot succeeds without a controller");
+	harness.expectEqual(receivedChanges() - before, 1, "the restored parameter reaches the processor queue");
+	wstring chunk;
+	std::unordered_map<wstring, float> parameters;
+	instance->readFromEffect(chunk, parameters);
+	PluginState restored;
+	restored.gain = 0.625;
+	harness.expectTrue(chunk == encodeState(restored),
+		"the processor applies the queued value instead of the component state's default gain");
+#endif
 }

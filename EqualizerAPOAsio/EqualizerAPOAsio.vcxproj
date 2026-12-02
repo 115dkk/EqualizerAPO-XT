@@ -124,6 +124,7 @@
     <ClCompile Include="..\platform\windows\GuidText.cpp" />
     <ClCompile Include="..\platform\windows\Win32Error.cpp" />
     <ClCompile Include="..\text\WideString.cpp" />
+    <ClCompile Include="..\text\TextFile.cpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="EqualizerAPOAsio.def" />

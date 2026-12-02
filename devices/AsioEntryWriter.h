@@ -18,18 +18,39 @@ enum class DirectoryRequirement { Optional, Required };
 
 inline std::wstring installDirectory(const IRegistry& registry, DirectoryRequirement requirement)
 {
-	const auto directory = registry.valueExists(APP_REGPATH, installPathValueName)
-		? registry.readValue(APP_REGPATH, installPathValueName) : std::wstring();
+	const std::wstring directory = installedDirectory(registry).value_or(std::wstring());
 	if (directory.empty() && requirement == DirectoryRequirement::Required)
 		throw DeviceException(L"The ASIO entry needs the InstallPath value under HKEY_LOCAL_MACHINE\\SOFTWARE\\EqualizerAPO");
 	return directory;
 }
 
+inline bool readAndOverlayOptions(const IRegistry& registry, eapo::asio::WrapperRecord& record,
+	const eapo::asio::EntryOptions& current, const eapo::asio::EntryOptions& selected)
+{
+	eapo::asio::WrapperRecord existing;
+	const bool fresh = !eapo::asio::WrapperRecords::read(registry, record.wrapperClsid, existing);
+	eapo::asio::EntryOptions options = selected;
+	// Options this row changed win; the other direction's row, installed in
+	// the same pass with an untouched selection, must not put them back.
+	if (!fresh)
+	{
+		record = existing;
+		options = eapo::asio::WrapperRecords::entryOptions(record);
+		for (const eapo::asio::EntryOptionField& field : eapo::asio::entryOptionFields)
+		{
+			const uint32_t selectedValue = eapo::asio::entryOptionValue(selected, field.id);
+			if (selectedValue != eapo::asio::entryOptionValue(current, field.id))
+				eapo::asio::setEntryOptionValue(options, field.id, selectedValue);
+		}
+	}
+	eapo::asio::WrapperRecords::setEntryOptions(record, options);
+	return fresh;
+}
+
 inline void writeEntry(IRegistry& registry, const eapo::asio::AsioTarget& target,
-	eapo::asio::WrapperRecord& record, const eapo::asio::EntryOptions& options, const std::wstring& directory)
+	const eapo::asio::WrapperRecord& record, const std::wstring& directory)
 {
 	namespace registration = eapo::asio::AsioRegistration;
-	eapo::asio::WrapperRecords::setEntryOptions(record, options);
 	eapo::asio::WrapperRecords::write(registry, record);
 	// Rebuild the registration views without discarding the merged record.
 	// registerWrapper alone does not remove an earlier 32-bit registration.

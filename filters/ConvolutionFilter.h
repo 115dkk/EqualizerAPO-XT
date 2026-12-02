@@ -20,11 +20,12 @@
 #pragma once
 
 #include <cstddef>
+#include <functional>
 #include <memory>
 
 #include "engine/IFilter.h"
 #include "ConvolverBank.h"
-#include "IrCache.h"
+#include "ImpulseResponseConvolver.h"
 #include "runtime/concurrency/FanOutGovernor.h"
 #include "runtime/concurrency/RealtimeFanOut.h"
 
@@ -32,7 +33,9 @@
 class ConvolutionFilter : public IFilter
 {
 public:
-	ConvolutionFilter(JudgedPath filename, bool ignoreTrailingSilence = true, bool parallelConvolution = true);
+	ConvolutionFilter(JudgedPath filename, bool ignoreTrailingSilence = true,
+		bool parallelConvolution = true,
+		std::function<void(const std::wstring&)> reportLoadFailure = {});
 	virtual ~ConvolutionFilter();
 	// The deferred mute diagnostic's prefix is part of the filter's
 	// observable contract (HybridConvTests pins it), like
@@ -48,24 +51,22 @@ protected:
 	// (GraphicEQFilter, audit #348 F3). Stored rather than virtual: the report
 	// runs from ~ConvolutionFilter(), when a subclass override is gone.
 	ConvolutionFilter(JudgedPath filename, ConvolverMuteDiagnostics& muteDiagnostics,
-		const wchar_t* muteLogPrefix, bool ignoreTrailingSilence = true, bool parallelConvolution = false);
+		const wchar_t* muteLogPrefix, bool ignoreTrailingSilence = true,
+		bool parallelConvolution = false,
+		std::function<void(const std::wstring&)> reportLoadFailure = {});
 	// Builds the units and hands them to bank.install() with frameCount.
 	virtual void initializeFilters(unsigned frameCount);
 	float sampleRate = 0.0f;
 	unsigned channelCount = 0;
 	ConvolverBank bank;
+private:
+	void cleanup();
+
 	// Keeps the cached impulse response alive for this filter's lifetime. The
 	// process-wide cache only holds weak references, so this is what pins the IR
 	// in memory while the filter exists. GraphicEQFilter synthesizes its own IR
 	// and leaves this null.
-	std::shared_ptr<const IrCacheEntry> irEntry;
-
-private:
-	void cleanup();
-
-	JudgedPath filename;
-	bool ignoreTrailingSilence;
-	bool parallelConvolution;
+	ImpulseResponseConvolver impulseResponse;
 	bool parallelWork = false;
 	eapo::rt::FanOut::Lease fanOutLease;
 	eapo::rt::FanOutGovernor fanOutGovernor;

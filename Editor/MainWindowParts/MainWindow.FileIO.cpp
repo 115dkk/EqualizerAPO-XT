@@ -51,15 +51,16 @@ void MainWindow::load(QString path)
 {
 	path = QDir::toNativeSeparators(path);
 
-	forEachFilterTable([&](int i, FilterTable* filterTable) {
-		if (filterTable->getConfigPath() == path)
-		{
-			ui->tabWidget->setCurrentIndex(i);
-		}
+	QStringList openPaths;
+	forEachFilterTable([&](int, FilterTable* filterTable) {
+		openPaths.append(filterTable->getConfigPath());
 	});
-	if (FilterTable* filterTable = currentFilterTable();
-		filterTable != nullptr && filterTable->getConfigPath() == path)
+	const int openIndex = DocumentPaths::findOpenDocument(openPaths, path);
+	if (openIndex >= 0)
+	{
+		ui->tabWidget->setCurrentIndex(openIndex);
 		return;
+	}
 
 	QElapsedTimer timer;
 	timer.start();

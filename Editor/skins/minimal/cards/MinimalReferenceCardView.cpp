@@ -25,7 +25,7 @@ namespace
 // the translated explanation. Browse's LOCATE recovery swap happens in
 // applyState because it depends on the state. The Subwoofer Routing card's
 // panel is its full editor, so its OpenPanel word is EDITOR.
-QString commandToken(ReferenceCardView::ActionRole role, const QString& kind)
+QString commandToken(ReferenceCardView::ActionRole role, ReferenceCardKind kind)
 {
 	switch (role)
 	{
@@ -36,7 +36,7 @@ QString commandToken(ReferenceCardView::ActionRole role, const QString& kind)
 	case ReferenceCardView::ActionRole::Import:
 		return QStringLiteral("IMPORT");
 	case ReferenceCardView::ActionRole::OpenPanel:
-		return kind == QStringLiteral("subwoofer")
+		return kind == ReferenceCardKind::Subwoofer
 			? QStringLiteral("EDITOR") : QStringLiteral("PANEL");
 	case ReferenceCardView::ActionRole::Options:
 		return QStringLiteral("OPT");
@@ -49,7 +49,7 @@ QString commandToken(ReferenceCardView::ActionRole role, const QString& kind)
 }
 }
 
-MinimalReferenceCardView::MinimalReferenceCardView(const QString& kind, QWidget* parent)
+MinimalReferenceCardView::MinimalReferenceCardView(ReferenceCardKind kind, QWidget* parent)
 	: ReferenceCardView(parent), cardKind(kind)
 {
 	// The state's kind (mirrored as the refKind property by the base) is all
@@ -365,7 +365,7 @@ void MinimalReferenceCardView::restateNameFloor()
 	// the name elides only after it. A card keeps the old floor (none). The
 	// Subwoofer Routing line has no floor either: its facts never elide and,
 	// in the longer languages, fill the row beside its three commands.
-	if (!inRow || cardKind == QStringLiteral("subwoofer"))
+	if (!inRow || cardKind == ReferenceCardKind::Subwoofer)
 	{
 		nameLabel->setMinimumWidth(0);
 		return;

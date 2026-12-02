@@ -10,11 +10,11 @@
 #include <QDir>
 #include <QFileInfo>
 
-#include "filters/ConfigFileReference.h"
-#include "filters/ConfigPathPolicy.h"
+#include "services/security/ConfigFileReference.h"
+#include "services/security/ConfigPathPolicy.h"
 #include "services/security/AudioEngineAccess.h"
 
-FileReferenceController::FileReferenceController(const QString& kind,
+FileReferenceController::FileReferenceController(ReferenceCardKind kind,
 	const QString& writtenPath, QObject* parent)
 	: QObject(parent), referenceKind(kind), written(writtenPath.trimmed())
 {

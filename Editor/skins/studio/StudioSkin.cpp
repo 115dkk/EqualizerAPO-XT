@@ -26,7 +26,7 @@ FilterPickerView* StudioSkin::createFilterPicker(QWidget* parent, const SkinToke
 	return new StudioFilterPickerView(tokens, parent);
 }
 
-ReferenceCardView* StudioSkin::createReferenceCardView(const QString& kind, QWidget* parent,
+ReferenceCardView* StudioSkin::createReferenceCardView(ReferenceCardKind kind, QWidget* parent,
 	const SkinTokens& tokens) const
 {
 	Q_UNUSED(tokens);

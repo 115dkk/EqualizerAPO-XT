@@ -34,15 +34,8 @@
 #include <shellapi.h>
 #include <shlwapi.h>
 
-#include "asio/AsioRegistration.h"
-#include "devices/AbstractAPOInfo.h"
 #include "platform/windows/WindowsPath.h"
 #include "services/security/AudioEngineAccess.h"
-#include "devices/DeviceAPOInfo.h"
-#include "devices/DeviceEnumeration.h"
-#include "devices/DeviceAPOInfoKeys.h"
-#include "devices/AsioAPOInfo.h"
-#include "devices/VoicemeeterAPOInfo.h"
 #include "runtime/lifetime/ScopeExit.h"
 #include "services/logging/Logging.h"
 #include "services/logging/TaggedLogger.h"
@@ -204,12 +197,12 @@ void ApoRegistration::cleanupAppRegistry(const std::wstring& installDir, IRegist
 
 	try
 	{
-		const std::wstring autoStartKey = eapo::asio::AsioRegistration::autoStartKey();
-		const std::wstring autoStartName = eapo::asio::AsioRegistration::autoStartValueName();
-		if (registry.keyExists(autoStartKey) && registry.valueExists(autoStartKey, autoStartName)
-			&& containsPathText(registry.readValue(autoStartKey, autoStartName), installDir))
+		if (registry.keyExists(engineHostAutoStartKeyPath)
+			&& registry.valueExists(engineHostAutoStartKeyPath, engineHostAutoStartValueName)
+			&& containsPathText(registry.readValue(engineHostAutoStartKeyPath,
+				engineHostAutoStartValueName), installDir))
 		{
-			registry.deleteValue(autoStartKey, autoStartName);
+			registry.deleteValue(engineHostAutoStartKeyPath, engineHostAutoStartValueName);
 		}
 	}
 	catch (const RegistryError& e)
@@ -306,7 +299,7 @@ ApoRegistration::Result ApoRegistration::install(const std::wstring& installDir,
 }
 
 ApoRegistration::Result ApoRegistration::uninstall(const std::wstring& installDir,
-	IRegistry& registry)
+	const DeviceSweep& sweepDevices, IRegistry& registry)
 {
 	if (!AudioEngineAccess::isElevated())
 		logLine(L"WARN", L"uninstall() is running unelevated; device APO removal and HKLM cleanup will fail");
@@ -341,9 +334,9 @@ ApoRegistration::Result ApoRegistration::uninstall(const std::wstring& installDi
 		}
 	};
 
-	const Result deviceResult = uninstallAllDeviceApos([](const std::wstring& message) {
+	const Result deviceResult = sweepDevices([](const std::wstring& message) {
 		logLine(L"ERR", L"Failed to uninstall APO from device: %s", message.c_str());
-	}, registry);
+	}) ? Result::Success : Result::DeviceUninstallFailed;
 
 	std::wstring dllPath = joinPath(installDir, L"EqualizerAPO.dll");
 	if (fileExists(dllPath))
@@ -359,59 +352,6 @@ ApoRegistration::Result ApoRegistration::uninstall(const std::wstring& installDi
 		logLine(L"WARN", L"Failed to remove start menu shortcuts");
 
 	return deviceResult;
-}
-
-ApoRegistration::Result ApoRegistration::uninstallAllDeviceApos(const DeviceUninstallErrorSink& errorSink,
-	IRegistry& registry, const EndpointProbe& probe)
-{
-	Result result = Result::Success;
-	unsigned removedItems = 0;
-	unsigned failures = 0;
-	auto report = [&](const std::wstring& message) {
-		++failures;
-		if (errorSink)
-			errorSink(message);
-		result = Result::DeviceUninstallFailed;
-	};
-	// Enumeration reports unreadable entries; each uninstall still has its own
-	// guard so a failed operation does not stop the sweep (audit #467 TD-34).
-	auto guarded = [&](const std::wstring& what, const auto& step) {
-		try
-		{
-			step();
-		}
-		catch (const WideError& e)
-		{
-			report(what.empty() ? e.getMessage() : what + L": " + e.getMessage());
-		}
-	};
-	auto uninstallInfo = [&](const std::wstring& what, AbstractAPOInfo& info) {
-		guarded(what, [&] {
-			if (info.isInstalled())
-			{
-				info.uninstall();
-				++removedItems;
-				logLine(L"INFO", L"Uninstall sweep removed APO from %s", what.c_str());
-			}
-		});
-	};
-
-	for (int inputPass = 0; inputPass <= 1; inputPass++)
-	{
-		const bool input = inputPass == 1;
-		const auto enumeration = DeviceEnumeration::enumerate(input, registry, probe,
-			DeviceEnumeration::Unreadable::ReportFailure, DeviceEnumeration::Purpose::Cleanup);
-		for (const auto& failure : enumeration.failures)
-			report(failure);
-		for (const auto& info : enumeration.infos)
-		{
-			const std::wstring label = info->kind() == AbstractAPOInfo::Kind::Endpoint ? info->getDeviceGuid()
-				: info->kind() == AbstractAPOInfo::Kind::Voicemeeter ? L"Voicemeeter" : L"ASIO";
-			uninstallInfo(label, *info);
-		}
-	}
-	logLine(L"INFO", L"Uninstall sweep removed %u item(s); %u failure(s)", removedItems, failures);
-	return result;
 }
 
 // Velopack kills update hooks after 15 s (docs.velopack.io/integrating/hooks).
@@ -623,8 +563,8 @@ ApoRegistration::Verification ApoRegistration::verify(IRegistry& registry, bool 
 		&& registry.keyExists(clsidKeyPath L"\\" + post);
 	if (fix && (!result.registration || refreshRegistration))
 	{
-		const auto directory = registry.valueExists(APP_REGPATH, installPathValueName)
-			? registry.readValue(APP_REGPATH, installPathValueName) : pathutil::exeDirectory();
+		const std::optional<std::wstring> installed = installedDirectory(registry);
+		const std::wstring directory = installed ? *installed : pathutil::exeDirectory();
 		if (directory.empty())
 		{
 			logLine(L"ERR", L"Could not resolve the APO installation directory");

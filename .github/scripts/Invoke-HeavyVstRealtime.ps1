@@ -64,20 +64,37 @@ param(
     [Parameter(Mandatory)] [string] $ProbeDirectory,
     [Parameter(Mandatory)] [string] $SnapshotDirectory,
     [string] $ReverbUrl = $env:HEAVY_REVERB_URL,
+    # The SHA-256 of what -ReverbUrl serves. With it the download is held to
+    # that hash before anything in it runs; without it the check says so.
+    [string] $ReverbSha256 = $env:HEAVY_REVERB_SHA256,
     [string] $UpmixerSource = $env:UPMIXER_BINARY,
     # Where plug-in packages unpack; empty = the root of the drive with the
     # most free space (a 5 GB package does not fit everywhere on a runner).
     [string] $PluginWorkRoot,
     [int] $Seconds = 60,
     [string] $StageRoot = "C:\EqualizerAPO-XT-heavy-vst",
-    [string] $VbCableUrl = "https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack43.zip",
-    [string] $VbCableSha256 = "66FD0A4D9F4896FF41632B7E3D53892C085C4561F53E8AE8D0F0BC10EEDD1CDD",
+    # Empty means the manifest's pin (Shared.VbCable in simd-variants.psd1).
+    [string] $VbCableUrl = "",
+    [string] $VbCableSha256 = "",
     [int] $InfrastructureExitCode = 3
 )
 
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
 Import-Module (Join-Path $PSScriptRoot "ApoEndpointHarness.psm1") -Force
+
+# The secrets are in the parameters now. Out of the environment, so that the
+# third-party installer and the plug-ins this check starts do not inherit
+# them (TECH_DEBT_AUDIT TD-114).
+foreach ($secretVariable in "HEAVY_REVERB_URL", "HEAVY_REVERB_SHA256", "UPMIXER_BINARY") {
+    Remove-Item -LiteralPath "Env:$secretVariable" -ErrorAction SilentlyContinue
+}
+
+# The VB-CABLE pin is the manifest's unless a manual run names another one
+# (TECH_DEBT_AUDIT TD-108).
+$driverPins = (Import-PowerShellDataFile -Path (Join-Path $PSScriptRoot "..\simd-variants.psd1")).Shared
+if (-not $VbCableUrl) { $VbCableUrl = $driverPins.VbCable.Url }
+if (-not $VbCableSha256) { $VbCableSha256 = $driverPins.VbCable.Sha256 }
 
 $renderConnection = "CABLE Input"
 $captureConnection = "CABLE Output"
@@ -105,28 +122,10 @@ $summary = [ordered]@{
 
 function Write-Phase([string] $title) { Write-Host ""; Write-Host "== $title" }
 
-function Get-EndpointGuid([string] $flow, [string] $connectionName) {
-    $root = "Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\$flow"
-    if (-not (Test-Path $root)) { return $null }
-    foreach ($key in Get-ChildItem $root -ErrorAction SilentlyContinue) {
-        $properties = Get-ItemProperty -Path "$($key.PSPath)\Properties" -ErrorAction SilentlyContinue
-        if ($null -eq $properties) { continue }
-        $connection = $properties."{a45c254e-df1c-4efd-8020-67d146a850e0},2"
-        $state = (Get-ItemProperty -Path $key.PSPath -Name DeviceState -ErrorAction SilentlyContinue).DeviceState
-        if ($connection -eq $connectionName -and [int]$state -eq 1) { return $key.PSChildName }
-    }
-    return $null
-}
-
+# The endpoint lookup and the wait are the harness's (TECH_DEBT_AUDIT
+# TD-108); this names the pair of connections this check plays through.
 function Wait-CableEndpoints([int] $timeoutSeconds) {
-    $deadline = (Get-Date).AddSeconds($timeoutSeconds)
-    do {
-        $render = Get-EndpointGuid "Render" $renderConnection
-        $capture = Get-EndpointGuid "Capture" $captureConnection
-        if ($render -and $capture) { return [pscustomobject]@{ Render = $render; Capture = $capture } }
-        Start-Sleep -Seconds 3
-    } while ((Get-Date) -lt $deadline)
-    return $null
+    return Wait-EndpointPair -RenderConnection $renderConnection -CaptureConnection $captureConnection -TimeoutSeconds $timeoutSeconds
 }
 
 function Get-LogLength {
@@ -335,7 +334,7 @@ function Test-InnoInstaller([string] $path) {
 # data), a .vst3 bundle folder, or a bare binary. Returns the bundle and its
 # x86_64-win binary, or $null for an empty secret. Nothing here prints the
 # value; the runner masks it as well.
-function Install-SecretPlugin([string] $source, [string] $label) {
+function Install-SecretPlugin([string] $source, [string] $label, [string] $expectedSha256 = "") {
     if ([string]::IsNullOrWhiteSpace($source)) { return $null }
     $workRoot = $PluginWorkRoot
     if (-not $workRoot) {
@@ -365,6 +364,20 @@ function Install-SecretPlugin([string] $source, [string] $label) {
     if ($magic[0] -eq 0x3C) {
         Write-Host "::error title=heavy-vst infrastructure::the $label address served a web page ($size bytes), not a file. Give the secret a direct download address (a Google Drive or Dropbox share link is converted; other hosts need their direct link)."
         exit $InfrastructureExitCode
+    }
+    # What an address serves can change without the secret changing, and the
+    # next step may run an installer out of it. Neither hash is printed: a
+    # hash would name the plug-in to anyone who looks it up
+    # (TECH_DEBT_AUDIT TD-114).
+    if ($value -match '^https?://') {
+        if ([string]::IsNullOrWhiteSpace($expectedSha256)) {
+            Write-Host "::notice::the $label download is not held to a hash; set the HEAVY_REVERB_SHA256 secret to the SHA-256 of the file behind HEAVY_REVERB_URL to pin it"
+        } elseif ((Get-FileHash -LiteralPath $payload -Algorithm SHA256).Hash -ne $expectedSha256.Trim().ToUpperInvariant()) {
+            Write-Host "::error title=heavy-vst infrastructure::the $label download does not match the pinned SHA-256; nothing from it was run"
+            exit $InfrastructureExitCode
+        } else {
+            Write-Host "$label payload matches the pinned SHA-256"
+        }
     }
     $root = Join-Path $work "unpacked"
     New-Item -ItemType Directory -Force -Path $root | Out-Null
@@ -419,7 +432,7 @@ function Install-SecretPlugin([string] $source, [string] $label) {
 }
 
 Write-Phase "plug-ins"
-$reverb = Install-SecretPlugin $ReverbUrl "reverb"
+$reverb = Install-SecretPlugin $ReverbUrl "reverb" $ReverbSha256
 $upmixer = Install-SecretPlugin $UpmixerSource "upmixer"
 $reverbLibrary = if ($reverb) { $reverb.Library } else { $null }
 $reverbBundle = if ($reverb) { $reverb.Bundle } else { $null }

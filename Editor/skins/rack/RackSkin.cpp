@@ -27,7 +27,7 @@ FilterPickerView* RackSkin::createFilterPicker(QWidget* parent, const SkinTokens
 	return new RackFilterPickerView(tokens, parent);
 }
 
-ReferenceCardView* RackSkin::createReferenceCardView(const QString& kind, QWidget* parent,
+ReferenceCardView* RackSkin::createReferenceCardView(ReferenceCardKind kind, QWidget* parent,
 	const SkinTokens& tokens) const
 {
 	return new RackReferenceCardView(kind, tokens, parent);

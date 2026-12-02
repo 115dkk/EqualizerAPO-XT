@@ -23,7 +23,7 @@
 #include <QProcess>
 #include <QScopeGuard>
 
-#include "filters/ConfigFileReference.h"
+#include "services/security/ConfigFileReference.h"
 #include <QFile>
 #include <QFileInfo>
 #include <QString>
@@ -318,8 +318,16 @@ TEST_CASE(EditorLogicTests, testPluginBundleUnreadableResourcesBlockImportButKee
 		return;
 	}
 	qInfo("Bundle unreadable resources: directory listing deny applied");
-	expectTrue(QDir(resources).entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot).isEmpty(),
-		"Qt returns an empty listing for the denied resource folder");
+	// The deny entry does not bind every process: one whose token has
+	// SeBackupPrivilege enabled lists the folder anyway (a CI runner did,
+	// audit #566 TD-86). The case is about what the scanner does with a folder
+	// it cannot list, so where the folder can be listed there is nothing to check.
+	if (!QDir(resources).entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot).isEmpty())
+	{
+		harness.skip("the deny entry does not stop this process from listing the folder; "
+			"the unreadable-resources check was skipped");
+		return;
+	}
 	const auto manifest = EqAPO::Import::ConfigDependencyScanner::scanPluginLibrary(
 		bundle, temp.path() + "/config/config.txt");
 	// Keep scanning readable siblings for the dialog, but forbid an incomplete import.
@@ -405,7 +413,7 @@ TEST_CASE(EditorLogicTests, testFileReferencesReadLikeTheEngine)
 	expectTrue(destinations.contains("Source/sub dir/child.txt"), "the quoted include is imported");
 	expectTrue(destinations.contains("Source/by-variable.txt"), "the include through a variable is imported");
 
-	FileReferenceController quoted(QStringLiteral("include"), QStringLiteral("\"sub dir\\child.txt\""));
+	FileReferenceController quoted(ReferenceCardKind::Include, QStringLiteral("\"sub dir\\child.txt\""));
 	quoted.resolveAgainstConfig(sourceDir + "/main.txt");
 	expectPath(QDir::fromNativeSeparators(quoted.resolvedPath()), sourceDir + "/sub dir/child.txt");
 	// Answered synchronously, as under the gallery's policy (the product asks
@@ -418,7 +426,7 @@ TEST_CASE(EditorLogicTests, testFileReferencesReadLikeTheEngine)
 	expectFalse(state.missing, "the card finds the quoted include");
 	expectEqual(state.name, QStringLiteral("child.txt"), "and names it without the quotes");
 
-	FileReferenceController variable(QStringLiteral("include"),
+	FileReferenceController variable(ReferenceCardKind::Include,
 		QStringLiteral("%EAPO_XT_TEST_IMPORT_DIR%\\by-variable.txt"));
 	variable.resolveAgainstConfig(sourceDir + "/main.txt");
 	expectPath(QDir::fromNativeSeparators(variable.resolvedPath()), sourceDir + "/by-variable.txt");

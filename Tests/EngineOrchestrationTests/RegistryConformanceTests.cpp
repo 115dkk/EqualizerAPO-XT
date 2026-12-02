@@ -185,6 +185,13 @@ void checkValues(test::Harness& harness, const RegistryUnderTest& under)
 	harness.expect(throwsRegistryError([&] { registry.readValue(key, L"Absent"); }), at + "reading a missing value throws");
 	harness.expect(throwsRegistryError([&] { registry.deleteValue(key, L"Absent"); }), at + "deleting a missing value throws");
 
+	registry.writeQWORDValue(key, L"Stamp", 0x123456789abcdef0ULL);
+	harness.expectEqual(registry.readQWORDValue(key, L"Stamp"), std::uint64_t(0x123456789abcdef0ULL), at + "a QWORD preserves all 64 bits");
+	harness.expect(throwsRegistryError([&] { registry.readQWORDValue(key, L"Absent"); }), at + "a missing QWORD throws");
+	harness.expect(throwsRegistryError([&] { registry.readDWORDValue(key, L"Stamp"); }), at + "a QWORD is not silently narrowed to DWORD");
+	registry.writeValue(key, L"Stamp", L"not a stamp");
+	harness.expect(throwsRegistryError([&] { registry.readQWORDValue(key, L"Stamp"); }), at + "QWORD reading rejects another registry type");
+	if (registry.valueExists(key, L"Stamp")) registry.deleteValue(key, L"Stamp");
 	registry.writeValue(key, L"Text", L"hello");
 	registry.writeValue(key, L"Blank", L"");
 	registry.writeDWORDValue(key, L"Number", 0x12345678);

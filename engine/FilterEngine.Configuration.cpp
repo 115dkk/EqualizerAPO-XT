@@ -25,6 +25,7 @@
 #include <algorithm>
 #include <exception>
 #include <set>
+#include <system_error>
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 
@@ -34,6 +35,7 @@
 #include "audio/ChannelLayout.h"
 #include "ConfigLoadTrace.h"
 #include "ConfigurationFileReader.h"
+#include "FilterSetupFailure.h"
 #include "platform/windows/TextEncoding.h"
 #include "FilterEngine.h"
 // The individual filter factories self-register via REGISTER_FILTER_FACTORY, and
@@ -212,6 +214,11 @@ bool FilterEngine::loadConfig(const wstring& customPath)
 	if (!configChannel.acquirePublishPermit())
 		return false;
 
+	return loadConfigWithPublishPermit(customPath);
+}
+
+bool FilterEngine::loadConfigWithPublishPermit(const wstring& customPath)
+{
 	lock_guard<mutex> lock(loadMutex);
 	const uint64_t observedOversizedBlockCount = oversizedBlockCount.load(std::memory_order_relaxed);
 	if (observedOversizedBlockCount != reportedOversizedBlockCount)
@@ -255,10 +262,16 @@ bool FilterEngine::loadConfig(const wstring& customPath)
 				addFilters(move(newFilters));
 		}
 
-		if (customPath.empty())
-			loadConfigFile(configPath + L"\\config.txt");
-		else
-			loadConfigFile(customPath);
+		// A missing root still means an empty configuration. Any other open error
+		// leaves the running configuration unchanged (audit #566 TD-83).
+		const uint32_t rootOpenError = customPath.empty()
+			? loadConfigFile(configPath + L"\\config.txt") : loadConfigFile(customPath);
+		if (rootOpenError != ERROR_SUCCESS && rootOpenError != ERROR_FILE_NOT_FOUND
+			&& rootOpenError != ERROR_PATH_NOT_FOUND)
+		{
+			throw std::system_error(static_cast<int>(rootOpenError), std::system_category(),
+				"could not open the root configuration file");
+		}
 
 		for (auto it = factories.cbegin(); it != factories.cend(); it++)
 		{
@@ -305,10 +318,14 @@ bool FilterEngine::loadConfig(const wstring& customPath)
 	}
 	catch (const exception& e)
 	{
-		// An exception out of a line leaves the load positioned on it, since
-		// loadConfigFile restores the position only on its way out normally.
-		const wstring where = load.traceLine > 0
-			? L" (line " + std::to_wstring(load.traceLine) + L" of " + load.traceFile + L")" : wstring();
+		// Include frames restore the engine's current trace position while unwinding.
+		// Setup failures carry their own position so the final log still names the
+		// failing line (audit #566 TD-98).
+		const FilterSetupFailure* const setupFailure = dynamic_cast<const FilterSetupFailure*>(&e);
+		const int traceLine = setupFailure != nullptr ? setupFailure->traceLine : load.traceLine;
+		const wstring& traceFile = setupFailure != nullptr ? setupFailure->traceFile : load.traceFile;
+		const wstring where = traceLine > 0
+			? L" (line " + std::to_wstring(traceLine) + L" of " + traceFile + L")" : wstring();
 		rollback();
 		timer.stop();
 		configChannel.releasePublishPermit();
@@ -324,11 +341,23 @@ bool FilterEngine::loadConfig(const wstring& customPath)
 	return false;
 }
 
-void FilterEngine::loadConfigFile(const wstring& path)
+uint32_t FilterEngine::loadConfigFile(const wstring& path)
 {
 	TraceF(L"Loading configuration from %s", path.c_str());
 
-	loadConfigStream(path, ConfigurationFileReader::readWithRetry(path, configChannel.shutdownHandle()));
+	ConfigurationFileReader::ReadResult result;
+	if (configReadRetryPolicy != nullptr)
+	{
+		result = ConfigurationFileReader::readWithRetryResult(path, configChannel.shutdownHandle(),
+			configReadDeadlineMilliseconds, *configReadRetryPolicy);
+	}
+	else
+	{
+		result = ConfigurationFileReader::readWithRetryResult(path, configChannel.shutdownHandle(),
+			configReadDeadlineMilliseconds);
+	}
+	loadConfigStream(path, move(result.stream));
+	return result.openError;
 }
 
 ConfigFileReference::Target FilterEngine::judgeIncludedFile(const wstring& configPath, const wstring& written)
@@ -419,12 +448,16 @@ void FilterEngine::loadConfigStream(const wstring& path, stringstream inputStrea
 				{
 					outcome = factory->createFilter(path, key, value);
 				}
+				catch (const FilterSetupFailure&)
+				{
+					throw;
+				}
 				catch (const exception& e)
 				{
 					// Stamped like reportParseError's log line, so an exception
 					// escaping a factory is as locatable as a parse error
 					// (audit #275 TD-03).
-					LogF(L"%S (line %d of %s)", e.what(), load.traceLine, load.traceFile.c_str());
+					reportParseError(key, wintext::toWideString(e.what(), CP_UTF8));
 				}
 
 				if (outcome.kind == LineOutcome::Kind::NotMine)
@@ -490,7 +523,7 @@ void FilterEngine::addFilters(FilterVector filters)
 			traceEntry.text = L"could not be set up (" + wintext::toWideString(e.what(), CP_UTF8)
 				+ L"), so the configuration was not applied";
 			traceLoadEvent(std::move(traceEntry));
-			throw;
+			throw FilterSetupFailure(e.what(), load.traceFile, load.traceLine);
 		}
 
 		filterInfo->outChannels = load.routing.leave(newChannelNames, filterInfo->inPlace, filter->getSelectChannels());

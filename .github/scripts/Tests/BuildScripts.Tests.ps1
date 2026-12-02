@@ -120,6 +120,21 @@ Describe "extracted build script decisions" {
         (Resolve-BuildVariant -Manifest $manifest -Platform ARM64 -Simd "").MsBuildArchFlag | Should -Be ""
         (Resolve-BuildVariant -Manifest $manifest -Platform x64 -Simd avx10_1).QtArchFlag | Should -Be "/arch:AVX10.1"
         { Resolve-BuildVariant -Manifest $manifest -Platform x64 -Simd nonsense } | Should -Throw
+        # TECH_DEBT_AUDIT TD-35: the name a build leg uploads its product
+        # under has one definition; Package-Artifacts.ps1 must agree with it.
+        $pack = & (Join-Path $PSScriptRoot "..\Package-Artifacts.ps1") `
+            -WorkspaceRoot (Join-Path $PSScriptRoot "..\..\..") -Platform x64 -SimdVariant sse2 -PlanOnly
+        (Resolve-BuildVariant -Manifest $manifest -Platform x64 -Simd sse2).ArtifactName | Should -Be $pack.ArtifactName
+        (Resolve-BuildVariant -Manifest $manifest -Platform x64 -Simd "").ArtifactName |
+            Should -Be "EqualizerAPO-x64-$((Get-PrimaryVariant -Manifest $manifest).Simd)"
+        # New-BuildMatrix.ps1 runs without this module and writes the name itself.
+        # Its GITHUB_OUTPUT lines stay out of the real step output in a job.
+        $savedGithubOutput = $env:GITHUB_OUTPUT
+        $env:GITHUB_OUTPUT = $null
+        try {
+            $matrix = & (Join-Path $PSScriptRoot "..\New-BuildMatrix.ps1") -EventName pull_request -PassThru
+        } finally { $env:GITHUB_OUTPUT = $savedGithubOutput }
+        $matrix.PrimaryArtifact | Should -Be (Resolve-BuildVariant -Manifest $manifest -Platform x64 -Simd "").ArtifactName
 
         # EditorLogicTests' fallback Qt location is the one setup-build.ps1
         # installs to (TECH_DEBT_AUDIT TD-71).
@@ -286,6 +301,18 @@ Describe "extracted build script decisions" {
             Should -Be @("plugin-load")
         $plan.VbCableSha256 | Should -Match "^[0-9A-F]{64}$"
         $plan.VbCableUrl | Should -Match "^https://download\.vb-audio\.com/"
+        # TECH_DEBT_AUDIT TD-108: the virtual drivers are pinned once, in the
+        # manifest. Every script and workflow that installs one used to carry
+        # its own copy of the address and the hash.
+        $pins = (Import-PowerShellDataFile -Path (Join-Path $PSScriptRoot "..\..\simd-variants.psd1")).Shared
+        $plan.VbCableUrl | Should -Be $pins.VbCable.Url
+        $plan.VbCableSha256 | Should -Be $pins.VbCable.Sha256
+        $pins.Scream.Sha256 | Should -Match "^[0-9A-F]{64}$"
+        $elsewhere = @(Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot "..\..") -Recurse -File -Include *.ps1, *.psm1, *.yml |
+            Where-Object { $_.FullName -notmatch '[\\/]Tests[\\/]' } |
+            Select-String -SimpleMatch -Pattern $pins.VbCable.Sha256, $pins.Scream.Sha256, $pins.VbCable.Url, $pins.Scream.Url |
+            ForEach-Object { $_.Path } | Sort-Object -Unique)
+        $elsewhere | Should -BeNullOrEmpty -Because "a second copy of a driver pin lets two checks run on different drivers"
         $plan.RenderConnection | Should -Be "CABLE Input"
         # Send: the receiving instance plays the sender's tone at unity.
         $plan.SendRound.ExpectGainDb | Should -Be 0
@@ -374,6 +401,10 @@ Describe "extracted build script decisions" {
         # maps to its project, which the CodeQL plan must compile.
         $repo = Join-Path $PSScriptRoot "..\..\.."
         $codeql = & (Join-Path $PSScriptRoot "..\Invoke-CodeQLBuild.ps1") -PlanOnly
+        # The scan compiles what the Primary variant compiles (TECH_DEBT_AUDIT TD-35).
+        Import-Module (Join-Path $PSScriptRoot "..\Provisioning.psm1") -Force
+        $codeqlManifest = Import-PowerShellDataFile -Path (Join-Path $PSScriptRoot "..\..\simd-variants.psd1")
+        $codeql.ArchFlag | Should -Be (Get-PrimaryVariant -Manifest $codeqlManifest).ArchFlag
         $scanned = @($codeql.Targets | ForEach-Object { "$($_.Project)|$($_.Platform)" })
         $pack = & (Join-Path $PSScriptRoot "..\Package-Artifacts.ps1") `
             -WorkspaceRoot $repo -Platform x64 -SimdVariant avx2 -PlanOnly
@@ -477,6 +508,36 @@ Describe "extracted build script decisions" {
 
         $variant = & $script -WorkspaceRoot $workspace -Platform x64 -SimdVariant sse2 -Regenerate -PlanOnly
         $variant.Mode | Should -Be "RecordVariant"
+    }
+
+    It "runs the suite under a deadline, like the other four" {
+        # TECH_DEBT_AUDIT TD-29: without one, a hang here lasted until the
+        # job's own limit of six hours.
+        $workspace = Join-Path $TestDrive "art-deadline"
+        $script = Join-Path $PSScriptRoot "..\Invoke-AudioRegression.ps1"
+
+        $default = & $script -WorkspaceRoot $workspace -Platform x64 -SimdVariant avx2 -PlanOnly
+        $default.TimeoutSeconds | Should -Be 900
+        $default.WorkingDirectory | Should -Be (Join-Path $workspace "Tests\AudioRegressionTests")
+
+        $short = & $script -WorkspaceRoot $workspace -Platform x64 -SimdVariant avx2 -TimeoutMinutes 2 -PlanOnly
+        $short.TimeoutSeconds | Should -Be 120
+
+        (Get-Content -LiteralPath $script -Raw) | Should -Match 'Invoke-TestExecutable -Name "AudioRegressionTests"'
+    }
+
+    It "says which PowerShell the scripts a developer starts by hand need" {
+        # TECH_DEBT_AUDIT TD-109: under Windows PowerShell 5.1 the build
+        # scripts stopped at their first line with a positional-parameter
+        # error. CI only ever runs them with pwsh, so that is what they ask for.
+        $repo = Join-Path $PSScriptRoot "..\..\.."
+        foreach ($entry in @("setup-build.ps1", ".github\scripts\Build-Solution.ps1", ".github\scripts\Build-QtApps.ps1")) {
+            $path = Join-Path $repo $entry
+            $tokens = $null
+            $errors = $null
+            $ast = [System.Management.Automation.Language.Parser]::ParseFile($path, [ref] $tokens, [ref] $errors)
+            $ast.ScriptRequirements.RequiredPSVersion | Should -Be ([version] "7.0") -Because "$entry is run by hand"
+        }
     }
 }
 

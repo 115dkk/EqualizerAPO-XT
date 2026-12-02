@@ -25,7 +25,7 @@
 #include "SubwooferRouting/Compiler.h"
 #include "SubwooferRouting/StateCodec.h"
 #include "engine/ConfigurationFileReader.h"
-#include "filters/ConfigFileReference.h"
+#include "services/security/ConfigFileReference.h"
 #include "filters/FilterFactoryRegistry.h"
 #include "SubwooferRoutingCommand.h"
 #include "SubwooferRoutingFilter.h"

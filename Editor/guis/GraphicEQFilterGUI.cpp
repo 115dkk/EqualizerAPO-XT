@@ -364,19 +364,8 @@ void GraphicEQFilterGUI::on_actionInvertResponse_triggered()
 void GraphicEQFilterGUI::on_actionNormalizeResponse_triggered()
 {
 	vector<FilterNode> newNodes = scene->getNodes();
-
-	double maxGain = -DBL_MAX;
-	for (FilterNode node : newNodes)
+	if (GraphicEQCsv::normalize(newNodes))
 	{
-		if (node.dbGain > maxGain)
-			maxGain = node.dbGain;
-	}
-
-	if (maxGain != 0)
-	{
-		for (FilterNode& node : newNodes)
-			node.dbGain -= maxGain;
-
 		scene->setNodes(newNodes);
 		emit updateModel();
 	}

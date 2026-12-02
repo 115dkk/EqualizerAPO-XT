@@ -41,6 +41,17 @@ public:
 	HRESULT getLatency(HNSTIME* time);
 	bool lockForProcess(UINT32 inputCount, APO_CONNECTION_DESCRIPTOR** inputs,
 		UINT32 outputCount, APO_CONNECTION_DESCRIPTOR** outputs);
+	template<class BaseLock>
+	HRESULT lockWithBase(UINT32 inputCount, APO_CONNECTION_DESCRIPTOR** inputs,
+		UINT32 outputCount, APO_CONNECTION_DESCRIPTOR** outputs, const BaseLock& baseLock)
+	{
+		lockForProcess(inputCount, inputs, outputCount, outputs);
+		const HRESULT result = baseLock();
+		// audit #566 TD-100: a failed base lock must not leave the child locked.
+		if (FAILED(result))
+			unlockForProcess();
+		return result;
+	}
 	void unlockForProcess();
 	// Real-time forwarding only: no allocation, synchronization, or logging.
 	void process(UINT32 inputCount, APO_CONNECTION_PROPERTY** inputs,

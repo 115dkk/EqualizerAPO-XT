@@ -414,8 +414,7 @@ void MatrixSkin::paintAnalysisGraph(QPainter& painter, const AnalysisGraphState&
 			// never had. The scan rule stays (the board is still addressing
 			// that column) and the gap posting above says why nothing is
 			// there. Magnitude always has a reading, so it always brackets.
-			const bool noReading = state.metric != AnalysisMetric::MagnitudeDb
-				&& state.cursorText.isEmpty();
+			const bool noReading = !state.hasReading;
 			if (!noReading)
 			{
 				const int crossY = qRound(state.curveYAtCursor);

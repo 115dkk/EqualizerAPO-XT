@@ -1,4 +1,4 @@
-﻿/*
+/*
 	This file is part of EqualizerAPO, a system-wide equalizer.
 	Copyright (C) 2012  Jonas Thedering
 
@@ -43,7 +43,7 @@
 #include "../devices/ApoRuntimeFacts.h"
 #include "../platform/windows/NamedPipeSecurity.h"
 #include "../devices/DeviceAPOInfo.h"
-#include "../devices/DeviceAPOInfoKeys.h"
+#include "services/registry/DeviceAPOInfoKeys.h"
 #include "../devices/DeviceTestWire.h"
 #include "EqualizerAPO.h"
 
@@ -156,7 +156,6 @@ HRESULT EqualizerAPO::Initialize(UINT32 cbDataSize, BYTE* pbyData)
 	{
 		LogF(L"Could not convert apo guid to guid string");
 	}
-	engineSetup.host = EngineHost::Apo;
 	engineSetup.preMix = (apoGuid == EQUALIZERAPO_PRE_MIX_GUID) != 0;
 
 	winutil::PropVariant var;
@@ -191,9 +190,17 @@ HRESULT EqualizerAPO::Initialize(UINT32 cbDataSize, BYTE* pbyData)
 		if (systemRegistry().valueExists(APP_REGPATH, deviceTestPipeValueName))
 		{
 			const wstring rawPipeName = systemRegistry().readValue(APP_REGPATH, deviceTestPipeValueName);
-			deviceTestPipeName = sanitizeDeviceTestPipeName(rawPipeName);
-			if (deviceTestPipeName.empty() && !rawPipeName.empty())
-				LogF(L"Ignoring device test pipe name with characters outside the pipe namespace");
+			std::optional<std::uint64_t> stamp;
+			if (systemRegistry().valueExists(APP_REGPATH, deviceTestPipeStampValueName))
+				stamp = systemRegistry().readQWORDValue(APP_REGPATH, deviceTestPipeStampValueName);
+			FILETIME now;
+			GetSystemTimeAsFileTime(&now);
+			if (!devicetest::wire::registrationIsStale(stamp, (std::uint64_t(now.dwHighDateTime) << 32) | now.dwLowDateTime))
+			{
+				deviceTestPipeName = sanitizeDeviceTestPipeName(rawPipeName);
+				if (deviceTestPipeName.empty() && !rawPipeName.empty())
+					LogF(L"Ignoring device test pipe name with characters outside the pipe namespace");
+			}
 		}
 	}
 	catch (const RegistryError& e)
@@ -369,11 +376,11 @@ HRESULT EqualizerAPO::LockForProcess(UINT32 u32NumInputConnections,
 			outFormat.dwBytesPerSampleContainer, outFormat.dwValidBitsPerSample);
 	}
 
-	child.lockForProcess(u32NumInputConnections, ppInputConnections, u32NumOutputConnections,
-		ppOutputConnections);
-
-	hr = CBaseAudioProcessingObject::LockForProcess(u32NumInputConnections, ppInputConnections,
-		u32NumOutputConnections, ppOutputConnections);
+	hr = child.lockWithBase(u32NumInputConnections, ppInputConnections, u32NumOutputConnections,
+		ppOutputConnections, [&]() {
+			return CBaseAudioProcessingObject::LockForProcess(u32NumInputConnections, ppInputConnections,
+				u32NumOutputConnections, ppOutputConnections);
+		});
 	if (FAILED(hr))
 	{
 		LogF(L"Error in CBaseAudioProcessingObject::LockForProcess");

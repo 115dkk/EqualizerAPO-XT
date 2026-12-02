@@ -238,7 +238,7 @@ jobs:
       #
       #   The per-channel Velopack Setup asset name doubles the channel because
       #   the packId already embeds it (assetName() in
-      #   Installer/AutoInstaller.cpp and the create-release job in build.yml):
+      #   Installer/AutoInstallerLogic.cpp and the create-release job in build.yml):
       #       EqualizerAPO-XT-x64-avx2-x64-avx2-Setup.exe
       #   Velopack's Setup.exe accepts --silent (launchSetup() in
       #   Installer/AutoInstaller.cpp forwards it).

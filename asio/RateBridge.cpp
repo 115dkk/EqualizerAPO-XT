@@ -5,6 +5,7 @@
 */
 
 #include "asio/RateBridge.h"
+#include "asio/RatePlan.h"
 
 #include <algorithm>
 #include <cmath>
@@ -108,7 +109,7 @@ namespace eapo::asio
 	void RateBridge::prepare(double applicationRate, double deviceRate, uint32_t applicationFrames,
 		uint32_t deviceFrames, const std::vector<bool>& openInputs, const std::vector<bool>& openOutputs)
 	{
-		if (!RateConverter::supports(applicationRate, deviceRate) || !RateConverter::supports(deviceRate, applicationRate)
+		if (!rateplan::convertible(applicationRate, deviceRate)
 			|| applicationFrames == 0 || deviceFrames == 0 || (openInputs.empty() && openOutputs.empty()))
 			throw std::invalid_argument("Unsupported rate bridge format");
 		RateBridge prepared;

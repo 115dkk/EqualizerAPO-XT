@@ -42,10 +42,12 @@ namespace
 
 MultiConvolutionFilter::MultiConvolutionFilter(
 	const vector<MultiConvolutionCommand::Mapping>& mappingSpecs, JudgedPath filename,
-	bool ignoreTrailingSilence, bool parallelConvolution)
-	: mappings(mappingSpecs), filename(std::move(filename)),
-	  ignoreTrailingSilence(ignoreTrailingSilence), parallelConvolution(parallelConvolution), sampleRate(0.0f),
-	  bank(muteDiagnostics, kFrameCountMismatchLogPrefix), unitCount(0)
+	bool ignoreTrailingSilence, bool parallelConvolution,
+	std::function<void(const std::wstring&)> reportLoadFailure)
+	: mappings(mappingSpecs),
+	  impulseResponse(std::move(filename), ignoreTrailingSilence, parallelConvolution,
+		  std::move(reportLoadFailure)),
+	  sampleRate(0.0f), bank(muteDiagnostics, kFrameCountMismatchLogPrefix), unitCount(0)
 {
 }
 
@@ -85,12 +87,11 @@ vector<wstring> MultiConvolutionFilter::initialize(float sampleRate, unsigned ma
 	// Shared IR intake + cache (IrCache.cpp): validates the file, deinterleaves
 	// to channel-major buffers, and lets a config reload (or another filter on
 	// the same IR) skip the disk read entirely.
-	const wstring displayPath = filename.path();
-	auto ir = loadIrCached(filename, sampleRate, ignoreTrailingSilence);
-	filename = JudgedPath{};
-	if (!ir)
+	const ImpulseResponseConvolver::Loaded loaded = impulseResponse.load(sampleRate);
+	if (!loaded)
 		return outChannelNames;
-	irEntry = ir;
+	const IrCacheEntry* const ir = loaded.entry;
+	const wstring& displayPath = loaded.displayPath;
 
 	const unsigned irChannels = ir->channels;
 	const unsigned irFrames = ir->frames;
@@ -175,16 +176,9 @@ vector<wstring> MultiConvolutionFilter::initialize(float sampleRate, unsigned ma
 	if (!bank.installed())
 		return outChannelNames;
 	unitCount = next;
-	if (parallelConvolution && unitCount >= 2)
-	{
-		// Workers are started only for a filter that will use them.
-		parallelWork = useConvolverFanOut(unitCount, irFrames, *bank.unit(0));
-		if (parallelWork)
-		{
-			fanOutGovernor = {};
-			fanOutLease = eapo::rt::FanOut::Lease::acquire();
-		}
-	}
+	// Workers are started only for a filter that will use them.
+	impulseResponse.armFanOut(bank, unitCount, irFrames, parallelWork,
+		fanOutLease, fanOutGovernor);
 
 	return outChannelNames;
 }
@@ -260,15 +254,11 @@ void MultiConvolutionFilter::reportLatency(const vector<unsigned>& input,
 
 void MultiConvolutionFilter::cleanup()
 {
-	fanOutLease = {};
-	fanOutGovernor = {};
-	parallelWork = false;
 	// Deferred report of the mute path that process() took on the audio
 	// thread, then disarm and release the units (close-then-free), in one call.
-	bank.finishAndReport();
 	// Release this filter's hold on the cached IR; the weak-ptr cache frees the
 	// entry once the last user drops it.
-	irEntry.reset();
+	impulseResponse.cleanup(bank, parallelWork, fanOutLease, fanOutGovernor);
 	unitCount = 0;
 	unitFactors.clear();
 	plans.clear();

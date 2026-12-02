@@ -35,13 +35,33 @@ class QAbstractButton;
 class QLineEdit;
 class QStackedLayout;
 
+// What a reference card points at. The views branch on the enum; the text
+// referenceCardKindName gives is what the refKind dynamic property carries.
+// Not FilterCardKind: that enum has one Convolution for Convolution and
+// MultiConvolution, which the views tell apart, and spells the Subwoofer
+// Routing kind "subwooferrouting" (audit #566 TD-118). Unknown, the default,
+// takes every view's fallthrough branch and an empty refKind.
+enum class ReferenceCardKind
+{
+	Unknown,
+	Include,
+	Convolution,
+	MultiConvolution,
+	Vst,
+	Subwoofer
+};
+
+// "include", "convolution", "multiconvolution", "vst", "subwoofer"; empty for
+// Unknown.
+QString referenceCardKindName(ReferenceCardKind kind);
+
 // One render state of a reference card. The host editor computes it (resolving
 // the reference, probing the target) and hands it to setState whenever it
 // changes; views render it and never mutate it.
 struct ReferenceCardState
 {
 	// "include", "convolution", "multiconvolution", "vst" or "subwoofer".
-	QString kind;
+	ReferenceCardKind kind = ReferenceCardKind::Unknown;
 	// Primary label: the plugin display name (VST, once the library loaded) or
 	// the target file name (for "subwoofer", the profile's name).
 	QString name;
@@ -144,6 +164,12 @@ public:
 	// The default appends it to the content layout; each skin's view
 	// overrides to seat it in its own geometry.
 	virtual void placeBusStrip(QWidget* strip);
+	// Told by the skin's prepareCommandRow that the view is the editor of a
+	// Modern row (CommandRowInfo::inlineRow), after the view is mounted in
+	// the row's body. One-way: a skin or mode switch rebuilds the row. The
+	// default keeps the card arrangement; each skin's view that lays itself
+	// out differently in a row overrides it.
+	virtual void setInlineRow(bool inlineRow);
 
 	// Stores the state, lets the subclass apply it, and re-evaluates QSS
 	// against the refreshed dynamic properties (refKind/refMissing/

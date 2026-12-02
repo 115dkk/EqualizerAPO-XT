@@ -15,7 +15,7 @@
 #include <audioclient.h>
 #include <mmdeviceapi.h>
 
-#include "devices/DeviceAPOInfoKeys.h"
+#include "services/registry/DeviceAPOInfoKeys.h"
 #include "devices/ReceiverEndpoints.h"
 #include "platform/windows/ComPtr.h"
 #include "platform/windows/EndpointId.h"

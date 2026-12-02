@@ -182,8 +182,10 @@ void SendCardEditor::loadEndpoints()
 		for (const std::shared_ptr<AbstractAPOInfo>& device : filterTable->getOutputDevices())
 		{
 			// ASIO and Voicemeeter entries are not endpoints of the audio
-			// service; a Send line cannot reach them.
-			if (device == nullptr || !device->getTransportLabel().empty())
+			// service; a Send line cannot reach them. The entry says what it
+			// is; its display label is not asked (audit #566 TD-34).
+			if (device == nullptr || device->kind() == AbstractAPOInfo::Kind::Asio
+				|| device->kind() == AbstractAPOInfo::Kind::Voicemeeter)
 				continue;
 			SendCardModel::Endpoint endpoint;
 			endpoint.guid = QString::fromStdWString(device->getDeviceGuid());

@@ -185,28 +185,35 @@ bool VSTPluginInstance::prepareForProcessing(float rate, int blockSize, InputWid
 	return true;
 }
 
-void VSTPluginInstance::processBlock(double** input, double** output, unsigned frames)
+bool VSTPluginInstance::processBlock(double** input, double** output, unsigned frames)
 {
 	if (frames > processingFrames || !workspace)
-		return;
+		return false;
 	if (canDoubleReplacing())
 		processDoubleReplacing(input, output, static_cast<int>(frames));
 	else
 	{
 		for (int channel = 0; channel < processingInputs; channel++)
 			sampleconv::demote(workspace->floatInputs[channel], input[channel], frames);
-		processBlock(workspace->floatInputs.data(), workspace->floatOutputs.data(), frames);
+		if (!processBlock(workspace->floatInputs.data(), workspace->floatOutputs.data(), frames))
+			return false;
 		for (int channel = 0; channel < processingOutputs; channel++)
 			sampleconv::promote(output[channel], workspace->floatOutputs[channel], frames);
 	}
+	return true;
 }
 
-void VSTPluginInstance::processBlock(float** input, float** output, unsigned frames)
+bool VSTPluginInstance::processBlock(float** input, float** output, unsigned frames)
 {
 	if (frames > processingFrames || !workspace)
-		return;
+		return false;
 	if (canDoubleReplacing())
 	{
+		// audit #566 TD-97: refuse before touching buffers if preparation did
+		// not allocate the float-to-double conversion planes.
+		if (workspace->doubleInputs.size() < static_cast<size_t>(processingInputs)
+			|| workspace->doubleOutputs.size() < static_cast<size_t>(processingOutputs))
+			return false;
 		for (int channel = 0; channel < processingInputs; channel++)
 			sampleconv::promote(workspace->doubleInputs[channel], input[channel], frames);
 		processDoubleReplacing(workspace->doubleInputs.data(), workspace->doubleOutputs.data(), static_cast<int>(frames));
@@ -221,6 +228,7 @@ void VSTPluginInstance::processBlock(float** input, float** output, unsigned fra
 			std::fill_n(output[channel], frames, 0.0f);
 		process(input, output, static_cast<int>(frames));
 	}
+	return true;
 }
 
 bool VSTPluginInstance::ProcessingLease::acquire(VSTPluginInstance* instance)

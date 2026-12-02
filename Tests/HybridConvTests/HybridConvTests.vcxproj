@@ -112,8 +112,8 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\TestVst2Plugin\TestVst2Protocol.h" />
-    <ClInclude Include="..\..\filters\ConfigFileReference.h" />
-    <ClInclude Include="..\..\filters\ConfigPathPolicy.h" />
+    <ClInclude Include="..\..\services\security\ConfigFileReference.h" />
+    <ClInclude Include="..\..\services\security\ConfigPathPolicy.h" />
     <ClInclude Include="..\..\libHybridConv-0.1.1\libHybridConv_eapo.h" />
     <ClInclude Include="..\TestVst3Plugin\TestVst3Protocol.h" />
     <ClInclude Include="..\PluginUiThreadRunner.h" />

@@ -26,7 +26,7 @@ class StudioReferenceCardView : public ReferenceCardView
 	Q_OBJECT
 
 public:
-	explicit StudioReferenceCardView(const QString& kind, QWidget* parent = nullptr);
+	explicit StudioReferenceCardView(ReferenceCardKind kind, QWidget* parent = nullptr);
 
 	void addLeadingWidget(QWidget* widget) override;
 	void placeBusStrip(QWidget* strip) override;

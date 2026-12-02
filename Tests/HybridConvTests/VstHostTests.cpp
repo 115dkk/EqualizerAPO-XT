@@ -512,6 +512,37 @@ TEST_CASE(VstHostTests, testRejectedNegotiationMetadata)
 	}
 }
 
+TEST_CASE(VstHostTests, testAFloatBlockWithoutDoubleConversionBuffersIsRefusedWithoutTouchingOutput)
+{
+#ifdef __SANITIZE_ADDRESS__
+	harness.skip("The missing-conversion regression deliberately faults before the fix; excluded under AddressSanitizer");
+#else
+	auto library = VSTPluginLibrary::getInstance(exeDirectory() + L"/TestVst2Plugin.dll");
+	harness.require(VSTPluginLibrary::load(library->getLibPath()).succeeded(), "the double-processing fixture loads");
+	SetEnvironmentVariableW(L"EAPO_TEST_VST_METADATA", L"double");
+	auto instance = VSTPluginInstance::create(library, VSTPluginInstance::ProcessLevel::Realtime);
+	const bool initialized = instance->initialize();
+	SetEnvironmentVariableW(L"EAPO_TEST_VST_METADATA", nullptr);
+	harness.require(initialized, "the double-processing fixture initializes");
+	harness.require(instance->prepareForProcessing(48000.0f, 4), "the instance prepares with the default input width");
+	harness.require(instance->startProcessing(), "the fixture starts processing");
+	float inputLeft[4] = {1.0f, 0.5f, -0.5f, -1.0f};
+	float inputRight[4] = {-1.0f, -0.5f, 0.5f, 1.0f};
+	float outputLeft[4] = {9.0f, 9.0f, 9.0f, 9.0f};
+	float outputRight[4] = {7.0f, 7.0f, 7.0f, 7.0f};
+	float* inputs[] = {inputLeft, inputRight};
+	float* outputs[] = {outputLeft, outputRight};
+	harness.expectFalse(instance->processBlock(inputs, outputs, 4),
+		"a float block requiring unprepared double conversion buffers is refused");
+	for (int frame = 0; frame < 4; ++frame)
+	{
+		harness.expectEqual(outputLeft[frame], 9.0f, "refusal preserves every left output sentinel");
+		harness.expectEqual(outputRight[frame], 7.0f, "refusal preserves every right output sentinel");
+	}
+	instance->stopProcessing();
+#endif
+}
+
 TEST_CASE(VstHostTests, testProcessBlockWidthsAndLease)
 {
 	auto library = VSTPluginLibrary::getInstance(exeDirectory() + L"\\TestVst2Plugin.dll");
@@ -543,7 +574,7 @@ TEST_CASE(VstHostTests, testProcessBlockWidthsAndLease)
 			{
 				std::fill_n(outLeft, 4, 9.0);
 				std::fill_n(outRight, 4, 9.0);
-				instance->processBlock(input, output, 4);
+				harness.expectTrue(instance->processBlock(input, output, 4), "the prepared instance processes the block");
 				for (int frame = 0; frame < 4; frame++)
 				{
 					harness.expectNear(outLeft[frame], left[frame] * 0.5, 1e-9, "selected width matches engine left output");
@@ -553,7 +584,7 @@ TEST_CASE(VstHostTests, testProcessBlockWidthsAndLease)
 			float previewIn[] = {0.25f, 0.5f, 0.75f, 1.0f}, previewOut[4] = {}, previewRight[4] = {};
 			float* previewInputs[] = {previewIn, previewIn};
 			float* previewOutputs[] = {previewOut, previewRight};
-			instance->processBlock(previewInputs, previewOutputs, 4);
+			harness.expectTrue(instance->processBlock(previewInputs, previewOutputs, 4), "the prepared instance processes the block");
 			harness.expectNear(previewOut[3], 0.5, 1e-9, "float preview uses the selected plug-in width");
 		}
 		harness.expectFalse(instance->canProcessNow(), "owner stops processing when its scope ends");
@@ -1085,7 +1116,7 @@ TEST_CASE(VstHostTests, testProcessingFollowsState)
 
 	double* inArray[2] = { inLeft.data(), inRight.data() };
 	double* outArray[2] = { outLeft.data(), outRight.data() };
-	instance->processBlock(inArray, outArray, frameCount);
+	harness.expectTrue(instance->processBlock(inArray, outArray, frameCount), "the prepared instance processes the block");
 
 	bool audioMatches = true;
 	for (int i = 0; i < frameCount && audioMatches; ++i)
@@ -1106,7 +1137,7 @@ TEST_CASE(VstHostTests, testProcessingFollowsState)
 
 	vector<double> unityOutLeft(frameCount, 0.0), unityOutRight(frameCount, 0.0);
 	double* unityOutArray[2] = { unityOutLeft.data(), unityOutRight.data() };
-	instance->processBlock(inArray, unityOutArray, frameCount);
+	harness.expectTrue(instance->processBlock(inArray, unityOutArray, frameCount), "the prepared instance processes the block");
 
 	bool unityMatches = true;
 	for (int i = 0; i < frameCount && unityMatches; ++i)

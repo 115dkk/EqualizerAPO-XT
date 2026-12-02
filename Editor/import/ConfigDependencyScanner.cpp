@@ -8,7 +8,7 @@
 #include "ImportFileSystem.h"
 #include "../ConfigFileCodec.h"
 #include "../widgets/FilterCardModel.h"
-#include "filters/ConfigFileReference.h"
+#include "services/security/ConfigFileReference.h"
 #include "filters/MultiConvolutionCommand.h"
 #include "filters/VSTPluginCommand.h"
 #include "filters/subwooferRouting/SubwooferRoutingCommand.h"

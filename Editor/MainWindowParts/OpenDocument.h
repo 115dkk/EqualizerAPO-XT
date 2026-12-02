@@ -103,6 +103,12 @@ namespace RecentFiles
 void remember(QStringList& recentFiles, const QString& path);
 }
 
+namespace DocumentPaths
+{
+bool sameFile(const QString& left, const QString& right);
+int findOpenDocument(const QStringList& openPaths, const QString& path);
+}
+
 // What MainWindow keeps per tab. The page is the tab widget's page (the
 // scroll area around table), which finds the document again after the user
 // moved the tab.

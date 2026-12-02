@@ -112,7 +112,9 @@
     <ClCompile Include="PanelMonitorGateTests.cpp" />
     <ClCompile Include="PluginUiThreadBridgeTests.cpp" />
     <ClCompile Include="..\..\Editor\helpers\PluginUiThreadBridge.cpp" />
+    <ClCompile Include="..\..\Editor\helpers\BackgroundProbe.cpp" />
     <ClCompile Include="InfrastructureTests.cpp" />
+    <ClCompile Include="..\..\Editor\EditorGateArguments.cpp" />
     <ClCompile Include="..\..\Editor\helpers\CrashHandler.cpp" />
     <ClCompile Include="FilterCardModelTests.cpp" />
     <ClCompile Include="FilterListModelTests.cpp" />
@@ -180,6 +182,7 @@
     <ClCompile Include="..\..\Editor\widgets\cards\ReferenceProbeRequests.cpp" />
     <ClCompile Include="..\..\Editor\widgets\cards\ReferencePresence.cpp" />
     <ClCompile Include="..\..\Editor\widgets\cards\GraphicEQCsv.cpp" />
+    <ClCompile Include="..\..\Editor\widgets\cards\ConvolutionFileInfo.cpp" />
     <ClCompile Include="..\..\Editor\widgets\cards\ReferenceCardState.cpp" />
     <ClCompile Include="..\..\Editor\widgets\cards\VSTBusModel.cpp" />
     <ClCompile Include="..\..\Editor\widgets\cards\VSTSlotFillModel.cpp" />
@@ -217,6 +220,7 @@
     <ClInclude Include="..\..\Editor\skins\SkinThemeData.h" />
     <ClInclude Include="..\..\Editor\import\ImportManifest.h" />
     <ClInclude Include="..\..\Editor\helpers\PluginUiThreadBridge.h" />
+    <ClInclude Include="..\..\Editor\helpers\BackgroundProbe.h" />
     <ClInclude Include="..\..\Editor\helpers\VstChunkScan.h" />
     <ClInclude Include="..\..\Editor\helpers\VstChunkState.h" />
     <ClInclude Include="..\..\Editor\helpers\VstPanelCrashMarker.h" />
@@ -238,12 +242,14 @@
     <ClInclude Include="..\..\Editor\widgets\cards\ReferenceProbeRequests.h" />
     <ClInclude Include="..\..\Editor\widgets\cards\ReferencePresence.h" />
     <ClInclude Include="..\..\Editor\widgets\cards\GraphicEQCsv.h" />
+    <ClInclude Include="..\..\Editor\widgets\cards\ConvolutionFileInfo.h" />
     <ClInclude Include="..\..\Editor\widgets\cards\VSTAutomatedRead.h" />
     <ClInclude Include="..\..\Editor\widgets\cards\VSTPanelIntent.h" />
     <ClInclude Include="..\..\Editor\widgets\cards\VSTBusVerdict.h" />
     <ClInclude Include="..\..\Editor\analysis\AnalysisPanelState.h" />
     <ClInclude Include="..\..\Editor\widgets\DeviceFormatBadgeState.h" />
     <ClInclude Include="..\..\Editor\MainWindowParts\OpenDocument.h" />
+    <ClInclude Include="..\..\Editor\EditorGateArguments.h" />
     <ClInclude Include="..\..\filters\BiQuad.h" />
     <ClInclude Include="..\..\filters\DeviceCommand.h" />
     <ClInclude Include="..\..\platform\windows\TextEncoding.h" />

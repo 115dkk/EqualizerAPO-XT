@@ -5,6 +5,7 @@
 */
 
 #include "asio/AsioWrapper.h"
+#include "asio/RatePlan.h"
 #include "asio/Clock.h"
 #include "asio/DriverNameText.h"
 #include "services/logging/Logging.h"
@@ -184,8 +185,7 @@ namespace eapo::asio
 	{
 		ASIOSampleRate deviceRate = 0.0;
 		if (resamplingDeviceRate(deviceRate))
-			return sampleRate == deviceRate
-				|| (RateConverter::supports(sampleRate, deviceRate) && RateConverter::supports(deviceRate, sampleRate))
+			return rateplan::accepts(sampleRate, deviceRate, options_.allowResampling)
 				? ASE_OK : ASE_NoClock;
 		return target_->canSampleRate(sampleRate);
 	}
@@ -197,7 +197,7 @@ namespace eapo::asio
 		{
 			if (sampleRate == nullptr)
 				return ASE_InvalidParameter;
-			*sampleRate = state() >= State::Prepared ? applicationRate_ : (chosenRate_ != 0.0 ? chosenRate_ : deviceRate);
+			*sampleRate = rateplan::applicationRate(deviceRate, chosenRate_, applicationRate_, state() >= State::Prepared);
 			return ASE_OK;
 		}
 		return target_->getSampleRate(sampleRate);
@@ -212,10 +212,9 @@ namespace eapo::asio
 		ASIOSampleRate deviceRate = 0.0;
 		if (resamplingDeviceRate(deviceRate))
 		{
-			if (sampleRate != deviceRate
-				&& !(RateConverter::supports(sampleRate, deviceRate) && RateConverter::supports(deviceRate, sampleRate)))
+			if (!rateplan::accepts(sampleRate, deviceRate, options_.allowResampling))
 				return ASE_NoClock;
-			const bool changed = (chosenRate_ != 0.0 ? chosenRate_ : applicationRate_) != sampleRate;
+			const bool changed = rateplan::rateChanged(chosenRate_, applicationRate_, sampleRate);
 			chosenRate_ = sampleRate;
 			if (changed && state() >= State::Prepared)
 			{
@@ -296,41 +295,9 @@ namespace eapo::asio
 
 	long AsioWrapper::deviceBufferSize(long applicationFrames, double deviceRate)
 	{
-		long minimum = 0, maximum = 0, preferred = 0, granularity = 0;
-		if (target_->getBufferSize(&minimum, &maximum, &preferred, &granularity) != ASE_OK
-			|| minimum <= 0 || maximum < minimum)
-			return applicationFrames;
-		if (granularity == 0)
-			return preferred > 0 ? preferred : applicationFrames;
-		const double wanted = applicationFrames * deviceRate / applicationRate_;
-		long selected = minimum;
-		double best = (std::numeric_limits<double>::infinity)();
-		auto consider = [&](int64_t candidate) {
-			if (candidate < minimum || candidate > maximum)
-				return;
-			// exp(abs(log(candidate / wanted))) has the same ordering,
-			// without unequal log rounding at an exact geometric tie.
-			const double distance = candidate < wanted ? wanted / static_cast<double>(candidate) : static_cast<double>(candidate) / wanted;
-			if (distance < best || (distance == best && candidate < selected))
-			{
-				best = distance;
-				selected = static_cast<long>(candidate);
-			}
-		};
-		if (granularity == -1)
-		{
-			for (int64_t candidate = 1; candidate <= maximum; candidate *= 2)
-				consider(candidate);
-		}
-		else if (granularity > 0)
-		{
-			const int64_t steps = static_cast<int64_t>(std::floor((wanted - minimum) / granularity));
-			const int64_t last = (static_cast<int64_t>(maximum) - minimum) / granularity;
-			const int64_t lower = (std::clamp)(steps, int64_t(0), last);
-			consider(minimum + lower * granularity);
-			consider(minimum + (lower + 1) * granularity);
-		}
-		return selected;
+		rateplan::BufferLimits limits;
+		limits.reported = target_->getBufferSize(&limits.minimum, &limits.maximum, &limits.preferred, &limits.granularity) == ASE_OK;
+		return rateplan::deviceFrames(applicationFrames, applicationRate_, deviceRate, limits);
 	}
 
 	void AsioWrapper::Planes::prepare(long channels, long frames)
@@ -684,11 +651,10 @@ namespace eapo::asio
 		quarantineClosesProcessor_ = closeProcessor;
 	}
 
-	bool AsioWrapper::fillFormat(long bufferSize)
+	bool AsioWrapper::fillFormat(long bufferSize, ASIOSampleRate rate)
 	{
 		format_ = StreamFormat();
-		ASIOSampleRate rate = 0.0;
-		if (target_->getSampleRate(&rate) != ASE_OK || !(rate > 0.0))
+		if (!(rate > 0.0) && (target_->getSampleRate(&rate) != ASE_OK || !(rate > 0.0)))
 		{
 			setError("The wrapped driver did not report a sample rate");
 			return false;
@@ -732,10 +698,10 @@ namespace eapo::asio
 		streamResampling_.store(resampling, std::memory_order_release);
 		if (resampling)
 		{
-			applicationRate_ = chosenRate_ != 0.0 ? chosenRate_ : deviceRate;
-			if (applicationRate_ != deviceRate)
+			applicationRate_ = rateplan::applicationRate(deviceRate, chosenRate_, applicationRate_, false);
+			if (rateplan::needsBridge(applicationRate_, deviceRate))
 			{
-				if (!(RateConverter::supports(applicationRate_, deviceRate) && RateConverter::supports(deviceRate, applicationRate_)))
+				if (!rateplan::convertible(applicationRate_, deviceRate))
 					return ASE_NoClock;
 				deviceFrames_ = deviceBufferSize(bufferSize, deviceRate);
 			}
@@ -787,7 +753,9 @@ namespace eapo::asio
 				deferBufferCleanup(true, closeProcessor);
 		};
 
-		if (!fillFormat(deviceFrames_))
+		// audit #566 TD-93: frame selection and conversion use the same device
+		// rate snapshot. Only an unavailable initial rate needs a late query.
+		if (!fillFormat(deviceFrames_, resampling ? deviceRate : 0.0))
 		{
 			unwind(false);
 			return ASE_HWMalfunction;
@@ -797,7 +765,7 @@ namespace eapo::asio
 			applicationRate_ = format_.sampleRate;
 		try
 		{
-			if (applicationRate_ != format_.sampleRate)
+			if (rateplan::needsBridge(applicationRate_, format_.sampleRate))
 				prepareBridge();
 		}
 		catch (const std::exception&)
@@ -805,6 +773,13 @@ namespace eapo::asio
 			unwind(false);
 			setError("Could not prepare the sample rate bridge");
 			return ASE_NoMemory;
+		}
+
+		if (bridge_ == nullptr && deviceFrames_ != applicationFrames_)
+		{
+			unwind(false);
+			setError("The unconverted stream has mismatched application and device buffer sizes");
+			return ASE_HWMalfunction;
 		}
 
 		OpenReport report;

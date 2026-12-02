@@ -145,6 +145,12 @@ void VSTPluginSession::initPlugin()
 		return;
 	}
 
+	// Not behind the plug-in call guard, on purpose: VSTPluginLibrary::load holds
+	// the library map's mutex and the library's own while the plug-in's entry
+	// code runs. A structured exception caught above them unwinds without
+	// releasing either, and every later load would wait for good. A fault while
+	// loading ends the Editor, and its crash report names the plug-in
+	// (audit #566 TD-90).
 	applyLoadResult(VSTPluginLibrary::load(pluginLibrary->getLibPath()).status);
 }
 
@@ -236,11 +242,13 @@ void VSTPluginSession::applyLoadResult(AbstractLibrary::InitializeResult result)
 	else
 	{
 		effect = VSTPluginInstance::create(pluginLibrary, VSTPluginInstance::ProcessLevel::User);
-		if (effect->initialize())
+		if (vstPanelCallGuarded([&] { return effect->initialize(); }))
 		{
 			effect->setLanguage(QLocale().language() == QLocale::German ? 2 : 1);
 			effect->setAutomateFunc([this]() { onAutomate(); });
-			currentStatus.text = QString::fromStdWString(effect->getName());
+			wstring name;
+			pluginCallGuarded([&] { name = effect->getName(); });
+			currentStatus.text = QString::fromStdWString(name);
 		}
 		else
 		{
@@ -498,7 +506,7 @@ bool VSTPluginSession::setEmbedded(bool enable, QWidget* host)
 		{
 			stateStoredOnClose = readAndStoreState(false, true, false);
 			releasePanelProcessing();
-			effect->stopEditing();
+			pluginCallGuarded([&] { effect->stopEditing(); });
 			effect->setSizeWindowFunc(nullptr);
 		}
 		clearPanelMarker();
@@ -524,7 +532,7 @@ bool VSTPluginSession::eventFilter(QObject* watched, QEvent* event)
 			embeddedScale = scale;
 			// The plug-in lays out again and asks for its new size through
 			// sizeRequested.
-			effect->setEditorScale(scale);
+			vstPanelCallGuarded([&] { return effect->setEditorScale(scale); });
 		}
 	}
 	return QObject::eventFilter(watched, event);
@@ -556,7 +564,7 @@ QString VSTPluginSession::chunkPermissionWarning()
 		const std::wstring chunk = currentChunkData;
 		chunkScanChunk = chunk;
 		chunkScanRunning = true;
-		BackgroundProbe::runFor(this,
+		BackgroundProbe::runFor(BackgroundProbe::Kind::File, this,
 			[chunk]() { return vstChunkUnreadablePaths(chunk); },
 			[this, chunk](const QStringList& files) {
 				if (chunk == chunkScanChunk)
@@ -589,7 +597,8 @@ void VSTPluginSession::onIdle()
 	if (effect == nullptr)
 		return;
 
-	effect->doIdle();
+	if (!pluginCallGuarded([&] { effect->doIdle(); }))
+		return;
 
 	if (isEmbedded || autoApply)
 	{
@@ -621,10 +630,15 @@ bool VSTPluginSession::readAndStoreState(bool automated, bool forceRawState, boo
 	// An automate call that arrives during these reads is the plug-in
 	// answering them and asks for no further read (VSTAutomatedRead).
 	automatedRead.stateReadStarted();
-	effect->readFromEffect(newChunkData, newParamMap);
 	VSTPluginInstance::WritableParameterValues writableParameters;
-	const bool newSemanticStateAvailable = effect->readWritableParameterValues(writableParameters);
+	bool newSemanticStateAvailable = false;
+	const auto readResult = pluginCallGuarded([&] {
+		effect->readFromEffect(newChunkData, newParamMap);
+		newSemanticStateAvailable = effect->readWritableParameterValues(writableParameters);
+	});
 	automatedRead.stateReadEnded();
+	if (!readResult)
+		return false;
 	const uint64_t editSequence = effect->parameterEditSequence();
 	// Some plug-ins (Kilohearts) write their state as a ZIP archive anew on
 	// every read, so only its file times move. Compared byte for byte, that
@@ -655,7 +669,9 @@ bool VSTPluginSession::readAndStoreState(bool automated, bool forceRawState, boo
 
 void VSTPluginSession::captureSemanticBaseline()
 {
-	semanticStateAvailable = effect->readWritableParameterValues(committedWritableParameters);
+	semanticStateAvailable = vstPanelCallGuarded([&] {
+		return effect->readWritableParameterValues(committedWritableParameters);
+	});
 	committedParameterEditSequence = effect->parameterEditSequence();
 }
 
@@ -702,7 +718,7 @@ bool VSTPluginSession::embedPlugin(QWidget* host)
 
 void VSTPluginSession::acquirePanelProcessing()
 {
-	panelProcessing.acquire(effect.get());
+	vstPanelCallGuarded([&] { return panelProcessing.acquire(effect.get()); });
 }
 
 void VSTPluginSession::releasePanelProcessing()

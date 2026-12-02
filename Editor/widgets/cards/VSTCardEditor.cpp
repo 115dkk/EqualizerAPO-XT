@@ -29,10 +29,11 @@
 #include <QToolButton>
 #include <QVBoxLayout>
 
-#include "filters/ConfigPathPolicy.h"
+#include "services/security/ConfigPathPolicy.h"
 #include "filters/VSTPluginCommand.h"
 #include "vst/VST3SpeakerMapping.h"
 #include "Editor/helpers/GUIHelper.h"
+#include "Editor/helpers/VstPanelCall.h"
 #include "Editor/FilterTable.h"
 #include "Editor/SkinManager.h"
 #include "Editor/skins/ISkin.h"
@@ -74,7 +75,7 @@ VSTCardEditor::VSTCardEditor(shared_ptr<VSTPluginLibrary> library, const wstring
 	root->setContentsMargins(0, 0, 0, 0);
 	root->setSpacing(6);
 
-	view = SkinManager::instance()->createReferenceCardView(QStringLiteral("vst"), this);
+	view = SkinManager::instance()->createReferenceCardView(ReferenceCardKind::Vst, this);
 	// DAW slot grammar: the device identity opens the panel.
 	connect(view, SIGNAL(nameActivated()), this, SLOT(openPanel()));
 	connect(view, SIGNAL(pathCommitted(QString)), this, SLOT(pathCommitted(QString)));
@@ -192,7 +193,7 @@ VSTCardEditor::VSTCardEditor(shared_ptr<VSTPluginLibrary> library, const wstring
 	if (fillBlock != nullptr)
 		root->addWidget(fillBlock);
 
-	reference = new FileReferenceController(QStringLiteral("vst"),
+	reference = new FileReferenceController(ReferenceCardKind::Vst,
 		FileReferenceController::displayPathForLibrary(QString::fromStdWString(library->getLibPath()),
 			defaultPluginsDirectory()), this);
 
@@ -602,8 +603,11 @@ void VSTCardEditor::updateBusControls()
 		request.channelCount = !deviceChannelNames.empty()
 			? static_cast<int>(deviceChannelNames.size())
 			: std::max({2, effect->numInputs(), effect->numOutputs()});
-		const auto result = effect->negotiate(request);
-		facts.accepted = result.accepted;
+		VSTPluginInstance::NegotiationResult result;
+		facts.accepted = vstPanelCallGuarded([&] {
+			result = effect->negotiate(request);
+			return result.accepted;
+		});
 		if (facts.accepted && facts.anyAuto())
 		{
 			facts.negotiatedInput = result.inputLayout;

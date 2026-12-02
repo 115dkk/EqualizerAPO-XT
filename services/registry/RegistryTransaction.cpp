@@ -80,6 +80,11 @@ unsigned long RegistryTransaction::readDWORDValue(const wstring& key, const wstr
 	return target.readDWORDValue(key, valuename);
 }
 
+std::uint64_t RegistryTransaction::readQWORDValue(const wstring& key, const wstring& valuename) const
+{
+	return target.readQWORDValue(key, valuename);
+}
+
 vector<wstring> RegistryTransaction::readMultiValue(const wstring& key, const wstring& valuename) const
 {
 	return target.readMultiValue(key, valuename);
@@ -132,6 +137,14 @@ void RegistryTransaction::writeDWORDValue(const wstring& key, const wstring& val
 	target.writeDWORDValue(key, valuename, value);
 	keep(entry);
 	recordApplied(L"write dword " + key + L"\\" + valuename + L" = " + std::to_wstring(value));
+}
+
+void RegistryTransaction::writeQWORDValue(const wstring& key, const wstring& valuename, std::uint64_t value)
+{
+	const Entry entry = prepareValueWrite(key, valuename);
+	target.writeQWORDValue(key, valuename, value);
+	keep(entry);
+	recordApplied(L"write qword " + key + L"\\" + valuename + L" = " + std::to_wstring(value));
 }
 
 void RegistryTransaction::writeMultiValue(const wstring& key, const wstring& valuename, const vector<wstring>& values)
@@ -274,6 +287,16 @@ RegistryTransaction::ValueSnapshot RegistryTransaction::snapshot(const wstring& 
 	{
 	}
 
+	try
+	{
+		result.qwordValue = target.readQWORDValue(key, valuename);
+		result.type = ValueSnapshot::Type::Qword;
+		return result;
+	}
+	catch (const RegistryError&)
+	{
+	}
+
 	// Refusing here is what keeps the promise: the caller has not applied
 	// anything yet, so the transaction stays exactly reversible.
 	throw RegistryError(L"Registry value " + key + L"\\" + valuename
@@ -318,6 +341,9 @@ void RegistryTransaction::restoreValue(const wstring& key, const ValueSnapshot& 
 		break;
 	case ValueSnapshot::Type::Dword:
 		target.writeDWORDValue(key, stored.name, stored.dwordValue);
+		break;
+	case ValueSnapshot::Type::Qword:
+		target.writeQWORDValue(key, stored.name, stored.qwordValue);
 		break;
 	case ValueSnapshot::Type::MultiString:
 		target.writeMultiValue(key, stored.name, stored.multiValue);

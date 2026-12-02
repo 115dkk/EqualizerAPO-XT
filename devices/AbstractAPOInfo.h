@@ -50,7 +50,6 @@ public:
 	// a read or write, DeviceException for any other device error (a missing
 	// InstallPath, an endpoint that is gone). A caller that does not care
 	// which catches `const WideError&` (audit #348 C1/TD-32).
-	virtual std::wstring stateNote() const {return {};}
 	virtual void install() = 0;
 	virtual void uninstall() = 0;
 	virtual void reinstall() = 0;

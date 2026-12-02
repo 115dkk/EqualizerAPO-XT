@@ -22,6 +22,9 @@ param(
     [Parameter(Mandatory)] [string] $SimdVariant,
     [switch] $Primary,
     [switch] $Regenerate,
+    # The other four suites run under a deadline. This one ran without, so a
+    # hang lasted until the job's own limit (TECH_DEBT_AUDIT TD-29).
+    [ValidateRange(1, 1440)] [int] $TimeoutMinutes = 15,
     [switch] $PlanOnly
 )
 
@@ -43,6 +46,7 @@ $plan = [pscustomobject]@{
     Executable = $executable
     Arguments = $arguments
     WorkingDirectory = $suiteDirectory
+    TimeoutSeconds = $TimeoutMinutes * 60
 }
 if ($PlanOnly) { return $plan }
 
@@ -66,14 +70,12 @@ if (-not (Test-Path -LiteralPath $executable)) {
 }
 
 $env:PATH = "$env:FFTW_LIB;$env:LIBSNDFILE_LIB;$env:MUPARSERX_LIB;$env:PATH"
-Push-Location $suiteDirectory
+Import-Module (Join-Path $PSScriptRoot "TestExecution.psm1") -Force
 try {
-    & $executable @arguments
-    if ($LASTEXITCODE -ne 0) {
-        $what = if ($mode -eq "Verify") { "verify" } else { "reference generation" }
-        Write-Host "::error::AudioRegressionTests $what failed for variant '$SimdVariant'"
-        exit $LASTEXITCODE
-    }
-} finally {
-    Pop-Location
+    Invoke-TestExecutable -Name "AudioRegressionTests" -FilePath $executable -Arguments $arguments `
+        -TimeoutSeconds $plan.TimeoutSeconds -WorkingDirectory $suiteDirectory
+} catch {
+    $what = if ($mode -eq "Verify") { "verify" } else { "reference generation" }
+    Write-Host "::error::AudioRegressionTests $what failed for variant '$SimdVariant': $($_.Exception.Message)"
+    exit 1
 }

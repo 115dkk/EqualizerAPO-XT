@@ -17,14 +17,13 @@
 
 #include <algorithm>
 #include <cmath>
-#include <malloc.h>
 #include <vector>
 
 #include "platform/windows/ComPtr.h"
-#include "dsp/MxcsrGuard.h"
+#include "vst/PluginCallGuard.h"
+#include "VstPanelCall.h"
 #include "services/logging/Logging.h"
 #include "vst/VSTPluginInstance.h"
-#include "platform/windows/StackGuarantee.h"
 
 using winutil::ComPtr;
 using winutil::CoTaskMem;
@@ -157,25 +156,11 @@ struct PlanarBuffers
 bool processGuarded(VSTPluginInstance* effect, float** inputPointers,
 	float** outputPointers, unsigned frameCount) noexcept
 {
-	const unsigned __int64 fpControlState = captureFpControlState();
-	ensurePluginCallStackGuarantee();
-	volatile bool stackOverflow = false;
-	bool result = false;
-	__try
-	{
-		effect->processBlock(inputPointers, outputPointers, frameCount);
-		restoreFpControlState(fpControlState);
-		result = true;
-	}
-	__except ((stackOverflow = GetExceptionCode() == EXCEPTION_STACK_OVERFLOW)
-		? EXCEPTION_EXECUTE_HANDLER : EXCEPTION_EXECUTE_HANDLER)
-	{
-		restoreFpControlState(fpControlState);
-	}
 	// A caught overflow consumes the thread's guard page; re-arm it after SEH unwinds.
-	if (stackOverflow)
-		_resetstkoflw();
-	return result;
+	bool processed = false;
+	return pluginCallGuarded([&] {
+		processed = effect->processBlock(inputPointers, outputPointers, frameCount);
+	}) && processed;
 }
 }
 
@@ -264,8 +249,11 @@ bool PanelFeedEngine::start(VSTPluginInstance* effect, const Options& options)
 	// the current layout before any preview buffers are allocated.
 	VSTPluginInstance::NegotiationRequest request;
 	request.channelCount = 0;
-	const auto layout = effect->negotiate(request);
-	if (!layout.accepted || layout.inputs <= 0 || layout.outputs <= 0)
+	VSTPluginInstance::NegotiationResult layout;
+	if (!vstPanelCallGuarded([&] {
+		layout = effect->negotiate(request);
+		return layout.accepted;
+	}) || layout.inputs <= 0 || layout.outputs <= 0)
 		return false;
 	const int inputChannelCount = layout.inputs;
 	const int outputChannelCount = layout.outputs;
@@ -335,8 +323,10 @@ bool PanelFeedEngine::start(VSTPluginInstance* effect, const Options& options)
 
 	// VST3 setupProcessing is only legal while the processor is deactivated,
 	// which is why start() must precede the activation - see the header.
-	if (!effect->prepareForProcessing(static_cast<float>(s->mixFormat->nSamplesPerSec), maxBlockFrames,
-		VSTPluginInstance::InputWidth::Float))
+	if (!vstPanelCallGuarded([&] {
+		return effect->prepareForProcessing(static_cast<float>(s->mixFormat->nSamplesPerSec), maxBlockFrames,
+			VSTPluginInstance::InputWidth::Float);
+	}))
 		return false;
 
 	s->floatBuffers.allocate(inputChannelCount, outputChannelCount);
@@ -358,7 +348,9 @@ bool PanelFeedEngine::start(VSTPluginInstance* effect, const Options& options)
 
 	// A headless caller asks the feed to own processing. Editor panels wait
 	// for startEditing() to establish a process-ready session instead.
-	if (!options.requireVst3EditorSession && !s->processingLease.acquire(effect))
+	if (!options.requireVst3EditorSession && !vstPanelCallGuarded([&] {
+		return s->processingLease.acquire(effect);
+	}))
 	{
 		s->audioClient->Stop();
 		return false;

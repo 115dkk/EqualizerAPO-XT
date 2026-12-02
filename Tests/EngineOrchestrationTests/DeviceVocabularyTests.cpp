@@ -21,7 +21,7 @@
 #include <windows.h>
 
 #include "devices/DeviceAPOInfo.h"
-#include "devices/DeviceAPOInfoKeys.h"
+#include "services/registry/DeviceAPOInfoKeys.h"
 #include "devices/VoicemeeterAPOInfo.h"
 #include "devices/VoicemeeterDetection.h"
 #include "platform/windows/ProcessCommandLine.h"
@@ -266,11 +266,11 @@ TEST_CASE(EngineOrchestrationTests, testVoicemeeterShortcutRoundTripAndFailures)
 	const std::wstring link = testDirectory() + L"\\Voicemeeter-test.lnk";
 	trackWrittenFile(link);
 	VoicemeeterAPOInfo first(L"A1", true, registry, link);
-	harness.expect(first.stateNote().empty(), "installed Voicemeeter has no state suffix");
+	harness.expect(!first.isBackingProductMissing(), "an installed Voicemeeter is not reported missing");
 	first.install();
 	VoicemeeterAPOInfo installed(L"A1", false, registry, link);
 	harness.expect(installed.isInstalled(), "startup link reload finds the installed strip");
-	harness.expect(installed.stateNote() == L"Voicemeeter was uninstalled", "missing Voicemeeter reports its state note");
+	harness.expect(installed.isBackingProductMissing(), "a strip whose Voicemeeter was uninstalled is reported missing");
 	harness.require(SetFileAttributesW(link.c_str(), FILE_ATTRIBUTE_READONLY) != FALSE, "make fixture link read-only");
 	bool refused = false;
 	try {installed.uninstall();}
