@@ -1330,6 +1330,36 @@ Select a different file or change the device configuration.</source>
         <source>Equalizer APO could not prepare this filter, so the whole configuration was not applied and the previous settings keep playing. Check the file or plug-in this line uses, or switch the line off.</source>
         <translation>Equalizer APO 无法准备此滤波器，因此整个配置未被应用，之前的设置仍在播放。请检查此行使用的文件或插件，或关闭此行。</translation>
     </message>
+    <message>
+        <location filename="../widgets/FilterCardRow.cpp" line="495"/>
+        <source>More actions</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../widgets/FilterCardRow.cpp" line="1403"/>
+        <source>Add filter below</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../widgets/FilterCardRow.cpp" line="1412"/>
+        <source>Edit as text</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../widgets/FilterCardRow.cpp" line="1420"/>
+        <source>Move up</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../widgets/FilterCardRow.cpp" line="1426"/>
+        <source>Move down</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../widgets/FilterCardRow.cpp" line="1431"/>
+        <source>Delete</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>FilterCommandCatalog</name>
@@ -3079,6 +3109,47 @@ Do you want to run the Device Selector application to fix the problem?</source>
         <source>From device (?)</source>
         <translation>跟随设备 (?)</translation>
     </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="158"/>
+        <source>Close %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="219"/>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="254"/>
+        <source>Skin</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="228"/>
+        <source>Processing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="245"/>
+        <source>Help</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="419"/>
+        <source>There are no configuration files yet.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="436"/>
+        <source>File name</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="454"/>
+        <source>%1 already exists. Replace it?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="462"/>
+        <source>Configuration files</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>MatrixFilterPickerView</name>
@@ -3312,6 +3383,20 @@ Do you want to run the Device Selector application to fix the problem?</source>
     </message>
 </context>
 <context>
+    <name>PhoneAppBar</name>
+    <message>
+        <location filename="../phone/PhoneAppBar.cpp" line="276"/>
+        <location filename="../phone/PhoneAppBar.cpp" line="277"/>
+        <source>Menu</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../phone/PhoneAppBar.cpp" line="300"/>
+        <source>Open documents: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>PreampCardEditor</name>
     <message>
         <location filename="../widgets/cards/PreampCardEditor.cpp" line="46"/>
@@ -3349,6 +3434,68 @@ Do you want to run the Device Selector application to fix the problem?</source>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="188"/>
         <source>Basic filters</source>
         <translation>基本过滤器</translation>
+    </message>
+</context>
+<context>
+    <name>ProcessingBanner</name>
+    <message>
+        <location filename="../phone/PhoneAppBar.cpp" line="371"/>
+        <source>Shizuku is required to capture audio.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../phone/PhoneAppBar.cpp" line="372"/>
+        <source>Set up</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../phone/PhoneAppBar.cpp" line="375"/>
+        <source>Shizuku is not running.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../phone/PhoneAppBar.cpp" line="376"/>
+        <source>Open Shizuku</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../phone/PhoneAppBar.cpp" line="379"/>
+        <source>Shizuku permission needed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../phone/PhoneAppBar.cpp" line="380"/>
+        <source>Allow</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../phone/PhoneAppBar.cpp" line="384"/>
+        <source>Retry</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>ProcessingToggle</name>
+    <message>
+        <location filename="../phone/PhoneAppBar.cpp" line="186"/>
+        <location filename="../phone/PhoneAppBar.cpp" line="194"/>
+        <source>Off</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../phone/PhoneAppBar.cpp" line="190"/>
+        <source>On</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../phone/PhoneAppBar.cpp" line="192"/>
+        <source>Starting…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../phone/PhoneAppBar.cpp" line="201"/>
+        <source>Audio processing: %1</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -3404,6 +3551,14 @@ Do you want to run the Device Selector application to fix the problem?</source>
         <location filename="../skins/rack/picker/RackFilterPicker.cpp" line="190"/>
         <source>SEARCH</source>
         <translation>搜索</translation>
+    </message>
+</context>
+<context>
+    <name>ReferenceCardView</name>
+    <message>
+        <location filename="../widgets/cards/ReferenceCardView.cpp" line="222"/>
+        <source>Missing</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
