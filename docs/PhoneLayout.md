@@ -156,7 +156,9 @@ studio dark, Heritage `_main` and `_menu`, studio dark at 360 x 800, and
 The sample is home (`config.txt`) with a module beside it
 (`bass-boost.txt`); `_module` opens the module from its Include card, and
 the run fails unless the app bar's arrow and the Back key each lead back
-to home and close it.
+to home and close it. Last of all the run saves home under another name
+and fails unless the bar then names that file and its arrow opens
+`config.txt` again.
 The run also prints `PHONE_CLIP`, `PHONE_SQUEEZE`, `PHONE_FIELD`,
 `PHONE_ELIDE` and `PHONE_TITLE` lines for card widgets that pass an edge,
 sit under their least width, are typed fields under the skin's control
@@ -174,6 +176,10 @@ rows, not boxed controls), a line edit's own action buttons (part of the
 field), the Heritage presentation (the old rows, not phone controls) and
 multi-line controls. `PHONE_SQUARE` lists a card header's power switch the
 skin draws as a pill whose rendered cap shows a square corner.
+
+A run that fails says why in a `PHONE_FAIL` line on standard output (the
+product log writes wide characters to stderr, and a stream that has taken
+wide output drops the narrow output sent to it afterwards).
 
 `PHONE_COVERED` lists, in every scene with an open sheet, a widget of the
 window stacked above the sheet after the window has laid its docks out
