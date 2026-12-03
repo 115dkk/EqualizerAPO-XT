@@ -1254,28 +1254,32 @@ void renderChromeScenes(SkinRenderContext& ctx)
 
 	// The Settings menu as MainWindow.ui builds it, with the checkable
 	// "Automatic updates" item and the two convolution engine options in
-	// their default (checked) state.
+	// their default (checked) state. The labels go through the window's
+	// catalogue, so EAPO_GALLERY_LANG shows the translated menu; without it
+	// no catalogue is installed and they stay English. A plain function, not
+	// tr, so lupdate does not list this file as a second home of the strings.
 	{
+		const auto label = [](const char* text) { return QCoreApplication::translate("MainWindow", text); };
 		QMenu* menu = new QMenu();
 		menu->setObjectName(QStringLiteral("GalleryMenu"));
-		menu->addAction(QStringLiteral("APO settings"));
-		menu->addAction(QStringLiteral("Open configuration folder"));
-		menu->addAction(QStringLiteral("Open program folder"));
+		menu->addAction(label("APO settings"));
+		menu->addAction(label("Open configuration folder"));
+		menu->addAction(label("Open program folder"));
 		menu->addSeparator();
-		menu->addMenu(QStringLiteral("Language"));
-		QAction* automatic = menu->addAction(QStringLiteral("Automatic updates"));
+		menu->addMenu(label("Language"));
+		QAction* automatic = menu->addAction(label("Automatic updates"));
 		automatic->setCheckable(true);
 		automatic->setChecked(true);
 		menu->addSeparator();
 		for (const char* engineOption : {"Ignore silence in convolution", "Multi-core convolution processing"})
 		{
-			QAction* option = menu->addAction(QString::fromLatin1(engineOption));
+			QAction* option = menu->addAction(label(engineOption));
 			option->setCheckable(true);
 			option->setChecked(true);
 		}
 		menu->addSeparator();
-		menu->addAction(QStringLiteral("Reset all global preferences"));
-		menu->addAction(QStringLiteral("Reset all file-specific preferences"));
+		menu->addAction(label("Reset all global preferences"));
+		menu->addAction(label("Reset all file-specific preferences"));
 		menu->show();
 		QApplication::processEvents();
 		failures += saveGrab(menu, outDir, skinId, mode, QStringLiteral("menu"), QStringLiteral("settings")) ? 0 : 1;
