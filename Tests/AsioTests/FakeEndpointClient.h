@@ -79,7 +79,7 @@ namespace asiotest
 			if (ticker_.joinable())
 				return S_OK;
 			ResetEvent(stop_.get());
-			captureStartNanos_ = eapo::asio::Clock::nanoseconds();
+			ticks_.store(0, std::memory_order_relaxed);
 			packetsTaken_ = 0;
 			try
 			{
@@ -125,7 +125,7 @@ namespace asiotest
 				return E_POINTER;
 			if (capturePackets_)
 			{
-				*frames = packetsDue() > packetsTaken_ ? packetFrames_ : 0;
+				*frames = ticks_.load(std::memory_order_acquire) > packetsTaken_ ? packetFrames_ : 0;
 				return S_OK;
 			}
 			*frames = captureFrames_;
@@ -138,12 +138,13 @@ namespace asiotest
 			*flags = 0;
 			if (capturePackets_)
 			{
-				// Packet k was recorded over the k-th cadence after start(): its
-				// first frame's time, in 100 ns units of the performance counter.
+				// Packet k was complete at tick k and recorded over the cadence
+				// before it: its first frame's time, in 100 ns units of the
+				// performance counter.
 				*frames = packetFrames_;
 				*position = packetsTaken_ * packetFrames_;
 				if (qpcPosition != nullptr)
-					*qpcPosition = (captureStartNanos_ + packetsTaken_ * cadenceNanos()) / 100;
+					*qpcPosition = (tickNanos(packetsTaken_) - cadenceNanos()) / 100;
 				return S_OK;
 			}
 			*frames = captureFrames_;
@@ -163,10 +164,11 @@ namespace asiotest
 		}
 
 		// A capture fake that delivers one packet of its expected frames per
-		// cadence from start() on, the way an event-driven recording
-		// endpoint does. Packets are due by elapsed time, so a stream thread
-		// that is late finds every packet it missed. Off by default: the
-		// capture fake then offers one packet per initialize, as it always did.
+		// tick from start() on, the way an event-driven recording endpoint
+		// does, at the same cadence as a playback fake's events. The ticks
+		// are counted, so a stream thread that is late finds every packet it
+		// missed. Off by default: the capture fake then offers one packet per
+		// initialize, as it always did.
 		void setCapturePackets(bool on) noexcept
 		{
 			capturePackets_ = on;
@@ -190,10 +192,27 @@ namespace asiotest
 			return static_cast<uint64_t>(cadenceMs_) * 1000000ull;
 		}
 
-		uint64_t packetsDue() const noexcept
+		// The ticker thread: one packet more, and when it came.
+		void tick() noexcept
 		{
-			const uint64_t now = eapo::asio::Clock::nanoseconds();
-			return cadenceMs_ > 0 && now > captureStartNanos_ ? (now - captureStartNanos_) / cadenceNanos() : 0;
+			if (!capturePackets_)
+				return;
+			const uint64_t n = ticks_.load(std::memory_order_relaxed);
+			tickTimes_[n % tickTimeSlots].store(eapo::asio::Clock::nanoseconds(), std::memory_order_relaxed);
+			ticks_.store(n + 1, std::memory_order_release);
+		}
+
+		// When tick k came. A tick far behind the latest has lost its slot
+		// and is placed a cadence per tick before the latest.
+		uint64_t tickNanos(uint64_t k) const noexcept
+		{
+			const uint64_t count = ticks_.load(std::memory_order_acquire);
+			if (count == 0)
+				return eapo::asio::Clock::nanoseconds();
+			if (count > k && count - k < tickTimeSlots / 2)
+				return tickTimes_[k % tickTimeSlots].load(std::memory_order_relaxed);
+			const uint64_t latest = tickTimes_[(count - 1) % tickTimeSlots].load(std::memory_order_relaxed);
+			return latest - (count - 1 - k) * cadenceNanos();
 		}
 
 		void runTicker() noexcept
@@ -215,6 +234,7 @@ namespace asiotest
 						}
 						if (waited != WAIT_OBJECT_0 + 1)
 							break;
+						tick();
 						SetEvent(event_.get());
 					}
 					CancelWaitableTimer(timer_.get());
@@ -227,6 +247,7 @@ namespace asiotest
 			{
 				if (WaitForSingleObject(stop_.get(), cadenceMs_) == WAIT_OBJECT_0)
 					return;
+				tick();
 				SetEvent(event_.get());
 			}
 		}
@@ -237,7 +258,9 @@ namespace asiotest
 		bool capturePackets_ = false;
 		UINT32 packetFrames_ = 0;
 		uint64_t packetsTaken_ = 0;       // stream thread, like every capture call
-		uint64_t captureStartNanos_ = 0;
+		static constexpr uint64_t tickTimeSlots = 64;
+		std::atomic<uint64_t> ticks_{0};
+		std::atomic<uint64_t> tickTimes_[tickTimeSlots] = {};
 		unsigned validBits_ = 0;
 		DWORD cadenceMs_;
 		unsigned invalidateAfterReleases_;
