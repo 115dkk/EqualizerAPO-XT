@@ -61,6 +61,7 @@ namespace asiotest
 					std::memcpy(buffer_.data() + i, captureSample_, 4);
 			captureFrames_ = captureSampleEnabled_ ? expectedFrames : 0;
 			packetFrames_ = expectedFrames;
+			expectedFrames_.store(expectedFrames, std::memory_order_relaxed);
 			packetsTaken_ = 0;
 			if (format != nullptr && format->wFormatTag == WAVE_FORMAT_EXTENSIBLE)
 				validBits_ = reinterpret_cast<const WAVEFORMATEXTENSIBLE*>(format)->Samples.wValidBitsPerSample;
@@ -125,7 +126,9 @@ namespace asiotest
 				return E_POINTER;
 			if (capturePackets_)
 			{
-				*frames = ticks_.load(std::memory_order_acquire) > packetsTaken_ ? packetFrames_ : 0;
+				// Packets come due a whole burst at a time.
+				const uint64_t due = clock().ticks_.load(std::memory_order_acquire) / burst_ * burst_;
+				*frames = due > packetsTaken_ ? packetFrames_ : 0;
 				return S_OK;
 			}
 			*frames = captureFrames_;
@@ -143,8 +146,13 @@ namespace asiotest
 				// performance counter.
 				*frames = packetFrames_;
 				*position = packetsTaken_ * packetFrames_;
-				if (qpcPosition != nullptr)
-					*qpcPosition = (tickNanos(packetsTaken_) - cadenceNanos()) / 100;
+				// A burst's packets all carry the tick's time, as VB-Audio
+				// Cable A stamps its bursts (#575): the moment they arrived,
+				// not each packet's first frame.
+				if (qpcPosition != nullptr && burst_ > 1)
+					*qpcPosition = clock().tickNanos((packetsTaken_ / burst_ + 1) * burst_ - 1) / 100;
+				else if (qpcPosition != nullptr)
+					*qpcPosition = (clock().tickNanos(packetsTaken_) - cadenceNanos()) / 100;
 				return S_OK;
 			}
 			*frames = captureFrames_;
@@ -174,6 +182,30 @@ namespace asiotest
 			capturePackets_ = on;
 		}
 
+		// A capture fake that delivers its packets in bursts: one packet is
+		// recorded per tick, but they come due `packets` at a time, every
+		// `packets` ticks, the way VB-Audio Cable A delivers three 256-frame
+		// packets every 16 ms whatever period it accepted. The ticks stay at
+		// the playback fake's cadence, so the two still run at one rate.
+		// Implies setCapturePackets(true).
+		void setCaptureBurst(unsigned packets) noexcept
+		{
+			capturePackets_ = true;
+			burst_ = packets != 0 ? packets : 1;
+		}
+
+		// Takes the packets' ticks from another fake (the playback one), so
+		// the two run at exactly one rate however the machine schedules their
+		// timer threads. Set before the stream starts.
+		void shareTicksWith(const FakeEndpointClient* source) noexcept
+		{
+			tickSource_ = source;
+		}
+
+		// The frames the last initialize asked for: the period the target
+		// opened the endpoint with.
+		unsigned expectedFrames() const noexcept {return expectedFrames_.load(std::memory_order_relaxed);}
+
 		// The sample every captured frame carries. Set before the stream
 		// opens, or between a stop and a start: an opened buffer is refilled.
 		void setCaptureSample(const BYTE (&sample)[4]) noexcept
@@ -196,11 +228,14 @@ namespace asiotest
 			return static_cast<uint64_t>(cadenceMs_) * 1000000ull;
 		}
 
-		// The ticker thread: one packet more, and when it came.
+		const FakeEndpointClient& clock() const noexcept
+		{
+			return tickSource_ != nullptr ? *tickSource_ : *this;
+		}
+
+		// The ticker thread: one tick more, and when it came.
 		void tick() noexcept
 		{
-			if (!capturePackets_)
-				return;
 			const uint64_t n = ticks_.load(std::memory_order_relaxed);
 			tickTimes_[n % tickTimeSlots].store(eapo::asio::Clock::nanoseconds(), std::memory_order_relaxed);
 			ticks_.store(n + 1, std::memory_order_release);
@@ -261,6 +296,9 @@ namespace asiotest
 		UINT32 captureFrames_ = 0;
 		bool capturePackets_ = false;
 		UINT32 packetFrames_ = 0;
+		uint64_t burst_ = 1;
+		const FakeEndpointClient* tickSource_ = nullptr;
+		std::atomic<unsigned> expectedFrames_{0};
 		uint64_t packetsTaken_ = 0;       // stream thread, like every capture call
 		static constexpr uint64_t tickTimeSlots = 64;
 		std::atomic<uint64_t> ticks_{0};

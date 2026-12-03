@@ -30,9 +30,21 @@ namespace eapo::asio::wasapi
 		if (!settled_ && frames > maxPacket_)
 			maxPacket_ = frames;
 		if (firstFrameNanos != 0 && rate_ != 0)
-			lastPacketEndNanos_ = firstFrameNanos + static_cast<uint64_t>(static_cast<double>(frames) * 1e9 / static_cast<double>(rate_) + 0.5);
+		{
+			// A packet cannot end after it was taken. A time that would put
+			// its end there, by more than half the packet (more than the
+			// stamp's rounding), is the moment the packet arrived, not its
+			// first frame: VB-Audio Cable A stamps all three packets of a
+			// burst with the time it hands them over (#575). That time is
+			// then the end.
+			const uint64_t duration = static_cast<uint64_t>(static_cast<double>(frames) * 1e9 / static_cast<double>(rate_) + 0.5);
+			const uint64_t end = firstFrameNanos + duration;
+			lastPacketEndNanos_ = end <= observedNanos + duration / 2 ? end : std::min(firstFrameNanos, observedNanos);
+		}
 		else
+		{
 			lastPacketEndNanos_ = observedNanos;
+		}
 		havePacket_ = true;
 	}
 

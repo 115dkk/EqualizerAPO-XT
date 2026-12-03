@@ -43,6 +43,11 @@ namespace
 		bool packetTimes = true;
 		size_t prefillFrames = 0;           // queued before the first packet
 		size_t capacityFrames = 0;          // 0: what the target allocates (followerQueueFrames)
+		// Packets the recorder hands over at once, all stamped with the
+		// moment they arrived, as VB-Audio Cable A does (#575). 1: each
+		// packet arrives when its last frame is recorded, stamped with its
+		// first frame.
+		unsigned packetsPerBurst = 1;
 	};
 
 	struct Outcome
@@ -108,9 +113,15 @@ namespace
 		{
 			const double now = base + static_cast<double>(k) * eventNanos;
 			const uint64_t nowNanos = static_cast<uint64_t>(std::llround(now));
-			// Every packet whose last frame is recorded by now.
-			while (start + static_cast<double>(nextPacket + 1) * packetNanos <= now)
+			// Every packet whose burst is complete by now, handed to the
+			// follower as one arrival, as the target's drainCapture does.
+			wasapi::CaptureArrival arrival;
+			for (;;)
 			{
+				const uint64_t burstEnd = (nextPacket / s.packetsPerBurst + 1) * s.packetsPerBurst;
+				const double burstArrival = start + static_cast<double>(burstEnd) * packetNanos;
+				if (burstArrival > now)
+					break;
 				const int64_t first = static_cast<int64_t>(nextPacket) * s.packetFrames;
 				for (unsigned i = 0; i < s.packetFrames; i++)
 					packet[i] = static_cast<int32_t>(first + i);
@@ -118,11 +129,13 @@ namespace
 				queue.push(packet.data(), s.packetFrames, false);
 				if (follower.settled())
 					out.lostAfter += before + s.packetFrames - queue.pendingFrames();
-				const uint64_t firstNanos = s.packetTimes
-					? static_cast<uint64_t>(std::llround(start + static_cast<double>(nextPacket) * packetNanos)) : 0;
-				follower.packet(s.packetFrames, firstNanos, nowNanos);
+				const double stamp = s.packetsPerBurst > 1 ? burstArrival : start + static_cast<double>(nextPacket) * packetNanos;
+				const uint64_t firstNanos = s.packetTimes ? static_cast<uint64_t>(std::llround(stamp)) : 0;
+				arrival.add(s.packetFrames, firstNanos);
 				nextPacket++;
 			}
+			if (arrival.frames != 0)
+				follower.packet(arrival.frames, arrival.firstFrameNanos, nowNanos);
 			for (unsigned b = 0; b < s.bridge; b++)
 			{
 				const bool wasSettled = follower.settled();
@@ -356,6 +369,27 @@ namespace
 			// 150e-6 x 48000 x 59 = 424.8 frames, +-12%: 373.8 to 475.8.
 			harness.expect(out.repeatsAfter >= 374 && out.repeatsAfter <= 475,
 				at(phase, "the follower repeats 374 to 475 frames over 59 s; repeated", out.repeatsAfter));
+		}
+	}
+
+	// A recorder that hands over three packets at once, all stamped with the
+	// moment they arrived (VB-Audio Cable A, #575), 100 ppm fast.
+	TEST_CASE(DriftFollowerTests, testFollowerFollowsARecorderThatDeliversInBursts)
+	{
+		for (double phase : recorderPhases)
+		{
+			Simulation s;
+			s.packetsPerBurst = 3;
+			s.ppm = 100.0;
+			s.phase = phase;
+			const Outcome out = simulate(s);
+			harness.expect(out.settleCall != 0, at(phase, "the follower settles"));
+			harness.expectEqual(out.underrunsAfter, 0ull, at(phase, "the input never runs dry after settling"));
+			// 100e-6 x 48000 x 59 = 283.2 frames, +-15%: 240.7 to 325.7.
+			const uint64_t corrections = out.dropsAfter + out.repeatsAfter;
+			harness.expect(corrections >= 241 && corrections <= 325,
+				at(phase, "the follower corrects 241 to 325 frames over 59 s; corrected", corrections));
+			expectRampFollowsTheAdjustments(phase, out);
 		}
 	}
 

@@ -25,6 +25,24 @@ namespace eapo::asio::wasapi
 	constexpr double driftSmoothingSeconds = 0.5;
 	constexpr double driftHysteresisFrames = 2.0;
 
+	// One drain of the recording endpoint (#575). A driver that delivers in
+	// bursts hands over several packets at once with one time between them
+	// (VB-Audio Cable A stamps all three of its 256-frame packets with the
+	// moment they arrived); the follower takes the drain for one arrival:
+	// its total frames, timed by its first packet.
+	struct CaptureArrival
+	{
+		unsigned frames = 0;
+		uint64_t firstFrameNanos = 0;   // the first packet's time on Clock::nanoseconds' timeline; 0 for none
+
+		void add(unsigned packetFrames, uint64_t packetFirstFrameNanos) noexcept
+		{
+			if (frames == 0)
+				firstFrameNanos = packetFirstFrameNanos;
+			frames += packetFrames;
+		}
+	};
+
 	// What one ASIO period does with the queue.
 	struct TakeAdjustment
 	{

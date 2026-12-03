@@ -109,6 +109,7 @@ namespace eapo::asio
 			unsigned long channelMask = 0;
 			unsigned sampleRate = 0;
 			REFERENCE_TIME minPeriodHns = 0;
+			REFERENCE_TIME defaultPeriodHns = 0;   // GetDevicePeriod's default; 0: unknown
 			Container container;
 			GUID containerId = GUID_NULL;   // PKEY_Device_ContainerId: the physical device the endpoint belongs to
 		};
@@ -433,6 +434,8 @@ namespace eapo::asio
 			unsigned long channelMask = 0;
 			unsigned deviceRate = 0;
 			REFERENCE_TIME minPeriodHns = 0;            // from GetDevicePeriod, independent of sample rate
+			REFERENCE_TIME defaultPeriodHns = 0;        // GetDevicePeriod's default; 0: unknown
+			UINT32 streamFrames = 0;                    // the buffer the stream opened with
 			GUID containerId = GUID_NULL;               // PKEY_Device_ContainerId; GUID_NULL when unknown
 			wasapi::Container container;                // negotiated for the current rate
 			bool haveContainer = false;
@@ -460,6 +463,7 @@ namespace eapo::asio
 		bool acceptsRate(Port& port, unsigned rate, wasapi::Container* found) const;
 		bool choosePairRate();
 		HRESULT initializeStream(Port& port, long frames, unsigned bridge);
+		HRESULT initializeAtOwnPeriod(Port& port, const WAVEFORMATEX* format, UINT32& bufferFrames, REFERENCE_TIME& latency);
 		bool prepareStreams(long frames, unsigned bridge, char* message);
 		bool rebridge(unsigned factor) noexcept;
 		void primeOutput() noexcept;
@@ -469,7 +473,7 @@ namespace eapo::asio
 		void servePeriod(long half) noexcept;
 		void commitOutput(long half) noexcept;
 		void drainCapture(Port& port) noexcept;
-		void resetFollower(long frames, long deviceFrames) noexcept;
+		void resetFollower(long frames, long deviceFrames, unsigned packetFrames) noexcept;
 		void setError(const char* message) noexcept;
 		void fillTimeInfo(ASIOTime& time) const noexcept;
 
