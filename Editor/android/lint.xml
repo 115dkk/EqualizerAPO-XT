@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<lint>
+    <!-- Qt 6.12's framework fatal-error message has no Korean translation.
+         Keep its English fallback rather than editing the external Qt SDK.
+         Our controls support English and Korean, not Qt's 19 additional locales.
+         Ignore only messages listing those locales: a missing Korean string must
+         still fail lint. Do not suppress MissingTranslation on our resources. -->
+    <issue id="MissingTranslation">
+        <ignore regexp="^&quot;fatal_error_msg&quot; is not translated in .*" />
+        <ignore regexp="^&quot;processing_[^&quot;]+&quot; is not translated in (&quot;(de|ru|pt|in|ms|el|it|fr|es|zh|et|ar|se|nb|ja|fa|pl|ro|nl)&quot; \([^)]*\)(, )?)+$" />
+    </issue>
+</lint>

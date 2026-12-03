@@ -1,5 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "SessionCore.h"
+#include "VstSelfTest.h"
+#ifdef EAPO_VST_ISOLATED
+#include "SubwooferRouting/Json.h"
+#include <set>
+#endif
 
 #include <sys/mman.h>
 #include <sys/syscall.h>
@@ -244,6 +249,104 @@ RunResult simulateFor(Fixture& f, VirtualClock& clock, double seconds, double pp
 		observe({time, f.core.stats().bufferedFrames + lead + sourceBlock});
 	}
 	return result;
+}
+
+#ifdef EAPO_VST_ISOLATED
+std::set<pid_t> childProcesses()
+{
+	std::set<pid_t> children;
+	// Android omits task/<tid>/children. PPid also finds unreaped zombies,
+	// whose cmdline can be empty, so count every direct child, not just workers.
+	for (const auto& entry : std::filesystem::directory_iterator("/proc"))
+	{
+		const std::string name = entry.path().filename().string();
+		if (name.empty() || name.find_first_not_of("0123456789") != std::string::npos) continue;
+		std::ifstream status(entry.path() / "status");
+		std::string line;
+		while (std::getline(status, line))
+		{
+			if (line.starts_with("PPid:"))
+			{
+				if (std::stol(line.substr(5)) == getpid())
+					children.insert(static_cast<pid_t>(std::stol(name)));
+				break;
+			}
+		}
+	}
+	return children;
+}
+
+void requireChildrenReaped(const std::set<pid_t>& before)
+{
+	// vst-audio can hand child ownership to its background reaper on drop.
+	// Observe without waitpid: only the library may reap its worker.
+	const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+	while (childProcesses() != before && std::chrono::steady_clock::now() < deadline)
+		std::this_thread::sleep_for(std::chrono::milliseconds(10));
+	const auto after = childProcesses();
+	for (const pid_t child : after)
+		if (!before.contains(child)) std::printf("VST_SELFTEST_REMAINING_CHILD %d\n", child);
+	require(after == before, "Self-test left a child process after the two-second reap deadline");
+}
+
+void vstSelfTest()
+{
+	const char* temporary = std::getenv("TMPDIR");
+	require(temporary != nullptr, "Set TMPDIR to a writable test directory");
+	const char* previousWorker = std::getenv("EAPO_XT_VST_WORKER");
+	if (!previousWorker)
+		require(setenv("EAPO_XT_VST_WORKER", EAPO_VST_TEST_PREFIX "/libexec/vst-audio-worker", 1) == 0,
+			"Could not configure the test worker");
+	const auto children = childProcesses();
+	const std::string fixture = EAPO_VST_TEST_PREFIX "/share/vst-audio/fixtures/libvst_audio_testplugin.so";
+	const std::string stock = runVstSelfTest(fixture, temporary);
+	std::printf("VST_SELFTEST_STOCK %s\n", stock.c_str());
+	requireChildrenReaped(children);
+	const auto parsed = subroute::parseJson(stock);
+	require(parsed.succeeded(), "Self-test did not return valid JSON");
+	const auto& result = *parsed.value;
+	require(result.at("plugin").asString() == fixture, "Self-test lost the plug-in path");
+	require(result.at("loaded").asBoolean(), "Stock self-test did not load");
+	require(result.at("latencyFrames").asNumber() == 1024, "Stock self-test latency is not 1024");
+	require(result.at("firstNonZeroFrame").asNumber() == 1024, "Stock impulse is at the wrong frame");
+	require(result.at("impulseAtLatency").asBoolean(), "Stock impulse does not match latency");
+	require(result.at("processed").asBoolean() && result.at("deliveredBlocks").asNumber() > 0,
+		"Stock self-test did not report blocks answered by the worker");
+	require(result.at("peak").asNumber() > 0 && result.at("error").asString().empty(), "Stock self-test reported an error");
+
+	const std::string missing = runVstSelfTest(fixture + ".missing", temporary);
+	std::printf("VST_SELFTEST_MISSING %s\n", missing.c_str());
+	requireChildrenReaped(children);
+	const auto failed = subroute::parseJson(missing);
+	require(failed.succeeded(), "Failed self-test did not return valid JSON");
+	require(!failed.value->at("loaded").asBoolean() && !failed.value->at("error").asString().empty(),
+		"Missing plug-in was not reported as a failure");
+	require(!failed.value->at("impulseAtLatency").asBoolean(), "A plug-in that did not load reported an impulse at its latency");
+	require(!failed.value->at("processed").asBoolean() && failed.value->at("deliveredBlocks").asNumber() == 0,
+		"A plug-in that did not load reported processed audio");
+
+	const std::string unusual = fixture + "\"\\\t\n\r\x01" + "\xf0\x9f\x8e\xb5";
+	const auto escaped = subroute::parseJson(runVstSelfTest(unusual, temporary));
+	require(escaped.succeeded() && escaped.value->at("plugin").asString() == unusual,
+		"Self-test JSON failed to escape path characters");
+	require(!escaped.value->at("loaded").asBoolean() && !escaped.value->at("error").asString().empty(),
+		"Configuration line injection was accepted");
+	require(childProcesses() == children, "Rejected self-test left a child process behind");
+	if (!previousWorker) unsetenv("EAPO_XT_VST_WORKER");
+	std::puts("PASS VST self-test: stock impulse, missing path, JSON escaping, no child processes");
+}
+#endif
+
+void peakTest()
+{
+	VirtualClock clock;
+	Fixture f(96, 48000, "Preamp: -6 dB\n", clock.source());
+	simulateFor(f, clock, 1.5, 0, 48000, [](SimulationSample) {});
+	const auto stats = f.core.stats();
+	std::printf("PEAKS input=%.5f output=%.5f\n", stats.inputPeak, stats.outputPeak);
+	require(std::abs(stats.inputPeak - amplitude) < 0.01, "The input peak is not the captured amplitude");
+	require(std::abs(stats.outputPeak - amplitude * 0.5011872) < 0.01, "The output peak is not the amplitude after -6 dB");
+	std::puts("PASS input and output peaks");
 }
 
 void configStatusTest()
@@ -660,6 +763,90 @@ void functionalTest()
 	std::puts("PASS gain, live reload, bypass, producer gap, reload allocation/free gate");
 }
 
+// The Editor saves the way QSaveFile does: a temporary file beside config.txt,
+// written, synced and then renamed over it. The engine has to end up with the
+// contents of every save, not with those of the save before it. The delay is
+// what writing and syncing take on storage of different speeds.
+void atomicSave(const std::filesystem::path& target, const std::string& contents, unsigned delayMs)
+{
+	const std::string temporary = target.string() + ".XXXXXX";
+	std::string name = temporary;
+	const int descriptor = mkstemp(name.data());
+	require(descriptor >= 0, "Could not create the temporary config file");
+	if (delayMs != 0)
+		std::this_thread::sleep_for(std::chrono::milliseconds(delayMs));
+	const bool written = write(descriptor, contents.data(), contents.size()) == static_cast<ssize_t>(contents.size())
+		&& fsync(descriptor) == 0;
+	close(descriptor);
+	require(written, "Could not write the temporary config file");
+	require(std::rename(name.c_str(), target.c_str()) == 0, "Could not rename the temporary config file");
+}
+
+void atomicSaveTest()
+{
+	VirtualClock clock;
+	Fixture f(96, 48000, "Preamp: 0 dB\n", clock.source());
+	// The last save comes at the end of a run of saves a few milliseconds apart,
+	// as dragging a knob makes them.
+	const double levels[] = {-6, -12, -18, -24, -9, -3, -15, -21, -27};
+	const unsigned delays[] = {0, 1, 5, 20, 0, 2, 10, 50, 0};
+	const size_t saves = std::size(levels);
+	std::vector<double> measured;
+	size_t saved = 0;
+	double savedAt = 0, energy = 0;
+	uint64_t count = 0;
+	const auto level = [&] { return 10 * std::log10((std::max)(energy / (std::max)(count, uint64_t{1}), 1.0e-30) / (amplitude * amplitude / 2)); };
+	// The watcher works in wall time and a reload is finished by the audio
+	// thread, so after each save the simulated audio runs at its real pace for
+	// a while. The level is taken from the last part of the two seconds each
+	// save gets.
+	const double spacing = 2.0;
+	const uint64_t paced = 700000000;
+	uint64_t paceUntil = 0;
+	simulateFor(f, clock, 2.0 + spacing * static_cast<double>(saves), 0, 48000, [&](SimulationSample sample) {
+		const size_t due = sample.time < 2 ? 0 : (std::min)(saves, static_cast<size_t>((sample.time - 2) / spacing) + 1);
+		if (saved < due)
+		{
+			if (saved > 0)
+				measured.push_back(level());
+			energy = 0;
+			count = 0;
+			char line[32];
+			if (saved + 1 == saves)
+			{
+				for (int step = 0; step < 24; ++step)
+				{
+					std::snprintf(line, sizeof line, "Preamp: %d dB\n", -(step % 5));
+					atomicSave(f.config / "config.txt", line, 0);
+					std::this_thread::sleep_for(std::chrono::milliseconds(3));
+				}
+			}
+			std::snprintf(line, sizeof line, "Preamp: %.0f dB\n", levels[saved]);
+			atomicSave(f.config / "config.txt", line, delays[saved]);
+			paceUntil = SessionCore::monotonicNs() + paced;
+			savedAt = sample.time;
+			++saved;
+		}
+		if (SessionCore::monotonicNs() < paceUntil)
+			std::this_thread::sleep_for(std::chrono::microseconds(1000000ull * f.block / 48000));
+		if (saved > 0 && sample.time - savedAt > 1.2)
+		{
+			energy += blockPower(f);
+			++count;
+		}
+	});
+	measured.push_back(level());
+	require(measured.size() == saves, "Not every save was measured");
+	bool correct = true;
+	for (size_t i = 0; i < saves; ++i)
+	{
+		std::printf("ATOMIC_SAVE save=%zu delayMs=%u wanted=%.0f dB measured=%.3f dB\n", i, delays[i], levels[i], measured[i]);
+		correct = correct && std::abs(measured[i] - levels[i]) < 0.05;
+	}
+	require(correct, "The engine did not follow a save made by renaming a temporary file over config.txt");
+	std::puts("PASS reload follows every save made by renaming a temporary file over config.txt");
+}
+
 void rateTest()
 {
 	VirtualClock clock;
@@ -707,11 +894,16 @@ try
 		catch (const std::exception& error) { ++failures; std::printf("FAIL %s: %s\n", name, error.what()); }
 		catch (...) { ++failures; std::printf("FAIL %s: unknown exception\n", name); }
 	};
+#ifdef EAPO_VST_ISOLATED
+	run("VST self-test", vstSelfTest);
+#endif
 	run("config status", configStatusTest);
 	run("allocation gate", allocationGateTest);
 	run("headers", headerTests);
 	run("ring", ringTests);
 	run("functional", functionalTest);
+	run("peaks", peakTest);
+	run("atomic save", atomicSaveTest);
 	run("rate", rateTest);
 	if (!quick)
 	{

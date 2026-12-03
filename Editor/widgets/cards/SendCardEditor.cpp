@@ -343,14 +343,15 @@ void SendCardEditor::rebuildRoutingView()
 {
 	// The old view may be the signal sender that led here (routingEdited), so
 	// it cannot be deleted synchronously.
-	if (routingView != nullptr)
+	if (routingScroll != nullptr)
 	{
-		QWidget* host = routingHost != nullptr ? routingHost : routingView;
-		routingLayout->removeWidget(host);
-		host->hide();
-		host->deleteLater();
+		routingLayout->removeWidget(routingScroll);
+		routingScroll->hide();
+		routingView->hide();
+		// The view is the scroll's child and goes with it.
+		routingScroll->deleteLater();
+		routingScroll = nullptr;
 		routingView = nullptr;
-		routingHost = nullptr;
 	}
 
 	IRoutingRenderer* renderer = SkinManager::instance()->routingRenderer();
@@ -386,27 +387,28 @@ void SendCardEditor::rebuildRoutingView()
 
 	routingView = renderer->create(model.assignments(), targets, portModel, this,
 		SkinManager::instance()->tokens());
-	QWidget* body = routingView;
+	// A board wider than the card (a Rack or Matrix grid over a line or a
+	// receiving endpoint with many channels) scrolls sideways, as the
+	// MultiConvolution card's does, instead of losing its last columns at the
+	// card's edge (the maintainer's answer to audit #566, question 9).
+	routingScroll = new RoutingViewScroll(routingView, this);
 	if (PhoneReflow::cards())
 	{
-		// A board wider than a phone's card pans sideways inside its own area,
-		// with a thin bar under it that shows there is more to the right.
-		auto* scroll = new RoutingViewScroll(routingView, this);
+		// On a phone the board pans under the finger, and the bar under it is
+		// a thin line that only shows there is more to the right.
 		const QColor ink(SkinManager::instance()->tokens().text);
-		scroll->horizontalScrollBar()->setStyleSheet(QStringLiteral(
+		routingScroll->horizontalScrollBar()->setStyleSheet(QStringLiteral(
 			"QScrollBar:horizontal { height: 4px; background: rgba(%1, %2, %3, 0.10); border: none; margin: 0px; }"
 			"QScrollBar::handle:horizontal { background: rgba(%1, %2, %3, 0.45); border: none; border-radius: 2px; min-width: 32px; }"
 			"QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal { width: 0px; border: none; background: none; }"
 			"QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal { background: transparent; }")
 			.arg(ink.red()).arg(ink.green()).arg(ink.blue()));
-		QScroller::grabGesture(scroll->viewport(), QScroller::TouchGesture);
-		routingHost = scroll;
-		body = scroll;
+		QScroller::grabGesture(routingScroll->viewport(), QScroller::TouchGesture);
 	}
-	routingLayout->addWidget(body);
+	routingLayout->addWidget(routingScroll);
 	connect(routingView, SIGNAL(routingChanged()), this, SLOT(routingEdited()));
 	// The new view takes the section's fold state.
-	routingHead->setBody(body);
+	routingHead->setBody(routingScroll);
 	routingHead->show();
 	updateRoutingSummary();
 }

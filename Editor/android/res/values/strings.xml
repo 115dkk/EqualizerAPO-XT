@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The processing controls support English and Korean. lint.xml excludes only
+     Qt's other locales; ProcessingResourcesTest also checks keys and placeholders. -->
+<resources>
+    <string name="processing_title">Audio processing</string>
+    <string name="processing_on">On</string>
+    <string name="processing_off">Off</string>
+    <string name="processing_stop">Stop</string>
+    <string name="processing_shizuku_not_running">Shizuku is not running</string>
+    <string name="processing_shizuku_permission_needed">Shizuku permission needed</string>
+</resources>

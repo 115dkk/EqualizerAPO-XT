@@ -1,0 +1,93 @@
+// Qt 6.12 android/templates/build.gradle, with the processing integration below.
+buildscript {
+    repositories {
+        google()
+        mavenCentral()
+    }
+
+    dependencies {
+        //noinspection AndroidGradlePluginVersion
+        classpath 'com.android.tools.build:gradle:9.2.1'
+    }
+}
+
+repositories {
+    google()
+    mavenCentral()
+}
+
+apply plugin: qtGradlePluginType
+// AGP 9.2 applies its built-in Kotlin plugin. Applying kotlin-android as well
+// creates a conflicting extension; keep the Qt/AGP Kotlin integration enabled.
+
+dependencies {
+    implementation fileTree(dir: 'libs', include: ['*.jar', '*.aar'])
+    //noinspection GradleDependency
+    implementation 'androidx.core:core:1.17.0'
+    implementation 'dev.rikka.shizuku:api:13.1.5'
+    implementation 'dev.rikka.shizuku:provider:13.1.5'
+    testImplementation 'junit:junit:4.13.2'
+}
+
+android {
+    // These values and the Qt paths are supplied by androiddeployqt.
+    namespace = androidPackageName
+    compileSdkVersion androidCompileSdkVersion
+    buildToolsVersion androidBuildToolsVersion
+    ndkVersion = androidNdkVersion
+    enableKotlin = true
+    buildFeatures { aidl = false } // Hand-written Binder; no x86_64 host aidl tool.
+    lint { lintConfig = file('lint.xml') }
+    testOptions {
+        unitTests.all {
+            systemProperty 'eqapoxt.resourceRoot', file('res').absolutePath
+            inputs.files(file('res/values/strings.xml'), file('res/values-ko/strings.xml'))
+        }
+    }
+
+    sourceSets {
+        main {
+            manifest.srcFile 'AndroidManifest.xml'
+            java.srcDirs = [qtAndroidDir + '/src', 'src', 'java']
+            kotlin.srcDirs = [qtAndroidDir + '/src', 'src', 'kotlin']
+            aidl.srcDirs = [qtAndroidDir + '/src', 'src', 'aidl']
+            res.srcDirs = [qtAndroidDir + '/res', 'res']
+            resources.srcDirs = ['resources']
+            renderscript.srcDirs = ['src']
+            assets.srcDirs = ['assets']
+            jniLibs.srcDirs = ['libs', '../vst-jni']
+        }
+        test {
+            java.srcDirs = ['tests/java']
+            kotlin.srcDirs = ['tests/kotlin']
+        }
+    }
+
+    tasks.withType(JavaCompile) {
+        options.compilerArgs += ['-Xlint:all']
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    aaptOptions {
+        noCompress 'rcc'
+    }
+
+    packagingOptions {
+        jniLibs {
+            // The worker is executed from nativeLibraryDir, not from app data.
+            // Override Qt's legacyPackaging=false so installation extracts it.
+            useLegacyPackaging = true
+            keepDebugSymbols += '**/libvst_audio_worker.so'
+        }
+    }
+
+    defaultConfig {
+        minSdkVersion qtMinSdkVersion
+        targetSdkVersion qtTargetSdkVersion
+        ndk.abiFilters = qtTargetAbiList.split(',')
+    }
+}

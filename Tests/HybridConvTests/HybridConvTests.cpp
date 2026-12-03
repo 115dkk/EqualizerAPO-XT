@@ -299,6 +299,114 @@ TEST_CASE(HybridConvTests, assertIrReadDiagnosticsNameTheirFiles)
 	harness.expectTrue(log.find(mismatch) != wstring::npos, "IR sample-rate mismatch names its file");
 }
 
+// The bytes of a whole file, or an empty vector when it cannot be read.
+vector<unsigned char> readFileBytes(const wstring& path)
+{
+	vector<unsigned char> bytes;
+	HANDLE file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
+		OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+	if (file == INVALID_HANDLE_VALUE)
+		return bytes;
+	LARGE_INTEGER size = {};
+	if (GetFileSizeEx(file, &size) && size.QuadPart > 0)
+	{
+		bytes.resize(static_cast<size_t>(size.QuadPart));
+		DWORD read = 0;
+		if (!ReadFile(file, bytes.data(), static_cast<DWORD>(bytes.size()), &read, nullptr)
+			|| read != bytes.size())
+			bytes.clear();
+	}
+	CloseHandle(file);
+	return bytes;
+}
+
+bool writeFileBytes(const wstring& path, const vector<unsigned char>& bytes)
+{
+	HANDLE file = CreateFileW(path.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr,
+		CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+	if (file == INVALID_HANDLE_VALUE)
+		return false;
+	DWORD written = 0;
+	const bool wrote = WriteFile(file, bytes.data(), static_cast<DWORD>(bytes.size()), &written, nullptr)
+		&& written == bytes.size();
+	CloseHandle(file);
+	return wrote;
+}
+
+void storeLittle32(vector<unsigned char>& bytes, size_t offset, uint32_t value)
+{
+	for (int i = 0; i < 4; i++)
+		bytes[offset + i] = static_cast<unsigned char>(value >> (8 * i));
+}
+
+// The offset of the data chunk's size field in a RIFF/WAVE file, or 0.
+size_t waveDataSizeOffset(const vector<unsigned char>& bytes)
+{
+	size_t offset = 12;
+	while (offset + 8 <= bytes.size())
+	{
+		const uint32_t chunkBytes = static_cast<uint32_t>(bytes[offset + 4])
+			| static_cast<uint32_t>(bytes[offset + 5]) << 8
+			| static_cast<uint32_t>(bytes[offset + 6]) << 16
+			| static_cast<uint32_t>(bytes[offset + 7]) << 24;
+		if (std::memcmp(bytes.data() + offset, "data", 4) == 0)
+			return offset + 4;
+		offset += 8 + chunkBytes + (chunkBytes & 1u);
+	}
+	return 0;
+}
+
+// A WAV whose data chunk size is changed after writing. Four mono doubles,
+// so the data chunk holds 32 bytes.
+wstring writeWaveWithDataSize(const wchar_t* name, uint32_t riffBytes, uint32_t dataBytes)
+{
+	const wstring filename = scratchDirectory().trackFile(name);
+	harness.require(test::writeWavFile(filename, sampleRate, vector<double>{1.0, 0.5, 0.25, 0.125}),
+		"the impulse response is written");
+	vector<unsigned char> bytes = readFileBytes(filename);
+	const size_t dataSize = waveDataSizeOffset(bytes);
+	harness.require(bytes.size() > 12 && dataSize != 0, "the written impulse response has a data chunk");
+	storeLittle32(bytes, 4, riffBytes);
+	storeLittle32(bytes, dataSize, dataBytes);
+	harness.require(writeFileBytes(filename, bytes), "the changed sizes are written back");
+	return filename;
+}
+
+// A program that writes a WAV as a stream, before it knows the length, leaves
+// the RIFF and data sizes at 0xFFFFFFFF; its audio runs to the end of the
+// file. The maintainer chose to read such a file to its end (audit #566,
+// question 11). validateIrSize is the check a Convolution or MultiConvolution
+// line runs on its file before loading it.
+TEST_CASE(HybridConvTests, assertWaveWithUnknownDataSizeIsReadToTheEndOfTheFile)
+{
+	const wstring filename = writeWaveWithDataSize(L"streamed-unknown-size.wav", 0xFFFFFFFFu, 0xFFFFFFFFu);
+	const auto target = ConfigFileReference::target(L"", filename);
+	harness.require(static_cast<bool>(target), "the streamed impulse response is judged");
+	const wstring problem = validateIrSize(target.path);
+	harness.expectTrue(problem.empty(), "a WAV with an unknown data size passes the size check; it was refused: "
+		+ text::toUtf8(problem));
+	wstring reason;
+	const auto entry = loadIrCached(target.path, sampleRate, false, &reason);
+	harness.require(entry != nullptr, "a WAV with an unknown data size loads: " + text::toUtf8(reason));
+	harness.expectTrue(entry->frames == 4, "every frame up to the end of the file is read");
+	harness.expectTrue(entry->buffers.size() == 1 && entry->buffers[0].size() == 4
+			&& entry->buffers[0][0] == 1.0 && entry->buffers[0][1] == 0.5
+			&& entry->buffers[0][2] == 0.25 && entry->buffers[0][3] == 0.125,
+		"the samples are the ones written");
+}
+
+// Any other data size larger than the file is a copy cut off before its end,
+// and stays a refusal that says so.
+TEST_CASE(HybridConvTests, assertWaveDeclaringMoreDataThanItHoldsIsRefused)
+{
+	const wstring filename = writeWaveWithDataSize(L"cut-off-copy.wav", 0xFFFFFFFFu, 40);
+	const auto target = ConfigFileReference::target(L"", filename);
+	harness.require(static_cast<bool>(target), "the cut-off impulse response is judged");
+	const wstring problem = validateIrSize(target.path);
+	harness.expectTrue(problem.find(L"declares 40 audio bytes but contains only 32 bytes") != wstring::npos,
+		"a WAV that declares more audio than it holds is refused, naming both sizes: " + text::toUtf8(problem));
+}
+
 vector<double> renderConvolutionFilter(const wstring& filename, int firstFrameLength)
 {
 	ConvolutionFilter filter(ConfigFileReference::target(L"", filename).path);

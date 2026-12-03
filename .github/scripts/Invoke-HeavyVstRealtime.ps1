@@ -333,8 +333,10 @@ function Test-InnoInstaller([string] $path) {
 # itself. A zip may hold an installer (run from where it unpacked, beside its
 # data), a .vst3 bundle folder, or a bare binary. Returns the bundle and its
 # x86_64-win binary, or $null for an empty secret. Nothing here prints the
-# value; the runner masks it as well.
-function Install-SecretPlugin([string] $source, [string] $label, [string] $expectedSha256 = "") {
+# value; the runner masks it as well. $pinSecret names the secret that may hold
+# the download's SHA-256; a plug-in without one is not held to a hash and the
+# run says nothing about it.
+function Install-SecretPlugin([string] $source, [string] $label, [string] $expectedSha256 = "", [string] $pinSecret = "") {
     if ([string]::IsNullOrWhiteSpace($source)) { return $null }
     $workRoot = $PluginWorkRoot
     if (-not $workRoot) {
@@ -369,9 +371,9 @@ function Install-SecretPlugin([string] $source, [string] $label, [string] $expec
     # next step may run an installer out of it. Neither hash is printed: a
     # hash would name the plug-in to anyone who looks it up
     # (TECH_DEBT_AUDIT TD-114).
-    if ($value -match '^https?://') {
+    if ($pinSecret -and $value -match '^https?://') {
         if ([string]::IsNullOrWhiteSpace($expectedSha256)) {
-            Write-Host "::notice::the $label download is not held to a hash; set the HEAVY_REVERB_SHA256 secret to the SHA-256 of the file behind HEAVY_REVERB_URL to pin it"
+            Write-Host "::notice::the $label download is not held to a hash; set the $pinSecret secret to the SHA-256 of the $label download to pin it"
         } elseif ((Get-FileHash -LiteralPath $payload -Algorithm SHA256).Hash -ne $expectedSha256.Trim().ToUpperInvariant()) {
             Write-Host "::error title=heavy-vst infrastructure::the $label download does not match the pinned SHA-256; nothing from it was run"
             exit $InfrastructureExitCode
@@ -432,7 +434,10 @@ function Install-SecretPlugin([string] $source, [string] $label, [string] $expec
 }
 
 Write-Phase "plug-ins"
-$reverb = Install-SecretPlugin $ReverbUrl "reverb" $ReverbSha256
+$reverb = Install-SecretPlugin $ReverbUrl "reverb" $ReverbSha256 "HEAVY_REVERB_SHA256"
+# The upmixer is not held to a hash: the maintainer chose to leave it unpinned
+# (2026-12-03, audit #566). Its download used to print the reverb's notice on
+# every run, naming a secret that does not pin it.
 $upmixer = Install-SecretPlugin $UpmixerSource "upmixer"
 $reverbLibrary = if ($reverb) { $reverb.Library } else { $null }
 $reverbBundle = if ($reverb) { $reverb.Bundle } else { $null }

@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "AAudioOutput.h"
+#include "SessionStatsJson.h"
+#include "VstSelfTest.h"
 
 #include <android/log.h>
+#include <android/sharedmem.h>
+#include <android/sharedmem_jni.h>
 #include <jni.h>
 #include <fcntl.h>
 #include <sys/mman.h>
-#include <sys/stat.h>
 #include <unistd.h>
 
 #include <cerrno>
@@ -91,28 +94,11 @@ std::string pathUtf8(JNIEnv* env, jstring value)
 
 std::string statsJson(const eapo::session::OutputStats& output)
 {
-	const auto& s = output.core;
 	std::ostringstream json;
 	json.imbue(std::locale::classic());
-	json << std::boolalpha << '{'
-		<< "\"ringFillFrames\":" << s.ringFillFrames
-		<< ",\"correctionPpm\":" << s.correctionPpm
-		<< ",\"bufferedFrames\":" << s.bufferedFrames
-		<< ",\"underruns\":" << s.underruns
-		<< ",\"overruns\":" << s.overruns
-		<< ",\"producerDroppedFrames\":" << s.producerDroppedFrames
-		<< ",\"framesRendered\":" << s.framesRendered
-		<< ",\"engineLatencyFrames\":" << s.engineLatencyFrames
-		<< ",\"lastRenderUs\":" << s.lastRenderUs
-		<< ",\"worstRenderUs\":" << s.worstRenderUs
-		<< ",\"configLoaded\":" << s.configLoaded
-		<< ",\"configGeneration\":" << s.configGeneration
-		<< ",\"primed\":" << s.primed
-		<< ",\"targetFrames\":" << s.targetFrames
-		<< ",\"outputSampleRate\":" << s.outputSampleRate
-		<< ",\"maxBlockFrames\":" << s.maxBlockFrames
-		<< ",\"invalidCallbacks\":" << s.invalidCallbacks
-		<< ",\"outputLatencyMs\":";
+	json << std::boolalpha << '{';
+	eapo::session::writeSessionStatsJson(json, output.core);
+	json << ",\"outputLatencyMs\":";
 	if (output.outputLatencyMs < 0) json << "null";
 	else json << output.outputLatencyMs;
 	json << ",\"outputBufferFrames\":" << output.bufferFrames
@@ -123,6 +109,15 @@ std::string statsJson(const eapo::session::OutputStats& output)
 		<< ",\"running\":" << output.running << '}';
 	return json.str();
 }
+}
+
+extern "C" JNIEXPORT jint JNICALL
+Java_dev_eqapoxt_app_NativeSession_nativeDupRingFd(JNIEnv* env, jobject, jobject memory)
+{
+	std::lock_guard lock(sessionsMutex);
+	const int fd = memory != nullptr ? ASharedMemory_dupFromJava(env, memory) : -1;
+	if (fd < 0) failure("Could not duplicate SharedMemory descriptor");
+	return fd;
 }
 
 extern "C" JNIEXPORT jlong JNICALL
@@ -139,11 +134,13 @@ Java_dev_eqapoxt_app_NativeSession_nativeStart(JNIEnv* env, jobject, jint ringFd
 		auto created = std::make_unique<Session>();
 		created->fd = fcntl(ringFd, F_DUPFD_CLOEXEC, 0);
 		if (created->fd < 0) throw std::runtime_error("Could not duplicate the capture ring descriptor");
-		struct stat info{};
-		if (fstat(created->fd, &info) != 0 || info.st_size < static_cast<off_t>(SharedRing::dataOffset)
-			|| static_cast<uint64_t>(info.st_size) > SharedRing::mappingBytes(SharedRing::maximumCapacity))
+		// SharedMemory is an ashmem region on a device: fstat describes the
+		// ashmem node and reports a size of zero. ASharedMemory_getSize reads
+		// the region's size, and returns zero for a descriptor that is not one.
+		const size_t ringBytes = ASharedMemory_getSize(created->fd);
+		if (ringBytes < SharedRing::dataOffset || ringBytes > SharedRing::mappingBytes(SharedRing::maximumCapacity))
 			throw std::runtime_error("Capture ring descriptor has an invalid mapping size");
-		created->bytes = static_cast<size_t>(info.st_size);
+		created->bytes = ringBytes;
 		created->mapping = mmap(nullptr, created->bytes, PROT_READ | PROT_WRITE, MAP_SHARED, created->fd, 0);
 		if (created->mapping == MAP_FAILED) throw std::runtime_error("Could not map the capture ring");
 		SharedRing checked;
@@ -195,6 +192,21 @@ Java_dev_eqapoxt_app_NativeSession_nativeStats(JNIEnv* env, jobject, jlong handl
 		return env->NewStringUTF(statsJson(session->output->stats()).c_str());
 	}
 	catch (...) { return env->NewStringUTF("{}"); }
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_dev_eqapoxt_app_NativeSession_nativeVstSelfTest(JNIEnv* env, jobject, jstring pluginPath, jstring scratchDir)
+{
+	// Keep nativeStart out for the entire test, including worker teardown.
+	std::lock_guard lock(sessionsMutex);
+	try
+	{
+		if (session)
+			return env->NewStringUTF("{\"loaded\":false,\"error\":\"An audio session is already running\"}");
+		const auto result = eapo::session::runVstSelfTest(pathUtf8(env, pluginPath), pathUtf8(env, scratchDir));
+		return env->NewStringUTF(result.c_str());
+	}
+	catch (...) { return env->NewStringUTF("{\"loaded\":false,\"error\":\"Cannot run VST self-test\"}"); }
 }
 
 extern "C" JNIEXPORT jstring JNICALL

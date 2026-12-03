@@ -139,6 +139,15 @@ build_pass:CONFIG(debug, debug|release) {
 # UAC: Require Administrator
 QMAKE_LFLAGS += /MANIFESTUAC:\"level=\'requireAdministrator\' uiAccess=\'false\'\"
 
+# Shadow-stack compatibility. On a CPU with CET, Windows checks each return
+# address against a copy the CPU keeps, so a corrupted stack ends the process
+# instead of running whatever it points to. DeviceSelector runs elevated and
+# loads no third-party plug-ins, so it carries the mark. The Editor and the
+# engine host load plug-ins, code this project does not control, and do not
+# (the maintainer's answer to audit #566 TD-111, question 7). The linker
+# option exists for x86 and x64 only.
+!contains(QT_ARCH, arm64): QMAKE_LFLAGS += /CETCOMPAT
+
 RC_FILE = DeviceSelector.rc
 
 HEADERS += \

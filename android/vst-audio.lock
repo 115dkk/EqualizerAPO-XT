@@ -1,0 +1,4 @@
+# Source pin for the optional isolated Android VST backend.
+VST_AUDIO_COMMIT='f3c3058da3bf64c6ae7ca082a98fed52072eef86'
+VST_AUDIO_URL='https://github.com/115dkk/vst-audio/archive/f3c3058da3bf64c6ae7ca082a98fed52072eef86.tar.gz'
+VST_AUDIO_SHA256='17bd34306173f0cb545c8cd12b235b9c71cbdd965227a010d8218d153932a093'

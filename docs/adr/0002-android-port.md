@@ -128,6 +128,86 @@ Android 12부터는 시스템 전체에서 앱의 자식 프로세스가 32개�
 그래서 안드로이드에서는 워커 하나가 플러그인 여럿을 맡는 방식을 따로 검토한다. 모든 네이티브
 결과물은 16 KB 페이지 기기를 위해 `-Wl,-z,max-page-size=16384`로 링크한다.
 
+#### 1단계에서 만든 것 (2026-12-03)
+
+엔진 쪽 호스트는 `vst/isolated/`와 `filters/IsolatedVstFilter`다. vst-audio는 번역하지 않고 Rust
+그대로 빌드해 C ABI로 부른다. `android/vst-audio.lock`이 커밋과 소스 묶음의 SHA-256으로 고정하고,
+`android/scripts/build-vst-audio.sh`가 워커와 `libvst_audio_ffi.so`를 의존성 prefix에 설치한다.
+prefix에 vst-audio가 있으면 `VSTPlugin` 명령은 이 필터를 만들고, 없으면 전처럼 통과시킨다.
+
+- **지연:** 엔진의 콜백 크기는 일정하지 않으므로, 필터가 `max(콜백 최대 크기, 5 ms)` 프레임의
+  양자로 블록을 다시 묶어 워커에 넘긴다. 그래서 `양자 + depth × 양자 + 플러그인 지연`만큼 늦고,
+  이 값을 `reportLatency`로 보고한다. 48 kHz에서 콜백이 240프레임 이하이면 480프레임(10 ms)에
+  플러그인 지연이 더해진다.
+- **워커가 죽거나 블록을 놓치면:** 보고한 지연만큼 늦춘 원음을 낸다. 워커는 스스로 다시 뜨지
+  않고, 설정을 다시 읽어 필터를 새로 만들 때 다시 띄운다.
+- **아직 없는 것:** 채널 계약(`StereoInput`, 버스 지정, 채널 채우기)을 쓴 `VSTPlugin` 줄은 통과시키고
+  로그에 한 줄을 남긴다. 2단계의 glibc 로더와 매개변수 화면도 아직 없다.
+- **vst-audio에서 고친 것:** 상태를 복원해 플러그인 지연이 바뀌어도 첫 블록을 처리하기 전에는 옛
+  지연이 보고되던 것(115dkk/vst-audio#33), 워커가 죽은 뒤 호스트가 제어 파이프에 쓰다가 SIGPIPE로
+  종료되던 것(115dkk/vst-audio#34). 둘째는 Rust 런타임이 없는 호스트에서만 드러난다.
+- **확인한 것:** SM-S948N의 Termux에서 `IsolatedVstTests` 512건이 통과했다. VST2와 VST3 시험
+  플러그인의 신호와 지연, 상태와 매개변수로 지연이 바뀌는 경우, 워커를 죽였을 때의 원음 위치와
+  값, 처리 중 무할당이 들어 있다. 설치된 APK 안에서는 아직 돌려 보지 않았다.
+
+#### 앱에 넣은 것 (2026-12-03)
+
+워커와 `libvst_audio_ffi.so`가 APK에 들어간다. 워커는 실행 파일이지만 네이티브 라이브러리 폴더에서만
+실행할 수 있으므로 `libvst_audio_worker.so`라는 이름으로 넣고, 설치할 때 그 폴더에 실제 파일로
+풀리도록 매니페스트에 `android:extractNativeLibs="true"`를 두고 Gradle의 `useLegacyPackaging`을
+켰다. Qt가 시작할 때 `dlopen`하는 목록(`ANDROID_EXTRA_LIBS`)에는 FFI 라이브러리만 넣고, 워커는
+빌드 폴더의 `vst-jni`를 Gradle의 `jniLibs`로 읽혀 따로 넣는다. 실행 파일을 `dlopen`하면 안 되기
+때문이다. 앱은 Qt와 엔진이 뜨기 전에 `EAPO_XT_VST_WORKER`에 워커의 위치를 적고, 엔진은 그 값을
+`runtimeLocations()`로 읽는다. 사용자가 가져올 플러그인이 놓일 자리는 `filesDir/plugins`다.
+
+설치된 앱에서 이것이 실제로 되는지는 adb 동작 하나로 확인한다.
+
+```
+adb shell am start -W -n dev.eqapoxt.app/dev.eqapoxt.app.ProcessingActivity --es eqapoxt_action vsttest
+```
+
+앱이 시험 플러그인(vst-audio의 VST2 픽스처, APK에 함께 들어 있다)을 `VSTPlugin` 줄 하나짜리 설정으로
+엔진에 걸어 임펄스를 흘리고, 결과를 `Download/eqapoxt-vsttest.json`과 logcat의 `VSTTEST` 줄에 남긴다.
+같은 플러그인을 두 자리에서 올린다. `nativeDir`은 네이티브 라이브러리 폴더, `privateDir`은
+`filesDir/plugins/selftest`에 복사한 것이다. 각 결과에는 `loaded`, `latencyFrames`(픽스처의 기댓값은
+양자 480 둘에 플러그인 지연 64를 더한 1024), `impulseAtLatency`, `deliveredBlocks`, `missedBlocks`,
+`processed`, `error`가 들어 있다. 픽스처는 소리를 그대로 통과시키고, 워커가 답하지 못한 블록은 필터가
+같은 지연의 원음으로 메우므로, 임펄스의 위치만으로는 워커가 살아 있는지 알 수 없다. 그래서 필터가
+워커가 답한 블록과 원음으로 메운 블록을 세고, `processed`는 답한 블록이 있고 메운 블록이 열에 하나
+이하일 때만 참이다. `privateDir`의 `processed`가 사용자가 가져온 플러그인을 올릴 수 있는지에 대한
+답이다. 처리가 켜져 있는 동안에는 시험을 거절한다.
+
+문헌으로는 된다. Android 16의 SELinux 정책은 일반 앱 도메인에 자기 데이터 파일의 `execute`(실행
+가능한 매핑, 곧 `dlopen`)를 허용하고, targetSdk 29부터 막는 것은 그 파일을 `execve`로 직접 실행하는
+`execute_no_trans`뿐이다
+([untrusted_app_all.te](https://android.googlesource.com/platform/system/sepolicy/+/android16-release/private/untrusted_app_all.te),
+[app_neverallows.te](https://android.googlesource.com/platform/system/sepolicy/+/android16-release/private/app_neverallows.te)).
+Android 17은 targetSdk 37부터 `System.load()`로 올리는 네이티브 라이브러리 파일이 읽기 전용이기를
+요구한다([Android 17 동작 변경](https://developer.android.com/about/versions/17/behavior-changes-17)).
+워커는 `dlopen`을 쓰고 앱은 targetSdk 36이라 지금 걸리는 조건은 아니지만, 가져온 플러그인은 처음부터
+읽기 전용(0400)으로 설치하고 자가 시험의 복사본도 그렇게 둔다.
+
+기기에서도 된다. 2026-12-03에 SM-S948N(Android 17)에 설치한 시험 APK에서 이 동작을 돌렸더니
+`nativeDir`과 `privateDir`이 같은 결과를 냈다. 플러그인이 지연 1024로 올라왔고, 임펄스는 1024번째
+프레임에 나왔으며, 블록 103개 가운데 102개를 워커가 답해 `processed`가 참이었다. 워커는 설치된
+앱의 네이티브 라이브러리 폴더에서 실행됐고, 앱 전용 폴더에 복사한 플러그인도 올라왔다. 그 APK는
+이 저장소의 여러 작업 브랜치를 합쳐 로컬에서 빌드한 것이고, CI가 만든 APK로는 돌려 보지 않았다.
+같은 시험 함수(`android/session/VstSelfTest`)는 `session_core_tests`에서도 돌고, 거기서는 없는 파일이
+`loaded: false`로 나오는 것까지 확인한다.
+
+#### 워커 없이 엔진 안에서 돌리는 방식의 실험
+
+Windows판처럼 플러그인을 엔진 프로세스에 직접 싣는 방식도 실험했다(브랜치
+`exp/android-vst-inprocess`, 머지하지 않음). Windows의 엔진 내 호스트(`vst/`)를 bionic으로 빌드하고
+SEH 가드 자리에 신호 처리기와 `sigsetjmp`를 쓰는 가드를 두었다. Windows 호스트 시험 100건 가운데
+91건이 통과했고(나머지는 플러그인 창이 필요한 7건과 Win32 전용 2건), 플러그인이 일으키는 결함
+18종(널 접근, 스택 넘침, 잘못된 명령, 예외, 부동소수점 상태 변경 등)을 모두 견뎠으며, 가드의
+비용은 호출당 24~44 ns였다. 한계는 둘이다. glibc로 빌드된 리눅스 플러그인은 bionic 로더가 그
+`libc.so.6`을 읽지 못해 실을 수 없다(시험 0/100). 그리고 신호로 빠져나오는 방식은 플러그인이
+쥐고 있던 잠금이나 망가뜨린 힙을 되돌리지 못한다. 이것은 Windows의 SEH 가드도 같다. ART의 신호
+처리(sigchain)와 함께 도는지는 시험하지 않았다. 그래서 기본 방식은 프로세스를 나누는 쪽으로
+두고, 이 방식은 bionic용으로 직접 빌드한 플러그인의 지연을 줄이는 선택지로 남긴다.
+
 ### 5. 빌드와 CI
 
 APK는 CI가 만들어 아티팩트로 올린다. 엔진 시험은 안드로이드 에뮬레이터나 기기에서 네이티브로

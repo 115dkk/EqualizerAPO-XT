@@ -1,0 +1,46 @@
+# Shell-sourceable pins for android/scripts/install-qt.sh: the Qt archives the
+# Android Editor is built with. QT_VERSION is the QtVersion of
+# .github/simd-variants.psd1, which pins the same release for the Windows build;
+# bump the two together.
+#
+# Each list is 'SHA-256  archive name', one archive per line. The hashes were
+# computed on 2026-12-02 from downloads whose SHA-1 matched the .sha1 file
+# published next to each archive on download.qt.io. Qt can respin a version
+# under a new build stamp; the old URLs then stop resolving, and QT_BUILD and
+# every hash below have to be taken again from the new archives.
+
+QT_VERSION='6.12.0'
+QT_BUILD='6.12.0-0-202609280346'
+QT_REPOSITORY='https://download.qt.io/online/qtsdkrepository'
+
+# Qt for Android, arm64-v8a. These archives were built on macOS and name that
+# machine's host Qt; install-qt.sh points them at the host Qt it installs.
+QT_ANDROID_PACKAGE='all_os/android/qt6_6120/qt6_6120_arm64_v8a/qt.qt6.6120.android_arm64_v8a'
+QT_ANDROID_ARCHIVES='
+6c55d891f1685bdafb22425cc209b304eacb04b6bc774fd3965ac1326ffa1cc2  qtbase-MacOS-MacOS_15-Clang-Android-Android_ANY-ARM64.7z
+64d8f5264ded615f84b875a4d39ab5bd1523eaa1ca7203d6939d46d716169304  qtsvg-MacOS-MacOS_15-Clang-Android-Android_ANY-ARM64.7z
+ca3c225708611efe865931a58eb8b17307f4250779d03152c0020b4b61471179  qttools-MacOS-MacOS_15-Clang-Android-Android_ANY-ARM64.7z
+0e438bac673c5e3d324f93f095dd1f380384c8eba66efb96011821bc811d5856  qttranslations-MacOS-MacOS_15-Clang-Android-Android_ANY-ARM64.7z
+'
+
+# The host Qt: qmake, moc, uic, rcc and androiddeployqt run on the build
+# machine. x86_64 is what CI builds on.
+QT_HOST_X86_64_PACKAGE='linux_x64/desktop/qt6_6120/qt6_6120/qt.qt6.6120.linux_gcc_64'
+QT_HOST_X86_64_ARCHIVES='
+943023b929d0c08eafe7341700b5ed7601284410b7afd6093f950be291d1d7cd  qtbase-Linux-RHEL_9_6-GCC-Linux-RHEL_9_6-X86_64.7z
+22a7404505a2883c54556183f19adfff1cdbea30664e34bfd4171180802142e9  qtsvg-Linux-RHEL_9_6-GCC-Linux-RHEL_9_6-X86_64.7z
+5d6f90961df3a1e5a57fac69bbbe6983860bad11c419a49736b84914588b4334  qttools-Linux-RHEL_9_6-GCC-Linux-RHEL_9_6-X86_64.7z
+bd10fbbce93b076d9bc29576f41e9ccbaf3f7782625f9bebb418d2d9b9f97c47  qttranslations-Linux-RHEL_9_6-GCC-Linux-RHEL_9_6-X86_64.7z
+1fdbcd67b1760f3a3f031c64637a9f19992aed2f35aa615e12a468f8c655d4da  icu-linux-Rhel8.6-x86_64.7z
+'
+
+# aarch64, for building on an arm64 Linux machine (a glibc one: these are not
+# bionic binaries).
+QT_HOST_AARCH64_PACKAGE='linux_arm64/desktop/qt6_6120/qt6_6120/qt.qt6.6120.linux_gcc_arm64'
+QT_HOST_AARCH64_ARCHIVES='
+d73c10b46bfb81b7bd15e143c7d5b87d5f21ab6180b305709d67b2b356b4d38a  qtbase-Linux-Ubuntu_24_04-GCC-Linux-Ubuntu_24_04-AARCH64.7z
+6e6df8cd2a5600f3518658f10f786fde69c715f649073493bfd1bfb3d1efa589  qtsvg-Linux-Ubuntu_24_04-GCC-Linux-Ubuntu_24_04-AARCH64.7z
+79eabc7267e96a5da68b73e2d724e919680466463219c0bf82c4621cac723bba  qttools-Linux-Ubuntu_24_04-GCC-Linux-Ubuntu_24_04-AARCH64.7z
+8b2a47b32057ef661e0f4bd419ad62fd58d69d51d2d56589e9020c646aa34969  qttranslations-Linux-Ubuntu_24_04-GCC-Linux-Ubuntu_24_04-AARCH64.7z
+7f0650e312f06949999e60fa20609650f39f120412c61d930ec88002991fdb4e  icu-linux-Debian11.6-arm64.7z
+'

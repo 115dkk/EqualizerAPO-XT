@@ -64,6 +64,31 @@ void ConfigWatcher::run()
 	int descriptor = -1;
 	std::wstring watchedDirectory;
 	std::vector<char> events(64 * 1024);
+	// Reads what is queued. changed: something a reload could see differently.
+	// rebuild: the set of directories to watch is no longer the one watched.
+	const auto drain = [&events](int source, bool& changed, bool& rebuild) {
+		for (;;)
+		{
+			const ssize_t count = read(source, events.data(), events.size());
+			if (count <= 0)
+				break;
+			for (ssize_t offset = 0; offset < count;)
+			{
+				const auto* event = reinterpret_cast<const inotify_event*>(events.data() + offset);
+				const uint32_t mask = event->mask;
+				if ((mask & (IN_Q_OVERFLOW | IN_DELETE_SELF | IN_MOVE_SELF)) != 0)
+					changed = rebuild = true;
+				else if ((mask & IN_ISDIR) != 0)
+				{
+					changed = true;
+					rebuild = rebuild || (mask & (IN_CREATE | IN_MOVED_TO)) != 0;
+				}
+				else if ((mask & IN_IGNORED) == 0)
+					changed = true;
+				offset += static_cast<ssize_t>(sizeof(inotify_event) + event->len);
+			}
+		}
+	};
 	while (!stopping(shutdownEvent))
 	{
 		const Snapshot snapshot = snapshotProvider();
@@ -90,25 +115,36 @@ void ConfigWatcher::run()
 
 		bool changed = false;
 		bool rebuild = false;
-		for (;;)
+		drain(descriptor, changed, rebuild);
+		// An editor that saves by writing a temporary file and renaming it over
+		// the configuration makes several events a few milliseconds apart, and
+		// the first of them comes before the new contents are in place. Wait
+		// until the directory has been quiet for a moment, so that one save is
+		// one reload of what was saved. The watch stays open throughout: events
+		// during the wait, and during the reload below, are still delivered.
+		constexpr int quietMilliseconds = 20;
+		constexpr int longestSettleMilliseconds = 200;
+		for (int waited = 0; changed && waited < longestSettleMilliseconds; waited += quietMilliseconds)
 		{
-			const ssize_t count = read(descriptor, events.data(), events.size());
-			if (count <= 0)
+			pollfd more{descriptor, POLLIN, 0};
+			if (poll(&more, 1, quietMilliseconds) <= 0 || (more.revents & POLLIN) == 0)
 				break;
-			changed = true;
-			for (ssize_t offset = 0; offset < count;)
-			{
-				const auto* event = reinterpret_cast<const inotify_event*>(events.data() + offset);
-				rebuild = rebuild || (event->mask & (IN_CREATE | IN_MOVED_TO | IN_DELETE_SELF | IN_MOVE_SELF)) != 0;
-				offset += static_cast<ssize_t>(sizeof(inotify_event) + event->len);
-			}
+			drain(descriptor, changed, rebuild);
 		}
+		if (stopping(shutdownEvent))
+			break;
 		if (!changed)
 			continue;
 		if (rebuild)
 		{
+			// Watch the new set of directories before letting go of the old
+			// one, and before reloading: a change made in between is then
+			// either read by this reload or reported after it.
+			const int fresh = inotify_init1(IN_CLOEXEC | IN_NONBLOCK);
+			if (fresh >= 0 && !watchedDirectory.empty())
+				addRecursive(fresh, watchedDirectory);
 			close(descriptor);
-			descriptor = -1;
+			descriptor = fresh;
 		}
 		if (!changeCallback())
 			break;

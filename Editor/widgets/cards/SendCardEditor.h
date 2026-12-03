@@ -20,6 +20,7 @@ class QLineEdit;
 class QVBoxLayout;
 class RoutingSectionHead;
 class RoutingView;
+class RoutingViewScroll;
 
 // Modern card body for a "Send:" line: which endpoint receives, how it
 // treats what it receives, the latency and its compensation, and the
@@ -71,8 +72,9 @@ private:
 	RoutingSectionHead* routingHead = nullptr;
 	QVBoxLayout* routingLayout = nullptr;
 	RoutingView* routingView = nullptr;
-	// The phone's sideways pan around routingView; nullptr on the desktop.
-	QWidget* routingHost = nullptr;
+	// The sideways scroll around routingView: a board over a receiving
+	// endpoint or a line with many channels is wider than the card.
+	RoutingViewScroll* routingScroll = nullptr;
 	// True once the user folded or opened the section, or a stored choice
 	// was loaded.
 	bool routingFoldChosen = false;
