@@ -56,19 +56,19 @@ Die Funktion ist optional, weil die Umwandlung Rechenleistung benötigt und etwa
     <message>
         <location line="-35"/>
         <location line="+17"/>
-        <location line="+353"/>
+        <location line="+400"/>
         <location line="+13"/>
         <source>Error while accessing the registry</source>
         <translation>Fehler beim Zugriff auf die Registry</translation>
     </message>
     <message>
-        <location line="-371"/>
-        <location line="+491"/>
+        <location line="-418"/>
+        <location line="+538"/>
         <source>Info</source>
         <translation>Info</translation>
     </message>
     <message>
-        <location line="-491"/>
+        <location line="-538"/>
         <source>A registry value that is required for the operation of Equalizer APO was not set correctly. This might have been caused by a driver installation or uninstallation. The value has been corrected. A reboot may be required so that the changes can take effect.</source>
         <translation>Ein Registrywert, der für den Betrieb von Equalizer APO erforderlich ist, war nicht korrekt gesetzt. Dies könnte durch eine Treiberinstallation oder -deinstallation ausgelöst worden sein. Der Wert ist nun korrigiert. Ein Neustart kann erforderlich sein, damit die Änderungen wirksam werden.</translation>
     </message>
@@ -95,7 +95,7 @@ Die Funktion ist optional, weil die Umwandlung Rechenleistung benötigt und etwa
         <translation type="vanished">Einzelheiten finden Sie in %1.</translation>
     </message>
     <message>
-        <location line="+794"/>
+        <location line="+858"/>
         <source>APO will be uninstalled</source>
         <translation>APO wird deinstalliert</translation>
     </message>
@@ -145,12 +145,22 @@ Die Funktion ist optional, weil die Umwandlung Rechenleistung benötigt und etwa
         <translation>Nicht angeschlossen</translation>
     </message>
     <message>
-        <location line="-421"/>
+        <location line="-438"/>
         <source>Upgrades available</source>
         <translation>Aktualisierungen verfügbar</translation>
     </message>
     <message>
-        <location line="+0"/>
+        <location line="-232"/>
+        <source>None (playback only)</source>
+        <translation>Keine (nur Wiedergabe)</translation>
+    </message>
+    <message>
+        <location line="+17"/>
+        <source>A recording device that is not connected</source>
+        <translation>Ein nicht angeschlossenes Aufnahmegerät</translation>
+    </message>
+    <message>
+        <location line="+215"/>
         <source>The APO installation of some devices should be upgraded. Do you really want to cancel?</source>
         <translation>Die APO-Installation einiger Geräte sollte aktualisiert werden. Möchten Sie wirklich abbrechen?</translation>
     </message>
@@ -165,13 +175,13 @@ Die Funktion ist optional, weil die Umwandlung Rechenleistung benötigt und etwa
         <translation>Um die Änderungen anzuwenden, sollte Windows neugestartet werden. Jetzt neustarten?</translation>
     </message>
     <message>
-        <location line="+362"/>
+        <location line="+379"/>
         <source>APO will be installed</source>
         <translation>APO wird installiert</translation>
     </message>
     <message>
-        <location line="-790"/>
-        <location line="+606"/>
+        <location line="-854"/>
+        <location line="+660"/>
         <source>Cancel</source>
         <translation>Abbrechen</translation>
     </message>
@@ -181,7 +191,7 @@ Die Funktion ist optional, weil die Umwandlung Rechenleistung benötigt und etwa
         <translation>Schließen</translation>
     </message>
     <message>
-        <location line="-189"/>
+        <location line="-196"/>
         <source>This dialog can be reopened anytime by launching Device Selector from the start menu.</source>
         <translation>Dieser Dialog kann jederzeit erneut geöffnet werden, indem Device Selector aus dem Startmenü gestartet wird.</translation>
     </message>
@@ -211,7 +221,7 @@ Die Funktion ist optional, weil die Umwandlung Rechenleistung benötigt und etwa
         <translation type="vanished">Status</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="-419"/>
+        <location filename="../DeviceSelector.cpp" line="-466"/>
         <source>Troubleshooting options (only use in case of problems)</source>
         <translation>Problemlösungsoptionen (nur im Fall von Problemen verwenden)</translation>
     </message>
@@ -363,7 +373,18 @@ ACHTUNG: Einige Soundkartentreiber erzeugen unerwünschte Geräusche, wenn diese
         <translation>Neuabtastung zulassen</translation>
     </message>
     <message>
-        <location line="+68"/>
+        <location line="+27"/>
+        <location line="+13"/>
+        <source>Offers a recording device&apos;s channels as this entry&apos;s inputs, so a measurement program such as REW plays through the EQ and records a microphone through one ASIO driver. The recording device may be another device: when its clock runs slightly fast or slow, a single sample is dropped or repeated now and then. Its audio reaches the application without the EQ.</source>
+        <translation>Stellt die Kanäle eines Aufnahmegeräts als Eingänge dieses Eintrags bereit, damit ein Messprogramm wie REW über einen einzigen ASIO-Treiber Ton durch den EQ wiedergeben und ein Mikrofon aufnehmen kann. Das Aufnahmegerät darf ein anderes Gerät sein: Läuft sein Takt etwas schneller oder langsamer, wird gelegentlich ein einzelnes Sample verworfen oder wiederholt. Sein Audiosignal erreicht die Anwendung ohne EQ.</translation>
+    </message>
+    <message>
+        <location line="-10"/>
+        <source>Inputs:</source>
+        <translation>Eingänge:</translation>
+    </message>
+    <message>
+        <location line="+81"/>
         <source>Copy Device command to clipboard</source>
         <translation>Kopiere Device-Befehl in die Zwischenablage</translation>
     </message>
@@ -373,7 +394,7 @@ ACHTUNG: Einige Soundkartentreiber erzeugen unerwünschte Geräusche, wenn diese
         <translation>Bitte die Geräte auswählen, für die Equalizer APO installiert werden soll:</translation>
     </message>
     <message>
-        <location line="-396"/>
+        <location line="-439"/>
         <source>Please select exactly one activated device by clicking on its name</source>
         <translation>Bitte genau ein aktiviertes Gerät durch Klick auf den Namen wählen</translation>
     </message>
@@ -435,7 +456,7 @@ ACHTUNG: Einige Soundkartentreiber erzeugen unerwünschte Geräusche, wenn diese
 <context>
     <name>DeviceTestThread</name>
     <message>
-        <location filename="../DeviceTestThread.cpp" line="+82"/>
+        <location filename="../DeviceTestThread.cpp" line="+143"/>
         <source>Could not initialize COM for device testing.</source>
         <translation>COM konnte für den Gerätetest nicht initialisiert werden.</translation>
     </message>
@@ -447,39 +468,37 @@ ACHTUNG: Einige Soundkartentreiber erzeugen unerwünschte Geräusche, wenn diese
     </message>
     <message>
         <location line="+27"/>
-        <location line="+189"/>
         <source>Restarting audio service...</source>
         <translation>Starte Audio-Dienst neu...</translation>
     </message>
     <message>
-        <location line="-184"/>
-        <location line="+189"/>
+        <location line="+50"/>
         <source>Restart failed.</source>
         <translation>Neustart fehlgeschlagen.</translation>
     </message>
     <message>
-        <location line="-174"/>
+        <location line="-47"/>
         <source>Checking APO installation...</source>
         <translation>Überprüfe APO-Installation...</translation>
     </message>
     <message>
-        <location line="+10"/>
+        <location line="+45"/>
         <source>Could not prepare the device test.</source>
         <translation>Der Gerätetest konnte nicht vorbereitet werden.</translation>
     </message>
     <message>
-        <location line="-38"/>
-        <location line="+50"/>
+        <location line="-6"/>
+        <location line="+4"/>
         <source>Could not remove the device test registration: %1</source>
         <translation>Die Registrierung für den Gerätetest konnte nicht entfernt werden: %1</translation>
     </message>
     <message>
-        <location line="+56"/>
+        <location line="-33"/>
         <source>Received unknown device GUID %1.</source>
         <translation>Unbekannte Geräte-GUID %1 empfangen.</translation>
     </message>
     <message numerus="yes">
-        <location line="+23"/>
+        <location line="+3"/>
         <location filename="../DeviceTestView.cpp" line="+517"/>
         <source>Check failed for %n device(s).</source>
         <translation>
@@ -488,17 +507,17 @@ ACHTUNG: Einige Soundkartentreiber erzeugen unerwünschte Geräusche, wenn diese
         </translation>
     </message>
     <message>
-        <location line="+33"/>
+        <location line="+6"/>
         <source>Setting install mode for %1 %2 to %3.</source>
         <translation>Setze Installationsmodus für %1 %2 auf %3.</translation>
     </message>
     <message>
-        <location line="+31"/>
+        <location line="+8"/>
         <source>Trying other configurations...</source>
         <translation>Versuche andere Konfigurationen...</translation>
     </message>
     <message>
-        <location line="+30"/>
+        <location line="+33"/>
         <source>Checks done. No problems were detected.</source>
         <translation>Überprüfungen abgeschlossen. Es wurden keine Probleme erkannt.</translation>
     </message>

@@ -56,24 +56,34 @@ Cette option est facultative, car la conversion utilise le processeur et ajoute 
     <message>
         <location line="-35"/>
         <location line="+17"/>
-        <location line="+353"/>
+        <location line="+400"/>
         <location line="+13"/>
         <source>Error while accessing the registry</source>
         <translation>Erreur durant l&apos;accès au registre</translation>
     </message>
     <message>
-        <location line="-371"/>
-        <location line="+491"/>
+        <location line="-418"/>
+        <location line="+538"/>
         <source>Info</source>
         <translation>Information</translation>
     </message>
     <message>
-        <location line="-491"/>
+        <location line="-538"/>
         <source>A registry value that is required for the operation of Equalizer APO was not set correctly. This might have been caused by a driver installation or uninstallation. The value has been corrected. A reboot may be required so that the changes can take effect.</source>
         <translation>Une valeur de registre requise pour le fonctionnement d’Equalizer APO n’a pas été définie correctement. Cela peut être dû à l&apos;installation ou à la désinstallation d&apos;un pilote. La valeur a été corrigée. Un redémarrage peut être nécessaire pour que les modifications puissent prendre effet.</translation>
     </message>
     <message>
-        <location line="+467"/>
+        <location line="+282"/>
+        <source>None (playback only)</source>
+        <translation>Aucune (lecture seule)</translation>
+    </message>
+    <message>
+        <location line="+17"/>
+        <source>A recording device that is not connected</source>
+        <translation>Un périphérique d&apos;enregistrement non connecté</translation>
+    </message>
+    <message>
+        <location line="+215"/>
         <source>Upgrades available</source>
         <translation>Mises à niveau disponibles</translation>
     </message>
@@ -98,13 +108,13 @@ Cette option est facultative, car la conversion utilise le processeur et ajoute 
         <translation>Pour appliquer les modifications, Windows doit être redémarré. Redémarrer maintenant?</translation>
     </message>
     <message>
-        <location line="-428"/>
-        <location line="+606"/>
+        <location line="-475"/>
+        <location line="+660"/>
         <source>Cancel</source>
         <translation>Annuler</translation>
     </message>
     <message>
-        <location line="-669"/>
+        <location line="-723"/>
         <source>The registry repair did not finish. Reinstall Equalizer APO or see DeviceSelector.log for details.</source>
         <translation>La réparation du registre n’a pas abouti. Réinstallez Equalizer APO ou consultez DeviceSelector.log pour plus de détails.</translation>
     </message>
@@ -126,12 +136,12 @@ Cette option est facultative, car la conversion utilise le processeur et ajoute 
         <translation type="vanished">Les détails se trouvent dans %1.</translation>
     </message>
     <message>
-        <location line="+612"/>
+        <location line="+666"/>
         <source>Close</source>
         <translation>Fermer</translation>
     </message>
     <message>
-        <location line="+179"/>
+        <location line="+189"/>
         <source>APO will be installed</source>
         <translation>APO va être installé</translation>
     </message>
@@ -199,7 +209,7 @@ Cette option est facultative, car la conversion utilise le processeur et ajoute 
         <translation>Ajoute `&lt;périphérique&gt; - &lt;point de terminaison&gt; (EQ APO XT)` à la liste des pilotes ASIO. Une application qui la choisit ouvre ce périphérique en mode exclusif WASAPI avec l’égaliseur appliqué.</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="-816"/>
+        <location filename="../DeviceSelector.cpp" line="-880"/>
         <source>Troubleshooting options (only use in case of problems)</source>
         <translation>Options de dépannage (à utiliser uniquement en cas de problèmes)</translation>
     </message>
@@ -310,7 +320,18 @@ ATTENTION: Certains pilotes de carte son peuvent produire des sons indésirables
         <translation>Autoriser le rééchantillonnage</translation>
     </message>
     <message>
-        <location line="-137"/>
+        <location line="+27"/>
+        <location line="+13"/>
+        <source>Offers a recording device&apos;s channels as this entry&apos;s inputs, so a measurement program such as REW plays through the EQ and records a microphone through one ASIO driver. The recording device may be another device: when its clock runs slightly fast or slow, a single sample is dropped or repeated now and then. Its audio reaches the application without the EQ.</source>
+        <translation>Propose les canaux d&apos;un périphérique d&apos;enregistrement comme entrées de cette entrée du pilote, afin qu&apos;un programme de mesure comme REW puisse lire le son avec l&apos;EQ et enregistrer un microphone avec un seul pilote ASIO. Le périphérique d&apos;enregistrement peut être un autre périphérique : si son horloge est légèrement plus rapide ou plus lente, un échantillon est supprimé ou répété de temps en temps. Son audio parvient à l&apos;application sans passer par l&apos;EQ.</translation>
+    </message>
+    <message>
+        <location line="-10"/>
+        <source>Inputs:</source>
+        <translation>Entrées :</translation>
+    </message>
+    <message>
+        <location line="-167"/>
         <location line="+10"/>
         <source>Sets how long to wait for processing once the buffer is removed. The longer the wait, the less sound without the EQ, but the more latency.</source>
         <translation>Définit combien de temps attendre le traitement une fois le tampon supprimé. Plus l&apos;attente est longue, moins il y a de son sans EQ, mais plus la latence augmente.</translation>
@@ -368,7 +389,7 @@ ATTENTION: Certains pilotes de carte son peuvent produire des sons indésirables
         <translation type="vanished">Statut</translation>
     </message>
     <message>
-        <location line="+120"/>
+        <location line="+163"/>
         <source>Please select the devices for which Equalizer APO is to be installed:</source>
         <translation>Veuillez sélectionner les appareils pour lesquels Equalizer APO doit être installé:</translation>
     </message>
@@ -435,7 +456,7 @@ ATTENTION: Certains pilotes de carte son peuvent produire des sons indésirables
 <context>
     <name>DeviceTestThread</name>
     <message>
-        <location filename="../DeviceTestThread.cpp" line="+82"/>
+        <location filename="../DeviceTestThread.cpp" line="+143"/>
         <source>Could not initialize COM for device testing.</source>
         <translation>Impossible d’initialiser COM pour le test du périphérique.</translation>
     </message>
@@ -447,40 +468,38 @@ ATTENTION: Certains pilotes de carte son peuvent produire des sons indésirables
     </message>
     <message>
         <location line="+27"/>
-        <location line="+189"/>
         <source>Restarting audio service...</source>
         <translation>Redémarrage du service audio...</translation>
     </message>
     <message>
-        <location line="-184"/>
-        <location line="+189"/>
+        <location line="+50"/>
         <source>Restart failed.</source>
         <translation>Echec du redémarrage.</translation>
     </message>
     <message>
-        <location line="-174"/>
+        <location line="-47"/>
         <source>Checking APO installation...</source>
         <translation>Vérification de l&apos;installation d&apos;APO...</translation>
     </message>
     <message>
-        <location line="+10"/>
+        <location line="+45"/>
         <source>Could not prepare the device test.</source>
         <translation>Impossible de préparer le test du périphérique.</translation>
     </message>
     <message>
-        <location line="-38"/>
-        <location line="+50"/>
+        <location line="-6"/>
+        <location line="+4"/>
         <source>Could not remove the device test registration: %1</source>
         <translation>Impossible de supprimer l’enregistrement du test du périphérique : %1</translation>
     </message>
     <message>
-        <location line="+56"/>
+        <location line="-33"/>
         <source>Received unknown device GUID %1.</source>
         <translatorcomment>I don&apos;t have knowledge about GUID so I am not sure</translatorcomment>
         <translation>Réception d&apos;un GUID %1 de périphérique inconnu.</translation>
     </message>
     <message numerus="yes">
-        <location line="+23"/>
+        <location line="+3"/>
         <location filename="../DeviceTestView.cpp" line="+517"/>
         <source>Check failed for %n device(s).</source>
         <translation>
@@ -489,17 +508,17 @@ ATTENTION: Certains pilotes de carte son peuvent produire des sons indésirables
         </translation>
     </message>
     <message>
-        <location line="+33"/>
+        <location line="+6"/>
         <source>Setting install mode for %1 %2 to %3.</source>
         <translation>Paramétrage du mode d&apos;installation pour %1 %2 à %3.</translation>
     </message>
     <message>
-        <location line="+31"/>
+        <location line="+8"/>
         <source>Trying other configurations...</source>
         <translation>Tentative avec d&apos;autres configurations...</translation>
     </message>
     <message>
-        <location line="+30"/>
+        <location line="+33"/>
         <source>Checks done. No problems were detected.</source>
         <translation>Vérifications effectuées. Aucun problème n&apos;a été détecté.</translation>
     </message>

@@ -151,6 +151,10 @@ int ScreenshotHarness::runSkinShots(QApplication& app)
 			dialog.previewAsioEntry();
 			QApplication::processEvents();
 			save(QStringLiteral("asioentry"));
+			// The same entry taking its inputs from a recording endpoint (#575).
+			dialog.previewAsioInputs();
+			QApplication::processEvents();
+			save(QStringLiteral("asioinputs"));
 			// The ASIO target's own options page (the installed ASIO row of
 			// the preview roster), for the judging material.
 			dialog.previewSelectDevice(0, 4);

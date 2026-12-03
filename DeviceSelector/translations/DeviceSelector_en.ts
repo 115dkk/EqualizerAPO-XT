@@ -56,19 +56,19 @@ It is optional because while it converts it uses CPU and a little latency, and t
     <message>
         <location line="-35"/>
         <location line="+17"/>
-        <location line="+353"/>
+        <location line="+400"/>
         <location line="+13"/>
         <source>Error while accessing the registry</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="-371"/>
-        <location line="+491"/>
+        <location line="-418"/>
+        <location line="+538"/>
         <source>Info</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="-491"/>
+        <location line="-538"/>
         <source>A registry value that is required for the operation of Equalizer APO was not set correctly. This might have been caused by a driver installation or uninstallation. The value has been corrected. A reboot may be required so that the changes can take effect.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -84,7 +84,7 @@ It is optional because while it converts it uses CPU and a little latency, and t
     </message>
     <message>
         <location line="+1"/>
-        <location line="+606"/>
+        <location line="+660"/>
         <source>Cancel</source>
         <translation type="unfinished"></translation>
     </message>
@@ -101,7 +101,17 @@ It is optional because while it converts it uses CPU and a little latency, and t
         <translation type="vanished">Details are in %1.</translation>
     </message>
     <message>
-        <location line="-208"/>
+        <location line="-447"/>
+        <source>None (playback only)</source>
+        <translation>None (playback only)</translation>
+    </message>
+    <message>
+        <location line="+17"/>
+        <source>A recording device that is not connected</source>
+        <translation>A recording device that is not connected</translation>
+    </message>
+    <message>
+        <location line="+215"/>
         <source>Upgrades available</source>
         <translation type="unfinished"></translation>
     </message>
@@ -126,12 +136,12 @@ It is optional because while it converts it uses CPU and a little latency, and t
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+183"/>
+        <location line="+190"/>
         <source>Close</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+179"/>
+        <location line="+189"/>
         <source>APO will be installed</source>
         <translation type="unfinished"></translation>
     </message>
@@ -349,7 +359,18 @@ CAUTION: Some sound card drivers can produce unwanted sounds when this is enable
         <translation>Allow resampling</translation>
     </message>
     <message>
-        <location line="+61"/>
+        <location line="+27"/>
+        <location line="+13"/>
+        <source>Offers a recording device&apos;s channels as this entry&apos;s inputs, so a measurement program such as REW plays through the EQ and records a microphone through one ASIO driver. The recording device may be another device: when its clock runs slightly fast or slow, a single sample is dropped or repeated now and then. Its audio reaches the application without the EQ.</source>
+        <translation>Offers a recording device&apos;s channels as this entry&apos;s inputs, so a measurement program such as REW plays through the EQ and records a microphone through one ASIO driver. The recording device may be another device: when its clock runs slightly fast or slow, a single sample is dropped or repeated now and then. Its audio reaches the application without the EQ.</translation>
+    </message>
+    <message>
+        <location line="-10"/>
+        <source>Inputs:</source>
+        <translation>Inputs:</translation>
+    </message>
+    <message>
+        <location line="+74"/>
         <source>Please select the devices for which Equalizer APO is to be installed:</source>
         <translation type="unfinished"></translation>
     </message>
@@ -359,7 +380,7 @@ CAUTION: Some sound card drivers can produce unwanted sounds when this is enable
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="-816"/>
+        <location filename="../DeviceSelector.cpp" line="-880"/>
         <source>Troubleshooting options (only use in case of problems)</source>
         <translation type="unfinished"></translation>
     </message>
@@ -367,7 +388,7 @@ CAUTION: Some sound card drivers can produce unwanted sounds when this is enable
 <context>
     <name>DeviceTestThread</name>
     <message>
-        <location filename="../DeviceTestThread.cpp" line="+82"/>
+        <location filename="../DeviceTestThread.cpp" line="+143"/>
         <source>Could not initialize COM for device testing.</source>
         <translation>Could not initialize COM for device testing.</translation>
     </message>
@@ -379,39 +400,37 @@ CAUTION: Some sound card drivers can produce unwanted sounds when this is enable
     </message>
     <message>
         <location line="+27"/>
-        <location line="+189"/>
         <source>Restarting audio service...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="-184"/>
-        <location line="+189"/>
+        <location line="+50"/>
         <source>Restart failed.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="-174"/>
+        <location line="-47"/>
         <source>Checking APO installation...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+10"/>
+        <location line="+45"/>
         <source>Could not prepare the device test.</source>
         <translation>Could not prepare the device test.</translation>
     </message>
     <message>
-        <location line="-38"/>
-        <location line="+50"/>
+        <location line="-6"/>
+        <location line="+4"/>
         <source>Could not remove the device test registration: %1</source>
         <translation>Could not remove the device test registration: %1</translation>
     </message>
     <message>
-        <location line="+56"/>
+        <location line="-33"/>
         <source>Received unknown device GUID %1.</source>
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
-        <location line="+23"/>
+        <location line="+3"/>
         <location filename="../DeviceTestView.cpp" line="+517"/>
         <source>Check failed for %n device(s).</source>
         <translation>
@@ -420,17 +439,17 @@ CAUTION: Some sound card drivers can produce unwanted sounds when this is enable
         </translation>
     </message>
     <message>
-        <location line="+33"/>
+        <location line="+6"/>
         <source>Setting install mode for %1 %2 to %3.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+31"/>
+        <location line="+8"/>
         <source>Trying other configurations...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+30"/>
+        <location line="+33"/>
         <source>Checks done. No problems were detected.</source>
         <translation type="unfinished"></translation>
     </message>
