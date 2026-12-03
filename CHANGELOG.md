@@ -14,6 +14,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.93.0 — 2026-12-03
+
 - **ASIO: a playback endpoint's entry can take its inputs from another
   device's microphone.** REW opens one ASIO driver for both directions, so a
   DAC without an ASIO driver and a USB measurement microphone could not be
