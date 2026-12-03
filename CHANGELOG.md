@@ -14,6 +14,20 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+- **Editor: the two convolution options moved to the Settings menu.**
+  **Ignore silence in convolution** and **Multi-core convolution processing**
+  were under the Device Selector's troubleshooting options, although they
+  apply to every device and have nothing to do with installing the APO on
+  one. They are now check items in the Editor's **Settings** menu, under
+  **Automatic updates**, and the Device Selector no longer shows them. The
+  check marks show what the registry holds each time the menu opens. The
+  values live in a key only administrators can write, so Windows asks for
+  administrator approval each time one changes; a declined prompt changes
+  nothing. The audio engine picks up a change without a restart, as before.
+  Checked with unit tests and in the offscreen gallery; the approval prompt
+  and the write were not tried on a desktop.
+  ([#594](https://github.com/115dkk/EqualizerAPO-XT/pull/594))
+
 ## v2.91.3 — 2026-12-03
 
 - **ASIO: an endpoint entry's channels carry their device's name.** The

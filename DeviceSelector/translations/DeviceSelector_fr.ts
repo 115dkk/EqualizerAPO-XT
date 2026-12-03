@@ -4,21 +4,19 @@
 <context>
     <name>DeviceSelector</name>
     <message>
-        <location filename="../DeviceSelector.cpp" line="+196"/>
         <source>Multi-core convolution processing</source>
-        <translation>Traitement de la convolution sur plusieurs cœurs</translation>
+        <translation type="vanished">Traitement de la convolution sur plusieurs cœurs</translation>
     </message>
     <message>
-        <location line="+2"/>
         <source>Spreads the work of Convolution and MultiConvolution over several CPU cores, so long impulse responses on many channels no longer load a single core. The sound and the latency stay the same.
 
 It is optional because it starts extra audio threads. Turn it off if it causes dropouts on your system. Applies to every device.</source>
-        <translation>Répartit les calculs de Convolution et MultiConvolution sur plusieurs cœurs du processeur, pour que les longues réponses impulsionnelles sur de nombreux canaux ne sollicitent plus un seul cœur. Le son et la latence restent inchangés.
+        <translation type="vanished">Répartit les calculs de Convolution et MultiConvolution sur plusieurs cœurs du processeur, pour que les longues réponses impulsionnelles sur de nombreux canaux ne sollicitent plus un seul cœur. Le son et la latence restent inchangés.
 
 Cette option est facultative, car elle lance des threads audio supplémentaires. Désactivez-la si elle provoque des coupures audio sur votre système. S’applique à tous les périphériques.</translation>
     </message>
     <message>
-        <location line="+13"/>
+        <location filename="../DeviceSelector.cpp" line="+184"/>
         <source>Resample received audio</source>
         <translation>Rééchantillonner le son reçu</translation>
     </message>
@@ -32,17 +30,15 @@ It is optional because while it converts it uses CPU and a little latency, and t
 Cette option est facultative, car la conversion utilise le processeur et ajoute un peu de latence. Le résultat n’est plus identique, bit pour bit, au son envoyé.</translation>
     </message>
     <message>
-        <location line="-24"/>
         <source>Ignore silence in convolution</source>
-        <translation>Ignorer le silence dans la convolution</translation>
+        <translation type="vanished">Ignorer le silence dans la convolution</translation>
     </message>
     <message>
-        <location line="+2"/>
         <source>Cuts the silent end off impulse responses that Convolution and MultiConvolution load. A long silent tail costs as much processing as sound does and can cause dropouts. Applies to every device.</source>
-        <translation>Supprime le silence à la fin des réponses impulsionnelles chargées par Convolution et MultiConvolution. Le silence demande autant de calculs que le son. Une longue portion silencieuse à la fin peut donc provoquer des coupures audio. S’applique à tous les périphériques.</translation>
+        <translation type="vanished">Supprime le silence à la fin des réponses impulsionnelles chargées par Convolution et MultiConvolution. Le silence demande autant de calculs que le son. Une longue portion silencieuse à la fin peut donc provoquer des coupures audio. S’applique à tous les périphériques.</translation>
     </message>
     <message>
-        <location line="-119"/>
+        <location line="-117"/>
         <location line="+44"/>
         <source>Playback devices</source>
         <translation>Périphériques de lecture</translation>
@@ -56,24 +52,22 @@ Cette option est facultative, car la conversion utilise le processeur et ajoute 
     <message>
         <location line="-35"/>
         <location line="+17"/>
-        <location line="+353"/>
-        <location line="+13"/>
         <source>Error while accessing the registry</source>
         <translation>Erreur durant l&apos;accès au registre</translation>
     </message>
     <message>
-        <location line="-371"/>
-        <location line="+491"/>
+        <location line="-5"/>
+        <location line="+437"/>
         <source>Info</source>
         <translation>Information</translation>
     </message>
     <message>
-        <location line="-491"/>
+        <location line="-437"/>
         <source>A registry value that is required for the operation of Equalizer APO was not set correctly. This might have been caused by a driver installation or uninstallation. The value has been corrected. A reboot may be required so that the changes can take effect.</source>
         <translation>Une valeur de registre requise pour le fonctionnement d’Equalizer APO n’a pas été définie correctement. Cela peut être dû à l&apos;installation ou à la désinstallation d&apos;un pilote. La valeur a été corrigée. Un redémarrage peut être nécessaire pour que les modifications puissent prendre effet.</translation>
     </message>
     <message>
-        <location line="+467"/>
+        <location line="+413"/>
         <source>Upgrades available</source>
         <translation>Mises à niveau disponibles</translation>
     </message>
@@ -98,13 +92,13 @@ Cette option est facultative, car la conversion utilise le processeur et ajoute 
         <translation>Pour appliquer les modifications, Windows doit être redémarré. Redémarrer maintenant?</translation>
     </message>
     <message>
-        <location line="-428"/>
-        <location line="+606"/>
+        <location line="-374"/>
+        <location line="+552"/>
         <source>Cancel</source>
         <translation>Annuler</translation>
     </message>
     <message>
-        <location line="-669"/>
+        <location line="-615"/>
         <source>The registry repair did not finish. Reinstall Equalizer APO or see DeviceSelector.log for details.</source>
         <translation>La réparation du registre n’a pas abouti. Réinstallez Equalizer APO ou consultez DeviceSelector.log pour plus de détails.</translation>
     </message>
@@ -126,12 +120,12 @@ Cette option est facultative, car la conversion utilise le processeur et ajoute 
         <translation type="vanished">Les détails se trouvent dans %1.</translation>
     </message>
     <message>
-        <location line="+612"/>
+        <location line="+558"/>
         <source>Close</source>
         <translation>Fermer</translation>
     </message>
     <message>
-        <location line="+179"/>
+        <location line="+178"/>
         <source>APO will be installed</source>
         <translation>APO va être installé</translation>
     </message>
@@ -199,7 +193,7 @@ Cette option est facultative, car la conversion utilise le processeur et ajoute 
         <translation>Ajoute `&lt;périphérique&gt; - &lt;point de terminaison&gt; (EQ APO XT)` à la liste des pilotes ASIO. Une application qui la choisit ouvre ce périphérique en mode exclusif WASAPI avec l’égaliseur appliqué.</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="-816"/>
+        <location filename="../DeviceSelector.cpp" line="-761"/>
         <source>Troubleshooting options (only use in case of problems)</source>
         <translation>Options de dépannage (à utiliser uniquement en cas de problèmes)</translation>
     </message>
@@ -435,7 +429,7 @@ ATTENTION: Certains pilotes de carte son peuvent produire des sons indésirables
 <context>
     <name>DeviceTestThread</name>
     <message>
-        <location filename="../DeviceTestThread.cpp" line="+82"/>
+        <location filename="../DeviceTestThread.cpp" line="+143"/>
         <source>Could not initialize COM for device testing.</source>
         <translation>Impossible d’initialiser COM pour le test du périphérique.</translation>
     </message>
@@ -447,40 +441,38 @@ ATTENTION: Certains pilotes de carte son peuvent produire des sons indésirables
     </message>
     <message>
         <location line="+27"/>
-        <location line="+189"/>
         <source>Restarting audio service...</source>
         <translation>Redémarrage du service audio...</translation>
     </message>
     <message>
-        <location line="-184"/>
-        <location line="+189"/>
+        <location line="+50"/>
         <source>Restart failed.</source>
         <translation>Echec du redémarrage.</translation>
     </message>
     <message>
-        <location line="-174"/>
+        <location line="-47"/>
         <source>Checking APO installation...</source>
         <translation>Vérification de l&apos;installation d&apos;APO...</translation>
     </message>
     <message>
-        <location line="+10"/>
+        <location line="+45"/>
         <source>Could not prepare the device test.</source>
         <translation>Impossible de préparer le test du périphérique.</translation>
     </message>
     <message>
-        <location line="-38"/>
-        <location line="+50"/>
+        <location line="-6"/>
+        <location line="+4"/>
         <source>Could not remove the device test registration: %1</source>
         <translation>Impossible de supprimer l’enregistrement du test du périphérique : %1</translation>
     </message>
     <message>
-        <location line="+56"/>
+        <location line="-33"/>
         <source>Received unknown device GUID %1.</source>
         <translatorcomment>I don&apos;t have knowledge about GUID so I am not sure</translatorcomment>
         <translation>Réception d&apos;un GUID %1 de périphérique inconnu.</translation>
     </message>
     <message numerus="yes">
-        <location line="+23"/>
+        <location line="+3"/>
         <location filename="../DeviceTestView.cpp" line="+517"/>
         <source>Check failed for %n device(s).</source>
         <translation>
@@ -489,17 +481,17 @@ ATTENTION: Certains pilotes de carte son peuvent produire des sons indésirables
         </translation>
     </message>
     <message>
-        <location line="+33"/>
+        <location line="+6"/>
         <source>Setting install mode for %1 %2 to %3.</source>
         <translation>Paramétrage du mode d&apos;installation pour %1 %2 à %3.</translation>
     </message>
     <message>
-        <location line="+31"/>
+        <location line="+8"/>
         <source>Trying other configurations...</source>
         <translation>Tentative avec d&apos;autres configurations...</translation>
     </message>
     <message>
-        <location line="+30"/>
+        <location line="+33"/>
         <source>Checks done. No problems were detected.</source>
         <translation>Vérifications effectuées. Aucun problème n&apos;a été détecté.</translation>
     </message>

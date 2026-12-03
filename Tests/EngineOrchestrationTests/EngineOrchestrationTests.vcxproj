@@ -80,6 +80,7 @@
     <ClCompile Include="ChannelInheritanceTests.cpp" />
     <ClCompile Include="ChildApoTests.cpp" />
     <ClCompile Include="..\..\EqualizerAPO\ChildApo.cpp" />
+    <ClCompile Include="..\..\services\windows\EngineOptionChange.cpp" />
     <ClCompile Include="ConfigLoadTests.cpp" />
     <ClCompile Include="ConfigurationFileReaderTests.cpp" />
     <ClCompile Include="DeviceApoInfoTests.cpp" />
@@ -89,6 +90,7 @@
     <ClCompile Include="DeviceTestRunTests.cpp" />
     <ClCompile Include="DeviceVocabularyTests.cpp" />
     <ClCompile Include="EngineBeaconTests.cpp" />
+    <ClCompile Include="EngineOptionTests.cpp" />
     <ClCompile Include="EngineLifecycleTests.cpp" />
     <ClCompile Include="EngineOrchestrationTests.cpp" />
     <ClCompile Include="EngineRoutingTests.cpp" />
@@ -122,6 +124,7 @@
     <ClInclude Include="..\..\services\registry\ClsidRegistration.h" />
     <ClInclude Include="..\..\services\registry\IRegistry.h" />
     <ClInclude Include="..\..\services\registry\RegistryTransaction.h" />
+    <ClInclude Include="..\..\services\windows\EngineOptionChange.h" />
     <ClInclude Include="..\..\runtime\concurrency\SynchronizedState.h" />
     <ClInclude Include="..\TestHarness.h" />
     <ClInclude Include="..\TestDirectory.h" />
