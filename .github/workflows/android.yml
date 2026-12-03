@@ -12,7 +12,8 @@ name: Android
 # The host job is where the same POSIX sources are executed: it builds the
 # engine and the session core for the runner itself and runs their suites,
 # the comparison with the Windows audio references included. It also runs the
-# capture ring's Java producer against the session's C++ consumer.
+# capture ring's Java producer against the session's C++ consumer. It runs
+# once on x86_64 and once on aarch64, the architecture the port ships for.
 #
 # The editor job builds the Qt Editor into an APK with the Qt that
 # android/qt.lock pins, against the engine the engine job built, and checks
@@ -370,9 +371,19 @@ jobs:
           exit "$status"
 
   host:
-    name: engine suites on Linux (x86_64)
-    runs-on: ubuntu-24.04
+    name: engine suites on Linux (${{ matrix.machine }})
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - machine: x86_64
+            runner: ubuntu-24.04
+          # The architecture the port ships for. This is the one job that
+          # executes the engine's arm64 code; the engine job only builds it.
+          - machine: aarch64
+            runner: ubuntu-24.04-arm
     env:
       # clang, as the Android build is. With GCC 13 four bit-identity checks of
       # the BiQuad kernels (multi-channel against mono) fail on aarch64; the
@@ -389,8 +400,8 @@ jobs:
       - name: Restore the host dependency prefix
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: deps/host/x86_64
-          key: host-deps-x86_64-clang18-${{ hashFiles('android/deps.lock', 'android/scripts/build-host-deps.sh') }}
+          path: deps/host/${{ matrix.machine }}
+          key: host-deps-${{ matrix.machine }}-clang18-${{ hashFiles('android/deps.lock', 'android/scripts/build-host-deps.sh') }}
 
       - name: Build the dependencies
         shell: bash
@@ -431,12 +442,17 @@ jobs:
           set -euo pipefail
           classes="$RUNNER_TEMP/ring-classes"
           ring="$RUNNER_TEMP/capture-ring.bin"
-          "$JAVA_HOME_21_X64/bin/javac" -Xlint:all -Werror -d "$classes" \
+          # The runner images name the JDK's location after their architecture.
+          jdk="${JAVA_HOME_21_X64:-${JAVA_HOME_21_ARM64:-}}"
+          if [[ -z "$jdk" ]]; then
+            echo "::error::the runner image names no JDK 21"; exit 1
+          fi
+          "$jdk/bin/javac" -Xlint:all -Werror -d "$classes" \
             Editor/android/src/dev/eqapoxt/app/CaptureRing.java \
             Editor/android/tests/java/dev/eqapoxt/app/CaptureRingFixture.java
-          "$JAVA_HOME_21_X64/bin/java" -cp "$classes" dev.eqapoxt.app.CaptureRingFixture write "$ring"
+          "$jdk/bin/java" -cp "$classes" dev.eqapoxt.app.CaptureRingFixture write "$ring"
           ./build-host-session/capture_ring_consumer "$ring"
-          "$JAVA_HOME_21_X64/bin/java" -cp "$classes" dev.eqapoxt.app.CaptureRingFixture verify "$ring"
+          "$jdk/bin/java" -cp "$classes" dev.eqapoxt.app.CaptureRingFixture verify "$ring"
 
       # The references are the ones the Windows build records and verifies
       # against; the comparison tolerance is the suite's default (-120 dBFS).
@@ -448,5 +464,5 @@ jobs:
           export TMPDIR="$RUNNER_TEMP/eapo-suites"
           export LD_LIBRARY_PATH="$GITHUB_WORKSPACE/build-host-engine"
           "$GITHUB_WORKSPACE/build-host-engine/AudioRegressionTests" \
-            --variant linux-x86_64 --config-dir configs --ref-dir references \
+            --variant "linux-${{ matrix.machine }}" --config-dir configs --ref-dir references \
             --out-dir "$RUNNER_TEMP/audio-regression"
