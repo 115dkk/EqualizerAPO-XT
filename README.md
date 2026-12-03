@@ -158,7 +158,8 @@ Current work areas:
     [#578](https://github.com/115dkk/EqualizerAPO-XT/pull/578),
     [#580](https://github.com/115dkk/EqualizerAPO-XT/pull/580),
     [#587](https://github.com/115dkk/EqualizerAPO-XT/pull/587),
-    [#595](https://github.com/115dkk/EqualizerAPO-XT/pull/595)). There is no app to download yet.
+    [#595](https://github.com/115dkk/EqualizerAPO-XT/pull/595),
+    [#596](https://github.com/115dkk/EqualizerAPO-XT/pull/596)). There is no app to download yet.
     So far the same filter engine builds for Android (arm64) and matches the
     32 Windows audio regression references, and the Editor builds as an
     Android APK. That app receives playback through Shizuku without the
@@ -167,8 +168,9 @@ Current work areas:
     filters measurably applied; how it sounds has not been checked by ear
     yet. The Editor lays itself out for a phone: one app bar, sheets from
     the bottom edge, cards at the height of a line of text. Its switch
-    starts and stops processing, and a VST card picks a plug-in from the
-    app's own folder and shows its parameters. VST plug-ins run in a
+    starts and stops processing, which runs in a process of its own and
+    goes on when the Editor is swiped away. A VST card picks a plug-in from
+    the app's own folder and shows its parameters. VST plug-ins run in a
     separate process; that host and its worker are in the app, and a test
     plug-in ran in the installed app. Only plug-ins built for Android itself
     run so far. Plug-ins built for Linux or for Windows, which is nearly
