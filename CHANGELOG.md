@@ -22,7 +22,7 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
   appear as the entry's inputs, unprocessed and named after it
   (`UMIK-2 In 1`). Two devices run on two clocks: the playback device stays
   the clock, nothing is resampled, and a single sample of the microphone's
-  audio is dropped or repeated whenever it drifts by more than two samples.
+  audio is dropped or repeated whenever it drifts past a small margin.
   Before this the input ran dry or overflowed every so often and ruined a
   sweep. The inputs are silent for the first few tens of milliseconds of each
   start. When the microphone refuses the DAC's rate, the entry opens at a

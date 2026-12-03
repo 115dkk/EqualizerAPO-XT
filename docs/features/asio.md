@@ -148,17 +148,19 @@ configuration does not process them.
 
 Two devices run on two clocks, typically some tens of parts per million
 apart. The playback device stays the clock and nothing is resampled. The
-entry keeps the microphone's audio a fixed distance behind the playback
-side (one device period plus one and a half of the microphone's packets),
-and once the stream has settled, about a second after it starts, it drops
-or repeats a single sample whenever that distance drifts by more than two
-samples: at 100 ppm and 48 kHz, about five single-sample steps a second.
-At every start, and when the device period changes, the inputs are silent
-until the microphone's audio has filled that distance (a few tens of
-milliseconds). The reported input latency is that distance plus the
-driver's own share; a microphone that delivers coarser packets than
-expected raises it once, early, and the application hears about it through
-`kAsioLatenciesChanged`.
+microphone is opened at its own period (Windows' default for it), not the
+application's buffer size. The entry keeps the microphone's audio a fixed
+distance behind the playback side: one playback period plus one and a half
+times the most the microphone hands over at once. Once the stream has
+settled, about a second after it starts, the entry drops or repeats a single
+sample whenever that distance drifts by more than two samples, or a
+sixteenth of what the microphone hands over at once if that is more. At
+100 ppm and 48 kHz that is about five single-sample steps a second. At every
+start, and when the device period changes, the inputs are silent until the
+microphone's audio has filled that distance (a few tens of milliseconds).
+The reported input latency is that distance plus the driver's own share. A
+microphone that hands over more at once than expected raises it once,
+early, and the application hears about it through `kAsioLatenciesChanged`.
 
 Two endpoints share a clock, and the input is passed on as it comes, only
 when they belong to one adapter: the same container id and the same
