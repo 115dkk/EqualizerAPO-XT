@@ -9,6 +9,7 @@
 #include <atomic>
 #include <cstring>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include "asio/WasapiExclusiveTarget.h"
@@ -30,9 +31,20 @@ namespace asiotest
 			stop();
 		}
 
-		HRESULT isFormatSupported(const WAVEFORMATEX*) noexcept override
+		HRESULT isFormatSupported(const WAVEFORMATEX* format) noexcept override
 		{
-			return S_OK;
+			if (format == nullptr || supportedRates_.empty())
+				return S_OK;
+			for (unsigned rate : supportedRates_)
+				if (rate == format->nSamplesPerSec)
+					return S_OK;
+			return AUDCLNT_E_UNSUPPORTED_FORMAT;
+		}
+
+		// The rates isFormatSupported accepts; empty (the default) accepts every rate.
+		void setSupportedRates(std::vector<unsigned> rates)
+		{
+			supportedRates_ = std::move(rates);
 		}
 
 		HRESULT initialize(const WAVEFORMATEX* format, REFERENCE_TIME, UINT32 expectedFrames,
@@ -182,6 +194,7 @@ namespace asiotest
 		winutil::UniqueHandle timer_;
 		std::thread ticker_;
 		std::vector<BYTE> buffer_;
+		std::vector<unsigned> supportedRates_;
 		std::atomic<unsigned> initializeCalls_{0};
 		std::atomic<unsigned> startCalls_{0};
 		std::atomic<unsigned> releaseCalls_{0};

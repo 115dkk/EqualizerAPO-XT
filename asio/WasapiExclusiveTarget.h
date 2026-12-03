@@ -440,6 +440,8 @@ namespace eapo::asio
 		bool openPort(Port& port, IMMDeviceEnumerator* enumerator, char* message);
 		bool negotiate(Port& port, unsigned rate, wasapi::Container* found) const;
 		bool twoClocks() const noexcept;
+		bool acceptsRate(Port& port, unsigned rate, wasapi::Container* found) const;
+		bool choosePairRate();
 		HRESULT initializeStream(Port& port, long frames, unsigned bridge);
 		bool prepareStreams(long frames, unsigned bridge, char* message);
 		bool rebridge(unsigned factor) noexcept;

@@ -20,6 +20,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <iterator>
 #include <limits>
 
 namespace eapo::asio
@@ -419,6 +420,8 @@ namespace eapo::asio
 
 	namespace
 	{
+		const char* const pairRateMissing = "The playback and recording endpoints share no exclusive-mode sample rate";
+
 		// PKEY_AudioEngine_DeviceFormat ({F19F064D-082C-4E27-BC73-6882A1BB8E4C},0):
 		// the format the Sound settings show for the endpoint. Spelled out
 		// because the SDK only defines the key for INITGUID translation units.
@@ -847,9 +850,22 @@ namespace eapo::asio
 				return ASIOFalse;
 			}
 			rate_ = first.deviceRate;
+			// Two endpoints at different rates (#575) open at the first rate
+			// both accept, as in the device path below.
+			bool pairRateChosen = false;
+			if (ports_[0].endpoint != nullptr && ports_[1].endpoint != nullptr && ports_[1].deviceRate != rate_
+				&& ports_[0].haveContainer && ports_[1].haveContainer)
+			{
+				if (!acceptsRate(ports_[1], rate_, &ports_[1].container) && !choosePairRate())
+				{
+					setError(pairRateMissing);
+					return ASIOFalse;
+				}
+				pairRateChosen = true;
+			}
 			for (const Port& port : ports_)
 			{
-				if (port.endpoint != nullptr && (port.channels == 0 || port.deviceRate != rate_ || !port.haveContainer))
+				if (port.endpoint != nullptr && (port.channels == 0 || (!pairRateChosen && port.deviceRate != rate_) || !port.haveContainer))
 				{
 					setError("The injected endpoints do not share a usable stream format");
 					return ASIOFalse;
@@ -891,15 +907,25 @@ namespace eapo::asio
 		{
 			if (port.endpoint == nullptr)
 				continue;
-			if (!negotiate(port, rate_, &port.container))
+			if (negotiate(port, rate_, &port.container))
 			{
-				std::snprintf(message, sizeof(message), "The %s endpoint accepts no exclusive-mode format at %u Hz", port.capture ? "recording" : "playback", rate_);
-				for (Port& opened : ports_)
-					opened.closeDevice();
-				setError(message);
-				return ASIOFalse;
+				port.haveContainer = true;
+				continue;
 			}
-			port.haveContainer = true;
+			// A DAC set to 96 kHz with a microphone that only does 48 kHz
+			// (#575): the pair opens at the first rate both accept. The
+			// recording endpoint is the last port, so this ends the loop.
+			const bool paired = port.capture && ports_[0].endpoint != nullptr;
+			if (paired && choosePairRate())
+				continue;
+			if (paired)
+				std::snprintf(message, sizeof(message), "%s", pairRateMissing);
+			else
+				std::snprintf(message, sizeof(message), "The %s endpoint accepts no exclusive-mode format at %u Hz", port.capture ? "recording" : "playback", rate_);
+			for (Port& opened : ports_)
+				opened.closeDevice();
+			setError(message);
+			return ASIOFalse;
 		}
 		followerMode_ = twoClocks();
 		errorMessage_[0] = '\0';
@@ -921,6 +947,49 @@ namespace eapo::asio
 		const GUID& playback = ports_[0].containerId;
 		const GUID& recording = ports_[1].containerId;
 		return IsEqualGUID(playback, GUID_NULL) || IsEqualGUID(recording, GUID_NULL) || !IsEqualGUID(playback, recording);
+	}
+
+	// Whether an endpoint takes a stream at `rate`, and in which container.
+	// An injected endpoint keeps the container its setup names.
+	bool WasapiExclusiveTarget::acceptsRate(Port& port, unsigned rate, wasapi::Container* found) const
+	{
+		if (!injectedEndpoints_)
+			return negotiate(port, rate, found);
+		if (port.endpoint == nullptr)
+			return false;
+		WAVEFORMATEXTENSIBLE fmt = wasapi::makeFormat(port.container, port.channels, rate, port.channelMask);
+		if (port.endpoint->isFormatSupported(&fmt.Format) != S_OK)
+			return false;
+		if (found != nullptr)
+			*found = port.container;
+		return true;
+	}
+
+	// The recording endpoint refused the playback endpoint's rate (#575):
+	// the first of the recording endpoint's own rate and the common rates
+	// that both endpoints accept becomes the stream's rate, with the
+	// containers both negotiated at it. False when there is none.
+	bool WasapiExclusiveTarget::choosePairRate()
+	{
+		const unsigned candidates[] = {ports_[1].deviceRate, 48000, 44100, 96000, 88200, 192000, 176400};
+		for (size_t i = 0; i < std::size(candidates); i++)
+		{
+			const unsigned rate = candidates[i];
+			if (rate == 0 || rate == ports_[0].deviceRate || std::find(candidates, candidates + i, rate) != candidates + i)
+				continue;
+			wasapi::Container found[2];
+			if (acceptsRate(ports_[0], rate, &found[0]) && acceptsRate(ports_[1], rate, &found[1]))
+			{
+				rate_ = rate;
+				for (size_t p = 0; p < 2; p++)
+				{
+					ports_[p].container = found[p];
+					ports_[p].haveContainer = true;
+				}
+				return true;
+			}
+		}
+		return false;
 	}
 
 	void WasapiExclusiveTarget::getDriverName(char* name)

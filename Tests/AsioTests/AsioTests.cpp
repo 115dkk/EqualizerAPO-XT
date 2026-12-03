@@ -1062,6 +1062,43 @@ namespace
 		host.disposeBuffers();
 	}
 
+	// #575: a DAC set to 96 kHz and a microphone that only does 48 kHz are
+	// one ASIO device at the first rate both accept.
+	TEST_CASE(AsioTests, testWasapiTwoDevicesOpenAtARateBothAccept)
+	{
+		auto dac = std::make_unique<asiotest::FakeEndpointClient>(5);
+		dac->setSupportedRates({96000, 48000});
+		auto render = fakeRenderSetup(std::move(dac), 256);
+		render.sampleRate = 96000;
+		auto microphone = std::make_unique<asiotest::FakeEndpointClient>(5);
+		microphone->setSupportedRates({48000});
+		auto capture = fakeRenderSetup(std::move(microphone), 256);
+		capture.sampleRate = 48000;
+		eapo::asio::WasapiExclusiveTarget target(std::move(render), std::move(capture));
+		harness.requireEqual(target.init(nullptr), ASIOTrue, "a 96 kHz DAC and a 48 kHz microphone initialize together");
+		ASIOSampleRate rate = 0.0;
+		harness.requireEqual(target.getSampleRate(&rate), ASE_OK, "the pair reports its rate");
+		harness.expectEqual(rate, 48000.0, "the pair runs at 48 kHz, the rate both accept");
+	}
+
+	TEST_CASE(AsioTests, testWasapiTwoDevicesWithoutACommonRateFailWithAReason)
+	{
+		auto dac = std::make_unique<asiotest::FakeEndpointClient>(5);
+		dac->setSupportedRates({96000});
+		auto render = fakeRenderSetup(std::move(dac), 256);
+		render.sampleRate = 96000;
+		auto microphone = std::make_unique<asiotest::FakeEndpointClient>(5);
+		microphone->setSupportedRates({44100});
+		auto capture = fakeRenderSetup(std::move(microphone), 256);
+		capture.sampleRate = 44100;
+		eapo::asio::WasapiExclusiveTarget target(std::move(render), std::move(capture));
+		harness.expectEqual(target.init(nullptr), ASIOFalse, "a 96 kHz-only DAC and a 44.1 kHz-only microphone do not open");
+		char message[eapo::asio::errorMessageBytes] = {};
+		target.getErrorMessage(message);
+		harness.expect(std::strstr(message, "share no exclusive-mode sample rate") != nullptr,
+			std::string("the failure says the two share no rate: ") + message);
+	}
+
 	TEST_CASE(AsioTests, testWasapiChannelNameShortensTheDeviceButKeepsTheChannel)
 	{
 		auto capture = fakeRenderSetup(std::make_unique<asiotest::FakeEndpointClient>(5), 256);
