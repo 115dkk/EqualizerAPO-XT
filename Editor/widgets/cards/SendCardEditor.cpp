@@ -26,6 +26,7 @@
 #include "Editor/widgets/routing/CopyRoutingAdapter.h"
 #include "Editor/widgets/routing/IRoutingRenderer.h"
 #include "Editor/widgets/routing/RoutingSectionHead.h"
+#include "Editor/widgets/routing/RoutingViewScroll.h"
 
 namespace
 {
@@ -287,11 +288,14 @@ void SendCardEditor::rebuildRoutingView()
 {
 	// The old view may be the signal sender that led here (routingEdited), so
 	// it cannot be deleted synchronously.
-	if (routingView != nullptr)
+	if (routingScroll != nullptr)
 	{
-		routingLayout->removeWidget(routingView);
+		routingLayout->removeWidget(routingScroll);
+		routingScroll->hide();
 		routingView->hide();
-		routingView->deleteLater();
+		// The view is the scroll's child and goes with it.
+		routingScroll->deleteLater();
+		routingScroll = nullptr;
 		routingView = nullptr;
 	}
 
@@ -328,10 +332,15 @@ void SendCardEditor::rebuildRoutingView()
 
 	routingView = renderer->create(model.assignments(), targets, portModel, this,
 		SkinManager::instance()->tokens());
-	routingLayout->addWidget(routingView);
+	// A board wider than the card (a Rack or Matrix grid over a line or a
+	// receiving endpoint with many channels) scrolls sideways, as the
+	// MultiConvolution card's does, instead of losing its last columns at the
+	// card's edge (the maintainer's answer to audit #566, question 9).
+	routingScroll = new RoutingViewScroll(routingView, this);
+	routingLayout->addWidget(routingScroll);
 	connect(routingView, SIGNAL(routingChanged()), this, SLOT(routingEdited()));
 	// The new view takes the section's fold state.
-	routingHead->setBody(routingView);
+	routingHead->setBody(routingScroll);
 	routingHead->show();
 	updateRoutingSummary();
 }

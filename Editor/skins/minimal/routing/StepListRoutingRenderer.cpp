@@ -38,20 +38,47 @@ static QFont channelFont(const SkinTokens& tokens)
 	return f;
 }
 
+// The gain label a summand shows beside its pill: empty for a unity summand,
+// which shows none. paintEvent and sizeHint both use it, so the width the
+// listing asks for is the width it draws.
+static QString summandGainLabel(const Assignment::Summand& s)
+{
+	if (s.factor == 1.0 && !s.isDecibel)
+		return QString();
+	if (s.factor == -1.0 && !s.isDecibel)
+		return QStringLiteral("INV");
+	const double mag = s.factor < 0 ? -s.factor : s.factor;
+	return s.isDecibel ? QStringLiteral("%1dB").arg(s.factor) : QStringLiteral("×%1").arg(mag);
+}
+
 QSize StepListView::sizeHint() const
 {
 	QFontMetrics fm(monoFont(skinTokens));
 	QFontMetrics tokenMetrics(channelFont(skinTokens));
+	// The width paintEvent draws a step at: the number gutter, the destination
+	// pill and the arrow, each summand (its sign, its pill, and its gain label
+	// when it shows one), the [+] target, and the [x] target a virtual
+	// destination shows on hover. The sideways scroll around the view
+	// (RoutingViewScroll) gives it this width, so a wider hint scrolled to
+	// empty space (audit #566, question 9).
 	int maxWidth = 220;
 	for (int row : fold.visibleRows)
 	{
 		const Assignment& a = workingAssignments[row];
-		int w = 36 + 52 + 28 + 26 + 26; // number + dest + arrow + [+] target + [x] target
-		for (const Assignment::Summand& s : a.sourceSum)
+		const QString dest = QString::fromStdWString(a.targetChannel);
+		int w = 40 + tokenMetrics.horizontalAdvance(dest) + 12 + 8 + 24;
+		for (int si = 0; si < (int)a.sourceSum.size(); ++si)
 		{
-			const QString ch = QString::fromStdWString(s.channel);
-			w += 18 + tokenMetrics.horizontalAdvance(ch) + 18 + fm.horizontalAdvance(QStringLiteral("x-0.000")) + 18;
+			const Assignment::Summand& s = a.sourceSum[si];
+			if (si > 0 || s.factor < 0)
+				w += 14;
+			w += tokenMetrics.horizontalAdvance(QString::fromStdWString(s.channel)) + 12 + 4;
+			const QString label = portModel.allowFactors ? summandGainLabel(s) : QString();
+			w += label.isEmpty() ? 10 : fm.horizontalAdvance(label) + 8 + 10;
 		}
+		w += 22;
+		if (portModel.isVirtualChannel(dest))
+			w += 22;
 		maxWidth = qMax(maxWidth, w);
 	}
 	// The fold line (when channels are folded away) and the prompt/cursor
@@ -180,14 +207,7 @@ void StepListView::paintEvent(QPaintEvent*)
 
 			if (showGain && portModel.allowFactors)
 			{
-				QString label;
-				if (s.factor == -1.0 && !s.isDecibel)
-					label = QStringLiteral("INV");
-				else
-				{
-					const double mag = neg ? -s.factor : s.factor;
-					label = s.isDecibel ? QStringLiteral("%1dB").arg(s.factor) : QStringLiteral("×%1").arg(mag);
-				}
+				const QString label = summandGainLabel(s);
 				const int w = fm.horizontalAdvance(label) + 8;
 				const QRect gr(x, y + (rowH - 18) / 2, w, 18);
 				p.setPen(QPen(withAlpha(border, 160), 1));
