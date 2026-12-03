@@ -14,6 +14,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.92.0 — 2026-12-03
+
 - **Editor: the two convolution options moved to the Settings menu.**
   **Ignore silence in convolution** and **Multi-core convolution processing**
   were under the Device Selector's troubleshooting options, although they
