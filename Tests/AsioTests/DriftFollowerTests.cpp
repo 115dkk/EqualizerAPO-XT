@@ -42,7 +42,7 @@ namespace
 		double phase = 0.37;
 		bool packetTimes = true;
 		size_t prefillFrames = 0;           // queued before the first packet
-		size_t capacityFrames = 0;          // 0: eight device periods, as the target allocates
+		size_t capacityFrames = 0;          // 0: what the target allocates (followerQueueFrames)
 	};
 
 	struct Outcome
@@ -79,7 +79,7 @@ namespace
 		wasapi::DriftFollower follower;
 		follower.reset(s.rate, s.periodFrames, devicePeriod, s.statedPacketFrames);
 		wasapi::CaptureQueue queue;
-		queue.reset(1, 4, s.capacityFrames != 0 ? s.capacityFrames : 8 * static_cast<size_t>(devicePeriod));
+		queue.reset(1, 4, s.capacityFrames != 0 ? s.capacityFrames : wasapi::followerQueueFrames(s.rate, devicePeriod));
 		if (s.prefillFrames != 0)
 		{
 			// The frames before the recording's frame 0.
@@ -314,6 +314,30 @@ namespace
 		follower.reset(48000, 128, 128, 128);
 		harness.expectEqual(follower.targetFrames(), 320u, "the provisional target is one period, one packet and half a packet");
 		harness.expectFalse(follower.takeTargetRaised(), "a fresh follower has nothing to announce");
+	}
+
+	// A recorder that delivers 10 ms packets against a 64-frame buffer: the
+	// target (64 + 480 + 240 = 784 frames) must fit the queue the target
+	// allocates, or the queue throws audio away to make room.
+	TEST_CASE(DriftFollowerTests, testFollowerHasRoomForCoarsePackets)
+	{
+		for (double phase : recorderPhases)
+		{
+			Simulation s;
+			s.periodFrames = 64;
+			s.statedPacketFrames = 64;
+			s.packetFrames = 480;
+			s.ppm = 100.0;
+			s.phase = phase;
+			const Outcome out = simulate(s);
+			harness.expect(out.settleCall != 0, at(phase, "the follower settles"));
+			harness.expectEqual(out.lostAfter, 0ull, at(phase, "the queue discards nothing after settling"));
+			harness.expectEqual(out.underrunsAfter, 0ull, at(phase, "the input never runs dry after settling"));
+			expectRampFollowsTheAdjustments(phase, out);
+		}
+		// At least a tenth of a second, and never less than eight device periods.
+		harness.expectEqual(wasapi::followerQueueFrames(48000, 64), static_cast<size_t>(4800), "64-frame periods at 48 kHz queue a tenth of a second");
+		harness.expectEqual(wasapi::followerQueueFrames(48000, 1024), static_cast<size_t>(8192), "1024-frame periods queue eight of them");
 	}
 
 	TEST_CASE(DriftFollowerTests, testFollowerServesABridgedPlaybackPeriod)

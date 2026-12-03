@@ -157,6 +157,11 @@ namespace eapo::asio
 		// count that reaches it (a power of two for power-of-two buffers).
 		unsigned initialBridge(long frames, long preferredSize) noexcept;
 
+		// The capture queue's size in frames with the drift follower, for a
+		// stream rate and a playback device period: eight device periods and
+		// at least a tenth of a second.
+		size_t followerQueueFrames(unsigned rate, unsigned devicePeriodFrames) noexcept;
+
 		struct CapturePlan
 		{
 			size_t dropFromQueue = 0;
@@ -245,7 +250,8 @@ namespace eapo::asio
 		// older audio makes way so the input never drifts further than that
 		// behind the output clock. With the drift follower the capacity is
 		// eight device periods: the follower keeps the level, the capacity
-		// only bounds it.
+		// only bounds it (followerQueueFrames: and at least a tenth of a
+		// second).
 		class CaptureQueue
 		{
 		public:

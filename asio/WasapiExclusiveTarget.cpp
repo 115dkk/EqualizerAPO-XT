@@ -136,6 +136,15 @@ namespace eapo::asio
 			return plan;
 		}
 
+		// Eight device periods, and at least a tenth of a second: the
+		// follower's target is one device period and one and a half packets,
+		// and a recorder that delivers 10 ms packets against a 64-frame
+		// period needs 784 frames where eight periods hold 512.
+		size_t followerQueueFrames(unsigned rate, unsigned devicePeriodFrames) noexcept
+		{
+			return std::max(static_cast<size_t>(devicePeriodFrames) * 8, static_cast<size_t>(rate / 10));
+		}
+
 		unsigned framesFromHns(long long hns, unsigned rate)
 		{
 			if (hns <= 0 || rate == 0)
@@ -1220,7 +1229,7 @@ namespace eapo::asio
 			// The capture stream opened at the device period, so that is the
 			// packet the follower expects. A rebridge lands here too, and the
 			// follower settles again on the new device period.
-			port.queue.reset(port.channels, port.container.bytes(), static_cast<size_t>(deviceFrames) * 8);
+			port.queue.reset(port.channels, port.container.bytes(), wasapi::followerQueueFrames(rate_, static_cast<unsigned>(deviceFrames)));
 			port.captureTimeline.resetPosition();
 			resetFollower(frames, deviceFrames);
 		}
