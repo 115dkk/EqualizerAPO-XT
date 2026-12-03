@@ -50,6 +50,7 @@ struct FakeAsioCounters
 	unsigned long setSampleRateCalls = 0;
 	unsigned long createBuffersCalls = 0;
 	long lastBufferSize = 0;
+	long lastChannelCount = 0;
 	unsigned long disposeBuffersCalls = 0;
 	unsigned long startCalls = 0;
 	unsigned long stopCalls = 0;

@@ -308,6 +308,7 @@ ASIOError FakeAsioDriver::createBuffers(ASIOBufferInfo* bufferInfos, long numCha
 
 	counters_.createBuffersCalls++;
 	counters_.lastBufferSize = bufferSize;
+	counters_.lastChannelCount = numChannels;
 	channels_.clear();
 	for (long i = 0; i < numChannels; i++)
 	{

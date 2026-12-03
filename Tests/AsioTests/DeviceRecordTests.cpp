@@ -168,6 +168,30 @@ namespace
 		harness.expectEqual(registry.readDWORDValue(key, L"AllowResampling"), 1ul, "resampling is the DWORD one");
 	}
 
+	TEST_CASE(DeviceRecordTests, testLoopbackOptionRoundTripsAndAnOlderRecordDefaultsToOff)
+	{
+		test::FakeRegistry registry;
+		eapo::asio::WrapperRecord record;
+		record.wrapperClsid = L"{11111111-2222-3333-4444-555555555556}";
+		record.targetClsid = toppingClsid;
+		record.options.loopback = 2;
+		eapo::asio::WrapperRecords::write(registry, record);
+
+		const std::wstring key = eapo::asio::WrapperRecords::recordKey(record.wrapperClsid);
+		harness.expectEqual(registry.readDWORDValue(key, L"Loopback"), 2ul, "after-config loopback is the DWORD two");
+		eapo::asio::WrapperRecord back;
+		harness.require(eapo::asio::WrapperRecords::read(registry, record.wrapperClsid, back), "the loopback record reads back");
+		harness.expectEqual(back.options.loopback, 2u, "the loopback option round-trips");
+
+		const std::wstring oldClsid = L"{11111111-2222-3333-4444-555555555557}";
+		const std::wstring oldKey = eapo::asio::WrapperRecords::recordKey(oldClsid);
+		registry.seedKey(oldKey);
+		registry.seedString(oldKey, L"TargetClsid", toppingClsid);
+		eapo::asio::WrapperRecord old;
+		harness.require(eapo::asio::WrapperRecords::read(registry, oldClsid, old), "a record without Loopback reads");
+		harness.expectEqual(old.options.loopback, 0u, "a record without Loopback keeps loopback off");
+	}
+
 	TEST_CASE(DeviceRecordTests, testApplyingAndReinstallingAnEndpointAsioEntryKeepHandSetTimingValues)
 	{
 		test::FakeRegistry registry;

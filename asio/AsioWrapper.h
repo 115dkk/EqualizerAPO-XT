@@ -118,6 +118,13 @@ namespace eapo::asio
 			ASIOBufferInfo* hostInfo = nullptr;          // the DAW's entry, for the pointer hand-back
 		};
 
+		struct LoopbackChannel
+		{
+			SampleCodec hostCodec;
+			void* hostBuffers[2] = {nullptr, nullptr};
+			ASIOBufferInfo* hostInfo = nullptr;
+		};
+
 		// ITargetCallbackSink
 		void onBufferSwitch(long doubleBufferIndex, ASIOBool directProcess) noexcept override;
 		ASIOTime* onBufferSwitchTimeInfo(ASIOTime* params, long doubleBufferIndex, ASIOBool directProcess) noexcept override;
@@ -125,6 +132,10 @@ namespace eapo::asio
 		long onAsioMessage(long selector, long value, void* message, double* opt) noexcept override;
 
 		ASIOError prepareChannels(ASIOBufferInfo* bufferInfos, long numChannels, long bufferSize);
+		bool loopbackEnabled() const noexcept;
+		void fillLoopbackInput(long index) noexcept;
+		void captureDirectLoopback(long index) noexcept;
+		void captureBridgeLoopback() noexcept;
 		void releaseChannels() noexcept;
 		void detachHostBufferInfos() noexcept;
 		ASIOError finishBufferCleanup(bool disposeTarget, bool closeProcessor) noexcept;
@@ -185,6 +196,8 @@ namespace eapo::asio
 
 		std::vector<Channel> channels_;   // every physical channel, inputs first
 		std::vector<ASIOBufferInfo> targetInfos_;
+		std::vector<LoopbackChannel> loopbackChannels_; // one per physical output; only the application owns these
+		std::vector<double> loopbackSamples_;            // previous loopback block, one plane per output
 		std::vector<double> conversion_[directionCount];
 		long inputCount_ = 0;
 		long outputCount_ = 0;
