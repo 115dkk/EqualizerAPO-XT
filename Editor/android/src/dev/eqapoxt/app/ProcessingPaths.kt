@@ -26,6 +26,10 @@ internal object ProcessingPaths {
         check(initial.isFile && initial.canRead()) { "config.txt is not a readable file" }
         val paths = Directories(config.canonicalPath, wisdom.canonicalPath)
         Os.setenv("EAPO_XT_FFTW_WISDOM_DIR", paths.wisdom, true)
+        val plugins = File(context.filesDir, "plugins")
+        check(plugins.isDirectory || plugins.mkdirs()) { "Cannot create plug-in directory" }
+        val worker = File(context.applicationInfo.nativeLibraryDir, VstSelfTest.workerName)
+        if (worker.isFile) Os.setenv("EAPO_XT_VST_WORKER", worker.absolutePath, true)
         NativeSession.ensureLoaded() // Observer registration must precede ANY FilterEngine.
         directories = paths
         return paths

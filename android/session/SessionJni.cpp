@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "AAudioOutput.h"
 #include "SessionStatsJson.h"
+#include "VstSelfTest.h"
 
 #include <android/log.h>
 #include <android/sharedmem.h>
@@ -191,6 +192,21 @@ Java_dev_eqapoxt_app_NativeSession_nativeStats(JNIEnv* env, jobject, jlong handl
 		return env->NewStringUTF(statsJson(session->output->stats()).c_str());
 	}
 	catch (...) { return env->NewStringUTF("{}"); }
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_dev_eqapoxt_app_NativeSession_nativeVstSelfTest(JNIEnv* env, jobject, jstring pluginPath, jstring scratchDir)
+{
+	// Keep nativeStart out for the entire test, including worker teardown.
+	std::lock_guard lock(sessionsMutex);
+	try
+	{
+		if (session)
+			return env->NewStringUTF("{\"loaded\":false,\"error\":\"An audio session is already running\"}");
+		const auto result = eapo::session::runVstSelfTest(pathUtf8(env, pluginPath), pathUtf8(env, scratchDir));
+		return env->NewStringUTF(result.c_str());
+	}
+	catch (...) { return env->NewStringUTF("{\"loaded\":false,\"error\":\"Cannot run VST self-test\"}"); }
 }
 
 extern "C" JNIEXPORT jstring JNICALL

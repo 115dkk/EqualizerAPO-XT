@@ -1,5 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "SessionCore.h"
+#include "VstSelfTest.h"
+#ifdef EAPO_VST_ISOLATED
+#include "SubwooferRouting/Json.h"
+#include <set>
+#endif
 
 #include <sys/mman.h>
 #include <sys/syscall.h>
@@ -245,6 +250,92 @@ RunResult simulateFor(Fixture& f, VirtualClock& clock, double seconds, double pp
 	}
 	return result;
 }
+
+#ifdef EAPO_VST_ISOLATED
+std::set<pid_t> childProcesses()
+{
+	std::set<pid_t> children;
+	// Android omits task/<tid>/children. PPid also finds unreaped zombies,
+	// whose cmdline can be empty, so count every direct child, not just workers.
+	for (const auto& entry : std::filesystem::directory_iterator("/proc"))
+	{
+		const std::string name = entry.path().filename().string();
+		if (name.empty() || name.find_first_not_of("0123456789") != std::string::npos) continue;
+		std::ifstream status(entry.path() / "status");
+		std::string line;
+		while (std::getline(status, line))
+		{
+			if (line.starts_with("PPid:"))
+			{
+				if (std::stol(line.substr(5)) == getpid())
+					children.insert(static_cast<pid_t>(std::stol(name)));
+				break;
+			}
+		}
+	}
+	return children;
+}
+
+void requireChildrenReaped(const std::set<pid_t>& before)
+{
+	// vst-audio can hand child ownership to its background reaper on drop.
+	// Observe without waitpid: only the library may reap its worker.
+	const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+	while (childProcesses() != before && std::chrono::steady_clock::now() < deadline)
+		std::this_thread::sleep_for(std::chrono::milliseconds(10));
+	const auto after = childProcesses();
+	for (const pid_t child : after)
+		if (!before.contains(child)) std::printf("VST_SELFTEST_REMAINING_CHILD %d\n", child);
+	require(after == before, "Self-test left a child process after the two-second reap deadline");
+}
+
+void vstSelfTest()
+{
+	const char* temporary = std::getenv("TMPDIR");
+	require(temporary != nullptr, "Set TMPDIR to a writable test directory");
+	const char* previousWorker = std::getenv("EAPO_XT_VST_WORKER");
+	if (!previousWorker)
+		require(setenv("EAPO_XT_VST_WORKER", EAPO_VST_TEST_PREFIX "/libexec/vst-audio-worker", 1) == 0,
+			"Could not configure the test worker");
+	const auto children = childProcesses();
+	const std::string fixture = EAPO_VST_TEST_PREFIX "/share/vst-audio/fixtures/libvst_audio_testplugin.so";
+	const std::string stock = runVstSelfTest(fixture, temporary);
+	std::printf("VST_SELFTEST_STOCK %s\n", stock.c_str());
+	requireChildrenReaped(children);
+	const auto parsed = subroute::parseJson(stock);
+	require(parsed.succeeded(), "Self-test did not return valid JSON");
+	const auto& result = *parsed.value;
+	require(result.at("plugin").asString() == fixture, "Self-test lost the plug-in path");
+	require(result.at("loaded").asBoolean(), "Stock self-test did not load");
+	require(result.at("latencyFrames").asNumber() == 1024, "Stock self-test latency is not 1024");
+	require(result.at("firstNonZeroFrame").asNumber() == 1024, "Stock impulse is at the wrong frame");
+	require(result.at("impulseAtLatency").asBoolean(), "Stock impulse does not match latency");
+	require(result.at("processed").asBoolean() && result.at("deliveredBlocks").asNumber() > 0,
+		"Stock self-test did not report blocks answered by the worker");
+	require(result.at("peak").asNumber() > 0 && result.at("error").asString().empty(), "Stock self-test reported an error");
+
+	const std::string missing = runVstSelfTest(fixture + ".missing", temporary);
+	std::printf("VST_SELFTEST_MISSING %s\n", missing.c_str());
+	requireChildrenReaped(children);
+	const auto failed = subroute::parseJson(missing);
+	require(failed.succeeded(), "Failed self-test did not return valid JSON");
+	require(!failed.value->at("loaded").asBoolean() && !failed.value->at("error").asString().empty(),
+		"Missing plug-in was not reported as a failure");
+	require(!failed.value->at("impulseAtLatency").asBoolean(), "A plug-in that did not load reported an impulse at its latency");
+	require(!failed.value->at("processed").asBoolean() && failed.value->at("deliveredBlocks").asNumber() == 0,
+		"A plug-in that did not load reported processed audio");
+
+	const std::string unusual = fixture + "\"\\\t\n\r\x01" + "\xf0\x9f\x8e\xb5";
+	const auto escaped = subroute::parseJson(runVstSelfTest(unusual, temporary));
+	require(escaped.succeeded() && escaped.value->at("plugin").asString() == unusual,
+		"Self-test JSON failed to escape path characters");
+	require(!escaped.value->at("loaded").asBoolean() && !escaped.value->at("error").asString().empty(),
+		"Configuration line injection was accepted");
+	require(childProcesses() == children, "Rejected self-test left a child process behind");
+	if (!previousWorker) unsetenv("EAPO_XT_VST_WORKER");
+	std::puts("PASS VST self-test: stock impulse, missing path, JSON escaping, no child processes");
+}
+#endif
 
 void peakTest()
 {
@@ -803,6 +894,9 @@ try
 		catch (const std::exception& error) { ++failures; std::printf("FAIL %s: %s\n", name, error.what()); }
 		catch (...) { ++failures; std::printf("FAIL %s: unknown exception\n", name); }
 	};
+#ifdef EAPO_VST_ISOLATED
+	run("VST self-test", vstSelfTest);
+#endif
 	run("config status", configStatusTest);
 	run("allocation gate", allocationGateTest);
 	run("headers", headerTests);

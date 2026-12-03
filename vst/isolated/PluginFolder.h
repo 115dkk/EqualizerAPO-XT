@@ -1,0 +1,32 @@
+/*
+	This file is part of EqualizerAPO-XT.
+	Copyright (C) 2026 115dkk
+	SPDX-License-Identifier: GPL-2.0-or-later
+*/
+#pragma once
+
+#include "PluginFile.h"
+
+#include <string>
+#include <vector>
+
+namespace eapo::vst::isolated
+{
+struct PluginEntry { std::string name; std::string path; bool vst3 = false; };
+enum class InstallProblem { None, Unreadable, NotElf, WrongMachine, NotAPlugin, GlibcNotSupported, TooLarge, FolderNotWritable };
+struct InstallResult { InstallProblem problem = InstallProblem::None; PluginEntry entry; };
+// Control-thread API; serialize calls. Never throws. Paths are absolute because
+// the engine's POSIX default plug-in directory is empty.
+class PluginFolder
+{
+public:
+	explicit PluginFolder(std::string directory);
+	std::vector<PluginEntry> entries() const;
+	InstallResult install(const std::string& staged, const std::string& displayName, PluginFormat format = PluginFormat::None);
+	bool remove(const std::string& entryPath);
+	std::string stagingDirectory() const;
+	static std::string safeName(const std::string& displayName);
+private:
+	std::string directory;
+};
+}
