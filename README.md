@@ -155,6 +155,7 @@ Current work areas:
 12. Android port ([#567](https://github.com/115dkk/EqualizerAPO-XT/pull/567),
     [#576](https://github.com/115dkk/EqualizerAPO-XT/pull/576),
     [#578](https://github.com/115dkk/EqualizerAPO-XT/pull/578),
+    [#580](https://github.com/115dkk/EqualizerAPO-XT/pull/580),
     [#587](https://github.com/115dkk/EqualizerAPO-XT/pull/587)). There is no app to download yet.
     So far the same filter engine builds for Android (arm64) and matches the
     32 Windows audio regression references, and the Editor builds as an
@@ -162,12 +163,16 @@ Current work areas:
     screen-capture permission, runs it through the engine and plays it back.
     On one real device it ran without dropouts while music played and the
     filters measurably applied; how it sounds has not been checked by ear
-    yet. VST plug-ins run in a separate process; that host and its worker
-    are in the app, and a test plug-in ran in the installed app. The design
-    and the measurements are in [ADR 0002](docs/adr/0002-android-port.md)
-    (Korean). The phone layout
-    ([#580](https://github.com/115dkk/EqualizerAPO-XT/pull/580), in review),
-    choosing plug-ins in the app, and distribution are still open.
+    yet. The Editor lays itself out for a phone: one app bar, sheets from
+    the bottom edge, cards at the height of a line of text. Its switch
+    starts and stops processing, and a VST card picks a plug-in from the
+    app's own folder and shows its parameters. VST plug-ins run in a
+    separate process; that host and its worker are in the app, and a test
+    plug-in ran in the installed app. Only plug-ins built for Android itself
+    run so far. Plug-ins built for Linux or for Windows, which is nearly
+    every plug-in there is, do not run yet. The design and the measurements
+    are in [ADR 0002](docs/adr/0002-android-port.md) (Korean). Plug-ins built
+    for other systems and distribution are still open.
 
 ## Features
 
