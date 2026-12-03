@@ -558,6 +558,28 @@ namespace eapo::asio
 
 	// ---- Port ----
 
+	void wasapi::channelName(const std::wstring& deviceName, bool input, long channel, char* out, size_t capacity) noexcept
+	{
+		if (out == nullptr || capacity == 0)
+			return;
+		char suffix[16] = {};
+		std::snprintf(suffix, sizeof(suffix), "%s %ld", input ? "In" : "Out", channel + 1);
+		const size_t suffixBytes = std::strlen(suffix);
+		char device[64] = {};
+		// The device part gets what is left after a space and the suffix.
+		if (!deviceName.empty() && capacity > suffixBytes + 2)
+		{
+			narrowName(deviceName, device, (std::min)(capacity - suffixBytes - 1, sizeof(device)));
+			size_t length = std::strlen(device);
+			while (length > 0 && device[length - 1] == ' ')
+				device[--length] = '\0';
+		}
+		if (device[0] != '\0')
+			std::snprintf(out, capacity, "%s %s", device, suffix);
+		else
+			std::snprintf(out, capacity, "%s", suffix);
+	}
+
 	void WasapiExclusiveTarget::Port::closeStream() noexcept
 	{
 		if (endpoint != nullptr)
@@ -618,6 +640,7 @@ namespace eapo::asio
 			wasapi::EndpointSetup& setup = setups[i];
 			port.endpoint = std::move(setup.client);
 			port.friendlyName = std::move(setup.friendlyName);
+			port.deviceName = std::move(setup.deviceName);
 			port.channels = setup.channels;
 			port.channelMask = setup.channelMask;
 			port.deviceRate = setup.sampleRate;
@@ -692,6 +715,12 @@ namespace eapo::asio
 			PropVariantInit(&value);
 			if (SUCCEEDED(store->GetValue(PKEY_Device_FriendlyName, &value)) && value.vt == VT_LPWSTR && value.pwszVal != nullptr)
 				port.friendlyName = value.pwszVal;
+			PropVariantClear(&value);
+			// The adapter's name ("UMIK-2", "TOPPING USB DAC"), not the
+			// endpoint's ("Microphone", localized): it names the channels.
+			PropVariantInit(&value);
+			if (SUCCEEDED(store->GetValue(PKEY_DeviceInterface_FriendlyName, &value)) && value.vt == VT_LPWSTR && value.pwszVal != nullptr)
+				port.deviceName = value.pwszVal;
 			PropVariantClear(&value);
 			PropVariantInit(&value);
 			if (SUCCEEDED(store->GetValue(keyDeviceFormat, &value)) && value.vt == VT_BLOB
@@ -992,7 +1021,7 @@ namespace eapo::asio
 		info->type = port.container.asioType;
 		info->channelGroup = 0;
 		info->isActive = prepared_ ? ASIOTrue : ASIOFalse;
-		std::snprintf(info->name, sizeof(info->name), "%s %ld", info->isInput ? "In" : "Out", info->channel + 1);
+		wasapi::channelName(port.deviceName, info->isInput != ASIOFalse, info->channel, info->name, sizeof(info->name));
 		return ASE_OK;
 	}
 

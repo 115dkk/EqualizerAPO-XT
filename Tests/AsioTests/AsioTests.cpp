@@ -976,6 +976,62 @@ namespace
 		}
 	}
 
+	// #575: REW applies a UMIK's calibration when the input channel's name
+	// carries the microphone's model, so a channel is named after its device.
+	TEST_CASE(AsioTests, testWasapiChannelsAreNamedAfterTheirDevice)
+	{
+		namespace wasapi = eapo::asio::wasapi;
+		auto render = fakeRenderSetup(std::make_unique<asiotest::FakeEndpointClient>(5), 256);
+		render.deviceName = L"TOPPING USB DAC";
+		auto capture = fakeRenderSetup(std::make_unique<asiotest::FakeEndpointClient>(5), 256);
+		capture.deviceName = L"UMIK-2";
+		capture.channels = 1;
+		capture.channelMask = SPEAKER_FRONT_CENTER;
+		eapo::asio::WasapiExclusiveTarget target(std::move(render), std::move(capture));
+		harness.requireEqual(target.init(nullptr), ASIOTrue, "the playback and recording endpoints initialize");
+
+		ASIOChannelInfo input = {};
+		input.isInput = ASIOTrue;
+		input.channel = 0;
+		harness.requireEqual(target.getChannelInfo(&input), ASE_OK, "the input channel is described");
+		harness.expectEqual(std::string(input.name), std::string("UMIK-2 In 1"), "the input carries the microphone's name");
+
+		ASIOChannelInfo output = {};
+		output.isInput = ASIOFalse;
+		output.channel = 1;
+		harness.requireEqual(target.getChannelInfo(&output), ASE_OK, "the output channel is described");
+		harness.expectEqual(std::string(output.name), std::string("TOPPING USB DAC Out 2"), "the output carries the DAC's name");
+	}
+
+	TEST_CASE(AsioTests, testWasapiChannelNameShortensTheDeviceButKeepsTheChannel)
+	{
+		auto capture = fakeRenderSetup(std::make_unique<asiotest::FakeEndpointClient>(5), 256);
+		capture.deviceName = L"Measurement Microphone With A Long Name";
+		capture.channels = 12;
+		capture.channelMask = 0;
+		eapo::asio::WasapiExclusiveTarget target(eapo::asio::wasapi::EndpointSetup{}, std::move(capture));
+		harness.requireEqual(target.init(nullptr), ASIOTrue, "the recording endpoint initializes");
+		ASIOChannelInfo info = {};
+		info.isInput = ASIOTrue;
+		info.channel = 11;
+		harness.requireEqual(target.getChannelInfo(&info), ASE_OK, "the twelfth input is described");
+		// 31 bytes and the terminator: 25 of the device name, a space, "In 12".
+		harness.expectEqual(std::string(info.name), std::string("Measurement Microphone Wi In 12"),
+			"the device part is cut, the direction and the number are not");
+	}
+
+	TEST_CASE(AsioTests, testWasapiChannelWithoutADeviceNameKeepsTheNumberedName)
+	{
+		auto render = fakeRenderSetup(std::make_unique<asiotest::FakeEndpointClient>(5), 256);
+		eapo::asio::WasapiExclusiveTarget target(std::move(render), eapo::asio::wasapi::EndpointSetup{});
+		harness.requireEqual(target.init(nullptr), ASIOTrue, "the playback endpoint initializes");
+		ASIOChannelInfo info = {};
+		info.isInput = ASIOFalse;
+		info.channel = 0;
+		harness.requireEqual(target.getChannelInfo(&info), ASE_OK, "the output is described");
+		harness.expectEqual(std::string(info.name), std::string("Out 1"), "an endpoint without a device name keeps the numbered name");
+	}
+
 	TEST_CASE(AsioTests, testWasapiEndpointClientCalibration)
 	{
 		asiotest::HostStub::Options hostOptions;
