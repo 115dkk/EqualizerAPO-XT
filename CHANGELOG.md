@@ -14,6 +14,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.94.0 — 2026-12-03
+
 - **ASIO: an entry can loop its outputs back.** Measurement software such as
   REW times a measurement against a loopback, and with a DAC and a separate
   microphone there is no output to cable back into an input. **Loop back the
