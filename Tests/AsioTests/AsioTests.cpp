@@ -32,10 +32,12 @@
 #include "services/shell/UnelevatedLaunch.h"
 #include "asio/AsioWrapper.h"
 #include "asio/CallbackTrampolines.h"
+#include "asio/DaemonProcessor.h"
 #include "asio/DriverNameText.h"
 #include "asio/InProcProcessor.h"
 #include "asio/SampleCodec.h"
 #include "asio/StreamProcessor.h"
+#include "asio/ThreadHostLink.h"
 #include "asio/WasapiExclusiveTarget.h"
 #include "asio/WaveFormat.h"
 #include "asio/WrapperRecord.h"
@@ -179,15 +181,20 @@ namespace
 		AsioWrapper* wrapper;
 		std::unique_ptr<asiotest::HostStub> host;
 
-		Rig(FakeAsioConfig config, StreamOptions options, asiotest::HostStub::Options hostOptions, ScriptedProcessor* scripted = nullptr)
+		Rig(FakeAsioConfig config, StreamOptions options, asiotest::HostStub::Options hostOptions,
+			std::unique_ptr<IStreamProcessor> selected = nullptr)
 		{
 			fake = new FakeAsioDriver();
 			fake->configure(&config);
-			// The wrapper owns the processor from here on; the raw pointer is
-			// how the test scripts and inspects it.
-			processor = scripted != nullptr ? scripted : new ScriptedProcessor();
+			processor = nullptr;
+			if (selected == nullptr)
+			{
+				auto scripted = std::make_unique<ScriptedProcessor>();
+				processor = scripted.get();
+				selected = std::move(scripted);
+			}
 			const bool float64Samples = options.float64Samples;
-			wrapper = new AsioWrapper(fake, testWrapperClsid, testTargetClsid, std::move(options), std::unique_ptr<IStreamProcessor>(processor));
+			wrapper = new AsioWrapper(fake, testWrapperClsid, testTargetClsid, std::move(options), std::move(selected));
 			fake->Release();       // the wrapper holds the reference now
 			hostOptions.sampleType = float64Samples ? ASIOSTFloat64LSB : config.sampleType;
 			host = std::make_unique<asiotest::HostStub>(hostOptions);
@@ -213,6 +220,29 @@ namespace
 			fake->counters(&c);
 			return c;
 		}
+	};
+
+	class ObservedThreadHostLink final : public eapo::asio::IHostLink
+	{
+	public:
+		std::unique_ptr<eapo::ipc::RingProducer> open(const StreamFormat& format, const StreamOptions& options,
+			OpenReport& report) override
+		{
+			auto producer = link_.open(format, options, report);
+			observed = producer.get();
+			return producer;
+		}
+
+		void close(std::unique_ptr<eapo::ipc::RingProducer> producer) noexcept override
+		{
+			observed = nullptr;
+			link_.close(std::move(producer));
+		}
+
+		eapo::ipc::RingProducer* observed = nullptr;
+
+	private:
+		eapo::asio::ThreadHostLink link_;
 	};
 
 	std::vector<ASIOBufferInfo> outputInfos(long count)
@@ -363,6 +393,61 @@ namespace
 		return result;
 	}
 
+	LoopbackRun runPipelinedLoopback(unsigned mode)
+	{
+		constexpr uint32_t periods = 6;
+		loopbackRampFrames = loopbackTestFrames;
+		test::TestDirectory directory(L"AsioLoopbackPipelined");
+		const std::wstring configPath = directory.trackFile(L"config.txt");
+		{
+			std::ofstream config(configPath);
+			harness.require(static_cast<bool>(config), "open the pipelined loopback configuration");
+			config << "Preamp: -6.020599913279624 dB\n";
+		}
+
+		FakeAsioConfig config;
+		config.inputChannels = 0;
+		config.outputChannels = 1;
+		config.sampleType = ASIOSTInt32LSB;
+		StreamOptions options;
+		options.processInput = false;
+		options.mode = Mode::Pipelined;
+		options.loopback = mode;
+		options.configPath = configPath;
+		asiotest::HostStub::Options hostOptions;
+		hostOptions.outputSeed = 0;
+		auto link = std::make_unique<ObservedThreadHostLink>();
+		ObservedThreadHostLink* const observedLink = link.get();
+		auto processor = std::make_unique<eapo::asio::DaemonProcessor>(std::move(link));
+		Rig rig(config, options, hostOptions, std::move(processor));
+		rig.host->openChannelList({0}, {0});
+		harness.requireEqual(rig.wrapper->init(nullptr), ASIOTrue, "initialize pipelined loopback stream");
+		harness.requireEqual(rig.host->createBuffers(rig.wrapper, loopbackTestFrames), ASE_OK,
+			"create pipelined loopback buffers");
+		harness.require(observedLink->observed != nullptr, "the pipelined engine host exposes its ring");
+		rig.host->onSwitch = &writeLoopbackRamp;
+		harness.requireEqual(rig.wrapper->start(), ASE_OK, "start pipelined loopback stream");
+		for (uint32_t sequence = 1; sequence <= periods; sequence++)
+		{
+			harness.requireEqual(rig.control()->pump(1), S_OK, "pump one pipelined loopback period");
+			harness.require(waitUntil([&]() {
+				return observedLink->observed != nullptr
+					&& observedLink->observed->completed(Direction::Output, sequence);
+			}, 10000), "the pipelined engine completes before the next target period");
+		}
+		harness.requireEqual(rig.wrapper->stop(), ASE_OK, "stop pipelined loopback stream");
+		SampleCodec codec;
+		eapo::asio::findSampleCodec(config.sampleType, codec);
+		LoopbackRun result;
+		result.input = decode(codec, rig.host->inputRecord(0));
+		result.output = decode(codec, captured(rig.control(), 0));
+		result.hostSwitches = rig.host->switches();
+		result.targetOutputReadyCalls = rig.counters().outputReadyCalls;
+		harness.requireEqual(rig.wrapper->disposeBuffers(), ASE_OK, "dispose pipelined loopback buffers");
+		directory.removeAll();
+		return result;
+	}
+
 	void expectBeforeConfigLoopback(const LoopbackRun& run, long frames, const std::string& label)
 	{
 		harness.requireEqual(run.input.size(), static_cast<size_t>(run.hostSwitches) * static_cast<size_t>(frames),
@@ -407,6 +492,35 @@ namespace
 		}
 		harness.expect(followsTarget, label + " returns the previous target output and starts silent");
 		harness.expect(targetHasHalfGain, label + " observes the configured half gain");
+	}
+
+	void expectPipelinedAfterConfigLoopback(const LoopbackRun& run, const std::string& label)
+	{
+		harness.requireEqual(run.input.size(), static_cast<size_t>(run.hostSwitches * loopbackTestFrames),
+			label + " records every application input block");
+		harness.requireEqual(run.output.size(), static_cast<size_t>(run.hostSwitches * loopbackTestFrames),
+			label + " records every target output block");
+		bool followsTarget = true;
+		bool targetKeepsOneBuffer = true;
+		SampleCodec codec;
+		eapo::asio::findSampleCodec(ASIOSTInt32LSB, codec);
+		for (unsigned long period = 0; period < run.hostSwitches; period++)
+		{
+			for (long frame = 0; frame < loopbackTestFrames; frame++)
+			{
+				const size_t index = static_cast<size_t>(period * loopbackTestFrames + frame);
+				const float loopbackExpected = period == 0 ? 0.0f
+					: run.output[static_cast<size_t>((period - 1) * loopbackTestFrames + frame)];
+				followsTarget = followsTarget && std::fabs(run.input[index] - loopbackExpected) < 1e-7f;
+				const float targetExpected = period == 0 ? 0.0f
+					: quantized(codec, quantized(codec, loopbackRampValue(period - 1, 0, frame)) * 0.5f);
+				targetKeepsOneBuffer = targetKeepsOneBuffer
+					&& std::fabs(run.output[index] - targetExpected) < 1e-7f;
+			}
+		}
+		harness.expect(followsTarget, label + " returns exactly the previous target output and starts silent");
+		harness.expect(targetKeepsOneBuffer,
+			label + " target output is the processed application block from one period earlier");
 	}
 
 	// ---- codecs ----
@@ -1687,6 +1801,18 @@ namespace
 	{
 		const LoopbackRun run = runLoopback(eapo::asio::loopbackAfterConfig, false);
 		expectAfterConfigLoopback(run, "after-config loopback");
+	}
+
+	TEST_CASE(AsioTests, testLoopbackBeforeTheConfigStaysOneBufferBehindWithThePipelinedDaemon)
+	{
+		const LoopbackRun run = runPipelinedLoopback(eapo::asio::loopbackBeforeConfig);
+		expectBeforeConfigLoopback(run, loopbackTestFrames, "pipelined before-config loopback");
+	}
+
+	TEST_CASE(AsioTests, testLoopbackAfterTheConfigFollowsThePreviousDeviceBufferWithThePipelinedDaemon)
+	{
+		const LoopbackRun run = runPipelinedLoopback(eapo::asio::loopbackAfterConfig);
+		expectPipelinedAfterConfigLoopback(run, "pipelined after-config loopback");
 	}
 
 	TEST_CASE(AsioTests, testLoopbackIsTheSameForAHostThatCallsOutputReady)
