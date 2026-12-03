@@ -17,21 +17,22 @@ object ProcessingBridge {
     @JvmStatic private external fun nativeChanged()
     private val listener: () -> Unit = { runCatching { nativeChanged() }; Unit }
 
-    @JvmStatic fun attach() { ProcessingState.addListener(listener) }
-    @JvmStatic fun detach() { ProcessingState.removeListener(listener) }
-    @JvmStatic fun state(): String = ProcessingState.state.name
+    @JvmStatic fun attach() { ProcessingClient.addListener(listener) }
+    @JvmStatic fun detach() { ProcessingClient.removeListener(listener) }
+    @JvmStatic fun state(): String = ProcessingClient.state()
     @JvmStatic fun detail(): String {
-        val current = ProcessingState.current
+        val current = ProcessingClient.current
         return processingBridgeDetail(current.state, current.detail)
     }
 
     @JvmStatic fun start(context: Context) {
-        Processing.start(context)
+        ProcessingClient.start()
         if (context is ProcessingActivity) context.requestNotificationPermissionOnce()
     }
 
-    @JvmStatic fun stop(context: Context) { Processing.stop(context) }
-    @JvmStatic fun requestPermission() { Processing.requestShizukuPermission() }
+    @Suppress("UNUSED_PARAMETER") // JNI signature includes Context; the client retains only the Application.
+    @JvmStatic fun stop(context: Context) { ProcessingClient.stop() }
+    @JvmStatic fun requestPermission() { ProcessingClient.requestShizukuPermission() }
 
     private fun onMain(action: () -> Unit) {
         if (Looper.myLooper() == Looper.getMainLooper()) action()

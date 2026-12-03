@@ -41,7 +41,7 @@ android {
     testOptions {
         unitTests.all {
             systemProperty 'eqapoxt.resourceRoot', file('res').absolutePath
-            inputs.files(file('res/values/strings.xml'), file('res/values-ko/strings.xml'))
+            inputs.files(file('res/values/strings.xml'), file('res/values-ko/strings.xml'), file('AndroidManifest.xml'))
         }
     }
 

@@ -6,8 +6,11 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.ServiceConnection
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
@@ -25,6 +28,9 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
+
+internal fun shouldRestoreProcessingNotification(foreground: Boolean, destroyed: Boolean): Boolean =
+    foreground && !destroyed
 
 /** One serialized control executor owns native handle, helper binding and ring lifetime. */
 class ProcessingService : Service() {
@@ -45,6 +51,15 @@ class ProcessingService : Service() {
     private var shared: SharedMemory? = null
     private var handle = 0L
     private var token = 0L
+    private var dismissReceiverRegistered = false
+    private val dismissReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action == DISMISSED && shouldRestoreProcessingNotification(foreground, destroyed)) {
+                runCatching { updateNotification() }
+                    .onFailure { Log.w("EqapoProcessing", "Notification restore failed", it) }
+            }
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -52,6 +67,8 @@ class ProcessingService : Service() {
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(CHANNEL, getString(R.string.processing_title), NotificationManager.IMPORTANCE_LOW)
         )
+        registerReceiver(dismissReceiver, IntentFilter(DISMISSED), Context.RECEIVER_NOT_EXPORTED)
+        dismissReceiverRegistered = true
         polling = work.scheduleWithFixedDelay({
             if (handle != 0L) {
                 if (!ProcessingState.isActive(token)) {
@@ -228,6 +245,10 @@ class ProcessingService : Service() {
 
     override fun onDestroy() {
         destroyed = true
+        if (dismissReceiverRegistered) {
+            unregisterReceiver(dismissReceiver)
+            dismissReceiverRegistered = false
+        }
         if (Processing.service === this) Processing.service = null
         ProcessingState.fail(requestedToken, "Processing service destroyed")
         pending?.cancel(false)
@@ -240,14 +261,18 @@ class ProcessingService : Service() {
     private fun notification(): Notification {
         val stop = PendingIntent.getService(this, 1, Intent(this, ProcessingService::class.java).setAction(STOP), PendingIntent.FLAG_IMMUTABLE)
         val open = PendingIntent.getActivity(this, 2, Intent(this, ProcessingActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        val dismissed = PendingIntent.getBroadcast(this, 3, Intent(DISMISSED).setPackage(packageName), PendingIntent.FLAG_IMMUTABLE)
         return Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_stat_processing)
             .setContentTitle(getString(R.string.processing_title)).setContentText(Processing.stateText(this))
-            .setContentIntent(open).setOngoing(true)
+            .setContentIntent(open).setOngoing(true).setDeleteIntent(dismissed)
+            .setCategory(Notification.CATEGORY_SERVICE).setOnlyAlertOnce(true)
+            .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
             .addAction(Notification.Action.Builder(null, getString(R.string.processing_stop), stop).build()).build()
     }
 
     internal fun updateNotification() {
-        if (foreground && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
+        if (shouldRestoreProcessingNotification(foreground, destroyed) &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
             getSystemService(NotificationManager::class.java).notify(NOTIFICATION, notification())
     }
 
@@ -261,6 +286,7 @@ class ProcessingService : Service() {
         const val START = "dev.eqapoxt.app.START_PROCESSING"
         const val STOP = "dev.eqapoxt.app.STOP_PROCESSING"
         const val TOKEN = "generation"
+        private const val DISMISSED = "dev.eqapoxt.app.PROCESSING_DISMISSED"
         private const val CHANNEL = "processing"
         private const val NOTIFICATION = 71
     }
