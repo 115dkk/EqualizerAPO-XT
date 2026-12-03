@@ -57,17 +57,27 @@ Cette option est facultative, car la conversion utilise le processeur et ajoute 
     </message>
     <message>
         <location line="-5"/>
-        <location line="+458"/>
+        <location line="+510"/>
         <source>Info</source>
         <translation>Information</translation>
     </message>
     <message>
-        <location line="-458"/>
+        <location line="-510"/>
         <source>A registry value that is required for the operation of Equalizer APO was not set correctly. This might have been caused by a driver installation or uninstallation. The value has been corrected. A reboot may be required so that the changes can take effect.</source>
         <translation>Une valeur de registre requise pour le fonctionnement d’Equalizer APO n’a pas été définie correctement. Cela peut être dû à l&apos;installation ou à la désinstallation d&apos;un pilote. La valeur a été corrigée. Un redémarrage peut être nécessaire pour que les modifications puissent prendre effet.</translation>
     </message>
     <message>
-        <location line="+434"/>
+        <location line="+259"/>
+        <source>None (playback only)</source>
+        <translation>Aucune (lecture seule)</translation>
+    </message>
+    <message>
+        <location line="+21"/>
+        <source>A recording device that is not connected</source>
+        <translation>Un périphérique d&apos;enregistrement non connecté</translation>
+    </message>
+    <message>
+        <location line="+206"/>
         <source>Upgrades available</source>
         <translation>Mises à niveau disponibles</translation>
     </message>
@@ -92,13 +102,13 @@ Cette option est facultative, car la conversion utilise le processeur et ajoute 
         <translation>Pour appliquer les modifications, Windows doit être redémarré. Redémarrer maintenant?</translation>
     </message>
     <message>
-        <location line="-395"/>
-        <location line="+575"/>
+        <location line="-447"/>
+        <location line="+634"/>
         <source>Cancel</source>
         <translation>Annuler</translation>
     </message>
     <message>
-        <location line="-638"/>
+        <location line="-697"/>
         <source>The registry repair did not finish. Reinstall Equalizer APO or see DeviceSelector.log for details.</source>
         <translation>La réparation du registre n’a pas abouti. Réinstallez Equalizer APO ou consultez DeviceSelector.log pour plus de détails.</translation>
     </message>
@@ -120,12 +130,12 @@ Cette option est facultative, car la conversion utilise le processeur et ajoute 
         <translation type="vanished">Les détails se trouvent dans %1.</translation>
     </message>
     <message>
-        <location line="+581"/>
+        <location line="+640"/>
         <source>Close</source>
         <translation>Fermer</translation>
     </message>
     <message>
-        <location line="+184"/>
+        <location line="+193"/>
         <source>APO will be installed</source>
         <translation>APO va être installé</translation>
     </message>
@@ -193,7 +203,7 @@ Cette option est facultative, car la conversion utilise le processeur et ajoute 
         <translation>Ajoute `&lt;périphérique&gt; - &lt;point de terminaison&gt; (EQ APO XT)` à la liste des pilotes ASIO. Une application qui la choisit ouvre ce périphérique en mode exclusif WASAPI avec l’égaliseur appliqué.</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="-790"/>
+        <location filename="../DeviceSelector.cpp" line="-858"/>
         <source>Troubleshooting options (only use in case of problems)</source>
         <translation>Options de dépannage (à utiliser uniquement en cas de problèmes)</translation>
     </message>
@@ -304,7 +314,18 @@ ATTENTION: Certains pilotes de carte son peuvent produire des sons indésirables
         <translation>Autoriser le rééchantillonnage</translation>
     </message>
     <message>
-        <location line="+27"/>
+        <location line="+40"/>
+        <location line="+13"/>
+        <source>Offers a recording device&apos;s channels as this entry&apos;s inputs, so a measurement program such as REW plays through the EQ and records a microphone through one ASIO driver. The recording device may be another device: when its clock runs slightly fast or slow, a single sample is dropped or repeated now and then. Its audio reaches the application without the EQ.</source>
+        <translation>Propose les canaux d&apos;un périphérique d&apos;enregistrement comme entrées de cette entrée du pilote, afin qu&apos;un programme de mesure comme REW puisse lire le son avec l&apos;EQ et enregistrer un microphone avec un seul pilote ASIO. Le périphérique d&apos;enregistrement peut être un autre périphérique : si son horloge est légèrement plus rapide ou plus lente, un échantillon est supprimé ou répété de temps en temps. Son audio parvient à l&apos;application sans passer par l&apos;EQ.</translation>
+    </message>
+    <message>
+        <location line="-10"/>
+        <source>Inputs:</source>
+        <translation>Entrées :</translation>
+    </message>
+    <message>
+        <location line="+41"/>
         <source>Adds one input per output that carries what the output played, one buffer later, so a measurement program such as REW can use it as a timing reference. The choice beside it sets which signal comes back. While the entry converts the sample rate, the after-the-EQ inputs are silent.</source>
         <translation>Ajoute une entrée par sortie qui renvoie le son joué par cette sortie avec un retard d&apos;un tampon, afin qu&apos;un programme de mesure comme REW puisse l&apos;utiliser comme référence temporelle. Le choix à côté détermine le signal renvoyé. Pendant que l&apos;entrée du pilote convertit la fréquence d&apos;échantillonnage, les entrées après l&apos;EQ restent silencieuses.</translation>
     </message>
@@ -341,7 +362,7 @@ ATTENTION: Certains pilotes de carte son peuvent produire des sons indésirables
         <translation>Après l&apos;EQ</translation>
     </message>
     <message>
-        <location line="-199"/>
+        <location line="-256"/>
         <location line="+10"/>
         <source>Sets how long to wait for processing once the buffer is removed. The longer the wait, the less sound without the EQ, but the more latency.</source>
         <translation>Définit combien de temps attendre le traitement une fois le tampon supprimé. Plus l&apos;attente est longue, moins il y a de son sans EQ, mais plus la latence augmente.</translation>
@@ -399,7 +420,7 @@ ATTENTION: Certains pilotes de carte son peuvent produire des sons indésirables
         <translation type="vanished">Statut</translation>
     </message>
     <message>
-        <location line="+183"/>
+        <location line="+240"/>
         <source>Please select the devices for which Equalizer APO is to be installed:</source>
         <translation>Veuillez sélectionner les appareils pour lesquels Equalizer APO doit être installé:</translation>
     </message>

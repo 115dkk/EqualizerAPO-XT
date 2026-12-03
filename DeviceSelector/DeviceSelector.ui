@@ -397,6 +397,63 @@ CAUTION: Some sound card drivers can produce unwanted sounds when this is enable
           </layout>
          </item>
          <item>
+          <widget class="QWidget" name="asioInputsBox">
+           <layout class="QHBoxLayout" name="asioInputsRow">
+             <property name="leftMargin">
+              <number>0</number>
+             </property>
+             <property name="topMargin">
+              <number>0</number>
+             </property>
+             <property name="rightMargin">
+              <number>0</number>
+             </property>
+             <property name="bottomMargin">
+              <number>0</number>
+             </property>
+            <item>
+             <widget class="QLabel" name="asioInputsLabel">
+              <property name="toolTip">
+               <string>Offers a recording device's channels as this entry's inputs, so a measurement program such as REW plays through the EQ and records a microphone through one ASIO driver. The recording device may be another device: when its clock runs slightly fast or slow, a single sample is dropped or repeated now and then. Its audio reaches the application without the EQ.</string>
+              </property>
+              <property name="text">
+               <string>Inputs:</string>
+              </property>
+              <property name="buddy">
+               <cstring>asioInputsComboBox</cstring>
+              </property>
+             </widget>
+            </item>
+            <item>
+             <widget class="QComboBox" name="asioInputsComboBox">
+              <property name="toolTip">
+               <string>Offers a recording device's channels as this entry's inputs, so a measurement program such as REW plays through the EQ and records a microphone through one ASIO driver. The recording device may be another device: when its clock runs slightly fast or slow, a single sample is dropped or repeated now and then. Its audio reaches the application without the EQ.</string>
+              </property>
+              <property name="sizeAdjustPolicy">
+               <enum>QComboBox::AdjustToContents</enum>
+              </property>
+             </widget>
+            </item>
+            <item>
+             <spacer name="asioInputsSpacer">
+              <property name="orientation">
+               <enum>Qt::Horizontal</enum>
+              </property>
+              <property name="sizeType">
+               <enum>QSizePolicy::Expanding</enum>
+              </property>
+              <property name="sizeHint" stdset="0">
+               <size>
+                <width>40</width>
+                <height>20</height>
+               </size>
+              </property>
+             </spacer>
+            </item>
+           </layout>
+          </widget>
+         </item>
+         <item>
           <layout class="QHBoxLayout" name="asioLoopbackRow">
            <item>
             <widget class="QCheckBox" name="asioLoopbackCheckBox">

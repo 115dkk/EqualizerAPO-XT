@@ -27,6 +27,24 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
   yet run with REW.
   ([#591](https://github.com/115dkk/EqualizerAPO-XT/pull/591))
 
+## v2.93.0 — 2026-12-03
+
+- **ASIO: a playback endpoint's entry can take its inputs from another
+  device's microphone.** REW opens one ASIO driver for both directions, so a
+  DAC without an ASIO driver and a USB measurement microphone could not be
+  used together through the EQ. Under **Use in ASIO apps**, a playback
+  endpoint now has an **Inputs** choice. The microphone's channels then
+  appear as the entry's inputs, unprocessed and named after it
+  (`UMIK-2 In 1`). Two devices run on two clocks: the playback device stays
+  the clock, nothing is resampled, and a single sample of the microphone's
+  audio is dropped or repeated whenever it drifts past a small margin.
+  Before this the input ran dry or overflowed every so often and ruined a
+  sweep. The inputs are silent for the first few tens of milliseconds of each
+  start. When the microphone refuses the DAC's rate, the entry opens at a
+  rate both accept. Checked in a simulation of clocks up to 200 ppm apart and
+  on test endpoints; not checked with REW, a UMIK, or two real devices.
+  ([#593](https://github.com/115dkk/EqualizerAPO-XT/pull/593))
+
 ## v2.92.0 — 2026-12-03
 
 - **Editor: the two convolution options moved to the Settings menu.**

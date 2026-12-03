@@ -57,12 +57,12 @@ It is optional because while it converts it uses CPU and a little latency, and t
     </message>
     <message>
         <location line="-5"/>
-        <location line="+458"/>
+        <location line="+510"/>
         <source>Info</source>
         <translation>信息</translation>
     </message>
     <message>
-        <location line="-458"/>
+        <location line="-510"/>
         <source>A registry value that is required for the operation of Equalizer APO was not set correctly. This might have been caused by a driver installation or uninstallation. The value has been corrected. A reboot may be required so that the changes can take effect.</source>
         <translation>未正确设置 Equalizer APO 操作所需的注册表值。这可能是由驱动程序安装或卸载引起的。该值已更正。可能需要重新启动才能使更改生效。</translation>
     </message>
@@ -89,7 +89,7 @@ It is optional because while it converts it uses CPU and a little latency, and t
         <translation type="vanished">详情请查看 %1。</translation>
     </message>
     <message>
-        <location line="+768"/>
+        <location line="+836"/>
         <source>APO will be uninstalled</source>
         <translation>APO 将被卸载</translation>
     </message>
@@ -139,12 +139,22 @@ It is optional because while it converts it uses CPU and a little latency, and t
         <translation>未连接</translation>
     </message>
     <message>
-        <location line="-428"/>
+        <location line="-444"/>
         <source>Upgrades available</source>
         <translation>更新可用</translation>
     </message>
     <message>
-        <location line="+0"/>
+        <location line="-227"/>
+        <source>None (playback only)</source>
+        <translation>无（仅播放）</translation>
+    </message>
+    <message>
+        <location line="+21"/>
+        <source>A recording device that is not connected</source>
+        <translation>未连接的录音设备</translation>
+    </message>
+    <message>
+        <location line="+206"/>
         <source>The APO installation of some devices should be upgraded. Do you really want to cancel?</source>
         <translation>部分设备的 APO 安装需要升级。确实要取消吗？</translation>
     </message>
@@ -159,13 +169,13 @@ It is optional because while it converts it uses CPU and a little latency, and t
         <translation>要应用更改，应重新启动 Windows。立即重新启动？</translation>
     </message>
     <message>
-        <location line="+369"/>
+        <location line="+385"/>
         <source>APO will be installed</source>
         <translation>将安装 APO</translation>
     </message>
     <message>
-        <location line="-764"/>
-        <location line="+575"/>
+        <location line="-832"/>
+        <location line="+634"/>
         <source>Cancel</source>
         <translation>取消</translation>
     </message>
@@ -175,7 +185,7 @@ It is optional because while it converts it uses CPU and a little latency, and t
         <translation>关闭</translation>
     </message>
     <message>
-        <location line="-191"/>
+        <location line="-198"/>
         <source>This dialog can be reopened anytime by launching Device Selector from the start menu.</source>
         <translation>可以通过从开始菜单启动设备选择器随时重新打开此对话框。</translation>
     </message>
@@ -205,7 +215,7 @@ It is optional because while it converts it uses CPU and a little latency, and t
         <translation type="vanished">状态</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="-386"/>
+        <location filename="../DeviceSelector.cpp" line="-438"/>
         <source>Troubleshooting options (only use in case of problems)</source>
         <translation>故障排除选项（仅在出现问题时使用）</translation>
     </message>
@@ -296,7 +306,18 @@ CAUTION: Some sound card drivers can produce unwanted sounds when this is enable
         <translation>向应用程序报告所有通道均使用 64 位浮点格式，让以此格式混音的应用程序无需预先转换即可发送音频。设备仍使用自身的格式，格式转换在应用 EQ 后进行。如果应用程序无法打开设备或声音异常，请关闭此选项。</translation>
     </message>
     <message>
-        <location line="+60"/>
+        <location line="+73"/>
+        <location line="+13"/>
+        <source>Offers a recording device&apos;s channels as this entry&apos;s inputs, so a measurement program such as REW plays through the EQ and records a microphone through one ASIO driver. The recording device may be another device: when its clock runs slightly fast or slow, a single sample is dropped or repeated now and then. Its audio reaches the application without the EQ.</source>
+        <translation>将录音设备的通道作为此条目的输入，让 REW 等测量程序通过同一个 ASIO 驱动程序播放经 EQ 处理的声音并录制麦克风。录音设备可以是另一台设备：如果其时钟稍快或稍慢，会不时丢弃或重复一个采样。录制的音频不经 EQ 处理，直接传给应用程序。</translation>
+    </message>
+    <message>
+        <location line="-10"/>
+        <source>Inputs:</source>
+        <translation>输入：</translation>
+    </message>
+    <message>
+        <location line="+41"/>
         <source>Adds one input per output that carries what the output played, one buffer later, so a measurement program such as REW can use it as a timing reference. The choice beside it sets which signal comes back. While the entry converts the sample rate, the after-the-EQ inputs are silent.</source>
         <translation>为每个输出添加一个输入，将该输出播放的声音延迟一个缓冲区返回，让 REW 等测量程序可将其用作时间参考。旁边的选项决定返回哪个信号。此条目转换采样率时，EQ 处理后的输入保持静音。</translation>
     </message>
@@ -311,7 +332,7 @@ CAUTION: Some sound card drivers can produce unwanted sounds when this is enable
         <translation>EQ 处理前：应用程序自身输出的声音，每个采样值均保持不变。EQ 处理后：传给设备的声音，包含配置中定义的处理。此条目转换采样率时，EQ 处理后的输入保持静音。</translation>
     </message>
     <message>
-        <location line="-190"/>
+        <location line="-247"/>
         <location line="+10"/>
         <source>Sets how long to wait for processing once the buffer is removed. The longer the wait, the less sound without the EQ, but the more latency.</source>
         <translation>设置移除缓冲区后等待处理的时长。等待越久，未应用 EQ 的声音越少，但延迟也随之增加。</translation>
@@ -384,7 +405,7 @@ CAUTION: Some sound card drivers can produce unwanted sounds when this is enable
         <translation type="vanished">无</translation>
     </message>
     <message>
-        <location line="+57"/>
+        <location line="+114"/>
         <source>Before the EQ</source>
         <translation>EQ 处理前</translation>
     </message>
@@ -404,7 +425,7 @@ CAUTION: Some sound card drivers can produce unwanted sounds when this is enable
         <translation>请选择要安装 Equalizer APO 的设备：</translation>
     </message>
     <message>
-        <location line="-459"/>
+        <location line="-516"/>
         <source>Please select exactly one activated device by clicking on its name</source>
         <translation>请点击名称选择一个已激活的设备</translation>
     </message>

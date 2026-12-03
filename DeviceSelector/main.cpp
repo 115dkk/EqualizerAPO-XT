@@ -200,6 +200,7 @@ void say(const wchar_t* format, ...)
 
 // --install-endpoint {guid} [--install-mode lfx-gfx|sfx-mfx|sfx-efx]
 //                           [--no-original-apo] [--asio-entry] [--asio-float64] [--asio-allow-resampling]
+//                           [--asio-inputs {recording-endpoint-guid}|none]
 //                           [--asio-loopback off|before|after]
 //                           [--receive] [--no-test]
 // --uninstall-endpoint {guid}
@@ -220,7 +221,7 @@ int runEndpointCommand(QApplication& app, bool install)
 	const int flagIndex = args.indexOf(flag);
 	if (flagIndex < 0 || flagIndex + 1 >= args.size())
 	{
-		say(L"usage: DeviceSelector %s {endpoint-guid} [--install-mode lfx-gfx|sfx-mfx|sfx-efx] [--no-original-apo] [--asio-entry] [--asio-float64] [--asio-allow-resampling] [--asio-loopback off|before|after] [--receive] [--no-test]\n", reinterpret_cast<const wchar_t*>(flag.utf16()));
+		say(L"usage: DeviceSelector %s {endpoint-guid} [--install-mode lfx-gfx|sfx-mfx|sfx-efx] [--no-original-apo] [--asio-entry] [--asio-float64] [--asio-allow-resampling] [--asio-inputs {guid}|none] [--asio-loopback off|before|after] [--receive] [--no-test]\n", reinterpret_cast<const wchar_t*>(flag.utf16()));
 		return 2;
 	}
 	const std::wstring guid = args[flagIndex + 1].toStdWString();
@@ -280,6 +281,30 @@ int runEndpointCommand(QApplication& app, bool install)
 		state.asioEntryOptions.float64Samples = true;
 	if (args.contains(QStringLiteral("--asio-allow-resampling")))
 		state.asioEntryOptions.allowResampling = true;
+	// --asio-inputs {guid} offers that recording endpoint's channels as the
+	// inputs of a playback endpoint's entry (#575), for a microphone on
+	// another device than the DAC; --asio-inputs none takes them away.
+	// Without the flag the entry keeps what it has.
+	const int inputsIndex = args.indexOf(QStringLiteral("--asio-inputs"));
+	if (install && inputsIndex >= 0)
+	{
+		const QString value = inputsIndex + 1 < args.size() ? args[inputsIndex + 1] : QString();
+		static const QRegularExpression bracedGuid(QStringLiteral("^\\{[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}\\}$"));
+		if (info->isInput())
+		{
+			say(L"--asio-inputs applies to playback endpoints\n");
+			return 2;
+		}
+		if (value.toLower() == QLatin1String("none"))
+			state.asioInputsFrom.clear();
+		else if (bracedGuid.match(value).hasMatch())
+			state.asioInputsFrom = value.toStdWString();
+		else
+		{
+			say(L"--asio-inputs takes a recording endpoint's {guid} or none, not %s\n", reinterpret_cast<const wchar_t*>(value.utf16()));
+			return 2;
+		}
+	}
 	const int loopbackIndex = args.indexOf(QStringLiteral("--asio-loopback"));
 	if (loopbackIndex >= 0)
 	{
