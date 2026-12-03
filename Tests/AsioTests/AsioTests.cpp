@@ -93,6 +93,7 @@ namespace
 		std::vector<Outcome> script;           // consumed per process() call, any direction
 		OpenReport::Status openStatus = OpenReport::Status::Ok;
 		uint32_t extraLatency = 0;
+		uint32_t engineLatency[eapo::asio::directionCount] = {0, 0};   // what engineLatencyFrames() answers
 		bool throwOnOpen = false;
 		bool throwUnknownOnOpen = false;
 		FakeAsioDriver* enterCallbackFrom = nullptr;
@@ -159,6 +160,11 @@ namespace
 		void close() noexcept override
 		{
 			closes++;
+		}
+
+		uint32_t engineLatencyFrames(Direction direction) const noexcept override
+		{
+			return engineLatency[eapo::asio::slotOf(direction)];
 		}
 
 	private:
@@ -2148,6 +2154,85 @@ namespace
 		harness.expectEqual(in, 10L + 64L, "the disabled input direction adds nothing beyond the target's buffer");
 		harness.expectEqual(out, 20L + 64L + 64L, "the processed output direction adds the processor's share");
 		w->disposeBuffers();
+	}
+
+	// Audit #566 question 8: an application compensates recording by the
+	// latencies the driver reports, so the fixed delay of the configuration
+	// is part of them for each direction the engine processes, and only for
+	// those.
+	TEST_CASE(AsioTests, testLatenciesAddTheConfigurationDelayOfProcessedDirectionsOnly)
+	{
+		FakeAsioConfig config;
+		config.inputLatency = 10;
+		config.outputLatency = 20;
+		StreamOptions options;
+		options.processInput = false;
+		Rig rig(config, options, asiotest::HostStub::Options());
+		rig.processor->extraLatency = 64;
+		rig.processor->engineLatency[static_cast<unsigned>(Direction::Output)] = 37;
+		rig.processor->engineLatency[static_cast<unsigned>(Direction::Input)] = 11;
+		AsioWrapper* w = rig.wrapper;
+		rig.host->openChannels(1, 1);
+		w->init(nullptr);
+		harness.require(rig.host->createBuffers(w, 64) == ASE_OK, "createBuffers");
+		long in = 0, out = 0;
+		w->getLatencies(&in, &out);
+		harness.expectEqual(out, 20L + 64L + 64L + 37L, "the processed output direction adds the configuration's 37 frames");
+		harness.expectEqual(in, 10L + 64L, "the unprocessed input direction does not add its engine's figure");
+		w->disposeBuffers();
+	}
+
+	// Audit #566 question 8: when the configuration's delay changes while the
+	// stream runs, a host that supports kAsioLatenciesChanged is sent it once
+	// per change; a host that does not is sent nothing and reads the new value
+	// at its next getLatencies. Each of the three buffer-switch paths (direct,
+	// direct with outputReady, converting) is checked.
+	TEST_CASE(AsioTests, testConfigurationDelayChangesAreAnnouncedOncePerChange)
+	{
+		enum class Path {Direct, OutputReady, Converting};
+		for (const bool supports : {true, false})
+		for (const Path path : {Path::Direct, Path::OutputReady, Path::Converting})
+		{
+			const std::string label = std::string(supports ? "supporting host" : "host without the message")
+				+ (path == Path::Direct ? ", direct" : path == Path::OutputReady ? ", outputReady" : ", converting");
+			FakeAsioConfig config;
+			config.outputLatency = 20;
+			StreamOptions options;
+			options.allowResampling = path == Path::Converting;
+			asiotest::HostStub::Options hostOptions;
+			hostOptions.supportsLatenciesChanged = supports;
+			hostOptions.callOutputReady = path == Path::OutputReady;
+			Rig rig(config, options, hostOptions);
+			AsioWrapper* w = rig.wrapper;
+			rig.host->openChannels(1, 1);
+			harness.require(w->init(nullptr) == ASIOTrue, label + ": init");
+			if (path == Path::Converting)
+				harness.require(w->setSampleRate(44100.0) == ASE_OK, label + ": the application picks a converted rate");
+			harness.require(rig.host->createBuffers(w, 64) == ASE_OK, label + ": createBuffers");
+			harness.require(w->start() == ASE_OK, label + ": start");
+			rig.control()->pump(2);
+			harness.expectEqual(rig.host->latencyChanges(), 0ul, label + ": an unchanged delay announces nothing");
+
+			rig.processor->engineLatency[static_cast<unsigned>(Direction::Output)] = 48;
+			rig.control()->pump(3);
+			harness.expectEqual(rig.host->latencyChanges(), supports ? 1ul : 0ul,
+				label + ": one change of the output delay is one message, however many periods follow");
+
+			rig.processor->engineLatency[static_cast<unsigned>(Direction::Output)] = 96;
+			rig.processor->engineLatency[static_cast<unsigned>(Direction::Input)] = 96;
+			rig.control()->pump(1);
+			harness.expectEqual(rig.host->latencyChanges(), supports ? 2ul : 0ul,
+				label + ": both directions changing in one period is one message");
+			if (path != Path::Converting)
+			{
+				long in = 0, out = 0;
+				w->getLatencies(&in, &out);
+				harness.expectEqual(out, 20L + 64L + 96L, label + ": getLatencies reports the new output delay");
+				harness.expectEqual(in, 0L + 64L + 96L, label + ": and the new input delay");
+			}
+			w->stop();
+			w->disposeBuffers();
+		}
 	}
 
 	TEST_CASE(AsioTests, testHostWithoutTimeInfo)

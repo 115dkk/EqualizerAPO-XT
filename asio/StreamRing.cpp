@@ -8,6 +8,7 @@
 
 #include <cmath>
 #include <cstring>
+#include <limits>
 
 namespace eapo::ipc
 {
@@ -218,6 +219,12 @@ namespace eapo::ipc
 		return sync_.peer != nullptr && WaitForSingleObject(sync_.peer, 0) != WAIT_TIMEOUT;
 	}
 
+	uint32_t RingProducer::engineLatency(Direction direction) const noexcept
+	{
+		const LONG frames = ReadAcquire(&header_->engineLatency[laneOf(direction)]);
+		return frames > 0 ? static_cast<uint32_t>(frames) : 0;
+	}
+
 	RingWait RingProducer::poll(Direction direction, uint32_t seq, uint32_t budgetUs) noexcept
 	{
 		const uint64_t deadline = tickNow() + static_cast<uint64_t>(budgetUs * ticksPerMicro_);
@@ -398,6 +405,12 @@ namespace eapo::ipc
 	long RingConsumer::producerCpu() const noexcept
 	{
 		return static_cast<long>(ReadAcquire(&header_->producerCpu));
+	}
+
+	void RingConsumer::publishEngineLatency(Direction direction, uint32_t frames) noexcept
+	{
+		const uint32_t most = static_cast<uint32_t>((std::numeric_limits<LONG>::max)());
+		WriteRelease(&header_->engineLatency[laneOf(direction)], static_cast<LONG>(frames > most ? most : frames));
 	}
 
 	void RingConsumer::release(const Acquired& acquired) noexcept

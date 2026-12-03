@@ -242,6 +242,14 @@ namespace eapo::asio
 				return report;
 			}
 
+			// The delay each lane's first block runs with, written before Ready:
+			// the wrapper reads the latencies right after open, before any
+			// block, and a figure that appeared only with the first block would
+			// make every stream with a delay announce a change right after it
+			// started (audit #566 question 8). No block is processed yet.
+			for (unsigned slot = 0; slot < directionCount; slot++)
+				if (lanes[slot].engine != nullptr)
+					consumer.publishEngineLatency(static_cast<Direction>(slot), lanes[slot].engine->getStartingLatency());
 			consumer.setState(RingState::Ready);
 			if (options.registry != nullptr)
 				publishFacts(*options.registry, format);
@@ -279,6 +287,10 @@ namespace eapo::asio
 					for (size_t c = 0; c < lane.planes.size(); c++)
 						lane.planes[c] = acquired.slot + c * format.frames;
 					lane.engine->process(lane.planes.data(), lane.planes.data(), format.frames);
+					// Before release, so the producer that sees this block done
+					// reads the delay of the configuration that processed it
+					// (audit #566 question 8).
+					consumer.publishEngineLatency(acquired.direction, lane.engine->getRealLatency());
 				}
 				if (slow != nullptr)
 					slow->note(options.traceSlowUs, acquired, woke, started, Clock::ticks());

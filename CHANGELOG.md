@@ -14,6 +14,27 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+- **ASIO: a take recorded through an EqualizerAPO-XT ASIO entry lines up with
+  playback when the configuration delays the sound.** The wrapper told the DAW
+  its own buffer but not the fixed delay of filters such as a `Delay:` line, a
+  linear-phase FIR or a plug-in that reports latency, so a take recorded
+  against playback landed that many samples late. That delay is now part of
+  the latency the DAW reads when it opens the stream, and a DAW that takes the
+  `kAsioLatenciesChanged` message is told when a configuration change moves
+  it. Checked with the test suites and the ASIO probe against the fake driver;
+  not checked with a real DAW or audio interface.
+  ([#584](https://github.com/115dkk/EqualizerAPO-XT/pull/584))
+- **Convolution: an impulse response WAV written as a stream loads.** A
+  program that writes a WAV before it knows its length leaves the data size at
+  0xFFFFFFFF. Such a file was refused as above the sample limit, even when it
+  was a few kilobytes. It is now read to the end of the file. A file that
+  declares more audio than it holds for another reason, such as a copy cut off
+  before its end, is still refused. ([#584](https://github.com/115dkk/EqualizerAPO-XT/pull/584))
+- **The Device Selector takes Windows' shadow-stack protection.** On a CPU with
+  Intel CET or AMD shadow stacks, a corrupted return address now ends the
+  Device Selector, which runs as administrator, instead of running what it
+  points to. Not checked on such a CPU. ([#584](https://github.com/115dkk/EqualizerAPO-XT/pull/584))
+
 ## v2.91.0 — 2026-12-02
 
 - **The Editor, the Device Selector and the installers have their own icons.**

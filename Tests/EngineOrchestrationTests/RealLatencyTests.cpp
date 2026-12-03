@@ -222,3 +222,30 @@ TEST_CASE(EngineOrchestrationTests, testEngineRealLatencyFollowsCurrentConfigura
 	promoteConfiguration(engine, 2, 8);
 	expectLatency(harness, engine, {0, 20}, "replacement current configuration");
 }
+
+// The figure a host reports before its first block (the ASIO engine host before
+// it signals Ready, audit #566 question 8): right after initialize() the
+// published configuration, which the first block takes over at once; during a
+// live reload the current one, which the next block still runs while it fades.
+TEST_CASE(EngineOrchestrationTests, testEngineStartingLatencyIsTheDelayTheNextBlockRuns)
+{
+	const std::wstring firstPath = writeConfig(harness, L"starting-latency-a.txt",
+		"Channel: L\nDelay: 10 samples\n");
+	const std::wstring secondPath = writeConfig(harness, L"starting-latency-b.txt",
+		"Channel: R\nDelay: 20 samples\n");
+
+	FilterEngine engine;
+	initializeEngine(engine, 100, 2, 8, firstPath);
+	harness.expectEqual(engine.getStartingLatency(), 10u,
+		"after initialize the starting latency is the configuration the first block takes over");
+	harness.expectEqual(engine.getRealLatency(), 0u,
+		"the real latency still waits for that configuration to become current");
+	promoteConfiguration(engine, 2, 8);
+	harness.expectEqual(engine.getStartingLatency(), 10u, "once current, the starting latency is the real one");
+
+	harness.require(engine.loadConfig(secondPath), "the second latency configuration loads");
+	harness.expectEqual(engine.getStartingLatency(), 10u,
+		"during a live reload the next block still runs the current configuration");
+	promoteConfiguration(engine, 2, 8);
+	harness.expectEqual(engine.getStartingLatency(), 20u, "after the swap the starting latency is the new one");
+}

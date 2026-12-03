@@ -42,6 +42,7 @@ namespace eapo::asio
 		Outcome process(Direction direction) noexcept override;
 		void close() noexcept override;
 		const HandoffProfile* profile() const noexcept override {return &profile_;}
+		uint32_t engineLatencyFrames(Direction direction) const noexcept override;
 
 		// The deadline the last open() settled on, for the probe's report.
 		uint32_t deadlineUs() const noexcept {return deadlineUs_;}

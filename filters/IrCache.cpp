@@ -202,16 +202,25 @@ namespace
 			else if (std::memcmp(chunk, "data", 4) == 0)
 			{
 				const uint64_t available = fileBytes > payload ? fileBytes - payload : 0;
+				// A program that writes a WAV as a stream, before it knows the
+				// length, leaves the data size at 0xFFFFFFFF; its audio runs
+				// to the end of the file, and libsndfile reads it that way.
+				// The sample limit then applies to what the file holds. Any
+				// other size larger than the file is a copy cut off before its
+				// end and stays a refusal (maintainer's answer to audit #566,
+				// question 11).
+				const bool lengthUnknown = chunkBytes == 0xFFFFFFFFu;
+				const uint64_t audioBytes = lengthUnknown ? available : chunkBytes;
 				if (channels != 0 && blockAlign != 0)
 				{
-					const uint64_t frames = chunkBytes / blockAlign;
+					const uint64_t frames = audioBytes / blockAlign;
 					if (frames > (std::numeric_limits<uint64_t>::max)() / channels)
 						return sampleLimitProblem(filename, UINT64_MAX, fileBytes);
 					const uint64_t samples = frames * channels;
 					if (samples > kMaxIrSamples)
 						return sampleLimitProblem(filename, samples, fileBytes);
 				}
-				if (chunkBytes > available)
+				if (audioBytes > available)
 					return truncatedAudioProblem(filename, chunkBytes, available);
 				return L"";
 			}
