@@ -29,6 +29,7 @@ namespace audioengine
 	// nullopt means timeout, failed wait, or failed exit-code query. The caller
 	// retains ownership of the process handle. This seam never needs real UAC.
 	using WaitForExit = std::function<std::optional<unsigned long>(HANDLE process, unsigned long timeoutMs)>;
+	std::optional<unsigned long> waitForProcessExit(HANDLE process, unsigned long timeoutMs);
 	RestartRequest requestRestart(const std::wstring& exePath, const ElevatedRun& run, unsigned long timeoutMs = 60000);
 	RestartRequest requestRestart(const std::wstring& exePath, const ElevatedRun& run,
 		const WaitForExit& wait, unsigned long timeoutMs = 60000);

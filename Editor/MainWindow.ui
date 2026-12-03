@@ -101,6 +101,9 @@
     <addaction name="menuLanguage"/>
     <addaction name="actionAutomaticUpdates"/>
     <addaction name="separator"/>
+    <addaction name="actionIgnoreConvolutionSilence"/>
+    <addaction name="actionParallelConvolution"/>
+    <addaction name="separator"/>
     <addaction name="actionResetAllGlobalPreferences"/>
     <addaction name="actionResetAllFileSpecificPreferences"/>
    </widget>
@@ -662,6 +665,36 @@
    </property>
    <property name="text">
     <string>Automatic updates</string>
+   </property>
+  </action>
+  <action name="actionIgnoreConvolutionSilence">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+   <property name="checked">
+    <bool>true</bool>
+   </property>
+   <property name="text">
+    <string>Ignore silence in convolution</string>
+   </property>
+   <property name="toolTip">
+    <string>Cuts the silent end off impulse responses that Convolution and MultiConvolution load. A long silent tail costs as much processing as sound does and can cause dropouts. Applies to every device. Changing it asks for administrator approval.</string>
+   </property>
+  </action>
+  <action name="actionParallelConvolution">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+   <property name="checked">
+    <bool>true</bool>
+   </property>
+   <property name="text">
+    <string>Multi-core convolution processing</string>
+   </property>
+   <property name="toolTip">
+    <string>Spreads the work of Convolution and MultiConvolution over several CPU cores, so long impulse responses on many channels no longer load a single core. The sound and the latency stay the same.
+
+It is optional because it starts extra audio threads. Turn it off if it causes dropouts on your system. Applies to every device. Changing it asks for administrator approval.</string>
    </property>
   </action>
   <action name="actionRestartAudioService">

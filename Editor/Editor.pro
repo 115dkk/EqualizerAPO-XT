@@ -56,6 +56,7 @@ SOURCES += main.cpp\
 	../services/security/AudioEngineAccess.cpp \
 	../services/diagnostics/InstallDiagnostics.cpp \
 	../services/windows/AudioEngineRestart.cpp \
+	../services/windows/EngineOptionChange.cpp \
 	../services/windows/WindowsService.cpp \
 	../services/install/ApoRegistration.cpp \
 	../services/install/VcRuntime.cpp \
@@ -470,6 +471,7 @@ HEADERS  += \
 	../services/security/AudioEngineAccess.h \
 	../services/diagnostics/InstallDiagnostics.h \
 	../services/windows/AudioEngineRestart.h \
+	../services/windows/EngineOptionChange.h \
 	../services/windows/WindowsService.h \
 	../services/install/ApoRegistration.h \
 	../services/install/VcRuntime.h \

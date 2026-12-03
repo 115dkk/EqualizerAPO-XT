@@ -4,21 +4,19 @@
 <context>
     <name>DeviceSelector</name>
     <message>
-        <location filename="../DeviceSelector.cpp" line="+196"/>
         <source>Multi-core convolution processing</source>
-        <translation>多核卷积处理</translation>
+        <translation type="vanished">多核卷积处理</translation>
     </message>
     <message>
-        <location line="+2"/>
         <source>Spreads the work of Convolution and MultiConvolution over several CPU cores, so long impulse responses on many channels no longer load a single core. The sound and the latency stay the same.
 
 It is optional because it starts extra audio threads. Turn it off if it causes dropouts on your system. Applies to every device.</source>
-        <translation>将 Convolution 和 MultiConvolution 的计算分配到多个 CPU 核心，使多个通道的长脉冲响应不再由单个核心处理。声音和延迟保持不变。
+        <translation type="vanished">将 Convolution 和 MultiConvolution 的计算分配到多个 CPU 核心，使多个通道的长脉冲响应不再由单个核心处理。声音和延迟保持不变。
 
 此功能可选择是否启用，因为它会启动额外的音频线程。如果启用后在您的电脑上导致声音断续，请关闭此选项。此设置适用于所有设备。</translation>
     </message>
     <message>
-        <location line="+13"/>
+        <location filename="../DeviceSelector.cpp" line="+184"/>
         <source>Resample received audio</source>
         <translation>对接收的音频重采样</translation>
     </message>
@@ -32,17 +30,15 @@ It is optional because while it converts it uses CPU and a little latency, and t
 此功能可选择是否启用，因为转换时会占用 CPU，增加少量延迟，且转换结果不再与发送的原始音频逐位一致。</translation>
     </message>
     <message>
-        <location line="-24"/>
         <source>Ignore silence in convolution</source>
-        <translation>忽略卷积中的静音</translation>
+        <translation type="vanished">忽略卷积中的静音</translation>
     </message>
     <message>
-        <location line="+2"/>
         <source>Cuts the silent end off impulse responses that Convolution and MultiConvolution load. A long silent tail costs as much processing as sound does and can cause dropouts. Applies to every device.</source>
-        <translation>去除 Convolution 和 MultiConvolution 加载的脉冲响应末尾的静音部分。处理静音与处理有声部分所需的计算量相同，因此末尾的静音过长可能导致声音断续。此设置适用于所有设备。</translation>
+        <translation type="vanished">去除 Convolution 和 MultiConvolution 加载的脉冲响应末尾的静音部分。处理静音与处理有声部分所需的计算量相同，因此末尾的静音过长可能导致声音断续。此设置适用于所有设备。</translation>
     </message>
     <message>
-        <location line="-119"/>
+        <location line="-117"/>
         <location line="+44"/>
         <source>Playback devices</source>
         <translation>播放设备</translation>
@@ -56,19 +52,17 @@ It is optional because while it converts it uses CPU and a little latency, and t
     <message>
         <location line="-35"/>
         <location line="+17"/>
-        <location line="+353"/>
-        <location line="+13"/>
         <source>Error while accessing the registry</source>
         <translation>访问注册表时出错</translation>
     </message>
     <message>
-        <location line="-371"/>
-        <location line="+491"/>
+        <location line="-5"/>
+        <location line="+437"/>
         <source>Info</source>
         <translation>信息</translation>
     </message>
     <message>
-        <location line="-491"/>
+        <location line="-437"/>
         <source>A registry value that is required for the operation of Equalizer APO was not set correctly. This might have been caused by a driver installation or uninstallation. The value has been corrected. A reboot may be required so that the changes can take effect.</source>
         <translation>未正确设置 Equalizer APO 操作所需的注册表值。这可能是由驱动程序安装或卸载引起的。该值已更正。可能需要重新启动才能使更改生效。</translation>
     </message>
@@ -95,7 +89,7 @@ It is optional because while it converts it uses CPU and a little latency, and t
         <translation type="vanished">详情请查看 %1。</translation>
     </message>
     <message>
-        <location line="+794"/>
+        <location line="+739"/>
         <source>APO will be uninstalled</source>
         <translation>APO 将被卸载</translation>
     </message>
@@ -145,7 +139,7 @@ It is optional because while it converts it uses CPU and a little latency, and t
         <translation>未连接</translation>
     </message>
     <message>
-        <location line="-421"/>
+        <location line="-420"/>
         <source>Upgrades available</source>
         <translation>更新可用</translation>
     </message>
@@ -165,13 +159,13 @@ It is optional because while it converts it uses CPU and a little latency, and t
         <translation>要应用更改，应重新启动 Windows。立即重新启动？</translation>
     </message>
     <message>
-        <location line="+362"/>
+        <location line="+361"/>
         <source>APO will be installed</source>
         <translation>将安装 APO</translation>
     </message>
     <message>
-        <location line="-790"/>
-        <location line="+606"/>
+        <location line="-735"/>
+        <location line="+552"/>
         <source>Cancel</source>
         <translation>取消</translation>
     </message>
@@ -211,7 +205,7 @@ It is optional because while it converts it uses CPU and a little latency, and t
         <translation type="vanished">状态</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="-419"/>
+        <location filename="../DeviceSelector.cpp" line="-365"/>
         <source>Troubleshooting options (only use in case of problems)</source>
         <translation>故障排除选项（仅在出现问题时使用）</translation>
     </message>
@@ -435,7 +429,7 @@ CAUTION: Some sound card drivers can produce unwanted sounds when this is enable
 <context>
     <name>DeviceTestThread</name>
     <message>
-        <location filename="../DeviceTestThread.cpp" line="+82"/>
+        <location filename="../DeviceTestThread.cpp" line="+143"/>
         <source>Could not initialize COM for device testing.</source>
         <translation>无法为设备测试初始化 COM。</translation>
     </message>
@@ -447,39 +441,37 @@ CAUTION: Some sound card drivers can produce unwanted sounds when this is enable
     </message>
     <message>
         <location line="+27"/>
-        <location line="+189"/>
         <source>Restarting audio service...</source>
         <translation>正在重新启动音频服务...</translation>
     </message>
     <message>
-        <location line="-184"/>
-        <location line="+189"/>
+        <location line="+50"/>
         <source>Restart failed.</source>
         <translation>重启失败。</translation>
     </message>
     <message>
-        <location line="-174"/>
+        <location line="-47"/>
         <source>Checking APO installation...</source>
         <translation>检查 APO 安装...</translation>
     </message>
     <message>
-        <location line="+10"/>
+        <location line="+45"/>
         <source>Could not prepare the device test.</source>
         <translation>无法准备设备测试。</translation>
     </message>
     <message>
-        <location line="-38"/>
-        <location line="+50"/>
+        <location line="-6"/>
+        <location line="+4"/>
         <source>Could not remove the device test registration: %1</source>
         <translation>无法移除设备测试注册信息：%1</translation>
     </message>
     <message>
-        <location line="+56"/>
+        <location line="-33"/>
         <source>Received unknown device GUID %1.</source>
         <translation>收到未知的设备 GUID %1。</translation>
     </message>
     <message numerus="yes">
-        <location line="+23"/>
+        <location line="+3"/>
         <location filename="../DeviceTestView.cpp" line="+517"/>
         <source>Check failed for %n device(s).</source>
         <translation>
@@ -487,17 +479,17 @@ CAUTION: Some sound card drivers can produce unwanted sounds when this is enable
         </translation>
     </message>
     <message>
-        <location line="+33"/>
+        <location line="+6"/>
         <source>Setting install mode for %1 %2 to %3.</source>
         <translation>将 %1 %2 的安装模式设置为 %3。</translation>
     </message>
     <message>
-        <location line="+31"/>
+        <location line="+8"/>
         <source>Trying other configurations...</source>
         <translation>尝试其他配置...</translation>
     </message>
     <message>
-        <location line="+30"/>
+        <location line="+33"/>
         <source>Checks done. No problems were detected.</source>
         <translation>检查完成。未发现任何问题。</translation>
     </message>
