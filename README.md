@@ -116,9 +116,11 @@ Current work areas:
    hardware beyond the cable and a real game. In progress for measurements
    with REW ([#575](https://github.com/115dkk/EqualizerAPO-XT/issues/575)):
    the channels carry their device's name
-   ([#590](https://github.com/115dkk/EqualizerAPO-XT/pull/590)); next, one
+   ([#590](https://github.com/115dkk/EqualizerAPO-XT/pull/590)), and an
+   entry can offer loopback inputs that carry its outputs back
+   ([#591](https://github.com/115dkk/EqualizerAPO-XT/pull/591)); next, one
    entry that pairs a playback endpoint with a recording endpoint of another
-   device, kept on the playback clock, and loopback inputs.
+   device, kept on the playback clock.
 10. Virtual channels and sending audio to another endpoint. `NewChannel:`
     declares silent virtual channels and adds them to the selection, so an
     upmixer plug-in can write to channels the device does not have
