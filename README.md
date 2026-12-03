@@ -26,9 +26,11 @@ Current work areas:
    half-applies or goes empty, one module owns the order a VST panel is opened
    in, and the Editor's offscreen checks share one harness that includes a
    check that must fail. The maintainer's answers to the questions it left
-   open went in through [#584](https://github.com/115dkk/EqualizerAPO-XT/pull/584): an ASIO entry reports the
-   configuration's delay to the DAW, and a WAV impulse response with an
-   unknown data size loads. The 2026-10-15
+   open went in through [#584](https://github.com/115dkk/EqualizerAPO-XT/pull/584) and
+   [#585](https://github.com/115dkk/EqualizerAPO-XT/pull/585): an ASIO entry reports the configuration's delay to the
+   DAW, a WAV impulse response with an unknown data size loads, and a Send
+   card's channel board scrolls sideways when it is wider than the card. The
+   2026-10-15
    audit ([#422](https://github.com/115dkk/EqualizerAPO-XT/issues/422)) was
    handled in one pull request
    ([#423](https://github.com/115dkk/EqualizerAPO-XT/pull/423)): compiler

@@ -14,6 +14,17 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+- **Editor: a Send card's channel board scrolls sideways when it is wider
+  than the card.** On a device with many channels, or with a line whose
+  sources carry gains, the board was cut off at the card's right edge and its
+  last columns or sources could not be reached; a 7.1.4 device in the Rack
+  skin lost its TRR column. The board now scrolls sideways under the card's
+  fields, as the MultiConvolution card's board does. A board that fits looks
+  as before. A folded Send card no longer keeps the hidden board's width, so
+  it no longer sticks out past the list. Checked in the offscreen gallery for
+  all five skins at 760 px; not checked on a desktop at other display scales.
+  ([#585](https://github.com/115dkk/EqualizerAPO-XT/pull/585))
+
 ## v2.91.1 — 2026-12-03
 
 - **ASIO: a take recorded through an EqualizerAPO-XT ASIO entry lines up with
