@@ -592,6 +592,19 @@ TEST_CASE(EditorLogicTests, testOpenDocumentDecisionFindsTheSameFileWithDifferen
 		"the same file with different case is already open");
 }
 
+TEST_CASE(EditorLogicTests, testPhoneStackRestoresOverHome)
+{
+	const QString home = QStringLiteral("C:\\EqualizerAPO\\config\\config.txt");
+	const QString bass = QStringLiteral("C:\\EqualizerAPO\\config\\bass.txt");
+	const QString room = QStringLiteral("C:\\EqualizerAPO\\config\\room.txt");
+	expectTrue(DocumentPaths::stackOverHome({ bass, home, room, bass }, home, true) == QStringList({ home, bass, room }),
+		"home goes to the bottom and each file is kept once, in its saved order");
+	expectTrue(DocumentPaths::stackOverHome({}, home, true) == QStringList({ home }),
+		"an empty list restores home alone");
+	expectTrue(DocumentPaths::stackOverHome({ home, bass }, home, false) == QStringList({ bass }),
+		"a home file that is gone is not restored");
+}
+
 TEST_CASE(EditorLogicTests, testRecentFilesRule)
 {
 	QStringList recent;

@@ -151,3 +151,16 @@ OpenDocument::OpenDocument(QWidget* page, FilterTable* table, DocumentState stat
 {
 	saveTimer.setSingleShot(true);
 }
+
+QStringList DocumentPaths::stackOverHome(const QStringList& openPaths, const QString& homePath, bool homeExists)
+{
+	QStringList stack;
+	if (homeExists)
+		stack.append(homePath);
+	for (const QString& path : openPaths)
+	{
+		if (!sameFile(path, homePath) && findOpenDocument(stack, path) < 0)
+			stack.append(path);
+	}
+	return stack;
+}

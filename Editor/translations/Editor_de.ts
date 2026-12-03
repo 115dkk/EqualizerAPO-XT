@@ -3111,11 +3111,6 @@ Möchten Sie die Device Selector-Anwendung starten, um das Problem zu beheben?</
         <translation>Vom Gerät (?)</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="158"/>
-        <source>Close %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="219"/>
         <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="254"/>
         <source>Skin</source>
@@ -3392,8 +3387,13 @@ Möchten Sie die Device Selector-Anwendung starten, um das Problem zu beheben?</
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../phone/PhoneAppBar.cpp" line="300"/>
-        <source>Open documents: %1</source>
+        <location filename="../phone/PhoneAppBar.cpp" line="326"/>
+        <source>%1, unsaved changes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../phone/PhoneAppBar.cpp" line="334"/>
+        <source>Back from %1</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

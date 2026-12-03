@@ -29,14 +29,18 @@ protected:
 	void paintEvent(QPaintEvent* event) override;
 };
 
-// The document name in the app bar. It elides in the middle; it is a button
-// only while there is a list of documents to open.
+// Where the user is, at the leading end of the app bar. At home (the
+// configuration folder's config.txt, the file the engine reads) it is the
+// app's name and does nothing. In any other file it is that file's name
+// behind an arrow, and a tap goes back to the file under it. A dot after
+// the name stands for unsaved changes.
 class PhoneTitleButton : public QAbstractButton
 {
 	Q_OBJECT
 public:
 	explicit PhoneTitleButton(QWidget* parent = nullptr);
-	void setMenuAvailable(bool available);
+	// way: a tap leads somewhere (the arrow is drawn, the button is enabled).
+	void setLocation(const QString& name, bool way, bool unsaved);
 	QSize sizeHint() const override;
 	QSize minimumSizeHint() const override;
 
@@ -44,7 +48,8 @@ protected:
 	void paintEvent(QPaintEvent* event) override;
 
 private:
-	bool menuAvailable = false;
+	bool wayBack = false;
+	bool unsavedChanges = false;
 };
 
 // The processing switch: a pill reading Off, Starting... or On.
@@ -65,19 +70,23 @@ private:
 	QPointer<ProcessingControl> control;
 };
 
-// The phone shell's top bar: document name, undo, redo, processing, menu.
+// The phone shell's top bar: where the user is, undo, redo, processing, menu.
 class PhoneAppBar : public QWidget
 {
 	Q_OBJECT
 public:
 	PhoneAppBar(ProcessingControl* control, QAction* undo, QAction* redo, QWidget* parent = nullptr);
-	void setDocumentTitle(const QString& title, bool several);
+	// Home: the app's name stands for config.txt.
+	void showHome(bool unsaved);
+	// Any other file: its name, and (with wayBack) the arrow back to the
+	// file under it.
+	void showFile(const QString& name, bool wayBack, bool unsaved);
 	// Below 400 px undo and redo leave the bar for the menu sheet, so the
-	// document name keeps their width.
+	// name keeps their width.
 	bool editInMenu() const;
 
 signals:
-	void documentsRequested();
+	void upRequested();
 	void menuRequested();
 
 protected:

@@ -92,7 +92,8 @@ void MainWindow::setupPhoneShell()
 
 	ui->mainToolBar->hide();
 	ui->mainToolBar->toggleViewAction()->setVisible(false);
-	// The document sheet stands in for the tab bar, with one document or many.
+	// No tab bar: the open files are a stack over home, and the app bar
+	// names the one on top (syncPhoneTitle).
 	ui->tabWidget->tabBar()->hide();
 
 	connect(SkinManager::instance(), &SkinManager::skinChanged, this, [this](const SkinTokens&) {
@@ -100,7 +101,7 @@ void MainWindow::setupPhoneShell()
 			dressPhoneScrollBars(qobject_cast<QScrollArea*>(ui->tabWidget->widget(index)));
 	});
 	connect(phoneAppBar, &PhoneAppBar::menuRequested, this, &MainWindow::openPhoneMenuSheet);
-	connect(phoneAppBar, &PhoneAppBar::documentsRequested, this, &MainWindow::openPhoneDocumentSheet);
+	connect(phoneAppBar, &PhoneAppBar::upRequested, this, &MainWindow::phoneGoUp);
 	connect(phoneBanner, &ProcessingBanner::setUpShizukuRequested, phoneProcessing, &ProcessingControl::setUpShizuku);
 	connect(phoneBanner, &ProcessingBanner::openShizukuRequested, phoneProcessing, &ProcessingControl::openShizuku);
 	syncPhoneTitle();
@@ -128,45 +129,74 @@ void MainWindow::dressPhoneScrollBars(QScrollArea* area)
 		"QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal { background: transparent; }").arg(thumb));
 }
 
+// Home is the configuration folder's config.txt: the file the engine reads,
+// and the one every other file is reached from (an Include card, or Open).
+QString MainWindow::phoneHomePath() const
+{
+	return QDir::toNativeSeparators(configDir.absoluteFilePath(QStringLiteral("config.txt")));
+}
+
+bool MainWindow::isPhoneHome(const OpenDocument& document) const
+{
+	return DocumentPaths::sameFile(document.state.path(), phoneHomePath());
+}
+
 void MainWindow::syncPhoneTitle()
 {
 	if (phoneAppBar == nullptr)
 		return;
-	const OpenDocument* document = documentForTab(ui->tabWidget->currentIndex());
-	phoneAppBar->setDocumentTitle(document != nullptr ? document->state.tabText() : QString(),
-		ui->tabWidget->count() > 1);
+	const int current = ui->tabWidget->currentIndex();
+	const OpenDocument* document = documentForTab(current);
+	const bool unsaved = document != nullptr && document->state.dirty();
+	// Home's file name never changes and nothing can be done with it, so the
+	// bar names the app there. A file name appears where it answers a
+	// question: in any other file, with the way back.
+	if (document == nullptr || isPhoneHome(*document))
+	{
+		phoneAppBar->showHome(unsaved);
+		return;
+	}
+	// The bottom of the stack is home unless home was saved under another
+	// name or is gone; going up then loads it, if it is there.
+	const bool wayBack = current > 0 || QFileInfo::exists(phoneHomePath());
+	phoneAppBar->showFile(document->state.title(), wayBack, unsaved);
 }
 
-void MainWindow::openPhoneDocumentSheet()
+void MainWindow::phoneGoUp()
 {
-	if (ui->tabWidget->count() < 2)
+	const int current = ui->tabWidget->currentIndex();
+	const OpenDocument* document = documentForTab(current);
+	if (document == nullptr || isPhoneHome(*document))
 		return;
-	auto* sheet = new BottomSheet(this);
-	const QColor ink(SkinManager::instance()->tokens().text);
-	for (int index = 0; index < ui->tabWidget->count(); ++index)
+	const QString home = phoneHomePath();
+	if (current == 0 && !QFileInfo::exists(home))
+		return;
+	// Leaving a file closes it. With unsaved changes the close asks first,
+	// and Cancel stays in the file.
+	QWidget* page = document->page;
+	on_tabWidget_tabCloseRequested(current);
+	if (ui->tabWidget->indexOf(page) >= 0)
+		return;
+	if (current > 0)
+		ui->tabWidget->setCurrentIndex(current - 1);
+	else
+		load(home);
+}
+
+void MainWindow::phoneReturnTo(int tabIndex)
+{
+	// Opening a file that is already open goes back to it: the files opened
+	// over it close from the top, each asking about its unsaved changes, and
+	// a Cancel stops in that file.
+	while (ui->tabWidget->count() - 1 > tabIndex)
 	{
-		const OpenDocument* document = documentForTab(index);
-		if (document == nullptr)
-			continue;
-		QWidget* page = document->page;
-		const QString name = document->state.tabText();
-		SheetRow* row = sheet->addRow(name, [this, page]() {
-			const int target = ui->tabWidget->indexOf(page);
-			if (target >= 0)
-				ui->tabWidget->setCurrentIndex(target);
-			syncPhoneTitle();
-		}, SheetRow::Trailing::Check, index == ui->tabWidget->currentIndex());
-		QAbstractButton* close = row->addTrailingButton(
-			PhoneStyle::icon(QStringLiteral(":/icons/modern/tab-close.svg"), ink, 18), tr("Close %1").arg(name));
-		connect(close, &QAbstractButton::clicked, sheet, [this, sheet, page]() {
-			sheet->dismiss();
-			const int target = ui->tabWidget->indexOf(page);
-			if (target >= 0)
-				on_tabWidget_tabCloseRequested(target);
-			syncPhoneTitle();
-		});
+		const int top = ui->tabWidget->count() - 1;
+		QWidget* page = ui->tabWidget->widget(top);
+		on_tabWidget_tabCloseRequested(top);
+		if (ui->tabWidget->indexOf(page) >= 0)
+			return;
 	}
-	sheet->open();
+	ui->tabWidget->setCurrentIndex(tabIndex);
 }
 
 void MainWindow::openPhoneMenuSheet()
@@ -336,9 +366,12 @@ void MainWindow::setupPhoneGraphDock()
 		applyPhoneGraphDock();
 	});
 	auto* back = new QShortcut(QKeySequence(Qt::Key_Back), this);
+	// Back folds the graph first, then leaves the file for the one under it.
 	connect(back, &QShortcut::activated, this, [this]() {
 		if (phoneGraphExpanded)
 			phoneGraphBar->click();
+		else
+			phoneGoUp();
 	});
 
 	// The plot on top, full width; under it the metric switch, the source

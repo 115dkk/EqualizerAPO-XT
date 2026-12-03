@@ -31,6 +31,7 @@
 #include <shellapi.h>
 #endif
 
+#include "Editor/phone/PhoneLayout.h"
 #include "Editor/phone/PhoneMessage.h"
 #include "services/logging/Logging.h"
 #include "Editor/helpers/CrashHandler.h"
@@ -65,7 +66,11 @@ void MainWindow::load(QString path)
 	const int openIndex = DocumentPaths::findOpenDocument(openPaths, path);
 	if (openIndex >= 0)
 	{
-		ui->tabWidget->setCurrentIndex(openIndex);
+		// On a phone the open files are a stack (MainWindow.Phone.cpp).
+		if (PhoneLayout::active())
+			phoneReturnTo(openIndex);
+		else
+			ui->tabWidget->setCurrentIndex(openIndex);
 		return;
 	}
 

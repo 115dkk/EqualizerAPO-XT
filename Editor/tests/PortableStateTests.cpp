@@ -80,6 +80,13 @@ int main(int argc, char** argv)
 		"non-Windows document identity distinguishes case");
 	check(DocumentPaths::findOpenDocument({QStringLiteral("/config/Config.txt"), QStringLiteral("/config/config.txt")},
 		QStringLiteral("/config/config.txt")) == 1, "case-distinct documents keep separate tabs");
+	const QString home = QStringLiteral("/config/config.txt");
+	check(DocumentPaths::stackOverHome({QStringLiteral("/config/bass.txt"), home, QStringLiteral("/config/room.txt"),
+			QStringLiteral("/config/sub/../bass.txt")}, home, true)
+		== QStringList({home, QStringLiteral("/config/bass.txt"), QStringLiteral("/config/room.txt")}),
+		"the phone's stack restores with home at the bottom and each file once");
+	check(DocumentPaths::stackOverHome({home, QStringLiteral("/config/bass.txt")}, home, false)
+		== QStringList({QStringLiteral("/config/bass.txt")}), "a home file that is gone is not restored");
 	std::printf("Portable state tests: %d failure(s)\n", failures);
 	return failures == 0 ? 0 : 1;
 }

@@ -263,7 +263,13 @@ private:
 	void syncPhoneTitle();
 	void dressPhoneScrollBars(class QScrollArea* area);
 	void openPhoneMenuSheet();
-	void openPhoneDocumentSheet();
+	// The phone's open files are a stack over home, the configuration
+	// folder's config.txt (docs/PhoneLayout.md, 'Home and modules'): opening
+	// a file puts it on top, going up closes it.
+	QString phoneHomePath() const;
+	bool isPhoneHome(const OpenDocument& document) const;
+	void phoneGoUp();
+	void phoneReturnTo(int tabIndex);
 	void openPhoneSkinSheet();
 	void openPhoneKnobRangeSheet();
 	void openPhoneLanguageSheet();

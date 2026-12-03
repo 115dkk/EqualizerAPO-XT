@@ -189,6 +189,12 @@ void MainWindow::loadPreferences()
 	if (openFilesValue.isValid())
 	{
 		QStringList fileList = openFilesValue.toStringList();
+		// A phone's open files are a stack over home, with the top one shown.
+		if (PhoneLayout::active())
+		{
+			fileList = DocumentPaths::stackOverHome(fileList, phoneHomePath(), QFileInfo::exists(phoneHomePath()));
+			tabIndex = static_cast<int>(fileList.size()) - 1;
+		}
 		for (int i = 0; i < fileList.size(); i++)
 		{
 			// Saved absolute paths may predate a config migration; a tab

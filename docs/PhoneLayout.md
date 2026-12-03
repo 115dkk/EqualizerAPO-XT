@@ -16,13 +16,13 @@ phone difference branches on it.
 | --- | --- |
 | Switch and shared metrics (56 px app bar, 48 px targets, 52 px sheet rows, the 44 px field floor, the card body margin, the bottom inset) | `Editor/phone/PhoneLayout.*` |
 | Processing interface, preview and unavailable implementations, factory | `Editor/phone/ProcessingControl.*` |
-| App bar (document name, undo, redo, processing pill, menu) and the processing banner | `Editor/phone/PhoneAppBar.*` |
+| App bar (where the user is, undo, redo, processing pill, menu) and the processing banner | `Editor/phone/PhoneAppBar.*` |
 | Bottom sheet, sheet rows, combo boxes and the resolution field routed to sheets | `Editor/phone/BottomSheet.*` |
 | Message boxes asked as sheets (`question`, `critical`, `ask`) | `Editor/phone/PhoneMessage.*` |
 | Graph bar (the folded analysis dock) | `Editor/phone/PhoneGraphBar.*` |
 | Card editors that wrap or stack their rows | `Editor/phone/PhoneReflow.*` |
 | Token helpers, the control height and the shared phone style sheet | `Editor/phone/PhoneStyle.*` |
-| Window integration: shell, menu, document, skin, knob range, language and file sheets, graph dock, scroll bars | `Editor/MainWindowParts/MainWindow.Phone.cpp` |
+| Window integration: shell, home and the files over it, menu, skin, knob range, language and file sheets, graph dock, scroll bars | `Editor/MainWindowParts/MainWindow.Phone.cpp` |
 | Reference rows (Include, Convolution, VST, Subwoofer routing) | `ReferenceCardView::setPhoneWidth`, one default for every skin |
 | VST parameter sheet (the POSIX `VstParameterPanel.h` functions) and plug-in sheet (the phone's Locate) | `Editor/phone/VstParameterSheet.*`, `Editor/phone/VstPluginSheet.*` |
 
@@ -39,6 +39,35 @@ the cards-only rule below 600 px in `FilterTable::effectiveRenderMode`, the
 combo sheet in `SkinComboBox::showPopup`, no caption in `DialogChrome::attach`,
 touch panning of the list in `MainWindow::addTab`, and the Open and Save as
 sheets in `MainWindow.FileActions.cpp`.
+
+## Home and modules
+
+The engine reads one file, the configuration folder's `config.txt`, and
+reaches every other file through an `Include` card. The phone follows
+that: `config.txt` is home, and any other file is a module opened over it.
+
+At home the app bar shows the app's name, not the file's. That name never
+changes and nothing can be done with it, so it says nothing there. In any
+other file the bar shows an arrow and the file's name as the user wrote it,
+the same name its Include card shows; the two are one button, and a tap
+goes back to the file under it. The Back key does the same once the sheets
+are closed and the graph is folded. A dot after the name, at home too,
+stands for unsaved changes (the desktop tab's `*`).
+
+The open files are a stack, with no tab bar and no list of open documents:
+
+- An Include card's name or pencil, and Open in the menu, put a file on
+  top (`MainWindow::load`).
+- Going up closes the file on top (`MainWindow::phoneGoUp`). With unsaved
+  changes the close asks first, and Cancel stays in the file.
+- Opening a file that is already open goes back to it, closing what was
+  opened over it (`MainWindow::phoneReturnTo`).
+- The saved list of open files comes back as a stack with home at the
+  bottom and the top file shown (`DocumentPaths::stackOverHome`).
+
+A file that is not home sits at the bottom only when home was saved under
+another name or is gone; going up from it loads home if the file is there,
+and the arrow is not drawn if it is not.
 
 ## Control height
 
@@ -102,6 +131,14 @@ bottom safe-area margin, to the panel's bottom padding and counts the room
 the sheet may take above it. The message sheets (`PhoneMessage`) are bottom
 sheets too.
 
+A sheet is a child of the window, so anything the window raises afterwards
+would lie over it. Qt does that with a main window's dock separators when
+they are 1 px wide (Rack, Minimal, Matrix): they are widgets, raised again
+on every layout pass of the docks, and a pass under an open sheet (the
+analysis reporting its peak to the graph bar) drew the separator's line
+across the sheet. While it is open a sheet puts every other widget the
+window raises back under itself (`BottomSheet::eventFilter`).
+
 ## Rendering the gallery
 
 Inside the build container, with a fresh `XDG_CONFIG_HOME`:
@@ -110,12 +147,16 @@ Inside the build container, with a fresh `XDG_CONFIG_HOME`:
       ./build-host-editor/Editor --phone-shots <outDir>
 
 `--shot-shell phone` (the default) writes, per skin and mode, `_main`,
-`_graph`, `_menu`, `_cardmenu`, `_picker`, `_combo`, `_resolution`,
+`_module`, `_graph`, `_menu`, `_cardmenu`, `_picker`, `_combo`, `_resolution`,
 `_filesheet`, `_saveas`,
 `_vstparams`, `_plugins`, `_plugins_empty`, `_plugins_error`, `_closed`,
 `_message` and `_cards`; `_dark_states` per skin, `_vstparams_many` for
 studio dark, Heritage `_main` and `_menu`, studio dark at 360 x 800, and
 `shots.json`. Every scene is opened through the real widgets.
+The sample is home (`config.txt`) with a module beside it
+(`bass-boost.txt`); `_module` opens the module from its Include card, and
+the run fails unless the app bar's arrow and the Back key each lead back
+to home and close it.
 The run also prints `PHONE_CLIP`, `PHONE_SQUEEZE`, `PHONE_FIELD`,
 `PHONE_ELIDE` and `PHONE_TITLE` lines for card widgets that pass an edge,
 sit under their least width, are typed fields under the skin's control
@@ -133,6 +174,15 @@ rows, not boxed controls), a line edit's own action buttons (part of the
 field), the Heritage presentation (the old rows, not phone controls) and
 multi-line controls. `PHONE_SQUARE` lists a card header's power switch the
 skin draws as a pill whose rendered cap shows a square corner.
+
+`PHONE_COVERED` lists, in every scene with an open sheet, a widget of the
+window stacked above the sheet after the window has laid its docks out
+again.
+
+The phone's sample is `config.txt`, the file the analysis starts from, so
+the graph bar's peak and the graph come from a real run. `_main` waits for
+the first result and `_graph` for the one unfolding starts; the run fails
+if none arrives.
 
 `--shot-inset <px>` renders studio dark once more with a bottom inset of
 that many px standing in for Android's navigation bar, as `_inset<px>`
