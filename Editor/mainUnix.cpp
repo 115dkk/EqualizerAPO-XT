@@ -14,6 +14,7 @@
 #include "skins/SkinThemeData.h"
 #include "helpers/EditorSettingsStore.h"
 #include "helpers/GUIHelper.h"
+#include "helpers/PointSizeDpi.h"
 #include "helpers/SpinBoxEditFieldFix.h"
 #include "helpers/BackgroundProbe.h"
 #include "dsp/FftwPlanningPolicy.h"
@@ -58,13 +59,25 @@ int main(int argc, char* argv[])
 		return 1;
 #endif
 	FftwPlanningPolicy::ensurePlannerThreadSafe();
+	// AA_Use96Dpi covers fonts with no paint device, pixmaps and images; on
+	// Android, where the logical DPI is 72, PointSizeDpi gives the widgets'
+	// point sizes the same 96 (helpers/PointSizeDpi.h).
 	QGuiApplication::setHighDpiScaleFactorRoundingPolicy(Qt::HighDpiScaleFactorRoundingPolicy::PassThrough);
 	QCoreApplication::setAttribute(Qt::AA_Use96Dpi);
+#ifdef Q_OS_ANDROID
+	// Qt hands a QMenuBar to Android as the options menu. The Editor's menu
+	// stays a widget: the desktop shell shows it in the window, and the phone
+	// shell puts its own app bar in its place.
+	QCoreApplication::setAttribute(Qt::AA_DontUseNativeMenuBar);
+#endif
 	int result = 0;
 	bool restart;
 	do
 	{
 		QApplication application(argc, argv);
+#ifdef Q_OS_ANDROID
+		PointSizeDpi::install(application);
+#endif
 		QCoreApplication::setOrganizationName(QStringLiteral("eqapoxt"));
 		QCoreApplication::setApplicationName(QStringLiteral("Editor"));
 #ifdef EAPO_HOST_PREVIEW

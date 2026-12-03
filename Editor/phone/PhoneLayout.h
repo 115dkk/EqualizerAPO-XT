@@ -24,8 +24,8 @@ void setPreviewActive(bool active);
 constexpr int AppBarHeight = 56;
 constexpr int TouchTarget = 48;
 constexpr int SheetRowHeight = 52;
-// The 44 px floor of a field under the Heritage presentation and of the
-// graph panel's fields (PhoneStyle).
+// The 44 px floor of a field under the Heritage presentation (PhoneStyle);
+// an editor's button pinned lower than this counts as pinned (FilterCardRow).
 constexpr int FieldHeight = 44;
 // A card body's margin above its first control and below its last.
 constexpr int CardBodyMargin = 6;

@@ -150,6 +150,7 @@ SOURCES += main.cpp\
 	helpers/PluginUiThreadBridge.cpp \
 	helpers/PluginLoadQueue.cpp \
 	helpers/BackgroundProbe.cpp \
+	helpers/PointSizeDpi.cpp \
 	helpers/SpinBoxEditFieldFix.cpp \
 	../services/app/QtAppBootstrap.cpp \
 	helpers/VstChunkScan.cpp \
@@ -491,6 +492,7 @@ HEADERS  += \
 	helpers/BackgroundProbe.h \
 	helpers/TroubleshootingNotices.h \
 	helpers/WindowFrameHitTest.h \
+	helpers/PointSizeDpi.h \
 	helpers/SpinBoxEditFieldFix.h \
 	../services/app/QtAppBootstrap.h \
 	../platform/qt/MotionPreference.h \

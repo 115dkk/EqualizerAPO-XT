@@ -17,7 +17,7 @@ phone difference branches on it.
 | Switch and shared metrics (56 px app bar, 48 px targets, 52 px sheet rows, the 44 px field floor, the card body margin, the bottom inset) | `Editor/phone/PhoneLayout.*` |
 | Processing interface, preview and unavailable implementations, factory | `Editor/phone/ProcessingControl.*` |
 | App bar (document name, undo, redo, processing pill, menu) and the processing banner | `Editor/phone/PhoneAppBar.*` |
-| Bottom sheet, sheet rows, combo boxes routed to sheets | `Editor/phone/BottomSheet.*` |
+| Bottom sheet, sheet rows, combo boxes and the resolution field routed to sheets | `Editor/phone/BottomSheet.*` |
 | Message boxes asked as sheets (`question`, `critical`, `ask`) | `Editor/phone/PhoneMessage.*` |
 | Graph bar (the folded analysis dock) | `Editor/phone/PhoneGraphBar.*` |
 | Card editors that wrap or stack their rows | `Editor/phone/PhoneReflow.*` |
@@ -46,10 +46,13 @@ A card on a phone is drawn tighter than on the desktop: every one-line
 control is a line of text with 1 px of padding and 1 px of border above and
 below it, and nothing more.
 
-Every one-line control in card bodies and sheets (value fields, the knob
-cards' readouts, line edits, spin boxes, combo boxes, buttons, chips, check
-boxes, the reference rows' actions, the parameter sheet's steps and filter,
-the Save as name) has one height per skin, `PhoneStyle::controlHeight()`:
+Every boxed one-line control on the phone (in card bodies and sheets:
+value fields, the knob cards' readouts, line edits, spin boxes, combo
+boxes, buttons, icon buttons, chips, check boxes, the reference rows'
+actions, the parameter sheet's steps and filter, the Save as name, a
+picker's search field; in the graph panel: the source, channel and
+resolution fields, stacked 6 px apart) has one height per skin,
+`PhoneStyle::controlHeight()`:
 the tallest line of the fonts the skin's sheet gives a card body's text and
 value fields, plus 4 px. `PhoneStyle::controlMetrics` measures those fonts
 on stand-ins under the card's object names and hands them to
@@ -60,6 +63,11 @@ taller face is held at its own line plus 4 px
 a control at that height, border included, with 1 px of padding above and
 below whatever the skin's sheet gives it on the desktop.
 
+The graph panel's resolution moves in powers of two. Its step buttons
+would each be a third of the field's height, so on the phone the field has
+none and a tap opens its values as a sheet (`BottomSheet::routeSpinBox`),
+like a combo box.
+
 The card header's controls (power, kind badge, chevron, overflow) take the
 same height. The power switch keeps the proportion the skin gives it in the
 desktop header (34, 40, 35, 37 and 53 px wide in Studio, Flat, Rack,
@@ -67,8 +75,11 @@ Minimal and Matrix); the chevron and the overflow are square. The header
 band is that height plus the margin the skin gives the header's layout
 (2 px above and below, 4 px in Rack): 28 px, 26 in Flat, 29 in Rack. The
 margin moves into the buttons, so each tap area runs the band's full
-height while the cap is drawn at the control height. A long title narrows
-the chevron to its glyph plus 8 px each side only where its cap is wider
+height while the cap is drawn at the control height. A power switch the
+skin draws as a pill (its desktop corner radius, read off a rendered
+stand-in, is half its height; Flat's) keeps a radius of half the held
+height, since a radius over half the height is not drawn at all. A long
+title narrows the chevron to its glyph plus 8 px each side only where its cap is wider
 than that, which no shipped skin's is.
 
 A card body keeps `PhoneLayout::CardBodyMargin` (6 px) between the header
@@ -99,7 +110,8 @@ Inside the build container, with a fresh `XDG_CONFIG_HOME`:
       ./build-host-editor/Editor --phone-shots <outDir>
 
 `--shot-shell phone` (the default) writes, per skin and mode, `_main`,
-`_graph`, `_menu`, `_cardmenu`, `_picker`, `_combo`, `_filesheet`, `_saveas`,
+`_graph`, `_menu`, `_cardmenu`, `_picker`, `_combo`, `_resolution`,
+`_filesheet`, `_saveas`,
 `_vstparams`, `_plugins`, `_plugins_empty`, `_plugins_error`, `_closed`,
 `_message` and `_cards`; `_dark_states` per skin, `_vstparams_many` for
 studio dark, Heritage `_main` and `_menu`, studio dark at 360 x 800, and
@@ -111,6 +123,16 @@ height, show text cut or elided too far, or a card title elided. A header
 icon button at least as tall and wide as its cap (or the narrowed chevron,
 its glyph plus 8 px each side) is not a squeeze: its least width counts
 padding the cap never draws.
+
+Two more checks hold the rule everywhere. `PHONE_TALL` lists, in every
+scene, a boxed one-line control taller than its control height (a header
+button by the cap it draws). Not listed, each for its reason: the app
+bar's own controls and the collapsed graph bar (shell chrome on their own
+metrics, 56 and 48 px), the rows of list sheets with what they carry (list
+rows, not boxed controls), a line edit's own action buttons (part of the
+field), the Heritage presentation (the old rows, not phone controls) and
+multi-line controls. `PHONE_SQUARE` lists a card header's power switch the
+skin draws as a pill whose rendered cap shows a square corner.
 
 `--shot-inset <px>` renders studio dark once more with a bottom inset of
 that many px standing in for Android's navigation bar, as `_inset<px>`
@@ -125,6 +147,21 @@ With `PHONE_METRICS=1` in the environment the run also prints a
 header, buttons, fields and frame, and the gaps above its highest and under
 its lowest body control), and `PHONE_CARDS_ONLY=1` renders only `_main` and `_cards` per
 skin and mode.
+
+Qt for Android reports a logical DPI of 72 where Windows and the host
+report 96, and a widget resolves point sizes at its screen's logical DPI,
+so without `helpers/PointSizeDpi` every text on the device came out at
+three quarters of the gallery's size. To render what the device draws,
+describe Android's screen to the offscreen platform and leave out
+`QT_SCALE_FACTOR`:
+
+    QT_QPA_PLATFORM=offscreen:configfile=Editor/preview/android-screen.json \
+      XDG_CONFIG_HOME=<fresh dir> ./build-host-editor/Editor --phone-shots <outDir>
+
+The tool then installs the same fix as the device, and its pictures match
+the default run's except for numbers that change from run to run (a file's
+time in the file sheets, Init and CPU in the graph panel). A text that comes
+out smaller in this run was sized without the fix.
 
 `--shot-shell desktop --shot-size 1360x810` renders the desktop window; with
 `PHONE_METRICS=1` it prints the same `PHONE_METRIC` lines for the desktop
