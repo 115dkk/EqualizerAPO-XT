@@ -16,6 +16,7 @@
 #include <QFile>
 #include <QAbstractSlider>
 #include <QAbstractSpinBox>
+#include <QAction>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QFileInfo>
@@ -50,6 +51,7 @@
 #include "Editor/CustomStyle.h"
 #include "Editor/FilterTable.h"
 #include "Editor/MainWindow.h"
+#include "Editor/MainWindowParts/OpenDocument.h"
 #include "Editor/SkinManager.h"
 #include "Editor/helpers/EditorSettingsStore.h"
 #include "Editor/helpers/PointSizeDpi.h"
@@ -265,6 +267,17 @@ void settleEvents()
 	}
 }
 
+// A failure of the run, printed with the findings on standard output. The
+// product log writes wide characters to stderr, and a stream that has taken
+// wide output drops narrow output from then on (the C streams' orientation),
+// so a message sent to stderr after the first log line never arrived and the
+// run failed without a word.
+void reportFailure(const QString& message)
+{
+	std::printf("PHONE_FAIL %s\n", qPrintable(message));
+	std::fflush(stdout);
+}
+
 // Waits until the analysis has reported more often than seen. The phone's
 // sample is config.txt, the file the analysis starts from, so the graph bar's
 // peak and the graph come from a real run that takes its time; a picture
@@ -278,7 +291,7 @@ bool awaitAnalysis(const int& reported, int seen)
 	settleEvents();
 	if (reported > seen)
 		return true;
-	std::fprintf(stderr, "phone shots: the analysis did not report a result\n");
+	reportFailure(QStringLiteral("the analysis did not report a result"));
 	return false;
 }
 
@@ -343,7 +356,7 @@ bool renderShot(const Options& options, const QString& configPath, const QString
 	QScrollArea* area = owningScrollArea(table);
 	if (table == nullptr || area == nullptr || table->layout() == nullptr)
 	{
-		std::fprintf(stderr, "phone shots: filter list was not created for %s\n", qPrintable(skin));
+		reportFailure(QStringLiteral("filter list was not created for %1").arg(skin));
 		return false;
 	}
 
@@ -848,7 +861,7 @@ bool shootModule(MainWindow& window, const FilterTable& home, const std::functio
 	QAbstractButton* open = pencil();
 	if (open == nullptr)
 	{
-		std::fprintf(stderr, "phone shots: the module's Include card offers no way into its file\n");
+		reportFailure(QStringLiteral("the module's Include card offers no way into its file"));
 		return false;
 	}
 	open->click();
@@ -880,7 +893,7 @@ bool shootModule(MainWindow& window, const FilterTable& home, const std::functio
 		ok = atHome() && ok;
 	}
 	if (!ok)
-		std::fprintf(stderr, "phone shots: the module was not opened from its card and left again\n");
+		reportFailure(QStringLiteral("the module was not opened from its card and left again"));
 	return ok;
 }
 
@@ -940,7 +953,7 @@ bool renderPhoneShot(const Options& options, const QSize& size, const QString& c
 	QScrollArea* area = owningScrollArea(table);
 	if (table == nullptr || area == nullptr || table->layout() == nullptr)
 	{
-		std::fprintf(stderr, "phone shots: filter list was not created for %s\n", qPrintable(skin));
+		reportFailure(QStringLiteral("filter list was not created for %1").arg(skin));
 		return false;
 	}
 	const QString mode = dark ? QStringLiteral("dark") : QStringLiteral("light");
@@ -1234,6 +1247,60 @@ bool renderStates(const QString& configPath, const QString& skin, const QDir& ou
 	settleEvents();
 	return ok;
 }
+
+// Home saved under another name: the Editor moves to that file (what Save as
+// does on the desktop), the app bar names it with the way back, and going up
+// opens config.txt again and closes the copy. It runs last: it leaves a
+// second file in the sample's folder.
+bool checkSaveAsFromHome(const QString& configPath)
+{
+	setShotPreferences(QStringLiteral("studio"), true, false);
+	SkinManager::instance()->applySkin(QStringLiteral("studio"), true);
+	MainWindow window(QDir(EditorSettingsStore::configDirectory()), nullptr);
+	window.probe().suppressPreferenceWrites();
+	window.resize(412, 915);
+	window.load(configPath);
+	window.show();
+	settleEvents();
+	auto* title = window.findChild<QAbstractButton*>(QStringLiteral("PhoneTitleButton"));
+	const QTabWidget* tabs = window.findChild<QTabWidget*>();
+	QAction* saveAs = window.findChild<QAction*>(QStringLiteral("actionSaveAs"));
+	const QString copyName = QStringLiteral("kept-copy.txt");
+	bool ok = title != nullptr && tabs != nullptr && saveAs != nullptr && !title->isEnabled();
+	if (ok)
+	{
+		// The Save as sheet runs its own loop: a timer types the name and
+		// presses Save, the sheet's first row.
+		QTimer::singleShot(900, &window, [&]() {
+			settleEvents();
+			BottomSheet* sheet = window.findChild<BottomSheet*>(QStringLiteral("PhoneSaveAsSheet"));
+			if (sheet == nullptr)
+				return;
+			auto* name = sheet->findChild<QLineEdit*>(QStringLiteral("PhoneSaveName"));
+			const QList<SheetRow*> rows = sheet->findChildren<SheetRow*>();
+			if (name == nullptr || rows.isEmpty())
+			{
+				sheet->dismiss();
+				return;
+			}
+			name->setText(copyName);
+			rows.first()->click();
+		});
+		saveAs->trigger();
+		settleEvents();
+		ok = title->isEnabled() && title->text() == copyName && tabs->count() == 1;
+		title->click();
+		settleEvents();
+		const FilterTable* table = window.probe().currentFilterTable();
+		ok = ok && !title->isEnabled() && tabs->count() == 1 && table != nullptr
+			&& DocumentPaths::sameFile(table->getConfigPath(), configPath);
+	}
+	if (!ok)
+		reportFailure(QStringLiteral("home saved under another name did not lead back to config.txt"));
+	window.hide();
+	settleEvents();
+	return ok;
+}
 }
 
 int run(const QStringList& arguments)
@@ -1352,6 +1419,10 @@ int run(const QStringList& arguments)
 		if (options.skins.contains(QStringLiteral("studio")))
 			succeeded = renderPhoneShot(options, QSize(360, 800), configPath, QStringLiteral("studio"), true, output,
 				QStringLiteral("_360x800"), false, manifest) && succeeded;
+		// The tool's own sample is home; a configuration given on the command
+		// line is wherever it is.
+		if (options.config.isEmpty())
+			succeeded = checkSaveAsFromHome(configPath) && succeeded;
 		QFile manifestFile(output.filePath(QStringLiteral("shots.json")));
 		succeeded = manifestFile.open(QIODevice::WriteOnly | QIODevice::Truncate)
 			&& manifestFile.write(QJsonDocument(manifest.entries).toJson()) > 0 && succeeded;
