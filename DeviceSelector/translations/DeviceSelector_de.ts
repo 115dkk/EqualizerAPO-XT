@@ -4,21 +4,19 @@
 <context>
     <name>DeviceSelector</name>
     <message>
-        <location filename="../DeviceSelector.cpp" line="+196"/>
         <source>Multi-core convolution processing</source>
-        <translation>Faltung auf mehreren CPU-Kernen</translation>
+        <translation type="vanished">Faltung auf mehreren CPU-Kernen</translation>
     </message>
     <message>
-        <location line="+2"/>
         <source>Spreads the work of Convolution and MultiConvolution over several CPU cores, so long impulse responses on many channels no longer load a single core. The sound and the latency stay the same.
 
 It is optional because it starts extra audio threads. Turn it off if it causes dropouts on your system. Applies to every device.</source>
-        <translation>Verteilt die Berechnungen von Convolution und MultiConvolution auf mehrere CPU-Kerne, damit lange Impulsantworten auf vielen Kanälen nicht mehr einen einzelnen Kern belasten. Klang und Latenz bleiben unverändert.
+        <translation type="vanished">Verteilt die Berechnungen von Convolution und MultiConvolution auf mehrere CPU-Kerne, damit lange Impulsantworten auf vielen Kanälen nicht mehr einen einzelnen Kern belasten. Klang und Latenz bleiben unverändert.
 
 Die Funktion ist optional, da sie zusätzliche Audio-Threads startet. Deaktivieren Sie sie, wenn sie auf Ihrem System Tonaussetzer verursacht. Gilt für alle Geräte.</translation>
     </message>
     <message>
-        <location line="+13"/>
+        <location filename="../DeviceSelector.cpp" line="+184"/>
         <source>Resample received audio</source>
         <translation>Empfangene Audiosignale neu abtasten</translation>
     </message>
@@ -32,17 +30,15 @@ It is optional because while it converts it uses CPU and a little latency, and t
 Die Funktion ist optional, weil die Umwandlung Rechenleistung benötigt und etwas Latenz hinzufügt. Das Ergebnis stimmt zudem nicht mehr Bit für Bit mit dem gesendeten Signal überein.</translation>
     </message>
     <message>
-        <location line="-24"/>
         <source>Ignore silence in convolution</source>
-        <translation>Stille bei der Faltung ignorieren</translation>
+        <translation type="vanished">Stille bei der Faltung ignorieren</translation>
     </message>
     <message>
-        <location line="+2"/>
         <source>Cuts the silent end off impulse responses that Convolution and MultiConvolution load. A long silent tail costs as much processing as sound does and can cause dropouts. Applies to every device.</source>
-        <translation>Entfernt die Stille am Ende der Impulsantworten, die Convolution und MultiConvolution laden. Stille benötigt genauso viel Rechenleistung wie hörbares Audio. Ein langer stiller Abschnitt am Ende kann daher zu Tonaussetzern führen. Gilt für alle Geräte.</translation>
+        <translation type="vanished">Entfernt die Stille am Ende der Impulsantworten, die Convolution und MultiConvolution laden. Stille benötigt genauso viel Rechenleistung wie hörbares Audio. Ein langer stiller Abschnitt am Ende kann daher zu Tonaussetzern führen. Gilt für alle Geräte.</translation>
     </message>
     <message>
-        <location line="-119"/>
+        <location line="-117"/>
         <location line="+44"/>
         <source>Playback devices</source>
         <translation>Wiedergabegeräte</translation>
@@ -56,19 +52,17 @@ Die Funktion ist optional, weil die Umwandlung Rechenleistung benötigt und etwa
     <message>
         <location line="-35"/>
         <location line="+17"/>
-        <location line="+358"/>
-        <location line="+13"/>
         <source>Error while accessing the registry</source>
         <translation>Fehler beim Zugriff auf die Registry</translation>
     </message>
     <message>
-        <location line="-376"/>
-        <location line="+496"/>
+        <location line="-5"/>
+        <location line="+442"/>
         <source>Info</source>
         <translation>Info</translation>
     </message>
     <message>
-        <location line="-496"/>
+        <location line="-442"/>
         <source>A registry value that is required for the operation of Equalizer APO was not set correctly. This might have been caused by a driver installation or uninstallation. The value has been corrected. A reboot may be required so that the changes can take effect.</source>
         <translation>Ein Registrywert, der für den Betrieb von Equalizer APO erforderlich ist, war nicht korrekt gesetzt. Dies könnte durch eine Treiberinstallation oder -deinstallation ausgelöst worden sein. Der Wert ist nun korrigiert. Ein Neustart kann erforderlich sein, damit die Änderungen wirksam werden.</translation>
     </message>
@@ -95,7 +89,7 @@ Die Funktion ist optional, weil die Umwandlung Rechenleistung benötigt und etwa
         <translation type="vanished">Einzelheiten finden Sie in %1.</translation>
     </message>
     <message>
-        <location line="+803"/>
+        <location line="+748"/>
         <source>APO will be uninstalled</source>
         <translation>APO wird deinstalliert</translation>
     </message>
@@ -145,7 +139,7 @@ Die Funktion ist optional, weil die Umwandlung Rechenleistung benötigt und etwa
         <translation>Nicht angeschlossen</translation>
     </message>
     <message>
-        <location line="-425"/>
+        <location line="-424"/>
         <source>Upgrades available</source>
         <translation>Aktualisierungen verfügbar</translation>
     </message>
@@ -165,13 +159,13 @@ Die Funktion ist optional, weil die Umwandlung Rechenleistung benötigt und etwa
         <translation>Um die Änderungen anzuwenden, sollte Windows neugestartet werden. Jetzt neustarten?</translation>
     </message>
     <message>
-        <location line="+366"/>
+        <location line="+365"/>
         <source>APO will be installed</source>
         <translation>APO wird installiert</translation>
     </message>
     <message>
-        <location line="-799"/>
-        <location line="+611"/>
+        <location line="-744"/>
+        <location line="+557"/>
         <source>Cancel</source>
         <translation>Abbrechen</translation>
     </message>
@@ -211,7 +205,7 @@ Die Funktion ist optional, weil die Umwandlung Rechenleistung benötigt und etwa
         <translation type="vanished">Status</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="-424"/>
+        <location filename="../DeviceSelector.cpp" line="-370"/>
         <source>Troubleshooting options (only use in case of problems)</source>
         <translation>Problemlösungsoptionen (nur im Fall von Problemen verwenden)</translation>
     </message>
@@ -363,7 +357,7 @@ ACHTUNG: Einige Soundkartentreiber erzeugen unerwünschte Geräusche, wenn diese
         <translation>Neuabtastung zulassen</translation>
     </message>
     <message>
-        <location line="+27"/>
+        <location line="+23"/>
         <location line="+13"/>
         <source>Adds one input per output that carries what was played, one buffer later, so a measurement program such as REW can use it as a timing reference. Before the EQ: the application&apos;s own output. After the EQ: what the device was given. While the entry converts the sample rate, the after-the-EQ inputs are silent.</source>
         <translation>Fügt für jeden Ausgang einen Eingang hinzu, der das wiedergegebene Signal um die Dauer eines Puffers verzögert zurückliefert, damit ein Messprogramm wie REW es als Zeitreferenz nutzen kann. Vor dem EQ: das Ausgangssignal der Anwendung. Nach dem EQ: das an das Gerät übergebene Signal. Während der Eintrag die Abtastrate umwandelt, bleiben die Eingänge nach dem EQ stumm.</translation>
@@ -399,7 +393,7 @@ ACHTUNG: Einige Soundkartentreiber erzeugen unerwünschte Geräusche, wenn diese
         <translation>Bitte die Geräte auswählen, für die Equalizer APO installiert werden soll:</translation>
     </message>
     <message>
-        <location line="-451"/>
+        <location line="-447"/>
         <source>Please select exactly one activated device by clicking on its name</source>
         <translation>Bitte genau ein aktiviertes Gerät durch Klick auf den Namen wählen</translation>
     </message>

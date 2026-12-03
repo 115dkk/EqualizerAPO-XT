@@ -59,6 +59,7 @@
 #include "services/install/ApoRegistration.h"
 #include "devices/DeviceUninstallSweep.h"
 #include "services/windows/AudioEngineRestart.h"
+#include "services/windows/EngineOptionChange.h"
 #include "services/registry/WindowsRegistry.h"
 #include "platform/windows/Win32Resource.h"
 #include "platform/windows/WindowsPath.h"
@@ -426,6 +427,15 @@ int main(int argc, char* argv[])
 		return audioengine::restartAudioEngine([](const std::wstring& message) {
 			logLine(L"ERR", L"%s", message.c_str());
 		}) ? 0 : 1;
+	}
+
+	if (std::find(restartArguments.begin(), restartArguments.end(), engineoptions::kSetArgument) != restartArguments.end())
+	{
+		if (!AudioEngineAccess::isElevated())
+			return 5;
+		return engineoptions::applySetArguments(systemRegistry(), restartArguments, [](const std::wstring& message) {
+			logLine(L"ERR", L"%s", message.c_str());
+		});
 	}
 
 	if (hasArgument(argc, argv, VelopackBootstrap::kElevatedCoordinatorArgument))
