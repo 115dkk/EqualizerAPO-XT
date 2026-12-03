@@ -14,7 +14,7 @@ phone difference branches on it.
 
 | Piece | File |
 | --- | --- |
-| Switch and shared metrics (56 px app bar, 48 px targets, 52 px sheet rows, the 44 px field floor) | `Editor/phone/PhoneLayout.*` |
+| Switch and shared metrics (56 px app bar, 48 px targets, 52 px sheet rows, the 44 px field floor, the card body margin, the bottom inset) | `Editor/phone/PhoneLayout.*` |
 | Processing interface, preview and unavailable implementations, factory | `Editor/phone/ProcessingControl.*` |
 | App bar (document name, undo, redo, processing pill, menu) and the processing banner | `Editor/phone/PhoneAppBar.*` |
 | Bottom sheet, sheet rows, combo boxes routed to sheets | `Editor/phone/BottomSheet.*` |
@@ -42,26 +42,54 @@ sheets in `MainWindow.FileActions.cpp`.
 
 ## Control height
 
-Every one-line control in card bodies and sheets (fields, combo boxes,
-buttons, check boxes, the reference rows' actions, the parameter sheet's
-steps and filter, the Save as name) has one height per skin:
-`PhoneStyle::controlHeight()`, the active skin's
-`ISkin::phoneControlMetrics` for the height of a line of its body text.
-The default halves the padding a 44 px field left around that text: the
-space above the text was (44 - text) / 2 plus about 4 px of the skin's own
-padding and border, and half of it is kept above and below. That gives 36 px
-for Studio, Flat and Minimal and 35 px for Rack. `PhoneStyle::holdSize`
-holds a control at that height, border included, through its own style
-sheet. The card header's controls (power, kind badge, chevron, overflow)
-take the same height, and the header band is that height plus the margin
-the skin gives the header's layout (2 px above and below, 4 px in Rack). The
-margin moves into the buttons, so each tap area runs the band's full height
-while the cap is drawn at the control height.
+A card on a phone is drawn tighter than on the desktop: every one-line
+control is a line of text with 1 px of padding and 1 px of border above and
+below it, and nothing more.
 
-Matrix keeps its padding: its fields keep the 44 px content floor, and its
-header band is one grid row (`rowHeight`, 36 px), the ON key filling it from
-edge to edge. Heritage, the app bar, the graph bar and the sheets' list rows
-do not use the control height.
+Every one-line control in card bodies and sheets (value fields, the knob
+cards' readouts, line edits, spin boxes, combo boxes, buttons, chips, check
+boxes, the reference rows' actions, the parameter sheet's steps and filter,
+the Save as name) has one height per skin, `PhoneStyle::controlHeight()`:
+the tallest line of the fonts the skin's sheet gives a card body's text and
+value fields, plus 4 px. `PhoneStyle::controlMetrics` measures those fonts
+on stand-ins under the card's object names and hands them to
+`ISkin::phoneControlMetrics`, so each skin keeps its own number: 24 px for
+Studio, Minimal and Matrix, 22 for Flat, 21 for Rack. A control set in a
+taller face is held at its own line plus 4 px
+(`PhoneStyle::controlHeight(widget)`). `PhoneStyle::holdControlHeight` holds
+a control at that height, border included, with 1 px of padding above and
+below whatever the skin's sheet gives it on the desktop.
+
+The card header's controls (power, kind badge, chevron, overflow) take the
+same height. The power switch keeps the proportion the skin gives it in the
+desktop header (34, 40, 35, 37 and 53 px wide in Studio, Flat, Rack,
+Minimal and Matrix); the chevron and the overflow are square. The header
+band is that height plus the margin the skin gives the header's layout
+(2 px above and below, 4 px in Rack): 28 px, 26 in Flat, 29 in Rack. The
+margin moves into the buttons, so each tap area runs the band's full
+height while the cap is drawn at the control height. A long title narrows
+the chevron to its glyph plus 8 px each side only where its cap is wider
+than that, which no shipped skin's is.
+
+A card body keeps `PhoneLayout::CardBodyMargin` (6 px) between the header
+and its first control and between its last control (or knob) and the
+card's bottom border; the skin's inset of the body and the editor's own
+margins keep their sides only. A knob's widget ends under the lowest row
+its skin paints in any state (`ISkin::knobInkHeight`, measured by painting
+every state into the knob's box), and the skin still paints into the
+uncropped box anchored at the top (`AudioKnob::cropToInk`), so the knob
+looks as before and the margin is measured from what the row draws. The spacing between stacked controls, the
+knobs, the fonts, Heritage, the app bar, the graph bar and the sheets'
+list rows are as on the desktop.
+
+## Sheets and the system bars
+
+A bottom sheet's panel reaches the window's bottom edge, but its content
+ends above the system bars there (Android's navigation bar):
+`BottomSheet::layoutPanel` adds `PhoneLayout::bottomInset`, the window's
+bottom safe-area margin, to the panel's bottom padding and counts the room
+the sheet may take above it. The message sheets (`PhoneMessage`) are bottom
+sheets too.
 
 ## Rendering the gallery
 
@@ -80,17 +108,27 @@ The run also prints `PHONE_CLIP`, `PHONE_SQUEEZE`, `PHONE_FIELD`,
 `PHONE_ELIDE` and `PHONE_TITLE` lines for card widgets that pass an edge,
 sit under their least width, are typed fields under the skin's control
 height, show text cut or elided too far, or a card title elided. A header
-icon button at least the header control height tall and wide (or the
-narrowed chevron, its glyph plus 8 px each side) is not a squeeze: its least
-width counts padding the cap never draws. The VST card
+icon button at least as tall and wide as its cap (or the narrowed chevron,
+its glyph plus 8 px each side) is not a squeeze: its least width counts
+padding the cap never draws.
+
+`--shot-inset <px>` renders studio dark once more with a bottom inset of
+that many px standing in for Android's navigation bar, as `_inset<px>`
+scenes (`studio_dark_inset48_cardmenu`, `_plugins`, `_vstparams`,
+`_picker` and the rest of the gallery). Every scene with an open sheet then
+prints a `PHONE_INSET` line for a control of the sheet that shows inside
+the inset. The VST card
 is staged loaded with preview stand-ins (`preview/PhoneShotsVst.*`).
 
 With `PHONE_METRICS=1` in the environment the run also prints a
-`PHONE_METRIC` line per card (the control height and the heights of its
-header, buttons and fields), and `PHONE_CARDS_ONLY=1` renders only `_main`
-and `_cards` per skin and mode.
+`PHONE_METRIC` line per card (the control metrics, the heights of its
+header, buttons, fields and frame, and the gaps above its highest and under
+its lowest body control), and `PHONE_CARDS_ONLY=1` renders only `_main` and `_cards` per
+skin and mode.
 
-`--shot-shell desktop --shot-size 1360x810` renders the desktop window.
+`--shot-shell desktop --shot-size 1360x810` renders the desktop window; with
+`PHONE_METRICS=1` it prints the same `PHONE_METRIC` lines for the desktop
+cards.
 
 ## Not in stage 1
 

@@ -24,9 +24,11 @@ void setPreviewActive(bool active);
 constexpr int AppBarHeight = 56;
 constexpr int TouchTarget = 48;
 constexpr int SheetRowHeight = 52;
-// The 44 px floor a phone field had; the control height is derived from it
-// (PhoneStyle::controlHeight).
+// The 44 px floor of a field under the Heritage presentation and of the
+// graph panel's fields (PhoneStyle).
 constexpr int FieldHeight = 44;
+// A card body's margin above its first control and below its last.
+constexpr int CardBodyMargin = 6;
 constexpr int GraphBarHeight = 48;
 // Below this width the list never uses the one-line rows.
 constexpr int RowsMinimumWidth = 600;
@@ -35,4 +37,10 @@ constexpr int RowsMinimumWidth = 600;
 // own width once it has one, else the primary screen's). Callers ask
 // active() first.
 bool narrow(const QWidget* widget);
+
+// The height of the system bars over the bottom edge of widget's window
+// (Android's navigation bar), which a sheet's content keeps clear of. The
+// host preview can set one to stand in for the bars it does not have.
+int bottomInset(const QWidget* widget);
+void setPreviewBottomInset(int inset);
 }

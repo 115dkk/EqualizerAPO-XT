@@ -5,9 +5,14 @@
 */
 #include "PhoneStyle.h"
 
+#include <QComboBox>
+#include <QFrame>
 #include <QGuiApplication>
+#include <QLabel>
+#include <QLayoutItem>
 #include <QPainter>
 #include <QPixmap>
+#include <QToolButton>
 #include <QVariant>
 #include <QWidget>
 
@@ -16,6 +21,7 @@
 #include "Editor/helpers/GUIHelper.h"
 #include "Editor/skins/ISkin.h"
 #include "Editor/skins/SkinThemeData.h"
+#include "Editor/widgets/ValueScrubBox.h"
 #include "PhoneLayout.h"
 
 namespace PhoneStyle
@@ -26,7 +32,7 @@ QString listSheet(const SkinTokens& tokens)
 	// so each selector repeats the skin's own spelling with the container in
 	// front to outweigh it. The card header and the controls the card row
 	// builds take their sizes from their own sheets (FilterCardRow,
-	// holdControlHeight); what is here covers fields a card adds later.
+	// holdControlHeight).
 	static const char* const sheet =
 		// The tab bar is hidden (the document sheet replaces it); its pane
 		// keeps no rule under the app bar.
@@ -35,21 +41,8 @@ QString listSheet(const SkinTokens& tokens)
 		"QComboBox#AnalysisFormCombo, QAbstractSpinBox#AnalysisFormSpin {"
 		" min-height: @DOCKFIELD@px; max-height: @DOCKFIELD@px; }"
 		// A spin box's own line edit fills the box; the box carries the height.
-		"QWidget#FilterCardBody QAbstractSpinBox > QLineEdit { min-height: 0px; }"
-		"@FIELDS@";
-	// A skin that keeps its padding gets the 44 px content floor for any
-	// field; a slim skin's fields keep the skin's own height until the card
-	// row holds them.
-	static const char* const fields =
-		"QWidget#FilterCardBody QLineEdit, QWidget#FilterCardBody QAbstractSpinBox {"
-		" min-height: @FIELD@px; max-height: 1000px; }"
-		"QWidget#FilterCardBody QComboBox[filterSelector=\"true\"],"
-		"QWidget#FilterCardBody QComboBox[paramSelector=\"true\"],"
-		"QWidget#FilterCardBody QComboBox { min-height: @FIELD@px; max-height: 1000px; }";
+		"QWidget#FilterCardBody QAbstractSpinBox > QLineEdit { min-height: 0px; }";
 	QString qss = QString::fromLatin1(sheet);
-	const bool slim = SkinManager::instance()->phoneControlMetrics(0).slim;
-	qss.replace(QLatin1String("@FIELDS@"), slim ? QString() : QString::fromLatin1(fields));
-	qss.replace(QLatin1String("@FIELD@"), QString::number(PhoneLayout::FieldHeight));
 	qss.replace(QLatin1String("@DOCKFIELD@"), QString::number(PhoneLayout::FieldHeight - 8));
 	return SkinThemeData::substituteTokens(qss, tokens);
 }
@@ -70,10 +63,40 @@ const PhoneControlMetrics& controlMetrics()
 		metrics.slim = false;
 		return metrics;
 	}
-	// A line of the skin's body text, as its sheet sets the font.
-	QWidget probe;
-	probe.ensurePolished();
-	metrics = skins->phoneControlMetrics(probe.fontMetrics().height());
+	// Stand-ins under the object names and properties of a card, so the
+	// skin's sheet sets their fonts and sizes as it does on a card.
+	QFrame card;
+	card.setObjectName(QStringLiteral("FilterCardRow"));
+	QWidget* header = new QWidget(&card);
+	header->setObjectName(QStringLiteral("FilterCardHeader"));
+	QWidget* body = new QWidget(&card);
+	body->setObjectName(QStringLiteral("FilterCardBody"));
+	auto* field = new ValueScrubBox(body);
+	auto* value = new QLabel(body);
+	value->setObjectName(QStringLiteral("EditableValue"));
+	auto* combo = new QComboBox(body);
+	auto* power = new QToolButton(header);
+	power->setObjectName(QStringLiteral("FilterCardIconButton"));
+	power->setProperty("powerToggle", true);
+	power->setCheckable(true);
+	power->setChecked(true);
+	QIcon powerIcon = skins->powerToggleIcon(true);
+	if (powerIcon.isNull())
+		powerIcon = QIcon(QStringLiteral(":/icons/power_on.svg"));
+	power->setIcon(powerIcon);
+	card.ensurePolished();
+	PhoneControlProbe probe;
+	for (QWidget* text : { body, static_cast<QWidget*>(field), static_cast<QWidget*>(value), static_cast<QWidget*>(combo) })
+	{
+		text->ensurePolished();
+		probe.textHeight = qMax(probe.textHeight, text->fontMetrics().height());
+	}
+	// The size a layout gives the switch: its hint within the least and
+	// greatest sizes the sheet sets.
+	const QSize powerSize = QWidgetItem(power).sizeHint();
+	probe.powerWidth = powerSize.width();
+	probe.powerHeight = powerSize.height();
+	metrics = skins->phoneControlMetrics(probe);
 	return metrics;
 }
 
@@ -132,10 +155,32 @@ void holdChip(QWidget* chip)
 		holdControlHeight(chip);
 }
 
-void holdControlHeight(QWidget* widget, int minimumWidth)
+int controlHeight(const QWidget* widget)
 {
 	const PhoneControlMetrics& metrics = controlMetrics();
-	holdSize(widget, metrics.control, minimumWidth, false, metrics.slim);
+	if (widget == nullptr || !metrics.slim)
+		return metrics.control;
+	// A control set in a taller face than the body's still shows its line
+	// whole: its line height, 1 px of padding and 1 px of border above and
+	// below.
+	return qMax(metrics.control, widget->fontMetrics().height() + 4);
+}
+
+void holdControlHeight(QWidget* widget, int minimumWidth)
+{
+	if (widget == nullptr)
+		return;
+	const PhoneControlMetrics& metrics = controlMetrics();
+	if (!metrics.slim)
+	{
+		holdSize(widget, metrics.control, minimumWidth, false, false);
+		return;
+	}
+	// The line keeps 1 px of padding above and below, whatever the skin's
+	// sheet gives the control on the desktop.
+	widget->ensurePolished();
+	holdSize(widget, controlHeight(widget), minimumWidth, false, true,
+		QStringLiteral("padding-top: 1px; padding-bottom: 1px;"));
 }
 
 QColor strongBorder(const SkinTokens& tokens)

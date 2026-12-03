@@ -34,6 +34,7 @@ enum class KnobGesture;
 struct ListChromeState;
 struct SegmentedControlState;
 struct PhoneControlMetrics;
+struct PhoneControlProbe;
 struct SkinControlContract;
 struct VstBusFrameState;
 struct VstBusSelectorState;
@@ -75,6 +76,9 @@ public:
 	// tokens. Called by AudioKnob::paintEvent; the widget keeps all input
 	// handling and hands only the painting to the skin.
 	void paintKnob(QPainter& painter, const QRect& rect, const KnobState& state) const;
+	// What the active skin's knob draws into a box of that size
+	// (ISkin::knobInkHeight).
+	int knobInkHeight(const QSize& box) const;
 	// The pointer gesture the active skin's knobs use (ISkin::knobGesture).
 	KnobGesture knobGesture() const;
 
@@ -97,7 +101,7 @@ public:
 	// What the active skin promises about its controls (ISkin::controlContract).
 	SkinControlContract controlContract() const;
 	// The active skin's phone control metrics (ISkin::phoneControlMetrics).
-	PhoneControlMetrics phoneControlMetrics(int textHeight) const;
+	PhoneControlMetrics phoneControlMetrics(const PhoneControlProbe& probe) const;
 
 	// List-level insertion chrome, delegated to the active skin (see
 	// ISkin::paintAddRow / ISkin::paintInsertSeam). In heritage mode the

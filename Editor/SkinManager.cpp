@@ -188,6 +188,11 @@ void SkinManager::paintKnob(QPainter& painter, const QRect& rect, const KnobStat
 	activeSkin->paintKnob(painter, rect, state, currentTokens);
 }
 
+int SkinManager::knobInkHeight(const QSize& box) const
+{
+	return activeSkin->knobInkHeight(box, currentTokens);
+}
+
 KnobGesture SkinManager::knobGesture() const
 {
 	return activeSkin->knobGesture();
@@ -256,9 +261,9 @@ SkinControlContract SkinManager::controlContract() const
 	return activeSkin->controlContract();
 }
 
-PhoneControlMetrics SkinManager::phoneControlMetrics(int textHeight) const
+PhoneControlMetrics SkinManager::phoneControlMetrics(const PhoneControlProbe& probe) const
 {
-	return activeSkin->phoneControlMetrics(textHeight, currentTokens);
+	return activeSkin->phoneControlMetrics(probe, currentTokens);
 }
 
 void SkinManager::paintAddRow(QPainter& painter, const QRect& rect, const ListChromeState& state) const

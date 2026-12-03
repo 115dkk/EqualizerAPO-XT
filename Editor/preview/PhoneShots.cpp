@@ -14,6 +14,7 @@
 #include <QElapsedTimer>
 #include <QEventLoop>
 #include <QFile>
+#include <QAbstractSlider>
 #include <QAbstractSpinBox>
 #include <QCheckBox>
 #include <QComboBox>
@@ -75,6 +76,9 @@ struct Options
 	// "phone" renders the phone shell and its gallery scenes; "desktop" the
 	// desktop window exactly as before the shell existed.
 	bool phoneShell = true;
+	// A bottom inset in px standing in for Android's navigation bar: studio
+	// dark is rendered once more with it (the _inset<px> scenes).
+	int bottomInset = 0;
 };
 
 void usage()
@@ -82,7 +86,7 @@ void usage()
 	std::fprintf(stderr,
 		"usage: Editor --phone-shots <outDir> [--shot-size <W>x<H>] "
 		"[--shot-skins id,id,...] [--shot-config <file>] [--shot-language <code>] "
-		"[--shot-shell phone|desktop]\n");
+		"[--shot-shell phone|desktop] [--shot-inset <px>]\n");
 }
 
 bool parseOptions(const QStringList& arguments, Options& options)
@@ -133,6 +137,13 @@ bool parseOptions(const QStringList& arguments, Options& options)
 			else if (value == QLatin1String("desktop"))
 				options.phoneShell = false;
 			else
+				return false;
+		}
+		else if (option == QLatin1String("--shot-inset"))
+		{
+			bool number = false;
+			options.bottomInset = value.toInt(&number);
+			if (!number || options.bottomInset <= 0)
 				return false;
 		}
 		else if (option == QLatin1String("--shot-language"))
@@ -271,6 +282,9 @@ void setShotPreferences(const QString& skin, bool dark, bool heritage)
 	perFile.sync();
 }
 
+void printCardMetrics(const QString& skin, const QString& mode, FilterTable& table, FilterCardRow* card,
+	const QString& cardName);
+
 bool renderShot(const Options& options, const QString& configPath, const QString& skin,
 	bool dark, const QDir& output)
 {
@@ -307,6 +321,15 @@ bool renderShot(const Options& options, const QString& configPath, const QString
 	table->resize(qMax(1, contentWidth), qMax(1, contentHeight));
 	table->layout()->activate();
 	settleEvents();
+	if (qEnvironmentVariableIsSet("PHONE_METRICS"))
+	{
+		for (FilterCardRow* card : table->findChildren<FilterCardRow*>())
+		{
+			const auto* title = static_cast<ElidedLabel*>(card->findChild<QLabel*>(QStringLiteral("FilterCardTitle")));
+			if (card->isVisibleTo(table))
+				printCardMetrics(skin, mode, *table, card, title != nullptr ? title->fullText() : QString());
+		}
+	}
 	ok = savePicture(table->grab(), output.filePath(base + QStringLiteral("_cards.png")), window, *table) && ok;
 	area->setWidgetResizable(true);
 	window.hide();
@@ -352,6 +375,81 @@ void closeSheets(const MainWindow& window)
 	settleEvents();
 }
 
+// With PHONE_METRICS set: one line per card with the control metrics and
+// the heights of its header, controls and card, and the gap under its
+// lowest body control. The desktop shell prints the same lines, so the
+// phone's sizes can be held against the desktop's (docs/PhoneLayout.md).
+void printCardMetrics(const QString& skin, const QString& mode, FilterTable& table, FilterCardRow* card,
+	const QString& cardName)
+{
+	QMap<QString, QMap<int, int>> heights;
+	if (QWidget* header = card->findChild<QWidget*>(QStringLiteral("FilterCardHeader")))
+		heights[QStringLiteral("header")][header->height()]++;
+	for (QWidget* widget : card->findChildren<QWidget*>())
+	{
+		if (!widget->isVisibleTo(&table))
+			continue;
+		const char* kind = widget->property("powerToggle").toBool() ? "power"
+			: widget->objectName() == QLatin1String("FilterCardIconButton") ? "headerButton"
+			: qobject_cast<QAbstractSpinBox*>(widget) != nullptr ? "spin"
+			: qobject_cast<QComboBox*>(widget) != nullptr ? "combo"
+			: qobject_cast<QLineEdit*>(widget) != nullptr && qobject_cast<QAbstractSpinBox*>(widget->parentWidget()) == nullptr
+				&& qobject_cast<QComboBox*>(widget->parentWidget()) == nullptr ? "line"
+			: qobject_cast<QPushButton*>(widget) != nullptr ? "push"
+			: qobject_cast<QToolButton*>(widget) != nullptr ? "tool"
+			: qobject_cast<QCheckBox*>(widget) != nullptr ? "check"
+			: qobject_cast<QAbstractSlider*>(widget) != nullptr ? "knob"
+			: widget->objectName() == QLatin1String("FilterTypeBadge") ? "badge"
+			: widget->objectName() == QLatin1String("EditableValue") ? "value" : nullptr;
+		if (kind != nullptr)
+			heights[QString::fromLatin1(kind)][widget->height()]++;
+	}
+	// The card's height, the gap from the header to the highest visible
+	// body control (a field, button or knob) and from the lowest one to the
+	// card's bottom edge.
+	if (QWidget* cardFrame = card->findChild<QWidget*>(QStringLiteral("FilterCardRow")))
+	{
+		int lowest = -1;
+		int highest = -1;
+		QWidget* body = card->findChild<QWidget*>(QStringLiteral("FilterCardBody"));
+		for (QWidget* widget : body != nullptr ? body->findChildren<QWidget*>() : QList<QWidget*>())
+		{
+			if (widget->isVisibleTo(&table) && (qobject_cast<QAbstractButton*>(widget) != nullptr
+				|| qobject_cast<QLineEdit*>(widget) != nullptr || qobject_cast<QComboBox*>(widget) != nullptr
+				|| qobject_cast<QAbstractSpinBox*>(widget) != nullptr || qobject_cast<QAbstractSlider*>(widget) != nullptr
+				|| widget->objectName() == QLatin1String("EditableValue")))
+			{
+				lowest = qMax(lowest, widget->mapTo(cardFrame, QPoint(0, widget->height())).y());
+				const int top = widget->mapTo(cardFrame, QPoint(0, 0)).y();
+				highest = highest < 0 ? top : qMin(highest, top);
+			}
+		}
+		QWidget* header = card->findChild<QWidget*>(QStringLiteral("FilterCardHeader"));
+		if (highest >= 0 && header != nullptr)
+			heights[QStringLiteral("topGap")][highest - header->mapTo(cardFrame, QPoint(0, header->height())).y()]++;
+		heights[QStringLiteral("card")][cardFrame->height()]++;
+		// Where each knob row starts, for its pitch.
+		for (QAbstractSlider* knob : card->findChildren<QAbstractSlider*>())
+		{
+			if (knob->isVisibleTo(&table))
+				heights[QStringLiteral("knobTop")][knob->mapTo(cardFrame, QPoint(0, 0)).y()]++;
+		}
+		if (lowest >= 0)
+			heights[QStringLiteral("bottomGap")][cardFrame->height() - lowest]++;
+	}
+	QString line;
+	for (auto kind = heights.constBegin(); kind != heights.constEnd(); ++kind)
+	{
+		line += QLatin1Char(' ') + kind.key() + QLatin1Char('=');
+		for (auto h = kind.value().constBegin(); h != kind.value().constEnd(); ++h)
+			line += QStringLiteral("%1x%2,").arg(h.key()).arg(h.value());
+	}
+	const PhoneControlMetrics& metrics = PhoneStyle::controlMetrics();
+	std::printf("PHONE_METRIC %s_%s card=\"%s\" font=%d control=%d powerWidth=%d%s\n",
+		qPrintable(skin), qPrintable(mode), qPrintable(cardName), card->fontMetrics().height(), metrics.control,
+		metrics.powerWidth, qPrintable(line));
+}
+
 // Lists what does not fit a phone in the card bodies: a visible widget that
 // reaches past the list's right edge, a control squeezed under its least
 // width, and a typed value field under the skin's phone control height.
@@ -392,37 +490,7 @@ int reportBodyFit(const QString& skin, const QString& mode, FilterTable& table)
 			++findings;
 		}
 		if (qEnvironmentVariableIsSet("PHONE_METRICS"))
-		{
-			QMap<QString, QMap<int, int>> heights;
-			if (QWidget* header = card->findChild<QWidget*>(QStringLiteral("FilterCardHeader")))
-				heights[QStringLiteral("header")][header->height()]++;
-			for (QWidget* widget : card->findChildren<QWidget*>())
-			{
-				if (!widget->isVisibleTo(&table))
-					continue;
-				const char* kind = widget->property("powerToggle").toBool() ? "power"
-					: widget->objectName() == QLatin1String("FilterCardIconButton") ? "headerButton"
-					: qobject_cast<QAbstractSpinBox*>(widget) != nullptr ? "spin"
-					: qobject_cast<QComboBox*>(widget) != nullptr ? "combo"
-					: qobject_cast<QLineEdit*>(widget) != nullptr && qobject_cast<QAbstractSpinBox*>(widget->parentWidget()) == nullptr
-						&& qobject_cast<QComboBox*>(widget->parentWidget()) == nullptr ? "line"
-					: qobject_cast<QPushButton*>(widget) != nullptr ? "push"
-					: qobject_cast<QToolButton*>(widget) != nullptr ? "tool"
-					: qobject_cast<QCheckBox*>(widget) != nullptr ? "check" : nullptr;
-				if (kind != nullptr)
-					heights[QString::fromLatin1(kind)][widget->height()]++;
-			}
-			QString line;
-			for (auto kind = heights.constBegin(); kind != heights.constEnd(); ++kind)
-			{
-				line += QLatin1Char(' ') + kind.key() + QLatin1Char('=');
-				for (auto h = kind.value().constBegin(); h != kind.value().constEnd(); ++h)
-					line += QStringLiteral("%1x%2,").arg(h.key()).arg(h.value());
-			}
-			std::printf("PHONE_METRIC %s_%s card=\"%s\" font=%d control=%d headerControl=%d%s\n", qPrintable(skin),
-				qPrintable(mode), qPrintable(cardName), card->fontMetrics().height(), PhoneStyle::controlHeight(),
-				PhoneStyle::controlMetrics().headerControl, qPrintable(line));
-		}
+			printCardMetrics(skin, mode, table, card, cardName);
 		QWidget* frame = card->findChild<QWidget*>(QStringLiteral("FilterCardRow"));
 		for (QWidget* widget : card->findChildren<QWidget*>())
 		{
@@ -468,10 +536,11 @@ int reportBodyFit(const QString& skin, const QString& mode, FilterTable& table)
 			const bool control = qobject_cast<QLabel*>(widget) != nullptr || qobject_cast<QAbstractButton*>(widget) != nullptr
 				|| qobject_cast<QLineEdit*>(widget) != nullptr || qobject_cast<QComboBox*>(widget) != nullptr
 				|| qobject_cast<QAbstractSpinBox*>(widget) != nullptr;
-			// A card header's icon button is held to a square of the skin's
-			// header control height; its least width counts padding the cap
-			// never draws (docs/PhoneLayout.md), so a header button at least
-			// that tall and wide is not a squeeze.
+			// A card header's icon button is held to its desktop cap (a square
+			// of the header control height, the power switch at the skin's
+			// own size); its least width counts padding the cap never draws
+			// (docs/PhoneLayout.md), so a header button at least that tall and
+			// wide is not a squeeze.
 			// The narrowed chevron (a header short of room for its title) is
 			// its 16 px glyph with 8 px each side; it counts too while the glyph
 			// has that room.
@@ -480,8 +549,9 @@ int reportBodyFit(const QString& skin, const QString& mode, FilterTable& table)
 				&& widget->objectName() == QLatin1String("FilterCardIconButton")
 				&& widget->parentWidget() != nullptr
 				&& widget->parentWidget()->objectName() == QLatin1String("FilterCardHeader")
-				&& widget->height() >= PhoneStyle::controlMetrics().headerControl
-				&& (widget->width() >= PhoneStyle::controlMetrics().headerControl
+				&& widget->height() >= PhoneStyle::controlMetrics().control
+				&& (widget->width() >= (widget->property("powerToggle").toBool() ? PhoneStyle::controlMetrics().powerWidth
+					: PhoneStyle::controlMetrics().control)
 					|| (headerButton->text().isEmpty() && widget->width() >= headerButton->iconSize().width() + 16));
 			if (control && !headerTarget && widget->sizePolicy().horizontalPolicy() != QSizePolicy::Ignored
 				&& widget->width() + 1 < widget->minimumSizeHint().width()
@@ -560,6 +630,34 @@ bool renderCardsPicture(const MainWindow& window, FilterTable& table, QScrollAre
 	return ok;
 }
 
+// Lists what an open sheet leaves under the bottom inset: a control of the
+// sheet, as far as it shows, inside the band the system bars cover.
+void reportSheetInset(const MainWindow& window, const QString& name)
+{
+	const int inset = PhoneLayout::bottomInset(&window);
+	BottomSheet* sheet = openSheet(window);
+	if (inset <= 0 || sheet == nullptr)
+		return;
+	const QRect covered(0, window.height() - inset, window.width(), inset);
+	for (QWidget* widget : sheet->findChildren<QWidget*>())
+	{
+		if (!widget->isVisible() || (qobject_cast<QAbstractButton*>(widget) == nullptr
+			&& qobject_cast<QAbstractSlider*>(widget) == nullptr && qobject_cast<QLineEdit*>(widget) == nullptr
+			&& qobject_cast<QComboBox*>(widget) == nullptr && qobject_cast<QAbstractSpinBox*>(widget) == nullptr))
+			continue;
+		QRect shown(widget->mapTo(&window, QPoint(0, 0)), widget->size());
+		for (QWidget* parent = widget->parentWidget(); parent != nullptr && parent != &window; parent = parent->parentWidget())
+			shown &= QRect(parent->mapTo(&window, QPoint(0, 0)), parent->size());
+		if (shown.intersects(covered))
+		{
+			std::printf("PHONE_INSET %s widget=%s#%s shows %d..%d inset from %d\n", qPrintable(name),
+				widget->metaObject()->className(), qPrintable(widget->objectName()), shown.top(), shown.bottom(),
+				covered.top());
+		}
+	}
+	std::fflush(stdout);
+}
+
 bool renderPhoneShot(const Options& options, const QSize& size, const QString& configPath, const QString& skin,
 	bool dark, const QDir& output, const QString& suffix, bool fullGallery, Manifest& manifest)
 {
@@ -590,6 +688,7 @@ bool renderPhoneShot(const Options& options, const QSize& size, const QString& c
 	const QString mode = dark ? QStringLiteral("dark") : QStringLiteral("light");
 	const QString base = skin + QLatin1Char('_') + mode + suffix;
 	auto shoot = [&](const QString& scene) {
+		reportSheetInset(window, base + QLatin1Char('_') + scene);
 		return savePhonePicture(window.grab(), output, base + QLatin1Char('_') + scene + QStringLiteral(".png"),
 			skin, mode, scene, window, *table, manifest);
 	};
@@ -950,6 +1049,14 @@ int run(const QStringList& arguments)
 				succeeded = renderPhoneShot(options, options.size, configPath, skin, dark, output, QString(), true,
 					manifest) && succeeded;
 			succeeded = renderStates(configPath, skin, output, manifest) && succeeded;
+		}
+		// The sheets over a stand-in for Android's navigation bar, once.
+		if (options.bottomInset > 0 && options.skins.contains(QStringLiteral("studio")))
+		{
+			PhoneLayout::setPreviewBottomInset(options.bottomInset);
+			succeeded = renderPhoneShot(options, options.size, configPath, QStringLiteral("studio"), true, output,
+				QStringLiteral("_inset%1").arg(options.bottomInset), true, manifest) && succeeded;
+			PhoneLayout::setPreviewBottomInset(0);
 		}
 		// The narrowest common phone, once.
 		if (options.skins.contains(QStringLiteral("studio")))

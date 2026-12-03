@@ -112,6 +112,9 @@ protected:
 private:
 	void layoutPanel();
 
+	// The panel's padding above its title and below its content, over the
+	// system bars' inset at the bottom.
+	static constexpr int PanelPadding = 8;
 	QPointer<QWidget> host;
 	QWidget* panelWidget = nullptr;
 	QVBoxLayout* panelLayout = nullptr;
