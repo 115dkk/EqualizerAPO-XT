@@ -564,7 +564,10 @@ namespace
 		// the same buffers: the difference is the delay the processor added,
 		// the one number both the reference and the first-period check take
 		// the shift from. Driven directly (--wrapper none) the two are one
-		// driver and the shift is zero.
+		// driver and the shift is zero. The wrapper also reports the
+		// configuration's fixed delay (audit #566 question 8); the reference
+		// already holds it, and the whole-block division drops it as long as
+		// it is shorter than a block (probe-config.txt delays by 3 samples).
 		long inputLatency = 0, outputLatency = 0;
 		wrapper->getLatencies(&inputLatency, &outputLatency);
 		long targetInputLatency = 0, targetOutputLatency = 0;

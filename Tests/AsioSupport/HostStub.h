@@ -33,6 +33,7 @@ namespace asiotest
 		{
 			bool supportsTimeInfo = true;
 			bool supportsResetRequest = true;
+			bool supportsLatenciesChanged = true;
 			bool callOutputReady = false;
 			bool proAudioCallback = false;   // MMCSS Pro Audio on the driver's callback thread, as a DAW does
 			unsigned outputSeed = 7;      // 0 = silence
@@ -257,7 +258,9 @@ namespace asiotest
 					return options_.supportsTimeInfo ? 1 : 0;
 				if (value == kAsioResetRequest)
 					return options_.supportsResetRequest ? 1 : 0;
-				if (value == kAsioEngineVersion || value == kAsioLatenciesChanged)
+				if (value == kAsioLatenciesChanged)
+					return options_.supportsLatenciesChanged ? 1 : 0;
+				if (value == kAsioEngineVersion)
 					return 1;
 				return 0;
 			case kAsioEngineVersion:

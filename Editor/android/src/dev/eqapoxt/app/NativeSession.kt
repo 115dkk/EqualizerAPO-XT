@@ -11,6 +11,13 @@ object NativeSession {
         System.loadLibrary("eapoxt_session")
     }
 
+    fun ensureLoaded() = Unit
+
+    /** A public NDK API duplicates SharedMemory without hidden Java fd access.
+     * The caller owns the returned fd and must close it after nativeStart duplicates it.
+     */
+    external fun nativeDupRingFd(memory: android.os.SharedMemory): Int
+
     external fun nativeStart(
         ringFd: Int,
         configDir: String,

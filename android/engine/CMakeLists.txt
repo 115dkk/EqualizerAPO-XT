@@ -234,6 +234,7 @@ eapo_android_test(HybridConvTests ${HYBRID_CONV_TEST_SOURCES})
 
 set(ENGINE_ORCHESTRATION_TEST_SOURCES
     ${CMAKE_CURRENT_LIST_DIR}/AndroidAllocationGate.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/ConfigWatcherPosixTests.cpp
     ${EAPO_ROOT}/Tests/EngineOrchestrationTests/ChannelInheritanceTests.cpp
     ${EAPO_ROOT}/Tests/EngineOrchestrationTests/ConfigLoadTests.cpp
     ${EAPO_ROOT}/Tests/EngineOrchestrationTests/EngineOrchestrationTests.cpp

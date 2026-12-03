@@ -1,0 +1,187 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+package dev.eqapoxt.app
+
+import android.annotation.SuppressLint
+import android.content.ComponentName
+import android.content.ContentUris
+import android.content.ContentValues
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Handler
+import android.os.Looper
+import android.provider.MediaStore
+import android.service.quicksettings.TileService
+import android.util.Log
+import org.json.JSONObject
+import rikka.shizuku.Shizuku
+import java.util.concurrent.Executors
+
+/** Stable JNI entry points. Starts must originate in a visible activity or a tile click. */
+@SuppressLint("StaticFieldLeak") // App context only; the active service clears itself in onDestroy.
+object Processing {
+    @Volatile private var app: Context? = null
+    @Volatile private var initializationError: String? = null
+    @Volatile internal var service: ProcessingService? = null
+    private val main = Handler(Looper.getMainLooper())
+    private val io = Executors.newSingleThreadExecutor()
+    @Volatile private var notifiedState: ProcessingStatus? = null
+
+    @Synchronized internal fun initialize(context: Context) {
+        if (app != null) return
+        app = context.applicationContext
+        try { ProcessingPaths.prepare(context.applicationContext) }
+        catch (error: Throwable) {
+            initializationError = error.stackTraceToString()
+            Log.e("EqapoProcessing", "Native initialization failed", error)
+            ProcessingState.reset(ProcessingStatus.Failed, requireNotNull(initializationError))
+        }
+        ProcessingState.addListener {
+            val state = ProcessingState.state
+            if (state != notifiedState) {
+                notifiedState = state
+                main.post {
+                    service?.updateNotification()
+                    runCatching { TileService.requestListeningState(requireNotNull(app), ComponentName(requireNotNull(app), ProcessingTile::class.java)) }
+                }
+            }
+        }
+        Shizuku.addBinderReceivedListenerSticky { refreshAvailability() }
+        Shizuku.addBinderDeadListener {
+            main.post {
+                ProcessingState.reset(ProcessingStatus.ShizukuNotRunning, "Shizuku disconnected")
+                service?.requestStop()
+            }
+        }
+        Shizuku.addRequestPermissionResultListener { _, _ -> refreshAvailability() }
+        refreshAvailability()
+    }
+
+    private fun onMain(action: () -> Unit) {
+        if (Looper.myLooper() == Looper.getMainLooper()) action() else main.post(action)
+    }
+
+    private fun availability(context: Context): Pair<ProcessingStatus, String>? {
+        if (!Shizuku.pingBinder()) {
+            val installed = try {
+                context.packageManager.getPackageInfo("moe.shizuku.privileged.api", PackageManager.PackageInfoFlags.of(0))
+                true
+            } catch (_: PackageManager.NameNotFoundException) { false }
+            return if (installed) ProcessingStatus.ShizukuNotRunning to "Shizuku is not running"
+                else ProcessingStatus.ShizukuMissing to "Shizuku is not installed"
+        }
+        if (Shizuku.isPreV11()) return ProcessingStatus.Failed to "Update Shizuku"
+        if (Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED)
+            return ProcessingStatus.ShizukuPermissionNeeded to "Shizuku permission needed; request again if its dialog did not appear"
+        if (Shizuku.getUid() != 2000) return ProcessingStatus.Failed to "Start Shizuku over adb as shell UID 2000"
+        return null
+    }
+
+    private fun refreshAvailability() = onMain {
+        if (ProcessingState.state !in setOf(ProcessingStatus.Off, ProcessingStatus.ShizukuMissing,
+                ProcessingStatus.ShizukuNotRunning, ProcessingStatus.ShizukuPermissionNeeded)) return@onMain
+        val context = app ?: return@onMain
+        try {
+            val missing = availability(context)
+            ProcessingState.reset(missing?.first ?: ProcessingStatus.Off, missing?.second ?: "")
+        } catch (error: Throwable) { ProcessingState.reset(ProcessingStatus.Failed, error.stackTraceToString()) }
+    }
+
+    @JvmStatic fun start(context: Context) = onMain {
+        initialize(context)
+        if (ProcessingState.state == ProcessingStatus.On || ProcessingState.state == ProcessingStatus.Starting) return@onMain
+        try {
+            initializationError?.let { error(it) }
+            ProcessingPaths.error()?.let { error(it) }
+            val missing = availability(context)
+            if (missing != null) { ProcessingState.reset(missing.first, missing.second); return@onMain }
+            val token = ProcessingState.begin()
+            try {
+                // Do this during the tile click/visible activity callback, not after an async bind.
+                context.startForegroundService(Intent(context, ProcessingService::class.java)
+                    .setAction(ProcessingService.START).putExtra(ProcessingService.TOKEN, token))
+            } catch (error: Throwable) {
+                ProcessingState.fail(token, error.stackTraceToString())
+            }
+        } catch (error: Throwable) { ProcessingState.reset(ProcessingStatus.Failed, error.stackTraceToString()) }
+    }
+
+    @JvmStatic fun stop(context: Context) = onMain {
+        ProcessingState.reset(ProcessingStatus.Off, "Stopped")
+        val current = service
+        if (current != null) current.requestStop()
+        else context.stopService(Intent(context, ProcessingService::class.java))
+    }
+
+    @JvmStatic fun requestShizukuPermission() = onMain {
+        if (app == null) return@onMain
+        try {
+            if (!Shizuku.pingBinder()) { refreshAvailability(); return@onMain }
+            if (Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) { refreshAvailability(); return@onMain }
+            ProcessingState.reset(ProcessingStatus.ShizukuPermissionNeeded, "Waiting for Shizuku permission")
+            // No sticky 'request in flight' flag: Android 17/Shizuku may drop the first dialog.
+            Shizuku.requestPermission(71)
+        } catch (error: Throwable) {
+            Log.e("EqapoProcessing", "Permission request failed", error)
+            val state = if (Shizuku.pingBinder()) ProcessingStatus.ShizukuPermissionNeeded else ProcessingStatus.ShizukuNotRunning
+            ProcessingState.reset(state, error.toString())
+        }
+    }
+
+    /** Called before QApplication. A mismatch is permanent for this process and stops any session. */
+    @JvmStatic fun prepareEditorPaths(config: String, wisdom: String): Boolean {
+        return try {
+            initializationError?.let { error(it) }
+            check(ProcessingPaths.verifyEditor(requireNotNull(app), config, wisdom)) { ProcessingPaths.error() ?: "Path verification failed" }
+            true
+        } catch (error: Throwable) {
+            initializationError = error.stackTraceToString()
+            Log.e("EqapoProcessing", "Editor/service path verification failed", error)
+            ProcessingState.reset(ProcessingStatus.Failed, requireNotNull(initializationError))
+            onMain { service?.requestStop() }
+            false
+        }
+    }
+
+    @JvmStatic fun snapshot(): String {
+        val value = ProcessingState.current
+        return JSONObject().put("state", value.state.name).put("detail", value.detail)
+            .put("stats", JSONObject(value.stats)).put("lastError", value.lastError).toString()
+    }
+
+    internal fun writeSnapshot(context: Context) {
+        io.execute {
+            try {
+                val resolver = context.applicationContext.contentResolver
+                val collection = MediaStore.Downloads.EXTERNAL_CONTENT_URI
+                val name = "eqapoxt-processing.json"
+                val existing = resolver.query(collection, arrayOf(MediaStore.MediaColumns._ID),
+                    "${MediaStore.MediaColumns.DISPLAY_NAME}=? AND ${MediaStore.MediaColumns.RELATIVE_PATH}=? AND ${MediaStore.MediaColumns.OWNER_PACKAGE_NAME}=?",
+                    arrayOf(name, "Download/", context.packageName), null)?.use {
+                    if (it.moveToFirst()) ContentUris.withAppendedId(collection, it.getLong(0)) else null
+                }
+                val uri = existing ?: requireNotNull(resolver.insert(collection, ContentValues().apply {
+                    put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+                    put(MediaStore.MediaColumns.RELATIVE_PATH, "Download/")
+                    put(MediaStore.MediaColumns.MIME_TYPE, "application/json")
+                    put(MediaStore.MediaColumns.IS_PENDING, 1)
+                }))
+                try {
+                    requireNotNull(resolver.openOutputStream(uri, "rwt")).bufferedWriter().use { it.write(snapshot()) }
+                    resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
+                    Log.i("EqapoProcessing", "Snapshot written to $uri")
+                } catch (error: Throwable) {
+                    if (existing == null) resolver.delete(uri, null, null)
+                    throw error
+                }
+            } catch (error: Throwable) { Log.e("EqapoProcessing", "Snapshot export failed", error) }
+        }
+    }
+
+    internal fun stateText(context: Context): String = context.getString(when (ProcessingState.state) {
+        ProcessingStatus.On -> R.string.processing_on
+        ProcessingStatus.ShizukuMissing, ProcessingStatus.ShizukuNotRunning -> R.string.processing_shizuku_not_running
+        ProcessingStatus.ShizukuPermissionNeeded -> R.string.processing_shizuku_permission_needed
+        else -> R.string.processing_off
+    })
+}
