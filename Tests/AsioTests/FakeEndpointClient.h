@@ -110,12 +110,15 @@ namespace asiotest
 			return S_OK;
 		}
 
-		HRESULT getCaptureBuffer(BYTE** data, UINT32* frames, DWORD* flags, UINT64* position) noexcept override
+		HRESULT getCaptureBuffer(BYTE** data, UINT32* frames, DWORD* flags, UINT64* position, UINT64* qpcPosition) noexcept override
 		{
 			*data = buffer_.data();
 			*frames = captureFrames_;
 			*flags = 0;
 			*position = 0;
+			// No packet time: the follower takes the moment it saw the packet.
+			if (qpcPosition != nullptr)
+				*qpcPosition = 0;
 			return S_OK;
 		}
 		HRESULT releaseCaptureBuffer(UINT32) noexcept override {captureFrames_ = 0; return S_OK;}

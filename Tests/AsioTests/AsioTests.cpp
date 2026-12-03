@@ -1003,6 +1003,65 @@ namespace
 		harness.expectEqual(std::string(output.name), std::string("TOPPING USB DAC Out 2"), "the output carries the DAC's name");
 	}
 
+	// #575: a DAC and a measurement microphone are two devices on two
+	// clocks. The drift follower keeps the input on the playback clock, and
+	// the input latency the host sees is the cushion it keeps: one device
+	// period, one packet and half a packet until it has settled.
+	TEST_CASE(AsioTests, testWasapiTwoDevicesRunTheFollowerAndReportItsCushion)
+	{
+		auto render = fakeRenderSetup(std::make_unique<asiotest::FakeEndpointClient>(5), 256);
+		render.containerId = {0x6d241b5e, 0xcf73, 0x4043, {0xa8, 0x5f, 0xef, 0x11, 0xd4, 0x67, 0x09, 0x55}};
+		auto capture = fakeRenderSetup(std::make_unique<asiotest::FakeEndpointClient>(5), 256);
+		capture.containerId = {0x466a3acf, 0x0324, 0x46f9, {0x9a, 0x38, 0xfb, 0x08, 0xff, 0xdd, 0x20, 0x8e}};
+		eapo::asio::WasapiExclusiveTarget target(std::move(render), std::move(capture));
+		asiotest::HostStub::Options hostOptions;
+		hostOptions.sampleType = ASIOSTFloat32LSB;
+		hostOptions.outputSeed = 0;
+		asiotest::HostStub host(hostOptions);
+		host.openChannels(2, 2);
+		harness.requireEqual(target.init(nullptr), ASIOTrue, "the two devices initialize");
+		harness.requireEqual(host.createBuffers(&target, 256), ASE_OK, "their stream buffers open at 256 frames");
+		long input = 0;
+		long output = 0;
+		harness.requireEqual(target.getLatencies(&input, &output), ASE_OK, "the latencies are reported");
+		harness.expectEqual(input, 640L, "the input latency is the follower's cushion, 256 + 256 + 128");
+		harness.requireEqual(target.start(), ASE_OK, "the two-device stream starts");
+		const bool switched = waitUntil([&host] {return host.switches() >= 8;}, 5000);
+		target.stop();
+		harness.expect(switched, "the two-device stream completes eight buffer switches");
+		harness.expect(target.counters().follower, "two devices run the drift follower");
+		host.disposeBuffers();
+	}
+
+	// One device's playback and recording endpoints share a clock: no
+	// follower, and the input latency stays the captured device period.
+	TEST_CASE(AsioTests, testWasapiOneDeviceKeepsTheSharedClockPath)
+	{
+		const GUID device = {0x6d241b5e, 0xcf73, 0x4043, {0xa8, 0x5f, 0xef, 0x11, 0xd4, 0x67, 0x09, 0x55}};
+		auto render = fakeRenderSetup(std::make_unique<asiotest::FakeEndpointClient>(5), 256);
+		render.containerId = device;
+		auto capture = fakeRenderSetup(std::make_unique<asiotest::FakeEndpointClient>(5), 256);
+		capture.containerId = device;
+		eapo::asio::WasapiExclusiveTarget target(std::move(render), std::move(capture));
+		asiotest::HostStub::Options hostOptions;
+		hostOptions.sampleType = ASIOSTFloat32LSB;
+		hostOptions.outputSeed = 0;
+		asiotest::HostStub host(hostOptions);
+		host.openChannels(2, 2);
+		harness.requireEqual(target.init(nullptr), ASIOTrue, "the device's two endpoints initialize");
+		harness.requireEqual(host.createBuffers(&target, 256), ASE_OK, "their stream buffers open at 256 frames");
+		long input = 0;
+		long output = 0;
+		harness.requireEqual(target.getLatencies(&input, &output), ASE_OK, "the latencies are reported");
+		harness.expectEqual(input, 256L, "the input latency is one device period, 1 x 256");
+		harness.requireEqual(target.start(), ASE_OK, "the one-device stream starts");
+		const bool switched = waitUntil([&host] {return host.switches() >= 8;}, 5000);
+		target.stop();
+		harness.expect(switched, "the one-device stream completes eight buffer switches");
+		harness.expectFalse(target.counters().follower, "one device keeps the shared-clock path");
+		host.disposeBuffers();
+	}
+
 	TEST_CASE(AsioTests, testWasapiChannelNameShortensTheDeviceButKeepsTheChannel)
 	{
 		auto capture = fakeRenderSetup(std::make_unique<asiotest::FakeEndpointClient>(5), 256);

@@ -17,6 +17,9 @@
 	event driven at the ASIO buffer size; when both are present the playback
 	stream is the clock and captured packets are queued into the input
 	buffers, zero-filled when the recording side has not delivered yet.
+	The two endpoints may also belong to two devices on two clocks (#575):
+	then the drift follower (asio/DriftFollower.h) keeps the recording side
+	on the playback clock.
 
 	Exclusive mode takes integer containers on most hardware, so the sample
 	type reported per channel is whatever the endpoint accepted at the
@@ -45,6 +48,7 @@
 
 #include "asio/AsioSdk.h"
 #include "asio/ComObject.h"
+#include "asio/DriftFollower.h"
 #include "asio/HostCallbacks.h"
 #include "platform/windows/ComPtr.h"
 #include "platform/windows/EndpointId.h"
@@ -89,8 +93,10 @@ namespace eapo::asio
 			virtual HRESULT getRenderBuffer(UINT32 frames, BYTE** data) noexcept = 0;
 			virtual HRESULT releaseRenderBuffer(UINT32 frames, DWORD flags) noexcept = 0;
 			virtual HRESULT getNextPacketSize(UINT32* frames) noexcept = 0;
+			// qpcPosition (may be null): when the packet's first frame was
+			// recorded, in 100 ns units of the performance counter.
 			virtual HRESULT getCaptureBuffer(BYTE** data, UINT32* frames, DWORD* flags,
-				UINT64* devicePosition) noexcept = 0;
+				UINT64* devicePosition, UINT64* qpcPosition) noexcept = 0;
 			virtual HRESULT releaseCaptureBuffer(UINT32 frames) noexcept = 0;
 		};
 
@@ -104,6 +110,7 @@ namespace eapo::asio
 			unsigned sampleRate = 0;
 			REFERENCE_TIME minPeriodHns = 0;
 			Container container;
+			GUID containerId = GUID_NULL;   // PKEY_Device_ContainerId: the physical device the endpoint belongs to
 		};
 
 		// The containers in the order they are tried at a sample rate: the
@@ -236,7 +243,9 @@ namespace eapo::asio
 		// The recording side's frames between the device's packets and the
 		// ASIO periods. Holds at most `capacityFrames` (two device periods);
 		// older audio makes way so the input never drifts further than that
-		// behind the output clock.
+		// behind the output clock. With the drift follower the capacity is
+		// eight device periods: the follower keeps the level, the capacity
+		// only bounds it.
 		class CaptureQueue
 		{
 		public:
@@ -383,6 +392,12 @@ namespace eapo::asio
 			uint64_t serviceMaxUs = 0;
 			// The device period in ASIO periods the stream settled on.
 			uint64_t bridge = 1;
+			// Two devices (#575): whether the drift follower ran, the level it
+			// kept, and the frames it dropped and repeated.
+			bool follower = false;
+			uint64_t followerTargetFrames = 0;
+			uint64_t driftDroppedFrames = 0;
+			uint64_t driftRepeatedFrames = 0;
 		};
 		Counters counters() const noexcept;
 
@@ -401,6 +416,7 @@ namespace eapo::asio
 			unsigned long channelMask = 0;
 			unsigned deviceRate = 0;
 			REFERENCE_TIME minPeriodHns = 0;            // from GetDevicePeriod, independent of sample rate
+			GUID containerId = GUID_NULL;               // PKEY_Device_ContainerId; GUID_NULL when unknown
 			wasapi::Container container;                // negotiated for the current rate
 			bool haveContainer = false;
 			std::vector<std::vector<unsigned char>> planes[2];   // [half][channel], the ASIO buffers; live from createBuffers to disposeBuffers
@@ -423,6 +439,7 @@ namespace eapo::asio
 
 		bool openPort(Port& port, IMMDeviceEnumerator* enumerator, char* message);
 		bool negotiate(Port& port, unsigned rate, wasapi::Container* found) const;
+		bool twoClocks() const noexcept;
 		HRESULT initializeStream(Port& port, long frames, unsigned bridge);
 		bool prepareStreams(long frames, unsigned bridge, char* message);
 		bool rebridge(unsigned factor) noexcept;
@@ -433,11 +450,19 @@ namespace eapo::asio
 		void servePeriod(long half) noexcept;
 		void commitOutput(long half) noexcept;
 		void drainCapture(Port& port) noexcept;
+		void resetFollower(long frames, long deviceFrames) noexcept;
 		void setError(const char* message) noexcept;
 		void fillTimeInfo(ASIOTime& time) const noexcept;
 
 		Port ports_[2];                   // [0] playback (outputs), [1] recording (inputs)
 		bool injectedEndpoints_ = false;
+		// Two devices (#575): set by init when both endpoints are present and
+		// do not share a clock. The follower is the stream thread's, apart
+		// from createBuffers, which runs while no stream thread does.
+		bool followerMode_ = false;
+		wasapi::DriftFollower follower_;
+		std::atomic<long> followerTarget_{0};   // follower_.targetFrames() for getLatencies on the host's thread
+		uint64_t eventNanos_ = 0;               // stream thread: when the current playback event came
 		bool initialized_ = false;
 		bool prepared_ = false;
 		std::atomic<bool> running_{false};
