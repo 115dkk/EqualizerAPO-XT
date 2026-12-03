@@ -46,12 +46,14 @@ public:
 	void previewCheckDevice(int sectionRow, int deviceRow);
 	void previewOpenTroubleshooting();
 	void previewRemoveBuffer();
+	void previewLoopback();
 
 	void previewAsioEntry();
 	void previewReceive();
 
 private:
 	void showAsioWaitTime(bool shown);
+	void showAsioLoopbackPoint(bool shown);
 	void placeAsioOptions(bool underAsioEntry);
 	bool readAsioOption(const QObject* sender, eapo::asio::EntryOptions& options) const;
 	void setupChrome();

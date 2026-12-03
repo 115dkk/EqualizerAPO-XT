@@ -117,7 +117,7 @@ Current work areas:
    with REW ([#575](https://github.com/115dkk/EqualizerAPO-XT/issues/575)):
    the channels carry their device's name
    ([#590](https://github.com/115dkk/EqualizerAPO-XT/pull/590)), and an
-   entry can offer loopback inputs that carry its outputs back
+   entry can loop its outputs back to inputs
    ([#591](https://github.com/115dkk/EqualizerAPO-XT/pull/591)); next, one
    entry that pairs a playback endpoint with a recording endpoint of another
    device, kept on the playback clock.

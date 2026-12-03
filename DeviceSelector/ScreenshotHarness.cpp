@@ -160,6 +160,11 @@ int ScreenshotHarness::runSkinShots(QApplication& app)
 			dialog.previewRemoveBuffer();
 			QApplication::processEvents();
 			save(QStringLiteral("asiowait"));
+			// "Loop back the outputs" ticked: the choice of signal unfolds
+			// beside it.
+			dialog.previewLoopback();
+			QApplication::processEvents();
+			save(QStringLiteral("asioloopback"));
 			// Back on the endpoint with "Send" ticked: the receive resampling
 			// option unfolds to its right.
 			dialog.previewSelectDevice(0, 0);

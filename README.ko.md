@@ -105,7 +105,7 @@ EqualizerAPO-XT는 Windows용 시스템 전체 이퀄라이저인 [Equalizer APO
    작업([#575](https://github.com/115dkk/EqualizerAPO-XT/issues/575))을
    진행하고 있습니다. 채널 이름에 장치 이름을 넣었고
    ([#590](https://github.com/115dkk/EqualizerAPO-XT/pull/590)), 출력을
-   입력으로 되돌려 주는 루프백 입력을 만들었습니다
+   입력으로 되돌려 주는 루프백 출력을 만들었습니다
    ([#591](https://github.com/115dkk/EqualizerAPO-XT/pull/591)). 다음으로
    재생 엔드포인트와 다른 장치의 녹음 엔드포인트를 재생 쪽 시계에 맞춰 한
    항목으로 묶습니다.

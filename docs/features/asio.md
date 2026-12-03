@@ -364,7 +364,7 @@ also across a stop and start on a driver that carries its own position on
 instead of returning it to zero as asio.h asks. Not yet run with a real
 device, DAW or player.
 
-## Loopback inputs
+## Looping the outputs back
 
 Measurement software such as REW can time a measurement against a loopback:
 the signal it sends to an output comes back on an input, and the
@@ -372,10 +372,13 @@ microphone's delay is measured against that copy. With a DAC and a separate
 measurement microphone there is no output to cable back into an input, so an
 entry can offer the loopback itself (#575).
 
-**Loopback inputs** in the entry's options adds one input per output, after
-the device's own inputs: `Loopback Out 1`, `Loopback Out 2` and so on. Each
-carries what its output played, one application buffer later, on the same
-clock as the outputs, so it never drifts.
+**Loop back the outputs** in the entry's options adds one input per output,
+after the device's own inputs: `Loopback Out 1`, `Loopback Out 2` and so on.
+Each carries what its output played, one application buffer later, on the
+same clock as the outputs, so it never drifts. The option names the outputs
+because they are what is looped back; the application sees the copies as
+inputs. While the box is ticked, a choice beside it sets which signal comes
+back, before the EQ unless changed:
 
 - **Before the EQ** carries the application's own output, sample for sample.
 - **After the EQ** carries what the device was handed in the previous buffer,
@@ -422,9 +425,10 @@ entry shows them on its own page; an endpoint's entry shows them under
   converts the application's audio when it plays at another rate (see
   [Holding the device at one sample rate](#holding-the-device-at-one-sample-rate)).
   At the device's own rate nothing is converted.
-- **Loopback inputs** adds one input per output that carries what the output
-  played, one buffer later, taken before or after the EQ (see
-  [Loopback inputs](#loopback-inputs)).
+- **Loop back the outputs** adds one input per output that carries what the
+  output played, one buffer later; the choice that unfolds beside it takes
+  the signal before or after the EQ (see
+  [Looping the outputs back](#looping-the-outputs-back)).
 
 The record behind an entry lives under
 `HKEY_LOCAL_MACHINE\SOFTWARE\EqualizerAPO\ASIO\<wrapper CLSID>`: `Mode`,
@@ -434,7 +438,7 @@ The record behind an entry lives under
 `AllowResampling` (see
 [Holding the device at one sample rate](#holding-the-device-at-one-sample-rate)),
 `Loopback` (0 none, 1 before the EQ, 2 after it; see
-[Loopback inputs](#loopback-inputs)).
+[Looping the outputs back](#looping-the-outputs-back)).
 
 ## When something is off
 
@@ -488,5 +492,5 @@ DAW; hosts that process outside the buffer callback without calling
 wrapper learns their habit. The 64-bit float option has been exercised by
 the probe standing in for the application, not by an application that
 outputs 64-bit float. Holding the device at one sample rate has been run
-with the test driver and a test endpoint only. The loopback inputs have been
+with the test driver and a test endpoint only. The looped-back outputs have been
 run with the test driver only, not with REW.

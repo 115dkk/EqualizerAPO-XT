@@ -57,12 +57,12 @@ Die Funktion ist optional, weil die Umwandlung Rechenleistung benötigt und etwa
     </message>
     <message>
         <location line="-5"/>
-        <location line="+442"/>
+        <location line="+458"/>
         <source>Info</source>
         <translation>Info</translation>
     </message>
     <message>
-        <location line="-442"/>
+        <location line="-458"/>
         <source>A registry value that is required for the operation of Equalizer APO was not set correctly. This might have been caused by a driver installation or uninstallation. The value has been corrected. A reboot may be required so that the changes can take effect.</source>
         <translation>Ein Registrywert, der für den Betrieb von Equalizer APO erforderlich ist, war nicht korrekt gesetzt. Dies könnte durch eine Treiberinstallation oder -deinstallation ausgelöst worden sein. Der Wert ist nun korrigiert. Ein Neustart kann erforderlich sein, damit die Änderungen wirksam werden.</translation>
     </message>
@@ -89,7 +89,7 @@ Die Funktion ist optional, weil die Umwandlung Rechenleistung benötigt und etwa
         <translation type="vanished">Einzelheiten finden Sie in %1.</translation>
     </message>
     <message>
-        <location line="+748"/>
+        <location line="+768"/>
         <source>APO will be uninstalled</source>
         <translation>APO wird deinstalliert</translation>
     </message>
@@ -139,7 +139,7 @@ Die Funktion ist optional, weil die Umwandlung Rechenleistung benötigt und etwa
         <translation>Nicht angeschlossen</translation>
     </message>
     <message>
-        <location line="-424"/>
+        <location line="-428"/>
         <source>Upgrades available</source>
         <translation>Aktualisierungen verfügbar</translation>
     </message>
@@ -159,13 +159,13 @@ Die Funktion ist optional, weil die Umwandlung Rechenleistung benötigt und etwa
         <translation>Um die Änderungen anzuwenden, sollte Windows neugestartet werden. Jetzt neustarten?</translation>
     </message>
     <message>
-        <location line="+365"/>
+        <location line="+369"/>
         <source>APO will be installed</source>
         <translation>APO wird installiert</translation>
     </message>
     <message>
-        <location line="-744"/>
-        <location line="+557"/>
+        <location line="-764"/>
+        <location line="+575"/>
         <source>Cancel</source>
         <translation>Abbrechen</translation>
     </message>
@@ -175,7 +175,7 @@ Die Funktion ist optional, weil die Umwandlung Rechenleistung benötigt und etwa
         <translation>Schließen</translation>
     </message>
     <message>
-        <location line="-189"/>
+        <location line="-191"/>
         <source>This dialog can be reopened anytime by launching Device Selector from the start menu.</source>
         <translation>Dieser Dialog kann jederzeit erneut geöffnet werden, indem Device Selector aus dem Startmenü gestartet wird.</translation>
     </message>
@@ -205,7 +205,7 @@ Die Funktion ist optional, weil die Umwandlung Rechenleistung benötigt und etwa
         <translation type="vanished">Status</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="-370"/>
+        <location filename="../DeviceSelector.cpp" line="-386"/>
         <source>Troubleshooting options (only use in case of problems)</source>
         <translation>Problemlösungsoptionen (nur im Fall von Problemen verwenden)</translation>
     </message>
@@ -296,7 +296,22 @@ ACHTUNG: Einige Soundkartentreiber erzeugen unerwünschte Geräusche, wenn diese
         <translation>Meldet der Anwendung, dass alle Kanäle 64-Bit-Gleitkomma verwenden, sodass eine Anwendung, die in diesem Format mischt, ihre Audiodaten ohne vorherige Konvertierung senden kann. Das Gerät behält sein eigenes Format; die Konvertierung erfolgt nach dem EQ. Deaktivieren Sie diese Option, wenn die Anwendung das Gerät nicht öffnen kann oder der Ton nicht stimmt.</translation>
     </message>
     <message>
-        <location line="-104"/>
+        <location line="+60"/>
+        <source>Adds one input per output that carries what the output played, one buffer later, so a measurement program such as REW can use it as a timing reference. The choice beside it sets which signal comes back. While the entry converts the sample rate, the after-the-EQ inputs are silent.</source>
+        <translation>Fügt für jeden Ausgang einen Eingang hinzu, der das von diesem Ausgang wiedergegebene Signal um die Dauer eines Puffers verzögert zurückliefert, damit ein Messprogramm wie REW es als Zeitreferenz nutzen kann. Die Auswahl daneben legt fest, welches Signal zurückkommt. Während der Eintrag die Abtastrate umwandelt, bleiben die Eingänge nach dem EQ stumm.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Loop back the outputs</source>
+        <translation>Loopback der Ausgänge</translation>
+    </message>
+    <message>
+        <location line="+23"/>
+        <source>Before the EQ: the application&apos;s own output, sample for sample. After the EQ: what the device was given, the configuration&apos;s processing included. While the entry converts the sample rate, the after-the-EQ inputs are silent.</source>
+        <translation>Vor dem EQ: das Ausgangssignal der Anwendung, Abtastwert für Abtastwert unverändert. Nach dem EQ: das an das Gerät übergebene Signal einschließlich der Verarbeitung durch die Konfiguration. Während der Eintrag die Abtastrate umwandelt, bleiben die Eingänge nach dem EQ stumm.</translation>
+    </message>
+    <message>
+        <location line="-190"/>
         <location line="+10"/>
         <source>Sets how long to wait for processing once the buffer is removed. The longer the wait, the less sound without the EQ, but the more latency.</source>
         <translation>Legt fest, wie lange nach dem Entfernen des Puffers auf die Verarbeitung gewartet wird. Je länger gewartet wird, desto seltener kommt Ton ohne EQ, aber desto höher die Latenz.</translation>
@@ -357,23 +372,19 @@ ACHTUNG: Einige Soundkartentreiber erzeugen unerwünschte Geräusche, wenn diese
         <translation>Neuabtastung zulassen</translation>
     </message>
     <message>
-        <location line="+23"/>
-        <location line="+13"/>
         <source>Adds one input per output that carries what was played, one buffer later, so a measurement program such as REW can use it as a timing reference. Before the EQ: the application&apos;s own output. After the EQ: what the device was given. While the entry converts the sample rate, the after-the-EQ inputs are silent.</source>
-        <translation>Fügt für jeden Ausgang einen Eingang hinzu, der das wiedergegebene Signal um die Dauer eines Puffers verzögert zurückliefert, damit ein Messprogramm wie REW es als Zeitreferenz nutzen kann. Vor dem EQ: das Ausgangssignal der Anwendung. Nach dem EQ: das an das Gerät übergebene Signal. Während der Eintrag die Abtastrate umwandelt, bleiben die Eingänge nach dem EQ stumm.</translation>
+        <translation type="vanished">Fügt für jeden Ausgang einen Eingang hinzu, der das wiedergegebene Signal um die Dauer eines Puffers verzögert zurückliefert, damit ein Messprogramm wie REW es als Zeitreferenz nutzen kann. Vor dem EQ: das Ausgangssignal der Anwendung. Nach dem EQ: das an das Gerät übergebene Signal. Während der Eintrag die Abtastrate umwandelt, bleiben die Eingänge nach dem EQ stumm.</translation>
     </message>
     <message>
-        <location line="-10"/>
         <source>Loopback inputs:</source>
-        <translation>Loopback-Eingänge:</translation>
+        <translation type="vanished">Loopback-Eingänge:</translation>
     </message>
     <message>
-        <location line="+14"/>
         <source>None</source>
-        <translation>Keine</translation>
+        <translation type="vanished">Keine</translation>
     </message>
     <message>
-        <location line="+5"/>
+        <location line="+57"/>
         <source>Before the EQ</source>
         <translation>Vor dem EQ</translation>
     </message>
@@ -393,7 +404,7 @@ ACHTUNG: Einige Soundkartentreiber erzeugen unerwünschte Geräusche, wenn diese
         <translation>Bitte die Geräte auswählen, für die Equalizer APO installiert werden soll:</translation>
     </message>
     <message>
-        <location line="-447"/>
+        <location line="-459"/>
         <source>Please select exactly one activated device by clicking on its name</source>
         <translation>Bitte genau ein aktiviertes Gerät durch Klick auf den Namen wählen</translation>
     </message>
