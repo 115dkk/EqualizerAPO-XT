@@ -23,6 +23,12 @@ namespace
 using engineoptions::Option;
 using test::FakeRegistry;
 
+struct NamedOption
+{
+	Option option = Option::IgnoreConvolutionSilence;
+	const wchar_t* name = L"";
+};
+
 std::vector<std::wstring> splitAfterProgramName(const std::wstring& arguments)
 {
 	std::vector<std::wstring> result;
@@ -52,11 +58,6 @@ TEST_CASE(EngineOrchestrationTests, testEngineOptionNamesAcceptOnlyExactPersiste
 
 TEST_CASE(EngineOrchestrationTests, testEngineOptionReadDefaultsTrueAndWriteStoresExactText)
 {
-	struct NamedOption
-	{
-		Option option;
-		const wchar_t* name;
-	};
 	for (const NamedOption& named : {
 			NamedOption{Option::IgnoreConvolutionSilence, L"IgnoreConvolutionSilence"},
 			NamedOption{Option::ParallelConvolution, L"ParallelConvolution"}})
@@ -77,11 +78,6 @@ TEST_CASE(EngineOrchestrationTests, testEngineOptionReadDefaultsTrueAndWriteStor
 
 TEST_CASE(EngineOrchestrationTests, testEngineOptionChildArgumentsRoundTripBothOptionsAndStates)
 {
-	struct NamedOption
-	{
-		Option option;
-		const wchar_t* name;
-	};
 	for (const NamedOption& named : {
 			NamedOption{Option::IgnoreConvolutionSilence, L"IgnoreConvolutionSilence"},
 			NamedOption{Option::ParallelConvolution, L"ParallelConvolution"}})
