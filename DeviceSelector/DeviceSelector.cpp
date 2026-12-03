@@ -368,8 +368,10 @@ void DeviceSelector::previewAsioInputs()
 
 // The recording endpoints a playback entry can take its inputs from (#575):
 // every capture endpoint in the list, named as Windows names them
-// ("Microphone (UMIK-2)"). ASIO drivers are left out; their own entries
-// have inputs. A recorded choice that is no longer listed stays selected,
+// ("Microphone (UMIK-2)"). Only Windows endpoints can be opened in
+// exclusive mode, so ASIO drivers (their own entries have inputs) and
+// Voicemeeter rows are left out; the preview kinds stand in for endpoints in
+// the gallery. A recorded choice that is no longer listed stays selected,
 // so opening the dialog never drops it.
 void DeviceSelector::fillAsioInputs(const std::wstring& selected)
 {
@@ -382,7 +384,11 @@ void DeviceSelector::fillAsioInputs(const std::wstring& selected)
 		for (int i = 0; i < topItem->childCount(); i++)
 		{
 			const std::shared_ptr<AbstractAPOInfo> apoInfo = topItem->child(i)->data(0, Qt::UserRole).value<std::shared_ptr<AbstractAPOInfo>>();
-			if (apoInfo == nullptr || !apoInfo->isInput() || apoInfo->kind() == AbstractAPOInfo::Kind::Asio)
+			if (apoInfo == nullptr || !apoInfo->isInput())
+				continue;
+			const AbstractAPOInfo::Kind kind = apoInfo->kind();
+			if (kind != AbstractAPOInfo::Kind::Endpoint && kind != AbstractAPOInfo::Kind::Preview
+				&& kind != AbstractAPOInfo::Kind::Gallery)
 				continue;
 			ui.asioInputsComboBox->addItem(QStringLiteral("%1 (%2)").arg(QString::fromStdWString(apoInfo->getConnectionName()),
 				QString::fromStdWString(apoInfo->getDeviceName())), QString::fromStdWString(apoInfo->getDeviceGuid()));
