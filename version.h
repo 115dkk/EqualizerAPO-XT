@@ -1,5 +1,5 @@
 #define MAJOR 2
-#define MINOR 92
+#define MINOR 93
 #define REVISION 0
 
 // Audit #250 F019: the "MAJOR.MINOR, append REVISION when non-zero" display

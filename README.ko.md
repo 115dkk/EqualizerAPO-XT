@@ -104,9 +104,11 @@ EqualizerAPO-XT는 Windows용 시스템 전체 이퀄라이저인 [Equalizer APO
    케이블 밖의 실제 하드웨어와 실제 게임에서의 확인입니다. REW 측정을 위한
    작업([#575](https://github.com/115dkk/EqualizerAPO-XT/issues/575))을
    진행하고 있습니다. 채널 이름에 장치 이름을 넣었고
-   ([#590](https://github.com/115dkk/EqualizerAPO-XT/pull/590)), 다음으로
-   재생 엔드포인트와 다른 장치의 녹음 엔드포인트를 재생 쪽 시계에 맞춰 한
-   항목으로 묶는 일과 루프백 입력을 만듭니다.
+   ([#590](https://github.com/115dkk/EqualizerAPO-XT/pull/590)), 재생
+   엔드포인트의 항목이 다른 장치의 마이크를 재생 쪽 시계에 맞춰 입력으로 쓸
+   수 있게 했습니다
+   ([#593](https://github.com/115dkk/EqualizerAPO-XT/pull/593)). 루프백 입력은
+   검토 중입니다([#591](https://github.com/115dkk/EqualizerAPO-XT/pull/591)).
 10. 가상 채널과 다른 엔드포인트로 보내기. `NewChannel:`은 무음 가상 채널을
     선언하고 선택에 더하므로, 업믹서 플러그인이 장치에 없는 채널에 출력을 쓸 수
     있습니다([#407](https://github.com/115dkk/EqualizerAPO-XT/pull/407)).

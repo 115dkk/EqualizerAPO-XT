@@ -227,6 +227,7 @@ void DeviceSelector::finishSetup()
 	connect(ui.asioHost32CheckBox, &QCheckBox::clicked, this, &DeviceSelector::onTroubleShootingOptionChanged);
 	connect(ui.asioFloat64CheckBox, &QCheckBox::clicked, this, &DeviceSelector::onTroubleShootingOptionChanged);
 	connect(ui.asioResampleCheckBox, &QCheckBox::clicked, this, &DeviceSelector::onTroubleShootingOptionChanged);
+	connect(ui.asioInputsComboBox, QOverload<int>::of(&QComboBox::activated), this, &DeviceSelector::onTroubleShootingOptionChanged);
 
 	updateButtons();
 
@@ -321,6 +322,57 @@ void DeviceSelector::previewAsioEntry()
 		static_cast<QWidget*>(ui.asioHost32CheckBox), static_cast<QWidget*>(ui.asioFloat64CheckBox),
 		static_cast<QWidget*>(ui.asioResampleCheckBox)})
 		control->setEnabled(true);
+	// The preview's selected endpoint plays, so its entry offers the inputs
+	// row, with nothing picked yet.
+	ui.asioInputsBox->setVisible(true);
+	ui.asioInputsLabel->setEnabled(true);
+	ui.asioInputsComboBox->setEnabled(true);
+	fillAsioInputs(std::wstring());
+}
+
+void DeviceSelector::previewAsioInputs()
+{
+	// After previewAsioEntry: the entry with a recording endpoint picked as
+	// its inputs, the first one the roster lists.
+	ui.asioInputsComboBox->setCurrentIndex(ui.asioInputsComboBox->count() > 1 ? 1 : 0);
+}
+
+// The recording endpoints a playback entry can take its inputs from (#575):
+// every capture endpoint in the list, named as Windows names them
+// ("Microphone (UMIK-2)"). Only Windows endpoints can be opened in
+// exclusive mode, so ASIO drivers (their own entries have inputs) and
+// Voicemeeter rows are left out; the preview kinds stand in for endpoints in
+// the gallery. A recorded choice that is no longer listed stays selected,
+// so opening the dialog never drops it.
+void DeviceSelector::fillAsioInputs(const std::wstring& selected)
+{
+	const QSignalBlocker blocker(ui.asioInputsComboBox);
+	ui.asioInputsComboBox->clear();
+	ui.asioInputsComboBox->addItem(tr("None (playback only)"), QString());
+	for (int index = 0; index < ui.deviceTreeWidget->topLevelItemCount(); index++)
+	{
+		const QTreeWidgetItem* topItem = ui.deviceTreeWidget->topLevelItem(index);
+		for (int i = 0; i < topItem->childCount(); i++)
+		{
+			const std::shared_ptr<AbstractAPOInfo> apoInfo = topItem->child(i)->data(0, Qt::UserRole).value<std::shared_ptr<AbstractAPOInfo>>();
+			if (apoInfo == nullptr || !apoInfo->isInput())
+				continue;
+			const AbstractAPOInfo::Kind kind = apoInfo->kind();
+			if (kind != AbstractAPOInfo::Kind::Endpoint && kind != AbstractAPOInfo::Kind::Preview
+				&& kind != AbstractAPOInfo::Kind::Gallery)
+				continue;
+			ui.asioInputsComboBox->addItem(QStringLiteral("%1 (%2)").arg(QString::fromStdWString(apoInfo->getConnectionName()),
+				QString::fromStdWString(apoInfo->getDeviceName())), QString::fromStdWString(apoInfo->getDeviceGuid()));
+		}
+	}
+	const QString wanted = QString::fromStdWString(selected);
+	int current = ui.asioInputsComboBox->findData(wanted);
+	if (current < 0)
+	{
+		ui.asioInputsComboBox->addItem(tr("A recording device that is not connected"), wanted);
+		current = ui.asioInputsComboBox->count() - 1;
+	}
+	ui.asioInputsComboBox->setCurrentIndex(current);
 }
 
 void DeviceSelector::previewReceive()
@@ -673,7 +725,14 @@ void DeviceSelector::onTroubleShootingOptionChanged()
 				// Folding the entry away drops what was picked under it, so an
 				// entry ticked, edited and unticked again is no pending change.
 				if (!state.asioEntry)
+				{
 					state.asioEntryOptions = deviceInfo->getCurrentInstallState().asioEntryOptions;
+					state.asioInputsFrom = deviceInfo->getCurrentInstallState().asioInputsFrom;
+				}
+			}
+			else if (sender == ui.asioInputsComboBox)
+			{
+				deviceInfo->getSelectedInstallState().asioInputsFrom = ui.asioInputsComboBox->currentData().toString().toStdWString();
 			}
 			else
 			{
@@ -806,6 +865,15 @@ void DeviceSelector::updateButtons()
 	ui.asioFloat64CheckBox->setChecked(asioOptions.float64Samples);
 	ui.asioResampleCheckBox->setEnabled(asioEnabled);
 	ui.asioResampleCheckBox->setChecked(asioOptions.allowResampling);
+	// A playback endpoint's entry can take its inputs from a recording
+	// endpoint (#575). An ASIO driver has its own inputs and a recording
+	// endpoint's entry is one, so the row belongs to playback entries only.
+	const bool inputsOffered = underAsioEntry && installState.asioEntry && !isInput;
+	ui.asioInputsBox->setVisible(inputsOffered);
+	if (inputsOffered)
+		fillAsioInputs(installState.asioInputsFrom);
+	ui.asioInputsLabel->setEnabled(asioEnabled);
+	ui.asioInputsComboBox->setEnabled(asioEnabled);
 
 	ui.installPreMixCheckBox->setChecked(installState.installPreMix);
 	ui.installPostMixCheckBox->setChecked(installState.installPostMix);
