@@ -101,6 +101,8 @@ void MainWindow::setupPhoneShell()
 	});
 	connect(phoneAppBar, &PhoneAppBar::menuRequested, this, &MainWindow::openPhoneMenuSheet);
 	connect(phoneAppBar, &PhoneAppBar::documentsRequested, this, &MainWindow::openPhoneDocumentSheet);
+	connect(phoneBanner, &ProcessingBanner::setUpShizukuRequested, phoneProcessing, &ProcessingControl::setUpShizuku);
+	connect(phoneBanner, &ProcessingBanner::openShizukuRequested, phoneProcessing, &ProcessingControl::openShizuku);
 	syncPhoneTitle();
 }
 

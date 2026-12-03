@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The main logo (Editor/icons/app-icon.svg, rules in docs/icons.md) in one colour, for the
+     status bar and the Quick Settings tile, which use only its alpha. The light
+     strand is drawn as two pieces: where the other stroke crosses it there is a
+     gap, as in the logo. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <group
+        android:scaleX="0.1111"
+        android:scaleY="0.1111"
+        android:translateX="-2.556"
+        android:translateY="-2.333">
+        <path
+            android:pathData="M54.0,72.0 C57.6,79.2 62.7,87.4 68.6,96.3"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="26"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M110.5,154.9 C119.4,167.3 127.1,178.8 132.0,188.0"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="26"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M54,188 C70,158 104,100 118,80 Q126,70 140,70 L208,70"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="26"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M160,70 Q174,70 174,84 L174,188 M188,70 Q174,70 174,84"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="26"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+    </group>
+</vector>

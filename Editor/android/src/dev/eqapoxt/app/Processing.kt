@@ -80,7 +80,7 @@ object Processing {
         return null
     }
 
-    private fun refreshAvailability() = onMain {
+    internal fun refreshAvailability() = onMain {
         if (ProcessingState.state !in setOf(ProcessingStatus.Off, ProcessingStatus.ShizukuMissing,
                 ProcessingStatus.ShizukuNotRunning, ProcessingStatus.ShizukuPermissionNeeded)) return@onMain
         val context = app ?: return@onMain

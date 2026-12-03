@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The main logo (Editor/icons/app-icon.svg, rules in docs/icons.md) as the foreground of
+     the adaptive launcher icon; the plate is the background layer. The mark
+     stays inside the 66dp circle no launcher mask cuts into. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="0.2889"
+        android:scaleY="0.2889"
+        android:translateX="16.156"
+        android:translateY="16.733">
+        <path
+            android:pathData="M54,72 C70,104 116,158 132,188"
+            android:strokeColor="#FFF2EFE8"
+            android:strokeWidth="26"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M54,188 C70,158 104,100 118,80"
+            android:strokeColor="#FF1E2228"
+            android:strokeWidth="40"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M54,188 C70,158 104,100 118,80 Q126,70 140,70 L208,70"
+            android:strokeColor="#FFFF6B4A"
+            android:strokeWidth="26"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M160,70 Q174,70 174,84 L174,188 M188,70 Q174,70 174,84"
+            android:strokeColor="#FFFF6B4A"
+            android:strokeWidth="26"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+    </group>
+</vector>
