@@ -35,7 +35,7 @@
 #include <devices/DevicePlan.h>
 #include <devices/DeviceChange.h>
 #include <devices/VoicemeeterAPOInfo.h>
-#include "ResidentHostLauncher.h"
+#include <devices/ResidentHostLauncher.h>
 #include "../version.h"
 #include "DeviceCaption.h"
 #include "DeviceListDelegate.h"

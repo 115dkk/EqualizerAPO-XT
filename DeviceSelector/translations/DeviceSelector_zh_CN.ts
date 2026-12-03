@@ -193,7 +193,7 @@ It is optional because while it converts it uses CPU and a little latency, and t
 <context>
     <name>DeviceSelectorClass</name>
     <message>
-        <location filename="../DeviceSelector.ui" line="+176"/>
+        <location filename="../DeviceSelector.ui" line="+177"/>
         <source>Use in ASIO apps</source>
         <translation>在 ASIO 应用中使用</translation>
     </message>
@@ -220,7 +220,7 @@ It is optional because while it converts it uses CPU and a little latency, and t
         <translation>故障排除选项（仅在出现问题时使用）</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.ui" line="-110"/>
+        <location filename="../DeviceSelector.ui" line="-111"/>
         <location line="+81"/>
         <source>Use original APO</source>
         <translation>使用原始 APO</translation>
@@ -267,16 +267,15 @@ It is optional because while it converts it uses CPU and a little latency, and t
         <translation>自动：</translation>
     </message>
     <message>
-        <location line="+7"/>
         <source>Allows to change silent input buffers to audible output buffers, so that delayed audio can be played.
 
 CAUTION: Some sound card drivers can produce unwanted sounds when this is enabled.</source>
-        <translation>允许将静音输入缓冲区更改为可听输出缓冲区，以便播放延迟音频。
+        <translation type="vanished">允许将静音输入缓冲区更改为可听输出缓冲区，以便播放延迟音频。
 
 注意：启用此功能时，某些声卡驱动程序可能会产生不必要的声音。</translation>
     </message>
     <message>
-        <location line="+5"/>
+        <location line="+13"/>
         <source>Allow silent buffer modification</source>
         <translation>允许静默缓冲区修改</translation>
     </message>
@@ -378,7 +377,18 @@ CAUTION: Some sound card drivers can produce unwanted sounds when this is enable
         <translation>同时在 32 位应用程序查找的位置注册驱动条目。此版本不附带 32 位包装器时不可用。</translation>
     </message>
     <message>
-        <location line="+29"/>
+        <location line="-158"/>
+        <source>Allows to change silent input buffers to audible output buffers, so that delayed audio can be played.
+On a playback device, the device also keeps running after playback stops, until delayed audio and tails have played out.
+
+CAUTION: Some sound card drivers can produce unwanted sounds when this is enabled.</source>
+        <translation>允许将静音输入缓冲区更改为可听输出缓冲区，以便播放延迟音频。
+对于播放设备，播放停止后设备也会继续运行，直到延迟音频和混响尾音播放完毕。
+
+注意：启用此功能时，某些声卡驱动程序可能会产生不必要的声音。</translation>
+    </message>
+    <message>
+        <location line="+187"/>
         <source>Use 64-bit float samples</source>
         <translation>使用 64 位浮点采样数据</translation>
     </message>
@@ -425,7 +435,7 @@ CAUTION: Some sound card drivers can produce unwanted sounds when this is enable
         <translation>请选择要安装 Equalizer APO 的设备：</translation>
     </message>
     <message>
-        <location line="-516"/>
+        <location line="-517"/>
         <source>Please select exactly one activated device by clicking on its name</source>
         <translation>请点击名称选择一个已激活的设备</translation>
     </message>

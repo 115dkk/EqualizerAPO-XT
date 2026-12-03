@@ -72,6 +72,9 @@
     <ClCompile Include="EngineBeaconTests.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="TailBeaconTests.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="EngineOptionTests.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>

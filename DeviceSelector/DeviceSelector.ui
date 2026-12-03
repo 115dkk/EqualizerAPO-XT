@@ -159,6 +159,7 @@
           <widget class="QCheckBox" name="allowSilentBufferCheckBox">
            <property name="toolTip">
             <string>Allows to change silent input buffers to audible output buffers, so that delayed audio can be played.
+On a playback device, the device also keeps running after playback stops, until delayed audio and tails have played out.
 
 CAUTION: Some sound card drivers can produce unwanted sounds when this is enabled.</string>
            </property>

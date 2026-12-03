@@ -14,6 +14,21 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+- **Reverb tails no longer stop with the last application.** *Allow silent
+  buffer modification* promises that delayed sound and reverb tails play out
+  after the input goes silent, but on a playback device they stopped the
+  moment the last program stopped playing: pausing a video cut an
+  11-second convolution reverb off at once. Windows runs the equalizer only
+  while some program plays on the device. The equalizer's background host
+  process now keeps a silent stream running on such a device while other
+  programs play there and until the output has gone quiet, at most 60
+  seconds after the stop; the option's tooltip says so. The host also starts
+  right after an update now. Before, the update ended it and it stayed off
+  until the next logon, and Send receivers lost their keepalive with it. A
+  tail made in the pre-mix stage still ends with its program. Not yet
+  checked on a real playback device.
+  ([#PR](https://github.com/115dkk/EqualizerAPO-XT/pull/PR))
+
 ## v2.94.0 — 2026-12-03
 
 - **ASIO: an entry can loop its outputs back.** Measurement software such as

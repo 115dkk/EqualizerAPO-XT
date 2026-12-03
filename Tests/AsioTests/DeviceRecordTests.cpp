@@ -707,6 +707,23 @@ namespace
 		harness.expectFalse(AsioRegistration::autoStartRegistered(registry), "removing the last receiver option removes autostart");
 	}
 
+	TEST_CASE(DeviceRecordTests, testTailOnlyAutoStart)
+	{
+		test::FakeRegistry registry;
+		const std::wstring tail = std::wstring(childApoPath) + L"\\" + toppingClsid;
+		const std::wstring fx = std::wstring(renderKeyPath) + L"\\" + toppingClsid + L"\\FxProperties";
+		registry.seedString(tail, allowSilentBufferValueName, L"true");
+		registry.seedString(fx, efxGuidValueName, L"{EC1CC9CE-FAED-4822-828A-82A81A6F018F}");
+		refreshHostAutoStart(registry, L"C:\\eapo");
+		harness.require(AsioRegistration::autoStartRegistered(registry), "a tail endpoint alone writes the Run value");
+		harness.expect(registry.readValue(AsioRegistration::autoStartKey(), AsioRegistration::autoStartValueName())
+			== L"\"C:\\eapo\\EqualizerAPOHost.exe\" --resident", "the tail endpoint starts the resident host at logon");
+		registry.writeValue(tail, allowSilentBufferValueName, L"false");
+		refreshHostAutoStart(registry, L"C:\\eapo");
+		harness.expectFalse(AsioRegistration::autoStartRegistered(registry),
+			"turning off silent buffer modification removes the tail-only Run value");
+	}
+
 	TEST_CASE(DeviceRecordTests, testFactsFeedTheRecord)
 	{
 		test::FakeRegistry registry;

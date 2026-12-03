@@ -193,7 +193,7 @@ It is optional because while it converts it uses CPU and a little latency, and t
 <context>
     <name>DeviceSelectorClass</name>
     <message>
-        <location filename="../DeviceSelector.ui" line="+176"/>
+        <location filename="../DeviceSelector.ui" line="+177"/>
         <source>Use in ASIO apps</source>
         <translation type="unfinished"></translation>
     </message>
@@ -203,7 +203,7 @@ It is optional because while it converts it uses CPU and a little latency, and t
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="-131"/>
+        <location line="-132"/>
         <source>Please select exactly one activated device by clicking on its name</source>
         <translation type="unfinished"></translation>
     </message>
@@ -257,12 +257,13 @@ It is optional because while it converts it uses CPU and a little latency, and t
     <message>
         <location line="+7"/>
         <source>Allows to change silent input buffers to audible output buffers, so that delayed audio can be played.
+On a playback device, the device also keeps running after playback stops, until delayed audio and tails have played out.
 
 CAUTION: Some sound card drivers can produce unwanted sounds when this is enabled.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+5"/>
+        <location line="+6"/>
         <source>Allow silent buffer modification</source>
         <translation type="unfinished"></translation>
     </message>

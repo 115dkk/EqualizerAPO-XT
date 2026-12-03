@@ -215,8 +215,10 @@ Selector's **Send** option on the receiving endpoint therefore:
 2. turns on *Allow silent buffer modification* for it, because the
    keepalive stream's input is silence and without that option the APO
    discards its output on silent input,
-3. starts `EqualizerAPOHost.exe --resident` right away after applying changes
-   and at every logon (`Run` value), unless a host already serves the session.
+3. starts `EqualizerAPOHost.exe --resident` right away after applying changes,
+   after every update (the update ends the running host with every other
+   process under the install folder) and at every logon (`Run` value),
+   unless a host already serves the session.
 
 Any running host, resident or started on demand by an ASIO application,
 keeps a shared-mode, event-driven render stream open on every receiving
@@ -224,6 +226,12 @@ endpoint, at the engine's default period, and submits buffers of zeros
 **without** `AUDCLNT_BUFFERFLAGS_SILENT`. It picks up newly enabled receivers
 and stays as long as any endpoint receives; `--resident` also prevents idle
 exit when none receives.
+
+The same host opens the same kind of stream on playback endpoints that allow
+silent buffer modification, but only while other applications play there and
+until the APO's output has gone quiet, so that delayed sound and tails play
+out after the last application stops (`docs/features/tails.md`). A receiving
+endpoint keeps its stream open all the time and needs nothing more.
 
 Before anyone logs on there is no host and therefore no receiving.
 

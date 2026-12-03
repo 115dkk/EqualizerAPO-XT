@@ -100,8 +100,8 @@ param(
     # (driver, stage, APO host, Send receiver). A maintainer iterating on
     # one phase passes just that one instead of sitting through the four
     # install/measure/uninstall rounds first. CI runs all of them.
-    [ValidateSet("rounds", "child-chain", "plugin-load", "low-latency", "asio-entry")]
-    [string[]] $Phases = @("rounds", "child-chain", "plugin-load", "low-latency", "asio-entry"),
+    [ValidateSet("rounds", "child-chain", "plugin-load", "low-latency", "asio-entry", "render-tail")]
+    [string[]] $Phases = @("rounds", "child-chain", "plugin-load", "low-latency", "asio-entry", "render-tail"),
     # The folder the memory gate exports (Invoke-MemcheckTests.ps1
     # -ApoExportDirectory): EqualizerAPO.dll and ApoHostProbe.exe built with
     # AddressSanitizer, with the runtime and the DLL's dependencies beside
@@ -218,6 +218,24 @@ $pluginLoad = [pscustomobject]@{
     Note = "a rebuilt capture pipeline reuses the plugin the engine kept loaded"
 }
 
+$renderTail = [pscustomobject]@{
+    Name = "render-tail"
+    ClickSpacingMs = 250
+    LastClickMs = 6500
+    # Zeros before the burst: an application plays for a while before it
+    # stops, and the host opens its stream when the application starts.
+    LeadMs = 600
+    BurstMs = 50
+    TailSeconds = 8.0
+    LoudDb = -60.0
+    # With the host the clicks go on over this stretch after the stop.
+    WindowStartMs = 300
+    WindowEndMs = 6000
+    MinLoudWindows = 15
+    Required = $true
+    Note = "a reverb tail keeps playing after the only application stops"
+}
+
 $plan = [pscustomobject]@{
     VbCableUrl = $VbCableUrl
     VbCableSha256 = $VbCableSha256
@@ -233,6 +251,7 @@ $plan = [pscustomobject]@{
     SendRound = $sendRound
     PluginLoad = $pluginLoad
     ChildChain = $childChain
+    RenderTail = $renderTail
     AsanApoDirectory = $AsanApoDirectory
     StageRoot = $StageRoot
     Phases = $Phases
@@ -348,6 +367,30 @@ function Write-ImpulseWav([string] $path, [int] $rate, [int] $frames) {
         $writer.Write([byte[]][char[]]"data"); $writer.Write([int32]$dataBytes)
         $writer.Write([int16]32767)
         for ($i = 1; $i -lt $frames; $i++) { $writer.Write([int16]0) }
+        $writer.Flush()
+    } finally {
+        $stream.Dispose()
+    }
+}
+
+# 16-bit mono PCM: a full-scale first sample, then a half-scale click every
+# spacingMs up to lastMs. Convolved with a short burst it comes out as a burst
+# per click, so a reverb tail that stops early shows as missing clicks.
+function Write-ClickTrainWav([string] $path, [int] $rate, [int] $spacingMs, [int] $lastMs) {
+    $frames = [int]([long]$rate * ($lastMs + 500) / 1000)
+    $step = [int]([long]$rate * $spacingMs / 1000)
+    $samples = New-Object int16[] $frames
+    $samples[0] = 32767
+    for ($at = $step; $at -le [int]([long]$rate * $lastMs / 1000); $at += $step) { $samples[$at] = 16384 }
+    $dataBytes = $frames * 2
+    $stream = [System.IO.File]::Create($path)
+    try {
+        $writer = New-Object System.IO.BinaryWriter($stream)
+        $writer.Write([byte[]][char[]]"RIFF"); $writer.Write([int32](36 + $dataBytes)); $writer.Write([byte[]][char[]]"WAVE")
+        $writer.Write([byte[]][char[]]"fmt "); $writer.Write([int32]16); $writer.Write([int16]1); $writer.Write([int16]1)
+        $writer.Write([int32]$rate); $writer.Write([int32]($rate * 2)); $writer.Write([int16]2); $writer.Write([int16]16)
+        $writer.Write([byte[]][char[]]"data"); $writer.Write([int32]$dataBytes)
+        foreach ($sample in $samples) { $writer.Write($sample) }
         $writer.Flush()
     } finally {
         $stream.Dispose()
@@ -1264,6 +1307,106 @@ if ($Phases -contains "asio-entry") {
 } else {
     Write-Phase "asio-entry: skipped (-Phases)"
     $summary.asioEntry = [pscustomobject]@{ verdict = "skipped"; reason = "not in -Phases" }
+}
+
+# ---------------------------------------------------------------------------
+if ($Phases -contains "render-tail") {
+    # Windows calls a playback endpoint's post-mix APO only while a stream
+    # plays there. "Allow silent buffer modification" promises that delayed
+    # sound plays out; since the fix the engine host keeps a silent stream
+    # open while applications play and until the APO reports its output
+    # quiet (docs/features/tails.md). The probe plays a short burst into the
+    # cable and stops its stream, the way a paused player does, while the
+    # cable's recording side is captured; the configuration convolves with a
+    # click every 250 ms up to 6.5 s, so a cut tail shows as missing clicks.
+    Write-Phase "render-tail: a tail keeps playing after the only application stops"
+    $baseline = $summary.measurements | Where-Object { $_.name -eq "baseline" } | Select-Object -First 1
+    $tailRate = if ($baseline -and $baseline.rate) { [int]$baseline.rate } else { 48000 }
+    Write-ClickTrainWav (Join-Path $configDir "gate-clicks.wav") $tailRate $renderTail.ClickSpacingMs $renderTail.LastClickMs
+    $tailConfig = "Device: $($endpoints.Render)`r`nConvolution: gate-clicks.wav`r`n"
+    Set-GateConfig $tailConfig
+    $tail = [ordered]@{ config = $tailConfig.Trim(); rate = $tailRate; install = $null; installMode = $null; runs = @(); uninstall = $null; hostLog = $null }
+    $hostExe = Join-Path $current "EqualizerAPOHost.exe"
+    function Stop-EngineHost {
+        Get-Process -Name "EqualizerAPOHost" -ErrorAction SilentlyContinue | ForEach-Object {
+            try { $_.Kill(); $_.WaitForExit(5000) | Out-Null } catch { Write-Warning "stop host $($_.Id): $($_.Exception.Message)" }
+        }
+    }
+    # One probe run and its reading: the 50 ms windows after the stop that
+    # still carry a click, and the time of the last one.
+    function Invoke-TailRun([string] $scenario, [string] $label) {
+        $wav = Join-Path $SnapshotDirectory "render-tail-$label.wav"
+        $arguments = @("--render", $renderConnection, "--capture", $captureConnection,
+            "--tail-timeline", $scenario, "--lead-ms", "$($renderTail.LeadMs)", "--burst-ms", "$($renderTail.BurstMs)",
+            "--tail-seconds", $renderTail.TailSeconds.ToString([cultureinfo]::InvariantCulture), "--wav", $wav, "--json")
+        $run = Invoke-ExternalProgram $captureProbe $arguments 60
+        $json = $null
+        try { $json = ($run.StdOut.Trim() -split "`r?`n")[-1] | ConvertFrom-Json } catch { }
+        $record = [ordered]@{ label = $label; scenario = $scenario; exitCode = $run.ExitCode; loudWindows = $null; lastLoudMs = $null; afterRestartLoudWindows = $null; discontinuities = $null }
+        if ($json) {
+            $windowFrames = [int]($json.rate * 0.05)
+            $stopWindow = [math]::Floor(($json.stopFrame - $json.envelopeStartFrame) / $windowFrames)
+            $from = $stopWindow + [math]::Ceiling($renderTail.WindowStartMs / 50)
+            $to = $stopWindow + [math]::Floor($renderTail.WindowEndMs / 50)
+            $loud = 0; $last = $null
+            for ($i = $stopWindow; $i -lt $json.envelopeDb.Count; $i++) {
+                if ($json.envelopeDb[$i] -gt $renderTail.LoudDb) {
+                    if ($i -ge $from -and $i -le $to) { $loud++ }
+                    if ($json.restartFrame -lt 0 -or $i -lt [math]::Floor(($json.restartFrame - $json.envelopeStartFrame) / $windowFrames)) { $last = ($i - $stopWindow) * 50 }
+                }
+            }
+            $record.loudWindows = $loud
+            $record.lastLoudMs = $last
+            $record.discontinuities = $json.discontinuities
+            if ($json.restartFrame -ge 0) {
+                $restartWindow = [math]::Floor(($json.restartFrame - $json.envelopeStartFrame) / $windowFrames)
+                $record.afterRestartLoudWindows = @($json.envelopeDb | Select-Object -Skip $restartWindow | Where-Object { $_ -gt $renderTail.LoudDb }).Count
+            }
+        } else {
+            $record.output = ($run.StdOut + $run.StdErr)
+        }
+        Write-Host ("{0}: exit {1}, loud windows {2} in [{3}, {4}] ms after the stop, last loud {5} ms, after restart {6}" -f $label, $run.ExitCode, $record.loudWindows, $renderTail.WindowStartMs, $renderTail.WindowEndMs, $record.lastLoudMs, $record.afterRestartLoudWindows)
+        return [pscustomobject]$record
+    }
+
+    $install = Invoke-ExternalProgram (Join-Path $current "DeviceSelector.exe") @("--install-endpoint", $endpoints.Render, "--allow-silent") 300 $current
+    $tail.install = [ordered]@{ exitCode = $install.ExitCode; timedOut = $install.TimedOut; output = ($install.StdOut + $install.StdErr) }
+    $tail.installMode = Get-EffectChain "Render" $endpoints.Render
+    Save-EndpointSnapshot $endpoints.Render "96-render-tail-installed" "Render"
+    Write-Host "effect chain now (playback): $($tail.installMode)"
+    if ($install.ExitCode -ne 0) { Add-Failure "render-tail/install: DeviceSelector --install-endpoint --allow-silent on the playback endpoint exited with $($install.ExitCode)" }
+
+    # Evidence without the host: what the audio engine does on its own.
+    Stop-EngineHost
+    foreach ($scenario in @("alone", "restart", "hold-zeros", "hold-silent", "hold-dither")) {
+        $tail.runs += Invoke-TailRun $scenario "without-host-$scenario"
+    }
+    # The fix: the host the product starts at logon, started here by hand.
+    Start-Process -FilePath $hostExe -ArgumentList @("--resident") -WorkingDirectory $current | Out-Null
+    Start-Sleep -Seconds 3
+    $fixed = Invoke-TailRun "alone" "with-host-alone"
+    $tail.runs += $fixed
+    $tail.runs += Invoke-TailRun "restart" "with-host-restart"
+    if ($fixed.exitCode -ne 0) {
+        Add-Failure "render-tail/with-host: CaptureProbe --tail-timeline exited with $($fixed.exitCode)"
+    } elseif ($null -eq $fixed.loudWindows -or $fixed.loudWindows -lt $renderTail.MinLoudWindows) {
+        Add-Failure "render-tail/with-host: the tail stopped with the application ($($fixed.loudWindows) windows with a click between $($renderTail.WindowStartMs) and $($renderTail.WindowEndMs) ms after the stop, expected at least $($renderTail.MinLoudWindows))"
+    }
+    Stop-EngineHost
+    $hostLog = Join-Path $env:LOCALAPPDATA "EqualizerAPO\logs\EqualizerAPOHost.log"
+    if (Test-Path -LiteralPath $hostLog) {
+        $tail.hostLog = @(Select-String -LiteralPath $hostLog -Pattern "keepalive" | ForEach-Object { $_.Line })
+    }
+    Copy-Logs "97-render-tail-measured"
+
+    $uninstall = Invoke-ExternalProgram (Join-Path $current "DeviceSelector.exe") @("--uninstall-endpoint", $endpoints.Render) 180 $current
+    $tail.uninstall = [ordered]@{ exitCode = $uninstall.ExitCode; eqClsidLeft = (Test-EqClsidLeft "Render" $endpoints.Render) }
+    if ($uninstall.ExitCode -ne 0) { Add-Failure "render-tail/uninstall: DeviceSelector --uninstall-endpoint on the playback endpoint exited with $($uninstall.ExitCode)" }
+    Set-GateConfig $config
+    $summary.renderTail = [pscustomobject]$tail
+} else {
+    Write-Phase "render-tail: skipped (-Phases)"
+    $summary.renderTail = [pscustomobject]@{ verdict = "skipped"; reason = "not in -Phases" }
 }
 
 # ---------------------------------------------------------------------------

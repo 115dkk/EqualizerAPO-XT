@@ -145,6 +145,7 @@ HRESULT EqualizerAPO::Initialize(UINT32 cbDataSize, BYTE* pbyData)
 		return E_INVALIDARG;
 
 	child.reset();
+	tailPublication.reset();
 
 	APOInitSystemEffects* initStruct = reinterpret_cast<APOInitSystemEffects*>(pbyData);
 	GUID apoGuid = initStruct->APOInit.clsid;
@@ -232,6 +233,23 @@ HRESULT EqualizerAPO::Initialize(UINT32 cbDataSize, BYTE* pbyData)
 	catch (const WideError& e)
 	{
 		LogF(L"Could not read endpoint device info because of: %s", e.getMessage().c_str());
+	}
+
+	if (!engineSetup.capture && !engineSetup.preMix && allowSilentBufferModification)
+	{
+		wchar_t mappingName[eapo::ipc::tail::kMappingNameCapacity];
+		const bool nameFits = eapo::ipc::tail::mappingNameFor(mappingName,
+			eapo::ipc::tail::kMappingPrefix, deviceGuid.c_str());
+		tailPublication.emplace(mappingName);
+		if (!nameFits || !tailPublication->published())
+		{
+			LogF(L"Could not publish tail beacon (Win32 error %lu)", tailPublication->error());
+			tailPublication.reset();
+		}
+		else
+		{
+			TraceF(L"Published tail beacon: %s", mappingName);
+		}
 	}
 
 	TraceF(L"Child APO GUID: %s", childApoGuid.c_str());
@@ -529,6 +547,30 @@ void EqualizerAPO::APOProcess(UINT32 u32NumInputConnections,
 	{
 		output->u32ValidFrameCount = result.validFrameCount;
 		output->u32BufferFlags = result.outputFlags;
+	}
+	if (tailPublication && tailPublication->published() && plan.action != apo::BlockAction::Ignore)
+	{
+		bool isAudible = false;
+		const size_t sampleCount = static_cast<size_t>(plan.frameCount) * outputChannelCount;
+		switch (plan.action)
+		{
+		case apo::BlockAction::ProcessFloat64:
+			isAudible = eapo::ipc::tail::audible(
+				reinterpret_cast<const double*>(output->pBuffer), sampleCount);
+			break;
+		case apo::BlockAction::ProcessFloat32:
+			isAudible = eapo::ipc::tail::audible(
+				reinterpret_cast<const float*>(output->pBuffer), sampleCount);
+			break;
+		case apo::BlockAction::PassThroughInPlace:
+			isAudible = input->u32BufferFlags == BUFFER_VALID;
+			break;
+		case apo::BlockAction::SilentFastPath:
+		case apo::BlockAction::SilenceDistinctBuffers:
+		case apo::BlockAction::Ignore:
+			break;
+		}
+		tailPublication->noteBlock(eapo::ipc::tail::nowMs(), isAudible);
 	}
 	LARGE_INTEGER exit{};
 	if (timed && QueryPerformanceCounter(&exit))

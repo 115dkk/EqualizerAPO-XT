@@ -582,6 +582,10 @@ TEST_CASE(EngineOrchestrationTests, testInstallingWithReceiveOffDeletesTheReceiv
 	DeviceAPOInfo reloaded(registry);
 	harness.require(reloaded.load(testDeviceGuid, otherDeviceGuid), "the enabled receiver reloads before changing its installation");
 	reloaded.getSelectedInstallState().receiveFromEndpoints = false;
+	// Receiving turned the silent-buffer option on. Left on, it keeps the host
+	// for the endpoint's tails (docs/features/tails.md), so it goes off here
+	// too and the receiver value's deletion alone decides the Run value.
+	reloaded.getSelectedInstallState().allowSilentBufferModification = false;
 	reloaded.install();
 	harness.expectFalse(registry.valueExists(childApoKey, receiveFromEndpointsValueName),
 		"installing the endpoint with receiving off deletes the old value");
@@ -589,6 +593,30 @@ TEST_CASE(EngineOrchestrationTests, testInstallingWithReceiveOffDeletesTheReceiv
 		"the second report records receiving as off");
 	harness.expectFalse(eapo::asio::AsioRegistration::autoStartRegistered(registry),
 		"refreshHostAutoStart sees the value deletion before the transaction commits");
+}
+
+TEST_CASE(EngineOrchestrationTests, testSilentBufferOptionKeepsAutoStartAfterReceivingStops)
+{
+	FakeRegistry registry;
+	registry.seedString(APP_REGPATH, L"InstallPath", L"C:\\eapo");
+	registry.seedString(APP_REGPATH, L"ConfigPath", testDirectory());
+	seedRenderDevice(registry);
+
+	DeviceAPOInfo info(registry);
+	harness.require(info.load(testDeviceGuid, otherDeviceGuid), "the render endpoint loads");
+	info.getSelectedInstallState().receiveFromEndpoints = true;
+	info.install();
+
+	DeviceAPOInfo reloaded(registry);
+	harness.require(reloaded.load(testDeviceGuid, otherDeviceGuid), "the enabled receiver reloads");
+	harness.require(reloaded.getCurrentInstallState().allowSilentBufferModification,
+		"receiving left the silent-buffer option on");
+	reloaded.getSelectedInstallState().receiveFromEndpoints = false;
+	reloaded.install();
+	harness.expect(registry.readValue(childApoKey, allowSilentBufferValueName) == L"true",
+		"the option stays on once receiving stops");
+	harness.expect(eapo::asio::AsioRegistration::autoStartRegistered(registry),
+		"the host still starts at logon, now to let the endpoint's tails play out");
 }
 
 TEST_CASE(EngineOrchestrationTests, testReceiveAutoStartFollowsInstallAndUninstall)

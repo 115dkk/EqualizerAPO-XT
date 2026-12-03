@@ -235,6 +235,9 @@
     <ClInclude Include="runtime\ipc\EngineBeacon.h">
       <Filter>runtime</Filter>
     </ClInclude>
+    <ClInclude Include="runtime\ipc\TailBeacon.h">
+      <Filter>runtime</Filter>
+    </ClInclude>
     <ClInclude Include="runtime\ipc\SendRingWin32.h">
       <Filter>runtime</Filter>
     </ClInclude>
@@ -658,6 +661,9 @@
       <Filter>runtime</Filter>
     </ClCompile>
     <ClCompile Include="runtime\ipc\EngineBeacon.cpp">
+      <Filter>runtime</Filter>
+    </ClCompile>
+    <ClCompile Include="runtime\ipc\TailBeacon.cpp">
       <Filter>runtime</Filter>
     </ClCompile>
     <ClCompile Include="runtime\ipc\SendRingWin32.cpp">

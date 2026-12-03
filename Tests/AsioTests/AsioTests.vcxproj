@@ -78,13 +78,17 @@
     <ClCompile Include="DeviceRecordTests.cpp" />
     <ClCompile Include="DriftFollowerTests.cpp" />
     <ClCompile Include="ReceiverKeepaliveTests.cpp" />
+    <ClCompile Include="TailKeepaliveTests.cpp" />
     <ClCompile Include="..\..\EqualizerAPOHost\KeepaliveFill.cpp" />
     <ClCompile Include="..\..\EqualizerAPOHost\Keepalive.cpp" />
+    <ClCompile Include="..\..\EqualizerAPOHost\AppSessions.cpp" />
     <ClCompile Include="..\FakeAsioDriver\FakeAsio.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\..\EqualizerAPOHost\KeepaliveFill.h" />
     <ClInclude Include="..\..\EqualizerAPOHost\Keepalive.h" />
+    <ClInclude Include="..\..\EqualizerAPOHost\AppSessions.h" />
+    <ClInclude Include="..\..\EqualizerAPOHost\TailKeepalivePolicy.h" />
     <ClInclude Include="FakeEndpointClient.h" />
     <ClInclude Include="..\AsioSupport\HostStub.h" />
     <ClInclude Include="..\AsioSupport\LatencyMatch.h" />
