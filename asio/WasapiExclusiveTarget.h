@@ -257,6 +257,9 @@ namespace eapo::asio
 		public:
 			void reset(unsigned channels, unsigned bytesPerSample, size_t capacityFrames);
 			void clear() noexcept;
+			// Forgets every queued frame and keeps the storage: no free, no
+			// allocation, for a stream that starts again.
+			void discard() noexcept {pendingFrames_ = 0;}
 
 			// One captured packet of interleaved frames; a silent packet
 			// (AUDCLNT_BUFFERFLAGS_SILENT) queues zeros and `data` is not read.

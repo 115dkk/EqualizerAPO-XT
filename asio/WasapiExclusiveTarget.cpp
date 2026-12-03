@@ -1658,6 +1658,11 @@ namespace eapo::asio
 		Port& out = ports_[0];
 		Port& in = ports_[1];
 		in.captureTimeline.resetPosition();
+		// A start after a stop without disposeBuffers finds the previous
+		// run's last packets still queued; the application must not hear
+		// them before what is recorded now.
+		if (in.endpoint != nullptr)
+			in.queue.discard();
 		// Every start settles the follower again.
 		if (followerMode_)
 			resetFollower(frames_, frames_ * static_cast<long>(bridge_.load(std::memory_order_acquire)));

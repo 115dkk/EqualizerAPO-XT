@@ -174,10 +174,14 @@ namespace asiotest
 			capturePackets_ = on;
 		}
 
+		// The sample every captured frame carries. Set before the stream
+		// opens, or between a stop and a start: an opened buffer is refilled.
 		void setCaptureSample(const BYTE (&sample)[4]) noexcept
 		{
 			std::memcpy(captureSample_, sample, 4);
 			captureSampleEnabled_ = true;
+			for (size_t i = 0; i + 4 <= buffer_.size(); i += 4)
+				std::memcpy(buffer_.data() + i, captureSample_, 4);
 		}
 		const std::vector<BYTE>& buffer() const noexcept {return buffer_;}
 		unsigned validBits() const noexcept {return validBits_;}

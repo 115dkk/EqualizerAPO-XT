@@ -1111,6 +1111,83 @@ namespace
 		host.disposeBuffers();
 	}
 
+	// Whether a 4-byte sample occurs in an input record between two byte offsets.
+	bool recordCarries(const std::vector<unsigned char>& record, size_t from, size_t to, const BYTE (&sample)[4])
+	{
+		for (size_t i = from; i + 4 <= to && i + 4 <= record.size(); i += 4)
+			if (std::memcmp(record.data() + i, sample, 4) == 0)
+				return true;
+		return false;
+	}
+
+	// A host that stops and starts again without disposeBuffers must not
+	// hear what the microphone recorded before the stop. The microphone
+	// records 0.5 in the first run and -0.5 in the second, so any 0.5 after
+	// the restart is the first run's tail.
+	void restartWithoutDisposeBeginsClean(bool twoDevices)
+	{
+		const BYTE before[] = {0x00, 0x00, 0x00, 0x3f};
+		const BYTE after[] = {0x00, 0x00, 0x00, 0xbf};
+		const GUID dacContainer = {0x6d241b5e, 0xcf73, 0x4043, {0xa8, 0x5f, 0xef, 0x11, 0xd4, 0x67, 0x09, 0x55}};
+		const GUID micContainer = {0x466a3acf, 0x0324, 0x46f9, {0x9a, 0x38, 0xfb, 0x08, 0xff, 0xdd, 0x20, 0x8e}};
+		auto render = fakeRenderSetup(std::make_unique<asiotest::FakeEndpointClient>(5), 256);
+		render.containerId = dacContainer;
+		render.deviceName = L"TOPPING USB DAC";
+		auto microphone = std::make_unique<asiotest::FakeEndpointClient>(5);
+		asiotest::FakeEndpointClient* observed = microphone.get();
+		microphone->setCaptureSample(before);
+		microphone->setCapturePackets(true);
+		auto capture = fakeRenderSetup(std::move(microphone), 256);
+		capture.containerId = twoDevices ? micContainer : dacContainer;
+		capture.deviceName = twoDevices ? L"UMIK-2" : L"TOPPING USB DAC";
+		capture.channels = 1;
+		capture.channelMask = SPEAKER_FRONT_CENTER;
+		eapo::asio::WasapiExclusiveTarget target(std::move(render), std::move(capture));
+		asiotest::HostStub::Options hostOptions;
+		hostOptions.sampleType = ASIOSTFloat32LSB;
+		hostOptions.outputSeed = 0;
+		asiotest::HostStub host(hostOptions);
+		host.openChannels(1, 2);
+		harness.requireEqual(target.init(nullptr), ASIOTrue, "the playback and recording endpoints initialize");
+		harness.requireEqual(host.createBuffers(&target, 256), ASE_OK, "their stream buffers open at 256 frames");
+
+		harness.requireEqual(target.start(), ASE_OK, "the first run starts");
+		const bool firstRan = waitUntil([&host] {return host.switches() >= 300;}, 20000);
+		target.stop();
+		harness.require(firstRan, "the first run completes 300 buffer switches");
+		const size_t restartAt = host.inputRecord(0).size();
+		harness.require(recordCarries(host.inputRecord(0), 0, restartAt, before), "the first run hands the host the microphone");
+		harness.expectEqual(target.counters().follower, twoDevices, twoDevices ? "two devices run the follower" : "one device keeps the shared clock");
+
+		observed->setCaptureSample(after);
+		const unsigned long switchesBefore = host.switches();
+		harness.requireEqual(target.start(), ASE_OK, "the second run starts without disposeBuffers");
+		const bool secondRan = waitUntil([&host, switchesBefore] {return host.switches() >= switchesBefore + 100;}, 20000);
+		target.stop();
+		harness.require(secondRan, "the second run completes 100 buffer switches");
+		const std::vector<unsigned char>& record = host.inputRecord(0);
+		harness.expectFalse(recordCarries(record, restartAt, record.size(), before),
+			"nothing the microphone recorded before the stop reaches the host after the restart");
+		harness.expect(recordCarries(record, restartAt, record.size(), after), "the second run hands the host the microphone");
+		if (twoDevices)
+		{
+			const BYTE silence[4] = {};
+			harness.require(record.size() >= restartAt + 4, "the second run recorded input");
+			harness.expect(std::memcmp(record.data() + restartAt, silence, 4) == 0, "the second run begins with pre-roll silence");
+		}
+		host.disposeBuffers();
+	}
+
+	TEST_CASE(AsioTests, testWasapiTwoDevicesRestartWithoutTheFirstRunsTail)
+	{
+		restartWithoutDisposeBeginsClean(true);
+	}
+
+	TEST_CASE(AsioTests, testWasapiOneDeviceRestartsWithoutTheFirstRunsTail)
+	{
+		restartWithoutDisposeBeginsClean(false);
+	}
+
 	// Every built-in or virtual device carries the computer's container
 	// {00000000-0000-0000-FFFF-FFFFFFFFFFFF}: an onboard codec and a virtual
 	// cable share it and still run on two clocks.
