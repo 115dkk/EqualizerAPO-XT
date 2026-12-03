@@ -135,13 +135,21 @@ EqualizerAPO-XT는 Windows용 시스템 전체 이퀄라이저인 [Equalizer APO
     추가 칸을 줄이고, 독일어 행 이름 셋이 잘리며, 카드에 표시되는 값 몇 개가 아직
     잘립니다.
 
-12. 안드로이드로 옮기는 작업([#567](https://github.com/115dkk/EqualizerAPO-XT/pull/567)). 아직 받을 수 있는 앱은
+12. 안드로이드로 옮기는 작업([#567](https://github.com/115dkk/EqualizerAPO-XT/pull/567),
+    [#576](https://github.com/115dkk/EqualizerAPO-XT/pull/576),
+    [#578](https://github.com/115dkk/EqualizerAPO-XT/pull/578),
+    [#587](https://github.com/115dkk/EqualizerAPO-XT/pull/587)). 아직 받을 수 있는 앱은
     없습니다. 지금까지는 같은 필터 엔진을 안드로이드(arm64)에서 빌드해 Windows의
     오디오 회귀 기준 32개와 같은 출력을 내는 것을 확인했고, Editor를 안드로이드
-    APK로 빌드했으며, 재생 중인 소리를 화면 캡처 권한 없이 Shizuku를 거쳐 받는
-    방식을 실제 기기 한 대에서 쟀습니다. 설계와 측정값은
-    [ADR 0002](docs/adr/0002-android-port.md)에 있습니다. 폰 화면 설계, VST
-    플러그인 지원, 배포는 남아 있습니다.
+    APK로 빌드했습니다. 그 앱은 재생 중인 소리를 화면 캡처 권한 없이 Shizuku를
+    거쳐 받아 엔진으로 처리한 뒤 다시 내보냅니다. 실제 기기 한 대에서 음악을
+    재생하며 끊김이 없는 것과 필터가 걸리는 것을 숫자로 쟀고, 귀로 듣는 음질은
+    아직 확인하지 못했습니다. VST 플러그인은 따로 띄운 프로세스에서 돌리며,
+    그 호스트와 워커가 앱에 들어가 설치된 앱에서 시험 플러그인이 도는 것까지
+    확인했습니다. 설계와 측정값은
+    [ADR 0002](docs/adr/0002-android-port.md)에 있습니다. 폰 화면
+    ([#580](https://github.com/115dkk/EqualizerAPO-XT/pull/580), 심사 중), 앱에서
+    플러그인을 고르는 화면, 배포는 남아 있습니다.
 
 ## 주요 기능
 

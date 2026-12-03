@@ -14,6 +14,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.91.3 — 2026-12-03
+
 - **ASIO: an endpoint entry's channels carry their device's name.** The
   channels of an endpoint with **Use in ASIO apps** ticked were listed as
   `In 1`, `Out 1` and so on, so measurement software that recognises a
