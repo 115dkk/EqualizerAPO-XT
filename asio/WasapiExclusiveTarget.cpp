@@ -953,20 +953,27 @@ namespace eapo::asio
 		return ASIOTrue;
 	}
 
-	// Two endpoints share a clock when they belong to one physical device:
-	// Windows gives every endpoint of a device the same container id
-	// (PKEY_Device_ContainerId), and the endpoints of one device are taken
-	// to run from its one clock, as before #575. Endpoints of two
-	// containers, or where either container is unknown, are taken for two
-	// clocks, and the drift follower keeps the recording side on the
-	// playback clock.
+	// Two endpoints share a clock when they belong to one physical device,
+	// and the container id alone does not say that: Windows gives every
+	// endpoint of a removable device that device's container id
+	// (PKEY_Device_ContainerId), but every built-in or virtual device carries
+	// the computer's container {00000000-0000-0000-FFFF-FFFFFFFFFFFF}, so an
+	// onboard codec and a virtual cable share it and run on two clocks. The
+	// endpoints are taken for one device, which keeps the shared-clock path
+	// as before #575, only when their container ids are known and equal and
+	// their adapter names (PKEY_DeviceInterface_FriendlyName) are equal and
+	// not empty: both sides of one virtual cable, one onboard codec's
+	// speakers and microphone, one USB interface. Anything else runs the
+	// drift follower, which keeps the recording side on the playback clock.
 	bool WasapiExclusiveTarget::twoClocks() const noexcept
 	{
 		if (ports_[0].endpoint == nullptr || ports_[1].endpoint == nullptr)
 			return false;
 		const GUID& playback = ports_[0].containerId;
 		const GUID& recording = ports_[1].containerId;
-		return IsEqualGUID(playback, GUID_NULL) || IsEqualGUID(recording, GUID_NULL) || !IsEqualGUID(playback, recording);
+		const bool sameContainer = !IsEqualGUID(playback, GUID_NULL) && IsEqualGUID(playback, recording);
+		const bool sameAdapter = !ports_[0].deviceName.empty() && ports_[0].deviceName == ports_[1].deviceName;
+		return !(sameContainer && sameAdapter);
 	}
 
 	// Whether an endpoint takes a stream at `rate`, and in which container.

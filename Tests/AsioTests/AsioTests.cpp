@@ -1034,14 +1034,17 @@ namespace
 	}
 
 	// One device's playback and recording endpoints share a clock: no
-	// follower, and the input latency stays the captured device period.
+	// follower, and the input latency stays the captured device period. One
+	// device is one container and one adapter name.
 	TEST_CASE(AsioTests, testWasapiOneDeviceKeepsTheSharedClockPath)
 	{
 		const GUID device = {0x6d241b5e, 0xcf73, 0x4043, {0xa8, 0x5f, 0xef, 0x11, 0xd4, 0x67, 0x09, 0x55}};
 		auto render = fakeRenderSetup(std::make_unique<asiotest::FakeEndpointClient>(5), 256);
 		render.containerId = device;
+		render.deviceName = L"TOPPING USB DAC";
 		auto capture = fakeRenderSetup(std::make_unique<asiotest::FakeEndpointClient>(5), 256);
 		capture.containerId = device;
+		capture.deviceName = L"TOPPING USB DAC";
 		eapo::asio::WasapiExclusiveTarget target(std::move(render), std::move(capture));
 		asiotest::HostStub::Options hostOptions;
 		hostOptions.sampleType = ASIOSTFloat32LSB;
@@ -1059,6 +1062,38 @@ namespace
 		target.stop();
 		harness.expect(switched, "the one-device stream completes eight buffer switches");
 		harness.expectFalse(target.counters().follower, "one device keeps the shared-clock path");
+		host.disposeBuffers();
+	}
+
+	// Every built-in or virtual device carries the computer's container
+	// {00000000-0000-0000-FFFF-FFFFFFFFFFFF}: an onboard codec and a virtual
+	// cable share it and still run on two clocks.
+	TEST_CASE(AsioTests, testWasapiTwoDevicesInTheComputerContainerRunTheFollower)
+	{
+		const GUID computer = {0x00000000, 0x0000, 0x0000, {0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff}};
+		auto render = fakeRenderSetup(std::make_unique<asiotest::FakeEndpointClient>(5), 256);
+		render.containerId = computer;
+		render.deviceName = L"Realtek(R) Audio";
+		auto capture = fakeRenderSetup(std::make_unique<asiotest::FakeEndpointClient>(5), 256);
+		capture.containerId = computer;
+		capture.deviceName = L"VB-Audio Virtual Cable";
+		eapo::asio::WasapiExclusiveTarget target(std::move(render), std::move(capture));
+		asiotest::HostStub::Options hostOptions;
+		hostOptions.sampleType = ASIOSTFloat32LSB;
+		hostOptions.outputSeed = 0;
+		asiotest::HostStub host(hostOptions);
+		host.openChannels(2, 2);
+		harness.requireEqual(target.init(nullptr), ASIOTrue, "the onboard output and the cable's input initialize");
+		harness.requireEqual(host.createBuffers(&target, 256), ASE_OK, "their stream buffers open at 256 frames");
+		long input = 0;
+		long output = 0;
+		harness.requireEqual(target.getLatencies(&input, &output), ASE_OK, "the latencies are reported");
+		harness.expectEqual(input, 640L, "the input latency is the follower's cushion, 256 + 256 + 128");
+		harness.requireEqual(target.start(), ASE_OK, "the stream starts");
+		const bool switched = waitUntil([&host] {return host.switches() >= 8;}, 5000);
+		target.stop();
+		harness.expect(switched, "the stream completes eight buffer switches");
+		harness.expect(target.counters().follower, "two adapters in the computer's container run the drift follower");
 		host.disposeBuffers();
 	}
 
