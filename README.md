@@ -145,13 +145,22 @@ Current work areas:
     holds shortens its add field instead of wrapping, three German row names
     are shortened, and a few card readouts are still cut.
 
-12. Android port ([#567](https://github.com/115dkk/EqualizerAPO-XT/pull/567)). There is no app to download yet.
+12. Android port ([#567](https://github.com/115dkk/EqualizerAPO-XT/pull/567),
+    [#576](https://github.com/115dkk/EqualizerAPO-XT/pull/576),
+    [#578](https://github.com/115dkk/EqualizerAPO-XT/pull/578),
+    [#587](https://github.com/115dkk/EqualizerAPO-XT/pull/587)). There is no app to download yet.
     So far the same filter engine builds for Android (arm64) and matches the
-    32 Windows audio regression references, the Editor builds as an Android
-    APK, and receiving playback through Shizuku without the screen-capture
-    permission was measured on one real device. The design and the
-    measurements are in [ADR 0002](docs/adr/0002-android-port.md) (Korean).
-    The phone layout, VST plug-in support and distribution are still open.
+    32 Windows audio regression references, and the Editor builds as an
+    Android APK. That app receives playback through Shizuku without the
+    screen-capture permission, runs it through the engine and plays it back.
+    On one real device it ran without dropouts while music played and the
+    filters measurably applied; how it sounds has not been checked by ear
+    yet. VST plug-ins run in a separate process; that host and its worker
+    are in the app, and a test plug-in ran in the installed app. The design
+    and the measurements are in [ADR 0002](docs/adr/0002-android-port.md)
+    (Korean). The phone layout
+    ([#580](https://github.com/115dkk/EqualizerAPO-XT/pull/580), in review),
+    choosing plug-ins in the app, and distribution are still open.
 
 ## Features
 
