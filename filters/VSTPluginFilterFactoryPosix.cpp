@@ -9,9 +9,13 @@
 #include "FilterFactoryRegistry.h"
 #include "VSTPluginCommand.h"
 #include "services/logging/Logging.h"
+#ifdef EAPO_VST_ISOLATED
+#include "IsolatedVstFilter.h"
+#endif
 
 REGISTER_FILTER_FACTORY(FilterFactoryPriority::VSTPlugin, VSTPluginFilterFactory, L"VSTPlugin")
 
+#ifndef EAPO_VST_ISOLATED
 namespace
 {
 class UnavailableVstPassThrough final : public IFilter
@@ -26,6 +30,7 @@ public:
 	bool producesTailFromSilentInput() const override { return false; }
 };
 }
+#endif
 
 LineOutcome VSTPluginFilterFactory::createFilter(const std::wstring&, std::wstring& command,
 	std::wstring& parameters)
@@ -35,7 +40,11 @@ LineOutcome VSTPluginFilterFactory::createFilter(const std::wstring&, std::wstri
 	if (!parsed.valid) return LineOutcome::malformed(parsed.error);
 	if (parsed.libraryPath.empty())
 		return LineOutcome::malformed(L"expected Library followed by the path of a plugin");
+#ifdef EAPO_VST_ISOLATED
+	return LineOutcome::produced(singleFilter(makeFilter<IsolatedVstFilter>(parsed)));
+#else
 	LogFStatic(L"VST plug-in host is not available in this Android build: %ls",
 		parsed.libraryPath.c_str());
 	return LineOutcome::produced(singleFilter(makeFilter<UnavailableVstPassThrough>()));
+#endif
 }

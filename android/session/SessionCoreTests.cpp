@@ -672,6 +672,90 @@ void functionalTest()
 	std::puts("PASS gain, live reload, bypass, producer gap, reload allocation/free gate");
 }
 
+// The Editor saves the way QSaveFile does: a temporary file beside config.txt,
+// written, synced and then renamed over it. The engine has to end up with the
+// contents of every save, not with those of the save before it. The delay is
+// what writing and syncing take on storage of different speeds.
+void atomicSave(const std::filesystem::path& target, const std::string& contents, unsigned delayMs)
+{
+	const std::string temporary = target.string() + ".XXXXXX";
+	std::string name = temporary;
+	const int descriptor = mkstemp(name.data());
+	require(descriptor >= 0, "Could not create the temporary config file");
+	if (delayMs != 0)
+		std::this_thread::sleep_for(std::chrono::milliseconds(delayMs));
+	const bool written = write(descriptor, contents.data(), contents.size()) == static_cast<ssize_t>(contents.size())
+		&& fsync(descriptor) == 0;
+	close(descriptor);
+	require(written, "Could not write the temporary config file");
+	require(std::rename(name.c_str(), target.c_str()) == 0, "Could not rename the temporary config file");
+}
+
+void atomicSaveTest()
+{
+	VirtualClock clock;
+	Fixture f(96, 48000, "Preamp: 0 dB\n", clock.source());
+	// The last save comes at the end of a run of saves a few milliseconds apart,
+	// as dragging a knob makes them.
+	const double levels[] = {-6, -12, -18, -24, -9, -3, -15, -21, -27};
+	const unsigned delays[] = {0, 1, 5, 20, 0, 2, 10, 50, 0};
+	const size_t saves = std::size(levels);
+	std::vector<double> measured;
+	size_t saved = 0;
+	double savedAt = 0, energy = 0;
+	uint64_t count = 0;
+	const auto level = [&] { return 10 * std::log10((std::max)(energy / (std::max)(count, uint64_t{1}), 1.0e-30) / (amplitude * amplitude / 2)); };
+	// The watcher works in wall time and a reload is finished by the audio
+	// thread, so after each save the simulated audio runs at its real pace for
+	// a while. The level is taken from the last part of the two seconds each
+	// save gets.
+	const double spacing = 2.0;
+	const uint64_t paced = 700000000;
+	uint64_t paceUntil = 0;
+	simulateFor(f, clock, 2.0 + spacing * static_cast<double>(saves), 0, 48000, [&](SimulationSample sample) {
+		const size_t due = sample.time < 2 ? 0 : (std::min)(saves, static_cast<size_t>((sample.time - 2) / spacing) + 1);
+		if (saved < due)
+		{
+			if (saved > 0)
+				measured.push_back(level());
+			energy = 0;
+			count = 0;
+			char line[32];
+			if (saved + 1 == saves)
+			{
+				for (int step = 0; step < 24; ++step)
+				{
+					std::snprintf(line, sizeof line, "Preamp: %d dB\n", -(step % 5));
+					atomicSave(f.config / "config.txt", line, 0);
+					std::this_thread::sleep_for(std::chrono::milliseconds(3));
+				}
+			}
+			std::snprintf(line, sizeof line, "Preamp: %.0f dB\n", levels[saved]);
+			atomicSave(f.config / "config.txt", line, delays[saved]);
+			paceUntil = SessionCore::monotonicNs() + paced;
+			savedAt = sample.time;
+			++saved;
+		}
+		if (SessionCore::monotonicNs() < paceUntil)
+			std::this_thread::sleep_for(std::chrono::microseconds(1000000ull * f.block / 48000));
+		if (saved > 0 && sample.time - savedAt > 1.2)
+		{
+			energy += blockPower(f);
+			++count;
+		}
+	});
+	measured.push_back(level());
+	require(measured.size() == saves, "Not every save was measured");
+	bool correct = true;
+	for (size_t i = 0; i < saves; ++i)
+	{
+		std::printf("ATOMIC_SAVE save=%zu delayMs=%u wanted=%.0f dB measured=%.3f dB\n", i, delays[i], levels[i], measured[i]);
+		correct = correct && std::abs(measured[i] - levels[i]) < 0.05;
+	}
+	require(correct, "The engine did not follow a save made by renaming a temporary file over config.txt");
+	std::puts("PASS reload follows every save made by renaming a temporary file over config.txt");
+}
+
 void rateTest()
 {
 	VirtualClock clock;
@@ -725,6 +809,7 @@ try
 	run("ring", ringTests);
 	run("functional", functionalTest);
 	run("peaks", peakTest);
+	run("atomic save", atomicSaveTest);
 	run("rate", rateTest);
 	if (!quick)
 	{
