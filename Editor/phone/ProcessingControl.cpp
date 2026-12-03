@@ -7,6 +7,10 @@
 
 #include <QTimer>
 
+#ifdef Q_OS_ANDROID
+#include "AndroidProcessingControl.h"
+#endif
+
 ProcessingControl::State PreviewProcessingControl::state() const
 {
 	return current;
@@ -74,6 +78,8 @@ ProcessingControl* createProcessingControl(QObject* parent)
 {
 #ifdef EAPO_HOST_PREVIEW
 	return new PreviewProcessingControl(parent);
+#elif defined(Q_OS_ANDROID)
+	return new AndroidProcessingControl(parent);
 #else
 	return new UnavailableProcessingControl(parent);
 #endif

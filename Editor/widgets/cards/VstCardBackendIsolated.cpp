@@ -1,0 +1,492 @@
+/*
+	This file is part of EqualizerAPO-XT.
+	Copyright (C) 2026 115dkk
+	SPDX-License-Identifier: GPL-2.0-or-later
+*/
+// Unlike the Windows adapter, choose storage from the saved bytes, not VST2's
+// chunk-capability flag: nonempty state becomes ChunkData with an empty map;
+// otherwise keep every parameter by name with an empty chunk. IsolatedVstFilter
+// restores these exact bytes through the same host, which already supplies a
+// parameter-state format for chunk-less VST2 plug-ins. Failed loads never replace
+// the state the caller supplied (or the last successful readback).
+#include "VstCardBackend.h"
+#include "VstParameterPanel.h"
+#include "vst/isolated/EditSession.h"
+#include "vst/isolated/StateCodec.h"
+
+#include <QDateTime>
+#include <QDir>
+#include <QFileInfo>
+#include <QMap>
+#include <QMetaType>
+#include <QPointer>
+#include <QStandardPaths>
+#include <QThread>
+#include <QTimer>
+
+#include <algorithm>
+#include <atomic>
+#include <cmath>
+#include <exception>
+#include <utility>
+
+namespace
+{
+using namespace eapo::vst::isolated;
+
+constexpr size_t maximumStateBytes = size_t{16} << 20;
+
+struct FileIdentity
+{
+	bool missing = true;
+	qint64 size = 0;
+	qint64 modified = 0;
+	bool operator==(const FileIdentity&) const = default;
+};
+
+FileIdentity fileIdentity(const QString& path)
+{
+	if (path.isEmpty())
+		return {};
+	// PluginFolder replaces the module inside an existing VST3 bundle, not
+	// the bundle directory. Compare that module just as for a standalone .so.
+	QString module = path;
+	if (path.endsWith(QStringLiteral(".vst3"), Qt::CaseInsensitive))
+		module = QDir(path).filePath(QStringLiteral("Contents/aarch64-android/")
+			+ QFileInfo(path).completeBaseName() + QStringLiteral(".so"));
+	const QFileInfo info(module);
+	if (!info.exists())
+		return {};
+	return {false, info.size(), info.lastModified().toMSecsSinceEpoch()};
+}
+
+struct SnapshotValues
+{
+	std::wstring chunk;
+	VstCardBackend::Parameters parameters;
+	QList<VstParameterSource::Parameter> parametersForPanel;
+};
+
+struct PreparedSnapshot
+{
+	bool loaded = false;
+	std::string error;
+	// Queued delivery copies its arguments. Share only the completed payload
+	// so those copies cannot copy a large wstring on the GUI thread. The worker
+	// never accesses it after publication; the sole receiver moves its values.
+	std::shared_ptr<SnapshotValues> values;
+};
+}
+
+Q_DECLARE_METATYPE(FileIdentity)
+Q_DECLARE_METATYPE(PreparedSnapshot)
+
+namespace
+{
+class ParameterSource final : public VstParameterSource
+{
+public:
+	using VstParameterSource::VstParameterSource;
+	QString title() const override { return name; }
+	QList<Parameter> parameters() const override { return values; }
+	void setParameter(quint32 id, double value) override { change(id, value); }
+	bool busy() const override { return changing; }
+
+	QString name;
+	QList<Parameter> values;
+	bool changing = false;
+	std::function<void(quint32, double)> change;
+};
+
+class EditWorker final : public QObject
+{
+	Q_OBJECT
+public:
+	// Only cancellation is shared. The session is created, called and destroyed
+	// on this object's thread, including when that thread finishes.
+	std::atomic<quint64> generation{0};
+	std::unique_ptr<EditSession> session;
+
+	bool cancelled(quint64 ticket) const
+	{
+		return generation.load() != ticket || QThread::currentThread()->isInterruptionRequested();
+	}
+
+	PreparedSnapshot prepare(const EditSnapshot& snapshot)
+	{
+		if (snapshot.state.size() > maximumStateBytes)
+		{
+			session.reset();
+			return {false, "The plug-in state is too large to store.", {}};
+		}
+		if (!snapshot.loaded)
+			return {false, snapshot.error.substr(0, snapshot.error.find_first_of("\r\n")), {}};
+		try
+		{
+			auto values = std::make_shared<SnapshotValues>();
+			values->chunk = encodeState(snapshot.state);
+			for (const auto& parameter : snapshot.parameters)
+			{
+				const QString name = QString::fromUtf8(parameter.name);
+				values->parametersForPanel.append({parameter.id, name, parameter.value});
+				if (snapshot.state.empty())
+					values->parameters[name.toStdWString()] = static_cast<float>(parameter.value);
+			}
+			return {true, {}, std::move(values)};
+		}
+		catch (...)
+		{
+			session.reset();
+			return {false, "The plug-in state could not be read.", {}};
+		}
+	}
+
+signals:
+	void loadFinished(quint64 ticket, FileIdentity identity, PreparedSnapshot snapshot);
+	void changeFinished(quint64 ticket, PreparedSnapshot snapshot);
+};
+
+class VstCardBackendIsolated final : public VstCardBackend
+{
+	Q_OBJECT
+public:
+	VstCardBackendIsolated(const std::wstring& path, const std::wstring& chunk, const Parameters& parameters)
+		: path(QString::fromStdWString(path)), chunk(chunk), parameters(parameters), source(this), worker(new EditWorker)
+	{
+		qRegisterMetaType<FileIdentity>();
+		qRegisterMetaType<PreparedSnapshot>();
+		source.name = pluginName();
+		source.change = [this](quint32 id, double value) { changeParameter(id, value); };
+		stateTimer.setSingleShot(true);
+		stateTimer.setInterval(150);
+		stateTimer.setTimerType(Qt::PreciseTimer);
+		connect(&stateTimer, &QTimer::timeout, this, [this] {
+			// Storing a line can rebuild the card. Deliver only after the final
+			// queued value has arrived, so that rebuild cannot cancel that value.
+			if (source.changing)
+				stateTimer.start();
+			else
+				emit stateChanged();
+		});
+		worker->moveToThread(thread);
+		connect(thread, &QThread::finished, worker, &QObject::deleteLater);
+		connect(thread, &QThread::finished, thread, &QObject::deleteLater);
+		connect(worker, &EditWorker::loadFinished, this,
+			[this](quint64 ticket, const FileIdentity& identity, PreparedSnapshot snapshot) {
+				if (ticket != generation)
+					return;
+				loadedIdentity = identity;
+				applySnapshot(std::move(snapshot));
+				if (identity.missing)
+					currentStatus = {{}, true, true, false};
+				finishLoadSignals(ticket);
+			}, Qt::QueuedConnection);
+		connect(worker, &EditWorker::changeFinished, this, [this](quint64 ticket, PreparedSnapshot snapshot) {
+			if (ticket != generation)
+				return;
+			changeInFlight = false;
+			applySnapshot(std::move(snapshot));
+			if (!isLoaded)
+				pending.clear();
+			source.changing = !pending.isEmpty();
+			if (isLoaded)
+			{
+				if (!stateTimer.isActive())
+					stateTimer.start();
+				dispatchChange();
+			}
+			const QPointer<VstCardBackendIsolated> guard(this);
+			if (!isLoaded)
+				emit source.closed();
+			if (!isCurrent(guard, ticket))
+				return;
+			emit source.parametersChanged();
+			if (isCurrent(guard, ticket))
+				emit statusChanged();
+		}, Qt::QueuedConnection);
+		thread->start();
+	}
+
+	~VstCardBackendIsolated() override
+	{
+		// Stop accepting results and wait at most 200 ms without pumping GUI
+		// events. A blocked host call finishes on its own timeout; the detached
+		// worker then exits and destroys its session on that thread.
+		isLoaded = false;
+		source.changing = false;
+		stateTimer.stop();
+		worker->generation.fetch_add(1);
+		thread->requestInterruption();
+		thread->quit();
+		thread->wait(200);
+		emit source.closed();
+	}
+
+	QString libraryPath() const override { return path; }
+	QString defaultPluginsDirectory() const override
+	{
+		return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + QStringLiteral("/plugins");
+	}
+	bool loaded() const override { return isLoaded; }
+	bool isVST3() const override
+	{
+		const auto parts = QDir::fromNativeSeparators(path).split(QLatin1Char('/'));
+		return std::any_of(parts.begin(), parts.end(), [](const QString& part) {
+			return part.endsWith(QStringLiteral(".vst3"), Qt::CaseInsensitive);
+		});
+	}
+	QString pluginName() const override { return QFileInfo(path).completeBaseName(); }
+	bool panelsAvailable() const override
+	{
+		return isLoaded && !source.values.isEmpty() && vstParameterPanelAvailable();
+	}
+	const std::wstring& chunkData() const override { return chunk; }
+	const Parameters& paramMap() const override { return parameters; }
+	Status status() const override { return currentStatus; }
+	bool embedded() const override { return false; }
+	bool autoApplyDialog() const override { return autoApply; }
+	void setAutoApplyDialog(bool value) override { autoApply = value; }
+	bool libraryDiffers(const QString& writtenPath) const override
+	{
+		// The same path with another file behind it is a plug-in imported again
+		// under its name. While a load is under way there is nothing to compare
+		// with yet; its result will carry the identity of the file it opened.
+		return path != writtenPath || (!currentStatus.loading && fileIdentity(pluginFile()) != loadedIdentity);
+	}
+	void setEmbedHost(QWidget*, std::function<void(bool)>) override {}
+	void requestEmbed(bool) override { emit embedStateChanged(); }
+	bool embedPending() const override { return false; }
+	bool requestPanel(QWidget* parent) override
+	{
+		return panelsAvailable() && openVstParameterPanel(parent, &source);
+	}
+	QString libraryPermissionWarning() const override { return {}; }
+	QString chunkPermissionWarning() override { return {}; }
+	void negotiate(VSTBusFacts&, const std::optional<VST3BusContract>&,
+		const std::vector<std::wstring>&) override {}
+
+	void replaceLibrary(const QString& writtenPath) override
+	{
+		path = writtenPath;
+		replacementPending = true;
+		stateTimer.stop();
+		++generation;
+		worker->generation.store(generation);
+		isLoaded = false;
+		currentStatus = {};
+		pending.clear();
+		changeInFlight = false;
+		source.values.clear();
+		source.changing = false;
+		source.name = pluginName();
+		const QPointer<VstCardBackendIsolated> guard(this);
+		emit source.closed();
+		if (guard.isNull())
+			return;
+		requestPlugin();
+	}
+
+	void requestPlugin() override
+	{
+		if (isLoaded || currentStatus.loading)
+			return;
+		const quint64 ticket = ++generation;
+		worker->generation.store(ticket);
+		const auto locations = runtimeLocations();
+		if (!locations)
+		{
+			// A replacement may have left an old session waiting for disposal.
+			QMetaObject::invokeMethod(worker, [target = worker, ticket] {
+				if (!target->cancelled(ticket))
+					target->session.reset();
+			}, Qt::QueuedConnection);
+			currentStatus = {tr("The VST host is not available in this build."), true, false, false};
+			finishLoadSignals(ticket);
+			return;
+		}
+		currentStatus = {};
+		currentStatus.loading = true;
+		const QString file = pluginFile();
+		const auto savedChunk = chunk;
+		const auto savedParameters = parameters;
+		// File-system checks, decoding and all host calls belong to the worker.
+		QMetaObject::invokeMethod(worker, [target = worker, ticket, locations = *locations,
+			file, savedChunk, savedParameters] {
+			if (target->cancelled(ticket))
+				return;
+			target->session.reset();
+			if (target->cancelled(ticket))
+				return;
+			EditSnapshot result;
+			const FileIdentity identity = fileIdentity(file);
+			if (!identity.missing)
+			{
+				try
+				{
+					if (target->cancelled(ticket))
+						return;
+					std::vector<uint8_t> bytes;
+					try
+					{
+						bytes = decodeState(savedChunk);
+					}
+					catch (const std::exception&)
+					{
+						result.error = "The saved plug-in state is not valid base64.";
+					}
+					if (target->cancelled(ticket))
+						return;
+					if (result.error.empty())
+					{
+						std::vector<std::pair<std::string, double>> named;
+						for (const auto& [name, value] : savedParameters)
+							named.emplace_back(QString::fromStdWString(name).toUtf8().toStdString(), value);
+						if (target->cancelled(ticket))
+							return;
+						target->session = std::make_unique<EditSession>(locations, file.toUtf8().toStdString());
+						if (target->cancelled(ticket))
+							return;
+						result = target->session->load(bytes, named);
+					}
+				}
+				catch (...)
+				{
+					target->session.reset();
+					result.error = "The plug-in could not be loaded.";
+				}
+			}
+			if (target->cancelled(ticket))
+				return;
+			auto prepared = target->prepare(result);
+			if (!target->cancelled(ticket))
+				emit target->loadFinished(ticket, identity, std::move(prepared));
+		}, Qt::QueuedConnection);
+		emit statusChanged();
+	}
+
+private:
+	QString pluginFile() const
+	{
+		return path.isEmpty() ? QString() : QDir(defaultPluginsDirectory()).absoluteFilePath(path);
+	}
+
+	QString errorText(const std::string& first) const
+	{
+		// The worker sends only the session's plain first line, never details.
+		if (first == "The saved plug-in state could not be restored.")
+			return tr("The saved plug-in state could not be restored.");
+		if (first == "The plug-in parameters could not be read or changed.")
+			return tr("The plug-in parameters could not be read or changed.");
+		if (first == "The plug-in state could not be read.")
+			return tr("The plug-in state could not be read.");
+		if (first == "The plug-in state is too large to store.")
+			return tr("The plug-in state is too large to store.");
+		if (first == "The plug-in is not loaded.")
+			return tr("The plug-in is not loaded.");
+		if (first == "The saved plug-in state is not valid base64.")
+			return tr("The saved plug-in state is invalid.");
+		return tr("The plug-in could not be loaded.");
+	}
+
+	void applySnapshot(PreparedSnapshot snapshot)
+	{
+		isLoaded = snapshot.loaded;
+		currentStatus = {};
+		if (!snapshot.loaded)
+		{
+			currentStatus.critical = true;
+			currentStatus.text = errorText(snapshot.error);
+			source.values.clear();
+			return;
+		}
+		chunk = std::move(snapshot.values->chunk);
+		parameters = std::move(snapshot.values->parameters);
+		source.values = std::move(snapshot.values->parametersForPanel);
+		currentStatus.text = pluginName();
+	}
+
+	static bool isCurrent(const QPointer<VstCardBackendIsolated>& guard, quint64 ticket)
+	{
+		// A direct signal handler can destroy this backend or replace its library.
+		return !guard.isNull() && guard->generation == ticket;
+	}
+
+	void finishLoadSignals(quint64 ticket)
+	{
+		const QPointer<VstCardBackendIsolated> guard(this);
+		emit source.parametersChanged();
+		if (!isCurrent(guard, ticket))
+			return;
+		emit statusChanged();
+		if (!isCurrent(guard, ticket))
+			return;
+		if (replacementPending)
+		{
+			replacementPending = false;
+			emit stateChanged();
+		}
+		if (isCurrent(guard, ticket))
+			emit loadFinished();
+	}
+
+	void changeParameter(quint32 id, double value)
+	{
+		if (!isLoaded || !std::isfinite(value) || value < 0.0 || value > 1.0)
+			return;
+		if (std::none_of(source.values.begin(), source.values.end(),
+			[id](const auto& parameter) { return parameter.id == id; }))
+			return;
+		pending[id] = value;
+		source.changing = true;
+		dispatchChange();
+	}
+
+	void dispatchChange()
+	{
+		if (changeInFlight || pending.isEmpty() || !isLoaded)
+			return;
+		const auto next = pending.begin();
+		const quint32 id = next.key();
+		const double value = next.value();
+		pending.erase(next);
+		changeInFlight = true;
+		const quint64 ticket = generation;
+		// Only one change is in flight. Further gestures keep the last value for
+		// each id instead of extending shutdown by an unbounded queue of calls.
+		QMetaObject::invokeMethod(worker, [target = worker, ticket, id, value] {
+			if (target->cancelled(ticket))
+				return;
+			const auto result = target->session->setParameter(id, value);
+			if (target->cancelled(ticket))
+				return;
+			auto prepared = target->prepare(result);
+			if (!target->cancelled(ticket))
+				emit target->changeFinished(ticket, std::move(prepared));
+		}, Qt::QueuedConnection);
+	}
+
+	QString path;
+	FileIdentity loadedIdentity;
+	std::wstring chunk;
+	Parameters parameters;
+	Status currentStatus;
+	bool isLoaded = false;
+	bool autoApply = true;
+	bool changeInFlight = false;
+	bool replacementPending = false;
+	quint64 generation = 0;
+	QMap<quint32, double> pending;
+	ParameterSource source;
+	QTimer stateTimer;
+	QThread* thread = new QThread;
+	EditWorker* worker;
+};
+}
+
+std::unique_ptr<VstCardBackend> makeVstCardBackend(VstCardBackend::Row,
+	const std::wstring& path, const std::wstring& chunk, const VstCardBackend::Parameters& parameters)
+{
+	return std::make_unique<VstCardBackendIsolated>(path, chunk, parameters);
+}
+
+#include "VstCardBackendIsolated.moc"

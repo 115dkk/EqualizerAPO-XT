@@ -24,7 +24,7 @@ class ProcessingResourcesTest {
     @Test fun englishAndKoreanKeepExactlyTheSameKeysAndPlaceholders() {
         val english = catalogue("values")
         val korean = catalogue("values-ko")
-        assertEquals(6, english.size)
+        assertEquals(7, english.size)
         assertEquals(english.keys, korean.keys)
         val placeholder = Regex("%([0-9]+\\$)?[a-zA-Z]")
         for (key in english.keys) assertEquals(placeholder.findAll(english.getValue(key)).map { it.value }.toList(),
@@ -32,9 +32,9 @@ class ProcessingResourcesTest {
     }
 
     @Test fun requestedControlLabelsAreKept() {
-        assertEquals(listOf("Audio processing", "On", "Off", "Stop", "Shizuku is not running", "Shizuku permission needed"),
+        assertEquals(listOf("EqualizerAPO-XT", "Audio processing", "On", "Off", "Stop", "Shizuku is not running", "Shizuku permission needed"),
             catalogue("values").values.toList())
-        assertEquals(listOf("오디오 처리", "켜짐", "꺼짐", "중지", "Shizuku가 실행되고 있지 않습니다", "Shizuku 권한이 필요합니다"),
+        assertEquals(listOf("EqualizerAPO-XT", "오디오 처리", "켜짐", "꺼짐", "중지", "Shizuku가 실행되고 있지 않습니다", "Shizuku 권한이 필요합니다"),
             catalogue("values-ko").values.toList())
     }
 }

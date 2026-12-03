@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="app_name">EqualizerAPO-XT</string>
     <string name="processing_title">오디오 처리</string>
     <string name="processing_on">켜짐</string>
     <string name="processing_off">꺼짐</string>

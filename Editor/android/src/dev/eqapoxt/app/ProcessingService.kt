@@ -240,7 +240,7 @@ class ProcessingService : Service() {
     private fun notification(): Notification {
         val stop = PendingIntent.getService(this, 1, Intent(this, ProcessingService::class.java).setAction(STOP), PendingIntent.FLAG_IMMUTABLE)
         val open = PendingIntent.getActivity(this, 2, Intent(this, ProcessingActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-        return Notification.Builder(this, CHANNEL).setSmallIcon(android.R.drawable.ic_media_play)
+        return Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_stat_processing)
             .setContentTitle(getString(R.string.processing_title)).setContentText(Processing.stateText(this))
             .setContentIntent(open).setOngoing(true)
             .addAction(Notification.Action.Builder(null, getString(R.string.processing_stop), stop).build()).build()

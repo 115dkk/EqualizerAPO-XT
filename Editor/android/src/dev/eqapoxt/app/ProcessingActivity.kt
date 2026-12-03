@@ -32,6 +32,12 @@ class ProcessingActivity : QtActivity() {
         super.onResume()
         resumed = true
         dispatch() // FGS starts only once Android regards this activity as foreground.
+        Processing.refreshAvailability()
+        if (ProcessingState.state == ProcessingStatus.Starting || ProcessingState.state == ProcessingStatus.On)
+            requestNotificationPermissionOnce()
+    }
+
+    internal fun requestNotificationPermissionOnce() = runOnUiThread {
         if (!notificationRequested && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             notificationRequested = true
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 72)
@@ -58,11 +64,14 @@ class ProcessingActivity : QtActivity() {
         pendingAction = null
         actionConsumed = true
         when (action) {
-            "start" -> Processing.start(this)
-            "vsttest" -> Processing.writeVstSelfTest(applicationContext)
+            "start" -> {
+                Processing.start(this)
+                requestNotificationPermissionOnce()
+            }
             "stop" -> Processing.stop(this)
             "shizuku" -> Processing.requestShizukuPermission()
             "snapshot" -> Processing.writeSnapshot(applicationContext)
+            "vsttest" -> Processing.writeVstSelfTest(applicationContext)
         }
     }
 }

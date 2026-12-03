@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The plate of the main logo (docs/icons.md). -->
+    <color name="ic_launcher_background">#1E2228</color>
+</resources>

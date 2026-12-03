@@ -22,6 +22,10 @@ public:
 	virtual void start() = 0;
 	virtual void stop() = 0;
 	virtual void requestPermission() = 0;
+	// Shizuku is not installed / is installed but not running: take the user
+	// to it. Nothing to do where there is no Shizuku (the host preview).
+	virtual void setUpShizuku() {}
+	virtual void openShizuku() {}
 signals:
 	void changed();
 };
@@ -45,8 +49,8 @@ private:
 	QString failure;
 };
 
-// What the Android build reports until the capture service is wired: Off,
-// and every request does nothing.
+// Platforms without a processing service report Off, and every request
+// does nothing.
 class UnavailableProcessingControl : public ProcessingControl
 {
 	Q_OBJECT

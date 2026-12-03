@@ -5,6 +5,9 @@ EAPO_POSIX_DEPS = $$EAPO_ANDROID_DEPS
 EAPO_POSIX_ENGINE = $$EAPO_ANDROID_ENGINE
 include(posix.pri)
 
+SOURCES += phone/AndroidProcessingControl.cpp
+HEADERS += phone/AndroidProcessingControl.h
+
 # ProcessingApplication loads the session before Qt constructs any FilterEngine.
 # Build engine and session from the same checkout (their C++ ABI is shared).
 ANDROID_EXTRA_LIBS += $$EAPO_ANDROID_ENGINE $$EAPO_ANDROID_SESSION
@@ -15,6 +18,13 @@ ANDROID_EXTRA_LIBS += $$EAPO_ANDROID_ENGINE $$EAPO_ANDROID_SESSION
 # Gradle reads this build-only jniLibs directory; no payload enters the sources.
 EAPO_VST_JNI = $$OUT_PWD/vst-jni/arm64-v8a
 exists($$EAPO_ANDROID_DEPS/lib/libvst_audio_ffi.so) {
+    # The cards and sheets reach the host through the two seams posix.pri
+    # names; with the host present their real implementations replace the
+    # 'none' ones.
+    DEFINES += EAPO_VST_ISOLATED
+    SOURCES += widgets/cards/VstCardBackendIsolated.cpp
+    SOURCES -= widgets/cards/VstPluginLibraryNone.cpp
+    SOURCES += widgets/cards/VstPluginLibraryIsolated.cpp
     ANDROID_EXTRA_LIBS += $$EAPO_ANDROID_DEPS/lib/libvst_audio_ffi.so
     !mkpath($$EAPO_VST_JNI): error(Cannot create VST packaging directory)
     !system($$QMAKE_COPY $$shell_quote($$EAPO_ANDROID_DEPS/libexec/vst-audio-worker) $$shell_quote($$EAPO_VST_JNI/libvst_audio_worker.so)): error(Cannot stage VST worker)

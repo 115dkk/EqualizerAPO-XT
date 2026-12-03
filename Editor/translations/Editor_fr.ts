@@ -4708,6 +4708,49 @@ Modifiez les autorisations des fichiers ou copiez les fichiers dans le dossier d
     </message>
 </context>
 <context>
+    <name>VstCardBackendIsolated</name>
+    <message>
+        <location filename="../widgets/cards/VstCardBackendIsolated.cpp" line="303"/>
+        <source>The VST host is not available in this build.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/VstCardBackendIsolated.cpp" line="377"/>
+        <source>The saved plug-in state could not be restored.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/VstCardBackendIsolated.cpp" line="379"/>
+        <source>The plug-in parameters could not be read or changed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/VstCardBackendIsolated.cpp" line="381"/>
+        <source>The plug-in state could not be read.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/VstCardBackendIsolated.cpp" line="383"/>
+        <source>The plug-in state is too large to store.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/VstCardBackendIsolated.cpp" line="385"/>
+        <source>The plug-in is not loaded.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/VstCardBackendIsolated.cpp" line="387"/>
+        <source>The saved plug-in state is invalid.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/VstCardBackendIsolated.cpp" line="388"/>
+        <source>The plug-in could not be loaded.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>VstParameterSheet</name>
     <message>
         <location filename="../phone/VstParameterSheet.cpp" line="86"/>
@@ -4727,6 +4770,44 @@ Modifiez les autorisations des fichiers ou copiez les fichiers dans le dossier d
     <message>
         <location filename="../phone/VstParameterSheet.cpp" line="238"/>
         <source>Working…</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>VstPluginLibraryIsolated</name>
+    <message>
+        <location filename="../widgets/cards/VstPluginLibraryIsolated.cpp" line="172"/>
+        <source>Another plug-in import is under way.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/VstPluginLibraryIsolated.cpp" line="226"/>
+        <source>This plug-in was built for a different processor.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/VstPluginLibraryIsolated.cpp" line="228"/>
+        <source>Desktop Linux (glibc) plug-ins are not supported yet.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/VstPluginLibraryIsolated.cpp" line="230"/>
+        <source>The plug-in file is larger than 512 MiB.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/VstPluginLibraryIsolated.cpp" line="232"/>
+        <source>The plug-in file could not be read.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/VstPluginLibraryIsolated.cpp" line="234"/>
+        <source>The plug-in folder could not be changed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/VstPluginLibraryIsolated.cpp" line="236"/>
+        <source>This is not a supported plug-in file.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
