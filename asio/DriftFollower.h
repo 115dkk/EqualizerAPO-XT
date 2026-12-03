@@ -25,12 +25,27 @@ namespace eapo::asio::wasapi
 	constexpr double driftSmoothingSeconds = 0.5;
 	constexpr double driftHysteresisFrames = 2.0;
 
+	// What one ASIO period does with the queue.
+	struct TakeAdjustment
+	{
+		unsigned hold = 0;     // frames of silence at the start of the period, not taken from the queue (0..frames)
+		unsigned drop = 0;     // frames discarded from the head before taking (never uncovering the period, as now)
+		bool repeat = false;   // take one frame less and repeat the last frame taken
+	};
+
 	// Keeps a recording endpoint of one device on the playback clock of another
 	// (#575). The playback stream is the clock; the recording side delivers at
 	// its own rate, a few hundred ppm away at most. The follower watches how
 	// many recorded frames wait for the playback side and, once the stream has
 	// settled, asks for one frame to be dropped or repeated whenever that level
 	// leaves its target, so the input never runs dry and never overflows.
+	//
+	// A stream starts with a pre-roll: the application hears silence and
+	// nothing is taken until the queue has reached the target, so the
+	// follower starts where it means to stay instead of repairing a short
+	// start frame by frame. A second of settling follows without
+	// correction; its mean level seeds the average, and a start that is
+	// still far off is aligned once, by a drop or by held silence.
 	class DriftFollower
 	{
 	public:
@@ -47,33 +62,52 @@ namespace eapo::asio::wasapi
 		void packet(unsigned frames, uint64_t firstFrameNanos, uint64_t observedNanos) noexcept;
 
 		// Before one ASIO period is taken from the queue: the frames queued now
-		// and the time. Returns how many frames to drop before taking (> 0), or
-		// -1 to take one frame less and repeat the last frame, or 0.
-		long beforeTake(size_t pendingFrames, uint64_t nowNanos) noexcept;
+		// and the time. Says what the period does with the queue.
+		TakeAdjustment beforeTake(size_t pendingFrames, uint64_t nowNanos) noexcept;
 
 		unsigned targetFrames() const noexcept {return target_;}     // the level it keeps, in frames
 		bool settled() const noexcept {return settled_;}
-		bool targetRaised() const noexcept {return targetRaised_;}   // true once, after settling raised the target above the provisional one; cleared by takeTargetRaised()
+		bool targetRaised() const noexcept {return targetRaised_;}   // true once the pre-roll or settling raised the target above the provisional one; cleared by takeTargetRaised()
 		bool takeTargetRaised() noexcept;                            // returns targetRaised() and clears it
 		uint64_t droppedFrames() const noexcept {return dropped_;}  // every frame it asked to drop, the alignment included
 		uint64_t repeatedFrames() const noexcept {return repeated_;}
+		uint64_t heldFrames() const noexcept {return held_;}         // silence the end-of-settling alignment held, not the pre-roll
 
 	private:
+		enum class Phase
+		{
+			PreRoll,
+			Settling,
+			Following,
+		};
+
+		void raiseTarget() noexcept;
+		void startSettling() noexcept;
+		unsigned holdFor(unsigned& remaining) const noexcept;
+
 		unsigned rate_ = 0;
+		unsigned periodFrames_ = 0;
 		unsigned devicePeriodFrames_ = 0;
+		unsigned bridge_ = 1;           // ASIO periods per device period: the calls one playback event makes
 		unsigned provisionalTarget_ = 0;
 		unsigned target_ = 0;
-		unsigned maxPacket_ = 0;        // the largest packet seen while settling
-		unsigned settleCalls_ = 1;      // takes in the first second
+		unsigned maxPacket_ = 0;        // the largest packet seen before following
+		unsigned settleCalls_ = 1;      // takes in the settling second
 		unsigned calls_ = 0;            // takes seen while settling
+		uint64_t preRollCalls_ = 0;
+		unsigned landingHold_ = 0;      // pre-roll: silence still to hold in the event that lands on the target
+		bool landing_ = false;
+		unsigned alignmentHold_ = 0;    // silence the alignment has still to hold
 		double alpha_ = 0.0;            // the average's weight per take
 		double smoothed_ = 0.0;
-		bool haveLevel_ = false;
+		double settlingSum_ = 0.0;
+		Phase phase_ = Phase::PreRoll;
 		bool settled_ = false;
 		bool targetRaised_ = false;
 		bool havePacket_ = false;
 		uint64_t lastPacketEndNanos_ = 0;
 		uint64_t dropped_ = 0;
 		uint64_t repeated_ = 0;
+		uint64_t held_ = 0;
 	};
 }

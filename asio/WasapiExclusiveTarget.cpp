@@ -352,32 +352,52 @@ namespace eapo::asio
 			return false;
 		}
 
-		bool CaptureQueue::take(void* const* planes, unsigned frames, long adjust) noexcept
+		bool CaptureQueue::take(void* const* planes, unsigned frames, const TakeAdjustment& adjust) noexcept
 		{
-			if (adjust == -1 && frames > 1 && frameBytes_ != 0 && pendingFrames_ >= static_cast<size_t>(frames) - 1)
+			const unsigned hold = std::min(adjust.hold, frames);
+			const unsigned give = frames - hold;
+			const unsigned taken = adjust.repeat && give > 1 ? give - 1 : give;
+			if (give != 0 && (frameBytes_ == 0 || pendingFrames_ < static_cast<size_t>(taken)))
 			{
-				const unsigned taken = frames - 1;
-				deinterleave(storage_.data(), channels_, bytesPerSample_, taken, planes);
 				for (unsigned c = 0; c < channels_; c++)
-				{
-					unsigned char* plane = static_cast<unsigned char*>(planes[c]);
-					std::memcpy(plane + static_cast<size_t>(taken) * bytesPerSample_,
-						plane + static_cast<size_t>(taken - 1) * bytesPerSample_, bytesPerSample_);
-				}
-				pendingFrames_ -= static_cast<size_t>(taken);
-				std::memmove(storage_.data(), storage_.data() + static_cast<size_t>(taken) * frameBytes_, pendingFrames_ * frameBytes_);
-				return true;
+					std::memset(planes[c], 0, static_cast<size_t>(frames) * bytesPerSample_);
+				underruns_++;
+				return false;
 			}
-			// A drop never uncovers the period: only frames above one period
-			// are dropped, so a drop the queue cannot afford is cut short
-			// rather than turned into a zero-filled period.
-			if (adjust > 0 && pendingFrames_ > static_cast<size_t>(frames))
+			for (unsigned c = 0; c < channels_; c++)
+				std::memset(planes[c], 0, static_cast<size_t>(hold) * bytesPerSample_);
+			if (give == 0)
+				return true;
+			// A drop never uncovers the period: only frames above what the
+			// period takes are dropped, so a drop the queue cannot afford is
+			// cut short rather than turned into a zero-filled period.
+			if (adjust.drop != 0 && pendingFrames_ > static_cast<size_t>(taken))
 			{
-				const size_t drop = (std::min)(static_cast<size_t>(adjust), pendingFrames_ - static_cast<size_t>(frames));
+				const size_t drop = std::min(static_cast<size_t>(adjust.drop), pendingFrames_ - static_cast<size_t>(taken));
 				pendingFrames_ -= drop;
 				std::memmove(storage_.data(), storage_.data() + drop * frameBytes_, pendingFrames_ * frameBytes_);
 			}
-			return take(planes, frames);
+			const unsigned char* from = storage_.data();
+			for (unsigned f = 0; f < taken; f++)
+			{
+				for (unsigned c = 0; c < channels_; c++)
+				{
+					std::memcpy(static_cast<unsigned char*>(planes[c]) + static_cast<size_t>(hold + f) * bytesPerSample_, from, bytesPerSample_);
+					from += bytesPerSample_;
+				}
+			}
+			if (taken < give)
+			{
+				for (unsigned c = 0; c < channels_; c++)
+				{
+					unsigned char* plane = static_cast<unsigned char*>(planes[c]);
+					std::memcpy(plane + static_cast<size_t>(hold + taken) * bytesPerSample_,
+						plane + static_cast<size_t>(hold + taken - 1) * bytesPerSample_, bytesPerSample_);
+				}
+			}
+			pendingFrames_ -= static_cast<size_t>(taken);
+			std::memmove(storage_.data(), storage_.data() + static_cast<size_t>(taken) * frameBytes_, pendingFrames_ * frameBytes_);
+			return true;
 		}
 
 		// ---- OutputStager ----
@@ -1492,7 +1512,7 @@ namespace eapo::asio
 			// Measured at the playback event, so every ASIO period of a
 			// bridged device period sees the same phase of the clock.
 			drainCapture(in);
-			const long adjust = follower_.beforeTake(in.queue.pendingFrames(), eventNanos_);
+			const wasapi::TakeAdjustment adjust = follower_.beforeTake(in.queue.pendingFrames(), eventNanos_);
 			if (!in.queue.take(in.planePointers[half].data(), static_cast<unsigned>(frames_), adjust))
 				counters_.inputUnderruns++;
 		}
