@@ -101,8 +101,12 @@ EqualizerAPO-XT는 Windows용 시스템 전체 이퀄라이저인 [Equalizer APO
    있습니다. 장치의 최소 주기보다 작은 버퍼도 받으므로, 리듬 게임이 권하는
    64나 128 설정이 거부되지 않습니다
    ([#410](https://github.com/115dkk/EqualizerAPO-XT/pull/410)). 남은 것은
-   케이블 밖의 실제 하드웨어와 실제 게임에서의 확인, 그리고 한 장치의
-   재생·녹음 엔드포인트를 하나의 항목으로 묶는 일입니다.
+   케이블 밖의 실제 하드웨어와 실제 게임에서의 확인입니다. REW 측정을 위한
+   작업([#575](https://github.com/115dkk/EqualizerAPO-XT/issues/575))을
+   진행하고 있습니다. 채널 이름에 장치 이름을 넣었고
+   ([#590](https://github.com/115dkk/EqualizerAPO-XT/pull/590)), 다음으로
+   재생 엔드포인트와 다른 장치의 녹음 엔드포인트를 재생 쪽 시계에 맞춰 한
+   항목으로 묶는 일과 루프백 입력을 만듭니다.
 10. 가상 채널과 다른 엔드포인트로 보내기. `NewChannel:`은 무음 가상 채널을
     선언하고 선택에 더하므로, 업믹서 플러그인이 장치에 없는 채널에 출력을 쓸 수
     있습니다([#407](https://github.com/115dkk/EqualizerAPO-XT/pull/407)).

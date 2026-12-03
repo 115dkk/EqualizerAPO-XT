@@ -14,6 +14,17 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+- **ASIO: an endpoint entry's channels carry their device's name.** The
+  channels of an endpoint with **Use in ASIO apps** ticked were listed as
+  `In 1`, `Out 1` and so on, so measurement software that recognises a
+  microphone by its channel name found nothing there. They are now named
+  after the adapter: `UMIK-2 In 1`, `TOPPING USB DAC Out 1`. A long name is
+  shortened to the 31 characters ASIO allows without losing the direction or
+  the number. REW is reported to apply a UMIK's calibration file from this
+  name ([#575](https://github.com/115dkk/EqualizerAPO-XT/issues/575)); that
+  was not checked with REW or a UMIK. Checked on a virtual cable.
+  ([#590](https://github.com/115dkk/EqualizerAPO-XT/pull/590))
+
 ## v2.91.2 — 2026-12-03
 
 - **Editor: a Send card's channel board scrolls sideways when it is wider

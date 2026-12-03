@@ -1122,6 +1122,17 @@ namespace
 		wrapper->getSampleRate(&rate);
 		std::printf("target channels in=%ld out=%ld buffer=%ld (min %ld max %ld preferred %ld) rate=%.0f type=%ld\n",
 			inputs, outputs, frames, minSize, maxSize, preferred, rate, info.type);
+		// The names an application lists (#575: REW reads a UMIK's model there).
+		for (const bool input : {true, false})
+		{
+			if ((input ? inputs : outputs) <= 0)
+				continue;
+			ASIOChannelInfo named = {};
+			named.channel = 0;
+			named.isInput = input ? ASIOTrue : ASIOFalse;
+			if (wrapper->getChannelInfo(&named) == ASE_OK)
+				std::printf("target first %s channel name=\"%s\"\n", input ? "input" : "output", named.name);
+		}
 		hostOptions.sampleRate = rate > 0.0 ? rate : 48000.0;
 		const bool measureLatency = !a.latencyCapture.empty();
 		const unsigned clickIntervalFrames = measureLatency
