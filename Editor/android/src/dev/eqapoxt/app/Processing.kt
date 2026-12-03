@@ -25,8 +25,8 @@ object Processing {
     @Volatile private var app: Context? = null
     @Volatile private var initializationError: String? = null
     @Volatile internal var service: ProcessingService? = null
-    private val main = Handler(Looper.getMainLooper())
-    private val io = Executors.newSingleThreadExecutor()
+    private val main by lazy { Handler(Looper.getMainLooper()) }
+    private val io by lazy { Executors.newSingleThreadExecutor() }
     @Volatile private var notifiedState: ProcessingStatus? = null
     private var vstTestRunning = false // Main thread only; refuse starts until the test finishes.
 
@@ -40,6 +40,8 @@ object Processing {
             ProcessingState.reset(ProcessingStatus.Failed, requireNotNull(initializationError))
         }
         ProcessingState.addListener {
+            runCatching { requireNotNull(app).contentResolver.notifyChange(ProcessingProvider.STATE_URI, null) }
+                .onFailure { Log.w("EqapoProcessing", "State notification failed", it) }
             val state = ProcessingState.state
             if (state != notifiedState) {
                 notifiedState = state
@@ -131,19 +133,22 @@ object Processing {
         }
     }
 
-    /** Called before QApplication. A mismatch is permanent for this process and stops any session. */
+    /** Called in the UI process before QApplication; never initialize the session owner here. */
     @JvmStatic fun prepareEditorPaths(config: String, wisdom: String): Boolean {
         return try {
-            initializationError?.let { error(it) }
-            check(ProcessingPaths.verifyEditor(requireNotNull(app), config, wisdom)) { ProcessingPaths.error() ?: "Path verification failed" }
+            check(ProcessingPaths.verifyEditor(ProcessingClient.context(), config, wisdom)) { ProcessingPaths.error() ?: "Path verification failed" }
             true
         } catch (error: Throwable) {
-            initializationError = error.stackTraceToString()
             Log.e("EqapoProcessing", "Editor/service path verification failed", error)
-            ProcessingState.reset(ProcessingStatus.Failed, requireNotNull(initializationError))
-            onMain { service?.requestStop() }
+            ProcessingClient.editorPathsFailed(error.stackTraceToString())
             false
         }
+    }
+
+    internal fun editorPathsFailed(reason: String) = onMain {
+        initializationError = reason
+        ProcessingState.reset(ProcessingStatus.Failed, reason)
+        service?.requestStop()
     }
 
     @JvmStatic fun snapshot(): String {

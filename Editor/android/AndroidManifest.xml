@@ -41,9 +41,14 @@
             android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/qtprovider_paths" />
         </provider>
+        <provider android:name="dev.eqapoxt.app.ProcessingProvider"
+            android:authorities="${applicationId}.processing" android:exported="false"
+            android:process=":processing" />
         <service android:name="dev.eqapoxt.app.ProcessingService"
+            android:process=":processing" android:stopWithTask="false"
             android:exported="false" android:foregroundServiceType="mediaPlayback" />
         <service android:name="dev.eqapoxt.app.ProcessingTile"
+            android:process=":processing"
             android:exported="true" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
             android:label="@string/processing_title" android:icon="@drawable/ic_stat_processing">
             <intent-filter>
@@ -51,7 +56,9 @@
             </intent-filter>
             <meta-data android:name="android.service.quicksettings.ACTIVE_TILE" android:value="true" />
         </service>
+        <!-- Only this process uses Shizuku; no cross-process binder sharing is needed. -->
         <provider android:name="rikka.shizuku.ShizukuProvider"
+            android:process=":processing"
             android:authorities="${applicationId}.shizuku"
             android:multiprocess="false" android:enabled="true" android:exported="true"
             android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />

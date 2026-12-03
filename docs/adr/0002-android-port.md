@@ -63,6 +63,20 @@ AudioRecord(`createAudioRecordSink`)로 하고, 처리한 소리는 AudioTrack�
 건네므로 그만큼 지연이 붙는다. 두 방식의 실제 지연은 스파이크(`android/capture-spike/`)가 마이크로
 잰다.
 
+그 앱 프로세스는 화면의 프로세스와 다르다(2026-12-03). 처리 서비스, 빠른 설정 타일, Shizuku 제공자는
+`:processing` 프로세스에 두고, Editor가 도는 기본 프로세스는 `ProcessingProvider`(내보내지 않는
+ContentProvider)의 `call()`로 상태를 묻고 명령을 보낸다. 상태가 바뀌면 처리 쪽이 `notifyChange`로
+알린다. Qt는 액티비티가 파괴되면 `System.exit(0)`으로 프로세스를 끝내므로(`QtActivityBase.onDestroy`),
+같은 프로세스에 둔 서비스는 Editor를 최근 앱에서 밀어 끌 때 함께 죽었다. 그 프로세스에서 Qt 화면을
+다시 띄울 수도 없어, 프로세스를 살려 두는 방법으로는 풀리지 않는다. Shizuku의 바인더는 제공자가 있는
+프로세스로 오므로 Shizuku를 쓰는 코드는 모두 처리 쪽에 있다. Editor는 처리 쪽 프로세스가 죽어도 같이
+죽지 않도록 제공자를 불안정 참조(`acquireUnstableContentProviderClient`)로 부른다.
+
+처리 중 알림은 지워지면 다시 올린다. Android 14부터는 진행 중(ongoing) 알림도 사용자가 밀어 지울 수
+있고 서비스는 계속 돈다. 알림에 삭제 인텐트를 걸어 두고, 서비스가 그 방송을 받으면 포그라운드인 동안
+같은 알림을 다시 게시한다. `stopForeground`와 `cancel`은 이 방송을 보내지 않으므로 끌 때는 돌아오지
+않는다.
+
 받는 쪽과 내는 쪽은 시계가 다르다. r_submix HAL은 시스템 시계(`uptimeNanos`)에 맞춰 읽기를
 재우고(AOSP android16-release `StreamRemoteSubmix.cpp`의 `transfer`. 삼성의 구현도 같은지는 확인하지
 못했다), 출력은 오디오 장치의 시계를 따른다. 그대로 두면 링이 조금씩 차거나 비어 몇 분마다 소리가 끊긴다. 그래서 세션은

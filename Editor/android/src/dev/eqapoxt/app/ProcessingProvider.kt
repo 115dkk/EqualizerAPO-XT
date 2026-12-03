@@ -1,0 +1,89 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+package dev.eqapoxt.app
+
+import android.content.ContentProvider
+import android.content.ContentValues
+import android.database.Cursor
+import android.net.Uri
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import java.util.concurrent.FutureTask
+
+/** Plain wire fields: keep the codec usable without Android's Bundle in JVM tests. */
+internal data class ProcessingSnapshotFields(
+    val state: String,
+    val detail: String,
+    val stats: String,
+    val lastError: String,
+    val generation: Long,
+) {
+    fun decode(): ProcessingSnapshot = ProcessingSnapshot(
+        ProcessingStatus.entries.firstOrNull { it.name == state } ?: ProcessingStatus.Off,
+        detail, stats, lastError, generation,
+    )
+
+    companion object {
+        fun encode(value: ProcessingSnapshot): ProcessingSnapshotFields = ProcessingSnapshotFields(
+            value.state.name, value.detail, value.stats, value.lastError, value.generation,
+        )
+    }
+}
+
+internal fun ProcessingSnapshot.toBundle(): Bundle {
+    val fields = ProcessingSnapshotFields.encode(this)
+    return Bundle().apply {
+        putString("state", fields.state)
+        putString("detail", fields.detail)
+        putString("stats", fields.stats)
+        putString("lastError", fields.lastError)
+        putLong("generation", fields.generation)
+    }
+}
+
+internal fun Bundle.processingSnapshot(): ProcessingSnapshot = ProcessingSnapshotFields(
+    getString("state") ?: "Off", getString("detail") ?: "", getString("stats") ?: "{}",
+    getString("lastError") ?: "", getLong("generation"),
+).decode()
+
+/** Private IPC surface. All commands finish their main-thread dispatch before replying. */
+class ProcessingProvider : ContentProvider() {
+    private val main = Handler(Looper.getMainLooper())
+
+    override fun onCreate(): Boolean = true
+
+    override fun call(method: String, arg: String?, extras: Bundle?): Bundle? {
+        if (method == "snapshot") return ProcessingState.current.toBundle()
+        if (Looper.myLooper() == Looper.getMainLooper()) return dispatch(method, arg)
+        val command = FutureTask { dispatch(method, arg) }
+        check(main.post(command)) { "Processing thread is unavailable" }
+        return command.get()
+    }
+
+    private fun dispatch(method: String, arg: String?): Bundle? {
+        val context = requireNotNull(context)
+        when (method) {
+            "start" -> Processing.start(context)
+            "stop" -> Processing.stop(context)
+            "requestShizukuPermission" -> Processing.requestShizukuPermission()
+            "refreshAvailability" -> Processing.refreshAvailability()
+            "editorPathsFailed" -> Processing.editorPathsFailed(requireNotNull(arg))
+            "notificationPermissionChanged" -> { Processing.service?.updateNotification(); return null }
+            "writeSnapshot" -> { Processing.writeSnapshot(context); return null }
+            "vstSelfTest" -> { Processing.writeVstSelfTest(context); return null }
+            else -> throw IllegalArgumentException("Unknown processing method: $method")
+        }
+        return ProcessingState.current.toBundle()
+    }
+
+    override fun query(uri: Uri, projection: Array<out String>?, selection: String?,
+        selectionArgs: Array<out String>?, sortOrder: String?): Cursor? = throw UnsupportedOperationException()
+    override fun getType(uri: Uri): String? = null
+    override fun insert(uri: Uri, values: ContentValues?): Uri? = throw UnsupportedOperationException()
+    override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?): Int = throw UnsupportedOperationException()
+    override fun update(uri: Uri, values: ContentValues?, selection: String?, selectionArgs: Array<out String>?): Int = throw UnsupportedOperationException()
+
+    companion object {
+        val STATE_URI: Uri = Uri.parse("content://dev.eqapoxt.app.processing/state")
+    }
+}

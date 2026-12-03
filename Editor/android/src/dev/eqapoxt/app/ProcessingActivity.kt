@@ -13,6 +13,12 @@ class ProcessingActivity : QtActivity() {
     private var actionConsumed = false
     private var pendingAction: String? = null
     private var notificationRequested = false
+    private val processingChanged: () -> Unit = {
+        runOnUiThread {
+            if (resumed && ProcessingClient.current.state in setOf(ProcessingStatus.Starting, ProcessingStatus.On))
+                requestNotificationPermissionOnce()
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -31,10 +37,9 @@ class ProcessingActivity : QtActivity() {
     override fun onResume() {
         super.onResume()
         resumed = true
+        ProcessingClient.addListener(processingChanged)
         dispatch() // FGS starts only once Android regards this activity as foreground.
-        Processing.refreshAvailability()
-        if (ProcessingState.state == ProcessingStatus.Starting || ProcessingState.state == ProcessingStatus.On)
-            requestNotificationPermissionOnce()
+        ProcessingClient.refreshAvailability()
     }
 
     internal fun requestNotificationPermissionOnce() = runOnUiThread {
@@ -46,11 +51,12 @@ class ProcessingActivity : QtActivity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == 72) Processing.service?.updateNotification()
+        if (requestCode == 72) ProcessingClient.notificationPermissionChanged()
     }
 
     override fun onPause() {
         resumed = false
+        ProcessingClient.removeListener(processingChanged)
         super.onPause()
     }
 
@@ -65,13 +71,13 @@ class ProcessingActivity : QtActivity() {
         actionConsumed = true
         when (action) {
             "start" -> {
-                Processing.start(this)
+                ProcessingClient.start()
                 requestNotificationPermissionOnce()
             }
-            "stop" -> Processing.stop(this)
-            "shizuku" -> Processing.requestShizukuPermission()
-            "snapshot" -> Processing.writeSnapshot(applicationContext)
-            "vsttest" -> Processing.writeVstSelfTest(applicationContext)
+            "stop" -> ProcessingClient.stop()
+            "shizuku" -> ProcessingClient.requestShizukuPermission()
+            "snapshot" -> ProcessingClient.writeSnapshot()
+            "vsttest" -> ProcessingClient.vstSelfTest()
         }
     }
 }
