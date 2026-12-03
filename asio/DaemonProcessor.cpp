@@ -203,6 +203,15 @@ namespace eapo::asio
 		return Outcome::LateHeld;
 	}
 
+	uint32_t DaemonProcessor::engineLatencyFrames(Direction direction) const noexcept
+	{
+		// The engine host writes the figure into the ring after each block of
+		// the lane; a lane without channels has no engine there.
+		if (!open_ || producer_ == nullptr || lanes_[slotOf(direction)].samples == 0)
+			return 0;
+		return producer_->engineLatency(direction);
+	}
+
 	void DaemonProcessor::holdTimeline(Lane& lane) noexcept
 	{
 		std::swap(lane.scratch, lane.heldInput);

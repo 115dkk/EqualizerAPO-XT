@@ -121,8 +121,16 @@ run, has no such hand-off and no such buffer.
   vendor APO's own latency when one is attached, as upstream does. Changing
   what Windows is told can change how Windows schedules the stream, so it is
   left alone.
-- The ASIO wrapper adds its one buffer to the latency it reports to the
-  application.
+- The ASIO wrapper reports to the application its one buffer, the rate
+  conversion's delay when it converts, and the configuration's fixed delay
+  (this figure, for each direction it processes). The figure is there from
+  the moment the stream opens. When a configuration change moves it, the
+  wrapper sends `kAsioLatenciesChanged` to an application that takes the
+  message; one that does not reads the new figure the next time it asks. An
+  ASIO application only compensates recording by these numbers, while Windows
+  schedules an APO stream by what it is told, which is why the APO leaves the
+  configuration's delay out and the ASIO wrapper puts it in (the maintainer's
+  answer to audit #566, question 8).
 - The Editor's analysis panel shows the delay it removed before measuring, and
   "Include base delay" puts it back into the phase and group-delay curves.
 - The installed APO was measured in loopback against this figure. In three

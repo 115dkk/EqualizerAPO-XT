@@ -96,6 +96,17 @@ vector<unsigned> FilterEngine::getRealLatencyByChannel() const
 	return currentConfig->realLatencyByChannel();
 }
 
+unsigned FilterEngine::getStartingLatency() const noexcept
+{
+	// The test finishTransitionIfReady makes before the first block's swap.
+	if (configChannel.hasPending() && transitionCounter >= transitionLength)
+	{
+		const FilterConfigurationPtr& pendingConfig = configChannel.pending();
+		return pendingConfig ? pendingConfig->realLatency() : 0;
+	}
+	return getRealLatency();
+}
+
 void FilterEngine::initialize(const EngineSetup& setup)
 {
 	hostBlockTiming.streamRestarted();
