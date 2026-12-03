@@ -60,7 +60,17 @@ target_link_libraries(session_core_tests PRIVATE session_core)
 # also enter the gate (the same new/delete approach as AndroidAllocationGate).
 target_link_options(session_core_tests PRIVATE -Wl,--export-dynamic)
 
-set(EAPO_SESSION_TARGETS session_core session_core_tests)
+# Two small programs for what the app's Kotlin and Java side shares with this
+# library: the JSON the service passes on, and the ring the capture helper
+# writes. CaptureRingConsumer reads a file the Java producer wrote, so the
+# layout is checked from both languages (see the host job in android.yml).
+set(EAPO_APP_TESTS "${EAPO_ROOT}/Editor/android/tests/native")
+add_executable(session_stats_json_test "${EAPO_APP_TESTS}/SessionStatsJsonTest.cpp")
+target_link_libraries(session_stats_json_test PRIVATE session_core)
+add_executable(capture_ring_consumer "${EAPO_APP_TESTS}/CaptureRingConsumer.cpp")
+target_include_directories(capture_ring_consumer PRIVATE ${EAPO_ROOT})
+
+set(EAPO_SESSION_TARGETS session_core session_core_tests session_stats_json_test capture_ring_consumer)
 if(ANDROID)
     list(APPEND EAPO_SESSION_TARGETS eapoxt_session)
 endif()
