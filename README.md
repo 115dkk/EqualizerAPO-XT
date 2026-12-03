@@ -113,8 +113,12 @@ Current work areas:
    Buffers below the device's smallest period open too, so the 64 or 128
    that rhythm games recommend is no longer refused
    ([#410](https://github.com/115dkk/EqualizerAPO-XT/pull/410)). Remaining:
-   hardware beyond the cable, a real game, and one entry that pairs a
-   device's playback and recording endpoints.
+   hardware beyond the cable and a real game. In progress for measurements
+   with REW ([#575](https://github.com/115dkk/EqualizerAPO-XT/issues/575)):
+   the channels carry their device's name
+   ([#590](https://github.com/115dkk/EqualizerAPO-XT/pull/590)); next, one
+   entry that pairs a playback endpoint with a recording endpoint of another
+   device, kept on the playback clock, and loopback inputs.
 10. Virtual channels and sending audio to another endpoint. `NewChannel:`
     declares silent virtual channels and adds them to the selection, so an
     upmixer plug-in can write to channels the device does not have
