@@ -11,12 +11,15 @@ name: Android
 #
 # The host job is where the same POSIX sources are executed: it builds the
 # engine and the session core for the runner itself and runs their suites,
-# the comparison with the Windows audio references included.
+# the comparison with the Windows audio references included. It also runs the
+# capture ring's Java producer against the session's C++ consumer.
 #
 # The editor job builds the Qt Editor into an APK with the Qt that
 # android/qt.lock pins, against the engine the engine job built, and checks
-# what the package declares and carries. It does not publish the APK: the
-# build signs it with a debug key the runner makes up for that one run.
+# what the package declares and carries. It then runs the app's JVM unit
+# tests and Android lint in the Gradle project the APK came from. It does not
+# publish the APK: the build signs it with a debug key the runner makes up
+# for that one run.
 
 on:
   push:
@@ -224,19 +227,27 @@ jobs:
           android/scripts/install-qt.sh
 
       # The Editor compiles against the dependency headers the engine was
-      # built with. The engine job saved this prefix under the same key, so
-      # the build step below finds its stamp and does nothing.
+      # built with. The engine job saved this prefix under this key, so the
+      # two build steps below find their stamps and do nothing. They are the
+      # engine job's two steps, so that a prefix this job had to build itself
+      # (the cache entry was evicted in between) is the same prefix.
       - name: Restore the dependency prefix
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: deps/android/${{ env.ANDROID_ABI }}
-          key: android-deps-${{ env.ANDROID_ABI }}-ndk${{ env.ANDROID_NDK_VERSION }}-api${{ env.ANDROID_PLATFORM_LEVEL }}-${{ hashFiles('android/deps.lock', 'android/scripts/build-deps.sh') }}
+          key: android-deps-${{ env.ANDROID_ABI }}-ndk${{ env.ANDROID_NDK_VERSION }}-api${{ env.ANDROID_PLATFORM_LEVEL }}-${{ hashFiles('android/deps.lock', 'android/scripts/build-deps.sh', 'android/vst-audio.lock', 'android/scripts/build-vst-audio.sh') }}
 
       - name: Build the dependencies
         shell: bash
         run: |
           set -euo pipefail
           android/scripts/build-deps.sh "$ANDROID_ABI"
+
+      - name: Build vst-audio
+        shell: bash
+        run: |
+          set -euo pipefail
+          android/scripts/build-vst-audio.sh "$ANDROID_ABI"
 
       # The artifact keeps the paths the engine job built in, which are the
       # ones Editor/android.pri looks in.
@@ -260,6 +271,26 @@ jobs:
           cd build-editor-android
           "$qt_host/bin/qmake6" -o Makefile ../Editor/Editor.pro -qtconf "$qt_android/bin/target_qt.conf"
           make -j"$(nproc)" apk
+
+      # The app's Kotlin and Java sources (the capture ring's producer, the
+      # processing state, the strings both languages must define) have JVM
+      # tests under Editor/android/tests. 'make apk' leaves the Gradle project
+      # it built from, with the properties androiddeployqt wrote, so the tests
+      # and lint run on exactly what went into the APK.
+      - name: Run the app's unit tests and lint
+        shell: bash
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          cd build-editor-android/android-build
+          ./gradlew --no-daemon testDebugUnitTest lintDebug
+          # Gradle does not say how many tests ran, and a test source set it
+          # stopped picking up would pass with none.
+          ran=$(cat build/test-results/testDebugUnitTest/*.xml | grep -c '<testcase ' || true)
+          echo "unit tests run: $ran"
+          if (( ran == 0 )); then
+            echo "::error::testDebugUnitTest ran no tests"; exit 1
+          fi
 
       # What installing it would otherwise find out late: the wrong package
       # or API levels, a library missing from the package, or a library that
@@ -287,7 +318,7 @@ jobs:
           unpacked="$RUNNER_TEMP/apk"
           mkdir "$unpacked"
           unzip -q "$apk" 'lib/*' -d "$unpacked"
-          for name in "libEditor_$ANDROID_ABI.so" libeapoxt_engine.so libc++_shared.so; do
+          for name in "libEditor_$ANDROID_ABI.so" libeapoxt_engine.so libeapoxt_session.so libc++_shared.so; do
             if [[ ! -f "$unpacked/lib/$ANDROID_ABI/$name" ]]; then
               echo "::error::$name is not in the APK"; status=1
             fi
@@ -355,6 +386,24 @@ jobs:
           ./build-host-engine/HybridConvTests
           ./build-host-engine/EngineOrchestrationTests
           ./build-host-session/session_core_tests
+          ./build-host-session/session_stats_json_test
+
+      # The capture ring is written by Java (the helper under Shizuku) and
+      # read by C++ (the session). Both sides run here against one file: the
+      # Java producer writes it, the C++ consumer reads it and publishes its
+      # read counter, and Java checks that counter.
+      - name: Check the capture ring from both languages
+        shell: bash
+        run: |
+          set -euo pipefail
+          classes="$RUNNER_TEMP/ring-classes"
+          ring="$RUNNER_TEMP/capture-ring.bin"
+          "$JAVA_HOME_21_X64/bin/javac" -Xlint:all -Werror -d "$classes" \
+            Editor/android/src/dev/eqapoxt/app/CaptureRing.java \
+            Editor/android/tests/java/dev/eqapoxt/app/CaptureRingFixture.java
+          "$JAVA_HOME_21_X64/bin/java" -cp "$classes" dev.eqapoxt.app.CaptureRingFixture write "$ring"
+          ./build-host-session/capture_ring_consumer "$ring"
+          "$JAVA_HOME_21_X64/bin/java" -cp "$classes" dev.eqapoxt.app.CaptureRingFixture verify "$ring"
 
       # The references are the ones the Windows build records and verifies
       # against; the comparison tolerance is the suite's default (-120 dBFS).
