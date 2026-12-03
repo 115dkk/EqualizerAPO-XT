@@ -105,6 +105,17 @@ Both are kill switches for the field and the control arms of the
 - `EAPO_XT_LOG_DIR` is read by `services/logging/LoggingPosix.cpp` in the
   Android engine. It names the directory for user log files. When it is unset,
   the engine uses `TMPDIR`, then `/data/local/tmp` if `TMPDIR` is unset too.
+- `EAPO_XT_VST_WORKER` is read by `vst/isolated/IsolatedVstRuntime.cpp` in the
+  Android engine, unless the host was given its locations in code. It names
+  the `vst-audio-worker` executable the isolated VST host starts for a
+  plug-in. The app sets it at start-up to the worker in its native library
+  directory (`ProcessingPaths.kt`). When it is unset or empty, a `VSTPlugin`
+  line is not loaded and the log says that no VST worker is configured.
+- `EAPO_XT_VST_GLIBC_LOADER` / `EAPO_XT_VST_GLIBC_LIBRARY_DIR` /
+  `EAPO_XT_VST_GLIBC_WORKER` are read with it: the dynamic loader, the library
+  directory and the worker for plug-ins built against glibc. Either all three
+  are set or none is; a partial set makes the host refuse to start. Nothing
+  sets them yet (stage 2 of `docs/adr/0002-android-port.md`).
 
 ## Tests
 
@@ -113,6 +124,12 @@ Both are kill switches for the field and the control arms of the
   `testRealBrirCrossfeed`. No CI workflow sets it, so that test is a local,
   data-in-hand check; without the variable the test states that it was
   skipped and why.
+- `EAPO_XT_VST_TEST_VST2` / `EAPO_XT_VST_TEST_VST3` — point
+  `IsolatedVstTests` at the fixture plug-ins to load, for running the suite's
+  binary away from the dependency prefix it was built against (on a device,
+  for instance). `EAPO_XT_VST_WORKER` does the same for the worker. Unset,
+  the suite uses the prefix's own files. `session_core_tests` sets
+  `EAPO_XT_VST_WORKER` for its VST self-test and restores it afterwards.
 - `EAPO_XT_TEST_IR_DIR` - set by `Tests/HybridConvTests/HybridConvTests.cpp`
   and `Tests/EditorLogicTests/ConfigImportTests.cpp` to check environment
   expansion in convolution paths. Not meant to be set by hand.

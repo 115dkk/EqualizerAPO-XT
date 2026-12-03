@@ -41,21 +41,22 @@ using Clock = std::chrono::steady_clock;
 constexpr unsigned quantum = 240;
 constexpr unsigned channels = 6;
 
-std::string configuredPath(const char* name, const std::string& fallback)
+// The callers pass std::getenv("NAME") with the name written out, which is
+// the form Test-SourceSync.ps1 matches against docs/EnvironmentVariables.md.
+std::string configuredPath(const char* value, const std::string& fallback)
 {
-	const char* value = std::getenv(name);
 	return value && *value ? value : fallback;
 }
 
 std::string workerPath()
 {
-	return configuredPath("EAPO_XT_VST_WORKER", EAPO_VST_TEST_PREFIX "/libexec/vst-audio-worker");
+	return configuredPath(std::getenv("EAPO_XT_VST_WORKER"), EAPO_VST_TEST_PREFIX "/libexec/vst-audio-worker");
 }
 
 std::string fixturePath(bool vst3)
 {
-	return vst3 ? configuredPath("EAPO_XT_VST_TEST_VST3", EAPO_VST_TEST_PREFIX "/share/vst-audio/fixtures/Matrix.vst3")
-		: configuredPath("EAPO_XT_VST_TEST_VST2", EAPO_VST_TEST_PREFIX "/share/vst-audio/fixtures/libvst_audio_testplugin.so");
+	return vst3 ? configuredPath(std::getenv("EAPO_XT_VST_TEST_VST3"), EAPO_VST_TEST_PREFIX "/share/vst-audio/fixtures/Matrix.vst3")
+		: configuredPath(std::getenv("EAPO_XT_VST_TEST_VST2"), EAPO_VST_TEST_PREFIX "/share/vst-audio/fixtures/libvst_audio_testplugin.so");
 }
 
 RuntimeLocations locations()

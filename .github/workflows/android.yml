@@ -256,6 +256,22 @@ jobs:
         with:
           name: android-engine-${{ env.ANDROID_ABI }}
 
+      # 'make apk' runs Gradle, which downloads the Android Gradle plugin, its
+      # dependencies and the app's from Maven Central and Google when it has
+      # none of them. Maven Central answers 429 when several jobs do that at
+      # once, so the downloads are kept between runs. The key changes with
+      # what decides them: the app's build script and the Qt that supplies the
+      # Gradle wrapper and its own build files.
+      - name: Restore Gradle's downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper/dists
+            !~/.gradle/caches/modules-2/modules-2.lock
+            !~/.gradle/caches/modules-2/gc.properties
+          key: android-gradle-${{ hashFiles('Editor/android/build.gradle', 'android/qt.lock') }}
+
       # The .qm files the resource file lists are the ones committed with the
       # .ts files; this job does not run lrelease (the x86_64 host lrelease
       # needs Qt's QML library, which android/qt.lock does not install).
