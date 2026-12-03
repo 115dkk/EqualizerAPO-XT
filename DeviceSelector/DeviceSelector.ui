@@ -379,25 +379,21 @@ CAUTION: Some sound card drivers can produce unwanted sounds when this is enable
             </widget>
            </item>
            <item>
-            <spacer name="asioResampleSpacer">
+            <spacer name="asioLoopbackGap">
              <property name="orientation">
               <enum>Qt::Horizontal</enum>
              </property>
              <property name="sizeType">
-              <enum>QSizePolicy::Expanding</enum>
+              <enum>QSizePolicy::Fixed</enum>
              </property>
              <property name="sizeHint" stdset="0">
               <size>
-               <width>40</width>
+               <width>16</width>
                <height>20</height>
               </size>
              </property>
             </spacer>
            </item>
-          </layout>
-         </item>
-         <item>
-          <layout class="QHBoxLayout" name="asioLoopbackRow">
            <item>
             <widget class="QLabel" name="asioLoopbackLabel">
              <property name="toolTip">
@@ -434,7 +430,7 @@ CAUTION: Some sound card drivers can produce unwanted sounds when this is enable
             </widget>
            </item>
            <item>
-            <spacer name="asioLoopbackSpacer">
+            <spacer name="asioResampleSpacer">
              <property name="orientation">
               <enum>Qt::Horizontal</enum>
              </property>
