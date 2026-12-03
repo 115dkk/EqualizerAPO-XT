@@ -56,14 +56,14 @@ It is optional because while it converts it uses CPU and a little latency, and t
     <message>
         <location filename="../DeviceSelector.cpp" line="85"/>
         <location filename="../DeviceSelector.cpp" line="102"/>
-        <location filename="../DeviceSelector.cpp" line="455"/>
-        <location filename="../DeviceSelector.cpp" line="468"/>
+        <location filename="../DeviceSelector.cpp" line="460"/>
+        <location filename="../DeviceSelector.cpp" line="473"/>
         <source>Error while accessing the registry</source>
         <translation>레지스트리에 접근하는 중 오류가 발생했습니다</translation>
     </message>
     <message>
         <location filename="../DeviceSelector.cpp" line="97"/>
-        <location filename="../DeviceSelector.cpp" line="588"/>
+        <location filename="../DeviceSelector.cpp" line="593"/>
         <source>Info</source>
         <translation>알림</translation>
     </message>
@@ -73,33 +73,33 @@ It is optional because while it converts it uses CPU and a little latency, and t
         <translation>Equalizer APO 동작에 필요한 레지스트리 값이 올바르게 설정되어 있지 않았습니다. 드라이버 설치나 제거 때문일 수 있습니다. 값을 바로잡았으며, 변경 사항을 적용하려면 재부팅이 필요할 수 있습니다.</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="564"/>
+        <location filename="../DeviceSelector.cpp" line="569"/>
         <source>Upgrades available</source>
         <translation>업그레이드 가능</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="564"/>
+        <location filename="../DeviceSelector.cpp" line="569"/>
         <source>The APO installation of some devices should be upgraded. Do you really want to cancel?</source>
         <translation>일부 장치의 APO 설치를 업그레이드해야 합니다. 정말 취소하시겠습니까?</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="588"/>
+        <location filename="../DeviceSelector.cpp" line="593"/>
         <source>This dialog can be reopened anytime by launching Device Selector from the start menu.</source>
         <translation>이 창은 시작 메뉴에서 Device Selector를 실행해 언제든지 다시 열 수 있습니다.</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="594"/>
+        <location filename="../DeviceSelector.cpp" line="599"/>
         <source>Reboot</source>
         <translation>재부팅</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="594"/>
+        <location filename="../DeviceSelector.cpp" line="599"/>
         <source>To apply the changes, Windows should be rebooted. Reboot now?</source>
         <translation>변경 사항을 적용하려면 Windows를 재부팅해야 합니다. 지금 재부팅하시겠습니까?</translation>
     </message>
     <message>
         <location filename="../DeviceSelector.cpp" line="166"/>
-        <location filename="../DeviceSelector.cpp" line="772"/>
+        <location filename="../DeviceSelector.cpp" line="777"/>
         <source>Cancel</source>
         <translation>취소</translation>
     </message>
@@ -126,62 +126,62 @@ It is optional because while it converts it uses CPU and a little latency, and t
         <translation type="vanished">자세한 내용은 %1에서 확인하십시오.</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="777"/>
+        <location filename="../DeviceSelector.cpp" line="782"/>
         <source>Close</source>
         <translation>닫기</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="956"/>
+        <location filename="../DeviceSelector.cpp" line="965"/>
         <source>APO will be installed</source>
         <translation>APO를 설치합니다</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="959"/>
+        <location filename="../DeviceSelector.cpp" line="968"/>
         <source>APO will be uninstalled</source>
         <translation>APO를 제거합니다</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="963"/>
+        <location filename="../DeviceSelector.cpp" line="972"/>
         <source>APO will be upgraded</source>
         <translation>APO를 업그레이드합니다</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="965"/>
+        <location filename="../DeviceSelector.cpp" line="974"/>
         <source>APO installation will be changed</source>
         <translation>APO 설치를 변경합니다</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="967"/>
+        <location filename="../DeviceSelector.cpp" line="976"/>
         <source>Audio enhancements will be enabled</source>
         <translation>오디오 향상 기능을 켭니다</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="970"/>
+        <location filename="../DeviceSelector.cpp" line="979"/>
         <source>APO is already installed</source>
         <translation>APO가 이미 설치되어 있습니다</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="970"/>
+        <location filename="../DeviceSelector.cpp" line="979"/>
         <source>APO can be installed</source>
         <translation>APO를 설치할 수 있습니다</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="975"/>
+        <location filename="../DeviceSelector.cpp" line="984"/>
         <source>Voicemeeter was uninstalled</source>
         <translation>Voicemeeter가 제거되었습니다</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="977"/>
+        <location filename="../DeviceSelector.cpp" line="986"/>
         <source>Default device</source>
         <translation>기본 장치</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="983"/>
+        <location filename="../DeviceSelector.cpp" line="992"/>
         <source>Disabled</source>
         <translation>사용 안 함</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="985"/>
+        <location filename="../DeviceSelector.cpp" line="994"/>
         <source>Unplugged</source>
         <translation>연결 끊김</translation>
     </message>
@@ -310,6 +310,32 @@ CAUTION: Some sound card drivers can produce unwanted sounds when this is enable
         <translation>리샘플링 허용</translation>
     </message>
     <message>
+        <location filename="../DeviceSelector.ui" line="404"/>
+        <location filename="../DeviceSelector.ui" line="417"/>
+        <source>Adds one input per output that carries what was played, one buffer later, so a measurement program such as REW can use it as a timing reference. Before the EQ: the application&apos;s own output. After the EQ: what the device was given. While the entry converts the sample rate, the after-the-EQ inputs are silent.</source>
+        <translation>출력마다 입력을 하나씩 추가해, 그 출력으로 내보낸 소리를 버퍼 하나 늦게 돌려줍니다. REW 같은 측정 프로그램이 이 입력을 시간 기준으로 쓸 수 있습니다. &apos;EQ 적용 전&apos;은 앱이 내보낸 소리 그대로이고, &apos;EQ 적용 후&apos;는 장치에 넘긴 소리입니다. 항목이 샘플 레이트를 변환하는 동안에는 &apos;EQ 적용 후&apos; 입력이 무음입니다.</translation>
+    </message>
+    <message>
+        <location filename="../DeviceSelector.ui" line="407"/>
+        <source>Loopback inputs:</source>
+        <translation>루프백 입력:</translation>
+    </message>
+    <message>
+        <location filename="../DeviceSelector.ui" line="421"/>
+        <source>None</source>
+        <translation>없음</translation>
+    </message>
+    <message>
+        <location filename="../DeviceSelector.ui" line="426"/>
+        <source>Before the EQ</source>
+        <translation>EQ 적용 전</translation>
+    </message>
+    <message>
+        <location filename="../DeviceSelector.ui" line="431"/>
+        <source>After the EQ</source>
+        <translation>EQ 적용 후</translation>
+    </message>
+    <message>
         <location filename="../DeviceSelector.ui" line="240"/>
         <location filename="../DeviceSelector.ui" line="250"/>
         <source>Sets how long to wait for processing once the buffer is removed. The longer the wait, the less sound without the EQ, but the more latency.</source>
@@ -368,12 +394,12 @@ CAUTION: Some sound card drivers can produce unwanted sounds when this is enable
         <translation type="vanished">상태</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.ui" line="438"/>
+        <location filename="../DeviceSelector.ui" line="493"/>
         <source>Please select the devices for which Equalizer APO is to be installed:</source>
         <translation>Equalizer APO를 설치할 장치를 선택하십시오:</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.ui" line="445"/>
+        <location filename="../DeviceSelector.ui" line="500"/>
         <source>Copy Device command to clipboard</source>
         <translation>Device 명령을 클립보드에 복사</translation>
     </message>
@@ -435,51 +461,49 @@ CAUTION: Some sound card drivers can produce unwanted sounds when this is enable
 <context>
     <name>DeviceTestThread</name>
     <message>
-        <location filename="../DeviceTestThread.cpp" line="82"/>
+        <location filename="../DeviceTestThread.cpp" line="143"/>
         <source>Could not initialize COM for device testing.</source>
         <translation>장치 테스트에 필요한 COM을 초기화하지 못했습니다.</translation>
     </message>
     <message>
-        <location filename="../DeviceTestThread.cpp" line="83"/>
-        <location filename="../DeviceTestThread.cpp" line="85"/>
+        <location filename="../DeviceTestThread.cpp" line="144"/>
+        <location filename="../DeviceTestThread.cpp" line="146"/>
         <source>COM initialization failed (0x%1).</source>
         <translation>COM을 초기화하지 못했습니다(0x%1).</translation>
     </message>
     <message>
-        <location filename="../DeviceTestThread.cpp" line="112"/>
-        <location filename="../DeviceTestThread.cpp" line="301"/>
+        <location filename="../DeviceTestThread.cpp" line="173"/>
         <source>Restarting audio service...</source>
         <translation>오디오 서비스를 다시 시작하는 중...</translation>
     </message>
     <message>
-        <location filename="../DeviceTestThread.cpp" line="117"/>
-        <location filename="../DeviceTestThread.cpp" line="306"/>
+        <location filename="../DeviceTestThread.cpp" line="223"/>
         <source>Restart failed.</source>
         <translation>다시 시작하지 못했습니다.</translation>
     </message>
     <message>
-        <location filename="../DeviceTestThread.cpp" line="132"/>
+        <location filename="../DeviceTestThread.cpp" line="176"/>
         <source>Checking APO installation...</source>
         <translation>APO 설치를 확인하는 중...</translation>
     </message>
     <message>
-        <location filename="../DeviceTestThread.cpp" line="142"/>
+        <location filename="../DeviceTestThread.cpp" line="221"/>
         <source>Could not prepare the device test.</source>
         <translation>장치 테스트를 준비하지 못했습니다.</translation>
     </message>
     <message>
-        <location filename="../DeviceTestThread.cpp" line="104"/>
-        <location filename="../DeviceTestThread.cpp" line="154"/>
+        <location filename="../DeviceTestThread.cpp" line="215"/>
+        <location filename="../DeviceTestThread.cpp" line="219"/>
         <source>Could not remove the device test registration: %1</source>
         <translation>장치 테스트 등록을 제거하지 못했습니다: %1</translation>
     </message>
     <message>
-        <location filename="../DeviceTestThread.cpp" line="210"/>
+        <location filename="../DeviceTestThread.cpp" line="186"/>
         <source>Received unknown device GUID %1.</source>
         <translation>알 수 없는 장치 GUID %1을(를) 받았습니다.</translation>
     </message>
     <message numerus="yes">
-        <location filename="../DeviceTestThread.cpp" line="233"/>
+        <location filename="../DeviceTestThread.cpp" line="189"/>
         <location filename="../DeviceTestView.cpp" line="517"/>
         <source>Check failed for %n device(s).</source>
         <translation>
@@ -487,22 +511,22 @@ CAUTION: Some sound card drivers can produce unwanted sounds when this is enable
         </translation>
     </message>
     <message>
-        <location filename="../DeviceTestThread.cpp" line="266"/>
+        <location filename="../DeviceTestThread.cpp" line="195"/>
         <source>Setting install mode for %1 %2 to %3.</source>
         <translation>%1 %2의 설치 모드를 %3(으)로 설정합니다.</translation>
     </message>
     <message>
-        <location filename="../DeviceTestThread.cpp" line="297"/>
+        <location filename="../DeviceTestThread.cpp" line="203"/>
         <source>Trying other configurations...</source>
         <translation>다른 구성을 시도하는 중...</translation>
     </message>
     <message>
-        <location filename="../DeviceTestThread.cpp" line="327"/>
+        <location filename="../DeviceTestThread.cpp" line="236"/>
         <source>Checks done. No problems were detected.</source>
         <translation>확인을 마쳤습니다. 문제가 발견되지 않았습니다.</translation>
     </message>
     <message numerus="yes">
-        <location filename="../DeviceTestThread.cpp" line="329"/>
+        <location filename="../DeviceTestThread.cpp" line="238"/>
         <location filename="../DeviceTestView.cpp" line="518"/>
         <source>Checks done. Problems were detected for %n device(s).</source>
         <translation>

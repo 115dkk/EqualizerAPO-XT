@@ -364,10 +364,43 @@ also across a stop and start on a driver that carries its own position on
 instead of returning it to zero as asio.h asks. Not yet run with a real
 device, DAW or player.
 
+## Loopback inputs
+
+Measurement software such as REW can time a measurement against a loopback:
+the signal it sends to an output comes back on an input, and the
+microphone's delay is measured against that copy. With a DAC and a separate
+measurement microphone there is no output to cable back into an input, so an
+entry can offer the loopback itself (#575).
+
+**Loopback inputs** in the entry's options adds one input per output, after
+the device's own inputs: `Loopback Out 1`, `Loopback Out 2` and so on. Each
+carries what its output played, one application buffer later, on the same
+clock as the outputs, so it never drifts.
+
+- **Before the EQ** carries the application's own output, sample for sample.
+- **After the EQ** carries what the device was handed in the previous buffer,
+  the configuration's processing included (with the buffer kept, that is the
+  processed audio of the buffer before; a buffer that missed its deadline
+  passes through unprocessed and comes back that way).
+- While the entry converts the sample rate (**Allow resampling** with an
+  application rate other than the device's), the after-the-EQ inputs are
+  silent: that signal exists only at the device's rate. Before the EQ still
+  works.
+
+The loopback does not go through the DAC and back in the way a cable does. A
+delay measured against it therefore includes the output and input latencies
+of the two devices, less one buffer. Relative timing (one speaker against
+another, a subwoofer against the mains) is not affected. The configuration
+never sees these inputs: `Channel:` names, the 64-channel limit and the
+reported latency stay as they were. From a terminal:
+`DeviceSelector --install-endpoint {guid} --asio-entry --asio-loopback
+before|after|off`. `AsioProbe --loopback before|after` opens a target with
+them. Exercised with the test driver only; not yet run with REW.
+
 ## Options in the Device Selector
 
 Besides the synchronous mode and its wait time, an ASIO entry's
-troubleshooting panel has four options, all off by default. A driver's
+troubleshooting panel has five options, all off by default. A driver's
 entry shows them on its own page; an endpoint's entry shows them under
 **Use in ASIO apps**.
 
@@ -389,6 +422,9 @@ entry shows them on its own page; an endpoint's entry shows them under
   converts the application's audio when it plays at another rate (see
   [Holding the device at one sample rate](#holding-the-device-at-one-sample-rate)).
   At the device's own rate nothing is converted.
+- **Loopback inputs** adds one input per output that carries what the output
+  played, one buffer later, taken before or after the EQ (see
+  [Loopback inputs](#loopback-inputs)).
 
 The record behind an entry lives under
 `HKEY_LOCAL_MACHINE\SOFTWARE\EqualizerAPO\ASIO\<wrapper CLSID>`: `Mode`,
@@ -396,7 +432,9 @@ The record behind an entry lives under
 `AutoStart`, `Register32`, `Float64Samples` (see
 [Sample precision and 64-bit float](#sample-precision-and-64-bit-float)),
 `AllowResampling` (see
-[Holding the device at one sample rate](#holding-the-device-at-one-sample-rate)).
+[Holding the device at one sample rate](#holding-the-device-at-one-sample-rate)),
+`Loopback` (0 none, 1 before the EQ, 2 after it; see
+[Loopback inputs](#loopback-inputs)).
 
 ## When something is off
 
@@ -450,4 +488,5 @@ DAW; hosts that process outside the buffer callback without calling
 wrapper learns their habit. The 64-bit float option has been exercised by
 the probe standing in for the application, not by an application that
 outputs 64-bit float. Holding the device at one sample rate has been run
-with the test driver and a test endpoint only.
+with the test driver and a test endpoint only. The loopback inputs have been
+run with the test driver only, not with REW.

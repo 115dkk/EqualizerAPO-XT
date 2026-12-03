@@ -396,6 +396,61 @@ CAUTION: Some sound card drivers can produce unwanted sounds when this is enable
            </item>
           </layout>
          </item>
+         <item>
+          <layout class="QHBoxLayout" name="asioLoopbackRow">
+           <item>
+            <widget class="QLabel" name="asioLoopbackLabel">
+             <property name="toolTip">
+              <string>Adds one input per output that carries what was played, one buffer later, so a measurement program such as REW can use it as a timing reference. Before the EQ: the application's own output. After the EQ: what the device was given. While the entry converts the sample rate, the after-the-EQ inputs are silent.</string>
+             </property>
+             <property name="text">
+              <string>Loopback inputs:</string>
+             </property>
+             <property name="buddy">
+              <cstring>asioLoopbackComboBox</cstring>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QComboBox" name="asioLoopbackComboBox">
+             <property name="toolTip">
+              <string>Adds one input per output that carries what was played, one buffer later, so a measurement program such as REW can use it as a timing reference. Before the EQ: the application's own output. After the EQ: what the device was given. While the entry converts the sample rate, the after-the-EQ inputs are silent.</string>
+             </property>
+             <item>
+              <property name="text">
+               <string>None</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>Before the EQ</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>After the EQ</string>
+              </property>
+             </item>
+            </widget>
+           </item>
+           <item>
+            <spacer name="asioLoopbackSpacer">
+             <property name="orientation">
+              <enum>Qt::Horizontal</enum>
+             </property>
+             <property name="sizeType">
+              <enum>QSizePolicy::Expanding</enum>
+             </property>
+             <property name="sizeHint" stdset="0">
+              <size>
+               <width>40</width>
+               <height>20</height>
+              </size>
+             </property>
+            </spacer>
+           </item>
+          </layout>
+         </item>
            </layout>
           </widget>
          </item>

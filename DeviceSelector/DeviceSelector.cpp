@@ -254,6 +254,7 @@ void DeviceSelector::finishSetup()
 	connect(ui.asioHost32CheckBox, &QCheckBox::clicked, this, &DeviceSelector::onTroubleShootingOptionChanged);
 	connect(ui.asioFloat64CheckBox, &QCheckBox::clicked, this, &DeviceSelector::onTroubleShootingOptionChanged);
 	connect(ui.asioResampleCheckBox, &QCheckBox::clicked, this, &DeviceSelector::onTroubleShootingOptionChanged);
+	connect(ui.asioLoopbackComboBox, QOverload<int>::of(&QComboBox::activated), this, &DeviceSelector::onTroubleShootingOptionChanged);
 	connect(ignoreConvolutionSilenceCheckBox, &QCheckBox::clicked, this, &DeviceSelector::updateButtons);
 	connect(parallelConvolutionCheckBox, &QCheckBox::clicked, this, &DeviceSelector::updateButtons);
 
@@ -348,7 +349,8 @@ void DeviceSelector::previewAsioEntry()
 	ui.asioOptionsBox->setVisible(true);
 	for (QWidget* control : {static_cast<QWidget*>(ui.asioSyncCheckBox), static_cast<QWidget*>(ui.asioAutoStartCheckBox),
 		static_cast<QWidget*>(ui.asioHost32CheckBox), static_cast<QWidget*>(ui.asioFloat64CheckBox),
-		static_cast<QWidget*>(ui.asioResampleCheckBox)})
+		static_cast<QWidget*>(ui.asioResampleCheckBox), static_cast<QWidget*>(ui.asioLoopbackLabel),
+		static_cast<QWidget*>(ui.asioLoopbackComboBox)})
 		control->setEnabled(true);
 }
 
@@ -406,6 +408,9 @@ bool DeviceSelector::readAsioOption(const QObject* sender, eapo::asio::EntryOpti
 		options.float64Samples = ui.asioFloat64CheckBox->isChecked();
 	else if (sender == ui.asioResampleCheckBox)
 		options.allowResampling = ui.asioResampleCheckBox->isChecked();
+	else if (sender == ui.asioLoopbackComboBox)
+		// The items are in the order of the values: none, before, after the configuration.
+		options.loopback = static_cast<unsigned>((std::max)(0, ui.asioLoopbackComboBox->currentIndex()));
 	else
 		return false;
 	return true;
@@ -863,6 +868,10 @@ void DeviceSelector::updateButtons()
 	ui.asioFloat64CheckBox->setChecked(asioOptions.float64Samples);
 	ui.asioResampleCheckBox->setEnabled(asioEnabled);
 	ui.asioResampleCheckBox->setChecked(asioOptions.allowResampling);
+	ui.asioLoopbackLabel->setEnabled(asioEnabled);
+	ui.asioLoopbackComboBox->setEnabled(asioEnabled);
+	ui.asioLoopbackComboBox->setCurrentIndex(asioOptions.loopback <= eapo::asio::loopbackAfterConfig
+		? static_cast<int>(asioOptions.loopback) : 0);
 
 	ui.installPreMixCheckBox->setChecked(installState.installPreMix);
 	ui.installPostMixCheckBox->setChecked(installState.installPostMix);
