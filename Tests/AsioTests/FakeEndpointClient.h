@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 
+#include "asio/Clock.h"
 #include "asio/WasapiExclusiveTarget.h"
 
 namespace asiotest
@@ -59,6 +60,8 @@ namespace asiotest
 				for (size_t i = 0; i + 4 <= bytes; i += 4)
 					std::memcpy(buffer_.data() + i, captureSample_, 4);
 			captureFrames_ = captureSampleEnabled_ ? expectedFrames : 0;
+			packetFrames_ = expectedFrames;
+			packetsTaken_ = 0;
 			if (format != nullptr && format->wFormatTag == WAVE_FORMAT_EXTENSIBLE)
 				validBits_ = reinterpret_cast<const WAVEFORMATEXTENSIBLE*>(format)->Samples.wValidBitsPerSample;
 			return event_ && stop_ ? S_OK : E_FAIL;
@@ -76,6 +79,8 @@ namespace asiotest
 			if (ticker_.joinable())
 				return S_OK;
 			ResetEvent(stop_.get());
+			captureStartNanos_ = eapo::asio::Clock::nanoseconds();
+			packetsTaken_ = 0;
 			try
 			{
 				ticker_ = std::thread([this] {runTicker();});
@@ -118,6 +123,11 @@ namespace asiotest
 		{
 			if (frames == nullptr)
 				return E_POINTER;
+			if (capturePackets_)
+			{
+				*frames = packetsDue() > packetsTaken_ ? packetFrames_ : 0;
+				return S_OK;
+			}
 			*frames = captureFrames_;
 			return S_OK;
 		}
@@ -125,15 +135,42 @@ namespace asiotest
 		HRESULT getCaptureBuffer(BYTE** data, UINT32* frames, DWORD* flags, UINT64* position, UINT64* qpcPosition) noexcept override
 		{
 			*data = buffer_.data();
-			*frames = captureFrames_;
 			*flags = 0;
+			if (capturePackets_)
+			{
+				// Packet k was recorded over the k-th cadence after start(): its
+				// first frame's time, in 100 ns units of the performance counter.
+				*frames = packetFrames_;
+				*position = packetsTaken_ * packetFrames_;
+				if (qpcPosition != nullptr)
+					*qpcPosition = (captureStartNanos_ + packetsTaken_ * cadenceNanos()) / 100;
+				return S_OK;
+			}
+			*frames = captureFrames_;
 			*position = 0;
 			// No packet time: the follower takes the moment it saw the packet.
 			if (qpcPosition != nullptr)
 				*qpcPosition = 0;
 			return S_OK;
 		}
-		HRESULT releaseCaptureBuffer(UINT32) noexcept override {captureFrames_ = 0; return S_OK;}
+		HRESULT releaseCaptureBuffer(UINT32) noexcept override
+		{
+			if (capturePackets_)
+				packetsTaken_++;
+			else
+				captureFrames_ = 0;
+			return S_OK;
+		}
+
+		// A capture fake that delivers one packet of its expected frames per
+		// cadence from start() on, the way an event-driven recording
+		// endpoint does. Packets are due by elapsed time, so a stream thread
+		// that is late finds every packet it missed. Off by default: the
+		// capture fake then offers one packet per initialize, as it always did.
+		void setCapturePackets(bool on) noexcept
+		{
+			capturePackets_ = on;
+		}
 
 		void setCaptureSample(const BYTE (&sample)[4]) noexcept
 		{
@@ -148,6 +185,17 @@ namespace asiotest
 		unsigned releaseCalls() const noexcept {return releaseCalls_.load(std::memory_order_relaxed);}
 
 	private:
+		uint64_t cadenceNanos() const noexcept
+		{
+			return static_cast<uint64_t>(cadenceMs_) * 1000000ull;
+		}
+
+		uint64_t packetsDue() const noexcept
+		{
+			const uint64_t now = eapo::asio::Clock::nanoseconds();
+			return cadenceMs_ > 0 && now > captureStartNanos_ ? (now - captureStartNanos_) / cadenceNanos() : 0;
+		}
+
 		void runTicker() noexcept
 		{
 			if (timer_ && cadenceMs_ > 0)
@@ -186,6 +234,10 @@ namespace asiotest
 		BYTE captureSample_[4] = {};
 		bool captureSampleEnabled_ = false;
 		UINT32 captureFrames_ = 0;
+		bool capturePackets_ = false;
+		UINT32 packetFrames_ = 0;
+		uint64_t packetsTaken_ = 0;       // stream thread, like every capture call
+		uint64_t captureStartNanos_ = 0;
 		unsigned validBits_ = 0;
 		DWORD cadenceMs_;
 		unsigned invalidateAfterReleases_;

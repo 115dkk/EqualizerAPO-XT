@@ -1065,6 +1065,52 @@ namespace
 		host.disposeBuffers();
 	}
 
+	// #575 inside a running target: a DAC and a microphone on two fakes
+	// that tick at the same nominal cadence. The microphone's packets come
+	// by elapsed time with their QPC times, the follower pre-rolls, settles
+	// and hands the microphone to the host. Real threads: only what cannot
+	// flake is asserted, no drop or repeat counts.
+	TEST_CASE(AsioTests, testWasapiTwoDevicesDeliverTheMicrophoneThroughTheFollower)
+	{
+		// 0.5f, the sample the microphone records.
+		const BYTE half[] = {0x00, 0x00, 0x00, 0x3f};
+		auto render = fakeRenderSetup(std::make_unique<asiotest::FakeEndpointClient>(5), 256);
+		render.containerId = {0x6d241b5e, 0xcf73, 0x4043, {0xa8, 0x5f, 0xef, 0x11, 0xd4, 0x67, 0x09, 0x55}};
+		render.deviceName = L"TOPPING USB DAC";
+		auto microphone = std::make_unique<asiotest::FakeEndpointClient>(5);
+		microphone->setCaptureSample(half);
+		microphone->setCapturePackets(true);
+		auto capture = fakeRenderSetup(std::move(microphone), 256);
+		capture.containerId = {0x466a3acf, 0x0324, 0x46f9, {0x9a, 0x38, 0xfb, 0x08, 0xff, 0xdd, 0x20, 0x8e}};
+		capture.deviceName = L"UMIK-2";
+		capture.channels = 1;
+		capture.channelMask = SPEAKER_FRONT_CENTER;
+		eapo::asio::WasapiExclusiveTarget target(std::move(render), std::move(capture));
+		asiotest::HostStub::Options hostOptions;
+		hostOptions.sampleType = ASIOSTFloat32LSB;
+		hostOptions.outputSeed = 0;
+		asiotest::HostStub host(hostOptions);
+		host.openChannels(1, 2);
+		harness.requireEqual(target.init(nullptr), ASIOTrue, "the DAC and the microphone initialize");
+		harness.requireEqual(host.createBuffers(&target, 256), ASE_OK, "their stream buffers open at 256 frames");
+		harness.requireEqual(target.start(), ASE_OK, "the two-device stream starts");
+		// About three seconds at 5 ms per switch: pre-roll, a second of
+		// settling and more. The deadline only bounds a slow machine.
+		const bool ran = waitUntil([&host] {return host.switches() >= 560;}, 20000);
+		target.stop();
+		harness.expect(ran, "the stream completes 560 buffer switches");
+		const eapo::asio::WasapiExclusiveTarget::Counters counters = target.counters();
+		harness.expect(counters.follower, "the two devices run the drift follower");
+		harness.expect(counters.followerSettled, "the follower settled");
+		harness.expectEqual(counters.inputUnderruns, 0ull, "the input never ran dry");
+		const std::vector<unsigned char>& recorded = host.inputRecord(0);
+		bool arrived = false;
+		for (size_t i = 0; i + 4 <= recorded.size() && !arrived; i += 4)
+			arrived = std::memcmp(recorded.data() + i, half, 4) == 0;
+		harness.expect(arrived, "the microphone's sample reached the host");
+		host.disposeBuffers();
+	}
+
 	// Every built-in or virtual device carries the computer's container
 	// {00000000-0000-0000-FFFF-FFFFFFFFFFFF}: an onboard codec and a virtual
 	// cable share it and still run on two clocks.

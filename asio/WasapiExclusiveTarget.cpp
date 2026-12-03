@@ -753,6 +753,7 @@ namespace eapo::asio
 		result.captureRepeatedFrames = capture.repeatedFrames;
 		result.captureDiscontinuities = capture.discontinuities;
 		result.follower = followerMode_;
+		result.followerSettled = followerMode_ && follower_.settled();
 		result.followerTargetFrames = followerMode_ ? static_cast<uint64_t>(followerTarget_.load(std::memory_order_acquire)) : 0;
 		result.driftDroppedFrames += follower_.droppedFrames();
 		result.driftRepeatedFrames += follower_.repeatedFrames();

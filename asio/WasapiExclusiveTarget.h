@@ -403,6 +403,7 @@ namespace eapo::asio
 			// Two devices (#575): whether the drift follower ran, the level it
 			// kept, and the frames it dropped and repeated.
 			bool follower = false;
+			bool followerSettled = false;   // the pre-roll and the settling second are over
 			uint64_t followerTargetFrames = 0;
 			uint64_t driftDroppedFrames = 0;
 			uint64_t driftRepeatedFrames = 0;
