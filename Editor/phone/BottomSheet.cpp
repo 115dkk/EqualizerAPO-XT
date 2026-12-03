@@ -21,6 +21,7 @@
 #include <QStylePainter>
 #include <QTimer>
 #include <QVBoxLayout>
+#include <QWindow>
 
 #include "Editor/SkinManager.h"
 #include "PhoneLayout.h"
@@ -359,8 +360,11 @@ BottomSheet::BottomSheet(QWidget* window)
 
 	panelWidget = new SheetPanel(this);
 	panelWidget->setObjectName(QStringLiteral("BottomSheetPanel"));
+	// The panel keeps clear of the system bars by its own bottom margin
+	// (layoutPanel), so Qt does not add the safe area to it a second time.
+	panelWidget->setAttribute(Qt::WA_ContentsMarginsRespectsSafeArea, false);
 	panelLayout = new QVBoxLayout(panelWidget);
-	panelLayout->setContentsMargins(0, 8, 0, 8);
+	panelLayout->setContentsMargins(0, PanelPadding, 0, PanelPadding);
 	panelLayout->setSpacing(0);
 
 	scroll = new QScrollArea(panelWidget);
@@ -382,6 +386,13 @@ BottomSheet::BottomSheet(QWidget* window)
 	{
 		setGeometry(window->rect());
 		window->installEventFilter(this);
+		if (QWindow* handle = window->windowHandle())
+		{
+			connect(handle, &QWindow::safeAreaMarginsChanged, this, [this](QMargins) {
+				if (isVisible())
+					layoutPanel();
+			});
+		}
 	}
 	connect(SkinManager::instance(), &SkinManager::skinChanged, this, [this](const SkinTokens&) {
 		update();
@@ -590,7 +601,14 @@ void BottomSheet::dismiss()
 
 void BottomSheet::layoutPanel()
 {
-	const int available = height() * 8 / 10;
+	// The panel reaches the window's bottom edge; its content ends above the
+	// system bars there (Android's navigation bar), and the room it may take
+	// is counted above them.
+	const int inset = PhoneLayout::bottomInset(this);
+	QMargins panelMargins = panelLayout->contentsMargins();
+	panelMargins.setBottom(PanelPadding + inset);
+	panelLayout->setContentsMargins(panelMargins);
+	const int available = (height() - inset) * 8 / 10 + inset;
 	panelLayout->activate();
 	int wanted = 0;
 	if (contentWidget != nullptr)

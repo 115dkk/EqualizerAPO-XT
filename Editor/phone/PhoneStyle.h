@@ -26,17 +26,21 @@ namespace PhoneStyle
 // The shared phone sheet, with the @TOKEN@ sentinels already substituted.
 QString listSheet(const SkinTokens& tokens);
 
-// The one control metric of the phone layout (docs/PhoneLayout.md): the
-// active skin's answer (ISkin::phoneControlMetrics) for a line of its body
-// text. Under the Heritage presentation the 44 px floor stands. Asked after
-// the skin's sheet is applied.
+// The control metrics of the phone layout (docs/PhoneLayout.md): the active
+// skin's answer (ISkin::phoneControlMetrics) for the fonts its sheet gives a
+// card's text and fields. Under the Heritage presentation the 44 px floor
+// stands. Asked after the skin's sheet is applied.
 const PhoneControlMetrics& controlMetrics();
 // The height of every one-line control in card bodies and sheets.
 int controlHeight();
+// The height of that one control: the control height, or its own line plus
+// 4 px where its font is taller than the body's.
+int controlHeight(const QWidget* widget);
 
-// Holds a one-line control at the phone control height through its own
-// style sheet: border included under a slim skin, a content floor of that
-// height otherwise. minimumWidth, when given, is a least width, border
+// Holds a one-line control at its phone control height through its own
+// style sheet, with 1 px of padding above and below its line: border
+// included under a slim skin, a content floor of the control height
+// otherwise. minimumWidth, when given, is a least width, border
 // included. Calling it again replaces the rule it added.
 void holdControlHeight(QWidget* widget, int minimumWidth = 0);
 // A chip an editor builds after its card (channel chips): held at the
