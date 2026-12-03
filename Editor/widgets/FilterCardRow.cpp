@@ -169,7 +169,10 @@ FilterCardRow::FilterCardRow(FilterTable* table, int number, FilterTable::Item* 
 			{
 				const auto* tool = qobject_cast<QToolButton*>(widget);
 				const bool chip = slim && !static_cast<QAbstractButton*>(widget)->text().isEmpty();
-				if (widget->maximumHeight() >= PhoneLayout::FieldHeight || chip)
+				// An icon cell its editor pinned taller than a line is held to
+				// the line too.
+				const bool tallCell = slim && widget->maximumHeight() > control && widget->sizeHint().height() > control;
+				if (widget->maximumHeight() >= PhoneLayout::FieldHeight || chip || tallCell)
 					PhoneStyle::holdControlHeight(widget, tool != nullptr && widget->maximumWidth() >= control ? control : 0);
 				continue;
 			}
@@ -1662,10 +1665,16 @@ void FilterCardRow::dressPhoneHeaderButton(QToolButton* button, bool narrow)
 		return;
 	const PhoneControlMetrics& metrics = PhoneStyle::controlMetrics();
 	narrow = narrow && metrics.control > 16 + 2 * 8;
-	const QString margin = narrow
+	QString margin = narrow
 		? QStringLiteral("min-width: 16px; max-width: 16px; margin: %1px 8px %2px 8px; padding: 0px;")
 			.arg(phoneHeaderInsetTop).arg(phoneHeaderInsetBottom)
 		: QStringLiteral("margin: %1px 0px %2px 0px; padding: 0px;").arg(phoneHeaderInsetTop).arg(phoneHeaderInsetBottom);
+	// A switch the skin draws as a pill stays one at the held height: a
+	// radius over half the height is not drawn at all.
+	if (button == enabledButton && metrics.powerPill)
+		margin += QStringLiteral(" border-radius: %1px;").arg(metrics.control / 2);
+	// The cap it draws, for the gallery's check (PHONE_TALL).
+	button->setProperty("phoneCap", metrics.control);
 	PhoneStyle::holdSize(button, metrics.control + phoneHeaderInsetTop + phoneHeaderInsetBottom,
 		narrow ? 0 : button == enabledButton ? metrics.powerWidth : metrics.control, true, true, margin);
 }

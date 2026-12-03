@@ -369,12 +369,29 @@ void MainWindow::setupPhoneGraphDock()
 	grid->addLayout(ui->peakLatencyRow, 5, 0, 1, 2);
 	grid->addLayout(ui->initCpuRow, 6, 0, 1, 2);
 	grid->setColumnStretch(1, 1);
+	// The fields are a line of text like the card fields (PhoneStyle), held
+	// again whenever the skin changes the line, and stacked as a card body
+	// stacks its fields.
+	grid->setVerticalSpacing(6);
+	auto holdFields = [this]() {
+		for (QWidget* field : { static_cast<QWidget*>(ui->startFromComboBox),
+			static_cast<QWidget*>(ui->analysisChannelComboBox), static_cast<QWidget*>(ui->resolutionSpinBox) })
+			PhoneStyle::holdControlHeight(field);
+	};
+	holdFields();
+	connect(SkinManager::instance(), &SkinManager::skinChanged, this, [holdFields](const SkinTokens&) { holdFields(); });
 	for (QComboBox* combo : { ui->startFromComboBox, ui->analysisChannelComboBox })
 	{
 		combo->setAccessibleName(plainText(combo == ui->startFromComboBox
 			? ui->startFromLabel->text() : ui->analysisChannelLabel->text()));
 		BottomSheet::routeComboBox(combo);
 	}
+	// The resolution moves in powers of two; a tap opens them as a sheet.
+	ui->resolutionSpinBox->setAccessibleName(plainText(ui->resolutionLabel->text()));
+	QList<int> resolutions;
+	for (qint64 value = ui->resolutionSpinBox->minimum(); value <= ui->resolutionSpinBox->maximum(); value *= 2)
+		resolutions.append(static_cast<int>(value));
+	BottomSheet::routeSpinBox(ui->resolutionSpinBox, resolutions);
 }
 
 void MainWindow::applyPhoneGraphDock()

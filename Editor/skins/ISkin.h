@@ -565,8 +565,10 @@ struct PhoneControlMetrics
 	// border included. A control whose own font is taller is held at its
 	// line height plus 4 instead.
 	int control = 44;
-	// The power switch's width at that height.
+	// The power switch's width at that height, and whether the skin draws it
+	// as a pill: then its corner radius follows the held height.
 	int powerWidth = 44;
+	bool powerPill = false;
 };
 
 // What PhoneStyle measures on stand-ins under a card's object names and
@@ -576,9 +578,10 @@ struct PhoneControlProbe
 	// The tallest line of the fonts the skin's sheet gives a card body's text
 	// and value fields.
 	int textHeight = 0;
-	// The power switch as the skin's sheet sizes it on the desktop.
+	// The power switch as the skin's sheet sizes and draws it on the desktop.
 	int powerWidth = 0;
 	int powerHeight = 0;
+	bool powerPill = false;
 };
 
 class ISkin

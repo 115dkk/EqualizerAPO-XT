@@ -616,5 +616,6 @@ PhoneControlMetrics ISkin::phoneControlMetrics(const PhoneControlProbe& probe, c
 	metrics.powerWidth = probe.powerHeight > 0
 		? (probe.powerWidth * metrics.control + probe.powerHeight / 2) / probe.powerHeight
 		: metrics.control;
+	metrics.powerPill = probe.powerPill;
 	return metrics;
 }

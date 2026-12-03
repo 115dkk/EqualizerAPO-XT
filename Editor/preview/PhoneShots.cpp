@@ -36,8 +36,10 @@
 #include <QPushButton>
 #include <QRegularExpression>
 #include <QScrollArea>
+#include <QScreen>
 #include <QScrollBar>
 #include <QSettings>
+#include <QSpinBox>
 #include <QStyleFactory>
 #include <QTemporaryDir>
 #include <QThread>
@@ -48,6 +50,7 @@
 #include "Editor/MainWindow.h"
 #include "Editor/SkinManager.h"
 #include "Editor/helpers/EditorSettingsStore.h"
+#include "Editor/helpers/PointSizeDpi.h"
 #include "Editor/helpers/SpinBoxEditFieldFix.h"
 #include "Editor/phone/BottomSheet.h"
 #include "Editor/phone/PhoneLayout.h"
@@ -344,9 +347,128 @@ struct Manifest
 	QJsonArray entries;
 };
 
+// Lists a boxed one-line control taller than the phone control height
+// (docs/PhoneLayout.md): a field, spin box, combo box, push button, tool
+// button (icon-only ones too), chip or knob readout under root. A control the
+// phone draws inside a taller tap area (the card header's buttons) is
+// measured by the cap it draws. Not listed: the app bar's own controls and
+// the collapsed graph bar (shell chrome on its own metrics), the rows of a
+// list sheet with what they carry (list rows, not boxed controls), the
+// Heritage presentation, and multi-line controls.
+void reportTall(const QWidget& root, const QString& name, const QString& skin)
+{
+	if (skin == QLatin1String("heritage"))
+		return;
+	for (QWidget* widget : root.findChildren<QWidget*>())
+	{
+		if (!widget->isVisibleTo(&root))
+			continue;
+		const auto* tool = qobject_cast<QToolButton*>(widget);
+		const auto* push = qobject_cast<QPushButton*>(widget);
+		const bool editLine = qobject_cast<QLineEdit*>(widget) != nullptr
+			&& qobject_cast<QAbstractSpinBox*>(widget->parentWidget()) == nullptr
+			&& qobject_cast<QComboBox*>(widget->parentWidget()) == nullptr;
+		const bool boxed = editLine || qobject_cast<QAbstractSpinBox*>(widget) != nullptr
+			|| qobject_cast<QComboBox*>(widget) != nullptr
+			|| (push != nullptr && !push->text().contains(QLatin1Char('\n')))
+			|| tool != nullptr
+			|| widget->objectName() == QLatin1String("EditableValue");
+		// A line edit's own action buttons are part of the field.
+		if (!boxed || qobject_cast<QLineEdit*>(widget->parentWidget()) != nullptr)
+			continue;
+		bool exempt = false;
+		for (const QWidget* parent = widget; parent != nullptr && parent != &root && !exempt; parent = parent->parentWidget())
+			exempt = parent->inherits("PhoneAppBar") || parent->inherits("PhoneGraphBar") || parent->inherits("SheetRow");
+		if (exempt)
+			continue;
+		const QVariant cap = widget->property("phoneCap");
+		const int height = cap.isValid() ? cap.toInt() : widget->height();
+		const int limit = PhoneStyle::controlHeight(widget);
+		if (height <= limit)
+			continue;
+		QString text;
+		if (const auto* button = qobject_cast<QAbstractButton*>(widget))
+			text = button->text();
+		else if (const auto* combo = qobject_cast<QComboBox*>(widget))
+			text = combo->currentText();
+		else if (const auto* line = qobject_cast<QLineEdit*>(widget))
+			text = line->text().isEmpty() ? line->placeholderText() : line->text();
+		else if (const auto* spin = qobject_cast<QAbstractSpinBox*>(widget))
+			text = spin->text();
+		else if (const auto* label = qobject_cast<QLabel*>(widget))
+			text = label->text();
+		std::printf("PHONE_TALL %s widget=%s#%s text=\"%s\" height=%d limit=%d\n", qPrintable(name),
+			widget->metaObject()->className(), qPrintable(widget->objectName()), qPrintable(text.left(32)), height, limit);
+	}
+	std::fflush(stdout);
+}
+
+// Lists a card header's power switch that the skin draws as a pill
+// (PhoneControlMetrics::powerPill) but that came out with a square corner:
+// a corner pixel of its cap carries the cap's outline or fill instead of
+// the header under it, sampled two pixels above the cap.
+void reportSquare(const QPixmap& picture, const QWidget& root, const QString& name)
+{
+	if (!PhoneStyle::controlMetrics().powerPill)
+		return;
+	const QImage image = picture.toImage().convertToFormat(QImage::Format_RGB32);
+	const qreal ratio = picture.devicePixelRatio();
+	const int cap = PhoneStyle::controlMetrics().control;
+	for (QToolButton* power : root.findChildren<QToolButton*>(QStringLiteral("FilterCardIconButton")))
+	{
+		if (!power->property("powerToggle").toBool() || !power->isVisibleTo(&root))
+			continue;
+		const QPoint origin = power->mapTo(&root, QPoint(0, (power->height() - cap) / 2));
+		// A switch under an open sheet's panel is not on show.
+		bool covered = false;
+		for (BottomSheet* sheet : root.findChildren<BottomSheet*>())
+		{
+			if (sheet->isVisible() && sheet->panel() != nullptr
+				&& QRect(sheet->panel()->mapTo(&root, QPoint(0, 0)), sheet->panel()->size())
+					.intersects(QRect(origin - QPoint(0, 3), QSize(power->width(), cap + 6))))
+				covered = true;
+		}
+		if (covered)
+			continue;
+		const QRect device(qRound(origin.x() * ratio), qRound(origin.y() * ratio), qRound(power->width() * ratio),
+			qRound(cap * ratio));
+		const int above = device.top() - qRound(2 * ratio);
+		if (above < 0 || device.bottom() >= image.height() || device.right() >= image.width() || device.left() < 0)
+			continue;
+		const auto distance = [](QRgb a, QRgb b) {
+			return qAbs(qRed(a) - qRed(b)) + qAbs(qGreen(a) - qGreen(b)) + qAbs(qBlue(a) - qBlue(b));
+		};
+		int square = 0;
+		for (const int x : { device.left(), device.right() })
+		{
+			const QRgb behind = image.pixel(x, above);
+			for (const int y : { device.top(), device.bottom() })
+			{
+				if (distance(image.pixel(x, y), behind) > 48)
+					++square;
+			}
+		}
+		if (square > 0)
+		{
+			std::printf("PHONE_SQUARE %s widget=%s#%s corners=%d cap=%dx%d\n", qPrintable(name),
+				power->metaObject()->className(), qPrintable(power->objectName()), square, power->width(), cap);
+		}
+	}
+	std::fflush(stdout);
+}
+
 bool savePhonePicture(const QPixmap& picture, const QDir& output, const QString& file, const QString& skin,
 	const QString& mode, const QString& scene, const MainWindow& window, const FilterTable& table, Manifest& manifest)
 {
+	if (scene != QLatin1String("states"))
+	{
+		QString name = file;
+		name.chop(4);
+		const QWidget& root = scene == QLatin1String("cards") ? static_cast<const QWidget&>(table) : window;
+		reportTall(root, name, skin);
+		if (skin != QLatin1String("heritage"))
+			reportSquare(picture, root, name);
+	}
 	const QString path = output.filePath(file);
 	if (!savePicture(picture, path, window, table))
 		return false;
@@ -729,6 +851,23 @@ bool renderPhoneShot(const Options& options, const QSize& size, const QString& c
 		}
 		ok = channel != nullptr && openSheet(window) != nullptr && shoot(QStringLiteral("combo")) && ok;
 		closeSheets(window);
+
+		// A tap on the Res field: its values as a sheet.
+		QSpinBox* resolution = nullptr;
+		for (QSpinBox* spin : window.findChildren<QSpinBox*>(QStringLiteral("AnalysisFormSpin")))
+		{
+			if (spin->isVisible())
+				resolution = spin;
+		}
+		if (resolution != nullptr)
+		{
+			QMouseEvent press(QEvent::MouseButtonPress, QPointF(10, 10), resolution->mapToGlobal(QPointF(10, 10)),
+				Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+			QCoreApplication::sendEvent(resolution, &press);
+			settleEvents();
+		}
+		ok = resolution != nullptr && openSheet(window) != nullptr && shoot(QStringLiteral("resolution")) && ok;
+		closeSheets(window);
 		window.probe().setPhoneGraphExpanded(false);
 		settleEvents();
 
@@ -925,6 +1064,7 @@ bool renderStates(const QString& configPath, const QString& skin, const QDir& ou
 	{
 		control->setState(state.first, state.second);
 		settleEvents();
+		reportTall(window, QStringLiteral("%1_dark_states_%2").arg(skin).arg(pictures.size()), skin);
 		pictures.append(window.menuWidget()->grab());
 	}
 	const qreal ratio = pictures.first().devicePixelRatio();
@@ -968,6 +1108,11 @@ int run(const QStringList& arguments)
 	// Before any skin is applied and any window built: the phone sheet rides
 	// on the skin's style sheet, and the window builds its shell once.
 	PhoneLayout::setPreviewActive(options.phoneShell);
+	// A screen described as Android's (logical DPI 72, preview/android-screen.json)
+	// gets the device's point-size fix.
+	if (const QScreen* screen = QGuiApplication::primaryScreen();
+		screen != nullptr && qRound(screen->logicalDotsPerInchY()) != 96)
+		PointSizeDpi::install(*static_cast<QApplication*>(QCoreApplication::instance()));
 
 	QTemporaryDir temporary;
 	if (!temporary.isValid())

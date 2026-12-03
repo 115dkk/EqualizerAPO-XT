@@ -15,6 +15,7 @@
 class QComboBox;
 class QLabel;
 class QScrollArea;
+class QSpinBox;
 class QVBoxLayout;
 
 // One entry of a sheet: a full-width row at least
@@ -89,6 +90,10 @@ public:
 	// Makes a plain combo box open that sheet instead of Qt's pop-up list,
 	// on a tap or on the keys that would open the list.
 	static void routeComboBox(QComboBox* combo);
+	// Makes a spin box whose values are few (the analysis resolution's powers
+	// of two) open a sheet of them on a tap, and drops its step buttons: at a
+	// field's height each would be a tap target a few pixels tall.
+	static void routeSpinBox(QSpinBox* spin, const QList<int>& values);
 	void open();
 
 	QWidget* panel() const

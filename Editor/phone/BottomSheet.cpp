@@ -5,15 +5,19 @@
 */
 #include "BottomSheet.h"
 
+#include <QAbstractSpinBox>
 #include <QApplication>
 #include <QComboBox>
 #include <QEventLoop>
 #include <QKeyEvent>
 #include <QLabel>
+#include <QLineEdit>
+#include <QLocale>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
 #include <QScrollArea>
+#include <QSpinBox>
 #include <QScrollBar>
 #include <QScroller>
 #include <QStandardItemModel>
@@ -213,6 +217,60 @@ protected:
 			sheet->open();
 		return true;
 	}
+};
+
+// Opens a sheet of a spin box's values where its line would take a tap.
+// It lives as the spin box's child and watches the box and its line edit.
+class SpinSheetRouter : public QObject
+{
+public:
+	SpinSheetRouter(QSpinBox* spin, const QList<int>& values)
+		: QObject(spin), spin(spin), values(values)
+	{
+	}
+
+protected:
+	bool eventFilter(QObject*, QEvent* event) override
+	{
+		if (!spin->isEnabled())
+			return false;
+		bool opens = false;
+		if (event->type() == QEvent::MouseButtonPress)
+			opens = static_cast<QMouseEvent*>(event)->button() == Qt::LeftButton;
+		else if (event->type() == QEvent::KeyPress)
+		{
+			const int key = static_cast<QKeyEvent*>(event)->key();
+			opens = key == Qt::Key_Space || key == Qt::Key_F4 || key == Qt::Key_Select;
+		}
+		else if (event->type() == QEvent::MouseButtonRelease || event->type() == QEvent::MouseButtonDblClick)
+			return static_cast<QMouseEvent*>(event)->button() == Qt::LeftButton;
+		else if (event->type() == QEvent::ContextMenu)
+			return true;
+		if (!opens)
+			return false;
+		if (spin->window() == nullptr)
+			return true;
+		auto* sheet = new BottomSheet(spin->window());
+		if (!spin->accessibleName().isEmpty())
+			sheet->setTitle(spin->accessibleName());
+		// The box's own digits: no group separators.
+		QLocale digits = spin->locale();
+		digits.setNumberOptions(digits.numberOptions() | QLocale::OmitGroupSeparator);
+		const QPointer<QSpinBox> target(spin);
+		for (const int value : values)
+		{
+			sheet->addRow(digits.toString(value), [target, value]() {
+				if (target != nullptr)
+					target->setValue(value);
+			}, SheetRow::Trailing::Check, value == spin->value());
+		}
+		sheet->open();
+		return true;
+	}
+
+private:
+	QSpinBox* spin;
+	QList<int> values;
 };
 
 const QString sheetChrome = QStringLiteral(
@@ -529,6 +587,16 @@ void BottomSheet::setContentWidget(QWidget* content)
 	content->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
 	panelLayout->addWidget(content, 1);
 	contentWidget = content;
+	// A one-line field the content brings (a picker's search field) is a
+	// line of text like every field on the phone (PhoneStyle).
+	for (QWidget* field : content->findChildren<QWidget*>())
+	{
+		const bool line = qobject_cast<QLineEdit*>(field) != nullptr
+			&& qobject_cast<QAbstractSpinBox*>(field->parentWidget()) == nullptr
+			&& qobject_cast<QComboBox*>(field->parentWidget()) == nullptr;
+		if (line || qobject_cast<QAbstractSpinBox*>(field) != nullptr || qobject_cast<QComboBox*>(field) != nullptr)
+			PhoneStyle::holdControlHeight(field);
+	}
 }
 
 BottomSheet* BottomSheet::forComboBox(QComboBox* combo)
@@ -573,6 +641,17 @@ void BottomSheet::routeComboBox(QComboBox* combo)
 		return;
 	static ComboSheetRouter* router = new ComboSheetRouter(qApp);
 	combo->installEventFilter(router);
+}
+
+void BottomSheet::routeSpinBox(QSpinBox* spin, const QList<int>& values)
+{
+	if (spin == nullptr || values.isEmpty())
+		return;
+	spin->setButtonSymbols(QAbstractSpinBox::NoButtons);
+	auto* router = new SpinSheetRouter(spin, values);
+	spin->installEventFilter(router);
+	if (QLineEdit* line = spin->findChild<QLineEdit*>())
+		line->installEventFilter(router);
 }
 
 void BottomSheet::open()

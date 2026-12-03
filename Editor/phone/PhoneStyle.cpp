@@ -5,9 +5,12 @@
 */
 #include "PhoneStyle.h"
 
+#include <cmath>
+
 #include <QComboBox>
 #include <QFrame>
 #include <QGuiApplication>
+#include <QImage>
 #include <QLabel>
 #include <QLayoutItem>
 #include <QPainter>
@@ -37,14 +40,38 @@ QString listSheet(const SkinTokens& tokens)
 		// The tab bar is hidden (the document sheet replaces it); its pane
 		// keeps no rule under the app bar.
 		"QTabWidget#MainTabWidget::pane { border: none; margin: 0px; padding: 0px; }"
-		// The graph panel's source fields are tap targets too.
-		"QComboBox#AnalysisFormCombo, QAbstractSpinBox#AnalysisFormSpin {"
-		" min-height: @DOCKFIELD@px; max-height: @DOCKFIELD@px; }"
 		// A spin box's own line edit fills the box; the box carries the height.
 		"QWidget#FilterCardBody QAbstractSpinBox > QLineEdit { min-height: 0px; }";
 	QString qss = QString::fromLatin1(sheet);
-	qss.replace(QLatin1String("@DOCKFIELD@"), QString::number(PhoneLayout::FieldHeight - 8));
 	return SkinThemeData::substituteTokens(qss, tokens);
+}
+
+namespace
+{
+// Whether the sheet draws widget at size as a pill: its corner radius, read
+// off the rendered cap where its outline first crosses the diagonal from
+// the top left corner, is at least half its height.
+bool drawnAsPill(QWidget* widget, const QSize& size)
+{
+	if (size.height() <= 0)
+		return false;
+	widget->resize(size);
+	// Rendered over nothing, at four times its size: what the sheet leaves
+	// out at the corners stays transparent.
+	constexpr int ratio = 4;
+	QImage cap(size * ratio, QImage::Format_ARGB32_Premultiplied);
+	cap.setDevicePixelRatio(ratio);
+	cap.fill(Qt::transparent);
+	widget->render(&cap, QPoint(), QRegion(), QWidget::DrawChildren);
+	int step = 0;
+	const int limit = qMin(cap.width(), cap.height());
+	while (step < limit && qAlpha(cap.pixel(step, step)) < 128)
+		++step;
+	// A circle of radius r crosses the diagonal r (1 - 1/sqrt 2) in from the
+	// corner.
+	const qreal radius = (step / qreal(ratio)) / (1.0 - 1.0 / std::sqrt(2.0));
+	return radius >= size.height() / 2.0 - 1.0;
+}
 }
 
 const PhoneControlMetrics& controlMetrics()
@@ -96,6 +123,7 @@ const PhoneControlMetrics& controlMetrics()
 	const QSize powerSize = QWidgetItem(power).sizeHint();
 	probe.powerWidth = powerSize.width();
 	probe.powerHeight = powerSize.height();
+	probe.powerPill = drawnAsPill(power, powerSize);
 	metrics = skins->phoneControlMetrics(probe);
 	return metrics;
 }
