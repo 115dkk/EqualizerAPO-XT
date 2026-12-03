@@ -407,6 +407,11 @@ namespace eapo::asio
 			// kept, and the frames it dropped and repeated.
 			bool follower = false;
 			bool followerSettled = false;   // the pre-roll and the settling second are over
+			// Every frame of silence the follower answered with hold, the
+			// pre-roll included: a recording endpoint that delivers nothing
+			// keeps the follower in its pre-roll, the input silent and this
+			// count growing, without an input underrun.
+			uint64_t followerHeldFrames = 0;
 			uint64_t followerTargetFrames = 0;
 			uint64_t driftDroppedFrames = 0;
 			uint64_t driftRepeatedFrames = 0;

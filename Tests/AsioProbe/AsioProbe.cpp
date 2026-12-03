@@ -1399,14 +1399,15 @@ int wmain(int argc, wchar_t** argv)
 	{
 		const eapo::asio::WasapiExclusiveTarget::Counters counters = wasapi->counters();
 		std::printf("wasapi periods %llu input-underruns %llu capture-missing %llu capture-repeated %llu capture-discontinuities %llu output-misses %llu slow-events %llu event-interval avg %llu us max %llu us service max %llu us bridge %llu"
-			" follower=%s target=%llu drift-drops=%llu drift-repeats=%llu\n",
+			" follower=%s settled=%s target=%llu held=%llu drift-drops=%llu drift-repeats=%llu\n",
 			static_cast<unsigned long long>(counters.periods), static_cast<unsigned long long>(counters.inputUnderruns),
 			static_cast<unsigned long long>(counters.captureMissingFrames), static_cast<unsigned long long>(counters.captureRepeatedFrames),
 			static_cast<unsigned long long>(counters.captureDiscontinuities),
 			static_cast<unsigned long long>(counters.outputMisses), static_cast<unsigned long long>(counters.slowEvents),
 			static_cast<unsigned long long>(counters.eventIntervalAvgUs), static_cast<unsigned long long>(counters.eventIntervalMaxUs),
 			static_cast<unsigned long long>(counters.serviceMaxUs), static_cast<unsigned long long>(counters.bridge),
-			counters.follower ? "on" : "off", static_cast<unsigned long long>(counters.followerTargetFrames),
+			counters.follower ? "on" : "off", counters.followerSettled ? "yes" : "no",
+			static_cast<unsigned long long>(counters.followerTargetFrames), static_cast<unsigned long long>(counters.followerHeldFrames),
 			static_cast<unsigned long long>(counters.driftDroppedFrames), static_cast<unsigned long long>(counters.driftRepeatedFrames));
 	}
 

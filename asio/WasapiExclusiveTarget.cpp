@@ -1530,6 +1530,7 @@ namespace eapo::asio
 			// bridged device period sees the same phase of the clock.
 			drainCapture(in);
 			const wasapi::TakeAdjustment adjust = follower_.beforeTake(in.queue.pendingFrames(), eventNanos_);
+			counters_.followerHeldFrames += std::min(adjust.hold, static_cast<unsigned>(frames_));
 			if (!in.queue.take(in.planePointers[half].data(), static_cast<unsigned>(frames_), adjust))
 				counters_.inputUnderruns++;
 		}

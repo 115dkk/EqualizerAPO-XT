@@ -1111,6 +1111,50 @@ namespace
 		host.disposeBuffers();
 	}
 
+	// A microphone that delivers nothing keeps the follower in its pre-roll:
+	// the input is silent without an underrun, so the held frames are what
+	// shows it.
+	TEST_CASE(AsioTests, testWasapiSilentMicrophoneShowsAsHeldFrames)
+	{
+		auto render = fakeRenderSetup(std::make_unique<asiotest::FakeEndpointClient>(5), 256);
+		render.containerId = {0x6d241b5e, 0xcf73, 0x4043, {0xa8, 0x5f, 0xef, 0x11, 0xd4, 0x67, 0x09, 0x55}};
+		render.deviceName = L"TOPPING USB DAC";
+		auto capture = fakeRenderSetup(std::make_unique<asiotest::FakeEndpointClient>(5), 256);
+		capture.containerId = {0x466a3acf, 0x0324, 0x46f9, {0x9a, 0x38, 0xfb, 0x08, 0xff, 0xdd, 0x20, 0x8e}};
+		capture.deviceName = L"UMIK-2";
+		capture.channels = 1;
+		capture.channelMask = SPEAKER_FRONT_CENTER;
+		eapo::asio::WasapiExclusiveTarget target(std::move(render), std::move(capture));
+		asiotest::HostStub::Options hostOptions;
+		hostOptions.sampleType = ASIOSTFloat32LSB;
+		hostOptions.outputSeed = 0;
+		asiotest::HostStub host(hostOptions);
+		host.openChannels(1, 2);
+		harness.requireEqual(target.init(nullptr), ASIOTrue, "the DAC and the silent microphone initialize");
+		harness.requireEqual(host.createBuffers(&target, 256), ASE_OK, "their stream buffers open at 256 frames");
+
+		harness.requireEqual(target.start(), ASE_OK, "the stream starts");
+		const bool firstRan = waitUntil([&host] {return host.switches() >= 300;}, 20000);
+		target.stop();
+		harness.require(firstRan, "the stream completes 300 buffer switches");
+		const eapo::asio::WasapiExclusiveTarget::Counters first = target.counters();
+		harness.expect(first.follower, "the two devices run the drift follower");
+		harness.expectFalse(first.followerSettled, "a microphone that delivers nothing never lets the follower settle");
+		harness.expectEqual(first.followerHeldFrames, first.periods * 256,
+			"every period was held silence, 256 frames each");
+
+		const unsigned long switchesBefore = host.switches();
+		harness.requireEqual(target.start(), ASE_OK, "the stream starts again");
+		const bool secondRan = waitUntil([&host, switchesBefore] {return host.switches() >= switchesBefore + 100;}, 20000);
+		target.stop();
+		harness.require(secondRan, "the second run completes 100 buffer switches");
+		const eapo::asio::WasapiExclusiveTarget::Counters second = target.counters();
+		harness.expect(second.followerHeldFrames >= first.followerHeldFrames + 100 * 256,
+			"the held frames keep growing while the microphone stays silent");
+		harness.expectFalse(second.followerSettled, "the follower still has not settled");
+		host.disposeBuffers();
+	}
+
 	// Whether a 4-byte sample occurs in an input record between two byte offsets.
 	bool recordCarries(const std::vector<unsigned char>& record, size_t from, size_t to, const BYTE (&sample)[4])
 	{
