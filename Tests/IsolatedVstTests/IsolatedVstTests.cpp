@@ -25,6 +25,8 @@
 #include "services/logging/Logging.h"
 #include "text/WideString.h"
 #include "vst/isolated/IsolatedVstHost.h"
+#include "vst/isolated/EditSession.h"
+#include "vst/isolated/StateCodec.h"
 
 namespace allocation_gate
 {
@@ -39,21 +41,22 @@ using Clock = std::chrono::steady_clock;
 constexpr unsigned quantum = 240;
 constexpr unsigned channels = 6;
 
-std::string configuredPath(const char* name, const std::string& fallback)
+// The callers pass std::getenv("NAME") with the name written out, which is
+// the form Test-SourceSync.ps1 matches against docs/EnvironmentVariables.md.
+std::string configuredPath(const char* value, const std::string& fallback)
 {
-	const char* value = std::getenv(name);
 	return value && *value ? value : fallback;
 }
 
 std::string workerPath()
 {
-	return configuredPath("EAPO_XT_VST_WORKER", EAPO_VST_TEST_PREFIX "/libexec/vst-audio-worker");
+	return configuredPath(std::getenv("EAPO_XT_VST_WORKER"), EAPO_VST_TEST_PREFIX "/libexec/vst-audio-worker");
 }
 
 std::string fixturePath(bool vst3)
 {
-	return vst3 ? configuredPath("EAPO_XT_VST_TEST_VST3", EAPO_VST_TEST_PREFIX "/share/vst-audio/fixtures/Matrix.vst3")
-		: configuredPath("EAPO_XT_VST_TEST_VST2", EAPO_VST_TEST_PREFIX "/share/vst-audio/fixtures/libvst_audio_testplugin.so");
+	return vst3 ? configuredPath(std::getenv("EAPO_XT_VST_TEST_VST3"), EAPO_VST_TEST_PREFIX "/share/vst-audio/fixtures/Matrix.vst3")
+		: configuredPath(std::getenv("EAPO_XT_VST_TEST_VST2"), EAPO_VST_TEST_PREFIX "/share/vst-audio/fixtures/libvst_audio_testplugin.so");
 }
 
 RuntimeLocations locations()
@@ -292,6 +295,50 @@ std::set<pid_t> workerChildren()
 			result.insert(static_cast<pid_t>(std::stol(name)));
 	}
 	return result;
+}
+
+std::set<pid_t> childProcesses()
+{
+	std::set<pid_t> children;
+	// Include zombies, whose cmdline is empty; do not depend on the worker name.
+	for (const auto& entry : std::filesystem::directory_iterator("/proc"))
+	{
+		const std::string name = entry.path().filename().string();
+		if (name.empty() || name.find_first_not_of("0123456789") != std::string::npos)
+			continue;
+		std::ifstream status(entry.path() / "status");
+		std::string line;
+		while (std::getline(status, line))
+		{
+			if (line.starts_with("PPid:"))
+			{
+				if (std::stol(line.substr(5)) == getpid())
+					children.insert(static_cast<pid_t>(std::stol(name)));
+				break;
+			}
+		}
+	}
+	return children;
+}
+
+void requireChildrenReaped(test::Harness& harness, const std::set<pid_t>& before)
+{
+	// vst-audio reaps asynchronously. Observe for two seconds without waitpid.
+	const auto deadline = Clock::now() + std::chrono::seconds(2);
+	while (childProcesses() != before && Clock::now() < deadline)
+		std::this_thread::sleep_for(std::chrono::milliseconds(10));
+	const auto after = childProcesses();
+	for (const pid_t child : after)
+	{
+		if (before.contains(child))
+			continue;
+		std::ifstream status("/proc/" + std::to_string(child) + "/status");
+		std::string line;
+		while (std::getline(status, line))
+			if (line.starts_with("Name:") || line.starts_with("State:") || line.starts_with("PPid:"))
+				std::printf("EDIT_REMAINING_CHILD %d %s\n", child, line.c_str());
+	}
+	harness.require(after == before, "edit session leaves no child after the two-second reap deadline");
 }
 
 std::wstring latencyState(bool vst3, uint8_t mode)
@@ -675,6 +722,137 @@ TEST_CASE(IsolatedVstTests, case9RealtimeMeasurements)
 		std::printf("ISOLATED_VST quantum=%u blocks=%u missed=%llu worstCallUs=%.3f medianCallUs=%.3f\n",
 			size, count, static_cast<unsigned long long>(missed), times.back(), times[times.size() / 2]);
 	}
+}
+
+TEST_CASE(IsolatedVstTests, editStateCodec)
+{
+	harness.expect(encodeState({}).empty(), "empty bytes encode to an empty chunk");
+	std::vector<uint8_t> bytes;
+	for (unsigned value = 0; value < 258; ++value)
+	{
+		harness.expect(decodeState(encodeState(bytes)) == bytes, "all byte values and padding lengths round-trip");
+		bytes.push_back(static_cast<uint8_t>(value));
+	}
+	harness.expect(encodeState(std::vector<uint8_t>{0, 255, 128}) == L"AP+A", "standard base64 alphabet");
+	for (const auto* invalid : {L"A", L"AAA", L"====", L"=AAA", L"A===", L"AA=A", L"AA==AAAA", L"AA-_", L"AA\n=", L"AAĀ=", L"AB==", L"AAB="})
+	{
+		bool rejected = false;
+		try
+		{
+			decodeState(invalid);
+		}
+		catch (const std::runtime_error& error)
+		{
+			const bool padding = std::wstring(invalid) == L"AB==" || std::wstring(invalid) == L"AAB=";
+			rejected = std::string(error.what()) == (padding ? "invalid base64 ChunkData padding" : "invalid base64 ChunkData");
+		}
+		harness.expect(rejected, "invalid base64 retains the decoder's original error");
+	}
+}
+
+TEST_CASE(IsolatedVstTests, editSessionRoundTripAndLifetime)
+{
+	const EnvironmentValue stateWidth("VST_AUDIO_TEST_STATE_WIDTH", "1");
+	requireChildrenReaped(harness, {});
+	const auto childrenBefore = childProcesses();
+	for (unsigned scenario = 0; scenario < 3; ++scenario)
+	{
+		const bool vst3 = scenario == 2;
+		std::unique_ptr<EnvironmentValue> noChunks;
+		if (scenario == 1)
+			noChunks = std::make_unique<EnvironmentValue>("VST_AUDIO_TEST_NO_CHUNKS", "1");
+		{
+			EditSession session(locations(), fixturePath(vst3));
+			const auto initial = session.load({}, {{"Width", 0.5}, {"NotAParameter", 0.75}});
+			harness.require(initial.loaded, "edit session loads the fixture");
+			harness.expect(initial.error.empty(), "successful edit load has no error");
+			harness.expectEqual(initial.inputChannels, uint32_t{2}, "edit snapshot reports fixture inputs");
+			harness.expectEqual(initial.outputChannels, uint32_t{6}, "edit snapshot reports fixture outputs");
+			harness.expectEqual(initial.latency, uint32_t{64}, "edit snapshot reports only plug-in latency");
+			harness.expect(initial.unknownNames == std::vector<std::string>{"NotAParameter"}, "edit load reports unmatched names");
+			const auto width = std::find_if(initial.parameters.begin(), initial.parameters.end(),
+				[](const EditParameter& parameter) { return parameter.name == "Width"; });
+			harness.require(width != initial.parameters.end(), "edit snapshot includes Width");
+			harness.expectEqual(width->value, 0.5, "edit load applies named values");
+			const auto changed = session.setParameter(width->id, 0.25);
+			harness.require(changed.loaded, "edit parameter change succeeds");
+			harness.expect(changed.unknownNames.empty(), "unknown names belong only to load");
+			const auto changedWidth = std::find_if(changed.parameters.begin(), changed.parameters.end(),
+				[&](const EditParameter& parameter) { return parameter.id == width->id; });
+			harness.require(changedWidth != changed.parameters.end(), "changed snapshot keeps Width");
+			harness.expectEqual(changedWidth->value, 0.25, "setter reads back the new value");
+			harness.require(!changed.state.empty(), "edit snapshot saves opaque state");
+			session.close();
+			requireChildrenReaped(harness, childrenBefore);
+			const auto closed = session.setParameter(width->id, 0.75);
+			harness.expect(!closed.loaded && !closed.error.empty(), "closed session reports not loaded");
+			session.close();
+			EditSession restored(locations(), fixturePath(vst3));
+			const auto loaded = restored.load(changed.state, {});
+			harness.require(loaded.loaded, "second edit session restores saved state");
+			harness.expect(loaded.state == changed.state, "opaque state bytes survive the session round trip");
+			harness.requireEqual(loaded.parameters.size(), changed.parameters.size(), "restored parameter count");
+			for (size_t index = 0; index < loaded.parameters.size(); ++index)
+			{
+				harness.expectEqual(loaded.parameters[index].id, changed.parameters[index].id, "restore keeps parameter order");
+				// The stock VST2 chunk stores mode, not Width. NO_CHUNKS exercises
+				// the host's parameter state; VST3 uses its Width test switch.
+				if (scenario != 0)
+					harness.expectEqual(loaded.parameters[index].value, changed.parameters[index].value, "restore reproduces parameter values");
+			}
+			const auto overridden = restored.load(changed.state, {{"Width", 0.75}});
+			harness.require(overridden.loaded, "load replaces a live edit instance");
+			const auto overriddenWidth = std::find_if(overridden.parameters.begin(), overridden.parameters.end(),
+				[](const EditParameter& parameter) { return parameter.name == "Width"; });
+			harness.require(overriddenWidth != overridden.parameters.end(), "reloaded session includes Width");
+			harness.expectEqual(overriddenWidth->value, 0.75, "named values override restored state");
+			const auto deadline = Clock::now() + std::chrono::seconds(2);
+			while (childProcesses().size() != childrenBefore.size() + 1 && Clock::now() < deadline)
+				std::this_thread::sleep_for(std::chrono::milliseconds(10));
+			harness.requireEqual(childProcesses().size(), childrenBefore.size() + 1, "reload reaps the old child and keeps only the new worker");
+		}
+		requireChildrenReaped(harness, childrenBefore);
+	}
+}
+
+TEST_CASE(IsolatedVstTests, editSessionFailures)
+{
+	requireChildrenReaped(harness, {});
+	const auto childrenBefore = childProcesses();
+	for (const bool vst3 : {false, true})
+	{
+		// VST2 chunk rejection is not observable. Test the host's parameter-state
+		// framing and value validation instead, plus VST3 envelope validation.
+		std::unique_ptr<EnvironmentValue> noChunks;
+		if (!vst3)
+			noChunks = std::make_unique<EnvironmentValue>("VST_AUDIO_TEST_NO_CHUNKS", "1");
+		std::vector<std::vector<uint8_t>> invalidStates{{0xff, 0xff, 0xff}};
+		if (vst3)
+		{
+			invalidStates.push_back({'S', 'S', 'V', '3', 2, 0, 0, 0, 0, 0, 0, 0, 0});
+			invalidStates.push_back({'S', 'S', 'V', '3', 1, 2, 0, 0, 0, 1});
+			invalidStates.push_back({'S', 'S', 'V', '3', 1, 0, 0, 0, 0, 0, 0, 0, 0, 9});
+		}
+		else
+		{
+			// One parameter: i32 program followed by f32 Width, little-endian.
+			invalidStates.push_back({0, 0, 0, 0, 0, 0, 0xc0, 0x7f}); // NaN
+			invalidStates.push_back({0, 0, 0, 0, 0, 0, 0x80, 0x7f}); // infinity
+			invalidStates.push_back({0, 0, 0, 0, 0, 0, 0, 0x40}); // 2.0
+		}
+		for (const auto& invalid : invalidStates)
+		{
+			EditSession session(locations(), fixturePath(vst3));
+			const auto result = session.load(invalid, {});
+			harness.expect(!result.loaded, "invalid host state fails the edit load");
+			harness.expect(result.error.starts_with("The saved plug-in state could not be restored."), "restore failure is explicit");
+			requireChildrenReaped(harness, childrenBefore);
+		}
+	}
+	EditSession missing(locations(), fixturePath(false) + ".missing");
+	const auto result = missing.load({}, {});
+	harness.expect(!result.loaded && !result.error.empty(), "missing library returns a load error");
+	requireChildrenReaped(harness, childrenBefore);
 }
 
 int main()

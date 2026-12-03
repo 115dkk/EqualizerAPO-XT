@@ -24,7 +24,9 @@ EqualizerAPO-XT는 Windows용 시스템 전체 이퀄라이저인 [Equalizer APO
    항목에서 제 음량으로 재생되고, 불러오기에 실패한 설정이 일부만 적용되거나
    빈 설정으로 바뀌지 않으며, VST 패널을 여는 순서를 모듈 하나가 갖고,
    Editor의 오프스크린 검사들이 harness 하나를 함께 쓰며 그 안에 반드시
-   실패해야 하는 검사가 있습니다. 2026-10-15 감사
+   실패해야 하는 검사가 있습니다. 이 감사가 남긴 질문에 대한 메인테이너의 답은
+   [#584](https://github.com/115dkk/EqualizerAPO-XT/pull/584)에서 반영했습니다. ASIO 항목이 설정의 지연을 DAW에 알리고, data
+   크기를 모르는 WAV 임펄스 응답을 불러옵니다. 2026-10-15 감사
    ([#422](https://github.com/115dkk/EqualizerAPO-XT/issues/422))는 PR 하나
    ([#423](https://github.com/115dkk/EqualizerAPO-XT/pull/423))에서
    처리했습니다. 컴파일러 경고가 있으면 빌드가 실패하도록 바꿨고, 엔진, ASIO,

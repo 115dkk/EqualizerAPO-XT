@@ -48,6 +48,15 @@ namespace eapo::asio
 		}
 
 		const char* const driverSuffix = " (EQ APO XT)";
+
+		// A configuration's delay is the sum of what its filters report, a
+		// plug-in's own figure among them, so it is added without overflowing.
+		long plusFrames(long latency, uint32_t frames) noexcept
+		{
+			const long long sum = static_cast<long long>(latency) + static_cast<long long>(frames);
+			const long long most = (std::numeric_limits<long>::max)();
+			return static_cast<long>(sum > most ? most : sum);
+		}
 	}
 
 	AsioWrapper::AsioWrapper(IASIO* target, const GUID& wrapperClsid, const std::wstring& targetClsid,
@@ -157,15 +166,30 @@ namespace eapo::asio
 		return target_->getChannels(numInputChannels, numOutputChannels);
 	}
 
+	// audit #566 question 8: the application compensates recording by these
+	// numbers, so they include every fixed delay between its buffers and the
+	// device: the wrapper's buffer, the delay of the configuration the engine
+	// runs (engineLatencyFrames, device frames like the buffer, so both are
+	// added before the bridge scales them) and the rate bridge. The APO path
+	// does not report the configuration's delay to Windows
+	// (docs/LatencyPolicy.md, "Knowing the number"). The two differ because
+	// Windows schedules a stream by what it is told, while an ASIO application
+	// only compensates by it.
 	ASIOError AsioWrapper::getLatencies(long* inputLatency, long* outputLatency)
 	{
 		const ASIOError error = target_->getLatencies(inputLatency, outputLatency);
 		if (error != ASE_OK || state() < State::Prepared)
 			return error;
 		if (inputLatency != nullptr && processorEnabled(Direction::Input))
+		{
 			*inputLatency += static_cast<long>(extraLatencyFrames_);
+			*inputLatency = plusFrames(*inputLatency, processor_->engineLatencyFrames(Direction::Input));
+		}
 		if (outputLatency != nullptr && processorEnabled(Direction::Output))
+		{
 			*outputLatency += static_cast<long>(extraLatencyFrames_);
+			*outputLatency = plusFrames(*outputLatency, processor_->engineLatencyFrames(Direction::Output));
+		}
 		if (bridge_ != nullptr)
 		{
 			if (inputLatency != nullptr)
@@ -825,6 +849,13 @@ namespace eapo::asio
 		}
 
 		extraLatencyFrames_ = report.extraLatencyFrames;
+		// What getLatencies reports from now on; the buffer switch announces
+		// only a later change.
+		for (unsigned slot = 0; slot < directionCount; slot++)
+		{
+			const Direction direction = static_cast<Direction>(slot);
+			seenEngineLatency_[slot] = processorEnabled(direction) ? processor_->engineLatencyFrames(direction) : 0;
+		}
 		stats_ = StreamStats();
 		targetOutputReady_ = bridge_ != nullptr ? target_->outputReady() : ASE_NotPresent;
 		formatStale_.store(false, std::memory_order_release);
@@ -935,6 +966,7 @@ namespace eapo::asio
 		if (bridge_ != nullptr)
 		{
 			switchBridge(index, direct, time);
+			announceLatencyChange();
 			return;
 		}
 		runDirect(Direction::Input, index);
@@ -967,6 +999,30 @@ namespace eapo::asio
 			if (pending == index)
 				runDirect(Direction::Output, index);
 		}
+		// Here, not after the output's process(): a host that calls outputReady
+		// has its output processed inside its own bufferSwitch, and the message
+		// waits until that callback has returned.
+		announceLatencyChange();
+	}
+
+	void AsioWrapper::announceLatencyChange() noexcept
+	{
+		bool changed = false;
+		for (unsigned slot = 0; slot < directionCount; slot++)
+		{
+			const Direction direction = static_cast<Direction>(slot);
+			if (!processorEnabled(direction))
+				continue;
+			const uint32_t frames = processor_->engineLatencyFrames(direction);
+			if (frames != seenEngineLatency_[slot])
+			{
+				seenEngineLatency_[slot] = frames;
+				changed = true;
+			}
+		}
+		// A host without the message reads the new figure at its next getLatencies.
+		if (changed && host_.present && host_.supportsLatenciesChanged)
+			host_.calls.asioMessage(kAsioLatenciesChanged, 0, nullptr, nullptr);
 	}
 
 	void AsioWrapper::account(Direction direction, Outcome outcome, uint64_t startTick) noexcept

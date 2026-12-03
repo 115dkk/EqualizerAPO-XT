@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="processing_title">오디오 처리</string>
+    <string name="processing_on">켜짐</string>
+    <string name="processing_off">꺼짐</string>
+    <string name="processing_stop">중지</string>
+    <string name="processing_shizuku_not_running">Shizuku가 실행되고 있지 않습니다</string>
+    <string name="processing_shizuku_permission_needed">Shizuku 권한이 필요합니다</string>
+</resources>

@@ -9,7 +9,6 @@
 #include <cmath>
 #include <limits>
 #include <stdexcept>
-#include <string_view>
 #include <utility>
 
 #include "VSTChannelPlan.h"
@@ -19,6 +18,9 @@
 #include "text/WideString.h"
 #include "vst/isolated/IsolatedVstHost.h"
 #include "vst/isolated/QuantumAdapter.h"
+#include "vst/isolated/StateCodec.h"
+
+using eapo::vst::isolated::decodeState;
 
 using eapo::vst::isolated::Blocks;
 using eapo::vst::isolated::Host;
@@ -27,42 +29,6 @@ using eapo::vst::isolated::QuantumAdapter;
 
 namespace
 {
-std::vector<uint8_t> decodeState(const std::wstring& encoded)
-{
-	constexpr std::wstring_view alphabet = L"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-	if (encoded.size() % 4 != 0)
-		throw std::runtime_error("invalid base64 ChunkData");
-	std::vector<uint8_t> result;
-	result.reserve(encoded.size() / 4 * 3);
-	for (size_t offset = 0; offset < encoded.size(); offset += 4)
-	{
-		uint32_t value = 0;
-		unsigned padding = 0;
-		for (unsigned index = 0; index < 4; ++index)
-		{
-			const wchar_t ch = encoded[offset + index];
-			value <<= 6;
-			if (ch == L'=' && index >= 2 && offset + 4 == encoded.size())
-				++padding;
-			else
-			{
-				const size_t digit = alphabet.find(ch);
-				if (padding != 0 || digit == std::wstring_view::npos)
-					throw std::runtime_error("invalid base64 ChunkData");
-				value |= static_cast<uint32_t>(digit);
-			}
-		}
-		if ((padding == 1 && (value & 0xff) != 0) || (padding == 2 && (value & 0xffff) != 0))
-			throw std::runtime_error("invalid base64 ChunkData padding");
-		result.push_back(static_cast<uint8_t>(value >> 16));
-		if (padding < 2)
-			result.push_back(static_cast<uint8_t>(value >> 8));
-		if (padding == 0)
-			result.push_back(static_cast<uint8_t>(value));
-	}
-	return result;
-}
-
 std::wstring singleLine(std::wstring value)
 {
 	std::replace(value.begin(), value.end(), L'\n', L' ');
@@ -94,6 +60,17 @@ void logUnknown(const std::wstring& path, const std::wstring& name) noexcept
 	{
 	}
 }
+}
+
+namespace
+{
+std::atomic<uint64_t> deliveredTotal{0};
+std::atomic<uint64_t> missedTotal{0};
+}
+
+IsolatedVstFilter::BlockTotals IsolatedVstFilter::blockTotals() noexcept
+{
+	return {deliveredTotal.load(std::memory_order_relaxed), missedTotal.load(std::memory_order_relaxed)};
 }
 
 struct IsolatedVstFilter::State
@@ -264,9 +241,13 @@ void IsolatedVstFilter::processQuantum(void* context, const double* const* input
 		{
 			for (unsigned channel = 0; channel < geometry.output_channels && offset + channel < filter.channelCount; ++channel)
 				std::copy_n(current.output64.data() + static_cast<size_t>(channel) * quantum, quantum, output[offset + channel]);
+			deliveredTotal.fetch_add(1, std::memory_order_relaxed);
 		}
 		else
+		{
 			filter.misses.fetch_add(1, std::memory_order_relaxed);
+			missedTotal.fetch_add(1, std::memory_order_relaxed);
+		}
 	}
 }
 

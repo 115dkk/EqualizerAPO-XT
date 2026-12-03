@@ -25,7 +25,10 @@ Current work areas:
    endpoint's ASIO entry, a configuration that fails to load no longer
    half-applies or goes empty, one module owns the order a VST panel is opened
    in, and the Editor's offscreen checks share one harness that includes a
-   check that must fail. The 2026-10-15
+   check that must fail. The maintainer's answers to the questions it left
+   open went in through [#584](https://github.com/115dkk/EqualizerAPO-XT/pull/584): an ASIO entry reports the
+   configuration's delay to the DAW, and a WAV impulse response with an
+   unknown data size loads. The 2026-10-15
    audit ([#422](https://github.com/115dkk/EqualizerAPO-XT/issues/422)) was
    handled in one pull request
    ([#423](https://github.com/115dkk/EqualizerAPO-XT/pull/423)): compiler

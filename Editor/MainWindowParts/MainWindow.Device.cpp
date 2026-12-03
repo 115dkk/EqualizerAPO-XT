@@ -159,6 +159,12 @@ FilterTable* MainWindow::addTab(QString title, QString tooltip, QString configPa
 	connect(&document->saveTimer, &QTimer::timeout, this, [this, document]() {
 		// Re-resolve the document path on fire: Save As can run while the
 		// debounce is pending.
+		// A value still being typed into a field is not committed here, on
+		// purpose: committing it would put a half-typed number on the audio
+		// ("-1" on the way to "-12"). The field commits on Enter or when the
+		// focus leaves it, and that commit starts its own debounce; closing a
+		// tab or the window commits first (askForClose). The maintainer chose
+		// this behaviour (audit #566, question 10).
 		if (!document->state.path().isEmpty())
 			saveDocument(*document, DocumentSaveReason::InstantModeFlush);
 	});
