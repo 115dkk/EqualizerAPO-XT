@@ -556,6 +556,20 @@ QLabel* BottomSheet::addText(const QString& text)
 	return label;
 }
 
+QLabel* BottomSheet::addNote(const QString& text)
+{
+	// In a row's place: as tall as a row at least, the text on the row's
+	// line. Directly under the title's rule it would otherwise hang from the
+	// rule with all its room below it.
+	QLabel* label = addText(text);
+	label->setContentsMargins(20, 8, 20, 8);
+	label->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+	label->setMinimumHeight(PhoneLayout::SheetRowHeight);
+	if (isVisible())
+		layoutPanel();
+	return label;
+}
+
 void BottomSheet::addWidget(QWidget* widget)
 {
 	auto* holder = new QWidget(list);

@@ -72,6 +72,9 @@ public:
 	SheetRow* addCheckedAction(const QString& text, std::function<bool()> chosen);
 	// A paragraph of wrapped text (a message's sentence).
 	QLabel* addText(const QString& text);
+	// A note that stands where a row would (nothing to list yet, an import
+	// that failed): a row's height, its text on the row's line.
+	QLabel* addNote(const QString& text);
 	// Removes every row, heading and text (a list that rebuilds itself).
 	void clearRows();
 	// Fits the panel to rows added while the sheet is open.

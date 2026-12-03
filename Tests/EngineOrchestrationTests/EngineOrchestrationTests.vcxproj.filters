@@ -14,6 +14,9 @@
     <ClCompile Include="..\..\EqualizerAPO\ChildApo.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\services\windows\EngineOptionChange.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="ChildApoTests.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -69,6 +72,9 @@
     <ClCompile Include="EngineBeaconTests.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="EngineOptionTests.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="EngineLifecycleTests.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -111,6 +117,9 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="..\..\services\registry\RegistryTransaction.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\services\windows\EngineOptionChange.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="..\FakeRegistry.h">

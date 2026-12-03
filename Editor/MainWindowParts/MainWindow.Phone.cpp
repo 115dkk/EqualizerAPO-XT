@@ -468,7 +468,7 @@ void MainWindow::openPhoneFileSheet()
 	sheet->setTitle(tr("Open file"));
 	const QFileInfoList files = phoneConfigFiles();
 	if (files.isEmpty())
-		sheet->addText(tr("There are no configuration files yet."));
+		sheet->addNote(tr("There are no configuration files yet."));
 	for (const QFileInfo& file : files)
 	{
 		const QString path = file.absoluteFilePath();

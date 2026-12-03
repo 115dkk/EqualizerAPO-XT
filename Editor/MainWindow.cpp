@@ -78,6 +78,7 @@
 #include "services/windows/WindowsService.h"
 #include "services/windows/AudioServiceNames.h"
 #include "services/security/AudioEngineAccess.h"
+#include "services/windows/EngineOptionChange.h"
 #endif
 #include "services/registry/RegistryPaths.h"
 #include "SkinManager.h"
@@ -314,6 +315,11 @@ MainWindow::MainWindow(QDir configDir, UpdateSession* updateSession, QWidget* pa
 	loadPreferences();
 #ifdef Q_OS_WIN
 	watchForPendingUpdate();
+	// The menu shows the registry as it is each time it opens: the Device
+	// Selector of an older version, or another Editor, may have changed it.
+	ui->menuSettings->setToolTipsVisible(true);
+	connect(ui->menuSettings, &QMenu::aboutToShow, this, &MainWindow::refreshEngineOptions);
+	refreshEngineOptions();
 #endif
 }
 
@@ -386,6 +392,56 @@ void MainWindow::restartWindowsAudio()
 		case TroubleshootingNotices::RestartNotice::None:
 			break;
 		}
+	});
+}
+
+// The two convolution engine options live in HKLM\SOFTWARE\EqualizerAPO, which
+// only administrators can write and which the engine watches: it reloads its
+// configuration when a value changes, so no audio restart follows. They used
+// to sit in the Device Selector, but they have nothing to do with installing
+// the APO on a device, and that dialog had grown too tall (maintainer,
+// 2026-12-03). The Editor runs as the user, so each change is one elevated
+// run of this exe and one UAC prompt (the maintainer's choice over loosening
+// the key's permissions).
+void MainWindow::refreshEngineOptions()
+{
+	const IRegistry& registry = systemRegistry();
+	const std::pair<QAction*, engineoptions::Option> options[] = {
+		{ui->actionIgnoreConvolutionSilence, engineoptions::Option::IgnoreConvolutionSilence},
+		{ui->actionParallelConvolution, engineoptions::Option::ParallelConvolution}};
+	for (const auto& [action, option] : options)
+	{
+		const QSignalBlocker blocker(action);
+		action->setChecked(engineoptions::read(registry, option));
+	}
+}
+
+void MainWindow::on_actionIgnoreConvolutionSilence_triggered(bool checked)
+{
+	changeEngineOption(ui->actionIgnoreConvolutionSilence, engineoptions::Option::IgnoreConvolutionSilence, checked);
+}
+
+void MainWindow::on_actionParallelConvolution_triggered(bool checked)
+{
+	changeEngineOption(ui->actionParallelConvolution, engineoptions::Option::ParallelConvolution, checked);
+}
+
+void MainWindow::changeEngineOption(QAction* action, engineoptions::Option option, bool enabled)
+{
+	// The check mark keeps showing the stored value until the elevated run has
+	// written the new one; a declined prompt therefore changes nothing on screen.
+	refreshEngineOptions();
+	action->setEnabled(false);
+	BackgroundProbe::runFor(this, [option, enabled] {
+		return engineoptions::requestSet(pathutil::exePath(), option, enabled,
+			[](const std::wstring& exe, const std::wstring& args) {
+				return winutil::launchElevated(exe, args, true);
+			});
+	}, [this, action](engineoptions::SetRequest request) {
+		action->setEnabled(true);
+		refreshEngineOptions();
+		if (request == engineoptions::SetRequest::Failed)
+			QMessageBox::warning(this, action->text(), tr("The setting could not be changed."));
 	});
 }
 

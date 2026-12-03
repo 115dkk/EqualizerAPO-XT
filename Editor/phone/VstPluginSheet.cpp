@@ -49,7 +49,7 @@ void rebuild(const std::shared_ptr<PluginSheetState>& state)
 	// A failed import says why inside the sheet, until the next action.
 	if (!state->error.isEmpty())
 	{
-		QLabel* error = sheet->addText(state->error);
+		QLabel* error = sheet->addNote(state->error);
 		error->setObjectName(QStringLiteral("VstPluginError"));
 		QPalette palette = error->palette();
 		palette.setColor(QPalette::WindowText, QColor(tokens.danger));
@@ -58,7 +58,7 @@ void rebuild(const std::shared_ptr<PluginSheetState>& state)
 	}
 	const QList<VstPluginLibrary::Entry> entries = library->entries();
 	if (entries.isEmpty())
-		sheet->addText(text("There are no plug-ins yet. A VST plug-in can be imported from the phone's storage."));
+		sheet->addNote(text("There are no plug-ins yet. A VST plug-in can be imported from the phone's storage."));
 	const QColor ink(tokens.text);
 	for (const VstPluginLibrary::Entry& entry : entries)
 	{
