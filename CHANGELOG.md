@@ -14,6 +14,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.91.2 — 2026-12-03
+
 - **Editor: a Send card's channel board scrolls sideways when it is wider
   than the card.** On a device with many channels, or with a line whose
   sources carry gains, the board was cut off at the card's right edge and its
