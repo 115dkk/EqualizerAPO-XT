@@ -4,21 +4,19 @@
 <context>
     <name>DeviceSelector</name>
     <message>
-        <location filename="../DeviceSelector.cpp" line="+196"/>
         <source>Multi-core convolution processing</source>
-        <translation>多核卷积处理</translation>
+        <translation type="vanished">多核卷积处理</translation>
     </message>
     <message>
-        <location line="+2"/>
         <source>Spreads the work of Convolution and MultiConvolution over several CPU cores, so long impulse responses on many channels no longer load a single core. The sound and the latency stay the same.
 
 It is optional because it starts extra audio threads. Turn it off if it causes dropouts on your system. Applies to every device.</source>
-        <translation>将 Convolution 和 MultiConvolution 的计算分配到多个 CPU 核心，使多个通道的长脉冲响应不再由单个核心处理。声音和延迟保持不变。
+        <translation type="vanished">将 Convolution 和 MultiConvolution 的计算分配到多个 CPU 核心，使多个通道的长脉冲响应不再由单个核心处理。声音和延迟保持不变。
 
 此功能可选择是否启用，因为它会启动额外的音频线程。如果启用后在您的电脑上导致声音断续，请关闭此选项。此设置适用于所有设备。</translation>
     </message>
     <message>
-        <location line="+13"/>
+        <location filename="../DeviceSelector.cpp" line="+184"/>
         <source>Resample received audio</source>
         <translation>对接收的音频重采样</translation>
     </message>
@@ -32,17 +30,15 @@ It is optional because while it converts it uses CPU and a little latency, and t
 此功能可选择是否启用，因为转换时会占用 CPU，增加少量延迟，且转换结果不再与发送的原始音频逐位一致。</translation>
     </message>
     <message>
-        <location line="-24"/>
         <source>Ignore silence in convolution</source>
-        <translation>忽略卷积中的静音</translation>
+        <translation type="vanished">忽略卷积中的静音</translation>
     </message>
     <message>
-        <location line="+2"/>
         <source>Cuts the silent end off impulse responses that Convolution and MultiConvolution load. A long silent tail costs as much processing as sound does and can cause dropouts. Applies to every device.</source>
-        <translation>去除 Convolution 和 MultiConvolution 加载的脉冲响应末尾的静音部分。处理静音与处理有声部分所需的计算量相同，因此末尾的静音过长可能导致声音断续。此设置适用于所有设备。</translation>
+        <translation type="vanished">去除 Convolution 和 MultiConvolution 加载的脉冲响应末尾的静音部分。处理静音与处理有声部分所需的计算量相同，因此末尾的静音过长可能导致声音断续。此设置适用于所有设备。</translation>
     </message>
     <message>
-        <location line="-119"/>
+        <location line="-117"/>
         <location line="+44"/>
         <source>Playback devices</source>
         <translation>播放设备</translation>
@@ -56,19 +52,17 @@ It is optional because while it converts it uses CPU and a little latency, and t
     <message>
         <location line="-35"/>
         <location line="+17"/>
-        <location line="+400"/>
-        <location line="+13"/>
         <source>Error while accessing the registry</source>
         <translation>访问注册表时出错</translation>
     </message>
     <message>
-        <location line="-418"/>
-        <location line="+538"/>
+        <location line="-5"/>
+        <location line="+489"/>
         <source>Info</source>
         <translation>信息</translation>
     </message>
     <message>
-        <location line="-538"/>
+        <location line="-489"/>
         <source>A registry value that is required for the operation of Equalizer APO was not set correctly. This might have been caused by a driver installation or uninstallation. The value has been corrected. A reboot may be required so that the changes can take effect.</source>
         <translation>未正确设置 Equalizer APO 操作所需的注册表值。这可能是由驱动程序安装或卸载引起的。该值已更正。可能需要重新启动才能使更改生效。</translation>
     </message>
@@ -95,7 +89,7 @@ It is optional because while it converts it uses CPU and a little latency, and t
         <translation type="vanished">详情请查看 %1。</translation>
     </message>
     <message>
-        <location line="+858"/>
+        <location line="+807"/>
         <source>APO will be uninstalled</source>
         <translation>APO 将被卸载</translation>
     </message>
@@ -145,22 +139,22 @@ It is optional because while it converts it uses CPU and a little latency, and t
         <translation>未连接</translation>
     </message>
     <message>
-        <location line="-438"/>
+        <location line="-436"/>
         <source>Upgrades available</source>
         <translation>更新可用</translation>
     </message>
     <message>
-        <location line="-232"/>
+        <location line="-208"/>
         <source>None (playback only)</source>
         <translation>无（仅播放）</translation>
     </message>
     <message>
-        <location line="+17"/>
+        <location line="+21"/>
         <source>A recording device that is not connected</source>
         <translation>未连接的录音设备</translation>
     </message>
     <message>
-        <location line="+215"/>
+        <location line="+187"/>
         <source>The APO installation of some devices should be upgraded. Do you really want to cancel?</source>
         <translation>部分设备的 APO 安装需要升级。确实要取消吗？</translation>
     </message>
@@ -175,13 +169,13 @@ It is optional because while it converts it uses CPU and a little latency, and t
         <translation>要应用更改，应重新启动 Windows。立即重新启动？</translation>
     </message>
     <message>
-        <location line="+379"/>
+        <location line="+377"/>
         <source>APO will be installed</source>
         <translation>将安装 APO</translation>
     </message>
     <message>
-        <location line="-854"/>
-        <location line="+660"/>
+        <location line="-803"/>
+        <location line="+611"/>
         <source>Cancel</source>
         <translation>取消</translation>
     </message>
@@ -221,7 +215,7 @@ It is optional because while it converts it uses CPU and a little latency, and t
         <translation type="vanished">状态</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="-466"/>
+        <location filename="../DeviceSelector.cpp" line="-417"/>
         <source>Troubleshooting options (only use in case of problems)</source>
         <translation>故障排除选项（仅在出现问题时使用）</translation>
     </message>
@@ -373,7 +367,7 @@ CAUTION: Some sound card drivers can produce unwanted sounds when this is enable
         <translation>允许重采样</translation>
     </message>
     <message>
-        <location line="+27"/>
+        <location line="+40"/>
         <location line="+13"/>
         <source>Offers a recording device&apos;s channels as this entry&apos;s inputs, so a measurement program such as REW plays through the EQ and records a microphone through one ASIO driver. The recording device may be another device: when its clock runs slightly fast or slow, a single sample is dropped or repeated now and then. Its audio reaches the application without the EQ.</source>
         <translation>将录音设备的通道作为此条目的输入，让 REW 等测量程序通过同一个 ASIO 驱动程序播放经 EQ 处理的声音并录制麦克风。录音设备可以是另一台设备：如果其时钟稍快或稍慢，会不时丢弃或重复一个采样。录制的音频不经 EQ 处理，直接传给应用程序。</translation>
@@ -384,7 +378,7 @@ CAUTION: Some sound card drivers can produce unwanted sounds when this is enable
         <translation>输入：</translation>
     </message>
     <message>
-        <location line="+81"/>
+        <location line="+82"/>
         <source>Copy Device command to clipboard</source>
         <translation>复制设备命令到剪贴板</translation>
     </message>
@@ -394,7 +388,7 @@ CAUTION: Some sound card drivers can produce unwanted sounds when this is enable
         <translation>请选择要安装 Equalizer APO 的设备：</translation>
     </message>
     <message>
-        <location line="-439"/>
+        <location line="-453"/>
         <source>Please select exactly one activated device by clicking on its name</source>
         <translation>请点击名称选择一个已激活的设备</translation>
     </message>

@@ -4,21 +4,19 @@
 <context>
     <name>DeviceSelector</name>
     <message>
-        <location filename="../DeviceSelector.cpp" line="+196"/>
         <source>Multi-core convolution processing</source>
-        <translation>Multi-core convolution processing</translation>
+        <translation type="vanished">Multi-core convolution processing</translation>
     </message>
     <message>
-        <location line="+2"/>
         <source>Spreads the work of Convolution and MultiConvolution over several CPU cores, so long impulse responses on many channels no longer load a single core. The sound and the latency stay the same.
 
 It is optional because it starts extra audio threads. Turn it off if it causes dropouts on your system. Applies to every device.</source>
-        <translation>Spreads the work of Convolution and MultiConvolution over several CPU cores, so long impulse responses on many channels no longer load a single core. The sound and the latency stay the same.
+        <translation type="vanished">Spreads the work of Convolution and MultiConvolution over several CPU cores, so long impulse responses on many channels no longer load a single core. The sound and the latency stay the same.
 
 It is optional because it starts extra audio threads. Turn it off if it causes dropouts on your system. Applies to every device.</translation>
     </message>
     <message>
-        <location line="+13"/>
+        <location filename="../DeviceSelector.cpp" line="+184"/>
         <source>Resample received audio</source>
         <translation>Resample received audio</translation>
     </message>
@@ -32,17 +30,15 @@ It is optional because while it converts it uses CPU and a little latency, and t
 It is optional because while it converts it uses CPU and a little latency, and the result is no longer bit-identical to what was sent.</translation>
     </message>
     <message>
-        <location line="-24"/>
         <source>Ignore silence in convolution</source>
-        <translation>Ignore silence in convolution</translation>
+        <translation type="vanished">Ignore silence in convolution</translation>
     </message>
     <message>
-        <location line="+2"/>
         <source>Cuts the silent end off impulse responses that Convolution and MultiConvolution load. A long silent tail costs as much processing as sound does and can cause dropouts. Applies to every device.</source>
-        <translation>Cuts the silent end off impulse responses that Convolution and MultiConvolution load. A long silent tail costs as much processing as sound does and can cause dropouts. Applies to every device.</translation>
+        <translation type="vanished">Cuts the silent end off impulse responses that Convolution and MultiConvolution load. A long silent tail costs as much processing as sound does and can cause dropouts. Applies to every device.</translation>
     </message>
     <message>
-        <location line="-119"/>
+        <location line="-117"/>
         <location line="+44"/>
         <source>Playback devices</source>
         <translation type="unfinished"></translation>
@@ -56,19 +52,17 @@ It is optional because while it converts it uses CPU and a little latency, and t
     <message>
         <location line="-35"/>
         <location line="+17"/>
-        <location line="+400"/>
-        <location line="+13"/>
         <source>Error while accessing the registry</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="-418"/>
-        <location line="+538"/>
+        <location line="-5"/>
+        <location line="+489"/>
         <source>Info</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="-538"/>
+        <location line="-489"/>
         <source>A registry value that is required for the operation of Equalizer APO was not set correctly. This might have been caused by a driver installation or uninstallation. The value has been corrected. A reboot may be required so that the changes can take effect.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -84,7 +78,7 @@ It is optional because while it converts it uses CPU and a little latency, and t
     </message>
     <message>
         <location line="+1"/>
-        <location line="+660"/>
+        <location line="+611"/>
         <source>Cancel</source>
         <translation type="unfinished"></translation>
     </message>
@@ -101,17 +95,17 @@ It is optional because while it converts it uses CPU and a little latency, and t
         <translation type="vanished">Details are in %1.</translation>
     </message>
     <message>
-        <location line="-447"/>
+        <location line="-423"/>
         <source>None (playback only)</source>
         <translation>None (playback only)</translation>
     </message>
     <message>
-        <location line="+17"/>
+        <location line="+21"/>
         <source>A recording device that is not connected</source>
         <translation>A recording device that is not connected</translation>
     </message>
     <message>
-        <location line="+215"/>
+        <location line="+187"/>
         <source>Upgrades available</source>
         <translation type="unfinished"></translation>
     </message>
@@ -141,7 +135,7 @@ It is optional because while it converts it uses CPU and a little latency, and t
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+189"/>
+        <location line="+187"/>
         <source>APO will be installed</source>
         <translation type="unfinished"></translation>
     </message>
@@ -359,7 +353,7 @@ CAUTION: Some sound card drivers can produce unwanted sounds when this is enable
         <translation>Allow resampling</translation>
     </message>
     <message>
-        <location line="+27"/>
+        <location line="+40"/>
         <location line="+13"/>
         <source>Offers a recording device&apos;s channels as this entry&apos;s inputs, so a measurement program such as REW plays through the EQ and records a microphone through one ASIO driver. The recording device may be another device: when its clock runs slightly fast or slow, a single sample is dropped or repeated now and then. Its audio reaches the application without the EQ.</source>
         <translation>Offers a recording device&apos;s channels as this entry&apos;s inputs, so a measurement program such as REW plays through the EQ and records a microphone through one ASIO driver. The recording device may be another device: when its clock runs slightly fast or slow, a single sample is dropped or repeated now and then. Its audio reaches the application without the EQ.</translation>
@@ -370,7 +364,7 @@ CAUTION: Some sound card drivers can produce unwanted sounds when this is enable
         <translation>Inputs:</translation>
     </message>
     <message>
-        <location line="+74"/>
+        <location line="+75"/>
         <source>Please select the devices for which Equalizer APO is to be installed:</source>
         <translation type="unfinished"></translation>
     </message>
@@ -380,7 +374,7 @@ CAUTION: Some sound card drivers can produce unwanted sounds when this is enable
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="-880"/>
+        <location filename="../DeviceSelector.cpp" line="-829"/>
         <source>Troubleshooting options (only use in case of problems)</source>
         <translation type="unfinished"></translation>
     </message>

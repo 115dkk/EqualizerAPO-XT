@@ -4,21 +4,19 @@
 <context>
     <name>DeviceSelector</name>
     <message>
-        <location filename="../DeviceSelector.cpp" line="+196"/>
         <source>Multi-core convolution processing</source>
-        <translation>Faltung auf mehreren CPU-Kernen</translation>
+        <translation type="vanished">Faltung auf mehreren CPU-Kernen</translation>
     </message>
     <message>
-        <location line="+2"/>
         <source>Spreads the work of Convolution and MultiConvolution over several CPU cores, so long impulse responses on many channels no longer load a single core. The sound and the latency stay the same.
 
 It is optional because it starts extra audio threads. Turn it off if it causes dropouts on your system. Applies to every device.</source>
-        <translation>Verteilt die Berechnungen von Convolution und MultiConvolution auf mehrere CPU-Kerne, damit lange Impulsantworten auf vielen Kanälen nicht mehr einen einzelnen Kern belasten. Klang und Latenz bleiben unverändert.
+        <translation type="vanished">Verteilt die Berechnungen von Convolution und MultiConvolution auf mehrere CPU-Kerne, damit lange Impulsantworten auf vielen Kanälen nicht mehr einen einzelnen Kern belasten. Klang und Latenz bleiben unverändert.
 
 Die Funktion ist optional, da sie zusätzliche Audio-Threads startet. Deaktivieren Sie sie, wenn sie auf Ihrem System Tonaussetzer verursacht. Gilt für alle Geräte.</translation>
     </message>
     <message>
-        <location line="+13"/>
+        <location filename="../DeviceSelector.cpp" line="+184"/>
         <source>Resample received audio</source>
         <translation>Empfangene Audiosignale neu abtasten</translation>
     </message>
@@ -32,17 +30,15 @@ It is optional because while it converts it uses CPU and a little latency, and t
 Die Funktion ist optional, weil die Umwandlung Rechenleistung benötigt und etwas Latenz hinzufügt. Das Ergebnis stimmt zudem nicht mehr Bit für Bit mit dem gesendeten Signal überein.</translation>
     </message>
     <message>
-        <location line="-24"/>
         <source>Ignore silence in convolution</source>
-        <translation>Stille bei der Faltung ignorieren</translation>
+        <translation type="vanished">Stille bei der Faltung ignorieren</translation>
     </message>
     <message>
-        <location line="+2"/>
         <source>Cuts the silent end off impulse responses that Convolution and MultiConvolution load. A long silent tail costs as much processing as sound does and can cause dropouts. Applies to every device.</source>
-        <translation>Entfernt die Stille am Ende der Impulsantworten, die Convolution und MultiConvolution laden. Stille benötigt genauso viel Rechenleistung wie hörbares Audio. Ein langer stiller Abschnitt am Ende kann daher zu Tonaussetzern führen. Gilt für alle Geräte.</translation>
+        <translation type="vanished">Entfernt die Stille am Ende der Impulsantworten, die Convolution und MultiConvolution laden. Stille benötigt genauso viel Rechenleistung wie hörbares Audio. Ein langer stiller Abschnitt am Ende kann daher zu Tonaussetzern führen. Gilt für alle Geräte.</translation>
     </message>
     <message>
-        <location line="-119"/>
+        <location line="-117"/>
         <location line="+44"/>
         <source>Playback devices</source>
         <translation>Wiedergabegeräte</translation>
@@ -56,19 +52,17 @@ Die Funktion ist optional, weil die Umwandlung Rechenleistung benötigt und etwa
     <message>
         <location line="-35"/>
         <location line="+17"/>
-        <location line="+400"/>
-        <location line="+13"/>
         <source>Error while accessing the registry</source>
         <translation>Fehler beim Zugriff auf die Registry</translation>
     </message>
     <message>
-        <location line="-418"/>
-        <location line="+538"/>
+        <location line="-5"/>
+        <location line="+489"/>
         <source>Info</source>
         <translation>Info</translation>
     </message>
     <message>
-        <location line="-538"/>
+        <location line="-489"/>
         <source>A registry value that is required for the operation of Equalizer APO was not set correctly. This might have been caused by a driver installation or uninstallation. The value has been corrected. A reboot may be required so that the changes can take effect.</source>
         <translation>Ein Registrywert, der für den Betrieb von Equalizer APO erforderlich ist, war nicht korrekt gesetzt. Dies könnte durch eine Treiberinstallation oder -deinstallation ausgelöst worden sein. Der Wert ist nun korrigiert. Ein Neustart kann erforderlich sein, damit die Änderungen wirksam werden.</translation>
     </message>
@@ -95,7 +89,7 @@ Die Funktion ist optional, weil die Umwandlung Rechenleistung benötigt und etwa
         <translation type="vanished">Einzelheiten finden Sie in %1.</translation>
     </message>
     <message>
-        <location line="+858"/>
+        <location line="+807"/>
         <source>APO will be uninstalled</source>
         <translation>APO wird deinstalliert</translation>
     </message>
@@ -145,22 +139,22 @@ Die Funktion ist optional, weil die Umwandlung Rechenleistung benötigt und etwa
         <translation>Nicht angeschlossen</translation>
     </message>
     <message>
-        <location line="-438"/>
+        <location line="-436"/>
         <source>Upgrades available</source>
         <translation>Aktualisierungen verfügbar</translation>
     </message>
     <message>
-        <location line="-232"/>
+        <location line="-208"/>
         <source>None (playback only)</source>
         <translation>Keine (nur Wiedergabe)</translation>
     </message>
     <message>
-        <location line="+17"/>
+        <location line="+21"/>
         <source>A recording device that is not connected</source>
         <translation>Ein nicht angeschlossenes Aufnahmegerät</translation>
     </message>
     <message>
-        <location line="+215"/>
+        <location line="+187"/>
         <source>The APO installation of some devices should be upgraded. Do you really want to cancel?</source>
         <translation>Die APO-Installation einiger Geräte sollte aktualisiert werden. Möchten Sie wirklich abbrechen?</translation>
     </message>
@@ -175,13 +169,13 @@ Die Funktion ist optional, weil die Umwandlung Rechenleistung benötigt und etwa
         <translation>Um die Änderungen anzuwenden, sollte Windows neugestartet werden. Jetzt neustarten?</translation>
     </message>
     <message>
-        <location line="+379"/>
+        <location line="+377"/>
         <source>APO will be installed</source>
         <translation>APO wird installiert</translation>
     </message>
     <message>
-        <location line="-854"/>
-        <location line="+660"/>
+        <location line="-803"/>
+        <location line="+611"/>
         <source>Cancel</source>
         <translation>Abbrechen</translation>
     </message>
@@ -221,7 +215,7 @@ Die Funktion ist optional, weil die Umwandlung Rechenleistung benötigt und etwa
         <translation type="vanished">Status</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="-466"/>
+        <location filename="../DeviceSelector.cpp" line="-417"/>
         <source>Troubleshooting options (only use in case of problems)</source>
         <translation>Problemlösungsoptionen (nur im Fall von Problemen verwenden)</translation>
     </message>
@@ -373,7 +367,7 @@ ACHTUNG: Einige Soundkartentreiber erzeugen unerwünschte Geräusche, wenn diese
         <translation>Neuabtastung zulassen</translation>
     </message>
     <message>
-        <location line="+27"/>
+        <location line="+40"/>
         <location line="+13"/>
         <source>Offers a recording device&apos;s channels as this entry&apos;s inputs, so a measurement program such as REW plays through the EQ and records a microphone through one ASIO driver. The recording device may be another device: when its clock runs slightly fast or slow, a single sample is dropped or repeated now and then. Its audio reaches the application without the EQ.</source>
         <translation>Stellt die Kanäle eines Aufnahmegeräts als Eingänge dieses Eintrags bereit, damit ein Messprogramm wie REW über einen einzigen ASIO-Treiber Ton durch den EQ wiedergeben und ein Mikrofon aufnehmen kann. Das Aufnahmegerät darf ein anderes Gerät sein: Läuft sein Takt etwas schneller oder langsamer, wird gelegentlich ein einzelnes Sample verworfen oder wiederholt. Sein Audiosignal erreicht die Anwendung ohne EQ.</translation>
@@ -384,7 +378,7 @@ ACHTUNG: Einige Soundkartentreiber erzeugen unerwünschte Geräusche, wenn diese
         <translation>Eingänge:</translation>
     </message>
     <message>
-        <location line="+81"/>
+        <location line="+82"/>
         <source>Copy Device command to clipboard</source>
         <translation>Kopiere Device-Befehl in die Zwischenablage</translation>
     </message>
@@ -394,7 +388,7 @@ ACHTUNG: Einige Soundkartentreiber erzeugen unerwünschte Geräusche, wenn diese
         <translation>Bitte die Geräte auswählen, für die Equalizer APO installiert werden soll:</translation>
     </message>
     <message>
-        <location line="-439"/>
+        <location line="-453"/>
         <source>Please select exactly one activated device by clicking on its name</source>
         <translation>Bitte genau ein aktiviertes Gerät durch Klick auf den Namen wählen</translation>
     </message>

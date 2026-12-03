@@ -4,26 +4,24 @@
 <context>
     <name>DeviceSelector</name>
     <message>
-        <location filename="../DeviceSelector.cpp" line="196"/>
         <source>Multi-core convolution processing</source>
-        <translation>멀티코어 컨볼루션 처리</translation>
+        <translation type="vanished">멀티코어 컨볼루션 처리</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="198"/>
         <source>Spreads the work of Convolution and MultiConvolution over several CPU cores, so long impulse responses on many channels no longer load a single core. The sound and the latency stay the same.
 
 It is optional because it starts extra audio threads. Turn it off if it causes dropouts on your system. Applies to every device.</source>
-        <translation>Convolution과 MultiConvolution의 연산을 여러 CPU 코어에 나누어 처리하므로, 많은 채널에서 긴 임펄스 응답을 처리할 때 한 코어에 부하가 몰리지 않습니다. 소리와 지연은 그대로 유지합니다.
+        <translation type="vanished">Convolution과 MultiConvolution의 연산을 여러 CPU 코어에 나누어 처리하므로, 많은 채널에서 긴 임펄스 응답을 처리할 때 한 코어에 부하가 몰리지 않습니다. 소리와 지연은 그대로 유지합니다.
 
 이 옵션을 켜면 오디오 스레드를 추가로 시작합니다. 사용 중인 PC에서 이 옵션 때문에 소리가 끊기면 끄십시오. 모든 장치에 적용됩니다.</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="211"/>
+        <location filename="../DeviceSelector.cpp" line="184"/>
         <source>Resample received audio</source>
         <translation>전송된 오디오 리샘플링</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="213"/>
+        <location filename="../DeviceSelector.cpp" line="186"/>
         <source>Converts audio that Send: lines in other endpoints&apos; configurations hand to this endpoint when their sample rate differs from this endpoint&apos;s, and keeps the two clocks aligned. Without it, a sender at another sample rate is refused. At equal sample rates nothing changes.
 
 It is optional because while it converts it uses CPU and a little latency, and the result is no longer bit-identical to what was sent.</source>
@@ -32,94 +30,90 @@ It is optional because while it converts it uses CPU and a little latency, and t
 이 옵션을 켜면 변환하는 동안 CPU를 사용하고 지연이 조금 늘어납니다. 변환한 오디오는 전송된 원본과 비트 단위로 같지 않습니다.</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="189"/>
         <source>Ignore silence in convolution</source>
-        <translation>컨볼루션 무음 부분 무시</translation>
+        <translation type="vanished">컨볼루션 무음 부분 무시</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="191"/>
         <source>Cuts the silent end off impulse responses that Convolution and MultiConvolution load. A long silent tail costs as much processing as sound does and can cause dropouts. Applies to every device.</source>
-        <translation>Convolution과 MultiConvolution이 불러오는 임펄스 응답의 끝부분에서 무음을 잘라냅니다. 무음 부분도 소리가 있는 부분만큼 연산이 필요하므로 끝부분의 무음이 길면 소리가 끊길 수 있습니다. 모든 장치에 적용됩니다.</translation>
+        <translation type="vanished">Convolution과 MultiConvolution이 불러오는 임펄스 응답의 끝부분에서 무음을 잘라냅니다. 무음 부분도 소리가 있는 부분만큼 연산이 필요하므로 끝부분의 무음이 길면 소리가 끊길 수 있습니다. 모든 장치에 적용됩니다.</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="72"/>
-        <location filename="../DeviceSelector.cpp" line="116"/>
+        <location filename="../DeviceSelector.cpp" line="69"/>
+        <location filename="../DeviceSelector.cpp" line="113"/>
         <source>Playback devices</source>
         <translation>재생 장치</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="77"/>
-        <location filename="../DeviceSelector.cpp" line="120"/>
+        <location filename="../DeviceSelector.cpp" line="74"/>
+        <location filename="../DeviceSelector.cpp" line="117"/>
         <source>Capture devices</source>
         <translation>녹음 장치</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="85"/>
-        <location filename="../DeviceSelector.cpp" line="102"/>
-        <location filename="../DeviceSelector.cpp" line="502"/>
-        <location filename="../DeviceSelector.cpp" line="515"/>
+        <location filename="../DeviceSelector.cpp" line="82"/>
+        <location filename="../DeviceSelector.cpp" line="99"/>
         <source>Error while accessing the registry</source>
         <translation>레지스트리에 접근하는 중 오류가 발생했습니다</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="97"/>
-        <location filename="../DeviceSelector.cpp" line="635"/>
+        <location filename="../DeviceSelector.cpp" line="94"/>
+        <location filename="../DeviceSelector.cpp" line="583"/>
         <source>Info</source>
         <translation>알림</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="97"/>
+        <location filename="../DeviceSelector.cpp" line="94"/>
         <source>A registry value that is required for the operation of Equalizer APO was not set correctly. This might have been caused by a driver installation or uninstallation. The value has been corrected. A reboot may be required so that the changes can take effect.</source>
         <translation>Equalizer APO 동작에 필요한 레지스트리 값이 올바르게 설정되어 있지 않았습니다. 드라이버 설치나 제거 때문일 수 있습니다. 값을 바로잡았으며, 변경 사항을 적용하려면 재부팅이 필요할 수 있습니다.</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="379"/>
+        <location filename="../DeviceSelector.cpp" line="351"/>
         <source>None (playback only)</source>
         <translation>없음(재생만)</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="396"/>
+        <location filename="../DeviceSelector.cpp" line="372"/>
         <source>A recording device that is not connected</source>
         <translation>연결되지 않은 녹음 장치</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="611"/>
+        <location filename="../DeviceSelector.cpp" line="559"/>
         <source>Upgrades available</source>
         <translation>업그레이드 가능</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="611"/>
+        <location filename="../DeviceSelector.cpp" line="559"/>
         <source>The APO installation of some devices should be upgraded. Do you really want to cancel?</source>
         <translation>일부 장치의 APO 설치를 업그레이드해야 합니다. 정말 취소하시겠습니까?</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="635"/>
+        <location filename="../DeviceSelector.cpp" line="583"/>
         <source>This dialog can be reopened anytime by launching Device Selector from the start menu.</source>
         <translation>이 창은 시작 메뉴에서 Device Selector를 실행해 언제든지 다시 열 수 있습니다.</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="641"/>
+        <location filename="../DeviceSelector.cpp" line="589"/>
         <source>Reboot</source>
         <translation>재부팅</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="641"/>
+        <location filename="../DeviceSelector.cpp" line="589"/>
         <source>To apply the changes, Windows should be rebooted. Reboot now?</source>
         <translation>변경 사항을 적용하려면 Windows를 재부팅해야 합니다. 지금 재부팅하시겠습니까?</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="166"/>
-        <location filename="../DeviceSelector.cpp" line="826"/>
+        <location filename="../DeviceSelector.cpp" line="163"/>
+        <location filename="../DeviceSelector.cpp" line="774"/>
         <source>Cancel</source>
         <translation>취소</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="103"/>
+        <location filename="../DeviceSelector.cpp" line="100"/>
         <source>The registry repair did not finish. Reinstall Equalizer APO or see DeviceSelector.log for details.</source>
         <translation>레지스트리 복구를 끝내지 못했습니다. Equalizer APO를 다시 설치하거나 DeviceSelector.log에서 자세한 내용을 확인하십시오.</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="165"/>
+        <location filename="../DeviceSelector.cpp" line="162"/>
         <source>OK</source>
         <translation>확인</translation>
     </message>
@@ -136,62 +130,62 @@ It is optional because while it converts it uses CPU and a little latency, and t
         <translation type="vanished">자세한 내용은 %1에서 확인하십시오.</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="831"/>
+        <location filename="../DeviceSelector.cpp" line="779"/>
         <source>Close</source>
         <translation>닫기</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="1020"/>
+        <location filename="../DeviceSelector.cpp" line="966"/>
         <source>APO will be installed</source>
         <translation>APO를 설치합니다</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="1023"/>
+        <location filename="../DeviceSelector.cpp" line="969"/>
         <source>APO will be uninstalled</source>
         <translation>APO를 제거합니다</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="1027"/>
+        <location filename="../DeviceSelector.cpp" line="973"/>
         <source>APO will be upgraded</source>
         <translation>APO를 업그레이드합니다</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="1029"/>
+        <location filename="../DeviceSelector.cpp" line="975"/>
         <source>APO installation will be changed</source>
         <translation>APO 설치를 변경합니다</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="1031"/>
+        <location filename="../DeviceSelector.cpp" line="977"/>
         <source>Audio enhancements will be enabled</source>
         <translation>오디오 향상 기능을 켭니다</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="1034"/>
+        <location filename="../DeviceSelector.cpp" line="980"/>
         <source>APO is already installed</source>
         <translation>APO가 이미 설치되어 있습니다</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="1034"/>
+        <location filename="../DeviceSelector.cpp" line="980"/>
         <source>APO can be installed</source>
         <translation>APO를 설치할 수 있습니다</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="1039"/>
+        <location filename="../DeviceSelector.cpp" line="985"/>
         <source>Voicemeeter was uninstalled</source>
         <translation>Voicemeeter가 제거되었습니다</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="1041"/>
+        <location filename="../DeviceSelector.cpp" line="987"/>
         <source>Default device</source>
         <translation>기본 장치</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="1047"/>
+        <location filename="../DeviceSelector.cpp" line="993"/>
         <source>Disabled</source>
         <translation>사용 안 함</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="1049"/>
+        <location filename="../DeviceSelector.cpp" line="995"/>
         <source>Unplugged</source>
         <translation>연결 끊김</translation>
     </message>
@@ -209,7 +203,7 @@ It is optional because while it converts it uses CPU and a little latency, and t
         <translation>ASIO 드라이버 목록에 `&lt;장치&gt; - &lt;엔드포인트&gt; (EQ APO XT)` 항목을 만듭니다. ASIO를 지원하는 앱에서 그 항목을 고르면 이 장치를 WASAPI 독점 모드로 열면서 EQ까지 적용합니다.</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="169"/>
+        <location filename="../DeviceSelector.cpp" line="166"/>
         <source>Troubleshooting options (only use in case of problems)</source>
         <translation>문제 해결 옵션 (문제가 있을 때만 사용)</translation>
     </message>
@@ -320,13 +314,13 @@ CAUTION: Some sound card drivers can produce unwanted sounds when this is enable
         <translation>리샘플링 허용</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.ui" line="404"/>
         <location filename="../DeviceSelector.ui" line="417"/>
+        <location filename="../DeviceSelector.ui" line="430"/>
         <source>Offers a recording device&apos;s channels as this entry&apos;s inputs, so a measurement program such as REW plays through the EQ and records a microphone through one ASIO driver. The recording device may be another device: when its clock runs slightly fast or slow, a single sample is dropped or repeated now and then. Its audio reaches the application without the EQ.</source>
         <translation>녹음 장치의 채널을 이 항목의 입력으로 내줍니다. REW 같은 측정 프로그램이 ASIO 드라이버 하나로 EQ를 거쳐 재생하면서 마이크로 녹음할 수 있습니다. 녹음 장치는 다른 장치여도 됩니다. 그 장치의 시계가 조금 빠르거나 느리면 가끔 샘플 하나를 버리거나 한 번 더 씁니다. 녹음한 소리는 EQ를 거치지 않고 앱에 전달됩니다.</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.ui" line="407"/>
+        <location filename="../DeviceSelector.ui" line="420"/>
         <source>Inputs:</source>
         <translation>입력 장치:</translation>
     </message>
@@ -389,12 +383,12 @@ CAUTION: Some sound card drivers can produce unwanted sounds when this is enable
         <translation type="vanished">상태</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.ui" line="481"/>
+        <location filename="../DeviceSelector.ui" line="495"/>
         <source>Please select the devices for which Equalizer APO is to be installed:</source>
         <translation>Equalizer APO를 설치할 장치를 선택하십시오:</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.ui" line="488"/>
+        <location filename="../DeviceSelector.ui" line="502"/>
         <source>Copy Device command to clipboard</source>
         <translation>Device 명령을 클립보드에 복사</translation>
     </message>

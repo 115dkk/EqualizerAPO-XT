@@ -85,19 +85,9 @@ private:
 	// Slide animation behind the troubleshooting disclosure (lazily created
 	// in onTroubleShootingToggled).
 	QPropertyAnimation* troubleshootingSlide = nullptr;
-	// The folding part of the disclosure: the per-device stack and, below it,
-	// the options that apply to every device. Built in setupChrome.
+	// The folding part of the disclosure: the per-device stack. Built in
+	// setupChrome.
 	QWidget* troubleshootingPanel = nullptr;
-	// Engine-wide: trims the silent end of convolution impulse responses
-	// (IgnoreConvolutionSilence under APP_REGPATH). The stored value is what
-	// the registry held when the dialog opened, so OK writes only a change.
-	QCheckBox* ignoreConvolutionSilenceCheckBox = nullptr;
-	bool ignoreConvolutionSilenceStored = true;
-	// Engine-wide: runs the convolver units of Convolution and MultiConvolution
-	// on several cores (ParallelConvolution under APP_REGPATH). Stored like the
-	// option above.
-	QCheckBox* parallelConvolutionCheckBox = nullptr;
-	bool parallelConvolutionStored = true;
 	// Per endpoint, under "Send": resample what other endpoints send here
 	// when their sample rate differs (InstallState::resampleReceived).
 	QCheckBox* resampleReceivedCheckBox = nullptr;

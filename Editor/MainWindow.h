@@ -54,6 +54,12 @@ namespace WindowFrameHitTest {
 class ChildHitForwarder;
 }
 
+#ifdef Q_OS_WIN
+namespace engineoptions {
+enum class Option;
+}
+#endif
+
 class QLabel;
 class TitleBar;
 class UpdateToast;
@@ -198,6 +204,8 @@ private slots:
 	void on_actionOpenProgramFolder_triggered();
 #ifdef Q_OS_WIN
 	void on_actionAutomaticUpdates_toggled(bool checked);
+	void on_actionIgnoreConvolutionSilence_triggered(bool checked);
+	void on_actionParallelConvolution_triggered(bool checked);
 	void on_actionRestartAudioService_triggered();
 	void on_actionCheckForUpdates_triggered();
 #endif
@@ -272,6 +280,12 @@ private:
 	void watchForPendingUpdate();
 	QString downloadedUpdateMessage() const;
 	void restartWindowsAudio();
+#ifdef Q_OS_WIN
+	// The convolution engine options in the Settings menu: the check marks show
+	// what the registry holds, and a change is one elevated run of this exe.
+	void refreshEngineOptions();
+	void changeEngineOption(QAction* action, engineoptions::Option option, bool enabled);
+#endif
 	void showManualCheckNotice(ManualCheckNotice notice);
 	FilterTable* filterTableForTab(int tabIndex) const;
 	FilterTable* currentFilterTable() const;

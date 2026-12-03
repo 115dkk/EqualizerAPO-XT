@@ -53,6 +53,16 @@ namespace audioengine
 		}
 	}
 
+	std::optional<unsigned long> waitForProcessExit(HANDLE process, unsigned long timeoutMs)
+	{
+		if (WaitForSingleObject(process, timeoutMs) != WAIT_OBJECT_0)
+			return std::nullopt;
+		DWORD exitCode = 1;
+		if (!GetExitCodeProcess(process, &exitCode))
+			return std::nullopt;
+		return exitCode;
+	}
+
 	RestartRequest requestRestart(const std::wstring& exePath, const ElevatedRun& run,
 		const WaitForExit& wait, unsigned long timeoutMs)
 	{
@@ -74,13 +84,6 @@ namespace audioengine
 
 	RestartRequest requestRestart(const std::wstring& exePath, const ElevatedRun& run, unsigned long timeoutMs)
 	{
-		return requestRestart(exePath, run, [](HANDLE process, unsigned long timeout) -> std::optional<unsigned long> {
-			if (WaitForSingleObject(process, timeout) != WAIT_OBJECT_0)
-				return std::nullopt;
-			DWORD exitCode = 1;
-			if (!GetExitCodeProcess(process, &exitCode))
-				return std::nullopt;
-			return exitCode;
-		}, timeoutMs);
+		return requestRestart(exePath, run, waitForProcessExit, timeoutMs);
 	}
 }

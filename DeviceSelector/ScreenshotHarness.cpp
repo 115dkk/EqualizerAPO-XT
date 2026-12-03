@@ -31,7 +31,7 @@ namespace
 // is not one of the skin's.
 bool saveTooltipShot(QDialog& dialog, const QString& file)
 {
-	QCheckBox* option = dialog.findChild<QCheckBox*>(QStringLiteral("parallelConvolutionCheckBox"));
+	QCheckBox* option = dialog.findChild<QCheckBox*>(QStringLiteral("receiveCheckBox"));
 	if (option == nullptr)
 	{
 		fprintf(stderr, "DeviceSelector shots: no option to show a tooltip for\n");

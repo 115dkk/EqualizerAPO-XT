@@ -4,21 +4,19 @@
 <context>
     <name>DeviceSelector</name>
     <message>
-        <location filename="../DeviceSelector.cpp" line="+196"/>
         <source>Multi-core convolution processing</source>
-        <translation>Traitement de la convolution sur plusieurs cœurs</translation>
+        <translation type="vanished">Traitement de la convolution sur plusieurs cœurs</translation>
     </message>
     <message>
-        <location line="+2"/>
         <source>Spreads the work of Convolution and MultiConvolution over several CPU cores, so long impulse responses on many channels no longer load a single core. The sound and the latency stay the same.
 
 It is optional because it starts extra audio threads. Turn it off if it causes dropouts on your system. Applies to every device.</source>
-        <translation>Répartit les calculs de Convolution et MultiConvolution sur plusieurs cœurs du processeur, pour que les longues réponses impulsionnelles sur de nombreux canaux ne sollicitent plus un seul cœur. Le son et la latence restent inchangés.
+        <translation type="vanished">Répartit les calculs de Convolution et MultiConvolution sur plusieurs cœurs du processeur, pour que les longues réponses impulsionnelles sur de nombreux canaux ne sollicitent plus un seul cœur. Le son et la latence restent inchangés.
 
 Cette option est facultative, car elle lance des threads audio supplémentaires. Désactivez-la si elle provoque des coupures audio sur votre système. S’applique à tous les périphériques.</translation>
     </message>
     <message>
-        <location line="+13"/>
+        <location filename="../DeviceSelector.cpp" line="+184"/>
         <source>Resample received audio</source>
         <translation>Rééchantillonner le son reçu</translation>
     </message>
@@ -32,17 +30,15 @@ It is optional because while it converts it uses CPU and a little latency, and t
 Cette option est facultative, car la conversion utilise le processeur et ajoute un peu de latence. Le résultat n’est plus identique, bit pour bit, au son envoyé.</translation>
     </message>
     <message>
-        <location line="-24"/>
         <source>Ignore silence in convolution</source>
-        <translation>Ignorer le silence dans la convolution</translation>
+        <translation type="vanished">Ignorer le silence dans la convolution</translation>
     </message>
     <message>
-        <location line="+2"/>
         <source>Cuts the silent end off impulse responses that Convolution and MultiConvolution load. A long silent tail costs as much processing as sound does and can cause dropouts. Applies to every device.</source>
-        <translation>Supprime le silence à la fin des réponses impulsionnelles chargées par Convolution et MultiConvolution. Le silence demande autant de calculs que le son. Une longue portion silencieuse à la fin peut donc provoquer des coupures audio. S’applique à tous les périphériques.</translation>
+        <translation type="vanished">Supprime le silence à la fin des réponses impulsionnelles chargées par Convolution et MultiConvolution. Le silence demande autant de calculs que le son. Une longue portion silencieuse à la fin peut donc provoquer des coupures audio. S’applique à tous les périphériques.</translation>
     </message>
     <message>
-        <location line="-119"/>
+        <location line="-117"/>
         <location line="+44"/>
         <source>Playback devices</source>
         <translation>Périphériques de lecture</translation>
@@ -56,34 +52,32 @@ Cette option est facultative, car la conversion utilise le processeur et ajoute 
     <message>
         <location line="-35"/>
         <location line="+17"/>
-        <location line="+400"/>
-        <location line="+13"/>
         <source>Error while accessing the registry</source>
         <translation>Erreur durant l&apos;accès au registre</translation>
     </message>
     <message>
-        <location line="-418"/>
-        <location line="+538"/>
+        <location line="-5"/>
+        <location line="+489"/>
         <source>Info</source>
         <translation>Information</translation>
     </message>
     <message>
-        <location line="-538"/>
+        <location line="-489"/>
         <source>A registry value that is required for the operation of Equalizer APO was not set correctly. This might have been caused by a driver installation or uninstallation. The value has been corrected. A reboot may be required so that the changes can take effect.</source>
         <translation>Une valeur de registre requise pour le fonctionnement d’Equalizer APO n’a pas été définie correctement. Cela peut être dû à l&apos;installation ou à la désinstallation d&apos;un pilote. La valeur a été corrigée. Un redémarrage peut être nécessaire pour que les modifications puissent prendre effet.</translation>
     </message>
     <message>
-        <location line="+282"/>
+        <location line="+257"/>
         <source>None (playback only)</source>
         <translation>Aucune (lecture seule)</translation>
     </message>
     <message>
-        <location line="+17"/>
+        <location line="+21"/>
         <source>A recording device that is not connected</source>
         <translation>Un périphérique d&apos;enregistrement non connecté</translation>
     </message>
     <message>
-        <location line="+215"/>
+        <location line="+187"/>
         <source>Upgrades available</source>
         <translation>Mises à niveau disponibles</translation>
     </message>
@@ -108,13 +102,13 @@ Cette option est facultative, car la conversion utilise le processeur et ajoute 
         <translation>Pour appliquer les modifications, Windows doit être redémarré. Redémarrer maintenant?</translation>
     </message>
     <message>
-        <location line="-475"/>
-        <location line="+660"/>
+        <location line="-426"/>
+        <location line="+611"/>
         <source>Cancel</source>
         <translation>Annuler</translation>
     </message>
     <message>
-        <location line="-723"/>
+        <location line="-674"/>
         <source>The registry repair did not finish. Reinstall Equalizer APO or see DeviceSelector.log for details.</source>
         <translation>La réparation du registre n’a pas abouti. Réinstallez Equalizer APO ou consultez DeviceSelector.log pour plus de détails.</translation>
     </message>
@@ -136,12 +130,12 @@ Cette option est facultative, car la conversion utilise le processeur et ajoute 
         <translation type="vanished">Les détails se trouvent dans %1.</translation>
     </message>
     <message>
-        <location line="+666"/>
+        <location line="+617"/>
         <source>Close</source>
         <translation>Fermer</translation>
     </message>
     <message>
-        <location line="+189"/>
+        <location line="+187"/>
         <source>APO will be installed</source>
         <translation>APO va être installé</translation>
     </message>
@@ -209,7 +203,7 @@ Cette option est facultative, car la conversion utilise le processeur et ajoute 
         <translation>Ajoute `&lt;périphérique&gt; - &lt;point de terminaison&gt; (EQ APO XT)` à la liste des pilotes ASIO. Une application qui la choisit ouvre ce périphérique en mode exclusif WASAPI avec l’égaliseur appliqué.</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="-880"/>
+        <location filename="../DeviceSelector.cpp" line="-829"/>
         <source>Troubleshooting options (only use in case of problems)</source>
         <translation>Options de dépannage (à utiliser uniquement en cas de problèmes)</translation>
     </message>
@@ -320,7 +314,7 @@ ATTENTION: Certains pilotes de carte son peuvent produire des sons indésirables
         <translation>Autoriser le rééchantillonnage</translation>
     </message>
     <message>
-        <location line="+27"/>
+        <location line="+40"/>
         <location line="+13"/>
         <source>Offers a recording device&apos;s channels as this entry&apos;s inputs, so a measurement program such as REW plays through the EQ and records a microphone through one ASIO driver. The recording device may be another device: when its clock runs slightly fast or slow, a single sample is dropped or repeated now and then. Its audio reaches the application without the EQ.</source>
         <translation>Propose les canaux d&apos;un périphérique d&apos;enregistrement comme entrées de cette entrée du pilote, afin qu&apos;un programme de mesure comme REW puisse lire le son avec l&apos;EQ et enregistrer un microphone avec un seul pilote ASIO. Le périphérique d&apos;enregistrement peut être un autre périphérique : si son horloge est légèrement plus rapide ou plus lente, un échantillon est supprimé ou répété de temps en temps. Son audio parvient à l&apos;application sans passer par l&apos;EQ.</translation>
@@ -331,7 +325,7 @@ ATTENTION: Certains pilotes de carte son peuvent produire des sons indésirables
         <translation>Entrées :</translation>
     </message>
     <message>
-        <location line="-167"/>
+        <location line="-180"/>
         <location line="+10"/>
         <source>Sets how long to wait for processing once the buffer is removed. The longer the wait, the less sound without the EQ, but the more latency.</source>
         <translation>Définit combien de temps attendre le traitement une fois le tampon supprimé. Plus l&apos;attente est longue, moins il y a de son sans EQ, mais plus la latence augmente.</translation>
@@ -389,7 +383,7 @@ ATTENTION: Certains pilotes de carte son peuvent produire des sons indésirables
         <translation type="vanished">Statut</translation>
     </message>
     <message>
-        <location line="+163"/>
+        <location line="+177"/>
         <source>Please select the devices for which Equalizer APO is to be installed:</source>
         <translation>Veuillez sélectionner les appareils pour lesquels Equalizer APO doit être installé:</translation>
     </message>

@@ -407,38 +407,38 @@
 <context>
     <name>ConfigDependencyScanner</name>
     <message>
-        <location filename="../import/ConfigDependencyScanner.cpp" line="130"/>
+        <location filename="../import/ConfigDependencyScanner.cpp" line="134"/>
         <source>Missing file: %1</source>
         <translation>Fichier manquant : %1</translation>
     </message>
     <message>
-        <location filename="../import/ConfigDependencyScanner.cpp" line="145"/>
+        <location filename="../import/ConfigDependencyScanner.cpp" line="149"/>
         <source>Recursion limit reached at %1; nested references were not followed.</source>
         <translation>Limite de récursion atteinte à %1 ; les références imbriquées n&apos;ont pas été suivies.</translation>
     </message>
     <message>
-        <location filename="../import/ConfigDependencyScanner.cpp" line="157"/>
-        <location filename="../import/ConfigDependencyScanner.cpp" line="273"/>
+        <location filename="../import/ConfigDependencyScanner.cpp" line="161"/>
+        <location filename="../import/ConfigDependencyScanner.cpp" line="284"/>
         <source>Cannot open %1 for scanning.</source>
         <translation>Impossible d&apos;ouvrir %1 pour l&apos;analyse.</translation>
     </message>
     <message>
-        <location filename="../import/ConfigDependencyScanner.cpp" line="180"/>
+        <location filename="../import/ConfigDependencyScanner.cpp" line="184"/>
         <source>VSTPlugin line has no Library reference: %1 (in %2)</source>
         <translation>La ligne VSTPlugin ne contient pas de référence Library : %1 (dans %2)</translation>
     </message>
     <message>
-        <location filename="../import/ConfigDependencyScanner.cpp" line="200"/>
+        <location filename="../import/ConfigDependencyScanner.cpp" line="204"/>
         <source>Reference outside the source folder will be skipped: %1 (in %2)</source>
         <translation>Une référence hors du dossier source sera ignorée : %1 (dans %2)</translation>
     </message>
     <message>
-        <location filename="../import/ConfigDependencyScanner.cpp" line="264"/>
+        <location filename="../import/ConfigDependencyScanner.cpp" line="275"/>
         <source>Link not copied: %1</source>
         <translation>Lien non copié : %1</translation>
     </message>
     <message>
-        <location filename="../import/ConfigDependencyScanner.cpp" line="299"/>
+        <location filename="../import/ConfigDependencyScanner.cpp" line="310"/>
         <source>Root file does not exist: %1</source>
         <translation>Le fichier racine n&apos;existe pas : %1</translation>
     </message>
@@ -446,38 +446,38 @@
 <context>
     <name>ConvolutionCardEditor</name>
     <message>
-        <location filename="../widgets/cards/ConvolutionCardEditor.cpp" line="95"/>
-        <location filename="../widgets/cards/ConvolutionCardEditor.cpp" line="172"/>
+        <location filename="../widgets/cards/ConvolutionCardEditor.cpp" line="100"/>
+        <location filename="../widgets/cards/ConvolutionCardEditor.cpp" line="177"/>
         <source>Select impulse response file</source>
         <translation>Sélectionner le fichier de réponse impulsionnelle</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/ConvolutionCardEditor.cpp" line="66"/>
+        <location filename="../widgets/cards/ConvolutionCardEditor.cpp" line="71"/>
         <source>Copy this file into the config directory</source>
         <translation>Copier ce fichier dans le dossier de configuration</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/ConvolutionCardEditor.cpp" line="96"/>
+        <location filename="../widgets/cards/ConvolutionCardEditor.cpp" line="101"/>
         <source>Impulse response (*.wav *.flac *.ogg)</source>
         <translation>Réponse impulsionnelle (*.wav *.flac *.ogg)</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/ConvolutionCardEditor.cpp" line="119"/>
+        <location filename="../widgets/cards/ConvolutionCardEditor.cpp" line="124"/>
         <source>No file selected</source>
         <translation>Aucun fichier sélectionné</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/ConvolutionCardEditor.cpp" line="141"/>
+        <location filename="../widgets/cards/ConvolutionCardEditor.cpp" line="146"/>
         <source>%1 ms</source>
         <translation>%1 ms</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/ConvolutionCardEditor.cpp" line="142"/>
+        <location filename="../widgets/cards/ConvolutionCardEditor.cpp" line="147"/>
         <source>%1 samples</source>
         <translation>%1 éch.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/ConvolutionCardEditor.cpp" line="143"/>
+        <location filename="../widgets/cards/ConvolutionCardEditor.cpp" line="148"/>
         <source>%1 Hz</source>
         <translation>%1 Hz</translation>
     </message>
@@ -486,22 +486,22 @@
         <translation type="vanished">Illisible par le service audio</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/ConvolutionCardEditor.cpp" line="171"/>
+        <location filename="../widgets/cards/ConvolutionCardEditor.cpp" line="176"/>
         <source>Locate...</source>
         <translation>Localiser...</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/ConvolutionCardEditor.cpp" line="172"/>
+        <location filename="../widgets/cards/ConvolutionCardEditor.cpp" line="177"/>
         <source>Locate the missing file</source>
         <translation>Localiser le fichier manquant</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/ConvolutionCardEditor.cpp" line="134"/>
+        <location filename="../widgets/cards/ConvolutionCardEditor.cpp" line="139"/>
         <source>Unsupported file format</source>
         <translation>Format de fichier non pris en charge</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/ConvolutionCardEditor.cpp" line="147"/>
+        <location filename="../widgets/cards/ConvolutionCardEditor.cpp" line="152"/>
         <source>Sample rate does not match the device (%1 Hz)</source>
         <translation>La fréquence d&apos;échantillonnage ne correspond pas au périphérique (%1 Hz)</translation>
     </message>
@@ -536,49 +536,49 @@
     <message>
         <location filename="../guis/ConvolutionFilterGUI.ui" line="86"/>
         <location filename="../guis/ConvolutionFilterGUI.ui" line="144"/>
-        <location filename="../guis/ConvolutionFilterGUI.cpp" line="98"/>
+        <location filename="../guis/ConvolutionFilterGUI.cpp" line="100"/>
         <source>No file selected</source>
         <translation>Aucun fichier sélectionné</translation>
     </message>
     <message>
-        <location filename="../guis/ConvolutionFilterGUI.cpp" line="68"/>
+        <location filename="../guis/ConvolutionFilterGUI.cpp" line="70"/>
         <source>Select impulse response file</source>
         <translation>Sélectionner un fichier de réponse impulsionnelle</translation>
     </message>
     <message>
-        <location filename="../guis/ConvolutionFilterGUI.cpp" line="70"/>
+        <location filename="../guis/ConvolutionFilterGUI.cpp" line="72"/>
         <source>Impulse response (*.wav *.flac *.ogg)</source>
         <translation>Réponse impulsionnelle (*.wav *.flac *.ogg)</translation>
     </message>
     <message>
-        <location filename="../guis/ConvolutionFilterGUI.cpp" line="106"/>
+        <location filename="../guis/ConvolutionFilterGUI.cpp" line="108"/>
         <source>File not found</source>
         <translation>Fichier introuvable</translation>
     </message>
     <message>
-        <location filename="../guis/ConvolutionFilterGUI.cpp" line="115"/>
+        <location filename="../guis/ConvolutionFilterGUI.cpp" line="118"/>
         <source>The file is not readable for the audio service.
 Change the file permissions or copy the file to the config directory.</source>
         <translation>Le fichier n&apos;est pas lisible pour le service audio.
 Modifiez les autorisations du fichier ou copiez le fichier dans le répertoire de configuration.</translation>
     </message>
     <message>
-        <location filename="../guis/ConvolutionFilterGUI.cpp" line="124"/>
+        <location filename="../guis/ConvolutionFilterGUI.cpp" line="128"/>
         <source>Unsupported file format</source>
         <translation>Format de fichier non pris en charge</translation>
     </message>
     <message>
-        <location filename="../guis/ConvolutionFilterGUI.cpp" line="132"/>
+        <location filename="../guis/ConvolutionFilterGUI.cpp" line="136"/>
         <source>%0 ms (%1 samples)</source>
         <translation>%0 ms (%1 échantillons)</translation>
     </message>
     <message>
-        <location filename="../guis/ConvolutionFilterGUI.cpp" line="133"/>
+        <location filename="../guis/ConvolutionFilterGUI.cpp" line="137"/>
         <source>%0 Hz</source>
         <translation>%0 Hz</translation>
     </message>
     <message>
-        <location filename="../guis/ConvolutionFilterGUI.cpp" line="136"/>
+        <location filename="../guis/ConvolutionFilterGUI.cpp" line="140"/>
         <source>The file sample rate does not match the device sample rate (%0 Hz)!
 Select a different file or change the device configuration.</source>
         <translation>La fréquence d&apos;échantillonnage du fichier ne correspond pas à la fréquence d&apos;échantillonnage du périphérique (%0 Hz)!
@@ -838,57 +838,57 @@ Supprimer un terme (d&apos;addition)</translatorcomment>
         <translation>Modifier...</translation>
     </message>
     <message>
-        <location filename="../guis/DeviceFilterGUI.cpp" line="46"/>
+        <location filename="../guis/DeviceFilterGUI.cpp" line="48"/>
         <source>Type</source>
         <translation>Type</translation>
     </message>
     <message>
-        <location filename="../guis/DeviceFilterGUI.cpp" line="47"/>
+        <location filename="../guis/DeviceFilterGUI.cpp" line="49"/>
         <source>Connection</source>
         <translation>Connexion</translation>
     </message>
     <message>
-        <location filename="../guis/DeviceFilterGUI.cpp" line="48"/>
+        <location filename="../guis/DeviceFilterGUI.cpp" line="50"/>
         <source>Device</source>
         <translation>Périphérique</translation>
     </message>
     <message>
-        <location filename="../guis/DeviceFilterGUI.cpp" line="49"/>
+        <location filename="../guis/DeviceFilterGUI.cpp" line="51"/>
         <source>State</source>
         <translation>État</translation>
     </message>
     <message>
-        <location filename="../guis/DeviceFilterGUI.cpp" line="58"/>
+        <location filename="../guis/DeviceFilterGUI.cpp" line="60"/>
         <source>All devices</source>
         <translation>Tous les périphériques</translation>
     </message>
     <message>
-        <location filename="../guis/DeviceFilterGUI.cpp" line="89"/>
+        <location filename="../guis/DeviceFilterGUI.cpp" line="91"/>
         <source>Capture</source>
         <translation>Capture</translation>
     </message>
     <message>
-        <location filename="../guis/DeviceFilterGUI.cpp" line="91"/>
+        <location filename="../guis/DeviceFilterGUI.cpp" line="93"/>
         <source>Playback</source>
         <translation>Lecture</translation>
     </message>
     <message>
-        <location filename="../guis/DeviceFilterGUI.cpp" line="96"/>
+        <location filename="../guis/DeviceFilterGUI.cpp" line="98"/>
         <source>APO installed</source>
         <translation>APO installé</translation>
     </message>
     <message>
-        <location filename="../guis/DeviceFilterGUI.cpp" line="98"/>
+        <location filename="../guis/DeviceFilterGUI.cpp" line="100"/>
         <source>APO not installed</source>
         <translation>APO non installé</translation>
     </message>
     <message>
-        <location filename="../guis/DeviceFilterGUI.cpp" line="100"/>
+        <location filename="../guis/DeviceFilterGUI.cpp" line="102"/>
         <source>Voicemeeter was uninstalled</source>
         <translation>Voicemeeter a été désinstallé</translation>
     </message>
     <message>
-        <location filename="../guis/DeviceFilterGUI.cpp" line="110"/>
+        <location filename="../guis/DeviceFilterGUI.cpp" line="112"/>
         <source>No device matched &quot;%1&quot;</source>
         <translation>Aucun périphérique ne correspond à &quot;%1&quot;</translation>
     </message>
@@ -915,42 +915,42 @@ Supprimer un terme (d&apos;addition)</translatorcomment>
         <translation>Afficher uniquement les périphériques sur lesquels APO est installé</translation>
     </message>
     <message>
-        <location filename="../guis/DeviceFilterGUIDialog.cpp" line="43"/>
+        <location filename="../guis/DeviceFilterGUIDialog.cpp" line="45"/>
         <source>Connection</source>
         <translation>Connexion</translation>
     </message>
     <message>
-        <location filename="../guis/DeviceFilterGUIDialog.cpp" line="44"/>
+        <location filename="../guis/DeviceFilterGUIDialog.cpp" line="46"/>
         <source>Device</source>
         <translation>Périphérique</translation>
     </message>
     <message>
-        <location filename="../guis/DeviceFilterGUIDialog.cpp" line="45"/>
+        <location filename="../guis/DeviceFilterGUIDialog.cpp" line="47"/>
         <source>State</source>
         <translation>État</translation>
     </message>
     <message>
-        <location filename="../guis/DeviceFilterGUIDialog.cpp" line="47"/>
+        <location filename="../guis/DeviceFilterGUIDialog.cpp" line="49"/>
         <source>Playback devices</source>
         <translation>Périphériques de lecture</translation>
     </message>
     <message>
-        <location filename="../guis/DeviceFilterGUIDialog.cpp" line="49"/>
+        <location filename="../guis/DeviceFilterGUIDialog.cpp" line="51"/>
         <source>Capture devices</source>
         <translation>Périphériques de capture</translation>
     </message>
     <message>
-        <location filename="../guis/DeviceFilterGUIDialog.cpp" line="59"/>
+        <location filename="../guis/DeviceFilterGUIDialog.cpp" line="61"/>
         <source>APO installed</source>
         <translation>APO installé</translation>
     </message>
     <message>
-        <location filename="../guis/DeviceFilterGUIDialog.cpp" line="61"/>
+        <location filename="../guis/DeviceFilterGUIDialog.cpp" line="63"/>
         <source>APO not installed</source>
         <translation>APO non installé</translation>
     </message>
     <message>
-        <location filename="../guis/DeviceFilterGUIDialog.cpp" line="63"/>
+        <location filename="../guis/DeviceFilterGUIDialog.cpp" line="65"/>
         <source>Voicemeeter was uninstalled</source>
         <translation>Voicemeeter a été désinstallé</translation>
     </message>
@@ -1078,35 +1078,35 @@ Supprimer un terme (d&apos;addition)</translatorcomment>
 <context>
     <name>FileReferenceController</name>
     <message>
-        <location filename="../widgets/cards/FileReferenceController.Dialogs.cpp" line="125"/>
-        <location filename="../widgets/cards/FileReferenceController.Dialogs.cpp" line="151"/>
+        <location filename="../widgets/cards/FileReferenceController.Dialogs.cpp" line="131"/>
+        <location filename="../widgets/cards/FileReferenceController.Dialogs.cpp" line="159"/>
         <source>Import</source>
         <translation type="unfinished">Importer</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/FileReferenceController.Dialogs.cpp" line="126"/>
+        <location filename="../widgets/cards/FileReferenceController.Dialogs.cpp" line="132"/>
         <source>Nothing to import: %1</source>
         <translation type="unfinished">Rien à importer : %1</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/FileReferenceController.Dialogs.cpp" line="143"/>
+        <location filename="../widgets/cards/FileReferenceController.Dialogs.cpp" line="150"/>
         <source>Could not grant audio service access to %1.</source>
         <translation>Impossible d’autoriser le service audio à accéder à %1.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/FileReferenceController.Dialogs.cpp" line="152"/>
+        <location filename="../widgets/cards/FileReferenceController.Dialogs.cpp" line="160"/>
         <source>Some files could not be copied:
 %1</source>
         <translation type="unfinished">Certains fichiers n&apos;ont pas pu être copiés :
 %1</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/FileReferenceController.cpp" line="228"/>
+        <location filename="../widgets/cards/FileReferenceController.cpp" line="240"/>
         <source>The audio service only opens files on local drives</source>
         <translation>Le service audio n&apos;ouvre que les fichiers des lecteurs locaux</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/FileReferenceController.cpp" line="230"/>
+        <location filename="../widgets/cards/FileReferenceController.cpp" line="242"/>
         <source>Not readable by the audio service</source>
         <translation>Illisible par le service audio</translation>
     </message>
@@ -1531,7 +1531,7 @@ Supprimer un terme (d&apos;addition)</translatorcomment>
 <context>
     <name>FilterTable</name>
     <message>
-        <location filename="../FilterTable.cpp" line="268"/>
+        <location filename="../FilterTable.cpp" line="269"/>
         <source>Add filter</source>
         <translation>Ajouter un filtre</translation>
     </message>
@@ -1711,37 +1711,37 @@ Supprimer un terme (d&apos;addition)</translatorcomment>
 <context>
     <name>GUIChannelHelper</name>
     <message>
-        <location filename="../helpers/GUIChannelHelper.cpp" line="33"/>
+        <location filename="../helpers/GUIChannelHelper.cpp" line="45"/>
         <source>Mono</source>
         <translation>Mono</translation>
     </message>
     <message>
-        <location filename="../helpers/GUIChannelHelper.cpp" line="34"/>
+        <location filename="../helpers/GUIChannelHelper.cpp" line="46"/>
         <source>Stereo</source>
         <translation>Stéréo</translation>
     </message>
     <message>
-        <location filename="../helpers/GUIChannelHelper.cpp" line="35"/>
+        <location filename="../helpers/GUIChannelHelper.cpp" line="47"/>
         <source>Quadraphonic</source>
         <translation>Quadriphonique</translation>
     </message>
     <message>
-        <location filename="../helpers/GUIChannelHelper.cpp" line="36"/>
+        <location filename="../helpers/GUIChannelHelper.cpp" line="48"/>
         <source>Surround</source>
         <translation>Surround</translation>
     </message>
     <message>
-        <location filename="../helpers/GUIChannelHelper.cpp" line="37"/>
+        <location filename="../helpers/GUIChannelHelper.cpp" line="49"/>
         <source>5.1</source>
         <translation>5.1</translation>
     </message>
     <message>
-        <location filename="../helpers/GUIChannelHelper.cpp" line="38"/>
+        <location filename="../helpers/GUIChannelHelper.cpp" line="50"/>
         <source>5.1 Surround</source>
         <translation>5.1 Surround</translation>
     </message>
     <message>
-        <location filename="../helpers/GUIChannelHelper.cpp" line="39"/>
+        <location filename="../helpers/GUIChannelHelper.cpp" line="51"/>
         <source>7.1 Surround</source>
         <translation>7.1 Surround</translation>
     </message>
@@ -1749,89 +1749,89 @@ Supprimer un terme (d&apos;addition)</translatorcomment>
 <context>
     <name>GraphicEQCardEditor</name>
     <message>
-        <location filename="../widgets/cards/GraphicEQCardEditor.cpp" line="73"/>
+        <location filename="../widgets/cards/GraphicEQCardEditor.cpp" line="72"/>
         <source>15-band</source>
         <translation type="unfinished">15 bandes</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/GraphicEQCardEditor.cpp" line="74"/>
+        <location filename="../widgets/cards/GraphicEQCardEditor.cpp" line="73"/>
         <source>31-band</source>
         <translation type="unfinished">31 bandes</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/GraphicEQCardEditor.cpp" line="75"/>
+        <location filename="../widgets/cards/GraphicEQCardEditor.cpp" line="74"/>
         <source>variable</source>
         <translation type="unfinished">variable</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/GraphicEQCardEditor.cpp" line="76"/>
+        <location filename="../widgets/cards/GraphicEQCardEditor.cpp" line="75"/>
         <source>Band layout</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/cards/GraphicEQCardEditor.cpp" line="87"/>
+        <location filename="../widgets/cards/GraphicEQCardEditor.cpp" line="86"/>
         <source>Import</source>
         <translation type="unfinished">Importer</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/GraphicEQCardEditor.cpp" line="88"/>
+        <location filename="../widgets/cards/GraphicEQCardEditor.cpp" line="87"/>
         <source>Export</source>
         <translation type="unfinished">Exporter</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/GraphicEQCardEditor.cpp" line="89"/>
+        <location filename="../widgets/cards/GraphicEQCardEditor.cpp" line="88"/>
         <source>Invert response</source>
         <translation type="unfinished">Inverser la réponse</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/GraphicEQCardEditor.cpp" line="90"/>
+        <location filename="../widgets/cards/GraphicEQCardEditor.cpp" line="89"/>
         <source>Normalize response</source>
         <translation type="unfinished">Normaliser la réponse</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/GraphicEQCardEditor.cpp" line="91"/>
+        <location filename="../widgets/cards/GraphicEQCardEditor.cpp" line="90"/>
         <source>Reset response</source>
         <translation type="unfinished">Réinitialiser la réponse</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/GraphicEQCardEditor.cpp" line="137"/>
+        <location filename="../widgets/cards/GraphicEQCardEditor.cpp" line="136"/>
         <source>Freq.</source>
         <translation type="unfinished">Fréq.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/GraphicEQCardEditor.cpp" line="149"/>
+        <location filename="../widgets/cards/GraphicEQCardEditor.cpp" line="148"/>
         <source>Gain</source>
         <translation type="unfinished">Gain</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/GraphicEQCardEditor.cpp" line="259"/>
+        <location filename="../widgets/cards/GraphicEQCardEditor.cpp" line="258"/>
         <source>Band %0 / %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/cards/GraphicEQCardEditor.cpp" line="265"/>
+        <location filename="../widgets/cards/GraphicEQCardEditor.cpp" line="264"/>
         <source>No bands</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/cards/GraphicEQCardEditor.cpp" line="317"/>
+        <location filename="../widgets/cards/GraphicEQCardEditor.cpp" line="316"/>
         <source>Import frequency response</source>
         <translation type="unfinished">Importer une réponse en fréquence</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/GraphicEQCardEditor.cpp" line="320"/>
-        <location filename="../widgets/cards/GraphicEQCardEditor.cpp" line="345"/>
+        <location filename="../widgets/cards/GraphicEQCardEditor.cpp" line="319"/>
+        <location filename="../widgets/cards/GraphicEQCardEditor.cpp" line="344"/>
         <source>Frequency response (*.csv)</source>
         <translation type="unfinished">Réponse en fréquence (*.csv)</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/GraphicEQCardEditor.cpp" line="321"/>
-        <location filename="../widgets/cards/GraphicEQCardEditor.cpp" line="346"/>
+        <location filename="../widgets/cards/GraphicEQCardEditor.cpp" line="320"/>
+        <location filename="../widgets/cards/GraphicEQCardEditor.cpp" line="345"/>
         <source>All files (*.*)</source>
         <translation type="unfinished">Tous les fichiers (*.*)</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/GraphicEQCardEditor.cpp" line="341"/>
+        <location filename="../widgets/cards/GraphicEQCardEditor.cpp" line="340"/>
         <source>Export frequency response</source>
         <translation type="unfinished">Exporter une réponse en fréquence</translation>
     </message>
@@ -2020,49 +2020,49 @@ Supprimer un terme (d&apos;addition)</translatorcomment>
 <context>
     <name>ImportExecutor</name>
     <message>
-        <location filename="../import/ImportExecutor.cpp" line="142"/>
+        <location filename="../import/ImportExecutor.cpp" line="167"/>
         <source>Import target directory is empty.</source>
         <translation>Le dossier cible de l&apos;importation est vide.</translation>
     </message>
     <message>
-        <location filename="../import/ImportExecutor.cpp" line="150"/>
+        <location filename="../import/ImportExecutor.cpp" line="175"/>
         <source>Could not create config directory %1.</source>
         <translation>Impossible de créer le dossier de configuration %1.</translation>
     </message>
     <message>
-        <location filename="../import/ImportExecutor.cpp" line="160"/>
+        <location filename="../import/ImportExecutor.cpp" line="185"/>
         <source>Destination outside the config directory, skipped: %1</source>
         <translation>Destination hors du dossier de configuration, ignorée : %1</translation>
     </message>
     <message>
-        <location filename="../import/ImportExecutor.cpp" line="167"/>
+        <location filename="../import/ImportExecutor.cpp" line="192"/>
         <source>Source missing, skipped: %1</source>
         <translation>Source manquante, ignorée : %1</translation>
     </message>
     <message>
-        <location filename="../import/ImportExecutor.cpp" line="175"/>
+        <location filename="../import/ImportExecutor.cpp" line="200"/>
         <source>Could not create %1.</source>
         <translation>Impossible de créer %1.</translation>
     </message>
     <message>
-        <location filename="../import/ImportExecutor.cpp" line="198"/>
+        <location filename="../import/ImportExecutor.cpp" line="223"/>
         <source>Could not overwrite %1.</source>
         <translation>Impossible d&apos;écraser %1.</translation>
     </message>
     <message>
-        <location filename="../import/ImportExecutor.cpp" line="231"/>
+        <location filename="../import/ImportExecutor.cpp" line="260"/>
         <source>Source kept because the copied file size could not be verified: %1</source>
         <translation>Source conservée car la taille du fichier copié n’a pas pu être vérifiée : %1</translation>
     </message>
     <message>
-        <location filename="../import/ImportExecutor.cpp" line="237"/>
+        <location filename="../import/ImportExecutor.cpp" line="266"/>
         <source>Could not remove source after copying: %1</source>
         <translation>Impossible de supprimer la source après la copie : %1</translation>
     </message>
     <message>
-        <location filename="../import/ImportExecutor.cpp" line="192"/>
-        <location filename="../import/ImportExecutor.cpp" line="205"/>
-        <location filename="../import/ImportExecutor.cpp" line="216"/>
+        <location filename="../import/ImportExecutor.cpp" line="217"/>
+        <location filename="../import/ImportExecutor.cpp" line="230"/>
+        <location filename="../import/ImportExecutor.cpp" line="245"/>
         <source>Failed to copy %1 to %2.</source>
         <translation>Échec de la copie de %1 vers %2.</translation>
     </message>
@@ -2070,32 +2070,32 @@ Supprimer un terme (d&apos;addition)</translatorcomment>
 <context>
     <name>IncludeCardEditor</name>
     <message>
-        <location filename="../widgets/cards/IncludeCardEditor.cpp" line="159"/>
+        <location filename="../widgets/cards/IncludeCardEditor.cpp" line="162"/>
         <source>Choose include file</source>
         <translation>Choisir le fichier à inclure</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/IncludeCardEditor.cpp" line="72"/>
+        <location filename="../widgets/cards/IncludeCardEditor.cpp" line="75"/>
         <source>Copy this file and its dependencies into the config directory</source>
         <translation>Copier ce fichier et ses dépendances dans le dossier de configuration</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/IncludeCardEditor.cpp" line="80"/>
+        <location filename="../widgets/cards/IncludeCardEditor.cpp" line="83"/>
         <source>Edit the included file in the editor</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/cards/IncludeCardEditor.cpp" line="111"/>
+        <location filename="../widgets/cards/IncludeCardEditor.cpp" line="114"/>
         <source>Include file</source>
         <translation>Fichier à inclure</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/IncludeCardEditor.cpp" line="112"/>
+        <location filename="../widgets/cards/IncludeCardEditor.cpp" line="115"/>
         <source>E-APO configurations (*.txt)</source>
         <translation>Configurations E-APO (*.txt)</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/IncludeCardEditor.cpp" line="149"/>
+        <location filename="../widgets/cards/IncludeCardEditor.cpp" line="152"/>
         <source>No file selected</source>
         <translation>Aucun fichier sélectionné</translation>
     </message>
@@ -2104,13 +2104,13 @@ Supprimer un terme (d&apos;addition)</translatorcomment>
         <translation type="vanished">Illisible par le service audio</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/IncludeCardEditor.cpp" line="158"/>
+        <location filename="../widgets/cards/IncludeCardEditor.cpp" line="161"/>
         <location filename="../widgets/cards/SubwooferRoutingCardEditor.cpp" line="653"/>
         <source>Locate...</source>
         <translation>Localiser...</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/IncludeCardEditor.cpp" line="159"/>
+        <location filename="../widgets/cards/IncludeCardEditor.cpp" line="162"/>
         <location filename="../widgets/cards/SubwooferRoutingCardEditor.cpp" line="654"/>
         <source>Locate the missing file</source>
         <translation>Localiser le fichier manquant</translation>
@@ -2154,7 +2154,7 @@ Supprimer un terme (d&apos;addition)</translatorcomment>
         <translation>Fichier introuvable</translation>
     </message>
     <message>
-        <location filename="../guis/IncludeFilterGUI.cpp" line="123"/>
+        <location filename="../guis/IncludeFilterGUI.cpp" line="124"/>
         <source>The file is not readable for the audio service.
 Change the file permissions or copy the file to the config directory.</source>
         <translation>Le fichier n&apos;est pas lisible par le service audio.
@@ -2324,17 +2324,17 @@ Alexander Walch</translation>
         <translation>Fichier</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="359"/>
+        <location filename="../MainWindow.ui" line="362"/>
         <source>Lat</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="544"/>
+        <location filename="../MainWindow.ui" line="547"/>
         <source>APO settings</source>
         <translation>Paramètres APO</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="547"/>
+        <location filename="../MainWindow.ui" line="550"/>
         <source>Run the Device Selector to install or remove Equalizer APO on audio devices</source>
         <translation>Lance le Device Selector pour installer ou retirer Equalizer APO sur les périphériques audio</translation>
     </message>
@@ -2359,239 +2359,263 @@ Alexander Walch</translation>
         <translation>Langue</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="109"/>
+        <location filename="../MainWindow.ui" line="112"/>
         <source>Troubleshooting</source>
         <translation>Dépannage</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="123"/>
-        <location filename="../MainWindow.ui" line="635"/>
+        <location filename="../MainWindow.ui" line="126"/>
+        <location filename="../MainWindow.ui" line="638"/>
         <source>Toolbar</source>
         <translation>Barre d&apos;outils</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="140"/>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="551"/>
+        <location filename="../MainWindow.ui" line="143"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="575"/>
         <source>Graph</source>
         <translation>Graphique</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="202"/>
+        <location filename="../MainWindow.ui" line="205"/>
         <source>From</source>
         <translation>De</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="223"/>
+        <location filename="../MainWindow.ui" line="226"/>
         <source>Channel</source>
         <translation>Canal</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="233"/>
+        <location filename="../MainWindow.ui" line="236"/>
         <source>Res</source>
         <translation>Rés</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="259"/>
+        <location filename="../MainWindow.ui" line="262"/>
         <source>Pos</source>
         <translation>Pos</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="267"/>
+        <location filename="../MainWindow.ui" line="270"/>
         <source>Top</source>
         <translation>Haut</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="272"/>
+        <location filename="../MainWindow.ui" line="275"/>
         <source>Bottom</source>
         <translation>Bas</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="277"/>
+        <location filename="../MainWindow.ui" line="280"/>
         <source>Right</source>
         <translation>Droite</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="288"/>
+        <location filename="../MainWindow.ui" line="291"/>
         <source>Include base delay</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="321"/>
+        <location filename="../MainWindow.ui" line="324"/>
         <source>Peak</source>
         <translation>Crête</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="404"/>
+        <location filename="../MainWindow.ui" line="407"/>
         <source>Init</source>
         <translation>Init</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="442"/>
+        <location filename="../MainWindow.ui" line="445"/>
         <source>CPU</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="552"/>
+        <location filename="../MainWindow.ui" line="555"/>
         <source>Open configuration folder</source>
         <translation>Ouvrir le dossier de configuration</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="555"/>
+        <location filename="../MainWindow.ui" line="558"/>
         <source>Show the folder the configuration files are read from</source>
         <translation>Affiche le dossier depuis lequel les fichiers de configuration sont lus</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="560"/>
+        <location filename="../MainWindow.ui" line="563"/>
         <source>Open program folder</source>
         <translation>Ouvrir le dossier du programme</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="563"/>
+        <location filename="../MainWindow.ui" line="566"/>
         <source>Show the folder this program is installed in</source>
         <translation>Affiche le dossier dans lequel ce programme est installé</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="568"/>
+        <location filename="../MainWindow.ui" line="571"/>
         <source>Undo</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="576"/>
+        <location filename="../MainWindow.ui" line="579"/>
         <source>Redo</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="643"/>
+        <location filename="../MainWindow.ui" line="646"/>
         <source>Analysis panel</source>
         <translation>Panneau d&apos;analyse</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="215"/>
+        <location filename="../MainWindow.ui" line="218"/>
         <source>Current file</source>
         <translation>Fichier actuel</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="483"/>
+        <location filename="../MainWindow.ui" line="486"/>
         <source>New</source>
         <translation>Nouveau</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="495"/>
         <location filename="../MainWindow.ui" line="498"/>
+        <location filename="../MainWindow.ui" line="501"/>
         <source>Open</source>
         <translation>Ouvrir</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="510"/>
         <location filename="../MainWindow.ui" line="513"/>
+        <location filename="../MainWindow.ui" line="516"/>
         <source>Save</source>
         <translation>Sauvegarder</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="525"/>
         <location filename="../MainWindow.ui" line="528"/>
+        <location filename="../MainWindow.ui" line="531"/>
         <source>Save as...</source>
         <translation>Sauvegarder sous...</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="536"/>
+        <location filename="../MainWindow.ui" line="539"/>
         <source>Exit</source>
         <translation>Sortie</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="588"/>
+        <location filename="../MainWindow.ui" line="591"/>
         <source>Cut</source>
         <translation>Couper</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="600"/>
+        <location filename="../MainWindow.ui" line="603"/>
         <source>Copy</source>
         <translation>Copier</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="612"/>
+        <location filename="../MainWindow.ui" line="615"/>
         <source>Paste</source>
         <translation>Coller</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="624"/>
+        <location filename="../MainWindow.ui" line="627"/>
         <source>Delete</source>
         <translation>Supprimer</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="648"/>
+        <location filename="../MainWindow.ui" line="651"/>
         <source>Reset all global preferences</source>
         <translation>Réinitialiser toutes les préférences globales</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="653"/>
+        <location filename="../MainWindow.ui" line="656"/>
         <source>Reset all file-specific preferences</source>
         <translation>Réinitialiser toutes les préférences spécifiques du fichier</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="664"/>
+        <location filename="../MainWindow.ui" line="667"/>
         <source>Automatic updates</source>
         <translation>Mises à jour automatiques</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="669"/>
+        <location filename="../MainWindow.ui" line="678"/>
+        <source>Ignore silence in convolution</source>
+        <translation>Ignorer le silence dans la convolution</translation>
+    </message>
+    <message>
+        <location filename="../MainWindow.ui" line="681"/>
+        <source>Cuts the silent end off impulse responses that Convolution and MultiConvolution load. A long silent tail costs as much processing as sound does and can cause dropouts. Applies to every device. Changing it asks for administrator approval.</source>
+        <translation>Supprime le silence à la fin des réponses impulsionnelles chargées par Convolution et MultiConvolution. Le silence demande autant de calculs que le son. Une longue portion silencieuse à la fin peut donc provoquer des coupures audio. S’applique à tous les périphériques. Windows demande l’accord d’un administrateur à chaque modification.</translation>
+    </message>
+    <message>
+        <location filename="../MainWindow.ui" line="692"/>
+        <source>Multi-core convolution processing</source>
+        <translation>Traitement de la convolution sur plusieurs cœurs</translation>
+    </message>
+    <message>
+        <location filename="../MainWindow.ui" line="695"/>
+        <source>Spreads the work of Convolution and MultiConvolution over several CPU cores, so long impulse responses on many channels no longer load a single core. The sound and the latency stay the same.
+
+It is optional because it starts extra audio threads. Turn it off if it causes dropouts on your system. Applies to every device. Changing it asks for administrator approval.</source>
+        <translation>Répartit les calculs de Convolution et MultiConvolution sur plusieurs cœurs du processeur, pour que les longues réponses impulsionnelles sur de nombreux canaux ne sollicitent plus un seul cœur. Le son et la latence restent inchangés.
+
+Cette option est facultative, car elle lance des threads audio supplémentaires. Désactivez-la si elle provoque des coupures audio sur votre système. S’applique à tous les périphériques. Windows demande l’accord d’un administrateur à chaque modification.</translation>
+    </message>
+    <message>
+        <location filename="../MainWindow.ui" line="702"/>
         <source>Restart Windows audio service</source>
         <translation>Redémarrer le service audio Windows</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="674"/>
-        <location filename="../MainWindow.cpp" line="402"/>
+        <location filename="../MainWindow.ui" line="707"/>
+        <location filename="../MainWindow.cpp" line="489"/>
         <source>Check for updates</source>
         <translation>Rechercher des mises à jour</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="679"/>
+        <location filename="../MainWindow.ui" line="712"/>
         <source>Report a problem</source>
         <translation>Signaler un problème</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="688"/>
+        <location filename="../MainWindow.ui" line="721"/>
         <source>Select all</source>
         <translation>Tout sélectionner</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="118"/>
+        <location filename="../MainWindow.cpp" line="147"/>
         <source>Equalizer APO %0 Configuration Editor</source>
         <translation>Equalizer APO %0 Éditeur de configuration</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="133"/>
+        <location filename="../MainWindow.cpp" line="162"/>
         <source>Instant mode</source>
         <translation>Mode instantané</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="137"/>
+        <location filename="../MainWindow.cpp" line="166"/>
         <source>Changes are saved immediately</source>
         <translation>Les modifications sont enregistrées immédiatement</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="134"/>
-        <location filename="../MainWindowParts/MainWindow.Edit.cpp" line="95"/>
+        <location filename="../MainWindow.cpp" line="163"/>
+        <location filename="../MainWindowParts/MainWindow.Edit.cpp" line="101"/>
         <source>Saved</source>
         <translation>Enregistré</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="138"/>
+        <location filename="../MainWindow.cpp" line="167"/>
         <source>Current file save state</source>
         <translation>État d&apos;enregistrement du fichier actuel</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="135"/>
+        <location filename="../MainWindow.cpp" line="164"/>
         <source>Device</source>
         <translation>Périphérique</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="139"/>
+        <location filename="../MainWindow.cpp" line="168"/>
         <source>Whether EqualizerAPO is processing this device&apos;s stream natively, or forwarding it without applying filters.</source>
         <translation>Indique si EqualizerAPO traite le flux de ce périphérique nativement ou s&apos;il le transfère sans appliquer de filtres.</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="136"/>
+        <location filename="../MainWindow.cpp" line="165"/>
         <source>Channels</source>
         <translation>Canaux</translation>
     </message>
@@ -2600,89 +2624,94 @@ Alexander Walch</translation>
         <translation type="vanished">Défaut</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="152"/>
+        <location filename="../MainWindow.cpp" line="181"/>
         <source>Default (%1 - %2)</source>
         <translation>Défaut (%1 - %2)</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="155"/>
+        <location filename="../MainWindow.cpp" line="184"/>
         <source>Playback devices:</source>
         <translation>Périphériques de lecture:</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="166"/>
+        <location filename="../MainWindow.cpp" line="195"/>
         <source>Capture devices:</source>
         <translation>Périphériques de capture:</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="271"/>
+        <location filename="../MainWindow.cpp" line="300"/>
         <source>Automatic (%0)</source>
         <translation>Automatique (%0)</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="314"/>
+        <location filename="../MainWindow.cpp" line="351"/>
         <source>An update has been downloaded and will be applied when you close the editor.</source>
         <translation>Une mise à jour a été téléchargée et sera appliquée à la fermeture de l’éditeur.</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="315"/>
+        <location filename="../MainWindow.cpp" line="352"/>
         <source>Update %0 has been downloaded and will be applied when you close the editor.</source>
         <translation>La mise à jour %0 a été téléchargée et sera appliquée à la fermeture de l’éditeur.</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="322"/>
-        <location filename="../MainWindow.cpp" line="345"/>
-        <location filename="../MainWindow.cpp" line="349"/>
+        <location filename="../MainWindow.cpp" line="359"/>
+        <location filename="../MainWindow.cpp" line="382"/>
+        <location filename="../MainWindow.cpp" line="386"/>
         <source>Restart Windows audio</source>
         <translation>Redémarrer l’audio Windows</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="323"/>
+        <location filename="../MainWindow.cpp" line="360"/>
         <source>Restart Windows audio now? Sound stops for a few seconds.</source>
         <translation>Redémarrer l’audio Windows maintenant ? Le son sera interrompu pendant quelques secondes.</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="346"/>
+        <location filename="../MainWindow.cpp" line="383"/>
         <source>Windows audio has been restarted.</source>
         <translation>L’audio Windows a été redémarré.</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="350"/>
+        <location filename="../MainWindow.cpp" line="387"/>
         <source>Windows audio could not be restarted. Restart the computer to load the installed version.</source>
         <translation>Impossible de redémarrer l’audio Windows. Redémarrez l’ordinateur pour charger la version installée.</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="407"/>
+        <location filename="../MainWindow.cpp" line="441"/>
+        <source>The setting could not be changed.</source>
+        <translation>Le paramètre n’a pas pu être modifié.</translation>
+    </message>
+    <message>
+        <location filename="../MainWindow.cpp" line="494"/>
         <source>This copy was not installed by the installer, so it cannot update itself.</source>
         <translation>Cette copie n’a pas été installée avec le programme d’installation et ne peut donc pas se mettre à jour elle-même.</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="410"/>
+        <location filename="../MainWindow.cpp" line="497"/>
         <source>You have the latest version (%1).</source>
         <translation>Vous utilisez la dernière version (%1).</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="418"/>
+        <location filename="../MainWindow.cpp" line="505"/>
         <source>Could not check for updates. Check the internet connection and try again.</source>
         <translation>Impossible de rechercher des mises à jour. Vérifiez la connexion Internet et réessayez.</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="445"/>
+        <location filename="../MainWindow.cpp" line="535"/>
         <source>Windows audio service</source>
         <translation>Service audio Windows</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="446"/>
+        <location filename="../MainWindow.cpp" line="536"/>
         <source>The Windows audio service is not running. Sound will not play until it is started.</source>
         <translation>Le service audio Windows n’est pas en cours d’exécution. Aucun son ne sera lu tant qu’il n’aura pas été démarré.</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="462"/>
+        <location filename="../MainWindow.cpp" line="552"/>
         <source>Audio engine out of date</source>
         <translation>Moteur audio à mettre à jour</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="463"/>
+        <location filename="../MainWindow.cpp" line="553"/>
         <source>The audio engine is still running Equalizer APO %1, but %2 is installed. Windows audio has to restart before the new version takes over.
 
 Restart Windows audio now? Sound stops for a few seconds.</source>
@@ -2691,12 +2720,12 @@ Restart Windows audio now? Sound stops for a few seconds.</source>
 Redémarrer l’audio Windows maintenant ? Le son sera interrompu pendant quelques secondes.</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="493"/>
+        <location filename="../MainWindow.cpp" line="583"/>
         <source>Audio folder access</source>
         <translation>Accès au dossier pour le service audio</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="494"/>
+        <location filename="../MainWindow.cpp" line="584"/>
         <source>The Windows audio service cannot read this folder:
 %0
 
@@ -2707,36 +2736,36 @@ Run tools\Repair-EqualizerAPO.ps1 from the installation folder as administrator 
 Exécutez tools\Repair-EqualizerAPO.ps1 depuis le dossier d’installation en tant qu’administrateur pour rétablir l’accès.</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="499"/>
+        <location filename="../MainWindow.cpp" line="589"/>
         <source>Registry problem</source>
         <translation>Problème de registre</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="499"/>
+        <location filename="../MainWindow.cpp" line="589"/>
         <source>A registry value that is required for the operation of Equalizer APO is not set correctly.
 Do you want to run the Device Selector application to fix the problem?</source>
         <translation>Une valeur de registre requise pour le fonctionnement d’Equalizer APO n’est pas définie correctement.
 Voulez-vous exécuter l’application Device Selector (Sélecteur de périphérique) pour résoudre le problème?</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="508"/>
+        <location filename="../MainWindow.cpp" line="598"/>
         <source>APO not installed to device</source>
         <translation>APO non installé sur le périphérique</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="508"/>
+        <location filename="../MainWindow.cpp" line="598"/>
         <source>Equalizer APO has not been installed to the selected device.
 Do you want to run the Device Selector application to fix the problem?</source>
         <translation>Equalizer APO n’a pas été installé sur le périphérique sélectionné.
 Voulez-vous exécuter l’application Device Selector (Sélecteur de périphérique) pour résoudre le problème?</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="566"/>
+        <location filename="../MainWindow.cpp" line="656"/>
         <source>EQ inactive on some devices</source>
         <translation>EQ inactif sur certains périphériques</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="567"/>
+        <location filename="../MainWindow.cpp" line="657"/>
         <source>EqualizerAPO can only process IEEE_FLOAT 32/64-bit streams natively. The following installed devices currently use a different format, so audio passes through them without any filter being applied:
 
 %0
@@ -2749,12 +2778,12 @@ This is not a crash — sound still reaches the device, but no EQ. Switch the de
 Il ne s&apos;agit pas d&apos;un plantage : le son atteint toujours le périphérique, mais sans EQ. Si vous avez besoin de filtrage, réglez le format par défaut du périphérique sur un format IEEE_FLOAT 32 bits dans les Paramètres de son.</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="602"/>
+        <location filename="../MainWindow.cpp" line="692"/>
         <source>Audio enhancements disabled</source>
         <translation>Améliorations audio désactivées</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="602"/>
+        <location filename="../MainWindow.cpp" line="692"/>
         <source>Audio enhancements are not enabled for the device
 %0 %1.
 Do you want to run the Device Selector application to fix the problem?</source>
@@ -2763,36 +2792,36 @@ Do you want to run the Device Selector application to fix the problem?</source>
 Voulez-vous exécuter l’application Device Selector (Sélecteur de périphérique) pour résoudre le problème?</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="641"/>
-        <location filename="../MainWindow.cpp" line="645"/>
+        <location filename="../MainWindow.cpp" line="734"/>
+        <location filename="../MainWindow.cpp" line="738"/>
         <source>Device Selector</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="642"/>
+        <location filename="../MainWindow.cpp" line="735"/>
         <source>The Device Selector was not opened. It needs administrator approval to manage audio devices; you can try again anytime via File &gt; APO settings.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="645"/>
+        <location filename="../MainWindow.cpp" line="738"/>
         <source>The Device Selector could not be opened:
 %1</source>
         <translation>Impossible d’ouvrir Device Selector :
 %1</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.FileIO.cpp" line="71"/>
-        <location filename="../MainWindowParts/MainWindow.FileIO.cpp" line="111"/>
+        <location filename="../MainWindowParts/MainWindow.FileIO.cpp" line="80"/>
+        <location filename="../MainWindowParts/MainWindow.FileIO.cpp" line="120"/>
         <source>Error</source>
         <translation>Erreur</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.FileIO.cpp" line="71"/>
+        <location filename="../MainWindowParts/MainWindow.FileIO.cpp" line="80"/>
         <source>Error while reading configuration file: %0</source>
         <translation>Erreur lors de la lecture du fichier de configuration: %0</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.FileIO.cpp" line="112"/>
+        <location filename="../MainWindowParts/MainWindow.FileIO.cpp" line="121"/>
         <source>Error while writing configuration file: %0</source>
         <translation>Erreur lors de l&apos;écriture du fichier de configuration: %0</translation>
     </message>
@@ -2855,48 +2884,48 @@ Voulez-vous exécuter l’application Device Selector (Sélecteur de périphéri
         <translation>Le format de flux de ce périphérique est %0 (conteneur %1 bits). EqualizerAPO ne traite nativement que les flux IEEE_FLOAT 32/64 bits ; l&apos;audio est donc transféré sans qu&apos;aucun filtre soit appliqué. Si vous avez besoin de filtrage sur ce périphérique, réglez son format par défaut sur un format IEEE_FLOAT 32 bits dans les Paramètres de son.</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.FileActions.cpp" line="65"/>
+        <location filename="../MainWindowParts/MainWindow.FileActions.cpp" line="73"/>
         <source>Open file</source>
         <translation>Ouvrir un fichier</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.FileActions.cpp" line="67"/>
-        <location filename="../MainWindowParts/MainWindow.FileActions.cpp" line="116"/>
+        <location filename="../MainWindowParts/MainWindow.FileActions.cpp" line="75"/>
+        <location filename="../MainWindowParts/MainWindow.FileActions.cpp" line="124"/>
         <source>E-APO configurations (*.txt)</source>
         <translation>Configurations E-APO (*.txt)</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.FileActions.cpp" line="113"/>
+        <location filename="../MainWindowParts/MainWindow.FileActions.cpp" line="121"/>
         <source>Save file as</source>
         <translation>Enregistrer le fichier sous</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.FileActions.cpp" line="131"/>
+        <location filename="../MainWindowParts/MainWindow.FileActions.cpp" line="139"/>
         <source>Unsaved</source>
         <translation>Non enregistré</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Analysis.cpp" line="158"/>
+        <location filename="../MainWindowParts/MainWindow.Analysis.cpp" line="170"/>
         <source>Mag</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Analysis.cpp" line="158"/>
+        <location filename="../MainWindowParts/MainWindow.Analysis.cpp" line="170"/>
         <source>Phase</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Analysis.cpp" line="158"/>
+        <location filename="../MainWindowParts/MainWindow.Analysis.cpp" line="170"/>
         <source>GD</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Analysis.cpp" line="160"/>
+        <location filename="../MainWindowParts/MainWindow.Analysis.cpp" line="172"/>
         <source>What the graph shows: magnitude in dB, phase in degrees, or group delay in ms.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Analysis.cpp" line="162"/>
+        <location filename="../MainWindowParts/MainWindow.Analysis.cpp" line="174"/>
         <source>The analyzer removes the configuration&apos;s bulk delay before measuring, so a filter&apos;s own phase is readable. Switch this on to put that delay back into the reading.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2937,61 +2966,61 @@ Voulez-vous exécuter l’application Device Selector (Sélecteur de périphéri
         <translation>%0 ms</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="209"/>
+        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="216"/>
         <source>Gain knobs will cover ± this many dB:</source>
         <translation>Les boutons de gain couvriront ± ce nombre de dB :</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="100"/>
-        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="266"/>
-        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="293"/>
-        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="320"/>
-        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="344"/>
+        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="107"/>
+        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="273"/>
+        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="300"/>
+        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="327"/>
+        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="351"/>
         <source>Restart required</source>
         <translation>Redémarrage requis</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="100"/>
-        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="266"/>
-        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="293"/>
-        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="320"/>
-        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="344"/>
+        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="107"/>
+        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="273"/>
+        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="300"/>
+        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="327"/>
+        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="351"/>
         <source>Configuration Editor will be restarted to apply the changed settings. Proceed?</source>
         <translation>L&apos;éditeur de configuration sera redémarré pour appliquer les paramètres modifiés. Procéder?</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Edit.cpp" line="95"/>
-        <location filename="../MainWindowParts/MainWindow.FileActions.cpp" line="184"/>
+        <location filename="../MainWindowParts/MainWindow.Edit.cpp" line="101"/>
+        <location filename="../MainWindowParts/MainWindow.FileActions.cpp" line="194"/>
         <source>Unsaved changes</source>
         <translation>Modifications non enregistrées</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Edit.cpp" line="161"/>
+        <location filename="../MainWindowParts/MainWindow.Edit.cpp" line="167"/>
         <source>Filter removed.</source>
         <translation>Filtre supprimé.</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Edit.cpp" line="161"/>
+        <location filename="../MainWindowParts/MainWindow.Edit.cpp" line="167"/>
         <source>%1 filters removed.</source>
         <translation>%1 filtres supprimés.</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.FileActions.cpp" line="185"/>
+        <location filename="../MainWindowParts/MainWindow.FileActions.cpp" line="195"/>
         <source>The configuration file %0 has unsaved changes.</source>
         <translation>Le fichier de configuration %0 comporte des modifications non enregistrées.</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.FileActions.cpp" line="186"/>
+        <location filename="../MainWindowParts/MainWindow.FileActions.cpp" line="196"/>
         <source>Do you want to save the changes before closing the file?</source>
         <translation>Voulez-vous enregistrer les modifications avant de fermer le fichier?</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="321"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="345"/>
         <source>Interface</source>
         <translation>Interface</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="325"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="349"/>
         <source>Modern cards</source>
         <translation>Cartes modernes</translation>
     </message>
@@ -3000,99 +3029,99 @@ Voulez-vous exécuter l’application Device Selector (Sélecteur de périphéri
         <translation type="vanished">Lignes classiques</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="361"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="385"/>
         <source>Legacy editor</source>
         <translation>Éditeur classique</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="310"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="334"/>
         <source>Studio Glass</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="311"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="335"/>
         <source>Precision Minimal</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="312"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="336"/>
         <source>Stock Flat</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="313"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="337"/>
         <source>Hardware Rack</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="314"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="338"/>
         <source>Signal Matrix</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="326"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="350"/>
         <source>Modern rows</source>
         <translation>Lignes modernes</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="368"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="392"/>
         <source>Dark theme</source>
         <translation>Thème sombre</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="382"/>
-        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="208"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="406"/>
+        <location filename="../MainWindowParts/MainWindow.ViewActions.cpp" line="215"/>
         <source>Knob gain range</source>
         <translation>Plage de gain des boutons</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="387"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="411"/>
         <source>±%1 dB</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="392"/>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="494"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="416"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="518"/>
         <source>Custom...</source>
         <translation>Personnalisé...</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="402"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="426"/>
         <source>Fullscreen graph</source>
         <translation>Graphique plein écran</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="411"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="435"/>
         <source>Native title bar</source>
         <translation>Barre de titre native</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="419"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="443"/>
         <source>Windows file dialog</source>
         <translation>Boîte de dialogue de fichiers Windows</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="495"/>
+        <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="519"/>
         <source>Custom (±%1 dB)...</source>
         <translation>Personnalisé (±%1 dB)...</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Device.cpp" line="78"/>
+        <location filename="../MainWindowParts/MainWindow.Device.cpp" line="81"/>
         <source>From device (%1)</source>
         <translation>Depuis le périphérique (%1)</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Device.cpp" line="80"/>
+        <location filename="../MainWindowParts/MainWindow.Device.cpp" line="83"/>
         <source>From device (%1 channels)</source>
         <translation>Depuis le périphérique (%1 canaux)</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Device.cpp" line="82"/>
+        <location filename="../MainWindowParts/MainWindow.Device.cpp" line="85"/>
         <source>From device (? channels)</source>
         <translation>Depuis le périphérique (? canaux)</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Device.cpp" line="86"/>
+        <location filename="../MainWindowParts/MainWindow.Device.cpp" line="89"/>
         <source>From device (?)</source>
         <translation>Depuis le périphérique (?)</translation>
     </message>
@@ -3139,78 +3168,78 @@ Voulez-vous exécuter l’application Device Selector (Sélecteur de périphéri
 <context>
     <name>MultiConvolutionCardEditor</name>
     <message>
-        <location filename="../widgets/cards/MultiConvolutionCardEditor.cpp" line="90"/>
+        <location filename="../widgets/cards/MultiConvolutionCardEditor.cpp" line="94"/>
         <source>Copy this file into the config directory</source>
         <translation>Copier ce fichier dans le dossier de configuration</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/MultiConvolutionCardEditor.cpp" line="108"/>
+        <location filename="../widgets/cards/MultiConvolutionCardEditor.cpp" line="112"/>
         <source>Channel mapping</source>
         <translation>Mappage des canaux</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/MultiConvolutionCardEditor.cpp" line="117"/>
+        <location filename="../widgets/cards/MultiConvolutionCardEditor.cpp" line="121"/>
         <source>Add an output channel (a new name creates a virtual channel)</source>
         <translation>Ajouter un canal de sortie (un nouveau nom crée un canal virtuel)</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/MultiConvolutionCardEditor.cpp" line="201"/>
+        <location filename="../widgets/cards/MultiConvolutionCardEditor.cpp" line="205"/>
         <source>Add output channel</source>
         <translation>Ajouter un canal de sortie</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/MultiConvolutionCardEditor.cpp" line="202"/>
+        <location filename="../widgets/cards/MultiConvolutionCardEditor.cpp" line="206"/>
         <source>Channel name (an unknown name creates a virtual channel):</source>
         <translation>Nom du canal (un nom inconnu crée un canal virtuel) :</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/MultiConvolutionCardEditor.cpp" line="278"/>
-        <location filename="../widgets/cards/MultiConvolutionCardEditor.cpp" line="373"/>
+        <location filename="../widgets/cards/MultiConvolutionCardEditor.cpp" line="282"/>
+        <location filename="../widgets/cards/MultiConvolutionCardEditor.cpp" line="377"/>
         <source>Select impulse response file</source>
         <translation>Sélectionner le fichier de réponse impulsionnelle</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/MultiConvolutionCardEditor.cpp" line="279"/>
+        <location filename="../widgets/cards/MultiConvolutionCardEditor.cpp" line="283"/>
         <source>Impulse response (*.wav *.flac *.ogg)</source>
         <translation>Réponse impulsionnelle (*.wav *.flac *.ogg)</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/MultiConvolutionCardEditor.cpp" line="303"/>
+        <location filename="../widgets/cards/MultiConvolutionCardEditor.cpp" line="307"/>
         <source>No file selected</source>
         <translation>Aucun fichier sélectionné</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/MultiConvolutionCardEditor.cpp" line="316"/>
+        <location filename="../widgets/cards/MultiConvolutionCardEditor.cpp" line="320"/>
         <source>Unsupported file format</source>
         <translation>Format de fichier non pris en charge</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/MultiConvolutionCardEditor.cpp" line="325"/>
+        <location filename="../widgets/cards/MultiConvolutionCardEditor.cpp" line="329"/>
         <source>%1 ms</source>
         <translation>%1 ms</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/MultiConvolutionCardEditor.cpp" line="326"/>
+        <location filename="../widgets/cards/MultiConvolutionCardEditor.cpp" line="330"/>
         <source>%1 samples</source>
         <translation>%1 éch.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/MultiConvolutionCardEditor.cpp" line="327"/>
+        <location filename="../widgets/cards/MultiConvolutionCardEditor.cpp" line="331"/>
         <source>%1 Hz</source>
         <translation>%1 Hz</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/MultiConvolutionCardEditor.cpp" line="328"/>
+        <location filename="../widgets/cards/MultiConvolutionCardEditor.cpp" line="332"/>
         <source>%1 ch</source>
         <translation>%1 can.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/MultiConvolutionCardEditor.cpp" line="333"/>
+        <location filename="../widgets/cards/MultiConvolutionCardEditor.cpp" line="337"/>
         <source>Sample rate does not match the device (%1 Hz)</source>
         <translation>La fréquence d&apos;échantillonnage ne correspond pas au périphérique (%1 Hz)</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/MultiConvolutionCardEditor.cpp" line="351"/>
+        <location filename="../widgets/cards/MultiConvolutionCardEditor.cpp" line="355"/>
         <source>Mapping references channel %1, but the file has %2 channels</source>
         <translation>Le mappage référence le canal %1, mais le fichier ne compte que %2 canaux</translation>
     </message>
@@ -3219,12 +3248,12 @@ Voulez-vous exécuter l’application Device Selector (Sélecteur de périphéri
         <translation type="vanished">Illisible par le service audio</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/MultiConvolutionCardEditor.cpp" line="372"/>
+        <location filename="../widgets/cards/MultiConvolutionCardEditor.cpp" line="376"/>
         <source>Locate...</source>
         <translation>Localiser...</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/MultiConvolutionCardEditor.cpp" line="373"/>
+        <location filename="../widgets/cards/MultiConvolutionCardEditor.cpp" line="377"/>
         <source>Locate the missing file</source>
         <translation>Localiser le fichier manquant</translation>
     </message>
@@ -3452,67 +3481,67 @@ Voulez-vous exécuter l’application Device Selector (Sélecteur de périphéri
 <context>
     <name>SendCardEditor</name>
     <message>
-        <location filename="../widgets/cards/SendCardEditor.cpp" line="67"/>
+        <location filename="../widgets/cards/SendCardEditor.cpp" line="68"/>
         <source>To</source>
         <translation>Vers</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/SendCardEditor.cpp" line="70"/>
+        <location filename="../widgets/cards/SendCardEditor.cpp" line="71"/>
         <source>The playback endpoint that receives these channels</source>
         <translation>Le point de terminaison de lecture qui reçoit ces canaux</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/SendCardEditor.cpp" line="80"/>
+        <location filename="../widgets/cards/SendCardEditor.cpp" line="81"/>
         <source>Mix with its audio</source>
         <translation>Mélanger à son audio</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/SendCardEditor.cpp" line="81"/>
+        <location filename="../widgets/cards/SendCardEditor.cpp" line="82"/>
         <source>Replace its audio</source>
         <translation>Remplacer son audio</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/SendCardEditor.cpp" line="82"/>
+        <location filename="../widgets/cards/SendCardEditor.cpp" line="83"/>
         <source>Whether the received channels are added to what the endpoint already plays, or take its place</source>
         <translation>Mélanger les canaux reçus à l’audio déjà lu par le point de terminaison, ou remplacer cet audio</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/SendCardEditor.cpp" line="86"/>
+        <location filename="../widgets/cards/SendCardEditor.cpp" line="87"/>
         <source>Latency</source>
         <translation>Latence</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/SendCardEditor.cpp" line="89"/>
+        <location filename="../widgets/cards/SendCardEditor.cpp" line="90"/>
         <source>Default</source>
         <translation>Défaut</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/SendCardEditor.cpp" line="90"/>
+        <location filename="../widgets/cards/SendCardEditor.cpp" line="91"/>
         <source>Milliseconds, or a whole number followed by &quot;samples&quot;. Empty uses two processing periods of this device; raise it if the log reports underruns.</source>
         <translation>Millisecondes, ou un entier suivi de &quot;samples&quot;. Si le champ est vide, le délai vaut deux périodes de traitement de ce périphérique. Augmentez la valeur si le journal signale des sous-alimentations du tampon.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/SendCardEditor.cpp" line="98"/>
+        <location filename="../widgets/cards/SendCardEditor.cpp" line="99"/>
         <source>Delay this device to match</source>
         <translation>Retarder pour synchroniser</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/SendCardEditor.cpp" line="100"/>
+        <location filename="../widgets/cards/SendCardEditor.cpp" line="101"/>
         <source>Delays this device&apos;s own channels by the same latency, so both devices play in time</source>
         <translation>Retarde les canaux propres à ce périphérique de la même durée pour que les deux périphériques jouent en même temps</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/SendCardEditor.cpp" line="115"/>
+        <location filename="../widgets/cards/SendCardEditor.cpp" line="116"/>
         <source>Channel mapping</source>
         <translation>Mappage des canaux</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/SendCardEditor.cpp" line="207"/>
+        <location filename="../widgets/cards/SendCardEditor.cpp" line="210"/>
         <source>The Send option of this endpoint is off in the Device Selector</source>
         <translation>L’option Envoi de ce point de terminaison est désactivée dans le Device Selector</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/SendCardEditor.cpp" line="210"/>
+        <location filename="../widgets/cards/SendCardEditor.cpp" line="213"/>
         <source>Choose an endpoint</source>
         <translation>Choisir un point de terminaison</translation>
     </message>
@@ -4058,44 +4087,44 @@ Voulez-vous exécuter l’application Device Selector (Sélecteur de périphéri
 <context>
     <name>VSTCardEditor</name>
     <message>
-        <location filename="../widgets/cards/VSTCardEditor.cpp" line="547"/>
-        <location filename="../widgets/cards/VSTCardEditor.cpp" line="647"/>
+        <location filename="../widgets/cards/VSTCardEditor.cpp" line="553"/>
+        <location filename="../widgets/cards/VSTCardEditor.cpp" line="634"/>
         <source>Select VST plugin</source>
         <translation>Sélectionner le plugin VST</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTCardEditor.cpp" line="108"/>
-        <location filename="../widgets/cards/VSTCardEditor.cpp" line="703"/>
+        <location filename="../widgets/cards/VSTCardEditor.cpp" line="112"/>
+        <location filename="../widgets/cards/VSTCardEditor.cpp" line="690"/>
         <source>Open panel</source>
         <translation>Ouvrir le panneau</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTCardEditor.cpp" line="103"/>
+        <location filename="../widgets/cards/VSTCardEditor.cpp" line="107"/>
         <source>Copy the library into the config directory so the audio service can read it</source>
         <translation>Copier la bibliothèque dans le répertoire de configuration pour que le service audio puisse la lire</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTCardEditor.cpp" line="119"/>
+        <location filename="../widgets/cards/VSTCardEditor.cpp" line="123"/>
         <source>Embed panel in card</source>
         <translation>Intégrer le panneau dans la carte</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTCardEditor.cpp" line="125"/>
+        <location filename="../widgets/cards/VSTCardEditor.cpp" line="129"/>
         <source>Remove Input/Output layouts</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTCardEditor.cpp" line="126"/>
+        <location filename="../widgets/cards/VSTCardEditor.cpp" line="130"/>
         <source>Deletes the saved VST3 bus layouts from this line.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTCardEditor.cpp" line="132"/>
+        <location filename="../widgets/cards/VSTCardEditor.cpp" line="136"/>
         <source>Remove channel fill</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTCardEditor.cpp" line="133"/>
+        <location filename="../widgets/cards/VSTCardEditor.cpp" line="137"/>
         <source>Deletes the saved per-slot channel lists from this line.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4116,7 +4145,7 @@ Voulez-vous exécuter l’application Device Selector (Sélecteur de périphéri
         <translation type="vanished">Le plugin a planté lors de l&apos;initialisation.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTCardEditor.cpp" line="438"/>
+        <location filename="../widgets/cards/VSTCardEditor.cpp" line="444"/>
         <source>No plugin selected</source>
         <translation>Aucun plugin sélectionné</translation>
     </message>
@@ -4125,12 +4154,12 @@ Voulez-vous exécuter l’application Device Selector (Sélecteur de périphéri
         <translation type="vanished">Illisible par le service audio</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTCardEditor.cpp" line="546"/>
+        <location filename="../widgets/cards/VSTCardEditor.cpp" line="552"/>
         <source>Locate...</source>
         <translation>Localiser...</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTCardEditor.cpp" line="547"/>
+        <location filename="../widgets/cards/VSTCardEditor.cpp" line="553"/>
         <source>Locate the missing plugin library</source>
         <translation>Localiser la bibliothèque de plugin manquante</translation>
     </message>
@@ -4171,7 +4200,7 @@ Voulez-vous exécuter l’application Device Selector (Sélecteur de périphéri
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTCardEditor.cpp" line="647"/>
+        <location filename="../widgets/cards/VSTCardEditor.cpp" line="634"/>
         <source>VST plugins (*.dll *.vst3)</source>
         <translation>Plugins VST (*.dll *.vst3)</translation>
     </message>
@@ -4180,7 +4209,7 @@ Voulez-vous exécuter l’application Device Selector (Sélecteur de périphéri
         <translation type="vanished">Le plugin a planté à l&apos;ouverture du panneau.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTCardEditor.cpp" line="703"/>
+        <location filename="../widgets/cards/VSTCardEditor.cpp" line="690"/>
         <source>Close panel</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4193,7 +4222,7 @@ Change the file permissions or copy the files to the config directory.</source>
 Modifiez les autorisations des fichiers ou copiez les fichiers dans le dossier de configuration.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTCardEditor.cpp" line="541"/>
+        <location filename="../widgets/cards/VSTCardEditor.cpp" line="547"/>
         <source>Loading plugin...</source>
         <translation>Chargement du plugin...</translation>
     </message>
@@ -4201,24 +4230,24 @@ Modifiez les autorisations des fichiers ou copiez les fichiers dans le dossier d
 <context>
     <name>VSTPluginFilterGUI</name>
     <message>
-        <location filename="../widgets/cards/VSTPluginSession.cpp" line="735"/>
+        <location filename="../widgets/cards/VSTPluginSession.cpp" line="758"/>
         <source>The Editor closed unexpectedly while this plug-in&apos;s panel was open, so the panel was not reopened. Open it again from the card.</source>
         <translation>L&apos;éditeur s&apos;est fermé de manière inattendue alors que le panneau de ce plugin était ouvert. Le panneau n&apos;a donc pas été rouvert automatiquement. Rouvrez-le depuis la carte.</translation>
     </message>
     <message>
-        <location filename="../guis/VSTPluginFilterGUI.cpp" line="71"/>
+        <location filename="../guis/VSTPluginFilterGUI.cpp" line="73"/>
         <source>Stereo input</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../guis/VSTPluginFilterGUI.cpp" line="74"/>
-        <location filename="../guis/VSTPluginFilterGUI.cpp" line="314"/>
+        <location filename="../guis/VSTPluginFilterGUI.cpp" line="76"/>
+        <location filename="../guis/VSTPluginFilterGUI.cpp" line="316"/>
         <source>Use for upmixers that expand a stereo signal to multichannel.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../guis/VSTPluginFilterGUI.ui" line="44"/>
-        <location filename="../guis/VSTPluginFilterGUI.cpp" line="417"/>
+        <location filename="../guis/VSTPluginFilterGUI.cpp" line="420"/>
         <source>Open panel</source>
         <translation>Ouvrir le panneau</translation>
     </message>
@@ -4248,104 +4277,104 @@ Modifiez les autorisations des fichiers ou copiez les fichiers dans le dossier d
         <translation>Intégré</translation>
     </message>
     <message>
-        <location filename="../guis/VSTPluginFilterGUI.cpp" line="249"/>
+        <location filename="../guis/VSTPluginFilterGUI.cpp" line="251"/>
         <source>Channel fill</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../guis/VSTPluginFilterGUI.cpp" line="251"/>
+        <location filename="../guis/VSTPluginFilterGUI.cpp" line="253"/>
         <source>Choose which channels occupy the negotiated bus slots.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../guis/VSTPluginFilterGUI.cpp" line="257"/>
+        <location filename="../guis/VSTPluginFilterGUI.cpp" line="259"/>
         <source>Output fill</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../guis/VSTPluginFilterGUI.cpp" line="257"/>
+        <location filename="../guis/VSTPluginFilterGUI.cpp" line="259"/>
         <source>Input fill</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../guis/VSTPluginFilterGUI.cpp" line="270"/>
+        <location filename="../guis/VSTPluginFilterGUI.cpp" line="272"/>
         <source>Discard (-)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../guis/VSTPluginFilterGUI.cpp" line="270"/>
+        <location filename="../guis/VSTPluginFilterGUI.cpp" line="272"/>
         <source>Silence (-)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../guis/VSTPluginFilterGUI.cpp" line="307"/>
+        <location filename="../guis/VSTPluginFilterGUI.cpp" line="309"/>
         <source>A VST2 plugin ignores the Input and Output layouts.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../guis/VSTPluginFilterGUI.cpp" line="313"/>
+        <location filename="../guis/VSTPluginFilterGUI.cpp" line="315"/>
         <source>Not available while Input and Output layouts are set.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTPluginSession.cpp" line="142"/>
+        <location filename="../widgets/cards/VSTPluginSession.cpp" line="145"/>
         <source>No file selected.</source>
         <translation>Aucun fichier sélectionné.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTPluginSession.cpp" line="215"/>
+        <location filename="../widgets/cards/VSTPluginSession.cpp" line="224"/>
         <source>File not found.</source>
         <translation>Fichier introuvable.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTPluginSession.cpp" line="218"/>
+        <location filename="../widgets/cards/VSTPluginSession.cpp" line="227"/>
         <source>Library could not be loaded.</source>
         <translation>La bibliothèque n&apos;a pas pu être chargée.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTPluginSession.cpp" line="221"/>
+        <location filename="../widgets/cards/VSTPluginSession.cpp" line="230"/>
         <source>Library does not contain needed functions.</source>
         <translation>La bibliothèque ne contient pas les fonctions nécessaires.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTPluginSession.cpp" line="230"/>
+        <location filename="../widgets/cards/VSTPluginSession.cpp" line="239"/>
         <source>Library has the wrong architecture. Only %1-bit libraries are supported.</source>
         <translation>La bibliothèque a une mauvaise architecture. Seules les bibliothèques %1 bits sont prises en charge.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTPluginSession.cpp" line="249"/>
+        <location filename="../widgets/cards/VSTPluginSession.cpp" line="260"/>
         <source>Plugin crashed during initialization.</source>
         <translation>Le plugin a planté lors de l&apos;initialisation.</translation>
     </message>
     <message>
-        <location filename="../guis/VSTPluginFilterGUI.cpp" line="388"/>
+        <location filename="../guis/VSTPluginFilterGUI.cpp" line="391"/>
         <source>Select VST plugin</source>
         <translation>Sélectionnez un plugin VST</translation>
     </message>
     <message>
-        <location filename="../guis/VSTPluginFilterGUI.cpp" line="388"/>
+        <location filename="../guis/VSTPluginFilterGUI.cpp" line="391"/>
         <source>VST plugins (*.dll *.vst3)</source>
         <translation>Plugins VST (*.dll *.vst3)</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTPluginSession.cpp" line="744"/>
+        <location filename="../widgets/cards/VSTPluginSession.cpp" line="767"/>
         <source>Plugin crashed when opening panel.</source>
         <translation>Le plugin a planté lors de l&apos;ouverture du panneau.</translation>
     </message>
     <message>
-        <location filename="../guis/VSTPluginFilterGUI.cpp" line="417"/>
+        <location filename="../guis/VSTPluginFilterGUI.cpp" line="420"/>
         <source>Close panel</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTPluginSession.cpp" line="538"/>
+        <location filename="../widgets/cards/VSTPluginSession.cpp" line="568"/>
         <source>The library is not readable by the audio service.
 Change the file permissions or copy the file to the VSTPlugins directory.</source>
         <translation>La bibliothèque n&apos;est pas lisible par le service audio.
 Modifiez les autorisations du fichier ou copiez le fichier dans le répertoire VSTPlugins.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTPluginSession.cpp" line="570"/>
+        <location filename="../widgets/cards/VSTPluginSession.cpp" line="600"/>
         <source>The plugin seemingly accesses these files not readable by the audio service:
 %0
 Change the file permissions or copy the files to the config directory.</source>
@@ -4354,7 +4383,7 @@ Change the file permissions or copy the files to the config directory.</source>
 Modifiez les autorisations des fichiers ou copiez les fichiers dans le dossier de configuration.</translation>
     </message>
     <message>
-        <location filename="../guis/VSTPluginFilterGUI.cpp" line="373"/>
+        <location filename="../guis/VSTPluginFilterGUI.cpp" line="375"/>
         <source>Loading plugin...</source>
         <translation>Chargement du plugin...</translation>
     </message>
