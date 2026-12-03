@@ -201,6 +201,7 @@ void say(const wchar_t* format, ...)
 // --install-endpoint {guid} [--install-mode lfx-gfx|sfx-mfx|sfx-efx]
 //                           [--no-original-apo] [--asio-entry] [--asio-float64] [--asio-allow-resampling]
 //                           [--asio-inputs {recording-endpoint-guid}|none]
+//                           [--asio-loopback off|before|after]
 //                           [--receive] [--no-test]
 // --uninstall-endpoint {guid}
 //
@@ -220,7 +221,7 @@ int runEndpointCommand(QApplication& app, bool install)
 	const int flagIndex = args.indexOf(flag);
 	if (flagIndex < 0 || flagIndex + 1 >= args.size())
 	{
-		say(L"usage: DeviceSelector %s {endpoint-guid} [--install-mode lfx-gfx|sfx-mfx|sfx-efx] [--no-original-apo] [--asio-entry] [--asio-float64] [--asio-allow-resampling] [--asio-inputs {guid}|none] [--receive] [--no-test]\n", reinterpret_cast<const wchar_t*>(flag.utf16()));
+		say(L"usage: DeviceSelector %s {endpoint-guid} [--install-mode lfx-gfx|sfx-mfx|sfx-efx] [--no-original-apo] [--asio-entry] [--asio-float64] [--asio-allow-resampling] [--asio-inputs {guid}|none] [--asio-loopback off|before|after] [--receive] [--no-test]\n", reinterpret_cast<const wchar_t*>(flag.utf16()));
 		return 2;
 	}
 	const std::wstring guid = args[flagIndex + 1].toStdWString();
@@ -273,6 +274,7 @@ int runEndpointCommand(QApplication& app, bool install)
 	// --asio-float64 turns on 64-bit float samples for that entry
 	// (asio/EntryOptions.h); without the flag the entry keeps what it has.
 	// --asio-allow-resampling keeps the device's rate and converts other app rates.
+	// --asio-loopback adds virtual inputs carrying output before or after the configuration.
 	if (args.contains(QStringLiteral("--asio-entry")) || args.contains(QStringLiteral("--exclusive-mode-eq")))
 		state.asioEntry = true;
 	if (args.contains(QStringLiteral("--asio-float64")))
@@ -300,6 +302,27 @@ int runEndpointCommand(QApplication& app, bool install)
 		else
 		{
 			say(L"--asio-inputs takes a recording endpoint's {guid} or none, not %s\n", reinterpret_cast<const wchar_t*>(value.utf16()));
+			return 2;
+		}
+	}
+	const int loopbackIndex = args.indexOf(QStringLiteral("--asio-loopback"));
+	if (loopbackIndex >= 0)
+	{
+		if (loopbackIndex + 1 >= args.size())
+		{
+			say(L"--asio-loopback needs off, before or after\n");
+			return 2;
+		}
+		const QString loopback = args[loopbackIndex + 1].toLower();
+		if (loopback == QLatin1String("off"))
+			state.asioEntryOptions.loopback = eapo::asio::loopbackNone;
+		else if (loopback == QLatin1String("before"))
+			state.asioEntryOptions.loopback = eapo::asio::loopbackBeforeConfig;
+		else if (loopback == QLatin1String("after"))
+			state.asioEntryOptions.loopback = eapo::asio::loopbackAfterConfig;
+		else
+		{
+			say(L"unknown ASIO loopback mode %s\n", reinterpret_cast<const wchar_t*>(loopback.utf16()));
 			return 2;
 		}
 	}

@@ -57,12 +57,12 @@ It is optional because while it converts it uses CPU and a little latency, and t
     </message>
     <message>
         <location line="-5"/>
-        <location line="+489"/>
+        <location line="+510"/>
         <source>Info</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="-489"/>
+        <location line="-510"/>
         <source>A registry value that is required for the operation of Equalizer APO was not set correctly. This might have been caused by a driver installation or uninstallation. The value has been corrected. A reboot may be required so that the changes can take effect.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -78,7 +78,7 @@ It is optional because while it converts it uses CPU and a little latency, and t
     </message>
     <message>
         <location line="+1"/>
-        <location line="+611"/>
+        <location line="+634"/>
         <source>Cancel</source>
         <translation type="unfinished"></translation>
     </message>
@@ -95,7 +95,7 @@ It is optional because while it converts it uses CPU and a little latency, and t
         <translation type="vanished">Details are in %1.</translation>
     </message>
     <message>
-        <location line="-423"/>
+        <location line="-444"/>
         <source>None (playback only)</source>
         <translation>None (playback only)</translation>
     </message>
@@ -105,7 +105,7 @@ It is optional because while it converts it uses CPU and a little latency, and t
         <translation>A recording device that is not connected</translation>
     </message>
     <message>
-        <location line="+187"/>
+        <location line="+206"/>
         <source>Upgrades available</source>
         <translation type="unfinished"></translation>
     </message>
@@ -130,12 +130,12 @@ It is optional because while it converts it uses CPU and a little latency, and t
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+190"/>
+        <location line="+192"/>
         <source>Close</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+187"/>
+        <location line="+193"/>
         <source>APO will be installed</source>
         <translation type="unfinished"></translation>
     </message>
@@ -364,7 +364,44 @@ CAUTION: Some sound card drivers can produce unwanted sounds when this is enable
         <translation>Inputs:</translation>
     </message>
     <message>
-        <location line="+75"/>
+        <location line="+41"/>
+        <source>Adds one input per output that carries what the output played, one buffer later, so a measurement program such as REW can use it as a timing reference. The choice beside it sets which signal comes back. While the entry converts the sample rate, the after-the-EQ inputs are silent.</source>
+        <translation>Adds one input per output that carries what the output played, one buffer later, so a measurement program such as REW can use it as a timing reference. The choice beside it sets which signal comes back. While the entry converts the sample rate, the after-the-EQ inputs are silent.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Loop back the outputs</source>
+        <translation>Loop back the outputs</translation>
+    </message>
+    <message>
+        <location line="+23"/>
+        <source>Before the EQ: the application&apos;s own output, sample for sample. After the EQ: what the device was given, the configuration&apos;s processing included. While the entry converts the sample rate, the after-the-EQ inputs are silent.</source>
+        <translation>Before the EQ: the application&apos;s own output, sample for sample. After the EQ: what the device was given, the configuration&apos;s processing included. While the entry converts the sample rate, the after-the-EQ inputs are silent.</translation>
+    </message>
+    <message>
+        <source>Adds one input per output that carries what was played, one buffer later, so a measurement program such as REW can use it as a timing reference. Before the EQ: the application&apos;s own output. After the EQ: what the device was given. While the entry converts the sample rate, the after-the-EQ inputs are silent.</source>
+        <translation type="vanished">Adds one input per output that carries what was played, one buffer later, so a measurement program such as REW can use it as a timing reference. Before the EQ: the application&apos;s own output. After the EQ: what the device was given. While the entry converts the sample rate, the after-the-EQ inputs are silent.</translation>
+    </message>
+    <message>
+        <source>Loopback inputs:</source>
+        <translation type="vanished">Loopback inputs:</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation type="vanished">None</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Before the EQ</source>
+        <translation>Before the EQ</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>After the EQ</source>
+        <translation>After the EQ</translation>
+    </message>
+    <message>
+        <location line="+62"/>
         <source>Please select the devices for which Equalizer APO is to be installed:</source>
         <translation type="unfinished"></translation>
     </message>
@@ -374,7 +411,7 @@ CAUTION: Some sound card drivers can produce unwanted sounds when this is enable
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="-829"/>
+        <location filename="../DeviceSelector.cpp" line="-858"/>
         <source>Troubleshooting options (only use in case of problems)</source>
         <translation type="unfinished"></translation>
     </message>

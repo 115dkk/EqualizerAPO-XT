@@ -169,7 +169,7 @@ namespace
 		WrapperRecord record_;
 	};
 
-	// "output=1;input=0;float64=1;resample=1;mode=pipelined;deadline=250;ready=5000;config=C:\x\config.txt"
+	// "output=1;input=0;float64=1;resample=1;loopback=2;mode=pipelined;deadline=250;ready=5000;config=C:\x\config.txt"
 	StreamOptions parseOptions(const wchar_t* text)
 	{
 		StreamOptions options;

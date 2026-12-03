@@ -14,6 +14,21 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.94.0 — 2026-12-03
+
+- **ASIO: an entry can loop its outputs back.** Measurement software such as
+  REW times a measurement against a loopback, and with a DAC and a separate
+  microphone there is no output to cable back into an input. **Loop back the
+  outputs** in an ASIO entry's options adds one input per output
+  (`Loopback Out 1` and so on) that carries what the output played, one
+  buffer later and on the same clock. A choice that unfolds beside the box
+  takes the application's own output (before the EQ, the default) or what
+  the device was handed (after the EQ). While the entry
+  converts the sample rate, the after-the-EQ inputs are silent. The
+  configuration never sees these inputs. Checked with the test driver; not
+  yet run with REW.
+  ([#591](https://github.com/115dkk/EqualizerAPO-XT/pull/591))
+
 ## v2.93.0 — 2026-12-03
 
 - **ASIO: a playback endpoint's entry can take its inputs from another

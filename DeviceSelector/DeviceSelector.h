@@ -46,6 +46,7 @@ public:
 	void previewCheckDevice(int sectionRow, int deviceRow);
 	void previewOpenTroubleshooting();
 	void previewRemoveBuffer();
+	void previewLoopback();
 
 	void previewAsioEntry();
 	void previewAsioInputs();
@@ -53,6 +54,7 @@ public:
 
 private:
 	void showAsioWaitTime(bool shown);
+	void showAsioLoopbackPoint(bool shown);
 	void placeAsioOptions(bool underAsioEntry);
 	void fillAsioInputs(const std::wstring& selected);
 	bool readAsioOption(const QObject* sender, eapo::asio::EntryOptions& options) const;
