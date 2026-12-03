@@ -14,6 +14,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.91.1 — 2026-12-03
+
 - **ASIO: a take recorded through an EqualizerAPO-XT ASIO entry lines up with
   playback when the configuration delays the sound.** The wrapper told the DAW
   its own buffer but not the fixed delay of filters such as a `Delay:` line, a

@@ -8,6 +8,8 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
 
 ## Unreleased
 
+## v2.91.1 — 2026-12-03
+
 - **ASIO: 설정이 소리를 늦출 때도 EqualizerAPO-XT의 ASIO 항목으로 녹음한
   소리가 재생과 맞습니다.** 래퍼는 DAW에 자기 버퍼만 알리고, `Delay:` 줄이나
   선형 위상 FIR, 지연을 보고하는 플러그인 같은 필터의 고정 지연은 알리지
