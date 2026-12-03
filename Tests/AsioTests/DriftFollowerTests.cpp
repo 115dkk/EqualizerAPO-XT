@@ -1,0 +1,272 @@
+/*
+	This file is part of EqualizerAPO-XT, a system-wide equalizer.
+	Copyright (C) 2026 115dkk
+	SPDX-License-Identifier: GPL-2.0-or-later
+
+	The drift follower and the capture queue together (#575): a recording
+	device and a playback device on clocks a few hundred ppm apart, run in
+	simulated time on this thread. No device, no thread, no sleeping. Frame n
+	of the recording carries the value n, so every delivered period tells
+	exactly which frames were dropped or repeated.
+*/
+
+#include <cmath>
+#include <cstdint>
+#include <cstring>
+#include <string>
+#include <vector>
+
+#include "asio/DriftFollower.h"
+#include "asio/WasapiExclusiveTarget.h"
+#include "../TestHarness.h"
+
+namespace
+{
+	test::HarnessAccess harness;
+	namespace wasapi = eapo::asio::wasapi;
+
+	struct Simulation
+	{
+		unsigned rate = 48000;
+		unsigned periodFrames = 128;
+		unsigned bridge = 1;
+		unsigned statedPacketFrames = 128;  // what reset() is told
+		unsigned packetFrames = 128;        // what the recorder delivers
+		double ppm = 0.0;                   // positive: the recorder runs fast
+		double seconds = 60.0;
+		// When the first packet's first frame is recorded, in packet
+		// durations after the first playback event.
+		double phase = 0.37;
+		bool packetTimes = true;
+		size_t prefillFrames = 0;           // queued before the first packet
+		size_t capacityFrames = 0;          // 0: eight device periods, as the target allocates
+	};
+
+	struct Outcome
+	{
+		uint64_t settleCall = 0;        // the take that ended settling, counted from 1
+		long alignment = 0;             // what that take dropped
+		uint64_t largeDrops = 0;        // takes that dropped more than one frame
+		uint64_t largeDropCall = 0;     // the last of them
+		uint64_t dropsAfter = 0;        // frames dropped after settling
+		uint64_t repeatsAfter = 0;      // frames repeated after settling
+		uint64_t underrunsAfter = 0;
+		uint64_t steps[3] = {};         // after settling: delivered value steps of 0, 1 and 2
+		uint64_t otherSteps = 0;
+		unsigned target = 0;
+		bool raised = false;
+		bool raisedTaken = false;       // what takeTargetRaised() answered at the end
+		bool raisedAfterTaking = false;
+	};
+
+	Outcome simulate(const Simulation& s)
+	{
+		const unsigned devicePeriod = s.periodFrames * s.bridge;
+		wasapi::DriftFollower follower;
+		follower.reset(s.rate, s.periodFrames, devicePeriod, s.statedPacketFrames);
+		wasapi::CaptureQueue queue;
+		queue.reset(1, 4, s.capacityFrames != 0 ? s.capacityFrames : 8 * static_cast<size_t>(devicePeriod));
+		if (s.prefillFrames != 0)
+		{
+			// The frames before the recording's frame 0.
+			std::vector<int32_t> prefill(s.prefillFrames);
+			for (size_t i = 0; i < s.prefillFrames; i++)
+				prefill[i] = static_cast<int32_t>(i) - static_cast<int32_t>(s.prefillFrames);
+			queue.push(prefill.data(), prefill.size(), false);
+		}
+
+		std::vector<int32_t> packet(s.packetFrames);
+		std::vector<int32_t> plane(s.periodFrames);
+		void* const planes[1] = {plane.data()};
+		// The timeline starts at 1 s: a first-frame time of 0 means "none".
+		const double base = 1e9;
+		const double eventNanos = static_cast<double>(devicePeriod) * 1e9 / s.rate;
+		const double packetNanos = static_cast<double>(s.packetFrames) * 1e9 / (s.rate * (1.0 + s.ppm * 1e-6));
+		const double start = base + s.phase * packetNanos;
+		const uint64_t events = static_cast<uint64_t>(s.seconds * s.rate / devicePeriod);
+
+		Outcome out;
+		uint64_t nextPacket = 0;
+		uint64_t call = 0;
+		bool haveLast = false;
+		int32_t last = 0;
+		for (uint64_t k = 0; k < events; k++)
+		{
+			const double now = base + static_cast<double>(k) * eventNanos;
+			const uint64_t nowNanos = static_cast<uint64_t>(std::llround(now));
+			// Every packet whose last frame is recorded by now.
+			while (start + static_cast<double>(nextPacket + 1) * packetNanos <= now)
+			{
+				const int64_t first = static_cast<int64_t>(nextPacket) * s.packetFrames;
+				for (unsigned i = 0; i < s.packetFrames; i++)
+					packet[i] = static_cast<int32_t>(first + i);
+				queue.push(packet.data(), s.packetFrames, false);
+				const uint64_t firstNanos = s.packetTimes
+					? static_cast<uint64_t>(std::llround(start + static_cast<double>(nextPacket) * packetNanos)) : 0;
+				follower.packet(s.packetFrames, firstNanos, nowNanos);
+				nextPacket++;
+			}
+			for (unsigned b = 0; b < s.bridge; b++)
+			{
+				const bool wasSettled = follower.settled();
+				const long adjust = follower.beforeTake(queue.pendingFrames(), nowNanos);
+				call++;
+				if (!wasSettled && follower.settled())
+				{
+					out.settleCall = call;
+					out.alignment = adjust > 0 ? adjust : 0;
+				}
+				if (adjust > 1)
+				{
+					out.largeDrops++;
+					out.largeDropCall = call;
+				}
+				if (wasSettled && adjust > 0)
+					out.dropsAfter += static_cast<uint64_t>(adjust);
+				else if (wasSettled && adjust < 0)
+					out.repeatsAfter++;
+				if (!queue.take(planes, s.periodFrames, adjust))
+				{
+					if (wasSettled)
+						out.underrunsAfter++;
+					continue;
+				}
+				for (unsigned i = 0; i < s.periodFrames; i++)
+				{
+					if (haveLast && wasSettled)
+					{
+						const int64_t step = static_cast<int64_t>(plane[i]) - last;
+						if (step >= 0 && step <= 2)
+							out.steps[step]++;
+						else
+							out.otherSteps++;
+					}
+					last = plane[i];
+					haveLast = true;
+				}
+			}
+		}
+		out.target = follower.targetFrames();
+		out.raised = follower.targetRaised();
+		out.raisedTaken = follower.takeTargetRaised();
+		out.raisedAfterTaking = follower.targetRaised();
+		return out;
+	}
+
+	std::string count(const char* what, uint64_t value)
+	{
+		return std::string(what) + " " + std::to_string(value);
+	}
+
+	// After settling the ramp moves by one frame per frame, except where the
+	// follower asked for a drop (+2) or a repeat (0): no lump of audio is
+	// lost to an overflowing queue and no adjustment goes astray.
+	void expectRampFollowsTheAdjustments(const Outcome& out)
+	{
+		harness.expectEqual(out.otherSteps, 0ull, "no lump of audio is lost after settling");
+		harness.expectEqual(out.steps[2], out.dropsAfter, "each frame the follower drops is one +2 step");
+		harness.expectEqual(out.steps[0], out.repeatsAfter, "each frame the follower repeats is one 0 step");
+	}
+
+	TEST_CASE(DriftFollowerTests, testFollowerWorksWithoutPacketTimes)
+	{
+		Simulation s;
+		s.ppm = 200.0;
+		s.packetTimes = false;
+		const Outcome out = simulate(s);
+		harness.expect(out.settleCall != 0, "the follower settles");
+		harness.expectEqual(out.underrunsAfter, 0ull, "the input never runs dry after settling");
+		harness.expect(out.dropsAfter >= 450 && out.dropsAfter <= 700,
+			count("without packet times the follower drops 450 to 700 frames over 59 s; dropped", out.dropsAfter));
+		expectRampFollowsTheAdjustments(out);
+	}
+
+	TEST_CASE(DriftFollowerTests, testFollowerRaisesItsTargetForCoarsePackets)
+	{
+		Simulation s;
+		s.statedPacketFrames = 128;
+		s.packetFrames = 480;
+		s.ppm = 100.0;
+		const Outcome out = simulate(s);
+		harness.expect(out.settleCall != 0, "the follower settles");
+		harness.expect(out.raised, "settling on 480-frame packets raises the target");
+		harness.expect(out.raisedTaken && !out.raisedAfterTaking, "taking the announcement clears it");
+		// 128 + 480 + 240.
+		harness.expectEqual(out.target, 848u, "the raised target is one period, one packet and half a packet");
+		harness.expectEqual(out.underrunsAfter, 0ull, "the input never runs dry after settling");
+		expectRampFollowsTheAdjustments(out);
+
+		wasapi::DriftFollower follower;
+		follower.reset(48000, 128, 128, 128);
+		harness.expectEqual(follower.targetFrames(), 320u, "the provisional target is one period, one packet and half a packet");
+		harness.expectFalse(follower.takeTargetRaised(), "a fresh follower has nothing to announce");
+	}
+
+	TEST_CASE(DriftFollowerTests, testFollowerAlignsAnOverfullStartOnce)
+	{
+		Simulation s;
+		s.ppm = 0.0;
+		s.prefillFrames = 2000;
+		// Room for the 2000 frames and what arrives while the follower settles.
+		s.capacityFrames = 4096;
+		const Outcome out = simulate(s);
+		harness.require(out.settleCall != 0, "the follower settles");
+		harness.expectEqual(out.largeDrops, 1ull, "exactly one take drops more than one frame");
+		harness.expectEqual(out.largeDropCall, out.settleCall, "that drop is the take that ends settling");
+		harness.expect(out.alignment > 1, count("the alignment drops more than one frame; dropped", static_cast<uint64_t>(out.alignment)));
+		harness.expectEqual(out.underrunsAfter, 0ull, "the input never runs dry after the alignment");
+		expectRampFollowsTheAdjustments(out);
+	}
+
+	TEST_CASE(DriftFollowerTests, testCaptureQueueTakeDropsRepeatsAndKeepsAShortQueue)
+	{
+		// Twelve frames of two 16-bit channels: frame f is 1f 00 | 2f 01.
+		const unsigned char frames[] = {
+			0x10, 0x00, 0x20, 0x01, 0x11, 0x00, 0x21, 0x01, 0x12, 0x00, 0x22, 0x01,
+			0x13, 0x00, 0x23, 0x01, 0x14, 0x00, 0x24, 0x01, 0x15, 0x00, 0x25, 0x01,
+			0x16, 0x00, 0x26, 0x01, 0x17, 0x00, 0x27, 0x01, 0x18, 0x00, 0x28, 0x01,
+			0x19, 0x00, 0x29, 0x01, 0x1a, 0x00, 0x2a, 0x01, 0x1b, 0x00, 0x2b, 0x01,
+		};
+		wasapi::CaptureQueue queue;
+		queue.reset(2, 2, 16);
+		queue.push(frames, 12, false);
+		unsigned char left[8] = {};
+		unsigned char right[8] = {};
+		void* const planes[2] = {left, right};
+
+		harness.require(queue.take(planes, 4, 3), "a drop of three with a period still covered succeeds");
+		const unsigned char droppedLeft[] = {0x13, 0x00, 0x14, 0x00, 0x15, 0x00, 0x16, 0x00};
+		const unsigned char droppedRight[] = {0x23, 0x01, 0x24, 0x01, 0x25, 0x01, 0x26, 0x01};
+		harness.expect(std::memcmp(left, droppedLeft, 8) == 0 && std::memcmp(right, droppedRight, 8) == 0,
+			"adjust 3 drops frames 0 to 2 and delivers frames 3 to 6");
+		harness.expectEqual(queue.pendingFrames(), static_cast<size_t>(5), "seven frames left the queue");
+
+		harness.require(queue.take(planes, 4, -1), "a repeat with three frames to take succeeds");
+		const unsigned char repeatedLeft[] = {0x17, 0x00, 0x18, 0x00, 0x19, 0x00, 0x19, 0x00};
+		const unsigned char repeatedRight[] = {0x27, 0x01, 0x28, 0x01, 0x29, 0x01, 0x29, 0x01};
+		harness.expect(std::memcmp(left, repeatedLeft, 8) == 0 && std::memcmp(right, repeatedRight, 8) == 0,
+			"adjust -1 delivers frames 7 to 9 and frame 9 again");
+		harness.expectEqual(queue.pendingFrames(), static_cast<size_t>(2), "three frames left the queue");
+
+		harness.expectFalse(queue.take(planes, 4, 0), "two frames do not cover a period of four");
+		const unsigned char silence[8] = {};
+		harness.expect(std::memcmp(left, silence, 8) == 0 && std::memcmp(right, silence, 8) == 0,
+			"a short queue zero-fills the period");
+		harness.expectEqual(queue.pendingFrames(), static_cast<size_t>(2), "a short queue keeps its frames");
+		harness.expectEqual(queue.underruns(), 1ull, "a short queue counts an underrun");
+
+		harness.require(queue.take(planes, 2, 0), "the kept frames cover a period of two");
+		const unsigned char keptLeft[] = {0x1a, 0x00, 0x1b, 0x00};
+		const unsigned char keptRight[] = {0x2a, 0x01, 0x2b, 0x01};
+		harness.expect(std::memcmp(left, keptLeft, 4) == 0 && std::memcmp(right, keptRight, 4) == 0,
+			"the kept frames are frames 10 and 11");
+
+		// A drop never uncovers the period: with six frames queued and a
+		// period of four, a drop of five removes two.
+		queue.push(frames, 6, false);
+		harness.require(queue.take(planes, 4, 5), "a drop larger than the spare frames still delivers the period");
+		const unsigned char clampedLeft[] = {0x12, 0x00, 0x13, 0x00, 0x14, 0x00, 0x15, 0x00};
+		harness.expect(std::memcmp(left, clampedLeft, 8) == 0, "the drop stops where the period begins");
+		harness.expectEqual(queue.pendingFrames(), static_cast<size_t>(0), "the queue is empty");
+	}
+}

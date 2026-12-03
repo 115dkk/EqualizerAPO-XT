@@ -2524,6 +2524,7 @@ int main()
 			"ResamplingTests",
 			"DaemonTests",
 			"DeviceRecordTests",
+			"DriftFollowerTests",
 			"ReceiverKeepaliveTests",
 			"PrecisionTests",
 			"AsioTests",

@@ -76,6 +76,7 @@
     <ClCompile Include="ResamplingTests.cpp" />
     <ClCompile Include="DaemonTests.cpp" />
     <ClCompile Include="DeviceRecordTests.cpp" />
+    <ClCompile Include="DriftFollowerTests.cpp" />
     <ClCompile Include="ReceiverKeepaliveTests.cpp" />
     <ClCompile Include="..\..\EqualizerAPOHost\KeepaliveFill.cpp" />
     <ClCompile Include="..\..\EqualizerAPOHost\Keepalive.cpp" />

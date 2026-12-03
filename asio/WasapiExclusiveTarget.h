@@ -250,6 +250,13 @@ namespace eapo::asio
 			// are queued the planes are zero-filled, the queue is left as it
 			// is, an underrun is counted and the answer is false.
 			bool take(void* const* planes, unsigned frames) noexcept;
+			// One ASIO period with the follower's adjustment (DriftFollower::beforeTake):
+			// adjust > 0 drops that many frames from the head first; -1 takes one frame
+			// less and repeats the last frame taken at the end of the period. A queue
+			// that cannot cover the period zero-fills it without consuming, as take()
+			// does, counts an underrun and answers false. A drop never uncovers the
+			// period: only frames above one period are dropped.
+			bool take(void* const* planes, unsigned frames, long adjust) noexcept;
 
 			size_t pendingFrames() const noexcept {return pendingFrames_;}
 			size_t capacityFrames() const noexcept {return frameBytes_ != 0 ? storage_.size() / frameBytes_ : 0;}
