@@ -44,6 +44,32 @@ QSize AudioKnob::sizeHint() const
 	return QSize(74, 74);
 }
 
+void AudioKnob::cropToInk()
+{
+	// The box is the height the knob is held to (an editor's fixed 66 px) or
+	// its hint, and a square of that height: a skin draws its knob in the
+	// largest square the box holds, so a narrower box only draws higher.
+	ensurePolished();
+	// A second call (the card is dressed again after a skin switch) measures
+	// the box the knob had, not the height the first call left it at.
+	const int box = boxHeight > 0 ? boxHeight
+		: maximumHeight() < QWIDGETSIZE_MAX ? maximumHeight() : sizeHint().height();
+	const int ink = SkinManager::instance()->knobInkHeight(QSize(box, box));
+	if (ink <= 0 || ink >= box)
+	{
+		if (boxHeight > 0)
+			setFixedHeight(box);
+		return;
+	}
+	boxHeight = box;
+	setFixedHeight(ink);
+}
+
+QRect AudioKnob::knobRect() const
+{
+	return boxHeight > 0 ? QRect(0, 0, width(), boxHeight) : rect();
+}
+
 void AudioKnob::paintEvent(QPaintEvent*)
 {
 	// The widget owns all input handling; painting is delegated to the active
@@ -63,7 +89,7 @@ void AudioKnob::paintEvent(QPaintEvent*)
 	state.dragging = isSliderDown();
 	state.focused = hasFocus();
 
-	SkinManager::instance()->paintKnob(painter, rect(), state);
+	SkinManager::instance()->paintKnob(painter, knobRect(), state);
 }
 
 void AudioKnob::syncGestureCursor()
@@ -84,7 +110,7 @@ void AudioKnob::setValueFromTurn(const QPointF& widgetPos, Qt::KeyboardModifiers
 	// wherever it stood. The painted arc (135 degrees at the minimum,
 	// clockwise to 405 at the maximum) is the whole range, a tenth of that
 	// rate with Shift, and the value stops at either end.
-	const QPointF to = widgetPos - QRectF(rect()).center();
+	const QPointF to = widgetPos - QRectF(knobRect()).center();
 	const double degrees = KnobTravel::sweptDegrees(turnFrom.x(), turnFrom.y(), to.x(), to.y());
 	turnFrom = to;
 	travelValue = KnobTravel::turn(travelValue, degrees, minimum(), maximum(),
@@ -128,7 +154,7 @@ void AudioKnob::mousePressEvent(QMouseEvent* event)
 		else
 		{
 			setCursor(Qt::ClosedHandCursor);
-			turnFrom = event->position() - QRectF(rect()).center();
+			turnFrom = event->position() - QRectF(knobRect()).center();
 		}
 		event->accept();
 		return;

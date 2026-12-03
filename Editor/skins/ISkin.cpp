@@ -14,6 +14,8 @@
 
 #include <QAction>
 #include <QFileDialog>
+#include <QHash>
+#include <QImage>
 #include <QPainter>
 #include <QPainterStateGuard>
 #include <QToolBar>
@@ -92,6 +94,65 @@ void ISkin::paintKnob(QPainter& painter, const QRect& rect, const KnobState& sta
 		painter.setFont(valueFont);
 		painter.drawText(rect, Qt::AlignCenter, state.valueText);
 	}
+}
+
+int ISkin::knobInkHeight(const QSize& box, const SkinTokens& tokens) const
+{
+	static QHash<QString, int> measured;
+	const QString key = QStringLiteral("%1/%2/%3x%4").arg(id()).arg(tokens.dark ? 1 : 0).arg(box.width()).arg(box.height());
+	const auto found = measured.constFind(key);
+	if (found != measured.constEnd())
+		return found.value();
+	// Painted at four times the box, so an antialiased edge counts as ink.
+	constexpr int scale = 4;
+	QImage image(box * scale, QImage::Format_ARGB32_Premultiplied);
+	image.setDevicePixelRatio(scale);
+	image.fill(Qt::transparent);
+	{
+		QPainter painter(&image);
+		const QRect rect(QPoint(0, 0), box);
+		for (const bool bipolar : { false, true })
+		{
+			for (const bool withText : { false, true })
+			{
+				for (int look = 0; look < 5; ++look)
+				{
+					for (const int value : { 0, 50, 100 })
+					{
+						KnobState state;
+						state.minimum = 0;
+						state.maximum = 100;
+						state.value = value;
+						state.ratio = value / 100.0;
+						state.bipolar = bipolar;
+						state.valueText = withText ? QStringLiteral("-12.0 dB") : QString();
+						state.enabled = look != 4;
+						state.hovered = look == 1;
+						state.focused = look == 2;
+						state.dragging = look == 3;
+						const QPainterStateGuard guard(&painter);
+						paintKnob(painter, rect, state, tokens);
+					}
+				}
+			}
+		}
+	}
+	int lowest = -1;
+	for (int y = image.height() - 1; y >= 0 && lowest < 0; --y)
+	{
+		const auto* line = reinterpret_cast<const QRgb*>(image.constScanLine(y));
+		for (int x = 0; x < image.width(); ++x)
+		{
+			if (qAlpha(line[x]) != 0)
+			{
+				lowest = y;
+				break;
+			}
+		}
+	}
+	const int height = lowest < 0 ? 0 : qMin(box.height(), (lowest + scale) / scale);
+	measured.insert(key, height);
+	return height;
 }
 
 bool ISkin::paintChannelBadge(QPainter& painter, const QRect& rect, const QString& channel,
@@ -544,4 +605,17 @@ void ISkin::styleFileDialog(QFileDialog* dialog, const SkinTokens& tokens) const
 			toolButton->setIconSize(QSize(18, 18));
 		}
 	}
+}
+
+PhoneControlMetrics ISkin::phoneControlMetrics(const PhoneControlProbe& probe, const SkinTokens& tokens) const
+{
+	Q_UNUSED(tokens);
+	PhoneControlMetrics metrics;
+	metrics.slim = true;
+	metrics.control = probe.textHeight + 4;
+	metrics.powerWidth = probe.powerHeight > 0
+		? (probe.powerWidth * metrics.control + probe.powerHeight / 2) / probe.powerHeight
+		: metrics.control;
+	metrics.powerPill = probe.powerPill;
+	return metrics;
 }

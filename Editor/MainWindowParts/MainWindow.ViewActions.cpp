@@ -5,6 +5,7 @@
 	SPDX-License-Identifier: GPL-2.0-or-later
 */
 
+#include "Editor/phone/PhoneMessage.h"
 #include "Editor/helpers/EditorSettingsStore.h"
 #include <sstream>
 #include "services/registry/RegistryPaths.h"
@@ -104,7 +105,7 @@ void MainWindow::selectInterface(FilterTable::RenderMode mode, const QString& se
 	// when entering or leaving that presentation.
 	if ((mode == FilterTable::LegacyEditor) != (currentRenderMode == FilterTable::LegacyEditor))
 	{
-		if (QMessageBox::question(this, tr("Restart required"), tr("Configuration Editor will be restarted to apply the changed settings. Proceed?")) == QMessageBox::Yes)
+		if (PhoneMessage::question(this, tr("Restart required"), tr("Configuration Editor will be restarted to apply the changed settings. Proceed?")) == QMessageBox::Yes)
 		{
 			const auto previousMode = currentRenderMode;
 			const QString previousSkin = skinId;
@@ -270,7 +271,7 @@ void MainWindow::nativeTitleBarToggled(bool checked)
 
 	// Frame styles can only change cleanly before the window exists, so this
 	// follows the language flow: persist the choice and offer a restart.
-	if (QMessageBox::question(this, tr("Restart required"), tr("Configuration Editor will be restarted to apply the changed settings. Proceed?")) == QMessageBox::Yes)
+	if (PhoneMessage::question(this, tr("Restart required"), tr("Configuration Editor will be restarted to apply the changed settings. Proceed?")) == QMessageBox::Yes)
 	{
 		QSettings settings = EditorSettingsStore::openStore();
 		settings.setValue(QLatin1String(EditorSettings::Keys::NativeTitleBar), checked);
@@ -297,7 +298,7 @@ void MainWindow::languageSelected(bool selected)
 
 	QLocale::Language language = static_cast<QLocale::Language>(action->data().toInt());
 
-	if (QMessageBox::question(this, tr("Restart required"), tr("Configuration Editor will be restarted to apply the changed settings. Proceed?")) == QMessageBox::Yes)
+	if (PhoneMessage::question(this, tr("Restart required"), tr("Configuration Editor will be restarted to apply the changed settings. Proceed?")) == QMessageBox::Yes)
 	{
 		QSettings settings = EditorSettingsStore::openStore();
 		if (language == QLocale::AnyLanguage)
@@ -324,7 +325,7 @@ void MainWindow::languageSelected(bool selected)
 
 void MainWindow::on_actionResetAllGlobalPreferences_triggered()
 {
-	if (QMessageBox::question(this, tr("Restart required"), tr("Configuration Editor will be restarted to apply the changed settings. Proceed?")) == QMessageBox::Yes)
+	if (PhoneMessage::question(this, tr("Restart required"), tr("Configuration Editor will be restarted to apply the changed settings. Proceed?")) == QMessageBox::Yes)
 	{
 		QSettings settings = EditorSettingsStore::openStore();
 		for (const QString& key : settings.childGroups())
@@ -348,7 +349,7 @@ void MainWindow::on_actionResetAllGlobalPreferences_triggered()
 
 void MainWindow::on_actionResetAllFileSpecificPreferences_triggered()
 {
-	if (QMessageBox::question(this, tr("Restart required"), tr("Configuration Editor will be restarted to apply the changed settings. Proceed?")) == QMessageBox::Yes)
+	if (PhoneMessage::question(this, tr("Restart required"), tr("Configuration Editor will be restarted to apply the changed settings. Proceed?")) == QMessageBox::Yes)
 	{
 		QSettings settings(EditorSettingsStore::path(EDITOR_PER_FILE_REGPATH), QSettings::NativeFormat);
 		for (const QString& key : settings.childGroups())

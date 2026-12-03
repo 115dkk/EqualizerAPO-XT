@@ -1344,6 +1344,36 @@ Select a different file or change the device configuration.</source>
         <source>Equalizer APO could not prepare this filter, so the whole configuration was not applied and the previous settings keep playing. Check the file or plug-in this line uses, or switch the line off.</source>
         <translation>Equalizer APO가 이 필터를 준비하지 못해 설정 전체를 적용하지 않았고, 이전 설정이 계속 재생됩니다. 이 줄이 쓰는 파일이나 플러그인을 확인하거나 이 줄을 끄십시오.</translation>
     </message>
+    <message>
+        <location filename="../widgets/FilterCardRow.cpp" line="495"/>
+        <source>More actions</source>
+        <translation>더 보기</translation>
+    </message>
+    <message>
+        <location filename="../widgets/FilterCardRow.cpp" line="1403"/>
+        <source>Add filter below</source>
+        <translation>아래에 필터 추가</translation>
+    </message>
+    <message>
+        <location filename="../widgets/FilterCardRow.cpp" line="1412"/>
+        <source>Edit as text</source>
+        <translation>텍스트로 편집</translation>
+    </message>
+    <message>
+        <location filename="../widgets/FilterCardRow.cpp" line="1420"/>
+        <source>Move up</source>
+        <translation>위로 이동</translation>
+    </message>
+    <message>
+        <location filename="../widgets/FilterCardRow.cpp" line="1426"/>
+        <source>Move down</source>
+        <translation>아래로 이동</translation>
+    </message>
+    <message>
+        <location filename="../widgets/FilterCardRow.cpp" line="1431"/>
+        <source>Delete</source>
+        <translation>삭제</translation>
+    </message>
 </context>
 <context>
     <name>FilterCommandCatalog</name>
@@ -3130,6 +3160,42 @@ Do you want to run the Device Selector application to fix the problem?</source>
         <source>From device (?)</source>
         <translation>장치 설정 따름 (?)</translation>
     </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="219"/>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="254"/>
+        <source>Skin</source>
+        <translation>스킨</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="228"/>
+        <source>Processing</source>
+        <translation>오디오 처리</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="245"/>
+        <source>Help</source>
+        <translation>도움말</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="419"/>
+        <source>There are no configuration files yet.</source>
+        <translation>아직 구성 파일이 없습니다.</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="436"/>
+        <source>File name</source>
+        <translation>파일 이름</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="454"/>
+        <source>%1 already exists. Replace it?</source>
+        <translation>%1 파일이 이미 있습니다. 덮어쓰시겠습니까?</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="462"/>
+        <source>Configuration files</source>
+        <translation>구성 파일</translation>
+    </message>
 </context>
 <context>
     <name>MatrixFilterPickerView</name>
@@ -3363,6 +3429,25 @@ Do you want to run the Device Selector application to fix the problem?</source>
     </message>
 </context>
 <context>
+    <name>PhoneAppBar</name>
+    <message>
+        <location filename="../phone/PhoneAppBar.cpp" line="276"/>
+        <location filename="../phone/PhoneAppBar.cpp" line="277"/>
+        <source>Menu</source>
+        <translation>메뉴</translation>
+    </message>
+    <message>
+        <location filename="../phone/PhoneAppBar.cpp" line="326"/>
+        <source>%1, unsaved changes</source>
+        <translation>%1, 저장되지 않은 변경 사항</translation>
+    </message>
+    <message>
+        <location filename="../phone/PhoneAppBar.cpp" line="334"/>
+        <source>Back from %1</source>
+        <translation>%1에서 돌아가기</translation>
+    </message>
+</context>
+<context>
     <name>PreampCardEditor</name>
     <message>
         <location filename="../widgets/cards/PreampCardEditor.cpp" line="46"/>
@@ -3400,6 +3485,68 @@ Do you want to run the Device Selector application to fix the problem?</source>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="188"/>
         <source>Basic filters</source>
         <translation>기본 필터</translation>
+    </message>
+</context>
+<context>
+    <name>ProcessingBanner</name>
+    <message>
+        <location filename="../phone/PhoneAppBar.cpp" line="371"/>
+        <source>Shizuku is required to capture audio.</source>
+        <translation>오디오를 캡처하려면 Shizuku가 필요합니다.</translation>
+    </message>
+    <message>
+        <location filename="../phone/PhoneAppBar.cpp" line="372"/>
+        <source>Set up</source>
+        <translation>설정 안내</translation>
+    </message>
+    <message>
+        <location filename="../phone/PhoneAppBar.cpp" line="375"/>
+        <source>Shizuku is not running.</source>
+        <translation>Shizuku가 실행되고 있지 않습니다.</translation>
+    </message>
+    <message>
+        <location filename="../phone/PhoneAppBar.cpp" line="376"/>
+        <source>Open Shizuku</source>
+        <translation>Shizuku 열기</translation>
+    </message>
+    <message>
+        <location filename="../phone/PhoneAppBar.cpp" line="379"/>
+        <source>Shizuku permission needed.</source>
+        <translation>Shizuku 권한이 필요합니다.</translation>
+    </message>
+    <message>
+        <location filename="../phone/PhoneAppBar.cpp" line="380"/>
+        <source>Allow</source>
+        <translation>허용</translation>
+    </message>
+    <message>
+        <location filename="../phone/PhoneAppBar.cpp" line="384"/>
+        <source>Retry</source>
+        <translation>다시 시도</translation>
+    </message>
+</context>
+<context>
+    <name>ProcessingToggle</name>
+    <message>
+        <location filename="../phone/PhoneAppBar.cpp" line="186"/>
+        <location filename="../phone/PhoneAppBar.cpp" line="194"/>
+        <source>Off</source>
+        <translation>꺼짐</translation>
+    </message>
+    <message>
+        <location filename="../phone/PhoneAppBar.cpp" line="190"/>
+        <source>On</source>
+        <translation>켜짐</translation>
+    </message>
+    <message>
+        <location filename="../phone/PhoneAppBar.cpp" line="192"/>
+        <source>Starting…</source>
+        <translation>시작 중…</translation>
+    </message>
+    <message>
+        <location filename="../phone/PhoneAppBar.cpp" line="201"/>
+        <source>Audio processing: %1</source>
+        <translation>오디오 처리: %1</translation>
     </message>
 </context>
 <context>
@@ -3475,6 +3622,14 @@ This folder is now the one the audio pipeline reads. The previous folder is no l
         <location filename="../skins/rack/picker/RackFilterPicker.cpp" line="190"/>
         <source>SEARCH</source>
         <translation>검색</translation>
+    </message>
+</context>
+<context>
+    <name>ReferenceCardView</name>
+    <message>
+        <location filename="../widgets/cards/ReferenceCardView.cpp" line="222"/>
+        <source>Missing</source>
+        <translation>누락</translation>
     </message>
 </context>
 <context>
@@ -4251,6 +4406,11 @@ Change the file permissions or copy the files to the config directory.</source>
         <source>Loading plugin...</source>
         <translation>플러그인을 불러오는 중...</translation>
     </message>
+    <message>
+        <location filename="../widgets/cards/VSTCardEditor.cpp" line="123"/>
+        <source>Parameters</source>
+        <translation>매개변수</translation>
+    </message>
 </context>
 <context>
     <name>VSTPluginFilterGUI</name>
@@ -4570,6 +4730,72 @@ Change the file permissions or copy the files to the config directory.</source>
         <location filename="../widgets/cards/VelvetCardEditor.cpp" line="117"/>
         <source>Choose the next deterministic variation</source>
         <translation>다음 결정적 변형을 선택합니다</translation>
+    </message>
+</context>
+<context>
+    <name>VstParameterSheet</name>
+    <message>
+        <location filename="../phone/VstParameterSheet.cpp" line="86"/>
+        <source>Decrease %1</source>
+        <translation>%1 줄이기</translation>
+    </message>
+    <message>
+        <location filename="../phone/VstParameterSheet.cpp" line="96"/>
+        <source>Increase %1</source>
+        <translation>%1 늘리기</translation>
+    </message>
+    <message>
+        <location filename="../phone/VstParameterSheet.cpp" line="220"/>
+        <source>Filter parameters</source>
+        <translation>매개변수 검색</translation>
+    </message>
+    <message>
+        <location filename="../phone/VstParameterSheet.cpp" line="238"/>
+        <source>Working…</source>
+        <translation>처리 중…</translation>
+    </message>
+</context>
+<context>
+    <name>VstPluginSheet</name>
+    <message>
+        <location filename="../phone/VstPluginSheet.cpp" line="61"/>
+        <source>There are no plug-ins yet. A VST plug-in can be imported from the phone&apos;s storage.</source>
+        <translation>아직 플러그인이 없습니다. 휴대폰에 저장된 VST 플러그인을 가져올 수 있습니다.</translation>
+    </message>
+    <message>
+        <location filename="../phone/VstPluginSheet.cpp" line="74"/>
+        <source>Remove %1</source>
+        <translation>%1 제거</translation>
+    </message>
+    <message>
+        <location filename="../phone/VstPluginSheet.cpp" line="80"/>
+        <source>Remove plug-in</source>
+        <translation>플러그인 제거</translation>
+    </message>
+    <message>
+        <location filename="../phone/VstPluginSheet.cpp" line="81"/>
+        <source>Remove %1 from this phone?</source>
+        <translation>이 휴대폰에서 %1 플러그인을 제거하시겠습니까?</translation>
+    </message>
+    <message>
+        <location filename="../phone/VstPluginSheet.cpp" line="89"/>
+        <source>Importing…</source>
+        <translation>가져오는 중…</translation>
+    </message>
+    <message>
+        <location filename="../phone/VstPluginSheet.cpp" line="89"/>
+        <source>Import…</source>
+        <translation>가져오기…</translation>
+    </message>
+    <message>
+        <location filename="../phone/VstPluginSheet.cpp" line="93"/>
+        <source>Import plug-in</source>
+        <translation>플러그인 가져오기</translation>
+    </message>
+    <message>
+        <location filename="../phone/VstPluginSheet.cpp" line="113"/>
+        <source>Plug-ins</source>
+        <translation>플러그인</translation>
     </message>
 </context>
 </TS>

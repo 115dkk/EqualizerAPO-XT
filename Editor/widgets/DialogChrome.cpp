@@ -19,6 +19,7 @@
 #endif
 
 #include "TitleBar.h"
+#include "Editor/phone/PhoneLayout.h"
 #ifdef Q_OS_WIN
 #include "Editor/helpers/WindowFrameHitTest.h"
 #endif
@@ -26,6 +27,10 @@
 void DialogChrome::attach(QDialog* dialog)
 {
 	if (dialog == nullptr || dialog->layout() == nullptr)
+		return;
+	// A phone window has no caption and no window buttons, and neither do its
+	// dialogs (docs/PhoneLayout.md).
+	if (PhoneLayout::active())
 		return;
 	if (dialog->findChild<DialogChrome*>(QString(), Qt::FindDirectChildrenOnly) != nullptr)
 		return;

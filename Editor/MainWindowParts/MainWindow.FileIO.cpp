@@ -31,6 +31,8 @@
 #include <shellapi.h>
 #endif
 
+#include "Editor/phone/PhoneLayout.h"
+#include "Editor/phone/PhoneMessage.h"
 #include "services/logging/Logging.h"
 #include "Editor/helpers/CrashHandler.h"
 #include "audio/ChannelLayout.h"
@@ -64,7 +66,11 @@ void MainWindow::load(QString path)
 	const int openIndex = DocumentPaths::findOpenDocument(openPaths, path);
 	if (openIndex >= 0)
 	{
-		ui->tabWidget->setCurrentIndex(openIndex);
+		// On a phone the open files are a stack (MainWindow.Phone.cpp).
+		if (PhoneLayout::active())
+			phoneReturnTo(openIndex);
+		else
+			ui->tabWidget->setCurrentIndex(openIndex);
 		return;
 	}
 
@@ -77,7 +83,7 @@ void MainWindow::load(QString path)
 	ConfigFileCodec::ReadResult readResult = ConfigFileCodec::readConfig(path);
 	if (!readResult.ok)
 	{
-		QMessageBox::critical(this, tr("Error"), tr("Error while reading configuration file: %0").arg(readResult.errorMessage));
+		PhoneMessage::critical(this, tr("Error"), tr("Error while reading configuration file: %0").arg(readResult.errorMessage));
 		return;
 	}
 
@@ -117,7 +123,7 @@ DocumentSaveTransition MainWindow::saveDocument(OpenDocument& document,
 
 	if (transition.failure == DocumentSaveFailure::WriteError)
 	{
-		QMessageBox::critical(this, tr("Error"),
+		PhoneMessage::critical(this, tr("Error"),
 			tr("Error while writing configuration file: %0").arg(transition.errorMessage));
 	}
 	else

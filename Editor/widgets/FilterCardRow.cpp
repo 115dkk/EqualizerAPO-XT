@@ -7,6 +7,11 @@
 #include "FilterCardRow.h"
 
 #include <QAbstractButton>
+#include <QAbstractSpinBox>
+#include <QCheckBox>
+#include <QComboBox>
+#include <QPushButton>
+#include <QLineEdit>
 #include <QApplication>
 #include <QEvent>
 #include <QIcon>
@@ -16,6 +21,7 @@
 #include <QPainter>
 #include <QPixmap>
 #include <QPixmapCache>
+#include <QPointer>
 #include <QPropertyAnimation>
 #include <QScrollArea>
 #include <QScrollBar>
@@ -35,9 +41,40 @@
 #include "Editor/widgets/CommandRowFacts.h"
 #include "Editor/widgets/routing/ChannelIdentity.h"
 #include "Editor/widgets/ElidedLabel.h"
+#include "Editor/widgets/SegmentedControl.h"
 #include "Editor/widgets/routing/IRoutingRenderer.h"
 #include "Editor/widgets/routing/CopyRoutingAdapter.h"
+#include "Editor/phone/BottomSheet.h"
+#include "Editor/widgets/AudioKnob.h"
+#include "Editor/widgets/cards/ReferenceCardView.h"
+#include "Editor/phone/PhoneLayout.h"
+#include "Editor/phone/PhoneStyle.h"
+#include "Editor/skins/ISkin.h"
 #include "filters/MultiConvolutionCommand.h"
+
+// The box that holds a phone header's title and summary and leaves their
+// placement to the row (FilterCardRow::layoutPhoneHeaderText).
+class PhoneHeaderText : public QWidget
+{
+public:
+	using QWidget::QWidget;
+	std::function<void()> relayout;
+	QSize minimumSizeHint() const override
+	{
+		return QSize(48, fontMetrics().height());
+	}
+	QSize sizeHint() const override
+	{
+		return QSize(120, fontMetrics().height() + 8);
+	}
+
+protected:
+	void resizeEvent(QResizeEvent*) override
+	{
+		if (relayout)
+			relayout();
+	}
+};
 
 // The power toggle's glyph: the active skin's, or the shared one.
 static QIcon powerToggleIcon(bool enabled)
@@ -61,6 +98,7 @@ FilterCardRow::FilterCardRow(FilterTable* table, int number, FilterTable::Item* 
 	// blank line stays the thin spacer it is in a card list.
 	inlineRow = table != nullptr && table->effectiveRenderMode() == FilterTable::ModernRows
 		&& descriptor.kind != FilterCardKind::Spacer;
+	phoneHeader = PhoneLayout::active() && !inlineRow;
 	// Whether the row mounts an editor (its own GUI or the skin's Copy
 	// routing view) or is a body-less line whose content is its title and
 	// summary. The same test mountBody makes.
@@ -85,6 +123,10 @@ FilterCardRow::FilterCardRow(FilterTable* table, int number, FilterTable::Item* 
 	mountBody();
 
 	bodyStack->setVisible(expanded);
+	// A blank line's 2 px frame showed as a rule in the skin's focus ink
+	// right under the app bar; on a phone the line keeps its gap only.
+	if (phoneHeader && descriptor.kind == FilterCardKind::Spacer)
+		cardFrame->setVisible(false);
 	connect(SkinManager::instance(), &SkinManager::skinChanged, this, [this](const SkinTokens&) {
 		syncVisualState();
 		update();
@@ -93,7 +135,98 @@ FilterCardRow::FilterCardRow(FilterTable* table, int number, FilterTable::Item* 
 	// (FilterTable::updateGuis), so construction time is the right moment for
 	// the active skin to tag or extend this row.
 	SkinManager::instance()->prepareCommandRow(currentRowInfo(), cardFrame, headerWidget, bodyStack);
+	if (phoneHeader)
+		fitPhoneHeader();
 	applyDescriptor();
+	// A phone opens a card's choices in a sheet, not in Qt's pop-up list.
+	if (phoneHeader)
+	{
+		// A reference card (Include, Convolution, VST, Subwoofer routing)
+		// takes its phone arrangement now that its host has wired it.
+		for (ReferenceCardView* reference : bodyStack->findChildren<ReferenceCardView*>())
+			reference->setPhoneWidth(true);
+		for (QComboBox* combo : bodyStack->findChildren<QComboBox*>())
+			BottomSheet::routeComboBox(combo);
+		// Every one-line control takes the skin's phone control height
+		// (PhoneStyle::holdControlHeight). A widget's own sheet outranks the
+		// skin's, which pins some fields to its row height.
+		const int control = PhoneStyle::controlHeight();
+		const bool slim = PhoneStyle::controlMetrics().slim;
+		for (QWidget* widget : bodyStack->findChildren<QWidget*>())
+		{
+			const char* type = qobject_cast<QComboBox*>(widget) != nullptr ? "QComboBox"
+				: qobject_cast<QAbstractSpinBox*>(widget) != nullptr ? "QAbstractSpinBox"
+				: qobject_cast<QLineEdit*>(widget) != nullptr && qobject_cast<QAbstractSpinBox*>(widget->parentWidget()) == nullptr
+					&& qobject_cast<QComboBox*>(widget->parentWidget()) == nullptr ? "QLineEdit" : nullptr;
+			// A button takes the control height unless its editor pinned it
+			// smaller; under a slim skin a pinned button with a label (a chip)
+			// takes it too, and only an icon cell keeps its size. A tool button
+			// is at least as wide as it is tall, and a spin box loses its
+			// arrows: typing the number is enough, and the arrows are targets
+			// of a few pixels.
+			if (qobject_cast<QToolButton*>(widget) != nullptr || qobject_cast<QPushButton*>(widget) != nullptr
+				|| qobject_cast<QCheckBox*>(widget) != nullptr)
+			{
+				const auto* tool = qobject_cast<QToolButton*>(widget);
+				const bool chip = slim && !static_cast<QAbstractButton*>(widget)->text().isEmpty();
+				// An icon cell its editor pinned taller than a line is held to
+				// the line too.
+				const bool tallCell = slim && widget->maximumHeight() > control && widget->sizeHint().height() > control;
+				if (widget->maximumHeight() >= PhoneLayout::FieldHeight || chip || tallCell)
+					PhoneStyle::holdControlHeight(widget, tool != nullptr && widget->maximumWidth() >= control ? control : 0);
+				continue;
+			}
+			// A one-line row of choices stands as tall as the fields.
+			if (auto* segments = qobject_cast<SegmentedControl*>(widget))
+			{
+				if (slim && segments->sizeHint().height() < control + control / 2)
+					segments->setFixedHeight(control);
+				continue;
+			}
+			if (auto* spin = qobject_cast<QAbstractSpinBox*>(widget))
+				spin->setButtonSymbols(QAbstractSpinBox::NoButtons);
+			// A knob card's readout is a value field too.
+			if (widget->objectName() == QLatin1String("EditableValue"))
+			{
+				PhoneStyle::holdControlHeight(widget);
+				continue;
+			}
+			if (type == nullptr || widget == lineEdit)
+				continue;
+			PhoneStyle::holdControlHeight(widget);
+		}
+		// A knob's widget ends where its ink does, so the margin under the
+		// last row is measured from what the row draws.
+		if (slim)
+		{
+			for (AudioKnob* knob : bodyStack->findChildren<AudioKnob*>())
+				knob->cropToInk();
+		}
+		// The body keeps PhoneLayout::CardBodyMargin above its first control
+		// and below its last; the skin's own inset of the body keeps its
+		// sides only.
+		const QMargins bodyMargins = bodyStack->contentsMargins();
+		bodyStack->setContentsMargins(bodyMargins.left(), 0, bodyMargins.right(), 0);
+		for (QWidget* editor : bodyStack->findChildren<QWidget*>(QStringLiteral("FilterCardEditor"), Qt::FindDirectChildrenOnly))
+		{
+			if (QLayout* editorLayout = editor->layout())
+			{
+				const QMargins margins = editorLayout->contentsMargins();
+				editorLayout->setContentsMargins(margins.left(), PhoneLayout::CardBodyMargin, margins.right(),
+					PhoneLayout::CardBodyMargin);
+			}
+			// An editor's own margin above and below its rows would come on
+			// top of that.
+			auto* editorScroll = editor->findChild<QScrollArea*>(QStringLiteral("FilterCardEditorScroll"),
+				Qt::FindDirectChildrenOnly);
+			QWidget* content = editorScroll != nullptr ? editorScroll->widget() : nullptr;
+			if (content != nullptr && content->layout() != nullptr)
+			{
+				const QMargins margins = content->layout()->contentsMargins();
+				content->layout()->setContentsMargins(margins.left(), 0, margins.right(), 0);
+			}
+		}
+	}
 
 	// Mouse events from the header's blank/label surface naturally bubble to
 	// FilterTable, which also owns drag selection. Interactive controls accept
@@ -135,7 +268,10 @@ QVBoxLayout* FilterCardRow::buildCardFrame()
 	headerWidget = new QWidget(cardFrame);
 	headerWidget->setObjectName(QStringLiteral("FilterCardHeader"));
 	headerWidget->setAttribute(Qt::WA_StyledBackground, true);
-	headerWidget->setMinimumHeight(SkinManager::instance()->tokens().rowHeight);
+	// A phone header takes its height once the skin has set its margins
+	// (fitPhoneHeader).
+	if (!phoneHeader)
+		headerWidget->setMinimumHeight(SkinManager::instance()->tokens().rowHeight);
 	if (inlineRow)
 	{
 		// A row: the header becomes the left column and the editor or content
@@ -180,7 +316,7 @@ QHBoxLayout* FilterCardRow::buildHeaderControls(int number)
 	// head (#456: it was told apart from + and the bin by its icon alone).
 	expandButton->setProperty("headerAction", true);
 	expanded = gui != nullptr;
-	expandButton->setText(expanded ? QStringLiteral("v") : QStringLiteral(">"));
+	syncExpandGlyph();
 	connect(expandButton, &QToolButton::clicked, this, [this]() { setExpanded(!expanded); });
 	// A one-line row has no body below to fold. The button still exists,
 	// hidden, because setExpanded and the tooltips keep it current.
@@ -195,6 +331,8 @@ QHBoxLayout* FilterCardRow::buildHeaderControls(int number)
 	// 24 px still holds a three-digit line number in the row's mono face.
 	numberLabel->setMinimumWidth(inlineRow ? 24 : 28);
 	headerLayout->addWidget(numberLabel);
+	if (phoneHeader)
+		numberLabel->setVisible(false);
 
 	// The controls form a fixed column right after the number, the way the
 	// original rows laid them out (toolbar and power switch at the left,
@@ -281,7 +419,15 @@ QHBoxLayout* FilterCardRow::buildHeaderControls(int number)
 	// the accepted width.
 	// A one-line row has no pictogram after the column, and its width is
 	// what the editor needs, so the break is left out there.
-	if (!inlineRow)
+	if (phoneHeader)
+	{
+		// The three leave the header on a phone; they stay alive, hidden,
+		// because editText() and the tooltips keep them current.
+		for (QToolButton* action : { addButton, removeButton, editButton })
+			action->setVisible(false);
+		headerLayout->addSpacing(2);
+	}
+	else if (!inlineRow)
 		headerLayout->addSpacing(30);
 	else
 	{
@@ -367,6 +513,44 @@ void FilterCardRow::buildHeaderIdentity(QHBoxLayout* headerLayout)
 	if (rowLayout != nullptr)
 		return;
 	headerLayout->addWidget(channelBadgeContainer);
+	if (phoneHeader)
+	{
+		// Title and summary share one box that places them itself
+		// (layoutPhoneHeaderText): a layout's stretch shares the width by
+		// ratio, and a QLabel's size hint misses the skins' uppercase and
+		// letter spacing, so neither gives the title the width its text needs.
+		typeBadge->setSizePolicy(QSizePolicy::Fixed, typeBadge->sizePolicy().verticalPolicy());
+		auto* box = new PhoneHeaderText(headerWidget);
+		box->setObjectName(QStringLiteral("PhoneHeaderText"));
+		box->setStyleSheet(QStringLiteral("#PhoneHeaderText { background: transparent; }"));
+		box->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+		// setGeometry honours a minimum width, and the desktop's 92 px floor
+		// would let a title run past a narrow box unelided.
+		titleLabel->setMinimumWidth(0);
+		summaryLabel->setMinimumWidth(0);
+		titleLabel->setIndent(0);
+		summaryLabel->setIndent(0);
+		// The label elides against its contents rectangle; a right margin
+		// keeps a text that only just fits by its advance from being drawn
+		// past the label's edge, where it would be cut without an ellipsis.
+		summaryLabel->setContentsMargins(0, 0, 8, 0);
+		titleLabel->setParent(box);
+		summaryLabel->setParent(box);
+		titleLabel->show();
+		box->relayout = [this]() { layoutPhoneHeaderText(); };
+		phoneTextBox = box;
+		headerLayout->addWidget(box, 1);
+		overflowButton = new QToolButton(headerWidget);
+		overflowButton->setObjectName(QStringLiteral("FilterCardIconButton"));
+		overflowButton->setProperty("headerAction", true);
+		overflowButton->setProperty("phoneOverflow", true);
+		overflowButton->setIcon(PhoneStyle::overflowIcon(QColor(SkinManager::instance()->tokens().text), 16));
+		overflowButton->setToolTip(tr("More actions"));
+		nameButtonByToolTip(overflowButton);
+		connect(overflowButton, &QToolButton::clicked, this, &FilterCardRow::openOverflowSheet);
+		headerLayout->addWidget(overflowButton);
+		return;
+	}
 	headerLayout->addStretch(1);
 }
 
@@ -1212,7 +1396,8 @@ void FilterCardRow::buildChannelBadges(const QStringList& channels,
 			channelBadgeLayout->addWidget(new ChBadge(channel,
 				ChannelIdentity::isVirtual(channel, deviceChannels), channelBadgeContainer));
 	}
-	channelBadgeContainer->setVisible(!channels.isEmpty());
+	// A phone header has no room for the strip next to the title.
+	channelBadgeContainer->setVisible(!channels.isEmpty() && !phoneHeader);
 }
 
 void FilterCardRow::cardEdited()
@@ -1256,6 +1441,54 @@ void FilterCardRow::addAbove()
 		targetTable->insertLine(filterTemplate.getLine(), targetItem);
 		targetTable->setFocus(Qt::OtherFocusReason);
 	}
+}
+
+void FilterCardRow::openOverflowSheet()
+{
+	// The document anchor, not this widget: every entry below can replace or
+	// remove the row before its action has finished.
+	FilterTable* targetTable = table;
+	FilterTable::Item* targetItem = item;
+	const QPointer<FilterCardRow> self(this);
+	auto* sheet = new BottomSheet(window());
+	sheet->setObjectName(QStringLiteral("CardMenuSheet"));
+	sheet->setTitle(titleLabel->fullText());
+	sheet->addRow(tr("Add filter below"), [targetTable, targetItem]() {
+		FilterTemplate filterTemplate;
+		if (targetTable->chooseFilterTemplate(&filterTemplate)
+			&& targetTable->documentItems().contains(targetItem))
+		{
+			targetTable->insertLine(filterTemplate.getLine(), targetTable->itemAfter(targetItem));
+			targetTable->setFocus(Qt::OtherFocusReason);
+		}
+	});
+	sheet->addRow(tr("Edit as text"), [self]() {
+		if (self != nullptr)
+			self->editText();
+	});
+	// moveRows takes an insert-before row in the order before the move.
+	const int index = targetTable->documentItems().indexOf(targetItem);
+	const int count = int(targetTable->documentItems().size());
+	if (index > 0)
+		sheet->addRow(tr("Move up"), [targetTable, targetItem]() {
+			const int at = targetTable->documentItems().indexOf(targetItem);
+			if (at > 0)
+				targetTable->moveRows({ targetItem }, at - 1);
+		});
+	if (index >= 0 && index + 1 < count)
+		sheet->addRow(tr("Move down"), [targetTable, targetItem]() {
+			const int at = targetTable->documentItems().indexOf(targetItem);
+			if (at >= 0 && at + 1 < targetTable->documentItems().size())
+				targetTable->moveRows({ targetItem }, at + 2);
+		});
+	SheetRow* remove = sheet->addRow(tr("Delete"), [targetTable, targetItem]() {
+		QTimer::singleShot(0, targetTable, [targetTable, targetItem]() {
+			if (targetTable->documentItems().contains(targetItem))
+				targetTable->removeLine(targetItem);
+		});
+	});
+	remove->setDestructive(true);
+	sheet->open();
 }
 
 void FilterCardRow::removeThis()
@@ -1360,7 +1593,7 @@ void FilterCardRow::enabledToggled(bool checked)
 void FilterCardRow::setExpanded(bool open)
 {
 	expanded = open;
-	expandButton->setText(open ? QStringLiteral("v") : QStringLiteral(">"));
+	syncExpandGlyph();
 	// A row's raw line editor stands beside the stack, so it counts as body
 	// here: a row folded from code while it is being typed in must not keep
 	// the focus on it either.
@@ -1386,6 +1619,151 @@ void FilterCardRow::syncHeaderToolTips()
 	nameButtonByToolTip(enabledButton);
 }
 
+void FilterCardRow::syncExpandGlyph()
+{
+	if (!phoneHeader)
+	{
+		expandButton->setText(expanded ? QStringLiteral("v") : QStringLiteral(">"));
+		return;
+	}
+	// Letters read as typed text on a phone; the shared chevron in the
+	// header's ink points down on an open card and right on a closed one.
+	expandButton->setText(QString());
+	expandButton->setProperty("phoneExpand", true);
+	expandButton->setProperty("expanded", expanded);
+	expandButton->setIcon(PhoneStyle::icon(expanded ? QStringLiteral(":/icons/modern/chevron-down.svg")
+		: QStringLiteral(":/icons/modern/chevron-right.svg"), QColor(SkinManager::instance()->tokens().text), 16));
+	expandButton->setIconSize(QSize(16, 16));
+}
+
+void FilterCardRow::fitPhoneHeader()
+{
+	// The band is the header's controls, held at the phone control height,
+	// plus the skin's margin above and below them. The margin moves from the
+	// layout into the buttons, so each tap area runs the band's full height
+	// while the cap is drawn at the control height.
+	const PhoneControlMetrics& metrics = PhoneStyle::controlMetrics();
+	QLayout* layout = headerWidget->layout();
+	const QMargins margins = layout->contentsMargins();
+	phoneHeaderInsetTop = margins.top();
+	phoneHeaderInsetBottom = margins.bottom();
+	layout->setContentsMargins(margins.left(), 0, margins.right(), 0);
+	headerWidget->setFixedHeight(metrics.control + phoneHeaderInsetTop + phoneHeaderInsetBottom);
+	for (QToolButton* button : { expandButton, enabledButton, overflowButton })
+		dressPhoneHeaderButton(button, button == expandButton && phoneCompactStage >= 4);
+	// The kind badge stands as tall as the header's controls.
+	typeBadge->setMaximumHeight(metrics.control);
+}
+
+void FilterCardRow::dressPhoneHeaderButton(QToolButton* button, bool narrow)
+{
+	// The cap is drawn at the control height: the power switch in its
+	// desktop proportion, the chevron and the overflow square (or the
+	// chevron's glyph with 8 px each side when a long title needs the room
+	// and the square is wider than that).
+	if (button == nullptr)
+		return;
+	const PhoneControlMetrics& metrics = PhoneStyle::controlMetrics();
+	narrow = narrow && metrics.control > 16 + 2 * 8;
+	QString margin = narrow
+		? QStringLiteral("min-width: 16px; max-width: 16px; margin: %1px 8px %2px 8px; padding: 0px;")
+			.arg(phoneHeaderInsetTop).arg(phoneHeaderInsetBottom)
+		: QStringLiteral("margin: %1px 0px %2px 0px; padding: 0px;").arg(phoneHeaderInsetTop).arg(phoneHeaderInsetBottom);
+	// A switch the skin draws as a pill stays one at the held height: a
+	// radius over half the height is not drawn at all.
+	if (button == enabledButton && metrics.powerPill)
+		margin += QStringLiteral(" border-radius: %1px;").arg(metrics.control / 2);
+	// The cap it draws, for the gallery's check (PHONE_TALL).
+	button->setProperty("phoneCap", metrics.control);
+	PhoneStyle::holdSize(button, metrics.control + phoneHeaderInsetTop + phoneHeaderInsetBottom,
+		narrow ? 0 : button == enabledButton ? metrics.powerWidth : metrics.control, true, true, margin);
+}
+
+void FilterCardRow::layoutPhoneHeaderText()
+{
+	if (phoneTextBox == nullptr)
+		return;
+	// A card's name is shown whole. Where the header is short of room the
+	// row gives up, in this order: the summary, the title's letter spacing,
+	// the kind badge, the width of the chevron's slot (the whole header
+	// folds the card anyway); only then does the title elide. A closed card
+	// shows its summary when the title fits in 60 % of the room and the
+	// summary keeps at least eight characters.
+	const QString title = titleLabel->fullText().isEmpty() ? titleLabel->text() : titleLabel->fullText();
+	const int spacing = headerWidget->layout() != nullptr ? qMax(0, headerWidget->layout()->spacing()) : 8;
+	const int narrowChevron = 16 + 2 * 8;
+	if (phoneCompactStage < 2)
+		titleFullFont = titleLabel->font();
+	if (phoneCompactStage < 3)
+		badgeFullWidth = typeBadge->isVisible() ? typeBadge->width() : 0;
+	if (phoneCompactStage < 4)
+		chevronFullWidth = expandButton->width();
+	const int width = phoneTextBox->width();
+	const int height = phoneTextBox->height();
+	// The room the title would have with every part of the header shown:
+	// the box is wider by what the stages already gave up.
+	const int room = width - (phoneCompactStage >= 3 && badgeFullWidth > 0 ? badgeFullWidth + spacing : 0)
+		- (phoneCompactStage >= 4 ? qMax(0, chevronFullWidth - narrowChevron) : 0);
+	const QMargins titleMargins = titleLabel->contentsMargins();
+	// A few pixels of slack: a label can draw a little wider than its
+	// font's advance (an indent, a skin's padding).
+	const int slack = titleMargins.left() + titleMargins.right() + 6;
+	QFont tight = titleFullFont;
+	tight.setLetterSpacing(QFont::AbsoluteSpacing, 0);
+	const int natural = QFontMetrics(titleFullFont).horizontalAdvance(title) + slack;
+	const int naturalTight = QFontMetrics(tight).horizontalAdvance(title) + slack;
+
+	const int gap = 8;
+	// A skin may reword the summary with QLabel::setText (flat's "Set bass to
+	// 3"), which the label's elision does not see; it is taken as the text to
+	// elide, keeping the skin's tooltip.
+	if (!summaryLabel->text().isEmpty() && summaryLabel->text() != summaryLabel->fullText())
+	{
+		const QString toolTip = summaryLabel->toolTip();
+		summaryLabel->setFullText(summaryLabel->text());
+		summaryLabel->setToolTip(toolTip);
+	}
+	const QString summary = summaryLabel->fullText();
+	bool showSummary = false;
+	if (!expanded && !summary.isEmpty() && natural <= room * 6 / 10)
+	{
+		const QMargins summaryMargins = summaryLabel->contentsMargins();
+		const int summaryText = room - natural - gap - summaryMargins.left() - summaryMargins.right() - 6;
+		const QString shown = summaryLabel->fontMetrics().elidedText(summary, Qt::ElideRight, qMax(0, summaryText));
+		const int visible = int(shown.size()) - (shown == summary ? 0 : 1);
+		showSummary = summaryText > 0 && (shown == summary || visible >= 8);
+	}
+	int stage = 0;
+	if (!showSummary && natural > room)
+	{
+		if (naturalTight <= room)
+			stage = 2;
+		else if (naturalTight <= room + (badgeFullWidth > 0 ? badgeFullWidth + spacing : 0))
+			stage = 3;
+		else
+			stage = 4;
+	}
+	if (stage != phoneCompactStage)
+	{
+		phoneCompactStage = stage;
+		titleLabel->setStyleSheet(stage >= 2 ? QStringLiteral("QLabel { letter-spacing: 0px; }") : QString());
+		typeBadge->setVisible(stage < 3);
+		dressPhoneHeaderButton(expandButton, stage >= 4);
+		// Hiding the badge or narrowing the chevron resizes the box, which
+		// runs this again with the room it then has. Showing the badge again
+		// does it at once, inside this call: the title then already has its
+		// place, and the width read above is stale.
+		if (phoneTextBox->width() != width)
+			return;
+	}
+	const int titleWidth = showSummary ? natural : width;
+	titleLabel->setGeometry(0, 0, qMin(titleWidth, width), height);
+	// The summary's label stops short of the box by the same slack, so a
+	// text that only just fits by its advance is elided rather than cut.
+	summaryLabel->setGeometry(titleWidth + gap, 0, qMax(0, width - titleWidth - gap), height);
+	summaryLabel->setVisible(showSummary);
+}
+
 void FilterCardRow::syncSummaryVisibility()
 {
 	// An open comment card shows its note in the body editor right below, so
@@ -1399,6 +1777,11 @@ void FilterCardRow::syncSummaryVisibility()
 		// gates) closes its editor, and the summary then stands in for it
 		// as on a body-less line.
 		summaryLabel->setVisible((!hasEditor || !expanded) && !rawEditing());
+		return;
+	}
+	if (phoneHeader)
+	{
+		layoutPhoneHeaderText();
 		return;
 	}
 	summaryLabel->setVisible(!(expanded && descriptor.kind == FilterCardKind::Comment));

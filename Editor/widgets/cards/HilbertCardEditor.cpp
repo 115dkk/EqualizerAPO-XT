@@ -4,6 +4,9 @@
 	SPDX-License-Identifier: GPL-2.0-or-later
 */
 
+#include "Editor/phone/PhoneLayout.h"
+#include "Editor/phone/PhoneStyle.h"
+#include "Editor/phone/PhoneReflow.h"
 #include "HilbertCardEditor.h"
 
 #include <algorithm>
@@ -164,6 +167,7 @@ private:
 				}
 				commit();
 			});
+			PhoneStyle::holdChip(button);
 			flow->addWidget(button);
 		}
 		for (const ChannelChip& chip : model.chips())
@@ -190,6 +194,7 @@ private:
 				}
 				commit();
 			});
+			PhoneStyle::holdChip(button);
 			flow->addWidget(button);
 		}
 		QLineEdit* add = new QLineEdit(container);
@@ -197,6 +202,8 @@ private:
 		add->setPlaceholderText(tr("Add channel"));
 		add->setMaximumWidth(124);
 		add->setMinimumHeight(40);
+		if (PhoneLayout::active())
+			PhoneStyle::holdControlHeight(add);
 		add->setEnabled(!all);
 		connect(add, &QLineEdit::returnPressed, this, [this, add]() {
 			if (!model.addCustom(add->text()))
@@ -282,7 +289,10 @@ HilbertCardEditor::HilbertCardEditor(const HilbertCommand& command,
 	modeRow->addWidget(readoutBlock(this, tr("Passband"), magnitude));
 	magnitude->setText(QStringLiteral("0.0 dB"));
 	modeRow->addStretch(1);
-	root->addLayout(modeRow);
+	if (QWidget* wrapped = PhoneReflow::wrap(modeRow, this, 18, 10))
+		root->addWidget(wrapped);
+	else
+		root->addLayout(modeRow);
 
 	shiftedSelector = new ChannelRoleSelector(tr("Phase-shifted channels"),
 		selectionText(current.shiftedChannels), true, this);

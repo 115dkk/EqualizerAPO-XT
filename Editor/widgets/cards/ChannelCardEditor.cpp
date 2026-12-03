@@ -4,6 +4,9 @@
 	SPDX-License-Identifier: GPL-2.0-or-later
 */
 
+#include "Editor/widgets/FlowLayout.h"
+#include "Editor/phone/PhoneReflow.h"
+#include "Editor/phone/PhoneStyle.h"
 #include "ChannelCardEditor.h"
 
 #include <QAbstractButton>
@@ -19,7 +22,18 @@ ChannelCardEditor::ChannelCardEditor(const QString& parameters, QWidget* parent)
 	setObjectName(QStringLiteral("ChannelCardEditor"));
 	setAttribute(Qt::WA_StyledBackground, true);
 
-	QHBoxLayout* layout = new QHBoxLayout(this);
+	// A phone keeps ALL beside a run of chips that wraps, and puts the add
+	// field on its own line, so neither the chips nor the field's text are
+	// cut at the card's edge.
+	const bool phone = PhoneReflow::cards();
+	QVBoxLayout* phoneColumn = phone ? new QVBoxLayout(this) : nullptr;
+	QHBoxLayout* layout = phone ? new QHBoxLayout() : new QHBoxLayout(this);
+	if (phoneColumn != nullptr)
+	{
+		phoneColumn->setContentsMargins(0, 0, 0, 0);
+		phoneColumn->setSpacing(6);
+		phoneColumn->addLayout(layout);
+	}
 	layout->setContentsMargins(0, 0, 0, 0);
 	layout->setSpacing(6);
 
@@ -32,12 +46,15 @@ ChannelCardEditor::ChannelCardEditor(const QString& parameters, QWidget* parent)
 	// "allDevices" property; skins style ALL differently from a single seat.
 	allChip->setProperty("allChannels", true);
 	connect(allChip, SIGNAL(toggled(bool)), this, SLOT(allToggled(bool)));
-	layout->addWidget(allChip);
+	layout->addWidget(allChip, 0, phone ? Qt::AlignTop : Qt::Alignment());
 
-	chipLayout = new QHBoxLayout();
+	if (phone)
+		chipLayout = new FlowLayout(0, 6, 6);
+	else
+		chipLayout = new QHBoxLayout();
 	chipLayout->setContentsMargins(0, 0, 0, 0);
 	chipLayout->setSpacing(6);
-	layout->addLayout(chipLayout);
+	layout->addLayout(chipLayout, phone ? 1 : 0);
 
 	customEdit = new QLineEdit(this);
 	customEdit->setObjectName(QStringLiteral("ChannelChipAdd"));
@@ -45,9 +62,13 @@ ChannelCardEditor::ChannelCardEditor(const QString& parameters, QWidget* parent)
 	customEdit->setToolTip(tr("Add a custom or virtual channel name (e.g. VSL)"));
 	customEdit->setMaximumWidth(124);
 	connect(customEdit, SIGNAL(returnPressed()), this, SLOT(customEntered()));
-	layout->addWidget(customEdit);
-
-	layout->addStretch(1);
+	if (phoneColumn != nullptr)
+		phoneColumn->addWidget(customEdit, 0, Qt::AlignLeft);
+	else
+	{
+		layout->addWidget(customEdit);
+		layout->addStretch(1);
+	}
 
 	model.load(parameters, deviceChannels);
 	reloadChips();
@@ -136,6 +157,7 @@ void ChannelCardEditor::reloadChips()
 		// use a dashed outline for them; skins may do the same here).
 		button->setProperty("customChannel", !chip.fromDevice);
 		button->setChecked(chip.selected && !all);
+		PhoneStyle::holdChip(button);
 		const QString name = chip.name;
 		connect(button, &QToolButton::toggled, this, [this, name](bool) {
 			if (updating)

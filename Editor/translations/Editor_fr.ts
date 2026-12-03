@@ -1341,6 +1341,36 @@ Supprimer un terme (d&apos;addition)</translatorcomment>
         <source>Equalizer APO could not prepare this filter, so the whole configuration was not applied and the previous settings keep playing. Check the file or plug-in this line uses, or switch the line off.</source>
         <translation>Equalizer APO n’a pas pu préparer ce filtre : la configuration entière n’a donc pas été appliquée et les réglages précédents continuent d’être lus. Vérifiez le fichier ou le plug-in qu’utilise cette ligne, ou désactivez la ligne.</translation>
     </message>
+    <message>
+        <location filename="../widgets/FilterCardRow.cpp" line="495"/>
+        <source>More actions</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../widgets/FilterCardRow.cpp" line="1403"/>
+        <source>Add filter below</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../widgets/FilterCardRow.cpp" line="1412"/>
+        <source>Edit as text</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../widgets/FilterCardRow.cpp" line="1420"/>
+        <source>Move up</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../widgets/FilterCardRow.cpp" line="1426"/>
+        <source>Move down</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../widgets/FilterCardRow.cpp" line="1431"/>
+        <source>Delete</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>FilterCommandCatalog</name>
@@ -3125,6 +3155,42 @@ Voulez-vous exécuter l’application Device Selector (Sélecteur de périphéri
         <source>From device (?)</source>
         <translation>Depuis le périphérique (?)</translation>
     </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="219"/>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="254"/>
+        <source>Skin</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="228"/>
+        <source>Processing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="245"/>
+        <source>Help</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="419"/>
+        <source>There are no configuration files yet.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="436"/>
+        <source>File name</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="454"/>
+        <source>%1 already exists. Replace it?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="462"/>
+        <source>Configuration files</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>MatrixFilterPickerView</name>
@@ -3358,6 +3424,25 @@ Voulez-vous exécuter l’application Device Selector (Sélecteur de périphéri
     </message>
 </context>
 <context>
+    <name>PhoneAppBar</name>
+    <message>
+        <location filename="../phone/PhoneAppBar.cpp" line="276"/>
+        <location filename="../phone/PhoneAppBar.cpp" line="277"/>
+        <source>Menu</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../phone/PhoneAppBar.cpp" line="326"/>
+        <source>%1, unsaved changes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../phone/PhoneAppBar.cpp" line="334"/>
+        <source>Back from %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>PreampCardEditor</name>
     <message>
         <location filename="../widgets/cards/PreampCardEditor.cpp" line="46"/>
@@ -3395,6 +3480,68 @@ Voulez-vous exécuter l’application Device Selector (Sélecteur de périphéri
         <location filename="../widgets/FilterCommandCatalog.cpp" line="188"/>
         <source>Basic filters</source>
         <translation>Filtres basiques</translation>
+    </message>
+</context>
+<context>
+    <name>ProcessingBanner</name>
+    <message>
+        <location filename="../phone/PhoneAppBar.cpp" line="371"/>
+        <source>Shizuku is required to capture audio.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../phone/PhoneAppBar.cpp" line="372"/>
+        <source>Set up</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../phone/PhoneAppBar.cpp" line="375"/>
+        <source>Shizuku is not running.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../phone/PhoneAppBar.cpp" line="376"/>
+        <source>Open Shizuku</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../phone/PhoneAppBar.cpp" line="379"/>
+        <source>Shizuku permission needed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../phone/PhoneAppBar.cpp" line="380"/>
+        <source>Allow</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../phone/PhoneAppBar.cpp" line="384"/>
+        <source>Retry</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>ProcessingToggle</name>
+    <message>
+        <location filename="../phone/PhoneAppBar.cpp" line="186"/>
+        <location filename="../phone/PhoneAppBar.cpp" line="194"/>
+        <source>Off</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../phone/PhoneAppBar.cpp" line="190"/>
+        <source>On</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../phone/PhoneAppBar.cpp" line="192"/>
+        <source>Starting…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../phone/PhoneAppBar.cpp" line="201"/>
+        <source>Audio processing: %1</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -3450,6 +3597,14 @@ Voulez-vous exécuter l’application Device Selector (Sélecteur de périphéri
         <location filename="../skins/rack/picker/RackFilterPicker.cpp" line="190"/>
         <source>SEARCH</source>
         <translation>RECHERCHE</translation>
+    </message>
+</context>
+<context>
+    <name>ReferenceCardView</name>
+    <message>
+        <location filename="../widgets/cards/ReferenceCardView.cpp" line="222"/>
+        <source>Missing</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -4226,6 +4381,11 @@ Modifiez les autorisations des fichiers ou copiez les fichiers dans le dossier d
         <source>Loading plugin...</source>
         <translation>Chargement du plugin...</translation>
     </message>
+    <message>
+        <location filename="../widgets/cards/VSTCardEditor.cpp" line="123"/>
+        <source>Parameters</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>VSTPluginFilterGUI</name>
@@ -4544,6 +4704,72 @@ Modifiez les autorisations des fichiers ou copiez les fichiers dans le dossier d
     <message>
         <location filename="../widgets/cards/VelvetCardEditor.cpp" line="117"/>
         <source>Choose the next deterministic variation</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>VstParameterSheet</name>
+    <message>
+        <location filename="../phone/VstParameterSheet.cpp" line="86"/>
+        <source>Decrease %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../phone/VstParameterSheet.cpp" line="96"/>
+        <source>Increase %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../phone/VstParameterSheet.cpp" line="220"/>
+        <source>Filter parameters</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../phone/VstParameterSheet.cpp" line="238"/>
+        <source>Working…</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>VstPluginSheet</name>
+    <message>
+        <location filename="../phone/VstPluginSheet.cpp" line="61"/>
+        <source>There are no plug-ins yet. A VST plug-in can be imported from the phone&apos;s storage.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../phone/VstPluginSheet.cpp" line="74"/>
+        <source>Remove %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../phone/VstPluginSheet.cpp" line="80"/>
+        <source>Remove plug-in</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../phone/VstPluginSheet.cpp" line="81"/>
+        <source>Remove %1 from this phone?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../phone/VstPluginSheet.cpp" line="89"/>
+        <source>Importing…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../phone/VstPluginSheet.cpp" line="89"/>
+        <source>Import…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../phone/VstPluginSheet.cpp" line="93"/>
+        <source>Import plug-in</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../phone/VstPluginSheet.cpp" line="113"/>
+        <source>Plug-ins</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

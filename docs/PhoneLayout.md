@@ -1,0 +1,239 @@
+# Phone layout
+
+The phone layout is a shell around the desktop Editor's document, list and
+skins, active on Android and in the host preview; elsewhere nothing changes.
+
+## The switch
+
+`PhoneLayout::active()` (`Editor/phone/PhoneLayout.h`) is the only test: true
+on Android (`Q_OS_ANDROID`) or after the host preview's
+`PhoneLayout::setPreviewActive(true)`, set before any skin or window. Every
+phone difference branches on it.
+
+## Where the pieces live
+
+| Piece | File |
+| --- | --- |
+| Switch and shared metrics (56 px app bar, 48 px targets, 52 px sheet rows, the 44 px field floor, the card body margin, the bottom inset) | `Editor/phone/PhoneLayout.*` |
+| Processing interface, preview and unavailable implementations, factory | `Editor/phone/ProcessingControl.*` |
+| App bar (where the user is, undo, redo, processing pill, menu) and the processing banner | `Editor/phone/PhoneAppBar.*` |
+| Bottom sheet, sheet rows, combo boxes and the resolution field routed to sheets | `Editor/phone/BottomSheet.*` |
+| Message boxes asked as sheets (`question`, `critical`, `ask`) | `Editor/phone/PhoneMessage.*` |
+| Graph bar (the folded analysis dock) | `Editor/phone/PhoneGraphBar.*` |
+| Card editors that wrap or stack their rows | `Editor/phone/PhoneReflow.*` |
+| Token helpers, the control height and the shared phone style sheet | `Editor/phone/PhoneStyle.*` |
+| Window integration: shell, home and the files over it, menu, skin, knob range, language and file sheets, graph dock, scroll bars | `Editor/MainWindowParts/MainWindow.Phone.cpp` |
+| Reference rows (Include, Convolution, VST, Subwoofer routing) | `ReferenceCardView::setPhoneWidth`, one default for every skin |
+| VST parameter sheet (the POSIX `VstParameterPanel.h` functions) and plug-in sheet (the phone's Locate) | `Editor/phone/VstParameterSheet.*`, `Editor/phone/VstPluginSheet.*` |
+
+The shell's own widgets paint themselves from `SkinTokens`, so they follow
+every skin and the Heritage presentation, which has no style sheet. The one
+style sheet, `PhoneStyle::listSheet`, resizes existing widgets (card header
+buttons, typed fields, the graph panel's fields); `SkinManager::applySkin`
+appends it after the skin's sheet. Nothing branches on a skin id.
+
+Other phone changes sit where the desktop code they replace lives, each
+behind `PhoneLayout::active()`: the card header and its overflow sheet in
+`FilterCardRow`, the filter picker sheet in `FilterTable::chooseFilterTemplate`,
+the cards-only rule below 600 px in `FilterTable::effectiveRenderMode`, the
+combo sheet in `SkinComboBox::showPopup`, no caption in `DialogChrome::attach`,
+touch panning of the list in `MainWindow::addTab`, and the Open and Save as
+sheets in `MainWindow.FileActions.cpp`.
+
+## Home and modules
+
+The engine reads one file, the configuration folder's `config.txt`, and
+reaches every other file through an `Include` card. The phone follows
+that: `config.txt` is home, and any other file is a module opened over it.
+
+At home the app bar shows the app's name, not the file's. That name never
+changes and nothing can be done with it, so it says nothing there. In any
+other file the bar shows an arrow and the file's name as the user wrote it,
+the same name its Include card shows; the two are one button, and a tap
+goes back to the file under it. The Back key does the same once the sheets
+are closed and the graph is folded. A dot after the name, at home too,
+stands for unsaved changes (the desktop tab's `*`).
+
+The open files are a stack, with no tab bar and no list of open documents:
+
+- An Include card's name or pencil, and Open in the menu, put a file on
+  top (`MainWindow::load`).
+- Going up closes the file on top (`MainWindow::phoneGoUp`). With unsaved
+  changes the close asks first, and Cancel stays in the file.
+- Opening a file that is already open goes back to it, closing what was
+  opened over it (`MainWindow::phoneReturnTo`).
+- The saved list of open files comes back as a stack with home at the
+  bottom and the top file shown (`DocumentPaths::stackOverHome`).
+
+A file that is not home sits at the bottom only when home was saved under
+another name or is gone; going up from it loads home if the file is there,
+and the arrow is not drawn if it is not.
+
+## Control height
+
+A card on a phone is drawn tighter than on the desktop: every one-line
+control is a line of text with 1 px of padding and 1 px of border above and
+below it, and nothing more.
+
+Every boxed one-line control on the phone (in card bodies and sheets:
+value fields, the knob cards' readouts, line edits, spin boxes, combo
+boxes, buttons, icon buttons, chips, check boxes, the reference rows'
+actions, the parameter sheet's steps and filter, the Save as name, a
+picker's search field; in the graph panel: the source, channel and
+resolution fields, stacked 6 px apart) has one height per skin,
+`PhoneStyle::controlHeight()`:
+the tallest line of the fonts the skin's sheet gives a card body's text and
+value fields, plus 4 px. `PhoneStyle::controlMetrics` measures those fonts
+on stand-ins under the card's object names and hands them to
+`ISkin::phoneControlMetrics`, so each skin keeps its own number: 24 px for
+Studio, Minimal and Matrix, 22 for Flat, 21 for Rack. A control set in a
+taller face is held at its own line plus 4 px
+(`PhoneStyle::controlHeight(widget)`). `PhoneStyle::holdControlHeight` holds
+a control at that height, border included, with 1 px of padding above and
+below whatever the skin's sheet gives it on the desktop.
+
+The graph panel's resolution moves in powers of two. Its step buttons
+would each be a third of the field's height, so on the phone the field has
+none and a tap opens its values as a sheet (`BottomSheet::routeSpinBox`),
+like a combo box.
+
+The card header's controls (power, kind badge, chevron, overflow) take the
+same height. The power switch keeps the proportion the skin gives it in the
+desktop header (34, 40, 35, 37 and 53 px wide in Studio, Flat, Rack,
+Minimal and Matrix); the chevron and the overflow are square. The header
+band is that height plus the margin the skin gives the header's layout
+(2 px above and below, 4 px in Rack): 28 px, 26 in Flat, 29 in Rack. The
+margin moves into the buttons, so each tap area runs the band's full
+height while the cap is drawn at the control height. A power switch the
+skin draws as a pill (its desktop corner radius, read off a rendered
+stand-in, is half its height; Flat's) keeps a radius of half the held
+height, since a radius over half the height is not drawn at all. A long
+title narrows the chevron to its glyph plus 8 px each side only where its cap is wider
+than that, which no shipped skin's is.
+
+A card body keeps `PhoneLayout::CardBodyMargin` (6 px) between the header
+and its first control and between its last control (or knob) and the
+card's bottom border; the skin's inset of the body and the editor's own
+margins keep their sides only. A knob's widget ends under the lowest row
+its skin paints in any state (`ISkin::knobInkHeight`, measured by painting
+every state into the knob's box), and the skin still paints into the
+uncropped box anchored at the top (`AudioKnob::cropToInk`), so the knob
+looks as before and the margin is measured from what the row draws. The spacing between stacked controls, the
+knobs, the fonts, Heritage, the app bar, the graph bar and the sheets'
+list rows are as on the desktop.
+
+## Sheets and the system bars
+
+A bottom sheet's panel reaches the window's bottom edge, but its content
+ends above the system bars there (Android's navigation bar):
+`BottomSheet::layoutPanel` adds `PhoneLayout::bottomInset`, the window's
+bottom safe-area margin, to the panel's bottom padding and counts the room
+the sheet may take above it. The message sheets (`PhoneMessage`) are bottom
+sheets too.
+
+A sheet is a child of the window, so anything the window raises afterwards
+would lie over it. Qt does that with a main window's dock separators when
+they are 1 px wide (Rack, Minimal, Matrix): they are widgets, raised again
+on every layout pass of the docks, and a pass under an open sheet (the
+analysis reporting its peak to the graph bar) drew the separator's line
+across the sheet. While it is open a sheet puts every other widget the
+window raises back under itself (`BottomSheet::eventFilter`).
+
+## Rendering the gallery
+
+Inside the build container, with a fresh `XDG_CONFIG_HOME`:
+
+    QT_QPA_PLATFORM=offscreen QT_SCALE_FACTOR=2 XDG_CONFIG_HOME=<fresh dir> \
+      ./build-host-editor/Editor --phone-shots <outDir>
+
+`--shot-shell phone` (the default) writes, per skin and mode, `_main`,
+`_module`, `_graph`, `_menu`, `_cardmenu`, `_picker`, `_combo`, `_resolution`,
+`_filesheet`, `_saveas`,
+`_vstparams`, `_plugins`, `_plugins_empty`, `_plugins_error`, `_closed`,
+`_message` and `_cards`; `_dark_states` per skin, `_vstparams_many` for
+studio dark, Heritage `_main` and `_menu`, studio dark at 360 x 800, and
+`shots.json`. Every scene is opened through the real widgets.
+The sample is home (`config.txt`) with a module beside it
+(`bass-boost.txt`); `_module` opens the module from its Include card, and
+the run fails unless the app bar's arrow and the Back key each lead back
+to home and close it. Last of all the run saves home under another name
+and fails unless the bar then names that file and its arrow opens
+`config.txt` again.
+The run also prints `PHONE_CLIP`, `PHONE_SQUEEZE`, `PHONE_FIELD`,
+`PHONE_ELIDE` and `PHONE_TITLE` lines for card widgets that pass an edge,
+sit under their least width, are typed fields under the skin's control
+height, show text cut or elided too far, or a card title elided. A header
+icon button at least as tall and wide as its cap (or the narrowed chevron,
+its glyph plus 8 px each side) is not a squeeze: its least width counts
+padding the cap never draws.
+
+Two more checks hold the rule everywhere. `PHONE_TALL` lists, in every
+scene, a boxed one-line control taller than its control height (a header
+button by the cap it draws). Not listed, each for its reason: the app
+bar's own controls and the collapsed graph bar (shell chrome on their own
+metrics, 56 and 48 px), the rows of list sheets with what they carry (list
+rows, not boxed controls), a line edit's own action buttons (part of the
+field), the Heritage presentation (the old rows, not phone controls) and
+multi-line controls. `PHONE_SQUARE` lists a card header's power switch the
+skin draws as a pill whose rendered cap shows a square corner.
+
+A run that fails says why in a `PHONE_FAIL` line on standard output (the
+product log writes wide characters to stderr, and a stream that has taken
+wide output drops the narrow output sent to it afterwards).
+
+`PHONE_COVERED` lists, in every scene with an open sheet, a widget of the
+window stacked above the sheet after the window has laid its docks out
+again.
+
+The phone's sample is `config.txt`, the file the analysis starts from, so
+the graph bar's peak and the graph come from a real run. `_main` waits for
+the first result and `_graph` for the one unfolding starts; the run fails
+if none arrives.
+
+`--shot-inset <px>` renders studio dark once more with a bottom inset of
+that many px standing in for Android's navigation bar, as `_inset<px>`
+scenes (`studio_dark_inset48_cardmenu`, `_plugins`, `_vstparams`,
+`_picker` and the rest of the gallery). Every scene with an open sheet then
+prints a `PHONE_INSET` line for a control of the sheet that shows inside
+the inset. The VST card
+is staged loaded with preview stand-ins (`preview/PhoneShotsVst.*`).
+
+With `PHONE_METRICS=1` in the environment the run also prints a
+`PHONE_METRIC` line per card (the control metrics, the heights of its
+header, buttons, fields and frame, and the gaps above its highest and under
+its lowest body control), and `PHONE_CARDS_ONLY=1` renders only `_main` and `_cards` per
+skin and mode.
+
+Qt for Android reports a logical DPI of 72 where Windows and the host
+report 96, and a widget resolves point sizes at its screen's logical DPI,
+so without `helpers/PointSizeDpi` every text on the device came out at
+three quarters of the gallery's size. To render what the device draws,
+describe Android's screen to the offscreen platform and leave out
+`QT_SCALE_FACTOR`:
+
+    QT_QPA_PLATFORM=offscreen:configfile=Editor/preview/android-screen.json \
+      XDG_CONFIG_HOME=<fresh dir> ./build-host-editor/Editor --phone-shots <outDir>
+
+The tool then installs the same fix as the device, and its pictures match
+the default run's except for numbers that change from run to run (a file's
+time in the file sheets, Init and CPU in the graph panel). A text that comes
+out smaller in this run was sized without the fix.
+
+`--shot-shell desktop --shot-size 1360x810` renders the desktop window; with
+`PHONE_METRICS=1` it prints the same `PHONE_METRIC` lines for the desktop
+cards.
+
+## Not in stage 1
+
+- Wiring the processing control: `createProcessingControl` returns an
+  `UnavailableProcessingControl` on Android, and the banner's Set up and Open
+  Shizuku signals are not connected.
+- Picking files from device storage: the reference rows' Locate buttons
+  (except the VST card's, which opens the plug-in sheet) and importing a
+  configuration still open `QFileDialog`.
+- The `SubwooferRoutingEditorDialog` (a 1360 x 810 window) is not offered; the other `QDialog` subclasses and the Custom...
+  knob range input are desktop dialogs or left out.
+- The Heritage legacy rows are frozen (docs/FilterListUiPolicy.md): they
+  only pan by touch inside the shell.
+- Touch panning was not tried on a device, and crossing 600 px while the
+  window is open does not rebuild the list.

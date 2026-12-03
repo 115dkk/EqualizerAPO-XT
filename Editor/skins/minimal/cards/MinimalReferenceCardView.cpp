@@ -44,6 +44,8 @@ QString commandToken(ReferenceCardView::ActionRole role, ReferenceCardKind kind)
 		return QStringLiteral("EDIT");
 	case ReferenceCardView::ActionRole::Preset:
 		return QStringLiteral("PRESET");
+	case ReferenceCardView::ActionRole::Parameters:
+		return QStringLiteral("PARAMETERS");
 	}
 	return QString();
 }

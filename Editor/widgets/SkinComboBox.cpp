@@ -9,6 +9,9 @@
 #include <QAbstractItemView>
 #include <QFontMetrics>
 
+#include "Editor/phone/BottomSheet.h"
+#include "Editor/phone/PhoneLayout.h"
+
 namespace
 {
 // Logical px scale with Qt's device pixel ratio, so the constant part is
@@ -41,6 +44,14 @@ QSize SkinComboBox::minimumSizeHint() const
 
 void SkinComboBox::showPopup()
 {
+	// A phone lists the entries in a sheet of the app's own look instead of
+	// the platform pop-up (docs/PhoneLayout.md).
+	if (PhoneLayout::active())
+	{
+		if (BottomSheet* sheet = BottomSheet::forComboBox(this))
+			sheet->open();
+		return;
+	}
 	// Make the popup at least as wide as its longest item so entries are not
 	// elided to the closed control's width. The extra padding covers the QSS
 	// item padding plus a vertical scrollbar.

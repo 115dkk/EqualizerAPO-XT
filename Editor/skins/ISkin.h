@@ -553,6 +553,37 @@ struct SkinControlContract
 	int listCapHeight = 0;
 };
 
+// The phone layout's control metrics for a skin (docs/PhoneLayout.md),
+// in logical pixels.
+struct PhoneControlMetrics
+{
+	// True when one-line controls are held to control, border included; false
+	// when they keep their own padding around a content floor of control.
+	bool slim = true;
+	// The height of every one-line control in card bodies and sheets and of
+	// the card header's controls (power, kind badge, chevron, overflow),
+	// border included. A control whose own font is taller is held at its
+	// line height plus 4 instead.
+	int control = 44;
+	// The power switch's width at that height, and whether the skin draws it
+	// as a pill: then its corner radius follows the held height.
+	int powerWidth = 44;
+	bool powerPill = false;
+};
+
+// What PhoneStyle measures on stand-ins under a card's object names and
+// properties, in logical pixels.
+struct PhoneControlProbe
+{
+	// The tallest line of the fonts the skin's sheet gives a card body's text
+	// and value fields.
+	int textHeight = 0;
+	// The power switch as the skin's sheet sizes and draws it on the desktop.
+	int powerWidth = 0;
+	int powerHeight = 0;
+	bool powerPill = false;
+};
+
 class ISkin
 {
 public:
@@ -583,6 +614,14 @@ public:
 	// deliberately ignores the hover/drag/focus state flags. Skins override
 	// this to give knobs their own philosophy.
 	virtual void paintKnob(QPainter& painter, const QRect& rect, const KnobState& state, const SkinTokens& tokens) const;
+	// The height, from the box's top, of what paintKnob draws into a box of
+	// that size in any state: the lowest row it paints plus 1. The phone
+	// crops a knob's widget to it (AudioKnob::cropToInk). The default
+	// measures it by painting every state (enabled and disabled, hovered,
+	// focused and dragged, bipolar and unipolar, at the minimum, the middle
+	// and the maximum, with and without a value text), so a skin need not
+	// state it.
+	virtual int knobInkHeight(const QSize& box, const SkinTokens& tokens) const;
 
 	// The pointer gesture AudioKnob uses for this skin's knobs. Default:
 	// Rotary, the gesture of every arc knob. A skin answers VerticalDrag when
@@ -692,6 +731,13 @@ public:
 	// gallery measures it on every capture it saves, so a promise made here
 	// is checked on rendered pixels. Default: no promise, nothing checked.
 	virtual SkinControlContract controlContract() const { return {}; }
+
+	// The phone layout's control metrics, given what PhoneStyle measured on
+	// the skin's sheet. The default holds one-line controls and the header's
+	// controls at a line of text plus 1 px of padding and 1 px of border
+	// above and below, and keeps the power switch's desktop proportion
+	// (docs/PhoneLayout.md).
+	virtual PhoneControlMetrics phoneControlMetrics(const PhoneControlProbe& probe, const SkinTokens& tokens) const;
 
 	// The persistent "add card" row at the end of the filter list (shared
 	// insertion contract, docs/skins/README.md). The AddCardRow widget owns

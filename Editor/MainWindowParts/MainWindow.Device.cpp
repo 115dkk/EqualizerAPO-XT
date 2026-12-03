@@ -15,6 +15,7 @@
 #include <QStandardItemModel>
 #include <QStringBuilder>
 #include <QScrollArea>
+#include <QScroller>
 #include <QFileInfo>
 #include <QFileDialog>
 #include <QMessageBox>
@@ -33,6 +34,7 @@
 #include "Editor/helpers/BackgroundProbe.h"
 #include "Editor/helpers/GUIChannelHelper.h"
 #include "Editor/helpers/GUIHelper.h"
+#include "Editor/phone/PhoneLayout.h"
 #include "Editor/widgets/DeviceFormatBadgeState.h"
 #include "Editor/widgets/StyleRefresh.h"
 #include "version.h"
@@ -181,6 +183,14 @@ FilterTable* MainWindow::addTab(QString title, QString tooltip, QString configPa
 	phaseTimer.start();
 
 	filterTable->setLines(configPath, lines);
+	syncPhoneTitle();
+	// A finger pans the list (both ways in the legacy editor, whose rows are
+	// wider than a phone).
+	if (PhoneLayout::active())
+	{
+		QScroller::grabGesture(scrollArea->viewport(), QScroller::TouchGesture);
+		dressPhoneScrollBars(scrollArea);
+	}
 	TraceF(L"addTab: setup %d, insert %d, setLines %d ms",
 		int(setupNs / 1000000), int(insertNs / 1000000), int(phaseTimer.nsecsElapsed() / 1000000));
 

@@ -4,6 +4,7 @@
 	SPDX-License-Identifier: GPL-2.0-or-later
 */
 
+#include "Editor/phone/PhoneReflow.h"
 #include "SendCardEditor.h"
 
 #include <algorithm>
@@ -12,6 +13,10 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QGridLayout>
+#include <QScrollBar>
+#include <QScroller>
+#include <QHBoxLayout>
+#include <QMouseEvent>
 #include <QLabel>
 #include <QLineEdit>
 #include <QStyle>
@@ -36,6 +41,32 @@ QLabel* makeCaption(const QString& text, QWidget* parent)
 	caption->setObjectName(QStringLiteral("SendFieldCaption"));
 	return caption;
 }
+
+// A check box's sentence that wraps: QCheckBox draws its text on one line,
+// which a phone's card is too narrow for. A tap on the sentence toggles the
+// box, as a tap on a check box's own text does.
+class CheckSentence : public QLabel
+{
+public:
+	CheckSentence(const QString& text, QCheckBox* box, QWidget* parent)
+		: QLabel(text, parent), box(box)
+	{
+		setObjectName(QStringLiteral("SendCompensateText"));
+		setWordWrap(true);
+		setStyleSheet(QStringLiteral("#SendCompensateText { background: transparent; }"));
+	}
+
+protected:
+	void mouseReleaseEvent(QMouseEvent* event) override
+	{
+		QLabel::mouseReleaseEvent(event);
+		if (box != nullptr && box->isEnabled())
+			box->toggle();
+	}
+
+private:
+	QCheckBox* box;
+};
 
 void appendOnce(std::vector<std::wstring>& list, const std::wstring& name)
 {
@@ -65,7 +96,8 @@ SendCardEditor::SendCardEditor(FilterTable* filterTable, const QString& paramete
 	fields->setVerticalSpacing(6);
 	fields->setColumnStretch(1, 1);
 
-	fields->addWidget(makeCaption(tr("To"), this), 0, 0);
+	QWidget* toCaption = makeCaption(tr("To"), this);
+	fields->addWidget(toCaption, 0, 0);
 	targetCombo = new QComboBox(this);
 	targetCombo->setObjectName(QStringLiteral("SendTargetCombo"));
 	targetCombo->setToolTip(tr("The playback endpoint that receives these channels"));
@@ -84,7 +116,8 @@ SendCardEditor::SendCardEditor(FilterTable* filterTable, const QString& paramete
 	connect(modeCombo, SIGNAL(activated(int)), this, SLOT(modeChosen(int)));
 	fields->addWidget(modeCombo, 0, 2);
 
-	fields->addWidget(makeCaption(tr("Latency"), this), 1, 0);
+	QWidget* latencyCaption = makeCaption(tr("Latency"), this);
+	fields->addWidget(latencyCaption, 1, 0);
 	latencyEdit = new QLineEdit(this);
 	latencyEdit->setObjectName(QStringLiteral("SendLatencyEdit"));
 	latencyEdit->setPlaceholderText(tr("Default"));
@@ -101,6 +134,28 @@ SendCardEditor::SendCardEditor(FilterTable* filterTable, const QString& paramete
 	compensateCheck->setToolTip(tr("Delays this device's own channels by the same latency, so both devices play in time"));
 	connect(compensateCheck, SIGNAL(toggled(bool)), this, SLOT(compensateToggled(bool)));
 	fields->addWidget(compensateCheck, 1, 2);
+	// A phone gives each field the width under its caption: the mode under
+	// the endpoint, the switch under the latency.
+	QWidget* compensateRow = compensateCheck;
+	if (PhoneReflow::cards())
+	{
+		// The box keeps its indicator; its sentence wraps beside it.
+		const QString sentence = compensateCheck->text();
+		compensateCheck->setText(QString());
+		compensateCheck->setAccessibleName(sentence);
+		compensateRow = new QWidget(this);
+		compensateRow->setObjectName(QStringLiteral("SendCompensateRow"));
+		compensateRow->setStyleSheet(QStringLiteral("#SendCompensateRow { background: transparent; }"));
+		auto* rowLayout = new QHBoxLayout(compensateRow);
+		rowLayout->setContentsMargins(0, 0, 0, 0);
+		rowLayout->setSpacing(4);
+		rowLayout->addWidget(compensateCheck, 0, Qt::AlignVCenter);
+		rowLayout->addWidget(new CheckSentence(sentence, compensateCheck, compensateRow), 1);
+	}
+	PhoneReflow::regrid(fields, { { toCaption, 0, 0 }, { targetCombo, 0, 1 }, { modeCombo, 1, 1 },
+		{ latencyCaption, 2, 0 }, { latencyEdit, 2, 1 }, { compensateRow, 3, 0, 1, 2 } });
+	if (PhoneReflow::cards())
+		fields->setColumnStretch(1, 1);
 	layout->addLayout(fields);
 
 	// The validation line Hilbert, Velvet and NewChannel use, which every
@@ -337,6 +392,19 @@ void SendCardEditor::rebuildRoutingView()
 	// MultiConvolution card's does, instead of losing its last columns at the
 	// card's edge (the maintainer's answer to audit #566, question 9).
 	routingScroll = new RoutingViewScroll(routingView, this);
+	if (PhoneReflow::cards())
+	{
+		// On a phone the board pans under the finger, and the bar under it is
+		// a thin line that only shows there is more to the right.
+		const QColor ink(SkinManager::instance()->tokens().text);
+		routingScroll->horizontalScrollBar()->setStyleSheet(QStringLiteral(
+			"QScrollBar:horizontal { height: 4px; background: rgba(%1, %2, %3, 0.10); border: none; margin: 0px; }"
+			"QScrollBar::handle:horizontal { background: rgba(%1, %2, %3, 0.45); border: none; border-radius: 2px; min-width: 32px; }"
+			"QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal { width: 0px; border: none; background: none; }"
+			"QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal { background: transparent; }")
+			.arg(ink.red()).arg(ink.green()).arg(ink.blue()));
+		QScroller::grabGesture(routingScroll->viewport(), QScroller::TouchGesture);
+	}
 	routingLayout->addWidget(routingScroll);
 	connect(routingView, SIGNAL(routingChanged()), this, SLOT(routingEdited()));
 	// The new view takes the section's fold state.
@@ -348,7 +416,9 @@ void SendCardEditor::rebuildRoutingView()
 void SendCardEditor::updateWarning()
 {
 	const QString text = model.warning();
-	warning->setText(text);
+	// An endpoint id has no spaces; on a phone it may break after each
+	// hyphen instead of running past the card's edge.
+	warning->setText(PhoneReflow::cards() ? QString(text).replace(QLatin1Char('-'), QStringLiteral("-\u200B")) : text);
 	warning->setVisible(!text.isEmpty());
 }
 

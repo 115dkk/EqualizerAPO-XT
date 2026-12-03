@@ -33,6 +33,8 @@
 #include <shellapi.h>
 #endif
 
+#include "Editor/phone/PhoneLayout.h"
+#include "Editor/phone/PhoneMessage.h"
 #include "services/logging/Logging.h"
 #include "audio/ChannelLayout.h"
 #include "Editor/helpers/GUIChannelHelper.h"
@@ -58,6 +60,11 @@ using std::wstring;
 
 void MainWindow::on_actionOpen_triggered()
 {
+	if (PhoneLayout::active())
+	{
+		openPhoneFileSheet();
+		return;
+	}
 	QString path;
 	if (FilterTable* filterTable = currentFilterTable())
 	{
@@ -117,6 +124,13 @@ void MainWindow::on_actionSaveAs_triggered()
 		QFileInfo fileInfo(filterTable->getConfigPath());
 		path = fileInfo.absolutePath();
 		filename = fileInfo.fileName();
+	}
+	if (PhoneLayout::active())
+	{
+		const QString savePath = askPhoneSavePath(filename);
+		if (!savePath.isEmpty())
+			saveDocument(*document, DocumentSaveReason::NewPath, savePath);
+		return;
 	}
 	QFileDialog dialog(this, tr("Save file as"), path, "*.txt");
 	dialog.setFileMode(QFileDialog::AnyFile);
@@ -190,16 +204,29 @@ bool MainWindow::askForClose(int tabIndex)
 	{
 		ui->tabWidget->setCurrentIndex(tabIndex);
 		QString configPath = document->state.path();
-		QMessageBox messageBox;
-		messageBox.setWindowTitle(tr("Unsaved changes"));
-		messageBox.setText(tr("The configuration file %0 has unsaved changes.").arg(configPath));
-		messageBox.setInformativeText(tr("Do you want to save the changes before closing the file?"));
-		messageBox.setIcon(QMessageBox::Question);
-		messageBox.setStandardButtons(QMessageBox::Save | QMessageBox::Discard | QMessageBox::Cancel);
-		messageBox.setDefaultButton(QMessageBox::Save);
-		messageBox.setEscapeButton(QMessageBox::Cancel);
-		messageBox.setWindowFlags(Qt::Dialog | Qt::CustomizeWindowHint | Qt::WindowTitleHint | Qt::WindowCloseButtonHint);
-		int result = messageBox.exec();
+		int result;
+		if (PhoneLayout::active())
+		{
+			// A phone names the file, not the folder it lives in.
+			result = PhoneMessage::ask(this, tr("Unsaved changes"),
+				tr("The configuration file %0 has unsaved changes.").arg(configPath.isEmpty()
+					? document->state.tabText() : QFileInfo(configPath).fileName()),
+				tr("Do you want to save the changes before closing the file?"),
+				QMessageBox::Save | QMessageBox::Discard | QMessageBox::Cancel, QMessageBox::Cancel);
+		}
+		else
+		{
+			QMessageBox messageBox;
+			messageBox.setWindowTitle(tr("Unsaved changes"));
+			messageBox.setText(tr("The configuration file %0 has unsaved changes.").arg(configPath));
+			messageBox.setInformativeText(tr("Do you want to save the changes before closing the file?"));
+			messageBox.setIcon(QMessageBox::Question);
+			messageBox.setStandardButtons(QMessageBox::Save | QMessageBox::Discard | QMessageBox::Cancel);
+			messageBox.setDefaultButton(QMessageBox::Save);
+			messageBox.setEscapeButton(QMessageBox::Cancel);
+			messageBox.setWindowFlags(Qt::Dialog | Qt::CustomizeWindowHint | Qt::WindowTitleHint | Qt::WindowCloseButtonHint);
+			result = messageBox.exec();
+		}
 		TraceF(L"Close prompt for %s answered %s", configPath.toStdWString().c_str(),
 			result == QMessageBox::Save ? L"save" : result == QMessageBox::Discard ? L"discard" : L"cancel");
 

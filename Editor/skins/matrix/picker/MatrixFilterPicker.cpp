@@ -4,6 +4,7 @@
 	SPDX-License-Identifier: GPL-2.0-or-later
 */
 
+#include "Editor/phone/PhoneLayout.h"
 #include "MatrixFilterPicker.h"
 #include "Editor/skins/shared/SkinPaint.h"
 
@@ -188,7 +189,10 @@ void MatrixFilterPickerView::computeMetrics()
 {
 	headerH = s(Metrics::headerHeight);
 	footerH = s(Metrics::footerHeight);
-	cellH = s(Metrics::cellHeight);
+	// A phone's finger needs a 48 px cell; the board then grows instead of
+	// squeezing its cells back under the desktop panel height.
+	const bool phone = PhoneLayout::active();
+	cellH = phone ? qMax(s(Metrics::cellHeight), PhoneLayout::TouchTarget) : s(Metrics::cellHeight);
 
 	const QFontMetrics busMetrics(monoFont(7.5, true, 0.5));
 	const QFontMetrics nameMetrics(monoFont(8.5, false));
@@ -231,7 +235,7 @@ void MatrixFilterPickerView::computeMetrics()
 	bodyRows = qMax(buses.size(), maxCells);
 	if (bodyRows < 1)
 		bodyRows = 1;
-	if (headerH + bodyRows * cellH + footerH + 2 > s(Metrics::panelMaxHeight))
+	if (!phone && headerH + bodyRows * cellH + footerH + 2 > s(Metrics::panelMaxHeight))
 		cellH = qMax(s(20.0), (s(Metrics::panelMaxHeight) - headerH - footerH - 2) / bodyRows);
 
 	computedSize = QSize(railW + entryW + 3, headerH + bodyRows * cellH + footerH + 2);

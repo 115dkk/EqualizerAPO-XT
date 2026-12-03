@@ -35,6 +35,7 @@
 #endif
 
 #include "Editor/analysis/AnalysisMetric.h"
+#include "Editor/phone/PhoneGraphBar.h"
 #include "Editor/analysis/AnalysisPanelState.h"
 #include "Editor/analysis/AnalysisViewController.h"
 #include "services/settings/EditorSettings.h"
@@ -83,6 +84,7 @@ void MainWindow::instantModeEnabled(bool enabled)
 
 void MainWindow::on_tabWidget_currentChanged(int index)
 {
+	syncPhoneTitle();
 	updateDirtyStatus();
 	updateUndoRedoActions();
 	dismissRemovalNotice();
@@ -334,6 +336,8 @@ void MainWindow::updateAnalysisPanel()
 	ui->initTimeValueLabel->setText(panel.initializationText);
 	ui->cpuUsageValueLabel->setText(panel.cpuText);
 	setSeverity(ui->cpuUsageValueLabel, panel.cpuSeverity);
+	if (phoneGraphBar != nullptr)
+		phoneGraphBar->setPeak(panel.peakText, ui->peakGainValueLabel->property("severity").toString());
 
 	if (analysisProbePanelUpdated)
 		analysisProbePanelUpdated(result.initializationTime(), result.processingTime(),

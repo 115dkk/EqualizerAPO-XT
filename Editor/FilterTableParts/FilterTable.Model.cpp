@@ -32,6 +32,9 @@
 #include <QScreen>
 #include <QSettings>
 #include <QVBoxLayout>
+#include <QAbstractItemView>
+#include <QScroller>
+#include <QStyledItemDelegate>
 
 #include <algorithm>
 #include <functional>
@@ -62,6 +65,8 @@
 #endif
 #include "Editor/widgets/FilterCardModel.h"
 #include "Editor/widgets/FilterPickerView.h"
+#include "Editor/phone/BottomSheet.h"
+#include "Editor/phone/PhoneLayout.h"
 #include "Editor/widgets/FilterCardRow.h"
 #include "Editor/widgets/subwooferrouting/SubwooferRoutingDefaults.h"
 
@@ -499,6 +504,37 @@ QList<FilterPickerEntry> FilterTable::filterPickerEntries() const
 
 namespace
 {
+// Gives every selectable row of a picker list at least the phone's touch
+// height and leaves the painting to the skin's delegate; headings keep
+// their own height.
+class PhoneRowDelegate : public QStyledItemDelegate
+{
+public:
+	PhoneRowDelegate(QAbstractItemDelegate* skin, QObject* parent)
+		: QStyledItemDelegate(parent), skin(skin)
+	{
+	}
+
+	void paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override
+	{
+		if (skin != nullptr)
+			skin->paint(painter, option, index);
+		else
+			QStyledItemDelegate::paint(painter, option, index);
+	}
+
+	QSize sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const override
+	{
+		QSize size = skin != nullptr ? skin->sizeHint(option, index) : QStyledItemDelegate::sizeHint(option, index);
+		if (index.flags().testFlag(Qt::ItemIsSelectable))
+			size.setHeight(qMax(size.height(), PhoneLayout::TouchTarget));
+		return size;
+	}
+
+private:
+	QPointer<QAbstractItemDelegate> skin;
+};
+
 // Dropdown-style host for the skin's picker view: a frameless Qt::Popup that
 // closes on outside clicks and Esc like any combo box popup. hideEvent is the
 // single funnel for "the popup went away", whatever the reason.
@@ -536,6 +572,46 @@ bool FilterTable::chooseFilterTemplate(FilterTemplate* selectedTemplate, const Q
 	// The picker itself comes from the active skin so the control matches the
 	// skin's design language; this host only provides dropdown behaviour.
 	const QPointer<QWidget> focusAnchor(anchor);
+	if (PhoneLayout::active() && window() != nullptr)
+	{
+		// On a phone the same view sits in a sheet at the window's full width.
+		auto* created = new BottomSheet(window());
+		const QPointer<BottomSheet> sheet(created);
+		created->setObjectName(QStringLiteral("FilterPickerSheet"));
+		FilterPickerView* sheetView = SkinManager::instance()->createFilterPicker(created->panel());
+		sheetView->setEntries(filterPickerEntries());
+		created->setContentWidget(sheetView);
+		// A finger needs rows of 48 px, and the search field waits for a tap:
+		// focused on opening it would raise the keyboard over the list.
+		for (QLineEdit* field : sheetView->findChildren<QLineEdit*>())
+			field->setFocusPolicy(Qt::ClickFocus);
+		for (QAbstractItemView* list : sheetView->findChildren<QAbstractItemView*>())
+		{
+			list->setItemDelegate(new PhoneRowDelegate(list->itemDelegate(), list));
+			list->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
+			QScroller::grabGesture(list->viewport(), QScroller::TouchGesture);
+		}
+		int sheetChoice = -1;
+		QEventLoop sheetLoop;
+		connect(sheetView, &FilterPickerView::entryChosen, &sheetLoop, [&](int index) {
+			sheetChoice = index;
+			sheetLoop.quit();
+		});
+		connect(sheetView, &FilterPickerView::dismissed, &sheetLoop, &QEventLoop::quit);
+		connect(created, &BottomSheet::dismissed, &sheetLoop, &QEventLoop::quit);
+		created->open();
+		sheetLoop.exec();
+		if (sheet != nullptr)
+			sheet->dismiss();
+		const bool picked = sheetChoice >= 0 && sheetChoice < templates.size();
+		QWidget* sheetFocus = !picked && focusAnchor != nullptr
+			&& focusAnchor->isVisible() && focusAnchor->isEnabled() ? focusAnchor.data() : this;
+		sheetFocus->setFocus(Qt::OtherFocusReason);
+		if (!picked)
+			return false;
+		*selectedTemplate = templates[sheetChoice];
+		return true;
+	}
 	FilterPickerPopup popup(this);
 	popup.setObjectName(QStringLiteral("FilterPickerPopup"));
 	popup.setAttribute(Qt::WA_StyledBackground, true);
@@ -686,7 +762,9 @@ FilterTable::RenderMode FilterTable::effectiveRenderMode() const
 {
 	if (renderMode == LegacyEditor)
 		return LegacyEditor;
-	const bool rowsWanted = renderMode == ModernRows;
+	// A phone narrower than RowsMinimumWidth lays every line out as a card,
+	// whatever the stored choice says; the choice itself is left alone.
+	const bool rowsWanted = renderMode == ModernRows && !(PhoneLayout::active() && PhoneLayout::narrow(this));
 	return rowsWanted && SkinManager::instance()->supportsRowMode() ? ModernRows : ModernCards;
 }
 

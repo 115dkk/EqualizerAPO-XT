@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The Editor draws its own app bar at the top of the window. Without this,
+         QtActivity asks for an action bar and Android lays it over that app bar;
+         a theme without a title makes the request a no-op. -->
+    <style name="EditorTheme" parent="@android:style/Theme.DeviceDefault.DayNight">
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowNoTitle">true</item>
+    </style>
+</resources>

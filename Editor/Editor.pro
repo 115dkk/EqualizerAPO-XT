@@ -151,6 +151,7 @@ SOURCES += main.cpp\
 	helpers/PluginUiThreadBridge.cpp \
 	helpers/PluginLoadQueue.cpp \
 	helpers/BackgroundProbe.cpp \
+	helpers/PointSizeDpi.cpp \
 	helpers/SpinBoxEditFieldFix.cpp \
 	../services/app/QtAppBootstrap.cpp \
 	helpers/VstChunkScan.cpp \
@@ -194,6 +195,15 @@ SOURCES += main.cpp\
 	MainWindowParts/MainWindow.FileActions.cpp \
 	MainWindowParts/MainWindow.FileIO.cpp \
 	MainWindowParts/MainWindow.Frame.cpp \
+	MainWindowParts/MainWindow.Phone.cpp \
+	phone/BottomSheet.cpp \
+	phone/PhoneAppBar.cpp \
+	phone/PhoneGraphBar.cpp \
+	phone/PhoneLayout.cpp \
+	phone/PhoneMessage.cpp \
+	phone/PhoneReflow.cpp \
+	phone/PhoneStyle.cpp \
+	phone/ProcessingControl.cpp \
 	MainWindowParts/MainWindow.Preferences.cpp \
 	MainWindowParts/MainWindow.Probe.cpp \
 	MainWindowParts/MainWindow.ViewActions.cpp \
@@ -484,6 +494,7 @@ HEADERS  += \
 	helpers/BackgroundProbe.h \
 	helpers/TroubleshootingNotices.h \
 	helpers/WindowFrameHitTest.h \
+	helpers/PointSizeDpi.h \
 	helpers/SpinBoxEditFieldFix.h \
 	../services/app/QtAppBootstrap.h \
 	../platform/qt/MotionPreference.h \
@@ -601,6 +612,14 @@ HEADERS  += \
 	../stdafx.h \
 	MainWindow.h \
 	MainWindowProbe.h \
+	phone/BottomSheet.h \
+	phone/PhoneAppBar.h \
+	phone/PhoneGraphBar.h \
+	phone/PhoneLayout.h \
+	phone/PhoneMessage.h \
+	phone/PhoneReflow.h \
+	phone/PhoneStyle.h \
+	phone/ProcessingControl.h \
 	MainWindowParts/OpenDocument.h \
 	ConfigFileCodec.h \
 	guis/StageFilterGUI.h \

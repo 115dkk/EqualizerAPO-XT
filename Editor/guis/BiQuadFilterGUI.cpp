@@ -21,6 +21,7 @@
 #include <numbers>
 #include <QStandardItemModel>
 
+#include "Editor/phone/PhoneReflow.h"
 #include "Editor/guis/BiQuadWidthConversion.h"
 #include "Editor/helpers/GUIHelper.h"
 #include "BiQuadFilterGUI.h"
@@ -50,6 +51,16 @@ BiQuadFilterGUI::BiQuadFilterGUI(const BiQuadCommand& command)
 	ui->typeComboBox->setProperty("filterSelector", true);
 	ui->freqComboBox->setProperty("paramSelector", true);
 	ui->qComboBox->setProperty("paramSelector", true);
+	// A phone card stacks the three parameters, each knob beside its mode
+	// and value; the legacy rows of the Heritage presentation keep the .ui
+	// grid (PhoneReflow does nothing there).
+	PhoneReflow::regrid(ui->gridLayout, {
+		{ ui->typeComboBox, 0, 0, 1, 2 },
+		{ ui->freqDial, 1, 0, 2, 1 }, { ui->freqComboBox, 1, 1 }, { ui->freqSpinBox, 2, 1 },
+		{ ui->gainDial, 3, 0, 2, 1 }, { ui->gainLabel, 3, 1 }, { ui->gainSpinBox, 4, 1 },
+		{ ui->qDial, 5, 0, 2, 1 }, { ui->qComboBox, 5, 1 }, { ui->qSpinBox, 6, 1 } });
+	if (PhoneReflow::cards())
+		ui->gridLayout->setColumnStretch(1, 1);
 	// Gain boosts or cuts around 0 dB; frequency and Q are one-directional.
 	// The flag reaches the skin through KnobState so bipolar knobs can read
 	// differently from unipolar ones.

@@ -28,6 +28,7 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDir>
+#include <QFileInfoList>
 #include <QActionGroup>
 #include <QTimer>
 
@@ -61,6 +62,10 @@ enum class Option;
 #endif
 
 class QLabel;
+class PhoneAppBar;
+class PhoneGraphBar;
+class ProcessingBanner;
+class ProcessingControl;
 class TitleBar;
 class UpdateToast;
 class UpdateSession;
@@ -152,6 +157,11 @@ public:
 		// show of the window run that step again.
 		void restoreAnalysisDockHeight(const QVariant& stored);
 		void rearmAnalysisDockHeightRestore();
+		// The phone shell's processing control (nullptr outside phone mode),
+		// for the preview's state scenes.
+		ProcessingControl* processingControl() const;
+		// Expands or collapses the phone graph dock as a tap on its bar would.
+		void setPhoneGraphExpanded(bool expanded);
 
 	private:
 		MainWindow& mainWindow;
@@ -254,6 +264,31 @@ private:
 	void updateRecentFiles();
 	void setupRedesignActions();
 	void setupWindowChrome();
+	// The phone shell (MainWindowParts/MainWindow.Phone.cpp, docs/PhoneLayout.md):
+	// the app bar and banner in place of title bar, menu bar and toolbar, the
+	// sheets that replace the menus and the tab bar, and the graph bar.
+	void setupPhoneShell();
+	void syncPhoneTitle();
+	void dressPhoneScrollBars(class QScrollArea* area);
+	void openPhoneMenuSheet();
+	// The phone's open files are a stack over home, the configuration
+	// folder's config.txt (docs/PhoneLayout.md, 'Home and modules'): opening
+	// a file puts it on top, going up closes it.
+	QString phoneHomePath() const;
+	bool isPhoneHome(const OpenDocument& document) const;
+	void phoneGoUp();
+	void phoneReturnTo(int tabIndex);
+	void openPhoneSkinSheet();
+	void openPhoneKnobRangeSheet();
+	void openPhoneLanguageSheet();
+	// The phone's file sheets: the configuration folder's *.txt files,
+	// newest first, without navigation or paths.
+	QFileInfoList phoneConfigFiles() const;
+	void openPhoneFileSheet();
+	// The path to save to, or empty when the sheet was dismissed.
+	QString askPhoneSavePath(const QString& currentName);
+	void setupPhoneGraphDock();
+	void applyPhoneGraphDock();
 	void applyRedesignPreferences();
 	QByteArray currentWindowState() const;
 	void applyWindowState(const QByteArray& state);
@@ -374,6 +409,12 @@ private:
 	// interface/nativeTitleBar escape hatch keeps the stock caption.
 	TitleBar* titleBar = nullptr;
 	bool useCustomFrame = true;
+	// The phone shell's parts; all nullptr outside phone mode.
+	PhoneAppBar* phoneAppBar = nullptr;
+	ProcessingBanner* phoneBanner = nullptr;
+	ProcessingControl* phoneProcessing = nullptr;
+	PhoneGraphBar* phoneGraphBar = nullptr;
+	bool phoneGraphExpanded = false;
 	// Hands caption and edge hit tests from native child windows back to
 	// the frame (WindowFrameHitTest::forwardFromChild).
 #ifdef Q_OS_WIN

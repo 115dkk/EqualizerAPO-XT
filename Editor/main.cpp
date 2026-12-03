@@ -486,12 +486,15 @@ int main(int argc, char* argv[])
 	QtAppBootstrap::addExecutableRelativePluginPath();
 
 	// High-DPI: let Qt scale the whole UI by the monitor's device pixel ratio,
-	// and pin the logical DPI to 96 (AA_Use96Dpi) so the code's pixel values need
-	// no DPI factor of their own; Qt's device pixel ratio is then the single
-	// scaling source and we avoid double scaling (the GUIHelper::scale helpers
-	// were identities under this and are gone, audit #348 F7). PassThrough keeps
-	// fractional factors like 150%
-	// exact instead of rounding them to 100%/200%.
+	// so the code's pixel values need no DPI factor of their own; Qt's device
+	// pixel ratio is then the single scaling source and we avoid double
+	// scaling (the GUIHelper::scale helpers were identities under this and are
+	// gone, audit #348 F7). AA_Use96Dpi sets the DPI of fonts with no paint
+	// device, pixmaps and images to 96; a widget resolves point sizes at its
+	// screen's logical DPI, which is 96 on Windows. On Android, where it is
+	// 72, mainUnix.cpp (the entry point there) installs PointSizeDpi for the
+	// widgets. PassThrough keeps fractional factors like 150% exact instead
+	// of rounding them to 100%/200%.
 	QGuiApplication::setHighDpiScaleFactorRoundingPolicy(Qt::HighDpiScaleFactorRoundingPolicy::PassThrough);
 	QCoreApplication::setAttribute(Qt::AA_Use96Dpi);
 

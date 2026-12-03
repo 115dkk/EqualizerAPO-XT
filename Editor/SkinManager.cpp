@@ -18,6 +18,8 @@
 #include "skins/Skins.h"
 #include "Editor/skins/HeritageSkin.h"
 #include "skins/SkinThemeData.h"
+#include "Editor/phone/PhoneLayout.h"
+#include "Editor/phone/PhoneStyle.h"
 #include "Editor/widgets/TitleBarSkin.h"
 
 namespace
@@ -160,7 +162,8 @@ void SkinManager::applySkin(const QString& newSkinId, bool dark)
 
 	// The process-wide QSS/palette/font contract is shared with companion
 	// executables. The Editor keeps its CustomStyle, so Fusion is not reset.
-	SkinThemeData::applyToApplication(*qApp, skinId, darkMode, false, true);
+	SkinThemeData::applyToApplication(*qApp, skinId, darkMode, false, true,
+		PhoneLayout::active() ? PhoneStyle::listSheet(currentTokens) : QString());
 
 	sheetApplied = true;
 	emit skinChanged(currentTokens);
@@ -183,6 +186,11 @@ void SkinManager::paintKnob(QPainter& painter, const QRect& rect, const KnobStat
 	// HeritageSkin inherits the base painter, which is exactly the heritage
 	// AudioKnob rendering; no conditional needed.
 	activeSkin->paintKnob(painter, rect, state, currentTokens);
+}
+
+int SkinManager::knobInkHeight(const QSize& box) const
+{
+	return activeSkin->knobInkHeight(box, currentTokens);
 }
 
 KnobGesture SkinManager::knobGesture() const
@@ -251,6 +259,11 @@ bool SkinManager::showsUnusableVstBusStrip() const
 SkinControlContract SkinManager::controlContract() const
 {
 	return activeSkin->controlContract();
+}
+
+PhoneControlMetrics SkinManager::phoneControlMetrics(const PhoneControlProbe& probe) const
+{
+	return activeSkin->phoneControlMetrics(probe, currentTokens);
 }
 
 void SkinManager::paintAddRow(QPainter& painter, const QRect& rect, const ListChromeState& state) const

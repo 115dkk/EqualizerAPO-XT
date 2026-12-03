@@ -141,6 +141,8 @@ private:
 	QToolButton* selectButton = nullptr;
 	QToolButton* importButton = nullptr;
 	QPushButton* openPanelButton = nullptr;
+	// The phone's parameter sheet action; nullptr on the desktop.
+	QPushButton* parametersButton = nullptr;
 	QToolButton* optionsButton = nullptr;
 	QAction* embedAction = nullptr;
 	QAction* removeBusAction = nullptr;

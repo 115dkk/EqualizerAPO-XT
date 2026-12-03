@@ -31,7 +31,9 @@
 #include <QHash>
 #include <QWidget>
 
+class ElidedLabel;
 class QAbstractButton;
+class QLabel;
 class QLineEdit;
 class QStackedLayout;
 
@@ -145,7 +147,10 @@ public:
 		// It stays available while the reference is broken, because choosing
 		// one is the repair; views place it right after OpenPanel and dress it
 		// like their other worded actions.
-		Preset
+		Preset,
+		// The plug-in's parameters as a sheet (phone only; no skin places it,
+		// the shared phone arrangement does).
+		Parameters
 	};
 
 	explicit ReferenceCardView(QWidget* parent = nullptr);
@@ -170,6 +175,17 @@ public:
 	// default keeps the card arrangement; each skin's view that lays itself
 	// out differently in a row overrides it.
 	virtual void setInlineRow(bool inlineRow);
+	// Told that the view sits in a phone-width card (PhoneLayout), once the
+	// host has registered its buttons and placed its bus strip. The shared
+	// default shows one arrangement for every skin, on a page of its own:
+	// the name on a line of its own, elided in the middle; then the status
+	// badge and the actions, wrapping onto further lines rather than eliding
+	// a label; then the measured facts and the VST bus strip. The actions
+	// keep their skin dress (the page carries the content page's object
+	// name). Actions that open desktop windows (a plug-in panel, the
+	// subwoofer editor, the VST options menu) are not shown. A skin with a
+	// phone arrangement of its own overrides this.
+	virtual void setPhoneWidth(bool phoneWidth);
 
 	// Stores the state, lets the subclass apply it, and re-evaluates QSS
 	// against the refreshed dynamic properties (refKind/refMissing/
@@ -215,6 +231,9 @@ private slots:
 private:
 	void updateSharedProperties();
 	void leaveEditMode();
+	void updatePhonePage();
+	void dressPhoneAction(QAbstractButton* button);
+	QWidget* restingPage() const;
 
 	ReferenceCardState currentState;
 	QStackedLayout* stack = nullptr;
@@ -223,4 +242,10 @@ private:
 	QWidget* nameActivationWidget = nullptr;
 	QHash<int, QAbstractButton*> actionRegistry;
 	bool committing = false;
+	// The shared phone arrangement (setPhoneWidth); nullptr on the desktop.
+	QWidget* phonePage = nullptr;
+	ElidedLabel* phoneName = nullptr;
+	QLabel* phoneBadge = nullptr;
+	QLabel* phoneDetail = nullptr;
+	QWidget* phoneActions = nullptr;
 };

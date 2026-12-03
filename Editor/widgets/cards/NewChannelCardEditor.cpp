@@ -4,6 +4,9 @@
 	SPDX-License-Identifier: GPL-2.0-or-later
 */
 
+#include "Editor/widgets/FlowLayout.h"
+#include "Editor/phone/PhoneReflow.h"
+#include "Editor/phone/PhoneStyle.h"
 #include "NewChannelCardEditor.h"
 
 #include <algorithm>
@@ -39,10 +42,15 @@ NewChannelCardEditor::NewChannelCardEditor(const QString& parameters, QWidget* p
 	row->setSpacing(6);
 	column->addLayout(row);
 
-	chipLayout = new QHBoxLayout();
+	// A phone wraps the chips and gives the add field a line of its own.
+	const bool phone = PhoneReflow::cards();
+	if (phone)
+		chipLayout = new FlowLayout(0, 6, 6);
+	else
+		chipLayout = new QHBoxLayout();
 	chipLayout->setContentsMargins(0, 0, 0, 0);
 	chipLayout->setSpacing(6);
-	row->addLayout(chipLayout);
+	row->addLayout(chipLayout, phone ? 1 : 0);
 
 	addEdit = new QLineEdit(this);
 	addEdit->setObjectName(QStringLiteral("NewChannelAdd"));
@@ -51,8 +59,13 @@ NewChannelCardEditor::NewChannelCardEditor(const QString& parameters, QWidget* p
 	addEdit->setMaximumWidth(124);
 	connect(addEdit, SIGNAL(returnPressed()), this, SLOT(addEntered()));
 	connect(addEdit, SIGNAL(textEdited(QString)), this, SLOT(addEdited()));
-	row->addWidget(addEdit);
-	row->addStretch(1);
+	if (phone)
+		column->addWidget(addEdit, 0, Qt::AlignLeft);
+	else
+	{
+		row->addWidget(addEdit);
+		row->addStretch(1);
+	}
 
 	warning = new QLabel(this);
 	// The validation line Hilbert and Velvet use, which every skin dresses.
@@ -139,6 +152,7 @@ void NewChannelCardEditor::reloadChips()
 		// Stable QSS handle: skins draw a refused name in their warning
 		// colour.
 		chip->setProperty("invalid", problem != NewChannelCommand::Problem::None);
+		PhoneStyle::holdChip(chip);
 		chip->setToolTip(problem == NewChannelCommand::Problem::None
 			? tr("Remove %1").arg(name)
 			: tr("%1: %2. Click to remove it.").arg(name, NewChannelListModel::problemText(problem)));

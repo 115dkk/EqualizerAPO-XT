@@ -71,6 +71,17 @@ private slots:
 	void enabledToggled(bool checked);
 	void setExpanded(bool open);
 	void routingEdited();
+	// The phone header's one overflow button: add below, edit as text, move,
+	// delete, in a sheet (docs/PhoneLayout.md).
+	void openOverflowSheet();
+	// Places a phone header's title and summary in their box.
+	void layoutPhoneHeaderText();
+	// Sizes the header and its buttons on a phone (docs/PhoneLayout.md).
+	void fitPhoneHeader();
+	void dressPhoneHeaderButton(QToolButton* button, bool narrow);
+	// The fold control's glyph: the shared letters on the desktop, a drawn
+	// chevron on a phone.
+	void syncExpandGlyph();
 
 private:
 	// Construction steps, called by the constructor in this order (audit #467
@@ -129,6 +140,19 @@ private:
 	QToolButton* addButton = nullptr;
 	QToolButton* removeButton = nullptr;
 	QToolButton* editButton = nullptr;
+	QToolButton* overflowButton = nullptr;
+	QWidget* phoneTextBox = nullptr;
+	// How far a phone header gave up room for its title (layoutPhoneHeaderText):
+	// 0 nothing, 2 letter spacing, 3 also the badge, 4 also the chevron's width.
+	int phoneCompactStage = 0;
+	int phoneHeaderInsetTop = 0;
+	int phoneHeaderInsetBottom = 0;
+	QFont titleFullFont;
+	int badgeFullWidth = 0;
+	int chevronFullWidth = 0;
+	// The phone shell's card header: chevron, power, badge, title and one
+	// overflow button; number, +, bin and code mark leave the header.
+	bool phoneHeader = false;
 	QStackedWidget* bodyStack = nullptr;
 	QLineEdit* lineEdit = nullptr;
 	RoutingView* routingView = nullptr;

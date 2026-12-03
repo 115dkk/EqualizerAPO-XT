@@ -4,6 +4,7 @@
 	SPDX-License-Identifier: GPL-2.0-or-later
 */
 
+#include "Editor/phone/PhoneReflow.h"
 #include "GraphicEQCardEditor.h"
 
 #include <algorithm>
@@ -108,7 +109,11 @@ GraphicEQCardEditor::GraphicEQCardEditor(const vector<FilterNode>& nodes, const 
 	// right edge; the stretch owns the leftover width.
 	controlsLayout->addStretch(1);
 
-	mainLayout->addLayout(controlsLayout);
+	// With 44 px targets the tools wrap onto a second line on a narrow phone.
+	if (QWidget* wrapped = PhoneReflow::wrap(controlsLayout, this, 6, 6))
+		mainLayout->addWidget(wrapped);
+	else
+		mainLayout->addLayout(controlsLayout);
 
 	plot = new GraphicEQPlotWidget(this);
 	plot->setFixedHeight(210);
@@ -158,6 +163,9 @@ GraphicEQCardEditor::GraphicEQCardEditor(const vector<FilterNode>& nodes, const 
 	connect(gainBox, QOverload<double>::of(&QDoubleSpinBox::valueChanged), this, &GraphicEQCardEditor::readoutGainChanged);
 	readoutLayout->addWidget(gainBox);
 
+	// A phone sets the band over its two values, each beside its caption.
+	PhoneReflow::regridInPlace(readout, { { bandCaption, 0, 0, 1, 2 }, { freqLabel, 1, 0 }, { freqBox, 1, 1 },
+		{ gainLabel, 2, 0 }, { gainBox, 2, 1 } });
 	mainLayout->addWidget(readout);
 
 	plot->setNodes(nodes);
