@@ -55,6 +55,7 @@
 
 #include "asio/AsioSdk.h"
 #include "asio/AsioWrapper.h"
+#include "asio/EntryOptions.h"
 #include "asio/DaemonProcessor.h"
 #include "asio/InProcProcessor.h"
 #include "asio/ThreadHostLink.h"
@@ -118,6 +119,7 @@ namespace
 		bool reference = true;
 		bool beyondFloat32 = false;
 		bool float64Samples = false;
+		unsigned loopback = eapo::asio::loopbackNone;
 		std::wstring daemonExe;
 		std::wstring endpoint = L"EAPO.ASIO.probe";
 		uint32_t deadlineUs = 0;
@@ -135,6 +137,14 @@ namespace
 		return result;
 	}
 
+	void printLoopback(const Arguments& a, long outputs)
+	{
+		if (a.loopback == eapo::asio::loopbackNone)
+			return;
+		std::printf("loopback inputs=%ld mode=%s\n", outputs,
+			a.loopback == eapo::asio::loopbackBeforeConfig ? "before" : "after");
+	}
+
 	void usage()
 	{
 		std::fputs(
@@ -142,7 +152,7 @@ namespace
 			"          --processor inproc|passthrough|daemon-thread|daemon --config <config.txt> [--mode sync|pipelined]\n"
 			"          [--daemon <EqualizerAPOHost.exe>] [--endpoint <name>] [--deadline-us N]\n"
 			"          [--frames 64] [--rate 48000] [--periods 200] [--pace-us 0] [--burst 1] [--channels in,out] [--sample-type int16|int24|int32|float32|float64]\n"
-			"          [--seed N] [--host-seed N] [--no-input] [--no-output] [--output-ready] [--float64-samples]\n"
+			"          [--seed N] [--host-seed N] [--no-input] [--no-output] [--output-ready] [--float64-samples] [--loopback before|after]\n"
 			"          [--expect-sha256 hex] [--expect-first-sha256 hex] [--expect-input-sha256 hex] [--max-late N] [--trace-slow us] [--no-reference] [--beyond-float32]\n"
 			"          [--seconds 10] [--tone] [--sine Hz]   (live targets only)\n"
 			"          [--latency-capture {capture endpoint GUID}] [--click-interval-ms 500] [--latency-csv <path>]\n", stderr);
@@ -176,6 +186,7 @@ namespace
 		TCLAP::MultiArg<std::string> latencyCsvArg("", "latency-csv", "", false, "value", parser);
 		TCLAP::MultiArg<std::string> channelsArg("", "channels", "", false, "value", parser);
 		TCLAP::MultiArg<std::string> sampleTypeArg("", "sample-type", "", false, "value", parser);
+		TCLAP::MultiArg<std::string> loopbackArg("", "loopback", "", false, "value", parser);
 		TCLAP::MultiArg<std::string> expectShaArg("", "expect-sha256", "", false, "value", parser);
 		TCLAP::MultiArg<std::string> expectFirstShaArg("", "expect-first-sha256", "", false, "value", parser);
 		TCLAP::MultiArg<std::string> expectInputShaArg("", "expect-input-sha256", "", false, "value", parser);
@@ -270,6 +281,16 @@ namespace
 			else
 				return false;
 		}
+		for (const std::string& loopbackText : loopbackArg.getValue())
+		{
+			const std::wstring loopback = probesupport::utf16(loopbackText);
+			if (loopback == L"before")
+				a.loopback = eapo::asio::loopbackBeforeConfig;
+			else if (loopback == L"after")
+				a.loopback = eapo::asio::loopbackAfterConfig;
+			else
+				return false;
+		}
 		if (expectShaArg.isSet())
 			a.expectSha = narrow(probesupport::lastWide(expectShaArg));
 		if (expectFirstShaArg.isSet())
@@ -291,6 +312,7 @@ namespace
 			|| (dllTarget && !a.targetDllClsid.empty());
 		return a.frames > 0 && a.periods > 0 && a.rate > 0.0 && a.burst > 0 && a.traceSlowUs >= 0
 			&& a.clickIntervalMs >= 50 && (a.targetDllClsid.empty() || dllTarget)
+			&& (a.loopback == eapo::asio::loopbackNone || a.wrapper != L"none")
 			&& (a.latencyCapture.empty() || (liveTarget && a.seconds > 0.0))
 			&& (a.latencyCsv.empty() || !a.latencyCapture.empty());
 	}
@@ -372,6 +394,7 @@ namespace
 		std::wstring options = L"output=" + std::wstring(a.processOutput ? L"1" : L"0")
 			+ L";input=" + std::wstring(a.processInput ? L"1" : L"0")
 			+ L";float64=" + std::wstring(a.float64Samples ? L"1" : L"0")
+			+ L";loopback=" + std::to_wstring(a.loopback)
 			+ L";mode=" + a.mode + L";deadline=" + std::to_wstring(a.deadlineUs)
 			+ L";endpoint=" + a.endpoint + L";daemon=" + a.daemonExe + L";config=" + a.config;
 		const HRESULT hr = create(target, targetClsid.c_str(), options.c_str(), a.processor.c_str(), wrapper.put());
@@ -525,6 +548,16 @@ namespace
 			wrapper->getErrorMessage(message);
 			std::fprintf(stderr, "AsioProbe: init failed: %s\n", message);
 			return 2;
+		}
+		if (a.loopback != eapo::asio::loopbackNone)
+		{
+			long inputs = 0, outputs = 0;
+			if (wrapper->getChannels(&inputs, &outputs) != ASE_OK)
+			{
+				std::fputs("AsioProbe: cannot read the wrapper's loopback channels\n", stderr);
+				return 2;
+			}
+			printLoopback(a, outputs);
 		}
 		ASIOChannelInfo channelInfo = {};
 		channelInfo.channel = 0;
@@ -1122,6 +1155,7 @@ namespace
 		wrapper->getSampleRate(&rate);
 		std::printf("target channels in=%ld out=%ld buffer=%ld (min %ld max %ld preferred %ld) rate=%.0f type=%ld\n",
 			inputs, outputs, frames, minSize, maxSize, preferred, rate, info.type);
+		printLoopback(a, outputs);
 		// The names an application lists (#575: REW reads a UMIK's model there).
 		for (const bool input : {true, false})
 		{
@@ -1338,6 +1372,7 @@ int wmain(int argc, wchar_t** argv)
 	options.processInput = a.processInput;
 	options.processOutput = a.processOutput;
 	options.float64Samples = a.float64Samples;
+	options.loopback = a.loopback;
 	options.mode = a.mode == L"pipelined" ? Mode::Pipelined : Mode::Sync;
 	options.configPath = a.config;
 	options.deadlineUs = a.deadlineUs;
