@@ -1253,7 +1253,8 @@ void renderChromeScenes(SkinRenderContext& ctx)
 	}
 
 	// The Settings menu as MainWindow.ui builds it, with the checkable
-	// "Automatic updates" item in its default (checked) state.
+	// "Automatic updates" item and the two convolution engine options in
+	// their default (checked) state.
 	{
 		QMenu* menu = new QMenu();
 		menu->setObjectName(QStringLiteral("GalleryMenu"));
@@ -1265,6 +1266,13 @@ void renderChromeScenes(SkinRenderContext& ctx)
 		QAction* automatic = menu->addAction(QStringLiteral("Automatic updates"));
 		automatic->setCheckable(true);
 		automatic->setChecked(true);
+		menu->addSeparator();
+		for (const char* engineOption : {"Ignore silence in convolution", "Multi-core convolution processing"})
+		{
+			QAction* option = menu->addAction(QString::fromLatin1(engineOption));
+			option->setCheckable(true);
+			option->setChecked(true);
+		}
 		menu->addSeparator();
 		menu->addAction(QStringLiteral("Reset all global preferences"));
 		menu->addAction(QStringLiteral("Reset all file-specific preferences"));
