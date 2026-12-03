@@ -159,6 +159,11 @@ namespace eapo::asio
 			const SampleCodec& to, void* destination) noexcept;
 		void account(Direction direction, Outcome outcome, uint64_t startTick) noexcept;
 		bool processorEnabled(Direction direction) const noexcept;
+		// Buffer-switch thread, once the host's bufferSwitch of the period has
+		// returned: sends kAsioLatenciesChanged once when the configuration
+		// delay of an enabled direction differs from the one last seen. No
+		// lock, allocation or logging.
+		void announceLatencyChange() noexcept;
 
 		winutil::ComPtr<IASIO> target_;
 		GUID wrapperClsid_;
@@ -218,6 +223,10 @@ namespace eapo::asio
 
 		StreamFormat format_;
 		uint32_t extraLatencyFrames_ = 0;
+		// The configuration delay of each direction as last seen. Seeded on the
+		// control thread when the stream is prepared, then owned by the
+		// buffer-switch thread.
+		uint32_t seenEngineLatency_[directionCount] = {0, 0};
 		StreamStats stats_;
 	};
 }

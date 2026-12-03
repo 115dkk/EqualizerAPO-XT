@@ -187,6 +187,15 @@ public:
 	// Per output channel. Not synchronised with the audio thread: call it only
 	// while processing is not running concurrently (Benchmark, tests).
 	std::vector<unsigned> getRealLatencyByChannel() const;
+	// Fixed delay, in frames, of the configuration the next processed block
+	// runs. Right after initialize() that is the configuration it published,
+	// which the first block takes over without a fade; otherwise it is
+	// getRealLatency(). For a host that reports its latency before the first
+	// block: the ASIO engine host writes it into the ring before it signals
+	// Ready, so a DAW reading the latencies after createBuffers gets the
+	// configuration's delay (audit #566 question 8). Call it only while
+	// processing is not running concurrently.
+	unsigned getStartingLatency() const noexcept;
 	std::vector<std::wstring> deviceChannelNames() const;
 	// Meaningful only while a configuration load runs on the control thread.
 	const std::vector<std::wstring>& loadingChannelNames() const;

@@ -92,6 +92,12 @@
            user's Downloads folder, the classic DLL-planting target, so a
            winhttp.dll dropped next to it must never win the search. -->
       <AdditionalOptions>/DEPENDENTLOADFLAG:0x800 %(AdditionalOptions)</AdditionalOptions>
+      <!-- No CETCompat, in either configuration. This is a 32-bit process,
+           and Windows applies user-mode shadow stacks to 64-bit processes
+           only (Elastic's research on hardware-enforced stack protection says
+           WOW64 is not supported; Microsoft's pages do not say either way).
+           DeviceSelector, the elevated x64 program, carries the mark (audit
+           #566 TD-111, question 7). -->
     </Link>
     <Manifest>
       <AdditionalManifestFiles>$(MSBuildThisFileDirectory)AutoInstaller.exe.manifest</AdditionalManifestFiles>

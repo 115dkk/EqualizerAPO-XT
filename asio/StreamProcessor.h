@@ -199,6 +199,16 @@ namespace eapo::asio
 		{
 			return nullptr;
 		}
+
+		// The fixed delay, in frames at the stream's rate (StreamFormat::sampleRate,
+		// the device side), of the configuration the engine serving this
+		// direction currently runs; 0 for a direction this adapter does not
+		// process. Any thread may call it: it only reads a value the engine's
+		// thread publishes.
+		virtual uint32_t engineLatencyFrames(Direction) const noexcept
+		{
+			return 0;
+		}
 	};
 
 	// The adapter used when neither direction is processed, and the floor

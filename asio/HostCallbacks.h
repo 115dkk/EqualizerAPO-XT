@@ -16,6 +16,7 @@ namespace eapo::asio
 		bool present = false;
 		bool supportsTimeInfo = false;
 		bool supportsResetRequest = false;
+		bool supportsLatenciesChanged = false;
 
 		void set(const ASIOCallbacks& source) noexcept
 		{
@@ -26,6 +27,8 @@ namespace eapo::asio
 				&& calls.asioMessage(kAsioSupportsTimeInfo, 0, nullptr, nullptr) == 1;
 			supportsResetRequest = calls.asioMessage != nullptr
 				&& calls.asioMessage(kAsioSelectorSupported, kAsioResetRequest, nullptr, nullptr) == 1;
+			supportsLatenciesChanged = calls.asioMessage != nullptr
+				&& calls.asioMessage(kAsioSelectorSupported, kAsioLatenciesChanged, nullptr, nullptr) == 1;
 		}
 
 		void clear() noexcept
