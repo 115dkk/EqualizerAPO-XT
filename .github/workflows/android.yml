@@ -228,12 +228,11 @@ jobs:
 
       # The Editor compiles against the dependency headers the engine was
       # built with. The engine job saved this prefix under this key, so the
-      # build step below finds its stamp and does nothing. This job only
-      # restores: a prefix it had to build itself has no vst-audio in it, and
-      # saving that under the shared key would make every later engine job
-      # build vst-audio again.
+      # two build steps below find their stamps and do nothing. They are the
+      # engine job's two steps, so that a prefix this job had to build itself
+      # (the cache entry was evicted in between) is the same prefix.
       - name: Restore the dependency prefix
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: deps/android/${{ env.ANDROID_ABI }}
           key: android-deps-${{ env.ANDROID_ABI }}-ndk${{ env.ANDROID_NDK_VERSION }}-api${{ env.ANDROID_PLATFORM_LEVEL }}-${{ hashFiles('android/deps.lock', 'android/scripts/build-deps.sh', 'android/vst-audio.lock', 'android/scripts/build-vst-audio.sh') }}
@@ -243,6 +242,12 @@ jobs:
         run: |
           set -euo pipefail
           android/scripts/build-deps.sh "$ANDROID_ABI"
+
+      - name: Build vst-audio
+        shell: bash
+        run: |
+          set -euo pipefail
+          android/scripts/build-vst-audio.sh "$ANDROID_ABI"
 
       # The artifact keeps the paths the engine job built in, which are the
       # ones Editor/android.pri looks in.
@@ -279,6 +284,13 @@ jobs:
           export JAVA_HOME="$JAVA_HOME_21_X64"
           cd build-editor-android/android-build
           ./gradlew --no-daemon testDebugUnitTest lintDebug
+          # Gradle does not say how many tests ran, and a test source set it
+          # stopped picking up would pass with none.
+          ran=$(cat build/test-results/testDebugUnitTest/*.xml | grep -c '<testcase ' || true)
+          echo "unit tests run: $ran"
+          if (( ran == 0 )); then
+            echo "::error::testDebugUnitTest ran no tests"; exit 1
+          fi
 
       # What installing it would otherwise find out late: the wrong package
       # or API levels, a library missing from the package, or a library that
