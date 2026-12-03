@@ -48,6 +48,13 @@ namespace
 		// packet arrives when its last frame is recorded, stamped with its
 		// first frame.
 		unsigned packetsPerBurst = 1;
+		// > 0: the recorder hands its complete packets over only at every
+		// multiple of this many seconds after its start, as VB-Audio Cable A
+		// does at its own cycle of about 16 ms whatever period it accepted.
+		double handOverSeconds = 0.0;
+		// The packet time is the moment the packet was read, as Cable A
+		// stamps it, not its first frame.
+		bool stampedAtRead = false;
 	};
 
 	struct Outcome
@@ -119,7 +126,13 @@ namespace
 			for (;;)
 			{
 				const uint64_t burstEnd = (nextPacket / s.packetsPerBurst + 1) * s.packetsPerBurst;
-				const double burstArrival = start + static_cast<double>(burstEnd) * packetNanos;
+				double burstArrival = start + static_cast<double>(burstEnd) * packetNanos;
+				if (s.handOverSeconds > 0.0)
+				{
+					const double recorded = static_cast<double>(nextPacket + 1) * packetNanos;
+					const double cycle = s.handOverSeconds * 1e9;
+					burstArrival = start + std::ceil(recorded / cycle - 1e-9) * cycle;
+				}
 				if (burstArrival > now)
 					break;
 				const int64_t first = static_cast<int64_t>(nextPacket) * s.packetFrames;
@@ -129,7 +142,8 @@ namespace
 				queue.push(packet.data(), s.packetFrames, false);
 				if (follower.settled())
 					out.lostAfter += before + s.packetFrames - queue.pendingFrames();
-				const double stamp = s.packetsPerBurst > 1 ? burstArrival : start + static_cast<double>(nextPacket) * packetNanos;
+				const double stamp = s.stampedAtRead ? now
+					: (s.packetsPerBurst > 1 || s.handOverSeconds > 0.0 ? burstArrival : start + static_cast<double>(nextPacket) * packetNanos);
 				const uint64_t firstNanos = s.packetTimes ? static_cast<uint64_t>(std::llround(stamp)) : 0;
 				arrival.add(s.packetFrames, firstNanos);
 				nextPacket++;
@@ -390,6 +404,44 @@ namespace
 			harness.expect(corrections >= 241 && corrections <= 325,
 				at(phase, "the follower corrects 241 to 325 frames over 59 s; corrected", corrections));
 			expectRampFollowsTheAdjustments(phase, out);
+		}
+	}
+
+	// What VB-Audio Cable A did on the maintainer's PC (#575): opened at its
+	// default period of 480 frames, it hands over its complete packets only
+	// at its own cycle of about 16 ms, one or two at a time, each stamped
+	// with the moment it was read. The two cables were about 120 ppm apart.
+	// The level then wobbles with where in an event a packet arrived, which
+	// the follower must not take for drift: it corrects what the drift asks,
+	// 120e-6 x 48000 x 59 = 340 frames, at most twice that, not thousands.
+	TEST_CASE(DriftFollowerTests, testFollowerFollowsARecorderThatHandsOverAtItsOwnCycle)
+	{
+		const double cycles[] = {0.0154, 0.0158, 0.0160};
+		for (double cycle : cycles)
+		{
+			for (double phase : recorderPhases)
+			{
+				for (unsigned bridge : {1u, 4u})
+				{
+					Simulation s;
+					s.periodFrames = 256 / bridge;
+					s.bridge = bridge;
+					s.statedPacketFrames = 480;
+					s.packetFrames = 480;
+					s.ppm = 120.0;
+					s.handOverSeconds = cycle;
+					s.stampedAtRead = true;
+					s.phase = phase;
+					const Outcome out = simulate(s);
+					const std::string where = "cycle " + std::to_string(cycle) + ", " + std::to_string(s.periodFrames) + " frames, ";
+					harness.expect(out.settleCall != 0, at(phase, (where + "the follower settles").c_str()));
+					harness.expectEqual(out.underrunsAfter, 0ull, at(phase, (where + "the input never runs dry after settling").c_str()));
+					harness.expectEqual(out.lostAfter, 0ull, at(phase, (where + "the queue discards nothing after settling").c_str()));
+					const uint64_t corrections = out.dropsAfter + out.repeatsAfter;
+					harness.expect(corrections <= 680,
+						at(phase, (where + "the follower corrects at most 680 frames over 59 s; corrected").c_str(), corrections));
+				}
+			}
 		}
 	}
 

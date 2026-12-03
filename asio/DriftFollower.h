@@ -24,6 +24,17 @@ namespace eapo::asio::wasapi
 	// only.
 	constexpr double driftSmoothingSeconds = 0.5;
 	constexpr double driftHysteresisFrames = 2.0;
+	// The level is only as fine as what arrives: a recording endpoint that
+	// hands over 480-frame packets at its own 16 ms cycle and stamps them
+	// when they are read (VB-Audio Cable A, #575) moves the measured level
+	// by hundreds of frames with where in an event each one lands, and the
+	// average then wanders by several frames with no drift at all. The
+	// average may therefore stray from the target by this share of the
+	// largest arrival, and by driftHysteresisFrames at least, before a frame
+	// is corrected. Chosen on the simulation of that cable and confirmed on
+	// the two cables (1/16: 186 and 600 frames corrected a minute where
+	// 2 frames alone corrected 5000 to 7300).
+	constexpr double driftHysteresisPerArrival = 1.0 / 16.0;
 
 	// One drain of the recording endpoint (#575). A driver that delivers in
 	// bursts hands over several packets at once with one time between them

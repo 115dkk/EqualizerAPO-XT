@@ -177,13 +177,14 @@ namespace eapo::asio::wasapi
 			held_ += adjustment.hold;
 			return adjustment;
 		}
-		if (smoothed_ > static_cast<double>(target_) + driftHysteresisFrames)
+		const double hysteresis = std::max(driftHysteresisFrames, driftHysteresisPerArrival * static_cast<double>(maxPacket_));
+		if (smoothed_ > static_cast<double>(target_) + hysteresis)
 		{
 			smoothed_ -= 1.0;
 			dropped_++;
 			adjustment.drop = 1;
 		}
-		else if (smoothed_ < static_cast<double>(target_) - driftHysteresisFrames)
+		else if (smoothed_ < static_cast<double>(target_) - hysteresis)
 		{
 			smoothed_ += 1.0;
 			repeated_++;
