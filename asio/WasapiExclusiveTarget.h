@@ -98,6 +98,7 @@ namespace eapo::asio
 		{
 			std::unique_ptr<IEndpointClient> client;
 			std::wstring friendlyName;
+			std::wstring deviceName;    // the device's own name (PKEY_DeviceInterface_FriendlyName), e.g. "UMIK-2"
 			unsigned channels = 0;
 			unsigned long channelMask = 0;
 			unsigned sampleRate = 0;
@@ -135,6 +136,14 @@ namespace eapo::asio
 			long granularity = -1;
 		};
 		BufferPolicy bufferPolicy(unsigned minPeriodFrames);
+
+		// The name an application sees for a channel (#575): the device's own
+		// name, the direction and the number ("UMIK-2 In 1"), within the
+		// `capacity` bytes of ASIOChannelInfo.name. REW applies a UMIK's
+		// calibration when the input's name carries the model. A name that
+		// does not fit loses the end of the device part, never the direction
+		// or the number; without a device name the channel is "In 1".
+		void channelName(const std::wstring& deviceName, bool input, long channel, char* out, size_t capacity) noexcept;
 
 		// How many ASIO buffers of `frames` one device period holds when the
 		// stream opens: 1 from the preferred size up, otherwise the smallest
@@ -377,6 +386,7 @@ namespace eapo::asio
 			bool capture = false;
 			std::wstring endpointGuid;
 			std::wstring friendlyName;
+			std::wstring deviceName;                    // PKEY_DeviceInterface_FriendlyName; names the channels
 			winutil::ComPtr<IMMDevice> device;
 			std::unique_ptr<wasapi::IEndpointClient> endpoint;
 			std::vector<unsigned char> deviceFormat;   // WAVEFORMATEX blob, PKEY_AudioEngine_DeviceFormat

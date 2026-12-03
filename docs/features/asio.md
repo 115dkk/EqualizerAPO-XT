@@ -78,6 +78,18 @@ period) and the device period plus the driver's on input. `AsioProbe
 --target wasapi:{playback guid}[,{recording guid}]` opens the same target
 without any registration, for support sessions and for CI.
 
+Each channel is named after the device it belongs to: `TOPPING USB DAC Out 1`,
+`UMIK-2 In 1`. The name is the adapter's own (what Windows shows as the
+device under the endpoint, not the localized "Speakers" or "Microphone"),
+shortened to fit the 31 characters ASIO gives a channel name; the direction
+and the number are never cut. Measurement software that recognises a
+microphone by its channel name can find it there: REW is reported to apply a
+UMIK's calibration file this way
+([#575](https://github.com/115dkk/EqualizerAPO-XT/issues/575)), which has
+not been checked with REW itself. Until v2.91.2 the channels were `Out 1`,
+`In 1` and so on, as they still are for an endpoint that reports no adapter
+name. `AsioProbe` prints the first input's and output's names.
+
 The buffer size an application picks is the period the endpoint is asked
 for. Two things stand between a small period and a driver keeping it.
 The system timer: at its default 15.6 ms resolution a virtual cable
