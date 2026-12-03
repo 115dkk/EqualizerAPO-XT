@@ -51,6 +51,7 @@ namespace eapo::asio
 			case EntryOptionFieldId::host32: return record.register32 ? 1u : 0u;
 			case EntryOptionFieldId::float64Samples: return record.options.float64Samples ? 1u : 0u;
 			case EntryOptionFieldId::allowResampling: return record.options.allowResampling ? 1u : 0u;
+			case EntryOptionFieldId::loopback: return record.options.loopback;
 			}
 			return field.defaultValue;
 		}
@@ -65,6 +66,7 @@ namespace eapo::asio
 			case EntryOptionFieldId::host32: record.register32 = value != 0; return;
 			case EntryOptionFieldId::float64Samples: record.options.float64Samples = value != 0; return;
 			case EntryOptionFieldId::allowResampling: record.options.allowResampling = value != 0; return;
+			case EntryOptionFieldId::loopback: record.options.loopback = value; return;
 			}
 		}
 
@@ -79,6 +81,7 @@ namespace eapo::asio
 			case EntryOptionFieldId::host32: return record.register32 ? 1u : 0u;
 			case EntryOptionFieldId::float64Samples: return record.options.float64Samples ? 1u : 0u;
 			case EntryOptionFieldId::allowResampling: return record.options.allowResampling ? 1u : 0u;
+			case EntryOptionFieldId::loopback: return record.options.loopback;
 			}
 			return 0;
 		}
@@ -93,6 +96,7 @@ namespace eapo::asio
 			case EntryOptionFieldId::host32: record.register32 = value != 0; return;
 			case EntryOptionFieldId::float64Samples: record.options.float64Samples = value != 0; return;
 			case EntryOptionFieldId::allowResampling: record.options.allowResampling = value != 0; return;
+			case EntryOptionFieldId::loopback: record.options.loopback = value; return;
 			}
 		}
 
@@ -106,6 +110,9 @@ namespace eapo::asio
 			case EntryOptionFieldId::deadlinePercent: options.deadlinePercent = static_cast<uint32_t>(std::wcstoul(value.c_str(), nullptr, 10)); return true;
 			case EntryOptionFieldId::float64Samples: options.float64Samples = value == L"1"; return true;
 			case EntryOptionFieldId::allowResampling: options.allowResampling = value == L"1"; return true;
+			case EntryOptionFieldId::loopback:
+				options.loopback = value == L"1" ? loopbackBeforeConfig : value == L"2" ? loopbackAfterConfig : loopbackNone;
+				return true;
 			case EntryOptionFieldId::autoStart:
 			case EntryOptionFieldId::host32:
 				return false;

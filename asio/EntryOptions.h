@@ -39,10 +39,16 @@
 	/* Report 64-bit float samples to the application on every channel; the wrapper converts between them and the device's own sample type. */ \
 	X(bool, float64Samples, L"Float64Samples", L"float64", false) \
 	/* Keep the device at the rate it is set to and convert the application's rate to it; equal rates are not converted. */ \
-	X(bool, allowResampling, L"AllowResampling", L"resample", false)
+	X(bool, allowResampling, L"AllowResampling", L"resample", false) \
+	/* 0 has no virtual inputs; 1 loops application output before the configuration; 2 loops device output after it. */ \
+	X(unsigned, loopback, L"Loopback", L"loopback", 0)
 
 namespace eapo::asio
 {
+	inline constexpr unsigned loopbackNone = 0;
+	inline constexpr unsigned loopbackBeforeConfig = 1;
+	inline constexpr unsigned loopbackAfterConfig = 2;
+
 	struct EntryOptions
 	{
 		// One member per row of EAPO_ASIO_ENTRY_OPTION_FIELDS; each row says what it is.
