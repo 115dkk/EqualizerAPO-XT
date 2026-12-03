@@ -44,7 +44,10 @@ reach an exclusive stream (the audio engine is not in its path;
 [docs/architecture/wasapi-exclusive-study.md](../architecture/wasapi-exclusive-study.md)),
 but a player with an ASIO output can be pointed at the entry instead. A
 playback endpoint gives an output-only device, a recording endpoint an
-input-only one. The entry belongs to the endpoint's installation: it is
+input-only one, unless the playback endpoint takes its inputs from a
+recording endpoint (see
+[Measuring with a separate microphone](#measuring-with-a-separate-microphone)).
+The entry belongs to the endpoint's installation: it is
 written with the APO and removed with it, and the install report names it.
 `DeviceSelector --install-endpoint {guid} --asio-entry` does the same from
 a terminal (`--exclusive-mode-eq`, the option's first name, is still
@@ -125,6 +128,61 @@ far side. With **32-bit host support** ticked, the entry is registered
 for 32-bit applications too, and the 32-bit wrapper opens the endpoint the
 same way; that combination has not been run against a real 32-bit
 application yet.
+
+## Measuring with a separate microphone
+
+Measurement software such as REW opens one ASIO driver for both directions.
+A DAC without an ASIO driver and a USB measurement microphone (a UMIK-2,
+say) are two devices, so until #575 there was no single entry that played
+through the configuration and recorded the microphone. A playback
+endpoint's entry can now take its inputs from a recording endpoint, of the
+same device or of another: select the playback endpoint in the Device
+Selector, tick **Use in ASIO apps**, and pick the microphone under
+**Inputs**. From a terminal: `DeviceSelector --install-endpoint {playback
+guid} --asio-entry --asio-inputs {recording guid}` (`--asio-inputs none`
+removes it). The entry keeps the playback endpoint's name, and its input
+channels carry the microphone's (`UMIK-2 In 1`).
+
+The inputs reach the application as the microphone recorded them: the
+configuration does not process them.
+
+Two devices run on two clocks, typically some tens of parts per million
+apart. The playback device stays the clock and nothing is resampled. The
+microphone is opened at its own period (Windows' default for it), not the
+application's buffer size. The entry keeps the microphone's audio a fixed
+distance behind the playback side: one playback period plus one and a half
+times the most the microphone hands over at once. Once the stream has
+settled, about a second after it starts, the entry drops or repeats a single
+sample whenever that distance drifts by more than two samples, or a
+sixteenth of what the microphone hands over at once if that is more. At
+100 ppm and 48 kHz that is about five single-sample steps a second. At every
+start, and when the device period changes, the inputs are silent until the
+microphone's audio has filled that distance (a few tens of milliseconds).
+The reported input latency is that distance plus the driver's own share. A
+microphone that hands over more at once than expected raises it once,
+early, and the application hears about it through `kAsioLatenciesChanged`.
+
+Two endpoints share a clock, and the input is passed on as it comes, only
+when they belong to one adapter: the same container id and the same
+adapter name (both sides of a virtual cable, one onboard codec's speakers
+and microphone, one USB interface). The container id alone does not tell:
+every device built into the computer and every virtual device carries the
+computer's own container, `{00000000-0000-0000-FFFF-FFFFFFFFFFFF}`.
+
+Both devices have to accept one sample rate in exclusive mode. The entry
+opens at the playback device's rate when the microphone accepts it, and
+otherwise at the first rate both accept among the microphone's own rate,
+48, 44.1, 96, 88.2, 192 and 176.4 kHz. With none in common it refuses to
+open and says why.
+
+`AsioProbe --target wasapi:{playback guid},{recording guid}` prints the
+follower's state: `follower=on`, its target, whether it has settled, and the
+samples it dropped, repeated and held silent. A microphone that delivers
+nothing shows as a follower that never settles while the held count grows.
+
+Not checked: REW, a UMIK, and two real devices with independent clocks.
+The follower was measured in a simulation of two clocks up to 200 ppm apart
+at eight phases, and run on two test endpoints.
 
 ## What the config sees
 

@@ -48,11 +48,13 @@ public:
 	void previewRemoveBuffer();
 
 	void previewAsioEntry();
+	void previewAsioInputs();
 	void previewReceive();
 
 private:
 	void showAsioWaitTime(bool shown);
 	void placeAsioOptions(bool underAsioEntry);
+	void fillAsioInputs(const std::wstring& selected);
 	bool readAsioOption(const QObject* sender, eapo::asio::EntryOptions& options) const;
 	void setupChrome();
 	void finishSetup();

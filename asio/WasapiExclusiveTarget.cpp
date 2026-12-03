@@ -20,6 +20,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <iterator>
 #include <limits>
 
 namespace eapo::asio
@@ -133,6 +134,15 @@ namespace eapo::asio
 			if (pendingFrames + plan.copyFrames > capacityFrames)
 				plan.dropFromQueue = pendingFrames + plan.copyFrames - capacityFrames;
 			return plan;
+		}
+
+		// Eight device periods, and at least a tenth of a second: the
+		// follower's target is one device period and one and a half packets,
+		// and a recorder that delivers 10 ms packets against a 64-frame
+		// period needs 784 frames where eight periods hold 512.
+		size_t followerQueueFrames(unsigned rate, unsigned devicePeriodFrames) noexcept
+		{
+			return std::max(static_cast<size_t>(devicePeriodFrames) * 8, static_cast<size_t>(rate / 10));
 		}
 
 		unsigned framesFromHns(long long hns, unsigned rate)
@@ -351,6 +361,54 @@ namespace eapo::asio
 			return false;
 		}
 
+		bool CaptureQueue::take(void* const* planes, unsigned frames, const TakeAdjustment& adjust) noexcept
+		{
+			const unsigned hold = std::min(adjust.hold, frames);
+			const unsigned give = frames - hold;
+			const unsigned taken = adjust.repeat && give > 1 ? give - 1 : give;
+			if (give != 0 && (frameBytes_ == 0 || pendingFrames_ < static_cast<size_t>(taken)))
+			{
+				for (unsigned c = 0; c < channels_; c++)
+					std::memset(planes[c], 0, static_cast<size_t>(frames) * bytesPerSample_);
+				underruns_++;
+				return false;
+			}
+			for (unsigned c = 0; c < channels_; c++)
+				std::memset(planes[c], 0, static_cast<size_t>(hold) * bytesPerSample_);
+			if (give == 0)
+				return true;
+			// A drop never uncovers the period: only frames above what the
+			// period takes are dropped, so a drop the queue cannot afford is
+			// cut short rather than turned into a zero-filled period.
+			if (adjust.drop != 0 && pendingFrames_ > static_cast<size_t>(taken))
+			{
+				const size_t drop = std::min(static_cast<size_t>(adjust.drop), pendingFrames_ - static_cast<size_t>(taken));
+				pendingFrames_ -= drop;
+				std::memmove(storage_.data(), storage_.data() + drop * frameBytes_, pendingFrames_ * frameBytes_);
+			}
+			const unsigned char* from = storage_.data();
+			for (unsigned f = 0; f < taken; f++)
+			{
+				for (unsigned c = 0; c < channels_; c++)
+				{
+					std::memcpy(static_cast<unsigned char*>(planes[c]) + static_cast<size_t>(hold + f) * bytesPerSample_, from, bytesPerSample_);
+					from += bytesPerSample_;
+				}
+			}
+			if (taken < give)
+			{
+				for (unsigned c = 0; c < channels_; c++)
+				{
+					unsigned char* plane = static_cast<unsigned char*>(planes[c]);
+					std::memcpy(plane + static_cast<size_t>(hold + taken) * bytesPerSample_,
+						plane + static_cast<size_t>(hold + taken - 1) * bytesPerSample_, bytesPerSample_);
+				}
+			}
+			pendingFrames_ -= static_cast<size_t>(taken);
+			std::memmove(storage_.data(), storage_.data() + static_cast<size_t>(taken) * frameBytes_, pendingFrames_ * frameBytes_);
+			return true;
+		}
+
 		// ---- OutputStager ----
 
 		void OutputStager::reset(unsigned bridge, unsigned framesPerPeriod) noexcept
@@ -391,10 +449,16 @@ namespace eapo::asio
 
 	namespace
 	{
+		const char* const pairRateMissing = "The playback and recording endpoints share no exclusive-mode sample rate";
+
 		// PKEY_AudioEngine_DeviceFormat ({F19F064D-082C-4E27-BC73-6882A1BB8E4C},0):
 		// the format the Sound settings show for the endpoint. Spelled out
 		// because the SDK only defines the key for INITGUID translation units.
 		const PROPERTYKEY keyDeviceFormat = {{0xf19f064d, 0x082c, 0x4e27, {0xbc, 0x73, 0x68, 0x82, 0xa1, 0xbb, 0x8e, 0x4c}}, 0};
+		// PKEY_Device_ContainerId ({8C7ED206-3F8A-4827-B3AB-AE9E1FAEFC6C},2):
+		// the physical device the endpoint belongs to, spelled out for the
+		// same reason.
+		const PROPERTYKEY keyContainerId = {{0x8c7ed206, 0x3f8a, 0x4827, {0xb3, 0xab, 0xae, 0x9e, 0x1f, 0xae, 0xfc, 0x6c}}, 2};
 
 		void splitInt64(uint64_t value, unsigned long& hi, unsigned long& lo) noexcept
 		{
@@ -528,10 +592,10 @@ namespace eapo::asio
 				return captureClient_ != nullptr ? captureClient_->GetNextPacketSize(frames) : E_NOINTERFACE;
 			}
 			HRESULT getCaptureBuffer(BYTE** data, UINT32* frames, DWORD* flags,
-				UINT64* devicePosition) noexcept override
+				UINT64* devicePosition, UINT64* qpcPosition) noexcept override
 			{
 				return captureClient_ != nullptr
-					? captureClient_->GetBuffer(data, frames, flags, devicePosition, nullptr) : E_NOINTERFACE;
+					? captureClient_->GetBuffer(data, frames, flags, devicePosition, qpcPosition) : E_NOINTERFACE;
 			}
 			HRESULT releaseCaptureBuffer(UINT32 frames) noexcept override
 			{
@@ -645,7 +709,9 @@ namespace eapo::asio
 			port.channelMask = setup.channelMask;
 			port.deviceRate = setup.sampleRate;
 			port.minPeriodHns = setup.minPeriodHns;
+			port.defaultPeriodHns = setup.defaultPeriodHns;
 			port.container = setup.container;
+			port.containerId = setup.containerId;
 			port.haveContainer = port.endpoint != nullptr;
 		}
 		stopEvent_.reset(CreateEventW(nullptr, TRUE, FALSE, nullptr));
@@ -687,6 +753,11 @@ namespace eapo::asio
 		result.captureMissingFrames = capture.missingFrames;
 		result.captureRepeatedFrames = capture.repeatedFrames;
 		result.captureDiscontinuities = capture.discontinuities;
+		result.follower = followerMode_;
+		result.followerSettled = followerMode_ && follower_.settled();
+		result.followerTargetFrames = followerMode_ ? static_cast<uint64_t>(followerTarget_.load(std::memory_order_acquire)) : 0;
+		result.driftDroppedFrames += follower_.droppedFrames();
+		result.driftRepeatedFrames += follower_.repeatedFrames();
 		return result;
 	}
 
@@ -721,6 +792,10 @@ namespace eapo::asio
 			PropVariantInit(&value);
 			if (SUCCEEDED(store->GetValue(PKEY_DeviceInterface_FriendlyName, &value)) && value.vt == VT_LPWSTR && value.pwszVal != nullptr)
 				port.deviceName = value.pwszVal;
+			PropVariantClear(&value);
+			PropVariantInit(&value);
+			if (SUCCEEDED(store->GetValue(keyContainerId, &value)) && value.vt == VT_CLSID && value.puuid != nullptr)
+				port.containerId = *value.puuid;
 			PropVariantClear(&value);
 			PropVariantInit(&value);
 			if (SUCCEEDED(store->GetValue(keyDeviceFormat, &value)) && value.vt == VT_BLOB
@@ -767,8 +842,7 @@ namespace eapo::asio
 			return false;
 		}
 
-		REFERENCE_TIME defaultPeriod = 0;
-		client->GetDevicePeriod(&defaultPeriod, &port.minPeriodHns);
+		client->GetDevicePeriod(&port.defaultPeriodHns, &port.minPeriodHns);
 		port.endpoint = std::make_unique<RealEndpointClient>(port.device.get(), client.get(), port.capture);
 		return true;
 	}
@@ -806,14 +880,28 @@ namespace eapo::asio
 				return ASIOFalse;
 			}
 			rate_ = first.deviceRate;
+			// Two endpoints at different rates (#575) open at the first rate
+			// both accept, as in the device path below.
+			bool pairRateChosen = false;
+			if (ports_[0].endpoint != nullptr && ports_[1].endpoint != nullptr && ports_[1].deviceRate != rate_
+				&& ports_[0].haveContainer && ports_[1].haveContainer)
+			{
+				if (!acceptsRate(ports_[1], rate_, &ports_[1].container) && !choosePairRate())
+				{
+					setError(pairRateMissing);
+					return ASIOFalse;
+				}
+				pairRateChosen = true;
+			}
 			for (const Port& port : ports_)
 			{
-				if (port.endpoint != nullptr && (port.channels == 0 || port.deviceRate != rate_ || !port.haveContainer))
+				if (port.endpoint != nullptr && (port.channels == 0 || (!pairRateChosen && port.deviceRate != rate_) || !port.haveContainer))
 				{
 					setError("The injected endpoints do not share a usable stream format");
 					return ASIOFalse;
 				}
 			}
+			followerMode_ = twoClocks();
 			errorMessage_[0] = '\0';
 			initialized_ = true;
 			return ASIOTrue;
@@ -849,19 +937,96 @@ namespace eapo::asio
 		{
 			if (port.endpoint == nullptr)
 				continue;
-			if (!negotiate(port, rate_, &port.container))
+			if (negotiate(port, rate_, &port.container))
 			{
-				std::snprintf(message, sizeof(message), "The %s endpoint accepts no exclusive-mode format at %u Hz", port.capture ? "recording" : "playback", rate_);
-				for (Port& opened : ports_)
-					opened.closeDevice();
-				setError(message);
-				return ASIOFalse;
+				port.haveContainer = true;
+				continue;
 			}
-			port.haveContainer = true;
+			// A DAC set to 96 kHz with a microphone that only does 48 kHz
+			// (#575): the pair opens at the first rate both accept. The
+			// recording endpoint is the last port, so this ends the loop.
+			const bool paired = port.capture && ports_[0].endpoint != nullptr;
+			if (paired && choosePairRate())
+				continue;
+			if (paired)
+				std::snprintf(message, sizeof(message), "%s", pairRateMissing);
+			else
+				std::snprintf(message, sizeof(message), "The %s endpoint accepts no exclusive-mode format at %u Hz", port.capture ? "recording" : "playback", rate_);
+			for (Port& opened : ports_)
+				opened.closeDevice();
+			setError(message);
+			return ASIOFalse;
 		}
+		followerMode_ = twoClocks();
 		errorMessage_[0] = '\0';
 		initialized_ = true;
 		return ASIOTrue;
+	}
+
+	// Two endpoints share a clock when they belong to one physical device,
+	// and the container id alone does not say that: Windows gives every
+	// endpoint of a removable device that device's container id
+	// (PKEY_Device_ContainerId), but every built-in or virtual device carries
+	// the computer's container {00000000-0000-0000-FFFF-FFFFFFFFFFFF}, so an
+	// onboard codec and a virtual cable share it and run on two clocks. The
+	// endpoints are taken for one device, which keeps the shared-clock path
+	// as before #575, only when their container ids are known and equal and
+	// their adapter names (PKEY_DeviceInterface_FriendlyName) are equal and
+	// not empty: both sides of one virtual cable, one onboard codec's
+	// speakers and microphone, one USB interface. Anything else runs the
+	// drift follower, which keeps the recording side on the playback clock.
+	bool WasapiExclusiveTarget::twoClocks() const noexcept
+	{
+		if (ports_[0].endpoint == nullptr || ports_[1].endpoint == nullptr)
+			return false;
+		const GUID& playback = ports_[0].containerId;
+		const GUID& recording = ports_[1].containerId;
+		const bool sameContainer = !IsEqualGUID(playback, GUID_NULL) && IsEqualGUID(playback, recording);
+		const bool sameAdapter = !ports_[0].deviceName.empty() && ports_[0].deviceName == ports_[1].deviceName;
+		return !(sameContainer && sameAdapter);
+	}
+
+	// Whether an endpoint takes a stream at `rate`, and in which container.
+	// An injected endpoint keeps the container its setup names.
+	bool WasapiExclusiveTarget::acceptsRate(Port& port, unsigned rate, wasapi::Container* found) const
+	{
+		if (!injectedEndpoints_)
+			return negotiate(port, rate, found);
+		if (port.endpoint == nullptr)
+			return false;
+		WAVEFORMATEXTENSIBLE fmt = wasapi::makeFormat(port.container, port.channels, rate, port.channelMask);
+		if (port.endpoint->isFormatSupported(&fmt.Format) != S_OK)
+			return false;
+		if (found != nullptr)
+			*found = port.container;
+		return true;
+	}
+
+	// The recording endpoint refused the playback endpoint's rate (#575):
+	// the first of the recording endpoint's own rate and the common rates
+	// that both endpoints accept becomes the stream's rate, with the
+	// containers both negotiated at it. False when there is none.
+	bool WasapiExclusiveTarget::choosePairRate()
+	{
+		const unsigned candidates[] = {ports_[1].deviceRate, 48000, 44100, 96000, 88200, 192000, 176400};
+		for (size_t i = 0; i < std::size(candidates); i++)
+		{
+			const unsigned rate = candidates[i];
+			if (rate == 0 || rate == ports_[0].deviceRate || std::find(candidates, candidates + i, rate) != candidates + i)
+				continue;
+			wasapi::Container found[2];
+			if (acceptsRate(ports_[0], rate, &found[0]) && acceptsRate(ports_[1], rate, &found[1]))
+			{
+				rate_ = rate;
+				for (size_t p = 0; p < 2; p++)
+				{
+					ports_[p].container = found[p];
+					ports_[p].haveContainer = true;
+				}
+				return true;
+			}
+		}
+		return false;
 	}
 
 	void WasapiExclusiveTarget::getDriverName(char* name)
@@ -904,7 +1069,11 @@ namespace eapo::asio
 		// behind (bridge ASIO periods), and what the driver reports. Input:
 		// the device period being captured and the driver's share.
 		const long bridge = static_cast<long>(bridge_.load(std::memory_order_acquire));
-		if (inputLatency != nullptr)
+		// With two devices (#575) the input waits in the drift follower's
+		// cushion instead: the level it keeps, provisional until it settles.
+		if (inputLatency != nullptr && followerMode_)
+			*inputLatency = followerTarget_.load(std::memory_order_acquire) + ports_[1].latencyFrames.load(std::memory_order_relaxed);
+		else if (inputLatency != nullptr)
 			*inputLatency = ports_[1].endpoint != nullptr ? bridge * frames_ + ports_[1].latencyFrames.load(std::memory_order_relaxed) : 0;
 		if (outputLatency != nullptr)
 			*outputLatency = ports_[0].endpoint != nullptr ? (bridge + 1) * frames_ + ports_[0].latencyFrames.load(std::memory_order_relaxed) : 0;
@@ -1036,7 +1205,15 @@ namespace eapo::asio
 		const REFERENCE_TIME period = wasapi::hnsFromFrames(static_cast<unsigned>(deviceFrames), rate_);
 		UINT32 bufferFrames = 0;
 		REFERENCE_TIME latency = 0;
-		const HRESULT hr = port.endpoint->initialize(&fmt.Format, period, static_cast<UINT32>(deviceFrames), bufferFrames, latency);
+		// With two devices (#575) nothing needs the recording period to match
+		// the playback one, and a recording endpoint held to it can deliver at
+		// its own cycle anyway: VB-Audio Cable A accepted 256 frames, handed
+		// over three packets every 16 ms and flagged a discontinuity on
+		// nearly every burst. It opens at its own period instead.
+		const bool ownPeriod = port.capture && followerMode_;
+		const HRESULT hr = ownPeriod
+			? initializeAtOwnPeriod(port, &fmt.Format, bufferFrames, latency)
+			: port.endpoint->initialize(&fmt.Format, period, static_cast<UINT32>(deviceFrames), bufferFrames, latency);
 		if (FAILED(hr))
 		{
 			if (hr == AUDCLNT_E_BUFFER_SIZE_NOT_ALIGNED && bufferFrames != 0)
@@ -1046,17 +1223,29 @@ namespace eapo::asio
 			port.closeStream();
 			return hr;
 		}
-		if (bufferFrames != static_cast<UINT32>(deviceFrames))
+		if (!ownPeriod && bufferFrames != static_cast<UINT32>(deviceFrames))
 		{
 			std::snprintf(errorMessage_, sizeof(errorMessage_), "The %s endpoint opened with %u frames, not %ld", port.capture ? "recording" : "playback", static_cast<unsigned>(bufferFrames), deviceFrames);
 			port.closeStream();
 			return E_FAIL;
 		}
 		port.latencyFrames.store(static_cast<long>(wasapi::framesFromHns(latency, rate_)), std::memory_order_relaxed);
+		port.streamFrames = bufferFrames;
 
 		const size_t frameBytes = static_cast<size_t>(port.channels) * port.container.bytes();
 		port.block.assign(static_cast<size_t>(deviceFrames) * frameBytes, 0);
-		if (port.capture)
+		if (port.capture && followerMode_)
+		{
+			// The capture stream opened at its own period, so that is the
+			// packet the follower expects, and the queue holds eight of
+			// whichever period is longer. A rebridge lands here too, and the
+			// follower settles again on the new device period.
+			port.queue.reset(port.channels, port.container.bytes(), std::max(wasapi::followerQueueFrames(rate_, static_cast<unsigned>(deviceFrames)),
+				wasapi::followerQueueFrames(rate_, bufferFrames)));
+			port.captureTimeline.resetPosition();
+			resetFollower(frames, deviceFrames, bufferFrames);
+		}
+		else if (port.capture)
 		{
 			port.queue.reset(port.channels, port.container.bytes(), static_cast<size_t>(deviceFrames) * 2);
 			port.captureTimeline.resetPosition();
@@ -1064,6 +1253,33 @@ namespace eapo::asio
 		port.bridge = bridge;
 		port.stager.reset(bridge, static_cast<unsigned>(frames));
 		return S_OK;
+	}
+
+	// The recording endpoint of another device at its own default period,
+	// or at its smallest when the default is refused; a period the driver
+	// wants aligned is taken at the size it names. The buffer it opens with
+	// is accepted whatever it is.
+	HRESULT WasapiExclusiveTarget::initializeAtOwnPeriod(Port& port, const WAVEFORMATEX* format, UINT32& bufferFrames, REFERENCE_TIME& latency)
+	{
+		const unsigned minFrames = wasapi::framesFromHns(port.minPeriodHns, rate_);
+		const unsigned defaultFrames = wasapi::framesFromHns(port.defaultPeriodHns, rate_);
+		const unsigned candidates[2] = {defaultFrames != 0 ? defaultFrames : minFrames, minFrames};
+		HRESULT hr = E_FAIL;
+		for (size_t i = 0; i < 2; i++)
+		{
+			const unsigned frames = candidates[i];
+			if (frames == 0 || (i == 1 && frames == candidates[0]))
+				continue;
+			hr = port.endpoint->initialize(format, wasapi::hnsFromFrames(frames, rate_), frames, bufferFrames, latency);
+			if (hr == AUDCLNT_E_BUFFER_SIZE_NOT_ALIGNED && bufferFrames != 0)
+			{
+				const UINT32 aligned = bufferFrames;
+				hr = port.endpoint->initialize(format, wasapi::hnsFromFrames(aligned, rate_), aligned, bufferFrames, latency);
+			}
+			if (SUCCEEDED(hr))
+				return hr;
+		}
+		return hr;
 	}
 
 	bool WasapiExclusiveTarget::prepareStreams(long frames, unsigned bridge, char* message)
@@ -1272,6 +1488,8 @@ namespace eapo::asio
 	{
 		if (port.endpoint == nullptr)
 			return;
+		// With two devices the drain is one arrival for the follower (#575).
+		wasapi::CaptureArrival arrival;
 		UINT32 packet = 0;
 		while (SUCCEEDED(port.endpoint->getNextPacketSize(&packet)) && packet > 0)
 		{
@@ -1279,7 +1497,8 @@ namespace eapo::asio
 			UINT32 frames = 0;
 			DWORD flags = 0;
 			UINT64 devicePosition = 0;
-			HRESULT hr = port.endpoint->getCaptureBuffer(&data, &frames, &flags, &devicePosition);
+			UINT64 qpcPosition = 0;
+			HRESULT hr = port.endpoint->getCaptureBuffer(&data, &frames, &flags, &devicePosition, &qpcPosition);
 			if (FAILED(hr))
 			{
 				noteDeviceResult(hr);
@@ -1287,6 +1506,9 @@ namespace eapo::asio
 			}
 			port.captureTimeline.add(devicePosition, frames, flags);
 			port.queue.push(data, frames, (flags & AUDCLNT_BUFFERFLAGS_SILENT) != 0);
+			// The QPC position is in 100 ns units; a flagged one is no time.
+			if (followerMode_)
+				arrival.add(frames, (flags & AUDCLNT_BUFFERFLAGS_TIMESTAMP_ERROR) == 0 ? qpcPosition * 100 : 0);
 			hr = port.endpoint->releaseCaptureBuffer(frames);
 			if (FAILED(hr))
 			{
@@ -1294,6 +1516,8 @@ namespace eapo::asio
 				break;
 			}
 		}
+		if (followerMode_ && arrival.frames != 0)
+			follower_.packet(arrival.frames, arrival.firstFrameNanos, Clock::nanoseconds());
 	}
 
 	// Keeps the result the stream thread judges the event by: a device that
@@ -1339,7 +1563,17 @@ namespace eapo::asio
 	void WasapiExclusiveTarget::servePeriod(long half) noexcept
 	{
 		Port& in = ports_[1];
-		if (in.endpoint != nullptr)
+		if (in.endpoint != nullptr && followerMode_)
+		{
+			// Measured at the playback event, so every ASIO period of a
+			// bridged device period sees the same phase of the clock.
+			drainCapture(in);
+			const wasapi::TakeAdjustment adjust = follower_.beforeTake(in.queue.pendingFrames(), eventNanos_);
+			counters_.followerHeldFrames += std::min(adjust.hold, static_cast<unsigned>(frames_));
+			if (!in.queue.take(in.planePointers[half].data(), static_cast<unsigned>(frames_), adjust))
+				counters_.inputUnderruns++;
+		}
+		else if (in.endpoint != nullptr)
 		{
 			drainCapture(in);
 			if (!in.queue.take(in.planePointers[half].data(), static_cast<unsigned>(frames_)))
@@ -1438,6 +1672,16 @@ namespace eapo::asio
 		return true;
 	}
 
+	// The follower settles anew for a device period of `deviceFrames`; what
+	// it dropped and repeated so far stays in the counters.
+	void WasapiExclusiveTarget::resetFollower(long frames, long deviceFrames, unsigned packetFrames) noexcept
+	{
+		counters_.driftDroppedFrames += follower_.droppedFrames();
+		counters_.driftRepeatedFrames += follower_.repeatedFrames();
+		follower_.reset(rate_, static_cast<unsigned>(frames), static_cast<unsigned>(deviceFrames), packetFrames);
+		followerTarget_.store(static_cast<long>(follower_.targetFrames()), std::memory_order_release);
+	}
+
 	void WasapiExclusiveTarget::streamThread() noexcept
 	{
 		const HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
@@ -1454,6 +1698,14 @@ namespace eapo::asio
 		Port& out = ports_[0];
 		Port& in = ports_[1];
 		in.captureTimeline.resetPosition();
+		// A start after a stop without disposeBuffers finds the previous
+		// run's last packets still queued; the application must not hear
+		// them before what is recorded now.
+		if (in.endpoint != nullptr)
+			in.queue.discard();
+		// Every start settles the follower again.
+		if (followerMode_)
+			resetFollower(frames_, frames_ * static_cast<long>(bridge_.load(std::memory_order_acquire)), in.streamFrames);
 		primeOutput();
 		bool started = startEndpoints();
 
@@ -1526,6 +1778,7 @@ namespace eapo::asio
 			}
 			previousEvent = now;
 			deviceResult_ = S_OK;
+			eventNanos_ = now;
 			const unsigned bridge = bridge_.load(std::memory_order_acquire);
 			for (unsigned k = 0; k < bridge; k++)
 			{
@@ -1539,6 +1792,15 @@ namespace eapo::asio
 			{
 				setError("The device went away; it may have been unplugged");
 				break;
+			}
+			if (followerMode_)
+			{
+				// Settling on packets coarser than the period raises the
+				// cushion, and with it the input latency the host was told.
+				followerTarget_.store(static_cast<long>(follower_.targetFrames()), std::memory_order_release);
+				if (follower_.takeTargetRaised() && host_.calls.asioMessage != nullptr
+					&& host_.calls.asioMessage(kAsioSelectorSupported, kAsioLatenciesChanged, nullptr, nullptr) == 1)
+					host_.calls.asioMessage(kAsioLatenciesChanged, 0, nullptr, nullptr);
 			}
 
 			if (calibrationDue && calibrator.factor() > bridge_.load(std::memory_order_acquire))

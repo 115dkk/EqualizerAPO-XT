@@ -75,6 +75,12 @@ public:
 		// The entry's stream options, the same ones an ASIO driver row offers
 		// (AsioAPOInfo). Only written while asioEntry is on.
 		eapo::asio::EntryOptions asioEntryOptions;
+		// The recording endpoint GUID ({...}) whose channels this playback
+		// endpoint's ASIO entry offers as its inputs (#575), empty for none.
+		// Only for playback endpoints; the inputs reach the application
+		// unprocessed. Stored as the record's CaptureEndpoint. The headless
+		// install sets it with --asio-inputs.
+		std::wstring asioInputsFrom;
 
 		InstallState()
 		{

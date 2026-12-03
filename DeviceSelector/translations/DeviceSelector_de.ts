@@ -57,12 +57,12 @@ Die Funktion ist optional, weil die Umwandlung Rechenleistung benötigt und etwa
     </message>
     <message>
         <location line="-5"/>
-        <location line="+437"/>
+        <location line="+489"/>
         <source>Info</source>
         <translation>Info</translation>
     </message>
     <message>
-        <location line="-437"/>
+        <location line="-489"/>
         <source>A registry value that is required for the operation of Equalizer APO was not set correctly. This might have been caused by a driver installation or uninstallation. The value has been corrected. A reboot may be required so that the changes can take effect.</source>
         <translation>Ein Registrywert, der für den Betrieb von Equalizer APO erforderlich ist, war nicht korrekt gesetzt. Dies könnte durch eine Treiberinstallation oder -deinstallation ausgelöst worden sein. Der Wert ist nun korrigiert. Ein Neustart kann erforderlich sein, damit die Änderungen wirksam werden.</translation>
     </message>
@@ -89,7 +89,7 @@ Die Funktion ist optional, weil die Umwandlung Rechenleistung benötigt und etwa
         <translation type="vanished">Einzelheiten finden Sie in %1.</translation>
     </message>
     <message>
-        <location line="+739"/>
+        <location line="+807"/>
         <source>APO will be uninstalled</source>
         <translation>APO wird deinstalliert</translation>
     </message>
@@ -139,12 +139,22 @@ Die Funktion ist optional, weil die Umwandlung Rechenleistung benötigt und etwa
         <translation>Nicht angeschlossen</translation>
     </message>
     <message>
-        <location line="-420"/>
+        <location line="-436"/>
         <source>Upgrades available</source>
         <translation>Aktualisierungen verfügbar</translation>
     </message>
     <message>
-        <location line="+0"/>
+        <location line="-208"/>
+        <source>None (playback only)</source>
+        <translation>Keine (nur Wiedergabe)</translation>
+    </message>
+    <message>
+        <location line="+21"/>
+        <source>A recording device that is not connected</source>
+        <translation>Ein nicht angeschlossenes Aufnahmegerät</translation>
+    </message>
+    <message>
+        <location line="+187"/>
         <source>The APO installation of some devices should be upgraded. Do you really want to cancel?</source>
         <translation>Die APO-Installation einiger Geräte sollte aktualisiert werden. Möchten Sie wirklich abbrechen?</translation>
     </message>
@@ -159,13 +169,13 @@ Die Funktion ist optional, weil die Umwandlung Rechenleistung benötigt und etwa
         <translation>Um die Änderungen anzuwenden, sollte Windows neugestartet werden. Jetzt neustarten?</translation>
     </message>
     <message>
-        <location line="+361"/>
+        <location line="+377"/>
         <source>APO will be installed</source>
         <translation>APO wird installiert</translation>
     </message>
     <message>
-        <location line="-735"/>
-        <location line="+552"/>
+        <location line="-803"/>
+        <location line="+611"/>
         <source>Cancel</source>
         <translation>Abbrechen</translation>
     </message>
@@ -175,7 +185,7 @@ Die Funktion ist optional, weil die Umwandlung Rechenleistung benötigt und etwa
         <translation>Schließen</translation>
     </message>
     <message>
-        <location line="-189"/>
+        <location line="-196"/>
         <source>This dialog can be reopened anytime by launching Device Selector from the start menu.</source>
         <translation>Dieser Dialog kann jederzeit erneut geöffnet werden, indem Device Selector aus dem Startmenü gestartet wird.</translation>
     </message>
@@ -205,7 +215,7 @@ Die Funktion ist optional, weil die Umwandlung Rechenleistung benötigt und etwa
         <translation type="vanished">Status</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="-365"/>
+        <location filename="../DeviceSelector.cpp" line="-417"/>
         <source>Troubleshooting options (only use in case of problems)</source>
         <translation>Problemlösungsoptionen (nur im Fall von Problemen verwenden)</translation>
     </message>
@@ -357,7 +367,18 @@ ACHTUNG: Einige Soundkartentreiber erzeugen unerwünschte Geräusche, wenn diese
         <translation>Neuabtastung zulassen</translation>
     </message>
     <message>
-        <location line="+68"/>
+        <location line="+40"/>
+        <location line="+13"/>
+        <source>Offers a recording device&apos;s channels as this entry&apos;s inputs, so a measurement program such as REW plays through the EQ and records a microphone through one ASIO driver. The recording device may be another device: when its clock runs slightly fast or slow, a single sample is dropped or repeated now and then. Its audio reaches the application without the EQ.</source>
+        <translation>Stellt die Kanäle eines Aufnahmegeräts als Eingänge dieses Eintrags bereit, damit ein Messprogramm wie REW über einen einzigen ASIO-Treiber Ton durch den EQ wiedergeben und ein Mikrofon aufnehmen kann. Das Aufnahmegerät darf ein anderes Gerät sein: Läuft sein Takt etwas schneller oder langsamer, wird gelegentlich ein einzelnes Sample verworfen oder wiederholt. Sein Audiosignal erreicht die Anwendung ohne EQ.</translation>
+    </message>
+    <message>
+        <location line="-10"/>
+        <source>Inputs:</source>
+        <translation>Eingänge:</translation>
+    </message>
+    <message>
+        <location line="+82"/>
         <source>Copy Device command to clipboard</source>
         <translation>Kopiere Device-Befehl in die Zwischenablage</translation>
     </message>
@@ -367,7 +388,7 @@ ACHTUNG: Einige Soundkartentreiber erzeugen unerwünschte Geräusche, wenn diese
         <translation>Bitte die Geräte auswählen, für die Equalizer APO installiert werden soll:</translation>
     </message>
     <message>
-        <location line="-396"/>
+        <location line="-453"/>
         <source>Please select exactly one activated device by clicking on its name</source>
         <translation>Bitte genau ein aktiviertes Gerät durch Klick auf den Namen wählen</translation>
     </message>

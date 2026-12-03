@@ -9,8 +9,10 @@
 #include <atomic>
 #include <cstring>
 #include <thread>
+#include <utility>
 #include <vector>
 
+#include "asio/Clock.h"
 #include "asio/WasapiExclusiveTarget.h"
 
 namespace asiotest
@@ -30,9 +32,20 @@ namespace asiotest
 			stop();
 		}
 
-		HRESULT isFormatSupported(const WAVEFORMATEX*) noexcept override
+		HRESULT isFormatSupported(const WAVEFORMATEX* format) noexcept override
 		{
-			return S_OK;
+			if (format == nullptr || supportedRates_.empty())
+				return S_OK;
+			for (unsigned rate : supportedRates_)
+				if (rate == format->nSamplesPerSec)
+					return S_OK;
+			return AUDCLNT_E_UNSUPPORTED_FORMAT;
+		}
+
+		// The rates isFormatSupported accepts; empty (the default) accepts every rate.
+		void setSupportedRates(std::vector<unsigned> rates)
+		{
+			supportedRates_ = std::move(rates);
 		}
 
 		HRESULT initialize(const WAVEFORMATEX* format, REFERENCE_TIME, UINT32 expectedFrames,
@@ -47,6 +60,9 @@ namespace asiotest
 				for (size_t i = 0; i + 4 <= bytes; i += 4)
 					std::memcpy(buffer_.data() + i, captureSample_, 4);
 			captureFrames_ = captureSampleEnabled_ ? expectedFrames : 0;
+			packetFrames_ = expectedFrames;
+			expectedFrames_.store(expectedFrames, std::memory_order_relaxed);
+			packetsTaken_ = 0;
 			if (format != nullptr && format->wFormatTag == WAVE_FORMAT_EXTENSIBLE)
 				validBits_ = reinterpret_cast<const WAVEFORMATEXTENSIBLE*>(format)->Samples.wValidBitsPerSample;
 			return event_ && stop_ ? S_OK : E_FAIL;
@@ -64,6 +80,8 @@ namespace asiotest
 			if (ticker_.joinable())
 				return S_OK;
 			ResetEvent(stop_.get());
+			ticks_.store(0, std::memory_order_relaxed);
+			packetsTaken_ = 0;
 			try
 			{
 				ticker_ = std::thread([this] {runTicker();});
@@ -106,24 +124,96 @@ namespace asiotest
 		{
 			if (frames == nullptr)
 				return E_POINTER;
+			if (capturePackets_)
+			{
+				// Packets come due a whole burst at a time.
+				const uint64_t due = clock().ticks_.load(std::memory_order_acquire) / burst_ * burst_;
+				*frames = due > packetsTaken_ ? packetFrames_ : 0;
+				return S_OK;
+			}
 			*frames = captureFrames_;
 			return S_OK;
 		}
 
-		HRESULT getCaptureBuffer(BYTE** data, UINT32* frames, DWORD* flags, UINT64* position) noexcept override
+		HRESULT getCaptureBuffer(BYTE** data, UINT32* frames, DWORD* flags, UINT64* position, UINT64* qpcPosition) noexcept override
 		{
 			*data = buffer_.data();
-			*frames = captureFrames_;
 			*flags = 0;
+			if (capturePackets_)
+			{
+				// Packet k was complete at tick k and recorded over the cadence
+				// before it: its first frame's time, in 100 ns units of the
+				// performance counter.
+				*frames = packetFrames_;
+				*position = packetsTaken_ * packetFrames_;
+				// A burst's packets all carry the tick's time, as VB-Audio
+				// Cable A stamps its bursts (#575): the moment they arrived,
+				// not each packet's first frame.
+				if (qpcPosition != nullptr && burst_ > 1)
+					*qpcPosition = clock().tickNanos((packetsTaken_ / burst_ + 1) * burst_ - 1) / 100;
+				else if (qpcPosition != nullptr)
+					*qpcPosition = (clock().tickNanos(packetsTaken_) - cadenceNanos()) / 100;
+				return S_OK;
+			}
+			*frames = captureFrames_;
 			*position = 0;
+			// No packet time: the follower takes the moment it saw the packet.
+			if (qpcPosition != nullptr)
+				*qpcPosition = 0;
 			return S_OK;
 		}
-		HRESULT releaseCaptureBuffer(UINT32) noexcept override {captureFrames_ = 0; return S_OK;}
+		HRESULT releaseCaptureBuffer(UINT32) noexcept override
+		{
+			if (capturePackets_)
+				packetsTaken_++;
+			else
+				captureFrames_ = 0;
+			return S_OK;
+		}
 
+		// A capture fake that delivers one packet of its expected frames per
+		// tick from start() on, the way an event-driven recording endpoint
+		// does, at the same cadence as a playback fake's events. The ticks
+		// are counted, so a stream thread that is late finds every packet it
+		// missed. Off by default: the capture fake then offers one packet per
+		// initialize, as it always did.
+		void setCapturePackets(bool on) noexcept
+		{
+			capturePackets_ = on;
+		}
+
+		// A capture fake that delivers its packets in bursts: one packet is
+		// recorded per tick, but they come due `packets` at a time, every
+		// `packets` ticks, the way VB-Audio Cable A delivers three 256-frame
+		// packets every 16 ms whatever period it accepted. The ticks stay at
+		// the playback fake's cadence, so the two still run at one rate.
+		// Implies setCapturePackets(true).
+		void setCaptureBurst(unsigned packets) noexcept
+		{
+			capturePackets_ = true;
+			burst_ = packets != 0 ? packets : 1;
+		}
+
+		// Takes the packets' ticks from another fake (the playback one), so
+		// the two run at exactly one rate however the machine schedules their
+		// timer threads. Set before the stream starts.
+		void shareTicksWith(const FakeEndpointClient* source) noexcept
+		{
+			tickSource_ = source;
+		}
+
+		// The frames the last initialize asked for: the period the target
+		// opened the endpoint with.
+		unsigned expectedFrames() const noexcept {return expectedFrames_.load(std::memory_order_relaxed);}
+
+		// The sample every captured frame carries. Set before the stream
+		// opens, or between a stop and a start: an opened buffer is refilled.
 		void setCaptureSample(const BYTE (&sample)[4]) noexcept
 		{
 			std::memcpy(captureSample_, sample, 4);
 			captureSampleEnabled_ = true;
+			for (size_t i = 0; i + 4 <= buffer_.size(); i += 4)
+				std::memcpy(buffer_.data() + i, captureSample_, 4);
 		}
 		const std::vector<BYTE>& buffer() const noexcept {return buffer_;}
 		unsigned validBits() const noexcept {return validBits_;}
@@ -133,6 +223,37 @@ namespace asiotest
 		unsigned releaseCalls() const noexcept {return releaseCalls_.load(std::memory_order_relaxed);}
 
 	private:
+		uint64_t cadenceNanos() const noexcept
+		{
+			return static_cast<uint64_t>(cadenceMs_) * 1000000ull;
+		}
+
+		const FakeEndpointClient& clock() const noexcept
+		{
+			return tickSource_ != nullptr ? *tickSource_ : *this;
+		}
+
+		// The ticker thread: one tick more, and when it came.
+		void tick() noexcept
+		{
+			const uint64_t n = ticks_.load(std::memory_order_relaxed);
+			tickTimes_[n % tickTimeSlots].store(eapo::asio::Clock::nanoseconds(), std::memory_order_relaxed);
+			ticks_.store(n + 1, std::memory_order_release);
+		}
+
+		// When tick k came. A tick far behind the latest has lost its slot
+		// and is placed a cadence per tick before the latest.
+		uint64_t tickNanos(uint64_t k) const noexcept
+		{
+			const uint64_t count = ticks_.load(std::memory_order_acquire);
+			if (count == 0)
+				return eapo::asio::Clock::nanoseconds();
+			if (count > k && count - k < tickTimeSlots / 2)
+				return tickTimes_[k % tickTimeSlots].load(std::memory_order_relaxed);
+			const uint64_t latest = tickTimes_[(count - 1) % tickTimeSlots].load(std::memory_order_relaxed);
+			return latest - (count - 1 - k) * cadenceNanos();
+		}
+
 		void runTicker() noexcept
 		{
 			if (timer_ && cadenceMs_ > 0)
@@ -152,6 +273,7 @@ namespace asiotest
 						}
 						if (waited != WAIT_OBJECT_0 + 1)
 							break;
+						tick();
 						SetEvent(event_.get());
 					}
 					CancelWaitableTimer(timer_.get());
@@ -164,6 +286,7 @@ namespace asiotest
 			{
 				if (WaitForSingleObject(stop_.get(), cadenceMs_) == WAIT_OBJECT_0)
 					return;
+				tick();
 				SetEvent(event_.get());
 			}
 		}
@@ -171,6 +294,15 @@ namespace asiotest
 		BYTE captureSample_[4] = {};
 		bool captureSampleEnabled_ = false;
 		UINT32 captureFrames_ = 0;
+		bool capturePackets_ = false;
+		UINT32 packetFrames_ = 0;
+		uint64_t burst_ = 1;
+		const FakeEndpointClient* tickSource_ = nullptr;
+		std::atomic<unsigned> expectedFrames_{0};
+		uint64_t packetsTaken_ = 0;       // stream thread, like every capture call
+		static constexpr uint64_t tickTimeSlots = 64;
+		std::atomic<uint64_t> ticks_{0};
+		std::atomic<uint64_t> tickTimes_[tickTimeSlots] = {};
 		unsigned validBits_ = 0;
 		DWORD cadenceMs_;
 		unsigned invalidateAfterReleases_;
@@ -179,6 +311,7 @@ namespace asiotest
 		winutil::UniqueHandle timer_;
 		std::thread ticker_;
 		std::vector<BYTE> buffer_;
+		std::vector<unsigned> supportedRates_;
 		std::atomic<unsigned> initializeCalls_{0};
 		std::atomic<unsigned> startCalls_{0};
 		std::atomic<unsigned> releaseCalls_{0};
