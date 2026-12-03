@@ -19,6 +19,7 @@
 #include "asio/WrapperRecord.h"
 #include "devices/AsioAPOInfo.h"
 #include "devices/DeviceAPOInfo.h"
+#include "devices/DevicePlan.h"
 #include "services/registry/DeviceAPOInfoKeys.h"
 #include "devices/DeviceException.h"
 #include "devices/HostAutoStart.h"
@@ -219,6 +220,73 @@ namespace
 			"reinstalling the entry keeps its hand-set linger time");
 		harness.expectEqual(registry.readDWORDValue(recordKey, L"Float64Samples"), 1ul,
 			"reinstalling the entry stores the selected option");
+	}
+
+	// #575: a playback endpoint's ASIO entry offers a recording endpoint of
+	// another device as its inputs. The pairing is the record's
+	// CaptureEndpoint; the inputs reach the application unprocessed.
+	TEST_CASE(DeviceRecordTests, testPlaybackEntryRecordsWhereItsInputsComeFrom)
+	{
+		test::FakeRegistry registry;
+		const std::wstring dac = L"{A6974EEF-CBB1-4E81-B9CA-34B91FFF5279}";
+		const std::wstring microphone = L"{0F1E2D3C-4B5A-4978-8695-A4B3C2D1E0F0}";
+		const std::wstring dacKey = std::wstring(renderKeyPath) + L"\\" + dac;
+		registry.seedString(APP_REGPATH, L"InstallPath", installDirectory().path());
+		registry.seedDword(dacKey, L"DeviceState", 1);
+		registry.seedString(dacKey + L"\\Properties", connectionValueName, L"Speakers");
+		registry.seedString(dacKey + L"\\Properties", deviceValueName, L"TOPPING USB DAC");
+
+		DeviceAPOInfo first(registry);
+		harness.require(first.load(dac, toppingClsid), "the playback endpoint loads before its install");
+		DeviceAPOInfo::InstallState& selection = first.getSelectedInstallState();
+		selection.installPreMix = true;
+		selection.installPostMix = true;
+		selection.asioEntry = true;
+		selection.asioInputsFrom = microphone;
+		first.install();
+		const std::wstring recordKey = eapo::asio::WrapperRecords::recordKey(AsioRegistration::wrapperClsidFor(dac));
+		harness.expect(registry.readValue(recordKey, L"RenderEndpoint") == dac, "the entry plays to the playback endpoint");
+		harness.expect(registry.readValue(recordKey, L"CaptureEndpoint") == microphone, "the entry records from the chosen recording endpoint");
+		harness.expectEqual(registry.readDWORDValue(recordKey, L"ProcessInput"), 0ul, "the inputs are not processed");
+		harness.expectEqual(registry.readDWORDValue(recordKey, L"ProcessOutput"), 1ul, "the outputs are processed as before");
+
+		DeviceAPOInfo reloaded(registry);
+		harness.require(reloaded.load(dac, toppingClsid), "the installed playback endpoint reloads");
+		harness.expect(reloaded.getCurrentInstallState().asioInputsFrom == microphone, "reading the entry back finds where its inputs come from");
+		harness.expectFalse(reloaded.hasChanges(), "the reloaded selection matches what is installed");
+		reloaded.getSelectedInstallState().asioInputsFrom.clear();
+		harness.expect(reloaded.hasChanges(), "clearing the inputs alone is a change to apply");
+		harness.expect(planFor(true, deviceFactsOf(reloaded)).action == DeviceAction::Reinstall,
+			"the Device Selector's OK reinstalls the endpoint for that change");
+		reloaded.reinstall();
+		harness.expect(registry.valueExists(recordKey, L"CaptureEndpoint") && registry.readValue(recordKey, L"CaptureEndpoint").empty(),
+			"installing without inputs clears the recording endpoint");
+		harness.expect(registry.readValue(recordKey, L"RenderEndpoint") == dac, "the entry still plays to the playback endpoint");
+	}
+
+	TEST_CASE(DeviceRecordTests, testRecordingEntryIgnoresTheInputsField)
+	{
+		test::FakeRegistry registry;
+		const std::wstring microphone = L"{0F1E2D3C-4B5A-4978-8695-A4B3C2D1E0F0}";
+		const std::wstring microphoneKey = std::wstring(captureKeyPath) + L"\\" + microphone;
+		registry.seedString(APP_REGPATH, L"InstallPath", installDirectory().path());
+		registry.seedDword(microphoneKey, L"DeviceState", 1);
+		registry.seedString(microphoneKey + L"\\Properties", connectionValueName, L"Microphone");
+		registry.seedString(microphoneKey + L"\\Properties", deviceValueName, L"UMIK-2");
+
+		DeviceAPOInfo info(registry);
+		harness.require(info.load(microphone, minidspClsid), "the recording endpoint loads before its install");
+		harness.require(info.isInput(), "the endpoint is a recording endpoint");
+		DeviceAPOInfo::InstallState& selection = info.getSelectedInstallState();
+		selection.installPreMix = true;
+		selection.asioEntry = true;
+		selection.asioInputsFrom = L"{A6974EEF-CBB1-4E81-B9CA-34B91FFF5279}";
+		info.install();
+		const std::wstring recordKey = eapo::asio::WrapperRecords::recordKey(AsioRegistration::wrapperClsidFor(microphone));
+		harness.expect(registry.readValue(recordKey, L"CaptureEndpoint") == microphone, "a recording entry records from its own endpoint");
+		harness.expect(registry.readValue(recordKey, L"RenderEndpoint").empty(), "a recording entry plays to nothing");
+		harness.expectEqual(registry.readDWORDValue(recordKey, L"ProcessInput"), 1ul, "a recording entry processes its inputs as before");
+		harness.expectEqual(registry.readDWORDValue(recordKey, L"ProcessOutput"), 0ul, "a recording entry has no outputs to process");
 	}
 
 	// The second kind of record: a WASAPI endpoint as the target. The kind

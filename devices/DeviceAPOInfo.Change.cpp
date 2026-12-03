@@ -124,6 +124,10 @@ void DeviceAPOInfo::applyAsioEntry(RegistryTransaction& plan)
 		record.captureEndpoint = deviceGuid;
 	else
 		record.renderEndpoint = deviceGuid;
+	// A playback entry offers the chosen recording endpoint's channels as
+	// its inputs (#575), unprocessed; an empty choice clears an earlier one.
+	if (!input)
+		record.captureEndpoint = selectedInstallState.asioInputsFrom;
 	record.options.processOutput = !input;
 	record.options.processInput = input;
 	AsioEntryWriter::writeEntry(plan, target, record, installPath);

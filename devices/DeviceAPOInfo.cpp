@@ -224,6 +224,7 @@ void DeviceAPOInfo::resetInstallState()
 	currentInstallState.autoAdjust = true;
 	currentInstallState.asioEntry = false;
 	currentInstallState.asioEntryOptions = {};
+	currentInstallState.asioInputsFrom.clear();
 }
 
 void DeviceAPOInfo::readOriginalApoGuids(const wstring& fxPropertiesPath)
@@ -431,6 +432,10 @@ void DeviceAPOInfo::readAsioEntry(const wstring& deviceGuid)
 			&& record.targetKind == eapo::asio::TargetKind::WasapiExclusive;
 		if (currentInstallState.asioEntry)
 			currentInstallState.asioEntryOptions = eapo::asio::WrapperRecords::entryOptions(record);
+		// A playback endpoint's entry may take its inputs from a recording
+		// endpoint of another device (#575).
+		if (currentInstallState.asioEntry && !input)
+			currentInstallState.asioInputsFrom = record.captureEndpoint;
 	}
 	catch (const RegistryError& e)
 	{
