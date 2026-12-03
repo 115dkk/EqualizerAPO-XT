@@ -246,6 +246,18 @@ RunResult simulateFor(Fixture& f, VirtualClock& clock, double seconds, double pp
 	return result;
 }
 
+void peakTest()
+{
+	VirtualClock clock;
+	Fixture f(96, 48000, "Preamp: -6 dB\n", clock.source());
+	simulateFor(f, clock, 1.5, 0, 48000, [](SimulationSample) {});
+	const auto stats = f.core.stats();
+	std::printf("PEAKS input=%.5f output=%.5f\n", stats.inputPeak, stats.outputPeak);
+	require(std::abs(stats.inputPeak - amplitude) < 0.01, "The input peak is not the captured amplitude");
+	require(std::abs(stats.outputPeak - amplitude * 0.5011872) < 0.01, "The output peak is not the amplitude after -6 dB");
+	std::puts("PASS input and output peaks");
+}
+
 void configStatusTest()
 {
 	{
@@ -796,6 +808,7 @@ try
 	run("headers", headerTests);
 	run("ring", ringTests);
 	run("functional", functionalTest);
+	run("peaks", peakTest);
 	run("atomic save", atomicSaveTest);
 	run("rate", rateTest);
 	if (!quick)

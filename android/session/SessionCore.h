@@ -42,6 +42,12 @@ struct SessionStats
 	uint32_t outputSampleRate = 0;
 	uint32_t maxBlockFrames = 0;
 	uint64_t invalidCallbacks = 0;
+	// The largest sample magnitude captured and the largest played lately: a
+	// peak that falls back with a time constant of one second. No input while
+	// an application plays means its sound is not reaching the capture; input
+	// without output, that the engine is not delivering it.
+	float inputPeak = 0;
+	float outputPeak = 0;
 	// Times playing audio was cut forward because the queue was late by more
 	// than rate correction should drain (see SessionCore::render).
 	uint64_t resyncs = 0;
@@ -112,5 +118,7 @@ private:
 	std::atomic<uint64_t> resyncs_{0}, staleDropped_{0};
 	std::atomic<double> correction_{0}, lastUs_{0}, worstUs_{0};
 	std::atomic<bool> primed_{false};
+	float peakDecay_ = 1, heldInputPeak_ = 0, heldOutputPeak_ = 0;
+	std::atomic<float> inputPeak_{0}, outputPeak_{0};
 };
 }

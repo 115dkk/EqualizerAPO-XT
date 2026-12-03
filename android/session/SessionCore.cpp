@@ -180,6 +180,10 @@ void SessionCore::prepare(void* mapping, size_t bytes, uint32_t rate,
 	lastUs_.store(0);
 	worstUs_.store(0);
 	primed_.store(false);
+	inputPeak_.store(0);
+	outputPeak_.store(0);
+	heldInputPeak_ = heldOutputPeak_ = 0;
+	peakDecay_ = static_cast<float>(std::exp(-double(block) / rate));
 	clock_ = clock;
 	maxBlock_ = block;
 }
@@ -230,6 +234,11 @@ void SessionCore::render(float* out, uint32_t frames) noexcept
 	}
 	const float* input[] = {capture[0] + skip, capture[1] + skip};
 	resampler_.push(input, count - skip);
+	float inputPeak = 0;
+	for (uint32_t frame = 0; frame < count; ++frame)
+		inputPeak = (std::max)(inputPeak, (std::max)(std::abs(capture[0][frame]), std::abs(capture[1][frame])));
+	heldInputPeak_ = (std::max)(inputPeak, heldInputPeak_ * peakDecay_);
+	inputPeak_.store(heldInputPeak_, std::memory_order_relaxed);
 	double* dry[] = {dry_.data(), dry_.data() + maxBlock_};
 	double* wet[] = {wet_.data(), wet_.data() + maxBlock_};
 	const auto status = resampler_.render(dry, frames, false, lead);
@@ -242,13 +251,19 @@ void SessionCore::render(float* out, uint32_t frames) noexcept
 	}
 	engine_->process(wet, dry, frames);
 	const double goal = bypass_.load(std::memory_order_relaxed) ? 1.0 : 0.0;
+	float outputPeak = 0;
 	for (uint32_t frame = 0; frame < frames; ++frame)
 	{
 		bypassMix_ += std::clamp(goal - bypassMix_, -fadeStep_, fadeStep_);
 		for (uint32_t channel = 0; channel < 2; ++channel)
+		{
 			out[frame * 2 + channel] = static_cast<float>(wet[channel][frame]
 				+ bypassMix_ * (dry[channel][frame] - wet[channel][frame]));
+			outputPeak = (std::max)(outputPeak, std::abs(out[frame * 2 + channel]));
+		}
 	}
+	heldOutputPeak_ = (std::max)(outputPeak, heldOutputPeak_ * peakDecay_);
+	outputPeak_.store(heldOutputPeak_, std::memory_order_relaxed);
 	const auto resampled = resampler_.stats();
 	const uint64_t dropped = ring_.droppedFrames();
 	if (dropped != previousDropped_)
@@ -291,6 +306,8 @@ SessionStats SessionCore::stats() const noexcept
 	result.invalidCallbacks = invalid_.load(std::memory_order_relaxed);
 	result.resyncs = resyncs_.load(std::memory_order_relaxed);
 	result.staleFramesDropped = staleDropped_.load(std::memory_order_relaxed);
+	result.inputPeak = inputPeak_.load(std::memory_order_relaxed);
+	result.outputPeak = outputPeak_.load(std::memory_order_relaxed);
 	return result;
 }
 }

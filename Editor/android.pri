@@ -1,10 +1,13 @@
 isEmpty(EAPO_ANDROID_DEPS): EAPO_ANDROID_DEPS = $$PWD/../deps/android/arm64-v8a
 isEmpty(EAPO_ANDROID_ENGINE): EAPO_ANDROID_ENGINE = $$PWD/../build-android-engine/libeapoxt_engine.so
+isEmpty(EAPO_ANDROID_SESSION): EAPO_ANDROID_SESSION = $$PWD/../build-android-session/libeapoxt_session.so
 EAPO_POSIX_DEPS = $$EAPO_ANDROID_DEPS
 EAPO_POSIX_ENGINE = $$EAPO_ANDROID_ENGINE
 include(posix.pri)
 
-ANDROID_EXTRA_LIBS += $$EAPO_ANDROID_ENGINE
+# ProcessingApplication loads the session before Qt constructs any FilterEngine.
+# Build engine and session from the same checkout (their C++ ABI is shared).
+ANDROID_EXTRA_LIBS += $$EAPO_ANDROID_ENGINE $$EAPO_ANDROID_SESSION
 QMAKE_LFLAGS += -Wl,-z,max-page-size=16384 -Wl,--no-undefined
 ANDROID_MIN_SDK_VERSION = 33
 ANDROID_TARGET_SDK_VERSION = 36
