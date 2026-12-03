@@ -27,7 +27,7 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
   until the next logon, and Send receivers lost their keepalive with it. A
   tail made in the pre-mix stage still ends with its program. Not yet
   checked on a real playback device.
-  ([#PR](https://github.com/115dkk/EqualizerAPO-XT/pull/PR))
+  ([#599](https://github.com/115dkk/EqualizerAPO-XT/pull/599))
 
 ## v2.94.0 — 2026-12-03
 

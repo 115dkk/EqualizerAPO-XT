@@ -20,7 +20,7 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
   호스트를 끝낸 뒤 다음 로그온까지 꺼져 있어, 전송 수신 엔드포인트의
   keepalive도 함께 멈췄습니다. pre-mix 단계에서 생긴 잔향은 여전히 그
   프로그램과 함께 끝납니다. 실제 재생 장치로는 아직 확인하지 못했습니다.
-  ([#PR](https://github.com/115dkk/EqualizerAPO-XT/pull/PR))
+  ([#599](https://github.com/115dkk/EqualizerAPO-XT/pull/599))
 
 ## v2.94.0 — 2026-12-03
 
