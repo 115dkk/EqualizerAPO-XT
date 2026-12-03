@@ -29,4 +29,5 @@ object NativeSession {
     external fun nativeSetBypass(handle: Long, bypass: Boolean)
     external fun nativeStats(handle: Long): String
     external fun nativeLastError(): String
+    external fun nativeVstSelfTest(pluginPath: String, scratchDir: String): String
 }

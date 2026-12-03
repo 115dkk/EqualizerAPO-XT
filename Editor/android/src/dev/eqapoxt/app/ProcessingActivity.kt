@@ -59,6 +59,7 @@ class ProcessingActivity : QtActivity() {
         actionConsumed = true
         when (action) {
             "start" -> Processing.start(this)
+            "vsttest" -> Processing.writeVstSelfTest(applicationContext)
             "stop" -> Processing.stop(this)
             "shizuku" -> Processing.requestShizukuPermission()
             "snapshot" -> Processing.writeSnapshot(applicationContext)

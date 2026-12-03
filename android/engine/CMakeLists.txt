@@ -150,6 +150,14 @@ if(EAPO_ANDROID_VST_ISOLATED)
     list(APPEND EAPO_ENGINE_SOURCES
         ${EAPO_ROOT}/vst/isolated/IsolatedVstRuntime.cpp
         ${EAPO_ROOT}/vst/isolated/IsolatedVstHost.cpp
+        ${EAPO_ROOT}/vst/isolated/StateCodec.h
+        ${EAPO_ROOT}/vst/isolated/StateCodec.cpp
+        ${EAPO_ROOT}/vst/isolated/EditSession.h
+        ${EAPO_ROOT}/vst/isolated/EditSession.cpp
+        ${EAPO_ROOT}/vst/isolated/PluginFile.h
+        ${EAPO_ROOT}/vst/isolated/PluginFile.cpp
+        ${EAPO_ROOT}/vst/isolated/PluginFolder.h
+        ${EAPO_ROOT}/vst/isolated/PluginFolder.cpp
         ${EAPO_ROOT}/vst/isolated/QuantumAdapter.cpp
         ${EAPO_ROOT}/filters/IsolatedVstFilter.cpp)
 endif()
@@ -261,7 +269,8 @@ if(EAPO_ANDROID_VST_ISOLATED)
     eapo_android_test(IsolatedVstTests
         ${CMAKE_CURRENT_LIST_DIR}/AndroidAllocationGate.cpp
         ${EAPO_ROOT}/Tests/IsolatedVstTests/QuantumAdapterTests.cpp
-        ${EAPO_ROOT}/Tests/IsolatedVstTests/IsolatedVstTests.cpp)
+        ${EAPO_ROOT}/Tests/IsolatedVstTests/IsolatedVstTests.cpp
+        ${EAPO_ROOT}/Tests/IsolatedVstTests/PluginFolderTests.cpp)
     target_compile_definitions(IsolatedVstTests PRIVATE EAPO_VST_TEST_PREFIX="${EAPO_DEPS}")
     target_link_libraries(IsolatedVstTests PRIVATE vst_audio_ffi)
 endif()

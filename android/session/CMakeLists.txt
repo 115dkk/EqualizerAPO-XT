@@ -38,7 +38,26 @@ endif()
 add_library(eapoxt_engine SHARED IMPORTED)
 set_target_properties(eapoxt_engine PROPERTIES IMPORTED_LOCATION "${EAPO_ENGINE_LIBRARY}")
 
-add_library(session_core STATIC SessionCore.cpp)
+# Mirror the engine's dependency rule, but inspect the imported binary as well:
+# a populated prefix alone does not mean the engine was built with the host.
+execute_process(COMMAND "${CMAKE_READELF}" -d "${EAPO_ENGINE_LIBRARY}"
+    OUTPUT_VARIABLE EAPO_ENGINE_DYNAMIC RESULT_VARIABLE EAPO_READELF_RESULT)
+if(NOT EAPO_READELF_RESULT EQUAL 0)
+    message(FATAL_ERROR "Could not inspect the imported engine's VST dependency")
+endif()
+set(EAPO_ANDROID_VST_ISOLATED OFF)
+if(EAPO_ENGINE_DYNAMIC MATCHES "NEEDED[^\n]*libvst_audio_ffi[.]so")
+    if(NOT EXISTS "${EAPO_DEPS}/include/vst_audio.h" OR NOT EXISTS "${EAPO_DEPS}/lib/libvst_audio_ffi.so")
+        message(FATAL_ERROR "The imported engine requires the vst-audio dependency prefix")
+    endif()
+    set(EAPO_ANDROID_VST_ISOLATED ON)
+endif()
+message(STATUS "Session isolated VST host: ${EAPO_ANDROID_VST_ISOLATED}")
+
+add_library(session_core STATIC SessionCore.cpp VstSelfTest.cpp)
+if(EAPO_ANDROID_VST_ISOLATED)
+    target_compile_definitions(session_core PUBLIC EAPO_VST_ISOLATED)
+endif()
 set_target_properties(session_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_compile_definitions(session_core PUBLIC MUP_USE_WIDE_STRING)
 target_include_directories(session_core PUBLIC
@@ -56,6 +75,9 @@ if(ANDROID)
 endif()
 add_executable(session_core_tests SessionCoreTests.cpp SessionAllocationGate.cpp)
 target_link_libraries(session_core_tests PRIVATE session_core)
+if(EAPO_ANDROID_VST_ISOLATED)
+    target_compile_definitions(session_core_tests PRIVATE EAPO_VST_TEST_PREFIX="${EAPO_DEPS}")
+endif()
 # Export allocation interceptors so engine DSO allocations on the render thread
 # also enter the gate (the same new/delete approach as AndroidAllocationGate).
 target_link_options(session_core_tests PRIVATE -Wl,--export-dynamic)

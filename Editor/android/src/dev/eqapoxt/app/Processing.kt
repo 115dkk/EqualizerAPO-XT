@@ -13,6 +13,8 @@ import android.os.Looper
 import android.provider.MediaStore
 import android.service.quicksettings.TileService
 import android.util.Log
+import android.system.Os
+import java.io.File
 import org.json.JSONObject
 import rikka.shizuku.Shizuku
 import java.util.concurrent.Executors
@@ -26,6 +28,7 @@ object Processing {
     private val main = Handler(Looper.getMainLooper())
     private val io = Executors.newSingleThreadExecutor()
     @Volatile private var notifiedState: ProcessingStatus? = null
+    private var vstTestRunning = false // Main thread only; refuse starts until the test finishes.
 
     @Synchronized internal fun initialize(context: Context) {
         if (app != null) return
@@ -89,7 +92,7 @@ object Processing {
 
     @JvmStatic fun start(context: Context) = onMain {
         initialize(context)
-        if (ProcessingState.state == ProcessingStatus.On || ProcessingState.state == ProcessingStatus.Starting) return@onMain
+        if (vstTestRunning || ProcessingState.state == ProcessingStatus.On || ProcessingState.state == ProcessingStatus.Starting) return@onMain
         try {
             initializationError?.let { error(it) }
             ProcessingPaths.error()?.let { error(it) }
@@ -151,30 +154,75 @@ object Processing {
 
     internal fun writeSnapshot(context: Context) {
         io.execute {
+            try { writeDownload(context, "eqapoxt-processing.json", snapshot()) }
+            catch (error: Throwable) { Log.e("EqapoProcessing", "Snapshot export failed", error) }
+        }
+    }
+
+    internal fun writeVstSelfTest(context: Context) = onMain {
+        if (vstTestRunning) return@onMain
+        val refused = VstSelfTest.refuses(ProcessingState.state)
+        vstTestRunning = true
+        io.execute {
             try {
-                val resolver = context.applicationContext.contentResolver
-                val collection = MediaStore.Downloads.EXTERNAL_CONTENT_URI
-                val name = "eqapoxt-processing.json"
-                val existing = resolver.query(collection, arrayOf(MediaStore.MediaColumns._ID),
-                    "${MediaStore.MediaColumns.DISPLAY_NAME}=? AND ${MediaStore.MediaColumns.RELATIVE_PATH}=? AND ${MediaStore.MediaColumns.OWNER_PACKAGE_NAME}=?",
-                    arrayOf(name, "Download/", context.packageName), null)?.use {
-                    if (it.moveToFirst()) ContentUris.withAppendedId(collection, it.getLong(0)) else null
-                }
-                val uri = existing ?: requireNotNull(resolver.insert(collection, ContentValues().apply {
-                    put(MediaStore.MediaColumns.DISPLAY_NAME, name)
-                    put(MediaStore.MediaColumns.RELATIVE_PATH, "Download/")
-                    put(MediaStore.MediaColumns.MIME_TYPE, "application/json")
-                    put(MediaStore.MediaColumns.IS_PENDING, 1)
-                }))
-                try {
-                    requireNotNull(resolver.openOutputStream(uri, "rwt")).bufferedWriter().use { it.write(snapshot()) }
-                    resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
-                    Log.i("EqapoProcessing", "Snapshot written to $uri")
-                } catch (error: Throwable) {
-                    if (existing == null) resolver.delete(uri, null, null)
-                    throw error
-                }
-            } catch (error: Throwable) { Log.e("EqapoProcessing", "Snapshot export failed", error) }
+                val worker = File(context.applicationInfo.nativeLibraryDir, VstSelfTest.workerName)
+                val fixture = File(context.applicationInfo.nativeLibraryDir, VstSelfTest.pluginName)
+                val blocked = refused || VstSelfTest.refuses(ProcessingState.state)
+                val refusal = VstSelfTest.failure("An audio session is starting or running")
+                fun test(plugin: File): String = try {
+                    NativeSession.nativeVstSelfTest(plugin.absolutePath, context.cacheDir.absolutePath)
+                } catch (_: Throwable) { VstSelfTest.failure("Cannot run native VST self-test") }
+                val nativeResult = if (blocked) refusal else test(fixture)
+                val privateResult = if (blocked) refusal else try {
+                    val directory = File(context.filesDir, VstSelfTest.privateDirectory)
+                    check(directory.isDirectory || directory.mkdirs())
+                    Os.chmod(directory.absolutePath, 448) // 0700
+                    val plugin = File(directory, VstSelfTest.pluginName)
+                    val temporary = File(directory, "${VstSelfTest.pluginName}.tmp")
+                    try {
+                        check(!temporary.exists() || temporary.delete())
+                        check(temporary.createNewFile())
+                        Os.chmod(temporary.absolutePath, 384) // 0600 while copying; never executable.
+                        fixture.inputStream().use { input -> temporary.outputStream().use { input.copyTo(it) } }
+                        // The form an imported plug-in has: read-only. Android 17 requires that of
+                        // native libraries loaded with System.load() by apps targeting SDK 37.
+                        Os.chmod(temporary.absolutePath, 256) // 0400
+                        Os.rename(temporary.absolutePath, plugin.absolutePath)
+                    } catch (error: Throwable) {
+                        runCatching { temporary.delete() }
+                        throw error
+                    }
+                    test(plugin)
+                } catch (_: Throwable) { VstSelfTest.failure("Cannot copy the private self-test plug-in") }
+                val report = VstSelfTest.report(worker.absolutePath, worker.isFile, nativeResult, privateResult)
+                Log.i("EqapoProcessing", "VSTTEST $report")
+                writeDownload(context, VstSelfTest.reportName, report)
+            } catch (error: Throwable) { Log.e("EqapoProcessing", "VST self-test export failed", error) }
+            finally { main.post { vstTestRunning = false } }
+        }
+    }
+
+    private fun writeDownload(context: Context, name: String, contents: String) {
+        val resolver = context.applicationContext.contentResolver
+        val collection = MediaStore.Downloads.EXTERNAL_CONTENT_URI
+        val existing = resolver.query(collection, arrayOf(MediaStore.MediaColumns._ID),
+            "${MediaStore.MediaColumns.DISPLAY_NAME}=? AND ${MediaStore.MediaColumns.RELATIVE_PATH}=? AND ${MediaStore.MediaColumns.OWNER_PACKAGE_NAME}=?",
+            arrayOf(name, "Download/", context.packageName), null)?.use {
+            if (it.moveToFirst()) ContentUris.withAppendedId(collection, it.getLong(0)) else null
+        }
+        val uri = existing ?: requireNotNull(resolver.insert(collection, ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+            put(MediaStore.MediaColumns.RELATIVE_PATH, "Download/")
+            put(MediaStore.MediaColumns.MIME_TYPE, "application/json")
+            put(MediaStore.MediaColumns.IS_PENDING, 1)
+        }))
+        try {
+            requireNotNull(resolver.openOutputStream(uri, "rwt")).bufferedWriter().use { it.write(contents) }
+            resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
+            Log.i("EqapoProcessing", "Snapshot written to $uri")
+        } catch (error: Throwable) {
+            if (existing == null) resolver.delete(uri, null, null)
+            throw error
         }
     }
 

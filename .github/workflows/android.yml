@@ -256,6 +256,22 @@ jobs:
         with:
           name: android-engine-${{ env.ANDROID_ABI }}
 
+      # 'make apk' runs Gradle, which downloads the Android Gradle plugin, its
+      # dependencies and the app's from Maven Central and Google when it has
+      # none of them. Maven Central answers 429 when several jobs do that at
+      # once, so the downloads are kept between runs. The key changes with
+      # what decides them: the app's build script and the Qt that supplies the
+      # Gradle wrapper and its own build files.
+      - name: Restore Gradle's downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper/dists
+            !~/.gradle/caches/modules-2/modules-2.lock
+            !~/.gradle/caches/modules-2/gc.properties
+          key: android-gradle-${{ hashFiles('Editor/android/build.gradle', 'android/qt.lock') }}
+
       # The .qm files the resource file lists are the ones committed with the
       # .ts files; this job does not run lrelease (the x86_64 host lrelease
       # needs Qt's QML library, which android/qt.lock does not install).
@@ -301,11 +317,17 @@ jobs:
           set -euo pipefail
           apk=build-editor-android/android-build/Editor.apk
           tools="$ANDROID_HOME/build-tools/$ANDROID_BUILD_TOOLS_REVISION"
-          readelf="$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          llvm="$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64"
+          readelf="$llvm/bin/llvm-readelf"
+          # What the platform itself provides at the APK's minimum API level:
+          # the libraries the NDK has stubs for (arm64-v8a is the one ABI here).
+          min_sdk=33
+          platform="$llvm/sysroot/usr/lib/aarch64-linux-android/$min_sdk"
           test -f "$apk"
+          test -f "$platform/libc.so"
           "$tools/aapt2" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
           status=0
-          for expected in "package: name='dev.eqapoxt.app'" "minSdkVersion:'33'" \
+          for expected in "package: name='dev.eqapoxt.app'" "minSdkVersion:'$min_sdk'" \
               "targetSdkVersion:'36'" "native-code: 'arm64-v8a'"; do
             if ! grep -Fq "$expected" "$RUNNER_TEMP/badging.txt"; then
               echo "::error::the APK does not declare $expected"; status=1
@@ -318,7 +340,11 @@ jobs:
           unpacked="$RUNNER_TEMP/apk"
           mkdir "$unpacked"
           unzip -q "$apk" 'lib/*' -d "$unpacked"
-          for name in "libEditor_$ANDROID_ABI.so" libeapoxt_engine.so libeapoxt_session.so libc++_shared.so; do
+          # libvst_audio_worker.so is the worker executable under a library's
+          # name, the only form in which the installer extracts it to where
+          # the app may execute it.
+          for name in "libEditor_$ANDROID_ABI.so" libeapoxt_engine.so libeapoxt_session.so libc++_shared.so \
+              libvst_audio_ffi.so libvst_audio_worker.so libvst_audio_testplugin.so; do
             if [[ ! -f "$unpacked/lib/$ANDROID_ABI/$name" ]]; then
               echo "::error::$name is not in the APK"; status=1
             fi
@@ -333,6 +359,13 @@ jobs:
             if "$readelf" -dW "$file" | grep -q 'TEXTREL'; then
               echo "::error::${file##*/} has text relocations"; status=1
             fi
+            # A library that needs one the package leaves out fails at the
+            # first System.loadLibrary on a device and nowhere before it.
+            while read -r needed; do
+              if [[ ! -f "$unpacked/lib/$ANDROID_ABI/$needed" && ! -f "$platform/$needed" ]]; then
+                echo "::error::${file##*/} needs $needed, which is neither in the APK nor a platform library"; status=1
+              fi
+            done < <("$readelf" -dW "$file" | sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p')
           done
           exit "$status"
 

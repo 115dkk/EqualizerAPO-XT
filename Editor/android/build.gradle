@@ -55,7 +55,7 @@ android {
             resources.srcDirs = ['resources']
             renderscript.srcDirs = ['src']
             assets.srcDirs = ['assets']
-            jniLibs.srcDirs = ['libs']
+            jniLibs.srcDirs = ['libs', '../vst-jni']
         }
         test {
             java.srcDirs = ['tests/java']
@@ -78,7 +78,10 @@ android {
 
     packagingOptions {
         jniLibs {
-            useLegacyPackaging = legacyPackaging.toBoolean()
+            // The worker is executed from nativeLibraryDir, not from app data.
+            // Override Qt's legacyPackaging=false so installation extracts it.
+            useLegacyPackaging = true
+            keepDebugSymbols += '**/libvst_audio_worker.so'
         }
     }
 

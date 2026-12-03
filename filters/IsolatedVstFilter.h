@@ -25,6 +25,12 @@ public:
 	void process(double** output, double** input, unsigned frameCount) noexcept override;
 	void reportLatency(const std::vector<unsigned>& input, std::vector<unsigned>& output) const override;
 	uint64_t missedBlocks() const noexcept { return misses.load(std::memory_order_relaxed); }
+	// Blocks every instance in this process has sent to a worker since the
+	// process started: those the worker answered and those that fell back to
+	// the delayed dry signal. A diagnostic that runs a whole engine cannot
+	// reach the filter instance, and the two cases sound the same.
+	struct BlockTotals { uint64_t delivered = 0; uint64_t missed = 0; };
+	static BlockTotals blockTotals() noexcept;
 
 private:
 	struct State;

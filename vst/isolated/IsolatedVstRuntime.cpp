@@ -16,9 +16,10 @@ namespace
 std::mutex locationsMutex;
 std::optional<RuntimeLocations> configuredLocations;
 
-std::string environment(const char* name)
+// The callers pass std::getenv("NAME") with the name written out, which is
+// the form Test-SourceSync.ps1 matches against docs/EnvironmentVariables.md.
+std::string orEmpty(const char* value)
 {
-	const char* value = std::getenv(name);
 	return value ? value : "";
 }
 }
@@ -40,8 +41,8 @@ std::optional<RuntimeLocations> runtimeLocations()
 {
 	const std::lock_guard<std::mutex> lock(locationsMutex);
 	RuntimeLocations locations = configuredLocations ? *configuredLocations : RuntimeLocations{
-		environment("EAPO_XT_VST_WORKER"), environment("EAPO_XT_VST_GLIBC_LOADER"),
-		environment("EAPO_XT_VST_GLIBC_LIBRARY_DIR"), environment("EAPO_XT_VST_GLIBC_WORKER")};
+		orEmpty(std::getenv("EAPO_XT_VST_WORKER")), orEmpty(std::getenv("EAPO_XT_VST_GLIBC_LOADER")),
+		orEmpty(std::getenv("EAPO_XT_VST_GLIBC_LIBRARY_DIR")), orEmpty(std::getenv("EAPO_XT_VST_GLIBC_WORKER"))};
 	if (locations.worker.empty())
 		return std::nullopt;
 	return locations;
