@@ -107,6 +107,10 @@ namespace DocumentPaths
 {
 bool sameFile(const QString& left, const QString& right);
 int findOpenDocument(const QStringList& openPaths, const QString& path);
+// The phone's open files as it restores them: a stack with home at the
+// bottom (when the file is there), then the others in their saved order,
+// each once.
+QStringList stackOverHome(const QStringList& openPaths, const QString& homePath, bool homeExists);
 }
 
 // What MainWindow keeps per tab. The page is the tab widget's page (the

@@ -39,8 +39,10 @@
 #include <QScreen>
 #include <QScrollBar>
 #include <QSettings>
+#include <QShortcut>
 #include <QSpinBox>
 #include <QStyleFactory>
+#include <QTabWidget>
 #include <QTemporaryDir>
 #include <QThread>
 #include <QTranslator>
@@ -211,14 +213,27 @@ QStringList representativeLines()
 	};
 }
 
-bool writeDefaultConfiguration(const QString& path, const QString& stagedVstLibrary = QString())
+// The module the phone's sample includes: a file beside config.txt, opened
+// from its Include card for the module picture.
+const QString moduleName = QStringLiteral("bass-boost.txt");
+
+bool writeModule(const QString& path)
+{
+	QFile file(path);
+	const QByteArray bytes = "# Low shelf with its headroom\nPreamp: -6 dB\nFilter 1: ON LS Fc 105 Hz Gain 4 dB\n";
+	return file.open(QIODevice::WriteOnly | QIODevice::Truncate) && file.write(bytes) == bytes.size();
+}
+
+bool writeDefaultConfiguration(const QString& path, const QString& stagedVstLibrary = QString(),
+	bool withModule = false)
 {
 	QFile file(path);
 	if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate))
 		return false;
 	QStringList lines = representativeLines();
-	// The phone gallery shows the VST card loaded (PhoneShotsVst.h); the
-	// desktop pictures keep the sample as it always was.
+	// The phone gallery shows the VST card loaded (PhoneShotsVst.h) and an
+	// Include card whose file is there; the desktop pictures keep the sample
+	// as it always was.
 	if (!stagedVstLibrary.isEmpty())
 	{
 		for (QString& line : lines)
@@ -227,6 +242,8 @@ bool writeDefaultConfiguration(const QString& path, const QString& stagedVstLibr
 				line = QStringLiteral("VSTPlugin: Library %1 Input Stereo Output Stereo").arg(stagedVstLibrary);
 		}
 	}
+	if (withModule)
+		lines.insert(lines.indexOf(QStringLiteral("Include: missing.txt")), QStringLiteral("Include: ") + moduleName);
 	QByteArray bytes = lines.join(QLatin1Char('\n')).toUtf8();
 	bytes.append('\n');
 	return file.write(bytes) == bytes.size();
@@ -246,6 +263,23 @@ void settleEvents()
 			break;
 		QThread::msleep(5);
 	}
+}
+
+// Waits until the analysis has reported more often than seen. The phone's
+// sample is config.txt, the file the analysis starts from, so the graph bar's
+// peak and the graph come from a real run that takes its time; a picture
+// taken before the result shows neither.
+bool awaitAnalysis(const int& reported, int seen)
+{
+	QElapsedTimer waited;
+	waited.start();
+	while (reported <= seen && waited.elapsed() < 30000)
+		settleEvents();
+	settleEvents();
+	if (reported > seen)
+		return true;
+	std::fprintf(stderr, "phone shots: the analysis did not report a result\n");
+	return false;
 }
 
 QScrollArea* owningScrollArea(FilterTable* table)
@@ -780,6 +814,106 @@ void reportSheetInset(const MainWindow& window, const QString& name)
 	std::fflush(stdout);
 }
 
+// The sample's module: its Include card's pencil opens the file over home,
+// the app bar's arrow comes back and closes it, and so does Back. Without
+// the module (a configuration given on the command line) there is nothing
+// to show.
+bool shootModule(MainWindow& window, const FilterTable& home, const std::function<bool(const QString&)>& shoot)
+{
+	auto pencil = [&]() -> QAbstractButton* {
+		for (QAbstractButton* button : home.findChildren<QAbstractButton*>())
+		{
+			if (button->property("refActionRole").toString() != QLatin1String("openTarget") || !button->isEnabled())
+				continue;
+			for (QWidget* parent = button->parentWidget(); parent != nullptr; parent = parent->parentWidget())
+			{
+				if (parent->inherits("IncludeCardEditor"))
+					return button;
+			}
+		}
+		return nullptr;
+	};
+	auto atHome = [&]() {
+		const QTabWidget* tabs = window.findChild<QTabWidget*>();
+		return window.probe().currentFilterTable() == &home && tabs != nullptr && tabs->count() == 1;
+	};
+	if (!QFileInfo::exists(QDir(EditorSettingsStore::configDirectory()).filePath(moduleName)))
+		return true;
+	// The card asks off the UI thread whether its file is there; the pencil
+	// is enabled once the answer is in.
+	QElapsedTimer waited;
+	waited.start();
+	while (pencil() == nullptr && waited.elapsed() < 5000)
+		settleEvents();
+	QAbstractButton* open = pencil();
+	if (open == nullptr)
+	{
+		std::fprintf(stderr, "phone shots: the module's Include card offers no way into its file\n");
+		return false;
+	}
+	open->click();
+	settleEvents();
+	auto* title = window.findChild<QAbstractButton*>(QStringLiteral("PhoneTitleButton"));
+	bool ok = window.probe().currentFilterTable() != &home && title != nullptr && title->isEnabled()
+		&& title->text() == moduleName && shoot(QStringLiteral("module"));
+	if (title != nullptr)
+		title->click();
+	settleEvents();
+	ok = atHome() && title != nullptr && !title->isEnabled() && ok;
+	// The same way back on the Back key.
+	open = pencil();
+	QShortcut* back = nullptr;
+	for (QShortcut* shortcut : window.findChildren<QShortcut*>())
+	{
+		if (shortcut->key() == QKeySequence(Qt::Key_Back))
+			back = shortcut;
+	}
+	if (open == nullptr || back == nullptr)
+		ok = false;
+	else
+	{
+		open->click();
+		settleEvents();
+		ok = window.probe().currentFilterTable() != &home && ok;
+		emit back->activated();
+		settleEvents();
+		ok = atHome() && ok;
+	}
+	if (!ok)
+		std::fprintf(stderr, "phone shots: the module was not opened from its card and left again\n");
+	return ok;
+}
+
+// Lists a widget of the window stacked above the open sheet. The window lays
+// its docks out again first: Qt keeps a 1 px dock separator as a widget and
+// raises it each time, which is how a line came to lie across a sheet
+// whenever the analysis reported under it.
+void reportSheetCovered(MainWindow& window, const QString& name)
+{
+	if (openSheet(window) == nullptr || window.layout() == nullptr)
+		return;
+	window.layout()->invalidate();
+	window.layout()->activate();
+	settleEvents();
+	const QObjectList siblings = window.children();
+	int top = -1;
+	for (int index = 0; index < siblings.size(); ++index)
+	{
+		if (auto* open = qobject_cast<BottomSheet*>(siblings.at(index)); open != nullptr && open->isVisible())
+			top = index;
+	}
+	for (int index = top + 1; top >= 0 && index < siblings.size(); ++index)
+	{
+		const auto* widget = qobject_cast<QWidget*>(siblings.at(index));
+		if (widget == nullptr || !widget->isVisible() || widget->isWindow())
+			continue;
+		std::printf("PHONE_COVERED %s widget=%s#%s at %d,%d %dx%d lies over the sheet\n", qPrintable(name),
+			widget->metaObject()->className(), qPrintable(widget->objectName()), widget->x(), widget->y(),
+			widget->width(), widget->height());
+	}
+	std::fflush(stdout);
+}
+
 bool renderPhoneShot(const Options& options, const QSize& size, const QString& configPath, const QString& skin,
 	bool dark, const QDir& output, const QString& suffix, bool fullGallery, Manifest& manifest)
 {
@@ -794,6 +928,8 @@ bool renderPhoneShot(const Options& options, const QSize& size, const QString& c
 
 	MainWindow window(QDir(EditorSettingsStore::configDirectory()), nullptr);
 	window.probe().suppressPreferenceWrites();
+	int analysisReports = 0;
+	window.probe().onAnalysisPanelUpdated([&analysisReports](double, double, double) { ++analysisReports; });
 	window.resize(size);
 	window.load(configPath);
 	window.show();
@@ -810,6 +946,7 @@ bool renderPhoneShot(const Options& options, const QSize& size, const QString& c
 	const QString mode = dark ? QStringLiteral("dark") : QStringLiteral("light");
 	const QString base = skin + QLatin1Char('_') + mode + suffix;
 	auto shoot = [&](const QString& scene) {
+		reportSheetCovered(window, base + QLatin1Char('_') + scene);
 		reportSheetInset(window, base + QLatin1Char('_') + scene);
 		return savePhonePicture(window.grab(), output, base + QLatin1Char('_') + scene + QStringLiteral(".png"),
 			skin, mode, scene, window, *table, manifest);
@@ -822,7 +959,7 @@ bool renderPhoneShot(const Options& options, const QSize& size, const QString& c
 		return true;
 	};
 
-	bool ok = shoot(QStringLiteral("main"));
+	bool ok = awaitAnalysis(analysisReports, 0) && shoot(QStringLiteral("main"));
 	if (fullGallery || heritage)
 	{
 		ok = click(window.findChild<QAbstractButton*>(QStringLiteral("PhoneOverflowButton"))) && ok;
@@ -831,9 +968,12 @@ bool renderPhoneShot(const Options& options, const QSize& size, const QString& c
 	}
 	if (fullGallery)
 	{
+		ok = shootModule(window, *table, shoot) && ok;
+		// Unfolding the graph starts an analysis; the picture waits for it.
+		const int reportsBefore = analysisReports;
 		window.probe().setPhoneGraphExpanded(true);
 		settleEvents();
-		ok = shoot(QStringLiteral("graph")) && ok;
+		ok = awaitAnalysis(analysisReports, reportsBefore) && shoot(QStringLiteral("graph")) && ok;
 
 		// A tap on the Channel field of the open graph panel.
 		QComboBox* channel = nullptr;
@@ -1134,7 +1274,11 @@ int run(const QStringList& arguments)
 	QString configPath = options.config;
 	if (configPath.isEmpty())
 	{
-		configPath = QDir(EditorSettingsStore::configDirectory()).filePath(QStringLiteral("phone-shots.txt"));
+		// The phone's sample is home (config.txt), so the app bar shows what
+		// a phone shows there; the desktop pictures keep their file name.
+		const QDir configFolder(EditorSettingsStore::configDirectory());
+		configPath = configFolder.filePath(options.phoneShell ? QStringLiteral("config.txt")
+			: QStringLiteral("phone-shots.txt"));
 		QString stagedVst;
 		if (options.phoneShell)
 		{
@@ -1150,7 +1294,8 @@ int run(const QStringList& arguments)
 			else
 				stagedVst.clear();
 		}
-		if (!writeDefaultConfiguration(configPath, stagedVst))
+		if (!writeDefaultConfiguration(configPath, stagedVst, options.phoneShell)
+			|| (options.phoneShell && !writeModule(configFolder.filePath(moduleName))))
 		{
 			std::fprintf(stderr, "phone shots: cannot write default configuration\n");
 			return 1;

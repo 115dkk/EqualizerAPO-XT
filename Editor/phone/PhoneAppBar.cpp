@@ -33,6 +33,20 @@ void paintPressed(QPainter& painter, const QRectF& area, bool down)
 	painter.drawRoundedRect(area, radius, radius);
 }
 
+// The title's arrow column, the name's leading inset without an arrow, and
+// the column of the dot after the name.
+constexpr int TitleArrowWidth = 40;
+constexpr int TitleInset = 12;
+constexpr int TitleDotWidth = 14;
+
+QFont titleFont(const QWidget* widget)
+{
+	QFont bold = widget->font();
+	bold.setWeight(QFont::DemiBold);
+	bold.setPointSizeF(bold.pointSizeF() + 1.0);
+	return bold;
+}
+
 // The banner's action: accent text in a 48 px tall target.
 class BannerButton : public QAbstractButton
 {
@@ -104,22 +118,26 @@ void PhoneIconButton::paintEvent(QPaintEvent*)
 PhoneTitleButton::PhoneTitleButton(QWidget* parent)
 	: QAbstractButton(parent)
 {
-	setObjectName(QStringLiteral("PhoneDocumentButton"));
+	setObjectName(QStringLiteral("PhoneTitleButton"));
 	setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
 	setEnabled(false);
 }
 
-void PhoneTitleButton::setMenuAvailable(bool available)
+void PhoneTitleButton::setLocation(const QString& name, bool way, bool unsaved)
 {
-	menuAvailable = available;
-	setEnabled(available);
-	setFocusPolicy(available ? Qt::TabFocus : Qt::NoFocus);
+	setText(name);
+	wayBack = way;
+	unsavedChanges = unsaved;
+	setEnabled(way);
+	setFocusPolicy(way ? Qt::TabFocus : Qt::NoFocus);
+	updateGeometry();
 	update();
 }
 
 QSize PhoneTitleButton::sizeHint() const
 {
-	return QSize(fontMetrics().horizontalAdvance(text()) + 40, PhoneLayout::TouchTarget);
+	return QSize((wayBack ? TitleArrowWidth : TitleInset) + QFontMetrics(titleFont(this)).horizontalAdvance(text())
+		+ (unsavedChanges ? TitleDotWidth : 0) + 8, PhoneLayout::TouchTarget);
 }
 
 QSize PhoneTitleButton::minimumSizeHint() const
@@ -132,26 +150,34 @@ void PhoneTitleButton::paintEvent(QPaintEvent*)
 	const SkinTokens& tokens = activeTokens();
 	QPainter painter(this);
 	painter.setRenderHint(QPainter::Antialiasing);
-	paintPressed(painter, QRectF(rect()).adjusted(0, 4, 0, -4), isDown());
-	QFont bold = font();
-	bold.setWeight(QFont::DemiBold);
-	bold.setPointSizeF(bold.pointSizeF() + 1.0);
-	painter.setFont(bold);
-	const int chevron = menuAvailable ? 18 : 0;
-	const int textWidth = qMax(0, width() - 12 - chevron - 4);
-	const QString shown = QFontMetrics(bold).elidedText(text(), Qt::ElideMiddle, textWidth);
-	painter.setPen(QColor(tokens.text));
-	const QRect textRect(12, 0, textWidth, height());
-	painter.drawText(textRect, Qt::AlignLeft | Qt::AlignVCenter, shown);
-	if (menuAvailable)
+	const QFont bold = titleFont(this);
+	const QFontMetrics metrics(bold);
+	const int lead = wayBack ? TitleArrowWidth : TitleInset;
+	const int textWidth = qMax(0, width() - lead - (unsavedChanges ? TitleDotWidth : 0) - 4);
+	const QString shown = metrics.elidedText(text(), Qt::ElideMiddle, textWidth);
+	const int shownWidth = metrics.horizontalAdvance(shown);
+	// The pressed cap hugs what is drawn, not the whole stretch of the bar.
+	paintPressed(painter, QRectF(0, 4, qMin(width(), lead + shownWidth + (unsavedChanges ? TitleDotWidth : 0) + 8),
+		height() - 8), isDown());
+	if (wayBack)
 	{
-		const int x = 12 + QFontMetrics(bold).horizontalAdvance(shown) + 6;
-		QPen pen(QColor(tokens.mutedText), 1.8);
+		// An arrow pointing back: a shaft and a head, in the name's ink.
+		QPen pen(QColor(tokens.text), 1.8);
 		pen.setCapStyle(Qt::RoundCap);
 		pen.setJoinStyle(Qt::RoundJoin);
 		painter.setPen(pen);
-		const QPointF centre(x + 6, height() / 2.0 + 1);
-		painter.drawPolyline(QPolygonF({ centre + QPointF(-5, -3), centre + QPointF(0, 2), centre + QPointF(5, -3) }));
+		const QPointF tip(14, height() / 2.0);
+		painter.drawLine(tip, tip + QPointF(14, 0));
+		painter.drawPolyline(QPolygonF({ tip + QPointF(6, -6), tip, tip + QPointF(6, 6) }));
+	}
+	painter.setFont(bold);
+	painter.setPen(QColor(tokens.text));
+	painter.drawText(QRect(lead, 0, textWidth, height()), Qt::AlignLeft | Qt::AlignVCenter, shown);
+	if (unsavedChanges)
+	{
+		painter.setPen(Qt::NoPen);
+		painter.setBrush(QColor(tokens.warning));
+		painter.drawEllipse(QPointF(lead + shownWidth + 8, height() / 2.0 + 1), 3, 3);
 	}
 }
 
@@ -255,7 +281,7 @@ PhoneAppBar::PhoneAppBar(ProcessingControl* control, QAction* undo, QAction* red
 	layout->setSpacing(0);
 
 	title = new PhoneTitleButton(this);
-	connect(title, &QAbstractButton::clicked, this, &PhoneAppBar::documentsRequested);
+	connect(title, &QAbstractButton::clicked, this, &PhoneAppBar::upRequested);
 	layout->addWidget(title, 1);
 
 	undoButton = new PhoneIconButton(this);
@@ -293,13 +319,21 @@ void PhoneAppBar::dressIcons()
 	overflowButton->setIcon(PhoneStyle::overflowIcon(ink));
 }
 
-void PhoneAppBar::setDocumentTitle(const QString& text, bool several)
+void PhoneAppBar::showHome(bool unsaved)
 {
-	title->setText(text);
-	title->setToolTip(text);
-	title->setAccessibleName(several ? tr("Open documents: %1").arg(text) : text);
-	title->setMenuAvailable(several);
-	title->update();
+	// The name on the launcher; a proper name, the same in every language.
+	const QString name = QStringLiteral("EqualizerAPO-XT");
+	title->setLocation(name, false, unsaved);
+	title->setToolTip(QString());
+	title->setAccessibleName(unsaved ? tr("%1, unsaved changes").arg(name) : name);
+}
+
+void PhoneAppBar::showFile(const QString& name, bool wayBack, bool unsaved)
+{
+	title->setLocation(name, wayBack, unsaved);
+	title->setToolTip(name);
+	const QString spoken = wayBack ? tr("Back from %1").arg(name) : name;
+	title->setAccessibleName(unsaved ? tr("%1, unsaved changes").arg(spoken) : spoken);
 }
 
 bool PhoneAppBar::editInMenu() const

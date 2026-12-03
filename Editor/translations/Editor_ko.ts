@@ -3132,11 +3132,6 @@ Do you want to run the Device Selector application to fix the problem?</source>
         <translation>장치 설정 따름 (?)</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="158"/>
-        <source>Close %1</source>
-        <translation>%1 닫기</translation>
-    </message>
-    <message>
         <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="219"/>
         <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="254"/>
         <source>Skin</source>
@@ -3413,9 +3408,14 @@ Do you want to run the Device Selector application to fix the problem?</source>
         <translation>메뉴</translation>
     </message>
     <message>
-        <location filename="../phone/PhoneAppBar.cpp" line="300"/>
-        <source>Open documents: %1</source>
-        <translation>열린 문서: %1</translation>
+        <location filename="../phone/PhoneAppBar.cpp" line="326"/>
+        <source>%1, unsaved changes</source>
+        <translation>%1, 저장되지 않은 변경 사항</translation>
+    </message>
+    <message>
+        <location filename="../phone/PhoneAppBar.cpp" line="334"/>
+        <source>Back from %1</source>
+        <translation>%1에서 돌아가기</translation>
     </message>
 </context>
 <context>

@@ -662,6 +662,9 @@ void BottomSheet::open()
 	layoutPanel();
 	show();
 	raise();
+	// Told of every widget that changes its place in the stack while the
+	// sheet is open (eventFilter).
+	qApp->installEventFilter(this);
 	// The sheet itself takes the focus, not a field in it: on a phone a
 	// focused field raises the keyboard over the list. A field takes the
 	// focus when it is tapped.
@@ -755,6 +758,21 @@ bool BottomSheet::eventFilter(QObject* watched, QEvent* event)
 	{
 		setGeometry(host->rect());
 		layoutPanel();
+	}
+	// An open sheet stays above the window's other widgets. Qt keeps a main
+	// window's 1 px dock separators as widgets and raises them every time it
+	// lays the docks out (QDockAreaLayout::updateSeparatorWidgets), so a
+	// layout pass under the sheet (the analysis reporting its peak) drew the
+	// separator's line across it. Another sheet may lie above this one.
+	if (event->type() == QEvent::ZOrderChange && watched != this && watched->isWidgetType() && isVisible())
+	{
+		auto* sibling = static_cast<QWidget*>(watched);
+		if (sibling->parentWidget() == host && host != nullptr && qobject_cast<BottomSheet*>(sibling) == nullptr)
+		{
+			const QObjectList& stack = host->children();
+			if (stack.indexOf(sibling) > stack.indexOf(this))
+				sibling->stackUnder(this);
+		}
 	}
 	return QWidget::eventFilter(watched, event);
 }
