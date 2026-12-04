@@ -9,12 +9,16 @@
 	the row's switch turns the line off), the depth chips (with the extra
 	chip for a depth outside Auto/16/24), and what a line the engine refuses
 	loads as. The card's row identity (kind, badge, icon) is pinned beside
-	it.
+	it, and so is its place in the channel flow: the Channel: selection does
+	not reach a Dither row.
 */
 
 #include <QString>
 #include <QStringList>
 
+#include "engine/ConfigLoadTrace.h"
+#include "Editor/widgets/ChannelFlow.h"
+#include "Editor/widgets/CommandRowFacts.h"
 #include "Editor/widgets/FilterCardKind.h"
 #include "Editor/widgets/FilterCardModel.h"
 #include "Editor/widgets/FilterCommandCatalog.h"
@@ -231,4 +235,83 @@ TEST_CASE(EditorLogicTests, testDitherCardRowIdentity)
 	requireTrue(entry != nullptr, "the catalog has a Dither row");
 	expectFalse(entry->routeType, "Dither changes no channel routing");
 	expectFalse(entry->channelSelectionTarget, "Dither runs on every output channel, whatever the selection");
+}
+
+TEST_CASE(EditorLogicTests, testDitherRowOutsideChannelSelection)
+{
+	// The engine runs Dither once, after every other filter, on every output
+	// channel, so the Channel: selection above the line does not reach it:
+	// the row shows no channel scope, stands outside the channel group, and
+	// the lines below it keep the selection.
+	ChannelFlowContext context;
+	context.deviceChannels = { L"L", L"R" };
+	const QStringList both({ "L", "R" });
+	const QStringList left({ "L" });
+
+	const FilterCardDocumentPlan document = FilterCardModel::prepareDocument(QList<QString>({
+		"Channel: L",
+		"Preamp: -3 dB",
+		"Dither: TPDF auto",
+		"Preamp: -1 dB"
+	}), context);
+	requireEqual(document.rows.size(), 4, "one row per line");
+	expectEqual(document.rows[1].descriptor.scopeChannels, left, "a Preamp row follows Channel: L");
+	expectEqual(document.rows[1].descriptor.depth, 1, "inside the channel group");
+	const FilterCardDescriptor& dither = document.rows[2].descriptor;
+	expectEqual(int(dither.kind), int(FilterCardKind::Dither), "the third row is the Dither card");
+	expectTrue(dither.scopeChannels.isEmpty(), "the Dither row reports no channel scope");
+	expectEqual(dither.depth, 0, "and stands outside the channel group");
+	expectTrue(FilterCardModel::headerChannels(dither, context.deviceChannels).isEmpty(),
+		"its header badges no channel");
+	expectTrue(document.channelFlow[2].selectionIsAll, "the flow hands it the whole device");
+	QStringList selected;
+	for (const std::wstring& channel : document.channelFlow[2].selected)
+		selected.append(QString::fromStdWString(channel));
+	expectEqual(selected, both, "every output channel");
+	CommandRowFacts::RowContext rowContext;
+	rowContext.laneUnit = 12;
+	expectEqual(CommandRowFacts::describe(dither, rowContext, {}).channelLaneCount, 0,
+		"no channel lane is drawn beside it");
+	expectEqual(document.rows[3].descriptor.scopeChannels, left, "the row below keeps the selection");
+	expectEqual(document.rows[3].descriptor.depth, 1, "and its place in the group");
+
+	// That is the flow's own rule for Dither, not the catalog flag alone: a
+	// Stage row is not narrowed either (its header badges nothing), yet it
+	// stays in the group lane with the selection as its scope.
+	const FilterCardDocumentPlan stage = FilterCardModel::prepareDocument(QList<QString>({
+		"Channel: L",
+		"Stage: post-mix"
+	}), context);
+	requireEqual(stage.rows.size(), 2, "two rows");
+	expectTrue(FilterCardModel::headerChannels(stage.rows[1].descriptor, context.deviceChannels).isEmpty(),
+		"a Stage header badges no channel");
+	expectEqual(stage.rows[1].descriptor.scopeChannels, left, "but a Stage row keeps the selection as its scope");
+	expectEqual(stage.rows[1].descriptor.depth, 1, "and stays in the channel group");
+
+	// A switched-off Dither line is the same row: turning it off does not
+	// move it into the group.
+	const FilterCardDocumentPlan switchedOff = FilterCardModel::prepareDocument(QList<QString>({
+		"Channel: L",
+		"# Dither: NJAD 16"
+	}), context);
+	requireEqual(switchedOff.rows.size(), 2, "two rows");
+	expectEqual(int(switchedOff.rows[1].descriptor.kind), int(FilterCardKind::Dither), "still a Dither card");
+	expectFalse(switchedOff.rows[1].descriptor.enabled, "switched off");
+	expectTrue(switchedOff.rows[1].descriptor.scopeChannels.isEmpty(), "no channel scope");
+	expectEqual(switchedOff.rows[1].descriptor.depth, 0, "outside the channel group");
+
+	// Inside an If block the row keeps the If depth: the gate still applies
+	// to the line, only the channel selection does not.
+	const FilterCardDocumentPlan gated = FilterCardModel::prepareDocument(QList<QString>({
+		"If: sampleRate > 48000",
+		"Channel: L",
+		"Dither: Naturalize 24",
+		"EndIf:"
+	}), context);
+	requireEqual(gated.rows.size(), 4, "four rows");
+	expectEqual(gated.rows[2].descriptor.logicDepth, 1, "inside the If block");
+	expectEqual(gated.rows[2].descriptor.depth, 1, "at the If depth, without a channel lane");
+	expectTrue(gated.rows[2].descriptor.scopeChannels.isEmpty(), "no channel scope");
+	expectEqual(CommandRowFacts::describe(gated.rows[2].descriptor, rowContext, {}).channelLaneCount, 0,
+		"no channel lane inside the If either");
 }

@@ -54,7 +54,9 @@ struct ChannelFlowAtLine
 {
 	// The channel names in scope: the device's, plus what Copy created above.
 	std::vector<std::wstring> namesInScope;
-	// The channels the engine would hand a filter on this line.
+	// The channels the engine would hand a filter on this line. A Dither
+	// line gets the device's channels whatever the selection: the engine
+	// runs it on every output channel.
 	std::vector<std::wstring> selected;
 	// The document's current selection was established by Channel: ALL (or no
 	// explicit Channel line). Cards use an empty scope badge for that state,
