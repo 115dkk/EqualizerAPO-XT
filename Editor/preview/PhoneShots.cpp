@@ -980,12 +980,14 @@ bool shootForeignPlugins(MainWindow& window, FilterTable& table, const Shoot& sh
 			area->ensureWidgetVisible(card, 0, 16);
 			settleEvents();
 		}
-		bool parametersHidden = true;
-		for (QAbstractButton* button : card->findChildren<QAbstractButton*>(QStringLiteral("VSTCardParametersButton")))
-			parametersHidden = parametersHidden && !button->isVisible();
+		bool parametersHidden = card != nullptr;
+		if (card != nullptr)
+			for (QAbstractButton* button : card->findChildren<QAbstractButton*>(QStringLiteral("VSTCardParametersButton")))
+				parametersHidden = parametersHidden && !button->isVisible();
 		if (!parametersHidden)
 			reportFailure(QStringLiteral("the VST card offers Parameters for a Windows plug-in"));
-		ok = parametersHidden && shoot(QStringLiteral("vstcard_windows")) && ok;
+		// The first check of this run, so ok is still true here.
+		ok = parametersHidden && shoot(QStringLiteral("vstcard_windows"));
 		if (area != nullptr)
 			area->verticalScrollBar()->setValue(scrolled);
 		settleEvents();

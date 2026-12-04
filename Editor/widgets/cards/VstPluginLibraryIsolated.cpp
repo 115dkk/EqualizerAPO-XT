@@ -468,6 +468,9 @@ private:
 		if (guard.isNull())
 			return;
 		emit progressChanged();
+		// Any slot of progressChanged() may delete this object, as a slot of
+		// changed() may during refresh(); the check repeats after the signal.
+		// cppcheck-suppress identicalConditionAfterEarlyExit
 		if (guard.isNull())
 			return;
 		if (result.problem == InstallProblem::None)
@@ -542,7 +545,7 @@ private:
 		return InstallProblem::NotAPlugin;
 	}
 
-	void setProgress(Progress value)
+	void setProgress(const Progress& value)
 	{
 		if (currentProgress.activity == value.activity && currentProgress.done == value.done
 			&& currentProgress.total == value.total)
