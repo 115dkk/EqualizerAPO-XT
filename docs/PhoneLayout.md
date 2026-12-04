@@ -149,10 +149,24 @@ Inside the build container, with a fresh `XDG_CONFIG_HOME`:
 `--shot-shell phone` (the default) writes, per skin and mode, `_main`,
 `_module`, `_graph`, `_menu`, `_cardmenu`, `_picker`, `_combo`, `_resolution`,
 `_filesheet`, `_saveas`,
-`_vstparams`, `_plugins`, `_plugins_empty`, `_plugins_error`, `_closed`,
-`_message` and `_cards`; `_dark_states` per skin, `_vstparams_many` for
-studio dark, Heritage `_main` and `_menu`, studio dark at 360 x 800, and
-`shots.json`. Every scene is opened through the real widgets.
+`_vstparams`, `_plugins`, `_plugins_empty`, `_plugins_error`,
+`_vstcard_windows`, `_plugins_kinds`, `_plugins_consent`,
+`_plugins_unpacking`, `_plugins_storage`, `_closed`, `_message` and
+`_cards`; `_dark_states` per skin, `_vstparams_many` for studio dark,
+Heritage `_main` and `_menu`, studio dark at 360 x 800 (`_main`,
+`_plugins_consent` and `_cards`), and `shots.json`. Every scene is opened
+through the real widgets.
+The plug-in scenes for Linux and Windows plug-ins stage the library's
+states (`PhoneShotsVst::setProgress`, `failImport`, `setWindowsPlugin`):
+`_plugins_kinds` lists one plug-in of each kind with the Windows one
+checked, `_plugins_consent` is the question before the runtime is unpacked
+(426232451 bytes, so 427 MB), `_plugins_unpacking` the sheet at 39 %,
+`_plugins_storage` the sheet after unpacking ran out of storage, and
+`_vstcard_windows` the main view with the card of a Windows plug-in. The
+run fails unless the consent is asked exactly once for one import (a
+second report of the same state comes while the question is open), the
+answer No drops the import, and the card of a Windows plug-in offers no
+Parameters action.
 The sample is home (`config.txt`) with a module beside it
 (`bass-boost.txt`); `_module` opens the module from its Include card, and
 the run fails unless the app bar's arrow and the Back key each lead back

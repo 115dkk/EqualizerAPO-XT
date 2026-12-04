@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 package dev.eqapoxt.app
 
+import android.app.Application
 import android.content.Context
 import android.system.Os
 import java.io.File
@@ -30,7 +31,33 @@ internal object ProcessingPaths {
         check(plugins.isDirectory || plugins.mkdirs()) { "Cannot create plug-in directory" }
         val worker = File(context.applicationInfo.nativeLibraryDir, VstSelfTest.workerName)
         if (worker.isFile) Os.setenv("EAPO_XT_VST_WORKER", worker.absolutePath, true)
+        // The runtime for Linux and Windows plug-ins, when the package carries one. The variables
+        // name the folder of this package's runtime whether or not it is unpacked yet: the native
+        // side treats a missing folder as 'no runtime' each time it starts a plug-in.
+        val runtimeId = VstRuntime.packagedId(context)
+        if (runtimeId != null) {
+            val native = context.applicationInfo.nativeLibraryDir
+            val runtime = VstRuntime.directory(context, runtimeId).absolutePath
+            val processing = Application.getProcessName() == "${context.packageName}:processing"
+            VstRuntime.prepare(context)
+            Os.setenv("EAPO_XT_VST_GLIBC_LOADER", "$native/libvst_rtld.so", true)
+            Os.setenv("EAPO_XT_VST_GLIBC_LIBRARY_DIR", "$runtime/runtime/files/lib", true)
+            Os.setenv("EAPO_XT_VST_GLIBC_WORKER", "$runtime/runtime/files/worker", true)
+            Os.setenv("EAPO_XT_WINE_HOST_NATIVE", native, true)
+            Os.setenv("EAPO_XT_WINE_HOST_PAYLOAD", runtime, true)
+            if (processing) {
+                Os.setenv("EAPO_XT_WINE_HOST_STATUS", File(context.cacheDir, "vst-winehost-status.txt").absolutePath, true)
+                var wasReady = VstRuntime.current == VstRuntime.State.Ready
+                VstRuntime.addListener {
+                    val ready = VstRuntime.current == VstRuntime.State.Ready
+                    if (ready && !wasReady) initial.setLastModified(System.currentTimeMillis())
+                    wasReady = ready
+                }
+            }
+        }
         NativeSession.ensureLoaded() // Observer registration must precede ANY FilterEngine.
+        if (runtimeId != null && VstRuntime.current != VstRuntime.State.Ready && VstRuntime.hasOlderRuntime(context, runtimeId))
+            VstRuntime.unpack(context)
         directories = paths
         return paths
     }

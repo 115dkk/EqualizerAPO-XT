@@ -4782,6 +4782,11 @@ Modifiez les autorisations des fichiers ou copiez les fichiers dans le dossier d
 <context>
     <name>VstCardBackendIsolated</name>
     <message>
+        <location filename="../widgets/cards/VstCardBackendIsolated.cpp" line="313"/>
+        <source>Parameters of Windows plug-ins cannot be shown on this phone yet.</source>
+        <translation>Les paramètres des plugins Windows ne peuvent pas encore être affichés sur ce téléphone.</translation>
+    </message>
+    <message>
         <location filename="../widgets/cards/VstCardBackendIsolated.cpp" line="303"/>
         <source>The VST host is not available in this build.</source>
         <translation type="unfinished"></translation>
@@ -4853,6 +4858,32 @@ Modifiez les autorisations des fichiers ou copiez les fichiers dans le dossier d
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <location filename="../widgets/cards/VstPluginLibraryIsolated.cpp" line="400"/>
+        <location filename="../widgets/cards/VstPluginLibraryIsolated.cpp" line="576"/>
+        <source>Windows plug-ins are not supported by this build.</source>
+        <translation>Cette version ne prend pas en charge les plugins Windows.</translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/VstPluginLibraryIsolated.cpp" line="511"/>
+        <source>There is not enough free storage to unpack the plug-in runtime (about %1 MB).</source>
+        <translation>L’espace de stockage disponible est insuffisant pour décompresser l’environnement d’exécution des plugins (environ %1 MB).</translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/VstPluginLibraryIsolated.cpp" line="514"/>
+        <source>The plug-in runtime in this app is damaged. Reinstall the app.</source>
+        <translation>L’environnement d’exécution des plugins inclus dans cette application est endommagé. Réinstallez l’application.</translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/VstPluginLibraryIsolated.cpp" line="515"/>
+        <source>The plug-in runtime could not be unpacked.</source>
+        <translation>L’environnement d’exécution des plugins n’a pas pu être décompressé.</translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/VstPluginLibraryIsolated.cpp" line="571"/>
+        <source>This Windows plug-in is not a 64-bit x86 plug-in.</source>
+        <translation>Ce plugin Windows n’est pas un plugin x86 64 bits.</translation>
+    </message>
+    <message>
         <location filename="../widgets/cards/VstPluginLibraryIsolated.cpp" line="226"/>
         <source>This plug-in was built for a different processor.</source>
         <translation type="unfinished"></translation>
@@ -4886,6 +4917,11 @@ Modifiez les autorisations des fichiers ou copiez les fichiers dans le dossier d
 <context>
     <name>VstPluginSheet</name>
     <message>
+        <location filename="../phone/VstPluginSheet.cpp" line="80"/>
+        <source>%1%</source>
+        <translation>%1 %</translation>
+    </message>
+    <message>
         <location filename="../phone/VstPluginSheet.cpp" line="61"/>
         <source>There are no plug-ins yet. A VST plug-in can be imported from the phone&apos;s storage.</source>
         <translation type="unfinished"></translation>
@@ -4906,9 +4942,14 @@ Modifiez les autorisations des fichiers ou copiez les fichiers dans le dossier d
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <location filename="../phone/VstPluginSheet.cpp" line="136"/>
+        <source>Unpacking the plug-in runtime…</source>
+        <translation>Décompression de l’environnement d’exécution des plugins…</translation>
+    </message>
+    <message>
         <location filename="../phone/VstPluginSheet.cpp" line="89"/>
         <source>Importing…</source>
-        <translation type="unfinished"></translation>
+        <translation>Importation…</translation>
     </message>
     <message>
         <location filename="../phone/VstPluginSheet.cpp" line="89"/>
@@ -4919,6 +4960,26 @@ Modifiez les autorisations des fichiers ou copiez les fichiers dans le dossier d
         <location filename="../phone/VstPluginSheet.cpp" line="93"/>
         <source>Import plug-in</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../phone/VstPluginSheet.cpp" line="169"/>
+        <source>Linux and Windows plug-ins need a runtime that takes about %1 MB of this phone&apos;s storage. It is unpacked once.</source>
+        <translation>Les plugins Linux et Windows nécessitent un environnement d’exécution qui occupe environ %1 MB d’espace de stockage sur ce téléphone. Il n’est décompressé qu’une seule fois.</translation>
+    </message>
+    <message>
+        <location filename="../phone/VstPluginSheet.cpp" line="171"/>
+        <source>Linux and Windows plug-ins need a runtime that is unpacked into this phone&apos;s storage once.</source>
+        <translation>Les plugins Linux et Windows nécessitent un environnement d’exécution à décompresser une seule fois dans le stockage de ce téléphone.</translation>
+    </message>
+    <message>
+        <location filename="../phone/VstPluginSheet.cpp" line="172"/>
+        <source>Plug-in runtime</source>
+        <translation>Environnement d’exécution des plugins</translation>
+    </message>
+    <message>
+        <location filename="../phone/VstPluginSheet.cpp" line="173"/>
+        <source>Unpack it now?</source>
+        <translation>Le décompresser maintenant ?</translation>
     </message>
     <message>
         <location filename="../phone/VstPluginSheet.cpp" line="113"/>

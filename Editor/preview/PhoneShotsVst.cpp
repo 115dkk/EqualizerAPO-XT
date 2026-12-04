@@ -23,6 +23,10 @@ bool stagedOn = false;
 QString stagedLibraryPath;
 int parameterCount = 6;
 Library libraryState = Library::Three;
+VstPluginLibrary::Progress progressState;
+bool windowsPlugin = false;
+class PreviewBackend;
+QList<PreviewBackend*> liveBackends;
 
 // A reverb's parameters, in the order a real one lists them.
 QList<VstParameterSource::Parameter> previewParameters(int count)
@@ -75,16 +79,33 @@ class PreviewBackend final : public VstCardBackend
 {
 public:
 	PreviewBackend(const std::wstring& path, const std::wstring& chunk, const Parameters& parameters)
-		: path(QString::fromStdWString(path)), chunk(chunk), parameters(parameters) {}
+		: path(QString::fromStdWString(path)), chunk(chunk), parameters(parameters)
+	{
+		liveBackends.append(this);
+	}
+	~PreviewBackend() override { liveBackends.removeAll(this); }
+	// The Windows answer draws the card again, as a finished load would.
+	void kindChanged()
+	{
+		emit statusChanged();
+		emit loadFinished();
+	}
 	QString libraryPath() const override { return path; }
 	QString defaultPluginsDirectory() const override { return QFileInfo(stagedLibraryPath).absolutePath(); }
-	bool loaded() const override { return true; }
+	bool loaded() const override { return !windowsPlugin; }
 	bool isVST3() const override { return true; }
 	QString pluginName() const override { return QStringLiteral("Room Reverb"); }
 	bool panelsAvailable() const override { return vstParameterPanelAvailable(); }
 	const std::wstring& chunkData() const override { return chunk; }
 	const Parameters& paramMap() const override { return parameters; }
-	Status status() const override { return {}; }
+	Status status() const override
+	{
+		// The sentence the Android backend gives (VstCardBackendIsolated.cpp).
+		if (windowsPlugin)
+			return { QStringLiteral("Parameters of Windows plug-ins cannot be shown on this phone yet."), false, false,
+				false };
+		return {};
+	}
 	bool embedded() const override { return false; }
 	bool autoApplyDialog() const override { return true; }
 	void setAutoApplyDialog(bool) override {}
@@ -100,7 +121,7 @@ public:
 	void setEmbedHost(QWidget*, std::function<void(bool)>) override {}
 	void requestEmbed(bool) override { emit embedStateChanged(); }
 	bool embedPending() const override { return false; }
-	bool requestPanel(QWidget* parent) override { return openVstParameterPanel(parent, &source); }
+	bool requestPanel(QWidget* parent) override { return !windowsPlugin && openVstParameterPanel(parent, &source); }
 	QString libraryPermissionWarning() const override { return {}; }
 	QString chunkPermissionWarning() override { return {}; }
 	void negotiate(VSTBusFacts& facts, const std::optional<VST3BusContract>&, const std::vector<std::wstring>&) override
@@ -129,6 +150,12 @@ public:
 		if (libraryState == Library::Empty)
 			return {};
 		const QString folder = QFileInfo(stagedLibraryPath).absolutePath();
+		if (libraryState == Library::Kinds)
+			return { { QStringLiteral("Graphic Equalizer"), QDir(folder).filePath(QStringLiteral("GraphicEqualizer.so")), false,
+						 Kind::Android },
+				{ QStringLiteral("Room Reverb"), stagedLibraryPath, true, Kind::Windows },
+				{ QStringLiteral("Tape Saturator"), QDir(folder).filePath(QStringLiteral("TapeSaturator.so")), false,
+					Kind::Linux } };
 		return { { QStringLiteral("Graphic Equalizer"), QDir(folder).filePath(QStringLiteral("GraphicEqualizer.so")), false },
 			{ QStringLiteral("Room Reverb"), stagedLibraryPath, true },
 			{ QStringLiteral("Tube Compressor"), QDir(folder).filePath(QStringLiteral("TubeCompressor.vst3")), true } };
@@ -138,7 +165,9 @@ public:
 		if (libraryState == Library::FailingImport)
 			emit failed(QStringLiteral("That file is not a VST plug-in built for this phone."));
 	}
-	bool busy() const override { return false; }
+	Progress progress() const override { return progressState; }
+	void unpackRuntime() override { setProgress(Activity::Idle); }
+	void cancelImport() override { setProgress(Activity::Idle); }
 	void remove(const QString&) override {}
 };
 }
@@ -169,6 +198,28 @@ void setLibrary(Library state)
 	libraryState = state;
 	if (stagedOn)
 		emit library()->changed();
+}
+
+void setProgress(VstPluginLibrary::Activity activity, qint64 done, qint64 total)
+{
+	progressState = { activity, done, total };
+	if (stagedOn)
+		emit library()->progressChanged();
+}
+
+void failImport(const QString& message)
+{
+	setProgress(VstPluginLibrary::Activity::Idle);
+	if (stagedOn)
+		emit library()->failed(message);
+}
+
+void setWindowsPlugin(bool windows)
+{
+	windowsPlugin = windows;
+	const QList<PreviewBackend*> backends = liveBackends;
+	for (PreviewBackend* backend : backends)
+		backend->kindChanged();
 }
 
 VstPluginLibrary* library()

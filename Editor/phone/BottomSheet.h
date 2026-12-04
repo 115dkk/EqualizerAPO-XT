@@ -46,6 +46,28 @@ private:
 	QAbstractButton* trailingButton = nullptr;
 };
 
+// Work under way that the sheet reports while it lasts (unpacking a runtime):
+// a row's height, its text on the row's line, the share done at its right
+// end and a thin bar in the accent along its foot. Not a tap target.
+class SheetProgress : public QWidget
+{
+public:
+	explicit SheetProgress(const QString& text, QWidget* parent = nullptr);
+	// fraction in [0, 1], or below 0 while the share is not known (no bar
+	// fill, no detail); detail is the share as words ("40%").
+	void setProgress(double fraction, const QString& detail);
+	QSize sizeHint() const override;
+	QSize minimumSizeHint() const override;
+
+protected:
+	void paintEvent(QPaintEvent* event) override;
+
+private:
+	QString label;
+	QString detailText;
+	double fraction = -1.0;
+};
+
 // A panel anchored to the bottom edge of a window, over a scrim. It is a
 // child of the window, not a pop-up, so nothing drawn by the platform or by
 // Qt's default pop-ups shows through the skin. It closes on a tap on the
@@ -75,6 +97,8 @@ public:
 	// A note that stands where a row would (nothing to list yet, an import
 	// that failed): a row's height, its text on the row's line.
 	QLabel* addNote(const QString& text);
+	// A progress row (SheetProgress) where a row would stand.
+	SheetProgress* addProgress(const QString& text);
 	// Removes every row, heading and text (a list that rebuilds itself).
 	void clearRows();
 	// Fits the panel to rows added while the sheet is open.

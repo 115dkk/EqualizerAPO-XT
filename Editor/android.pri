@@ -25,6 +25,8 @@ exists($$EAPO_ANDROID_DEPS/lib/libvst_audio_ffi.so) {
     SOURCES += widgets/cards/VstCardBackendIsolated.cpp
     SOURCES -= widgets/cards/VstPluginLibraryNone.cpp
     SOURCES += widgets/cards/VstPluginLibraryIsolated.cpp
+    SOURCES -= widgets/cards/VstForeignRuntimeNone.cpp
+    SOURCES += phone/AndroidVstForeignRuntime.cpp
     ANDROID_EXTRA_LIBS += $$EAPO_ANDROID_DEPS/lib/libvst_audio_ffi.so
     !mkpath($$EAPO_VST_JNI): error(Cannot create VST packaging directory)
     !system($$QMAKE_COPY $$shell_quote($$EAPO_ANDROID_DEPS/libexec/vst-audio-worker) $$shell_quote($$EAPO_VST_JNI/libvst_audio_worker.so)): error(Cannot stage VST worker)

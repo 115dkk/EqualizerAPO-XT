@@ -333,6 +333,20 @@ eapo_android_test(QuantumAdapterTests
     ${EAPO_ROOT}/Tests/IsolatedVstTests/QuantumAdapterTests.cpp)
 target_compile_definitions(QuantumAdapterTests PRIVATE EAPO_QUANTUM_ADAPTER_TEST_MAIN)
 
+add_executable(PluginFolderTests
+    ${EAPO_ROOT}/vst/isolated/PluginFile.cpp
+    ${EAPO_ROOT}/vst/isolated/PluginFolder.cpp
+    ${EAPO_ROOT}/vst/isolated/IsolatedVstRuntime.cpp
+    ${EAPO_ROOT}/Tests/PluginFolderTests/PluginFolderTests.cpp)
+target_compile_options(PluginFolderTests PRIVATE -Wall -Wextra
+    -include ${EAPO_ROOT}/Tests/AndroidTestCompat.h)
+target_include_directories(PluginFolderTests PRIVATE ${CMAKE_CURRENT_LIST_DIR}/compat ${EAPO_ROOT})
+if(ANDROID)
+    target_link_options(PluginFolderTests PRIVATE -Wl,-z,max-page-size=16384)
+else()
+    target_link_libraries(PluginFolderTests PRIVATE Threads::Threads)
+endif()
+
 if(EAPO_ANDROID_VST_ISOLATED)
     eapo_android_test(IsolatedVstTests
         ${CMAKE_CURRENT_LIST_DIR}/AndroidAllocationGate.cpp

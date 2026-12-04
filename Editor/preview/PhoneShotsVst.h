@@ -16,8 +16,7 @@
 #include <QString>
 
 #include "Editor/widgets/cards/VstCardBackend.h"
-
-class VstPluginLibrary;
+#include "Editor/widgets/cards/VstPluginLibrary.h"
 
 namespace PhoneShotsVst
 {
@@ -31,10 +30,23 @@ QString stagedPath();
 void setParameterCount(int count);
 
 // The staged plug-in library: three entries (one of them the staged
-// plug-in), none, or three whose next import fails.
-enum class Library { Three, Empty, FailingImport };
+// plug-in), none, three whose next import fails, or three of the three kinds
+// (Android, Linux, and the staged plug-in as the Windows one).
+enum class Library { Three, Empty, FailingImport, Kinds };
 void setLibrary(Library state);
 VstPluginLibrary* library();
+
+// What the staged library reports doing (VstPluginLibrary::progress), and
+// progressChanged with it. cancelImport() and unpackRuntime() return it to
+// Idle.
+void setProgress(VstPluginLibrary::Activity activity, qint64 done = 0, qint64 total = 0);
+// The import under way fails with the backend's sentence: Idle, then failed().
+void failImport(const QString& message);
+
+// Whether the staged plug-in's backend answers as the phone's does for a
+// Windows plug-in: not loaded, its parameters out of reach, a quiet status.
+// The cards built already draw again.
+void setWindowsPlugin(bool windows);
 
 // The factory's preview branch: a backend for the staged plug-in, or nullptr.
 std::unique_ptr<VstCardBackend> makeBackend(const std::wstring& path, const std::wstring& chunk,

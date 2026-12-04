@@ -164,7 +164,8 @@ Current work areas:
     [#601](https://github.com/115dkk/EqualizerAPO-XT/pull/601),
     [#602](https://github.com/115dkk/EqualizerAPO-XT/pull/602),
     [#603](https://github.com/115dkk/EqualizerAPO-XT/pull/603),
-    [#605](https://github.com/115dkk/EqualizerAPO-XT/pull/605)). There is no app to download yet.
+    [#605](https://github.com/115dkk/EqualizerAPO-XT/pull/605),
+    [#609](https://github.com/115dkk/EqualizerAPO-XT/pull/609)). There is no app to download yet.
     So far the same filter engine builds for Android (arm64) and matches the
     32 Windows audio regression references, and the Editor builds as an
     Android APK. That app receives playback through Shizuku without the
@@ -177,19 +178,22 @@ Current work areas:
     goes on when the Editor is swiped away. A VST card picks a plug-in from
     the app's own folder and shows its parameters. VST plug-ins run in a
     separate process; that host and its worker are in the app, and a test
-    plug-in ran in the installed app. An app built from this repository
-    runs only plug-ins built for Android itself. Five real plug-ins built
+    plug-in ran in the installed app. Five real plug-ins built
     for Linux and for Windows have processed audio inside a test app that
     carried the runtimes separately (a glibc loader for the Linux ones, Wine
     and FEX for the Windows ones). Four of them have since processed music
     that was actually playing, in the same test app: one Linux plug-in and
     three Windows ones, the heaviest of which needs 20 ms more delay to
     keep up without missed blocks. The filter that connects Windows
-    plug-ins is in the repository, and the build now makes those runtimes
-    from pinned inputs and packs them into the APK. The app does not unpack
-    or use them yet. The design and the measurements are in
-    [ADR 0002](docs/adr/0002-android-port.md) (Korean). Connecting the app
-    to the packed runtimes and distribution are still open.
+    plug-ins is in the repository, and the build makes those runtimes
+    from pinned inputs and packs them into the APK. The app unpacks them
+    on the phone the first time a Linux or Windows plug-in is imported
+    (about 427 MB, after asking), and the plug-in sheet takes Linux
+    (glibc, aarch64) and Windows (64-bit x86, single file) plug-ins. The
+    parameters of a Windows plug-in cannot be edited on the phone yet. The
+    design and the measurements are in
+    [ADR 0002](docs/adr/0002-android-port.md) (Korean). That parameter
+    screen and distribution are still open.
 
 ## Features
 

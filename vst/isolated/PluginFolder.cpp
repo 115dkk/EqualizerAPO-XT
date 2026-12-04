@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <locale.h>
+#include <optional>
 #include <sys/stat.h>
 #include <unistd.h>
 #include <utility>
@@ -44,43 +45,96 @@ bool safeComponent(const std::string& name)
 	return !name.empty() && name.front() != '.' && PluginFolder::safeName(name + ".so") == name;
 }
 
-fs::path modulePath(const fs::path& bundle)
+const char* architecture(PluginRuntime runtime)
 {
-	return bundle / "Contents" / "aarch64-android" / (bundle.stem().string() + ".so");
+	if (runtime == PluginRuntime::Bionic)
+		return "aarch64-android";
+	if (runtime == PluginRuntime::Glibc)
+		return "aarch64-linux";
+	return nullptr;
 }
 
-// Only the exact one-module shape produced here is a managed bundle. Never
-// traverse symlinks or delete extra files somebody else placed in a bundle.
-bool bundleShape(const fs::path& bundle)
+struct ManagedInfo
 {
-	fs::path current = bundle;
-	for (const auto& component : {std::string("Contents"), std::string("aarch64-android"), bundle.stem().string() + ".so"})
+	fs::path module;
+	PluginFileInfo info;
+	bool vst3 = false;
+};
+
+std::optional<std::pair<fs::path, PluginRuntime>> bundleModule(const fs::path& bundle)
+{
+	if (!plainDirectory(bundle))
+		return std::nullopt;
+	fs::directory_iterator root(bundle);
+	if (root == fs::directory_iterator{} || root->path().filename() != "Contents")
+		return std::nullopt;
+	const fs::path contents = root->path();
+	if (++root != fs::directory_iterator{} || !plainDirectory(contents))
+		return std::nullopt;
+	fs::directory_iterator inside(contents);
+	if (inside == fs::directory_iterator{})
+		return std::nullopt;
+	const std::string folder = inside->path().filename().string();
+	const PluginRuntime expected = folder == "aarch64-android" ? PluginRuntime::Bionic
+		: folder == "aarch64-linux" ? PluginRuntime::Glibc : PluginRuntime::Unknown;
+	const fs::path architectureFolder = inside->path();
+	if (++inside != fs::directory_iterator{} || expected == PluginRuntime::Unknown
+		|| !plainDirectory(architectureFolder))
+		return std::nullopt;
+	fs::directory_iterator module(architectureFolder);
+	const std::string filename = bundle.stem().string() + ".so";
+	if (module == fs::directory_iterator{} || module->path().filename() != filename)
+		return std::nullopt;
+	const fs::path path = module->path();
+	if (++module != fs::directory_iterator{} || !plainFile(path))
+		return std::nullopt;
+	return std::pair{path, expected};
+}
+
+std::optional<ManagedInfo> managedInfo(const fs::path& path, PluginFolderKind kind)
+{
+	const std::string extension = path.extension().string();
+	const bool vst3 = extension == ".vst3";
+	if (!safeComponent(path.stem().string()))
+		return std::nullopt;
+	fs::path module;
+	PluginRuntime expected = PluginRuntime::Unknown;
+	if (kind == PluginFolderKind::Windows)
 	{
-		if (!plainDirectory(current))
-			return false;
-		fs::directory_iterator it(current);
-		if (it == fs::directory_iterator{} || it->path().filename() != component)
-			return false;
-		if (++it != fs::directory_iterator{})
-			return false;
-		current /= component;
+		if ((!vst3 && extension != ".dll") || !plainFile(path))
+			return std::nullopt;
+		module = path;
+		expected = PluginRuntime::Windows;
 	}
-	return plainFile(current);
+	else if (vst3)
+	{
+		const auto bundled = bundleModule(path);
+		if (!bundled)
+			return std::nullopt;
+		module = bundled->first;
+		expected = bundled->second;
+	}
+	else
+	{
+		if (extension != ".so" || !plainFile(path))
+			return std::nullopt;
+		module = path;
+	}
+	if (fs::file_size(module) > maximumSize)
+		return std::nullopt;
+	const auto info = inspectPluginFile(module.string());
+	if (info.problem != PluginFileProblem::None
+		|| (expected == PluginRuntime::Unknown
+			? info.runtime != PluginRuntime::Bionic && info.runtime != PluginRuntime::Glibc
+			: info.runtime != expected)
+		|| (vst3 ? !info.vst3 : !info.vst2))
+		return std::nullopt;
+	return ManagedInfo{module, info, vst3};
 }
 
-bool managed(const fs::path& path)
+bool managed(const fs::path& path, PluginFolderKind kind)
 {
-	const bool vst3 = path.extension() == ".vst3";
-	if ((!vst3 && path.extension() != ".so") || !safeComponent(path.stem().string()))
-		return false;
-	if (vst3 ? !bundleShape(path) : !plainFile(path))
-		return false;
-	const auto module = vst3 ? modulePath(path) : path;
-	if (fs::file_size(module) > maximumSize)
-		return false;
-	const auto info = inspectPluginFile(module.string());
-	return info.problem == PluginFileProblem::None && info.runtime == PluginRuntime::Bionic
-		&& (vst3 ? info.vst3 : info.vst2);
+	return managedInfo(path, kind).has_value();
 }
 
 InstallProblem problemFor(const PluginFileInfo& info)
@@ -88,14 +142,12 @@ InstallProblem problemFor(const PluginFileInfo& info)
 	switch (info.problem)
 	{
 	case PluginFileProblem::Unreadable: return InstallProblem::Unreadable;
-	case PluginFileProblem::NotElf: return InstallProblem::NotElf;
+	case PluginFileProblem::NotAModule: return InstallProblem::NotAModule;
 	case PluginFileProblem::WrongMachine: return InstallProblem::WrongMachine;
 	case PluginFileProblem::NotAPlugin: return InstallProblem::NotAPlugin;
-	case PluginFileProblem::None: break;
+	case PluginFileProblem::None: return InstallProblem::None;
 	}
-	if (info.runtime == PluginRuntime::Glibc)
-		return InstallProblem::GlibcNotSupported;
-	return info.runtime == PluginRuntime::Bionic ? InstallProblem::None : InstallProblem::NotAPlugin;
+	return InstallProblem::NotAPlugin;
 }
 
 class Cleanup
@@ -139,15 +191,19 @@ uint32_t scalar(const std::string& text, size_t& at)
 }
 }
 
-PluginFolder::PluginFolder(std::string value)
+PluginFolder::PluginFolder(std::string value, PluginFolderKind folderKind) : kind(folderKind)
 {
 	try
 	{
 		if (value.empty())
 			return;
 		const auto path = fs::absolute(value).lexically_normal();
+		// A missing stable runtime link must not cause this class to build a
+		// partial directory tree that later looks like an unpacked runtime.
+		if (!plainDirectory(path.parent_path()))
+			return;
 		if (privateDirectory(path))
-			directory = fs::canonical(path).string();
+			directory = path.string();
 	}
 	catch (...) {}
 }
@@ -216,8 +272,9 @@ std::vector<PluginEntry> PluginFolder::entries() const
 		{
 			try
 			{
-				if (managed(item.path()))
-					result.push_back({item.path().stem().string(), item.path().string(), item.path().extension() == ".vst3"});
+				const auto info = managedInfo(item.path(), kind);
+				if (info)
+					result.push_back({item.path().stem().string(), item.path().string(), info->vst3, info->info.runtime});
 			}
 			catch (const fs::filesystem_error&)
 			{
@@ -233,7 +290,8 @@ std::vector<PluginEntry> PluginFolder::entries() const
 	catch (...) { return {}; }
 }
 
-InstallResult PluginFolder::install(const std::string& staged, const std::string& displayName, PluginFormat format)
+InstallResult PluginFolder::install(const std::string& staged, const std::string& displayName,
+	PluginFormat format, InstallOptions options)
 {
 	try
 	{
@@ -248,7 +306,18 @@ InstallResult PluginFolder::install(const std::string& staged, const std::string
 		if (fs::file_size(source) > maximumSize)
 			return {InstallProblem::TooLarge, {}};
 		const auto info = inspectPluginFile(staged);
-		const auto problem = problemFor(info);
+		auto problem = problemFor(info);
+		if (problem == InstallProblem::None && kind == PluginFolderKind::Elf)
+		{
+			if (info.runtime == PluginRuntime::Windows)
+				problem = InstallProblem::WindowsNotSupported;
+			else if (info.runtime == PluginRuntime::Glibc && !options.glibc)
+				problem = InstallProblem::GlibcNotSupported;
+			else if (info.runtime != PluginRuntime::Bionic && info.runtime != PluginRuntime::Glibc)
+				problem = InstallProblem::NotAPlugin;
+		}
+		else if (problem == InstallProblem::None && info.runtime != PluginRuntime::Windows)
+			problem = InstallProblem::NotAPlugin;
 		if (problem != InstallProblem::None)
 			return {problem, {}};
 		const auto name = safeName(displayName);
@@ -262,35 +331,51 @@ InstallResult PluginFolder::install(const std::string& staged, const std::string
 		if ((format == PluginFormat::Vst3 && !info.vst3) || (format == PluginFormat::Vst2 && !info.vst2))
 			return {InstallProblem::NotAPlugin, {}};
 		const bool vst3 = format == PluginFormat::Vst3;
-		const fs::path destination = fs::path(directory) / (name + (vst3 ? ".vst3" : ".so"));
+		const char* suffix = vst3 ? ".vst3" : kind == PluginFolderKind::Windows ? ".dll" : ".so";
+		const fs::path destination = fs::path(directory) / (name + suffix);
 		// Prepare the return value before publishing so allocation failure cannot
 		// turn a successful rename into a reported failed import.
-		InstallResult result{InstallProblem::None, {name, destination.string(), vst3}};
+		InstallResult result{InstallProblem::None, {name, destination.string(), vst3, info.runtime}};
 		const bool exists = fs::symlink_status(destination).type() != fs::file_type::not_found;
-		if (exists && !managed(destination))
+		if (exists && !managed(destination, kind))
 			return {InstallProblem::FolderNotWritable, {}};
 		if (chmod(source.c_str(), 0400) != 0)
 			return {InstallProblem::FolderNotWritable, {}};
-		if (!vst3 || exists)
+		if (kind == PluginFolderKind::Windows || !vst3)
 		{
-			// A bundle has exactly one module; replacing that file atomically
-			// preserves the bundle path and needs no writable old module.
-			const auto target = vst3 ? modulePath(destination) : destination;
-			if (::rename(source.c_str(), target.c_str()) != 0)
+			if (::rename(source.c_str(), destination.c_str()) != 0)
 				return {InstallProblem::FolderNotWritable, {}};
+			return result;
 		}
-		else
+
+		std::string pattern = staging + "/bundle-XXXXXX";
+		if (!mkdtemp(pattern.data()))
+			return {InstallProblem::FolderNotWritable, {}};
+		const Cleanup bundleCleanup(pattern);
+		const auto contents = fs::path(pattern) / "Contents";
+		const auto architectureFolder = contents / architecture(info.runtime);
+		if (!privateDirectory(contents) || !privateDirectory(architectureFolder)
+			|| ::rename(source.c_str(), (architectureFolder / (name + ".so")).c_str()) != 0)
+			return {InstallProblem::FolderNotWritable, {}};
+		if (!exists)
 		{
-			std::string pattern = staging + "/bundle-XXXXXX";
-			if (!mkdtemp(pattern.data()))
+			if (::rename(pattern.c_str(), destination.c_str()) != 0)
 				return {InstallProblem::FolderNotWritable, {}};
-			const Cleanup bundleCleanup(pattern);
-			const auto contents = fs::path(pattern) / "Contents";
-			const auto architecture = contents / "aarch64-android";
-			if (!privateDirectory(contents) || !privateDirectory(architecture)
-				|| ::rename(source.c_str(), (architecture / (name + ".so")).c_str()) != 0
-				|| ::rename(pattern.c_str(), destination.c_str()) != 0)
-				return {InstallProblem::FolderNotWritable, {}};
+			return result;
+		}
+
+		// Replacing a bundle of the other runtime changes its architecture
+		// directory too. Keep the old complete bundle available for rollback.
+		std::string backup = staging + "/old-XXXXXX";
+		if (!mkdtemp(backup.data()) || rmdir(backup.c_str()) != 0)
+			return {InstallProblem::FolderNotWritable, {}};
+		const Cleanup backupCleanup(backup);
+		if (::rename(destination.c_str(), backup.c_str()) != 0)
+			return {InstallProblem::FolderNotWritable, {}};
+		if (::rename(pattern.c_str(), destination.c_str()) != 0)
+		{
+			(void)::rename(backup.c_str(), destination.c_str());
+			return {InstallProblem::FolderNotWritable, {}};
 		}
 		return result;
 	}
@@ -308,7 +393,7 @@ bool PluginFolder::remove(const std::string& entryPath)
 			if (component == ".." || component == ".")
 				return false;
 		const auto path = written.is_absolute() ? written : fs::path(directory) / written;
-		if (path.parent_path() != directory || !managed(path))
+		if (path.parent_path() != directory || !managed(path, kind))
 			return false;
 		// managed() accepts only a regular file or the exact three-directory
 		// bundle shape, with no symlink at any level.

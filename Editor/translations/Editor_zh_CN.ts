@@ -4765,6 +4765,11 @@ Change the file permissions or copy the files to the config directory.</source>
 <context>
     <name>VstCardBackendIsolated</name>
     <message>
+        <location filename="../widgets/cards/VstCardBackendIsolated.cpp" line="313"/>
+        <source>Parameters of Windows plug-ins cannot be shown on this phone yet.</source>
+        <translation>此手机暂时无法显示 Windows 插件的参数。</translation>
+    </message>
+    <message>
         <location filename="../widgets/cards/VstCardBackendIsolated.cpp" line="303"/>
         <source>The VST host is not available in this build.</source>
         <translation type="unfinished"></translation>
@@ -4836,6 +4841,32 @@ Change the file permissions or copy the files to the config directory.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <location filename="../widgets/cards/VstPluginLibraryIsolated.cpp" line="400"/>
+        <location filename="../widgets/cards/VstPluginLibraryIsolated.cpp" line="576"/>
+        <source>Windows plug-ins are not supported by this build.</source>
+        <translation>此版本不支持 Windows 插件。</translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/VstPluginLibraryIsolated.cpp" line="511"/>
+        <source>There is not enough free storage to unpack the plug-in runtime (about %1 MB).</source>
+        <translation>可用存储空间不足，无法解压插件运行环境（约 %1 MB）。</translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/VstPluginLibraryIsolated.cpp" line="514"/>
+        <source>The plug-in runtime in this app is damaged. Reinstall the app.</source>
+        <translation>此应用内的插件运行环境已损坏。请重新安装应用。</translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/VstPluginLibraryIsolated.cpp" line="515"/>
+        <source>The plug-in runtime could not be unpacked.</source>
+        <translation>无法解压插件运行环境。</translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/VstPluginLibraryIsolated.cpp" line="571"/>
+        <source>This Windows plug-in is not a 64-bit x86 plug-in.</source>
+        <translation>此 Windows 插件不是 64 位 x86 插件。</translation>
+    </message>
+    <message>
         <location filename="../widgets/cards/VstPluginLibraryIsolated.cpp" line="226"/>
         <source>This plug-in was built for a different processor.</source>
         <translation type="unfinished"></translation>
@@ -4869,6 +4900,11 @@ Change the file permissions or copy the files to the config directory.</source>
 <context>
     <name>VstPluginSheet</name>
     <message>
+        <location filename="../phone/VstPluginSheet.cpp" line="80"/>
+        <source>%1%</source>
+        <translation>%1%</translation>
+    </message>
+    <message>
         <location filename="../phone/VstPluginSheet.cpp" line="61"/>
         <source>There are no plug-ins yet. A VST plug-in can be imported from the phone&apos;s storage.</source>
         <translation type="unfinished"></translation>
@@ -4889,9 +4925,14 @@ Change the file permissions or copy the files to the config directory.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <location filename="../phone/VstPluginSheet.cpp" line="136"/>
+        <source>Unpacking the plug-in runtime…</source>
+        <translation>正在解压插件运行环境…</translation>
+    </message>
+    <message>
         <location filename="../phone/VstPluginSheet.cpp" line="89"/>
         <source>Importing…</source>
-        <translation type="unfinished"></translation>
+        <translation>正在导入…</translation>
     </message>
     <message>
         <location filename="../phone/VstPluginSheet.cpp" line="89"/>
@@ -4902,6 +4943,26 @@ Change the file permissions or copy the files to the config directory.</source>
         <location filename="../phone/VstPluginSheet.cpp" line="93"/>
         <source>Import plug-in</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../phone/VstPluginSheet.cpp" line="169"/>
+        <source>Linux and Windows plug-ins need a runtime that takes about %1 MB of this phone&apos;s storage. It is unpacked once.</source>
+        <translation>Linux 和 Windows 插件需要运行环境，会占用此手机约 %1 MB 的存储空间。只需解压一次。</translation>
+    </message>
+    <message>
+        <location filename="../phone/VstPluginSheet.cpp" line="171"/>
+        <source>Linux and Windows plug-ins need a runtime that is unpacked into this phone&apos;s storage once.</source>
+        <translation>Linux 和 Windows 插件需要运行环境，只需解压到此手机的存储空间一次。</translation>
+    </message>
+    <message>
+        <location filename="../phone/VstPluginSheet.cpp" line="172"/>
+        <source>Plug-in runtime</source>
+        <translation>插件运行环境</translation>
+    </message>
+    <message>
+        <location filename="../phone/VstPluginSheet.cpp" line="173"/>
+        <source>Unpack it now?</source>
+        <translation>现在解压吗？</translation>
     </message>
     <message>
         <location filename="../phone/VstPluginSheet.cpp" line="113"/>

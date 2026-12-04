@@ -4807,6 +4807,11 @@ Change the file permissions or copy the files to the config directory.</source>
 <context>
     <name>VstCardBackendIsolated</name>
     <message>
+        <location filename="../widgets/cards/VstCardBackendIsolated.cpp" line="313"/>
+        <source>Parameters of Windows plug-ins cannot be shown on this phone yet.</source>
+        <translation>이 휴대폰에서는 아직 Windows 플러그인의 매개변수를 표시할 수 없습니다.</translation>
+    </message>
+    <message>
         <location filename="../widgets/cards/VstCardBackendIsolated.cpp" line="303"/>
         <source>The VST host is not available in this build.</source>
         <translation>이 버전에서는 VST 호스트를 사용할 수 없습니다.</translation>
@@ -4878,6 +4883,32 @@ Change the file permissions or copy the files to the config directory.</source>
         <translation>다른 플러그인을 가져오는 중입니다.</translation>
     </message>
     <message>
+        <location filename="../widgets/cards/VstPluginLibraryIsolated.cpp" line="400"/>
+        <location filename="../widgets/cards/VstPluginLibraryIsolated.cpp" line="576"/>
+        <source>Windows plug-ins are not supported by this build.</source>
+        <translation>이 버전에서는 Windows 플러그인을 지원하지 않습니다.</translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/VstPluginLibraryIsolated.cpp" line="511"/>
+        <source>There is not enough free storage to unpack the plug-in runtime (about %1 MB).</source>
+        <translation>플러그인 실행 환경을 풀 저장 공간이 부족합니다(약 %1 MB 필요).</translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/VstPluginLibraryIsolated.cpp" line="514"/>
+        <source>The plug-in runtime in this app is damaged. Reinstall the app.</source>
+        <translation>앱에 포함된 플러그인 실행 환경이 손상되었습니다. 앱을 다시 설치해 주세요.</translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/VstPluginLibraryIsolated.cpp" line="515"/>
+        <source>The plug-in runtime could not be unpacked.</source>
+        <translation>플러그인 실행 환경을 풀지 못했습니다.</translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/VstPluginLibraryIsolated.cpp" line="571"/>
+        <source>This Windows plug-in is not a 64-bit x86 plug-in.</source>
+        <translation>이 Windows 플러그인은 64비트 x86용이 아닙니다.</translation>
+    </message>
+    <message>
         <location filename="../widgets/cards/VstPluginLibraryIsolated.cpp" line="226"/>
         <source>This plug-in was built for a different processor.</source>
         <translation>이 플러그인은 다른 프로세서용입니다.</translation>
@@ -4911,6 +4942,10 @@ Change the file permissions or copy the files to the config directory.</source>
 <context>
     <name>VstPluginSheet</name>
     <message>
+        <source>%1%</source>
+        <translation>%1%</translation>
+    </message>
+    <message>
         <source>There are no plug-ins yet. A VST plug-in can be imported from the phone&apos;s storage.</source>
         <translation>아직 플러그인이 없습니다. 휴대폰에 저장된 VST 플러그인을 가져올 수 있습니다.</translation>
     </message>
@@ -4927,6 +4962,10 @@ Change the file permissions or copy the files to the config directory.</source>
         <translation>이 휴대폰에서 %1 플러그인을 제거하시겠습니까?</translation>
     </message>
     <message>
+        <source>Unpacking the plug-in runtime…</source>
+        <translation>플러그인 실행 환경을 푸는 중…</translation>
+    </message>
+    <message>
         <source>Importing…</source>
         <translation>가져오는 중…</translation>
     </message>
@@ -4937,6 +4976,22 @@ Change the file permissions or copy the files to the config directory.</source>
     <message>
         <source>Import plug-in</source>
         <translation>플러그인 가져오기</translation>
+    </message>
+    <message>
+        <source>Linux and Windows plug-ins need a runtime that takes about %1 MB of this phone&apos;s storage. It is unpacked once.</source>
+        <translation>리눅스와 Windows용 플러그인 실행 환경은 이 휴대폰의 저장 공간을 약 %1 MB 사용합니다. 한 번만 풀면 됩니다.</translation>
+    </message>
+    <message>
+        <source>Linux and Windows plug-ins need a runtime that is unpacked into this phone&apos;s storage once.</source>
+        <translation>리눅스와 Windows 플러그인을 사용하려면 플러그인 실행 환경을 이 휴대폰의 저장 공간에 한 번 풀어야 합니다.</translation>
+    </message>
+    <message>
+        <source>Plug-in runtime</source>
+        <translation>플러그인 실행 환경</translation>
+    </message>
+    <message>
+        <source>Unpack it now?</source>
+        <translation>지금 풀까요?</translation>
     </message>
     <message>
         <source>Plug-ins</source>

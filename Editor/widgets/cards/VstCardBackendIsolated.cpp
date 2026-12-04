@@ -10,8 +10,10 @@
 // parameter-state format for chunk-less VST2 plug-ins. Failed loads never replace
 // the state the caller supplied (or the last successful readback).
 #include "VstCardBackend.h"
+#include "VstForeignRuntime.h"
 #include "VstParameterPanel.h"
 #include "vst/isolated/EditSession.h"
+#include "vst/isolated/PluginFile.h"
 #include "vst/isolated/StateCodec.h"
 
 #include <QDateTime>
@@ -51,9 +53,16 @@ FileIdentity fileIdentity(const QString& path)
 	// PluginFolder replaces the module inside an existing VST3 bundle, not
 	// the bundle directory. Compare that module just as for a standalone .so.
 	QString module = path;
-	if (path.endsWith(QStringLiteral(".vst3"), Qt::CaseInsensitive))
-		module = QDir(path).filePath(QStringLiteral("Contents/aarch64-android/")
-			+ QFileInfo(path).completeBaseName() + QStringLiteral(".so"));
+	const QFileInfo direct(path);
+	if (!direct.isFile() && path.endsWith(QStringLiteral(".vst3"), Qt::CaseInsensitive))
+	{
+		const QDir bundle(path);
+		const QString name = QFileInfo(path).completeBaseName() + QStringLiteral(".so");
+		module = bundle.filePath(QStringLiteral("Contents/aarch64-android/") + name);
+		const QString glibc = bundle.filePath(QStringLiteral("Contents/aarch64-linux/") + name);
+		if (!QFileInfo(module).isFile() && QFileInfo(glibc).isFile())
+			module = glibc;
+	}
 	const QFileInfo info(module);
 	if (!info.exists())
 		return {};
@@ -155,6 +164,7 @@ public:
 	{
 		qRegisterMetaType<FileIdentity>();
 		qRegisterMetaType<PreparedSnapshot>();
+		inspectPlugin();
 		source.name = pluginName();
 		source.change = [this](quint32 id, double value) { changeParameter(id, value); };
 		stateTimer.setSingleShot(true);
@@ -205,6 +215,17 @@ public:
 				emit statusChanged();
 		}, Qt::QueuedConnection);
 		thread->start();
+		// An app update unpacks its runtime in the background. Until that ends a
+		// Windows plug-in's file is not there and a Linux plug-in has no worker,
+		// so a card made meanwhile fails; it tries again once the runtime is ready.
+		if (VstForeignRuntime* runtime = vstForeignRuntime())
+			connect(runtime, &VstForeignRuntime::changed, this, [this, runtime] {
+				if (runtime->status().state != VstForeignRuntime::State::Ready || isLoaded
+					|| currentStatus.loading || this->path.isEmpty())
+					return;
+				currentStatus = {};
+				requestPlugin();
+			});
 	}
 
 	~VstCardBackendIsolated() override
@@ -230,6 +251,8 @@ public:
 	bool loaded() const override { return isLoaded; }
 	bool isVST3() const override
 	{
+		if (windowsPlugin)
+			return windowsVst3;
 		const auto parts = QDir::fromNativeSeparators(path).split(QLatin1Char('/'));
 		return std::any_of(parts.begin(), parts.end(), [](const QString& part) {
 			return part.endsWith(QStringLiteral(".vst3"), Qt::CaseInsensitive);
@@ -268,6 +291,7 @@ public:
 	void replaceLibrary(const QString& writtenPath) override
 	{
 		path = writtenPath;
+		inspectPlugin();
 		replacementPending = true;
 		stateTimer.stop();
 		++generation;
@@ -290,8 +314,21 @@ public:
 	{
 		if (isLoaded || currentStatus.loading)
 			return;
+		// The file may have appeared or changed since the last request.
+		inspectPlugin();
 		const quint64 ticket = ++generation;
 		worker->generation.store(ticket);
+		if (windowsPlugin)
+		{
+			QMetaObject::invokeMethod(worker, [target = worker, ticket] {
+				if (!target->cancelled(ticket))
+					target->session.reset();
+			}, Qt::QueuedConnection);
+			currentStatus = {tr("Parameters of Windows plug-ins cannot be shown on this phone yet."),
+				false, false, false};
+			finishLoadSignals(ticket);
+			return;
+		}
 		const auto locations = runtimeLocations();
 		if (!locations)
 		{
@@ -365,6 +402,15 @@ public:
 	}
 
 private:
+	void inspectPlugin()
+	{
+		const auto info = inspectPluginFile(pluginFile().toUtf8().toStdString());
+		windowsPlugin = info.problem == PluginFileProblem::None && info.runtime == PluginRuntime::Windows;
+		windowsVst3 = windowsPlugin && info.vst3;
+		if (windowsPlugin)
+			loadedIdentity = fileIdentity(pluginFile());
+	}
+
 	QString pluginFile() const
 	{
 		return path.isEmpty() ? QString() : QDir(defaultPluginsDirectory()).absoluteFilePath(path);
@@ -474,6 +520,8 @@ private:
 	bool autoApply = true;
 	bool changeInFlight = false;
 	bool replacementPending = false;
+	bool windowsPlugin = false;
+	bool windowsVst3 = false;
 	quint64 generation = 0;
 	QMap<quint32, double> pending;
 	ParameterSource source;

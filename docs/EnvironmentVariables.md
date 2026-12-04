@@ -114,8 +114,8 @@ Both are kill switches for the field and the control arms of the
 - `EAPO_XT_VST_GLIBC_LOADER` / `EAPO_XT_VST_GLIBC_LIBRARY_DIR` /
   `EAPO_XT_VST_GLIBC_WORKER` are read with it: the dynamic loader, the library
   directory and the worker for plug-ins built against glibc. Either all three
-  are set or none is; a partial set makes the host refuse to start. Nothing
-  sets them yet (stage 2 of `docs/adr/0002-android-port.md`).
+  are set or none is; when `EAPO_XT_VST_GLIBC_WORKER` does not name a regular
+  file, all three are ignored and the host starts only the Android worker.
 - `EAPO_XT_WINE_HOST_NATIVE` and `EAPO_XT_WINE_HOST_PAYLOAD` enable the POSIX
   Wine host for a `VSTPlugin` library whose file starts with `MZ`. The first
   names the directory containing `libvst_wineserver.so` and `libvst_wine.so`.
