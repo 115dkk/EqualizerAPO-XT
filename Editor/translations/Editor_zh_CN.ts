@@ -2664,6 +2664,11 @@ It is optional because it starts extra audio threads. Turn it off if it causes d
         <translation>即时模式</translation>
     </message>
     <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="268"/>
+        <source>Turn back on after restart</source>
+        <translation>重启后重新开启</translation>
+    </message>
+    <message>
         <location filename="../MainWindow.cpp" line="167"/>
         <source>Changes are saved immediately</source>
         <translation>更改将立即保存</translation>

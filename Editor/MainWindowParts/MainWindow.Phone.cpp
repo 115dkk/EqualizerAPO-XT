@@ -261,6 +261,15 @@ void MainWindow::openPhoneMenuSheet()
 	sheet->addSwitch(tr("Instant mode"), instantModeCheckBox->isChecked(), [this](bool on) {
 		instantModeCheckBox->setChecked(on);
 	});
+	if (phoneProcessing != nullptr && phoneProcessing->hasResumeSetting())
+	{
+		// Processing the user left on comes back once the phone has restarted
+		// and Shizuku runs again; the switch is on unless the user turns it off.
+		sheet->addSwitch(tr("Turn back on after restart"), phoneProcessing->resumeAfterRestart(), [this](bool on) {
+			if (phoneProcessing != nullptr)
+				phoneProcessing->setResumeAfterRestart(on);
+		});
+	}
 
 	// The row names the language in use; the heading says what it is.
 	sheet->addSection(plainText(ui->menuLanguage->title()));

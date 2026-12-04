@@ -26,6 +26,11 @@ public:
 	// to it. Nothing to do where there is no Shizuku (the host preview).
 	virtual void setUpShizuku() {}
 	virtual void openShizuku() {}
+	// Turn processing back on when the phone (or Shizuku) restarts, if the
+	// user left it on. Only where there is a processing service to resume.
+	virtual bool hasResumeSetting() const { return false; }
+	virtual bool resumeAfterRestart() const { return false; }
+	virtual void setResumeAfterRestart(bool) {}
 signals:
 	void changed();
 };
@@ -42,11 +47,15 @@ public:
 	void start() override;
 	void stop() override;
 	void requestPermission() override;
+	bool hasResumeSetting() const override { return true; }
+	bool resumeAfterRestart() const override { return resume; }
+	void setResumeAfterRestart(bool on) override { resume = on; }
 	void setState(State state, const QString& detail = QString());
 
 private:
 	State current = State::Off;
 	QString failure;
+	bool resume = true;
 };
 
 // Platforms without a processing service report Off, and every request

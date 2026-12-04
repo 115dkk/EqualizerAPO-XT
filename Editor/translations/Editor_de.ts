@@ -2665,6 +2665,11 @@ Die Funktion ist optional, da sie zusätzliche Audio-Threads startet. Deaktivier
         <translation>Sofort-Modus</translation>
     </message>
     <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="268"/>
+        <source>Turn back on after restart</source>
+        <translation>Nach Neustart wieder einschalten</translation>
+    </message>
+    <message>
         <location filename="../MainWindow.cpp" line="167"/>
         <source>Changes are saved immediately</source>
         <translation>Änderungen werden sofort gespeichert</translation>

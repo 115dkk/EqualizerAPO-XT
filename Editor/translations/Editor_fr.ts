@@ -2681,6 +2681,11 @@ Cette option est facultative, car elle lance des threads audio supplémentaires.
         <translation>Mode instantané</translation>
     </message>
     <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="268"/>
+        <source>Turn back on after restart</source>
+        <translation>Réactiver après un redémarrage</translation>
+    </message>
+    <message>
         <location filename="../MainWindow.cpp" line="167"/>
         <source>Changes are saved immediately</source>
         <translation>Les modifications sont enregistrées immédiatement</translation>

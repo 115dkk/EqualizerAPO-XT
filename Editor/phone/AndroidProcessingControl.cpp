@@ -153,3 +153,28 @@ void AndroidProcessingControl::openShizuku()
 {
 	callBridgeWithContext("openShizuku");
 }
+
+bool AndroidProcessingControl::resumeAfterRestart() const
+{
+	if (!registered)
+		return false;
+	QJniEnvironment env;
+	const auto context = QNativeInterface::QAndroidApplication::context();
+	env.checkAndClearExceptions();
+	const jboolean on = QJniObject::callStaticMethod<jboolean>(bridgeClass, "resumeAfterRestart",
+		"(Landroid/content/Context;)Z", context.object());
+	// The setting is on unless the user turned it off; a failed read shows the default.
+	return env.checkAndClearExceptions() || on;
+}
+
+void AndroidProcessingControl::setResumeAfterRestart(bool on)
+{
+	if (!registered)
+		return;
+	QJniEnvironment env;
+	const auto context = QNativeInterface::QAndroidApplication::context();
+	env.checkAndClearExceptions();
+	QJniObject::callStaticMethod<void>(bridgeClass, "setResumeAfterRestart", "(Landroid/content/Context;Z)V",
+		context.object(), static_cast<jboolean>(on));
+	env.checkAndClearExceptions();
+}
