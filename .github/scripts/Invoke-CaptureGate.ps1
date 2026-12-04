@@ -244,19 +244,21 @@ $renderTail = [pscustomobject]@{
 # when it turns the float mix into the device's PCM format: dither, round or
 # truncate, which step size, and whether a sample that already sits on a PCM
 # step passes unchanged. The cable is measured with no APO on either side;
-# the readings are recorded, not judged. Each run sets the playback and the
-# recording side's depth, and the signal is written in SignalBits steps: the
-# 32-bit and mixed runs show on which side of the cable a coarser step than
-# the format's comes from (the first run read 24-bit output in steps of 32).
+# the readings are recorded, not judged. Each run sets both sides' depth and
+# writes the signal in SignalBits steps. A run with RenderExclusive plays in
+# WASAPI exclusive mode, so the engine's float-to-PCM conversion is skipped;
+# CaptureExclusive skips the engine's PCM-to-float conversion on the
+# recording side. The first run read 24-bit output in steps of 32; these
+# runs show whether that comes from the engine or from the cable. (A 32-bit
+# run left the cable's recording side refusing every stream afterwards.)
 $quantization = [pscustomobject]@{
     Name = "quantization"
     Runs = @(
-        [pscustomobject]@{ Render = 24; Capture = 24; SignalBits = 24 },
-        [pscustomobject]@{ Render = 32; Capture = 32; SignalBits = 24 },
-        [pscustomobject]@{ Render = 24; Capture = 32; SignalBits = 24 },
-        [pscustomobject]@{ Render = 32; Capture = 24; SignalBits = 24 },
-        [pscustomobject]@{ Render = 16; Capture = 16; SignalBits = 16 },
-        [pscustomobject]@{ Render = 16; Capture = 24; SignalBits = 16 }
+        [pscustomobject]@{ Render = 24; Capture = 24; SignalBits = 24; RenderExclusive = $false; CaptureExclusive = $false },
+        [pscustomobject]@{ Render = 24; Capture = 24; SignalBits = 24; RenderExclusive = $true; CaptureExclusive = $false },
+        [pscustomobject]@{ Render = 24; Capture = 24; SignalBits = 24; RenderExclusive = $false; CaptureExclusive = $true },
+        [pscustomobject]@{ Render = 16; Capture = 16; SignalBits = 16; RenderExclusive = $false; CaptureExclusive = $false },
+        [pscustomobject]@{ Render = 16; Capture = 16; SignalBits = 16; RenderExclusive = $true; CaptureExclusive = $false }
     )
     LeadMs = 300
     TailSeconds = 0.5
@@ -1862,15 +1864,18 @@ if ($Phases -contains "quantization") {
         foreach ($q in $quantization.Runs) {
             Set-CableBits $q.Render $q.Capture
             $bits = $q.SignalBits
-            $label = "r$($q.Render)-c$($q.Capture)"
+            $label = "r$($q.Render)$(if ($q.RenderExclusive) { 'x' } else { 's' })-c$($q.Capture)$(if ($q.CaptureExclusive) { 'x' } else { 's' })"
+            $shareArguments = @()
+            if ($q.RenderExclusive) { $shareArguments += "--render-exclusive" }
+            if ($q.CaptureExclusive) { $shareArguments += "--capture-exclusive" }
             $renderFormat = Get-EndpointFormatBits "Render" $endpoints.Render
             $captureFormat = Get-EndpointFormatBits "Capture" $endpoints.Capture
             $raw = Join-Path $SnapshotDirectory "quantization-$label.raw"
             $wav = Join-Path $SnapshotDirectory "quantization-$label.wav"
             [void][QuantizationProbe]::WriteSignal($raw, $renderFormat.Rate, $renderFormat.Channels, $bits)
-            $run = Invoke-ExternalProgram $captureProbe @("--render", $renderConnection, "--capture", $captureConnection,
+            $run = Invoke-ExternalProgram $captureProbe (@("--render", $renderConnection, "--capture", $captureConnection,
                 "--tail-timeline", "alone", "--burst-raw", $raw, "--lead-ms", "$($quantization.LeadMs)",
-                "--tail-seconds", $quantization.TailSeconds.ToString([cultureinfo]::InvariantCulture), "--wav", $wav, "--json") 60
+                "--tail-seconds", $quantization.TailSeconds.ToString([cultureinfo]::InvariantCulture), "--wav", $wav, "--json") + $shareArguments) 60
             $json = $null
             try { $json = ($run.StdOut.Trim() -split "`r?`n")[-1] | ConvertFrom-Json } catch { }
             $record = [ordered]@{
@@ -1878,6 +1883,8 @@ if ($Phases -contains "quantization") {
                 renderBits = $q.Render
                 captureBits = $q.Capture
                 signalBits = $bits
+                renderShare = $(if ($q.RenderExclusive) { "exclusive" } else { "shared" })
+                captureShare = $(if ($q.CaptureExclusive) { "exclusive" } else { "shared" })
                 render = $renderFormat
                 capture = $captureFormat
                 exitCode = $run.ExitCode

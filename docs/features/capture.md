@@ -158,12 +158,15 @@ Issue #597 asks for a Dither command: reduce the processed signal to the
 device's PCM depth with dither before Windows converts it. Whether that helps
 depends on what the audio engine's own float-to-PCM conversion does, which
 Microsoft does not document. The `quantization` phase measures it on the cable
-with no APO on either side. Each run sets the playback and the recording
-side's depth (both endpoints' `PKEY_AudioEngine_DeviceFormat`, then a restart
-of the audio service; the original depth is put back afterwards): 24/24,
-32/32, 24/32, 32/24 with a signal in 24-bit steps, and 16/16 and 16/24 with
-one in 16-bit steps. `CaptureProbe --burst-raw` plays the prepared signal
-exactly as written:
+with no APO on either side, with both endpoints at 24 and then at 16 bits
+(`PKEY_AudioEngine_DeviceFormat`, then a restart of the audio service; the
+original depth is put back afterwards). Besides the shared-mode runs, one
+24-bit run plays in WASAPI exclusive mode (`CaptureProbe --render-exclusive`:
+the probe writes PCM to the driver, so the engine's float-to-PCM conversion
+is skipped), one records in exclusive mode (`--capture-exclusive`, which skips
+the engine's conversion on the recording side), and one 16-bit run plays in
+exclusive mode. `CaptureProbe --burst-raw` plays the prepared signal exactly
+as written:
 
 - a 1 kHz sine 3.3 PCM steps high: rounding or truncation leaves harmonics,
   dither leaves noise in their place;
@@ -193,5 +196,15 @@ bits the output came back in multiples of 32 steps, rounded down, with no
 noise; the same numbers, to the last digit, came from a different VB-Audio
 cable on another machine. The 0.985 scale was the engine's limiter acting on
 the near-full-scale pattern values (with them at -2.7 dBFS the scale is gone);
-the 32-step floor stayed. Whether that floor is the engine's or the cable
-driver's is what the 32-bit and mixed runs are for.
+the 32-step floor stayed.
+
+A second run tried 32-bit and mixed depths; after the cable's recording side
+was set to 32 bits it refused every stream (`AUDCLNT_E_UNSUPPORTED_FORMAT`)
+for the rest of the job, even back at 24 and 16 bits, so those runs were
+replaced by the exclusive-mode ones. On the maintainer's machine (VB-Audio
+Cable B, 24 bits) the probe's exclusive modes gave: exclusive playback with
+shared recording, and shared playback with exclusive recording, both brought
+back 12345 as 12320 and -1 as -32, the same 32-step floor as shared mode. The
+floor therefore comes from the cable driver, not from the engine's
+conversion on either side. (Exclusive on both sides ran with 91 capture
+discontinuities and gave no usable reading.)
