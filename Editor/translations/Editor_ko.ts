@@ -2679,6 +2679,11 @@ It is optional because it starts extra audio threads. Turn it off if it causes d
         <translation>즉시 적용 모드</translation>
     </message>
     <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="268"/>
+        <source>Turn back on after restart</source>
+        <translation>재부팅 뒤 다시 켜기</translation>
+    </message>
+    <message>
         <location filename="../MainWindow.cpp" line="167"/>
         <source>Changes are saved immediately</source>
         <translation>변경 사항을 즉시 저장합니다</translation>

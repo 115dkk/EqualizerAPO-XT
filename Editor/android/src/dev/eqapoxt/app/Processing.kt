@@ -21,7 +21,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 
-/** Stable JNI entry points. Starts must originate in a visible activity or a tile click. */
+/** Stable JNI entry points. Starts originate in a visible activity, a tile click, or Shizuku's binder delivery. */
 @SuppressLint("StaticFieldLeak") // App context only; the active service clears itself in onDestroy.
 object Processing {
     @Volatile private var app: Context? = null
@@ -53,7 +53,10 @@ object Processing {
                 }
             }
         }
-        Shizuku.addBinderReceivedListenerSticky { refreshAvailability() }
+        Shizuku.addBinderReceivedListenerSticky {
+            refreshAvailability()
+            resumeIfWanted()
+        }
         Shizuku.addBinderDeadListener {
             main.post {
                 ProcessingState.reset(ProcessingStatus.ShizukuNotRunning, "Shizuku disconnected")
@@ -94,26 +97,58 @@ object Processing {
         } catch (error: Throwable) { ProcessingState.reset(ProcessingStatus.Failed, error.stackTraceToString()) }
     }
 
+    /** The user turns processing on (the Editor's switch, the tile). */
     @JvmStatic fun start(context: Context) = onMain {
+        rememberWish(context, true)
+        startSession(context, automatic = false)
+    }
+
+    /**
+     * Shizuku has just handed over its binder (its server started, or this process did). If the user
+     * left processing on and the setting allows it, turn it back on. Shizuku put this app on the
+     * temporary power allowlist before calling, so the foreground service may start from here.
+     */
+    private fun resumeIfWanted() = onMain {
+        val context = app ?: return@onMain
+        val files = context.filesDir
+        if (!ProcessingResume.shouldResume(ProcessingResume.enabled(files), ProcessingResume.wanted(files), ProcessingState.state))
+            return@onMain
+        Log.i("EqapoProcessing", "Turning processing back on after a restart")
+        startSession(context, automatic = true)
+    }
+
+    private fun rememberWish(context: Context, on: Boolean) {
+        try { ProcessingResume.setWanted(context.applicationContext.filesDir, on) }
+        catch (error: Throwable) { Log.w("EqapoProcessing", "Cannot remember whether processing is wanted", error) }
+    }
+
+    private fun startSession(context: Context, automatic: Boolean) {
         initialize(context)
-        if (vstTestRunning || ProcessingState.state == ProcessingStatus.On || ProcessingState.state == ProcessingStatus.Starting) return@onMain
+        if (vstTestRunning || ProcessingState.state == ProcessingStatus.On || ProcessingState.state == ProcessingStatus.Starting) return
         try {
             initializationError?.let { error(it) }
             ProcessingPaths.error()?.let { error(it) }
             val missing = availability(context)
-            if (missing != null) { ProcessingState.reset(missing.first, missing.second); return@onMain }
+            if (missing != null) { ProcessingState.reset(missing.first, missing.second); return }
             val token = ProcessingState.begin()
             try {
-                // Do this during the tile click/visible activity callback, not after an async bind.
+                // Do this in the tile click / visible activity callback, or in Shizuku's binder
+                // delivery while its temporary allowlist lasts; never after an asynchronous bind.
                 context.startForegroundService(Intent(context, ProcessingService::class.java)
                     .setAction(ProcessingService.START).putExtra(ProcessingService.TOKEN, token))
             } catch (error: Throwable) {
-                ProcessingState.fail(token, error.stackTraceToString())
+                // A refused automatic start is not the user's failure: stay Off and keep the wish.
+                if (automatic) {
+                    Log.w("EqapoProcessing", "Processing could not be turned back on", error)
+                    ProcessingState.reset(ProcessingStatus.Off, "")
+                } else ProcessingState.fail(token, error.stackTraceToString())
             }
         } catch (error: Throwable) { ProcessingState.reset(ProcessingStatus.Failed, error.stackTraceToString()) }
     }
 
+    /** The user turns processing off (the Editor's switch, the tile, the notification). */
     @JvmStatic fun stop(context: Context) = onMain {
+        rememberWish(context, false)
         ProcessingState.reset(ProcessingStatus.Off, "Stopped")
         val current = service
         if (current != null) current.requestStop()

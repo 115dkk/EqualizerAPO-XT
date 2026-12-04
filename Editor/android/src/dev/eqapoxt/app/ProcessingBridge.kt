@@ -33,6 +33,12 @@ object ProcessingBridge {
     @Suppress("UNUSED_PARAMETER") // JNI signature includes Context; the client retains only the Application.
     @JvmStatic fun stop(context: Context) { ProcessingClient.stop() }
     @JvmStatic fun requestPermission() { ProcessingClient.requestShizukuPermission() }
+    // The setting is a file the Editor writes and :processing reads when Shizuku comes back.
+    @JvmStatic fun resumeAfterRestart(context: Context): Boolean = ProcessingResume.enabled(context.filesDir)
+    @JvmStatic fun setResumeAfterRestart(context: Context, on: Boolean) {
+        try { ProcessingResume.setEnabled(context.filesDir, on) }
+        catch (error: Exception) { Log.w("EqapoProcessing", "Cannot store the restart setting", error) }
+    }
 
     private fun onMain(action: () -> Unit) {
         if (Looper.myLooper() == Looper.getMainLooper()) action()

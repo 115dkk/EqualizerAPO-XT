@@ -20,6 +20,9 @@ public:
 	void requestPermission() override;
 	void setUpShizuku() override;
 	void openShizuku() override;
+	bool hasResumeSetting() const override { return registered; }
+	bool resumeAfterRestart() const override;
+	void setResumeAfterRestart(bool on) override;
 	void refresh();
 
 private:

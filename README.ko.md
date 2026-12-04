@@ -150,7 +150,8 @@ EqualizerAPO-XT는 Windows용 시스템 전체 이퀄라이저인 [Equalizer APO
     [#602](https://github.com/115dkk/EqualizerAPO-XT/pull/602),
     [#603](https://github.com/115dkk/EqualizerAPO-XT/pull/603),
     [#605](https://github.com/115dkk/EqualizerAPO-XT/pull/605),
-    [#609](https://github.com/115dkk/EqualizerAPO-XT/pull/609)). 아직 받을 수 있는 앱은
+    [#609](https://github.com/115dkk/EqualizerAPO-XT/pull/609),
+    [#610](https://github.com/115dkk/EqualizerAPO-XT/pull/610)). 아직 받을 수 있는 앱은
     없습니다. 지금까지는 같은 필터 엔진을 안드로이드(arm64)에서 빌드해 Windows의
     오디오 회귀 기준 32개와 같은 출력을 내는 것을 확인했고, Editor를 안드로이드
     APK로 빌드했습니다. 그 앱은 재생 중인 소리를 화면 캡처 권한 없이 Shizuku를
@@ -158,7 +159,7 @@ EqualizerAPO-XT는 Windows용 시스템 전체 이퀄라이저인 [Equalizer APO
     재생하며 끊김이 없는 것과 필터가 걸리는 것을 숫자로 쟀고, 귀로 듣는 음질은
     아직 확인하지 못했습니다. Editor는 폰 화면으로 뜹니다. 앱 바 하나, 아래에서
     올라오는 시트, 글자 한 줄 높이의 카드입니다. 앱 바의 단추로 처리를 켜고
-    끕니다. 처리는 따로 둔 프로세스에서 돌아 Editor를 밀어 꺼도 계속됩니다.
+    끕니다. 처리는 따로 둔 프로세스에서 돌아 Editor를 밀어 꺼도 계속됩니다. 켜 둔 처리는 폰을 다시 켠 뒤 Shizuku가 돌면 저절로 다시 켜집니다(메뉴의 스위치, 기본 켬).
     VST 카드는 앱의 플러그인 폴더에서 플러그인을 고르고 그 매개변수를
     보여 줍니다. VST 플러그인은 따로 띄운 프로세스에서 돌리며, 그 호스트와
     워커가 앱에 들어가 설치된 앱에서 시험 플러그인이 도는 것까지 확인했습니다.
