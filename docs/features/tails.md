@@ -89,7 +89,24 @@ and at every logon (`Run` value) while any such endpoint exists.
 
 ## Measured
 
-To be filled from the first capture gate run.
+On the capture gate's hosted runner (windows-2022, VB-CABLE driver pack 43,
+the APO in CABLE Input's LFX and GFX slots, playback at 48000 Hz; PR #599,
+run 47241884992), with the click train described under Tests:
+
+- Without the host, the clicks stopped about 350 ms after the application
+  stopped its stream, out of 6.5 s. That is the audio already in the engine
+  and the device; nothing was processed after it.
+- A second stream held open on the endpoint kept the tail playing to its last
+  click, whether it submitted zeros, silent-flagged buffers or -100 dBFS
+  dither. The audio engine calls the post-mix APO every period while any
+  stream runs there, including one whose buffers are all flagged silent.
+- With the host running, the tail played to its last click: 46 of the 50 ms
+  windows between 0.3 and 6 s after the stop carried a click, the same count
+  as with a held stream. The host opened its stream when the probe's session
+  went active and closed it 2 s after the output went quiet.
+- Whether a stopped tail is kept or discarded when the same stream starts
+  again was not determined: a sound the probe did not play reached the cable
+  during both restart runs.
 
 ## Not measured
 

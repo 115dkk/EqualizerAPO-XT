@@ -25,8 +25,10 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
   seconds after the stop; the option's tooltip says so. The host also starts
   right after an update now. Before, the update ended it and it stayed off
   until the next logon, and Send receivers lost their keepalive with it. A
-  tail made in the pre-mix stage still ends with its program. Not yet
-  checked on a real playback device.
+  tail made in the pre-mix stage still ends with its program. Measured on
+  VB-CABLE in CI: without the host the tail stopped 0.35 s after the
+  program did; with it the whole 6.5 s tail played. Not yet checked on a
+  real playback device.
   ([#599](https://github.com/115dkk/EqualizerAPO-XT/pull/599))
 
 ## v2.94.0 — 2026-12-03

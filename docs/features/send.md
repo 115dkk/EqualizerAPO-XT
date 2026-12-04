@@ -235,6 +235,12 @@ endpoint keeps its stream open all the time and needs nothing more.
 
 Before anyone logs on there is no host and therefore no receiving.
 
+On the capture gate's runner a stream of zero-filled, unflagged buffers kept a
+post-mix APO running every period, and so did one of silent-flagged buffers
+(`docs/features/tails.md`, "Measured"). `HKLM\SOFTWARE\EqualizerAPO`
+`SendKeepaliveFill` (REG_SZ) set to `dither` still makes the host fill about
+-100 dBFS TPDF dither instead; the value is read when a stream opens.
+
 ## Tests
 
 - `Tests/EngineOrchestrationTests/SendRingTests.cpp`: the ring alone, with
@@ -268,11 +274,6 @@ The following were not measured on the development machine, which has one
 active endpoint with the APO installed (`CABLE Input`). Each has a fallback
 built in or a place in this document to record the result.
 
-- **Whether audiodg calls a post-mix APO every period for zero-filled,
-  unflagged buffers.** If it does not, set
-  `HKLM\SOFTWARE\EqualizerAPO` `SendKeepaliveFill` (REG_SZ) to `dither`;
-  the host then fills about -100 dBFS TPDF dither. The value is read when a
-  stream opens.
 - **The time difference between the two physical outputs across sessions**
   (it should equal D every time).
 - **Resampling between two real endpoints.** What the section on resampling
