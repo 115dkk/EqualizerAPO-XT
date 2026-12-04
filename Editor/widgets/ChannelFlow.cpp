@@ -74,12 +74,27 @@ std::vector<ChannelFlowAtLine> computeChannelFlow(const std::vector<ChannelFlowL
 		flow.push_back(std::move(atLine));
 		ChannelFlowAtLine& current = flow.back();
 
+		const std::wstring keyword = FilterFactoryRegistry::canonicalCommand(text::trim(line.command));
+
+		// The Channel: selection does not reach Dither: the engine applies
+		// the line once, after every other filter, on every output channel
+		// (DitherFilterFactory::endOfConfiguration). So its row, switched on
+		// or off, stands outside the channel group, at the If depth like a
+		// live Channel line, and sees the whole device. It changes nothing
+		// for the lines below it.
+		if (keyword == L"Dither")
+		{
+			current.selected = context.deviceChannels;
+			current.selectionIsAll = true;
+			current.indent = static_cast<int>(ifStack.size());
+			continue;
+		}
+
 		// A switched-off line is a comment to the engine: it sees the flow
 		// (its controls keep their meaning) and changes nothing.
 		if (!line.enabled)
 			continue;
 
-		const std::wstring keyword = FilterFactoryRegistry::canonicalCommand(text::trim(line.command));
 		if (keyword.empty())
 			continue;
 

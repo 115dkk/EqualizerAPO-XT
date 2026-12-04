@@ -84,6 +84,9 @@
     <ClCompile Include="EngineRoutingTests.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="DitherEngineTests.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="RealLatencyTests.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>

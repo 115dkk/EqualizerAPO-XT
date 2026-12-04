@@ -30,6 +30,12 @@ const QList<CommandEntry>& commands()
 		{ "Preamp", "preamp", "PRE", "#f59e0b", "preamp-gain", false, true,
 		  QT_TRANSLATE_NOOP("FilterCardModel", "Preamp"),
 		  QT_TRANSLATE_NOOP("FilterPickerView", "Applies overall gain before the other filters") },
+		// Dither changes no routing and is not a channel-selection target: the
+		// engine applies it on every output channel, after every other filter,
+		// wherever the line stands. The neutral is Include's (no new colours).
+		{ "Dither", "dither", "DTH", "#64748b", "dither-steps", false, false,
+		  QT_TRANSLATE_NOOP("FilterCardModel", "Dither"),
+		  QT_TRANSLATE_NOOP("FilterPickerView", "Reduces the output to the device's PCM depth with dither, after every other filter") },
 		{ "Delay", "delay", "DLY", "#14b8a6", "delay-clock", false, true,
 		  QT_TRANSLATE_NOOP("FilterCardModel", "Delay"),
 		  QT_TRANSLATE_NOOP("FilterPickerView", "Delays the signal by a time or distance") },
@@ -185,6 +191,11 @@ const QList<TemplateEntry>& pickerTemplates()
 		// Basic filters
 		{ QT_TRANSLATE_NOOP("PreampFilterGUIFactory", "Preamp (Preamplification)"), "PreampFilterGUIFactory",
 		  "Preamp: 0 dB", TemplateKind::Literal,
+		  QT_TRANSLATE_NOOP("PreampFilterGUIFactory", "Basic filters"), "PreampFilterGUIFactory" },
+		// Dither has no legacy factory (the legacy rows are frozen), so its
+		// name has the catalogue's own context; the section reuses Preamp's.
+		{ QT_TRANSLATE_NOOP("FilterCommandCatalog", "Dither (Dither to the device's PCM depth)"), "FilterCommandCatalog",
+		  "Dither: TPDF auto", TemplateKind::Literal,
 		  QT_TRANSLATE_NOOP("PreampFilterGUIFactory", "Basic filters"), "PreampFilterGUIFactory" },
 		{ QT_TRANSLATE_NOOP("CopyFilterGUIFactory", "Copy (Copy between channels)"), "CopyFilterGUIFactory",
 		  "Copy: ", TemplateKind::Literal,

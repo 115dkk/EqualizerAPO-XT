@@ -214,6 +214,7 @@ HRESULT EqualizerAPO::Initialize(UINT32 cbDataSize, BYTE* pbyData)
 
 	wstring childApoGuid;
 	engineSetup.resampleReceived = false;
+	engineSetup.outputPcmBits = 0;
 
 	try
 	{
@@ -225,6 +226,7 @@ HRESULT EqualizerAPO::Initialize(UINT32 cbDataSize, BYTE* pbyData)
 			engineSetup.deviceName = facts->deviceName;
 			engineSetup.connectionName = facts->connectionName;
 			engineSetup.deviceGuid = facts->deviceGuid;
+			engineSetup.outputPcmBits = facts->outputPcmBits;
 			childApoGuid = facts->childApoGuid;
 			allowSilentBufferModification = facts->allowSilentBufferModification;
 			engineSetup.resampleReceived = facts->resampleReceived;
@@ -234,6 +236,7 @@ HRESULT EqualizerAPO::Initialize(UINT32 cbDataSize, BYTE* pbyData)
 	{
 		LogF(L"Could not read endpoint device info because of: %s", e.getMessage().c_str());
 	}
+	TraceF(L"Endpoint output PCM depth: %u (0 is float or unknown)", engineSetup.outputPcmBits);
 
 	if (!engineSetup.capture && !engineSetup.preMix && allowSilentBufferModification)
 	{

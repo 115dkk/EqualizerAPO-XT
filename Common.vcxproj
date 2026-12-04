@@ -198,6 +198,11 @@
     <ClInclude Include="filters\SendFilter.h" />
     <ClInclude Include="filters\SendFilterFactory.h" />
     <ClInclude Include="filters\SendLink.h" />
+    <ClInclude Include="filters\DitherCommand.h" />
+    <ClInclude Include="filters\DitherFilter.h" />
+    <ClInclude Include="filters\DitherFilterFactory.h" />
+    <ClInclude Include="filters\dither\AirwindowsDither.h" />
+    <ClInclude Include="filters\dither\DitherKernels.h" />
     <ClInclude Include="filters\DelayCommand.h" />
     <ClInclude Include="filters\DelayFilter.h" />
     <ClInclude Include="filters\DelayFilterFactory.h" />
@@ -389,6 +394,11 @@
     <ClCompile Include="filters\SendFilter.cpp" />
     <ClCompile Include="filters\SendFilterFactory.cpp" />
     <ClCompile Include="filters\SendLink.cpp" />
+    <ClCompile Include="filters\DitherCommand.cpp" />
+    <ClCompile Include="filters\DitherFilter.cpp" />
+    <ClCompile Include="filters\DitherFilterFactory.cpp" />
+    <ClCompile Include="filters\dither\AirwindowsDither.cpp" />
+    <ClCompile Include="filters\dither\DitherKernels.cpp" />
     <ClCompile Include="filters\DelayCommand.cpp" />
     <ClCompile Include="filters\DelayFilter.cpp" />
     <ClCompile Include="filters\DelayFilterFactory.cpp" />

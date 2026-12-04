@@ -32,4 +32,8 @@ namespace eapo::asio
 
 	// False for DSD and unknown types; the codec is left untouched.
 	bool findSampleCodec(long asioSampleType, SampleCodec& codec) noexcept;
+
+	// Fold one channel into the smallest non-zero integer PCM depth seen so
+	// far. Floating-point and unsupported types leave the depth unchanged.
+	unsigned coarsestPcmBits(unsigned currentPcmBits, long asioSampleType) noexcept;
 }

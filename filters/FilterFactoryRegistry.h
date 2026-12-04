@@ -49,6 +49,7 @@ namespace FilterFactoryPriority
 	constexpr int LoudnessCorrection = 17;
 	constexpr int NewChannel = 18;
 	constexpr int Send = 19;
+	constexpr int Dither = 20;
 }
 
 class FilterFactoryRegistry

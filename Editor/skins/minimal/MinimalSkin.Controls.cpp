@@ -359,6 +359,16 @@ void MinimalSkin::paintSegmentedControl(QPainter& painter, const SegmentedContro
 	painter.drawRect(rect.adjusted(0, 0, -1, -1));
 }
 
+// A row's field caption is terminal print: the untranslated token, the
+// register of the bus expression's in/out and of the engraved commands. It
+// stays in capitals because captions here are told apart by capitals and
+// tracking (the typography section of docs/skins/minimal.md); the bus
+// writes its roles in lower case only because they sit inside an expression.
+QString MinimalSkin::fieldCaption(const FieldCaptionText& text) const
+{
+	return text.token;
+}
+
 // The VST3 bus contract folded into the terminal line: a lowercase caption
 // ("in"/"out"), the value as bright ink wearing the X5 selector grammar - a
 // caret and a 1px underline that exists only under the cursor or focus,

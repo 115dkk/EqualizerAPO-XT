@@ -313,6 +313,25 @@ StereoInput migration note) do not enter the strip; the host routes them
 through the card's existing status line, so every skin's status idiom keeps
 speaking.
 
+### Field caption hook
+
+A card that names a row of controls with a plain label (the Dither card's
+`MODULE` / `VALUE` captions in front of its two chip rows) has no paint hook
+to choose the register, so the skin answers it as text:
+
+```cpp
+// ISkin (Editor/skins/ISkin.h)
+virtual QString fieldCaption(const FieldCaptionText& text) const;
+```
+
+`FieldCaptionText` carries the same two registers as the bus selector's
+role: the untranslated token and the translated caption. The neutral
+default returns the caption as translated. Hardware Rack, Signal Matrix and
+Precision Minimal return the token; Studio Glass returns the caption in
+capitals, as its bus strip prints its role; Stock Flat keeps the default.
+The label's look stays the sheet's: `QLabel#DitherFieldCaption` sits in the
+same rule as `QLabel#SendFieldCaption` in all ten sheets.
+
 ## VST channel-fill hooks
 
 The per-slot channel fill of a forced contract (`InputChannels` /
