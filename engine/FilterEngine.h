@@ -99,6 +99,11 @@ struct EngineSetup
 	bool capture = false;
 	bool postMixInstalled = true;
 	bool resampleReceived = false;
+	// The PCM depth the device receives after this engine's output, in bits:
+	// the endpoint's shared-mode format for the APO, the driver's sample type
+	// for an ASIO output lane. 0 when the device takes float or the depth is
+	// unknown. Dither: auto reads it (issue #597).
+	unsigned outputPcmBits = 0;
 	std::wstring deviceName;
 	std::wstring connectionName;
 	std::wstring deviceGuid;
@@ -168,6 +173,7 @@ public:
 	bool isCapture() const {return capture;}
 	bool isPostMixInstalled() const {return postMixInstalled;}
 	bool resamplesReceivedAudio() const {return resampleReceived;}
+	unsigned getOutputPcmBits() const {return outputPcmBits;}
 	EngineHost getHost() const {return host;}
 	const std::wstring& getSendNamePrefix() const {return sendNamePrefix;}
 	const std::wstring& getDeviceName() const {return deviceName;}
@@ -277,6 +283,7 @@ private:
 	bool capture;
 	bool postMixInstalled;
 	bool resampleReceived = false;
+	unsigned outputPcmBits = 0;
 	EngineHost host = EngineHost::Test;
 	std::wstring sendNamePrefix = L"Local\\EAPO.Send.";
 	std::wstring deviceName;
