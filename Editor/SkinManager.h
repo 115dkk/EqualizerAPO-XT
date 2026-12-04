@@ -28,6 +28,7 @@ enum class ReferenceCardKind;
 struct AnalysisGraphState;
 struct BadgeTreatment;
 struct CommandRowInfo;
+struct FieldCaptionText;
 struct GraphicEQPlotState;
 struct KnobState;
 enum class KnobGesture;
@@ -132,6 +133,8 @@ public:
 	// answers both; heritage mode never builds the modern VST card, so
 	// HeritageSkin's neutral answer is never reached.
 	void paintVstBusSelector(QPainter& painter, const VstBusSelectorState& state) const;
+	// The active skin's text for a card's field caption (ISkin::fieldCaption).
+	QString fieldCaption(const FieldCaptionText& text) const;
 	void paintVstBusFrame(QPainter& painter, const VstBusFrameState& state) const;
 
 	// The VST channel-fill rails (ISkin::paintVstSlotFillCell /

@@ -16,7 +16,8 @@ class QToolButton;
 // Modern card body for a "Dither:" line: one row of exclusive chips for the
 // algorithm (TPDF, NJAD, Naturalize) and one for the depth (Auto, 16 bit,
 // 24 bit, plus the line's own depth when it names another), drawn as the
-// Stage card's chips in every skin. The engine applies the last Dither line
+// Stage card's chips in every skin, each row named in front of it in the
+// skin's register (ISkin::fieldCaption). The engine applies the last Dither line
 // once, after every other filter, wherever the line stands, so the card has
 // no channel or position controls. The row's switch turns dither off, so
 // there is no Off chip: a "Dither: Off" line written outside the Editor

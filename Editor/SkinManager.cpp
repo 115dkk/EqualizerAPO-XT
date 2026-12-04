@@ -306,6 +306,11 @@ void SkinManager::paintVstBusSelector(QPainter& painter, const VstBusSelectorSta
 	activeSkin->paintVstBusSelector(painter, state, currentTokens);
 }
 
+QString SkinManager::fieldCaption(const FieldCaptionText& text) const
+{
+	return activeSkin->fieldCaption(text);
+}
+
 void SkinManager::paintVstBusFrame(QPainter& painter, const VstBusFrameState& state) const
 {
 	activeSkin->paintVstBusFrame(painter, state, currentTokens);

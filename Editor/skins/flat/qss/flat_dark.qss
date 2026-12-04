@@ -592,7 +592,8 @@ QToolButton#TitleBarMin:pressed, QToolButton#TitleBarMax:pressed, QToolButton#Ti
 /* MultiConvolution's channel-mapping strip and the Send card's field
    captions: a caption over what it names. */
 QLabel#MultiConvolutionMappingCaption,
-QLabel#SendFieldCaption {
+QLabel#SendFieldCaption,
+QLabel#DitherFieldCaption {
     color: @MUTED@;
     font-size: 10pt;
 }

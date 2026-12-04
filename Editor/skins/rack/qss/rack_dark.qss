@@ -680,7 +680,8 @@ QToolButton#FilterCardIconButton[refActionRole="preset"]:disabled {
    printing (uppercase tracking like the other rack captions), the hint is
    quieter service text; the patch grid below paints itself. */
 QLabel#MultiConvolutionMappingCaption,
-QLabel#SendFieldCaption {
+QLabel#SendFieldCaption,
+QLabel#DitherFieldCaption {
     color: @MUTED@;
     font-size: 8pt; font-weight: 700; letter-spacing: 2px;
     text-transform: uppercase;

@@ -728,7 +728,8 @@ QToolButton#TitleBarClose:hover, QToolButton#TitleBarClose:pressed {
 /* MultiConvolution's channel-mapping strip: terminal caption and hint in the
    same mono register as the step list below them. */
 QLabel#MultiConvolutionMappingCaption,
-QLabel#SendFieldCaption {
+QLabel#SendFieldCaption,
+QLabel#DitherFieldCaption {
     color: @MUTED@;
     font-family: @MONO_STACK@;
     font-size: 9pt; letter-spacing: 1px;

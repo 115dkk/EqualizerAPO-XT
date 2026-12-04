@@ -828,7 +828,8 @@ QToolButton#FilterCardIconButton[studioLocate="true"]:disabled {
    over the glass, the hint reads as an instruction, and the routing graph
    itself is the Light Trace view (LightTraceRoutingRenderer). */
 QLabel#MultiConvolutionMappingCaption,
-QLabel#SendFieldCaption {
+QLabel#SendFieldCaption,
+QLabel#DitherFieldCaption {
     color: @MUTED@;
     font-family: @MONO_STACK@;
     font-size: 9pt;

@@ -1535,7 +1535,8 @@ QToolButton#TitleBarClose:pressed {
 /* MultiConvolution's channel-mapping strip: board-feed data ink over the
    crosspoint grid; the hint stays in the same mono register. */
 QLabel#MultiConvolutionMappingCaption,
-QLabel#SendFieldCaption {
+QLabel#SendFieldCaption,
+QLabel#DitherFieldCaption {
     color: @MUTED@;
     font-family: @MONO_STACK@;
     font-size: 9pt; letter-spacing: 2px;

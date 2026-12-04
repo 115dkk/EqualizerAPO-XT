@@ -234,6 +234,11 @@ bool ISkin::showsUnusableVstBusStrip() const
 	return true;
 }
 
+QString ISkin::fieldCaption(const FieldCaptionText& text) const
+{
+	return text.caption;
+}
+
 void ISkin::paintAnalysisGraph(QPainter& painter, const AnalysisGraphState& state, const SkinTokens& tokens) const
 {
 	// Neutral default: a rounded token ground, the token grid, an accent

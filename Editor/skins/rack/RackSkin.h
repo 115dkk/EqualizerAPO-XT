@@ -22,6 +22,7 @@ public:
 	QSize segmentedControlSizeHint(const QStringList& labels, const QFont& font) const override;
 	void paintVstBusSelector(QPainter& painter, const VstBusSelectorState& state,
 		const SkinTokens& tokens) const override;
+	QString fieldCaption(const FieldCaptionText& text) const override;
 	void paintVstBusFrame(QPainter& painter, const VstBusFrameState& state,
 		const SkinTokens& tokens) const override;
 	QSize vstSlotFillCellSize(const QString& role, const QString& value,

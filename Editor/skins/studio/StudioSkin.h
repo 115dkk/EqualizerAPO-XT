@@ -32,6 +32,7 @@ public:
 	void paintAnalysisGraph(QPainter& painter, const AnalysisGraphState& state, const SkinTokens& tokens) const override;
 	void paintSegmentedControl(QPainter& painter, const SegmentedControlState& state, const SkinTokens& tokens) const override;
 	void paintVstBusSelector(QPainter& painter, const VstBusSelectorState& state, const SkinTokens& tokens) const override;
+	QString fieldCaption(const FieldCaptionText& text) const override;
 	void paintVstBusFrame(QPainter& painter, const VstBusFrameState& state, const SkinTokens& tokens) const override;
 	void paintVstSlotFillCell(QPainter& painter, const VstSlotFillCellState& state, const SkinTokens& tokens) const override;
 	VstSlotFillArrangement vstSlotFillArrangement() const override;
