@@ -46,14 +46,17 @@ def _header(headers, name):
 def _retry_delay(error, attempt, headers=None):
     headers = error.headers if headers is None else headers
     reset = _header(headers, "x-ratelimit-reset")
-    if reset is not None:
+    # GitHub sends the reset time of the hourly window with nearly every
+    # answer, so it decides the wait only when the window is spent; a 5xx with
+    # requests left is retried like any other.
+    if reset is not None and _header(headers, "x-ratelimit-remaining") == "0":
         try:
             remaining = float(reset) - time.time()
         except (TypeError, ValueError):
             remaining = 0
         if remaining > 120:
             raise error
-        if remaining > 0 and _header(headers, "x-ratelimit-remaining") == "0":
+        if remaining > 0:
             return remaining + 1
     retry_after = _header(headers, "Retry-After")
     if retry_after is not None:
@@ -62,6 +65,8 @@ def _retry_delay(error, attempt, headers=None):
         except (TypeError, ValueError):
             pass
     return float(2 ** attempt)
+
+
 MAX_RESULT_BYTES = 60_000
 # The metadata carries the changed and visible line ranges of every changed
 # file; there is no limit on how much of the pull request the model reads.

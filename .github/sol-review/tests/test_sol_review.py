@@ -1094,6 +1094,16 @@ class ReviewTests(unittest.TestCase):
         code_span = review.sanitize(r"\\`@code`", REPOSITORY)
         self.assertEqual(code_span, r"\\`@code`")
 
+    def test_a_server_error_with_requests_left_is_retried(self):
+        # GitHub sends the window's reset time with nearly every answer; only
+        # a spent window waits for it (the second trial's finding).
+        far = str(int(review.time.time()) + 600)
+        error = http_error(503, headers={"x-ratelimit-remaining": "100", "x-ratelimit-reset": far})
+        self.assertEqual(review._retry_delay(error, 2), 4.0)
+        error = http_error(403, headers={"x-ratelimit-remaining": "100", "x-ratelimit-reset": far,
+                                         "Retry-After": "1"})
+        self.assertEqual(review._retry_delay(error, 0), 1.0)
+
     def test_a_title_without_its_priority_tag_gets_one(self):
         processed = review.validate_result(result([finding(priority=1, title="Fix the bound")]), metadata())
         self.assertEqual(processed["findings"][0]["title"], "[P1] Fix the bound")
