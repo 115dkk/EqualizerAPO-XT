@@ -39,6 +39,9 @@ namespace AudioFormatProbe
 		unsigned channelCount = 0;
 		bool isFloat = false;
 		std::wstring subtypeDescription;  // human-readable, e.g. "IEEE_FLOAT", "PCM"
+		// The audio engine's default processing period for this endpoint in
+		// milliseconds (IAudioClient::GetDevicePeriod), 0 when not known.
+		double defaultPeriodMs = 0.0;
 	};
 
 	// Query the given endpoint's current mix format via IMMDevice / IAudioClient.

@@ -1177,28 +1177,6 @@ QLineEdit#EditableValueEditor {
     qproperty-alignment: 'AlignLeft | AlignVCenter';
     min-height: 22px; max-height: 22px;
 }
-/* The Send latency field is a value cell too: sunken fill without a rest
-   rule, bold mono, the accent rule on hover and while typing. */
-QLineEdit#SendLatencyEdit {
-    background: @GRAPH@;
-    border: 1px solid transparent;
-    padding: 2px 6px;
-    font-family: @MONO_STACK@;
-    font-size: 10pt;
-    font-weight: 700;
-}
-QLineEdit#SendLatencyEdit:hover {
-    border-color: @ACCENT@;
-}
-QLineEdit#SendLatencyEdit:focus {
-    border: 1px solid @ACCENT@;
-    background: #EBEBEB;
-}
-QLineEdit#SendLatencyEdit:disabled {
-    color: #9DB4BD;
-    background: #DDE7EA;
-    border: 1px solid transparent;
-}
 /* ===== GraphicEQ card =====
    The response plot is painted whole by MatrixSkin::paintGraphicEqPlot;
    the sheet only owns the strip around it. */
@@ -1538,6 +1516,13 @@ QLabel#DitherFieldCaption {
     font-size: 9pt; letter-spacing: 2px;
     text-transform: uppercase;
 }
+/* The Send card's default latency, always printed under the value: the
+   captions' ink and register, without their capitals so the unit reads "ms". */
+QLabel#SendLatencyDefault {
+    color: @MUTED@; background: transparent;
+    font-family: @MONO_STACK@;
+    font-size: 9pt; letter-spacing: 1px;
+}
 /* A folded channel-mapping section (Send, MultiConvolution) leaves its
    routing beside the caption, as the line writes it. */
 QLabel#RoutingSectionSummary {
@@ -1766,7 +1751,8 @@ QLineEdit#NewChannelAdd:disabled {
 
 /* ----- Stage: path sections as function cells ----- */
 QToolButton#StageChip,
-QToolButton#DitherChip {
+QToolButton#DitherChip,
+QToolButton#SendSyncButton {
     background: transparent;
     color: @TEXT@;
     border: 1px solid transparent;
@@ -1779,23 +1765,28 @@ QToolButton#DitherChip {
     letter-spacing: 1px;
 }
 QToolButton#StageChip:hover,
-QToolButton#DitherChip:hover {
+QToolButton#DitherChip:hover,
+QToolButton#SendSyncButton:hover {
     background: rgba(0, 142, 170, 0.08);
     border-color: @BORDER@;
 }
 QToolButton#StageChip:checked,
-QToolButton#DitherChip:checked {
+QToolButton#DitherChip:checked,
+QToolButton#SendSyncButton:checked {
     background: rgba(0, 142, 170, 0.18);
     border-color: @ACCENT@;
 }
 QToolButton#StageChip:checked:hover,
-QToolButton#DitherChip:checked:hover {
+QToolButton#DitherChip:checked:hover,
+QToolButton#SendSyncButton:checked:hover {
     background: rgba(0, 142, 170, 0.24);
 }
 QToolButton#StageChip:disabled,
 QToolButton#DitherChip:disabled,
+QToolButton#SendSyncButton:disabled,
 QToolButton#StageChip:checked:disabled,
-QToolButton#DitherChip:checked:disabled {
+QToolButton#DitherChip:checked:disabled,
+QToolButton#SendSyncButton:checked:disabled {
     color: #9DB4BD;
     background: transparent;
     border: 1px solid transparent;
@@ -1923,10 +1914,6 @@ QToolButton#NewChannelChip[invalid="true"]:hover {
 }
 QLineEdit#NewChannelAdd[invalid="true"] { border-color: @DANGER@; }
 
-/* Send card: the field captions read like the MultiConvolution mapping
-   caption; a latency the card cannot read takes the danger colour. */
-QLineEdit#SendLatencyEdit[invalid="true"] { border-color: @DANGER@; }
-
 /* ===== Modern rows =====
    A row is one board cell: MatrixSkin::paintCardChrome paints one ground
    from the rail to the right rule, and every rule below is scoped to
@@ -1970,6 +1957,7 @@ QFrame#FilterCardRow[inlineRow="true"] QWidget#BiQuadFilterGUI AudioKnob {
    a Filter row. */
 QFrame#FilterCardRow[inlineRow="true"] AudioKnob#PreampCardKnob,
 QFrame#FilterCardRow[inlineRow="true"] AudioKnob#DelayCardKnob,
+QFrame#FilterCardRow[inlineRow="true"] AudioKnob#SendLatencyKnob,
 QFrame#FilterCardRow[inlineRow="true"] AudioKnob#AllPassCardFrequencyKnob,
 QFrame#FilterCardRow[inlineRow="true"] AudioKnob#AllPassCardWidthKnob {
     min-width: 66px; max-width: 66px; min-height: 66px; max-height: 66px;
@@ -2012,11 +2000,10 @@ QFrame#FilterCardRow[inlineRow="true"] QScrollArea#FilterCardEditorScroll > QWid
 QFrame#FilterCardRow[inlineRow="true"] QScrollArea#FilterCardEditorScroll > QWidget > QWidget {
     background: transparent;
 }
-/* The Send row's two selectors keep less air before their text and less
-   room around the caret, so the row's first line (target, mode and the
-   latency switch) stays inside a 960 px window in French and German too. */
-QFrame#FilterCardRow[inlineRow="true"] QComboBox#SendTargetCombo,
-QFrame#FilterCardRow[inlineRow="true"] QComboBox#SendModeCombo {
+/* The Send row's endpoint selector keeps less air before its text and
+   less room around the caret, so the row's first line (selector and mode
+   switch) stays short in French and German too. */
+QFrame#FilterCardRow[inlineRow="true"] QComboBox#SendTargetCombo {
     padding-left: 6px; padding-right: 22px;
 }
 
@@ -2025,9 +2012,8 @@ QFrame#FilterCardRow[inlineRow="true"] QComboBox#SendModeCombo {
    card, icon and text caps, framed selectors, chips, the fields on a chip
    line, the pick-one strips) is 24 px with its rule, one grid pitch (rule
    3), in cards and rows alike. The caps were 28 to 38 px, with 7 to 10 px
-   clear above and below the legend; that air is about halved. The Send
-   latency field stands on its selectors' line and takes their height; the
-   other value cells keep theirs. The parameter mode selectors are caption
+   clear above and below the legend; that air is about halved. The value
+   cells keep their own height. The parameter mode selectors are caption
    cells, not caps, and keep their own size; the row's stacked actions stay
    bare 18 px glyphs (Modern rows block). */
 QFrame#FilterCardRow QToolButton#FilterCardIconButton,
@@ -2037,17 +2023,16 @@ QFrame#FilterCardRow QToolButton#VelvetRegenerate,
 QFrame#FilterCardRow QPushButton#VSTCardPanelButton,
 QFrame#FilterCardRow QComboBox[filterSelector="true"],
 QFrame#FilterCardRow QComboBox#SendTargetCombo,
-QFrame#FilterCardRow QComboBox#SendModeCombo,
 QFrame#FilterCardRow QToolButton#ChannelChip,
 QFrame#FilterCardRow QToolButton#NewChannelChip,
 QFrame#FilterCardRow QToolButton#DeviceChip,
 QFrame#FilterCardRow QToolButton#DeviceChipMore,
 QFrame#FilterCardRow QToolButton#StageChip,
 QFrame#FilterCardRow QToolButton#DitherChip,
+QFrame#FilterCardRow QToolButton#SendSyncButton,
 QFrame#FilterCardRow QToolButton#StageChipUnknown,
 QFrame#FilterCardRow QLineEdit#ChannelChipAdd,
-QFrame#FilterCardRow QLineEdit#NewChannelAdd,
-QFrame#FilterCardRow QLineEdit#SendLatencyEdit {
+QFrame#FilterCardRow QLineEdit#NewChannelAdd {
     min-height: 22px; max-height: 22px; padding-top: 0px; padding-bottom: 0px;
 }
 /* The painted pick-one strips (All-pass order, Hilbert direction, Velvet
@@ -2092,7 +2077,8 @@ QFrame#FilterCardRow QToolButton#NewChannelChip:focus,
 QFrame#FilterCardRow QToolButton#DeviceChip:focus,
 QFrame#FilterCardRow QToolButton#DeviceChipMore:focus,
 QFrame#FilterCardRow QToolButton#StageChip:focus,
-QFrame#FilterCardRow QToolButton#DitherChip:focus {
+QFrame#FilterCardRow QToolButton#DitherChip:focus,
+QFrame#FilterCardRow QToolButton#SendSyncButton:focus {
     border-color: @ACCENT@;
 }/* A checked chip is already ruled in the accent, so focus on it takes the
    body ink instead: the same one rule, a colour the unfocused chip does
@@ -2100,7 +2086,8 @@ QFrame#FilterCardRow QToolButton#DitherChip:focus {
 QFrame#FilterCardRow QToolButton#ChannelChip:checked:focus,
 QFrame#FilterCardRow QToolButton#DeviceChip:checked:focus,
 QFrame#FilterCardRow QToolButton#StageChip:checked:focus,
-QFrame#FilterCardRow QToolButton#DitherChip:checked:focus {
+QFrame#FilterCardRow QToolButton#DitherChip:checked:focus,
+QFrame#FilterCardRow QToolButton#SendSyncButton:checked:focus {
     border-color: @TEXT@;
 }
 /* The pre-light of the GraphicEQ buttons, the Stage chips and the reveal
@@ -2109,6 +2096,7 @@ QFrame#FilterCardRow QToolButton#DitherChip:checked:focus {
 QToolButton#GraphicEQActionButton:hover,
 QToolButton#StageChip:hover,
 QToolButton#DitherChip:hover,
+QToolButton#SendSyncButton:hover,
 QToolButton#DeviceChipMore:hover {
     border-color: @ACCENT@;
 }/* The MultiConvolution mapping area is a plain widget that took the window
@@ -2134,16 +2122,12 @@ QLineEdit#NewChannelAdd:hover {
 QLabel#FilterCardNumber {
     border-color: @MUTED@;
 }
-QFrame#FilterCardRow QComboBox#SendTargetCombo,
-QFrame#FilterCardRow QComboBox#SendModeCombo {
+QFrame#FilterCardRow QComboBox#SendTargetCombo {
     border-color: @MUTED@;
 }
 QFrame#FilterCardRow QComboBox#SendTargetCombo:hover,
-QFrame#FilterCardRow QComboBox#SendModeCombo:hover,
 QFrame#FilterCardRow QComboBox#SendTargetCombo:focus,
-QFrame#FilterCardRow QComboBox#SendModeCombo:focus,
-QFrame#FilterCardRow QComboBox#SendTargetCombo:on,
-QFrame#FilterCardRow QComboBox#SendModeCombo:on {
+QFrame#FilterCardRow QComboBox#SendTargetCombo:on {
     border-color: @ACCENT@;
 }
 /* A Channel row lays every seat of the layout and the add field on its one

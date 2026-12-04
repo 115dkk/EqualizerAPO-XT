@@ -3733,67 +3733,102 @@ This folder is now the one the audio pipeline reads. The previous folder is no l
 <context>
     <name>SendCardEditor</name>
     <message>
-        <location filename="../widgets/cards/SendCardEditor.cpp" line="99"/>
-        <source>To</source>
-        <translation>받는 쪽</translation>
+        <location filename="../widgets/cards/SendCardEditor.cpp" line="142"/>
+        <source>Export module</source>
+        <extracomment>Head of the Send card&apos;s upper section: where the channels go and when.</extracomment>
+        <translation>내보내기 모듈</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/SendCardEditor.cpp" line="103"/>
+        <location filename="../widgets/cards/SendCardEditor.cpp" line="160"/>
+        <source>Export to</source>
+        <extracomment>Caption in front of the Send card&apos;s endpoint picker.</extracomment>
+        <translation>보낼 곳</translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/SendCardEditor.cpp" line="175"/>
+        <source>Mix</source>
+        <translation>섞기</translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/SendCardEditor.cpp" line="175"/>
+        <source>Replace</source>
+        <translation>바꾸기</translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/SendCardEditor.cpp" line="199"/>
+        <source>How far the receiving endpoint plays behind this one. Raise it if the log reports underruns. Double-click for the default.</source>
+        <translation>받는 엔드포인트가 이 장치보다 얼마나 늦게 재생하는지입니다. 로그에 버퍼 부족이 남으면 값을 늘리세요. 두 번 누르면 기본값으로 돌아갑니다.</translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/SendCardEditor.cpp" line="225"/>
+        <source>Sync latency</source>
+        <extracomment>Latching key on the Send card: delays this device by the Send latency so both devices play in time.</extracomment>
+        <translation>지연 동기화</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation type="vanished">받는 쪽</translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/SendCardEditor.cpp" line="164"/>
         <source>The playback endpoint that receives these channels</source>
         <translation>이 채널을 받을 재생 엔드포인트</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/SendCardEditor.cpp" line="113"/>
         <source>Mix with its audio</source>
-        <translation>받는 쪽 소리에 섞기</translation>
+        <translation type="vanished">받는 쪽 소리에 섞기</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/SendCardEditor.cpp" line="114"/>
         <source>Replace its audio</source>
-        <translation>받는 쪽 소리를 대체하기</translation>
+        <translation type="vanished">받는 쪽 소리를 대체하기</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/SendCardEditor.cpp" line="115"/>
+        <location filename="../widgets/cards/SendCardEditor.cpp" line="176"/>
         <source>Whether the received channels are added to what the endpoint already plays, or take its place</source>
         <translation>받은 채널을 받는 쪽에서 재생 중인 소리에 섞을지, 그 소리를 대체할지 고릅니다</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/SendCardEditor.cpp" line="119"/>
+        <location filename="../widgets/cards/SendCardEditor.cpp" line="181"/>
         <source>Latency</source>
+        <extracomment>Caption in front of the Send card&apos;s latency knob.</extracomment>
         <translation>지연 시간</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/SendCardEditor.cpp" line="123"/>
+        <location filename="../widgets/cards/SendCardEditor.cpp" line="375"/>
         <source>Default</source>
+        <extracomment>The Send card&apos;s default latency, always shown under the value: &quot;Default 20 ms&quot;.</extracomment>
         <translation>기본값</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/SendCardEditor.cpp" line="124"/>
         <source>Milliseconds, or a whole number followed by &quot;samples&quot;. Empty uses two processing periods of this device; raise it if the log reports underruns.</source>
-        <translation>밀리초 단위로 입력하거나 정수 뒤에 ‘samples’를 붙이세요. 비워 두면 이 장치의 처리 주기 두 번만큼 지연합니다. 로그에 버퍼 부족이 남으면 값을 늘리세요.</translation>
+        <translation type="vanished">밀리초 단위로 입력하거나 정수 뒤에 ‘samples’를 붙이세요. 비워 두면 이 장치의 처리 주기 두 번만큼 지연합니다. 로그에 버퍼 부족이 남으면 값을 늘리세요.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/SendCardEditor.cpp" line="132"/>
         <source>Delay this device to match</source>
-        <translation>이 장치도 지연해 재생 시점 맞추기</translation>
+        <translation type="vanished">이 장치도 지연해 재생 시점 맞추기</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/SendCardEditor.cpp" line="134"/>
+        <location filename="../widgets/cards/SendCardEditor.cpp" line="227"/>
         <source>Delays this device&apos;s own channels by the same latency, so both devices play in time</source>
         <translation>이 장치의 채널도 같은 시간만큼 지연해 두 장치가 동시에 재생하도록 합니다</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/SendCardEditor.cpp" line="171"/>
+        <location filename="../widgets/cards/SendCardEditor.cpp" line="249"/>
         <source>Channel mapping</source>
         <translation>채널 매핑</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/SendCardEditor.cpp" line="265"/>
+        <location filename="../widgets/cards/SendCardEditor.cpp" line="350"/>
+        <source>samples</source>
+        <translation>샘플</translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/SendCardEditor.cpp" line="425"/>
         <source>The Send option of this endpoint is off in the Device Selector</source>
         <translation>장치 선택기에서 이 엔드포인트의 전송 옵션이 꺼져 있습니다</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/SendCardEditor.cpp" line="268"/>
+        <location filename="../widgets/cards/SendCardEditor.cpp" line="428"/>
         <source>Choose an endpoint</source>
         <translation>엔드포인트 선택</translation>
     </message>

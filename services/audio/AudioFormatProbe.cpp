@@ -66,6 +66,11 @@ Result probe(const std::wstring& deviceGuid, bool input)
 	if (FAILED(hr) || !client)
 		return result;
 
+	// The period needs no stream: the client is not initialized for it.
+	REFERENCE_TIME defaultPeriod = 0;
+	if (SUCCEEDED(client->GetDevicePeriod(&defaultPeriod, nullptr)) && defaultPeriod > 0)
+		result.defaultPeriodMs = static_cast<double>(defaultPeriod) / 10000.0;
+
 	CoTaskMem<WAVEFORMATEX> mixFormat;
 	hr = client->GetMixFormat(mixFormat.put());
 	if (FAILED(hr) || !mixFormat)

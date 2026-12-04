@@ -201,7 +201,7 @@ EqualizerAPO-XT는 Windows용 시스템 전체 이퀄라이저인 [Equalizer APO
   [Dynamic Velvet Decorrelator VST3](https://github.com/115dkk/Velvet-Noise-Decorrelator-VST3)도
   별도로 배포합니다.
 - 한 줄 서브우퍼 라우팅: `SubwooferRouting:`가 스피커 그룹별 크로스오버, 전용 베이스 경로, 물리 LFE 입력 보존, 경로별 게인·극성·지연·EQ, 출력 합산 행렬을 JSON 상태 하나로(인라인 또는 `*.swxt.json` 프로필) 실행합니다. 자동 헤드룸이 합산 출력을 지키고, 내장 프리셋은 이슈 #246의 원본 사슬을 샘플 단위로 재현합니다. 같은 MIT 라이선스 DSP 코어가 독립 실행형 `EAPO XT Subwoofer Routing` VST3 플러그인으로도 실려, 동일한 JSON 상태를 주고받습니다.
-- 엔드포인트 사이 전송: `Send: {엔드포인트} L=SUB1 R=SUB2`는 같은 컴퓨터의 다른 재생 엔드포인트 이퀄라이저로 채널을 넘기고, 이 엔드포인트의 채널을 그만큼 늦춰 시간을 맞추며, 받는 쪽 소리에 섞거나 대신할 수 있습니다. 장치 선택기의 전송 옵션을 켜면 받는 엔드포인트에서 아무것도 재생하지 않아도 처리가 돕니다.
+- 엔드포인트 사이 전송: `Send: {엔드포인트} L=SUB1 R=SUB2`는 같은 컴퓨터의 다른 재생 엔드포인트 이퀄라이저로 채널을 넘기고, 이 엔드포인트의 채널을 그만큼 늦춰 시간을 맞추며, 받는 쪽 소리에 섞거나 대신할 수 있습니다. 장치 선택기의 전송 옵션을 켜면 받는 엔드포인트에서 아무것도 재생하지 않아도 처리가 돕니다. Editor의 Send 카드에서는 엔드포인트, 섞기와 바꾸기, 지연을 고르고, 지연은 노브로 돌리며 기본값이 늘 보입니다.
 - 재생이 멈춘 뒤의 잔향: 재생 엔드포인트에서 장치 선택기의 '무음 버퍼 수정 허용'을 켜면, 마지막 프로그램이 재생을 멈춘 뒤에도 늦춘 소리와 컨볼루션 잔향이 끝까지 재생됩니다. 출력이 조용해질 때까지 장치가 계속 동작합니다([docs/features/tails.md](docs/features/tails.md)).
 - 마지막 디더: `Dither: TPDF auto`(또는 `NJAD`, `Naturalize`)는 줄의 위치와 관계없이 다른 모든 필터 뒤에서 모든 출력 채널을 장치가 받는 PCM 깊이로 줄입니다. NJAD와 Naturalize는 Airwindows에서 옮겼습니다. 공유 모드 16비트 장치에서는 Windows가 이미 디더를 넣으므로 이퀄라이저는 Windows에 맡깁니다([docs/features/dither.md](docs/features/dither.md)).
 - 이름으로 가상 채널을 만듭니다. `NewChannel: VC VRL VRR`은 장치에 없는 무음 채널을 선언하고 채널 선택에 더하므로, VST 업믹서가 늘린 출력을 받아 두었다가 `Copy:` 줄로 장치 채널에 다시 섞을 수 있습니다.

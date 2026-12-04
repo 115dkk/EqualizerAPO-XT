@@ -294,8 +294,17 @@ processes of one session would still share the `Local\` namespace.
 - `Latency` takes milliseconds by default, and whole samples with the
   `samples` suffix attached (`Latency=960samples`); a detached unit would be
   read as a broken assignment.
-- Mix or replace is chosen per Send line (`Mode=`), shown as a dropdown on the
-  Send card; mixing is the default.
+- Mix or replace is chosen per Send line (`Mode=`), shown as a two-way switch
+  on the Send card; mixing is the default.
+- The Send card shows the default latency at all times, under the latency
+  value (2026-12-05 rework). The number is twice the sending endpoint's
+  default processing period as Windows reports it
+  (`IAudioClient::GetDevicePeriod`, asked off the UI thread). The engine uses
+  twice its own maximum block, which is that period unless a program runs the
+  audio engine at a shorter one; this was not measured. Where Windows cannot
+  be asked (an absent endpoint), the card assumes 10 ms. Turning the knob
+  keeps the unit the line writes; a double-click returns to the default and
+  removes `Latency=` from the line.
 - Send sits with Device and Channel in the picker's Control group.
 - **Latency negotiation** (D following the receiver's period) is a follow-up.
   It belongs on the Send line as `Latency=Auto`, because the sender owns D and
