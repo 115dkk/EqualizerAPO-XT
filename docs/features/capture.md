@@ -147,4 +147,7 @@ sides of the cable to 48000 Hz before measuring (`PKEY_AudioEngine_DeviceFormat`
 then a restart of the audio service), records the two rates in the summary
 (`cableFormat`), and writes each impulse response at the rate of the
 endpoint it is for. PR #599 found this when its own `render-tail` phase made
-the same mistake.
+the same mistake. On the runner the recording endpoint's `Properties` key
+refuses Administrators a write, so the gate first makes Administrators its
+owner and gives them full access, which is what the product's install does
+to an endpoint key it cannot write (`ownershipTaken` in the summary).

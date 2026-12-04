@@ -415,12 +415,78 @@ function Get-EndpointMixRate([string] $flow, [string] $endpointGuid) {
     return [int][BitConverter]::ToUInt32([byte[]]$blob.Value, 12)
 }
 
+# Makes Administrators the owner of one HKLM key and gives them full access to
+# it, which is what the product does to an endpoint's key when it cannot write
+# there (WindowsRegistry::takeOwnership and makeWritable, called from
+# DeviceAPOInfo). A capture endpoint's Properties key refuses Administrators a
+# write on the hosted runner (PR #600's first run).
+function Grant-AdministratorsKeyAccess([string] $subKey) {
+    if (-not ('CaptureGateTokenPrivilege' -as [type])) {
+        Add-Type -TypeDefinition @'
+using System;
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+public static class CaptureGateTokenPrivilege {
+    [StructLayout(LayoutKind.Sequential, Pack = 4)]
+    private struct TokenPrivileges { public int Count; public long Luid; public int Attributes; }
+    [DllImport("advapi32.dll", SetLastError = true)]
+    private static extern bool OpenProcessToken(IntPtr process, int access, out IntPtr token);
+    [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    private static extern bool LookupPrivilegeValue(string system, string name, out long luid);
+    [DllImport("advapi32.dll", SetLastError = true)]
+    private static extern bool AdjustTokenPrivileges(IntPtr token, bool disableAll, ref TokenPrivileges state, int length, IntPtr previous, IntPtr returned);
+    [DllImport("kernel32.dll")]
+    private static extern IntPtr GetCurrentProcess();
+    [DllImport("kernel32.dll")]
+    private static extern bool CloseHandle(IntPtr handle);
+    public static void Enable(string name) {
+        IntPtr token;
+        // TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY
+        if (!OpenProcessToken(GetCurrentProcess(), 0x28, out token)) throw new Win32Exception();
+        try {
+            var state = new TokenPrivileges { Count = 1, Attributes = 2 };
+            if (!LookupPrivilegeValue(null, name, out state.Luid)) throw new Win32Exception();
+            if (!AdjustTokenPrivileges(token, false, ref state, 0, IntPtr.Zero, IntPtr.Zero)) throw new Win32Exception();
+            int error = Marshal.GetLastWin32Error();
+            // ERROR_NOT_ALL_ASSIGNED: the token does not hold the privilege.
+            if (error == 1300) throw new Win32Exception(error, name + " is not held by this process");
+        } finally {
+            CloseHandle(token);
+        }
+    }
+}
+'@
+    }
+    [CaptureGateTokenPrivilege]::Enable("SeTakeOwnershipPrivilege")
+    $administrators = [System.Security.Principal.SecurityIdentifier]::new("S-1-5-32-544")
+    $readWrite = [Microsoft.Win32.RegistryKeyPermissionCheck]::ReadWriteSubTree
+    $rights = [System.Security.AccessControl.RegistryRights]
+    $key = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey($subKey, $readWrite, $rights::TakeOwnership)
+    if (-not $key) { throw "HKLM\$subKey does not exist" }
+    try {
+        $security = $key.GetAccessControl([System.Security.AccessControl.AccessControlSections]::None)
+        $security.SetOwner($administrators)
+        $key.SetAccessControl($security)
+    } finally { $key.Close() }
+    $key = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey($subKey, $readWrite, $rights::ChangePermissions -bor $rights::ReadPermissions)
+    try {
+        $security = $key.GetAccessControl()
+        $security.AddAccessRule([System.Security.AccessControl.RegistryAccessRule]::new($administrators, $rights::FullControl,
+            [System.Security.AccessControl.InheritanceFlags]::ContainerInherit, [System.Security.AccessControl.PropagationFlags]::None,
+            [System.Security.AccessControl.AccessControlType]::Allow))
+        $key.SetAccessControl($security)
+    } finally { $key.Close() }
+}
+
 # Sets an endpoint's shared-mode rate in PKEY_AudioEngine_DeviceFormat (the
 # value the Sound control panel's default format writes) and keeps the
 # channel count and sample size. True when it changed something; the audio
-# service reads the value when it starts.
-function Set-EndpointMixRate([string] $flow, [string] $endpointGuid, [int] $rate) {
-    $key = "Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\$flow\$endpointGuid\Properties"
+# service reads the value when it starts. When the write is refused, the key
+# is made writable the way the product's install makes it, and the write
+# repeated; $granted (a list) then records the endpoint.
+function Set-EndpointMixRate([string] $flow, [string] $endpointGuid, [int] $rate, [System.Collections.ArrayList] $granted) {
+    $subKey = "SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\$flow\$endpointGuid\Properties"
+    $key = "Registry::HKEY_LOCAL_MACHINE\$subKey"
     $name = "{f19f064d-082c-4e27-bc73-6882a1bb8e4c},0"
     $property = (Get-ItemProperty -Path $key -ErrorAction Stop).PSObject.Properties[$name]
     if (-not $property -or $property.Value.Length -lt 24) { throw "$flow $endpointGuid has no device format" }
@@ -429,7 +495,14 @@ function Set-EndpointMixRate([string] $flow, [string] $endpointGuid, [int] $rate
     $blockAlign = [BitConverter]::ToUInt16($blob, 20)
     [BitConverter]::GetBytes([uint32]$rate).CopyTo($blob, 12)
     [BitConverter]::GetBytes([uint32]($rate * $blockAlign)).CopyTo($blob, 16)
-    Set-ItemProperty -Path $key -Name $name -Value $blob -Type Binary -ErrorAction Stop
+    try {
+        Set-ItemProperty -Path $key -Name $name -Value $blob -Type Binary -ErrorAction Stop
+    } catch {
+        Write-Host "cable format: $flow refused the write ($($_.Exception.Message)); taking ownership of its Properties key"
+        Grant-AdministratorsKeyAccess $subKey
+        Set-ItemProperty -Path $key -Name $name -Value $blob -Type Binary -ErrorAction Stop
+        if ($null -ne $granted) { [void]$granted.Add($flow) }
+    }
     return $true
 }
 
@@ -791,10 +864,10 @@ $summary.endpoints = [ordered]@{ render = $endpoints.Render; capture = $endpoint
 # endpoint's. With the two sides apart, the low-latency and render-tail
 # phases once ran without their convolution (PR #599). Impulse responses
 # still follow each endpoint's own rate in case setting it did not take.
-$cableFormat = [ordered]@{ target = $cableRate; changed = @(); render = $null; capture = $null; error = $null }
+$cableFormat = [ordered]@{ target = $cableRate; changed = @(); ownershipTaken = [System.Collections.ArrayList]::new(); render = $null; capture = $null; error = $null }
 foreach ($side in @(@{ Flow = "Render"; Guid = $endpoints.Render }, @{ Flow = "Capture"; Guid = $endpoints.Capture })) {
     try {
-        if (Set-EndpointMixRate $side.Flow $side.Guid $cableRate) { $cableFormat.changed += $side.Flow }
+        if (Set-EndpointMixRate $side.Flow $side.Guid $cableRate $cableFormat.ownershipTaken) { $cableFormat.changed += $side.Flow }
     } catch {
         $cableFormat.error = "$($side.Flow): $($_.Exception.Message)"
         Write-Warning "cable format: $($cableFormat.error)"
