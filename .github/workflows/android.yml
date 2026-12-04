@@ -590,6 +590,7 @@ jobs:
           # The Wine host filter against stand-ins for wineserver, the Windows
           # host and the relay: no Wine is installed or run here.
           ./build-host-engine/WineHostTests
+          ./build-host-engine/EditWireTests
           # What a plug-in file is (Android, Linux, Windows; from its ELF or PE
           # headers alone) and what the app's plug-in folders accept.
           ./build-host-engine/PluginFolderTests

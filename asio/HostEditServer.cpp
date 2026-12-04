@@ -1,0 +1,702 @@
+/*
+	This file is part of EqualizerAPO-XT, a system-wide equalizer.
+	Copyright (C) 2026 115dkk
+	SPDX-License-Identifier: GPL-2.0-or-later
+*/
+
+#include "asio/HostEditServer.h"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <exception>
+#include <limits>
+#include <optional>
+#include <span>
+#include <thread>
+#include <utility>
+
+#include "filters/VSTPluginCommand.h"
+#include "platform/windows/NamedPipeSecurity.h"
+#include "services/logging/Logging.h"
+#include "vst/VSTPluginInstance.h"
+#include "vst/VSTPluginLibrary.h"
+#include "vst/winehost/EditWire.h"
+
+namespace eapo::asio
+{
+namespace
+{
+	using eapo::vst::editwire::FrameHeader;
+	using eapo::vst::editwire::OpenRequest;
+	using eapo::vst::editwire::Parameter;
+	using eapo::vst::editwire::ReplyStatus;
+	using eapo::vst::editwire::RequestKind;
+	using eapo::vst::editwire::SetReply;
+
+	constexpr uint32_t maxEditSessions = 4;
+	constexpr size_t maxReplyStringUnits = 1024;
+	constexpr int editBlockFrames = 8192;
+
+	struct TransferResult
+	{
+		DWORD error = ERROR_SUCCESS;
+		DWORD bytes = 0;
+	};
+
+	TransferResult transferSome(HANDLE pipe, bool write, void* buffer, DWORD bytes,
+		ULONGLONG deadline) noexcept
+	{
+		winutil::UniqueHandle event(CreateEventW(nullptr, TRUE, FALSE, nullptr));
+		if (!event)
+			return {GetLastError(), 0};
+		OVERLAPPED overlapped = {};
+		overlapped.hEvent = event.get();
+		const BOOL started = write ? WriteFile(pipe, buffer, bytes, nullptr, &overlapped)
+			: ReadFile(pipe, buffer, bytes, nullptr, &overlapped);
+		if (!started && GetLastError() != ERROR_IO_PENDING)
+			return {GetLastError(), 0};
+
+		const ULONGLONG now = GetTickCount64();
+		const DWORD waitMs = now >= deadline ? 0
+			: static_cast<DWORD>((std::min<ULONGLONG>)(deadline - now, INFINITE - 1));
+		const DWORD waited = WaitForSingleObject(event.get(), waitMs);
+		DWORD transferred = 0;
+		if (waited != WAIT_OBJECT_0)
+		{
+			const DWORD error = waited == WAIT_FAILED ? GetLastError() : ERROR_TIMEOUT;
+			CancelIoEx(pipe, &overlapped);
+			GetOverlappedResult(pipe, &overlapped, &transferred, TRUE);
+			return {error, transferred};
+		}
+		if (!GetOverlappedResult(pipe, &overlapped, &transferred, FALSE))
+			return {GetLastError(), transferred};
+		return {ERROR_SUCCESS, transferred};
+	}
+
+	bool readHeader(HANDLE pipe, std::array<uint8_t, eapo::vst::editwire::frameHeaderBytes>& bytes,
+		uint32_t idleTimeoutMs, uint32_t frameTimeoutMs, ULONGLONG& frameDeadline) noexcept
+	{
+		size_t offset = 0;
+		ULONGLONG deadline = GetTickCount64() + idleTimeoutMs;
+		bool began = false;
+		while (offset < bytes.size())
+		{
+			TransferResult result = transferSome(pipe, false, bytes.data() + offset,
+				static_cast<DWORD>(bytes.size() - offset), deadline);
+			if (result.error != ERROR_SUCCESS || result.bytes == 0)
+				return false;
+			offset += result.bytes;
+			if (!began)
+			{
+				began = true;
+				frameDeadline = GetTickCount64() + frameTimeoutMs;
+				deadline = frameDeadline;
+			}
+		}
+		return true;
+	}
+
+	bool readExact(HANDLE pipe, std::span<uint8_t> bytes, ULONGLONG deadline) noexcept
+	{
+		size_t offset = 0;
+		while (offset < bytes.size())
+		{
+			TransferResult result = transferSome(pipe, false, bytes.data() + offset,
+				static_cast<DWORD>(bytes.size() - offset), deadline);
+			if (result.error != ERROR_SUCCESS || result.bytes == 0)
+				return false;
+			offset += result.bytes;
+		}
+		return true;
+	}
+
+	bool writeExact(HANDLE pipe, std::span<const uint8_t> bytes, uint32_t timeoutMs) noexcept
+	{
+		size_t offset = 0;
+		const ULONGLONG deadline = GetTickCount64() + timeoutMs;
+		while (offset < bytes.size())
+		{
+			TransferResult result = transferSome(pipe, true,
+				const_cast<uint8_t*>(bytes.data() + offset),
+				static_cast<DWORD>(bytes.size() - offset), deadline);
+			if (result.error != ERROR_SUCCESS || result.bytes == 0)
+				return false;
+			offset += result.bytes;
+		}
+		return true;
+	}
+
+	// DisconnectNamedPipe throws away reply bytes the client has not read yet,
+	// and FlushFileBuffers would wait for them without a deadline. A client
+	// reads its reply and then closes its end, so wait for that close, up to
+	// the deadline, before disconnecting.
+	void awaitClientClose(HANDLE pipe, uint32_t timeoutMs) noexcept
+	{
+		const ULONGLONG deadline = GetTickCount64() + timeoutMs;
+		uint8_t discarded = 0;
+		while (true)
+		{
+			const TransferResult result = transferSome(pipe, false, &discarded, 1, deadline);
+			if (result.error != ERROR_SUCCESS || result.bytes == 0)
+				return;
+		}
+	}
+
+	std::u16string toWireText(std::wstring_view text, size_t limit = (std::numeric_limits<size_t>::max)())
+	{
+		static_assert(sizeof(wchar_t) == sizeof(char16_t));
+		const size_t units = (std::min)(text.size(), limit);
+		std::u16string result;
+		result.reserve(units);
+		for (size_t index = 0; index < units; ++index)
+			result.push_back(static_cast<char16_t>(text[index]));
+		return result;
+	}
+
+	std::wstring fromWireText(std::u16string_view text)
+	{
+		static_assert(sizeof(wchar_t) == sizeof(char16_t));
+		std::wstring result;
+		result.reserve(text.size());
+		for (char16_t unit : text)
+			result.push_back(static_cast<wchar_t>(unit));
+		return result;
+	}
+
+	std::wstring fileNameOnly(std::wstring_view path)
+	{
+		const size_t separator = path.find_last_of(L"\\/");
+		return std::wstring(separator == std::wstring_view::npos ? path : path.substr(separator + 1));
+	}
+
+	bool sendFrame(HANDLE pipe, ReplyStatus status, std::span<const uint8_t> payload,
+		uint32_t timeoutMs) noexcept
+	{
+		const auto frame = eapo::vst::editwire::encodeFrame(static_cast<uint32_t>(status), payload);
+		return frame && writeExact(pipe, *frame, timeoutMs);
+	}
+
+	bool sendFailure(HANDLE pipe, ReplyStatus status, std::wstring_view message,
+		uint32_t timeoutMs) noexcept
+	{
+		const auto payload = eapo::vst::editwire::encodeFailure(
+			toWireText(message, maxReplyStringUnits));
+		return payload && sendFrame(pipe, status, *payload, timeoutMs);
+	}
+
+	class ActivityFinishScope
+	{
+	public:
+		explicit ActivityFinishScope(HostActivity& activity) : activity_(activity) {}
+		~ActivityFinishScope() { activity_.finished(); }
+		ActivityFinishScope(const ActivityFinishScope&) = delete;
+		ActivityFinishScope& operator=(const ActivityFinishScope&) = delete;
+	private:
+		HostActivity& activity_;
+	};
+}
+
+struct HostEditServer::SessionControl
+{
+	explicit SessionControl(winutil::UniqueHandle value) : pipe(std::move(value)) {}
+	std::mutex mutex;
+	winutil::UniqueHandle pipe;
+	std::atomic<bool> finished{false};
+};
+
+struct HostEditServer::Worker
+{
+	std::shared_ptr<SessionControl> control;
+	std::thread thread;
+};
+
+HostEditServer::HostEditServer(HostEditOptions options, HostActivity& activity)
+	: options_(std::move(options)), activity_(activity)
+{
+	if (options_.endpoint.empty())
+		options_.endpoint = HostNames::defaultEndpoint();
+	workers_.reserve(maxEditSessions);
+}
+
+HostEditServer::~HostEditServer()
+{
+	requestStop();
+	stopAndJoinWorkers();
+}
+
+void HostEditServer::requestStop() noexcept
+{
+	stopping_.store(true, std::memory_order_release);
+	std::lock_guard<std::mutex> workersLock(workersMutex_);
+	for (const auto& worker : workers_)
+	{
+		std::lock_guard<std::mutex> pipeLock(worker->control->mutex);
+		if (worker->control->pipe)
+			CancelIoEx(worker->control->pipe.get(), nullptr);
+	}
+}
+
+void HostEditServer::reapFinishedWorkers()
+{
+	std::lock_guard<std::mutex> lock(workersMutex_);
+	for (auto it = workers_.begin(); it != workers_.end();)
+	{
+		if (!(*it)->control->finished.load(std::memory_order_acquire))
+		{
+			++it;
+			continue;
+		}
+		if ((*it)->thread.joinable())
+			(*it)->thread.join();
+		it = workers_.erase(it);
+	}
+}
+
+void HostEditServer::stopAndJoinWorkers() noexcept
+{
+	std::vector<std::unique_ptr<Worker>> workers;
+	{
+		std::lock_guard<std::mutex> lock(workersMutex_);
+		workers.swap(workers_);
+	}
+	for (auto& worker : workers)
+	{
+		std::lock_guard<std::mutex> pipeLock(worker->control->mutex);
+		if (worker->control->pipe)
+			CancelIoEx(worker->control->pipe.get(), nullptr);
+	}
+	for (const auto& worker : workers)
+	{
+		if (worker->thread.joinable())
+			worker->thread.join();
+	}
+}
+
+void HostEditServer::serveSession(const std::shared_ptr<SessionControl>& control) noexcept
+{
+	ActivityFinishScope activityFinished(activity_);
+	HANDLE pipe = INVALID_HANDLE_VALUE;
+	{
+		std::lock_guard<std::mutex> lock(control->mutex);
+		pipe = control->pipe.get();
+	}
+
+	VSTPluginInstancePtr instance;
+	VSTPluginCommand command;
+	bool helloCompleted = false;
+	bool closeRequested = false;
+	std::wstring pluginFileName;
+
+	while (!stopping_.load(std::memory_order_acquire) && !closeRequested)
+	{
+		std::array<uint8_t, eapo::vst::editwire::frameHeaderBytes> headerBytes{};
+		ULONGLONG frameDeadline = 0;
+		if (!readHeader(pipe, headerBytes, options_.idleTimeoutMs, options_.frameTimeoutMs, frameDeadline))
+			break;
+		const std::optional<FrameHeader> header = eapo::vst::editwire::decodeFrameHeader(headerBytes);
+		if (!header)
+		{
+			sendFailure(pipe, ReplyStatus::BadRequest, L"The frame header is invalid or too large.", options_.frameTimeoutMs);
+			break;
+		}
+
+		std::vector<uint8_t> payload;
+		try
+		{
+			payload.resize(header->bytes);
+		}
+		catch (...)
+		{
+			sendFailure(pipe, ReplyStatus::BadRequest, L"The frame payload could not be allocated.", options_.frameTimeoutMs);
+			break;
+		}
+		if (!payload.empty() && !readExact(pipe, payload, frameDeadline))
+			break;
+
+		const RequestKind kind = static_cast<RequestKind>(header->kindOrStatus);
+		try
+		{
+			switch (kind)
+			{
+			case RequestKind::Hello:
+			{
+				const auto requestedVersion = eapo::vst::editwire::decodeHelloRequest(payload);
+				if (!requestedVersion || helloCompleted)
+				{
+					sendFailure(pipe, ReplyStatus::BadRequest, L"The Hello request is malformed.", options_.frameTimeoutMs);
+					break;
+				}
+				const auto reply = eapo::vst::editwire::encodeHelloReply();
+				if (!reply || !sendFrame(pipe, ReplyStatus::Ok, *reply, options_.frameTimeoutMs))
+					closeRequested = true;
+				helloCompleted = *requestedVersion == eapo::vst::editwire::editProtocolVersion;
+				if (!helloCompleted)
+					closeRequested = true;
+				break;
+			}
+			case RequestKind::Open:
+			{
+				if (!helloCompleted || instance)
+				{
+					sendFailure(pipe, ReplyStatus::BadRequest, L"The edit session cannot open another plug-in.", options_.frameTimeoutMs);
+					break;
+				}
+				const auto request = eapo::vst::editwire::decodeOpenRequest(payload);
+				if (!request || request->reserved != 0 || request->channels == 0 || request->channels > 1024
+					|| !std::isfinite(request->sampleRate) || request->sampleRate <= 0.0
+					|| request->sampleRate > (std::numeric_limits<float>::max)())
+				{
+					sendFailure(pipe, ReplyStatus::BadRequest, L"The Open request is malformed.", options_.frameTimeoutMs);
+					break;
+				}
+
+				VSTPluginCommand candidateCommand = VSTPluginCommand::parse(fromWireText(request->parameters));
+				pluginFileName = fileNameOnly(candidateCommand.libraryPath);
+				if (!candidateCommand.valid || candidateCommand.libraryPath.empty())
+				{
+					sendFailure(pipe, ReplyStatus::BadRequest, L"The VSTPlugin command is invalid.", options_.frameTimeoutMs);
+					break;
+				}
+				auto loaded = VSTPluginLibrary::load(candidateCommand.libraryPath);
+				if (!loaded.succeeded())
+				{
+					sendFailure(pipe, ReplyStatus::PluginFailed, L"The plug-in library could not be loaded.", options_.frameTimeoutMs);
+					break;
+				}
+				VSTPluginInstancePtr candidate = VSTPluginInstance::create(
+					loaded.library, VSTPluginInstance::ProcessLevel::User);
+				if (!candidate || !candidate->initialize())
+				{
+					sendFailure(pipe, ReplyStatus::PluginFailed, L"The plug-in instance could not be initialized.", options_.frameTimeoutMs);
+					break;
+				}
+				VSTPluginInstance::NegotiationRequest negotiation;
+				negotiation.channelCount = static_cast<int>(request->channels);
+				negotiation.stereoInput = candidateCommand.stereoInput;
+				if (candidateCommand.hasBusContract)
+					negotiation.contract = candidateCommand.busContract;
+				const auto negotiated = candidate->negotiate(negotiation);
+				if (!negotiated.accepted)
+				{
+					sendFailure(pipe, ReplyStatus::PluginFailed, L"The plug-in refused the requested channel layout.", options_.frameTimeoutMs);
+					break;
+				}
+				const auto restored = candidate->writeToEffect(candidateCommand.chunkData, candidateCommand.paramMap);
+				if (!restored)
+				{
+					sendFailure(pipe, ReplyStatus::PluginFailed, L"The plug-in refused its saved state.", options_.frameTimeoutMs);
+					break;
+				}
+				if (!candidate->prepareForProcessing(static_cast<float>(request->sampleRate), editBlockFrames,
+					VSTPluginInstance::InputWidth::Float))
+				{
+					sendFailure(pipe, ReplyStatus::PluginFailed, L"The plug-in could not prepare for editing.", options_.frameTimeoutMs);
+					break;
+				}
+				const std::wstring name = candidate->getName();
+				const auto reply = eapo::vst::editwire::encodeOpenReply(
+					toWireText(name, maxReplyStringUnits));
+				if (!reply || !sendFrame(pipe, ReplyStatus::Ok, *reply, options_.frameTimeoutMs))
+				{
+					closeRequested = true;
+					break;
+				}
+				command = std::move(candidateCommand);
+				instance = std::move(candidate);
+				break;
+			}
+			case RequestKind::List:
+			{
+				if (!helloCompleted || !eapo::vst::editwire::decodeListRequest(payload))
+				{
+					sendFailure(pipe, ReplyStatus::BadRequest, L"The List request is malformed.", options_.frameTimeoutMs);
+					break;
+				}
+				if (!instance)
+				{
+					sendFailure(pipe, ReplyStatus::NotOpen, L"No plug-in is open.", options_.frameTimeoutMs);
+					break;
+				}
+				std::vector<VSTPluginInstance::ParameterInfo> listed;
+				if (!instance->listParameters(listed))
+				{
+					sendFailure(pipe, ReplyStatus::Unsupported, L"The plug-in does not expose a parameter list.", options_.frameTimeoutMs);
+					break;
+				}
+				std::vector<Parameter> replyParameters;
+				replyParameters.reserve(listed.size());
+				bool invalidValue = false;
+				for (const auto& source : listed)
+				{
+					if (!std::isfinite(source.value) || source.value < 0.0 || source.value > 1.0)
+					{
+						invalidValue = true;
+						break;
+					}
+					Parameter target;
+					target.id = source.id;
+					target.flags = (source.writable ? eapo::vst::editwire::parameterFlagWritable : 0u)
+						| (source.readOnly ? eapo::vst::editwire::parameterFlagReadOnly : 0u)
+						| (source.hidden ? eapo::vst::editwire::parameterFlagHidden : 0u);
+					target.value = source.value;
+					target.name = toWireText(source.name, maxReplyStringUnits);
+					target.unit = toWireText(source.unit, maxReplyStringUnits);
+					target.display = toWireText(source.display, maxReplyStringUnits);
+					replyParameters.push_back(std::move(target));
+				}
+				if (invalidValue)
+				{
+					sendFailure(pipe, ReplyStatus::PluginFailed, L"The plug-in reported an invalid parameter value.", options_.frameTimeoutMs);
+					break;
+				}
+				const auto reply = eapo::vst::editwire::encodeListReply(replyParameters);
+				if (!reply)
+					sendFailure(pipe, ReplyStatus::PluginFailed, L"The parameter list is too large.", options_.frameTimeoutMs);
+				else if (!sendFrame(pipe, ReplyStatus::Ok, *reply, options_.frameTimeoutMs))
+					closeRequested = true;
+				break;
+			}
+			case RequestKind::Set:
+			{
+				if (!helloCompleted)
+				{
+					sendFailure(pipe, ReplyStatus::BadRequest, L"Hello must complete before Set.", options_.frameTimeoutMs);
+					break;
+				}
+				const auto request = eapo::vst::editwire::decodeSetRequest(payload);
+				if (!request || !std::isfinite(request->value) || request->value < 0.0 || request->value > 1.0)
+				{
+					sendFailure(pipe, ReplyStatus::BadRequest, L"The Set request is malformed.", options_.frameTimeoutMs);
+					break;
+				}
+				if (!instance)
+				{
+					sendFailure(pipe, ReplyStatus::NotOpen, L"No plug-in is open.", options_.frameTimeoutMs);
+					break;
+				}
+				double actual = 0.0;
+				std::wstring display;
+				if (!instance->setParameter(request->id, request->value, actual, display))
+				{
+					sendFailure(pipe, ReplyStatus::Unsupported, L"The parameter is not writable.", options_.frameTimeoutMs);
+					break;
+				}
+				if (!std::isfinite(actual) || actual < 0.0 || actual > 1.0)
+				{
+					sendFailure(pipe, ReplyStatus::PluginFailed, L"The plug-in reported an invalid parameter value.", options_.frameTimeoutMs);
+					break;
+				}
+				SetReply setReply;
+				setReply.value = actual;
+				setReply.display = toWireText(display, maxReplyStringUnits);
+				const auto reply = eapo::vst::editwire::encodeSetReply(setReply);
+				if (!reply || !sendFrame(pipe, ReplyStatus::Ok, *reply, options_.frameTimeoutMs))
+					closeRequested = true;
+				break;
+			}
+			case RequestKind::Read:
+			{
+				if (!helloCompleted || !eapo::vst::editwire::decodeReadRequest(payload))
+				{
+					sendFailure(pipe, ReplyStatus::BadRequest, L"The Read request is malformed.", options_.frameTimeoutMs);
+					break;
+				}
+				if (!instance)
+				{
+					sendFailure(pipe, ReplyStatus::NotOpen, L"No plug-in is open.", options_.frameTimeoutMs);
+					break;
+				}
+				instance->readFromEffect(command.chunkData, command.paramMap);
+				const auto reply = eapo::vst::editwire::encodeReadReply(toWireText(command.serialize()));
+				if (!reply)
+					sendFailure(pipe, ReplyStatus::PluginFailed, L"The plug-in state is too large.", options_.frameTimeoutMs);
+				else if (!sendFrame(pipe, ReplyStatus::Ok, *reply, options_.frameTimeoutMs))
+					closeRequested = true;
+				break;
+			}
+			case RequestKind::Close:
+				if (!helloCompleted || !eapo::vst::editwire::decodeCloseRequest(payload))
+					sendFailure(pipe, ReplyStatus::BadRequest, L"The Close request is malformed.", options_.frameTimeoutMs);
+				else
+				{
+					instance.reset();
+					const auto reply = eapo::vst::editwire::encodeCloseReply();
+					if (reply)
+						sendFrame(pipe, ReplyStatus::Ok, *reply, options_.frameTimeoutMs);
+					closeRequested = true;
+				}
+				break;
+			default:
+				sendFailure(pipe, ReplyStatus::BadRequest, L"The request kind is unknown.", options_.frameTimeoutMs);
+				break;
+			}
+		}
+		catch (const std::exception& error)
+		{
+			LogFStatic(L"VST edit host: plug-in %s threw a C++ exception: %S",
+				pluginFileName.empty() ? L"(not open)" : pluginFileName.c_str(), error.what());
+			sendFailure(pipe, ReplyStatus::PluginFailed, L"The plug-in call failed.", options_.frameTimeoutMs);
+		}
+		catch (...)
+		{
+			LogFStatic(L"VST edit host: plug-in %s threw an exception of unknown type",
+				pluginFileName.empty() ? L"(not open)" : pluginFileName.c_str());
+			sendFailure(pipe, ReplyStatus::PluginFailed, L"The plug-in call failed.", options_.frameTimeoutMs);
+		}
+	}
+
+	instance.reset();
+	// The last reply (Close, or a failure that ended the session) is still in
+	// the pipe; a client that went away returns from this at once.
+	if (!stopping_.load(std::memory_order_acquire))
+		awaitClientClose(pipe, options_.frameTimeoutMs);
+	{
+		std::lock_guard<std::mutex> lock(control->mutex);
+		if (control->pipe)
+		{
+			DisconnectNamedPipe(control->pipe.get());
+			control->pipe.reset();
+		}
+	}
+	activeSessions_.fetch_sub(1, std::memory_order_acq_rel);
+	control->finished.store(true, std::memory_order_release);
+}
+
+int HostEditServer::run() noexcept
+{
+	const std::wstring pipeName = HostNames::pipe(options_.endpoint) + L".edit";
+	winutil::pipes::PipeSecurity security(winutil::pipes::userOnlySddl(winutil::pipes::currentUserSid()));
+	if (!security.valid())
+	{
+		LogFStatic(L"VST edit host: the pipe security descriptor could not be built (error %lu)", security.error());
+		return 2;
+	}
+	const auto createInstance = [&](bool first) {
+		return winutil::UniqueHandle(CreateNamedPipeW(pipeName.c_str(),
+			PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED | (first ? FILE_FLAG_FIRST_PIPE_INSTANCE : 0),
+			PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT, PIPE_UNLIMITED_INSTANCES,
+			64 * 1024, 64 * 1024, 0, security.attributes()));
+	};
+
+	LogFStatic(L"VST edit host: listening on %s", pipeName.c_str());
+	bool first = true;
+	int result = 0;
+	while (!stopping_.load(std::memory_order_acquire))
+	{
+		reapFinishedWorkers();
+		winutil::UniqueHandle pipe(createInstance(first));
+		first = false;
+		if (!pipe)
+		{
+			const DWORD error = GetLastError();
+			if (error == ERROR_ACCESS_DENIED)
+				LogFStatic(L"VST edit host: another program already holds %s", pipeName.c_str());
+			else
+				LogFStatic(L"VST edit host: the pipe could not be created (error %lu)", error);
+			result = 2;
+			break;
+		}
+
+		winutil::UniqueHandle event(CreateEventW(nullptr, TRUE, FALSE, nullptr));
+		if (!event)
+		{
+			result = 2;
+			break;
+		}
+		OVERLAPPED overlapped = {};
+		overlapped.hEvent = event.get();
+		bool connected = ConnectNamedPipe(pipe.get(), &overlapped) != FALSE;
+		const DWORD connectError = connected ? ERROR_SUCCESS : GetLastError();
+		if (connectError == ERROR_PIPE_CONNECTED)
+			connected = true;
+		else if (!connected && connectError != ERROR_IO_PENDING)
+		{
+			LogFStatic(L"VST edit host: the pipe could not accept a connection (error %lu)", connectError);
+			result = 2;
+			break;
+		}
+
+		DWORD transferred = 0;
+		while (!connected && !stopping_.load(std::memory_order_acquire))
+		{
+			const DWORD waited = WaitForSingleObject(event.get(), 250);
+			if (waited == WAIT_OBJECT_0)
+			{
+				connected = GetOverlappedResult(pipe.get(), &overlapped, &transferred, FALSE) != FALSE;
+				if (!connected)
+				{
+					const DWORD error = GetLastError();
+					if (error != ERROR_OPERATION_ABORTED)
+						LogFStatic(L"VST edit host: a pipe connection failed (error %lu)", error);
+				}
+				break;
+			}
+			if (waited == WAIT_FAILED)
+			{
+				result = 2;
+				break;
+			}
+		}
+		if (!connected)
+		{
+			CancelIoEx(pipe.get(), &overlapped);
+			GetOverlappedResult(pipe.get(), &overlapped, &transferred, TRUE);
+			if (result != 0 || stopping_.load(std::memory_order_acquire))
+				break;
+			continue;
+		}
+
+		if (activeSessions_.load(std::memory_order_acquire) >= maxEditSessions)
+		{
+			sendFailure(pipe.get(), ReplyStatus::BadRequest,
+				L"The host already has four edit sessions.", options_.frameTimeoutMs);
+			// This thread accepts the next connection, so the wait is short.
+			awaitClientClose(pipe.get(), (std::min)(options_.frameTimeoutMs, 2000u));
+			DisconnectNamedPipe(pipe.get());
+			continue;
+		}
+
+		try
+		{
+			auto control = std::make_shared<SessionControl>(std::move(pipe));
+			auto worker = std::make_unique<Worker>();
+			worker->control = control;
+			Worker* inserted = worker.get();
+			{
+				std::lock_guard<std::mutex> lock(workersMutex_);
+				workers_.push_back(std::move(worker));
+			}
+			activeSessions_.fetch_add(1, std::memory_order_acq_rel);
+			activity_.started();
+			try
+			{
+				inserted->thread = std::thread([this, control] { serveSession(control); });
+			}
+			catch (...)
+			{
+				activity_.finished();
+				activeSessions_.fetch_sub(1, std::memory_order_acq_rel);
+				std::lock_guard<std::mutex> lock(workersMutex_);
+				const auto entry = std::find_if(workers_.begin(), workers_.end(),
+					[inserted](const std::unique_ptr<Worker>& value) { return value.get() == inserted; });
+				if (entry != workers_.end())
+					workers_.erase(entry);
+				throw;
+			}
+		}
+		catch (...)
+		{
+			LogFStatic(L"VST edit host: a session worker could not be started");
+			result = 2;
+			break;
+		}
+	}
+
+	stopping_.store(true, std::memory_order_release);
+	requestStop();
+	stopAndJoinWorkers();
+	LogFStatic(L"VST edit host: stopped");
+	return result;
+}
+}

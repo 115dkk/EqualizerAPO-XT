@@ -3,18 +3,19 @@
 	Copyright (C) 2026 115dkk
 	SPDX-License-Identifier: GPL-2.0-or-later
 
-	EqualizerAPOHost.exe: the engine host for ASIO streams
-	(docs/architecture/asio-host-study.md, sections 9-10). One per session
-	endpoint, started on demand by the first wrapper that needs it. The shared
-	HostControlServer owns the named-pipe protocol and idle lifetime, and
-	StreamHost maps each requested ring and starts its engine thread. This file
-	parses the process arguments and assembles those parts.
+	EqualizerAPOHost.exe: the engine host for ASIO streams and independent VST
+	parameter-edit sessions. One process serves each session endpoint, started on
+	demand by the first wrapper that needs it. HostControlServer owns the stream
+	control protocol and idle lifetime, StreamHost maps each requested ring, and
+	HostEditServer serves the endpoint's .edit pipe. This file parses the process
+	arguments and assembles those parts.
 */
 
 #include <thread>
 
 #include "EqualizerAPOHost/Keepalive.h"
 #include "asio/HostControlServer.h"
+#include "asio/HostEditServer.h"
 #include "asio/HostLaunch.h"
 #include "asio/StreamHost.h"
 #include "services/logging/Logging.h"
@@ -51,6 +52,10 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int)
 		// HostControlServer calls this handler inside catch (...) and answers
 		// the client with a failure reply.
 		[&streams](eapo::asio::HostOpenRequest request) {return streams.open(request);});
+	eapo::asio::HostEditOptions editOptions;
+	editOptions.endpoint = arguments.endpoint;
+	eapo::asio::HostEditServer editServer(editOptions, activity);
+	std::jthread editThread([&editServer] { editServer.run(); });
 
 	int result;
 	{
@@ -60,6 +65,8 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int)
 		std::jthread keepalive = startKeepalive(activity);
 		result = server.run();
 	}
+	editServer.requestStop();
+	editThread.join();
 	streams.stop();
 	ReleaseMutex(owner.get());
 	return result;

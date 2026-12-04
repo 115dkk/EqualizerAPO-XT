@@ -157,6 +157,21 @@ public:
 		const std::unordered_map<std::wstring, float>& paramMap) = 0;
 	virtual void readFromEffect(std::wstring& chunkData,
 		std::unordered_map<std::wstring, float>& paramMap) const = 0;
+
+	struct ParameterInfo
+	{
+		uint32_t id = 0;
+		std::wstring name;
+		std::wstring unit;
+		std::wstring display;
+		double value = 0.0;
+		bool writable = false;
+		bool readOnly = false;
+		bool hidden = false;
+	};
+	virtual bool listParameters(std::vector<ParameterInfo>&) const { return false; }
+	virtual bool setParameter(uint32_t, double, double&, std::wstring&) { return false; }
+
 	using WritableParameterValues = std::vector<std::pair<uint32_t, double>>;
 	// VST3-only semantic state used by the Editor to set aside volatile raw
 	// state and read-only meters. VST2 keeps its existing chunk comparison.

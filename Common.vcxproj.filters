@@ -325,6 +325,9 @@
     <ClInclude Include="vst\PanelOpening.h">
       <Filter>vst</Filter>
     </ClInclude>
+    <ClInclude Include="vst\winehost\EditWire.h">
+      <Filter>vst</Filter>
+    </ClInclude>
     <ClInclude Include="vst\VSTPluginInstance.h">
       <Filter>text</Filter>
     </ClInclude>

@@ -33,6 +33,16 @@ using vstchunk::encodeBase64;
 
 namespace
 {
+	// What the parameter-edit session (vst/winehost/EditWire.h) offers for
+	// writing: a value the plug-in lets a host automate, without the
+	// program-change and bypass switches. Read-only and hidden ones stay listed.
+	bool isEditSessionWritable(int32 flags)
+	{
+		const int32 blocked = Steinberg::Vst::ParameterInfo::kIsReadOnly | Steinberg::Vst::ParameterInfo::kIsHidden
+			| Steinberg::Vst::ParameterInfo::kIsProgramChange | Steinberg::Vst::ParameterInfo::kIsBypass;
+		return (flags & Steinberg::Vst::ParameterInfo::kCanAutomate) != 0 && (flags & blocked) == 0;
+	}
+
 	// Audit #250 F047: VST3's String128 carries no termination promise (the
 	// VST2 side already force-terminates its buffers). Bound the read.
 	wstring fromString128(const String128& text)
@@ -210,9 +220,9 @@ VSTPluginInstance::StateRestoreResult VST3Instance::writeToEffect(const std::wst
 		{
 			for (int32 i = 0; i < vst3Controller->getParameterCount(); i++)
 			{
-				ParameterInfo info;
+				Steinberg::Vst::ParameterInfo info;
 				if (vst3Controller->getParameterInfo(i, info) == kResultOk
-					&& (info.flags & ParameterInfo::kIsReadOnly) == 0
+					&& (info.flags & Steinberg::Vst::ParameterInfo::kIsReadOnly) == 0
 					&& it.first == fromString128(info.title))
 				{
 					vst3Controller->setParamNormalized(info.id, it.second);
@@ -257,7 +267,7 @@ void VST3Instance::readFromEffect(std::wstring& chunkData,
 	{
 		for (int32 i = 0; i < vst3Controller->getParameterCount(); i++)
 		{
-			ParameterInfo info;
+			Steinberg::Vst::ParameterInfo info;
 			if (vst3Controller->getParameterInfo(i, info) == kResultOk)
 				parameters.push_back({ info.id, vst3Controller->getParamNormalized(info.id) });
 		}
@@ -272,11 +282,70 @@ void VST3Instance::readFromEffect(std::wstring& chunkData,
 	{
 		for (int32 i = 0; i < vst3Controller->getParameterCount(); i++)
 		{
-			ParameterInfo info;
+			Steinberg::Vst::ParameterInfo info;
 			if (vst3Controller->getParameterInfo(i, info) == kResultOk)
 				paramMap[fromString128(info.title)] = (float)vst3Controller->getParamNormalized(info.id);
 		}
 	}
+}
+
+bool VST3Instance::listParameters(vector<VSTPluginInstance::ParameterInfo>& out) const
+{
+	out.clear();
+	if (vst3Controller == NULL)
+		return false;
+	const int32 count = vst3Controller->getParameterCount();
+	if (count < 0 || count > 1000000)
+		return false;
+
+	out.reserve(static_cast<size_t>(count));
+	for (int32 index = 0; index < count; ++index)
+	{
+		Steinberg::Vst::ParameterInfo pluginInfo;
+		if (vst3Controller->getParameterInfo(index, pluginInfo) != kResultOk)
+			continue;
+
+		VSTPluginInstance::ParameterInfo info;
+		info.id = pluginInfo.id;
+		info.name = fromString128(pluginInfo.title);
+		info.unit = fromString128(pluginInfo.units);
+		info.value = vst3Controller->getParamNormalized(pluginInfo.id);
+		info.readOnly = (pluginInfo.flags & Steinberg::Vst::ParameterInfo::kIsReadOnly) != 0;
+		info.hidden = (pluginInfo.flags & Steinberg::Vst::ParameterInfo::kIsHidden) != 0;
+		info.writable = isEditSessionWritable(pluginInfo.flags);
+		String128 display = {};
+		if (vst3Controller->getParamStringByValue(pluginInfo.id, info.value, display) == kResultOk)
+			info.display = fromString128(display);
+		out.push_back(std::move(info));
+	}
+	return true;
+}
+
+bool VST3Instance::setParameter(uint32_t id, double normalized, double& actual, wstring& display)
+{
+	display.clear();
+	if (vst3Controller == NULL)
+		return false;
+	bool writable = false;
+	for (int32 i = 0; i < vst3Controller->getParameterCount(); i++)
+	{
+		Steinberg::Vst::ParameterInfo info;
+		if (vst3Controller->getParameterInfo(i, info) == kResultOk && info.id == id)
+		{
+			writable = isEditSessionWritable(info.flags);
+			break;
+		}
+	}
+	if (!writable || vst3Controller->setParamNormalized(id, normalized) != kResultOk)
+		return false;
+
+	actual = vst3Controller->getParamNormalized(id);
+	if (!onVST3ParameterEdit(id, actual))
+		return false;
+	String128 text = {};
+	if (vst3Controller->getParamStringByValue(id, actual, text) == kResultOk)
+		display = fromString128(text);
+	return true;
 }
 
 bool VST3Instance::isVST3ParameterWritable(ParamID id) const
@@ -285,9 +354,9 @@ bool VST3Instance::isVST3ParameterWritable(ParamID id) const
 		return false;
 	for (int32 i = 0; i < vst3Controller->getParameterCount(); i++)
 	{
-		ParameterInfo info;
+		Steinberg::Vst::ParameterInfo info;
 		if (vst3Controller->getParameterInfo(i, info) == kResultOk && info.id == id)
-			return (info.flags & ParameterInfo::kIsReadOnly) == 0;
+			return (info.flags & Steinberg::Vst::ParameterInfo::kIsReadOnly) == 0;
 	}
 	return false;
 }
@@ -298,9 +367,9 @@ bool VST3Instance::isVST3ParameterReadOnly(ParamID id) const
 		return false;
 	for (int32 i = 0; i < vst3Controller->getParameterCount(); i++)
 	{
-		ParameterInfo info;
+		Steinberg::Vst::ParameterInfo info;
 		if (vst3Controller->getParameterInfo(i, info) == kResultOk && info.id == id)
-			return (info.flags & ParameterInfo::kIsReadOnly) != 0;
+			return (info.flags & Steinberg::Vst::ParameterInfo::kIsReadOnly) != 0;
 	}
 	return false;
 }
@@ -313,9 +382,9 @@ bool VST3Instance::readWritableParameterValues(WritableParameterValues& values) 
 		return false;
 	for (int32 i = 0; i < vst3Controller->getParameterCount(); i++)
 	{
-		ParameterInfo info;
+		Steinberg::Vst::ParameterInfo info;
 		if (vst3Controller->getParameterInfo(i, info) == kResultOk
-			&& (info.flags & ParameterInfo::kIsReadOnly) == 0)
+			&& (info.flags & Steinberg::Vst::ParameterInfo::kIsReadOnly) == 0)
 			values.emplace_back(info.id, vst3Controller->getParamNormalized(info.id));
 	}
 	return true;
