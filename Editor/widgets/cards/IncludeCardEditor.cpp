@@ -207,8 +207,17 @@ void IncludeCardEditor::importToConfig()
 	reference->setResolvedPath(currentFileInfo().absoluteFilePath());
 	if (!reference->importIntoConfig(this, filterTable->getConfigPath()))
 		return;
+	// Kept aside: nothing below may rely on this card outliving its update.
+	FilterTable* table = filterTable;
+	const QVector<EqAPO::Import::PlacedFile> placed = reference->lastImport();
 	updateFileInfo();
 	emit updateModel();
+	// A tab still showing the original included file would keep editing a
+	// file the configuration no longer reads, and its rows would judge their
+	// files from the original's folder: the copy works while the tab says
+	// the audio service cannot read it. The window moves such a tab to the
+	// copy (after this call returns, since it rebuilds that tab's rows).
+	table->reportImportedFiles(placed);
 }
 
 #include "FilterCardEditorRegistry.h"

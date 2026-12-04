@@ -63,6 +63,7 @@
 // Complete type for frameChildForwarder's destructor in ~MainWindow.
 #ifdef Q_OS_WIN
 #include "Editor/helpers/WindowFrameHitTest.h"
+#include "Editor/helpers/SingleInstance.h"
 #endif
 #include "Editor/phone/PhoneLayout.h"
 #include "Editor/widgets/SkinComboBox.h"
@@ -73,6 +74,7 @@
 #include "MainWindow.h"
 #include "Editor/helpers/EditorDeviceProvider.h"
 #include "Editor/MainWindowParts/OpenDocument.h"
+#include "Editor/widgets/cards/FileReferenceController.h"
 #ifdef Q_OS_WIN
 #include "services/install/ApoRegistration.h"
 #include "services/windows/WindowsService.h"
@@ -124,6 +126,9 @@ MainWindow::MainWindow(QDir configDir, UpdateSession* updateSession, QWidget* pa
 #endif
 	if (analysisLayoutTestMode)
 		probe().suppressPreferenceWrites();
+	// The folder the file cards' Import copies into when the line's own file
+	// lies outside it (FileReferenceController::importDirectory).
+	FileReferenceController::setConfigRoot(this->configDir.absolutePath());
 	outputDevices = toQList(EditorDeviceProvider::loadAllInfos(false));
 	inputDevices = toQList(EditorDeviceProvider::loadAllInfos(true));
 
@@ -520,7 +525,11 @@ void MainWindow::on_actionReportProblem_triggered()
 }
 
 MainWindow::~MainWindow()
-= default;
+{
+#ifdef Q_OS_WIN
+	SingleInstance::unmarkWindow(reinterpret_cast<HWND>(forwardedLaunchWindow));
+#endif
+}
 
 #ifdef Q_OS_WIN
 void MainWindow::doChecks()

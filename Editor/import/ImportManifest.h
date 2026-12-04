@@ -35,6 +35,15 @@ struct ImportItem
     QString kind;
 };
 
+// One file an import left at its destination: the absolute file it was
+// copied from and the absolute copy (the same file when it was already
+// there). Whatever named the source, such as an open tab, can follow it.
+struct PlacedFile
+{
+    QString source;
+    QString destination;
+};
+
 struct ImportManifest
 {
     // Absolute path of the config file or plug-in library the user picked.

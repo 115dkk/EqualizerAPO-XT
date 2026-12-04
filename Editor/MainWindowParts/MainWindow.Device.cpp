@@ -135,6 +135,12 @@ FilterTable* MainWindow::addTab(QString title, QString tooltip, QString configPa
 		this, [this](const QString& path) { load(path); });
 	connect(filterTable, &FilterTable::analysisUpdateRequested,
 		this, [this]() { startAnalysis(); });
+	// Deferred: the report comes from inside a row's click handler, and
+	// following the import can rebuild that very table's rows.
+	connect(filterTable, &FilterTable::filesImported,
+		this, [this](const QVector<EqAPO::Import::PlacedFile>& placed) {
+			QTimer::singleShot(0, this, [this, placed]() { followImportedFiles(placed); });
+		});
 	connect(filterTable, &FilterTable::linesRemoved,
 		this, [this, filterTable](int count) { announceRemoval(filterTable, count); });
 	scrollArea->setWidget(filterTable);

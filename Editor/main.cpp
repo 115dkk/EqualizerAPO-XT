@@ -81,6 +81,7 @@
 #include "Editor/helpers/BackgroundProbe.h"
 #include "Editor/helpers/PluginLoadQueue.h"
 #include "Editor/helpers/PluginUiThreadBridge.h"
+#include "Editor/helpers/SingleInstance.h"
 #include <QScopeGuard>
 #include "Editor/helpers/SpinBoxEditFieldFix.h"
 #include "services/settings/EditorSettings.h"
@@ -465,6 +466,27 @@ int main(int argc, char* argv[])
 			EAPO_REPO_URL, configuredUpdateChannel());
 	}
 
+	// One Editor per session (SingleInstance.h): a second start hands its
+	// files to the running Editor and leaves. Everything above that returns
+	// early (install hooks, --diagnose, the elevated helper runs the Editor
+	// starts itself) runs beside a running Editor and never gets here. The
+	// headless checks and probes start Editors of their own and stay out.
+	std::optional<SingleInstance::Guard> instanceGuard;
+	if (!hasEditorGateArgument(argc, argv))
+	{
+		instanceGuard.emplace(SingleInstance::kMutexName);
+		if (!instanceGuard->first())
+		{
+			QStringList launchArguments;
+			for (const std::wstring& argument : wideArgumentsAfterProgramName())
+				launchArguments.append(QString::fromStdWString(argument));
+			// The running Editor may still be building its window.
+			if (!SingleInstance::forwardToRunningEditor(launchArguments, 10000))
+				logLine(L"WARN", L"another Editor is running and did not take this start's files");
+			return 0;
+		}
+	}
+
 	// Initialise the Velopack runtime so UpdateManager resolves the correct
 	// install context. Auto-apply-on-startup is off because we apply on exit instead.
 	Velopack::VelopackApp::Build().SetAutoApplyOnStartup(false).Run();
@@ -630,6 +652,8 @@ int main(int argc, char* argv[])
 		PluginLoadQueue::holdLoads();
 		MainWindow w(configDir, updateSession.get(), nullptr, testWindowRequested);
 		w.show();
+		if (instanceGuard && instanceGuard->first())
+			w.acceptForwardedLaunches();
 		PluginLoadQueue::startUiAutomation(w.winId());
 		PluginLoadQueue::releaseLoads();
 
@@ -688,5 +712,10 @@ int main(int argc, char* argv[])
 	}
 	while (restart);
 
+	// The window is gone; the shutdown below can take seconds (plug-ins, an
+	// update to apply), and a start meanwhile would find no window to hand
+	// its files to.
+	if (instanceGuard)
+		instanceGuard->release();
 	return shutdownEditor(updateSession.get(), headlessGateRan, result);
 }

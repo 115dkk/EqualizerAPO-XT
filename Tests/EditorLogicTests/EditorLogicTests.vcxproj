@@ -107,6 +107,9 @@
     <ClCompile Include="VstPanelCrashMarkerTests.cpp" />
     <ClCompile Include="VSTBusVerdictTests.cpp" />
     <ClCompile Include="MainWindowStateTests.cpp" />
+    <ClCompile Include="SingleInstanceTests.cpp" />
+    <ClCompile Include="..\..\Editor\helpers\SingleInstance.cpp" />
+    <ClInclude Include="..\..\Editor\helpers\SingleInstance.h" />
     <ClCompile Include="TroubleshootingNoticesTests.cpp" />
     <ClInclude Include="..\..\Editor\helpers\TroubleshootingNotices.h" />
     <ClCompile Include="PanelMonitorGateTests.cpp" />

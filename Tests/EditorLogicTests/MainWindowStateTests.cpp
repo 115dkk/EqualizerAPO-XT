@@ -13,7 +13,9 @@
 #include "Editor/analysis/AnalysisPanelState.h"
 #include "Editor/widgets/DeviceFormatBadgeState.h"
 #include "services/settings/EditorSettings.h"
+#include <QDir>
 #include <QTemporaryDir>
+#include <QVector>
 #include <utility>
 
 namespace
@@ -590,6 +592,53 @@ TEST_CASE(EditorLogicTests, testOpenDocumentDecisionFindsTheSameFileWithDifferen
 	expectEqual(DocumentPaths::findOpenDocument(openPaths,
 		QStringLiteral("c:\\equalizerapo\\CONFIG\\CONFIG.TXT")), 0,
 		"the same file with different case is already open");
+}
+
+// The included file was opened from Downloads, then imported from config.txt's
+// Include card. The tab kept editing Downloads while config.txt read the copy,
+// and its convolution card said the audio service could not read the IR the
+// engine was playing from the copy.
+TEST_CASE(EditorLogicTests, testOpenTabFollowsAnImportedCopy)
+{
+	const QString config = QStringLiteral("C:\\Users\\me\\AppData\\Local\\EqualizerAPO-XT\\config\\config.txt");
+	const QString original = QStringLiteral("C:\\Users\\me\\Downloads\\22 room.txt");
+	const QString copy = QStringLiteral("C:/Users/me/AppData/Local/EqualizerAPO-XT/config/Downloads/22 room.txt");
+	const QVector<EqAPO::Import::PlacedFile> placed = {
+		{ QStringLiteral("C:/Users/me/Downloads/22 room.txt"), copy },
+		{ QStringLiteral("C:/Users/me/Downloads/BRIR/brir.wav"),
+			QStringLiteral("C:/Users/me/AppData/Local/EqualizerAPO-XT/config/Downloads/BRIR/brir.wav") }
+	};
+
+	expectEqual(DocumentPaths::followImport({ config, original }, placed),
+		QStringList({ QString(), QDir::toNativeSeparators(copy) }),
+		"the tab with the original moves to the copy, config.txt stays");
+	expectEqual(DocumentPaths::followImport({ config, original.toUpper() }, placed),
+		QStringList({ QString(), QDir::toNativeSeparators(copy) }),
+		"the original is recognized in another spelling");
+	expectEqual(DocumentPaths::followImport({ original, QDir::toNativeSeparators(copy) }, placed),
+		QStringList({ QString(), QString() }),
+		"a copy already open is not opened a second time");
+	expectEqual(DocumentPaths::followImport({ copy }, { { copy, copy } }),
+		QStringList({ QString() }),
+		"a file that was already in place stays");
+	expectEqual(DocumentPaths::followImport({ config }, {}),
+		QStringList({ QString() }),
+		"nothing placed moves nothing");
+}
+
+TEST_CASE(EditorLogicTests, testMovedDocumentKeepsItsUnsavedChanges)
+{
+	DocumentState document(QStringLiteral("room.txt"), QStringLiteral("C:\\Users\\me\\Downloads\\room.txt"));
+	document.setDirty(true);
+	document.movedTo(QStringLiteral("room.txt"), QStringLiteral("C:\\config\\Downloads\\room.txt"));
+	expectEqual(document.path(), QStringLiteral("C:\\config\\Downloads\\room.txt"), "the tab names the copy");
+	expectTrue(document.dirty(), "edits the copy does not have yet stay unsaved");
+	expectEqual(document.tabText(), QStringLiteral("room.txt*"), "the tab still shows them");
+
+	DocumentState clean(QStringLiteral("a.txt"), QStringLiteral("C:\\a.txt"));
+	clean.movedTo(QStringLiteral("b.txt"), QStringLiteral("C:\\config\\b.txt"));
+	expectFalse(clean.dirty(), "a saved tab stays saved after the move");
+	expectEqual(clean.tabText(), QStringLiteral("b.txt"), "the tab shows the copy's name");
 }
 
 TEST_CASE(EditorLogicTests, testPhoneStackRestoresOverHome)

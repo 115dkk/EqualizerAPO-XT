@@ -18,6 +18,9 @@
 #include <QString>
 #include <QStringList>
 #include <QTimer>
+#include <QVector>
+
+#include "Editor/import/ImportManifest.h"
 
 class FilterTable;
 class QWidget;
@@ -48,6 +51,10 @@ public:
 	// Saved under a new name: the tab shows that name and path, and no
 	// unsaved changes.
 	void savedAs(QString newTitle, QString newPath);
+	// The file was copied elsewhere and the tab follows the copy (an import
+	// into the config directory). Unsaved changes stay unsaved: they were
+	// never in either file, and the next save writes them to the copy.
+	void movedTo(QString newTitle, QString newPath);
 
 private:
 	QString titleText;
@@ -111,6 +118,11 @@ int findOpenDocument(const QStringList& openPaths, const QString& path);
 // bottom (when the file is there), then the others in their saved order,
 // each once.
 QStringList stackOverHome(const QStringList& openPaths, const QString& homePath, bool homeExists);
+// Where each open document goes after an import placed copies of files:
+// an open file that was copied follows its copy, unless the copy is open
+// already (one file never gets two tabs). One entry per open path, in
+// order, empty for a document that stays where it is.
+QStringList followImport(const QStringList& openPaths, const QVector<EqAPO::Import::PlacedFile>& placed);
 }
 
 // What MainWindow keeps per tab. The page is the tab widget's page (the

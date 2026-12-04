@@ -119,9 +119,16 @@ QString FileReferenceController::chooseVstLibrary(QWidget* parent, const QString
 bool FileReferenceController::importIntoConfig(
 	QWidget* parent, const QString& configPath, bool pluginLibrary)
 {
+	placedByLastImport.clear();
 	if (resolved.isEmpty() || !QFileInfo::exists(resolved))
 		return false;
-	const QString configDir = QFileInfo(configPath).absolutePath();
+	// The copy goes into the configuration root when the line's own file
+	// lies outside it (importDirectory), so the folder the reference is
+	// written from and the folder the copy lands in can differ.
+	const QString lineDir = configPath.isEmpty() ? QString() : QFileInfo(configPath).absolutePath();
+	const QString configDir = importDirectory(configPath, configRoot());
+	if (configDir.isEmpty())
+		return false;
 	EqAPO::Import::ImportManifest manifest = pluginLibrary
 		? EqAPO::Import::ConfigDependencyScanner::scanPluginLibrary(resolved, configPath)
 		: EqAPO::Import::ConfigDependencyScanner::scan(resolved, configDir);
@@ -161,7 +168,14 @@ bool FileReferenceController::importIntoConfig(
 				.arg(result.errors.join('\n')));
 		return false;
 	}
-	written = QDir::toNativeSeparators(manifest.rootDest);
+	placedByLastImport = result.placed;
+	// Inside the root this is manifest.rootDest, relative to the line's
+	// folder, as before; from a file outside it the copy is reached by the
+	// rule a chosen file is written with.
+	const QString destination = QDir::cleanPath(QDir(configDir).absoluteFilePath(manifest.rootDest));
+	written = lineDir.isEmpty()
+		? QDir::toNativeSeparators(destination)
+		: displayPathForBaseDirectory(lineDir, destination);
 	resolveAgainstConfig(configPath);
 	return true;
 }

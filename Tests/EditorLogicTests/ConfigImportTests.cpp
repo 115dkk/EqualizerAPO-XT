@@ -851,6 +851,61 @@ TEST_CASE(EditorLogicTests, testConfigImportReportsAFileAlreadyInPlace)
 	requireTrue(after.open(QIODevice::ReadOnly), "the in-place file remains readable");
 	expectEqual(QString::fromLatin1(after.readAll()), QString::fromLatin1(original),
 		"the in-place file remains byte-identical");
+	requireEqual(int(result.placed.size()), 1, "the in-place file is placed");
+	expectPath(result.placed[0].source, source);
+	expectPath(result.placed[0].destination, source);
+}
+
+// The window moves a tab from an original to its copy by what the import
+// placed, so every copied file is reported with both of its paths.
+TEST_CASE(EditorLogicTests, testConfigImportReportsWhereEachFileWent)
+{
+	QTemporaryDir tempDir;
+	requireTrue(tempDir.isValid(), "QTemporaryDir must be valid");
+	const QString sourceDir = tempDir.path() + QStringLiteral("/Downloads");
+	const QString configDir = tempDir.path() + QStringLiteral("/config");
+	requireTrue(QDir().mkpath(sourceDir + QStringLiteral("/BRIR")), "failed to create source folders");
+	writeBundleFile(sourceDir + QStringLiteral("/room.txt"),
+		QByteArray("Convolution: BRIR/brir.wav\n"));
+	writeBundleFile(sourceDir + QStringLiteral("/BRIR/brir.wav"), QByteArray(64, 'w'));
+
+	const auto manifest = EqAPO::Import::ConfigDependencyScanner::scan(
+		sourceDir + QStringLiteral("/room.txt"), configDir);
+	requireEqual(int(manifest.items.size()), 2, "the included file and its IR are collected");
+	const auto result = EqAPO::Import::ImportExecutor::execute(manifest, configDir);
+	requireTrue(result.success, "the import succeeds");
+	requireEqual(int(result.placed.size()), 2, "both files are placed");
+	expectPath(result.placed[0].source, sourceDir + QStringLiteral("/room.txt"));
+	expectPath(result.placed[0].destination, configDir + QStringLiteral("/Downloads/room.txt"));
+	expectPath(result.placed[1].source, sourceDir + QStringLiteral("/BRIR/brir.wav"));
+	expectPath(result.placed[1].destination, configDir + QStringLiteral("/Downloads/BRIR/brir.wav"));
+}
+
+// Importing an IR from a tab opened outside the configuration root used to
+// copy it "into" that tab's own folder. In Downloads the IR was already
+// there, so the import tried to grant LOCAL SERVICE access to a file in the
+// user's Downloads, which an elevated Editor refuses, and failed with "Could
+// not grant audio service access". The copy now goes into the root.
+TEST_CASE(EditorLogicTests, testImportDirectoryIsTheConfigRootForAFileOutsideIt)
+{
+	const QString root = QStringLiteral("C:/Users/me/AppData/Local/EqualizerAPO-XT/config");
+	expectPath(FileReferenceController::importDirectory(root + QStringLiteral("/config.txt"), root), root);
+	expectPath(FileReferenceController::importDirectory(
+		root + QStringLiteral("/Downloads/22 room.txt"), root), root + QStringLiteral("/Downloads"));
+	expectPath(FileReferenceController::importDirectory(
+		QStringLiteral("C:\\USERS\\ME\\APPDATA\\LOCAL\\EQUALIZERAPO-XT\\CONFIG\\sub\\a.txt"), root),
+		root + QStringLiteral("/sub"));
+	expectPath(FileReferenceController::importDirectory(
+		QStringLiteral("C:/Users/me/Downloads/22 room.txt"), root), root);
+	expectPath(FileReferenceController::importDirectory(
+		QStringLiteral("C:/Users/me/AppData/Local/EqualizerAPO-XT/config2/a.txt"), root), root);
+	expectPath(FileReferenceController::importDirectory(
+		QStringLiteral("C:/Users/me/Downloads/22 room.txt"), root + QStringLiteral("/")), root);
+	expectPath(FileReferenceController::importDirectory(
+		QStringLiteral("C:/Users/me/Downloads/22 room.txt"), QString()), QStringLiteral("C:/Users/me/Downloads"));
+	expectPath(FileReferenceController::importDirectory(QString(), root), root);
+	expectTrue(FileReferenceController::importDirectory(QString(), QString()).isEmpty(),
+		"no file and no root give no folder");
 }
 
 TEST_CASE(EditorLogicTests, testLegacyMigrationScanAndPolicy)
