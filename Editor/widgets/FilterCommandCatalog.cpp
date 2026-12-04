@@ -194,7 +194,7 @@ const QList<TemplateEntry>& pickerTemplates()
 		  QT_TRANSLATE_NOOP("PreampFilterGUIFactory", "Basic filters"), "PreampFilterGUIFactory" },
 		// Dither has no legacy factory (the legacy rows are frozen), so its
 		// name has the catalogue's own context; the section reuses Preamp's.
-		{ QT_TRANSLATE_NOOP("FilterCommandCatalog", "Dither (Dither the output to the device's PCM depth)"), "FilterCommandCatalog",
+		{ QT_TRANSLATE_NOOP("FilterCommandCatalog", "Dither (Dither to the device's PCM depth)"), "FilterCommandCatalog",
 		  "Dither: TPDF auto", TemplateKind::Literal,
 		  QT_TRANSLATE_NOOP("PreampFilterGUIFactory", "Basic filters"), "PreampFilterGUIFactory" },
 		{ QT_TRANSLATE_NOOP("CopyFilterGUIFactory", "Copy (Copy between channels)"), "CopyFilterGUIFactory",
