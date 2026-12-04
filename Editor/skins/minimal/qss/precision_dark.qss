@@ -457,7 +457,7 @@ QLabel#FilterCardTitle {
     color: @TEXT@; background: transparent;
     font-weight: 700; text-transform: uppercase; letter-spacing: 1px;
 }
-QLabel#FilterCardSummary, QLabel#DitherNote, QLabel#FilterCardRawText { color: @MUTED@; background: transparent; }
+QLabel#FilterCardSummary, QLabel#FilterCardRawText { color: @MUTED@; background: transparent; }
 /* (Raw-exposure cleanup round 2) Include/VST headers no longer print the
    file name as a summary - the reference card in the body owns the file
    identity - so the old bright-payload/grey-command hierarchy is gone and

@@ -1052,7 +1052,6 @@ QWidget#FilterCardHeader[lineSkipped="true"] QLabel#FilterCardNumber {
     color: rgba(127, 160, 174, 0.55);
 }
 QLabel#FilterCardSummary,
-QLabel#DitherNote,
 QLabel#FilterCardRawText {
     color: @MUTED@;
     background: transparent;

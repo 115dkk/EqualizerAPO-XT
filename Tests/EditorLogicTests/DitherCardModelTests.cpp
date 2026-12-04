@@ -5,10 +5,11 @@
 
 	The Dither card: its model reads and writes through the engine's codec
 	(filters/DitherCommand), so these checks pin the written bytes to the
-	engine's canonical strings, the depth chips the card offers (with the
-	extra chip for a depth outside Auto/16/24), and what a line the engine
-	refuses loads as. The card's row identity (kind, badge, icon) is pinned
-	beside it.
+	engine's canonical strings, the algorithm chips the card offers (no Off:
+	the row's switch turns the line off), the depth chips (with the extra
+	chip for a depth outside Auto/16/24), and what a line the engine refuses
+	loads as. The card's row identity (kind, badge, icon) is pinned beside
+	it.
 */
 
 #include <QString>
@@ -68,20 +69,54 @@ TEST_CASE(EditorLogicTests, testDitherCardModelEditing)
 	model.setDepth(16);
 	expectEqual(model.serialize(), QStringLiteral("NJAD 16"), "the chips write the canonical line");
 
-	// Off greys the depth row but keeps its choice, so choosing an algorithm
-	// again writes the depth the card still shows.
+	// The algorithm chips: no Off, because switching the line off is how
+	// dither is turned off. Off cannot be chosen.
+	const QList<DitherAlgorithm> algorithms = DitherCardModel::algorithmChoices();
+	expectEqual(int(algorithms.size()), 3, "three algorithm chips");
+	expectTrue(algorithms == QList<DitherAlgorithm>({ DitherAlgorithm::Tpdf, DitherAlgorithm::Njad,
+		DitherAlgorithm::Naturalize }), "TPDF, NJAD, Naturalize in that order");
 	model.setAlgorithm(DitherAlgorithm::Off);
-	expectFalse(model.depthApplies(), "the depth row is greyed while Off is selected");
-	expectEqual(model.serialize(), QStringLiteral("Off"), "Off writes no depth");
-	model.setAlgorithm(DitherAlgorithm::Naturalize);
-	expectEqual(model.serialize(), QStringLiteral("Naturalize 16"), "the kept depth comes back");
+	expectEqual(int(model.algorithm()), int(DitherAlgorithm::Njad), "Off is not a choice");
+	expectTrue(model.depthApplies(), "the depth row stays live");
+	expectEqual(model.serialize(), QStringLiteral("NJAD 16"), "and the line is unchanged");
+}
 
-	// A depth written as "Off 24" is shown, greyed, and survives Off.
+TEST_CASE(EditorLogicTests, testDitherCardModelOffLine)
+{
+	// A "Dither: Off" line written outside the Editor: no algorithm chip is
+	// checked, the depth row is greyed with auto shown, and the line stays as
+	// it is until an algorithm is clicked.
+	DitherCardModel model;
+	expectTrue(model.load(QStringLiteral("Off")), "an Off line loads");
+	expectTrue(model.error().isEmpty(), "the engine accepts it");
+	expectTrue(model.hasAlgorithm(), "the algorithm token is read");
+	expectFalse(DitherCardModel::algorithmChoices().contains(model.algorithm()),
+		"and no algorithm chip stands for it");
+	expectFalse(model.depthApplies(), "the depth row is greyed");
+	expectTrue(model.hasDepth() && model.depth() == 0, "showing auto");
+	model.setDepth(16);
+	expectEqual(int(model.depth()), 0, "a greyed row takes no depth");
+	expectEqual(model.serialize(), QStringLiteral("Off"), "an untouched Off line is kept");
+
+	// Clicking an algorithm writes it with the depth the card shows.
+	model.setAlgorithm(DitherAlgorithm::Tpdf);
+	expectTrue(model.depthApplies(), "the depth row comes alive");
+	expectEqual(model.serialize(), QStringLiteral("TPDF auto"), "the algorithm with auto");
+
+	// A depth written as "Off 24" is shown, greyed, and becomes the depth the
+	// clicked algorithm writes.
 	expectTrue(model.load(QStringLiteral("Off 24")), "Off with a depth loads");
 	expectEqual(int(model.depth()), 24, "the written depth is held");
 	expectFalse(model.depthApplies(), "and greyed");
-	model.setAlgorithm(DitherAlgorithm::Tpdf);
-	expectEqual(model.serialize(), QStringLiteral("TPDF 24"), "choosing an algorithm writes it");
+	expectEqual(model.serialize(), QStringLiteral("Off"), "the engine writes Off without its depth");
+	model.setAlgorithm(DitherAlgorithm::Naturalize);
+	expectEqual(model.serialize(), QStringLiteral("Naturalize 24"), "choosing an algorithm writes the shown depth");
+
+	// An Off line with a depth outside Auto/16/24 keeps that depth's chip.
+	expectTrue(model.load(QStringLiteral("off 20")), "a lowercase Off with 20 bits loads");
+	expectEqual(int(model.extraDepth()), 20, "the written depth has its chip");
+	model.setAlgorithm(DitherAlgorithm::Njad);
+	expectEqual(model.serialize(), QStringLiteral("NJAD 20"), "and the clicked algorithm writes it");
 }
 
 TEST_CASE(EditorLogicTests, testDitherCardModelWrittenDepth)

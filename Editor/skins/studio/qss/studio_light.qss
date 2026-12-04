@@ -641,7 +641,7 @@ QLabel#FilterTypeBadge {
     font-size: 10pt; letter-spacing: 1px;
 }
 QLabel#FilterCardTitle { color: @TEXT@; background: transparent; font-weight: 700; font-size: 11pt; }
-QLabel#FilterCardSummary, QLabel#DitherNote, QLabel#FilterCardRawText { color: @MUTED@; background: transparent; }
+QLabel#FilterCardSummary, QLabel#FilterCardRawText { color: @MUTED@; background: transparent; }
 QLabel#FilterCardNumber {
     color: @MUTED@; background: transparent;
     font-family: @MONO_STACK@; font-weight: 700;

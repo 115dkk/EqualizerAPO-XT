@@ -23,6 +23,11 @@ bool parseDither(const QString& parameters, DitherCommand& out)
 }
 }
 
+QList<DitherAlgorithm> DitherCardModel::algorithmChoices()
+{
+	return { DitherAlgorithm::Tpdf, DitherAlgorithm::Njad, DitherAlgorithm::Naturalize };
+}
+
 bool DitherCardModel::load(const QString& parameters)
 {
 	command = DitherCommand();
@@ -84,6 +89,10 @@ DitherAlgorithm DitherCardModel::algorithm() const
 
 void DitherCardModel::setAlgorithm(DitherAlgorithm algorithm)
 {
+	// Only the offered choices can be picked: turning dither off is the
+	// line's own switch, not a chip.
+	if (!algorithmChoices().contains(algorithm))
+		return;
 	command.algorithm = algorithm;
 	algorithmRead = true;
 	if (!depthRead)

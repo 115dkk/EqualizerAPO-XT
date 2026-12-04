@@ -11,11 +11,15 @@
 	accepts exactly what the engine accepts and writes the engine's canonical
 	text ("TPDF 24", "NJAD auto", "Naturalize 16", "Off").
 
+	The algorithm row offers TPDF, NJAD and Naturalize. Switching the line off
+	is how a user turns dither off, so the card has no Off choice; a line that
+	says "Off" (written outside the Editor) loads with no algorithm choice
+	selected, its depth kept and greyed, and choosing an algorithm writes that
+	algorithm with the depth the card shows.
+
 	The depth row offers auto, 16 and 24 bits. A line that names another depth
 	(for example 20) keeps it as one extra choice, so the card shows what the
 	file says; choosing any other depth drops that extra choice for good.
-	While Off is selected the depth is kept, so choosing an algorithm again
-	writes the depth the card still shows.
 
 	A line the engine refuses ("Foo", "TPDF 40") still opens the card: the
 	model keeps the engine's message and the parts the engine can read, and
@@ -40,11 +44,16 @@ public:
 	// The engine's message for a refused line; empty once the line is valid.
 	const QString& error() const;
 
+	// The algorithm chips in display order: TPDF, NJAD, Naturalize. Off is
+	// not one of them.
+	static QList<DitherAlgorithm> algorithmChoices();
+
 	// Whether the line names an algorithm the engine knows. A refused line
-	// can lack one; no algorithm chip is checked then.
+	// can lack one; no algorithm chip is checked then, and none is for Off.
 	bool hasAlgorithm() const;
 	DitherAlgorithm algorithm() const;
-	// Also settles an unread depth as auto, so the line it writes is whole.
+	// Ignored for an algorithm no chip offers (Off). Also settles an unread
+	// depth as auto, so the line it writes is whole.
 	void setAlgorithm(DitherAlgorithm algorithm);
 
 	// Whether the depth is known: a line without a depth token reads as

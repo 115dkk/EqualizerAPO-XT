@@ -958,7 +958,6 @@ QLabel#FilterCardTitle {
     font-size: 11pt;
 }
 QLabel#FilterCardSummary,
-QLabel#DitherNote,
 QLabel#FilterCardRawText {
     color: @MUTED@;
     background: transparent;

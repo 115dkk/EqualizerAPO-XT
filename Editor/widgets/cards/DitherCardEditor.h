@@ -14,12 +14,13 @@ class QLabel;
 class QToolButton;
 
 // Modern card body for a "Dither:" line: one row of exclusive chips for the
-// algorithm (Off, TPDF, NJAD, Naturalize) and one for the depth (Auto, 16 bit,
+// algorithm (TPDF, NJAD, Naturalize) and one for the depth (Auto, 16 bit,
 // 24 bit, plus the line's own depth when it names another), drawn as the
-// Stage card's chips in every skin, and one muted line saying where the
-// engine runs it. The engine applies the last Dither line once, after every
-// other filter, wherever the line stands, so the card has no channel or
-// position controls. The depth row is greyed while Off is selected. A line
+// Stage card's chips in every skin. The engine applies the last Dither line
+// once, after every other filter, wherever the line stands, so the card has
+// no channel or position controls. The row's switch turns dither off, so
+// there is no Off chip: a "Dither: Off" line written outside the Editor
+// opens with no algorithm chip checked and the depth row greyed. A line
 // the engine refuses opens with the engine's message on the shared
 // validation line and no chip checked for a part the engine cannot read.
 class DitherCardEditor : public IFilterGUI

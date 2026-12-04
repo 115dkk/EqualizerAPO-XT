@@ -54,7 +54,8 @@ DitherCardEditor::DitherCardEditor(const QString& parameters, QWidget* parent)
 
 	// The algorithm. TPDF, NJAD and Naturalize are the names the line itself
 	// writes (two of them Airwindows' product names), so they stay as they
-	// are in every language; only Off is a word.
+	// are in every language. There is no Off chip: the row's switch turns
+	// the line off, and an Off line checks none of these.
 	struct AlgorithmChoice
 	{
 		DitherAlgorithm algorithm;
@@ -62,7 +63,6 @@ DitherCardEditor::DitherCardEditor(const QString& parameters, QWidget* parent)
 		QString tip;
 	};
 	const AlgorithmChoice algorithms[] = {
-		{ DitherAlgorithm::Off, tr("Off"), tr("No dither") },
 		{ DitherAlgorithm::Tpdf, QStringLiteral("TPDF"),
 			tr("Triangular dither, the textbook method. It turns quantization distortion into a steady noise floor.") },
 		{ DitherAlgorithm::Njad, QStringLiteral("NJAD"),
@@ -109,13 +109,6 @@ DitherCardEditor::DitherCardEditor(const QString& parameters, QWidget* parent)
 	validation->setWordWrap(true);
 	validation->setVisible(!model.error().isEmpty());
 	column->addWidget(validation);
-
-	// Where the line sits in the file does not matter to the engine; the
-	// one muted line says so instead of a warning.
-	QLabel* note = new QLabel(tr("Runs after every other filter, on every output channel."), this);
-	note->setObjectName(QStringLiteral("DitherNote"));
-	note->setWordWrap(true);
-	column->addWidget(note);
 
 	syncDepthRow();
 

@@ -317,8 +317,7 @@ QLabel#FilterTypeBadge {
     font-size: 10pt;
 }
 QLabel#FilterCardTitle { color: @TEXT@; background: transparent; font-weight: 600; font-size: 11.5pt; }
-QLabel#FilterCardSummary,
-QLabel#DitherNote { color: @MUTED@; background: transparent; }
+QLabel#FilterCardSummary { color: @MUTED@; background: transparent; }
 QLabel#FilterCardRawText { color: @TEXT@; background: transparent; }
 QLabel#FilterCardNumber { color: @MUTED@; background: transparent; }
 
