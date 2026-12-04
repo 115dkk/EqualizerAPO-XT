@@ -1300,7 +1300,7 @@ QToolButton#NewChannelChip[invalid="true"]:hover {
 QLineEdit#NewChannelAdd[invalid="true"] { border-color: @DANGER@; }
 
 /* Send card: the field captions read like the MultiConvolution mapping
-   caption. The default latency beside the LED window is printed on the
+   caption. The default latency under the LED window is printed on the
    plate in the captions' ink; it keeps its case, so the unit reads "ms". */
 QLabel#SendLatencyDefault {
     color: @MUTED@; background: transparent;

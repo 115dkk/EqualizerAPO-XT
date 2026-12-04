@@ -162,7 +162,7 @@ SendCardEditor::SendCardEditor(FilterTable* filterTable, const QString& paramete
 	QLabel* latencyCaption = makeCaption(caption("LATENCY", tr("Latency")), this);
 	fields->addWidget(latencyCaption, 1, 0, Qt::AlignLeft | Qt::AlignVCenter);
 
-	// The knob, its value, and the default beside them. A widget rather than
+	// The knob, its value, and the default under it. A widget rather than
 	// a nested layout so a phone can move it whole.
 	QWidget* latencyBlock = new QWidget(this);
 	latencyBlock->setObjectName(QStringLiteral("SendLatencyBlock"));
@@ -175,17 +175,27 @@ SendCardEditor::SendCardEditor(FilterTable* filterTable, const QString& paramete
 	latencyKnob->setRange(0, static_cast<int>(KnobSteps));
 	latencyKnob->setSingleStep(1);
 	latencyKnob->setPageStep(10);
+	// The knob keeps its size; on a narrow card the value window gives way.
+	latencyKnob->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
 	latencyKnob->setToolTip(tr("How far the receiving endpoint plays behind this one. Double-click for the default."));
 	connect(latencyKnob, SIGNAL(valueChanged(int)), this, SLOT(latencyTurned(int)));
 	connect(latencyKnob, &AudioKnob::resetRequested, this, &SendCardEditor::latencyReset);
 	latencyRow->addWidget(latencyKnob, 0, Qt::AlignVCenter);
+	// The default is printed under the value window, inside the knob's
+	// height, so it costs the row neither width nor height.
+	QVBoxLayout* valueColumn = new QVBoxLayout();
+	valueColumn->setContentsMargins(0, 0, 0, 0);
+	valueColumn->setSpacing(4);
+	valueColumn->addStretch(1);
 	latencyValue = new EditableValue(latencyBlock);
 	latencyValue->setObjectName(QStringLiteral("SendLatencyValue"));
 	connect(latencyValue, SIGNAL(valueChanged(double)), this, SLOT(latencyTyped(double)));
-	latencyRow->addWidget(latencyValue, 0, Qt::AlignVCenter);
+	valueColumn->addWidget(latencyValue);
 	latencyDefault = new QLabel(latencyBlock);
 	latencyDefault->setObjectName(QStringLiteral("SendLatencyDefault"));
-	latencyRow->addWidget(latencyDefault, 0, Qt::AlignVCenter);
+	valueColumn->addWidget(latencyDefault);
+	valueColumn->addStretch(1);
+	latencyRow->addLayout(valueColumn);
 	latencyRow->addStretch(1);
 	fields->addWidget(latencyBlock, 1, 1, Qt::AlignVCenter);
 
