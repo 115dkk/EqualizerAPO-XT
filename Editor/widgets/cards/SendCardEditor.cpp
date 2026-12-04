@@ -492,7 +492,17 @@ void SendCardEditor::latencyTurned(int knobValue)
 	if (model.latencyUnit() == SendCommand::LatencyUnit::Samples)
 		model.setLatency(SendCommand::LatencyUnit::Samples, std::max(1.0, std::round(ms * sampleRate() / 1000.0)));
 	else
-		model.setLatency(SendCommand::LatencyUnit::Milliseconds, std::round(ms * 100.0) / 100.0);
+	{
+		// Rounding to the written precision can carry the knob's top stop past
+		// the ring: at 352.8 kHz the stop is 72.877 ms (25711 frames) and 72.88 ms
+		// is 25712, which the engine refuses. A value past the stop takes the
+		// stop rounded down instead.
+		const double maximum = maximumLatencyMs();
+		double rounded = std::round(ms * 100.0) / 100.0;
+		if (rounded > maximum)
+			rounded = std::floor(maximum * 100.0) / 100.0;
+		model.setLatency(SendCommand::LatencyUnit::Milliseconds, rounded);
+	}
 	showLatency();
 	emit updateModel();
 }
