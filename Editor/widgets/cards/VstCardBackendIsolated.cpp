@@ -10,6 +10,7 @@
 // parameter-state format for chunk-less VST2 plug-ins. Failed loads never replace
 // the state the caller supplied (or the last successful readback).
 #include "VstCardBackend.h"
+#include "VstForeignRuntime.h"
 #include "VstParameterPanel.h"
 #include "vst/isolated/EditSession.h"
 #include "vst/isolated/PluginFile.h"
@@ -214,6 +215,17 @@ public:
 				emit statusChanged();
 		}, Qt::QueuedConnection);
 		thread->start();
+		// An app update unpacks its runtime in the background. Until that ends a
+		// Windows plug-in's file is not there and a Linux plug-in has no worker,
+		// so a card made meanwhile fails; it tries again once the runtime is ready.
+		if (VstForeignRuntime* runtime = vstForeignRuntime())
+			connect(runtime, &VstForeignRuntime::changed, this, [this, runtime] {
+				if (runtime->status().state != VstForeignRuntime::State::Ready || isLoaded
+					|| currentStatus.loading || this->path.isEmpty())
+					return;
+				currentStatus = {};
+				requestPlugin();
+			});
 	}
 
 	~VstCardBackendIsolated() override
@@ -302,6 +314,8 @@ public:
 	{
 		if (isLoaded || currentStatus.loading)
 			return;
+		// The file may have appeared or changed since the last request.
+		inspectPlugin();
 		const quint64 ticket = ++generation;
 		worker->generation.store(ticket);
 		if (windowsPlugin)
