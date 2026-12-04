@@ -15,9 +15,15 @@ name: Android
 # capture ring's Java producer against the session's C++ consumer. It runs
 # once on x86_64 and once on aarch64, the architecture the port ships for.
 #
+# The runtime job builds what lets the app host Linux and Windows VST
+# plug-ins (a GNU loader and libraries, Wine with FEX, the product's Windows
+# engine host) from the archives android/runtime/runtime.lock.json pins. It
+# runs on aarch64 because the Linux and Wine parts are built natively.
+#
 # The editor job builds the Qt Editor into an APK with the Qt that
-# android/qt.lock pins, against the engine the engine job built, and checks
-# what the package declares and carries. It then runs the app's JVM unit
+# android/qt.lock pins, against the engine the engine job built and with the
+# runtime the runtime job built, and checks what the package declares and
+# carries. It then runs the app's JVM unit
 # tests and Android lint in the Gradle project the APK came from. It does not
 # publish the APK: the build signs it with a debug key the runner makes up
 # for that one run.
@@ -139,6 +145,11 @@ jobs:
               build-android-engine/AudioRegressionTests \
               build-android-engine/QuantumAdapterTests \
               build-android-engine/IsolatedVstTests \
+              build-android-engine/WineHostTests \
+              build-android-engine/winehost-test-native/libvst_wineserver.so \
+              build-android-engine/winehost-test-native/libvst_wine.so \
+              build-android-engine/vst-native/libvst_wineserver.so \
+              build-android-engine/vst-native/libvst_wine.so \
               "deps/android/$ANDROID_ABI/lib/libvst_audio_ffi.so" \
               "deps/android/$ANDROID_ABI/libexec/vst-audio-worker" \
               build-android-session/libeapoxt_session.so \
@@ -171,14 +182,126 @@ jobs:
             build-android-engine/AudioRegressionTests
             build-android-engine/QuantumAdapterTests
             build-android-engine/IsolatedVstTests
+            build-android-engine/WineHostTests
+            build-android-engine/winehost-test-native/libvst_wineserver.so
+            build-android-engine/winehost-test-native/libvst_wine.so
+            build-android-engine/vst-native/libvst_wineserver.so
+            build-android-engine/vst-native/libvst_wine.so
             deps/android/${{ env.ANDROID_ABI }}/lib/libvst_audio_ffi.so
             deps/android/${{ env.ANDROID_ABI }}/libexec/vst-audio-worker
             build-android-session/libeapoxt_session.so
             build-android-session/session_core_tests
 
+  runtime:
+    name: VST runtime (aarch64)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    steps:
+      - name: Check out
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - name: Test the builder
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -I android/runtime/test_build.py
+
+      # What the build writes depends on these files and on nothing else in
+      # the checkout, so a run that changes none of them takes the runtime an
+      # earlier run built. The compiler comes from the runner image and is not
+      # in the key: a new image does not rebuild the runtime by itself.
+      - name: Restore the built runtime
+        id: built
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            build-vst-runtime/run/runtime.zip
+            build-vst-runtime/run/runtime.sha256
+            build-vst-runtime/run/runtime.size
+            build-vst-runtime/run/native/libvst_rtld.so
+          key: android-vst-runtime-${{ hashFiles('android/runtime/**', 'android/scripts/build-vst-runtime.sh', 'android/winehost/relay.c', 'vst/winehost/Wire.h', 'android/vst-audio.lock') }}
+
+      # The pinned archives (about 770 MB), so that a rebuild downloads only
+      # what the lock files newly name.
+      - name: Restore the pinned inputs
+        if: steps.built.outputs.cache-hit != 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build-vst-runtime/cache
+          key: android-vst-runtime-inputs-${{ hashFiles('android/runtime/runtime.lock.json', 'android/vst-audio.lock') }}
+          restore-keys: android-vst-runtime-inputs-
+
+      # bison and flex generate Wine's parsers; MinGW builds the relay, the
+      # one Windows program this checkout owns. The fetch step has rustup
+      # install the Rust release the pinned worker source names.
+      - name: Install the build tools
+        if: steps.built.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update > /dev/null
+          sudo apt-get install -y --no-install-recommends bison flex gcc-mingw-w64-x86-64 patch dpkg-dev xz-utils > /dev/null
+          for tool in gcc make bison flex patch dpkg-deb x86_64-w64-mingw32-gcc rustup cargo; do
+            command -v "$tool" > /dev/null || { echo "::error::$tool is missing from the runner"; exit 1; }
+          done
+          gcc --version | head -1
+          x86_64-w64-mingw32-gcc --version | head -1
+
+      - name: Build the runtime
+        if: steps.built.outputs.cache-hit != 'true'
+        shell: bash
+        env:
+          EAPO_BUILD_JOBS: '4'
+        run: |
+          set -euo pipefail
+          android/scripts/build-vst-runtime.sh all
+
+      # Also for a restored runtime: the archive is the one its name file
+      # says, it lists what the app reads first, nothing in it is a link or
+      # executable, and the loader is the program for the native library folder.
+      - name: Check the runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd build-vst-runtime/run
+          test "$(sha256sum runtime.zip | cut -d' ' -f1)" = "$(cat runtime.sha256)"
+          python3 -I - <<'PY'
+          import stat, zipfile
+          with zipfile.ZipFile('runtime.zip') as archive:
+              names = set(archive.namelist())
+              size = sum(entry.file_size for entry in archive.infolist())
+              assert open('runtime.size').read() == f'{size}\n', 'runtime.size is not the unpacked size'
+              for required in ('manifest.json', 'links.tsv', 'licenses/README.md', 'runtime/files/worker',
+                               'runtime/files/lib/libc.so.6', 'runtime-win/files/wineserver-image',
+                               'runtime-win/files/lib/wine/aarch64-unix/ntdll.so',
+                               'runtime-win/files/lib/wine/aarch64-windows/libarm64ecfex.dll',
+                               'wine-prefix/drive_c/app/H.exe', 'wine-prefix/drive_c/relay2.exe'):
+                  assert required in names, f'{required} is not in the runtime'
+              for entry in archive.infolist():
+                  mode = entry.external_attr >> 16
+                  assert not stat.S_ISLNK(mode) and not mode & 0o111, f'{entry.filename} is a link or executable'
+              assert not any(name.endswith(('.reg', '.vst3')) or '/plugins/' in name for name in names)
+              print(f'{len(names)} entries')
+          PY
+          readelf -hW native/libvst_rtld.so | grep -Eq 'Machine: +AArch64'
+          ls -l runtime.zip native/libvst_rtld.so
+
+      - name: Upload the runtime
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-vst-runtime
+          retention-days: 14
+          if-no-files-found: error
+          compression-level: 0
+          path: |
+            build-vst-runtime/run/runtime.zip
+            build-vst-runtime/run/runtime.sha256
+            build-vst-runtime/run/runtime.size
+            build-vst-runtime/run/native/libvst_rtld.so
+
   editor:
     name: Editor APK (arm64-v8a)
-    needs: engine
+    needs: [engine, runtime]
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -257,6 +380,14 @@ jobs:
         with:
           name: android-engine-${{ env.ANDROID_ABI }}
 
+      # The artifact starts at the folder its four files share, which is the
+      # one Editor/android.pri looks in.
+      - name: Download the VST runtime
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: android-vst-runtime
+          path: build-vst-runtime/run
+
       # 'make apk' runs Gradle, which downloads the Android Gradle plugin, its
       # dependencies and the app's from Maven Central and Google when it has
       # none of them. Maven Central answers 429 when several jobs do that at
@@ -284,6 +415,7 @@ jobs:
           qt_host="$GITHUB_WORKSPACE/deps/qt/host/x86_64"
           qt_android="$GITHUB_WORKSPACE/deps/qt/android/$ANDROID_ABI"
           test -f build-android-engine/libeapoxt_engine.so
+          test -f build-vst-runtime/run/runtime.zip
           mkdir build-editor-android
           cd build-editor-android
           "$qt_host/bin/qmake6" -o Makefile ../Editor/Editor.pro -qtconf "$qt_android/bin/target_qt.conf"
@@ -343,19 +475,43 @@ jobs:
           unzip -q "$apk" 'lib/*' -d "$unpacked"
           # libvst_audio_worker.so is the worker executable under a library's
           # name, the only form in which the installer extracts it to where
-          # the app may execute it.
+          # the app may execute it. The same holds for the VST runtime's GNU
+          # loader (libvst_rtld.so) and its two launchers.
           for name in "libEditor_$ANDROID_ABI.so" libeapoxt_engine.so libeapoxt_session.so libc++_shared.so \
-              libvst_audio_ffi.so libvst_audio_worker.so libvst_audio_testplugin.so; do
+              libvst_audio_ffi.so libvst_audio_worker.so libvst_audio_testplugin.so \
+              libvst_rtld.so libvst_wine.so libvst_wineserver.so; do
             if [[ ! -f "$unpacked/lib/$ANDROID_ABI/$name" ]]; then
               echo "::error::$name is not in the APK"; status=1
             fi
           done
+          # The loader must be the runtime job's file byte for byte: packaging
+          # that stripped or rewrote it would break every Linux and Windows
+          # plug-in and nothing before a device run would say so.
+          if ! cmp -s "$unpacked/lib/$ANDROID_ABI/libvst_rtld.so" build-vst-runtime/run/native/libvst_rtld.so; then
+            echo "::error::libvst_rtld.so in the APK differs from the built loader"; status=1
+          fi
+          # The runtime archive is stored as it is (it is compressed inside)
+          # and is the one its name file says.
+          unzip -q "$apk" 'assets/vst-runtime.*' -d "$unpacked"
+          if [[ "$(sha256sum "$unpacked/assets/vst-runtime.zip" | cut -d' ' -f1)" != "$(cat "$unpacked/assets/vst-runtime.sha256")" ]] \
+              || ! cmp -s "$unpacked/assets/vst-runtime.zip" build-vst-runtime/run/runtime.zip \
+              || ! cmp -s "$unpacked/assets/vst-runtime.size" build-vst-runtime/run/runtime.size; then
+            echo "::error::the VST runtime in the APK is not the built one"; status=1
+          fi
+          if ! unzip -v "$apk" assets/vst-runtime.zip | grep -q ' Stored '; then
+            echo "::error::the VST runtime is compressed a second time in the APK"; status=1
+          fi
+          ls -l "$apk"
           for file in "$unpacked/lib/$ANDROID_ABI"/*.so; do
             if ! "$readelf" -hW "$file" | grep -Eq 'Machine: +AArch64'; then
               echo "::error::${file##*/} is not an AArch64 object"; status=1
             fi
-            if ! "$readelf" -lW "$file" | awk '$1 == "LOAD" { seen = 1; if ($NF != "0x4000") bad = 1 } END { exit (seen && !bad) ? 0 : 1 }'; then
-              echo "::error::${file##*/} has a LOAD segment that is not aligned to 16 KiB"; status=1
+            # glibc links its loader for 64 KiB pages, which a device with
+            # 16 KiB pages maps as well; everything else is linked for 16 KiB.
+            align=0x4000
+            if [[ "${file##*/}" == libvst_rtld.so ]]; then align=0x10000; fi
+            if ! "$readelf" -lW "$file" | awk -v align="$align" '$1 == "LOAD" { seen = 1; if ($NF != align) bad = 1 } END { exit (seen && !bad) ? 0 : 1 }'; then
+              echo "::error::${file##*/} has a LOAD segment that is not aligned to $align"; status=1
             fi
             if "$readelf" -dW "$file" | grep -q 'TEXTREL'; then
               echo "::error::${file##*/} has text relocations"; status=1
@@ -429,6 +585,9 @@ jobs:
           export LD_LIBRARY_PATH="$GITHUB_WORKSPACE/build-host-engine"
           ./build-host-engine/HybridConvTests
           ./build-host-engine/EngineOrchestrationTests
+          # The Wine host filter against stand-ins for wineserver, the Windows
+          # host and the relay: no Wine is installed or run here.
+          ./build-host-engine/WineHostTests
           ./build-host-session/session_core_tests
           ./build-host-session/session_stats_json_test
 

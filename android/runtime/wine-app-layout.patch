@@ -1,0 +1,134 @@
+--- a/server/unicode.c
++++ b/server/unicode.c
+@@ -338,7 +338,7 @@
+     int unix_fd;
+     mode_t mode = 0600;
+ 
+-    nls_dirs[0] = get_nls_dir();
++    nls_dirs[0] = getenv("VST_WINE_NLS");
+     for (i = 0; i < ARRAY_SIZE( nls_dirs ); i++)
+     {
+         if (!nls_dirs[i]) continue;
+--- a/server/request.c
++++ b/server/request.c
+@@ -620,7 +620,7 @@
+ 
+     /* create the base directory if needed */
+ 
+-#ifdef __ANDROID__  /* there's no /tmp dir on Android */
++#if 1 /* Use the upstream Android prefix-private server directory. */
+     if (asprintf( &base_dir, "%s/.wineserver", config_dir ) == -1)
+         fatal_error( "out of memory\n" );
+ #else
+--- a/server/ptrace.c
++++ b/server/ptrace.c
+@@ -28,6 +28,7 @@
+ #include <stdarg.h>
+ #include <sys/types.h>
+ #include <sys/wait.h>
++#undef HAVE_SYS_PTRACE_H /* select Wine's built-in EPERM stub */
+ #ifdef HAVE_SYS_PTRACE_H
+ # include <sys/ptrace.h>
+ #endif
+--- a/server/file.c
++++ b/server/file.c
+@@ -246,6 +246,7 @@
+             mode |= S_IXOTH;
+     }
+ 
++    if (!(options & FILE_DIRECTORY_FILE)) mode &= ~0111; /* PE payloads are data */
+     access = map_access( access, &file_type.mapping );
+ 
+     /* FIXME: should set error to STATUS_OBJECT_NAME_COLLISION if file existed before */
+--- a/dlls/ntdll/unix/server.c
++++ b/dlls/ntdll/unix/server.c
+@@ -1305,7 +1305,7 @@
+ {
+     char *dir = NULL;
+ 
+-#ifdef __ANDROID__  /* there's no /tmp dir on Android */
++#if 1 /* Use the upstream Android prefix-private server directory. */
+     asprintf( &dir, "%s/.wineserver/server-%llx-%llx", config_dir, (unsigned long long)dev, (unsigned long long)ino );
+ #else
+     asprintf( &dir, "/tmp/.wine-%u/server-%llx-%llx", getuid(), (unsigned long long)dev, (unsigned long long)ino );
+@@ -1356,7 +1356,7 @@
+     {
+         mkdir( "drive_c", 0777 );
+         symlink( "../drive_c", "dosdevices/c:" );
+-        symlink( "/", "dosdevices/z:" );
++        /* Never expose the Unix root to the prefix. */
+     }
+     else if (errno != EEXIST) fatal_perror( "cannot create %s/dosdevices", config_dir );
+ 
+@@ -1670,7 +1670,7 @@
+                                (version > SERVER_PROTOCOL_VERSION) ? "wine" : "wineserver" );
+ #if defined(__linux__) && defined(HAVE_PRCTL)
+     /* work around Ubuntu's ptrace breakage */
+-    if (server_pid != -1) prctl( 0x59616d61 /* PR_SET_PTRACER */, server_pid );
++    (void)server_pid; /* No debugging backend. */
+ #endif
+ 
+     /* ignore SIGPIPE so that we get an EPIPE error instead  */
+--- a/dlls/ntdll/unix/loader.c
++++ b/dlls/ntdll/unix/loader.c
+@@ -396,7 +396,7 @@
+         if (!(dll_dir = remove_tail( ntdll_dir, get_so_dir(current_machine) ))) dll_dir = ntdll_dir;
+         bin_dir = build_relative_path( dll_dir, LIBDIR "/wine", BINDIR );
+         data_dir = build_relative_path( dll_dir, LIBDIR "/wine", DATADIR "/wine" );
+-        wineloader = build_path( ntdll_dir, "wine" );
++        wineloader = build_relative_path( dll_dir, "files/lib/wine", "native/libvst_wine.so" );
+     }
+ 
+     set_dll_path();
+--- a/dlls/ntdll/unix/env.c
++++ b/dlls/ntdll/unix/env.c
+@@ -1914,7 +1914,7 @@
+     set_env_var( &env, &env_pos, &env_size, bootstrapW, ARRAY_SIZE(bootstrapW), valueW );
+     is_prefix_bootstrap = TRUE;
+     env[env_pos] = 0;
+-    run_wineboot( env, env_pos );
++    /* A pre-staged, noninteractive prefix needs no installer or services. */
+ 
+     /* reload environment now that wineboot has run */
+     set_env_var( &env, &env_pos, &env_size, pathW, 4, path );  /* reset PATH */
+--- a/dlls/ntdll/unix/virtual.c
++++ b/dlls/ntdll/unix/virtual.c
+@@ -3027,6 +3027,29 @@
+ 
+ 
+ /***********************************************************************
++ *           image_reads_forced
++ *
++ * An Android app that targets API 29 or later may not make a private file
++ * mapping executable once it has been written to (SELinux execmod), and the
++ * image loader writes to its mappings before it sets their protections.
++ * Anonymous memory may become executable there, so when the runtime is laid
++ * out the way an app has to lay it out (VST_FOREIGN_PAYLOAD is set), images
++ * are read into the view like images on removable media.
++ */
++static BOOL image_reads_forced(void)
++{
++    static int forced = -1;
++
++    if (forced < 0)
++    {
++        const char *payload = getenv( "VST_FOREIGN_PAYLOAD" );
++        forced = payload && payload[0];
++    }
++    return forced;
++}
++
++
++/***********************************************************************
+  *           map_image_into_view
+  *
+  * Map an executable (PE format) image into an existing view.
+@@ -3051,6 +3074,8 @@
+     INT_PTR delta;
+ 
+     TRACE_(module)( "mapping PE file %s at %p-%p\n", debugstr_us(nt_name), ptr, ptr + total_size );
++
++    if (image_reads_forced()) removable = TRUE;
+ 
+     /* map the header */
+ 
