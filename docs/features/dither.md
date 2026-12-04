@@ -108,9 +108,11 @@ VB-CABLE with no APO and reads the recording side.
   therefore not preserved bit for bit on any depth.
 - **24 bits:** the values came back rounded down to multiples of 32 steps, with
   no noise; a different VB-Audio cable on another machine gave the same numbers
-  to the last digit. Whether this floor is the engine's conversion or the cable
-  driver's is not settled yet; the gate's exclusive-mode runs are meant to tell.
-  Until then a 24-bit dither in the APO is applied as written.
+  to the last digit. The floor is the cable driver's: with the probe writing
+  PCM to the cable in exclusive mode (the engine's conversion skipped), and with
+  the recording side in exclusive mode, VB-Audio Cable B still returned 12345
+  as 12320. What the engine itself does below 32 steps at 24 bits cannot be
+  read through this cable. A 24-bit dither in the APO is applied as written.
 
 During the 10 ms crossfade after a configuration reload the engine mixes the
 outputs of the old and the new configuration, so for those 10 ms the output is
