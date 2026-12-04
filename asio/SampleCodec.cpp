@@ -218,28 +218,29 @@ namespace eapo::asio
 		struct Entry
 		{
 			long type = -1;
+			unsigned pcmBits = 0;
 			SampleCodec codec;
 		};
 
 		const Entry entries[] = {
-			{ASIOSTInt16LSB, {ASIOSTInt16LSB, 2, &int16ToDouble<false>, &doubleToInt16<false>}},
-			{ASIOSTInt16MSB, {ASIOSTInt16MSB, 2, &int16ToDouble<true>, &doubleToInt16<true>}},
-			{ASIOSTInt24LSB, {ASIOSTInt24LSB, 3, &int24ToDouble<false>, &doubleToInt24<false>}},
-			{ASIOSTInt24MSB, {ASIOSTInt24MSB, 3, &int24ToDouble<true>, &doubleToInt24<true>}},
-			{ASIOSTInt32LSB, {ASIOSTInt32LSB, 4, &int32ToDouble<false, 32>, &doubleToInt32<false, 32>}},
-			{ASIOSTInt32MSB, {ASIOSTInt32MSB, 4, &int32ToDouble<true, 32>, &doubleToInt32<true, 32>}},
-			{ASIOSTFloat32LSB, {ASIOSTFloat32LSB, 4, &float32ToDouble<false>, &doubleToFloat32<false>}},
-			{ASIOSTFloat32MSB, {ASIOSTFloat32MSB, 4, &float32ToDouble<true>, &doubleToFloat32<true>}},
-			{ASIOSTFloat64LSB, {ASIOSTFloat64LSB, 8, &float64ToDouble<false>, &doubleToFloat64<false>}},
-			{ASIOSTFloat64MSB, {ASIOSTFloat64MSB, 8, &float64ToDouble<true>, &doubleToFloat64<true>}},
-			{ASIOSTInt32LSB16, {ASIOSTInt32LSB16, 4, &int32ToDouble<false, 16>, &doubleToInt32<false, 16>}},
-			{ASIOSTInt32LSB18, {ASIOSTInt32LSB18, 4, &int32ToDouble<false, 18>, &doubleToInt32<false, 18>}},
-			{ASIOSTInt32LSB20, {ASIOSTInt32LSB20, 4, &int32ToDouble<false, 20>, &doubleToInt32<false, 20>}},
-			{ASIOSTInt32LSB24, {ASIOSTInt32LSB24, 4, &int32ToDouble<false, 24>, &doubleToInt32<false, 24>}},
-			{ASIOSTInt32MSB16, {ASIOSTInt32MSB16, 4, &int32ToDouble<true, 16>, &doubleToInt32<true, 16>}},
-			{ASIOSTInt32MSB18, {ASIOSTInt32MSB18, 4, &int32ToDouble<true, 18>, &doubleToInt32<true, 18>}},
-			{ASIOSTInt32MSB20, {ASIOSTInt32MSB20, 4, &int32ToDouble<true, 20>, &doubleToInt32<true, 20>}},
-			{ASIOSTInt32MSB24, {ASIOSTInt32MSB24, 4, &int32ToDouble<true, 24>, &doubleToInt32<true, 24>}},
+			{ASIOSTInt16LSB, 16, {ASIOSTInt16LSB, 2, &int16ToDouble<false>, &doubleToInt16<false>}},
+			{ASIOSTInt16MSB, 16, {ASIOSTInt16MSB, 2, &int16ToDouble<true>, &doubleToInt16<true>}},
+			{ASIOSTInt24LSB, 24, {ASIOSTInt24LSB, 3, &int24ToDouble<false>, &doubleToInt24<false>}},
+			{ASIOSTInt24MSB, 24, {ASIOSTInt24MSB, 3, &int24ToDouble<true>, &doubleToInt24<true>}},
+			{ASIOSTInt32LSB, 32, {ASIOSTInt32LSB, 4, &int32ToDouble<false, 32>, &doubleToInt32<false, 32>}},
+			{ASIOSTInt32MSB, 32, {ASIOSTInt32MSB, 4, &int32ToDouble<true, 32>, &doubleToInt32<true, 32>}},
+			{ASIOSTFloat32LSB, 0, {ASIOSTFloat32LSB, 4, &float32ToDouble<false>, &doubleToFloat32<false>}},
+			{ASIOSTFloat32MSB, 0, {ASIOSTFloat32MSB, 4, &float32ToDouble<true>, &doubleToFloat32<true>}},
+			{ASIOSTFloat64LSB, 0, {ASIOSTFloat64LSB, 8, &float64ToDouble<false>, &doubleToFloat64<false>}},
+			{ASIOSTFloat64MSB, 0, {ASIOSTFloat64MSB, 8, &float64ToDouble<true>, &doubleToFloat64<true>}},
+			{ASIOSTInt32LSB16, 16, {ASIOSTInt32LSB16, 4, &int32ToDouble<false, 16>, &doubleToInt32<false, 16>}},
+			{ASIOSTInt32LSB18, 18, {ASIOSTInt32LSB18, 4, &int32ToDouble<false, 18>, &doubleToInt32<false, 18>}},
+			{ASIOSTInt32LSB20, 20, {ASIOSTInt32LSB20, 4, &int32ToDouble<false, 20>, &doubleToInt32<false, 20>}},
+			{ASIOSTInt32LSB24, 24, {ASIOSTInt32LSB24, 4, &int32ToDouble<false, 24>, &doubleToInt32<false, 24>}},
+			{ASIOSTInt32MSB16, 16, {ASIOSTInt32MSB16, 4, &int32ToDouble<true, 16>, &doubleToInt32<true, 16>}},
+			{ASIOSTInt32MSB18, 18, {ASIOSTInt32MSB18, 4, &int32ToDouble<true, 18>, &doubleToInt32<true, 18>}},
+			{ASIOSTInt32MSB20, 20, {ASIOSTInt32MSB20, 4, &int32ToDouble<true, 20>, &doubleToInt32<true, 20>}},
+			{ASIOSTInt32MSB24, 24, {ASIOSTInt32MSB24, 4, &int32ToDouble<true, 24>, &doubleToInt32<true, 24>}},
 		};
 	}
 
@@ -254,5 +255,19 @@ namespace eapo::asio
 			}
 		}
 		return false;
+	}
+
+	unsigned coarsestPcmBits(unsigned currentPcmBits, long asioSampleType) noexcept
+	{
+		for (const Entry& entry : entries)
+		{
+			if (entry.type == asioSampleType)
+			{
+				if (entry.pcmBits == 0)
+					return currentPcmBits;
+				return currentPcmBits == 0 || entry.pcmBits < currentPcmBits ? entry.pcmBits : currentPcmBits;
+			}
+		}
+		return currentPcmBits;
 	}
 }

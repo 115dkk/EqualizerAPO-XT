@@ -358,6 +358,14 @@ void MatrixSkin::paintSegmentedControl(QPainter& painter, const SegmentedControl
 		}
 	}
 
+// A row's field caption is board print: the untranslated token, the
+// register the bus selector's IN/OUT cells and the board's mono captions
+// (RESPONSE, FOLD) use.
+QString MatrixSkin::fieldCaption(const FieldCaptionText& text) const
+{
+	return text.token;
+}
+
 // The VST3 bus contract as two coordinate cells on the feed line: 1px
 // rectangles, no curvature, monochrome at rest - the role designation in
 // muted mono, the layout as the cell's bright value, the width as a dim

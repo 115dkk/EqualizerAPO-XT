@@ -75,6 +75,16 @@ set(EAPO_ENGINE_SOURCES
     ${EAPO_ROOT}/filters/SendFilter.cpp
     ${EAPO_ROOT}/filters/SendFilterFactory.cpp
     ${EAPO_ROOT}/filters/SendLink.cpp
+    ${EAPO_ROOT}/filters/DitherCommand.h
+    ${EAPO_ROOT}/filters/DitherCommand.cpp
+    ${EAPO_ROOT}/filters/DitherFilter.h
+    ${EAPO_ROOT}/filters/DitherFilter.cpp
+    ${EAPO_ROOT}/filters/DitherFilterFactory.h
+    ${EAPO_ROOT}/filters/DitherFilterFactory.cpp
+    ${EAPO_ROOT}/filters/dither/AirwindowsDither.h
+    ${EAPO_ROOT}/filters/dither/AirwindowsDither.cpp
+    ${EAPO_ROOT}/filters/dither/DitherKernels.h
+    ${EAPO_ROOT}/filters/dither/DitherKernels.cpp
     ${EAPO_ROOT}/filters/DelayCommand.cpp
     ${EAPO_ROOT}/filters/DelayFilter.cpp
     ${EAPO_ROOT}/filters/DelayFilterFactory.cpp
@@ -284,6 +294,7 @@ set(HYBRID_CONV_TEST_SOURCES
     ${EAPO_ROOT}/Tests/HybridConvTests/FilterFactoryRegistryTests.cpp
     ${EAPO_ROOT}/Tests/HybridConvTests/GraphicEQCommandTests.cpp
     ${EAPO_ROOT}/Tests/HybridConvTests/HilbertVelvetTests.cpp
+    ${EAPO_ROOT}/Tests/HybridConvTests/DitherTests.cpp
     ${EAPO_ROOT}/Tests/HybridConvTests/IfCommandTests.cpp
     ${EAPO_ROOT}/Tests/HybridConvTests/IIRCommandTests.cpp
     ${EAPO_ROOT}/Tests/HybridConvTests/IncludeCommandTests.cpp
@@ -303,6 +314,7 @@ set(ENGINE_ORCHESTRATION_TEST_SOURCES
     ${EAPO_ROOT}/Tests/EngineOrchestrationTests/ConfigLoadTests.cpp
     ${EAPO_ROOT}/Tests/EngineOrchestrationTests/EngineOrchestrationTests.cpp
     ${EAPO_ROOT}/Tests/EngineOrchestrationTests/EngineRoutingTests.cpp
+    ${EAPO_ROOT}/Tests/EngineOrchestrationTests/DitherEngineTests.cpp
     ${EAPO_ROOT}/Tests/EngineOrchestrationTests/BlockTimingTests.cpp
     ${EAPO_ROOT}/Tests/EngineOrchestrationTests/FanOutGovernorTests.cpp
     ${EAPO_ROOT}/Tests/EngineOrchestrationTests/NewChannelTests.cpp

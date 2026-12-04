@@ -133,6 +133,11 @@ SOURCES += main.cpp\
 	../filters/SendFilter.cpp \
 	../filters/SendFilterFactory.cpp \
 	../filters/SendLink.cpp \
+	../filters/DitherCommand.cpp \
+	../filters/DitherFilter.cpp \
+	../filters/DitherFilterFactory.cpp \
+	../filters/dither/AirwindowsDither.cpp \
+	../filters/dither/DitherKernels.cpp \
 	../engine/IFilter.cpp \
 	guis/CopyFilterGUIScene.cpp \
 	guis/CopyFilterGUIForm.cpp \
@@ -368,6 +373,8 @@ SOURCES += main.cpp\
 	widgets/cards/SendCardModel.cpp \
 	widgets/cards/StageCardEditor.cpp \
 	widgets/cards/StageSelectionModel.cpp \
+	widgets/cards/DitherCardEditor.cpp \
+	widgets/cards/DitherCardModel.cpp \
 	widgets/cards/DeviceSelectionModel.cpp \
 	widgets/cards/FilterCardEditorFactory.cpp \
 	widgets/cards/DelayCardEditor.cpp \
@@ -563,6 +570,11 @@ HEADERS  += \
 	../filters/SendFilter.h \
 	../filters/SendFilterFactory.h \
 	../filters/SendLink.h \
+	../filters/DitherCommand.h \
+	../filters/DitherFilter.h \
+	../filters/DitherFilterFactory.h \
+	../filters/dither/AirwindowsDither.h \
+	../filters/dither/DitherKernels.h \
 	../filters/CopyFilterFactory.h \
 	../engine/IFilter.h \
 	../engine/IFilterFactory.h \
@@ -782,6 +794,8 @@ HEADERS  += \
 	widgets/cards/SendCardModel.h \
 	widgets/cards/StageCardEditor.h \
 	widgets/cards/StageSelectionModel.h \
+	widgets/cards/DitherCardEditor.h \
+	widgets/cards/DitherCardModel.h \
 	widgets/cards/DeviceSelectionModel.h \
 	widgets/cards/FilterCardEditorFactory.h \
 	widgets/cards/DelayCardEditor.h \

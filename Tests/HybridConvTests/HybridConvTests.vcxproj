@@ -95,6 +95,7 @@
     <ClCompile Include="FilterFactoryRegistryTests.cpp" />
     <ClCompile Include="GraphicEQCommandTests.cpp" />
     <ClCompile Include="HilbertVelvetTests.cpp" />
+    <ClCompile Include="DitherTests.cpp" />
     <ClCompile Include="IfCommandTests.cpp" />
     <ClCompile Include="IIRCommandTests.cpp" />
     <ClCompile Include="IncludeCommandTests.cpp" />

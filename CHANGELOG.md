@@ -37,6 +37,22 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
   the window to the front.
   ([#607](https://github.com/115dkk/EqualizerAPO-XT/pull/607))
 
+## v2.95.0 — 2026-12-04
+
+- **A final dither.** `Dither: TPDF auto` reduces the output to the PCM depth
+  the device receives, with dither, after every other filter and on every
+  output channel, wherever the line sits; the last `Dither:` line that applies
+  wins. `NJAD` and `Naturalize` are ported from Airwindows (MIT), and
+  Naturalize, which Airwindows ships at 24 bits only, also runs at 16 bits.
+  `auto` follows the device's shared-mode format or the ASIO driver's sample
+  type and does nothing on a device that takes float samples. On a 16-bit
+  shared-mode device Windows already dithers when it converts the output, so
+  the equalizer leaves it to Windows. Digital silence stays silent, so the
+  dither does not keep a playback device running after playback stops. The
+  Editor has a card for it; the analysis graph leaves it out
+  ([#606](https://github.com/115dkk/EqualizerAPO-XT/pull/606),
+  [#597](https://github.com/115dkk/EqualizerAPO-XT/issues/597)).
+
 ## v2.94.1 — 2026-12-04
 
 - **Reverb tails no longer stop with the last application.** *Allow silent

@@ -421,6 +421,11 @@
     <ClInclude Include="filters\SendLink.h">
       <Filter>filters</Filter>
     </ClInclude>
+    <ClInclude Include="filters\DitherCommand.h"><Filter>filters</Filter></ClInclude>
+    <ClInclude Include="filters\DitherFilter.h"><Filter>filters</Filter></ClInclude>
+    <ClInclude Include="filters\DitherFilterFactory.h"><Filter>filters</Filter></ClInclude>
+    <ClInclude Include="filters\dither\AirwindowsDither.h"><Filter>filters\dither</Filter></ClInclude>
+    <ClInclude Include="filters\dither\DitherKernels.h"><Filter>filters\dither</Filter></ClInclude>
     <ClInclude Include="parser\LogicalOperators.h">
       <Filter>parser</Filter>
     </ClInclude>
@@ -552,6 +557,11 @@
     <ClCompile Include="filters\SendLink.cpp">
       <Filter>filters</Filter>
     </ClCompile>
+    <ClCompile Include="filters\DitherCommand.cpp"><Filter>filters</Filter></ClCompile>
+    <ClCompile Include="filters\DitherFilter.cpp"><Filter>filters</Filter></ClCompile>
+    <ClCompile Include="filters\DitherFilterFactory.cpp"><Filter>filters</Filter></ClCompile>
+    <ClCompile Include="filters\dither\AirwindowsDither.cpp"><Filter>filters\dither</Filter></ClCompile>
+    <ClCompile Include="filters\dither\DitherKernels.cpp"><Filter>filters\dither</Filter></ClCompile>
     <ClCompile Include="filters\DelayCommand.cpp">
       <Filter>filters</Filter>
     </ClCompile>
@@ -849,6 +859,9 @@
     </Filter>
     <Filter Include="filters\velvet">
       <UniqueIdentifier>{0ce9cc67-a2b9-4a19-bdd0-b467f8a5c2d4}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="filters\dither">
+      <UniqueIdentifier>{1a5b1c36-a8f9-45c4-bd32-1cc7f0e2dc81}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>

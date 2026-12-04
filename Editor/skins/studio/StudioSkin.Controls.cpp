@@ -304,6 +304,14 @@ void StudioSkin::paintSegmentedControl(QPainter& painter, const SegmentedControl
 	}
 }
 
+// A row's field caption speaks the user's language, set in capitals as the
+// bus strip prints its translated In/Out role and the slot fill block its
+// translated captions (docs/skins/studio.md, VST bus).
+QString StudioSkin::fieldCaption(const FieldCaptionText& text) const
+{
+	return text.caption.toUpper();
+}
+
 // The VST3 bus contract as two quiet glass strips inside the reference
 // card's data window: the caption sits outside on the pane, the value lives
 // behind glass (the glass formula: alpha single-colour fill + top-edge

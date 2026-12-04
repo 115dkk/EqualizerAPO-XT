@@ -125,6 +125,7 @@
     <ClCompile Include="ChannelFlowTests.cpp" />
     <ClCompile Include="ConfigImportTests.cpp" />
     <ClCompile Include="SelectionModelTests.cpp" />
+    <ClCompile Include="DitherCardModelTests.cpp" />
     <ClCompile Include="RoutingModelTests.cpp" />
     <ClCompile Include="RoutingGridModelTests.cpp" />
     <ClCompile Include="SubwooferRoutingTests.cpp" />
@@ -196,6 +197,7 @@
     <ClCompile Include="..\..\Editor\widgets\DeviceFormatBadgeState.cpp" />
     <ClCompile Include="..\..\Editor\MainWindowParts\OpenDocument.cpp" />
     <ClCompile Include="..\..\Editor\widgets\cards\StageSelectionModel.cpp" />
+    <ClCompile Include="..\..\Editor\widgets\cards\DitherCardModel.cpp" />
     <ClCompile Include="..\..\Editor\widgets\cards\NewChannelListModel.cpp" />
     <ClCompile Include="..\..\Editor\widgets\cards\SendCardModel.cpp" />
     <ClCompile Include="..\..\Editor\widgets\routing\MultiConvolutionRoutingAdapter.cpp" />
@@ -249,6 +251,7 @@
     <ClInclude Include="..\..\Editor\widgets\cards\VSTAutomatedRead.h" />
     <ClInclude Include="..\..\Editor\widgets\cards\VSTPanelIntent.h" />
     <ClInclude Include="..\..\Editor\widgets\cards\VSTBusVerdict.h" />
+    <ClInclude Include="..\..\Editor\widgets\cards\DitherCardModel.h" />
     <ClInclude Include="..\..\Editor\analysis\AnalysisPanelState.h" />
     <ClInclude Include="..\..\Editor\widgets\DeviceFormatBadgeState.h" />
     <ClInclude Include="..\..\Editor\MainWindowParts\OpenDocument.h" />

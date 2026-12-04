@@ -28,6 +28,7 @@ struct ApoRuntimeFacts
 	std::wstring deviceName;
 	std::wstring connectionName;
 	std::wstring deviceGuid;
+	unsigned outputPcmBits = 0;
 	// The CLSID of the driver's own APO that this instance wraps, or empty
 	// when the install recorded none.
 	std::wstring childApoGuid;

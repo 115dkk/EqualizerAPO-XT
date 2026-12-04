@@ -47,6 +47,8 @@
 #include <Unknwn.h>
 #include <mmdeviceapi.h>
 #include <mmreg.h>
+#include <ks.h>
+#include <ksmedia.h>
 
 #include "asio/AsioRegistration.h"
 #include "asio/WrapperRecord.h"
@@ -110,6 +112,53 @@ void seedRenderDevice(FakeRegistry& registry, unsigned long deviceState = DEVICE
 	registry.seedDword(renderDeviceKey, L"DeviceState", deviceState);
 	registry.seedString(propertiesKey, connectionValueName, connectionName);
 	registry.seedString(propertiesKey, deviceValueName, deviceName);
+}
+
+std::vector<unsigned char> endpointFormatBlob(WORD tag, WORD containerBits, WORD validBits,
+	const GUID& subFormat, size_t waveBytes)
+{
+	WAVEFORMATEXTENSIBLE format = {};
+	format.Format.wFormatTag = tag;
+	format.Format.nChannels = 2;
+	format.Format.nSamplesPerSec = 48000;
+	format.Format.wBitsPerSample = containerBits;
+	format.Format.cbSize = tag == WAVE_FORMAT_EXTENSIBLE
+		? static_cast<WORD>(sizeof(WAVEFORMATEXTENSIBLE) - sizeof(WAVEFORMATEX)) : 0;
+	format.Samples.wValidBitsPerSample = validBits;
+	format.dwChannelMask = 3;
+	format.SubFormat = subFormat;
+	std::vector<unsigned char> blob(8 + waveBytes, 0);
+	std::memcpy(blob.data() + 8, &format, waveBytes);
+	return blob;
+}
+
+TEST_CASE(EngineOrchestrationTests, testEndpointFormatReportsOnlyIntegerPcmDepth)
+{
+	struct FormatCase
+	{
+		const char* name = nullptr;
+		std::vector<unsigned char> blob;
+		unsigned expectedBits = 0;
+	};
+	const std::vector<FormatCase> cases = {
+		{"extensible PCM 24 in 24", endpointFormatBlob(WAVE_FORMAT_EXTENSIBLE, 24, 24, KSDATAFORMAT_SUBTYPE_PCM, sizeof(WAVEFORMATEXTENSIBLE)), 24},
+		{"extensible PCM 24 in 32", endpointFormatBlob(WAVE_FORMAT_EXTENSIBLE, 32, 24, KSDATAFORMAT_SUBTYPE_PCM, sizeof(WAVEFORMATEXTENSIBLE)), 24},
+		{"extensible PCM 16", endpointFormatBlob(WAVE_FORMAT_EXTENSIBLE, 16, 16, KSDATAFORMAT_SUBTYPE_PCM, sizeof(WAVEFORMATEXTENSIBLE)), 16},
+		{"plain PCM 16", endpointFormatBlob(WAVE_FORMAT_PCM, 16, 0, GUID_NULL, sizeof(WAVEFORMATEX)), 16},
+		{"extensible IEEE float 32", endpointFormatBlob(WAVE_FORMAT_EXTENSIBLE, 32, 32, KSDATAFORMAT_SUBTYPE_IEEE_FLOAT, sizeof(WAVEFORMATEXTENSIBLE)), 0},
+		{"plain IEEE float 32", endpointFormatBlob(WAVE_FORMAT_IEEE_FLOAT, 32, 0, GUID_NULL, sizeof(WAVEFORMATEX)), 0},
+		{"truncated PCM", endpointFormatBlob(WAVE_FORMAT_PCM, 16, 0, GUID_NULL, sizeof(WAVEFORMATEX) - 1), 0}
+	};
+	for (const FormatCase& formatCase : cases)
+	{
+		FakeRegistry registry;
+		seedRenderDevice(registry);
+		registry.seedBinary(propertiesKey, formatValueName, formatCase.blob);
+		DeviceAPOInfo info(registry);
+		harness.require(info.load(testDeviceGuid, otherDeviceGuid), std::string(formatCase.name) + " loads");
+		harness.expectEqual(info.getOutputPcmBits(), formatCase.expectedBits,
+			std::string(formatCase.name) + " reports its integer PCM depth");
+	}
 }
 
 std::wstring ourPreMixGuid()
@@ -310,6 +359,8 @@ TEST_CASE(EngineOrchestrationTests, testApoRuntimeFactsComeFromTheInstallRecord)
 {
 	FakeRegistry registry;
 	seedInstalledWithChildApos(registry);
+	registry.seedBinary(propertiesKey, formatValueName,
+		endpointFormatBlob(WAVE_FORMAT_EXTENSIBLE, 32, 24, KSDATAFORMAT_SUBTYPE_PCM, sizeof(WAVEFORMATEXTENSIBLE)));
 
 	const std::optional<ApoRuntimeFacts> preMix = readApoRuntimeFacts(registry, testDeviceGuid, true);
 	harness.require(preMix.has_value(), "a present endpoint has facts");
@@ -318,6 +369,7 @@ TEST_CASE(EngineOrchestrationTests, testApoRuntimeFactsComeFromTheInstallRecord)
 	harness.expectEqual(narrow(preMix->deviceName), narrow(deviceName), "the device name");
 	harness.expectEqual(narrow(preMix->connectionName), narrow(connectionName), "the connection name");
 	harness.expectEqual(narrow(preMix->deviceGuid), narrow(testDeviceGuid), "the endpoint GUID");
+	harness.expectEqual(preMix->outputPcmBits, 24u, "the endpoint PCM depth reaches the APO runtime facts");
 	harness.expectEqual(narrow(preMix->childApoGuid), narrow(vendorPreMixGuid), "the pre-mix instance wraps the driver's pre-mix APO");
 	harness.expect(preMix->allowSilentBufferModification, "AllowSilentBufferModification was written as true");
 	harness.expect(preMix->resampleReceived, "ResampleReceived reaches the APO runtime facts");
