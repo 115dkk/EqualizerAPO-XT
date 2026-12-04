@@ -22,6 +22,7 @@ std::optional<ApoRuntimeFacts> readApoRuntimeFacts(IRegistry& registry, const st
 	facts.deviceName = info.getDeviceName();
 	facts.connectionName = info.getConnectionName();
 	facts.deviceGuid = info.getDeviceGuid();
+	facts.outputPcmBits = info.getOutputPcmBits();
 	const std::wstring& child = preMix ? info.getPreMixChildGuid() : info.getPostMixChildGuid();
 	if (isChildApoGuid(child))
 		facts.childApoGuid = child;
