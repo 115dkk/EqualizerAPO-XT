@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <type_traits>
@@ -56,6 +57,7 @@ namespace eapo::asio
 		uint32_t deadlineUs = 0;          // Sync only; 0 = automatic (a quarter of the period)
 		wchar_t deviceName[64] = {};      // target getDriverName()
 		wchar_t deviceGuid[40] = {};      // {target CLSID}
+		uint32_t outputPcmBits = 0;       // smallest non-zero integer depth across target output channels
 
 		uint32_t channelCount(Direction direction) const noexcept
 		{
@@ -66,9 +68,11 @@ namespace eapo::asio
 	static_assert(sizeof(wchar_t) == 2, "the ring header assumes two-byte wchar_t");
 	static_assert(std::is_standard_layout_v<StreamFormat> && std::is_trivially_copyable_v<StreamFormat>,
 		"StreamFormat must remain a plain wire type");
-	// 8 + 4 + 8 + 4 + 4 + 128 + 80 = 236 payload bytes, padded to the double's
-	// 8-byte alignment. Pinned so a field added on one side of the daemon
-	// protocol cannot go unnoticed on the other.
+	// 8 + 4 + 8 + 4 + 4 + 128 + 80 + 4 = 240 payload bytes. outputPcmBits
+	// occupies the old tail padding, so every later RingHeader offset stays fixed.
+	// Pinned so a field added on one side of the daemon protocol cannot go
+	// unnoticed on the other.
+	static_assert(offsetof(StreamFormat, outputPcmBits) == 236, "outputPcmBits must occupy the old tail padding");
 	static_assert(sizeof(StreamFormat) == 240, "StreamFormat must stay fixed-width; it is copied into the daemon session header");
 
 	// Optional timing information a processor may expose to diagnostics. The
