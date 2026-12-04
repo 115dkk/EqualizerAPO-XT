@@ -382,6 +382,19 @@ TEST_CASE(HybridConvTests, testDitherDepthResolution)
 	harness.expectTrue(decision.reason
 		== L"the device takes float samples or its depth is unknown",
 		"auto's no-op decision has the settled reason");
+
+	// Windows dithers shared-mode output it converts to 16 bits (PR #604).
+	decision = resolveDitherDepth(0, 16, true);
+	harness.expectEqual(decision.depth, 0U, "auto on a 16-bit shared-mode device leaves the dither to Windows");
+	decision = resolveDitherDepth(24, 16, true);
+	harness.expectEqual(decision.depth, 0U, "an explicit depth on a 16-bit shared-mode device is skipped too");
+	harness.expectTrue(decision.reason
+		== L"Windows already dithers when it converts shared-mode output to 16 bits",
+		"the skip names the reason");
+	decision = resolveDitherDepth(0, 24, true);
+	harness.expectEqual(decision.depth, 24U, "a 24-bit shared-mode device is dithered");
+	decision = resolveDitherDepth(0, 16, false);
+	harness.expectEqual(decision.depth, 16U, "a 16-bit ASIO output is dithered");
 }
 
 TEST_CASE(HybridConvTests, testTpdfStatisticsAtPcmDepths)

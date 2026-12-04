@@ -118,8 +118,11 @@ const wchar_t* ditherAlgorithmName(DitherAlgorithm algorithm)
 	}
 }
 
-DitherDepthDecision resolveDitherDepth(unsigned requestedDepth, unsigned outputPcmBits)
+DitherDepthDecision resolveDitherDepth(unsigned requestedDepth, unsigned outputPcmBits,
+	bool sharedModeRender)
 {
+	if (sharedModeRender && outputPcmBits == 16)
+		return {0, L"Windows already dithers when it converts shared-mode output to 16 bits"};
 	if (requestedDepth >= 8 && requestedDepth <= 32)
 		return {requestedDepth, L"requested explicitly"};
 	if (requestedDepth != 0)

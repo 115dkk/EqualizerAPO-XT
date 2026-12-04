@@ -45,4 +45,10 @@ const wchar_t* ditherAlgorithmName(DitherAlgorithm algorithm);
 
 // Resolves an explicit or automatic request without consulting engine state.
 // A zero result means that no dither filter should be emitted.
-DitherDepthDecision resolveDitherDepth(unsigned requestedDepth, unsigned outputPcmBits);
+// sharedModeRender is true for the APO on a playback endpoint, whose output
+// the Windows audio engine converts to the device's PCM format afterwards.
+// At 16 bits that conversion applies TPDF dither of its own (measured by the
+// capture gate's quantization phase, PR #604), so a second dither there
+// only adds noise: the maintainer decided it is skipped with a log line.
+DitherDepthDecision resolveDitherDepth(unsigned requestedDepth, unsigned outputPcmBits,
+	bool sharedModeRender = false);

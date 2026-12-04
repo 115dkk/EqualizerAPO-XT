@@ -55,8 +55,10 @@ FilterVector DitherFilterFactory::endOfConfiguration()
 		return {};
 	}
 
+	const bool sharedModeRender = filterEngine->getHost() == EngineHost::Apo
+		&& !filterEngine->isCapture();
 	const DitherDepthDecision decision = resolveDitherDepth(
-		request.depth, filterEngine->getOutputPcmBits());
+		request.depth, filterEngine->getOutputPcmBits(), sharedModeRender);
 	if (decision.depth == 0)
 	{
 		TraceF(L"Dither: %s does nothing because %s",
