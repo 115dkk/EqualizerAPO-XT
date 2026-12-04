@@ -14,6 +14,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.95.2 — 2026-12-04
+
 - **An imported Include no longer leaves a tab on the original file.** On a
   machine where the audio service cannot read the Downloads folder,
   importing an Include from `config.txt` copied the included file and its

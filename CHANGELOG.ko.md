@@ -8,6 +8,8 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
 
 ## Unreleased
 
+## v2.95.2 — 2026-12-04
+
 - **Include를 가져온 뒤 탭이 원본 파일에 남지 않습니다.** 오디오 서비스가
   다운로드 폴더를 읽지 못하는 PC에서 `config.txt`의 Include 카드로 Include를
   가져오면, 포함된 파일과 그 안의 컨볼루션 IR이 설정 폴더로 복사되어 복사본이
