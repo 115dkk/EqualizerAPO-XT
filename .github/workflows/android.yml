@@ -24,9 +24,16 @@ name: Android
 # android/qt.lock pins, against the engine the engine job built and with the
 # runtime the runtime job built, and checks what the package declares and
 # carries. It then runs the app's JVM unit
-# tests and Android lint in the Gradle project the APK came from. It does not
-# publish the APK: the build signs it with a debug key the runner makes up
-# for that one run.
+# tests and Android lint in the Gradle project the APK came from. On pushes
+# and pull requests it does not publish the APK: the build signs it with a
+# debug key the runner makes up for that one run.
+#
+# A run started by hand with beta_release set also builds the release
+# variant, signs it with the release key (the ANDROID_RELEASE_* secrets) and
+# checks it. On main the beta-release job then publishes it as a prerelease
+# under android-v<version> once every other job has passed; on another branch
+# nothing is published. Only the newest beta keeps a release
+# (android/scripts/publish-beta.sh says why).
 
 on:
   push:
@@ -34,9 +41,16 @@ on:
   pull_request:
     branches: [ main ]
   workflow_dispatch:
+    inputs:
+      beta_release:
+        description: Publish the APK as an Android beta prerelease (main only)
+        type: boolean
+        default: false
 
+# A beta run keeps a group of its own, so a push to main queued behind a run
+# can never replace a pending beta run.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}${{ github.event_name == 'workflow_dispatch' && inputs.beta_release && '-beta' || '' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -305,10 +319,29 @@ jobs:
     name: Editor APK (arm64-v8a)
     needs: [engine, runtime]
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
+    env:
+      BETA_RELEASE: ${{ github.event_name == 'workflow_dispatch' && inputs.beta_release }}
     steps:
+      # A beta's version counts the commits, which needs the whole history.
       - name: Check out
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: ${{ github.event_name == 'workflow_dispatch' && inputs.beta_release && '0' || '1' }}
+
+      # Before the build: qmake writes the version into the manifest. On a
+      # branch other than main the run builds, signs and checks the beta but
+      # does not publish it (the beta-release job runs on main only): a way to
+      # try the release path before it is merged.
+      - name: Set the beta version
+        if: env.BETA_RELEASE == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF" != refs/heads/main ]]; then
+            echo "::notice::not main: the beta is built and checked but not published"
+          fi
+          android/scripts/release-version.sh beta | tee -a "$GITHUB_ENV"
 
       # The same step as in the engine job: the Editor is compiled with the
       # NDK the engine was built with.
@@ -444,89 +477,70 @@ jobs:
           fi
 
       # What installing it would otherwise find out late: the wrong package
-      # or API levels, a library missing from the package, or a library that
-      # a device with 16 KiB pages refuses to load.
+      # or API levels, a library missing from the package, a library that a
+      # device with 16 KiB pages refuses to load, or a VST runtime that is not
+      # the one the runtime job built.
       - name: Check the APK
         shell: bash
         run: |
           set -euo pipefail
-          apk=build-editor-android/android-build/Editor.apk
-          tools="$ANDROID_HOME/build-tools/$ANDROID_BUILD_TOOLS_REVISION"
-          llvm="$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64"
-          readelf="$llvm/bin/llvm-readelf"
-          # What the platform itself provides at the APK's minimum API level:
-          # the libraries the NDK has stubs for (arm64-v8a is the one ABI here).
-          min_sdk=33
-          platform="$llvm/sysroot/usr/lib/aarch64-linux-android/$min_sdk"
-          test -f "$apk"
-          test -f "$platform/libc.so"
-          "$tools/aapt2" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
-          status=0
-          for expected in "package: name='dev.eqapoxt.app'" "minSdkVersion:'$min_sdk'" \
-              "targetSdkVersion:'36'" "native-code: 'arm64-v8a'"; do
-            if ! grep -Fq "$expected" "$RUNNER_TEMP/badging.txt"; then
-              echo "::error::the APK does not declare $expected"; status=1
-            fi
-          done
-          # Libraries stored uncompressed must sit on 16 KiB boundaries.
-          if ! "$tools/zipalign" -c -P 16 4 "$apk"; then
-            echo "::error::the APK is not aligned for 16 KiB pages"; status=1
+          android/scripts/check-apk.sh build-editor-android/android-build/Editor.apk
+
+      # The release variant of the same build, signed with the release key by
+      # androiddeployqt (zipalign and apksigner from the pinned build tools).
+      # The key file exists only for this step.
+      - name: Build and sign the beta APK
+        if: env.BETA_RELEASE == 'true'
+        shell: bash
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_BASE64 }}
+          QT_ANDROID_KEYSTORE_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
+          QT_ANDROID_KEYSTORE_STORE_PASS: ${{ secrets.ANDROID_RELEASE_KEYSTORE_PASSWORD }}
+          QT_ANDROID_KEYSTORE_KEY_PASS: ${{ secrets.ANDROID_RELEASE_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          if [[ -z "$RELEASE_KEYSTORE_BASE64" || -z "$QT_ANDROID_KEYSTORE_ALIAS" || -z "$QT_ANDROID_KEYSTORE_STORE_PASS" ]]; then
+            echo "::error::the ANDROID_RELEASE_* secrets are not set"; exit 1
           fi
-          unpacked="$RUNNER_TEMP/apk"
-          mkdir "$unpacked"
-          unzip -q "$apk" 'lib/*' -d "$unpacked"
-          # libvst_audio_worker.so is the worker executable under a library's
-          # name, the only form in which the installer extracts it to where
-          # the app may execute it. The same holds for the VST runtime's GNU
-          # loader (libvst_rtld.so) and its two launchers.
-          for name in "libEditor_$ANDROID_ABI.so" libeapoxt_engine.so libeapoxt_session.so libc++_shared.so \
-              libvst_audio_ffi.so libvst_audio_worker.so libvst_audio_testplugin.so \
-              libvst_rtld.so libvst_wine.so libvst_wineserver.so; do
-            if [[ ! -f "$unpacked/lib/$ANDROID_ABI/$name" ]]; then
-              echo "::error::$name is not in the APK"; status=1
-            fi
-          done
-          # The loader must be the runtime job's file byte for byte: packaging
-          # that stripped or rewrote it would break every Linux and Windows
-          # plug-in and nothing before a device run would say so.
-          if ! cmp -s "$unpacked/lib/$ANDROID_ABI/libvst_rtld.so" build-vst-runtime/run/native/libvst_rtld.so; then
-            echo "::error::libvst_rtld.so in the APK differs from the built loader"; status=1
-          fi
-          # The runtime archive is stored as it is (it is compressed inside)
-          # and is the one its name file says.
-          unzip -q "$apk" 'assets/vst-runtime.*' -d "$unpacked"
-          if [[ "$(sha256sum "$unpacked/assets/vst-runtime.zip" | cut -d' ' -f1)" != "$(cat "$unpacked/assets/vst-runtime.sha256")" ]] \
-              || ! cmp -s "$unpacked/assets/vst-runtime.zip" build-vst-runtime/run/runtime.zip \
-              || ! cmp -s "$unpacked/assets/vst-runtime.size" build-vst-runtime/run/runtime.size; then
-            echo "::error::the VST runtime in the APK is not the built one"; status=1
-          fi
-          if ! unzip -v "$apk" assets/vst-runtime.zip | grep -q ' Stored '; then
-            echo "::error::the VST runtime is compressed a second time in the APK"; status=1
-          fi
-          ls -l "$apk"
-          for file in "$unpacked/lib/$ANDROID_ABI"/*.so; do
-            if ! "$readelf" -hW "$file" | grep -Eq 'Machine: +AArch64'; then
-              echo "::error::${file##*/} is not an AArch64 object"; status=1
-            fi
-            # glibc links its loader for 64 KiB pages, which a device with
-            # 16 KiB pages maps as well; everything else is linked for 16 KiB.
-            align=0x4000
-            if [[ "${file##*/}" == libvst_rtld.so ]]; then align=0x10000; fi
-            if ! "$readelf" -lW "$file" | awk -v align="$align" '$1 == "LOAD" { seen = 1; if ($NF != align) bad = 1 } END { exit (seen && !bad) ? 0 : 1 }'; then
-              echo "::error::${file##*/} has a LOAD segment that is not aligned to $align"; status=1
-            fi
-            if "$readelf" -dW "$file" | grep -q 'TEXTREL'; then
-              echo "::error::${file##*/} has text relocations"; status=1
-            fi
-            # A library that needs one the package leaves out fails at the
-            # first System.loadLibrary on a device and nowhere before it.
-            while read -r needed; do
-              if [[ ! -f "$unpacked/lib/$ANDROID_ABI/$needed" && ! -f "$platform/$needed" ]]; then
-                echo "::error::${file##*/} needs $needed, which is neither in the APK nor a platform library"; status=1
-              fi
-            done < <("$readelf" -dW "$file" | sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p')
-          done
-          exit "$status"
+          export QT_ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/release.p12"
+          trap 'rm -f "$QT_ANDROID_KEYSTORE_PATH"' EXIT
+          printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 -d > "$QT_ANDROID_KEYSTORE_PATH"
+          qt_host="$GITHUB_WORKSPACE/deps/qt/host/x86_64"
+          cd build-editor-android
+          "$qt_host/bin/androiddeployqt" --input android-Editor-deployment-settings.json \
+            --output android-build --release --sign
+          test -f android-build/build/outputs/apk/release/android-build-release-signed.apk
+
+      # The checks the debug APK passed, and what only a release must hold:
+      # the version this run set, not debuggable, the release certificate
+      # (android/release-signing.sha256) as its only signer.
+      - name: Check the beta APK
+        if: env.BETA_RELEASE == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          EAPO_EXPECT_VERSION_CODE="$EAPO_ANDROID_VERSION_CODE" \
+          EAPO_EXPECT_VERSION_NAME="$EAPO_ANDROID_VERSION_NAME" \
+          EAPO_EXPECT_SIGNER_SHA256="$(cat android/release-signing.sha256)" \
+            android/scripts/check-apk.sh build-editor-android/android-build/build/outputs/apk/release/android-build-release-signed.apk
+
+      - name: Stage the beta
+        if: env.BETA_RELEASE == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          android/scripts/stage-beta.sh \
+            build-editor-android/android-build/build/outputs/apk/release/android-build-release-signed.apk "$RUNNER_TEMP/beta"
+
+      - name: Upload the beta
+        if: env.BETA_RELEASE == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-beta
+          path: ${{ runner.temp }}/beta
+          if-no-files-found: error
+          retention-days: 7
 
   host:
     name: engine suites on Linux (${{ matrix.machine }})
@@ -634,3 +648,37 @@ jobs:
           "$GITHUB_WORKSPACE/build-host-engine/AudioRegressionTests" \
             --variant "linux-${{ matrix.machine }}" --config-dir configs --ref-dir references \
             --out-dir "$RUNNER_TEMP/audio-regression"
+
+  # Publishes the beta the editor job built and checked, only when every
+  # other job of the run passed. The only job that may write to the
+  # repository: it creates the android-v... tag and prerelease and deletes the
+  # releases (not the tags) of the older betas.
+  beta-release:
+    name: Android beta prerelease
+    if: github.event_name == 'workflow_dispatch' && inputs.beta_release && github.ref == 'refs/heads/main'
+    needs: [engine, runtime, editor, host]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    concurrency:
+      group: android-beta-release
+      cancel-in-progress: false
+    steps:
+      - name: Check out
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - name: Download the beta
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: android-beta
+          path: ${{ runner.temp }}/beta
+
+      - name: Publish the prerelease
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          android/scripts/publish-beta.sh "$RUNNER_TEMP/beta"

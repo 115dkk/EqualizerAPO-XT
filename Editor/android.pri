@@ -69,6 +69,15 @@ contains(DEFINES, EAPO_VST_ISOLATED):exists($$EAPO_ANDROID_VST_RUNTIME/runtime.z
 QMAKE_LFLAGS += -Wl,-z,max-page-size=16384 -Wl,--no-undefined
 ANDROID_MIN_SDK_VERSION = 33
 ANDROID_TARGET_SDK_VERSION = 36
+# The release job sets the version from the commit it builds
+# (android/scripts/release-version.sh); any other build is version 1, which
+# every release replaces.
+EAPO_ANDROID_VERSION_CODE = $$(EAPO_ANDROID_VERSION_CODE)
+isEmpty(EAPO_ANDROID_VERSION_CODE): EAPO_ANDROID_VERSION_CODE = 1
+EAPO_ANDROID_VERSION_NAME = $$(EAPO_ANDROID_VERSION_NAME)
+isEmpty(EAPO_ANDROID_VERSION_NAME): EAPO_ANDROID_VERSION_NAME = dev
+ANDROID_VERSION_CODE = $$EAPO_ANDROID_VERSION_CODE
+ANDROID_VERSION_NAME = $$EAPO_ANDROID_VERSION_NAME
 ANDROID_PACKAGE_SOURCE_DIR = $$PWD/android
 # qmake computes compiler target flags before reading this project. Keep the
 # native API floor in sync with the APK rather than inheriting Qt's API 28.
