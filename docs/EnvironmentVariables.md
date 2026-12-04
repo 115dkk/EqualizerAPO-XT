@@ -116,6 +116,18 @@ Both are kill switches for the field and the control arms of the
   directory and the worker for plug-ins built against glibc. Either all three
   are set or none is; a partial set makes the host refuse to start. Nothing
   sets them yet (stage 2 of `docs/adr/0002-android-port.md`).
+- `EAPO_XT_WINE_HOST_NATIVE` and `EAPO_XT_WINE_HOST_PAYLOAD` enable the POSIX
+  Wine host for a `VSTPlugin` library whose file starts with `MZ`. The first
+  names the directory containing `libvst_wineserver.so` and `libvst_wine.so`.
+  The second names the data payload containing `wine-prefix`, `home` and `tmp`.
+  Both must be set and nonempty; otherwise this host stays inactive.
+- `EAPO_XT_WINE_HOST_WAIT_US` sets how long the audio thread may wait for a
+  Wine relay reply after its pipeline period has elapsed. It accepts 0 through
+  5000 microseconds and defaults to 1000.
+- `EAPO_XT_WINE_HOST_STATUS` names an optional status file. While a Wine-hosted
+  filter exists, the shared runtime replaces the file every two seconds with
+  the instance, delivered, missed, dead-link and latency-change counters, plus
+  the isolated-host counters when that host is compiled in.
 
 ## Tests
 

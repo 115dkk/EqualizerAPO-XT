@@ -9,6 +9,12 @@
 #include "FilterFactoryRegistry.h"
 #include "VSTPluginCommand.h"
 #include "services/logging/Logging.h"
+#ifdef EAPO_VST_WINE_HOST
+#include <cstdlib>
+#include <fstream>
+#include "text/WideString.h"
+#include "WineHostVstFilter.h"
+#endif
 #ifdef EAPO_VST_ISOLATED
 #include "IsolatedVstFilter.h"
 #endif
@@ -40,6 +46,17 @@ LineOutcome VSTPluginFilterFactory::createFilter(const std::wstring&, std::wstri
 	if (!parsed.valid) return LineOutcome::malformed(parsed.error);
 	if (parsed.libraryPath.empty())
 		return LineOutcome::malformed(L"expected Library followed by the path of a plugin");
+#ifdef EAPO_VST_WINE_HOST
+	const char* native = std::getenv("EAPO_XT_WINE_HOST_NATIVE");
+	const char* payload = std::getenv("EAPO_XT_WINE_HOST_PAYLOAD");
+	if (native != nullptr && *native != '\0' && payload != nullptr && *payload != '\0')
+	{
+		std::ifstream library(text::toUtf8(parsed.libraryPath), std::ios::binary);
+		char signature[2]{};
+		if (library.read(signature, sizeof(signature)) && signature[0] == 'M' && signature[1] == 'Z')
+			return LineOutcome::produced(singleFilter(makeFilter<WineHostVstFilter>(parsed)));
+	}
+#endif
 #ifdef EAPO_VST_ISOLATED
 	return LineOutcome::produced(singleFilter(makeFilter<IsolatedVstFilter>(parsed)));
 #else

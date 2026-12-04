@@ -139,6 +139,9 @@ jobs:
               build-android-engine/AudioRegressionTests \
               build-android-engine/QuantumAdapterTests \
               build-android-engine/IsolatedVstTests \
+              build-android-engine/WineHostTests \
+              build-android-engine/winehost-test-native/libvst_wineserver.so \
+              build-android-engine/winehost-test-native/libvst_wine.so \
               "deps/android/$ANDROID_ABI/lib/libvst_audio_ffi.so" \
               "deps/android/$ANDROID_ABI/libexec/vst-audio-worker" \
               build-android-session/libeapoxt_session.so \
@@ -171,6 +174,9 @@ jobs:
             build-android-engine/AudioRegressionTests
             build-android-engine/QuantumAdapterTests
             build-android-engine/IsolatedVstTests
+            build-android-engine/WineHostTests
+            build-android-engine/winehost-test-native/libvst_wineserver.so
+            build-android-engine/winehost-test-native/libvst_wine.so
             deps/android/${{ env.ANDROID_ABI }}/lib/libvst_audio_ffi.so
             deps/android/${{ env.ANDROID_ABI }}/libexec/vst-audio-worker
             build-android-session/libeapoxt_session.so
@@ -429,6 +435,9 @@ jobs:
           export LD_LIBRARY_PATH="$GITHUB_WORKSPACE/build-host-engine"
           ./build-host-engine/HybridConvTests
           ./build-host-engine/EngineOrchestrationTests
+          # The Wine host filter against stand-ins for wineserver, the Windows
+          # host and the relay: no Wine is installed or run here.
+          ./build-host-engine/WineHostTests
           ./build-host-session/session_core_tests
           ./build-host-session/session_stats_json_test
 
