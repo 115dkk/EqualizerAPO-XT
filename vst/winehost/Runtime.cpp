@@ -28,10 +28,6 @@
 #include <time.h>
 #include <unistd.h>
 
-#ifdef EAPO_VST_ISOLATED
-#include "filters/IsolatedVstFilter.h"
-#endif
-
 namespace eapo::vst::winehost
 {
 std::atomic<uint64_t> delivered{0};
@@ -316,22 +312,13 @@ struct Runtime::Status
 			{
 				try
 				{
-					uint64_t isolatedDelivered = 0;
-					uint64_t isolatedMissed = 0;
-#ifdef EAPO_VST_ISOLATED
-					const auto totals = IsolatedVstFilter::blockTotals();
-					isolatedDelivered = totals.delivered;
-					isolatedMissed = totals.missed;
-#endif
 					const std::string temporary = path + "." + std::to_string(getpid()) + ".tmp";
 					std::ofstream file(temporary, std::ios::trunc);
 					file << "winehost instances=" << instances.load(std::memory_order_relaxed)
 						<< " delivered=" << delivered.load(std::memory_order_relaxed)
 						<< " missed=" << missed.load(std::memory_order_relaxed)
 						<< " dead=" << deadLinks.load(std::memory_order_relaxed)
-						<< " latency_changes=" << latencyChanges.load(std::memory_order_relaxed)
-						<< " isolated_delivered=" << isolatedDelivered
-						<< " isolated_missed=" << isolatedMissed << '\n';
+						<< " latency_changes=" << latencyChanges.load(std::memory_order_relaxed) << '\n';
 					file.close();
 					if (file)
 						rename(temporary.c_str(), path.c_str());

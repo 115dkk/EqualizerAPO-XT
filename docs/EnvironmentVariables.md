@@ -126,8 +126,7 @@ Both are kill switches for the field and the control arms of the
   5000 microseconds and defaults to 1000.
 - `EAPO_XT_WINE_HOST_STATUS` names an optional status file. While a Wine-hosted
   filter exists, the shared runtime replaces the file every two seconds with
-  the instance, delivered, missed, dead-link and latency-change counters, plus
-  the isolated-host counters when that host is compiled in.
+  the instance, delivered, missed, dead-link and latency-change counters.
 
 ## Tests
 
