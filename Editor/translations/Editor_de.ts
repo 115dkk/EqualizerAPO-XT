@@ -3697,67 +3697,102 @@ Möchten Sie die Device Selector-Anwendung starten, um das Problem zu beheben?</
 <context>
     <name>SendCardEditor</name>
     <message>
-        <location filename="../widgets/cards/SendCardEditor.cpp" line="99"/>
         <source>To</source>
-        <translation>An</translation>
+        <translation type="vanished">An</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/SendCardEditor.cpp" line="103"/>
+        <location filename="../widgets/cards/SendCardEditor.cpp" line="164"/>
         <source>The playback endpoint that receives these channels</source>
         <translation>Der Wiedergabeendpunkt, der diese Kanäle empfängt</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/SendCardEditor.cpp" line="113"/>
         <source>Mix with its audio</source>
-        <translation>Mit seinem Audio mischen</translation>
+        <translation type="vanished">Mit seinem Audio mischen</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/SendCardEditor.cpp" line="114"/>
         <source>Replace its audio</source>
-        <translation>Sein Audio ersetzen</translation>
+        <translation type="vanished">Sein Audio ersetzen</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/SendCardEditor.cpp" line="115"/>
+        <location filename="../widgets/cards/SendCardEditor.cpp" line="176"/>
         <source>Whether the received channels are added to what the endpoint already plays, or take its place</source>
         <translation>Empfangene Kanäle mit dem bereits wiedergegebenen Audio des Endpunkts mischen oder es damit ersetzen</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/SendCardEditor.cpp" line="119"/>
+        <location filename="../widgets/cards/SendCardEditor.cpp" line="181"/>
         <source>Latency</source>
+        <extracomment>Caption in front of the Send card&apos;s latency knob.</extracomment>
         <translation>Latenz</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/SendCardEditor.cpp" line="123"/>
+        <location filename="../widgets/cards/SendCardEditor.cpp" line="375"/>
         <source>Default</source>
+        <extracomment>The Send card&apos;s default latency, always shown under the value: &quot;Default 20 ms&quot;.</extracomment>
         <translation>Standard</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/SendCardEditor.cpp" line="124"/>
         <source>Milliseconds, or a whole number followed by &quot;samples&quot;. Empty uses two processing periods of this device; raise it if the log reports underruns.</source>
-        <translation>Millisekunden oder eine ganze Zahl gefolgt von &quot;samples&quot;. Ohne Eingabe werden zwei Verarbeitungsperioden dieses Geräts verwendet. Bei Pufferunterläufen im Protokoll den Wert erhöhen.</translation>
+        <translation type="vanished">Millisekunden oder eine ganze Zahl gefolgt von &quot;samples&quot;. Ohne Eingabe werden zwei Verarbeitungsperioden dieses Geräts verwendet. Bei Pufferunterläufen im Protokoll den Wert erhöhen.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/SendCardEditor.cpp" line="132"/>
         <source>Delay this device to match</source>
-        <translation>Dieses Gerät zum Abgleich verzögern</translation>
+        <translation type="vanished">Dieses Gerät zum Abgleich verzögern</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/SendCardEditor.cpp" line="134"/>
+        <location filename="../widgets/cards/SendCardEditor.cpp" line="142"/>
+        <source>Export module</source>
+        <extracomment>Head of the Send card&apos;s upper section: where the channels go and when.</extracomment>
+        <translation>Exportmodul</translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/SendCardEditor.cpp" line="160"/>
+        <source>Export to</source>
+        <extracomment>Caption in front of the Send card&apos;s endpoint picker.</extracomment>
+        <translation>Export an</translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/SendCardEditor.cpp" line="175"/>
+        <source>Mix</source>
+        <translation>Mischen</translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/SendCardEditor.cpp" line="175"/>
+        <source>Replace</source>
+        <translation>Ersetzen</translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/SendCardEditor.cpp" line="199"/>
+        <source>How far the receiving endpoint plays behind this one. Raise it if the log reports underruns. Double-click for the default.</source>
+        <translation>Wie viel später der empfangende Endpunkt gegenüber diesem Gerät spielt. Bei Pufferunterläufen im Protokoll den Wert erhöhen. Doppelklicken, um den Standardwert wiederherzustellen.</translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/SendCardEditor.cpp" line="225"/>
+        <source>Sync latency</source>
+        <extracomment>Latching key on the Send card: delays this device by the Send latency so both devices play in time.</extracomment>
+        <translation>Latenz abgleichen</translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/SendCardEditor.cpp" line="227"/>
         <source>Delays this device&apos;s own channels by the same latency, so both devices play in time</source>
         <translation>Verzögert die eigenen Kanäle dieses Geräts um dieselbe Latenz, damit beide Geräte synchron spielen</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/SendCardEditor.cpp" line="171"/>
+        <location filename="../widgets/cards/SendCardEditor.cpp" line="249"/>
         <source>Channel mapping</source>
         <translation>Kanalzuordnung</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/SendCardEditor.cpp" line="265"/>
+        <location filename="../widgets/cards/SendCardEditor.cpp" line="350"/>
+        <source>samples</source>
+        <translation>Samples</translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/SendCardEditor.cpp" line="425"/>
         <source>The Send option of this endpoint is off in the Device Selector</source>
         <translation>Die Option „Senden“ dieses Endpunkts ist im Device Selector ausgeschaltet</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/SendCardEditor.cpp" line="268"/>
+        <location filename="../widgets/cards/SendCardEditor.cpp" line="428"/>
         <source>Choose an endpoint</source>
         <translation>Endpunkt auswählen</translation>
     </message>
@@ -4771,9 +4806,9 @@ Change the file permissions or copy the files to the config directory.</source>
 <context>
     <name>VstCardBackendIsolated</name>
     <message>
-        <location filename="../widgets/cards/VstCardBackendIsolated.cpp" line="313"/>
-        <source>Parameters of Windows plug-ins cannot be shown on this phone yet.</source>
-        <translation>Die Parameter von Windows-Plugins können auf diesem Smartphone noch nicht angezeigt werden.</translation>
+        <location filename="../widgets/cards/VstCardBackendIsolated.cpp" line="655"/>
+        <source>The parameters of this Windows plug-in could not be opened: %1</source>
+        <translation>Die Parameter dieses Windows-Plugins konnten nicht geöffnet werden: %1</translation>
     </message>
     <message>
         <location filename="../widgets/cards/VstCardBackendIsolated.cpp" line="303"/>
@@ -4818,6 +4853,11 @@ Change the file permissions or copy the files to the config directory.</source>
 </context>
 <context>
     <name>VstParameterSheet</name>
+    <message>
+        <location filename="../phone/VstParameterSheet.cpp" line="168"/>
+        <source>Read-only</source>
+        <translation>Schreibgeschützt</translation>
+    </message>
     <message>
         <location filename="../phone/VstParameterSheet.cpp" line="87"/>
         <source>Decrease %1</source>

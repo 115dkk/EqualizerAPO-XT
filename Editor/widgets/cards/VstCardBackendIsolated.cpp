@@ -12,6 +12,8 @@
 #include "VstCardBackend.h"
 #include "VstForeignRuntime.h"
 #include "VstParameterPanel.h"
+#include "filters/VSTPluginCommand.h"
+#include "phone/AndroidVstHostEdit.h"
 #include "vst/isolated/EditSession.h"
 #include "vst/isolated/PluginFile.h"
 #include "vst/isolated/StateCodec.h"
@@ -36,7 +38,49 @@ namespace
 {
 using namespace eapo::vst::isolated;
 
+namespace editwire = eapo::vst::editwire;
+namespace editbridge = eapo::vst::editbridge;
+using editbridge::BridgeReply;
+using editwire::ReplyStatus;
+
 constexpr size_t maximumStateBytes = size_t{16} << 20;
+
+bool hasStatus(const BridgeReply& reply, ReplyStatus status)
+{
+	return reply.status == static_cast<uint32_t>(status);
+}
+
+BridgeReply windowsFailure(std::u16string_view message)
+{
+	return {static_cast<uint32_t>(ReplyStatus::PluginFailed),
+		editwire::encodeFailure(message).value_or(std::vector<uint8_t>())};
+}
+
+QString fromUtf16(std::u16string_view text)
+{
+	return QString::fromUtf16(text.data(), static_cast<qsizetype>(text.size()));
+}
+
+QString stateBody(const std::wstring& chunk, const VstCardBackend::Parameters& parameters)
+{
+	VSTPluginCommand command;
+	command.chunkData = chunk;
+	command.paramMap = parameters;
+	return QString::fromStdWString(command.serialize());
+}
+
+struct WindowsSession
+{
+	explicit WindowsSession(quint64 handle) : handle(handle) {}
+	~WindowsSession()
+	{
+		if (handle != 0)
+			androidvsthostedit::close(handle);
+	}
+	WindowsSession(const WindowsSession&) = delete;
+	WindowsSession& operator=(const WindowsSession&) = delete;
+	quint64 handle;
+};
 
 struct FileIdentity
 {
@@ -115,17 +159,184 @@ public:
 	// on this object's thread, including when that thread finishes.
 	std::atomic<quint64> generation{0};
 	std::unique_ptr<EditSession> session;
+	std::unique_ptr<WindowsSession> windowsSession;
+	// Successful sets since the last read are not in the card's saved body yet.
+	// Reapply them after reopening, including a set whose following read failed.
+	QMap<quint32, double> windowsUnstored;
 
 	bool cancelled(quint64 ticket) const
 	{
 		return generation.load() != ticket || QThread::currentThread()->isInterruptionRequested();
 	}
 
+	void resetSessions()
+	{
+		session.reset();
+		windowsSession.reset();
+		windowsUnstored.clear();
+	}
+
+	PreparedSnapshot failWindows(const BridgeReply& reply)
+	{
+		resetSessions();
+		const auto message = editbridge::firstLine(editwire::decodeFailure(reply.payload).value_or(u""));
+		return {false, fromUtf16(message).toUtf8().toStdString(), {}};
+	}
+
+	BridgeReply openWindows(const QString& file, const QString& body)
+	{
+		windowsSession.reset();
+		auto opened = std::make_unique<WindowsSession>(0);
+		auto reply = androidvsthostedit::open(file, body);
+		if (!hasStatus(reply, ReplyStatus::Ok))
+			return reply;
+		const auto decoded = editbridge::decodeOpened(reply.payload);
+		if (!decoded || decoded->handle == 0)
+			return windowsFailure(u"The plug-in host returned an invalid session.");
+		opened->handle = decoded->handle;
+		windowsSession = std::move(opened);
+		return reply;
+	}
+
+	// Reads the session's state into values. A reply that is not Ok comes back
+	// for the caller to fail with.
+	BridgeReply readWindowsState(quint64 ticket, const QString& file, const QString& body, SnapshotValues& values)
+	{
+		auto reply = androidvsthostedit::read(windowsSession->handle);
+		if ((hasStatus(reply, ReplyStatus::NotOpen) || hasStatus(reply, ReplyStatus::PluginFailed))
+			&& !cancelled(ticket))
+		{
+			reply = recoverWindows(ticket, file, body, values.parametersForPanel);
+			if (hasStatus(reply, ReplyStatus::Ok) && !cancelled(ticket))
+				reply = androidvsthostedit::read(windowsSession->handle);
+		}
+		if (!hasStatus(reply, ReplyStatus::Ok))
+			return reply;
+		if (reply.payload.size() > maximumStateBytes)
+			return windowsFailure(u"The plug-in state is too large to store.");
+		const auto text = editwire::decodeReadReply(reply.payload);
+		if (!text)
+			return windowsFailure(u"The plug-in host returned invalid state text.");
+		QString quotedFile = file;
+		quotedFile.replace(QLatin1Char('"'), QStringLiteral("\"\""));
+		auto command = VSTPluginCommand::parse((QStringLiteral("Library \"") + quotedFile
+			+ QLatin1Char('"') + fromUtf16(*text)).toStdWString());
+		if (!command.valid)
+			return windowsFailure(u"The plug-in state could not be read.");
+		values.chunk = std::move(command.chunkData);
+		values.parameters = std::move(command.paramMap);
+		windowsUnstored.clear();
+		return reply;
+	}
+
+	// readState: the card's library was just replaced. Its saved values belong to
+	// the previous plug-in; the line takes the state the new one holds once they
+	// were offered, as the Linux path stores what its session reads back.
+	PreparedSnapshot loadWindows(quint64 ticket, const QString& file, const std::wstring& savedChunk,
+		const VstCardBackend::Parameters& savedParameters, bool readState)
+	{
+		const QString body = stateBody(savedChunk, savedParameters);
+		auto reply = openWindows(file, body);
+		if (!hasStatus(reply, ReplyStatus::Ok))
+			return failWindows(reply);
+		if (cancelled(ticket))
+			return {};
+		reply = androidvsthostedit::list(windowsSession->handle);
+		if (hasStatus(reply, ReplyStatus::NotOpen) && !cancelled(ticket))
+		{
+			reply = openWindows(file, body);
+			if (hasStatus(reply, ReplyStatus::Ok) && !cancelled(ticket))
+				reply = androidvsthostedit::list(windowsSession->handle);
+		}
+		if (!hasStatus(reply, ReplyStatus::Ok))
+			return failWindows(reply);
+		const auto listed = editwire::decodeListReply(reply.payload);
+		if (!listed)
+			return failWindows(windowsFailure(u"The plug-in host returned an invalid parameter list."));
+		auto values = std::make_shared<SnapshotValues>();
+		values->chunk = savedChunk;
+		values->parameters = savedParameters;
+		for (const auto& parameter : *listed)
+		{
+			if (!editbridge::listedOnPhone(parameter.flags))
+				continue;
+			values->parametersForPanel.append({parameter.id, fromUtf16(parameter.name), parameter.value,
+				editbridge::writableOnPhone(parameter.flags), fromUtf16(parameter.display),
+				fromUtf16(parameter.unit)});
+		}
+		if (readState && !cancelled(ticket))
+		{
+			reply = readWindowsState(ticket, file, body, *values);
+			if (!hasStatus(reply, ReplyStatus::Ok))
+				return failWindows(reply);
+		}
+		return {true, {}, std::move(values)};
+	}
+
+	BridgeReply setWindows(quint32 id, double value, QList<VstParameterSource::Parameter>& panel)
+	{
+		auto reply = androidvsthostedit::set(windowsSession->handle, id, value);
+		if (!hasStatus(reply, ReplyStatus::Ok))
+			return reply;
+		const auto changed = editwire::decodeSetReply(reply.payload);
+		if (!changed || !std::isfinite(changed->value) || changed->value < 0.0 || changed->value > 1.0)
+			return windowsFailure(u"The plug-in host returned an invalid parameter value.");
+		for (auto& parameter : panel)
+		{
+			if (parameter.id != id)
+				continue;
+			parameter.value = changed->value;
+			parameter.display = fromUtf16(changed->display);
+			break;
+		}
+		return reply;
+	}
+
+	BridgeReply recoverWindows(quint64 ticket, const QString& file, const QString& body,
+		QList<VstParameterSource::Parameter>& panel)
+	{
+		auto reply = openWindows(file, body);
+		if (!hasStatus(reply, ReplyStatus::Ok))
+			return reply;
+		for (auto it = windowsUnstored.cbegin(); it != windowsUnstored.cend(); ++it)
+		{
+			if (cancelled(ticket))
+				break;
+			reply = setWindows(it.key(), it.value(), panel);
+			if (!hasStatus(reply, ReplyStatus::Ok))
+				return reply;
+		}
+		return reply;
+	}
+
+	PreparedSnapshot changeWindows(quint64 ticket, const QString& file, quint32 id, double value,
+		bool readState, std::shared_ptr<SnapshotValues> values)
+	{
+		const QString body = stateBody(values->chunk, values->parameters);
+		auto reply = setWindows(id, value, values->parametersForPanel);
+		if ((hasStatus(reply, ReplyStatus::NotOpen) || hasStatus(reply, ReplyStatus::PluginFailed))
+			&& !cancelled(ticket))
+		{
+			reply = recoverWindows(ticket, file, body, values->parametersForPanel);
+			if (hasStatus(reply, ReplyStatus::Ok) && !cancelled(ticket))
+				reply = setWindows(id, value, values->parametersForPanel);
+		}
+		if (!hasStatus(reply, ReplyStatus::Ok))
+			return failWindows(reply);
+		windowsUnstored[id] = value;
+		if (!readState || cancelled(ticket))
+			return {true, {}, std::move(values)};
+		reply = readWindowsState(ticket, file, body, *values);
+		if (!hasStatus(reply, ReplyStatus::Ok))
+			return failWindows(reply);
+		return {true, {}, std::move(values)};
+	}
+
 	PreparedSnapshot prepare(const EditSnapshot& snapshot)
 	{
 		if (snapshot.state.size() > maximumStateBytes)
 		{
-			session.reset();
+			resetSessions();
 			return {false, "The plug-in state is too large to store.", {}};
 		}
 		if (!snapshot.loaded)
@@ -137,7 +348,7 @@ public:
 			for (const auto& parameter : snapshot.parameters)
 			{
 				const QString name = QString::fromUtf8(parameter.name);
-				values->parametersForPanel.append({parameter.id, name, parameter.value});
+				values->parametersForPanel.append({parameter.id, name, parameter.value, true, {}, {}});
 				if (snapshot.state.empty())
 					values->parameters[name.toStdWString()] = static_cast<float>(parameter.value);
 			}
@@ -145,7 +356,7 @@ public:
 		}
 		catch (...)
 		{
-			session.reset();
+			resetSessions();
 			return {false, "The plug-in state could not be read.", {}};
 		}
 	}
@@ -243,7 +454,12 @@ public:
 		emit source.closed();
 	}
 
-	QString libraryPath() const override { return path; }
+	// The line keeps the library relative to the plug-ins folder, as the
+	// engine reads it. The card asks whether this file exists and the plug-in
+	// sheet marks its current row with it, so hand them the absolute file: a
+	// relative one resolves against the app's working directory (/), where the
+	// card found every chosen plug-in missing.
+	QString libraryPath() const override { return path.isEmpty() ? QString() : QDir::cleanPath(pluginFile()); }
 	QString defaultPluginsDirectory() const override
 	{
 		return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + QStringLiteral("/plugins");
@@ -320,13 +536,35 @@ public:
 		worker->generation.store(ticket);
 		if (windowsPlugin)
 		{
-			QMetaObject::invokeMethod(worker, [target = worker, ticket] {
+			currentStatus = {};
+			currentStatus.loading = true;
+			const QString file = pluginFile();
+			const auto savedChunk = chunk;
+			const auto savedParameters = parameters;
+			const bool readState = replacementPending;
+			QMetaObject::invokeMethod(worker, [target = worker, ticket, file, savedChunk, savedParameters, readState] {
+				if (target->cancelled(ticket))
+					return;
+				target->resetSessions();
+				if (target->cancelled(ticket))
+					return;
+				const FileIdentity identity = fileIdentity(file);
+				PreparedSnapshot prepared;
+				if (!identity.missing)
+				{
+					try
+					{
+						prepared = target->loadWindows(ticket, file, savedChunk, savedParameters, readState);
+					}
+					catch (...)
+					{
+						prepared = target->failWindows(windowsFailure(u"The plug-in could not be loaded."));
+					}
+				}
 				if (!target->cancelled(ticket))
-					target->session.reset();
+					emit target->loadFinished(ticket, identity, std::move(prepared));
 			}, Qt::QueuedConnection);
-			currentStatus = {tr("Parameters of Windows plug-ins cannot be shown on this phone yet."),
-				false, false, false};
-			finishLoadSignals(ticket);
+			emit statusChanged();
 			return;
 		}
 		const auto locations = runtimeLocations();
@@ -335,7 +573,7 @@ public:
 			// A replacement may have left an old session waiting for disposal.
 			QMetaObject::invokeMethod(worker, [target = worker, ticket] {
 				if (!target->cancelled(ticket))
-					target->session.reset();
+					target->resetSessions();
 			}, Qt::QueuedConnection);
 			currentStatus = {tr("The VST host is not available in this build."), true, false, false};
 			finishLoadSignals(ticket);
@@ -351,7 +589,7 @@ public:
 			file, savedChunk, savedParameters] {
 			if (target->cancelled(ticket))
 				return;
-			target->session.reset();
+			target->resetSessions();
 			if (target->cancelled(ticket))
 				return;
 			EditSnapshot result;
@@ -388,7 +626,7 @@ public:
 				}
 				catch (...)
 				{
-					target->session.reset();
+					target->resetSessions();
 					result.error = "The plug-in could not be loaded.";
 				}
 			}
@@ -407,8 +645,6 @@ private:
 		const auto info = inspectPluginFile(pluginFile().toUtf8().toStdString());
 		windowsPlugin = info.problem == PluginFileProblem::None && info.runtime == PluginRuntime::Windows;
 		windowsVst3 = windowsPlugin && info.vst3;
-		if (windowsPlugin)
-			loadedIdentity = fileIdentity(pluginFile());
 	}
 
 	QString pluginFile() const
@@ -440,8 +676,15 @@ private:
 		currentStatus = {};
 		if (!snapshot.loaded)
 		{
-			currentStatus.critical = true;
-			currentStatus.text = errorText(snapshot.error);
+			if (windowsPlugin)
+				currentStatus = {tr("The parameters of this Windows plug-in could not be opened: %1")
+					.arg(fromUtf16(editbridge::firstLine(QString::fromUtf8(snapshot.error).toStdU16String()))),
+					false, false, false};
+			else
+			{
+				currentStatus.critical = true;
+				currentStatus.text = errorText(snapshot.error);
+			}
 			source.values.clear();
 			return;
 		}
@@ -480,7 +723,7 @@ private:
 		if (!isLoaded || !std::isfinite(value) || value < 0.0 || value > 1.0)
 			return;
 		if (std::none_of(source.values.begin(), source.values.end(),
-			[id](const auto& parameter) { return parameter.id == id; }))
+			[id](const auto& parameter) { return parameter.id == id && parameter.writable; }))
 			return;
 		pending[id] = value;
 		source.changing = true;
@@ -499,6 +742,31 @@ private:
 		const quint64 ticket = generation;
 		// Only one change is in flight. Further gestures keep the last value for
 		// each id instead of extending shutdown by an unbounded queue of calls.
+		if (windowsPlugin)
+		{
+			const QString file = pluginFile();
+			auto values = std::make_shared<SnapshotValues>();
+			values->chunk = chunk;
+			values->parameters = parameters;
+			values->parametersForPanel = source.values;
+			const bool readState = pending.isEmpty();
+			QMetaObject::invokeMethod(worker, [target = worker, ticket, file, id, value, readState, values] {
+				if (target->cancelled(ticket))
+					return;
+				PreparedSnapshot prepared;
+				try
+				{
+					prepared = target->changeWindows(ticket, file, id, value, readState, values);
+				}
+				catch (...)
+				{
+					prepared = target->failWindows(windowsFailure(u"The plug-in parameters could not be read or changed."));
+				}
+				if (!target->cancelled(ticket))
+					emit target->changeFinished(ticket, std::move(prepared));
+			}, Qt::QueuedConnection);
+			return;
+		}
 		QMetaObject::invokeMethod(worker, [target = worker, ticket, id, value] {
 			if (target->cancelled(ticket))
 				return;

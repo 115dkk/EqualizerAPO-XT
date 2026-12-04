@@ -597,6 +597,9 @@ QLabel#DitherFieldCaption {
     color: @MUTED@;
     font-size: 10pt;
 }
+/* The Send card's default latency, always shown under the value, in the
+   captions' ink. */
+QLabel#SendLatencyDefault { color: @MUTED@; background: transparent; font-size: 9pt; }
 /* A folded channel-mapping section (Send, MultiConvolution) leaves its
    routing beside the caption, as the line writes it. */
 QLabel#RoutingSectionSummary { color: @MUTED@; background: transparent; }
@@ -618,26 +621,32 @@ QLabel#RoutingSectionSummary { color: @MUTED@; background: transparent; }
 QWidget#DeviceCardEditor, QWidget#ChannelCardEditor,
 QWidget#StageCardEditor, QWidget#DitherCardEditor, QWidget#CommentCardEditor { background: transparent; }
 
-QToolButton#DeviceChip, QToolButton#ChannelChip, QToolButton#NewChannelChip, QToolButton#StageChip, QToolButton#DitherChip {
+QToolButton#DeviceChip, QToolButton#ChannelChip, QToolButton#NewChannelChip, QToolButton#StageChip, QToolButton#DitherChip,
+QToolButton#DeviceChip, QToolButton#ChannelChip, QToolButton#NewChannelChip, QToolButton#StageChip, QToolButton#SendSyncButton {
     background: @CARD@; color: @TEXT@;
     border: 1px solid @BORDER_STRONG@; border-radius: 6px;
     padding: 3px 12px; min-height: 20px;
 }
 QToolButton#ChannelChip, QToolButton#NewChannelChip { min-width: 20px; }
 QToolButton#StageChip,
-QToolButton#DitherChip { min-width: 64px; }
-QToolButton#DeviceChip:hover, QToolButton#ChannelChip:hover, QToolButton#NewChannelChip:hover, QToolButton#StageChip:hover, QToolButton#DitherChip:hover {
+QToolButton#DitherChip,
+QToolButton#SendSyncButton { min-width: 64px; }
+QToolButton#DeviceChip:hover, QToolButton#ChannelChip:hover, QToolButton#NewChannelChip:hover, QToolButton#StageChip:hover, QToolButton#DitherChip:hover,
+QToolButton#DeviceChip:hover, QToolButton#ChannelChip:hover, QToolButton#NewChannelChip:hover, QToolButton#StageChip:hover, QToolButton#SendSyncButton:hover {
     background: @CARD_HOVER@; border-color: @EDGE@;
 }
-QToolButton#DeviceChip:focus, QToolButton#ChannelChip:focus, QToolButton#NewChannelChip:focus, QToolButton#StageChip:focus, QToolButton#DitherChip:focus {
+QToolButton#DeviceChip:focus, QToolButton#ChannelChip:focus, QToolButton#NewChannelChip:focus, QToolButton#StageChip:focus, QToolButton#DitherChip:focus,
+QToolButton#DeviceChip:focus, QToolButton#ChannelChip:focus, QToolButton#NewChannelChip:focus, QToolButton#StageChip:focus, QToolButton#SendSyncButton:focus {
     border-color: @FOCUS@;
 }
-QToolButton#DeviceChip:checked, QToolButton#ChannelChip:checked, QToolButton#StageChip:checked, QToolButton#DitherChip:checked {
+QToolButton#DeviceChip:checked, QToolButton#ChannelChip:checked, QToolButton#StageChip:checked, QToolButton#DitherChip:checked,
+QToolButton#DeviceChip:checked, QToolButton#ChannelChip:checked, QToolButton#StageChip:checked, QToolButton#SendSyncButton:checked {
     background: @ACCENT@; color: @ON_ACCENT@;
     border: 1px solid @ACCENT@; font-weight: 600;
 }
 /* The same focus line as the filled switch, for the same reason. */
-QToolButton#DeviceChip:checked:focus, QToolButton#ChannelChip:checked:focus, QToolButton#StageChip:checked:focus, QToolButton#DitherChip:checked:focus {
+QToolButton#DeviceChip:checked:focus, QToolButton#ChannelChip:checked:focus, QToolButton#StageChip:checked:focus, QToolButton#DitherChip:checked:focus,
+QToolButton#DeviceChip:checked:focus, QToolButton#ChannelChip:checked:focus, QToolButton#StageChip:checked:focus, QToolButton#SendSyncButton:checked:focus {
     border-color: rgba(@ACCENT_RGB@, 0.5); background-clip: padding;
 }
 /* Not there yet: the dashed line. Chosen, it is filled like any other and
@@ -661,7 +670,8 @@ QToolButton#ChannelChip[customChannel="true"]:disabled,
 QToolButton#ChannelChip[allChannels="true"]:disabled,
 QToolButton#NewChannelChip:disabled,
 QToolButton#StageChip:disabled,
-QToolButton#DitherChip:disabled {
+QToolButton#DitherChip:disabled,
+QToolButton#SendSyncButton:disabled {
     background: @CARD@; color: rgba(@MUTED_RGB@, 0.55);
     border-color: @BORDER@;
 }
@@ -672,7 +682,8 @@ QToolButton#ChannelChip:disabled:checked,
 QToolButton#ChannelChip[customChannel="true"]:disabled:checked,
 QToolButton#ChannelChip[allChannels="true"]:disabled:checked,
 QToolButton#StageChip:disabled:checked,
-QToolButton#DitherChip:disabled:checked {
+QToolButton#DitherChip:disabled:checked,
+QToolButton#SendSyncButton:disabled:checked {
     background: rgba(@ACCENT_RGB@, 0.45); color: @ON_ACCENT@;
     border-color: transparent;
 }
@@ -825,10 +836,6 @@ QToolButton#NewChannelChip[invalid="true"]:hover {
 }
 QLineEdit#NewChannelAdd[invalid="true"] { border-color: @DANGER@; }
 
-/* Send card: a latency the card cannot read takes the failure colour on its
-   line. */
-QLineEdit#SendLatencyEdit[invalid="true"] { border-color: @DANGER@; }
-
 /* ====================================================================
    Modern rows: every line is one card-surface row (FlatSkin::
    prepareCommandRow with inlineRow). The header's parts are the row's left
@@ -875,6 +882,7 @@ QFrame#FilterCardRow[inlineRow="true"] QWidget#BiQuadFilterGUI AudioKnob {
    Filter row (84 px). The track is inset in its box, so nothing is cut. */
 QFrame#FilterCardRow[inlineRow="true"] AudioKnob#PreampCardKnob,
 QFrame#FilterCardRow[inlineRow="true"] AudioKnob#DelayCardKnob,
+QFrame#FilterCardRow[inlineRow="true"] AudioKnob#SendLatencyKnob,
 QFrame#FilterCardRow[inlineRow="true"] AudioKnob#AllPassCardFrequencyKnob,
 QFrame#FilterCardRow[inlineRow="true"] AudioKnob#AllPassCardWidthKnob {
     min-width: 66px; max-width: 66px; min-height: 66px; max-height: 66px;
@@ -908,29 +916,25 @@ QFrame#FilterCardRow[inlineRow="true"] QToolButton#ChannelChip { padding-left: 7
    One cap height in the list. Every cap in the filter list is 26 px with
    its outline, in cards and rows alike (FlatPaint::listCapHeight for the
    painted ones): the header's actions in a card, the reference rows' icon
-   and worded buttons, the type and parameter selects, the Send selects,
-   the chips and the fields on a chip line, the GraphicEQ and Velvet
+   and worded buttons, the type and parameter selects, the Send select and
+   its latching key, the chips and the fields on a chip line, the GraphicEQ and Velvet
    buttons. They were 28 to 37 px with 7 to 11 px clear above and below a
    14 px legend; that air is halved. The switch keeps its 20 px track (a
    switch is a pill, constitution rule 5), the value fields keep 33 px,
    and a row's stacked actions stay bare 18 px glyphs (Modern rows block).
-   The Send latency field stands on the line of the Send selects, so it
-   takes their height (the maintainer's call on the Studio round); it
-   keeps the value fields' fill, line, face and alignment.
    ==================================================================== */
 QFrame#FilterCardRow QToolButton#FilterCardIconButton,
 QFrame#FilterCardRow QPushButton#VSTCardPanelButton,
 QFrame#FilterCardRow QComboBox[filterSelector="true"],
 QFrame#FilterCardRow QComboBox[paramSelector="true"],
 QFrame#FilterCardRow QComboBox#SendTargetCombo,
-QFrame#FilterCardRow QComboBox#SendModeCombo,
-QFrame#FilterCardRow QLineEdit#SendLatencyEdit,
 QFrame#FilterCardRow QToolButton#DeviceChip,
 QFrame#FilterCardRow QToolButton#DeviceChipMore,
 QFrame#FilterCardRow QToolButton#ChannelChip,
 QFrame#FilterCardRow QToolButton#NewChannelChip,
 QFrame#FilterCardRow QToolButton#StageChip,
 QFrame#FilterCardRow QToolButton#DitherChip,
+QFrame#FilterCardRow QToolButton#SendSyncButton,
 QFrame#FilterCardRow QToolButton#StageChipUnknown,
 QFrame#FilterCardRow QLineEdit#ChannelChipAdd,
 QFrame#FilterCardRow QLineEdit#NewChannelAdd,

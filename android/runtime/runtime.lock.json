@@ -1149,17 +1149,17 @@
   },
   {
    "id": "product",
-   "file": "EqualizerAPO-XT-x64-sse2-2.94.0-x64-sse2-full.nupkg",
+   "file": "EqualizerAPO-XT-x64-sse2-2.96.0-x64-sse2-full.nupkg",
    "urls": [
-    "https://github.com/115dkk/EqualizerAPO-XT/releases/download/v2.94.0/EqualizerAPO-XT-x64-sse2-2.94.0-x64-sse2-full.nupkg"
+    "https://github.com/115dkk/EqualizerAPO-XT/releases/download/v2.96.0/EqualizerAPO-XT-x64-sse2-2.96.0-x64-sse2-full.nupkg"
    ],
-   "sha256": "b535c874cba599e4cb1216d090227f21fc15406c13e35df1e7120eb310bc2557",
+   "sha256": "86bf0855ebad2d167453fa66b8d59478a4c53951898243fce672d382d35f651e",
    "kind": "zip",
-   "version": "2.94.0 x64-sse2",
+   "version": "2.96.0 x64-sse2",
    "license": "GPL-2.0-or-later (product code); bundled third-party notices",
    "source": {
-    "url": "https://github.com/115dkk/EqualizerAPO-XT/tree/v2.94.0",
-    "revision": "v2.94.0"
+    "url": "https://github.com/115dkk/EqualizerAPO-XT/tree/v2.96.0",
+    "revision": "v2.96.0"
    },
    "members": [
     {"path": "lib/app/EqualizerAPOHost.exe", "destination": "wine-prefix/drive_c/app/H.exe", "step": "windows"},

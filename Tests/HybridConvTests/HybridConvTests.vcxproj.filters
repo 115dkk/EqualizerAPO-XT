@@ -110,6 +110,9 @@
     <ClCompile Include="Vst3HostTests.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="HostEditServerTests.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="NumericTextTests.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>

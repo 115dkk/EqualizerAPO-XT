@@ -3696,67 +3696,102 @@ Do you want to run the Device Selector application to fix the problem?</source>
 <context>
     <name>SendCardEditor</name>
     <message>
-        <location filename="../widgets/cards/SendCardEditor.cpp" line="99"/>
         <source>To</source>
-        <translation>发送到</translation>
+        <translation type="vanished">发送到</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/SendCardEditor.cpp" line="103"/>
+        <location filename="../widgets/cards/SendCardEditor.cpp" line="164"/>
         <source>The playback endpoint that receives these channels</source>
         <translation>接收这些声道的播放端点</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/SendCardEditor.cpp" line="113"/>
         <source>Mix with its audio</source>
-        <translation>与接收端音频混合</translation>
+        <translation type="vanished">与接收端音频混合</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/SendCardEditor.cpp" line="114"/>
         <source>Replace its audio</source>
-        <translation>替换接收端音频</translation>
+        <translation type="vanished">替换接收端音频</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/SendCardEditor.cpp" line="115"/>
+        <location filename="../widgets/cards/SendCardEditor.cpp" line="176"/>
         <source>Whether the received channels are added to what the endpoint already plays, or take its place</source>
         <translation>选择将接收到的声道与端点正在播放的音频混合，还是替换该音频</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/SendCardEditor.cpp" line="119"/>
+        <location filename="../widgets/cards/SendCardEditor.cpp" line="181"/>
         <source>Latency</source>
+        <extracomment>Caption in front of the Send card&apos;s latency knob.</extracomment>
         <translation>延迟</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/SendCardEditor.cpp" line="123"/>
+        <location filename="../widgets/cards/SendCardEditor.cpp" line="375"/>
         <source>Default</source>
+        <extracomment>The Send card&apos;s default latency, always shown under the value: &quot;Default 20 ms&quot;.</extracomment>
         <translation>默认</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/SendCardEditor.cpp" line="124"/>
         <source>Milliseconds, or a whole number followed by &quot;samples&quot;. Empty uses two processing periods of this device; raise it if the log reports underruns.</source>
-        <translation>输入毫秒数，或整数后加 &quot;samples&quot;。留空时使用此设备的两个处理周期；如果日志报告缓冲区欠载，请增大此值。</translation>
+        <translation type="vanished">输入毫秒数，或整数后加 &quot;samples&quot;。留空时使用此设备的两个处理周期；如果日志报告缓冲区欠载，请增大此值。</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/SendCardEditor.cpp" line="132"/>
         <source>Delay this device to match</source>
-        <translation>延迟此设备以同步播放</translation>
+        <translation type="vanished">延迟此设备以同步播放</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/SendCardEditor.cpp" line="134"/>
+        <location filename="../widgets/cards/SendCardEditor.cpp" line="142"/>
+        <source>Export module</source>
+        <extracomment>Head of the Send card&apos;s upper section: where the channels go and when.</extracomment>
+        <translation>输出模块</translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/SendCardEditor.cpp" line="160"/>
+        <source>Export to</source>
+        <extracomment>Caption in front of the Send card&apos;s endpoint picker.</extracomment>
+        <translation>输出到</translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/SendCardEditor.cpp" line="175"/>
+        <source>Mix</source>
+        <translation>混合</translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/SendCardEditor.cpp" line="175"/>
+        <source>Replace</source>
+        <translation>替换</translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/SendCardEditor.cpp" line="199"/>
+        <source>How far the receiving endpoint plays behind this one. Raise it if the log reports underruns. Double-click for the default.</source>
+        <translation>接收端点比此设备晚播放的时间。如果日志报告缓冲区欠载，请增大此值。双击恢复默认值。</translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/SendCardEditor.cpp" line="225"/>
+        <source>Sync latency</source>
+        <extracomment>Latching key on the Send card: delays this device by the Send latency so both devices play in time.</extracomment>
+        <translation>同步延迟</translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/SendCardEditor.cpp" line="227"/>
         <source>Delays this device&apos;s own channels by the same latency, so both devices play in time</source>
         <translation>将此设备自身的声道延迟相同的时间，使两台设备同步播放</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/SendCardEditor.cpp" line="171"/>
+        <location filename="../widgets/cards/SendCardEditor.cpp" line="249"/>
         <source>Channel mapping</source>
         <translation>声道映射</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/SendCardEditor.cpp" line="265"/>
+        <location filename="../widgets/cards/SendCardEditor.cpp" line="350"/>
+        <source>samples</source>
+        <translation>采样</translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/SendCardEditor.cpp" line="425"/>
         <source>The Send option of this endpoint is off in the Device Selector</source>
         <translation>此端点的发送选项已在设备选择器中关闭</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/SendCardEditor.cpp" line="268"/>
+        <location filename="../widgets/cards/SendCardEditor.cpp" line="428"/>
         <source>Choose an endpoint</source>
         <translation>选择端点</translation>
     </message>
@@ -4770,9 +4805,9 @@ Change the file permissions or copy the files to the config directory.</source>
 <context>
     <name>VstCardBackendIsolated</name>
     <message>
-        <location filename="../widgets/cards/VstCardBackendIsolated.cpp" line="313"/>
-        <source>Parameters of Windows plug-ins cannot be shown on this phone yet.</source>
-        <translation>此手机暂时无法显示 Windows 插件的参数。</translation>
+        <location filename="../widgets/cards/VstCardBackendIsolated.cpp" line="655"/>
+        <source>The parameters of this Windows plug-in could not be opened: %1</source>
+        <translation>无法打开此 Windows 插件的参数：%1</translation>
     </message>
     <message>
         <location filename="../widgets/cards/VstCardBackendIsolated.cpp" line="303"/>
@@ -4817,6 +4852,11 @@ Change the file permissions or copy the files to the config directory.</source>
 </context>
 <context>
     <name>VstParameterSheet</name>
+    <message>
+        <location filename="../phone/VstParameterSheet.cpp" line="168"/>
+        <source>Read-only</source>
+        <translation>只读</translation>
+    </message>
     <message>
         <location filename="../phone/VstParameterSheet.cpp" line="87"/>
         <source>Decrease %1</source>

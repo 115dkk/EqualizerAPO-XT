@@ -24,9 +24,14 @@ internal object VstSelfTest {
     }
 
     fun failure(reason: String): String = "{\"loaded\":false,\"error\":${quote(reason)}}"
+    fun windowsFailure(reason: String): String =
+        "{\"error\":{\"status\":${VstEditTransfer.pluginFailed},\"message\":${quote(reason)}}}"
+    const val windowsSkipped = "{\"skipped\":\"no Windows plug-in\"}"
 
-    // The two result arguments are JSON objects returned by the native self-test.
-    fun report(worker: String, workerIsFile: Boolean, nativeResult: String, privateResult: String): String =
+    // The result arguments are JSON objects returned by the two native self-tests.
+    fun report(worker: String, workerIsFile: Boolean, nativeResult: String, privateResult: String,
+               windowsResult: String): String =
         "{\"worker\":${quote(worker)},\"workerIsFile\":$workerIsFile," +
-            "\"nativeDir\":$nativeResult,\"privateDir\":$privateResult,\"expected\":{\"latencyFrames\":1024}}"
+            "\"nativeDir\":$nativeResult,\"privateDir\":$privateResult,\"windowsEdit\":$windowsResult," +
+            "\"expected\":{\"latencyFrames\":1024}}"
 }

@@ -64,6 +64,16 @@ public:
 	bool compensate() const { return command.compensate; }
 	void setCompensate(bool on) { command.compensate = on; }
 
+	// The latency as the line writes it: Default (no Latency= key, value 0),
+	// milliseconds or whole samples.
+	SendCommand::LatencyUnit latencyUnit() const { return command.latencyUnit; }
+	double latency() const { return command.latency; }
+	void setLatency(SendCommand::LatencyUnit unit, double value)
+	{
+		command.latencyUnit = unit;
+		command.latency = unit == SendCommand::LatencyUnit::Default ? 0.0 : value;
+	}
+
 	// The latency as the field shows it: empty for the default, "20" or
 	// "13.33" for milliseconds, "960 samples" for samples.
 	QString latencyText() const;

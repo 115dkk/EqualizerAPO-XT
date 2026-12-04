@@ -501,7 +501,7 @@ sides. A cap that cannot take the focus fails. This test writes no capture.
 (inside a `QFrame#FilterCardRow`, card header included): keys, framed
 combos (parameter selectors are not caps), the caps a routing view paints,
 and the fields that share a line with caps (`ChannelChipAdd`,
-`NewChannelAdd`, `SendLatencyEdit`, `PatchbayChannelEditor`). Each must be
+`NewChannelAdd`, `PatchbayChannelEditor`). Each must be
 that tall in every state, or be listed in the height exception table of the
 .cpp with its reason; a failure prints `SkinGallery: OUTLINE FAIL height`. In
 a cap of that height the legend's ink (rows inside the outline where a pixel

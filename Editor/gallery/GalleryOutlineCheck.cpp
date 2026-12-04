@@ -380,8 +380,10 @@ bool isLampSide(const OutlinedPart& part, Side side)
 		return false;
 	if (part.name == QLatin1String("ChannelChip"))
 		return side == Side::Bottom;
-	// The Dither card's chips wear the Stage keys' dress, lamp bar included.
-	if (part.name == QLatin1String("StageChip") || part.name == QLatin1String("DitherChip"))
+	// The Dither card's chips and the Send card's latching key wear the Stage
+	// keys' dress, lamp bar included.
+	if (part.name == QLatin1String("StageChip") || part.name == QLatin1String("DitherChip")
+		|| part.name == QLatin1String("SendSyncButton"))
 		return side == Side::Top;
 	return false;
 }
@@ -697,13 +699,13 @@ QList<OutlinedPart> collectOutlinedParts(QWidget* root)
 namespace
 {
 // The fields that share a line with caps in the card list and take the
-// caps' box (the Add channel fields, the Send unit's LATENCY field, the
-// patchbay's add-channel field), and the patchbay's factor field, which has
+// caps' box (the Add channel fields, the patchbay's add-channel field), and
+// the patchbay's factor field, which has
 // its own row in the height exceptions.
 bool isCapLineField(const QString& name)
 {
 	return name == QLatin1String("ChannelChipAdd") || name == QLatin1String("NewChannelAdd")
-		|| name == QLatin1String("SendLatencyEdit") || name == QLatin1String("PatchbayChannelEditor")
+		|| name == QLatin1String("PatchbayChannelEditor")
 		|| name == QLatin1String("PatchbayEditor");
 }
 

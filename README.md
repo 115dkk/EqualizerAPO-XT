@@ -193,10 +193,11 @@ Current work areas:
     on the phone the first time a Linux or Windows plug-in is imported
     (about 427 MB, after asking), and the plug-in sheet takes Linux
     (glibc, aarch64) and Windows (64-bit x86, single file) plug-ins. The
-    parameters of a Windows plug-in cannot be edited on the phone yet. The
-    design and the measurements are in
-    [ADR 0002](docs/adr/0002-android-port.md) (Korean). That parameter
-    screen and distribution are still open.
+    parameter sheet edits Windows plug-ins too: the engine host opens a
+    second instance of the plug-in for editing, and the card stores the
+    state it reads back. The design and the measurements are in
+    [ADR 0002](docs/adr/0002-android-port.md) (Korean). Distribution is
+    still open.
 
 ## Features
 
@@ -229,7 +230,7 @@ Current work areas:
   built-in preset reproducing issue #246's original chain sample for sample.
   The same MIT-licensed DSP core also ships as the standalone
   `EAPO XT Subwoofer Routing` VST3 plugin, exchanging the identical JSON state.
-- Send between endpoints: `Send: {endpoint} L=SUB1 R=SUB2` hands channels to the equalizer of another playback endpoint of the same computer, delays this endpoint's own channels to match, and can mix into or replace what the receiver plays. The Device Selector's Send option keeps the receiving endpoint processing even when nothing plays on it.
+- Send between endpoints: `Send: {endpoint} L=SUB1 R=SUB2` hands channels to the equalizer of another playback endpoint of the same computer, delays this endpoint's own channels to match, and can mix into or replace what the receiver plays. The Device Selector's Send option keeps the receiving endpoint processing even when nothing plays on it. The Editor's Send card sets the endpoint, mix or replace, and the latency on a knob with the default always shown.
 - Tails after playback stops: with the Device Selector's *Allow silent buffer modification* on a playback endpoint, delayed sound and convolution reverb tails play out after the last application stops. The device keeps running until the output has gone quiet ([docs/features/tails.md](docs/features/tails.md)).
 - A final dither: `Dither: TPDF auto` (or `NJAD`, `Naturalize`) reduces the output to the PCM depth the device receives, after every other filter and on every output channel, wherever the line sits. NJAD and Naturalize are ported from Airwindows. On a 16-bit shared-mode device Windows already dithers, so the equalizer leaves it to Windows ([docs/features/dither.md](docs/features/dither.md)).
 - Virtual channels by name: `NewChannel: VC VRL VRR` declares silent channels the device does not have and adds them to the channel selection, so a VST upmixer's extra outputs have somewhere to go before a `Copy:` line mixes them back into the device's channels.

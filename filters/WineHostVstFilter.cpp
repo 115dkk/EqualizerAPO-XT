@@ -27,6 +27,7 @@
 #include "services/logging/Logging.h"
 #include "text/WideString.h"
 #include "vst/isolated/QuantumAdapter.h"
+#include "vst/winehost/GuestPath.h"
 #include "vst/winehost/Runtime.h"
 #include "vst/winehost/Wire.h"
 
@@ -250,18 +251,8 @@ std::vector<std::wstring> WineHostVstFilter::initialize(float sampleRate, unsign
 		if (!command.valid || channelCount < 1 || channelCount > 8 || !std::isfinite(sampleRate)
 			|| sampleRate < 1000 || sampleRate > 768000 || maxFrameCount == 0 || maxFrameCount > 65536)
 			throw std::runtime_error("invalid Wine filter geometry");
+		const std::string guest = wh::guestLibraryPath(locations, command.libraryPath);
 		const std::string drive = std::filesystem::canonical(locations.payload + "/wine-prefix/drive_c").string();
-		const std::filesystem::path written = text::toUtf8(command.libraryPath);
-		const std::string path = (std::filesystem::canonical(written.parent_path()) / written.filename()).string();
-		const auto resolved = std::filesystem::canonical(written);
-		if (!path.starts_with(drive + "/"))
-			throw std::runtime_error("library name is outside the Wine C drive");
-		if (!resolved.string().starts_with(locations.payload + "/") || !std::filesystem::is_regular_file(resolved))
-			throw std::runtime_error("library target is not a regular file inside the payload");
-		std::string guest = "C:\\" + path.substr(drive.size() + 1);
-		std::replace(guest.begin(), guest.end(), '/', '\\');
-		if (guest.find_first_of("\"\r\n") != std::string::npos)
-			throw std::runtime_error("library path is not a single Wine command token");
 		const std::string body = text::toUtf8(command.serialize());
 		if (body.find_first_of("\r\n") != std::string::npos)
 			throw std::runtime_error("plug-in state is not a single configuration line");

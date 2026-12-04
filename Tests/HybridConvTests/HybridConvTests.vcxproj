@@ -107,6 +107,7 @@
     <ClCompile Include="VSTChannelPlanTests.cpp" />
     <ClCompile Include="VstHostTests.cpp" />
     <ClCompile Include="Vst3HostTests.cpp" />
+    <ClCompile Include="HostEditServerTests.cpp" />
     <ClCompile Include="NumericTextTests.cpp" />
     <ClCompile Include="ParserPreampTests.cpp" />
     <ClCompile Include="ParserTests.cpp" />
@@ -159,6 +160,8 @@
           DestinationFiles="$(OutDir)EapoXtSubwooferRoutingModule.vst3"
           Condition="Exists('$(MSBuildThisFileDirectory)..\..\VST3\SubwooferRouting\$(Platform)\$(Configuration)\EapoXtSubwooferRouting.vst3')" />
   </Target>
+  <Import Project="..\..\asio\AsioHostControlSources.props" />
+  <Import Project="..\..\asio\AsioHostEditSources.props" />
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>

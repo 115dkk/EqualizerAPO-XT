@@ -53,12 +53,73 @@ class ProcessingProvider : ContentProvider() {
     override fun onCreate(): Boolean = true
 
     override fun call(method: String, arg: String?, extras: Bundle?): Bundle? {
+        if (method in editMethods) return edit(method, extras)
         if (method == "snapshot") return ProcessingState.current.toBundle()
         if (Looper.myLooper() == Looper.getMainLooper()) return dispatch(method, arg)
         val command = FutureTask { dispatch(method, arg) }
         check(main.post(command)) { "Processing thread is unavailable" }
         return command.get()
     }
+
+    private fun edit(method: String, extras: Bundle?): Bundle {
+        val context = requireNotNull(context)
+        return try {
+            VstEditSessions.call(context) { transferReply(context, dispatchEdit(context, method, extras)) }
+        } catch (_: Throwable) {
+            Bundle().apply { putByteArray("reply", VstEditTransfer.failure(
+                VstEditTransfer.pluginFailed, "The plug-in edit request failed",
+            )) }
+        }
+    }
+
+    private fun transferReply(context: android.content.Context, reply: ByteArray): Bundle {
+        if (reply.size <= VstEditTransfer.threshold) return Bundle().apply { putByteArray("reply", reply) }
+        return try {
+            Bundle().apply { putString("replyFile", VstEditFiles(context).writeReply(reply)) }
+        } catch (_: Throwable) {
+            Bundle().apply { putByteArray("reply", VstEditTransfer.failure(
+                VstEditTransfer.pluginFailed, "The plug-in edit reply could not be transferred",
+            )) }
+        }
+    }
+
+    private fun dispatchEdit(context: android.content.Context, method: String, extras: Bundle?): ByteArray = try {
+        when (method) {
+            "vstEditOpen" -> {
+                val library = extra<String>(extras, "library").takeIf { it.isNotEmpty() } ?: throw BadEditRequest()
+                val hasBody = extras?.containsKey("body") == true
+                val hasFile = extras?.containsKey("bodyFile") == true
+                if (hasBody == hasFile) throw BadEditRequest()
+                val body = if (hasBody) extra<String>(extras, "body")
+                    else VstEditFiles(context).readRequest(extra(extras, "bodyFile"))
+                // State chunks are independent of the stream format. Match the current phone session for now.
+                NativeVstEdit.nativeOpen(library, body, 48000.0, 2)
+            }
+            "vstEditList" -> NativeVstEdit.nativeList(extra(extras, "handle"))
+            "vstEditSet" -> {
+                val value = extra<Double>(extras, "value")
+                if (!value.isFinite() || value !in 0.0..1.0) throw BadEditRequest()
+                NativeVstEdit.nativeSet(extra(extras, "handle"), extra(extras, "id"), value)
+            }
+            "vstEditRead" -> NativeVstEdit.nativeRead(extra(extras, "handle"))
+            "vstEditClose" -> NativeVstEdit.nativeClose(extra(extras, "handle"))
+            else -> throw BadEditRequest()
+        }
+    } catch (_: BadEditRequest) {
+        VstEditTransfer.failure(VstEditTransfer.badRequest, "The plug-in edit request is malformed")
+    } catch (_: java.io.IOException) {
+        VstEditTransfer.failure(VstEditTransfer.badRequest, "The plug-in edit request is malformed")
+    } catch (_: IllegalArgumentException) {
+        VstEditTransfer.failure(VstEditTransfer.badRequest, "The plug-in edit request is malformed")
+    }
+
+    @Suppress("DEPRECATION")
+    private inline fun <reified T> extra(extras: Bundle?, name: String): T {
+        if (extras?.containsKey(name) != true) throw BadEditRequest()
+        return extras.get(name) as? T ?: throw BadEditRequest()
+    }
+
+    private class BadEditRequest : Exception()
 
     private fun dispatch(method: String, arg: String?): Bundle? {
         val context = requireNotNull(context)
@@ -85,5 +146,8 @@ class ProcessingProvider : ContentProvider() {
 
     companion object {
         val STATE_URI: Uri = Uri.parse("content://dev.eqapoxt.app.processing/state")
+        private val editMethods = setOf(
+            "vstEditOpen", "vstEditList", "vstEditSet", "vstEditRead", "vstEditClose",
+        )
     }
 }
