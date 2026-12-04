@@ -100,8 +100,8 @@ param(
     # (driver, stage, APO host, Send receiver). A maintainer iterating on
     # one phase passes just that one instead of sitting through the four
     # install/measure/uninstall rounds first. CI runs all of them.
-    [ValidateSet("rounds", "child-chain", "plugin-load", "low-latency", "asio-entry", "render-tail")]
-    [string[]] $Phases = @("rounds", "child-chain", "plugin-load", "low-latency", "asio-entry", "render-tail"),
+    [ValidateSet("rounds", "child-chain", "plugin-load", "low-latency", "asio-entry", "render-tail", "quantization")]
+    [string[]] $Phases = @("rounds", "child-chain", "plugin-load", "low-latency", "asio-entry", "render-tail", "quantization"),
     # The folder the memory gate exports (Invoke-MemcheckTests.ps1
     # -ApoExportDirectory): EqualizerAPO.dll and ApoHostProbe.exe built with
     # AddressSanitizer, with the runtime and the DLL's dependencies beside
@@ -240,6 +240,20 @@ $renderTail = [pscustomobject]@{
     Note = "a reverb tail keeps playing after the only application stops"
 }
 
+# Issue #597 (a Dither command) first asks what the audio engine itself does
+# when it turns the float mix into the device's PCM format: dither, round or
+# truncate, which step size, and whether a sample that already sits on a PCM
+# step passes unchanged. The cable is measured at each depth with no APO on
+# either side; the readings are recorded, not judged.
+$quantization = [pscustomobject]@{
+    Name = "quantization"
+    Bits = @(24, 16)
+    LeadMs = 300
+    TailSeconds = 0.5
+    Required = $false
+    Note = "what the audio engine's float-to-PCM conversion does with the cable's output"
+}
+
 $plan = [pscustomobject]@{
     VbCableUrl = $VbCableUrl
     VbCableSha256 = $VbCableSha256
@@ -257,6 +271,7 @@ $plan = [pscustomobject]@{
     ChildChain = $childChain
     CableRate = $cableRate
     RenderTail = $renderTail
+    Quantization = $quantization
     AsanApoDirectory = $AsanApoDirectory
     StageRoot = $StageRoot
     Phases = $Phases
@@ -504,6 +519,263 @@ function Set-EndpointMixRate([string] $flow, [string] $endpointGuid, [int] $rate
         if ($null -ne $granted) { [void]$granted.Add($flow) }
     }
     return $true
+}
+
+# The device format value's bit depth and channel count (WAVEFORMATEXTENSIBLE
+# behind an 8-byte header), or $null.
+function Get-EndpointFormatBits([string] $flow, [string] $endpointGuid) {
+    $props = Get-ItemProperty -Path "Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\$flow\$endpointGuid\Properties" -ErrorAction SilentlyContinue
+    if (-not $props) { return $null }
+    $blob = $props.PSObject.Properties["{f19f064d-082c-4e27-bc73-6882a1bb8e4c},0"]
+    if (-not $blob -or $blob.Value.Length -lt 24) { return $null }
+    [byte[]] $bytes = $blob.Value
+    return [pscustomobject]@{
+        Tag = [BitConverter]::ToUInt16($bytes, 8)
+        Channels = [int][BitConverter]::ToUInt16($bytes, 10)
+        Rate = [int][BitConverter]::ToUInt32($bytes, 12)
+        Bits = [int][BitConverter]::ToUInt16($bytes, 22)
+        ValidBits = $(if ($bytes.Length -ge 28) { [int][BitConverter]::ToUInt16($bytes, 26) } else { $null })
+    }
+}
+
+# Sets an endpoint's shared-mode PCM depth in the same value, keeping the rate
+# and channel count. Only a WAVEFORMATEXTENSIBLE PCM format is changed, which
+# is what the cable publishes. True when it changed something.
+function Set-EndpointFormatBits([string] $flow, [string] $endpointGuid, [int] $bits, [System.Collections.ArrayList] $granted) {
+    $subKey = "SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\$flow\$endpointGuid\Properties"
+    $key = "Registry::HKEY_LOCAL_MACHINE\$subKey"
+    $name = "{f19f064d-082c-4e27-bc73-6882a1bb8e4c},0"
+    $property = (Get-ItemProperty -Path $key -ErrorAction Stop).PSObject.Properties[$name]
+    if (-not $property -or $property.Value.Length -lt 48) { throw "$flow $endpointGuid has no extensible device format" }
+    [byte[]] $blob = $property.Value
+    if ([BitConverter]::ToUInt16($blob, 8) -ne 0xFFFE) { throw "$flow $endpointGuid's device format is not WAVEFORMATEXTENSIBLE" }
+    $pcm = [guid]"00000001-0000-0010-8000-00aa00389b71"
+    if ([guid]::new([byte[]]$blob[32..47]) -ne $pcm) { throw "$flow $endpointGuid's device format is not PCM" }
+    if ([BitConverter]::ToUInt16($blob, 22) -eq $bits -and [BitConverter]::ToUInt16($blob, 26) -eq $bits) { return $false }
+    $channels = [BitConverter]::ToUInt16($blob, 10)
+    $rate = [BitConverter]::ToUInt32($blob, 12)
+    $blockAlign = [uint16]($channels * $bits / 8)
+    [BitConverter]::GetBytes([uint32]($rate * $blockAlign)).CopyTo($blob, 16)
+    [BitConverter]::GetBytes($blockAlign).CopyTo($blob, 20)
+    [BitConverter]::GetBytes([uint16]$bits).CopyTo($blob, 22)
+    [BitConverter]::GetBytes([uint16]$bits).CopyTo($blob, 26)
+    try {
+        Set-ItemProperty -Path $key -Name $name -Value $blob -Type Binary -ErrorAction Stop
+    } catch {
+        Write-Host "cable format: $flow refused the write ($($_.Exception.Message)); taking ownership of its Properties key"
+        Grant-AdministratorsKeyAccess $subKey
+        Set-ItemProperty -Path $key -Name $name -Value $blob -Type Binary -ErrorAction Stop
+        if ($null -ne $granted) { [void]$granted.Add($flow) }
+    }
+    return $true
+}
+
+# The quantization phase's signal and its reading. The signal is a marker
+# (+0.5 for 10 ms, a value on every PCM grid), then four parts separated by
+# zeros: a 1 kHz sine 3.3 PCM steps high, a constant of +2/3 step, one of -2/3
+# step, and a repeating pattern of eight values that sit exactly on PCM steps
+# (two near full scale, which show the step size the engine scales by). The
+# reading takes the recorded side at the probe's capture rate, finds the
+# marker, and reads each part away from its edges.
+function Add-QuantizationProbeType {
+    if ('QuantizationProbe' -as [type]) { return }
+    Add-Type -TypeDefinition @'
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+
+public sealed class QuantizationDc {
+    public double MeanSteps { get; set; }
+    public double OnGrid { get; set; }
+    public string Values { get; set; }
+}
+
+public sealed class QuantizationReading {
+    public bool MarkerFound { get; set; }
+    public int Rate { get; set; }
+    public int Channels { get; set; }
+    public int Bits { get; set; }
+    public long MarkerFrame { get; set; }
+    public double ToneSteps { get; set; }
+    public double H2Db { get; set; }
+    public double H3Db { get; set; }
+    public double H5Db { get; set; }
+    public double ResidualRmsSteps { get; set; }
+    public double SineOnGrid { get; set; }
+    public QuantizationDc DcPositive { get; set; }
+    public QuantizationDc DcNegative { get; set; }
+    public double GridExact { get; set; }
+    public string[] GridObserved { get; set; }
+    public long ChannelMismatches { get; set; }
+    public string Note { get; set; }
+}
+
+public static class QuantizationProbe {
+    public const int MarkerFrames = 480;
+    public const int MarkerGapFrames = 4800;
+    public const int SineFrames = 48000;
+    public const int GapFrames = 2400;
+    public const int DcFrames = 24000;
+    public const int GridFrames = 24000;
+    public const double ToneHz = 1000.0;
+    public const double ToneStepsPlayed = 3.3;
+    public const double DcSteps = 2.0 / 3.0;
+    const int Margin = 1200;
+
+    public static long[] GridPattern(int bits) {
+        long full = 1L << (bits - 1);
+        return new long[] { full - 768, -(full - 768), 12345, -1, 0, 1, 7, -7 };
+    }
+
+    static double Step(int bits) { return 1.0 / (1L << (bits - 1)); }
+
+    // Writes interleaved float32 frames without a header; returns the frame count.
+    public static int WriteSignal(string path, int rate, int channels, int bits) {
+        double step = Step(bits);
+        var mono = new List<float>();
+        for (int i = 0; i < MarkerFrames; i++) mono.Add(0.5f);
+        for (int i = 0; i < MarkerGapFrames; i++) mono.Add(0f);
+        for (int i = 0; i < SineFrames; i++) mono.Add((float)(ToneStepsPlayed * step * Math.Sin(2.0 * Math.PI * ToneHz * i / rate)));
+        for (int i = 0; i < GapFrames; i++) mono.Add(0f);
+        for (int i = 0; i < DcFrames; i++) mono.Add((float)(DcSteps * step));
+        for (int i = 0; i < GapFrames; i++) mono.Add(0f);
+        for (int i = 0; i < DcFrames; i++) mono.Add((float)(-DcSteps * step));
+        for (int i = 0; i < GapFrames; i++) mono.Add(0f);
+        long[] pattern = GridPattern(bits);
+        for (int i = 0; i < GridFrames; i++) mono.Add((float)(pattern[i % pattern.Length] * step));
+        for (int i = 0; i < GapFrames; i++) mono.Add(0f);
+        using (var writer = new BinaryWriter(File.Create(path))) {
+            foreach (float value in mono)
+                for (int c = 0; c < channels; c++) writer.Write(value);
+        }
+        return mono.Count;
+    }
+
+    static float[] ReadFloatWav(string path, out int rate, out int channels) {
+        byte[] bytes = File.ReadAllBytes(path);
+        if (bytes.Length < 12 || Encoding.ASCII.GetString(bytes, 0, 4) != "RIFF" || Encoding.ASCII.GetString(bytes, 8, 4) != "WAVE")
+            throw new InvalidDataException(path + " is not a RIFF/WAVE file");
+        rate = 0; channels = 0;
+        int offset = 12;
+        while (offset + 8 <= bytes.Length) {
+            string id = Encoding.ASCII.GetString(bytes, offset, 4);
+            int size = BitConverter.ToInt32(bytes, offset + 4);
+            int body = offset + 8;
+            if (id == "fmt ") {
+                if (BitConverter.ToUInt16(bytes, body) != 3 || BitConverter.ToUInt16(bytes, body + 14) != 32)
+                    throw new InvalidDataException(path + " is not 32-bit float");
+                channels = BitConverter.ToUInt16(bytes, body + 2);
+                rate = BitConverter.ToInt32(bytes, body + 4);
+            } else if (id == "data") {
+                int count = Math.Min(size, bytes.Length - body) / 4;
+                var samples = new float[count];
+                Buffer.BlockCopy(bytes, body, samples, 0, count * 4);
+                return samples;
+            }
+            offset = body + size + (size & 1);
+        }
+        throw new InvalidDataException(path + " has no data chunk");
+    }
+
+    static bool OnGrid(double steps) { return Math.Abs(steps - Math.Round(steps)) < 1e-3; }
+
+    static QuantizationDc ReadDc(double[] x, long start, int frames, double step) {
+        var counts = new SortedDictionary<long, int>();
+        double sum = 0; long onGrid = 0; int n = 0;
+        for (long i = start + Margin; i < start + frames - Margin; i++, n++) {
+            double v = x[i] / step;
+            sum += v;
+            if (OnGrid(v)) onGrid++;
+            long k = (long)Math.Round(v);
+            int c; counts.TryGetValue(k, out c); counts[k] = c + 1;
+        }
+        var top = counts.OrderByDescending(p => p.Value).Take(4).Select(p => p.Key + ":" + p.Value);
+        return new QuantizationDc { MeanSteps = sum / n, OnGrid = (double)onGrid / n, Values = string.Join(" ", top) };
+    }
+
+    public static QuantizationReading Analyze(string wavPath, int bits) {
+        int rate, channels;
+        float[] interleaved = ReadFloatWav(wavPath, out rate, out channels);
+        var reading = new QuantizationReading { Rate = rate, Channels = channels, Bits = bits };
+        long frames = interleaved.Length / Math.Max(1, channels);
+        var x = new double[frames];
+        long mismatches = 0;
+        for (long i = 0; i < frames; i++) {
+            x[i] = interleaved[i * channels];
+            for (int c = 1; c < channels; c++) if (interleaved[i * channels + c] != interleaved[i * channels]) mismatches++;
+        }
+        reading.ChannelMismatches = mismatches;
+        long marker = -1;
+        for (long i = 0; i < frames; i++) if (x[i] > 0.25) { marker = i; break; }
+        long sineStart = marker + MarkerFrames + MarkerGapFrames;
+        long dcPositiveStart = sineStart + SineFrames + GapFrames;
+        long dcNegativeStart = dcPositiveStart + DcFrames + GapFrames;
+        long gridStart = dcNegativeStart + DcFrames + GapFrames;
+        if (marker < 0 || gridStart + GridFrames > frames) {
+            reading.MarkerFound = marker >= 0;
+            reading.Note = marker < 0 ? "no marker in the recording" : "the recording ends before the last part";
+            return reading;
+        }
+        reading.MarkerFound = true;
+        reading.MarkerFrame = marker;
+        double step = Step(bits);
+
+        // The sine: a whole number of cycles away from the part's edges.
+        int perCycle = (int)Math.Round(rate / ToneHz);
+        int length = ((SineFrames - 2 * Margin) / perCycle) * perCycle;
+        long first = sineStart + Margin;
+        Func<int, double[]> bin = h => {
+            double c = 0, s = 0;
+            for (int n = 0; n < length; n++) {
+                double phase = 2.0 * Math.PI * h * ToneHz * (first + n - sineStart) / rate;
+                c += x[first + n] * Math.Cos(phase);
+                s += x[first + n] * Math.Sin(phase);
+            }
+            return new double[] { 2.0 * c / length, 2.0 * s / length };
+        };
+        double[] f1 = bin(1);
+        double a1 = Math.Sqrt(f1[0] * f1[0] + f1[1] * f1[1]);
+        Func<int, double> harmonicDb = h => {
+            double[] b = bin(h);
+            return 20.0 * Math.Log10(Math.Max(Math.Sqrt(b[0] * b[0] + b[1] * b[1]), 1e-30) / Math.Max(a1, 1e-30));
+        };
+        reading.ToneSteps = a1 / step;
+        reading.H2Db = harmonicDb(2);
+        reading.H3Db = harmonicDb(3);
+        reading.H5Db = harmonicDb(5);
+        double residual = 0; long sineOnGrid = 0;
+        for (int n = 0; n < length; n++) {
+            double phase = 2.0 * Math.PI * ToneHz * (first + n - sineStart) / rate;
+            double r = x[first + n] - f1[0] * Math.Cos(phase) - f1[1] * Math.Sin(phase);
+            residual += r * r;
+            if (OnGrid(x[first + n] / step)) sineOnGrid++;
+        }
+        reading.ResidualRmsSteps = Math.Sqrt(residual / length) / step;
+        reading.SineOnGrid = (double)sineOnGrid / length;
+
+        reading.DcPositive = ReadDc(x, dcPositiveStart, DcFrames, step);
+        reading.DcNegative = ReadDc(x, dcNegativeStart, DcFrames, step);
+
+        long[] pattern = GridPattern(bits);
+        var observed = new SortedDictionary<long, int>[pattern.Length];
+        for (int p = 0; p < pattern.Length; p++) observed[p] = new SortedDictionary<long, int>();
+        long exact = 0, total = 0;
+        for (long i = gridStart + Margin; i < gridStart + GridFrames - Margin; i++, total++) {
+            int p = (int)((i - gridStart) % pattern.Length);
+            double v = x[i] / step;
+            if (Math.Abs(v - pattern[p]) < 1e-3) exact++;
+            long k = (long)Math.Round(v);
+            int c; observed[p].TryGetValue(k, out c); observed[p][k] = c + 1;
+        }
+        reading.GridExact = (double)exact / total;
+        reading.GridObserved = Enumerable.Range(0, pattern.Length).Select(p =>
+            pattern[p] + "->" + string.Join(" ", observed[p].OrderByDescending(o => o.Value).Take(3).Select(o => o.Key + ":" + o.Value))).ToArray();
+        return reading;
+    }
+}
+'@
 }
 
 # The effect chain an endpoint's FxProperties names, as "LFX=... GFX=...".
@@ -1544,6 +1816,86 @@ if ($Phases -contains "render-tail") {
 } else {
     Write-Phase "render-tail: skipped (-Phases)"
     $summary.renderTail = [pscustomobject]@{ verdict = "skipped"; reason = "not in -Phases" }
+}
+
+# ---------------------------------------------------------------------------
+if ($Phases -contains "quantization") {
+    # What the audio engine does when it turns the float mix into the cable's
+    # PCM format, at 24 and at 16 bits, with no APO on either side. A Dither
+    # command (#597) is only useful where the engine neither dithers again nor
+    # moves a sample that already sits on a PCM step. Recorded, not judged.
+    Write-Phase "quantization: the audio engine's float-to-PCM conversion on the cable"
+    Add-QuantizationProbeType
+    $quant = [ordered]@{ readings = @(); restored = $null; ownershipTaken = [System.Collections.ArrayList]::new(); error = $null }
+    $originalBits = [ordered]@{
+        Render = (Get-EndpointFormatBits "Render" $endpoints.Render).Bits
+        Capture = (Get-EndpointFormatBits "Capture" $endpoints.Capture).Bits
+    }
+    function Set-CableBits([int] $bits) {
+        $changed = $false
+        foreach ($side in @(@{ Flow = "Render"; Guid = $endpoints.Render }, @{ Flow = "Capture"; Guid = $endpoints.Capture })) {
+            if (Set-EndpointFormatBits $side.Flow $side.Guid $bits $quant.ownershipTaken) { $changed = $true }
+        }
+        if ($changed) {
+            try { Restart-Service -Name AudioEndpointBuilder -Force -ErrorAction Stop } catch { Write-Warning "Restart AudioEndpointBuilder: $($_.Exception.Message)" }
+            try { Start-Service -Name AudioSrv -ErrorAction Stop } catch { Write-Warning "Start-Service AudioSrv: $($_.Exception.Message)" }
+            $script:endpoints = Wait-CableEndpoints 90
+            if (-not $script:endpoints) { throw "the cable endpoints did not come back after their depth was set to $bits bits" }
+        }
+    }
+    try {
+        foreach ($bits in $quantization.Bits) {
+            Set-CableBits $bits
+            $renderFormat = Get-EndpointFormatBits "Render" $endpoints.Render
+            $captureFormat = Get-EndpointFormatBits "Capture" $endpoints.Capture
+            $raw = Join-Path $SnapshotDirectory "quantization-$bits.raw"
+            $wav = Join-Path $SnapshotDirectory "quantization-$bits.wav"
+            [void][QuantizationProbe]::WriteSignal($raw, $renderFormat.Rate, $renderFormat.Channels, $bits)
+            $run = Invoke-ExternalProgram $captureProbe @("--render", $renderConnection, "--capture", $captureConnection,
+                "--tail-timeline", "alone", "--burst-raw", $raw, "--lead-ms", "$($quantization.LeadMs)",
+                "--tail-seconds", $quantization.TailSeconds.ToString([cultureinfo]::InvariantCulture), "--wav", $wav, "--json") 60
+            $json = $null
+            try { $json = ($run.StdOut.Trim() -split "`r?`n")[-1] | ConvertFrom-Json } catch { }
+            $record = [ordered]@{
+                bits = $bits
+                render = $renderFormat
+                capture = $captureFormat
+                exitCode = $run.ExitCode
+                discontinuities = $(if ($json) { $json.discontinuities } else { $null })
+                reading = $null
+            }
+            if ($run.ExitCode -eq 0 -and (Test-Path -LiteralPath $wav)) {
+                $reading = [QuantizationProbe]::Analyze($wav, $bits)
+                $record.reading = $reading
+                Write-Host ("quantization {0} bit: tone {1:N2} steps, H2 {2:N1} H3 {3:N1} H5 {4:N1} dB, residual {5:N3} steps rms, sine on grid {6:P1}; +2/3 step -> mean {7:N3} [{8}]; -2/3 step -> mean {9:N3} [{10}]; grid exact {11:P2}" -f `
+                    $bits, $reading.ToneSteps, $reading.H2Db, $reading.H3Db, $reading.H5Db, $reading.ResidualRmsSteps, $reading.SineOnGrid,
+                    $reading.DcPositive.MeanSteps, $reading.DcPositive.Values, $reading.DcNegative.MeanSteps, $reading.DcNegative.Values, $reading.GridExact)
+                Write-Host ("quantization {0} bit grid: {1}" -f $bits, ($reading.GridObserved -join "; "))
+                if (-not $reading.MarkerFound -or $reading.Note) { Write-Warning "quantization $bits bit: $($reading.Note)" }
+            } else {
+                Write-Warning "quantization $bits bit: CaptureProbe exited with $($run.ExitCode): $($run.StdErr.Trim())"
+            }
+            $quant.readings += [pscustomobject]$record
+        }
+    } catch {
+        $quant.error = $_.Exception.Message
+        Write-Warning "quantization: $($quant.error)"
+    }
+    try {
+        foreach ($side in @(@{ Flow = "Render"; Guid = $endpoints.Render }, @{ Flow = "Capture"; Guid = $endpoints.Capture })) {
+            if ($originalBits[$side.Flow]) { [void](Set-EndpointFormatBits $side.Flow $side.Guid $originalBits[$side.Flow] $quant.ownershipTaken) }
+        }
+        try { Restart-Service -Name AudioEndpointBuilder -Force -ErrorAction Stop } catch { }
+        try { Start-Service -Name AudioSrv -ErrorAction Stop } catch { }
+        $endpoints = Wait-CableEndpoints 90
+        $quant.restored = [ordered]@{ render = (Get-EndpointFormatBits "Render" $endpoints.Render).Bits; capture = (Get-EndpointFormatBits "Capture" $endpoints.Capture).Bits }
+    } catch {
+        Write-Warning "quantization: restoring the cable's depth: $($_.Exception.Message)"
+    }
+    $summary.quantization = [pscustomobject]$quant
+} else {
+    Write-Phase "quantization: skipped (-Phases)"
+    $summary.quantization = [pscustomobject]@{ verdict = "skipped"; reason = "not in -Phases" }
 }
 
 # ---------------------------------------------------------------------------

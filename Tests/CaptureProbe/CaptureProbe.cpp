@@ -53,6 +53,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <limits>
+#include <memory>
 #include <string>
 #include <thread>
 #include <vector>
@@ -106,6 +107,7 @@ struct Options
 	double restartAfter = 3.0;
 	bool restartAfterSet = false;
 	std::wstring wavPath;
+	std::wstring burstRawPath;      // --tail-timeline plays these interleaved float32 frames instead of the sine burst
 	std::wstring period;            // "", "default", "min" or a frame count: the playback stream's engine period
 	bool holdDefault = false;       // hold a silent default-period playback stream open before --period opens
 	bool haveExpectation = false;
@@ -127,6 +129,7 @@ void usage()
 		L"  --lead-ms N               zero lead before the burst in milliseconds (0)\n"
 		L"  --restart-after S         restart the stopped stream after S seconds (3.0)\n"
 		L"  --wav PATH                write tail-timeline capture as 32-bit float WAV\n"
+		L"  --burst-raw PATH          tail-timeline: play this file (interleaved float32, mix channel count, no header) as the burst\n"
 		L"  --seconds S --settle S    measure S seconds after S seconds of settling (2.0, 0.7)\n"
 		L"  --tone Hz --amp A         the sine played into the playback endpoint (1000, 0.5)\n"
 		L"  --category NAME           other|communications|speech|media|game-chat (stream category)\n"
@@ -154,6 +157,7 @@ bool parse(int argc, wchar_t** argv, Options& o)
 	TCLAP::MultiArg<std::string> leadMsArg("", "lead-ms", "", false, "value", parser);
 	TCLAP::MultiArg<std::string> restartAfterArg("", "restart-after", "", false, "value", parser);
 	TCLAP::MultiArg<std::string> wavArg("", "wav", "", false, "value", parser);
+	TCLAP::MultiArg<std::string> burstRawArg("", "burst-raw", "", false, "value", parser);
 	TCLAP::MultiArg<std::string> captureArg("", "capture", "", false, "value", parser);
 	TCLAP::MultiArg<std::string> captureIdArg("", "capture-id", "", false, "value", parser);
 	TCLAP::MultiArg<std::string> secondsArg("", "seconds", "", false, "value", parser);
@@ -219,6 +223,8 @@ bool parse(int argc, wchar_t** argv, Options& o)
 	}
 	if (wavArg.isSet())
 		o.wavPath = probesupport::lastWide(wavArg);
+	if (burstRawArg.isSet())
+		o.burstRawPath = probesupport::lastWide(burstRawArg);
 	if (captureArg.isSet())
 		o.captureName = probesupport::lastWide(captureArg);
 	if (captureIdArg.isSet())
@@ -308,6 +314,11 @@ bool parse(int argc, wchar_t** argv, Options& o)
 			fwprintf(stderr, L"--watch-render-opens cannot be used with --tail-timeline\n");
 			return false;
 		}
+	}
+	if (!o.burstRawPath.empty() && o.tailScenario == TailScenario::None)
+	{
+		fwprintf(stderr, L"--burst-raw is only valid with --tail-timeline\n");
+		return false;
 	}
 	return o.seconds > 0.0 && o.settle >= 0.0 && (!o.watchRenderOpensSet || o.watchRenderOpens > 0.0);
 }
@@ -1180,6 +1191,40 @@ struct TailHolderJob
 	}
 };
 
+// Reads the --burst-raw file: interleaved 32-bit float frames at the mix
+// format's channel count, no header. The capture gate writes exact sample
+// values (multiples of one PCM step) to see what the audio engine's
+// float-to-PCM conversion does with them.
+HRESULT readRawFloatFrames(const std::wstring& path, unsigned channels, std::vector<float>& samples, std::wstring& operation)
+{
+	FILE* opened = nullptr;
+	if (_wfopen_s(&opened, path.c_str(), L"rb") != 0 || opened == nullptr)
+	{
+		operation = L"open --burst-raw";
+		return HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND);
+	}
+	const std::unique_ptr<FILE, int (*)(FILE*)> file(opened, &fclose);
+	if (_fseeki64(file.get(), 0, SEEK_END) != 0)
+	{
+		operation = L"seek --burst-raw";
+		return E_FAIL;
+	}
+	const long long bytes = _ftelli64(file.get());
+	const long long frameBytes = static_cast<long long>(sizeof(float)) * channels;
+	if (channels == 0 || bytes <= 0 || bytes % frameBytes != 0 || _fseeki64(file.get(), 0, SEEK_SET) != 0)
+	{
+		operation = L"--burst-raw size (whole float32 frames at the mix channel count)";
+		return E_INVALIDARG;
+	}
+	samples.resize(static_cast<size_t>(bytes / static_cast<long long>(sizeof(float))));
+	if (fread(samples.data(), sizeof(float), samples.size(), file.get()) != samples.size())
+	{
+		operation = L"read --burst-raw";
+		return E_FAIL;
+	}
+	return S_OK;
+}
+
 class TailBurstStream
 {
 public:
@@ -1215,6 +1260,13 @@ public:
 			static_cast<double>(rate) * options.leadMs / 1000.0));
 		burstFrames = (std::max)(UINT64_C(1), static_cast<uint64_t>(std::llround(
 			static_cast<double>(rate) * options.burstMs / 1000.0)));
+		if (!options.burstRawPath.empty())
+		{
+			hr = readRawFloatFrames(options.burstRawPath, channels, rawSamples, operation);
+			if (FAILED(hr))
+				return hr;
+			burstFrames = rawSamples.size() / channels;
+		}
 		fadeFrames = (std::max)(UINT64_C(1), static_cast<uint64_t>(std::llround(rate * 0.005)));
 		const uint64_t trailingFrames = static_cast<uint64_t>(std::llround(rate * 0.2));
 		if (leadFrames > (std::numeric_limits<uint64_t>::max)() - burstFrames
@@ -1427,6 +1479,13 @@ private:
 		for (UINT32 frame = 0; frame < frames; frame++)
 		{
 			const uint64_t timelineFrame = submittedFrames + frame;
+			float* const destination = output + static_cast<size_t>(frame) * channels;
+			if (!rawSamples.empty() && timelineFrame >= leadFrames && timelineFrame < leadFrames + burstFrames)
+			{
+				const size_t first = static_cast<size_t>(timelineFrame - leadFrames) * channels;
+				std::copy_n(rawSamples.begin() + static_cast<std::ptrdiff_t>(first), channels, destination);
+				continue;
+			}
 			float value = 0.0f;
 			if (timelineFrame >= leadFrames && timelineFrame < leadFrames + burstFrames)
 			{
@@ -1441,7 +1500,7 @@ private:
 					* std::sin(2.0 * pi * tone * burstFrame / rate));
 			}
 			for (unsigned channel = 0; channel < channels; channel++)
-				output[static_cast<size_t>(frame) * channels + channel] = value;
+				destination[channel] = value;
 		}
 		hr = render->ReleaseBuffer(frames, 0);
 		if (FAILED(hr))
@@ -1464,6 +1523,7 @@ private:
 	double amplitude = 0.0;
 	uint64_t leadFrames = 0;
 	uint64_t burstFrames = 0;
+	std::vector<float> rawSamples;
 	uint64_t fadeFrames = 0;
 	uint64_t timelineFrames = 0;
 	uint64_t submittedFrames = 0;

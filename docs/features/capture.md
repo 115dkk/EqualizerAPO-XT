@@ -151,3 +151,26 @@ the same mistake. On the runner the recording endpoint's `Properties` key
 refuses Administrators a write, so the gate first makes Administrators its
 owner and gives them full access, which is what the product's install does
 to an endpoint key it cannot write (`ownershipTaken` in the summary).
+
+## The quantization round
+
+Issue #597 asks for a Dither command: reduce the processed signal to the
+device's PCM depth with dither before Windows converts it. Whether that helps
+depends on what the audio engine's own float-to-PCM conversion does, which
+Microsoft does not document. The `quantization` phase measures it on the cable
+with no APO on either side, at 24 and then at 16 bits (both endpoints'
+`PKEY_AudioEngine_DeviceFormat`, then a restart of the audio service; the
+original depth is put back afterwards). `CaptureProbe --burst-raw` plays a
+prepared signal exactly as written:
+
+- a 1 kHz sine 3.3 PCM steps high: rounding or truncation leaves harmonics,
+  dither leaves noise in their place;
+- a constant of +2/3 and one of -2/3 step: rounding gives +1 and -1,
+  truncation toward zero gives 0 and 0, flooring 0 and -1, dither a mix whose
+  mean is the constant;
+- a pattern of values that already sit on PCM steps, two of them near full
+  scale: they come back unchanged unless the engine dithers every sample or
+  scales by a step other than 2^(bits-1).
+
+The readings go into the summary as `quantization`; the phase records them
+and fails nothing.
