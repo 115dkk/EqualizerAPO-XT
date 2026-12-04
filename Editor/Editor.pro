@@ -373,6 +373,8 @@ SOURCES += main.cpp\
 	widgets/cards/SendCardModel.cpp \
 	widgets/cards/StageCardEditor.cpp \
 	widgets/cards/StageSelectionModel.cpp \
+	widgets/cards/DitherCardEditor.cpp \
+	widgets/cards/DitherCardModel.cpp \
 	widgets/cards/DeviceSelectionModel.cpp \
 	widgets/cards/FilterCardEditorFactory.cpp \
 	widgets/cards/DelayCardEditor.cpp \
@@ -792,6 +794,8 @@ HEADERS  += \
 	widgets/cards/SendCardModel.h \
 	widgets/cards/StageCardEditor.h \
 	widgets/cards/StageSelectionModel.h \
+	widgets/cards/DitherCardEditor.h \
+	widgets/cards/DitherCardModel.h \
 	widgets/cards/DeviceSelectionModel.h \
 	widgets/cards/FilterCardEditorFactory.h \
 	widgets/cards/DelayCardEditor.h \
