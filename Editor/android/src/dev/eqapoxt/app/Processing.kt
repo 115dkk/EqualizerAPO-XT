@@ -18,6 +18,8 @@ import java.io.File
 import org.json.JSONObject
 import rikka.shizuku.Shizuku
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 
 /** Stable JNI entry points. Starts must originate in a visible activity or a tile click. */
 @SuppressLint("StaticFieldLeak") // App context only; the active service clears itself in onDestroy.
@@ -199,12 +201,37 @@ object Processing {
                     }
                     test(plugin)
                 } catch (_: Throwable) { VstSelfTest.failure("Cannot copy the private self-test plug-in") }
-                val report = VstSelfTest.report(worker.absolutePath, worker.isFile, nativeResult, privateResult)
+                val windowsResult = firstWindowsPlugin(context)?.let { plugin ->
+                    val future = VstEditSessions.submitSelfTest(context, plugin.absolutePath)
+                    try {
+                        future.get(150, TimeUnit.SECONDS)
+                    } catch (_: TimeoutException) {
+                        future.cancel(true)
+                        VstSelfTest.windowsFailure("Windows plug-in edit self-test timed out")
+                    } catch (_: InterruptedException) {
+                        future.cancel(true)
+                        Thread.currentThread().interrupt()
+                        VstSelfTest.windowsFailure("Windows plug-in edit self-test was interrupted")
+                    } catch (_: Throwable) {
+                        VstSelfTest.windowsFailure("Cannot run the Windows plug-in edit self-test")
+                    }
+                } ?: VstSelfTest.windowsSkipped
+                val report = VstSelfTest.report(worker.absolutePath, worker.isFile, nativeResult, privateResult,
+                    windowsResult)
                 Log.i("EqapoProcessing", "VSTTEST $report")
                 writeDownload(context, VstSelfTest.reportName, report)
             } catch (error: Throwable) { Log.e("EqapoProcessing", "VST self-test export failed", error) }
             finally { main.post { vstTestRunning = false } }
         }
+    }
+
+    private fun firstWindowsPlugin(context: Context): File? {
+        val folder = VstRuntime.windowsPluginFolder(context)
+        if (folder.isEmpty()) return null
+        return File(folder).listFiles()?.filter { file ->
+            (file.isFile && file.extension.equals("dll", ignoreCase = true)) ||
+                ((file.isFile || file.isDirectory) && file.extension.equals("vst3", ignoreCase = true))
+        }?.sortedBy { it.name }?.firstOrNull()
     }
 
     private fun writeDownload(context: Context, name: String, contents: String) {

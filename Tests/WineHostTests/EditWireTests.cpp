@@ -6,6 +6,7 @@
 
 #include "../TestHarness.h"
 #include "vst/winehost/EditWire.h"
+#include "vst/winehost/EditBridgeReply.h"
 
 #include <bit>
 #include <cstdint>
@@ -104,6 +105,81 @@ TEST_CASE(EditWireTests, listAndSetMessagesRoundTrip)
 	harness.expect(decodeListRequest(*encodeListRequest()) && decodeReadRequest(*encodeReadRequest())
 		&& decodeCloseRequest(*encodeCloseRequest()) && decodeCloseReply(*encodeCloseReply()),
 		"empty request and reply payloads decode");
+}
+
+TEST_CASE(EditWireTests, bridgeRepliesSplitWithoutAFrameLength)
+{
+	using namespace eapo::vst::editbridge;
+	const std::vector<uint8_t> bytes = {0x78, 0x56, 0x34, 0x12, 0x41, 0x00, 0xff};
+	for (size_t length = 0; length < 4; ++length)
+		harness.expectFalse(splitBridgeReply(std::span<const uint8_t>(bytes).first(length)).has_value(),
+			"empty and truncated bridge status fields are rejected");
+	const auto empty = splitBridgeReply(std::span<const uint8_t>(bytes).first(4));
+	harness.require(empty.has_value(), "status alone is a valid bridge reply");
+	harness.expectEqual(empty->status, uint32_t{0x12345678}, "bridge status is little-endian");
+	harness.expect(empty->payload.empty(), "bridge payload may be empty");
+	const auto reply = splitBridgeReply(bytes);
+	harness.require(reply.has_value(), "bridge reply with an odd payload splits");
+	harness.expect(reply->payload == std::vector<uint8_t>({0x41, 0x00, 0xff}),
+		"split keeps every payload byte without assuming a wire-frame length");
+	const std::vector<uint8_t> failure = {3, 0, 0, 0, 0x4e, 0, 0x6f, 0};
+	const auto failed = splitBridgeReply(failure);
+	harness.require(failed.has_value(), "bridge failure splits");
+	harness.expect(failed->status == static_cast<uint32_t>(ReplyStatus::PluginFailed)
+		&& decodeFailure(failed->payload) == u"No", "bridge failure uses wire failure text");
+}
+
+TEST_CASE(EditWireTests, bridgeOpenDecodesHandleAndRawUtf16)
+{
+	using namespace eapo::vst::editbridge;
+	const std::vector<uint8_t> bytes = {
+		0x08, 0x07, 0x06, 0x05, 0x04, 0x03, 0x02, 0x01,
+		0x41, 0x00, 0x00, 0xac, 0x3d, 0xd8, 0x00, 0xde
+	};
+	for (size_t length = 0; length < 8; ++length)
+		harness.expectFalse(decodeOpened(std::span<const uint8_t>(bytes).first(length)).has_value(),
+			"empty and truncated bridge handles are rejected");
+	for (size_t length = 9; length < bytes.size(); length += 2)
+		harness.expectFalse(decodeOpened(std::span<const uint8_t>(bytes).first(length)).has_value(),
+			"odd bridge name byte counts are rejected");
+	const auto emptyName = decodeOpened(std::span<const uint8_t>(bytes).first(8));
+	harness.require(emptyName.has_value(), "empty bridge name is valid");
+	harness.expect(emptyName->name.empty(), "handle-only payload has an empty name");
+	const auto opened = decodeOpened(bytes);
+	harness.require(opened.has_value(), "bridge open decodes");
+	harness.expectEqual(opened->handle, uint64_t{0x0102030405060708}, "bridge handle is little-endian");
+	harness.expect(opened->name == u"A가\U0001f600", "raw UTF-16LE keeps non-ASCII and surrogate pairs");
+}
+
+TEST_CASE(EditWireTests, phoneParameterFlags)
+{
+	using namespace eapo::vst::editbridge;
+	for (uint32_t flags = 0; flags < 8; ++flags)
+	{
+		harness.expect(listedOnPhone(flags) == ((flags & parameterFlagHidden) == 0),
+			"only hidden parameters are omitted");
+		harness.expect(writableOnPhone(flags) == ((flags & parameterFlagWritable) != 0
+			&& (flags & parameterFlagReadOnly) == 0), "read-only overrides writable");
+	}
+	harness.expect(listedOnPhone(0x80000000) && writableOnPhone(0x80000001),
+		"unknown parameter flags do not hide or disable writable rows");
+}
+
+TEST_CASE(EditWireTests, bridgeMessageFirstLine)
+{
+	using namespace eapo::vst::editbridge;
+	harness.expect(firstLine(u"Host failed\r\nDetails") == u"Host failed", "CRLF ends the first line");
+	harness.expect(firstLine(u"Host failed\nDetails") == u"Host failed", "LF ends the first line");
+	harness.expect(firstLine(u"Host failed\rDetails") == u"Host failed", "CR ends the first line");
+	harness.expect(firstLine(u" \tHost failed\t ") == u"Host failed", "first line trims blank margins");
+	harness.expect(firstLine(u"") == u"The plug-in did not answer.", "empty message has a fallback");
+	harness.expect(firstLine(u" \t\v\f\nDetails") == u"The plug-in did not answer.",
+		"blank first line has a fallback without exposing details");
+	harness.expectEqual(firstLine(std::u16string(200, u'x')).size(), size_t{160}, "default first-line cap");
+	harness.expect(firstLine(u"abcdef", 3) == u"abc", "custom first-line cap");
+	harness.expect(firstLine(u"", 3) == u"The", "fallback obeys a positive cap");
+	harness.expect(firstLine(u"", 0) == u"T", "zero cap still returns a nonempty diagnostic");
+	harness.expect(firstLine(u"가각갂", 2) == u"가각", "cap counts UTF-16 units");
 }
 
 TEST_CASE(EditWireTests, malformedPayloadsAreRejected)
