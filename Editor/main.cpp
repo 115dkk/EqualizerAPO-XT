@@ -58,6 +58,8 @@
 #include "services/app/ProcessShutdown.h"
 #include "services/install/ApoRegistration.h"
 #include "devices/DeviceUninstallSweep.h"
+#include "devices/HostAutoStart.h"
+#include "devices/ResidentHostLauncher.h"
 #include "services/windows/AudioEngineRestart.h"
 #include "services/windows/EngineOptionChange.h"
 #include "services/registry/WindowsRegistry.h"
@@ -261,6 +263,22 @@ int handleVelopackHook(int argc, char* argv[])
 					EqAPO::Import::LegacyMigration::runElevatedHookStep(exeDir, callerLocalAppData);
 				return result;
 			}, [&] { return ApoRegistration::startAudioEngine(audioState); });
+			if (ApoRegistration::hookCanComplete(rc))
+			{
+				try
+				{
+					refreshHostAutoStart(systemRegistry(), exeDir);
+				}
+				catch (const std::exception& e)
+				{
+					logLine(L"ERR", L"Could not refresh the keepalive host Run value: %S", e.what());
+				}
+				catch (...)
+				{
+					logLine(L"ERR", L"Could not refresh the keepalive host Run value");
+				}
+				logLine(L"INFO", L"%s", ResidentHostLauncher::ensureStarted().c_str());
+			}
 			return ApoRegistration::hookCanComplete(rc) ? 0 : static_cast<int>(rc);
 		}
 		if (matchesHook(arg, "--veloapp-obsolete"))

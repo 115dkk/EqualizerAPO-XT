@@ -85,6 +85,7 @@ SOURCES += main.cpp\
 	../runtime/ipc/SendRing.cpp \
 	../runtime/ipc/SendResampler.cpp \
 	../runtime/ipc/EngineBeacon.cpp \
+	../runtime/ipc/TailBeacon.cpp \
 	../runtime/ipc/SendRingWin32.cpp \
 	../runtime/memory/AlignedMemory.cpp \
 	../runtime/concurrency/ParallelExecutor.cpp \
@@ -98,7 +99,9 @@ SOURCES += main.cpp\
 	../devices/DeviceUninstallSweep.cpp \
 	../devices/ApoRuntimeFacts.cpp \
 	../devices/HostAutoStart.cpp \
+	../devices/ResidentHostLauncher.cpp \
 	../devices/ReceiverEndpoints.cpp \
+	../asio/HostLaunch.cpp \
 	../devices/EndpointProbe.cpp \
 	../devices/DeviceInstallReport.cpp \
 	../devices/DevicePlan.cpp \
@@ -516,6 +519,7 @@ HEADERS  += \
 	../runtime/ipc/SendRing.h \
 	../runtime/ipc/SendResampler.h \
 	../runtime/ipc/EngineBeacon.h \
+	../runtime/ipc/TailBeacon.h \
 	../runtime/ipc/SendRingWin32.h \
 	../runtime/memory/AlignedMemory.h \
 	FilterTableRow.h \
@@ -524,7 +528,9 @@ HEADERS  += \
 	guis/DeviceFilterGUIFactory.h \
 	../devices/ApoRuntimeFacts.h \
 	../devices/HostAutoStart.h \
+	../devices/ResidentHostLauncher.h \
 	../devices/ReceiverEndpoints.h \
+	../asio/HostLaunch.h \
 	../devices/DeviceAPOInfo.h \
 	../devices/DevicePlan.h \
 	../devices/DeviceTestPlan.h \

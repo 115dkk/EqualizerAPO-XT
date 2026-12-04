@@ -19,11 +19,13 @@
 
 #pragma once
 
+#include <optional>
 #include <string>
 #include <Unknwn.h>
 #include <audioenginebaseapo.h>
 #include <BaseAudioProcessingObject.h>
 #include "../engine/FilterEngine.h"
+#include "runtime/ipc/TailBeacon.h"
 #include "ApoFormat.h"
 #include "ChildApo.h"
 
@@ -107,6 +109,7 @@ private:
 	void sendMessage(std::wstring& deviceTestPipeName, const std::wstring& deviceGuid, GUID apoGuid, const std::string& phase);
 
 	ChildApo child;
+	std::optional<eapo::ipc::tail::Publication> tailPublication;
 
 	// Resolved during LockForProcess from the connection format. The APO is
 	// registered with APO_FLAG_BITSPERSAMPLE_MUST_MATCH so the two sides always

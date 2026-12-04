@@ -40,7 +40,7 @@
 #include <devices/VoicemeeterAPOInfo.h>
 #include <winsock2.h>
 #include "ReceiveThread.h"
-#include "ResidentHostLauncher.h"
+#include <devices/ResidentHostLauncher.h>
 #include "DeviceCaption.h"
 #include "DeviceSelector.h"
 #include "DeviceTestThread.h"
@@ -202,7 +202,7 @@ void say(const wchar_t* format, ...)
 //                           [--no-original-apo] [--asio-entry] [--asio-float64] [--asio-allow-resampling]
 //                           [--asio-inputs {recording-endpoint-guid}|none]
 //                           [--asio-loopback off|before|after]
-//                           [--receive] [--no-test]
+//                           [--receive] [--allow-silent] [--no-test]
 // --uninstall-endpoint {guid}
 //
 // The dialog's OK for one endpoint, without the dialog: the same
@@ -221,7 +221,7 @@ int runEndpointCommand(QApplication& app, bool install)
 	const int flagIndex = args.indexOf(flag);
 	if (flagIndex < 0 || flagIndex + 1 >= args.size())
 	{
-		say(L"usage: DeviceSelector %s {endpoint-guid} [--install-mode lfx-gfx|sfx-mfx|sfx-efx] [--no-original-apo] [--asio-entry] [--asio-float64] [--asio-allow-resampling] [--asio-inputs {guid}|none] [--asio-loopback off|before|after] [--receive] [--no-test]\n", reinterpret_cast<const wchar_t*>(flag.utf16()));
+		say(L"usage: DeviceSelector %s {endpoint-guid} [--install-mode lfx-gfx|sfx-mfx|sfx-efx] [--no-original-apo] [--asio-entry] [--asio-float64] [--asio-allow-resampling] [--asio-inputs {guid}|none] [--asio-loopback off|before|after] [--receive] [--allow-silent] [--no-test]\n", reinterpret_cast<const wchar_t*>(flag.utf16()));
 		return 2;
 	}
 	const std::wstring guid = args[flagIndex + 1].toStdWString();
@@ -325,6 +325,15 @@ int runEndpointCommand(QApplication& app, bool install)
 			say(L"unknown ASIO loopback mode %s\n", reinterpret_cast<const wchar_t*>(loopback.utf16()));
 			return 2;
 		}
+	}
+	if (install && args.contains(QStringLiteral("--allow-silent")))
+	{
+		if (info->isInput())
+		{
+			say(L"--allow-silent applies to playback endpoints\n");
+			return 2;
+		}
+		state.allowSilentBufferModification = true;
 	}
 	if (install && args.contains(QStringLiteral("--receive")))
 	{

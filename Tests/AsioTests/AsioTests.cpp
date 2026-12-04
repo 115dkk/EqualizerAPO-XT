@@ -3365,6 +3365,7 @@ int main()
 			"DeviceRecordTests",
 			"DriftFollowerTests",
 			"ReceiverKeepaliveTests",
+			"TailKeepaliveTests",
 			"PrecisionTests",
 			"AsioTests",
 		});

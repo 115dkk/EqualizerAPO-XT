@@ -27,6 +27,10 @@
 	will take. This mode uses no capture endpoint and exits
 	0 when at least one cycle ran, or 1 when none ran.
 
+	The --tail-timeline mode records a short burst and the tail that follows
+	after its render stream stops. It can restart that stream or keep a
+	second zero, silent or dithered render stream running during the capture.
+
 	Exit codes: 0 measured (or within --expect-gain-db), 1 usage or a failed
 	call, 2 the measured gain missed the expectation.
 */
@@ -44,9 +48,11 @@
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <limits>
 #include <string>
 #include <thread>
 #include <vector>
@@ -62,6 +68,16 @@ using winutil::ComPtr;
 
 namespace
 {
+
+enum class TailScenario
+{
+	None,
+	Alone,
+	Restart,
+	HoldZeros,
+	HoldSilent,
+	HoldDither
+};
 
 struct Options
 {
@@ -82,6 +98,14 @@ struct Options
 	bool watchRenderOpensSet = false;
 	double watchRenderOpens = 0.0;
 	std::wstring stopFile;          // --watch-render-opens ends early once this file exists
+	TailScenario tailScenario = TailScenario::None;
+	std::wstring tailScenarioName;
+	double tailSeconds = 8.0;
+	int burstMs = 50;
+	int leadMs = 0;
+	double restartAfter = 3.0;
+	bool restartAfterSet = false;
+	std::wstring wavPath;
 	std::wstring period;            // "", "default", "min" or a frame count: the playback stream's engine period
 	bool holdDefault = false;       // hold a silent default-period playback stream open before --period opens
 	bool haveExpectation = false;
@@ -97,6 +121,12 @@ void usage()
 		L"  --list                    print the active endpoints and exit\n"
 		L"  --watch-render-opens S    repeatedly open the selected render endpoint for S seconds; exit 0 if a cycle ran\n"
 		L"  --stop-file PATH          with --watch-render-opens: stop as soon as PATH exists\n"
+		L"  --tail-timeline SCENARIO  alone|restart|hold-zeros|hold-silent|hold-dither\n"
+		L"  --tail-seconds S          record after stop for S seconds (8.0)\n"
+		L"  --burst-ms N              burst length in milliseconds (50)\n"
+		L"  --lead-ms N               zero lead before the burst in milliseconds (0)\n"
+		L"  --restart-after S         restart the stopped stream after S seconds (3.0)\n"
+		L"  --wav PATH                write tail-timeline capture as 32-bit float WAV\n"
 		L"  --seconds S --settle S    measure S seconds after S seconds of settling (2.0, 0.7)\n"
 		L"  --tone Hz --amp A         the sine played into the playback endpoint (1000, 0.5)\n"
 		L"  --category NAME           other|communications|speech|media|game-chat (stream category)\n"
@@ -105,7 +135,7 @@ void usage()
 		L"  --hold-default            first hold a silent playback stream at the default period, then open --period\n"
 		L"  --expect-gain-db X [--tolerance-db Y]  exit 2 unless tone gain is X +- Y\n"
 		L"  --json                    one JSON line on stdout\n"
-		L"Without --render/--capture the default endpoints are used.\n"
+		L"Without --render/--capture the default endpoints are used, except in --tail-timeline.\n"
 		L"Exit 3: the deadline cut the window short (the reading is still printed).\n");
 }
 
@@ -118,6 +148,12 @@ bool parse(int argc, wchar_t** argv, Options& o)
 	TCLAP::MultiSwitchArg noRenderArg("", "no-render", "", parser);
 	TCLAP::MultiArg<std::string> watchArg("", "watch-render-opens", "", false, "value", parser);
 	TCLAP::MultiArg<std::string> stopFileArg("", "stop-file", "", false, "value", parser);
+	TCLAP::MultiArg<std::string> tailTimelineArg("", "tail-timeline", "", false, "value", parser);
+	TCLAP::MultiArg<std::string> tailSecondsArg("", "tail-seconds", "", false, "value", parser);
+	TCLAP::MultiArg<std::string> burstMsArg("", "burst-ms", "", false, "value", parser);
+	TCLAP::MultiArg<std::string> leadMsArg("", "lead-ms", "", false, "value", parser);
+	TCLAP::MultiArg<std::string> restartAfterArg("", "restart-after", "", false, "value", parser);
+	TCLAP::MultiArg<std::string> wavArg("", "wav", "", false, "value", parser);
 	TCLAP::MultiArg<std::string> captureArg("", "capture", "", false, "value", parser);
 	TCLAP::MultiArg<std::string> captureIdArg("", "capture-id", "", false, "value", parser);
 	TCLAP::MultiArg<std::string> secondsArg("", "seconds", "", false, "value", parser);
@@ -151,6 +187,38 @@ bool parse(int argc, wchar_t** argv, Options& o)
 	}
 	if (stopFileArg.isSet())
 		o.stopFile = probesupport::lastWide(stopFileArg);
+	if (tailTimelineArg.isSet())
+	{
+		o.tailScenarioName = probesupport::lastWide(tailTimelineArg);
+		if (o.tailScenarioName == L"alone")
+			o.tailScenario = TailScenario::Alone;
+		else if (o.tailScenarioName == L"restart")
+			o.tailScenario = TailScenario::Restart;
+		else if (o.tailScenarioName == L"hold-zeros")
+			o.tailScenario = TailScenario::HoldZeros;
+		else if (o.tailScenarioName == L"hold-silent")
+			o.tailScenario = TailScenario::HoldSilent;
+		else if (o.tailScenarioName == L"hold-dither")
+			o.tailScenario = TailScenario::HoldDither;
+		else
+		{
+			fwprintf(stderr, L"unknown tail-timeline scenario: %s\n", o.tailScenarioName.c_str());
+			return false;
+		}
+	}
+	if (tailSecondsArg.isSet())
+		o.tailSeconds = _wtof(probesupport::lastWide(tailSecondsArg).c_str());
+	if (burstMsArg.isSet())
+		o.burstMs = _wtoi(probesupport::lastWide(burstMsArg).c_str());
+	if (leadMsArg.isSet())
+		o.leadMs = _wtoi(probesupport::lastWide(leadMsArg).c_str());
+	if (restartAfterArg.isSet())
+	{
+		o.restartAfterSet = true;
+		o.restartAfter = _wtof(probesupport::lastWide(restartAfterArg).c_str());
+	}
+	if (wavArg.isSet())
+		o.wavPath = probesupport::lastWide(wavArg);
 	if (captureArg.isSet())
 		o.captureName = probesupport::lastWide(captureArg);
 	if (captureIdArg.isSet())
@@ -196,6 +264,51 @@ bool parse(int argc, wchar_t** argv, Options& o)
 		o.toleranceDb = _wtof(probesupport::lastWide(toleranceArg).c_str());
 	o.json = jsonArg.getValue() != 0;
 	o.list = listArg.getValue() != 0;
+	if (o.tailScenario != TailScenario::None && !o.list)
+	{
+		if (o.wavPath.empty())
+		{
+			fwprintf(stderr, L"--wav is required with --tail-timeline\n");
+			return false;
+		}
+		if (o.renderName.empty() && o.renderId.empty())
+		{
+			fwprintf(stderr, L"--render or --render-id is required with --tail-timeline\n");
+			return false;
+		}
+		if (o.captureName.empty() && o.captureId.empty())
+		{
+			fwprintf(stderr, L"--capture or --capture-id is required with --tail-timeline\n");
+			return false;
+		}
+		if (o.noRender)
+		{
+			fwprintf(stderr, L"--no-render cannot be used with --tail-timeline\n");
+			return false;
+		}
+		if (o.leadMs < 0 || o.leadMs > 10000)
+		{
+			fwprintf(stderr, L"--lead-ms must be between 0 and 10000\n");
+			return false;
+		}
+		if (!(o.tailSeconds > 0.0) || !std::isfinite(o.tailSeconds) || o.burstMs <= 0
+			|| !(o.restartAfter >= 0.0) || !std::isfinite(o.restartAfter)
+			|| !(o.tone > 0.0) || !std::isfinite(o.tone) || !std::isfinite(o.amplitude))
+		{
+			fwprintf(stderr, L"invalid --tail-timeline duration, tone or amplitude\n");
+			return false;
+		}
+		if (o.restartAfterSet && o.tailScenario != TailScenario::Restart)
+		{
+			fwprintf(stderr, L"--restart-after is only valid with --tail-timeline restart\n");
+			return false;
+		}
+		if (o.watchRenderOpensSet)
+		{
+			fwprintf(stderr, L"--watch-render-opens cannot be used with --tail-timeline\n");
+			return false;
+		}
+	}
 	return o.seconds > 0.0 && o.settle >= 0.0 && (!o.watchRenderOpensSet || o.watchRenderOpens > 0.0);
 }
 
@@ -617,6 +730,1162 @@ void renderThread(RenderJob* job)
 	}
 }
 
+bool isFloat32Format(const WAVEFORMATEX* format)
+{
+	if (format == nullptr || format->wBitsPerSample != 32 || format->nChannels == 0
+		|| format->nBlockAlign != format->nChannels * sizeof(float))
+		return false;
+	if (format->wFormatTag == WAVE_FORMAT_IEEE_FLOAT)
+		return true;
+	if (format->wFormatTag != WAVE_FORMAT_EXTENSIBLE || format->cbSize < 22)
+		return false;
+	const WAVEFORMATEXTENSIBLE* extensible = reinterpret_cast<const WAVEFORMATEXTENSIBLE*>(format);
+	return extensible->SubFormat == KSDATAFORMAT_SUBTYPE_IEEE_FLOAT;
+}
+
+long long queryQpc100ns()
+{
+	LARGE_INTEGER counter, frequency;
+	QueryPerformanceCounter(&counter);
+	QueryPerformanceFrequency(&frequency);
+	return static_cast<long long>(std::llround(static_cast<long double>(counter.QuadPart) * 10000000.0L
+		/ static_cast<long double>(frequency.QuadPart)));
+}
+
+class OwnedHandle
+{
+public:
+	OwnedHandle() = default;
+	~OwnedHandle()
+	{
+		reset();
+	}
+
+	OwnedHandle(const OwnedHandle&) = delete;
+	OwnedHandle& operator=(const OwnedHandle&) = delete;
+
+	HANDLE get() const
+	{
+		return handle;
+	}
+
+	HRESULT create(bool manualReset = false)
+	{
+		reset();
+		handle = CreateEventW(nullptr, manualReset ? TRUE : FALSE, FALSE, nullptr);
+		return handle != nullptr ? S_OK : HRESULT_FROM_WIN32(GetLastError());
+	}
+
+	void reset()
+	{
+		if (handle != nullptr)
+		{
+			CloseHandle(handle);
+			handle = nullptr;
+		}
+	}
+
+private:
+	HANDLE handle = nullptr;
+};
+
+struct AsyncFailure
+{
+	HRESULT hr = S_OK;
+	std::wstring operation;
+	std::atomic<bool> failed{false};
+
+	void set(const wchar_t* what, HRESULT result)
+	{
+		if (failed.load(std::memory_order_relaxed))
+			return;
+		operation = what;
+		hr = FAILED(result) ? result : E_FAIL;
+		failed.store(true, std::memory_order_release);
+	}
+};
+
+struct CapturePacketStamp
+{
+	unsigned long long frame = 0;
+	unsigned long long qpc100ns = 0;
+};
+
+struct TailCaptureJob
+{
+	IMMDevice* device = nullptr;
+	OwnedHandle readyEvent;
+	OwnedHandle stopEvent;
+	std::atomic<bool> started{false};
+	AsyncFailure failure;
+	unsigned rate = 0;
+	unsigned channels = 0;
+	unsigned long long discontinuities = 0;
+	std::vector<float> samples;
+	std::vector<CapturePacketStamp> packets;
+
+	HRESULT prepare(std::wstring& operation)
+	{
+		HRESULT hr = readyEvent.create();
+		if (FAILED(hr))
+		{
+			operation = L"CreateEvent(capture ready)";
+			return hr;
+		}
+		hr = stopEvent.create(true);
+		if (FAILED(hr))
+		{
+			operation = L"CreateEvent(capture stop)";
+			return hr;
+		}
+		return S_OK;
+	}
+
+	void requestStop()
+	{
+		SetEvent(stopEvent.get());
+	}
+
+	void fail(const wchar_t* operation, HRESULT hr)
+	{
+		failure.set(operation, hr);
+		SetEvent(readyEvent.get());
+	}
+
+	void run()
+	{
+		const ComApartment apartment(COINIT_MULTITHREADED);
+		if (!apartment.isUsable())
+		{
+			fail(L"CoInitializeEx(capture)", apartment.status());
+			return;
+		}
+
+		ComPtr<IAudioClient> client;
+		HRESULT hr = probesupport::wasapi::activateAudioClient(device, client, CLSCTX_ALL);
+		if (FAILED(hr))
+		{
+			fail(L"Activate(capture)", hr);
+			return;
+		}
+		winutil::CoTaskMem<WAVEFORMATEX> mix;
+		hr = client->GetMixFormat(mix.put());
+		if (FAILED(hr))
+		{
+			fail(L"GetMixFormat(capture)", hr);
+			return;
+		}
+		if (!isFloat32Format(mix.get()))
+		{
+			fail(L"GetMixFormat(capture, float32 required)", AUDCLNT_E_UNSUPPORTED_FORMAT);
+			return;
+		}
+		rate = mix->nSamplesPerSec;
+		channels = mix->nChannels;
+
+		OwnedHandle captureEvent;
+		hr = captureEvent.create();
+		if (FAILED(hr))
+		{
+			fail(L"CreateEvent(capture samples)", hr);
+			return;
+		}
+		hr = client->Initialize(AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_EVENTCALLBACK,
+			0, 0, mix.get(), nullptr);
+		if (FAILED(hr))
+		{
+			fail(L"Initialize(capture)", hr);
+			return;
+		}
+		hr = client->SetEventHandle(captureEvent.get());
+		if (FAILED(hr))
+		{
+			fail(L"SetEventHandle(capture)", hr);
+			return;
+		}
+		ComPtr<IAudioCaptureClient> capture;
+		hr = client->GetService(__uuidof(IAudioCaptureClient), reinterpret_cast<void**>(capture.put()));
+		if (FAILED(hr))
+		{
+			fail(L"GetService(IAudioCaptureClient)", hr);
+			return;
+		}
+		hr = client->Start();
+		if (FAILED(hr))
+		{
+			fail(L"Start(capture)", hr);
+			return;
+		}
+		started.store(true, std::memory_order_release);
+		SetEvent(readyEvent.get());
+
+		bool running = true;
+		HANDLE waits[] = {stopEvent.get(), captureEvent.get()};
+		while (running)
+		{
+			const DWORD wait = WaitForMultipleObjects(2, waits, FALSE, 200);
+			const bool stopAfterPackets = wait == WAIT_OBJECT_0;
+			if (wait == WAIT_FAILED)
+			{
+				fail(L"WaitForMultipleObjects(capture)", HRESULT_FROM_WIN32(GetLastError()));
+				break;
+			}
+			if (!stopAfterPackets && wait != WAIT_OBJECT_0 + 1 && wait != WAIT_TIMEOUT)
+			{
+				fail(L"WaitForMultipleObjects(capture)", E_FAIL);
+				break;
+			}
+			if (wait == WAIT_TIMEOUT)
+				continue;
+
+			UINT32 packetFrames = 0;
+			hr = capture->GetNextPacketSize(&packetFrames);
+			if (FAILED(hr))
+			{
+				fail(L"GetNextPacketSize(capture)", hr);
+				break;
+			}
+			while (packetFrames > 0)
+			{
+				BYTE* data = nullptr;
+				UINT32 frames = 0;
+				DWORD flags = 0;
+				UINT64 devicePosition = 0;
+				UINT64 qpcPosition = 0;
+				hr = capture->GetBuffer(&data, &frames, &flags, &devicePosition, &qpcPosition);
+				if (FAILED(hr))
+				{
+					fail(L"GetBuffer(capture)", hr);
+					running = false;
+					break;
+				}
+				packets.push_back({static_cast<unsigned long long>(samples.size() / channels), qpcPosition});
+				if ((flags & AUDCLNT_BUFFERFLAGS_DATA_DISCONTINUITY) != 0)
+					discontinuities++;
+				const size_t sampleCount = static_cast<size_t>(frames) * channels;
+				const size_t firstSample = samples.size();
+				samples.resize(firstSample + sampleCount);
+				if ((flags & AUDCLNT_BUFFERFLAGS_SILENT) == 0)
+					std::memcpy(samples.data() + firstSample, data, sampleCount * sizeof(float));
+				hr = capture->ReleaseBuffer(frames);
+				if (FAILED(hr))
+				{
+					fail(L"ReleaseBuffer(capture)", hr);
+					running = false;
+					break;
+				}
+				hr = capture->GetNextPacketSize(&packetFrames);
+				if (FAILED(hr))
+				{
+					fail(L"GetNextPacketSize(capture)", hr);
+					running = false;
+					break;
+				}
+			}
+			if (stopAfterPackets)
+				break;
+		}
+
+		hr = client->Stop();
+		if (FAILED(hr))
+			fail(L"Stop(capture)", hr);
+	}
+};
+
+struct TailHolderJob
+{
+	IMMDevice* device = nullptr;
+	TailScenario scenario = TailScenario::HoldZeros;
+	OwnedHandle readyEvent;
+	OwnedHandle stopEvent;
+	std::atomic<bool> started{false};
+	AsyncFailure failure;
+	uint32_t randomState = 0x61C88647u;
+
+	HRESULT prepare(std::wstring& operation)
+	{
+		HRESULT hr = readyEvent.create();
+		if (FAILED(hr))
+		{
+			operation = L"CreateEvent(holder ready)";
+			return hr;
+		}
+		hr = stopEvent.create(true);
+		if (FAILED(hr))
+		{
+			operation = L"CreateEvent(holder stop)";
+			return hr;
+		}
+		return S_OK;
+	}
+
+	void requestStop()
+	{
+		SetEvent(stopEvent.get());
+	}
+
+	void fail(const wchar_t* operation, HRESULT hr)
+	{
+		failure.set(operation, hr);
+		SetEvent(readyEvent.get());
+	}
+
+	float uniformDither()
+	{
+		randomState ^= randomState << 13;
+		randomState ^= randomState >> 17;
+		randomState ^= randomState << 5;
+		const float unit = static_cast<float>(randomState >> 8) / 16777215.0f;
+		return (unit * 2.0f - 1.0f) * 1.0e-5f;
+	}
+
+	bool fill(IAudioClient* client, IAudioRenderClient* render, UINT32 bufferFrames, unsigned channels)
+	{
+		UINT32 padding = 0;
+		HRESULT hr = client->GetCurrentPadding(&padding);
+		if (FAILED(hr))
+		{
+			fail(L"GetCurrentPadding(holder)", hr);
+			return false;
+		}
+		if (padding >= bufferFrames)
+			return true;
+		const UINT32 frames = bufferFrames - padding;
+		BYTE* data = nullptr;
+		hr = render->GetBuffer(frames, &data);
+		if (FAILED(hr))
+		{
+			fail(L"GetBuffer(holder)", hr);
+			return false;
+		}
+		DWORD flags = 0;
+		if (scenario == TailScenario::HoldSilent)
+		{
+			flags = AUDCLNT_BUFFERFLAGS_SILENT;
+		}
+		else if (scenario == TailScenario::HoldDither)
+		{
+			float* output = reinterpret_cast<float*>(data);
+			const size_t sampleCount = static_cast<size_t>(frames) * channels;
+			for (size_t i = 0; i < sampleCount; i++)
+				output[i] = uniformDither() + uniformDither();
+		}
+		else
+		{
+			std::memset(data, 0, static_cast<size_t>(frames) * channels * sizeof(float));
+		}
+		hr = render->ReleaseBuffer(frames, flags);
+		if (FAILED(hr))
+		{
+			fail(L"ReleaseBuffer(holder)", hr);
+			return false;
+		}
+		return true;
+	}
+
+	void run()
+	{
+		const ComApartment apartment(COINIT_MULTITHREADED);
+		if (!apartment.isUsable())
+		{
+			fail(L"CoInitializeEx(holder)", apartment.status());
+			return;
+		}
+		ComPtr<IAudioClient> client;
+		HRESULT hr = probesupport::wasapi::activateAudioClient(device, client, CLSCTX_ALL);
+		if (FAILED(hr))
+		{
+			fail(L"Activate(holder)", hr);
+			return;
+		}
+		winutil::CoTaskMem<WAVEFORMATEX> mix;
+		hr = client->GetMixFormat(mix.put());
+		if (FAILED(hr))
+		{
+			fail(L"GetMixFormat(holder)", hr);
+			return;
+		}
+		if (!isFloat32Format(mix.get()))
+		{
+			fail(L"GetMixFormat(holder, float32 required)", AUDCLNT_E_UNSUPPORTED_FORMAT);
+			return;
+		}
+		OwnedHandle renderEvent;
+		hr = renderEvent.create();
+		if (FAILED(hr))
+		{
+			fail(L"CreateEvent(holder samples)", hr);
+			return;
+		}
+		hr = client->Initialize(AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_EVENTCALLBACK,
+			0, 0, mix.get(), nullptr);
+		if (FAILED(hr))
+		{
+			fail(L"Initialize(holder)", hr);
+			return;
+		}
+		hr = client->SetEventHandle(renderEvent.get());
+		if (FAILED(hr))
+		{
+			fail(L"SetEventHandle(holder)", hr);
+			return;
+		}
+		UINT32 bufferFrames = 0;
+		hr = client->GetBufferSize(&bufferFrames);
+		if (FAILED(hr))
+		{
+			fail(L"GetBufferSize(holder)", hr);
+			return;
+		}
+		ComPtr<IAudioRenderClient> render;
+		hr = client->GetService(__uuidof(IAudioRenderClient), reinterpret_cast<void**>(render.put()));
+		if (FAILED(hr))
+		{
+			fail(L"GetService(IAudioRenderClient holder)", hr);
+			return;
+		}
+		if (!fill(client.get(), render.get(), bufferFrames, mix->nChannels))
+			return;
+		hr = client->Start();
+		if (FAILED(hr))
+		{
+			fail(L"Start(holder)", hr);
+			return;
+		}
+		started.store(true, std::memory_order_release);
+		SetEvent(readyEvent.get());
+
+		HANDLE waits[] = {stopEvent.get(), renderEvent.get()};
+		while (true)
+		{
+			const DWORD wait = WaitForMultipleObjects(2, waits, FALSE, 200);
+			if (wait == WAIT_OBJECT_0)
+				break;
+			if (wait == WAIT_FAILED)
+			{
+				fail(L"WaitForMultipleObjects(holder)", HRESULT_FROM_WIN32(GetLastError()));
+				break;
+			}
+			if (wait != WAIT_OBJECT_0 + 1 && wait != WAIT_TIMEOUT)
+			{
+				fail(L"WaitForMultipleObjects(holder)", E_FAIL);
+				break;
+			}
+			if (!fill(client.get(), render.get(), bufferFrames, mix->nChannels))
+				break;
+		}
+		hr = client->Stop();
+		if (FAILED(hr))
+			fail(L"Stop(holder)", hr);
+	}
+};
+
+class TailBurstStream
+{
+public:
+	~TailBurstStream()
+	{
+		close();
+	}
+
+	HRESULT open(IMMDevice* device, const Options& options, std::wstring& operation)
+	{
+		HRESULT hr = probesupport::wasapi::activateAudioClient(device, client, CLSCTX_ALL);
+		if (FAILED(hr))
+		{
+			operation = L"Activate(burst)";
+			return hr;
+		}
+		hr = client->GetMixFormat(mix.put());
+		if (FAILED(hr))
+		{
+			operation = L"GetMixFormat(burst)";
+			return hr;
+		}
+		if (!isFloat32Format(mix.get()))
+		{
+			operation = L"GetMixFormat(burst, float32 required)";
+			return AUDCLNT_E_UNSUPPORTED_FORMAT;
+		}
+		rate = mix->nSamplesPerSec;
+		channels = mix->nChannels;
+		tone = options.tone;
+		amplitude = options.amplitude;
+		leadFrames = static_cast<uint64_t>(std::llround(
+			static_cast<double>(rate) * options.leadMs / 1000.0));
+		burstFrames = (std::max)(UINT64_C(1), static_cast<uint64_t>(std::llround(
+			static_cast<double>(rate) * options.burstMs / 1000.0)));
+		fadeFrames = (std::max)(UINT64_C(1), static_cast<uint64_t>(std::llround(rate * 0.005)));
+		const uint64_t trailingFrames = static_cast<uint64_t>(std::llround(rate * 0.2));
+		if (leadFrames > (std::numeric_limits<uint64_t>::max)() - burstFrames
+			|| leadFrames + burstFrames > (std::numeric_limits<uint64_t>::max)() - trailingFrames)
+		{
+			operation = L"burst frame count";
+			return E_INVALIDARG;
+		}
+		timelineFrames = leadFrames + burstFrames + trailingFrames;
+
+		hr = renderEvent.create();
+		if (FAILED(hr))
+		{
+			operation = L"CreateEvent(burst samples)";
+			return hr;
+		}
+		hr = client->Initialize(AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_EVENTCALLBACK,
+			0, 0, mix.get(), nullptr);
+		if (FAILED(hr))
+		{
+			operation = L"Initialize(burst)";
+			return hr;
+		}
+		hr = client->SetEventHandle(renderEvent.get());
+		if (FAILED(hr))
+		{
+			operation = L"SetEventHandle(burst)";
+			return hr;
+		}
+		hr = client->GetBufferSize(&bufferFrames);
+		if (FAILED(hr))
+		{
+			operation = L"GetBufferSize(burst)";
+			return hr;
+		}
+		hr = client->GetService(__uuidof(IAudioRenderClient), reinterpret_cast<void**>(render.put()));
+		if (FAILED(hr))
+		{
+			operation = L"GetService(IAudioRenderClient burst)";
+			return hr;
+		}
+		return submitTimeline(operation);
+	}
+
+	HRESULT start(long long& eventQpc, std::wstring& operation)
+	{
+		const long long startQpc = queryQpc100ns();
+		const HRESULT hr = client->Start();
+		if (FAILED(hr))
+		{
+			operation = L"Start(burst)";
+			return hr;
+		}
+		eventQpc = startQpc + static_cast<long long>(std::llround(
+			static_cast<long double>(leadFrames) * 10000000.0L / rate));
+		running = true;
+		return S_OK;
+	}
+
+	HRESULT submitRemainder(std::wstring& operation)
+	{
+		const ULONGLONG timelineMs = timelineFrames * 1000 / rate;
+		const ULONGLONG deadline = GetTickCount64() + timelineMs + 5000;
+		while (submittedFrames < timelineFrames)
+		{
+			const DWORD wait = WaitForSingleObject(renderEvent.get(), 1000);
+			if (wait == WAIT_FAILED)
+			{
+				operation = L"WaitForSingleObject(burst)";
+				return HRESULT_FROM_WIN32(GetLastError());
+			}
+			HRESULT hr = submitTimeline(operation);
+			if (FAILED(hr))
+				return hr;
+			if (GetTickCount64() >= deadline && submittedFrames < timelineFrames)
+			{
+				operation = L"submit burst timeline";
+				return HRESULT_FROM_WIN32(ERROR_TIMEOUT);
+			}
+		}
+		return S_OK;
+	}
+
+	HRESULT drainAndStop(long long& eventQpc, std::wstring& operation)
+	{
+		const ULONGLONG deadline = GetTickCount64() + 2000;
+		while (true)
+		{
+			UINT32 padding = 0;
+			const HRESULT paddingHr = client->GetCurrentPadding(&padding);
+			if (FAILED(paddingHr))
+			{
+				operation = L"GetCurrentPadding(burst drain)";
+				return paddingHr;
+			}
+			if (padding == 0 || GetTickCount64() >= deadline)
+				break;
+			Sleep(2);
+		}
+		eventQpc = queryQpc100ns();
+		const HRESULT hr = client->Stop();
+		if (FAILED(hr))
+		{
+			operation = L"Stop(burst)";
+			return hr;
+		}
+		running = false;
+		return S_OK;
+	}
+
+	HRESULT restart(long long& eventQpc, std::wstring& operation)
+	{
+		eventQpc = queryQpc100ns();
+		const HRESULT hr = client->Start();
+		if (FAILED(hr))
+		{
+			operation = L"Start(burst restart)";
+			return hr;
+		}
+		running = true;
+		return S_OK;
+	}
+
+	HRESULT topUpZeros(std::wstring& operation)
+	{
+		UINT32 padding = 0;
+		HRESULT hr = client->GetCurrentPadding(&padding);
+		if (FAILED(hr))
+		{
+			operation = L"GetCurrentPadding(burst restart)";
+			return hr;
+		}
+		if (padding >= bufferFrames)
+			return S_OK;
+		const UINT32 frames = bufferFrames - padding;
+		BYTE* data = nullptr;
+		hr = render->GetBuffer(frames, &data);
+		if (FAILED(hr))
+		{
+			operation = L"GetBuffer(burst restart)";
+			return hr;
+		}
+		std::memset(data, 0, static_cast<size_t>(frames) * channels * sizeof(float));
+		hr = render->ReleaseBuffer(frames, 0);
+		if (FAILED(hr))
+		{
+			operation = L"ReleaseBuffer(burst restart)";
+			return hr;
+		}
+		return S_OK;
+	}
+
+	HRESULT waitForBuffer(DWORD milliseconds, std::wstring& operation)
+	{
+		const DWORD wait = WaitForSingleObject(renderEvent.get(), milliseconds);
+		if (wait == WAIT_FAILED)
+		{
+			operation = L"WaitForSingleObject(burst restart)";
+			return HRESULT_FROM_WIN32(GetLastError());
+		}
+		return S_OK;
+	}
+
+	HRESULT stopAtEnd(std::wstring& operation)
+	{
+		if (!running)
+			return S_OK;
+		const HRESULT hr = client->Stop();
+		if (FAILED(hr))
+		{
+			operation = L"Stop(burst restart)";
+			return hr;
+		}
+		running = false;
+		return S_OK;
+	}
+
+	void close()
+	{
+		render.reset();
+		client.reset();
+		mix.reset();
+		renderEvent.reset();
+		running = false;
+	}
+
+private:
+	HRESULT submitTimeline(std::wstring& operation)
+	{
+		UINT32 padding = 0;
+		HRESULT hr = client->GetCurrentPadding(&padding);
+		if (FAILED(hr))
+		{
+			operation = L"GetCurrentPadding(burst)";
+			return hr;
+		}
+		if (padding >= bufferFrames || submittedFrames >= timelineFrames)
+			return S_OK;
+		const uint64_t available = bufferFrames - padding;
+		const UINT32 frames = static_cast<UINT32>((std::min)(available, timelineFrames - submittedFrames));
+		BYTE* data = nullptr;
+		hr = render->GetBuffer(frames, &data);
+		if (FAILED(hr))
+		{
+			operation = L"GetBuffer(burst)";
+			return hr;
+		}
+		float* output = reinterpret_cast<float*>(data);
+		constexpr double pi = 3.1415926535897932384626433832795;
+		for (UINT32 frame = 0; frame < frames; frame++)
+		{
+			const uint64_t timelineFrame = submittedFrames + frame;
+			float value = 0.0f;
+			if (timelineFrame >= leadFrames && timelineFrame < leadFrames + burstFrames)
+			{
+				const uint64_t burstFrame = timelineFrame - leadFrames;
+				double envelope = 1.0;
+				if (fadeFrames > 1 && burstFrame < fadeFrames)
+					envelope *= 0.5 - 0.5 * std::cos(pi * burstFrame / (fadeFrames - 1));
+				const uint64_t framesAfter = burstFrames - 1 - burstFrame;
+				if (fadeFrames > 1 && framesAfter < fadeFrames)
+					envelope *= 0.5 - 0.5 * std::cos(pi * framesAfter / (fadeFrames - 1));
+				value = static_cast<float>(amplitude * envelope
+					* std::sin(2.0 * pi * tone * burstFrame / rate));
+			}
+			for (unsigned channel = 0; channel < channels; channel++)
+				output[static_cast<size_t>(frame) * channels + channel] = value;
+		}
+		hr = render->ReleaseBuffer(frames, 0);
+		if (FAILED(hr))
+		{
+			operation = L"ReleaseBuffer(burst)";
+			return hr;
+		}
+		submittedFrames += frames;
+		return S_OK;
+	}
+
+	ComPtr<IAudioClient> client;
+	ComPtr<IAudioRenderClient> render;
+	winutil::CoTaskMem<WAVEFORMATEX> mix;
+	OwnedHandle renderEvent;
+	UINT32 bufferFrames = 0;
+	unsigned rate = 0;
+	unsigned channels = 0;
+	double tone = 0.0;
+	double amplitude = 0.0;
+	uint64_t leadFrames = 0;
+	uint64_t burstFrames = 0;
+	uint64_t fadeFrames = 0;
+	uint64_t timelineFrames = 0;
+	uint64_t submittedFrames = 0;
+	bool running = false;
+};
+
+HRESULT writeAll(HANDLE file, const void* data, size_t bytes)
+{
+	const unsigned char* next = static_cast<const unsigned char*>(data);
+	while (bytes > 0)
+	{
+		const DWORD chunk = static_cast<DWORD>((std::min)(bytes,
+			static_cast<size_t>((std::numeric_limits<DWORD>::max)())));
+		DWORD written = 0;
+		if (!WriteFile(file, next, chunk, &written, nullptr))
+			return HRESULT_FROM_WIN32(GetLastError());
+		if (written == 0)
+			return HRESULT_FROM_WIN32(ERROR_WRITE_FAULT);
+		next += written;
+		bytes -= written;
+	}
+	return S_OK;
+}
+
+void putLe16(unsigned char* output, uint16_t value)
+{
+	output[0] = static_cast<unsigned char>(value);
+	output[1] = static_cast<unsigned char>(value >> 8);
+}
+
+void putLe32(unsigned char* output, uint32_t value)
+{
+	output[0] = static_cast<unsigned char>(value);
+	output[1] = static_cast<unsigned char>(value >> 8);
+	output[2] = static_cast<unsigned char>(value >> 16);
+	output[3] = static_cast<unsigned char>(value >> 24);
+}
+
+HRESULT writeFloatWav(const std::wstring& path, unsigned rate, unsigned channels,
+	const std::vector<float>& samples, std::wstring& operation)
+{
+	if (channels == 0 || channels > (std::numeric_limits<uint16_t>::max)() / sizeof(float)
+		|| samples.size() % channels != 0
+		|| samples.size() > ((std::numeric_limits<uint32_t>::max)() - 36u) / sizeof(float)
+		|| static_cast<uint64_t>(rate) * channels * sizeof(float) > (std::numeric_limits<uint32_t>::max)())
+	{
+		operation = L"prepare WAV header";
+		return HRESULT_FROM_WIN32(ERROR_FILE_TOO_LARGE);
+	}
+	const uint32_t dataBytes = static_cast<uint32_t>(samples.size() * sizeof(float));
+	unsigned char header[44] = {};
+	std::memcpy(header, "RIFF", 4);
+	putLe32(header + 4, 36u + dataBytes);
+	std::memcpy(header + 8, "WAVEfmt ", 8);
+	putLe32(header + 16, 16);
+	putLe16(header + 20, WAVE_FORMAT_IEEE_FLOAT);
+	putLe16(header + 22, static_cast<uint16_t>(channels));
+	putLe32(header + 24, rate);
+	putLe32(header + 28, rate * static_cast<uint32_t>(channels) * sizeof(float));
+	putLe16(header + 32, static_cast<uint16_t>(channels * sizeof(float)));
+	putLe16(header + 34, 32);
+	std::memcpy(header + 36, "data", 4);
+	putLe32(header + 40, dataBytes);
+
+	HANDLE file = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
+		FILE_ATTRIBUTE_NORMAL, nullptr);
+	if (file == INVALID_HANDLE_VALUE)
+	{
+		operation = L"CreateFile(wav)";
+		return HRESULT_FROM_WIN32(GetLastError());
+	}
+	HRESULT hr = writeAll(file, header, sizeof(header));
+	if (FAILED(hr))
+		operation = L"WriteFile(wav header)";
+	if (SUCCEEDED(hr) && !samples.empty())
+	{
+		hr = writeAll(file, samples.data(), samples.size() * sizeof(float));
+		if (FAILED(hr))
+			operation = L"WriteFile(wav samples)";
+	}
+	if (!CloseHandle(file) && SUCCEEDED(hr))
+	{
+		hr = HRESULT_FROM_WIN32(GetLastError());
+		operation = L"CloseHandle(wav)";
+	}
+	return hr;
+}
+
+long long mapQpcToCaptureFrame(long long eventQpc, const std::vector<CapturePacketStamp>& packets,
+	unsigned rate, unsigned long long captureFrames)
+{
+	if (packets.empty())
+		return -1;
+	auto project = [rate](const CapturePacketStamp& packet, long long qpc) {
+		return static_cast<long double>(packet.frame)
+			+ static_cast<long double>(qpc - static_cast<long long>(packet.qpc100ns)) * rate / 10000000.0L;
+	};
+	long double frame = 0.0;
+	if (eventQpc <= static_cast<long long>(packets.front().qpc100ns))
+	{
+		frame = project(packets.front(), eventQpc);
+	}
+	else
+	{
+		bool interpolated = false;
+		for (size_t i = 1; i < packets.size(); i++)
+		{
+			const CapturePacketStamp& before = packets[i - 1];
+			const CapturePacketStamp& after = packets[i];
+			if (after.qpc100ns > before.qpc100ns
+				&& eventQpc <= static_cast<long long>(after.qpc100ns))
+			{
+				const long double fraction = static_cast<long double>(eventQpc
+					- static_cast<long long>(before.qpc100ns))
+					/ static_cast<long double>(after.qpc100ns - before.qpc100ns);
+				frame = before.frame + fraction * static_cast<long double>(after.frame - before.frame);
+				interpolated = true;
+				break;
+			}
+		}
+		if (!interpolated)
+			frame = project(packets.back(), eventQpc);
+	}
+	frame = (std::max)(0.0L, (std::min)(frame, static_cast<long double>(captureFrames)));
+	return static_cast<long long>(std::llround(frame));
+}
+
+struct TailEnvelope
+{
+	long long startFrame = 0;
+	std::vector<double> db;
+};
+
+TailEnvelope measureTailEnvelope(const std::vector<float>& samples, unsigned rate, unsigned channels,
+	long long burstFrame)
+{
+	TailEnvelope envelope;
+	const unsigned long long captureFrames = static_cast<unsigned long long>(samples.size() / channels);
+	const long long preBurstFrames = static_cast<long long>(std::llround(rate * 0.5));
+	envelope.startFrame = (std::max)(0LL, burstFrame - preBurstFrames);
+	const unsigned long long windowFrames = (std::max)(UINT64_C(1),
+		static_cast<uint64_t>(std::llround(rate * 0.05)));
+	for (unsigned long long first = static_cast<unsigned long long>(envelope.startFrame);
+		first < captureFrames; first += windowFrames)
+	{
+		const unsigned long long last = (std::min)(captureFrames, first + windowFrames);
+		long double squareSum = 0.0;
+		for (unsigned long long frame = first; frame < last; frame++)
+		{
+			for (unsigned channel = 0; channel < channels; channel++)
+			{
+				const long double sample = samples[static_cast<size_t>(frame) * channels + channel];
+				squareSum += sample * sample;
+			}
+		}
+		const long double sampleCount = static_cast<long double>(last - first) * channels;
+		const double rms = std::sqrt(static_cast<double>(squareSum / sampleCount));
+		double db = rms > 0.0 ? 20.0 * std::log10(rms) : -200.0;
+		if (!std::isfinite(db) || db < -200.0)
+			db = -200.0;
+		envelope.db.push_back(std::round(db * 10.0) / 10.0);
+	}
+	return envelope;
+}
+
+bool tailJobsHealthy(const TailCaptureJob& capture, const TailHolderJob* holder,
+	std::wstring& operation, HRESULT& hr)
+{
+	if (capture.failure.failed.load(std::memory_order_acquire))
+	{
+		operation = capture.failure.operation;
+		hr = capture.failure.hr;
+		return false;
+	}
+	if (holder != nullptr && holder->failure.failed.load(std::memory_order_acquire))
+	{
+		operation = holder->failure.operation;
+		hr = holder->failure.hr;
+		return false;
+	}
+	return true;
+}
+
+bool waitUntilQpc(long long deadline, const TailCaptureJob& capture, const TailHolderJob* holder,
+	std::wstring& operation, HRESULT& hr)
+{
+	while (true)
+	{
+		if (!tailJobsHealthy(capture, holder, operation, hr))
+			return false;
+		const long long remaining = deadline - queryQpc100ns();
+		if (remaining <= 0)
+			return true;
+		const DWORD sleepMs = static_cast<DWORD>((std::max)(1LL, (std::min)(20LL, remaining / 10000)));
+		Sleep(sleepMs);
+	}
+}
+
+void printTailFailure(const std::wstring& operation, HRESULT hr)
+{
+	fwprintf(stderr, L"%s failed: 0x%08X\n", operation.c_str(), static_cast<unsigned>(hr));
+}
+
+int runTailTimeline(IMMDevice* renderDevice, IMMDevice* captureDevice, const Options& options)
+{
+	TailCaptureJob capture;
+	capture.device = captureDevice;
+	TailHolderJob holder;
+	const TailHolderJob* holderJob = nullptr;
+	TailBurstStream burst;
+	std::thread captureThread;
+	std::thread holderThread;
+	std::wstring failureOperation;
+	HRESULT failureHr = S_OK;
+	long long burstQpc = 0;
+	long long stopQpc = 0;
+	long long restartQpc = 0;
+	bool measured = false;
+
+	HRESULT hr = capture.prepare(failureOperation);
+	if (FAILED(hr))
+	{
+		printTailFailure(failureOperation, hr);
+		return 1;
+	}
+	captureThread = std::thread(&TailCaptureJob::run, &capture);
+	DWORD wait = WaitForSingleObject(capture.readyEvent.get(), INFINITE);
+	if (wait == WAIT_FAILED)
+	{
+		failureOperation = L"WaitForSingleObject(capture ready)";
+		failureHr = HRESULT_FROM_WIN32(GetLastError());
+	}
+	else if (!capture.started.load(std::memory_order_acquire))
+	{
+		failureOperation = capture.failure.operation;
+		failureHr = capture.failure.hr;
+	}
+
+	if (SUCCEEDED(failureHr) && (options.tailScenario == TailScenario::HoldZeros
+		|| options.tailScenario == TailScenario::HoldSilent || options.tailScenario == TailScenario::HoldDither))
+	{
+		holder.device = renderDevice;
+		holder.scenario = options.tailScenario;
+		holderJob = &holder;
+		hr = holder.prepare(failureOperation);
+		if (FAILED(hr))
+		{
+			failureHr = hr;
+		}
+		else
+		{
+			holderThread = std::thread(&TailHolderJob::run, &holder);
+			wait = WaitForSingleObject(holder.readyEvent.get(), INFINITE);
+			if (wait == WAIT_FAILED)
+			{
+				failureOperation = L"WaitForSingleObject(holder ready)";
+				failureHr = HRESULT_FROM_WIN32(GetLastError());
+			}
+			else if (!holder.started.load(std::memory_order_acquire))
+			{
+				failureOperation = holder.failure.operation;
+				failureHr = holder.failure.hr;
+			}
+		}
+	}
+
+	if (SUCCEEDED(failureHr))
+	{
+		const long long settleDeadline = queryQpc100ns() + 10000000LL;
+		if (!waitUntilQpc(settleDeadline, capture, holderJob, failureOperation, failureHr))
+			failureHr = FAILED(failureHr) ? failureHr : E_FAIL;
+	}
+	if (SUCCEEDED(failureHr))
+	{
+		hr = burst.open(renderDevice, options, failureOperation);
+		if (FAILED(hr))
+			failureHr = hr;
+	}
+	if (SUCCEEDED(failureHr))
+	{
+		hr = burst.start(burstQpc, failureOperation);
+		if (FAILED(hr))
+			failureHr = hr;
+	}
+	if (SUCCEEDED(failureHr))
+	{
+		hr = burst.submitRemainder(failureOperation);
+		if (FAILED(hr))
+			failureHr = hr;
+	}
+	if (SUCCEEDED(failureHr))
+	{
+		hr = burst.drainAndStop(stopQpc, failureOperation);
+		if (FAILED(hr))
+			failureHr = hr;
+	}
+
+	if (SUCCEEDED(failureHr))
+	{
+		const long long tailTicks = static_cast<long long>(std::llround(options.tailSeconds * 10000000.0));
+		long long captureDeadline = stopQpc + tailTicks;
+		if (options.tailScenario == TailScenario::Restart)
+		{
+			const long long restartTicks = static_cast<long long>(std::llround(options.restartAfter * 10000000.0));
+			const long long restartDeadline = stopQpc + restartTicks;
+			captureDeadline += restartTicks;
+			if (waitUntilQpc(restartDeadline, capture, holderJob, failureOperation, failureHr))
+			{
+				hr = burst.restart(restartQpc, failureOperation);
+				if (FAILED(hr))
+					failureHr = hr;
+			}
+			else
+			{
+				failureHr = FAILED(failureHr) ? failureHr : E_FAIL;
+			}
+			while (SUCCEEDED(failureHr) && queryQpc100ns() < captureDeadline)
+			{
+				if (!tailJobsHealthy(capture, holderJob, failureOperation, failureHr))
+				{
+					failureHr = FAILED(failureHr) ? failureHr : E_FAIL;
+					break;
+				}
+				hr = burst.topUpZeros(failureOperation);
+				if (FAILED(hr))
+				{
+					failureHr = hr;
+					break;
+				}
+				hr = burst.waitForBuffer(20, failureOperation);
+				if (FAILED(hr))
+				{
+					failureHr = hr;
+					break;
+				}
+			}
+		}
+		else if (!waitUntilQpc(captureDeadline, capture, holderJob, failureOperation, failureHr))
+		{
+			failureHr = FAILED(failureHr) ? failureHr : E_FAIL;
+		}
+		measured = SUCCEEDED(failureHr);
+	}
+
+	if (holderThread.joinable())
+	{
+		holder.requestStop();
+		holderThread.join();
+	}
+	std::wstring cleanupOperation;
+	hr = burst.stopAtEnd(cleanupOperation);
+	if (FAILED(hr) && SUCCEEDED(failureHr))
+	{
+		failureOperation = cleanupOperation;
+		failureHr = hr;
+	}
+	burst.close();
+	capture.requestStop();
+	if (captureThread.joinable())
+		captureThread.join();
+	if (holderJob != nullptr && holder.failure.failed.load(std::memory_order_acquire) && SUCCEEDED(failureHr))
+	{
+		failureOperation = holder.failure.operation;
+		failureHr = holder.failure.hr;
+	}
+	if (capture.failure.failed.load(std::memory_order_acquire) && SUCCEEDED(failureHr))
+	{
+		failureOperation = capture.failure.operation;
+		failureHr = capture.failure.hr;
+	}
+	if (!measured || FAILED(failureHr))
+	{
+		printTailFailure(failureOperation.empty() ? L"tail-timeline" : failureOperation,
+			FAILED(failureHr) ? failureHr : E_FAIL);
+		return 1;
+	}
+	if (capture.packets.empty() || capture.channels == 0 || capture.samples.empty())
+	{
+		printTailFailure(L"capture packet collection", E_FAIL);
+		return 1;
+	}
+
+	hr = writeFloatWav(options.wavPath, capture.rate, capture.channels, capture.samples, failureOperation);
+	if (FAILED(hr))
+	{
+		printTailFailure(failureOperation, hr);
+		return 1;
+	}
+	const unsigned long long captureFrames = static_cast<unsigned long long>(capture.samples.size() / capture.channels);
+	const long long burstFrame = mapQpcToCaptureFrame(burstQpc, capture.packets, capture.rate, captureFrames);
+	const long long stopFrame = mapQpcToCaptureFrame(stopQpc, capture.packets, capture.rate, captureFrames);
+	const long long restartFrame = options.tailScenario == TailScenario::Restart
+		? mapQpcToCaptureFrame(restartQpc, capture.packets, capture.rate, captureFrames) : -1;
+	const TailEnvelope envelope = measureTailEnvelope(capture.samples, capture.rate, capture.channels, burstFrame);
+
+	if (options.json)
+	{
+		probesupport::JsonLine line;
+		line.append("{\"mode\":\"tail-timeline\",\"scenario\":\"%s\",\"leadMs\":%d,\"rate\":%u,\"channels\":%u,"
+			"\"captureFrames\":%llu,\"discontinuities\":%llu,\"burstFrame\":%lld,\"stopFrame\":%lld,"
+			"\"restartFrame\":%lld,\"envelopeStartFrame\":%lld,\"envelopeDb\":[",
+			probesupport::jsonEscape(options.tailScenarioName).c_str(), options.leadMs, capture.rate, capture.channels,
+			captureFrames, capture.discontinuities, burstFrame, stopFrame, restartFrame, envelope.startFrame);
+		for (size_t i = 0; i < envelope.db.size(); i++)
+			line.append("%s%.1f", i == 0 ? "" : ",", envelope.db[i]);
+		line.append("],\"wav\":\"%s\"}", probesupport::jsonEscape(options.wavPath).c_str());
+		line.write();
+	}
+	else
+	{
+		printf("mode tail-timeline, scenario %ls, lead %d ms, %u Hz, %u channels\n",
+			options.tailScenarioName.c_str(), options.leadMs, capture.rate, capture.channels);
+		printf("captureFrames %llu, discontinuities %llu\n", captureFrames, capture.discontinuities);
+		printf("burstFrame %lld, stopFrame %lld, restartFrame %lld\n", burstFrame, stopFrame, restartFrame);
+		printf("envelopeStartFrame %lld, envelopeDb:", envelope.startFrame);
+		for (double db : envelope.db)
+			printf(" %.1f", db);
+		printf("\nwav %ls\n", options.wavPath.c_str());
+	}
+	return 0;
+}
+
 }
 
 int wmain(int argc, wchar_t** argv)
@@ -664,6 +1933,25 @@ int wmain(int argc, wchar_t** argv)
 					o.watchRenderOpens, o.stopFile);
 			}
 			return result;
+		}
+
+		if (o.tailScenario != TailScenario::None)
+		{
+			ComPtr<IMMDevice> tailCapture = probesupport::wasapi::findEndpoint(
+				enumerator.get(), eCapture, o.captureName, o.captureId);
+			if (!tailCapture)
+			{
+				fwprintf(stderr, L"no active capture endpoint matches\n");
+				return 1;
+			}
+			ComPtr<IMMDevice> tailRender = probesupport::wasapi::findEndpoint(
+				enumerator.get(), eRender, o.renderName, o.renderId);
+			if (!tailRender)
+			{
+				fwprintf(stderr, L"no active render endpoint matches\n");
+				return 1;
+			}
+			return runTailTimeline(tailRender.get(), tailCapture.get(), o);
 		}
 
 		ComPtr<IMMDevice> capture = probesupport::wasapi::findEndpoint(

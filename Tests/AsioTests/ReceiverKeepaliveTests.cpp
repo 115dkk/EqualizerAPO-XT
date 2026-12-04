@@ -57,6 +57,71 @@ namespace
 		harness.expect(receivingEndpoints(registry).empty(), "an inaccessible root does not throw");
 	}
 
+	TEST_CASE(ReceiverKeepaliveTests, testTailEndpoints)
+	{
+		test::FakeRegistry registry;
+		const wchar_t* const preMix = L"{EACD2258-FCAC-4FF4-B36D-419E924A6D79}";
+		const wchar_t* const postMix = L"{EC1CC9CE-FAED-4822-828A-82A81A6F018F}";
+		const auto seed = [&](const std::wstring& name, const wchar_t* allowValue, const wchar_t* slot,
+			const wchar_t* slotValue, bool render = true) {
+			const std::wstring child = std::wstring(childApoPath) + L"\\" + name;
+			registry.seedKey(child);
+			if (allowValue != nullptr)
+				registry.seedString(child, allowSilentBufferValueName, allowValue);
+			if (!render)
+				return;
+			const std::wstring endpoint = std::wstring(renderKeyPath) + L"\\" + name;
+			registry.seedKey(endpoint);
+			const std::wstring fx = endpoint + L"\\FxProperties";
+			registry.seedKey(fx);
+			if (slot != nullptr)
+				registry.seedString(fx, slot, slotValue);
+		};
+
+		seed(L"{tail-efx}", L"true", efxGuidValueName, postMix);
+		seed(L"{tail-gfx}", L"true", gfxGuidValueName, preMix);
+		seed(L"{tail-mfx}", L"true", mfxGuidValueName, postMix);
+		seed(L"{tail-no-option}", nullptr, efxGuidValueName, postMix);
+		seed(L"{tail-false}", L"false", efxGuidValueName, postMix);
+		seed(L"{tail-upper-true}", L"TRUE", efxGuidValueName, postMix);
+		seed(L"{tail-other-text}", L"1", efxGuidValueName, postMix);
+		seed(L"{tail-sfx-only}", L"true", sfxGuidValueName, postMix);
+		seed(L"{tail-lfx-only}", L"true", lfxGuidValueName, preMix);
+		seed(L"{tail-no-render}", L"true", efxGuidValueName, postMix, false);
+		seed(L"{tail-foreign}", L"true", efxGuidValueName, L"{00000000-0000-0000-0000-000000000001}");
+		seed(L"{tail-not-guid}", L"true", efxGuidValueName, L"EqualizerAPO");
+		seed(L"{tail-receiver}", L"true", efxGuidValueName, postMix);
+		registry.seedString(std::wstring(childApoPath) + L"\\{tail-receiver}", receiveFromEndpointsValueName, L"true");
+
+		const std::wstring mixed = L"{tail-unreadable-slot}";
+		const std::wstring mixedChild = std::wstring(childApoPath) + L"\\" + mixed;
+		const std::wstring mixedFx = std::wstring(renderKeyPath) + L"\\" + mixed + L"\\FxProperties";
+		registry.seedString(mixedChild, allowSilentBufferValueName, L"true");
+		registry.seedKey(mixedFx);
+		registry.seedDword(mixedFx, gfxGuidValueName, 1);
+		registry.seedString(mixedFx, efxGuidValueName, postMix);
+
+		const std::vector<std::wstring> found = tailEndpoints(registry);
+		const auto contains = [&found](const std::wstring& name) {
+			return std::find(found.begin(), found.end(), name) != found.end();
+		};
+		harness.expectEqual(found.size(), size_t(4), "only exact true post-mix non-receivers are tail endpoints");
+		harness.expect(contains(L"{tail-efx}"), "the post-mix APO in EFX counts");
+		harness.expect(contains(L"{tail-gfx}"), "the APO in legacy GFX counts");
+		harness.expect(contains(L"{tail-mfx}"), "the post-mix APO in MFX counts");
+		harness.expect(contains(mixed), "an unreadable slot does not hide another matching post-mix slot");
+		harness.expectFalse(contains(L"{tail-no-option}"), "a missing allow-silent value is excluded");
+		harness.expectFalse(contains(L"{tail-false}"), "lowercase false is excluded");
+		harness.expectFalse(contains(L"{tail-upper-true}"), "only lowercase true enables tail keepalive");
+		harness.expectFalse(contains(L"{tail-other-text}"), "other allow-silent text is excluded");
+		harness.expectFalse(contains(L"{tail-sfx-only}"), "SFX alone is not a post-mix installation");
+		harness.expectFalse(contains(L"{tail-lfx-only}"), "LFX alone is not a post-mix installation");
+		harness.expectFalse(contains(L"{tail-no-render}"), "a child record without a Render endpoint is excluded");
+		harness.expectFalse(contains(L"{tail-foreign}"), "a foreign CLSID is excluded");
+		harness.expectFalse(contains(L"{tail-not-guid}"), "a non-GUID slot value is excluded");
+		harness.expectFalse(contains(L"{tail-receiver}"), "a Send receiver does not get a second tail worker");
+	}
+
 	TEST_CASE(ReceiverKeepaliveTests, testKeepaliveWorkersCountAsHostActivity)
 	{
 		test::FakeRegistry registry;
@@ -75,6 +140,23 @@ namespace
 		if (supervisor.joinable())
 			supervisor.join();
 		harness.expectEqual(activity.activeStreams(), 0, "stopping the supervisor joins workers and balances host activity");
+
+		test::FakeRegistry tailRegistry;
+		const std::wstring tailGuid = L"{tail-keepalive-test}";
+		const std::wstring tailChild = std::wstring(childApoPath) + L"\\" + tailGuid;
+		const std::wstring tailFx = std::wstring(renderKeyPath) + L"\\" + tailGuid + L"\\FxProperties";
+		tailRegistry.seedString(tailChild, allowSilentBufferValueName, L"true");
+		tailRegistry.seedString(tailFx, efxGuidValueName, L"{EC1CC9CE-FAED-4822-828A-82A81A6F018F}");
+		std::jthread tailSupervisor = startKeepalive(activity, tailRegistry);
+		const ULONGLONG tailDeadline = GetTickCount64() + 3000;
+		while (activity.activeStreams() != 1 && GetTickCount64() < tailDeadline)
+			Sleep(20);
+		harness.expectEqual(activity.activeStreams(), 1,
+			"a tail endpoint keeps the host active while its deliberately nonexistent device cannot open");
+		tailSupervisor.request_stop();
+		if (tailSupervisor.joinable())
+			tailSupervisor.join();
+		harness.expectEqual(activity.activeStreams(), 0, "stopping a tail worker balances host activity");
 
 		test::FakeRegistry emptyRegistry;
 		std::jthread emptySupervisor = startKeepalive(activity, emptyRegistry);

@@ -193,7 +193,7 @@ Cette option est facultative, car la conversion utilise le processeur et ajoute 
 <context>
     <name>DeviceSelectorClass</name>
     <message>
-        <location filename="../DeviceSelector.ui" line="+176"/>
+        <location filename="../DeviceSelector.ui" line="+177"/>
         <source>Use in ASIO apps</source>
         <translation>Utiliser dans les applications ASIO</translation>
     </message>
@@ -208,7 +208,7 @@ Cette option est facultative, car la conversion utilise le processeur et ajoute 
         <translation>Options de dépannage (à utiliser uniquement en cas de problèmes)</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.ui" line="-131"/>
+        <location filename="../DeviceSelector.ui" line="-132"/>
         <source>Please select exactly one activated device by clicking on its name</source>
         <translation>Veuillez sélectionner exactement un périphérique activé en cliquant sur son nom</translation>
     </message>
@@ -260,16 +260,15 @@ Cette option est facultative, car la conversion utilise le processeur et ajoute 
         <translation>Auto:</translation>
     </message>
     <message>
-        <location line="+7"/>
         <source>Allows to change silent input buffers to audible output buffers, so that delayed audio can be played.
 
 CAUTION: Some sound card drivers can produce unwanted sounds when this is enabled.</source>
-        <translation>Permet de changer les tampons (buffers) d&apos;entrée silencieux en tampons (buffers) de sortie audibles, afin que l&apos;audio retardé puisse être lu.
+        <translation type="vanished">Permet de changer les tampons (buffers) d&apos;entrée silencieux en tampons (buffers) de sortie audibles, afin que l&apos;audio retardé puisse être lu.
 
 ATTENTION: Certains pilotes de carte son peuvent produire des sons indésirables lorsque cette option est activée.</translation>
     </message>
     <message>
-        <location line="+5"/>
+        <location line="+13"/>
         <source>Allow silent buffer modification</source>
         <translation>Autoriser la modification silencieuse du tampon</translation>
     </message>
@@ -388,7 +387,18 @@ ATTENTION: Certains pilotes de carte son peuvent produire des sons indésirables
         <translation>Supprimer le tampon réduit la latence. Mais si le traitement ne se termine parfois pas à temps, un son sans EQ peut être émis un instant. S&apos;applique à l&apos;entrée et à la sortie.</translation>
     </message>
     <message>
-        <location line="+81"/>
+        <location line="-54"/>
+        <source>Allows to change silent input buffers to audible output buffers, so that delayed audio can be played.
+On a playback device, the device also keeps running after playback stops, until delayed audio and tails have played out.
+
+CAUTION: Some sound card drivers can produce unwanted sounds when this is enabled.</source>
+        <translation>Permet de changer les tampons (buffers) d&apos;entrée silencieux en tampons (buffers) de sortie audibles, afin que l&apos;audio retardé puisse être lu.
+Un périphérique de lecture continue aussi de fonctionner après l&apos;arrêt de la lecture, jusqu&apos;à ce que le son retardé et les queues de réverbération aient été entièrement lus.
+
+ATTENTION: Certains pilotes de carte son peuvent produire des sons indésirables lorsque cette option est activée.</translation>
+    </message>
+    <message>
+        <location line="+135"/>
         <source>Start the engine host automatically at boot</source>
         <translation>Démarrer automatiquement l&apos;hôte du moteur au démarrage du système</translation>
     </message>

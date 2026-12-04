@@ -43,7 +43,7 @@ SOURCES += \
 	PreviewDevices.cpp \
 	ScreenshotHarness.cpp \
 	ReceiveThread.cpp \
-	ResidentHostLauncher.cpp \
+	../devices/ResidentHostLauncher.cpp \
 	../asio/HostLaunch.cpp \
 	SkinButton.cpp \
 	skins/DeviceSkinPainter.cpp \
@@ -89,7 +89,7 @@ HEADERS += \
 	PreviewDevices.h \
 	ScreenshotHarness.h \
 	ReceiveThread.h \
-	ResidentHostLauncher.h \
+	../devices/ResidentHostLauncher.h \
 	../asio/HostLaunch.h \
 	SkinButton.h \
 	skins/DeviceSkinPainter.h \

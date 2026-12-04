@@ -193,7 +193,7 @@ Die Funktion ist optional, weil die Umwandlung Rechenleistung benötigt und etwa
 <context>
     <name>DeviceSelectorClass</name>
     <message>
-        <location filename="../DeviceSelector.ui" line="+176"/>
+        <location filename="../DeviceSelector.ui" line="+177"/>
         <source>Use in ASIO apps</source>
         <translation>In ASIO-Anwendungen verwenden</translation>
     </message>
@@ -220,7 +220,7 @@ Die Funktion ist optional, weil die Umwandlung Rechenleistung benötigt und etwa
         <translation>Problemlösungsoptionen (nur im Fall von Problemen verwenden)</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.ui" line="-110"/>
+        <location filename="../DeviceSelector.ui" line="-111"/>
         <location line="+81"/>
         <source>Use original APO</source>
         <translation>Original-APO verwenden</translation>
@@ -267,16 +267,15 @@ Die Funktion ist optional, weil die Umwandlung Rechenleistung benötigt und etwa
         <translation>Auto:</translation>
     </message>
     <message>
-        <location line="+7"/>
         <source>Allows to change silent input buffers to audible output buffers, so that delayed audio can be played.
 
 CAUTION: Some sound card drivers can produce unwanted sounds when this is enabled.</source>
-        <translation>Erlaubt die Änderung stiller Eingangspuffer zu hörbaren Ausgangspuffern, was die Wiedergabe verzögerter Töne ermöglicht.
+        <translation type="vanished">Erlaubt die Änderung stiller Eingangspuffer zu hörbaren Ausgangspuffern, was die Wiedergabe verzögerter Töne ermöglicht.
 
 ACHTUNG: Einige Soundkartentreiber erzeugen unerwünschte Geräusche, wenn diese Einstellung aktiv ist.</translation>
     </message>
     <message>
-        <location line="+5"/>
+        <location line="+13"/>
         <source>Allow silent buffer modification</source>
         <translation>Erlaube Modifikation stiller Puffer</translation>
     </message>
@@ -378,7 +377,18 @@ ACHTUNG: Einige Soundkartentreiber erzeugen unerwünschte Geräusche, wenn diese
         <translation>Registriert den Treibereintrag auch dort, wo 32-Bit-Anwendungen ihn suchen. Nicht verfügbar, wenn dieser Build keinen 32-Bit-Wrapper enthält.</translation>
     </message>
     <message>
-        <location line="+29"/>
+        <location line="-158"/>
+        <source>Allows to change silent input buffers to audible output buffers, so that delayed audio can be played.
+On a playback device, the device also keeps running after playback stops, until delayed audio and tails have played out.
+
+CAUTION: Some sound card drivers can produce unwanted sounds when this is enabled.</source>
+        <translation>Erlaubt die Änderung stiller Eingangspuffer zu hörbaren Ausgangspuffern, was die Wiedergabe verzögerter Töne ermöglicht.
+Bei einem Wiedergabegerät läuft das Gerät auch nach dem Ende der Wiedergabe weiter, bis verzögerte Audiosignale und Nachhall vollständig wiedergegeben wurden.
+
+ACHTUNG: Einige Soundkartentreiber erzeugen unerwünschte Geräusche, wenn diese Einstellung aktiv ist.</translation>
+    </message>
+    <message>
+        <location line="+187"/>
         <source>Use 64-bit float samples</source>
         <translation>64-Bit-Gleitkomma verwenden</translation>
     </message>
@@ -425,7 +435,7 @@ ACHTUNG: Einige Soundkartentreiber erzeugen unerwünschte Geräusche, wenn diese
         <translation>Bitte die Geräte auswählen, für die Equalizer APO installiert werden soll:</translation>
     </message>
     <message>
-        <location line="-516"/>
+        <location line="-517"/>
         <source>Please select exactly one activated device by clicking on its name</source>
         <translation>Bitte genau ein aktiviertes Gerät durch Klick auf den Namen wählen</translation>
     </message>

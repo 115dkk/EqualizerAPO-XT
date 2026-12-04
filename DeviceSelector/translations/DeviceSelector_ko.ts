@@ -193,12 +193,12 @@ It is optional because while it converts it uses CPU and a little latency, and t
 <context>
     <name>DeviceSelectorClass</name>
     <message>
-        <location filename="../DeviceSelector.ui" line="176"/>
+        <location filename="../DeviceSelector.ui" line="177"/>
         <source>Use in ASIO apps</source>
         <translation>ASIO 앱에서 사용</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.ui" line="173"/>
+        <location filename="../DeviceSelector.ui" line="174"/>
         <source>Adds `&lt;device&gt; - &lt;endpoint&gt; (EQ APO XT)` to the ASIO driver list. An application that picks it opens this device in WASAPI exclusive mode with the EQ applied.</source>
         <translation>ASIO 드라이버 목록에 `&lt;장치&gt; - &lt;엔드포인트&gt; (EQ APO XT)` 항목을 만듭니다. ASIO를 지원하는 앱에서 그 항목을 고르면 이 장치를 WASAPI 독점 모드로 열면서 EQ까지 적용합니다.</translation>
     </message>
@@ -260,82 +260,81 @@ It is optional because while it converts it uses CPU and a little latency, and t
         <translation>자동:</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.ui" line="161"/>
         <source>Allows to change silent input buffers to audible output buffers, so that delayed audio can be played.
 
 CAUTION: Some sound card drivers can produce unwanted sounds when this is enabled.</source>
-        <translation>무음 입력 버퍼를 소리가 나는 출력 버퍼로 바꿀 수 있게 하여, 지연된 오디오를 재생할 수 있습니다.
+        <translation type="vanished">무음 입력 버퍼를 소리가 나는 출력 버퍼로 바꿀 수 있게 하여, 지연된 오디오를 재생할 수 있습니다.
 
 주의: 일부 사운드 카드 드라이버에서는 이 옵션을 켜면 원치 않는 소리가 날 수 있습니다.</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.ui" line="166"/>
+        <location filename="../DeviceSelector.ui" line="167"/>
         <source>Allow silent buffer modification</source>
         <translation>무음 버퍼 수정 허용</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.ui" line="183"/>
+        <location filename="../DeviceSelector.ui" line="184"/>
         <source>Plays what Send: lines in other endpoints&apos; configurations hand to this endpoint, even when no program plays here. EqualizerAPOHost keeps a silent stream open on it from logon, and silent buffer modification is turned on with it.</source>
         <translation>이 장치에서 재생하는 프로그램이 없어도 다른 장치의 설정에 있는 Send: 줄이 보내는 소리를 재생합니다. EqualizerAPOHost가 로그인할 때부터 이 장치에 무음 스트림을 열어 둡니다. 이 옵션을 켜면 무음 버퍼 수정도 허용합니다.</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.ui" line="186"/>
+        <location filename="../DeviceSelector.ui" line="187"/>
         <source>Send</source>
         <translation>전송</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.ui" line="217"/>
+        <location filename="../DeviceSelector.ui" line="218"/>
         <source>Remove the buffer</source>
         <translation>버퍼 제거</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.ui" line="243"/>
+        <location filename="../DeviceSelector.ui" line="244"/>
         <source>Wait time:</source>
         <translation>대기 시간:</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.ui" line="344"/>
+        <location filename="../DeviceSelector.ui" line="345"/>
         <source>Tells the application that all channels use 64-bit float, so an application that mixes in that format can send its audio without converting it first. The device keeps its own format; the conversion happens after the EQ. If the application cannot open the device or the sound is wrong, turn this off.</source>
         <translation>모든 채널의 형식을 64비트 부동소수점으로 애플리케이션에 알리므로, 이 형식으로 믹싱하는 애플리케이션은 오디오를 먼저 변환하지 않고 보냅니다. 장치의 형식은 그대로 유지하며, EQ를 적용한 뒤 변환합니다. 애플리케이션에서 장치를 열지 못하거나 소리가 이상하면 이 옵션을 끄십시오.</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.ui" line="347"/>
+        <location filename="../DeviceSelector.ui" line="348"/>
         <source>Use 64-bit float samples</source>
         <translation>64비트 부동소수점 사용</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.ui" line="374"/>
+        <location filename="../DeviceSelector.ui" line="375"/>
         <source>Keeps the device at the sample rate it is set to (in the driver&apos;s control panel, or Windows&apos; default format for an endpoint) and converts the application&apos;s audio when it plays at another rate. One configuration then serves every source rate, convolution included. Conversion adds about 2.4 ms in each direction, and on input one more buffer. At the device&apos;s own rate nothing is converted.</source>
         <translation>드라이버 제어판이나 Windows의 엔드포인트 기본 형식에서 설정한 장치의 샘플레이트를 유지하고, 애플리케이션이 다른 샘플레이트로 재생하면 오디오를 변환합니다. 따라서 원본의 샘플레이트와 관계없이 컨볼루션까지 하나의 설정으로 처리합니다. 변환하면 입력과 출력에 각각 약 2.4 ms의 지연이 생기며, 입력에는 버퍼 하나 분량의 지연이 더해집니다. 장치와 같은 샘플레이트에서는 변환하지 않습니다.</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.ui" line="377"/>
+        <location filename="../DeviceSelector.ui" line="378"/>
         <source>Allow resampling</source>
         <translation>리샘플링 허용</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.ui" line="417"/>
-        <location filename="../DeviceSelector.ui" line="430"/>
+        <location filename="../DeviceSelector.ui" line="418"/>
+        <location filename="../DeviceSelector.ui" line="431"/>
         <source>Offers a recording device&apos;s channels as this entry&apos;s inputs, so a measurement program such as REW plays through the EQ and records a microphone through one ASIO driver. The recording device may be another device: when its clock runs slightly fast or slow, a single sample is dropped or repeated now and then. Its audio reaches the application without the EQ.</source>
         <translation>녹음 장치의 채널을 이 항목의 입력으로 내줍니다. REW 같은 측정 프로그램이 ASIO 드라이버 하나로 EQ를 거쳐 재생하면서 마이크로 녹음할 수 있습니다. 녹음 장치는 다른 장치여도 됩니다. 그 장치의 시계가 조금 빠르거나 느리면 가끔 샘플 하나를 버리거나 한 번 더 씁니다. 녹음한 소리는 EQ를 거치지 않고 앱에 전달됩니다.</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.ui" line="420"/>
+        <location filename="../DeviceSelector.ui" line="421"/>
         <source>Inputs:</source>
         <translation>입력 장치:</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.ui" line="461"/>
+        <location filename="../DeviceSelector.ui" line="462"/>
         <source>Adds one input per output that carries what the output played, one buffer later, so a measurement program such as REW can use it as a timing reference. The choice beside it sets which signal comes back. While the entry converts the sample rate, the after-the-EQ inputs are silent.</source>
         <translation>출력마다 입력을 하나씩 추가해, 그 출력으로 내보낸 소리를 버퍼 하나 늦게 돌려줍니다. REW 같은 측정 프로그램이 이 입력을 시간 기준으로 쓸 수 있습니다. 어떤 신호를 돌려줄지는 옆의 선택에서 고릅니다. 항목이 샘플 레이트를 변환하는 동안에는 &apos;EQ 적용 후&apos; 입력이 무음입니다.</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.ui" line="464"/>
+        <location filename="../DeviceSelector.ui" line="465"/>
         <source>Loop back the outputs</source>
         <translation>루프백 출력</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.ui" line="487"/>
+        <location filename="../DeviceSelector.ui" line="488"/>
         <source>Before the EQ: the application&apos;s own output, sample for sample. After the EQ: what the device was given, the configuration&apos;s processing included. While the entry converts the sample rate, the after-the-EQ inputs are silent.</source>
         <translation>EQ 적용 전: 앱이 내보낸 소리를 샘플 그대로 돌려줍니다. EQ 적용 후: 설정의 처리를 거쳐 장치에 넘긴 소리입니다. 항목이 샘플 레이트를 변환하는 동안에는 &apos;EQ 적용 후&apos; 입력이 무음입니다.</translation>
     </message>
@@ -352,58 +351,69 @@ CAUTION: Some sound card drivers can produce unwanted sounds when this is enable
         <translation type="vanished">없음</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.ui" line="491"/>
+        <location filename="../DeviceSelector.ui" line="492"/>
         <source>Before the EQ</source>
         <translation>EQ 적용 전</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.ui" line="496"/>
+        <location filename="../DeviceSelector.ui" line="497"/>
         <source>After the EQ</source>
         <translation>EQ 적용 후</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.ui" line="240"/>
-        <location filename="../DeviceSelector.ui" line="250"/>
+        <location filename="../DeviceSelector.ui" line="241"/>
+        <location filename="../DeviceSelector.ui" line="251"/>
         <source>Sets how long to wait for processing once the buffer is removed. The longer the wait, the less sound without the EQ, but the more latency.</source>
         <translation>버퍼를 제거했을 때, 처리를 얼마나 기다릴지 정합니다. 길게 기다릴수록 EQ 없는 소리가 줄어들지만, 그만큼 지연이 늘어납니다.</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.ui" line="254"/>
+        <location filename="../DeviceSelector.ui" line="255"/>
         <source>Up to a quarter of the buffer</source>
         <translation>버퍼의 1/4까지</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.ui" line="259"/>
+        <location filename="../DeviceSelector.ui" line="260"/>
         <source>Up to half of the buffer</source>
         <translation>버퍼의 절반까지</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.ui" line="264"/>
+        <location filename="../DeviceSelector.ui" line="265"/>
         <source>Up to three quarters of the buffer</source>
         <translation>버퍼의 3/4까지</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.ui" line="214"/>
+        <location filename="../DeviceSelector.ui" line="215"/>
         <source>Removing the buffer reduces latency. But when processing occasionally does not finish in time, sound without the EQ applied may come out for a moment. Applies to both input and output.</source>
         <translation>버퍼를 제거하면 지연이 줄어듭니다. 그러나 때때로 처리가 제때 끝나지 못하면, 순간적으로 EQ가 미적용된 소리가 출력될 수 있습니다. 입출력에 모두 적용됩니다.</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.ui" line="295"/>
+        <location filename="../DeviceSelector.ui" line="161"/>
+        <source>Allows to change silent input buffers to audible output buffers, so that delayed audio can be played.
+On a playback device, the device also keeps running after playback stops, until delayed audio and tails have played out.
+
+CAUTION: Some sound card drivers can produce unwanted sounds when this is enabled.</source>
+        <translation>무음으로 들어온 버퍼에도 소리를 내보내도록 허용해, 늦춘 소리가 끝까지 재생되게 합니다.
+재생 장치에서는 재생이 멈춘 뒤에도 늦춘 소리와 잔향이 끝날 때까지 장치가 계속 동작합니다.
+
+주의: 일부 사운드 카드 드라이버에서는 이 옵션을 켜면 원치 않는 소리가 날 수 있습니다.</translation>
+    </message>
+    <message>
+        <location filename="../DeviceSelector.ui" line="296"/>
         <source>Start the engine host automatically at boot</source>
         <translation>부팅 시 자동 시작</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.ui" line="292"/>
+        <location filename="../DeviceSelector.ui" line="293"/>
         <source>Unchecked, the first application that opens the driver starts the host, and it leaves a minute after the last one closes it.</source>
         <translation>끄면 드라이버를 처음 여는 애플리케이션이 엔진 호스트를 띄우고, 마지막 애플리케이션이 드라이버를 닫은 뒤 1분이 지나면 호스트가 종료됩니다.</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.ui" line="321"/>
+        <location filename="../DeviceSelector.ui" line="322"/>
         <source>32-bit host support</source>
         <translation>32비트 호스트 지원</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.ui" line="318"/>
+        <location filename="../DeviceSelector.ui" line="319"/>
         <source>Also registers the driver entry where 32-bit applications look for it. Unavailable when this build ships no 32-bit wrapper.</source>
         <translation>32비트 애플리케이션이 찾는 자리에도 드라이버 항목을 등록합니다. 32비트 래퍼가 없는 빌드에서는 쓸 수 없습니다.</translation>
     </message>
@@ -420,12 +430,12 @@ CAUTION: Some sound card drivers can produce unwanted sounds when this is enable
         <translation type="vanished">상태</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.ui" line="558"/>
+        <location filename="../DeviceSelector.ui" line="559"/>
         <source>Please select the devices for which Equalizer APO is to be installed:</source>
         <translation>Equalizer APO를 설치할 장치를 선택하십시오:</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.ui" line="565"/>
+        <location filename="../DeviceSelector.ui" line="566"/>
         <source>Copy Device command to clipboard</source>
         <translation>Device 명령을 클립보드에 복사</translation>
     </message>

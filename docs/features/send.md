@@ -215,8 +215,10 @@ Selector's **Send** option on the receiving endpoint therefore:
 2. turns on *Allow silent buffer modification* for it, because the
    keepalive stream's input is silence and without that option the APO
    discards its output on silent input,
-3. starts `EqualizerAPOHost.exe --resident` right away after applying changes
-   and at every logon (`Run` value), unless a host already serves the session.
+3. starts `EqualizerAPOHost.exe --resident` right away after applying changes,
+   after every update (the update ends the running host with every other
+   process under the install folder) and at every logon (`Run` value),
+   unless a host already serves the session.
 
 Any running host, resident or started on demand by an ASIO application,
 keeps a shared-mode, event-driven render stream open on every receiving
@@ -225,7 +227,19 @@ endpoint, at the engine's default period, and submits buffers of zeros
 and stays as long as any endpoint receives; `--resident` also prevents idle
 exit when none receives.
 
+The same host opens the same kind of stream on playback endpoints that allow
+silent buffer modification, but only while other applications play there and
+until the APO's output has gone quiet, so that delayed sound and tails play
+out after the last application stops (`docs/features/tails.md`). A receiving
+endpoint keeps its stream open all the time and needs nothing more.
+
 Before anyone logs on there is no host and therefore no receiving.
+
+On the capture gate's runner a stream of zero-filled, unflagged buffers kept a
+post-mix APO running every period, and so did one of silent-flagged buffers
+(`docs/features/tails.md`, "Measured"). `HKLM\SOFTWARE\EqualizerAPO`
+`SendKeepaliveFill` (REG_SZ) set to `dither` still makes the host fill about
+-100 dBFS TPDF dither instead; the value is read when a stream opens.
 
 ## Tests
 
@@ -260,11 +274,6 @@ The following were not measured on the development machine, which has one
 active endpoint with the APO installed (`CABLE Input`). Each has a fallback
 built in or a place in this document to record the result.
 
-- **Whether audiodg calls a post-mix APO every period for zero-filled,
-  unflagged buffers.** If it does not, set
-  `HKLM\SOFTWARE\EqualizerAPO` `SendKeepaliveFill` (REG_SZ) to `dither`;
-  the host then fills about -100 dBFS TPDF dither. The value is read when a
-  stream opens.
 - **The time difference between the two physical outputs across sessions**
   (it should equal D every time).
 - **Resampling between two real endpoints.** What the section on resampling

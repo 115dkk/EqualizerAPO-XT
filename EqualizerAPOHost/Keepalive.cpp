@@ -5,13 +5,17 @@
 */
 
 #include "EqualizerAPOHost/Keepalive.h"
+#include "EqualizerAPOHost/AppSessions.h"
 #include "EqualizerAPOHost/KeepaliveFill.h"
+#include "EqualizerAPOHost/TailKeepalivePolicy.h"
 
 #include <algorithm>
 #include <exception>
 #include <map>
+#include <memory>
 #include <stop_token>
 #include <string>
+#include <utility>
 #include <audioclient.h>
 #include <mmdeviceapi.h>
 
@@ -20,6 +24,7 @@
 #include "platform/windows/ComPtr.h"
 #include "platform/windows/EndpointId.h"
 #include "platform/windows/Win32Resource.h"
+#include "runtime/ipc/TailBeacon.h"
 #include "services/logging/Logging.h"
 #include "services/registry/WindowsRegistry.h"
 
@@ -128,6 +133,17 @@ namespace
 			return hr;
 		}
 
+		HRESULT pump()
+		{
+			UINT32 padding = 0;
+			HRESULT hr = client->GetCurrentPadding(&padding);
+			if (FAILED(hr))
+				return hr;
+			if (padding > bufferFrames)
+				return E_UNEXPECTED;
+			return fill(bufferFrames - padding);
+		}
+
 		HRESULT run(HANDLE stopEvent)
 		{
 			const HANDLE events[] = {stopEvent, event.get()};
@@ -146,13 +162,7 @@ namespace
 					return HRESULT_FROM_WIN32(ERROR_TIMEOUT);
 				if (waited != WAIT_OBJECT_0 + 1)
 					return E_UNEXPECTED;
-				UINT32 padding = 0;
-				HRESULT hr = client->GetCurrentPadding(&padding);
-				if (FAILED(hr))
-					return hr;
-				if (padding > bufferFrames)
-					return E_UNEXPECTED;
-				hr = fill(bufferFrames - padding);
+				const HRESULT hr = pump();
 				if (FAILED(hr))
 					return hr;
 			}
@@ -221,6 +231,200 @@ namespace
 		}
 	}
 
+	const wchar_t* closeReason(eapo::host::TailCloseReason reason)
+	{
+		switch (reason)
+		{
+		case eapo::host::TailCloseReason::Quiet:
+			return L"quiet";
+		case eapo::host::TailCloseReason::Unpublished:
+			return L"no tail section";
+		case eapo::host::TailCloseReason::Cap:
+			return L"60 s limit";
+		default:
+			return L"unknown";
+		}
+	}
+
+	void tail(std::stop_token stop, const std::wstring& guid)
+	{
+		try
+		{
+			winutil::UniqueHandle stopEvent(CreateEventW(nullptr, TRUE, FALSE, nullptr));
+			if (!stopEvent)
+			{
+				LogFStatic(L"Tail keepalive %s: gave up creating stop event (error %lu)", guid.c_str(), GetLastError());
+				return;
+			}
+			std::stop_callback onStop(stop, [&] { SetEvent(stopEvent.get()); });
+			winutil::ComApartment apartment(COINIT_MULTITHREADED);
+			if (FAILED(apartment.status()))
+			{
+				LogFStatic(L"Tail keepalive %s: gave up initializing COM (0x%08lx)", guid.c_str(), apartment.status());
+				return;
+			}
+
+			wchar_t mappingName[eapo::ipc::tail::kMappingNameCapacity];
+			if (!eapo::ipc::tail::mappingNameFor(mappingName, eapo::ipc::tail::kMappingPrefix, guid.c_str()))
+			{
+				LogFStatic(L"Tail keepalive %s: gave up making the tail section name", guid.c_str());
+				return;
+			}
+			eapo::ipc::tail::Reader reader(mappingName);
+			eapo::host::TailKeepalivePolicy policy;
+			std::unique_ptr<eapo::host::AppSessions> sessions;
+			std::unique_ptr<RenderStream> stream;
+			bool otherActive = false;
+			std::uint32_t lastSessionQuery = eapo::ipc::tail::nowMs() - 500;
+			ULONGLONG nextSessionOpen = 0;
+			ULONGLONG nextStreamOpen = 0;
+			HRESULT lastSessionFailure = S_OK;
+			HRESULT lastStreamFailure = S_OK;
+			bool sessionLost = false;
+			bool streamLost = false;
+
+			while (!stop.stop_requested())
+			{
+				bool queryImmediately = false;
+				ULONGLONG tick = GetTickCount64();
+				if (!sessions && tick >= nextSessionOpen)
+				{
+					auto candidate = std::make_unique<eapo::host::AppSessions>();
+					const HRESULT hr = candidate->open(guid);
+					if (SUCCEEDED(hr))
+					{
+						sessions = std::move(candidate);
+						sessionLost = false;
+						lastSessionQuery = eapo::ipc::tail::nowMs() - 500;
+						queryImmediately = true;
+					}
+					else
+					{
+						if (!sessionLost || hr != lastSessionFailure)
+							LogFStatic(L"Tail keepalive %s: cannot watch application sessions (0x%08lx), retrying", guid.c_str(), hr);
+						lastSessionFailure = hr;
+						sessionLost = true;
+						nextSessionOpen = tick + 1000;
+					}
+				}
+
+				HANDLE events[3] = {stopEvent.get(), nullptr, nullptr};
+				DWORD count = 1;
+				DWORD sessionIndex = MAXDWORD;
+				DWORD streamIndex = MAXDWORD;
+				if (sessions)
+				{
+					sessionIndex = count;
+					events[count++] = sessions->changed();
+				}
+				if (stream)
+				{
+					streamIndex = count;
+					events[count++] = stream->event.get();
+				}
+				const DWORD timeout = queryImmediately ? 0 : (stream ? 100 : 1000);
+				const DWORD waited = WaitForMultipleObjects(count, events, FALSE, timeout);
+				if (waited == WAIT_OBJECT_0)
+					break;
+				if (waited == WAIT_FAILED)
+				{
+					LogFStatic(L"Tail keepalive %s: gave up waiting (error %lu)", guid.c_str(), GetLastError());
+					return;
+				}
+				const bool sessionsChanged = sessionIndex != MAXDWORD && waited == WAIT_OBJECT_0 + sessionIndex;
+				const bool streamReady = streamIndex != MAXDWORD && waited == WAIT_OBJECT_0 + streamIndex;
+				if (waited != WAIT_TIMEOUT && !sessionsChanged && !streamReady)
+				{
+					LogFStatic(L"Tail keepalive %s: gave up after an unexpected wait result %lu", guid.c_str(), waited);
+					return;
+				}
+
+				tick = GetTickCount64();
+				if (streamReady)
+				{
+					const HRESULT hr = stream->pump();
+					if (FAILED(hr))
+					{
+						LogFStatic(L"Tail keepalive %s: stream pump failed (0x%08lx), retrying", guid.c_str(), hr);
+						lastStreamFailure = hr;
+						streamLost = true;
+						stream.reset();
+						nextStreamOpen = tick + 1000;
+					}
+				}
+
+				const std::uint32_t now = eapo::ipc::tail::nowMs();
+				if (sessions && (queryImmediately || sessionsChanged || now - lastSessionQuery >= 500))
+				{
+					bool active = false;
+					const HRESULT hr = sessions->otherActive(active);
+					lastSessionQuery = now;
+					if (SUCCEEDED(hr))
+					{
+						otherActive = active;
+						sessionLost = false;
+					}
+					else
+					{
+						if (!sessionLost || hr != lastSessionFailure)
+							LogFStatic(L"Tail keepalive %s: lost application sessions (0x%08lx), retrying", guid.c_str(), hr);
+						lastSessionFailure = hr;
+						sessionLost = true;
+						otherActive = false;
+						sessions.reset();
+						nextSessionOpen = tick + 1000;
+					}
+				}
+
+				const eapo::host::TailAction action = policy.step(stream != nullptr, otherActive, now, reader.read());
+				if (action == eapo::host::TailAction::Open && tick >= nextStreamOpen)
+				{
+					auto candidate = std::make_unique<RenderStream>();
+					const HRESULT hr = candidate->open(guid);
+					if (SUCCEEDED(hr))
+					{
+						stream = std::move(candidate);
+						streamLost = false;
+						LogFStatic(L"Tail keepalive %s: opened %lu Hz, %u channels, %u bits, tag 0x%04x, default period %lld hns, buffer %u frames, %s because another application plays",
+							guid.c_str(), stream->format->nSamplesPerSec, stream->format->nChannels,
+							stream->format->wBitsPerSample, stream->format->wFormatTag, stream->defaultPeriod,
+							stream->bufferFrames, stream->dither ? L"dither" : L"zeros");
+					}
+					else
+					{
+						if (!streamLost || hr != lastStreamFailure)
+							LogFStatic(L"Tail keepalive %s: could not open stream (0x%08lx), retrying", guid.c_str(), hr);
+						lastStreamFailure = hr;
+						streamLost = true;
+						nextStreamOpen = tick + 1000;
+					}
+				}
+				else if (action == eapo::host::TailAction::Close)
+				{
+					LogFStatic(L"Tail keepalive %s: closed %lu ms after the last application stopped (%s)", guid.c_str(),
+						policy.lastDrainMs(), closeReason(policy.lastCloseReason()));
+					stream.reset();
+				}
+			}
+		}
+		catch (const std::exception&)
+		{
+			LogFStatic(L"Tail keepalive %s: gave up after a worker exception", guid.c_str());
+		}
+	}
+
+	enum class KeepaliveMode
+	{
+		Always,
+		Tail
+	};
+
+	struct Worker
+	{
+		KeepaliveMode mode = KeepaliveMode::Always;
+		std::jthread thread;
+	};
+
 	// Each worker counts as one unit of host activity from the moment it is
 	// created until it has been joined, so a host never idles out while it
 	// keeps an endpoint running.
@@ -234,7 +438,7 @@ namespace
 		~Workers()
 		{
 			for (auto& entry : threads)
-				entry.second.request_stop();
+				entry.second.thread.request_stop();
 			while (!threads.empty())
 			{
 				threads.erase(threads.begin());
@@ -243,7 +447,7 @@ namespace
 		}
 
 		eapo::asio::HostActivity& activity;
-		std::map<std::wstring, std::jthread> threads;
+		std::map<std::wstring, Worker> threads;
 	};
 
 	void supervise(std::stop_token stop, eapo::asio::HostActivity& activity, const IRegistry& registry)
@@ -253,13 +457,13 @@ namespace
 			winutil::ComApartment apartment(COINIT_MULTITHREADED);
 			if (FAILED(apartment.status()))
 			{
-				LogFStatic(L"Send keepalive: supervisor gave up initializing COM (0x%08lx)", apartment.status());
+				LogFStatic(L"Keepalive: supervisor gave up initializing COM (0x%08lx)", apartment.status());
 				return;
 			}
 			winutil::UniqueHandle stopEvent(CreateEventW(nullptr, TRUE, FALSE, nullptr));
 			if (!stopEvent)
 			{
-				LogFStatic(L"Send keepalive: supervisor gave up creating stop event (error %lu)", GetLastError());
+				LogFStatic(L"Keepalive: supervisor gave up creating stop event (error %lu)", GetLastError());
 				return;
 			}
 			std::stop_callback onStop(stop, [&] { SetEvent(stopEvent.get()); });
@@ -287,10 +491,15 @@ namespace
 					}
 				}
 
-				const std::vector<std::wstring> wanted = receivingEndpoints(registry);
+				std::map<std::wstring, KeepaliveMode> wanted;
+				for (const std::wstring& guid : receivingEndpoints(registry))
+					wanted.emplace(guid, KeepaliveMode::Always);
+				for (const std::wstring& guid : tailEndpoints(registry))
+					wanted.emplace(guid, KeepaliveMode::Tail);
 				for (auto it = workers.threads.begin(); it != workers.threads.end();)
 				{
-					if (std::find(wanted.begin(), wanted.end(), it->first) == wanted.end())
+					const auto wantedIt = wanted.find(it->first);
+					if (wantedIt == wanted.end() || wantedIt->second != it->second.mode)
 					{
 						it = workers.threads.erase(it);
 						activity.finished();
@@ -298,13 +507,17 @@ namespace
 					else
 						++it;
 				}
-				for (const std::wstring& guid : wanted)
+				for (const auto& entry : wanted)
 				{
 					if (stop.stop_requested())
 						break;
-					if (!workers.threads.contains(guid))
+					if (!workers.threads.contains(entry.first))
 					{
-						workers.threads.emplace(guid, std::jthread([guid](std::stop_token workerStop) { receive(workerStop, guid); }));
+						const std::wstring guid = entry.first;
+						std::jthread worker = entry.second == KeepaliveMode::Always
+							? std::jthread([guid](std::stop_token workerStop) { receive(workerStop, guid); })
+							: std::jthread([guid](std::stop_token workerStop) { tail(workerStop, guid); });
+						workers.threads.emplace(guid, Worker{entry.second, std::move(worker)});
 						activity.started();
 					}
 				}
@@ -314,14 +527,14 @@ namespace
 					break;
 				if (waited == WAIT_FAILED)
 				{
-					LogFStatic(L"Send keepalive: supervisor gave up waiting (error %lu)", GetLastError());
+					LogFStatic(L"Keepalive: supervisor gave up waiting (error %lu)", GetLastError());
 					break;
 				}
 			}
 		}
 		catch (const std::exception&)
 		{
-			LogFStatic(L"Send keepalive: supervisor gave up after an exception");
+			LogFStatic(L"Keepalive: supervisor gave up after an exception");
 		}
 	}
 }
@@ -334,7 +547,7 @@ std::jthread startKeepalive(eapo::asio::HostActivity& activity, const IRegistry&
 	}
 	catch (const std::exception&)
 	{
-		LogFStatic(L"Send keepalive: gave up starting supervisor");
+		LogFStatic(L"Keepalive: gave up starting supervisor");
 		return {};
 	}
 }

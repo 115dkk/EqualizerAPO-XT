@@ -40,7 +40,7 @@ EqualizerAPO-XT는 Windows용 시스템 전체 이퀄라이저인 Equalizer APO 
 - `audio/`, `dsp/`, `platform/`, `runtime/`, `services/`, `text/`, `vst/`: 오디오 지식, 자원 수명, Windows 어댑터, 서비스, VST 호스트 같은 공용 모듈을 책임별로 나눕니다. 범용 `helpers/` 폴더는 사용하지 않습니다.
 - `engine/`: FilterEngine, 설정 파일 읽기와 적재, 설정 교체 같은 엔진 핵심입니다.
 - `devices/`: 장치 목록과 APO 설치·제거(DeviceAPOInfo, ASIO·Voicemeeter 항목, 적용 계획)입니다.
-- `asio/`: ASIO 래퍼와 엔진 호스트가 함께 쓰는 소스입니다. 래퍼, 호스트, `AsioTests`, `AsioProbe`가 함께 컴파일하는 소스의 목록은 `asio/*Sources.props`에 있습니다. 그 목록의 `.cpp`를 직접 다시 적는 프로젝트는 둘입니다. `Tests/FakeAsioDriver/FakeAsioDriver.vcxproj`는 `SampleCodec.cpp`와 `RateConverter.cpp`를, qmake 프로젝트인 `DeviceSelector.pro`는 `HostLaunch.cpp`를 적습니다.
+- `asio/`: ASIO 래퍼와 엔진 호스트가 함께 쓰는 소스입니다. 래퍼, 호스트, `AsioTests`, `AsioProbe`가 함께 컴파일하는 소스의 목록은 `asio/*Sources.props`에 있습니다. 그 목록의 `.cpp`를 소스 목록에 직접 다시 넣는 프로젝트는 셋입니다. `Tests/FakeAsioDriver/FakeAsioDriver.vcxproj`에는 `SampleCodec.cpp`와 `RateConverter.cpp`가, qmake 프로젝트인 `DeviceSelector.pro`와 `Editor.pro`에는 `HostLaunch.cpp`가 들어 있습니다(Editor는 업데이트 훅에서 상주 호스트를 띄웁니다).
 - `diagnostics/`: 성능 측정 같은 진단 코드입니다.
 - `libHybridConv-0.1.1/`: convolution 처리에 쓰는 libHybridConv 코드와 Equalizer APO 연결 코드입니다.
 - `Setup/`: 설치 시 함께 들어가는 기본 설정 파일입니다.
