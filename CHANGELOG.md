@@ -14,6 +14,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.94.1 — 2026-12-04
+
 - **Reverb tails no longer stop with the last application.** *Allow silent
   buffer modification* promises that delayed sound and reverb tails play out
   after the input goes silent, but on a playback device they stopped the
