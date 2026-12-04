@@ -145,7 +145,8 @@ EqualizerAPO-XT는 Windows용 시스템 전체 이퀄라이저인 [Equalizer APO
     [#587](https://github.com/115dkk/EqualizerAPO-XT/pull/587),
     [#595](https://github.com/115dkk/EqualizerAPO-XT/pull/595),
     [#596](https://github.com/115dkk/EqualizerAPO-XT/pull/596),
-    [#598](https://github.com/115dkk/EqualizerAPO-XT/pull/598)). 아직 받을 수 있는 앱은
+    [#598](https://github.com/115dkk/EqualizerAPO-XT/pull/598),
+    [#601](https://github.com/115dkk/EqualizerAPO-XT/pull/601)). 아직 받을 수 있는 앱은
     없습니다. 지금까지는 같은 필터 엔진을 안드로이드(arm64)에서 빌드해 Windows의
     오디오 회귀 기준 32개와 같은 출력을 내는 것을 확인했고, Editor를 안드로이드
     APK로 빌드했습니다. 그 앱은 재생 중인 소리를 화면 캡처 권한 없이 Shizuku를
