@@ -1225,7 +1225,8 @@ QLineEdit#CommentCardText:disabled {
    service tag printed in warning ink, kept as written (data, not
    engraving). */
 QToolButton#StageChip,
-QToolButton#DitherChip {
+QToolButton#DitherChip,
+QToolButton#SendSyncButton {
     background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #2C333A, stop:1 #1B2126);
     color: @TEXT@;
     border: 1px solid #4E565E;
@@ -1235,27 +1236,31 @@ QToolButton#DitherChip {
     text-transform: uppercase; letter-spacing: 1px;
 }
 QToolButton#StageChip:hover,
-QToolButton#DitherChip:hover {
+QToolButton#DitherChip:hover,
+QToolButton#SendSyncButton:hover {
     background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #343C44, stop:1 #20272D);
     border: 1px solid #787164;
     color: #F2DDB4;
 }
 /* Engaged: the bronze latch face + the bronze bar along the top edge. */
 QToolButton#StageChip:checked,
-QToolButton#DitherChip:checked {
+QToolButton#DitherChip:checked,
+QToolButton#SendSyncButton:checked {
     background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #363024, stop:1 #282319);
     border: 1px solid #8C8578; border-top: 2px solid #8C8578;
     color: @TEXT@;
 }
 QToolButton#StageChip:disabled,
-QToolButton#DitherChip:disabled {
+QToolButton#DitherChip:disabled,
+QToolButton#SendSyncButton:disabled {
     background: #171B1F;
     border: 1px solid #4E483B; border-top-color: #4E483B;
     color: #4E4A40;
 }
 /* Engaged but powered down: the bar dims to a faint memory. */
 QToolButton#StageChip:checked:disabled,
-QToolButton#DitherChip:checked:disabled {
+QToolButton#DitherChip:checked:disabled,
+QToolButton#SendSyncButton:checked:disabled {
     background: #211C12;
     border: 1px solid #4E483B; border-top: 2px solid #4E483B;
     color: #7A745F;
@@ -1363,14 +1368,12 @@ QToolButton#NewChannelChip[invalid="true"]:hover {
 QLineEdit#NewChannelAdd[invalid="true"] { border-color: @DANGER@; }
 
 /* Send card: the field captions read like the MultiConvolution mapping
-   caption; a latency the card cannot read takes the danger colour. */
-/* The LATENCY field is an input well like the other fields of the card
-   list; its outline is the resting cap outline so all four sides stand
-   off the plate (rule 12). Focus and power-down keep their own edges. */
-QLineEdit#SendLatencyEdit { border: 1px solid #4E565E; }
-QLineEdit#SendLatencyEdit:focus { border-color: @ACCENT@; }
-QLineEdit#SendLatencyEdit:disabled { border-color: #4E483B; }
-QLineEdit#SendLatencyEdit[invalid="true"] { border-color: @DANGER@; }
+   caption. The default latency beside the LED window is printed on the
+   plate in the captions' ink; it keeps its case, so the unit reads "ms". */
+QLabel#SendLatencyDefault {
+    color: @MUTED@; background: transparent;
+    font-size: 8pt; font-weight: 700; letter-spacing: 1px;
+}
 
 /* Keyboard focus lights a key's own outline on four sides in the focus
    signal the fields use (rule 12, focused grammar). One selector per resting
@@ -1404,6 +1407,7 @@ QToolButton#NewChannelChip:focus,
 QToolButton#ChannelChip[customChannel="true"]:focus:!checked,
 QToolButton#StageChip:focus:!checked,
 QToolButton#DitherChip:focus:!checked,
+QToolButton#SendSyncButton:focus:!checked,
 QToolButton#StageChip[stage="capture"]:focus:!checked,
 QToolButton#StageChipUnknown:focus,
 QToolButton#VelvetAdvancedToggle:focus:!checked,
@@ -1432,17 +1436,16 @@ QFrame#FilterCardRow QToolButton#GraphicEQActionButton,
 QFrame#FilterCardRow QPushButton#VSTCardPanelButton,
 QFrame#FilterCardRow QComboBox[filterSelector="true"],
 QFrame#FilterCardRow QComboBox#SendTargetCombo,
-QFrame#FilterCardRow QComboBox#SendModeCombo,
 QFrame#FilterCardRow QToolButton#DeviceChip,
 QFrame#FilterCardRow QToolButton#DeviceChipMore,
 QFrame#FilterCardRow QToolButton#StageChip,
 QFrame#FilterCardRow QToolButton#DitherChip,
+QFrame#FilterCardRow QToolButton#SendSyncButton,
 QFrame#FilterCardRow QToolButton#StageChipUnknown,
 QFrame#FilterCardRow QToolButton#ChannelChip,
 QFrame#FilterCardRow QToolButton#NewChannelChip,
 QFrame#FilterCardRow QLineEdit#ChannelChipAdd,
-QFrame#FilterCardRow QLineEdit#NewChannelAdd,
-QFrame#FilterCardRow QLineEdit#SendLatencyEdit {
+QFrame#FilterCardRow QLineEdit#NewChannelAdd {
     min-height: 18px; max-height: 18px; padding-top: 1px; padding-bottom: 1px;
 }
 /* Velvet's worded keys have no vertical padding: their 20 px box and the
@@ -1466,7 +1469,8 @@ QFrame#FilterCardRow QToolButton#ChannelChip:checked {
     padding-top: 1px; padding-bottom: 0px;
 }
 QFrame#FilterCardRow QToolButton#StageChip:checked,
-QFrame#FilterCardRow QToolButton#DitherChip:checked {
+QFrame#FilterCardRow QToolButton#DitherChip:checked,
+QFrame#FilterCardRow QToolButton#SendSyncButton:checked {
     padding-top: 0px; padding-bottom: 1px;
 }
 /* The patchbay's add-channel field is a 22 px box level with its ADD cap
@@ -1497,6 +1501,7 @@ QFrame#FilterCardRow[inlineRow="true"] QComboBox[filterSelector="true"]::drop-do
    a Filter unit. */
 QFrame#FilterCardRow[inlineRow="true"] AudioKnob#PreampCardKnob,
 QFrame#FilterCardRow[inlineRow="true"] AudioKnob#DelayCardKnob,
+QFrame#FilterCardRow[inlineRow="true"] AudioKnob#SendLatencyKnob,
 QFrame#FilterCardRow[inlineRow="true"] AudioKnob#AllPassCardFrequencyKnob,
 QFrame#FilterCardRow[inlineRow="true"] AudioKnob#AllPassCardWidthKnob {
     min-width: 66px; max-width: 66px; min-height: 66px; max-height: 66px;

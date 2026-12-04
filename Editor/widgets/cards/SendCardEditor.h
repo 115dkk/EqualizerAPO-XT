@@ -12,22 +12,25 @@
 #include "Editor/IFilterGUI.h"
 #include "SendCardModel.h"
 
+class AudioKnob;
+class EditableValue;
 class FilterTable;
-class QCheckBox;
 class QComboBox;
 class QLabel;
-class QLineEdit;
+class QToolButton;
 class QVBoxLayout;
 class RoutingSectionHead;
 class RoutingView;
 class RoutingViewScroll;
+class SegmentedControl;
 
-// Modern card body for a "Send:" line: which endpoint receives, how it
-// treats what it receives, the latency and its compensation, and the
-// channel routing in the active skin's routing view. The routing view's
-// sources are this line's channels (device and virtual); its targets are
-// the receiving endpoint's channels. The routing is a section that folds
-// down to one line (RoutingSectionHead).
+// Modern card body for a "Send:" line, in two sections. The export module
+// says where the channels go (the receiving endpoint, and whether they mix
+// with its audio or replace it) and when (the latency on a knob, its default
+// always beside it, and whether this device waits for the other). The
+// channel mapping under it is the active skin's routing view: its sources
+// are this line's channels (device and virtual), its targets the receiving
+// endpoint's channels, and it folds down to one line (RoutingSectionHead).
 class SendCardEditor : public IFilterGUI
 {
 	Q_OBJECT
@@ -46,9 +49,10 @@ public:
 private slots:
 	void targetChosen(int index);
 	void modeChosen(int index);
-	void latencyEdited();
-	void latencyTyped();
-	void compensateToggled(bool on);
+	void latencyTurned(int knobValue);
+	void latencyTyped(double value);
+	void latencyReset();
+	void syncClicked(bool on);
 	void routingEdited();
 
 private:
@@ -56,16 +60,32 @@ private:
 	void rebuildRoutingView();
 	void updateRoutingSummary();
 	void updateWarning();
+	// Puts the line's latency on the knob, the value and the default legend
+	// without writing the line.
+	void showLatency();
+
+	// The sending device's sample rate, which turns samples into time.
+	double sampleRate() const;
+	// What the engine uses when the line gives no latency: two processing
+	// periods of the sending device.
+	double defaultLatencyMs() const;
+	// The longest latency the engine accepts: the Send ring less the two
+	// blocks it keeps in reserve (SendFilterFactory).
+	double maximumLatencyMs() const;
+	double effectiveLatencyMs() const;
 
 	FilterTable* filterTable = nullptr;
 	SendCardModel model;
 	std::vector<std::wstring> rowSources;
 	std::vector<std::wstring> ownChannels;
+	unsigned ownSampleRate = 0;
 
 	QComboBox* targetCombo = nullptr;
-	QComboBox* modeCombo = nullptr;
-	QLineEdit* latencyEdit = nullptr;
-	QCheckBox* compensateCheck = nullptr;
+	SegmentedControl* modeSegment = nullptr;
+	AudioKnob* latencyKnob = nullptr;
+	EditableValue* latencyValue = nullptr;
+	QLabel* latencyDefault = nullptr;
+	QToolButton* syncButton = nullptr;
 	QLabel* warning = nullptr;
 	// The routing section's fold toggle and folded summary. Hidden while the
 	// line has no endpoint, because then there is no routing view to fold.

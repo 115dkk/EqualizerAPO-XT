@@ -3733,6 +3733,36 @@ This folder is now the one the audio pipeline reads. The previous folder is no l
 <context>
     <name>SendCardEditor</name>
     <message>
+        <location filename="../widgets/cards/SendCardEditor.cpp" line="1"/>
+        <source>Export module</source>
+        <translation>내보내기 모듈</translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/SendCardEditor.cpp" line="1"/>
+        <source>Export to</source>
+        <translation>보낼 곳</translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/SendCardEditor.cpp" line="1"/>
+        <source>Mix</source>
+        <translation>섞기</translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/SendCardEditor.cpp" line="1"/>
+        <source>Replace</source>
+        <translation>바꾸기</translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/SendCardEditor.cpp" line="1"/>
+        <source>Sync latency</source>
+        <translation>지연 동기화</translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/SendCardEditor.cpp" line="1"/>
+        <source>How far the receiving endpoint plays behind this one. Double-click for the default.</source>
+        <translation>받는 엔드포인트가 이 장치보다 얼마나 늦게 재생하는지입니다. 두 번 누르면 기본값으로 돌아갑니다.</translation>
+    </message>
+    <message>
         <location filename="../widgets/cards/SendCardEditor.cpp" line="99"/>
         <source>To</source>
         <translation>받는 쪽</translation>
