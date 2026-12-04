@@ -8,6 +8,8 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
 
 ## Unreleased
 
+## v2.95.1 — 2026-12-04
+
 - **Windows 10에서 Editor 창에 테두리와 그림자가 생깁니다.** Flat 라이트 같은
   밝은 스킨에서는 Editor가 뒤에 겹친 밝은 창(파일 탐색기 포함)과 경계 없이
   붙어 보였습니다. 프로그램이 제목 표시줄을 직접 그리는 창에는 Windows 10이

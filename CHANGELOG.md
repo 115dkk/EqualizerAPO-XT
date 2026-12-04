@@ -14,6 +14,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.95.1 — 2026-12-04
+
 - **The Editor window has an edge and a shadow on Windows 10.** With a light
   skin such as Flat light, the Editor ran straight into a light window
   behind it, File Explorer included, because Windows 10 draws no border or
