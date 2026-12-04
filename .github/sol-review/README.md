@@ -49,7 +49,8 @@ policy text.
 - Both passes must finish for a verdict. When one fails, times out or reports
   `complete=false`, the review is a `COMMENT` that keeps every valid finding
   and says which pass did not finish. Findings both passes made at the same
-  lines are posted once.
+  lines are posted once only when they are word for word the same; a minor and
+  a blocking finding at the same lines are both posted.
 - Findings go on their lines as inline review comments, labelled with the pass
   that made them. A finding on a line the diff does not show goes in the
   review body with a link to the Files changed view and a pinned link to the
@@ -65,8 +66,12 @@ policy text.
   one, and an approval posted just before the head moved is dismissed too.
 - Binary files are not reviewed; they are listed in the body and the verdict
   comes from the other files.
-- An exhausted API credit (`insufficient_quota`, `billing_hard_limit_reached`,
-  `billing_not_active`) posts a one-line `COMMENT` starting with `[API 고갈]`.
+- An exhausted API credit posts a one-line `COMMENT` starting with
+  `[API 고갈]`. It is read from an error event in Codex's record of a failed
+  run (`insufficient_quota`, `billing_hard_limit_reached`,
+  `billing_not_active`, or Codex's own "Quota exceeded"), never from the
+  files the model read: the first trial, on the reviewer's own pull request,
+  took the codes in its source for a refusal.
 - GitHub refuses an Actions approval unless Settings, Actions, General,
   Workflow permissions, "Allow GitHub Actions to create and approve pull
   requests" is on. The review is then posted as a `COMMENT` that says so.
@@ -100,7 +105,7 @@ review, and an approval the bot left on an earlier head is dismissed.
   | Job | Holds | Does |
   | --- | --- | --- |
   | prepare | read token | Finds the pull request, decides the documentation-only skip, collects the false-positive verdicts, and works out the changed and visible lines from a blobless bare clone. Nothing is checked out and nothing of the pull request runs. |
-  | review (code, security) | OpenAI key, through codex-action's proxy | Checks out main and the pull request head (with its history) as data, writes the instructions and the prompt, and runs Codex. No GitHub token. |
+  | review (code, security) | OpenAI key, through codex-action's proxy | Checks out main and the pull request head (with its history) as data, writes the instructions and the prompt, and runs Codex. Codex gets no GitHub token; the action checks the actor's access with the job's read-only token. |
   | publish | write token | Checks both results against the prepare job's metadata and the current pull request, then posts one review. No OpenAI key. |
 
 - In the review job the key goes to codex-action's Responses API proxy on
@@ -127,6 +132,18 @@ review, and an approval the bot left on an earlier head is dismissed.
   commits.
 - A run without the `OPENAI_API_KEY` secret, such as a Dependabot pull
   request, posts a `COMMENT` saying why instead of a review.
+- What this protects the key from is the pull request's content and the
+  model. Anyone with write access can read repository secrets through a
+  workflow of their own, as on every GitHub repository; keeping the key from
+  them as well would take an environment secret limited to deployments from
+  main.
+- Binary files are left out of the review, but a file with a UTF-16 or
+  UTF-32 byte order mark is text (PowerShell and MSVC read such files as
+  source). When git sees no text diff for a file it can read, every line of
+  it counts as changed, so a blocking finding anywhere in it requests
+  changes. A submodule entry is listed as unreadable.
+- Error text in a notice is cleaned like model text: it can carry a file name
+  the pull request chose.
 
 ## Limits
 

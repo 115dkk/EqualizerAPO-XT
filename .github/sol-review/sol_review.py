@@ -566,7 +566,7 @@ class Git:
                 contents[spec] = None
                 continue
             if fields[1] != "blob":
-                contents[spec] = None
+                contents[spec] = NOT_A_BLOB
                 position += int(fields[2]) + 1
                 continue
             size = int(fields[2])
@@ -580,9 +580,24 @@ class Git:
                         ).decode("utf-8", errors="replace")
 
 
+# A changed entry that is not a file, such as a submodule's commit. It reads
+# as binary, so the file is listed as unreadable and preparation goes on.
+NOT_A_BLOB = b"\0"
+# Source in UTF-16 or UTF-32 carries NUL bytes but is text when its byte order
+# mark says so; PowerShell and MSVC read such files as source.
+BYTE_ORDER_MARKS = ((b"\xff\xfe\x00\x00", "utf-32-le"), (b"\x00\x00\xfe\xff", "utf-32-be"),
+                    (b"\xff\xfe", "utf-16-le"), (b"\xfe\xff", "utf-16-be"))
+
+
 def _text(raw):
     """Decoded text for counting lines, or None for a binary file. A file
     that is not UTF-8 is still text; its lines are counted the same way."""
+    for mark, encoding in BYTE_ORDER_MARKS:
+        if raw.startswith(mark):
+            try:
+                return raw[len(mark):].decode(encoding)
+            except UnicodeDecodeError:
+                return None
     if b"\0" in raw:
         return None
     try:
@@ -632,18 +647,24 @@ def prepare(event, output, git_path, request=api, clone=Git.clone):
         copy = {key: item.get(key) for key in ("filename", "previous_filename", "status")}
         normalized.append(copy)
         texts = {}
+        raws = {}
         for side, spec in sides[name].items():
             if spec is None:
                 continue
             raw = contents.get(spec)
             require(raw is not None, f"git has no blob for {spec.split(':', 1)[1]} on the {side} side")
+            raws[side] = raw
             texts[side] = _text(raw)
-        if any(text is None for text in texts.values()):
+        # What is reviewed is the file as the pull request leaves it, or as it
+        # was for a removed file; a binary base under a text head is reviewed.
+        primary = "base" if item.get("status") == "removed" else "head"
+        if texts.get(primary) is None:
             unreadable.append({"path": name, "reason": "binary"})
             info = patch_info(None)
         else:
             for side, text in texts.items():
-                line_limits[side][name] = len(text_lines(text))
+                if text is not None:
+                    line_limits[side][name] = len(text_lines(text))
             patch = item.get("patch")
             info = patch_info(patch)
             consistent = (isinstance(patch, str)
@@ -654,6 +675,15 @@ def prepare(event, output, git_path, request=api, clone=Git.clone):
                 if empty is None and (sides[name]["base"] is None or sides[name]["head"] is None):
                     empty = git.empty_blob()
                 info = patch_info(git.diff(sides[name]["base"] or empty, sides[name]["head"] or empty))
+                if (not info["additions"] and not info["deletions"]
+                        and raws.get("base") != raws.get("head")):
+                    # git saw no text diff (UTF-16 source, a binary base), so
+                    # nothing says which lines changed: every line may carry a
+                    # blocking finding, and an empty range would turn a real
+                    # one into an approval.
+                    for side, text in texts.items():
+                        if text is not None and line_limits[side][name] > 0:
+                            info["changed"][side] = [[1, line_limits[side][name]]]
         for side in ("head", "base"):
             changed[side][name] = info["changed"][side]
             visible[side][name] = info["diff"][side]
@@ -711,7 +741,10 @@ def sanitize(text, repository):
         return token
 
     text = re.sub(r"(?ms)^(`{3,}|~{3,})[^\n]*\n.*?^\1[ \t]*$", lambda match: hold(match.group(0)), str(text))
-    text = re.sub(r"(`+)(?!`)(.+?)(?<!`)\1(?!`)", lambda match: hold(match.group(0)), text)
+    # A backtick escaped with a backslash is a literal character in Markdown,
+    # not a code span, so it must not shield a mention or a link.
+    text = re.sub(r"(?<![`\\])((?:\\\\)*)(`+)(?!`)(.+?)(?<!`)\2(?!`)",
+                  lambda match: match.group(1) + hold(match.group(0)[len(match.group(1)):]), text)
     link = re.compile(r"(!?)\[([^\]\n]*)\]\(([^)\s]+)\)")
 
     def replace_link(match):
@@ -952,7 +985,9 @@ def _build_body(meta, review, kind, reason, body_findings, extra_note=None, usag
     if unreadable:
         body += "\n\n읽지 못한 파일(바이너리): " + ", ".join(code(item["path"]) for item in unreadable)
     if reason:
-        body += "\n\n### 리뷰 상태 안내\n" + reason
+        # Error text can carry names the pull request chose (a file name in a
+        # git error), so it is cleaned like model text.
+        body += "\n\n### 리뷰 상태 안내\n" + sanitize(reason, meta["repository"])
         body += "\n이는 코드 결함 판정이나 병합 차단 요청이 아닙니다."
     if review:
         if review["dropped"]:
@@ -1140,14 +1175,16 @@ def _load_usage(directory):
 def combine(passes):
     """The two passes as one review for verdict(): it approves or requests
     changes only when both passes finished and were valid, and every finding
-    of either pass counts. A finding both passes made at the same lines is
-    kept once."""
+    of either pass counts. Only a finding both passes made word for word is
+    kept once: two findings at the same lines can be different defects, or
+    one minor and one blocking, and neither may hide the other."""
     present = [(name, label, review) for name, label, review in passes if review is not None]
     findings = []
     seen = set()
     for name, _, review in present:
         for finding in review["findings"]:
-            key = (finding["path"], finding["side"], finding["line"], finding["end_line"], finding["category"])
+            key = tuple(finding[field] for field in ("path", "side", "line", "end_line", "category",
+                                                     "severity", "priority", "title", "evidence"))
             if key not in seen:
                 seen.add(key)
                 findings.append(finding | {"pass": name})
@@ -1186,13 +1223,15 @@ def publish(event, directory, enabled=False, request=api):
     except (ValueError, KeyError, TypeError, OSError) as error:
         current_files, listing_error = None, error
     if current_files is not None and docs_only(current_files):
+        print(f"pull request {pr_number} changes documentation only; not reviewed")
+        if not enabled:
+            return "dry-run: skipped: documentation only"
         # Nothing to review, but an approval left on an earlier head (one that
         # changed code before it was reverted) must not stand for this one.
         try:
             _dismiss_stale_approvals(repository, pr_number, head_sha, request)
         except Exception as error:
             print(f"stale approval cleanup failed: {type(error).__name__}: {str(error)[:300]}")
-        print(f"pull request {pr_number} changes documentation only; not reviewed")
         return "skipped: documentation only"
     base_sha = pr.get("base", {}).get("sha")
     require(isinstance(base_sha, str) and SHA.fullmatch(base_sha), "Invalid current base SHA")

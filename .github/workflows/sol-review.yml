@@ -15,10 +15,11 @@ name: Sol PR review
 #   prepare  read token, no OpenAI key. Finds the pull request, skips one that
 #            changes documentation only, and works out the changed lines from
 #            a bare clone. Checks out and runs nothing of the pull request.
-#   review   OpenAI key (held by codex-action's proxy, not by Codex), no
-#            GitHub token. Checks out the head as data; Codex reads it in a
-#            read-only sandbox without network for its commands, from an empty
-#            working directory, with sudo gone.
+#   review   OpenAI key (held by codex-action's proxy, not by Codex). Codex
+#            gets no GitHub token; the action's own access check uses the
+#            job's read-only one. Checks out the head as data; Codex reads it
+#            in a read-only sandbox without network for its commands, from an
+#            empty working directory, with sudo gone.
 #   publish  write token, no OpenAI key. Checks the two results against the
 #            prepare job's metadata and posts one review.
 on:

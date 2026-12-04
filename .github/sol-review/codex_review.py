@@ -25,7 +25,9 @@ EFFORTS = ("low", "medium", "high", "xhigh", "max")
 GUIDES = {"code": "guide-code.md", "security": "guide-security.md"}
 # The repository rules the model gets as trusted text, read from main.
 RULES = ("CLAUDE.md", "SECURITY.md")
-QUOTA_CODES = ("insufficient_quota", "billing_hard_limit_reached", "billing_not_active")
+# How a refusal for want of credit shows in an error event of Codex's record:
+# OpenAI's codes, and the message Codex itself gives for them.
+QUOTA_MARKS = ("insufficient_quota", "billing_hard_limit_reached", "billing_not_active", "Quota exceeded")
 USAGE_FIELDS = ("input_tokens", "cached_input_tokens", "cache_write_input_tokens",
                 "output_tokens", "reasoning_output_tokens")
 LABELS = dict(PASSES)
@@ -151,10 +153,26 @@ def usage(codex_home):
 
 
 def quota_refused(codex_home):
-    """Whether OpenAI refused the run for want of credit. Only these codes
-    are looked for in Codex's record."""
-    return any(code in path.read_text(encoding="utf-8", errors="replace")
-               for path in _rollouts(codex_home) for code in QUOTA_CODES)
+    """Whether OpenAI refused the run for want of credit. Only error events
+    count: the record also holds every file the model read, and a pull request
+    that merely mentions a quota code must not read as a refusal (the first
+    trial of this reviewer, on its own pull request, did)."""
+    for path in _rollouts(codex_home):
+        for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+            try:
+                event = json.loads(line)
+            except ValueError:
+                continue
+            if not isinstance(event, dict):
+                continue
+            payload = event.get("payload")
+            kinds = (event.get("type"), payload.get("type") if isinstance(payload, dict) else None)
+            if not any(isinstance(kind, str) and "error" in kind for kind in kinds):
+                continue
+            text = json.dumps(payload if payload is not None else event, ensure_ascii=False)
+            if any(mark in text for mark in QUOTA_MARKS):
+                return True
+    return False
 
 
 def collect(args):
@@ -165,7 +183,7 @@ def collect(args):
     counts = usage(args.codex_home)
     if counts is not None:
         (out / "usage.json").write_text(json.dumps(counts), encoding="utf-8")
-    if quota_refused(args.codex_home):
+    if args.outcome != "success" and quota_refused(args.codex_home):
         _failure(out, "quota", "quota")
         return
     if args.outcome != "success":

@@ -846,6 +846,48 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(meta["reviewable"], ["file.rs"])
         self.assertEqual(data["binary_files"], ["logo.png"])
 
+    def test_utf16_source_is_reviewed_with_every_line_changed(self):
+        # PowerShell and MSVC read BOM-marked UTF-16 as source; git and GitHub
+        # see binary, so no patch says which lines changed.
+        old = "\ufeffWrite-Host 'a'\r\nWrite-Host 'b'\r\n".encode("utf-16-le")
+        new = "\ufeffWrite-Host 'a'\r\nInvoke-Evil\r\nWrite-Host 'b'\r\n".encode("utf-16-le")
+        self.github.files = [file_record("tools/run.ps1") | {"patch": None, "additions": 0, "deletions": 0}]
+        self.prepare(FakeGit({f"{MERGE_BASE}:tools/run.ps1": old, f"{HEAD}:tools/run.ps1": new}))
+        meta, data = self.prepared()
+        self.assertEqual(meta["unreadable_files"], [])
+        self.assertEqual(meta["reviewable"], ["tools/run.ps1"])
+        self.assertEqual(meta["line_limits"]["head"]["tools/run.ps1"], 3)
+        self.assertEqual(meta["changed_lines"]["head"]["tools/run.ps1"], [[1, 3]])
+        self.assertEqual(meta["diff_lines"]["head"]["tools/run.ps1"], [])
+        value = result([finding(path="tools/run.ps1", line=2, severity="blocking", category="security")],
+                       reviewed=["tools/run.ps1"])
+        self.assertEqual(review.verdict(review.validate_result(value, meta), meta), "REQUEST_CHANGES")
+        self.assertEqual(data["binary_files"], [])
+
+    def test_a_binary_base_under_a_text_head_is_reviewed(self):
+        self.github.files = [file_record("run.cmd") | {"patch": None}]
+        self.prepare(FakeGit({f"{MERGE_BASE}:run.cmd": b"\0\1\2", f"{HEAD}:run.cmd": b"echo a\necho b\n"}))
+        meta, _ = self.prepared()
+        self.assertEqual(meta["reviewable"], ["run.cmd"])
+        self.assertEqual(meta["changed_lines"]["head"]["run.cmd"], [[1, 2]])
+        self.assertNotIn("run.cmd", meta["line_limits"]["base"])
+
+    def test_a_submodule_entry_is_unreadable_and_preparation_goes_on(self):
+        self.github.files = [file_record("file.rs"), file_record("deps/sub") | {"patch": None}]
+        self.github.pr["changed_files"] = 2
+        self.github.associated = [copy.deepcopy(self.github.pr)]
+        git = FakeGit({f"{MERGE_BASE}:deps/sub": review.NOT_A_BLOB, f"{HEAD}:deps/sub": review.NOT_A_BLOB})
+        self.assertEqual(self.prepare(git)[0], "review")
+        meta, _ = self.prepared()
+        self.assertEqual(meta["unreadable_files"], [{"path": "deps/sub", "reason": "binary"}])
+
+    def test_an_unchanged_renamed_file_has_no_changed_lines(self):
+        self.github.files = [file_record("new.rs", status="renamed") | {
+            "previous_filename": "old.rs", "patch": None, "additions": 0, "deletions": 0}]
+        self.prepare(FakeGit({f"{MERGE_BASE}:old.rs": b"same\n", f"{HEAD}:new.rs": b"same\n"}))
+        meta, _ = self.prepared()
+        self.assertEqual(meta["changed_lines"]["head"]["new.rs"], [])
+
     def test_renamed_file_reads_its_base_side_under_the_old_name(self):
         self.github.files = [file_record("new.rs", status="renamed") | {"previous_filename": "old.rs"}]
         git = FakeGit({f"{MERGE_BASE}:old.rs": b"old\nbad\n", f"{HEAD}:new.rs": b"old\ngood\n"})
@@ -935,6 +977,15 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual([item[0].split("/reviews/")[1].split("/")[0]
                           for item in self.github.writes if "/dismissals" in item[0]], ["41"])
 
+    def test_a_docs_only_dry_run_writes_nothing(self):
+        self.github.files = [file_record("docs/a.md")]
+        self.github.review_history = [{"id": 41, "state": "APPROVED", "commit_id": "d" * 40,
+                                       "user": {"login": "github-actions[bot]"}}]
+        with patch("builtins.print"):
+            self.assertEqual(review.publish(workflow_event(), self.directory, False, self.github.request),
+                             "dry-run: skipped: documentation only")
+        self.assertEqual(self.github.writes, [])
+
     def test_security_pass_blocking_finding_requests_changes(self):
         security = result([finding(severity="blocking", category="security", title="[P0] Escape the path")])
         self.assertEqual(self.publish(security=security), "REQUEST_CHANGES")
@@ -973,6 +1024,12 @@ class ReviewTests(unittest.TestCase):
         (self.directory / "code" / "failure.json").write_text(json.dumps({"stage": "prepare", "reason": "x"}))
         self.assertEqual(review.publish(workflow_event(), self.directory, True, self.github.request), "COMMENT")
         self.assertIn("코드 리뷰: Invalid failure record", self.posted_reviews()[0]["body"])
+
+    def test_a_minor_finding_never_hides_a_blocking_one_at_the_same_lines(self):
+        minor = finding(severity="minor", category="security", title="[P2] Minor note")
+        blocking = finding(severity="blocking", category="security", title="[P0] Real hole")
+        self.assertEqual(self.publish(value=result([minor]), security=result([blocking])), "REQUEST_CHANGES")
+        self.assertEqual(len(self.posted_reviews()[0]["comments"]), 2)
 
     def test_the_same_finding_from_both_passes_is_posted_once(self):
         same = finding(severity="blocking", category="security")
@@ -1019,6 +1076,24 @@ class ReviewTests(unittest.TestCase):
         self.assertIn("코드 리뷰 토큰: 입력 357,078", body)
         self.assertIn("본문 크기 제한으로 지적 1건", body)
 
+    def test_a_failure_reason_is_cleaned_before_posting(self):
+        (self.directory / "failure.json").write_text(json.dumps(
+            {"stage": "prepare", "reason": "ValueError: git has no blob for @victim [x](https://evil.test/a)"}))
+        self.assertEqual(review.publish(workflow_event(), self.directory, True, self.github.request), "COMMENT")
+        body = self.posted_reviews()[0]["body"]
+        self.assertIn("@\u2060victim", body)
+        self.assertNotIn("[x](https://evil.test/a)", body)
+
+    def test_an_escaped_backtick_does_not_shield_a_mention(self):
+        # An escaped backtick is literal text in Markdown; an escaped backslash
+        # before a backtick leaves the backtick opening a real code span.
+        escaped = r"\`@victim\` and `@kept`"
+        clean = review.sanitize(escaped, REPOSITORY)
+        self.assertIn(r"\`@" + "\u2060" + r"victim\`", clean)
+        self.assertIn("`@kept`", clean)
+        code_span = review.sanitize(r"\\`@code`", REPOSITORY)
+        self.assertEqual(code_span, r"\\`@code`")
+
     def test_a_title_without_its_priority_tag_gets_one(self):
         processed = review.validate_result(result([finding(priority=1, title="Fix the bound")]), metadata())
         self.assertEqual(processed["findings"][0]["title"], "[P1] Fix the bound")
@@ -1061,6 +1136,8 @@ class FakeGit:
     def diff(self, old, new):
         import difflib
         self.calls.append(("diff", old, new))
+        if b"\0" in self.store[old] or b"\0" in self.store[new]:
+            return "Binary files a and b differ\n"
         a = self.store[old].decode().splitlines(keepends=True)
         b = self.store[new].decode().splitlines(keepends=True)
         return "".join(difflib.unified_diff(a, b, "a", "b", n=3))
@@ -1175,6 +1252,31 @@ class CodexReviewTests(unittest.TestCase):
         failure = json.loads((self.directory / "code" / "failure.json").read_text())
         self.assertEqual(failure, {"stage": "quota", "reason": "quota"})
         self.assertFalse((self.directory / "code" / "result.json").exists())
+
+    def test_a_quota_code_the_model_read_is_not_a_refusal(self):
+        # The first trial reviewed this reviewer, whose source names the codes;
+        # the record of a file read is not an error event.
+        read = {"type": "response_item", "payload": {"type": "function_call_output",
+                                                     "output": 'QUOTA_MARKS = ("insufficient_quota", "Quota exceeded")'}}
+        self.rollout(read)
+        (self.root / "last.json").write_text(json.dumps(result()))
+        codex_review.collect(self.args())
+        self.assertTrue((self.directory / "code" / "result.json").exists())
+        self.assertFalse((self.directory / "code" / "failure.json").exists())
+        self.assertFalse(codex_review.quota_refused(self.codex_home))
+
+    def test_a_refusal_after_a_successful_run_does_not_hide_its_result(self):
+        self.rollout({"type": "event_msg", "payload": {"type": "error", "message": "Quota exceeded."}})
+        (self.root / "last.json").write_text(json.dumps(result()))
+        codex_review.collect(self.args(outcome="success"))
+        self.assertTrue((self.directory / "code" / "result.json").exists())
+
+    def test_codex_own_quota_message_counts_as_a_refusal(self):
+        self.rollout({"type": "event_msg", "payload": {"type": "error",
+                                                       "message": "Quota exceeded. Check your plan and billing details."}})
+        codex_review.collect(self.args(outcome="failure"))
+        self.assertEqual(json.loads((self.directory / "code" / "failure.json").read_text()),
+                         {"stage": "quota", "reason": "quota"})
 
     def test_collect_records_a_failed_or_unreadable_run(self):
         for outcome, last in (("failure", json.dumps(result())), ("success", "not json"),
