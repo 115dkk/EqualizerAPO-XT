@@ -136,3 +136,18 @@ at the default period, at 96 frames fresh, at 96 and at 128 frames after a
 running default-period stream was switched, and at the default period
 again, with no silent packets in any of them. The engine locks the APO
 again for the new period; a convolution follows it.
+
+The runner's reading above did not include the convolution. The round wrote
+`gate-impulse.wav` at the rate the baseline recorded, which is the recording
+side's: on the hosted runner `CABLE Output` came up at 44100 Hz while
+`CABLE Input` ran at 48000 Hz. The engine refuses an impulse response at
+another rate than the device's, so the -20.01 dB is the preamp alone; the
+audio engine's log of every run held the refusal. The gate now sets both
+sides of the cable to 48000 Hz before measuring (`PKEY_AudioEngine_DeviceFormat`,
+then a restart of the audio service), records the two rates in the summary
+(`cableFormat`), and writes each impulse response at the rate of the
+endpoint it is for. PR #599 found this when its own `render-tail` phase made
+the same mistake. On the runner the recording endpoint's `Properties` key
+refuses Administrators a write, so the gate first makes Administrators its
+owner and gives them full access, which is what the product's install does
+to an endpoint key it cannot write (`ownershipTaken` in the summary).

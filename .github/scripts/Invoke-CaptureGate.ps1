@@ -126,6 +126,10 @@ if (-not $VbCableUrl) { $VbCableUrl = $driverPins.VbCable.Url }
 if (-not $VbCableSha256) { $VbCableSha256 = $driverPins.VbCable.Sha256 }
 
 $renderConnection = "CABLE Input"
+# Both sides of the cable run at this rate (maintainer decision 2026-12-04:
+# the common rate, and one a user can set). The hosted runner brings CABLE
+# Output up at 44100 Hz while CABLE Input runs at 48000 Hz.
+$cableRate = 48000
 $captureConnection = "CABLE Output"
 $measurements = @(
     [pscustomobject]@{ Name = "baseline";         Category = "default";        Raw = $false; ExpectGainDb = 0.0;       ToleranceDb = 1.5;          Required = $true;  Note = "the cable at unity before any APO" }
@@ -251,6 +255,7 @@ $plan = [pscustomobject]@{
     SendRound = $sendRound
     PluginLoad = $pluginLoad
     ChildChain = $childChain
+    CableRate = $cableRate
     RenderTail = $renderTail
     AsanApoDirectory = $AsanApoDirectory
     StageRoot = $StageRoot
@@ -408,6 +413,97 @@ function Get-EndpointMixRate([string] $flow, [string] $endpointGuid) {
     $blob = $props.PSObject.Properties["{f19f064d-082c-4e27-bc73-6882a1bb8e4c},0"]
     if (-not $blob -or $blob.Value.Length -lt 16) { return $null }
     return [int][BitConverter]::ToUInt32([byte[]]$blob.Value, 12)
+}
+
+# Makes Administrators the owner of one HKLM key and gives them full access to
+# it, which is what the product does to an endpoint's key when it cannot write
+# there (WindowsRegistry::takeOwnership and makeWritable, called from
+# DeviceAPOInfo). A capture endpoint's Properties key refuses Administrators a
+# write on the hosted runner (PR #600's first run).
+function Grant-AdministratorsKeyAccess([string] $subKey) {
+    if (-not ('CaptureGateTokenPrivilege' -as [type])) {
+        Add-Type -TypeDefinition @'
+using System;
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+public static class CaptureGateTokenPrivilege {
+    [StructLayout(LayoutKind.Sequential, Pack = 4)]
+    private struct TokenPrivileges { public int Count; public long Luid; public int Attributes; }
+    [DllImport("advapi32.dll", SetLastError = true)]
+    private static extern bool OpenProcessToken(IntPtr process, int access, out IntPtr token);
+    [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    private static extern bool LookupPrivilegeValue(string system, string name, out long luid);
+    [DllImport("advapi32.dll", SetLastError = true)]
+    private static extern bool AdjustTokenPrivileges(IntPtr token, bool disableAll, ref TokenPrivileges state, int length, IntPtr previous, IntPtr returned);
+    [DllImport("kernel32.dll")]
+    private static extern IntPtr GetCurrentProcess();
+    [DllImport("kernel32.dll")]
+    private static extern bool CloseHandle(IntPtr handle);
+    public static void Enable(string name) {
+        IntPtr token;
+        // TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY
+        if (!OpenProcessToken(GetCurrentProcess(), 0x28, out token)) throw new Win32Exception();
+        try {
+            var state = new TokenPrivileges { Count = 1, Attributes = 2 };
+            if (!LookupPrivilegeValue(null, name, out state.Luid)) throw new Win32Exception();
+            if (!AdjustTokenPrivileges(token, false, ref state, 0, IntPtr.Zero, IntPtr.Zero)) throw new Win32Exception();
+            int error = Marshal.GetLastWin32Error();
+            // ERROR_NOT_ALL_ASSIGNED: the token does not hold the privilege.
+            if (error == 1300) throw new Win32Exception(error, name + " is not held by this process");
+        } finally {
+            CloseHandle(token);
+        }
+    }
+}
+'@
+    }
+    [CaptureGateTokenPrivilege]::Enable("SeTakeOwnershipPrivilege")
+    $administrators = [System.Security.Principal.SecurityIdentifier]::new("S-1-5-32-544")
+    $readWrite = [Microsoft.Win32.RegistryKeyPermissionCheck]::ReadWriteSubTree
+    $rights = [System.Security.AccessControl.RegistryRights]
+    $key = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey($subKey, $readWrite, $rights::TakeOwnership)
+    if (-not $key) { throw "HKLM\$subKey does not exist" }
+    try {
+        $security = $key.GetAccessControl([System.Security.AccessControl.AccessControlSections]::None)
+        $security.SetOwner($administrators)
+        $key.SetAccessControl($security)
+    } finally { $key.Close() }
+    $key = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey($subKey, $readWrite, $rights::ChangePermissions -bor $rights::ReadPermissions)
+    try {
+        $security = $key.GetAccessControl()
+        $security.AddAccessRule([System.Security.AccessControl.RegistryAccessRule]::new($administrators, $rights::FullControl,
+            [System.Security.AccessControl.InheritanceFlags]::ContainerInherit, [System.Security.AccessControl.PropagationFlags]::None,
+            [System.Security.AccessControl.AccessControlType]::Allow))
+        $key.SetAccessControl($security)
+    } finally { $key.Close() }
+}
+
+# Sets an endpoint's shared-mode rate in PKEY_AudioEngine_DeviceFormat (the
+# value the Sound control panel's default format writes) and keeps the
+# channel count and sample size. True when it changed something; the audio
+# service reads the value when it starts. When the write is refused, the key
+# is made writable the way the product's install makes it, and the write
+# repeated; $granted (a list) then records the endpoint.
+function Set-EndpointMixRate([string] $flow, [string] $endpointGuid, [int] $rate, [System.Collections.ArrayList] $granted) {
+    $subKey = "SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\$flow\$endpointGuid\Properties"
+    $key = "Registry::HKEY_LOCAL_MACHINE\$subKey"
+    $name = "{f19f064d-082c-4e27-bc73-6882a1bb8e4c},0"
+    $property = (Get-ItemProperty -Path $key -ErrorAction Stop).PSObject.Properties[$name]
+    if (-not $property -or $property.Value.Length -lt 24) { throw "$flow $endpointGuid has no device format" }
+    [byte[]] $blob = $property.Value
+    if ([BitConverter]::ToUInt32($blob, 12) -eq $rate) { return $false }
+    $blockAlign = [BitConverter]::ToUInt16($blob, 20)
+    [BitConverter]::GetBytes([uint32]$rate).CopyTo($blob, 12)
+    [BitConverter]::GetBytes([uint32]($rate * $blockAlign)).CopyTo($blob, 16)
+    try {
+        Set-ItemProperty -Path $key -Name $name -Value $blob -Type Binary -ErrorAction Stop
+    } catch {
+        Write-Host "cable format: $flow refused the write ($($_.Exception.Message)); taking ownership of its Properties key"
+        Grant-AdministratorsKeyAccess $subKey
+        Set-ItemProperty -Path $key -Name $name -Value $blob -Type Binary -ErrorAction Stop
+        if ($null -ne $granted) { [void]$granted.Add($flow) }
+    }
+    return $true
 }
 
 # The effect chain an endpoint's FxProperties names, as "LFX=... GFX=...".
@@ -764,6 +860,32 @@ if ($endpoints) {
     $summary.driver = "installed"
 }
 $summary.endpoints = [ordered]@{ render = $endpoints.Render; capture = $endpoints.Capture }
+# A convolution impulse response is refused at another rate than its
+# endpoint's. With the two sides apart, the low-latency and render-tail
+# phases once ran without their convolution (PR #599). Impulse responses
+# still follow each endpoint's own rate in case setting it did not take.
+$cableFormat = [ordered]@{ target = $cableRate; changed = @(); ownershipTaken = [System.Collections.ArrayList]::new(); render = $null; capture = $null; error = $null }
+foreach ($side in @(@{ Flow = "Render"; Guid = $endpoints.Render }, @{ Flow = "Capture"; Guid = $endpoints.Capture })) {
+    try {
+        if (Set-EndpointMixRate $side.Flow $side.Guid $cableRate $cableFormat.ownershipTaken) { $cableFormat.changed += $side.Flow }
+    } catch {
+        $cableFormat.error = "$($side.Flow): $($_.Exception.Message)"
+        Write-Warning "cable format: $($cableFormat.error)"
+    }
+}
+if ($cableFormat.changed.Count -gt 0) {
+    try { Restart-Service -Name AudioEndpointBuilder -Force -ErrorAction Stop } catch { Write-Warning "Restart AudioEndpointBuilder: $($_.Exception.Message)" }
+    try { Start-Service -Name AudioSrv -ErrorAction Stop } catch { Write-Warning "Start-Service AudioSrv: $($_.Exception.Message)" }
+    $endpoints = Wait-CableEndpoints 90
+    if (-not $endpoints) { throw "the cable endpoints did not come back after their format was set to $cableRate Hz" }
+}
+$cableFormat.render = Get-EndpointMixRate "Render" $endpoints.Render
+$cableFormat.capture = Get-EndpointMixRate "Capture" $endpoints.Capture
+$summary.cableFormat = [pscustomobject]$cableFormat
+Write-Host "cable format: playback $($cableFormat.render) Hz, recording $($cableFormat.capture) Hz (changed: $($cableFormat.changed -join ', '))"
+if ($cableFormat.render -ne $cableRate -or $cableFormat.capture -ne $cableRate) {
+    Write-Warning "the cable is not at $cableRate Hz on both sides; impulse responses follow each endpoint's own rate"
+}
 Write-Host "render endpoint  $($endpoints.Render)"
 Write-Host "capture endpoint $($endpoints.Capture)"
 Save-EndpointSnapshot $endpoints.Capture "10-before"
@@ -1129,8 +1251,10 @@ if ($Phases -contains "plugin-load") {
 # ---------------------------------------------------------------------------
 if ($Phases -contains "low-latency") {
     Write-Phase "low-latency: the playback endpoint, a convolution, the engine's smallest period"
-    $baseline = $summary.measurements | Where-Object { $_.name -eq "baseline" } | Select-Object -First 1
-    $impulseRate = if ($baseline -and $baseline.rate) { [int]$baseline.rate } else { 48000 }
+    # The impulse response is for the playback endpoint, so it takes that
+    # endpoint's rate, not the recording side's the baseline measured.
+    $impulseRate = Get-EndpointMixRate "Render" $endpoints.Render
+    if (-not $impulseRate) { $impulseRate = $cableRate }
     $impulse = Join-Path $configDir "gate-impulse.wav"
     Write-ImpulseWav $impulse $impulseRate 4096
     $lowLatencyConfig = "Preamp: $($PreampDb.ToString([cultureinfo]::InvariantCulture)) dB`r`nConvolution: gate-impulse.wav`r`n"
@@ -1334,7 +1458,7 @@ if ($Phases -contains "render-tail") {
     # click every 250 ms up to 6.5 s, so a cut tail shows as missing clicks.
     Write-Phase "render-tail: a tail keeps playing after the only application stops"
     $tailRate = Get-EndpointMixRate "Render" $endpoints.Render
-    if (-not $tailRate) { $tailRate = 48000 }
+    if (-not $tailRate) { $tailRate = $cableRate }
     Write-ClickTrainWav (Join-Path $configDir "gate-clicks.wav") $tailRate $renderTail.ClickSpacingMs $renderTail.LastClickMs
     $tailConfig = "Device: $($endpoints.Render)`r`nConvolution: gate-clicks.wav`r`n"
     Set-GateConfig $tailConfig
