@@ -161,7 +161,8 @@ Current work areas:
     [#595](https://github.com/115dkk/EqualizerAPO-XT/pull/595),
     [#596](https://github.com/115dkk/EqualizerAPO-XT/pull/596),
     [#598](https://github.com/115dkk/EqualizerAPO-XT/pull/598),
-    [#601](https://github.com/115dkk/EqualizerAPO-XT/pull/601)). There is no app to download yet.
+    [#601](https://github.com/115dkk/EqualizerAPO-XT/pull/601),
+    [#602](https://github.com/115dkk/EqualizerAPO-XT/pull/602)). There is no app to download yet.
     So far the same filter engine builds for Android (arm64) and matches the
     32 Windows audio regression references, and the Editor builds as an
     Android APK. That app receives playback through Shizuku without the
@@ -180,12 +181,12 @@ Current work areas:
     carried the runtimes separately (a glibc loader for the Linux ones, Wine
     and FEX for the Windows ones). Four of them have since processed music
     that was actually playing, in the same test app: one Linux plug-in and
-    three Windows ones, one of which keeps up in real time only with its
-    settings lowered. Those runtimes and the filter that connects Windows
-    plug-ins are not in the repository or in any release. The design and
-    the measurements are in [ADR 0002](docs/adr/0002-android-port.md)
-    (Korean). Putting those runtimes into the app and distribution are
-    still open.
+    three Windows ones, the heaviest of which needs 20 ms more delay to
+    keep up without missed blocks. Those runtimes and the filter that
+    connects Windows plug-ins are not in the repository or in any release.
+    The design and the measurements are in
+    [ADR 0002](docs/adr/0002-android-port.md) (Korean). Putting those
+    runtimes into the app and distribution are still open.
 
 ## Features
 
