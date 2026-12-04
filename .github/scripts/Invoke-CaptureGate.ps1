@@ -397,6 +397,19 @@ function Write-ClickTrainWav([string] $path, [int] $rate, [int] $spacingMs, [int
     }
 }
 
+# The sample rate of an endpoint's shared-mode format (PKEY_AudioEngine_DeviceFormat,
+# a WAVEFORMATEX behind an 8-byte header), or $null. The engine refuses an impulse
+# response at another rate, so a convolution for the playback side must be
+# written at the playback side's rate: on the hosted runner CABLE Input runs at
+# 48000 Hz while CABLE Output records at 44100 Hz.
+function Get-EndpointMixRate([string] $flow, [string] $endpointGuid) {
+    $props = Get-ItemProperty -Path "Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\$flow\$endpointGuid\Properties" -ErrorAction SilentlyContinue
+    if (-not $props) { return $null }
+    $blob = $props.PSObject.Properties["{f19f064d-082c-4e27-bc73-6882a1bb8e4c},0"]
+    if (-not $blob -or $blob.Value.Length -lt 16) { return $null }
+    return [int][BitConverter]::ToUInt32([byte[]]$blob.Value, 12)
+}
+
 # The effect chain an endpoint's FxProperties names, as "LFX=... GFX=...".
 function Get-EffectChain([string] $flow, [string] $endpointGuid) {
     return Format-ApoEffectChain -FxProperties (Get-ApoFxProperties -Flow $flow -EndpointGuid $endpointGuid)
@@ -1320,8 +1333,8 @@ if ($Phases -contains "render-tail") {
     # cable's recording side is captured; the configuration convolves with a
     # click every 250 ms up to 6.5 s, so a cut tail shows as missing clicks.
     Write-Phase "render-tail: a tail keeps playing after the only application stops"
-    $baseline = $summary.measurements | Where-Object { $_.name -eq "baseline" } | Select-Object -First 1
-    $tailRate = if ($baseline -and $baseline.rate) { [int]$baseline.rate } else { 48000 }
+    $tailRate = Get-EndpointMixRate "Render" $endpoints.Render
+    if (-not $tailRate) { $tailRate = 48000 }
     Write-ClickTrainWav (Join-Path $configDir "gate-clicks.wav") $tailRate $renderTail.ClickSpacingMs $renderTail.LastClickMs
     $tailConfig = "Device: $($endpoints.Render)`r`nConvolution: gate-clicks.wav`r`n"
     Set-GateConfig $tailConfig
