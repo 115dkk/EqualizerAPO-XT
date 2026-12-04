@@ -148,12 +148,13 @@ Inside the build container, with a fresh `XDG_CONFIG_HOME`:
 
 `--shot-shell phone` (the default) writes, per skin and mode, `_main`,
 `_module`, `_graph`, `_menu`, `_cardmenu`, `_picker`, `_combo`, `_resolution`,
+`_picker_search` (not Matrix, whose picker has no search field),
 `_filesheet`, `_saveas`,
 `_vstparams`, `_plugins`, `_plugins_empty`, `_plugins_error`,
 `_vstcard_windows`, `_vstparams_windows`, `_vstcard_windows_unavailable`,
 `_plugins_kinds`, `_plugins_consent`, `_plugins_unpacking`,
 `_plugins_storage`, `_closed`, `_message` and `_cards`; `_dark_states`
-per skin, `_vstparams_many` for studio dark, Heritage `_main` and `_menu`,
+per skin, `_vstparams_many` and `_vstparams_many_search` for studio dark, Heritage `_main` and `_menu`,
 studio dark at 360 x 800 (`_main`, `_plugins_consent` and `_cards`), and
 `shots.json`. Every scene is opened
 through the real widgets.
@@ -199,7 +200,8 @@ button by the cap it draws). Not listed, each for its reason: the app
 bar's own controls and the collapsed graph bar (shell chrome on their own
 metrics, 56 and 48 px), the rows of list sheets with what they carry (list
 rows, not boxed controls), a line edit's own action buttons (part of the
-field), the Heritage presentation (the old rows, not phone controls) and
+field; listed only when one sticks out of its field, as the skins' tool
+button minimum made the clear button hang under a one-line field), the Heritage presentation (the old rows, not phone controls) and
 multi-line controls. `PHONE_SQUARE` lists a card header's power switch the
 skin draws as a pill whose rendered cap shows a square corner.
 

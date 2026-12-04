@@ -421,8 +421,17 @@ void reportTall(const QWidget& root, const QString& name, const QString& skin)
 			|| (push != nullptr && !push->text().contains(QLatin1Char('\n')))
 			|| tool != nullptr
 			|| widget->objectName() == QLatin1String("EditableValue");
-		// A line edit's own action buttons are part of the field.
-		if (!boxed || qobject_cast<QLineEdit*>(widget->parentWidget()) != nullptr)
+		// A line edit's own action buttons (its clear button) are part of the
+		// field: listed only when they stick out of it, as the skins' tool
+		// button minimum once made them hang under a one-line field.
+		if (const auto* field = qobject_cast<QLineEdit*>(widget->parentWidget()))
+		{
+			if (tool != nullptr && !field->rect().contains(widget->geometry()))
+				std::printf("PHONE_TALL %s widget=%s in=QLineEdit#%s text=\"\" height=%d limit=%d\n", qPrintable(name),
+					widget->metaObject()->className(), qPrintable(field->objectName()), widget->height(), field->height());
+			continue;
+		}
+		if (!boxed)
 			continue;
 		bool exempt = false;
 		for (const QWidget* parent = widget; parent != nullptr && parent != &root && !exempt; parent = parent->parentWidget())
@@ -1283,6 +1292,14 @@ bool renderPhoneShot(const Options& options, const QSize& size, const QString& c
 				settleEvents();
 				BottomSheet* picker = window.findChild<BottomSheet*>(QStringLiteral("FilterPickerSheet"));
 				pickerShot = picker != nullptr && picker->isVisible() && shoot(QStringLiteral("picker"));
+				// Typed text brings up the field's clear button.
+				if (QLineEdit* search = pickerShot ? picker->findChild<QLineEdit*>() : nullptr)
+				{
+					search->setFocus(Qt::OtherFocusReason);
+					search->setText(QStringLiteral("VST"));
+					settleEvents();
+					pickerShot = shoot(QStringLiteral("picker_search"));
+				}
 				if (picker != nullptr)
 					picker->dismiss();
 			});
@@ -1357,6 +1374,13 @@ bool renderPhoneShot(const Options& options, const QSize& size, const QString& c
 		{
 			PhoneShotsVst::setParameterCount(40);
 			ok = vstScene(parameters, QStringLiteral("VstParameterSheet"), QStringLiteral("vstparams_many"), nullptr) && ok;
+			ok = vstScene(parameters, QStringLiteral("VstParameterSheet"), QStringLiteral("vstparams_many_search"), [&]() {
+				if (QLineEdit* filter = window.findChild<QLineEdit*>(QStringLiteral("VstParameterFilter")))
+				{
+					filter->setFocus(Qt::OtherFocusReason);
+					filter->setText(QStringLiteral("level"));
+				}
+			}) && ok;
 			PhoneShotsVst::setParameterCount(6);
 		}
 		QAbstractButton* locate = findVstButton(QString(), QStringLiteral("browse"));

@@ -41,7 +41,12 @@ QString listSheet(const SkinTokens& tokens)
 		// keeps no rule under the app bar.
 		"QTabWidget#MainTabWidget::pane { border: none; margin: 0px; padding: 0px; }"
 		// A spin box's own line edit fills the box; the box carries the height.
-		"QWidget#FilterCardBody QAbstractSpinBox > QLineEdit { min-height: 0px; }";
+		"QWidget#FilterCardBody QAbstractSpinBox > QLineEdit { min-height: 0px; }"
+		// A line edit's clear button is a QToolButton, so the skins' tool
+		// button rule gives it a desktop minimum height (34 px in Flat). Qt
+		// centres it for 18 px; held taller than the one-line field, it hung
+		// over the bottom edge.
+		"QLineEdit > QToolButton { min-height: 0px; min-width: 0px; padding: 0px; margin: 0px; border: none; }";
 	QString qss = QString::fromLatin1(sheet);
 	return SkinThemeData::substituteTokens(qss, tokens);
 }
