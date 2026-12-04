@@ -133,6 +133,11 @@ SOURCES += main.cpp\
 	../filters/SendFilter.cpp \
 	../filters/SendFilterFactory.cpp \
 	../filters/SendLink.cpp \
+	../filters/DitherCommand.cpp \
+	../filters/DitherFilter.cpp \
+	../filters/DitherFilterFactory.cpp \
+	../filters/dither/AirwindowsDither.cpp \
+	../filters/dither/DitherKernels.cpp \
 	../engine/IFilter.cpp \
 	guis/CopyFilterGUIScene.cpp \
 	guis/CopyFilterGUIForm.cpp \
@@ -563,6 +568,11 @@ HEADERS  += \
 	../filters/SendFilter.h \
 	../filters/SendFilterFactory.h \
 	../filters/SendLink.h \
+	../filters/DitherCommand.h \
+	../filters/DitherFilter.h \
+	../filters/DitherFilterFactory.h \
+	../filters/dither/AirwindowsDither.h \
+	../filters/dither/DitherKernels.h \
 	../filters/CopyFilterFactory.h \
 	../engine/IFilter.h \
 	../engine/IFilterFactory.h \

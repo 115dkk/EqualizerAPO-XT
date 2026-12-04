@@ -75,6 +75,16 @@ set(EAPO_ENGINE_SOURCES
     ${EAPO_ROOT}/filters/SendFilter.cpp
     ${EAPO_ROOT}/filters/SendFilterFactory.cpp
     ${EAPO_ROOT}/filters/SendLink.cpp
+    ${EAPO_ROOT}/filters/DitherCommand.h
+    ${EAPO_ROOT}/filters/DitherCommand.cpp
+    ${EAPO_ROOT}/filters/DitherFilter.h
+    ${EAPO_ROOT}/filters/DitherFilter.cpp
+    ${EAPO_ROOT}/filters/DitherFilterFactory.h
+    ${EAPO_ROOT}/filters/DitherFilterFactory.cpp
+    ${EAPO_ROOT}/filters/dither/AirwindowsDither.h
+    ${EAPO_ROOT}/filters/dither/AirwindowsDither.cpp
+    ${EAPO_ROOT}/filters/dither/DitherKernels.h
+    ${EAPO_ROOT}/filters/dither/DitherKernels.cpp
     ${EAPO_ROOT}/filters/DelayCommand.cpp
     ${EAPO_ROOT}/filters/DelayFilter.cpp
     ${EAPO_ROOT}/filters/DelayFilterFactory.cpp
