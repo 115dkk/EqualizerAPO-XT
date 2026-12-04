@@ -14,6 +14,29 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+- **An imported Include no longer leaves a tab on the original file.** On a
+  machine where the audio service cannot read the Downloads folder,
+  importing an Include from `config.txt` copied the included file and its
+  convolution IR into the configuration folder, and the copy played. A tab
+  that already had the original open kept showing the original: its
+  convolution card said the audio service could not read the IR, and
+  importing the IR from there failed with "Could not grant audio service
+  access". Such a tab now moves to the copy, keeps its unsaved edits, and
+  checks its files from the copy's folder. Import on a card in a file
+  outside the configuration folder now copies into the configuration
+  folder. Before, it copied next to that file, where the audio service
+  still could not read it. Covered by the Editor logic tests; not yet tried
+  again on the machine where it was reported.
+  ([#607](https://github.com/115dkk/EqualizerAPO-XT/pull/607))
+- **Only one Editor runs at a time.** Two Editors could be open on the same
+  configuration, and with instant mode on each saved its own copy of the
+  file over the other's edits. Starting the Editor again now brings the
+  running Editor to the front and opens the files it was started with
+  there. An Editor running as administrator cannot take files from a start
+  that is not, because Windows blocks the message; that start only brings
+  the window to the front.
+  ([#607](https://github.com/115dkk/EqualizerAPO-XT/pull/607))
+
 ## v2.94.1 — 2026-12-04
 
 - **Reverb tails no longer stop with the last application.** *Allow silent
