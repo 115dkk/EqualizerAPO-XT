@@ -21,7 +21,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 
-#include "Tests/TestHarness.h"
+#include "../TestHarness.h"
 #include "Tests/Vst3Bundle.h"
 #include "asio/HostEditServer.h"
 #include "filters/VSTPluginCommand.h"

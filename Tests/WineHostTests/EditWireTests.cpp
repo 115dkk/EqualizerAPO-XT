@@ -4,7 +4,7 @@
 	SPDX-License-Identifier: GPL-2.0-or-later
 */
 
-#include "Tests/TestHarness.h"
+#include "../TestHarness.h"
 #include "vst/winehost/EditWire.h"
 
 #include <bit>

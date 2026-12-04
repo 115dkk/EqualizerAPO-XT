@@ -266,7 +266,7 @@ void HostEditServer::stopAndJoinWorkers() noexcept
 		if (worker->control->pipe)
 			CancelIoEx(worker->control->pipe.get(), nullptr);
 	}
-	for (auto& worker : workers)
+	for (const auto& worker : workers)
 	{
 		if (worker->thread.joinable())
 			worker->thread.join();
