@@ -20,16 +20,25 @@ class VstSelfTestTest {
     @Test fun wrapperPreservesBothResultsIncludingPrivateLoadFailure() {
         val native = "{\"loaded\":true,\"latencyFrames\":1024,\"impulseAtLatency\":true,\"error\":\"\"}"
         val privateResult = VstSelfTest.failure("Private plug-in was refused")
+        val windows = "{\"opened\":true,\"parameters\":3}"
         assertEquals("{\"worker\":\"/native/libvst_audio_worker.so\",\"workerIsFile\":true," +
-            "\"nativeDir\":$native,\"privateDir\":$privateResult,\"expected\":{\"latencyFrames\":1024}}",
-            VstSelfTest.report("/native/libvst_audio_worker.so", true, native, privateResult))
+            "\"nativeDir\":$native,\"privateDir\":$privateResult,\"windowsEdit\":$windows," +
+            "\"expected\":{\"latencyFrames\":1024}}",
+            VstSelfTest.report("/native/libvst_audio_worker.so", true, native, privateResult, windows))
     }
 
     @Test fun wrapperRecordsMissingWorkerAndEscapesItsPath() {
         val failure = VstSelfTest.failure("No worker")
         assertEquals("{\"worker\":\"/a\\\"b\\\\c\\u000a\",\"workerIsFile\":false," +
-            "\"nativeDir\":$failure,\"privateDir\":$failure,\"expected\":{\"latencyFrames\":1024}}",
-            VstSelfTest.report("/a\"b\\c\n", false, failure, failure))
+            "\"nativeDir\":$failure,\"privateDir\":$failure,\"windowsEdit\":${VstSelfTest.windowsSkipped}," +
+            "\"expected\":{\"latencyFrames\":1024}}",
+            VstSelfTest.report("/a\"b\\c\n", false, failure, failure, VstSelfTest.windowsSkipped))
+    }
+
+    @Test fun windowsResultHasStableSkippedAndFailureObjects() {
+        assertEquals("{\"skipped\":\"no Windows plug-in\"}", VstSelfTest.windowsSkipped)
+        assertEquals("{\"error\":{\"status\":3,\"message\":\"timed out\"}}",
+            VstSelfTest.windowsFailure("timed out"))
     }
 
     @Test fun jsonStringsEscapeEveryControlCharacterAndKeepUnicode() {

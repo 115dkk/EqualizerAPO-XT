@@ -4842,9 +4842,9 @@ Change the file permissions or copy the files to the config directory.</source>
 <context>
     <name>VstCardBackendIsolated</name>
     <message>
-        <location filename="../widgets/cards/VstCardBackendIsolated.cpp" line="313"/>
-        <source>Parameters of Windows plug-ins cannot be shown on this phone yet.</source>
-        <translation>이 휴대폰에서는 아직 Windows 플러그인의 매개변수를 표시할 수 없습니다.</translation>
+        <location filename="../widgets/cards/VstCardBackendIsolated.cpp" line="655"/>
+        <source>The parameters of this Windows plug-in could not be opened: %1</source>
+        <translation>이 Windows 플러그인의 매개변수를 열지 못했습니다. %1</translation>
     </message>
     <message>
         <location filename="../widgets/cards/VstCardBackendIsolated.cpp" line="303"/>
@@ -4889,6 +4889,11 @@ Change the file permissions or copy the files to the config directory.</source>
 </context>
 <context>
     <name>VstParameterSheet</name>
+    <message>
+        <location filename="../phone/VstParameterSheet.cpp" line="168"/>
+        <source>Read-only</source>
+        <translation>읽기 전용</translation>
+    </message>
     <message>
         <location filename="../phone/VstParameterSheet.cpp" line="87"/>
         <source>Decrease %1</source>

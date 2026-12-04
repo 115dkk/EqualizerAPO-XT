@@ -190,10 +190,11 @@ Current work areas:
     on the phone the first time a Linux or Windows plug-in is imported
     (about 427 MB, after asking), and the plug-in sheet takes Linux
     (glibc, aarch64) and Windows (64-bit x86, single file) plug-ins. The
-    parameters of a Windows plug-in cannot be edited on the phone yet. The
-    design and the measurements are in
-    [ADR 0002](docs/adr/0002-android-port.md) (Korean). That parameter
-    screen and distribution are still open.
+    parameter sheet edits Windows plug-ins too: the engine host opens a
+    second instance of the plug-in for editing, and the card stores the
+    state it reads back. The design and the measurements are in
+    [ADR 0002](docs/adr/0002-android-port.md) (Korean). Distribution is
+    still open.
 
 ## Features
 

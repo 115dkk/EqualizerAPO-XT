@@ -4817,9 +4817,9 @@ Modifiez les autorisations des fichiers ou copiez les fichiers dans le dossier d
 <context>
     <name>VstCardBackendIsolated</name>
     <message>
-        <location filename="../widgets/cards/VstCardBackendIsolated.cpp" line="313"/>
-        <source>Parameters of Windows plug-ins cannot be shown on this phone yet.</source>
-        <translation>Les paramètres des plugins Windows ne peuvent pas encore être affichés sur ce téléphone.</translation>
+        <location filename="../widgets/cards/VstCardBackendIsolated.cpp" line="655"/>
+        <source>The parameters of this Windows plug-in could not be opened: %1</source>
+        <translation>Impossible d’ouvrir les paramètres de ce plugin Windows : %1</translation>
     </message>
     <message>
         <location filename="../widgets/cards/VstCardBackendIsolated.cpp" line="303"/>
@@ -4864,6 +4864,11 @@ Modifiez les autorisations des fichiers ou copiez les fichiers dans le dossier d
 </context>
 <context>
     <name>VstParameterSheet</name>
+    <message>
+        <location filename="../phone/VstParameterSheet.cpp" line="168"/>
+        <source>Read-only</source>
+        <translation>Lecture seule</translation>
+    </message>
     <message>
         <location filename="../phone/VstParameterSheet.cpp" line="87"/>
         <source>Decrease %1</source>

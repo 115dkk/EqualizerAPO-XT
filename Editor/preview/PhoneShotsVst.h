@@ -13,9 +13,11 @@
 #include <memory>
 #include <string>
 
+#include <QList>
 #include <QString>
 
 #include "Editor/widgets/cards/VstCardBackend.h"
+#include "Editor/widgets/cards/VstParameterPanel.h"
 #include "Editor/widgets/cards/VstPluginLibrary.h"
 
 namespace PhoneShotsVst
@@ -43,10 +45,19 @@ void setProgress(VstPluginLibrary::Activity activity, qint64 done = 0, qint64 to
 // The import under way fails with the backend's sentence: Idle, then failed().
 void failImport(const QString& message);
 
-// Whether the staged plug-in's backend answers as the phone's does for a
-// Windows plug-in: not loaded, its parameters out of reach, a quiet status.
-// The cards built already draw again.
-void setWindowsPlugin(bool windows);
+// How the staged plug-in's backend answers for a Windows plug-in. No: the
+// ordinary staged plug-in. Editable: the Windows engine host has opened an
+// edit session, so the plug-in is loaded and its parameters (a reverb's, with
+// the plug-in's own text and units, one of them read-only) open in the
+// parameter sheet. Unavailable: the edit session could not open; not loaded,
+// no parameters, the quiet status line the phone's backend gives. The cards
+// built already draw again.
+enum class WindowsPlugin { No, Editable, Unavailable };
+void setWindowsPlugin(WindowsPlugin state);
+
+// The parameters the staged plug-in lists now, as its parameter sheet reads
+// them (the gallery checks the sheet against them).
+QList<VstParameterSource::Parameter> parameters();
 
 // The factory's preview branch: a backend for the staged plug-in, or nullptr.
 std::unique_ptr<VstCardBackend> makeBackend(const std::wstring& path, const std::wstring& chunk,

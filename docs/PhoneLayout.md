@@ -150,23 +150,35 @@ Inside the build container, with a fresh `XDG_CONFIG_HOME`:
 `_module`, `_graph`, `_menu`, `_cardmenu`, `_picker`, `_combo`, `_resolution`,
 `_filesheet`, `_saveas`,
 `_vstparams`, `_plugins`, `_plugins_empty`, `_plugins_error`,
-`_vstcard_windows`, `_plugins_kinds`, `_plugins_consent`,
-`_plugins_unpacking`, `_plugins_storage`, `_closed`, `_message` and
-`_cards`; `_dark_states` per skin, `_vstparams_many` for studio dark,
-Heritage `_main` and `_menu`, studio dark at 360 x 800 (`_main`,
-`_plugins_consent` and `_cards`), and `shots.json`. Every scene is opened
+`_vstcard_windows`, `_vstparams_windows`, `_vstcard_windows_unavailable`,
+`_plugins_kinds`, `_plugins_consent`, `_plugins_unpacking`,
+`_plugins_storage`, `_closed`, `_message` and `_cards`; `_dark_states`
+per skin, `_vstparams_many` for studio dark, Heritage `_main` and `_menu`,
+studio dark at 360 x 800 (`_main`, `_plugins_consent` and `_cards`), and
+`shots.json`. Every scene is opened
 through the real widgets.
 The plug-in scenes for Linux and Windows plug-ins stage the library's
 states (`PhoneShotsVst::setProgress`, `failImport`, `setWindowsPlugin`):
 `_plugins_kinds` lists one plug-in of each kind with the Windows one
 checked, `_plugins_consent` is the question before the runtime is unpacked
-(426232451 bytes, so 427 MB), `_plugins_unpacking` the sheet at 39 %,
-`_plugins_storage` the sheet after unpacking ran out of storage, and
-`_vstcard_windows` the main view with the card of a Windows plug-in. The
-run fails unless the consent is asked exactly once for one import (a
-second report of the same state comes while the question is open), the
-answer No drops the import, and the card of a Windows plug-in offers no
-Parameters action.
+(426232451 bytes, so 427 MB), `_plugins_unpacking` the sheet at 39 % and
+`_plugins_storage` the sheet after unpacking ran out of storage.
+Besides the ordinary plug-in (`No`), `setWindowsPlugin` stages the card
+of a Windows plug-in in two states. `Editable` is the card once the
+Windows engine host has opened an edit session: `_vstcard_windows` shows
+it on the main view, loaded and with its Parameters action, and
+`_vstparams_windows` the parameter sheet that action opens, with a
+reverb's parameters as that host reports them (the plug-in's own text for
+each value with its unit, a long text that elides, and one read-only level
+shown muted with nothing to press).
+`Unavailable` is the card when the edit session could not open:
+`_vstcard_windows_unavailable` shows its quiet line and no Parameters
+action. The run fails unless the consent is asked exactly once for one
+import (a second report of the same state comes while the question is
+open), the answer No drops the import, the card with an edit session
+offers Parameters and the one without does not, and the sheet has one
+slider per writable parameter, none for the read-only one, and every value
+the host gives text for shows that text and its unit.
 The sample is home (`config.txt`) with a module beside it
 (`bass-boost.txt`); `_module` opens the module from its Include card, and
 the run fails unless the app bar's arrow and the Back key each lead back

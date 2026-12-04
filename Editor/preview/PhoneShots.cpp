@@ -41,6 +41,7 @@
 #include <QScrollBar>
 #include <QSettings>
 #include <QShortcut>
+#include <QSlider>
 #include <QSpinBox>
 #include <QStyleFactory>
 #include <QTabWidget>
@@ -927,10 +928,66 @@ void reportSheetCovered(MainWindow& window, const QString& name)
 	std::fflush(stdout);
 }
 
+// What is wrong with the parameter sheet of the staged Windows plug-in, or
+// nothing: every parameter has its row, a writable one with one slider and a
+// read-only one with nothing to press, the sheet has one slider per writable
+// parameter, and a value the host gives text for shows that text with its
+// unit after a no-break space.
+QString windowsSheetProblem(const BottomSheet& sheet)
+{
+	const QList<VstParameterSource::Parameter> parameters = PhoneShotsVst::parameters();
+	const QList<QWidget*> rows = sheet.findChildren<QWidget*>(QStringLiteral("VstParameterRow"));
+	auto visible = [](const auto& widgets) {
+		int count = 0;
+		for (const QWidget* widget : widgets)
+			count += widget->isVisible() ? 1 : 0;
+		return count;
+	};
+	int writable = 0;
+	bool readOnlyListed = false;
+	bool unitListed = false;
+	for (const VstParameterSource::Parameter& parameter : parameters)
+	{
+		QWidget* row = nullptr;
+		for (QWidget* candidate : rows)
+		{
+			const auto* name = candidate->findChild<QLabel*>(QStringLiteral("VstParameterName"));
+			if (name != nullptr && name->text() == parameter.name)
+				row = candidate;
+		}
+		if (row == nullptr)
+			return QStringLiteral("the parameter sheet has no row for %1").arg(parameter.name);
+		const int sliders = visible(row->findChildren<QSlider*>());
+		if (parameter.writable && sliders != 1)
+			return QStringLiteral("the parameter sheet shows %1 slider(s) for %2").arg(sliders).arg(parameter.name);
+		if (!parameter.writable && (sliders != 0 || visible(row->findChildren<QAbstractButton*>()) != 0))
+			return QStringLiteral("the parameter sheet offers controls for the read-only %1").arg(parameter.name);
+		writable += parameter.writable ? 1 : 0;
+		readOnlyListed = readOnlyListed || !parameter.writable;
+		if (parameter.display.isEmpty())
+			continue;
+		const QString expected = parameter.unit.isEmpty() ? parameter.display
+			: parameter.display + QChar(0x00A0) + parameter.unit;
+		const auto* value = row->findChild<QLabel*>(QStringLiteral("VstParameterValue"));
+		if (value == nullptr || value->text() != expected)
+			return QStringLiteral("the parameter sheet shows %1 as \"%2\", not the host's \"%3\"").arg(parameter.name,
+				value != nullptr ? value->text() : QString(), expected);
+		unitListed = unitListed || !parameter.unit.isEmpty();
+	}
+	const int sliders = visible(sheet.findChildren<QSlider*>());
+	if (sliders != writable)
+		return QStringLiteral("the parameter sheet shows %1 sliders for %2 writable parameters").arg(sliders).arg(writable);
+	if (!readOnlyListed || !unitListed)
+		return QStringLiteral("the staged Windows plug-in lists no read-only parameter or no value with a unit");
+	return {};
+}
+
 // Plug-ins built for Linux and Windows: the kinds in the plug-in sheet, the
-// consent to unpack their runtime, the unpacking, its storage failure, and a
-// VST card whose plug-in is a Windows one. The staged plug-in plays the
-// Windows one. Only the consent message when not all.
+// consent to unpack their runtime, the unpacking, its storage failure, and
+// the VST card of a Windows plug-in, with its parameter sheet while the
+// Windows engine host has an edit session open and without one when it
+// could not open. The staged plug-in plays the Windows one. Only the consent
+// message when not all.
 template<typename Shoot>
 bool shootForeignPlugins(MainWindow& window, FilterTable& table, const Shoot& shoot, bool all)
 {
@@ -954,7 +1011,7 @@ bool shootForeignPlugins(MainWindow& window, FilterTable& table, const Shoot& sh
 		return false;
 	}
 	PhoneShotsVst::setLibrary(PhoneShotsVst::Library::Kinds);
-	PhoneShotsVst::setWindowsPlugin(true);
+	PhoneShotsVst::setWindowsPlugin(PhoneShotsVst::WindowsPlugin::Editable);
 	settleEvents();
 	bool ok = true;
 	auto sheetScene = [&](const QString& scene, const std::function<void()>& before) {
@@ -971,23 +1028,61 @@ bool shootForeignPlugins(MainWindow& window, FilterTable& table, const Shoot& sh
 
 	if (all)
 	{
-		// The card in its place on the main view, its quiet line showing and
-		// no Parameters action.
+		// The card in its place on the main view.
 		QScrollArea* area = owningScrollArea(&table);
 		const int scrolled = area != nullptr ? area->verticalScrollBar()->value() : 0;
-		if (area != nullptr && card != nullptr)
-		{
-			area->ensureWidgetVisible(card, 0, 16);
-			settleEvents();
-		}
-		bool parametersHidden = card != nullptr;
-		if (card != nullptr)
+		auto showCard = [&]() {
+			if (area != nullptr && card != nullptr)
+			{
+				area->ensureWidgetVisible(card, 0, 16);
+				settleEvents();
+			}
+		};
+		auto parametersAction = [&]() -> QAbstractButton* {
+			if (card == nullptr)
+				return nullptr;
 			for (QAbstractButton* button : card->findChildren<QAbstractButton*>(QStringLiteral("VSTCardParametersButton")))
-				parametersHidden = parametersHidden && !button->isVisible();
-		if (!parametersHidden)
-			reportFailure(QStringLiteral("the VST card offers Parameters for a Windows plug-in"));
-		// The first check of this run, so ok is still true here.
-		ok = parametersHidden && shoot(QStringLiteral("vstcard_windows"));
+			{
+				if (button->isVisible())
+					return button;
+			}
+			return nullptr;
+		};
+
+		// With an edit session open the card offers Parameters.
+		showCard();
+		QAbstractButton* parameters = parametersAction();
+		if (parameters == nullptr)
+			reportFailure(QStringLiteral("the VST card of a Windows plug-in with an edit session offers no Parameters"));
+		ok = parameters != nullptr && shoot(QStringLiteral("vstcard_windows"));
+
+		// Its Parameters open the sheet with the plug-in's own text for each
+		// value and the read-only level without controls.
+		bool sheetShot = false;
+		if (parameters != nullptr)
+		{
+			parameters->click();
+			settleEvents();
+			BottomSheet* sheet = window.findChild<BottomSheet*>(QStringLiteral("VstParameterSheet"));
+			const QString problem = sheet != nullptr && sheet->isVisible() ? windowsSheetProblem(*sheet)
+				: QStringLiteral("the Parameters action of a Windows plug-in opened no parameter sheet");
+			if (!problem.isEmpty())
+				reportFailure(problem);
+			sheetShot = problem.isEmpty() && shoot(QStringLiteral("vstparams_windows"));
+			closeSheets(window);
+		}
+		ok = sheetShot && ok;
+
+		// The edit session could not open: the quiet line, no Parameters.
+		PhoneShotsVst::setWindowsPlugin(PhoneShotsVst::WindowsPlugin::Unavailable);
+		settleEvents();
+		showCard();
+		const bool offered = parametersAction() != nullptr;
+		if (offered)
+			reportFailure(QStringLiteral("the VST card offers Parameters for a Windows plug-in whose edit session could not open"));
+		ok = card != nullptr && !offered && shoot(QStringLiteral("vstcard_windows_unavailable")) && ok;
+		PhoneShotsVst::setWindowsPlugin(PhoneShotsVst::WindowsPlugin::Editable);
+		settleEvents();
 		if (area != nullptr)
 			area->verticalScrollBar()->setValue(scrolled);
 		settleEvents();
@@ -1051,7 +1146,7 @@ bool shootForeignPlugins(MainWindow& window, FilterTable& table, const Shoot& sh
 		}) && ok;
 	}
 	PhoneShotsVst::setProgress(Activity::Idle);
-	PhoneShotsVst::setWindowsPlugin(false);
+	PhoneShotsVst::setWindowsPlugin(PhoneShotsVst::WindowsPlugin::No);
 	PhoneShotsVst::setLibrary(PhoneShotsVst::Library::Three);
 	settleEvents();
 	return ok;

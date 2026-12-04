@@ -22,7 +22,8 @@ exists($$EAPO_ANDROID_DEPS/lib/libvst_audio_ffi.so) {
     # names; with the host present their real implementations replace the
     # 'none' ones.
     DEFINES += EAPO_VST_ISOLATED
-    SOURCES += widgets/cards/VstCardBackendIsolated.cpp
+    SOURCES += widgets/cards/VstCardBackendIsolated.cpp phone/AndroidVstHostEdit.cpp
+    HEADERS += phone/AndroidVstHostEdit.h
     SOURCES -= widgets/cards/VstPluginLibraryNone.cpp
     SOURCES += widgets/cards/VstPluginLibraryIsolated.cpp
     SOURCES -= widgets/cards/VstForeignRuntimeNone.cpp

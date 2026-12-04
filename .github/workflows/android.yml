@@ -596,6 +596,9 @@ jobs:
           ./build-host-engine/PluginFolderTests
           ./build-host-session/session_core_tests
           ./build-host-session/session_stats_json_test
+          # The processing side of a Windows plug-in's parameter sheet: handles,
+          # idle sweeps and lost sessions against a scripted edit client.
+          ./build-host-session/vst_edit_core_tests
 
       # The capture ring is written by Java (the helper under Shizuku) and
       # read by C++ (the session). Both sides run here against one file: the
