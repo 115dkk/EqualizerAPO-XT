@@ -126,6 +126,10 @@ if (-not $VbCableUrl) { $VbCableUrl = $driverPins.VbCable.Url }
 if (-not $VbCableSha256) { $VbCableSha256 = $driverPins.VbCable.Sha256 }
 
 $renderConnection = "CABLE Input"
+# Both sides of the cable run at this rate (maintainer decision 2026-12-04:
+# the common rate, and one a user can set). The hosted runner brings CABLE
+# Output up at 44100 Hz while CABLE Input runs at 48000 Hz.
+$cableRate = 48000
 $captureConnection = "CABLE Output"
 $measurements = @(
     [pscustomobject]@{ Name = "baseline";         Category = "default";        Raw = $false; ExpectGainDb = 0.0;       ToleranceDb = 1.5;          Required = $true;  Note = "the cable at unity before any APO" }
@@ -251,6 +255,7 @@ $plan = [pscustomobject]@{
     SendRound = $sendRound
     PluginLoad = $pluginLoad
     ChildChain = $childChain
+    CableRate = $cableRate
     RenderTail = $renderTail
     AsanApoDirectory = $AsanApoDirectory
     StageRoot = $StageRoot
@@ -408,6 +413,24 @@ function Get-EndpointMixRate([string] $flow, [string] $endpointGuid) {
     $blob = $props.PSObject.Properties["{f19f064d-082c-4e27-bc73-6882a1bb8e4c},0"]
     if (-not $blob -or $blob.Value.Length -lt 16) { return $null }
     return [int][BitConverter]::ToUInt32([byte[]]$blob.Value, 12)
+}
+
+# Sets an endpoint's shared-mode rate in PKEY_AudioEngine_DeviceFormat (the
+# value the Sound control panel's default format writes) and keeps the
+# channel count and sample size. True when it changed something; the audio
+# service reads the value when it starts.
+function Set-EndpointMixRate([string] $flow, [string] $endpointGuid, [int] $rate) {
+    $key = "Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\$flow\$endpointGuid\Properties"
+    $name = "{f19f064d-082c-4e27-bc73-6882a1bb8e4c},0"
+    $property = (Get-ItemProperty -Path $key -ErrorAction Stop).PSObject.Properties[$name]
+    if (-not $property -or $property.Value.Length -lt 24) { throw "$flow $endpointGuid has no device format" }
+    [byte[]] $blob = $property.Value
+    if ([BitConverter]::ToUInt32($blob, 12) -eq $rate) { return $false }
+    $blockAlign = [BitConverter]::ToUInt16($blob, 20)
+    [BitConverter]::GetBytes([uint32]$rate).CopyTo($blob, 12)
+    [BitConverter]::GetBytes([uint32]($rate * $blockAlign)).CopyTo($blob, 16)
+    Set-ItemProperty -Path $key -Name $name -Value $blob -Type Binary -ErrorAction Stop
+    return $true
 }
 
 # The effect chain an endpoint's FxProperties names, as "LFX=... GFX=...".
@@ -764,6 +787,32 @@ if ($endpoints) {
     $summary.driver = "installed"
 }
 $summary.endpoints = [ordered]@{ render = $endpoints.Render; capture = $endpoints.Capture }
+# A convolution impulse response is refused at another rate than its
+# endpoint's. With the two sides apart, the low-latency and render-tail
+# phases once ran without their convolution (PR #599). Impulse responses
+# still follow each endpoint's own rate in case setting it did not take.
+$cableFormat = [ordered]@{ target = $cableRate; changed = @(); render = $null; capture = $null; error = $null }
+foreach ($side in @(@{ Flow = "Render"; Guid = $endpoints.Render }, @{ Flow = "Capture"; Guid = $endpoints.Capture })) {
+    try {
+        if (Set-EndpointMixRate $side.Flow $side.Guid $cableRate) { $cableFormat.changed += $side.Flow }
+    } catch {
+        $cableFormat.error = "$($side.Flow): $($_.Exception.Message)"
+        Write-Warning "cable format: $($cableFormat.error)"
+    }
+}
+if ($cableFormat.changed.Count -gt 0) {
+    try { Restart-Service -Name AudioEndpointBuilder -Force -ErrorAction Stop } catch { Write-Warning "Restart AudioEndpointBuilder: $($_.Exception.Message)" }
+    try { Start-Service -Name AudioSrv -ErrorAction Stop } catch { Write-Warning "Start-Service AudioSrv: $($_.Exception.Message)" }
+    $endpoints = Wait-CableEndpoints 90
+    if (-not $endpoints) { throw "the cable endpoints did not come back after their format was set to $cableRate Hz" }
+}
+$cableFormat.render = Get-EndpointMixRate "Render" $endpoints.Render
+$cableFormat.capture = Get-EndpointMixRate "Capture" $endpoints.Capture
+$summary.cableFormat = [pscustomobject]$cableFormat
+Write-Host "cable format: playback $($cableFormat.render) Hz, recording $($cableFormat.capture) Hz (changed: $($cableFormat.changed -join ', '))"
+if ($cableFormat.render -ne $cableRate -or $cableFormat.capture -ne $cableRate) {
+    Write-Warning "the cable is not at $cableRate Hz on both sides; impulse responses follow each endpoint's own rate"
+}
 Write-Host "render endpoint  $($endpoints.Render)"
 Write-Host "capture endpoint $($endpoints.Capture)"
 Save-EndpointSnapshot $endpoints.Capture "10-before"
@@ -1129,8 +1178,10 @@ if ($Phases -contains "plugin-load") {
 # ---------------------------------------------------------------------------
 if ($Phases -contains "low-latency") {
     Write-Phase "low-latency: the playback endpoint, a convolution, the engine's smallest period"
-    $baseline = $summary.measurements | Where-Object { $_.name -eq "baseline" } | Select-Object -First 1
-    $impulseRate = if ($baseline -and $baseline.rate) { [int]$baseline.rate } else { 48000 }
+    # The impulse response is for the playback endpoint, so it takes that
+    # endpoint's rate, not the recording side's the baseline measured.
+    $impulseRate = Get-EndpointMixRate "Render" $endpoints.Render
+    if (-not $impulseRate) { $impulseRate = $cableRate }
     $impulse = Join-Path $configDir "gate-impulse.wav"
     Write-ImpulseWav $impulse $impulseRate 4096
     $lowLatencyConfig = "Preamp: $($PreampDb.ToString([cultureinfo]::InvariantCulture)) dB`r`nConvolution: gate-impulse.wav`r`n"
@@ -1334,7 +1385,7 @@ if ($Phases -contains "render-tail") {
     # click every 250 ms up to 6.5 s, so a cut tail shows as missing clicks.
     Write-Phase "render-tail: a tail keeps playing after the only application stops"
     $tailRate = Get-EndpointMixRate "Render" $endpoints.Render
-    if (-not $tailRate) { $tailRate = 48000 }
+    if (-not $tailRate) { $tailRate = $cableRate }
     Write-ClickTrainWav (Join-Path $configDir "gate-clicks.wav") $tailRate $renderTail.ClickSpacingMs $renderTail.LastClickMs
     $tailConfig = "Device: $($endpoints.Render)`r`nConvolution: gate-clicks.wav`r`n"
     Set-GateConfig $tailConfig

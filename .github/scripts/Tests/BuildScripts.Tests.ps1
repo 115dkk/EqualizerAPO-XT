@@ -297,6 +297,9 @@ Describe "extracted build script decisions" {
         $plan = & (Join-Path $PSScriptRoot "..\Invoke-CaptureGate.ps1") -WorkspaceRoot $root -PlanOnly
         # CI runs every measured phase; -Phases narrows a manual run.
         $plan.Phases | Should -Be @("rounds", "child-chain", "plugin-load", "low-latency", "asio-entry", "render-tail")
+        # Both cable sides run at one rate, so an impulse response written for
+        # one endpoint is never refused for its rate (PR #599).
+        $plan.CableRate | Should -Be 48000
         (& (Join-Path $PSScriptRoot "..\Invoke-CaptureGate.ps1") -WorkspaceRoot $root -Phases plugin-load -PlanOnly).Phases |
             Should -Be @("plugin-load")
         $plan.VbCableSha256 | Should -Match "^[0-9A-F]{64}$"
