@@ -240,6 +240,8 @@ public:
 
 	StateRestoreResult writeToEffect(const wstring& chunkData, const unordered_map<wstring, float>& paramMap) override;
 	void readFromEffect(wstring& chunkData, unordered_map<wstring, float>& paramMap) const override;
+	bool listParameters(vector<ParameterInfo>& out) const override;
+	bool setParameter(uint32_t id, double normalized, double& actual, wstring& display) override;
 
 	bool startProcessing() override
 	{
@@ -665,6 +667,55 @@ void VST2Instance::readFromEffect(wstring& chunkData, unordered_map<wstring, flo
 			paramMap[wintext::toWideString(vsttext::boundedString(buf), CP_UTF8)] = value;
 		}
 	}
+}
+
+bool VST2Instance::listParameters(vector<ParameterInfo>& out) const
+{
+	out.clear();
+	if (effect == NULL || effect->num_params < 0 || effect->num_params > 1000000
+		|| effect->get_parameter == NULL || effect->set_parameter == NULL)
+		return false;
+
+	out.reserve(static_cast<size_t>(effect->num_params));
+	for (int index = 0; index < effect->num_params; ++index)
+	{
+		char name[256] = {};
+		char unit[256] = {};
+		char display[256] = {};
+		effect->control(effect.get(), VST_EFFECT_OPCODE_PARAM_GET_NAME, index, 0, name, 0.0f);
+		effect->control(effect.get(), VST_EFFECT_OPCODE_PARAM_GET_LABEL, index, 0, unit, 0.0f);
+		effect->control(effect.get(), VST_EFFECT_OPCODE_PARAM_GET_VALUE, index, 0, display, 0.0f);
+		name[255] = '\0';
+		unit[255] = '\0';
+		display[255] = '\0';
+
+		ParameterInfo info;
+		info.id = static_cast<uint32_t>(index);
+		info.name = wintext::toWideString(vsttext::boundedString(name), CP_UTF8);
+		info.unit = wintext::toWideString(vsttext::boundedString(unit), CP_UTF8);
+		info.display = wintext::toWideString(vsttext::boundedString(display), CP_UTF8);
+		info.value = effect->get_parameter(effect.get(), index);
+		info.writable = true;
+		out.push_back(std::move(info));
+	}
+	return true;
+}
+
+bool VST2Instance::setParameter(uint32_t id, double normalized, double& actual, wstring& display)
+{
+	display.clear();
+	if (effect == NULL || id >= static_cast<uint32_t>((max)(0, effect->num_params))
+		|| effect->get_parameter == NULL || effect->set_parameter == NULL)
+		return false;
+
+	const int index = static_cast<int>(id);
+	effect->set_parameter(effect.get(), index, static_cast<float>(normalized));
+	actual = effect->get_parameter(effect.get(), index);
+	char text[256] = {};
+	effect->control(effect.get(), VST_EFFECT_OPCODE_PARAM_GET_VALUE, index, 0, text, 0.0f);
+	text[255] = '\0';
+	display = wintext::toWideString(vsttext::boundedString(text), CP_UTF8);
+	return true;
 }
 }
 

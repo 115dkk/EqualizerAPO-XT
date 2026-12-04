@@ -73,6 +73,8 @@ public:
 		const std::unordered_map<std::wstring, float>& paramMap) override;
 	void readFromEffect(std::wstring& chunkData,
 		std::unordered_map<std::wstring, float>& paramMap) const override;
+	bool listParameters(std::vector<VSTPluginInstance::ParameterInfo>& out) const override;
+	bool setParameter(uint32_t id, double normalized, double& actual, std::wstring& display) override;
 	bool readWritableParameterValues(WritableParameterValues& values) const override;
 	uint64_t parameterEditSequence() const override;
 

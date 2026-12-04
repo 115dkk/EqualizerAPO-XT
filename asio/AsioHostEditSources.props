@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The VST parameter-edit pipe, compiled by the engine host and its integration tests. -->
+<Project>
+  <ItemGroup>
+    <ClInclude Include="$(MSBuildThisFileDirectory)HostEditServer.h" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)HostEditServer.cpp" />
+  </ItemGroup>
+</Project>
