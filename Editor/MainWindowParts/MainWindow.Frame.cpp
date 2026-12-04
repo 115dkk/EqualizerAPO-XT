@@ -15,12 +15,22 @@
 	resizing remain native. interface/nativeTitleBar (registry) is the escape
 	hatch: machines where custom chrome misbehaves can restore the stock
 	caption with one toggle + restart.
+
+	With the caption gone, Windows 10 also stops drawing the window's shadow
+	and its one-pixel border. The frame is extended one pixel into the client
+	area so DWM draws the shadow again, and the window paints the border
+	itself (outlinesWindow). Windows 11 draws a border around such a window on
+	its own.
 */
 
 #include "Editor/helpers/EditorSettingsStore.h"
 #include <QLayout>
 #include "services/registry/RegistryPaths.h"
+#include <QEvent>
 #include <QMenuBar>
+#include <QOperatingSystemVersion>
+#include <QPaintEvent>
+#include <QRegion>
 #include <QSettings>
 #include <QVBoxLayout>
 
@@ -28,10 +38,12 @@
 #ifdef Q_OS_WIN
 #include <windows.h>
 #include <windowsx.h>
+#include <dwmapi.h>
 #endif
 
 #include "Editor/phone/PhoneLayout.h"
 #include "Editor/widgets/TitleBar.h"
+#include "Editor/widgets/WindowOutline.h"
 #include "services/settings/EditorSettings.h"
 #ifdef Q_OS_WIN
 #include "Editor/helpers/WindowFrameHitTest.h"
@@ -69,8 +81,12 @@ void MainWindow::setupWindowChrome()
 	setMenuWidget(chromeHost);
 
 #ifdef Q_OS_WIN
-	// Recalculate the non-client area now that WM_NCCALCSIZE is handled.
 	HWND hwnd = reinterpret_cast<HWND>(winId());
+	// A frame that reaches one pixel into the client area: DWM draws a
+	// window's shadow only around a frame, and WM_NCCALCSIZE leaves none.
+	const MARGINS shadowFrame = {1, 1, 1, 1};
+	DwmExtendFrameIntoClientArea(hwnd, &shadowFrame);
+	// Recalculate the non-client area now that WM_NCCALCSIZE is handled.
 	SetWindowPos(hwnd, nullptr, 0, 0, 0, 0,
 		SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
 
@@ -78,7 +94,46 @@ void MainWindow::setupWindowChrome()
 	// that cover the caption or the edges hand those points back to it.
 	frameChildForwarder = std::make_unique<WindowFrameHitTest::ChildHitForwarder>(this, titleBar, hwnd);
 #endif
+	updateWindowOutline();
+}
 
+bool MainWindow::outlinesWindow() const
+{
+#ifdef Q_OS_WIN
+	return useCustomFrame && titleBar != nullptr
+		&& QOperatingSystemVersion::current() < QOperatingSystemVersion::Windows11
+		&& !isMaximized() && !isFullScreen();
+#else
+	// Elsewhere the window manager keeps its own frame around the title strip.
+	return false;
+#endif
+}
+
+void MainWindow::updateWindowOutline()
+{
+	// QMainWindow lays its menu widget, toolbars, docks and central widget
+	// out inside contentsRect, so the margin is the only part left to paint.
+	const int edge = outlinesWindow() ? 1 : 0;
+	const QMargins margins(edge, edge, edge, edge);
+	if (contentsMargins() != margins)
+		setContentsMargins(margins);
+	update(QRegion(rect()).subtracted(QRegion(contentsRect())));
+}
+
+void MainWindow::changeEvent(QEvent* event)
+{
+	QMainWindow::changeEvent(event);
+	// Maximized, the window has no edge to draw; inactive, the outline steps
+	// back to a lighter line as the native border does.
+	if (event->type() == QEvent::WindowStateChange || event->type() == QEvent::ActivationChange)
+		updateWindowOutline();
+}
+
+void MainWindow::paintEvent(QPaintEvent* event)
+{
+	QMainWindow::paintEvent(event);
+	if (outlinesWindow())
+		WindowOutline::paint(this, isActiveWindow());
 }
 
 bool MainWindow::nativeEvent(const QByteArray& eventType, void* message, qintptr* result)

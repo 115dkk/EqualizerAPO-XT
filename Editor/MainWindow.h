@@ -174,6 +174,10 @@ protected:
 	// Custom window chrome: removes the native caption while keeping native
 	// move/snap/resize (see MainWindowParts/MainWindow.Frame.cpp).
 	bool nativeEvent(const QByteArray& eventType, void* message, qintptr* result) override;
+	// The custom frame's one-pixel outline (outlinesWindow) follows the
+	// window's state and activation, and is painted here.
+	void changeEvent(QEvent* event) override;
+	void paintEvent(QPaintEvent* event) override;
 
 private slots:
 	void deviceSelected(int index);
@@ -409,6 +413,14 @@ private:
 	// interface/nativeTitleBar escape hatch keeps the stock caption.
 	TitleBar* titleBar = nullptr;
 	bool useCustomFrame = true;
+	// Whether the window draws a one-pixel outline around itself: on Windows
+	// 10 with the custom frame, while it is neither maximized nor full screen.
+	// Windows 10 draws no border once the caption is gone, so a light skin ran
+	// straight into a light window behind it (File Explorer, for one).
+	bool outlinesWindow() const;
+	// Insets the contents by the outline's pixel (or gives it back) and
+	// repaints the outline; run after anything outlinesWindow reads changes.
+	void updateWindowOutline();
 	// The phone shell's parts; all nullptr outside phone mode.
 	PhoneAppBar* phoneAppBar = nullptr;
 	ProcessingBanner* phoneBanner = nullptr;

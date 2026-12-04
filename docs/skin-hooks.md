@@ -606,7 +606,13 @@ Modern rows submenu open beside it, both popups grabbed into one capture):
 its Modern cards and Modern rows parents are checkable entries that open
 submenus, so each draws a check mark and a submenu arrow on one line, and the
 scene rebuilds the menu as `MainWindow::setupRedesignActions` builds it, with
-the skin names from `MainWindow::interfaceSkinName`. Keyboard focus has its
+the skin names from `MainWindow::interfaceSkinName`. The main window's
+one-pixel edge, which it draws on Windows 10 where the system draws none, has
+three shots (`windowedge_active`, `windowedge_inactive` and
+`windowedge_noedge`): a replica of the window's top in front of a plain
+window of the same finish, painted with `WindowOutline::paint` as the main
+window paints itself. The shadow Windows draws around the real window is not
+in them; the offscreen platform has no compositor. Keyboard focus has its
 own shots, judged against shared article 8 of docs/skins/README.md: the metric
 switch in `segment_focused` and `segment_focushover` (and its two-option twin
 in `segment2_focused` and `segment2_focushover`), and the `focus` scene
@@ -621,9 +627,9 @@ pressed; for Hardware Rack it also presses each printed legend (found by
 grabbing the control with its two labels swapped). Up, Down, Left and Right
 are checked on the same controls. Output names are
 stable: `<skin>_<dark|light>_<row>_<state>.png`,
-5 × 2 × (41 × 3 + 62) + 1 × 2 × (41 + 1 + 7) = 1,948 PNGs
-for a full run (the 62 single shots include the five `segment2` states and
-the two `interfacemenu` shots; the second term is the row scenes of the one
+5 × 2 × (46 × 3 + 65) + 1 × 2 × (46 + 2 + 7) = 2,140 PNGs
+for a full run (the 65 single shots include the five `segment2` states, the
+two `interfacemenu` shots and the three `windowedge` shots; the second term is the row scenes of the one
 skin that draws Modern rows, see "Modern rows" above); the
 run self-checks the count, so adding a gallery row needs
 no external count update. A row shot fails the render (non-zero exit) if a

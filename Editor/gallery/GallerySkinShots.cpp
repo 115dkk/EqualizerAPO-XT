@@ -45,6 +45,7 @@
 #include <QKeySequence>
 #include <QLabel>
 #include <QLineEdit>
+#include <QMainWindow>
 #include <QMenu>
 #include <QMessageBox>
 #include <QMenuBar>
@@ -66,6 +67,7 @@
 #include <QTranslator>
 #include <QTreeView>
 #include <QUrl>
+#include <QVBoxLayout>
 
 #include "Editor/FilterTable.h"
 #include "Editor/MainWindow.h"
@@ -87,6 +89,7 @@
 #include "Editor/widgets/SegmentedControl.h"
 #include "Editor/widgets/TitleBar.h"
 #include "Editor/widgets/UpdateToast.h"
+#include "Editor/widgets/WindowOutline.h"
 #include "Editor/widgets/cards/ReferenceCardView.h"
 #include "Editor/widgets/routing/IRoutingRenderer.h"
 #include "Editor/widgets/routing/RoutingSectionHead.h"
@@ -175,7 +178,12 @@ const QList<GalleryScenario>& galleryScenarios()
 		// the menu with the Modern rows submenu open beside it. Its two parent
 		// entries are checkable and open submenus, so each draws a check mark
 		// and a submenu arrow on one line.
-		{ QStringLiteral("interfacemenu"), { QStringLiteral("open"), QStringLiteral("submenu") } }
+		{ QStringLiteral("interfacemenu"), { QStringLiteral("open"), QStringLiteral("submenu") } },
+		// The main window's one-pixel edge over a plain window of the same
+		// finish (renderWindowEdgeScene): active, inactive, and no edge, the
+		// look of a maximized window and of every window before the edge.
+		{ QStringLiteral("windowedge"), { QStringLiteral("active"), QStringLiteral("inactive"),
+			QStringLiteral("noedge") } }
 	};
 	return scenarios;
 }
@@ -2509,6 +2517,116 @@ void renderInterfaceMenuScene(SkinRenderContext& ctx)
 	QApplication::processEvents();
 }
 
+// The main window's top (title bar, menu bar, toolbar) on a QMainWindow laid
+// out as MainWindow lays itself out, painting its edge with the main
+// window's own call (WindowOutline::paint).
+class OutlinedWindowReplica : public QMainWindow
+{
+public:
+	using QMainWindow::QMainWindow;
+	bool outlined = false;
+	bool active = true;
+
+protected:
+	void paintEvent(QPaintEvent* event) override
+	{
+		QMainWindow::paintEvent(event);
+		if (outlined)
+			WindowOutline::paint(this, active);
+	}
+};
+
+// A plain window behind the Editor, in the colours File Explorer has in
+// the same Windows finish: a white or near-black surface with a few rows of
+// grey placeholder names. It has no edge of its own, as the window it
+// stands for has none where the Editor overlaps it.
+class NeighbourWindowReplica : public QWidget
+{
+public:
+	explicit NeighbourWindowReplica(bool dark)
+		: dark(dark)
+	{
+	}
+
+protected:
+	void paintEvent(QPaintEvent*) override
+	{
+		QPainter painter(this);
+		painter.fillRect(rect(), dark ? QColor(0x19, 0x19, 0x19) : QColor(0xff, 0xff, 0xff));
+		const QColor name = dark ? QColor(0x4a, 0x4a, 0x4a) : QColor(0xd6, 0xd6, 0xd6);
+		for (int y = 24, row = 0; y + 8 < height(); y += 26, row++)
+		{
+			painter.fillRect(24, y, 160 + (row * 37) % 120, 8, name);
+			painter.fillRect(width() - 220, y, 96, 8, name);
+		}
+	}
+
+private:
+	bool dark;
+};
+
+// The edge the main window draws where Windows 10 draws none
+// (MainWindow::outlinesWindow), judged where it matters: the Editor in
+// front of a window of the same finish, the way it stands over File
+// Explorer. The window has margin on all four sides, so every edge meets
+// the window behind it. The offscreen platform has no compositor, so the
+// shadow Windows draws around the real window is not in the picture.
+void renderWindowEdgeScene(SkinRenderContext& ctx)
+{
+	struct EdgeState
+	{
+		QString name;
+		bool outlined = false;
+		bool active = false;
+	};
+	const EdgeState states[] = {
+		{ QStringLiteral("active"), true, true },
+		{ QStringLiteral("inactive"), true, false },
+		{ QStringLiteral("noedge"), false, true },
+	};
+	for (const EdgeState& state : states)
+	{
+		NeighbourWindowReplica neighbour(ctx.mode == QStringLiteral("dark"));
+		neighbour.resize(1180, 600);
+		OutlinedWindowReplica* window = new OutlinedWindowReplica(&neighbour);
+		// QMainWindow makes itself a window of its own; this one stands
+		// inside the neighbour's picture.
+		window->setWindowFlags(Qt::Widget);
+		window->outlined = state.outlined;
+		window->active = state.active;
+		const int edge = state.outlined ? 1 : 0;
+		window->setContentsMargins(edge, edge, edge, edge);
+		window->setWindowTitle(QStringLiteral("Equalizer APO Configuration Editor"));
+
+		// The title strip and the menu bar share the menu-widget slot, as in
+		// MainWindow::setupWindowChrome.
+		QWidget* chromeHost = new QWidget(window);
+		chromeHost->setObjectName(QStringLiteral("WindowChromeHost"));
+		chromeHost->setAttribute(Qt::WA_StyledBackground, true);
+		QVBoxLayout* chromeLayout = new QVBoxLayout(chromeHost);
+		chromeLayout->setContentsMargins(0, 0, 0, 0);
+		chromeLayout->setSpacing(0);
+		chromeLayout->addWidget(new TitleBar(window, chromeHost));
+		QMenuBar* menuBar = new QMenuBar(chromeHost);
+		menuBar->addMenu(QStringLiteral("File"));
+		menuBar->addMenu(QStringLiteral("Edit"));
+		menuBar->addMenu(QStringLiteral("View"));
+		menuBar->addMenu(QStringLiteral("Settings"));
+		menuBar->addMenu(QStringLiteral("Troubleshooting"));
+		chromeLayout->addWidget(menuBar);
+		window->setMenuWidget(chromeHost);
+		window->addToolBar(buildToolbarReplica(nullptr));
+		window->setCentralWidget(new QWidget(window));
+		window->setGeometry(100, 56, 980, 488);
+		window->show();
+
+		neighbour.show();
+		QApplication::processEvents();
+		ctx.failures += saveGrab(&neighbour, ctx.outDir, ctx.skinId, ctx.mode, QStringLiteral("windowedge"),
+			state.name) ? 0 : 1;
+	}
+}
+
 int renderSkin(const QDir& outDir, const QString& skinId, const QString& configPath, bool dark)
 {
 	SkinManager::instance()->applySkin(skinId, dark);
@@ -2553,6 +2671,7 @@ int renderSkin(const QDir& outDir, const QString& skinId, const QString& configP
 	// the earlier captures.
 	renderRowScenes(ctx);
 	renderInterfaceMenuScene(ctx);
+	renderWindowEdgeScene(ctx);
 	// Keyboard focus lights a cap's outline on four sides, where the skin
 	// promises closed outlines (writes no capture); a skin that draws rows
 	// passes the same test once more in rows.

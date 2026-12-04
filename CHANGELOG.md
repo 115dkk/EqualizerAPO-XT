@@ -14,6 +14,16 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+- **The Editor window has an edge and a shadow on Windows 10.** With a light
+  skin such as Flat light, the Editor ran straight into a light window
+  behind it, File Explorer included, because Windows 10 draws no border or
+  shadow around a window whose caption the program draws itself. The
+  Editor now draws a one-pixel edge in the skin's colours, lighter while
+  another window is active and gone while maximized, and Windows draws the
+  shadow again. Windows 11 already draws its own border, so nothing changes
+  there. Not yet looked at on screen.
+  ([#608](https://github.com/115dkk/EqualizerAPO-XT/pull/608))
+
 ## v2.95.0 — 2026-12-04
 
 - **A final dither.** `Dither: TPDF auto` reduces the output to the PCM depth
