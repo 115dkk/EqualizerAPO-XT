@@ -161,7 +161,8 @@ Current work areas:
     [#595](https://github.com/115dkk/EqualizerAPO-XT/pull/595),
     [#596](https://github.com/115dkk/EqualizerAPO-XT/pull/596),
     [#598](https://github.com/115dkk/EqualizerAPO-XT/pull/598),
-    [#601](https://github.com/115dkk/EqualizerAPO-XT/pull/601)). There is no app to download yet.
+    [#601](https://github.com/115dkk/EqualizerAPO-XT/pull/601),
+    [#602](https://github.com/115dkk/EqualizerAPO-XT/pull/602)). There is no app to download yet.
     So far the same filter engine builds for Android (arm64) and matches the
     32 Windows audio regression references, and the Editor builds as an
     Android APK. That app receives playback through Shizuku without the
