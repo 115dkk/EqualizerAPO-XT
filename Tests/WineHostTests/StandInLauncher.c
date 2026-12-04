@@ -31,6 +31,9 @@ typedef struct
 	uint32_t version;
 	long replyLatencyBlock;
 	int32_t replyLatency;
+	uint32_t editOpenStatus;
+	uint32_t editStallKind;
+	uint32_t editExitKind;
 } Control;
 
 static volatile sig_atomic_t stopping;
@@ -123,7 +126,7 @@ static int processAlive(pid_t pid)
 
 static Control readControl(const char* payload)
 {
-	Control control = {1.0, 0, 1, 0, -1, -1, 0, 0, 0, EAPO_WINE_HOST_VERSION, -1, 0};
+	Control control = {1.0, 0, 1, 0, -1, -1, 0, 0, 0, EAPO_WINE_HOST_VERSION, -1, 0, 0, 0, 0};
 	char path[1200];
 	if (snprintf(path, sizeof(path), "%s/tmp/winehost-control", payload) >= (int)sizeof(path))
 		return control;
@@ -155,7 +158,13 @@ static Control readControl(const char* payload)
 			continue;
 		if (sscanf(line, "reply_latency_block=%ld", &control.replyLatencyBlock) == 1)
 			continue;
-		(void)sscanf(line, "reply_latency=%" SCNd32, &control.replyLatency);
+		if (sscanf(line, "reply_latency=%" SCNd32, &control.replyLatency) == 1)
+			continue;
+		if (sscanf(line, "edit_open_status=%" SCNu32, &control.editOpenStatus) == 1)
+			continue;
+		if (sscanf(line, "edit_stall_kind=%" SCNu32, &control.editStallKind) == 1)
+			continue;
+		(void)sscanf(line, "edit_exit_kind=%" SCNu32, &control.editExitKind);
 	}
 	fclose(file);
 	return control;
@@ -229,6 +238,230 @@ static int hostForEndpoint(const char* payload, const char* endpoint, pid_t* hos
 		sleepUs(5000);
 	}
 	return 0;
+}
+
+enum { editHeaderBytes = 8, editBufferBytes = 2048 };
+static const uint32_t maxEditPayload = 64u << 20;
+
+typedef struct
+{
+	unsigned char data[editBufferBytes];
+	size_t size;
+} EditBuffer;
+
+static uint32_t editReadU32(const unsigned char* data)
+{
+	return (uint32_t)data[0] | (uint32_t)data[1] << 8
+		| (uint32_t)data[2] << 16 | (uint32_t)data[3] << 24;
+}
+
+static uint64_t editReadU64(const unsigned char* data)
+{
+	uint64_t value = 0;
+	for (unsigned byte = 0; byte < 8; ++byte)
+		value |= (uint64_t)data[byte] << (byte * 8);
+	return value;
+}
+
+static int editPutU16(EditBuffer* buffer, uint16_t value)
+{
+	if (buffer->size + 2 > sizeof(buffer->data))
+		return 0;
+	buffer->data[buffer->size++] = (unsigned char)value;
+	buffer->data[buffer->size++] = (unsigned char)(value >> 8);
+	return 1;
+}
+
+static int editPutU32(EditBuffer* buffer, uint32_t value)
+{
+	if (buffer->size + 4 > sizeof(buffer->data))
+		return 0;
+	for (unsigned byte = 0; byte < 4; ++byte)
+		buffer->data[buffer->size++] = (unsigned char)(value >> (byte * 8));
+	return 1;
+}
+
+static int editPutU64(EditBuffer* buffer, uint64_t value)
+{
+	if (buffer->size + 8 > sizeof(buffer->data))
+		return 0;
+	for (unsigned byte = 0; byte < 8; ++byte)
+		buffer->data[buffer->size++] = (unsigned char)(value >> (byte * 8));
+	return 1;
+}
+
+static int editPutDouble(EditBuffer* buffer, double value)
+{
+	uint64_t bits = 0;
+	memcpy(&bits, &value, sizeof(bits));
+	return editPutU64(buffer, bits);
+}
+
+static int editPutRawText(EditBuffer* buffer, const char* text)
+{
+	for (const unsigned char* cursor = (const unsigned char*)text; *cursor != '\0'; ++cursor)
+		if (!editPutU16(buffer, *cursor))
+			return 0;
+	return 1;
+}
+
+static int editPutString(EditBuffer* buffer, const char* text)
+{
+	const size_t length = strlen(text);
+	return length <= UINT16_MAX && editPutU16(buffer, (uint16_t)length)
+		&& editPutRawText(buffer, text);
+}
+
+static int sendEditReply(uint32_t status, const EditBuffer* payload)
+{
+	unsigned char header[editHeaderBytes];
+	for (unsigned byte = 0; byte < 4; ++byte)
+	{
+		header[byte] = (unsigned char)(status >> (byte * 8));
+		header[4 + byte] = (unsigned char)((uint32_t)payload->size >> (byte * 8));
+	}
+	return transfer(STDOUT_FILENO, 1, header, sizeof(header)) == 1
+		&& (payload->size == 0 || transfer(STDOUT_FILENO, 1,
+			(void*)payload->data, payload->size) == 1);
+}
+
+static int captureEditOpen(const char* payloadRoot, const unsigned char* payload, uint32_t bytes)
+{
+	char path[1200];
+	if (bytes < 16 || (bytes & 1u) != 0
+		|| snprintf(path, sizeof(path), "%s/tmp/edit-open-payload.bin", payloadRoot) >= (int)sizeof(path))
+		return 0;
+	FILE* file = fopen(path, "wb");
+	if (file == NULL)
+		return 0;
+	const size_t textBytes = bytes - 16;
+	const int wrote = fwrite(payload + 16, 1, textBytes, file) == textBytes;
+	return fclose(file) == 0 && wrote;
+}
+
+static int runEdit(int argc, char** argv, const char* payloadRoot)
+{
+	if (argc != 4 || strcmp(argv[2], "--edit") != 0)
+	{
+		fprintf(stderr, "stand-in launcher: invalid edit relay arguments\n");
+		return 2;
+	}
+	pid_t host = -1;
+	if (!hostForEndpoint(payloadRoot, argv[3], &host))
+		return 2;
+	(void)host;
+	const Control control = readControl(payloadRoot);
+	signal(SIGPIPE, SIG_IGN);
+	int hello = 0;
+	int opened = 0;
+	double gain = 0.25; /* parameter 10, the one writable parameter */
+	for (;;)
+	{
+		unsigned char header[editHeaderBytes];
+		const int headerRead = transfer(STDIN_FILENO, 0, header, sizeof(header));
+		if (headerRead == 0)
+			return 0;
+		if (headerRead != 1)
+			return 2;
+		const uint32_t kind = editReadU32(header);
+		const uint32_t bytes = editReadU32(header + 4);
+		if (bytes > maxEditPayload)
+			return 2;
+		unsigned char* payload = malloc(bytes == 0 ? 1 : bytes);
+		if (payload == NULL || (bytes != 0 && transfer(STDIN_FILENO, 0, payload, bytes) != 1))
+		{
+			free(payload);
+			return 2;
+		}
+		if (control.editExitKind == kind)
+		{
+			free(payload);
+			return 0;
+		}
+		if (control.editStallKind == kind)
+		{
+			free(payload);
+			for (;;)
+				pause();
+		}
+
+		EditBuffer reply = {{0}, 0};
+		uint32_t status = 0;
+		int valid = 1;
+		switch (kind)
+		{
+		case 1:
+			valid = !hello && bytes == 4 && editReadU32(payload) == 1
+				&& editPutU32(&reply, 1);
+			if (valid)
+				hello = 1;
+			break;
+		case 2:
+			valid = hello && !opened && bytes >= 16 && (bytes & 1u) == 0
+				&& captureEditOpen(payloadRoot, payload, bytes);
+			if (valid && control.editOpenStatus != 0)
+			{
+				status = control.editOpenStatus;
+				valid = editPutRawText(&reply, "stand-in Open failed");
+			}
+			else if (valid)
+			{
+				valid = editPutRawText(&reply, "Stand-in plug-in");
+				opened = valid;
+			}
+			break;
+		case 3:
+			valid = hello && opened && bytes == 0
+				&& editPutU32(&reply, 2)
+				&& editPutU32(&reply, 10) && editPutU32(&reply, 1)
+				&& editPutDouble(&reply, gain) && editPutString(&reply, "Gain")
+				&& editPutString(&reply, "dB") && editPutString(&reply, "-12 dB")
+				&& editPutU32(&reply, 11) && editPutU32(&reply, 2)
+				&& editPutDouble(&reply, 0.75) && editPutString(&reply, "Meter")
+				&& editPutString(&reply, "") && editPutString(&reply, "0.75");
+			break;
+		case 4:
+			/* Only parameter 10 is writable; the real host refuses the others. */
+			if (hello && opened && bytes == 12 && editReadU32(payload) == 10)
+			{
+				const uint64_t bits = editReadU64(payload + 4);
+				memcpy(&gain, &bits, sizeof(gain));
+				valid = editPutDouble(&reply, gain) && editPutString(&reply, "updated");
+			}
+			else
+				valid = 0;
+			break;
+		case 5:
+			if (hello && opened && bytes == 0)
+			{
+				/* The body VSTPluginCommand::serialize() writes for a parameter map. */
+				char body[64];
+				valid = snprintf(body, sizeof(body), " Gain %.17g", gain) < (int)sizeof(body)
+					&& editPutRawText(&reply, body);
+			}
+			else
+				valid = 0;
+			break;
+		case 6:
+			valid = hello && bytes == 0;
+			break;
+		default:
+			valid = 0;
+			break;
+		}
+		free(payload);
+		if (!valid)
+		{
+			status = 1;
+			reply.size = 0;
+			if (!editPutRawText(&reply, "stand-in rejected edit request"))
+				return 2;
+		}
+		if (!sendEditReply(status, &reply))
+			return 2;
+		if (kind == 6)
+			return 0;
+	}
 }
 
 static const char* configIdentity(const char* config)
@@ -368,6 +601,8 @@ int main(int argc, char** argv)
 		return 2;
 	if (strcmp(argv[1], "C:\\app\\H.exe") == 0)
 		return runHost(argc, argv, payload);
+	if (strcmp(argv[1], "C:\\relay2.exe") == 0 && argc >= 3 && strcmp(argv[2], "--edit") == 0)
+		return runEdit(argc, argv, payload);
 	if (strcmp(argv[1], "C:\\relay2.exe") == 0)
 		return runRelay(argc, argv, payload);
 	fprintf(stderr, "stand-in launcher: unmapped Windows executable\n");

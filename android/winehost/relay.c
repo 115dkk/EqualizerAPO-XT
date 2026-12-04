@@ -72,6 +72,105 @@ static int transfer(HANDLE handle, int write, void* data, DWORD bytes)
 	return 1;
 }
 
+/* Kept in sync with vst/winehost/EditWire.h. */
+enum { editFrameHeaderBytes = 8, editChunkBytes = 64 * 1024 };
+static const uint32_t maxEditPayload = 64u << 20;
+static const uint32_t closeEditRequest = 6;
+
+static uint32_t editU32(const unsigned char* bytes)
+{
+	return (uint32_t)bytes[0] | (uint32_t)bytes[1] << 8
+		| (uint32_t)bytes[2] << 16 | (uint32_t)bytes[3] << 24;
+}
+
+static int editFailure(const char* where, HANDLE pipe)
+{
+	const DWORD error = GetLastError();
+	fprintf(stderr, "relay2 edit: %s (Win32 %lu)\n", where, error);
+	if (pipe != INVALID_HANDLE_VALUE)
+		CloseHandle(pipe);
+	return 2;
+}
+
+static int edit(const char* endpointText)
+{
+	WCHAR endpoint[80], pipeName[100];
+	if (!MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, endpointText, -1, endpoint, 80))
+		return editFailure("invalid endpoint", INVALID_HANDLE_VALUE);
+	swprintf(pipeName, 100, L"\\\\.\\pipe\\%ls.edit", endpoint);
+
+	HANDLE pipe = INVALID_HANDLE_VALUE;
+	const ULONGLONG deadline = GetTickCount64() + 10000;
+	for (;;)
+	{
+		pipe = CreateFileW(pipeName, GENERIC_READ | GENERIC_WRITE, 0, NULL, OPEN_EXISTING, 0, NULL);
+		if (pipe != INVALID_HANDLE_VALUE)
+			break;
+		if (GetTickCount64() >= deadline)
+			return editFailure("connect to host", pipe);
+		Sleep(10);
+	}
+
+	HANDLE input = GetStdHandle(STD_INPUT_HANDLE);
+	HANDLE output = GetStdHandle(STD_OUTPUT_HANDLE);
+	unsigned char header[editFrameHeaderBytes];
+	unsigned char chunk[editChunkBytes];
+	for (;;)
+	{
+		const int headerRead = transfer(input, 0, header, sizeof(header));
+		if (headerRead == 0)
+		{
+			CloseHandle(pipe);
+			return 0;
+		}
+		if (headerRead != 1)
+			return editFailure("read request header", pipe);
+		const uint32_t kind = editU32(header);
+		uint32_t remaining = editU32(header + 4);
+		if (remaining > maxEditPayload)
+		{
+			SetLastError(ERROR_INVALID_DATA);
+			return editFailure("request payload is too large", pipe);
+		}
+		if (transfer(pipe, 1, header, sizeof(header)) != 1)
+			return editFailure("write request header", pipe);
+		while (remaining != 0)
+		{
+			const DWORD count = remaining > editChunkBytes ? editChunkBytes : remaining;
+			if (transfer(input, 0, chunk, count) != 1)
+				return editFailure("read request payload", pipe);
+			if (transfer(pipe, 1, chunk, count) != 1)
+				return editFailure("write request payload", pipe);
+			remaining -= count;
+		}
+
+		if (transfer(pipe, 0, header, sizeof(header)) != 1)
+			return editFailure("read reply header", pipe);
+		remaining = editU32(header + 4);
+		if (remaining > maxEditPayload)
+		{
+			SetLastError(ERROR_INVALID_DATA);
+			return editFailure("reply payload is too large", pipe);
+		}
+		if (transfer(output, 1, header, sizeof(header)) != 1)
+			return editFailure("write reply header", pipe);
+		while (remaining != 0)
+		{
+			const DWORD count = remaining > editChunkBytes ? editChunkBytes : remaining;
+			if (transfer(pipe, 0, chunk, count) != 1)
+				return editFailure("read reply payload", pipe);
+			if (transfer(output, 1, chunk, count) != 1)
+				return editFailure("write reply payload", pipe);
+			remaining -= count;
+		}
+		if (kind == closeEditRequest)
+		{
+			CloseHandle(pipe);
+			return 0;
+		}
+	}
+}
+
 static int failure(const char* where, WineHostHello* hello, int sent)
 {
 	fprintf(stderr, "relay2: %s (Win32 %lu)\n", where, GetLastError());
@@ -279,6 +378,8 @@ finish:
 
 int main(int argc, char** argv)
 {
+	if (argc == 3 && strcmp(argv[1], "--edit") == 0)
+		return edit(argv[2]);
 	int result = stream(argc, argv, 1);
 	return result != 0 ? result : stream(argc, argv, 0);
 }

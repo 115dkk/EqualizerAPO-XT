@@ -176,6 +176,8 @@ option(EAPO_VST_WINE_HOST "Enable the Wine engine host for Windows VST plug-ins"
 if(EAPO_VST_WINE_HOST)
     list(APPEND EAPO_ENGINE_SOURCES
         ${EAPO_ROOT}/filters/WineHostVstFilter.cpp
+        ${EAPO_ROOT}/vst/winehost/GuestPath.cpp
+        ${EAPO_ROOT}/vst/winehost/HostEditClient.cpp
         ${EAPO_ROOT}/vst/winehost/Runtime.cpp)
     if(NOT EAPO_ANDROID_VST_ISOLATED)
         list(APPEND EAPO_ENGINE_SOURCES ${EAPO_ROOT}/vst/isolated/QuantumAdapter.cpp)
@@ -246,6 +248,7 @@ if(EAPO_VST_WINE_HOST)
     endforeach()
     eapo_android_test(WineHostTests
         ${CMAKE_CURRENT_LIST_DIR}/AndroidAllocationGate.cpp
+        ${EAPO_ROOT}/Tests/WineHostTests/HostEditClientTests.cpp
         ${EAPO_ROOT}/Tests/WineHostTests/WineHostTests.cpp)
     target_compile_definitions(WineHostTests PRIVATE
         EAPO_WINEHOST_TEST_SERVER="$<TARGET_FILE:WineHostTestServer>"
