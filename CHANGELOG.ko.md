@@ -8,6 +8,8 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
 
 ## Unreleased
 
+## v2.95.0 — 2026-12-04
+
 - **마지막 디더.** `Dither: TPDF auto`는 줄의 위치와 관계없이 다른 모든 필터
   뒤에서 모든 출력 채널을 장치가 받는 PCM 깊이로 줄이며 디더를 넣습니다.
   적용되는 `Dither:` 줄 가운데 마지막 줄을 따릅니다. `NJAD`와 `Naturalize`는

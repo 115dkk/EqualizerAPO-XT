@@ -14,6 +14,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.95.0 — 2026-12-04
+
 - **A final dither.** `Dither: TPDF auto` reduces the output to the PCM depth
   the device receives, with dither, after every other filter and on every
   output channel, wherever the line sits; the last `Dither:` line that applies
