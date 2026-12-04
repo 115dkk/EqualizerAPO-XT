@@ -63,10 +63,39 @@ namespace eapo::host
 				return remaining;
 			}
 
-			HRESULT STDMETHODCALLTYPE OnSessionCreated(IAudioSessionControl*) override
+			// The session enumerator may leave out a session reported here
+			// (IAudioSessionEnumerator remarks: an application that wants every
+			// session keeps its own list), so this keeps a reference for the
+			// owner to take into its list.
+			HRESULT STDMETHODCALLTYPE OnSessionCreated(IAudioSessionControl* newSession) override
 			{
+				if (newSession != nullptr)
+				{
+					winutil::ComPtr<IAudioSessionControl> kept;
+					newSession->AddRef();
+					*kept.put() = newSession;
+					AcquireSRWLockExclusive(&lock_);
+					try
+					{
+						created_.push_back(std::move(kept));
+					}
+					catch (...)
+					{
+						// Out of memory: the next enumeration may still list it.
+					}
+					ReleaseSRWLockExclusive(&lock_);
+				}
 				signal();
 				return S_OK;
+			}
+
+			std::vector<winutil::ComPtr<IAudioSessionControl>> takeCreated() noexcept
+			{
+				std::vector<winutil::ComPtr<IAudioSessionControl>> taken;
+				AcquireSRWLockExclusive(&lock_);
+				taken.swap(created_);
+				ReleaseSRWLockExclusive(&lock_);
+				return taken;
 			}
 
 			HRESULT STDMETHODCALLTYPE OnDisplayNameChanged(LPCWSTR, LPCGUID) override { return S_OK; }
@@ -95,6 +124,8 @@ namespace eapo::host
 
 			std::atomic<ULONG> references_{1};
 			HANDLE changed_ = nullptr;
+			SRWLOCK lock_ = SRWLOCK_INIT;
+			std::vector<winutil::ComPtr<IAudioSessionControl>> created_;
 		};
 
 		struct RegisteredSession
@@ -193,6 +224,41 @@ namespace eapo::host
 		if (!impl_ || !impl_->manager)
 			return E_UNEXPECTED;
 
+		// The owner's list is the only complete one: sessions the callback
+		// reported and sessions the enumerator lists both go into it, and each
+		// gets the state notification once.
+		auto remember = [this](const winutil::ComPtr<IAudioSessionControl>& control) -> HRESULT {
+			winutil::ComPtr<IUnknown> identity;
+			HRESULT hr = control->QueryInterface(__uuidof(IUnknown), reinterpret_cast<void**>(identity.put()));
+			if (FAILED(hr))
+				return hr;
+			const bool seen = std::any_of(impl_->sessions.begin(), impl_->sessions.end(), [&](const RegisteredSession& session) {
+				return session.identity.get() == identity.get();
+			});
+			if (seen)
+				return S_OK;
+			hr = control->RegisterAudioSessionNotification(impl_->notifications);
+			if (FAILED(hr))
+				return hr;
+			try
+			{
+				impl_->sessions.push_back({std::move(identity), control});
+			}
+			catch (const std::bad_alloc&)
+			{
+				control->UnregisterAudioSessionNotification(impl_->notifications);
+				return E_OUTOFMEMORY;
+			}
+			return S_OK;
+		};
+
+		for (const winutil::ComPtr<IAudioSessionControl>& control : impl_->notifications->takeCreated())
+		{
+			const HRESULT hr = remember(control);
+			if (FAILED(hr))
+				return hr;
+		}
+
 		winutil::ComPtr<IAudioSessionEnumerator> enumerator;
 		HRESULT hr = impl_->manager->GetSessionEnumerator(enumerator.put());
 		if (FAILED(hr))
@@ -201,72 +267,41 @@ namespace eapo::host
 		hr = enumerator->GetCount(&count);
 		if (FAILED(hr))
 			return hr;
-
-		bool foundOther = false;
-		std::vector<IUnknown*> present;
-		present.reserve(static_cast<size_t>((std::max)(count, 0)));
 		for (int index = 0; index < count; index++)
 		{
 			winutil::ComPtr<IAudioSessionControl> control;
 			hr = enumerator->GetSession(index, control.put());
 			if (FAILED(hr))
 				return hr;
-			winutil::ComPtr<IUnknown> identity;
-			hr = control->QueryInterface(__uuidof(IUnknown), reinterpret_cast<void**>(identity.put()));
+			hr = remember(control);
 			if (FAILED(hr))
 				return hr;
-
-			present.push_back(identity.get());
-			const bool seen = std::any_of(impl_->sessions.begin(), impl_->sessions.end(), [&](const RegisteredSession& session) {
-				return session.identity.get() == identity.get();
-			});
-			if (!seen)
-			{
-				hr = control->RegisterAudioSessionNotification(impl_->notifications);
-				if (FAILED(hr))
-					return hr;
-				try
-				{
-					impl_->sessions.push_back({std::move(identity), control});
-				}
-				catch (const std::bad_alloc&)
-				{
-					control->UnregisterAudioSessionNotification(impl_->notifications);
-					return E_OUTOFMEMORY;
-				}
-			}
-
-			AudioSessionState state = AudioSessionStateInactive;
-			hr = control->GetState(&state);
-			if (FAILED(hr))
-				return hr;
-			if (state != AudioSessionStateActive)
-				continue;
-
-			winutil::ComPtr<IAudioSessionControl2> control2;
-			hr = control->QueryInterface(__uuidof(IAudioSessionControl2), reinterpret_cast<void**>(control2.put()));
-			if (FAILED(hr))
-			{
-				foundOther = true;
-				continue;
-			}
-			DWORD processId = 0;
-			hr = control2->GetProcessId(&processId);
-			if (FAILED(hr) || hr == noSingleProcess || processId != GetCurrentProcessId())
-				foundOther = true;
 		}
-		// A session the enumeration no longer lists has expired: give its
-		// registration back, so a host that stays up for days does not keep
-		// one for every process that ever played on the endpoint.
+
+		// The audio system never expires a control the application holds; an
+		// expired session (its last stream released) or one that no longer
+		// answers is dropped here, so a host that stays up for days does not
+		// keep one for every process that ever played on the endpoint.
+		bool foundOther = false;
 		for (auto it = impl_->sessions.begin(); it != impl_->sessions.end();)
 		{
-			if (std::find(present.begin(), present.end(), it->identity.get()) == present.end())
+			AudioSessionState state = AudioSessionStateInactive;
+			if (FAILED(it->control->GetState(&state)) || state == AudioSessionStateExpired)
 			{
 				it->control->UnregisterAudioSessionNotification(impl_->notifications);
 				it = impl_->sessions.erase(it);
+				continue;
 			}
-			else
-				++it;
+			if (state == AudioSessionStateActive)
+			{
+				winutil::ComPtr<IAudioSessionControl2> control2;
+				DWORD processId = 0;
+				const HRESULT queried = it->control->QueryInterface(__uuidof(IAudioSessionControl2), reinterpret_cast<void**>(control2.put()));
+				const HRESULT owner = SUCCEEDED(queried) ? control2->GetProcessId(&processId) : queried;
+				if (FAILED(owner) || owner == noSingleProcess || processId != GetCurrentProcessId())
+					foundOther = true;
+			}
+			++it;
 		}
 		active = foundOther;
 		return S_OK;
