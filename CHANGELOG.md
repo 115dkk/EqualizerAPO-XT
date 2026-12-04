@@ -14,6 +14,27 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+- **Editor: the Send card is laid out as an export module.** The top of a
+  Send card was three loose fields (endpoint, mix mode, latency text) and a
+  check box at the far right. Under an "Export module" head it now has two
+  rows: the receiving endpoint with a Mix/Replace switch beside it, and a
+  latency knob with its value, the default latency always shown under the
+  value, and a "Sync latency" key that delays this device to match (the old
+  check box). Each switch sits right after its own control instead of at the
+  card's far edge. The default shown is twice the sending endpoint's
+  processing period as Windows reports it. The engine uses twice its own
+  block length, which is that period unless a program runs the audio engine
+  at a shorter one; this was not measured. A double-click on the knob
+  returns to the default and removes `Latency=` from the line, and turning
+  the knob keeps the unit the line is written in. A latency with a unit
+  ("960 samples") can no longer be typed into the card; the raw line editor
+  takes it. The card's captions follow the Dither card's: Hardware Rack,
+  Matrix and Minimal print English labels (EXPORT TO, LATENCY, CHANNEL
+  MAPPING) in every language, where the Korean, German, French and Chinese
+  interfaces used to show translated ones; Studio writes the translated
+  captions in capitals, and Stock Flat writes them as they are.
+  ([#612](https://github.com/115dkk/EqualizerAPO-XT/pull/612))
+
 ## v2.95.2 — 2026-12-04
 
 - **An imported Include no longer leaves a tab on the original file.** On a
