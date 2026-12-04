@@ -36,6 +36,7 @@
 #include "asio/DriverNameText.h"
 #include "asio/InProcProcessor.h"
 #include "asio/SampleCodec.h"
+#include "asio/StreamEngineSetup.h"
 #include "asio/StreamProcessor.h"
 #include "asio/ThreadHostLink.h"
 #include "asio/WasapiExclusiveTarget.h"
@@ -596,6 +597,49 @@ namespace
 		SampleCodec dsd;
 		harness.expectFalse(eapo::asio::findSampleCodec(ASIOSTDSDInt8LSB1, dsd), "DSD has no codec");
 		harness.expectFalse(eapo::asio::findSampleCodec(12345, dsd), "an unknown type has no codec");
+	}
+
+	TEST_CASE(AsioTests, testPcmDepthFollowsTheTargetSampleTypes)
+	{
+		struct DepthCase
+		{
+			long type;
+			unsigned bits;
+		};
+		const DepthCase cases[] = {
+			{ASIOSTInt16LSB, 16}, {ASIOSTInt16MSB, 16},
+			{ASIOSTInt24LSB, 24}, {ASIOSTInt24MSB, 24},
+			{ASIOSTInt32LSB, 32}, {ASIOSTInt32MSB, 32},
+			{ASIOSTFloat32LSB, 0}, {ASIOSTFloat32MSB, 0},
+			{ASIOSTFloat64LSB, 0}, {ASIOSTFloat64MSB, 0},
+			{ASIOSTInt32LSB16, 16}, {ASIOSTInt32LSB18, 18},
+			{ASIOSTInt32LSB20, 20}, {ASIOSTInt32LSB24, 24},
+			{ASIOSTInt32MSB16, 16}, {ASIOSTInt32MSB18, 18},
+			{ASIOSTInt32MSB20, 20}, {ASIOSTInt32MSB24, 24}
+		};
+		for (const DepthCase& depthCase : cases)
+		{
+			harness.expectEqual(eapo::asio::coarsestPcmBits(0, depthCase.type), depthCase.bits,
+				"sample type " + std::to_string(depthCase.type) + " maps to its PCM depth");
+		}
+
+		unsigned mixedBits = 0;
+		for (long type : {ASIOSTInt32LSB, ASIOSTFloat32LSB, ASIOSTInt24MSB, ASIOSTInt16LSB})
+			mixedBits = eapo::asio::coarsestPcmBits(mixedBits, type);
+		harness.expectEqual(mixedBits, 16u, "mixed output channels use the smallest integer depth and ignore float");
+		harness.expectEqual(eapo::asio::coarsestPcmBits(24, ASIOSTFloat64MSB), 24u,
+			"a float channel does not erase an integer channel's depth");
+
+		StreamFormat format;
+		format.sampleRate = 48000.0;
+		format.frames = 64;
+		format.channels[0] = 2;
+		format.channels[1] = 2;
+		format.outputPcmBits = 24;
+		const EngineSetup output = eapo::asio::streamEngineSetup(format, Direction::Output, L"");
+		const EngineSetup input = eapo::asio::streamEngineSetup(format, Direction::Input, L"");
+		harness.expectEqual(output.outputPcmBits, 24u, "the output engine receives the target PCM depth");
+		harness.expectEqual(input.outputPcmBits, 0u, "the input engine does not receive an output PCM depth");
 	}
 
 	TEST_CASE(AsioTests, testCodecMatchesIndependentOracle)
@@ -1981,6 +2025,7 @@ namespace
 		harness.expectEqual(rig.processor->openedWith.channels[0], 2u, "the processor saw every output channel");
 		harness.expectEqual(rig.processor->openedWith.channels[1], 2u, "the processor saw every input channel");
 		harness.expectNear(rig.processor->openedWith.sampleRate, 48000.0, 0.0, "the processor saw the rate");
+		harness.expectEqual(rig.processor->openedWith.outputPcmBits, 32u, "the processor saw the target output PCM depth");
 		harness.expect(std::wstring(rig.processor->openedWith.deviceName) == L"FakeAsio", "the processor saw the target name");
 		harness.expect(std::wstring(rig.processor->openedWith.deviceGuid) == testTargetClsid, "the processor saw the target CLSID");
 		harness.expectEqual(rig.host->createBuffers(w, 64), ASE_InvalidMode, "a second createBuffers is refused");

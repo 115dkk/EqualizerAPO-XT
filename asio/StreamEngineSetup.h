@@ -41,6 +41,7 @@ namespace eapo::asio
 			.preMix = false,
 			.capture = direction == Direction::Input,
 			.postMixInstalled = true,
+			.outputPcmBits = direction == Direction::Output ? format.outputPcmBits : 0,
 			.deviceName = format.deviceName,
 			.connectionName = L"ASIO",
 			.deviceGuid = format.deviceGuid

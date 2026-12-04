@@ -321,6 +321,26 @@ The built-in preset `Issue #246 - Front/Rear 4.1` reproduces the front/rear 4.1 
 
 An invalid or unreadable state never mutes audio: the line reports its error in the log and the analysis panel, and the rest of the configuration keeps running. The Editor edits the same state as a card; writing changes back into a linked `Profile` file is not implemented yet, so editing such a row from the card turns it into an inline `State`. The standalone `EAPO XT Subwoofer Routing` VST3 plug-in ships in the installation's `VST3\` folder as `EapoXtSubwooferRouting.vst3` with its MIT `LICENSE`, runs the identical DSP core, exchanges the same JSON via its plug-in state (so presets move between the two unchanged), negotiates stereo through 7.1 layouts including 4.1, exposes bypass, source-LFE gain, polarity and delay, and the headroom trim as host-automatable parameters, and has no custom editor: hosts show their generic parameter view.
 
+### Dither
+**Syntax:** `Dither: <TPDF|NJAD|Naturalize|Off> [auto|8..32]`
+
+Reduces the output to a PCM depth with dither. Wherever the line appears, the dither runs once, after every other filter, on every output channel. The last `Dither` line that applies wins, so a `Dither: Off` further down turns it off; lines skipped by `Device`, `If` or `Stage` do not count.
+
+The depth is `auto` when it is omitted: the PCM depth the device receives, read from the endpoint's shared-mode format (the default format in the Sound control panel) or, for an ASIO entry, from the driver's sample type. On a device that takes float samples `auto` does nothing. An explicit depth from 8 to 32 bits is used as written.
+
+- `TPDF`: triangular dither. It turns quantization distortion into a steady noise floor.
+- `NJAD`: Airwindows NotJustAnotherDither, ported from its double-precision code (MIT). It adds no random noise; the rounding error is fed back so that its noise moves toward high frequencies. Low-level harmonics are not fully removed.
+- `Naturalize`: Airwindows NaturalizeDither, ported the same way. Airwindows ships it at 24 bits only; at other depths it runs the same method at that step size.
+
+Digital silence stays silent: a block whose peak stays below -120 dBFS comes out as exact zeros. The Editor's analysis graph leaves the dither out.
+
+On a playback device whose shared-mode format is 16-bit, Windows applies TPDF dither itself when it converts the output, so the equalizer skips its own dither there and says so in its log. ASIO entries are not affected.
+
+```
+Dither: TPDF auto
+Dither: NJAD 16
+```
+
 ## Control commands
 These do not change the audio directly; they control which commands run and how they apply.
 

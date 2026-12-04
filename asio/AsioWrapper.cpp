@@ -850,6 +850,11 @@ namespace eapo::asio
 		format_.channels[inputSlot] = options_.processInput ? static_cast<uint32_t>(inputCount_) : 0;
 		format_.mode = options_.mode;
 		format_.deadlineUs = syncDeadlineUs(format_, options_);
+		for (const Channel& channel : channels_)
+		{
+			if (!channel.input)
+				format_.outputPcmBits = coarsestPcmBits(format_.outputPcmBits, channel.targetCodec.type);
+		}
 
 		char targetName[32] = {};
 		target_->getDriverName(targetName);

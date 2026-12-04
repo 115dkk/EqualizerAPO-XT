@@ -208,3 +208,19 @@ back 12345 as 12320 and -1 as -32, the same 32-step floor as shared mode. The
 floor therefore comes from the cable driver, not from the engine's
 conversion on either side. (Exclusive on both sides ran with 91 capture
 discontinuities and gave no usable reading.)
+
+The hosted runner's final run (VB-CABLE Driver Pack 4.3) agreed:
+
+| run | readings |
+|---|---|
+| 24 bits, shared | values rounded down to multiples of 32 steps (12345 to 12320, -1 to -32), no noise |
+| 24 bits, exclusive playback | the same, to the last value |
+| 24 bits, exclusive recording | the same, to the last value |
+| 16 bits, shared | TPDF dither: residual 0.498 steps RMS, 77% of on-step values unchanged |
+| 16 bits, exclusive playback | every on-step value unchanged, no noise |
+
+So the 24-bit floor is the cable driver's, and the 16-bit dither is added by the
+engine's shared-mode conversion; exclusive mode bypasses it. In the exclusive
+16-bit run the +2/3 and -2/3 step constants came back as +1 and -1 because the
+probe itself rounds when it writes PCM. The Dither command's rule for 16-bit
+shared-mode playback devices comes from this ([dither.md](dither.md)).
