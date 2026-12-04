@@ -410,8 +410,8 @@ APK에 넣는다. 앱이 이 런타임을 풀어 쓰는 부분은 아직 없다.
 있고, 리눅스·윈도우 플러그인은 여전히 앱에서 돌지 않는다.
 
 - **만드는 법:** `android/scripts/build-vst-runtime.sh all`(본체는 `android/runtime/build.py`)이 Ubuntu
-  24.04 ARM64에서 `runtime.zip`, 그 SHA-256을 적은 `runtime.sha256`, GNU 로더 `native/libvst_rtld.so`를
-  만든다. 내려받는 압축 파일은 모두 `android/runtime/runtime.lock.json`에 SHA-256으로 고정했고,
+  24.04 ARM64에서 `runtime.zip`, 그 SHA-256을 적은 `runtime.sha256`, 풀었을 때의 크기를 적은
+  `runtime.size`, GNU 로더 `native/libvst_rtld.so`를 만든다. 내려받는 압축 파일은 모두 `android/runtime/runtime.lock.json`에 SHA-256으로 고정했고,
   그 안에서 꺼내 싣는 파일도 그 파일에 한 줄씩 적혀 있다. 워커의 크레이트는 고정한 vst-audio 소스의
   `Cargo.lock`이 이름과 체크섬을 정한다. 네트워크는 `fetch` 단계만 쓴다.
 - **들어 있는 것(파일 516개, 풀면 409 MB, zip은 111 MB):**
@@ -432,7 +432,8 @@ APK에 넣는다. 앱이 이 런타임을 풀어 쓰는 부분은 아직 없다.
 - **APK에 들어가는 자리:** 실행해야 하는 셋(GNU 로더 `libvst_rtld.so`, 런처 `libvst_wine.so`와
   `libvst_wineserver.so`)은 워커와 같은 까닭으로 네이티브 라이브러리 폴더에 들어간다. 런처는
   `android/winehost/launcher.c`를 엔진 빌드(`android/engine/CMakeLists.txt`)가 NDK로 만든다. 나머지는
-  `assets/vst-runtime.zip`과 `assets/vst-runtime.sha256`으로 들어가고, 앱이 자기 파일 폴더에 풀어 쓴다.
+  `assets/vst-runtime.zip`과 그 옆의 `vst-runtime.sha256`, `vst-runtime.size`로 들어가고, 앱이 자기 파일
+  폴더에 풀어 쓴다.
   `Editor/android.pri`는 런타임이 빌드되어 있을 때만 이것들을 넣는다.
 - **푸는 규칙:** zip에는 링크와 실행 권한이 없다. 받는 쪽이 `links.tsv`의 링크 99개(C: 드라이브 하나와
   system32의 DLL들, 모두 풀린 폴더 안을 가리킨다)를 만들고, `home`과 `tmp` 폴더를 만들고, 런처가
@@ -442,6 +443,8 @@ APK에 넣는다. 앱이 이 런타임을 풀어 쓰는 부분은 아직 없다.
   zDolbi 999/1000 블록을 전달했고, 새 워커로 리눅스 Dragonfly를 999/1000 블록 전달했다. 같은 기계에서
   두 번 만든 zip은 바이트까지 같았다(고정 파일을 줄이기 전 판으로 확인했고, 줄인 뒤에는 파일 516개 중
   내용이 달라진 것이 문서 둘뿐인 것을 확인했다).
+  CI의 arm64 러너에서는 입력을 모두 새로 받아 만드는 데 2분 반쯤 걸렸고(받기 39초, Wine 35초, 워커 20초,
+  조립 40초), 런타임을 넣은 APK는 141.9 MB였다.
 - **확인하지 못한 것:** 이 런타임을 설치된 앱 안에서 돌리지 않았다(앱 쪽 연결이 없다). 다른 컴파일러
   판에서도 같은 바이트가 나오는지는 보지 않았다. Termux의 패키지 주소는 새 판이 나오면 없어질 수 있어,
   그때는 CI가 보관한 내려받은 파일로만 다시 만들 수 있다.

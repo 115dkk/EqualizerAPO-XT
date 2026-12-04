@@ -8,8 +8,9 @@ Python 3.11+, standard library only. Examples (from the repository, on Ubuntu
   bash android/scripts/build-vst-runtime.sh materialize runtime.zip test-tree --native native
 
 `all` runs fetch through assemble. It writes runtime.zip (an asset of the APK),
-runtime.sha256 (the name the app knows that build by) and native/libvst_rtld.so,
-the GNU loader for the APK's native library folder. The two launchers that sit
+runtime.sha256 (the name the app knows that build by), runtime.size (the bytes
+the unpacked files take) and native/libvst_rtld.so, the GNU loader for the
+APK's native library folder. The two launchers that sit
 beside the loader are built by android/engine/CMakeLists.txt with the NDK.
 runtime.lock.json pins every downloaded archive by SHA-256 and lists the
 members that ship. The worker's crates are the ones its own Cargo.lock
@@ -523,6 +524,9 @@ class Builder:
                 output.writestr(entry, b'' if path.is_dir() else path.read_bytes(), compresslevel=9)
         archive.with_suffix('.zip.part').replace(archive)
         write(self.out / 'runtime.sha256', (digest(archive) + '\n').encode())
+        # What unpacking writes, so the app can ask before it takes the storage.
+        size = sum(path.stat().st_size for path in tree.rglob('*') if path.is_file())
+        write(self.out / 'runtime.size', f'{size}\n'.encode())
         # The loader is executed, so it ships in the APK's native library folder.
         linux, receipt = receipts['linux']
         if list(receipt.get('native', ())) != ['libvst_rtld.so']:

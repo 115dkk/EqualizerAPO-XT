@@ -217,6 +217,7 @@ jobs:
           path: |
             build-vst-runtime/run/runtime.zip
             build-vst-runtime/run/runtime.sha256
+            build-vst-runtime/run/runtime.size
             build-vst-runtime/run/native/libvst_rtld.so
           key: android-vst-runtime-${{ hashFiles('android/runtime/**', 'android/scripts/build-vst-runtime.sh', 'android/winehost/relay.c', 'vst/winehost/Wire.h', 'android/vst-audio.lock') }}
 
@@ -268,6 +269,8 @@ jobs:
           import stat, zipfile
           with zipfile.ZipFile('runtime.zip') as archive:
               names = set(archive.namelist())
+              size = sum(entry.file_size for entry in archive.infolist())
+              assert open('runtime.size').read() == f'{size}\n', 'runtime.size is not the unpacked size'
               for required in ('manifest.json', 'links.tsv', 'licenses/README.md', 'runtime/files/worker',
                                'runtime/files/lib/libc.so.6', 'runtime-win/files/wineserver-image',
                                'runtime-win/files/lib/wine/aarch64-unix/ntdll.so',
@@ -293,6 +296,7 @@ jobs:
           path: |
             build-vst-runtime/run/runtime.zip
             build-vst-runtime/run/runtime.sha256
+            build-vst-runtime/run/runtime.size
             build-vst-runtime/run/native/libvst_rtld.so
 
   editor:
@@ -376,7 +380,7 @@ jobs:
         with:
           name: android-engine-${{ env.ANDROID_ABI }}
 
-      # The artifact starts at the folder its three files share, which is the
+      # The artifact starts at the folder its four files share, which is the
       # one Editor/android.pri looks in.
       - name: Download the VST runtime
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
@@ -490,7 +494,8 @@ jobs:
           # and is the one its name file says.
           unzip -q "$apk" 'assets/vst-runtime.*' -d "$unpacked"
           if [[ "$(sha256sum "$unpacked/assets/vst-runtime.zip" | cut -d' ' -f1)" != "$(cat "$unpacked/assets/vst-runtime.sha256")" ]] \
-              || ! cmp -s "$unpacked/assets/vst-runtime.zip" build-vst-runtime/run/runtime.zip; then
+              || ! cmp -s "$unpacked/assets/vst-runtime.zip" build-vst-runtime/run/runtime.zip \
+              || ! cmp -s "$unpacked/assets/vst-runtime.size" build-vst-runtime/run/runtime.size; then
             echo "::error::the VST runtime in the APK is not the built one"; status=1
           fi
           if ! unzip -v "$apk" assets/vst-runtime.zip | grep -q ' Stored '; then
