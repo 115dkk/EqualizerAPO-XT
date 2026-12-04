@@ -2576,8 +2576,8 @@ void renderWindowEdgeScene(SkinRenderContext& ctx)
 	struct EdgeState
 	{
 		QString name;
-		bool outlined;
-		bool active;
+		bool outlined = false;
+		bool active = false;
 	};
 	const EdgeState states[] = {
 		{ QStringLiteral("active"), true, true },
