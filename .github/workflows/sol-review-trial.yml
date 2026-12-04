@@ -1,0 +1,186 @@
+name: Sol review trial
+
+# TEMPORARY, removed before this branch is merged. workflow_run starts only
+# workflows that are on main, so sol-review.yml cannot run before it is
+# merged. This file runs the same three jobs on this pull request itself, with
+# the scripts from its own head, when the label sol-trial is added, and posts
+# the review here.
+on:
+  pull_request:
+    branches: [main]
+    types: [labeled]
+
+permissions: {}
+
+jobs:
+  prepare:
+    if: github.event.label.name == 'sol-trial' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      result: ${{ steps.prepare.outputs.result }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          path: trusted
+      - name: Write a workflow_run event for this head
+        env:
+          REPOSITORY: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          event = {"repository": {"full_name": os.environ["REPOSITORY"]},
+                   "workflow_run": {"event": "pull_request", "conclusion": "success",
+                                    "head_sha": os.environ["HEAD_SHA"],
+                                    "head_repository": {"full_name": os.environ["REPOSITORY"]}}}
+          open(os.path.join(os.environ["RUNNER_TEMP"], "event.json"), "w").write(json.dumps(event))
+          PY
+      - name: Prepare the review data
+        id: prepare
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I trusted/.github/sol-review/sol_review.py prepare --directory review-data --git "$RUNNER_TEMP/repo.git" --event "$RUNNER_TEMP/event.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: sol-review-prepare-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            review-data/metadata.json
+            review-data/review-data.json
+            review-data/failure.json
+          if-no-files-found: warn
+          retention-days: 3
+
+  review:
+    needs: prepare
+    if: needs.prepare.outputs.result == 'review'
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        pass: [code, security]
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          path: trusted
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          path: pr
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: sol-review-prepare-${{ github.run_id }}-${{ github.run_attempt }}
+          path: review-data
+      - name: Write the reviewer's instructions and prompt
+        id: setup
+        env:
+          PASS: ${{ matrix.pass }}
+          REVIEW_MODEL: ${{ vars.SOL_REVIEW_MODEL || 'gpt-6.1-sol' }}
+          REVIEW_EFFORT: ${{ vars.SOL_REVIEW_EFFORT || 'xhigh' }}
+          REVIEW_HAS_KEY: ${{ secrets.OPENAI_API_KEY != '' }}
+        run: >-
+          python3 -I trusted/.github/sol-review/codex_review.py setup --pass "$PASS"
+          --directory review-data --trusted trusted --checkout pr
+          --codex-home "$RUNNER_TEMP/codex-home" --workdir "$RUNNER_TEMP/sol-work"
+          --prompt-file "$RUNNER_TEMP/sol-prompt.md"
+      - name: Review with Codex
+        id: codex
+        if: steps.setup.outputs.ready == 'true'
+        continue-on-error: true
+        timeout-minutes: 120
+        uses: openai/codex-action@306c6a196a99dcc6582530c396a19d2672d5e9ec # v1.14
+        with:
+          openai-api-key: ${{ secrets.OPENAI_API_KEY }}
+          codex-version: 0.174.0
+          codex-home: ${{ runner.temp }}/codex-home
+          working-directory: ${{ runner.temp }}/sol-work
+          prompt-file: ${{ runner.temp }}/sol-prompt.md
+          output-file: ${{ runner.temp }}/sol-result.json
+          output-schema-file: ${{ github.workspace }}/trusted/.github/sol-review/result.schema.json
+          model: ${{ steps.setup.outputs.model }}
+          effort: ${{ steps.setup.outputs.effort }}
+          permission-profile: ':read-only'
+          safety-strategy: drop-sudo
+      - name: Collect the result
+        if: ${{ !cancelled() }}
+        env:
+          PASS: ${{ matrix.pass }}
+          OUTCOME: ${{ steps.codex.outcome }}
+        run: >-
+          python3 -I trusted/.github/sol-review/codex_review.py collect --pass "$PASS"
+          --directory review-data --codex-home "$RUNNER_TEMP/codex-home"
+          --output-file "$RUNNER_TEMP/sol-result.json" --outcome "$OUTCOME"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: sol-review-${{ matrix.pass }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            review-data/${{ matrix.pass }}/result.json
+            review-data/${{ matrix.pass }}/failure.json
+            review-data/${{ matrix.pass }}/usage.json
+          if-no-files-found: warn
+          retention-days: 3
+
+  publish:
+    needs: [prepare, review]
+    if: >-
+      always() && needs.prepare.result == 'success' &&
+      needs.review.result != 'cancelled'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          path: trusted
+      - name: Write a workflow_run event for this head
+        env:
+          REPOSITORY: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          event = {"repository": {"full_name": os.environ["REPOSITORY"]},
+                   "workflow_run": {"event": "pull_request", "conclusion": "success",
+                                    "head_sha": os.environ["HEAD_SHA"],
+                                    "head_repository": {"full_name": os.environ["REPOSITORY"]}}}
+          open(os.path.join(os.environ["RUNNER_TEMP"], "event.json"), "w").write(json.dumps(event))
+          PY
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        continue-on-error: true
+        with:
+          name: sol-review-prepare-${{ github.run_id }}-${{ github.run_attempt }}
+          path: review-data
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        if: needs.prepare.outputs.result == 'review'
+        continue-on-error: true
+        with:
+          name: sol-review-code-${{ github.run_id }}-${{ github.run_attempt }}
+          path: review-data/code
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        if: needs.prepare.outputs.result == 'review'
+        continue-on-error: true
+        with:
+          name: sol-review-security-${{ github.run_id }}-${{ github.run_attempt }}
+          path: review-data/security
+      - name: Validate and publish the review or a notice
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REVIEW_PUBLISH: 'true'
+        run: python3 -I trusted/.github/sol-review/sol_review.py publish --directory review-data --event "$RUNNER_TEMP/event.json"

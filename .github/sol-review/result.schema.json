@@ -1,0 +1,101 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "head_sha": {
+      "type": "string"
+    },
+    "merge_base_sha": {
+      "type": "string"
+    },
+    "complete": {
+      "type": "boolean"
+    },
+    "summary": {
+      "type": "string"
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "priority": {
+            "type": "integer",
+            "enum": [
+              0,
+              1,
+              2,
+              3
+            ]
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "minor",
+              "blocking"
+            ]
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "security",
+              "data_loss",
+              "build",
+              "invariant",
+              "behavior",
+              "other"
+            ]
+          },
+          "path": {
+            "type": "string"
+          },
+          "side": {
+            "type": "string",
+            "enum": [
+              "head",
+              "base"
+            ]
+          },
+          "line": {
+            "type": "integer"
+          },
+          "end_line": {
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "evidence": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "priority",
+          "severity",
+          "category",
+          "path",
+          "side",
+          "line",
+          "end_line",
+          "title",
+          "evidence"
+        ]
+      }
+    },
+    "reviewed_files": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "head_sha",
+    "merge_base_sha",
+    "complete",
+    "summary",
+    "findings",
+    "reviewed_files"
+  ]
+}

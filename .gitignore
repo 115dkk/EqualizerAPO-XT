@@ -292,3 +292,6 @@ Benchmark/scenarios/*.wav
 /analysis-layout/
 /card-selection/
 /card-selection-rows/
+
+# Python bytecode from running the CI scripts and their tests locally.
+__pycache__/
