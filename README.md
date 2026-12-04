@@ -177,11 +177,14 @@ Current work areas:
     runs only plug-ins built for Android itself. Five real plug-ins built
     for Linux and for Windows have processed audio inside a test app that
     carried the runtimes separately (a glibc loader for the Linux ones, Wine
-    and FEX for the Windows ones). Those runtimes are not in the repository
-    or in any release, and the plug-ins have not been connected to real
-    playback. The design and the measurements are in
-    [ADR 0002](docs/adr/0002-android-port.md) (Korean). Putting those
-    runtimes into the app and distribution are still open.
+    and FEX for the Windows ones). Four of them have since processed music
+    that was actually playing, in the same test app: one Linux plug-in and
+    three Windows ones, one of which keeps up in real time only with its
+    settings lowered. Those runtimes and the filter that connects Windows
+    plug-ins are not in the repository or in any release. The design and
+    the measurements are in [ADR 0002](docs/adr/0002-android-port.md)
+    (Korean). Putting those runtimes into the app and distribution are
+    still open.
 
 ## Features
 
