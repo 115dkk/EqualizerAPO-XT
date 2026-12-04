@@ -296,7 +296,13 @@ Describe "extracted build script decisions" {
     It "plans the capture gate over a pinned virtual cable with the preamp measured three ways" {
         $plan = & (Join-Path $PSScriptRoot "..\Invoke-CaptureGate.ps1") -WorkspaceRoot $root -PlanOnly
         # CI runs every measured phase; -Phases narrows a manual run.
-        $plan.Phases | Should -Be @("rounds", "child-chain", "plugin-load", "low-latency", "asio-entry", "render-tail")
+        $plan.Phases | Should -Be @("rounds", "child-chain", "plugin-load", "low-latency", "asio-entry", "render-tail", "quantization")
+        # Issue #597: the engine's own float-to-PCM conversion is measured at
+        # both depths a Dither command targets, and only recorded.
+        # Exclusive-mode runs skip the engine's conversion on one side.
+        ($plan.Quantization.Runs | ForEach-Object { "$($_.Render)$(if ($_.RenderExclusive) { 'x' } else { 's' })/$($_.Capture)$(if ($_.CaptureExclusive) { 'x' } else { 's' })" }) |
+            Should -Be @("24s/24s", "24x/24s", "24s/24x", "16s/16s", "16x/16s")
+        $plan.Quantization.Required | Should -BeFalse
         # Both cable sides run at one rate, so an impulse response written for
         # one endpoint is never refused for its rate (PR #599).
         $plan.CableRate | Should -Be 48000

@@ -151,3 +151,60 @@ the same mistake. On the runner the recording endpoint's `Properties` key
 refuses Administrators a write, so the gate first makes Administrators its
 owner and gives them full access, which is what the product's install does
 to an endpoint key it cannot write (`ownershipTaken` in the summary).
+
+## The quantization round
+
+Issue #597 asks for a Dither command: reduce the processed signal to the
+device's PCM depth with dither before Windows converts it. Whether that helps
+depends on what the audio engine's own float-to-PCM conversion does, which
+Microsoft does not document. The `quantization` phase measures it on the cable
+with no APO on either side, with both endpoints at 24 and then at 16 bits
+(`PKEY_AudioEngine_DeviceFormat`, then a restart of the audio service; the
+original depth is put back afterwards). Besides the shared-mode runs, one
+24-bit run plays in WASAPI exclusive mode (`CaptureProbe --render-exclusive`:
+the probe writes PCM to the driver, so the engine's float-to-PCM conversion
+is skipped), one records in exclusive mode (`--capture-exclusive`, which skips
+the engine's conversion on the recording side), and one 16-bit run plays in
+exclusive mode. `CaptureProbe --burst-raw` plays the prepared signal exactly
+as written:
+
+- a 1 kHz sine 3.3 PCM steps high: rounding or truncation leaves harmonics,
+  dither leaves noise in their place;
+- a constant of +2/3 and one of -2/3 step: rounding gives +1 and -1,
+  truncation toward zero gives 0 and 0, flooring 0 and -1, dither a mix whose
+  mean is the constant;
+- a pattern of values that already sit on PCM steps, two of them at -2.7 dBFS:
+  they come back unchanged unless the engine dithers every sample or scales
+  by a step other than 2^(bits-1).
+
+The readings go into the summary as `quantization`; the phase records them
+and fails nothing.
+
+The first run (both sides at 24 and then at 16 bits, the large pattern values
+at full scale minus 768 steps) read:
+
+| | 16 bits | 24 bits |
+|---|---|---|
+| 3.3-step sine | 3.30 steps, harmonics -51 to -56 dB, residual 0.498 steps rms | a square wave of 20 steps, harmonics -11 to -19 dB |
+| +2/3 step, -2/3 step | mean +0.673 and -0.664, values mixed around 0 and +-1 | 0 and -32 steps, every sample |
+| values on PCM steps | 77% unchanged, the rest one step up or down | moved down to a multiple of 32 steps, and scaled by 0.985 |
+
+At 16 bits the audio engine dithers: a residual of half a step is what TPDF
+dither plus rounding leaves, and a quarter of the samples that already sat on a
+step moved by one, which is what TPDF noise added to every sample does. At 24
+bits the output came back in multiples of 32 steps, rounded down, with no
+noise; the same numbers, to the last digit, came from a different VB-Audio
+cable on another machine. The 0.985 scale was the engine's limiter acting on
+the near-full-scale pattern values (with them at -2.7 dBFS the scale is gone);
+the 32-step floor stayed.
+
+A second run tried 32-bit and mixed depths; after the cable's recording side
+was set to 32 bits it refused every stream (`AUDCLNT_E_UNSUPPORTED_FORMAT`)
+for the rest of the job, even back at 24 and 16 bits, so those runs were
+replaced by the exclusive-mode ones. On the maintainer's machine (VB-Audio
+Cable B, 24 bits) the probe's exclusive modes gave: exclusive playback with
+shared recording, and shared playback with exclusive recording, both brought
+back 12345 as 12320 and -1 as -32, the same 32-step floor as shared mode. The
+floor therefore comes from the cable driver, not from the engine's
+conversion on either side. (Exclusive on both sides ran with 91 capture
+discontinuities and gave no usable reading.)
