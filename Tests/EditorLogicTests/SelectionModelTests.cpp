@@ -345,3 +345,30 @@ TEST_CASE(EditorLogicTests, testSendCardModel)
 	expectFalse(model.load("not-a-guid L=L", &error), "a malformed line does not load");
 	expectFalse(error.isEmpty(), "and says why");
 }
+
+TEST_CASE(EditorLogicTests, testSendCardModelLatencyUnits)
+{
+	// The Send card's knob turns the latency in the unit the line writes, and
+	// its double-click returns to the default. A line without Latency= stays
+	// without it until the latency is changed, although the card now shows a
+	// number for the default.
+	const QString target = "{22222222-2222-2222-2222-222222222222}";
+	SendCardModel model;
+	requireEqual(model.load(target + " L=L"), true, "a line without a latency loads");
+	expectTrue(model.latencyUnit() == SendCommand::LatencyUnit::Default, "it uses the default");
+	expectFalse(model.serialize().contains("Latency="), "an untouched default writes no latency");
+
+	requireEqual(model.load(target + " L=L Latency=960samples"), true, "a line in samples loads");
+	expectTrue(model.latencyUnit() == SendCommand::LatencyUnit::Samples, "the unit is samples");
+	expectEqual(int(model.latency()), 960, "the value is the written one");
+	expectTrue(model.serialize().contains("Latency=960samples"), "an untouched line keeps its samples");
+	model.setLatency(SendCommand::LatencyUnit::Samples, 1440.0);
+	expectTrue(model.serialize().contains("Latency=1440samples"), "a turn keeps the unit");
+
+	model.setLatency(SendCommand::LatencyUnit::Default, 1440.0);
+	expectEqual(int(model.latency()), 0, "the default carries no value");
+	expectFalse(model.serialize().contains("Latency="), "back at the default, the key leaves the line");
+
+	model.setLatency(SendCommand::LatencyUnit::Milliseconds, 35.0);
+	expectTrue(model.serialize().contains("Latency=35ms"), "milliseconds are written with their unit");
+}

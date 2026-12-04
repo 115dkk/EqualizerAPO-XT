@@ -835,6 +835,13 @@ QLabel#DitherFieldCaption {
     font-size: 9pt;
     letter-spacing: 1px;
 }
+/* The Send card's default latency, always printed under the value: the
+   captions' ink and register, without their capitals so the unit reads "ms". */
+QLabel#SendLatencyDefault {
+    color: @MUTED@; background: transparent;
+    font-family: @MONO_STACK@;
+    font-size: 9pt; letter-spacing: 1px;
+}
 /* A folded channel-mapping section (Send, MultiConvolution) leaves its
    routing beside the caption, as the line writes it. */
 QLabel#RoutingSectionSummary {
@@ -1272,7 +1279,8 @@ QLineEdit#NewChannelAdd:disabled {
    rule the border-color shorthand comes first and the left/top edge
    overrides follow - order sensitive. */
 QToolButton#StageChip,
-QToolButton#DitherChip {
+QToolButton#DitherChip,
+QToolButton#SendSyncButton {
     background: rgba(24, 32, 51, 0.04);
     color: @MUTED@;
     border: 1px solid rgba(24, 32, 51, 0.14);
@@ -1286,7 +1294,8 @@ QToolButton#DitherChip {
 /* Lit, the lamp edge takes the outline's own colour: the light is one
    colour on four sides, and the 3 px edge still reads as the lamp. */
 QToolButton#StageChip:checked:enabled,
-QToolButton#DitherChip:checked:enabled {
+QToolButton#DitherChip:checked:enabled,
+QToolButton#SendSyncButton:checked:enabled {
     background: rgba(47, 107, 255, 0.16);
     color: @TEXT@;
     border-color: rgba(47, 107, 255, 0.55);
@@ -1294,7 +1303,8 @@ QToolButton#DitherChip:checked:enabled {
     border-left-color: rgba(47, 107, 255, 0.55);
 }
 QToolButton#StageChip:!checked:hover:enabled,
-QToolButton#DitherChip:!checked:hover:enabled {
+QToolButton#DitherChip:!checked:hover:enabled,
+QToolButton#SendSyncButton:!checked:hover:enabled {
     background: qradialgradient(cx:0.5, cy:1.05, radius:0.9, fx:0.5, fy:1.05,
         stop:0 rgba(47, 107, 255, 0.16), stop:0.45 rgba(47, 107, 255, 0.07), stop:1 rgba(47, 107, 255, 0));
     color: @TEXT@;
@@ -1302,7 +1312,8 @@ QToolButton#DitherChip:!checked:hover:enabled {
     border-left-color: rgba(47, 107, 255, 0.50);
 }
 QToolButton#StageChip:checked:hover:enabled,
-QToolButton#DitherChip:checked:hover:enabled {
+QToolButton#DitherChip:checked:hover:enabled,
+QToolButton#SendSyncButton:checked:hover:enabled {
     background: rgba(47, 107, 255, 0.24);
     border-color: rgba(47, 107, 255, 0.75);
     border-left-color: rgba(47, 107, 255, 0.75);
@@ -1310,8 +1321,10 @@ QToolButton#DitherChip:checked:hover:enabled {
 /* Pressed = maximum light; four pseudos, after the hover rules. */
 QToolButton#StageChip:!checked:pressed:hover:enabled,
 QToolButton#DitherChip:!checked:pressed:hover:enabled,
+QToolButton#SendSyncButton:!checked:pressed:hover:enabled,
 QToolButton#StageChip:checked:pressed:hover:enabled,
-QToolButton#DitherChip:checked:pressed:hover:enabled {
+QToolButton#DitherChip:checked:pressed:hover:enabled,
+QToolButton#SendSyncButton:checked:pressed:hover:enabled {
     background: rgba(47, 107, 255, 0.30);
     color: @TEXT@;
     border-color: rgba(47, 107, 255, 0.85);
@@ -1319,7 +1332,8 @@ QToolButton#DitherChip:checked:pressed:hover:enabled {
     border-left-color: rgba(47, 107, 255, 0.85);
 }
 QToolButton#StageChip:disabled,
-QToolButton#DitherChip:disabled {
+QToolButton#DitherChip:disabled,
+QToolButton#SendSyncButton:disabled {
     background: rgba(24, 32, 51, 0.02);
     color: rgba(93, 106, 132, 0.45);
     border-color: rgba(24, 32, 51, 0.06);
@@ -1329,7 +1343,8 @@ QToolButton#DitherChip:disabled {
 /* Checked but inert: extinguished lamp - neutral socket one step
    above the unchecked socket, zero accent. */
 QToolButton#StageChip:checked:disabled,
-QToolButton#DitherChip:checked:disabled {
+QToolButton#DitherChip:checked:disabled,
+QToolButton#SendSyncButton:checked:disabled {
     background: rgba(24, 32, 51, 0.05);
     color: rgba(93, 106, 132, 0.60);
     border-color: rgba(24, 32, 51, 0.10);
@@ -1459,24 +1474,6 @@ QToolButton#NewChannelChip[invalid="true"]:hover {
 }
 QLineEdit#NewChannelAdd[invalid="true"] { border-color: @DANGER@; }
 
-/* Send card: the field captions read like the MultiConvolution mapping
-   caption; a latency the card cannot read takes the danger colour. The
-   latency is a value field like the value boxes: the same well, mono and
-   the same light under the pointer. Its line is a line of 26 px
-   selectors, though, and at the value boxes' 35 px it stood out of step
-   with them, so it takes the cap height and padding of its line, typing
-   included. */
-QLineEdit#SendLatencyEdit {
-    background: rgba(232, 238, 248, 0.70);
-    min-height: 24px; max-height: 24px; padding-top: 0px; padding-bottom: 0px;
-    font-family: @MONO_STACK@;
-}
-QLineEdit#SendLatencyEdit:hover {
-    border-color: rgba(47, 107, 255, 0.50);
-    background: @CARD@;
-}
-QLineEdit#SendLatencyEdit[invalid="true"] { border-color: @DANGER@; }
-
 /* ===== Modern rows =====
    A row is one pane of glass. In a card the body is a second, whiter
    pane under the header strip; across one line that pane started at the
@@ -1526,6 +1523,7 @@ QFrame#FilterCardRow[inlineRow="true"] QToolButton#ChannelChip {
    Filter row. */
 QFrame#FilterCardRow[inlineRow="true"] AudioKnob#PreampCardKnob,
 QFrame#FilterCardRow[inlineRow="true"] AudioKnob#DelayCardKnob,
+QFrame#FilterCardRow[inlineRow="true"] AudioKnob#SendLatencyKnob,
 QFrame#FilterCardRow[inlineRow="true"] AudioKnob#AllPassCardFrequencyKnob,
 QFrame#FilterCardRow[inlineRow="true"] AudioKnob#AllPassCardWidthKnob {
     min-width: 66px; max-width: 66px; min-height: 66px; max-height: 66px;
@@ -1547,13 +1545,13 @@ QFrame#FilterCardRow QToolButton#VelvetRegenerate,
 QFrame#FilterCardRow QPushButton#VSTCardPanelButton,
 QFrame#FilterCardRow QComboBox[filterSelector="true"],
 QFrame#FilterCardRow QComboBox#SendTargetCombo,
-QFrame#FilterCardRow QComboBox#SendModeCombo,
 QFrame#FilterCardRow QToolButton#ChannelChip,
 QFrame#FilterCardRow QToolButton#NewChannelChip,
 QFrame#FilterCardRow QToolButton#DeviceChip,
 QFrame#FilterCardRow QToolButton#DeviceChipMore,
 QFrame#FilterCardRow QToolButton#StageChip,
 QFrame#FilterCardRow QToolButton#DitherChip,
+QFrame#FilterCardRow QToolButton#SendSyncButton,
 QFrame#FilterCardRow QToolButton#StageChipUnknown,
 QFrame#FilterCardRow QLineEdit#ChannelChipAdd,
 QFrame#FilterCardRow QLineEdit#NewChannelAdd {
@@ -1582,7 +1580,8 @@ QFrame#FilterCardRow QToolButton#NewChannelChip:focus,
 QFrame#FilterCardRow QToolButton#DeviceChip:focus,
 QFrame#FilterCardRow QToolButton#DeviceChipMore:focus,
 QFrame#FilterCardRow QToolButton#StageChip:focus,
-QFrame#FilterCardRow QToolButton#DitherChip:focus {
+QFrame#FilterCardRow QToolButton#DitherChip:focus,
+QFrame#FilterCardRow QToolButton#SendSyncButton:focus {
     border-color: @FOCUS@;
 }
 
@@ -1607,11 +1606,11 @@ QFrame#FilterCardRow QToolButton#DeviceChip:enabled:!hover:!pressed:!checked:!fo
 QFrame#FilterCardRow QToolButton#DeviceChipMore:enabled:!hover:!pressed:!checked:!focus,
 QFrame#FilterCardRow QToolButton#StageChip:enabled:!hover:!pressed:!checked:!focus,
 QFrame#FilterCardRow QToolButton#DitherChip:enabled:!hover:!pressed:!checked:!focus,
+QFrame#FilterCardRow QToolButton#SendSyncButton:enabled:!hover:!pressed:!checked:!focus,
 QFrame#FilterCardRow QToolButton#StageChipUnknown:enabled,
 QFrame#FilterCardRow QComboBox:enabled:!hover:!focus:!on,
 QFrame#FilterCardRow QAbstractSpinBox[valueScrub="true"]:enabled:!hover:!focus,
 QFrame#FilterCardRow QLabel#EditableValue:enabled:!hover,
-QFrame#FilterCardRow QLineEdit#SendLatencyEdit:enabled:!hover:!focus,
 QFrame#FilterCardRow QLineEdit#ChannelChipAdd:enabled:!hover:!focus,
 QFrame#FilterCardRow QLineEdit#NewChannelAdd:enabled:!hover:!focus {
     border-color: rgba(24, 32, 51, 0.30);

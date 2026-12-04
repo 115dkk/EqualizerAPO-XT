@@ -13,18 +13,21 @@
 
 #include <QComboBox>
 #include <QGridLayout>
+#include <QHash>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLocale>
 #include <QScrollBar>
 #include <QScroller>
 #include <QSignalBlocker>
+#include <QSpacerItem>
 #include <QToolButton>
 #include <QVBoxLayout>
 
 #include "audio/ChannelLayout.h"
 #include "devices/AbstractAPOInfo.h"
 #include "Editor/FilterTable.h"
+#include "Editor/helpers/BackgroundProbe.h"
 #include "Editor/SkinManager.h"
 #include "Editor/skins/ISkin.h"
 #include "Editor/widgets/AudioKnob.h"
@@ -35,6 +38,9 @@
 #include "Editor/widgets/routing/RoutingSectionHead.h"
 #include "Editor/widgets/routing/RoutingViewScroll.h"
 #include "runtime/ipc/SendRing.h"
+#ifdef Q_OS_WIN
+#include "services/audio/AudioFormatProbe.h"
+#endif
 
 namespace
 {
@@ -44,14 +50,21 @@ namespace
 constexpr double KnobSteps = 1000.0;
 constexpr double KnobMinimumMs = 1.0;
 
-// PROPOSAL STAND-IN: the engine's default latency is two of its blocks, and
-// the block length is what Windows hands the APO (LockForProcess), which the
-// Editor cannot read. Windows' shared-mode period is 10 ms by default, which
-// is what this PC's and the CI runner's engine logs report ("callbacks of
-// 10.00 ms"). The card asks the endpoint for its period once the design is
-// settled.
-constexpr double DefaultPeriodMs = 10.0;
+// The engine's default latency is two of its blocks, and its block is the
+// audio engine's processing period, which the card asks Windows for
+// (AudioFormatProbe, IAudioClient::GetDevicePeriod). Until the answer comes,
+// and where Windows cannot be asked (an absent endpoint, the gallery's
+// synthetic devices), the card assumes Windows' usual shared-mode period.
+constexpr double AssumedPeriodMs = 10.0;
 constexpr double FallbackSampleRate = 48000.0;
+
+// Periods Windows reported this session, by endpoint GUID. A row is rebuilt
+// on every skin switch and undo; the endpoint's period stays the same.
+QHash<QString, double>& periodCache()
+{
+	static QHash<QString, double> cache;
+	return cache;
+}
 
 QLabel* makeCaption(const QString& text, QWidget* parent)
 {
@@ -131,12 +144,17 @@ SendCardEditor::SendCardEditor(FilterTable* filterTable, const QString& paramete
 	layout->addLayout(moduleHead);
 
 	// Two rows: where in the first, when in the second. The controls that
-	// say how (mix or replace, wait or not) end each row in one column.
+	// say how (mix or replace, wait or not) follow each row's own control in
+	// one column. Everything stays at the left and the empty last column
+	// takes the spare width: one setting must not send the eye to the card's
+	// far edge and back, which is also why Modern rows moved their switches
+	// to the left (maintainer's verdict, 2026-12-05).
 	QGridLayout* fields = new QGridLayout();
 	fields->setContentsMargins(0, 0, 0, 0);
 	fields->setHorizontalSpacing(12);
 	fields->setVerticalSpacing(8);
-	fields->setColumnStretch(1, 1);
+	fields->addItem(new QSpacerItem(0, 0, QSizePolicy::Expanding, QSizePolicy::Minimum), 0, 3);
+	fields->setColumnStretch(3, 1);
 
 	//: Caption in front of the Send card's endpoint picker.
 	QLabel* toCaption = makeCaption(caption("EXPORT TO", tr("Export to")), this);
@@ -144,9 +162,10 @@ SendCardEditor::SendCardEditor(FilterTable* filterTable, const QString& paramete
 	targetCombo = new QComboBox(this);
 	targetCombo->setObjectName(QStringLiteral("SendTargetCombo"));
 	targetCombo->setToolTip(tr("The playback endpoint that receives these channels"));
-	// Fill the row rather than grow with the longest endpoint name.
+	// As wide as the latency controls under it, not as wide as the longest
+	// endpoint name or the card.
 	targetCombo->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
-	targetCombo->setMinimumContentsLength(16);
+	targetCombo->setMinimumContentsLength(24);
 	targetCombo->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
 	connect(targetCombo, SIGNAL(activated(int)), this, SLOT(targetChosen(int)));
 	fields->addWidget(targetCombo, 0, 1, Qt::AlignVCenter);
@@ -177,7 +196,7 @@ SendCardEditor::SendCardEditor(FilterTable* filterTable, const QString& paramete
 	latencyKnob->setPageStep(10);
 	// The knob keeps its size; on a narrow card the value window gives way.
 	latencyKnob->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
-	latencyKnob->setToolTip(tr("How far the receiving endpoint plays behind this one. Double-click for the default."));
+	latencyKnob->setToolTip(tr("How far the receiving endpoint plays behind this one. Raise it if the log reports underruns. Double-click for the default."));
 	connect(latencyKnob, SIGNAL(valueChanged(int)), this, SLOT(latencyTurned(int)));
 	connect(latencyKnob, &AudioKnob::resetRequested, this, &SendCardEditor::latencyReset);
 	latencyRow->addWidget(latencyKnob, 0, Qt::AlignVCenter);
@@ -227,7 +246,10 @@ SendCardEditor::SendCardEditor(FilterTable* filterTable, const QString& paramete
 
 	// The routing is a section of its own under the fields. Folded, it is
 	// one line that still says what is routed (RoutingSectionHead).
-	routingHead = new RoutingSectionHead(tr("Channel mapping"), QStringLiteral("SendFieldCaption"), this);
+	// Named in the same register as the export module above it (an engraving
+	// token or the translated caption, ISkin::fieldCaption).
+	routingHead = new RoutingSectionHead(caption("CHANNEL MAPPING", tr("Channel mapping")),
+		QStringLiteral("SendFieldCaption"), this);
 	routingHead->hide();
 	connect(routingHead, &RoutingSectionHead::foldChosen, this, [this](bool) {
 		routingFoldChosen = true;
@@ -293,14 +315,19 @@ double SendCardEditor::sampleRate() const
 	return ownSampleRate != 0 ? double(ownSampleRate) : FallbackSampleRate;
 }
 
+double SendCardEditor::periodMs() const
+{
+	return ownPeriodMs > 0.0 ? ownPeriodMs : AssumedPeriodMs;
+}
+
 double SendCardEditor::defaultLatencyMs() const
 {
-	return 2.0 * DefaultPeriodMs;
+	return 2.0 * periodMs();
 }
 
 double SendCardEditor::maximumLatencyMs() const
 {
-	const double reserveFrames = 2.0 * DefaultPeriodMs * sampleRate() / 1000.0;
+	const double reserveFrames = 2.0 * periodMs() * sampleRate() / 1000.0;
 	const double frames = double(eapo::ipc::send::capacityFrames) - reserveFrames - 1.0;
 	return std::max(KnobMinimumMs * 2.0, frames * 1000.0 / sampleRate());
 }
@@ -333,7 +360,9 @@ void SendCardEditor::showLatency()
 		const QSignalBlocker blockKnob(latencyKnob);
 		latencyKnob->setValue(knobFromMs(ms, maximumLatencyMs()));
 	}
-	latencyKnob->setValueText(number(shown, decimals) + QLatin1Char(' ') + unit);
+	// The number alone, as the Delay knob gives it; the value window says the
+	// unit.
+	latencyKnob->setValueText(number(shown, decimals));
 	{
 		const QSignalBlocker blockValue(latencyValue);
 		latencyValue->setUnit(unit);
@@ -345,7 +374,7 @@ void SendCardEditor::showLatency()
 	const double defaultMs = defaultLatencyMs();
 	const double defaultShown = samples ? std::round(defaultMs * sampleRate() / 1000.0) : defaultMs;
 	const int defaultDecimals = samples || defaultShown == std::round(defaultShown) ? 0 : 2;
-	//: The Send card's default latency, always shown beside the value: "Default 20 ms".
+	//: The Send card's default latency, always shown under the value: "Default 20 ms".
 	latencyDefault->setText(caption("DEFAULT", tr("Default")) + QLatin1Char(' ')
 		+ number(defaultShown, defaultDecimals) + QLatin1Char(' ') + unit);
 	updating = wasUpdating;
@@ -363,6 +392,12 @@ void SendCardEditor::loadEndpoints()
 			ownGuid = QString::fromStdWString(selected->getDeviceGuid());
 			ownSampleRate = selected->getSampleRate();
 		}
+		if (ownGuid != ownEndpoint)
+		{
+			ownEndpoint = ownGuid;
+			ownPeriodMs = 0.0;
+		}
+		requestPeriod();
 		for (const std::shared_ptr<AbstractAPOInfo>& device : filterTable->getOutputDevices())
 		{
 			// ASIO and Voicemeeter entries are not endpoints of the audio
@@ -396,6 +431,37 @@ void SendCardEditor::loadEndpoints()
 	targetCombo->setPlaceholderText(tr("Choose an endpoint"));
 	updating = false;
 	showLatency();
+}
+
+void SendCardEditor::requestPeriod()
+{
+	if (ownEndpoint.isEmpty())
+		return;
+	const auto cached = periodCache().constFind(ownEndpoint);
+	if (cached != periodCache().constEnd())
+	{
+		ownPeriodMs = cached.value();
+		return;
+	}
+#ifdef Q_OS_WIN
+	if (periodAsked == ownEndpoint)
+		return;
+	periodAsked = ownEndpoint;
+	// COM and the audio service can stall on a slow device, so the question
+	// goes to the probe thread (audit #422 TD-04), as the device format
+	// badge's does.
+	const std::wstring guid = ownEndpoint.toStdWString();
+	BackgroundProbe::runFor(this, [guid]() { return AudioFormatProbe::probe(guid, false).defaultPeriodMs; },
+		[this, endpoint = ownEndpoint](double period) {
+			if (period <= 0.0)
+				return;
+			periodCache().insert(endpoint, period);
+			if (endpoint != ownEndpoint)
+				return;
+			ownPeriodMs = period;
+			showLatency();
+		});
+#endif
 }
 
 void SendCardEditor::targetChosen(int index)

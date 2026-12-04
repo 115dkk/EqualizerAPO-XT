@@ -794,6 +794,13 @@ QLabel#DitherFieldCaption {
     font-family: @MONO_STACK@;
     font-size: 9pt; letter-spacing: 1px;
 }
+/* The Send card's default latency, always printed under the value: the
+   captions' ink and register, without their capitals so the unit reads "ms". */
+QLabel#SendLatencyDefault {
+    color: @MUTED@; background: transparent;
+    font-family: @MONO_STACK@;
+    font-size: 9pt; letter-spacing: 1px;
+}
 /* A folded channel-mapping section (Send, MultiConvolution) leaves its
    routing beside the caption, as the line writes it. */
 QLabel#RoutingSectionSummary {
@@ -839,6 +846,7 @@ QWidget#StageCardEditor, QWidget#DitherCardEditor, QWidget#CommentCardEditor {
 
 /* -- Shared chip token: boxed mono type, one step above the strip. -- */
 QToolButton#DeviceChip, QToolButton#ChannelChip, QToolButton#StageChip, QToolButton#DitherChip,
+QToolButton#DeviceChip, QToolButton#ChannelChip, QToolButton#StageChip, QToolButton#SendSyncButton,
 QToolButton#NewChannelChip {
     background: @CARD@; color: @TEXT@;
     border: 1px solid @BORDER@; border-radius: 0;
@@ -853,7 +861,8 @@ QToolButton#NewChannelChip { font-weight: 700; min-width: 14px; }
    Which stage is which is said by the word itself - no per-stage hue
    (that would cross into matrix's signal-light board). */
 QToolButton#StageChip,
-QToolButton#DitherChip {
+QToolButton#DitherChip,
+QToolButton#SendSyncButton {
     font-weight: 700; text-transform: uppercase; letter-spacing: 1px;
 }
 
@@ -887,6 +896,7 @@ QToolButton#ChannelChip[allChannels="true"] { letter-spacing: 1px; }
 QToolButton#DeviceChip:hover, QToolButton#ChannelChip:hover,
 QToolButton#StageChip:hover,
 QToolButton#DitherChip:hover,
+QToolButton#SendSyncButton:hover,
 QToolButton#NewChannelChip:hover {
     background: @CARD_HOVER@;
 }
@@ -897,7 +907,9 @@ QToolButton#NewChannelChip:hover {
    the selection it is about to commit. A solid edge always sits under
    the cursor, so dashes never read through it. */
 QToolButton#ChannelChip:pressed, QToolButton#StageChip:pressed, QToolButton#DitherChip:pressed,
+QToolButton#ChannelChip:pressed, QToolButton#StageChip:pressed, QToolButton#SendSyncButton:pressed,
 QToolButton#ChannelChip:checked, QToolButton#StageChip:checked, QToolButton#DitherChip:checked,
+QToolButton#ChannelChip:checked, QToolButton#StageChip:checked, QToolButton#SendSyncButton:checked,
 QToolButton#NewChannelChip:pressed {
     background: @TEXT@; color: @SURFACE@; border: 1px solid @TEXT@;
 }
@@ -916,6 +928,7 @@ QToolButton#DeviceChip:pressed, QToolButton#DeviceChip:checked {
 QToolButton#DeviceChip:focus, QToolButton#ChannelChip:focus,
 QToolButton#StageChip:focus,
 QToolButton#DitherChip:focus,
+QToolButton#SendSyncButton:focus,
 QToolButton#NewChannelChip:focus {
     border: 1px solid @ACCENT@;
 }
@@ -924,6 +937,7 @@ QToolButton#NewChannelChip:focus {
 QToolButton#DeviceChip:disabled, QToolButton#ChannelChip:disabled,
 QToolButton#StageChip:disabled,
 QToolButton#DitherChip:disabled,
+QToolButton#SendSyncButton:disabled,
 QToolButton#NewChannelChip:disabled {
     background: @SURFACE@; color: @MUTED@; border: 1px solid @BORDER@;
 }
@@ -938,7 +952,8 @@ QToolButton#NewChannelChip:disabled {
    block dims to the muted ink but the swap survives as the record.
    Last on purpose: it wins the 121-tie against the dashed inert-kind
    rule, so a stored selection reads selected first. */
-QToolButton#ChannelChip:checked:disabled, QToolButton#StageChip:checked:disabled, QToolButton#DitherChip:checked:disabled {
+QToolButton#ChannelChip:checked:disabled, QToolButton#StageChip:checked:disabled, QToolButton#DitherChip:checked:disabled,
+QToolButton#ChannelChip:checked:disabled, QToolButton#StageChip:checked:disabled, QToolButton#SendSyncButton:checked:disabled {
     background: @MUTED@; color: @SURFACE@; border: 1px solid @BORDER@;
 }
 /* Device stored selection while inert: the reverse video dims to a
@@ -1101,19 +1116,6 @@ QToolButton#NewChannelChip[invalid="true"]:hover {
 }
 QLineEdit#NewChannelAdd[invalid="true"] { border-color: @DANGER@; }
 
-/* Send card: the field captions read like the MultiConvolution mapping
-   caption; a latency the card cannot read takes the danger colour. */
-/* The Send latency is a value field like the figures: no box at rest, the
-   same hover step and the accent hairline over the input ground while
-   typed into (the generic field focus rule), bold in the brightest ink. */
-QLineEdit#SendLatencyEdit {
-    background: transparent; color: #ffffff;
-    border: 1px solid transparent; border-radius: 0;
-    padding: 4px 2px; min-height: 25px; font-weight: 700;
-}
-QLineEdit#SendLatencyEdit:hover { background: @CARD@; border-color: @BORDER@; }
-QLineEdit#SendLatencyEdit:focus { background: #0a0a0a; border-color: @ACCENT@; }
-QLineEdit#SendLatencyEdit[invalid="true"] { border-color: @DANGER@; }
 
 /* ===== Modern rows =====
    A row is one printed line on one ground: the frame's own card step
@@ -1184,6 +1186,7 @@ QFrame#FilterCardRow[inlineRow="true"] QComboBox[filterSelector="true"] {
    the 14 px hover readout of a bare drum still fit. */
 QFrame#FilterCardRow[inlineRow="true"] AudioKnob#PreampCardKnob,
 QFrame#FilterCardRow[inlineRow="true"] AudioKnob#DelayCardKnob,
+QFrame#FilterCardRow[inlineRow="true"] AudioKnob#SendLatencyKnob,
 QFrame#FilterCardRow[inlineRow="true"] AudioKnob#AllPassCardFrequencyKnob,
 QFrame#FilterCardRow[inlineRow="true"] AudioKnob#AllPassCardWidthKnob {
     min-width: 64px; max-width: 64px; min-height: 66px; max-height: 66px;
@@ -1198,7 +1201,6 @@ QFrame#FilterCardRow[inlineRow="true"] AudioKnob#AllPassCardWidthKnob {
    focused or dead part keeps its own state rule. */
 QFrame#FilterCardRow[inlineRow="true"] QAbstractSpinBox[valueScrub="true"]:hover:!pressed:!checked:!focus:!disabled,
 QFrame#FilterCardRow[inlineRow="true"] QLabel#EditableValue:hover:!disabled,
-QFrame#FilterCardRow[inlineRow="true"] QLineEdit#SendLatencyEdit:hover:!focus:!disabled,
 QFrame#FilterCardRow[inlineRow="true"] QComboBox[paramSelector="true"]:hover:!pressed:!checked:!focus:!disabled,
 QFrame#FilterCardRow[inlineRow="true"] QComboBox[filterSelector="true"]:hover:!pressed:!checked:!focus:!disabled,
 QFrame#FilterCardRow[inlineRow="true"] QComboBox[minimalRefSelector="true"]:hover:!pressed:!checked:!focus:!disabled,
@@ -1210,6 +1212,7 @@ QFrame#FilterCardRow[inlineRow="true"] QToolButton#DeviceChip:hover:!pressed:!ch
 QFrame#FilterCardRow[inlineRow="true"] QToolButton#ChannelChip:hover:!pressed:!checked:!focus:!disabled,
 QFrame#FilterCardRow[inlineRow="true"] QToolButton#StageChip:hover:!pressed:!checked:!focus:!disabled,
 QFrame#FilterCardRow[inlineRow="true"] QToolButton#DitherChip:hover:!pressed:!checked:!focus:!disabled,
+QFrame#FilterCardRow[inlineRow="true"] QToolButton#SendSyncButton:hover:!pressed:!checked:!focus:!disabled,
 QFrame#FilterCardRow[inlineRow="true"] QToolButton#NewChannelChip:hover:!pressed:!checked:!focus:!disabled,
 QFrame#FilterCardRow[inlineRow="true"] QLineEdit#ChannelChipAdd:hover:!pressed:!checked:!focus:!disabled,
 QFrame#FilterCardRow[inlineRow="true"] QLineEdit#NewChannelAdd:hover:!pressed:!checked:!focus:!disabled {
@@ -1220,8 +1223,8 @@ QFrame#FilterCardRow[inlineRow="true"] QLineEdit#NewChannelAdd:hover:!pressed:!c
 /* ===== One cap height in the list =====
    Every cap in the filter list - the power cap, a card's header actions
    when they show their cap, the engraved commands, the GraphicEQ and
-   Velvet commands, the Send selectors, the chips, the add-a-seat prompts,
-   the Send latency on the chips' line and the painted pick-one controls -
+   Velvet commands, the Send selector and its latching key, the chips, the
+   add-a-seat prompts and the painted pick-one controls -
    is 24 px with its hairline, in cards and rows alike. They were 26 to 38
    px, with about 8 px clear above and below an 11 to 14 px legend; that
    air is halved to about 4 px. The X5 selectors (the Filter type and the
@@ -1234,7 +1237,6 @@ QFrame#FilterCardRow QToolButton#GraphicEQActionButton,
 QFrame#FilterCardRow QToolButton#VelvetAdvancedToggle,
 QFrame#FilterCardRow QToolButton#VelvetRegenerate,
 QFrame#FilterCardRow QComboBox#SendTargetCombo,
-QFrame#FilterCardRow QComboBox#SendModeCombo,
 QFrame#FilterCardRow QComboBox[minimalRefSelector="true"],
 QFrame#FilterCardRow QToolButton#ChannelChip,
 QFrame#FilterCardRow QToolButton#NewChannelChip,
@@ -1242,10 +1244,10 @@ QFrame#FilterCardRow QToolButton#DeviceChip,
 QFrame#FilterCardRow QToolButton#DeviceChipMore,
 QFrame#FilterCardRow QToolButton#StageChip,
 QFrame#FilterCardRow QToolButton#DitherChip,
+QFrame#FilterCardRow QToolButton#SendSyncButton,
 QFrame#FilterCardRow QToolButton#StageChipUnknown,
 QFrame#FilterCardRow QLineEdit#ChannelChipAdd,
-QFrame#FilterCardRow QLineEdit#NewChannelAdd,
-QFrame#FilterCardRow QLineEdit#SendLatencyEdit {
+QFrame#FilterCardRow QLineEdit#NewChannelAdd {
     min-height: 22px; max-height: 22px; padding-top: 0px; padding-bottom: 0px;
 }
 QFrame#FilterCardRow SegmentedControl {

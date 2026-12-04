@@ -63,9 +63,14 @@ private:
 	// Puts the line's latency on the knob, the value and the default legend
 	// without writing the line.
 	void showLatency();
+	// Asks Windows for the sending endpoint's processing period, once per
+	// endpoint and session.
+	void requestPeriod();
 
 	// The sending device's sample rate, which turns samples into time.
 	double sampleRate() const;
+	// The sending endpoint's processing period, as Windows reports it.
+	double periodMs() const;
 	// What the engine uses when the line gives no latency: two processing
 	// periods of the sending device.
 	double defaultLatencyMs() const;
@@ -79,6 +84,10 @@ private:
 	std::vector<std::wstring> rowSources;
 	std::vector<std::wstring> ownChannels;
 	unsigned ownSampleRate = 0;
+	QString ownEndpoint;
+	// 0 until Windows answered for ownEndpoint.
+	double ownPeriodMs = 0.0;
+	QString periodAsked;
 
 	QComboBox* targetCombo = nullptr;
 	SegmentedControl* modeSegment = nullptr;
