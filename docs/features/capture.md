@@ -158,19 +158,40 @@ Issue #597 asks for a Dither command: reduce the processed signal to the
 device's PCM depth with dither before Windows converts it. Whether that helps
 depends on what the audio engine's own float-to-PCM conversion does, which
 Microsoft does not document. The `quantization` phase measures it on the cable
-with no APO on either side, at 24 and then at 16 bits (both endpoints'
-`PKEY_AudioEngine_DeviceFormat`, then a restart of the audio service; the
-original depth is put back afterwards). `CaptureProbe --burst-raw` plays a
-prepared signal exactly as written:
+with no APO on either side. Each run sets the playback and the recording
+side's depth (both endpoints' `PKEY_AudioEngine_DeviceFormat`, then a restart
+of the audio service; the original depth is put back afterwards): 24/24,
+32/32, 24/32, 32/24 with a signal in 24-bit steps, and 16/16 and 16/24 with
+one in 16-bit steps. `CaptureProbe --burst-raw` plays the prepared signal
+exactly as written:
 
 - a 1 kHz sine 3.3 PCM steps high: rounding or truncation leaves harmonics,
   dither leaves noise in their place;
 - a constant of +2/3 and one of -2/3 step: rounding gives +1 and -1,
   truncation toward zero gives 0 and 0, flooring 0 and -1, dither a mix whose
   mean is the constant;
-- a pattern of values that already sit on PCM steps, two of them near full
-  scale: they come back unchanged unless the engine dithers every sample or
-  scales by a step other than 2^(bits-1).
+- a pattern of values that already sit on PCM steps, two of them at -2.7 dBFS:
+  they come back unchanged unless the engine dithers every sample or scales
+  by a step other than 2^(bits-1).
 
 The readings go into the summary as `quantization`; the phase records them
 and fails nothing.
+
+The first run (both sides at 24 and then at 16 bits, the large pattern values
+at full scale minus 768 steps) read:
+
+| | 16 bits | 24 bits |
+|---|---|---|
+| 3.3-step sine | 3.30 steps, harmonics -51 to -56 dB, residual 0.498 steps rms | a square wave of 20 steps, harmonics -11 to -19 dB |
+| +2/3 step, -2/3 step | mean +0.673 and -0.664, values mixed around 0 and +-1 | 0 and -32 steps, every sample |
+| values on PCM steps | 77% unchanged, the rest one step up or down | moved down to a multiple of 32 steps, and scaled by 0.985 |
+
+At 16 bits the audio engine dithers: a residual of half a step is what TPDF
+dither plus rounding leaves, and a quarter of the samples that already sat on a
+step moved by one, which is what TPDF noise added to every sample does. At 24
+bits the output came back in multiples of 32 steps, rounded down, with no
+noise; the same numbers, to the last digit, came from a different VB-Audio
+cable on another machine. The 0.985 scale was the engine's limiter acting on
+the near-full-scale pattern values (with them at -2.7 dBFS the scale is gone);
+the 32-step floor stayed. Whether that floor is the engine's or the cable
+driver's is what the 32-bit and mixed runs are for.

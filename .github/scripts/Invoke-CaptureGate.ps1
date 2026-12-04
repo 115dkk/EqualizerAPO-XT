@@ -243,11 +243,21 @@ $renderTail = [pscustomobject]@{
 # Issue #597 (a Dither command) first asks what the audio engine itself does
 # when it turns the float mix into the device's PCM format: dither, round or
 # truncate, which step size, and whether a sample that already sits on a PCM
-# step passes unchanged. The cable is measured at each depth with no APO on
-# either side; the readings are recorded, not judged.
+# step passes unchanged. The cable is measured with no APO on either side;
+# the readings are recorded, not judged. Each run sets the playback and the
+# recording side's depth, and the signal is written in SignalBits steps: the
+# 32-bit and mixed runs show on which side of the cable a coarser step than
+# the format's comes from (the first run read 24-bit output in steps of 32).
 $quantization = [pscustomobject]@{
     Name = "quantization"
-    Bits = @(24, 16)
+    Runs = @(
+        [pscustomobject]@{ Render = 24; Capture = 24; SignalBits = 24 },
+        [pscustomobject]@{ Render = 32; Capture = 32; SignalBits = 24 },
+        [pscustomobject]@{ Render = 24; Capture = 32; SignalBits = 24 },
+        [pscustomobject]@{ Render = 32; Capture = 24; SignalBits = 24 },
+        [pscustomobject]@{ Render = 16; Capture = 16; SignalBits = 16 },
+        [pscustomobject]@{ Render = 16; Capture = 24; SignalBits = 16 }
+    )
     LeadMs = 300
     TailSeconds = 0.5
     Required = $false
@@ -625,8 +635,13 @@ public static class QuantizationProbe {
     const int Margin = 1200;
 
     public static long[] GridPattern(int bits) {
+        // The two large values sit at -2.7 dBFS: near full scale (the first run
+        // used full scale minus 768 steps) the audio engine's limiter lowered the
+        // whole pattern. At 73% of full scale a step of (2^(bits-1) - 1) instead
+        // of 2^(bits-1) still moves them by a whole step.
         long full = 1L << (bits - 1);
-        return new long[] { full - 768, -(full - 768), 12345, -1, 0, 1, 7, -7 };
+        long large = (long)Math.Round(0.73 * full);
+        return new long[] { large, -large, 12345, -1, 0, 1, 7, -7 };
     }
 
     static double Step(int bits) { return 1.0 / (1L << (bits - 1)); }
@@ -1831,25 +1846,27 @@ if ($Phases -contains "quantization") {
         Render = (Get-EndpointFormatBits "Render" $endpoints.Render).Bits
         Capture = (Get-EndpointFormatBits "Capture" $endpoints.Capture).Bits
     }
-    function Set-CableBits([int] $bits) {
+    function Set-CableBits([int] $renderBits, [int] $captureBits) {
         $changed = $false
-        foreach ($side in @(@{ Flow = "Render"; Guid = $endpoints.Render }, @{ Flow = "Capture"; Guid = $endpoints.Capture })) {
-            if (Set-EndpointFormatBits $side.Flow $side.Guid $bits $quant.ownershipTaken) { $changed = $true }
+        foreach ($side in @(@{ Flow = "Render"; Guid = $endpoints.Render; Bits = $renderBits }, @{ Flow = "Capture"; Guid = $endpoints.Capture; Bits = $captureBits })) {
+            if (Set-EndpointFormatBits $side.Flow $side.Guid $side.Bits $quant.ownershipTaken) { $changed = $true }
         }
         if ($changed) {
             try { Restart-Service -Name AudioEndpointBuilder -Force -ErrorAction Stop } catch { Write-Warning "Restart AudioEndpointBuilder: $($_.Exception.Message)" }
             try { Start-Service -Name AudioSrv -ErrorAction Stop } catch { Write-Warning "Start-Service AudioSrv: $($_.Exception.Message)" }
             $script:endpoints = Wait-CableEndpoints 90
-            if (-not $script:endpoints) { throw "the cable endpoints did not come back after their depth was set to $bits bits" }
+            if (-not $script:endpoints) { throw "the cable endpoints did not come back after their depth was set to $renderBits/$captureBits bits" }
         }
     }
     try {
-        foreach ($bits in $quantization.Bits) {
-            Set-CableBits $bits
+        foreach ($q in $quantization.Runs) {
+            Set-CableBits $q.Render $q.Capture
+            $bits = $q.SignalBits
+            $label = "r$($q.Render)-c$($q.Capture)"
             $renderFormat = Get-EndpointFormatBits "Render" $endpoints.Render
             $captureFormat = Get-EndpointFormatBits "Capture" $endpoints.Capture
-            $raw = Join-Path $SnapshotDirectory "quantization-$bits.raw"
-            $wav = Join-Path $SnapshotDirectory "quantization-$bits.wav"
+            $raw = Join-Path $SnapshotDirectory "quantization-$label.raw"
+            $wav = Join-Path $SnapshotDirectory "quantization-$label.wav"
             [void][QuantizationProbe]::WriteSignal($raw, $renderFormat.Rate, $renderFormat.Channels, $bits)
             $run = Invoke-ExternalProgram $captureProbe @("--render", $renderConnection, "--capture", $captureConnection,
                 "--tail-timeline", "alone", "--burst-raw", $raw, "--lead-ms", "$($quantization.LeadMs)",
@@ -1857,7 +1874,10 @@ if ($Phases -contains "quantization") {
             $json = $null
             try { $json = ($run.StdOut.Trim() -split "`r?`n")[-1] | ConvertFrom-Json } catch { }
             $record = [ordered]@{
-                bits = $bits
+                label = $label
+                renderBits = $q.Render
+                captureBits = $q.Capture
+                signalBits = $bits
                 render = $renderFormat
                 capture = $captureFormat
                 exitCode = $run.ExitCode
@@ -1867,13 +1887,13 @@ if ($Phases -contains "quantization") {
             if ($run.ExitCode -eq 0 -and (Test-Path -LiteralPath $wav)) {
                 $reading = [QuantizationProbe]::Analyze($wav, $bits)
                 $record.reading = $reading
-                Write-Host ("quantization {0} bit: tone {1:N2} steps, H2 {2:N1} H3 {3:N1} H5 {4:N1} dB, residual {5:N3} steps rms, sine on grid {6:P1}; +2/3 step -> mean {7:N3} [{8}]; -2/3 step -> mean {9:N3} [{10}]; grid exact {11:P2}" -f `
-                    $bits, $reading.ToneSteps, $reading.H2Db, $reading.H3Db, $reading.H5Db, $reading.ResidualRmsSteps, $reading.SineOnGrid,
-                    $reading.DcPositive.MeanSteps, $reading.DcPositive.Values, $reading.DcNegative.MeanSteps, $reading.DcNegative.Values, $reading.GridExact)
-                Write-Host ("quantization {0} bit grid: {1}" -f $bits, ($reading.GridObserved -join "; "))
-                if (-not $reading.MarkerFound -or $reading.Note) { Write-Warning "quantization $bits bit: $($reading.Note)" }
+                Write-Host ("quantization {0} ({12}-bit steps): tone {1:N2} steps, H2 {2:N1} H3 {3:N1} H5 {4:N1} dB, residual {5:N3} steps rms, sine on grid {6:P1}; +2/3 step -> mean {7:N3} [{8}]; -2/3 step -> mean {9:N3} [{10}]; grid exact {11:P2}" -f `
+                    $label, $reading.ToneSteps, $reading.H2Db, $reading.H3Db, $reading.H5Db, $reading.ResidualRmsSteps, $reading.SineOnGrid,
+                    $reading.DcPositive.MeanSteps, $reading.DcPositive.Values, $reading.DcNegative.MeanSteps, $reading.DcNegative.Values, $reading.GridExact, $bits)
+                Write-Host ("quantization {0} grid: {1}" -f $label, ($reading.GridObserved -join "; "))
+                if (-not $reading.MarkerFound -or $reading.Note) { Write-Warning "quantization ${label}: $($reading.Note)" }
             } else {
-                Write-Warning "quantization $bits bit: CaptureProbe exited with $($run.ExitCode): $($run.StdErr.Trim())"
+                Write-Warning "quantization ${label}: CaptureProbe exited with $($run.ExitCode): $($run.StdErr.Trim())"
             }
             $quant.readings += [pscustomobject]$record
         }

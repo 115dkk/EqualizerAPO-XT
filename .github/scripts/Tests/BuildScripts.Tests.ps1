@@ -299,7 +299,9 @@ Describe "extracted build script decisions" {
         $plan.Phases | Should -Be @("rounds", "child-chain", "plugin-load", "low-latency", "asio-entry", "render-tail", "quantization")
         # Issue #597: the engine's own float-to-PCM conversion is measured at
         # both depths a Dither command targets, and only recorded.
-        $plan.Quantization.Bits | Should -Be @(24, 16)
+        $plan.Quantization.Runs.Count | Should -Be 6
+        ($plan.Quantization.Runs | ForEach-Object { "$($_.Render)/$($_.Capture)/$($_.SignalBits)" }) |
+            Should -Be @("24/24/24", "32/32/24", "24/32/24", "32/24/24", "16/16/16", "16/24/16")
         $plan.Quantization.Required | Should -BeFalse
         # Both cable sides run at one rate, so an impulse response written for
         # one endpoint is never refused for its rate (PR #599).
