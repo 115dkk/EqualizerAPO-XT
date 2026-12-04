@@ -354,10 +354,12 @@ namespace
 	TEST_CASE(StreamRingTests, testLaterSlotOffsetChangeHasNoEffect)
 	{
 		StreamFormat format = stereoFormat(64, 0);
+		format.outputPcmBits = 24;
 		Region region(format);
 		RingProducer producer(region.base(), format, 1, region.producerSync());
 		RingConsumer consumer(region.base(), region.bytes.size(), region.consumerSync());
 		harness.require(consumer.valid(), "the consumer accepts the ring");
+		harness.expectEqual(consumer.format().outputPcmBits, 24u, "the PCM depth crosses the shared ring header");
 		consumer.setState(RingState::Ready);
 		const unsigned char* base = static_cast<const unsigned char*>(region.base());
 		eapo::ipc::RingHeader* header = static_cast<eapo::ipc::RingHeader*>(region.base());
@@ -384,8 +386,10 @@ namespace
 
 		header->format.frames = 1;
 		header->format.channels[0] = 64;
+		header->format.outputPcmBits = 16;
 		harness.expectEqual(consumer.format().frames, 64u, "the format the consumer serves is its own copy");
 		harness.expectEqual(consumer.format().channels[0], 2u, "channels too");
+		harness.expectEqual(consumer.format().outputPcmBits, 24u, "the copied PCM depth is not read again from shared memory");
 		producer.close();
 	}
 

@@ -161,6 +161,7 @@ public:
 	std::wstring getDeviceString() const override;
 	unsigned getChannelCount() const override;
 	unsigned getSampleRate() const override;
+	unsigned getOutputPcmBits() const;
 	unsigned long getChannelMask() const override;
 	bool isInput() const override;
 	bool isInstalled() const override;
@@ -222,6 +223,7 @@ private:
 	std::wstring deviceGuid;
 	unsigned channelCount = 0;
 	unsigned sampleRate = 0;
+	unsigned outputPcmBits = 0;
 	unsigned long channelMask = 0;
 	bool defaultDevice = false;
 	bool enhancementsDisabled = false;

@@ -745,6 +745,14 @@ void paintRackBusCap(QPainter& painter, const QRectF& cap, bool down, bool enabl
 }
 }
 
+// A row's field caption is a panel engraving (rule 8 of docs/skins/rack.md:
+// labels are spaced capitals, hardware print rather than UI strings, and are
+// not translated), the register the bus selector's IN/OUT engraving uses.
+QString RackSkin::fieldCaption(const FieldCaptionText& text) const
+{
+	return text.token;
+}
+
 // The VST3 bus contract as service-panel hardware: engraved IN/OUT
 // markings on the plate, the layouts on latching button caps, mounted in
 // the recessed sub-panel paintVstBusFrame digs. Powered down (VST2, not

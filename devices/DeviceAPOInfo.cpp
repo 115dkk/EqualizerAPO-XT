@@ -22,6 +22,8 @@
 #include "services/registry/RegistryPaths.h"
 #include <mmdeviceapi.h>
 #include <mmreg.h>
+#include <ks.h>
+#include <ksmedia.h>
 
 #include "DeviceAPOInfo.h"
 #include "DeviceEnumeration.h"
@@ -180,6 +182,7 @@ void DeviceAPOInfo::readEndpointFormat(const wstring& keyPath)
 {
 	channelCount = 0;
 	sampleRate = 0;
+	outputPcmBits = 0;
 	channelMask = 0;
 	if (registry.valueExists(keyPath + L"\\Properties", formatValueName))
 	{
@@ -189,10 +192,18 @@ void DeviceAPOInfo::readEndpointFormat(const wstring& keyPath)
 			const WAVEFORMATEX* waveFormat = reinterpret_cast<const WAVEFORMATEX*>(&format[8]);
 			channelCount = waveFormat->nChannels;
 			sampleRate = waveFormat->nSamplesPerSec;
-			if (waveFormat->wFormatTag == WAVE_FORMAT_EXTENSIBLE)
+			if (waveFormat->wFormatTag == WAVE_FORMAT_PCM)
+				outputPcmBits = waveFormat->wBitsPerSample;
+			else if (waveFormat->wFormatTag == WAVE_FORMAT_EXTENSIBLE
+				&& format.size() >= sizeof(WAVEFORMATEXTENSIBLE) + 8)
 			{
 				const WAVEFORMATEXTENSIBLE* waveFormatExtensible = reinterpret_cast<const WAVEFORMATEXTENSIBLE*>(waveFormat);
 				channelMask = waveFormatExtensible->dwChannelMask;
+				if (waveFormatExtensible->SubFormat == KSDATAFORMAT_SUBTYPE_PCM)
+				{
+					outputPcmBits = waveFormatExtensible->Samples.wValidBitsPerSample != 0
+						? waveFormatExtensible->Samples.wValidBitsPerSample : waveFormat->wBitsPerSample;
+				}
 			}
 		}
 	}
@@ -563,6 +574,11 @@ unsigned DeviceAPOInfo::getChannelCount() const
 unsigned DeviceAPOInfo::getSampleRate() const
 {
 	return sampleRate;
+}
+
+unsigned DeviceAPOInfo::getOutputPcmBits() const
+{
+	return outputPcmBits;
 }
 
 unsigned long DeviceAPOInfo::getChannelMask() const

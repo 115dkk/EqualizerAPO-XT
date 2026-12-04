@@ -8,6 +8,21 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
 
 ## Unreleased
 
+## v2.95.0 — 2026-12-04
+
+- **마지막 디더.** `Dither: TPDF auto`는 줄의 위치와 관계없이 다른 모든 필터
+  뒤에서 모든 출력 채널을 장치가 받는 PCM 깊이로 줄이며 디더를 넣습니다.
+  적용되는 `Dither:` 줄 가운데 마지막 줄을 따릅니다. `NJAD`와 `Naturalize`는
+  Airwindows에서 옮겼고(MIT), Airwindows가 24비트로만 내놓은 Naturalize도
+  16비트에서 쓸 수 있습니다. `auto`는 장치의 공유 모드 형식이나 ASIO
+  드라이버의 샘플 형식을 따르며, 장치가 부동소수점 샘플을 받으면 아무것도
+  하지 않습니다. 공유 모드 16비트 장치에서는 Windows가 출력을 변환하면서 이미
+  디더를 넣으므로 이퀄라이저는 Windows에 맡깁니다. 디지털 무음은 무음으로
+  남으므로, 재생이 멈춘 뒤 디더 때문에 재생 장치가 계속 동작하지 않습니다.
+  Editor에 카드가 있고, 분석 그래프에는 디더가 들어가지 않습니다
+  ([#606](https://github.com/115dkk/EqualizerAPO-XT/pull/606),
+  [#597](https://github.com/115dkk/EqualizerAPO-XT/issues/597)).
+
 ## v2.94.1 — 2026-12-04
 
 - **잔향이 마지막 프로그램과 함께 끊기지 않습니다.** '무음 버퍼 수정 허용'은

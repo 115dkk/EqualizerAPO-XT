@@ -1,0 +1,54 @@
+/*
+	This file is part of EqualizerAPO-XT, a system-wide equalizer.
+	Copyright (C) 2026 115dkk
+	SPDX-License-Identifier: GPL-2.0-or-later
+*/
+
+#pragma once
+
+#include <string>
+
+enum class DitherAlgorithm
+{
+	Off,
+	Tpdf,
+	Njad,
+	Naturalize
+};
+
+struct DitherDepthDecision
+{
+	unsigned depth = 0;
+	std::wstring reason;
+};
+
+// Plain, Qt-free owner of the Dither config-line grammar.
+struct DitherCommand
+{
+	DitherAlgorithm algorithm = DitherAlgorithm::Off;
+	// Zero selects the output device's PCM depth. Explicit depths are 8..32.
+	unsigned depth = 0;
+	bool valid = false;
+	std::wstring error;
+
+	// Returns false only when command is not "Dither". A Dither line always
+	// returns true and records malformed input in valid/error.
+	static bool parse(const std::wstring& command, const std::wstring& parameters,
+		DitherCommand& out);
+
+	// Canonical parameter text: "TPDF 24", "NJAD auto", "Naturalize 16",
+	// or "Off".
+	std::wstring serialize() const;
+};
+
+const wchar_t* ditherAlgorithmName(DitherAlgorithm algorithm);
+
+// Resolves an explicit or automatic request without consulting engine state.
+// A zero result means that no dither filter should be emitted.
+// sharedModeRender is true for the APO on a playback endpoint, whose output
+// the Windows audio engine converts to the device's PCM format afterwards.
+// At 16 bits that conversion applies TPDF dither of its own (measured by the
+// capture gate's quantization phase, PR #604), so a second dither there
+// only adds noise: the maintainer decided it is skipped with a log line.
+DitherDepthDecision resolveDitherDepth(unsigned requestedDepth, unsigned outputPcmBits,
+	bool sharedModeRender = false);

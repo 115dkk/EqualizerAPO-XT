@@ -290,6 +290,17 @@ struct VstBusSelectorState
 	bool menuOpen = false;
 };
 
+// A card field's name in the two registers VstBusSelectorState carries for
+// its role: the untranslated engraving token ("MODULE") and the translated
+// caption ("Module"). ISkin::fieldCaption picks the text for a caption a
+// card places in front of a row of controls as a plain label (the Dither
+// card's two chip rows), where no paint hook can make the choice.
+struct FieldCaptionText
+{
+	QString token;
+	QString caption;
+};
+
 // Snapshot of the VSTBusStrip around its two selectors, handed to
 // ISkin::paintVstBusFrame: the optional ground panel, the joint between the
 // input and output selectors (the signal direction), and the compact
@@ -804,6 +815,16 @@ public:
 	// cell). The neutral answer (HeritageSkin) is a token-driven strip: muted
 	// role caption, the layout token in data ink, a channel count and a caret.
 	virtual void paintVstBusSelector(QPainter& painter, const VstBusSelectorState& state, const SkinTokens& tokens) const = 0;
+
+	// The text of a field caption a card prints as a label in front of a row
+	// of controls. The same choice as paintVstBusSelector's role: a skin
+	// whose constitution prints hardware, board or terminal markings answers
+	// the engraving token, a skin that speaks the user's language the
+	// translated caption, each in the case its own captions take. The style
+	// stays the sheet's (the caption's object name). The neutral answer
+	// (HeritageSkin, and any skin that does not answer) is the caption as
+	// translated.
+	virtual QString fieldCaption(const FieldCaptionText& text) const;
 
 	// The strip around the two selectors: ground panel (if the skin mounts
 	// one), the direction mark in the joint, and the compact negotiation

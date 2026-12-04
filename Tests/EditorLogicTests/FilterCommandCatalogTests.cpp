@@ -48,7 +48,7 @@ QString commandWordOfTemplate(const FilterCommandCatalog::TemplateEntry& entry)
 TEST_CASE(EditorLogicTests, testFilterCommandCatalogRoster)
 {
 	const QList<FilterCommandCatalog::CommandEntry>& entries = FilterCommandCatalog::commands();
-	requireEqual(int(entries.size()), 24, "the catalog covers every decorated command");
+	requireEqual(int(entries.size()), 25, "the catalog covers every decorated command");
 
 	QSet<QString> keywords;
 	for (const FilterCommandCatalog::CommandEntry& entry : entries)
@@ -137,7 +137,7 @@ TEST_CASE(EditorLogicTests, testFilterCommandCatalogIconsExistOnDisk)
 TEST_CASE(EditorLogicTests, testFilterCommandCatalogTemplateRoster)
 {
 	const QList<FilterCommandCatalog::TemplateEntry>& templates = FilterCommandCatalog::pickerTemplates();
-	requireEqual(int(templates.size()), 34, "the picker roster holds every template");
+	requireEqual(int(templates.size()), 35, "the picker roster holds every template");
 
 	// Every template resolves to a command the engine (or the comment card)
 	// recognizes - a template whose line does not parse as its command would

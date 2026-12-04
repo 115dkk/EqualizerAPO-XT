@@ -1196,7 +1196,8 @@ QToolButton#FilterCardIconButton[studioLocate="true"]:disabled {
    over the glass, the hint reads as an instruction, and the routing graph
    itself is the Light Trace view (LightTraceRoutingRenderer). */
 QLabel#MultiConvolutionMappingCaption,
-QLabel#SendFieldCaption {
+QLabel#SendFieldCaption,
+QLabel#DitherFieldCaption {
     color: @MUTED@;
     font-family: @MONO_STACK@;
     font-size: 9pt;
@@ -1391,6 +1392,7 @@ QToolButton#TitleBarClose:pressed {
 QWidget#DeviceCardEditor,
 QWidget#ChannelCardEditor,
 QWidget#StageCardEditor,
+QWidget#DitherCardEditor,
 QWidget#CommentCardEditor {
     background: transparent;
     border: 0;
@@ -1667,7 +1669,8 @@ QLineEdit#NewChannelAdd:disabled {
    silhouette never shifts). The [stage] handle is deliberately unused
    as a colour axis. Inside each rule the border-color shorthand comes
    first and the left/top edge overrides follow - order sensitive. */
-QToolButton#StageChip {
+QToolButton#StageChip,
+QToolButton#DitherChip {
     background: rgba(255, 255, 255, 0.04);
     color: @MUTED@;
     border: 1px solid rgba(255, 255, 255, 0.10);
@@ -1680,21 +1683,24 @@ QToolButton#StageChip {
 }
 /* Lit, the lamp edge takes the outline's own colour: the light is one
    colour on four sides, and the 3 px edge still reads as the lamp. */
-QToolButton#StageChip:checked:enabled {
+QToolButton#StageChip:checked:enabled,
+QToolButton#DitherChip:checked:enabled {
     background: rgba(91, 140, 255, 0.30);
     color: @TEXT@;
     border-color: rgba(91, 140, 255, 0.80);
     border-top-color: rgba(91, 140, 255, 0.80);
     border-left-color: rgba(91, 140, 255, 0.80);
 }
-QToolButton#StageChip:!checked:hover:enabled {
+QToolButton#StageChip:!checked:hover:enabled,
+QToolButton#DitherChip:!checked:hover:enabled {
     background: qradialgradient(cx:0.5, cy:1.05, radius:0.9, fx:0.5, fy:1.05,
         stop:0 rgba(91, 140, 255, 0.22), stop:0.45 rgba(91, 140, 255, 0.09), stop:1 rgba(91, 140, 255, 0));
     color: @TEXT@;
     border-color: rgba(91, 140, 255, 0.45);
     border-left-color: rgba(91, 140, 255, 0.45);
 }
-QToolButton#StageChip:checked:hover:enabled {
+QToolButton#StageChip:checked:hover:enabled,
+QToolButton#DitherChip:checked:hover:enabled {
     background: rgba(91, 140, 255, 0.38);
     border-color: rgba(91, 140, 255, 0.90);
     border-left-color: rgba(91, 140, 255, 0.90);
@@ -1702,14 +1708,17 @@ QToolButton#StageChip:checked:hover:enabled {
 /* Pressed = maximum light; four pseudos, after the hover rules (see
    the device family note). */
 QToolButton#StageChip:!checked:pressed:hover:enabled,
-QToolButton#StageChip:checked:pressed:hover:enabled {
+QToolButton#DitherChip:!checked:pressed:hover:enabled,
+QToolButton#StageChip:checked:pressed:hover:enabled,
+QToolButton#DitherChip:checked:pressed:hover:enabled {
     background: rgba(91, 140, 255, 0.44);
     color: @TEXT@;
     border-color: rgba(91, 140, 255, 0.95);
     border-top-color: rgba(91, 140, 255, 0.95);
     border-left-color: rgba(91, 140, 255, 0.95);
 }
-QToolButton#StageChip:disabled {
+QToolButton#StageChip:disabled,
+QToolButton#DitherChip:disabled {
     background: rgba(255, 255, 255, 0.02);
     color: rgba(145, 160, 186, 0.38);
     border-color: rgba(255, 255, 255, 0.05);
@@ -1718,7 +1727,8 @@ QToolButton#StageChip:disabled {
 }
 /* Checked but inert: extinguished lamp - the left edge falls back to
    a neutral socket one step above the unchecked socket, zero accent. */
-QToolButton#StageChip:checked:disabled {
+QToolButton#StageChip:checked:disabled,
+QToolButton#DitherChip:checked:disabled {
     background: rgba(255, 255, 255, 0.05);
     color: rgba(145, 160, 186, 0.55);
     border-color: rgba(255, 255, 255, 0.09);
@@ -1945,6 +1955,7 @@ QFrame#FilterCardRow QToolButton#NewChannelChip,
 QFrame#FilterCardRow QToolButton#DeviceChip,
 QFrame#FilterCardRow QToolButton#DeviceChipMore,
 QFrame#FilterCardRow QToolButton#StageChip,
+QFrame#FilterCardRow QToolButton#DitherChip,
 QFrame#FilterCardRow QToolButton#StageChipUnknown,
 QFrame#FilterCardRow QLineEdit#ChannelChipAdd,
 QFrame#FilterCardRow QLineEdit#NewChannelAdd {
@@ -1972,7 +1983,8 @@ QFrame#FilterCardRow QToolButton#ChannelChip:focus,
 QFrame#FilterCardRow QToolButton#NewChannelChip:focus,
 QFrame#FilterCardRow QToolButton#DeviceChip:focus,
 QFrame#FilterCardRow QToolButton#DeviceChipMore:focus,
-QFrame#FilterCardRow QToolButton#StageChip:focus {
+QFrame#FilterCardRow QToolButton#StageChip:focus,
+QFrame#FilterCardRow QToolButton#DitherChip:focus {
     border-color: @FOCUS@;
 }
 
@@ -1996,6 +2008,7 @@ QFrame#FilterCardRow QToolButton#NewChannelChip:enabled:!hover:!pressed:!focus,
 QFrame#FilterCardRow QToolButton#DeviceChip:enabled:!hover:!pressed:!checked:!focus,
 QFrame#FilterCardRow QToolButton#DeviceChipMore:enabled:!hover:!pressed:!checked:!focus,
 QFrame#FilterCardRow QToolButton#StageChip:enabled:!hover:!pressed:!checked:!focus,
+QFrame#FilterCardRow QToolButton#DitherChip:enabled:!hover:!pressed:!checked:!focus,
 QFrame#FilterCardRow QToolButton#StageChipUnknown:enabled,
 QFrame#FilterCardRow QComboBox:enabled:!hover:!focus:!on,
 QFrame#FilterCardRow QAbstractSpinBox[valueScrub="true"]:enabled:!hover:!focus,
