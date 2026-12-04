@@ -426,6 +426,7 @@ SOURCES += main.cpp\
 	widgets/DialogChrome.cpp \
 	widgets/TitleBar.cpp \
 	widgets/TitleBarSkin.cpp \
+	widgets/WindowOutline.cpp \
 	widgets/routing/CopyRoutingAdapter.cpp \
 	widgets/routing/RoutingFold.cpp \
 	widgets/routing/MultiConvolutionRoutingAdapter.cpp \
@@ -839,6 +840,7 @@ HEADERS  += \
 	widgets/DialogChrome.h \
 	widgets/TitleBar.h \
 	widgets/TitleBarSkin.h \
+	widgets/WindowOutline.h \
 	widgets/routing/ChannelIdentity.h \
 	widgets/routing/CopyRoutingAdapter.h \
 	widgets/routing/RoutingFold.h \

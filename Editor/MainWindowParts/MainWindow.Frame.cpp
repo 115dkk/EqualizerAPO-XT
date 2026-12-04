@@ -29,7 +29,6 @@
 #include <QEvent>
 #include <QMenuBar>
 #include <QOperatingSystemVersion>
-#include <QPainter>
 #include <QPaintEvent>
 #include <QRegion>
 #include <QSettings>
@@ -44,12 +43,12 @@
 
 #include "Editor/phone/PhoneLayout.h"
 #include "Editor/widgets/TitleBar.h"
+#include "Editor/widgets/WindowOutline.h"
 #include "services/settings/EditorSettings.h"
 #ifdef Q_OS_WIN
 #include "Editor/helpers/WindowFrameHitTest.h"
 #endif
 #include "MainWindow.h"
-#include "SkinManager.h"
 #include "ui_MainWindow.h"
 
 void MainWindow::setupWindowChrome()
@@ -133,13 +132,8 @@ void MainWindow::changeEvent(QEvent* event)
 void MainWindow::paintEvent(QPaintEvent* event)
 {
 	QMainWindow::paintEvent(event);
-	if (!outlinesWindow())
-		return;
-	const SkinTokens& tokens = SkinManager::instance()->tokens();
-	const QColor color(isActiveWindow() ? tokens.controlEdge : tokens.borderStrong);
-	QPainter painter(this);
-	for (const QRect& part : QRegion(rect()).subtracted(QRegion(contentsRect())))
-		painter.fillRect(part, color);
+	if (outlinesWindow())
+		WindowOutline::paint(this, isActiveWindow());
 }
 
 bool MainWindow::nativeEvent(const QByteArray& eventType, void* message, qintptr* result)
