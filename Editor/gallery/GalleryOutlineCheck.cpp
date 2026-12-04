@@ -380,7 +380,8 @@ bool isLampSide(const OutlinedPart& part, Side side)
 		return false;
 	if (part.name == QLatin1String("ChannelChip"))
 		return side == Side::Bottom;
-	if (part.name == QLatin1String("StageChip"))
+	// The Dither card's chips wear the Stage keys' dress, lamp bar included.
+	if (part.name == QLatin1String("StageChip") || part.name == QLatin1String("DitherChip"))
 		return side == Side::Top;
 	return false;
 }

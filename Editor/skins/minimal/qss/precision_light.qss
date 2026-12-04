@@ -402,7 +402,7 @@ QWidget#BiQuadFilterGUI QLabel { background: transparent; color: @MUTED@; }
    bold type, and 400 read too thin as a card title (maintainer, type-scale
    round). DM Mono ships no SemiBold cut, so 700 is the working step. */
 QLabel#FilterCardTitle { color: @TEXT@; background: transparent; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; }
-QLabel#FilterCardSummary, QLabel#FilterCardRawText { color: @MUTED@; background: transparent; }
+QLabel#FilterCardSummary, QLabel#DitherNote, QLabel#FilterCardRawText { color: @MUTED@; background: transparent; }
 /* (Raw-exposure cleanup round 2) Include/VST headers no longer print the
    file name as a summary - the reference card in the body owns the file
    identity - so the old dark-payload/grey-command hierarchy is gone and
@@ -764,12 +764,12 @@ QLabel#RoutingSectionSummary {
 /* The card editors sit on the body strip; kill the global QWidget
    ground so no stray patch is stamped under the chips. */
 QWidget#DeviceCardEditor, QWidget#ChannelCardEditor,
-QWidget#StageCardEditor, QWidget#CommentCardEditor {
+QWidget#StageCardEditor, QWidget#DitherCardEditor, QWidget#CommentCardEditor {
     background: transparent; border: 0;
 }
 
 /* -- Shared chip token: boxed mono type, lifted off the paper. ------ */
-QToolButton#DeviceChip, QToolButton#ChannelChip, QToolButton#StageChip,
+QToolButton#DeviceChip, QToolButton#ChannelChip, QToolButton#StageChip, QToolButton#DitherChip,
 QToolButton#NewChannelChip {
     background: @CARD@; color: @TEXT@;
     border: 1px solid @BORDER@; border-radius: 0;
@@ -781,7 +781,8 @@ QToolButton#ChannelChip,
 QToolButton#NewChannelChip { font-weight: 700; min-width: 14px; }
 /* Stage register: uppercase tracked command words. No per-stage hue -
    the word itself says which stage. */
-QToolButton#StageChip {
+QToolButton#StageChip,
+QToolButton#DitherChip {
     font-weight: 700; text-transform: uppercase; letter-spacing: 1px;
 }
 
@@ -809,6 +810,7 @@ QToolButton#ChannelChip[allChannels="true"] { letter-spacing: 1px; }
 /* Hover: exactly one value step (one step darker on the paper). */
 QToolButton#DeviceChip:hover, QToolButton#ChannelChip:hover,
 QToolButton#StageChip:hover,
+QToolButton#DitherChip:hover,
 QToolButton#NewChannelChip:hover {
     background: @CARD_HOVER@;
 }
@@ -817,8 +819,8 @@ QToolButton#NewChannelChip:hover {
    third color (the old cardSelected blue broke "accent only while
    active"; maintainer re-ruling 2026-08-24). The press instant
    previews the selection it is about to commit. */
-QToolButton#ChannelChip:pressed, QToolButton#StageChip:pressed,
-QToolButton#ChannelChip:checked, QToolButton#StageChip:checked,
+QToolButton#ChannelChip:pressed, QToolButton#StageChip:pressed, QToolButton#DitherChip:pressed,
+QToolButton#ChannelChip:checked, QToolButton#StageChip:checked, QToolButton#DitherChip:checked,
 QToolButton#NewChannelChip:pressed {
     background: @TEXT@; color: @SURFACE@; border: 1px solid @TEXT@;
 }
@@ -834,6 +836,7 @@ QToolButton#DeviceChip:pressed, QToolButton#DeviceChip:checked {
    it fires on dashed chips too. */
 QToolButton#DeviceChip:focus, QToolButton#ChannelChip:focus,
 QToolButton#StageChip:focus,
+QToolButton#DitherChip:focus,
 QToolButton#NewChannelChip:focus {
     border: 1px solid @ACCENT@;
 }
@@ -841,6 +844,7 @@ QToolButton#NewChannelChip:focus {
    melts into the strip's paper, secondary ink. */
 QToolButton#DeviceChip:disabled, QToolButton#ChannelChip:disabled,
 QToolButton#StageChip:disabled,
+QToolButton#DitherChip:disabled,
 QToolButton#NewChannelChip:disabled {
     background: @BG@; color: @MUTED@; border: 1px solid @BORDER@;
 }
@@ -853,7 +857,7 @@ QToolButton#NewChannelChip:disabled {
 /* Selected but inert: the reverse block dims to the muted ink but the
    swap survives as the record. Last on purpose (wins the 121-tie
    against the dashed inert-kind rule). */
-QToolButton#ChannelChip:checked:disabled, QToolButton#StageChip:checked:disabled {
+QToolButton#ChannelChip:checked:disabled, QToolButton#StageChip:checked:disabled, QToolButton#DitherChip:checked:disabled {
     background: @MUTED@; color: @SURFACE@; border: 1px solid @BORDER@;
 }
 /* Device stored selection while inert: the reverse video dims to a
@@ -1118,6 +1122,7 @@ QFrame#FilterCardRow[inlineRow="true"] QToolButton#DeviceChipMore:hover:!pressed
 QFrame#FilterCardRow[inlineRow="true"] QToolButton#DeviceChip:hover:!pressed:!checked:!focus:!disabled,
 QFrame#FilterCardRow[inlineRow="true"] QToolButton#ChannelChip:hover:!pressed:!checked:!focus:!disabled,
 QFrame#FilterCardRow[inlineRow="true"] QToolButton#StageChip:hover:!pressed:!checked:!focus:!disabled,
+QFrame#FilterCardRow[inlineRow="true"] QToolButton#DitherChip:hover:!pressed:!checked:!focus:!disabled,
 QFrame#FilterCardRow[inlineRow="true"] QToolButton#NewChannelChip:hover:!pressed:!checked:!focus:!disabled,
 QFrame#FilterCardRow[inlineRow="true"] QLineEdit#ChannelChipAdd:hover:!pressed:!checked:!focus:!disabled,
 QFrame#FilterCardRow[inlineRow="true"] QLineEdit#NewChannelAdd:hover:!pressed:!checked:!focus:!disabled {
@@ -1149,6 +1154,7 @@ QFrame#FilterCardRow QToolButton#NewChannelChip,
 QFrame#FilterCardRow QToolButton#DeviceChip,
 QFrame#FilterCardRow QToolButton#DeviceChipMore,
 QFrame#FilterCardRow QToolButton#StageChip,
+QFrame#FilterCardRow QToolButton#DitherChip,
 QFrame#FilterCardRow QToolButton#StageChipUnknown,
 QFrame#FilterCardRow QLineEdit#ChannelChipAdd,
 QFrame#FilterCardRow QLineEdit#NewChannelAdd,
@@ -1232,6 +1238,7 @@ QFrame#FilterCardRow QToolButton#FilterCardIconButton:!hover:!focus:!pressed:!ch
 QFrame#FilterCardRow QToolButton#ChannelChip:!focus:!pressed:!checked:!disabled,
 QFrame#FilterCardRow QToolButton#DeviceChip:!focus:!pressed:!checked:!disabled,
 QFrame#FilterCardRow QToolButton#StageChip:!focus:!pressed:!checked:!disabled,
+QFrame#FilterCardRow QToolButton#DitherChip:!focus:!pressed:!checked:!disabled,
 QFrame#FilterCardRow QToolButton#NewChannelChip:!focus:!pressed:!checked:!disabled,
 QFrame#FilterCardRow QToolButton#VelvetAdvancedToggle:!hover:!focus:!pressed:!disabled,
 QFrame#FilterCardRow QToolButton#VelvetRegenerate:!hover:!focus:!pressed:!disabled,

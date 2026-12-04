@@ -457,7 +457,7 @@ QLabel#FilterCardTitle {
     color: @TEXT@; background: transparent;
     font-weight: 700; text-transform: uppercase; letter-spacing: 1px;
 }
-QLabel#FilterCardSummary, QLabel#FilterCardRawText { color: @MUTED@; background: transparent; }
+QLabel#FilterCardSummary, QLabel#DitherNote, QLabel#FilterCardRawText { color: @MUTED@; background: transparent; }
 /* (Raw-exposure cleanup round 2) Include/VST headers no longer print the
    file name as a summary - the reference card in the body owns the file
    identity - so the old bright-payload/grey-command hierarchy is gone and
@@ -832,12 +832,12 @@ QLabel#RoutingSectionSummary {
    ground so no @BG@ patch is stamped under the chips (the
    PreampCardEditor precedent). */
 QWidget#DeviceCardEditor, QWidget#ChannelCardEditor,
-QWidget#StageCardEditor, QWidget#CommentCardEditor {
+QWidget#StageCardEditor, QWidget#DitherCardEditor, QWidget#CommentCardEditor {
     background: transparent; border: 0;
 }
 
 /* -- Shared chip token: boxed mono type, one step above the strip. -- */
-QToolButton#DeviceChip, QToolButton#ChannelChip, QToolButton#StageChip,
+QToolButton#DeviceChip, QToolButton#ChannelChip, QToolButton#StageChip, QToolButton#DitherChip,
 QToolButton#NewChannelChip {
     background: @CARD@; color: @TEXT@;
     border: 1px solid @BORDER@; border-radius: 0;
@@ -851,7 +851,8 @@ QToolButton#NewChannelChip { font-weight: 700; min-width: 14px; }
 /* Stage register: engine modes are uppercase tracked command words.
    Which stage is which is said by the word itself - no per-stage hue
    (that would cross into matrix's signal-light board). */
-QToolButton#StageChip {
+QToolButton#StageChip,
+QToolButton#DitherChip {
     font-weight: 700; text-transform: uppercase; letter-spacing: 1px;
 }
 
@@ -884,6 +885,7 @@ QToolButton#ChannelChip[allChannels="true"] { letter-spacing: 1px; }
    grammar; a kind's dash and ink read through untouched. */
 QToolButton#DeviceChip:hover, QToolButton#ChannelChip:hover,
 QToolButton#StageChip:hover,
+QToolButton#DitherChip:hover,
 QToolButton#NewChannelChip:hover {
     background: @CARD_HOVER@;
 }
@@ -893,8 +895,8 @@ QToolButton#NewChannelChip:hover {
    active"; maintainer re-ruling 2026-08-24). The press instant previews
    the selection it is about to commit. A solid edge always sits under
    the cursor, so dashes never read through it. */
-QToolButton#ChannelChip:pressed, QToolButton#StageChip:pressed,
-QToolButton#ChannelChip:checked, QToolButton#StageChip:checked,
+QToolButton#ChannelChip:pressed, QToolButton#StageChip:pressed, QToolButton#DitherChip:pressed,
+QToolButton#ChannelChip:checked, QToolButton#StageChip:checked, QToolButton#DitherChip:checked,
 QToolButton#NewChannelChip:pressed {
     background: @TEXT@; color: @SURFACE@; border: 1px solid @TEXT@;
 }
@@ -912,6 +914,7 @@ QToolButton#DeviceChip:pressed, QToolButton#DeviceChip:checked {
    blocks so it fires on dashed chips too. */
 QToolButton#DeviceChip:focus, QToolButton#ChannelChip:focus,
 QToolButton#StageChip:focus,
+QToolButton#DitherChip:focus,
 QToolButton#NewChannelChip:focus {
     border: 1px solid @ACCENT@;
 }
@@ -919,6 +922,7 @@ QToolButton#NewChannelChip:focus {
    step below rest into the strip, secondary ink. */
 QToolButton#DeviceChip:disabled, QToolButton#ChannelChip:disabled,
 QToolButton#StageChip:disabled,
+QToolButton#DitherChip:disabled,
 QToolButton#NewChannelChip:disabled {
     background: @SURFACE@; color: @MUTED@; border: 1px solid @BORDER@;
 }
@@ -933,7 +937,7 @@ QToolButton#NewChannelChip:disabled {
    block dims to the muted ink but the swap survives as the record.
    Last on purpose: it wins the 121-tie against the dashed inert-kind
    rule, so a stored selection reads selected first. */
-QToolButton#ChannelChip:checked:disabled, QToolButton#StageChip:checked:disabled {
+QToolButton#ChannelChip:checked:disabled, QToolButton#StageChip:checked:disabled, QToolButton#DitherChip:checked:disabled {
     background: @MUTED@; color: @SURFACE@; border: 1px solid @BORDER@;
 }
 /* Device stored selection while inert: the reverse video dims to a
@@ -1204,6 +1208,7 @@ QFrame#FilterCardRow[inlineRow="true"] QToolButton#DeviceChipMore:hover:!pressed
 QFrame#FilterCardRow[inlineRow="true"] QToolButton#DeviceChip:hover:!pressed:!checked:!focus:!disabled,
 QFrame#FilterCardRow[inlineRow="true"] QToolButton#ChannelChip:hover:!pressed:!checked:!focus:!disabled,
 QFrame#FilterCardRow[inlineRow="true"] QToolButton#StageChip:hover:!pressed:!checked:!focus:!disabled,
+QFrame#FilterCardRow[inlineRow="true"] QToolButton#DitherChip:hover:!pressed:!checked:!focus:!disabled,
 QFrame#FilterCardRow[inlineRow="true"] QToolButton#NewChannelChip:hover:!pressed:!checked:!focus:!disabled,
 QFrame#FilterCardRow[inlineRow="true"] QLineEdit#ChannelChipAdd:hover:!pressed:!checked:!focus:!disabled,
 QFrame#FilterCardRow[inlineRow="true"] QLineEdit#NewChannelAdd:hover:!pressed:!checked:!focus:!disabled {
@@ -1235,6 +1240,7 @@ QFrame#FilterCardRow QToolButton#NewChannelChip,
 QFrame#FilterCardRow QToolButton#DeviceChip,
 QFrame#FilterCardRow QToolButton#DeviceChipMore,
 QFrame#FilterCardRow QToolButton#StageChip,
+QFrame#FilterCardRow QToolButton#DitherChip,
 QFrame#FilterCardRow QToolButton#StageChipUnknown,
 QFrame#FilterCardRow QLineEdit#ChannelChipAdd,
 QFrame#FilterCardRow QLineEdit#NewChannelAdd,

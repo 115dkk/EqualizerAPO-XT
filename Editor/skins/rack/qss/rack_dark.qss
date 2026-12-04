@@ -553,7 +553,7 @@ QLabel#FilterTypeBadge {
     font-size: 9pt; text-transform: uppercase; letter-spacing: 1px;
 }
 QLabel#FilterCardTitle { color: @TEXT@; background: transparent; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; }
-QLabel#FilterCardSummary, QLabel#FilterCardRawText { color: @MUTED@; background: transparent; }
+QLabel#FilterCardSummary, QLabel#DitherNote, QLabel#FilterCardRawText { color: @MUTED@; background: transparent; }
 QLabel#FilterCardNumber { color: @MUTED@; background: transparent; font-family: @MONO_STACK@; font-weight: 700; }
 QToolButton#FilterCardIconButton {
     background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #2C333A, stop:1 #1B2126);
@@ -849,7 +849,7 @@ QToolButton#TitleBarClose:pressed {
    rects (the direct-painting law) - keep them transparent like the
    Preamp/Include/reference editors above. */
 QWidget#DeviceCardEditor, QWidget#ChannelCardEditor,
-QWidget#StageCardEditor, QWidget#CommentCardEditor { background: transparent; border: 0; }
+QWidget#StageCardEditor, QWidget#DitherCardEditor, QWidget#CommentCardEditor { background: transparent; border: 0; }
 
 /* ── Device card: the OUTPUT ROUTING switch bank ─────────────────────────
    Each chip is a latching faceplate switch cap (machined gradient, lit
@@ -1223,7 +1223,8 @@ QLineEdit#CommentCardText:disabled {
    as on the Device bank). Unknown selectors survive as a wireframe
    service tag printed in warning ink, kept as written (data, not
    engraving). */
-QToolButton#StageChip {
+QToolButton#StageChip,
+QToolButton#DitherChip {
     background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #2C333A, stop:1 #1B2126);
     color: @TEXT@;
     border: 1px solid #4E565E;
@@ -1232,24 +1233,28 @@ QToolButton#StageChip {
     font-weight: 700; font-size: 9pt;
     text-transform: uppercase; letter-spacing: 1px;
 }
-QToolButton#StageChip:hover {
+QToolButton#StageChip:hover,
+QToolButton#DitherChip:hover {
     background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #343C44, stop:1 #20272D);
     border: 1px solid #787164;
     color: #F2DDB4;
 }
 /* Engaged: the bronze latch face + the bronze bar along the top edge. */
-QToolButton#StageChip:checked {
+QToolButton#StageChip:checked,
+QToolButton#DitherChip:checked {
     background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #363024, stop:1 #282319);
     border: 1px solid #8C8578; border-top: 2px solid #8C8578;
     color: @TEXT@;
 }
-QToolButton#StageChip:disabled {
+QToolButton#StageChip:disabled,
+QToolButton#DitherChip:disabled {
     background: #171B1F;
     border: 1px solid #4E483B; border-top-color: #4E483B;
     color: #4E4A40;
 }
 /* Engaged but powered down: the bar dims to a faint memory. */
-QToolButton#StageChip:checked:disabled {
+QToolButton#StageChip:checked:disabled,
+QToolButton#DitherChip:checked:disabled {
     background: #211C12;
     border: 1px solid #4E483B; border-top: 2px solid #4E483B;
     color: #7A745F;
@@ -1397,6 +1402,7 @@ QToolButton#ChannelChip:focus:!checked,
 QToolButton#NewChannelChip:focus,
 QToolButton#ChannelChip[customChannel="true"]:focus:!checked,
 QToolButton#StageChip:focus:!checked,
+QToolButton#DitherChip:focus:!checked,
 QToolButton#StageChip[stage="capture"]:focus:!checked,
 QToolButton#StageChipUnknown:focus,
 QToolButton#VelvetAdvancedToggle:focus:!checked,
@@ -1429,6 +1435,7 @@ QFrame#FilterCardRow QComboBox#SendModeCombo,
 QFrame#FilterCardRow QToolButton#DeviceChip,
 QFrame#FilterCardRow QToolButton#DeviceChipMore,
 QFrame#FilterCardRow QToolButton#StageChip,
+QFrame#FilterCardRow QToolButton#DitherChip,
 QFrame#FilterCardRow QToolButton#StageChipUnknown,
 QFrame#FilterCardRow QToolButton#ChannelChip,
 QFrame#FilterCardRow QToolButton#NewChannelChip,
@@ -1457,7 +1464,8 @@ QFrame#FilterCardRow QToolButton#GraphicEQActionButton:pressed {
 QFrame#FilterCardRow QToolButton#ChannelChip:checked {
     padding-top: 1px; padding-bottom: 0px;
 }
-QFrame#FilterCardRow QToolButton#StageChip:checked {
+QFrame#FilterCardRow QToolButton#StageChip:checked,
+QFrame#FilterCardRow QToolButton#DitherChip:checked {
     padding-top: 0px; padding-bottom: 1px;
 }
 /* The patchbay's add-channel field is a 22 px box level with its ADD cap
