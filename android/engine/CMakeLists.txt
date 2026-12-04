@@ -162,7 +162,20 @@ if(EAPO_ANDROID_VST_ISOLATED)
         ${EAPO_ROOT}/filters/IsolatedVstFilter.cpp)
 endif()
 
+option(EAPO_VST_WINE_HOST "Enable the Wine engine host for Windows VST plug-ins" ON)
+if(EAPO_VST_WINE_HOST)
+    list(APPEND EAPO_ENGINE_SOURCES
+        ${EAPO_ROOT}/filters/WineHostVstFilter.cpp
+        ${EAPO_ROOT}/vst/winehost/Runtime.cpp)
+    if(NOT EAPO_ANDROID_VST_ISOLATED)
+        list(APPEND EAPO_ENGINE_SOURCES ${EAPO_ROOT}/vst/isolated/QuantumAdapter.cpp)
+    endif()
+endif()
+
 add_library(eapoxt_engine SHARED ${EAPO_ENGINE_SOURCES})
+if(EAPO_VST_WINE_HOST)
+    target_compile_definitions(eapoxt_engine PRIVATE EAPO_VST_WINE_HOST)
+endif()
 if(EAPO_ANDROID_VST_ISOLATED)
     target_compile_definitions(eapoxt_engine PRIVATE EAPO_VST_ISOLATED)
     target_link_libraries(eapoxt_engine PRIVATE vst_audio_ffi)
@@ -203,6 +216,32 @@ function(eapo_android_test target)
         target_link_options(${target} PRIVATE -Wl,-z,max-page-size=16384)
     endif()
 endfunction()
+
+if(EAPO_VST_WINE_HOST)
+    set(WINEHOST_TEST_NATIVE_DIR "${CMAKE_CURRENT_BINARY_DIR}/winehost-test-native")
+    add_executable(WineHostTestServer ${EAPO_ROOT}/Tests/WineHostTests/StandInServer.c)
+    add_executable(WineHostTestLauncher ${EAPO_ROOT}/Tests/WineHostTests/StandInLauncher.c)
+    set_target_properties(WineHostTestServer PROPERTIES
+        OUTPUT_NAME "libvst_wineserver.so"
+        RUNTIME_OUTPUT_DIRECTORY "${WINEHOST_TEST_NATIVE_DIR}")
+    set_target_properties(WineHostTestLauncher PROPERTIES
+        OUTPUT_NAME "libvst_wine.so"
+        RUNTIME_OUTPUT_DIRECTORY "${WINEHOST_TEST_NATIVE_DIR}")
+    foreach(target WineHostTestServer WineHostTestLauncher)
+        target_compile_options(${target} PRIVATE -Wall -Wextra)
+        target_include_directories(${target} PRIVATE ${EAPO_ROOT})
+        if(ANDROID)
+            target_link_options(${target} PRIVATE -Wl,-z,max-page-size=16384)
+        endif()
+    endforeach()
+    eapo_android_test(WineHostTests
+        ${CMAKE_CURRENT_LIST_DIR}/AndroidAllocationGate.cpp
+        ${EAPO_ROOT}/Tests/WineHostTests/WineHostTests.cpp)
+    target_compile_definitions(WineHostTests PRIVATE
+        EAPO_WINEHOST_TEST_SERVER="$<TARGET_FILE:WineHostTestServer>"
+        EAPO_WINEHOST_TEST_LAUNCHER="$<TARGET_FILE:WineHostTestLauncher>")
+    add_dependencies(WineHostTests WineHostTestServer WineHostTestLauncher)
+endif()
 
 set(HYBRID_CONV_TEST_SOURCES
     ${EAPO_ROOT}/Tests/HybridConvTests/HybridConvTests.cpp

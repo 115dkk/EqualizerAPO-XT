@@ -147,7 +147,8 @@ EqualizerAPO-XT는 Windows용 시스템 전체 이퀄라이저인 [Equalizer APO
     [#596](https://github.com/115dkk/EqualizerAPO-XT/pull/596),
     [#598](https://github.com/115dkk/EqualizerAPO-XT/pull/598),
     [#601](https://github.com/115dkk/EqualizerAPO-XT/pull/601),
-    [#602](https://github.com/115dkk/EqualizerAPO-XT/pull/602)). 아직 받을 수 있는 앱은
+    [#602](https://github.com/115dkk/EqualizerAPO-XT/pull/602),
+    [#603](https://github.com/115dkk/EqualizerAPO-XT/pull/603)). 아직 받을 수 있는 앱은
     없습니다. 지금까지는 같은 필터 엔진을 안드로이드(arm64)에서 빌드해 Windows의
     오디오 회귀 기준 32개와 같은 출력을 내는 것을 확인했고, Editor를 안드로이드
     APK로 빌드했습니다. 그 앱은 재생 중인 소리를 화면 캡처 권한 없이 Shizuku를
@@ -165,10 +166,11 @@ EqualizerAPO-XT는 Windows용 시스템 전체 이퀄라이저인 [Equalizer APO
     (리눅스용은 glibc 로더로, 윈도우용은 Wine과 FEX로). 그 가운데 넷은 같은
     시험 앱에서 실제로 재생 중인 음악을 처리했습니다. 리눅스용 하나와
     윈도우용 셋이고, 가장 무거운 윈도우용 하나는 지연을 20 ms 더 주어야
-    놓치는 블록 없이 돕니다. 그
-    런타임과 윈도우 플러그인을 잇는 필터는 저장소에도 배포물에도 아직
-    없습니다. 설계와 측정값은 [ADR 0002](docs/adr/0002-android-port.md)에
-    있습니다. 그 런타임을 앱에 넣는 일과 배포는 남아 있습니다.
+    놓치는 블록 없이 돕니다. 윈도우
+    플러그인을 잇는 필터는 저장소에 들어왔고, 그 런타임은 저장소에도
+    배포물에도 아직 없습니다. 설계와 측정값은
+    [ADR 0002](docs/adr/0002-android-port.md)에 있습니다. 그 런타임을 앱에
+    넣는 일과 배포는 남아 있습니다.
 
 ## 주요 기능
 
