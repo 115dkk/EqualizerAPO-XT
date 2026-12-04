@@ -6,8 +6,9 @@
 	The Dither card: its model reads and writes through the engine's codec
 	(filters/DitherCommand), so these checks pin the written bytes to the
 	engine's canonical strings, the depth chips the card offers (with the
-	extra chip for a depth outside Auto/16/24), and which lines open the card
-	at all. The card's row identity (kind, badge, icon) is pinned beside it.
+	extra chip for a depth outside Auto/16/24), and what a line the engine
+	refuses loads as. The card's row identity (kind, badge, icon) is pinned
+	beside it.
 */
 
 #include <QString>
@@ -115,19 +116,62 @@ TEST_CASE(EditorLogicTests, testDitherCardModelWrittenDepth)
 
 TEST_CASE(EditorLogicTests, testDitherCardModelRefusedLines)
 {
-	// A line the engine refuses does not open the card (the raw body shows it
-	// as written), and loading it holds nothing that could be written back.
-	for (const char* refused : { "", "Foo", "TPDF 40", "TPDF 7", "TPDF 24 extra", "TPDF twenty" })
+	// A line the engine refuses loads with the engine's message, and the card
+	// keeps it until an edit writes a canonical line.
+	for (const char* refused : { "", "Foo", "TPDF 40", "TPDF 7", "TPDF 24 extra", "TPDF twenty", "Off 99" })
 	{
-		expectFalse(DitherCardModel::accepts(QLatin1String(refused)),
-			QStringLiteral("refused: '") + QLatin1String(refused) + QStringLiteral("'"));
 		DitherCardModel model;
-		expectFalse(model.load(QLatin1String(refused)),
-			QStringLiteral("does not load: '") + QLatin1String(refused) + QStringLiteral("'"));
+		const QString text = QStringLiteral("'") + QLatin1String(refused) + QStringLiteral("'");
+		expectFalse(model.load(QLatin1String(refused)), "refused: " + text);
+		expectFalse(model.error().isEmpty(), "the engine says why: " + text);
 	}
 	for (const char* accepted : { "TPDF auto", "Off", "Off 24", "njad 32", "Naturalize 20" })
-		expectTrue(DitherCardModel::accepts(QLatin1String(accepted)),
-			QStringLiteral("accepted: ") + QLatin1String(accepted));
+	{
+		DitherCardModel model;
+		expectTrue(model.load(QLatin1String(accepted)), QStringLiteral("accepted: ") + QLatin1String(accepted));
+		expectTrue(model.error().isEmpty(), QStringLiteral("no message: ") + QLatin1String(accepted));
+	}
+
+	// An unknown algorithm: no algorithm chip is checked, the depth row is
+	// greyed, and the written depth is still shown.
+	DitherCardModel model;
+	expectFalse(model.load(QStringLiteral("Foo 16")), "an unknown algorithm is refused");
+	expectFalse(model.hasAlgorithm(), "no algorithm is read");
+	expectTrue(model.hasDepth(), "the depth token is still read");
+	expectEqual(int(model.depth()), 16, "as 16 bits");
+	expectFalse(model.depthApplies(), "the depth row is greyed without an algorithm");
+	model.setDepth(24);
+	expectEqual(int(model.depth()), 16, "a greyed row takes no depth");
+	model.setAlgorithm(DitherAlgorithm::Tpdf);
+	expectTrue(model.error().isEmpty(), "choosing an algorithm repairs the line");
+	expectEqual(model.serialize(), QStringLiteral("TPDF 16"), "with the depth it showed");
+
+	// An empty line has neither, and its depth reads as auto.
+	expectFalse(model.load(QString()), "an empty line is refused");
+	expectFalse(model.hasAlgorithm(), "it names no algorithm");
+	expectTrue(model.hasDepth() && model.depth() == 0, "and no depth token, so auto");
+
+	// A depth the engine refuses: no depth chip is checked until one is
+	// chosen, or until an algorithm click settles it as auto.
+	expectFalse(model.load(QStringLiteral("TPDF 40")), "40 bits are refused");
+	expectTrue(model.hasAlgorithm(), "the algorithm is still read");
+	expectEqual(int(model.algorithm()), int(DitherAlgorithm::Tpdf), "as TPDF");
+	expectFalse(model.hasDepth(), "the depth is not");
+	expectEqual(depthChoiceText(model), QStringList({ "0", "16", "24" }), "and gets no chip of its own");
+	model.setDepth(24);
+	expectEqual(model.serialize(), QStringLiteral("TPDF 24"), "a depth chip writes a whole line");
+	expectTrue(model.error().isEmpty(), "and clears the message");
+	expectFalse(model.load(QStringLiteral("TPDF 40")), "40 bits again");
+	model.setAlgorithm(DitherAlgorithm::Njad);
+	expectTrue(model.hasDepth() && model.depth() == 0, "an algorithm click settles the depth as auto");
+	expectEqual(model.serialize(), QStringLiteral("NJAD auto"), "and writes it");
+
+	// Too many tokens: both parts are read, and the line is still refused.
+	expectFalse(model.load(QStringLiteral("Naturalize 20 extra")), "a third token is refused");
+	expectTrue(model.hasAlgorithm() && model.hasDepth(), "both parts are read");
+	expectEqual(int(model.extraDepth()), 20, "the written depth keeps its chip");
+	model.setDepth(20);
+	expectEqual(model.serialize(), QStringLiteral("Naturalize 20"), "a click on the checked chip writes the line");
 }
 
 TEST_CASE(EditorLogicTests, testDitherCardRowIdentity)

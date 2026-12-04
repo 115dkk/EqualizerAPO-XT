@@ -78,7 +78,7 @@ DitherCardEditor::DitherCardEditor(const QString& parameters, QWidget* parent)
 	for (const AlgorithmChoice& choice : algorithms)
 	{
 		QToolButton* chip = makeChip(choice.label, choice.tip);
-		chip->setChecked(model.algorithm() == choice.algorithm);
+		chip->setChecked(model.hasAlgorithm() && model.algorithm() == choice.algorithm);
 		algorithmGroup->addButton(chip, static_cast<int>(choice.algorithm));
 		algorithmRow->addWidget(chip);
 	}
@@ -94,13 +94,21 @@ DitherCardEditor::DitherCardEditor(const QString& parameters, QWidget* parent)
 		QToolButton* chip = depth == 0
 			? makeChip(tr("Auto"), tr("Follows the depth the device receives; does nothing when the device takes float samples"))
 			: makeChip(tr("%1 bit").arg(depth), QString());
-		chip->setChecked(model.depth() == depth);
+		chip->setChecked(model.hasDepth() && model.depth() == depth);
 		depthGroup->addButton(chip, static_cast<int>(depth));
 		depthRow->addWidget(chip);
 		if (depth != 0 && depth == model.extraDepth())
 			writtenDepthChip = chip;
 	}
 	addRow(depthRow);
+
+	// A line the engine refuses says why on the validation line Hilbert,
+	// Velvet, NewChannel and Send use, which every skin dresses.
+	validation = new QLabel(model.error(), this);
+	validation->setObjectName(QStringLiteral("CardValidationMessage"));
+	validation->setWordWrap(true);
+	validation->setVisible(!model.error().isEmpty());
+	column->addWidget(validation);
 
 	// Where the line sits in the file does not matter to the engine; the
 	// one muted line says so instead of a warning.
@@ -127,18 +135,27 @@ void DitherCardEditor::store(QString& command, QString& parameters)
 void DitherCardEditor::algorithmClicked(int id)
 {
 	const DitherAlgorithm algorithm = static_cast<DitherAlgorithm>(id);
-	// A click on the checked chip of an exclusive group changes nothing.
-	if (algorithm == model.algorithm())
+	// A click on the checked chip of an exclusive group changes nothing,
+	// unless the line is one the engine refuses: then it writes the line
+	// the chips show.
+	if (model.error().isEmpty() && model.hasAlgorithm() && algorithm == model.algorithm())
 		return;
 	model.setAlgorithm(algorithm);
+	// A depth the line did not say is now auto; its chip shows that.
+	if (depthGroup->checkedButton() == nullptr)
+	{
+		if (QAbstractButton* chip = depthGroup->button(static_cast<int>(model.depth())))
+			chip->setChecked(true);
+	}
 	syncDepthRow();
-	emit updateModel();
+	commit();
 }
 
 void DitherCardEditor::depthClicked(int id)
 {
 	const unsigned depth = static_cast<unsigned>(id);
-	if (depth == model.depth())
+	if (!model.depthApplies()
+		|| (model.error().isEmpty() && model.hasDepth() && depth == model.depth()))
 		return;
 	model.setDepth(depth);
 	if (writtenDepthChip != nullptr && model.extraDepth() == 0)
@@ -151,7 +168,7 @@ void DitherCardEditor::depthClicked(int id)
 		writtenDepthChip->deleteLater();
 		writtenDepthChip = nullptr;
 	}
-	emit updateModel();
+	commit();
 }
 
 void DitherCardEditor::syncDepthRow()
@@ -161,18 +178,18 @@ void DitherCardEditor::syncDepthRow()
 		chip->setEnabled(applies);
 }
 
+void DitherCardEditor::commit()
+{
+	// Every edit writes a canonical line, so the engine's message is gone.
+	validation->setVisible(!model.error().isEmpty());
+	emit updateModel();
+}
+
 #include "FilterCardEditorRegistry.h"
 
-namespace
-{
-// A line the engine refuses ("Dither: Foo", "Dither: TPDF 40") keeps the raw
-// body, which shows it as written, instead of chips that would rewrite it.
-bool acceptsDitherLine(const QString&, const QString& parameters)
-{
-	return DitherCardModel::accepts(parameters);
-}
-}
-
+// Every Dither line opens the card, a refused one included: a refused line
+// would otherwise get no editor, and its row would start folded with an
+// empty header.
 REGISTER_FILTER_CARD_EDITOR(Dither, [](FilterTable*, const QString&, const QString& parameters) -> IFilterGUI* {
 	return new DitherCardEditor(parameters);
-}, false, acceptsDitherLine)
+})

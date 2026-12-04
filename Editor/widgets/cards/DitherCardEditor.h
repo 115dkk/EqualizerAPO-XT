@@ -10,6 +10,7 @@
 #include "DitherCardModel.h"
 
 class QButtonGroup;
+class QLabel;
 class QToolButton;
 
 // Modern card body for a "Dither:" line: one row of exclusive chips for the
@@ -18,7 +19,9 @@ class QToolButton;
 // Stage card's chips in every skin, and one muted line saying where the
 // engine runs it. The engine applies the last Dither line once, after every
 // other filter, wherever the line stands, so the card has no channel or
-// position controls. The depth row is greyed while Off is selected.
+// position controls. The depth row is greyed while Off is selected. A line
+// the engine refuses opens with the engine's message on the shared
+// validation line and no chip checked for a part the engine cannot read.
 class DitherCardEditor : public IFilterGUI
 {
 	Q_OBJECT
@@ -32,10 +35,14 @@ private:
 	void algorithmClicked(int id);
 	void depthClicked(int id);
 	void syncDepthRow();
+	void commit();
 
 	DitherCardModel model;
 	QButtonGroup* algorithmGroup = nullptr;
 	QButtonGroup* depthGroup = nullptr;
+	// The engine's message for a line it refuses; hidden once an edit has
+	// written a canonical line.
+	QLabel* validation = nullptr;
 	// The chip for a depth outside Auto/16/24 that the line wrote; nullptr
 	// when there is none or another depth was chosen.
 	QToolButton* writtenDepthChip = nullptr;

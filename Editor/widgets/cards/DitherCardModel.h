@@ -16,6 +16,11 @@
 	file says; choosing any other depth drops that extra choice for good.
 	While Off is selected the depth is kept, so choosing an algorithm again
 	writes the depth the card still shows.
+
+	A line the engine refuses ("Foo", "TPDF 40") still opens the card: the
+	model keeps the engine's message and the parts the engine can read, and
+	leaves the others unset, so no chip claims what the line does not say.
+	The first edit writes a canonical line and clears the message.
 */
 
 #pragma once
@@ -28,23 +33,31 @@
 class DitherCardModel
 {
 public:
-	// True when the engine accepts the parameters as a Dither line. The card
-	// opens only for such lines; any other line keeps the raw body, which
-	// shows it as written.
-	static bool accepts(const QString& parameters);
-
-	// Loads a line's parameters. Returns false, and holds Off with auto
-	// depth, when the engine refuses them.
+	// Loads a line's parameters. Returns false when the engine refuses them;
+	// error() then holds the engine's message.
 	bool load(const QString& parameters);
 
+	// The engine's message for a refused line; empty once the line is valid.
+	const QString& error() const;
+
+	// Whether the line names an algorithm the engine knows. A refused line
+	// can lack one; no algorithm chip is checked then.
+	bool hasAlgorithm() const;
 	DitherAlgorithm algorithm() const;
+	// Also settles an unread depth as auto, so the line it writes is whole.
 	void setAlgorithm(DitherAlgorithm algorithm);
 
+	// Whether the depth is known: a line without a depth token reads as
+	// auto, as the engine reads it; a depth token the engine refuses leaves
+	// the depth unread and no depth chip checked.
+	bool hasDepth() const;
 	// Zero is auto (the PCM depth the device receives).
 	unsigned depth() const;
+	// Ignored while the depth row is greyed, or for a depth no chip offers.
 	void setDepth(unsigned depth);
 
-	// The depth means nothing while Off is selected; the card greys the row.
+	// The depth means something only once an algorithm other than Off is
+	// selected; the card greys the row otherwise.
 	bool depthApplies() const;
 
 	// The depth chips in display order: auto (0), 16, 24, then the depth the
@@ -58,6 +71,9 @@ public:
 
 private:
 	DitherCommand command;
+	bool algorithmRead = false;
+	bool depthRead = false;
+	QString problem;
 	// A written depth outside the standard choices; zero when there is none.
 	unsigned writtenDepth = 0;
 };
