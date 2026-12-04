@@ -53,6 +53,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <limits>
+#include <memory>
 #include <string>
 #include <thread>
 #include <vector>
@@ -106,6 +107,9 @@ struct Options
 	double restartAfter = 3.0;
 	bool restartAfterSet = false;
 	std::wstring wavPath;
+	std::wstring burstRawPath;      // --tail-timeline plays these interleaved float32 frames instead of the sine burst
+	bool renderExclusive = false;
+	bool captureExclusive = false;
 	std::wstring period;            // "", "default", "min" or a frame count: the playback stream's engine period
 	bool holdDefault = false;       // hold a silent default-period playback stream open before --period opens
 	bool haveExpectation = false;
@@ -127,6 +131,9 @@ void usage()
 		L"  --lead-ms N               zero lead before the burst in milliseconds (0)\n"
 		L"  --restart-after S         restart the stopped stream after S seconds (3.0)\n"
 		L"  --wav PATH                write tail-timeline capture as 32-bit float WAV\n"
+		L"  --burst-raw PATH          tail-timeline: play this file (interleaved float32, mix channel count, no header) as the burst\n"
+		L"  --render-exclusive        tail-timeline: open the playback endpoint in exclusive mode\n"
+		L"  --capture-exclusive       tail-timeline: open the recording endpoint in exclusive mode\n"
 		L"  --seconds S --settle S    measure S seconds after S seconds of settling (2.0, 0.7)\n"
 		L"  --tone Hz --amp A         the sine played into the playback endpoint (1000, 0.5)\n"
 		L"  --category NAME           other|communications|speech|media|game-chat (stream category)\n"
@@ -154,6 +161,9 @@ bool parse(int argc, wchar_t** argv, Options& o)
 	TCLAP::MultiArg<std::string> leadMsArg("", "lead-ms", "", false, "value", parser);
 	TCLAP::MultiArg<std::string> restartAfterArg("", "restart-after", "", false, "value", parser);
 	TCLAP::MultiArg<std::string> wavArg("", "wav", "", false, "value", parser);
+	TCLAP::MultiArg<std::string> burstRawArg("", "burst-raw", "", false, "value", parser);
+	TCLAP::MultiSwitchArg renderExclusiveArg("", "render-exclusive", "", parser);
+	TCLAP::MultiSwitchArg captureExclusiveArg("", "capture-exclusive", "", parser);
 	TCLAP::MultiArg<std::string> captureArg("", "capture", "", false, "value", parser);
 	TCLAP::MultiArg<std::string> captureIdArg("", "capture-id", "", false, "value", parser);
 	TCLAP::MultiArg<std::string> secondsArg("", "seconds", "", false, "value", parser);
@@ -219,6 +229,10 @@ bool parse(int argc, wchar_t** argv, Options& o)
 	}
 	if (wavArg.isSet())
 		o.wavPath = probesupport::lastWide(wavArg);
+	if (burstRawArg.isSet())
+		o.burstRawPath = probesupport::lastWide(burstRawArg);
+	o.renderExclusive = renderExclusiveArg.getValue() != 0;
+	o.captureExclusive = captureExclusiveArg.getValue() != 0;
 	if (captureArg.isSet())
 		o.captureName = probesupport::lastWide(captureArg);
 	if (captureIdArg.isSet())
@@ -308,6 +322,21 @@ bool parse(int argc, wchar_t** argv, Options& o)
 			fwprintf(stderr, L"--watch-render-opens cannot be used with --tail-timeline\n");
 			return false;
 		}
+	}
+	if (!o.burstRawPath.empty() && o.tailScenario == TailScenario::None)
+	{
+		fwprintf(stderr, L"--burst-raw is only valid with --tail-timeline\n");
+		return false;
+	}
+	if (o.renderExclusive && o.tailScenario == TailScenario::None)
+	{
+		fwprintf(stderr, L"--render-exclusive is only valid with --tail-timeline\n");
+		return false;
+	}
+	if (o.captureExclusive && o.tailScenario == TailScenario::None)
+	{
+		fwprintf(stderr, L"--capture-exclusive is only valid with --tail-timeline\n");
+		return false;
 	}
 	return o.seconds > 0.0 && o.settle >= 0.0 && (!o.watchRenderOpensSet || o.watchRenderOpens > 0.0);
 }
@@ -811,6 +840,224 @@ struct CapturePacketStamp
 	unsigned long long qpc100ns = 0;
 };
 
+const PROPERTYKEY keyAudioEngineDeviceFormat = {
+	{0xf19f064d, 0x082c, 0x4e27, {0xbc, 0x73, 0x68, 0x82, 0xa1, 0xbb, 0x8e, 0x4c}}, 0};
+
+struct ExclusivePcmFormat
+{
+	WAVEFORMATEXTENSIBLE wave = {};
+	unsigned containerBits = 0;
+	unsigned validBits = 0;
+
+	WAVEFORMATEX* get()
+	{
+		return &wave.Format;
+	}
+
+	const WAVEFORMATEX* get() const
+	{
+		return &wave.Format;
+	}
+
+	unsigned bytesPerSample() const
+	{
+		return containerBits / 8;
+	}
+
+	std::wstring description() const
+	{
+		wchar_t text[80] = {};
+		swprintf_s(text, L"PCM %u/%u %lu %uch", containerBits, validBits,
+			wave.Format.nSamplesPerSec, static_cast<unsigned>(wave.Format.nChannels));
+		return text;
+	}
+};
+
+void setExclusiveOperation(std::wstring& operation, const wchar_t* action, const wchar_t* side)
+{
+	operation = action;
+	operation += side;
+	operation += L")";
+}
+
+HRESULT readExclusivePcmFormat(IMMDevice* device, const wchar_t* side,
+	ExclusivePcmFormat& format, std::wstring& operation)
+{
+	ComPtr<IPropertyStore> store;
+	HRESULT hr = device->OpenPropertyStore(STGM_READ, store.put());
+	if (FAILED(hr))
+	{
+		setExclusiveOperation(operation, L"OpenPropertyStore(device format, exclusive ", side);
+		return hr;
+	}
+	winutil::PropVariant value;
+	hr = store->GetValue(keyAudioEngineDeviceFormat, &value);
+	if (FAILED(hr))
+	{
+		setExclusiveOperation(operation, L"GetValue(PKEY_AudioEngine_DeviceFormat, exclusive ", side);
+		return hr;
+	}
+	if (value->vt != VT_BLOB || value->blob.pBlobData == nullptr
+		|| value->blob.cbSize < sizeof(WAVEFORMATEX))
+	{
+		setExclusiveOperation(operation, L"PKEY_AudioEngine_DeviceFormat(VT_BLOB required, exclusive ", side);
+		return E_INVALIDARG;
+	}
+
+	WAVEFORMATEX header = {};
+	std::memcpy(&header, value->blob.pBlobData, sizeof(header));
+	unsigned validBits = header.wBitsPerSample;
+	if (header.wFormatTag == WAVE_FORMAT_EXTENSIBLE)
+	{
+		if (header.cbSize < sizeof(WAVEFORMATEXTENSIBLE) - sizeof(WAVEFORMATEX)
+			|| value->blob.cbSize < sizeof(WAVEFORMATEXTENSIBLE))
+		{
+			setExclusiveOperation(operation, L"PKEY_AudioEngine_DeviceFormat(valid extensible PCM required, exclusive ", side);
+			return E_INVALIDARG;
+		}
+		WAVEFORMATEXTENSIBLE extensible = {};
+		std::memcpy(&extensible, value->blob.pBlobData, sizeof(extensible));
+		if (extensible.SubFormat != KSDATAFORMAT_SUBTYPE_PCM)
+		{
+			setExclusiveOperation(operation, L"PKEY_AudioEngine_DeviceFormat(integer PCM required, exclusive ", side);
+			return AUDCLNT_E_UNSUPPORTED_FORMAT;
+		}
+		validBits = extensible.Samples.wValidBitsPerSample;
+		format.wave = extensible;
+		format.wave.Format.cbSize = sizeof(WAVEFORMATEXTENSIBLE) - sizeof(WAVEFORMATEX);
+	}
+	else if (header.wFormatTag == WAVE_FORMAT_PCM)
+	{
+		format.wave.Format = header;
+	}
+	else
+	{
+		setExclusiveOperation(operation, L"PKEY_AudioEngine_DeviceFormat(integer PCM required, exclusive ", side);
+		return AUDCLNT_E_UNSUPPORTED_FORMAT;
+	}
+
+	const bool supportedContainer = header.wBitsPerSample == 16 || header.wBitsPerSample == 24
+		|| header.wBitsPerSample == 32;
+	const uint32_t frameBytes = static_cast<uint32_t>(header.nChannels) * (header.wBitsPerSample / 8);
+	if (!supportedContainer || validBits == 0 || validBits > header.wBitsPerSample
+		|| header.nChannels == 0 || header.nSamplesPerSec == 0
+		|| frameBytes > (std::numeric_limits<WORD>::max)() || header.nBlockAlign != frameBytes)
+	{
+		setExclusiveOperation(operation, L"PKEY_AudioEngine_DeviceFormat(16/24/32-bit PCM required, exclusive ", side);
+		return AUDCLNT_E_UNSUPPORTED_FORMAT;
+	}
+	format.containerBits = header.wBitsPerSample;
+	format.validBits = validBits;
+	return S_OK;
+}
+
+HRESULT initializeExclusiveEventStream(IMMDevice* device, const wchar_t* side,
+	const ExclusivePcmFormat& format, ComPtr<IAudioClient>& client, UINT32& bufferFrames,
+	std::wstring& operation)
+{
+	HRESULT hr = client->IsFormatSupported(AUDCLNT_SHAREMODE_EXCLUSIVE, format.get(), nullptr);
+	if (hr != S_OK)
+	{
+		setExclusiveOperation(operation, L"IsFormatSupported(exclusive ", side);
+		return FAILED(hr) ? hr : AUDCLNT_E_UNSUPPORTED_FORMAT;
+	}
+	REFERENCE_TIME defaultPeriod = 0;
+	REFERENCE_TIME minimumPeriod = 0;
+	hr = client->GetDevicePeriod(&defaultPeriod, &minimumPeriod);
+	if (FAILED(hr))
+	{
+		setExclusiveOperation(operation, L"GetDevicePeriod(exclusive ", side);
+		return hr;
+	}
+	hr = client->Initialize(AUDCLNT_SHAREMODE_EXCLUSIVE, AUDCLNT_STREAMFLAGS_EVENTCALLBACK,
+		defaultPeriod, defaultPeriod, format.get(), nullptr);
+	if (hr == AUDCLNT_E_BUFFER_SIZE_NOT_ALIGNED)
+	{
+		hr = client->GetBufferSize(&bufferFrames);
+		if (FAILED(hr))
+		{
+			setExclusiveOperation(operation, L"GetBufferSize(aligned exclusive ", side);
+			return hr;
+		}
+		const REFERENCE_TIME alignedDuration = static_cast<REFERENCE_TIME>(
+			10000000.0 * bufferFrames / format.get()->nSamplesPerSec + 0.5);
+		client.reset();
+		hr = probesupport::wasapi::activateAudioClient(device, client, CLSCTX_ALL);
+		if (FAILED(hr))
+		{
+			setExclusiveOperation(operation, L"Activate(aligned exclusive ", side);
+			return hr;
+		}
+		hr = client->Initialize(AUDCLNT_SHAREMODE_EXCLUSIVE, AUDCLNT_STREAMFLAGS_EVENTCALLBACK,
+			alignedDuration, alignedDuration, format.get(), nullptr);
+	}
+	if (FAILED(hr))
+	{
+		setExclusiveOperation(operation, L"Initialize(exclusive ", side);
+		return hr;
+	}
+	hr = client->GetBufferSize(&bufferFrames);
+	if (FAILED(hr))
+	{
+		setExclusiveOperation(operation, L"GetBufferSize(exclusive ", side);
+		return hr;
+	}
+	return S_OK;
+}
+
+int64_t quantizePcm(float sample, unsigned validBits)
+{
+	const int64_t limit = INT64_C(1) << (validBits - 1);
+	const int64_t rounded = std::llround(static_cast<double>(sample) * std::ldexp(1.0, validBits - 1));
+	return (std::clamp)(rounded, -limit, limit - 1);
+}
+
+void writePcmSample(BYTE* destination, const ExclusivePcmFormat& format, float sample)
+{
+	const int64_t value = quantizePcm(sample, format.validBits);
+	if (format.containerBits == 16)
+	{
+		const int16_t stored = static_cast<int16_t>(value);
+		std::memcpy(destination, &stored, sizeof(stored));
+	}
+	else if (format.containerBits == 24)
+	{
+		const uint32_t stored = static_cast<uint32_t>(static_cast<int32_t>(value));
+		destination[0] = static_cast<BYTE>(stored);
+		destination[1] = static_cast<BYTE>(stored >> 8);
+		destination[2] = static_cast<BYTE>(stored >> 16);
+	}
+	else
+	{
+		const uint32_t stored = static_cast<uint32_t>(static_cast<int32_t>(value)) << (32 - format.validBits);
+		std::memcpy(destination, &stored, sizeof(stored));
+	}
+}
+
+float readPcmSample(const BYTE* source, const ExclusivePcmFormat& format)
+{
+	int32_t value = 0;
+	if (format.containerBits == 16)
+	{
+		int16_t stored = 0;
+		std::memcpy(&stored, source, sizeof(stored));
+		value = stored;
+	}
+	else if (format.containerBits == 24)
+	{
+		const uint32_t stored = static_cast<uint32_t>(source[0])
+			| (static_cast<uint32_t>(source[1]) << 8)
+			| (static_cast<uint32_t>(source[2]) << 16);
+		value = static_cast<int32_t>((stored & 0x800000u) != 0 ? stored | 0xff000000u : stored);
+	}
+	else
+	{
+		std::memcpy(&value, source, sizeof(value));
+		value >>= 32 - format.validBits;
+	}
+	return static_cast<float>(static_cast<double>(value) / std::ldexp(1.0, format.validBits - 1));
+}
+
 struct TailCaptureJob
 {
 	IMMDevice* device = nullptr;
@@ -820,6 +1067,9 @@ struct TailCaptureJob
 	AsyncFailure failure;
 	unsigned rate = 0;
 	unsigned channels = 0;
+	bool exclusive = false;
+	UINT32 bufferFrames = 0;
+	std::wstring formatDescription;
 	unsigned long long discontinuities = 0;
 	std::vector<float> samples;
 	std::vector<CapturePacketStamp> packets;
@@ -869,19 +1119,36 @@ struct TailCaptureJob
 			return;
 		}
 		winutil::CoTaskMem<WAVEFORMATEX> mix;
-		hr = client->GetMixFormat(mix.put());
-		if (FAILED(hr))
+		ExclusivePcmFormat exclusiveFormat;
+		std::wstring exclusiveOperation;
+		if (exclusive)
 		{
-			fail(L"GetMixFormat(capture)", hr);
-			return;
+			hr = readExclusivePcmFormat(device, L"capture", exclusiveFormat, exclusiveOperation);
+			if (FAILED(hr))
+			{
+				fail(exclusiveOperation.c_str(), hr);
+				return;
+			}
+			rate = exclusiveFormat.get()->nSamplesPerSec;
+			channels = exclusiveFormat.get()->nChannels;
+			formatDescription = exclusiveFormat.description();
 		}
-		if (!isFloat32Format(mix.get()))
+		else
 		{
-			fail(L"GetMixFormat(capture, float32 required)", AUDCLNT_E_UNSUPPORTED_FORMAT);
-			return;
+			hr = client->GetMixFormat(mix.put());
+			if (FAILED(hr))
+			{
+				fail(L"GetMixFormat(capture)", hr);
+				return;
+			}
+			if (!isFloat32Format(mix.get()))
+			{
+				fail(L"GetMixFormat(capture, float32 required)", AUDCLNT_E_UNSUPPORTED_FORMAT);
+				return;
+			}
+			rate = mix->nSamplesPerSec;
+			channels = mix->nChannels;
 		}
-		rate = mix->nSamplesPerSec;
-		channels = mix->nChannels;
 
 		OwnedHandle captureEvent;
 		hr = captureEvent.create();
@@ -890,12 +1157,25 @@ struct TailCaptureJob
 			fail(L"CreateEvent(capture samples)", hr);
 			return;
 		}
-		hr = client->Initialize(AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_EVENTCALLBACK,
-			0, 0, mix.get(), nullptr);
-		if (FAILED(hr))
+		if (exclusive)
 		{
-			fail(L"Initialize(capture)", hr);
-			return;
+			hr = initializeExclusiveEventStream(device, L"capture", exclusiveFormat, client,
+				bufferFrames, exclusiveOperation);
+			if (FAILED(hr))
+			{
+				fail(exclusiveOperation.c_str(), hr);
+				return;
+			}
+		}
+		else
+		{
+			hr = client->Initialize(AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_EVENTCALLBACK,
+				0, 0, mix.get(), nullptr);
+			if (FAILED(hr))
+			{
+				fail(L"Initialize(capture)", hr);
+				return;
+			}
 		}
 		hr = client->SetEventHandle(captureEvent.get());
 		if (FAILED(hr))
@@ -966,7 +1246,18 @@ struct TailCaptureJob
 				const size_t firstSample = samples.size();
 				samples.resize(firstSample + sampleCount);
 				if ((flags & AUDCLNT_BUFFERFLAGS_SILENT) == 0)
-					std::memcpy(samples.data() + firstSample, data, sampleCount * sizeof(float));
+				{
+					if (exclusive)
+					{
+						const unsigned sampleBytes = exclusiveFormat.bytesPerSample();
+						for (size_t sample = 0; sample < sampleCount; sample++)
+							samples[firstSample + sample] = readPcmSample(data + sample * sampleBytes, exclusiveFormat);
+					}
+					else
+					{
+						std::memcpy(samples.data() + firstSample, data, sampleCount * sizeof(float));
+					}
+				}
 				hr = capture->ReleaseBuffer(frames);
 				if (FAILED(hr))
 				{
@@ -1180,6 +1471,40 @@ struct TailHolderJob
 	}
 };
 
+// Reads the --burst-raw file: interleaved 32-bit float frames at the mix
+// format's channel count, no header. The capture gate writes exact sample
+// values (multiples of one PCM step) to see what the audio engine's
+// float-to-PCM conversion does with them.
+HRESULT readRawFloatFrames(const std::wstring& path, unsigned channels, std::vector<float>& samples, std::wstring& operation)
+{
+	FILE* opened = nullptr;
+	if (_wfopen_s(&opened, path.c_str(), L"rb") != 0 || opened == nullptr)
+	{
+		operation = L"open --burst-raw";
+		return HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND);
+	}
+	const std::unique_ptr<FILE, int (*)(FILE*)> file(opened, &fclose);
+	if (_fseeki64(file.get(), 0, SEEK_END) != 0)
+	{
+		operation = L"seek --burst-raw";
+		return E_FAIL;
+	}
+	const long long bytes = _ftelli64(file.get());
+	const long long frameBytes = static_cast<long long>(sizeof(float)) * channels;
+	if (channels == 0 || bytes <= 0 || bytes % frameBytes != 0 || _fseeki64(file.get(), 0, SEEK_SET) != 0)
+	{
+		operation = L"--burst-raw size (whole float32 frames at the mix channel count)";
+		return E_INVALIDARG;
+	}
+	samples.resize(static_cast<size_t>(bytes / static_cast<long long>(sizeof(float))));
+	if (fread(samples.data(), sizeof(float), samples.size(), file.get()) != samples.size())
+	{
+		operation = L"read --burst-raw";
+		return E_FAIL;
+	}
+	return S_OK;
+}
+
 class TailBurstStream
 {
 public:
@@ -1190,31 +1515,51 @@ public:
 
 	HRESULT open(IMMDevice* device, const Options& options, std::wstring& operation)
 	{
+		exclusive = options.renderExclusive;
 		HRESULT hr = probesupport::wasapi::activateAudioClient(device, client, CLSCTX_ALL);
 		if (FAILED(hr))
 		{
 			operation = L"Activate(burst)";
 			return hr;
 		}
-		hr = client->GetMixFormat(mix.put());
-		if (FAILED(hr))
+		if (exclusive)
 		{
-			operation = L"GetMixFormat(burst)";
-			return hr;
+			hr = readExclusivePcmFormat(device, L"render", exclusiveFormat, operation);
+			if (FAILED(hr))
+				return hr;
+			rate = exclusiveFormat.get()->nSamplesPerSec;
+			channels = exclusiveFormat.get()->nChannels;
+			formatDescription = exclusiveFormat.description();
 		}
-		if (!isFloat32Format(mix.get()))
+		else
 		{
-			operation = L"GetMixFormat(burst, float32 required)";
-			return AUDCLNT_E_UNSUPPORTED_FORMAT;
+			hr = client->GetMixFormat(mix.put());
+			if (FAILED(hr))
+			{
+				operation = L"GetMixFormat(burst)";
+				return hr;
+			}
+			if (!isFloat32Format(mix.get()))
+			{
+				operation = L"GetMixFormat(burst, float32 required)";
+				return AUDCLNT_E_UNSUPPORTED_FORMAT;
+			}
+			rate = mix->nSamplesPerSec;
+			channels = mix->nChannels;
 		}
-		rate = mix->nSamplesPerSec;
-		channels = mix->nChannels;
 		tone = options.tone;
 		amplitude = options.amplitude;
 		leadFrames = static_cast<uint64_t>(std::llround(
 			static_cast<double>(rate) * options.leadMs / 1000.0));
 		burstFrames = (std::max)(UINT64_C(1), static_cast<uint64_t>(std::llround(
 			static_cast<double>(rate) * options.burstMs / 1000.0)));
+		if (!options.burstRawPath.empty())
+		{
+			hr = readRawFloatFrames(options.burstRawPath, channels, rawSamples, operation);
+			if (FAILED(hr))
+				return hr;
+			burstFrames = rawSamples.size() / channels;
+		}
 		fadeFrames = (std::max)(UINT64_C(1), static_cast<uint64_t>(std::llround(rate * 0.005)));
 		const uint64_t trailingFrames = static_cast<uint64_t>(std::llround(rate * 0.2));
 		if (leadFrames > (std::numeric_limits<uint64_t>::max)() - burstFrames
@@ -1231,12 +1576,22 @@ public:
 			operation = L"CreateEvent(burst samples)";
 			return hr;
 		}
-		hr = client->Initialize(AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_EVENTCALLBACK,
-			0, 0, mix.get(), nullptr);
-		if (FAILED(hr))
+		if (exclusive)
 		{
-			operation = L"Initialize(burst)";
-			return hr;
+			hr = initializeExclusiveEventStream(device, L"render", exclusiveFormat, client,
+				bufferFrames, operation);
+			if (FAILED(hr))
+				return hr;
+		}
+		else
+		{
+			hr = client->Initialize(AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_EVENTCALLBACK,
+				0, 0, mix.get(), nullptr);
+			if (FAILED(hr))
+			{
+				operation = L"Initialize(burst)";
+				return hr;
+			}
 		}
 		hr = client->SetEventHandle(renderEvent.get());
 		if (FAILED(hr))
@@ -1244,11 +1599,14 @@ public:
 			operation = L"SetEventHandle(burst)";
 			return hr;
 		}
-		hr = client->GetBufferSize(&bufferFrames);
-		if (FAILED(hr))
+		if (!exclusive)
 		{
-			operation = L"GetBufferSize(burst)";
-			return hr;
+			hr = client->GetBufferSize(&bufferFrames);
+			if (FAILED(hr))
+			{
+				operation = L"GetBufferSize(burst)";
+				return hr;
+			}
 		}
 		hr = client->GetService(__uuidof(IAudioRenderClient), reinterpret_cast<void**>(render.put()));
 		if (FAILED(hr))
@@ -1257,6 +1615,11 @@ public:
 			return hr;
 		}
 		return submitTimeline(operation);
+	}
+
+	const std::wstring& exclusiveFormatDescription() const
+	{
+		return formatDescription;
 	}
 
 	HRESULT start(long long& eventQpc, std::wstring& operation)
@@ -1300,19 +1663,36 @@ public:
 
 	HRESULT drainAndStop(long long& eventQpc, std::wstring& operation)
 	{
-		const ULONGLONG deadline = GetTickCount64() + 2000;
-		while (true)
+		if (exclusive)
 		{
-			UINT32 padding = 0;
-			const HRESULT paddingHr = client->GetCurrentPadding(&padding);
-			if (FAILED(paddingHr))
+			const DWORD wait = WaitForSingleObject(renderEvent.get(), 2000);
+			if (wait == WAIT_FAILED)
 			{
-				operation = L"GetCurrentPadding(burst drain)";
-				return paddingHr;
+				operation = L"WaitForSingleObject(exclusive burst drain)";
+				return HRESULT_FROM_WIN32(GetLastError());
 			}
-			if (padding == 0 || GetTickCount64() >= deadline)
-				break;
-			Sleep(2);
+			if (wait != WAIT_OBJECT_0)
+			{
+				operation = L"wait for exclusive burst drain";
+				return HRESULT_FROM_WIN32(ERROR_TIMEOUT);
+			}
+		}
+		else
+		{
+			const ULONGLONG deadline = GetTickCount64() + 2000;
+			while (true)
+			{
+				UINT32 padding = 0;
+				const HRESULT paddingHr = client->GetCurrentPadding(&padding);
+				if (FAILED(paddingHr))
+				{
+					operation = L"GetCurrentPadding(burst drain)";
+					return paddingHr;
+				}
+				if (padding == 0 || GetTickCount64() >= deadline)
+					break;
+				Sleep(2);
+			}
 		}
 		eventQpc = queryQpc100ns();
 		const HRESULT hr = client->Stop();
@@ -1327,6 +1707,13 @@ public:
 
 	HRESULT restart(long long& eventQpc, std::wstring& operation)
 	{
+		if (exclusive)
+		{
+			const HRESULT fillHr = submitExclusiveZeros(operation);
+			if (FAILED(fillHr))
+				return fillHr;
+			exclusiveRestartReady = false;
+		}
 		eventQpc = queryQpc100ns();
 		const HRESULT hr = client->Start();
 		if (FAILED(hr))
@@ -1340,6 +1727,15 @@ public:
 
 	HRESULT topUpZeros(std::wstring& operation)
 	{
+		if (exclusive)
+		{
+			if (!exclusiveRestartReady)
+				return S_OK;
+			const HRESULT hr = submitExclusiveZeros(operation);
+			if (SUCCEEDED(hr))
+				exclusiveRestartReady = false;
+			return hr;
+		}
 		UINT32 padding = 0;
 		HRESULT hr = client->GetCurrentPadding(&padding);
 		if (FAILED(hr))
@@ -1375,6 +1771,8 @@ public:
 			operation = L"WaitForSingleObject(burst restart)";
 			return HRESULT_FROM_WIN32(GetLastError());
 		}
+		if (exclusive && wait == WAIT_OBJECT_0)
+			exclusiveRestartReady = true;
 		return S_OK;
 	}
 
@@ -1402,8 +1800,79 @@ public:
 	}
 
 private:
+	HRESULT submitExclusiveZeros(std::wstring& operation)
+	{
+		BYTE* data = nullptr;
+		HRESULT hr = render->GetBuffer(bufferFrames, &data);
+		if (FAILED(hr))
+		{
+			operation = L"GetBuffer(exclusive burst zeros)";
+			return hr;
+		}
+		std::memset(data, 0, static_cast<size_t>(bufferFrames) * exclusiveFormat.get()->nBlockAlign);
+		hr = render->ReleaseBuffer(bufferFrames, 0);
+		if (FAILED(hr))
+		{
+			operation = L"ReleaseBuffer(exclusive burst zeros)";
+			return hr;
+		}
+		return S_OK;
+	}
+
+	HRESULT submitExclusiveTimeline(std::wstring& operation)
+	{
+		if (submittedFrames >= timelineFrames)
+			return S_OK;
+		BYTE* data = nullptr;
+		HRESULT hr = render->GetBuffer(bufferFrames, &data);
+		if (FAILED(hr))
+		{
+			operation = L"GetBuffer(exclusive burst)";
+			return hr;
+		}
+		const unsigned sampleBytes = exclusiveFormat.bytesPerSample();
+		constexpr double pi = 3.1415926535897932384626433832795;
+		for (UINT32 frame = 0; frame < bufferFrames; frame++)
+		{
+			const uint64_t timelineFrame = submittedFrames + frame;
+			for (unsigned channel = 0; channel < channels; channel++)
+			{
+				float value = 0.0f;
+				if (!rawSamples.empty() && timelineFrame >= leadFrames && timelineFrame < leadFrames + burstFrames)
+				{
+					const size_t sample = static_cast<size_t>(timelineFrame - leadFrames) * channels + channel;
+					value = rawSamples[sample];
+				}
+				else if (rawSamples.empty() && timelineFrame >= leadFrames && timelineFrame < leadFrames + burstFrames)
+				{
+					const uint64_t burstFrame = timelineFrame - leadFrames;
+					double envelope = 1.0;
+					if (fadeFrames > 1 && burstFrame < fadeFrames)
+						envelope *= 0.5 - 0.5 * std::cos(pi * burstFrame / (fadeFrames - 1));
+					const uint64_t framesAfter = burstFrames - 1 - burstFrame;
+					if (fadeFrames > 1 && framesAfter < fadeFrames)
+						envelope *= 0.5 - 0.5 * std::cos(pi * framesAfter / (fadeFrames - 1));
+					value = static_cast<float>(amplitude * envelope
+						* std::sin(2.0 * pi * tone * burstFrame / rate));
+				}
+				const size_t sample = (static_cast<size_t>(frame) * channels + channel) * sampleBytes;
+				writePcmSample(data + sample, exclusiveFormat, value);
+			}
+		}
+		hr = render->ReleaseBuffer(bufferFrames, 0);
+		if (FAILED(hr))
+		{
+			operation = L"ReleaseBuffer(exclusive burst)";
+			return hr;
+		}
+		submittedFrames += bufferFrames;
+		return S_OK;
+	}
+
 	HRESULT submitTimeline(std::wstring& operation)
 	{
+		if (exclusive)
+			return submitExclusiveTimeline(operation);
 		UINT32 padding = 0;
 		HRESULT hr = client->GetCurrentPadding(&padding);
 		if (FAILED(hr))
@@ -1427,6 +1896,13 @@ private:
 		for (UINT32 frame = 0; frame < frames; frame++)
 		{
 			const uint64_t timelineFrame = submittedFrames + frame;
+			float* const destination = output + static_cast<size_t>(frame) * channels;
+			if (!rawSamples.empty() && timelineFrame >= leadFrames && timelineFrame < leadFrames + burstFrames)
+			{
+				const size_t first = static_cast<size_t>(timelineFrame - leadFrames) * channels;
+				std::copy_n(rawSamples.begin() + static_cast<std::ptrdiff_t>(first), channels, destination);
+				continue;
+			}
 			float value = 0.0f;
 			if (timelineFrame >= leadFrames && timelineFrame < leadFrames + burstFrames)
 			{
@@ -1441,7 +1917,7 @@ private:
 					* std::sin(2.0 * pi * tone * burstFrame / rate));
 			}
 			for (unsigned channel = 0; channel < channels; channel++)
-				output[static_cast<size_t>(frame) * channels + channel] = value;
+				destination[channel] = value;
 		}
 		hr = render->ReleaseBuffer(frames, 0);
 		if (FAILED(hr))
@@ -1456,6 +1932,8 @@ private:
 	ComPtr<IAudioClient> client;
 	ComPtr<IAudioRenderClient> render;
 	winutil::CoTaskMem<WAVEFORMATEX> mix;
+	ExclusivePcmFormat exclusiveFormat;
+	std::wstring formatDescription;
 	OwnedHandle renderEvent;
 	UINT32 bufferFrames = 0;
 	unsigned rate = 0;
@@ -1464,9 +1942,12 @@ private:
 	double amplitude = 0.0;
 	uint64_t leadFrames = 0;
 	uint64_t burstFrames = 0;
+	std::vector<float> rawSamples;
 	uint64_t fadeFrames = 0;
 	uint64_t timelineFrames = 0;
 	uint64_t submittedFrames = 0;
+	bool exclusive = false;
+	bool exclusiveRestartReady = false;
 	bool running = false;
 };
 
@@ -1671,6 +2152,7 @@ int runTailTimeline(IMMDevice* renderDevice, IMMDevice* captureDevice, const Opt
 {
 	TailCaptureJob capture;
 	capture.device = captureDevice;
+	capture.exclusive = options.captureExclusive;
 	TailHolderJob holder;
 	const TailHolderJob* holderJob = nullptr;
 	TailBurstStream burst;
@@ -1863,9 +2345,16 @@ int runTailTimeline(IMMDevice* renderDevice, IMMDevice* captureDevice, const Opt
 	{
 		probesupport::JsonLine line;
 		line.append("{\"mode\":\"tail-timeline\",\"scenario\":\"%s\",\"leadMs\":%d,\"rate\":%u,\"channels\":%u,"
-			"\"captureFrames\":%llu,\"discontinuities\":%llu,\"burstFrame\":%lld,\"stopFrame\":%lld,"
-			"\"restartFrame\":%lld,\"envelopeStartFrame\":%lld,\"envelopeDb\":[",
+			"\"renderShare\":\"%s\",\"captureShare\":\"%s\",",
 			probesupport::jsonEscape(options.tailScenarioName).c_str(), options.leadMs, capture.rate, capture.channels,
+			options.renderExclusive ? "exclusive" : "shared", options.captureExclusive ? "exclusive" : "shared");
+		if (options.renderExclusive)
+			line.append("\"renderFormat\":\"%s\",",
+				probesupport::jsonEscape(burst.exclusiveFormatDescription()).c_str());
+		if (options.captureExclusive)
+			line.append("\"captureFormat\":\"%s\",", probesupport::jsonEscape(capture.formatDescription).c_str());
+		line.append("\"captureFrames\":%llu,\"discontinuities\":%llu,\"burstFrame\":%lld,\"stopFrame\":%lld,"
+			"\"restartFrame\":%lld,\"envelopeStartFrame\":%lld,\"envelopeDb\":[",
 			captureFrames, capture.discontinuities, burstFrame, stopFrame, restartFrame, envelope.startFrame);
 		for (size_t i = 0; i < envelope.db.size(); i++)
 			line.append("%s%.1f", i == 0 ? "" : ",", envelope.db[i]);
