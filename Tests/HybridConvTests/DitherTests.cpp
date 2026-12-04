@@ -274,6 +274,8 @@ public:
 
 		totalA = bynL_[1] + bynL_[2] + bynL_[3] + bynL_[4] + bynL_[5] + bynL_[6] + bynL_[7] + bynL_[8] + bynL_[9];
 		totalA /= 1000;
+		// The reference copies the original verbatim, including this no-op;
+		// cppcheck-suppress redundantAssignment
 		totalA = 1; // spotted by Laserbat: this 'scaling back' code doesn't. It always divides by the fallback of 1. Old NJAD doesn't scale back the things we're comparing against. Kept to retain known behavior, use the one in StudioTan and Monitoring for a tuned-as-intended NJAD.
 		bynL_[1] /= totalA;
 		bynL_[2] /= totalA;

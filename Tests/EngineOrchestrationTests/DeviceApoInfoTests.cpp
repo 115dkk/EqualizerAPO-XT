@@ -136,9 +136,9 @@ TEST_CASE(EngineOrchestrationTests, testEndpointFormatReportsOnlyIntegerPcmDepth
 {
 	struct FormatCase
 	{
-		const char* name;
+		const char* name = nullptr;
 		std::vector<unsigned char> blob;
-		unsigned expectedBits;
+		unsigned expectedBits = 0;
 	};
 	const std::vector<FormatCase> cases = {
 		{"extensible PCM 24 in 24", endpointFormatBlob(WAVE_FORMAT_EXTENSIBLE, 24, 24, KSDATAFORMAT_SUBTYPE_PCM, sizeof(WAVEFORMATEXTENSIBLE)), 24},
