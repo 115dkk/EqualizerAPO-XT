@@ -52,6 +52,9 @@ void TpdfDitherKernel::reset() noexcept
 
 double TpdfDitherKernel::process(double sample) noexcept
 {
+	// A NaN would pass the clamp below unchanged; infinity clamps on its own.
+	if (!std::isfinite(sample))
+		sample = 0.0;
 	const double quantized = std::round(sample * scale_
 		+ uniform(randomState_) - uniform(randomState_)) / scale_;
 	return clampPcm(quantized, scale_);

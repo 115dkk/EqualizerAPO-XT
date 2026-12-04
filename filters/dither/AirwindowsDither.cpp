@@ -70,6 +70,18 @@ double clampPcm(double sample, double scale) noexcept
 	return (std::clamp)(sample, -1.0, (scale - 1.0) / scale);
 }
 
+// An infinite sample (an unstable filter upstream, or a gain such as
+// "Copy: L=1.0e308") would keep the Benford normalization loops dividing
+// infinity by ten forever, in the audio callback, and a NaN would stay in
+// NJAD's error feedback. Upstream assumes a sane signal; this port bounds it
+// first (Codex review of PR #606). In-range samples are untouched.
+double boundInput(double sample) noexcept
+{
+	if (!std::isfinite(sample))
+		return 0.0;
+	return (std::clamp)(sample, -1.0, 1.0);
+}
+
 double benfordTotal(const std::array<double, 13>& bins) noexcept
 {
 	return (301.0 - bins[1]) + (176.0 - bins[2]) + (125.0 - bins[3])
@@ -101,6 +113,7 @@ void resetErrorFeedback(NjadState& state) noexcept
 double process(NjadState& state, double sample, double scale) noexcept
 {
 	const double outScale = (std::max)(scale, 8.0);
+	sample = boundInput(sample);
 	if (std::fabs(sample) < kDenormalThreshold)
 		sample = static_cast<double>(state.fpd) * kDenormalNoise;
 	advanceRandom(state.fpd);
@@ -182,6 +195,7 @@ double process(NjadState& state, double sample, double scale) noexcept
 
 double process(NaturalizeState& state, double sample, double scale) noexcept
 {
+	sample = boundInput(sample);
 	if (std::fabs(sample) < kDenormalThreshold)
 		sample = static_cast<double>(state.fpd) * kDenormalNoise;
 

@@ -501,6 +501,40 @@ TEST_CASE(HybridConvTests, testDitherSilenceAndRestart)
 	}
 }
 
+TEST_CASE(HybridConvTests, testDitherSurvivesNonFiniteInput)
+{
+	// Codex review of PR #606: infinity used to spin the Benford loops forever.
+	for (unsigned depth : {16U, 24U})
+	{
+		const double scale = std::ldexp(1.0, static_cast<int>(depth) - 1);
+		const double maximum = (scale - 1.0) / scale;
+		dither::TpdfDitherKernel tpdf(depth, 0x12345678U);
+		dither::NjadDitherKernel njad(depth, 0x12345678U);
+		dither::NaturalizeDitherKernel naturalize(depth, 0x12345678U);
+		const double inputs[] = {
+			std::numeric_limits<double>::infinity(), -std::numeric_limits<double>::infinity(),
+			std::numeric_limits<double>::quiet_NaN(), 1.0e308, -1.0e308, 0.25
+		};
+		for (double input : inputs)
+		{
+			const double outputs[] = {
+				tpdf.process(input), njad.process(input), naturalize.process(input)
+			};
+			for (double output : outputs)
+			{
+				harness.expectTrue(std::isfinite(output) && output >= -1.0 && output <= maximum,
+					"a non-finite or huge input gives a finite in-range output");
+				harness.expectTrue(output * scale == std::round(output * scale),
+					"the output stays on the PCM grid");
+			}
+		}
+		// The error feedback did not keep a NaN: a quiet sample comes back near itself.
+		const double quiet = 100.0 / scale;
+		harness.expectTrue(std::fabs(njad.process(quiet) - quiet) <= 4.0 / scale,
+			"NJAD recovers after non-finite input");
+	}
+}
+
 TEST_CASE(HybridConvTests, testDitherClampsFullScale)
 {
 	constexpr double scale = 32768.0;
