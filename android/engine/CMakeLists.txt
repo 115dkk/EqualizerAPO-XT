@@ -238,6 +238,7 @@ set(HYBRID_CONV_TEST_SOURCES
     ${EAPO_ROOT}/Tests/HybridConvTests/FilterFactoryRegistryTests.cpp
     ${EAPO_ROOT}/Tests/HybridConvTests/GraphicEQCommandTests.cpp
     ${EAPO_ROOT}/Tests/HybridConvTests/HilbertVelvetTests.cpp
+    ${EAPO_ROOT}/Tests/HybridConvTests/DitherTests.cpp
     ${EAPO_ROOT}/Tests/HybridConvTests/IfCommandTests.cpp
     ${EAPO_ROOT}/Tests/HybridConvTests/IIRCommandTests.cpp
     ${EAPO_ROOT}/Tests/HybridConvTests/IncludeCommandTests.cpp
@@ -257,6 +258,7 @@ set(ENGINE_ORCHESTRATION_TEST_SOURCES
     ${EAPO_ROOT}/Tests/EngineOrchestrationTests/ConfigLoadTests.cpp
     ${EAPO_ROOT}/Tests/EngineOrchestrationTests/EngineOrchestrationTests.cpp
     ${EAPO_ROOT}/Tests/EngineOrchestrationTests/EngineRoutingTests.cpp
+    ${EAPO_ROOT}/Tests/EngineOrchestrationTests/DitherEngineTests.cpp
     ${EAPO_ROOT}/Tests/EngineOrchestrationTests/BlockTimingTests.cpp
     ${EAPO_ROOT}/Tests/EngineOrchestrationTests/FanOutGovernorTests.cpp
     ${EAPO_ROOT}/Tests/EngineOrchestrationTests/NewChannelTests.cpp
