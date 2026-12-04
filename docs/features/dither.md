@@ -95,7 +95,8 @@ The capture gate's `quantization` phase (PR #604,
 [capture.md](capture.md#the-quantization-round)) plays exact sample values into
 VB-CABLE with no APO and reads the recording side.
 
-- **16 bits:** the engine applies TPDF dither when it converts the float mix. A
+- **16 bits:** the engine applies TPDF dither when it converts the float mix (in
+  exclusive mode, which bypasses that conversion, every value came back unchanged). A
   3.3-step sine came back with a residual of 0.498 steps RMS (TPDF plus rounding
   leaves 0.5) and its harmonics at -51 to -56 dB, and 23% of samples that already
   sat on a step moved by one (TPDF noise on every sample moves 25%). A second
@@ -110,8 +111,8 @@ VB-CABLE with no APO and reads the recording side.
   no noise; a different VB-Audio cable on another machine gave the same numbers
   to the last digit. The floor is the cable driver's: with the probe writing
   PCM to the cable in exclusive mode (the engine's conversion skipped), and with
-  the recording side in exclusive mode, VB-Audio Cable B still returned 12345
-  as 12320. What the engine itself does below 32 steps at 24 bits cannot be
+  the recording side in exclusive mode, VB-Audio Cable B on the maintainer's
+  machine and VB-CABLE on the hosted runner still returned 12345 as 12320. What the engine itself does below 32 steps at 24 bits cannot be
   read through this cable. A 24-bit dither in the APO is applied as written.
 
 During the 10 ms crossfade after a configuration reload the engine mixes the
