@@ -14,6 +14,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.97.0 — 2026-12-04
+
 - **Editor: the Send card is laid out as an export module.** The top of a
   Send card was three loose fields (endpoint, mix mode, latency text) and a
   check box at the far right. Under an "Export module" head it now has two
