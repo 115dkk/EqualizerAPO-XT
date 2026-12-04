@@ -433,6 +433,7 @@ SOURCES += main.cpp\
 	widgets/DialogChrome.cpp \
 	widgets/TitleBar.cpp \
 	widgets/TitleBarSkin.cpp \
+	widgets/WindowOutline.cpp \
 	widgets/routing/CopyRoutingAdapter.cpp \
 	widgets/routing/RoutingFold.cpp \
 	widgets/routing/MultiConvolutionRoutingAdapter.cpp \
@@ -853,6 +854,7 @@ HEADERS  += \
 	widgets/DialogChrome.h \
 	widgets/TitleBar.h \
 	widgets/TitleBarSkin.h \
+	widgets/WindowOutline.h \
 	widgets/routing/ChannelIdentity.h \
 	widgets/routing/CopyRoutingAdapter.h \
 	widgets/routing/RoutingFold.h \
@@ -966,7 +968,7 @@ contains(QT_ARCH, arm64) {
 
 INCLUDEPATH += $$PWD/.. $$PWD/../SubwooferRoutingCore/include $$LIBSNDFILE_INCLUDE $$FFTW_INCLUDE $$MUPARSERX_INCLUDE $$VELOPACK_INCLUDE $$VST3_SDK $$HIGHWAY_INCLUDE
 win32 {
-LIBS += avrt.lib user32.lib shell32.lib comctl32.lib uuid.lib advapi32.lib version.lib ole32.lib Shlwapi.lib authz.lib crypt32.lib dbghelp.lib winmm.lib uiautomationcore.lib sndfile.lib libfftw3.lib $$VELOPACK_IMPORT_LIB
+LIBS += avrt.lib user32.lib shell32.lib comctl32.lib dwmapi.lib uuid.lib advapi32.lib version.lib ole32.lib Shlwapi.lib authz.lib crypt32.lib dbghelp.lib winmm.lib uiautomationcore.lib sndfile.lib libfftw3.lib $$VELOPACK_IMPORT_LIB
 
 build_pass:CONFIG(debug, debug|release) {
 	LIBS += muparserxd.lib

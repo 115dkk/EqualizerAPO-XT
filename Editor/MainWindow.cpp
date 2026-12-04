@@ -162,6 +162,8 @@ MainWindow::MainWindow(QDir configDir, UpdateSession* updateSession, QWidget* pa
 	// so the redress must ride the signal, not applyRedesignPreferences.
 	connect(SkinManager::instance(), &SkinManager::skinChanged, this, [this](const SkinTokens&) {
 		dressSkinChrome();
+		// The window outline takes its colours from the skin too.
+		updateWindowOutline();
 	});
 
 	MainToolbarKit::Content toolbarContent;
