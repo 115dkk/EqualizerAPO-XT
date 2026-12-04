@@ -275,7 +275,7 @@ private:
 
 const QString sheetChrome = QStringLiteral(
 	"#BottomSheet, #BottomSheetPanel, #BottomSheetTitle, #BottomSheetScroll, #BottomSheetList,"
-	" #BottomSheetSection, #BottomSheetRow, #BottomSheetRowButton, #BottomSheetText, #BottomSheetWidgetRow,"
+	" #BottomSheetSection, #BottomSheetRow, #BottomSheetRowButton, #BottomSheetProgress, #BottomSheetText, #BottomSheetWidgetRow,"
 	" #BottomSheetScroll > #qt_scrollarea_viewport { background: transparent; border: none; }");
 }
 
@@ -406,6 +406,74 @@ void SheetRow::paintEvent(QPaintEvent*)
 	const QRect textRect(20, 0, qMax(0, right - 20), height());
 	painter.drawText(textRect, Qt::AlignLeft | Qt::AlignVCenter,
 		fontMetrics().elidedText(text(), Qt::ElideRight, textRect.width()));
+}
+
+SheetProgress::SheetProgress(const QString& text, QWidget* parent)
+	: QWidget(parent), label(text)
+{
+	setObjectName(QStringLiteral("BottomSheetProgress"));
+	setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+	setAccessibleName(text);
+}
+
+void SheetProgress::setProgress(double value, const QString& detail)
+{
+	fraction = value < 0 ? -1.0 : qBound(0.0, value, 1.0);
+	detailText = detail;
+	setAccessibleName(detail.isEmpty() ? label : label + QLatin1Char(' ') + detail);
+	update();
+}
+
+QSize SheetProgress::sizeHint() const
+{
+	return QSize(fontMetrics().horizontalAdvance(label) + 96,
+		qMax(PhoneLayout::SheetRowHeight, fontMetrics().height() + 24));
+}
+
+QSize SheetProgress::minimumSizeHint() const
+{
+	return QSize(0, sizeHint().height());
+}
+
+void SheetProgress::paintEvent(QPaintEvent*)
+{
+	const SkinTokens& tokens = activeTokens();
+	QPainter painter(this);
+	painter.setRenderHint(QPainter::Antialiasing);
+	// The text sits a little above the row's middle so the bar under it
+	// keeps the row's height.
+	constexpr int Inset = 20;
+	constexpr qreal Bar = 3.0;
+	const int textBottom = height() - 10;
+	int right = width() - Inset;
+	if (!detailText.isEmpty())
+	{
+		QFont detailFont = font();
+		detailFont.setPointSizeF(qMax(8.0, detailFont.pointSizeF() - 1.0));
+		detailFont.setFeature(QFont::Tag("tnum"), 1);
+		painter.setFont(detailFont);
+		painter.setPen(QColor(tokens.mutedText));
+		const int detailWidth = QFontMetrics(detailFont).horizontalAdvance(detailText);
+		painter.drawText(QRect(right - detailWidth, 0, detailWidth, textBottom), Qt::AlignRight | Qt::AlignVCenter,
+			detailText);
+		right -= detailWidth + 12;
+	}
+	painter.setFont(font());
+	painter.setPen(QColor(tokens.text));
+	const QRect textRect(Inset, 0, qMax(0, right - Inset), textBottom);
+	painter.drawText(textRect, Qt::AlignLeft | Qt::AlignVCenter,
+		fontMetrics().elidedText(label, Qt::ElideRight, textRect.width()));
+
+	const QRectF track(Inset, height() - 10 - Bar / 2, width() - 2 * Inset, Bar);
+	painter.setPen(Qt::NoPen);
+	painter.setBrush(PhoneStyle::strongBorder(tokens));
+	painter.drawRoundedRect(track, Bar / 2, Bar / 2);
+	if (fraction > 0)
+	{
+		painter.setBrush(QColor(tokens.accent));
+		painter.drawRoundedRect(QRectF(track.left(), track.top(), qMax(Bar, track.width() * fraction), Bar),
+			Bar / 2, Bar / 2);
+	}
 }
 
 BottomSheet::BottomSheet(QWidget* window)
@@ -568,6 +636,15 @@ QLabel* BottomSheet::addNote(const QString& text)
 	if (isVisible())
 		layoutPanel();
 	return label;
+}
+
+SheetProgress* BottomSheet::addProgress(const QString& text)
+{
+	auto* row = new SheetProgress(text, list);
+	listLayout->insertWidget(listLayout->count() - 1, row);
+	if (isVisible())
+		layoutPanel();
+	return row;
 }
 
 void BottomSheet::addWidget(QWidget* widget)

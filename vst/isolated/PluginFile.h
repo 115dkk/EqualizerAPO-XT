@@ -10,8 +10,8 @@
 namespace eapo::vst::isolated
 {
 enum class PluginFormat { None, Vst2, Vst3 };
-enum class PluginRuntime { Unknown, Bionic, Glibc };
-enum class PluginFileProblem { None, Unreadable, NotElf, WrongMachine, NotAPlugin };
+enum class PluginRuntime { Unknown, Bionic, Glibc, Windows };
+enum class PluginFileProblem { None, Unreadable, NotAModule, WrongMachine, NotAPlugin };
 struct PluginFileInfo
 {
 	PluginFileProblem problem = PluginFileProblem::Unreadable;
@@ -19,6 +19,6 @@ struct PluginFileInfo
 	bool vst3 = false;
 	PluginRuntime runtime = PluginRuntime::Unknown;
 };
-// Reads only ELF metadata. Never loads or executes the file. Never throws.
+// Reads only ELF or PE metadata. Never loads or executes the file. Never throws.
 PluginFileInfo inspectPluginFile(const std::string& path);
 }

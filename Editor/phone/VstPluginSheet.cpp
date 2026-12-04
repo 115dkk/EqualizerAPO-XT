@@ -5,6 +5,7 @@
 */
 #include "VstPluginSheet.h"
 
+#include <cmath>
 #include <memory>
 
 #include <QCoreApplication>
@@ -21,6 +22,8 @@
 
 namespace
 {
+using Activity = VstPluginLibrary::Activity;
+
 QString text(const char* source)
 {
 	return QCoreApplication::translate("VstPluginSheet", source);
@@ -35,8 +38,47 @@ struct PluginSheetState
 	QString currentPath;
 	std::function<void(const QString&)> chosen;
 	QString error;
-	bool busyShown = false;
+	// The activity the list was built for; the list changes with it.
+	Activity shownActivity = Activity::Idle;
+	// The unpacking row, updated in place while the counters move.
+	QPointer<SheetProgress> progress;
+	// The import waiting for consent has been asked about; cleared once the
+	// library leaves AwaitingConsent, so a later import asks again.
+	bool consentAsked = false;
 };
+
+// A row's detail: the format, and the kind for a plug-in that is not built
+// for Android (saying Android on every row of an Android app tells nothing).
+QString detailFor(const VstPluginLibrary::Entry& entry)
+{
+	const QString format = entry.vst3 ? QStringLiteral("VST3") : QStringLiteral("VST2");
+	switch (entry.kind)
+	{
+	case VstPluginLibrary::Kind::Linux:
+		return format + QStringLiteral(" · Linux");
+	case VstPluginLibrary::Kind::Windows:
+		return format + QStringLiteral(" · Windows");
+	case VstPluginLibrary::Kind::Android:
+		break;
+	}
+	return format;
+}
+
+void showProgress(const std::shared_ptr<PluginSheetState>& state)
+{
+	if (state->progress == nullptr || state->library == nullptr)
+		return;
+	const VstPluginLibrary::Progress progress = state->library->progress();
+	if (progress.total <= 0)
+	{
+		state->progress->setProgress(-1.0, QString());
+		return;
+	}
+	const double fraction = qBound(0.0, double(progress.done) / double(progress.total), 1.0);
+	// Floored: the row never says 100% before the unpacking has ended.
+	const int percent = int(std::floor(fraction * 100.0));
+	state->progress->setProgress(fraction, text("%1%").arg(percent));
+}
 
 void rebuild(const std::shared_ptr<PluginSheetState>& state)
 {
@@ -45,6 +87,7 @@ void rebuild(const std::shared_ptr<PluginSheetState>& state)
 	if (sheet == nullptr || library == nullptr)
 		return;
 	sheet->clearRows();
+	state->progress = nullptr;
 	const SkinTokens& tokens = SkinManager::instance()->tokens();
 	// A failed import says why inside the sheet, until the next action.
 	if (!state->error.isEmpty())
@@ -68,7 +111,7 @@ void rebuild(const std::shared_ptr<PluginSheetState>& state)
 			if (state->chosen)
 				state->chosen(path);
 		}, SheetRow::Trailing::Check, path == state->currentPath);
-		row->setDetail(entry.vst3 ? QStringLiteral("VST3") : QStringLiteral("VST2"));
+		row->setDetail(detailFor(entry));
 		const QAbstractButton* remove = row->addTrailingButton(
 			PhoneStyle::icon(QStringLiteral(":/icons/modern/trash.svg"), ink, 18),
 			text("Remove %1").arg(entry.name));
@@ -84,9 +127,17 @@ void rebuild(const std::shared_ptr<PluginSheetState>& state)
 			rebuild(state);
 		});
 	}
-	const bool busy = library->busy();
-	state->busyShown = busy;
-	SheetRow* import = sheet->addCheckedAction(busy ? text("Importing…") : text("Import…"), [state]() {
+	const Activity activity = library->progress().activity;
+	state->shownActivity = activity;
+	// The runtime's unpacking, only while it runs; the Import row under it
+	// waits for it.
+	if (activity == Activity::Unpacking)
+	{
+		state->progress = sheet->addProgress(text("Unpacking the plug-in runtime…"));
+		showProgress(state);
+	}
+	const bool importing = activity == Activity::Copying || activity == Activity::AwaitingConsent;
+	SheetRow* import = sheet->addCheckedAction(importing ? text("Importing…") : text("Import…"), [state]() {
 		if (state->library == nullptr || state->library->busy())
 			return false;
 		state->error.clear();
@@ -97,8 +148,58 @@ void rebuild(const std::shared_ptr<PluginSheetState>& state)
 		return false;
 	});
 	import->setObjectName(QStringLiteral("VstPluginImport"));
-	import->setEnabled(!busy);
+	import->setEnabled(activity == Activity::Idle);
 	sheet->refit();
+}
+
+// The runtime is unpacked into the phone's storage once, about 427 MB: the
+// person agrees before that storage is taken.
+void askConsent(const std::shared_ptr<PluginSheetState>& state)
+{
+	if (state->library == nullptr || state->parent == nullptr
+		|| state->library->progress().activity != Activity::AwaitingConsent)
+	{
+		state->consentAsked = false;
+		return;
+	}
+	const qint64 total = state->library->progress().total;
+	// Counted as the phone's own storage screen counts: decimal megabytes,
+	// rounded up.
+	const QString sentence = total > 0
+		? text("Linux and Windows plug-ins need a runtime that takes about %1 MB of this phone's storage. "
+			"It is unpacked once.").arg((total + 999999) / 1000000)
+		: text("Linux and Windows plug-ins need a runtime that is unpacked into this phone's storage once.");
+	const QMessageBox::StandardButton answer = PhoneMessage::ask(state->parent, text("Plug-in runtime"), sentence,
+		text("Unpack it now?"), QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
+	// The answer applies only to the import it was asked for.
+	if (state->library == nullptr || state->library->progress().activity != Activity::AwaitingConsent)
+		return;
+	if (answer == QMessageBox::Yes)
+		state->library->unpackRuntime();
+	else
+		state->library->cancelImport();
+}
+
+void followProgress(const std::shared_ptr<PluginSheetState>& state)
+{
+	if (state->library == nullptr || state->sheet == nullptr)
+		return;
+	const Activity activity = state->library->progress().activity;
+	if (activity != state->shownActivity)
+		rebuild(state);
+	else
+		showProgress(state);
+	if (activity != Activity::AwaitingConsent)
+	{
+		state->consentAsked = false;
+		return;
+	}
+	if (state->consentAsked)
+		return;
+	state->consentAsked = true;
+	// Asked from the event loop, not from inside the library's signal: the
+	// message runs a loop of its own until it is answered.
+	QTimer::singleShot(0, state->sheet, [state]() { askConsent(state); });
 }
 }
 
@@ -129,14 +230,10 @@ void openVstPluginSheet(QWidget* parent, VstPluginLibrary* library, const QStrin
 		state->error = message;
 		rebuild(state);
 	});
-	// busy() has no signal; the Import row follows it while the sheet is open.
-	auto* busyPoll = new QTimer(sheet);
-	busyPoll->setInterval(300);
-	QObject::connect(busyPoll, &QTimer::timeout, sheet, [state]() {
-		if (state->library != nullptr && state->library->busy() != state->busyShown)
-			rebuild(state);
-	});
-	busyPoll->start();
+	QObject::connect(library, &VstPluginLibrary::progressChanged, sheet, [state]() { followProgress(state); });
 	rebuild(state);
 	sheet->open();
+	// An unpacking that runs on from an earlier sheet shows at once; an import
+	// that waits for an answer asks it now.
+	followProgress(state);
 }

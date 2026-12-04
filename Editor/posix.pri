@@ -19,8 +19,10 @@ SOURCES += mainUnix.cpp helpers/EditorDeviceProviderUnix.cpp \
 HEADERS += helpers/EditorDeviceProvider.h helpers/EditorSettingsStore.h
 # The two VST seams of the POSIX Editor. Each has a 'none' implementation
 # here; a build that can do better takes the file out and puts its own in.
-SOURCES += phone/VstParameterSheet.cpp phone/VstPluginSheet.cpp widgets/cards/VstPluginLibraryNone.cpp
-HEADERS += widgets/cards/VstParameterPanel.h widgets/cards/VstPluginLibrary.h phone/VstParameterSheet.h phone/VstPluginSheet.h
+SOURCES += phone/VstParameterSheet.cpp phone/VstPluginSheet.cpp widgets/cards/VstPluginLibraryNone.cpp \
+    widgets/cards/VstForeignRuntimeNone.cpp
+HEADERS += widgets/cards/VstParameterPanel.h widgets/cards/VstPluginLibrary.h phone/VstParameterSheet.h phone/VstPluginSheet.h \
+    widgets/cards/VstForeignRuntime.h
 
 INCLUDEPATH = $$PWD $$PWD/.. $$PWD/../SubwooferRoutingCore/include \
     $$EAPO_POSIX_DEPS/include $$EAPO_POSIX_DEPS/include/muparserx/parser

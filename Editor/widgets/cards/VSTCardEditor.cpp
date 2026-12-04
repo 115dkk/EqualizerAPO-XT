@@ -458,6 +458,12 @@ void VSTCardEditor::updateReferenceState()
 {
 	const QScopedValueRollback<bool> updating(updatingReferenceState, true);
 	const VstCardBackend::Status status = session->status();
+	// A plug-in the phone runs without listing its parameters (one built for
+	// Windows): the backend says so in a quiet, non-critical status. The
+	// desktop backends never leave such a status beside an unloaded plug-in
+	// (VstCardBackend.h); the desktop card stays as it was.
+	const bool parametersUnavailable = PhoneLayout::active() && !session->loaded() && !status.critical
+		&& !status.loading && !status.libraryMissing && !status.text.isEmpty();
 	reference->setResolvedPath(session->libraryPath());
 	ReferenceCardState state = reference->describe(tr("No plugin selected"));
 	// Plugins routinely live in absolute system paths (Common Files\VST3);
@@ -497,6 +503,14 @@ void VSTCardEditor::updateReferenceState()
 			{
 				state.statusText = status.text;
 				state.statusSeverity = ReferenceCardState::Severity::Critical;
+			}
+			else if (parametersUnavailable)
+			{
+				// Information, not a fault: the plug-in plays; only its
+				// parameters cannot be reached, so the name opens nothing.
+				state.statusText = status.text;
+				state.statusSeverity = ReferenceCardState::Severity::None;
+				state.nameClickable = false;
 			}
 		}
 	}
@@ -576,7 +590,7 @@ void VSTCardEditor::updateReferenceState()
 	// reached.
 	if (parametersButton != nullptr)
 		parametersButton->setVisible(!state.missing && !state.checking && session->panelsAvailable()
-			&& !session->loading());
+			&& !session->loading() && !parametersUnavailable);
 
 	view->setState(state);
 	if (state.checking)

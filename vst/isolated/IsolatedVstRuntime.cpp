@@ -6,6 +6,7 @@
 #include "IsolatedVstRuntime.h"
 
 #include <cstdlib>
+#include <filesystem>
 #include <mutex>
 #include <utility>
 
@@ -45,6 +46,13 @@ std::optional<RuntimeLocations> runtimeLocations()
 		orEmpty(std::getenv("EAPO_XT_VST_GLIBC_LIBRARY_DIR")), orEmpty(std::getenv("EAPO_XT_VST_GLIBC_WORKER"))};
 	if (locations.worker.empty())
 		return std::nullopt;
+	std::error_code error;
+	if (locations.glibcWorker.empty() || !std::filesystem::is_regular_file(locations.glibcWorker, error))
+	{
+		locations.glibcLoader.clear();
+		locations.glibcLibraryDirectory.clear();
+		locations.glibcWorker.clear();
+	}
 	return locations;
 }
 }

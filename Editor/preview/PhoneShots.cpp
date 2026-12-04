@@ -927,6 +927,134 @@ void reportSheetCovered(MainWindow& window, const QString& name)
 	std::fflush(stdout);
 }
 
+// Plug-ins built for Linux and Windows: the kinds in the plug-in sheet, the
+// consent to unpack their runtime, the unpacking, its storage failure, and a
+// VST card whose plug-in is a Windows one. The staged plug-in plays the
+// Windows one. Only the consent message when not all.
+template<typename Shoot>
+bool shootForeignPlugins(MainWindow& window, FilterTable& table, const Shoot& shoot, bool all)
+{
+	using Activity = VstPluginLibrary::Activity;
+	QAbstractButton* locate = nullptr;
+	QWidget* card = nullptr;
+	for (QAbstractButton* button : table.findChildren<QAbstractButton*>())
+	{
+		for (QWidget* parent = button->parentWidget(); parent != nullptr && locate == nullptr; parent = parent->parentWidget())
+		{
+			if (parent->inherits("VSTCardEditor") && button->property("refActionRole").toString() == QLatin1String("browse"))
+			{
+				locate = button;
+				card = parent;
+			}
+		}
+	}
+	if (locate == nullptr || PhoneShotsVst::library() == nullptr)
+	{
+		reportFailure(QStringLiteral("the VST card's Locate action was not found"));
+		return false;
+	}
+	PhoneShotsVst::setLibrary(PhoneShotsVst::Library::Kinds);
+	PhoneShotsVst::setWindowsPlugin(true);
+	settleEvents();
+	bool ok = true;
+	auto sheetScene = [&](const QString& scene, const std::function<void()>& before) {
+		locate->click();
+		settleEvents();
+		if (before)
+			before();
+		settleEvents();
+		BottomSheet* sheet = window.findChild<BottomSheet*>(QStringLiteral("VstPluginSheet"));
+		const bool shot = sheet != nullptr && sheet->isVisible() && shoot(scene);
+		closeSheets(window);
+		return shot;
+	};
+
+	if (all)
+	{
+		// The card in its place on the main view, its quiet line showing and
+		// no Parameters action.
+		QScrollArea* area = owningScrollArea(&table);
+		const int scrolled = area != nullptr ? area->verticalScrollBar()->value() : 0;
+		if (area != nullptr && card != nullptr)
+		{
+			area->ensureWidgetVisible(card, 0, 16);
+			settleEvents();
+		}
+		bool parametersHidden = true;
+		for (QAbstractButton* button : card->findChildren<QAbstractButton*>(QStringLiteral("VSTCardParametersButton")))
+			parametersHidden = parametersHidden && !button->isVisible();
+		if (!parametersHidden)
+			reportFailure(QStringLiteral("the VST card offers Parameters for a Windows plug-in"));
+		ok = parametersHidden && shoot(QStringLiteral("vstcard_windows")) && ok;
+		if (area != nullptr)
+			area->verticalScrollBar()->setValue(scrolled);
+		settleEvents();
+
+		ok = sheetScene(QStringLiteral("plugins_kinds"), nullptr) && ok;
+	}
+
+	// The consent message runs its own loop: a timer takes the picture and
+	// answers No, which drops the import. A second report of the same state
+	// must not ask again.
+	int asked = 0;
+	int looks = 0;
+	bool consentShot = false;
+	std::function<void()> answer;
+	answer = [&]() {
+		settleEvents();
+		BottomSheet* message = nullptr;
+		for (BottomSheet* sheet : window.findChildren<BottomSheet*>(QStringLiteral("PhoneMessageSheet")))
+		{
+			if (sheet->isVisible())
+				message = sheet;
+		}
+		// Not up yet: look again a little later rather than leave the
+		// message's loop waiting for an answer nobody gives.
+		if (message == nullptr)
+		{
+			if (++looks < 20)
+				QTimer::singleShot(300, &window, answer);
+			return;
+		}
+		++asked;
+		consentShot = shoot(QStringLiteral("plugins_consent"));
+		emit PhoneShotsVst::library()->progressChanged();
+		message->dismiss();
+	};
+	locate->click();
+	settleEvents();
+	PhoneShotsVst::setProgress(Activity::AwaitingConsent, 0, 426232451);
+	QTimer::singleShot(900, &window, answer);
+	settleEvents();
+	// The No answered above dropped the import.
+	const bool dropped = PhoneShotsVst::library()->progress().activity == Activity::Idle;
+	closeSheets(window);
+	if (!consentShot || asked != 1 || !dropped)
+		reportFailure(QStringLiteral("the plug-in runtime was not asked about once (asked %1 times)").arg(asked));
+	ok = consentShot && asked == 1 && dropped && ok;
+	PhoneShotsVst::setProgress(Activity::Idle);
+
+	if (all)
+	{
+		ok = sheetScene(QStringLiteral("plugins_unpacking"), []() {
+			PhoneShotsVst::setProgress(Activity::Unpacking, 0, 426232451);
+			PhoneShotsVst::setProgress(Activity::Unpacking, 170000000, 426232451);
+		}) && ok;
+		// The row goes away with the unpacking.
+		PhoneShotsVst::setProgress(Activity::Idle);
+		ok = sheetScene(QStringLiteral("plugins_storage"), []() {
+			PhoneShotsVst::setProgress(Activity::Unpacking, 300000000, 426232451);
+			PhoneShotsVst::failImport(
+				QStringLiteral("There is not enough free storage to unpack the plug-in runtime (about 427 MB)."));
+		}) && ok;
+	}
+	PhoneShotsVst::setProgress(Activity::Idle);
+	PhoneShotsVst::setWindowsPlugin(false);
+	PhoneShotsVst::setLibrary(PhoneShotsVst::Library::Three);
+	settleEvents();
+	return ok;
+}
+
 bool renderPhoneShot(const Options& options, const QSize& size, const QString& configPath, const QString& skin,
 	bool dark, const QDir& output, const QString& suffix, bool fullGallery, Manifest& manifest)
 {
@@ -973,6 +1101,9 @@ bool renderPhoneShot(const Options& options, const QSize& size, const QString& c
 	};
 
 	bool ok = awaitAnalysis(analysisReports, 0) && shoot(QStringLiteral("main"));
+	// The consent message's line breaks on the narrowest common phone.
+	if (suffix == QLatin1String("_360x800"))
+		ok = shootForeignPlugins(window, *table, shoot, false) && ok;
 	if (fullGallery || heritage)
 	{
 		ok = click(window.findChild<QAbstractButton*>(QStringLiteral("PhoneOverflowButton"))) && ok;
@@ -1142,6 +1273,7 @@ bool renderPhoneShot(const Options& options, const QSize& size, const QString& c
 		ok = vstScene(locate, QStringLiteral("VstPluginSheet"), QStringLiteral("plugins_error"), []() {
 			PhoneShotsVst::library()->importFrom(QUrl::fromLocalFile(QStringLiteral("/sdcard/Download/notes.pdf")));
 		}) && ok;
+		ok = shootForeignPlugins(window, *table, shoot, true) && ok;
 		PhoneShotsVst::setLibrary(PhoneShotsVst::Library::Three);
 
 		// Every card closed, so the summaries show.

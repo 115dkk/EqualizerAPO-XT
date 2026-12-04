@@ -267,14 +267,14 @@ TEST_CASE(IsolatedVstTests, inspectPluginFiles)
 	for (const Bytes& bytes : {Bytes{}, Bytes{'t', 'e', 'x', 't'}})
 	{
 		writeBytes(path, bytes);
-		harness.expect(inspectPluginFile(path.string()).problem == PluginFileProblem::NotElf, "empty and text inputs are not ELF");
+		harness.expect(inspectPluginFile(path.string()).problem == PluginFileProblem::NotAModule, "empty and text inputs are not modules");
 	}
 	const auto original = readBytes(fixture(false));
 	for (const size_t length : {size_t{1}, size_t{16}, size_t{63}, size_t{64}, size_t{128}, original.size() / 2, original.size() - 1})
 	{
 		writeBytes(path, Bytes(original.begin(), original.begin() + static_cast<ptrdiff_t>(length)));
 		const auto info = inspectPluginFile(path.string());
-		harness.expect(info.problem == PluginFileProblem::NotElf || info.problem == PluginFileProblem::NotAPlugin,
+		harness.expect(info.problem == PluginFileProblem::NotAModule || info.problem == PluginFileProblem::NotAPlugin,
 			"truncated fixture is rejected without an over-read");
 	}
 	auto wrong = original;
@@ -325,7 +325,7 @@ TEST_CASE(IsolatedVstTests, inspectPluginFiles)
 		put(hostile, offset, UINT64_MAX, 8);
 		writeBytes(path, hostile);
 		const auto info = inspectPluginFile(path.string());
-		harness.expect(info.problem == PluginFileProblem::NotElf || info.problem == PluginFileProblem::NotAPlugin,
+		harness.expect(info.problem == PluginFileProblem::NotAModule || info.problem == PluginFileProblem::NotAPlugin,
 			"overflowing offsets and sizes are rejected");
 	}
 }
@@ -348,7 +348,7 @@ TEST_CASE(IsolatedVstTests, inspectHostilePluginFiles)
 		+ std::string("VSTPluginMain").size() + 1 + std::string("GetPluginFactory").size() + 1;
 	unterminatedStrings[400 + stringSize - 1] = 'x';
 	writeBytes(path, unterminatedStrings);
-	harness.expect(inspectPluginFile(path.string()).problem == PluginFileProblem::NotElf,
+	harness.expect(inspectPluginFile(path.string()).problem == PluginFileProblem::NotAModule,
 		"a dynamic string table without a trailing NUL is malformed");
 
 	writeBytes(path, longNameSymbols());
@@ -359,13 +359,13 @@ TEST_CASE(IsolatedVstTests, inspectHostilePluginFiles)
 
 	writeBytes(path, oversizedDynamic());
 	const auto dynamic = timedInspect(path, "oversized-dynamic");
-	harness.expect(dynamic.info.problem == PluginFileProblem::NotElf,
+	harness.expect(dynamic.info.problem == PluginFileProblem::NotAModule,
 		"a dynamic segment larger than one MiB is malformed");
 	harness.expect(dynamic.milliseconds < 5000, "an oversized dynamic segment is rejected within five seconds");
 
 	writeBytes(path, gnuHashSynthetic(false));
 	const auto unterminatedHash = timedInspect(path, "unterminated-gnu-hash");
-	harness.expect(unterminatedHash.info.problem == PluginFileProblem::NotElf,
+	harness.expect(unterminatedHash.info.problem == PluginFileProblem::NotAModule,
 		"a GNU hash chain without a terminating low bit is malformed");
 	harness.expect(unterminatedHash.milliseconds < 5000, "an unterminated GNU hash chain is rejected within five seconds");
 
@@ -424,7 +424,7 @@ TEST_CASE(IsolatedVstTests, pluginFolderInstallAndRemove)
 	auto wrong = readBytes(fixture(false));
 	put(wrong, 18, 62, 2);
 	const std::vector<std::pair<Bytes, InstallProblem>> rejected{
-		{synthetic(), InstallProblem::GlibcNotSupported}, {{'t', 'e', 'x', 't'}, InstallProblem::NotElf},
+		{synthetic(), InstallProblem::GlibcNotSupported}, {{'t', 'e', 'x', 't'}, InstallProblem::NotAModule},
 		{wrong, InstallProblem::WrongMachine}, {synthetic("libunknown.so"), InstallProblem::NotAPlugin}};
 	for (const auto& [bytes, problem] : rejected)
 	{
