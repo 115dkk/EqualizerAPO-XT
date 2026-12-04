@@ -236,6 +236,14 @@ QList<GalleryRow> galleryRows()
 	// true end, so no earlier scene is renumbered.
 	rows.append({ QStringLiteral("subwooferrouting_linked"),
 		QStringLiteral("SubwooferRouting: Profile Surround\\front-rear-41.swxt.json") });
+	// The Dither card: the picker template, a fixed depth, a depth outside
+	// Auto/16/24 (its own checked chip, so the card shows what the file
+	// says), and Off, which greys the depth row. Appended at the true end, so
+	// no earlier scene is renumbered.
+	rows.append({ QStringLiteral("dither_tpdf_auto"), QStringLiteral("Dither: TPDF auto") });
+	rows.append({ QStringLiteral("dither_njad_16"), QStringLiteral("Dither: NJAD 16") });
+	rows.append({ QStringLiteral("dither_other_depth"), QStringLiteral("Dither: Naturalize 20") });
+	rows.append({ QStringLiteral("dither_off"), QStringLiteral("Dither: Off") });
 	return rows;
 }
 
