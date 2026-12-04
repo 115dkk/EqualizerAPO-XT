@@ -102,7 +102,7 @@ public:
 	// main window sets it once; empty until then (and in the tests that do
 	// not set it).
 	static void setConfigRoot(const QString& directory);
-	static QString configRoot();
+	static const QString& configRoot();
 	// Where importing a file that a line of configPath names puts the copy:
 	// the line's own folder while that folder is inside configRoot, or when
 	// no root is known; otherwise configRoot itself. A file opened from

@@ -224,7 +224,7 @@ void FileReferenceController::setConfigRoot(const QString& directory)
 	installedConfigRoot = directory;
 }
 
-QString FileReferenceController::configRoot()
+const QString& FileReferenceController::configRoot()
 {
 	return installedConfigRoot;
 }

@@ -15,9 +15,9 @@ constexpr UINT kSendTimeoutMs = 5000;
 
 struct WindowSearch
 {
-	const wchar_t* property;
-	DWORD excludedProcess;
-	HWND found;
+	const wchar_t* property = nullptr;
+	DWORD excludedProcess = 0;
+	HWND found = nullptr;
 };
 
 BOOL CALLBACK matchWindow(HWND hwnd, LPARAM parameter)
