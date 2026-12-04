@@ -1,0 +1,1181 @@
+{
+ "schema": 1,
+ "inputs": [
+  {
+   "id": "glibc",
+   "file": "glibc_2.44_aarch64.deb",
+   "urls": [
+    "https://packages-cf.termux.dev/apt/termux-glibc/pool/stable/g/glibc/glibc_2.44_aarch64.deb"
+   ],
+   "sha256": "5392d254e84c436e96783bcb6ffffe429d6b24c7ad00490f23f06f66c4769fb6",
+   "kind": "deb",
+   "version": "2.44",
+   "license": "LGPL-2.1-or-later; see upstream COPYING.LIB and LICENSES",
+   "source": {
+    "url": "https://ftp.gnu.org/gnu/libc/glibc-2.44.tar.xz",
+    "revision": "2.44"
+   },
+   "recipe": "https://github.com/termux-pacman/glibc-packages/tree/c2b00b9e5c58d87f548b1793149d389f48bf9bc5/gpkg/glibc",
+   "members": [
+    {"path": "data/data/com.termux/files/usr/glibc/lib/ld-linux-aarch64.so.1", "destination": "@native/libvst_rtld.so", "step": "linux", "edit": {"offset": 128152, "before": "e1090054", "after": "4f000014", "sha256": "4d69d167410930bd592829656d9f4d69a8aba37cb96678f94e359829b4def60c", "purpose": "Return the kernel mprotect error without the vendor anonymous-executable-memory retry."}},
+    {"path": "data/data/com.termux/files/usr/glibc/lib/libc.so.6", "destination": "runtime/files/lib/libc.so.6", "step": "linux", "edit": {"offset": 987712, "before": "c10a0054", "after": "56000014", "sha256": "4f702ebc2035343eb78e99f7ed41bf9bd08798a17aa118234109e000fa71e8af", "purpose": "Return the kernel mprotect error without the vendor anonymous-executable-memory retry."}}
+   ]
+  },
+  {
+   "id": "libgcc-s1",
+   "file": "libgcc-s1_14.2.0-4ubuntu2~24.04.1_arm64.deb",
+   "urls": [
+    "https://ports.ubuntu.com/ubuntu-ports/pool/main/g/gcc-14/libgcc-s1_14.2.0-4ubuntu2~24.04.1_arm64.deb",
+    "https://launchpad.net/ubuntu/+archive/primary/+files/libgcc-s1_14.2.0-4ubuntu2~24.04.1_arm64.deb"
+   ],
+   "sha256": "5b191f79ad985a9a653dbba45214619f729f9178a9bdf92f7c68db06c50d070b",
+   "kind": "deb",
+   "version": "14.2.0-4ubuntu2~24.04.1",
+   "package": "libgcc-s1",
+   "source": {
+    "url": "https://launchpad.net/ubuntu/+source/gcc-14/14.2.0-4ubuntu2~24.04.1",
+    "revision": "14.2.0-4ubuntu2~24.04.1"
+   },
+   "license": "Per-file terms in licenses/ubuntu/libgcc-s1/copyright",
+   "copyright_from": "gcc-14-base",
+   "members": [
+    {"path": "usr/lib/aarch64-linux-gnu/libgcc_s.so.1", "destination": "runtime/files/lib/libgcc_s.so.1", "step": "linux"}
+   ]
+  },
+  {
+   "id": "gcc-14-base",
+   "file": "gcc-14-base_14.2.0-4ubuntu2~24.04.1_arm64.deb",
+   "urls": [
+    "https://ports.ubuntu.com/ubuntu-ports/pool/main/g/gcc-14/gcc-14-base_14.2.0-4ubuntu2~24.04.1_arm64.deb",
+    "https://launchpad.net/ubuntu/+archive/primary/+files/gcc-14-base_14.2.0-4ubuntu2~24.04.1_arm64.deb"
+   ],
+   "sha256": "bddbe21061fdc73a23e7de79ece91693bf61aa22d634d1c69c5048385c114968",
+   "kind": "deb",
+   "version": "14.2.0-4ubuntu2~24.04.1",
+   "package": "gcc-14-base",
+   "source": {
+    "url": "https://launchpad.net/ubuntu/+source/gcc-14/14.2.0-4ubuntu2~24.04.1",
+    "revision": "14.2.0-4ubuntu2~24.04.1"
+   },
+   "license": "Per-file terms in licenses/ubuntu/gcc-14-base/copyright",
+   "members": [
+    {"path": "usr/share/doc/gcc-14-base/copyright", "destination": "licenses/ubuntu/gcc-14-base/copyright", "step": "licenses"}
+   ]
+  },
+  {
+   "id": "glibc-source",
+   "file": "glibc-2.44.tar.xz",
+   "urls": [
+    "https://ftp.gnu.org/gnu/libc/glibc-2.44.tar.xz"
+   ],
+   "sha256": "37f600f2bef3c5e8300147059568b2a2e40a7ad6ccc65ce942556d49429cc667",
+   "kind": "tar",
+   "version": "2.44",
+   "license": "LGPL-2.1-or-later and per-file terms",
+   "source": {
+    "url": "https://ftp.gnu.org/gnu/libc/glibc-2.44.tar.xz",
+    "revision": "2.44"
+   },
+   "members": [
+    {"path": "glibc-2.44/LICENSES", "destination": "licenses/glibc/LICENSES", "step": "licenses"}
+   ]
+  },
+  {
+   "id": "libc6",
+   "file": "libc6_2.39-0ubuntu8.12_arm64.deb",
+   "urls": [
+    "https://ports.ubuntu.com/ubuntu-ports/pool/main/g/glibc/libc6_2.39-0ubuntu8.12_arm64.deb",
+    "https://launchpad.net/ubuntu/+archive/primary/+files/libc6_2.39-0ubuntu8.12_arm64.deb"
+   ],
+   "sha256": "2578bc27d4e077f5e93c283d2502bc693c516d9590a20a27840b548a4d436820",
+   "kind": "deb",
+   "version": "2.39-0ubuntu8.12",
+   "package": "libc6",
+   "source": {
+    "url": "https://launchpad.net/ubuntu/+source/glibc/2.39-0ubuntu8.12",
+    "revision": "2.39-0ubuntu8.12"
+   },
+   "license": "Per-file terms in licenses/ubuntu/libc6/copyright",
+   "members": [
+    {"path": "usr/lib/aarch64-linux-gnu/libpthread.so.0", "destination": "runtime/files/lib/libpthread.so.0", "step": "linux"},
+    {"path": "usr/lib/aarch64-linux-gnu/libdl.so.2", "destination": "runtime/files/lib/libdl.so.2", "step": "linux"},
+    {"path": "usr/lib/aarch64-linux-gnu/librt.so.1", "destination": "runtime/files/lib/librt.so.1", "step": "linux"},
+    {"path": "usr/lib/aarch64-linux-gnu/libm.so.6", "destination": "runtime/files/lib/libm.so.6", "step": "linux"},
+    {"path": "usr/share/doc/libc6/copyright", "destination": "licenses/ubuntu/libc6/copyright", "step": "licenses"}
+   ]
+  },
+  {
+   "id": "libsndfile1",
+   "file": "libsndfile1_1.2.2-1ubuntu5_arm64.deb",
+   "urls": [
+    "https://ports.ubuntu.com/ubuntu-ports/pool/main/libs/libsndfile/libsndfile1_1.2.2-1ubuntu5_arm64.deb",
+    "https://launchpad.net/ubuntu/+archive/primary/+files/libsndfile1_1.2.2-1ubuntu5_arm64.deb"
+   ],
+   "sha256": "99917aec7c96b056ff237b752c708fd922e3f15beeb3f99a0203c97943d04bb4",
+   "kind": "deb",
+   "version": "1.2.2-1ubuntu5",
+   "package": "libsndfile1",
+   "source": {
+    "url": "https://launchpad.net/ubuntu/+source/libsndfile/1.2.2-1ubuntu5",
+    "revision": "1.2.2-1ubuntu5"
+   },
+   "license": "Per-file terms in licenses/ubuntu/libsndfile1/copyright",
+   "members": [
+    {"path": "usr/lib/aarch64-linux-gnu/libsndfile.so.1.0.37", "destination": "runtime/files/lib/libsndfile.so.1", "step": "linux"},
+    {"path": "usr/share/doc/libsndfile1/copyright", "destination": "licenses/ubuntu/libsndfile1/copyright", "step": "licenses"}
+   ]
+  },
+  {
+   "id": "libcairo2",
+   "file": "libcairo2_1.18.0-3build1_arm64.deb",
+   "urls": [
+    "https://ports.ubuntu.com/ubuntu-ports/pool/main/c/cairo/libcairo2_1.18.0-3build1_arm64.deb",
+    "https://launchpad.net/ubuntu/+archive/primary/+files/libcairo2_1.18.0-3build1_arm64.deb"
+   ],
+   "sha256": "d7820deae45510a3ca1c1f6e32baa2e8b12a234a410d185e42e75e9dd5fcd6da",
+   "kind": "deb",
+   "version": "1.18.0-3build1",
+   "package": "libcairo2",
+   "source": {
+    "url": "https://launchpad.net/ubuntu/+source/cairo/1.18.0-3build1",
+    "revision": "1.18.0-3build1"
+   },
+   "license": "Per-file terms in licenses/ubuntu/libcairo2/copyright",
+   "members": [
+    {"path": "usr/lib/aarch64-linux-gnu/libcairo.so.2.11800.0", "destination": "runtime/files/lib/libcairo.so.2", "step": "linux"},
+    {"path": "usr/share/doc/libcairo2/copyright", "destination": "licenses/ubuntu/libcairo2/copyright", "step": "licenses"}
+   ]
+  },
+  {
+   "id": "libfontconfig1",
+   "file": "libfontconfig1_2.15.0-1.1ubuntu2_arm64.deb",
+   "urls": [
+    "https://ports.ubuntu.com/ubuntu-ports/pool/main/f/fontconfig/libfontconfig1_2.15.0-1.1ubuntu2_arm64.deb",
+    "https://launchpad.net/ubuntu/+archive/primary/+files/libfontconfig1_2.15.0-1.1ubuntu2_arm64.deb"
+   ],
+   "sha256": "4df2aefa7395140499033b339a96164925f1fd3039df52669b87acb6bec20f19",
+   "kind": "deb",
+   "version": "2.15.0-1.1ubuntu2",
+   "package": "libfontconfig1",
+   "source": {
+    "url": "https://launchpad.net/ubuntu/+source/fontconfig/2.15.0-1.1ubuntu2",
+    "revision": "2.15.0-1.1ubuntu2"
+   },
+   "license": "Per-file terms in licenses/ubuntu/libfontconfig1/copyright",
+   "members": [
+    {"path": "usr/lib/aarch64-linux-gnu/libfontconfig.so.1.12.1", "destination": "runtime/files/lib/libfontconfig.so.1", "step": "linux"},
+    {"path": "usr/share/doc/libfontconfig1/copyright", "destination": "licenses/ubuntu/libfontconfig1/copyright", "step": "licenses"}
+   ]
+  },
+  {
+   "id": "libfreetype6",
+   "file": "libfreetype6_2.13.2+dfsg-1ubuntu0.2_arm64.deb",
+   "urls": [
+    "https://ports.ubuntu.com/ubuntu-ports/pool/main/f/freetype/libfreetype6_2.13.2+dfsg-1ubuntu0.2_arm64.deb",
+    "https://launchpad.net/ubuntu/+archive/primary/+files/libfreetype6_2.13.2+dfsg-1ubuntu0.2_arm64.deb"
+   ],
+   "sha256": "d334b74c57a7c7b7847c1851161ead832a66e4160cf8393bbd142bd3864ee75e",
+   "kind": "deb",
+   "version": "2.13.2+dfsg-1ubuntu0.2",
+   "package": "libfreetype6",
+   "source": {
+    "url": "https://launchpad.net/ubuntu/+source/freetype/2.13.2+dfsg-1ubuntu0.2",
+    "revision": "2.13.2+dfsg-1ubuntu0.2"
+   },
+   "license": "Per-file terms in licenses/ubuntu/libfreetype6/copyright",
+   "members": [
+    {"path": "usr/lib/aarch64-linux-gnu/libfreetype.so.6.20.1", "destination": "runtime/files/lib/libfreetype.so.6", "step": "linux"},
+    {"path": "usr/share/doc/libfreetype6/copyright", "destination": "licenses/ubuntu/libfreetype6/copyright", "step": "licenses"}
+   ]
+  },
+  {
+   "id": "libgl1",
+   "file": "libgl1_1.7.0-1build1_arm64.deb",
+   "urls": [
+    "https://ports.ubuntu.com/ubuntu-ports/pool/main/libg/libglvnd/libgl1_1.7.0-1build1_arm64.deb",
+    "https://launchpad.net/ubuntu/+archive/primary/+files/libgl1_1.7.0-1build1_arm64.deb"
+   ],
+   "sha256": "8b2478bdeaf7a13d3c3b993f0238ac74640ab5a623b9d2645ebf6f1336c9881b",
+   "kind": "deb",
+   "version": "1.7.0-1build1",
+   "package": "libgl1",
+   "source": {
+    "url": "https://launchpad.net/ubuntu/+source/libglvnd/1.7.0-1build1",
+    "revision": "1.7.0-1build1"
+   },
+   "license": "Per-file terms in licenses/ubuntu/libgl1/copyright",
+   "members": [
+    {"path": "usr/lib/aarch64-linux-gnu/libGL.so.1.7.0", "destination": "runtime/files/lib/libGL.so.1", "step": "linux"},
+    {"path": "usr/share/doc/libgl1/copyright", "destination": "licenses/ubuntu/libgl1/copyright", "step": "licenses"}
+   ]
+  },
+  {
+   "id": "libx11-6",
+   "file": "libx11-6_1.8.7-1ubuntu0.1_arm64.deb",
+   "urls": [
+    "https://ports.ubuntu.com/ubuntu-ports/pool/main/libx/libx11/libx11-6_1.8.7-1ubuntu0.1_arm64.deb",
+    "https://launchpad.net/ubuntu/+archive/primary/+files/libx11-6_1.8.7-1ubuntu0.1_arm64.deb"
+   ],
+   "sha256": "57f0bee78ea23caa31520a565fb12fcbea1ee5ecfd4f2055f12dd0ac3698f439",
+   "kind": "deb",
+   "version": "2:1.8.7-1ubuntu0.1",
+   "package": "libx11-6",
+   "source": {
+    "url": "https://launchpad.net/ubuntu/+source/libx11/2:1.8.7-1ubuntu0.1",
+    "revision": "2:1.8.7-1ubuntu0.1"
+   },
+   "license": "Per-file terms in licenses/ubuntu/libx11-6/copyright",
+   "members": [
+    {"path": "usr/lib/aarch64-linux-gnu/libX11.so.6.4.0", "destination": "runtime/files/lib/libX11.so.6", "step": "linux"},
+    {"path": "usr/share/doc/libx11-6/copyright", "destination": "licenses/ubuntu/libx11-6/copyright", "step": "licenses"}
+   ]
+  },
+  {
+   "id": "libxrandr2",
+   "file": "libxrandr2_1.5.2-2build1_arm64.deb",
+   "urls": [
+    "https://ports.ubuntu.com/ubuntu-ports/pool/main/libx/libxrandr/libxrandr2_1.5.2-2build1_arm64.deb",
+    "https://launchpad.net/ubuntu/+archive/primary/+files/libxrandr2_1.5.2-2build1_arm64.deb"
+   ],
+   "sha256": "7470632764f1fde987e760850c2be58973e265f41b2bb8015c415d247898d2c4",
+   "kind": "deb",
+   "version": "2:1.5.2-2build1",
+   "package": "libxrandr2",
+   "source": {
+    "url": "https://launchpad.net/ubuntu/+source/libxrandr/2:1.5.2-2build1",
+    "revision": "2:1.5.2-2build1"
+   },
+   "license": "Per-file terms in licenses/ubuntu/libxrandr2/copyright",
+   "members": [
+    {"path": "usr/lib/aarch64-linux-gnu/libXrandr.so.2.2.0", "destination": "runtime/files/lib/libXrandr.so.2", "step": "linux"},
+    {"path": "usr/share/doc/libxrandr2/copyright", "destination": "licenses/ubuntu/libxrandr2/copyright", "step": "licenses"}
+   ]
+  },
+  {
+   "id": "libstdc++6",
+   "file": "libstdc++6_14.2.0-4ubuntu2~24.04.1_arm64.deb",
+   "urls": [
+    "https://ports.ubuntu.com/ubuntu-ports/pool/main/g/gcc-14/libstdc++6_14.2.0-4ubuntu2~24.04.1_arm64.deb",
+    "https://launchpad.net/ubuntu/+archive/primary/+files/libstdc++6_14.2.0-4ubuntu2~24.04.1_arm64.deb"
+   ],
+   "sha256": "f84a05ac45a6884109b6527e911081a38263b89e042fc94a338cf975f61a330c",
+   "kind": "deb",
+   "version": "14.2.0-4ubuntu2~24.04.1",
+   "package": "libstdc++6",
+   "source": {
+    "url": "https://launchpad.net/ubuntu/+source/gcc-14/14.2.0-4ubuntu2~24.04.1",
+    "revision": "14.2.0-4ubuntu2~24.04.1"
+   },
+   "license": "Per-file terms in licenses/ubuntu/libstdc++6/copyright",
+   "copyright_from": "gcc-14-base",
+   "members": [
+    {"path": "usr/lib/aarch64-linux-gnu/libstdc++.so.6.0.33", "destination": "runtime/files/lib/libstdc++.so.6", "step": "linux"}
+   ]
+  },
+  {
+   "id": "libxext6",
+   "file": "libxext6_1.3.4-1build2_arm64.deb",
+   "urls": [
+    "https://ports.ubuntu.com/ubuntu-ports/pool/main/libx/libxext/libxext6_1.3.4-1build2_arm64.deb",
+    "https://launchpad.net/ubuntu/+archive/primary/+files/libxext6_1.3.4-1build2_arm64.deb"
+   ],
+   "sha256": "1140abacd8d23cb83cc63fb9aebb15a201e2dddbf5ca79fd999c0cbd181d0088",
+   "kind": "deb",
+   "version": "2:1.3.4-1build2",
+   "package": "libxext6",
+   "source": {
+    "url": "https://launchpad.net/ubuntu/+source/libxext/2:1.3.4-1build2",
+    "revision": "2:1.3.4-1build2"
+   },
+   "license": "Per-file terms in licenses/ubuntu/libxext6/copyright",
+   "members": [
+    {"path": "usr/lib/aarch64-linux-gnu/libXext.so.6.4.0", "destination": "runtime/files/lib/libXext.so.6", "step": "linux"},
+    {"path": "usr/share/doc/libxext6/copyright", "destination": "licenses/ubuntu/libxext6/copyright", "step": "licenses"}
+   ]
+  },
+  {
+   "id": "libxrender1",
+   "file": "libxrender1_0.9.10-1.1build1_arm64.deb",
+   "urls": [
+    "https://ports.ubuntu.com/ubuntu-ports/pool/main/libx/libxrender/libxrender1_0.9.10-1.1build1_arm64.deb",
+    "https://launchpad.net/ubuntu/+archive/primary/+files/libxrender1_0.9.10-1.1build1_arm64.deb"
+   ],
+   "sha256": "0a3aedab15d9b0d7a74b0b043676f0caacc104f188be16a008196dbc20e9e2e2",
+   "kind": "deb",
+   "version": "1:0.9.10-1.1build1",
+   "package": "libxrender1",
+   "source": {
+    "url": "https://launchpad.net/ubuntu/+source/libxrender/1:0.9.10-1.1build1",
+    "revision": "1:0.9.10-1.1build1"
+   },
+   "license": "Per-file terms in licenses/ubuntu/libxrender1/copyright",
+   "members": [
+    {"path": "usr/lib/aarch64-linux-gnu/libXrender.so.1.3.0", "destination": "runtime/files/lib/libXrender.so.1", "step": "linux"},
+    {"path": "usr/share/doc/libxrender1/copyright", "destination": "licenses/ubuntu/libxrender1/copyright", "step": "licenses"}
+   ]
+  },
+  {
+   "id": "libxcb1",
+   "file": "libxcb1_1.15-1ubuntu2_arm64.deb",
+   "urls": [
+    "https://ports.ubuntu.com/ubuntu-ports/pool/main/libx/libxcb/libxcb1_1.15-1ubuntu2_arm64.deb",
+    "https://launchpad.net/ubuntu/+archive/primary/+files/libxcb1_1.15-1ubuntu2_arm64.deb"
+   ],
+   "sha256": "5483e5d19bbfa28e961d951645944e7763e943262ac17e216b2870d83597f319",
+   "kind": "deb",
+   "version": "1.15-1ubuntu2",
+   "package": "libxcb1",
+   "source": {
+    "url": "https://launchpad.net/ubuntu/+source/libxcb/1.15-1ubuntu2",
+    "revision": "1.15-1ubuntu2"
+   },
+   "license": "Per-file terms in licenses/ubuntu/libxcb1/copyright",
+   "members": [
+    {"path": "usr/lib/aarch64-linux-gnu/libxcb.so.1.1.0", "destination": "runtime/files/lib/libxcb.so.1", "step": "linux"},
+    {"path": "usr/share/doc/libxcb1/copyright", "destination": "licenses/ubuntu/libxcb1/copyright", "step": "licenses"}
+   ]
+  },
+  {
+   "id": "libxau6",
+   "file": "libxau6_1.0.9-1build6_arm64.deb",
+   "urls": [
+    "https://ports.ubuntu.com/ubuntu-ports/pool/main/libx/libxau/libxau6_1.0.9-1build6_arm64.deb",
+    "https://launchpad.net/ubuntu/+archive/primary/+files/libxau6_1.0.9-1build6_arm64.deb"
+   ],
+   "sha256": "348d0732ff9571f95d6ff18373a93e827bfe00474d792ef5e9071e6dd618605c",
+   "kind": "deb",
+   "version": "1:1.0.9-1build6",
+   "package": "libxau6",
+   "source": {
+    "url": "https://launchpad.net/ubuntu/+source/libxau/1:1.0.9-1build6",
+    "revision": "1:1.0.9-1build6"
+   },
+   "license": "Per-file terms in licenses/ubuntu/libxau6/copyright",
+   "members": [
+    {"path": "usr/lib/aarch64-linux-gnu/libXau.so.6.0.0", "destination": "runtime/files/lib/libXau.so.6", "step": "linux"},
+    {"path": "usr/share/doc/libxau6/copyright", "destination": "licenses/ubuntu/libxau6/copyright", "step": "licenses"}
+   ]
+  },
+  {
+   "id": "libxdmcp6",
+   "file": "libxdmcp6_1.1.3-0ubuntu6_arm64.deb",
+   "urls": [
+    "https://ports.ubuntu.com/ubuntu-ports/pool/main/libx/libxdmcp/libxdmcp6_1.1.3-0ubuntu6_arm64.deb",
+    "https://launchpad.net/ubuntu/+archive/primary/+files/libxdmcp6_1.1.3-0ubuntu6_arm64.deb"
+   ],
+   "sha256": "6b96dbbae4e515ac8f32d6dacfcb6afd1266118400a85ae7cb3f887895017f53",
+   "kind": "deb",
+   "version": "1:1.1.3-0ubuntu6",
+   "package": "libxdmcp6",
+   "source": {
+    "url": "https://launchpad.net/ubuntu/+source/libxdmcp/1:1.1.3-0ubuntu6",
+    "revision": "1:1.1.3-0ubuntu6"
+   },
+   "license": "Per-file terms in licenses/ubuntu/libxdmcp6/copyright",
+   "members": [
+    {"path": "usr/lib/aarch64-linux-gnu/libXdmcp.so.6.0.0", "destination": "runtime/files/lib/libXdmcp.so.6", "step": "linux"},
+    {"path": "usr/share/doc/libxdmcp6/copyright", "destination": "licenses/ubuntu/libxdmcp6/copyright", "step": "licenses"}
+   ]
+  },
+  {
+   "id": "libbsd0",
+   "file": "libbsd0_0.12.1-1build1.1_arm64.deb",
+   "urls": [
+    "https://ports.ubuntu.com/ubuntu-ports/pool/main/libb/libbsd/libbsd0_0.12.1-1build1.1_arm64.deb",
+    "https://launchpad.net/ubuntu/+archive/primary/+files/libbsd0_0.12.1-1build1.1_arm64.deb"
+   ],
+   "sha256": "cdf9ff601244e64482584d9d9b98aa54a573c081ab5956227c737307196c1ce3",
+   "kind": "deb",
+   "version": "0.12.1-1build1.1",
+   "package": "libbsd0",
+   "source": {
+    "url": "https://launchpad.net/ubuntu/+source/libbsd/0.12.1-1build1.1",
+    "revision": "0.12.1-1build1.1"
+   },
+   "license": "Per-file terms in licenses/ubuntu/libbsd0/copyright",
+   "members": [
+    {"path": "usr/lib/aarch64-linux-gnu/libbsd.so.0.12.1", "destination": "runtime/files/lib/libbsd.so.0", "step": "linux"},
+    {"path": "usr/share/doc/libbsd0/copyright", "destination": "licenses/ubuntu/libbsd0/copyright", "step": "licenses"}
+   ]
+  },
+  {
+   "id": "libmd0",
+   "file": "libmd0_1.1.0-2build1.1_arm64.deb",
+   "urls": [
+    "https://ports.ubuntu.com/ubuntu-ports/pool/main/libm/libmd/libmd0_1.1.0-2build1.1_arm64.deb",
+    "https://launchpad.net/ubuntu/+archive/primary/+files/libmd0_1.1.0-2build1.1_arm64.deb"
+   ],
+   "sha256": "c28583825f7191cdc8b6b71c6150e2cbfc29616d6570680e5284fabc19765ea5",
+   "kind": "deb",
+   "version": "1.1.0-2build1.1",
+   "package": "libmd0",
+   "source": {
+    "url": "https://launchpad.net/ubuntu/+source/libmd/1.1.0-2build1.1",
+    "revision": "1.1.0-2build1.1"
+   },
+   "license": "Per-file terms in licenses/ubuntu/libmd0/copyright",
+   "members": [
+    {"path": "usr/lib/aarch64-linux-gnu/libmd.so.0.1.0", "destination": "runtime/files/lib/libmd.so.0", "step": "linux"},
+    {"path": "usr/share/doc/libmd0/copyright", "destination": "licenses/ubuntu/libmd0/copyright", "step": "licenses"}
+   ]
+  },
+  {
+   "id": "libglvnd0",
+   "file": "libglvnd0_1.7.0-1build1_arm64.deb",
+   "urls": [
+    "https://ports.ubuntu.com/ubuntu-ports/pool/main/libg/libglvnd/libglvnd0_1.7.0-1build1_arm64.deb",
+    "https://launchpad.net/ubuntu/+archive/primary/+files/libglvnd0_1.7.0-1build1_arm64.deb"
+   ],
+   "sha256": "3d0c30187bb5f0993b42cc9af94abfc42098451503fbde23d51fd152c4b7ff7e",
+   "kind": "deb",
+   "version": "1.7.0-1build1",
+   "package": "libglvnd0",
+   "source": {
+    "url": "https://launchpad.net/ubuntu/+source/libglvnd/1.7.0-1build1",
+    "revision": "1.7.0-1build1"
+   },
+   "license": "Per-file terms in licenses/ubuntu/libglvnd0/copyright",
+   "members": [
+    {"path": "usr/lib/aarch64-linux-gnu/libGLdispatch.so.0.0.0", "destination": "runtime/files/lib/libGLdispatch.so.0", "step": "linux"},
+    {"path": "usr/share/doc/libglvnd0/copyright", "destination": "licenses/ubuntu/libglvnd0/copyright", "step": "licenses"}
+   ]
+  },
+  {
+   "id": "libglx0",
+   "file": "libglx0_1.7.0-1build1_arm64.deb",
+   "urls": [
+    "https://ports.ubuntu.com/ubuntu-ports/pool/main/libg/libglvnd/libglx0_1.7.0-1build1_arm64.deb",
+    "https://launchpad.net/ubuntu/+archive/primary/+files/libglx0_1.7.0-1build1_arm64.deb"
+   ],
+   "sha256": "830625e5a00b176afcc47742cd2b123c74555afd58da91f6bc7e68f0781b684a",
+   "kind": "deb",
+   "version": "1.7.0-1build1",
+   "package": "libglx0",
+   "source": {
+    "url": "https://launchpad.net/ubuntu/+source/libglvnd/1.7.0-1build1",
+    "revision": "1.7.0-1build1"
+   },
+   "license": "Per-file terms in licenses/ubuntu/libglx0/copyright",
+   "members": [
+    {"path": "usr/lib/aarch64-linux-gnu/libGLX.so.0.0.0", "destination": "runtime/files/lib/libGLX.so.0", "step": "linux"},
+    {"path": "usr/share/doc/libglx0/copyright", "destination": "licenses/ubuntu/libglx0/copyright", "step": "licenses"}
+   ]
+  },
+  {
+   "id": "zlib1g",
+   "file": "zlib1g_1.3.dfsg-3.1ubuntu2.3_arm64.deb",
+   "urls": [
+    "https://ports.ubuntu.com/ubuntu-ports/pool/main/z/zlib/zlib1g_1.3.dfsg-3.1ubuntu2.3_arm64.deb",
+    "https://launchpad.net/ubuntu/+archive/primary/+files/zlib1g_1.3.dfsg-3.1ubuntu2.3_arm64.deb"
+   ],
+   "sha256": "84536bcf440cf0f988899b24b6c7df32cb9ff9f0dfa97d5e7efcc2dc088d15dc",
+   "kind": "deb",
+   "version": "1:1.3.dfsg-3.1ubuntu2.3",
+   "package": "zlib1g",
+   "source": {
+    "url": "https://launchpad.net/ubuntu/+source/zlib/1:1.3.dfsg-3.1ubuntu2.3",
+    "revision": "1:1.3.dfsg-3.1ubuntu2.3"
+   },
+   "license": "Per-file terms in licenses/ubuntu/zlib1g/copyright",
+   "members": [
+    {"path": "usr/lib/aarch64-linux-gnu/libz.so.1.3", "destination": "runtime/files/lib/libz.so.1", "step": "linux"},
+    {"path": "usr/share/doc/zlib1g/copyright", "destination": "licenses/ubuntu/zlib1g/copyright", "step": "licenses"}
+   ]
+  },
+  {
+   "id": "libbz2-1.0",
+   "file": "libbz2-1.0_1.0.8-5.1ubuntu0.1_arm64.deb",
+   "urls": [
+    "https://ports.ubuntu.com/ubuntu-ports/pool/main/b/bzip2/libbz2-1.0_1.0.8-5.1ubuntu0.1_arm64.deb",
+    "https://launchpad.net/ubuntu/+archive/primary/+files/libbz2-1.0_1.0.8-5.1ubuntu0.1_arm64.deb"
+   ],
+   "sha256": "1a92811105f89bf948a629de99715ef23941ef93c901e0942883029069db3f94",
+   "kind": "deb",
+   "version": "1.0.8-5.1ubuntu0.1",
+   "package": "libbz2-1.0",
+   "source": {
+    "url": "https://launchpad.net/ubuntu/+source/bzip2/1.0.8-5.1ubuntu0.1",
+    "revision": "1.0.8-5.1ubuntu0.1"
+   },
+   "license": "Per-file terms in licenses/ubuntu/libbz2-1.0/copyright",
+   "members": [
+    {"path": "usr/lib/aarch64-linux-gnu/libbz2.so.1.0.4", "destination": "runtime/files/lib/libbz2.so.1.0", "step": "linux"},
+    {"path": "usr/share/doc/libbz2-1.0/copyright", "destination": "licenses/ubuntu/libbz2-1.0/copyright", "step": "licenses"}
+   ]
+  },
+  {
+   "id": "libpng16-16t64",
+   "file": "libpng16-16t64_1.6.43-5ubuntu0.7_arm64.deb",
+   "urls": [
+    "https://ports.ubuntu.com/ubuntu-ports/pool/main/libp/libpng1.6/libpng16-16t64_1.6.43-5ubuntu0.7_arm64.deb",
+    "https://launchpad.net/ubuntu/+archive/primary/+files/libpng16-16t64_1.6.43-5ubuntu0.7_arm64.deb"
+   ],
+   "sha256": "6e724abe81e94ff73d9b28b545a13329c0b7e4ea6fd8022ecbcd2b3492d0117d",
+   "kind": "deb",
+   "version": "1.6.43-5ubuntu0.7",
+   "package": "libpng16-16t64",
+   "source": {
+    "url": "https://launchpad.net/ubuntu/+source/libpng1.6/1.6.43-5ubuntu0.7",
+    "revision": "1.6.43-5ubuntu0.7"
+   },
+   "license": "Per-file terms in licenses/ubuntu/libpng16-16t64/copyright",
+   "members": [
+    {"path": "usr/lib/aarch64-linux-gnu/libpng16.so.16.43.0", "destination": "runtime/files/lib/libpng16.so.16", "step": "linux"},
+    {"path": "usr/share/doc/libpng16-16t64/copyright", "destination": "licenses/ubuntu/libpng16-16t64/copyright", "step": "licenses"}
+   ]
+  },
+  {
+   "id": "libbrotli1",
+   "file": "libbrotli1_1.1.0-2ubuntu0.1_arm64.deb",
+   "urls": [
+    "https://ports.ubuntu.com/ubuntu-ports/pool/main/b/brotli/libbrotli1_1.1.0-2ubuntu0.1_arm64.deb",
+    "https://launchpad.net/ubuntu/+archive/primary/+files/libbrotli1_1.1.0-2ubuntu0.1_arm64.deb"
+   ],
+   "sha256": "911411fb6fdfb4ab91dd4242f5a0a5e1f47b38e003a25c8dc7730238cb323e18",
+   "kind": "deb",
+   "version": "1.1.0-2ubuntu0.1",
+   "package": "libbrotli1",
+   "source": {
+    "url": "https://launchpad.net/ubuntu/+source/brotli/1.1.0-2ubuntu0.1",
+    "revision": "1.1.0-2ubuntu0.1"
+   },
+   "license": "Per-file terms in licenses/ubuntu/libbrotli1/copyright",
+   "members": [
+    {"path": "usr/lib/aarch64-linux-gnu/libbrotlidec.so.1.1.0", "destination": "runtime/files/lib/libbrotlidec.so.1", "step": "linux"},
+    {"path": "usr/lib/aarch64-linux-gnu/libbrotlicommon.so.1.1.0", "destination": "runtime/files/lib/libbrotlicommon.so.1", "step": "linux"},
+    {"path": "usr/share/doc/libbrotli1/copyright", "destination": "licenses/ubuntu/libbrotli1/copyright", "step": "licenses"}
+   ]
+  },
+  {
+   "id": "libexpat1",
+   "file": "libexpat1_2.6.1-2build1_arm64.deb",
+   "urls": [
+    "https://ports.ubuntu.com/ubuntu-ports/pool/main/e/expat/libexpat1_2.6.1-2build1_arm64.deb",
+    "https://launchpad.net/ubuntu/+archive/primary/+files/libexpat1_2.6.1-2build1_arm64.deb"
+   ],
+   "sha256": "f6cea0cbe617519480ab3501166eab7092a9a75332cb186c30eee8107da381b9",
+   "kind": "deb",
+   "version": "2.6.1-2build1",
+   "package": "libexpat1",
+   "source": {
+    "url": "https://launchpad.net/ubuntu/+source/expat/2.6.1-2build1",
+    "revision": "2.6.1-2build1"
+   },
+   "license": "Per-file terms in licenses/ubuntu/libexpat1/copyright",
+   "members": [
+    {"path": "usr/lib/aarch64-linux-gnu/libexpat.so.1.9.1", "destination": "runtime/files/lib/libexpat.so.1", "step": "linux"},
+    {"path": "usr/share/doc/libexpat1/copyright", "destination": "licenses/ubuntu/libexpat1/copyright", "step": "licenses"}
+   ]
+  },
+  {
+   "id": "libxcb-render0",
+   "file": "libxcb-render0_1.15-1ubuntu2_arm64.deb",
+   "urls": [
+    "https://ports.ubuntu.com/ubuntu-ports/pool/main/libx/libxcb/libxcb-render0_1.15-1ubuntu2_arm64.deb",
+    "https://launchpad.net/ubuntu/+archive/primary/+files/libxcb-render0_1.15-1ubuntu2_arm64.deb"
+   ],
+   "sha256": "de6dafb552bab55a848b4017087eb0d9ce25fc0e1fd083a4fca5f71de9058934",
+   "kind": "deb",
+   "version": "1.15-1ubuntu2",
+   "package": "libxcb-render0",
+   "source": {
+    "url": "https://launchpad.net/ubuntu/+source/libxcb/1.15-1ubuntu2",
+    "revision": "1.15-1ubuntu2"
+   },
+   "license": "Per-file terms in licenses/ubuntu/libxcb-render0/copyright",
+   "members": [
+    {"path": "usr/lib/aarch64-linux-gnu/libxcb-render.so.0.0.0", "destination": "runtime/files/lib/libxcb-render.so.0", "step": "linux"},
+    {"path": "usr/share/doc/libxcb-render0/copyright", "destination": "licenses/ubuntu/libxcb-render0/copyright", "step": "licenses"}
+   ]
+  },
+  {
+   "id": "libxcb-shm0",
+   "file": "libxcb-shm0_1.15-1ubuntu2_arm64.deb",
+   "urls": [
+    "https://ports.ubuntu.com/ubuntu-ports/pool/main/libx/libxcb/libxcb-shm0_1.15-1ubuntu2_arm64.deb",
+    "https://launchpad.net/ubuntu/+archive/primary/+files/libxcb-shm0_1.15-1ubuntu2_arm64.deb"
+   ],
+   "sha256": "1d3f59159910a43ec798a0bf467ca2f78d1f9e1351ac04fb8d3db8469d4a516c",
+   "kind": "deb",
+   "version": "1.15-1ubuntu2",
+   "package": "libxcb-shm0",
+   "source": {
+    "url": "https://launchpad.net/ubuntu/+source/libxcb/1.15-1ubuntu2",
+    "revision": "1.15-1ubuntu2"
+   },
+   "license": "Per-file terms in licenses/ubuntu/libxcb-shm0/copyright",
+   "members": [
+    {"path": "usr/lib/aarch64-linux-gnu/libxcb-shm.so.0.0.0", "destination": "runtime/files/lib/libxcb-shm.so.0", "step": "linux"},
+    {"path": "usr/share/doc/libxcb-shm0/copyright", "destination": "licenses/ubuntu/libxcb-shm0/copyright", "step": "licenses"}
+   ]
+  },
+  {
+   "id": "libpixman-1-0",
+   "file": "libpixman-1-0_0.42.2-1build1_arm64.deb",
+   "urls": [
+    "https://ports.ubuntu.com/ubuntu-ports/pool/main/p/pixman/libpixman-1-0_0.42.2-1build1_arm64.deb",
+    "https://launchpad.net/ubuntu/+archive/primary/+files/libpixman-1-0_0.42.2-1build1_arm64.deb"
+   ],
+   "sha256": "81065c180e30302950a1bd39428d335797126ef89dc2922f89216678720d4eca",
+   "kind": "deb",
+   "version": "0.42.2-1build1",
+   "package": "libpixman-1-0",
+   "source": {
+    "url": "https://launchpad.net/ubuntu/+source/pixman/0.42.2-1build1",
+    "revision": "0.42.2-1build1"
+   },
+   "license": "Per-file terms in licenses/ubuntu/libpixman-1-0/copyright",
+   "members": [
+    {"path": "usr/lib/aarch64-linux-gnu/libpixman-1.so.0.42.2", "destination": "runtime/files/lib/libpixman-1.so.0", "step": "linux"},
+    {"path": "usr/share/doc/libpixman-1-0/copyright", "destination": "licenses/ubuntu/libpixman-1-0/copyright", "step": "licenses"}
+   ]
+  },
+  {
+   "id": "libflac12t64",
+   "file": "libflac12t64_1.4.3+ds-2.1ubuntu2_arm64.deb",
+   "urls": [
+    "https://ports.ubuntu.com/ubuntu-ports/pool/main/f/flac/libflac12t64_1.4.3+ds-2.1ubuntu2_arm64.deb",
+    "https://launchpad.net/ubuntu/+archive/primary/+files/libflac12t64_1.4.3+ds-2.1ubuntu2_arm64.deb"
+   ],
+   "sha256": "9738c071c167b2baa8dd1a509d85076150108953a1429de839280f87b0b01b83",
+   "kind": "deb",
+   "version": "1.4.3+ds-2.1ubuntu2",
+   "package": "libflac12t64",
+   "source": {
+    "url": "https://launchpad.net/ubuntu/+source/flac/1.4.3+ds-2.1ubuntu2",
+    "revision": "1.4.3+ds-2.1ubuntu2"
+   },
+   "license": "Per-file terms in licenses/ubuntu/libflac12t64/copyright",
+   "members": [
+    {"path": "usr/lib/aarch64-linux-gnu/libFLAC.so.12.1.0", "destination": "runtime/files/lib/libFLAC.so.12", "step": "linux"},
+    {"path": "usr/share/doc/libflac12t64/copyright", "destination": "licenses/ubuntu/libflac12t64/copyright", "step": "licenses"}
+   ]
+  },
+  {
+   "id": "libvorbis0a",
+   "file": "libvorbis0a_1.3.7-1build3_arm64.deb",
+   "urls": [
+    "https://ports.ubuntu.com/ubuntu-ports/pool/main/libv/libvorbis/libvorbis0a_1.3.7-1build3_arm64.deb",
+    "https://launchpad.net/ubuntu/+archive/primary/+files/libvorbis0a_1.3.7-1build3_arm64.deb"
+   ],
+   "sha256": "e21bd74f3bf593b4697f77c6b52bfbd34cb5dfc5ed5f115545d31e43599c1ef8",
+   "kind": "deb",
+   "version": "1.3.7-1build3",
+   "package": "libvorbis0a",
+   "source": {
+    "url": "https://launchpad.net/ubuntu/+source/libvorbis/1.3.7-1build3",
+    "revision": "1.3.7-1build3"
+   },
+   "license": "Per-file terms in licenses/ubuntu/libvorbis0a/copyright",
+   "members": [
+    {"path": "usr/lib/aarch64-linux-gnu/libvorbis.so.0.4.9", "destination": "runtime/files/lib/libvorbis.so.0", "step": "linux"},
+    {"path": "usr/share/doc/libvorbis0a/copyright", "destination": "licenses/ubuntu/libvorbis0a/copyright", "step": "licenses"}
+   ]
+  },
+  {
+   "id": "libvorbisenc2",
+   "file": "libvorbisenc2_1.3.7-1build3_arm64.deb",
+   "urls": [
+    "https://ports.ubuntu.com/ubuntu-ports/pool/main/libv/libvorbis/libvorbisenc2_1.3.7-1build3_arm64.deb",
+    "https://launchpad.net/ubuntu/+archive/primary/+files/libvorbisenc2_1.3.7-1build3_arm64.deb"
+   ],
+   "sha256": "a6ab660d303d44fbf040c07816a7072a40240d1639c37f6246624dba8d28407a",
+   "kind": "deb",
+   "version": "1.3.7-1build3",
+   "package": "libvorbisenc2",
+   "source": {
+    "url": "https://launchpad.net/ubuntu/+source/libvorbis/1.3.7-1build3",
+    "revision": "1.3.7-1build3"
+   },
+   "license": "Per-file terms in licenses/ubuntu/libvorbisenc2/copyright",
+   "members": [
+    {"path": "usr/lib/aarch64-linux-gnu/libvorbisenc.so.2.0.12", "destination": "runtime/files/lib/libvorbisenc.so.2", "step": "linux"},
+    {"path": "usr/share/doc/libvorbisenc2/copyright", "destination": "licenses/ubuntu/libvorbisenc2/copyright", "step": "licenses"}
+   ]
+  },
+  {
+   "id": "libopus0",
+   "file": "libopus0_1.4-1build1_arm64.deb",
+   "urls": [
+    "https://ports.ubuntu.com/ubuntu-ports/pool/main/o/opus/libopus0_1.4-1build1_arm64.deb",
+    "https://launchpad.net/ubuntu/+archive/primary/+files/libopus0_1.4-1build1_arm64.deb"
+   ],
+   "sha256": "9e0b07689ce79772e62f8d4d1849bde1b1fc5b041bef85b791b61d7e3fee0ff7",
+   "kind": "deb",
+   "version": "1.4-1build1",
+   "package": "libopus0",
+   "source": {
+    "url": "https://launchpad.net/ubuntu/+source/opus/1.4-1build1",
+    "revision": "1.4-1build1"
+   },
+   "license": "Per-file terms in licenses/ubuntu/libopus0/copyright",
+   "members": [
+    {"path": "usr/lib/aarch64-linux-gnu/libopus.so.0.9.0", "destination": "runtime/files/lib/libopus.so.0", "step": "linux"},
+    {"path": "usr/share/doc/libopus0/copyright", "destination": "licenses/ubuntu/libopus0/copyright", "step": "licenses"}
+   ]
+  },
+  {
+   "id": "libogg0",
+   "file": "libogg0_1.3.5-3build1_arm64.deb",
+   "urls": [
+    "https://ports.ubuntu.com/ubuntu-ports/pool/main/libo/libogg/libogg0_1.3.5-3build1_arm64.deb",
+    "https://launchpad.net/ubuntu/+archive/primary/+files/libogg0_1.3.5-3build1_arm64.deb"
+   ],
+   "sha256": "ed92eb736754ccdea645db7a12734961d2e686369f4fb4c070126b70462b02e1",
+   "kind": "deb",
+   "version": "1.3.5-3build1",
+   "package": "libogg0",
+   "source": {
+    "url": "https://launchpad.net/ubuntu/+source/libogg/1.3.5-3build1",
+    "revision": "1.3.5-3build1"
+   },
+   "license": "Per-file terms in licenses/ubuntu/libogg0/copyright",
+   "members": [
+    {"path": "usr/lib/aarch64-linux-gnu/libogg.so.0.8.5", "destination": "runtime/files/lib/libogg.so.0", "step": "linux"},
+    {"path": "usr/share/doc/libogg0/copyright", "destination": "licenses/ubuntu/libogg0/copyright", "step": "licenses"}
+   ]
+  },
+  {
+   "id": "libmpg123-0t64",
+   "file": "libmpg123-0t64_1.32.5-1ubuntu1.1_arm64.deb",
+   "urls": [
+    "https://ports.ubuntu.com/ubuntu-ports/pool/main/m/mpg123/libmpg123-0t64_1.32.5-1ubuntu1.1_arm64.deb",
+    "https://launchpad.net/ubuntu/+archive/primary/+files/libmpg123-0t64_1.32.5-1ubuntu1.1_arm64.deb"
+   ],
+   "sha256": "7f78498103c42cebe15f1283fb2dd98286069a59f29aca4de372bc98f70d06d2",
+   "kind": "deb",
+   "version": "1.32.5-1ubuntu1.1",
+   "package": "libmpg123-0t64",
+   "source": {
+    "url": "https://launchpad.net/ubuntu/+source/mpg123/1.32.5-1ubuntu1.1",
+    "revision": "1.32.5-1ubuntu1.1"
+   },
+   "license": "Per-file terms in licenses/ubuntu/libmpg123-0t64/copyright",
+   "members": [
+    {"path": "usr/lib/aarch64-linux-gnu/libmpg123.so.0.48.2", "destination": "runtime/files/lib/libmpg123.so.0", "step": "linux"},
+    {"path": "usr/share/doc/libmpg123-0t64/copyright", "destination": "licenses/ubuntu/libmpg123-0t64/copyright", "step": "licenses"}
+   ]
+  },
+  {
+   "id": "libmp3lame0",
+   "file": "libmp3lame0_3.100-6build1_arm64.deb",
+   "urls": [
+    "https://ports.ubuntu.com/ubuntu-ports/pool/main/l/lame/libmp3lame0_3.100-6build1_arm64.deb",
+    "https://launchpad.net/ubuntu/+archive/primary/+files/libmp3lame0_3.100-6build1_arm64.deb"
+   ],
+   "sha256": "a12e5e953294f424fba8a9fa0c47e081a0216150b277c4b02da1468d4b78507f",
+   "kind": "deb",
+   "version": "3.100-6build1",
+   "package": "libmp3lame0",
+   "source": {
+    "url": "https://launchpad.net/ubuntu/+source/lame/3.100-6build1",
+    "revision": "3.100-6build1"
+   },
+   "license": "Per-file terms in licenses/ubuntu/libmp3lame0/copyright",
+   "members": [
+    {"path": "usr/lib/aarch64-linux-gnu/libmp3lame.so.0.0.0", "destination": "runtime/files/lib/libmp3lame.so.0", "step": "linux"},
+    {"path": "usr/share/doc/libmp3lame0/copyright", "destination": "licenses/ubuntu/libmp3lame0/copyright", "step": "licenses"}
+   ]
+  },
+  {
+   "id": "libxcursor1",
+   "file": "libxcursor1_1.2.1-1build1_arm64.deb",
+   "urls": [
+    "https://ports.ubuntu.com/ubuntu-ports/pool/main/libx/libxcursor/libxcursor1_1.2.1-1build1_arm64.deb",
+    "https://launchpad.net/ubuntu/+archive/primary/+files/libxcursor1_1.2.1-1build1_arm64.deb"
+   ],
+   "sha256": "c059273cab51ca26f4776ce169dbfa8d4a442ea15fd1e478b0683156eb430e6b",
+   "kind": "deb",
+   "version": "1:1.2.1-1build1",
+   "package": "libxcursor1",
+   "source": {
+    "url": "https://launchpad.net/ubuntu/+source/libxcursor/1:1.2.1-1build1",
+    "revision": "1:1.2.1-1build1"
+   },
+   "license": "Per-file terms in licenses/ubuntu/libxcursor1/copyright",
+   "members": [
+    {"path": "usr/lib/aarch64-linux-gnu/libXcursor.so.1.0.2", "destination": "runtime/files/lib/libXcursor.so.1", "step": "linux"},
+    {"path": "usr/share/doc/libxcursor1/copyright", "destination": "licenses/ubuntu/libxcursor1/copyright", "step": "licenses"}
+   ]
+  },
+  {
+   "id": "libxfixes3",
+   "file": "libxfixes3_6.0.0-2build1_arm64.deb",
+   "urls": [
+    "https://ports.ubuntu.com/ubuntu-ports/pool/main/libx/libxfixes/libxfixes3_6.0.0-2build1_arm64.deb",
+    "https://launchpad.net/ubuntu/+archive/primary/+files/libxfixes3_6.0.0-2build1_arm64.deb"
+   ],
+   "sha256": "884fc6560c5a8bc91fb6b7d067f557d8088ccee86ad1974b6a57085ac121e8de",
+   "kind": "deb",
+   "version": "1:6.0.0-2build1",
+   "package": "libxfixes3",
+   "source": {
+    "url": "https://launchpad.net/ubuntu/+source/libxfixes/1:6.0.0-2build1",
+    "revision": "1:6.0.0-2build1"
+   },
+   "license": "Per-file terms in licenses/ubuntu/libxfixes3/copyright",
+   "members": [
+    {"path": "usr/lib/aarch64-linux-gnu/libXfixes.so.3.1.0", "destination": "runtime/files/lib/libXfixes.so.3", "step": "linux"},
+    {"path": "usr/share/doc/libxfixes3/copyright", "destination": "licenses/ubuntu/libxfixes3/copyright", "step": "licenses"}
+   ]
+  },
+  {
+   "id": "hangover",
+   "file": "hangover_11.16_ubuntu2404_noble_arm64.tar",
+   "urls": [
+    "https://github.com/AndreRH/hangover/releases/download/hangover-11.16/hangover_11.16_ubuntu2404_noble_arm64.tar"
+   ],
+   "sha256": "94611dad2b23978d35825a018c81b3947caaec174aa04c052849d37bc6a39e72",
+   "kind": "tar",
+   "version": "11.16",
+   "license": "See Wine and FEX notices",
+   "source": {
+    "url": "https://github.com/AndreRH/hangover/tree/hangover-11.16",
+    "revision": "hangover-11.16"
+   }
+  },
+  {
+   "id": "wine-binary",
+   "file": "hangover-wine_11.16~noble_arm64.deb",
+   "parent": "hangover",
+   "parent_member": "hangover-wine_11.16~noble_arm64.deb",
+   "sha256": "f425b2063b069947efcc553215de650fc0217cff19f52274f36f225c048ca5b8",
+   "kind": "deb",
+   "version": "11.16",
+   "license": "LGPL-2.1-or-later",
+   "source": {
+    "url": "https://github.com/AndreRH/wine",
+    "revision": "3ea3a14941b6a122b892c84141ce9662c008081e"
+   },
+   "members": [
+    {"path": "usr/lib/wine/aarch64-unix/crypt32.so", "destination": "runtime-win/files/lib/wine/aarch64-unix/crypt32.so", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-unix/dnsapi.so", "destination": "runtime-win/files/lib/wine/aarch64-unix/dnsapi.so", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-unix/dwrite.so", "destination": "runtime-win/files/lib/wine/aarch64-unix/dwrite.so", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-unix/msv1_0.so", "destination": "runtime-win/files/lib/wine/aarch64-unix/msv1_0.so", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-unix/netapi32.so", "destination": "runtime-win/files/lib/wine/aarch64-unix/netapi32.so", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-unix/nsiproxy.so", "destination": "runtime-win/files/lib/wine/aarch64-unix/nsiproxy.so", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-unix/opengl32.so", "destination": "runtime-win/files/lib/wine/aarch64-unix/opengl32.so", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-unix/secur32.so", "destination": "runtime-win/files/lib/wine/aarch64-unix/secur32.so", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-unix/win32u.so", "destination": "runtime-win/files/lib/wine/aarch64-unix/win32u.so", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-unix/wined3d.so", "destination": "runtime-win/files/lib/wine/aarch64-unix/wined3d.so", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-unix/winex11.so", "destination": "runtime-win/files/lib/wine/aarch64-unix/winex11.so", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-unix/winspool.so", "destination": "runtime-win/files/lib/wine/aarch64-unix/winspool.so", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-unix/ws2_32.so", "destination": "runtime-win/files/lib/wine/aarch64-unix/ws2_32.so", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/advapi32.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/advapi32.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/apisetschema.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/apisetschema.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/avrt.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/avrt.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/bcrypt.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/bcrypt.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/bcryptprimitives.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/bcryptprimitives.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/cfgmgr32.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/cfgmgr32.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/cmd.exe", "destination": "runtime-win/files/lib/wine/aarch64-windows/cmd.exe", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/combase.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/combase.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/comctl32.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/comctl32.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/comdlg32.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/comdlg32.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/coml2.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/coml2.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/crypt32.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/crypt32.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/cryptbase.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/cryptbase.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/cryptsp.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/cryptsp.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/cryptui.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/cryptui.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/d2d1.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/d2d1.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/d3d10.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/d3d10.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/d3d10_1.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/d3d10_1.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/d3d10core.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/d3d10core.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/d3d11.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/d3d11.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/d3dcompiler_47.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/d3dcompiler_47.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/dbghelp.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/dbghelp.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/dcomp.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/dcomp.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/dhcpcsvc.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/dhcpcsvc.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/dnsapi.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/dnsapi.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/dwmapi.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/dwmapi.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/dwrite.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/dwrite.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/dxgi.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/dxgi.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/gdi32.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/gdi32.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/hid.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/hid.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/iertutil.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/iertutil.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/imm32.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/imm32.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/iphlpapi.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/iphlpapi.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/kernel32.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/kernel32.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/kernelbase.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/kernelbase.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/mmdevapi.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/mmdevapi.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/mpr.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/mpr.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/msacm32.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/msacm32.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/msacm32.drv", "destination": "runtime-win/files/lib/wine/aarch64-windows/msacm32.drv", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/msimg32.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/msimg32.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/msv1_0.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/msv1_0.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/msvcp140.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/msvcp140.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/msvcp140_1.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/msvcp140_1.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/msvcp140_2.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/msvcp140_2.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/msvcp140_atomic_wait.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/msvcp140_atomic_wait.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/msvcp_win.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/msvcp_win.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/msvcrt.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/msvcrt.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/mswsock.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/mswsock.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/netapi32.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/netapi32.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/normaliz.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/normaliz.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/nsi.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/nsi.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/nsiproxy.sys", "destination": "runtime-win/files/lib/wine/aarch64-windows/nsiproxy.sys", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/ntdll.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/ntdll.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/ole32.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/ole32.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/oleacc.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/oleacc.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/oleaut32.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/oleaut32.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/opengl32.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/opengl32.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/powrprof.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/powrprof.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/profapi.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/profapi.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/propsys.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/propsys.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/psapi.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/psapi.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/reg.exe", "destination": "runtime-win/files/lib/wine/aarch64-windows/reg.exe", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/rpcrt4.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/rpcrt4.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/rtworkq.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/rtworkq.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/sechost.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/sechost.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/secur32.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/secur32.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/setupapi.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/setupapi.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/shcore.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/shcore.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/shell32.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/shell32.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/shlwapi.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/shlwapi.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/sspicli.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/sspicli.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/ucrtbase.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/ucrtbase.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/urlmon.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/urlmon.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/user32.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/user32.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/userenv.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/userenv.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/usp10.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/usp10.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/vcruntime140.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/vcruntime140.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/vcruntime140_1.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/vcruntime140_1.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/version.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/version.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/vulkan-1.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/vulkan-1.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/win32u.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/win32u.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/windows.gaming.input.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/windows.gaming.input.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/windowscodecs.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/windowscodecs.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/wined3d.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/wined3d.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/winehid.sys", "destination": "runtime-win/files/lib/wine/aarch64-windows/winehid.sys", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/winemapi.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/winemapi.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/winewayland.drv", "destination": "runtime-win/files/lib/wine/aarch64-windows/winewayland.drv", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/winex11.drv", "destination": "runtime-win/files/lib/wine/aarch64-windows/winex11.drv", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/winhttp.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/winhttp.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/wininet.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/wininet.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/winmm.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/winmm.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/winspool.drv", "destination": "runtime-win/files/lib/wine/aarch64-windows/winspool.drv", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/wintrust.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/wintrust.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/wow64.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/wow64.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/wow64win.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/wow64win.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/ws2_32.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/ws2_32.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/xtajit64.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/xtajit64.dll", "step": "wine"},
+    {"path": "usr/share/doc/hangover-wine/copyright", "destination": "licenses/wine-binary/copyright", "step": "licenses"},
+    {"path": "usr/share/wine/fonts/coue1255.fon", "destination": "runtime-win/files/share/wine/fonts/coue1255.fon", "step": "wine"},
+    {"path": "usr/share/wine/fonts/coue1256.fon", "destination": "runtime-win/files/share/wine/fonts/coue1256.fon", "step": "wine"},
+    {"path": "usr/share/wine/fonts/coue1257.fon", "destination": "runtime-win/files/share/wine/fonts/coue1257.fon", "step": "wine"},
+    {"path": "usr/share/wine/fonts/coure.fon", "destination": "runtime-win/files/share/wine/fonts/coure.fon", "step": "wine"},
+    {"path": "usr/share/wine/fonts/couree.fon", "destination": "runtime-win/files/share/wine/fonts/couree.fon", "step": "wine"},
+    {"path": "usr/share/wine/fonts/coureg.fon", "destination": "runtime-win/files/share/wine/fonts/coureg.fon", "step": "wine"},
+    {"path": "usr/share/wine/fonts/courer.fon", "destination": "runtime-win/files/share/wine/fonts/courer.fon", "step": "wine"},
+    {"path": "usr/share/wine/fonts/couret.fon", "destination": "runtime-win/files/share/wine/fonts/couret.fon", "step": "wine"},
+    {"path": "usr/share/wine/fonts/cvgasys.fon", "destination": "runtime-win/files/share/wine/fonts/cvgasys.fon", "step": "wine"},
+    {"path": "usr/share/wine/fonts/hvgasys.fon", "destination": "runtime-win/files/share/wine/fonts/hvgasys.fon", "step": "wine"},
+    {"path": "usr/share/wine/fonts/jsmalle.fon", "destination": "runtime-win/files/share/wine/fonts/jsmalle.fon", "step": "wine"},
+    {"path": "usr/share/wine/fonts/jvgafix.fon", "destination": "runtime-win/files/share/wine/fonts/jvgafix.fon", "step": "wine"},
+    {"path": "usr/share/wine/fonts/jvgasys.fon", "destination": "runtime-win/files/share/wine/fonts/jvgasys.fon", "step": "wine"},
+    {"path": "usr/share/wine/fonts/marlett.ttf", "destination": "runtime-win/files/share/wine/fonts/marlett.ttf", "step": "wine"},
+    {"path": "usr/share/wine/fonts/smae1255.fon", "destination": "runtime-win/files/share/wine/fonts/smae1255.fon", "step": "wine"},
+    {"path": "usr/share/wine/fonts/smae1256.fon", "destination": "runtime-win/files/share/wine/fonts/smae1256.fon", "step": "wine"},
+    {"path": "usr/share/wine/fonts/smae1257.fon", "destination": "runtime-win/files/share/wine/fonts/smae1257.fon", "step": "wine"},
+    {"path": "usr/share/wine/fonts/smalle.fon", "destination": "runtime-win/files/share/wine/fonts/smalle.fon", "step": "wine"},
+    {"path": "usr/share/wine/fonts/smallee.fon", "destination": "runtime-win/files/share/wine/fonts/smallee.fon", "step": "wine"},
+    {"path": "usr/share/wine/fonts/smalleg.fon", "destination": "runtime-win/files/share/wine/fonts/smalleg.fon", "step": "wine"},
+    {"path": "usr/share/wine/fonts/smaller.fon", "destination": "runtime-win/files/share/wine/fonts/smaller.fon", "step": "wine"},
+    {"path": "usr/share/wine/fonts/smallet.fon", "destination": "runtime-win/files/share/wine/fonts/smallet.fon", "step": "wine"},
+    {"path": "usr/share/wine/fonts/ssee1255.fon", "destination": "runtime-win/files/share/wine/fonts/ssee1255.fon", "step": "wine"},
+    {"path": "usr/share/wine/fonts/ssee1256.fon", "destination": "runtime-win/files/share/wine/fonts/ssee1256.fon", "step": "wine"},
+    {"path": "usr/share/wine/fonts/ssee1257.fon", "destination": "runtime-win/files/share/wine/fonts/ssee1257.fon", "step": "wine"},
+    {"path": "usr/share/wine/fonts/ssee874.fon", "destination": "runtime-win/files/share/wine/fonts/ssee874.fon", "step": "wine"},
+    {"path": "usr/share/wine/fonts/ssef1255.fon", "destination": "runtime-win/files/share/wine/fonts/ssef1255.fon", "step": "wine"},
+    {"path": "usr/share/wine/fonts/ssef1256.fon", "destination": "runtime-win/files/share/wine/fonts/ssef1256.fon", "step": "wine"},
+    {"path": "usr/share/wine/fonts/ssef1257.fon", "destination": "runtime-win/files/share/wine/fonts/ssef1257.fon", "step": "wine"},
+    {"path": "usr/share/wine/fonts/ssef874.fon", "destination": "runtime-win/files/share/wine/fonts/ssef874.fon", "step": "wine"},
+    {"path": "usr/share/wine/fonts/sserife.fon", "destination": "runtime-win/files/share/wine/fonts/sserife.fon", "step": "wine"},
+    {"path": "usr/share/wine/fonts/sserifee.fon", "destination": "runtime-win/files/share/wine/fonts/sserifee.fon", "step": "wine"},
+    {"path": "usr/share/wine/fonts/sserifeg.fon", "destination": "runtime-win/files/share/wine/fonts/sserifeg.fon", "step": "wine"},
+    {"path": "usr/share/wine/fonts/sserifer.fon", "destination": "runtime-win/files/share/wine/fonts/sserifer.fon", "step": "wine"},
+    {"path": "usr/share/wine/fonts/sserifet.fon", "destination": "runtime-win/files/share/wine/fonts/sserifet.fon", "step": "wine"},
+    {"path": "usr/share/wine/fonts/sseriff.fon", "destination": "runtime-win/files/share/wine/fonts/sseriff.fon", "step": "wine"},
+    {"path": "usr/share/wine/fonts/sseriffe.fon", "destination": "runtime-win/files/share/wine/fonts/sseriffe.fon", "step": "wine"},
+    {"path": "usr/share/wine/fonts/sseriffg.fon", "destination": "runtime-win/files/share/wine/fonts/sseriffg.fon", "step": "wine"},
+    {"path": "usr/share/wine/fonts/sseriffr.fon", "destination": "runtime-win/files/share/wine/fonts/sseriffr.fon", "step": "wine"},
+    {"path": "usr/share/wine/fonts/sserifft.fon", "destination": "runtime-win/files/share/wine/fonts/sserifft.fon", "step": "wine"},
+    {"path": "usr/share/wine/fonts/svgasys.fon", "destination": "runtime-win/files/share/wine/fonts/svgasys.fon", "step": "wine"},
+    {"path": "usr/share/wine/fonts/symbol.ttf", "destination": "runtime-win/files/share/wine/fonts/symbol.ttf", "step": "wine"},
+    {"path": "usr/share/wine/fonts/tahoma.ttf", "destination": "runtime-win/files/share/wine/fonts/tahoma.ttf", "step": "wine"},
+    {"path": "usr/share/wine/fonts/tahomabd.ttf", "destination": "runtime-win/files/share/wine/fonts/tahomabd.ttf", "step": "wine"},
+    {"path": "usr/share/wine/fonts/vgafix.fon", "destination": "runtime-win/files/share/wine/fonts/vgafix.fon", "step": "wine"},
+    {"path": "usr/share/wine/fonts/vgas1255.fon", "destination": "runtime-win/files/share/wine/fonts/vgas1255.fon", "step": "wine"},
+    {"path": "usr/share/wine/fonts/vgas1256.fon", "destination": "runtime-win/files/share/wine/fonts/vgas1256.fon", "step": "wine"},
+    {"path": "usr/share/wine/fonts/vgas1257.fon", "destination": "runtime-win/files/share/wine/fonts/vgas1257.fon", "step": "wine"},
+    {"path": "usr/share/wine/fonts/vgas874.fon", "destination": "runtime-win/files/share/wine/fonts/vgas874.fon", "step": "wine"},
+    {"path": "usr/share/wine/fonts/vgasys.fon", "destination": "runtime-win/files/share/wine/fonts/vgasys.fon", "step": "wine"},
+    {"path": "usr/share/wine/fonts/vgasyse.fon", "destination": "runtime-win/files/share/wine/fonts/vgasyse.fon", "step": "wine"},
+    {"path": "usr/share/wine/fonts/vgasysg.fon", "destination": "runtime-win/files/share/wine/fonts/vgasysg.fon", "step": "wine"},
+    {"path": "usr/share/wine/fonts/vgasysr.fon", "destination": "runtime-win/files/share/wine/fonts/vgasysr.fon", "step": "wine"},
+    {"path": "usr/share/wine/fonts/vgasyst.fon", "destination": "runtime-win/files/share/wine/fonts/vgasyst.fon", "step": "wine"},
+    {"path": "usr/share/wine/fonts/webdings.ttf", "destination": "runtime-win/files/share/wine/fonts/webdings.ttf", "step": "wine"},
+    {"path": "usr/share/wine/fonts/wingding.ttf", "destination": "runtime-win/files/share/wine/fonts/wingding.ttf", "step": "wine"},
+    {"path": "usr/share/wine/nls/c_037.nls", "destination": "runtime-win/files/share/wine/nls/c_037.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/c_10000.nls", "destination": "runtime-win/files/share/wine/nls/c_10000.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/c_10001.nls", "destination": "runtime-win/files/share/wine/nls/c_10001.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/c_10002.nls", "destination": "runtime-win/files/share/wine/nls/c_10002.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/c_10003.nls", "destination": "runtime-win/files/share/wine/nls/c_10003.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/c_10004.nls", "destination": "runtime-win/files/share/wine/nls/c_10004.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/c_10005.nls", "destination": "runtime-win/files/share/wine/nls/c_10005.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/c_10006.nls", "destination": "runtime-win/files/share/wine/nls/c_10006.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/c_10007.nls", "destination": "runtime-win/files/share/wine/nls/c_10007.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/c_10008.nls", "destination": "runtime-win/files/share/wine/nls/c_10008.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/c_10010.nls", "destination": "runtime-win/files/share/wine/nls/c_10010.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/c_10017.nls", "destination": "runtime-win/files/share/wine/nls/c_10017.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/c_10021.nls", "destination": "runtime-win/files/share/wine/nls/c_10021.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/c_10029.nls", "destination": "runtime-win/files/share/wine/nls/c_10029.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/c_10079.nls", "destination": "runtime-win/files/share/wine/nls/c_10079.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/c_10081.nls", "destination": "runtime-win/files/share/wine/nls/c_10081.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/c_10082.nls", "destination": "runtime-win/files/share/wine/nls/c_10082.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/c_1026.nls", "destination": "runtime-win/files/share/wine/nls/c_1026.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/c_1250.nls", "destination": "runtime-win/files/share/wine/nls/c_1250.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/c_1251.nls", "destination": "runtime-win/files/share/wine/nls/c_1251.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/c_1252.nls", "destination": "runtime-win/files/share/wine/nls/c_1252.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/c_1253.nls", "destination": "runtime-win/files/share/wine/nls/c_1253.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/c_1254.nls", "destination": "runtime-win/files/share/wine/nls/c_1254.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/c_1255.nls", "destination": "runtime-win/files/share/wine/nls/c_1255.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/c_1256.nls", "destination": "runtime-win/files/share/wine/nls/c_1256.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/c_1257.nls", "destination": "runtime-win/files/share/wine/nls/c_1257.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/c_1258.nls", "destination": "runtime-win/files/share/wine/nls/c_1258.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/c_1361.nls", "destination": "runtime-win/files/share/wine/nls/c_1361.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/c_20127.nls", "destination": "runtime-win/files/share/wine/nls/c_20127.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/c_20866.nls", "destination": "runtime-win/files/share/wine/nls/c_20866.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/c_20932.nls", "destination": "runtime-win/files/share/wine/nls/c_20932.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/c_20949.nls", "destination": "runtime-win/files/share/wine/nls/c_20949.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/c_21866.nls", "destination": "runtime-win/files/share/wine/nls/c_21866.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/c_28591.nls", "destination": "runtime-win/files/share/wine/nls/c_28591.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/c_28592.nls", "destination": "runtime-win/files/share/wine/nls/c_28592.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/c_28593.nls", "destination": "runtime-win/files/share/wine/nls/c_28593.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/c_28594.nls", "destination": "runtime-win/files/share/wine/nls/c_28594.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/c_28595.nls", "destination": "runtime-win/files/share/wine/nls/c_28595.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/c_28596.nls", "destination": "runtime-win/files/share/wine/nls/c_28596.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/c_28597.nls", "destination": "runtime-win/files/share/wine/nls/c_28597.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/c_28598.nls", "destination": "runtime-win/files/share/wine/nls/c_28598.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/c_28599.nls", "destination": "runtime-win/files/share/wine/nls/c_28599.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/c_28603.nls", "destination": "runtime-win/files/share/wine/nls/c_28603.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/c_28605.nls", "destination": "runtime-win/files/share/wine/nls/c_28605.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/c_437.nls", "destination": "runtime-win/files/share/wine/nls/c_437.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/c_500.nls", "destination": "runtime-win/files/share/wine/nls/c_500.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/c_708.nls", "destination": "runtime-win/files/share/wine/nls/c_708.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/c_720.nls", "destination": "runtime-win/files/share/wine/nls/c_720.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/c_737.nls", "destination": "runtime-win/files/share/wine/nls/c_737.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/c_775.nls", "destination": "runtime-win/files/share/wine/nls/c_775.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/c_850.nls", "destination": "runtime-win/files/share/wine/nls/c_850.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/c_852.nls", "destination": "runtime-win/files/share/wine/nls/c_852.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/c_855.nls", "destination": "runtime-win/files/share/wine/nls/c_855.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/c_857.nls", "destination": "runtime-win/files/share/wine/nls/c_857.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/c_860.nls", "destination": "runtime-win/files/share/wine/nls/c_860.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/c_861.nls", "destination": "runtime-win/files/share/wine/nls/c_861.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/c_862.nls", "destination": "runtime-win/files/share/wine/nls/c_862.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/c_863.nls", "destination": "runtime-win/files/share/wine/nls/c_863.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/c_864.nls", "destination": "runtime-win/files/share/wine/nls/c_864.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/c_865.nls", "destination": "runtime-win/files/share/wine/nls/c_865.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/c_866.nls", "destination": "runtime-win/files/share/wine/nls/c_866.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/c_869.nls", "destination": "runtime-win/files/share/wine/nls/c_869.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/c_874.nls", "destination": "runtime-win/files/share/wine/nls/c_874.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/c_875.nls", "destination": "runtime-win/files/share/wine/nls/c_875.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/c_932.nls", "destination": "runtime-win/files/share/wine/nls/c_932.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/c_936.nls", "destination": "runtime-win/files/share/wine/nls/c_936.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/c_949.nls", "destination": "runtime-win/files/share/wine/nls/c_949.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/c_950.nls", "destination": "runtime-win/files/share/wine/nls/c_950.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/icudtl.dat", "destination": "runtime-win/files/share/wine/nls/icudtl.dat", "step": "wine"},
+    {"path": "usr/share/wine/nls/l_intl.nls", "destination": "runtime-win/files/share/wine/nls/l_intl.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/locale.nls", "destination": "runtime-win/files/share/wine/nls/locale.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/normidna.nls", "destination": "runtime-win/files/share/wine/nls/normidna.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/normnfc.nls", "destination": "runtime-win/files/share/wine/nls/normnfc.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/normnfd.nls", "destination": "runtime-win/files/share/wine/nls/normnfd.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/normnfkc.nls", "destination": "runtime-win/files/share/wine/nls/normnfkc.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/normnfkd.nls", "destination": "runtime-win/files/share/wine/nls/normnfkd.nls", "step": "wine"},
+    {"path": "usr/share/wine/nls/sortdefault.nls", "destination": "runtime-win/files/share/wine/nls/sortdefault.nls", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/aclui.dll", "destination": "wine-prefix/drive_c/windows/system32/aclui.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/cryptnet.dll", "destination": "wine-prefix/drive_c/windows/system32/cryptnet.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/imagehlp.dll", "destination": "wine-prefix/drive_c/windows/system32/imagehlp.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/ncrypt.dll", "destination": "wine-prefix/drive_c/windows/system32/ncrypt.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/rsaenh.dll", "destination": "wine-prefix/drive_c/windows/system32/rsaenh.dll", "step": "wine"}
+   ]
+  },
+  {
+   "id": "fex",
+   "file": "hangover-libarm64ecfex_11.16_arm64.deb",
+   "parent": "hangover",
+   "parent_member": "hangover-libarm64ecfex_11.16_arm64.deb",
+   "sha256": "a4a197b04f63fd340bfdfe53049be6abd196e23b4c1c528cc80536b363e19ad0",
+   "kind": "deb",
+   "version": "11.16",
+   "license": "MIT",
+   "source": {
+    "url": "https://github.com/AndreRH/FEX",
+    "revision": "fa556167d5a64ec7adb5503c2aa15b169c292cac"
+   },
+   "members": [
+    {"path": "usr/lib/wine/aarch64-windows/libarm64ecfex.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/libarm64ecfex.dll", "step": "wine"},
+    {"path": "usr/share/doc/hangover-libarm64ecfex/copyright", "destination": "licenses/fex/copyright", "step": "licenses"}
+   ]
+  },
+  {
+   "id": "wine-source",
+   "file": "wine-3ea3a14941b6a122b892c84141ce9662c008081e.tar.gz",
+   "urls": [
+    "https://github.com/AndreRH/wine/archive/3ea3a14941b6a122b892c84141ce9662c008081e.tar.gz"
+   ],
+   "sha256": "7dedbe9d9f207a0ba83d9598019e85971490f680a80a3a24449404f050d886d9",
+   "kind": "source",
+   "version": "11.16",
+   "license": "LGPL-2.1-or-later",
+   "source": {
+    "url": "https://github.com/AndreRH/wine/archive/3ea3a14941b6a122b892c84141ce9662c008081e.tar.gz",
+    "revision": "3ea3a14941b6a122b892c84141ce9662c008081e"
+   }
+  },
+  {
+   "id": "worker-source",
+   "file": "vst-audio-e63607d4ea533377c2d9194a10ddc3ed10754582.tar.gz",
+   "urls": [
+    "https://github.com/115dkk/vst-audio/archive/e63607d4ea533377c2d9194a10ddc3ed10754582.tar.gz"
+   ],
+   "sha256": "b7581992b8bc451cf3d0f43749d2fdddf22b40c9fbadb24373d048fe99fa0a50",
+   "kind": "source",
+   "version": "0.14.0",
+   "license": "MIT OR Apache-2.0; ISC DPF notices",
+   "source": {
+    "url": "https://github.com/115dkk/vst-audio/archive/e63607d4ea533377c2d9194a10ddc3ed10754582.tar.gz",
+    "revision": "e63607d4ea533377c2d9194a10ddc3ed10754582"
+   }
+  },
+  {
+   "id": "product",
+   "file": "EqualizerAPO-XT-x64-sse2-2.94.0-x64-sse2-full.nupkg",
+   "urls": [
+    "https://github.com/115dkk/EqualizerAPO-XT/releases/download/v2.94.0/EqualizerAPO-XT-x64-sse2-2.94.0-x64-sse2-full.nupkg"
+   ],
+   "sha256": "b535c874cba599e4cb1216d090227f21fc15406c13e35df1e7120eb310bc2557",
+   "kind": "zip",
+   "version": "2.94.0 x64-sse2",
+   "license": "GPL-2.0-or-later (product code); bundled third-party notices",
+   "source": {
+    "url": "https://github.com/115dkk/EqualizerAPO-XT/tree/v2.94.0",
+    "revision": "v2.94.0"
+   },
+   "members": [
+    {"path": "lib/app/EqualizerAPOHost.exe", "destination": "wine-prefix/drive_c/app/H.exe", "step": "windows"},
+    {"path": "lib/app/FLAC.dll", "destination": "wine-prefix/drive_c/app/FLAC.dll", "step": "windows"},
+    {"path": "lib/app/fftw3.dll", "destination": "wine-prefix/drive_c/app/fftw3.dll", "step": "windows"},
+    {"path": "lib/app/libmp3lame.dll", "destination": "wine-prefix/drive_c/app/libmp3lame.dll", "step": "windows"},
+    {"path": "lib/app/mpg123.dll", "destination": "wine-prefix/drive_c/app/mpg123.dll", "step": "windows"},
+    {"path": "lib/app/ogg.dll", "destination": "wine-prefix/drive_c/app/ogg.dll", "step": "windows"},
+    {"path": "lib/app/opus.dll", "destination": "wine-prefix/drive_c/app/opus.dll", "step": "windows"},
+    {"path": "lib/app/sndfile.dll", "destination": "wine-prefix/drive_c/app/sndfile.dll", "step": "windows"},
+    {"path": "lib/app/vorbis.dll", "destination": "wine-prefix/drive_c/app/vorbis.dll", "step": "windows"},
+    {"path": "lib/app/vorbisenc.dll", "destination": "wine-prefix/drive_c/app/vorbisenc.dll", "step": "windows"},
+    {"path": "lib/app/License.txt", "destination": "licenses/product/License.txt", "step": "licenses"},
+    {"path": "lib/app/License-gpl-3.0.txt", "destination": "licenses/product/License-gpl-3.0.txt", "step": "licenses"},
+    {"path": "lib/app/ThirdPartyNotices.txt", "destination": "licenses/product/ThirdPartyNotices.txt", "step": "licenses"}
+   ]
+  }
+ ]
+}

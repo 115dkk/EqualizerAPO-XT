@@ -243,6 +243,23 @@ if(EAPO_VST_WINE_HOST)
     add_dependencies(WineHostTests WineHostTestServer WineHostTestLauncher)
 endif()
 
+# The program the app's native library folder carries under two names. It
+# starts Wine and its server through the GNU loader that
+# android/scripts/build-vst-runtime.sh puts beside it.
+if(ANDROID AND EAPO_VST_WINE_HOST)
+    set(VST_NATIVE_DIR "${CMAKE_CURRENT_BINARY_DIR}/vst-native")
+    add_executable(VstWineLauncher ${EAPO_ROOT}/android/winehost/launcher.c)
+    set_target_properties(VstWineLauncher PROPERTIES
+        C_STANDARD 11
+        OUTPUT_NAME "libvst_wine.so"
+        RUNTIME_OUTPUT_DIRECTORY "${VST_NATIVE_DIR}")
+    target_compile_options(VstWineLauncher PRIVATE -Wall -Wextra -Werror)
+    target_link_options(VstWineLauncher PRIVATE -Wl,-z,max-page-size=16384)
+    add_custom_command(TARGET VstWineLauncher POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy "$<TARGET_FILE:VstWineLauncher>" "${VST_NATIVE_DIR}/libvst_wineserver.so"
+        VERBATIM)
+endif()
+
 set(HYBRID_CONV_TEST_SOURCES
     ${EAPO_ROOT}/Tests/HybridConvTests/HybridConvTests.cpp
     ${EAPO_ROOT}/Tests/HybridConvTests/AllPassTests.cpp

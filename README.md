@@ -184,10 +184,11 @@ Current work areas:
     that was actually playing, in the same test app: one Linux plug-in and
     three Windows ones, the heaviest of which needs 20 ms more delay to
     keep up without missed blocks. The filter that connects Windows
-    plug-ins is now in the repository; those runtimes are not in the
-    repository or in any release yet. The design and the measurements are
-    in [ADR 0002](docs/adr/0002-android-port.md) (Korean). Putting those
-    runtimes into the app and distribution are still open.
+    plug-ins is in the repository, and the build now makes those runtimes
+    from pinned inputs and packs them into the APK. The app does not unpack
+    or use them yet. The design and the measurements are in
+    [ADR 0002](docs/adr/0002-android-port.md) (Korean). Connecting the app
+    to the packed runtimes and distribution are still open.
 
 ## Features
 

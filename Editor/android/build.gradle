@@ -54,7 +54,7 @@ android {
             res.srcDirs = [qtAndroidDir + '/res', 'res']
             resources.srcDirs = ['resources']
             renderscript.srcDirs = ['src']
-            assets.srcDirs = ['assets']
+            assets.srcDirs = ['assets', '../vst-assets']
             jniLibs.srcDirs = ['libs', '../vst-jni']
         }
         test {
@@ -73,7 +73,8 @@ android {
     }
 
     aaptOptions {
-        noCompress 'rcc'
+        // The VST runtime archive is compressed already and is read as a stream.
+        noCompress 'rcc', 'zip'
     }
 
     packagingOptions {
@@ -82,6 +83,8 @@ android {
             // Override Qt's legacyPackaging=false so installation extracts it.
             useLegacyPackaging = true
             keepDebugSymbols += '**/libvst_audio_worker.so'
+            // The GNU loader and the launchers of the VST runtime are programs too.
+            keepDebugSymbols += ['**/libvst_rtld.so', '**/libvst_wine.so', '**/libvst_wineserver.so']
         }
     }
 
