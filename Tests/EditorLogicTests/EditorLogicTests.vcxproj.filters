@@ -233,6 +233,15 @@
     <ClCompile Include="MainWindowStateTests.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="SingleInstanceTests.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Editor\helpers\SingleInstance.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\Editor\helpers\SingleInstance.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClCompile Include="TroubleshootingNoticesTests.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>

@@ -40,6 +40,7 @@
 // the picker, the device classes and the legacy factory interfaces.
 #include "engine/ConfigLoadTrace.h"
 #include "Editor/helpers/DisableWheelFilter.h"
+#include "Editor/import/ImportManifest.h"
 #include "Editor/widgets/FilterListModel.h"
 #include "Editor/widgets/FilterListUndo.h"
 
@@ -201,6 +202,9 @@ public:
 	void setConfigPathAccessor(std::function<QString()> accessor);
 
 	void openConfig(QString path);
+	// A row imported files into the config directory (the Include card's
+	// Import): the window moves a tab that has an original open to its copy.
+	void reportImportedFiles(const QVector<EqAPO::Import::PlacedFile>& placed);
 
 	int getPreferredWidth();
 	void updateSizeHints();
@@ -245,6 +249,7 @@ signals:
 	// any future harness).
 	void configOpenRequested(const QString& path);
 	void analysisUpdateRequested();
+	void filesImported(const QVector<EqAPO::Import::PlacedFile>& placed);
 
 public slots:
 	// Announces an edit already written into the document (linesChanged).

@@ -35,6 +35,9 @@ struct ExecutionResult
     int filesAlreadyInPlace = 0;
     // Absolute destinations that already name the source file, for per-file grants.
     QStringList alreadyInPlace;
+    // Every item now at its destination, copied or already there, in
+    // manifest order.
+    QVector<PlacedFile> placed;
     int filesRemovedFromSource = 0;
     qint64 bytesCopied = 0;
     QStringList warnings;

@@ -986,6 +986,9 @@ include(skins/matrix/matrix.pri)
 win32: QMAKE_LIBDIR += $$LIBSNDFILE_LIB $$FFTW_LIB $$MUPARSERX_LIB $$VELOPACK_LIB
 HEADERS += widgets/cards/VstCardBackend.h
 win32: SOURCES += widgets/cards/VstCardBackendWin.cpp
+# One Editor per session; the POSIX Editor has its own main and no such rule.
+win32: HEADERS += helpers/SingleInstance.h
+win32: SOURCES += helpers/SingleInstance.cpp
 android: include(android.pri)
 linux:!android: include(linuxhost.pri)
 

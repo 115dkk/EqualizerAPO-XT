@@ -205,6 +205,7 @@ ExecutionResult ImportExecutor::execute(const ImportManifest& manifest, const QS
         {
             ++result.filesAlreadyInPlace;
             result.alreadyInPlace.append(destAbs);
+            result.placed.append({item.sourceAbsolute, destAbs});
             continue;
         }
 
@@ -247,6 +248,7 @@ ExecutionResult ImportExecutor::execute(const ImportManifest& manifest, const QS
         }
 
         ++result.filesCopied;
+        result.placed.append({item.sourceAbsolute, destAbs});
         const qint64 sourceSize = QFileInfo(item.sourceAbsolute).size();
         result.bytesCopied += sourceSize >= 0 ? sourceSize : item.sizeBytes;
 

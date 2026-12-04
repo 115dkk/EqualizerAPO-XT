@@ -184,6 +184,12 @@ void FilterTable::openConfig(QString path)
 	emit configOpenRequested(path);
 }
 
+void FilterTable::reportImportedFiles(const QVector<EqAPO::Import::PlacedFile>& placed)
+{
+	if (!placed.isEmpty())
+		emit filesImported(placed);
+}
+
 void FilterTable::savePreferences()
 {
 	const QString configPath = getConfigPath();

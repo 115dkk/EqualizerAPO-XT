@@ -109,6 +109,11 @@ public:
 	void doChecks();
 	void runDeviceSelector();
 	void load(QString path);
+#ifdef Q_OS_WIN
+	// Makes this window the one a second Editor start hands its files to
+	// (SingleInstance.h). Call after show(), once the window has its handle.
+	void acceptForwardedLaunches();
+#endif
 	bool isEmpty();
 	bool shouldRestart();
 	void startAnalysis();
@@ -336,6 +341,10 @@ private:
 	// Writes the document's title (with its unsaved-changes '*') and path
 	// into its tab.
 	void showDocumentTitle(const OpenDocument& document);
+	// A row imported files into the config directory: a tab showing one of
+	// the originals now shows its copy (DocumentPaths::followImport), with
+	// its rows rebuilt so relative references resolve from the copy's folder.
+	void followImportedFiles(const QVector<EqAPO::Import::PlacedFile>& placed);
 	void updateDirtyStatus();
 	// Runs an instant-mode save that is still waiting out its debounce, so
 	// closing a tab or the window inside that window does not drop the last
@@ -431,6 +440,13 @@ private:
 	// the frame (WindowFrameHitTest::forwardFromChild).
 #ifdef Q_OS_WIN
 	std::unique_ptr<WindowFrameHitTest::ChildHitForwarder> frameChildForwarder;
+	// A second start's WM_COPYDATA (SingleInstance::sendArguments): brings
+	// the window forward and opens the files it names. False for any other
+	// message.
+	bool takeForwardedLaunch(void* message, qintptr* result);
+	// The handle acceptForwardedLaunches marked; the mark comes off before
+	// the window is destroyed.
+	WId forwardedLaunchWindow = 0;
 #endif
 	// Bottom-centre notice for the staged auto-update (created on demand).
 	UpdateToast* updateToast = nullptr;

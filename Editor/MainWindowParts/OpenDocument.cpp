@@ -56,6 +56,12 @@ void DocumentState::savedAs(QString newTitle, QString newPath)
 	unsaved = false;
 }
 
+void DocumentState::movedTo(QString newTitle, QString newPath)
+{
+	titleText = std::move(newTitle);
+	filePath = std::move(newPath);
+}
+
 QString DocumentSaveCore::targetPath(const DocumentState& document, DocumentSaveReason reason,
 	const QString& newPath)
 {
@@ -150,6 +156,32 @@ OpenDocument::OpenDocument(QWidget* page, FilterTable* table, DocumentState stat
 	: page(page), table(table), state(std::move(state))
 {
 	saveTimer.setSingleShot(true);
+}
+
+QStringList DocumentPaths::followImport(const QStringList& openPaths,
+	const QVector<EqAPO::Import::PlacedFile>& placed)
+{
+	QStringList targets;
+	targets.reserve(openPaths.size());
+	QStringList occupied = openPaths;
+	for (const QString& path : openPaths)
+	{
+		QString target;
+		for (const EqAPO::Import::PlacedFile& file : placed)
+		{
+			if (!sameFile(path, file.source))
+				continue;
+			// A file that was already in place has nowhere else to go.
+			if (!sameFile(file.source, file.destination) && findOpenDocument(occupied, file.destination) < 0)
+			{
+				target = QDir::toNativeSeparators(QDir::cleanPath(file.destination));
+				occupied.append(target);
+			}
+			break;
+		}
+		targets.append(target);
+	}
+	return targets;
 }
 
 QStringList DocumentPaths::stackOverHome(const QStringList& openPaths, const QString& homePath, bool homeExists)

@@ -10,7 +10,9 @@
 
 #include <QObject>
 #include <QString>
+#include <QVector>
 
+#include "Editor/import/ImportManifest.h"
 #include "ReferenceCardView.h"
 #include "ReferencePresence.h"
 #include "ReferenceProbeRequests.h"
@@ -86,7 +88,27 @@ public:
 	// be (ConfigPathPolicy, the check it makes when it loads the line), then
 	// LOCAL SERVICE's rights on the file.
 	static QString audioServiceProblem(const QString& absolutePath, const QString& configPath);
+	// Copies the resolved file and what it depends on into
+	// importDirectory(configPath, configRoot()) and writes the reference to
+	// the copy, read from configPath's folder like a chosen file
+	// (displayPathForBaseDirectory). Returns false when nothing was imported.
 	bool importIntoConfig(QWidget* parent, const QString& configPath, bool pluginLibrary = false);
+	// The files the last successful import placed, so the caller can move
+	// what still names an original (an open tab) to its copy. Empty before
+	// the first import and after one that failed.
+	const QVector<EqAPO::Import::PlacedFile>& lastImport() const;
+
+	// The configuration root the audio service reads config.txt from. The
+	// main window sets it once; empty until then (and in the tests that do
+	// not set it).
+	static void setConfigRoot(const QString& directory);
+	static const QString& configRoot();
+	// Where importing a file that a line of configPath names puts the copy:
+	// the line's own folder while that folder is inside configRoot, or when
+	// no root is known; otherwise configRoot itself. A file opened from
+	// Downloads used to import "into" Downloads, where the audio service
+	// still cannot read it, and the grant for a file already there failed.
+	static QString importDirectory(const QString& configPath, const QString& configRoot);
 
 	// The two answers audioServiceProblem can give besides "it will", before
 	// they are put into words. audioServiceVerdict touches the file system and
@@ -184,4 +206,5 @@ private:
 	ReferenceCardKind referenceKind;
 	QString written;
 	QString resolved;
+	QVector<EqAPO::Import::PlacedFile> placedByLastImport;
 };

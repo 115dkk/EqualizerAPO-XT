@@ -5,6 +5,7 @@
 	SPDX-License-Identifier: GPL-2.0-or-later
 */
 
+#include <optional>
 #include <sstream>
 #include <QDrag>
 #include <QElapsedTimer>
@@ -38,6 +39,9 @@
 #include "audio/ChannelLayout.h"
 #include "Editor/helpers/GUIChannelHelper.h"
 #include "Editor/helpers/GUIHelper.h"
+#ifdef Q_OS_WIN
+#include "Editor/helpers/SingleInstance.h"
+#endif
 #include "version.h"
 #include "FilterTable.h"
 #include "ConfigFileCodec.h"
@@ -101,6 +105,74 @@ void MainWindow::load(QString path)
 
 	RecentFiles::remember(recentFiles, path);
 	updateRecentFiles();
+}
+
+#ifdef Q_OS_WIN
+void MainWindow::acceptForwardedLaunches()
+{
+	forwardedLaunchWindow = winId();
+	SingleInstance::markWindow(reinterpret_cast<HWND>(forwardedLaunchWindow));
+}
+
+bool MainWindow::takeForwardedLaunch(void* message, qintptr* result)
+{
+	const MSG* msg = static_cast<const MSG*>(message);
+	if (forwardedLaunchWindow == 0 || msg->message != WM_COPYDATA)
+		return false;
+	const std::optional<QStringList> arguments =
+		SingleInstance::decodeArguments(reinterpret_cast<const COPYDATASTRUCT*>(msg->lParam));
+	if (!arguments)
+		return false;
+
+	// The sender waits inside SendMessage; open the files after answering.
+	const QStringList files = SingleInstance::launchFiles(*arguments);
+	QTimer::singleShot(0, this, [this, files]() {
+		if (isMinimized())
+			setWindowState(windowState() & ~Qt::WindowMinimized);
+		show();
+		raise();
+		activateWindow();
+		// The second start passed its foreground right on to this process.
+		SetForegroundWindow(reinterpret_cast<HWND>(winId()));
+		// Read against the configuration folder, as main() reads a first
+		// start's files.
+		for (const QString& file : files)
+			load(configDir.absoluteFilePath(file));
+	});
+	*result = TRUE;
+	return true;
+}
+#endif
+
+void MainWindow::followImportedFiles(const QVector<EqAPO::Import::PlacedFile>& placed)
+{
+	QStringList openPaths;
+	QList<FilterTable*> tables;
+	forEachFilterTable([&](int, FilterTable* filterTable) {
+		openPaths.append(filterTable->getConfigPath());
+		tables.append(filterTable);
+	});
+	const QStringList targets = DocumentPaths::followImport(openPaths, placed);
+	bool moved = false;
+	for (int i = 0; i < targets.size(); ++i)
+	{
+		OpenDocument* document = documentForTable(tables[i]);
+		if (targets[i].isEmpty() || document == nullptr)
+			continue;
+		TraceF(L"Import moved the open %s to %s", openPaths[i].toStdWString().c_str(),
+			targets[i].toStdWString().c_str());
+		document->state.movedTo(QFileInfo(targets[i]).fileName(), targets[i]);
+		showDocumentTitle(*document);
+		// The rows resolved their relative files from the original's folder.
+		tables[i]->updateGuis();
+		RecentFiles::remember(recentFiles, targets[i]);
+		moved = true;
+	}
+	if (!moved)
+		return;
+	updateRecentFiles();
+	updateDirtyStatus();
+	startAnalysis();
 }
 
 DocumentSaveTransition MainWindow::saveDocument(OpenDocument& document,

@@ -139,11 +139,16 @@ void MainWindow::paintEvent(QPaintEvent* event)
 bool MainWindow::nativeEvent(const QByteArray& eventType, void* message, qintptr* result)
 {
 #ifdef Q_OS_WIN
-	if (!useCustomFrame || eventType != QByteArrayLiteral("windows_generic_MSG"))
+	if (eventType != QByteArrayLiteral("windows_generic_MSG"))
 		return QMainWindow::nativeEvent(eventType, message, result);
 
+	// A second Editor start handing over its files (SingleInstance.h); the
+	// stock caption gets these too.
+	if (takeForwardedLaunch(message, result))
+		return true;
+
 	MSG* msg = static_cast<MSG*>(message);
-	if (WindowFrameHitTest::handle(this, titleBar, msg, result))
+	if (useCustomFrame && WindowFrameHitTest::handle(this, titleBar, msg, result))
 		return true;
 
 #endif

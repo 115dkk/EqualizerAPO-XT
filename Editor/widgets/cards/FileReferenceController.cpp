@@ -201,6 +201,50 @@ FileReferenceController::Policy forThisPlatform(FileReferenceController::Policy 
 
 // Written at start-up (or by a test) on the UI thread, read there too.
 FileReferenceController::Policy installedPolicy = forThisPlatform({});
+QString installedConfigRoot;
+
+#ifdef Q_OS_WIN
+constexpr auto pathCase = Qt::CaseInsensitive;
+#else
+constexpr auto pathCase = Qt::CaseSensitive;
+#endif
+
+// Both clean absolute paths with '/' separators.
+bool atOrBelow(const QString& path, const QString& root)
+{
+	if (QString::compare(path, root, pathCase) == 0)
+		return true;
+	const QString prefix = root.endsWith(QLatin1Char('/')) ? root : root + QLatin1Char('/');
+	return path.startsWith(prefix, pathCase);
+}
+}
+
+void FileReferenceController::setConfigRoot(const QString& directory)
+{
+	installedConfigRoot = directory;
+}
+
+const QString& FileReferenceController::configRoot()
+{
+	return installedConfigRoot;
+}
+
+QString FileReferenceController::importDirectory(const QString& configPath, const QString& configRoot)
+{
+	const QString root = configRoot.isEmpty()
+		? QString()
+		: QDir::cleanPath(QDir(configRoot).absolutePath());
+	if (configPath.isEmpty())
+		return root;
+	const QString lineDirectory = QDir::cleanPath(QFileInfo(configPath).absolutePath());
+	if (root.isEmpty() || atOrBelow(lineDirectory, root))
+		return lineDirectory;
+	return root;
+}
+
+const QVector<EqAPO::Import::PlacedFile>& FileReferenceController::lastImport() const
+{
+	return placedByLastImport;
 }
 
 void FileReferenceController::installPolicy(const Policy& policy)
