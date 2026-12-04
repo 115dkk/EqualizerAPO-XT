@@ -961,49 +961,46 @@ Wählen Sie eine andere Datei oder ändern Sie die Konfiguration des Geräts.</t
 <context>
     <name>DitherCardEditor</name>
     <message>
-        <location filename="../widgets/cards/DitherCardEditor.cpp" line="65"/>
-        <source>Off</source>
-        <translation>Aus</translation>
-    </message>
-    <message>
-        <location filename="../widgets/cards/DitherCardEditor.cpp" line="65"/>
-        <source>No dither</source>
-        <translation>Kein Dither</translation>
-    </message>
-    <message>
-        <location filename="../widgets/cards/DitherCardEditor.cpp" line="67"/>
+        <location filename="../widgets/cards/DitherCardEditor.cpp" line="83"/>
         <source>Triangular dither, the textbook method. It turns quantization distortion into a steady noise floor.</source>
         <translation>Dreieckverteilter Dither, die Lehrbuchmethode. Er wandelt Quantisierungsverzerrungen in ein gleichmäßiges Grundrauschen um.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/DitherCardEditor.cpp" line="69"/>
+        <location filename="../widgets/cards/DitherCardEditor.cpp" line="85"/>
         <source>Airwindows NotJustAnotherDither. No random noise: it pushes the rounding error toward high frequencies by feeding it back. Low-level harmonics stay partly audible.</source>
         <translation>Airwindows NotJustAnotherDither. Kein Zufallsrauschen: Durch Rückkopplung verschiebt es den Rundungsfehler zu hohen Frequenzen. Leise Obertöne bleiben teilweise hörbar.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/DitherCardEditor.cpp" line="72"/>
+        <location filename="../widgets/cards/DitherCardEditor.cpp" line="88"/>
         <source>Airwindows NaturalizeDither. It rounds with a small random offset. Airwindows ships it at 24 bits only; other depths here use the same method at that depth.</source>
         <translation>Airwindows NaturalizeDither. Es rundet mit einem kleinen zufälligen Versatz. Airwindows bietet es nur für 24 Bit an; andere Bittiefen verwenden hier dieselbe Methode bei der jeweiligen Bittiefe.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/DitherCardEditor.cpp" line="95"/>
+        <location filename="../widgets/cards/DitherCardEditor.cpp" line="103"/>
+        <source>Module</source>
+        <extracomment>Caption in front of the Dither card&apos;s algorithm chips (TPDF, NJAD, Naturalize): the dither module the line runs.</extracomment>
+        <translation>Modul</translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/DitherCardEditor.cpp" line="113"/>
         <source>Auto</source>
         <translation>Auto</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/DitherCardEditor.cpp" line="95"/>
+        <location filename="../widgets/cards/DitherCardEditor.cpp" line="113"/>
         <source>Follows the depth the device receives; does nothing when the device takes float samples</source>
         <translation>Folgt der Bittiefe, die das Gerät empfängt; tut nichts, wenn das Gerät Gleitkomma-Samples empfängt</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/DitherCardEditor.cpp" line="96"/>
+        <location filename="../widgets/cards/DitherCardEditor.cpp" line="114"/>
         <source>%1 bit</source>
         <translation>%1 Bit</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/DitherCardEditor.cpp" line="115"/>
-        <source>Runs after every other filter, on every output channel.</source>
-        <translation>Wird nach allen anderen Filtern auf jedem Ausgabekanal angewendet.</translation>
+        <location filename="../widgets/cards/DitherCardEditor.cpp" line="123"/>
+        <source>Value</source>
+        <extracomment>Caption in front of the Dither card&apos;s depth chips (Auto, 16 bit, 24 bit): the value the module is set to.</extracomment>
+        <translation>Wert</translation>
     </message>
 </context>
 <context>
@@ -4274,14 +4271,14 @@ Möchten Sie die Device Selector-Anwendung starten, um das Problem zu beheben?</
 <context>
     <name>VSTBusStrip</name>
     <message>
-        <location filename="../skins/studio/StudioSkin.Controls.cpp" line="598"/>
+        <location filename="../skins/studio/StudioSkin.Controls.cpp" line="606"/>
         <location filename="../widgets/cards/VSTBusStrip.cpp" line="55"/>
         <location filename="../widgets/cards/VSTBusStrip.cpp" line="115"/>
         <source>Out</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../skins/studio/StudioSkin.Controls.cpp" line="599"/>
+        <location filename="../skins/studio/StudioSkin.Controls.cpp" line="607"/>
         <location filename="../widgets/cards/VSTBusStrip.cpp" line="55"/>
         <location filename="../widgets/cards/VSTBusStrip.cpp" line="115"/>
         <source>In</source>

@@ -971,49 +971,46 @@ Supprimer un terme (d&apos;addition)</translatorcomment>
 <context>
     <name>DitherCardEditor</name>
     <message>
-        <location filename="../widgets/cards/DitherCardEditor.cpp" line="65"/>
-        <source>Off</source>
-        <translation>Désactivé</translation>
-    </message>
-    <message>
-        <location filename="../widgets/cards/DitherCardEditor.cpp" line="65"/>
-        <source>No dither</source>
-        <translation>Sans dither</translation>
-    </message>
-    <message>
-        <location filename="../widgets/cards/DitherCardEditor.cpp" line="67"/>
+        <location filename="../widgets/cards/DitherCardEditor.cpp" line="83"/>
         <source>Triangular dither, the textbook method. It turns quantization distortion into a steady noise floor.</source>
         <translation>Dither triangulaire, la méthode classique. Il transforme la distorsion de quantification en un bruit de fond constant.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/DitherCardEditor.cpp" line="69"/>
+        <location filename="../widgets/cards/DitherCardEditor.cpp" line="85"/>
         <source>Airwindows NotJustAnotherDither. No random noise: it pushes the rounding error toward high frequencies by feeding it back. Low-level harmonics stay partly audible.</source>
         <translation>Airwindows NotJustAnotherDither. Pas de bruit aléatoire : il reporte l&apos;erreur d&apos;arrondi vers les hautes fréquences par rétroaction. Les harmoniques de faible niveau restent partiellement audibles.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/DitherCardEditor.cpp" line="72"/>
+        <location filename="../widgets/cards/DitherCardEditor.cpp" line="88"/>
         <source>Airwindows NaturalizeDither. It rounds with a small random offset. Airwindows ships it at 24 bits only; other depths here use the same method at that depth.</source>
         <translation>Airwindows NaturalizeDither. Il arrondit avec un petit décalage aléatoire. Airwindows le propose uniquement en 24 bits ; les autres résolutions utilisent ici la même méthode à la résolution choisie.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/DitherCardEditor.cpp" line="95"/>
+        <location filename="../widgets/cards/DitherCardEditor.cpp" line="103"/>
+        <source>Module</source>
+        <extracomment>Caption in front of the Dither card&apos;s algorithm chips (TPDF, NJAD, Naturalize): the dither module the line runs.</extracomment>
+        <translation>Module</translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/DitherCardEditor.cpp" line="113"/>
         <source>Auto</source>
         <translation>Auto</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/DitherCardEditor.cpp" line="95"/>
+        <location filename="../widgets/cards/DitherCardEditor.cpp" line="113"/>
         <source>Follows the depth the device receives; does nothing when the device takes float samples</source>
         <translation>Suit la résolution reçue par le périphérique ; ne fait rien lorsque le périphérique reçoit des échantillons en virgule flottante</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/DitherCardEditor.cpp" line="96"/>
+        <location filename="../widgets/cards/DitherCardEditor.cpp" line="114"/>
         <source>%1 bit</source>
         <translation>%1 bits</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/DitherCardEditor.cpp" line="115"/>
-        <source>Runs after every other filter, on every output channel.</source>
-        <translation>S&apos;applique après tous les autres filtres, sur chaque canal de sortie.</translation>
+        <location filename="../widgets/cards/DitherCardEditor.cpp" line="123"/>
+        <source>Value</source>
+        <extracomment>Caption in front of the Dither card&apos;s depth chips (Auto, 16 bit, 24 bit): the value the module is set to.</extracomment>
+        <translation>Valeur</translation>
     </message>
 </context>
 <context>
@@ -4290,14 +4287,14 @@ Voulez-vous exécuter l’application Device Selector (Sélecteur de périphéri
 <context>
     <name>VSTBusStrip</name>
     <message>
-        <location filename="../skins/studio/StudioSkin.Controls.cpp" line="598"/>
+        <location filename="../skins/studio/StudioSkin.Controls.cpp" line="606"/>
         <location filename="../widgets/cards/VSTBusStrip.cpp" line="55"/>
         <location filename="../widgets/cards/VSTBusStrip.cpp" line="115"/>
         <source>Out</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../skins/studio/StudioSkin.Controls.cpp" line="599"/>
+        <location filename="../skins/studio/StudioSkin.Controls.cpp" line="607"/>
         <location filename="../widgets/cards/VSTBusStrip.cpp" line="55"/>
         <location filename="../widgets/cards/VSTBusStrip.cpp" line="115"/>
         <source>In</source>

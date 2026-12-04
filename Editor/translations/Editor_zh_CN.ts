@@ -960,49 +960,46 @@ Select a different file or change the device configuration.</source>
 <context>
     <name>DitherCardEditor</name>
     <message>
-        <location filename="../widgets/cards/DitherCardEditor.cpp" line="65"/>
-        <source>Off</source>
-        <translation>关闭</translation>
-    </message>
-    <message>
-        <location filename="../widgets/cards/DitherCardEditor.cpp" line="65"/>
-        <source>No dither</source>
-        <translation>不使用抖动</translation>
-    </message>
-    <message>
-        <location filename="../widgets/cards/DitherCardEditor.cpp" line="67"/>
+        <location filename="../widgets/cards/DitherCardEditor.cpp" line="83"/>
         <source>Triangular dither, the textbook method. It turns quantization distortion into a steady noise floor.</source>
         <translation>三角分布抖动，教科书中的方法。将量化失真转化为稳定的底噪。</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/DitherCardEditor.cpp" line="69"/>
+        <location filename="../widgets/cards/DitherCardEditor.cpp" line="85"/>
         <source>Airwindows NotJustAnotherDither. No random noise: it pushes the rounding error toward high frequencies by feeding it back. Low-level harmonics stay partly audible.</source>
         <translation>Airwindows NotJustAnotherDither。不使用随机噪声：通过反馈将舍入误差移向高频。低电平谐波仍有部分可闻。</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/DitherCardEditor.cpp" line="72"/>
+        <location filename="../widgets/cards/DitherCardEditor.cpp" line="88"/>
         <source>Airwindows NaturalizeDither. It rounds with a small random offset. Airwindows ships it at 24 bits only; other depths here use the same method at that depth.</source>
         <translation>Airwindows NaturalizeDither。舍入时加入小幅随机偏移。Airwindows 仅提供 24 位版本；这里的其他位深使用相同方法，按相应位深处理。</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/DitherCardEditor.cpp" line="95"/>
+        <location filename="../widgets/cards/DitherCardEditor.cpp" line="103"/>
+        <source>Module</source>
+        <extracomment>Caption in front of the Dither card&apos;s algorithm chips (TPDF, NJAD, Naturalize): the dither module the line runs.</extracomment>
+        <translation>模块</translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/DitherCardEditor.cpp" line="113"/>
         <source>Auto</source>
         <translation>自动</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/DitherCardEditor.cpp" line="95"/>
+        <location filename="../widgets/cards/DitherCardEditor.cpp" line="113"/>
         <source>Follows the depth the device receives; does nothing when the device takes float samples</source>
         <translation>跟随设备接收的位深；设备接收浮点采样时不做处理</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/DitherCardEditor.cpp" line="96"/>
+        <location filename="../widgets/cards/DitherCardEditor.cpp" line="114"/>
         <source>%1 bit</source>
         <translation>%1 位</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/DitherCardEditor.cpp" line="115"/>
-        <source>Runs after every other filter, on every output channel.</source>
-        <translation>在所有其他滤波器之后，对每个输出声道进行处理。</translation>
+        <location filename="../widgets/cards/DitherCardEditor.cpp" line="123"/>
+        <source>Value</source>
+        <extracomment>Caption in front of the Dither card&apos;s depth chips (Auto, 16 bit, 24 bit): the value the module is set to.</extracomment>
+        <translation>设定值</translation>
     </message>
 </context>
 <context>
@@ -4273,14 +4270,14 @@ Do you want to run the Device Selector application to fix the problem?</source>
 <context>
     <name>VSTBusStrip</name>
     <message>
-        <location filename="../skins/studio/StudioSkin.Controls.cpp" line="598"/>
+        <location filename="../skins/studio/StudioSkin.Controls.cpp" line="606"/>
         <location filename="../widgets/cards/VSTBusStrip.cpp" line="55"/>
         <location filename="../widgets/cards/VSTBusStrip.cpp" line="115"/>
         <source>Out</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../skins/studio/StudioSkin.Controls.cpp" line="599"/>
+        <location filename="../skins/studio/StudioSkin.Controls.cpp" line="607"/>
         <location filename="../widgets/cards/VSTBusStrip.cpp" line="55"/>
         <location filename="../widgets/cards/VSTBusStrip.cpp" line="115"/>
         <source>In</source>
