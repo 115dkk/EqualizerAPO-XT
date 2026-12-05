@@ -68,6 +68,10 @@ def _retry_delay(error, attempt, headers=None):
 
 
 MAX_RESULT_BYTES = 60_000
+# What one pass's result may weigh. It is not the review body's limit above:
+# thirty findings with Korean evidence of 1,500 characters pass the policy and
+# weigh far more than a body, and inline comments are posted apart from it.
+MAX_MODEL_RESULT_BYTES = 2_000_000
 # The metadata carries the changed and visible line ranges of every changed
 # file; there is no limit on how much of the pull request the model reads.
 MAX_METADATA_BYTES = 50_000_000
@@ -1164,7 +1168,7 @@ def _load_pass(directory, meta):
     if not result_path.exists():
         raise ValueError(failure_notice(directory, PASS_FAILURE_STAGES))
     raw_result = result_path.read_bytes()
-    require(len(raw_result) <= MAX_RESULT_BYTES, "Oversized review output")
+    require(len(raw_result) <= MAX_MODEL_RESULT_BYTES, "Oversized review output")
     return validate_result(strict_json(raw_result), meta)
 
 
@@ -1270,10 +1274,7 @@ def publish(event, directory, enabled=False, request=api):
             try:
                 result = _load_pass(directory / name, meta)
             except (ValueError, KeyError, TypeError, OSError) as error:
-                text = str(error)[:1000]
-                if text == QUOTA_NOTICE:
-                    raise
-                reasons.append(f"{label}: {text}")
+                reasons.append(f"{label}: {str(error)[:1000]}")
                 passes.append((name, label, None))
                 continue
             if not result["valid"]:
@@ -1281,6 +1282,12 @@ def publish(event, directory, enabled=False, request=api):
             elif not result["complete"]:
                 reasons.append(f"{label}: 모델이 전체 검토를 완료하지 못했습니다.")
             passes.append((name, label, result))
+        if all(review_ is None for _, _, review_ in passes) and all(
+                text.endswith(QUOTA_NOTICE) for text in reasons):
+            # Both passes refused for want of credit: the short notice alone.
+            raise ValueError(QUOTA_NOTICE)
+        # One pass out of credit is a pass that did not finish; the other
+        # pass's findings are still posted.
         review = combine(passes)
         reason = "\n".join(reasons) or None
     except (ValueError, KeyError, TypeError, OSError) as error:

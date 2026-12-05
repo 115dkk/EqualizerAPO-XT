@@ -16,7 +16,7 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from sol_review import MAX_RESULT_BYTES, PASSES, SHA, strict_json  # noqa: E402
+from sol_review import MAX_MODEL_RESULT_BYTES, PASSES, SHA, strict_json  # noqa: E402
 
 # The model is pinned: another one needs its abilities, price and effort
 # levels checked first (the same rule as SECS 2R's reviewer).
@@ -191,7 +191,7 @@ def collect(args):
         return
     try:
         raw = args.output_file.read_bytes()
-        if len(raw) > MAX_RESULT_BYTES:
+        if len(raw) > MAX_MODEL_RESULT_BYTES:
             raise ValueError("Oversized review output")
         value = strict_json(raw)
         if not isinstance(value, dict):

@@ -1009,14 +1009,33 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(self.publish(security=result(complete=False, reviewed=[])), "COMMENT")
         self.assertIn("보안 리뷰: 모델이 전체 검토를 완료하지 못했습니다.", self.posted_reviews()[0]["body"])
 
-    def test_quota_in_either_pass_posts_the_short_notice(self):
-        self.write_artifacts()
+    def test_one_pass_out_of_credit_keeps_the_other_pass_findings(self):
+        self.write_artifacts(value=result([finding(severity="blocking", category="build")]))
         (self.directory / "security" / "result.json").unlink()
         (self.directory / "security" / "failure.json").write_text(json.dumps({"stage": "quota", "reason": "quota"}))
+        self.assertEqual(review.publish(workflow_event(), self.directory, True, self.github.request), "COMMENT")
+        posted = self.posted_reviews()[0]
+        self.assertIn("보안 리뷰: " + review.QUOTA_NOTICE, posted["body"])
+        self.assertEqual(len(posted["comments"]), 1)
+
+    def test_both_passes_out_of_credit_post_the_short_notice(self):
+        self.write_artifacts()
+        for name in ("code", "security"):
+            (self.directory / name / "result.json").unlink()
+            (self.directory / name / "failure.json").write_text(json.dumps({"stage": "quota", "reason": "quota"}))
         self.assertEqual(review.publish(workflow_event(), self.directory, True, self.github.request), "COMMENT")
         body = self.posted_reviews()[0]["body"]
         self.assertIn(review.QUOTA_NOTICE, body)
         self.assertNotIn("리뷰 상태 안내", body)
+
+    def test_a_long_korean_result_is_not_refused_for_its_size(self):
+        # Thirty findings with 1,500 Korean characters of evidence pass the
+        # policy and weigh more than a review body (the third trial's finding).
+        many = [finding(title=f"[P3] 긴 근거 {index}", evidence="가" * 1500) for index in range(30)]
+        value = result(many)
+        self.assertGreater(len(json.dumps(value, ensure_ascii=False).encode()), review.MAX_RESULT_BYTES)
+        self.assertEqual(self.publish(value=value), "APPROVE")
+        self.assertEqual(len(self.posted_reviews()[0]["comments"]), 30)
 
     def test_a_prepare_stage_failure_in_a_pass_is_refused(self):
         self.write_artifacts()
@@ -1287,6 +1306,12 @@ class CodexReviewTests(unittest.TestCase):
         codex_review.collect(self.args(outcome="failure"))
         self.assertEqual(json.loads((self.directory / "code" / "failure.json").read_text()),
                          {"stage": "quota", "reason": "quota"})
+
+    def test_collect_takes_a_long_korean_result(self):
+        many = [finding(title=f"[P3] 긴 근거 {index}", evidence="가" * 1500) for index in range(30)]
+        (self.root / "last.json").write_text(json.dumps(result(many), ensure_ascii=False), encoding="utf-8")
+        codex_review.collect(self.args())
+        self.assertTrue((self.directory / "code" / "result.json").exists())
 
     def test_collect_records_a_failed_or_unreadable_run(self):
         for outcome, last in (("failure", json.dumps(result())), ("success", "not json"),

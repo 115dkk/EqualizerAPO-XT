@@ -66,8 +66,9 @@ policy text.
   one, and an approval posted just before the head moved is dismissed too.
 - Binary files are not reviewed; they are listed in the body and the verdict
   comes from the other files.
-- An exhausted API credit posts a one-line `COMMENT` starting with
-  `[API 고갈]`. It is read from an error event in Codex's record of a failed
+- An exhausted API credit in both passes posts a one-line `COMMENT`
+  starting with `[API 고갈]`; when only one pass ran out, the other pass's
+  findings are posted with that line as its reason. It is read from an error event in Codex's record of a failed
   run (`insufficient_quota`, `billing_hard_limit_reached`,
   `billing_not_active`, or Codex's own "Quota exceeded"), never from the
   files the model read: the first trial, on the reviewer's own pull request,
@@ -156,7 +157,9 @@ when it grows. What is left comes from outside:
   request gets a `COMMENT` instead of a review.
 - The Codex step stops after 120 minutes and the review job after 150.
 - Posting: at most 30 findings per pass, a review body of at most 60,000
-  bytes, titles of 80 and evidence of 1,500 characters.
+  bytes (a finding that does not fit is left out of the body with a note;
+  inline comments are not affected), titles of 80 and evidence of 1,500 characters. A pass's
+  result file may weigh up to 2 MB.
 
 ## Settings
 
@@ -199,7 +202,15 @@ workflows hold the key and the tokens. The model's review quality, its
 resistance to injection, the proxy's protection of the key, the API account's
 access to the model and the real cost are not checked offline. `workflow_run`
 starts only workflows that are on main, so the first real review runs on the
-first pull request after this one is merged.
+first pull request after this one is merged. Before that, a temporary copy of
+the three jobs reviewed this reviewer's own pull request (#616) three times
+on Ubuntu runners: Codex read the checkout in its sandbox, both passes
+returned schema JSON, the reviews were posted with inline comments, a stale
+approval was dismissed and a superseded thread resolved. Each pass took about
+three minutes and 1.1 to 1.5 million input tokens, almost all of them cached.
+The code pass found five real defects in this reviewer across the three runs,
+all fixed; the security pass found none. Web search was available but not
+used in those runs.
 
 - https://github.com/openai/codex-action/tree/306c6a196a99dcc6582530c396a19d2672d5e9ec
 - https://developers.openai.com/api/docs/models/gpt-6.1-sol
