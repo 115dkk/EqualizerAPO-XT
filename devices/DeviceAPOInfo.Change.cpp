@@ -130,8 +130,7 @@ void DeviceAPOInfo::applyAsioEntry(RegistryTransaction& plan)
 		record.captureEndpoint = selectedInstallState.asioInputsFrom;
 	record.options.processOutput = !input;
 	record.options.processInput = input;
-	AsioEntryWriter::writeEntry(plan, target, record, installPath);
-	lastOperationReport.asioEntry = eapo::asio::AsioRegistration::entryNameFor(target.name);
+	lastOperationReport.asioEntry = AsioEntryWriter::writeEntry(plan, target, record, installPath);
 }
 
 void DeviceAPOInfo::removeAsioEntry(RegistryTransaction& plan)

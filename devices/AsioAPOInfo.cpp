@@ -156,7 +156,7 @@ void AsioAPOInfo::installWithin(RegistryTransaction& plan)
 		record.options.processInput = true;
 	else
 		record.options.processOutput = true;
-	AsioEntryWriter::writeEntry(plan, target, record, directory);
+	lastOperationReport.asioEntry = AsioEntryWriter::writeEntry(plan, target, record, directory);
 }
 
 void AsioAPOInfo::uninstallWithin(RegistryTransaction& plan)

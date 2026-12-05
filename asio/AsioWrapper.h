@@ -42,6 +42,7 @@
 #include "asio/AsioSdk.h"
 #include "asio/CallbackTrampolines.h"
 #include "asio/ComObject.h"
+#include "asio/DriverNameText.h"
 #include "asio/HostCallbacks.h"
 #include "asio/RateBridge.h"
 #include "asio/SampleCodec.h"
@@ -64,8 +65,11 @@ namespace eapo::asio
 		// `target` is AddRef'd for the wrapper's lifetime. `wrapperClsid` is the
 		// IID the DAW will QueryInterface with (ASIO's IID == CLSID quirk);
 		// `targetClsid` is what the engine's Device: line sees as the GUID.
+		// `asciiName`, when given, is the same object as `target` and names
+		// the driver for the application (the WASAPI target, #575).
 		AsioWrapper(IASIO* target, const GUID& wrapperClsid, const std::wstring& targetClsid,
-			StreamOptions options, std::unique_ptr<IStreamProcessor> processor);
+			StreamOptions options, std::unique_ptr<IStreamProcessor> processor,
+			drivername::IAsciiDriverName* asciiName = nullptr);
 		~AsioWrapper() override;
 
 		AsioWrapper(const AsioWrapper&) = delete;
@@ -177,6 +181,7 @@ namespace eapo::asio
 		void announceLatencyChange() noexcept;
 
 		winutil::ComPtr<IASIO> target_;
+		drivername::IAsciiDriverName* asciiName_ = nullptr;   // part of target_, lives as long
 		GUID wrapperClsid_;
 		std::wstring targetClsid_;
 		StreamOptions options_;

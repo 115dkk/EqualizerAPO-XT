@@ -49,6 +49,7 @@
 #include "asio/AsioSdk.h"
 #include "asio/ComObject.h"
 #include "asio/DriftFollower.h"
+#include "asio/DriverNameText.h"
 #include "asio/HostCallbacks.h"
 #include "platform/windows/ComPtr.h"
 #include "platform/windows/EndpointId.h"
@@ -150,7 +151,9 @@ namespace eapo::asio
 		// `capacity` bytes of ASIOChannelInfo.name. REW applies a UMIK's
 		// calibration when the input's name carries the model. A name that
 		// does not fit loses the end of the device part, never the direction
-		// or the number; without a device name the channel is "In 1".
+		// or the number; without a device name the channel is "In 1". The
+		// device part is printable ASCII (drivername::asciiName): a Cyrillic
+		// or Korean adapter name is transliterated.
 		void channelName(const std::wstring& deviceName, bool input, long channel, char* out, size_t capacity) noexcept;
 
 		// How many ASIO buffers of `frames` one device period holds when the
@@ -342,7 +345,7 @@ namespace eapo::asio
 		};
 	}
 
-	class WasapiExclusiveTarget final : public ComObject<WasapiExclusiveTarget, IASIO>
+	class WasapiExclusiveTarget final : public ComObject<WasapiExclusiveTarget, IASIO>, public drivername::IAsciiDriverName
 	{
 	public:
 		// Either GUID may be empty; not both. The GUIDs are the endpoint
@@ -358,8 +361,15 @@ namespace eapo::asio
 		// IUnknown
 		HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** object) override;
 
+		// drivername::IAsciiDriverName: the same endpoint name in printable
+		// ASCII, what the wrapper reports to the application (#575).
+		void asciiDriverName(char* name, size_t capacity) noexcept override;
+
 		// IASIO
 		ASIOBool init(void* sysHandle) override;
+		// The endpoint's name in the ANSI code page: the wrapper names the
+		// stream for the engine with it (Device: lines), so it keeps the form
+		// it has always had.
 		void getDriverName(char* name) override;
 		long getDriverVersion() override;
 		void getErrorMessage(char* string) override;

@@ -47,7 +47,8 @@ inline bool readAndOverlayOptions(const IRegistry& registry, eapo::asio::Wrapper
 	return fresh;
 }
 
-inline void writeEntry(IRegistry& registry, const eapo::asio::AsioTarget& target,
+// Returns the entry name written (AsioRegistration::registerWrapper).
+inline std::wstring writeEntry(IRegistry& registry, const eapo::asio::AsioTarget& target,
 	const eapo::asio::WrapperRecord& record, const std::wstring& directory)
 {
 	namespace registration = eapo::asio::AsioRegistration;
@@ -55,10 +56,11 @@ inline void writeEntry(IRegistry& registry, const eapo::asio::AsioTarget& target
 	// Rebuild the registration views without discarding the merged record.
 	// registerWrapper alone does not remove an earlier 32-bit registration.
 	registration::unregisterWrapper(registry, target);
-	registration::registerWrapper(registry, target, registration::wrapperDllPath(directory),
+	const std::wstring entryName = registration::registerWrapper(registry, target, registration::wrapperDllPath(directory),
 		record.register32 && registration::wrapper32Shipped(directory)
 			? registration::wrapper32DllPath(directory) : std::wstring());
 	refreshHostAutoStart(registry, directory);
+	return entryName;
 }
 
 // The caller clears only the direction it owns. Preserve any remaining one.

@@ -1281,6 +1281,49 @@ namespace
 		harness.expectEqual(std::string(output.name), std::string("TOPPING USB DAC Out 2"), "the output carries the DAC's name");
 	}
 
+	// #575: REW (JAsioHost passes the ANSI bytes to Java as UTF-8) listed an
+	// entry over an endpoint named in Cyrillic as garbage and could not load
+	// it, and Adobe Audition marked it "Not working". What the application
+	// sees is printable ASCII; the engine's name for the stream, which
+	// Device: lines match, is the target's getDriverName as before.
+	TEST_CASE(AsioTests, testWasapiNamesForTheApplicationAreAscii)
+	{
+		const bool icu = eapo::asio::drivername::detail::Icu::instance().open != nullptr;
+		const std::wstring friendly = L"\u0414\u0438\u043d\u0430\u043c\u0438\u043a (Eitr 2)";
+		auto render = fakeRenderSetup(std::make_unique<asiotest::FakeEndpointClient>(5), 256);
+		render.friendlyName = friendly;
+		render.deviceName = L"Eitr 2";
+		auto capture = fakeRenderSetup(std::make_unique<asiotest::FakeEndpointClient>(5), 256);
+		capture.deviceName = L"\u041c\u0438\u043a\u0440\u043e\u0444\u043e\u043d";
+		capture.channels = 1;
+		capture.channelMask = SPEAKER_FRONT_CENTER;
+		auto* target = new eapo::asio::WasapiExclusiveTarget(std::move(render), std::move(capture));
+		auto* wrapper = new AsioWrapper(target, testWrapperClsid, L"{A6974EEF-CBB1-4E81-B9CA-34B91FFF5279}",
+			StreamOptions(), std::make_unique<PassthroughProcessor>(), target);
+		harness.requireEqual(wrapper->init(nullptr), ASIOTrue, "the endpoints initialize");
+
+		char name[32] = {};
+		wrapper->getDriverName(name);
+		harness.expectEqual(std::string(name), std::string(icu ? "Dinamik (Eitr 2) (EQ APO XT)" : "(Eitr 2) (EQ APO XT)"),
+			"the application sees the endpoint's name transliterated");
+
+		ASIOChannelInfo input = {};
+		input.isInput = ASIOTrue;
+		input.channel = 0;
+		harness.requireEqual(wrapper->getChannelInfo(&input), ASE_OK, "the input channel is described");
+		harness.expectEqual(std::string(input.name), std::string(icu ? "Mikrofon In 1" : "In 1"),
+			"the input carries the microphone's name in ASCII");
+
+		char engineName[32] = {};
+		target->getDriverName(engineName);
+		char expected[64] = {};
+		WideCharToMultiByte(CP_ACP, WC_NO_BEST_FIT_CHARS, friendly.c_str(), -1, expected, sizeof(expected), "?", nullptr);
+		harness.expectEqual(std::string(engineName), std::string(expected),
+			"the target's own name stays the ANSI form the engine is given");
+		target->Release();
+		wrapper->Release();
+	}
+
 	// #575: a DAC and a measurement microphone are two devices on two
 	// clocks. The drift follower keeps the input on the playback clock, and
 	// the input latency the host sees is the cushion it keeps: one device
@@ -1873,6 +1916,36 @@ namespace
 		eapo::asio::drivername::widen(ascii, asciiWide, 8, 949);
 		harness.expect(std::wstring(asciiWide) == std::wstring(L"TOPPING"),
 			"widening truncates to the destination and terminates it");
+	}
+
+	// #575: the names an ASIO application sees are printable ASCII.
+	TEST_CASE(AsioTests, testDriverNameAscii)
+	{
+		using namespace eapo::asio::drivername;
+		harness.expectEqual(asciiName(L"TOPPING  USB DAC - Speakers "), std::string("TOPPING  USB DAC - Speakers "),
+			"a printable ASCII name is kept exactly, spaces included");
+		harness.expectEqual(keepPrintableAscii(L"\u3000Eitr\u00a02\t- \u2605 x\u00e9 "), std::string("Eitr 2 - x"),
+			"other characters are dropped, spaces folded and the ends trimmed");
+		const bool icu = detail::Icu::instance().open != nullptr;
+		if (!icu)
+			std::printf("DriverNameAscii: this Windows has no icu.dll; only the fallback is checked\n");
+		harness.expectEqual(asciiName(L"\u0414\u0438\u043d\u0430\u043c\u0438\u043a"), std::string(icu ? "Dinamik" : ""),
+			"a Cyrillic name is transliterated");
+		harness.expectEqual(asciiName(L"Haut-parleurs (R\u00e9altek)"), std::string(icu ? "Haut-parleurs (Realtek)" : "Haut-parleurs (Raltek)"),
+			"accents are removed");
+		if (icu)
+		{
+			const std::string korean = asciiName(L"\uc2a4\ud53c\ucee4");
+			harness.expect(!korean.empty() && isPrintableAscii(std::wstring(korean.begin(), korean.end())),
+				std::string("a Korean name becomes Latin letters: ") + korean);
+		}
+		harness.expectEqual(asciiName(L"\u2605\u2606"), std::string(), "a name of symbols leaves nothing");
+
+		char buffer[8] = {};
+		copyAsciiName(L"Microphone", buffer, sizeof(buffer));
+		harness.expectEqual(std::string(buffer), std::string("Microph"), "the fixed buffer is cut and terminated");
+		copyAsciiName(L"Ab cd", buffer, 4);
+		harness.expectEqual(std::string(buffer), std::string("Ab"), "a cut never ends on a space");
 	}
 
 	TEST_CASE(AsioTests, testCodecBytePatterns)

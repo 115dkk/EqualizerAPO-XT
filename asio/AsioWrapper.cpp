@@ -62,8 +62,8 @@ namespace eapo::asio
 	}
 
 	AsioWrapper::AsioWrapper(IASIO* target, const GUID& wrapperClsid, const std::wstring& targetClsid,
-		StreamOptions options, std::unique_ptr<IStreamProcessor> processor)
-		: wrapperClsid_(wrapperClsid), targetClsid_(targetClsid),
+		StreamOptions options, std::unique_ptr<IStreamProcessor> processor, drivername::IAsciiDriverName* asciiName)
+		: asciiName_(asciiName), wrapperClsid_(wrapperClsid), targetClsid_(targetClsid),
 		options_(std::move(options)), processor_(std::move(processor))
 	{
 		target->AddRef();
@@ -135,8 +135,13 @@ namespace eapo::asio
 
 	void AsioWrapper::getDriverName(char* name)
 	{
+		// The application's name for the driver; fillFormat names the stream
+		// for the engine from the target's own getDriverName instead.
 		char targetName[32] = {};
-		target_->getDriverName(targetName);
+		if (asciiName_ != nullptr)
+			asciiName_->asciiDriverName(targetName, sizeof(targetName));
+		else
+			target_->getDriverName(targetName);
 		targetName[31] = '\0';
 		const size_t suffixLength = std::strlen(driverSuffix);
 		// Cut on a character boundary: half a double-byte character before

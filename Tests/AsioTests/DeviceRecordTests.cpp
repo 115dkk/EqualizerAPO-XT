@@ -15,9 +15,11 @@
 #include <vector>
 
 #include "asio/AsioRegistration.h"
+#include "asio/DriverNameText.h"
 #include "asio/StreamFacts.h"
 #include "asio/WrapperRecord.h"
 #include "devices/AsioAPOInfo.h"
+#include "devices/AsioEntryWriter.h"
 #include "devices/DeviceAPOInfo.h"
 #include "devices/DevicePlan.h"
 #include "services/registry/DeviceAPOInfoKeys.h"
@@ -317,6 +319,62 @@ namespace
 	// and both endpoint GUIDs survive the registry, an old record without
 	// the values reads as a driver record, and the endpoint target names its
 	// entry after the device without characters a key cannot carry.
+	// #575: REW and Adobe Audition could not load an entry whose name held
+	// Cyrillic letters ("Eitr 2 - <Cyrillic> (EQ APO XT)"); an endpoint's
+	// entry name is printable ASCII, and an ASCII name keeps its exact form.
+	TEST_CASE(DeviceRecordTests, testEndpointEntryNamesAreAscii)
+	{
+		const std::wstring endpoint = L"{A6974EEF-CBB1-4E81-B9CA-34B91FFF5279}";
+		const bool icu = eapo::asio::drivername::detail::Icu::instance().open != nullptr;
+		const AsioTarget russian = AsioRegistration::endpointTarget(endpoint, L"\u0414\u0438\u043d\u0430\u043c\u0438\u043a", L"Eitr 2");
+		harness.expect(russian.name == (icu ? L"Eitr 2 - Dinamik" : L"Eitr 2"), "a Cyrillic connection name is transliterated");
+		harness.expect(russian.description == russian.name, "the description is the same ASCII name");
+		harness.expect(AsioRegistration::endpointTarget(endpoint, L"Speakers", L"TOPPING  USB DAC").name == L"TOPPING  USB DAC - Speakers",
+			"an ASCII name keeps its exact form");
+		harness.expect(AsioRegistration::endpointTarget(endpoint, L"\u2605", L"\u2606").name == L"Endpoint A6974EEF",
+			"a name of which nothing is left becomes Endpoint and the GUID's first group");
+	}
+
+	TEST_CASE(DeviceRecordTests, testRegisterNumbersANameAnotherDriverUses)
+	{
+		test::FakeRegistry registry;
+		const std::wstring other = AsioRegistration::asioRoot(false) + L"\\Eitr 2 - Dinamik (EQ APO XT)";
+		registry.seedString(other, L"CLSID", L"{11111111-2222-4333-8444-555555555555}");
+		const AsioTarget target = AsioRegistration::endpointTarget(L"{A6974EEF-CBB1-4E81-B9CA-34B91FFF5279}", L"Dinamik", L"Eitr 2");
+		const std::wstring written = AsioRegistration::registerWrapper(registry, target, L"C:\\eapo\\EqualizerAPOAsio.dll", L"");
+		harness.expect(written == L"Eitr 2 - Dinamik 2 (EQ APO XT)", "the name gets the next number");
+		harness.expect(registry.readValue(other, L"CLSID") == L"{11111111-2222-4333-8444-555555555555}", "the other driver's entry is untouched");
+		const std::wstring mine = AsioRegistration::asioRoot(false) + L"\\" + written;
+		harness.expect(registry.readValue(mine, L"CLSID") == AsioRegistration::wrapperClsidFor(target.clsid), "the numbered entry points at this wrapper");
+		harness.expect(registry.readValue(mine, L"Description") == L"Eitr 2 - Dinamik 2 (EQ APO XT)", "its description carries the number");
+		harness.expectTrue(AsioRegistration::wrapperRegistered(registry, target), "wrapperRegistered finds it by CLSID");
+		harness.expect(AsioRegistration::registerWrapper(registry, target, L"C:\\eapo\\EqualizerAPOAsio.dll", L"") == written,
+			"registering again keeps the numbered name");
+	}
+
+	// #575: an entry written before the names were ASCII is replaced, not
+	// left beside the new one, when the Device Selector writes the entry again.
+	TEST_CASE(DeviceRecordTests, testWriteEntryReplacesAnOldNonAsciiName)
+	{
+		test::FakeRegistry registry;
+		const std::wstring endpoint = L"{A6974EEF-CBB1-4E81-B9CA-34B91FFF5279}";
+		const std::wstring wrapper = AsioRegistration::wrapperClsidFor(endpoint);
+		const std::wstring old = AsioRegistration::asioRoot(false) + L"\\Eitr 2 - \u0414\u0438\u043d\u0430\u043c\u0438\u043a (EQ APO XT)";
+		registry.seedString(old, L"CLSID", wrapper);
+		const AsioTarget target = AsioRegistration::endpointTarget(endpoint, L"\u0414\u0438\u043d\u0430\u043c\u0438\u043a", L"Eitr 2");
+		eapo::asio::WrapperRecord record;
+		record.wrapperClsid = wrapper;
+		record.targetKind = eapo::asio::TargetKind::WasapiExclusive;
+		record.targetClsid = endpoint;
+		record.targetName = target.name;
+		record.renderEndpoint = endpoint;
+		record.options.processOutput = true;
+		const std::wstring written = AsioEntryWriter::writeEntry(registry, target, record, L"C:\\eapo");
+		harness.expectFalse(registry.keyExists(old), "the entry with the old name is gone");
+		harness.expect(written == AsioRegistration::entryNameFor(target.name), "the entry is written under the ASCII name");
+		harness.expect(registry.readValue(AsioRegistration::asioRoot(false) + L"\\" + written, L"CLSID") == wrapper, "and points at the wrapper");
+	}
+
 	TEST_CASE(DeviceRecordTests, testWasapiRecordAndEndpointTarget)
 	{
 		test::FakeRegistry registry;
