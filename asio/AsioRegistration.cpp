@@ -13,6 +13,7 @@
 #include "platform/windows/GuidText.h"
 #include "runtime/errors/WideError.h"
 #include "services/registry/ClsidRegistration.h"
+#include "services/registry/RegistryError.h"
 
 namespace eapo::asio
 {
@@ -54,10 +55,20 @@ namespace eapo::asio
 		}
 
 		// Whether an entry under the ASIO root points at this wrapper CLSID.
+		// A key whose CLSID cannot be read as text (another installer's broken
+		// entry) points nowhere: the lookups by CLSID walk every entry, and one
+		// such key must not end the Device Selector's list of drivers.
 		bool pointsAt(const IRegistry& registry, const std::wstring& key, const std::wstring& wrapperClsid)
 		{
-			return registry.valueExists(key, clsidValue)
-				&& _wcsicmp(registry.readValue(key, clsidValue).c_str(), wrapperClsid.c_str()) == 0;
+			try
+			{
+				return registry.valueExists(key, clsidValue)
+					&& _wcsicmp(registry.readValue(key, clsidValue).c_str(), wrapperClsid.c_str()) == 0;
+			}
+			catch (const RegistryError&)
+			{
+				return false;
+			}
 		}
 	}
 

@@ -564,6 +564,33 @@ namespace
 		harness.expect(registry.keyExists(L"HKEY_LOCAL_MACHINE\\SOFTWARE\\ASIO\\Other Driver"), "another driver's entry is left alone");
 	}
 
+	// #575: the lookups by CLSID walk every entry; a broken one (a CLSID that
+	// is not text) is passed over instead of ending the walk.
+	TEST_CASE(DeviceRecordTests, testBrokenEntryDoesNotStopTheLookups)
+	{
+		test::FakeRegistry registry;
+		seedTargets(registry);
+		registry.seedDword(AsioRegistration::asioRoot(false) + L"\\Broken (EQ APO XT)", L"CLSID", 7);
+		AsioTarget target;
+		target.name = L"Topping USB Audio Device";
+		target.clsid = toppingClsid;
+		target.description = target.name;
+		bool threw = false;
+		try
+		{
+			harness.expectFalse(AsioRegistration::wrapperRegistered(registry, target), "no entry before the registration");
+			AsioRegistration::registerWrapper(registry, target, L"C:\\eapo\\EqualizerAPOAsio.dll", L"");
+			harness.expectTrue(AsioRegistration::wrapperRegistered(registry, target), "the entry is found past the broken one");
+			AsioRegistration::unregisterWrapper(registry, target);
+		}
+		catch (const WideError&)
+		{
+			threw = true;
+		}
+		harness.expectFalse(threw, "the broken entry throws nothing");
+		harness.expectTrue(registry.keyExists(AsioRegistration::asioRoot(false) + L"\\Broken (EQ APO XT)"), "and is left alone");
+	}
+
 	// #575: a driver entry numbered because an endpoint's entry had its name
 	// keeps the number through a reinstall of its only direction, which
 	// removes the entry before writing it again.
