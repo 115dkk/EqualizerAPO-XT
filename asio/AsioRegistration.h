@@ -73,7 +73,8 @@ namespace eapo::asio
 		// it was unregistered, is kept when it is such a numbered name of the
 		// same target and still free, so rewriting an entry does not rename it.
 		// Returns the entry name written. Throws WideError, writing nothing,
-		// when the target's CLSID is not a braced GUID.
+		// when the target's CLSID is not a braced GUID, or when the name and
+		// all its numbers up to 99 belong to other drivers.
 		std::wstring registerWrapper(IRegistry& registry, const AsioTarget& target,
 			const std::wstring& dll64Path, const std::wstring& dll32Path,
 			const std::wstring& previousName = std::wstring());

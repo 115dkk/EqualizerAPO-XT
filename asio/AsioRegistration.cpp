@@ -195,6 +195,9 @@ namespace eapo::asio
 				entryName = previousName;
 			for (int number = 2; !keepNumber && number < 100 && !available(entryName); number++)
 				entryName = entryNameFor(target.name + L" " + std::to_wstring(number));
+			// Every number taken: writing would overwrite another driver's entry.
+			if (!available(entryName))
+				throw WideError(L"Every ASIO entry name for " + target.name + L" is taken by another driver");
 			const std::wstring description = entryName.substr(0, entryName.size() - wcslen(suffix));
 			for (int view = 0; view < 2; view++)
 			{

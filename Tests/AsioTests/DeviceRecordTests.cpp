@@ -350,6 +350,26 @@ namespace
 		harness.expectTrue(AsioRegistration::wrapperRegistered(registry, target), "wrapperRegistered finds it by CLSID");
 		harness.expect(AsioRegistration::registerWrapper(registry, target, L"C:\\eapo\\EqualizerAPOAsio.dll", L"") == written,
 			"registering again keeps the numbered name");
+
+		// Every number taken by another driver: nothing is overwritten.
+		test::FakeRegistry full;
+		const AsioTarget crowded = AsioRegistration::endpointTarget(L"{0F1E2D3C-4B5A-4978-8695-A4B3C2D1E0F0}", L"Dinamik", L"Eitr 2");
+		const std::wstring stranger = L"{11111111-2222-4333-8444-555555555555}";
+		full.seedString(AsioRegistration::asioRoot(false) + L"\\" + AsioRegistration::entryNameFor(crowded.name), L"CLSID", stranger);
+		for (int number = 2; number < 100; number++)
+			full.seedString(AsioRegistration::asioRoot(false) + L"\\" + AsioRegistration::entryNameFor(crowded.name + L" " + std::to_wstring(number)), L"CLSID", stranger);
+		bool refused = false;
+		try
+		{
+			AsioRegistration::registerWrapper(full, crowded, L"C:\\eapo\\EqualizerAPOAsio.dll", L"");
+		}
+		catch (const WideError&)
+		{
+			refused = true;
+		}
+		harness.expect(refused, "no free name refuses the registration");
+		harness.expect(full.readValue(AsioRegistration::asioRoot(false) + L"\\" + AsioRegistration::entryNameFor(crowded.name + L" 99"), L"CLSID") == stranger,
+			"and the last numbered entry still points at the other driver");
 	}
 
 	// #575: an entry written before the names were ASCII is replaced, not
