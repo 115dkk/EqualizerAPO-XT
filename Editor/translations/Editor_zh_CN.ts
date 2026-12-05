@@ -1003,6 +1003,26 @@ Select a different file or change the device configuration.</source>
     </message>
 </context>
 <context>
+    <name>DitherCardModel</name>
+    <message>
+        <source>Dither needs an algorithm</source>
+        <translation>抖动需要指定算法</translation>
+    </message>
+    <message>
+        <source>Dither accepts an algorithm and one optional depth</source>
+        <translation>抖动只接受一个算法和一个可选的位深值</translation>
+    </message>
+    <message>
+        <source>Unknown Dither algorithm</source>
+        <translation>未知的抖动算法</translation>
+    </message>
+    <message>
+        <source>Dither depth must be auto or an integer from %1 to %2</source>
+        <extracomment>Shown under a Dither line whose depth is refused. %1 and %2 are the smallest and the largest depth in bits (8 and 32).</extracomment>
+        <translation>抖动位深必须为 auto 或 %1 到 %2 之间的整数</translation>
+    </message>
+</context>
+<context>
     <name>EqAPO::Import::ImportDialog</name>
     <message>
         <location filename="../import/ImportDialog.cpp" line="23"/>

@@ -13,6 +13,8 @@
 	not reach a Dither row.
 */
 
+#include <utility>
+
 #include <QString>
 #include <QStringList>
 
@@ -163,6 +165,20 @@ TEST_CASE(EditorLogicTests, testDitherCardModelRefusedLines)
 		const QString text = QStringLiteral("'") + QLatin1String(refused) + QStringLiteral("'");
 		expectFalse(model.load(QLatin1String(refused)), "refused: " + text);
 		expectFalse(model.error().isEmpty(), "the engine says why: " + text);
+	}
+	// The reason is the model's own text, translated in the interface
+	// language (#597); without a catalogue it reads as the engine's English.
+	const std::pair<const char*, const char*> reasons[] = {
+		{ "", "Dither needs an algorithm" },
+		{ "Foo", "Unknown Dither algorithm" },
+		{ "TPDF 24 extra", "Dither accepts an algorithm and one optional depth" },
+		{ "TPDF 40", "Dither depth must be auto or an integer from 8 to 32" },
+	};
+	for (const auto& [refused, reason] : reasons)
+	{
+		DitherCardModel model;
+		model.load(QLatin1String(refused));
+		expectTrue(model.error() == QLatin1String(reason), QStringLiteral("the reason for '") + QLatin1String(refused) + QStringLiteral("': ") + model.error());
 	}
 	for (const char* accepted : { "TPDF auto", "Off", "Off 24", "njad 32", "Naturalize 20" })
 	{
