@@ -239,6 +239,10 @@ private:
 
 	bool input = false;
 	bool installed = false;
+	// The endpoint's ASIO entry is registered under a name that is not
+	// printable ASCII, as versions up to v2.97.0 wrote it (#575): an upgrade
+	// writes it again under its ASCII name.
+	bool asioEntryNameStale = false;
 	std::wstring version;
 	InstallState currentInstallState;
 	// selection in GUI

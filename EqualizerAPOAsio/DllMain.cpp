@@ -104,6 +104,7 @@ namespace
 				return CLASS_E_NOAGGREGATION;
 
 			winutil::ComPtr<IASIO> target;
+			eapo::asio::drivername::IAsciiDriverName* asciiName = nullptr;
 			HRESULT hr = S_OK;
 			if (record_.targetKind == eapo::asio::TargetKind::WasapiExclusive)
 			{
@@ -112,7 +113,9 @@ namespace
 				// error message, not as a failed activation.
 				try
 				{
-					*target.put() = new eapo::asio::WasapiExclusiveTarget(record_.renderEndpoint, record_.captureEndpoint);
+					auto* endpoints = new eapo::asio::WasapiExclusiveTarget(record_.renderEndpoint, record_.captureEndpoint);
+					*target.put() = endpoints;
+					asciiName = endpoints;
 				}
 				catch (const std::bad_alloc&)
 				{
@@ -142,7 +145,8 @@ namespace
 			try
 			{
 				winutil::ComPtr<AsioWrapper> wrapper;
-				*wrapper.put() = new AsioWrapper(target.get(), clsid_, record_.targetClsid, record_.options, makeProcessor(record_.options));
+				*wrapper.put() = new AsioWrapper(target.get(), clsid_, record_.targetClsid, record_.options,
+					makeProcessor(record_.options), asciiName);
 				return wrapper->QueryInterface(riid, object);
 			}
 			catch (const std::bad_alloc&)

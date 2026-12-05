@@ -633,7 +633,7 @@ namespace eapo::asio
 		// The device part gets what is left after a space and the suffix.
 		if (!deviceName.empty() && capacity > suffixBytes + 2)
 		{
-			narrowName(deviceName, device, (std::min)(capacity - suffixBytes - 1, sizeof(device)));
+			drivername::copyAsciiName(deviceName, device, (std::min)(capacity - suffixBytes - 1, sizeof(device)));
 			size_t length = std::strlen(device);
 			while (length > 0 && device[length - 1] == ' ')
 				device[--length] = '\0';
@@ -1036,6 +1036,14 @@ namespace eapo::asio
 			narrowName(L"WASAPI endpoint", name, 32);
 		else
 			narrowName(named.friendlyName, name, 32);
+	}
+
+	void WasapiExclusiveTarget::asciiDriverName(char* name, size_t capacity) noexcept
+	{
+		const Port& named = ports_[0].endpoint != nullptr || ports_[1].endpoint == nullptr ? ports_[0] : ports_[1];
+		drivername::copyAsciiName(named.friendlyName, name, capacity);
+		if (name != nullptr && capacity > 0 && name[0] == '\0')
+			narrowName(L"WASAPI endpoint", name, capacity);
 	}
 
 	long WasapiExclusiveTarget::getDriverVersion()

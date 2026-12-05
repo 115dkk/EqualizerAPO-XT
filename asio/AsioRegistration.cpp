@@ -7,11 +7,13 @@
 #include "stdafx.h"
 #include "asio/AsioRegistration.h"
 
+#include "asio/DriverNameText.h"
 #include "asio/HostLaunch.h"
 #include "services/registry/RegistryPaths.h"
 #include "platform/windows/GuidText.h"
 #include "runtime/errors/WideError.h"
 #include "services/registry/ClsidRegistration.h"
+#include "services/registry/RegistryError.h"
 
 namespace eapo::asio
 {
@@ -45,6 +47,28 @@ namespace eapo::asio
 			if (wrapperClsid.empty())
 				throw WideError(L"The ASIO target " + target.name + L" has a CLSID that is not a GUID: " + target.clsid);
 			return wrapperClsid;
+		}
+
+		std::wstring widenAscii(const std::string& text)
+		{
+			return std::wstring(text.begin(), text.end());
+		}
+
+		// Whether an entry under the ASIO root points at this wrapper CLSID.
+		// A key whose CLSID cannot be read as text (another installer's broken
+		// entry) points nowhere: the lookups by CLSID walk every entry, and one
+		// such key must not end the Device Selector's list of drivers.
+		bool pointsAt(const IRegistry& registry, const std::wstring& key, const std::wstring& wrapperClsid)
+		{
+			try
+			{
+				return registry.valueExists(key, clsidValue)
+					&& _wcsicmp(registry.readValue(key, clsidValue).c_str(), wrapperClsid.c_str()) == 0;
+			}
+			catch (const RegistryError&)
+			{
+				return false;
+			}
 		}
 	}
 
@@ -91,7 +115,17 @@ namespace eapo::asio
 		AsioTarget endpointTarget(const std::wstring& endpointGuid, const std::wstring& connectionName, const std::wstring& deviceName)
 		{
 			AsioTarget target;
-			std::wstring name = deviceName.empty() ? connectionName : (connectionName.empty() ? deviceName : deviceName + L" - " + connectionName);
+			// ASIO applications read the entry's name as a narrow string in a
+			// code page of their own choosing, so it is printable ASCII
+			// (asio/DriverNameText.h, #575); a name that already is keeps its
+			// exact form.
+			const std::wstring device = widenAscii(drivername::asciiName(deviceName));
+			const std::wstring connection = widenAscii(drivername::asciiName(connectionName));
+			std::wstring name = device.empty() ? connection : (connection.empty() ? device : device + L" - " + connection);
+			// Nothing of either name survived (symbols only, or a Windows
+			// without ICU): the endpoint GUID's first group tells entries apart.
+			if (name.empty() && !(deviceName.empty() && connectionName.empty()))
+				name = L"Endpoint " + endpointGuid.substr(endpointGuid.starts_with(L"{") ? 1 : 0, 8);
 			for (wchar_t& c : name)
 				if (c == L'\\')
 					c = L'/';
@@ -127,16 +161,55 @@ namespace eapo::asio
 			return targets;
 		}
 
-		bool wrapperRegistered(const IRegistry& registry, const AsioTarget& target)
+		std::wstring registeredEntryName(const IRegistry& registry, const std::wstring& wrapperClsid)
 		{
-			return registry.keyExists(asioRoot(false) + L"\\" + entryNameFor(target.name));
+			const std::wstring root = asioRoot(false);
+			if (wrapperClsid.empty() || !registry.keyExists(root))
+				return std::wstring();
+			for (const std::wstring& name : registry.enumSubKeys(root))
+				if (pointsAt(registry, root + L"\\" + name, wrapperClsid))
+					return name;
+			return std::wstring();
 		}
 
-		void registerWrapper(IRegistry& registry, const AsioTarget& target,
-			const std::wstring& dll64Path, const std::wstring& dll32Path)
+		bool wrapperRegistered(const IRegistry& registry, const AsioTarget& target)
+		{
+			// By the CLSID the entry points at, not by its name: registerWrapper
+			// numbers a name another driver already uses.
+			return !registeredEntryName(registry, wrapperClsidFor(target.clsid)).empty();
+		}
+
+		std::wstring registerWrapper(IRegistry& registry, const AsioTarget& target,
+			const std::wstring& dll64Path, const std::wstring& dll32Path, const std::wstring& previousName)
 		{
 			const std::wstring wrapperClsid = requireWrapperClsid(target);
-			const std::wstring entryName = entryNameFor(target.name);
+			// Two endpoints can reduce to the same ASCII name ("Dinamik" and
+			// its Cyrillic spelling on one device). An entry of that name that
+			// points elsewhere is another driver's and is not taken over: this
+			// one gets the next free number.
+			auto available = [&](const std::wstring& name) {
+				const std::wstring key = asioRoot(false) + L"\\" + name;
+				return !registry.keyExists(key) || !registry.valueExists(key, clsidValue) || pointsAt(registry, key, wrapperClsid);
+			};
+			std::wstring entryName = entryNameFor(target.name);
+			// A number given earlier stays while the entry is rewritten (an
+			// option changed), even when the plain name has come free since.
+			auto numberedName = [&](const std::wstring& name) {
+				const std::wstring head = target.name + L" ";
+				if (!isWrapperEntry(name) || !name.starts_with(head) || name.size() <= head.size() + wcslen(suffix))
+					return false;
+				const std::wstring number = name.substr(head.size(), name.size() - head.size() - wcslen(suffix));
+				return number.find_first_not_of(L"0123456789") == std::wstring::npos;
+			};
+			const bool keepNumber = numberedName(previousName) && available(previousName);
+			if (keepNumber)
+				entryName = previousName;
+			for (int number = 2; !keepNumber && number < 100 && !available(entryName); number++)
+				entryName = entryNameFor(target.name + L" " + std::to_wstring(number));
+			// Every number taken: writing would overwrite another driver's entry.
+			if (!available(entryName))
+				throw WideError(L"Every ASIO entry name for " + target.name + L" is taken by another driver");
+			const std::wstring description = entryName.substr(0, entryName.size() - wcslen(suffix));
 			for (int view = 0; view < 2; view++)
 			{
 				const bool wow = view == 1;
@@ -146,9 +219,11 @@ namespace eapo::asio
 				const std::wstring entryKey = asioRoot(wow) + L"\\" + entryName;
 				registry.createKey(entryKey);
 				registry.writeValue(entryKey, clsidValue, wrapperClsid);
-				registry.writeValue(entryKey, descriptionValue, target.description + suffix);
+				registry.writeValue(entryKey, descriptionValue,
+					(entryName == entryNameFor(target.name) ? target.description : description) + suffix);
 				ClsidRegistration::registerClsidTreeAt(registry, classesClsidRoot(wow), wrapperClsid, className, dll);
 			}
+			return entryName;
 		}
 
 		void unregisterWrapper(IRegistry& registry, const AsioTarget& target)
@@ -177,12 +252,18 @@ namespace eapo::asio
 					for (const std::wstring& name : registry.enumSubKeys(root))
 					{
 						const std::wstring key = root + L"\\" + name;
-						if (registry.valueExists(key, clsidValue)
-							&& _wcsicmp(registry.readValue(key, clsidValue).c_str(), wrapperClsid.c_str()) == 0)
+						if (pointsAt(registry, key, wrapperClsid))
 							registry.deleteKey(key);
 					}
 				}
-				deleteKeyIfPresent(registry, root + L"\\" + entryName);
+				// The entry's own name goes too when nothing else claims it: a key
+				// left without a CLSID. A key of that name pointing at another
+				// CLSID is another endpoint's entry: two endpoint names can reduce to
+				// the same ASCII name, and deleting it dropped that endpoint from
+				// every DAW's list (#575).
+				const std::wstring entryKey = root + L"\\" + entryName;
+				if (registry.keyExists(entryKey) && !registry.valueExists(entryKey, clsidValue))
+					registry.deleteKey(entryKey);
 				const std::wstring classKey = classesClsidRoot(wow) + L"\\" + wrapperClsid;
 				deleteKeyIfPresent(registry, classKey + L"\\InprocServer32");
 				deleteKeyIfPresent(registry, classKey);
