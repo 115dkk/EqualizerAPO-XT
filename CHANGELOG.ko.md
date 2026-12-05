@@ -12,8 +12,10 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
   `Dither:` 줄이 고를 것 없는 글자로만 나왔습니다. 이제 예전 Editor의 방식대로
   알고리즘(TPDF, NJAD, Naturalize) 목록과 깊이(Auto, 16 bit, 24 bit, 줄에 적힌
   다른 깊이) 목록에서 고릅니다. 줄을 다루는 방식은 모던 목록의 Dither 카드와
-  동일합니다. `Dither: Off` 줄은 알고리즘이 비어 있고, 엔진이 받지 않는 줄은
-  엔진의 메시지를 보여 줍니다.
+  동일합니다. `Dither: Off` 줄은 Off로 나오고, 엔진이 받지 않는 줄은 그 이유를
+  보여 줍니다. 카드에서도 이 이유가 이제 화면 언어로 나옵니다. 지금까지는 어느
+  언어에서나 엔진의 영어 메시지("Dither depth must be auto or an integer from 8
+  to 32")가 그대로 나왔습니다.
   ([#597](https://github.com/115dkk/EqualizerAPO-XT/issues/597))
 
 ## v2.97.0 — 2026-12-04
