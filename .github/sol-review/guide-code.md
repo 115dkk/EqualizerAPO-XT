@@ -54,7 +54,7 @@ rule of the policy still applies to you.
    PowerShell, GitHub Actions, the VST and ASIO SDKs), check it on the web
    instead of from memory, and name the source in evidence.
 5. Never build, run or test anything of the pull request. CI does that; you
-   judge from the code and the sources.
+   judge from the code and the sources, and the review does not mention it.
 
 ## What to look at
 
