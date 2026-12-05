@@ -6,5 +6,5 @@ include(posix.pri)
 
 QMAKE_RPATHDIR += $$dirname(EAPO_HOST_ENGINE)
 DEFINES += EAPO_HOST_PREVIEW
-SOURCES += preview/PhoneShots.cpp preview/PhoneShotsVst.cpp
-HEADERS += preview/PhoneShots.h preview/PhoneShotsVst.h
+SOURCES += preview/PhoneShots.cpp preview/PhoneShotsVst.cpp preview/PhoneShotsUpdates.cpp
+HEADERS += preview/PhoneShots.h preview/PhoneShotsVst.h preview/PhoneShotsUpdates.h

@@ -290,6 +290,11 @@ private:
 	void openPhoneSkinSheet();
 	void openPhoneKnobRangeSheet();
 	void openPhoneLanguageSheet();
+	// The app updating itself (phone/AppUpdates.h): the menu button's dot
+	// while an update waits, and the sheet that checks, downloads and
+	// installs.
+	void syncPhoneUpdateBadge();
+	void openPhoneUpdateSheet();
 	// The phone's file sheets: the configuration folder's *.txt files,
 	// newest first, without navigation or paths.
 	QFileInfoList phoneConfigFiles() const;

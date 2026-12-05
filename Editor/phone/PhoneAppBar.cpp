@@ -113,6 +113,23 @@ void PhoneIconButton::paintEvent(QPaintEvent*)
 	const int glyph = 20;
 	const QRect target((width() - glyph) / 2, (height() - glyph) / 2, glyph, glyph);
 	icon().paint(&painter, target, Qt::AlignCenter, isEnabled() ? QIcon::Normal : QIcon::Disabled);
+	if (badge)
+	{
+		// Ringed in the bar's own colour so it stays apart from the glyph.
+		const SkinTokens& tokens = activeTokens();
+		const QPointF centre(target.right() + 1, target.top() + 2);
+		painter.setPen(QPen(QColor(tokens.surface), 2));
+		painter.setBrush(QColor(tokens.accent));
+		painter.drawEllipse(centre, 4, 4);
+	}
+}
+
+void PhoneIconButton::setBadge(bool on)
+{
+	if (badge == on)
+		return;
+	badge = on;
+	update();
 }
 
 PhoneTitleButton::PhoneTitleButton(QWidget* parent)
@@ -339,6 +356,12 @@ void PhoneAppBar::showFile(const QString& name, bool wayBack, bool unsaved)
 bool PhoneAppBar::editInMenu() const
 {
 	return width() > 0 && width() < 400;
+}
+
+void PhoneAppBar::setMenuBadge(bool on, const QString& note)
+{
+	overflowButton->setBadge(on);
+	overflowButton->setAccessibleName(on && !note.isEmpty() ? tr("Menu, %1").arg(note) : tr("Menu"));
 }
 
 void PhoneAppBar::resizeEvent(QResizeEvent* event)

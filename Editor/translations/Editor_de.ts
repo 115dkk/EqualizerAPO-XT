@@ -2640,6 +2640,7 @@ Die Funktion ist optional, da sie zusätzliche Audio-Threads startet. Deaktivier
     <message>
         <location filename="../MainWindow.ui" line="707"/>
         <location filename="../MainWindow.cpp" line="492"/>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="400"/>
         <source>Check for updates</source>
         <translation>Nach Updates suchen</translation>
     </message>
@@ -3250,6 +3251,147 @@ Möchten Sie die Device Selector-Anwendung starten, um das Problem zu beheben?</
         <source>Configuration files</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="102"/>
+        <source>GitHub could not be reached. Check the connection and try again.</source>
+        <translation>GitHub konnte nicht erreicht werden. Prüfen Sie die Verbindung und versuchen Sie es erneut.</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="103"/>
+        <source>GitHub refused the check for now. Try again in an hour.</source>
+        <translation>GitHub hat die Anfrage vorübergehend abgelehnt. Versuchen Sie es in einer Stunde erneut.</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="104"/>
+        <source>No Android version is published yet.</source>
+        <translation>Es wurde noch keine Android-Version veröffentlicht.</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="105"/>
+        <source>The published update is incomplete, so it was not offered.</source>
+        <translation>Das veröffentlichte Update ist unvollständig und wurde deshalb nicht angeboten.</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="106"/>
+        <source>There is not enough free storage for the download.</source>
+        <translation>Für den Download ist nicht genügend freier Speicherplatz vorhanden.</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="107"/>
+        <source>The download was damaged and was deleted.</source>
+        <translation>Die heruntergeladene Datei war beschädigt und wurde gelöscht.</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="108"/>
+        <source>This copy of the app is signed with another key, so the update cannot replace it. Uninstall it and install the new version from the release page.</source>
+        <translation>Die installierte App wurde mit einem anderen Schlüssel signiert und kann daher nicht durch das Update ersetzt werden. Deinstallieren Sie die App und installieren Sie die neue Version von der Release-Seite.</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="109"/>
+        <source>Android did not install the update.</source>
+        <translation>Android hat das Update nicht installiert.</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="270"/>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="370"/>
+        <source>Updates</source>
+        <translation>Updates</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="273"/>
+        <source>%1 available</source>
+        <translation>%1 verfügbar</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="360"/>
+        <source>update available</source>
+        <translation>Update verfügbar</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="392"/>
+        <source>Installed %1</source>
+        <translation>%1 installiert</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="403"/>
+        <source>Checking for updates</source>
+        <translation>Suche nach Updates</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="407"/>
+        <source>This is the newest version (checked %1).</source>
+        <translation>Dies ist die neueste Version (geprüft um %1).</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="408"/>
+        <source>This is the newest version.</source>
+        <translation>Dies ist die neueste Version.</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="409"/>
+        <source>Check again</source>
+        <translation>Erneut prüfen</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="412"/>
+        <source>Download %1</source>
+        <translation>%1 herunterladen</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="416"/>
+        <source>Downloading %1</source>
+        <translation>%1 wird heruntergeladen</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="418"/>
+        <source>Cancel</source>
+        <translation>Abbrechen</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="421"/>
+        <source>Install %1</source>
+        <translation>%1 installieren</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="424"/>
+        <source>Android asks you to confirm. Processing stops while the app is replaced; turn it on again afterwards.</source>
+        <translation>Android bittet Sie um Bestätigung. Die Audioverarbeitung wird beim Ersetzen der App beendet. Schalten Sie sie danach wieder ein.</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="425"/>
+        <source>Android asks you to confirm.</source>
+        <translation>Android bittet Sie um Bestätigung.</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="428"/>
+        <source>Open settings</source>
+        <translation>Einstellungen öffnen</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="429"/>
+        <source>Android has to allow EqualizerAPO-XT to install updates. Turn on the switch in the settings that open, then come back.</source>
+        <translation>Android muss EqualizerAPO-XT erlauben, Updates zu installieren. Aktivieren Sie den Schalter in den Einstellungen, die sich öffnen, und kehren Sie dann zurück.</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="432"/>
+        <source>Installing %1</source>
+        <translation>%1 wird installiert</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="437"/>
+        <source>Download %1 again</source>
+        <translation>%1 erneut herunterladen</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="440"/>
+        <source>Try again</source>
+        <translation>Erneut versuchen</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="446"/>
+        <source>Check for updates automatically</source>
+        <translation>Automatisch nach Updates suchen</translation>
+    </message>
 </context>
 <context>
     <name>MatrixFilterPickerView</name>
@@ -3500,6 +3642,11 @@ Möchten Sie die Device Selector-Anwendung starten, um das Problem zu beheben?</
         <location filename="../phone/PhoneAppBar.cpp" line="335"/>
         <source>Back from %1</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../phone/PhoneAppBar.cpp" line="364"/>
+        <source>Menu, %1</source>
+        <translation>Menü, %1</translation>
     </message>
 </context>
 <context>

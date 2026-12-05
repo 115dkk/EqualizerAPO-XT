@@ -10,16 +10,20 @@
 	PhoneLayout::active(); the desktop window never reaches it.
 */
 
+#include <memory>
+
 #include <QAction>
 #include <QActionGroup>
 #include <QClipboard>
 #include <QComboBox>
+#include <QCoreApplication>
 #include <QDir>
 #include <QFileInfo>
 #include <QLineEdit>
 #include <QLocale>
 #include <QGuiApplication>
 #include <QMimeData>
+#include <QPointer>
 #include <QDockWidget>
 #include <QGridLayout>
 #include <QMenuBar>
@@ -32,6 +36,7 @@
 
 #include "Editor/MainWindowParts/OpenDocument.h"
 #include "Editor/SkinManager.h"
+#include "Editor/phone/AppUpdates.h"
 #include "Editor/phone/BottomSheet.h"
 #include "Editor/phone/PhoneAppBar.h"
 #include "Editor/phone/PhoneGraphBar.h"
@@ -63,6 +68,46 @@ void takeNestedLayout(QGridLayout* grid, const QLayout* nested)
 			return;
 		}
 	}
+}
+
+// An update waits for the user: offered, downloading, or downloaded.
+bool phoneUpdateWaiting(const AppUpdates::Status& status)
+{
+	switch (status.state)
+	{
+	case AppUpdates::State::Available:
+	case AppUpdates::State::Downloading:
+	case AppUpdates::State::Ready:
+	case AppUpdates::State::NeedsPermission:
+		return true;
+	default:
+		return false;
+	}
+}
+
+double phoneUpdateFraction(const AppUpdates::Status& status)
+{
+	return status.size > 0 ? qBound(0.0, double(status.done) / double(status.size), 1.0) : -1.0;
+}
+
+QString phoneUpdatePercent(const AppUpdates::Status& status)
+{
+	const double fraction = phoneUpdateFraction(status);
+	return fraction < 0 ? QString() : QStringLiteral("%1%").arg(int(fraction * 100));
+}
+
+QString phoneUpdateFailure(const QString& reason)
+{
+	const char* text =
+		reason == QLatin1String("network") ? QT_TRANSLATE_NOOP("MainWindow", "GitHub could not be reached. Check the connection and try again.") :
+		reason == QLatin1String("rateLimited") ? QT_TRANSLATE_NOOP("MainWindow", "GitHub refused the check for now. Try again in an hour.") :
+		reason == QLatin1String("notFound") ? QT_TRANSLATE_NOOP("MainWindow", "No Android version is published yet.") :
+		reason == QLatin1String("badManifest") ? QT_TRANSLATE_NOOP("MainWindow", "The published update is incomplete, so it was not offered.") :
+		reason == QLatin1String("storage") ? QT_TRANSLATE_NOOP("MainWindow", "There is not enough free storage for the download.") :
+		reason == QLatin1String("damaged") ? QT_TRANSLATE_NOOP("MainWindow", "The download was damaged and was deleted.") :
+		reason == QLatin1String("incompatible") ? QT_TRANSLATE_NOOP("MainWindow", "This copy of the app is signed with another key, so the update cannot replace it. Uninstall it and install the new version from the release page.") :
+		QT_TRANSLATE_NOOP("MainWindow", "Android did not install the update.");
+	return QCoreApplication::translate("MainWindow", text);
 }
 }
 
@@ -104,6 +149,9 @@ void MainWindow::setupPhoneShell()
 	connect(phoneAppBar, &PhoneAppBar::upRequested, this, &MainWindow::phoneGoUp);
 	connect(phoneBanner, &ProcessingBanner::setUpShizukuRequested, phoneProcessing, &ProcessingControl::setUpShizuku);
 	connect(phoneBanner, &ProcessingBanner::openShizukuRequested, phoneProcessing, &ProcessingControl::openShizuku);
+	if (AppUpdates* updates = appUpdates())
+		connect(updates, &AppUpdates::changed, this, &MainWindow::syncPhoneUpdateBadge);
+	syncPhoneUpdateBadge();
 	syncPhoneTitle();
 }
 
@@ -211,6 +259,21 @@ void MainWindow::openPhoneMenuSheet()
 	};
 	const bool heritage = currentRenderMode == FilterTable::LegacyEditor;
 
+	// An update waiting for the user comes first: the menu button's dot
+	// points at it, and the sheet opens on the first rows. Otherwise the
+	// installed version sits under Help, at the end.
+	AppUpdates* updates = appUpdates();
+	const AppUpdates::Status updateStatus = updates != nullptr ? updates->status() : AppUpdates::Status();
+	const bool updateOffered = updates != nullptr && updateStatus.state != AppUpdates::State::Unsupported;
+	const bool updateWaiting = updateOffered && phoneUpdateWaiting(updateStatus);
+	auto addUpdateRow = [this, sheet](const QString& detail) {
+		SheetRow* row = sheet->addRow(tr("Updates"), [this]() { openPhoneUpdateSheet(); }, SheetRow::Trailing::Submenu);
+		row->setObjectName(QStringLiteral("PhoneMenuUpdatesRow"));
+		row->setDetail(detail);
+	};
+	if (updateWaiting)
+		addUpdateRow(tr("%1 available").arg(updateStatus.offer));
+
 	sheet->addSection(plainText(ui->menuFile->title()));
 	addAction(ui->actionNew);
 	addAction(ui->actionOpen);
@@ -285,6 +348,110 @@ void MainWindow::openPhoneMenuSheet()
 
 	sheet->addSection(tr("Help"));
 	addAction(ui->actionReportProblem);
+	if (updateOffered && !updateWaiting)
+		addUpdateRow(updateStatus.installed);
+	sheet->open();
+}
+
+void MainWindow::syncPhoneUpdateBadge()
+{
+	if (phoneAppBar == nullptr)
+		return;
+	AppUpdates* updates = appUpdates();
+	const bool waiting = updates != nullptr && phoneUpdateWaiting(updates->status());
+	phoneAppBar->setMenuBadge(waiting, waiting ? tr("update available") : QString());
+}
+
+void MainWindow::openPhoneUpdateSheet()
+{
+	AppUpdates* updates = appUpdates();
+	if (updates == nullptr)
+		return;
+	auto* sheet = new BottomSheet(this);
+	sheet->setObjectName(QStringLiteral("PhoneUpdateSheet"));
+	sheet->setTitle(tr("Updates"));
+	// The rows follow the updater while the sheet is open. A download only
+	// moves its bar; anything else lays the rows out again.
+	struct View
+	{
+		AppUpdates::State state = AppUpdates::State::Idle;
+		bool built = false;
+		QPointer<SheetProgress> progress;
+	};
+	auto view = std::make_shared<View>();
+	auto fill = [this, sheet, updates, view]() {
+		const AppUpdates::Status status = updates->status();
+		if (view->built && status.state == view->state && status.state == AppUpdates::State::Downloading && view->progress)
+		{
+			view->progress->setProgress(phoneUpdateFraction(status), phoneUpdatePercent(status));
+			return;
+		}
+		view->built = true;
+		view->state = status.state;
+		view->progress = nullptr;
+		sheet->clearRows();
+		// The installed version, quietly; the rows are what can be done.
+		sheet->setTitleHint(tr("Installed %1").arg(status.installed));
+		const QString size = QLocale().formattedDataSize(status.size, 0, QLocale::DataSizeSIFormat);
+		auto keepOpen = [](const std::function<void()>& action) {
+			return [action]() { action(); return false; };
+		};
+		switch (status.state)
+		{
+		case AppUpdates::State::Idle:
+			sheet->addCheckedAction(tr("Check for updates"), keepOpen([updates]() { updates->check(); }));
+			break;
+		case AppUpdates::State::Checking:
+			sheet->addProgress(tr("Checking for updates"))->setProgress(-1.0, QString());
+			break;
+		case AppUpdates::State::UpToDate:
+			sheet->addNote(status.lastCheck.isValid()
+				? tr("This is the newest version (checked %1).").arg(QLocale().toString(status.lastCheck.time(), QLocale::ShortFormat))
+				: tr("This is the newest version."));
+			sheet->addCheckedAction(tr("Check again"), keepOpen([updates]() { updates->check(); }));
+			break;
+		case AppUpdates::State::Available:
+			sheet->addCheckedAction(tr("Download %1").arg(status.offer), keepOpen([updates]() { updates->download(); }))
+				->setDetail(size);
+			break;
+		case AppUpdates::State::Downloading:
+			view->progress = sheet->addProgress(tr("Downloading %1").arg(status.offer));
+			view->progress->setProgress(phoneUpdateFraction(status), phoneUpdatePercent(status));
+			sheet->addCheckedAction(tr("Cancel"), keepOpen([updates]() { updates->cancel(); }));
+			break;
+		case AppUpdates::State::Ready:
+			sheet->addCheckedAction(tr("Install %1").arg(status.offer), keepOpen([updates]() { updates->install(); }));
+			// Replacing the app ends its processes, the processing one too.
+			sheet->addText(phoneProcessing != nullptr && phoneProcessing->state() == ProcessingControl::State::On
+				? tr("Android asks you to confirm. Processing stops while the app is replaced; turn it on again afterwards.")
+				: tr("Android asks you to confirm."));
+			break;
+		case AppUpdates::State::NeedsPermission:
+			sheet->addCheckedAction(tr("Open settings"), keepOpen([updates]() { updates->install(); }));
+			sheet->addText(tr("Android has to allow EqualizerAPO-XT to install updates. Turn on the switch in the settings that open, then come back."));
+			break;
+		case AppUpdates::State::Installing:
+			sheet->addProgress(tr("Installing %1").arg(status.offer))->setProgress(-1.0, QString());
+			break;
+		case AppUpdates::State::Failed:
+			// The action first, then why, as in the other states.
+			if (!status.offer.isEmpty() && status.reason != QLatin1String("incompatible"))
+				sheet->addCheckedAction(tr("Download %1 again").arg(status.offer), keepOpen([updates]() { updates->download(); }))
+					->setDetail(size);
+			else
+				sheet->addCheckedAction(tr("Try again"), keepOpen([updates]() { updates->check(); }));
+			sheet->addText(phoneUpdateFailure(status.reason));
+			break;
+		case AppUpdates::State::Unsupported:
+			break;
+		}
+		sheet->addSwitch(tr("Check for updates automatically"), status.autoCheck, [updates](bool on) {
+			updates->setAutoCheck(on);
+		});
+		sheet->refit();
+	};
+	connect(updates, &AppUpdates::changed, sheet, fill);
+	fill();
 	sheet->open();
 }
 

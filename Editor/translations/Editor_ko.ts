@@ -2633,6 +2633,7 @@ It is optional because it starts extra audio threads. Turn it off if it causes d
     <message>
         <location filename="../MainWindow.ui" line="707"/>
         <location filename="../MainWindow.cpp" line="492"/>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="400"/>
         <source>Check for updates</source>
         <translation>업데이트 확인</translation>
     </message>
@@ -3271,6 +3272,147 @@ Do you want to run the Device Selector application to fix the problem?</source>
         <source>Configuration files</source>
         <translation>구성 파일</translation>
     </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="102"/>
+        <source>GitHub could not be reached. Check the connection and try again.</source>
+        <translation>GitHub에 연결하지 못했습니다. 인터넷 연결을 확인하고 다시 시도하십시오.</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="103"/>
+        <source>GitHub refused the check for now. Try again in an hour.</source>
+        <translation>GitHub에서 업데이트 확인 요청을 일시적으로 거부했습니다. 한 시간 뒤 다시 시도하십시오.</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="104"/>
+        <source>No Android version is published yet.</source>
+        <translation>아직 Android 버전이 출시되지 않았습니다.</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="105"/>
+        <source>The published update is incomplete, so it was not offered.</source>
+        <translation>배포된 업데이트에 필요한 파일이나 정보가 빠져 있어 업데이트를 제공하지 않았습니다.</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="106"/>
+        <source>There is not enough free storage for the download.</source>
+        <translation>업데이트를 내려받을 저장 공간이 부족합니다.</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="107"/>
+        <source>The download was damaged and was deleted.</source>
+        <translation>내려받은 파일이 손상되어 삭제했습니다.</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="108"/>
+        <source>This copy of the app is signed with another key, so the update cannot replace it. Uninstall it and install the new version from the release page.</source>
+        <translation>현재 설치된 앱은 서명 키가 달라 업데이트할 수 없습니다. 앱을 제거하고 릴리스 페이지에서 새 버전을 받아 설치하십시오.</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="109"/>
+        <source>Android did not install the update.</source>
+        <translation>Android에서 업데이트를 설치하지 못했습니다.</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="270"/>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="370"/>
+        <source>Updates</source>
+        <translation>업데이트</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="273"/>
+        <source>%1 available</source>
+        <translation>%1 업데이트 가능</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="360"/>
+        <source>update available</source>
+        <translation>업데이트 있음</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="392"/>
+        <source>Installed %1</source>
+        <translation>%1 설치됨</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="403"/>
+        <source>Checking for updates</source>
+        <translation>업데이트 확인 중</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="407"/>
+        <source>This is the newest version (checked %1).</source>
+        <translation>최신 버전입니다(%1에 확인).</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="408"/>
+        <source>This is the newest version.</source>
+        <translation>최신 버전입니다.</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="409"/>
+        <source>Check again</source>
+        <translation>다시 확인</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="412"/>
+        <source>Download %1</source>
+        <translation>%1 내려받기</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="416"/>
+        <source>Downloading %1</source>
+        <translation>%1 내려받는 중</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="418"/>
+        <source>Cancel</source>
+        <translation>취소</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="421"/>
+        <source>Install %1</source>
+        <translation>%1 설치</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="424"/>
+        <source>Android asks you to confirm. Processing stops while the app is replaced; turn it on again afterwards.</source>
+        <translation>Android에서 설치 확인을 요청합니다. 앱을 교체할 때 오디오 처리가 중단되므로 설치가 끝나면 다시 켜십시오.</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="425"/>
+        <source>Android asks you to confirm.</source>
+        <translation>Android에서 설치 확인을 요청합니다.</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="428"/>
+        <source>Open settings</source>
+        <translation>설정 열기</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="429"/>
+        <source>Android has to allow EqualizerAPO-XT to install updates. Turn on the switch in the settings that open, then come back.</source>
+        <translation>Android에서 EqualizerAPO-XT의 업데이트 설치를 허용해야 합니다. 열리는 설정 화면에서 스위치를 켠 뒤 돌아오십시오.</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="432"/>
+        <source>Installing %1</source>
+        <translation>%1 설치 중</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="437"/>
+        <source>Download %1 again</source>
+        <translation>%1 다시 내려받기</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="440"/>
+        <source>Try again</source>
+        <translation>다시 시도</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="446"/>
+        <source>Check for updates automatically</source>
+        <translation>업데이트 자동 확인</translation>
+    </message>
 </context>
 <context>
     <name>MatrixFilterPickerView</name>
@@ -3521,6 +3663,11 @@ Do you want to run the Device Selector application to fix the problem?</source>
         <location filename="../phone/PhoneAppBar.cpp" line="335"/>
         <source>Back from %1</source>
         <translation>%1에서 돌아가기</translation>
+    </message>
+    <message>
+        <location filename="../phone/PhoneAppBar.cpp" line="364"/>
+        <source>Menu, %1</source>
+        <translation>메뉴, %1</translation>
     </message>
 </context>
 <context>

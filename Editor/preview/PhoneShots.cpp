@@ -60,6 +60,7 @@
 #include "Editor/phone/BottomSheet.h"
 #include "Editor/phone/PhoneLayout.h"
 #include "Editor/phone/PhoneStyle.h"
+#include "Editor/preview/PhoneShotsUpdates.h"
 #include "Editor/preview/PhoneShotsVst.h"
 #include "Editor/widgets/cards/VstPluginLibrary.h"
 #include "Editor/phone/ProcessingControl.h"
@@ -1341,6 +1342,51 @@ bool renderPhoneShot(const Options& options, const QSize& size, const QString& c
 		ok = saveShot && ok;
 		closeSheets(window);
 
+		// The app updating itself: the menu button's dot and the menu row
+		// while an update waits, then the update sheet in each state.
+		if (fullGallery)
+		{
+			PhoneShotsUpdates* updates = PhoneShotsUpdates::stageForGallery();
+			updates->stage(AppUpdates::State::Available);
+			settleEvents();
+			ok = shoot(QStringLiteral("main_update")) && ok;
+			bool menuShot = false;
+			if (click(window.findChild<QAbstractButton*>(QStringLiteral("PhoneOverflowButton"))) && openSheet(window) != nullptr)
+				menuShot = shoot(QStringLiteral("menu_update"));
+			ok = menuShot && ok;
+			closeSheets(window);
+			// Found by name, so a run in another language opens it too.
+			bool sheetOpen = false;
+			if (click(window.findChild<QAbstractButton*>(QStringLiteral("PhoneOverflowButton"))))
+			{
+				BottomSheet* menu = openSheet(window);
+				if (SheetRow* row = menu != nullptr ? menu->findChild<SheetRow*>(QStringLiteral("PhoneMenuUpdatesRow")) : nullptr)
+				{
+					row->click();
+					settleEvents();
+					sheetOpen = true;
+				}
+			}
+			BottomSheet* updateSheet = window.findChild<BottomSheet*>(QStringLiteral("PhoneUpdateSheet"));
+			sheetOpen = sheetOpen && updateSheet != nullptr && updateSheet->isVisible();
+			const std::pair<AppUpdates::State, const char*> scenes[] = {
+				{ AppUpdates::State::UpToDate, "updates_uptodate" }, { AppUpdates::State::Available, "updates_available" },
+				{ AppUpdates::State::Downloading, "updates_downloading" }, { AppUpdates::State::Ready, "updates_ready" },
+				{ AppUpdates::State::NeedsPermission, "updates_permission" }, { AppUpdates::State::Failed, "updates_failed" },
+			};
+			for (const auto& [state, scene] : scenes)
+			{
+				updates->stage(state);
+				settleEvents();
+				ok = sheetOpen && shoot(QString::fromLatin1(scene)) && ok;
+			}
+			if (!sheetOpen)
+				reportFailure(QStringLiteral("the update sheet did not open from the menu"));
+			closeSheets(window);
+			updates->stage(AppUpdates::State::UpToDate);
+			settleEvents();
+		}
+
 		// The VST card's sheets, opened from its own actions.
 		auto findVstButton = [&](const QString& objectName, const QString& role) -> QAbstractButton* {
 			for (QAbstractButton* button : table->findChildren<QAbstractButton*>())
@@ -1646,6 +1692,8 @@ int run(const QStringList& arguments)
 	bool succeeded = true;
 	if (options.phoneShell)
 	{
+		// Before any window exists: the shell reads the updater once.
+		PhoneShotsUpdates::stageForGallery();
 		Manifest manifest;
 		for (const QString& skin : options.skins)
 		{

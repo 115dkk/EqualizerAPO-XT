@@ -166,7 +166,12 @@ Current work areas:
     [#603](https://github.com/115dkk/EqualizerAPO-XT/pull/603),
     [#605](https://github.com/115dkk/EqualizerAPO-XT/pull/605),
     [#609](https://github.com/115dkk/EqualizerAPO-XT/pull/609),
-    [#610](https://github.com/115dkk/EqualizerAPO-XT/pull/610)). There is no app to download yet.
+    [#610](https://github.com/115dkk/EqualizerAPO-XT/pull/610),
+    [#611](https://github.com/115dkk/EqualizerAPO-XT/pull/611),
+    [#613](https://github.com/115dkk/EqualizerAPO-XT/pull/613),
+    [#614](https://github.com/115dkk/EqualizerAPO-XT/pull/614),
+    [#617](https://github.com/115dkk/EqualizerAPO-XT/pull/617),
+    [#618](https://github.com/115dkk/EqualizerAPO-XT/pull/618)). There is no app to download yet.
     So far the same filter engine builds for Android (arm64) and matches the
     32 Windows audio regression references, and the Editor builds as an
     Android APK. That app receives playback through Shizuku without the
@@ -178,7 +183,9 @@ Current work areas:
     starts and stops processing, which runs in a process of its own and
     goes on when the Editor is swiped away. Processing left on comes back
     by itself after the phone restarts, once Shizuku runs again (a menu
-    switch, on by default). A VST card picks a plug-in from
+    switch, on by default). The app looks for a newer Android beta, downloads
+    it when asked and hands it to Android's installer (Updates in the menu).
+    A VST card picks a plug-in from
     the app's own folder and shows its parameters. VST plug-ins run in a
     separate process; that host and its worker are in the app, and a test
     plug-in ran in the installed app. Five real plug-ins built

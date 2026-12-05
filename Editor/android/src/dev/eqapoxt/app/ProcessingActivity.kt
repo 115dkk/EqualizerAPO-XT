@@ -22,6 +22,7 @@ class ProcessingActivity : QtActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Updates.initialize(this)
         actionConsumed = savedInstanceState?.getBoolean("eqapoxt_action_consumed") ?: false
         if (!actionConsumed) pendingAction = intent?.getStringExtra("eqapoxt_action")
     }
