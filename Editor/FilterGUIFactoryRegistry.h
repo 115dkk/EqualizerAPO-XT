@@ -57,6 +57,7 @@ namespace FilterGUIFactoryOrder
 	constexpr int VSTPlugin = 13;
 	constexpr int LoudnessCorrection = 14;
 	constexpr int SubwooferRouting = 15;
+	constexpr int Dither = 16;
 }
 
 class FilterGUIFactoryRegistry

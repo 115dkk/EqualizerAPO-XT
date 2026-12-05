@@ -14,6 +14,15 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+- **Editor: the Legacy editor has a Dither row.** In the Legacy editor a
+  `Dither:` line was shown as plain text with nothing to pick. It now has
+  the classic editor's controls: one list for the algorithm (TPDF, NJAD,
+  Naturalize) and one for the depth (Auto, 16 bit, 24 bit, or another depth
+  the line writes). It handles a line exactly as the Dither card in the
+  modern lists does: a `Dither: Off` line shows no algorithm, and a line the
+  engine refuses shows the engine's message.
+  ([#597](https://github.com/115dkk/EqualizerAPO-XT/issues/597))
+
 ## v2.97.0 — 2026-12-04
 
 - **Editor: the Send card is laid out as an export module.** The top of a
