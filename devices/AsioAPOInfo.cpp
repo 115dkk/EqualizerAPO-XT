@@ -138,7 +138,7 @@ void AsioAPOInfo::beginReport(DeviceInstallReport::Operation operation)
 	lastOperationReport = report;
 }
 
-void AsioAPOInfo::installWithin(RegistryTransaction& plan)
+void AsioAPOInfo::installWithin(RegistryTransaction& plan, const std::wstring& previousName)
 {
 	const std::wstring directory = AsioEntryWriter::installDirectory(plan, AsioEntryWriter::DirectoryRequirement::Required);
 	const std::wstring wrapperClsid = wrapperClsidFor(target.clsid);
@@ -156,7 +156,7 @@ void AsioAPOInfo::installWithin(RegistryTransaction& plan)
 		record.options.processInput = true;
 	else
 		record.options.processOutput = true;
-	lastOperationReport.asioEntry = AsioEntryWriter::writeEntry(plan, target, record, directory);
+	lastOperationReport.asioEntry = AsioEntryWriter::writeEntry(plan, target, record, directory, previousName);
 }
 
 void AsioAPOInfo::uninstallWithin(RegistryTransaction& plan)
@@ -207,8 +207,11 @@ void AsioAPOInfo::reinstall()
 	// reinstall had the same fix, see RegistryTransaction.h).
 	beginReport(DeviceInstallReport::Operation::Reinstall);
 	ReportedOperation::run(registry, lastOperationReport, [this](RegistryTransaction& plan) {
+		// uninstallWithin removes the entry when this was its last direction,
+		// so its name is taken first.
+		const std::wstring previousName = eapo::asio::AsioRegistration::registeredEntryName(plan, wrapperClsidFor(target.clsid));
 		uninstallWithin(plan);
-		installWithin(plan);
+		installWithin(plan, previousName);
 	});
 	loadState();
 }

@@ -544,6 +544,35 @@ namespace
 		harness.expect(registry.keyExists(L"HKEY_LOCAL_MACHINE\\SOFTWARE\\ASIO\\Other Driver"), "another driver's entry is left alone");
 	}
 
+	// #575: a driver entry numbered because an endpoint's entry had its name
+	// keeps the number through a reinstall of its only direction, which
+	// removes the entry before writing it again.
+	TEST_CASE(DeviceRecordTests, testDriverEntryKeepsItsNumberThroughAReinstall)
+	{
+		test::FakeRegistry registry;
+		seedTargets(registry);
+		const std::wstring taken = AsioRegistration::asioRoot(false) + L"\\Topping USB Audio Device (EQ APO XT)";
+		registry.seedString(taken, L"CLSID", L"{11111111-2222-4333-8444-555555555555}");
+		std::vector<std::shared_ptr<AbstractAPOInfo>> playback;
+		AsioAPOInfo::appendInfos(playback, false, registry);
+		std::shared_ptr<AbstractAPOInfo> out;
+		for (const std::shared_ptr<AbstractAPOInfo>& info : playback)
+			if (info->getDeviceName() == L"Topping USB Audio Device")
+				out = info;
+		harness.require(out != nullptr, "the Topping record exists");
+		out->install();
+		const std::wstring wrapper = AsioRegistration::wrapperClsidFor(toppingClsid);
+		const std::wstring numbered = AsioRegistration::registeredEntryName(registry, wrapper);
+		harness.expect(numbered == L"Topping USB Audio Device 2 (EQ APO XT)", "the driver entry is numbered");
+		registry.deleteKey(taken);
+		AsioAPOInfo* asioOut = static_cast<AsioAPOInfo*>(out.get());
+		asioOut->setSynchronous(true);
+		asioOut->reinstall();
+		harness.expect(AsioRegistration::registeredEntryName(registry, wrapper) == numbered, "the reinstall keeps the number");
+		harness.expect(asioOut->getLastOperationReport().asioEntry == numbered, "and the report names it");
+		out->uninstall();
+	}
+
 	TEST_CASE(DeviceRecordTests, testRecordsShareOneWrapperRecord)
 	{
 		test::FakeRegistry registry;
