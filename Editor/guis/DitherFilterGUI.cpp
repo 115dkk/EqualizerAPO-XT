@@ -45,6 +45,7 @@ namespace
 }
 
 DitherFilterGUI::DitherFilterGUI(const QString& parameters)
+	: originalParameters(parameters.trimmed())
 {
 	model.load(parameters);
 
@@ -94,7 +95,7 @@ DitherFilterGUI::DitherFilterGUI(const QString& parameters)
 void DitherFilterGUI::store(QString& command, QString& parameters)
 {
 	command = QStringLiteral("Dither");
-	parameters = model.serialize();
+	parameters = picked ? model.serialize() : originalParameters;
 }
 
 void DitherFilterGUI::algorithmActivated(int index)
@@ -158,6 +159,7 @@ void DitherFilterGUI::fillDepths()
 void DitherFilterGUI::commit()
 {
 	// Every pick writes a canonical line, so the engine's message is gone.
+	picked = true;
 	validation->setText(model.error());
 	validation->setVisible(!model.error().isEmpty());
 	emit updateModel();

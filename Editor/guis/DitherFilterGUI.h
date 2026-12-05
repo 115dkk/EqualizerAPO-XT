@@ -42,6 +42,11 @@ private:
 	void commit();
 
 	DitherCardModel model;
+	// The parameters as the line had them, stored back unchanged until a pick:
+	// the row's power switch also stores, and must not rewrite a line (a
+	// refused "TPDF 40" would come back as "TPDF auto").
+	QString originalParameters;
+	bool picked = false;
 	QComboBox* algorithmBox = nullptr;
 	QComboBox* depthBox = nullptr;
 	QLabel* validation = nullptr;
