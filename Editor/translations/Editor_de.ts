@@ -1004,6 +1004,26 @@ Wählen Sie eine andere Datei oder ändern Sie die Konfiguration des Geräts.</t
     </message>
 </context>
 <context>
+    <name>DitherCardModel</name>
+    <message>
+        <source>Dither needs an algorithm</source>
+        <translation>Dither benötigt einen Algorithmus</translation>
+    </message>
+    <message>
+        <source>Dither accepts an algorithm and one optional depth</source>
+        <translation>Dither akzeptiert einen Algorithmus und optional eine einzelne Bittiefe</translation>
+    </message>
+    <message>
+        <source>Unknown Dither algorithm</source>
+        <translation>Unbekannter Dither-Algorithmus</translation>
+    </message>
+    <message>
+        <source>Dither depth must be auto or an integer from %1 to %2</source>
+        <extracomment>Shown under a Dither line whose depth is refused. %1 and %2 are the smallest and the largest depth in bits (8 and 32).</extracomment>
+        <translation>Die Dither-Bittiefe muss auto oder eine ganze Zahl von %1 bis %2 sein</translation>
+    </message>
+</context>
+<context>
     <name>EqAPO::Import::ImportDialog</name>
     <message>
         <location filename="../import/ImportDialog.cpp" line="23"/>

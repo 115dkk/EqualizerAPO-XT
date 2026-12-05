@@ -94,6 +94,12 @@ every list behavior risks being implemented twice. The rule is therefore:
 - The Legacy editor guarantees only that existing usage keeps working
   (maintainer decision, audit #348 B1). It gets no new presentation of its own, and
   parity with the card path is not a goal in itself.
+- One exception, also the maintainer's (2026-12-06, #597): a filter command
+  the Legacy editor shows only as raw text can get a legacy row when the
+  maintainer asks for it. The row uses the classic controls (drop-down lists,
+  dials, spin boxes) and keeps its state in the card's own model, so the two
+  read and write the same lines. The Dither row (`Editor/guis/DitherFilterGUI`,
+  over `DitherCardModel`) is the first. NewChannel still has none.
 - Logic a legacy row shares with its card lives in one place that both use,
   never in two copies. The legacy VST row shares its document model
   (`VSTRowDocument`) and its plugin session (`VSTPluginSession`) with the card,

@@ -35,7 +35,7 @@ bool parseDepth(const std::wstring& token, unsigned& depth)
 	wchar_t* end = nullptr;
 	const long value = std::wcstol(token.c_str(), &end, 10);
 	if (errno != 0 || end == token.c_str() || *end != L'\0'
-		|| value < 8 || value > 32)
+		|| value < static_cast<long>(ditherMinDepth) || value > static_cast<long>(ditherMaxDepth))
 	{
 		return false;
 	}
@@ -60,11 +60,13 @@ bool DitherCommand::parse(const std::wstring& command,
 	if (tokens.empty())
 	{
 		out.error = L"Dither needs an algorithm";
+		out.problem = DitherProblem::MissingAlgorithm;
 		return true;
 	}
 	if (tokens.size() > 2)
 	{
 		out.error = L"Dither accepts an algorithm and one optional depth";
+		out.problem = DitherProblem::TooManyParts;
 		return true;
 	}
 
@@ -80,6 +82,7 @@ bool DitherCommand::parse(const std::wstring& command,
 	else
 	{
 		out.error = L"Unknown Dither algorithm";
+		out.problem = DitherProblem::UnknownAlgorithm;
 		return true;
 	}
 
@@ -87,6 +90,7 @@ bool DitherCommand::parse(const std::wstring& command,
 	if (tokens.size() == 2 && !parseDepth(tokens[1], out.depth))
 	{
 		out.error = L"Dither depth must be auto or an integer from 8 to 32";
+		out.problem = DitherProblem::DepthOutOfRange;
 		return true;
 	}
 

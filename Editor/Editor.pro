@@ -146,6 +146,8 @@ SOURCES += main.cpp\
 	../audio/ChannelLayout.cpp \
 	guis/DelayFilterGUI.cpp \
 	guis/DelayFilterGUIFactory.cpp \
+	guis/DitherFilterGUI.cpp \
+	guis/DitherFilterGUIFactory.cpp \
 	../filters/DelayCommand.cpp \
 	../filters/DelayFilter.cpp \
 	../filters/DelayFilterFactory.cpp \
@@ -590,6 +592,8 @@ HEADERS  += \
 	../audio/SampleFormat.h \
 	guis/DelayFilterGUI.h \
 	guis/DelayFilterGUIFactory.h \
+	guis/DitherFilterGUI.h \
+	guis/DitherFilterGUIFactory.h \
 	../filters/DelayCommand.h \
 	../filters/DelayFilter.h \
 	../filters/DelayFilterFactory.h \

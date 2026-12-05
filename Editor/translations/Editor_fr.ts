@@ -1014,6 +1014,26 @@ Supprimer un terme (d&apos;addition)</translatorcomment>
     </message>
 </context>
 <context>
+    <name>DitherCardModel</name>
+    <message>
+        <source>Dither needs an algorithm</source>
+        <translation>Dither nécessite un algorithme</translation>
+    </message>
+    <message>
+        <source>Dither accepts an algorithm and one optional depth</source>
+        <translation>Dither accepte un algorithme et, facultativement, une seule résolution</translation>
+    </message>
+    <message>
+        <source>Unknown Dither algorithm</source>
+        <translation>Algorithme de dither inconnu</translation>
+    </message>
+    <message>
+        <source>Dither depth must be auto or an integer from %1 to %2</source>
+        <extracomment>Shown under a Dither line whose depth is refused. %1 and %2 are the smallest and the largest depth in bits (8 and 32).</extracomment>
+        <translation>La résolution du dither doit être auto ou un entier de %1 à %2</translation>
+    </message>
+</context>
+<context>
     <name>EqAPO::Import::ImportDialog</name>
     <message>
         <location filename="../import/ImportDialog.cpp" line="23"/>

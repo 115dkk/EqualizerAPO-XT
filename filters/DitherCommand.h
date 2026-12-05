@@ -16,6 +16,21 @@ enum class DitherAlgorithm
 	Naturalize
 };
 
+// Why a Dither line was refused, beside the English message the engine
+// logs, so the Editor can show the reason in the interface language.
+enum class DitherProblem
+{
+	None,
+	MissingAlgorithm,
+	TooManyParts,
+	UnknownAlgorithm,
+	DepthOutOfRange
+};
+
+// The explicit depths a line can name, in bits.
+constexpr unsigned ditherMinDepth = 8;
+constexpr unsigned ditherMaxDepth = 32;
+
 struct DitherDepthDecision
 {
 	unsigned depth = 0;
@@ -30,6 +45,7 @@ struct DitherCommand
 	unsigned depth = 0;
 	bool valid = false;
 	std::wstring error;
+	DitherProblem problem = DitherProblem::None;
 
 	// Returns false only when command is not "Dither". A Dither line always
 	// returns true and records malformed input in valid/error.

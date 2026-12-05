@@ -14,6 +14,17 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+- **Editor: the Legacy editor has a Dither row.** In the Legacy editor a
+  `Dither:` line was shown as plain text with nothing to pick. It now has
+  the classic editor's controls: one list for the algorithm (TPDF, NJAD,
+  Naturalize) and one for the depth (Auto, 16 bit, 24 bit, or another depth
+  the line writes). It handles a line exactly as the Dither card in the
+  modern lists does: a `Dither: Off` line shows Off, and a line the engine
+  refuses says why. That reason, on the card too, is now in the interface
+  language; until now it was the engine's English message ("Dither depth
+  must be auto or an integer from 8 to 32") in every language.
+  ([#597](https://github.com/115dkk/EqualizerAPO-XT/issues/597))
+
 ## v2.97.1 — 2026-12-05
 
 - **ASIO: entries over endpoints with non-Latin names open in REW and Adobe

@@ -21,6 +21,7 @@
 #include <QAction>
 #include <QApplication>
 #include <QColor>
+#include <QComboBox>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFileDialog>
@@ -52,6 +53,7 @@
 #include "Editor/SkinManager.h"
 #include "Editor/diagnostics/ToolbarPixelProbe.h"
 #include "Editor/guis/CopyFilterGUI.h"
+#include "Editor/guis/DitherFilterGUI.h"
 #include "Editor/skins/ISkin.h"
 #include "Editor/skins/SkinThemeData.h"
 #include "Editor/skins/Skins.h"
@@ -317,6 +319,63 @@ int checkPaintOnlyChrome(const QScrollArea& scrollArea, const QString& objectNam
 		}
 	}
 	return 0;
+}
+
+// The Legacy editor's Dither row (#597), driven through its two lists: the
+// line is stored unchanged until a pick, a pick writes the canonical line, a
+// pick on an Off line drops Off and enables the depth, and a written depth
+// outside Auto/16/24 leaves its list once another depth is picked.
+int checkLegacyDitherRow()
+{
+	int failures = 0;
+	auto fail = [&failures](const char* what) {
+		qWarning("SkinSwitchTest: legacy Dither row: %s", what);
+		failures++;
+	};
+	auto stored = [](DitherFilterGUI& gui) {
+		QString command, parameters;
+		gui.store(command, parameters);
+		return command + QLatin1String(": ") + parameters;
+	};
+	auto pick = [](QComboBox* list, const QVariant& data) {
+		const int index = list != nullptr ? list->findData(data) : -1;
+		if (index < 0)
+			return false;
+		list->setCurrentIndex(index);
+		emit list->activated(index);
+		return true;
+	};
+	auto lists = [](DitherFilterGUI& gui) {
+		return std::make_pair(gui.findChild<QComboBox*>(QStringLiteral("DitherAlgorithmList")),
+			gui.findChild<QComboBox*>(QStringLiteral("DitherDepthList")));
+	};
+
+	DitherFilterGUI refused(QStringLiteral(" TPDF 40"));
+	if (stored(refused) != QLatin1String("Dither: TPDF 40"))
+		fail("a refused line is not stored unchanged before a pick");
+	if (!pick(lists(refused).second, QVariant(16u)) || stored(refused) != QLatin1String("Dither: TPDF 16"))
+		fail("a depth pick does not write the canonical line");
+
+	DitherFilterGUI off(QStringLiteral(" Off"));
+	const auto [offAlgorithm, offDepth] = lists(off);
+	if (offDepth == nullptr || offDepth->isEnabled())
+		fail("an Off line's depth list is not greyed");
+	if (!pick(offAlgorithm, QVariant(static_cast<int>(DitherAlgorithm::Njad))) || stored(off) != QLatin1String("Dither: NJAD auto"))
+		fail("an algorithm pick on an Off line does not write the line");
+	if (offAlgorithm != nullptr && offAlgorithm->findData(static_cast<int>(DitherAlgorithm::Off)) >= 0)
+		fail("Off stays in the algorithm list after a pick");
+	if (offDepth != nullptr && !offDepth->isEnabled())
+		fail("the depth list stays greyed after an algorithm pick");
+
+	DitherFilterGUI twenty(QStringLiteral(" Naturalize 20"));
+	QComboBox* twentyDepth = lists(twenty).second;
+	if (twentyDepth == nullptr || twentyDepth->findData(20u) < 0)
+		fail("a written depth of 20 is not offered");
+	if (!pick(twentyDepth, QVariant(16u)) || stored(twenty) != QLatin1String("Dither: Naturalize 16"))
+		fail("a depth pick does not write the line");
+	if (twentyDepth != nullptr && twentyDepth->findData(20u) >= 0)
+		fail("the written depth stays offered after another depth is picked");
+	return failures;
 }
 
 int checkLegacyCopyScene(FilterTable* table)
@@ -591,6 +650,7 @@ int runSwitchTest(const QStringList& arguments)
 	QApplication::processEvents();
 	verdict.add(checkSwitchToolbar(probeWindow, probeToolBar, QStringLiteral("baseline (before any switch)")));
 	verdict.add(checkLegacyCopyScene(table));
+	verdict.add(checkLegacyDitherRow());
 	const int rounds = 3;
 	for (int round = 1; round <= rounds; round++)
 	{

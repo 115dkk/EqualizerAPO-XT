@@ -43,13 +43,15 @@ void expectCommand(const std::wstring& parameters, DitherAlgorithm algorithm,
 		"Dither command has canonical serialization");
 }
 
-void expectMalformed(const std::wstring& parameters)
+void expectMalformed(const std::wstring& parameters, DitherProblem problem)
 {
 	DitherCommand command;
 	harness.require(DitherCommand::parse(L"Dither", parameters, command),
 		"malformed Dither line is still recognized");
 	harness.expectFalse(command.valid, "malformed Dither parameters are rejected");
 	harness.expectFalse(command.error.empty(), "malformed Dither parameters have a reason");
+	// The Editor translates the reason by this code (DitherCardModel).
+	harness.expect(command.problem == problem, "malformed Dither parameters name the right problem");
 }
 
 // MIT License
@@ -361,14 +363,14 @@ TEST_CASE(HybridConvTests, testDitherCommandContract)
 	harness.expectFalse(DitherCommand::parse(L"Preamp", L"TPDF 16", notDither),
 		"Dither parser leaves other commands alone");
 
-	expectMalformed(L"");
-	expectMalformed(L"Unknown");
-	expectMalformed(L"TPDF 7");
-	expectMalformed(L"TPDF 33");
-	expectMalformed(L"TPDF 16.0");
-	expectMalformed(L"TPDF sixteen");
-	expectMalformed(L"Off invalid");
-	expectMalformed(L"NJAD 24 extra");
+	expectMalformed(L"", DitherProblem::MissingAlgorithm);
+	expectMalformed(L"Unknown", DitherProblem::UnknownAlgorithm);
+	expectMalformed(L"TPDF 7", DitherProblem::DepthOutOfRange);
+	expectMalformed(L"TPDF 33", DitherProblem::DepthOutOfRange);
+	expectMalformed(L"TPDF 16.0", DitherProblem::DepthOutOfRange);
+	expectMalformed(L"TPDF sixteen", DitherProblem::DepthOutOfRange);
+	expectMalformed(L"Off invalid", DitherProblem::DepthOutOfRange);
+	expectMalformed(L"NJAD 24 extra", DitherProblem::TooManyParts);
 }
 
 TEST_CASE(HybridConvTests, testDitherDepthResolution)
