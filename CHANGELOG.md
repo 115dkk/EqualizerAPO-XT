@@ -14,6 +14,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.97.1 — 2026-12-05
+
 - **ASIO: entries over endpoints with non-Latin names open in REW and Adobe
   Audition.** An endpoint whose Windows name is in Cyrillic (or Korean,
   Greek and so on) got an ASIO entry such as `Eitr 2 - Динамик (EQ APO XT)`.

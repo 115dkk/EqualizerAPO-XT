@@ -8,6 +8,8 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
 
 ## Unreleased
 
+## v2.97.1 — 2026-12-05
+
 - **ASIO: 라틴 문자가 아닌 이름의 엔드포인트 항목을 REW와 Adobe Audition에서
   열 수 있습니다.** Windows에서 이름이 키릴 문자(또는 한국어, 그리스어 등)인
   엔드포인트에는 `Eitr 2 - Динамик (EQ APO XT)` 같은 ASIO 항목이 생겼습니다.
