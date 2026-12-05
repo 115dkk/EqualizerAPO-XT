@@ -171,9 +171,14 @@ Current work areas:
     [#613](https://github.com/115dkk/EqualizerAPO-XT/pull/613),
     [#614](https://github.com/115dkk/EqualizerAPO-XT/pull/614),
     [#617](https://github.com/115dkk/EqualizerAPO-XT/pull/617),
-    [#618](https://github.com/115dkk/EqualizerAPO-XT/pull/618)). There is no app to download yet.
-    So far the same filter engine builds for Android (arm64) and matches the
-    32 Windows audio regression references, and the Editor builds as an
+    [#618](https://github.com/115dkk/EqualizerAPO-XT/pull/618)). Betas come
+    out as prereleases on the
+    [releases page](https://github.com/115dkk/EqualizerAPO-XT/releases),
+    under the newest tag that starts with `android-v`; after the first
+    install, later betas come through the app itself. It needs an arm64
+    phone with Android 13 or newer, and Shizuku. The same filter engine
+    builds for Android (arm64) and matches the 32 Windows audio regression
+    references, and the Editor builds as an
     Android APK. That app receives playback through Shizuku without the
     screen-capture permission, runs it through the engine and plays it back.
     On one real device it ran without dropouts while music played and the
@@ -203,8 +208,9 @@ Current work areas:
     parameter sheet edits Windows plug-ins too: the engine host opens a
     second instance of the plug-in for editing, and the card stores the
     state it reads back. The design and the measurements are in
-    [ADR 0002](docs/adr/0002-android-port.md) (Korean). Distribution is
-    still open.
+    [ADR 0002](docs/adr/0002-android-port.md) (Korean). Until Android
+    joins the regular releases, only the newest beta stays on the releases
+    page.
 
 ## Features
 
