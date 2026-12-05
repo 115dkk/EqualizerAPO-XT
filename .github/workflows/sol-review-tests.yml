@@ -1,0 +1,30 @@
+name: Sol review tests
+
+# The offline tests of the Sol reviewer's scripts and workflows
+# (.github/sol-review/README.md). They never call OpenAI or post to GitHub.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/sol-review/**'
+      - '.github/workflows/sol-review*.yml'
+  push:
+    branches: [main]
+    paths:
+      - '.github/sol-review/**'
+      - '.github/workflows/sol-review*.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: reviewer tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Run the reviewer tests
+        run: python3 -m unittest discover -s .github/sol-review/tests -p 'test_*.py' -v
