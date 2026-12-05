@@ -375,6 +375,44 @@ namespace
 		harness.expect(registry.readValue(AsioRegistration::asioRoot(false) + L"\\" + written, L"CLSID") == wrapper, "and points at the wrapper");
 	}
 
+	// #575: two endpoints whose names reduce to the same ASCII name. Writing
+	// or removing the second one's entry must leave the first one's alone.
+	TEST_CASE(DeviceRecordTests, testSameAsciiNameKeepsTheOtherEndpointsEntry)
+	{
+		test::FakeRegistry registry;
+		const std::wstring latin = L"{A6974EEF-CBB1-4E81-B9CA-34B91FFF5279}";
+		const std::wstring cyrillic = L"{0F1E2D3C-4B5A-4978-8695-A4B3C2D1E0F0}";
+		const AsioTarget first = AsioRegistration::endpointTarget(latin, L"Dinamik", L"Eitr 2");
+		const AsioTarget second = AsioRegistration::endpointTarget(cyrillic, L"\u0414\u0438\u043d\u0430\u043c\u0438\u043a", L"Eitr 2");
+		if (second.name != first.name)
+		{
+			std::printf("SameAsciiName: no ICU on this Windows, the names differ; skipped\n");
+			return;
+		}
+		auto recordFor = [](const AsioTarget& target) {
+			eapo::asio::WrapperRecord record;
+			record.wrapperClsid = AsioRegistration::wrapperClsidFor(target.clsid);
+			record.targetKind = eapo::asio::TargetKind::WasapiExclusive;
+			record.targetClsid = target.clsid;
+			record.targetName = target.name;
+			record.renderEndpoint = target.clsid;
+			record.options.processOutput = true;
+			return record;
+		};
+		const std::wstring firstName = AsioEntryWriter::writeEntry(registry, first, recordFor(first), L"C:\\eapo");
+		const std::wstring firstKey = AsioRegistration::asioRoot(false) + L"\\" + firstName;
+		const std::wstring firstClsid = AsioRegistration::wrapperClsidFor(latin);
+		const std::wstring secondName = AsioEntryWriter::writeEntry(registry, second, recordFor(second), L"C:\\eapo");
+		harness.expect(registry.readValue(firstKey, L"CLSID") == firstClsid, "writing the second entry keeps the first one");
+		harness.expect(secondName != firstName, "the second entry gets its own name");
+		eapo::asio::WrapperRecord off = recordFor(second);
+		off.options.processOutput = false;
+		off.options.processInput = false;
+		AsioEntryWriter::removeEntry(registry, second, off, L"C:\\eapo");
+		harness.expect(registry.readValue(firstKey, L"CLSID") == firstClsid, "removing the second entry keeps the first one");
+		harness.expect(AsioRegistration::registeredEntryName(registry, AsioRegistration::wrapperClsidFor(cyrillic)).empty(), "the second entry is gone");
+	}
+
 	// #575: an entry an earlier version wrote under a Cyrillic name is an
 	// upgrade the Device Selector applies on OK, which writes it again under
 	// its ASCII name, keeping the record.

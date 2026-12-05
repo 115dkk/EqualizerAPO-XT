@@ -180,7 +180,7 @@ namespace eapo::asio
 			for (int number = 2; number < 100; number++)
 			{
 				const std::wstring key = asioRoot(false) + L"\\" + entryName;
-				if (!registry.keyExists(key) || pointsAt(registry, key, wrapperClsid))
+				if (!registry.keyExists(key) || !registry.valueExists(key, clsidValue) || pointsAt(registry, key, wrapperClsid))
 					break;
 				entryName = entryNameFor(target.name + L" " + std::to_wstring(number));
 			}
@@ -231,7 +231,14 @@ namespace eapo::asio
 							registry.deleteKey(key);
 					}
 				}
-				deleteKeyIfPresent(registry, root + L"\\" + entryName);
+				// The entry's own name goes too when nothing else claims it: a key
+				// left without a CLSID. A key of that name pointing at another
+				// CLSID is another endpoint's entry: two endpoint names can reduce to
+				// the same ASCII name, and deleting it dropped that endpoint from
+				// every DAW's list (#575).
+				const std::wstring entryKey = root + L"\\" + entryName;
+				if (registry.keyExists(entryKey) && !registry.valueExists(entryKey, clsidValue))
+					registry.deleteKey(entryKey);
 				const std::wstring classKey = classesClsidRoot(wow) + L"\\" + wrapperClsid;
 				deleteKeyIfPresent(registry, classKey + L"\\InprocServer32");
 				deleteKeyIfPresent(registry, classKey);
