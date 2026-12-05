@@ -1355,7 +1355,18 @@ bool renderPhoneShot(const Options& options, const QSize& size, const QString& c
 				menuShot = shoot(QStringLiteral("menu_update"));
 			ok = menuShot && ok;
 			closeSheets(window);
-			bool sheetOpen = openFromMenu(QStringLiteral("Updates"));
+			// Found by name, so a run in another language opens it too.
+			bool sheetOpen = false;
+			if (click(window.findChild<QAbstractButton*>(QStringLiteral("PhoneOverflowButton"))))
+			{
+				BottomSheet* menu = openSheet(window);
+				if (SheetRow* row = menu != nullptr ? menu->findChild<SheetRow*>(QStringLiteral("PhoneMenuUpdatesRow")) : nullptr)
+				{
+					row->click();
+					settleEvents();
+					sheetOpen = true;
+				}
+			}
 			BottomSheet* updateSheet = window.findChild<BottomSheet*>(QStringLiteral("PhoneUpdateSheet"));
 			sheetOpen = sheetOpen && updateSheet != nullptr && updateSheet->isVisible();
 			const std::pair<AppUpdates::State, const char*> scenes[] = {

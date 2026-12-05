@@ -178,7 +178,9 @@ Current work areas:
     starts and stops processing, which runs in a process of its own and
     goes on when the Editor is swiped away. Processing left on comes back
     by itself after the phone restarts, once Shizuku runs again (a menu
-    switch, on by default). A VST card picks a plug-in from
+    switch, on by default). The app looks for a newer Android beta, downloads
+    it when asked and hands it to Android's installer (Updates in the menu).
+    A VST card picks a plug-in from
     the app's own folder and shows its parameters. VST plug-ins run in a
     separate process; that host and its worker are in the app, and a test
     plug-in ran in the installed app. Five real plug-ins built

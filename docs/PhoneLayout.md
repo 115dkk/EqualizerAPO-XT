@@ -153,7 +153,11 @@ Inside the build container, with a fresh `XDG_CONFIG_HOME`:
 `_vstparams`, `_plugins`, `_plugins_empty`, `_plugins_error`,
 `_vstcard_windows`, `_vstparams_windows`, `_vstcard_windows_unavailable`,
 `_plugins_kinds`, `_plugins_consent`, `_plugins_unpacking`,
-`_plugins_storage`, `_closed`, `_message` and `_cards`; `_dark_states`
+`_plugins_storage`, `_closed`, `_message`, `_cards`, the app's own update
+(`_main_update` and `_menu_update` with an update waiting, then the update sheet as
+`_updates_uptodate`, `_updates_available`, `_updates_downloading`, `_updates_ready`,
+`_updates_permission` and `_updates_failed`, staged by `preview/PhoneShotsUpdates`);
+`_dark_states`
 per skin, `_vstparams_many` and `_vstparams_many_search` for studio dark, Heritage `_main` and `_menu`,
 studio dark at 360 x 800 (`_main`, `_plugins_consent` and `_cards`), and
 `shots.json`. Every scene is opened

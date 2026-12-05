@@ -2639,6 +2639,7 @@ It is optional because it starts extra audio threads. Turn it off if it causes d
     <message>
         <location filename="../MainWindow.ui" line="707"/>
         <location filename="../MainWindow.cpp" line="492"/>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="400"/>
         <source>Check for updates</source>
         <translation>检查更新</translation>
     </message>
@@ -3249,6 +3250,147 @@ Do you want to run the Device Selector application to fix the problem?</source>
         <source>Configuration files</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="102"/>
+        <source>GitHub could not be reached. Check the connection and try again.</source>
+        <translation>无法连接 GitHub。请检查网络连接后重试。</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="103"/>
+        <source>GitHub refused the check for now. Try again in an hour.</source>
+        <translation>GitHub 暂时拒绝了更新检查请求。请一小时后重试。</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="104"/>
+        <source>No Android version is published yet.</source>
+        <translation>尚未发布 Android 版本。</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="105"/>
+        <source>The published update is incomplete, so it was not offered.</source>
+        <translation>已发布的更新不完整，因此未提供此更新。</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="106"/>
+        <source>There is not enough free storage for the download.</source>
+        <translation>可用存储空间不足，无法下载更新。</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="107"/>
+        <source>The download was damaged and was deleted.</source>
+        <translation>下载的文件已损坏，已将其删除。</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="108"/>
+        <source>This copy of the app is signed with another key, so the update cannot replace it. Uninstall it and install the new version from the release page.</source>
+        <translation>当前安装的应用使用了不同的签名密钥，无法通过此更新替换。请卸载应用，然后从发布页面下载并安装新版本。</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="109"/>
+        <source>Android did not install the update.</source>
+        <translation>Android 未能安装更新。</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="270"/>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="370"/>
+        <source>Updates</source>
+        <translation>更新</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="273"/>
+        <source>%1 available</source>
+        <translation>%1 可用</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="360"/>
+        <source>update available</source>
+        <translation>有可用更新</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="392"/>
+        <source>Installed %1</source>
+        <translation>已安装 %1</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="403"/>
+        <source>Checking for updates</source>
+        <translation>正在检查更新</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="407"/>
+        <source>This is the newest version (checked %1).</source>
+        <translation>已是最新版本（%1 检查）。</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="408"/>
+        <source>This is the newest version.</source>
+        <translation>已是最新版本。</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="409"/>
+        <source>Check again</source>
+        <translation>重新检查</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="412"/>
+        <source>Download %1</source>
+        <translation>下载 %1</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="416"/>
+        <source>Downloading %1</source>
+        <translation>正在下载 %1</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="418"/>
+        <source>Cancel</source>
+        <translation>取消</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="421"/>
+        <source>Install %1</source>
+        <translation>安装 %1</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="424"/>
+        <source>Android asks you to confirm. Processing stops while the app is replaced; turn it on again afterwards.</source>
+        <translation>Android 会要求您确认安装。替换应用时音频处理会停止，请在安装完成后重新开启。</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="425"/>
+        <source>Android asks you to confirm.</source>
+        <translation>Android 会要求您确认安装。</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="428"/>
+        <source>Open settings</source>
+        <translation>打开设置</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="429"/>
+        <source>Android has to allow EqualizerAPO-XT to install updates. Turn on the switch in the settings that open, then come back.</source>
+        <translation>需要在 Android 中允许 EqualizerAPO-XT 安装更新。请在打开的设置页面中开启开关，然后返回应用。</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="432"/>
+        <source>Installing %1</source>
+        <translation>正在安装 %1</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="437"/>
+        <source>Download %1 again</source>
+        <translation>重新下载 %1</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="440"/>
+        <source>Try again</source>
+        <translation>重试</translation>
+    </message>
+    <message>
+        <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="446"/>
+        <source>Check for updates automatically</source>
+        <translation>自动检查更新</translation>
+    </message>
 </context>
 <context>
     <name>MatrixFilterPickerView</name>
@@ -3499,6 +3641,11 @@ Do you want to run the Device Selector application to fix the problem?</source>
         <location filename="../phone/PhoneAppBar.cpp" line="335"/>
         <source>Back from %1</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../phone/PhoneAppBar.cpp" line="364"/>
+        <source>Menu, %1</source>
+        <translation>菜单，%1</translation>
     </message>
 </context>
 <context>

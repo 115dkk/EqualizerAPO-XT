@@ -267,7 +267,9 @@ void MainWindow::openPhoneMenuSheet()
 	const bool updateOffered = updates != nullptr && updateStatus.state != AppUpdates::State::Unsupported;
 	const bool updateWaiting = updateOffered && phoneUpdateWaiting(updateStatus);
 	auto addUpdateRow = [this, sheet](const QString& detail) {
-		sheet->addRow(tr("Updates"), [this]() { openPhoneUpdateSheet(); }, SheetRow::Trailing::Submenu)->setDetail(detail);
+		SheetRow* row = sheet->addRow(tr("Updates"), [this]() { openPhoneUpdateSheet(); }, SheetRow::Trailing::Submenu);
+		row->setObjectName(QStringLiteral("PhoneMenuUpdatesRow"));
+		row->setDetail(detail);
 	};
 	if (updateWaiting)
 		addUpdateRow(tr("%1 available").arg(updateStatus.offer));
