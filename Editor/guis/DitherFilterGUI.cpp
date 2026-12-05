@@ -60,6 +60,7 @@ DitherFilterGUI::DitherFilterGUI(const QString& parameters)
 	// Off line (written outside the Editor) shows the line's own word as an
 	// entry that cannot be picked, gone once another algorithm is.
 	algorithmBox = new QComboBox(this);
+	algorithmBox->setObjectName(QStringLiteral("DitherAlgorithmList"));
 	if (model.hasAlgorithm() && model.algorithm() == DitherAlgorithm::Off)
 	{
 		algorithmBox->addItem(QStringLiteral("Off"), static_cast<int>(DitherAlgorithm::Off));
@@ -76,6 +77,7 @@ DitherFilterGUI::DitherFilterGUI(const QString& parameters)
 	grid->addWidget(algorithmBox, 0, 1);
 
 	depthBox = new QComboBox(this);
+	depthBox->setObjectName(QStringLiteral("DitherDepthList"));
 	fillDepths();
 	grid->addWidget(depthBox, 0, 2);
 	// The lists stay at the left; the rest of the width stays empty.
