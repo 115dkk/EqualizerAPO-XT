@@ -69,11 +69,14 @@ namespace eapo::asio
 		// Writes the entry and the class tree in the 64-bit view, and again in
 		// the WOW6432Node view when a 32-bit DLL path is given. Idempotent.
 		// When another driver's entry already has the name, the name gets a
-		// number ("... 2 (EQ APO XT)"). Returns the entry name written.
-		// Throws WideError, writing nothing, when the target's CLSID is not a
-		// braced GUID.
+		// number ("... 2 (EQ APO XT)"). `previousName`, the entry's name before
+		// it was unregistered, is kept when it is such a numbered name of the
+		// same target and still free, so rewriting an entry does not rename it.
+		// Returns the entry name written. Throws WideError, writing nothing,
+		// when the target's CLSID is not a braced GUID.
 		std::wstring registerWrapper(IRegistry& registry, const AsioTarget& target,
-			const std::wstring& dll64Path, const std::wstring& dll32Path);
+			const std::wstring& dll64Path, const std::wstring& dll32Path,
+			const std::wstring& previousName = std::wstring());
 
 		// Removes what registerWrapper wrote, in both views, ignoring what is
 		// already absent. A target whose CLSID is not a GUID was never

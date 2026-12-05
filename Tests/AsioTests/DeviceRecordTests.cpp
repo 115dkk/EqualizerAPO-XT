@@ -411,6 +411,19 @@ namespace
 		AsioEntryWriter::removeEntry(registry, second, off, L"C:\\eapo");
 		harness.expect(registry.readValue(firstKey, L"CLSID") == firstClsid, "removing the second entry keeps the first one");
 		harness.expect(AsioRegistration::registeredEntryName(registry, AsioRegistration::wrapperClsidFor(cyrillic)).empty(), "the second entry is gone");
+
+		// The second entry again, then the first one goes: rewriting the
+		// second (an option changed) keeps its number, so a DAW that saved
+		// that name still finds it.
+		const std::wstring numbered = AsioEntryWriter::writeEntry(registry, second, recordFor(second), L"C:\\eapo");
+		eapo::asio::WrapperRecord firstOff = recordFor(first);
+		firstOff.options.processOutput = false;
+		firstOff.options.processInput = false;
+		AsioEntryWriter::removeEntry(registry, first, firstOff, L"C:\\eapo");
+		harness.expect(AsioEntryWriter::writeEntry(registry, second, recordFor(second), L"C:\\eapo") == numbered,
+			"rewriting the numbered entry keeps its name");
+		harness.expect(AsioRegistration::registeredEntryName(registry, AsioRegistration::wrapperClsidFor(cyrillic)) == numbered,
+			"and the entry under it points at the second endpoint");
 	}
 
 	// #575: an entry an earlier version wrote under a Cyrillic name is an

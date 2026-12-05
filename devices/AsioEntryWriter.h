@@ -55,10 +55,12 @@ inline std::wstring writeEntry(IRegistry& registry, const eapo::asio::AsioTarget
 	eapo::asio::WrapperRecords::write(registry, record);
 	// Rebuild the registration views without discarding the merged record.
 	// registerWrapper alone does not remove an earlier 32-bit registration.
+	// The name the entry had goes along, so a numbered entry keeps its number.
+	const std::wstring previousName = registration::registeredEntryName(registry, record.wrapperClsid);
 	registration::unregisterWrapper(registry, target);
 	const std::wstring entryName = registration::registerWrapper(registry, target, registration::wrapperDllPath(directory),
 		record.register32 && registration::wrapper32Shipped(directory)
-			? registration::wrapper32DllPath(directory) : std::wstring());
+			? registration::wrapper32DllPath(directory) : std::wstring(), previousName);
 	refreshHostAutoStart(registry, directory);
 	return entryName;
 }

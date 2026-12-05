@@ -169,21 +169,32 @@ namespace eapo::asio
 		}
 
 		std::wstring registerWrapper(IRegistry& registry, const AsioTarget& target,
-			const std::wstring& dll64Path, const std::wstring& dll32Path)
+			const std::wstring& dll64Path, const std::wstring& dll32Path, const std::wstring& previousName)
 		{
 			const std::wstring wrapperClsid = requireWrapperClsid(target);
 			// Two endpoints can reduce to the same ASCII name ("Dinamik" and
 			// its Cyrillic spelling on one device). An entry of that name that
 			// points elsewhere is another driver's and is not taken over: this
 			// one gets the next free number.
+			auto available = [&](const std::wstring& name) {
+				const std::wstring key = asioRoot(false) + L"\\" + name;
+				return !registry.keyExists(key) || !registry.valueExists(key, clsidValue) || pointsAt(registry, key, wrapperClsid);
+			};
 			std::wstring entryName = entryNameFor(target.name);
-			for (int number = 2; number < 100; number++)
-			{
-				const std::wstring key = asioRoot(false) + L"\\" + entryName;
-				if (!registry.keyExists(key) || !registry.valueExists(key, clsidValue) || pointsAt(registry, key, wrapperClsid))
-					break;
+			// A number given earlier stays while the entry is rewritten (an
+			// option changed), even when the plain name has come free since.
+			auto numberedName = [&](const std::wstring& name) {
+				const std::wstring head = target.name + L" ";
+				if (!isWrapperEntry(name) || !name.starts_with(head) || name.size() <= head.size() + wcslen(suffix))
+					return false;
+				const std::wstring number = name.substr(head.size(), name.size() - head.size() - wcslen(suffix));
+				return number.find_first_not_of(L"0123456789") == std::wstring::npos;
+			};
+			const bool keepNumber = numberedName(previousName) && available(previousName);
+			if (keepNumber)
+				entryName = previousName;
+			for (int number = 2; !keepNumber && number < 100 && !available(entryName); number++)
 				entryName = entryNameFor(target.name + L" " + std::to_wstring(number));
-			}
 			const std::wstring description = entryName.substr(0, entryName.size() - wcslen(suffix));
 			for (int view = 0; view < 2; view++)
 			{
