@@ -6,6 +6,7 @@
 
 #include "DitherCardModel.h"
 
+#include <QCoreApplication>
 #include <QStringList>
 
 namespace
@@ -28,6 +29,32 @@ QList<DitherAlgorithm> DitherCardModel::algorithmChoices()
 	return { DitherAlgorithm::Tpdf, DitherAlgorithm::Njad, DitherAlgorithm::Naturalize };
 }
 
+namespace
+{
+	// The engine's reason for a refused line in the interface language: the
+	// engine itself only logs English. The English texts are the engine's.
+	QString problemText(const DitherCommand& parsed)
+	{
+		switch (parsed.problem)
+		{
+		case DitherProblem::MissingAlgorithm:
+			return QCoreApplication::translate("DitherCardModel", "Dither needs an algorithm");
+		case DitherProblem::TooManyParts:
+			return QCoreApplication::translate("DitherCardModel", "Dither accepts an algorithm and one optional depth");
+		case DitherProblem::UnknownAlgorithm:
+			return QCoreApplication::translate("DitherCardModel", "Unknown Dither algorithm");
+		case DitherProblem::DepthOutOfRange:
+			//: Shown under a Dither line whose depth is refused. %1 and %2 are
+			//: the smallest and the largest depth in bits (8 and 32).
+			return QCoreApplication::translate("DitherCardModel", "Dither depth must be auto or an integer from %1 to %2")
+				.arg(ditherMinDepth).arg(ditherMaxDepth);
+		case DitherProblem::None:
+			break;
+		}
+		return QString::fromStdWString(parsed.error);
+	}
+}
+
 bool DitherCardModel::load(const QString& parameters)
 {
 	command = DitherCommand();
@@ -45,7 +72,7 @@ bool DitherCardModel::load(const QString& parameters)
 	}
 	else
 	{
-		problem = QString::fromStdWString(parsed.error);
+		problem = problemText(parsed);
 		// Read what the engine can, a token at a time, through the same
 		// codec: the first token alone as an algorithm, the second behind an
 		// algorithm the engine knows. Whitespace splits tokens there too.

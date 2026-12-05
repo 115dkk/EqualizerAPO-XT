@@ -1017,6 +1017,26 @@ Select a different file or change the device configuration.</source>
     </message>
 </context>
 <context>
+    <name>DitherCardModel</name>
+    <message>
+        <source>Dither needs an algorithm</source>
+        <translation>디더에는 알고리즘을 지정해야 합니다</translation>
+    </message>
+    <message>
+        <source>Dither accepts an algorithm and one optional depth</source>
+        <translation>디더에는 알고리즘 하나와, 필요하면 깊이 하나만 지정할 수 있습니다</translation>
+    </message>
+    <message>
+        <source>Unknown Dither algorithm</source>
+        <translation>알 수 없는 디더 알고리즘입니다</translation>
+    </message>
+    <message>
+        <source>Dither depth must be auto or an integer from %1 to %2</source>
+        <extracomment>Shown under a Dither line whose depth is refused. %1 and %2 are the smallest and the largest depth in bits (8 and 32).</extracomment>
+        <translation>디더 깊이는 auto 또는 %1 이상 %2 이하의 정수여야 합니다</translation>
+    </message>
+</context>
+<context>
     <name>EqAPO::Import::ImportDialog</name>
     <message>
         <location filename="../import/ImportDialog.cpp" line="23"/>
