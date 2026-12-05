@@ -211,6 +211,7 @@ SOURCES += main.cpp\
 	phone/PhoneMessage.cpp \
 	phone/PhoneReflow.cpp \
 	phone/PhoneStyle.cpp \
+	phone/AppUpdatesNone.cpp \
 	phone/ProcessingControl.cpp \
 	MainWindowParts/MainWindow.Preferences.cpp \
 	MainWindowParts/MainWindow.Probe.cpp \
@@ -638,6 +639,7 @@ HEADERS  += \
 	phone/PhoneMessage.h \
 	phone/PhoneReflow.h \
 	phone/PhoneStyle.h \
+	phone/AppUpdates.h \
 	phone/ProcessingControl.h \
 	MainWindowParts/OpenDocument.h \
 	ConfigFileCodec.h \

@@ -24,9 +24,15 @@ public:
 	// Mirrors an action: enabled state and tooltip follow it, a tap triggers
 	// it. The action stays the single source.
 	void follow(QAction* action);
+	// A dot in the accent at the glyph's upper right: something behind the
+	// button waits for the user (an update to install).
+	void setBadge(bool on);
 
 protected:
 	void paintEvent(QPaintEvent* event) override;
+
+private:
+	bool badge = false;
 };
 
 // Where the user is, at the leading end of the app bar. At home (the
@@ -84,6 +90,9 @@ public:
 	// Below 400 px undo and redo leave the bar for the menu sheet, so the
 	// name keeps their width.
 	bool editInMenu() const;
+	// The menu button's dot (PhoneIconButton::setBadge); note is what the
+	// dot stands for, read out with the button's name.
+	void setMenuBadge(bool on, const QString& note);
 
 signals:
 	void upRequested();
