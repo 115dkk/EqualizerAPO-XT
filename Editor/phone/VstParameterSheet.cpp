@@ -23,6 +23,7 @@
 
 #include "BottomSheet.h"
 #include "PhoneLayout.h"
+#include "PhoneScroll.h"
 #include "PhoneStyle.h"
 #include "Editor/SkinManager.h"
 #include "Editor/widgets/ElidedLabel.h"
@@ -205,6 +206,9 @@ private:
 		sendTimer.setSingleShot(true);
 		connect(&sendTimer, &QTimer::timeout, this, [this]() { sendPending(); });
 		connect(slider, &QSlider::sliderMoved, this, [this](int position) { dragged(position); });
+		// A finger that rests on the handle drags it in any direction; the
+		// sheet does not scroll away under it.
+		connect(slider, &QSlider::sliderPressed, this, [this]() { PhoneScroll::claim(slider); });
 		connect(slider, &QSlider::sliderReleased, this, [this]() {
 			// The final position always goes, whatever the throttle held.
 			sendTimer.stop();

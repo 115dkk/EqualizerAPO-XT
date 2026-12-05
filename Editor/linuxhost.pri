@@ -6,5 +6,7 @@ include(posix.pri)
 
 QMAKE_RPATHDIR += $$dirname(EAPO_HOST_ENGINE)
 DEFINES += EAPO_HOST_PREVIEW
-SOURCES += preview/PhoneShots.cpp preview/PhoneShotsVst.cpp preview/PhoneShotsUpdates.cpp
-HEADERS += preview/PhoneShots.h preview/PhoneShotsVst.h preview/PhoneShotsUpdates.h
+SOURCES += preview/PhoneShots.cpp preview/PhoneShotsVst.cpp preview/PhoneShotsUpdates.cpp preview/PhoneTouchCheck.cpp
+HEADERS += preview/PhoneShots.h preview/PhoneShotsVst.h preview/PhoneShotsUpdates.h preview/PhoneTouchCheck.h
+# The touch check drives synthetic touches through Qt Test (preview/PhoneTouchCheck).
+QT += testlib

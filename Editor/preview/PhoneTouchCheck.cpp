@@ -1,0 +1,525 @@
+/*
+	This file is part of EqualizerAPO-XT.
+	Copyright (C) 2026 115dkk
+	SPDX-License-Identifier: GPL-2.0-or-later
+*/
+#include "PhoneTouchCheck.h"
+
+#include <cstdio>
+
+#include <QAbstractButton>
+#include <QApplication>
+#include <QDir>
+#include <QFile>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QLineEdit>
+#include <QListWidget>
+#include <QPushButton>
+#include <QScrollArea>
+#include <QScrollBar>
+#include <QScroller>
+#include <QStyleFactory>
+#include <QTemporaryDir>
+#include <QTest>
+#include <QVBoxLayout>
+
+#include "Editor/CustomStyle.h"
+#include "Editor/SkinManager.h"
+#include "Editor/helpers/EditorSettingsStore.h"
+#include "Editor/phone/BottomSheet.h"
+#include "Editor/phone/PhoneLayout.h"
+#include "Editor/phone/PhoneScroll.h"
+#include "Editor/skins/ISkin.h"
+#include "Editor/skins/SkinThemeData.h"
+#include "Editor/widgets/AudioKnob.h"
+
+namespace PhoneTouchCheck
+{
+namespace
+{
+constexpr int Width = 384;
+constexpr int Height = 760;
+// One move of the finger per frame.
+constexpr int StepMs = 16;
+
+bool touchGesture = false;
+int failures = 0;
+QPointingDevice* touchscreen = nullptr;
+
+void report(const QString& scenario, bool ok, const QString& detail)
+{
+	if (ok)
+		std::printf("PHONE_TOUCH ok %s (%s)\n", qPrintable(scenario), qPrintable(detail));
+	else
+	{
+		std::printf("PHONE_TOUCH FAIL %s: %s\n", qPrintable(scenario), qPrintable(detail));
+		++failures;
+	}
+	std::fflush(stdout);
+}
+
+// The finger, in window's coordinates. Nothing accepts the touches, so Qt
+// sends the widgets the mouse events it makes from them.
+void press(QWidget* window, QPoint at)
+{
+	QTest::touchEvent(window, touchscreen).press(0, at, window);
+}
+
+void move(QWidget* window, QPoint at)
+{
+	QTest::touchEvent(window, touchscreen).move(0, at, window);
+}
+
+void lift(QWidget* window, QPoint at)
+{
+	QTest::touchEvent(window, touchscreen).release(0, at, window);
+}
+
+// Presses at from, rests for restMs (one frame when 0), moves to to in steps,
+// one per frame, and lifts there: a frame later, or while still moving when
+// flick is set, as a finger that flings does.
+void drag(QWidget* window, QPoint from, QPoint to, int steps, int restMs = 0, bool flick = false)
+{
+	press(window, from);
+	QTest::qWait(restMs > 0 ? restMs : StepMs);
+	for (int step = 1; step <= steps; ++step)
+	{
+		move(window, from + (to - from) * step / steps);
+		if (step < steps || !flick)
+			QTest::qWait(StepMs);
+	}
+	lift(window, to);
+	QTest::qWait(StepMs);
+}
+
+void tap(QWidget* window, QPoint at)
+{
+	press(window, at);
+	QTest::qWait(40);
+	lift(window, at);
+	QTest::qWait(StepMs);
+}
+
+void attach(QWidget* viewport)
+{
+	if (touchGesture)
+		QScroller::grabGesture(viewport, QScroller::TouchGesture);
+	else
+		PhoneScroll::enable(viewport);
+}
+
+// Finger travel in pixels, by the scroller's own measure of the screen.
+int pixels(QWidget* viewport, double millimetres)
+{
+	return qRound(QScroller::scroller(viewport)->pixelPerMeter().y() * millimetres / 1000.0);
+}
+
+// Waits for a fling to end, then stops whatever is left.
+void settle(QWidget* viewport)
+{
+	QScroller* scroller = QScroller::scroller(viewport);
+	for (int i = 0; i < 300 && scroller->state() != QScroller::Inactive; ++i)
+		QTest::qWait(10);
+	scroller->stop();
+	QTest::qWait(30);
+}
+
+QPoint centreIn(QWidget* window, QWidget* widget)
+{
+	return widget->mapTo(window, widget->rect().center());
+}
+
+// Of widgets wholly inside viewport, the one whose centre is nearest y (in
+// window's coordinates).
+template<class W>
+W* nearest(QWidget* window, QWidget* viewport, const QList<W*>& widgets, int y)
+{
+	const QRect visible(viewport->mapTo(window, QPoint(0, 0)), viewport->size());
+	W* best = nullptr;
+	int bestDistance = 0;
+	for (W* widget : widgets)
+	{
+		const QRect area(widget->mapTo(window, QPoint(0, 0)), widget->size());
+		if (!widget->isVisible() || !visible.contains(area))
+			continue;
+		const int distance = qAbs(area.center().y() - y);
+		if (best == nullptr || distance < bestDistance)
+		{
+			best = widget;
+			bestDistance = distance;
+		}
+	}
+	return best;
+}
+
+// The card column: rows with a power button and a knob, like the cards.
+struct Column
+{
+	QWidget window;
+	QScrollArea* area = nullptr;
+	QList<QPushButton*> powers;
+	QList<AudioKnob*> knobs;
+	int clicks = 0;
+	int resets = 0;
+
+	Column()
+	{
+		window.resize(Width, Height);
+		auto* layout = new QVBoxLayout(&window);
+		layout->setContentsMargins(0, 0, 0, 0);
+		area = new QScrollArea(&window);
+		area->setWidgetResizable(true);
+		area->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+		auto* content = new QWidget;
+		auto* rows = new QVBoxLayout(content);
+		for (int i = 0; i < 30; ++i)
+		{
+			auto* row = new QWidget(content);
+			auto* line = new QHBoxLayout(row);
+			auto* power = new QPushButton(QStringLiteral("On"), row);
+			power->setCheckable(true);
+			power->setFixedSize(48, 48);
+			QObject::connect(power, &QPushButton::clicked, power, [this]() { ++clicks; });
+			auto* knob = new AudioKnob(row);
+			knob->setFixedSize(56, 56);
+			knob->setValue(50);
+			QObject::connect(knob, &AudioKnob::resetRequested, knob, [this]() { ++resets; });
+			line->addWidget(power);
+			line->addWidget(knob);
+			line->addWidget(new QLabel(QStringLiteral("Filter %1").arg(i + 1), row), 1);
+			rows->addWidget(row);
+			powers.append(power);
+			knobs.append(knob);
+		}
+		area->setWidget(content);
+		layout->addWidget(area);
+		attach(area->viewport());
+		window.show();
+		if (!QTest::qWaitForWindowExposed(&window))
+			report(QStringLiteral("column_window"), false, QStringLiteral("the window was not exposed"));
+	}
+	Column(const Column&) = delete;
+	Column& operator=(const Column&) = delete;
+
+	QWidget* viewport() const
+	{
+		return area->viewport();
+	}
+
+	int offset() const
+	{
+		return area->verticalScrollBar()->value();
+	}
+
+	// Still, half way down, nothing counted.
+	void reset()
+	{
+		settle(viewport());
+		area->verticalScrollBar()->setValue(area->verticalScrollBar()->maximum() / 2);
+		QTest::qWait(30);
+		clicks = 0;
+		resets = 0;
+	}
+};
+
+QString yesNo(bool value)
+{
+	return value ? QStringLiteral("yes") : QStringLiteral("no");
+}
+
+void checkButtons()
+{
+	Column column;
+	QWidget* window = &column.window;
+	QWidget* viewport = column.viewport();
+	const int lower = Height * 3 / 4;
+
+	{
+		// A finger that lands on a power button and moves at once scrolls; the
+		// button is neither clicked nor toggled.
+		column.reset();
+		QPushButton* power = nearest(window, viewport, column.powers, lower);
+		const bool checked = power->isChecked();
+		const int before = column.offset();
+		const QPoint from = centreIn(window, power);
+		drag(window, from, from - QPoint(0, pixels(viewport, 25)), 8);
+		settle(viewport);
+		const int scrolled = column.offset() - before;
+		report(QStringLiteral("drag_across_button"),
+			column.clicks == 0 && power->isChecked() == checked && scrolled > pixels(viewport, 5),
+			QStringLiteral("clicks %1, toggled %2, scrolled %3 px").arg(column.clicks)
+				.arg(yesNo(power->isChecked() != checked)).arg(scrolled));
+	}
+	{
+		// A finger that rests on the button first and then moves: the press
+		// has reached the button, and the drag takes it back.
+		column.reset();
+		QPushButton* power = nearest(window, viewport, column.powers, lower);
+		const bool checked = power->isChecked();
+		const int before = column.offset();
+		const QPoint from = centreIn(window, power);
+		drag(window, from, from - QPoint(0, pixels(viewport, 20)), 6,
+			int(PhoneScroll::PressDelaySeconds * 1000) + 100);
+		settle(viewport);
+		const int scrolled = column.offset() - before;
+		report(QStringLiteral("rest_then_drag_across_button"),
+			column.clicks == 0 && power->isChecked() == checked && !power->isDown() && scrolled > pixels(viewport, 5),
+			QStringLiteral("clicks %1, toggled %2, still down %3, scrolled %4 px").arg(column.clicks)
+				.arg(yesNo(power->isChecked() != checked)).arg(yesNo(power->isDown())).arg(scrolled));
+	}
+	{
+		// A tap still clicks.
+		column.reset();
+		QPushButton* power = nearest(window, viewport, column.powers, lower);
+		const bool checked = power->isChecked();
+		tap(window, centreIn(window, power));
+		settle(viewport);
+		report(QStringLiteral("tap_button"), column.clicks == 1 && power->isChecked() != checked,
+			QStringLiteral("clicks %1, toggled %2").arg(column.clicks).arg(yesNo(power->isChecked() != checked)));
+	}
+	{
+		// A drag that starts soon after a tap elsewhere: Qt turns its press
+		// into a double-click, which must not keep the list from scrolling
+		// or reach the button under the finger.
+		column.reset();
+		QPushButton* tapped = nearest(window, viewport, column.powers, Height / 3);
+		QPushButton* power = nearest(window, viewport, column.powers, lower);
+		const bool checked = power->isChecked();
+		tap(window, centreIn(window, tapped));
+		const int before = column.offset();
+		const QPoint from = centreIn(window, power);
+		drag(window, from, from - QPoint(0, pixels(viewport, 25)), 8);
+		settle(viewport);
+		const int scrolled = column.offset() - before;
+		report(QStringLiteral("drag_soon_after_tap"),
+			column.clicks == 1 && power->isChecked() == checked && scrolled > pixels(viewport, 5),
+			QStringLiteral("clicks %1 (1 from the tap), toggled %2, scrolled %3 px").arg(column.clicks)
+				.arg(yesNo(power->isChecked() != checked)).arg(scrolled));
+	}
+	{
+		// A tap on a list still flinging stops it and clicks nothing. The
+		// fling starts on a label, away from the buttons.
+		column.reset();
+		const QPoint from(Width - 60, lower);
+		QScroller* scroller = QScroller::scroller(viewport);
+		drag(window, from, from - QPoint(0, pixels(viewport, 40)), 4, 0, true);
+		QTest::qWait(40);
+		const bool flinging = scroller->state() == QScroller::Scrolling;
+		QPushButton* power = nearest(window, viewport, column.powers, Height / 2);
+		const bool checked = power->isChecked();
+		tap(window, centreIn(window, power));
+		const bool stopped = scroller->state() != QScroller::Scrolling;
+		settle(viewport);
+		report(QStringLiteral("tap_during_fling"),
+			flinging && column.clicks == 0 && power->isChecked() == checked && stopped,
+			QStringLiteral("flinging %1, clicks %2, toggled %3, stopped %4").arg(yesNo(flinging)).arg(column.clicks)
+				.arg(yesNo(power->isChecked() != checked)).arg(yesNo(stopped)));
+	}
+}
+
+void checkKnobs(const QString& skin)
+{
+	SkinManager::instance()->applySkin(skin, true);
+	const QString gesture = SkinManager::instance()->knobGesture() == KnobGesture::VerticalDrag
+		? QStringLiteral("vertical") : QStringLiteral("rotary");
+	Column column;
+	QWidget* window = &column.window;
+	QWidget* viewport = column.viewport();
+	const int lower = Height * 3 / 4;
+
+	{
+		// A finger that moves at once from a knob scrolls and leaves the value.
+		column.reset();
+		AudioKnob* knob = nearest(window, viewport, column.knobs, lower);
+		const int value = knob->value();
+		const int before = column.offset();
+		const QPoint from = centreIn(window, knob) + QPoint(12, 0);
+		drag(window, from, from - QPoint(0, pixels(viewport, 25)), 8);
+		settle(viewport);
+		const int scrolled = column.offset() - before;
+		report(QStringLiteral("drag_across_knob_%1").arg(gesture),
+			knob->value() == value && scrolled > pixels(viewport, 5),
+			QStringLiteral("value %1 -> %2, scrolled %3 px").arg(value).arg(knob->value()).arg(scrolled));
+	}
+	{
+		// A finger that rests on the knob first turns it, and the list stays.
+		column.reset();
+		AudioKnob* knob = nearest(window, viewport, column.knobs, lower);
+		const int value = knob->value();
+		const int before = column.offset();
+		const QPoint from = centreIn(window, knob) + QPoint(12, 0);
+		drag(window, from, from - QPoint(0, pixels(viewport, 16)), 8,
+			int(PhoneScroll::PressDelaySeconds * 1000) + 120);
+		settle(viewport);
+		const int scrolled = column.offset() - before;
+		report(QStringLiteral("rest_then_turn_knob_%1").arg(gesture),
+			knob->value() != value && scrolled == 0,
+			QStringLiteral("value %1 -> %2, scrolled %3 px").arg(value).arg(knob->value()).arg(scrolled));
+	}
+	{
+		// Two taps on the same spot of a knob still ask for its default.
+		column.reset();
+		QTest::qWait(500);
+		AudioKnob* knob = nearest(window, viewport, column.knobs, lower);
+		const QPoint at = centreIn(window, knob);
+		tap(window, at);
+		QTest::qWait(60);
+		tap(window, at);
+		settle(viewport);
+		report(QStringLiteral("double_tap_knob_%1").arg(gesture), column.resets == 1,
+			QStringLiteral("default asked %1 times").arg(column.resets));
+	}
+}
+
+// The filter picker's list under its search field: an item is chosen when it
+// is clicked or activated (FilterPickerView), and the list scrolls per pixel.
+struct Picker
+{
+	QWidget window;
+	QLineEdit* search = nullptr;
+	QListWidget* list = nullptr;
+	int chosen = 0;
+
+	Picker()
+	{
+		window.resize(Width, Height);
+		auto* layout = new QVBoxLayout(&window);
+		layout->setContentsMargins(0, 0, 0, 0);
+		search = new QLineEdit(&window);
+		search->setFixedHeight(PhoneLayout::TouchTarget);
+		layout->addWidget(search);
+		list = new QListWidget(&window);
+		list->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
+		for (int i = 0; i < 60; ++i)
+		{
+			auto* item = new QListWidgetItem(QStringLiteral("Filter type %1").arg(i + 1), list);
+			item->setSizeHint(QSize(Width, PhoneLayout::TouchTarget));
+		}
+		QObject::connect(list, &QListWidget::itemClicked, list, [this]() { ++chosen; });
+		QObject::connect(list, &QListWidget::itemActivated, list, [this]() { ++chosen; });
+		layout->addWidget(list);
+		attach(list->viewport());
+		window.show();
+		if (!QTest::qWaitForWindowExposed(&window))
+			report(QStringLiteral("picker_window"), false, QStringLiteral("the window was not exposed"));
+	}
+	Picker(const Picker&) = delete;
+	Picker& operator=(const Picker&) = delete;
+
+	int offset() const
+	{
+		return list->verticalScrollBar()->value();
+	}
+};
+
+void checkPicker()
+{
+	Picker picker;
+	QWidget* window = &picker.window;
+	QWidget* viewport = picker.list->viewport();
+	const QPoint lower(Width / 2, Height * 3 / 4);
+
+	settle(viewport);
+	picker.list->verticalScrollBar()->setValue(picker.list->verticalScrollBar()->maximum() / 2);
+	QTest::qWait(30);
+	{
+		const int before = picker.offset();
+		drag(window, lower, lower - QPoint(0, pixels(viewport, 25)), 8);
+		settle(viewport);
+		const int scrolled = picker.offset() - before;
+		report(QStringLiteral("drag_across_picker"), picker.chosen == 0 && scrolled > pixels(viewport, 5),
+			QStringLiteral("chosen %1, scrolled %2 px").arg(picker.chosen).arg(scrolled));
+	}
+	{
+		// A drag that starts soon after a tap on the search field.
+		picker.chosen = 0;
+		tap(window, picker.search->mapTo(window, picker.search->rect().center()));
+		const int before = picker.offset();
+		drag(window, lower, lower - QPoint(0, pixels(viewport, 25)), 8);
+		settle(viewport);
+		const int scrolled = picker.offset() - before;
+		report(QStringLiteral("drag_soon_after_tap_picker"), picker.chosen == 0 && scrolled > pixels(viewport, 5),
+			QStringLiteral("chosen %1, scrolled %2 px").arg(picker.chosen).arg(scrolled));
+	}
+	{
+		picker.chosen = 0;
+		QTest::qWait(500);
+		tap(window, lower);
+		settle(viewport);
+		report(QStringLiteral("tap_picker"), picker.chosen >= 1, QStringLiteral("chosen %1").arg(picker.chosen));
+	}
+}
+
+// A real sheet with more rows than it shows. A row is chosen when clicked.
+void checkSheet()
+{
+	QWidget window;
+	window.resize(Width, Height);
+	window.show();
+	if (!QTest::qWaitForWindowExposed(&window))
+		report(QStringLiteral("sheet_window"), false, QStringLiteral("the window was not exposed"));
+	auto* sheet = new BottomSheet(&window);
+	sheet->setTitle(QStringLiteral("Touch check"));
+	int chosen = 0;
+	for (int i = 0; i < 30; ++i)
+		sheet->addRow(QStringLiteral("Row %1").arg(i + 1), [&chosen]() { ++chosen; });
+	sheet->open();
+	QTest::qWait(200);
+	auto* scroll = sheet->findChild<QScrollArea*>(QStringLiteral("BottomSheetScroll"));
+	if (scroll == nullptr)
+	{
+		report(QStringLiteral("sheet"), false, QStringLiteral("no BottomSheetScroll"));
+		return;
+	}
+	QWidget* viewport = scroll->viewport();
+	QList<QAbstractButton*> rows = scroll->widget()->findChildren<QAbstractButton*>();
+	const int lower = scroll->mapTo(&window, QPoint(0, scroll->height() * 3 / 4)).y();
+
+	settle(viewport);
+	QAbstractButton* row = nearest(&window, viewport, rows, lower);
+	const int before = scroll->verticalScrollBar()->value();
+	const QPoint from = centreIn(&window, row);
+	drag(&window, from, from - QPoint(0, pixels(viewport, 25)), 8);
+	settle(viewport);
+	const int scrolled = scroll->verticalScrollBar()->value() - before;
+	report(QStringLiteral("drag_across_sheet_row"), chosen == 0 && scrolled > pixels(viewport, 5),
+		QStringLiteral("chosen %1, scrolled %2 px").arg(chosen).arg(scrolled));
+
+	row = nearest(&window, viewport, rows, lower);
+	tap(&window, centreIn(&window, row));
+	QTest::qWait(100);
+	report(QStringLiteral("tap_sheet_row"), chosen == 1, QStringLiteral("chosen %1").arg(chosen));
+}
+}
+
+int run(const QStringList& arguments)
+{
+	touchGesture = arguments.contains(QStringLiteral("--touch-gesture"));
+	PhoneLayout::setPreviewActive(true);
+
+	QTemporaryDir temporary;
+	if (!temporary.isValid())
+	{
+		std::fprintf(stderr, "phone touch check: cannot create temporary settings directory\n");
+		return 1;
+	}
+	EditorSettingsStore::setTemporaryRoot(temporary.path());
+	qputenv("XDG_CONFIG_HOME", QFile::encodeName(QDir(temporary.path()).filePath(QStringLiteral("xdg-config"))));
+	qputenv("XDG_DATA_HOME", QFile::encodeName(QDir(temporary.path()).filePath(QStringLiteral("xdg-data"))));
+	qApp->setStyle(new CustomStyle(QStyleFactory::create(QStringLiteral("Fusion"))));
+	SkinThemeData::registerBundledFonts(true);
+	touchscreen = QTest::createTouchDevice();
+
+	std::printf("PHONE_TOUCH mode %s\n", touchGesture ? "touch gesture, Qt defaults" : "PhoneScroll");
+	SkinManager::instance()->applySkin(QStringLiteral("flat"), true);
+	checkButtons();
+	checkKnobs(QStringLiteral("flat"));
+	checkKnobs(QStringLiteral("minimal"));
+	SkinManager::instance()->applySkin(QStringLiteral("flat"), true);
+	checkPicker();
+	checkSheet();
+	std::printf("PHONE_TOUCH %d failed\n", failures);
+	return failures == 0 ? 0 : 1;
+}
+}

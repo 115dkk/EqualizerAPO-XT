@@ -5,6 +5,7 @@
 */
 
 #include "Editor/phone/PhoneReflow.h"
+#include "Editor/phone/PhoneScroll.h"
 #include "SendCardEditor.h"
 
 #include <algorithm>
@@ -18,7 +19,6 @@
 #include <QLabel>
 #include <QLocale>
 #include <QScrollBar>
-#include <QScroller>
 #include <QSignalBlocker>
 #include <QSpacerItem>
 #include <QToolButton>
@@ -623,7 +623,7 @@ void SendCardEditor::rebuildRoutingView()
 			"QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal { width: 0px; border: none; background: none; }"
 			"QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal { background: transparent; }")
 			.arg(ink.red()).arg(ink.green()).arg(ink.blue()));
-		QScroller::grabGesture(routingScroll->viewport(), QScroller::TouchGesture);
+		PhoneScroll::enable(routingScroll->viewport());
 	}
 	routingLayout->addWidget(routingScroll);
 	connect(routingView, SIGNAL(routingChanged()), this, SLOT(routingEdited()));

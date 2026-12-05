@@ -20,6 +20,7 @@
 #include "dsp/FftwPlanningPolicy.h"
 #ifdef EAPO_HOST_PREVIEW
 #include "preview/PhoneShots.h"
+#include "preview/PhoneTouchCheck.h"
 #endif
 #ifdef Q_OS_ANDROID
 #include <QDebug>
@@ -83,6 +84,8 @@ int main(int argc, char* argv[])
 #ifdef EAPO_HOST_PREVIEW
 		if (application.arguments().contains(QStringLiteral("--phone-shots")))
 			return PhoneShots::run(application.arguments());
+		if (application.arguments().contains(QStringLiteral("--phone-touch-check")))
+			return PhoneTouchCheck::run(application.arguments());
 #endif
 		QSettings settings(EditorSettingsStore::path(EDITOR_REGPATH), QSettings::NativeFormat);
 		const bool legacy = EditorSettings::adoptListMode(settings) == EditorSettings::ListMode::LegacyEditor;

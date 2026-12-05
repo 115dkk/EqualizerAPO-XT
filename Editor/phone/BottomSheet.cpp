@@ -19,7 +19,6 @@
 #include <QScrollArea>
 #include <QSpinBox>
 #include <QScrollBar>
-#include <QScroller>
 #include <QStandardItemModel>
 #include <QStyleOptionComboBox>
 #include <QStylePainter>
@@ -29,6 +28,7 @@
 
 #include "Editor/SkinManager.h"
 #include "PhoneLayout.h"
+#include "PhoneScroll.h"
 #include "PhoneStyle.h"
 
 namespace
@@ -498,7 +498,7 @@ BottomSheet::BottomSheet(QWidget* window)
 	scroll->setFrameShape(QFrame::NoFrame);
 	scroll->setWidgetResizable(true);
 	scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-	QScroller::grabGesture(scroll->viewport(), QScroller::LeftMouseButtonGesture);
+	PhoneScroll::enable(scroll->viewport());
 	list = new QWidget(scroll);
 	list->setObjectName(QStringLiteral("BottomSheetList"));
 	listLayout = new QVBoxLayout(list);

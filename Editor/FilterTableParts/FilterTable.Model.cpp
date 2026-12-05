@@ -33,7 +33,6 @@
 #include <QSettings>
 #include <QVBoxLayout>
 #include <QAbstractItemView>
-#include <QScroller>
 #include <QStyledItemDelegate>
 
 #include <algorithm>
@@ -67,6 +66,7 @@
 #include "Editor/widgets/FilterPickerView.h"
 #include "Editor/phone/BottomSheet.h"
 #include "Editor/phone/PhoneLayout.h"
+#include "Editor/phone/PhoneScroll.h"
 #include "Editor/widgets/FilterCardRow.h"
 #include "Editor/widgets/subwooferrouting/SubwooferRoutingDefaults.h"
 
@@ -589,7 +589,7 @@ bool FilterTable::chooseFilterTemplate(FilterTemplate* selectedTemplate, const Q
 		{
 			list->setItemDelegate(new PhoneRowDelegate(list->itemDelegate(), list));
 			list->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
-			QScroller::grabGesture(list->viewport(), QScroller::TouchGesture);
+			PhoneScroll::enable(list->viewport());
 		}
 		int sheetChoice = -1;
 		QEventLoop sheetLoop;
