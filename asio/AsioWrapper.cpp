@@ -16,6 +16,7 @@
 #include <cstdio>
 #include <cstring>
 #include <exception>
+#include <iterator>
 #include <limits>
 #include <new>
 
@@ -257,7 +258,13 @@ namespace eapo::asio
 		const ASIOError result = resamplingDeviceRate(deviceRate)
 			? (rateplan::accepts(sampleRate, deviceRate, options_.allowResampling) ? ASE_OK : ASE_NoClock)
 			: target_->canSampleRate(sampleRate);
-		LogFStatic(L"ASIO wrapper: canSampleRate(%.0f): %S", sampleRate, resultName(result));
+		const ASIOSampleRate* const first = loggedRates_;
+		const ASIOSampleRate* const logged = first + loggedRateCount_;
+		if (std::find(first, logged, sampleRate) == logged && loggedRateCount_ < std::size(loggedRates_))
+		{
+			loggedRates_[loggedRateCount_++] = sampleRate;
+			LogFStatic(L"ASIO wrapper: canSampleRate(%.0f): %S", sampleRate, resultName(result));
+		}
 		return result;
 	}
 
