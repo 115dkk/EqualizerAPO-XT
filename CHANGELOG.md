@@ -25,6 +25,23 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
   must be auto or an integer from 8 to 32") in every language.
   ([#597](https://github.com/115dkk/EqualizerAPO-XT/issues/597))
 
+## v2.97.1 — 2026-12-05
+
+- **ASIO: entries over endpoints with non-Latin names open in REW and Adobe
+  Audition.** An endpoint whose Windows name is in Cyrillic (or Korean,
+  Greek and so on) got an ASIO entry such as `Eitr 2 - Динамик (EQ APO XT)`.
+  REW listed it as unreadable characters and could not load it, and Adobe
+  Audition marked it "Not working"; foobar2000 opened it. Entry names, the
+  driver name and the channel names are now plain ASCII: a non-Latin name is
+  transliterated (`Eitr 2 - Dinamik (EQ APO XT)`), and a name that was ASCII
+  already stays exactly as it was. `Device:` lines are not affected. The
+  Device Selector shows an endpoint whose entry an earlier version wrote
+  under such a name as "APO will be upgraded"; OK writes the entry again
+  under its new name and keeps its options. Checked with REW 5.40 against a test driver
+  registered under a Cyrillic and a Latin name; Audition was not available
+  for testing.
+  ([#575](https://github.com/115dkk/EqualizerAPO-XT/issues/575))
+
 ## v2.97.0 — 2026-12-04
 
 - **Editor: the Send card is laid out as an export module.** The top of a

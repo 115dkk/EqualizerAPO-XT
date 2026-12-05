@@ -100,7 +100,9 @@ private:
 	// The bodies of the three operations, each inside the transaction
 	// ReportedOperation::run opens (audit #348 C2/TD-31).
 	void beginReport(DeviceInstallReport::Operation operation);
-	void installWithin(RegistryTransaction& plan);
+	// `previousName`: the entry's name before reinstall() removed it, so a
+	// numbered entry keeps its number (AsioEntryWriter::writeEntry).
+	void installWithin(RegistryTransaction& plan, const std::wstring& previousName = std::wstring());
 	void uninstallWithin(RegistryTransaction& plan);
 
 	eapo::asio::AsioTarget target;

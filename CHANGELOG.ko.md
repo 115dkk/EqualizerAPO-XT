@@ -18,6 +18,22 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
   to 32")가 그대로 나왔습니다.
   ([#597](https://github.com/115dkk/EqualizerAPO-XT/issues/597))
 
+## v2.97.1 — 2026-12-05
+
+- **ASIO: 라틴 문자가 아닌 이름의 엔드포인트 항목을 REW와 Adobe Audition에서
+  열 수 있습니다.** Windows에서 이름이 키릴 문자(또는 한국어, 그리스어 등)인
+  엔드포인트에는 `Eitr 2 - Динамик (EQ APO XT)` 같은 ASIO 항목이 생겼습니다.
+  REW는 이 항목을 알아볼 수 없는 글자로 보여 주고 불러오지 못했으며, Adobe
+  Audition은 'Not working'으로 표시했습니다. foobar2000에서는 열렸습니다.
+  이제 항목 이름, 드라이버 이름, 채널 이름은 모두 ASCII입니다. 라틴 문자가
+  아닌 이름은 라틴 문자로 옮기고(`Eitr 2 - Dinamik (EQ APO XT)`), 원래 ASCII였던
+  이름은 그대로 둡니다. `Device:` 줄에는 영향이 없습니다. 이전 판이 이런 이름으로
+  만든 항목이 있으면 Device Selector가 그 엔드포인트를 'APO를 업그레이드합니다'로
+  표시하고, 확인을 누르면 설정은 그대로 둔 채 새 이름으로 다시 씁니다. REW 5.40에
+  같은 시험 드라이버를 키릴 문자 이름과 라틴 문자 이름으로 등록해 확인했고,
+  Audition은 시험할 수 없었습니다.
+  ([#575](https://github.com/115dkk/EqualizerAPO-XT/issues/575))
+
 ## v2.97.0 — 2026-12-04
 
 - **Editor: Send 카드를 내보내기 모듈로 다시 그렸습니다.** Send 카드의 윗부분은
