@@ -30,6 +30,8 @@
 #include "AsioAPOInfo.h"
 #include "VoicemeeterAPOInfo.h"
 #include "services/registry/DeviceAPOInfoKeys.h"
+#include "asio/AsioRegistration.h"
+#include "asio/DriverNameText.h"
 #include "asio/WrapperRecord.h"
 
 #include "services/registry/RegistryError.h"
@@ -447,9 +449,16 @@ void DeviceAPOInfo::readAsioEntry(const wstring& deviceGuid)
 		// endpoint of another device (#575).
 		if (currentInstallState.asioEntry && !input)
 			currentInstallState.asioInputsFrom = record.captureEndpoint;
+		asioEntryNameStale = false;
+		if (currentInstallState.asioEntry)
+		{
+			const std::wstring entryName = eapo::asio::AsioRegistration::registeredEntryName(registry, record.wrapperClsid);
+			asioEntryNameStale = !entryName.empty() && !eapo::asio::drivername::isPrintableAscii(entryName);
+		}
 	}
 	catch (const RegistryError& e)
 	{
+		asioEntryNameStale = false;
 		currentInstallState.asioEntry = false;
 		LogFStatic(L"Could not read the ASIO entry of endpoint %s: %s", deviceGuid.c_str(), e.getMessage().c_str());
 	}
@@ -474,7 +483,7 @@ bool DeviceAPOInfo::loadFromRegistry(const wstring& deviceGuid)
 
 bool DeviceAPOInfo::canBeUpgraded() const
 {
-	return installed && version != installVersion;
+	return installed && (version != installVersion || asioEntryNameStale);
 }
 
 bool DeviceAPOInfo::hasChanges() const

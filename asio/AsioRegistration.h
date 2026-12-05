@@ -62,6 +62,9 @@ namespace eapo::asio
 		// Whether an entry under the 64-bit ASIO root points at the target's
 		// wrapper CLSID, whatever the entry is called.
 		bool wrapperRegistered(const IRegistry& registry, const AsioTarget& target);
+		// The name of the entry under the 64-bit ASIO root that points at the
+		// wrapper CLSID, or empty when there is none.
+		std::wstring registeredEntryName(const IRegistry& registry, const std::wstring& wrapperClsid);
 
 		// Writes the entry and the class tree in the 64-bit view, and again in
 		// the WOW6432Node view when a 32-bit DLL path is given. Idempotent.

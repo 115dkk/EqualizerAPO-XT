@@ -375,6 +375,50 @@ namespace
 		harness.expect(registry.readValue(AsioRegistration::asioRoot(false) + L"\\" + written, L"CLSID") == wrapper, "and points at the wrapper");
 	}
 
+	// #575: an entry an earlier version wrote under a Cyrillic name is an
+	// upgrade the Device Selector applies on OK, which writes it again under
+	// its ASCII name, keeping the record.
+	TEST_CASE(DeviceRecordTests, testOldNonAsciiEntryNameIsAnUpgrade)
+	{
+		test::FakeRegistry registry;
+		const std::wstring dac = L"{A6974EEF-CBB1-4E81-B9CA-34B91FFF5279}";
+		const std::wstring dacKey = std::wstring(renderKeyPath) + L"\\" + dac;
+		const std::wstring cyrillic = L"\u0414\u0438\u043d\u0430\u043c\u0438\u043a";
+		registry.seedString(APP_REGPATH, L"InstallPath", installDirectory().path());
+		registry.seedDword(dacKey, L"DeviceState", 1);
+		registry.seedString(dacKey + L"\\Properties", connectionValueName, cyrillic);
+		registry.seedString(dacKey + L"\\Properties", deviceValueName, L"Eitr 2");
+
+		DeviceAPOInfo first(registry);
+		harness.require(first.load(dac, toppingClsid), "the playback endpoint loads before its install");
+		first.getSelectedInstallState().installPreMix = true;
+		first.getSelectedInstallState().installPostMix = true;
+		first.getSelectedInstallState().asioEntry = true;
+		first.install();
+		const std::wstring wrapper = AsioRegistration::wrapperClsidFor(dac);
+		const std::wstring current = AsioRegistration::registeredEntryName(registry, wrapper);
+		harness.require(!current.empty() && eapo::asio::drivername::isPrintableAscii(current), "the entry is written under an ASCII name");
+
+		DeviceAPOInfo fresh(registry);
+		harness.require(fresh.load(dac, toppingClsid), "the endpoint reloads");
+		harness.expectFalse(fresh.canBeUpgraded(), "an ASCII entry is not an upgrade");
+
+		// What v2.97.0 wrote: the same entry under the Cyrillic name.
+		registry.deleteKey(AsioRegistration::asioRoot(false) + L"\\" + current);
+		const std::wstring old = AsioRegistration::asioRoot(false) + L"\\Eitr 2 - " + cyrillic + L" (EQ APO XT)";
+		registry.seedString(old, L"CLSID", wrapper);
+		DeviceAPOInfo older(registry);
+		harness.require(older.load(dac, toppingClsid), "the endpoint reloads with the old entry");
+		harness.expect(older.canBeUpgraded(), "an entry with a non-ASCII name is an upgrade");
+		harness.expect(planFor(true, deviceFactsOf(older)).action == DeviceAction::Reinstall, "the Device Selector's OK reinstalls it");
+		older.reinstall();
+		harness.expectFalse(registry.keyExists(old), "the old entry is gone");
+		harness.expect(AsioRegistration::registeredEntryName(registry, wrapper) == current, "the entry is back under its ASCII name");
+		DeviceAPOInfo after(registry);
+		harness.require(after.load(dac, toppingClsid), "the endpoint reloads after the upgrade");
+		harness.expectFalse(after.canBeUpgraded(), "and is no longer an upgrade");
+	}
+
 	TEST_CASE(DeviceRecordTests, testWasapiRecordAndEndpointTarget)
 	{
 		test::FakeRegistry registry;

@@ -150,18 +150,22 @@ namespace eapo::asio
 			return targets;
 		}
 
+		std::wstring registeredEntryName(const IRegistry& registry, const std::wstring& wrapperClsid)
+		{
+			const std::wstring root = asioRoot(false);
+			if (wrapperClsid.empty() || !registry.keyExists(root))
+				return std::wstring();
+			for (const std::wstring& name : registry.enumSubKeys(root))
+				if (pointsAt(registry, root + L"\\" + name, wrapperClsid))
+					return name;
+			return std::wstring();
+		}
+
 		bool wrapperRegistered(const IRegistry& registry, const AsioTarget& target)
 		{
 			// By the CLSID the entry points at, not by its name: registerWrapper
 			// numbers a name another driver already uses.
-			const std::wstring wrapperClsid = wrapperClsidFor(target.clsid);
-			const std::wstring root = asioRoot(false);
-			if (wrapperClsid.empty() || !registry.keyExists(root))
-				return false;
-			for (const std::wstring& name : registry.enumSubKeys(root))
-				if (pointsAt(registry, root + L"\\" + name, wrapperClsid))
-					return true;
-			return false;
+			return !registeredEntryName(registry, wrapperClsidFor(target.clsid)).empty();
 		}
 
 		std::wstring registerWrapper(IRegistry& registry, const AsioTarget& target,

@@ -22,9 +22,9 @@
 	the ANSI bytes to Java as UTF-8 and compares them back the same way, so
 	"Eitr 2 - <Cyrillic> (EQ APO XT)" listed as garbage and never loaded,
 	and Adobe Audition marked it "Not working"; only ASCII survives every
-	host. The name is transliterated with the ICU that Windows ships
-	(icu.dll, Windows 10 1903 and later), loaded at first use; without it the
-	letters outside ASCII are dropped.
+	host. The name is transliterated with the ICU that Windows ships (icu.dll
+	from Windows 10 1903, icuin.dll before it), loaded at first use; without
+	it the letters outside ASCII are dropped.
 */
 
 #pragma once
@@ -140,8 +140,9 @@ namespace eapo::asio::drivername
 
 	namespace detail
 	{
-		// The few ICU C functions the transliteration needs, from the icu.dll
-		// in System32. Looked up once per process; the module stays loaded.
+		// The few ICU C functions the transliteration needs, from the ICU in
+		// System32: icu.dll since Windows 10 1903, the i18n half icuin.dll in
+		// 1809. Looked up once per process; the module stays loaded.
 		struct Icu
 		{
 			using Open = void* (__cdecl*)(const wchar_t* id, int32_t idLength, int direction,
@@ -156,7 +157,9 @@ namespace eapo::asio::drivername
 
 			Icu() noexcept
 			{
-				const HMODULE module = LoadLibraryExW(L"icu.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+				HMODULE module = LoadLibraryExW(L"icu.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+				if (module == nullptr)
+					module = LoadLibraryExW(L"icuin.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
 				if (module == nullptr)
 					return;
 				open = reinterpret_cast<Open>(reinterpret_cast<void*>(GetProcAddress(module, "utrans_openU")));

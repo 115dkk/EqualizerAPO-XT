@@ -39,6 +39,24 @@ stream on the way, exactly as for a real ASIO driver, and `config.txt`
 sees the stream as the endpoint itself, so `Device: {endpoint GUID}`
 matches both the APO and the entry.
 
+The names an application sees are printable ASCII: the entry, the driver
+name it reports and the channel names. ASIO applications read these as
+narrow strings in a code page of their own choosing, and REW (through
+JAsioHost) and Adobe Audition listed an entry over an endpoint with a
+Cyrillic name as unreadable characters and could not open it
+([#575](https://github.com/115dkk/EqualizerAPO-XT/issues/575)). A name that
+is not ASCII is transliterated with the ICU that Windows 10 1903 and later
+ship: `Eitr 2 - Динамик` becomes `Eitr 2 - Dinamik (EQ APO XT)`, and a
+Korean or Japanese name becomes Latin letters. A name that is ASCII already
+is kept exactly. Where Windows has no ICU the letters outside ASCII are left
+out, and an endpoint of which nothing remains is listed as `Endpoint` and
+the first group of its GUID. When two endpoints end up with the same name,
+the second entry gets a number (`... 2 (EQ APO XT)`). `Device:` lines are
+not affected: the engine still names the stream after the endpoint itself.
+An entry that v2.97.0 or earlier wrote under a name that is not ASCII is an
+upgrade for the Device Selector ("APO will be upgraded"): OK writes it again
+under the new name and keeps its options.
+
 This is how a listener who uses exclusive mode keeps the EQ. An APO cannot
 reach an exclusive stream (the audio engine is not in its path;
 [docs/architecture/wasapi-exclusive-study.md](../architecture/wasapi-exclusive-study.md)),
@@ -84,8 +102,8 @@ without any registration, for support sessions and for CI.
 Each channel is named after the device it belongs to: `TOPPING USB DAC Out 1`,
 `UMIK-2 In 1`. The name is the adapter's own (what Windows shows as the
 device under the endpoint, not the localized "Speakers" or "Microphone"),
-shortened to fit the 31 characters ASIO gives a channel name; the direction
-and the number are never cut. Measurement software that recognises a
+in ASCII as above, shortened to fit the 31 characters ASIO gives a channel
+name; the direction and the number are never cut. Measurement software that recognises a
 microphone by its channel name can find it there: REW is reported to apply a
 UMIK's calibration file this way
 ([#575](https://github.com/115dkk/EqualizerAPO-XT/issues/575)), which has
