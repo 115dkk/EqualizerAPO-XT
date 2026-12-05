@@ -518,6 +518,11 @@ The record behind an entry lives under
 
 ## When something is off
 
+- An application cannot open the entry at some sample rate, or reports that
+  the device could not be opened: `EqualizerAPOAsio.log` under
+  `%LOCALAPPDATA%\EqualizerAPO\logs` lists each rate the application asked
+  about (`canSampleRate`, `setSampleRate`, with the device's own rate), and
+  the result of `createBuffers` with both rates and the device buffer.
 - The application refuses to open the device with a driver error: the host
   could not start or did not load the configuration in time. The reason is
   in `EqualizerAPOAsio.log` and `EqualizerAPOHost.log` under
