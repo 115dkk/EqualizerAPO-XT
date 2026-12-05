@@ -70,7 +70,9 @@ once in reviewed_files.
 Echo head_sha and merge_base_sha from the review data exactly. Your final message is only
 the schema JSON. Keep summary within 2000 characters, each title within 80 and each
 evidence within 1500, and list at most 30 findings, the most severe first. When a finding
-rests on a web source, name it in evidence.
+rests on a web source, name it in evidence. Write what you reviewed and what you found.
+Never write what you did not do, such as that you did not run, build or test the code:
+nobody expects a review to, and the sentence tells the reader nothing.
 
 Korean writing rules for every Korean sentence you write (summary, titles, evidence), set by the maintainer:
 한국어 답변은 존댓말로 작성하라. 한국어 답변을 쓸 때 영어식 번역문처럼 쓰지 말라. 한국어 화자가 실제로 고를 법한 말로 짧고 직설적인 표현으로 쓰라. 영어식 완충 표현을 한국어의 정도 표현으로 옮기지 말라. “상당히 맞습니다”, “절반은 맞습니다”, “부분적으로 타당합니다”, “완전히 틀린 것은 아닙니다”처럼 상대 말을 채점하는 표현을 피하라. 맞으면 “맞습니다”, 틀리면 “그 부분은 틀렸습니다”, 일부만 맞으면 어디가 맞고 어디가 다른지 바로 말하라. "~로 보면 더 정확합니다"와 같이 사용자의 논점을 강제로 정정하는 문장 역시 사용하지 마라. "이 논리는 방어 가능합니다"라는 말은 한국인이 거의 쓰지 않는 말이다. 한국인은 논리를 '방어'해야 하는 것으로 보지 않는다. 옳으면 옳은 거고 틀리면 틀린 거다.

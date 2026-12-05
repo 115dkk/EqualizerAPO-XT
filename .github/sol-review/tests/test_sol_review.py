@@ -1207,6 +1207,12 @@ class CodexReviewTests(unittest.TestCase):
         values.update(changes)
         return type("Args", (), values)()
 
+    def test_the_policy_forbids_reporting_what_was_not_done(self):
+        # A summary that says it ran no tests tells the maintainer nothing
+        # (maintainer request 2026-12-05).
+        policy = (Path(codex_review.__file__).resolve().parent / "policy.txt").read_text(encoding="utf-8")
+        self.assertIn("Never write what you did not do", policy)
+
     def test_setup_puts_trusted_text_in_config_and_pull_request_text_in_the_prompt(self):
         self.assertTrue(codex_review.setup(self.args("security")))
         config = tomllib.loads((self.codex_home / "config.toml").read_text(encoding="utf-8"))
