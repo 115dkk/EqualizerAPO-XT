@@ -156,8 +156,11 @@ EqualizerAPO-XT는 Windows용 시스템 전체 이퀄라이저인 [Equalizer APO
     [#613](https://github.com/115dkk/EqualizerAPO-XT/pull/613),
     [#614](https://github.com/115dkk/EqualizerAPO-XT/pull/614),
     [#617](https://github.com/115dkk/EqualizerAPO-XT/pull/617),
-    [#618](https://github.com/115dkk/EqualizerAPO-XT/pull/618)). 아직 받을 수 있는 앱은
-    없습니다. 지금까지는 같은 필터 엔진을 안드로이드(arm64)에서 빌드해 Windows의
+    [#618](https://github.com/115dkk/EqualizerAPO-XT/pull/618)). 베타는
+    [릴리스 페이지](https://github.com/115dkk/EqualizerAPO-XT/releases)에
+    `android-v`로 시작하는 태그의 프리릴리스로 나옵니다. 처음 한 번만 거기서
+    설치하면 그다음 베타는 앱에서 받습니다. arm64 폰, Android 13 이상, Shizuku가
+    필요합니다. 같은 필터 엔진을 안드로이드(arm64)에서 빌드해 Windows의
     오디오 회귀 기준 32개와 같은 출력을 내는 것을 확인했고, Editor를 안드로이드
     APK로 빌드했습니다. 그 앱은 재생 중인 소리를 화면 캡처 권한 없이 Shizuku를
     거쳐 받아 엔진으로 처리한 뒤 다시 내보냅니다. 실제 기기 한 대에서 음악을
@@ -183,8 +186,9 @@ EqualizerAPO-XT는 Windows용 시스템 전체 이퀄라이저인 [Equalizer APO
     플러그인을 받습니다. 윈도우 플러그인의 매개변수도 같은 시트에서
     고칩니다. 엔진 호스트가 편집용 인스턴스를 하나 더 띄우고, 카드는
     거기서 읽은 상태를 설정에 저장합니다. 설계와 측정값은
-    [ADR 0002](docs/adr/0002-android-port.md)에 있습니다. 배포는 남아
-    있습니다.
+    [ADR 0002](docs/adr/0002-android-port.md)에 있습니다. 안드로이드가
+    정식 릴리스에 들어가기 전까지는 최신 베타 하나만 릴리스 페이지에
+    남깁니다.
 
 ## 주요 기능
 
