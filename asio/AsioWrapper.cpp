@@ -51,6 +51,24 @@ namespace eapo::asio
 
 		const char* const driverSuffix = " (EQ APO XT)";
 
+		// The ASIO result codes by name, for the log lines below.
+		const char* resultName(ASIOError error) noexcept
+		{
+			switch (error)
+			{
+			case ASE_OK: return "ASE_OK";
+			case ASE_SUCCESS: return "ASE_SUCCESS";
+			case ASE_NotPresent: return "ASE_NotPresent";
+			case ASE_HWMalfunction: return "ASE_HWMalfunction";
+			case ASE_InvalidParameter: return "ASE_InvalidParameter";
+			case ASE_InvalidMode: return "ASE_InvalidMode";
+			case ASE_SPNotAdvancing: return "ASE_SPNotAdvancing";
+			case ASE_NoClock: return "ASE_NoClock";
+			case ASE_NoMemory: return "ASE_NoMemory";
+			default: return "an unknown result";
+			}
+		}
+
 		// A configuration's delay is the sum of what its filters report, a
 		// plug-in's own figure among them, so it is added without overflowing.
 		long plusFrames(long latency, uint32_t frames) noexcept
@@ -228,13 +246,19 @@ namespace eapo::asio
 		return target_->getBufferSize(minSize, maxSize, preferredSize, granularity);
 	}
 
+	// The rate and buffer calls an application makes are logged, with what
+	// the wrapper answered: Adobe Audition could open an entry that resamples
+	// only at the device's own rate (#575), and which call it stopped at is
+	// what EqualizerAPOAsio.log has to show. They are control calls, never
+	// made from the buffer switch.
 	ASIOError AsioWrapper::canSampleRate(ASIOSampleRate sampleRate)
 	{
 		ASIOSampleRate deviceRate = 0.0;
-		if (resamplingDeviceRate(deviceRate))
-			return rateplan::accepts(sampleRate, deviceRate, options_.allowResampling)
-				? ASE_OK : ASE_NoClock;
-		return target_->canSampleRate(sampleRate);
+		const ASIOError result = resamplingDeviceRate(deviceRate)
+			? (rateplan::accepts(sampleRate, deviceRate, options_.allowResampling) ? ASE_OK : ASE_NoClock)
+			: target_->canSampleRate(sampleRate);
+		LogFStatic(L"ASIO wrapper: canSampleRate(%.0f): %S", sampleRate, resultName(result));
+		return result;
 	}
 
 	ASIOError AsioWrapper::getSampleRate(ASIOSampleRate* sampleRate)
@@ -260,10 +284,17 @@ namespace eapo::asio
 		if (resamplingDeviceRate(deviceRate))
 		{
 			if (!rateplan::accepts(sampleRate, deviceRate, options_.allowResampling))
+			{
+				LogFStatic(L"ASIO wrapper: setSampleRate(%.0f) refused: the device runs at %.0f Hz and the entry %S",
+					sampleRate, deviceRate, options_.allowResampling ? "cannot convert between the two" : "does not allow resampling");
 				return ASE_NoClock;
+			}
 			const bool changed = rateplan::rateChanged(chosenRate_, applicationRate_, sampleRate);
 			chosenRate_ = sampleRate;
-			if (changed && state() >= State::Prepared)
+			const bool reset = changed && state() >= State::Prepared;
+			LogFStatic(L"ASIO wrapper: setSampleRate(%.0f) with the device at %.0f Hz%S", sampleRate, deviceRate,
+				reset ? "; the buffers were already created, so the application is asked to reset" : "");
+			if (reset)
 			{
 				formatStale_.store(true, std::memory_order_release);
 				if (host_.present && host_.calls.sampleRateDidChange != nullptr)
@@ -273,7 +304,9 @@ namespace eapo::asio
 			}
 			return ASE_OK;
 		}
-		return target_->setSampleRate(sampleRate);
+		const ASIOError result = target_->setSampleRate(sampleRate);
+		LogFStatic(L"ASIO wrapper: setSampleRate(%.0f) passed to the driver: %S", sampleRate, resultName(result));
+		return result;
 	}
 
 	ASIOError AsioWrapper::getClockSources(ASIOClockSource* clocks, long* numSources)
@@ -876,6 +909,18 @@ namespace eapo::asio
 
 	ASIOError AsioWrapper::createBuffers(ASIOBufferInfo* bufferInfos, long numChannels, long bufferSize, ASIOCallbacks* callbacks)
 	{
+		const ASIOError result = openBuffers(bufferInfos, numChannels, bufferSize, callbacks);
+		if (result == ASE_OK)
+			LogFStatic(L"ASIO wrapper: createBuffers(%ld channels, %ld frames): ASE_OK, the application at %.0f Hz, the device at %.0f Hz with %ld frames",
+				numChannels, bufferSize, applicationRate_, format_.sampleRate, deviceFrames_);
+		else
+			LogFStatic(L"ASIO wrapper: createBuffers(%ld channels, %ld frames): %S (%S)",
+				numChannels, bufferSize, resultName(result), errorMessage_[0] != '\0' ? errorMessage_ : "no message");
+		return result;
+	}
+
+	ASIOError AsioWrapper::openBuffers(ASIOBufferInfo* bufferInfos, long numChannels, long bufferSize, ASIOCallbacks* callbacks)
+	{
 		if (state() != State::Initialized)
 			return ASE_InvalidMode;
 		if (bufferInfos == nullptr || numChannels <= 0 || bufferSize <= 0 || callbacks == nullptr)
@@ -1071,7 +1116,10 @@ namespace eapo::asio
 		state_.store(State::Running, std::memory_order_release);
 		const ASIOError error = target_->start();
 		if (error != ASE_OK)
+		{
 			state_.store(State::Prepared, std::memory_order_release);
+			LogFStatic(L"ASIO wrapper: start: the driver answered %S", resultName(error));
+		}
 		return error;
 	}
 

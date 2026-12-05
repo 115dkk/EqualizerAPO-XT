@@ -154,6 +154,8 @@ namespace eapo::asio
 		void setError(const char* message) noexcept;
 
 		bool resamplingDeviceRate(ASIOSampleRate& rate);
+		// createBuffers without the log line createBuffers writes.
+		ASIOError openBuffers(ASIOBufferInfo* bufferInfos, long numChannels, long bufferSize, ASIOCallbacks* callbacks);
 		void deviceRateReported(ASIOSampleRate rate) noexcept;
 		long deviceBufferSize(long applicationFrames, double deviceRate);
 		void prepareBridge();
