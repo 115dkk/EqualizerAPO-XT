@@ -15,6 +15,7 @@
 #include <QWheelEvent>
 
 #include "Editor/SkinManager.h"
+#include "Editor/phone/PhoneScroll.h"
 
 using std::vector;
 
@@ -410,6 +411,9 @@ void GraphicEQPlotWidget::mousePressEvent(QMouseEvent* event)
 		}
 		setFocusedNode(hit);
 		dragged = hit;
+		// A grabbed node moves with the finger; the list around the card
+		// stays put (PhoneScroll::claim does nothing off the phone).
+		PhoneScroll::claim(this);
 	}
 	else if (!(event->modifiers() & Qt::ControlModifier))
 	{

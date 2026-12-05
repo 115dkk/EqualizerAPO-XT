@@ -21,6 +21,7 @@ phone difference branches on it.
 | Message boxes asked as sheets (`question`, `critical`, `ask`) | `Editor/phone/PhoneMessage.*` |
 | Graph bar (the folded analysis dock) | `Editor/phone/PhoneGraphBar.*` |
 | Card editors that wrap or stack their rows | `Editor/phone/PhoneReflow.*` |
+| Scrolling with a finger: every scrolling viewport, and controls that keep a drag | `Editor/phone/PhoneScroll.*` |
 | Token helpers, the control height and the shared phone style sheet | `Editor/phone/PhoneStyle.*` |
 | Window integration: shell, home and the files over it, menu, skin, knob range, language and file sheets, graph dock, scroll bars | `Editor/MainWindowParts/MainWindow.Phone.cpp` |
 | Reference rows (Include, Convolution, VST, Subwoofer routing) | `ReferenceCardView::setPhoneWidth`, one default for every skin |
@@ -37,8 +38,8 @@ behind `PhoneLayout::active()`: the card header and its overflow sheet in
 `FilterCardRow`, the filter picker sheet in `FilterTable::chooseFilterTemplate`,
 the cards-only rule below 600 px in `FilterTable::effectiveRenderMode`, the
 combo sheet in `SkinComboBox::showPopup`, no caption in `DialogChrome::attach`,
-touch panning of the list in `MainWindow::addTab`, and the Open and Save as
-sheets in `MainWindow.FileActions.cpp`.
+touch panning of the list in `MainWindow::addTab` (see 'Scrolling with a
+finger' below), and the Open and Save as sheets in `MainWindow.FileActions.cpp`.
 
 ## Home and modules
 
@@ -138,6 +139,89 @@ on every layout pass of the docks, and a pass under an open sheet (the
 analysis reporting its peak to the graph bar) drew the separator's line
 across the sheet. While it is open a sheet puts every other widget the
 window raises back under itself (`BottomSheet::eventFilter`).
+
+## Scrolling with a finger
+
+Every viewport of the shell that scrolls (the card list, the sheets, the
+filter picker's list, the Send card's routing board) goes through
+`PhoneScroll::enable`. It grabs Qt's mouse-button gesture, not the touch
+gesture. Nothing in the shell takes touch events, so Qt turns each touch
+into mouse events, and only the mouse-button gesture holds a press back
+until the finger rests or lifts, and sends the control a release far away
+from it once a drag starts. Under the touch gesture, which the list and the
+picker used before, the control under the finger got the press at once and
+the release when the finger lifted. The list had scrolled along with the
+finger, so the release landed on the same control: a scroll that started on
+a power button toggled the filter, one that started on a card selected it,
+one that started in the picker chose that filter, and a knob turned for the
+first millimetres.
+
+| | Qt's default | Android (`ViewConfiguration`) | Shell |
+| --- | --- | --- | --- |
+| Travel before a drag scrolls | 5 mm | 8 dp, about 1.3 mm | 2.5 mm |
+| Fastest fling | 0.5 m/s | 8000 dp/s, about 1.27 m/s | 0.8 m/s |
+| A resting finger's press reaches the control after | 0.25 s | 100 ms | 0.2 s |
+| A tap on a moving list stops it without a click above | 66.5 mm/s | any speed | 20 mm/s |
+
+So a finger that moves within 0.2 s scrolls, and the control it started on
+sees nothing. A finger that rests first presses the control; if it then
+moves, the drag still scrolls and the control's release lands far away, so a
+button is not clicked and an item is not chosen. A tap clicks as before: the
+held-back press and the release are sent together when the finger lifts. A
+knob (`AudioKnob`), a grabbed node of the GraphicEQ graph and the handle of
+a VST parameter slider call `PhoneScroll::claim` when the press reaches
+them, and the scroller around them keeps still until the finger lifts, so a
+finger that rests on a knob and then moves turns it in either knob gesture.
+
+Two more things in Qt kept a scroll from being a scroll:
+
+- `QAbstractScrollArea` starts no scroll from a slider (`canStartScrollingAt`),
+  so that the slider takes the drag at once, and a knob is a `QDial`. A
+  scroll that started on a knob turned the knob and left the list where it
+  was. The shell's viewports answer the scroll's start for sliders as Qt
+  does for any other spot (`SliderScrollStart`).
+- Qt turns a press into a double-click when it comes within the double-click
+  interval of the previous press in the same window, wherever it lands: it
+  checks the distance only on mouse moves between the two, and a finger that
+  lifts and lands elsewhere makes none. The widgets then never see that
+  press and get a double-click, which a scroller does not take for a press.
+  So a flick that came soon after a tap did not scroll, and the double-click
+  went to what lay under the finger: the picker chose the row, a knob went
+  back to its default. Inside a scrolling viewport the shell counts a touch
+  as a double tap only when the previous touch was a tap and this one lands
+  within a touch target (48 px) of it, as Android's `GestureDetector` does,
+  and turns any other double-click from a touch back into the press
+  (`DoubleTapGuard`). Two taps on a knob still reset it.
+
+What this leaves:
+
+- A press that acts at once still acts after a 0.2 s rest: a combo box opens
+  its sheet, and the routing board's add and remove controls act on press.
+- A VST parameter slider that a finger drags sideways at once follows from
+  0.2 s on: the sheet cannot scroll sideways, so Qt gives the drag up, and the
+  held-back press reaches the slider when the delay ends. Before, the slider
+  took any drag at once, a vertical one included.
+- A vertical drag that starts on the Send card's routing board does not
+  scroll the list. Qt hands a gesture to the innermost viewport that grabbed
+  it, and the board scrolls only sideways. It was the same before.
+- Distances are in metres of the screen as Qt measures it
+  (`QScreen::physicalDotsPerInch`), so a device that reports a wrong
+  physical size scrolls at other distances.
+
+`--phone-touch-check` drives these cases with synthetic touches on a card
+column (power buttons and knobs, in a rotary and in the vertical knob
+gesture), a list scrolled per pixel under a search field like the picker's,
+and a real sheet: a quick drag across a control, a rest and then a drag, a
+tap, a drag soon after a tap elsewhere, a tap on a flinging list, a rest on
+a knob and then a turn, and a double tap on a knob:
+
+    QT_QPA_PLATFORM=offscreen:configfile=Editor/preview/android-screen.json \
+      XDG_CONFIG_HOME=<fresh dir> ./build-host-editor/Editor --phone-touch-check
+
+Each scenario prints a `PHONE_TOUCH ok` or `PHONE_TOUCH FAIL` line, and the
+tool exits with 1 when one failed. With `--touch-gesture` the column and the
+list grab the touch gesture with Qt's defaults instead, the shell's setup
+before `PhoneScroll`; the scenarios that drag across a control fail then.
 
 ## Rendering the gallery
 
@@ -267,5 +351,4 @@ cards.
   knob range input are desktop dialogs or left out.
 - The Heritage legacy rows are frozen (docs/FilterListUiPolicy.md): they
   only pan by touch inside the shell.
-- Touch panning was not tried on a device, and crossing 600 px while the
-  window is open does not rebuild the list.
+- Crossing 600 px while the window is open does not rebuild the list.

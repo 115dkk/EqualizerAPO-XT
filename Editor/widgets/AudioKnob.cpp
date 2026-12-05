@@ -10,6 +10,7 @@
 #include <QPainter>
 
 #include "Editor/SkinManager.h"
+#include "Editor/phone/PhoneScroll.h"
 #include "Editor/skins/ISkin.h"
 #include "KnobTravel.h"
 
@@ -144,6 +145,10 @@ void AudioKnob::mousePressEvent(QMouseEvent* event)
 		// indicator drift and lurched the value when the button was released.
 		gesture = SkinManager::instance()->knobGesture();
 		setSliderDown(true);
+		// On a phone the press arrives once the finger has rested on the knob
+		// (a finger that moves at once scrolls the list instead); from here
+		// the drag turns the knob and the list stays put.
+		PhoneScroll::claim(this);
 		// Grab, do not jump, in both gestures: the value only moves with
 		// travel from here.
 		travelValue = value();
