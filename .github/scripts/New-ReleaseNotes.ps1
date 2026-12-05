@@ -287,8 +287,10 @@ $compare = $null
 
 try {
   $recentReleases = @(Invoke-GhJson -Arguments @("api", "repos/$Repository/releases?per_page=20"))
+  # Only the Windows releases (v<major>...) count: the Android betas are
+  # prereleases under android-v... tags and are not part of this line.
   $previousRelease = $recentReleases |
-    Where-Object { $_.tag_name -ne $Tag -and -not $_.draft } |
+    Where-Object { $_.tag_name -ne $Tag -and -not $_.draft -and -not $_.prerelease -and $_.tag_name -match '^v[0-9]' } |
     Select-Object -First 1
 } catch {
   Write-Warning "Could not read previous releases: $($_.Exception.Message)"

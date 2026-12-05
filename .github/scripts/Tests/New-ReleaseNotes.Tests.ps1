@@ -29,8 +29,12 @@ Describe "New-ReleaseNotes.ps1" {
                 if ($global:ReleaseNotesGhMode -eq "no-previous") {
                     return "[]"
                 }
-                return (@(@{ tag_name = "v9.9.8"; draft = $false; html_url = "https://example/previous" }) |
-                    ConvertTo-Json -Depth 5 -Compress)
+                # Newest first, as the API lists them: an Android beta
+                # prerelease is newer than the previous Windows release.
+                return (@(
+                        @{ tag_name = "android-v9.9.8-beta.1449"; draft = $false; prerelease = $true; html_url = "https://example/android-beta" }
+                        @{ tag_name = "v9.9.8"; draft = $false; prerelease = $false; html_url = "https://example/previous" }
+                    ) | ConvertTo-Json -Depth 5 -Compress)
             }
             if ($joined -match "/compare/") {
                 if ($global:ReleaseNotesGhMode -eq "compare-unavailable") {
@@ -69,6 +73,9 @@ Describe "New-ReleaseNotes.ps1" {
         $notes | Should -Match "x64-avx10-1-x64-avx10-1-Setup.exe"
         $notes | Should -Match "Changes since"
         $notes | Should -Match "A tested change"
+        # The newer Android beta prerelease is skipped for the Windows release.
+        $notes | Should -Match ([regex]::Escape("[v9.9.8...v9.9.9]"))
+        $notes | Should -Not -Match "android-v"
     }
 
     It "states the suites the build plan runs and the gates the release waits for" {
