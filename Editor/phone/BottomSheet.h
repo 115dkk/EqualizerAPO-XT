@@ -9,6 +9,7 @@
 
 #include <QAbstractButton>
 #include <QIcon>
+#include <QPixmap>
 #include <QPointer>
 #include <QWidget>
 
@@ -155,5 +156,8 @@ private:
 	QWidget* list = nullptr;
 	QVBoxLayout* listLayout = nullptr;
 	QWidget* contentWidget = nullptr;
+	// The window as it was when the sheet opened, which the sheet paints
+	// under its dim (paintEvent). Null when the window has changed size since.
+	QPixmap backdrop;
 	bool closing = false;
 };

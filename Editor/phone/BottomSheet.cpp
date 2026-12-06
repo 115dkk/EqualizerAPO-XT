@@ -750,6 +750,13 @@ void BottomSheet::open()
 	if (host == nullptr)
 		return;
 	setGeometry(host->rect());
+	// The window as it is now goes under the dim, so the sheet is opaque. A
+	// translucent sheet made Qt repaint every widget of the window under any
+	// change in the sheet: a list scrolling in it repainted the card list
+	// beneath on every frame. The window does not change while a sheet
+	// covers it, apart from readouts the dim would hide anyway.
+	backdrop = host->grab();
+	setAttribute(Qt::WA_OpaquePaintEvent, !backdrop.isNull());
 	layoutPanel();
 	show();
 	raise();
@@ -818,6 +825,8 @@ bool BottomSheet::event(QEvent* event)
 void BottomSheet::paintEvent(QPaintEvent*)
 {
 	QPainter painter(this);
+	if (!backdrop.isNull())
+		painter.drawPixmap(0, 0, backdrop);
 	painter.fillRect(rect(), QColor(0, 0, 0, activeTokens().dark ? 150 : 110));
 }
 
@@ -847,6 +856,10 @@ bool BottomSheet::eventFilter(QObject* watched, QEvent* event)
 {
 	if (watched == host && event->type() == QEvent::Resize && isVisible())
 	{
+		// The picture no longer fits the window: the window shows through
+		// again, as it did before the sheet kept one.
+		backdrop = QPixmap();
+		setAttribute(Qt::WA_OpaquePaintEvent, false);
 		setGeometry(host->rect());
 		layoutPanel();
 	}

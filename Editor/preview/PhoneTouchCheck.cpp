@@ -25,6 +25,7 @@
 #include <QStyleHints>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QTimer>
 #include <QVBoxLayout>
 
 #include "Editor/CustomStyle.h"
@@ -38,6 +39,7 @@
 #include "Editor/phone/PhoneScroll.h"
 #include "Editor/skins/ISkin.h"
 #include "Editor/skins/SkinThemeData.h"
+#include "Editor/widgets/AddCardRow.h"
 #include "Editor/widgets/AudioKnob.h"
 #include "Editor/widgets/FilterCardRow.h"
 #include "Editor/widgets/FilterCommandCatalog.h"
@@ -749,6 +751,54 @@ void checkCardList(const QString& skin)
 			QStringLiteral("scrolled %1 px").arg(scrolled));
 	}
 	QApplication::setStartDragDistance(startDragDistance);
+
+	{
+		// The row at the end of the list that adds a filter, tapped as a
+		// finger taps. The list's scroller holds the tap back and, when the
+		// finger lifts, sends the row its press and release from inside its
+		// own handling; the row opens the picker sheet, which runs an event
+		// loop until it closes. A drag in the sheet's list must scroll it.
+		// On the phone it did not: the scroller ignores every finger while it
+		// is sending, and it was sending for as long as the sheet was open.
+		AddCardRow* addRow = table->findChild<AddCardRow*>();
+		settle(viewport);
+		if (addRow != nullptr)
+			area->ensureWidgetVisible(addRow, 0, Height / 4);
+		QTest::qWait(QGuiApplication::styleHints()->mouseDoubleClickInterval() + 100);
+		int sheetScrolled = -1;
+		QString detail = QStringLiteral("the picker sheet did not open");
+		QTimer::singleShot(400, &window, [&]() {
+			const QPointer<BottomSheet> sheet = window.findChild<BottomSheet*>(QStringLiteral("FilterPickerSheet"));
+			if (sheet == nullptr)
+				return;
+			QAbstractScrollArea* list = nullptr;
+			for (QAbstractScrollArea* candidate : sheet->findChildren<QAbstractScrollArea*>())
+			{
+				if (candidate->isVisible() && (list == nullptr || candidate->viewport()->height() > list->viewport()->height()))
+					list = candidate;
+			}
+			if (list == nullptr || !QScroller::hasScroller(list->viewport()))
+			{
+				detail = QStringLiteral("no list with a finger scroller in the sheet");
+				sheet->dismiss();
+				return;
+			}
+			QWidget* listViewport = list->viewport();
+			QScrollBar* listBar = list->verticalScrollBar();
+			const QPoint from = listViewport->mapTo(&window, QPoint(listViewport->width() * 2 / 3, listViewport->height() * 3 / 4));
+			const int before = listBar->value();
+			drag(&window, from, from - QPoint(0, pixels(listViewport, 25)), 8);
+			settle(listViewport);
+			sheetScrolled = listBar->value() - before;
+			detail = QStringLiteral("range %1 px, scrolled %2 px").arg(listBar->maximum()).arg(sheetScrolled);
+			if (sheet != nullptr)
+				sheet->dismiss();
+		});
+		if (addRow != nullptr)
+			tap(&window, addRow->mapTo(&window, addRow->rect().center()));
+		QTest::qWait(300);
+		report(QStringLiteral("tap_add_then_drag_picker_%1").arg(skin), sheetScrolled > pixels(viewport, 5), detail);
+	}
 
 	// The Send card's routing board, eight channels wide: a sideways drag on it
 	// moves the board and leaves the list, which only scrolls up and down; a

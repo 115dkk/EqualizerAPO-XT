@@ -1,0 +1,30 @@
+Scroll the backing store of a window that is composed through QRhi.
+
+QRasterBackingStore::scroll() refused every window whose surface type is not
+RasterSurface. Every window on Android is composed through QRhi (an OpenGL
+surface), so no widget scroll there could move the pixels already painted:
+each step of a scroll repainted the whole scrolled area. The backing store is
+a raster image whatever the surface type; only the flush differs, and the
+repaint manager marks the scrolled area for that flush. Qt allowed this for
+the RasterGLSurface windows of that time in 90c54b02f8 ("We were to strict in
+what surface type we allowed scrolling for"); windows composed through QRhi
+were never let in.
+
+Measured on an Android phone (Qt 6.12.0, a list of filter cards scrolled by a
+finger): 14.5 ms of the 27.9 ms frame went to repainting the visible list.
+
+--- a/src/gui/painting/qrasterbackingstore.cpp
++++ b/src/gui/painting/qrasterbackingstore.cpp
+@@ -46,8 +46,10 @@
+ 
+ bool QRasterBackingStore::scroll(const QRegion &region, int dx, int dy)
+ {
+-    if (window()->surfaceType() != QSurface::RasterSurface)
+-        return false;
++    // The backing store is a raster image whatever the window's surface
++    // type. A window composed through QRhi (every window on Android) only
++    // flushes differently, and the repaint manager marks the scrolled area
++    // for that flush, so scrolling the image stays correct there too.
+ 
+     extern void qt_scrollRectInImage(QImage &, const QRect &, const QPoint &);
+ 

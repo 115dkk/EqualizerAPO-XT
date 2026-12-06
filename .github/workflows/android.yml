@@ -372,18 +372,29 @@ jobs:
           test -x "$ANDROID_HOME/build-tools/${ANDROID_BUILD_TOOLS_REVISION}/aapt2"
 
       # install-qt.sh leaves a stamp of the pins and of itself in the prefix
-      # and reinstalls unless it matches.
+      # and reinstalls unless it matches; build-qt-patched.sh does the same
+      # for the QtGui it rebuilds. The key covers both, so a cached prefix
+      # always holds the QtGui of the current patches.
       - name: Restore Qt
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: deps/qt
-          key: android-qt-x86_64-${{ hashFiles('android/qt.lock', 'android/scripts/install-qt.sh') }}
+          key: android-qt-x86_64-ndk${{ env.ANDROID_NDK_VERSION }}-${{ hashFiles('android/qt.lock', 'android/scripts/install-qt.sh', 'android/scripts/build-qt-patched.sh', 'android/qt-patches/*.patch') }}
 
       - name: Install Qt
         shell: bash
         run: |
           set -euo pipefail
           android/scripts/install-qt.sh
+
+      # QtGui rebuilt with android/qt-patches (each patch says why), checked
+      # against the kit's own library and put in its place. About twenty
+      # minutes when the cache above misses, nothing otherwise.
+      - name: Build the patched QtGui
+        shell: bash
+        run: |
+          set -euo pipefail
+          android/scripts/build-qt-patched.sh
 
       # The Editor compiles against the dependency headers the engine was
       # built with. The engine job saved this prefix under this key, so the

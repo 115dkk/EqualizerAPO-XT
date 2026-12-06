@@ -44,3 +44,16 @@ d73c10b46bfb81b7bd15e143c7d5b87d5f21ab6180b305709d67b2b356b4d38a  qtbase-Linux-U
 8b2a47b32057ef661e0f4bd419ad62fd58d69d51d2d56589e9020c646aa34969  qttranslations-Linux-Ubuntu_24_04-GCC-Linux-Ubuntu_24_04-AARCH64.7z
 7f0650e312f06949999e60fa20609650f39f120412c61d930ec88002991fdb4e  icu-linux-Debian11.6-arm64.7z
 '
+
+# The source android/scripts/build-qt-patched.sh rebuilds QtGui from, with the
+# patches in android/qt-patches (the archive .github/sol-review reads too). The
+# hash was computed on 2026-12-06 from the archive download.qt.io serves.
+QT_SOURCE_URL='https://download.qt.io/archive/qt/6.12/6.12.0/submodules/qtbase-everywhere-src-6.12.0.tar.xz'
+QT_SOURCE_SHA256='a951bd163c7b80fc6b8c88d7668fb56abf91c152373e13c10666763238131307'
+
+# The Android kit's own libQt6Gui_arm64-v8a.so, as the qtbase archive above
+# unpacks it: build-qt-patched.sh compares its rebuild with this library and
+# then replaces it. The NDK is the one config_qtbase.opt in the kit names
+# (r27c); the rebuild must use the same one.
+QT_ANDROID_GUI_SHA256='c59dfde0ca82658fb3794ad977b7c9a55a8c1062c681beef8e9015fa7d60ddcc'
+QT_ANDROID_NDK_REVISION='27.2.12479018'

@@ -196,6 +196,16 @@ FilterTable* MainWindow::addTab(QString title, QString tooltip, QString configPa
 	{
 		PhoneScroll::enable(scrollArea->viewport());
 		dressPhoneScrollBars(scrollArea);
+		// The list paints its own background, so it is opaque, and Qt
+		// scrolls it by moving what is already drawn and painting only the
+		// strip it uncovers (QWidgetPrivate::moveRect moves opaque widgets
+		// only). Transparent, every scroll step repainted the window, the tab
+		// stack, the scroll area and every card in view under it: fourteen
+		// times the viewport per step in the touch check. On a phone the move
+		// also needs android/qt-patches/0001; without it every step repaints
+		// the whole list, opaque or not. The palette's window colour is what
+		// showed through (the phone gallery is unchanged).
+		filterTable->setAutoFillBackground(true);
 	}
 	TraceF(L"addTab: setup %d, insert %d, setLines %d ms",
 		int(setupNs / 1000000), int(insertNs / 1000000), int(phaseTimer.nsecsElapsed() / 1000000));

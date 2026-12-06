@@ -1,0 +1,38 @@
+Upload the backing store's own image without copying it first.
+
+QBackingStoreDefaultCompositor::toTexture() takes a shallow copy of the
+image and calls detach() on it, meant for an image that wraps data it does
+not own. The backing store's image owns its data, but the shallow copy
+shares it, so detach() copied the whole window on every flush (about 18 MB
+for a 1440x3120 window: 3.6 ms, and 1.2 ms more to free the copy, measured
+on an Android phone). Only an image that does not own its data is detached
+now. Needs 0003, or the GLES backend keeps the shared image until the next
+frame and the next paint into the backing store copies it instead.
+
+--- a/src/gui/painting/qbackingstoredefaultcompositor.cpp
++++ b/src/gui/painting/qbackingstoredefaultcompositor.cpp
+@@ -4,6 +4,7 @@
+ 
+ #include "qbackingstoredefaultcompositor_p.h"
+ #include <QtGui/qtransform.h>
++#include <QtGui/private/qimage_p.h>
+ #include <QtGui/private/qmath_p.h>
+ #include <QtGui/private/qwindow_p.h>
+ #include <qpa/qplatformgraphicsbuffer.h>
+@@ -100,10 +101,14 @@
+     if (dirtyRegion.isEmpty() && !resized)
+         return m_texture.get();
+ 
++    // An image that wraps data it does not own (a locked graphics buffer) is
++    // copied, because that data may change once the buffer is unlocked. The
++    // backing store's own image is uploaded as it is: detaching a shallow
++    // copy of it copied the whole window on every flush.
+     if (needsConversion)
+         image = image.convertToFormat(QImage::Format_RGBA8888);
+-    else
+-        image.detach(); // if it was just wrapping data, that's no good, we need ownership, so detach
++    else if (!image.data_ptr()->own_data)
++        image.detach();
+ 
+     if (resized) {
+         if (!m_texture)
