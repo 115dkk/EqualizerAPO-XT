@@ -191,8 +191,9 @@ More things kept a scroll from being a scroll:
   the shell that scrolls only up and down reports a sideways range of a
   quarter pixel, too small to move it, and the scroller never overshoots
   sideways (`ScrollStart`, `PhoneScroll::SidewaysRange`). A press on a slider
-  that lies sideways (a VST parameter) keeps Qt's rule, since a sideways drag
-  there is meant for the slider.
+  that lies sideways (a VST parameter), or inside a viewport that scrolls
+  sideways within the list (the Send card's routing board), keeps Qt's rule,
+  since a sideways drag there is meant for that control.
 - The card list started a drag and drop when a pressed card's header moved
   a few pixels (`FilterTable::mouseMoveEvent`). A finger that rested on a
   header for the press delay and then moved started one before the scroll
@@ -218,11 +219,14 @@ More things kept a scroll from being a scroll:
   press and get a double-click, which a scroller does not take for a press.
   So a flick that came soon after a tap did not scroll, and the double-click
   went to what lay under the finger: the picker chose the row, a knob went
-  back to its default. Inside a scrolling viewport the shell counts a touch
-  as a double tap only when the previous touch was a tap and this one lands
-  within a touch target (48 px) of it, as Android's `GestureDetector` does,
-  and turns any other double-click from a touch back into the press
-  (`DoubleTapGuard`). Two taps on a knob still reset it.
+  back to its default. Inside a scrolling viewport the shell turns every
+  double-click from a touch back into the press, so the scroller can take
+  the touch (`DoubleTapGuard`). The touch is a double tap only when the
+  previous touch was a tap, this one lands within a touch target (48 px) of
+  it, as Android's `GestureDetector` decides, and it lifts as a tap as well;
+  the widget then gets the double-click after the tap's press and release.
+  So a scroll that starts right after a tap beside it scrolls, and two taps
+  on a knob still reset it.
 
 What this leaves:
 
@@ -232,9 +236,10 @@ What this leaves:
   0.2 s on: the sheet cannot scroll sideways, so Qt gives the drag up, and the
   held-back press reaches the slider when the delay ends. Before, the slider
   took any drag at once, a vertical one included.
-- A vertical drag that starts on the Send card's routing board does not
-  scroll the list. Qt hands a gesture to the innermost viewport that grabbed
-  it, and the board scrolls only sideways. It was the same before.
+- A drag that starts on the Send card's routing board scrolls the board when
+  it goes sideways and the list when it goes up or down. Earlier versions of
+  this page said a vertical drag there left the list alone; the touch check
+  shows that it scrolls the list.
 - Distances are in metres of the screen as Qt measures it
   (`QScreen::physicalDotsPerInch`), so a device that reports a wrong
   physical size scrolls at other distances.
@@ -247,9 +252,13 @@ tap, a drag soon after a tap elsewhere, a tap on a flinging list, a rest on
 a knob and then a turn, and a double tap on a knob. It then opens each
 skin's own picker in the real sheet through `PhonePicker::prepare` (a tap,
 a drag, a drag whose first move goes a little sideways, a rest and then a
-drag), and the main window's card list with thirty filters (a rest on a
-card's header and then a drag, a sideways start); the card column gets the
-sideways start too:
+drag), and the main window's card list with thirty filters and a Send card
+(a rest on a card's header and then a slow drag, a sideways start, a
+sideways and a vertical drag on the routing board). The card column also
+gets the sideways start and a scroll that starts right after a tap beside
+it. The check's screen measures 2.5 mm as 5 px, about a third of a phone's
+16 px, so for the header drag it lowers Qt's drag distance in the same
+proportion, giving the card's drag the head start it has on the phone:
 
     QT_QPA_PLATFORM=offscreen:configfile=Editor/preview/android-screen.json \
       XDG_CONFIG_HOME=<fresh dir> ./build-host-editor/Editor --phone-touch-check

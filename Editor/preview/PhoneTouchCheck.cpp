@@ -341,6 +341,22 @@ void checkButtons()
 				.arg(yesNo(power->isChecked() != checked)).arg(scrolled));
 	}
 	{
+		// A scroll that starts right after a tap, a finger's width from it,
+		// on labels away from the buttons. Qt makes the second press a
+		// double-click; it is not a double tap unless it lands on the first.
+		column.reset();
+		QTest::qWait(QGuiApplication::styleHints()->mouseDoubleClickInterval() + 100);
+		const QPoint tapped(Width - 60, lower);
+		tap(window, tapped);
+		const QPoint from = tapped + QPoint(0, PhoneLayout::TouchTarget / 2);
+		const int before = column.offset();
+		drag(window, from, from - QPoint(0, pixels(viewport, 25)), 8);
+		settle(viewport);
+		const int scrolled = column.offset() - before;
+		report(QStringLiteral("drag_right_after_tap_nearby_column"), column.clicks == 0 && scrolled > pixels(viewport, 5),
+			QStringLiteral("clicks %1, scrolled %2 px").arg(column.clicks).arg(scrolled));
+	}
+	{
 		// A tap on a list still flinging stops it and clicks nothing. The
 		// fling starts on a label, away from the buttons.
 		column.reset();
@@ -592,7 +608,13 @@ void checkCardList(const QString& skin)
 		}
 		config.write("Preamp: -6 dB\n");
 		for (int i = 0; i < 30; ++i)
+		{
 			config.write(QStringLiteral("Filter: ON PK Fc %1 Hz Gain -2 dB Q 1.41\n").arg(40 + i * 60).toLatin1());
+			// A Send card in the middle: its routing board scrolls sideways
+			// inside the list, which scrolls up and down.
+			if (i == 15)
+				config.write("Send: {0d6a0000-0000-4000-8000-000000000002} L=L R=R C=C LFE=LFE RL=RL RR=RR SL=SL SR=SR Latency=20\n");
+		}
 	}
 	MainWindow window(QDir(EditorSettingsStore::configDirectory()), nullptr);
 	window.probe().suppressPreferenceWrites();
@@ -661,6 +683,53 @@ void checkCardList(const QString& skin)
 			QStringLiteral("scrolled %1 px").arg(scrolled));
 	}
 	QApplication::setStartDragDistance(startDragDistance);
+
+	// The Send card's routing board, eight channels wide: a sideways drag on it
+	// moves the board and leaves the list, which only scrolls up and down; a
+	// vertical one scrolls the list.
+	QAbstractScrollArea* board = nullptr;
+	for (QAbstractScrollArea* candidate : table->findChildren<QAbstractScrollArea*>())
+	{
+		if (QScroller::hasScroller(candidate->viewport()))
+			board = candidate;
+	}
+	if (board == nullptr)
+	{
+		report(QStringLiteral("send_board_%1").arg(skin), false, QStringLiteral("no routing board with a finger scroller"));
+		return;
+	}
+	settle(viewport);
+	area->ensureWidgetVisible(board, 0, Height / 4);
+	QTest::qWait(QGuiApplication::styleHints()->mouseDoubleClickInterval() + 100);
+	QScrollBar* boardBar = board->horizontalScrollBar();
+	boardBar->setValue(boardBar->maximum());
+	QTest::qWait(30);
+	const QPoint centre = board->viewport()->mapTo(&window, board->viewport()->rect().center());
+	{
+		const int listBefore = bar->value();
+		const int boardBefore = boardBar->value();
+		// Sideways, with the little vertical travel a real swipe has.
+		drag(&window, centre, centre + QPoint(pixels(viewport, 25), -pixels(viewport, 5)), 8);
+		settle(board->viewport());
+		settle(viewport);
+		const int listMoved = bar->value() - listBefore;
+		const int boardMoved = boardBar->value() - boardBefore;
+		report(QStringLiteral("sideways_drag_send_board_%1").arg(skin),
+			listMoved == 0 && (boardBar->maximum() == 0 || boardMoved != 0),
+			QStringLiteral("board range %1 px, board moved %2 px, list moved %3 px").arg(boardBar->maximum())
+				.arg(boardMoved).arg(listMoved));
+	}
+	{
+		QTest::qWait(QGuiApplication::styleHints()->mouseDoubleClickInterval() + 100);
+		const QPoint at = board->viewport()->mapTo(&window, board->viewport()->rect().center());
+		const int listBefore = bar->value();
+		drag(&window, at, at - QPoint(0, pixels(viewport, 25)), 8);
+		settle(board->viewport());
+		settle(viewport);
+		const int listMoved = bar->value() - listBefore;
+		report(QStringLiteral("vertical_drag_send_board_%1").arg(skin), listMoved > pixels(viewport, 5),
+			QStringLiteral("list moved %1 px").arg(listMoved));
+	}
 }
 
 // Each skin's own picker in the real sheet, readied as FilterTable readies it
