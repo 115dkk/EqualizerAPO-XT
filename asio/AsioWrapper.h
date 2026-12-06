@@ -191,19 +191,26 @@ namespace eapo::asio
 		// stream runs, so a call made from the audio thread writes nothing.
 		enum class Call : unsigned
 		{
-			Init, Channels, BufferSize, CanSampleRate, SampleRate, ChannelInfo, Latencies, Future, OutputReady, ControlPanel
+			Init, Channels, BufferSize, CanSampleRate, SampleRate, ChannelInfo, Latencies, Future, OutputReady, ControlPanel,
+			Count
 		};
 		bool answerIsNew(Call call, std::initializer_list<int64_t> answer) noexcept;
 
 		winutil::ComPtr<IASIO> target_;
 		drivername::IAsciiDriverName* asciiName_ = nullptr;   // part of target_, lives as long
+		// A table per kind of call, so a device of many channels filling the
+		// channel answers does not silence the calls after them.
+		static constexpr size_t answersPerCall = 32;
 		std::mutex answersMutex_;
-		uint64_t loggedAnswers_[128] = {};
-		size_t loggedAnswerCount_ = 0;
-		// Counted on the buffer-switch thread for the line stop() writes: the
-		// device's buffer switches, the application's bufferSwitch calls that
-		// returned, and its outputReady calls.
+		uint64_t loggedAnswers_[static_cast<size_t>(Call::Count)][answersPerCall] = {};
+		size_t loggedAnswerCount_[static_cast<size_t>(Call::Count)] = {};
+		// Counted on the buffer-switch thread for the lines stop() writes: the
+		// device's buffer switches, the application's bufferSwitch calls entered
+		// and returned (the two differ only while one is inside; with
+		// resampling the device's count differs from them anyway), and its
+		// outputReady calls.
 		std::atomic<uint64_t> deviceSwitches_{0};
+		std::atomic<uint64_t> applicationEntries_{0};
 		std::atomic<uint64_t> applicationReturns_{0};
 		std::atomic<uint64_t> outputReadyCalls_{0};
 		GUID wrapperClsid_;

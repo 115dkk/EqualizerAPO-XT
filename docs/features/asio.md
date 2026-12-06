@@ -528,10 +528,12 @@ The record behind an entry lives under
   `setSampleRate`, with the device's own rate), `createBuffers` with both
   rates and the device buffer, and `start`. When the application stops, a
   line written before the device is asked to stop gives how many buffers the
-  device delivered and how many the application returned from: more buffers
-  than returns means the application was stuck inside its callback (a stop
-  line may then never follow), and no buffers means the device never called
-  back. A line the log file
+  device delivered, and how many times the application's callback was
+  entered and returned. One more entry than returns means a callback was
+  running when the stop came; if no `stop:` line follows, it never returned.
+  No buffers means the device never called back. With resampling the device
+  delivers a different number of buffers than the application gets, so that
+  difference means nothing. A line the log file
   cannot take goes to `EqualizerAPOAsio.log` in the temporary folder
   (`%TEMP%`), with the reason. `EqualizerAPOHost.log` names the program
   behind every stream it serves.

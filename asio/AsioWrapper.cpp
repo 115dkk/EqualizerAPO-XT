@@ -145,12 +145,14 @@ namespace eapo::asio
 			key ^= static_cast<uint64_t>(part);
 			key *= 1099511628211ull;
 		}
+		const size_t kind = static_cast<size_t>(call);
 		std::lock_guard<std::mutex> lock(answersMutex_);
-		const uint64_t* const first = loggedAnswers_;
-		const uint64_t* const logged = first + loggedAnswerCount_;
-		if (std::find(first, logged, key) != logged || loggedAnswerCount_ == std::size(loggedAnswers_))
+		size_t& count = loggedAnswerCount_[kind];
+		const uint64_t* const first = loggedAnswers_[kind];
+		const uint64_t* const logged = first + count;
+		if (std::find(first, logged, key) != logged || count == answersPerCall)
 			return false;
-		loggedAnswers_[loggedAnswerCount_++] = key;
+		loggedAnswers_[kind][count++] = key;
 		return true;
 	}
 
@@ -627,6 +629,7 @@ namespace eapo::asio
 					channel.hostCodec.fromDouble(applicationPlanes_[inputSlot].pointers[static_cast<size_t>(channel.index)], channel.hostBuffers[applicationIndex_], static_cast<unsigned>(applicationFrames_));
 			}
 			fillLoopbackInput(applicationIndex_);
+			applicationEntries_.fetch_add(1, std::memory_order_relaxed);
 			if (host_.supportsTimeInfo)
 			{
 				ASIOTime local = {};
@@ -1205,6 +1208,7 @@ namespace eapo::asio
 			return ASE_HWMalfunction;
 		}
 		deviceSwitches_.store(0, std::memory_order_relaxed);
+		applicationEntries_.store(0, std::memory_order_relaxed);
 		applicationReturns_.store(0, std::memory_order_relaxed);
 		outputReadyCalls_.store(0, std::memory_order_relaxed);
 		pendingOutputIndex_.store(-1, std::memory_order_release);
@@ -1238,12 +1242,18 @@ namespace eapo::asio
 		}
 		// Logged before the driver is asked to stop: a driver whose stop waits
 		// for its callback thread never returns while the application is stuck
-		// in bufferSwitch, and that is the case these counts tell apart (more
-		// switches than returns). No switches means the device never called back.
-		LogF(L"ASIO wrapper: stop requested after %llu buffer switches from the device; the application returned from %llu "
-			L"and called outputReady %llu times",
+		// in bufferSwitch, and that is the case these counts tell apart (one
+		// more entry than returns). No switches means the device never called
+		// back. With resampling the device's count differs from the
+		// application's in a healthy stream, so only entries and returns are
+		// compared.
+		const uint64_t entered = applicationEntries_.load(std::memory_order_relaxed);
+		const uint64_t returned = applicationReturns_.load(std::memory_order_relaxed);
+		LogF(L"ASIO wrapper: stop requested after %llu buffer switches from the device; the application's bufferSwitch "
+			L"was entered %llu times and returned %llu times%S, and it called outputReady %llu times",
 			static_cast<unsigned long long>(deviceSwitches_.load(std::memory_order_relaxed)),
-			static_cast<unsigned long long>(applicationReturns_.load(std::memory_order_relaxed)),
+			static_cast<unsigned long long>(entered), static_cast<unsigned long long>(returned),
+			entered > returned ? " (one is still inside)" : "",
 			static_cast<unsigned long long>(outputReadyCalls_.load(std::memory_order_relaxed)));
 		const ASIOError error = target_->stop();
 		state_.store(State::Prepared, std::memory_order_release);
@@ -1313,6 +1323,7 @@ namespace eapo::asio
 		fillLoopbackInput(index);
 
 		pendingOutputIndex_.store(index, std::memory_order_release);
+		applicationEntries_.fetch_add(1, std::memory_order_relaxed);
 		if (host_.supportsTimeInfo)
 		{
 			ASIOTime local = {};
