@@ -753,8 +753,7 @@ void BottomSheet::open()
 	// The window as it is now goes under the dim, so the sheet is opaque. A
 	// translucent sheet made Qt repaint every widget of the window under any
 	// change in the sheet: a list scrolling in it repainted the card list
-	// beneath on every frame, and the filter picker scrolled at 17 to 30
-	// frames a second on a phone. The window does not change while a sheet
+	// beneath on every frame. The window does not change while a sheet
 	// covers it, apart from readouts the dim would hide anyway.
 	backdrop = host->grab();
 	setAttribute(Qt::WA_OpaquePaintEvent, !backdrop.isNull());
