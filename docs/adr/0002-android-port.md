@@ -112,6 +112,39 @@ Heritage)는 Qt 페인터로 그리므로 그대로 쓴다. 휴대폰에 맞추�
 스킨마다 따로 그리지 않는다. DeviceSelector는 옮기지 않는다. 안드로이드에는 장치마다 APO를
 설치하는 단계가 없다.
 
+#### 패치한 QtGui (2026-12-06)
+
+메인테이너가 카드 목록 스크롤이 렉 걸린 듯 느리다고 지적했다. 폰(SM-S948N, 120 Hz)에서 손가락 스크롤을
+simpleperf로 재 보니 한 프레임이 평균 27.9 ms(약 36 fps)였다. 주 스레드는 그중 14.5 ms를 보이는 목록
+전체를 다시 그리는 데, 3.6 ms를 창 이미지(약 18 MB) 전체를 복사하는 데, 1.2 ms를 그 사본을 해제하는 데
+썼다. 원인은 Qt 6.12.0의 코드 세 곳이다.
+
+- `QRasterBackingStore::scroll`은 표면이 `RasterSurface`가 아닌 창의 스크롤을 거절한다. 안드로이드의
+  창은 모두 QRhi로 합성하는 OpenGL 표면이라, 위젯 스크롤이 이미 그린 픽셀을 옮기지 못하고 스크롤한 곳
+  전체를 다시 그렸다. 백킹 스토어는 표면과 상관없이 래스터 이미지이고 내보내는 방법만 다르다(Qt가
+  2021년 90c54b02f8에서 같은 이유로 그 무렵의 RasterGLSurface 창을 허용했다).
+- `QBackingStoreDefaultCompositor::toTexture`는 남의 메모리를 감싼 이미지를 위해 `detach()`를 부르는데,
+  백킹 스토어 이미지의 얕은 사본에 불리므로 내보낼 때마다 창 전체를 복사했다.
+- GLES 백엔드는 업로드에 쓴 이미지를 다음 프레임이 시작될 때까지 붙잡는다. 위 복사만 없애면 백킹
+  스토어 이미지가 공유된 채로 남아 다음 그리기가 같은 복사를 했다.
+
+세 곳을 고친 QtGui를 CI가 빌드해 APK에 넣는다(메인테이너 결정). 패치는 `android/qt-patches`에 있고
+각 파일 머리에 무엇을 왜 고쳤는지 적었다. `android/scripts/build-qt-patched.sh`가 `android/qt.lock`이
+고정한 qtbase 소스에 패치를 적용하고, 키트가 남긴 설정(`config_qtbase.opt`)과 같은 NDK(r27c)로
+QtGui만 빌드해 키트의 `libQt6Gui_arm64-v8a.so`를 바꾼다. 나머지 Qt 라이브러리는 Qt가 빌드한 그대로다.
+바꾸기 전에 QtCore와 QtGui의 기능 헤더(공개와 비공개)가 키트와 동일한지, 내보내는 심볼이 키트의
+라이브러리와 동일한지 검사하고, 어긋나면 빌드가 실패한다. Editor job의 Qt 캐시 키가 패치와 스크립트를
+덮으므로 다시 빌드하는 것은 패치나 Qt 판이 바뀔 때뿐이다.
+
+- **앱 쪽 조건:** Qt는 불투명한 위젯만 픽셀을 옮겨 스크롤한다(`QWidgetPrivate::moveRect`). 그래서 카드
+  목록이 제 배경을 칠한다(`MainWindow.Device.cpp`). 투명할 때는 호스트 터치 검사에서 스크롤 한
+  단계마다 뷰포트의 14배를 다시 그렸다.
+- **라이선스:** Qt for Android는 LGPLv3로 쓴다. 바꾼 QtGui는 이 저장소의 패치와 `qt.lock`이 고정한
+  소스로 누구나 같은 방법으로 다시 만들 수 있다.
+- **Qt를 올릴 때:** 패치를 새 판에 맞추고 `QT_SOURCE_URL`, `QT_SOURCE_SHA256`, `QT_ANDROID_GUI_SHA256`을
+  함께 바꾼다. Qt가 같은 문제를 고치면 그 패치를 뺀다. Qt에 버그로 보고할지는 Qt 프로젝트가 AI로 만든
+  보고와 패치를 어떻게 다루는지 확인한 뒤 정한다(메인테이너 지시).
+
 ### 4. VST
 
 115dkk/vst-audio의 프로세스 분리 호스트를 C ABI(`bindings/ffi`, `vsta_*`)로 엔진에 잇는다.

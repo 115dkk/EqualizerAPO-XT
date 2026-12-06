@@ -1,0 +1,27 @@
+Let the GLES backend drop the data it retained once the frame has run.
+
+QRhiGles2 retains the images and data its recorded commands point to and
+releases them when the next frame begins. The commands have all run by the
+end of endFrame(), and GL reads client memory during the call, so nothing
+needs them afterwards. Holding them meant a retained image still shared its
+data with the caller's QImage (the widget backing store's, after 0002), and
+the next QPainter on that image copied the whole of it.
+
+--- a/src/gui/rhi/qrhigles2.cpp
++++ b/src/gui/rhi/qrhigles2.cpp
+@@ -2510,6 +2510,15 @@
+ 
+     executeCommandBuffer(&swapChainD->cb);
+ 
++    // GL has read every client-side pointer the commands carried, so the
++    // data retained for them can go now instead of at the next beginFrame.
++    // A retained image shares its data with the caller's QImage (the
++    // widget backing store's, for one), and holding on to it made the next
++    // QPainter on that image copy it in full.
++    swapChainD->cb.dataRetainPool.clear();
++    swapChainD->cb.bufferDataRetainPool.clear();
++    swapChainD->cb.imageRetainPool.clear();
++
+     if (swapChainD->surface && !flags.testFlag(QRhi::SkipPresent)) {
+         ctx->swapBuffers(swapChainD->surface);
+         needsMakeCurrentDueToSwap = true;
