@@ -10,16 +10,19 @@
 #include <QAbstractButton>
 #include <QApplication>
 #include <QDir>
+#include <QDrag>
 #include <QFile>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
+#include <QPointer>
 #include <QListWidget>
 #include <QPushButton>
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QScroller>
 #include <QStyleFactory>
+#include <QStyleHints>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QVBoxLayout>
@@ -545,6 +548,34 @@ QList<FilterPickerEntry> catalogueEntries()
 	return entries;
 }
 
+// Counts the drags an object starts as their parent: FilterTable creates its
+// QDrag as its own child. The child is looked at once its constructor has run.
+class DragCounter final : public QObject
+{
+public:
+	explicit DragCounter(QObject* parent)
+		: QObject(parent)
+	{
+		parent->installEventFilter(this);
+	}
+
+	int count = 0;
+
+protected:
+	bool eventFilter(QObject*, QEvent* event) override
+	{
+		if (event->type() == QEvent::ChildAdded)
+		{
+			const QPointer<QObject> child = static_cast<QChildEvent*>(event)->child();
+			QMetaObject::invokeMethod(this, [this, child]() {
+				if (qobject_cast<QDrag*>(child.data()) != nullptr)
+					++count;
+			}, Qt::QueuedConnection);
+		}
+		return false;
+	}
+};
+
 // The main window's own card list (MainWindow::addTab) with a configuration
 // of many filters. A finger that rests on a card's header and then moves
 // scrolls the list: it neither drags the card nor holds the list still.
@@ -585,6 +616,14 @@ void checkCardList(const QString& skin)
 	QWidget* viewport = area->viewport();
 	QScrollBar* bar = area->verticalScrollBar();
 	const QList<QString> lines = table->getLines();
+	auto* drags = new DragCounter(table);
+	// On the phone a drag and drop starts after Qt's 10 px and a scroll after
+	// 2.5 mm, about 16 px at Android's 160 px per inch. This screen measures
+	// 2.5 mm as fewer pixels, so the drag threshold comes down in the same
+	// proportion, and the drag gets the head start it has on the phone.
+	const int startDragDistance = QApplication::startDragDistance();
+	QApplication::setStartDragDistance(qMax(1, qRound(QScroller::scroller(viewport)->pixelPerMeter().y()
+		* PhoneScroll::DragStartMeters * 10.0 / 16.0)));
 	auto middle = [&]() {
 		settle(viewport);
 		bar->setValue(bar->maximum() / 2);
@@ -596,15 +635,20 @@ void checkCardList(const QString& skin)
 	};
 
 	{
+		// A finger that starts slowly moves a pixel or two per frame, so each
+		// threshold is met on its own pixel.
 		middle();
 		const QPoint from = header();
 		const int before = bar->value();
-		drag(&window, from, from - QPoint(0, pixels(viewport, 20)), 6, int(PhoneScroll::PressDelaySeconds * 1000) + 100);
+		const int travel = pixels(viewport, 20);
+		drag(&window, from, from - QPoint(0, travel), travel, int(PhoneScroll::PressDelaySeconds * 1000) + 100);
 		settle(viewport);
 		const int scrolled = bar->value() - before;
 		const bool same = table->getLines() == lines;
-		report(QStringLiteral("rest_then_drag_card_header_%1").arg(skin), !from.isNull() && same && scrolled > pixels(viewport, 5),
-			QStringLiteral("scrolled %1 px, lines unchanged %2").arg(scrolled).arg(yesNo(same)));
+		report(QStringLiteral("rest_then_drag_card_header_%1").arg(skin),
+			!from.isNull() && same && drags->count == 0 && scrolled > pixels(viewport, 5),
+			QStringLiteral("scrolled %1 px, drags started %2, lines unchanged %3").arg(scrolled).arg(drags->count)
+				.arg(yesNo(same)));
 	}
 	{
 		middle();
@@ -616,6 +660,7 @@ void checkCardList(const QString& skin)
 		report(QStringLiteral("sideways_start_drag_card_list_%1").arg(skin), !from.isNull() && scrolled > pixels(viewport, 5),
 			QStringLiteral("scrolled %1 px").arg(scrolled));
 	}
+	QApplication::setStartDragDistance(startDragDistance);
 }
 
 // Each skin's own picker in the real sheet, readied as FilterTable readies it
@@ -646,12 +691,16 @@ void checkSkinPicker(const QString& skin)
 		if (area->isVisible() && (list == nullptr || area->viewport()->height() > list->viewport()->height()))
 			list = area;
 	}
-	const bool scrolls = list != nullptr && list->verticalScrollBar()->maximum() > 0
-		&& QScroller::hasScroller(list->viewport());
-	report(QStringLiteral("picker_scrolls_%1").arg(skin), scrolls,
+	// A picker that fits in the sheet (the Matrix board on a tall screen) has
+	// nothing to scroll; its drags must still choose nothing.
+	const bool fits = list != nullptr && list->verticalScrollBar()->maximum() == 0;
+	report(QStringLiteral("picker_scrolls_%1").arg(skin), list != nullptr && QScroller::hasScroller(list->viewport()),
 		list == nullptr ? QStringLiteral("no scroll area in the sheet")
 			: QStringLiteral("range %1 px, finger scroller %2").arg(list->verticalScrollBar()->maximum())
 				.arg(yesNo(QScroller::hasScroller(list->viewport()))));
+	auto scrolledEnough = [&](int scrolled, int travel) {
+		return fits ? scrolled == 0 : scrolled > travel / 5;
+	};
 	if (list == nullptr)
 	{
 		sheet->dismiss();
@@ -659,11 +708,14 @@ void checkSkinPicker(const QString& skin)
 	}
 	QWidget* viewport = list->viewport();
 	QScrollBar* bar = list->verticalScrollBar();
+	// The spot of each drag was found by tapping it, and a press there soon
+	// after is a double tap, so every scenario waits out the double-click
+	// interval first.
 	auto middle = [&]() {
 		if (QScroller::hasScroller(viewport))
 			settle(viewport);
 		bar->setValue(bar->maximum() / 2);
-		QTest::qWait(30);
+		QTest::qWait(QGuiApplication::styleHints()->mouseDoubleClickInterval() + 100);
 		chosen = 0;
 	};
 
@@ -697,7 +749,7 @@ void checkSkinPicker(const QString& skin)
 		if (QScroller::hasScroller(viewport))
 			settle(viewport);
 		const int scrolled = bar->value() - before;
-		report(QStringLiteral("drag_picker_%1").arg(skin), chosen == 0 && scrolled > travel / 5,
+		report(QStringLiteral("drag_picker_%1").arg(skin), chosen == 0 && scrolledEnough(scrolled, travel),
 			QStringLiteral("chosen %1, scrolled %2 px").arg(chosen).arg(scrolled));
 	}
 	{
@@ -707,7 +759,7 @@ void checkSkinPicker(const QString& skin)
 		if (QScroller::hasScroller(viewport))
 			settle(viewport);
 		const int scrolled = bar->value() - before;
-		report(QStringLiteral("sideways_start_drag_picker_%1").arg(skin), chosen == 0 && scrolled > travel / 5,
+		report(QStringLiteral("sideways_start_drag_picker_%1").arg(skin), chosen == 0 && scrolledEnough(scrolled, travel),
 			QStringLiteral("chosen %1, scrolled %2 px").arg(chosen).arg(scrolled));
 	}
 	{
@@ -717,7 +769,7 @@ void checkSkinPicker(const QString& skin)
 		if (QScroller::hasScroller(viewport))
 			settle(viewport);
 		const int scrolled = bar->value() - before;
-		report(QStringLiteral("rest_then_drag_picker_%1").arg(skin), chosen == 0 && scrolled > travel / 5,
+		report(QStringLiteral("rest_then_drag_picker_%1").arg(skin), chosen == 0 && scrolledEnough(scrolled, travel),
 			QStringLiteral("chosen %1, scrolled %2 px").arg(chosen).arg(scrolled));
 	}
 	sheet->dismiss();
