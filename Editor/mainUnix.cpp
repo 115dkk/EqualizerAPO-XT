@@ -63,7 +63,19 @@ int main(int argc, char* argv[])
 	// AA_Use96Dpi covers fonts with no paint device, pixmaps and images; on
 	// Android, where the logical DPI is 72, PointSizeDpi gives the widgets'
 	// point sizes the same 96 (helpers/PointSizeDpi.h).
+#ifdef Q_OS_ANDROID
+	// A phone's density rarely gives a whole scale factor (600 dpi is 3.75).
+	// Qt then cannot scroll by moving the pixels already drawn: it does so
+	// only when the step is a whole number of device pixels
+	// (QBackingStore::scroll), which at 3.75 is a step of 4, 8, 12 ...
+	// logical pixels, and it repainted the whole list on most steps. A
+	// slow drag on the card list took 45.8 ms a frame on such a phone. The
+	// factor is therefore rounded: 3.75 becomes 4, and the shell, laid out in
+	// logical pixels, comes out about 7% larger there.
+	QGuiApplication::setHighDpiScaleFactorRoundingPolicy(Qt::HighDpiScaleFactorRoundingPolicy::Round);
+#else
 	QGuiApplication::setHighDpiScaleFactorRoundingPolicy(Qt::HighDpiScaleFactorRoundingPolicy::PassThrough);
+#endif
 	QCoreApplication::setAttribute(Qt::AA_Use96Dpi);
 #ifdef Q_OS_ANDROID
 	// Qt hands a QMenuBar to Android as the options menu. The Editor's menu
