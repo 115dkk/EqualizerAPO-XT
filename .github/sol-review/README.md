@@ -18,6 +18,32 @@ commands, follows callers and headers, and uses OpenAI's hosted web search
 (search, open a page, find in it) to check an API or a specification. The
 design and the publishing code come from SECS 2R's reviewer.
 
+## Reference sources
+
+The model's commands have no network, so it cannot fetch a library's source.
+On #625 it tried to read Qt's widget and scroller code with `curl`, the
+sandbox refused, and it left that part of the review unfinished. The review
+job therefore unpacks the sources the project builds against before Codex
+starts, and the prompt says where they are (`REFERENCE SOURCES`):
+
+- `reference-sources.json` pins each archive: version, publisher URL,
+  SHA-256 and the folders to keep. Today that is Qt's
+  `qtbase-everywhere-src` at the version `android/qt.lock` and
+  `.github/simd-variants.psd1` pin, with `src/corelib`, `src/gui`,
+  `src/widgets` and the platform and style plug-ins (76 MB of the 267 MB
+  the archive unpacks to).
+- `reference_sources.py`, from main, takes the archive from the job's cache
+  or downloads it, refuses it unless the hash matches, and unpacks only those
+  folders with tarfile's `data` filter. It writes `manifest.json`; an archive
+  it could not fetch is left out with a warning, and the review goes on.
+- The offline tests check that the pinned Qt version is the one
+  `android/qt.lock` names, so a Qt upgrade that forgets this pin fails them
+  (they run when `android/qt.lock` changes).
+
+Codex also runs with `approval_policy = "never"`: a command the sandbox
+refuses fails at once. `codex exec` rejects every approval request in an
+unattended run anyway, so asking only cost the model turns.
+
 ## What the reviewer is told
 
 The model's developer instructions are trusted text only, all from main:
@@ -81,6 +107,40 @@ policy text.
 
 `SOL_REVIEW_PUBLISH=false` records the verdict in the job log without posting.
 
+## Posting as its own app
+
+By default the review is posted by `github-actions[bot]`. With a GitHub App
+of its own the reviewer posts under the app's name and avatar (planned name:
+EQ APO AI Reviewer). The publish job makes an installation token with
+`actions/create-github-app-token` when the repository variable
+`SOL_REVIEW_APP_ID` is set, and posts with it; if the token cannot be made it
+falls back to `github-actions[bot]`. Reviews, threads and verdicts of both
+accounts count as the reviewer's own, so the switch keeps dismissing and
+resolving what the Actions bot posted before (`SOL_REVIEW_BOT`, set by the
+workflow).
+
+Setting it up, once:
+
+1. GitHub, Settings, Developer settings, GitHub Apps, New GitHub App: the
+   name, this repository as the homepage, Webhook off.
+2. Repository permissions: Contents read and write (GitHub refuses to resolve
+   review threads without it), Pull requests read and write; Metadata stays
+   read-only. Nothing else.
+3. Where it can be installed: only this account. Create it, upload the logo,
+   generate a private key, and install the app on this repository only.
+4. In this repository: the variables `SOL_REVIEW_APP_ID` with the app's ID
+   and `SOL_REVIEW_APP_SLUG` with its slug (the part of its page's address
+   after `/apps/`; the prepare job collects the maintainers' verdicts on the
+   app's findings by it), and the secret `SOL_REVIEW_APP_PRIVATE_KEY` with the
+   whole `.pem` file. To keep
+   the key from pull request workflows too, put the secret in an environment
+   whose deployment branches are main only, and add `environment:` with its
+   name to the publish job.
+
+The app's name must not use OpenAI's marks: OpenAI's brand guidelines do not
+permit "GPT" or a model name in an app's name, nor its logo as an app's own
+branding. Naming the model in the app's description is allowed.
+
 ## Documentation-only pull requests
 
 A pull request whose every changed file is documentation is not reviewed
@@ -109,6 +169,10 @@ review, and an approval the bot left on an earlier head is dismissed.
   | review (code, security) | OpenAI key, through codex-action's proxy | Checks out main and the pull request head (with its history) as data, writes the instructions and the prompt, and runs Codex. Codex gets no GitHub token; the action checks the actor's access with the job's read-only token. |
   | publish | write token | Checks both results against the prepare job's metadata and the current pull request, then posts one review. No OpenAI key. |
 
+- The reference sources are fetched by main's script in the review job
+  before Codex starts, from their publishers, and refused unless they match
+  the pinned hashes; the cache they come from is the default branch's, which
+  a pull request run cannot write. Codex only reads them.
 - In the review job the key goes to codex-action's Responses API proxy on
   stdin and never into Codex's environment. `safety-strategy: drop-sudo`
   takes sudo away before Codex starts, so nothing Codex runs can read the
@@ -127,9 +191,11 @@ review, and an approval the bot left on an earlier head is dismissed.
   `contents: write` only because GitHub refuses to resolve review threads for
   a token without it.
 - A same-repository pull request can post reviews as `github-actions[bot]`
-  from its own workflow, so this bot's approval alone does not prove that Sol
-  approved. To make the approval a merge requirement, the reviewer needs its
-  own identity (a GitHub App) and a ruleset that dismisses approvals on new
+  from its own workflow, so that bot's approval alone does not prove that Sol
+  approved. The reviewer can post as its own GitHub App instead ('Posting as
+  its own app' below); its approval proves more only when a pull request's
+  workflow cannot read the app's key either, that is with the key in an
+  environment limited to main, and a ruleset that dismisses approvals on new
   commits.
 - A run without the `OPENAI_API_KEY` secret, such as a Dependabot pull
   request, posts a `COMMENT` saying why instead of a review.

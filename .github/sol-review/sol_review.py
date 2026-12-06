@@ -443,7 +443,7 @@ def false_positives(repository, pr_number, request=api):
 
     findings = [comment for comment in comments.values()
                 if comment.get("in_reply_to_id") is None
-                and comment["user"]["login"] == "github-actions[bot]"
+                and comment["user"]["login"] in bot_logins()
                 and comment["body"].startswith("**[P")
                 and comment["reactions"]["-1"] >= 1]
     findings.sort(key=lambda comment: comment["created_at"], reverse=True)
@@ -1079,6 +1079,27 @@ def _dismiss(repository, pr_number, review_id, message, request):
             {"message": message, "event": "DISMISS"}, method="PUT")
 
 
+# The account the review is posted as: the reviewer's GitHub App when the
+# workflow mints its token (SOL_REVIEW_BOT, "<app slug>[bot]"), otherwise the
+# Actions bot. Reviews, threads and verdicts of either count as this
+# reviewer's own, so after the switch the reviewer still dismisses and
+# resolves what the Actions bot posted before.
+ACTIONS_BOT = "github-actions[bot]"
+BOT_LOGIN = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,98}[a-z0-9])?\[bot\]")
+
+
+def bot_logins():
+    configured = os.environ.get("SOL_REVIEW_BOT", "").strip()
+    if configured != ACTIONS_BOT and BOT_LOGIN.fullmatch(configured):
+        return (configured, ACTIONS_BOT)
+    return (ACTIONS_BOT,)
+
+
+def graphql_bot_logins():
+    """GraphQL names a bot author without the [bot] suffix REST gives it."""
+    return tuple(login.removesuffix("[bot]") for login in bot_logins())
+
+
 def _dismiss_stale_approvals(repository, pr_number, current_head, request):
     root = f"/repos/{repository}/pulls/{pr_number}"
     page = 1
@@ -1086,7 +1107,7 @@ def _dismiss_stale_approvals(repository, pr_number, current_head, request):
         reviews = request(root + f"/reviews?per_page=100&page={page}")
         require(isinstance(reviews, list), "Invalid review history")
         for review in reviews:
-            if (review.get("user", {}).get("login") == "github-actions[bot]"
+            if (review.get("user", {}).get("login") in bot_logins()
                     and review.get("state") == "APPROVED" and review.get("commit_id") != current_head
                     and type(review.get("id")) is int):
                 try:
@@ -1139,7 +1160,7 @@ def _resolve_old_threads(repository, pr_number, posted_review_node, request):
             first = comments[0] if comments and isinstance(comments[0], dict) else {}
             author = first.get("author") or {}
             first_review = first.get("pullRequestReview") or {}
-            if (not thread.get("isResolved") and author.get("login") == "github-actions"
+            if (not thread.get("isResolved") and author.get("login") in graphql_bot_logins()
                     and first_review.get("id") != posted_review_node):
                 try:
                     _graphql(request, RESOLVE_THREAD, {"threadId": thread["id"]})

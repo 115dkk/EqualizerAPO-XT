@@ -8,11 +8,14 @@ on:
     paths:
       - '.github/sol-review/**'
       - '.github/workflows/sol-review*.yml'
+      # A Qt upgrade has to move the reviewer's reference pin with it.
+      - 'android/qt.lock'
   push:
     branches: [main]
     paths:
       - '.github/sol-review/**'
       - '.github/workflows/sol-review*.yml'
+      - 'android/qt.lock'
 
 permissions:
   contents: read
