@@ -27,6 +27,9 @@
         android:extractNativeLibs="true"
         android:hardwareAccelerated="true" android:label="@string/app_name"
         android:icon="@mipmap/ic_launcher" android:enableOnBackInvokedCallback="true">
+        <!-- adb's shell may profile the app (simpleperf, Perfetto) on a phone with
+             USB debugging on; nothing else can. The release build is not debuggable. -->
+        <profileable android:shell="true" />
         <activity android:name="dev.eqapoxt.app.ProcessingActivity"
             android:configChanges="orientation|uiMode|screenLayout|screenSize|smallestScreenSize|layoutDirection|locale|fontScale|keyboard|keyboardHidden|navigation|mcc|mnc|density"
             android:label="@string/app_name" android:launchMode="singleTop"
