@@ -526,10 +526,12 @@ The record behind an entry lives under
   entry answered, each answer once: `init`, the channels and their sample
   types, the buffer sizes, each rate it asked about (`canSampleRate`,
   `setSampleRate`, with the device's own rate), `createBuffers` with both
-  rates and the device buffer, and `start`. `stop` adds how many buffers the
-  device delivered and how many the application returned from: a stream with
-  buffers but no returns had the application stuck inside its callback, and
-  one with no buffers never heard from the device. A line the log file
+  rates and the device buffer, and `start`. When the application stops, a
+  line written before the device is asked to stop gives how many buffers the
+  device delivered and how many the application returned from: more buffers
+  than returns means the application was stuck inside its callback (a stop
+  line may then never follow), and no buffers means the device never called
+  back. A line the log file
   cannot take goes to `EqualizerAPOAsio.log` in the temporary folder
   (`%TEMP%`), with the reason. `EqualizerAPOHost.log` names the program
   behind every stream it serves.

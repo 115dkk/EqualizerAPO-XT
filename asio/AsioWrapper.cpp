@@ -256,24 +256,27 @@ namespace eapo::asio
 	ASIOError AsioWrapper::getLatencies(long* inputLatency, long* outputLatency)
 	{
 		const ASIOError error = target_->getLatencies(inputLatency, outputLatency);
-		if (error != ASE_OK || state() < State::Prepared)
-			return error;
-		if (inputLatency != nullptr && processorEnabled(Direction::Input))
+		// Before the buffers exist the driver's own figures are the answer; the
+		// call is logged either way, since an application may give up on it.
+		if (error == ASE_OK && state() >= State::Prepared)
 		{
-			*inputLatency += static_cast<long>(extraLatencyFrames_);
-			*inputLatency = plusFrames(*inputLatency, processor_->engineLatencyFrames(Direction::Input));
-		}
-		if (outputLatency != nullptr && processorEnabled(Direction::Output))
-		{
-			*outputLatency += static_cast<long>(extraLatencyFrames_);
-			*outputLatency = plusFrames(*outputLatency, processor_->engineLatencyFrames(Direction::Output));
-		}
-		if (bridge_ != nullptr)
-		{
-			if (inputLatency != nullptr)
-				*inputLatency = static_cast<long>(std::ceil(*inputLatency * applicationRate_ / format_.sampleRate)) + static_cast<long>(bridge_->inputLatencyFrames());
-			if (outputLatency != nullptr)
-				*outputLatency = static_cast<long>(std::ceil(*outputLatency * applicationRate_ / format_.sampleRate)) + static_cast<long>(bridge_->outputLatencyFrames());
+			if (inputLatency != nullptr && processorEnabled(Direction::Input))
+			{
+				*inputLatency += static_cast<long>(extraLatencyFrames_);
+				*inputLatency = plusFrames(*inputLatency, processor_->engineLatencyFrames(Direction::Input));
+			}
+			if (outputLatency != nullptr && processorEnabled(Direction::Output))
+			{
+				*outputLatency += static_cast<long>(extraLatencyFrames_);
+				*outputLatency = plusFrames(*outputLatency, processor_->engineLatencyFrames(Direction::Output));
+			}
+			if (bridge_ != nullptr)
+			{
+				if (inputLatency != nullptr)
+					*inputLatency = static_cast<long>(std::ceil(*inputLatency * applicationRate_ / format_.sampleRate)) + static_cast<long>(bridge_->inputLatencyFrames());
+				if (outputLatency != nullptr)
+					*outputLatency = static_cast<long>(std::ceil(*outputLatency * applicationRate_ / format_.sampleRate)) + static_cast<long>(bridge_->outputLatencyFrames());
+			}
 		}
 		const long in = error == ASE_OK && inputLatency != nullptr ? *inputLatency : -1;
 		const long out = error == ASE_OK && outputLatency != nullptr ? *outputLatency : -1;
@@ -433,13 +436,24 @@ namespace eapo::asio
 			}
 			return error;
 		}();
-		if (info != nullptr && answerIsNew(Call::ChannelInfo, {result, info->channel, info->isInput, info->type, info->isActive}))
+		// The application fills only channel and isInput; the other fields are
+		// the driver's answer and exist only when it succeeded.
+		if (info == nullptr)
+			return result;
+		const bool answered = result == ASE_OK;
+		if (answerIsNew(Call::ChannelInfo, {result, info->channel, info->isInput,
+			answered ? info->type : -1, answered ? info->isActive : -1}))
 		{
-			char name[sizeof(info->name) + 1] = {};
-			std::memcpy(name, info->name, sizeof(info->name));
-			LogF(L"ASIO wrapper: getChannelInfo(%S %ld): type %ld, active %ld, group %ld, name \"%S\", %S",
-				info->isInput != ASIOFalse ? "in" : "out", info->channel, info->type, info->isActive, info->channelGroup,
-				result == ASE_OK ? name : "", resultName(result));
+			const char* direction = info->isInput != ASIOFalse ? "in" : "out";
+			if (answered)
+			{
+				char name[sizeof(info->name) + 1] = {};
+				std::memcpy(name, info->name, sizeof(info->name));
+				LogF(L"ASIO wrapper: getChannelInfo(%S %ld): type %ld, active %ld, group %ld, name \"%S\", ASE_OK",
+					direction, info->channel, info->type, info->isActive, info->channelGroup, name);
+			}
+			else
+				LogF(L"ASIO wrapper: getChannelInfo(%S %ld): %S", direction, info->channel, resultName(result));
 		}
 		return result;
 	}
@@ -1222,19 +1236,22 @@ namespace eapo::asio
 			LogF(L"ASIO wrapper: stop: ASE_InvalidMode, not running");
 			return ASE_InvalidMode;
 		}
+		// Logged before the driver is asked to stop: a driver whose stop waits
+		// for its callback thread never returns while the application is stuck
+		// in bufferSwitch, and that is the case these counts tell apart (more
+		// switches than returns). No switches means the device never called back.
+		LogF(L"ASIO wrapper: stop requested after %llu buffer switches from the device; the application returned from %llu "
+			L"and called outputReady %llu times",
+			static_cast<unsigned long long>(deviceSwitches_.load(std::memory_order_relaxed)),
+			static_cast<unsigned long long>(applicationReturns_.load(std::memory_order_relaxed)),
+			static_cast<unsigned long long>(outputReadyCalls_.load(std::memory_order_relaxed)));
 		const ASIOError error = target_->stop();
 		state_.store(State::Prepared, std::memory_order_release);
-		// The device's callbacks have ended, so the counts are final. A stream
-		// with switches but no returns had its application stuck in bufferSwitch;
-		// one without switches never heard from the device.
+		// The device's callbacks have ended, so the block counts are final.
 		const unsigned out = slotOf(Direction::Output);
 		const unsigned in = slotOf(Direction::Input);
-		LogF(L"ASIO wrapper: stop: %S after %llu buffer switches from the device; the application returned from %llu "
-			L"and called outputReady %llu times; blocks out %llu in %llu, late out %llu in %llu, gone out %llu in %llu",
-			resultName(error), static_cast<unsigned long long>(deviceSwitches_.load(std::memory_order_relaxed)),
-			static_cast<unsigned long long>(applicationReturns_.load(std::memory_order_relaxed)),
-			static_cast<unsigned long long>(outputReadyCalls_.load(std::memory_order_relaxed)),
-			static_cast<unsigned long long>(stats_.blocks[out]), static_cast<unsigned long long>(stats_.blocks[in]),
+		LogF(L"ASIO wrapper: stop: %S; blocks out %llu in %llu, late out %llu in %llu, gone out %llu in %llu",
+			resultName(error), static_cast<unsigned long long>(stats_.blocks[out]), static_cast<unsigned long long>(stats_.blocks[in]),
 			static_cast<unsigned long long>(stats_.late[out]), static_cast<unsigned long long>(stats_.late[in]),
 			static_cast<unsigned long long>(stats_.gone[out]), static_cast<unsigned long long>(stats_.gone[in]));
 		return error;
