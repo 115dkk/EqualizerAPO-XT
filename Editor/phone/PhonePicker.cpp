@@ -71,7 +71,9 @@ QWidget* PhonePicker::prepare(FilterPickerView* view)
 
 	// A board that paints its rows itself has no list to scroll; Matrix
 	// grows its cells to the touch height on a phone and is then taller than
-	// the sheet. It scrolls whole in a scroll area, at the sheet's width.
+	// a short sheet. It scrolls whole in a scroll area, at the sheet's width,
+	// and fills the sheet's height when it is shorter, as it did without the
+	// scroll area: it keeps only its minimum height.
 	auto* area = new QScrollArea;
 	area->setObjectName(QStringLiteral("PhonePickerScroll"));
 	area->setFrameShape(QFrame::NoFrame);
@@ -80,7 +82,7 @@ QWidget* PhonePicker::prepare(FilterPickerView* view)
 	area->setAutoFillBackground(false);
 	area->viewport()->setAutoFillBackground(false);
 	view->setMinimumWidth(0);
-	view->setMaximumWidth(QWIDGETSIZE_MAX);
+	view->setMaximumSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX);
 	area->setWidget(view);
 	PhoneScroll::enable(area->viewport());
 	return area;

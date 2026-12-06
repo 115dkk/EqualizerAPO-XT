@@ -206,9 +206,9 @@ More things kept a scroll from being a scroll:
   cells, so neither scrolled under a finger, and both chose an entry on the
   press, the drop-down habit of the desktop: a finger that tried to scroll
   chose the entry it landed on. `PhonePicker::prepare` gives every scroll area
-  of a picker the finger scroller and puts a picker without one (the Matrix
-  board, taller than the sheet with 48 px cells) in a scroll area of its
-  own. On a phone Minimal and Matrix act where the finger lifts, on the entry
+  of a picker the finger scroller and puts a picker without one in a scroll
+  area of its own: the Matrix board grows its cells to 48 px on a phone and
+  is then taller than a short sheet, and it still fills a taller one. On a phone Minimal and Matrix act where the finger lifts, on the entry
   or the bus it pressed; a rest followed by a scroll then chooses nothing,
   because the scroller sends the release far away.
 - Qt turns a press into a double-click when it comes within the double-click
