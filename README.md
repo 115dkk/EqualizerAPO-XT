@@ -171,7 +171,8 @@ Current work areas:
     [#613](https://github.com/115dkk/EqualizerAPO-XT/pull/613),
     [#614](https://github.com/115dkk/EqualizerAPO-XT/pull/614),
     [#617](https://github.com/115dkk/EqualizerAPO-XT/pull/617),
-    [#618](https://github.com/115dkk/EqualizerAPO-XT/pull/618)). Betas come
+    [#618](https://github.com/115dkk/EqualizerAPO-XT/pull/618),
+    [#625](https://github.com/115dkk/EqualizerAPO-XT/pull/625)). Betas come
     out as prereleases on the
     [releases page](https://github.com/115dkk/EqualizerAPO-XT/releases),
     under the newest tag that starts with `android-v`; after the first
