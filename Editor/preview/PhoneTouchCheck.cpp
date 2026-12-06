@@ -357,6 +357,8 @@ void checkButtons()
 		column.reset();
 		QTest::qWait(QGuiApplication::styleHints()->mouseDoubleClickInterval() + 100);
 		PressCell* cell = nearest(window, viewport, column.cells, lower);
+		cell->presses = 0;
+		cell->doubleClicks = 0;
 		const QPoint at = centreIn(window, cell);
 		tap(window, at);
 		QTest::qWait(60);
@@ -364,6 +366,25 @@ void checkButtons()
 		QTest::qWait(100);
 		settle(viewport);
 		report(QStringLiteral("double_tap_cell"), cell->presses == 1 && cell->doubleClicks == 1,
+			QStringLiteral("presses %1, double-clicks %2").arg(cell->presses).arg(cell->doubleClicks));
+	}
+	{
+		// The same with a second tap held past the press delay: the press the
+		// scroller hands over then, before the finger lifts, is the double-click.
+		column.reset();
+		QTest::qWait(QGuiApplication::styleHints()->mouseDoubleClickInterval() + 100);
+		PressCell* cell = nearest(window, viewport, column.cells, lower);
+		cell->presses = 0;
+		cell->doubleClicks = 0;
+		const QPoint at = centreIn(window, cell);
+		tap(window, at);
+		QTest::qWait(60);
+		press(window, at);
+		QTest::qWait(int(PhoneScroll::PressDelaySeconds * 1000) + 100);
+		lift(window, at);
+		QTest::qWait(100);
+		settle(viewport);
+		report(QStringLiteral("double_tap_cell_held"), cell->presses == 1 && cell->doubleClicks == 1,
 			QStringLiteral("presses %1, double-clicks %2").arg(cell->presses).arg(cell->doubleClicks));
 	}
 	{

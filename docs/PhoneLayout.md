@@ -223,11 +223,12 @@ More things kept a scroll from being a scroll:
   double-click from a touch back into the press, so the scroller can take
   the touch (`DoubleTapGuard`). The touch is a double tap only when the
   previous touch was a tap, this one lands within a touch target (48 px) of
-  it, as Android's `GestureDetector` decides, and it lifts as a tap as well.
-  The widget then gets the double-click and its release alone, as from a
-  mouse; the click the scroller hands over for that tap is dropped, or a
+  it, as Android's `GestureDetector` decides. The press the scroller then
+  hands to the widget, when the finger lifts or after the press delay, goes
+  to it as the double-click, and the release follows, as from a mouse. A
   routing cell, which toggles on a press and opens its editor on a
-  double-click, would toggle back.
+  double-click, so toggles once; a touch that turns into a scroll before
+  the scroller hands anything over stays a scroll.
   So a scroll that starts right after a tap beside it scrolls, and two taps
   on a knob still reset it.
 
@@ -259,7 +260,8 @@ drag), and the main window's card list with thirty filters and a Send card
 (a rest on a card's header and then a slow drag, a sideways start, a
 sideways and a vertical drag on the routing board). The card column also
 gets the sideways start, a scroll that starts right after a tap beside
-it, and a double tap on a cell that acts on a press and on a double-click. The check's screen measures 2.5 mm as 5 px, about a third of a phone's
+it, and a double tap, quick and with the second tap held, on a cell that
+acts on a press and on a double-click. The check's screen measures 2.5 mm as 5 px, about a third of a phone's
 16 px, so for the header drag it lowers Qt's drag distance in the same
 proportion, giving the card's drag the head start it has on the phone:
 

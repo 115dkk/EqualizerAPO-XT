@@ -39,12 +39,12 @@ constexpr char ViewportProperty[] = "eapoPhoneScroll";
 // the row, a knob went back to its default. Inside a scrolling viewport every
 // double-click from a touch goes on as the press it was, so the scroller can
 // take the touch. A touch is a double tap only when the previous touch was a
-// tap, this one lands on the same spot, as Android's GestureDetector decides,
-// and it lifts as a tap too: a scroll that starts right after a tap beside it
-// is a scroll. The widget then gets the double-click and its release alone, as
-// from a mouse: the press and release the scroller hands over for that tap are
-// dropped, or a routing cell, which toggles on a press and opens its editor on
-// a double-click, would toggle back.
+// tap and this one lands on the same spot, as Android's GestureDetector
+// decides. The press the scroller then hands to the widget, when the finger
+// lifts or after the press delay, goes to it as the double-click instead,
+// followed by the release, as from a mouse. A routing cell, which toggles on a
+// press and opens its editor on a double-click, so toggles once. A touch that
+// turns into a scroll before the scroller hands anything over is a scroll.
 class DoubleTapGuard final : public QObject
 {
 public:
@@ -67,7 +67,7 @@ protected:
 		{
 			auto* window = qobject_cast<QWindow*>(watched);
 			const auto* mouse = static_cast<const QMouseEvent*>(event);
-			if (window == nullptr || replaying || mouse->source() == Qt::MouseEventNotSynthesized
+			if (window == nullptr || mouse->source() == Qt::MouseEventNotSynthesized
 				|| !insideScrollingViewport(mouse->globalPosition().toPoint()))
 				return false;
 			pendingDoubleTap = doubleTap();
@@ -79,52 +79,19 @@ protected:
 			return true;
 		}
 		case QEvent::MouseButtonPress:
-			return droppingClick && qobject_cast<QWidget*>(watched) != nullptr
-				&& static_cast<const QMouseEvent*>(event)->source() != Qt::MouseEventNotSynthesized;
-		case QEvent::MouseButtonRelease:
 		{
+			// The first press a widget gets during a double tap is the double-click.
+			auto* widget = qobject_cast<QWidget*>(watched);
 			const auto* mouse = static_cast<const QMouseEvent*>(event);
-			if (droppingClick && qobject_cast<QWidget*>(watched) != nullptr
-				&& mouse->source() != Qt::MouseEventNotSynthesized)
-				return true;
-			auto* window = qobject_cast<QWindow*>(watched);
-			if (window == nullptr || !pendingDoubleTap || replaying)
+			if (!pendingDoubleTap || widget == nullptr || mouse->source() == Qt::MouseEventNotSynthesized)
 				return false;
 			pendingDoubleTap = false;
-			if (mouse->source() == Qt::MouseEventNotSynthesized || current.travel > tapTravel())
-				return false;
-			// While this release goes through, the scroller hands the widget the
-			// press it held back and a release: a click, which is dropped. A
-			// press that already went out after the press delay stays, and so
-			// does the release that follows it.
-			droppingClick = mouse->timestamp() < current.startTime + quint64(PhoneScroll::PressDelaySeconds * 1000);
-			// Once this release has gone through: the double-click and its
-			// release, as a mouse makes them.
-			const QPointer<QWindow> target(window);
-			const QPointF position = mouse->position();
-			const QPointF scene = mouse->scenePosition();
-			const QPointF global = mouse->globalPosition();
-			const Qt::MouseButton button = mouse->button();
-			const Qt::KeyboardModifiers modifiers = mouse->modifiers();
-			const Qt::MouseEventSource source = mouse->source();
-			const QPointingDevice* device = mouse->pointingDevice();
-			const quint64 timestamp = mouse->timestamp();
-			QMetaObject::invokeMethod(this, [=, this]() {
-				droppingClick = false;
-				if (target == nullptr)
-					return;
-				replaying = true;
-				QMouseEvent doubleClick(QEvent::MouseButtonDblClick, position, scene, global, button, button,
-					modifiers, source, device);
-				doubleClick.setTimestamp(timestamp);
-				QCoreApplication::sendEvent(target, &doubleClick);
-				QMouseEvent release(QEvent::MouseButtonRelease, position, scene, global, button, Qt::NoButton,
-					modifiers, source, device);
-				release.setTimestamp(timestamp);
-				QCoreApplication::sendEvent(target, &release);
-				replaying = false;
-			}, Qt::QueuedConnection);
-			return false;
+			QMouseEvent doubleClick(QEvent::MouseButtonDblClick, mouse->position(), mouse->scenePosition(),
+				mouse->globalPosition(), mouse->button(), mouse->buttons(), mouse->modifiers(),
+				mouse->source(), mouse->pointingDevice());
+			doubleClick.setTimestamp(mouse->timestamp());
+			QCoreApplication::sendEvent(widget, &doubleClick);
+			return true;
 		}
 		default:
 			return false;
@@ -135,19 +102,14 @@ private:
 	struct Touch
 	{
 		QPointF start;
-		quint64 startTime = 0;
 		qreal travel = 0;
 		bool ended = false;
 	};
 	Touch previous;
 	Touch current;
-	// The touch on now began as a double tap; it stays one if it lifts as a tap.
+	// The touch on now is a double tap whose double-click has not reached a
+	// widget yet.
 	bool pendingDoubleTap = false;
-	// Set while the double-click of a double tap goes out.
-	bool replaying = false;
-	// Set while the click the scroller hands over for a double tap's second
-	// tap goes through, which is dropped.
-	bool droppingClick = false;
 
 	void track(const QTouchEvent* touch)
 	{
@@ -157,7 +119,8 @@ private:
 		if (touch->type() == QEvent::TouchBegin)
 		{
 			previous = current;
-			current = Touch { at, touch->timestamp(), 0, false };
+			current = Touch { at, 0, false };
+			pendingDoubleTap = false;
 			return;
 		}
 		current.travel = qMax(current.travel, (at - current.start).manhattanLength());
