@@ -139,6 +139,10 @@ QtGui만 빌드해 키트의 `libQt6Gui_arm64-v8a.so`를 바꾼다. 나머지 Qt
 - **앱 쪽 조건:** Qt는 불투명한 위젯만 픽셀을 옮겨 스크롤한다(`QWidgetPrivate::moveRect`). 그래서 카드
   목록이 제 배경을 칠한다(`MainWindow.Device.cpp`). 투명할 때는 호스트 터치 검사에서 스크롤 한
   단계마다 뷰포트의 14배를 다시 그렸다.
+- **배율:** Qt는 스크롤 거리가 장치 픽셀로 정수일 때만 픽셀을 옮긴다(`QBackingStore::scroll`). 600dpi 폰의
+  배율 3.75에서는 4 논리 픽셀의 배수만 해당되어, 패치 뒤에도 천천히 끌 때 한 프레임이 45.8 ms였다. 그래서
+  안드로이드에서는 배율을 가까운 정수로 반올림한다(`Editor/mainUnix.cpp`, 메인테이너 결정). 그 폰에서는
+  셸이 약 7% 커진다.
 - **라이선스:** Qt for Android는 LGPLv3로 쓴다. 바꾼 QtGui는 이 저장소의 패치와 `qt.lock`이 고정한
   소스로 누구나 같은 방법으로 다시 만들 수 있다.
 - **Qt를 올릴 때:** 패치를 새 판에 맞추고 `QT_SOURCE_URL`, `QT_SOURCE_SHA256`, `QT_ANDROID_GUI_SHA256`을
