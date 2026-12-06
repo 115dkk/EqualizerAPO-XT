@@ -265,6 +265,16 @@ class ReviewTests(unittest.TestCase):
             "reason": "The API permits this.",
         }])
 
+    def test_false_positive_counts_the_apps_findings_too(self):
+        app_comment = review_comment(1, login="eq-apo-ai-reviewer[bot]", path="src/lib.rs", pull=12)
+        other = review_comment(3, login="other-app[bot]", path="src/lib.rs", pull=12)
+        self.github.repository_comments = [app_comment, other]
+        self.github.reactions[1] = [{"user": {"login": "115dkk"}, "content": "-1"}]
+        self.github.reactions[3] = [{"user": {"login": "115dkk"}, "content": "-1"}]
+        with patch.dict(review.os.environ, {"SOL_REVIEW_BOT": "eq-apo-ai-reviewer[bot]"}):
+            verdicts = review.false_positives(REPOSITORY, 7, self.github.request)
+        self.assertEqual([verdict["finding"] for verdict in verdicts], [app_comment["body"]])
+
     def test_false_positive_owner_reaction_needs_no_reason(self):
         finding_comment = review_comment(1)
         self.github.current_comments = [finding_comment]
@@ -592,6 +602,40 @@ class ReviewTests(unittest.TestCase):
         dismissals = [item for item in self.github.writes if "/dismissals" in item[0]]
         self.assertEqual([item[0].split("/reviews/")[1].split("/")[0] for item in dismissals], ["41"])
         self.assertEqual(dismissals[0][2], "PUT")
+
+    def test_the_app_and_the_actions_bot_are_both_the_reviewer(self):
+        app = "eq-apo-ai-reviewer[bot]"
+        with patch.dict(review.os.environ, {"SOL_REVIEW_BOT": app}):
+            self.assertEqual(review.bot_logins(), (app, "github-actions[bot]"))
+            self.assertEqual(review.graphql_bot_logins(), ("eq-apo-ai-reviewer", "github-actions"))
+        for bad in ("", "someone", "github-actions[bot]", "Bad Name[bot]", "x[bot] y"):
+            with patch.dict(review.os.environ, {"SOL_REVIEW_BOT": bad}):
+                self.assertEqual(review.bot_logins(), ("github-actions[bot]",), bad)
+
+    def test_the_app_dismisses_its_own_and_the_actions_bot_approvals(self):
+        self.github.review_history = [
+            {"id": 41, "state": "APPROVED", "commit_id": "d" * 40,
+             "user": {"login": "github-actions[bot]"}},
+            {"id": 43, "state": "APPROVED", "commit_id": "d" * 40,
+             "user": {"login": "eq-apo-ai-reviewer[bot]"}},
+            {"id": 44, "state": "APPROVED", "commit_id": "d" * 40,
+             "user": {"login": "other-app[bot]"}},
+        ]
+        with patch.dict(review.os.environ, {"SOL_REVIEW_BOT": "eq-apo-ai-reviewer[bot]"}):
+            self.publish(value=result(complete=False, reviewed=[]))
+        dismissals = [item for item in self.github.writes if "/dismissals" in item[0]]
+        self.assertEqual(sorted(item[0].split("/reviews/")[1].split("/")[0] for item in dismissals), ["41", "43"])
+
+    def test_the_app_resolves_its_own_and_the_actions_bot_threads(self):
+        threads = [{"id": name, "isResolved": False, "comments": {"nodes": [{
+            "author": {"login": author}, "pullRequestReview": {"id": "OLD_REVIEW"},
+        }]}} for name, author in (("OLD", "github-actions"), ("APP", "eq-apo-ai-reviewer"), ("OTHER", "other-app"))]
+        self.github.graphql_threads = threads
+        with patch.dict(review.os.environ, {"SOL_REVIEW_BOT": "eq-apo-ai-reviewer[bot]"}):
+            self.publish()
+        resolved = [data["variables"]["threadId"] for path, data, _ in self.github.writes
+                    if path == "/graphql" and data["query"].lstrip().startswith("mutation")]
+        self.assertEqual(sorted(resolved), ["APP", "OLD"])
 
     def test_head_moving_after_approval_dismisses_the_new_review(self):
         self.write_artifacts()
@@ -1520,6 +1564,25 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn('--reference "$RUNNER_TEMP/reference"', review_job)
         tests = (WORKFLOWS / "sol-review-tests.yml").read_text(encoding="utf-8")
         self.assertEqual(tests.count("- 'android/qt.lock'"), 2)
+
+    def test_the_publisher_posts_as_the_app_when_it_is_set_up(self):
+        publish = self.jobs["publish"]
+        step = publish[publish.index("- name: Make the reviewer app's token"):publish.index("- name: Validate and publish")]
+        self.assertIn("if: vars.SOL_REVIEW_APP_ID != ''", step)
+        self.assertIn("continue-on-error: true", step)
+        self.assertRegex(step, r"uses: actions/create-github-app-token@[0-9a-f]{40} # v")
+        self.assertIn("private-key: ${{ secrets.SOL_REVIEW_APP_PRIVATE_KEY }}", step)
+        self.assertIn("permission-contents: write\n          permission-pull-requests: write", step)
+        self.assertIn("GH_TOKEN: ${{ steps.app.outputs.token || github.token }}", publish)
+        self.assertIn("SOL_REVIEW_BOT: ${{ steps.app.outputs.app-slug && format('{0}[bot]', "
+                      "steps.app.outputs.app-slug) || 'github-actions[bot]' }}", publish)
+        # The prepare and review jobs never see the app's key; prepare only
+        # knows its name, to collect the verdicts on its findings.
+        for name in ("prepare", "review"):
+            self.assertNotIn("SOL_REVIEW_APP_PRIVATE_KEY", self.jobs[name], name)
+            self.assertNotIn("SOL_REVIEW_APP_ID", self.jobs[name], name)
+        self.assertIn("SOL_REVIEW_BOT: ${{ vars.SOL_REVIEW_APP_SLUG && format('{0}[bot]', "
+                      "vars.SOL_REVIEW_APP_SLUG) || 'github-actions[bot]' }}", self.jobs["prepare"])
 
     def test_every_job_is_named_in_the_publisher_condition(self):
         publish = self.jobs["publish"]

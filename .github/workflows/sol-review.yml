@@ -61,6 +61,9 @@ jobs:
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
+          # Whose findings the maintainers' verdicts are collected from: the
+          # reviewer app once it is set up, and github-actions[bot].
+          SOL_REVIEW_BOT: ${{ vars.SOL_REVIEW_APP_SLUG && format('{0}[bot]', vars.SOL_REVIEW_APP_SLUG) || 'github-actions[bot]' }}
         run: python3 -I trusted/.github/sol-review/sol_review.py prepare --directory review-data --git "$RUNNER_TEMP/repo.git"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
@@ -213,9 +216,24 @@ jobs:
         with:
           name: sol-review-security-${{ github.run_id }}-${{ github.run_attempt }}
           path: review-data/security
+      # The review goes out as the reviewer's own GitHub App when it is set
+      # up (repository variable SOL_REVIEW_APP_ID and secret
+      # SOL_REVIEW_APP_PRIVATE_KEY; README, 'Posting as its own app'), and as
+      # github-actions[bot] otherwise or when the token cannot be made.
+      - name: Make the reviewer app's token
+        id: app
+        if: vars.SOL_REVIEW_APP_ID != ''
+        continue-on-error: true
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ vars.SOL_REVIEW_APP_ID }}
+          private-key: ${{ secrets.SOL_REVIEW_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
       - name: Validate and publish the review or a notice
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ steps.app.outputs.token || github.token }}
+          SOL_REVIEW_BOT: ${{ steps.app.outputs.app-slug && format('{0}[bot]', steps.app.outputs.app-slug) || 'github-actions[bot]' }}
           # Explicit false permits dry-run; normal enabled operation publishes.
           REVIEW_PUBLISH: ${{ vars.SOL_REVIEW_PUBLISH != 'false' }}
         run: python3 -I trusted/.github/sol-review/sol_review.py publish --directory review-data
