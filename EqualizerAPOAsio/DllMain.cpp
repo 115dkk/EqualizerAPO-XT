@@ -59,16 +59,23 @@ namespace
 		wchar_t image[MAX_PATH] = {};
 		if (GetModuleFileNameW(nullptr, image, MAX_PATH) == 0)
 			wcscpy_s(image, L"an unknown program");
-		if (!Logging::useUserFile(L"EqualizerAPOAsio.log", false, false, false))
+		// Called before DllGetClassObject's own try: nothing may escape.
+		try
 		{
-			// No %LOCALAPPDATA% for this process, or its folder cannot be made.
-			wchar_t temp[MAX_PATH + 1] = {};
-			const DWORD length = GetTempPathW(MAX_PATH + 1, temp);
-			if (length > 0 && length <= MAX_PATH && wcscat_s(temp, L"EqualizerAPOAsio.log") == 0)
-				Logging::useFile(temp, false, false, false);
+			if (!Logging::useUserFile(L"EqualizerAPOAsio.log", false, false, false))
+			{
+				// No %LOCALAPPDATA% for this process, or its folder cannot be made.
+				wchar_t temp[MAX_PATH + 1] = {};
+				const DWORD length = GetTempPathW(MAX_PATH + 1, temp);
+				if (length > 0 && length <= MAX_PATH)
+					Logging::useFile(std::wstring(temp, length) + L"EqualizerAPOAsio.log", false, false, false);
+			}
+			LogFStatic(L"ASIO wrapper %d.%d.%d loaded into %s (process %lu)", MAJOR, MINOR, REVISION, image,
+				GetCurrentProcessId());
 		}
-		LogFStatic(L"ASIO wrapper %d.%d.%d loaded into %s (process %lu)", MAJOR, MINOR, REVISION, image,
-			GetCurrentProcessId());
+		catch (...)
+		{
+		}
 	}
 
 	// The processor a registered wrapper runs: the engine host over the

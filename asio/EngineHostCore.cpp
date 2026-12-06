@@ -157,7 +157,8 @@ namespace eapo::asio
 		// when the application's own wrapper log stays empty (#575).
 		void programName(uint32_t pid, wchar_t* name, DWORD capacity) noexcept
 		{
-			wcscpy_s(name, capacity, L"an unknown program");
+			// Truncating copies: the _s copy of a longer string ends the process.
+			wcsncpy_s(name, capacity, L"an unknown program", _TRUNCATE);
 			HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
 			if (process == nullptr)
 				return;
@@ -166,7 +167,7 @@ namespace eapo::asio
 			if (QueryFullProcessImageNameW(process, 0, path, &length) && length > 0)
 			{
 				const wchar_t* file = std::wcsrchr(path, L'\\');
-				wcscpy_s(name, capacity, file != nullptr ? file + 1 : path);
+				wcsncpy_s(name, capacity, file != nullptr ? file + 1 : path, _TRUNCATE);
 			}
 			CloseHandle(process);
 		}
