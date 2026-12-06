@@ -34,6 +34,7 @@ using std::wstring;
 
 std::atomic<bool> Logging::initialized{false};
 wstring Logging::logPath;
+wstring Logging::fallbackPath;
 std::atomic<bool> Logging::enableTrace{false};
 FILE* Logging::presetFP = nullptr;
 bool Logging::compact = false;
@@ -145,6 +146,9 @@ void Logging::log(const char* file, int line, const void* caller, bool trace, co
 	// another's.
 	std::lock_guard<std::mutex> writeLock(logWriteMutex());
 	FILE* fp;
+	// Why the log file refused the line, when it went to the fallback file.
+	unsigned long refusedError = 0;
+	bool fellBack = false;
 	if (presetFP == nullptr)
 	{
 		// Preserve pre-existing ANSI bytes rather than guessing their code page
@@ -152,7 +156,14 @@ void Logging::log(const char* file, int line, const void* caller, bool trace, co
 		// (testLogKeepsUnicodeAndWin32ErrorNumbers, audit #467 TD-12).
 		errno_t err = openLogForAppend(&fp, logPath);
 		if (err != 0)
-			return;
+		{
+			// A line lost here leaves nothing to tell that it was ever
+			// written (#575: an application whose every line was missing).
+			_get_doserrno(&refusedError);
+			if (fallbackPath.empty() || openLogForAppend(&fp, fallbackPath) != 0)
+				return;
+			fellBack = true;
+		}
 	}
 	else
 	{
@@ -177,6 +188,8 @@ void Logging::log(const char* file, int line, const void* caller, bool trace, co
 			___st.wYear, ___st.wMonth, ___st.wDay, ___st.wHour, ___st.wMinute, ___st.wSecond, ___st.wMilliseconds, threadId, static_cast<DWORD>(reinterpret_cast<uintptr_t>(caller)), file, line);
 	}
 
+	if (fellBack)
+		fwprintf(fp, L"(not written to %s: error %lu) ", logPath.c_str(), refusedError);
 	if (trace)
 		fwprintf(fp, L"(TRACE) ");
 
@@ -233,17 +246,20 @@ void Logging::useDefaultApoLog()
 	std::lock_guard<std::mutex> lock(logStateMutex());
 	presetFP = nullptr;
 	logPath.clear();
+	fallbackPath.clear();
 	enableTrace.store(false);
 	compact = false;
 	useConsoleColors = false;
 	initialized.store(false, std::memory_order_release);
 }
 
-void Logging::useFile(const std::wstring& path, bool traceEnabled, bool compactOutput, bool consoleColors)
+void Logging::useFile(const std::wstring& path, bool traceEnabled, bool compactOutput, bool consoleColors,
+	const std::wstring& fallback)
 {
 	std::lock_guard<std::mutex> lock(logStateMutex());
 	presetFP = nullptr;
 	logPath = path;
+	fallbackPath = fallback;
 	enableTrace.store(traceEnabled);
 	compact = compactOutput;
 	useConsoleColors = consoleColors;
@@ -265,7 +281,10 @@ bool Logging::useUserFile(const std::wstring& fileName, bool traceEnabled, bool 
 	// Do not rotate APO/ASIO logs from an audio process or from log().
 	const DWORD rotationError = fileName == L"Editor.log" || fileName == L"DeviceSelector.log"
 		? rotateLargeGuiLog(path) : ERROR_SUCCESS;
-	useFile(path, traceEnabled, compactOutput, consoleColors);
+	wchar_t temp[MAX_PATH + 1] = {};
+	const DWORD tempLength = GetTempPathW(MAX_PATH + 1, temp);
+	const std::wstring fallback = tempLength > 0 && tempLength <= MAX_PATH ? std::wstring(temp) + fileName : std::wstring();
+	useFile(path, traceEnabled, compactOutput, consoleColors, fallback);
 	if (rotationError != ERROR_SUCCESS)
 		LogFStatic(L"Could not rotate the startup log (error %lu); keeping the existing file", rotationError);
 	return true;
@@ -276,6 +295,7 @@ void Logging::useStream(FILE* fp, bool traceEnabled, bool compactOutput, bool co
 	std::lock_guard<std::mutex> lock(logStateMutex());
 	presetFP = fp;
 	logPath.clear();
+	fallbackPath.clear();
 	enableTrace.store(traceEnabled);
 	compact = compactOutput;
 	useConsoleColors = consoleColors;

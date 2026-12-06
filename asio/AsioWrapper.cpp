@@ -12,6 +12,7 @@
 #include "services/logging/Logging.h"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -92,6 +93,7 @@ namespace eapo::asio
 
 	AsioWrapper::~AsioWrapper()
 	{
+		LogF(L"ASIO wrapper: the application released the driver");
 		// A host that releases the driver without disposing its buffers still
 		// gets a clean teardown: stop the target and close the processor.
 		if (state() == State::Running)
@@ -133,22 +135,48 @@ namespace eapo::asio
 		copyErrorMessage(errorMessage_, message);
 	}
 
+	bool AsioWrapper::answerIsNew(Call call, std::initializer_list<int64_t> answer) noexcept
+	{
+		if (state() == State::Running)
+			return false;
+		uint64_t key = 1469598103934665603ull ^ static_cast<uint64_t>(call);
+		for (const int64_t part : answer)
+		{
+			key ^= static_cast<uint64_t>(part);
+			key *= 1099511628211ull;
+		}
+		std::lock_guard<std::mutex> lock(answersMutex_);
+		const uint64_t* const first = loggedAnswers_;
+		const uint64_t* const logged = first + loggedAnswerCount_;
+		if (std::find(first, logged, key) != logged || loggedAnswerCount_ == std::size(loggedAnswers_))
+			return false;
+		loggedAnswers_[loggedAnswerCount_++] = key;
+		return true;
+	}
+
 	ASIOBool AsioWrapper::init(void* sysHandle)
 	{
 		// Hosts init every listed driver to enumerate it, sometimes twice; a
 		// second init on a live instance is a yes, not a restart. The
 		// processor is never touched here (decision 6).
 		if (state() != State::Loaded)
+		{
+			if (answerIsNew(Call::Init, {1}))
+				LogF(L"ASIO wrapper: init again: ASIOTrue, already initialized");
 			return ASIOTrue;
+		}
 		if (target_->init(sysHandle) == ASIOFalse)
 		{
 			char message[errorMessageBytes] = {};
 			target_->getErrorMessage(message);
 			setError(message);
+			LogF(L"ASIO wrapper: init: ASIOFalse (%S)", message[0] != '\0' ? message : "no message");
 			return ASIOFalse;
 		}
 		errorMessage_[0] = '\0';
 		state_.store(State::Initialized, std::memory_order_release);
+		if (answerIsNew(Call::Init, {0}))
+			LogF(L"ASIO wrapper: init: ASIOTrue");
 		return ASIOTrue;
 	}
 
@@ -194,17 +222,25 @@ namespace eapo::asio
 
 	ASIOError AsioWrapper::getChannels(long* numInputChannels, long* numOutputChannels)
 	{
+		ASIOError error = ASE_OK;
 		if (!loopbackEnabled())
-			return target_->getChannels(numInputChannels, numOutputChannels);
-		long inputs = 0, outputs = 0;
-		const ASIOError error = target_->getChannels(&inputs, &outputs);
-		if (error == ASE_OK)
+			error = target_->getChannels(numInputChannels, numOutputChannels);
+		else
 		{
-			if (numInputChannels != nullptr)
-				*numInputChannels = inputs + outputs;
-			if (numOutputChannels != nullptr)
-				*numOutputChannels = outputs;
+			long inputs = 0, outputs = 0;
+			error = target_->getChannels(&inputs, &outputs);
+			if (error == ASE_OK)
+			{
+				if (numInputChannels != nullptr)
+					*numInputChannels = inputs + outputs;
+				if (numOutputChannels != nullptr)
+					*numOutputChannels = outputs;
+			}
 		}
+		const long in = error == ASE_OK && numInputChannels != nullptr ? *numInputChannels : -1;
+		const long out = error == ASE_OK && numOutputChannels != nullptr ? *numOutputChannels : -1;
+		if (answerIsNew(Call::Channels, {error, in, out}))
+			LogF(L"ASIO wrapper: getChannels: in %ld out %ld, %S", in, out, resultName(error));
 		return error;
 	}
 
@@ -239,12 +275,24 @@ namespace eapo::asio
 			if (outputLatency != nullptr)
 				*outputLatency = static_cast<long>(std::ceil(*outputLatency * applicationRate_ / format_.sampleRate)) + static_cast<long>(bridge_->outputLatencyFrames());
 		}
+		const long in = error == ASE_OK && inputLatency != nullptr ? *inputLatency : -1;
+		const long out = error == ASE_OK && outputLatency != nullptr ? *outputLatency : -1;
+		if (answerIsNew(Call::Latencies, {error, in, out}))
+			LogF(L"ASIO wrapper: getLatencies: in %ld out %ld, %S", in, out, resultName(error));
 		return error;
 	}
 
 	ASIOError AsioWrapper::getBufferSize(long* minSize, long* maxSize, long* preferredSize, long* granularity)
 	{
-		return target_->getBufferSize(minSize, maxSize, preferredSize, granularity);
+		const ASIOError error = target_->getBufferSize(minSize, maxSize, preferredSize, granularity);
+		const long minimum = error == ASE_OK && minSize != nullptr ? *minSize : -1;
+		const long maximum = error == ASE_OK && maxSize != nullptr ? *maxSize : -1;
+		const long preferred = error == ASE_OK && preferredSize != nullptr ? *preferredSize : -1;
+		const long step = error == ASE_OK && granularity != nullptr ? *granularity : -1;
+		if (answerIsNew(Call::BufferSize, {error, minimum, maximum, preferred, step}))
+			LogF(L"ASIO wrapper: getBufferSize: min %ld max %ld preferred %ld granularity %ld, %S",
+				minimum, maximum, preferred, step, resultName(error));
+		return error;
 	}
 
 	// The rate and buffer calls an application makes are logged, with what
@@ -258,27 +306,28 @@ namespace eapo::asio
 		const ASIOError result = resamplingDeviceRate(deviceRate)
 			? (rateplan::accepts(sampleRate, deviceRate, options_.allowResampling) ? ASE_OK : ASE_NoClock)
 			: target_->canSampleRate(sampleRate);
-		const ASIOSampleRate* const first = loggedRates_;
-		const ASIOSampleRate* const logged = first + loggedRateCount_;
-		if (std::find(first, logged, sampleRate) == logged && loggedRateCount_ < std::size(loggedRates_))
-		{
-			loggedRates_[loggedRateCount_++] = sampleRate;
-			LogFStatic(L"ASIO wrapper: canSampleRate(%.0f): %S", sampleRate, resultName(result));
-		}
+		if (answerIsNew(Call::CanSampleRate, {std::bit_cast<int64_t>(sampleRate), result}))
+			LogF(L"ASIO wrapper: canSampleRate(%.0f): %S", sampleRate, resultName(result));
 		return result;
 	}
 
 	ASIOError AsioWrapper::getSampleRate(ASIOSampleRate* sampleRate)
 	{
 		ASIOSampleRate deviceRate = 0.0;
+		ASIOError error = ASE_OK;
 		if (resamplingDeviceRate(deviceRate))
 		{
 			if (sampleRate == nullptr)
-				return ASE_InvalidParameter;
-			*sampleRate = rateplan::applicationRate(deviceRate, chosenRate_, applicationRate_, state() >= State::Prepared);
-			return ASE_OK;
+				error = ASE_InvalidParameter;
+			else
+				*sampleRate = rateplan::applicationRate(deviceRate, chosenRate_, applicationRate_, state() >= State::Prepared);
 		}
-		return target_->getSampleRate(sampleRate);
+		else
+			error = target_->getSampleRate(sampleRate);
+		const ASIOSampleRate rate = error == ASE_OK && sampleRate != nullptr ? *sampleRate : -1.0;
+		if (answerIsNew(Call::SampleRate, {std::bit_cast<int64_t>(rate), error}))
+			LogF(L"ASIO wrapper: getSampleRate: %.0f Hz, %S", rate, resultName(error));
+		return error;
 	}
 
 	ASIOError AsioWrapper::setSampleRate(ASIOSampleRate sampleRate)
@@ -292,14 +341,14 @@ namespace eapo::asio
 		{
 			if (!rateplan::accepts(sampleRate, deviceRate, options_.allowResampling))
 			{
-				LogFStatic(L"ASIO wrapper: setSampleRate(%.0f) refused: the device runs at %.0f Hz and the entry %S",
+				LogF(L"ASIO wrapper: setSampleRate(%.0f) refused: the device runs at %.0f Hz and the entry %S",
 					sampleRate, deviceRate, options_.allowResampling ? "cannot convert between the two" : "does not allow resampling");
 				return ASE_NoClock;
 			}
 			const bool changed = rateplan::rateChanged(chosenRate_, applicationRate_, sampleRate);
 			chosenRate_ = sampleRate;
 			const bool reset = changed && state() >= State::Prepared;
-			LogFStatic(L"ASIO wrapper: setSampleRate(%.0f) with the device at %.0f Hz%S", sampleRate, deviceRate,
+			LogF(L"ASIO wrapper: setSampleRate(%.0f) with the device at %.0f Hz%S", sampleRate, deviceRate,
 				reset ? "; the buffers were already created, so the application is asked to reset" : "");
 			if (reset)
 			{
@@ -312,7 +361,7 @@ namespace eapo::asio
 			return ASE_OK;
 		}
 		const ASIOError result = target_->setSampleRate(sampleRate);
-		LogFStatic(L"ASIO wrapper: setSampleRate(%.0f) passed to the driver: %S", sampleRate, resultName(result));
+		LogF(L"ASIO wrapper: setSampleRate(%.0f) passed to the driver: %S", sampleRate, resultName(result));
 		return result;
 	}
 
@@ -346,52 +395,69 @@ namespace eapo::asio
 
 	ASIOError AsioWrapper::getChannelInfo(ASIOChannelInfo* info)
 	{
-		if (info != nullptr && info->isInput != ASIOFalse && loopbackEnabled())
-		{
-			long inputs = 0, outputs = 0;
-			ASIOError error = target_->getChannels(&inputs, &outputs);
-			if (error != ASE_OK)
-				return error;
-			if (info->channel >= inputs && info->channel < inputs + outputs)
+		const ASIOError result = [this, info]() -> ASIOError {
+			if (info != nullptr && info->isInput != ASIOFalse && loopbackEnabled())
 			{
-				ASIOChannelInfo outputInfo = {};
-				outputInfo.channel = info->channel - inputs;
-				outputInfo.isInput = ASIOFalse;
-				error = target_->getChannelInfo(&outputInfo);
+				long inputs = 0, outputs = 0;
+				ASIOError error = target_->getChannels(&inputs, &outputs);
 				if (error != ASE_OK)
 					return error;
-				info->isActive = outputInfo.isActive;
-				info->channelGroup = 0;
-				info->type = outputInfo.type;
-				std::snprintf(info->name, sizeof(info->name), "Loopback Out %ld", outputInfo.channel + 1);
-				if (options_.float64Samples)
+				if (info->channel >= inputs && info->channel < inputs + outputs)
 				{
-					SampleCodec targetCodec;
-					if (findSampleCodec(info->type, targetCodec))
-						info->type = ASIOSTFloat64LSB;
+					ASIOChannelInfo outputInfo = {};
+					outputInfo.channel = info->channel - inputs;
+					outputInfo.isInput = ASIOFalse;
+					error = target_->getChannelInfo(&outputInfo);
+					if (error != ASE_OK)
+						return error;
+					info->isActive = outputInfo.isActive;
+					info->channelGroup = 0;
+					info->type = outputInfo.type;
+					std::snprintf(info->name, sizeof(info->name), "Loopback Out %ld", outputInfo.channel + 1);
+					if (options_.float64Samples)
+					{
+						SampleCodec targetCodec;
+						if (findSampleCodec(info->type, targetCodec))
+							info->type = ASIOSTFloat64LSB;
+					}
+					return ASE_OK;
 				}
-				return ASE_OK;
 			}
-		}
 
-		const ASIOError error = target_->getChannelInfo(info);
-		if (error == ASE_OK && info != nullptr && options_.float64Samples)
+			const ASIOError error = target_->getChannelInfo(info);
+			if (error == ASE_OK && info != nullptr && options_.float64Samples)
+			{
+				SampleCodec targetCodec;
+				if (findSampleCodec(info->type, targetCodec))
+					info->type = ASIOSTFloat64LSB;
+			}
+			return error;
+		}();
+		if (info != nullptr && answerIsNew(Call::ChannelInfo, {result, info->channel, info->isInput, info->type, info->isActive}))
 		{
-			SampleCodec targetCodec;
-			if (findSampleCodec(info->type, targetCodec))
-				info->type = ASIOSTFloat64LSB;
+			char name[sizeof(info->name) + 1] = {};
+			std::memcpy(name, info->name, sizeof(info->name));
+			LogF(L"ASIO wrapper: getChannelInfo(%S %ld): type %ld, active %ld, group %ld, name \"%S\", %S",
+				info->isInput != ASIOFalse ? "in" : "out", info->channel, info->type, info->isActive, info->channelGroup,
+				result == ASE_OK ? name : "", resultName(result));
 		}
-		return error;
+		return result;
 	}
 
 	ASIOError AsioWrapper::controlPanel()
 	{
-		return target_->controlPanel();
+		const ASIOError error = target_->controlPanel();
+		if (answerIsNew(Call::ControlPanel, {error}))
+			LogF(L"ASIO wrapper: controlPanel: %S", resultName(error));
+		return error;
 	}
 
 	ASIOError AsioWrapper::future(long selector, void* opt)
 	{
-		return target_->future(selector, opt);
+		const ASIOError error = target_->future(selector, opt);
+		if (answerIsNew(Call::Future, {selector, error}))
+			LogF(L"ASIO wrapper: future(%ld): %S", selector, resultName(error));
+		return error;
 	}
 
 	bool AsioWrapper::resamplingDeviceRate(ASIOSampleRate& rate)
@@ -403,7 +469,7 @@ namespace eapo::asio
 		if (!rateUnavailableLogged_)
 		{
 			rateUnavailableLogged_ = true;
-			LogFStatic(L"ASIO wrapper: the target did not report a sample rate; following the application's rate");
+			LogF(L"ASIO wrapper: the target did not report a sample rate; following the application's rate");
 		}
 		return false;
 	}
@@ -558,6 +624,7 @@ namespace eapo::asio
 			else if (host_.calls.bufferSwitch != nullptr)
 				host_.calls.bufferSwitch(applicationIndex_, direct);
 			applicationCalls_.fetch_add(1, std::memory_order_release);
+			applicationReturns_.fetch_add(1, std::memory_order_relaxed);
 			// Output is taken when bufferSwitch returns, even with outputReady.
 			// A host filling later on another thread is one buffer late, as it
 			// is on the unconverted path without outputReady.
@@ -778,7 +845,7 @@ namespace eapo::asio
 			// until the quarantined callback leaves. createBuffers refuses to
 			// publish another snapshot while this pointer is live.
 			quarantinedCallbacks_ = retired;
-			LogFStatic(L"ASIO wrapper: a callback from the driver was still running 2 s after %S; its buffers are kept, not freed", during);
+			LogF(L"ASIO wrapper: a callback from the driver was still running 2 s after %S; its buffers are kept, not freed", during);
 		}
 		return drained;
 	}
@@ -918,10 +985,15 @@ namespace eapo::asio
 	{
 		const ASIOError result = openBuffers(bufferInfos, numChannels, bufferSize, callbacks);
 		if (result == ASE_OK)
-			LogFStatic(L"ASIO wrapper: createBuffers(%ld channels, %ld frames): ASE_OK, the application at %.0f Hz, the device at %.0f Hz with %ld frames",
+		{
+			LogF(L"ASIO wrapper: createBuffers(%ld channels, %ld frames): ASE_OK, the application at %.0f Hz, the device at %.0f Hz with %ld frames",
 				numChannels, bufferSize, applicationRate_, format_.sampleRate, deviceFrames_);
+			LogF(L"ASIO wrapper: the application takes time info %S, reset requests %S, latency changes %S",
+				host_.supportsTimeInfo ? "yes" : "no", host_.supportsResetRequest ? "yes" : "no",
+				host_.supportsLatenciesChanged ? "yes" : "no");
+		}
 		else
-			LogFStatic(L"ASIO wrapper: createBuffers(%ld channels, %ld frames): %S (%S)",
+			LogF(L"ASIO wrapper: createBuffers(%ld channels, %ld frames): %S (%S)",
 				numChannels, bufferSize, resultName(result), errorMessage_[0] != '\0' ? errorMessage_ : "no message");
 		return result;
 	}
@@ -1044,13 +1116,13 @@ namespace eapo::asio
 		}
 		catch (const std::exception& e)
 		{
-			LogFStatic(L"ASIO wrapper: stream processor open threw a C++ exception: %S", e.what());
+			LogF(L"ASIO wrapper: stream processor open threw a C++ exception: %S", e.what());
 			report.status = OpenReport::Status::Unavailable;
 			copyErrorMessage(report.message, "EQ APO XT engine host failed while opening the stream");
 		}
 		catch (...)
 		{
-			LogFStatic(L"ASIO wrapper: stream processor open threw an exception of unknown type");
+			LogF(L"ASIO wrapper: stream processor open threw an exception of unknown type");
 			report.status = OpenReport::Status::Unavailable;
 			copyErrorMessage(report.message, "EQ APO XT engine host failed while opening the stream");
 		}
@@ -1086,10 +1158,14 @@ namespace eapo::asio
 		if (state() == State::Running)
 			stop();
 		if (state() != State::Prepared)
+		{
+			LogF(L"ASIO wrapper: disposeBuffers: ASE_InvalidMode, no buffers were created");
 			return ASE_InvalidMode;
+		}
+		LogF(L"ASIO wrapper: disposeBuffers");
 		const double staleRate = staleDeviceRate_.exchange(0.0, std::memory_order_relaxed);
 		if (staleRate > 0.0)
-			LogFStatic(L"ASIO wrapper: the device reported %.1f Hz while the entry was converting to %.1f Hz; it stayed silent until the application reopened it",
+			LogF(L"ASIO wrapper: the device reported %.1f Hz while the entry was converting to %.1f Hz; it stayed silent until the application reopened it",
 				staleRate, format_.sampleRate);
 
 		// Refuse new switches first, then retire callbacks. The target and
@@ -1104,12 +1180,19 @@ namespace eapo::asio
 	ASIOError AsioWrapper::start()
 	{
 		if (state() != State::Prepared)
+		{
+			LogF(L"ASIO wrapper: start: ASE_InvalidMode, %S", state() == State::Running ? "already running" : "no buffers were created");
 			return ASE_InvalidMode;
+		}
 		if (processorGone_.load(std::memory_order_acquire))
 		{
 			setError("EQ APO XT engine host went away; reopen the device");
+			LogF(L"ASIO wrapper: start: ASE_HWMalfunction, the engine host went away");
 			return ASE_HWMalfunction;
 		}
+		deviceSwitches_.store(0, std::memory_order_relaxed);
+		applicationReturns_.store(0, std::memory_order_relaxed);
+		outputReadyCalls_.store(0, std::memory_order_relaxed);
 		pendingOutputIndex_.store(-1, std::memory_order_release);
 		std::fill(loopbackSamples_.begin(), loopbackSamples_.end(), 0.0);
 		if (bridge_ != nullptr)
@@ -1125,22 +1208,44 @@ namespace eapo::asio
 		if (error != ASE_OK)
 		{
 			state_.store(State::Prepared, std::memory_order_release);
-			LogFStatic(L"ASIO wrapper: start: the driver answered %S", resultName(error));
+			LogF(L"ASIO wrapper: start: the driver answered %S", resultName(error));
 		}
+		else
+			LogF(L"ASIO wrapper: start: ASE_OK");
 		return error;
 	}
 
 	ASIOError AsioWrapper::stop()
 	{
 		if (state() != State::Running)
+		{
+			LogF(L"ASIO wrapper: stop: ASE_InvalidMode, not running");
 			return ASE_InvalidMode;
+		}
 		const ASIOError error = target_->stop();
 		state_.store(State::Prepared, std::memory_order_release);
+		// The device's callbacks have ended, so the counts are final. A stream
+		// with switches but no returns had its application stuck in bufferSwitch;
+		// one without switches never heard from the device.
+		const unsigned out = slotOf(Direction::Output);
+		const unsigned in = slotOf(Direction::Input);
+		LogF(L"ASIO wrapper: stop: %S after %llu buffer switches from the device; the application returned from %llu "
+			L"and called outputReady %llu times; blocks out %llu in %llu, late out %llu in %llu, gone out %llu in %llu",
+			resultName(error), static_cast<unsigned long long>(deviceSwitches_.load(std::memory_order_relaxed)),
+			static_cast<unsigned long long>(applicationReturns_.load(std::memory_order_relaxed)),
+			static_cast<unsigned long long>(outputReadyCalls_.load(std::memory_order_relaxed)),
+			static_cast<unsigned long long>(stats_.blocks[out]), static_cast<unsigned long long>(stats_.blocks[in]),
+			static_cast<unsigned long long>(stats_.late[out]), static_cast<unsigned long long>(stats_.late[in]),
+			static_cast<unsigned long long>(stats_.gone[out]), static_cast<unsigned long long>(stats_.gone[in]));
 		return error;
 	}
 
 	ASIOError AsioWrapper::outputReady()
 	{
+		if (state() == State::Running)
+			outputReadyCalls_.fetch_add(1, std::memory_order_relaxed);
+		else if (answerIsNew(Call::OutputReady, {static_cast<int64_t>(state())}))
+			LogF(L"ASIO wrapper: outputReady called before start");
 		hostUsesOutputReady_.store(true, std::memory_order_release);
 		if (bridge_ != nullptr)
 			return targetOutputReady_;
@@ -1179,6 +1284,7 @@ namespace eapo::asio
 	{
 		if (state() != State::Running || index < 0 || index > 1)
 			return;
+		deviceSwitches_.fetch_add(1, std::memory_order_relaxed);
 
 		if (bridge_ != nullptr)
 		{
@@ -1210,6 +1316,7 @@ namespace eapo::asio
 		{
 			host_.calls.bufferSwitch(index, direct);
 		}
+		applicationReturns_.fetch_add(1, std::memory_order_relaxed);
 
 		if (!hostUsesOutputReady_.load(std::memory_order_acquire))
 		{

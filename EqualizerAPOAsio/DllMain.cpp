@@ -28,6 +28,7 @@
 #include "asio/Win32HostLink.h"
 #include "asio/WrapperRecord.h"
 #include "platform/windows/GuidText.h"
+#include "version.h"
 #include "services/logging/Logging.h"
 #include "services/registry/RegistryError.h"
 #include "services/registry/WindowsRegistry.h"
@@ -52,7 +53,22 @@ namespace
 		if (loggingReady)
 			return;
 		loggingReady = true;
-		Logging::useUserFile(L"EqualizerAPOAsio.log", false, false, false);
+		// Which application loaded the wrapper heads every session in the log:
+		// several applications share one file, and an application whose calls
+		// left no line at all is a finding too (#575, Adobe Audition).
+		wchar_t image[MAX_PATH] = {};
+		if (GetModuleFileNameW(nullptr, image, MAX_PATH) == 0)
+			wcscpy_s(image, L"an unknown program");
+		if (!Logging::useUserFile(L"EqualizerAPOAsio.log", false, false, false))
+		{
+			// No %LOCALAPPDATA% for this process, or its folder cannot be made.
+			wchar_t temp[MAX_PATH + 1] = {};
+			const DWORD length = GetTempPathW(MAX_PATH + 1, temp);
+			if (length > 0 && length <= MAX_PATH && wcscat_s(temp, L"EqualizerAPOAsio.log") == 0)
+				Logging::useFile(temp, false, false, false);
+		}
+		LogFStatic(L"ASIO wrapper %d.%d.%d loaded into %s (process %lu)", MAJOR, MINOR, REVISION, image,
+			GetCurrentProcessId());
 	}
 
 	// The processor a registered wrapper runs: the engine host over the

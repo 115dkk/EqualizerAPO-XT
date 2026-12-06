@@ -157,9 +157,12 @@ void Logging::useDefaultApoLog()
 	useStream(stderr, false, false, false);
 }
 
-void Logging::useFile(const std::wstring& path, bool trace, bool compactValue, bool colors)
+void Logging::useFile(const std::wstring& path, bool trace, bool compactValue, bool colors,
+	const std::wstring& fallback)
 {
 	OwnedLogFile opened(std::fopen(text::toUtf8(path).c_str(), "ab"), &std::fclose);
+	if (opened == nullptr && !fallback.empty())
+		opened.reset(std::fopen(text::toUtf8(fallback).c_str(), "ab"));
 	std::lock_guard<std::mutex> lock(logMutex());
 	ownedLogFile() = std::move(opened);
 	presetFP = ownedLogFile() != nullptr ? ownedLogFile().get() : stderr;

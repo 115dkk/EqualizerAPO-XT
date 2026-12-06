@@ -14,6 +14,19 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+- **ASIO: the logs show which program opened an entry and where it
+  stopped.** On v2.97.2 Adobe Audition marks an endpoint entry "Not
+  working" at every sample rate, while foobar2000 and REW still open it.
+  The logs a user sent could not say why: the engine host served streams
+  from Audition, but `EqualizerAPOAsio.log` had not one line from it. The
+  cause has not been found yet. The wrapper now writes which program loaded
+  it, every call the program makes with the answer (each answer once), and,
+  when a stream stops, how many buffers the device delivered and how many
+  the program returned from. A line the log file cannot take goes to
+  `EqualizerAPOAsio.log` in `%TEMP%` instead, with the reason, and the
+  engine host log names the program behind each stream.
+  ([#575](https://github.com/115dkk/EqualizerAPO-XT/issues/575))
+
 ## v2.97.2 — 2026-12-06
 
 - **Editor: the Legacy editor has a Dither row.** In the Legacy editor a

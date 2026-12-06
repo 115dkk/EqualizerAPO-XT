@@ -6,6 +6,7 @@
 
 #include "asio/EngineHostCore.h"
 
+#include <cwchar>
 #include <exception>
 #include <memory>
 #include <vector>
@@ -151,6 +152,25 @@ namespace eapo::asio
 			return options.abandon != nullptr && options.abandon->load();
 		}
 
+		// The file name of the program that opened a stream, for the line
+		// that starts serving it: the host log is where a stream shows even
+		// when the application's own wrapper log stays empty (#575).
+		void programName(uint32_t pid, wchar_t* name, DWORD capacity) noexcept
+		{
+			wcscpy_s(name, capacity, L"an unknown program");
+			HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+			if (process == nullptr)
+				return;
+			wchar_t path[MAX_PATH * 2] = {};
+			DWORD length = MAX_PATH * 2;
+			if (QueryFullProcessImageNameW(process, 0, path, &length) && length > 0)
+			{
+				const wchar_t* file = std::wcsrchr(path, L'\\');
+				wcscpy_s(name, capacity, file != nullptr ? file + 1 : path);
+			}
+			CloseHandle(process);
+		}
+
 		// ServeOptions::traceSlowUs: blocks whose wake-up, core move or
 		// engine call reached the threshold, or that were acquired after the
 		// next block was already published, kept in a fixed table and logged
@@ -254,9 +274,13 @@ namespace eapo::asio
 			if (options.registry != nullptr)
 				publishFacts(*options.registry, format);
 			ProAudioScope priority(options.proAudio);
+			const uint32_t producerPid = consumer.header().producerPid;
+			wchar_t program[MAX_PATH] = {};
+			programName(producerPid, program, MAX_PATH);
 			// Whether MMCSS took the thread, for the log a late stream is read from.
-			LogFStatic(L"ASIO host: serving %s at %.0f Hz, %u frames, out %u in %u, pro audio %s",
-				format.deviceName, format.sampleRate, format.frames, format.channels[0], format.channels[1], priority.describe());
+			LogFStatic(L"ASIO host: serving %s at %.0f Hz, %u frames, out %u in %u, pro audio %s, for %s (process %u)",
+				format.deviceName, format.sampleRate, format.frames, format.channels[0], format.channels[1], priority.describe(),
+				program, producerPid);
 			CoreAvoidance avoidance;
 			std::unique_ptr<SlowTrace> slow = options.traceSlowUs != 0 ? std::make_unique<SlowTrace>() : nullptr;
 			RingConsumer::Acquired acquired;
