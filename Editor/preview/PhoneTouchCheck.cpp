@@ -184,13 +184,37 @@ W* nearest(QWidget* window, QWidget* viewport, const QList<W*>& widgets, int y)
 	return best;
 }
 
-// The card column: rows with a power button and a knob, like the cards.
+// A cell that acts on a press and on a double-click, as a routing board's
+// cell does: a press toggles the connection, a double-click opens its editor.
+class PressCell final : public QWidget
+{
+public:
+	using QWidget::QWidget;
+
+	int presses = 0;
+	int doubleClicks = 0;
+
+protected:
+	void mousePressEvent(QMouseEvent*) override
+	{
+		++presses;
+	}
+
+	void mouseDoubleClickEvent(QMouseEvent*) override
+	{
+		++doubleClicks;
+	}
+};
+
+// The card column: rows with a power button, a knob and a cell, like the
+// cards.
 struct Column
 {
 	QWidget window;
 	QScrollArea* area = nullptr;
 	QList<QPushButton*> powers;
 	QList<AudioKnob*> knobs;
+	QList<PressCell*> cells;
 	int clicks = 0;
 	int resets = 0;
 
@@ -216,12 +240,16 @@ struct Column
 			knob->setFixedSize(56, 56);
 			knob->setValue(50);
 			QObject::connect(knob, &AudioKnob::resetRequested, knob, [this]() { ++resets; });
+			auto* cell = new PressCell(row);
+			cell->setFixedSize(48, 48);
 			line->addWidget(power);
 			line->addWidget(knob);
+			line->addWidget(cell);
 			line->addWidget(new QLabel(QStringLiteral("Filter %1").arg(i + 1), row), 1);
 			rows->addWidget(row);
 			powers.append(power);
 			knobs.append(knob);
+			cells.append(cell);
 		}
 		area->setWidget(content);
 		layout->addWidget(area);
@@ -320,6 +348,23 @@ void checkButtons()
 		settle(viewport);
 		report(QStringLiteral("tap_button"), column.clicks == 1 && power->isChecked() != checked,
 			QStringLiteral("clicks %1, toggled %2").arg(column.clicks).arg(yesNo(power->isChecked() != checked)));
+	}
+	{
+		// Two taps on a cell are the press, release, double-click and release
+		// a mouse makes: one press, one double-click. The second tap adds no
+		// press of its own, or a routing cell would toggle its connection back
+		// as its editor opens.
+		column.reset();
+		QTest::qWait(QGuiApplication::styleHints()->mouseDoubleClickInterval() + 100);
+		PressCell* cell = nearest(window, viewport, column.cells, lower);
+		const QPoint at = centreIn(window, cell);
+		tap(window, at);
+		QTest::qWait(60);
+		tap(window, at);
+		QTest::qWait(100);
+		settle(viewport);
+		report(QStringLiteral("double_tap_cell"), cell->presses == 1 && cell->doubleClicks == 1,
+			QStringLiteral("presses %1, double-clicks %2").arg(cell->presses).arg(cell->doubleClicks));
 	}
 	{
 		// A drag that starts soon after a tap elsewhere: Qt turns its press
