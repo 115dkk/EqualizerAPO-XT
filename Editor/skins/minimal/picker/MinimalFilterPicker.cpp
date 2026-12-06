@@ -205,13 +205,33 @@ void MinimalPickerIndexList::mousePressEvent(QMouseEvent* event)
 {
 	if (event->button() != Qt::LeftButton)
 		return;
+	pressedEntryIndex = -1;
 	const int row = rowAt(event->pos());
 	if (row < 0 || rowList[row].entryIndex < 0)
 		return;
 	selectedEntryIndex = rowList[row].entryIndex;
 	update();
+	// A finger's press is not yet a choice: a finger that rests and then
+	// scrolls has pressed too, and the shell's scroller then sends the
+	// release far away (PhoneScroll).
+	if (PhoneLayout::active())
+	{
+		pressedEntryIndex = selectedEntryIndex;
+		return;
+	}
 	if (onEntryActivated)
 		onEntryActivated(rowList[row].entryIndex);
+}
+
+void MinimalPickerIndexList::mouseReleaseEvent(QMouseEvent* event)
+{
+	const int pressed = pressedEntryIndex;
+	pressedEntryIndex = -1;
+	if (event->button() != Qt::LeftButton || pressed < 0)
+		return;
+	const int row = rowAt(event->pos());
+	if (row >= 0 && rowList[row].entryIndex == pressed && onEntryActivated)
+		onEntryActivated(pressed);
 }
 
 void MinimalPickerIndexList::mouseMoveEvent(QMouseEvent* event)

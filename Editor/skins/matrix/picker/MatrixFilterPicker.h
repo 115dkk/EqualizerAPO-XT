@@ -35,6 +35,7 @@ protected:
 	void keyPressEvent(QKeyEvent* event) override;
 	void mouseMoveEvent(QMouseEvent* event) override;
 	void mousePressEvent(QMouseEvent* event) override;
+	void mouseReleaseEvent(QMouseEvent* event) override;
 	void leaveEvent(QEvent* event) override;
 
 private:
@@ -86,6 +87,10 @@ private:
 	int cursorRow = -1; // index into visibleRows(activeBus)
 	int hoverBus = -1;  // bus cell under the mouse, -1 when none
 	QPointF lastPointer; // where the last mouse move landed (global)
+	// What a finger pressed on a phone, acted on if it lifts there: a bus on
+	// the rail, or an entry row of the active bus. -1 when none.
+	int pressedBus = -1;
+	int pressedRow = -1;
 
 	// Scaled metrics, computed per entry set.
 	int headerH = 0;

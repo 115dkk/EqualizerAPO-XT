@@ -56,7 +56,8 @@ public:
 	// not the selection block; the block follows it there.
 	void hoverFirstEntryForGallery();
 
-	// One click inserts (dropdown semantics, same as the neutral picker).
+	// One click inserts (dropdown semantics, same as the neutral picker). On
+	// a phone the line is inserted when the finger lifts on it.
 	std::function<void(int entryIndex)> onEntryActivated;
 
 	QSize sizeHint() const override;
@@ -65,6 +66,7 @@ protected:
 	void paintEvent(QPaintEvent* event) override;
 	void mousePressEvent(QMouseEvent* event) override;
 	void mouseMoveEvent(QMouseEvent* event) override;
+	void mouseReleaseEvent(QMouseEvent* event) override;
 
 private:
 	const SkinTokens skinTokens;
@@ -74,6 +76,8 @@ private:
 	QVector<int> rowTops;
 	int contentHeight = 0;
 	int selectedEntryIndex = -1;
+	// The entry a finger pressed on a phone, inserted if it lifts there.
+	int pressedEntryIndex = -1;
 	QPointF lastPointer;
 };
 

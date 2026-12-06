@@ -10,29 +10,39 @@
 #include <QAbstractButton>
 #include <QApplication>
 #include <QDir>
+#include <QDrag>
 #include <QFile>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
+#include <QPointer>
 #include <QListWidget>
 #include <QPushButton>
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QScroller>
 #include <QStyleFactory>
+#include <QStyleHints>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QVBoxLayout>
 
 #include "Editor/CustomStyle.h"
+#include "Editor/FilterTable.h"
+#include "Editor/MainWindow.h"
 #include "Editor/SkinManager.h"
 #include "Editor/helpers/EditorSettingsStore.h"
 #include "Editor/phone/BottomSheet.h"
 #include "Editor/phone/PhoneLayout.h"
+#include "Editor/phone/PhonePicker.h"
 #include "Editor/phone/PhoneScroll.h"
 #include "Editor/skins/ISkin.h"
 #include "Editor/skins/SkinThemeData.h"
 #include "Editor/widgets/AudioKnob.h"
+#include "Editor/widgets/FilterCardRow.h"
+#include "Editor/widgets/FilterCommandCatalog.h"
+#include "Editor/widgets/FilterPickerModel.h"
+#include "Editor/widgets/FilterPickerView.h"
 
 namespace PhoneTouchCheck
 {
@@ -88,6 +98,27 @@ void drag(QWidget* window, QPoint from, QPoint to, int steps, int restMs = 0, bo
 		move(window, from + (to - from) * step / steps);
 		if (step < steps || !flick)
 			QTest::qWait(StepMs);
+	}
+	lift(window, to);
+	QTest::qWait(StepMs);
+}
+
+// Like drag, but the finger's first move goes more sideways than up, just
+// past the distance a drag needs to start (PhoneScroll::DragStartMeters),
+// before it heads for to. A thumb often starts a scroll so.
+void sidewaysStartDrag(QWidget* window, QWidget* viewport, QPoint from, QPoint to, int steps)
+{
+	const int start = qRound(QScroller::scroller(viewport)->pixelPerMeter().y() * PhoneScroll::DragStartMeters);
+	const QPoint wobble(start * 7 / 10 + 1, -(start / 2 + 1));
+	press(window, from);
+	QTest::qWait(StepMs);
+	move(window, from + wobble);
+	QTest::qWait(StepMs);
+	const QPoint begin = from + wobble;
+	for (int step = 1; step <= steps; ++step)
+	{
+		move(window, begin + (to - begin) * step / steps);
+		QTest::qWait(StepMs);
 	}
 	lift(window, to);
 	QTest::qWait(StepMs);
@@ -153,13 +184,37 @@ W* nearest(QWidget* window, QWidget* viewport, const QList<W*>& widgets, int y)
 	return best;
 }
 
-// The card column: rows with a power button and a knob, like the cards.
+// A cell that acts on a press and on a double-click, as a routing board's
+// cell does: a press toggles the connection, a double-click opens its editor.
+class PressCell final : public QWidget
+{
+public:
+	using QWidget::QWidget;
+
+	int presses = 0;
+	int doubleClicks = 0;
+
+protected:
+	void mousePressEvent(QMouseEvent*) override
+	{
+		++presses;
+	}
+
+	void mouseDoubleClickEvent(QMouseEvent*) override
+	{
+		++doubleClicks;
+	}
+};
+
+// The card column: rows with a power button, a knob and a cell, like the
+// cards.
 struct Column
 {
 	QWidget window;
 	QScrollArea* area = nullptr;
 	QList<QPushButton*> powers;
 	QList<AudioKnob*> knobs;
+	QList<PressCell*> cells;
 	int clicks = 0;
 	int resets = 0;
 
@@ -185,12 +240,16 @@ struct Column
 			knob->setFixedSize(56, 56);
 			knob->setValue(50);
 			QObject::connect(knob, &AudioKnob::resetRequested, knob, [this]() { ++resets; });
+			auto* cell = new PressCell(row);
+			cell->setFixedSize(48, 48);
 			line->addWidget(power);
 			line->addWidget(knob);
+			line->addWidget(cell);
 			line->addWidget(new QLabel(QStringLiteral("Filter %1").arg(i + 1), row), 1);
 			rows->addWidget(row);
 			powers.append(power);
 			knobs.append(knob);
+			cells.append(cell);
 		}
 		area->setWidget(content);
 		layout->addWidget(area);
@@ -269,6 +328,18 @@ void checkButtons()
 				.arg(yesNo(power->isChecked() != checked)).arg(yesNo(power->isDown())).arg(scrolled));
 	}
 	{
+		// A scroll whose first move goes a little sideways still scrolls the
+		// column, which only scrolls up and down, and clicks nothing.
+		column.reset();
+		const QPoint from(Width - 60, lower);
+		const int before = column.offset();
+		sidewaysStartDrag(window, viewport, from, from - QPoint(0, pixels(viewport, 25)), 8);
+		settle(viewport);
+		const int scrolled = column.offset() - before;
+		report(QStringLiteral("sideways_start_drag_column"), column.clicks == 0 && scrolled > pixels(viewport, 5),
+			QStringLiteral("clicks %1, scrolled %2 px").arg(column.clicks).arg(scrolled));
+	}
+	{
 		// A tap still clicks.
 		column.reset();
 		QPushButton* power = nearest(window, viewport, column.powers, lower);
@@ -277,6 +348,44 @@ void checkButtons()
 		settle(viewport);
 		report(QStringLiteral("tap_button"), column.clicks == 1 && power->isChecked() != checked,
 			QStringLiteral("clicks %1, toggled %2").arg(column.clicks).arg(yesNo(power->isChecked() != checked)));
+	}
+	{
+		// Two taps on a cell are the press, release, double-click and release
+		// a mouse makes: one press, one double-click. The second tap adds no
+		// press of its own, or a routing cell would toggle its connection back
+		// as its editor opens.
+		column.reset();
+		QTest::qWait(QGuiApplication::styleHints()->mouseDoubleClickInterval() + 100);
+		PressCell* cell = nearest(window, viewport, column.cells, lower);
+		cell->presses = 0;
+		cell->doubleClicks = 0;
+		const QPoint at = centreIn(window, cell);
+		tap(window, at);
+		QTest::qWait(60);
+		tap(window, at);
+		QTest::qWait(100);
+		settle(viewport);
+		report(QStringLiteral("double_tap_cell"), cell->presses == 1 && cell->doubleClicks == 1,
+			QStringLiteral("presses %1, double-clicks %2").arg(cell->presses).arg(cell->doubleClicks));
+	}
+	{
+		// The same with a second tap held past the press delay: the press the
+		// scroller hands over then, before the finger lifts, is the double-click.
+		column.reset();
+		QTest::qWait(QGuiApplication::styleHints()->mouseDoubleClickInterval() + 100);
+		PressCell* cell = nearest(window, viewport, column.cells, lower);
+		cell->presses = 0;
+		cell->doubleClicks = 0;
+		const QPoint at = centreIn(window, cell);
+		tap(window, at);
+		QTest::qWait(60);
+		press(window, at);
+		QTest::qWait(int(PhoneScroll::PressDelaySeconds * 1000) + 100);
+		lift(window, at);
+		QTest::qWait(100);
+		settle(viewport);
+		report(QStringLiteral("double_tap_cell_held"), cell->presses == 1 && cell->doubleClicks == 1,
+			QStringLiteral("presses %1, double-clicks %2").arg(cell->presses).arg(cell->doubleClicks));
 	}
 	{
 		// A drag that starts soon after a tap elsewhere: Qt turns its press
@@ -296,6 +405,22 @@ void checkButtons()
 			column.clicks == 1 && power->isChecked() == checked && scrolled > pixels(viewport, 5),
 			QStringLiteral("clicks %1 (1 from the tap), toggled %2, scrolled %3 px").arg(column.clicks)
 				.arg(yesNo(power->isChecked() != checked)).arg(scrolled));
+	}
+	{
+		// A scroll that starts right after a tap, a finger's width from it,
+		// on labels away from the buttons. Qt makes the second press a
+		// double-click; it is not a double tap unless it lands on the first.
+		column.reset();
+		QTest::qWait(QGuiApplication::styleHints()->mouseDoubleClickInterval() + 100);
+		const QPoint tapped(Width - 60, lower);
+		tap(window, tapped);
+		const QPoint from = tapped + QPoint(0, PhoneLayout::TouchTarget / 2);
+		const int before = column.offset();
+		drag(window, from, from - QPoint(0, pixels(viewport, 25)), 8);
+		settle(viewport);
+		const int scrolled = column.offset() - before;
+		report(QStringLiteral("drag_right_after_tap_nearby_column"), column.clicks == 0 && scrolled > pixels(viewport, 5),
+			QStringLiteral("clicks %1, scrolled %2 px").arg(column.clicks).arg(scrolled));
 	}
 	{
 		// A tap on a list still flinging stops it and clicks nothing. The
@@ -491,6 +616,300 @@ void checkSheet()
 	QTest::qWait(100);
 	report(QStringLiteral("tap_sheet_row"), chosen == 1, QStringLiteral("chosen %1").arg(chosen));
 }
+
+// The picker entries FilterTable gives the sheet, from the catalogue.
+QList<FilterPickerEntry> catalogueEntries()
+{
+	QList<FilterPickerEntry> entries;
+	for (const FilterCommandCatalog::TemplateEntry& entry : FilterCommandCatalog::pickerTemplates())
+	{
+		const QString line = entry.line != nullptr ? QString::fromLatin1(entry.line) : QString();
+		entries.append({ FilterCommandCatalog::templatePath(entry), FilterCommandCatalog::templateName(entry),
+			line, filterTemplateDescription(line) });
+	}
+	return entries;
+}
+
+// Counts the drags an object starts as their parent: FilterTable creates its
+// QDrag as its own child. The child is looked at once its constructor has run.
+class DragCounter final : public QObject
+{
+public:
+	explicit DragCounter(QObject* parent)
+		: QObject(parent)
+	{
+		parent->installEventFilter(this);
+	}
+
+	int count = 0;
+
+protected:
+	bool eventFilter(QObject*, QEvent* event) override
+	{
+		if (event->type() == QEvent::ChildAdded)
+		{
+			const QPointer<QObject> child = static_cast<QChildEvent*>(event)->child();
+			QMetaObject::invokeMethod(this, [this, child]() {
+				if (qobject_cast<QDrag*>(child.data()) != nullptr)
+					++count;
+			}, Qt::QueuedConnection);
+		}
+		return false;
+	}
+};
+
+// The main window's own card list (MainWindow::addTab) with a configuration
+// of many filters. A finger that rests on a card's header and then moves
+// scrolls the list: it neither drags the card nor holds the list still.
+void checkCardList(const QString& skin)
+{
+	SkinManager::instance()->applySkin(skin, true);
+	const QString configPath = QDir(EditorSettingsStore::configDirectory()).filePath(QStringLiteral("touch-check.txt"));
+	{
+		QFile config(configPath);
+		if (!config.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text))
+		{
+			report(QStringLiteral("card_list_%1").arg(skin), false, QStringLiteral("cannot write %1").arg(configPath));
+			return;
+		}
+		config.write("Preamp: -6 dB\n");
+		for (int i = 0; i < 30; ++i)
+		{
+			config.write(QStringLiteral("Filter: ON PK Fc %1 Hz Gain -2 dB Q 1.41\n").arg(40 + i * 60).toLatin1());
+			// A Send card in the middle: its routing board scrolls sideways
+			// inside the list, which scrolls up and down.
+			if (i == 15)
+				config.write("Send: {0d6a0000-0000-4000-8000-000000000002} L=L R=R C=C LFE=LFE RL=RL RR=RR SL=SL SR=SR Latency=20\n");
+		}
+	}
+	MainWindow window(QDir(EditorSettingsStore::configDirectory()), nullptr);
+	window.probe().suppressPreferenceWrites();
+	window.resize(Width, Height);
+	window.load(configPath);
+	window.show();
+	if (!QTest::qWaitForWindowExposed(&window))
+		report(QStringLiteral("card_list_window_%1").arg(skin), false, QStringLiteral("the window was not exposed"));
+	QTest::qWait(500);
+
+	FilterTable* table = window.probe().currentFilterTable();
+	QScrollArea* area = nullptr;
+	for (QWidget* parent = table != nullptr ? table->parentWidget() : nullptr; parent != nullptr && area == nullptr;
+		parent = parent->parentWidget())
+		area = qobject_cast<QScrollArea*>(parent);
+	if (table == nullptr || area == nullptr || !QScroller::hasScroller(area->viewport()))
+	{
+		report(QStringLiteral("card_list_%1").arg(skin), false, QStringLiteral("no card list with a finger scroller"));
+		return;
+	}
+	QWidget* viewport = area->viewport();
+	QScrollBar* bar = area->verticalScrollBar();
+	const QList<QString> lines = table->getLines();
+	auto* drags = new DragCounter(table);
+	// On the phone a drag and drop starts after Qt's 10 px and a scroll after
+	// 2.5 mm, about 16 px at Android's 160 px per inch. This screen measures
+	// 2.5 mm as fewer pixels, so the drag threshold comes down in the same
+	// proportion, and the drag gets the head start it has on the phone.
+	const int startDragDistance = QApplication::startDragDistance();
+	QApplication::setStartDragDistance(qMax(1, qRound(QScroller::scroller(viewport)->pixelPerMeter().y()
+		* PhoneScroll::DragStartMeters * 10.0 / 16.0)));
+	auto middle = [&]() {
+		settle(viewport);
+		bar->setValue(bar->maximum() / 2);
+		QTest::qWait(50);
+	};
+	auto header = [&]() {
+		FilterCardRow* card = nearest(&window, viewport, table->findChildren<FilterCardRow*>(), Height * 2 / 3);
+		return card != nullptr ? card->mapTo(&window, card->getHeaderRect().center()) : QPoint();
+	};
+
+	{
+		// A finger that starts slowly moves a pixel or two per frame, so each
+		// threshold is met on its own pixel.
+		middle();
+		const QPoint from = header();
+		const int before = bar->value();
+		const int travel = pixels(viewport, 20);
+		drag(&window, from, from - QPoint(0, travel), travel, int(PhoneScroll::PressDelaySeconds * 1000) + 100);
+		settle(viewport);
+		const int scrolled = bar->value() - before;
+		const bool same = table->getLines() == lines;
+		report(QStringLiteral("rest_then_drag_card_header_%1").arg(skin),
+			!from.isNull() && same && drags->count == 0 && scrolled > pixels(viewport, 5),
+			QStringLiteral("scrolled %1 px, drags started %2, lines unchanged %3").arg(scrolled).arg(drags->count)
+				.arg(yesNo(same)));
+	}
+	{
+		middle();
+		const QPoint from = header();
+		const int before = bar->value();
+		sidewaysStartDrag(&window, viewport, from, from - QPoint(0, pixels(viewport, 25)), 8);
+		settle(viewport);
+		const int scrolled = bar->value() - before;
+		report(QStringLiteral("sideways_start_drag_card_list_%1").arg(skin), !from.isNull() && scrolled > pixels(viewport, 5),
+			QStringLiteral("scrolled %1 px").arg(scrolled));
+	}
+	QApplication::setStartDragDistance(startDragDistance);
+
+	// The Send card's routing board, eight channels wide: a sideways drag on it
+	// moves the board and leaves the list, which only scrolls up and down; a
+	// vertical one scrolls the list.
+	QAbstractScrollArea* board = nullptr;
+	for (QAbstractScrollArea* candidate : table->findChildren<QAbstractScrollArea*>())
+	{
+		if (QScroller::hasScroller(candidate->viewport()))
+			board = candidate;
+	}
+	if (board == nullptr)
+	{
+		report(QStringLiteral("send_board_%1").arg(skin), false, QStringLiteral("no routing board with a finger scroller"));
+		return;
+	}
+	settle(viewport);
+	area->ensureWidgetVisible(board, 0, Height / 4);
+	QTest::qWait(QGuiApplication::styleHints()->mouseDoubleClickInterval() + 100);
+	QScrollBar* boardBar = board->horizontalScrollBar();
+	boardBar->setValue(boardBar->maximum());
+	QTest::qWait(30);
+	const QPoint centre = board->viewport()->mapTo(&window, board->viewport()->rect().center());
+	{
+		const int listBefore = bar->value();
+		const int boardBefore = boardBar->value();
+		// Sideways, with the little vertical travel a real swipe has.
+		drag(&window, centre, centre + QPoint(pixels(viewport, 25), -pixels(viewport, 5)), 8);
+		settle(board->viewport());
+		settle(viewport);
+		const int listMoved = bar->value() - listBefore;
+		const int boardMoved = boardBar->value() - boardBefore;
+		report(QStringLiteral("sideways_drag_send_board_%1").arg(skin),
+			listMoved == 0 && (boardBar->maximum() == 0 || boardMoved != 0),
+			QStringLiteral("board range %1 px, board moved %2 px, list moved %3 px").arg(boardBar->maximum())
+				.arg(boardMoved).arg(listMoved));
+	}
+	{
+		QTest::qWait(QGuiApplication::styleHints()->mouseDoubleClickInterval() + 100);
+		const QPoint at = board->viewport()->mapTo(&window, board->viewport()->rect().center());
+		const int listBefore = bar->value();
+		drag(&window, at, at - QPoint(0, pixels(viewport, 25)), 8);
+		settle(board->viewport());
+		settle(viewport);
+		const int listMoved = bar->value() - listBefore;
+		report(QStringLiteral("vertical_drag_send_board_%1").arg(skin), listMoved > pixels(viewport, 5),
+			QStringLiteral("list moved %1 px").arg(listMoved));
+	}
+}
+
+// Each skin's own picker in the real sheet, readied as FilterTable readies it
+// on a phone (PhonePicker::prepare). Only a tap chooses a filter: a drag
+// that starts on an entry, at once, a little sideways or after a rest, scrolls
+// the list and chooses nothing.
+void checkSkinPicker(const QString& skin)
+{
+	SkinManager::instance()->applySkin(skin, true);
+	QWidget window;
+	window.resize(Width, Height);
+	window.show();
+	if (!QTest::qWaitForWindowExposed(&window))
+		report(QStringLiteral("skin_picker_window_%1").arg(skin), false, QStringLiteral("the window was not exposed"));
+	auto* sheet = new BottomSheet(&window);
+	FilterPickerView* view = SkinManager::instance()->createFilterPicker(sheet->panel());
+	view->setEntries(catalogueEntries());
+	sheet->setContentWidget(PhonePicker::prepare(view));
+	int chosen = 0;
+	QObject::connect(view, &FilterPickerView::entryChosen, &window, [&chosen](int) { ++chosen; });
+	sheet->open();
+	QTest::qWait(300);
+
+	// The list is the tallest scroll area on show in the sheet.
+	QAbstractScrollArea* list = nullptr;
+	for (QAbstractScrollArea* area : sheet->findChildren<QAbstractScrollArea*>())
+	{
+		if (area->isVisible() && (list == nullptr || area->viewport()->height() > list->viewport()->height()))
+			list = area;
+	}
+	// A picker that fits in the sheet (the Matrix board on a tall screen) has
+	// nothing to scroll; its drags must still choose nothing.
+	const bool fits = list != nullptr && list->verticalScrollBar()->maximum() == 0;
+	report(QStringLiteral("picker_scrolls_%1").arg(skin), list != nullptr && QScroller::hasScroller(list->viewport()),
+		list == nullptr ? QStringLiteral("no scroll area in the sheet")
+			: QStringLiteral("range %1 px, finger scroller %2").arg(list->verticalScrollBar()->maximum())
+				.arg(yesNo(QScroller::hasScroller(list->viewport()))));
+	auto scrolledEnough = [&](int scrolled, int travel) {
+		return fits ? scrolled == 0 : scrolled > travel / 5;
+	};
+	if (list == nullptr)
+	{
+		sheet->dismiss();
+		return;
+	}
+	QWidget* viewport = list->viewport();
+	QScrollBar* bar = list->verticalScrollBar();
+	// The spot of each drag was found by tapping it, and a press there soon
+	// after is a double tap, so every scenario waits out the double-click
+	// interval first.
+	auto middle = [&]() {
+		if (QScroller::hasScroller(viewport))
+			settle(viewport);
+		bar->setValue(bar->maximum() / 2);
+		QTest::qWait(QGuiApplication::styleHints()->mouseDoubleClickInterval() + 100);
+		chosen = 0;
+	};
+
+	// A spot that a tap turns into a choice, searched from the lower part of
+	// the list upwards (a heading or an empty cell chooses nothing).
+	middle();
+	QPoint entry;
+	const int x = viewport->width() * 2 / 3;
+	for (int y = viewport->height() * 3 / 4; y > viewport->height() / 3 && entry.isNull(); y -= PhoneLayout::TouchTarget / 2)
+	{
+		const QPoint at = viewport->mapTo(&window, QPoint(x, y));
+		tap(&window, at);
+		QTest::qWait(60);
+		if (chosen > 0)
+			entry = at;
+		chosen = 0;
+	}
+	report(QStringLiteral("tap_picker_%1").arg(skin), !entry.isNull(),
+		entry.isNull() ? QStringLiteral("no tap chose an entry") : QStringLiteral("a tap chose an entry"));
+	if (entry.isNull())
+	{
+		sheet->dismiss();
+		return;
+	}
+
+	const int travel = pixels(viewport, 25);
+	{
+		middle();
+		const int before = bar->value();
+		drag(&window, entry, entry - QPoint(0, travel), 8);
+		if (QScroller::hasScroller(viewport))
+			settle(viewport);
+		const int scrolled = bar->value() - before;
+		report(QStringLiteral("drag_picker_%1").arg(skin), chosen == 0 && scrolledEnough(scrolled, travel),
+			QStringLiteral("chosen %1, scrolled %2 px").arg(chosen).arg(scrolled));
+	}
+	{
+		middle();
+		const int before = bar->value();
+		sidewaysStartDrag(&window, viewport, entry, entry - QPoint(0, travel), 8);
+		if (QScroller::hasScroller(viewport))
+			settle(viewport);
+		const int scrolled = bar->value() - before;
+		report(QStringLiteral("sideways_start_drag_picker_%1").arg(skin), chosen == 0 && scrolledEnough(scrolled, travel),
+			QStringLiteral("chosen %1, scrolled %2 px").arg(chosen).arg(scrolled));
+	}
+	{
+		middle();
+		const int before = bar->value();
+		drag(&window, entry, entry - QPoint(0, travel), 8, int(PhoneScroll::PressDelaySeconds * 1000) + 100);
+		if (QScroller::hasScroller(viewport))
+			settle(viewport);
+		const int scrolled = bar->value() - before;
+		report(QStringLiteral("rest_then_drag_picker_%1").arg(skin), chosen == 0 && scrolledEnough(scrolled, travel),
+			QStringLiteral("chosen %1, scrolled %2 px").arg(chosen).arg(scrolled));
+	}
+	sheet->dismiss();
+	QTest::qWait(100);
+}
 }
 
 int run(const QStringList& arguments)
@@ -519,6 +938,13 @@ int run(const QStringList& arguments)
 	SkinManager::instance()->applySkin(QStringLiteral("flat"), true);
 	checkPicker();
 	checkSheet();
+	for (const char* skin : { "flat", "rack", "studio", "minimal", "matrix" })
+		checkSkinPicker(QString::fromLatin1(skin));
+	for (const char* skin : { "flat", "matrix" })
+		checkCardList(QString::fromLatin1(skin));
+	std::printf("PHONE_TOUCH drag start %d px, press delay %d ms\n",
+		qRound(QGuiApplication::primaryScreen()->physicalDotsPerInchY() * PhoneScroll::DragStartMeters / 0.0254),
+		int(PhoneScroll::PressDelaySeconds * 1000));
 	std::printf("PHONE_TOUCH %d failed\n", failures);
 	return failures == 0 ? 0 : 1;
 }

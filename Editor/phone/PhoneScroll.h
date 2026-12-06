@@ -27,6 +27,11 @@ constexpr double PressDelaySeconds = 0.2;
 // A tap on a list that still moves faster than this stops it and clicks
 // nothing. Qt's default is 0.0665 m/s; Android stops every fling on touch.
 constexpr double ClickThroughMetersPerSecond = 0.02;
+// The sideways range, in pixels, a list that scrolls only up and down reports
+// to the scroller, so that a drag whose first stretch goes sideways still
+// scrolls it. Less than half a pixel, so the list never moves sideways; the
+// scroller does not overshoot sideways either (properties()).
+constexpr double SidewaysRange = 0.25;
 
 // The properties above on top of Qt's defaults.
 QScrollerProperties properties();
@@ -37,9 +42,11 @@ QScrollerProperties properties();
 // back until the finger rests or lifts, and cancels a press already sent once
 // the drag starts. The touch gesture does neither, so a button that scrolled
 // along under the finger was clicked when the finger lifted. A drag may also
-// start on a slider or a knob, which Qt's scroll areas otherwise refuse, and a
-// touch that Qt would turn into a double-click stays a press unless it is a
-// second tap on the spot of a first. Callers ask PhoneLayout::active() first.
+// start on a slider or a knob, which Qt's scroll areas otherwise refuse, a
+// list that scrolls only up and down still scrolls when the drag starts a
+// little sideways, and a touch that Qt would turn into a double-click stays a
+// press unless it is a second tap on the spot of a first. Callers ask
+// PhoneLayout::active() first.
 void enable(QWidget* viewport);
 
 // A control that turns or moves with a drag (a knob, a point on a graph)

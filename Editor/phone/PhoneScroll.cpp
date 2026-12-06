@@ -18,6 +18,7 @@
 #include <QScrollEvent>
 #include <QScroller>
 #include <QScrollerProperties>
+#include <QSlider>
 #include <QTouchEvent>
 #include <QWidget>
 #include <QWindow>
@@ -35,10 +36,15 @@ constexpr char ViewportProperty[] = "eapoPhoneScroll";
 // QTBUG-25831) and get a double-click instead, which a scroller does not take
 // for a press. So a second flick soon after the first did not scroll, and the
 // double-click went to whatever lay under the finger: the filter picker chose
-// the row, a knob went back to its default. A touch counts as a double tap
-// only when the previous touch was a tap and this one lands on the same spot,
-// as Android's GestureDetector decides; inside a scrolling viewport any other
-// double-click from a touch goes on as the press it was.
+// the row, a knob went back to its default. Inside a scrolling viewport every
+// double-click from a touch goes on as the press it was, so the scroller can
+// take the touch. A touch is a double tap only when the previous touch was a
+// tap and this one lands on the same spot, as Android's GestureDetector
+// decides. The press the scroller then hands to the widget, when the finger
+// lifts or after the press delay, goes to it as the double-click instead,
+// followed by the release, as from a mouse. A routing cell, which toggles on a
+// press and opens its editor on a double-click, so toggles once. A touch that
+// turns into a scroll before the scroller hands anything over is a scroll.
 class DoubleTapGuard final : public QObject
 {
 public:
@@ -61,14 +67,30 @@ protected:
 		{
 			auto* window = qobject_cast<QWindow*>(watched);
 			const auto* mouse = static_cast<const QMouseEvent*>(event);
-			if (window == nullptr || mouse->source() == Qt::MouseEventNotSynthesized || doubleTap()
+			if (window == nullptr || mouse->source() == Qt::MouseEventNotSynthesized
 				|| !insideScrollingViewport(mouse->globalPosition().toPoint()))
 				return false;
+			pendingDoubleTap = doubleTap();
 			QMouseEvent press(QEvent::MouseButtonPress, mouse->position(), mouse->scenePosition(),
 				mouse->globalPosition(), mouse->button(), mouse->buttons(), mouse->modifiers(),
 				mouse->source(), mouse->pointingDevice());
 			press.setTimestamp(mouse->timestamp());
 			QCoreApplication::sendEvent(window, &press);
+			return true;
+		}
+		case QEvent::MouseButtonPress:
+		{
+			// The first press a widget gets during a double tap is the double-click.
+			auto* widget = qobject_cast<QWidget*>(watched);
+			const auto* mouse = static_cast<const QMouseEvent*>(event);
+			if (!pendingDoubleTap || widget == nullptr || mouse->source() == Qt::MouseEventNotSynthesized)
+				return false;
+			pendingDoubleTap = false;
+			QMouseEvent doubleClick(QEvent::MouseButtonDblClick, mouse->position(), mouse->scenePosition(),
+				mouse->globalPosition(), mouse->button(), mouse->buttons(), mouse->modifiers(),
+				mouse->source(), mouse->pointingDevice());
+			doubleClick.setTimestamp(mouse->timestamp());
+			QCoreApplication::sendEvent(widget, &doubleClick);
 			return true;
 		}
 		default:
@@ -85,6 +107,9 @@ private:
 	};
 	Touch previous;
 	Touch current;
+	// The touch on now is a double tap whose double-click has not reached a
+	// widget yet.
+	bool pendingDoubleTap = false;
 
 	void track(const QTouchEvent* touch)
 	{
@@ -95,6 +120,7 @@ private:
 		{
 			previous = current;
 			current = Touch { at, 0, false };
+			pendingDoubleTap = false;
 			return;
 		}
 		current.travel = qMax(current.travel, (at - current.start).manhattanLength());
@@ -102,13 +128,16 @@ private:
 			current.ended = true;
 	}
 
+	// A tap moves less than a drag needs to start (PhoneScroll::DragStartMeters).
+	static qreal tapTravel()
+	{
+		const QScreen* screen = QGuiApplication::primaryScreen();
+		return screen != nullptr ? screen->physicalDotsPerInch() * PhoneScroll::DragStartMeters / 0.0254 : 0;
+	}
+
 	bool doubleTap() const
 	{
-		// A tap moves less than a drag needs to start (PhoneScroll::DragStartMeters).
-		const QScreen* screen = QGuiApplication::primaryScreen();
-		const qreal tapTravel = screen != nullptr
-			? screen->physicalDotsPerInch() * PhoneScroll::DragStartMeters / 0.0254 : 0;
-		return previous.ended && previous.travel <= tapTravel
+		return previous.ended && previous.travel <= tapTravel()
 			&& (current.start - previous.start).manhattanLength() <= PhoneLayout::TouchTarget;
 	}
 
@@ -125,12 +154,29 @@ private:
 	}
 };
 
+// How a scroll starts in the shell's viewports. Qt answers first (an item
+// view lays out its rows and keeps its selection across a scroll); the answer
+// then changes in two cases.
+//
 // QAbstractScrollArea starts no scroll from a slider (canStartScrollingAt), so
 // that the slider takes the drag at once: a scroll that started on a knob
 // turned the knob and left the list where it was. The shell's viewports answer
 // for sliders as Qt answers for any other spot. The slider still gets the press
 // once the finger rests, and a knob then keeps the drag (PhoneScroll::claim).
-class SliderScrollStart final : public QObject
+//
+// Qt judges the direction of a drag once, when the finger has travelled the
+// drag start distance, and gives the scroll up for the rest of the touch when
+// that first stretch went more sideways than up or down and the list cannot
+// scroll sideways (QScrollerPrivate::moveWhilePressed). A thumb often starts a
+// scroll so, and the list then stayed put however far the finger went, and the
+// held-back press reached the control under it. Android starts a vertical list
+// on vertical travel alone. A list that scrolls only up and down therefore
+// reports a sideways range too small to move it (SidewaysRange), and the
+// scroller never overshoots sideways. A slider lying sideways (a VST
+// parameter) and a viewport that scrolls sideways inside the list (the Send
+// card's routing board) are left to Qt's rule: a sideways drag there is meant
+// for them.
+class ScrollStart final : public QObject
 {
 public:
 	using QObject::QObject;
@@ -138,24 +184,47 @@ public:
 protected:
 	bool eventFilter(QObject* watched, QEvent* event) override
 	{
-		if (event->type() != QEvent::ScrollPrepare)
+		if (event->type() != QEvent::ScrollPrepare || answering)
 			return false;
 		auto* viewport = qobject_cast<QWidget*>(watched);
 		auto* area = viewport != nullptr ? qobject_cast<QAbstractScrollArea*>(viewport->parentWidget()) : nullptr;
 		if (area == nullptr || area->viewport() != viewport)
 			return false;
 		auto* prepare = static_cast<QScrollPrepareEvent*>(event);
+		answering = true;
+		QCoreApplication::sendEvent(viewport, prepare);
+		answering = false;
+
 		const QWidget* child = viewport->childAt(prepare->startPos().toPoint());
-		if (qobject_cast<const QAbstractSlider*>(child) == nullptr || qobject_cast<const QScrollBar*>(child) != nullptr)
-			return false;
-		const QScrollBar* horizontal = area->horizontalScrollBar();
-		const QScrollBar* vertical = area->verticalScrollBar();
-		prepare->setViewportSize(QSizeF(viewport->size()));
-		prepare->setContentPosRange(QRectF(0, 0, horizontal->maximum(), vertical->maximum()));
-		prepare->setContentPos(QPointF(horizontal->value(), vertical->value()));
-		prepare->accept();
+		if (!prepare->isAccepted())
+		{
+			if (qobject_cast<const QAbstractSlider*>(child) == nullptr || qobject_cast<const QScrollBar*>(child) != nullptr)
+				return true;
+			const QScrollBar* horizontal = area->horizontalScrollBar();
+			const QScrollBar* vertical = area->verticalScrollBar();
+			prepare->setViewportSize(QSizeF(viewport->size()));
+			prepare->setContentPosRange(QRectF(0, 0, horizontal->maximum(), vertical->maximum()));
+			prepare->setContentPos(QPointF(horizontal->value(), vertical->value()));
+			prepare->accept();
+		}
+		const auto* slider = qobject_cast<const QSlider*>(child);
+		bool sidewaysTaken = slider != nullptr && slider->orientation() == Qt::Horizontal;
+		// Inside another finger-scrolled viewport (the Send card's routing
+		// board in the card list) that one takes a sideways drag.
+		for (const QWidget* widget = child; widget != nullptr && widget != viewport && !sidewaysTaken;
+			widget = widget->parentWidget())
+			sidewaysTaken = widget->property(ViewportProperty).toBool();
+		QRectF range = prepare->contentPosRange();
+		if (range.width() <= 0 && range.height() > 0 && !sidewaysTaken)
+		{
+			range.setWidth(PhoneScroll::SidewaysRange);
+			prepare->setContentPosRange(range);
+		}
 		return true;
 	}
+
+private:
+	bool answering = false;
 };
 }
 
@@ -166,6 +235,8 @@ QScrollerProperties PhoneScroll::properties()
 	properties.setScrollMetric(QScrollerProperties::MaximumVelocity, MaximumVelocityMetersPerSecond);
 	properties.setScrollMetric(QScrollerProperties::MousePressEventDelay, PressDelaySeconds);
 	properties.setScrollMetric(QScrollerProperties::MaximumClickThroughVelocity, ClickThroughMetersPerSecond);
+	properties.setScrollMetric(QScrollerProperties::HorizontalOvershootPolicy,
+		QVariant::fromValue(QScrollerProperties::OvershootAlwaysOff));
 	return properties;
 }
 
@@ -175,7 +246,7 @@ void PhoneScroll::enable(QWidget* viewport)
 		return;
 	QScroller::grabGesture(viewport, QScroller::LeftMouseButtonGesture);
 	QScroller::scroller(viewport)->setScrollerProperties(properties());
-	viewport->installEventFilter(new SliderScrollStart(viewport));
+	viewport->installEventFilter(new ScrollStart(viewport));
 	viewport->setProperty(ViewportProperty, true);
 	static QPointer<DoubleTapGuard> guard;
 	if (guard == nullptr && QCoreApplication::instance() != nullptr)

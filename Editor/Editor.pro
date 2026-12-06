@@ -211,6 +211,7 @@ SOURCES += main.cpp\
 	phone/PhoneGraphBar.cpp \
 	phone/PhoneLayout.cpp \
 	phone/PhoneMessage.cpp \
+	phone/PhonePicker.cpp \
 	phone/PhoneReflow.cpp \
 	phone/PhoneScroll.cpp \
 	phone/PhoneStyle.cpp \
@@ -642,6 +643,7 @@ HEADERS  += \
 	phone/PhoneGraphBar.h \
 	phone/PhoneLayout.h \
 	phone/PhoneMessage.h \
+	phone/PhonePicker.h \
 	phone/PhoneReflow.h \
 	phone/PhoneScroll.h \
 	phone/PhoneStyle.h \
