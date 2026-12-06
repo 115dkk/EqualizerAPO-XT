@@ -18,6 +18,32 @@ commands, follows callers and headers, and uses OpenAI's hosted web search
 (search, open a page, find in it) to check an API or a specification. The
 design and the publishing code come from SECS 2R's reviewer.
 
+## Reference sources
+
+The model's commands have no network, so it cannot fetch a library's source.
+On #625 it tried to read Qt's widget and scroller code with `curl`, the
+sandbox refused, and it left that part of the review unfinished. The review
+job therefore unpacks the sources the project builds against before Codex
+starts, and the prompt says where they are (`REFERENCE SOURCES`):
+
+- `reference-sources.json` pins each archive: version, publisher URL,
+  SHA-256 and the folders to keep. Today that is Qt's
+  `qtbase-everywhere-src` at the version `android/qt.lock` and
+  `.github/simd-variants.psd1` pin, with `src/corelib`, `src/gui`,
+  `src/widgets` and the platform and style plug-ins (76 MB of the 267 MB
+  the archive unpacks to).
+- `reference_sources.py`, from main, takes the archive from the job's cache
+  or downloads it, refuses it unless the hash matches, and unpacks only those
+  folders with tarfile's `data` filter. It writes `manifest.json`; an archive
+  it could not fetch is left out with a warning, and the review goes on.
+- The offline tests check that the pinned Qt version is the one
+  `android/qt.lock` names, so a Qt upgrade that forgets this pin fails them
+  (they run when `android/qt.lock` changes).
+
+Codex also runs with `approval_policy = "never"`: a command the sandbox
+refuses fails at once. `codex exec` rejects every approval request in an
+unattended run anyway, so asking only cost the model turns.
+
 ## What the reviewer is told
 
 The model's developer instructions are trusted text only, all from main:
@@ -109,6 +135,10 @@ review, and an approval the bot left on an earlier head is dismissed.
   | review (code, security) | OpenAI key, through codex-action's proxy | Checks out main and the pull request head (with its history) as data, writes the instructions and the prompt, and runs Codex. Codex gets no GitHub token; the action checks the actor's access with the job's read-only token. |
   | publish | write token | Checks both results against the prepare job's metadata and the current pull request, then posts one review. No OpenAI key. |
 
+- The reference sources are fetched by main's script in the review job
+  before Codex starts, from their publishers, and refused unless they match
+  the pinned hashes; the cache they come from is the default branch's, which
+  a pull request run cannot write. Codex only reads them.
 - In the review job the key goes to codex-action's Responses API proxy on
   stdin and never into Codex's environment. `safety-strategy: drop-sudo`
   takes sudo away before Codex starts, so nothing Codex runs can read the

@@ -38,6 +38,14 @@ unless the code you review now differs in a way the verdict does not cover (its 
 with no reason the premise of the finding it rejected); when you report one anyway, say in
 evidence why the verdict does not apply to this code.
 
+REFERENCE SOURCES, when it is in the user message, is not part of the pull request either:
+the reviewer fetched those library sources from their publishers and checked them against
+pinned hashes, and they are the versions the project builds against (Qt's qtbase for the
+Editor and the Device Selector). To check how a library behaves, read them there with your
+commands. Your commands have no network and a request to leave the sandbox is refused, so
+do not try to fetch a library's source; the web search tool remains for documentation and
+specifications. Cite a reference file by its path under that folder.
+
 EqualizerAPO-XT invariants, besides the trusted repository rules: the default signal path
 gets no added latency (docs/LatencyPolicy.md), and a filter with a fixed latency reports it
 through IFilter::reportLatency; version.h and TECH_DEBT_AUDIT.md are never edited by hand;

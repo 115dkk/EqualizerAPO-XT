@@ -101,6 +101,22 @@ jobs:
         with:
           name: sol-review-prepare-${{ github.run_id }}-${{ github.run_attempt }}
           path: review-data
+      # Library sources the project builds against (Qt's qtbase), which Codex
+      # reads instead of the network: main's script takes each archive from
+      # this cache or its publisher, checks the SHA-256 pinned in
+      # reference-sources.json, and unpacks the listed folders. A failure only
+      # leaves the sources out.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/reference-cache
+          key: sol-reference-${{ hashFiles('trusted/.github/sol-review/reference-sources.json') }}
+      - name: Fetch the reference sources
+        continue-on-error: true
+        timeout-minutes: 10
+        run: >-
+          python3 -I trusted/.github/sol-review/reference_sources.py
+          --pins trusted/.github/sol-review/reference-sources.json
+          --cache "$RUNNER_TEMP/reference-cache" --into "$RUNNER_TEMP/reference"
       - name: Write the reviewer's instructions and prompt
         id: setup
         env:
@@ -112,7 +128,7 @@ jobs:
           python3 -I trusted/.github/sol-review/codex_review.py setup --pass "$PASS"
           --directory review-data --trusted trusted --checkout pr
           --codex-home "$RUNNER_TEMP/codex-home" --workdir "$RUNNER_TEMP/sol-work"
-          --prompt-file "$RUNNER_TEMP/sol-prompt.md"
+          --prompt-file "$RUNNER_TEMP/sol-prompt.md" --reference "$RUNNER_TEMP/reference"
       # The key goes to the action's proxy on stdin and never into Codex's
       # environment; drop-sudo takes sudo away before Codex starts, so nothing
       # Codex runs can read the proxy's memory. The empty working directory
