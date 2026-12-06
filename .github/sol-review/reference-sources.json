@@ -1,0 +1,8 @@
+{
+ "qtbase": {
+  "version": "6.12.0",
+  "url": "https://download.qt.io/archive/qt/6.12/6.12.0/submodules/qtbase-everywhere-src-6.12.0.tar.xz",
+  "sha256": "a951bd163c7b80fc6b8c88d7668fb56abf91c152373e13c10666763238131307",
+  "keep": ["src/corelib", "src/gui", "src/widgets", "src/plugins/platforms", "src/plugins/styles"]
+ }
+}
