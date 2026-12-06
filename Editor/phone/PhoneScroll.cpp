@@ -18,6 +18,7 @@
 #include <QScrollEvent>
 #include <QScroller>
 #include <QScrollerProperties>
+#include <QSet>
 #include <QSlider>
 #include <QTouchEvent>
 #include <QWidget>
@@ -154,6 +155,80 @@ private:
 	}
 };
 
+// A tap shorter than the press delay reaches the control under it only when
+// the finger lifts: the scroller then sends the control the press it held
+// back and the release, from inside its own handling of the lift
+// (PressDelayHandler::released in qflickgesture.cpp). While it sends, every
+// scroller in the application ignores input (shouldEventBeIgnored). A control
+// that runs an event loop on that release, as the row that adds a filter does
+// for the picker sheet (FilterTable::chooseFilterTemplate), so kept every
+// scroller deaf for as long as the loop ran: the picker's list did not follow
+// the finger, only its scroll bar moved. Such a release therefore reaches the
+// control from the event loop, once the scroller has finished sending. The
+// release a control gets after a press the scroller sent on its timer comes
+// from the finger itself and goes on at once.
+class HandedTapRelease final : public QObject
+{
+public:
+	using QObject::QObject;
+
+protected:
+	bool eventFilter(QObject* watched, QEvent* event) override
+	{
+		switch (event->type())
+		{
+		case QEvent::MouseButtonPress:
+		case QEvent::MouseButtonDblClick:
+		{
+			// Inside a scrolling viewport the scroller takes the finger's own
+			// press, so a press that reaches a control there is one it sent.
+			auto* widget = qobject_cast<QWidget*>(watched);
+			if (widget == nullptr || !insideScrollingViewport(widget))
+				return false;
+			pressed = widget;
+			QMetaObject::invokeMethod(this, [this]() { pressed = nullptr; }, Qt::QueuedConnection);
+			return false;
+		}
+		case QEvent::MouseButtonRelease:
+		{
+			if (deferred.remove(event))
+				return false;
+			auto* widget = qobject_cast<QWidget*>(watched);
+			if (widget == nullptr || widget != pressed)
+				return false;
+			pressed = nullptr;
+			const auto* mouse = static_cast<const QMouseEvent*>(event);
+			auto* release = new QMouseEvent(QEvent::MouseButtonRelease, mouse->position(), mouse->scenePosition(),
+				mouse->globalPosition(), mouse->button(), mouse->buttons(), mouse->modifiers(), mouse->source(),
+				mouse->pointingDevice());
+			release->setTimestamp(mouse->timestamp());
+			deferred.insert(release);
+			QCoreApplication::postEvent(widget, release);
+			return true;
+		}
+		default:
+			return false;
+		}
+	}
+
+private:
+	// The control the scroller has just sent a press, until the event loop
+	// next runs: the release it sends in the same breath is the tap's.
+	QPointer<QWidget> pressed;
+	// Releases posted here, let through when they arrive.
+	QSet<const QEvent*> deferred;
+
+	static bool insideScrollingViewport(const QWidget* widget)
+	{
+		for (; widget != nullptr && !widget->isWindow(); widget = widget->parentWidget())
+		{
+			if (widget->property(ViewportProperty).toBool())
+				return true;
+		}
+		return false;
+	}
+};
+
 // How a scroll starts in the shell's viewports. Qt answers first (an item
 // view lays out its rows and keeps its selection across a scroll); the answer
 // then changes in two cases.
@@ -249,10 +324,16 @@ void PhoneScroll::enable(QWidget* viewport)
 	viewport->installEventFilter(new ScrollStart(viewport));
 	viewport->setProperty(ViewportProperty, true);
 	static QPointer<DoubleTapGuard> guard;
+	static QPointer<HandedTapRelease> handedRelease;
 	if (guard == nullptr && QCoreApplication::instance() != nullptr)
 	{
 		guard = new DoubleTapGuard(QCoreApplication::instance());
 		QCoreApplication::instance()->installEventFilter(guard);
+	}
+	if (handedRelease == nullptr && QCoreApplication::instance() != nullptr)
+	{
+		handedRelease = new HandedTapRelease(QCoreApplication::instance());
+		QCoreApplication::instance()->installEventFilter(handedRelease);
 	}
 }
 
