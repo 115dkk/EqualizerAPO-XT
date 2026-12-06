@@ -11,6 +11,7 @@
 #include <QAbstractItemView>
 #include <QLineEdit>
 #include <QPointer>
+#include <QScrollArea>
 #include <QStyledItemDelegate>
 
 #include "Editor/widgets/FilterPickerView.h"
@@ -59,7 +60,28 @@ QWidget* PhonePicker::prepare(FilterPickerView* view)
 	{
 		list->setItemDelegate(new PhoneRowDelegate(list->itemDelegate(), list));
 		list->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
-		PhoneScroll::enable(list->viewport());
 	}
-	return view;
+	// Every list scrolls under a finger: an item view, and as much a plain
+	// scroll area such as Minimal's index.
+	const QList<QAbstractScrollArea*> lists = view->findChildren<QAbstractScrollArea*>();
+	for (QAbstractScrollArea* list : lists)
+		PhoneScroll::enable(list->viewport());
+	if (!lists.isEmpty())
+		return view;
+
+	// A board that paints its rows itself has no list to scroll; Matrix
+	// grows its cells to the touch height on a phone and is then taller than
+	// the sheet. It scrolls whole in a scroll area, at the sheet's width.
+	auto* area = new QScrollArea;
+	area->setObjectName(QStringLiteral("PhonePickerScroll"));
+	area->setFrameShape(QFrame::NoFrame);
+	area->setWidgetResizable(true);
+	area->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+	area->setAutoFillBackground(false);
+	area->viewport()->setAutoFillBackground(false);
+	view->setMinimumWidth(0);
+	view->setMaximumWidth(QWIDGETSIZE_MAX);
+	area->setWidget(view);
+	PhoneScroll::enable(area->viewport());
+	return area;
 }

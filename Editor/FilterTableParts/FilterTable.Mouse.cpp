@@ -41,6 +41,7 @@
 #include "Editor/widgets/FilterCardModel.h"
 #include "Editor/widgets/FilterPickerView.h"
 #include "Editor/widgets/FilterCardRow.h"
+#include "Editor/phone/PhoneLayout.h"
 
 using std::list;
 using std::max;
@@ -147,7 +148,12 @@ void FilterTable::mouseReleaseEvent(QMouseEvent* event)
 
 void FilterTable::mouseMoveEvent(QMouseEvent* event)
 {
-	if (event->buttons() & Qt::LeftButton)
+	// A finger does not drag cards. On a phone a finger that rests on a card
+	// and then moves is scrolling the list, and a drag started here goes to
+	// Android's own drag and drop, which holds the finger until it lifts: the
+	// list stopped under it and the card could land elsewhere. A phone moves
+	// a card from its overflow sheet (Move up, Move down).
+	if ((event->buttons() & Qt::LeftButton) && !PhoneLayout::active())
 	{
 		if ((event->pos() - dragStartPos).manhattanLength() >= QApplication::startDragDistance())
 		{

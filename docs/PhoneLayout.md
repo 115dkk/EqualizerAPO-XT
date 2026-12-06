@@ -22,6 +22,7 @@ phone difference branches on it.
 | Graph bar (the folded analysis dock) | `Editor/phone/PhoneGraphBar.*` |
 | Card editors that wrap or stack their rows | `Editor/phone/PhoneReflow.*` |
 | Scrolling with a finger: every scrolling viewport, and controls that keep a drag | `Editor/phone/PhoneScroll.*` |
+| The filter picker in the sheet: touch rows, finger scrolling on every list | `Editor/phone/PhonePicker.*` |
 | Token helpers, the control height and the shared phone style sheet | `Editor/phone/PhoneStyle.*` |
 | Window integration: shell, home and the files over it, menu, skin, knob range, language and file sheets, graph dock, scroll bars | `Editor/MainWindowParts/MainWindow.Phone.cpp` |
 | Reference rows (Include, Convolution, VST, Subwoofer routing) | `ReferenceCardView::setPhoneWidth`, one default for every skin |
@@ -142,8 +143,8 @@ window raises back under itself (`BottomSheet::eventFilter`).
 
 ## Scrolling with a finger
 
-Every viewport of the shell that scrolls (the card list, the sheets, the
-filter picker's list, the Send card's routing board) goes through
+Every viewport of the shell that scrolls (the card list, the sheets, every
+list of the filter picker, the Send card's routing board) goes through
 `PhoneScroll::enable`. It grabs Qt's mouse-button gesture, not the touch
 gesture. Nothing in the shell takes touch events, so Qt turns each touch
 into mouse events, and only the mouse-button gesture holds a press back
@@ -173,13 +174,43 @@ a VST parameter slider call `PhoneScroll::claim` when the press reaches
 them, and the scroller around them keeps still until the finger lifts, so a
 finger that rests on a knob and then moves turns it in either knob gesture.
 
-Two more things in Qt kept a scroll from being a scroll:
+More things kept a scroll from being a scroll:
 
 - `QAbstractScrollArea` starts no scroll from a slider (`canStartScrollingAt`),
   so that the slider takes the drag at once, and a knob is a `QDial`. A
   scroll that started on a knob turned the knob and left the list where it
   was. The shell's viewports answer the scroll's start for sliders as Qt
-  does for any other spot (`SliderScrollStart`).
+  does for any other spot (`ScrollStart`).
+- Qt judges a drag's direction once, when the finger has travelled the
+  start distance, and gives the scroll up for the rest of the touch when that
+  first stretch went more sideways than up or down and the list cannot
+  scroll sideways (`QScrollerPrivate::moveWhilePressed`). A thumb often
+  starts a scroll so. The list then stayed put however far the finger went,
+  and after the press delay the press reached the card or the row under the
+  finger. Android starts a vertical list on vertical travel alone. A list of
+  the shell that scrolls only up and down reports a sideways range of a
+  quarter pixel, too small to move it, and the scroller never overshoots
+  sideways (`ScrollStart`, `PhoneScroll::SidewaysRange`). A press on a slider
+  that lies sideways (a VST parameter) keeps Qt's rule, since a sideways drag
+  there is meant for the slider.
+- The card list started a drag and drop when a pressed card's header moved
+  a few pixels (`FilterTable::mouseMoveEvent`). A finger that rested on a
+  header for the press delay and then moved started one before the scroll
+  did, and Qt hands a drag on Android to the system's drag and drop
+  (`QAndroidPlatformDrag`), which keeps the finger until it lifts: the list
+  stopped under the finger, and the card could land elsewhere. On a phone the
+  card list starts no drag; a card moves from its overflow sheet (Move up,
+  Move down).
+- The filter picker readied only its item views for a finger. Minimal's
+  picker is a plain scroll area and Matrix's a board that paints its own
+  cells, so neither scrolled under a finger, and both chose an entry on the
+  press, the drop-down habit of the desktop: a finger that tried to scroll
+  chose the entry it landed on. `PhonePicker::prepare` gives every scroll area
+  of a picker the finger scroller and puts a picker without one (the Matrix
+  board, taller than the sheet with 48 px cells) in a scroll area of its
+  own. On a phone Minimal and Matrix act where the finger lifts, on the entry
+  or the bus it pressed; a rest followed by a scroll then chooses nothing,
+  because the scroller sends the release far away.
 - Qt turns a press into a double-click when it comes within the double-click
   interval of the previous press in the same window, wherever it lands: it
   checks the distance only on mouse moves between the two, and a finger that
@@ -213,7 +244,12 @@ column (power buttons and knobs, in a rotary and in the vertical knob
 gesture), a list scrolled per pixel under a search field like the picker's,
 and a real sheet: a quick drag across a control, a rest and then a drag, a
 tap, a drag soon after a tap elsewhere, a tap on a flinging list, a rest on
-a knob and then a turn, and a double tap on a knob:
+a knob and then a turn, and a double tap on a knob. It then opens each
+skin's own picker in the real sheet through `PhonePicker::prepare` (a tap,
+a drag, a drag whose first move goes a little sideways, a rest and then a
+drag), and the main window's card list with thirty filters (a rest on a
+card's header and then a drag, a sideways start); the card column gets the
+sideways start too:
 
     QT_QPA_PLATFORM=offscreen:configfile=Editor/preview/android-screen.json \
       XDG_CONFIG_HOME=<fresh dir> ./build-host-editor/Editor --phone-touch-check

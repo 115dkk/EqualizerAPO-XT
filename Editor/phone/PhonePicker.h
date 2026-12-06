@@ -12,8 +12,9 @@ class QWidget;
 namespace PhonePicker
 {
 // Readies a skin's picker for a finger: rows a finger can hit, a search
-// field that waits for a tap, and the shell's finger scroller on the lists
-// (docs/PhoneLayout.md, 'Scrolling with a finger'). Returns the widget the
-// sheet shows.
+// field that waits for a tap, and the shell's finger scroller on every list
+// (docs/PhoneLayout.md, 'Scrolling with a finger'). A picker with no list of
+// its own (the Matrix board) goes into a scroll area. Returns the widget the
+// sheet shows: the picker, or that scroll area.
 QWidget* prepare(FilterPickerView* view);
 }

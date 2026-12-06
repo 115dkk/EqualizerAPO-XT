@@ -18,6 +18,7 @@
 #include <QScrollEvent>
 #include <QScroller>
 #include <QScrollerProperties>
+#include <QSlider>
 #include <QTouchEvent>
 #include <QWidget>
 #include <QWindow>
@@ -125,12 +126,27 @@ private:
 	}
 };
 
+// How a scroll starts in the shell's viewports. Qt answers first (an item
+// view lays out its rows and keeps its selection across a scroll); the answer
+// then changes in two cases.
+//
 // QAbstractScrollArea starts no scroll from a slider (canStartScrollingAt), so
 // that the slider takes the drag at once: a scroll that started on a knob
 // turned the knob and left the list where it was. The shell's viewports answer
 // for sliders as Qt answers for any other spot. The slider still gets the press
 // once the finger rests, and a knob then keeps the drag (PhoneScroll::claim).
-class SliderScrollStart final : public QObject
+//
+// Qt judges the direction of a drag once, when the finger has travelled the
+// drag start distance, and gives the scroll up for the rest of the touch when
+// that first stretch went more sideways than up or down and the list cannot
+// scroll sideways (QScrollerPrivate::moveWhilePressed). A thumb often starts a
+// scroll so, and the list then stayed put however far the finger went, and the
+// held-back press reached the control under it. Android starts a vertical list
+// on vertical travel alone. A list that scrolls only up and down therefore
+// reports a sideways range too small to move it (SidewaysRange), and the
+// scroller never overshoots sideways. A slider lying sideways (a VST
+// parameter) is left to Qt's rule: a sideways drag on it is meant for it.
+class ScrollStart final : public QObject
 {
 public:
 	using QObject::QObject;
@@ -138,24 +154,42 @@ public:
 protected:
 	bool eventFilter(QObject* watched, QEvent* event) override
 	{
-		if (event->type() != QEvent::ScrollPrepare)
+		if (event->type() != QEvent::ScrollPrepare || answering)
 			return false;
 		auto* viewport = qobject_cast<QWidget*>(watched);
 		auto* area = viewport != nullptr ? qobject_cast<QAbstractScrollArea*>(viewport->parentWidget()) : nullptr;
 		if (area == nullptr || area->viewport() != viewport)
 			return false;
 		auto* prepare = static_cast<QScrollPrepareEvent*>(event);
+		answering = true;
+		QCoreApplication::sendEvent(viewport, prepare);
+		answering = false;
+
 		const QWidget* child = viewport->childAt(prepare->startPos().toPoint());
-		if (qobject_cast<const QAbstractSlider*>(child) == nullptr || qobject_cast<const QScrollBar*>(child) != nullptr)
-			return false;
-		const QScrollBar* horizontal = area->horizontalScrollBar();
-		const QScrollBar* vertical = area->verticalScrollBar();
-		prepare->setViewportSize(QSizeF(viewport->size()));
-		prepare->setContentPosRange(QRectF(0, 0, horizontal->maximum(), vertical->maximum()));
-		prepare->setContentPos(QPointF(horizontal->value(), vertical->value()));
-		prepare->accept();
+		if (!prepare->isAccepted())
+		{
+			if (qobject_cast<const QAbstractSlider*>(child) == nullptr || qobject_cast<const QScrollBar*>(child) != nullptr)
+				return true;
+			const QScrollBar* horizontal = area->horizontalScrollBar();
+			const QScrollBar* vertical = area->verticalScrollBar();
+			prepare->setViewportSize(QSizeF(viewport->size()));
+			prepare->setContentPosRange(QRectF(0, 0, horizontal->maximum(), vertical->maximum()));
+			prepare->setContentPos(QPointF(horizontal->value(), vertical->value()));
+			prepare->accept();
+		}
+		const auto* slider = qobject_cast<const QSlider*>(child);
+		const bool sidewaysSlider = slider != nullptr && slider->orientation() == Qt::Horizontal;
+		QRectF range = prepare->contentPosRange();
+		if (range.width() <= 0 && range.height() > 0 && !sidewaysSlider)
+		{
+			range.setWidth(PhoneScroll::SidewaysRange);
+			prepare->setContentPosRange(range);
+		}
 		return true;
 	}
+
+private:
+	bool answering = false;
 };
 }
 
@@ -166,6 +200,8 @@ QScrollerProperties PhoneScroll::properties()
 	properties.setScrollMetric(QScrollerProperties::MaximumVelocity, MaximumVelocityMetersPerSecond);
 	properties.setScrollMetric(QScrollerProperties::MousePressEventDelay, PressDelaySeconds);
 	properties.setScrollMetric(QScrollerProperties::MaximumClickThroughVelocity, ClickThroughMetersPerSecond);
+	properties.setScrollMetric(QScrollerProperties::HorizontalOvershootPolicy,
+		QVariant::fromValue(QScrollerProperties::OvershootAlwaysOff));
 	return properties;
 }
 
@@ -175,7 +211,7 @@ void PhoneScroll::enable(QWidget* viewport)
 		return;
 	QScroller::grabGesture(viewport, QScroller::LeftMouseButtonGesture);
 	QScroller::scroller(viewport)->setScrollerProperties(properties());
-	viewport->installEventFilter(new SliderScrollStart(viewport));
+	viewport->installEventFilter(new ScrollStart(viewport));
 	viewport->setProperty(ViewportProperty, true);
 	static QPointer<DoubleTapGuard> guard;
 	if (guard == nullptr && QCoreApplication::instance() != nullptr)

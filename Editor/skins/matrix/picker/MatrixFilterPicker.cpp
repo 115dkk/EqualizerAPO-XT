@@ -756,14 +756,26 @@ void MatrixFilterPickerView::mouseMoveEvent(QMouseEvent* event)
 
 void MatrixFilterPickerView::mousePressEvent(QMouseEvent* event)
 {
+	pressedBus = -1;
+	pressedRow = -1;
 	if (event->button() == Qt::LeftButton)
 	{
+		// A finger's press is not yet a choice: a finger that rests and then
+		// scrolls the board has pressed too, and the shell's scroller then
+		// sends the release far away (PhoneScroll). The finger acts where it
+		// lifts.
+		const bool phone = PhoneLayout::active();
 		const QPoint pos = event->pos();
 		if (railRect().contains(pos))
 		{
 			const int b = (pos.y() - railRect().top()) / qMax(1, cellH);
 			if (b >= 0 && b < buses.size() && busHasMatches(b) && b != activeBus)
 			{
+				if (phone)
+				{
+					pressedBus = b;
+					return;
+				}
 				activeBus = b;
 				cursorRow = 0;
 				update();
@@ -776,14 +788,47 @@ void MatrixFilterPickerView::mousePressEvent(QMouseEvent* event)
 			const QVector<int> rows = visibleRows(activeBus);
 			if (r >= 0 && r < rows.size())
 			{
-				// Dropdown semantics: engaging a crosspoint inserts.
 				cursorRow = r;
+				if (phone)
+				{
+					pressedRow = r;
+					update();
+					return;
+				}
+				// Dropdown semantics: engaging a crosspoint inserts.
 				emit entryChosen(buses[activeBus].cells[rows[r]].entryIndex);
 			}
 			return;
 		}
 	}
 	FilterPickerView::mousePressEvent(event);
+}
+
+void MatrixFilterPickerView::mouseReleaseEvent(QMouseEvent* event)
+{
+	const int bus = pressedBus;
+	const int row = pressedRow;
+	pressedBus = -1;
+	pressedRow = -1;
+	if (event->button() != Qt::LeftButton || (bus < 0 && row < 0))
+	{
+		FilterPickerView::mouseReleaseEvent(event);
+		return;
+	}
+	const QPoint pos = event->pos();
+	if (bus >= 0 && railRect().contains(pos) && (pos.y() - railRect().top()) / qMax(1, cellH) == bus)
+	{
+		activeBus = bus;
+		cursorRow = 0;
+		update();
+		return;
+	}
+	if (row >= 0 && entriesRect().contains(pos) && (pos.y() - entriesRect().top()) / qMax(1, cellH) == row)
+	{
+		const QVector<int> rows = visibleRows(activeBus);
+		if (row < rows.size())
+			emit entryChosen(buses[activeBus].cells[rows[row]].entryIndex);
+	}
 }
 
 void MatrixFilterPickerView::leaveEvent(QEvent* event)
