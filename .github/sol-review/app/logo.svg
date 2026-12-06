@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="512" height="512">
+  <!-- EQ APO AI Reviewer avatar (the app logo the Sol reviewer posts under). Drawn by Codex on 2026-12-06 and chosen by the maintainer. -->
+  <rect width="256" height="256" fill="#1E2228"/>
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <path d="M116.46 179.11 L174.15 179.11 A38.45 38.45 0 0 0 212.6 140.65 L212.6 98.35 A38.45 38.45 0 0 0 174.15 59.9 L81.85 59.9 A38.45 38.45 0 0 0 43.4 98.35 L43.4 140.65 A38.45 38.45 0 0 0 81.85 179.11 L76.09 179.11 L62.63 211.79 Z" fill="#F2EFE8"/>
+    <path d="M116.46 179.11 L174.15 179.11 A38.45 38.45 0 0 0 212.6 140.65 L212.6 98.35 A38.45 38.45 0 0 0 174.15 59.9 L81.85 59.9 A38.45 38.45 0 0 0 43.4 98.35 L43.4 140.65 A38.45 38.45 0 0 0 81.85 179.11 L76.09 179.11 L62.63 211.79 Z" fill="none" stroke="#F2EFE8" stroke-width="10"/>
+    <!-- gap: the coral stroke passes over, not into -->
+    <path d="M85.7 121.43 L116.46 152.19 L197.22 52.21" fill="none" stroke="#1E2228" stroke-width="40"/>
+    <path d="M85.7 121.43 L116.46 152.19 L197.22 52.21" fill="none" stroke="#FF6B4A" stroke-width="26"/>
+  </g>
+</svg>

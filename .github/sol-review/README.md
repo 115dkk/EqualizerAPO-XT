@@ -126,7 +126,8 @@ Setting it up, once:
 2. Repository permissions: Contents read and write (GitHub refuses to resolve
    review threads without it), Pull requests read and write; Metadata stays
    read-only. Nothing else.
-3. Where it can be installed: only this account. Create it, upload the logo,
+3. Where it can be installed: only this account. Create it, upload the logo
+   (`app/logo.png`, 512 x 512; `app/logo.svg` is the same drawing),
    generate a private key, and install the app on this repository only.
 4. In this repository: the variables `SOL_REVIEW_APP_ID` with the app's ID
    and `SOL_REVIEW_APP_SLUG` with its slug (the part of its page's address
