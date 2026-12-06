@@ -196,6 +196,14 @@ FilterTable* MainWindow::addTab(QString title, QString tooltip, QString configPa
 	{
 		PhoneScroll::enable(scrollArea->viewport());
 		dressPhoneScrollBars(scrollArea);
+		// The list paints its own background, so it is opaque, and a scroll
+		// moves what is already drawn and paints only the strip it uncovers.
+		// Transparent, every scroll step repainted the window, the tab stack,
+		// the scroll area and every card in view under it: fourteen times the
+		// viewport per step in the touch check, and 30 frames a second on a
+		// 120 Hz phone. The palette's window colour is what showed through
+		// (the phone gallery is unchanged).
+		filterTable->setAutoFillBackground(true);
 	}
 	TraceF(L"addTab: setup %d, insert %d, setLines %d ms",
 		int(setupNs / 1000000), int(insertNs / 1000000), int(phaseTimer.nsecsElapsed() / 1000000));
