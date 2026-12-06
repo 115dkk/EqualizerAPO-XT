@@ -14,6 +14,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.97.2 — 2026-12-06
+
 - **Editor: the Legacy editor has a Dither row.** In the Legacy editor a
   `Dither:` line was shown as plain text with nothing to pick. It now has
   the classic editor's controls: one list for the algorithm (TPDF, NJAD,

@@ -8,6 +8,8 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
 
 ## Unreleased
 
+## v2.97.2 — 2026-12-06
+
 - **Editor: 레거시 Editor에도 Dither 줄 편집기가 생겼습니다.** 레거시 Editor에서는
   `Dither:` 줄이 고를 것 없는 글자로만 나왔습니다. 이제 예전 Editor의 방식대로
   알고리즘(TPDF, NJAD, Naturalize) 목록과 깊이(Auto, 16 bit, 24 bit, 줄에 적힌
