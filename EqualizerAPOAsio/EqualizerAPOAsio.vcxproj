@@ -98,18 +98,25 @@
       <OptimizeReferences>true</OptimizeReferences>
     </Link>
   </ItemDefinitionGroup>
-  <!-- The 32-bit wrapper is loaded by 32-bit DAWs from the x64 package, which
-       only guarantees the x64 VC++ runtime: with the dynamic CRT a machine
-       without the x86 redistributable could not load the driver at all
-       (audit #348 TD-12). It links nothing but system libraries, so the
-       static CRT is safe, and it keeps the DAW's own CRT out of the picture.
-       The x64 DLL keeps the runtime the installer guarantees. -->
-  <ItemDefinitionGroup Condition="'$(Platform)'=='Win32' And '$(Configuration)'=='Debug'">
+  <!-- The wrapper runs inside other people's programs, so it links the static
+       CRT on every platform and brings its own runtime. A DAW that ships an
+       older msvcp140.dll beside itself has that copy loaded when the wrapper
+       arrives, and a DLL that imports msvcp140.dll binds to it. Before 14.40
+       that runtime cannot lock the std::mutex this toolset builds: the first
+       DllGetClassObject crashed in the log's lock, and every call that logs
+       crashed after it (#575: reproduced with the msvcp140.dll of JDK 17 and
+       of an older Python package; Adobe Audition stopped opening the entry
+       once 2.97.2 logged its calls). The 32-bit wrapper had linked it so
+       already: the x64 package guarantees only the x64 redistributable
+       (audit #348 TD-12). The DLL links nothing but system libraries, so the
+       static CRT is safe; Build-Solution.ps1 fails a build whose wrapper
+       imports a VC++ runtime DLL. -->
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Debug'">
     <ClCompile>
       <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
     </ClCompile>
   </ItemDefinitionGroup>
-  <ItemDefinitionGroup Condition="'$(Platform)'=='Win32' And '$(Configuration)'=='Release'">
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Release'">
     <ClCompile>
       <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
     </ClCompile>

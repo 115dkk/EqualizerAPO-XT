@@ -518,6 +518,14 @@ The record behind an entry lives under
 
 ## When something is off
 
+- An application lists the entry as not working, and `EqualizerAPOAsio.log`
+  (and `%TEMP%\EqualizerAPOAsio.log`) has no line from it at all. Up to
+  v2.97.3 the 64-bit wrapper used the Visual C++ runtime the application had
+  loaded, and an `msvcp140.dll` older than 14.40 that the application ships
+  in its own folder crashed the wrapper before it wrote its first line
+  ([#575](https://github.com/115dkk/EqualizerAPO-XT/issues/575)). The wrapper
+  now links its runtime in on every platform, and the packaging step fails a
+  build whose wrapper imports the runtime (`.github/scripts/PeImports.psm1`).
 - An application cannot open the entry at some sample rate, or reports that
   the device could not be opened or is not responding:
   `EqualizerAPOAsio.log` under `%LOCALAPPDATA%\EqualizerAPO\logs` starts
