@@ -14,6 +14,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.97.4 — 2026-12-07
+
 - **Subwoofer Routing VST3: the plug-in brings its own C++ runtime.** It
   imported `msvcp140.dll` like the ASIO wrapper did (#632), so a host that
   ships an older copy of that file could crash it the same way at its first
