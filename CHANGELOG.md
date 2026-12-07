@@ -14,6 +14,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.97.3 — 2026-12-07
+
 - **ASIO: the logs show which program opened an entry and where it
   stopped.** On v2.97.2 Adobe Audition marks an endpoint entry "Not
   working" at every sample rate, while foobar2000 and REW still open it.

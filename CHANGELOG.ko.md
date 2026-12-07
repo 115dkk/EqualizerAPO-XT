@@ -8,6 +8,8 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
 
 ## Unreleased
 
+## v2.97.3 — 2026-12-07
+
 - **ASIO: 어느 프로그램이 항목을 불러왔고 어디서 멈췄는지 로그에 남습니다.**
   v2.97.2에서 Adobe Audition은 엔드포인트 항목을 모든 샘플 레이트에서 'Not
   working'으로 표시합니다. foobar2000과 REW에서는 여전히 열립니다. 사용자가
