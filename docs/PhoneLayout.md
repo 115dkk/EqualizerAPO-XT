@@ -232,6 +232,22 @@ More things kept a scroll from being a scroll:
   So a scroll that starts right after a tap beside it scrolls, and two taps
   on a knob still reset it.
 
+A list pulled past its end bounces back. Qt shows the pull and the bounce by
+moving the viewport itself (`QAbstractScrollArea::event`), and Qt keeps the
+pixels already drawn only for a widget that is opaque and that nothing
+overlaps (`QWidgetPrivate::moveRect`). The viewport is neither, so every
+frame of a pull and of its bounce drew the whole list again: on a 600 dpi
+phone a pull past the top of the card list took 28 to 29 ms a frame, against
+20 ms for a drag in the middle of the list. In a scroll area the shell moves
+the area's own widget by the overshoot instead, as every other scroll does,
+and the viewport stays where it is (`ContentOvershoot`). The scroller reads
+the finger in the viewport's coordinates, so while Qt moved the viewport the
+finger seemed to travel less by what the viewport had moved, and Qt's
+resistance of 0.5 gave a pull of a third of the finger's travel. The shell
+sets that third as the resistance, and a pull goes as far as before. On the
+same phone a pull past the top now takes 17.7 to 18.9 ms a frame. Item views
+(the lists of the filter picker) keep Qt's way.
+
 What this leaves:
 
 - A press that acts at once still acts after a 0.2 s rest: a combo box opens
@@ -257,8 +273,9 @@ a knob and then a turn, and a double tap on a knob. It then opens each
 skin's own picker in the real sheet through `PhonePicker::prepare` (a tap,
 a drag, a drag whose first move goes a little sideways, a rest and then a
 drag), and the main window's card list with thirty filters and a Send card
-(a rest on a card's header and then a slow drag, a sideways start, a
-sideways and a vertical drag on the routing board). The card column also
+(a rest on a card's header and then a slow drag, a sideways start, a pull
+past the top and the bounce back, a sideways and a vertical drag on the
+routing board). The card column also
 gets the sideways start, a scroll that starts right after a tap beside
 it, and a double tap, quick and with the second tap held, on a cell that
 acts on a press and on a double-click. The check's screen measures 2.5 mm as 5 px, about a third of a phone's
