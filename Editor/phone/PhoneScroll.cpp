@@ -14,12 +14,14 @@
 #include <QMouseEvent>
 #include <QPointer>
 #include <QScreen>
+#include <QScrollArea>
 #include <QScrollBar>
 #include <QScrollEvent>
 #include <QScroller>
 #include <QScrollerProperties>
 #include <QSet>
 #include <QSlider>
+#include <QStyle>
 #include <QTouchEvent>
 #include <QWidget>
 #include <QWindow>
@@ -301,6 +303,52 @@ protected:
 private:
 	bool answering = false;
 };
+
+// How a scroll area shows a list pulled past its end. Qt moves the viewport
+// itself by the overshoot (QAbstractScrollArea::event, QEvent::Scroll). A
+// widget that moves keeps the pixels already drawn only when it is opaque and
+// nothing overlaps it (QWidgetPrivate::moveRect); the viewport is neither, so
+// every frame of a pull past the end, and of the bounce back, drew the whole
+// list again. On a phone a pull past the top took 28 ms a frame against 20 ms
+// in the middle of the list. The scroll area's own widget moves by the
+// overshoot instead, as it moves for any scroll, and the viewport stays put.
+// An item view, which has no such widget, is left to Qt.
+class ContentOvershoot final : public QObject
+{
+public:
+	using QObject::QObject;
+
+protected:
+	bool eventFilter(QObject* watched, QEvent* event) override
+	{
+		if (event->type() != QEvent::Scroll)
+			return false;
+		auto* viewport = qobject_cast<QWidget*>(watched);
+		auto* area = viewport != nullptr ? qobject_cast<QScrollArea*>(viewport->parentWidget()) : nullptr;
+		QWidget* content = area != nullptr ? area->widget() : nullptr;
+		if (area == nullptr || area->viewport() != viewport || content == nullptr)
+			return false;
+		const auto* scroll = static_cast<const QScrollEvent*>(event);
+		QScrollBar* horizontal = area->horizontalScrollBar();
+		QScrollBar* vertical = area->verticalScrollBar();
+		horizontal->setValue(static_cast<int>(scroll->contentPos().x()));
+		vertical->setValue(static_cast<int>(scroll->contentPos().y()));
+		// Where the scroll area puts its widget for these scroll bar values
+		// (QScrollAreaPrivate::updateWidgetPosition), worked out here rather
+		// than read back, because the widget is still off by the last
+		// overshoot when the values have not changed.
+		const Qt::LayoutDirection direction = area->layoutDirection();
+		const QRect scrolled = QStyle::visualRect(direction, viewport->rect(),
+			QRect(QPoint(-horizontal->value(), -vertical->value()), content->size()));
+		const QRect aligned = QStyle::alignedRect(direction, area->alignment(), content->size(), viewport->rect());
+		const QPoint resting(content->width() < viewport->width() ? aligned.x() : scrolled.x(),
+			content->height() < viewport->height() ? aligned.y() : scrolled.y());
+		const QPoint target = resting - scroll->overshootDistance().toPoint();
+		if (content->pos() != target)
+			content->move(target);
+		return true;
+	}
+};
 }
 
 QScrollerProperties PhoneScroll::properties()
@@ -320,8 +368,24 @@ void PhoneScroll::enable(QWidget* viewport)
 	if (viewport == nullptr)
 		return;
 	QScroller::grabGesture(viewport, QScroller::LeftMouseButtonGesture);
-	QScroller::scroller(viewport)->setScrollerProperties(properties());
+	QScrollerProperties scrollerProperties = properties();
+	const auto* area = qobject_cast<const QScrollArea*>(viewport->parentWidget());
+	if (area != nullptr && area->viewport() == viewport)
+	{
+		// The scroller reads the finger in the viewport's coordinates. While
+		// Qt moved the viewport along with a pull past the end, the finger
+		// seemed to travel less by what the viewport had moved, so a
+		// resistance r gave a pull of r / (1 + r) of the finger's travel,
+		// a third for Qt's 0.5. ContentOvershoot keeps the viewport still,
+		// and the same pull needs that third set directly.
+		const qreal resistance
+			= scrollerProperties.scrollMetric(QScrollerProperties::OvershootDragResistanceFactor).toReal();
+		scrollerProperties.setScrollMetric(QScrollerProperties::OvershootDragResistanceFactor,
+			resistance / (1 + resistance));
+	}
+	QScroller::scroller(viewport)->setScrollerProperties(scrollerProperties);
 	viewport->installEventFilter(new ScrollStart(viewport));
+	viewport->installEventFilter(new ContentOvershoot(viewport));
 	viewport->setProperty(ViewportProperty, true);
 	static QPointer<DoubleTapGuard> guard;
 	static QPointer<HandedTapRelease> handedRelease;
