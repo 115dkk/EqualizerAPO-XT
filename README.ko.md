@@ -109,7 +109,10 @@ EqualizerAPO-XT는 Windows용 시스템 전체 이퀄라이저인 [Equalizer APO
    수 있게 했으며([#593](https://github.com/115dkk/EqualizerAPO-XT/pull/593)),
    출력을 입력으로 되돌려 주는 루프백 출력을 만들었습니다
    ([#591](https://github.com/115dkk/EqualizerAPO-XT/pull/591)). REW와 실제
-   측정 마이크로는 아직 돌려 보지 않았습니다.
+   측정 마이크로는 아직 돌려 보지 않았습니다. v2.97.2에서 Adobe Audition은
+   엔드포인트 항목을 열지 못하고 foobar2000과 REW는 엽니다. 원인은 아직 모르며,
+   이제 `EqualizerAPOAsio.log`에 항목을 불러온 프로그램과 그 프로그램의 모든
+   호출이 기록됩니다.
 10. 가상 채널과 다른 엔드포인트로 보내기. `NewChannel:`은 무음 가상 채널을
     선언하고 선택에 더하므로, 업믹서 플러그인이 장치에 없는 채널에 출력을 쓸 수
     있습니다([#407](https://github.com/115dkk/EqualizerAPO-XT/pull/407)).

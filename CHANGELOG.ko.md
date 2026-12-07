@@ -8,6 +8,19 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
 
 ## Unreleased
 
+- **ASIO: 어느 프로그램이 항목을 불러왔고 어디서 멈췄는지 로그에 남습니다.**
+  v2.97.2에서 Adobe Audition은 엔드포인트 항목을 모든 샘플 레이트에서 'Not
+  working'으로 표시합니다. foobar2000과 REW에서는 여전히 열립니다. 사용자가
+  보내 준 로그로는 원인을 알 수 없었습니다. 엔진 호스트는 Audition의 스트림을
+  처리했는데 `EqualizerAPOAsio.log`에는 Audition이 남긴 줄이 하나도 없었기
+  때문입니다. 원인은 아직 찾지 못했습니다. 이제 `EqualizerAPOAsio.log`에는
+  래퍼를 불러온 프로그램, 그 프로그램이 부른 호출과 래퍼의 답(같은 답은 한
+  번만), 그리고 스트림이 멈출 때 장치가 넘긴 버퍼 수와 프로그램이 돌려준 버퍼
+  수가 기록됩니다. 로그 파일에 저장하지 못한 줄은 그 이유와 함께 `%TEMP%`의
+  `EqualizerAPOAsio.log`에 남고, 엔진 호스트 로그에는 스트림마다 그 스트림을
+  시작한 프로그램이 기록됩니다.
+  ([#575](https://github.com/115dkk/EqualizerAPO-XT/issues/575))
+
 ## v2.97.2 — 2026-12-06
 
 - **Editor: 레거시 Editor에도 Dither 줄 편집기가 생겼습니다.** 레거시 Editor에서는

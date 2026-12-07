@@ -519,10 +519,24 @@ The record behind an entry lives under
 ## When something is off
 
 - An application cannot open the entry at some sample rate, or reports that
-  the device could not be opened: `EqualizerAPOAsio.log` under
-  `%LOCALAPPDATA%\EqualizerAPO\logs` lists each rate the application asked
-  about (`canSampleRate`, `setSampleRate`, with the device's own rate), and
-  the result of `createBuffers` with both rates and the device buffer.
+  the device could not be opened or is not responding:
+  `EqualizerAPOAsio.log` under `%LOCALAPPDATA%\EqualizerAPO\logs` starts
+  each application's lines with the program that loaded the driver and its
+  process number. It then lists what the application asked and what the
+  entry answered, each answer once: `init`, the channels and their sample
+  types, the buffer sizes, each rate it asked about (`canSampleRate`,
+  `setSampleRate`, with the device's own rate), `createBuffers` with both
+  rates and the device buffer, and `start`. When the application stops, a
+  line written before the device is asked to stop gives how many buffers the
+  device delivered, and how many times the application's callback was
+  entered and returned. One more entry than returns means a callback was
+  running when the stop came; if no `stop:` line follows, it never returned.
+  No buffers means the device never called back. With resampling the device
+  delivers a different number of buffers than the application gets, so that
+  difference means nothing. A line the log file
+  cannot take goes to `EqualizerAPOAsio.log` in the temporary folder
+  (`%TEMP%`), with the reason. `EqualizerAPOHost.log` names the program
+  behind every stream it serves.
 - The application refuses to open the device with a driver error: the host
   could not start or did not load the configuration in time. The reason is
   in `EqualizerAPOAsio.log` and `EqualizerAPOHost.log` under

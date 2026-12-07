@@ -33,7 +33,12 @@ class Logging
 public:
 	static void log(const char* file, int line, const void* caller, bool trace, const wchar_t* format, ...);
 	static void useDefaultApoLog();
-	static void useFile(const std::wstring& path, bool enableTrace, bool compact, bool useConsoleColors);
+	// `fallbackPath`, when given, takes a line the file at `path` refuses,
+	// prefixed with why it was refused, rather than the line being lost.
+	static void useFile(const std::wstring& path, bool enableTrace, bool compact, bool useConsoleColors,
+		const std::wstring& fallbackPath = std::wstring());
+	// The file in userLogDirectory(), with a fallback of the same name in the
+	// temporary folder.
 	static bool useUserFile(const std::wstring& fileName, bool enableTrace, bool compact, bool useConsoleColors);
 	static void useStream(FILE* fp, bool enableTrace, bool compact, bool useConsoleColors);
 	// Re-reads EnableTrace, so a change takes effect with the next stream
@@ -56,6 +61,7 @@ private:
 	// mutex in log(). set() stays a single-threaded test/tool helper.
 	static std::atomic<bool> initialized;
 	static std::wstring logPath;
+	static std::wstring fallbackPath;
 	static std::atomic<bool> enableTrace;
 	static FILE* presetFP;
 	static bool compact;
