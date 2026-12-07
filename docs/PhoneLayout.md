@@ -244,8 +244,9 @@ and the viewport stays where it is (`ContentOvershoot`). The scroller reads
 the finger in the viewport's coordinates, so while Qt moved the viewport the
 finger seemed to travel less by what the viewport had moved, and Qt's
 resistance of 0.5 gave a pull of a third of the finger's travel. The shell
-sets that third as the resistance, and a pull goes as far as before. Item
-views (the lists of the filter picker) keep Qt's way.
+sets that third as the resistance, and a pull goes as far as before. On the
+same phone a pull past the top now takes 17.7 to 18.9 ms a frame. Item views
+(the lists of the filter picker) keep Qt's way.
 
 What this leaves:
 
