@@ -162,6 +162,7 @@ EqualizerAPO-XT는 Windows용 시스템 전체 이퀄라이저인 [Equalizer APO
     [#618](https://github.com/115dkk/EqualizerAPO-XT/pull/618),
     [#625](https://github.com/115dkk/EqualizerAPO-XT/pull/625),
     [#628](https://github.com/115dkk/EqualizerAPO-XT/pull/628),
+    [#629](https://github.com/115dkk/EqualizerAPO-XT/pull/629),
     [#631](https://github.com/115dkk/EqualizerAPO-XT/pull/631)). 베타는
     [릴리스 페이지](https://github.com/115dkk/EqualizerAPO-XT/releases)에
     `android-v`로 시작하는 태그의 프리릴리스로 나옵니다. 처음 한 번만 거기서
