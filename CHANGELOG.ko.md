@@ -8,6 +8,13 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
 
 ## Unreleased
 
+- **서브우퍼 라우팅 VST3: 플러그인이 자기 C++ 런타임을 씁니다.** ASIO
+  래퍼처럼 `msvcp140.dll`을 가져오고 있어서(#632), 그 파일의 오래된 사본을
+  함께 배포하는 호스트에서는 처음 잠금을 걸 때 같은 식으로 죽을 수
+  있었습니다. 이제 정적 런타임으로 링크하고 라우팅 코어를 함께 컴파일하며,
+  플러그인이 Visual C++ 런타임을 가져오는 빌드는 실패합니다. 오래된 런타임을
+  쓰는 호스트에서는 시험하지 않았습니다. ([#633](https://github.com/115dkk/EqualizerAPO-XT/pull/633))
+
 - **ASIO: 64비트 래퍼가 프로그램의 Visual C++ 런타임을 쓰지 않습니다.**
   v2.97.2부터 Adobe Audition은 엔드포인트 항목을 'Not working'으로 표시했고
   foobar2000과 REW는 열었으며, 로그에는 Audition이 남긴 줄이 하나도
