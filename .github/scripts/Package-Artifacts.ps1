@@ -81,20 +81,6 @@ if ($win32Wrapper) {
     New-Item -ItemType Directory -Force -Path (Join-Path $artifactPath "x86") | Out-Null
     Copy-Item $win32Source -Destination (Join-Path $artifactPath "x86") -Force
 }
-# The ASIO wrapper runs inside other people's programs, so it brings its own
-# runtime (EqualizerAPOAsio.vcxproj). One that imports the Visual C++ runtime
-# binds to whatever copy the program already loaded, and an msvcp140.dll older
-# than 14.40 crashed it at its first lock (#575).
-Import-Module (Join-Path $PSScriptRoot "PeImports.psm1") -Force
-$wrappers = @(Join-Path $artifactPath "EqualizerAPOAsio.dll")
-if ($win32Wrapper) { $wrappers += Join-Path $artifactPath "x86\EqualizerAPOAsio.dll" }
-foreach ($wrapper in $wrappers) {
-    $runtime = @(Get-VcRuntimeImport -Path $wrapper)
-    if ($runtime.Count -gt 0) {
-        throw ("$wrapper imports the Visual C++ runtime ($($runtime -join ', ')). " +
-            "The ASIO wrapper must link the static CRT (EqualizerAPOAsio.vcxproj, #575).")
-    }
-}
 Copy-Item (Join-Path $WorkspaceRoot "deps\fftw\Release\*.dll") -Destination $artifactPath -Force
 Copy-Item (Join-Path $WorkspaceRoot "deps\libsndfile\build\Release\*.dll") -Destination $artifactPath -Force
 $velopackArch = if ($Platform -eq "ARM64") { "arm64" } else { "x64" }
@@ -114,6 +100,22 @@ New-Item -ItemType Directory -Force -Path $vst3BundleDir | Out-Null
 Copy-Item $vst3Source -Destination (Join-Path $vst3BundleDir "EapoXtSubwooferRouting.vst3") -Force
 Copy-Item (Join-Path $WorkspaceRoot $vst3PluginLicense) `
     -Destination (Join-Path $artifactPath "VST3\EapoXtSubwooferRouting.vst3\LICENSE") -Force
+
+# The ASIO wrapper and the VST3 plug-in run inside other people's programs, so
+# they bring their own runtime (EqualizerAPOAsio.vcxproj,
+# SubwooferRoutingVst3.vcxproj). A module that imports the Visual C++ runtime
+# binds to whatever copy the program already loaded, and an msvcp140.dll older
+# than 14.40 crashed the wrapper at its first lock (#575).
+Import-Module (Join-Path $PSScriptRoot "PeImports.psm1") -Force
+$hostedModules = @((Join-Path $artifactPath "EqualizerAPOAsio.dll"), (Join-Path $vst3BundleDir "EapoXtSubwooferRouting.vst3"))
+if ($win32Wrapper) { $hostedModules += Join-Path $artifactPath "x86\EqualizerAPOAsio.dll" }
+foreach ($module in $hostedModules) {
+    $runtime = @(Get-VcRuntimeImport -Path $module)
+    if ($runtime.Count -gt 0) {
+        throw ("$module imports the Visual C++ runtime ($($runtime -join ', ')). " +
+            "A module that other programs load must link the static CRT (#575).")
+    }
+}
 
 foreach ($app in $qtApps) {
     $buildDir = Join-Path $WorkspaceRoot "build-$app-$Platform\release"

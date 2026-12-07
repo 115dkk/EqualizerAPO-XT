@@ -14,6 +14,13 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+- **Subwoofer Routing VST3: the plug-in brings its own C++ runtime.** It
+  imported `msvcp140.dll` like the ASIO wrapper did (#632), so a host that
+  ships an older copy of that file could crash it the same way at its first
+  lock. The plug-in now links the static runtime and compiles the routing
+  core in, and a build whose plug-in imports the Visual C++ runtime fails.
+  Not tested in a host with an older runtime. ([#633](https://github.com/115dkk/EqualizerAPO-XT/pull/633))
+
 - **ASIO: the 64-bit wrapper no longer depends on the program's Visual C++
   runtime.** From v2.97.2 Adobe Audition marked an endpoint entry "Not
   working" while foobar2000 and REW opened it, and the logs held no line

@@ -41,11 +41,11 @@
       <Optimization>Disabled</Optimization>
       <PreprocessorDefinitions>WIN32;_DEBUG;_WINDOWS;_USRDLL;UNICODE;_UNICODE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
-      <AdditionalDependencies>..\..\SubwooferRoutingCore\$(Platform)\$(Configuration)\SubwooferRoutingCore.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)'=='Release'">
@@ -58,15 +58,36 @@
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
       <ControlFlowGuard>Guard</ControlFlowGuard>
       <SDLCheck>true</SDLCheck>
+      <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <EnableCOMDATFolding>true</EnableCOMDATFolding>
       <OptimizeReferences>true</OptimizeReferences>
-      <AdditionalDependencies>..\..\SubwooferRoutingCore\$(Platform)\$(Configuration)\SubwooferRoutingCore.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
+  <!-- The plug-in runs inside other people's hosts, so it links the static CRT
+       and brings its own runtime. A host that ships an older msvcp140.dll
+       beside itself has that copy loaded, and a module that imports
+       msvcp140.dll binds to it; before 14.40 that runtime cannot lock the
+       std::mutex this toolset builds (#575, where the ASIO wrapper crashed so).
+       The routing core is compiled in rather than linked from
+       SubwooferRoutingCore.lib, which the engine and the Editor build with the
+       dynamic CRT; its objects go to a folder of their own because its
+       Processor.cpp and this project's processor.cpp would otherwise both
+       compile to processor.obj. Package-Artifacts.ps1 fails a build whose
+       plug-in imports a Visual C++ runtime DLL. -->
+  <ItemGroup>
+    <ClCompile Include="..\..\SubwooferRoutingCore\src\Compiler.cpp"><UseStandardPreprocessor>true</UseStandardPreprocessor><ObjectFileName>$(IntDir)core\</ObjectFileName></ClCompile>
+    <ClCompile Include="..\..\SubwooferRoutingCore\src\Crossover.cpp"><UseStandardPreprocessor>true</UseStandardPreprocessor><ObjectFileName>$(IntDir)core\</ObjectFileName></ClCompile>
+    <ClCompile Include="..\..\SubwooferRoutingCore\src\Graph.cpp"><UseStandardPreprocessor>true</UseStandardPreprocessor><ObjectFileName>$(IntDir)core\</ObjectFileName></ClCompile>
+    <ClCompile Include="..\..\SubwooferRoutingCore\src\Json.cpp"><UseStandardPreprocessor>true</UseStandardPreprocessor><ObjectFileName>$(IntDir)core\</ObjectFileName></ClCompile>
+    <ClCompile Include="..\..\SubwooferRoutingCore\src\Preset.cpp"><UseStandardPreprocessor>true</UseStandardPreprocessor><ObjectFileName>$(IntDir)core\</ObjectFileName></ClCompile>
+    <ClCompile Include="..\..\SubwooferRoutingCore\src\Processor.cpp"><UseStandardPreprocessor>true</UseStandardPreprocessor><ObjectFileName>$(IntDir)core\</ObjectFileName></ClCompile>
+    <ClCompile Include="..\..\SubwooferRoutingCore\src\StateCodec.cpp"><UseStandardPreprocessor>true</UseStandardPreprocessor><ObjectFileName>$(IntDir)core\</ObjectFileName></ClCompile>
+    <ClCompile Include="..\..\SubwooferRoutingCore\src\Text.cpp"><UseStandardPreprocessor>true</UseStandardPreprocessor><ObjectFileName>$(IntDir)core\</ObjectFileName></ClCompile>
+  </ItemGroup>
   <ItemGroup>
     <ClCompile Include="controller.cpp" />
     <ClCompile Include="factory.cpp" />

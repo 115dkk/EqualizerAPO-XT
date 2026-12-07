@@ -109,7 +109,7 @@
        once 2.97.2 logged its calls). The 32-bit wrapper had linked it so
        already: the x64 package guarantees only the x64 redistributable
        (audit #348 TD-12). The DLL links nothing but system libraries, so the
-       static CRT is safe; Build-Solution.ps1 fails a build whose wrapper
+       static CRT is safe; Package-Artifacts.ps1 fails a build whose wrapper
        imports a VC++ runtime DLL. -->
   <ItemDefinitionGroup Condition="'$(Configuration)'=='Debug'">
     <ClCompile>
