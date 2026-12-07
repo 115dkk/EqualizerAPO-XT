@@ -35,7 +35,9 @@
 
 #include <atomic>
 #include <cstdint>
+#include <initializer_list>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -182,12 +184,35 @@ namespace eapo::asio
 		// lock, allocation or logging.
 		void announceLatencyChange() noexcept;
 
+		// What the application asked and what the wrapper answered goes to
+		// EqualizerAPOAsio.log (#575: Adobe Audition stopped somewhere no log
+		// showed). Each answer is logged once per instance, since hosts ask the
+		// same questions every time they list the drivers, and only while no
+		// stream runs, so a call made from the audio thread writes nothing.
+		enum class Call : unsigned
+		{
+			Init, Channels, BufferSize, CanSampleRate, SampleRate, ChannelInfo, Latencies, Future, OutputReady, ControlPanel,
+			Count
+		};
+		bool answerIsNew(Call call, std::initializer_list<int64_t> answer) noexcept;
+
 		winutil::ComPtr<IASIO> target_;
 		drivername::IAsciiDriverName* asciiName_ = nullptr;   // part of target_, lives as long
-		// The rates canSampleRate has logged: each once per instance, since hosts
-		// ask about a dozen rates every time they list the drivers.
-		ASIOSampleRate loggedRates_[32] = {};
-		size_t loggedRateCount_ = 0;
+		// A table per kind of call, so a device of many channels filling the
+		// channel answers does not silence the calls after them.
+		static constexpr size_t answersPerCall = 32;
+		std::mutex answersMutex_;
+		uint64_t loggedAnswers_[static_cast<size_t>(Call::Count)][answersPerCall] = {};
+		size_t loggedAnswerCount_[static_cast<size_t>(Call::Count)] = {};
+		// Counted on the buffer-switch thread for the lines stop() writes: the
+		// device's buffer switches, the application's bufferSwitch calls entered
+		// and returned (the two differ only while one is inside; with
+		// resampling the device's count differs from them anyway), and its
+		// outputReady calls.
+		std::atomic<uint64_t> deviceSwitches_{0};
+		std::atomic<uint64_t> applicationEntries_{0};
+		std::atomic<uint64_t> applicationReturns_{0};
+		std::atomic<uint64_t> outputReadyCalls_{0};
 		GUID wrapperClsid_;
 		std::wstring targetClsid_;
 		StreamOptions options_;

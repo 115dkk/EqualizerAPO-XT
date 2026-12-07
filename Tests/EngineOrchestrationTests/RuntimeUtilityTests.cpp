@@ -211,6 +211,30 @@ TEST_CASE(EngineOrchestrationTests, testFileLogWaitsForAnotherWriter)
 	DeleteFileW(path.c_str());
 }
 
+// #575: Adobe Audition opened an ASIO entry while EqualizerAPOAsio.log
+// received not one line from its process, so nothing showed where it
+// stopped. A line the log file refuses goes to the fallback file instead,
+// with the reason the first file refused it.
+TEST_CASE(EngineOrchestrationTests, testFileLogFallsBackWithTheReason)
+{
+	const std::wstring unwritable = testDirectory() + L"\\NoSuchFolder\\Primary.log";
+	const std::wstring fallback = testDirectory() + L"\\Fallback.log";
+	DeleteFileW(fallback.c_str());
+
+	Logging::useFile(unwritable, true, true, false, fallback);
+	LogFStatic(L"kept despite the first file");
+	Logging::useStream(stderr, false, false, false);
+
+	std::ifstream stream(fallback, std::ios::binary);
+	const std::string contents((std::istreambuf_iterator<char>(stream)), std::istreambuf_iterator<char>());
+	harness.expect(contents.find("kept despite the first file") != std::string::npos,
+		"a line the log file refuses reaches the fallback file");
+	harness.expect(contents.find("error 3") != std::string::npos,
+		"the fallback line says why the log file refused it");
+	stream.close();
+	DeleteFileW(fallback.c_str());
+}
+
 TEST_CASE(EngineOrchestrationTests, testLogHelperUserDestination)
 {
 	wchar_t previousLocalAppData[MAX_PATH] = {};

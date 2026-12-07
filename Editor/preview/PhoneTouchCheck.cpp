@@ -753,6 +753,42 @@ void checkCardList(const QString& skin)
 	QApplication::setStartDragDistance(startDragDistance);
 
 	{
+		// A finger that pulls the list past its top and lets go. Qt shows the
+		// pull, and the bounce back, by moving the viewport itself; a moving
+		// viewport cannot keep the pixels already drawn, so the whole list was
+		// drawn again in every frame of both (PhoneScroll::enable). The list's
+		// own widget moves instead and the viewport stays where it is.
+		settle(viewport);
+		bar->setValue(0);
+		QTest::qWait(QGuiApplication::styleHints()->mouseDoubleClickInterval() + 100);
+		QWidget* content = area->widget();
+		const QPoint viewportAt = viewport->pos();
+		const QPoint from = header();
+		const int travel = pixels(viewport, 15);
+		constexpr int steps = 10;
+		press(&window, from);
+		QTest::qWait(StepMs);
+		for (int step = 1; step <= steps; ++step)
+		{
+			move(&window, from + QPoint(0, travel * step / steps));
+			QTest::qWait(StepMs);
+		}
+		const QPoint viewportPulled = viewport->pos() - viewportAt;
+		const int contentPulled = content != nullptr ? content->y() : 0;
+		lift(&window, from + QPoint(0, travel));
+		QTest::qWait(StepMs);
+		settle(viewport);
+		const QPoint viewportAfter = viewport->pos() - viewportAt;
+		const int contentAfter = content != nullptr ? content->y() : -1;
+		report(QStringLiteral("pull_past_top_card_list_%1").arg(skin),
+			!from.isNull() && viewportPulled.isNull() && contentPulled > 0 && viewportAfter.isNull() && contentAfter == 0
+				&& bar->value() == 0,
+			QStringLiteral("while pulled the viewport moved %1 px and the list %2 px; after the bounce the viewport is %3 px "
+				"off and the list at %4 px, scrolled %5 px").arg(viewportPulled.y()).arg(contentPulled)
+				.arg(viewportAfter.y()).arg(contentAfter).arg(bar->value()));
+	}
+
+	{
 		// The row at the end of the list that adds a filter, tapped as a
 		// finger taps. The list's scroller holds the tap back and, when the
 		// finger lifts, sends the row its press and release from inside its
