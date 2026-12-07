@@ -14,6 +14,20 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+- **ASIO: the 64-bit wrapper no longer depends on the program's Visual C++
+  runtime.** From v2.97.2 Adobe Audition marked an endpoint entry "Not
+  working" while foobar2000 and REW opened it, and the logs held no line
+  from Audition. A program that ships an older `msvcp140.dll` in its own
+  folder has that copy loaded when it loads the wrapper, and the 64-bit
+  wrapper used it. A runtime older than 14.40 crashed at the wrapper's first
+  lock: the first activation failed, and from v2.97.2, which logs the calls
+  an application makes, every call that logged crashed as well. The wrapper
+  now carries its own runtime on every platform, as the 32-bit wrapper
+  already did, and a build whose wrapper imports the runtime fails. This was
+  reproduced by loading the `msvcp140.dll` of JDK 17 (14.28) and of an older
+  Python package (14.32) before the wrapper; it has not been confirmed on
+  Audition itself. ([#632](https://github.com/115dkk/EqualizerAPO-XT/pull/632))
+
 ## v2.97.3 — 2026-12-07
 
 - **ASIO: the logs show which program opened an entry and where it

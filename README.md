@@ -122,10 +122,13 @@ Current work areas:
    ([#593](https://github.com/115dkk/EqualizerAPO-XT/pull/593)), and an
    entry can loop its outputs back to inputs
    ([#591](https://github.com/115dkk/EqualizerAPO-XT/pull/591)). None of it
-   has been run with REW or a real measurement microphone yet. Adobe
-   Audition no longer opens an endpoint entry on v2.97.2, while foobar2000
-   and REW do; the cause is not known yet, and `EqualizerAPOAsio.log` now
-   records which program loaded the entry and every call it made.
+   has been run with REW or a real measurement microphone yet. From v2.97.2
+   Adobe Audition did not open an endpoint entry, while foobar2000 and REW
+   did. The 64-bit wrapper used the Visual C++ runtime the program had
+   already loaded, and an older copy crashed it; that was reproduced here
+   with older runtimes but not yet confirmed on Audition. The wrapper now
+   carries its own runtime
+   ([#632](https://github.com/115dkk/EqualizerAPO-XT/pull/632)).
 10. Virtual channels and sending audio to another endpoint. `NewChannel:`
     declares silent virtual channels and adds them to the selection, so an
     upmixer plug-in can write to channels the device does not have
