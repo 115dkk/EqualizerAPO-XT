@@ -12,6 +12,7 @@
 #include "SkinGallery.h"
 #include "Editor/gallery/GallerySupport.h"
 #include "Editor/gallery/GalleryStallWatch.h"
+#include "Editor/gallery/GalleryTabCheck.h"
 #include "Editor/gallery/GateHarness.h"
 
 #include <algorithm>
@@ -43,6 +44,7 @@
 #include <QScrollBar>
 #include <QSet>
 #include <QStyle>
+#include <QTabWidget>
 #include <QTimer>
 #include <QToolBar>
 #include <QToolButton>
@@ -488,6 +490,9 @@ struct SwitchRun
 	const QMainWindow& probeWindow;
 	QToolBar* probeToolBar;
 	TimingBudget budget;
+	// The document tabs, wired the way MainWindow builds them; every switch
+	// checks that each close button stays inside its tab.
+	QTabWidget* documentTabs = nullptr;
 };
 
 void runOneSwitch(SwitchRun& run, ISkin* skin, bool dark, int round)
@@ -520,6 +525,8 @@ void runOneSwitch(SwitchRun& run, ISkin* skin, bool dark, int round)
 		verdict.add(checkPaintOnlyChrome(run.scrollArea, QStringLiteral("FlatReferenceTile")));
 	verdict.add(checkCaptionInk(run.captionButton, name));
 	verdict.add(checkSwitchToolbar(run.probeWindow, run.probeToolBar, name));
+	if (run.documentTabs != nullptr)
+		verdict.add(checkTabCloseInsideTabs(run.documentTabs, "SkinSwitchTest", name));
 	if (round == 1 && dark)
 		verdict.add(checkDriveGlyph(skin->id()));
 	run.budget.judge(verdict, "SkinSwitchTest", QStringLiteral("switch to ") + name, name, elapsed);
@@ -640,6 +647,14 @@ int runSwitchTest(const QStringList& arguments)
 	QObject::connect(SkinManager::instance(), &SkinManager::skinChanged, probeToolBar,
 		[probeToolBar](const SkinTokens&) { SkinManager::instance()->styleMainToolbar(probeToolBar); });
 
+	// One long-lived tab bar, so the switches restyle tabs that already have
+	// their close buttons, as in the running Editor.
+	QMainWindow tabWindow;
+	QTabWidget* documentTabs = buildDocumentTabsReplica(&tabWindow);
+	tabWindow.setCentralWidget(documentTabs);
+	tabWindow.resize(640, 160);
+	tabWindow.show();
+
 	// Generous ceiling: a healthy switch is well under a second offscreen,
 	// the regression class this guards against cost multiple seconds per
 	// switch, and CI runners are slow and variable. Overridable for local
@@ -647,6 +662,7 @@ int runSwitchTest(const QStringList& arguments)
 	SwitchRun run(verdict, table, scene.scrollArea(), captionButton, probeWindow, probeToolBar,
 		makeTimingBudget(qEnvironmentVariableIntValue("EAPO_SWITCH_LIMIT_MS"), 8000,
 			qEnvironmentVariableIntValue("EAPO_SWITCH_WARN_MS")));
+	run.documentTabs = documentTabs;
 	QApplication::processEvents();
 	verdict.add(checkSwitchToolbar(probeWindow, probeToolBar, QStringLiteral("baseline (before any switch)")));
 	verdict.add(checkLegacyCopyScene(table));

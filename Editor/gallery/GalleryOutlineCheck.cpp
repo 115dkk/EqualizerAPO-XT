@@ -342,9 +342,14 @@ const std::vector<Exemption>& exemptions()
 		// plain tool buttons; it grows a cap when lit.
 		{ [](const OutlinedPart& part) { return part.name == QLatin1String("UpdateToastClose"); }, true,
 			"toast close: bare glyph at rest" },
-		// The tab close button is a glyph on the tab, not a cap.
-		{ [](const OutlinedPart& part) { return part.cls == QLatin1String("CloseButton"); }, false,
-			"tab close glyph" },
+		// The tab close button is a glyph on the tab, not a cap: Qt's own
+		// (CloseButton) and the one DocumentTabBar swaps in, whose hover is a
+		// borderless square (the tabbar scene, where checkTabCloseInsideTabs
+		// keeps that square inside the tab).
+		{ [](const OutlinedPart& part) {
+			 return part.cls == QLatin1String("CloseButton") || part.name == QLatin1String("TabCloseButton");
+		 },
+			false, "tab close glyph" },
 	};
 	return table;
 }
