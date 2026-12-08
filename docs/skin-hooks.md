@@ -612,7 +612,15 @@ three shots (`windowedge_active`, `windowedge_inactive` and
 `windowedge_noedge`): a replica of the window's top in front of a plain
 window of the same finish, painted with `WindowOutline::paint` as the main
 window paints itself. The shadow Windows draws around the real window is not
-in them; the offscreen platform has no compositor. Keyboard focus has its
+in them; the offscreen platform has no compositor. The document tabs have two
+shots (`tabbar_normal`, and `tabbar_closehover` with the pointer on the
+current tab's close button), built as `MainWindow.ui` sets them up. The
+`normal` render also hovers each tab's close button in turn and fails if a
+changed pixel lies outside the tab or on or beyond an edge the tab paints
+(`checkTabCloseInsideTabs`); the skin switch gate runs the same check after
+every switch. Qt lays a tab's buttons out against the tab's outer rect,
+margins included, so a skin keeps the gap between tabs out of the tab's
+right margin. Keyboard focus has its
 own shots, judged against shared article 8 of docs/skins/README.md: the metric
 switch in `segment_focused` and `segment_focushover` (and its two-option twin
 in `segment2_focused` and `segment2_focushover`), and the `focus` scene
@@ -627,10 +635,11 @@ pressed; for Hardware Rack it also presses each printed legend (found by
 grabbing the control with its two labels swapped). Up, Down, Left and Right
 are checked on the same controls. Output names are
 stable: `<skin>_<dark|light>_<row>_<state>.png`,
-5 × 2 × (46 × 3 + 65) + 1 × 2 × (46 + 2 + 7) = 2,140 PNGs
-for a full run (the 65 single shots include the five `segment2` states, the
-two `interfacemenu` shots and the three `windowedge` shots; the second term is the row scenes of the one
-skin that draws Modern rows, see "Modern rows" above); the
+5 × 2 × (46 × 3 + 67) + 5 × 2 × (46 + 2 + 7) = 2,600 PNGs
+for a full run (the 67 single shots include the five `segment2` states, the
+two `interfacemenu` shots, the three `windowedge` shots and the two `tabbar`
+shots; the second term is the row scenes, which every skin draws since all
+five draw Modern rows, see "Modern rows" above); the
 run self-checks the count, so adding a gallery row needs
 no external count update. A row shot fails the render (non-zero exit) if a
 visible horizontal scrollbar is found inside the row — rows must fit the
