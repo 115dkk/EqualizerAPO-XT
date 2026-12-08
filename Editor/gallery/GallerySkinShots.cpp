@@ -13,6 +13,7 @@
 #include "SkinGallery.h"
 #include "Editor/gallery/GalleryOutlineCheck.h"
 #include "Editor/gallery/GallerySupport.h"
+#include "Editor/gallery/GalleryTabCheck.h"
 #include "Editor/gallery/GateHarness.h"
 
 #include <cmath>
@@ -60,7 +61,10 @@
 #include <QScrollBar>
 #include <QSpinBox>
 #include <QStringList>
+#include <QStyle>
 #include <QStyleOption>
+#include <QTabBar>
+#include <QTabWidget>
 #include <QTimer>
 #include <QToolBar>
 #include <QToolButton>
@@ -183,7 +187,12 @@ const QList<GalleryScenario>& galleryScenarios()
 		// finish (renderWindowEdgeScene): active, inactive, and no edge, the
 		// look of a maximized window and of every window before the edge.
 		{ QStringLiteral("windowedge"), { QStringLiteral("active"), QStringLiteral("inactive"),
-			QStringLiteral("noedge") } }
+			QStringLiteral("noedge") } },
+		// The document tabs as the main window builds them (renderTabBarScene):
+		// at rest, and with the pointer on the current tab's close button.
+		// Each render also checks that every close button's hover stays
+		// inside its tab (checkTabCloseInsideTabs).
+		{ QStringLiteral("tabbar"), { QStringLiteral("normal"), QStringLiteral("closehover") } }
 	};
 	return scenarios;
 }
@@ -2627,6 +2636,34 @@ void renderWindowEdgeScene(SkinRenderContext& ctx)
 	}
 }
 
+void renderTabBarScene(SkinRenderContext& ctx)
+{
+	const QString states[] = { QStringLiteral("normal"), QStringLiteral("closehover") };
+	for (const QString& state : states)
+	{
+		QMainWindow window;
+		QTabWidget* tabs = buildDocumentTabsReplica(&window);
+		window.setCentralWidget(tabs);
+		window.resize(560, 96);
+		window.show();
+		QApplication::processEvents();
+		if (state == QStringLiteral("normal"))
+		{
+			ctx.failures += checkTabCloseInsideTabs(tabs, "SkinGallery",
+				QStringLiteral("%1/%2").arg(ctx.skinId, ctx.mode));
+		}
+		else
+		{
+			QTabBar* bar = tabs->tabBar();
+			const QTabBar::ButtonPosition side = static_cast<QTabBar::ButtonPosition>(
+				bar->style()->styleHint(QStyle::SH_TabBar_CloseButtonPosition, nullptr, bar));
+			if (QWidget* button = bar->tabButton(bar->currentIndex(), side))
+				setHoverEquivalent(button, true);
+		}
+		ctx.failures += saveGrab(&window, ctx.outDir, ctx.skinId, ctx.mode, QStringLiteral("tabbar"), state) ? 0 : 1;
+	}
+}
+
 int renderSkin(const QDir& outDir, const QString& skinId, const QString& configPath, bool dark)
 {
 	SkinManager::instance()->applySkin(skinId, dark);
@@ -2672,6 +2709,7 @@ int renderSkin(const QDir& outDir, const QString& skinId, const QString& configP
 	renderRowScenes(ctx);
 	renderInterfaceMenuScene(ctx);
 	renderWindowEdgeScene(ctx);
+	renderTabBarScene(ctx);
 	// Keyboard focus lights a cap's outline on four sides, where the skin
 	// promises closed outlines (writes no capture); a skin that draws rows
 	// passes the same test once more in rows.
