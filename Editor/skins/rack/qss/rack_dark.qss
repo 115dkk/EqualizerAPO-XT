@@ -387,7 +387,10 @@ QDockWidget::close-button, QDockWidget::float-button { background: transparent; 
 QDockWidget::close-button:hover, QDockWidget::float-button:hover { background: @CARD_HOVER@; }
 
 /* Tabs are a row of channel-select switch caps; the engaged one sits pressed
-   in with a lit amber strip under it. */
+   in with a lit amber strip under it. The gap between caps is each cap's
+   left margin: Qt lays a tab's close button out against the tab's outer
+   rect, margin included, so a right margin put the button's hover square
+   over the cap's right edge and into the gap. */
 QTabWidget::pane { background: @BG@; border: 0; border-top: 1px solid @BORDER@; top: -1px; }
 QTabBar { background: @BG@; border: 0; qproperty-drawBase: 0; }
 QTabBar::tab {
@@ -395,7 +398,7 @@ QTabBar::tab {
     color: @MUTED@;
     border: 1px solid #4E565E; border-bottom: 0;
     border-top-left-radius: 3px; border-top-right-radius: 3px;
-    padding: 5px 14px; min-width: 80px; margin: 2px 2px 0 0;
+    padding: 5px 14px; min-width: 80px; margin: 2px 0 0 2px;
     text-transform: uppercase; letter-spacing: 1px; font-weight: 700;
 }
 QTabBar::tab:hover { color: @TEXT@; }
