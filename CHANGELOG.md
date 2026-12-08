@@ -21,7 +21,7 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
   each tab's right margin. The gap is now each tab's left margin, so the
   square ends inside the border and the tab row starts 2 px from the left.
   The skin switch gate and a new gallery scene of the tab bar check every
-  skin. ([#PR](https://github.com/115dkk/EqualizerAPO-XT/pull/PR))
+  skin. ([#634](https://github.com/115dkk/EqualizerAPO-XT/pull/634))
 
 ## v2.97.4 — 2026-12-07
 

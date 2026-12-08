@@ -14,7 +14,7 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
   탭 사이 간격을 각 탭의 오른쪽 여백으로 두었습니다. 이제 간격은 각 탭의 왼쪽
   여백이어서 사각형이 테두리 안에서 끝나고, 탭 줄은 왼쪽에서 2 px 들어가
   시작합니다. 스킨 전환 검사와 새 탭 막대 갤러리 장면이 모든 스킨에서 이를
-  확인합니다. ([#PR](https://github.com/115dkk/EqualizerAPO-XT/pull/PR))
+  확인합니다. ([#634](https://github.com/115dkk/EqualizerAPO-XT/pull/634))
 
 ## v2.97.4 — 2026-12-07
 
