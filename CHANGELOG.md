@@ -14,6 +14,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.97.5 — 2026-12-08
+
 - **Hardware Rack: a tab's close button stays inside the tab.** Pointing at
   the close button of a document tab drew its red square over the tab's
   right border and one pixel past it. Qt places the button against the
