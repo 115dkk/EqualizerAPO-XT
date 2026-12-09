@@ -8,6 +8,8 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
 
 ## Unreleased
 
+## v2.97.6 — 2026-12-09
+
 - **ASIO: Adobe Audition이 리샘플링 항목을 문서의 레이트로 재생합니다.**
   지금까지 Audition은 이 항목을 장치 레이트로만 열었습니다. Audition은
   드라이버가 알려 주는 레이트로 장치를 연 뒤에야 문서의 레이트를 요청하고,
