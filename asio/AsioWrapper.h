@@ -41,6 +41,7 @@
 #include <string>
 #include <vector>
 
+#include "asio/ApplicationRates.h"
 #include "asio/AsioSdk.h"
 #include "asio/CallbackTrampolines.h"
 #include "asio/ComObject.h"
@@ -69,9 +70,11 @@ namespace eapo::asio
 		// `targetClsid` is what the engine's Device: line sees as the GUID.
 		// `asciiName`, when given, is the same object as `target` and names
 		// the driver for the application (the WASAPI target, #575).
+		// `rates`, when given, outlives the wrapper and carries the rate the
+		// application chose for this entry to the next wrapper (#575).
 		AsioWrapper(IASIO* target, const GUID& wrapperClsid, const std::wstring& targetClsid,
 			StreamOptions options, std::unique_ptr<IStreamProcessor> processor,
-			drivername::IAsciiDriverName* asciiName = nullptr);
+			drivername::IAsciiDriverName* asciiName = nullptr, ApplicationRates* rates = nullptr);
 		~AsioWrapper() override;
 
 		AsioWrapper(const AsioWrapper&) = delete;
@@ -195,9 +198,12 @@ namespace eapo::asio
 			Count
 		};
 		bool answerIsNew(Call call, std::initializer_list<int64_t> answer) noexcept;
+		void forgetAnswers(Call call) noexcept;
+		void adoptCarriedRate();
 
 		winutil::ComPtr<IASIO> target_;
 		drivername::IAsciiDriverName* asciiName_ = nullptr;   // part of target_, lives as long
+		ApplicationRates* rates_ = nullptr;                   // outlives every wrapper of the entry
 		// A table per kind of call, so a device of many channels filling the
 		// channel answers does not silence the calls after them.
 		static constexpr size_t answersPerCall = 32;

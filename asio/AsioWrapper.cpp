@@ -82,8 +82,9 @@ namespace eapo::asio
 	}
 
 	AsioWrapper::AsioWrapper(IASIO* target, const GUID& wrapperClsid, const std::wstring& targetClsid,
-		StreamOptions options, std::unique_ptr<IStreamProcessor> processor, drivername::IAsciiDriverName* asciiName)
-		: asciiName_(asciiName), wrapperClsid_(wrapperClsid), targetClsid_(targetClsid),
+		StreamOptions options, std::unique_ptr<IStreamProcessor> processor, drivername::IAsciiDriverName* asciiName,
+		ApplicationRates* rates)
+		: asciiName_(asciiName), rates_(rates), wrapperClsid_(wrapperClsid), targetClsid_(targetClsid),
 		options_(std::move(options)), processor_(std::move(processor))
 	{
 		target->AddRef();
@@ -156,6 +157,35 @@ namespace eapo::asio
 		return true;
 	}
 
+	void AsioWrapper::forgetAnswers(Call call) noexcept
+	{
+		std::lock_guard<std::mutex> lock(answersMutex_);
+		loggedAnswerCount_[static_cast<size_t>(call)] = 0;
+	}
+
+	// An application that chose a rate and was asked to reset may release the
+	// driver and create a new one, then ask the new one what rate it runs at
+	// (#575, Adobe Audition). The answer is the rate it chose, as long as the
+	// entry still resamples and can convert between that rate and the
+	// device's; otherwise the new driver starts at the device rate.
+	void AsioWrapper::adoptCarriedRate()
+	{
+		if (rates_ == nullptr || chosenRate_ != 0.0)
+			return;
+		const double carried = rates_->recalled(wrapperClsid_);
+		ASIOSampleRate deviceRate = 0.0;
+		if (carried == 0.0 || !resamplingDeviceRate(deviceRate))
+			return;
+		if (!rateplan::accepts(carried, deviceRate, options_.allowResampling))
+		{
+			LogF(L"ASIO wrapper: the application chose %.0f Hz before, but the device now runs at %.0f Hz and the entry cannot convert between the two; starting at the device rate",
+				carried, deviceRate);
+			return;
+		}
+		chosenRate_ = carried;
+		LogF(L"ASIO wrapper: the application chose %.0f Hz with its previous driver; the device runs at %.0f Hz", carried, deviceRate);
+	}
+
 	ASIOBool AsioWrapper::init(void* sysHandle)
 	{
 		// Hosts init every listed driver to enumerate it, sometimes twice; a
@@ -179,6 +209,7 @@ namespace eapo::asio
 		state_.store(State::Initialized, std::memory_order_release);
 		if (answerIsNew(Call::Init, {0}))
 			LogF(L"ASIO wrapper: init: ASIOTrue");
+		adoptCarriedRate();
 		return ASIOTrue;
 	}
 
@@ -352,6 +383,11 @@ namespace eapo::asio
 			}
 			const bool changed = rateplan::rateChanged(chosenRate_, applicationRate_, sampleRate);
 			chosenRate_ = sampleRate;
+			if (rates_ != nullptr)
+				rates_->remember(wrapperClsid_, sampleRate);
+			// What the application reads back after choosing a rate shows
+			// whether the choice took, so that answer is logged again.
+			forgetAnswers(Call::SampleRate);
 			const bool reset = changed && state() >= State::Prepared;
 			LogF(L"ASIO wrapper: setSampleRate(%.0f) with the device at %.0f Hz%S", sampleRate, deviceRate,
 				reset ? "; the buffers were already created, so the application is asked to reset" : "");

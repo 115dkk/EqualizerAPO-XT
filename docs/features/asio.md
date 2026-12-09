@@ -396,7 +396,17 @@ call, and its time stamps are those positions placed on the device's clock.
 
 **Rate changes.** If the application changes its rate while it has the
 device open, the entry asks it to reset, and the new rate applies when it
-reopens the device. If the device's rate changes (in its control panel, or
+reopens the device. Some applications close the driver on that reset and
+load it again: Adobe Audition opens the device at the rate the driver
+reports, asks for the document's rate only then, and closes and reloads the
+driver when it is asked to reset. The entry keeps the rate an application
+chose while the application has the wrapper DLL loaded, normally until it
+exits, so the driver it loads next
+reports that rate, as a hardware driver whose clock was set would. The rate
+is not kept when the entry no longer resamples or cannot convert between it
+and the device's rate; the driver then starts at the device's rate.
+([#575](https://github.com/115dkk/EqualizerAPO-XT/issues/575))
+If the device's rate changes (in its control panel, or
 because another program opened the device's own entry at another rate), the
 entry asks the application to reset as well and follows the new rate when
 the application reopens it. A configuration built for one rate then needs
@@ -534,7 +544,9 @@ The record behind an entry lives under
   entry answered, each answer once: `init`, the channels and their sample
   types, the buffer sizes, each rate it asked about (`canSampleRate`,
   `setSampleRate`, with the device's own rate), `createBuffers` with both
-  rates and the device buffer, and `start`. When the application stops, a
+  rates and the device buffer, and `start`. The rate it reads back after
+  choosing one is logged again, and a driver loaded after the application
+  chose a rate says which rate it carried over. When the application stops, a
   line written before the device is asked to stop gives how many buffers the
   device delivered, and how many times the application's callback was
   entered and returned. One more entry than returns means a callback was

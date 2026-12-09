@@ -14,6 +14,18 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+- **ASIO: Adobe Audition plays a resampling entry at the document's rate.**
+  Audition opened the entry only at the device's rate: it opens the device
+  at the rate the driver reports, asks for the document's rate after that,
+  and on the reset the entry then asks for it loads the driver again. The
+  new driver had forgotten the choice and reported the device's rate, so
+  Audition gave up after two tries. The entry now keeps the rate an
+  application chose while the application runs, as a hardware driver's
+  clock would, unless the entry no longer resamples or cannot convert to
+  it. This was replayed with the test driver in the order the reporter's
+  log shows, not with Audition.
+  ([#635](https://github.com/115dkk/EqualizerAPO-XT/pull/635))
+
 ## v2.97.5 — 2026-12-08
 
 - **Hardware Rack: a tab's close button stays inside the tab.** Pointing at

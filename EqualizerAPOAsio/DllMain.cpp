@@ -47,6 +47,11 @@ namespace
 	// the DLL must stay loaded while it does (DllCanUnloadNow).
 	long liveFactories = 0;
 	bool loggingReady = false;
+	// The rate each application chose per entry, for the next wrapper it
+	// creates (#575). An application process loads the DLL once and creates
+	// many wrappers: Adobe Audition creates a new one for every playback and
+	// for the reset that follows a rate change.
+	eapo::asio::ApplicationRates applicationRates;
 
 	void ensureLogging()
 	{
@@ -169,7 +174,7 @@ namespace
 			{
 				winutil::ComPtr<AsioWrapper> wrapper;
 				*wrapper.put() = new AsioWrapper(target.get(), clsid_, record_.targetClsid, record_.options,
-					makeProcessor(record_.options), asciiName);
+					makeProcessor(record_.options), asciiName, &applicationRates);
 				return wrapper->QueryInterface(riid, object);
 			}
 			catch (const std::bad_alloc&)
