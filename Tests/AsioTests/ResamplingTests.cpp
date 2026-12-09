@@ -36,11 +36,12 @@ namespace
 		AsioWrapper* wrapper;
 		asiotest::HostStub host;
 		Rig(FakeAsioConfig config, StreamOptions options, asiotest::HostStub::Options hostOptions,
-			std::unique_ptr<IStreamProcessor> processor = std::make_unique<PassthroughProcessor>())
+			std::unique_ptr<IStreamProcessor> processor = std::make_unique<PassthroughProcessor>(),
+			ApplicationRates* rates = nullptr, const GUID& entry = wrapperId)
 			: fake(new FakeAsioDriver()), wrapper(nullptr), host(hostOptions)
 		{
 			fake->configure(&config);
-			wrapper = new AsioWrapper(fake, wrapperId, CLSID_FakeAsioText, options, std::move(processor));
+			wrapper = new AsioWrapper(fake, entry, CLSID_FakeAsioText, options, std::move(processor), nullptr, rates);
 			fake->Release();
 			host.openChannels(config.inputChannels, config.outputChannels);
 			harness.requireEqual(wrapper->init(nullptr), ASIOTrue, "fake wrapper initializes");
@@ -593,6 +594,84 @@ TEST_CASE(ResamplingTests, testRateChangesAndDeviceSizing)
 		FakeAsioCounters counters;
 		rig.fake->counters(&counters);
 		harness.expectEqual(counters.lastBufferSize, frames == 64 ? 256L : 8192L, "target receives nearest-ratio power-of-two buffer");
+	}
+}
+
+// Adobe Audition (#575) creates its buffers at the rate the driver reports,
+// asks for the document's rate only then, and on the reset the wrapper asks
+// for it releases the driver and creates a new one. The new wrapper has to
+// report the rate the application chose, as a hardware driver's clock does,
+// or the application asks again, twice, and gives up. The device numbers are
+// the reporter's: 96 kHz, buffers of 64 to 2048 frames, 2048 frames asked for.
+TEST_CASE(ResamplingTests, testChosenRateCarriesToTheNextDriver)
+{
+	for (const double documentRate : {44100.0, 48000.0})
+	{
+		FakeAsioConfig config = configFor(96000);
+		config.minSize = 64;
+		config.maxSize = 2048;
+		config.preferredSize = 512;
+		asiotest::HostStub::Options hostOptions;
+		hostOptions.sampleRate = documentRate;
+		hostOptions.sineHz = 1000;
+		hostOptions.outputScale = 0.25f;
+		ApplicationRates rates;
+		{
+			Rig rig(config, resamplingOptions(), hostOptions, std::make_unique<PassthroughProcessor>(), &rates);
+			harness.requireEqual(rig.host.createBuffers(rig.wrapper, 2048), ASE_OK, "buffers open at the rate the driver reports");
+			double rate = 0.0;
+			rig.wrapper->getSampleRate(&rate);
+			harness.expectEqual(rate, 96000.0, "a fresh entry reports the device rate");
+			harness.expectEqual(rig.wrapper->setSampleRate(documentRate), ASE_OK, "the document's rate is accepted");
+			harness.expectEqual(rig.host.resetRequests(), 1ul, "the application is asked to reset");
+		}
+		Rig rig(config, resamplingOptions(), hostOptions, std::make_unique<PassthroughProcessor>(), &rates);
+		double rate = 0.0;
+		rig.wrapper->getSampleRate(&rate);
+		harness.expectEqual(rate, documentRate, "the next driver reports the rate the application chose");
+		harness.requireEqual(rig.host.createBuffers(rig.wrapper, 2048), ASE_OK, "buffers open at the chosen rate");
+		rig.wrapper->getSampleRate(&rate);
+		harness.expectEqual(rate, documentRate, "the stream runs at the chosen rate");
+		harness.requireEqual(rig.wrapper->start(), ASE_OK, "the stream starts");
+		rig.fake->pump(120);
+		rig.wrapper->stop();
+		checkTone(captured(rig), 1.0, 96000);
+		harness.expectEqual(rig.host.resetRequests(), 0ul, "the reopened stream asks for no further reset");
+		FakeAsioCounters counters;
+		rig.fake->counters(&counters);
+		harness.expectEqual(counters.setSampleRateCalls, 0ul, "the device keeps its own rate");
+		harness.expectEqual(counters.lastBufferSize, 2048L, "the device buffer is the largest the device offers");
+	}
+}
+
+// The carried rate belongs to its entry, and only an entry that resamples to
+// it follows it; anything else opens at the device rate.
+TEST_CASE(ResamplingTests, testCarriedRateNeedsTheEntryAndAConversion)
+{
+	constexpr GUID otherEntry = {0xc0ffee0a, 0x1111, 0x4222, {0x83,0x33,0x44,0x44,0x55,0x55,0x66,0x66}};
+	ApplicationRates rates;
+	rates.remember(wrapperId, 44100);
+	double rate = 0.0;
+	{
+		Rig rig(configFor(96000), resamplingOptions(), {}, std::make_unique<PassthroughProcessor>(), &rates, otherEntry);
+		rig.wrapper->getSampleRate(&rate);
+		harness.expectEqual(rate, 96000.0, "another entry does not follow the rate");
+	}
+	{
+		StreamOptions options = resamplingOptions();
+		options.allowResampling = false;
+		Rig rig(configFor(96000), options, {}, std::make_unique<PassthroughProcessor>(), &rates);
+		rig.wrapper->getSampleRate(&rate);
+		harness.expectEqual(rate, 96000.0, "an entry that does not resample reports the device rate");
+		harness.requireEqual(rig.host.createBuffers(rig.wrapper, 64), ASE_OK, "it opens");
+		harness.expectEqual(rig.wrapper->format().sampleRate, 96000.0, "at the device rate");
+	}
+	rates.remember(wrapperId, 44056);
+	{
+		Rig rig(configFor(96000), resamplingOptions(), {}, std::make_unique<PassthroughProcessor>(), &rates);
+		rig.wrapper->getSampleRate(&rate);
+		harness.expectEqual(rate, 96000.0, "a rate the entry cannot convert to falls back to the device rate");
+		harness.requireEqual(rig.host.createBuffers(rig.wrapper, 64), ASE_OK, "and opens there");
 	}
 }
 
