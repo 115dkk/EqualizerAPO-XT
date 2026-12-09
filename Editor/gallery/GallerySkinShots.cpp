@@ -505,7 +505,8 @@ int assertNoHorizontalScrollBar(QWidget* row, const QString& skinId, const QStri
 // this presses and releases at the centre of each option's cell as the skin
 // lays it out, starting from the other option, and fails unless the control
 // then holds the option pressed. Points that the skin paints a legend at
-// (legendPoints, indexed by option) are pressed the same way. Up and Down
+// (legendPoints, option 0, option 1, then again for each further screen
+// scale they were measured at) are pressed the same way. Up and Down
 // must move the way the key points: where the skin stacks a rising scale the
 // higher option is on top and Up raises the index, everywhere else Up is the
 // previous option. For a two-option control.
@@ -532,7 +533,7 @@ int assertSegmentClicksAnswer(SegmentedControl& segment, const QList<QPointF>& l
 		press(SegmentedControlState::cellRect(QRectF(segment.rect()), count, axis, i, segment.risingScale()).center(),
 			i, "cell centre");
 	for (int i = 0; i < int(legendPoints.size()); i++)
-		press(legendPoints.at(i), i, "legend");
+		press(legendPoints.at(i), i % count, "legend");
 	const int clicks = count + int(legendPoints.size());
 
 	const bool upRaises = segment.risingScale() && axis == Qt::Vertical;
@@ -560,22 +561,31 @@ int assertSegmentClicksAnswer(SegmentedControl& segment, const QList<QPointF>& l
 }
 
 // The centre of each painted legend line of a two-option control whose
-// options are stacked, the upper line first: the control is grabbed with its
+// options are stacked, the upper line first: the control is rendered with its
 // labels and again with the two labels swapped. A part laid out from the
 // labels' widths stays where it is when they swap, so the pixels that differ
 // are the legends; in each half of the control the ink right of the first
 // differing column is that line's word. Empty when nothing differs (a skin
-// that prints no legends).
-QList<QPointF> stackedLegendCentres(SegmentedControl& segment)
+// that prints no legends). The control is rendered at `ratio` device pixels
+// per pixel, as a screen at that scale would show it, and the centres are in
+// the control's own coordinates.
+QList<QPointF> stackedLegendCentres(SegmentedControl& segment, qreal ratio)
 {
+	const auto render = [&]() {
+		QPixmap pixmap((QSizeF(segment.size()) * ratio).toSize());
+		pixmap.setDevicePixelRatio(ratio);
+		pixmap.fill(Qt::transparent);
+		segment.render(&pixmap);
+		return pixmap.toImage().convertToFormat(QImage::Format_RGB32);
+	};
 	const QStringList labels = segment.labels();
 	segment.setPreviewState(0, -1);
 	QApplication::processEvents();
-	const QImage normal = segment.grab().toImage().convertToFormat(QImage::Format_RGB32);
+	const QImage normal = render();
 	segment.setLabels({ labels.at(1), labels.at(0) });
 	segment.setPreviewState(0, -1);
 	QApplication::processEvents();
-	const QImage swapped = segment.grab().toImage().convertToFormat(QImage::Format_RGB32);
+	const QImage swapped = render();
 	segment.setLabels(labels);
 	segment.setPreviewState(0, -1);
 	QApplication::processEvents();
@@ -611,7 +621,10 @@ QList<QPointF> stackedLegendCentres(SegmentedControl& segment)
 		}
 		if (ink.isNull())
 			return {};
-		centres.append(QRectF(ink).center());
+		// The rendering has `ratio` pixels per pixel of the control, and a
+		// click lands in the control's own pixels: a centre read off a 200 %
+		// rendering and pressed as it was landed right of the control.
+		centres.append(QRectF(ink).center() / ratio);
 	}
 	return centres;
 }
@@ -1687,16 +1700,30 @@ void renderGraphScenes(SkinRenderContext& ctx)
 		// After the shots, so they stay the bytes they were: every skin's cells
 		// answer a click on them, and Rack, which stacks the two options as an
 		// upright toggle with the names beside it, also answers a click on each
-		// printed name.
+		// printed name. The names are found on the control as this run renders
+		// it and as screens at 150 % and 200 % render it, so a run at 100 %
+		// also checks that a centre read off device pixels is clicked where it
+		// lies on the control.
+		QList<qreal> legendRatios = { segment.devicePixelRatioF() };
+		for (const qreal ratio : { 1.5, 2.0 })
+		{
+			if (!legendRatios.contains(ratio))
+				legendRatios.append(ratio);
+		}
 		QList<QPointF> legendPoints;
 		if (skinId.trimmed() == QStringLiteral("rack"))
 		{
-			legendPoints = stackedLegendCentres(segment);
-			if (legendPoints.size() != 2)
+			for (const qreal ratio : legendRatios)
 			{
-				qWarning("SkinGallery: segment2 %s_%s: the toggle's two legends were not found",
-					qPrintable(skinId), qPrintable(mode));
-				failures++;
+				const QList<QPointF> lines = stackedLegendCentres(segment, ratio);
+				if (lines.size() != 2)
+				{
+					qWarning("SkinGallery: segment2 %s_%s: the toggle's two legends were not found at %.2gx",
+						qPrintable(skinId), qPrintable(mode), ratio);
+					failures++;
+					continue;
+				}
+				legendPoints += lines;
 			}
 		}
 		failures += assertSegmentClicksAnswer(segment, legendPoints, skinId, mode, "segment2");
@@ -1711,17 +1738,18 @@ void renderGraphScenes(SkinRenderContext& ctx)
 		QList<QPointF> risingLegends;
 		if (skinId.trimmed() == QStringLiteral("rack"))
 		{
-			const QList<QPointF> lines = stackedLegendCentres(segment);
-			if (lines.size() != 2)
+			for (const qreal ratio : legendRatios)
 			{
-				qWarning("SkinGallery: segment2 rising %s_%s: the toggle's two legends were not found",
-					qPrintable(skinId), qPrintable(mode));
-				failures++;
-			}
-			else
-			{
+				const QList<QPointF> lines = stackedLegendCentres(segment, ratio);
+				if (lines.size() != 2)
+				{
+					qWarning("SkinGallery: segment2 rising %s_%s: the toggle's two legends were not found at %.2gx",
+						qPrintable(skinId), qPrintable(mode), ratio);
+					failures++;
+					continue;
+				}
 				// Upper line = option 1, lower line = option 0.
-				risingLegends = { lines.at(1), lines.at(0) };
+				risingLegends += { lines.at(1), lines.at(0) };
 			}
 		}
 		failures += assertSegmentClicksAnswer(segment, risingLegends, skinId, mode, "segment2-rising");
