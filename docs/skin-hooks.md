@@ -632,7 +632,9 @@ presses and releases at the centre of each option's cell as the skin lays it
 out, for every skin and finish, on the plain two-option control and on a
 rising-scale twin, and fails unless the control then holds the option
 pressed; for Hardware Rack it also presses each printed legend (found by
-grabbing the control with its two labels swapped). Up, Down, Left and Right
+rendering the control with its two labels swapped, at the run's scale and
+at 150 % and 200 %, and pressed in the control's own coordinates, so a run
+at 100 % also catches a centre read off device pixels). Up, Down, Left and Right
 are checked on the same controls. Output names are
 stable: `<skin>_<dark|light>_<row>_<state>.png`,
 5 × 2 × (46 × 3 + 67) + 5 × 2 × (46 + 2 + 7) = 2,600 PNGs
