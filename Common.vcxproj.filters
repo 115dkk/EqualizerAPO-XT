@@ -438,7 +438,6 @@
     <ClInclude Include="asio\EntryOptions.h"><Filter>asio</Filter></ClInclude>
     <ClInclude Include="asio\WrapperRecord.h"><Filter>asio</Filter></ClInclude>
     <ClInclude Include="asio\StreamFacts.h"><Filter>asio</Filter></ClInclude>
-    <ClInclude Include="asio\ChosenRates.h"><Filter>asio</Filter></ClInclude>
     <ClInclude Include="asio\StreamProcessor.h"><Filter>asio</Filter></ClInclude>
     <ClInclude Include="devices\ApoRuntimeFacts.h"><Filter>devices</Filter></ClInclude>
     <ClInclude Include="devices\HostAutoStart.h"><Filter>devices</Filter></ClInclude>
@@ -819,7 +818,6 @@
     <ClCompile Include="asio\AsioRegistration.cpp"><Filter>asio</Filter></ClCompile>
     <ClCompile Include="asio\WrapperRecord.cpp"><Filter>asio</Filter></ClCompile>
     <ClCompile Include="asio\StreamFacts.cpp"><Filter>asio</Filter></ClCompile>
-    <ClCompile Include="asio\ChosenRates.cpp"><Filter>asio</Filter></ClCompile>
     <ClCompile Include="devices\ReportedOperation.cpp"><Filter>devices</Filter></ClCompile>
     <ClCompile Include="filters\MultiConvolutionCommand.cpp"><Filter>filters</Filter></ClCompile>
     <ClCompile Include="filters\MultiConvolutionFilter.cpp"><Filter>filters</Filter></ClCompile>
