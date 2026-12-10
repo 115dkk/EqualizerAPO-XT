@@ -14,6 +14,18 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+- **ASIO: Adobe Audition starts at the rate it last chose.** After v2.97.6,
+  Audition played a resampling entry at the document's rate, but every
+  restart opened it at the device's rate again, and the rate had to be
+  chosen once more. When it starts, Audition plays at the rate the driver
+  reports and sets none. The entry now keeps the last rate each program
+  chose, under `HKEY_CURRENT_USER\SOFTWARE\EqualizerAPO\ASIO Rates`, and
+  reports it when that program starts again, as long as the device still
+  runs at the rate it ran at then. If the device's rate has changed since,
+  the entry starts at the new device rate. This was replayed with the test
+  driver in the start-up order the reporter's log shows, not with Audition.
+  ([#637](https://github.com/115dkk/EqualizerAPO-XT/pull/637))
+
 ## v2.97.6 — 2026-12-09
 
 - **ASIO: Adobe Audition plays a resampling entry at the document's rate.**
