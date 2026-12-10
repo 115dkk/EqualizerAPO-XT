@@ -8,6 +8,18 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
 
 ## Unreleased
 
+- **ASIO: Adobe Audition이 마지막으로 고른 레이트로 시작합니다.** v2.97.6부터
+  Audition은 리샘플링 항목을 문서의 레이트로 재생했지만, 다시 실행할 때마다
+  장치 레이트로 돌아가 레이트를 다시 골라야 했습니다. Audition은 시작할 때
+  레이트를 정하지 않고 드라이버가 알려 주는 레이트로 재생합니다. 이제 항목은
+  프로그램마다 마지막으로 고른 레이트를
+  `HKEY_CURRENT_USER\SOFTWARE\EqualizerAPO\ASIO Rates`에 기록해 두고, 그
+  프로그램이 다시 시작하면 그 레이트를 알려 줍니다. 장치가 그때와 같은
+  레이트로 돌고 있을 때만 그렇게 하며, 그 사이 장치 레이트가 바뀌었으면 새
+  장치 레이트로 시작합니다. 보고자의 로그에 나온 시작 순서를 시험
+  드라이버로 재현해 확인했고, Audition으로는 확인하지 못했습니다.
+  ([#637](https://github.com/115dkk/EqualizerAPO-XT/pull/637))
+
 ## v2.97.6 — 2026-12-09
 
 - **ASIO: Adobe Audition이 리샘플링 항목을 문서의 레이트로 재생합니다.**

@@ -83,6 +83,9 @@
     <ClCompile Include="..\..\EqualizerAPOHost\Keepalive.cpp" />
     <ClCompile Include="..\..\EqualizerAPOHost\AppSessions.cpp" />
     <ClCompile Include="..\FakeAsioDriver\FakeAsio.cpp" />
+    <!-- The wrapper DLL compiles it too; the Editor never needs it, so it
+         stays out of Common (Test-SourceSync.ps1). -->
+    <ClCompile Include="..\..\asio\ChosenRates.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\..\EqualizerAPOHost\KeepaliveFill.h" />

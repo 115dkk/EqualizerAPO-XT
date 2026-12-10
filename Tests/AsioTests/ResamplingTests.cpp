@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "asio/AsioWrapper.h"
+#include "asio/ChosenRates.h"
 #include "asio/Clock.h"
 #include "asio/DaemonProcessor.h"
 #include "asio/InProcProcessor.h"
@@ -20,6 +21,7 @@
 #include "Tests/AsioSupport/HostStub.h"
 #include "Tests/AsioTests/FakeEndpointClient.h"
 #include "Tests/FakeAsioDriver/FakeAsio.h"
+#include "Tests/FakeRegistry.h"
 #include "Tests/TestDirectory.h"
 #include "../TestHarness.h"
 
@@ -650,7 +652,7 @@ TEST_CASE(ResamplingTests, testCarriedRateNeedsTheEntryAndAConversion)
 {
 	constexpr GUID otherEntry = {0xc0ffee0a, 0x1111, 0x4222, {0x83,0x33,0x44,0x44,0x55,0x55,0x66,0x66}};
 	ApplicationRates rates;
-	rates.remember(wrapperId, 44100);
+	rates.remember(wrapperId, 44100, 96000);
 	double rate = 0.0;
 	{
 		Rig rig(configFor(96000), resamplingOptions(), {}, std::make_unique<PassthroughProcessor>(), &rates, otherEntry);
@@ -666,12 +668,103 @@ TEST_CASE(ResamplingTests, testCarriedRateNeedsTheEntryAndAConversion)
 		harness.requireEqual(rig.host.createBuffers(rig.wrapper, 64), ASE_OK, "it opens");
 		harness.expectEqual(rig.wrapper->format().sampleRate, 96000.0, "at the device rate");
 	}
-	rates.remember(wrapperId, 44056);
+	rates.remember(wrapperId, 44056, 96000);
 	{
 		Rig rig(configFor(96000), resamplingOptions(), {}, std::make_unique<PassthroughProcessor>(), &rates);
 		rig.wrapper->getSampleRate(&rate);
 		harness.expectEqual(rate, 96000.0, "a rate the entry cannot convert to falls back to the device rate");
 		harness.requireEqual(rig.host.createBuffers(rig.wrapper, 64), ASE_OK, "and opens there");
+	}
+}
+
+// Adobe Audition (#575) opens the device at the rate the driver reports when
+// it starts, and sets none: the reporter's log has init, createBuffers,
+// getSampleRate and start, nothing else. A rate chosen in its last run has to
+// be the rate the driver reports then. Two stores over one registry stand in
+// for the two runs.
+TEST_CASE(ResamplingTests, testChosenRateCarriesToTheNextRun)
+{
+	const std::wstring audition = L"Adobe Audition.exe";
+	FakeAsioConfig config = configFor(96000);
+	config.minSize = 64;
+	config.maxSize = 2048;
+	config.preferredSize = 512;
+	asiotest::HostStub::Options hostOptions;
+	hostOptions.sampleRate = 44100;
+	hostOptions.sineHz = 1000;
+	hostOptions.outputScale = 0.25f;
+	test::FakeRegistry registry;
+	{
+		RegistryChosenRates store(registry, audition);
+		ApplicationRates rates(&store);
+		Rig rig(config, resamplingOptions(), hostOptions, std::make_unique<PassthroughProcessor>(), &rates);
+		harness.requireEqual(rig.host.createBuffers(rig.wrapper, 2048), ASE_OK, "the first run opens at the device rate");
+		harness.expectEqual(rig.wrapper->setSampleRate(44100), ASE_OK, "and chooses the document's rate");
+	}
+	const std::wstring key = RegistryChosenRates::key(wrapperId, audition);
+	harness.expect(key == L"HKEY_CURRENT_USER\\SOFTWARE\\EqualizerAPO\\ASIO Rates\\{C0FFEE09-1111-4222-8333-444455556666}\\Adobe Audition.exe",
+		"the choice lives under the user's hive, per entry and per program");
+	harness.expectEqual(registry.readDWORDValue(key, L"SampleRate"), 44100ul, "the chosen rate is stored");
+	harness.expectEqual(registry.readDWORDValue(key, L"DeviceRate"), 96000ul, "with the device rate it was chosen at");
+
+	RegistryChosenRates store(registry, audition);
+	ApplicationRates rates(&store);
+	Rig rig(config, resamplingOptions(), hostOptions, std::make_unique<PassthroughProcessor>(), &rates);
+	harness.requireEqual(rig.host.createBuffers(rig.wrapper, 2048), ASE_OK, "the next run opens without choosing a rate");
+	double rate = 0.0;
+	rig.wrapper->getSampleRate(&rate);
+	harness.expectEqual(rate, 44100.0, "at the rate it chose when it last ran");
+	harness.expectEqual(rig.wrapper->format().sampleRate, 96000.0, "while the device keeps its own rate");
+	harness.requireEqual(rig.wrapper->start(), ASE_OK, "the stream starts");
+	rig.fake->pump(120);
+	rig.wrapper->stop();
+	checkTone(captured(rig), 1.0, 96000);
+	harness.expectEqual(rig.host.resetRequests(), 0ul, "no reset is asked for");
+	FakeAsioCounters counters;
+	rig.fake->counters(&counters);
+	harness.expectEqual(counters.setSampleRateCalls, 0ul, "the device rate is never set");
+}
+
+// A stored choice is carried only to the program that made it, only while the
+// device runs at the rate it ran at then, and only when it reads back whole.
+TEST_CASE(ResamplingTests, testStoredRateNeedsTheSameProgramAndDeviceRate)
+{
+	const std::wstring audition = L"Adobe Audition.exe";
+	const std::wstring key = RegistryChosenRates::key(wrapperId, audition);
+	const auto reported = [](test::FakeRegistry& registry, const std::wstring& program, double deviceRate) {
+		RegistryChosenRates store(registry, program);
+		ApplicationRates rates(&store);
+		Rig rig(configFor(deviceRate), resamplingOptions(), {}, std::make_unique<PassthroughProcessor>(), &rates);
+		double rate = 0.0;
+		rig.wrapper->getSampleRate(&rate);
+		return rate;
+	};
+	{
+		test::FakeRegistry registry;
+		registry.seedDword(key, L"SampleRate", 44100);
+		registry.seedDword(key, L"DeviceRate", 96000);
+		harness.expectEqual(reported(registry, audition, 96000), 44100.0, "the same program and device rate carry the choice");
+		harness.expectEqual(reported(registry, L"foobar2000.exe", 96000), 96000.0, "another program starts at the device rate");
+		harness.expectEqual(reported(registry, audition, 48000), 48000.0, "a device whose rate changed since is followed");
+		harness.expectEqual(reported(registry, L"", 96000), 96000.0, "an unknown program keeps nothing");
+	}
+	{
+		test::FakeRegistry registry;
+		registry.seedString(key, L"SampleRate", L"44100");
+		registry.seedDword(key, L"DeviceRate", 96000);
+		harness.expectEqual(reported(registry, audition, 96000), 96000.0, "a value of another type is ignored");
+	}
+	{
+		test::FakeRegistry registry;
+		registry.seedDword(key, L"SampleRate", 44056);
+		registry.seedDword(key, L"DeviceRate", 96000);
+		harness.expectEqual(reported(registry, audition, 96000), 96000.0, "a stored rate the entry cannot convert to is not carried");
+	}
+	{
+		test::FakeRegistry registry;
+		RegistryChosenRates store(registry, audition);
+		store.save(wrapperId, {44100.5, 96000});
+		harness.expect(!registry.keyExists(key), "a fractional rate is not stored");
 	}
 }
 

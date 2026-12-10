@@ -71,7 +71,8 @@ namespace eapo::asio
 		// `asciiName`, when given, is the same object as `target` and names
 		// the driver for the application (the WASAPI target, #575).
 		// `rates`, when given, outlives the wrapper and carries the rate the
-		// application chose for this entry to the next wrapper (#575).
+		// application chose for this entry to the next wrapper, in this
+		// process or, through its store, the next run (#575).
 		AsioWrapper(IASIO* target, const GUID& wrapperClsid, const std::wstring& targetClsid,
 			StreamOptions options, std::unique_ptr<IStreamProcessor> processor,
 			drivername::IAsciiDriverName* asciiName = nullptr, ApplicationRates* rates = nullptr);
