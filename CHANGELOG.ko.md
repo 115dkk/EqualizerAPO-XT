@@ -8,6 +8,8 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
 
 ## Unreleased
 
+## v2.97.7 — 2026-12-10
+
 - **ASIO: Adobe Audition이 마지막으로 고른 레이트로 시작합니다.** v2.97.6부터
   Audition은 리샘플링 항목을 문서의 레이트로 재생했지만, 다시 실행할 때마다
   장치 레이트로 돌아가 레이트를 다시 골라야 했습니다. Audition은 시작할 때

@@ -14,6 +14,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.97.7 — 2026-12-10
+
 - **ASIO: Adobe Audition starts at the rate it last chose.** After v2.97.6,
   Audition played a resampling entry at the document's rate, but every
   restart opened it at the device's rate again, and the rate had to be
