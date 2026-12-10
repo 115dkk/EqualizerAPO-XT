@@ -22,6 +22,7 @@
 #include <string>
 
 #include "asio/AsioWrapper.h"
+#include "asio/ChosenRates.h"
 #include "asio/ComObject.h"
 #include "asio/DaemonProcessor.h"
 #include "asio/WasapiExclusiveTarget.h"
@@ -47,11 +48,20 @@ namespace
 	// the DLL must stay loaded while it does (DllCanUnloadNow).
 	long liveFactories = 0;
 	bool loggingReady = false;
-	// The rate each application chose per entry, for the next wrapper it
+	// The rate this application chose per entry, for the next wrapper it
 	// creates (#575). An application process loads the DLL once and creates
 	// many wrappers: Adobe Audition creates a new one for every playback and
-	// for the reset that follows a rate change.
-	eapo::asio::ApplicationRates applicationRates;
+	// for the reset that follows a rate change. The choice is also kept in
+	// the user's hive for the application's next run, because Audition opens
+	// the device at the reported rate when it starts. Built on the first
+	// wrapper, not while the loader lock is held.
+	eapo::asio::ApplicationRates& applicationRates()
+	{
+		static WindowsRegistry registry;
+		static eapo::asio::RegistryChosenRates store(registry, eapo::asio::RegistryChosenRates::currentApplication());
+		static eapo::asio::ApplicationRates rates(&store);
+		return rates;
+	}
 
 	void ensureLogging()
 	{
@@ -174,7 +184,7 @@ namespace
 			{
 				winutil::ComPtr<AsioWrapper> wrapper;
 				*wrapper.put() = new AsioWrapper(target.get(), clsid_, record_.targetClsid, record_.options,
-					makeProcessor(record_.options), asciiName, &applicationRates);
+					makeProcessor(record_.options), asciiName, &applicationRates());
 				return wrapper->QueryInterface(riid, object);
 			}
 			catch (const std::bad_alloc&)

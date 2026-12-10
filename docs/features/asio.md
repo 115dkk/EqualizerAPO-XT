@@ -400,12 +400,22 @@ reopens the device. Some applications close the driver on that reset and
 load it again: Adobe Audition opens the device at the rate the driver
 reports, asks for the document's rate only then, and closes and reloads the
 driver when it is asked to reset. The entry keeps the rate an application
-chose while the application has the wrapper DLL loaded, normally until it
-exits, so the driver it loads next
-reports that rate, as a hardware driver whose clock was set would. The rate
-is not kept when the entry no longer resamples or cannot convert between it
-and the device's rate; the driver then starts at the device's rate.
+chose, so the driver it loads next reports that rate, as a hardware driver
+whose clock was set would. The rate is not kept when the entry no longer
+resamples or cannot convert between it and the device's rate; the driver
+then starts at the device's rate.
 ([#575](https://github.com/115dkk/EqualizerAPO-XT/issues/575))
+
+The choice also outlives the application. When Audition starts it opens the
+device at the rate the driver reports and sets none, so the entry stores the
+last rate each program chose, with the device's rate at that moment, under
+`HKEY_CURRENT_USER\SOFTWARE\EqualizerAPO\ASIO Rates\{entry CLSID}\<program
+file name>` (values `SampleRate` and `DeviceRate`). The next time that
+program loads the entry, the driver reports the stored rate if the device
+still runs at the rate it ran at then. If the device's rate has changed
+since, the stored rate is ignored and the driver starts at the device's new
+rate. Each program has its own value, so a player that chooses 44100 Hz does
+not change the rate Audition starts at. Deleting the key forgets the choices.
 If the device's rate changes (in its control panel, or
 because another program opened the device's own entry at another rate), the
 entry asks the application to reset as well and follows the new rate when

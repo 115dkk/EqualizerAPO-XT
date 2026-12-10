@@ -124,6 +124,7 @@
   <ItemGroup>
     <ClCompile Include="DllMain.cpp" />
     <ClCompile Include="..\asio\WrapperRecord.cpp" />
+    <ClCompile Include="..\asio\ChosenRates.cpp" />
     <!-- The registry port's live adapter and its helpers, compiled in rather
          than taken from Common.lib so the DLL stays free of the engine. -->
     <ClCompile Include="..\services\registry\WindowsRegistry.cpp" />

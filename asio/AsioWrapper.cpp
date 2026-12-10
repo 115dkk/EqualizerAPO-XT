@@ -167,14 +167,20 @@ namespace eapo::asio
 	// driver and create a new one, then ask the new one what rate it runs at
 	// (#575, Adobe Audition). The answer is the rate it chose, as long as the
 	// entry still resamples and can convert between that rate and the
-	// device's; otherwise the new driver starts at the device rate.
+	// device's; otherwise the new driver starts at the device rate. The same
+	// application started again opens the device at the reported rate without
+	// setting one, so a choice from its last run is carried too while the
+	// device still runs at the rate it ran at then.
 	void AsioWrapper::adoptCarriedRate()
 	{
 		if (rates_ == nullptr || chosenRate_ != 0.0)
 			return;
-		const double carried = rates_->recalled(wrapperClsid_);
 		ASIOSampleRate deviceRate = 0.0;
-		if (carried == 0.0 || !resamplingDeviceRate(deviceRate))
+		if (!resamplingDeviceRate(deviceRate))
+			return;
+		const ApplicationRates::Recall recall = rates_->recalled(wrapperClsid_, deviceRate);
+		const double carried = recall.rate;
+		if (carried == 0.0)
 			return;
 		if (!rateplan::accepts(carried, deviceRate, options_.allowResampling))
 		{
@@ -183,7 +189,10 @@ namespace eapo::asio
 			return;
 		}
 		chosenRate_ = carried;
-		LogF(L"ASIO wrapper: the application chose %.0f Hz with its previous driver; the device runs at %.0f Hz", carried, deviceRate);
+		LogF(recall.earlierRun
+			? L"ASIO wrapper: the application chose %.0f Hz when it last ran, with the device at the same %.0f Hz"
+			: L"ASIO wrapper: the application chose %.0f Hz with its previous driver; the device runs at %.0f Hz",
+			carried, deviceRate);
 	}
 
 	ASIOBool AsioWrapper::init(void* sysHandle)
@@ -384,7 +393,7 @@ namespace eapo::asio
 			const bool changed = rateplan::rateChanged(chosenRate_, applicationRate_, sampleRate);
 			chosenRate_ = sampleRate;
 			if (rates_ != nullptr)
-				rates_->remember(wrapperClsid_, sampleRate);
+				rates_->remember(wrapperClsid_, sampleRate, deviceRate);
 			// What the application reads back after choosing a rate shows
 			// whether the choice took, so that answer is logged again.
 			forgetAnswers(Call::SampleRate);
