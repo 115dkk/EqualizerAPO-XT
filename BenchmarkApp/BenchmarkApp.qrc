@@ -1,0 +1,6 @@
+<RCC>
+    <qresource prefix="/">
+        <file>translations/BenchmarkApp_de.qm</file>
+        <file>translations/BenchmarkApp_ko.qm</file>
+    </qresource>
+</RCC>
