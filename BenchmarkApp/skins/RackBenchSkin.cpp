@@ -19,9 +19,8 @@
 	  inside it burn in the danger red. The designation under the glass is
 	  hardware print and is not translated.
 	- The numbers are LCD windows let into the plate: the caption printed
-	  above each, lit segments in the well, one line of plate ink below.
-	  A number that is itself the problem lights its segments in the danger
-	  red. State is said by the verdict's lamp alone; no part here repeats it.
+	  above each, lit segments in the well. State is said by the verdict's
+	  lamp alone; no part here repeats it.
 */
 
 #include "BenchSkinPainter.h"
@@ -195,6 +194,45 @@ public:
 		painter.restore();
 	}
 
+	// An LED bargraph in its own window: lit segments for the part that is
+	// done, dark ones for the rest. The figures are plate print beside it.
+	int progressHeight(const QFont&) const override
+	{
+		return 26;
+	}
+
+	void paintProgress(QPainter& painter, const QRect& rect, double fraction, const QString& text, const QFont& base, const SkinTokens& t) const override
+	{
+		painter.save();
+		painter.setRenderHint(QPainter::Antialiasing, true);
+		const bool dark = skinIsDark(t);
+		const QRectF window(rect.left(), rect.center().y() - 9.0, 308.0, 19.0);
+		paintWell(painter, window, dark, false);
+		const int segments = 30;
+		const int done = qBound(0, int(std::lround(segments * fraction)), segments);
+		const double pitchX = (window.width() - 12.0) / segments;
+		painter.setPen(Qt::NoPen);
+		for (int i = 0; i < segments; i++)
+		{
+			const QRectF segment(window.left() + 6.0 + i * pitchX, window.top() + 5.5, pitchX - 2.0, window.height() - 11.0);
+			if (i < done)
+			{
+				painter.setBrush(withAlpha(RackPalette::SegmentBright(dark), 60));
+				painter.drawRect(segment.adjusted(-1.0, -1.0, 1.0, 1.0));
+				painter.setBrush(RackPalette::SegmentBright(dark));
+			}
+			else
+				painter.setBrush(withAlpha(RackPalette::SegmentOff(dark), 90));
+			painter.drawRect(segment);
+		}
+		painter.setFont(mono(t, base.pointSizeF()));
+		painter.setPen(QColor(t.text));
+		painter.setBrush(Qt::NoBrush);
+		painter.drawText(QRectF(window.right() + 14.0, rect.top(), rect.right() - window.right() - 14.0, rect.height()),
+			Qt::AlignLeft | Qt::AlignVCenter, text);
+		painter.restore();
+	}
+
 	int chartHeight() const override
 	{
 		return 262;
@@ -217,7 +255,7 @@ public:
 
 		painter.setFont(engraving(t, qMax(8.0, base.pointSizeF() - 2.0)));
 		RackSkinDetail::engraveText(painter, QRectF(rect.left() + 4, rect.bottom() - strip + 3, rect.width() - 8, strip - 2),
-			Qt::AlignLeft | Qt::AlignVCenter, QStringLiteral("BLOCK TIME MONITOR"), QColor(t.mutedText), dark);
+			Qt::AlignLeft | Qt::AlignVCenter, QStringLiteral("BUFFER TIME MONITOR"), QColor(t.mutedText), dark);
 		RackSkinDetail::engraveText(painter, QRectF(rect.left() + 4, rect.bottom() - strip + 3, rect.width() - 8, strip - 2),
 			Qt::AlignRight | Qt::AlignVCenter, QStringLiteral("MS / S"), QColor(t.mutedText), dark);
 
@@ -321,8 +359,7 @@ public:
 		if (count <= 0)
 			return 0;
 		const SkinTokens& t = DeviceSkinPainter::activeTokens();
-		return QFontMetrics(sans(t, base.pointSizeF() - 0.5)).height() + 5 + wellHeight(base, t) + 5
-			+ QFontMetrics(sans(t, base.pointSizeF() - 0.5)).height() + 2;
+		return QFontMetrics(sans(t, base.pointSizeF() - 0.5)).height() + 5 + wellHeight(base, t) + 2;
 	}
 
 	void paintReadouts(QPainter& painter, const QRect& rect, const QVector<BenchReadout>& readouts, const QFont& base, const SkinTokens& t) const override
@@ -333,20 +370,19 @@ public:
 		painter.setRenderHint(QPainter::Antialiasing, true);
 		const bool dark = skinIsDark(t);
 		const QFont captionFont = sans(t, base.pointSizeF() - 0.5);
-		const QFont valueFont = mono(t, base.pointSizeF() + 6.0, QFont::DemiBold);
+		const QFont valueFont = mono(t, base.pointSizeF() + 5.0, QFont::DemiBold);
 		const QFont unitFont = mono(t, base.pointSizeF() - 0.5);
 		const QFontMetrics captionFm(captionFont);
 		const QFontMetrics valueFm(valueFont);
 		const QFontMetrics unitFm(unitFont);
-		const int gap = 12;
-		const double cell = double(rect.width() + gap) / readouts.size();
+		const QVector<QRect> cells = readoutCells(rect, readouts, 10);
 		const int well = wellHeight(base, t);
 
 		for (int i = 0; i < readouts.size(); i++)
 		{
 			const BenchReadout& r = readouts[i];
-			const int left = rect.left() + int(std::lround(cell * i));
-			const int width = int(std::lround(cell * (i + 1))) - int(std::lround(cell * i)) - gap;
+			const int left = cells[i].left();
+			const int width = cells[i].width();
 			int y = rect.top();
 
 			painter.setFont(captionFont);
@@ -356,28 +392,25 @@ public:
 
 			const QRectF wellRect(left, y, width, well);
 			paintWell(painter, wellRect, dark, false);
-			const bool problem = r.tone == DeviceReport::Dead || r.tone == DeviceReport::Degraded;
-			const QColor lit = problem ? QColor(t.danger).lighter(dark ? 100 : 135) : RackPalette::SegmentBright(dark);
+			const QColor lit = RackPalette::SegmentBright(dark);
+			const QColor dim = RackPalette::SegmentDim(dark);
 			const int baseline = int(wellRect.top()) + (well - valueFm.height()) / 2 + valueFm.ascent();
-			const int unitWidth = unitFm.horizontalAdvance(r.unit);
-			// Right aligned, as a counter is: the unit keeps its place and
-			// the digits grow to the left.
-			const int unitLeft = int(wellRect.right()) - 10 - unitWidth;
+			// Right aligned, as a counter is: the units keep their place and
+			// the digits grow to the left. A second figure sits at the left
+			// end of the same window in the dim segments.
+			const int unitLeft = int(wellRect.right()) - 9 - unitFm.horizontalAdvance(r.unit);
 			painter.setFont(unitFont);
-			painter.setPen(problem ? withAlpha(lit, 190) : RackPalette::SegmentDim(dark));
+			painter.setPen(dim);
 			painter.drawText(QPoint(unitLeft, baseline), r.unit);
+			const int valueLeft = unitLeft - 6 - valueFm.horizontalAdvance(r.value);
+			if (!r.extra.isEmpty())
+				painter.drawText(QPoint(int(wellRect.left()) + 9, baseline),
+					unitFm.elidedText(r.extra, Qt::ElideRight, valueLeft - 10 - (int(wellRect.left()) + 9)));
 			painter.setFont(valueFont);
-			const int valueLeft = unitLeft - 7 - valueFm.horizontalAdvance(r.value);
 			painter.setPen(withAlpha(lit, 70));
 			painter.drawText(QPoint(valueLeft, baseline + 1), r.value);
 			painter.setPen(lit);
 			painter.drawText(QPoint(valueLeft, baseline), r.value);
-			y += well + 5;
-
-			painter.setFont(captionFont);
-			painter.setPen(QColor(problem ? t.text : t.mutedText));
-			painter.drawText(QRect(left + 2, y, width - 4, captionFm.height()), Qt::AlignLeft | Qt::AlignVCenter,
-				captionFm.elidedText(r.detail, Qt::ElideRight, width - 4));
 		}
 		painter.restore();
 	}
@@ -385,7 +418,7 @@ public:
 private:
 	static int wellHeight(const QFont& base, const SkinTokens& t)
 	{
-		return QFontMetrics(mono(t, base.pointSizeF() + 6.0, QFont::DemiBold)).height() + 12;
+		return QFontMetrics(mono(t, base.pointSizeF() + 5.0, QFont::DemiBold)).height() + 12;
 	}
 };
 }

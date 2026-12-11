@@ -32,6 +32,7 @@ public:
 	enum class Kind
 	{
 		Subject,
+		Progress,
 		Chart,
 		Readouts
 	};
@@ -107,6 +108,7 @@ private:
 	BenchPart* subject = nullptr;
 	SkinButton* measure = nullptr;
 	BenchVerdict* verdict = nullptr;
+	BenchPart* progress = nullptr;
 	BenchPart* chart = nullptr;
 	BenchPart* readouts = nullptr;
 	SkinButton* saveResponse = nullptr;
