@@ -21,7 +21,7 @@ constexpr unsigned impulseSampleRate = 48000;
 constexpr unsigned impulseChannels = 2;
 constexpr unsigned impulseBufferFrames = 480;
 
-eapo::bench::ImpulseRequest impulseRequest(const std::wstring& configPath, double maxSeconds = 1.0)
+eapo::bench::ImpulseRequest impulseRequest(const std::wstring& configPath, double maxSeconds = 2.0)
 {
 	eapo::bench::ImpulseRequest request;
 	request.setup = testEngineSetup(impulseSampleRate, impulseChannels, impulseChannels,

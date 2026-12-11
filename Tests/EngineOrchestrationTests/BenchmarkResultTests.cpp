@@ -18,13 +18,13 @@ namespace
 {
 struct VerdictCase
 {
-	const char* name;
+	const char* name = "";
 	std::vector<double> batches;
-	double limit;
-	size_t clips;
-	bool dropouts;
-	bool tight;
-	bool clipping;
+	double limit = 0.0;
+	size_t clips = 0;
+	bool dropouts = false;
+	bool tight = false;
+	bool clipping = false;
 };
 }
 

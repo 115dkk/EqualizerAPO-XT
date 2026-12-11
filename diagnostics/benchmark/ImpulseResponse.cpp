@@ -142,7 +142,7 @@ ImpulseResult measureImpulseResponse(const ImpulseRequest& request)
 	const unsigned maximumFrames = static_cast<unsigned>(requestedBlocks) * request.bufferFrames;
 	// A response counts as over once it has stayed below the threshold this long.
 	// Silence before the first sound never ends it: a long Delay answers late.
-	const unsigned quietWindowFrames = static_cast<unsigned>(std::ceil(result.sampleRate * 0.5));
+	const unsigned quietWindowFrames = static_cast<unsigned>(std::ceil(result.sampleRate * 1.0));
 	std::vector<std::vector<float>> responses(result.inputChannels);
 
 	for (unsigned inputChannel = 0; inputChannel < result.inputChannels; ++inputChannel)
