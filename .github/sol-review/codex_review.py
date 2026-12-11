@@ -1,4 +1,4 @@
-"""Run one pass of the Sol review through Codex (.github/sol-review/README.md).
+"""Run one pass of the Sol PR review workflow through Codex (.github/sol-review/README.md).
 
 setup writes what the model gets: the trusted instructions from main as
 Codex's developer instructions in a fresh CODEX_HOME, and the review data of
@@ -20,7 +20,7 @@ from sol_review import MAX_MODEL_RESULT_BYTES, PASSES, SHA, strict_json  # noqa:
 
 # The model is pinned: another one needs its abilities, price and effort
 # levels checked first (the same rule as SECS 2R's reviewer).
-MODELS = ("gpt-6.1-sol",)
+MODELS = ("gpt-6.3-astra",)
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
 GUIDES = {"code": "guide-code.md", "security": "guide-security.md"}
 # The repository rules the model gets as trusted text, read from main.

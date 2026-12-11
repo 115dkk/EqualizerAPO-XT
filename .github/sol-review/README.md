@@ -1,7 +1,7 @@
 # Sol PR review
 
 `.github/workflows/sol-review.yml` reviews every pull request from a branch of
-this repository with Sol (OpenAI's `gpt-6.1-sol`, reasoning effort `xhigh`)
+this repository with GPT-6.3 Astra (`gpt-6.3-astra`, reasoning effort `xhigh`)
 through the OpenAI API, and posts the result as a pull request review by
 `github-actions[bot]`. It replaces the Codex review app the repository used
 before. It is on by default, merges nothing, and reviews in two passes:
@@ -192,12 +192,12 @@ review, and an approval the bot left on an earlier head is dismissed.
   `contents: write` only because GitHub refuses to resolve review threads for
   a token without it.
 - A same-repository pull request can post reviews as `github-actions[bot]`
-  from its own workflow, so that bot's approval alone does not prove that Sol
-  approved. The reviewer can post as its own GitHub App instead ('Posting as
-  its own app' below); its approval proves more only when a pull request's
-  workflow cannot read the app's key either, that is with the key in an
-  environment limited to main, and a ruleset that dismisses approvals on new
-  commits.
+  from its own workflow, so that bot's approval alone does not prove that the
+  review workflow approved the change. The reviewer can post as its own GitHub
+  App instead (see [Posting as its own app](#posting-as-its-own-app)). Its
+  approval is more reliable only if the app's key is in an environment
+  limited to main, where pull request workflows cannot read it, and a
+  ruleset dismisses approvals on new commits.
 - A run without the `OPENAI_API_KEY` secret, such as a Dependabot pull
   request, posts a `COMMENT` saying why instead of a review.
 - What this protects the key from is the pull request's content and the
@@ -220,6 +220,9 @@ there is no byte, token or file-count budget and no diff-only fallback. The
 model reads what it needs with its commands, and Codex compacts its context
 when it grows. What is left comes from outside:
 
+- Each GPT-6.3 Astra API request has a context window of 1,050,000 tokens,
+  with at most 922,000 input tokens and 128,000 output tokens. One review
+  pass can span many requests.
 - GitHub lists at most 3,000 changed files of a pull request; a larger pull
   request gets a `COMMENT` instead of a review.
 - The Codex step stops after 120 minutes and the review job after 150.
@@ -237,21 +240,29 @@ value or the list of secrets.
 | --- | --- | --- |
 | `SOL_REVIEW_ENABLED` | on | Only the string `false` turns the review off |
 | `SOL_REVIEW_PUBLISH` | on | Only the string `false` records the verdict without posting |
-| `SOL_REVIEW_MODEL` | `gpt-6.1-sol` | The only model allowed; a change needs its abilities and price checked first |
+| `SOL_REVIEW_MODEL` | `gpt-6.3-astra` | The only model allowed. Remove any old override or set it to this value. |
 | `SOL_REVIEW_EFFORT` | `xhigh` | `low`, `medium`, `high`, `xhigh` or `max` |
 
 ## Cost
 
-Every reviewed push runs two agents, and each of them sends the growing
-conversation back to the model at every step, mostly as cached input. The
-review body ends with each pass's token count, read from Codex's own session
+Every reviewed push runs two agents. Each makes multiple API requests.
+The review body ends with token totals for each pass from Codex's session
 record:
 
 `코드 리뷰 토큰: 입력 1,234,567(캐시 읽기 1,000,000, 캐시 쓰기 0) · 출력 23,456(추론 20,000)`
 
-On 2026-12-05 OpenAI listed `gpt-6.1-sol` at $2 per million input tokens and
-$10 per million output tokens; cached input is cheaper. The cost of a typical
-review has not been measured yet.
+[OpenAI's GPT-6.3 Astra pricing](https://developers.openai.com/api/docs/models/gpt-6.3-astra)
+as of 2026-12-12, in US dollars per million tokens (Standard):
+
+| Input tokens per request | Input | Cached input (read) | Output |
+| --- | ---: | ---: | ---: |
+| Up to 272,000 | $8.00 | $0.40 | $40.00 |
+| Over 272,000 | $16.00 | $0.80 | $60.00 |
+
+The higher rates apply to the entire request, not just the tokens above
+272,000. The total for a pass alone cannot tell you which rates applied to
+its requests. Batch costs half the Standard rates and Fast mode costs twice
+as much. The cost of a typical review has not been measured yet.
 
 ## Verification
 
@@ -268,10 +279,11 @@ results, text cleaning, the instructions and prompt Codex gets, and how the
 workflows hold the key and the tokens. The model's review quality, its
 resistance to injection, the proxy's protection of the key, the API account's
 access to the model and the real cost are not checked offline. `workflow_run`
-starts only workflows that are on main, so the first real review runs on the
-first pull request after this one is merged. Before that, a temporary copy of
-the three jobs reviewed this reviewer's own pull request (#616) three times
-on Ubuntu runners: Codex read the checkout in its sandbox, both passes
+uses the workflow on main, so a model change takes effect after merge.
+
+The original trials on pull request #616 predate GPT-6.3 Astra. A temporary
+copy of the three jobs ran three times on Ubuntu runners. Codex read the
+checkout in its sandbox, both passes
 returned schema JSON, the reviews were posted with inline comments, a stale
 approval was dismissed and a superseded thread resolved. Each pass took about
 three minutes and 1.1 to 1.5 million input tokens, almost all of them cached.
@@ -280,7 +292,6 @@ all fixed; the security pass found none. Web search was available but not
 used in those runs.
 
 - https://github.com/openai/codex-action/tree/306c6a196a99dcc6582530c396a19d2672d5e9ec
-- https://developers.openai.com/api/docs/models/gpt-6.1-sol
 - https://developers.openai.com/api/docs/guides/tools-web-search
 - https://github.com/anthropics/claude-code-security-review
 - https://docs.github.com/en/actions/reference/security/secure-use
