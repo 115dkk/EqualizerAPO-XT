@@ -1,0 +1,571 @@
+/*
+	This file is part of EqualizerAPO-XT, a system-wide equalizer.
+	Copyright (C) 2026 115dkk
+	SPDX-License-Identifier: GPL-2.0-or-later
+*/
+
+#include "stdafx.h"
+#include "ProcessorFloor.h"
+#include "ProcessorFloorGovernor.h"
+
+#include <atomic>
+#include <utility>
+
+#ifdef _WIN32
+#include <filesystem>
+#include <fstream>
+#include <iomanip>
+#include <limits>
+#include <memory>
+#include <mutex>
+#include <sstream>
+#include <stdexcept>
+#include <thread>
+#include <shlobj.h>
+#include "platform/windows/Win32Resource.h"
+#include "services/logging/Logging.h"
+#pragma comment(lib, "Shell32.lib")
+#pragma comment(lib, "Ole32.lib")
+#endif
+
+namespace eapo::power
+{
+	namespace
+	{
+		std::atomic<bool> active{false};
+		std::atomic<uint64_t> blocks{0};
+		std::atomic<unsigned> worst{0};
+		static_assert(std::atomic<uint64_t>::is_always_lock_free);
+		static_assert(std::atomic<unsigned>::is_always_lock_free);
+
+#ifdef _WIN32
+		struct Settings
+		{
+			IProcessorPowerPolicy* policy = nullptr;
+			std::wstring directory;
+			std::optional<std::wstring> (*schemeReader)() noexcept = nullptr;
+			bool ownershipAvailable = true;
+		};
+
+		// No static owner can stop a thread from DllMain. The last lease deletes
+		// the controller while holding the lifecycle lock, just like FanOut.
+		std::mutex lifetimeMutex;
+		Settings settings;
+		unsigned leases = 0;
+
+		struct Controller
+		{
+			IProcessorPowerPolicy& policy;
+			bool manual;
+			std::atomic<bool> ownershipAvailable;
+			std::optional<std::wstring> (*schemeReader)() noexcept;
+			std::wstring directory;
+			std::wstring markerPath;
+			std::wstring scheme;
+			CoreClass target;
+			std::atomic<CoreClass> requestedTarget;
+			ProcessorFloorGovernor governor{0};
+			unsigned base = 0;
+			unsigned last = 0;
+			std::optional<unsigned> uncertainWrite;
+			bool ready = false;
+			bool ownsMutex = false;
+			bool unavailableLogged = false;
+			winutil::UniqueHandle ownership;
+			winutil::UniqueHandle wake;
+			winutil::UniqueHandle completed;
+			std::thread worker;
+			// The event publishes the requested target; requests are serialized by
+			// lifetimeMutex and acknowledged before the next request is made.
+			std::atomic<unsigned> request{0};
+
+			explicit Controller(CoreClass target)
+				: policy(settings.policy != nullptr ? *settings.policy : systemProcessorPowerPolicy()),
+				  manual(settings.policy != nullptr), ownershipAvailable(settings.ownershipAvailable),
+				  schemeReader(settings.schemeReader != nullptr ? settings.schemeReader : activeProcessorPowerScheme),
+				  directory(settings.directory), target(target), requestedTarget(target)
+			{
+				wake.reset(CreateEventW(nullptr, FALSE, FALSE, nullptr));
+				completed.reset(CreateEventW(nullptr, FALSE, FALSE, nullptr));
+				if (!wake || !completed)
+					throw std::runtime_error("Processor floor event creation failed");
+			}
+
+			void unavailable(const wchar_t* reason)
+			{
+				if (!unavailableLogged)
+				{
+					LogF(L"Processor minimum management: unavailable: %s", reason);
+					unavailableLogged = true;
+				}
+			}
+
+			void removeMarker() noexcept
+			{
+				if (!markerPath.empty())
+					DeleteFileW(markerPath.c_str());
+			}
+
+			bool prepareDirectory()
+			{
+				if (directory.empty())
+				{
+					if (manual)
+						return false;
+					winutil::UniqueCoTaskMemPtr<wchar_t> local;
+					if (FAILED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, local.put())) || !local)
+						return false;
+					directory = std::wstring(local.get()) + L"\\EqualizerAPO-XT";
+				}
+				if (!CreateDirectoryW(directory.c_str(), nullptr) && GetLastError() != ERROR_ALREADY_EXISTS)
+					return false;
+				markerPath = directory + L"\\processor-floor.txt";
+				return true;
+			}
+
+			bool writeMarker(unsigned value)
+			{
+				if (markerPath.empty())
+					return false;
+				std::string schemeText;
+				for (wchar_t character : scheme)
+				{
+					if (character > 127)
+						return false;
+					schemeText.push_back(static_cast<char>(character));
+				}
+				std::ostringstream text;
+				text << schemeText << '\n'
+					<< (target == CoreClass::Performance ? 1 : 0) << ' ' << base << ' ' << value << '\n';
+				const std::string bytes = text.str();
+				const std::wstring temporary = markerPath + L".tmp";
+				winutil::UniqueHandle file(CreateFileW(temporary.c_str(), GENERIC_WRITE, 0, nullptr,
+					CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr));
+				DWORD written = 0;
+				if (!file || !WriteFile(file.get(), bytes.data(), static_cast<DWORD>(bytes.size()), &written, nullptr)
+					|| written != bytes.size() || !FlushFileBuffers(file.get()))
+					return false;
+				file.reset();
+				return MoveFileExW(temporary.c_str(), markerPath.c_str(),
+					MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != FALSE;
+			}
+
+			bool takeOwnership()
+			{
+				if (ownsMutex)
+					return true;
+				if (manual)
+					ownsMutex = ownershipAvailable.load(std::memory_order_relaxed);
+				else
+				{
+					if (!ownership)
+						ownership.reset(CreateMutexW(nullptr, FALSE, L"Global\\EqualizerAPO-XT.ProcessorFloor"));
+					if (ownership)
+					{
+						const DWORD result = WaitForSingleObject(ownership.get(), 0);
+						ownsMutex = result == WAIT_OBJECT_0 || result == WAIT_ABANDONED;
+					}
+				}
+				if (!ownsMutex)
+					unavailable(L"another process owns the setting or the ownership mutex is unavailable");
+				return ownsMutex;
+			}
+
+			bool recover(unsigned& value)
+			{
+				std::wifstream input{std::filesystem::path(markerPath)};
+				std::wstring savedScheme;
+				unsigned savedClass = 2, savedBase = 101, savedLast = 101;
+				if (input >> std::setw(40) >> savedScheme >> savedClass >> savedBase >> savedLast)
+				{
+					if (savedScheme == scheme && savedClass == (target == CoreClass::Performance ? 1u : 0u)
+						&& savedBase <= savedLast && savedLast <= 100 && value == savedLast)
+					{
+						if (!policy.write(target, savedBase))
+						{
+							unavailable(L"could not restore the saved processor minimum");
+							return false;
+						}
+						value = savedBase;
+						LogF(L"Processor minimum restored to %u%%", value);
+					}
+				}
+				input.close();
+				removeMarker();
+				return true;
+			}
+
+			bool start()
+			{
+				if (!policy.onMains())
+				{
+					unavailable(L"running on battery or power status unavailable");
+					return false;
+				}
+				if (!takeOwnership())
+					return false;
+				const auto currentScheme = schemeReader();
+				auto value = policy.read(target);
+				if (!currentScheme || !value || *value > 100)
+				{
+					unavailable(L"could not read the active processor minimum");
+					return false;
+				}
+				scheme = *currentScheme;
+				if (!prepareDirectory())
+				{
+					unavailable(L"recovery marker directory unavailable");
+					return false;
+				}
+				if (!recover(*value))
+					return false;
+				base = last = *value;
+				uncertainWrite.reset();
+				governor.rebase(base);
+				ready = true;
+				unavailableLogged = false;
+				LogF(L"Processor minimum management: ready, %s cores, base %u%%",
+					target == CoreClass::Performance ? L"performance" : L"efficiency", base);
+				return true;
+			}
+
+			bool userChanged(unsigned current)
+			{
+				if (uncertainWrite)
+				{
+					if (current == *uncertainWrite)
+						last = current;
+					uncertainWrite.reset();
+					if (current == last)
+					{
+						if (last > base)
+							writeMarker(last);
+						else
+							removeMarker();
+					}
+				}
+				if (current == last)
+					return false;
+				base = last = current;
+				governor.rebase(base);
+				removeMarker();
+				return true;
+			}
+
+			bool restore()
+			{
+				if (!ready)
+					return true;
+				if (last == base && !uncertainWrite)
+				{
+					removeMarker();
+					return true;
+				}
+				if (!policy.onMains())
+					return false;
+				const auto currentScheme = schemeReader();
+				if (!currentScheme)
+					return false;
+				if (*currentScheme != scheme)
+				{
+					// Never transfer a previous scheme's minimum into a new scheme.
+					removeMarker();
+					ready = false;
+					return true;
+				}
+				const auto value = policy.read(target);
+				if (!value || *value > 100)
+					return false;
+				if (userChanged(*value))
+					return true;
+				if (!policy.write(target, base))
+				{
+					unavailable(L"could not restore the processor minimum");
+					return false;
+				}
+				last = base;
+				removeMarker();
+				LogF(L"Processor minimum restored to %u%%", base);
+				return true;
+			}
+
+			void tick(bool sample)
+			{
+				const FloorWindow window{blocks.exchange(0, std::memory_order_relaxed),
+					worst.exchange(0, std::memory_order_relaxed)};
+				const CoreClass requested = requestedTarget.load(std::memory_order_relaxed);
+				if (target != requested)
+				{
+					if (!restore())
+						return;
+					target = requested;
+					ready = false;
+				}
+				if (!policy.onMains())
+					return;
+				if (!ready && !start())
+					return;
+				const auto currentScheme = schemeReader();
+				if (!currentScheme)
+					return;
+				if (*currentScheme != scheme)
+				{
+					removeMarker();
+					ready = false;
+					start();
+					return;
+				}
+				if (!sample)
+					return;
+				const auto value = policy.read(target);
+				if (!value || *value > 100)
+				{
+					unavailable(L"could not read the processor minimum");
+					return;
+				}
+				if (userChanged(*value))
+					return;
+				const unsigned wanted = governor.observe(window);
+				if (wanted == last)
+					return;
+				if (wanted == base)
+				{
+					restore();
+					return;
+				}
+				// Persist the intended value before changing power policy: a crash
+				// between either operation leaves a marker that is safe to compare.
+				if (!writeMarker(wanted))
+				{
+					unavailable(L"could not write the recovery marker");
+					return;
+				}
+				if (!policy.write(target, wanted))
+				{
+					// PowerWriteACValueIndex may succeed while activation fails. Keep
+					// ownership of that stored value so teardown can still restore it.
+					uncertainWrite = wanted;
+					const auto stored = policy.read(target);
+					if (stored && *stored <= 100)
+						userChanged(*stored);
+					unavailable(L"could not apply the processor minimum");
+					return;
+				}
+				const bool raised = wanted > last;
+				last = wanted;
+				LogF(raised ? L"Processor minimum raised to %u%%" : L"Processor minimum lowered to %u%%", wanted);
+			}
+
+			void serve() noexcept
+			{
+				try { start(); }
+				catch (...) { unavailable(L"initialization failed"); }
+				SetEvent(completed.get());
+				for (;;)
+				{
+					const DWORD wait = WaitForSingleObject(wake.get(), manual ? INFINITE : 2000);
+					const unsigned action = request.exchange(0, std::memory_order_acquire);
+					if (action == 3 || wait == WAIT_FAILED)
+						break;
+					try { tick(action != 2); }
+					catch (...) { unavailable(L"control window failed"); }
+					if (action != 0)
+						SetEvent(completed.get());
+				}
+				try { restore(); }
+				catch (...) { unavailable(L"cleanup failed"); }
+				if (ownsMutex && !manual)
+					ReleaseMutex(ownership.get());
+			}
+
+			void awaitCompletion()
+			{
+				while (WaitForSingleObject(completed.get(), 20) == WAIT_TIMEOUT)
+				{
+				}
+			}
+
+			void command(unsigned action)
+			{
+				request.store(action, std::memory_order_release);
+				SetEvent(wake.get());
+				awaitCompletion();
+			}
+
+			~Controller()
+			{
+				if (worker.joinable())
+				{
+					request.store(3, std::memory_order_release);
+					SetEvent(wake.get());
+					worker.join();
+				}
+			}
+		};
+
+		Controller* controller = nullptr;
+
+		void releaseLease() noexcept
+		{
+			std::lock_guard<std::mutex> lock(lifetimeMutex);
+			if (--leases != 0)
+				return;
+			active.store(false, std::memory_order_relaxed);
+			delete controller;
+			controller = nullptr;
+			blocks.store(0, std::memory_order_relaxed);
+			worst.store(0, std::memory_order_relaxed);
+		}
+#endif
+	}
+
+	ProcessorFloor::Lease ProcessorFloor::Lease::acquire(CoreClass target)
+	{
+#ifdef _WIN32
+		std::lock_guard<std::mutex> lock(lifetimeMutex);
+		if (leases == 0)
+		{
+			try
+			{
+				auto pending = std::make_unique<Controller>(target);
+				pending->worker = std::thread([value = pending.get()] { value->serve(); });
+				pending->awaitCompletion();
+				controller = pending.release();
+				blocks.store(0, std::memory_order_relaxed);
+				worst.store(0, std::memory_order_relaxed);
+				active.store(true, std::memory_order_relaxed);
+			}
+			catch (...)
+			{
+				return {};
+			}
+		}
+		else if (controller->requestedTarget != target)
+		{
+			controller->requestedTarget = target;
+			controller->command(2);
+		}
+		++leases;
+		return Lease(true);
+#else
+		(void)target;
+		return {};
+#endif
+	}
+
+	ProcessorFloor::Lease::~Lease()
+	{
+#ifdef _WIN32
+		if (held)
+			releaseLease();
+#endif
+	}
+
+	ProcessorFloor::Lease::Lease(Lease&& other) noexcept : held(std::exchange(other.held, false)) {}
+
+	ProcessorFloor::Lease& ProcessorFloor::Lease::operator=(Lease&& other) noexcept
+	{
+		if (this != &other)
+		{
+#ifdef _WIN32
+			if (held)
+				releaseLease();
+#endif
+			held = std::exchange(other.held, false);
+		}
+		return *this;
+	}
+
+	void ProcessorFloor::noteBlock(uint64_t blockTicks, uint64_t budgetTicks) noexcept
+	{
+		if (!active.load(std::memory_order_relaxed))
+			return;
+		if (budgetTicks == 0)
+			return;
+		// Ordinary QPC intervals fit the fast multiply. For large synthetic
+		// counters, binary long division keeps the thresholds exact without
+		// requiring a platform-specific 128-bit integer or overflowing.
+		unsigned share;
+		if (blockTicks <= UINT64_MAX / 1000)
+			share = static_cast<unsigned>((std::min)(blockTicks * 1000 / budgetTicks, uint64_t(65535)));
+		else if (blockTicks / budgetTicks >= 66)
+			share = 65535;
+		else
+		{
+			const uint64_t remainder = blockTicks % budgetTicks;
+			uint64_t accumulated = 0;
+			unsigned fraction = 0;
+			for (unsigned bit = 512; bit != 0; bit >>= 1)
+			{
+				fraction *= 2;
+				if (accumulated >= budgetTicks - accumulated)
+				{
+					accumulated -= budgetTicks - accumulated;
+					++fraction;
+				}
+				else
+					accumulated += accumulated;
+				if ((1000 & bit) != 0)
+				{
+					if (accumulated >= budgetTicks - remainder)
+					{
+						accumulated -= budgetTicks - remainder;
+						++fraction;
+					}
+					else
+						accumulated += remainder;
+				}
+			}
+			share = (std::min)(static_cast<unsigned>(blockTicks / budgetTicks) * 1000 + fraction, 65535u);
+		}
+		blocks.fetch_add(1, std::memory_order_relaxed);
+		unsigned previous = worst.load(std::memory_order_relaxed);
+		while (previous < share && !worst.compare_exchange_weak(previous, share, std::memory_order_relaxed))
+		{
+		}
+	}
+
+	bool ProcessorFloor::TestHooks::install(IProcessorPowerPolicy* policy, const std::wstring& markerDirectory,
+		SchemeReader schemeReader, bool ownershipAvailable)
+	{
+#ifdef _WIN32
+		std::lock_guard<std::mutex> lock(lifetimeMutex);
+		if (leases != 0 || (policy != nullptr && schemeReader == nullptr))
+			return false;
+		settings = {policy, markerDirectory, schemeReader, ownershipAvailable};
+		return true;
+#else
+		(void)policy;
+		(void)markerDirectory;
+		(void)schemeReader;
+		(void)ownershipAvailable;
+		return false;
+#endif
+	}
+
+	void ProcessorFloor::TestHooks::step()
+	{
+#ifdef _WIN32
+		std::lock_guard<std::mutex> lock(lifetimeMutex);
+		if (controller != nullptr && controller->manual)
+			controller->command(1);
+#endif
+	}
+
+	void ProcessorFloor::TestHooks::setOwnershipAvailable(bool available)
+	{
+#ifdef _WIN32
+		std::lock_guard<std::mutex> lock(lifetimeMutex);
+		settings.ownershipAvailable = available;
+		if (controller != nullptr && controller->manual)
+			controller->ownershipAvailable.store(available, std::memory_order_relaxed);
+#else
+		(void)available;
+#endif
+	}
+
+	bool ProcessorFloor::TestHooks::reset()
+	{
+		return install(nullptr, {}, nullptr);
+	}
+}

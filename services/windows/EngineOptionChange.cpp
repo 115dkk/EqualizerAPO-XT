@@ -25,6 +25,10 @@ namespace engineoptions
 			return ignoreConvolutionSilenceValueName;
 		case Option::ParallelConvolution:
 			return parallelConvolutionValueName;
+		case Option::ManageProcessorMinimum:
+			return manageProcessorMinimumValueName;
+		case Option::EfficiencyCoreProcessing:
+			return efficiencyCoreProcessingValueName;
 		}
 		return L"";
 	}
@@ -35,6 +39,10 @@ namespace engineoptions
 			return Option::IgnoreConvolutionSilence;
 		if (name == parallelConvolutionValueName)
 			return Option::ParallelConvolution;
+		if (name == manageProcessorMinimumValueName)
+			return Option::ManageProcessorMinimum;
+		if (name == efficiencyCoreProcessingValueName)
+			return Option::EfficiencyCoreProcessing;
 		return std::nullopt;
 	}
 
@@ -46,6 +54,10 @@ namespace engineoptions
 			return readIgnoreConvolutionSilence(registry);
 		case Option::ParallelConvolution:
 			return readParallelConvolution(registry);
+		case Option::ManageProcessorMinimum:
+			return readManageProcessorMinimum(registry);
+		case Option::EfficiencyCoreProcessing:
+			return readEfficiencyCoreProcessing(registry);
 		}
 		return true;
 	}

@@ -91,6 +91,9 @@
     <ClCompile Include="DeviceVocabularyTests.cpp" />
     <ClCompile Include="EngineBeaconTests.cpp" />
     <ClCompile Include="TailBeaconTests.cpp" />
+    <ClCompile Include="ProcessorFloorGovernorTests.cpp" />
+    <ClCompile Include="ProcessorFloorTests.cpp" />
+    <ClCompile Include="CorePlacementTests.cpp" />
     <ClCompile Include="EngineOptionTests.cpp" />
     <ClCompile Include="EngineLifecycleTests.cpp" />
     <ClCompile Include="EngineOrchestrationTests.cpp" />

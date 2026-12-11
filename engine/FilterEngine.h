@@ -26,6 +26,7 @@
 #include <iosfwd>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <thread>
 #include <unordered_set>
@@ -39,6 +40,7 @@
 #include "parser/EngineParser.h"
 #include "diagnostics/performance/BlockTiming.h"
 #include "diagnostics/performance/PrecisionTimer.h"
+#include "runtime/power/ProcessorFloor.h"
 
 struct ConfigLoadTraceEntry;
 class ConfigLoadTraceSink;
@@ -113,6 +115,11 @@ struct EngineSetup
 	// Registry port for the ConfigPath read and the config language's
 	// readRegString/readRegDWORD; null = the live registry.
 	IRegistry* registry = nullptr;
+	// The two CPU management options, for hosts that must not depend on the
+	// machine's registry (Benchmark's switches, tests). Unset reads
+	// ManageProcessorMinimum / EfficiencyCoreProcessing from the registry.
+	std::optional<bool> manageProcessorMinimum;
+	std::optional<bool> efficiencyCoreProcessing;
 };
 
 #pragma AVRT_VTABLES_BEGIN
@@ -365,6 +372,12 @@ private:
 	std::atomic<IInputTap*> inputTap{nullptr};
 	eapo::diag::BlockTimingMonitor hostBlockTiming;
 	int64_t performanceFrequency = 0;
+#ifdef _WIN32
+	eapo::power::ProcessorFloor::Lease processorFloorLease;
+	std::optional<bool> manageProcessorMinimumOverride;
+	std::optional<bool> efficiencyCoreProcessingOverride;
+	std::atomic<bool> processorFloorTiming{false};
+#endif
 	std::atomic<uint64_t> oversizedBlockCount{0};
 	std::atomic<unsigned> lastOversizedFrameCount{0};
 	std::atomic<unsigned> lastOversizedMaxFrameCount{0};

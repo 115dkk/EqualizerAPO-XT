@@ -30,6 +30,10 @@
 #include <set>
 #include <system_error>
 #include "services/registry/RegistryError.h"
+#include "services/registry/RegistryPaths.h"
+#include "services/registry/RegistrySettings.h"
+#include "runtime/concurrency/CorePlacement.h"
+#include "platform/windows/CpuTopology.h"
 #include "services/logging/Logging.h"
 #include "runtime/memory/AlignedMemory.h"
 #include "audio/ChannelLayout.h"
@@ -252,6 +256,21 @@ bool FilterEngine::loadConfigWithPublishPermit(const wstring& customPath)
 		// FilterConfiguration.h).
 		load.routing.begin(deviceChannelNames(), saved.routing.lastInPlace());
 		parser.beginLoad();
+		load.watchRegistryKeys.insert(APP_REGPATH);
+#ifdef _WIN32
+		eapo::rt::CorePlacement::setEfficiencyOnly(efficiencyCoreProcessingOverride
+			? *efficiencyCoreProcessingOverride : readEfficiencyCoreProcessing(registryAccess()));
+		if (manageProcessorMinimumOverride
+			? *manageProcessorMinimumOverride : readManageProcessorMinimum(registryAccess()))
+		{
+			processorFloorLease = eapo::power::ProcessorFloor::Lease::acquire(
+				eapo::power::processorFloorTarget(platform::cpu::topology().hybrid,
+					eapo::rt::CorePlacement::efficiencyOnly()));
+		}
+		else
+			processorFloorLease = {};
+		processorFloorTiming.store(static_cast<bool>(processorFloorLease), std::memory_order_relaxed);
+#endif
 
 		for (auto it = factories.cbegin(); it != factories.cend(); it++)
 		{

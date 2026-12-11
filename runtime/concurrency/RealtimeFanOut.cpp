@@ -6,6 +6,7 @@
 
 #include "stdafx.h"
 #include "RealtimeFanOut.h"
+#include "CorePlacement.h"
 
 #include <algorithm>
 #include <atomic>
@@ -194,6 +195,7 @@ namespace eapo::rt
 				WaitForSingleObject(wake[index], INFINITE);
 				if (stopping.load(std::memory_order_acquire))
 					break;
+				CorePlacement::applyToCurrentThread();
 				uint64_t observed = admission.load(std::memory_order_acquire);
 				const uint64_t epoch = observed & ~(insideMask | openBit);
 				while ((observed & openBit) != 0)
@@ -241,8 +243,14 @@ namespace eapo::rt
 		{
 			LARGE_INTEGER wallStart{};
 			const BOOL wallStarted = governor != nullptr ? QueryPerformanceCounter(&wallStart) : FALSE;
-			const unsigned limit = workerLimit.load(std::memory_order_relaxed);
-			const unsigned available = running.load(std::memory_order_acquire);
+			// With processing kept on the efficiency cores, a job wakes no more
+			// workers than those cores can run beside the caller. The cap applies
+			// per job, not to the team: a configuration reload keeps the team
+			// alive (old and new configurations overlap), so a team sized when it
+			// was created would not follow the option.
+			const unsigned limit = (std::min)(workerLimit.load(std::memory_order_relaxed),
+				CorePlacement::workerCap(maximumWorkers));
+			const unsigned available = (std::min)(running.load(std::memory_order_acquire), limit);
 			const unsigned requested = governor != nullptr
 				? (std::min)(governor->plan(count, available), limit)
 				: (count >= 2 ? static_cast<unsigned>((std::min)({count - 1,

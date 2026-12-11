@@ -35,6 +35,7 @@
 #include <numbers>
 #include <string>
 #include <vector>
+#include <avrt.h>
 #include <tclap/CmdLine.h>
 
 #include "version.h"
@@ -89,6 +90,9 @@ int main(int argc, char** argv)
 		TCLAP::ValueArg<float> fromArg("f", "from", "Start frequency of generated sweep in Hz (Default: 1.0)", false, 1.0f, "float", cmd);
 		TCLAP::ValueArg<float> lengthArg("l", "length", "Length of generated sweep in seconds (Default: 200.0)", false, 200.0f, "float", cmd);
 		TCLAP::ValueArg<unsigned> channelArg("c", "channels", "Number of channels of generated sweep (Default: 2)", false, 2, "integer", cmd);
+		TCLAP::SwitchArg realtimeArg("", "realtime", "Start each batch at the time an audio device would ask for it and sleep in between, so the batches meet the processor as cold as they do in the audio service (the run then takes as long as the audio)", cmd);
+		TCLAP::SwitchArg cpuMinimumArg("", "cpu-minimum", "Let the engine adjust the power plan's minimum processor state while it processes, as the Editor's CPU management option does; without it the option is off whatever the registry says", cmd);
+		TCLAP::SwitchArg efficiencyCoresArg("", "efficiency-cores", "Keep the processing on the efficiency cores, as the Editor's CPU management option does; without it the option is off whatever the registry says", cmd);
 		TCLAP::ValueArg<unsigned> fanOutFixedArg("", "fanout-fixed", "Wake this many convolution workers for every block instead of letting the count adapt; 0 processes on one thread", false, 0, "integer", cmd);
 
 		cmd.parse(argc, argv);
@@ -240,6 +244,9 @@ int main(int argc, char** argv)
 			setup.deviceName = deviceName;
 			setup.connectionName = connectionName;
 			setup.deviceGuid = deviceGuid;
+			// A measurement must not depend on what this machine's registry holds.
+			setup.manageProcessorMinimum = cpuMinimumArg.getValue();
+			setup.efficiencyCoreProcessing = efficiencyCoresArg.getValue();
 			engine.initialize(setup);
 
 			double initTime = timer.stop();
@@ -274,6 +281,23 @@ int main(int argc, char** argv)
 			timer.start();
 
 			PrecisionTimer batchTimer;
+			// Where the scheduler ran the batches: shows whether --efficiency-cores
+			// kept the processing thread on those cores.
+			vector<size_t> batchesOnProcessor(256, 0);
+			const bool realtime = realtimeArg.getValue();
+			const HANDLE paceTimer = realtime ? CreateWaitableTimerExW(nullptr, nullptr,
+				CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS) : nullptr;
+			// The audio service calls the engine on an MMCSS thread; the class decides
+			// which cores and clock speed Windows gives a thread that sleeps most of
+			// the time, so a paced run asks for the same class.
+			DWORD mmcssTaskIndex = 0;
+			const HANDLE mmcssTask = realtime ? AvSetMmThreadCharacteristicsW(L"Pro Audio", &mmcssTaskIndex) : nullptr;
+			if (realtime && mmcssTask == nullptr)
+				cout << "MMCSS registration failed (error " << GetLastError() << "); the paced run uses a normal thread\n";
+			LARGE_INTEGER paceFrequency = {}, paceStart = {};
+			QueryPerformanceFrequency(&paceFrequency);
+			QueryPerformanceCounter(&paceStart);
+			unsigned long long pacedBatches = 0;
 			for (unsigned r = 0; r < repeatCount; r++)
 			{
 				for (unsigned i = 0; i < timedFrameCount; i += batchsize)
@@ -281,10 +305,32 @@ int main(int argc, char** argv)
 					batchTimer.start();
 					engine.process(buf2.data() + i * channelCount, buf.data() + i * channelCount, batchsize);
 					batchTimes.push_back(batchTimer.stop());
+					++batchesOnProcessor[GetCurrentProcessorNumber() % batchesOnProcessor.size()];
+					if (paceTimer != nullptr)
+					{
+						// Wait for the start of the next batch on the audio clock. A late
+						// batch is not waited for; the schedule itself never drifts.
+						++pacedBatches;
+						LARGE_INTEGER now = {};
+						QueryPerformanceCounter(&now);
+						const double due = static_cast<double>(pacedBatches) * batchsize / sampleRate;
+						const double elapsed = static_cast<double>(now.QuadPart - paceStart.QuadPart) / paceFrequency.QuadPart;
+						if (due > elapsed)
+						{
+							LARGE_INTEGER wait = {};
+							wait.QuadPart = -static_cast<LONGLONG>((due - elapsed) * 1e7);
+							if (wait.QuadPart < 0 && SetWaitableTimer(paceTimer, &wait, 0, nullptr, nullptr, FALSE))
+								WaitForSingleObject(paceTimer, INFINITE);
+						}
+					}
 				}
 			}
 
 			double time = timer.stop();
+			if (paceTimer != nullptr)
+				CloseHandle(paceTimer);
+			if (mmcssTask != nullptr)
+				AvRevertMmThreadCharacteristics(mmcssTask);
 
 			if (profileEnabled)
 				PerfProfile::disable();
@@ -310,8 +356,10 @@ int main(int argc, char** argv)
 			if (timedFrameCount > 0)
 			{
 				const double totalAudio = static_cast<double>(timedFrameCount) / sampleRate * repeatCount;
-				cout << timedFrameCount * channelCount * repeatCount << " samples processed in " << time << " seconds\n";
-				cout << "This is equivalent to " << 100.0f * time / totalAudio << "% CPU load (one core) when processing in real time\n";
+				// A paced run sleeps between batches, so only the batches themselves count.
+				const double busy = realtime ? std::accumulate(batchTimes.begin(), batchTimes.end(), 0.0) : time;
+				cout << timedFrameCount * channelCount * repeatCount << " samples processed in " << busy << " seconds\n";
+				cout << "This is equivalent to " << 100.0f * busy / totalAudio << "% CPU load (one core) when processing in real time\n";
 			}
 			const unsigned realLatency = engine.getRealLatency();
 			// The figures printed after this keep the stream's own precision.
@@ -353,6 +401,11 @@ int main(int argc, char** argv)
 
 			if (verbose)
 			{
+				cout << "Batches by logical processor:";
+				for (size_t processor = 0; processor < batchesOnProcessor.size(); ++processor)
+					if (batchesOnProcessor[processor] != 0)
+						cout << " " << processor << ":" << batchesOnProcessor[processor];
+				cout << "\n";
 				cout << "Convolution fan-out: team of " << eapo::rt::FanOut::workerCount() << " workers";
 				if (fanOutFixedArg.isSet())
 					cout << ", fixed count\n";

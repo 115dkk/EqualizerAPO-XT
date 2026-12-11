@@ -34,3 +34,27 @@ bool readIgnoreConvolutionSilence(const IRegistry& registry) noexcept
 		return true;
 	}
 }
+
+bool readManageProcessorMinimum(const IRegistry& registry) noexcept
+{
+	try
+	{
+		return registry.readValue(APP_REGPATH, manageProcessorMinimumValueName) == L"true";
+	}
+	catch (...)
+	{
+		return false;
+	}
+}
+
+bool readEfficiencyCoreProcessing(const IRegistry& registry) noexcept
+{
+	try
+	{
+		return registry.readValue(APP_REGPATH, efficiencyCoreProcessingValueName) == L"true";
+	}
+	catch (...)
+	{
+		return false;
+	}
+}

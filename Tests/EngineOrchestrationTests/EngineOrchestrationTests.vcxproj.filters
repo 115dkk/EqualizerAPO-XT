@@ -75,6 +75,9 @@
     <ClCompile Include="TailBeaconTests.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="ProcessorFloorGovernorTests.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="ProcessorFloorTests.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="CorePlacementTests.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="EngineOptionTests.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>

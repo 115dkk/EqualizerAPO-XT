@@ -94,6 +94,20 @@
      </property>
      <addaction name="separator"/>
     </widget>
+    <widget class="QMenu" name="menuConvolutionOptions">
+     <property name="title">
+      <string>Convolution processing options</string>
+     </property>
+     <addaction name="actionIgnoreConvolutionSilence"/>
+     <addaction name="actionParallelConvolution"/>
+    </widget>
+    <widget class="QMenu" name="menuCpuOptions">
+     <property name="title">
+      <string>CPU management options</string>
+     </property>
+     <addaction name="actionManageProcessorMinimum"/>
+     <addaction name="actionEfficiencyCoreProcessing"/>
+    </widget>
     <addaction name="actionApoSettings"/>
     <addaction name="actionOpenConfigFolder"/>
     <addaction name="actionOpenProgramFolder"/>
@@ -101,8 +115,8 @@
     <addaction name="menuLanguage"/>
     <addaction name="actionAutomaticUpdates"/>
     <addaction name="separator"/>
-    <addaction name="actionIgnoreConvolutionSilence"/>
-    <addaction name="actionParallelConvolution"/>
+    <addaction name="menuConvolutionOptions"/>
+    <addaction name="menuCpuOptions"/>
     <addaction name="separator"/>
     <addaction name="actionResetAllGlobalPreferences"/>
     <addaction name="actionResetAllFileSpecificPreferences"/>
@@ -695,6 +709,32 @@
     <string>Spreads the work of Convolution and MultiConvolution over several CPU cores, so long impulse responses on many channels no longer load a single core. The sound and the latency stay the same.
 
 It is optional because it starts extra audio threads. Turn it off if it causes dropouts on your system. Applies to every device. Changing it asks for administrator approval.</string>
+   </property>
+  </action>
+  <action name="actionManageProcessorMinimum">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+   <property name="text">
+    <string>Adjust the minimum CPU speed while audio plays</string>
+   </property>
+   <property name="toolTip">
+    <string>Windows slows down a CPU core that rests between audio blocks, so a heavy chain can take twice as long right after the core wakes. With this on, the engine raises the "minimum processor state" of the Windows power plan while audio plays, only as far as the measured processing times need, and puts your value back when audio stops. A light chain changes nothing.
+
+The CPU draws more power while the value is raised. It is not raised on battery. Applies to every device. Changing it asks for administrator approval.</string>
+   </property>
+  </action>
+  <action name="actionEfficiencyCoreProcessing">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+   <property name="text">
+    <string>Process audio on efficiency cores only</string>
+   </property>
+   <property name="toolTip">
+    <string>Keeps the engine's audio processing on the efficiency cores (E-cores), so other programs have the performance cores to themselves. Processing takes longer on these cores and a heavy chain has less headroom; turn it off if audio drops out.
+
+Multi-core convolution then uses the efficiency cores, and the minimum CPU speed option adjusts them instead of the performance cores. Applies to every device. Changing it asks for administrator approval.</string>
    </property>
   </action>
   <action name="actionRestartAudioService">

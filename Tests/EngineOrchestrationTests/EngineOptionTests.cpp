@@ -76,11 +76,45 @@ TEST_CASE(EngineOrchestrationTests, testEngineOptionReadDefaultsTrueAndWriteStor
 	}
 }
 
+TEST_CASE(EngineOrchestrationTests, testProcessorOptionsDefaultFalseAndExactTrue)
+{
+	for (const NamedOption& named : {
+			NamedOption{Option::ManageProcessorMinimum, L"ManageProcessorMinimum"},
+			NamedOption{Option::EfficiencyCoreProcessing, L"EfficiencyCoreProcessing"}})
+	{
+		harness.expectTrue(std::wstring(engineoptions::valueName(named.option)) == named.name,
+			"CPU option uses the exact persisted name");
+		harness.expectTrue(engineoptions::optionNamed(named.name) == named.option,
+			"persisted CPU option name maps back");
+		FakeRegistry registry;
+		harness.expectFalse(engineoptions::read(registry, named.option), "missing key defaults to false");
+		registry.seedKey(APP_REGPATH);
+		harness.expectFalse(engineoptions::read(registry, named.option), "missing value defaults to false");
+		for (const wchar_t* value : {L"True", L"TRUE", L"1", L"false", L""})
+		{
+			registry.seedString(APP_REGPATH, named.name, value);
+			harness.expectFalse(engineoptions::read(registry, named.option), "only exact true enables CPU management");
+		}
+		registry.seedDword(APP_REGPATH, named.name, 1);
+		harness.expectFalse(engineoptions::read(registry, named.option), "wrong registry type defaults to false");
+		for (bool enabled : {true, false})
+		{
+			engineoptions::write(registry, named.option, enabled);
+			harness.expectEqual(engineoptions::read(registry, named.option), enabled, "CPU option write/read round trip");
+		}
+		registry.denyRead(APP_REGPATH);
+		harness.expectFalse(engineoptions::read(registry, named.option), "read error defaults to false");
+	}
+	harness.expectFalse(engineoptions::optionNamed(L"manageprocessorminimum").has_value(), "names are case sensitive");
+}
+
 TEST_CASE(EngineOrchestrationTests, testEngineOptionChildArgumentsRoundTripBothOptionsAndStates)
 {
 	for (const NamedOption& named : {
 			NamedOption{Option::IgnoreConvolutionSilence, L"IgnoreConvolutionSilence"},
-			NamedOption{Option::ParallelConvolution, L"ParallelConvolution"}})
+			NamedOption{Option::ParallelConvolution, L"ParallelConvolution"},
+			NamedOption{Option::ManageProcessorMinimum, L"ManageProcessorMinimum"},
+			NamedOption{Option::EfficiencyCoreProcessing, L"EfficiencyCoreProcessing"}})
 	{
 		for (const bool enabled : {false, true})
 		{
