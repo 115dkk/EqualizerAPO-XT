@@ -14,6 +14,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.98.1 — 2026-12-11
+
 - **Two cases after a failed power plan write are fixed in "Adjust the
   minimum CPU speed while audio plays".** When the original value was stored but
   could not be applied and the program then ended, the next start did not
