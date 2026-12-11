@@ -373,6 +373,29 @@ namespace
 		harness.expectFalse(scope.hasMarker(), "successful restoration removes the marker");
 	}
 
+	TEST_CASE(EngineOrchestrationTests, testProcessorFloorStoredButUnappliedValueIsAppliedAgain)
+	{
+		FloorScope scope;
+		auto lease = ProcessorFloor::Lease::acquire(CoreClass::Performance);
+		scope.policy.storeThenFail = true;
+		slow();
+		const size_t failedWrites = scope.policy.writes.size();
+		harness.expectEqual(scope.policy.values[schemeText][1], 100u, "the value is stored although applying it failed");
+		// The fake also fails its reads after such a write; reading works again here.
+		scope.policy.readsFail = false;
+		slow();
+		harness.expectTrue(scope.policy.writes.size() > failedWrites, "the next window tries to apply the stored value again");
+		scope.policy.storeThenFail = false;
+		scope.policy.readsFail = false;
+		slow();
+		const size_t appliedWrites = scope.policy.writes.size();
+		slow();
+		harness.expectEqual(scope.policy.writes.size(), appliedWrites, "an applied value is not written again");
+		drop(lease);
+		harness.expectEqual(scope.policy.values[schemeText][1], 5u, "teardown restores the base");
+		harness.expectFalse(scope.hasMarker(), "restoration removes the marker");
+	}
+
 	TEST_CASE(EngineOrchestrationTests, testProcessorFloorFailedWriteAndCounterOverflow)
 	{
 		FloorScope scope;

@@ -70,6 +70,7 @@ namespace eapo::power
 			std::optional<unsigned> uncertainWrite;
 			bool ready = false;
 			bool ownsMutex = false;
+			bool applyPending = false;
 			bool unavailableLogged = false;
 			winutil::UniqueHandle ownership;
 			winutil::UniqueHandle wake;
@@ -204,10 +205,27 @@ namespace eapo::power
 				return true;
 			}
 
+			// A process that cannot manage the setting must not keep another
+			// process, which could, locked out until this one exits.
+			void dropOwnership() noexcept
+			{
+				if (ownsMutex && !manual && ownership)
+					ReleaseMutex(ownership.get());
+				ownsMutex = false;
+			}
+
 			bool start()
 			{
 				if (!takeOwnership())
 					return false;
+				if (startOwned())
+					return true;
+				dropOwnership();
+				return false;
+			}
+
+			bool startOwned()
+			{
 				if (!prepareDirectory())
 				{
 					unavailable(L"recovery marker directory unavailable");
@@ -250,7 +268,11 @@ namespace eapo::power
 				if (uncertainWrite)
 				{
 					if (current == *uncertainWrite)
+					{
+						// Stored, but the scheme was never activated with it.
 						last = current;
+						applyPending = true;
+					}
 					uncertainWrite.reset();
 					if (current == last)
 					{
@@ -263,6 +285,7 @@ namespace eapo::power
 				if (current == last)
 					return false;
 				base = last = current;
+				applyPending = false;
 				governor.rebase(base);
 				removeMarker();
 				return true;
@@ -289,6 +312,7 @@ namespace eapo::power
 					return false;
 				}
 				last = base;
+				applyPending = false;
 				removeMarker();
 				LogF(L"Processor minimum restored to %u%%", base);
 				return true;
@@ -330,6 +354,17 @@ namespace eapo::power
 				if (userChanged(*value))
 					return;
 				const unsigned wanted = governor.observe(window);
+				if (wanted == last && applyPending)
+				{
+					// The value was stored but the scheme was not activated with it.
+					if (policy.write(scheme, target, wanted))
+					{
+						applyPending = false;
+						unavailableLogged = false;
+						LogF(L"Processor minimum raised to %u%%", wanted);
+					}
+					return;
+				}
 				if (wanted == last)
 					return;
 				if (wanted == base)
@@ -352,11 +387,13 @@ namespace eapo::power
 					const auto stored = policy.read(scheme, target);
 					if (stored && *stored <= 100)
 						userChanged(*stored);
+					applyPending = last == wanted;
 					unavailable(L"could not apply the processor minimum");
 					return;
 				}
 				const bool raised = wanted > last;
 				last = wanted;
+				applyPending = false;
 				LogF(raised ? L"Processor minimum raised to %u%%" : L"Processor minimum lowered to %u%%", wanted);
 			}
 

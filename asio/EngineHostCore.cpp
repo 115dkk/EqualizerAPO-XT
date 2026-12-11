@@ -17,6 +17,7 @@
 #include "asio/StreamEngineSetup.h"
 #include "asio/StreamFacts.h"
 #include "engine/FilterEngine.h"
+#include "runtime/concurrency/CorePlacement.h"
 #include "services/logging/Logging.h"
 #include "services/registry/RegistryError.h"
 
@@ -111,6 +112,10 @@ namespace eapo::asio
 			void keepOff(long producerCpu)
 			{
 				if (producerCpu < 0 || producerCpu == avoided || producerCpu >= static_cast<long>(sizeof(DWORD_PTR) * 8))
+					return;
+				// "Process audio on efficiency cores only" binds this thread itself;
+				// an affinity set here afterwards would let it back onto the other cores.
+				if (eapo::rt::CorePlacement::efficiencyOnly())
 					return;
 				const DWORD_PTR without = processMask & ~(static_cast<DWORD_PTR>(1) << producerCpu);
 				if (without == 0)
