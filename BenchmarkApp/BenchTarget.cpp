@@ -71,7 +71,7 @@ QString installedConfigPath()
 	return QString();
 }
 
-std::shared_ptr<AbstractAPOInfo> findDevice(const QString& deviceGuid)
+std::shared_ptr<AbstractAPOInfo> findDevice(const QString& deviceGuid, bool capture)
 {
 	std::vector<std::shared_ptr<AbstractAPOInfo>> all;
 	for (bool input : { false, true })
@@ -91,7 +91,7 @@ std::shared_ptr<AbstractAPOInfo> findDevice(const QString& deviceGuid)
 		const QString wanted = bare(deviceGuid);
 		for (const auto& info : all)
 		{
-			if (bare(QString::fromStdWString(info->getDeviceGuid())) == wanted)
+			if (info->isInput() == capture && bare(QString::fromStdWString(info->getDeviceGuid())) == wanted)
 				return info;
 		}
 		return nullptr;
@@ -128,7 +128,7 @@ BenchTarget BenchTarget::standIn(const QString& configPath)
 	return target;
 }
 
-BenchTarget BenchTarget::resolve(const QString& configPath, const QString& deviceGuid)
+BenchTarget BenchTarget::resolve(const QString& configPath, const QString& deviceGuid, bool capture)
 {
 	const ComScope com;
 	BenchTarget target;
@@ -136,7 +136,7 @@ BenchTarget BenchTarget::resolve(const QString& configPath, const QString& devic
 	target.configName = QFileInfo(target.configPath).fileName();
 	target.setup.customPath = target.configPath.toStdWString();
 
-	const std::shared_ptr<AbstractAPOInfo> device = findDevice(deviceGuid);
+	const std::shared_ptr<AbstractAPOInfo> device = findDevice(deviceGuid, capture);
 	if (device == nullptr)
 		return target;
 	target.deviceFound = true;
@@ -189,6 +189,11 @@ BenchTarget BenchTarget::resolve(const QString& configPath, const QString& devic
 	case AbstractAPOInfo::Kind::Endpoint:
 	{
 		target.deviceKind = QStringLiteral("endpoint");
+		// Dither: auto reads the depth the endpoint receives, as the APO does.
+		// An ASIO entry's depth is known only to the wrapper while a stream
+		// runs, so a Dither: auto line is not measured there.
+		if (const auto* endpoint = dynamic_cast<const DeviceAPOInfo*>(device.get()); endpoint != nullptr && !device->isInput())
+			target.setup.outputPcmBits = endpoint->getOutputPcmBits();
 		const AudioFormatProbe::Result probe = AudioFormatProbe::probe(device->getDeviceGuid(), device->isInput());
 		if (probe.defaultPeriodMs > 0.0)
 			target.deviceBufferFrames = static_cast<unsigned>(std::lround(probe.defaultPeriodMs * sampleRate / 1000.0));

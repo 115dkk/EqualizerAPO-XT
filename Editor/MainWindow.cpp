@@ -579,7 +579,12 @@ void MainWindow::on_actionOpenBenchmark_triggered()
 	int channelMask = 0;
 	getDeviceAndChannelMask(&selectedDevice, &channelMask);
 	if (selectedDevice != nullptr)
+	{
 		arguments << QStringLiteral("--device") << QString::fromStdWString(selectedDevice->getDeviceGuid());
+		// The two sides of one ASIO driver share the identifier.
+		if (selectedDevice->isInput())
+			arguments << QStringLiteral("--capture");
+	}
 
 	const QString program = QDir::toNativeSeparators(QCoreApplication::applicationDirPath() + "/BenchmarkApp.exe");
 	if (!QProcess::startDetached(program, arguments, QCoreApplication::applicationDirPath()))

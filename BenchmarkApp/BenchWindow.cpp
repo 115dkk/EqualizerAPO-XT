@@ -17,6 +17,7 @@
 #include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
+#include <QKeyEvent>
 #include <QLabel>
 #include <QPainter>
 #include <QStandardPaths>
@@ -400,6 +401,18 @@ void BenchWindow::showEvent(QShowEvent* event)
 		startedOnce = true;
 		QTimer::singleShot(0, this, &BenchWindow::startMeasurement);
 	}
+}
+
+// Esc closes a dialog. This is a window of its own with a measurement
+// running in it, so the key is left alone.
+void BenchWindow::keyPressEvent(QKeyEvent* event)
+{
+	if (event->key() == Qt::Key_Escape)
+	{
+		event->ignore();
+		return;
+	}
+	QDialog::keyPressEvent(event);
 }
 
 void BenchWindow::closeEvent(QCloseEvent* event)

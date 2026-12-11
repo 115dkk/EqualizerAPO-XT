@@ -16,6 +16,18 @@
 
 using namespace eapo::bench;
 
+namespace
+{
+// Whether text is what startResponse wrote for wavName: its first line plays
+// that file.
+bool isResponseLines(const QByteArray& text, const QString& wavName)
+{
+	const QString content = QString::fromUtf8(text);
+	return (content.startsWith(QStringLiteral("Convolution: ")) || content.startsWith(QStringLiteral("Copy: EAPOXTIR_I1_O1=")))
+		&& content.contains(wavName);
+}
+}
+
 BenchRunner::BenchRunner(QObject* parent)
 	: QObject(parent)
 {
@@ -132,10 +144,21 @@ void BenchRunner::startResponse(const ImpulseRequest& request, const QString& wa
 				const std::vector<std::wstring> names = ChannelLayout::getChannelNames(
 					static_cast<int>(job.setup.inputChannelCount), static_cast<int>(job.setup.channelMask));
 				const std::wstring lines = reproductionLines(result, wavInfo.fileName().toStdWString(), names);
-				const QString linesPath = wavInfo.absolutePath() + QLatin1Char('/') + wavInfo.completeBaseName()
-					+ QStringLiteral(".txt");
-				QFile file(linesPath);
 				const QByteArray text = QString::fromStdWString(lines).toUtf8() + "\r\n";
+				// The person chose the WAV's name; the file beside it was not
+				// asked about. It replaces only a file this app wrote for the
+				// same WAV before, never another configuration (config.wav
+				// next to config.txt).
+				QString linesPath;
+				for (int number = 1; linesPath.isEmpty(); number++)
+				{
+					const QString candidate = wavInfo.absolutePath() + QLatin1Char('/') + wavInfo.completeBaseName()
+						+ (number == 1 ? QString() : QStringLiteral(" (%1)").arg(number)) + QStringLiteral(".txt");
+					QFile existing(candidate);
+					if (!existing.exists() || (existing.open(QIODevice::ReadOnly) && isResponseLines(existing.readAll(), wavInfo.fileName())))
+						linesPath = candidate;
+				}
+				QFile file(linesPath);
 				if (lines.empty() || !file.open(QIODevice::WriteOnly | QIODevice::Truncate) || file.write(text) != text.size())
 					outcome.error = lines.empty() ? QStringLiteral("No lines play this response") : file.errorString();
 				else

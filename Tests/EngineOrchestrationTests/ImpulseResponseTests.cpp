@@ -162,6 +162,24 @@ TEST_CASE(EngineOrchestrationTests, testImpulseResponseWaitsThroughLongDelay)
 	harness.expectFalse(result.reachedLimit, "the delayed response dies away before the limit");
 }
 
+TEST_CASE(EngineOrchestrationTests, testImpulseResponseKeepsAnAnswerAfterALongSilence)
+{
+	// The left input answers on the left at once and on the right two seconds
+	// later. A measurement that ended after a quiet second lost the second.
+	const std::wstring config = writeConfig(harness, L"impulse-late-answer.txt",
+		"Copy: R=L\nChannel: R\nDelay: 2000 ms\n");
+	const eapo::bench::ImpulseResult result = eapo::bench::measureImpulseResponse(
+		impulseRequest(config, 4.0));
+	harness.require(result.loaded, "the late-answer configuration loads");
+	harness.require(result.frames > 96000, "the response reaches past the late answer");
+	const size_t matrixChannels = static_cast<size_t>(result.inputChannels) * result.outputChannels;
+	harness.expectNear(result.matrix[0], 1.0, 1e-6, "the left input answers on the left at once");
+	harness.expectNear(result.matrix[static_cast<size_t>(96000) * matrixChannels + 1], 1.0, 1e-6,
+		"and on the right at frame 96000");
+	harness.expectTrue(result.mixesChannels, "the configuration mixes channels");
+	harness.expectFalse(result.reachedLimit, "nothing sounds in the last second before the limit");
+}
+
 TEST_CASE(EngineOrchestrationTests, testImpulseResponseOfSilenceIsNotCut)
 {
 	const std::wstring config = writeConfig(harness, L"impulse-silent.txt", "Copy: L=0*L R=0*R\n");

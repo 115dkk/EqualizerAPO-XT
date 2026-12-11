@@ -7,7 +7,7 @@
 /*
 	EQ APO XT Benchmark: measures how a configuration plays on a device.
 
-	  BenchmarkApp [--config <file>] [--device <guid>]
+	  BenchmarkApp [--config <file>] [--device <guid> [--capture]]
 	  BenchmarkApp --scene <name> [--skin <id>] [--light] [--lang <code>]
 	  BenchmarkApp --shots <outDir> [--lang <code>]
 	  BenchmarkApp --probe <outDir> [--config <file>] [--device <guid>] [--seconds <n>] [--stand-in-device]
@@ -227,7 +227,8 @@ int main(int argc, char* argv[])
 		if (!probe.isEmpty() && args.contains(QStringLiteral("--stand-in-device")) && !config.isEmpty())
 			window.setTarget(BenchTarget::standIn(config));
 		else
-			window.setTarget(BenchTarget::resolve(config, argumentAfter(args, QStringLiteral("--device"))));
+			window.setTarget(BenchTarget::resolve(config, argumentAfter(args, QStringLiteral("--device")),
+				args.contains(QStringLiteral("--capture"))));
 		window.resize(900, 640);
 
 		int probeStep = 0;

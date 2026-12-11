@@ -140,9 +140,12 @@ ImpulseResult measureImpulseResponse(const ImpulseRequest& request)
 		return result;
 	}
 	const unsigned maximumFrames = static_cast<unsigned>(requestedBlocks) * request.bufferFrames;
-	// A response counts as over once it has stayed below the threshold this long.
-	// Silence before the first sound never ends it: a long Delay answers late.
-	const unsigned quietWindowFrames = static_cast<unsigned>(std::ceil(result.sampleRate * 1.0));
+	// Every input is rendered to the limit. Silence does not end it: a
+	// configuration may answer on one output at once and on another seconds
+	// later (Copy: R=L, Channel: R, Delay: 2000 ms). The response was cut
+	// when it still sounds in the last stretch before the limit.
+	const unsigned quietWindowFrames = (std::max)(request.bufferFrames,
+		(std::min)(static_cast<unsigned>(std::ceil(result.sampleRate * 1.0)), maximumFrames / 2));
 	std::vector<std::vector<float>> responses(result.inputChannels);
 
 	for (unsigned inputChannel = 0; inputChannel < result.inputChannels; ++inputChannel)
@@ -190,15 +193,14 @@ ImpulseResult measureImpulseResponse(const ImpulseRequest& request)
 					break;
 				}
 			}
-			if (peak > 0.0f && processedFrames >= quietWindowFrames
-				&& lastWindowIsQuiet(response, result.outputChannels, processedFrames, quietWindowFrames, peak))
-			{
-				diedAway = true;
-				break;
-			}
 		}
 		if (result.stopped)
 			break;
+		if (peak > 0.0f && processedFrames >= quietWindowFrames)
+		{
+			diedAway = lastWindowIsQuiet(response, result.outputChannels, processedFrames,
+				(std::min)(quietWindowFrames, processedFrames), peak);
+		}
 		if (!diedAway && peak > 0.0f)
 			result.reachedLimit = true;
 	}
