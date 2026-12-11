@@ -59,6 +59,10 @@ public:
 	virtual int subjectWidth(const BenchSubject& subject, const QFont& base, const SkinTokens& tokens) const;
 	virtual void paintSubject(QPainter& painter, const QRect& rect, const BenchSubject& subject, const QFont& base, const SkinTokens& tokens) const;
 
+	// While measuring: how far the run is, as a bar with its figures after it.
+	virtual int progressHeight(const QFont& base) const;
+	virtual void paintProgress(QPainter& painter, const QRect& rect, double fraction, const QString& text, const QFont& base, const SkinTokens& tokens) const;
+
 	virtual int chartHeight() const { return 236; }
 	virtual void paintChart(QPainter& painter, const QRect& rect, const BenchChartState& state, const QFont& base, const SkinTokens& tokens) const;
 
@@ -77,4 +81,7 @@ public:
 	// Runs of consecutive slots above the limit, as [first, last] slot pairs.
 	static QVector<QPair<int, int>> overRuns(const BenchChartState& state);
 	static QString axisNumber(double value);
+	// The readouts' cells across rect, gap apart. A readout that carries a
+	// second figure gets a wider cell, so neither figure is cut.
+	static QVector<QRect> readoutCells(const QRect& rect, const QVector<BenchReadout>& readouts, int gap);
 };

@@ -16,9 +16,8 @@
 	  drawn in the failure colour, one pixel heavier, with a pale fill down
 	  to the limit: weight and fill are for those who cannot tell the two
 	  colours apart.
-	- The numbers are one panel divided by lines: caption, number, one quiet
-	  line under it. A number that is itself the problem gets one dot before
-	  its line, and the line turns to the body ink (rule 4).
+	- The numbers are one panel divided by lines: caption and number. A
+	  second figure (the delay in samples) follows the unit in the quiet ink.
 */
 
 #include "BenchSkinPainter.h"
@@ -93,6 +92,27 @@ public:
 
 		painter.setFont(quietFont);
 		painter.drawText(QRect(rect.left(), rect.top() + 25, rect.width(), 19), Qt::AlignLeft | Qt::AlignVCenter, s.facts);
+		painter.restore();
+	}
+
+	// An ordinary progress bar: a rounded track, the emphasis colour filling it.
+	int progressHeight(const QFont&) const override
+	{
+		return 30;
+	}
+
+	void paintProgress(QPainter& painter, const QRect& rect, double fraction, const QString& text, const QFont&, const SkinTokens& t) const override
+	{
+		painter.save();
+		painter.setRenderHint(QPainter::Antialiasing, true);
+		const QRectF track(rect.left() + 2.0, rect.center().y() - 3.0, 300.0, 8.0);
+		FlatPaint::box(painter, track, QColor(t.cardSelected), QColor(), 4.0, 0.0);
+		const QRectF fill(track.left(), track.top(), qMax(8.0, track.width() * qBound(0.0, fraction, 1.0)), track.height());
+		FlatPaint::box(painter, fill, QColor(t.accent), QColor(), 4.0, 0.0);
+		painter.setFont(FlatPaint::numberFont(t, 14));
+		painter.setPen(QColor(t.text));
+		painter.drawText(QRectF(track.right() + 14.0, rect.top(), rect.right() - track.right() - 14.0, rect.height()),
+			Qt::AlignLeft | Qt::AlignVCenter, text);
 		painter.restore();
 	}
 
@@ -191,7 +211,7 @@ public:
 
 	int readoutsHeight(int, int count, const QFont&) const override
 	{
-		return count > 0 ? 104 : 0;
+		return count > 0 ? 82 : 0;
 	}
 
 	void paintReadouts(QPainter& painter, const QRect& rect, const QVector<BenchReadout>& readouts, const QFont&, const SkinTokens& t) const override
@@ -203,19 +223,19 @@ public:
 		FlatPaint::box(painter, QRectF(rect), QColor(t.card), QColor(t.border), FlatPaint::surfaceRadius);
 
 		const QFont captionFont = FlatPaint::bodyFont(t, 13);
-		const QFont valueFont = FlatPaint::numberFont(t, 26, QFont::DemiBold);
+		const QFont valueFont = FlatPaint::numberFont(t, 24, QFont::DemiBold);
 		const QFont unitFont = FlatPaint::bodyFont(t, 14);
 		const QFont detailFont = FlatPaint::numberFont(t, 13);
 		const QFontMetrics valueFm(valueFont);
 		const QFontMetrics detailFm(detailFont);
 		const QFontMetrics captionFm(captionFont);
-		const double cell = double(rect.width()) / readouts.size();
+		const QVector<QRect> cells = readoutCells(rect, readouts, 0);
 
 		for (int i = 0; i < readouts.size(); i++)
 		{
 			const BenchReadout& r = readouts[i];
-			const int left = rect.left() + int(std::lround(cell * i));
-			const int width = int(std::lround(cell * (i + 1))) - int(std::lround(cell * i));
+			const int left = cells[i].left();
+			const int width = cells[i].width();
 			if (i > 0)
 			{
 				painter.setRenderHint(QPainter::Antialiasing, false);
@@ -224,7 +244,7 @@ public:
 				painter.setRenderHint(QPainter::Antialiasing, true);
 			}
 			const int textLeft = left + 16;
-			const int textWidth = width - 28;
+			const int textWidth = width - 26;
 
 			painter.setFont(captionFont);
 			painter.setPen(QColor(t.mutedText));
@@ -233,25 +253,20 @@ public:
 
 			painter.setFont(valueFont);
 			painter.setPen(QColor(t.text));
-			const QRect valueRect(textLeft, rect.top() + 33, textWidth, 34);
+			const QRect valueRect(textLeft, rect.top() + 35, textWidth, 34);
 			painter.drawText(valueRect, Qt::AlignLeft | Qt::AlignVCenter, r.value);
+			// The unit, and a second figure, share the number's baseline.
+			const int baseline = valueRect.top() + (valueRect.height() - valueFm.height()) / 2 + valueFm.ascent();
+			int x = textLeft + valueFm.horizontalAdvance(r.value) + 5;
 			painter.setFont(unitFont);
 			painter.setPen(QColor(t.mutedText));
-			// The unit shares the number's baseline.
-			const int baseline = valueRect.top() + (valueRect.height() - valueFm.height()) / 2 + valueFm.ascent();
-			painter.drawText(QPoint(textLeft + valueFm.horizontalAdvance(r.value) + 5, baseline), r.unit);
-
-			int detailLeft = textLeft;
-			const bool problem = r.tone == DeviceReport::Dead || r.tone == DeviceReport::Degraded;
-			if (problem)
+			painter.drawText(QPoint(x, baseline), r.unit);
+			if (!r.extra.isEmpty())
 			{
-				FlatPaint::lamp(painter, QPointF(textLeft + 4.0, rect.top() + 81.5), DeviceSkinPainter::toneColor(r.tone, t));
-				detailLeft += 15;
+				x += QFontMetrics(unitFont).horizontalAdvance(r.unit) + 10;
+				painter.setFont(detailFont);
+				painter.drawText(QPoint(x, baseline), detailFm.elidedText(r.extra, Qt::ElideRight, textLeft + textWidth - x));
 			}
-			painter.setFont(detailFont);
-			painter.setPen(QColor(problem ? t.text : t.mutedText));
-			painter.drawText(QRect(detailLeft, rect.top() + 72, textLeft + textWidth - detailLeft, 19), Qt::AlignLeft | Qt::AlignVCenter,
-				detailFm.elidedText(r.detail, Qt::ElideRight, textLeft + textWidth - detailLeft));
 		}
 		painter.restore();
 	}

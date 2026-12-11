@@ -16,9 +16,8 @@
 	  number; where blocks cross it the glass above warms in the danger
 	  colour and the trace burns in it.
 	- The numbers stand on one glass slab (alpha fill, top reflection, 8px):
-	  dim label, lit mono value, dim line under it. No dividers and no
-	  tiles: a value is told from its neighbour by the space between them.
-	  A number that is itself the problem is lit in the danger colour.
+	  dim label, lit mono value. No dividers and no tiles: a value is told
+	  from its neighbour by the space between them.
 */
 
 #include "BenchSkinPainter.h"
@@ -108,6 +107,37 @@ public:
 
 		painter.setFont(factsFont);
 		painter.drawText(QRect(rect.left(), first.bottom() + 5, rect.width(), facts.height()), Qt::AlignLeft | Qt::AlignVCenter, s.facts);
+		painter.restore();
+	}
+
+	// A sunken glass channel; the part that is done is lit from within.
+	int progressHeight(const QFont& base) const override
+	{
+		return QFontMetrics(mono(DeviceSkinPainter::activeTokens(), base.pointSizeF())).height() + 12;
+	}
+
+	void paintProgress(QPainter& painter, const QRect& rect, double fraction, const QString& text, const QFont& base, const SkinTokens& t) const override
+	{
+		painter.save();
+		painter.setRenderHint(QPainter::Antialiasing, true);
+		const QColor accent(t.accent);
+		const QRectF channel(rect.left() + 2.5, rect.center().y() - 3.5, 300.0, 8.0);
+		painter.setPen(QPen(withAlpha(t.border, 230), 1.0));
+		painter.setBrush(QColor(t.graph));
+		painter.drawRoundedRect(channel, 4.0, 4.0);
+		const QRectF lit(channel.left() + 1.0, channel.top() + 1.0, qMax(6.0, (channel.width() - 2.0) * qBound(0.0, fraction, 1.0)), channel.height() - 2.0);
+		painter.setPen(Qt::NoPen);
+		painter.setBrush(withAlpha(accent, 40));
+		painter.drawRoundedRect(lit.adjusted(-3.0, -3.0, 3.0, 3.0), 6.0, 6.0);
+		QLinearGradient light(lit.topLeft(), lit.topRight());
+		light.setColorAt(0.0, withAlpha(accent, 150));
+		light.setColorAt(1.0, accent);
+		painter.setBrush(light);
+		painter.drawRoundedRect(lit, 3.0, 3.0);
+		painter.setFont(mono(t, base.pointSizeF()));
+		painter.setPen(QColor(t.text));
+		painter.drawText(QRectF(channel.right() + 16.0, rect.top(), rect.right() - channel.right() - 16.0, rect.height()),
+			Qt::AlignLeft | Qt::AlignVCenter, text);
 		painter.restore();
 	}
 
@@ -263,9 +293,8 @@ public:
 		if (count <= 0)
 			return 0;
 		const SkinTokens& t = DeviceSkinPainter::activeTokens();
-		return 14 + QFontMetrics(sans(t, base.pointSizeF() - 1.0)).height() + 4
-			+ QFontMetrics(mono(t, base.pointSizeF() + 7.0, QFont::DemiBold)).height() + 2
-			+ QFontMetrics(mono(t, base.pointSizeF() - 1.5)).height() + 14;
+		return 14 + QFontMetrics(sans(t, base.pointSizeF() - 1.0)).height() + 5
+			+ QFontMetrics(mono(t, base.pointSizeF() + 6.0, QFont::DemiBold)).height() + 13;
 	}
 
 	void paintReadouts(QPainter& painter, const QRect& rect, const QVector<BenchReadout>& readouts, const QFont& base, const SkinTokens& t) const override
@@ -307,42 +336,41 @@ public:
 		painter.drawLine(QPointF(slab.left() + 8.0, reflY), QPointF(slab.right() - 8.0, reflY));
 
 		const QFont labelFont = sans(t, base.pointSizeF() - 1.0);
-		const QFont valueFont = mono(t, base.pointSizeF() + 7.0, QFont::DemiBold);
+		const QFont valueFont = mono(t, base.pointSizeF() + 6.0, QFont::DemiBold);
 		const QFont unitFont = mono(t, base.pointSizeF() - 0.5);
 		const QFont detailFont = mono(t, base.pointSizeF() - 1.5);
 		const QFontMetrics labelFm(labelFont);
 		const QFontMetrics valueFm(valueFont);
 		const QFontMetrics detailFm(detailFont);
-		const double cell = double(rect.width() - 16) / readouts.size();
+		const QVector<QRect> cells = readoutCells(rect.adjusted(8, 0, -8, 0), readouts, 0);
 
 		for (int i = 0; i < readouts.size(); i++)
 		{
 			const BenchReadout& r = readouts[i];
-			const int left = rect.left() + 8 + int(std::lround(cell * i)) + 14;
-			const int width = int(cell) - 22;
+			const int left = cells[i].left() + 14;
+			const int width = cells[i].width() - 20;
 			int y = rect.top() + 14;
 
 			painter.setFont(labelFont);
 			painter.setPen(QColor(t.mutedText));
 			painter.drawText(QRect(left, y, width, labelFm.height()), Qt::AlignLeft | Qt::AlignVCenter,
 				labelFm.elidedText(r.label, Qt::ElideRight, width));
-			y += labelFm.height() + 4;
+			y += labelFm.height() + 5;
 
-			const bool problem = r.tone == DeviceReport::Dead || r.tone == DeviceReport::Degraded;
-			const QColor valueInk = problem ? DeviceSkinPainter::toneColor(r.tone, t) : QColor(t.text);
 			painter.setFont(valueFont);
 			const int baseline = y + valueFm.ascent();
-			painter.setPen(valueInk);
+			painter.setPen(QColor(t.text));
 			painter.drawText(QPoint(left, baseline), r.value);
+			int x = left + valueFm.horizontalAdvance(r.value) + 6;
 			painter.setFont(unitFont);
 			painter.setPen(QColor(t.mutedText));
-			painter.drawText(QPoint(left + valueFm.horizontalAdvance(r.value) + 6, baseline), r.unit);
-			y += valueFm.height() + 2;
-
-			painter.setFont(detailFont);
-			painter.setPen(problem ? withAlpha(QColor(t.text), 225) : QColor(t.mutedText));
-			painter.drawText(QRect(left, y, width, detailFm.height()), Qt::AlignLeft | Qt::AlignVCenter,
-				detailFm.elidedText(r.detail, Qt::ElideRight, width));
+			painter.drawText(QPoint(x, baseline), r.unit);
+			if (!r.extra.isEmpty())
+			{
+				x += QFontMetrics(unitFont).horizontalAdvance(r.unit) + 10;
+				painter.setFont(detailFont);
+				painter.drawText(QPoint(x, baseline), detailFm.elidedText(r.extra, Qt::ElideRight, left + width - x));
+			}
 		}
 		painter.restore();
 	}

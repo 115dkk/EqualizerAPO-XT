@@ -90,6 +90,23 @@ void BenchSkinPainter::paintSubject(QPainter& painter, const QRect& rect, const 
 	painter.restore();
 }
 
+int BenchSkinPainter::progressHeight(const QFont& base) const
+{
+	return QFontMetrics(base).height() + 8;
+}
+
+void BenchSkinPainter::paintProgress(QPainter& painter, const QRect& rect, double fraction, const QString& text, const QFont& base, const SkinTokens& tokens) const
+{
+	painter.save();
+	const QRect track(rect.left(), rect.center().y() - 3, 260, 6);
+	painter.fillRect(track, QColor(tokens.border));
+	painter.fillRect(QRect(track.left(), track.top(), int(track.width() * qBound(0.0, fraction, 1.0)), track.height()), QColor(tokens.accent));
+	painter.setFont(base);
+	painter.setPen(QColor(tokens.text));
+	painter.drawText(QRect(track.right() + 14, rect.top(), rect.right() - track.right() - 14, rect.height()), Qt::AlignLeft | Qt::AlignVCenter, text);
+	painter.restore();
+}
+
 void BenchSkinPainter::paintChart(QPainter& painter, const QRect& rect, const BenchChartState& state, const QFont& base, const SkinTokens& tokens) const
 {
 	painter.save();
@@ -129,8 +146,6 @@ void BenchSkinPainter::paintReadouts(QPainter& painter, const QRect& rect, const
 		painter.setPen(QColor(tokens.text));
 		painter.drawText(QRect(r.left(), r.top() + fm.height() + 4, r.width(), fm.height()), Qt::AlignLeft,
 			readouts[i].value + QStringLiteral(" ") + readouts[i].unit);
-		painter.setPen(QColor(tokens.mutedText));
-		painter.drawText(QRect(r.left(), r.top() + fm.height() * 2 + 8, r.width(), fm.height()), Qt::AlignLeft, readouts[i].detail);
 	}
 	painter.restore();
 }
@@ -200,4 +215,24 @@ QString BenchSkinPainter::axisNumber(double value)
 	if (std::abs(value - std::round(value)) < 0.001)
 		return QString::number(int(std::round(value)));
 	return QString::number(value, 'f', 1);
+}
+
+QVector<QRect> BenchSkinPainter::readoutCells(const QRect& rect, const QVector<BenchReadout>& readouts, int gap)
+{
+	QVector<QRect> cells;
+	if (readouts.isEmpty())
+		return cells;
+	double total = 0.0;
+	for (const BenchReadout& readout : readouts)
+		total += readout.extra.isEmpty() ? 1.0 : 1.8;
+	const double unit = (rect.width() - gap * (readouts.size() - 1)) / total;
+	double x = rect.left();
+	for (const BenchReadout& readout : readouts)
+	{
+		const double width = unit * (readout.extra.isEmpty() ? 1.0 : 1.8);
+		const int left = int(std::lround(x));
+		cells.append(QRect(left, rect.top(), int(std::lround(x + width)) - left, rect.height()));
+		x += width + gap;
+	}
+	return cells;
 }

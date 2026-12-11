@@ -49,6 +49,8 @@ QSize BenchPart::sizeHint() const
 	case Kind::Subject:
 		return QSize(scene != nullptr ? skin->subjectWidth(scene->subject, font(), DeviceSkinPainter::activeTokens()) : 200,
 			skin->subjectHeight(font()));
+	case Kind::Progress:
+		return QSize(600, skin->progressHeight(font()));
 	case Kind::Chart:
 		return QSize(600, skin->chartHeight());
 	default:
@@ -87,6 +89,9 @@ void BenchPart::paintEvent(QPaintEvent*)
 	{
 	case Kind::Subject:
 		skin->paintSubject(painter, rect(), scene->subject, font(), tokens);
+		break;
+	case Kind::Progress:
+		skin->paintProgress(painter, rect(), scene->progress, scene->progressText, font(), tokens);
 		break;
 	case Kind::Chart:
 	{
@@ -187,6 +192,10 @@ BenchWindow::BenchWindow(QWidget* parent)
 	verdict = new BenchVerdict(this);
 	column->addWidget(verdict);
 
+	progress = new BenchPart(BenchPart::Kind::Progress, this);
+	progress->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+	column->addWidget(progress);
+
 	chart = new BenchPart(BenchPart::Kind::Chart, this);
 	chart->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
 	column->addWidget(chart);
@@ -223,7 +232,7 @@ BenchWindow::BenchWindow(QWidget* parent)
 	};
 	addChoice(benchText("Length"), benchText("%1 seconds").arg(30));
 	addChoice(benchText("Test signal"), benchText("Sine sweep"));
-	addChoice(benchText("Block"), benchText("As the device asks (%1 samples)").arg(480));
+	addChoice(benchText("Buffer"), benchText("As the device asks (%1 samples)").arg(480));
 	form->addStretch(1);
 	column->addWidget(conditions);
 	conditions->hide();
@@ -237,12 +246,14 @@ void BenchWindow::setScene(const BenchScene& newScene)
 	scene = newScene;
 	subject->setScene(&scene);
 	chart->setScene(&scene);
+	progress->setScene(&scene);
 	readouts->setScene(&scene);
 	verdict->setState(scene.verdict);
 	verdict->setVisible(!scene.verdict.title.isEmpty());
 	chart->setVisible(scene.stage != BenchScene::Stage::Failed);
 	readouts->setVisible(!scene.readouts.isEmpty());
 	const bool running = scene.stage == BenchScene::Stage::Running;
+	progress->setVisible(running);
 	measure->setText(running ? benchText("Stop") : benchText("Measure"));
 	saveResponse->setEnabled(scene.stage == BenchScene::Stage::Idle || scene.stage == BenchScene::Stage::Done);
 	saveRecord->setEnabled(scene.stage == BenchScene::Stage::Done);

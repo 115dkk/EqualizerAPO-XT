@@ -4,43 +4,35 @@
 <context>
     <name>Bench</name>
     <message>
-        <source>%1 Hz, %2 channels, blocks of %3 samples (%4 ms)</source>
-        <translation>%1 Hz, %2 Kanäle, Blöcke zu %3 Samples (%4 ms)</translation>
+        <source>%1 Hz, %2 channels, buffers of %3 samples (%4 ms)</source>
+        <translation>%1 Hz, %2 Kanäle, Puffer zu %3 Samples (%4 ms)</translation>
     </message>
     <message>
-        <source>Time per block</source>
-        <translation>Zeit pro Block</translation>
+        <source>Time per buffer</source>
+        <translation>Zeit pro Puffer</translation>
     </message>
     <message>
         <source>limit %1 ms</source>
         <translation>Grenze %1 ms</translation>
     </message>
     <message>
-        <source>usually %1 ms</source>
-        <translation>meist %1 ms</translation>
+        <source>Average time</source>
+        <translation>Mittlere Zeit</translation>
     </message>
     <message>
-        <source>Slowest block</source>
-        <translation>Langsamster Block</translation>
+        <source>Slowest time</source>
+        <translation>Längste Zeit</translation>
     </message>
     <message>
-        <source>Processor</source>
-        <translation>Prozessor</translation>
+        <source>CPU, one core</source>
+        <translation>CPU, ein Kern</translation>
     </message>
     <message>
-        <source>of one core</source>
-        <translation>eines Kerns</translation>
+        <source>Peak memory</source>
+        <translation>Speicher, max.</translation>
     </message>
     <message>
-        <source>Memory</source>
-        <translation>Arbeitsspeicher</translation>
-    </message>
-    <message>
-        <source>at most</source>
-        <translation>höchstens</translation>
-    </message>
-    <message>
-        <source>Added delay</source>
+        <source>Delay</source>
         <translation>Verzögerung</translation>
     </message>
     <message>
@@ -48,20 +40,28 @@
         <translation>%1 Samples</translation>
     </message>
     <message>
-        <source>Loudest output</source>
-        <translation>Lautester Ausgang</translation>
+        <source>Peak output</source>
+        <translation>Spitzenpegel</translation>
     </message>
     <message>
-        <source>nothing clipped</source>
-        <translation>nichts übersteuert</translation>
+        <source>%1% (%2 s : %3 s)</source>
+        <translation>%1 % (%2 s : %3 s)</translation>
     </message>
     <message>
-        <source>%1 clipped</source>
-        <translation>%1 übersteuert</translation>
+        <source>This configuration plays without dropouts</source>
+        <translation>Diese Konfiguration spielt ohne Aussetzer</translation>
     </message>
     <message>
-        <source>Measuring</source>
-        <translation>Messung läuft</translation>
+        <source>It fits well within the limit of %1ms.</source>
+        <translation>Sie bleibt deutlich unter der Grenze von %1 ms.</translation>
+    </message>
+    <message>
+        <source>It plays, with little time to spare</source>
+        <translation>Sie spielt, aber mit wenig Zeitreserve</translation>
+    </message>
+    <message>
+        <source>It barely fits within the limit of %1ms. In real playback the sound may drop out.</source>
+        <translation>Sie bleibt nur knapp unter der Grenze von %1 ms. Bei der Wiedergabe kann der Ton aussetzen.</translation>
     </message>
     <message>
         <source>It plays without dropouts, but the output clips</source>
@@ -76,48 +76,20 @@
         <translation>Senken Sie den Vorverstärker um mindestens %1 dB.</translation>
     </message>
     <message>
-        <source>%1 of %2 seconds done.</source>
-        <translation>%1 von %2 Sekunden sind vergangen.</translation>
-    </message>
-    <message>
-        <source>This configuration plays without dropouts</source>
-        <translation>Diese Konfiguration spielt ohne Aussetzer</translation>
-    </message>
-    <message>
-        <source>The slowest of %1 blocks took %2 ms. A block may take %3 ms.</source>
-        <translation>Der langsamste von %1 Blöcken brauchte %2 ms. Ein Block darf %3 ms brauchen.</translation>
-    </message>
-    <message>
-        <source>It plays, with little time to spare</source>
-        <translation>Sie spielt, aber mit wenig Zeitreserve</translation>
-    </message>
-    <message>
-        <source>When another program keeps the processor busy, the sound can drop out.</source>
-        <translation>Wenn ein anderes Programm den Prozessor auslastet, kann der Ton aussetzen.</translation>
-    </message>
-    <message>
-        <source>A larger buffer on the device gives every block more time.</source>
-        <translation>Ein größerer Puffer am Gerät gibt jedem Block mehr Zeit.</translation>
-    </message>
-    <message>
         <source>The sound drops out</source>
         <translation>Der Ton setzt aus</translation>
     </message>
     <message>
-        <source>%1 of %2 blocks took longer than the %3 ms a block may take. The slowest took %4 ms.</source>
-        <translation>%1 von %2 Blöcken brauchten länger als die erlaubten %3 ms. Der langsamste brauchte %4 ms.</translation>
+        <source>%1 of %2 buffers went over the limit of %3ms.</source>
+        <translation>%1 von %2 Puffern lagen über der Grenze von %3 ms.</translation>
     </message>
     <message>
-        <source>Use a larger buffer on the device, or make the configuration lighter.</source>
-        <translation>Vergrößern Sie den Puffer am Gerät oder vereinfachen Sie die Konfiguration.</translation>
+        <source>Remove the filters that take long to process, or replace them with lighter ones.</source>
+        <translation>Entfernen Sie Filter mit langer Verarbeitungszeit oder ersetzen Sie sie durch leichtere.</translation>
     </message>
     <message>
-        <source>The configuration could not be read</source>
-        <translation>Die Konfiguration konnte nicht gelesen werden</translation>
-    </message>
-    <message>
-        <source>Nothing was measured.</source>
-        <translation>Es wurde nichts gemessen.</translation>
+        <source>The configuration could not be read, so nothing can be measured</source>
+        <translation>Die Konfiguration konnte nicht gelesen werden, daher ist keine Messung möglich</translation>
     </message>
     <message>
         <source>Save the configuration in the Editor, then measure again.</source>
@@ -160,8 +132,8 @@
         <translation>Sinus-Sweep</translation>
     </message>
     <message>
-        <source>Block</source>
-        <translation>Block</translation>
+        <source>Buffer</source>
+        <translation>Puffer</translation>
     </message>
     <message>
         <source>As the device asks (%1 samples)</source>

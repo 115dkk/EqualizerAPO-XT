@@ -18,9 +18,8 @@
 	  in the sheet's ground colour. While measuring, a one-cell cursor block
 	  in the accent sits at the head of the trace (accent only while active).
 	- The numbers are a table, one per line: caption, value column aligned
-	  on the right, unit, remark. Zebra stripes, hairlines top and bottom.
-	  A number that is itself the problem carries "!!" and the danger ink on
-	  its remark.
+	  on the right, unit, and a second figure where there is one. Zebra stripes, hairlines
+	  top and bottom.
 */
 
 #include "BenchSkinPainter.h"
@@ -98,6 +97,41 @@ public:
 		painter.drawText(QRect(rect.left(), rect.top() + fm.height() + 4, rect.width(), fm.height()), Qt::AlignLeft | Qt::AlignVCenter,
 			QStringLiteral(":: ") + s.facts);
 		Q_UNUSED(bold);
+		painter.restore();
+	}
+
+	// The bar is type: a bracketed run of cells, filled ones in the accent
+	// (the measurement is active), the rest as dots in the secondary ink.
+	int progressHeight(const QFont& base) const override
+	{
+		return QFontMetrics(mono(DeviceSkinPainter::activeTokens(), base.pointSizeF())).height() + 6;
+	}
+
+	void paintProgress(QPainter& painter, const QRect& rect, double fraction, const QString& text, const QFont& base, const SkinTokens& t) const override
+	{
+		painter.save();
+		const QFont font = mono(t, base.pointSizeF(), true);
+		const QFontMetrics fm(font);
+		const int cell = fm.horizontalAdvance(QLatin1Char('0'));
+		const int cells = 30;
+		const int done = qBound(0, int(std::lround(cells * fraction)), cells);
+		painter.setFont(font);
+		int x = rect.left();
+		painter.setPen(QColor(t.mutedText));
+		painter.drawText(QRect(x, rect.top(), cell, rect.height()), Qt::AlignCenter, QStringLiteral("["));
+		x += cell;
+		painter.setPen(QColor(t.accent));
+		painter.drawText(QRect(x, rect.top(), cell * done, rect.height()), Qt::AlignLeft | Qt::AlignVCenter, QString(done, QLatin1Char('#')));
+		x += cell * done;
+		painter.setPen(mixColor(QColor(skinIsDark(t) ? t.background : t.card), QColor(t.mutedText), 0.6));
+		painter.drawText(QRect(x, rect.top(), cell * (cells - done), rect.height()), Qt::AlignLeft | Qt::AlignVCenter,
+			QString(cells - done, QLatin1Char('.')));
+		x += cell * (cells - done);
+		painter.setPen(QColor(t.mutedText));
+		painter.drawText(QRect(x, rect.top(), cell, rect.height()), Qt::AlignCenter, QStringLiteral("]"));
+		x += cell * 3;
+		painter.setPen(QColor(t.text));
+		painter.drawText(QRect(x, rect.top(), rect.right() - x, rect.height()), Qt::AlignLeft | Qt::AlignVCenter, text);
 		painter.restore();
 	}
 
@@ -256,7 +290,7 @@ public:
 		const int captionLeft = rect.left() + cell * 4;
 		const int valueRight = captionLeft + captionWidth + cell * 4 + valueWidth;
 		const int unitLeft = valueRight + cell;
-		const int detailLeft = unitLeft + unitWidth + cell * 4;
+		const int detailLeft = unitLeft + unitWidth + cell * 2;
 
 		painter.fillRect(rect, ground);
 		for (int i = 0; i < readouts.size(); i++)
@@ -265,8 +299,6 @@ public:
 			const QRect line(rect.left(), rect.top() + 1 + i * row, rect.width(), row);
 			if (i % 2 == 1)
 				painter.fillRect(line, stripe);
-			const bool problem = r.tone == DeviceReport::Dead || r.tone == DeviceReport::Degraded;
-
 			// Line number in the gutter, zero padded.
 			painter.setFont(font);
 			painter.setPen(mixColor(ground, QColor(t.mutedText), 0.7));
@@ -284,16 +316,8 @@ public:
 			painter.setPen(QColor(t.mutedText));
 			painter.drawText(QRect(unitLeft, line.top(), unitWidth + cell, row), Qt::AlignLeft | Qt::AlignVCenter, r.unit);
 
-			const int detailWidth = line.right() - cell - detailLeft;
-			if (problem)
-			{
-				painter.setPen(DeviceSkinPainter::toneColor(r.tone, t));
-				painter.drawText(QRect(detailLeft, line.top(), detailWidth, row), Qt::AlignLeft | Qt::AlignVCenter,
-					fm.elidedText(QStringLiteral("!! ") + r.detail, Qt::ElideRight, detailWidth));
-			}
-			else
-				painter.drawText(QRect(detailLeft, line.top(), detailWidth, row), Qt::AlignLeft | Qt::AlignVCenter,
-					fm.elidedText(r.detail, Qt::ElideRight, detailWidth));
+			if (!r.extra.isEmpty())
+				painter.drawText(QRect(detailLeft, line.top(), line.right() - cell - detailLeft, row), Qt::AlignLeft | Qt::AlignVCenter, r.extra);
 		}
 		painter.setPen(QPen(QColor(t.border), 1));
 		painter.drawLine(rect.left(), rect.top(), rect.right(), rect.top());
