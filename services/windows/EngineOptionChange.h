@@ -5,8 +5,8 @@
 */
 
 /*
-	The Editor runs unelevated, while the two engine options live in an
-	administrators-only registry key. The engine reloads when either value
+	The Editor runs unelevated, while the engine options live in an
+	administrators-only registry key. The engine reloads when any value
 	changes, so the Editor relaunches itself elevated with kSetArgument for one
 	write. One UAC prompt per change was the maintainer's choice.
 */
@@ -24,7 +24,7 @@ class IRegistry;
 
 namespace engineoptions
 {
-	enum class Option { IgnoreConvolutionSilence, ParallelConvolution };
+	enum class Option { IgnoreConvolutionSilence, ParallelConvolution, ManageProcessorMinimum, EfficiencyCoreProcessing };
 
 	inline constexpr wchar_t kSetArgument[] = L"--eapo-set-engine-option";
 

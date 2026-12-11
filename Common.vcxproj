@@ -275,6 +275,11 @@
     <ClInclude Include="runtime\WeakValueCache.h" />
     <ClInclude Include="runtime\concurrency\ParallelExecutor.h" />
     <ClInclude Include="runtime\concurrency\FanOutGovernor.h" />
+    <ClInclude Include="platform\windows\CpuTopology.h" />
+    <ClInclude Include="runtime\concurrency\CorePlacement.h" />
+    <ClInclude Include="services\power\ProcessorFloorGovernor.h" />
+    <ClInclude Include="services\power\ProcessorPowerPolicy.h" />
+    <ClInclude Include="services\power\ProcessorFloor.h" />
     <ClInclude Include="runtime\concurrency\RealtimeFanOut.h" />
     <ClInclude Include="platform\windows\Win32Resource.h" />
     <ClInclude Include="platform\windows\GuidText.h" />
@@ -449,6 +454,10 @@
     <ClCompile Include="runtime\ipc\SendRingWin32.cpp" />
     <ClCompile Include="runtime\memory\AlignedMemory.cpp" />
     <ClCompile Include="runtime\concurrency\ParallelExecutor.cpp" />
+    <ClCompile Include="platform\windows\CpuTopology.cpp" />
+    <ClCompile Include="runtime\concurrency\CorePlacement.cpp" />
+    <ClCompile Include="services\power\ProcessorPowerPolicy.cpp" />
+    <ClCompile Include="services\power\ProcessorFloor.cpp" />
     <ClCompile Include="runtime\concurrency\RealtimeFanOut.cpp" />
     <ClCompile Include="diagnostics\performance\PerfProfile.cpp" />
     <ClCompile Include="services\registry\WindowsRegistry.cpp" />

@@ -1202,6 +1202,27 @@ Set-GateConfig $config
 # The audio engine's copy of the DLL writes its trace to its own temp; that
 # file is what tells a capture failure apart from a silent success.
 & reg add "HKLM\SOFTWARE\EqualizerAPO" /v EnableTrace /t REG_SZ /d true /f | Out-Null
+# The CPU management option changes the power plan from inside the audio
+# service, under LOCAL SERVICE. No test process can stand in for that account,
+# so the gate turns the option on and reads what the engine said about it.
+& reg add "HKLM\SOFTWARE\EqualizerAPO" /v ManageProcessorMinimum /t REG_SZ /d true /f | Out-Null
+# The hosted runner is a server image whose power-plan security descriptors give
+# the Users group read access only, so the audio service (LOCAL SERVICE, a member
+# of Users) cannot write them there: without the grant below the service logged
+# 'this account may not change the power plan' (2026-12-11). Client Windows
+# grants Users write access (checked on Windows 11: a LOCAL SERVICE task wrote
+# the setting), so the product changes no permissions; the runner is brought to
+# the client state here.
+$floorActiveScheme = ((powercfg /getactivescheme) -replace '^.*?([0-9a-fA-F]{8}-[0-9a-fA-F-]{27}).*$', '$1')
+foreach ($floorTarget in @("893dee8e-2bef-41e0-89c6-b55d0929964c", "893dee8e-2bef-41e0-89c6-b55d0929964d", "54533251-82be-4824-96c1-47b60b740d00", $floorActiveScheme, "ActionSetActive", "ActionDefault")) {
+    $floorSd = (@(powercfg /getsecuritydescriptor $floorTarget) | Where-Object { $_ -match 'D:' } | Select-Object -First 1)
+    if (-not $floorSd) { Write-Host "power SD ${floorTarget}: none read"; continue }
+    $floorSd = $floorSd.Trim()
+    if ($floorSd -match ';;;LS\)') { Write-Host "power SD ${floorTarget}: already grants LS"; continue }
+    $floorNew = [regex]::Replace($floorSd, 'D:(P?)', 'D:$1(A;CI;KRKW;;;LS)', 1)
+    & powercfg /setsecuritydescriptor $floorTarget $floorNew | Out-Null
+    Write-Host "power SD ${floorTarget}: $floorSd -> exit $LASTEXITCODE"
+}
 $summary.stage = [ordered]@{ installPath = $app.InstallPath; configPath = $configDir; config = $config.Trim() }
 Write-Host "InstallPath $($app.InstallPath)"
 Write-Host "ConfigPath  $configDir  ($($config.Trim()))"
@@ -1923,6 +1944,29 @@ if ($Phases -contains "quantization") {
 } else {
     Write-Phase "quantization: skipped (-Phases)"
     $summary.quantization = [pscustomobject]@{ verdict = "skipped"; reason = "not in -Phases" }
+}
+
+# ---------------------------------------------------------------------------
+Write-Phase "processor-minimum: what the audio service could do with the power plan"
+$floorLog = "C:\Windows\ServiceProfiles\LocalService\AppData\Local\Temp\EqualizerAPO.log"
+$floorLines = @()
+if (Test-Path -LiteralPath $floorLog) {
+    $floorLines = @(Select-String -LiteralPath $floorLog -Pattern "Processor minimum" | ForEach-Object { ($_.Line -replace '^.*\): ', '').Trim() } | Select-Object -Unique)
+}
+$floorEngineRan = (Test-Path -LiteralPath $floorLog) -and [bool](Select-String -LiteralPath $floorLog -Pattern "Loading configuration" -Quiet)
+$floorReady = @($floorLines | Where-Object { $_ -like "Processor minimum management: ready*" }).Count -gt 0
+$summary.processorMinimum = [ordered]@{ ready = $floorReady; lines = $floorLines }
+$floorLines | ForEach-Object { Write-Host "  $_" }
+if (-not $floorEngineRan) {
+    # A partial run (-Phases) may never install the APO into the audio service.
+    Write-Host "processor-minimum: skipped, no engine ran inside the audio service in this run"
+} elseif ($floorReady) {
+    Write-Host "processor-minimum: the audio service read the power plan and may write it"
+} else {
+    # The hosted runner's audio service reported 'ready' on 2026-12-11; a
+    # service that cannot manage the setting would leave the option,
+    # which is on by default, doing nothing for every user.
+    Add-Failure "processor-minimum: the audio service did not report 'ready' ($(if ($floorLines.Count) { $floorLines -join ' | ' } else { 'no line in its log' }))"
 }
 
 # ---------------------------------------------------------------------------

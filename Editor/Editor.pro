@@ -90,6 +90,10 @@ SOURCES += main.cpp\
 	../runtime/memory/AlignedMemory.cpp \
 	../runtime/concurrency/ParallelExecutor.cpp \
 	../runtime/concurrency/RealtimeFanOut.cpp \
+	../platform/windows/CpuTopology.cpp \
+	../runtime/concurrency/CorePlacement.cpp \
+	../services/power/ProcessorPowerPolicy.cpp \
+	../services/power/ProcessorFloor.cpp \
 	FilterTableRow.cpp \
 	FilterTemplate.cpp \
 	guis/DeviceFilterGUI.cpp \
@@ -696,6 +700,11 @@ HEADERS  += \
 	../filters/ConvolverProcess.h \
 	../runtime/concurrency/FanOutGovernor.h \
 	../runtime/concurrency/RealtimeFanOut.h \
+	../platform/windows/CpuTopology.h \
+	../runtime/concurrency/CorePlacement.h \
+	../services/power/ProcessorFloorGovernor.h \
+	../services/power/ProcessorPowerPolicy.h \
+	../services/power/ProcessorFloor.h \
 	../filters/subwooferRouting/SubwooferRoutingCommand.h \
 	../filters/subwooferRouting/SubwooferRoutingFilter.h \
 	../filters/subwooferRouting/SubwooferRoutingFilterFactory.h \

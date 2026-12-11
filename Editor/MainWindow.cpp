@@ -43,6 +43,7 @@
 
 #include "services/logging/Logging.h"
 #ifdef Q_OS_WIN
+#include "platform/windows/CpuTopology.h"
 #include "platform/windows/ElevatedLaunch.h"
 #include "platform/windows/Win32Error.h"
 #endif
@@ -325,7 +326,12 @@ MainWindow::MainWindow(QDir configDir, UpdateSession* updateSession, QWidget* pa
 	// The menu shows the registry as it is each time it opens: the Device
 	// Selector of an older version, or another Editor, may have changed it.
 	ui->menuSettings->setToolTipsVisible(true);
+	ui->menuConvolutionOptions->setToolTipsVisible(true);
+	ui->menuCpuOptions->setToolTipsVisible(true);
 	connect(ui->menuSettings, &QMenu::aboutToShow, this, &MainWindow::refreshEngineOptions);
+	// A processor whose cores are all of one kind has no efficiency cores to
+	// move to, so the option is not offered there at all (maintainer, 2026-12-11).
+	ui->actionEfficiencyCoreProcessing->setVisible(platform::cpu::topology().hybrid);
 	refreshEngineOptions();
 #endif
 }
@@ -415,7 +421,9 @@ void MainWindow::refreshEngineOptions()
 	const IRegistry& registry = systemRegistry();
 	const std::pair<QAction*, engineoptions::Option> options[] = {
 		{ui->actionIgnoreConvolutionSilence, engineoptions::Option::IgnoreConvolutionSilence},
-		{ui->actionParallelConvolution, engineoptions::Option::ParallelConvolution}};
+		{ui->actionParallelConvolution, engineoptions::Option::ParallelConvolution},
+		{ui->actionManageProcessorMinimum, engineoptions::Option::ManageProcessorMinimum},
+		{ui->actionEfficiencyCoreProcessing, engineoptions::Option::EfficiencyCoreProcessing}};
 	for (const auto& [action, option] : options)
 	{
 		const QSignalBlocker blocker(action);
@@ -431,6 +439,16 @@ void MainWindow::on_actionIgnoreConvolutionSilence_triggered(bool checked)
 void MainWindow::on_actionParallelConvolution_triggered(bool checked)
 {
 	changeEngineOption(ui->actionParallelConvolution, engineoptions::Option::ParallelConvolution, checked);
+}
+
+void MainWindow::on_actionManageProcessorMinimum_triggered(bool checked)
+{
+	changeEngineOption(ui->actionManageProcessorMinimum, engineoptions::Option::ManageProcessorMinimum, checked);
+}
+
+void MainWindow::on_actionEfficiencyCoreProcessing_triggered(bool checked)
+{
+	changeEngineOption(ui->actionEfficiencyCoreProcessing, engineoptions::Option::EfficiencyCoreProcessing, checked);
 }
 
 void MainWindow::changeEngineOption(QAction* action, engineoptions::Option option, bool enabled)

@@ -250,6 +250,11 @@
     <ClInclude Include="runtime\concurrency\FanOutGovernor.h">
       <Filter>runtime</Filter>
     </ClInclude>
+    <ClInclude Include="platform\windows\CpuTopology.h"><Filter>platform</Filter></ClInclude>
+    <ClInclude Include="runtime\concurrency\CorePlacement.h"><Filter>runtime</Filter></ClInclude>
+    <ClInclude Include="services\power\ProcessorFloorGovernor.h"><Filter>services</Filter></ClInclude>
+    <ClInclude Include="services\power\ProcessorPowerPolicy.h"><Filter>services</Filter></ClInclude>
+    <ClInclude Include="services\power\ProcessorFloor.h"><Filter>services</Filter></ClInclude>
     <ClInclude Include="runtime\concurrency\RealtimeFanOut.h">
       <Filter>runtime</Filter>
     </ClInclude>
@@ -688,6 +693,10 @@
     <ClCompile Include="runtime\concurrency\ParallelExecutor.cpp">
       <Filter>runtime</Filter>
     </ClCompile>
+    <ClCompile Include="platform\windows\CpuTopology.cpp"><Filter>platform</Filter></ClCompile>
+    <ClCompile Include="runtime\concurrency\CorePlacement.cpp"><Filter>runtime</Filter></ClCompile>
+    <ClCompile Include="services\power\ProcessorPowerPolicy.cpp"><Filter>services</Filter></ClCompile>
+    <ClCompile Include="services\power\ProcessorFloor.cpp"><Filter>services</Filter></ClCompile>
     <ClCompile Include="runtime\concurrency\RealtimeFanOut.cpp">
       <Filter>runtime</Filter>
     </ClCompile>

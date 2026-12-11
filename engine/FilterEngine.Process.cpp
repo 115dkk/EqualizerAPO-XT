@@ -25,6 +25,8 @@
 #include "dsp/MxcsrGuard.h"
 #include "FilterEngine.h"
 #include "IInputTap.h"
+#include "runtime/concurrency/CorePlacement.h"
+#include "platform/SteadyClock.h"
 // Filter factory headers intentionally omitted: the factories self-register and
 // are pulled into the link via /WHOLEARCHIVE in the consumers; this hot-path TU
 // names none of them (see FilterEngine.Configuration.cpp). The muparserx and
@@ -39,6 +41,31 @@ namespace hn = hwy::HWY_NAMESPACE;
 
 namespace
 {
+#ifdef _WIN32
+	struct ProcessorFloorTiming
+	{
+		bool enabled;
+		int64_t start;
+		uint64_t budget;
+
+		ProcessorFloorTiming(bool measure, unsigned frames, int64_t frequency, float rate) noexcept
+			: enabled(measure && frequency > 0 && rate > 0 && frames > 0),
+			  start(enabled ? platform::steadyTicks() : 0),
+			  budget(enabled ? static_cast<uint64_t>(static_cast<double>(frames) * frequency / rate) : 0)
+		{
+		}
+
+		~ProcessorFloorTiming()
+		{
+			if (!enabled)
+				return;
+			const int64_t end = platform::steadyTicks();
+			if (end >= start)
+				eapo::power::ProcessorFloor::noteBlock(static_cast<uint64_t>(end - start), budget);
+		}
+	};
+#endif
+
 	template <typename Sample>
 	void bypassInterleaved(Sample* output, Sample* input, unsigned inputChannelCount,
 		unsigned outputChannelCount, unsigned frameCount)
@@ -228,6 +255,11 @@ namespace
 template <typename IoTraits, typename SampleType>
 void FilterEngine::processImpl(SampleType output, SampleType input, unsigned frameCount)
 {
+#ifdef _WIN32
+	const ProcessorFloorTiming floorTiming(processorFloorTiming.load(std::memory_order_relaxed),
+		frameCount, performanceFrequency, sampleRate);
+#endif
+	eapo::rt::CorePlacement::applyToCurrentThread();
 	// A driver block larger than the size announced at initialize() cannot enter
 	// fixed-size configuration or filter storage. Passing it through is safe for
 	// every layout; chunking is not (audit #467 TD-10).

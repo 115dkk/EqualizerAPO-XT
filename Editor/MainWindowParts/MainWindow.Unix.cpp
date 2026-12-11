@@ -14,7 +14,8 @@ void MainWindow::removeWindowsActions()
 	QSet<QMenu*> menus;
 	for (QAction* action : {ui->actionApoSettings, ui->actionAutomaticUpdates,
 		ui->actionRestartAudioService, ui->actionCheckForUpdates,
-		ui->actionIgnoreConvolutionSilence, ui->actionParallelConvolution})
+		ui->actionIgnoreConvolutionSilence, ui->actionParallelConvolution,
+		ui->actionManageProcessorMinimum, ui->actionEfficiencyCoreProcessing})
 	{
 		for (QObject* object : action->associatedObjects())
 		{
@@ -32,6 +33,9 @@ void MainWindow::removeWindowsActions()
 			menu->removeAction(menu->actions().first());
 		while (!menu->actions().isEmpty() && menu->actions().last()->isSeparator())
 			menu->removeAction(menu->actions().last());
+		// A submenu that held only Windows actions would open empty.
+		if (menu->actions().isEmpty())
+			menu->menuAction()->setVisible(false);
 	}
 }
 

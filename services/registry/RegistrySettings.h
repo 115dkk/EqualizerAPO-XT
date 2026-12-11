@@ -14,3 +14,9 @@ bool readIgnoreConvolutionSilence(const IRegistry& registry) noexcept;
 
 // Defaults to enabled; only the exact REG_SZ value L"false" disables it.
 bool readParallelConvolution(const IRegistry& registry) noexcept;
+
+// Defaults to enabled; only the exact REG_SZ value L"false" disables it.
+bool readManageProcessorMinimum(const IRegistry& registry) noexcept;
+
+// Defaults to disabled; only the exact REG_SZ value L"true" enables it.
+bool readEfficiencyCoreProcessing(const IRegistry& registry) noexcept;

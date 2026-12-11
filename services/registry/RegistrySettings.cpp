@@ -34,3 +34,30 @@ bool readIgnoreConvolutionSilence(const IRegistry& registry) noexcept
 		return true;
 	}
 }
+
+bool readManageProcessorMinimum(const IRegistry& registry) noexcept
+{
+	try
+	{
+		// On unless the value says false, like the two convolution options: the
+		// measured cost is a few watts while a heavy chain plays and nothing
+		// otherwise (maintainer's decision, 2026-12-11).
+		return registry.readValue(APP_REGPATH, manageProcessorMinimumValueName) != L"false";
+	}
+	catch (...)
+	{
+		return true;
+	}
+}
+
+bool readEfficiencyCoreProcessing(const IRegistry& registry) noexcept
+{
+	try
+	{
+		return registry.readValue(APP_REGPATH, efficiencyCoreProcessingValueName) == L"true";
+	}
+	catch (...)
+	{
+		return false;
+	}
+}

@@ -81,6 +81,10 @@ FilterEngine::~FilterEngine()
 	}
 
 	configChannel.reset();
+#ifdef _WIN32
+	processorFloorTiming.store(false, std::memory_order_relaxed);
+	processorFloorLease = {};
+#endif
 }
 
 IRegistry& FilterEngine::registryAccess() const
@@ -124,7 +128,15 @@ void FilterEngine::initialize(const EngineSetup& setup)
 		lock_guard<mutex> lock(loadMutex);
 
 		configChannel.reset();
+#ifdef _WIN32
+		processorFloorTiming.store(false, std::memory_order_relaxed);
+		processorFloorLease = {};
+#endif
 
+#ifdef _WIN32
+		manageProcessorMinimumOverride = setup.manageProcessorMinimum;
+		efficiencyCoreProcessingOverride = setup.efficiencyCoreProcessing;
+#endif
 		this->preMix = setup.preMix;
 		this->capture = setup.capture;
 		this->postMixInstalled = setup.postMixInstalled;

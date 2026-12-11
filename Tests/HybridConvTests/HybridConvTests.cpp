@@ -1026,6 +1026,11 @@ void cleanupHybridConvTests()
 
 int main()
 {
+	// The engines built here must not manage this machine's power plan or bind
+	// threads (docs/EnvironmentVariables.md).
+#ifdef _WIN32
+	SetEnvironmentVariableW(L"EAPO_XT_TEST_NO_CPU_OPTIONS", L"1");
+#endif
 	Logging::set(stdout, true, true, false);
 	try
 	{

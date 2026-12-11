@@ -14,6 +14,39 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+- **New "CPU management options" shorten the longest processing times of a
+  heavy chain.** Some chains dropped out although the average CPU load was
+  low. The audio thread rests between blocks, Windows lowers the clock of a
+  resting core, and the block right after the core wakes then takes about
+  twice as long. With "Adjust the minimum CPU speed while audio plays" on
+  (Settings menu, CPU management options), the engine raises the "minimum
+  processor state" of the Windows power plan while audio plays, only as far as
+  the measured processing times need, and puts your value back when audio
+  stops. On the PC it was measured on (i5-12600KF, an upmixer VST followed by
+  22 two-second BRIR convolutions) the slowest blocks (p99.9) went from 9.5 ms
+  to 6.4 ms at 40 %, 4.7 ms at 60 % and 3.4 ms at 100 %. A light chain changes
+  nothing. The CPU draws more power while the value is raised (about 4 W at
+  100 %), and it is not raised on battery. On by default. The effect inside
+  the audio service was not measured; the figures come from Benchmark.
+  ([#638](https://github.com/115dkk/EqualizerAPO-XT/pull/638))
+- **New option to keep audio processing on the efficiency cores (E-cores).**
+  With "Process audio on efficiency cores only" on, the engine's audio thread
+  and convolution workers run on the E-cores only. It is for people who want
+  other programs to have the performance cores; the processing itself gets
+  slower (median block 1.8 ms to 3.0 ms on the same PC). The minimum CPU speed
+  option then adjusts the E-cores. A CPU without P- and E-cores does not show
+  the option. Off by default.
+  ([#638](https://github.com/115dkk/EqualizerAPO-XT/pull/638))
+- **The two convolution options in the Settings menu moved under "Convolution
+  processing options".** "Ignore silence in convolution" and "Multi-core
+  convolution processing" keep their names and behaviour.
+  ([#638](https://github.com/115dkk/EqualizerAPO-XT/pull/638))
+- **Benchmark has a `--realtime` option.** It starts each batch at the time an
+  audio device would ask for it and rests in between, so the timings match
+  real playback. Running the batches back to back, as before, reported less
+  than half the time real playback takes.
+  ([#638](https://github.com/115dkk/EqualizerAPO-XT/pull/638))
+
 ## v2.97.7 — 2026-12-10
 
 - **ASIO: Adobe Audition starts at the rate it last chose.** After v2.97.6,

@@ -30,6 +30,10 @@
 #include <set>
 #include <system_error>
 #include "services/registry/RegistryError.h"
+#include "services/registry/RegistryPaths.h"
+#include "services/registry/RegistrySettings.h"
+#include "runtime/concurrency/CorePlacement.h"
+#include "platform/windows/CpuTopology.h"
 #include "services/logging/Logging.h"
 #include "runtime/memory/AlignedMemory.h"
 #include "audio/ChannelLayout.h"
@@ -252,6 +256,45 @@ bool FilterEngine::loadConfigWithPublishPermit(const wstring& customPath)
 		// FilterConfiguration.h).
 		load.routing.begin(deviceChannelNames(), saved.routing.lastInPlace());
 		parser.beginLoad();
+		load.watchRegistryKeys.insert(APP_REGPATH);
+#ifdef _WIN32
+		// The two CPU options belong to the hosts that play audio in real time.
+		// The Editor's analysis engine, Benchmark and tests leave the machine's
+		// power plan and thread placement alone unless their setup asks.
+		// Test executables build engines with the real host kinds; they set
+		// EAPO_XT_TEST_NO_CPU_OPTIONS, which their child processes inherit.
+		static const bool offForTests = GetEnvironmentVariableW(L"EAPO_XT_TEST_NO_CPU_OPTIONS", nullptr, 0) != 0
+			|| GetLastError() != ERROR_ENVVAR_NOT_FOUND;
+		const bool audioHost = !offForTests && (host == EngineHost::Apo || host == EngineHost::AsioHost
+			|| host == EngineHost::VoicemeeterClient);
+		eapo::rt::CorePlacement::setEfficiencyOnly(efficiencyCoreProcessingOverride
+			? *efficiencyCoreProcessingOverride
+			: audioHost && readEfficiencyCoreProcessing(registryAccess()));
+		if (manageProcessorMinimumOverride
+			? *manageProcessorMinimumOverride
+			: audioHost && readManageProcessorMinimum(registryAccess()))
+		{
+			processorFloorLease = eapo::power::ProcessorFloor::Lease::acquire(
+				eapo::power::processorFloorTarget(platform::cpu::topology().hybrid,
+					eapo::rt::CorePlacement::efficiencyOnly()));
+		}
+		else
+		{
+			processorFloorLease = {};
+			// A host that died with the value raised left a marker. With the
+			// option turned off nobody would start the manager again, so a
+			// real-time host recovers that marker once when it starts.
+			if (audioHost)
+			{
+				static const bool recovered = [] {
+					const auto lease = eapo::power::ProcessorFloor::Lease::acquire(eapo::power::CoreClass::Efficiency);
+					return static_cast<bool>(lease);
+				}();
+				(void)recovered;
+			}
+		}
+		processorFloorTiming.store(static_cast<bool>(processorFloorLease), std::memory_order_relaxed);
+#endif
 
 		for (auto it = factories.cbegin(); it != factories.cend(); it++)
 		{
