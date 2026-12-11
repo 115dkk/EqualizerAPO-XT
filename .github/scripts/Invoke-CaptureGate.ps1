@@ -1202,6 +1202,10 @@ Set-GateConfig $config
 # The audio engine's copy of the DLL writes its trace to its own temp; that
 # file is what tells a capture failure apart from a silent success.
 & reg add "HKLM\SOFTWARE\EqualizerAPO" /v EnableTrace /t REG_SZ /d true /f | Out-Null
+# The CPU management option changes the power plan from inside the audio
+# service, under LOCAL SERVICE. No test process can stand in for that account,
+# so the gate turns the option on and reads what the engine said about it.
+& reg add "HKLM\SOFTWARE\EqualizerAPO" /v ManageProcessorMinimum /t REG_SZ /d true /f | Out-Null
 $summary.stage = [ordered]@{ installPath = $app.InstallPath; configPath = $configDir; config = $config.Trim() }
 Write-Host "InstallPath $($app.InstallPath)"
 Write-Host "ConfigPath  $configDir  ($($config.Trim()))"
@@ -1923,6 +1927,24 @@ if ($Phases -contains "quantization") {
 } else {
     Write-Phase "quantization: skipped (-Phases)"
     $summary.quantization = [pscustomobject]@{ verdict = "skipped"; reason = "not in -Phases" }
+}
+
+# ---------------------------------------------------------------------------
+Write-Phase "processor-minimum: what the audio service could do with the power plan"
+$floorLog = "C:\Windows\ServiceProfiles\LocalService\AppData\Local\Temp\EqualizerAPO.log"
+$floorLines = @()
+if (Test-Path -LiteralPath $floorLog) {
+    $floorLines = @(Select-String -LiteralPath $floorLog -Pattern "Processor minimum" | ForEach-Object { ($_.Line -replace '^.*\): ', '').Trim() } | Select-Object -Unique)
+}
+$floorReady = @($floorLines | Where-Object { $_ -like "Processor minimum management: ready*" }).Count -gt 0
+$summary.processorMinimum = [ordered]@{ ready = $floorReady; lines = $floorLines }
+$floorLines | ForEach-Object { Write-Host "  $_" }
+if ($floorReady) {
+    Write-Host "processor-minimum: the audio service read the power plan and took ownership of the setting"
+} else {
+    # A hosted runner is a virtual machine; whether its power plan answers is
+    # not known yet, so this reports instead of failing the gate.
+    Write-Host "::notice title=Processor minimum::the audio service did not report 'ready' ($(if ($floorLines.Count) { $floorLines -join ' | ' } else { 'no line in its log' }))"
 }
 
 # ---------------------------------------------------------------------------

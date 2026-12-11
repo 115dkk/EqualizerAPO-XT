@@ -101,6 +101,13 @@ namespace
 		ProcessorFloor::TestHooks::step();
 	}
 
+	// Releasing a lease is the side effect under test; a named function keeps
+	// that visible (an assignment of {} reads as a dead store).
+	void drop(ProcessorFloor::Lease& lease)
+	{
+		const ProcessorFloor::Lease released(std::move(lease));
+	}
+
 	TEST_CASE(EngineOrchestrationTests, testProcessorFloorRaiseIdleAndLeaseRestore)
 	{
 		FloorScope scope;
@@ -121,9 +128,9 @@ namespace
 		slow();
 		auto second = ProcessorFloor::Lease::acquire(CoreClass::Performance);
 		auto moved = std::move(lease);
-		moved = {};
+		drop(moved);
 		harness.expectEqual(scope.policy.values[1], 100u, "releasing a non-last lease keeps management active");
-		second = {};
+		drop(second);
 		harness.expectEqual(scope.policy.values[1], 5u, "last release restores synchronously");
 		harness.expectFalse(scope.hasMarker(), "last release removes the marker");
 		harness.expectTrue(scope.policy.usedControlThread, "power policy runs off the caller thread");
@@ -138,7 +145,7 @@ namespace
 		harness.expectEqual(scope.policy.values[1], 5u, "matching stale marker restores before management starts");
 		harness.expectFalse(scope.hasMarker(), "recovered marker is deleted");
 		slow();
-		lease = {};
+		drop(lease);
 		harness.expectEqual(scope.policy.values[1], 5u, "recovered base is also used on teardown");
 	}
 
@@ -169,7 +176,7 @@ namespace
 		harness.expectFalse(scope.hasMarker(), "user edit invalidates our recovery marker");
 		slow(600);
 		harness.expectEqual(scope.policy.values[1], 80u, "the new base skips lower rungs");
-		lease = {};
+		drop(lease);
 		harness.expectEqual(scope.policy.values[1], 70u, "teardown restores the user's new base");
 	}
 
@@ -205,8 +212,8 @@ namespace
 		harness.requireEqual(scope.policy.writes.size(), size_t(3), "raise, restore, then new-class raise");
 		harness.expectTrue(scope.policy.writes[1] == std::make_pair(CoreClass::Performance, 5u), "old-class restoration precedes new-class write");
 		harness.expectTrue(scope.policy.writes[2] == std::make_pair(CoreClass::Efficiency, 100u), "last acquisition chooses the new class");
-		first = {};
-		second = {};
+		drop(first);
+		drop(second);
 		harness.expectEqual(scope.policy.values[0], 10u, "final lease restores new-class base");
 	}
 
@@ -220,7 +227,7 @@ namespace
 		harness.expectTrue(scope.hasMarker(), "an unreadable failed write retains the recovery marker");
 		scope.policy.storeThenFail = false;
 		scope.policy.readsFail = false;
-		lease = {};
+		drop(lease);
 		harness.expectEqual(scope.policy.values[1], 5u, "teardown restores a partially successful write");
 		harness.expectFalse(scope.hasMarker(), "successful restoration removes the marker");
 	}
@@ -234,6 +241,8 @@ namespace
 		ProcessorFloor::noteBlock(justBelow501, budget);
 		ProcessorFloor::TestHooks::step();
 		harness.expectTrue(scope.policy.writes.empty(), "large counters preserve the integer 500-permille boundary");
+		// The control thread reads the flag inside slow(); cppcheck sees no read here.
+		// cppcheck-suppress redundantAssignment
 		scope.policy.writesFail = true;
 		slow();
 		harness.expectEqual(scope.policy.values[1], 5u, "failed write leaves the baseline intact");
@@ -245,7 +254,7 @@ namespace
 		ProcessorFloor::TestHooks::step();
 		harness.expectEqual(scope.policy.values[1], 5u, "zero-duration samples are ignored");
 		scope.policy.values[1] = 60;
-		lease = {};
+		drop(lease);
 		harness.expectEqual(scope.policy.values[1], 60u, "teardown preserves a user edit");
 	}
 }
