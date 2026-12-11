@@ -1206,9 +1206,13 @@ Set-GateConfig $config
 # service, under LOCAL SERVICE. No test process can stand in for that account,
 # so the gate turns the option on and reads what the engine said about it.
 & reg add "HKLM\SOFTWARE\EqualizerAPO" /v ManageProcessorMinimum /t REG_SZ /d true /f | Out-Null
-# EXPERIMENT (2026-12-11): the audio service reported that LOCAL SERVICE may not
-# write the power plan. Grant it write access to the objects a write could be
-# checked against, and see whether the service then reports ready.
+# The hosted runner is a server image whose power-plan security descriptors give
+# the Users group read access only, so the audio service (LOCAL SERVICE, a member
+# of Users) cannot write them there: without the grant below the service logged
+# 'this account may not change the power plan' (2026-12-11). Client Windows
+# grants Users write access (checked on Windows 11: a LOCAL SERVICE task wrote
+# the setting), so the product changes no permissions; the runner is brought to
+# the client state here.
 $floorActiveScheme = ((powercfg /getactivescheme) -replace '^.*?([0-9a-fA-F]{8}-[0-9a-fA-F-]{27}).*$', '$1')
 foreach ($floorTarget in @("893dee8e-2bef-41e0-89c6-b55d0929964c", "893dee8e-2bef-41e0-89c6-b55d0929964d", "54533251-82be-4824-96c1-47b60b740d00", $floorActiveScheme, "ActionSetActive", "ActionDefault")) {
     $floorSd = (@(powercfg /getsecuritydescriptor $floorTarget) | Where-Object { $_ -match 'D:' } | Select-Object -First 1)

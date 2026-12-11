@@ -188,6 +188,7 @@ Benchmark.exe --nopause -r 48000 -l 60 -c 2 --batchsize 480 --realtime --profile
 
 ### 확인하지 못한 것
 
+- 오디오 서비스는 LOCAL SERVICE 계정으로 돕니다. Windows 11에서는 이 계정이 Users 그룹에 속하고 전원 설정의 쓰기 권한이 Users에 있어, LOCAL SERVICE로 띄운 예약 작업이 최소 프로세서 상태를 쓸 수 있었습니다. 서버용 Windows(CI 러너)는 Users에 읽기 권한만 있어 서비스가 쓰지 못했고, 이때 엔진은 서비스 로그에 'this account may not change the power plan'을 남기고 값을 바꾸지 않습니다. CI의 캡처 검사는 러너에서 LOCAL SERVICE에 쓰기 권한을 준 뒤 서비스가 'ready'를 남기는지 확인합니다. 메인테이너 PC의 audiodg 안에서 실제로 값이 오르내리는지는 설치본을 올린 뒤 서비스 로그로 확인해야 합니다.
 - 위 측정은 모두 Benchmark의 `--realtime`으로 했습니다. 오디오 서비스(audiodg)는 'Audio' 작업으로 장치 이벤트에 맞춰 깹니다. 서비스 안에서 블록 시간이 같은 만큼 줄어드는지는 재지 않았습니다.
 - 입력은 음악이 아닌 사인 스윕입니다.
 - PC 한 대(P코어 6개, E코어 4개)의 결과입니다. E코어가 더 많은 CPU와 AMD에서는 재지 않았습니다.
