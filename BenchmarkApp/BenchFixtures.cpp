@@ -133,8 +133,8 @@ DevicePanelState::Line line(DevicePanelState::LineKind kind, const QString& text
 
 QStringList BenchFixtures::names()
 {
-	return { QStringLiteral("running"), QStringLiteral("passed"), QStringLiteral("tight"),
-		QStringLiteral("clipping"), QStringLiteral("dropouts"), QStringLiteral("failed") };
+	return { QStringLiteral("loading"), QStringLiteral("running"), QStringLiteral("stopped"), QStringLiteral("passed"), QStringLiteral("tight"),
+		QStringLiteral("clipping"), QStringLiteral("dropouts"), QStringLiteral("dropouts-asio"), QStringLiteral("failed") };
 }
 
 BenchScene BenchFixtures::scene(const QString& name)
@@ -144,7 +144,33 @@ BenchScene BenchFixtures::scene(const QString& name)
 	const QString blocks = QStringLiteral("3,000");
 	const QString limit = QStringLiteral("10");
 
-	if (name == QStringLiteral("running"))
+	if (name == QStringLiteral("loading"))
+	{
+		s.stage = BenchScene::Stage::Loading;
+		s.chart = chart({}, false);
+		s.progress = 0.0;
+		s.progressText = tr("Loading the configuration");
+	}
+	else if (name == QStringLiteral("stopped"))
+	{
+		s.stage = BenchScene::Stage::Done;
+		const QVector<float> values = trace(7, 132, 0.62, 0.22, 0.05, 1.7);
+		s.chart = chart(values, false);
+		s.verdict.tone = DeviceReport::Unchecked;
+		s.verdict.title = tr("Stopped at %1 of %2 seconds, so there is no verdict").arg(QStringLiteral("13"), QStringLiteral("30"));
+		s.readouts = readouts(slowest(values), 0.6, 6.4, 208, 0.0, 0, -3.1);
+	}
+	else if (name == QStringLiteral("dropouts-asio"))
+	{
+		// An ASIO entry: the application chooses the buffer, so a larger one
+		// is advice the user can follow. An endpoint's buffer is Windows' own.
+		s = scene(QStringLiteral("dropouts"));
+		s.subject.connection = QStringLiteral("ASIO");
+		s.subject.facts = tr("%1 Hz, %2 channels, buffers of %3 samples (%4 ms)")
+			.arg(QStringLiteral("48000"), QStringLiteral("2"), QStringLiteral("480"), QStringLiteral("10"));
+		s.verdict.lines.last().text = tr("Choose a larger ASIO buffer in the application, or remove the filters that take long to process.");
+	}
+	else if (name == QStringLiteral("running"))
 	{
 		s.stage = BenchScene::Stage::Running;
 		const QVector<float> values = trace(7, 132, 0.62, 0.22, 0.05, 1.7);

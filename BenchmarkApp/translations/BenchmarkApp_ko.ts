@@ -48,6 +48,18 @@
         <translation>%1% (%2 초 : %3 초)</translation>
     </message>
     <message>
+        <source>Loading the configuration</source>
+        <translation>설정을 불러오는 중</translation>
+    </message>
+    <message>
+        <source>Stopped at %1 of %2 seconds, so there is no verdict</source>
+        <translation>%2초 가운데 %1초에서 중지해 판정하지 않았습니다</translation>
+    </message>
+    <message>
+        <source>Choose a larger ASIO buffer in the application, or remove the filters that take long to process.</source>
+        <translation>응용 프로그램에서 ASIO 버퍼를 늘리거나, 처리 시간이 긴 필터를 빼십시오.</translation>
+    </message>
+    <message>
         <source>This configuration plays without dropouts</source>
         <translation>이 설정은 끊김 없이 재생됩니다</translation>
     </message>

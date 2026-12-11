@@ -59,6 +59,7 @@ struct BenchScene
 	enum class Stage
 	{
 		Idle,
+		Loading, // the configuration is being read; nothing is measured yet
 		Running,
 		Done,
 		Failed // the configuration did not load: nothing was measured
