@@ -90,7 +90,7 @@ Equalizer APO는 치명적인 문제를 만나면 다음 파일에 한 줄을 �
 C:\Windows\ServiceProfiles\LocalService\AppData\Local\Temp\EqualizerAPO.log
 ```
 
-이 파일에는 오류가 기록됩니다. [재생 중 CPU 최소 속도 조절](Korean-Processing-options#재생-중-cpu-최소-속도-조절)이 켜져 있으면(기본값) 그 옵션의 동작 기록도 남으므로, 오류가 없어도 파일이 있습니다. 더 자세한 정보가 필요하면 추적 출력을 켤 수 있습니다. `regedit.exe`를 열고 `HKEY_LOCAL_MACHINE\SOFTWARE\EqualizerAPO`로 가서 **`EnableTrace`** 값을 `true`로 바꿉니다. 그러면 평소 재생이나 녹음 중에도 `(TRACE)` 표시가 붙은 줄이 기록되어, 설정 파일이 어떻게 해석되는지 확인할 때 유용합니다. 끝나면 로그가 불필요하게 커지지 않도록 `EnableTrace`를 다시 `false`로 되돌리세요.
+정상일 때는 이 파일이 아예 없습니다. 오류가 날 때만 만들어집니다. 더 자세한 정보가 필요하면 추적 출력을 켤 수 있습니다. `regedit.exe`를 열고 `HKEY_LOCAL_MACHINE\SOFTWARE\EqualizerAPO`로 가서 **`EnableTrace`** 값을 `true`로 바꿉니다. 그러면 평소 재생이나 녹음 중에도 `(TRACE)` 표시가 붙은 줄이 기록되어, 설정 파일이 어떻게 해석되는지 확인할 때 유용합니다. 끝나면 로그가 불필요하게 커지지 않도록 `EnableTrace`를 다시 `false`로 되돌리세요.
 
 XT의 사용자용 진단 자료는 `%LOCALAPPDATA%\EqualizerAPO\logs` 아래에 모입니다.
 

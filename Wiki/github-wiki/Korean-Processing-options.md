@@ -66,7 +66,7 @@
 
 **적용되는 곳.** Windows 오디오 서비스 안에서 도는 APO, ASIO 엔진 호스트(`EqualizerAPOHost.exe`), Voicemeeter 클라이언트에 적용됩니다.
 
-**동작하는지 확인하기.** 엔진 로그에 `Processor minimum management: ready`라는 줄이 있으면 엔진이 값을 조절할 준비가 된 것입니다. APO의 로그 위치는 [사용자 문서의 로그 파일](Korean-Documentation#로그-파일)에 있습니다. `unavailable`이 들어간 줄이 있으면 그 줄이 말하는 이유(배터리, 권한 등) 때문에 조절하지 않는 것입니다.
+**동작하는지 확인하기.** 추적 출력(`EnableTrace`)을 켜면 엔진 로그에 이 옵션의 동작이 기록됩니다. `Processor minimum management: ready`는 엔진이 값을 조절할 준비가 되었다는 줄이고, 값을 올리면 `Processor minimum raised to 60%` 같은 줄이 남습니다. 전원 구성을 바꿀 권한이 없는 경우처럼 조절하지 못하는 문제는 추적 출력이 꺼져 있어도 `unavailable`이 들어간 줄로 기록됩니다. 추적 출력을 켜는 방법과 APO의 로그 위치는 [사용자 문서의 로그 파일](Korean-Documentation#로그-파일)에 있습니다.
 
 **확인하지 못한 것.** 측정은 PC 한 대에서 했습니다. AMD CPU와 다른 세대의 Intel CPU에서 효과와 전력이 어떤지는 재지 못했습니다.
 

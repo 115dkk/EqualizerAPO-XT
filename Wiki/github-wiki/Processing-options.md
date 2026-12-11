@@ -66,7 +66,7 @@ On the developer's PC (a 2-second BRIR on 22 channel pairs, 48 kHz, blocks of 48
 
 **Where it applies.** The APO inside the Windows audio service, the ASIO engine host (`EqualizerAPOHost.exe`) and the Voicemeeter client.
 
-**Checking that it works.** The engine log has a line `Processor minimum management: ready` once the engine is able to adjust the value. The APO's log location is under [Log files](Documentation#log-files). A line containing `unavailable` names the reason (battery, permission and so on) the value is not adjusted.
+**Checking that it works.** With trace output (`EnableTrace`) on, the engine log records what this option does: `Processor minimum management: ready` once the engine is able to adjust the value, and a line such as `Processor minimum raised to 60%` when it raises it. A problem that keeps it from adjusting the value, such as an account that may not change the power plan, is recorded in a line containing `unavailable` with trace output off as well. How to turn trace output on, and where the APO's log is, is under [Log files](Documentation#log-files).
 
 **Not verified.** The measurements come from one PC. The effect and the power draw on AMD CPUs and on other Intel generations have not been measured.
 
