@@ -1250,7 +1250,7 @@ class CodexReviewTests(unittest.TestCase):
         values = {"pass_name": pass_name, "directory": self.directory, "codex_home": self.codex_home,
                   "trusted": self.trusted, "checkout": self.root / "pr", "workdir": self.workdir,
                   "prompt_file": self.prompt_file, "output_file": self.root / "last.json",
-                  "outcome": "success", "model": "gpt-6.1-sol", "effort": "xhigh", "has_key": True}
+                  "outcome": "success", "model": "gpt-6.3-astra", "effort": "xhigh", "has_key": True}
         values.update(changes)
         return type("Args", (), values)()
 
@@ -1295,7 +1295,7 @@ class CodexReviewTests(unittest.TestCase):
         self.assertTrue(codex_review.setup(self.args(reference=reference)))
         prompt = self.prompt_file.read_text(encoding="utf-8")
         self.assertIn("REFERENCE SOURCES", prompt)
-        self.assertIn(str((reference / "qtbase").resolve()), prompt)
+        self.assertIn(json.dumps(str((reference / "qtbase").resolve()), ensure_ascii=False), prompt)
         self.assertNotIn("planted", prompt)
         self.assertNotIn("missing", prompt)
         self.assertNotIn("REFERENCE SOURCES", (self.codex_home / "config.toml").read_text(encoding="utf-8"))
@@ -1542,10 +1542,18 @@ class WorkflowTests(unittest.TestCase):
         self.assertNotIn("github.token", review_job)
         self.assertEqual(review_job.count("persist-credentials: false"), 2)
 
+    def test_review_defaults_match_the_only_allowed_model_and_use_xhigh(self):
+        review_job = self.jobs["review"]
+        self.assertEqual(codex_review.MODELS, ("gpt-6.3-astra",))
+        self.assertIn("REVIEW_MODEL: ${{ vars.SOL_REVIEW_MODEL || 'gpt-6.3-astra' }}", review_job)
+        self.assertIn("REVIEW_EFFORT: ${{ vars.SOL_REVIEW_EFFORT || 'xhigh' }}", review_job)
+
     def test_codex_runs_pinned_sandboxed_and_away_from_the_checkout(self):
         review_job = self.jobs["review"]
         self.assertRegex(review_job, r"uses: openai/codex-action@[0-9a-f]{40} # v")
-        self.assertRegex(review_job, r"codex-version: \d+\.\d+\.\d+\n")
+        version = re.search(r"codex-version: (\d+)\.(\d+)\.(\d+)\n", review_job)
+        self.assertIsNotNone(version)
+        self.assertGreaterEqual(tuple(map(int, version.groups())), (0, 177, 1))
         self.assertIn("permission-profile: ':read-only'", review_job)
         self.assertIn("safety-strategy: drop-sudo", review_job)
         self.assertIn("working-directory: ${{ runner.temp }}/sol-work", review_job)

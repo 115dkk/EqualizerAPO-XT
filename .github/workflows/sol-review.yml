@@ -1,9 +1,8 @@
 name: Sol PR review
 
-# Reviews a pull request of this repository with Sol, OpenAI's gpt-6.1-sol, in
-# two passes run by Codex (a code review and a security review), and posts the
-# result as one review (.github/sol-review/README.md). Enabled by default; set
-# the repository variable SOL_REVIEW_ENABLED=false to opt out.
+# Codex runs two passes with OpenAI's gpt-6.3-astra (code and security) and
+# the workflow posts one review (.github/sol-review/README.md). Enabled by
+# default; set the repository variable SOL_REVIEW_ENABLED=false to opt out.
 #
 # workflow_run always runs this file and the scripts from main, so the pull
 # request under review cannot change its reviewer. The trigger is the
@@ -124,7 +123,7 @@ jobs:
         id: setup
         env:
           PASS: ${{ matrix.pass }}
-          REVIEW_MODEL: ${{ vars.SOL_REVIEW_MODEL || 'gpt-6.1-sol' }}
+          REVIEW_MODEL: ${{ vars.SOL_REVIEW_MODEL || 'gpt-6.3-astra' }}
           REVIEW_EFFORT: ${{ vars.SOL_REVIEW_EFFORT || 'xhigh' }}
           REVIEW_HAS_KEY: ${{ secrets.OPENAI_API_KEY != '' }}
         run: >-
@@ -146,7 +145,7 @@ jobs:
         uses: openai/codex-action@306c6a196a99dcc6582530c396a19d2672d5e9ec # v1.14
         with:
           openai-api-key: ${{ secrets.OPENAI_API_KEY }}
-          codex-version: 0.174.0
+          codex-version: 0.177.1
           codex-home: ${{ runner.temp }}/codex-home
           working-directory: ${{ runner.temp }}/sol-work
           prompt-file: ${{ runner.temp }}/sol-prompt.md
