@@ -30,6 +30,15 @@ struct SessionProgress
 	double lastBatchSeconds = 0.0;
 };
 
+// A line of the configuration the engine had something to say about: the
+// file it is in, its 1-based number, and the engine's reason.
+struct ConfigLineNote
+{
+	std::wstring file;
+	int line = 0;
+	std::wstring text;
+};
+
 struct SessionRequest
 {
 	EngineSetup setup{EngineHost::Benchmark};
@@ -43,6 +52,9 @@ struct SessionResult
 {
 	bool loaded = false;
 	std::wstring loadError;
+	// When a line refused to set up: which one. line is 0 when the failure
+	// is not a line's (the file itself could not be read).
+	ConfigLineNote loadFailure;
 	double loadSeconds = 0.0;
 	bool stopped = false;
 	double limitSeconds = 0.0;
@@ -55,7 +67,14 @@ struct SessionResult
 	std::vector<unsigned> latencyFramesByChannel;
 	OutputLevel output;
 	Verdict verdict;
+	// Lines the engine recognised and could not read (a Convolution whose
+	// file is missing, a Send, a mistyped parameter). Playback leaves them out
+	// too, so the run measured the rest.
+	std::vector<ConfigLineNote> skippedLines;
 };
+
+// "reason (line 4 of config.txt)".
+std::wstring describeLine(const ConfigLineNote& note);
 
 // Says why the root configuration file cannot be read, or returns an empty string.
 // The engine itself treats a missing root file as an empty configuration.

@@ -45,7 +45,7 @@
     </message>
     <message>
         <location filename="../BenchScenes.cpp" line="107"/>
-        <location filename="../BenchWindow.cpp" line="337"/>
+        <location filename="../BenchWindow.cpp" line="353"/>
         <source>%1 samples</source>
         <translation>%1 Samples</translation>
     </message>
@@ -60,52 +60,72 @@
         <translation>%1 % (%2 s : %3 s)</translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="204"/>
-        <source>Correct that line in the Editor, save, then measure again.</source>
-        <translation>Korrigieren Sie diese Zeile im Editor, speichern Sie und messen Sie erneut.</translation>
+        <location filename="../BenchScenes.cpp" line="221"/>
+        <source>Correct the configuration in the Editor, save, then measure again.</source>
+        <translation>Korrigieren und speichern Sie die Konfiguration im Editor und messen Sie dann erneut.</translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="212"/>
+        <location filename="../BenchScenes.cpp" line="222"/>
+        <source>Correct line %1 in the Editor, save, then measure again.</source>
+        <translation>Korrigieren Sie Zeile(n) %1 im Editor, speichern Sie die Konfiguration und messen Sie erneut.</translation>
+    </message>
+    <message>
+        <location filename="../BenchScenes.cpp" line="236"/>
+        <source>The engine could not use line %1 and left it out. Playback leaves it out too.</source>
+        <translation>Die Audio-Engine hat Zeile(n) %1 übersprungen, weil sie den Inhalt nicht verarbeiten konnte. Das gilt auch für die Wiedergabe.</translation>
+    </message>
+    <message>
+        <location filename="../BenchScenes.cpp" line="246"/>
+        <source>The impulse response is too long to play back, so it was not saved</source>
+        <translation>Impulsantwort nicht gespeichert, da sie für die Wiedergabe zu lang ist</translation>
+    </message>
+    <message>
+        <location filename="../BenchScenes.cpp" line="247"/>
+        <source>Lower the limit under Conditions and save again.</source>
+        <translation>Senken Sie unter „Messbedingungen“ die Obergrenze für die Impulsantwort und speichern Sie erneut.</translation>
+    </message>
+    <message>
+        <location filename="../BenchScenes.cpp" line="257"/>
+        <source>Connect the device, then press Reconnect.</source>
+        <translation>Schließen Sie das Gerät an und klicken Sie dann auf „Neu verbinden“.</translation>
+    </message>
+    <message>
+        <location filename="../BenchScenes.cpp" line="269"/>
+        <source>It went over the limit of %1 seconds and was cut. The impulse response limit can be changed under Conditions.</source>
+        <translation>Die Impulsantwort wurde gekürzt, weil sie länger als %1 Sekunden war. Die Obergrenze können Sie unter „Messbedingungen“ ändern.</translation>
+    </message>
+    <message>
+        <location filename="../BenchScenes.cpp" line="255"/>
         <source>The device was not found, so nothing can be measured</source>
         <translation>Das Gerät wurde nicht gefunden, daher ist keine Messung möglich</translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="214"/>
-        <source>Connect the device, or choose another in the Editor and open the benchmark again.</source>
-        <translation>Schließen Sie das Gerät an oder wählen Sie im Editor ein anderes Gerät und öffnen Sie den Benchmark erneut.</translation>
-    </message>
-    <message>
-        <location filename="../BenchScenes.cpp" line="222"/>
+        <location filename="../BenchScenes.cpp" line="265"/>
         <source>The impulse response is saved</source>
         <translation>Die Impulsantwort wurde gespeichert</translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="226"/>
-        <source>It was still sounding at %1 seconds and was cut there. To keep more, raise the limit under Conditions and save again.</source>
-        <translation>Nach %1 Sekunden war noch Ton vorhanden und wurde dort abgeschnitten. Um mehr davon zu behalten, erhöhen Sie die maximale Dauer unter Messbedingungen und speichern Sie erneut.</translation>
-    </message>
-    <message>
-        <location filename="../BenchScenes.cpp" line="230"/>
+        <location filename="../BenchScenes.cpp" line="273"/>
         <source>To play it, add this line to a configuration:</source>
         <translation>Fügen Sie zur Wiedergabe diese Zeile zu einer Konfiguration hinzu:</translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="231"/>
+        <location filename="../BenchScenes.cpp" line="274"/>
         <source>To play it, put the two saved files in the configuration folder and add this line to a configuration:</source>
         <translation>Legen Sie zur Wiedergabe die beiden gespeicherten Dateien im Konfigurationsordner ab und fügen Sie diese Zeile zu einer Konfiguration hinzu:</translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="240"/>
+        <location filename="../BenchScenes.cpp" line="283"/>
         <source>The record is saved as %1</source>
         <translation>Das Protokoll wurde als %1 gespeichert</translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="248"/>
+        <location filename="../BenchScenes.cpp" line="291"/>
         <source>The file could not be saved</source>
         <translation>Die Datei konnte nicht gespeichert werden</translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="251"/>
+        <location filename="../BenchScenes.cpp" line="294"/>
         <source>Choose another folder and save again.</source>
         <translation>Wählen Sie einen anderen Ordner und speichern Sie erneut.</translation>
     </message>
@@ -181,7 +201,7 @@
     </message>
     <message>
         <location filename="../BenchScenes.cpp" line="188"/>
-        <location filename="../BenchScenes.cpp" line="200"/>
+        <location filename="../BenchScenes.cpp" line="216"/>
         <source>The configuration could not be read, so nothing can be measured</source>
         <translation>Die Konfiguration konnte nicht gelesen werden, daher ist keine Messung möglich</translation>
     </message>
@@ -191,75 +211,80 @@
         <translation>Speichern Sie die Konfiguration im Editor und messen Sie erneut.</translation>
     </message>
     <message>
-        <location filename="../BenchWindow.cpp" line="202"/>
-        <location filename="../BenchWindow.cpp" line="298"/>
+        <location filename="../BenchWindow.cpp" line="214"/>
+        <location filename="../BenchWindow.cpp" line="310"/>
         <source>Measure</source>
         <translation>Messen</translation>
     </message>
     <message>
-        <location filename="../BenchWindow.cpp" line="262"/>
+        <location filename="../BenchWindow.cpp" line="274"/>
         <source>Impulse response up to</source>
         <translation>Impulsantwort bis</translation>
     </message>
     <message>
-        <location filename="../BenchWindow.cpp" line="298"/>
+        <location filename="../BenchWindow.cpp" line="310"/>
         <source>Stop</source>
         <translation>Anhalten</translation>
     </message>
     <message>
-        <location filename="../BenchWindow.cpp" line="226"/>
+        <location filename="../BenchWindow.cpp" line="238"/>
         <source>Save impulse response...</source>
         <translation>Impulsantwort speichern...</translation>
     </message>
     <message>
-        <location filename="../BenchWindow.cpp" line="227"/>
+        <location filename="../BenchWindow.cpp" line="239"/>
         <source>Save record...</source>
         <translation>Protokoll speichern...</translation>
     </message>
     <message>
-        <location filename="../BenchWindow.cpp" line="238"/>
+        <location filename="../BenchWindow.cpp" line="250"/>
         <source>Conditions</source>
         <translation>Messbedingungen</translation>
     </message>
     <message>
-        <location filename="../BenchWindow.cpp" line="255"/>
+        <location filename="../BenchWindow.cpp" line="267"/>
         <source>Length</source>
         <translation>Dauer</translation>
     </message>
     <message>
-        <location filename="../BenchWindow.cpp" line="257"/>
-        <location filename="../BenchWindow.cpp" line="264"/>
+        <location filename="../BenchWindow.cpp" line="269"/>
+        <location filename="../BenchWindow.cpp" line="276"/>
         <source>%1 seconds</source>
         <translation>%1 Sekunden</translation>
     </message>
     <message>
-        <location filename="../BenchWindow.cpp" line="535"/>
+        <location filename="../BenchWindow.cpp" line="310"/>
+        <source>Reconnect</source>
+        <translation>Neu verbinden</translation>
+    </message>
+    <message>
+        <location filename="../BenchWindow.cpp" line="573"/>
         <source>Save impulse response</source>
         <translation>Impulsantwort speichern</translation>
     </message>
     <message>
-        <location filename="../BenchWindow.cpp" line="536"/>
+        <location filename="../BenchWindow.cpp" line="574"/>
         <source>WAV files (*.wav)</source>
         <translation>WAV-Dateien (*.wav)</translation>
     </message>
     <message>
-        <location filename="../BenchWindow.cpp" line="587"/>
+        <location filename="../BenchWindow.cpp" line="628"/>
         <source>Save record</source>
         <translation>Protokoll speichern</translation>
     </message>
     <message>
-        <location filename="../BenchWindow.cpp" line="587"/>
+        <location filename="../BenchWindow.cpp" line="628"/>
         <source>JSON files (*.json)</source>
         <translation>JSON-Dateien (*.json)</translation>
     </message>
     <message>
-        <location filename="../BenchWindow.cpp" line="260"/>
+        <location filename="../BenchWindow.cpp" line="272"/>
         <source>Buffer</source>
         <translation>Puffer</translation>
     </message>
     <message>
-        <location filename="../BenchWindow.cpp" line="261"/>
-        <location filename="../BenchWindow.cpp" line="335"/>
+        <location filename="../BenchWindow.cpp" line="273"/>
+        <location filename="../BenchWindow.cpp" line="351"/>
         <source>As the device asks (%1 samples)</source>
         <translation>Wie vom Gerät angefordert (%1 Samples)</translation>
     </message>

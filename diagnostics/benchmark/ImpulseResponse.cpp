@@ -14,6 +14,7 @@
 #include "audio/io/SndfileRAII.h"
 #include "diagnostics/benchmark/MeasurementSession.h"
 #include "engine/ConfigLoadTrace.h"
+#include "filters/IrCache.h"
 #include "text/WideString.h"
 #ifdef _WIN32
 #include "platform/windows/TextEncoding.h"
@@ -33,9 +34,12 @@ struct LoadTraceCollector final : ConfigLoadTraceSink
 	{
 		if (entry.kind == ConfigLoadTraceEntry::Kind::SetupError && error.empty())
 			error = entry.text;
+		else if (entry.kind == ConfigLoadTraceEntry::Kind::ParseError)
+			skipped.push_back(ConfigLineNote{entry.file, entry.line, entry.text});
 	}
 
 	std::wstring error;
+	std::vector<ConfigLineNote> skipped;
 };
 
 bool lastWindowIsQuiet(const std::vector<float>& response, unsigned outputChannels,
@@ -109,6 +113,11 @@ std::wstring sndfileError()
 }
 }
 
+unsigned long long maximumPlayableSamples()
+{
+	return maximumIrSamples();
+}
+
 ImpulseResult measureImpulseResponse(const ImpulseRequest& request)
 {
 	ImpulseResult result;
@@ -165,6 +174,9 @@ ImpulseResult measureImpulseResponse(const ImpulseRequest& request)
 			return result;
 		}
 		result.loaded = true;
+		// Every input loads the same configuration; one list is enough.
+		if (inputChannel == 0)
+			result.skippedLines = trace.skipped;
 
 		std::vector<float> input(static_cast<size_t>(request.bufferFrames) * result.inputChannels, 0.0f);
 		std::vector<float> output(static_cast<size_t>(request.bufferFrames) * result.outputChannels, 0.0f);

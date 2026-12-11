@@ -262,6 +262,11 @@ unsigned trailingSilenceTrimmedLength(
 	return 1;
 }
 
+unsigned long long maximumIrSamples()
+{
+	return kMaxIrSamples;
+}
+
 std::wstring validateIrSize(const JudgedPath& judged)
 {
 	platform::FileHandle file = judged.leaf();

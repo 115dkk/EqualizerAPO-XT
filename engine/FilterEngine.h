@@ -106,6 +106,11 @@ struct EngineSetup
 	// for an ASIO output lane. 0 when the device takes float or the depth is
 	// unknown. Dither: auto reads it (issue #597).
 	unsigned outputPcmBits = 0;
+	// The engine stands in for the APO of a shared-mode playback endpoint
+	// without being it: the benchmark window measuring that endpoint. Rules
+	// that follow from the endpoint rather than from the process (Dither:
+	// auto leaves 16-bit shared-mode output alone) then apply as in the APO.
+	bool sharedModeEndpoint = false;
 	std::wstring deviceName;
 	std::wstring connectionName;
 	std::wstring deviceGuid;
@@ -181,6 +186,8 @@ public:
 	bool isPostMixInstalled() const {return postMixInstalled;}
 	bool resamplesReceivedAudio() const {return resampleReceived;}
 	unsigned getOutputPcmBits() const {return outputPcmBits;}
+	// The APO itself, or a host measuring in its place (EngineSetup::sharedModeEndpoint).
+	bool actsAsSharedModeEndpoint() const {return host == EngineHost::Apo || sharedModeEndpoint;}
 	EngineHost getHost() const {return host;}
 	const std::wstring& getSendNamePrefix() const {return sendNamePrefix;}
 	const std::wstring& getDeviceName() const {return deviceName;}
@@ -291,6 +298,7 @@ private:
 	bool postMixInstalled;
 	bool resampleReceived = false;
 	unsigned outputPcmBits = 0;
+	bool sharedModeEndpoint = false;
 	EngineHost host = EngineHost::Test;
 	std::wstring sendNamePrefix = L"Local\\EAPO.Send.";
 	std::wstring deviceName;

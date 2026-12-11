@@ -227,8 +227,12 @@ int main(int argc, char* argv[])
 		if (!probe.isEmpty() && args.contains(QStringLiteral("--stand-in-device")) && !config.isEmpty())
 			window.setTarget(BenchTarget::standIn(config));
 		else
-			window.setTarget(BenchTarget::resolve(config, argumentAfter(args, QStringLiteral("--device")),
-				args.contains(QStringLiteral("--capture"))));
+		{
+			const QString device = argumentAfter(args, QStringLiteral("--device"));
+			const bool capture = args.contains(QStringLiteral("--capture"));
+			window.setReconnect([config, device, capture]() { return BenchTarget::resolve(config, device, capture); });
+			window.setTarget(BenchTarget::resolve(config, device, capture));
+		}
 		window.resize(900, 640);
 
 		int probeStep = 0;

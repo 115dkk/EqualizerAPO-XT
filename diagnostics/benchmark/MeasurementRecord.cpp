@@ -123,6 +123,14 @@ std::string recordJson(const RecordSubject& subject, const SessionResult& result
 	json += ",\n";
 	json += "    \"samplesAboveFullScale\": " + std::to_string(result.output.samplesAboveFullScale) + "\n";
 	json += "  },\n";
+	json += "  \"skippedLines\": [";
+	for (size_t index = 0; index < result.skippedLines.size(); ++index)
+	{
+		if (index != 0)
+			json += ", ";
+		json += jsonString(describeLine(result.skippedLines[index]));
+	}
+	json += "],\n";
 	json += "  \"loadMs\": " + number(result.loadSeconds * 1000.0) + ",\n";
 	json += "  \"bufferMs\": [";
 	for (size_t index = 0; index < result.run.batchSeconds.size(); ++index)

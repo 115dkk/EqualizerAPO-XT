@@ -94,7 +94,7 @@ QStringList BenchFixtures::names()
 	return { QStringLiteral("loading"), QStringLiteral("running"), QStringLiteral("stopped"), QStringLiteral("passed"), QStringLiteral("tight"),
 		QStringLiteral("clipping"), QStringLiteral("dropouts"), QStringLiteral("dropouts-asio"), QStringLiteral("failed"),
 		QStringLiteral("refused"), QStringLiteral("no-device"), QStringLiteral("saving"), QStringLiteral("saved"),
-		QStringLiteral("saved-cut"), QStringLiteral("save-failed") };
+		QStringLiteral("saved-cut"), QStringLiteral("save-failed"), QStringLiteral("skipped"), QStringLiteral("too-long") };
 }
 
 BenchScene BenchFixtures::scene(const QString& name)
@@ -128,7 +128,8 @@ BenchScene BenchFixtures::scene(const QString& name)
 		s.readouts = BenchScenes::readouts(f);
 	}
 	else if (name == QStringLiteral("passed") || name == QStringLiteral("saving") || name == QStringLiteral("saved")
-		|| name == QStringLiteral("saved-cut") || name == QStringLiteral("save-failed"))
+		|| name == QStringLiteral("saved-cut") || name == QStringLiteral("save-failed") || name == QStringLiteral("skipped")
+		|| name == QStringLiteral("too-long"))
 	{
 		s.stage = BenchScene::Stage::Done;
 		const QVector<float> values = trace(7, 300, 0.62, 0.22, 0.05, 1.7);
@@ -149,6 +150,17 @@ BenchScene BenchFixtures::scene(const QString& name)
 			s.notice = BenchScenes::responseSaved(QStringLiteral("config-response.txt"), false, true, 10.0);
 		else if (name == QStringLiteral("save-failed"))
 			s.notice = BenchScenes::saveFailed(QStringLiteral("Access is denied."));
+		else if (name == QStringLiteral("too-long"))
+			s.notice = BenchScenes::responseTooLong();
+		else if (name == QStringLiteral("skipped"))
+		{
+			BenchScenes::noteSkipped(s.verdict, {
+				{ QStringLiteral("C:\\config\\config.txt"), 4, QStringLiteral("Convolution: room.wav was not found") },
+				{ QStringLiteral("C:\\config\\config.txt"), 9,
+					QStringLiteral("Send works only in the audio service, so its delay and its processing time are not measured") },
+				{ QStringLiteral("C:\\config\\night.txt"), 3, QStringLiteral("Delay: expected a delay like \"3.5 ms\" or \"160 samples\"") } },
+				QStringLiteral("config.txt"));
+		}
 	}
 	else if (name == QStringLiteral("tight"))
 	{
@@ -194,7 +206,8 @@ BenchScene BenchFixtures::scene(const QString& name)
 	else if (name == QStringLiteral("refused"))
 	{
 		s.stage = BenchScene::Stage::Failed;
-		s.verdict = BenchScenes::refused(QStringLiteral("Convolution: room.wav could not be opened (line 4 of config.txt)"));
+		s.verdict = BenchScenes::refused({ QStringLiteral("C:\\config\\config.txt"), 4,
+			QStringLiteral("Convolution: room.wav could not be opened") }, QStringLiteral("config.txt"));
 	}
 	else if (name == QStringLiteral("no-device"))
 	{
@@ -203,6 +216,7 @@ BenchScene BenchFixtures::scene(const QString& name)
 		s.subject.device.clear();
 		s.subject.facts.clear();
 		s.verdict = BenchScenes::deviceMissing();
+		s.reconnect = true;
 	}
 	return s;
 }

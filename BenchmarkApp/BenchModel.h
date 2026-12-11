@@ -90,4 +90,6 @@ struct BenchScene
 	bool recordable = false;
 	// What the last save came to. Empty title: no panel.
 	DevicePanelState notice;
+	// The device was not found: the button looks for it again.
+	bool reconnect = false;
 };

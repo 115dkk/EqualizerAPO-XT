@@ -37,6 +37,17 @@ namespace
 {
 }
 
+namespace
+{
+QVector<BenchLineNote> lineNotes(const std::vector<eapo::bench::ConfigLineNote>& notes)
+{
+	QVector<BenchLineNote> list;
+	for (const eapo::bench::ConfigLineNote& note : notes)
+		list.append(BenchLineNote{ QString::fromStdWString(note.file), note.line, QString::fromStdWString(note.text) });
+	return list;
+}
+}
+
 BenchPart::BenchPart(Kind partKind, QWidget* parent)
 	: QWidget(parent), kind(partKind)
 {
@@ -296,10 +307,10 @@ void BenchWindow::setScene(const BenchScene& newScene)
 	chart->setVisible(scene.stage != BenchScene::Stage::Failed && !loading);
 	readouts->setVisible(!scene.readouts.isEmpty());
 	progress->setVisible(busy);
-	measure->setText(busy ? Bench::tr("Stop") : Bench::tr("Measure"));
+	measure->setText(busy ? Bench::tr("Stop") : scene.reconnect ? Bench::tr("Reconnect") : Bench::tr("Measure"));
 	// A configuration that is loading cannot be interrupted: the engine
 	// returns when it has read it.
-	measure->setEnabled(!loading && scene.subject.hasDevice());
+	measure->setEnabled(!loading && (scene.subject.hasDevice() || scene.reconnect));
 	const bool measurable = scene.stage == BenchScene::Stage::Idle || scene.stage == BenchScene::Stage::Done;
 	saveResponse->setEnabled(!busy && measurable && scene.subject.hasDevice());
 	saveRecord->setEnabled(!busy && (runner == nullptr ? scene.stage == BenchScene::Stage::Done : scene.recordable));
@@ -309,6 +320,11 @@ void BenchWindow::setScene(const BenchScene& newScene)
 		bufferChoice->setEnabled(!busy);
 		limitChoice->setEnabled(!busy);
 	}
+}
+
+void BenchWindow::setReconnect(std::function<BenchTarget()> resolve)
+{
+	reconnect = std::move(resolve);
 }
 
 void BenchWindow::openConditions()
@@ -367,6 +383,7 @@ BenchScene BenchWindow::restingScene() const
 		s.subject.device.clear();
 		s.subject.facts.clear();
 		s.verdict = BenchScenes::deviceMissing();
+		s.reconnect = true;
 	}
 	return s;
 }
@@ -431,6 +448,11 @@ void BenchWindow::measureClicked()
 		return;
 	if (runner->busy())
 		runner->stop();
+	else if (!target.deviceFound && reconnect)
+	{
+		setTarget(reconnect());
+		startMeasurement();
+	}
 	else
 		startMeasurement();
 }
@@ -503,7 +525,8 @@ void BenchWindow::sessionFinished()
 		s.stage = BenchScene::Stage::Failed;
 		const QString error = QString::fromStdWString(result.loadError);
 		const bool fileItself = !eapo::bench::configurationReadError(target.setup.customPath).empty();
-		s.verdict = fileItself ? BenchScenes::unreadable(error) : BenchScenes::refused(error);
+		const BenchLineNote failure{ QString::fromStdWString(result.loadFailure.file), result.loadFailure.line, error };
+		s.verdict = fileItself ? BenchScenes::unreadable(error) : BenchScenes::refused(failure, target.configName);
 		setScene(s);
 		emit settled();
 		return;
@@ -526,6 +549,7 @@ void BenchWindow::sessionFinished()
 	else
 	{
 		s.verdict = BenchScenes::verdict(f, result.verdict.dropouts, result.verdict.tight, result.verdict.clipping);
+		BenchScenes::noteSkipped(s.verdict, lineNotes(result.skippedLines), target.configName);
 		s.recordable = true;
 		measuredAtUtc = QDateTime::currentDateTimeUtc().toString(Qt::ISODate);
 	}
@@ -584,7 +608,10 @@ void BenchWindow::responseFinished()
 	{
 		const bool inPlace = QDir(responseFolder) == QDir(QFileInfo(target.configPath).absolutePath());
 		s.notice = BenchScenes::responseSaved(outcome.includeName, inPlace, outcome.reachedLimit, responseLimitSeconds);
+		BenchScenes::noteSkipped(s.notice, lineNotes(outcome.skippedLines), target.configName);
 	}
+	else if (outcome.tooLong)
+		s.notice = BenchScenes::responseTooLong();
 	else if (!outcome.stopped)
 		s.notice = BenchScenes::saveFailed(outcome.error);
 	setScene(s);

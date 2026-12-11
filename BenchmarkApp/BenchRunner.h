@@ -50,6 +50,9 @@ public:
 		bool stopped = false;
 		bool saved = false;
 		bool reachedLimit = false;
+		// The file would hold more samples than Convolution reads.
+		bool tooLong = false;
+		std::vector<eapo::bench::ConfigLineNote> skippedLines;
 		QString error;
 		QString includeName; // the file to Include
 	};

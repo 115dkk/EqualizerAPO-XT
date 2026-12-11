@@ -55,6 +55,53 @@ TEST_CASE(EngineOrchestrationTests, testMeasurementSessionMeasuresGainAndClippin
 	harness.expectTrue(boosted.verdict.clipping, "the boosted full-scale sweep exceeds full scale");
 }
 
+TEST_CASE(EngineOrchestrationTests, testMeasurementSessionNamesTheLinesTheEngineLeftOut)
+{
+	// A missing impulse response and a Send line: playback leaves both out,
+	// and a measurement that said nothing would call the rest the whole.
+	const std::wstring config = writeConfig(harness, L"session-skipped.txt",
+		"Preamp: -6 dB\nConvolution: no-such-file.wav\nSend: {11111111-2222-3333-4444-555555555555} L=L\n");
+	eapo::bench::SessionRequest request;
+	request.setup = testEngineSetup(48000, 2, 2, 480, config);
+	request.setup.host = EngineHost::Benchmark;
+	request.setup.manageProcessorMinimum = false;
+	request.setup.efficiencyCoreProcessing = false;
+	request.bufferFrames = 480;
+	request.seconds = 0.05;
+	const eapo::bench::SessionResult result = eapo::bench::runSession(request);
+	harness.require(result.loaded, "a configuration with unusable lines still loads");
+	harness.requireEqual(result.skippedLines.size(), size_t{2}, "both unusable lines are named");
+	harness.expectEqual(result.skippedLines[0].line, 2, "the missing file's line is located");
+	harness.expectEqual(result.skippedLines[1].line, 3, "and the Send line");
+	harness.expectTrue(result.skippedLines[1].text.find(L"Send works only in the audio service") != std::wstring::npos,
+		"the Send line says it is not measured");
+	harness.expectTrue(eapo::bench::describeLine(result.skippedLines[0]).find(L"(line 2 of session-skipped.txt)") != std::wstring::npos,
+		"the description carries the file and the line");
+}
+
+TEST_CASE(EngineOrchestrationTests, testMeasurementSessionFollowsTheEndpointsDitherRule)
+{
+	// Dither: auto leaves 16-bit shared-mode output alone in the APO, so
+	// output over full scale stays over. A measurement that dithered there
+	// would clamp it and miss the clipping.
+	const std::wstring config = writeConfig(harness, L"session-dither.txt", "Preamp: 6 dB\nDither: TPDF auto\n");
+	eapo::bench::SessionRequest request;
+	request.setup = testEngineSetup(48000, 2, 2, 480, config);
+	request.setup.host = EngineHost::Benchmark;
+	request.setup.manageProcessorMinimum = false;
+	request.setup.efficiencyCoreProcessing = false;
+	request.setup.outputPcmBits = 16;
+	request.bufferFrames = 480;
+	request.seconds = 0.2;
+	request.setup.sharedModeEndpoint = true;
+	const eapo::bench::SessionResult asEndpoint = eapo::bench::runSession(request);
+	harness.require(asEndpoint.loaded, "the dither configuration loads");
+	harness.expectTrue(asEndpoint.verdict.clipping, "standing in for the endpoint, the output is not clamped");
+	request.setup.sharedModeEndpoint = false;
+	const eapo::bench::SessionResult plain = eapo::bench::runSession(request);
+	harness.expectFalse(plain.verdict.clipping, "without the endpoint's rule the dither clamps the output");
+}
+
 TEST_CASE(EngineOrchestrationTests, testMeasurementSessionRejectsMissingConfiguration)
 {
 	const std::wstring missing = testFilePath(L"measurement-session-does-not-exist.txt");

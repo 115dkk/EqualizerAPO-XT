@@ -13,6 +13,8 @@
 
 #pragma once
 
+#include <functional>
+
 #include <QDialog>
 #include <QWidget>
 
@@ -109,6 +111,8 @@ public:
 	void openConditions();
 	// What to measure. The first measurement starts when the window shows.
 	void setTarget(const BenchTarget& target);
+	// How to look for the device again when it was not found.
+	void setReconnect(std::function<BenchTarget()> resolve);
 
 	// What the two Save buttons do once a file is chosen. The probe calls
 	// them with its own paths.
@@ -144,6 +148,7 @@ private:
 	BenchRunner* runner = nullptr;
 	QTimer* pollTimer = nullptr;
 	BenchTarget target;
+	std::function<BenchTarget()> reconnect;
 	bool startedOnce = false;
 	// The conditions of the run that is shown.
 	unsigned runBufferFrames = 0;

@@ -193,7 +193,10 @@ BenchTarget BenchTarget::resolve(const QString& configPath, const QString& devic
 		// An ASIO entry's depth is known only to the wrapper while a stream
 		// runs, so a Dither: auto line is not measured there.
 		if (const auto* endpoint = dynamic_cast<const DeviceAPOInfo*>(device.get()); endpoint != nullptr && !device->isInput())
+		{
 			target.setup.outputPcmBits = endpoint->getOutputPcmBits();
+			target.setup.sharedModeEndpoint = true;
+		}
 		const AudioFormatProbe::Result probe = AudioFormatProbe::probe(device->getDeviceGuid(), device->isInput());
 		if (probe.defaultPeriodMs > 0.0)
 			target.deviceBufferFrames = static_cast<unsigned>(std::lround(probe.defaultPeriodMs * sampleRate / 1000.0));

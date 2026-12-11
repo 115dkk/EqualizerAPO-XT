@@ -193,15 +193,58 @@ DevicePanelState BenchScenes::unreadable(const QString& systemText)
 	return state;
 }
 
-DevicePanelState BenchScenes::refused(const QString& systemText)
+QString BenchScenes::lineList(const QVector<BenchLineNote>& lines, const QString& rootName)
+{
+	QStringList items;
+	for (const BenchLineNote& note : lines)
+	{
+		if (note.line <= 0)
+			continue;
+		const QString name = note.file.section(QLatin1Char('\\'), -1).section(QLatin1Char('/'), -1);
+		const QString item = name.isEmpty() || name.compare(rootName, Qt::CaseInsensitive) == 0
+			? QString::number(note.line) : QStringLiteral("%1 (%2)").arg(note.line).arg(name);
+		if (!items.contains(item))
+			items.append(item);
+	}
+	return items.join(QStringLiteral(", "));
+}
+
+DevicePanelState BenchScenes::refused(const BenchLineNote& note, const QString& rootName)
 {
 	DevicePanelState state;
 	state.tone = DeviceReport::Dead;
 	state.title = Bench::tr("The configuration could not be read, so nothing can be measured");
-	if (!systemText.isEmpty())
-		state.lines.append(line(DevicePanelState::LineKind::System, systemText));
-	state.lines.append(line(DevicePanelState::LineKind::Action,
-		Bench::tr("Correct that line in the Editor, save, then measure again.")));
+	// The sentence names the line itself: the engine's message under it is
+	// for someone who reads logs.
+	const QString list = lineList({ note }, rootName);
+	state.lines.append(line(DevicePanelState::LineKind::Action, list.isEmpty()
+		? Bench::tr("Correct the configuration in the Editor, save, then measure again.")
+		: Bench::tr("Correct line %1 in the Editor, save, then measure again.").arg(list)));
+	if (!note.text.isEmpty())
+		state.lines.append(line(DevicePanelState::LineKind::System, note.text));
+	return state;
+}
+
+void BenchScenes::noteSkipped(DevicePanelState& state, const QVector<BenchLineNote>& lines, const QString& rootName)
+{
+	const QString list = lineList(lines, rootName);
+	if (list.isEmpty())
+		return;
+	if (state.tone == DeviceReport::Alive)
+		state.tone = DeviceReport::Degraded;
+	state.lines.append(line(DevicePanelState::LineKind::Body,
+		Bench::tr("The engine could not use line %1 and left it out. Playback leaves it out too.").arg(list)));
+	// The first few reasons; a long list would bury the verdict.
+	for (int i = 0; i < lines.size() && i < 3; i++)
+		state.lines.append(line(DevicePanelState::LineKind::System, lines[i].text));
+}
+
+DevicePanelState BenchScenes::responseTooLong()
+{
+	DevicePanelState state;
+	state.tone = DeviceReport::Dead;
+	state.title = Bench::tr("The impulse response is too long to play back, so it was not saved");
+	state.lines.append(line(DevicePanelState::LineKind::Action, Bench::tr("Lower the limit under Conditions and save again.")));
 	return state;
 }
 
@@ -211,7 +254,7 @@ DevicePanelState BenchScenes::deviceMissing()
 	state.tone = DeviceReport::Dead;
 	state.title = Bench::tr("The device was not found, so nothing can be measured");
 	state.lines.append(line(DevicePanelState::LineKind::Action,
-		Bench::tr("Connect the device, or choose another in the Editor and open the benchmark again.")));
+		Bench::tr("Connect the device, then press Reconnect.")));
 	return state;
 }
 
@@ -223,7 +266,7 @@ DevicePanelState BenchScenes::responseSaved(const QString& includeName, bool inP
 	if (reachedLimit)
 	{
 		state.lines.append(line(DevicePanelState::LineKind::Body,
-			Bench::tr("It was still sounding at %1 seconds and was cut there. To keep more, raise the limit under Conditions and save again.")
+			Bench::tr("It went over the limit of %1 seconds and was cut. The impulse response limit can be changed under Conditions.")
 			.arg(limitText(limitSeconds))));
 	}
 	state.lines.append(line(DevicePanelState::LineKind::Action, inPlace

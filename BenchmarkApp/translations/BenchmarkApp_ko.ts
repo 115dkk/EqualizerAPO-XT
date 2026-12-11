@@ -45,7 +45,7 @@
     </message>
     <message>
         <location filename="../BenchScenes.cpp" line="107"/>
-        <location filename="../BenchWindow.cpp" line="337"/>
+        <location filename="../BenchWindow.cpp" line="353"/>
         <source>%1 samples</source>
         <translation>%1샘플</translation>
     </message>
@@ -60,52 +60,72 @@
         <translation>%1% (%2 초 : %3 초)</translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="204"/>
-        <source>Correct that line in the Editor, save, then measure again.</source>
-        <translation>Editor에서 그 줄을 고쳐 저장한 뒤 다시 측정하십시오.</translation>
+        <location filename="../BenchScenes.cpp" line="221"/>
+        <source>Correct the configuration in the Editor, save, then measure again.</source>
+        <translation>Editor에서 설정을 고쳐 저장한 뒤 다시 측정하십시오.</translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="212"/>
+        <location filename="../BenchScenes.cpp" line="222"/>
+        <source>Correct line %1 in the Editor, save, then measure again.</source>
+        <translation>Editor에서 %1번째 줄을 고쳐 저장한 뒤 다시 측정하십시오.</translation>
+    </message>
+    <message>
+        <location filename="../BenchScenes.cpp" line="236"/>
+        <source>The engine could not use line %1 and left it out. Playback leaves it out too.</source>
+        <translation>%1번째 줄은 엔진이 쓸 수 없어 뺐습니다. 실제 재생에서도 빠집니다.</translation>
+    </message>
+    <message>
+        <location filename="../BenchScenes.cpp" line="246"/>
+        <source>The impulse response is too long to play back, so it was not saved</source>
+        <translation>임펄스 응답이 재생할 수 있는 길이를 넘어 저장하지 않았습니다</translation>
+    </message>
+    <message>
+        <location filename="../BenchScenes.cpp" line="247"/>
+        <source>Lower the limit under Conditions and save again.</source>
+        <translation>측정 조건에서 임펄스 응답 상한을 낮추고 다시 저장하십시오.</translation>
+    </message>
+    <message>
+        <location filename="../BenchScenes.cpp" line="257"/>
+        <source>Connect the device, then press Reconnect.</source>
+        <translation>장치를 연결한 뒤 재연결을 누르십시오.</translation>
+    </message>
+    <message>
+        <location filename="../BenchScenes.cpp" line="269"/>
+        <source>It went over the limit of %1 seconds and was cut. The impulse response limit can be changed under Conditions.</source>
+        <translation>%1초 상한을 초과해 잘라냈습니다. 임펄스 응답 상한은 측정 조건에서 조정할 수 있습니다.</translation>
+    </message>
+    <message>
+        <location filename="../BenchScenes.cpp" line="255"/>
         <source>The device was not found, so nothing can be measured</source>
         <translation>장치를 찾지 못해 측정할 수 없습니다</translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="214"/>
-        <source>Connect the device, or choose another in the Editor and open the benchmark again.</source>
-        <translation>장치를 연결하거나, Editor에서 다른 장치를 고른 뒤 벤치마크를 다시 여십시오.</translation>
-    </message>
-    <message>
-        <location filename="../BenchScenes.cpp" line="222"/>
+        <location filename="../BenchScenes.cpp" line="265"/>
         <source>The impulse response is saved</source>
         <translation>임펄스 응답이 저장되었습니다</translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="226"/>
-        <source>It was still sounding at %1 seconds and was cut there. To keep more, raise the limit under Conditions and save again.</source>
-        <translation>%1초가 지나도 소리가 남아 있어 거기서 잘랐습니다. 더 길게 남기려면 측정 조건에서 상한을 올리고 다시 저장하십시오.</translation>
-    </message>
-    <message>
-        <location filename="../BenchScenes.cpp" line="230"/>
+        <location filename="../BenchScenes.cpp" line="273"/>
         <source>To play it, add this line to a configuration:</source>
         <translation>재생하려면 설정에 이 줄을 추가하십시오.</translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="231"/>
+        <location filename="../BenchScenes.cpp" line="274"/>
         <source>To play it, put the two saved files in the configuration folder and add this line to a configuration:</source>
         <translation>재생하려면 저장한 두 파일을 설정 폴더에 넣고 설정에 이 줄을 추가하십시오.</translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="240"/>
+        <location filename="../BenchScenes.cpp" line="283"/>
         <source>The record is saved as %1</source>
         <translation>기록이 %1 파일로 저장되었습니다</translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="248"/>
+        <location filename="../BenchScenes.cpp" line="291"/>
         <source>The file could not be saved</source>
         <translation>파일을 저장하지 못했습니다</translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="251"/>
+        <location filename="../BenchScenes.cpp" line="294"/>
         <source>Choose another folder and save again.</source>
         <translation>다른 폴더를 골라 다시 저장하십시오.</translation>
     </message>
@@ -181,7 +201,7 @@
     </message>
     <message>
         <location filename="../BenchScenes.cpp" line="188"/>
-        <location filename="../BenchScenes.cpp" line="200"/>
+        <location filename="../BenchScenes.cpp" line="216"/>
         <source>The configuration could not be read, so nothing can be measured</source>
         <translation>설정을 읽지 못해 측정할 수 없습니다</translation>
     </message>
@@ -191,75 +211,80 @@
         <translation>Editor에서 설정을 저장한 뒤 다시 측정하십시오.</translation>
     </message>
     <message>
-        <location filename="../BenchWindow.cpp" line="202"/>
-        <location filename="../BenchWindow.cpp" line="298"/>
+        <location filename="../BenchWindow.cpp" line="214"/>
+        <location filename="../BenchWindow.cpp" line="310"/>
         <source>Measure</source>
         <translation>측정</translation>
     </message>
     <message>
-        <location filename="../BenchWindow.cpp" line="262"/>
+        <location filename="../BenchWindow.cpp" line="274"/>
         <source>Impulse response up to</source>
         <translation>임펄스 응답 상한</translation>
     </message>
     <message>
-        <location filename="../BenchWindow.cpp" line="298"/>
+        <location filename="../BenchWindow.cpp" line="310"/>
         <source>Stop</source>
         <translation>중지</translation>
     </message>
     <message>
-        <location filename="../BenchWindow.cpp" line="226"/>
+        <location filename="../BenchWindow.cpp" line="238"/>
         <source>Save impulse response...</source>
         <translation>임펄스 응답 저장...</translation>
     </message>
     <message>
-        <location filename="../BenchWindow.cpp" line="227"/>
+        <location filename="../BenchWindow.cpp" line="239"/>
         <source>Save record...</source>
         <translation>기록 저장...</translation>
     </message>
     <message>
-        <location filename="../BenchWindow.cpp" line="238"/>
+        <location filename="../BenchWindow.cpp" line="250"/>
         <source>Conditions</source>
         <translation>측정 조건</translation>
     </message>
     <message>
-        <location filename="../BenchWindow.cpp" line="255"/>
+        <location filename="../BenchWindow.cpp" line="267"/>
         <source>Length</source>
         <translation>길이</translation>
     </message>
     <message>
-        <location filename="../BenchWindow.cpp" line="257"/>
-        <location filename="../BenchWindow.cpp" line="264"/>
+        <location filename="../BenchWindow.cpp" line="269"/>
+        <location filename="../BenchWindow.cpp" line="276"/>
         <source>%1 seconds</source>
         <translation>%1초</translation>
     </message>
     <message>
-        <location filename="../BenchWindow.cpp" line="535"/>
+        <location filename="../BenchWindow.cpp" line="310"/>
+        <source>Reconnect</source>
+        <translation>재연결</translation>
+    </message>
+    <message>
+        <location filename="../BenchWindow.cpp" line="573"/>
         <source>Save impulse response</source>
         <translation>임펄스 응답 저장</translation>
     </message>
     <message>
-        <location filename="../BenchWindow.cpp" line="536"/>
+        <location filename="../BenchWindow.cpp" line="574"/>
         <source>WAV files (*.wav)</source>
         <translation>WAV 파일 (*.wav)</translation>
     </message>
     <message>
-        <location filename="../BenchWindow.cpp" line="587"/>
+        <location filename="../BenchWindow.cpp" line="628"/>
         <source>Save record</source>
         <translation>기록 저장</translation>
     </message>
     <message>
-        <location filename="../BenchWindow.cpp" line="587"/>
+        <location filename="../BenchWindow.cpp" line="628"/>
         <source>JSON files (*.json)</source>
         <translation>JSON 파일 (*.json)</translation>
     </message>
     <message>
-        <location filename="../BenchWindow.cpp" line="260"/>
+        <location filename="../BenchWindow.cpp" line="272"/>
         <source>Buffer</source>
         <translation>버퍼</translation>
     </message>
     <message>
-        <location filename="../BenchWindow.cpp" line="261"/>
-        <location filename="../BenchWindow.cpp" line="335"/>
+        <location filename="../BenchWindow.cpp" line="273"/>
+        <location filename="../BenchWindow.cpp" line="351"/>
         <source>As the device asks (%1 samples)</source>
         <translation>장치가 요청하는 크기(%1샘플)</translation>
     </message>

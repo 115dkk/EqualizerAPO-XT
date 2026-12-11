@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "diagnostics/benchmark/MeasurementSession.h"
 #include "engine/FilterEngine.h"
 
 namespace eapo::bench
@@ -34,7 +35,13 @@ struct ImpulseResult
 	std::vector<float> matrix;
 	bool mixesChannels = false;
 	bool reachedLimit = false;
+	// As SessionResult::skippedLines: the response is of the rest.
+	std::vector<ConfigLineNote> skippedLines;
 };
+
+// The most samples (frames times channels) Convolution and MultiConvolution
+// read from one file. A longer response saves and then does not play.
+unsigned long long maximumPlayableSamples();
 
 // Measures one fresh engine per input channel. The callback and all engine work
 // run on the calling thread.

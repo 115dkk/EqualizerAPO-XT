@@ -40,6 +40,14 @@ struct BenchFigures
 	bool asio = false;
 };
 
+// A line of the configuration the engine had something to say about.
+struct BenchLineNote
+{
+	QString file; // as the engine opened it
+	int line = 0; // 1-based; 0 when the note is not about a line
+	QString text; // the engine's reason
+};
+
 namespace BenchScenes
 {
 QString number(double value, int decimals = 1);
@@ -60,8 +68,16 @@ DevicePanelState verdict(const BenchFigures& figures, bool dropouts, bool tight,
 DevicePanelState stopped(const BenchFigures& figures);
 // The file itself cannot be read (unsaved, moved, locked).
 DevicePanelState unreadable(const QString& systemText);
-// The file was read and a line of it refused to set up.
-DevicePanelState refused(const QString& systemText);
+// The file was read and a line of it refused to set up. rootName is the
+// measured file's name: a line of another (included) file is named with its
+// file.
+DevicePanelState refused(const BenchLineNote& line, const QString& rootName);
+// "4, 9" for lines of the measured file; "3 (room.txt)" for a line of another.
+QString lineList(const QVector<BenchLineNote>& lines, const QString& rootName);
+// Adds what the engine left out to a panel: a sentence that names the lines,
+// then the engine's reasons. A panel that said all is well becomes a caution.
+void noteSkipped(DevicePanelState& state, const QVector<BenchLineNote>& lines, const QString& rootName);
+DevicePanelState responseTooLong();
 DevicePanelState deviceMissing();
 
 // inPlace: the files were saved where configurations are read from.

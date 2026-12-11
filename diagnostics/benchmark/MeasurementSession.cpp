@@ -40,6 +40,17 @@ struct LoadTraceCollector final : ConfigLoadTraceSink
 		return found == entries.cend() ? nullptr : &*found;
 	}
 
+	std::vector<ConfigLineNote> skippedLines() const
+	{
+		std::vector<ConfigLineNote> lines;
+		for (const ConfigLoadTraceEntry& entry : entries)
+		{
+			if (entry.kind == ConfigLoadTraceEntry::Kind::ParseError)
+				lines.push_back(ConfigLineNote{entry.file, entry.line, entry.text});
+		}
+		return lines;
+	}
+
 	std::vector<ConfigLoadTraceEntry> entries;
 };
 
@@ -56,6 +67,18 @@ bool validFrameProduct(size_t frames, unsigned channels)
 {
 	return channels != 0 && frames <= (std::numeric_limits<size_t>::max)() / channels;
 }
+}
+
+std::wstring describeLine(const ConfigLineNote& note)
+{
+	std::wstring text = note.text;
+	if (note.line > 0)
+	{
+		const size_t slash = note.file.find_last_of(L"\\/");
+		const std::wstring name = slash == std::wstring::npos ? note.file : note.file.substr(slash + 1);
+		text += L" (line " + std::to_wstring(note.line) + L" of " + name + L")";
+	}
+	return text;
 }
 
 std::wstring configurationReadError(const std::wstring& path)
@@ -167,10 +190,12 @@ SessionResult runSession(const SessionRequest& request)
 	if (const ConfigLoadTraceEntry* error = trace.setupError())
 	{
 		result.loadError = error->text;
+		result.loadFailure = ConfigLineNote{error->file, error->line, error->text};
 		result.peakMemoryBytes = peakMemory;
 		return result;
 	}
 	result.loaded = true;
+	result.skippedLines = trace.skippedLines();
 	result.limitSeconds = static_cast<double>(request.bufferFrames) / sampleRate;
 
 	TimedRunOptions options;
