@@ -40,7 +40,7 @@ Spreads the work of `Convolution` and `MultiConvolution` over several CPU cores.
 
 * **The sound and the latency stay the same.** The output is bit-identical to single-core processing and no latency is added.
 * **Small jobs are not split.** With a short impulse response or few channels, splitting costs more than it saves, and one core does the work as before.
-* **It starts extra audio threads.** At most seven; they rest when there is nothing to do. On some PCs these threads may cause dropouts, which is why the option can be turned off.
+* **It starts extra audio threads.** At most one fewer than the CPU's logical processors; they rest when there is nothing to do. On some PCs these threads may cause dropouts, which is why the option can be turned off.
 
 On the developer's PC (a 2-second BRIR on 22 channel pairs, 48 kHz, blocks of 480 frames) the typical time per block fell by about 30%. Whether the longest block became shorter could not be confirmed, because that value varied widely from run to run.
 
