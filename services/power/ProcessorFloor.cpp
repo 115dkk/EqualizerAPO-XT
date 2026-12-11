@@ -303,6 +303,8 @@ namespace eapo::power
 				restorePending = false;
 				governor.rebase(base);
 				removeMarker();
+				// Nothing this manager raised is in force any more.
+				dropOwnership();
 				return true;
 			}
 
@@ -412,8 +414,28 @@ namespace eapo::power
 					restore();
 					return;
 				}
-				if (last == base && !uncertainWrite && !takeOwnership())
-					return;      // another process has the setting raised
+				if (last == base && !uncertainWrite && !ownsMutex)
+				{
+					if (!takeOwnership())
+						return;      // another process has the setting raised
+					// The process that held the setting before may have died with a
+					// value raised: its marker is recovered first, and the base is
+					// read again, before this one raises anything.
+					const bool recovered = recover();
+					const auto fresh = recovered ? policy.read(scheme, target) : std::nullopt;
+					if (!fresh || *fresh > 100)
+					{
+						dropOwnership();
+						return;
+					}
+					if (*fresh != base)
+					{
+						base = last = *fresh;
+						governor.rebase(base);
+						dropOwnership();
+						return;
+					}
+				}
 				// Persist the intended value before changing power policy: a crash
 				// between either operation leaves a marker that is safe to compare.
 				if (!writeMarker(wanted))
