@@ -133,7 +133,7 @@ if (-not (Test-Path -LiteralPath $responsePath) -or -not (Test-Path -LiteralPath
     $failures += "measure: the impulse response and its configuration were not saved"
 } else {
     $lines = (Get-Content -LiteralPath $linesPath -Raw).Trim()
-    if ($lines -ne "Convolution: probe-response.wav") {
+    if (($lines -replace "\r?\n", "|") -ne "Channel: L R|Convolution: probe-response.wav") {
         $failures += "measure: the saved configuration reads '$lines'"
     }
     # 32-bit float WAV: the first sample after the data chunk's header is the

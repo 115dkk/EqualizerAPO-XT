@@ -133,8 +133,8 @@ TEST_CASE(EngineOrchestrationTests, testImpulseResponseMeasuresStraightGain)
 	harness.expectNear(straight[1], minusSixDb(), 1e-6,
 		"the straight file's right channel has the diagonal response");
 	harness.expectTrue(eapo::bench::reproductionLines(result, L"straight.wav", {L"L", L"R"})
-		== L"Convolution: straight.wav",
-		"a diagonal response needs exactly one Convolution line");
+		== L"Channel: L R\nConvolution: straight.wav",
+		"a diagonal response selects the measured channels, then convolves");
 	harness.expectEqual(matrixChannels, size_t{4}, "the stereo matrix has four file channels");
 }
 
@@ -194,6 +194,39 @@ TEST_CASE(EngineOrchestrationTests, testImpulseResponseRefusesWhatItCannotHold)
 	const eapo::bench::ImpulseResult result = eapo::bench::measureImpulseResponse(request);
 	harness.expectTrue(result.tooLarge, "the measurement is refused before anything is allocated");
 	harness.expectTrue(result.matrix.empty(), "and holds nothing");
+}
+
+TEST_CASE(EngineOrchestrationTests, testImpulseResponseKeepsItsChannelsUnderAnotherSelection)
+{
+	// Only the right channel is attenuated. Included under "Channel: R", a
+	// file without its own selection would give the right channel the left
+	// channel's response and lose the attenuation.
+	const std::wstring source = writeConfig(harness, L"impulse-right-only.txt", "Channel: R\nPreamp: -6 dB\n");
+	const eapo::bench::ImpulseResult impulse = eapo::bench::measureImpulseResponse(impulseRequest(source));
+	harness.require(impulse.loaded && !impulse.mixesChannels, "the right-only configuration is measured without mixing");
+	const std::vector<float> straight = eapo::bench::straightResponse(impulse);
+	std::wstring wavError;
+	harness.require(eapo::bench::writeFloatWav(testFilePath(L"impulse-right-only.wav"), straight.data(), impulse.frames,
+		impulse.outputChannels, impulse.sampleRate, wavError), "the response is written");
+	const std::wstring lines = eapo::bench::reproductionLines(impulse, L"impulse-right-only.wav", {L"L", L"R"});
+	writeConfig(harness, L"impulse-right-only-lines.txt", toNarrow(lines) + "\n");
+	const std::wstring includer = writeConfig(harness, L"impulse-right-only-includer.txt",
+		"Channel: R\nInclude: impulse-right-only-lines.txt\n");
+
+	FilterEngine engine;
+	initializeEngine(engine, impulseSampleRate, impulseChannels, impulseBufferFrames, includer);
+	processDcBlock(engine, 1.0f, 1.0f, impulseBufferFrames);
+	const std::vector<float> output = processDcBlock(engine, 1.0f, 1.0f, impulseBufferFrames);
+	harness.expectNear(output[output.size() - 2], 1.0, 1e-4, "the left channel is untouched");
+	harness.expectNear(output[output.size() - 1], minusSixDb(), 1e-4, "the right channel keeps its own response");
+}
+
+TEST_CASE(EngineOrchestrationTests, testImpulseResponseSaysWhenTheAnswerComesAfterTheLimit)
+{
+	const std::wstring config = writeConfig(harness, L"impulse-after-limit.txt", "Delay: 1500 ms\n");
+	const eapo::bench::ImpulseResult result = eapo::bench::measureImpulseResponse(impulseRequest(config, 1.0));
+	harness.require(result.loaded, "the delayed configuration loads");
+	harness.expectTrue(result.reachedLimit, "a response still to come at the limit counts as cut");
 }
 
 TEST_CASE(EngineOrchestrationTests, testImpulseResponseOfSilenceIsNotCut)

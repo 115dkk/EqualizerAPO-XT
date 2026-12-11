@@ -226,6 +226,17 @@ ImpulseResult measureImpulseResponse(const ImpulseRequest& request)
 		}
 		if (!diedAway && peak > 0.0f)
 			result.reachedLimit = true;
+		// Nothing sounded, and the configuration delays its output past the
+		// limit (Delay: 6000 ms under a limit of 5 seconds): the answer was
+		// still to come, so the response was cut too.
+		if (peak == 0.0f)
+		{
+			unsigned longestDelay = 0;
+			for (unsigned delay : engine.getRealLatencyByChannel())
+				longestDelay = (std::max)(longestDelay, delay);
+			if (longestDelay >= processedFrames)
+				result.reachedLimit = true;
+		}
 	}
 
 	std::vector<float> peaks(result.inputChannels, 0.0f);
@@ -306,7 +317,19 @@ std::wstring reproductionLines(const ImpulseResult& result, const std::wstring& 
 	const std::vector<std::wstring>& channelNames)
 {
 	if (!result.mixesChannels)
-		return L"Convolution: " + configPath(fileName);
+	{
+		// Convolution maps the file's channels onto the selected channels in
+		// order. The file is one channel per device channel, so the lines
+		// select them all: included under "Channel: R", the right channel
+		// would otherwise get the left channel's response. An Include restores
+		// the includer's selection afterwards.
+		if (result.outputChannels == 0 || channelNames.size() < result.outputChannels)
+			return L"";
+		std::wstring selection = L"Channel:";
+		for (unsigned output = 0; output < result.outputChannels; ++output)
+			selection += L" " + channelNames[output];
+		return selection + L"\nConvolution: " + configPath(fileName);
+	}
 	if (result.inputChannels == 0 || result.outputChannels == 0
 		|| channelNames.size() < (std::max)(result.inputChannels, result.outputChannels))
 	{
