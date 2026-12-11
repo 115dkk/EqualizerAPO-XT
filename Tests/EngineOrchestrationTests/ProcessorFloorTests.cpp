@@ -400,6 +400,42 @@ namespace
 		harness.expectFalse(scope.hasMarker(), "restoration removes the marker");
 	}
 
+	TEST_CASE(EngineOrchestrationTests, testProcessorFloorStoredBaseIsAppliedBeforeMarkerGoes)
+	{
+		FloorScope scope;
+		// A restore that stored the base and then failed leaves the marker
+		// with the value already back at the base.
+		scope.marker(5, 5, 100);
+		scope.policy.writesFail = true;
+		auto lease = ProcessorFloor::Lease::acquire(CoreClass::Performance);
+		harness.expectTrue(scope.hasMarker(), "the marker stays while the stored base cannot be applied");
+		scope.policy.writesFail = false;
+		ProcessorFloor::TestHooks::step();
+		harness.expectFalse(scope.hasMarker(), "applying the stored base removes the marker");
+		harness.expectTrue(scope.policy.writes.size() == 1
+			&& scope.policy.writes.front() == std::make_tuple(std::wstring(schemeText), CoreClass::Performance, 5u),
+			"recovery writes the stored base once more so the scheme is activated with it");
+	}
+
+	TEST_CASE(EngineOrchestrationTests, testProcessorFloorFailedFirstRaiseReleasesOwnership)
+	{
+		FloorScope scope;
+		auto lease = ProcessorFloor::Lease::acquire(CoreClass::Performance);
+		scope.policy.writesFail = true;
+		slow();
+		harness.expectEqual(scope.policy.values[schemeText][1], 5u, "the failed raise stores nothing");
+		harness.expectFalse(scope.hasMarker(), "a raise that stored nothing leaves no marker");
+		// Another process takes the setting: had this manager kept ownership
+		// after the failed raise, it would raise here without asking again.
+		ProcessorFloor::TestHooks::setOwnershipAvailable(false);
+		scope.policy.writesFail = false;
+		slow();
+		harness.expectEqual(scope.policy.values[schemeText][1], 5u, "ownership was released after the failed raise");
+		ProcessorFloor::TestHooks::setOwnershipAvailable(true);
+		slow();
+		harness.expectEqual(scope.policy.values[schemeText][1], 100u, "the raise is retried once the setting is free");
+	}
+
 	TEST_CASE(EngineOrchestrationTests, testProcessorFloorFailedWriteAndCounterOverflow)
 	{
 		FloorScope scope;
