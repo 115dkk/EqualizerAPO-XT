@@ -48,6 +48,18 @@
         <translation>%1 % (%2 s : %3 s)</translation>
     </message>
     <message>
+        <source>Loading the configuration</source>
+        <translation>Konfiguration wird geladen</translation>
+    </message>
+    <message>
+        <source>Stopped at %1 of %2 seconds, so there is no verdict</source>
+        <translation>Bei %1 von %2 Sekunden angehalten, daher kein Urteil</translation>
+    </message>
+    <message>
+        <source>Choose a larger ASIO buffer in the application, or remove the filters that take long to process.</source>
+        <translation>Wählen Sie in der Anwendung einen größeren ASIO-Puffer oder entfernen Sie Filter mit langer Verarbeitungszeit.</translation>
+    </message>
+    <message>
         <source>This configuration plays without dropouts</source>
         <translation>Diese Konfiguration spielt ohne Aussetzer</translation>
     </message>

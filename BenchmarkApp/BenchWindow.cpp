@@ -250,11 +250,11 @@ void BenchWindow::setScene(const BenchScene& newScene)
 	readouts->setScene(&scene);
 	verdict->setState(scene.verdict);
 	verdict->setVisible(!scene.verdict.title.isEmpty());
-	chart->setVisible(scene.stage != BenchScene::Stage::Failed);
+	chart->setVisible(scene.stage != BenchScene::Stage::Failed && scene.stage != BenchScene::Stage::Loading);
 	readouts->setVisible(!scene.readouts.isEmpty());
 	const bool running = scene.stage == BenchScene::Stage::Running;
-	progress->setVisible(running);
-	measure->setText(running ? benchText("Stop") : benchText("Measure"));
+	progress->setVisible(running || scene.stage == BenchScene::Stage::Loading);
+	measure->setText(running || scene.stage == BenchScene::Stage::Loading ? benchText("Stop") : benchText("Measure"));
 	saveResponse->setEnabled(scene.stage == BenchScene::Stage::Idle || scene.stage == BenchScene::Stage::Done);
 	saveRecord->setEnabled(scene.stage == BenchScene::Stage::Done);
 }
