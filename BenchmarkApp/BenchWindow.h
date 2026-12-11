@@ -55,6 +55,19 @@ private:
 	HoverProgress* hover = nullptr;
 };
 
+// A container that paints nothing, so the window's ground shows through it.
+// A plain QWidget takes the sheets' QWidget background as an opaque box.
+class BenchBare : public QWidget
+{
+	Q_OBJECT
+
+public:
+	explicit BenchBare(QWidget* parent = nullptr);
+
+protected:
+	void paintEvent(QPaintEvent* event) override;
+};
+
 // The panel that carries the verdict's sentences (DeviceSkinPainter's panel).
 class BenchVerdict : public QWidget
 {

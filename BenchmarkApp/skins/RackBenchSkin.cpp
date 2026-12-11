@@ -215,7 +215,7 @@ public:
 		const QRectF glassOuter(rect.left(), rect.top(), rect.width(), rect.height() - strip);
 		paintWell(painter, glassOuter, dark, true);
 
-		painter.setFont(engraving(t, base.pointSizeF() - 2.5));
+		painter.setFont(engraving(t, qMax(8.0, base.pointSizeF() - 2.0)));
 		RackSkinDetail::engraveText(painter, QRectF(rect.left() + 4, rect.bottom() - strip + 3, rect.width() - 8, strip - 2),
 			Qt::AlignLeft | Qt::AlignVCenter, QStringLiteral("BLOCK TIME MONITOR"), QColor(t.mutedText), dark);
 		RackSkinDetail::engraveText(painter, QRectF(rect.left() + 4, rect.bottom() - strip + 3, rect.width() - 8, strip - 2),

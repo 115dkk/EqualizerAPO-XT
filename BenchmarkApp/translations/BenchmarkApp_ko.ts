@@ -61,7 +61,19 @@
     </message>
     <message>
         <source>Measuring</source>
-        <translation>측정하고 있습니다</translation>
+        <translation>측정 중입니다</translation>
+    </message>
+    <message>
+        <source>It plays without dropouts, but the output clips</source>
+        <translation>끊김 없이 재생되지만 출력이 잘립니다</translation>
+    </message>
+    <message>
+        <source>%1 samples went over full scale. The loudest reached %2 dB.</source>
+        <translation>%1샘플이 최대 레벨을 넘었습니다. 가장 큰 값은 %2 dB입니다.</translation>
+    </message>
+    <message>
+        <source>Lower the preamp by %1 dB or more.</source>
+        <translation>프리앰프를 %1 dB 이상 낮추십시오.</translation>
     </message>
     <message>
         <source>%1 of %2 seconds done.</source>

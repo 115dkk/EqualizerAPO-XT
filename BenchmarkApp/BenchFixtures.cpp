@@ -121,7 +121,7 @@ QVector<BenchReadout> readouts(double slowestMs, double usualMs, double cpu, int
 		tr("%1 samples").arg(QLocale(QLocale::English).toString(delaySamples))));
 	if (clipped > 0)
 		list.append(readout(tr("Loudest output"), QStringLiteral("+") + number(peakDb), QStringLiteral("dB"),
-			tr("%1 clipped").arg(QLocale(QLocale::English).toString(clipped)), DeviceReport::Dead));
+			tr("%1 clipped").arg(QLocale(QLocale::English).toString(clipped))));
 	else
 		list.append(readout(tr("Loudest output"), number(peakDb), QStringLiteral("dB"), tr("nothing clipped")));
 	return list;
@@ -139,7 +139,7 @@ DevicePanelState::Line line(DevicePanelState::LineKind kind, const QString& text
 QStringList BenchFixtures::names()
 {
 	return { QStringLiteral("idle"), QStringLiteral("running"), QStringLiteral("passed"), QStringLiteral("tight"),
-		QStringLiteral("dropouts"), QStringLiteral("failed") };
+		QStringLiteral("clipping"), QStringLiteral("dropouts"), QStringLiteral("failed") };
 }
 
 BenchScene BenchFixtures::scene(const QString& name)
@@ -186,6 +186,19 @@ BenchScene BenchFixtures::scene(const QString& name)
 			tr("A larger buffer on the device gives every block more time.")));
 		s.readouts = readouts(slowest(values), 5.4, 54.8, 1630, 10.7, 512, -6.4, 0);
 	}
+	else if (name == QStringLiteral("clipping"))
+	{
+		s.stage = BenchScene::Stage::Done;
+		const QVector<float> values = trace(7, 300, 0.62, 0.22, 0.05, 1.7);
+		s.chart = chart(values, false);
+		s.verdict.tone = DeviceReport::Degraded;
+		s.verdict.title = tr("It plays without dropouts, but the output clips");
+		s.verdict.lines.append(line(DevicePanelState::LineKind::Body,
+			tr("%1 samples went over full scale. The loudest reached %2 dB.").arg(QStringLiteral("1,204"), QStringLiteral("+2.3"))));
+		s.verdict.lines.append(line(DevicePanelState::LineKind::Action,
+			tr("Lower the preamp by %1 dB or more.").arg(QStringLiteral("2.3"))));
+		s.readouts = readouts(slowest(values), 0.6, 6.2, 212, 0.0, 0, 2.3, 1204);
+	}
 	else if (name == QStringLiteral("dropouts"))
 	{
 		s.stage = BenchScene::Stage::Done;
@@ -201,7 +214,7 @@ BenchScene BenchFixtures::scene(const QString& name)
 				.arg(QString::number(over * 3), blocks, limit, number(slowest(values)))));
 		s.verdict.lines.append(line(DevicePanelState::LineKind::Action,
 			tr("Use a larger buffer on the device, or make the configuration lighter.")));
-		s.readouts = readouts(slowest(values), 7.3, 74.1, 1630, 10.7, 512, 2.3, 1204);
+		s.readouts = readouts(slowest(values), 7.3, 74.1, 1630, 10.7, 512, -6.4, 0);
 	}
 	else if (name == QStringLiteral("failed"))
 	{
