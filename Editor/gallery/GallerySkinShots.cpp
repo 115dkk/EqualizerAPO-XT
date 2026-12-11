@@ -133,6 +133,7 @@ const QList<GalleryScenario>& galleryScenarios()
 		{ QStringLiteral("titlebar"), { QStringLiteral("normal") } },
 		{ QStringLiteral("menubar"), { QStringLiteral("normal") } },
 		{ QStringLiteral("menu"), { QStringLiteral("normal"), QStringLiteral("settings"),
+			QStringLiteral("convolutionoptions"), QStringLiteral("cpuoptions"),
 			QStringLiteral("troubleshooting") } },
 		{ QStringLiteral("enginerestart"), { QStringLiteral("prompt") } },
 		{ QStringLiteral("addrow"), { QStringLiteral("normal"), QStringLiteral("hover"),
@@ -1283,8 +1284,10 @@ void renderChromeScenes(SkinRenderContext& ctx)
 	}
 
 	// The Settings menu as MainWindow.ui builds it, with the checkable
-	// "Automatic updates" item and the two convolution engine options in
-	// their default (checked) state. The labels go through the window's
+	// "Automatic updates" item and the two submenus that hold the engine
+	// options, and then each submenu on its own with its options in their
+	// default state (the efficiency-core option is off by default, and is
+	// shown here although a processor without such cores hides it). The labels go through the window's
 	// catalogue, so EAPO_GALLERY_LANG shows the translated menu; without it
 	// no catalogue is installed and they stay English. A plain function, not
 	// tr, so lupdate does not list this file as a second home of the strings.
@@ -1301,12 +1304,8 @@ void renderChromeScenes(SkinRenderContext& ctx)
 		automatic->setCheckable(true);
 		automatic->setChecked(true);
 		menu->addSeparator();
-		for (const char* engineOption : {"Ignore silence in convolution", "Multi-core convolution processing"})
-		{
-			QAction* option = menu->addAction(label(engineOption));
-			option->setCheckable(true);
-			option->setChecked(true);
-		}
+		menu->addMenu(label("Convolution processing options"));
+		menu->addMenu(label("CPU management options"));
 		menu->addSeparator();
 		menu->addAction(label("Reset all global preferences"));
 		menu->addAction(label("Reset all file-specific preferences"));
@@ -1314,6 +1313,26 @@ void renderChromeScenes(SkinRenderContext& ctx)
 		QApplication::processEvents();
 		failures += saveGrab(menu, outDir, skinId, mode, QStringLiteral("menu"), QStringLiteral("settings")) ? 0 : 1;
 		delete menu;
+
+		struct EngineOption { const char* text; bool checked; };
+		struct Submenu { const char* state; EngineOption options[2]; };
+		for (const Submenu& submenu : {
+			Submenu{"convolutionoptions", {{"Ignore silence in convolution", true}, {"Multi-core convolution processing", true}}},
+			Submenu{"cpuoptions", {{"Adjust the minimum CPU speed while audio plays", true}, {"Process audio on efficiency cores only", false}}}})
+		{
+			QMenu* options = new QMenu();
+			options->setObjectName(QStringLiteral("GalleryMenu"));
+			for (const EngineOption& engineOption : submenu.options)
+			{
+				QAction* option = options->addAction(label(engineOption.text));
+				option->setCheckable(true);
+				option->setChecked(engineOption.checked);
+			}
+			options->show();
+			QApplication::processEvents();
+			failures += saveGrab(options, outDir, skinId, mode, QStringLiteral("menu"), QString::fromLatin1(submenu.state)) ? 0 : 1;
+			delete options;
+		}
 	}
 
 	// The Troubleshooting menu as MainWindow.ui builds it.

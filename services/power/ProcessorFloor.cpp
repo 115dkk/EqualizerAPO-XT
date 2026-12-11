@@ -227,6 +227,16 @@ namespace eapo::power
 						const auto value = policy.read(savedScheme, savedTarget);
 						if (!value || *value > 100)
 						{
+							// A scheme that is not the active one and cannot be read was
+							// deleted: nothing is left to restore, and keeping its marker
+							// would stop the management for good.
+							const auto active = schemeReader();
+							if (active && *active != savedScheme)
+							{
+								input.close();
+								removeMarker();
+								return true;
+							}
 							unavailable(L"could not read the saved processor minimum");
 							return false;
 						}
