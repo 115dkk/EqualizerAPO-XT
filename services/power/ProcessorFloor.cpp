@@ -94,11 +94,18 @@ namespace eapo::power
 					throw std::runtime_error("Processor floor event creation failed");
 			}
 
-			void unavailable(const wchar_t* reason)
+			// The audio service never rotates its log, so what happens in normal
+			// operation (ready, raised, lowered, restored, on battery, another
+			// process has the setting) is trace output. Only what keeps the
+			// management from working is logged, once until it works again.
+			void unavailable(const wchar_t* reason, bool routine = false)
 			{
 				if (!unavailableLogged)
 				{
-					LogF(L"Processor minimum management: unavailable: %s", reason);
+					if (routine)
+						TraceF(L"Processor minimum management: unavailable: %s", reason);
+					else
+						LogF(L"Processor minimum management: unavailable: %s", reason);
 					unavailableLogged = true;
 				}
 			}
@@ -215,7 +222,7 @@ namespace eapo::power
 					}
 				}
 				if (!ownsMutex)
-					unavailable(L"another process owns the setting or the ownership mutex is unavailable");
+					unavailable(L"another process owns the setting or the ownership mutex is unavailable", true);
 				return ownsMutex;
 			}
 
@@ -268,7 +275,7 @@ namespace eapo::power
 								unavailable(L"could not restore the saved processor minimum");
 								return false;
 							}
-							LogF(L"Processor minimum restored to %u%%", savedBase);
+							TraceF(L"Processor minimum restored to %u%%", savedBase);
 						}
 						else if (*value == savedBase && (savedPrevious > savedBase || savedWanted > savedBase))
 						{
@@ -331,7 +338,7 @@ namespace eapo::power
 					return false;
 				if (!policy.onMains())
 				{
-					unavailable(L"running on battery or power status unavailable");
+					unavailable(L"running on battery or power status unavailable", true);
 					return false;
 				}
 				const auto currentScheme = schemeReader();
@@ -352,7 +359,7 @@ namespace eapo::power
 				governor.rebase(base);
 				ready = true;
 				unavailableLogged = false;
-				LogF(L"Processor minimum management: ready, %s cores, base %u%%",
+				TraceF(L"Processor minimum management: ready, %s cores, base %u%%",
 					target == CoreClass::Performance ? L"performance" : L"efficiency", base);
 				return true;
 			}
@@ -430,7 +437,7 @@ namespace eapo::power
 				restorePending = false;
 				removeMarker();
 				dropOwnership();
-				LogF(L"Processor minimum restored to %u%%", base);
+				TraceF(L"Processor minimum restored to %u%%", base);
 				return true;
 			}
 
@@ -508,7 +515,7 @@ namespace eapo::power
 					{
 						applyPending = false;
 						unavailableLogged = false;
-						LogF(L"Processor minimum applied at %u%%", wanted);
+						TraceF(L"Processor minimum applied at %u%%", wanted);
 					}
 					return;
 				}
@@ -572,7 +579,7 @@ namespace eapo::power
 				const bool raised = wanted > last;
 				last = wanted;
 				applyPending = false;
-				LogF(raised ? L"Processor minimum raised to %u%%" : L"Processor minimum lowered to %u%%", wanted);
+				TraceF(raised ? L"Processor minimum raised to %u%%" : L"Processor minimum lowered to %u%%", wanted);
 			}
 
 			void serve() noexcept

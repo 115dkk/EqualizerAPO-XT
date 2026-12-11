@@ -1951,7 +1951,8 @@ Write-Phase "processor-minimum: what the audio service could do with the power p
 $floorLog = "C:\Windows\ServiceProfiles\LocalService\AppData\Local\Temp\EqualizerAPO.log"
 $floorLines = @()
 if (Test-Path -LiteralPath $floorLog) {
-    $floorLines = @(Select-String -LiteralPath $floorLog -Pattern "Processor minimum" | ForEach-Object { ($_.Line -replace '^.*\): ', '').Trim() } | Select-Object -Unique)
+    # The manager's routine lines are trace output (this gate turns it on).
+    $floorLines = @(Select-String -LiteralPath $floorLog -Pattern "Processor minimum" | ForEach-Object { ($_.Line -replace '^.*\): (\(TRACE\) )?', '').Trim() } | Select-Object -Unique)
 }
 $floorEngineRan = (Test-Path -LiteralPath $floorLog) -and [bool](Select-String -LiteralPath $floorLog -Pattern "Loading configuration" -Quiet)
 $floorReady = @($floorLines | Where-Object { $_ -like "Processor minimum management: ready*" }).Count -gt 0
