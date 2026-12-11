@@ -46,6 +46,15 @@ void BenchSkinPainter::setActiveTheme(const QString& skinId, bool dark)
 	activePainter() = forSkin(skinId);
 }
 
+void BenchSkinPainter::setHeritageTheme()
+{
+	// The plain forms of the flat skin (a card, a line, ordinary type) in
+	// the classic light colours: nothing in them belongs to a skin's own
+	// instrument.
+	DeviceSkinPainter::setHeritageTheme();
+	activePainter() = flatBenchSkinPainter();
+}
+
 const BenchSkinPainter* BenchSkinPainter::active()
 {
 	return activePainter();

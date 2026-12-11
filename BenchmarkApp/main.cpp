@@ -20,11 +20,17 @@
 
 #include <QApplication>
 #include <QDir>
+#include <QSettings>
+#include <QStyle>
+#include <QStyleHints>
 #include <QLayout>
 #include <QTranslator>
 
 #include "BenchFixtures.h"
 #include "BenchWindow.h"
+#include "DeviceSelector/DeviceCaption.h"
+#include "services/registry/RegistryPaths.h"
+#include "services/settings/EditorSettings.h"
 #include "Editor/skins/SkinThemeData.h"
 #include "skins/BenchSkinPainter.h"
 
@@ -40,6 +46,25 @@ void dress(QApplication& app, const QString& skinId, bool dark)
 {
 	SkinThemeData::applyToApplication(app, skinId, dark);
 	BenchSkinPainter::setActiveTheme(skinId, dark);
+}
+
+// The skin the user picked in the Editor, the Legacy editor's classic look
+// when the Editor runs that, and the Editor's choice of caption: the same
+// rules Device Selector follows.
+void applyEditorTheme(QApplication& app)
+{
+	QSettings settings(QString::fromWCharArray(EDITOR_REGPATH), QSettings::NativeFormat);
+	if (EditorSettings::readListMode(settings) == EditorSettings::ListMode::LegacyEditor)
+	{
+		BenchSkinPainter::setHeritageTheme();
+		if (QGuiApplication::styleHints()->colorScheme() == Qt::ColorScheme::Dark)
+			app.setStyle(QStringLiteral("fusion"));
+		return;
+	}
+	const bool systemDark = QGuiApplication::styleHints()->colorScheme() == Qt::ColorScheme::Dark;
+	const EditorSettings::SkinChoice choice = EditorSettings::readSkinChoice(settings, systemDark);
+	dress(app, choice.id, choice.dark);
+	DeviceCaption::enable(!settings.value(QLatin1String(EditorSettings::Keys::NativeTitleBar), false).toBool());
 }
 
 bool saveShot(BenchWindow& window, const QString& file)
@@ -72,6 +97,8 @@ int runShots(QApplication& app, const QString& out)
 		fprintf(stderr, "BenchmarkApp shots: cannot create %s\n", qPrintable(outDir.absolutePath()));
 		return 2;
 	}
+	// The captions a skinned session sees.
+	DeviceCaption::enable(true);
 	int failures = 0;
 	for (const QString& skinId : SkinThemeData::ids())
 	{
@@ -93,6 +120,19 @@ int runShots(QApplication& app, const QString& out)
 			if (!saveShot(window, outDir.filePath(QStringLiteral("bench_%1_%2_conditions.png").arg(skinId, mode))))
 				failures++;
 		}
+	}
+	// The Legacy editor look: no sheet, the style's own palette, the native
+	// caption, neutral forms.
+	app.setStyleSheet(QString());
+	app.setPalette(app.style()->standardPalette());
+	DeviceCaption::enable(false);
+	BenchSkinPainter::setHeritageTheme();
+	for (const QString& name : BenchFixtures::names())
+	{
+		BenchWindow window;
+		window.setScene(BenchFixtures::scene(name));
+		if (!saveShot(window, outDir.filePath(QStringLiteral("bench_heritage_light_%1.png").arg(name))))
+			failures++;
 	}
 	fprintf(stderr, "BenchmarkApp shots: %d failures\n", failures);
 	return failures == 0 ? 0 : 1;
@@ -118,10 +158,14 @@ int main(int argc, char* argv[])
 	if (!shots.isEmpty())
 		return runShots(app, shots);
 
-	QString skinId = argumentAfter(args, QStringLiteral("--skin"));
+	const QString skinId = argumentAfter(args, QStringLiteral("--skin"));
 	if (skinId.isEmpty())
-		skinId = QStringLiteral("studio");
-	dress(app, skinId, !args.contains(QStringLiteral("--light")));
+		applyEditorTheme(app);
+	else
+	{
+		dress(app, skinId, !args.contains(QStringLiteral("--light")));
+		DeviceCaption::enable(true);
+	}
 
 	QString sceneName = argumentAfter(args, QStringLiteral("--scene"));
 	if (sceneName.isEmpty())

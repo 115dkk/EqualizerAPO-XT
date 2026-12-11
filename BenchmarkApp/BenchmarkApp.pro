@@ -22,6 +22,12 @@ SOURCES += \
 	../Editor/skins/matrix/MatrixTitleBarChrome.cpp \
 	../Editor/skins/rack/RackTitleBarChrome.cpp \
 	../Editor/skins/studio/StudioTitleBarChrome.cpp \
+	../platform/qt/TintedIcon.cpp \
+	../Editor/widgets/DialogChrome.cpp \
+	../Editor/phone/PhoneLayout.cpp \
+	../Editor/widgets/TitleBar.cpp \
+	../Editor/widgets/TitleBarSkin.cpp \
+	../DeviceSelector/DeviceCaption.cpp \
 	../DeviceSelector/DisclosureHeader.cpp \
 	../DeviceSelector/SkinButton.cpp \
 	../DeviceSelector/skins/DeviceSkinPainter.cpp \
@@ -48,6 +54,14 @@ HEADERS += \
 	../Editor/skins/matrix/MatrixTitleBarChrome.h \
 	../Editor/skins/rack/RackTitleBarChrome.h \
 	../Editor/skins/studio/StudioTitleBarChrome.h \
+	../platform/qt/TintedIcon.h \
+	../Editor/helpers/WindowFrameHitTest.h \
+	../Editor/widgets/DialogChrome.h \
+	../Editor/phone/PhoneLayout.h \
+	../Editor/widgets/TitleBar.h \
+	../Editor/widgets/ButtonName.h \
+	../Editor/widgets/TitleBarSkin.h \
+	../DeviceSelector/DeviceCaption.h \
 	../DeviceSelector/DisclosureHeader.h \
 	../DeviceSelector/SkinButton.h \
 	../DeviceSelector/skins/DeviceSkinPainter.h \

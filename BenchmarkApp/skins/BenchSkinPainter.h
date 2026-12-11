@@ -45,6 +45,9 @@ public:
 
 	static const BenchSkinPainter* forSkin(const QString& skinId);
 	static void setActiveTheme(const QString& skinId, bool dark);
+	// The Editor's Legacy editor look: neutral forms in classic light colours
+	// instead of a skin instrument, as Device Selector does.
+	static void setHeritageTheme();
 	static const BenchSkinPainter* active();
 
 	// The window's own margins and the gap between its parts.

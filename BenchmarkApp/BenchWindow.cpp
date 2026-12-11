@@ -12,6 +12,7 @@
 #include <QLabel>
 #include <QPainter>
 
+#include "DeviceSelector/DeviceCaption.h"
 #include "DeviceSelector/DisclosureHeader.h"
 #include "DeviceSelector/SkinButton.h"
 #include "platform/qt/HoverProgress.h"
@@ -170,8 +171,12 @@ void BenchVerdict::paintEvent(QPaintEvent*)
 }
 
 BenchWindow::BenchWindow(QWidget* parent)
-	: QWidget(parent)
+	: QDialog(parent)
 {
+	// A window of its own, not a dialog over something: it can be minimized
+	// and has no "?" button.
+	setWindowFlags(Qt::Window | Qt::WindowTitleHint | Qt::WindowSystemMenuHint | Qt::WindowMinimizeButtonHint
+		| Qt::WindowCloseButtonHint);
 	setWindowTitle(QStringLiteral("EQ APO XT Benchmark"));
 	const BenchSkinPainter* skin = BenchSkinPainter::active();
 
@@ -239,6 +244,9 @@ BenchWindow::BenchWindow(QWidget* parent)
 	connect(conditionsHeader, &DisclosureHeader::toggled, conditions, &QWidget::setVisible);
 
 	column->addStretch(1);
+
+	// After the last window-flag change: the chrome creates the native window.
+	DeviceCaption::mount(this);
 }
 
 void BenchWindow::setScene(const BenchScene& newScene)

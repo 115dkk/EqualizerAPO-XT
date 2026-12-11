@@ -13,6 +13,7 @@
 
 #pragma once
 
+#include <QDialog>
 #include <QWidget>
 
 #include "BenchModel.h"
@@ -89,7 +90,7 @@ private:
 	DevicePanelState state;
 };
 
-class BenchWindow : public QWidget
+class BenchWindow : public QDialog
 {
 	Q_OBJECT
 
