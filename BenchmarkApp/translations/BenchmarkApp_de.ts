@@ -64,6 +64,18 @@
         <translation>Messung läuft</translation>
     </message>
     <message>
+        <source>It plays without dropouts, but the output clips</source>
+        <translation>Sie spielt ohne Aussetzer, aber der Ausgang übersteuert</translation>
+    </message>
+    <message>
+        <source>%1 samples went over full scale. The loudest reached %2 dB.</source>
+        <translation>%1 Samples lagen über der Vollaussteuerung. Der höchste Wert war %2 dB.</translation>
+    </message>
+    <message>
+        <source>Lower the preamp by %1 dB or more.</source>
+        <translation>Senken Sie den Vorverstärker um mindestens %1 dB.</translation>
+    </message>
+    <message>
         <source>%1 of %2 seconds done.</source>
         <translation>%1 von %2 Sekunden sind vergangen.</translation>
     </message>

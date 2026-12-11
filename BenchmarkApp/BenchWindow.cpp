@@ -115,6 +115,16 @@ void BenchPart::leaveEvent(QEvent* event)
 	QWidget::leaveEvent(event);
 }
 
+BenchBare::BenchBare(QWidget* parent)
+	: QWidget(parent)
+{
+	setAttribute(Qt::WA_NoSystemBackground, true);
+}
+
+void BenchBare::paintEvent(QPaintEvent*)
+{
+}
+
 BenchVerdict::BenchVerdict(QWidget* parent)
 	: QWidget(parent)
 {
@@ -200,7 +210,7 @@ BenchWindow::BenchWindow(QWidget* parent)
 	conditionsHeader->setTitle(benchText("Conditions"));
 	column->addWidget(conditionsHeader);
 
-	conditions = new QWidget(this);
+	conditions = new BenchBare(this);
 	QHBoxLayout* form = new QHBoxLayout(conditions);
 	form->setContentsMargins(26, 0, 0, 4);
 	form->setSpacing(8);
