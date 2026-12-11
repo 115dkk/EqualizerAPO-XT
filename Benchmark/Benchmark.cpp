@@ -28,19 +28,16 @@
 #include <exception>
 #include <iostream>
 #include <fstream>
-#include <algorithm>
 #include <iomanip>
-#include <numeric>
 #include <cmath>
-#include <numbers>
 #include <string>
 #include <vector>
-#include <avrt.h>
 #include <tclap/CmdLine.h>
 
 #include "version.h"
 #include "engine/FilterEngine.h"
 #include "services/logging/Logging.h"
+#include "diagnostics/benchmark/MeasurementRun.h"
 #include "diagnostics/performance/PrecisionTimer.h"
 #include "runtime/memory/AlignedMemory.h"
 #include "runtime/concurrency/RealtimeFanOut.h"
@@ -177,7 +174,6 @@ int main(int argc, char** argv)
 			channelCount = channelArg.getValue();
 			float sweepFrom = fromArg.getValue();
 			float sweepTo = toArg.getValue();
-			float sweepDiff = sweepTo - sweepFrom;
 			length = lengthArg.getValue();
 			frameCount = (unsigned)(length * sampleRate);
 
@@ -186,15 +182,7 @@ int main(int argc, char** argv)
 			PrecisionTimer timer;
 			timer.start();
 
-			buf.resize((size_t)frameCount * channelCount);
-			for (unsigned i = 0; i < frameCount; i++)
-			{
-				double t = i * 1.0 / sampleRate;
-				float s = static_cast<float>(sin(((sweepFrom + sweepDiff * (t / length) / 2) * t) * 2 * std::numbers::pi_v<double>));
-
-				for (unsigned j = 0; j < channelCount; j++)
-					buf[i * channelCount + j] = s;
-			}
+			eapo::bench::fillLinearSweep(buf, frameCount, channelCount, sampleRate, sweepFrom, sweepTo, length);
 
 			double genTime = timer.stop();
 			cout << "Generating sweep took " << genTime << " seconds\n";
@@ -275,89 +263,29 @@ int main(int argc, char** argv)
 					<< "-frame batch: they are processed once after the timed batches and written to the output,"
 					" but left out of the timings so every measured batch stays comparable.\n";
 
-			vector<double> batchTimes;
-			batchTimes.reserve(((size_t)timedFrameCount / batchsize) * repeatCount);
-
-			timer.start();
-
-			PrecisionTimer batchTimer;
-			// Where the scheduler ran the batches: shows whether --efficiency-cores
-			// kept the processing thread on those cores.
-			vector<size_t> batchesOnProcessor(256, 0);
-			const bool realtime = realtimeArg.getValue();
-			const HANDLE paceTimer = realtime ? CreateWaitableTimerExW(nullptr, nullptr,
-				CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS) : nullptr;
-			// The audio service calls the engine on an MMCSS thread; the class decides
-			// which cores and clock speed Windows gives a thread that sleeps most of
-			// the time, so a paced run asks for the same class.
-			DWORD mmcssTaskIndex = 0;
-			const HANDLE mmcssTask = realtime ? AvSetMmThreadCharacteristicsW(L"Pro Audio", &mmcssTaskIndex) : nullptr;
-			if (realtime && mmcssTask == nullptr)
-				cout << "MMCSS registration failed (error " << GetLastError() << "); the paced run uses a normal thread\n";
-			LARGE_INTEGER paceFrequency = {}, paceStart = {};
-			QueryPerformanceFrequency(&paceFrequency);
-			QueryPerformanceCounter(&paceStart);
-			unsigned long long pacedBatches = 0;
-			for (unsigned r = 0; r < repeatCount; r++)
-			{
-				for (unsigned i = 0; i < timedFrameCount; i += batchsize)
-				{
-					batchTimer.start();
-					engine.process(buf2.data() + i * channelCount, buf.data() + i * channelCount, batchsize);
-					batchTimes.push_back(batchTimer.stop());
-					++batchesOnProcessor[GetCurrentProcessorNumber() % batchesOnProcessor.size()];
-					if (paceTimer != nullptr)
-					{
-						// Wait for the start of the next batch on the audio clock. A late
-						// batch is not waited for; the schedule itself never drifts.
-						++pacedBatches;
-						LARGE_INTEGER now = {};
-						QueryPerformanceCounter(&now);
-						const double due = static_cast<double>(pacedBatches) * batchsize / sampleRate;
-						const double elapsed = static_cast<double>(now.QuadPart - paceStart.QuadPart) / paceFrequency.QuadPart;
-						if (due > elapsed)
-						{
-							LARGE_INTEGER wait = {};
-							wait.QuadPart = -static_cast<LONGLONG>((due - elapsed) * 1e7);
-							if (wait.QuadPart < 0 && SetWaitableTimer(paceTimer, &wait, 0, nullptr, nullptr, FALSE))
-								WaitForSingleObject(paceTimer, INFINITE);
-						}
-					}
-				}
-			}
-
-			double time = timer.stop();
-			if (paceTimer != nullptr)
-				CloseHandle(paceTimer);
-			if (mmcssTask != nullptr)
-				AvRevertMmThreadCharacteristics(mmcssTask);
+			eapo::bench::TimedRunOptions runOptions;
+			runOptions.batchSize = batchsize;
+			runOptions.repeatCount = repeatCount;
+			runOptions.sampleRate = sampleRate;
+			runOptions.realtime = realtimeArg.getValue();
+			eapo::bench::TimedRunResult timedRun = eapo::bench::runTimedBatches(engine,
+				buf.data(), buf2.data(), channelCount, timedFrameCount, runOptions);
+			if (timedRun.mmcssFailed)
+				cout << "MMCSS registration failed (error " << timedRun.mmcssError
+					<< "); the paced run uses a normal thread\n";
+			const vector<double>& batchTimes = timedRun.batchSeconds;
+			const vector<size_t>& batchesOnProcessor = timedRun.batchesOnProcessor;
 
 			if (profileEnabled)
 				PerfProfile::disable();
 
-			// The tail continues the last repetition as one whole batch padded
-			// with silence, and only its first tailFrames frames are kept. A
-			// shorter block would not do: the convolution filters are built for
-			// one block length and mute any other (ConvolverBank::admit), which
-			// is harmless in the audio service, where LockForProcess fixes the
-			// length, but would silence a rendered impulse response's end here.
-			// Every filter is causal, so the padding does not change the kept
-			// frames.
-			if (batchPlan.tailFrames > 0)
-			{
-				vector<float> tailIn((size_t)batchsize * channelCount, 0.0f);
-				vector<float> tailOut((size_t)batchsize * channelCount, 0.0f);
-				const size_t tailSamples = (size_t)batchPlan.tailFrames * channelCount;
-				std::copy_n(buf.data() + (size_t)timedFrameCount * channelCount, tailSamples, tailIn.data());
-				engine.process(tailOut.data(), tailIn.data(), batchsize);
-				std::copy_n(tailOut.data(), tailSamples, buf2.data() + (size_t)timedFrameCount * channelCount);
-			}
+			eapo::bench::renderTail(engine, buf.data(), buf2.data(), channelCount,
+				timedFrameCount, batchPlan.tailFrames, batchsize);
 
 			if (timedFrameCount > 0)
 			{
 				const double totalAudio = static_cast<double>(timedFrameCount) / sampleRate * repeatCount;
-				// A paced run sleeps between batches, so only the batches themselves count.
-				const double busy = realtime ? std::accumulate(batchTimes.begin(), batchTimes.end(), 0.0) : time;
+				const double busy = timedRun.busySeconds;
 				cout << timedFrameCount * channelCount * repeatCount << " samples processed in " << busy << " seconds\n";
 				cout << "This is equivalent to " << 100.0f * busy / totalAudio << "% CPU load (one core) when processing in real time\n";
 			}
@@ -378,22 +306,14 @@ int main(int argc, char** argv)
 
 			if (!batchTimes.empty())
 			{
-				vector<double> sorted = batchTimes;
-				std::sort(sorted.begin(), sorted.end());
-				auto pick = [&](double pct) {
-					size_t n = sorted.size();
-					size_t idx = (size_t)(pct * (n - 1));
-					return sorted[idx];
-				};
-				double sum = std::accumulate(sorted.begin(), sorted.end(), 0.0);
-				double mean = sum / sorted.size();
-				cout << "Batch timings (n=" << sorted.size() << ", " << batchsize << " frames each, microseconds):\n";
-				cout << "  min:    " << sorted.front() * 1e6 << "\n";
-				cout << "  median: " << pick(0.50) * 1e6 << "\n";
-				cout << "  mean:   " << mean * 1e6 << "\n";
-				cout << "  p95:    " << pick(0.95) * 1e6 << "\n";
-				cout << "  p99:    " << pick(0.99) * 1e6 << "\n";
-				cout << "  max:    " << sorted.back() * 1e6 << "\n";
+				const eapo::bench::BatchStatistics statistics = eapo::bench::summarizeBatches(batchTimes);
+				cout << "Batch timings (n=" << statistics.count << ", " << batchsize << " frames each, microseconds):\n";
+				cout << "  min:    " << statistics.min * 1e6 << "\n";
+				cout << "  median: " << statistics.median * 1e6 << "\n";
+				cout << "  mean:   " << statistics.mean * 1e6 << "\n";
+				cout << "  p95:    " << statistics.p95 * 1e6 << "\n";
+				cout << "  p99:    " << statistics.p99 * 1e6 << "\n";
+				cout << "  max:    " << statistics.max * 1e6 << "\n";
 			}
 
 			if (profileEnabled)
@@ -424,16 +344,9 @@ int main(int argc, char** argv)
 			}
 
 			const bool integerOutput = benchmarkOutputFormatIsInteger(*outputFormat);
-			size_t clipCount = 0;
-			float maxLevel = 0;
-			for (size_t i = 0; i < buf2.size(); i++)
-			{
-				float f = fabs(buf2[i]);
-				if (f > maxLevel)
-					maxLevel = f;
-				if (f > 1.0f)
-					clipCount++;
-			}
+			const eapo::bench::OutputLevel outputLevel = eapo::bench::measureOutputLevel(buf2.data(), buf2.size());
+			const size_t clipCount = outputLevel.samplesAboveFullScale;
+			const float maxLevel = outputLevel.peak;
 
 			if (maxLevel > 0.0f)
 				cout << "Max output level: " << maxLevel << " (" << log10(maxLevel) * 20.0f << " dB)";

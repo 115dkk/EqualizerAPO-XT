@@ -279,6 +279,9 @@
     <ClInclude Include="platform\windows\GuidText.h">
       <Filter>platform</Filter>
     </ClInclude>
+    <ClInclude Include="diagnostics\benchmark\MeasurementRun.h">
+      <Filter>diagnostics</Filter>
+    </ClInclude>
     <ClInclude Include="diagnostics\performance\BlockTiming.h">
       <Filter>diagnostics</Filter>
     </ClInclude>
@@ -699,6 +702,9 @@
     <ClCompile Include="services\power\ProcessorFloor.cpp"><Filter>services</Filter></ClCompile>
     <ClCompile Include="runtime\concurrency\RealtimeFanOut.cpp">
       <Filter>runtime</Filter>
+    </ClCompile>
+    <ClCompile Include="diagnostics\benchmark\MeasurementRun.cpp">
+      <Filter>diagnostics</Filter>
     </ClCompile>
     <ClCompile Include="diagnostics\performance\PerfProfile.cpp">
       <Filter>diagnostics</Filter>

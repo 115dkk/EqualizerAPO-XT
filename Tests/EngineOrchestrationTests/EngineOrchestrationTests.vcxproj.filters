@@ -90,6 +90,9 @@
     <ClCompile Include="DitherEngineTests.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="MeasurementRunTests.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="RealLatencyTests.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
