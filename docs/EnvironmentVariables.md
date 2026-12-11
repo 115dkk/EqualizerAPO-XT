@@ -185,6 +185,13 @@ Both are kill switches for the field and the control arms of the
   being read instead, as zDolbi Surround Upmixer announces its parameters from
   inside the host's state read (#554). Unset, the state is the plain 16-byte
   blob. Not meant to be set by hand.
+- `EAPO_XT_TEST_NO_CPU_OPTIONS` — set by the test executables that build
+  engines (`EngineOrchestrationTests`, `HybridConvTests`, `AsioTests`,
+  `AudioRegressionTests`) at the start of `main`, and inherited by the
+  processes they start. With it set, an engine ignores the two CPU
+  management options whatever the registry holds, so a test run never
+  changes the machine's power plan or thread placement. Not meant to be set
+  by hand.
 - `EAPO_XT_TEST_IMPORT_DIR` / `EAPO_XT_TEST_INCLUDE_DIR` — set by
   `EditorLogicTests` (`ConfigImportTests.cpp`) and `EngineOrchestrationTests`
   (`ConfigLoadTests.cpp`) themselves, so a test config can write

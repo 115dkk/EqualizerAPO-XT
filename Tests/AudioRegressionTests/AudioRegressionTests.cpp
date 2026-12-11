@@ -935,6 +935,9 @@ int runAudioRegressionTests(int argc, char** argv)
 
 int main(int argc, char** argv)
 {
+	// The engines built here must not manage this machine's power plan or bind
+	// threads (docs/EnvironmentVariables.md).
+	SetEnvironmentVariableW(L"EAPO_XT_TEST_NO_CPU_OPTIONS", L"1");
 	try
 	{
 		return runAudioRegressionTests(argc, argv);

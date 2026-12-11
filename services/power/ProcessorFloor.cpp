@@ -102,9 +102,12 @@ namespace eapo::power
 				}
 			}
 
+			// The marker belongs to whichever process holds the setting: another
+			// process of the same account shares the file, and its raised value
+			// must stay recoverable.
 			void removeMarker() noexcept
 			{
-				if (!markerPath.empty())
+				if (ownsMutex && !markerPath.empty())
 					DeleteFileW(markerPath.c_str());
 			}
 
@@ -330,8 +333,8 @@ namespace eapo::power
 				last = base;
 				applyPending = false;
 				restorePending = false;
-				dropOwnership();
 				removeMarker();
+				dropOwnership();
 				LogF(L"Processor minimum restored to %u%%", base);
 				return true;
 			}

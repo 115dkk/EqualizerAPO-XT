@@ -3470,6 +3470,9 @@ namespace
 
 int main()
 {
+	// The engines built here must not manage this machine's power plan or bind
+	// threads (docs/EnvironmentVariables.md).
+	SetEnvironmentVariableW(L"EAPO_XT_TEST_NO_CPU_OPTIONS", L"1");
 	Logging::set(stderr, false, false, false);
 	try
 	{

@@ -1936,11 +1936,15 @@ $floorLines = @()
 if (Test-Path -LiteralPath $floorLog) {
     $floorLines = @(Select-String -LiteralPath $floorLog -Pattern "Processor minimum" | ForEach-Object { ($_.Line -replace '^.*\): ', '').Trim() } | Select-Object -Unique)
 }
+$floorEngineRan = (Test-Path -LiteralPath $floorLog) -and [bool](Select-String -LiteralPath $floorLog -Pattern "Loading configuration" -Quiet)
 $floorReady = @($floorLines | Where-Object { $_ -like "Processor minimum management: ready*" }).Count -gt 0
 $summary.processorMinimum = [ordered]@{ ready = $floorReady; lines = $floorLines }
 $floorLines | ForEach-Object { Write-Host "  $_" }
-if ($floorReady) {
-    Write-Host "processor-minimum: the audio service read the power plan, may write it, and took ownership of the setting"
+if (-not $floorEngineRan) {
+    # A partial run (-Phases) may never install the APO into the audio service.
+    Write-Host "processor-minimum: skipped, no engine ran inside the audio service in this run"
+} elseif ($floorReady) {
+    Write-Host "processor-minimum: the audio service read the power plan and may write it"
 } else {
     # The hosted runner's audio service reported 'ready' on 2026-12-11; a
     # service that cannot manage the setting would leave the option,
