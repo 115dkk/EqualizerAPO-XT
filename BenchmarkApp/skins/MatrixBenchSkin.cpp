@@ -131,7 +131,8 @@ public:
 		};
 		post(QStringLiteral("CFG"), s.config);
 		x += 22;
-		post(QStringLiteral("OUT"), s.connection);
+		if (s.hasDevice())
+			post(QStringLiteral("OUT"), s.connection);
 		x += 10;
 		painter.setFont(bodyFont);
 		painter.setPen(muted);

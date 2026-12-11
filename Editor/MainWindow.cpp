@@ -539,6 +539,57 @@ void MainWindow::showManualCheckNotice(ManualCheckNotice notice)
 
 #endif
 
+#ifdef Q_OS_WIN
+// Opens EQ APO XT Benchmark on the open configuration and the device chosen
+// for the analysis. It measures the file on disk, so unsaved changes are
+// saved first or the benchmark is not opened.
+void MainWindow::on_actionOpenBenchmark_triggered()
+{
+	OpenDocument* document = documentForTable(currentFilterTable());
+	if (document != nullptr)
+	{
+		commitPendingEdits();
+		flushPendingInstantSave(ui->tabWidget->currentIndex());
+		if (document->state.dirty())
+		{
+			QMessageBox messageBox(this);
+			messageBox.setWindowTitle(tr("Unsaved changes"));
+			messageBox.setText(tr("The configuration file %0 has unsaved changes.").arg(document->state.path().isEmpty()
+				? document->state.tabText() : document->state.path()));
+			messageBox.setInformativeText(tr("The benchmark measures the saved file. Do you want to save the changes first?"));
+			messageBox.setIcon(QMessageBox::Question);
+			messageBox.setStandardButtons(QMessageBox::Save | QMessageBox::Cancel);
+			messageBox.setDefaultButton(QMessageBox::Save);
+			messageBox.setEscapeButton(QMessageBox::Cancel);
+			messageBox.setWindowFlags(Qt::Dialog | Qt::CustomizeWindowHint | Qt::WindowTitleHint | Qt::WindowCloseButtonHint);
+			if (messageBox.exec() != QMessageBox::Save)
+				return;
+			on_actionSave_triggered();
+			// Save As was cancelled, or the file could not be written.
+			if (document->state.dirty() || document->state.path().isEmpty())
+				return;
+		}
+	}
+
+	QString configPath = document != nullptr ? document->state.path() : QString();
+	if (configPath.isEmpty())
+		configPath = configDir.absoluteFilePath("config.txt");
+	QStringList arguments{QStringLiteral("--config"), QDir::toNativeSeparators(configPath)};
+	shared_ptr<AbstractAPOInfo> selectedDevice;
+	int channelMask = 0;
+	getDeviceAndChannelMask(&selectedDevice, &channelMask);
+	if (selectedDevice != nullptr)
+		arguments << QStringLiteral("--device") << QString::fromStdWString(selectedDevice->getDeviceGuid());
+
+	const QString program = QDir::toNativeSeparators(QCoreApplication::applicationDirPath() + "/BenchmarkApp.exe");
+	if (!QProcess::startDetached(program, arguments, QCoreApplication::applicationDirPath()))
+	{
+		QMessageBox::warning(this, tr("Benchmark"),
+			tr("The benchmark could not be opened. Install the program again to restore %0.").arg(program));
+	}
+}
+#endif
+
 void MainWindow::on_actionReportProblem_triggered()
 {
 	QDesktopServices::openUrl(QUrl(QStringLiteral(EAPO_REPO_URL "/issues/new")));

@@ -34,10 +34,6 @@
 
 namespace
 {
-QString benchText(const char* text)
-{
-	return QCoreApplication::translate("Bench", text);
-}
 }
 
 BenchPart::BenchPart(Kind partKind, QWidget* parent)
@@ -203,7 +199,7 @@ BenchWindow::BenchWindow(QWidget* parent)
 	subject = new BenchPart(BenchPart::Kind::Subject, this);
 	subject->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
 	head->addWidget(subject, 0, Qt::AlignVCenter);
-	measure = new SkinButton(benchText("Measure"), true, this);
+	measure = new SkinButton(Bench::tr("Measure"), true, this);
 	head->addWidget(measure, 0, Qt::AlignVCenter);
 	head->addStretch(1);
 	column->addLayout(head);
@@ -227,8 +223,8 @@ BenchWindow::BenchWindow(QWidget* parent)
 
 	QHBoxLayout* actions = new QHBoxLayout;
 	actions->setSpacing(10);
-	saveResponse = new SkinButton(benchText("Save impulse response..."), false, this);
-	saveRecord = new SkinButton(benchText("Save record..."), false, this);
+	saveResponse = new SkinButton(Bench::tr("Save impulse response..."), false, this);
+	saveRecord = new SkinButton(Bench::tr("Save record..."), false, this);
 	actions->addWidget(saveResponse);
 	actions->addWidget(saveRecord);
 	actions->addStretch(1);
@@ -239,7 +235,7 @@ BenchWindow::BenchWindow(QWidget* parent)
 	notice->hide();
 
 	conditionsHeader = new DisclosureHeader(this);
-	conditionsHeader->setTitle(benchText("Conditions"));
+	conditionsHeader->setTitle(Bench::tr("Conditions"));
 	column->addWidget(conditionsHeader);
 
 	conditions = new BenchBare(this);
@@ -256,16 +252,16 @@ BenchWindow::BenchWindow(QWidget* parent)
 		form->addSpacing(14);
 		return combo;
 	};
-	lengthChoice = addChoice(benchText("Length"));
+	lengthChoice = addChoice(Bench::tr("Length"));
 	for (int seconds : { 10, 30, 60, 300 })
-		lengthChoice->addItem(benchText("%1 seconds").arg(seconds), seconds);
+		lengthChoice->addItem(Bench::tr("%1 seconds").arg(seconds), seconds);
 	lengthChoice->setCurrentIndex(1);
 	// Only where the user chooses the buffer: an endpoint's is Windows' own.
-	bufferChoice = addChoice(benchText("Buffer"), &bufferLabel);
-	bufferChoice->addItem(benchText("As the device asks (%1 samples)").arg(480), 0);
-	limitChoice = addChoice(benchText("Impulse response up to"));
+	bufferChoice = addChoice(Bench::tr("Buffer"), &bufferLabel);
+	bufferChoice->addItem(Bench::tr("As the device asks (%1 samples)").arg(480), 0);
+	limitChoice = addChoice(Bench::tr("Impulse response up to"));
 	for (int seconds : { 5, 10, 30, 60 })
-		limitChoice->addItem(benchText("%1 seconds").arg(seconds), seconds);
+		limitChoice->addItem(Bench::tr("%1 seconds").arg(seconds), seconds);
 	limitChoice->setCurrentIndex(1);
 	form->addStretch(1);
 	column->addWidget(conditions);
@@ -299,12 +295,12 @@ void BenchWindow::setScene(const BenchScene& newScene)
 	chart->setVisible(scene.stage != BenchScene::Stage::Failed && !loading);
 	readouts->setVisible(!scene.readouts.isEmpty());
 	progress->setVisible(busy);
-	measure->setText(busy ? benchText("Stop") : benchText("Measure"));
+	measure->setText(busy ? Bench::tr("Stop") : Bench::tr("Measure"));
 	// A configuration that is loading cannot be interrupted: the engine
 	// returns when it has read it.
-	measure->setEnabled(!loading && (runner == nullptr || !hasTarget || target.deviceFound));
+	measure->setEnabled(!loading && scene.subject.hasDevice());
 	const bool measurable = scene.stage == BenchScene::Stage::Idle || scene.stage == BenchScene::Stage::Done;
-	saveResponse->setEnabled(!busy && measurable && (runner == nullptr || target.deviceFound));
+	saveResponse->setEnabled(!busy && measurable && scene.subject.hasDevice());
 	saveRecord->setEnabled(!busy && (runner == nullptr ? scene.stage == BenchScene::Stage::Done : scene.recordable));
 	if (lengthChoice != nullptr)
 	{
@@ -323,7 +319,6 @@ void BenchWindow::openConditions()
 void BenchWindow::setTarget(const BenchTarget& newTarget)
 {
 	target = newTarget;
-	hasTarget = true;
 	if (runner == nullptr)
 	{
 		runner = new BenchRunner(this);
@@ -336,9 +331,9 @@ void BenchWindow::setTarget(const BenchTarget& newTarget)
 
 	bufferChoice->clear();
 	if (target.deviceBufferFrames != 0)
-		bufferChoice->addItem(benchText("As the device asks (%1 samples)").arg(target.deviceBufferFrames), 0);
+		bufferChoice->addItem(Bench::tr("As the device asks (%1 samples)").arg(target.deviceBufferFrames), 0);
 	for (unsigned frames : { 64u, 128u, 256u, 512u, 1024u, 2048u, 4096u })
-		bufferChoice->addItem(benchText("%1 samples").arg(frames), frames);
+		bufferChoice->addItem(Bench::tr("%1 samples").arg(frames), frames);
 	if (target.deviceBufferFrames == 0)
 		bufferChoice->setCurrentIndex(3);
 	bufferChoice->setVisible(target.asio);
@@ -367,6 +362,8 @@ BenchScene BenchWindow::restingScene() const
 	if (!target.deviceFound)
 	{
 		s.stage = BenchScene::Stage::Failed;
+		s.subject.connection.clear();
+		s.subject.device.clear();
 		s.subject.facts.clear();
 		s.verdict = BenchScenes::deviceMissing();
 	}
@@ -536,8 +533,8 @@ void BenchWindow::saveResponseClicked()
 		return;
 	const QFileInfo config(target.configPath);
 	const QString suggested = QDir(config.absolutePath()).filePath(config.completeBaseName() + QStringLiteral("-response.wav"));
-	const QString path = QFileDialog::getSaveFileName(this, benchText("Save impulse response"), suggested,
-		benchText("WAV files (*.wav)"));
+	const QString path = QFileDialog::getSaveFileName(this, Bench::tr("Save impulse response"), suggested,
+		Bench::tr("WAV files (*.wav)"));
 	if (!path.isEmpty())
 		saveResponseTo(path);
 }
@@ -588,7 +585,7 @@ void BenchWindow::saveRecordClicked()
 	const QString stamp = QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmmss"));
 	const QString suggested = QDir(QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation))
 		.filePath(QStringLiteral("benchmark-%1-%2.json").arg(QFileInfo(target.configPath).completeBaseName(), stamp));
-	const QString path = QFileDialog::getSaveFileName(this, benchText("Save record"), suggested, benchText("JSON files (*.json)"));
+	const QString path = QFileDialog::getSaveFileName(this, Bench::tr("Save record"), suggested, Bench::tr("JSON files (*.json)"));
 	if (!path.isEmpty())
 		saveRecordTo(path);
 }

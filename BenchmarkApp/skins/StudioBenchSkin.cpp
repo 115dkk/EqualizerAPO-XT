@@ -96,7 +96,8 @@ public:
 		int x = rect.left() + lead.horizontalAdvance(s.config) + 13;
 		// A short still line between the file and the device it plays on.
 		painter.setPen(QPen(withAlpha(t.mutedText, 150), 1.0));
-		painter.drawLine(QPointF(x - 5.0, first.center().y() + 1.5), QPointF(x + 5.0, first.center().y() + 1.5));
+		if (s.hasDevice())
+			painter.drawLine(QPointF(x - 5.0, first.center().y() + 1.5), QPointF(x + 5.0, first.center().y() + 1.5));
 		x += 13;
 		painter.setFont(bodyFont);
 		painter.setPen(withAlpha(QColor(t.text), 225));

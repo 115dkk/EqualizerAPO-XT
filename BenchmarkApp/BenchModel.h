@@ -6,16 +6,23 @@
 
 /*
 	What the benchmark window shows, as plain data. The window fills these
-	from a measurement (in this mock-up, from BenchFixtures); the skin
+	from a measurement (BenchFixtures fills them for the shots); the skin
 	painters draw them and decide nothing.
 */
 
 #pragma once
 
+#include <QCoreApplication>
 #include <QString>
 #include <QVector>
 
 #include "DeviceSelector/skins/DeviceSkinPainter.h"
+
+// The translation context of every sentence in the window.
+class Bench
+{
+	Q_DECLARE_TR_FUNCTIONS(Bench)
+};
 
 // What is measured: the configuration and the device the Editor handed over.
 struct BenchSubject
@@ -24,6 +31,13 @@ struct BenchSubject
 	QString connection; // "Speakers"
 	QString device;     // "USB Audio DAC"
 	QString facts;      // "48000 Hz, 2 channels, buffers of 480 samples (10 ms)"
+
+	// False when the device to measure on was not found: the strip then
+	// shows the configuration alone, with no mark for a device.
+	bool hasDevice() const
+	{
+		return !connection.isEmpty() || !device.isEmpty();
+	}
 };
 
 // One number the measurement produced.

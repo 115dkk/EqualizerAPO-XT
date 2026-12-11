@@ -196,6 +196,7 @@ deps/
 /Qt/
 build-*/
 DeviceSelector/translations/DeviceSelector_*.qm
+BenchmarkApp/translations/BenchmarkApp_*.qm
 
 # Local build helpers
 aqt-settings.ini

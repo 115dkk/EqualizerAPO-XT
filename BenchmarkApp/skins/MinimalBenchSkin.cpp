@@ -89,13 +89,14 @@ public:
 			x += QFontMetrics(f).horizontalAdvance(text);
 		};
 		print(s.config, boldFont, body);
-		print(QStringLiteral(" @ "), font, muted);
+		if (s.hasDevice())
+			print(QStringLiteral(" @ "), font, muted);
 		print(s.connection, boldFont, body);
 		print(QStringLiteral("  ") + s.device, font, muted);
 		painter.setFont(font);
 		painter.setPen(muted);
 		painter.drawText(QRect(rect.left(), rect.top() + fm.height() + 4, rect.width(), fm.height()), Qt::AlignLeft | Qt::AlignVCenter,
-			QStringLiteral(":: ") + s.facts);
+			s.facts.isEmpty() ? QString() : QStringLiteral(":: ") + s.facts);
 		Q_UNUSED(bold);
 		painter.restore();
 	}

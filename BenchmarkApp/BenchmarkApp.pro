@@ -39,6 +39,8 @@ SOURCES += \
 	../DeviceSelector/skins/FlatDeviceSkin.cpp \
 	../DeviceSelector/skins/RackDeviceSkin.cpp \
 	../DeviceSelector/skins/MatrixDeviceSkin.cpp \
+	../Editor/helpers/CrashHandler.cpp \
+	../services/app/QtAppBootstrap.cpp \
 	../Editor/helpers/PluginUiThreadBridge.cpp \
 	../services/audio/AudioFormatProbe.cpp \
 	main.cpp \
@@ -73,6 +75,8 @@ HEADERS += \
 	../DeviceSelector/DisclosureHeader.h \
 	../DeviceSelector/SkinButton.h \
 	../DeviceSelector/skins/DeviceSkinPainter.h \
+	../Editor/helpers/CrashHandler.h \
+	../services/app/QtAppBootstrap.h \
 	../Editor/helpers/PluginUiThreadBridge.h \
 	../services/audio/AudioFormatProbe.h \
 	BenchFixtures.h \
@@ -89,7 +93,15 @@ RESOURCES += \
 
 TRANSLATIONS += \
 	translations/BenchmarkApp_de.ts \
-	translations/BenchmarkApp_ko.ts
+	translations/BenchmarkApp_en.ts \
+	translations/BenchmarkApp_fr.ts \
+	translations/BenchmarkApp_ko.ts \
+	translations/BenchmarkApp_zh_CN.ts
+
+# The window asks for no elevation: it reads the configuration and measures in
+# its own process. It loads plug-ins, so it carries no shadow-stack mark (see
+# DeviceSelector.pro).
+RC_FILE = BenchmarkApp.rc
 
 # Dependency paths with environment variable support and fallbacks, as in
 # Editor.pro: the engine in Common.lib needs FFTW, libsndfile and muparserx.

@@ -229,6 +229,7 @@ private slots:
 	void on_actionEfficiencyCoreProcessing_triggered(bool checked);
 	void on_actionRestartAudioService_triggered();
 	void on_actionCheckForUpdates_triggered();
+	void on_actionOpenBenchmark_triggered();
 #endif
 	void on_actionReportProblem_triggered();
 	void languageSelected(bool selected);

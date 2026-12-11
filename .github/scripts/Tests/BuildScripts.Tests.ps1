@@ -63,10 +63,11 @@ Describe "extracted build script decisions" {
             PlanOnly = $true
         }
         $regular = & $script @arguments
-        $regular.Apps | Should -Be @("Editor", "DeviceSelector")
-        @($regular.BuildDirectories.Keys) | Should -Be @("Editor", "DeviceSelector")
+        $regular.Apps | Should -Be @("Editor", "DeviceSelector", "BenchmarkApp")
+        @($regular.BuildDirectories.Keys) | Should -Be @("Editor", "DeviceSelector", "BenchmarkApp")
         $regular.BuildDirectories.Editor | Should -Be "build-Editor-x64"
         $regular.BuildDirectories.DeviceSelector | Should -Be "build-DeviceSelector-x64"
+        $regular.BuildDirectories.BenchmarkApp | Should -Be "build-BenchmarkApp-x64"
         $regular.ExtraQmakeArguments | Should -BeNullOrEmpty
 
         $asan = & $script @arguments -AddressSanitizer
@@ -101,6 +102,23 @@ Describe "extracted build script decisions" {
         $arm = & $script -WorkspaceRoot $root -Platform ARM64 -Simd avx2 -PlanOnly
         $arm.Simd | Should -Be "neon"
         $arm.QtRoot | Should -BeLike "*msvc2022_arm64"
+    }
+
+    It "plans the benchmark app gate: every canned scene and one measured run" {
+        $plan = & (Join-Path $PSScriptRoot "..\Invoke-BenchmarkAppGate.ps1") -WorkspaceRoot $root -PlanOnly
+        $plan.Executable | Should -BeLike "*build-BenchmarkApp-x64\release\BenchmarkApp.exe"
+        $plan.ShotArguments[0] | Should -Be "--shots"
+        # The scenes BenchFixtures::names() lists; the gate counts pictures,
+        # so a scene added there must be counted here.
+        $fixtures = Get-Content -Raw (Join-Path $PSScriptRoot "..\..\..\BenchmarkApp\BenchFixtures.cpp")
+        $names = [regex]::Match($fixtures, '(?s)QStringList BenchFixtures::names\(\)\s*\{(?<body>.*?)\n\}').Groups['body'].Value
+        $sceneCount = [regex]::Matches($names, 'QStringLiteral\("').Count
+        $sceneCount | Should -BeGreaterThan 0
+        $plan.ExpectedShots | Should -Be (5 * 2 * ($sceneCount + 1) + $sceneCount)
+        $plan.MeasureArguments | Should -Contain "--stand-in-device"
+        $plan.MeasureArguments | Should -Contain "--probe"
+        $plan.Configuration | Should -Be "Preamp: -6 dB"
+        $plan.ExpectedBuffers | Should -Be 1000
     }
 
     It "reads the arch flags and the channel from the manifest when a caller names only the variant" {

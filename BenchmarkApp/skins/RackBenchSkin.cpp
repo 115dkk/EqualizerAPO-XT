@@ -180,7 +180,8 @@ public:
 		painter.drawText(first, Qt::AlignLeft | Qt::AlignVCenter, s.config);
 		int x = rect.left() + lead.horizontalAdvance(s.config) + 14;
 		// A patch jack between the file and the output it is patched to.
-		RackSkinDetail::paintJack(painter, QPointF(x, first.center().y() + 1.0), skinIsDark(t));
+		if (s.hasDevice())
+			RackSkinDetail::paintJack(painter, QPointF(x, first.center().y() + 1.0), skinIsDark(t));
 		x += 14;
 		painter.setFont(bodyFont);
 		painter.setPen(QColor(t.text));

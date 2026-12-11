@@ -143,7 +143,6 @@ private:
 	BenchRunner* runner = nullptr;
 	QTimer* pollTimer = nullptr;
 	BenchTarget target;
-	bool hasTarget = false;
 	bool startedOnce = false;
 	// The conditions of the run that is shown.
 	unsigned runBufferFrames = 0;

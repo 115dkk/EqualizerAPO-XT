@@ -107,6 +107,27 @@ std::shared_ptr<AbstractAPOInfo> findDevice(const QString& deviceGuid)
 }
 }
 
+BenchTarget BenchTarget::standIn(const QString& configPath)
+{
+	BenchTarget target;
+	target.configPath = QDir::toNativeSeparators(QFileInfo(configPath).absoluteFilePath());
+	target.configName = QFileInfo(target.configPath).fileName();
+	target.setup.customPath = target.configPath.toStdWString();
+	target.deviceFound = true;
+	target.deviceKind = QStringLiteral("stand-in");
+	target.setup.sampleRate = 48000.0f;
+	target.setup.inputChannelCount = 2;
+	target.setup.realChannelCount = 2;
+	target.setup.outputChannelCount = 2;
+	target.setup.channelMask = static_cast<unsigned long>(ChannelLayout::getDefaultChannelMask(2));
+	target.setup.deviceName = L"Stand-in device";
+	target.setup.connectionName = L"Check";
+	target.setup.manageProcessorMinimum = false;
+	target.setup.efficiencyCoreProcessing = false;
+	target.deviceBufferFrames = 480;
+	return target;
+}
+
 BenchTarget BenchTarget::resolve(const QString& configPath, const QString& deviceGuid)
 {
 	const ComScope com;

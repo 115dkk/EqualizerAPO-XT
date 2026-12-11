@@ -43,4 +43,7 @@ struct BenchTarget
 	// configPath and deviceGuid as given on the command line; either may be
 	// empty.
 	static BenchTarget resolve(const QString& configPath, const QString& deviceGuid);
+	// A device that is on no machine: 48 kHz stereo in 10 ms buffers. For
+	// checks on a machine without an audio device; the window never uses it.
+	static BenchTarget standIn(const QString& configPath);
 };

@@ -81,7 +81,8 @@ public:
 		painter.setPen(QColor(t.text));
 		painter.drawText(first, Qt::AlignLeft | Qt::AlignVCenter, s.config);
 		int x = rect.left() + lead.horizontalAdvance(s.config) + 22;
-		drawSpeakerGlyph(painter, QPointF(x + 7.0, first.center().y() + 0.5), 14.0, QColor(t.mutedText));
+		if (s.hasDevice())
+			drawSpeakerGlyph(painter, QPointF(x + 7.0, first.center().y() + 0.5), 14.0, QColor(t.mutedText));
 		x += 22;
 		painter.setFont(bodyFont);
 		painter.drawText(QRect(x, first.top(), rect.right() - x, first.height()), Qt::AlignLeft | Qt::AlignVCenter, s.connection);

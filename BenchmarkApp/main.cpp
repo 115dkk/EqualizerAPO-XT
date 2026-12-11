@@ -10,7 +10,7 @@
 	  BenchmarkApp [--config <file>] [--device <guid>]
 	  BenchmarkApp --scene <name> [--skin <id>] [--light] [--lang <code>]
 	  BenchmarkApp --shots <outDir> [--lang <code>]
-	  BenchmarkApp --probe <outDir> [--config <file>] [--device <guid>] [--seconds <n>]
+	  BenchmarkApp --probe <outDir> [--config <file>] [--device <guid>] [--seconds <n>] [--stand-in-device]
 
 	The Editor starts it with the open configuration and the selected device.
 	Alone, it takes the installed configuration and the default playback
@@ -23,6 +23,8 @@
 	--probe measures for real without a person: it keeps pictures of the
 	window while it measures and when it has ended, saves the record and
 	the impulse response into outDir, and exits. Checks run it offscreen.
+	--stand-in-device measures as a 48 kHz stereo device with 10 ms buffers,
+	for a machine that has no audio device.
 */
 
 #include <cstdio>
@@ -40,9 +42,12 @@
 #include "BenchFixtures.h"
 #include "BenchTarget.h"
 #include "BenchWindow.h"
+#include "Editor/helpers/CrashHandler.h"
 #include "Editor/helpers/PluginUiThreadBridge.h"
 #include "filters/FilterFactoryRegistry.h"
 #include "DeviceSelector/DeviceCaption.h"
+#include "services/app/QtAppBootstrap.h"
+#include "services/logging/Logging.h"
 #include "services/registry/RegistryPaths.h"
 #include "services/settings/EditorSettings.h"
 #include "Editor/skins/SkinThemeData.h"
@@ -155,33 +160,33 @@ int runShots(QApplication& app, const QString& out)
 
 int main(int argc, char* argv[])
 {
+	CrashHandler::install(L"BenchmarkApp");
+	// The engine's messages and Qt's warnings go to the app's own file.
+	if (!Logging::useUserFile(L"BenchmarkApp.log", false, false, false))
+		Logging::useDefaultApoLog();
+	QtAppBootstrap::installMessageHandler();
+	// Qt's plug-ins ship in a qt folder beside the executable.
+	QtAppBootstrap::addExecutableRelativePluginPath();
+
 	QApplication app(argc, argv);
+	QtAppBootstrap::addExecutableRelativePluginPath();
 	const QStringList args = app.arguments();
 
 	const QString shots = argumentAfter(args, QStringLiteral("--shots"));
 	const QString sceneName = argumentAfter(args, QStringLiteral("--scene"));
-	const bool canned = !shots.isEmpty() || !sceneName.isEmpty();
 
-	// The Editor's language; the review material names its own.
-	QString language = argumentAfter(args, QStringLiteral("--lang"));
-	if (language.isEmpty() && !canned)
-	{
-		QSettings settings(QString::fromWCharArray(EDITOR_REGPATH), QSettings::NativeFormat);
-		language = settings.value(QStringLiteral("language")).toString();
-		if (language.isEmpty())
-			language = QLocale::system().name();
-	}
-	if (canned)
-		QLocale::setDefault(QLocale(language.isEmpty() ? QStringLiteral("en") : language));
-	QTranslator translator;
-	if (!language.isEmpty() && !language.startsWith(QStringLiteral("en")))
-	{
-		if (translator.load(QStringLiteral(":/translations/BenchmarkApp_%1.qm").arg(language))
-			|| translator.load(QStringLiteral(":/translations/BenchmarkApp_%1.qm").arg(language.section(QLatin1Char('_'), 0, 0))))
-			app.installTranslator(&translator);
-		else if (canned)
-			fprintf(stderr, "BenchmarkApp: no translation for \"%s\"\n", qPrintable(language));
-	}
+	// The language chosen in the Editor, or the system's; the review material
+	// names its own, and is English without one.
+	const QString language = argumentAfter(args, QStringLiteral("--lang"));
+	if (!language.isEmpty())
+		QLocale::setDefault(QLocale(language));
+	else if (!shots.isEmpty() || !sceneName.isEmpty())
+		QLocale::setDefault(QLocale(QLocale::English));
+	else
+		QtAppBootstrap::applyUserLocale();
+	QTranslator qtTranslator;
+	QTranslator benchTranslator;
+	QtAppBootstrap::installTranslators(app, QStringLiteral("BenchmarkApp"), qtTranslator, benchTranslator);
 
 	if (!shots.isEmpty())
 		return runShots(app, shots);
@@ -216,12 +221,15 @@ int main(int argc, char* argv[])
 	PluginUiThreadBridge::install();
 	int result = 0;
 	{
+		const QString probe = argumentAfter(args, QStringLiteral("--probe"));
+		const QString config = argumentAfter(args, QStringLiteral("--config"));
 		BenchWindow window;
-		window.setTarget(BenchTarget::resolve(argumentAfter(args, QStringLiteral("--config")),
-			argumentAfter(args, QStringLiteral("--device"))));
+		if (!probe.isEmpty() && args.contains(QStringLiteral("--stand-in-device")) && !config.isEmpty())
+			window.setTarget(BenchTarget::standIn(config));
+		else
+			window.setTarget(BenchTarget::resolve(config, argumentAfter(args, QStringLiteral("--device"))));
 		window.resize(900, 640);
 
-		const QString probe = argumentAfter(args, QStringLiteral("--probe"));
 		int probeStep = 0;
 		if (!probe.isEmpty())
 		{
@@ -237,23 +245,20 @@ int main(int argc, char* argv[])
 					QApplication::exit(2);
 			});
 			QObject::connect(&window, &BenchWindow::settled, &window, [&window, &probeStep, out]() {
+				QApplication::processEvents();
 				if (probeStep == 0)
 				{
 					probeStep = 1;
-					QApplication::processEvents();
 					window.grab().save(out.filePath(QStringLiteral("probe_measured.png")));
 					const bool recorded = window.saveRecordTo(out.filePath(QStringLiteral("probe_record.json")));
 					fprintf(stderr, "BenchmarkApp probe: record %s\n", recorded ? "saved" : "not saved");
 					window.saveResponseTo(out.filePath(QStringLiteral("probe-response.wav")));
-					QTimer::singleShot(0, &window, [&window, &probeStep]() {
-						// Nothing to save: no device, or the configuration did not load.
-						if (probeStep == 1 && !window.isBusy())
-							QApplication::exit(2);
-					});
+					// Nothing to save: the configuration did not load.
+					if (!window.isBusy())
+						QApplication::exit(2);
 				}
 				else
 				{
-					QApplication::processEvents();
 					window.grab().save(out.filePath(QStringLiteral("probe_saved.png")));
 					QApplication::exit(0);
 				}

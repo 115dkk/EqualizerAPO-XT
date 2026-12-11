@@ -79,7 +79,7 @@ $plan = [pscustomobject]@{
     # Relative to <InstallRoot>\current. The Qt platform plugin sits under
     # qt\ only in a packed install; tools\ and config\ are packaging content.
     RequiredFiles = @(
-        "Editor.exe", "DeviceSelector.exe", "EqualizerAPO.dll", "Benchmark.exe",
+        "Editor.exe", "DeviceSelector.exe", "BenchmarkApp.exe", "EqualizerAPO.dll", "Benchmark.exe",
         "EqualizerAPOHost.exe", "EqualizerAPOAsio.dll",
         "qt\platforms\qwindows.dll", "config\config.txt", "tools\Repair-EqualizerAPO.ps1"
     )
