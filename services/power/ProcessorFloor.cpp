@@ -136,7 +136,7 @@ namespace eapo::power
 				}
 				std::ostringstream text;
 				text << schemeText << '\n'
-					<< (target == CoreClass::Performance ? 1 : 0) << ' ' << base << ' ' << value << '\n';
+					<< (target == CoreClass::Performance ? 1 : 0) << ' ' << base << ' ' << last << ' ' << value << '\n';
 				const std::string bytes = text.str();
 				const std::wstring temporary = markerPath + L".tmp";
 				winutil::UniqueHandle file(CreateFileW(temporary.c_str(), GENERIC_WRITE, 0, nullptr,
@@ -171,23 +171,32 @@ namespace eapo::power
 				return ownsMutex;
 			}
 
-			bool recover(unsigned& value)
+			bool recover()
 			{
 				std::wifstream input{std::filesystem::path(markerPath)};
 				std::wstring savedScheme;
-				unsigned savedClass = 2, savedBase = 101, savedLast = 101;
-				if (input >> std::setw(40) >> savedScheme >> savedClass >> savedBase >> savedLast)
+				unsigned savedClass = 2, savedBase = 101, savedPrevious = 101, savedWanted = 101;
+				if (input >> std::setw(40) >> savedScheme >> savedClass >> savedBase >> savedPrevious >> savedWanted)
 				{
-					if (savedScheme == scheme && savedClass == (target == CoreClass::Performance ? 1u : 0u)
-						&& savedBase <= savedLast && savedLast <= 100 && value == savedLast)
+					if (savedClass <= 1 && savedBase <= savedPrevious && savedPrevious <= 100
+						&& savedBase <= savedWanted && savedWanted <= 100)
 					{
-						if (!policy.write(target, savedBase))
+						const CoreClass savedTarget = savedClass == 1 ? CoreClass::Performance : CoreClass::Efficiency;
+						const auto value = policy.read(savedScheme, savedTarget);
+						if (!value || *value > 100)
 						{
-							unavailable(L"could not restore the saved processor minimum");
+							unavailable(L"could not read the saved processor minimum");
 							return false;
 						}
-						value = savedBase;
-						LogF(L"Processor minimum restored to %u%%", value);
+						if (*value > savedBase && (*value == savedPrevious || *value == savedWanted))
+						{
+							if (!policy.write(savedScheme, savedTarget, savedBase))
+							{
+								unavailable(L"could not restore the saved processor minimum");
+								return false;
+							}
+							LogF(L"Processor minimum restored to %u%%", savedBase);
+						}
 					}
 				}
 				input.close();
@@ -197,28 +206,35 @@ namespace eapo::power
 
 			bool start()
 			{
-				if (!policy.onMains())
-				{
-					unavailable(L"running on battery or power status unavailable");
-					return false;
-				}
 				if (!takeOwnership())
 					return false;
-				const auto currentScheme = schemeReader();
-				auto value = policy.read(target);
-				if (!currentScheme || !value || *value > 100)
-				{
-					unavailable(L"could not read the active processor minimum");
-					return false;
-				}
-				scheme = *currentScheme;
 				if (!prepareDirectory())
 				{
 					unavailable(L"recovery marker directory unavailable");
 					return false;
 				}
-				if (!recover(*value))
+				// Recovery only restores AC indices, including on battery and in
+				// inactive schemes. It must finish before a new marker can replace it.
+				if (!recover())
 					return false;
+				if (!policy.onMains())
+				{
+					unavailable(L"running on battery or power status unavailable");
+					return false;
+				}
+				const auto currentScheme = schemeReader();
+				const auto value = currentScheme ? policy.read(*currentScheme, target) : std::nullopt;
+				if (!value || *value > 100)
+				{
+					unavailable(L"could not read the active processor minimum");
+					return false;
+				}
+				if (!policy.writable(*currentScheme, target))
+				{
+					unavailable(L"this account may not change the power plan");
+					return false;
+				}
+				scheme = *currentScheme;
 				base = last = *value;
 				uncertainWrite.reset();
 				governor.rebase(base);
@@ -261,24 +277,13 @@ namespace eapo::power
 					removeMarker();
 					return true;
 				}
-				if (!policy.onMains())
-					return false;
-				const auto currentScheme = schemeReader();
-				if (!currentScheme)
-					return false;
-				if (*currentScheme != scheme)
-				{
-					// Never transfer a previous scheme's minimum into a new scheme.
-					removeMarker();
-					ready = false;
-					return true;
-				}
-				const auto value = policy.read(target);
+				// Never transfer a previous scheme's minimum into a new scheme.
+				const auto value = policy.read(scheme, target);
 				if (!value || *value > 100)
 					return false;
 				if (userChanged(*value))
 					return true;
-				if (!policy.write(target, base))
+				if (!policy.write(scheme, target, base))
 				{
 					unavailable(L"could not restore the processor minimum");
 					return false;
@@ -301,8 +306,6 @@ namespace eapo::power
 					target = requested;
 					ready = false;
 				}
-				if (!policy.onMains())
-					return;
 				if (!ready && !start())
 					return;
 				const auto currentScheme = schemeReader();
@@ -310,14 +313,15 @@ namespace eapo::power
 					return;
 				if (*currentScheme != scheme)
 				{
-					removeMarker();
+					if (!restore())
+						return;
 					ready = false;
 					start();
 					return;
 				}
-				if (!sample)
+				if (!policy.onMains() || !sample)
 					return;
-				const auto value = policy.read(target);
+				const auto value = policy.read(scheme, target);
 				if (!value || *value > 100)
 				{
 					unavailable(L"could not read the processor minimum");
@@ -340,12 +344,12 @@ namespace eapo::power
 					unavailable(L"could not write the recovery marker");
 					return;
 				}
-				if (!policy.write(target, wanted))
+				if (!policy.write(scheme, target, wanted))
 				{
 					// PowerWriteACValueIndex may succeed while activation fails. Keep
 					// ownership of that stored value so teardown can still restore it.
 					uncertainWrite = wanted;
-					const auto stored = policy.read(target);
+					const auto stored = policy.read(scheme, target);
 					if (stored && *stored <= 100)
 						userChanged(*stored);
 					unavailable(L"could not apply the processor minimum");

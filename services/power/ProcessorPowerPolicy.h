@@ -23,8 +23,12 @@ namespace eapo::power
 	public:
 		virtual ~IProcessorPowerPolicy() = default;
 		virtual bool onMains() noexcept = 0;
-		virtual std::optional<unsigned> read(CoreClass target) noexcept = 0;
-		virtual bool write(CoreClass target, unsigned percent) noexcept = 0;
+		virtual std::optional<unsigned> read(const std::wstring& scheme, CoreClass target) noexcept = 0;
+		virtual bool write(const std::wstring& scheme, CoreClass target, unsigned percent) noexcept = 0;
+		// Whether this process may change the value at all: stores the value the
+		// scheme already holds, which changes nothing. The audio service runs as
+		// LOCAL SERVICE, and a policy that can be read is not thereby writable.
+		virtual bool writable(const std::wstring& scheme, CoreClass target) noexcept = 0;
 	};
 
 	IProcessorPowerPolicy& systemProcessorPowerPolicy() noexcept;

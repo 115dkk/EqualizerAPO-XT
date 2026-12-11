@@ -60,8 +60,13 @@ TEST_CASE(EngineOrchestrationTests, testEngineOptionReadDefaultsTrueAndWriteStor
 {
 	for (const NamedOption& named : {
 			NamedOption{Option::IgnoreConvolutionSilence, L"IgnoreConvolutionSilence"},
-			NamedOption{Option::ParallelConvolution, L"ParallelConvolution"}})
+			NamedOption{Option::ParallelConvolution, L"ParallelConvolution"},
+			NamedOption{Option::ManageProcessorMinimum, L"ManageProcessorMinimum"}})
 	{
+		harness.expectTrue(std::wstring(engineoptions::valueName(named.option)) == named.name,
+			"the option uses the exact persisted name");
+		harness.expectTrue(engineoptions::optionNamed(named.name) == named.option,
+			"the persisted name maps back");
 		FakeRegistry registry;
 		registry.seedKey(APP_REGPATH);
 		harness.expectTrue(engineoptions::read(registry, named.option), "an absent value defaults to true");
@@ -76,10 +81,9 @@ TEST_CASE(EngineOrchestrationTests, testEngineOptionReadDefaultsTrueAndWriteStor
 	}
 }
 
-TEST_CASE(EngineOrchestrationTests, testProcessorOptionsDefaultFalseAndExactTrue)
+TEST_CASE(EngineOrchestrationTests, testEfficiencyCoreOptionDefaultsFalseAndNeedsExactTrue)
 {
 	for (const NamedOption& named : {
-			NamedOption{Option::ManageProcessorMinimum, L"ManageProcessorMinimum"},
 			NamedOption{Option::EfficiencyCoreProcessing, L"EfficiencyCoreProcessing"}})
 	{
 		harness.expectTrue(std::wstring(engineoptions::valueName(named.option)) == named.name,

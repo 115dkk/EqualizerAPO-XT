@@ -715,6 +715,9 @@ It is optional because it starts extra audio threads. Turn it off if it causes d
    <property name="checkable">
     <bool>true</bool>
    </property>
+   <property name="checked">
+    <bool>true</bool>
+   </property>
    <property name="text">
     <string>Adjust the minimum CPU speed while audio plays</string>
    </property>

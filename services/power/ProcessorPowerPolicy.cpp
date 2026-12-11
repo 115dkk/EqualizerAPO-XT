@@ -43,32 +43,55 @@ namespace eapo::power
 #endif
 			}
 
-			std::optional<unsigned> read(CoreClass target) noexcept override
+			std::optional<unsigned> read(const std::wstring& scheme, CoreClass target) noexcept override
 			{
 #ifdef _WIN32
-				winutil::UniqueLocalPtr<GUID> scheme;
+				GUID schemeGuid{};
 				DWORD value = 0;
-				if (PowerGetActiveScheme(nullptr, scheme.put()) == ERROR_SUCCESS && scheme
-					&& PowerReadACValueIndex(nullptr, scheme.get(), &processorSubgroup, setting(target), &value) == ERROR_SUCCESS
+				if (SUCCEEDED(IIDFromString(scheme.c_str(), &schemeGuid))
+					&& PowerReadACValueIndex(nullptr, &schemeGuid, &processorSubgroup, setting(target), &value) == ERROR_SUCCESS
 					&& value <= 100)
 					return static_cast<unsigned>(value);
 #else
+				(void)scheme;
 				(void)target;
 #endif
 				return std::nullopt;
 			}
 
-			bool write(CoreClass target, unsigned percent) noexcept override
+			bool write(const std::wstring& scheme, CoreClass target, unsigned percent) noexcept override
 			{
 #ifdef _WIN32
-				winutil::UniqueLocalPtr<GUID> scheme;
-				if (percent > 100 || PowerGetActiveScheme(nullptr, scheme.put()) != ERROR_SUCCESS || !scheme)
+				GUID schemeGuid{};
+				if (percent > 100 || FAILED(IIDFromString(scheme.c_str(), &schemeGuid)))
 					return false;
-				return PowerWriteACValueIndex(nullptr, scheme.get(), &processorSubgroup, setting(target), percent) == ERROR_SUCCESS
-					&& PowerSetActiveScheme(nullptr, scheme.get()) == ERROR_SUCCESS;
+				if (PowerWriteACValueIndex(nullptr, &schemeGuid, &processorSubgroup, setting(target), percent) != ERROR_SUCCESS)
+					return false;
+				winutil::UniqueLocalPtr<GUID> activeScheme;
+				if (PowerGetActiveScheme(nullptr, activeScheme.put()) != ERROR_SUCCESS || !activeScheme)
+					return false;
+				// Restoring an inactive scheme must not select it as the active one.
+				return !IsEqualGUID(schemeGuid, *activeScheme.get())
+					|| PowerSetActiveScheme(nullptr, &schemeGuid) == ERROR_SUCCESS;
 #else
+				(void)scheme;
 				(void)target;
 				(void)percent;
+				return false;
+#endif
+			}
+
+			bool writable(const std::wstring& scheme, CoreClass target) noexcept override
+			{
+#ifdef _WIN32
+				GUID schemeGuid{};
+				DWORD value = 0;
+				return SUCCEEDED(IIDFromString(scheme.c_str(), &schemeGuid))
+					&& PowerReadACValueIndex(nullptr, &schemeGuid, &processorSubgroup, setting(target), &value) == ERROR_SUCCESS
+					&& PowerWriteACValueIndex(nullptr, &schemeGuid, &processorSubgroup, setting(target), value) == ERROR_SUCCESS;
+#else
+				(void)scheme;
+				(void)target;
 				return false;
 #endif
 			}

@@ -1940,11 +1940,12 @@ $floorReady = @($floorLines | Where-Object { $_ -like "Processor minimum managem
 $summary.processorMinimum = [ordered]@{ ready = $floorReady; lines = $floorLines }
 $floorLines | ForEach-Object { Write-Host "  $_" }
 if ($floorReady) {
-    Write-Host "processor-minimum: the audio service read the power plan and took ownership of the setting"
+    Write-Host "processor-minimum: the audio service read the power plan, may write it, and took ownership of the setting"
 } else {
-    # A hosted runner is a virtual machine; whether its power plan answers is
-    # not known yet, so this reports instead of failing the gate.
-    Write-Host "::notice title=Processor minimum::the audio service did not report 'ready' ($(if ($floorLines.Count) { $floorLines -join ' | ' } else { 'no line in its log' }))"
+    # The hosted runner's audio service reported 'ready' on 2026-12-11; a
+    # service that cannot manage the setting would leave the option,
+    # which is on by default, doing nothing for every user.
+    Add-Failure "processor-minimum: the audio service did not report 'ready' ($(if ($floorLines.Count) { $floorLines -join ' | ' } else { 'no line in its log' }))"
 }
 
 # ---------------------------------------------------------------------------

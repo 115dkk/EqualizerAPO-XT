@@ -39,11 +39,14 @@ bool readManageProcessorMinimum(const IRegistry& registry) noexcept
 {
 	try
 	{
-		return registry.readValue(APP_REGPATH, manageProcessorMinimumValueName) == L"true";
+		// On unless the value says false, like the two convolution options: the
+		// measured cost is a few watts while a heavy chain plays and nothing
+		// otherwise (maintainer's decision, 2026-12-11).
+		return registry.readValue(APP_REGPATH, manageProcessorMinimumValueName) != L"false";
 	}
 	catch (...)
 	{
-		return false;
+		return true;
 	}
 }
 

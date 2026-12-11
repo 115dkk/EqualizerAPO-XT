@@ -26,7 +26,7 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
   22 two-second BRIR convolutions) the slowest blocks (p99.9) went from 9.5 ms
   to 6.4 ms at 40 %, 4.7 ms at 60 % and 3.4 ms at 100 %. A light chain changes
   nothing. The CPU draws more power while the value is raised (about 4 W at
-  100 %), and it is not raised on battery. Off by default. The effect inside
+  100 %), and it is not raised on battery. On by default. The effect inside
   the audio service was not measured; the figures come from Benchmark.
   ([#638](https://github.com/115dkk/EqualizerAPO-XT/pull/638))
 - **New option to keep audio processing on the efficiency cores (E-cores).**

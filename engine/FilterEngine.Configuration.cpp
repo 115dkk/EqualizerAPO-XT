@@ -258,10 +258,17 @@ bool FilterEngine::loadConfigWithPublishPermit(const wstring& customPath)
 		parser.beginLoad();
 		load.watchRegistryKeys.insert(APP_REGPATH);
 #ifdef _WIN32
+		// The two CPU options belong to the hosts that play audio in real time.
+		// The Editor's analysis engine, Benchmark and tests leave the machine's
+		// power plan and thread placement alone unless their setup asks.
+		const bool audioHost = host == EngineHost::Apo || host == EngineHost::AsioHost
+			|| host == EngineHost::VoicemeeterClient;
 		eapo::rt::CorePlacement::setEfficiencyOnly(efficiencyCoreProcessingOverride
-			? *efficiencyCoreProcessingOverride : readEfficiencyCoreProcessing(registryAccess()));
+			? *efficiencyCoreProcessingOverride
+			: audioHost && readEfficiencyCoreProcessing(registryAccess()));
 		if (manageProcessorMinimumOverride
-			? *manageProcessorMinimumOverride : readManageProcessorMinimum(registryAccess()))
+			? *manageProcessorMinimumOverride
+			: audioHost && readManageProcessorMinimum(registryAccess()))
 		{
 			processorFloorLease = eapo::power::ProcessorFloor::Lease::acquire(
 				eapo::power::processorFloorTarget(platform::cpu::topology().hybrid,
