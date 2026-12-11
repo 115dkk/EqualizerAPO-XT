@@ -84,7 +84,7 @@ BenchFigures figures(const QVector<float>& values, double meanMs, double cpu, do
 	int over = 0;
 	for (float value : values)
 		over += value > 10.0f ? 1 : 0;
-	f.buffersOver = over * 3;
+	f.buffersOver = qint64(over) * 3;
 	return f;
 }
 }
