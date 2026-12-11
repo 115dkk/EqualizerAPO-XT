@@ -101,7 +101,16 @@ namespace eapo::rt
 	{
 		if (!efficiencyOnly())
 			return fallback;
-		const unsigned count = placementTopology().efficientLogicalCount;
+		// The threads are bound to one processor group; count its efficient
+		// processors, not those of every group.
+		const auto& topology = placementTopology();
+		unsigned count = topology.efficientLogicalCount;
+		if (topology.efficientMask != 0)
+		{
+			count = 0;
+			for (unsigned long long bits = topology.efficientMask; bits != 0; bits &= bits - 1)
+				++count;
+		}
 		return count > 0 ? count - 1 : 0;
 	}
 

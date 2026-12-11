@@ -227,10 +227,12 @@ namespace eapo::power
 			{
 				if (!takeOwnership())
 					return false;
-				if (startOwned())
-					return true;
+				// The mutex guards the marker and a raised value. A process that
+				// has raised nothing lets go of it, so that of two processes that
+				// are both playing, the one whose chain needs the raise can take it.
+				const bool started = startOwned();
 				dropOwnership();
-				return false;
+				return started;
 			}
 
 			bool startOwned()
@@ -295,6 +297,7 @@ namespace eapo::power
 					return false;
 				base = last = current;
 				applyPending = false;
+				restorePending = false;
 				governor.rebase(base);
 				removeMarker();
 				return true;
@@ -320,13 +323,14 @@ namespace eapo::power
 				if (!policy.write(scheme, target, base))
 				{
 					const auto stored = policy.read(scheme, target);
-					restorePending = stored && *stored == base;
+					restorePending = !stored || *stored == base;
 					unavailable(L"could not restore the processor minimum");
 					return false;
 				}
 				last = base;
 				applyPending = false;
 				restorePending = false;
+				dropOwnership();
 				removeMarker();
 				LogF(L"Processor minimum restored to %u%%", base);
 				return true;
@@ -405,6 +409,8 @@ namespace eapo::power
 					restore();
 					return;
 				}
+				if (last == base && !uncertainWrite && !takeOwnership())
+					return;      // another process has the setting raised
 				// Persist the intended value before changing power policy: a crash
 				// between either operation leaves a marker that is safe to compare.
 				if (!writeMarker(wanted))
