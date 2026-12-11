@@ -279,7 +279,20 @@ bool FilterEngine::loadConfigWithPublishPermit(const wstring& customPath)
 					eapo::rt::CorePlacement::efficiencyOnly()));
 		}
 		else
+		{
 			processorFloorLease = {};
+			// A host that died with the value raised left a marker. With the
+			// option turned off nobody would start the manager again, so a
+			// real-time host recovers that marker once when it starts.
+			if (audioHost)
+			{
+				static const bool recovered = [] {
+					const auto lease = eapo::power::ProcessorFloor::Lease::acquire(eapo::power::CoreClass::Efficiency);
+					return static_cast<bool>(lease);
+				}();
+				(void)recovered;
+			}
+		}
 		processorFloorTiming.store(static_cast<bool>(processorFloorLease), std::memory_order_relaxed);
 #endif
 

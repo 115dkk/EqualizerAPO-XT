@@ -22,6 +22,7 @@
 #include <stdexcept>
 #include <thread>
 #include <shlobj.h>
+#include <sddl.h>
 #include "platform/windows/Win32Resource.h"
 #include "services/logging/Logging.h"
 #pragma comment(lib, "Shell32.lib")
@@ -117,12 +118,32 @@ namespace eapo::power
 				{
 					if (manual)
 						return false;
-					winutil::UniqueCoTaskMemPtr<wchar_t> local;
-					if (FAILED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, local.put())) || !local)
+					// The power plan and the ownership mutex are machine-wide, and the
+					// hosts run under different accounts (the audio service as LOCAL
+					// SERVICE, the ASIO host as the user). The marker therefore lives
+					// under ProgramData, in a folder every user may write, so the next
+					// host of any account can recover what a dead one left raised.
+					winutil::UniqueCoTaskMemPtr<wchar_t> shared;
+					if (FAILED(SHGetKnownFolderPath(FOLDERID_ProgramData, 0, nullptr, shared.put())) || !shared)
 						return false;
-					directory = std::wstring(local.get()) + L"\\EqualizerAPO-XT";
+					const std::wstring parent = std::wstring(shared.get()) + L"\\EqualizerAPO-XT";
+					if (!CreateDirectoryW(parent.c_str(), nullptr) && GetLastError() != ERROR_ALREADY_EXISTS)
+						return false;
+					directory = parent + L"\\power";
+					PSECURITY_DESCRIPTOR descriptor = nullptr;
+					// Administrators and SYSTEM: full control. Users: modify, inherited
+					// by the files, so one account can replace or delete another's marker.
+					if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(
+						L"D:(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)(A;OICI;0x1301bf;;;BU)",
+						SDDL_REVISION_1, &descriptor, nullptr))
+						return false;
+					SECURITY_ATTRIBUTES attributes{sizeof(SECURITY_ATTRIBUTES), descriptor, FALSE};
+					const bool made = CreateDirectoryW(directory.c_str(), &attributes) || GetLastError() == ERROR_ALREADY_EXISTS;
+					LocalFree(descriptor);
+					if (!made)
+						return false;
 				}
-				if (!CreateDirectoryW(directory.c_str(), nullptr) && GetLastError() != ERROR_ALREADY_EXISTS)
+				else if (!CreateDirectoryW(directory.c_str(), nullptr) && GetLastError() != ERROR_ALREADY_EXISTS)
 					return false;
 				markerPath = directory + L"\\processor-floor.txt";
 				return true;
@@ -441,6 +462,10 @@ namespace eapo::power
 				if (!writeMarker(wanted))
 				{
 					unavailable(L"could not write the recovery marker");
+					// Nothing is raised yet: a process that can write its marker
+					// may manage the setting instead.
+					if (last == base && !uncertainWrite)
+						dropOwnership();
 					return;
 				}
 				if (!policy.write(scheme, target, wanted))

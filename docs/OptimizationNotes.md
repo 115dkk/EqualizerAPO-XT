@@ -165,7 +165,7 @@ P코어와 E코어가 섞인 CPU에서 `PROCTHROTTLEMIN`은 E코어(효율 등�
 Editor의 설정 메뉴에 'CPU 관리 옵션'을 두고 옵션 둘을 넣었습니다. 레지스트리 `HKLM\SOFTWARE\EqualizerAPO`의 `ManageProcessorMinimum`(기본값 켜짐)과 `EfficiencyCoreProcessing`(기본값 꺼짐)에 저장됩니다. 두 옵션은 실시간으로 재생하는 호스트(APO, ASIO 엔진 호스트, Voicemeeter 클라이언트)에만 적용되고, Editor의 분석 엔진과 Benchmark, 테스트에는 적용되지 않습니다(Benchmark는 `--cpu-minimum`, `--efficiency-cores`로 켭니다).
 
 - **재생 중 최소 CPU 속도 조절(`ManageProcessorMinimum`):** 엔진은 2초마다 가장 긴 블록이 주기의 몇 %였는지를 기준으로 전원 구성의 최소 프로세서 상태를 정합니다(`services/power/ProcessorFloorGovernor.h`). 가장 긴 블록이 주기의 50%를 넘으면 한 칸(40, 60, 80, 100%) 올리고, 80%를 넘으면 바로 100%로 올립니다. 40% 아래가 30초 이어지면 한 칸 내려 보고, 내린 뒤 다시 올려야 했다면 다음 시도까지의 시간을 두 배로 늘립니다(최대 8분). 사용자가 정한 값보다 아래로는 내리지 않습니다. 가벼운 체인은 50%를 넘지 않으므로 값을 건드리지 않습니다.
-- 올리기 전에 원래 값을 표식 파일(`%LOCALAPPDATA%\EqualizerAPO-XT\processor-floor.txt`, 오디오 서비스에서는 LOCAL SERVICE의 프로필)에 저장해 두고, 재생이 멈추면 원래 값으로 되돌린 뒤 파일을 지웁니다. 프로세스가 비정상 종료했으면 다음 시작 때 표식 파일의 값으로 되돌립니다. 배터리로 동작 중에는 올리지 않고, AC 값만 다룹니다. 사용자가 그 사이에 값을 직접 바꾸면 그 값을 새 기준으로 삼습니다.
+- 올리기 전에 원래 값을 표식 파일(`%ProgramData%\EqualizerAPO-XT\power\processor-floor.txt`, 오디오 서비스와 사용자 계정의 호스트가 함께 쓰는 폴더)에 저장해 두고, 재생이 멈추면 원래 값으로 되돌린 뒤 파일을 지웁니다. 프로세스가 비정상 종료했으면 다음 시작 때 표식 파일의 값으로 되돌립니다. 배터리로 동작 중에는 올리지 않고, AC 값만 다룹니다. 사용자가 그 사이에 값을 직접 바꾸면 그 값을 새 기준으로 삼습니다.
 - **효율 코어에서만 처리(`EfficiencyCoreProcessing`):** 오디오 스레드와 컨볼루션 작업자를 E코어의 CPU 집합에 둡니다(`runtime/concurrency/CorePlacement`). 다른 프로그램이 P코어를 쓰도록 비켜 주려는 사람을 위한 옵션이고, 처리 성능은 내려갑니다. 작업자 팀은 E코어 수에서 하나를 뺀 크기로 만들어지고(호출한 스레드가 하나를 씁니다), 최소 상태 조절은 P코어 대신 E코어 값을 다룹니다. 효율 등급이 하나뿐인 CPU에서는 Editor에 이 옵션이 나오지 않습니다.
 
 ### E코어에서 처리했을 때 (E코어 4개, 전체 체인)
