@@ -4,6 +4,7 @@
 	SPDX-License-Identifier: GPL-2.0-or-later
 */
 
+#include <atomic>
 #include <array>
 #include <filesystem>
 #include <fstream>
@@ -24,11 +25,13 @@ namespace
 
 	std::optional<std::wstring> fakeScheme() noexcept { return std::wstring(schemeText); }
 
+	// The flags are atomic: the test thread sets them and the manager's control
+	// thread reads them.
 	struct FakePolicy final : eapo::power::IProcessorPowerPolicy
 	{
-		bool mains = true;
-		bool readsFail = false;
-		bool writesFail = false;
+		std::atomic<bool> mains{true};
+		std::atomic<bool> readsFail{false};
+		std::atomic<bool> writesFail{false};
 		bool storeThenFail = false;
 		bool allRaisesHadMarker = true;
 		bool usedControlThread = true;
@@ -241,8 +244,6 @@ namespace
 		ProcessorFloor::noteBlock(justBelow501, budget);
 		ProcessorFloor::TestHooks::step();
 		harness.expectTrue(scope.policy.writes.empty(), "large counters preserve the integer 500-permille boundary");
-		// The control thread reads the flag inside slow(); cppcheck sees no read here.
-		// cppcheck-suppress redundantAssignment
 		scope.policy.writesFail = true;
 		slow();
 		harness.expectEqual(scope.policy.values[1], 5u, "failed write leaves the baseline intact");
