@@ -46,7 +46,7 @@ REW 사용법을 전부 다루는 것은 이 문서의 범위를 벗어나지만
 이렇게 하면 첫 설정이 완성됩니다. 필터, 채널 라우팅, 딜레이, 컨볼루션, 그래픽 EQ, 표현식 언어 같은 전체 문법은 [설정 레퍼런스](Korean-Configuration-reference)에 있습니다. 측정 쪽을 더 깊이 알고 싶으면 REW [도움말](https://www.roomeqwizard.com/help/)을 보세요.
 
 ## 컨볼루션
-XT 포크를 쓰는 이유 중 하나가 컨볼루션 지원입니다. [Convolution](Korean-Configuration-reference#convolution) 명령은 사운드 파일(WAV, FLAC, OGG 등 [libsndfile](https://libsndfile.github.io/libsndfile/)이 다루는 형식)에서 임펄스 응답을 불러와 선택한 채널과 합성곱합니다. XT는 원본의 임펄스 응답 길이 제한을 없애고 설정을 단순하게 만들었습니다. 함께 들어 있는 `convolution.txt`가 출발점입니다. 임펄스 응답의 샘플레이트는 오디오 장치의 샘플레이트와 같아야 하며, 설정 폴더 안의 임펄스 응답 파일이 바뀌면 설정이 자동으로 다시 로드됩니다.
+XT 포크를 쓰는 이유 중 하나가 컨볼루션 지원입니다. [Convolution](Korean-Configuration-reference#convolution) 명령은 사운드 파일(WAV, FLAC, OGG 등 [libsndfile](https://libsndfile.github.io/libsndfile/)이 다루는 형식)에서 임펄스 응답을 불러와 선택한 채널과 합성곱합니다. XT는 원본의 임펄스 응답 길이 제한을 없애고 설정을 단순하게 만들었습니다. 함께 들어 있는 `convolution.txt`가 출발점입니다. 임펄스 응답의 샘플레이트는 오디오 장치의 샘플레이트와 같아야 하며, 설정 폴더 안의 임펄스 응답 파일이 바뀌면 설정이 자동으로 다시 로드됩니다. 컨볼루션 때문에 소리가 끊길 때 볼 옵션(끝부분의 무음 무시, 멀티코어 처리, CPU 최소 속도 조절)은 [처리 옵션](Korean-Processing-options)에 있습니다.
 
 ## ASIO와 WASAPI 독점 모드
 APO는 Windows 오디오 엔진 안에 있어서, 엔진이 섞는 스트림은 모두 처리하고 엔진을 비켜 가는 스트림은 처리하지 못합니다. ASIO와 WASAPI 독점 모드가 둘 다 엔진을 비켜 갑니다. XT는 자체 ASIO 래퍼 드라이버로 그 스트림에 닿습니다.
@@ -90,7 +90,7 @@ Equalizer APO는 치명적인 문제를 만나면 다음 파일에 한 줄을 �
 C:\Windows\ServiceProfiles\LocalService\AppData\Local\Temp\EqualizerAPO.log
 ```
 
-정상일 때는 이 파일이 아예 없습니다. 오류가 날 때만 만들어집니다. 더 자세한 정보가 필요하면 추적 출력을 켤 수 있습니다. `regedit.exe`를 열고 `HKEY_LOCAL_MACHINE\SOFTWARE\EqualizerAPO`로 가서 **`EnableTrace`** 값을 `true`로 바꿉니다. 그러면 평소 재생이나 녹음 중에도 `(TRACE)` 표시가 붙은 줄이 기록되어, 설정 파일이 어떻게 해석되는지 확인할 때 유용합니다. 끝나면 로그가 불필요하게 커지지 않도록 `EnableTrace`를 다시 `false`로 되돌리세요.
+이 파일에는 오류와, [재생 중 CPU 최소 속도 조절](Korean-Processing-options#재생-중-cpu-최소-속도-조절)이 값을 바꾼 기록이 남습니다. 둘 다 없었다면 파일이 없습니다. 더 자세한 정보가 필요하면 추적 출력을 켤 수 있습니다. `regedit.exe`를 열고 `HKEY_LOCAL_MACHINE\SOFTWARE\EqualizerAPO`로 가서 **`EnableTrace`** 값을 `true`로 바꿉니다. 그러면 평소 재생이나 녹음 중에도 `(TRACE)` 표시가 붙은 줄이 기록되어, 설정 파일이 어떻게 해석되는지 확인할 때 유용합니다. 끝나면 로그가 불필요하게 커지지 않도록 `EnableTrace`를 다시 `false`로 되돌리세요.
 
 XT의 사용자용 진단 자료는 `%LOCALAPPDATA%\EqualizerAPO\logs` 아래에 모입니다.
 
@@ -109,7 +109,7 @@ Equalizer APO는 Windows 오디오 엔진 안에서 APO로 동작합니다. 그�
 * **raw 모드** 스트림(`AUDCLNT_STREAMOPTIONS_RAW`를 켠 응용 프로그램)은 스트림 슬롯(SFX)은 건너뛰지만 post-mix 슬롯은 지납니다. 모드 효과는 Windows 10부터, 엔드포인트 효과는 항상 실행됩니다. 두 단계를 모두 체크한 설치는 설정의 post-mix 부분을 그런 스트림에도 계속 적용합니다. 녹음 엔드포인트에는 post-mix 슬롯이 없어서, raw 캡처를 요청한 앱은 EQ를 전혀 받지 못합니다. raw 모드가 있는지는 드라이버가 정하며, 예를 들어 가상 케이블에는 없습니다.
 
 ## 편집기
-설정 편집기는 설정을 한 줄씩 보여 주며, 다섯 스킨(Minimal, Signal Matrix, Rack, Soft, Studio)마다 밝은 모드와 어두운 모드가 있습니다. **보기 > 인터페이스**에는 세 가지 표시 방식이 있습니다.
+설정 편집기는 설정을 한 줄씩 보여 주며, 다섯 스킨(Studio Glass, Precision Minimal, Stock Flat, Hardware Rack, Signal Matrix)마다 밝은 테마와 어두운 테마가 있습니다. 카드와 행의 부품, 스킨마다의 의도와 그림은 [인터페이스와 스킨](Korean-Interface-and-skins)에 있습니다. **보기 > 인터페이스**에는 세 가지 표시 방식이 있습니다.
 
 * **모던 카드(Modern cards):** 한 줄이 카드 하나입니다. 헤더 띠(번호, 전원 스위치, 추가, 제거, 텍스트로 편집, 이름)가 조작부 위에 있습니다.
 * **모던 행(Modern rows):** 한 줄이 행 하나입니다. 같은 부품이 행 왼쪽에 있고 조작부가 그 옆에 있어, 같은 설정이 차지하는 높이가 줄어듭니다. 다섯 스킨 모두 행으로 표시합니다. 새로 설치하면 Studio 스킨의 모던 행으로 시작하고, 이전 버전을 쓰던 분은 쓰던 표시 방식이 그대로입니다.
