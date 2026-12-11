@@ -29,6 +29,9 @@ namespace eapo::power
 		// scheme already holds, which changes nothing. The audio service runs as
 		// LOCAL SERVICE, and a policy that can be read is not thereby writable.
 		virtual bool writable(const std::wstring& scheme, CoreClass target) noexcept = 0;
+		// Whether the power scheme still exists. A read that fails does not say
+		// so: only a scheme that is gone makes its recovery marker void.
+		virtual bool schemeExists(const std::wstring& scheme) noexcept = 0;
 	};
 
 	IProcessorPowerPolicy& systemProcessorPowerPolicy() noexcept;

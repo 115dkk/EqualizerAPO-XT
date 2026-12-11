@@ -82,6 +82,33 @@ namespace eapo::power
 #endif
 			}
 
+			bool schemeExists(const std::wstring& scheme) noexcept override
+			{
+#ifdef _WIN32
+				GUID wanted{};
+				if (FAILED(IIDFromString(scheme.c_str(), &wanted)))
+					return false;
+				for (ULONG index = 0;; ++index)
+				{
+					GUID found{};
+					DWORD size = sizeof(found);
+					const DWORD result = PowerEnumerate(nullptr, nullptr, nullptr, ACCESS_SCHEME, index,
+						reinterpret_cast<UCHAR*>(&found), &size);
+					if (result == ERROR_NO_MORE_ITEMS)
+						return false;
+					// Any other failure leaves the question open: say it exists, so
+					// nothing is discarded on a guess.
+					if (result != ERROR_SUCCESS)
+						return true;
+					if (IsEqualGUID(found, wanted))
+						return true;
+				}
+#else
+				(void)scheme;
+				return false;
+#endif
+			}
+
 			bool writable(const std::wstring& scheme, CoreClass target) noexcept override
 			{
 #ifdef _WIN32

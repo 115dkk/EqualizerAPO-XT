@@ -126,10 +126,11 @@ namespace eapo::power
 					winutil::UniqueCoTaskMemPtr<wchar_t> shared;
 					if (FAILED(SHGetKnownFolderPath(FOLDERID_ProgramData, 0, nullptr, shared.put())) || !shared)
 						return false;
-					const std::wstring parent = std::wstring(shared.get()) + L"\\EqualizerAPO-XT";
-					if (!CreateDirectoryW(parent.c_str(), nullptr) && GetLastError() != ERROR_ALREADY_EXISTS)
-						return false;
-					directory = parent + L"\\power";
+					// Not under ProgramData\EqualizerAPO-XT: the device backups make
+					// that folder writable by administrators only (WindowsRegistry.cpp,
+					// openBackupDirectory), and creating it here first would leave it
+					// unprotected.
+					directory = std::wstring(shared.get()) + L"\\EqualizerAPO-XT Power";
 					PSECURITY_DESCRIPTOR descriptor = nullptr;
 					// Administrators and SYSTEM: full control. Users: modify, inherited
 					// by the files, so one account can replace or delete another's marker.
@@ -227,11 +228,10 @@ namespace eapo::power
 						const auto value = policy.read(savedScheme, savedTarget);
 						if (!value || *value > 100)
 						{
-							// A scheme that is not the active one and cannot be read was
-							// deleted: nothing is left to restore, and keeping its marker
-							// would stop the management for good.
-							const auto active = schemeReader();
-							if (active && *active != savedScheme)
+							// A scheme that was deleted leaves nothing to restore, and
+							// keeping its marker would stop the management for good. Any
+							// other failed read keeps the marker and is tried again.
+							if (!policy.schemeExists(savedScheme))
 							{
 								input.close();
 								removeMarker();

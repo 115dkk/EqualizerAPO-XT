@@ -65,6 +65,10 @@ namespace
 		{
 			return !readOnly;
 		}
+		bool schemeExists(const std::wstring& scheme) noexcept override
+		{
+			return values.find(scheme) != values.end();
+		}
 		bool write(const std::wstring& scheme, CoreClass target, unsigned percent) noexcept override
 		{
 			const auto found = values.find(scheme);
