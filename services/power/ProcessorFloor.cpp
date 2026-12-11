@@ -146,6 +146,12 @@ namespace eapo::power
 				}
 				else if (!CreateDirectoryW(directory.c_str(), nullptr) && GetLastError() != ERROR_ALREADY_EXISTS)
 					return false;
+				// A junction planted under the folder's name would send the marker
+				// somewhere else.
+				const DWORD attributes = GetFileAttributesW(directory.c_str());
+				if (attributes == INVALID_FILE_ATTRIBUTES || (attributes & FILE_ATTRIBUTE_DIRECTORY) == 0
+					|| (attributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0)
+					return false;
 				markerPath = directory + L"\\processor-floor.txt";
 				return true;
 			}
@@ -165,16 +171,31 @@ namespace eapo::power
 				text << schemeText << '\n'
 					<< (target == CoreClass::Performance ? 1 : 0) << ' ' << base << ' ' << last << ' ' << value << '\n';
 				const std::string bytes = text.str();
-				const std::wstring temporary = markerPath + L".tmp";
+				// The folder is writable by every user, and the audio service writes
+				// here too. A user could leave a symbolic link under a name this
+				// code is known to create, and a file opened through it would be
+				// truncated wherever it points. So the temporary file gets a name
+				// that cannot be known in advance and is only ever created new
+				// (CREATE_NEW fails on a link that is already there), and the
+				// rename replaces whatever holds the marker's name, a link included,
+				// without following it.
+				LARGE_INTEGER counter{};
+				QueryPerformanceCounter(&counter);
+				const std::wstring temporary = markerPath + L"." + std::to_wstring(GetCurrentProcessId())
+					+ L"." + std::to_wstring(static_cast<unsigned long long>(counter.QuadPart)) + L".tmp";
 				winutil::UniqueHandle file(CreateFileW(temporary.c_str(), GENERIC_WRITE, 0, nullptr,
-					CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr));
+					CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr));
 				DWORD written = 0;
-				if (!file || !WriteFile(file.get(), bytes.data(), static_cast<DWORD>(bytes.size()), &written, nullptr)
-					|| written != bytes.size() || !FlushFileBuffers(file.get()))
+				if (!file)
 					return false;
+				const bool stored = WriteFile(file.get(), bytes.data(), static_cast<DWORD>(bytes.size()), &written, nullptr)
+					&& written == bytes.size() && FlushFileBuffers(file.get());
 				file.reset();
-				return MoveFileExW(temporary.c_str(), markerPath.c_str(),
-					MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != FALSE;
+				if (stored && MoveFileExW(temporary.c_str(), markerPath.c_str(),
+					MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != FALSE)
+					return true;
+				DeleteFileW(temporary.c_str());
+				return false;
 			}
 
 			bool takeOwnership()
@@ -367,7 +388,20 @@ namespace eapo::power
 				// Never transfer a previous scheme's minimum into a new scheme.
 				const auto value = policy.read(scheme, target);
 				if (!value || *value > 100)
-					return false;
+				{
+					if (policy.schemeExists(scheme))
+						return false;
+					// The scheme that was raised has been deleted: nothing is left
+					// to restore, and waiting for it would stop the management and
+					// keep other hosts out.
+					last = base;
+					uncertainWrite.reset();
+					applyPending = false;
+					restorePending = false;
+					removeMarker();
+					dropOwnership();
+					return true;
+				}
 				// A base this manager stored itself, without the scheme being
 				// activated with it, is not the user's change.
 				if (!(restorePending && *value == base) && userChanged(*value))
