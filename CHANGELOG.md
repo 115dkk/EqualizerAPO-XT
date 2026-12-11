@@ -14,6 +14,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.98.0 — 2026-12-11
+
 - **New "CPU management options" shorten the longest processing times of a
   heavy chain.** Some chains dropped out although the average CPU load was
   low. The audio thread rests between blocks, Windows lowers the clock of a
