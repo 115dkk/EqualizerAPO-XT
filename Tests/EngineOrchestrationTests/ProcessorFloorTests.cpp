@@ -41,7 +41,7 @@ namespace
 		std::atomic<bool> readsFail{false};
 		std::atomic<bool> writesFail{false};
 		std::atomic<bool> readOnly{false};
-		bool storeThenFail = false;
+		std::atomic<bool> storeThenFail{false};
 		bool allRaisesHadMarker = true;
 		bool usedControlThread = true;
 		std::thread::id caller = std::this_thread::get_id();
