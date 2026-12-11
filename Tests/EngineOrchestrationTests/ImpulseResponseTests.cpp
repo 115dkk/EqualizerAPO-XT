@@ -180,6 +180,22 @@ TEST_CASE(EngineOrchestrationTests, testImpulseResponseKeepsAnAnswerAfterALongSi
 	harness.expectFalse(result.reachedLimit, "nothing sounds in the last second before the limit");
 }
 
+TEST_CASE(EngineOrchestrationTests, testImpulseResponseRefusesWhatItCannotHold)
+{
+	// 32 channels at 96 kHz for 60 seconds would hold 22 GiB of samples.
+	const std::wstring config = writeConfig(harness, L"impulse-large.txt", "Preamp: -6 dB\n");
+	eapo::bench::ImpulseRequest request;
+	request.setup = testEngineSetup(96000, 32, 32, 960, config);
+	request.setup.host = EngineHost::Benchmark;
+	request.setup.manageProcessorMinimum = false;
+	request.setup.efficiencyCoreProcessing = false;
+	request.bufferFrames = 960;
+	request.maxSeconds = 60.0;
+	const eapo::bench::ImpulseResult result = eapo::bench::measureImpulseResponse(request);
+	harness.expectTrue(result.tooLarge, "the measurement is refused before anything is allocated");
+	harness.expectTrue(result.matrix.empty(), "and holds nothing");
+}
+
 TEST_CASE(EngineOrchestrationTests, testImpulseResponseOfSilenceIsNotCut)
 {
 	const std::wstring config = writeConfig(harness, L"impulse-silent.txt", "Copy: L=0*L R=0*R\n");

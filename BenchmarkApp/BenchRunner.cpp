@@ -107,6 +107,8 @@ void BenchRunner::startResponse(const ImpulseRequest& request, const QString& wa
 		const ImpulseResult result = measureImpulseResponse(job);
 		if (result.stopped)
 			outcome.stopped = true;
+		else if (result.tooLarge)
+			outcome.tooLong = true;
 		else if (!result.loaded)
 			outcome.error = QString::fromStdWString(result.loadError);
 		else if (static_cast<unsigned long long>(result.frames)

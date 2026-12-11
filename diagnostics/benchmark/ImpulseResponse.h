@@ -35,6 +35,9 @@ struct ImpulseResult
 	std::vector<float> matrix;
 	bool mixesChannels = false;
 	bool reachedLimit = false;
+	// Nothing was measured: the device's channels times the limit is more
+	// than the measurement can hold in memory. A lower limit fits.
+	bool tooLarge = false;
 	// As SessionResult::skippedLines: the response is of the rest.
 	std::vector<ConfigLineNote> skippedLines;
 };

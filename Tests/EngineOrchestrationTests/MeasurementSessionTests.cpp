@@ -57,10 +57,10 @@ TEST_CASE(EngineOrchestrationTests, testMeasurementSessionMeasuresGainAndClippin
 
 TEST_CASE(EngineOrchestrationTests, testMeasurementSessionNamesTheLinesTheEngineLeftOut)
 {
-	// A missing impulse response and a Send line: playback leaves both out,
-	// and a measurement that said nothing would call the rest the whole.
+	// A missing impulse response and a mistyped delay: playback leaves both
+	// out, and a measurement that said nothing would call the rest the whole.
 	const std::wstring config = writeConfig(harness, L"session-skipped.txt",
-		"Preamp: -6 dB\nConvolution: no-such-file.wav\nSend: {11111111-2222-3333-4444-555555555555} L=L\n");
+		"Preamp: -6 dB\nConvolution: no-such-file.wav\nDelay: soon\n");
 	eapo::bench::SessionRequest request;
 	request.setup = testEngineSetup(48000, 2, 2, 480, config);
 	request.setup.host = EngineHost::Benchmark;
@@ -72,11 +72,38 @@ TEST_CASE(EngineOrchestrationTests, testMeasurementSessionNamesTheLinesTheEngine
 	harness.require(result.loaded, "a configuration with unusable lines still loads");
 	harness.requireEqual(result.skippedLines.size(), size_t{2}, "both unusable lines are named");
 	harness.expectEqual(result.skippedLines[0].line, 2, "the missing file's line is located");
-	harness.expectEqual(result.skippedLines[1].line, 3, "and the Send line");
-	harness.expectTrue(result.skippedLines[1].text.find(L"Send works only in the audio service") != std::wstring::npos,
-		"the Send line says it is not measured");
+	harness.expectEqual(result.skippedLines[1].line, 3, "and the mistyped delay's");
 	harness.expectTrue(eapo::bench::describeLine(result.skippedLines[0]).find(L"(line 2 of session-skipped.txt)") != std::wstring::npos,
 		"the description carries the file and the line");
+}
+
+TEST_CASE(EngineOrchestrationTests, testMeasurementSessionMeasuresASendLine)
+{
+	// Standing in for a playback endpoint, with a ring name of its own, the
+	// session runs the Send line as the APO does: the line is used, and its
+	// compensation delay is part of the delay the window shows.
+	const std::wstring config = writeConfig(harness, L"session-send.txt",
+		"Send: {77777777-7777-7777-7777-777777777777} L=L Compensate=true Latency=960samples\n");
+	eapo::bench::SessionRequest request;
+	request.setup = testEngineSetup(48000, 2, 2, 480, config);
+	request.setup.host = EngineHost::Benchmark;
+	request.setup.manageProcessorMinimum = false;
+	request.setup.efficiencyCoreProcessing = false;
+	request.setup.deviceGuid = L"{66666666-6666-6666-6666-666666666666}";
+	request.setup.sendNamePrefix = L"Local\\EAPO.SessionSend." + std::to_wstring(GetCurrentProcessId()) + L".Send.";
+	request.bufferFrames = 480;
+	request.seconds = 0.2;
+	request.setup.sharedModeEndpoint = true;
+	const eapo::bench::SessionResult measured = eapo::bench::runSession(request);
+	harness.require(measured.loaded, "the Send configuration loads");
+	harness.expectTrue(measured.skippedLines.empty(), "the Send line is used, not left out");
+	harness.expectEqual(measured.latencyFrames, 960u, "its compensation delay is measured");
+
+	// A plain benchmark host (the console program) leaves Send inactive, as before.
+	request.setup.sharedModeEndpoint = false;
+	const eapo::bench::SessionResult plain = eapo::bench::runSession(request);
+	harness.expectTrue(plain.skippedLines.empty(), "an inactive Send is not an error");
+	harness.expectEqual(plain.latencyFrames, 0u, "and adds no delay");
 }
 
 TEST_CASE(EngineOrchestrationTests, testMeasurementSessionFollowsTheEndpointsDitherRule)

@@ -109,7 +109,9 @@ struct EngineSetup
 	// The engine stands in for the APO of a shared-mode playback endpoint
 	// without being it: the benchmark window measuring that endpoint. Rules
 	// that follow from the endpoint rather than from the process (Dither:
-	// auto leaves 16-bit shared-mode output alone) then apply as in the APO.
+	// auto leaves 16-bit shared-mode output alone, a Send line sends) then
+	// apply as in the APO. Such a host gives sendNamePrefix a name of its own,
+	// or its Send lines would feed the rings of the devices that are playing.
 	bool sharedModeEndpoint = false;
 	std::wstring deviceName;
 	std::wstring connectionName;

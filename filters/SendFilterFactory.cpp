@@ -174,14 +174,11 @@ LineOutcome SendFilterFactory::createFilter(const std::wstring& configPath,
 	}
 	if (engine_ == nullptr)
 		return LineOutcome::consumed();
-	if (engine_->getHost() == EngineHost::Benchmark)
-	{
-		// A measurement must say so: in the audio service this line costs time
-		// and, with Compensate, delays the endpoint's own channels. Feeding the
-		// live ring from here would reach the device that is playing.
-		return LineOutcome::malformed(L"Send works only in the audio service, so its delay and its processing time are not measured");
-	}
-	if (engine_->getHost() != EngineHost::Apo)
+	// The APO, or a measurement standing in for it on a playback endpoint.
+	// The measurement sends into a ring of its own (EngineSetup::sendNamePrefix),
+	// so the line costs what it costs in playback, compensation delay
+	// included, and nothing reaches the device that is playing.
+	if (!engine_->actsAsSharedModeEndpoint())
 	{
 		TraceF(L"Send is inactive outside the audio service");
 		return LineOutcome::consumed();

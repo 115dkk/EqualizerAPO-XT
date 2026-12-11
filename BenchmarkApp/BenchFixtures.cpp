@@ -156,8 +156,7 @@ BenchScene BenchFixtures::scene(const QString& name)
 		{
 			BenchScenes::noteSkipped(s.verdict, {
 				{ QStringLiteral("C:\\config\\config.txt"), 4, QStringLiteral("Convolution: room.wav was not found") },
-				{ QStringLiteral("C:\\config\\config.txt"), 9,
-					QStringLiteral("Send works only in the audio service, so its delay and its processing time are not measured") },
+				{ QStringLiteral("C:\\config\\config.txt"), 9, QStringLiteral("GraphicEQ: expected frequency/gain pairs, as in \"25 -6; 50 -3; 100 0\"") },
 				{ QStringLiteral("C:\\config\\night.txt"), 3, QStringLiteral("Delay: expected a delay like \"3.5 ms\" or \"160 samples\"") } },
 				QStringLiteral("config.txt"));
 		}

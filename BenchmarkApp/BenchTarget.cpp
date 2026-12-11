@@ -196,6 +196,24 @@ BenchTarget BenchTarget::resolve(const QString& configPath, const QString& devic
 		{
 			target.setup.outputPcmBits = endpoint->getOutputPcmBits();
 			target.setup.sharedModeEndpoint = true;
+			// A Send line sends into a ring only this process knows, so it
+			// is measured (its cost here, its compensation delay) and the
+			// sweep never reaches the device that is playing.
+			target.setup.sendNamePrefix = L"Local\\EAPO.Benchmark." + std::to_wstring(GetCurrentProcessId()) + L".Send.";
+		}
+		// Which stage the lines run in. With the post-mix stage installed the
+		// measurement is that stage's, as before. An endpoint with only the
+		// pre-mix stage runs every line there, Stage: pre-mix ones included.
+		// With both installed, the lines under Stage: pre-mix run in a second
+		// engine that this measurement does not include.
+		if (auto* endpoint = dynamic_cast<DeviceAPOInfo*>(device.get()); endpoint != nullptr && !device->isInput())
+		{
+			const DeviceAPOInfo::InstallState& installed = endpoint->getCurrentInstallState();
+			if (installed.installPreMix && !installed.installPostMix)
+			{
+				target.setup.preMix = true;
+				target.setup.postMixInstalled = false;
+			}
 		}
 		const AudioFormatProbe::Result probe = AudioFormatProbe::probe(device->getDeviceGuid(), device->isInput());
 		if (probe.defaultPeriodMs > 0.0)

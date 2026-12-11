@@ -27,6 +27,8 @@ namespace
 // This is the same 140 dB threshold used by
 // IrCache::trailingSilenceTrimmedLength when Convolution loads a file.
 constexpr double silenceRatio = 1.0e-7;
+// 2 GiB of float samples while a response is measured.
+constexpr unsigned long long maximumHeldSamples = (2ull << 30) / sizeof(float);
 
 struct LoadTraceCollector final : ConfigLoadTraceSink
 {
@@ -149,6 +151,15 @@ ImpulseResult measureImpulseResponse(const ImpulseRequest& request)
 		return result;
 	}
 	const unsigned maximumFrames = static_cast<unsigned>(requestedBlocks) * request.bufferFrames;
+	// Every input's whole answer is held until the common length is known,
+	// and then once more as the matrix: 32 channels at 96 kHz for 60 seconds
+	// would be 22 GiB. Refuse what cannot be held before allocating any of it.
+	const unsigned long long heldSamples = 2ull * result.inputChannels * result.outputChannels * maximumFrames;
+	if (heldSamples > maximumHeldSamples)
+	{
+		result.tooLarge = true;
+		return result;
+	}
 	// Every input is rendered to the limit. Silence does not end it: a
 	// configuration may answer on one output at once and on another seconds
 	// later (Copy: R=L, Channel: R, Delay: 2000 ms). The response was cut
