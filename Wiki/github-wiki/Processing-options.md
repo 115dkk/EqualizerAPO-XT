@@ -66,7 +66,7 @@ On the developer's PC (a 2-second BRIR on 22 channel pairs, 48 kHz, blocks of 48
 
 **Where it applies.** The APO inside the Windows audio service, the ASIO engine host (`EqualizerAPOHost.exe`) and the Voicemeeter client.
 
-**Checking that it works.** The engine log has a line `Processor minimum management: ready` once the engine is able to adjust the value, and a line such as `Processor minimum raised to 60%` when it raises it. The APO's log location is under [Log files](Documentation#log-files). A line containing `unavailable` names the reason (battery, permission and so on) the value is not adjusted.
+**Checking that it works.** The engine log has a line `Processor minimum management: ready` once the engine is able to adjust the value. The APO's log location is under [Log files](Documentation#log-files). A line containing `unavailable` names the reason (battery, permission and so on) the value is not adjusted.
 
 **Not verified.** The measurements come from one PC. The effect and the power draw on AMD CPUs and on other Intel generations have not been measured.
 
@@ -115,7 +115,7 @@ Behavior and measurements of each are under [ASIO and WASAPI exclusive mode](Doc
 **Troubleshooting** in the menu bar holds three actions that run at once, not options.
 
 * **Restart Windows audio service:** Asks, then restarts the Windows audio service. Sound stops for a few seconds. Use it when the audio engine has to load the APO afresh, for example when the engine still runs the previous version after an update.
-* **Check for updates:** Checks for a new version now. It works with **Automatic updates** in the Settings menu turned off as well.
+* **Check for updates:** Checks for a new version now.
 * **Report a problem:** Shows the repository's new-issue page in your browser. Please attach the logs from the locations given under [Log files](Documentation#log-files).
 
 ## See also

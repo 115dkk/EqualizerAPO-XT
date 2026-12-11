@@ -78,7 +78,7 @@ A skin is more than a set of colors. Each of the five answers the question "what
 
 **Intent.** The most lines on one screen, with no decoration.
 
-**Look.** The font is monospaced, so the digits of numbers line up from line to line. There are no rounded corners and no shadows, and every line is one pixel wide. The colors are grays and a single accent; hover and off are shown by the brightness of the background alone. In place of a round knob there is a control that looks like a stack of horizontal lines. Of the five skins, its lines are the lowest.
+**Look.** The font is monospaced, so the digits of numbers line up from line to line. There are no rounded corners and no shadows, and every line is one pixel wide. The colors are grays and a single accent; hover and off are shown by the brightness of the background alone. In place of a round knob there is a control that looks like a stack of horizontal lines. Its cards are the lowest of the five skins (rows have the same height in all five).
 
 **For whom.** People with very long configurations, or who prefer reading values as numbers and typing them.
 
@@ -122,11 +122,14 @@ A skin is more than a set of colors. Each of the five answers the question "what
 
 The Legacy editor is the same screen as the editor of the original Equalizer APO. People who know the original can go on using the screen they know. Keeping the original's look is its purpose, so it is deliberately not changed. It has no skins and no dark theme, and its font, title bar and buttons are the Windows defaults.
 
-There are three reasons for a separate modern editor.
+The modern editor was made for the features XT adds. XT keeps getting commands and settings the original did not have, and a screen made twice, once per editor, leaves one behind or makes the two behave differently. New features therefore get their screen in the modern editor, and the Legacy editor guarantees only that existing usage keeps working. As a result, some of the new commands appear in the Legacy editor as a line of text without controls.
 
-* **The features XT added needed a screen.** XT has commands the original did not have (MultiConvolution, Send, Dither, Velvet, Hilbert, subwoofer routing and others) and the VST3 bus settings. Their screens are made in the modern editor only: making the same screen twice, once per editor, leaves one behind or makes the two behave differently. In the Legacy editor some of the new commands therefore appear as a line of text without controls.
-* **A long configuration was hard to see on one screen.** Modern rows lowered the height of a line, cards fold, and every line carries a type mark and a name that make a list easy to scan.
-* **A wrong line was hard to find.** The modern editor says in the box of a line what is wrong with its value.
+Only the modern editor has:
+
+* the five skins and the dark theme
+* rows, which lower the height of a line, and cards that fold
+* a type mark on every line
+* the description of the error in the box of a line whose value is wrong
 
 Both editors read and write the same configuration file. A configuration saved in one can be edited in the other as it is, so try both and keep the one you like.
 

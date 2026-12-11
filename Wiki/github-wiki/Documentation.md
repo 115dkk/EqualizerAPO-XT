@@ -90,7 +90,7 @@ When Equalizer APO hits a critical problem it appends a line to:
 C:\Windows\ServiceProfiles\LocalService\AppData\Local\Temp\EqualizerAPO.log
 ```
 
-The file holds errors and the changes that [Adjust the minimum CPU speed while audio plays](Processing-options#adjust-the-minimum-cpu-speed-while-audio-plays) made. With neither, it does not exist. For more detail you can enable trace output: open `regedit.exe`, go to `HKEY_LOCAL_MACHINE\SOFTWARE\EqualizerAPO`, and set the value **`EnableTrace`** to `true`. Lines marked `(TRACE)` are then written during normal playback or recording, which is useful for checking how your configuration files are interpreted. Set `EnableTrace` back to `false` when you are done so the log does not grow without need.
+The file records errors. With [Adjust the minimum CPU speed while audio plays](Processing-options#adjust-the-minimum-cpu-speed-while-audio-plays) on, which is the default, it also records what that option does, so the file exists without an error as well. For more detail you can enable trace output: open `regedit.exe`, go to `HKEY_LOCAL_MACHINE\SOFTWARE\EqualizerAPO`, and set the value **`EnableTrace`** to `true`. Lines marked `(TRACE)` are then written during normal playback or recording, which is useful for checking how your configuration files are interpreted. Set `EnableTrace` back to `false` when you are done so the log does not grow without need.
 
 XT's user-facing diagnostics live under `%LOCALAPPDATA%\EqualizerAPO\logs`:
 
