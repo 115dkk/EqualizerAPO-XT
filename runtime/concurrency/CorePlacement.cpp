@@ -55,10 +55,13 @@ namespace eapo::rt
 		if (wanted == applied)
 			return;
 		std::atomic_thread_fence(std::memory_order_acquire);
-		const auto& ids = placementTopology().efficientCpuSetIds;
+		// The topology is read only when the option is on (and was read on the
+		// configuration thread when it was turned on): with it off this runs in
+		// a host's first audio callback and must not query the system there.
 		const bool enabled = (wanted & 1) != 0;
-		const unsigned long* data = enabled ? ids.data() : nullptr;
-		const unsigned long count = enabled ? static_cast<unsigned long>(ids.size()) : 0;
+		const unsigned long* data = enabled ? placementTopology().efficientCpuSetIds.data() : nullptr;
+		const unsigned long count = enabled
+			? static_cast<unsigned long>(placementTopology().efficientCpuSetIds.size()) : 0;
 		bool success = true;
 		if (injectedSetter != nullptr)
 			success = injectedSetter(data, count);

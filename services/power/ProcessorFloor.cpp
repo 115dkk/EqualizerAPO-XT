@@ -197,6 +197,22 @@ namespace eapo::power
 				return ownsMutex;
 			}
 
+			// Whether the marker says a manager raised this scheme and class to
+			// `current`. Read without the mutex, so only a hint: the holder may
+			// be rewriting the file, in which case the next window asks again.
+			bool raisedByAnotherManager(unsigned current)
+			{
+				if (markerPath.empty())
+					return false;
+				std::wifstream input{std::filesystem::path(markerPath)};
+				std::wstring savedScheme;
+				unsigned savedClass = 2, savedBase = 101, savedPrevious = 101, savedWanted = 101;
+				if (!(input >> std::setw(40) >> savedScheme >> savedClass >> savedBase >> savedPrevious >> savedWanted))
+					return false;
+				return savedScheme == scheme && savedClass == (target == CoreClass::Performance ? 1u : 0u)
+					&& current > savedBase && (current == savedPrevious || current == savedWanted);
+			}
+
 			bool recover()
 			{
 				std::wifstream input{std::filesystem::path(markerPath)};
@@ -412,6 +428,18 @@ namespace eapo::power
 				if (!value || *value > 100)
 				{
 					unavailable(L"could not read the processor minimum");
+					return;
+				}
+				if (!ownsMutex && *value != last && raisedByAnotherManager(*value))
+				{
+					// Another process holds the setting raised: that is not the
+					// user's value. If its owner is gone the mutex can be taken,
+					// and what it left is recovered here.
+					if (takeOwnership())
+					{
+						recover();
+						dropOwnership();
+					}
 					return;
 				}
 				if (userChanged(*value))
