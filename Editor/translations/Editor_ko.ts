@@ -2658,7 +2658,7 @@ It is optional because it starts extra audio threads. Turn it off if it causes d
     <message>
         <location filename="../MainWindow.ui" line="719"/>
         <source>Adjust the minimum CPU speed while audio plays</source>
-        <translation>재생 중 최소 CPU 속도 조절</translation>
+        <translation>재생 중 CPU 최소 속도 조절</translation>
     </message>
     <message>
         <location filename="../MainWindow.ui" line="722"/>
@@ -2681,7 +2681,7 @@ The CPU draws more power while the value is raised. It is not raised on battery.
 Multi-core convolution then uses the efficiency cores, and the minimum CPU speed option adjusts them instead of the performance cores. Applies to every device. Changing it asks for administrator approval.</source>
         <translation>엔진의 오디오 처리를 효율 코어(E코어)에만 두어, 다른 프로그램이 성능 코어를 온전히 쓰게 합니다. 효율 코어에서는 처리가 더 오래 걸리고 무거운 체인의 여유가 줄어듭니다. 소리가 끊기면 끄십시오.
 
-켜 두면 멀티코어 컨볼루션은 효율 코어를 쓰고, 최소 CPU 속도 조절은 성능 코어 대신 효율 코어의 값을 조절합니다. 모든 장치에 적용됩니다. 바꿀 때마다 Windows가 관리자 승인을 요청합니다.</translation>
+켜 두면 멀티코어 컨볼루션은 효율 코어를 쓰고, CPU 최소 속도 조절은 성능 코어 대신 효율 코어의 값을 조절합니다. 모든 장치에 적용됩니다. 바꿀 때마다 Windows가 관리자 승인을 요청합니다.</translation>
     </message>
     <message>
         <location filename="../MainWindow.ui" line="702"/>
