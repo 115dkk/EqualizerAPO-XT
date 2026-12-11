@@ -289,6 +289,7 @@
     <ClInclude Include="devices\DeviceChange.h" />
     <ClInclude Include="devices\DeviceEnumeration.h" />
     <ClInclude Include="devices\DeviceUninstallSweep.h" />
+    <ClInclude Include="diagnostics\benchmark\MeasurementRun.h" />
     <ClInclude Include="diagnostics\performance\BlockTiming.h" />
     <ClInclude Include="diagnostics\performance\PerfProfile.h" />
     <ClInclude Include="diagnostics\performance\PrecisionTimer.h" />
@@ -459,6 +460,7 @@
     <ClCompile Include="services\power\ProcessorPowerPolicy.cpp" />
     <ClCompile Include="services\power\ProcessorFloor.cpp" />
     <ClCompile Include="runtime\concurrency\RealtimeFanOut.cpp" />
+    <ClCompile Include="diagnostics\benchmark\MeasurementRun.cpp" />
     <ClCompile Include="diagnostics\performance\PerfProfile.cpp" />
     <ClCompile Include="services\registry\WindowsRegistry.cpp" />
     <ClCompile Include="text\WideString.cpp" />

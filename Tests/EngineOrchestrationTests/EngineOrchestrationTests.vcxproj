@@ -99,6 +99,7 @@
     <ClCompile Include="EngineOrchestrationTests.cpp" />
     <ClCompile Include="EngineRoutingTests.cpp" />
     <ClCompile Include="DitherEngineTests.cpp" />
+    <ClCompile Include="MeasurementRunTests.cpp" />
     <ClCompile Include="BlockTimingTests.cpp" />
     <ClCompile Include="FanOutGovernorTests.cpp" />
     <ClCompile Include="InstallDiagnosticsTests.cpp" />

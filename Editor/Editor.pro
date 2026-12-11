@@ -326,6 +326,7 @@ SOURCES += main.cpp\
 	../vst/VST3Instance.Editor.cpp \
 	../vst/VST3Instance.Processing.cpp \
 	../vst/VST3Instance.State.cpp \
+	../diagnostics/benchmark/MeasurementRun.cpp \
 	../diagnostics/performance/PerfProfile.cpp \
 	guis/LoudnessCorrectionFilterGUI.cpp \
 	guis/LoudnessCorrectionFilterGUIFactory.cpp \
@@ -462,6 +463,7 @@ SOURCES += main.cpp\
 	widgets/DocumentTabBar.cpp
 
 HEADERS  += \
+	../diagnostics/benchmark/MeasurementRun.h \
 	../platform/windows/FileSharingRetry.h \
 	../services/logging/Logging.h \
 	../services/logging/TaggedLogger.h \
