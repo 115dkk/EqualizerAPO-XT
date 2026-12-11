@@ -1,5 +1,5 @@
 <!--
-Security review guide for the Sol PR reviewer (the security pass), adapted
+Security review guide for the ASTRA PR reviewer (the security pass), adapted
 from the security review that Claude Code ships as /security-review:
 
 - anthropics/claude-code-security-review, .claude/commands/security-review.md
@@ -37,7 +37,7 @@ from the security review that Claude Code ships as /security-review:
   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
   SOFTWARE.
 
-Listed in .github/sol-review/NOTICE.md.
+Listed in .github/astra-review/NOTICE.md.
 -->
 
 # How to review an EqualizerAPO-XT pull request (security pass)

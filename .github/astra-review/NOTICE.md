@@ -1,4 +1,4 @@
-# Third-party text in the Sol review
+# Third-party text in the ASTRA review
 
 The review guides in this folder adapt text from three sources. They are CI
 tools: nothing here is built into or shipped with EqualizerAPO-XT.

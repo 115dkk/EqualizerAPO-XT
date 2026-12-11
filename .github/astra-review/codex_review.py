@@ -1,4 +1,4 @@
-"""Run one pass of the Sol PR review workflow through Codex (.github/sol-review/README.md).
+"""Run one pass of the ASTRA PR review workflow through Codex (.github/astra-review/README.md).
 
 setup writes what the model gets: the trusted instructions from main as
 Codex's developer instructions in a fresh CODEX_HOME, and the review data of
@@ -16,7 +16,7 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from sol_review import MAX_MODEL_RESULT_BYTES, PASSES, SHA, strict_json  # noqa: E402
+from astra_review import MAX_MODEL_RESULT_BYTES, PASSES, SHA, strict_json  # noqa: E402
 
 # The model is pinned: another one needs its abilities, price and effort
 # levels checked first (the same rule as SECS 2R's reviewer).
@@ -36,7 +36,7 @@ LABELS = dict(PASSES)
 def instructions(pass_name, trusted):
     """Policy, the pass's guide and the repository rules, all from main's
     checkout. Nothing of the pull request goes here."""
-    folder = trusted / ".github" / "sol-review"
+    folder = trusted / ".github" / "astra-review"
     text = (folder / "policy.txt").read_text(encoding="utf-8")
     text += f"\n\nPASS: {pass_name} ({LABELS[pass_name]})\n\nREVIEW GUIDE\n\n"
     text += (folder / GUIDES[pass_name]).read_text(encoding="utf-8")
@@ -250,7 +250,7 @@ def main():
     args = parser.parse_args()
     if args.mode == "setup":
         args.model = os.environ.get("REVIEW_MODEL", "")
-        args.effort = os.environ.get("REVIEW_EFFORT", "")
+        args.effort = os.environ.get("REVIEW_EFFORT", "high")
         args.has_key = os.environ.get("REVIEW_HAS_KEY") == "true"
         try:
             ready = setup(args)

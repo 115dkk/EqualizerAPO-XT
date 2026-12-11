@@ -1,20 +1,20 @@
-name: Sol review tests
+name: ASTRA review tests
 
-# The offline tests of the Sol reviewer's scripts and workflows
-# (.github/sol-review/README.md). They never call OpenAI or post to GitHub.
+# The offline tests of the ASTRA reviewer's scripts and workflows
+# (.github/astra-review/README.md). They never call OpenAI or post to GitHub.
 on:
   pull_request:
     branches: [main]
     paths:
-      - '.github/sol-review/**'
-      - '.github/workflows/sol-review*.yml'
+      - '.github/astra-review/**'
+      - '.github/workflows/astra-review*.yml'
       # A Qt upgrade has to move the reviewer's reference pin with it.
       - 'android/qt.lock'
   push:
     branches: [main]
     paths:
-      - '.github/sol-review/**'
-      - '.github/workflows/sol-review*.yml'
+      - '.github/astra-review/**'
+      - '.github/workflows/astra-review*.yml'
       - 'android/qt.lock'
 
 permissions:
@@ -30,4 +30,4 @@ jobs:
         with:
           persist-credentials: false
       - name: Run the reviewer tests
-        run: python3 -m unittest discover -s .github/sol-review/tests -p 'test_*.py' -v
+        run: python3 -m unittest discover -s .github/astra-review/tests -p 'test_*.py' -v
