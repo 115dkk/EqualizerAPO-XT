@@ -5,6 +5,7 @@
 */
 
 #include "stdafx.h"
+#include <atomic>
 #ifdef _WIN32
 #include <powrprof.h>
 #include "platform/windows/Win32Resource.h"
@@ -33,6 +34,10 @@ namespace eapo::power
 #endif
 		class SystemPolicy final : public IProcessorPowerPolicy
 		{
+#ifdef _WIN32
+			std::atomic<DWORD> loggedWriteError{ERROR_SUCCESS};
+#endif
+
 		public:
 			bool onMains() noexcept override
 			{
@@ -120,7 +125,10 @@ namespace eapo::power
 				const DWORD written = PowerWriteACValueIndex(nullptr, &schemeGuid, &processorSubgroup, setting(target), value);
 				if (written != ERROR_SUCCESS)
 				{
-					LogF(L"Processor minimum: writing the power plan failed with error %lu", written);
+					// The manager asks again every control window while audio
+					// plays: one line per error, not one per window.
+					if (loggedWriteError.exchange(written, std::memory_order_relaxed) != written)
+						LogF(L"Processor minimum: writing the power plan failed with error %lu", written);
 					return false;
 				}
 				// Activating the active scheme again applies whatever it stores: an

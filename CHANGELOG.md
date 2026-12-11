@@ -14,6 +14,17 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+- **"Adjust the minimum CPU speed while audio plays" no longer keeps adding
+  to the engine log.** Since v2.98.0 this option, which is on by default,
+  wrote a line to the audio service's log file (`EqualizerAPO.log`) each
+  time playback resumed, and more when it raised or lowered the value. On a
+  PC where the account may not change the power plan it wrote a line every
+  two seconds while audio played. The audio service never empties that file,
+  so it kept growing. What the option does in normal operation is now
+  recorded only with trace output (`EnableTrace`) on, and a problem that
+  keeps it from working is recorded once. A file that has already grown can
+  be deleted.
+  ([#641](https://github.com/115dkk/EqualizerAPO-XT/pull/641))
 - **The wiki has two new pages.** "Processing options" covers what the
   convolution and CPU options in the Editor's Settings menu, the Device
   Selector's troubleshooting options and the Editor's Troubleshooting menu
