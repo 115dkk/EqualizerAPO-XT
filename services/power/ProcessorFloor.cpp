@@ -209,8 +209,14 @@ namespace eapo::power
 			{
 				if (ownsMutex)
 					return true;
+				// Another process holding the setting is normal operation; a mutex
+				// that cannot be created or waited on is a fault.
+				bool heldElsewhere = false;
 				if (manual)
+				{
 					ownsMutex = ownershipAvailable.load(std::memory_order_relaxed);
+					heldElsewhere = !ownsMutex;
+				}
 				else
 				{
 					if (!ownership)
@@ -219,10 +225,16 @@ namespace eapo::power
 					{
 						const DWORD result = WaitForSingleObject(ownership.get(), 0);
 						ownsMutex = result == WAIT_OBJECT_0 || result == WAIT_ABANDONED;
+						heldElsewhere = result == WAIT_TIMEOUT;
 					}
 				}
 				if (!ownsMutex)
-					unavailable(L"another process owns the setting or the ownership mutex is unavailable", true);
+				{
+					if (heldElsewhere)
+						unavailable(L"another process owns the setting", true);
+					else
+						unavailable(L"the ownership mutex is unavailable");
+				}
 				return ownsMutex;
 			}
 
