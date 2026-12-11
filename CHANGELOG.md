@@ -14,6 +14,17 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+- **Two cases after a failed power plan write are fixed in "Adjust the
+  minimum CPU speed while audio plays".** When the original value was stored but
+  could not be applied and the program then ended, the next start did not
+  apply it again, so the minimum CPU speed could stay raised. The next start
+  now applies the value and keeps its recovery record until that has worked.
+  A program whose attempt to raise the value failed also kept other programs
+  from managing the setting until it stopped playing; it now steps aside at
+  once. Both cases only occur when Windows refuses a change to the power
+  plan.
+  ([#639](https://github.com/115dkk/EqualizerAPO-XT/pull/639))
+
 ## v2.98.0 — 2026-12-11
 
 - **New "CPU management options" shorten the longest processing times of a

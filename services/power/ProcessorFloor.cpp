@@ -270,6 +270,18 @@ namespace eapo::power
 							}
 							LogF(L"Processor minimum restored to %u%%", savedBase);
 						}
+						else if (*value == savedBase && (savedPrevious > savedBase || savedWanted > savedBase))
+						{
+							// The base may be stored without the scheme having been
+							// activated with it: an earlier restore can fail after it
+							// stored the value. Writing it again applies it, and the
+							// marker stays until that has worked.
+							if (!policy.write(savedScheme, savedTarget, savedBase))
+							{
+								unavailable(L"could not apply the restored processor minimum");
+								return false;
+							}
+						}
 					}
 				}
 				input.close();
@@ -550,6 +562,11 @@ namespace eapo::power
 						userChanged(*stored);
 					applyPending = last == wanted;
 					unavailable(L"could not apply the processor minimum");
+					// The write stored nothing and nothing else is raised: another
+					// process may manage the setting instead of waiting for this
+					// one to stop playing.
+					if (last == base && !uncertainWrite && !restorePending)
+						dropOwnership();
 					return;
 				}
 				const bool raised = wanted > last;
