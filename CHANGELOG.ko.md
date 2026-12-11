@@ -20,23 +20,23 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
   값을 바꾸지 않습니다. 값이 올라가 있는 동안 CPU 전력 소모가 늘어나고(100%에서
   약 4 W), 배터리로 동작 중에는 올리지 않습니다. 기본값은 꺼짐입니다. 오디오
   서비스 안에서의 효과는 재지 못했고, 위 값은 Benchmark로 잰 것입니다.
-  ([#PRNUM](https://github.com/115dkk/EqualizerAPO-XT/pull/PRNUM))
+  ([#638](https://github.com/115dkk/EqualizerAPO-XT/pull/638))
 - **오디오 처리를 효율 코어(E코어)에만 두는 옵션이 생겼습니다.** 같은 메뉴의
   '효율 코어에서만 처리'를 켜면 엔진의 오디오 스레드와 컨볼루션 작업자가
   E코어에서만 돕니다. 다른 프로그램이 성능 코어를 쓰도록 비켜 주려는 분을 위한
   옵션이고, 처리 자체는 느려집니다(같은 PC에서 블록 중앙값 1.8 ms가 3.0 ms로).
   켜 두면 최소 CPU 속도 조절은 E코어 값을 다룹니다. P코어와 E코어의 구분이
   없는 CPU에서는 이 옵션이 메뉴에 나오지 않습니다. 기본값은 꺼짐입니다.
-  ([#PRNUM](https://github.com/115dkk/EqualizerAPO-XT/pull/PRNUM))
+  ([#638](https://github.com/115dkk/EqualizerAPO-XT/pull/638))
 - **설정 메뉴의 컨볼루션 옵션 둘이 '컨볼루션 처리 옵션' 아래로 옮겨졌습니다.**
   '컨볼루션의 무음 무시'와 '멀티코어 컨볼루션 처리'는 이름과 동작이 그대로이고
   위치만 바뀌었습니다.
-  ([#PRNUM](https://github.com/115dkk/EqualizerAPO-XT/pull/PRNUM))
+  ([#638](https://github.com/115dkk/EqualizerAPO-XT/pull/638))
 - **Benchmark에 `--realtime` 옵션이 생겼습니다.** 배치를 오디오 장치가 요청할
   시각에 맞춰 시작하고 그 사이에는 쉬므로, 실제 재생과 같은 조건의 처리
   시간이 나옵니다. 배치를 연달아 돌리는 기존 방식은 실제 재생의 절반 이하로
   나왔습니다.
-  ([#PRNUM](https://github.com/115dkk/EqualizerAPO-XT/pull/PRNUM))
+  ([#638](https://github.com/115dkk/EqualizerAPO-XT/pull/638))
 
 ## v2.97.7 — 2026-12-10
 

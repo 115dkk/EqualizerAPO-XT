@@ -28,7 +28,7 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
   nothing. The CPU draws more power while the value is raised (about 4 W at
   100 %), and it is not raised on battery. Off by default. The effect inside
   the audio service was not measured; the figures come from Benchmark.
-  ([#PRNUM](https://github.com/115dkk/EqualizerAPO-XT/pull/PRNUM))
+  ([#638](https://github.com/115dkk/EqualizerAPO-XT/pull/638))
 - **New option to keep audio processing on the efficiency cores (E-cores).**
   With "Process audio on efficiency cores only" on, the engine's audio thread
   and convolution workers run on the E-cores only. It is for people who want
@@ -36,16 +36,16 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
   slower (median block 1.8 ms to 3.0 ms on the same PC). The minimum CPU speed
   option then adjusts the E-cores. A CPU without P- and E-cores does not show
   the option. Off by default.
-  ([#PRNUM](https://github.com/115dkk/EqualizerAPO-XT/pull/PRNUM))
+  ([#638](https://github.com/115dkk/EqualizerAPO-XT/pull/638))
 - **The two convolution options in the Settings menu moved under "Convolution
   processing options".** "Ignore silence in convolution" and "Multi-core
   convolution processing" keep their names and behaviour.
-  ([#PRNUM](https://github.com/115dkk/EqualizerAPO-XT/pull/PRNUM))
+  ([#638](https://github.com/115dkk/EqualizerAPO-XT/pull/638))
 - **Benchmark has a `--realtime` option.** It starts each batch at the time an
   audio device would ask for it and rests in between, so the timings match
   real playback. Running the batches back to back, as before, reported less
   than half the time real playback takes.
-  ([#PRNUM](https://github.com/115dkk/EqualizerAPO-XT/pull/PRNUM))
+  ([#638](https://github.com/115dkk/EqualizerAPO-XT/pull/638))
 
 ## v2.97.7 — 2026-12-10
 
