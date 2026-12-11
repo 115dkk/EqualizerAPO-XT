@@ -264,6 +264,7 @@ Current work areas:
 - Portable SIMD kernels written once with [Google Highway](https://github.com/google/highway) and compiled per variant: SSE2, AVX, AVX2, AVX-512, and AVX10.1 on x64, NEON on ARM64.
 - Modernized Qt Editor: card-based filter UI and five fully differentiated visual skins — each with its own row chrome, knob rendering, and Copy routing renderer ([docs/skin-integration-report.md](docs/skin-integration-report.md)) — plus embedded fonts and high-DPI scaling.
 - Automatic updates: the Editor downloads new releases in the background and applies them on exit. Settings > Automatic updates turns this off, and Troubleshooting > Check for updates checks on request.
+- Benchmark: Troubleshooting > Open benchmark in the Editor opens EQ APO XT Benchmark, a window of its own. It processes the open configuration at real-time pace in buffers of the chosen device's size and shows whether it plays without dropouts, with the time per buffer, the load on one CPU core, memory, delay and peak output. It can save the whole configuration as an impulse response WAV and a finished run as a JSON record. The console `Benchmark.exe` is unchanged.
 - Auto-detect installer that picks the matching SIMD build for the local CPU and verifies the download against the release checksums before running it.
 - AOCL-FFTW, libsndfile, muparserx, TCLAP, and Qt-based GUI tools.
 - Shared VC++ runtime DLLs for better Windows compatibility.

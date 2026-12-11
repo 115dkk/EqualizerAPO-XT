@@ -31,6 +31,7 @@ EqualizerAPO-XT는 Windows용 시스템 전체 이퀄라이저인 Equalizer APO 
 - `Editor/`: Qt 기반 설정 편집기입니다. `.pro`, `.ui`, 리소스, 번역 파일, 필터별 GUI가 있습니다.
 - `DeviceSelector/`: Qt 기반 장치 선택 도구입니다.
 - `Benchmark/`: 오디오 처리 성능 측정용 콘솔 프로그램입니다.
+- `BenchmarkApp/`: Qt 기반 벤치마크 창(EQ APO XT Benchmark)입니다. Editor의 문제 해결 메뉴가 열고, 측정 코드는 `diagnostics/benchmark/`에 있습니다.
 - `VoicemeeterClient/`: Voicemeeter 연동용 보조 프로그램입니다.
 - `EqualizerAPOAsio/`, `EqualizerAPOHost/`: DAW가 불러오는 ASIO 래퍼 드라이버 DLL과, 래퍼가 필요할 때 띄우는 엔진 호스트입니다. 둘이 공유하는 소스는 `asio/`에 있습니다.
 - `Installer/`: Win32 전용 자동 감지 설치기(`EqualizerAPO-XT-Setup.exe`)입니다.

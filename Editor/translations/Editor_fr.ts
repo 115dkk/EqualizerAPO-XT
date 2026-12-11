@@ -3466,6 +3466,26 @@ Voulez-vous exécuter l’application Device Selector (Sélecteur de périphéri
         <source>Check for updates automatically</source>
         <translation>Rechercher automatiquement des mises à jour</translation>
     </message>
+    <message>
+        <location filename="../MainWindow.ui" line="761"/>
+        <source>Open benchmark</source>
+        <translation>Ouvrir le benchmark</translation>
+    </message>
+    <message>
+        <location filename="../MainWindow.cpp" line="559"/>
+        <source>The benchmark measures the saved file. Do you want to save the changes first?</source>
+        <translation>Le benchmark mesure le fichier enregistré. Voulez-vous d’abord enregistrer les modifications ?</translation>
+    </message>
+    <message>
+        <location filename="../MainWindow.cpp" line="587"/>
+        <source>Benchmark</source>
+        <translation>Benchmark</translation>
+    </message>
+    <message>
+        <location filename="../MainWindow.cpp" line="588"/>
+        <source>The benchmark could not be opened. Install the program again to restore %0.</source>
+        <translation>Impossible d’ouvrir le benchmark. Réinstallez le programme pour restaurer %0.</translation>
+    </message>
 </context>
 <context>
     <name>MatrixFilterPickerView</name>

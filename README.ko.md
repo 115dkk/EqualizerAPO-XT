@@ -232,6 +232,7 @@ EqualizerAPO-XT는 Windows용 시스템 전체 이퀄라이저인 [Equalizer APO
 - SIMD 커널은 [Google Highway](https://github.com/google/highway)로 한 번만 작성해 변형별로 컴파일합니다. x64는 SSE2, AVX, AVX2, AVX-512, AVX10.1, ARM64는 NEON입니다.
 - Qt Editor를 현대화했습니다. 카드 기반 필터 UI와 행 chrome·노브 렌더링·Copy 라우팅 렌더러까지 서로 다른 5종 스킨([docs/skin-integration-report.md](docs/skin-integration-report.md)), 내장 폰트, 고해상도(High-DPI) 대응이 들어 있습니다.
 - Editor가 새 릴리스를 백그라운드에서 내려받아 종료할 때 적용하는 자동 업데이트가 들어 있습니다. '설정 > 자동 업데이트'로 끌 수 있고, '문제 해결 > 업데이트 확인'으로 바로 확인할 수 있습니다.
+- 벤치마크: Editor의 '문제 해결 > 벤치마크 열기'가 따로 뜨는 창 EQ APO XT Benchmark를 엽니다. 열린 설정을 고른 장치의 버퍼 크기로 실제 재생과 같은 속도로 처리해, 끊김 없이 재생되는지와 버퍼당 처리 시간, CPU 1코어 사용량, 메모리, 지연, 최대 출력량을 보여 줍니다. 설정 전체를 임펄스 응답 WAV로 저장할 수 있고, 측정 결과를 JSON 기록 파일로 저장할 수 있습니다. 콘솔용 `Benchmark.exe`는 그대로 있습니다.
 - 자동 감지 설치기가 로컬 CPU에 맞는 SIMD 빌드를 골라 내려받고, 실행 전에 릴리스 체크섬으로 검증합니다.
 - 오디오 처리는 AOCL-FFTW, libsndfile, muparserx, TCLAP을 쓰고, GUI 도구는 Qt로 만들었습니다.
 - Windows 호환성을 위해 공유 VC++ 런타임 DLL을 함께 배포합니다.
