@@ -14,6 +14,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.98.2 — 2026-12-11
+
 - **"Adjust the minimum CPU speed while audio plays" no longer keeps adding
   to the engine log.** Since v2.98.0 this option, which is on by default,
   wrote a line to the audio service's log file (`EqualizerAPO.log`) each
