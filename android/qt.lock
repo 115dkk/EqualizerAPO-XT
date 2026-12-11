@@ -46,7 +46,7 @@ d73c10b46bfb81b7bd15e143c7d5b87d5f21ab6180b305709d67b2b356b4d38a  qtbase-Linux-U
 '
 
 # The source android/scripts/build-qt-patched.sh rebuilds QtGui from, with the
-# patches in android/qt-patches (the archive .github/sol-review reads too). The
+# patches in android/qt-patches (the archive .github/astra-review reads too). The
 # hash was computed on 2026-12-06 from the archive download.qt.io serves.
 QT_SOURCE_URL='https://download.qt.io/archive/qt/6.12/6.12.0/submodules/qtbase-everywhere-src-6.12.0.tar.xz'
 QT_SOURCE_SHA256='a951bd163c7b80fc6b8c88d7668fb56abf91c152373e13c10666763238131307'

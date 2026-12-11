@@ -1,4 +1,4 @@
-"""Fetch the library sources the Sol reviewer may read (.github/sol-review/README.md).
+"""Fetch the library sources the ASTRA reviewer may read (.github/astra-review/README.md).
 
 The review job runs this from main before Codex starts. Each archive in
 reference-sources.json is taken from the job's cache or downloaded from its

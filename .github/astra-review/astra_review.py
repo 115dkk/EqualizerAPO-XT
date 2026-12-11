@@ -1,4 +1,4 @@
-"""Prepare and publish the Sol review of a pull request (.github/sol-review/README.md).
+"""Prepare and publish the ASTRA review of a pull request (.github/astra-review/README.md).
 
 prepare runs with read access only. It finds the pull request, decides whether
 it changes documentation only, collects the maintainers' false-positive
@@ -108,10 +108,10 @@ TITLE_TAG = re.compile(r"\[P[0-3]\]")
 # A pull request whose every changed file is documentation is not reviewed
 # (maintainer decision 2026-12-05). The reviewer's own inputs never count as
 # documentation: CLAUDE.md, AGENTS.md and SECURITY.md are its rules wherever
-# they sit, and .github/sol-review/ is the reviewer.
+# they sit, and .github/astra-review/ is the reviewer.
 DOC_DIRECTORIES = ("docs/", "Wiki/")
 REVIEWER_INPUT_NAMES = ("CLAUDE.md", "AGENTS.md", "SECURITY.md")
-REVIEWER_DIRECTORY = ".github/sol-review/"
+REVIEWER_DIRECTORY = ".github/astra-review/"
 # git without a terminal, a user config or a system config: nothing of the
 # runner's or the pull request's settings applies to the reads below.
 GIT_ENV = {
@@ -964,7 +964,7 @@ def _body_finding(index, finding, meta):
 
 
 def _marker(head_sha, kind):
-    return f"<!-- eapo-sol-v1:{head_sha}:{kind} -->"
+    return f"<!-- eapo-astra-v1:{head_sha}:{kind} -->"
 
 
 USAGE_FIELDS = ("input_tokens", "cached_input_tokens", "cache_write_input_tokens",
@@ -1080,7 +1080,7 @@ def _dismiss(repository, pr_number, review_id, message, request):
 
 
 # The account the review is posted as: the reviewer's GitHub App when the
-# workflow mints its token (SOL_REVIEW_BOT, "<app slug>[bot]"), otherwise the
+# workflow mints its token (ASTRA_REVIEW_BOT, "<app slug>[bot]"), otherwise the
 # Actions bot. Reviews, threads and verdicts of either count as this
 # reviewer's own, so after the switch the reviewer still dismisses and
 # resolves what the Actions bot posted before.
@@ -1089,7 +1089,7 @@ BOT_LOGIN = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,98}[a-z0-9])?\[bot\]")
 
 
 def bot_logins():
-    configured = os.environ.get("SOL_REVIEW_BOT", "").strip()
+    configured = os.environ.get("ASTRA_REVIEW_BOT", "").strip()
     if configured != ACTIONS_BOT and BOT_LOGIN.fullmatch(configured):
         return (configured, ACTIONS_BOT)
     return (ACTIONS_BOT,)

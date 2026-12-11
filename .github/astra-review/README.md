@@ -1,7 +1,7 @@
-# Sol PR review
+# ASTRA PR review
 
-`.github/workflows/sol-review.yml` reviews every pull request from a branch of
-this repository with GPT-6.3 Astra (`gpt-6.3-astra`, reasoning effort `xhigh`)
+`.github/workflows/astra-review.yml` reviews every pull request from a branch of
+this repository with GPT-6.3 Astra (`gpt-6.3-astra`, reasoning effort `high`)
 through the OpenAI API, and posts the result as a pull request review by
 `github-actions[bot]`. It replaces the Codex review app the repository used
 before. It is on by default, merges nothing, and reviews in two passes:
@@ -105,7 +105,7 @@ policy text.
 - Model text is cleaned before posting: mentions are broken, HTML is shown as
   text, and links and images outside this repository are shown as code.
 
-`SOL_REVIEW_PUBLISH=false` records the verdict in the job log without posting.
+`ASTRA_REVIEW_PUBLISH=false` records the verdict in the job log without posting.
 
 ## Posting as its own app
 
@@ -113,10 +113,10 @@ By default the review is posted by `github-actions[bot]`. With a GitHub App
 of its own the reviewer posts under the app's name and avatar (planned name:
 EQ APO AI Reviewer). The publish job makes an installation token with
 `actions/create-github-app-token` when the repository variable
-`SOL_REVIEW_APP_ID` is set, and posts with it; if the token cannot be made it
+`ASTRA_REVIEW_APP_ID` is set, and posts with it; if the token cannot be made it
 falls back to `github-actions[bot]`. Reviews, threads and verdicts of both
 accounts count as the reviewer's own, so the switch keeps dismissing and
-resolving what the Actions bot posted before (`SOL_REVIEW_BOT`, set by the
+resolving what the Actions bot posted before (`ASTRA_REVIEW_BOT`, set by the
 workflow).
 
 Setting it up, once:
@@ -129,10 +129,10 @@ Setting it up, once:
 3. Where it can be installed: only this account. Create it, upload the logo
    (`app/logo.png`, 512 x 512; `app/logo.svg` is the same drawing),
    generate a private key, and install the app on this repository only.
-4. In this repository: the variables `SOL_REVIEW_APP_ID` with the app's ID
-   and `SOL_REVIEW_APP_SLUG` with its slug (the part of its page's address
+4. In this repository: the variables `ASTRA_REVIEW_APP_ID` with the app's ID
+   and `ASTRA_REVIEW_APP_SLUG` with its slug (the part of its page's address
    after `/apps/`; the prepare job collects the maintainers' verdicts on the
-   app's findings by it), and the secret `SOL_REVIEW_APP_PRIVATE_KEY` with the
+   app's findings by it), and the secret `ASTRA_REVIEW_APP_PRIVATE_KEY` with the
    whole `.pem` file. To keep
    the key from pull request workflows too, put the secret in an environment
    whose deployment branches are main only, and add `environment:` with its
@@ -149,14 +149,14 @@ A pull request whose every changed file is documentation is not reviewed
 `docs/` and `Wiki/`, judged from GitHub's file list on the whole pull request,
 renamed files by both names. The reviewer's own inputs never count as
 documentation: `CLAUDE.md`, `AGENTS.md` and `SECURITY.md` wherever they are,
-and everything under `.github/sol-review/`. A skipped pull request gets no
+and everything under `.github/astra-review/`. A skipped pull request gets no
 review, and an approval the bot left on an earlier head is dismissed.
 
 ## Trust boundary
 
-- Two events. `sol-review-request.yml` (`pull_request`) runs the pull
+- Two events. `astra-review-request.yml` (`pull_request`) runs the pull
   request's own copy of that file and only finishes. Its completion starts
-  `sol-review.yml` (`workflow_run`), whose workflow and scripts are always
+  `astra-review.yml` (`workflow_run`), whose workflow and scripts are always
   main's, so a pull request cannot change the reviewer that may approve it.
   Pull requests from forks and drafts are not reviewed.
 - Nothing the request run makes is used. The pull request is found from the
@@ -238,10 +238,10 @@ value or the list of secrets.
 
 | Repository variable | Default | Meaning |
 | --- | --- | --- |
-| `SOL_REVIEW_ENABLED` | on | Only the string `false` turns the review off |
-| `SOL_REVIEW_PUBLISH` | on | Only the string `false` records the verdict without posting |
-| `SOL_REVIEW_MODEL` | `gpt-6.3-astra` | The only model allowed. Remove any old override or set it to this value. |
-| `SOL_REVIEW_EFFORT` | `xhigh` | `low`, `medium`, `high`, `xhigh` or `max` |
+| `ASTRA_REVIEW_ENABLED` | on | Only the string `false` turns the review off |
+| `ASTRA_REVIEW_PUBLISH` | on | Only the string `false` records the verdict without posting |
+| `ASTRA_REVIEW_MODEL` | `gpt-6.3-astra` | The only model allowed. Remove any old override or set it to this value. |
+| `ASTRA_REVIEW_EFFORT` | `high` | `low`, `medium`, `high`, `xhigh` or `max` |
 
 ## Cost
 
@@ -267,10 +267,10 @@ as much. The cost of a typical review has not been measured yet.
 ## Verification
 
 ```sh
-python3 -m unittest discover -s .github/sol-review/tests -p 'test_*.py' -v
+python3 -m unittest discover -s .github/astra-review/tests -p 'test_*.py' -v
 ```
 
-`sol-review-tests.yml` runs these offline tests when the reviewer changes.
+`astra-review-tests.yml` runs these offline tests when the reviewer changes.
 They check finding the pull request, the documentation-only skip, the line
 maps from git (including files GitHub sends no patch for), the verdict and its
 blocking scope, the two passes and how they combine, inline comments,

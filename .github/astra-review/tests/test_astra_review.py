@@ -12,7 +12,7 @@ import unittest
 from unittest.mock import patch
 import urllib.error
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import sol_review as review  # noqa: E402
+import astra_review as review  # noqa: E402
 import codex_review  # noqa: E402
 import reference_sources  # noqa: E402
 
@@ -271,7 +271,7 @@ class ReviewTests(unittest.TestCase):
         self.github.repository_comments = [app_comment, other]
         self.github.reactions[1] = [{"user": {"login": "115dkk"}, "content": "-1"}]
         self.github.reactions[3] = [{"user": {"login": "115dkk"}, "content": "-1"}]
-        with patch.dict(review.os.environ, {"SOL_REVIEW_BOT": "eq-apo-ai-reviewer[bot]"}):
+        with patch.dict(review.os.environ, {"ASTRA_REVIEW_BOT": "eq-apo-ai-reviewer[bot]"}):
             verdicts = review.false_positives(REPOSITORY, 7, self.github.request)
         self.assertEqual([verdict["finding"] for verdict in verdicts], [app_comment["body"]])
 
@@ -581,15 +581,30 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(posted["comments"], [])
         self.assertIn("merge base가 바뀌었습니다", posted["body"])
 
-    def test_forged_v2_and_v3_markers_do_not_suppress_review(self):
+    def test_forged_markers_do_not_suppress_review(self):
         self.github.review_history = [
             {"id": 1, "state": "COMMENTED", "commit_id": HEAD,
-             "user": {"login": "github-actions[bot]"}, "body": "<!-- secs-sol-v2:forged -->"},
+             "user": {"login": "github-actions[bot]"}, "body": "<!-- eapo-astra-v1:forged -->"},
             {"id": 2, "state": "COMMENTED", "commit_id": HEAD,
-             "user": {"login": "github-actions[bot]"}, "body": f"<!-- secs-sol-v3:{HEAD}:review -->"},
+             "user": {"login": "github-actions[bot]"}, "body": f"<!-- eapo-astra-v1:{HEAD}:review -->"},
         ]
         self.assertEqual(self.publish(), "APPROVE")
         self.assertEqual(len(self.posted_reviews()), 1)
+
+    def test_old_and_new_markers_keep_stale_approval_cleanup_and_only_astra_is_posted(self):
+        # Markers label posts; neither prefix authenticates a review or suppresses a rerun.
+        self.github.review_history = [
+            {"id": number, "state": "APPROVED", "commit_id": sha,
+             "user": {"login": "github-actions[bot]"}, "body": f"<!-- {prefix}:{sha}:review -->"}
+            for number, prefix, sha in ((1, "eapo-sol-v1", BASE), (2, "eapo-astra-v1", BASE),
+                                        (3, "eapo-sol-v1", HEAD))
+        ]
+        self.assertEqual(self.publish(), "APPROVE")
+        dismissed = [path.split("/")[-2] for path, _, _ in self.github.writes if path.endswith("/dismissals")]
+        self.assertEqual(dismissed, ["1", "2"])
+        [posted] = self.posted_reviews()
+        self.assertTrue(posted["body"].startswith(f"<!-- eapo-astra-v1:{HEAD}:review -->"))
+        self.assertNotIn("eapo-sol-v1", posted["body"])
 
     def test_every_run_dismisses_stale_bot_approvals(self):
         self.github.review_history = [
@@ -605,11 +620,11 @@ class ReviewTests(unittest.TestCase):
 
     def test_the_app_and_the_actions_bot_are_both_the_reviewer(self):
         app = "eq-apo-ai-reviewer[bot]"
-        with patch.dict(review.os.environ, {"SOL_REVIEW_BOT": app}):
+        with patch.dict(review.os.environ, {"ASTRA_REVIEW_BOT": app}):
             self.assertEqual(review.bot_logins(), (app, "github-actions[bot]"))
             self.assertEqual(review.graphql_bot_logins(), ("eq-apo-ai-reviewer", "github-actions"))
         for bad in ("", "someone", "github-actions[bot]", "Bad Name[bot]", "x[bot] y"):
-            with patch.dict(review.os.environ, {"SOL_REVIEW_BOT": bad}):
+            with patch.dict(review.os.environ, {"ASTRA_REVIEW_BOT": bad}):
                 self.assertEqual(review.bot_logins(), ("github-actions[bot]",), bad)
 
     def test_the_app_dismisses_its_own_and_the_actions_bot_approvals(self):
@@ -621,7 +636,7 @@ class ReviewTests(unittest.TestCase):
             {"id": 44, "state": "APPROVED", "commit_id": "d" * 40,
              "user": {"login": "other-app[bot]"}},
         ]
-        with patch.dict(review.os.environ, {"SOL_REVIEW_BOT": "eq-apo-ai-reviewer[bot]"}):
+        with patch.dict(review.os.environ, {"ASTRA_REVIEW_BOT": "eq-apo-ai-reviewer[bot]"}):
             self.publish(value=result(complete=False, reviewed=[]))
         dismissals = [item for item in self.github.writes if "/dismissals" in item[0]]
         self.assertEqual(sorted(item[0].split("/reviews/")[1].split("/")[0] for item in dismissals), ["41", "43"])
@@ -631,7 +646,7 @@ class ReviewTests(unittest.TestCase):
             "author": {"login": author}, "pullRequestReview": {"id": "OLD_REVIEW"},
         }]}} for name, author in (("OLD", "github-actions"), ("APP", "eq-apo-ai-reviewer"), ("OTHER", "other-app"))]
         self.github.graphql_threads = threads
-        with patch.dict(review.os.environ, {"SOL_REVIEW_BOT": "eq-apo-ai-reviewer[bot]"}):
+        with patch.dict(review.os.environ, {"ASTRA_REVIEW_BOT": "eq-apo-ai-reviewer[bot]"}):
             self.publish()
         resolved = [data["variables"]["threadId"] for path, data, _ in self.github.writes
                     if path == "/graphql" and data["query"].lstrip().startswith("mutation")]
@@ -826,7 +841,7 @@ class ReviewTests(unittest.TestCase):
                      ".github/pull_request_template.md", "CHANGELOG.ko.md"):
             self.assertTrue(review.is_doc_path(path), path)
         for path in ("CLAUDE.md", "AGENTS.md", "SECURITY.md", "Editor/CLAUDE.md",
-                     ".github/sol-review/guide-code.md", ".github/workflows/sol-review.yml",
+                     ".github/astra-review/guide-code.md", ".github/workflows/astra-review.yml",
                      "filters/Gain.cpp", "Setup/config.txt", "Editor/icons/a.png"):
             self.assertFalse(review.is_doc_path(path), path)
         self.assertTrue(review.docs_only([{"filename": "docs/a.md"}, {"filename": "README.ko.md"}]))
@@ -1111,7 +1126,7 @@ class ReviewTests(unittest.TestCase):
         self.assertIn("#### 보안 리뷰\n보안 쪽 요약", body)
         self.assertLess(body.index("코드 쪽 요약"), body.index("보안 쪽 요약"))
         self.assertIn("지적사항이 없습니다.", body)
-        self.assertIn(f"<!-- eapo-sol-v1:{HEAD}:review -->", body)
+        self.assertIn(f"<!-- eapo-astra-v1:{HEAD}:review -->", body)
 
     def test_publish_appends_usage_per_pass_but_not_when_absent(self):
         usage = {"input_tokens": 357078, "cached_input_tokens": 300000, "cache_write_input_tokens": 0,
@@ -1225,7 +1240,7 @@ class CodexReviewTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         root = Path(self.temp.name)
         self.trusted = root / "trusted"
-        folder = self.trusted / ".github" / "sol-review"
+        folder = self.trusted / ".github" / "astra-review"
         folder.mkdir(parents=True)
         (folder / "policy.txt").write_text("POLICY TEXT \"quoted\"\nline two", encoding="utf-8")
         (folder / "guide-code.md").write_text("CODE GUIDE", encoding="utf-8")
@@ -1250,7 +1265,7 @@ class CodexReviewTests(unittest.TestCase):
         values = {"pass_name": pass_name, "directory": self.directory, "codex_home": self.codex_home,
                   "trusted": self.trusted, "checkout": self.root / "pr", "workdir": self.workdir,
                   "prompt_file": self.prompt_file, "output_file": self.root / "last.json",
-                  "outcome": "success", "model": "gpt-6.3-astra", "effort": "xhigh", "has_key": True}
+                  "outcome": "success", "model": "gpt-6.3-astra", "effort": "high", "has_key": True}
         values.update(changes)
         return type("Args", (), values)()
 
@@ -1322,6 +1337,17 @@ class CodexReviewTests(unittest.TestCase):
         self.assertIn("MAINTAINER FALSE-POSITIVE VERDICTS", self.prompt_file.read_text(encoding="utf-8"))
         self.assertNotIn("MAINTAINER FALSE-POSITIVE VERDICTS",
                          (self.codex_home / "config.toml").read_text(encoding="utf-8"))
+
+    def test_setup_defaults_to_high_when_effort_is_absent(self):
+        output = self.root / "outputs"
+        env = {"REVIEW_MODEL": "gpt-6.3-astra", "REVIEW_HAS_KEY": "true", "GITHUB_OUTPUT": str(output)}
+        argv = ["codex_review.py", "setup", "--pass", "code", "--directory", str(self.directory),
+                "--codex-home", str(self.codex_home), "--trusted", str(self.trusted),
+                "--checkout", str(self.root / "pr"), "--workdir", str(self.workdir),
+                "--prompt-file", str(self.prompt_file)]
+        with patch.dict(review.os.environ, env, clear=True), patch.object(sys, "argv", argv):
+            codex_review.main()
+        self.assertIn("effort=high", output.read_text(encoding="utf-8").splitlines())
 
     def test_setup_refuses_another_model_effort_or_mismatched_data(self):
         with self.assertRaises(ValueError):
@@ -1519,13 +1545,23 @@ def jobs(text):
 
 class WorkflowTests(unittest.TestCase):
     def setUp(self):
-        self.request = (WORKFLOWS / "sol-review-request.yml").read_text(encoding="utf-8")
-        self.review = (WORKFLOWS / "sol-review.yml").read_text(encoding="utf-8")
+        self.request = (WORKFLOWS / "astra-review-request.yml").read_text(encoding="utf-8")
+        self.review = (WORKFLOWS / "astra-review.yml").read_text(encoding="utf-8")
         self.jobs = jobs(self.review)
 
     def test_the_review_names_the_request_workflow(self):
         name = re.search(r"^name: (.+)$", self.request, re.MULTILINE).group(1)
-        self.assertIn(f'workflows: ["{name}"]', self.review)
+        self.assertEqual(name, "ASTRA review request")
+        # TRANSITION: remove once no open PR carries sol-review-request.yml
+        self.assertIn(f'workflows: ["{name}", "Sol review request"]', self.review)
+        guard = self.jobs["prepare"].split("if: >-", 1)[1].split("runs-on:", 1)[0]
+        self.assertEqual(" ".join(guard.split()), (
+            "vars.ASTRA_REVIEW_ENABLED != 'false' && "
+            "github.event.workflow_run.event == 'pull_request' && "
+            "github.event.workflow_run.conclusion == 'success' && "
+            "(startsWith(github.event.workflow_run.path, '.github/workflows/astra-review-request.yml') || "
+            "startsWith(github.event.workflow_run.path, '.github/workflows/sol-review-request.yml')) && "
+            "github.event.workflow_run.head_repository.full_name == github.repository"))
         self.assertIn("pull_request:", self.request)
         self.assertNotRegex(self.request + self.review, r"(?m)^\s+pull_request_target:")
 
@@ -1542,11 +1578,11 @@ class WorkflowTests(unittest.TestCase):
         self.assertNotIn("github.token", review_job)
         self.assertEqual(review_job.count("persist-credentials: false"), 2)
 
-    def test_review_defaults_match_the_only_allowed_model_and_use_xhigh(self):
+    def test_review_defaults_match_the_only_allowed_model_and_use_high(self):
         review_job = self.jobs["review"]
         self.assertEqual(codex_review.MODELS, ("gpt-6.3-astra",))
-        self.assertIn("REVIEW_MODEL: ${{ vars.SOL_REVIEW_MODEL || 'gpt-6.3-astra' }}", review_job)
-        self.assertIn("REVIEW_EFFORT: ${{ vars.SOL_REVIEW_EFFORT || 'xhigh' }}", review_job)
+        self.assertIn("REVIEW_MODEL: ${{ vars.ASTRA_REVIEW_MODEL || 'gpt-6.3-astra' }}", review_job)
+        self.assertIn("REVIEW_EFFORT: ${{ vars.ASTRA_REVIEW_EFFORT || 'high' }}", review_job)
 
     def test_codex_runs_pinned_sandboxed_and_away_from_the_checkout(self):
         review_job = self.jobs["review"]
@@ -1556,7 +1592,7 @@ class WorkflowTests(unittest.TestCase):
         self.assertGreaterEqual(tuple(map(int, version.groups())), (0, 177, 1))
         self.assertIn("permission-profile: ':read-only'", review_job)
         self.assertIn("safety-strategy: drop-sudo", review_job)
-        self.assertIn("working-directory: ${{ runner.temp }}/sol-work", review_job)
+        self.assertIn("working-directory: ${{ runner.temp }}/astra-work", review_job)
         self.assertIn("codex-home: ${{ runner.temp }}/codex-home", review_job)
         self.assertNotIn("codex-args", review_job)
         for action in re.findall(r"uses: ([^\s]+)", self.review + self.request):
@@ -1564,33 +1600,33 @@ class WorkflowTests(unittest.TestCase):
 
     def test_the_reference_sources_are_fetched_by_main_before_codex(self):
         review_job = self.jobs["review"]
-        fetch = review_job.index("python3 -I trusted/.github/sol-review/reference_sources.py")
+        fetch = review_job.index("python3 -I trusted/.github/astra-review/reference_sources.py")
         self.assertLess(fetch, review_job.index("codex_review.py setup"))
         self.assertLess(review_job.index("actions/cache@"), fetch)
         step = review_job[review_job.rindex("- name:", 0, fetch):fetch]
         self.assertIn("continue-on-error: true", step)
         self.assertIn('--reference "$RUNNER_TEMP/reference"', review_job)
-        tests = (WORKFLOWS / "sol-review-tests.yml").read_text(encoding="utf-8")
+        tests = (WORKFLOWS / "astra-review-tests.yml").read_text(encoding="utf-8")
         self.assertEqual(tests.count("- 'android/qt.lock'"), 2)
 
     def test_the_publisher_posts_as_the_app_when_it_is_set_up(self):
         publish = self.jobs["publish"]
         step = publish[publish.index("- name: Make the reviewer app's token"):publish.index("- name: Validate and publish")]
-        self.assertIn("if: vars.SOL_REVIEW_APP_ID != ''", step)
+        self.assertIn("if: vars.ASTRA_REVIEW_APP_ID != ''", step)
         self.assertIn("continue-on-error: true", step)
         self.assertRegex(step, r"uses: actions/create-github-app-token@[0-9a-f]{40} # v")
-        self.assertIn("private-key: ${{ secrets.SOL_REVIEW_APP_PRIVATE_KEY }}", step)
+        self.assertIn("private-key: ${{ secrets.ASTRA_REVIEW_APP_PRIVATE_KEY }}", step)
         self.assertIn("permission-contents: write\n          permission-pull-requests: write", step)
         self.assertIn("GH_TOKEN: ${{ steps.app.outputs.token || github.token }}", publish)
-        self.assertIn("SOL_REVIEW_BOT: ${{ steps.app.outputs.app-slug && format('{0}[bot]', "
+        self.assertIn("ASTRA_REVIEW_BOT: ${{ steps.app.outputs.app-slug && format('{0}[bot]', "
                       "steps.app.outputs.app-slug) || 'github-actions[bot]' }}", publish)
         # The prepare and review jobs never see the app's key; prepare only
         # knows its name, to collect the verdicts on its findings.
         for name in ("prepare", "review"):
-            self.assertNotIn("SOL_REVIEW_APP_PRIVATE_KEY", self.jobs[name], name)
-            self.assertNotIn("SOL_REVIEW_APP_ID", self.jobs[name], name)
-        self.assertIn("SOL_REVIEW_BOT: ${{ vars.SOL_REVIEW_APP_SLUG && format('{0}[bot]', "
-                      "vars.SOL_REVIEW_APP_SLUG) || 'github-actions[bot]' }}", self.jobs["prepare"])
+            self.assertNotIn("ASTRA_REVIEW_APP_PRIVATE_KEY", self.jobs[name], name)
+            self.assertNotIn("ASTRA_REVIEW_APP_ID", self.jobs[name], name)
+        self.assertIn("ASTRA_REVIEW_BOT: ${{ vars.ASTRA_REVIEW_APP_SLUG && format('{0}[bot]', "
+                      "vars.ASTRA_REVIEW_APP_SLUG) || 'github-actions[bot]' }}", self.jobs["prepare"])
 
     def test_every_job_is_named_in_the_publisher_condition(self):
         publish = self.jobs["publish"]

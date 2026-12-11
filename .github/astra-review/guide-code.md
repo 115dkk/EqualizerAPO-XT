@@ -1,5 +1,5 @@
 <!--
-Code review guide for the Sol PR reviewer (the code pass), adapted from two
+Code review guide for the ASTRA PR reviewer (the code pass), adapted from two
 sources:
 
 - Google Engineering Practices, "The Standard of Code Review", "What to look
@@ -19,7 +19,7 @@ sources:
   through a change with tools is added.
 
 The same adaptation first served SECS 2R's reviewer. Listed in
-.github/sol-review/NOTICE.md.
+.github/astra-review/NOTICE.md.
 -->
 
 # How to review an EqualizerAPO-XT pull request (code pass)
