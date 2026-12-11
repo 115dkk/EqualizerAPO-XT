@@ -2646,6 +2646,44 @@ It is optional because it starts extra audio threads. Turn it off if it causes d
 이 옵션을 켜면 오디오 스레드를 추가로 시작합니다. 사용 중인 PC에서 이 옵션 때문에 소리가 끊기면 끄십시오. 모든 장치에 적용됩니다. 바꿀 때마다 Windows가 관리자 승인을 요청합니다.</translation>
     </message>
     <message>
+        <location filename="../MainWindow.ui" line="99"/>
+        <source>Convolution processing options</source>
+        <translation>컨볼루션 처리 옵션</translation>
+    </message>
+    <message>
+        <location filename="../MainWindow.ui" line="106"/>
+        <source>CPU management options</source>
+        <translation>CPU 관리 옵션</translation>
+    </message>
+    <message>
+        <location filename="../MainWindow.ui" line="719"/>
+        <source>Adjust the minimum CPU speed while audio plays</source>
+        <translation>재생 중 최소 CPU 속도 조절</translation>
+    </message>
+    <message>
+        <location filename="../MainWindow.ui" line="722"/>
+        <source>Windows slows down a CPU core that rests between audio blocks, so a heavy chain can take twice as long right after the core wakes. With this on, the engine raises the &quot;minimum processor state&quot; of the Windows power plan while audio plays, only as far as the measured processing times need, and puts your value back when audio stops. A light chain changes nothing.
+
+The CPU draws more power while the value is raised. It is not raised on battery. Applies to every device. Changing it asks for administrator approval.</source>
+        <translation>Windows는 오디오 블록 사이에 쉬는 CPU 코어의 속도를 낮추므로, 무거운 체인은 코어가 깬 직후에 처리 시간이 두 배까지 걸리기도 합니다. 이 옵션을 켜면 엔진이 재생 중에만 Windows 전원 구성의 &apos;최소 프로세서 상태&apos;를 측정한 처리 시간에 필요한 만큼 올리고, 재생이 멈추면 원래 값으로 되돌립니다. 가벼운 체인에서는 아무것도 바꾸지 않습니다.
+
+값이 올라가 있는 동안 CPU가 전력을 더 씁니다. 배터리로 동작 중에는 올리지 않습니다. 모든 장치에 적용됩니다. 바꿀 때마다 Windows가 관리자 승인을 요청합니다.</translation>
+    </message>
+    <message>
+        <location filename="../MainWindow.ui" line="732"/>
+        <source>Process audio on efficiency cores only</source>
+        <translation>효율 코어에서만 처리</translation>
+    </message>
+    <message>
+        <location filename="../MainWindow.ui" line="735"/>
+        <source>Keeps the engine&apos;s audio processing on the efficiency cores (E-cores), so other programs have the performance cores to themselves. Processing takes longer on these cores and a heavy chain has less headroom; turn it off if audio drops out.
+
+Multi-core convolution then uses the efficiency cores, and the minimum CPU speed option adjusts them instead of the performance cores. Applies to every device. Changing it asks for administrator approval.</source>
+        <translation>엔진의 오디오 처리를 효율 코어(E코어)에만 두어, 다른 프로그램이 성능 코어를 온전히 쓰게 합니다. 효율 코어에서는 처리가 더 오래 걸리고 무거운 체인의 여유가 줄어듭니다. 소리가 끊기면 끄십시오.
+
+켜 두면 멀티코어 컨볼루션은 효율 코어를 쓰고, 최소 CPU 속도 조절은 성능 코어 대신 효율 코어의 값을 조절합니다. 모든 장치에 적용됩니다. 바꿀 때마다 Windows가 관리자 승인을 요청합니다.</translation>
+    </message>
+    <message>
         <location filename="../MainWindow.ui" line="702"/>
         <source>Restart Windows audio service</source>
         <translation>Windows 오디오 서비스 다시 시작</translation>

@@ -2653,6 +2653,44 @@ It is optional because it starts extra audio threads. Turn it off if it causes d
 Die Funktion ist optional, da sie zusätzliche Audio-Threads startet. Deaktivieren Sie sie, wenn sie auf Ihrem System Tonaussetzer verursacht. Gilt für alle Geräte. Beim Ändern fragt Windows jedes Mal nach der Zustimmung eines Administrators.</translation>
     </message>
     <message>
+        <location filename="../MainWindow.ui" line="99"/>
+        <source>Convolution processing options</source>
+        <translation>Optionen für die Convolution-Verarbeitung</translation>
+    </message>
+    <message>
+        <location filename="../MainWindow.ui" line="106"/>
+        <source>CPU management options</source>
+        <translation>Optionen zur CPU-Verwaltung</translation>
+    </message>
+    <message>
+        <location filename="../MainWindow.ui" line="719"/>
+        <source>Adjust the minimum CPU speed while audio plays</source>
+        <translation>Minimale CPU-Geschwindigkeit bei Audiowiedergabe anpassen</translation>
+    </message>
+    <message>
+        <location filename="../MainWindow.ui" line="722"/>
+        <source>Windows slows down a CPU core that rests between audio blocks, so a heavy chain can take twice as long right after the core wakes. With this on, the engine raises the &quot;minimum processor state&quot; of the Windows power plan while audio plays, only as far as the measured processing times need, and puts your value back when audio stops. A light chain changes nothing.
+
+The CPU draws more power while the value is raised. It is not raised on battery. Applies to every device. Changing it asks for administrator approval.</source>
+        <translation>Windows senkt die Geschwindigkeit eines CPU-Kerns, der zwischen Audioblöcken ruht. Deshalb kann die Verarbeitung einer rechenintensiven Filterkette direkt nach dem Aufwachen des Kerns doppelt so lange dauern. Ist diese Option aktiviert, erhöht die Engine während der Audiowiedergabe den Wert der Einstellung &quot;Minimaler Leistungszustand des Prozessors&quot; im Windows-Energiesparplan nur so weit, wie es die gemessenen Verarbeitungszeiten erfordern. Sobald die Audiowiedergabe endet, stellt sie Ihren ursprünglichen Wert wieder her. Bei einer wenig rechenintensiven Filterkette bleibt alles unverändert.
+
+Solange der Wert erhöht ist, verbraucht die CPU mehr Strom. Im Akkubetrieb wird er nicht erhöht. Gilt für alle Geräte. Beim Ändern fragt Windows jedes Mal nach der Zustimmung eines Administrators.</translation>
+    </message>
+    <message>
+        <location filename="../MainWindow.ui" line="732"/>
+        <source>Process audio on efficiency cores only</source>
+        <translation>Audio nur auf Effizienzkernen verarbeiten</translation>
+    </message>
+    <message>
+        <location filename="../MainWindow.ui" line="735"/>
+        <source>Keeps the engine&apos;s audio processing on the efficiency cores (E-cores), so other programs have the performance cores to themselves. Processing takes longer on these cores and a heavy chain has less headroom; turn it off if audio drops out.
+
+Multi-core convolution then uses the efficiency cores, and the minimum CPU speed option adjusts them instead of the performance cores. Applies to every device. Changing it asks for administrator approval.</source>
+        <translation>Beschränkt die Audioverarbeitung der Engine auf die Effizienzkerne (E-Kerne), sodass die Leistungskerne anderen Programmen allein zur Verfügung stehen. Die Verarbeitung dauert auf diesen Kernen länger, und für eine rechenintensive Filterkette bleiben weniger Leistungsreserven. Deaktivieren Sie diese Option bei Tonaussetzern.
+
+Die Faltung auf mehreren CPU-Kernen nutzt dann die Effizienzkerne. Die Option zur Anpassung der minimalen CPU-Geschwindigkeit passt diese statt der Leistungskerne an. Gilt für alle Geräte. Beim Ändern fragt Windows jedes Mal nach der Zustimmung eines Administrators.</translation>
+    </message>
+    <message>
         <location filename="../MainWindow.ui" line="702"/>
         <source>Restart Windows audio service</source>
         <translation>Windows-Audiodienst neu starten</translation>

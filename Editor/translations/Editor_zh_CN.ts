@@ -2652,6 +2652,44 @@ It is optional because it starts extra audio threads. Turn it off if it causes d
 此功能可选择是否启用，因为它会启动额外的音频线程。如果启用后在您的电脑上导致声音断续，请关闭此选项。此设置适用于所有设备。每次更改时，Windows 都会请求管理员批准。</translation>
     </message>
     <message>
+        <location filename="../MainWindow.ui" line="99"/>
+        <source>Convolution processing options</source>
+        <translation>Convolution 处理选项</translation>
+    </message>
+    <message>
+        <location filename="../MainWindow.ui" line="106"/>
+        <source>CPU management options</source>
+        <translation>CPU 管理选项</translation>
+    </message>
+    <message>
+        <location filename="../MainWindow.ui" line="719"/>
+        <source>Adjust the minimum CPU speed while audio plays</source>
+        <translation>播放音频时调整 CPU 最低速度</translation>
+    </message>
+    <message>
+        <location filename="../MainWindow.ui" line="722"/>
+        <source>Windows slows down a CPU core that rests between audio blocks, so a heavy chain can take twice as long right after the core wakes. With this on, the engine raises the &quot;minimum processor state&quot; of the Windows power plan while audio plays, only as far as the measured processing times need, and puts your value back when audio stops. A light chain changes nothing.
+
+The CPU draws more power while the value is raised. It is not raised on battery. Applies to every device. Changing it asks for administrator approval.</source>
+        <translation>Windows 会降低在音频块之间休息的 CPU 核心的速度，因此核心刚唤醒时，处理高负载滤波器链所需的时间可能达到原来的两倍。启用此选项后，引擎会在播放音频时根据测得的处理时间，将 Windows 电源计划中的 &quot;最小处理器状态&quot; 提高到所需的水平，并在音频停止播放时恢复您原来的值。低负载滤波器链不会引起任何调整。
+
+该值提高期间，CPU 会消耗更多电量。使用电池供电时不会提高该值。此设置适用于所有设备。每次更改时，Windows 都会请求管理员批准。</translation>
+    </message>
+    <message>
+        <location filename="../MainWindow.ui" line="732"/>
+        <source>Process audio on efficiency cores only</source>
+        <translation>仅在能效核心上处理音频</translation>
+    </message>
+    <message>
+        <location filename="../MainWindow.ui" line="735"/>
+        <source>Keeps the engine&apos;s audio processing on the efficiency cores (E-cores), so other programs have the performance cores to themselves. Processing takes longer on these cores and a heavy chain has less headroom; turn it off if audio drops out.
+
+Multi-core convolution then uses the efficiency cores, and the minimum CPU speed option adjusts them instead of the performance cores. Applies to every device. Changing it asks for administrator approval.</source>
+        <translation>将引擎的音频处理限制在能效核心（E-cores）上，让其他程序独享性能核心。这些核心的处理速度较慢，高负载滤波器链的可用算力余量也更少。如果出现声音断续，请关闭此选项。
+
+多核卷积处理此时会使用能效核心，CPU 最低速度选项也会调整能效核心，而不是性能核心。此设置适用于所有设备。每次更改时，Windows 都会请求管理员批准。</translation>
+    </message>
+    <message>
         <location filename="../MainWindow.ui" line="702"/>
         <source>Restart Windows audio service</source>
         <translation>重启 Windows 音频服务</translation>
