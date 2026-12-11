@@ -92,6 +92,11 @@ namespace eapo::rt
 			applied = wanted;
 	}
 
+	unsigned long long CorePlacement::changeCount() noexcept
+	{
+		return generation.load(std::memory_order_relaxed);
+	}
+
 	unsigned CorePlacement::workerCap(unsigned fallback) noexcept
 	{
 		if (!efficiencyOnly())

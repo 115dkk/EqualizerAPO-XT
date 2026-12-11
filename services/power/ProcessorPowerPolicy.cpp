@@ -86,9 +86,17 @@ namespace eapo::power
 #ifdef _WIN32
 				GUID schemeGuid{};
 				DWORD value = 0;
-				return SUCCEEDED(IIDFromString(scheme.c_str(), &schemeGuid))
-					&& PowerReadACValueIndex(nullptr, &schemeGuid, &processorSubgroup, setting(target), &value) == ERROR_SUCCESS
-					&& PowerWriteACValueIndex(nullptr, &schemeGuid, &processorSubgroup, setting(target), value) == ERROR_SUCCESS;
+				if (FAILED(IIDFromString(scheme.c_str(), &schemeGuid))
+					|| PowerReadACValueIndex(nullptr, &schemeGuid, &processorSubgroup, setting(target), &value) != ERROR_SUCCESS
+					|| PowerWriteACValueIndex(nullptr, &schemeGuid, &processorSubgroup, setting(target), value) != ERROR_SUCCESS)
+					return false;
+				// Activating the active scheme again applies whatever it stores: an
+				// earlier run may have stored a value without getting it applied.
+				winutil::UniqueLocalPtr<GUID> activeScheme;
+				if (PowerGetActiveScheme(nullptr, activeScheme.put()) == ERROR_SUCCESS && activeScheme
+					&& IsEqualGUID(schemeGuid, *activeScheme.get()))
+					PowerSetActiveScheme(nullptr, &schemeGuid);
+				return true;
 #else
 				(void)scheme;
 				(void)target;

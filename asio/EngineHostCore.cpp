@@ -102,6 +102,7 @@ namespace eapo::asio
 		{
 			long avoided = -1;
 			DWORD_PTR processMask = 0;
+			unsigned long long placementSeen = 0;
 
 			CoreAvoidance()
 			{
@@ -111,11 +112,20 @@ namespace eapo::asio
 
 			void keepOff(long producerCpu)
 			{
-				if (producerCpu < 0 || producerCpu == avoided || producerCpu >= static_cast<long>(sizeof(DWORD_PTR) * 8))
-					return;
 				// "Process audio on efficiency cores only" binds this thread itself;
 				// an affinity set here afterwards would let it back onto the other cores.
+				// When the option has just changed, the engine rebinds the thread in
+				// the block that follows, so this waits one block and then starts over.
+				const unsigned long long placement = eapo::rt::CorePlacement::changeCount();
+				if (placement != placementSeen)
+				{
+					placementSeen = placement;
+					avoided = -1;
+					return;
+				}
 				if (eapo::rt::CorePlacement::efficiencyOnly())
+					return;
+				if (producerCpu < 0 || producerCpu == avoided || producerCpu >= static_cast<long>(sizeof(DWORD_PTR) * 8))
 					return;
 				const DWORD_PTR without = processMask & ~(static_cast<DWORD_PTR>(1) << producerCpu);
 				if (without == 0)

@@ -71,6 +71,7 @@ namespace eapo::power
 			bool ready = false;
 			bool ownsMutex = false;
 			bool applyPending = false;
+			bool restorePending = false;
 			bool unavailableLogged = false;
 			winutil::UniqueHandle ownership;
 			winutil::UniqueHandle wake;
@@ -214,6 +215,14 @@ namespace eapo::power
 				ownsMutex = false;
 			}
 
+			// A marker left by a start that could not finish its recovery: that
+			// recovery is retried even while nothing is being processed.
+			bool recoveryPending() const noexcept
+			{
+				return !ready && !markerPath.empty()
+					&& GetFileAttributesW(markerPath.c_str()) != INVALID_FILE_ATTRIBUTES;
+			}
+
 			bool start()
 			{
 				if (!takeOwnership())
@@ -304,15 +313,20 @@ namespace eapo::power
 				const auto value = policy.read(scheme, target);
 				if (!value || *value > 100)
 					return false;
-				if (userChanged(*value))
+				// A base this manager stored itself, without the scheme being
+				// activated with it, is not the user's change.
+				if (!(restorePending && *value == base) && userChanged(*value))
 					return true;
 				if (!policy.write(scheme, target, base))
 				{
+					const auto stored = policy.read(scheme, target);
+					restorePending = stored && *stored == base;
 					unavailable(L"could not restore the processor minimum");
 					return false;
 				}
 				last = base;
 				applyPending = false;
+				restorePending = false;
 				removeMarker();
 				LogF(L"Processor minimum restored to %u%%", base);
 				return true;
@@ -330,8 +344,27 @@ namespace eapo::power
 					target = requested;
 					ready = false;
 				}
+				// Nothing is being processed here and nothing is raised: another
+				// process that is playing may manage the setting meanwhile. The
+				// next block takes it back.
+				if (sample && window.blocks == 0 && !recoveryPending()
+					&& (!ready || (last == base && !uncertainWrite && !restorePending)))
+				{
+					if (ready)
+					{
+						removeMarker();
+						ready = false;
+					}
+					dropOwnership();
+					return;
+				}
 				if (!ready && !start())
 					return;
+				if (restorePending)
+				{
+					restore();
+					return;
+				}
 				const auto currentScheme = schemeReader();
 				if (!currentScheme)
 					return;
@@ -361,7 +394,7 @@ namespace eapo::power
 					{
 						applyPending = false;
 						unavailableLogged = false;
-						LogF(L"Processor minimum raised to %u%%", wanted);
+						LogF(L"Processor minimum applied at %u%%", wanted);
 					}
 					return;
 				}
@@ -413,7 +446,7 @@ namespace eapo::power
 					if (action != 0)
 						SetEvent(completed.get());
 				}
-				try { restore(); }
+				try { if (!restore()) restore(); }
 				catch (...) { unavailable(L"cleanup failed"); }
 				if (ownsMutex && !manual)
 					ReleaseMutex(ownership.get());

@@ -18,11 +18,15 @@ namespace eapo::rt
 		static bool efficiencyOnly() noexcept;
 		static void applyToCurrentThread() noexcept;
 		static unsigned workerCap(unsigned fallback) noexcept;
+		// Changes every time the option is set; a host that binds threads itself
+		// compares it to learn that applyToCurrentThread is about to rebind.
+		static unsigned long long changeCount() noexcept;
 #else
 		static void setEfficiencyOnly(bool) noexcept {}
 		static bool efficiencyOnly() noexcept { return false; }
 		static void applyToCurrentThread() noexcept {}
 		static unsigned workerCap(unsigned fallback) noexcept { return fallback; }
+		static unsigned long long changeCount() noexcept { return 0; }
 #endif
 
 		struct TestHooks
