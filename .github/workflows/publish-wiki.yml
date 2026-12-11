@@ -20,6 +20,18 @@ name: Publish Wiki
 # off. Changes to the wiki go through Wiki/github-wiki/ in a pull request.
 # The workflow's own push cannot loop: a push made with GITHUB_TOKEN starts no
 # workflow, and with WIKI_TOKEN the run it starts finds nothing to publish.
+#
+# Screenshots. A page that shows the Editor refers to its pictures as
+# skinshot_<language>_<shot>.png (language en or ko, shot a file name of the
+# offscreen skin gallery without its extension). Those files are not in
+# Wiki/github-wiki/: this workflow copies them from the gallery a main build
+# rendered (artifacts skin-gallery and skin-gallery-ko of build.yml), so the
+# pictures are the Editor as it was last released and nobody redraws them by
+# hand. A build of main that finishes starts this workflow again. Where that
+# build has no gallery (a push that released nothing builds nothing), the
+# latest main build that has one is used, and when none is left the wiki keeps
+# the pictures it already holds. A shot the Korean gallery lacks is taken from
+# the English one.
 
 on:
   push:
@@ -29,9 +41,14 @@ on:
       - '.github/workflows/publish-wiki.yml'
   gollum:
   workflow_dispatch:
+  workflow_run:
+    workflows: [Build EqualizerAPO]
+    types: [completed]
+    branches: [main]
 
 permissions:
   contents: write
+  actions: read
 
 concurrency:
   group: publish-wiki
@@ -39,6 +56,15 @@ concurrency:
 
 jobs:
   publish:
+    # A finished build counts only when it is this repository's own push to
+    # main: a pull request from a fork whose branch is called main matches the
+    # branch filter above as well.
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout repository
@@ -48,6 +74,8 @@ jobs:
         env:
           WIKI_TOKEN: ${{ secrets.WIKI_TOKEN }}
           DEFAULT_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BUILD_RUN_ID: ${{ github.event.workflow_run.id }}
         run: |
           set -euo pipefail
 
@@ -64,9 +92,50 @@ jobs:
             exit 1
           fi
 
-          # Replace the wiki contents with the source folder, keeping its .git.
-          find "$wiki_dir" -mindepth 1 -maxdepth 1 ! -name '.git' -exec rm -rf {} +
+          # Replace the wiki contents with the source folder, keeping its .git
+          # and the screenshots, which are replaced below only when a gallery
+          # to take them from was found.
+          find "$wiki_dir" -mindepth 1 -maxdepth 1 ! -name '.git' ! -name 'skinshot_*.png' -exec rm -rf {} +
           cp -R "$source_dir"/. "$wiki_dir"/
+
+          # The shots the pages name, as "<language> <shot>" lines.
+          wanted="$(grep -ohE 'skinshot_(en|ko)_[A-Za-z0-9_-]+[.]png' "$source_dir"/*.md | sort -u \
+            | sed -E 's/^skinshot_(en|ko)_(.+)[.]png$/\1 \2/' || true)"
+
+          # The build whose gallery to use: the one that started this run, or
+          # the latest successful push build of main that still has one.
+          has_gallery() {
+            [ -n "$(gh api "repos/${repo}/actions/runs/$1/artifacts?per_page=100" --paginate \
+              --jq '.artifacts[] | select(.name == "skin-gallery" and (.expired | not)) | .id' || true)" ]
+          }
+          run_id=""
+          if [ -n "$BUILD_RUN_ID" ] && has_gallery "$BUILD_RUN_ID"; then
+            run_id="$BUILD_RUN_ID"
+          else
+            candidates="$(gh api "repos/${repo}/actions/workflows/build.yml/runs?branch=main&event=push&status=success&per_page=50" --jq '.workflow_runs[].id' || true)"
+            for candidate in $candidates; do
+              if has_gallery "$candidate"; then run_id="$candidate"; break; fi
+            done
+          fi
+
+          shots_dir="$(mktemp -d)"
+          if [ -n "$wanted" ] && [ -n "$run_id" ] && gh run download "$run_id" --repo "$repo" -n skin-gallery -D "$shots_dir/en"; then
+            gh run download "$run_id" --repo "$repo" -n skin-gallery-ko -D "$shots_dir/ko" \
+              || echo "Build $run_id has no Korean gallery; the Korean pages get the English shots."
+            find "$wiki_dir" -maxdepth 1 -name 'skinshot_*.png' -delete
+            while read -r language shot; do
+              source_shot="$shots_dir/$language/$shot.png"
+              [ -f "$source_shot" ] || source_shot="$shots_dir/en/$shot.png"
+              if [ -f "$source_shot" ]; then
+                cp "$source_shot" "$wiki_dir/skinshot_${language}_${shot}.png"
+              else
+                echo "::warning::The gallery of build $run_id has no shot named $shot; a page shows a broken picture."
+              fi
+            done <<< "$wanted"
+            echo "Screenshots taken from build $run_id."
+          elif [ -n "$wanted" ]; then
+            echo "::warning::No main build with a skin gallery was found; the wiki keeps the screenshots it has."
+          fi
 
           cd "$wiki_dir"
           git add -A
