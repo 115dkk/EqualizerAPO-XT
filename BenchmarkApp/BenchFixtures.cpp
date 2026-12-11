@@ -8,16 +8,10 @@
 
 #include <cmath>
 
-#include <QCoreApplication>
-#include <QLocale>
+#include "BenchScenes.h"
 
 namespace
 {
-QString tr(const char* text)
-{
-	return QCoreApplication::translate("Bench", text);
-}
-
 // The same numbers on every machine and every run: the shots are compared.
 class Lcg
 {
@@ -70,181 +64,145 @@ double slowest(const QVector<float>& values)
 	return result;
 }
 
-QString number(double value, int decimals = 1)
+// A run of 10 ms buffers at 48 kHz, as far as values reach.
+BenchFigures figures(const QVector<float>& values, double meanMs, double cpu, double memoryMb, unsigned delaySamples,
+	double peakDb, bool ended)
 {
-	return QLocale(QLocale::English).toString(value, 'f', decimals);
-}
-
-BenchSubject subject()
-{
-	BenchSubject s;
-	s.config = QStringLiteral("config.txt");
-	s.connection = QStringLiteral("Speakers");
-	s.device = QStringLiteral("USB Audio DAC");
-	s.facts = tr("%1 Hz, %2 channels, buffers of %3 samples (%4 ms)")
-		.arg(QStringLiteral("48000"), QStringLiteral("2"), QStringLiteral("480"), QStringLiteral("10"));
-	return s;
-}
-
-BenchChartState chart(const QVector<float>& values, bool running)
-{
-	BenchChartState c;
-	c.slotMs = values;
-	c.running = running;
-	c.caption = tr("Time per buffer");
-	c.limitLabel = tr("limit %1 ms").arg(QStringLiteral("10"));
-	c.unitLabel = QStringLiteral("ms");
-	c.secondsLabel = QStringLiteral("s");
-	return c;
-}
-
-BenchReadout readout(const QString& label, const QString& value, const QString& unit, const QString& extra = QString())
-{
-	BenchReadout r;
-	r.label = label;
-	r.value = value;
-	r.unit = unit;
-	r.extra = extra;
-	return r;
-}
-
-QVector<BenchReadout> readouts(double slowestMs, double usualMs, double cpu, int memoryMb, double delayMs, int delaySamples,
-	double peakDb)
-{
-	QVector<BenchReadout> list;
-	list.append(readout(tr("Average time"), number(usualMs), QStringLiteral("ms")));
-	list.append(readout(tr("Slowest time"), number(slowestMs), QStringLiteral("ms")));
-	list.append(readout(tr("CPU, one core"), number(cpu), QStringLiteral("%")));
-	list.append(readout(tr("Peak memory"), QString::number(memoryMb), QStringLiteral("MB")));
-	list.append(readout(tr("Delay"), number(delayMs), QStringLiteral("ms"),
-		tr("%1 samples").arg(QLocale(QLocale::English).toString(delaySamples))));
-	list.append(readout(tr("Peak output"), (peakDb > 0.0 ? QStringLiteral("+") : QString()) + number(peakDb), QStringLiteral("dB")));
-	return list;
-}
-
-DevicePanelState::Line line(DevicePanelState::LineKind kind, const QString& text)
-{
-	DevicePanelState::Line l;
-	l.kind = kind;
-	l.text = text;
-	return l;
+	BenchFigures f;
+	f.limitMs = 10.0;
+	f.seconds = 30.0;
+	f.buffers = values.size() * 10;
+	f.measuredSeconds = values.size() / 10.0;
+	f.meanMs = meanMs;
+	f.slowestMs = slowest(values);
+	f.cpuPercent = cpu;
+	f.ended = ended;
+	f.memoryMb = memoryMb;
+	f.delaySamples = delaySamples;
+	f.hasPeak = true;
+	f.peakDb = peakDb;
+	int over = 0;
+	for (float value : values)
+		over += value > 10.0f ? 1 : 0;
+	f.buffersOver = over * 3;
+	return f;
 }
 }
 
 QStringList BenchFixtures::names()
 {
 	return { QStringLiteral("loading"), QStringLiteral("running"), QStringLiteral("stopped"), QStringLiteral("passed"), QStringLiteral("tight"),
-		QStringLiteral("clipping"), QStringLiteral("dropouts"), QStringLiteral("dropouts-asio"), QStringLiteral("failed") };
+		QStringLiteral("clipping"), QStringLiteral("dropouts"), QStringLiteral("dropouts-asio"), QStringLiteral("failed"),
+		QStringLiteral("refused"), QStringLiteral("no-device"), QStringLiteral("saving"), QStringLiteral("saved"),
+		QStringLiteral("saved-cut"), QStringLiteral("save-failed") };
 }
 
 BenchScene BenchFixtures::scene(const QString& name)
 {
 	BenchScene s;
-	s.subject = subject();
-	const QString blocks = QStringLiteral("3,000");
-	const QString limit = QStringLiteral("10");
+	s.subject = BenchScenes::subject(QStringLiteral("config.txt"), QStringLiteral("Speakers"), QStringLiteral("USB Audio DAC"), 48000, 2, 480);
+	s.chart = BenchScenes::chart({}, false, 10.0, 30.0);
 
 	if (name == QStringLiteral("loading"))
 	{
 		s.stage = BenchScene::Stage::Loading;
-		s.chart = chart({}, false);
-		s.progress = 0.0;
-		s.progressText = tr("Loading the configuration");
-	}
-	else if (name == QStringLiteral("stopped"))
-	{
-		s.stage = BenchScene::Stage::Done;
-		const QVector<float> values = trace(7, 132, 0.62, 0.22, 0.05, 1.7);
-		s.chart = chart(values, false);
-		s.verdict.tone = DeviceReport::Unchecked;
-		s.verdict.title = tr("Stopped at %1 of %2 seconds, so there is no verdict").arg(QStringLiteral("13"), QStringLiteral("30"));
-		s.readouts = readouts(slowest(values), 0.6, 6.4, 208, 0.0, 0, -3.1);
-	}
-	else if (name == QStringLiteral("dropouts-asio"))
-	{
-		// An ASIO entry: the application chooses the buffer, so a larger one
-		// is advice the user can follow. An endpoint's buffer is Windows' own.
-		s = scene(QStringLiteral("dropouts"));
-		s.subject.connection = QStringLiteral("ASIO");
-		s.subject.facts = tr("%1 Hz, %2 channels, buffers of %3 samples (%4 ms)")
-			.arg(QStringLiteral("48000"), QStringLiteral("2"), QStringLiteral("480"), QStringLiteral("10"));
-		s.verdict.lines.last().text = tr("Choose a larger ASIO buffer in the application, or remove the filters that take long to process.");
+		s.progressText = BenchScenes::loadingText();
 	}
 	else if (name == QStringLiteral("running"))
 	{
 		s.stage = BenchScene::Stage::Running;
 		const QVector<float> values = trace(7, 132, 0.62, 0.22, 0.05, 1.7);
-		s.chart = chart(values, true);
-		s.progress = 13.0 / 30.0;
-		s.progressText = tr("%1% (%2 s : %3 s)").arg(QStringLiteral("43"), QStringLiteral("13"), QStringLiteral("30"));
-		s.readouts = readouts(slowest(values), 0.6, 6.4, 208, 0.0, 0, -3.1);
+		const BenchFigures f = figures(values, 0.6, 6.4, 0.0, 0, 0.0, false);
+		s.chart = BenchScenes::chart(values, true, 10.0, 30.0);
+		s.progress = f.measuredSeconds / f.seconds;
+		s.progressText = BenchScenes::progressText(f.measuredSeconds, f.seconds);
+		s.readouts = BenchScenes::readouts(f);
 	}
-	else if (name == QStringLiteral("passed"))
+	else if (name == QStringLiteral("stopped"))
+	{
+		s.stage = BenchScene::Stage::Done;
+		const QVector<float> values = trace(7, 132, 0.62, 0.22, 0.05, 1.7);
+		const BenchFigures f = figures(values, 0.6, 6.4, 208, 0, -3.1, true);
+		s.chart = BenchScenes::chart(values, false, 10.0, 30.0);
+		s.verdict = BenchScenes::stopped(f);
+		s.readouts = BenchScenes::readouts(f);
+	}
+	else if (name == QStringLiteral("passed") || name == QStringLiteral("saving") || name == QStringLiteral("saved")
+		|| name == QStringLiteral("saved-cut") || name == QStringLiteral("save-failed"))
 	{
 		s.stage = BenchScene::Stage::Done;
 		const QVector<float> values = trace(7, 300, 0.62, 0.22, 0.05, 1.7);
-		s.chart = chart(values, false);
-		s.verdict.tone = DeviceReport::Alive;
-		s.verdict.title = tr("This configuration plays without dropouts");
-		s.verdict.lines.append(line(DevicePanelState::LineKind::Body,
-			tr("It fits well within the limit of %1ms.").arg(limit)));
-		s.readouts = readouts(slowest(values), 0.6, 6.2, 212, 0.0, 0, -3.1);
+		const BenchFigures f = figures(values, 0.6, 6.2, 212, 0, -3.1, true);
+		s.chart = BenchScenes::chart(values, false, 10.0, 30.0);
+		s.verdict = BenchScenes::verdict(f, false, false, false);
+		s.readouts = BenchScenes::readouts(f);
+		s.recordable = true;
+		if (name == QStringLiteral("saving"))
+		{
+			s.saving = true;
+			s.progress = 0.62;
+			s.progressText = BenchScenes::responseProgressText(s.progress);
+		}
+		else if (name == QStringLiteral("saved"))
+			s.notice = BenchScenes::responseSaved(QStringLiteral("config-response.txt"), true, false, 10.0);
+		else if (name == QStringLiteral("saved-cut"))
+			s.notice = BenchScenes::responseSaved(QStringLiteral("config-response.txt"), false, true, 10.0);
+		else if (name == QStringLiteral("save-failed"))
+			s.notice = BenchScenes::saveFailed(QStringLiteral("Access is denied."));
 	}
 	else if (name == QStringLiteral("tight"))
 	{
 		s.stage = BenchScene::Stage::Done;
 		const QVector<float> values = trace(21, 300, 5.9, 1.4, 0.05, 0.5);
-		s.chart = chart(values, false);
-		s.verdict.tone = DeviceReport::Degraded;
-		s.verdict.title = tr("It plays, with little time to spare");
-		s.verdict.lines.append(line(DevicePanelState::LineKind::Body,
-			tr("It barely fits within the limit of %1ms. In real playback the sound may drop out.").arg(limit)));
-		s.readouts = readouts(slowest(values), 5.9, 59.6, 1630, 10.7, 512, -6.4);
+		const BenchFigures f = figures(values, 5.9, 59.6, 1630, 512, -6.4, true);
+		s.chart = BenchScenes::chart(values, false, 10.0, 30.0);
+		s.verdict = BenchScenes::verdict(f, false, true, false);
+		s.readouts = BenchScenes::readouts(f);
+		s.recordable = true;
 	}
 	else if (name == QStringLiteral("clipping"))
 	{
 		s.stage = BenchScene::Stage::Done;
 		const QVector<float> values = trace(7, 300, 0.62, 0.22, 0.05, 1.7);
-		s.chart = chart(values, false);
-		s.verdict.tone = DeviceReport::Degraded;
-		s.verdict.title = tr("It plays without dropouts, but the output clips");
-		s.verdict.lines.append(line(DevicePanelState::LineKind::Body,
-			tr("%1 samples went over full scale. The loudest reached %2 dB.").arg(QStringLiteral("1,204"), QStringLiteral("+2.3"))));
-		s.verdict.lines.append(line(DevicePanelState::LineKind::Action,
-			tr("Lower the preamp by %1 dB or more.").arg(QStringLiteral("2.3"))));
-		s.readouts = readouts(slowest(values), 0.6, 6.2, 212, 0.0, 0, 2.3);
+		BenchFigures f = figures(values, 0.6, 6.2, 212, 0, 2.3, true);
+		f.clipped = 1204;
+		s.chart = BenchScenes::chart(values, false, 10.0, 30.0);
+		s.verdict = BenchScenes::verdict(f, false, false, true);
+		s.readouts = BenchScenes::readouts(f);
+		s.recordable = true;
 	}
-	else if (name == QStringLiteral("dropouts"))
+	else if (name == QStringLiteral("dropouts") || name == QStringLiteral("dropouts-asio"))
 	{
 		s.stage = BenchScene::Stage::Done;
 		const QVector<float> values = trace(33, 300, 7.3, 1.5, 0.03, 0.2, { { 58, 71 }, { 164, 170 }, { 231, 249 } }, 5.6);
-		int over = 0;
-		for (float value : values)
-			over += value > 10.0f ? 1 : 0;
-		s.chart = chart(values, false);
-		s.verdict.tone = DeviceReport::Dead;
-		s.verdict.title = tr("The sound drops out");
-		s.verdict.lines.append(line(DevicePanelState::LineKind::Body,
-			tr("%1 of %2 buffers went over the limit of %3ms.").arg(QString::number(over * 3), blocks, limit)));
-		s.verdict.lines.append(line(DevicePanelState::LineKind::Action,
-			tr("Remove the filters that take long to process, or replace them with lighter ones.")));
-		s.readouts = readouts(slowest(values), 7.3, 74.1, 1630, 10.7, 512, -6.4);
+		BenchFigures f = figures(values, 7.3, 74.1, 1630, 512, -6.4, true);
+		// An ASIO entry: the application chooses the buffer, so a larger one
+		// is advice the user can follow. An endpoint's buffer is Windows' own.
+		f.asio = name == QStringLiteral("dropouts-asio");
+		if (f.asio)
+			s.subject = BenchScenes::subject(QStringLiteral("config.txt"), QStringLiteral("ASIO"), QStringLiteral("USB Audio DAC"), 48000, 2, 480);
+		s.chart = BenchScenes::chart(values, false, 10.0, 30.0);
+		s.verdict = BenchScenes::verdict(f, true, false, false);
+		s.readouts = BenchScenes::readouts(f);
+		s.recordable = true;
 	}
 	else if (name == QStringLiteral("failed"))
 	{
 		s.stage = BenchScene::Stage::Failed;
-		s.chart = chart({}, false);
-		s.verdict.tone = DeviceReport::Dead;
-		s.verdict.title = tr("The configuration could not be read, so nothing can be measured");
-		s.verdict.lines.append(line(DevicePanelState::LineKind::System,
-			QStringLiteral("config.txt: The system cannot find the file specified. (2)")));
-		s.verdict.lines.append(line(DevicePanelState::LineKind::Action,
-			tr("Save the configuration in the Editor, then measure again.")));
+		s.verdict = BenchScenes::unreadable(QStringLiteral("config.txt: The system cannot find the file specified. (2)"));
 	}
-	else
+	else if (name == QStringLiteral("refused"))
 	{
-		s.stage = BenchScene::Stage::Idle;
-		s.chart = chart({}, false);
+		s.stage = BenchScene::Stage::Failed;
+		s.verdict = BenchScenes::refused(QStringLiteral("Convolution: room.wav could not be opened (line 4 of config.txt)"));
+	}
+	else if (name == QStringLiteral("no-device"))
+	{
+		s.stage = BenchScene::Stage::Failed;
+		s.subject.connection.clear();
+		s.subject.device.clear();
+		s.subject.facts.clear();
+		s.verdict = BenchScenes::deviceMissing();
 	}
 	return s;
 }

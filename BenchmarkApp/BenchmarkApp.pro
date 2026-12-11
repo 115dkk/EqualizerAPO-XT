@@ -1,7 +1,7 @@
 #-------------------------------------------------
 #
-# EQ APO XT Benchmark, mock-up stage: the window and its five skins over
-# canned scenes. No engine is linked yet.
+# EQ APO XT Benchmark: measures how a configuration plays on a device, in a
+# window of its own. The engine comes from Common.lib.
 #
 #-------------------------------------------------
 
@@ -13,6 +13,9 @@ TEMPLATE = app
 DEFINES += WIN32
 DEFINES += _UNICODE
 DEFINES += NOMINMAX
+DEFINES += MUP_USE_WIDE_STRING
+# The engine's headers leave unused parameters of default virtuals named.
+QMAKE_CXXFLAGS_WARN_ON -= -w34100
 QMAKE_CXXFLAGS_RELEASE += /O2
 
 SOURCES += \
@@ -36,8 +39,13 @@ SOURCES += \
 	../DeviceSelector/skins/FlatDeviceSkin.cpp \
 	../DeviceSelector/skins/RackDeviceSkin.cpp \
 	../DeviceSelector/skins/MatrixDeviceSkin.cpp \
+	../Editor/helpers/PluginUiThreadBridge.cpp \
+	../services/audio/AudioFormatProbe.cpp \
 	main.cpp \
 	BenchFixtures.cpp \
+	BenchRunner.cpp \
+	BenchScenes.cpp \
+	BenchTarget.cpp \
 	BenchWindow.cpp \
 	skins/BenchSkinPainter.cpp \
 	skins/StudioBenchSkin.cpp \
@@ -65,8 +73,13 @@ HEADERS += \
 	../DeviceSelector/DisclosureHeader.h \
 	../DeviceSelector/SkinButton.h \
 	../DeviceSelector/skins/DeviceSkinPainter.h \
+	../Editor/helpers/PluginUiThreadBridge.h \
+	../services/audio/AudioFormatProbe.h \
 	BenchFixtures.h \
 	BenchModel.h \
+	BenchRunner.h \
+	BenchScenes.h \
+	BenchTarget.h \
 	BenchWindow.h \
 	skins/BenchSkinPainter.h
 
@@ -78,11 +91,53 @@ TRANSLATIONS += \
 	translations/BenchmarkApp_de.ts \
 	translations/BenchmarkApp_ko.ts
 
-INCLUDEPATH += $$PWD/..
+# Dependency paths with environment variable support and fallbacks, as in
+# Editor.pro: the engine in Common.lib needs FFTW, libsndfile and muparserx.
+LIBSNDFILE_INCLUDE = $$(LIBSNDFILE_INCLUDE)
+isEmpty(LIBSNDFILE_INCLUDE) {
+	LIBSNDFILE_INCLUDE = $$PWD/../deps/libsndfile/include
+}
+LIBSNDFILE_LIB = $$(LIBSNDFILE_LIB)
+isEmpty(LIBSNDFILE_LIB) {
+	LIBSNDFILE_LIB = $$PWD/../deps/libsndfile/build/Release
+}
+FFTW_INCLUDE = $$(FFTW_INCLUDE)
+isEmpty(FFTW_INCLUDE) {
+	FFTW_INCLUDE = $$PWD/../deps/fftw/include
+}
+FFTW_LIB = $$(FFTW_LIB)
+isEmpty(FFTW_LIB) {
+	FFTW_LIB = $$PWD/../deps/fftw/Release
+}
+MUPARSERX_INCLUDE = $$(MUPARSERX_INCLUDE)
+isEmpty(MUPARSERX_INCLUDE) {
+	MUPARSERX_INCLUDE = $$PWD/../deps/muparserx/parser
+}
+MUPARSERX_LIB = $$(MUPARSERX_LIB)
+isEmpty(MUPARSERX_LIB) {
+	MUPARSERX_LIB = $$PWD/../deps/muparserx/build/Release
+}
+VST3_SDK = $$(VST3_SDK)
+isEmpty(VST3_SDK) {
+	VST3_SDK = $$PWD/../deps/vst3sdk
+}
+HIGHWAY_INCLUDE = $$(HIGHWAY_INCLUDE)
+isEmpty(HIGHWAY_INCLUDE) {
+	HIGHWAY_INCLUDE = $$PWD/../deps/highway
+}
 
-LIBS += Kernel32.lib version.lib Shlwapi.lib user32.lib advapi32.lib ole32.lib
+INCLUDEPATH += $$PWD/.. $$LIBSNDFILE_INCLUDE $$FFTW_INCLUDE $$MUPARSERX_INCLUDE $$VST3_SDK $$HIGHWAY_INCLUDE
 
-LIBS += Common.lib
+LIBS += Kernel32.lib version.lib Shlwapi.lib user32.lib advapi32.lib ole32.lib avrt.lib shell32.lib uuid.lib authz.lib crypt32.lib dbghelp.lib winmm.lib
+LIBS += sndfile.lib libfftw3.lib muparserx.lib
+QMAKE_LIBDIR += $$LIBSNDFILE_LIB $$FFTW_LIB $$MUPARSERX_LIB
+
+# Whole-archive, as EngineConsumer.props does for the MSBuild hosts: the
+# filter factories register themselves from file-scope objects, and a link
+# that takes only referenced objects leaves the registry empty, so every
+# configuration line becomes an unknown command.
+LIBS += Common.lib SubwooferRoutingCore.lib
+QMAKE_LFLAGS += /WHOLEARCHIVE:Common.lib
 include($$PWD/../common.pri)
 contains(QT_ARCH, arm64) {
 	EAPO_COMMON_ARCH = ARM64
@@ -94,3 +149,4 @@ isEmpty(EAPO_COMMON_LIBDIR) {
 } else {
 	QMAKE_LIBDIR += $$EAPO_COMMON_LIBDIR
 }
+QMAKE_LIBDIR += "../SubwooferRoutingCore/$$EAPO_COMMON_ARCH/Release"

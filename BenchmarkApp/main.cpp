@@ -5,29 +5,43 @@
 */
 
 /*
-	EQ APO XT Benchmark, as a mock-up: the window with canned scenes, no
-	engine behind it.
+	EQ APO XT Benchmark: measures how a configuration plays on a device.
 
-	  BenchmarkApp [--skin <id>] [--light] [--scene <name>] [--lang <code>]
+	  BenchmarkApp [--config <file>] [--device <guid>]
+	  BenchmarkApp --scene <name> [--skin <id>] [--light] [--lang <code>]
 	  BenchmarkApp --shots <outDir> [--lang <code>]
+	  BenchmarkApp --probe <outDir> [--config <file>] [--device <guid>] [--seconds <n>]
 
-	--shots renders every scene for every skin in both finishes on whatever
-	platform it is started on (QT_QPA_PLATFORM=offscreen for the review
-	material).
+	The Editor starts it with the open configuration and the selected device.
+	Alone, it takes the installed configuration and the default playback
+	device. The window follows the Editor's skin and language.
+
+	--scene shows a canned scene instead of measuring, and --shots renders
+	every canned scene for every skin in both finishes on whatever platform
+	it is started on (QT_QPA_PLATFORM=offscreen for the review material).
+
+	--probe measures for real without a person: it keeps pictures of the
+	window while it measures and when it has ended, saves the record and
+	the impulse response into outDir, and exits. Checks run it offscreen.
 */
 
 #include <cstdio>
 
 #include <QApplication>
 #include <QDir>
+#include <QLocale>
 #include <QSettings>
 #include <QStyle>
 #include <QStyleHints>
+#include <QTimer>
 #include <QLayout>
 #include <QTranslator>
 
 #include "BenchFixtures.h"
+#include "BenchTarget.h"
 #include "BenchWindow.h"
+#include "Editor/helpers/PluginUiThreadBridge.h"
+#include "filters/FilterFactoryRegistry.h"
 #include "DeviceSelector/DeviceCaption.h"
 #include "services/registry/RegistryPaths.h"
 #include "services/settings/EditorSettings.h"
@@ -144,17 +158,31 @@ int main(int argc, char* argv[])
 	QApplication app(argc, argv);
 	const QStringList args = app.arguments();
 
-	QTranslator translator;
-	const QString language = argumentAfter(args, QStringLiteral("--lang"));
-	if (!language.isEmpty() && language != QStringLiteral("en"))
+	const QString shots = argumentAfter(args, QStringLiteral("--shots"));
+	const QString sceneName = argumentAfter(args, QStringLiteral("--scene"));
+	const bool canned = !shots.isEmpty() || !sceneName.isEmpty();
+
+	// The Editor's language; the review material names its own.
+	QString language = argumentAfter(args, QStringLiteral("--lang"));
+	if (language.isEmpty() && !canned)
 	{
-		if (translator.load(QStringLiteral(":/translations/BenchmarkApp_%1.qm").arg(language)))
+		QSettings settings(QString::fromWCharArray(EDITOR_REGPATH), QSettings::NativeFormat);
+		language = settings.value(QStringLiteral("language")).toString();
+		if (language.isEmpty())
+			language = QLocale::system().name();
+	}
+	if (canned)
+		QLocale::setDefault(QLocale(language.isEmpty() ? QStringLiteral("en") : language));
+	QTranslator translator;
+	if (!language.isEmpty() && !language.startsWith(QStringLiteral("en")))
+	{
+		if (translator.load(QStringLiteral(":/translations/BenchmarkApp_%1.qm").arg(language))
+			|| translator.load(QStringLiteral(":/translations/BenchmarkApp_%1.qm").arg(language.section(QLatin1Char('_'), 0, 0))))
 			app.installTranslator(&translator);
-		else
+		else if (canned)
 			fprintf(stderr, "BenchmarkApp: no translation for \"%s\"\n", qPrintable(language));
 	}
 
-	const QString shots = argumentAfter(args, QStringLiteral("--shots"));
 	if (!shots.isEmpty())
 		return runShots(app, shots);
 
@@ -167,12 +195,73 @@ int main(int argc, char* argv[])
 		DeviceCaption::enable(true);
 	}
 
-	QString sceneName = argumentAfter(args, QStringLiteral("--scene"));
-	if (sceneName.isEmpty())
-		sceneName = QStringLiteral("passed");
-	BenchWindow window;
-	window.setScene(BenchFixtures::scene(sceneName));
-	window.resize(900, 640);
-	window.show();
-	return app.exec();
+	if (!sceneName.isEmpty())
+	{
+		BenchWindow window;
+		window.setScene(BenchFixtures::scene(sceneName));
+		window.resize(900, 640);
+		window.show();
+		return app.exec();
+	}
+
+	// A build that lost the filter factories would measure every
+	// configuration as an empty one and call it fine.
+	if (FilterFactoryRegistry::knownConfigCommands().empty())
+	{
+		fprintf(stderr, "BenchmarkApp: no filter is linked in, so nothing can be measured\n");
+		return 3;
+	}
+
+	// Plug-ins open and close on this thread, as in the Editor.
+	PluginUiThreadBridge::install();
+	int result = 0;
+	{
+		BenchWindow window;
+		window.setTarget(BenchTarget::resolve(argumentAfter(args, QStringLiteral("--config")),
+			argumentAfter(args, QStringLiteral("--device"))));
+		window.resize(900, 640);
+
+		const QString probe = argumentAfter(args, QStringLiteral("--probe"));
+		int probeStep = 0;
+		if (!probe.isEmpty())
+		{
+			QDir().mkpath(probe);
+			const QDir out(probe);
+			const QString seconds = argumentAfter(args, QStringLiteral("--seconds"));
+			if (!seconds.isEmpty())
+				window.setLength(seconds.toInt());
+			QTimer::singleShot(2500, &window, [&window, out]() {
+				window.grab().save(out.filePath(QStringLiteral("probe_measuring.png")));
+				// Nothing started: there is no device to measure on.
+				if (!window.isBusy())
+					QApplication::exit(2);
+			});
+			QObject::connect(&window, &BenchWindow::settled, &window, [&window, &probeStep, out]() {
+				if (probeStep == 0)
+				{
+					probeStep = 1;
+					QApplication::processEvents();
+					window.grab().save(out.filePath(QStringLiteral("probe_measured.png")));
+					const bool recorded = window.saveRecordTo(out.filePath(QStringLiteral("probe_record.json")));
+					fprintf(stderr, "BenchmarkApp probe: record %s\n", recorded ? "saved" : "not saved");
+					window.saveResponseTo(out.filePath(QStringLiteral("probe-response.wav")));
+					QTimer::singleShot(0, &window, [&window, &probeStep]() {
+						// Nothing to save: no device, or the configuration did not load.
+						if (probeStep == 1 && !window.isBusy())
+							QApplication::exit(2);
+					});
+				}
+				else
+				{
+					QApplication::processEvents();
+					window.grab().save(out.filePath(QStringLiteral("probe_saved.png")));
+					QApplication::exit(0);
+				}
+			}, Qt::QueuedConnection);
+		}
+		window.show();
+		result = app.exec();
+	}
+	PluginUiThreadBridge::uninstall();
+	return result;
 }

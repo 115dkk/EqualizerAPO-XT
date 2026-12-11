@@ -33,9 +33,6 @@ struct BenchReadout
 	QString value;  // "1.9"
 	QString unit;   // "ms"
 	QString extra;  // a second figure shown with the value: "512 samples"
-	// Dead or Degraded only when this number itself is the problem and no
-	// other part of the window says so (clipped output). None otherwise.
-	DeviceReport tone = DeviceReport::None;
 };
 
 // The time each buffer took over the run, one value per slot (the slowest
@@ -72,4 +69,11 @@ struct BenchScene
 	QString progressText;     // "43% (13 s : 30 s)"
 	BenchChartState chart;
 	QVector<BenchReadout> readouts;
+	// An impulse response is being measured for saving: the progress shows
+	// over the last measurement.
+	bool saving = false;
+	// A whole run was measured, so there is a record to save.
+	bool recordable = false;
+	// What the last save came to. Empty title: no panel.
+	DevicePanelState notice;
 };

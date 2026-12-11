@@ -27,6 +27,7 @@ namespace eapo::asio
 	{
 		unsigned long sampleRate = 0;                         // Hz, whole
 		unsigned long channels[directionCount] = {0, 0};      // output, input
+		unsigned long frames = 0;                             // the buffer the application chose
 	};
 
 	namespace StreamFacts

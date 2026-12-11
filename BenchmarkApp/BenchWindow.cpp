@@ -6,11 +6,25 @@
 
 #include "BenchWindow.h"
 
+#include <cmath>
+
 #include <QBoxLayout>
+#include <QCloseEvent>
 #include <QComboBox>
 #include <QCoreApplication>
+#include <QDateTime>
+#include <QDir>
+#include <QFile>
+#include <QFileDialog>
+#include <QFileInfo>
 #include <QLabel>
 #include <QPainter>
+#include <QStandardPaths>
+#include <QTimer>
+
+#include "BenchRunner.h"
+#include "diagnostics/benchmark/MeasurementRecord.h"
+#include "version.h"
 
 #include "DeviceSelector/DeviceCaption.h"
 #include "DeviceSelector/DisclosureHeader.h"
@@ -220,6 +234,10 @@ BenchWindow::BenchWindow(QWidget* parent)
 	actions->addStretch(1);
 	column->addLayout(actions);
 
+	notice = new BenchVerdict(this);
+	column->addWidget(notice);
+	notice->hide();
+
 	conditionsHeader = new DisclosureHeader(this);
 	conditionsHeader->setTitle(benchText("Conditions"));
 	column->addWidget(conditionsHeader);
@@ -228,22 +246,37 @@ BenchWindow::BenchWindow(QWidget* parent)
 	QHBoxLayout* form = new QHBoxLayout(conditions);
 	form->setContentsMargins(26, 0, 0, 4);
 	form->setSpacing(8);
-	const auto addChoice = [&](const QString& caption, const QString& choice) {
-		form->addWidget(new QLabel(caption, conditions));
+	const auto addChoice = [&](const QString& caption, QLabel** label = nullptr) {
+		QLabel* text = new QLabel(caption, conditions);
+		form->addWidget(text);
+		if (label != nullptr)
+			*label = text;
 		QComboBox* combo = new QComboBox(conditions);
-		combo->addItem(choice);
 		form->addWidget(combo);
 		form->addSpacing(14);
+		return combo;
 	};
-	addChoice(benchText("Length"), benchText("%1 seconds").arg(30));
-	addChoice(benchText("Test signal"), benchText("Sine sweep"));
-	addChoice(benchText("Buffer"), benchText("As the device asks (%1 samples)").arg(480));
+	lengthChoice = addChoice(benchText("Length"));
+	for (int seconds : { 10, 30, 60, 300 })
+		lengthChoice->addItem(benchText("%1 seconds").arg(seconds), seconds);
+	lengthChoice->setCurrentIndex(1);
+	// Only where the user chooses the buffer: an endpoint's is Windows' own.
+	bufferChoice = addChoice(benchText("Buffer"), &bufferLabel);
+	bufferChoice->addItem(benchText("As the device asks (%1 samples)").arg(480), 0);
+	limitChoice = addChoice(benchText("Impulse response up to"));
+	for (int seconds : { 5, 10, 30, 60 })
+		limitChoice->addItem(benchText("%1 seconds").arg(seconds), seconds);
+	limitChoice->setCurrentIndex(1);
 	form->addStretch(1);
 	column->addWidget(conditions);
 	conditions->hide();
 	connect(conditionsHeader, &DisclosureHeader::toggled, conditions, &QWidget::setVisible);
 
 	column->addStretch(1);
+
+	connect(measure, &QAbstractButton::clicked, this, &BenchWindow::measureClicked);
+	connect(saveResponse, &QAbstractButton::clicked, this, &BenchWindow::saveResponseClicked);
+	connect(saveRecord, &QAbstractButton::clicked, this, &BenchWindow::saveRecordClicked);
 
 	// After the last window-flag change: the chrome creates the native window.
 	DeviceCaption::mount(this);
@@ -258,13 +291,27 @@ void BenchWindow::setScene(const BenchScene& newScene)
 	readouts->setScene(&scene);
 	verdict->setState(scene.verdict);
 	verdict->setVisible(!scene.verdict.title.isEmpty());
-	chart->setVisible(scene.stage != BenchScene::Stage::Failed && scene.stage != BenchScene::Stage::Loading);
-	readouts->setVisible(!scene.readouts.isEmpty());
+	notice->setState(scene.notice);
+	notice->setVisible(!scene.notice.title.isEmpty());
+	const bool loading = scene.stage == BenchScene::Stage::Loading;
 	const bool running = scene.stage == BenchScene::Stage::Running;
-	progress->setVisible(running || scene.stage == BenchScene::Stage::Loading);
-	measure->setText(running || scene.stage == BenchScene::Stage::Loading ? benchText("Stop") : benchText("Measure"));
-	saveResponse->setEnabled(scene.stage == BenchScene::Stage::Idle || scene.stage == BenchScene::Stage::Done);
-	saveRecord->setEnabled(scene.stage == BenchScene::Stage::Done);
+	const bool busy = loading || running || scene.saving;
+	chart->setVisible(scene.stage != BenchScene::Stage::Failed && !loading);
+	readouts->setVisible(!scene.readouts.isEmpty());
+	progress->setVisible(busy);
+	measure->setText(busy ? benchText("Stop") : benchText("Measure"));
+	// A configuration that is loading cannot be interrupted: the engine
+	// returns when it has read it.
+	measure->setEnabled(!loading && (runner == nullptr || !hasTarget || target.deviceFound));
+	const bool measurable = scene.stage == BenchScene::Stage::Idle || scene.stage == BenchScene::Stage::Done;
+	saveResponse->setEnabled(!busy && measurable && (runner == nullptr || target.deviceFound));
+	saveRecord->setEnabled(!busy && (runner == nullptr ? scene.stage == BenchScene::Stage::Done : scene.recordable));
+	if (lengthChoice != nullptr)
+	{
+		lengthChoice->setEnabled(!busy);
+		bufferChoice->setEnabled(!busy);
+		limitChoice->setEnabled(!busy);
+	}
 }
 
 void BenchWindow::openConditions()
@@ -273,8 +320,313 @@ void BenchWindow::openConditions()
 	conditions->show();
 }
 
+void BenchWindow::setTarget(const BenchTarget& newTarget)
+{
+	target = newTarget;
+	hasTarget = true;
+	if (runner == nullptr)
+	{
+		runner = new BenchRunner(this);
+		connect(runner, &BenchRunner::sessionFinished, this, &BenchWindow::sessionFinished);
+		connect(runner, &BenchRunner::responseFinished, this, &BenchWindow::responseFinished);
+		pollTimer = new QTimer(this);
+		pollTimer->setInterval(50);
+		connect(pollTimer, &QTimer::timeout, this, &BenchWindow::poll);
+	}
+
+	bufferChoice->clear();
+	if (target.deviceBufferFrames != 0)
+		bufferChoice->addItem(benchText("As the device asks (%1 samples)").arg(target.deviceBufferFrames), 0);
+	for (unsigned frames : { 64u, 128u, 256u, 512u, 1024u, 2048u, 4096u })
+		bufferChoice->addItem(benchText("%1 samples").arg(frames), frames);
+	if (target.deviceBufferFrames == 0)
+		bufferChoice->setCurrentIndex(3);
+	bufferChoice->setVisible(target.asio);
+	bufferLabel->setVisible(target.asio);
+
+	runBufferFrames = chosenBufferFrames();
+	runSeconds = lengthChoice->currentData().toDouble();
+	setScene(restingScene());
+}
+
+unsigned BenchWindow::chosenBufferFrames() const
+{
+	const unsigned chosen = target.asio ? bufferChoice->currentData().toUInt() : 0;
+	return chosen != 0 ? chosen : target.bufferFrames();
+}
+
+// The window before anything was measured.
+BenchScene BenchWindow::restingScene() const
+{
+	BenchScene s;
+	s.subject = BenchScenes::subject(target.configName, QString::fromStdWString(target.setup.connectionName),
+		QString::fromStdWString(target.setup.deviceName), unsigned(target.setup.sampleRate), target.setup.outputChannelCount,
+		runBufferFrames);
+	const double limitMs = target.setup.sampleRate > 0.0f ? runBufferFrames * 1000.0 / target.setup.sampleRate : 10.0;
+	s.chart = BenchScenes::chart({}, false, limitMs, runSeconds);
+	if (!target.deviceFound)
+	{
+		s.stage = BenchScene::Stage::Failed;
+		s.subject.facts.clear();
+		s.verdict = BenchScenes::deviceMissing();
+	}
+	return s;
+}
+
+BenchFigures BenchWindow::figuresOf(const eapo::bench::SessionResult& result) const
+{
+	BenchFigures f;
+	f.limitMs = result.limitSeconds * 1000.0;
+	f.seconds = runSeconds;
+	f.buffers = qint64(result.statistics.count);
+	f.measuredSeconds = f.buffers * result.limitSeconds;
+	f.buffersOver = qint64(result.batchesOverLimit);
+	f.meanMs = result.statistics.mean * 1000.0;
+	f.slowestMs = result.statistics.max * 1000.0;
+	f.cpuPercent = result.coreLoad * 100.0;
+	f.ended = true;
+	f.memoryMb = result.peakMemoryBytes / (1024.0 * 1024.0);
+	f.delaySamples = result.latencyFrames;
+	f.sampleRate = target.setup.sampleRate;
+	f.hasPeak = result.output.peak > 0.0f;
+	f.peakDb = f.hasPeak ? 20.0 * std::log10(double(result.output.peak)) : 0.0;
+	f.clipped = qint64(result.output.samplesAboveFullScale);
+	f.asio = target.asio;
+	return f;
+}
+
+void BenchWindow::showEvent(QShowEvent* event)
+{
+	QDialog::showEvent(event);
+	if (runner != nullptr && !startedOnce)
+	{
+		startedOnce = true;
+		QTimer::singleShot(0, this, &BenchWindow::startMeasurement);
+	}
+}
+
+void BenchWindow::closeEvent(QCloseEvent* event)
+{
+	if (runner != nullptr)
+	{
+		pollTimer->stop();
+		runner->shutdown();
+	}
+	QDialog::closeEvent(event);
+}
+
+void BenchWindow::measureClicked()
+{
+	if (runner == nullptr)
+		return;
+	if (runner->busy())
+		runner->stop();
+	else
+		startMeasurement();
+}
+
+void BenchWindow::startMeasurement()
+{
+	if (runner == nullptr || runner->busy() || !target.deviceFound)
+		return;
+	runBufferFrames = chosenBufferFrames();
+	runSeconds = lengthChoice->currentData().toDouble();
+
+	eapo::bench::SessionRequest request;
+	request.setup = target.setup;
+	request.bufferFrames = runBufferFrames;
+	request.seconds = runSeconds;
+
+	BenchScene s = restingScene();
+	s.stage = BenchScene::Stage::Loading;
+	s.progressText = BenchScenes::loadingText();
+	setScene(s);
+	runner->startSession(request);
+	pollTimer->start();
+}
+
+void BenchWindow::poll()
+{
+	if (runner == nullptr || !runner->busy())
+		return;
+	if (scene.saving)
+	{
+		scene.progress = runner->responseProgress();
+		scene.progressText = BenchScenes::responseProgressText(scene.progress);
+		progress->update();
+		return;
+	}
+	const BenchRunner::Live live = runner->live();
+	if (!live.measuring)
+		return;
+
+	const double sampleRate = target.setup.sampleRate;
+	const double limitSeconds = sampleRate > 0.0 ? runBufferFrames / sampleRate : 0.0;
+	BenchFigures f;
+	f.limitMs = limitSeconds * 1000.0;
+	f.seconds = runSeconds;
+	f.buffers = live.buffersDone;
+	f.measuredSeconds = live.buffersDone * limitSeconds;
+	f.buffersOver = live.buffersOver;
+	f.meanMs = live.buffersDone > 0 ? live.busySeconds * 1000.0 / live.buffersDone : 0.0;
+	f.slowestMs = live.slowestSeconds * 1000.0;
+	f.cpuPercent = f.measuredSeconds > 0.0 ? live.busySeconds * 100.0 / f.measuredSeconds : 0.0;
+	f.sampleRate = sampleRate;
+	f.asio = target.asio;
+
+	BenchScene s = restingScene();
+	s.stage = BenchScene::Stage::Running;
+	s.chart = BenchScenes::chart(live.slotMs, true, f.limitMs, runSeconds);
+	s.progress = runSeconds > 0.0 ? qBound(0.0, f.measuredSeconds / runSeconds, 1.0) : 0.0;
+	s.progressText = BenchScenes::progressText(f.measuredSeconds, runSeconds);
+	s.readouts = BenchScenes::readouts(f);
+	setScene(s);
+}
+
+void BenchWindow::sessionFinished()
+{
+	pollTimer->stop();
+	const eapo::bench::SessionResult& result = runner->session();
+	BenchScene s = restingScene();
+	if (!result.loaded && !result.stopped)
+	{
+		s.stage = BenchScene::Stage::Failed;
+		const QString error = QString::fromStdWString(result.loadError);
+		const bool fileItself = !eapo::bench::configurationReadError(target.setup.customPath).empty();
+		s.verdict = fileItself ? BenchScenes::unreadable(error) : BenchScenes::refused(error);
+		setScene(s);
+		emit settled();
+		return;
+	}
+
+	const BenchFigures f = figuresOf(result);
+	if (f.buffers == 0)
+	{
+		// Stopped before the first buffer: there is nothing to show.
+		setScene(s);
+		emit settled();
+		return;
+	}
+	const BenchRunner::Live live = runner->live();
+	s.stage = BenchScene::Stage::Done;
+	s.chart = BenchScenes::chart(live.slotMs, false, f.limitMs, runSeconds);
+	s.readouts = BenchScenes::readouts(f);
+	if (result.stopped)
+		s.verdict = BenchScenes::stopped(f);
+	else
+	{
+		s.verdict = BenchScenes::verdict(f, result.verdict.dropouts, result.verdict.tight, result.verdict.clipping);
+		s.recordable = true;
+		measuredAtUtc = QDateTime::currentDateTimeUtc().toString(Qt::ISODate);
+	}
+	setScene(s);
+	emit settled();
+}
+
+void BenchWindow::setLength(int seconds)
+{
+	const int index = lengthChoice->findData(seconds);
+	if (index >= 0)
+		lengthChoice->setCurrentIndex(index);
+}
+
+void BenchWindow::saveResponseClicked()
+{
+	if (runner == nullptr || runner->busy() || !target.deviceFound)
+		return;
+	const QFileInfo config(target.configPath);
+	const QString suggested = QDir(config.absolutePath()).filePath(config.completeBaseName() + QStringLiteral("-response.wav"));
+	const QString path = QFileDialog::getSaveFileName(this, benchText("Save impulse response"), suggested,
+		benchText("WAV files (*.wav)"));
+	if (!path.isEmpty())
+		saveResponseTo(path);
+}
+
+void BenchWindow::saveResponseTo(const QString& path)
+{
+	if (runner == nullptr || runner->busy() || !target.deviceFound)
+		return;
+	runBufferFrames = runBufferFrames != 0 ? runBufferFrames : chosenBufferFrames();
+	responseFolder = QFileInfo(path).absolutePath();
+	responseLimitSeconds = limitChoice->currentData().toDouble();
+	eapo::bench::ImpulseRequest request;
+	request.setup = target.setup;
+	request.bufferFrames = runBufferFrames;
+	request.maxSeconds = responseLimitSeconds;
+
+	measuredScene = scene;
+	measuredScene.notice = DevicePanelState();
+	BenchScene s = measuredScene;
+	s.saving = true;
+	s.progress = 0.0;
+	s.progressText = BenchScenes::responseProgressText(0.0);
+	setScene(s);
+	runner->startResponse(request, path);
+	pollTimer->start();
+}
+
+void BenchWindow::responseFinished()
+{
+	pollTimer->stop();
+	const BenchRunner::ResponseOutcome& outcome = runner->response();
+	BenchScene s = measuredScene;
+	if (outcome.saved)
+	{
+		const bool inPlace = QDir(responseFolder) == QDir(QFileInfo(target.configPath).absolutePath());
+		s.notice = BenchScenes::responseSaved(outcome.includeName, inPlace, outcome.reachedLimit, responseLimitSeconds);
+	}
+	else if (!outcome.stopped)
+		s.notice = BenchScenes::saveFailed(outcome.error);
+	setScene(s);
+	emit settled();
+}
+
+void BenchWindow::saveRecordClicked()
+{
+	if (runner == nullptr || runner->busy() || !scene.recordable)
+		return;
+	const QString stamp = QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmmss"));
+	const QString suggested = QDir(QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation))
+		.filePath(QStringLiteral("benchmark-%1-%2.json").arg(QFileInfo(target.configPath).completeBaseName(), stamp));
+	const QString path = QFileDialog::getSaveFileName(this, benchText("Save record"), suggested, benchText("JSON files (*.json)"));
+	if (!path.isEmpty())
+		saveRecordTo(path);
+}
+
+bool BenchWindow::saveRecordTo(const QString& path)
+{
+	if (runner == nullptr || runner->busy() || !scene.recordable)
+		return false;
+	eapo::bench::RecordSubject record;
+	record.configPath = target.configPath.toStdWString();
+	record.deviceName = target.setup.deviceName;
+	record.connectionName = target.setup.connectionName;
+	record.deviceGuid = target.setup.deviceGuid;
+	record.deviceKind = target.deviceKind.toStdWString();
+	record.sampleRate = unsigned(target.setup.sampleRate);
+	record.channels = target.setup.outputChannelCount;
+	record.bufferFrames = runBufferFrames;
+	record.seconds = runSeconds;
+	record.productVersion = eapoDisplayVersionW();
+	record.measuredAtUtc = measuredAtUtc.toStdWString();
+	const std::string json = eapo::bench::recordJson(record, runner->session());
+
+	BenchScene s = scene;
+	QFile file(path);
+	const bool written = file.open(QIODevice::WriteOnly | QIODevice::Truncate)
+		&& file.write(json.data(), qint64(json.size())) == qint64(json.size());
+	s.notice = written ? BenchScenes::recordSaved(QFileInfo(path).fileName()) : BenchScenes::saveFailed(file.errorString());
+	setScene(s);
+	return written;
+}
+
 void BenchWindow::paintEvent(QPaintEvent*)
 {
 	QPainter painter(this);
 	BenchSkinPainter::active()->paintGround(painter, rect(), DeviceSkinPainter::activeTokens());
+}
+
+bool BenchWindow::isBusy() const
+{
+	return runner != nullptr && runner->busy();
 }

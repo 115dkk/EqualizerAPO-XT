@@ -17,10 +17,16 @@
 #include <QWidget>
 
 #include "BenchModel.h"
+#include "BenchScenes.h"
+#include "BenchTarget.h"
+#include "diagnostics/benchmark/MeasurementSession.h"
 
+class BenchRunner;
 class DisclosureHeader;
 class HoverProgress;
-class QVBoxLayout;
+class QComboBox;
+class QLabel;
+class QTimer;
 class SkinButton;
 
 // A part whose pixels belong to BenchSkinPainter. Which method paints it is
@@ -97,15 +103,61 @@ class BenchWindow : public QDialog
 public:
 	explicit BenchWindow(QWidget* parent = nullptr);
 
+	// A canned scene, for the shots. Nothing is measured.
 	void setScene(const BenchScene& scene);
 	// For the shots: the conditions section unfolded.
 	void openConditions();
+	// What to measure. The first measurement starts when the window shows.
+	void setTarget(const BenchTarget& target);
+
+	// What the two Save buttons do once a file is chosen. The probe calls
+	// them with its own paths.
+	void setLength(int seconds);
+	void saveResponseTo(const QString& wavPath);
+	bool saveRecordTo(const QString& jsonPath);
+	bool isBusy() const;
+
+signals:
+	// A measurement or a save has ended and the window shows what it came to.
+	void settled();
 
 protected:
 	void paintEvent(QPaintEvent* event) override;
+	void showEvent(QShowEvent* event) override;
+	void closeEvent(QCloseEvent* event) override;
 
 private:
+	void measureClicked();
+	void startMeasurement();
+	void poll();
+	void sessionFinished();
+	void saveResponseClicked();
+	void responseFinished();
+	void saveRecordClicked();
+	unsigned chosenBufferFrames() const;
+	BenchScene restingScene() const;
+	BenchFigures figuresOf(const eapo::bench::SessionResult& result) const;
+
 	BenchScene scene;
+	// Null in the shots: the window then only shows what setScene gave it.
+	BenchRunner* runner = nullptr;
+	QTimer* pollTimer = nullptr;
+	BenchTarget target;
+	bool hasTarget = false;
+	bool startedOnce = false;
+	// The conditions of the run that is shown.
+	unsigned runBufferFrames = 0;
+	double runSeconds = 30.0;
+	QString measuredAtUtc;
+	// The measured scene a save's progress is shown over.
+	BenchScene measuredScene;
+	QString responseFolder;
+	double responseLimitSeconds = 10.0;
+	QComboBox* lengthChoice = nullptr;
+	QComboBox* bufferChoice = nullptr;
+	QLabel* bufferLabel = nullptr;
+	QComboBox* limitChoice = nullptr;
+	BenchVerdict* notice = nullptr;
 	BenchPart* subject = nullptr;
 	SkinButton* measure = nullptr;
 	BenchVerdict* verdict = nullptr;

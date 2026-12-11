@@ -1,0 +1,181 @@
+/*
+	This file is part of EqualizerAPO-XT, a system-wide equalizer.
+	Copyright (C) 2026 115dkk
+	SPDX-License-Identifier: GPL-2.0-or-later
+*/
+
+#include "BenchTarget.h"
+
+#include <cmath>
+#include <memory>
+#include <vector>
+
+#include <QDir>
+#include <QFileInfo>
+
+#include <objbase.h>
+
+#include "asio/StreamFacts.h"
+#include "audio/ChannelLayout.h"
+#include "devices/DeviceAPOInfo.h"
+#include "runtime/errors/WideError.h"
+#include "services/audio/AudioFormatProbe.h"
+#include "services/registry/IRegistry.h"
+#include "services/registry/RegistryPaths.h"
+#include "services/registry/RegistrySettings.h"
+
+namespace
+{
+QString bare(const QString& guid)
+{
+	QString text = guid.trimmed().toLower();
+	text.remove(QLatin1Char('{'));
+	text.remove(QLatin1Char('}'));
+	return text;
+}
+
+// The default device and an endpoint's period come from COM. The platform
+// plug-in has usually initialized it on this thread; the offscreen one has
+// not.
+class ComScope
+{
+public:
+	ComScope() : owned(SUCCEEDED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED))) {}
+	~ComScope()
+	{
+		if (owned)
+			CoUninitialize();
+	}
+	ComScope(const ComScope&) = delete;
+	ComScope& operator=(const ComScope&) = delete;
+
+private:
+	bool owned;
+};
+
+QString installedConfigPath()
+{
+	try
+	{
+		IRegistry& registry = systemRegistry();
+		if (registry.valueExists(APP_REGPATH, configPathValueName))
+		{
+			const QString folder = QString::fromStdWString(registry.readValue(APP_REGPATH, configPathValueName));
+			if (!folder.isEmpty())
+				return QDir::toNativeSeparators(QDir(folder).filePath(QStringLiteral("config.txt")));
+		}
+	}
+	catch (const WideError&)
+	{
+	}
+	return QString();
+}
+
+std::shared_ptr<AbstractAPOInfo> findDevice(const QString& deviceGuid)
+{
+	std::vector<std::shared_ptr<AbstractAPOInfo>> all;
+	for (bool input : { false, true })
+	{
+		try
+		{
+			const auto infos = DeviceAPOInfo::loadAllInfos(input);
+			all.insert(all.end(), infos.begin(), infos.end());
+		}
+		catch (const WideError&)
+		{
+		}
+	}
+
+	if (!deviceGuid.isEmpty())
+	{
+		const QString wanted = bare(deviceGuid);
+		for (const auto& info : all)
+		{
+			if (bare(QString::fromStdWString(info->getDeviceGuid())) == wanted)
+				return info;
+		}
+		return nullptr;
+	}
+
+	// Started alone: the device Windows plays on.
+	for (const auto& info : all)
+	{
+		if (!info->isInput() && info->kind() == AbstractAPOInfo::Kind::Endpoint && info->isDefaultDevice())
+			return info;
+	}
+	return nullptr;
+}
+}
+
+BenchTarget BenchTarget::resolve(const QString& configPath, const QString& deviceGuid)
+{
+	const ComScope com;
+	BenchTarget target;
+	target.configPath = configPath.isEmpty() ? installedConfigPath() : QDir::toNativeSeparators(QFileInfo(configPath).absoluteFilePath());
+	target.configName = QFileInfo(target.configPath).fileName();
+	target.setup.customPath = target.configPath.toStdWString();
+
+	const std::shared_ptr<AbstractAPOInfo> device = findDevice(deviceGuid);
+	if (device == nullptr)
+		return target;
+	target.deviceFound = true;
+
+	unsigned sampleRate = device->getSampleRate();
+	if (sampleRate == 0)
+		sampleRate = 48000;
+	unsigned channels = device->getChannelCount();
+	if (channels == 0)
+		channels = 2;
+	unsigned long mask = device->getChannelMask();
+	if (mask == 0)
+		mask = static_cast<unsigned long>(ChannelLayout::getDefaultChannelMask(static_cast<int>(channels)));
+
+	target.setup.sampleRate = static_cast<float>(sampleRate);
+	target.setup.inputChannelCount = channels;
+	target.setup.realChannelCount = channels;
+	target.setup.outputChannelCount = channels;
+	target.setup.channelMask = mask;
+	target.setup.capture = device->isInput();
+	target.setup.deviceName = device->getDeviceName();
+	target.setup.connectionName = device->getConnectionName();
+	target.setup.deviceGuid = device->getDeviceGuid();
+	// The options the playing hosts read: the wake-up cost of a core is part
+	// of what real playback pays, so the measurement runs under the same.
+	// Checks set EAPO_XT_TEST_NO_CPU_OPTIONS, as the test executables do, to
+	// leave the machine's power plan alone.
+	const bool cpuOptions = qEnvironmentVariableIsEmpty("EAPO_XT_TEST_NO_CPU_OPTIONS");
+	target.setup.manageProcessorMinimum = cpuOptions && readManageProcessorMinimum(systemRegistry());
+	target.setup.efficiencyCoreProcessing = cpuOptions && readEfficiencyCoreProcessing(systemRegistry());
+	target.fallbackBufferFrames = static_cast<unsigned>(std::lround(sampleRate * 0.01));
+
+	switch (device->kind())
+	{
+	case AbstractAPOInfo::Kind::Asio:
+	{
+		target.asio = true;
+		target.deviceKind = QStringLiteral("asio");
+		try
+		{
+			eapo::asio::StreamShape shape;
+			if (eapo::asio::StreamFacts::read(systemRegistry(), device->getDeviceGuid(), shape))
+				target.deviceBufferFrames = shape.frames;
+		}
+		catch (const WideError&)
+		{
+		}
+		break;
+	}
+	case AbstractAPOInfo::Kind::Endpoint:
+	{
+		target.deviceKind = QStringLiteral("endpoint");
+		const AudioFormatProbe::Result probe = AudioFormatProbe::probe(device->getDeviceGuid(), device->isInput());
+		if (probe.defaultPeriodMs > 0.0)
+			target.deviceBufferFrames = static_cast<unsigned>(std::lround(probe.defaultPeriodMs * sampleRate / 1000.0));
+		break;
+	}
+	default:
+		target.deviceKind = QStringLiteral("voicemeeter");
+		break;
+	}
+	return target;
+}
