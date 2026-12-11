@@ -1206,6 +1206,19 @@ Set-GateConfig $config
 # service, under LOCAL SERVICE. No test process can stand in for that account,
 # so the gate turns the option on and reads what the engine said about it.
 & reg add "HKLM\SOFTWARE\EqualizerAPO" /v ManageProcessorMinimum /t REG_SZ /d true /f | Out-Null
+# EXPERIMENT (2026-12-11): the audio service reported that LOCAL SERVICE may not
+# write the power plan. Grant it write access to the objects a write could be
+# checked against, and see whether the service then reports ready.
+$floorActiveScheme = ((powercfg /getactivescheme) -replace '^.*?([0-9a-fA-F]{8}-[0-9a-fA-F-]{27}).*$', '$1')
+foreach ($floorTarget in @("893dee8e-2bef-41e0-89c6-b55d0929964c", "893dee8e-2bef-41e0-89c6-b55d0929964d", "54533251-82be-4824-96c1-47b60b740d00", $floorActiveScheme, "ActionSetActive", "ActionDefault")) {
+    $floorSd = (@(powercfg /getsecuritydescriptor $floorTarget) | Where-Object { $_ -match 'D:' } | Select-Object -First 1)
+    if (-not $floorSd) { Write-Host "power SD ${floorTarget}: none read"; continue }
+    $floorSd = $floorSd.Trim()
+    if ($floorSd -match ';;;LS\)') { Write-Host "power SD ${floorTarget}: already grants LS"; continue }
+    $floorNew = [regex]::Replace($floorSd, 'D:(P?)', 'D:$1(A;CI;KRKW;;;LS)', 1)
+    & powercfg /setsecuritydescriptor $floorTarget $floorNew | Out-Null
+    Write-Host "power SD ${floorTarget}: $floorSd -> exit $LASTEXITCODE"
+}
 $summary.stage = [ordered]@{ installPath = $app.InstallPath; configPath = $configDir; config = $config.Trim() }
 Write-Host "InstallPath $($app.InstallPath)"
 Write-Host "ConfigPath  $configDir  ($($config.Trim()))"

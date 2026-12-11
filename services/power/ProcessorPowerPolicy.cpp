@@ -8,6 +8,7 @@
 #ifdef _WIN32
 #include <powrprof.h>
 #include "platform/windows/Win32Resource.h"
+#include "services/logging/Logging.h"
 #pragma comment(lib, "PowrProf.lib")
 #pragma comment(lib, "Ole32.lib")
 #endif
@@ -87,9 +88,14 @@ namespace eapo::power
 				GUID schemeGuid{};
 				DWORD value = 0;
 				if (FAILED(IIDFromString(scheme.c_str(), &schemeGuid))
-					|| PowerReadACValueIndex(nullptr, &schemeGuid, &processorSubgroup, setting(target), &value) != ERROR_SUCCESS
-					|| PowerWriteACValueIndex(nullptr, &schemeGuid, &processorSubgroup, setting(target), value) != ERROR_SUCCESS)
+					|| PowerReadACValueIndex(nullptr, &schemeGuid, &processorSubgroup, setting(target), &value) != ERROR_SUCCESS)
 					return false;
+				const DWORD written = PowerWriteACValueIndex(nullptr, &schemeGuid, &processorSubgroup, setting(target), value);
+				if (written != ERROR_SUCCESS)
+				{
+					LogF(L"Processor minimum: writing the power plan failed with error %lu", written);
+					return false;
+				}
 				// Activating the active scheme again applies whatever it stores: an
 				// earlier run may have stored a value without getting it applied.
 				winutil::UniqueLocalPtr<GUID> activeScheme;
