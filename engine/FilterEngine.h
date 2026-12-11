@@ -40,7 +40,7 @@
 #include "parser/EngineParser.h"
 #include "diagnostics/performance/BlockTiming.h"
 #include "diagnostics/performance/PrecisionTimer.h"
-#include "runtime/power/ProcessorFloor.h"
+#include "services/power/ProcessorFloor.h"
 
 struct ConfigLoadTraceEntry;
 class ConfigLoadTraceSink;

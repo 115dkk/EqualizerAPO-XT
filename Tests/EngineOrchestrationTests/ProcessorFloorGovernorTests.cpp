@@ -4,8 +4,8 @@
 	SPDX-License-Identifier: GPL-2.0-or-later
 */
 
-#include "runtime/power/ProcessorFloorGovernor.h"
-#include "runtime/power/ProcessorPowerPolicy.h"
+#include "services/power/ProcessorFloorGovernor.h"
+#include "services/power/ProcessorPowerPolicy.h"
 #include "../TestHarness.h"
 
 namespace

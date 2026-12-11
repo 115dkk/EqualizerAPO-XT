@@ -13,7 +13,7 @@
 #include <thread>
 #include <utility>
 #include <vector>
-#include "runtime/power/ProcessorFloor.h"
+#include "services/power/ProcessorFloor.h"
 #include "../TestDirectory.h"
 #include "../TestHarness.h"
 
