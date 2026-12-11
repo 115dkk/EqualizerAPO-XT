@@ -25,6 +25,14 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
   keeps it from working is recorded once. A file that has already grown can
   be deleted.
   ([#641](https://github.com/115dkk/EqualizerAPO-XT/pull/641))
+- **The wiki has two new pages.** "Processing options" covers what the
+  convolution and CPU options in the Editor's Settings menu, the Device
+  Selector's troubleshooting options and the Editor's Troubleshooting menu
+  do, and when to change them. "Interface and skins" covers the parts of a
+  card and a row, the intent and look of the five skins, and why the Legacy
+  editor and the modern editor exist side by side. Their pictures are taken
+  from the skin gallery a build of main renders, so they follow each release.
+  ([#640](https://github.com/115dkk/EqualizerAPO-XT/pull/640))
 
 ## v2.98.1 — 2026-12-11
 
