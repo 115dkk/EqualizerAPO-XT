@@ -156,17 +156,22 @@
         <translation>Dans « Conditions de mesure », réduisez la durée maximale de la réponse impulsionnelle, puis enregistrez à nouveau.</translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="331"/>
+        <location filename="../BenchScenes.cpp" line="323"/>
+        <source>The save needs %1 GB free on the drive.</source>
+        <translation>L’enregistrement nécessite %1 Go d’espace libre sur le disque.</translation>
+    </message>
+    <message>
+        <location filename="../BenchScenes.cpp" line="336"/>
         <source>Connect the device, then press Reconnect.</source>
         <translation>Branchez le périphérique, puis cliquez sur « Reconnecter ».</translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="343"/>
+        <location filename="../BenchScenes.cpp" line="348"/>
         <source>It went over the limit of %1 seconds and was cut. The impulse response limit can be changed under Conditions.</source>
         <translation>La réponse impulsionnelle dépassait la limite de %1 secondes et a été tronquée. Vous pouvez modifier cette limite dans « Conditions de mesure ».</translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="329"/>
+        <location filename="../BenchScenes.cpp" line="334"/>
         <source>The device was not found, so nothing can be measured</source>
         <translation>Périphérique introuvable, aucune mesure possible</translation>
     </message>
@@ -196,42 +201,37 @@
         <translation>Espace disque insuffisant pour enregistrer la réponse impulsionnelle</translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="319"/>
+        <location filename="../BenchScenes.cpp" line="326"/>
         <source>Free space on the drive, or lower the limit under Conditions and save again.</source>
         <translation>Libérez de l’espace sur le disque ou réduisez la durée maximale de la réponse impulsionnelle dans « Conditions de mesure », puis enregistrez à nouveau.</translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="320"/>
-        <source>Free %1 GB or more on the drive, or lower the limit under Conditions and save again.</source>
-        <translation>Libérez au moins %1 Go sur le disque ou réduisez la durée maximale de la réponse impulsionnelle dans « Conditions de mesure », puis enregistrez à nouveau.</translation>
-    </message>
-    <message>
-        <location filename="../BenchScenes.cpp" line="339"/>
+        <location filename="../BenchScenes.cpp" line="344"/>
         <source>The impulse response is saved</source>
         <translation>La réponse impulsionnelle a été enregistrée</translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="347"/>
+        <location filename="../BenchScenes.cpp" line="352"/>
         <source>To play it, add this line to a configuration:</source>
         <translation>Pour la lire, ajoutez cette ligne à une configuration :</translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="348"/>
+        <location filename="../BenchScenes.cpp" line="353"/>
         <source>To play it, put the two saved files in the configuration folder and add this line to a configuration:</source>
         <translation>Pour la lire, placez les deux fichiers enregistrés dans le dossier de configuration et ajoutez cette ligne à une configuration :</translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="357"/>
+        <location filename="../BenchScenes.cpp" line="362"/>
         <source>The record is saved as %1</source>
         <translation>Le journal a été enregistré sous %1</translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="365"/>
+        <location filename="../BenchScenes.cpp" line="370"/>
         <source>The file could not be saved</source>
         <translation>Impossible d’enregistrer le fichier</translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="368"/>
+        <location filename="../BenchScenes.cpp" line="373"/>
         <source>Choose another folder and save again.</source>
         <translation>Choisissez un autre dossier, puis enregistrez à nouveau.</translation>
     </message>

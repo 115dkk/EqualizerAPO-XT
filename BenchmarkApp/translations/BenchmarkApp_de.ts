@@ -75,17 +75,22 @@
         <translation>Senken Sie unter „Messbedingungen“ die Obergrenze für die Impulsantwort und speichern Sie erneut.</translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="331"/>
+        <location filename="../BenchScenes.cpp" line="323"/>
+        <source>The save needs %1 GB free on the drive.</source>
+        <translation>Zum Speichern werden %1 GB freier Platz auf dem Laufwerk benötigt.</translation>
+    </message>
+    <message>
+        <location filename="../BenchScenes.cpp" line="336"/>
         <source>Connect the device, then press Reconnect.</source>
         <translation>Schließen Sie das Gerät an und klicken Sie dann auf „Neu verbinden“.</translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="343"/>
+        <location filename="../BenchScenes.cpp" line="348"/>
         <source>It went over the limit of %1 seconds and was cut. The impulse response limit can be changed under Conditions.</source>
         <translation>Die Impulsantwort wurde gekürzt, weil sie länger als %1 Sekunden war. Die Obergrenze können Sie unter „Messbedingungen“ ändern.</translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="329"/>
+        <location filename="../BenchScenes.cpp" line="334"/>
         <source>The device was not found, so nothing can be measured</source>
         <translation>Das Gerät wurde nicht gefunden, daher ist keine Messung möglich</translation>
     </message>
@@ -115,42 +120,37 @@
         <translation>Zu wenig Platz auf dem Laufwerk, um die Impulsantwort zu speichern</translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="319"/>
+        <location filename="../BenchScenes.cpp" line="326"/>
         <source>Free space on the drive, or lower the limit under Conditions and save again.</source>
         <translation>Geben Sie Speicherplatz auf dem Laufwerk frei oder senken Sie unter „Messbedingungen“ die Obergrenze für die Impulsantwort. Speichern Sie dann erneut.</translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="320"/>
-        <source>Free %1 GB or more on the drive, or lower the limit under Conditions and save again.</source>
-        <translation>Geben Sie mindestens %1 GB auf dem Laufwerk frei oder senken Sie unter „Messbedingungen“ die Obergrenze für die Impulsantwort. Speichern Sie dann erneut.</translation>
-    </message>
-    <message>
-        <location filename="../BenchScenes.cpp" line="339"/>
+        <location filename="../BenchScenes.cpp" line="344"/>
         <source>The impulse response is saved</source>
         <translation>Die Impulsantwort wurde gespeichert</translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="347"/>
+        <location filename="../BenchScenes.cpp" line="352"/>
         <source>To play it, add this line to a configuration:</source>
         <translation>Fügen Sie zur Wiedergabe diese Zeile zu einer Konfiguration hinzu:</translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="348"/>
+        <location filename="../BenchScenes.cpp" line="353"/>
         <source>To play it, put the two saved files in the configuration folder and add this line to a configuration:</source>
         <translation>Legen Sie zur Wiedergabe die beiden gespeicherten Dateien im Konfigurationsordner ab und fügen Sie diese Zeile zu einer Konfiguration hinzu:</translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="357"/>
+        <location filename="../BenchScenes.cpp" line="362"/>
         <source>The record is saved as %1</source>
         <translation>Das Protokoll wurde als %1 gespeichert</translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="365"/>
+        <location filename="../BenchScenes.cpp" line="370"/>
         <source>The file could not be saved</source>
         <translation>Die Datei konnte nicht gespeichert werden</translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="368"/>
+        <location filename="../BenchScenes.cpp" line="373"/>
         <source>Choose another folder and save again.</source>
         <translation>Wählen Sie einen anderen Ordner und speichern Sie erneut.</translation>
     </message>
