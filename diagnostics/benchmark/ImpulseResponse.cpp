@@ -82,7 +82,7 @@ std::wstring sndfileError(const char* message = sf_strerror(nullptr))
 
 struct MemoryStore
 {
-	static constexpr bool streaming = false;
+	static constexpr bool streams() { return false; }
 	std::vector<float> samples;
 
 	void prepare(Count sampleCount, unsigned)
@@ -95,7 +95,7 @@ struct MemoryStore
 		samples.insert(samples.end(), block.begin(), block.end());
 	}
 
-	void finishRendering() const {}
+	static void finishRendering() {}
 
 	void read(Count firstSample, float* block, size_t count) const
 	{
@@ -112,7 +112,7 @@ Count wavHeaderBytes(unsigned channels)
 
 struct SaveFailure
 {
-	Count requiredBytes;
+	Count requiredBytes = 0;
 	std::wstring message;
 };
 
@@ -171,7 +171,7 @@ bool removeTemporary(const std::filesystem::path& path)
 class FileStore
 {
 public:
-	static constexpr bool streaming = true;
+	static constexpr bool streams() { return true; }
 
 	FileStore(const std::wstring& path, Count byteLimit)
 #ifdef _WIN32
@@ -512,7 +512,7 @@ void measure(const ImpulseRequest& request, Store& store, Result& result)
 			{
 				const double workDone = static_cast<double>(inputChannel) * maximumFrames + response.frames;
 				const double workTotal = static_cast<double>(result.inputChannels) * maximumFrames;
-				if (!request.progress((Store::streaming ? renderEnd : 1.0) * (workDone / workTotal)))
+				if (!request.progress((Store::streams() ? renderEnd : 1.0) * (workDone / workTotal)))
 				{
 					result.stopped = true;
 					break;
@@ -536,7 +536,7 @@ void measure(const ImpulseRequest& request, Store& store, Result& result)
 
 	// A stopped in-memory measurement still returns the partial matrix. A
 	// save has no use for it and must not call progress again after a stop.
-	if (result.stopped && Store::streaming)
+	if (result.stopped && Store::streams())
 		return;
 	store.finishRendering();
 	std::vector<float> block(static_cast<size_t>(chunkFrames) * result.outputChannels);
@@ -568,7 +568,7 @@ void measure(const ImpulseRequest& request, Store& store, Result& result)
 				}
 			}
 			first += count;
-			if (Store::streaming && request.progress)
+			if (Store::streams() && request.progress)
 			{
 				const double fraction = static_cast<double>(offset + count)
 					/ (static_cast<double>(result.inputChannels) * maximumFrames);
