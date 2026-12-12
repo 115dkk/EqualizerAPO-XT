@@ -23,7 +23,7 @@ The panel at the top is the verdict.
 | This configuration plays without dropouts | Every buffer was processed well within its time. | Nothing. |
 | It plays, with little time to spare | The slowest buffer took more than 80% of its time. Another program taking CPU time at the wrong moment is enough for a dropout. | Make the configuration lighter if you hear dropouts. |
 | The sound drops out | At least one buffer took longer than its time. Each such buffer is a dropout in real playback. | Remove the filters that take long to process, or replace them with lighter ones. With an ASIO device, a larger buffer in the application also helps. |
-| The output clips | Samples went over full scale. | Lower the preamp by the amount the panel names. |
+| It plays without dropouts, but the output clips | Samples went over full scale. Clipping is also reported inside the two verdicts above when it happens with them. | Lower the preamp by the amount the panel names. |
 
 <img src="benchshot_en_bench_studio_dark_dropouts.png" width="700"><br><em>A configuration that drops out: the chart shows which buffers went over the limit</em>
 
@@ -60,7 +60,7 @@ When the engine cannot use a line (a `Convolution` whose file is missing, a mist
 
 ## Saving the configuration as an impulse response
 
-**Save impulse response...** measures what the whole configuration does to an impulse and writes it as a 32-bit float WAV, with a small configuration file of the same name beside it. Adding `Include: <that file>` to a configuration plays the saved response with `Convolution` in place of the original filters.
+**Save impulse response...** measures what the whole configuration does to an impulse and writes it as a 32-bit float WAV, with a small configuration file of the same name beside it. A configuration that holds `Include: <that file>` and not the original filters plays the saved response with `Convolution`. Added to the configuration that was measured, it would apply everything twice.
 
 * **What it reproduces.** Filters that treat every sample the same way: equalizer bands, delay, gain, channel routing, convolution. A configuration that mixes channels is saved as one response per input and output pair and played back with `MultiConvolution`.
 * **What it cannot reproduce.** Processing that depends on the signal, such as a compressor or a limiter in a VST plug-in, or dither. The saved response is what such a filter did to one impulse.
