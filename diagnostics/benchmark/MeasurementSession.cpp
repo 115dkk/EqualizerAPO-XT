@@ -46,7 +46,7 @@ struct LoadTraceCollector final : ConfigLoadTraceSink
 		for (const ConfigLoadTraceEntry& entry : entries)
 		{
 			if (entry.kind == ConfigLoadTraceEntry::Kind::ParseError)
-				lines.push_back(ConfigLineNote{entry.file, entry.line, entry.text});
+				lines.push_back(ConfigLineNote{entry.file, entry.line, entry.text, text::trim(entry.source)});
 		}
 		return lines;
 	}
@@ -190,7 +190,7 @@ SessionResult runSession(const SessionRequest& request)
 	if (const ConfigLoadTraceEntry* error = trace.setupError())
 	{
 		result.loadError = error->text;
-		result.loadFailure = ConfigLineNote{error->file, error->line, error->text};
+		result.loadFailure = ConfigLineNote{error->file, error->line, error->text, text::trim(error->source)};
 		result.peakMemoryBytes = peakMemory;
 		return result;
 	}

@@ -37,6 +37,7 @@ struct ConfigLineNote
 	std::wstring file;
 	int line = 0;
 	std::wstring text;
+	std::wstring statement; // the line as the engine read it, trimmed; empty when unknown
 };
 
 struct SessionRequest

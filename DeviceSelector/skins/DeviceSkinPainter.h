@@ -93,7 +93,8 @@ struct DevicePanelState
 	{
 		Body,   // what happened
 		Action, // what the user can do; carries the skin's action mark
-		System  // a message quoted from Windows, set apart in the mono face
+		System, // a message quoted from Windows, set apart in the mono face
+		Divider // a rule across the panel: what follows is a matter of its own
 	};
 	struct Line
 	{

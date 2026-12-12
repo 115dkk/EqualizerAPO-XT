@@ -46,6 +46,7 @@ struct BenchLineNote
 	QString file; // as the engine opened it
 	int line = 0; // 1-based; 0 when the note is not about a line
 	QString text; // the engine's reason
+	QString statement; // the line itself, as the engine read it
 };
 
 namespace BenchScenes
@@ -74,10 +75,15 @@ DevicePanelState unreadable(const QString& systemText);
 DevicePanelState refused(const BenchLineNote& line, const QString& rootName);
 // "4, 9" for lines of the measured file; "3 (room.txt)" for a line of another.
 QString lineList(const QVector<BenchLineNote>& lines, const QString& rootName);
-// Adds what the engine left out to a panel: a sentence that names the lines,
-// then the engine's reasons. A panel that said all is well becomes a caution.
-void noteSkipped(DevicePanelState& state, const QVector<BenchLineNote>& lines, const QString& rootName);
+// Adds what the engine left out to a panel, under a rule: one sentence, then
+// for each file its line numbers and the lines themselves. A panel that said
+// all is well becomes a caution.
+void noteSkipped(DevicePanelState& state, const QVector<BenchLineNote>& lines);
+// True when noteSkipped has added to the panel.
+bool namesSkipped(const DevicePanelState& state);
 DevicePanelState responseTooLong();
+// requiredBytes: what the save needs on the drive; 0 when unknown.
+DevicePanelState responseDiskFull(quint64 requiredBytes);
 DevicePanelState deviceMissing();
 
 // inPlace: the files were saved where configurations are read from.

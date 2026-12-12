@@ -77,6 +77,27 @@ TEST_CASE(EngineOrchestrationTests, testMeasurementSessionNamesTheLinesTheEngine
 		"the description carries the file and the line");
 }
 
+TEST_CASE(EngineOrchestrationTests, testMeasurementSessionKeepsOriginalStatementsAcrossIncludes)
+{
+	const auto inner = writeConfig(harness, L"session-inner.txt", " \tDelay:   later \t\n");
+	const auto root = writeConfig(harness, L"session-root.txt",
+		"Include: session-inner.txt\n  If: 1  \nPreamp: -6 dB\n");
+	auto request = sessionRequest(root);
+	request.seconds = 0.05;
+	const auto measured = eapo::bench::runSession(request);
+	harness.require(measured.loaded, "the configuration loads despite the skipped lines");
+	harness.requireEqual(measured.skippedLines.size(), size_t{2}, "the malformed delay and unclosed If were reported");
+	harness.expect(measured.skippedLines[0].file == inner && measured.skippedLines[0].statement == L"Delay:   later",
+		"the engine's included line is trimmed only at its ends");
+	harness.expect(measured.skippedLines[1].file == root && measured.skippedLines[1].statement == L"If: 1",
+		"the error reported at end of file keeps the opening If's text");
+
+	const auto failure = writeConfig(harness, L"session-failure.txt", "  EapoTestThrowOnSetup: now \t\n");
+	const auto failed = eapo::bench::runSession(sessionRequest(failure));
+	harness.expect(!failed.loaded && failed.loadFailure.statement == L"EapoTestThrowOnSetup: now",
+		"the setup failure also carries the trimmed line");
+}
+
 TEST_CASE(EngineOrchestrationTests, testMeasurementSessionMeasuresASendLine)
 {
 	// Standing in for a playback endpoint, with a ring name of its own, the

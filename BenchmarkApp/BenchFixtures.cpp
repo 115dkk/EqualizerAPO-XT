@@ -94,7 +94,8 @@ QStringList BenchFixtures::names()
 	return { QStringLiteral("loading"), QStringLiteral("running"), QStringLiteral("stopped"), QStringLiteral("passed"), QStringLiteral("tight"),
 		QStringLiteral("clipping"), QStringLiteral("dropouts"), QStringLiteral("dropouts-asio"), QStringLiteral("failed"),
 		QStringLiteral("refused"), QStringLiteral("no-device"), QStringLiteral("saving"), QStringLiteral("saved"),
-		QStringLiteral("saved-cut"), QStringLiteral("save-failed"), QStringLiteral("skipped"), QStringLiteral("too-long") };
+		QStringLiteral("saved-cut"), QStringLiteral("save-failed"), QStringLiteral("skipped"), QStringLiteral("skipped-many"),
+		QStringLiteral("too-long"), QStringLiteral("disk-full") };
 }
 
 BenchScene BenchFixtures::scene(const QString& name)
@@ -129,7 +130,7 @@ BenchScene BenchFixtures::scene(const QString& name)
 	}
 	else if (name == QStringLiteral("passed") || name == QStringLiteral("saving") || name == QStringLiteral("saved")
 		|| name == QStringLiteral("saved-cut") || name == QStringLiteral("save-failed") || name == QStringLiteral("skipped")
-		|| name == QStringLiteral("too-long"))
+		|| name == QStringLiteral("too-long") || name == QStringLiteral("skipped-many") || name == QStringLiteral("disk-full"))
 	{
 		s.stage = BenchScene::Stage::Done;
 		const QVector<float> values = trace(7, 300, 0.62, 0.22, 0.05, 1.7);
@@ -152,13 +153,30 @@ BenchScene BenchFixtures::scene(const QString& name)
 			s.notice = BenchScenes::saveFailed(QStringLiteral("Access is denied."));
 		else if (name == QStringLiteral("too-long"))
 			s.notice = BenchScenes::responseTooLong();
+		else if (name == QStringLiteral("disk-full"))
+			s.notice = BenchScenes::responseDiskFull(quint64(23.4 * 1024.0 * 1024.0 * 1024.0));
 		else if (name == QStringLiteral("skipped"))
 		{
 			BenchScenes::noteSkipped(s.verdict, {
-				{ QStringLiteral("C:\\config\\config.txt"), 4, QStringLiteral("Convolution: room.wav was not found") },
-				{ QStringLiteral("C:\\config\\config.txt"), 9, QStringLiteral("GraphicEQ: expected frequency/gain pairs, as in \"25 -6; 50 -3; 100 0\"") },
-				{ QStringLiteral("C:\\config\\night.txt"), 3, QStringLiteral("Delay: expected a delay like \"3.5 ms\" or \"160 samples\"") } },
-				QStringLiteral("config.txt"));
+				{ QStringLiteral("C:\\config\\config.txt"), 4, QStringLiteral("Convolution: room.wav was not found"),
+				  QStringLiteral("Convolution: room.wav") },
+				{ QStringLiteral("C:\\config\\config.txt"), 9, QStringLiteral("GraphicEQ: expected frequency/gain pairs"),
+				  QStringLiteral("GraphicEQ: 25 -6, 50 -3, 100 0") },
+				{ QStringLiteral("C:\\config\\night.txt"), 3, QStringLiteral("Delay: expected a delay"),
+				  QStringLiteral("Delay: 3,5 ms") } });
+		}
+		else if (name == QStringLiteral("skipped-many"))
+		{
+			// More lines than the window lists, and one too long for a row.
+			QVector<BenchLineNote> notes;
+			const QString longLine = QStringLiteral("GraphicEQ: 20 -4.5, 25 -4.1, 31.5 -3.6, 40 -3.0, 50 -2.4, 63 -1.9, 80 -1.2, 100 -0.6, 125 0, 160 0.4, 200 0.9, 250 1.3, 315 1.1");
+			for (int number : { 4, 9, 12, 17, 21, 22, 30, 41 })
+			{
+				notes.append(BenchLineNote{ QStringLiteral("C:\\config\\config.txt"), number, QString(),
+					number == 9 ? longLine : QStringLiteral("Filter %1: ON PK Fc 1000 Hz Gain -3 dB Q").arg(number) });
+			}
+			notes.append(BenchLineNote{ QStringLiteral("C:\\config\\night.txt"), 3, QString(), QStringLiteral("Delay: 3,5 ms") });
+			BenchScenes::noteSkipped(s.verdict, notes);
 		}
 	}
 	else if (name == QStringLiteral("tight"))

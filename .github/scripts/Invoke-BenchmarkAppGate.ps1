@@ -48,7 +48,7 @@ $skins = 5
 $finishes = 2
 # BenchFixtures::names() plus the unfolded conditions, per skin and finish,
 # and the scenes once more in the Legacy editor look.
-$scenes = 17
+$scenes = 19
 $plan = [pscustomobject]@{
     Executable        = $exe
     ShotArguments     = @("--shots", $shotsDir)

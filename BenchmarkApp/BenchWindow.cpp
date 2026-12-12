@@ -43,7 +43,10 @@ QVector<BenchLineNote> lineNotes(const std::vector<eapo::bench::ConfigLineNote>&
 {
 	QVector<BenchLineNote> list;
 	for (const eapo::bench::ConfigLineNote& note : notes)
-		list.append(BenchLineNote{ QString::fromStdWString(note.file), note.line, QString::fromStdWString(note.text) });
+	{
+		list.append(BenchLineNote{ QString::fromStdWString(note.file), note.line, QString::fromStdWString(note.text),
+			QString::fromStdWString(note.statement) });
+	}
 	return list;
 }
 }
@@ -549,7 +552,7 @@ void BenchWindow::sessionFinished()
 	else
 	{
 		s.verdict = BenchScenes::verdict(f, result.verdict.dropouts, result.verdict.tight, result.verdict.clipping);
-		BenchScenes::noteSkipped(s.verdict, lineNotes(result.skippedLines), target.configName);
+		BenchScenes::noteSkipped(s.verdict, lineNotes(result.skippedLines));
 		s.recordable = true;
 		measuredAtUtc = QDateTime::currentDateTimeUtc().toString(Qt::ISODate);
 	}
@@ -608,10 +611,14 @@ void BenchWindow::responseFinished()
 	{
 		const bool inPlace = QDir(responseFolder) == QDir(QFileInfo(target.configPath).absolutePath());
 		s.notice = BenchScenes::responseSaved(outcome.includeName, inPlace, outcome.reachedLimit, responseLimitSeconds);
-		BenchScenes::noteSkipped(s.notice, lineNotes(outcome.skippedLines), target.configName);
+		// Once on a screen: the measurement above already names them.
+		if (!BenchScenes::namesSkipped(s.verdict))
+			BenchScenes::noteSkipped(s.notice, lineNotes(outcome.skippedLines));
 	}
 	else if (outcome.tooLong)
 		s.notice = BenchScenes::responseTooLong();
+	else if (outcome.diskFull)
+		s.notice = BenchScenes::responseDiskFull(outcome.requiredBytes);
 	else if (!outcome.stopped)
 		s.notice = BenchScenes::saveFailed(outcome.error);
 	setScene(s);

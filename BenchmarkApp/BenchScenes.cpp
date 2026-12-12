@@ -225,26 +225,100 @@ DevicePanelState BenchScenes::refused(const BenchLineNote& note, const QString& 
 	return state;
 }
 
-void BenchScenes::noteSkipped(DevicePanelState& state, const QVector<BenchLineNote>& lines, const QString& rootName)
+void BenchScenes::noteSkipped(DevicePanelState& state, const QVector<BenchLineNote>& lines)
 {
-	const QString list = lineList(lines, rootName);
-	if (list.isEmpty())
+	// The lines of each file, in the order the engine met the files.
+	struct File
+	{
+		QString name;
+		QStringList numbers;
+		QStringList statements;
+		bool more = false;
+	};
+	// A window is not a listing: the numbers name every line, the lines
+	// themselves stop after a few, and a long one is cut.
+	const int statementsShown = 5;
+	const int statementLength = 72;
+	QVector<File> files;
+	for (const BenchLineNote& note : lines)
+	{
+		if (note.line <= 0)
+			continue;
+		const QString name = note.file.section(QLatin1Char('\\'), -1).section(QLatin1Char('/'), -1);
+		int index = 0;
+		while (index < files.size() && files[index].name.compare(name, Qt::CaseInsensitive) != 0)
+			index++;
+		if (index == files.size())
+		{
+			files.append(File());
+			files.last().name = name;
+		}
+		File& file = files[index];
+		const QString number = QString::number(note.line);
+		if (file.numbers.contains(number))
+			continue;
+		file.numbers.append(number);
+		QString statement = note.statement.simplified();
+		if (statement.isEmpty())
+			continue;
+		if (file.statements.size() >= statementsShown)
+		{
+			file.more = true;
+			continue;
+		}
+		if (statement.size() > statementLength)
+			statement = statement.left(statementLength - 1).trimmed() + QChar(0x2026);
+		file.statements.append(statement);
+	}
+	if (files.isEmpty())
 		return;
 	if (state.tone == DeviceReport::Alive)
 		state.tone = DeviceReport::Degraded;
+	state.lines.append(line(DevicePanelState::LineKind::Divider, QString()));
 	state.lines.append(line(DevicePanelState::LineKind::Body,
-		Bench::tr("The engine could not use line %1 and left it out. Playback leaves it out too.").arg(list)));
-	// The first few reasons; a long list would bury the verdict.
-	for (int i = 0; i < lines.size() && i < 3; i++)
-		state.lines.append(line(DevicePanelState::LineKind::System, lines[i].text));
+		Bench::tr("EQ APO could not use these lines and left them out of the measurement.")));
+	for (File& file : files)
+	{
+		const QString list = file.numbers.join(QStringLiteral(", "));
+		state.lines.append(line(DevicePanelState::LineKind::Body, file.numbers.size() == 1
+			? Bench::tr("%1: line %2").arg(file.name, list)
+			: Bench::tr("%1: lines %2").arg(file.name, list)));
+		if (file.more)
+			file.statements.append(QString(QChar(0x2026)));
+		if (!file.statements.isEmpty())
+			state.lines.append(line(DevicePanelState::LineKind::System, file.statements.join(QLatin1Char('\n'))));
+	}
+}
+
+bool BenchScenes::namesSkipped(const DevicePanelState& state)
+{
+	for (const DevicePanelState::Line& l : state.lines)
+	{
+		if (l.kind == DevicePanelState::LineKind::Divider)
+			return true;
+	}
+	return false;
 }
 
 DevicePanelState BenchScenes::responseTooLong()
 {
 	DevicePanelState state;
 	state.tone = DeviceReport::Dead;
-	state.title = Bench::tr("The impulse response is too long to play back, so it was not saved");
+	state.title = Bench::tr("The impulse response is too long to save");
 	state.lines.append(line(DevicePanelState::LineKind::Action, Bench::tr("Lower the limit under Conditions and save again.")));
+	return state;
+}
+
+DevicePanelState BenchScenes::responseDiskFull(quint64 requiredBytes)
+{
+	DevicePanelState state;
+	state.tone = DeviceReport::Dead;
+	state.title = Bench::tr("There is not enough disk space to save the impulse response");
+	const double gigabytes = std::ceil(double(requiredBytes) / (1024.0 * 1024.0 * 1024.0) * 10.0) / 10.0;
+	state.lines.append(line(DevicePanelState::LineKind::Action, requiredBytes == 0
+		? Bench::tr("Free space on the drive, or lower the limit under Conditions and save again.")
+		: Bench::tr("Free %1 GB or more on the drive, or lower the limit under Conditions and save again.")
+		.arg(number(gigabytes))));
 	return state;
 }
 

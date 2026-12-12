@@ -55,7 +55,7 @@
     </message>
     <message>
         <location filename="../BenchScenes.cpp" line="107"/>
-        <location filename="../BenchWindow.cpp" line="353"/>
+        <location filename="../BenchWindow.cpp" line="356"/>
         <source>%1 samples</source>
         <translation>%1 个采样</translation>
     </message>
@@ -151,140 +151,165 @@
         <translation>在 Editor 中修正第 %1 行并保存，然后重新测量。</translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="236"/>
-        <source>The engine could not use line %1 and left it out. Playback leaves it out too.</source>
-        <translation>音频引擎无法处理第 %1 行，已将其跳过。实际播放时也会跳过。</translation>
-    </message>
-    <message>
-        <location filename="../BenchScenes.cpp" line="246"/>
-        <source>The impulse response is too long to play back, so it was not saved</source>
-        <translation>脉冲响应过长，无法播放，因此未保存</translation>
-    </message>
-    <message>
-        <location filename="../BenchScenes.cpp" line="247"/>
+        <location filename="../BenchScenes.cpp" line="308"/>
         <source>Lower the limit under Conditions and save again.</source>
         <translation>在“测量条件”中降低脉冲响应时长上限，然后重新保存。</translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="257"/>
+        <location filename="../BenchScenes.cpp" line="331"/>
         <source>Connect the device, then press Reconnect.</source>
         <translation>连接设备后，点击“重新连接”。</translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="269"/>
+        <location filename="../BenchScenes.cpp" line="343"/>
         <source>It went over the limit of %1 seconds and was cut. The impulse response limit can be changed under Conditions.</source>
         <translation>脉冲响应超过了 %1 秒的上限，已被截短。可在“测量条件”中调整脉冲响应时长上限。</translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="255"/>
+        <location filename="../BenchScenes.cpp" line="329"/>
         <source>The device was not found, so nothing can be measured</source>
         <translation>未找到设备，无法测量</translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="265"/>
+        <location filename="../BenchScenes.cpp" line="279"/>
+        <source>EQ APO could not use these lines and left them out of the measurement.</source>
+        <translation>EQ APO 无法使用配置中的以下行，测量时已跳过这些行。</translation>
+    </message>
+    <message>
+        <location filename="../BenchScenes.cpp" line="284"/>
+        <source>%1: line %2</source>
+        <translation>%1：第 %2 行</translation>
+    </message>
+    <message>
+        <location filename="../BenchScenes.cpp" line="285"/>
+        <source>%1: lines %2</source>
+        <translation>%1：第 %2 行</translation>
+    </message>
+    <message>
+        <location filename="../BenchScenes.cpp" line="307"/>
+        <source>The impulse response is too long to save</source>
+        <translation>脉冲响应过长，无法保存</translation>
+    </message>
+    <message>
+        <location filename="../BenchScenes.cpp" line="316"/>
+        <source>There is not enough disk space to save the impulse response</source>
+        <translation>磁盘空间不足，无法保存脉冲响应</translation>
+    </message>
+    <message>
+        <location filename="../BenchScenes.cpp" line="319"/>
+        <source>Free space on the drive, or lower the limit under Conditions and save again.</source>
+        <translation>腾出磁盘空间，或在“测量条件”中降低脉冲响应时长上限，然后重新保存。</translation>
+    </message>
+    <message>
+        <location filename="../BenchScenes.cpp" line="320"/>
+        <source>Free %1 GB or more on the drive, or lower the limit under Conditions and save again.</source>
+        <translation>腾出至少 %1 GB 的磁盘空间，或在“测量条件”中降低脉冲响应时长上限，然后重新保存。</translation>
+    </message>
+    <message>
+        <location filename="../BenchScenes.cpp" line="339"/>
         <source>The impulse response is saved</source>
         <translation>脉冲响应已保存</translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="273"/>
+        <location filename="../BenchScenes.cpp" line="347"/>
         <source>To play it, add this line to a configuration:</source>
         <translation>要播放此脉冲响应，在配置中添加以下行：</translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="274"/>
+        <location filename="../BenchScenes.cpp" line="348"/>
         <source>To play it, put the two saved files in the configuration folder and add this line to a configuration:</source>
         <translation>要播放此脉冲响应，将保存的两个文件放入配置文件夹，并在配置中添加以下行：</translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="283"/>
+        <location filename="../BenchScenes.cpp" line="357"/>
         <source>The record is saved as %1</source>
         <translation>记录已保存为 %1</translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="291"/>
+        <location filename="../BenchScenes.cpp" line="365"/>
         <source>The file could not be saved</source>
         <translation>无法保存文件</translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="294"/>
+        <location filename="../BenchScenes.cpp" line="368"/>
         <source>Choose another folder and save again.</source>
         <translation>选择其他文件夹后重新保存。</translation>
     </message>
     <message>
-        <location filename="../BenchWindow.cpp" line="214"/>
-        <location filename="../BenchWindow.cpp" line="310"/>
+        <location filename="../BenchWindow.cpp" line="217"/>
+        <location filename="../BenchWindow.cpp" line="313"/>
         <source>Measure</source>
         <translation>测量</translation>
     </message>
     <message>
-        <location filename="../BenchWindow.cpp" line="238"/>
+        <location filename="../BenchWindow.cpp" line="241"/>
         <source>Save impulse response...</source>
         <translation>保存脉冲响应...</translation>
     </message>
     <message>
-        <location filename="../BenchWindow.cpp" line="239"/>
+        <location filename="../BenchWindow.cpp" line="242"/>
         <source>Save record...</source>
         <translation>保存记录...</translation>
     </message>
     <message>
-        <location filename="../BenchWindow.cpp" line="250"/>
+        <location filename="../BenchWindow.cpp" line="253"/>
         <source>Conditions</source>
         <translation>测量条件</translation>
     </message>
     <message>
-        <location filename="../BenchWindow.cpp" line="267"/>
+        <location filename="../BenchWindow.cpp" line="270"/>
         <source>Length</source>
         <translation>时长</translation>
     </message>
     <message>
-        <location filename="../BenchWindow.cpp" line="269"/>
-        <location filename="../BenchWindow.cpp" line="276"/>
+        <location filename="../BenchWindow.cpp" line="272"/>
+        <location filename="../BenchWindow.cpp" line="279"/>
         <source>%1 seconds</source>
         <translation>%1 秒</translation>
     </message>
     <message>
-        <location filename="../BenchWindow.cpp" line="272"/>
+        <location filename="../BenchWindow.cpp" line="275"/>
         <source>Buffer</source>
         <translation>缓冲区</translation>
     </message>
     <message>
-        <location filename="../BenchWindow.cpp" line="273"/>
-        <location filename="../BenchWindow.cpp" line="351"/>
+        <location filename="../BenchWindow.cpp" line="276"/>
+        <location filename="../BenchWindow.cpp" line="354"/>
         <source>As the device asks (%1 samples)</source>
         <translation>按设备要求（%1 个采样）</translation>
     </message>
     <message>
-        <location filename="../BenchWindow.cpp" line="274"/>
+        <location filename="../BenchWindow.cpp" line="277"/>
         <source>Impulse response up to</source>
         <translation>脉冲响应时长上限</translation>
     </message>
     <message>
-        <location filename="../BenchWindow.cpp" line="310"/>
+        <location filename="../BenchWindow.cpp" line="313"/>
         <source>Stop</source>
         <translation>停止</translation>
     </message>
     <message>
-        <location filename="../BenchWindow.cpp" line="310"/>
+        <location filename="../BenchWindow.cpp" line="313"/>
         <source>Reconnect</source>
         <translation>重新连接</translation>
     </message>
     <message>
-        <location filename="../BenchWindow.cpp" line="573"/>
+        <location filename="../BenchWindow.cpp" line="576"/>
         <source>Save impulse response</source>
         <translation>保存脉冲响应</translation>
     </message>
     <message>
-        <location filename="../BenchWindow.cpp" line="574"/>
+        <location filename="../BenchWindow.cpp" line="577"/>
         <source>WAV files (*.wav)</source>
         <translation>WAV 文件 (*.wav)</translation>
     </message>
     <message>
-        <location filename="../BenchWindow.cpp" line="628"/>
+        <location filename="../BenchWindow.cpp" line="635"/>
         <source>Save record</source>
         <translation>保存记录</translation>
     </message>
     <message>
-        <location filename="../BenchWindow.cpp" line="628"/>
+        <location filename="../BenchWindow.cpp" line="635"/>
         <source>JSON files (*.json)</source>
         <translation>JSON 文件 (*.json)</translation>
     </message>

@@ -8,10 +8,15 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdint>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
 #include "diagnostics/benchmark/ImpulseResponse.h"
+#include "audio/io/SndfileRAII.h"
 #include "filters/NewChannelCommand.h"
 #include "EngineOrchestrationTestSupport.h"
 
@@ -180,22 +185,6 @@ TEST_CASE(EngineOrchestrationTests, testImpulseResponseKeepsAnAnswerAfterALongSi
 	harness.expectFalse(result.reachedLimit, "nothing sounds in the last second before the limit");
 }
 
-TEST_CASE(EngineOrchestrationTests, testImpulseResponseRefusesWhatItCannotHold)
-{
-	// 32 channels at 96 kHz for 60 seconds would hold 22 GiB of samples.
-	const std::wstring config = writeConfig(harness, L"impulse-large.txt", "Preamp: -6 dB\n");
-	eapo::bench::ImpulseRequest request;
-	request.setup = testEngineSetup(96000, 32, 32, 960, config);
-	request.setup.host = EngineHost::Benchmark;
-	request.setup.manageProcessorMinimum = false;
-	request.setup.efficiencyCoreProcessing = false;
-	request.bufferFrames = 960;
-	request.maxSeconds = 60.0;
-	const eapo::bench::ImpulseResult result = eapo::bench::measureImpulseResponse(request);
-	harness.expectTrue(result.tooLarge, "the measurement is refused before anything is allocated");
-	harness.expectTrue(result.matrix.empty(), "and holds nothing");
-}
-
 TEST_CASE(EngineOrchestrationTests, testImpulseResponseKeepsItsChannelsUnderAnotherSelection)
 {
 	// Only the right channel is attenuated. Included under "Channel: R", a
@@ -300,4 +289,183 @@ TEST_CASE(EngineOrchestrationTests, testImpulseResponseProgressCanStop)
 	harness.expectTrue(result.loaded, "the stopped impulse run loaded its configuration");
 	harness.expectTrue(result.stopped, "returning false stops the impulse measurement");
 	harness.expectEqual(calls, 1u, "the impulse measurement stops after its first callback");
+}
+
+namespace
+{
+void expectNoScratch(test::Harness& harness, const std::wstring& path)
+{
+	harness.expectFalse(std::filesystem::exists(path + L".measuring"), "the scratch file was removed");
+	harness.expectFalse(std::filesystem::exists(path + L".saving"), "the unfinished WAV was removed");
+}
+
+void expectOriginal(test::Harness& harness, const std::wstring& path)
+{
+	expectNoScratch(harness, path);
+	std::ifstream file(std::filesystem::path(path), std::ios::binary);
+	const std::string bytes{std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
+	harness.expectEqual(bytes, std::string("original"), "the previous destination survived byte for byte");
+}
+
+void checkStreamedResponse(test::Harness& harness, const std::string& config, bool mixes)
+{
+	const auto request = impulseRequest(writeConfig(harness, L"impulse-stream.txt", config), 0.5);
+	const auto measured = eapo::bench::measureImpulseResponse(request);
+	harness.require(measured.loaded && measured.mixesChannels == mixes, "the reference response has the intended layout");
+	const std::wstring path = writeConfig(harness, L"impulse-stream.wav", "original");
+	writeConfig(harness, L"impulse-stream.wav.measuring", "stale");
+	writeConfig(harness, L"impulse-stream.wav.saving", "stale");
+	const auto saved = eapo::bench::saveImpulseResponse(request, path);
+	harness.require(saved.saved && saved.loaded, "a complete file replaces the old WAV despite stale scratch files");
+	expectNoScratch(harness, path);
+	harness.expectEqual(saved.frames, measured.frames, "saved and measured lengths agree");
+	harness.expectEqual(saved.fileChannels, mixes ? 4u : 2u, "the WAV has the requested channel layout");
+	harness.expectEqual(saved.mixesChannels, measured.mixesChannels, "mixing agrees with the reference");
+	harness.expectEqual(saved.reachedLimit, measured.reachedLimit, "the quiet-window verdict agrees");
+	harness.expect(eapo::bench::reproductionLines(saved, L"stream.wav", {L"L", L"R"})
+		== eapo::bench::reproductionLines(measured, L"stream.wav", {L"L", L"R"}), "both results give the same playback lines");
+	SF_INFO info = {};
+	sndfile::Handle file(sf_wchar_open(path.c_str(), SFM_READ, &info));
+	harness.require(file != nullptr, "libsndfile reopens the streamed WAV");
+	harness.expectEqual(info.format, SF_FORMAT_WAV | SF_FORMAT_FLOAT, "the saved WAV contains float samples");
+	harness.expectEqual(info.samplerate, static_cast<int>(impulseSampleRate), "the saved WAV has the engine rate");
+	harness.requireEqual(info.channels, static_cast<int>(saved.fileChannels), "the WAV header names the file channels");
+	harness.requireEqual(info.frames, static_cast<sf_count_t>(saved.frames), "the WAV header names the frame count");
+	std::vector<float> samples(static_cast<size_t>(saved.frames) * saved.fileChannels);
+	harness.requireEqual(sf_readf_float(file.get(), samples.data(), info.frames), info.frames, "all WAV samples can be read");
+	harness.expect(samples == (mixes ? measured.matrix : eapo::bench::straightResponse(measured)),
+		"every saved sample matches the in-memory response");
+}
+}
+
+TEST_CASE(EngineOrchestrationTests, testImpulseResponseStreamsStraightAndMixedWavs)
+{
+	checkStreamedResponse(harness, "Channel: R\nPreamp: -6 dB\nDelay: 125 ms\n", false);
+	checkStreamedResponse(harness, "Copy: R=R+0.25*L L=L+0.5*R\nChannel: R\nDelay: 400 ms\n", true);
+	checkStreamedResponse(harness, "Copy: L=0*L R=0*R\n", false);
+}
+
+TEST_CASE(EngineOrchestrationTests, testImpulseResponseCleansUpWhenEitherFileRunsOutOfSpace)
+{
+	const auto config = writeConfig(harness, L"impulse-space.txt", "Delay: 400 ms\n");
+	const auto path = writeConfig(harness, L"impulse-space.wav", "original");
+	auto request = impulseRequest(config, 0.5);
+	constexpr unsigned long long scratchBytes = impulseSampleRate / 2 * impulseChannels * impulseChannels * sizeof(float);
+	double lastProgress = 0.0;
+	request.progress = [&](double progress) { lastProgress = progress; return true; };
+	request.scratchByteLimit = scratchBytes - 1;
+	const auto rendering = eapo::bench::saveImpulseResponse(request, path);
+	harness.expect(rendering.diskFull && !rendering.saved && rendering.writeError.empty(), "scratch ran out of space");
+	harness.expect(lastProgress > 0.0 && lastProgress < 0.9, "scratch ran out during rendering");
+	harness.expect(rendering.requiredBytes > scratchBytes, "the estimate includes both files");
+	expectOriginal(harness, path);
+
+	request.scratchByteLimit = scratchBytes + 50000;
+	const auto assembling = eapo::bench::saveImpulseResponse(request, path);
+	harness.expect(assembling.diskFull && !assembling.saved && assembling.writeError.empty(), "the WAV ran out of space");
+	harness.expect(lastProgress > 0.95 && lastProgress < 1.0, "the disk filled after the first WAV chunk");
+	harness.require(assembling.requiredBytes > request.scratchByteLimit, "the exact requirement includes the unfinished WAV");
+	expectOriginal(harness, path);
+
+	request.scratchByteLimit = assembling.requiredBytes;
+	const auto retry = eapo::bench::saveImpulseResponse(request, path);
+	harness.require(retry.saved, "the reported number of bytes suffices");
+	harness.expectEqual(assembling.requiredBytes, scratchBytes + std::filesystem::file_size(path),
+		"the requirement includes the exact libsndfile header");
+	harness.expectEqual(lastProgress, 1.0, "a completed save reached the end of the progress bar");
+	expectNoScratch(harness, path);
+}
+
+TEST_CASE(EngineOrchestrationTests, testImpulseResponseEstimatesLargeScratchIn64Bits)
+{
+	const auto config = writeConfig(harness, L"impulse-wide.txt", "Preamp: -6 dB\n");
+	const auto path = writeConfig(harness, L"impulse-wide.wav", "original");
+	auto request = impulseRequest(config, 60.0);
+	request.setup.inputChannelCount = 32;
+	request.setup.realChannelCount = 32;
+	request.setup.outputChannelCount = 32;
+	request.setup.sampleRate = 96000;
+	request.scratchByteLimit = 1; // Never write the 22 GiB scratch file.
+	const auto result = eapo::bench::saveImpulseResponse(request, path);
+	constexpr unsigned long long scratchBytes = 32ull * 32 * 96000 * 60 * sizeof(float);
+	harness.expect(result.diskFull && result.requiredBytes >= scratchBytes + eapo::bench::maximumPlayableSamples() * sizeof(float),
+		"large measurements report the full scratch plus a playable output instead of a memory refusal");
+	expectOriginal(harness, path);
+}
+
+TEST_CASE(EngineOrchestrationTests, testImpulseResponseCleansUpWhenStoppedOrInterrupted)
+{
+	const auto config = writeConfig(harness, L"impulse-interrupt.txt", "Delay: 400 ms\n");
+	const auto path = writeConfig(harness, L"impulse-interrupt.wav", "original");
+	auto request = impulseRequest(config, 0.5);
+	for (const double stopAfter : {0.2, 0.91, 0.96, 1.0})
+	{
+		bool sawWav = false;
+		request.progress = [&](double progress) {
+			if (progress < stopAfter)
+				return true;
+			sawWav = std::filesystem::exists(path + L".saving");
+			return false;
+		};
+		const auto stopped = eapo::bench::saveImpulseResponse(request, path);
+		harness.expect(stopped.stopped && !stopped.saved && !stopped.diskFull, "a stop cancels the save");
+		harness.expectEqual(sawWav, stopAfter > 0.95, "only assembly created the unfinished WAV");
+		expectOriginal(harness, path);
+	}
+	request.progress = [](double progress) {
+		if (progress > 0.96)
+			throw std::runtime_error("stop assembly");
+		return true;
+	};
+	bool caught = false;
+	try
+	{
+		eapo::bench::saveImpulseResponse(request, path);
+	}
+	catch (const std::runtime_error&)
+	{
+		caught = true;
+	}
+	harness.expect(caught, "the callback exception propagated after cleanup");
+	expectOriginal(harness, path);
+}
+
+TEST_CASE(EngineOrchestrationTests, testImpulseResponseDistinguishesBadPathAndSetupFailure)
+{
+	const auto config = writeConfig(harness, L"impulse-bad-path.txt", "Preamp: -6 dB\n");
+	const auto missing = testFilePath(L"not-a-directory\\response.wav");
+	const auto bad = eapo::bench::saveImpulseResponse(impulseRequest(config, 0.1), missing);
+	harness.expect(!bad.saved && !bad.diskFull && !bad.writeError.empty(), "a missing folder is not a disk shortage");
+	expectNoScratch(harness, missing);
+	const auto path = writeConfig(harness, L"impulse-failure.wav", "original");
+	auto request = impulseRequest(config, 0.1);
+	bool changed = false;
+	request.progress = [&](double) {
+		if (!changed)
+		{
+			writeConfig(harness, L"impulse-bad-path.txt", "EapoTestThrowOnSetup: now\n");
+			changed = true;
+		}
+		return true;
+	};
+	const auto failed = eapo::bench::saveImpulseResponse(request, path);
+	harness.expect(changed && !failed.saved && !failed.loaded && !failed.loadError.empty(),
+		"setup failure on the second input cancels the save after the first input wrote to scratch");
+	expectOriginal(harness, path);
+}
+
+TEST_CASE(EngineOrchestrationTests, testImpulseResponseKeepsSkippedStatementsAcrossIncludes)
+{
+	const auto inner = writeConfig(harness, L"impulse-inner.txt", " \tDelay:   never  \t\n");
+	const auto root = writeConfig(harness, L"impulse-root.txt", "Include: impulse-inner.txt\n  Delay: soon \n");
+	const auto request = impulseRequest(root, 0.1);
+	const auto measured = eapo::bench::measureImpulseResponse(request);
+	const auto saved = eapo::bench::saveImpulseResponse(request, testFilePath(L"impulse-skipped.wav"));
+	harness.require(measured.loaded && saved.saved, "both impulse measurements use the remaining lines");
+	for (const auto* notes : {&measured.skippedLines, &saved.skippedLines})
+	{
+		harness.requireEqual(notes->size(), size_t{2}, "each line is reported once, not per input");
+		harness.expect((*notes)[0].file == inner && (*notes)[0].statement == L"Delay:   never", "the included line keeps its inner spaces");
+		harness.expect((*notes)[1].file == root && (*notes)[1].statement == L"Delay: soon", "the parent text resumes after the include");
+	}
 }

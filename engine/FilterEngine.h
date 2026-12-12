@@ -372,6 +372,9 @@ private:
 		// channel names and gates. Only meaningful while a sink is attached.
 		std::wstring traceFile;
 		int traceLine = 0;
+		// Borrow the current file's decoded lines, including for errors reported
+		// against an earlier line (an unclosed If at end of file).
+		const std::vector<std::wstring>* traceLines = nullptr;
 		bool frozenDynamicAnalysis = false;
 	};
 	LoadSession load;

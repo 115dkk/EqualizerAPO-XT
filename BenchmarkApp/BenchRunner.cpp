@@ -104,65 +104,49 @@ void BenchRunner::startResponse(const ImpulseRequest& request, const QString& wa
 	};
 	launch([this, job, wavPath]() {
 		ResponseOutcome outcome;
-		const ImpulseResult result = measureImpulseResponse(job);
+		const ImpulseSaveResult result = saveImpulseResponse(job, wavPath.toStdWString());
 		if (result.stopped)
 			outcome.stopped = true;
-		else if (result.tooLarge)
+		else if (result.tooLong)
 			outcome.tooLong = true;
+		else if (result.diskFull)
+		{
+			outcome.diskFull = true;
+			outcome.requiredBytes = result.requiredBytes;
+		}
+		else if (!result.writeError.empty())
+			outcome.error = QString::fromStdWString(result.writeError);
 		else if (!result.loaded)
 			outcome.error = QString::fromStdWString(result.loadError);
-		else if (static_cast<unsigned long long>(result.frames)
-			* (result.mixesChannels ? result.inputChannels * result.outputChannels : result.outputChannels) > maximumPlayableSamples())
-		{
-			outcome.tooLong = true;
-		}
-		else
+		else if (result.saved)
 		{
 			outcome.skippedLines = result.skippedLines;
 			const QFileInfo wavInfo(wavPath);
-			std::wstring error;
-			bool written = false;
-			if (result.mixesChannels)
+			const std::vector<std::wstring> names = ChannelLayout::getChannelNames(
+				static_cast<int>(job.setup.inputChannelCount), static_cast<int>(job.setup.channelMask));
+			const std::wstring lines = reproductionLines(result, wavInfo.fileName().toStdWString(), names);
+			const QByteArray text = QString::fromStdWString(lines).toUtf8() + "\r\n";
+			// The person chose the WAV's name; the file beside it was not
+			// asked about, so it never replaces a file that is there
+			// (config.wav next to config.txt). A file that already holds
+			// exactly these lines is kept; otherwise the name gets a number.
+			QString linesPath;
+			for (int number = 1; linesPath.isEmpty(); number++)
 			{
-				written = writeFloatWav(wavPath.toStdWString(), result.matrix.data(), result.frames,
-					result.inputChannels * result.outputChannels, result.sampleRate, error);
+				const QString candidate = wavInfo.absolutePath() + QLatin1Char('/') + wavInfo.completeBaseName()
+					+ (number == 1 ? QString() : QStringLiteral(" (%1)").arg(number)) + QStringLiteral(".txt");
+				QFile existing(candidate);
+				if (!existing.exists() || (existing.open(QIODevice::ReadOnly) && existing.readAll() == text))
+					linesPath = candidate;
 			}
+			QFile file(linesPath);
+			if (lines.empty() || !file.open(QIODevice::WriteOnly | QIODevice::Truncate) || file.write(text) != text.size())
+				outcome.error = lines.empty() ? QStringLiteral("No lines play this response") : file.errorString();
 			else
 			{
-				const std::vector<float> straight = straightResponse(result);
-				written = writeFloatWav(wavPath.toStdWString(), straight.data(), result.frames, result.outputChannels,
-					result.sampleRate, error);
-			}
-			if (!written)
-				outcome.error = QString::fromStdWString(error);
-			else
-			{
-				const std::vector<std::wstring> names = ChannelLayout::getChannelNames(
-					static_cast<int>(job.setup.inputChannelCount), static_cast<int>(job.setup.channelMask));
-				const std::wstring lines = reproductionLines(result, wavInfo.fileName().toStdWString(), names);
-				const QByteArray text = QString::fromStdWString(lines).toUtf8() + "\r\n";
-				// The person chose the WAV's name; the file beside it was not
-				// asked about, so it never replaces a file that is there
-				// (config.wav next to config.txt). A file that already holds
-				// exactly these lines is kept; otherwise the name gets a number.
-				QString linesPath;
-				for (int number = 1; linesPath.isEmpty(); number++)
-				{
-					const QString candidate = wavInfo.absolutePath() + QLatin1Char('/') + wavInfo.completeBaseName()
-						+ (number == 1 ? QString() : QStringLiteral(" (%1)").arg(number)) + QStringLiteral(".txt");
-					QFile existing(candidate);
-					if (!existing.exists() || (existing.open(QIODevice::ReadOnly) && existing.readAll() == text))
-						linesPath = candidate;
-				}
-				QFile file(linesPath);
-				if (lines.empty() || !file.open(QIODevice::WriteOnly | QIODevice::Truncate) || file.write(text) != text.size())
-					outcome.error = lines.empty() ? QStringLiteral("No lines play this response") : file.errorString();
-				else
-				{
-					outcome.saved = true;
-					outcome.reachedLimit = result.reachedLimit;
-					outcome.includeName = QFileInfo(linesPath).fileName();
-				}
+				outcome.saved = true;
+				outcome.reachedLimit = result.reachedLimit;
+				outcome.includeName = QFileInfo(linesPath).fileName();
 			}
 		}
 		responseOutcome = outcome;

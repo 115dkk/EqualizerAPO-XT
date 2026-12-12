@@ -52,6 +52,8 @@ public:
 		bool reachedLimit = false;
 		// The file would hold more samples than Convolution reads.
 		bool tooLong = false;
+		bool diskFull = false;
+		unsigned long long requiredBytes = 0;
 		std::vector<eapo::bench::ConfigLineNote> skippedLines;
 		QString error;
 		QString includeName; // the file to Include
