@@ -44,7 +44,9 @@ if ($AddressSanitizer) {
     [string[]] $apps = @("Editor")
     [string[]] $extraQmakeArguments = $asanQmakeArguments
 } else {
-    [string[]] $apps = @("Editor", "DeviceSelector")
+    # BenchmarkApp links Common.lib and SubwooferRoutingCore.lib, which
+    # Build-Solution.ps1 builds first.
+    [string[]] $apps = @("Editor", "DeviceSelector", "BenchmarkApp")
     [string[]] $extraQmakeArguments = @()
 }
 $buildDirectories = [ordered]@{}

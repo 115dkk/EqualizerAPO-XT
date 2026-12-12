@@ -3449,6 +3449,26 @@ Do you want to run the Device Selector application to fix the problem?</source>
         <source>Check for updates automatically</source>
         <translation>自动检查更新</translation>
     </message>
+    <message>
+        <location filename="../MainWindow.ui" line="761"/>
+        <source>Open benchmark</source>
+        <translation>打开基准测试</translation>
+    </message>
+    <message>
+        <location filename="../MainWindow.cpp" line="559"/>
+        <source>The benchmark measures the saved file. Do you want to save the changes first?</source>
+        <translation>基准测试测量的是已保存的文件。是否要先保存更改？</translation>
+    </message>
+    <message>
+        <location filename="../MainWindow.cpp" line="587"/>
+        <source>Benchmark</source>
+        <translation>基准测试</translation>
+    </message>
+    <message>
+        <location filename="../MainWindow.cpp" line="588"/>
+        <source>The benchmark could not be opened. Install the program again to restore %0.</source>
+        <translation>无法打开基准测试。重新安装程序以恢复 %0。</translation>
+    </message>
 </context>
 <context>
     <name>MatrixFilterPickerView</name>

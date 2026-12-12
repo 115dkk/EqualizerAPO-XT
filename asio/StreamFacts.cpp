@@ -16,11 +16,13 @@ namespace eapo::asio
 		const wchar_t* const sampleRateValue = L"SampleRate";
 		const wchar_t* const outputChannelsValue = L"OutputChannels";
 		const wchar_t* const inputChannelsValue = L"InputChannels";
-		// Written for diagnostics and read by nothing in the product: the
-		// buffer size and the target's own name as the last stream saw them,
-		// which is what a support request asks for first. The maintainer
-		// decided to keep them (audit #348 C7).
+		// The buffer size of the last stream. The benchmark app measures an
+		// ASIO entry with it.
 		const wchar_t* const framesValue = L"Frames";
+		// Written for diagnostics and read by nothing in the product: the
+		// target's own name as the last stream saw it, which is what a
+		// support request asks for first. The maintainer decided to keep it
+		// (audit #348 C7).
 		const wchar_t* const deviceNameValue = L"DeviceName";
 
 		unsigned long readDwordOr(const IRegistry& registry, const std::wstring& key, const wchar_t* name)
@@ -56,6 +58,7 @@ namespace eapo::asio
 			shape.sampleRate = readDwordOr(registry, path, sampleRateValue);
 			shape.channels[static_cast<unsigned>(Direction::Output)] = readDwordOr(registry, path, outputChannelsValue);
 			shape.channels[static_cast<unsigned>(Direction::Input)] = readDwordOr(registry, path, inputChannelsValue);
+			shape.frames = readDwordOr(registry, path, framesValue);
 			return true;
 		}
 	}

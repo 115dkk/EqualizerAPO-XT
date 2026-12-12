@@ -71,6 +71,8 @@ struct ConfigLoadTraceEntry
 	// FilterEngine::traceLoadEvent; factories fill only the fields below.
 	std::wstring file;
 	int line = 0;
+	// The text of that line as the engine read it; stamped by FilterEngine::traceLoadEvent.
+	std::wstring source;
 
 	Kind kind = Kind::SkippedLine;
 	Result result = Result::NotEvaluated;

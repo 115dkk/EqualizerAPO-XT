@@ -642,6 +642,27 @@ jobs:
             -WorkspaceRoot "${{ github.workspace }}" -Gate $gate -Platform "${{ matrix.platform }}"
         }
 
+    # EQ APO XT Benchmark, offscreen: its review pictures, and one real
+    # measurement of a known configuration on a stand-in device (the runner
+    # has none). A build that lost the filter factories at link time would
+    # measure every configuration as an empty one; the peak output of
+    # "Preamp: -6 dB" tells the two apart. Buffer times are not judged.
+    - name: Run benchmark app gate (offscreen)
+      if: matrix.primary == true
+      timeout-minutes: 10
+      shell: pwsh
+      run: |
+        & .\.github\scripts\Invoke-BenchmarkAppGate.ps1 `
+          -WorkspaceRoot "${{ github.workspace }}" -Platform "${{ matrix.platform }}"
+
+    - name: Upload benchmark app gate output
+      if: always() && matrix.primary == true
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: benchmark-app-gate
+        path: benchmark-app-gate/
+        if-no-files-found: warn
+
     - name: Upload skin gallery
       if: matrix.primary == true
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

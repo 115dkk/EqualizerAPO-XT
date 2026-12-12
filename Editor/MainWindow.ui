@@ -125,6 +125,7 @@
     <property name="title">
      <string>Troubleshooting</string>
     </property>
+    <addaction name="actionOpenBenchmark"/>
     <addaction name="actionRestartAudioService"/>
     <addaction name="actionCheckForUpdates"/>
     <addaction name="actionReportProblem"/>
@@ -753,6 +754,11 @@ Multi-core convolution then uses the efficiency cores, and the minimum CPU speed
   <action name="actionReportProblem">
    <property name="text">
     <string>Report a problem</string>
+   </property>
+  </action>
+  <action name="actionOpenBenchmark">
+   <property name="text">
+    <string>Open benchmark</string>
    </property>
   </action>
   <action name="actionSelectAll">

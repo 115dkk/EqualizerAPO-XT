@@ -3471,6 +3471,26 @@ Do you want to run the Device Selector application to fix the problem?</source>
         <source>Check for updates automatically</source>
         <translation>업데이트 자동 확인</translation>
     </message>
+    <message>
+        <location filename="../MainWindow.ui" line="761"/>
+        <source>Open benchmark</source>
+        <translation>벤치마크 열기</translation>
+    </message>
+    <message>
+        <location filename="../MainWindow.cpp" line="559"/>
+        <source>The benchmark measures the saved file. Do you want to save the changes first?</source>
+        <translation>벤치마크는 저장된 파일을 측정합니다. 변경 사항을 먼저 저장하시겠습니까?</translation>
+    </message>
+    <message>
+        <location filename="../MainWindow.cpp" line="587"/>
+        <source>Benchmark</source>
+        <translation>벤치마크</translation>
+    </message>
+    <message>
+        <location filename="../MainWindow.cpp" line="588"/>
+        <source>The benchmark could not be opened. Install the program again to restore %0.</source>
+        <translation>벤치마크를 열지 못했습니다. 프로그램을 다시 설치해 %0 파일을 복구하십시오.</translation>
+    </message>
 </context>
 <context>
     <name>MatrixFilterPickerView</name>

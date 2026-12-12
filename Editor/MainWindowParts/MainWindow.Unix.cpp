@@ -13,7 +13,7 @@ void MainWindow::removeWindowsActions()
 {
 	QSet<QMenu*> menus;
 	for (QAction* action : {ui->actionApoSettings, ui->actionAutomaticUpdates,
-		ui->actionRestartAudioService, ui->actionCheckForUpdates,
+		ui->actionRestartAudioService, ui->actionCheckForUpdates, ui->actionOpenBenchmark,
 		ui->actionIgnoreConvolutionSilence, ui->actionParallelConvolution,
 		ui->actionManageProcessorMinimum, ui->actionEfficiencyCoreProcessing})
 	{

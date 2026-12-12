@@ -282,6 +282,11 @@
     <ClInclude Include="diagnostics\benchmark\MeasurementRun.h">
       <Filter>diagnostics</Filter>
     </ClInclude>
+    <ClInclude Include="diagnostics\benchmark\Verdict.h"><Filter>diagnostics</Filter></ClInclude>
+    <ClInclude Include="diagnostics\benchmark\ProcessMemory.h"><Filter>diagnostics</Filter></ClInclude>
+    <ClInclude Include="diagnostics\benchmark\MeasurementSession.h"><Filter>diagnostics</Filter></ClInclude>
+    <ClInclude Include="diagnostics\benchmark\ImpulseResponse.h"><Filter>diagnostics</Filter></ClInclude>
+    <ClInclude Include="diagnostics\benchmark\MeasurementRecord.h"><Filter>diagnostics</Filter></ClInclude>
     <ClInclude Include="diagnostics\performance\BlockTiming.h">
       <Filter>diagnostics</Filter>
     </ClInclude>
@@ -706,6 +711,11 @@
     <ClCompile Include="diagnostics\benchmark\MeasurementRun.cpp">
       <Filter>diagnostics</Filter>
     </ClCompile>
+    <ClCompile Include="diagnostics\benchmark\Verdict.cpp"><Filter>diagnostics</Filter></ClCompile>
+    <ClCompile Include="diagnostics\benchmark\ProcessMemory.cpp"><Filter>diagnostics</Filter></ClCompile>
+    <ClCompile Include="diagnostics\benchmark\MeasurementSession.cpp"><Filter>diagnostics</Filter></ClCompile>
+    <ClCompile Include="diagnostics\benchmark\ImpulseResponse.cpp"><Filter>diagnostics</Filter></ClCompile>
+    <ClCompile Include="diagnostics\benchmark\MeasurementRecord.cpp"><Filter>diagnostics</Filter></ClCompile>
     <ClCompile Include="diagnostics\performance\PerfProfile.cpp">
       <Filter>diagnostics</Filter>
     </ClCompile>

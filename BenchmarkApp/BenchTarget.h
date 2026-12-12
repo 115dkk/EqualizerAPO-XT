@@ -1,0 +1,50 @@
+/*
+	This file is part of EqualizerAPO-XT, a system-wide equalizer.
+	Copyright (C) 2026 115dkk
+	SPDX-License-Identifier: GPL-2.0-or-later
+*/
+
+/*
+	What the benchmark measures: a configuration file and the device it will
+	play on. The Editor hands both over on the command line; started alone,
+	the app takes the installed configuration and the default playback
+	device.
+*/
+
+#pragma once
+
+#include <QString>
+#include <QVector>
+
+#include "engine/FilterEngine.h"
+
+struct BenchTarget
+{
+	// False: the device named on the command line is not on this machine.
+	bool deviceFound = false;
+	bool asio = false;
+	QString configPath;
+	QString configName;
+	QString deviceKind; // for the record: "endpoint", "asio", "voicemeeter"
+	// Sample rate, channels, mask, names and the configuration path are
+	// filled; maxFrameCount is the session's to set.
+	EngineSetup setup{EngineHost::Benchmark};
+	// The buffer the device works with: an endpoint's period, the buffer the
+	// application chose on an ASIO entry. 0 when nothing reports one.
+	unsigned deviceBufferFrames = 0;
+	// What is measured when the device reports no buffer: 10 ms.
+	unsigned fallbackBufferFrames = 480;
+
+	unsigned bufferFrames() const
+	{
+		return deviceBufferFrames != 0 ? deviceBufferFrames : fallbackBufferFrames;
+	}
+
+	// configPath and deviceGuid as given on the command line; either may be
+	// empty. capture picks the recording side: the playback and the
+	// recording entry of one ASIO driver carry the same identifier.
+	static BenchTarget resolve(const QString& configPath, const QString& deviceGuid, bool capture);
+	// A device that is on no machine: 48 kHz stereo in 10 ms buffers. For
+	// checks on a machine without an audio device; the window never uses it.
+	static BenchTarget standIn(const QString& configPath);
+};

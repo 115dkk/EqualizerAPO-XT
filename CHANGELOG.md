@@ -14,6 +14,25 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+- **A window that measures whether a configuration plays without dropouts.**
+  Troubleshooting > Open benchmark in the Editor opens EQ APO XT Benchmark. It
+  processes the open configuration for 30 seconds at real-time pace, in the
+  format and buffer size of the device chosen in the analysis panel. One
+  buffer over its time limit is a dropout; a slowest buffer above 80% of the
+  limit is reported as barely fitting. Beside the chart of the time each
+  buffer took, it shows the average and the slowest time, the load on one CPU
+  core, peak memory, delay and peak output. The buffer size is the one Windows
+  set on an ordinary playback device; on an ASIO entry it is the one the last
+  program that opened the device chose, and other sizes can be tried under
+  Conditions. Save impulse response writes the whole configuration as one WAV
+  and a configuration file that plays it (one channel per pair of input and
+  output when the configuration mixes channels). Save record keeps a finished
+  run as JSON. The window follows the skin and language chosen in the Editor.
+  With unsaved changes, a prompt to save them comes first. The console
+  `Benchmark.exe` is unchanged. An ASIO entry has not been measured on a real
+  device.
+  ([#644](https://github.com/115dkk/EqualizerAPO-XT/pull/644))
+
 ## v2.98.2 — 2026-12-11
 
 - **"Adjust the minimum CPU speed while audio plays" no longer keeps adding

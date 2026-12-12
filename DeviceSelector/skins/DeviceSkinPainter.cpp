@@ -263,6 +263,18 @@ int DeviceSkinPainter::flowPanel(QPainter* painter, const QRect& rect, const Dev
 			y += textHeight + 8 + style.lineGap;
 			break;
 		}
+		case DevicePanelState::LineKind::Divider:
+		{
+			y += 6;
+			if (painter != nullptr)
+			{
+				QColor rule = style.bodyInk;
+				rule.setAlphaF(rule.alphaF() * 0.28f);
+				painter->fillRect(QRect(left, y, width, 1), rule);
+			}
+			y += 1 + 6 + style.lineGap;
+			break;
+		}
 		}
 	}
 	return y - style.lineGap + style.padding.bottom() - rect.top();

@@ -41,6 +41,9 @@ struct IrCacheEntry
 // its PCM. Empty means the dimensions fit; otherwise the returned sentence
 // names the file and the refused size (audit #467 TD-57).
 std::wstring validateIrSize(const JudgedPath& filename);
+// The most samples (frames times channels) of one impulse response file the
+// cache accepts. A program that writes such a file checks against this.
+unsigned long long maximumIrSamples();
 
 // Returns the common channel length after removing frames whose samples are at
 // or below -140 dB relative to the IR peak. Leading silence is retained, and a

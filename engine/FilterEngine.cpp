@@ -142,6 +142,7 @@ void FilterEngine::initialize(const EngineSetup& setup)
 		this->postMixInstalled = setup.postMixInstalled;
 		this->resampleReceived = setup.resampleReceived;
 		this->outputPcmBits = setup.outputPcmBits;
+		this->sharedModeEndpoint = setup.sharedModeEndpoint;
 		this->host = setup.host;
 		this->sendNamePrefix = setup.sendNamePrefix;
 		this->deviceName = setup.deviceName;

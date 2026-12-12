@@ -93,6 +93,9 @@
     <ClCompile Include="MeasurementRunTests.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="BenchmarkResultTests.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="MeasurementSessionTests.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="ImpulseResponseTests.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="RealLatencyTests.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>

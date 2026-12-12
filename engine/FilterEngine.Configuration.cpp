@@ -434,8 +434,10 @@ void FilterEngine::loadConfigStream(const wstring& path, stringstream inputStrea
 	// Restore all three even when setup in the nested file throws.
 	wstring savedTraceFile = move(load.traceFile);
 	const int savedTraceLine = load.traceLine;
+	const auto* savedTraceLines = load.traceLines;
 	load.traceFile = path;
 	load.traceLine = 0;
+	load.traceLines = nullptr;
 	load.gates.beginFile();
 
 	auto restoreIncludeFrame = [&]() {
@@ -443,6 +445,7 @@ void FilterEngine::loadConfigStream(const wstring& path, stringstream inputStrea
 		load.gates = move(savedGates);
 		load.traceFile = move(savedTraceFile);
 		load.traceLine = savedTraceLine;
+		load.traceLines = savedTraceLines;
 	};
 
 	try
@@ -456,6 +459,7 @@ void FilterEngine::loadConfigStream(const wstring& path, stringstream inputStrea
 		}
 
 		const vector<wstring> decodedLines = ConfigurationFileReader::decodeLines(inputStream);
+		load.traceLines = &decodedLines;
 		for (const wstring& line : decodedLines)
 		{
 			load.traceLine++;
@@ -607,6 +611,8 @@ void FilterEngine::traceLoadEvent(ConfigLoadTraceEntry entry)
 		return;
 	entry.file = load.traceFile;
 	entry.line = load.traceLine;
+	if (load.traceLines != nullptr && entry.line > 0 && static_cast<size_t>(entry.line) <= load.traceLines->size())
+		entry.source = (*load.traceLines)[static_cast<size_t>(entry.line - 1)];
 	traceSink->addEntry(entry);
 }
 

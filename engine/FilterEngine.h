@@ -106,6 +106,13 @@ struct EngineSetup
 	// for an ASIO output lane. 0 when the device takes float or the depth is
 	// unknown. Dither: auto reads it (issue #597).
 	unsigned outputPcmBits = 0;
+	// The engine stands in for the APO of a shared-mode playback endpoint
+	// without being it: the benchmark window measuring that endpoint. Rules
+	// that follow from the endpoint rather than from the process (Dither:
+	// auto leaves 16-bit shared-mode output alone, a Send line sends) then
+	// apply as in the APO. Such a host gives sendNamePrefix a name of its own,
+	// or its Send lines would feed the rings of the devices that are playing.
+	bool sharedModeEndpoint = false;
 	std::wstring deviceName;
 	std::wstring connectionName;
 	std::wstring deviceGuid;
@@ -181,6 +188,8 @@ public:
 	bool isPostMixInstalled() const {return postMixInstalled;}
 	bool resamplesReceivedAudio() const {return resampleReceived;}
 	unsigned getOutputPcmBits() const {return outputPcmBits;}
+	// The APO itself, or a host measuring in its place (EngineSetup::sharedModeEndpoint).
+	bool actsAsSharedModeEndpoint() const {return host == EngineHost::Apo || sharedModeEndpoint;}
 	EngineHost getHost() const {return host;}
 	const std::wstring& getSendNamePrefix() const {return sendNamePrefix;}
 	const std::wstring& getDeviceName() const {return deviceName;}
@@ -291,6 +300,7 @@ private:
 	bool postMixInstalled;
 	bool resampleReceived = false;
 	unsigned outputPcmBits = 0;
+	bool sharedModeEndpoint = false;
 	EngineHost host = EngineHost::Test;
 	std::wstring sendNamePrefix = L"Local\\EAPO.Send.";
 	std::wstring deviceName;
@@ -362,6 +372,9 @@ private:
 		// channel names and gates. Only meaningful while a sink is attached.
 		std::wstring traceFile;
 		int traceLine = 0;
+		// Borrow the current file's decoded lines, including for errors reported
+		// against an earlier line (an unclosed If at end of file).
+		const std::vector<std::wstring>* traceLines = nullptr;
 		bool frozenDynamicAnalysis = false;
 	};
 	LoadSession load;

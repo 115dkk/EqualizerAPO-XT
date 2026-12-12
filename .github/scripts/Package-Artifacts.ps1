@@ -30,7 +30,7 @@ $vst3PluginLicense = "VST3\SubwooferRouting\LICENSE"
 $vst3BundleArch = if ($Platform -eq "ARM64") { "arm64-win" } else { "x86_64-win" }
 # The Qt apps ship from their qmake release folders; Collect-Symbols.ps1 reads
 # this list too.
-$qtApps = @("Editor", "DeviceSelector")
+$qtApps = @("Editor", "DeviceSelector", "BenchmarkApp")
 # Editor.exe --diagnose tells a user whose install folder the audio service
 # cannot read to run tools\Repair-EqualizerAPO.ps1
 # (services/diagnostics/InstallDiagnostics.cpp), and tools\README.md pairs it

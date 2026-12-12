@@ -55,7 +55,7 @@ FilterVector DitherFilterFactory::endOfConfiguration()
 		return {};
 	}
 
-	const bool sharedModeRender = filterEngine->getHost() == EngineHost::Apo
+	const bool sharedModeRender = filterEngine->actsAsSharedModeEndpoint()
 		&& !filterEngine->isCapture();
 	const DitherDepthDecision decision = resolveDitherDepth(
 		request.depth, filterEngine->getOutputPcmBits(), sharedModeRender);

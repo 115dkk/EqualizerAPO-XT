@@ -556,6 +556,7 @@ namespace
 		harness.expectEqual(shape.sampleRate, 44100ul, "the sample rate");
 		harness.expectEqual(shape.channels[0], 2ul, "the output channels");
 		harness.expectEqual(shape.channels[1], 4ul, "the input channels");
+		harness.expectEqual(shape.frames, static_cast<unsigned long>(format.frames), "the buffer size");
 		eapo::asio::AsioTarget target;
 		target.name = L"Topping USB Audio Device";
 		target.clsid = targetClsid;
