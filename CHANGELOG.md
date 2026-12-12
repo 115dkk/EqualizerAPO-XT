@@ -14,6 +14,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.99.0 — 2026-12-12
+
 - **A window that measures whether a configuration plays without dropouts.**
   Troubleshooting > Open benchmark in the Editor opens EQ APO XT Benchmark. It
   processes the open configuration for 30 seconds at real-time pace, in the
