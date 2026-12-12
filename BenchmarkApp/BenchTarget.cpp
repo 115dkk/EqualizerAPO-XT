@@ -23,6 +23,7 @@
 #include "services/registry/IRegistry.h"
 #include "services/registry/RegistryPaths.h"
 #include "services/registry/RegistrySettings.h"
+#include "version.h"
 
 namespace
 {
@@ -71,7 +72,16 @@ QString installedConfigPath()
 	return QString();
 }
 
-std::shared_ptr<AbstractAPOInfo> findDevice(const QString& deviceGuid, bool capture)
+QString kindName(AbstractAPOInfo::Kind kind)
+{
+	if (kind == AbstractAPOInfo::Kind::Asio)
+		return QStringLiteral("asio");
+	if (kind == AbstractAPOInfo::Kind::Endpoint)
+		return QStringLiteral("endpoint");
+	return QStringLiteral("voicemeeter");
+}
+
+std::vector<std::shared_ptr<AbstractAPOInfo>> allDevices()
 {
 	std::vector<std::shared_ptr<AbstractAPOInfo>> all;
 	for (bool input : { false, true })
@@ -85,7 +95,12 @@ std::shared_ptr<AbstractAPOInfo> findDevice(const QString& deviceGuid, bool capt
 		{
 		}
 	}
+	return all;
+}
 
+std::shared_ptr<AbstractAPOInfo> findDevice(const QString& deviceGuid, bool capture)
+{
+	const auto all = allDevices();
 	if (!deviceGuid.isEmpty())
 	{
 		const QString wanted = bare(deviceGuid);
@@ -107,24 +122,37 @@ std::shared_ptr<AbstractAPOInfo> findDevice(const QString& deviceGuid, bool capt
 }
 }
 
-BenchTarget BenchTarget::standIn(const QString& configPath)
+QVector<BenchDeviceEntry> BenchTarget::devices()
+{
+	const ComScope com;
+	QVector<BenchDeviceEntry> entries;
+	for (const auto& info : allDevices())
+	{
+		entries.append(BenchDeviceEntry{ QString::fromStdWString(info->getDeviceGuid()),
+			QString::fromStdWString(info->getDeviceName()), QString::fromStdWString(info->getConnectionName()),
+			kindName(info->kind()), info->isInput(), info->isDefaultDevice(), info->isInstalled() });
+	}
+	return entries;
+}
+
+BenchTarget BenchTarget::standIn(const QString& configPath, unsigned sampleRate, unsigned channels, unsigned frames)
 {
 	BenchTarget target;
-	target.configPath = QDir::toNativeSeparators(QFileInfo(configPath).absoluteFilePath());
+	target.configPath = configPath.isEmpty() ? installedConfigPath() : QDir::toNativeSeparators(QFileInfo(configPath).absoluteFilePath());
 	target.configName = QFileInfo(target.configPath).fileName();
 	target.setup.customPath = target.configPath.toStdWString();
 	target.deviceFound = true;
 	target.deviceKind = QStringLiteral("stand-in");
-	target.setup.sampleRate = 48000.0f;
-	target.setup.inputChannelCount = 2;
-	target.setup.realChannelCount = 2;
-	target.setup.outputChannelCount = 2;
-	target.setup.channelMask = static_cast<unsigned long>(ChannelLayout::getDefaultChannelMask(2));
+	target.setup.sampleRate = static_cast<float>(sampleRate);
+	target.setup.inputChannelCount = channels;
+	target.setup.realChannelCount = channels;
+	target.setup.outputChannelCount = channels;
+	target.setup.channelMask = static_cast<unsigned long>(ChannelLayout::getDefaultChannelMask(static_cast<int>(channels)));
 	target.setup.deviceName = L"Stand-in device";
 	target.setup.connectionName = L"Check";
 	target.setup.manageProcessorMinimum = false;
 	target.setup.efficiencyCoreProcessing = false;
-	target.deviceBufferFrames = 480;
+	target.deviceBufferFrames = frames;
 	return target;
 }
 
@@ -169,12 +197,12 @@ BenchTarget BenchTarget::resolve(const QString& configPath, const QString& devic
 	target.setup.efficiencyCoreProcessing = cpuOptions && readEfficiencyCoreProcessing(systemRegistry());
 	target.fallbackBufferFrames = static_cast<unsigned>(std::lround(sampleRate * 0.01));
 
+	target.deviceKind = kindName(device->kind());
 	switch (device->kind())
 	{
 	case AbstractAPOInfo::Kind::Asio:
 	{
 		target.asio = true;
-		target.deviceKind = QStringLiteral("asio");
 		try
 		{
 			eapo::asio::StreamShape shape;
@@ -188,7 +216,6 @@ BenchTarget BenchTarget::resolve(const QString& configPath, const QString& devic
 	}
 	case AbstractAPOInfo::Kind::Endpoint:
 	{
-		target.deviceKind = QStringLiteral("endpoint");
 		// Dither: auto reads the depth the endpoint receives, as the APO does.
 		// An ASIO entry's depth is known only to the wrapper while a stream
 		// runs, so a Dither: auto line is not measured there.
@@ -221,8 +248,42 @@ BenchTarget BenchTarget::resolve(const QString& configPath, const QString& devic
 		break;
 	}
 	default:
-		target.deviceKind = QStringLiteral("voicemeeter");
 		break;
 	}
 	return target;
+}
+
+eapo::bench::SessionRequest BenchTarget::sessionRequest(unsigned frames, double seconds) const
+{
+	eapo::bench::SessionRequest request;
+	request.setup = setup;
+	request.bufferFrames = frames;
+	request.seconds = seconds;
+	return request;
+}
+
+eapo::bench::ImpulseRequest BenchTarget::impulseRequest(unsigned frames, double maxSeconds) const
+{
+	eapo::bench::ImpulseRequest request;
+	request.setup = setup;
+	request.bufferFrames = frames;
+	request.maxSeconds = maxSeconds;
+	return request;
+}
+
+eapo::bench::RecordSubject BenchTarget::recordSubject(unsigned frames, double seconds, const QString& measuredAtUtc) const
+{
+	eapo::bench::RecordSubject record;
+	record.configPath = configPath.toStdWString();
+	record.deviceName = setup.deviceName;
+	record.connectionName = setup.connectionName;
+	record.deviceGuid = setup.deviceGuid;
+	record.deviceKind = deviceKind.toStdWString();
+	record.sampleRate = unsigned(setup.sampleRate);
+	record.channels = setup.outputChannelCount;
+	record.bufferFrames = frames;
+	record.seconds = seconds;
+	record.productVersion = eapoDisplayVersionW();
+	record.measuredAtUtc = measuredAtUtc.toStdWString();
+	return record;
 }

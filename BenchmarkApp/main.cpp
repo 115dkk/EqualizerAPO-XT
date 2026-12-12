@@ -8,6 +8,7 @@
 	EQ APO XT Benchmark: measures how a configuration plays on a device.
 
 	  BenchmarkApp [--config <file>] [--device <guid> [--capture]]
+	  BenchmarkApp --mcp
 	  BenchmarkApp --scene <name> [--skin <id>] [--light] [--lang <code>]
 	  BenchmarkApp --shots <outDir> [--lang <code>]
 	  BenchmarkApp --probe <outDir> [--config <file>] [--device <guid>] [--seconds <n>] [--stand-in-device]
@@ -15,6 +16,8 @@
 	The Editor starts it with the open configuration and the selected device.
 	Alone, it takes the installed configuration and the default playback
 	device. The window follows the Editor's skin and language.
+
+	--mcp serves benchmark tools over stdin and stdout without a window.
 
 	--scene shows a canned scene instead of measuring, and --shots renders
 	every canned scene for every skin in both finishes on whatever platform
@@ -27,7 +30,9 @@
 	for a machine that has no audio device.
 */
 
+#include <algorithm>
 #include <cstdio>
+#include <string_view>
 
 #include <QApplication>
 #include <QDir>
@@ -40,6 +45,7 @@
 #include <QTranslator>
 
 #include "BenchFixtures.h"
+#include "BenchMcp.h"
 #include "BenchTarget.h"
 #include "BenchWindow.h"
 #include "Editor/helpers/CrashHandler.h"
@@ -55,6 +61,18 @@
 
 namespace
 {
+bool filtersAvailable()
+{
+	// A build that lost the filter factories would measure every
+	// configuration as an empty one and call it fine.
+	if (FilterFactoryRegistry::knownConfigCommands().empty())
+	{
+		fprintf(stderr, "BenchmarkApp: no filter is linked in, so nothing can be measured\n");
+		return false;
+	}
+	return true;
+}
+
 QString argumentAfter(const QStringList& args, const QString& flag)
 {
 	const int index = args.indexOf(flag);
@@ -160,6 +178,13 @@ int runShots(QApplication& app, const QString& out)
 
 int main(int argc, char* argv[])
 {
+	const bool serve = std::find(argv + 1, argv + argc, std::string_view("--mcp")) != argv + argc;
+	BenchMcp mcp;
+	if (serve && !mcp.reserveOutput())
+	{
+		fprintf(stderr, "BenchmarkApp: cannot reserve stdout for MCP\n");
+		return 2;
+	}
 	CrashHandler::install(L"BenchmarkApp");
 	// The engine's messages and Qt's warnings go to the app's own file.
 	if (!Logging::useUserFile(L"BenchmarkApp.log", false, false, false))
@@ -170,6 +195,15 @@ int main(int argc, char* argv[])
 
 	QApplication app(argc, argv);
 	QtAppBootstrap::addExecutableRelativePluginPath();
+	if (serve)
+	{
+		if (!filtersAvailable())
+			return 3;
+		PluginUiThreadBridge::install();
+		const int status = mcp.run(app);
+		PluginUiThreadBridge::uninstall();
+		return status;
+	}
 	const QStringList args = app.arguments();
 
 	const QString shots = argumentAfter(args, QStringLiteral("--shots"));
@@ -209,13 +243,8 @@ int main(int argc, char* argv[])
 		return app.exec();
 	}
 
-	// A build that lost the filter factories would measure every
-	// configuration as an empty one and call it fine.
-	if (FilterFactoryRegistry::knownConfigCommands().empty())
-	{
-		fprintf(stderr, "BenchmarkApp: no filter is linked in, so nothing can be measured\n");
+	if (!filtersAvailable())
 		return 3;
-	}
 
 	// Plug-ins open and close on this thread, as in the Editor.
 	PluginUiThreadBridge::install();

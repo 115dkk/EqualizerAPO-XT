@@ -16,7 +16,19 @@
 #include <QString>
 #include <QVector>
 
-#include "engine/FilterEngine.h"
+#include "diagnostics/benchmark/ImpulseResponse.h"
+#include "diagnostics/benchmark/MeasurementRecord.h"
+
+struct BenchDeviceEntry
+{
+	QString guid;
+	QString name;
+	QString connection;
+	QString kind;
+	bool capture;
+	bool isDefault;
+	bool installed;
+};
 
 struct BenchTarget
 {
@@ -44,7 +56,13 @@ struct BenchTarget
 	// empty. capture picks the recording side: the playback and the
 	// recording entry of one ASIO driver carry the same identifier.
 	static BenchTarget resolve(const QString& configPath, const QString& deviceGuid, bool capture);
-	// A device that is on no machine: 48 kHz stereo in 10 ms buffers. For
-	// checks on a machine without an audio device; the window never uses it.
-	static BenchTarget standIn(const QString& configPath);
+	static QVector<BenchDeviceEntry> devices();
+	// A device that is on no machine: by default 48 kHz stereo in 10 ms buffers.
+	// For checks on a machine without an audio device; the window never uses it.
+	static BenchTarget standIn(const QString& configPath, unsigned sampleRate = 48000, unsigned channels = 2,
+		unsigned bufferFrames = 480);
+
+	eapo::bench::SessionRequest sessionRequest(unsigned frames, double seconds) const;
+	eapo::bench::ImpulseRequest impulseRequest(unsigned frames, double maxSeconds) const;
+	eapo::bench::RecordSubject recordSubject(unsigned frames, double seconds, const QString& measuredAtUtc) const;
 };

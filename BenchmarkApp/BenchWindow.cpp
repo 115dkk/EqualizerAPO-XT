@@ -24,8 +24,6 @@
 #include <QTimer>
 
 #include "BenchRunner.h"
-#include "diagnostics/benchmark/MeasurementRecord.h"
-#include "version.h"
 
 #include "DeviceSelector/DeviceCaption.h"
 #include "DeviceSelector/DisclosureHeader.h"
@@ -467,10 +465,7 @@ void BenchWindow::startMeasurement()
 	runBufferFrames = chosenBufferFrames();
 	runSeconds = lengthChoice->currentData().toDouble();
 
-	eapo::bench::SessionRequest request;
-	request.setup = target.setup;
-	request.bufferFrames = runBufferFrames;
-	request.seconds = runSeconds;
+	const auto request = target.sessionRequest(runBufferFrames, runSeconds);
 
 	BenchScene s = restingScene();
 	s.stage = BenchScene::Stage::Loading;
@@ -586,10 +581,7 @@ void BenchWindow::saveResponseTo(const QString& path)
 	runBufferFrames = runBufferFrames != 0 ? runBufferFrames : chosenBufferFrames();
 	responseFolder = QFileInfo(path).absolutePath();
 	responseLimitSeconds = limitChoice->currentData().toDouble();
-	eapo::bench::ImpulseRequest request;
-	request.setup = target.setup;
-	request.bufferFrames = runBufferFrames;
-	request.maxSeconds = responseLimitSeconds;
+	const auto request = target.impulseRequest(runBufferFrames, responseLimitSeconds);
 
 	measuredScene = scene;
 	measuredScene.notice = DevicePanelState();
@@ -641,18 +633,7 @@ bool BenchWindow::saveRecordTo(const QString& path)
 {
 	if (runner == nullptr || runner->busy() || !scene.recordable)
 		return false;
-	eapo::bench::RecordSubject record;
-	record.configPath = target.configPath.toStdWString();
-	record.deviceName = target.setup.deviceName;
-	record.connectionName = target.setup.connectionName;
-	record.deviceGuid = target.setup.deviceGuid;
-	record.deviceKind = target.deviceKind.toStdWString();
-	record.sampleRate = unsigned(target.setup.sampleRate);
-	record.channels = target.setup.outputChannelCount;
-	record.bufferFrames = runBufferFrames;
-	record.seconds = runSeconds;
-	record.productVersion = eapoDisplayVersionW();
-	record.measuredAtUtc = measuredAtUtc.toStdWString();
+	const auto record = target.recordSubject(runBufferFrames, runSeconds, measuredAtUtc);
 	const std::string json = eapo::bench::recordJson(record, runner->session());
 
 	BenchScene s = scene;

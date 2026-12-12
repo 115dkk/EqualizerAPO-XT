@@ -77,4 +77,29 @@ When the engine cannot use a line (a `Convolution` whose file is missing, a mist
 * **It is not the audio service.** Real playback runs inside the Windows audio service with its own priority. The benchmark uses the same engine and the same CPU options, but a verdict near the limit can differ.
 * **On a device with XT in both stages**, lines under `Stage: pre-mix` are not part of the measured cost.
 
+## For AI agents
+
+`BenchmarkApp.exe --mcp` runs the benchmark as a [Model Context Protocol](https://modelcontextprotocol.io) server over standard input and output. It opens no window; an agent such as Claude Code or Claude Desktop starts it and calls its tools.
+
+Register it with the path of `BenchmarkApp.exe` in your installation folder. In a client that reads an `mcpServers` block:
+
+```json
+{
+  "mcpServers": {
+    "eqapo-benchmark": {
+      "command": "C:\\path\\to\\EqualizerAPO-XT\\BenchmarkApp.exe",
+      "args": ["--mcp"]
+    }
+  }
+}
+```
+
+| Tool | What it does |
+| --- | --- |
+| `list_devices` | Lists playback and recording devices with their GUID, kind, and whether XT processes them. |
+| `measure` | Measures a configuration and answers with the record **Save record** writes. `config` and `device` default to the installed `config.txt` and the default playback device; `format` (sample rate, channels, buffer frames) measures without a device; `seconds` is 1 to 300, 10 by default. |
+| `save_impulse_response` | Saves the configuration's impulse response to `wavPath`, with the file to `Include`. `maxSeconds` is 1 to 60, 10 by default. |
+
+One measurement runs at a time and takes as long as the seconds asked for. A cancelled measurement stops at the next buffer.
+
 The console program `Benchmark.exe` in the installation folder is unchanged; scripts that use it keep working.

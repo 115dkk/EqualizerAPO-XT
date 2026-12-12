@@ -119,6 +119,9 @@ Describe "extracted build script decisions" {
         $sceneCount | Should -BeGreaterThan 0
         $plan.ExpectedShots | Should -Be (5 * 2 * ($sceneCount + 1) + $sceneCount)
         $plan.MeasureArguments | Should -Contain "--stand-in-device"
+        $plan.McpArguments | Should -Be @("--mcp")
+        # The tool names are an interface: a rename must be meant.
+        $plan.McpTools | Should -Be @("list_devices", "measure", "save_impulse_response")
         $plan.MeasureArguments | Should -Contain "--probe"
         $plan.Configuration | Should -Be "Preamp: -6 dB"
         $plan.ExpectedBuffers | Should -Be 1000

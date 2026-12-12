@@ -45,6 +45,7 @@ SOURCES += \
 	../services/audio/AudioFormatProbe.cpp \
 	main.cpp \
 	BenchFixtures.cpp \
+	BenchMcp.cpp \
 	BenchRunner.cpp \
 	BenchScenes.cpp \
 	BenchTarget.cpp \
@@ -80,6 +81,7 @@ HEADERS += \
 	../Editor/helpers/PluginUiThreadBridge.h \
 	../services/audio/AudioFormatProbe.h \
 	BenchFixtures.h \
+	BenchMcp.h \
 	BenchModel.h \
 	BenchRunner.h \
 	BenchScenes.h \

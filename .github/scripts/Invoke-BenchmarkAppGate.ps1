@@ -21,6 +21,14 @@
              whose link dropped the filter factories measures every
              configuration as an empty one: the peak would be 0 dB.
 
+    mcp      --mcp serves the same measurement to AI agents over stdin and
+             stdout (Model Context Protocol). A client's exchange is played
+             over real pipes: discovery, the handshake of the previous
+             protocol revision, the tool list, and one measurement of the
+             same configuration, whose peak must again be 6 dB down. Every
+             line the server writes must be one JSON message, and it must
+             end by itself when its input closes.
+
     How long a buffer took is not judged. A shared runner is no audio
     machine, and the verdict of the run is whatever it was.
 
@@ -62,7 +70,11 @@ $plan = [pscustomobject]@{
     ExpectedPeakDb    = -6.02
     PeakToleranceDb   = 0.2
     ExpectedBuffers   = 1000
-    TimeoutSeconds    = @{ Shots = 300; Measure = 180 }
+    McpArguments      = @("--mcp")
+    McpTools          = @("list_devices", "measure", "save_impulse_response")
+    McpSeconds        = 2
+    McpExpectedBuffers = 200
+    TimeoutSeconds    = @{ Shots = 300; Measure = 180; Mcp = 60 }
 }
 if ($PlanOnly) { return $plan }
 
@@ -167,8 +179,106 @@ if (-not (Test-Path -LiteralPath $responsePath) -or -not (Test-Path -LiteralPath
     }
 }
 
+# The MCP exchange. Requests go down the server's stdin one JSON line each;
+# answers are matched by id, and anything that is not JSON fails the run.
+$mcpLog = Join-Path $OutputDirectory "mcp.log"
+$startInfo = [System.Diagnostics.ProcessStartInfo]::new($exe)
+$startInfo.ArgumentList.Add("--mcp")
+$startInfo.WorkingDirectory = $buildDir
+$startInfo.UseShellExecute = $false
+$startInfo.RedirectStandardInput = $true
+$startInfo.RedirectStandardOutput = $true
+$startInfo.RedirectStandardError = $true
+$startInfo.StandardOutputEncoding = [System.Text.UTF8Encoding]::new($false)
+$server = [System.Diagnostics.Process]::Start($startInfo)
+$serverErrors = $server.StandardError.ReadToEndAsync()
+$transcript = [System.Collections.Generic.List[string]]::new()
+$deadline = [DateTime]::UtcNow.AddSeconds($plan.TimeoutSeconds.Mcp)
+$utf8 = [System.Text.UTF8Encoding]::new($false)
+
+function Send-Mcp([hashtable] $message) {
+    $line = $message | ConvertTo-Json -Depth 12 -Compress
+    $transcript.Add("> $line")
+    $bytes = $utf8.GetBytes($line + "`n")
+    $server.StandardInput.BaseStream.Write($bytes, 0, $bytes.Length)
+    $server.StandardInput.BaseStream.Flush()
+}
+
+# The answer to request $id; notifications that come first are kept in the
+# transcript and passed over.
+function Receive-Mcp($id) {
+    while ($true) {
+        $pending = $server.StandardOutput.ReadLineAsync()
+        $left = [int] ($deadline - [DateTime]::UtcNow).TotalMilliseconds
+        if ($left -le 0 -or -not $pending.Wait($left)) { throw "no answer to request $id in time" }
+        $line = $pending.Result
+        if ($null -eq $line) { throw "the server closed its output before answering request $id" }
+        $transcript.Add("< $line")
+        try { $message = $line | ConvertFrom-Json -AsHashtable -Depth 32 } catch { throw "the server wrote a line that is not JSON: $line" }
+        if ($message.ContainsKey("id") -and $message["id"] -eq $id) { return $message }
+    }
+}
+
+try {
+    $modern = @{
+        "io.modelcontextprotocol/protocolVersion"    = "2026-07-28"
+        "io.modelcontextprotocol/clientCapabilities" = @{}
+    }
+    Send-Mcp @{ jsonrpc = "2.0"; id = 1; method = "server/discover"; params = @{ _meta = $modern } }
+    $discovered = Receive-Mcp 1
+    if ($discovered["result"]["supportedVersions"] -notcontains "2026-07-28") {
+        $failures += "mcp: server/discover does not offer protocol 2026-07-28"
+    }
+
+    Send-Mcp @{ jsonrpc = "2.0"; id = 2; method = "initialize"; params = @{
+            protocolVersion = "2025-11-25"; capabilities = @{}; clientInfo = @{ name = "benchmark-gate"; version = "1" } } }
+    $initialized = Receive-Mcp 2
+    if ($initialized["result"]["protocolVersion"] -ne "2025-11-25" -or $initialized["result"]["serverInfo"]["name"] -ne "eqapo-xt-benchmark") {
+        $failures += "mcp: initialize answered $($initialized | ConvertTo-Json -Depth 6 -Compress)"
+    }
+    Send-Mcp @{ jsonrpc = "2.0"; method = "notifications/initialized" }
+
+    Send-Mcp @{ jsonrpc = "2.0"; id = 3; method = "tools/list" }
+    $names = @((Receive-Mcp 3)["result"]["tools"] | ForEach-Object { $_["name"] })
+    if (($names -join ",") -ne ($plan.McpTools -join ",")) {
+        $failures += "mcp: the tools are '$($names -join ",")', expected '$($plan.McpTools -join ",")'"
+    }
+
+    Send-Mcp @{ jsonrpc = "2.0"; id = 4; method = "tools/call"; params = @{ name = "measure"; arguments = @{
+                config = $configPath; seconds = $plan.McpSeconds
+                format = @{ sampleRate = 48000; channels = 2; bufferFrames = 480 } } } }
+    $measured = (Receive-Mcp 4)["result"]
+    if ($measured["isError"]) {
+        $failures += "mcp: measure failed: $($measured["content"][0]["text"])"
+    } else {
+        # The text is the record itself, the document Save record writes.
+        $mcpRecord = $measured["content"][0]["text"] | ConvertFrom-Json
+        $mcpPeak = $mcpRecord.output.peakDb
+        if ($mcpRecord.buffers.count -ne $plan.McpExpectedBuffers) {
+            $failures += "mcp: $($mcpRecord.buffers.count) buffers measured, expected $($plan.McpExpectedBuffers)"
+        }
+        if ($null -eq $mcpPeak -or [math]::Abs($mcpPeak - $plan.ExpectedPeakDb) -gt $plan.PeakToleranceDb) {
+            $failures += "mcp: the peak output is $mcpPeak dB, expected $($plan.ExpectedPeakDb) dB"
+        }
+        Write-Host ("MCP measured {0} buffers, peak {1:N2} dB" -f $mcpRecord.buffers.count, $mcpPeak)
+    }
+
+    $server.StandardInput.Close()
+    if (-not $server.WaitForExit(15000)) {
+        $failures += "mcp: the server did not end after its input closed"
+    } elseif ($server.ExitCode -ne 0) {
+        $failures += "mcp: the server exited with $($server.ExitCode)"
+    }
+} catch {
+    $failures += "mcp: $($_.Exception.Message)"
+} finally {
+    if (-not $server.HasExited) { $server.Kill() }
+    Set-Content -LiteralPath $mcpLog -Value $transcript -Encoding utf8NoBOM
+    if ($serverErrors.Wait(5000) -and $serverErrors.Result) { Write-Host $serverErrors.Result }
+}
+
 if ($failures.Count -gt 0) {
     foreach ($failure in $failures) { Write-Host "::error::BenchmarkApp gate: $failure" }
     throw "BenchmarkApp gate failed: $($failures.Count) check(s)"
 }
-Write-Host "BenchmarkApp gate passed: $shotCount pictures, one measured run."
+Write-Host "BenchmarkApp gate passed: $shotCount pictures, one measured run, one MCP exchange."
