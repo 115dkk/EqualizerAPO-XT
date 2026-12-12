@@ -32,6 +32,11 @@ name: Publish Wiki
 # latest main build that has one is used, and when none is left the wiki keeps
 # the pictures it already holds. A shot the Korean gallery lacks is taken from
 # the English one.
+#
+# A page that shows EQ APO XT Benchmark refers to its pictures as
+# benchshot_<language>_<shot>.png. They come the same way from the artifact
+# benchmark-app-gate of the same build (folders shots and shots-ko of
+# Invoke-BenchmarkAppGate.ps1).
 
 on:
   push:
@@ -95,7 +100,7 @@ jobs:
           # Replace the wiki contents with the source folder, keeping its .git
           # and the screenshots, which are replaced below only when a gallery
           # to take them from was found.
-          find "$wiki_dir" -mindepth 1 -maxdepth 1 ! -name '.git' ! -name 'skinshot_*.png' -exec rm -rf {} +
+          find "$wiki_dir" -mindepth 1 -maxdepth 1 ! -name '.git' ! -name 'skinshot_*.png' ! -name 'benchshot_*.png' -exec rm -rf {} +
           cp -R "$source_dir"/. "$wiki_dir"/
 
           # The shots the pages name, as "<language> <shot>" lines.
@@ -135,6 +140,26 @@ jobs:
             echo "Screenshots taken from build $run_id."
           elif [ -n "$wanted" ]; then
             echo "::warning::No main build with a skin gallery was found; the wiki keeps the screenshots it has."
+          fi
+
+          # The Benchmark pages' pictures, from the same build's benchmark gate.
+          bench_wanted="$(grep -ohE 'benchshot_(en|ko)_[A-Za-z0-9_-]+[.]png' "$source_dir"/*.md | sort -u \
+            | sed -E 's/^benchshot_(en|ko)_(.+)[.]png$/\1 \2/' || true)"
+          bench_dir="$(mktemp -d)"
+          if [ -n "$bench_wanted" ] && [ -n "$run_id" ] && gh run download "$run_id" --repo "$repo" -n benchmark-app-gate -D "$bench_dir"; then
+            find "$wiki_dir" -maxdepth 1 -name 'benchshot_*.png' -delete
+            while read -r language shot; do
+              if [ "$language" = "ko" ]; then source_shot="$bench_dir/shots-ko/$shot.png"; else source_shot="$bench_dir/shots/$shot.png"; fi
+              [ -f "$source_shot" ] || source_shot="$bench_dir/shots/$shot.png"
+              if [ -f "$source_shot" ]; then
+                cp "$source_shot" "$wiki_dir/benchshot_${language}_${shot}.png"
+              else
+                echo "::warning::The benchmark gate of build $run_id has no shot named $shot; a page shows a broken picture."
+              fi
+            done <<< "$bench_wanted"
+            echo "Benchmark screenshots taken from build $run_id."
+          elif [ -n "$bench_wanted" ]; then
+            echo "::warning::No main build with benchmark pictures was found; the wiki keeps the ones it has."
           fi
 
           cd "$wiki_dir"

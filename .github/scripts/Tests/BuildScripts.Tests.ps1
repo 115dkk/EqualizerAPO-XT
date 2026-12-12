@@ -108,6 +108,9 @@ Describe "extracted build script decisions" {
         $plan = & (Join-Path $PSScriptRoot "..\Invoke-BenchmarkAppGate.ps1") -WorkspaceRoot $root -PlanOnly
         $plan.Executable | Should -BeLike "*build-BenchmarkApp-x64\release\BenchmarkApp.exe"
         $plan.ShotArguments[0] | Should -Be "--shots"
+        # The Korean wiki page takes its pictures from the second run.
+        $plan.KoreanShotArguments | Should -Contain "ko"
+        $plan.KoreanShotArguments[1] | Should -BeLike "*shots-ko"
         # The scenes BenchFixtures::names() lists; the gate counts pictures,
         # so a scene added there must be counted here.
         $fixtures = Get-Content -Raw (Join-Path $PSScriptRoot "..\..\..\BenchmarkApp\BenchFixtures.cpp")

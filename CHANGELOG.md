@@ -14,6 +14,14 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+- **The wiki has a Benchmark page.** It covers how to open EQ APO XT
+  Benchmark, what the four verdicts and the six values mean, the conditions,
+  saving a configuration as an impulse response and what that cannot
+  reproduce, and what the benchmark does not tell. Its pictures are taken
+  from the benchmark screens a build of main renders, so they follow each
+  release.
+  ([#647](https://github.com/115dkk/EqualizerAPO-XT/pull/647))
+
 ## v2.99.0 — 2026-12-12
 
 - **A window that measures whether a configuration plays without dropouts.**

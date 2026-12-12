@@ -6,6 +6,7 @@ EqualizerAPO-XT는 Jonas Thedering의 [Equalizer APO](https://sourceforge.net/pr
 ## 문서
 * **[사용자 문서](Korean-Documentation)** — 설치, 첫 설정, 문제 해결을 다룹니다. 여기서 시작하세요.
 * **[처리 옵션](Korean-Processing-options)**: 편집기의 컨볼루션 처리 옵션과 CPU 관리 옵션, 장치 선택기의 문제 해결 옵션입니다. 소리가 끊길 때 보세요.
+* **[벤치마크](Korean-Benchmark)**: 설정이 장치에서 끊김 없이 재생되는지 측정하는 창과 그 결과를 보는 법입니다.
 * **[인터페이스와 스킨](Korean-Interface-and-skins)**: 카드와 행이 무엇인지, 다섯 스킨이 무엇을 의도했고 어떻게 생겼는지입니다.
 * **[단축키](Korean-Keyboard-shortcuts)**: 편집기의 모든 키와 마우스 동작입니다. 노브와 값을 미세하게 조절하는 Shift도 여기에 있습니다.
 * **[설정 레퍼런스](Korean-Configuration-reference)** — 설정 파일 형식과 지원하는 모든 명령입니다. 고급 사용자용입니다.

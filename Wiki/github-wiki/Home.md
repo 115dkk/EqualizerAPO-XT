@@ -6,6 +6,7 @@ This wiki mirrors the structure of the original Equalizer APO documentation and 
 ## Pages
 * **[Documentation](Documentation)** — user guide: installation, first configuration, and troubleshooting. Start here.
 * **[Processing options](Processing-options)**: the Editor's convolution and CPU options and the Device Selector's troubleshooting options. Look here when audio drops out.
+* **[Benchmark](Benchmark)**: the window that measures whether a configuration plays on a device without dropouts, and how to read its result.
 * **[Interface and skins](Interface-and-skins)**: what cards and rows are, and what each of the five skins is meant to do and looks like.
 * **[Keyboard shortcuts](Keyboard-shortcuts)**: every key and mouse gesture in the Editor, including Shift for fine knob and value adjustment.
 * **[Configuration reference](Configuration-reference)** — the configuration file format and every supported command. For advanced users.

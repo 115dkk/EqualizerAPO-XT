@@ -5,6 +5,7 @@
 **English**
 * [Documentation](Documentation)
 * [Processing options](Processing-options)
+* [Benchmark](Benchmark)
 * [Interface and skins](Interface-and-skins)
 * [Keyboard shortcuts](Keyboard-shortcuts)
 * [Configuration reference](Configuration-reference)
@@ -14,6 +15,7 @@
 * [시작](Korean)
 * [사용자 문서](Korean-Documentation)
 * [처리 옵션](Korean-Processing-options)
+* [벤치마크](Korean-Benchmark)
 * [인터페이스와 스킨](Korean-Interface-and-skins)
 * [단축키](Korean-Keyboard-shortcuts)
 * [설정 레퍼런스](Korean-Configuration-reference)

@@ -9,8 +9,10 @@
     offscreen platform plugin.
 
     shots    --shots renders every canned scene in five skins and two
-             finishes. The pictures are the review material of a design
-             change; the count is checked so a scene cannot drop out unseen.
+             finishes, once in English (shots) and once in Korean (shots-ko).
+             The pictures are the review material of a design change and the
+             pictures of the wiki's Benchmark pages (publish-wiki.yml); the
+             count is checked so a scene cannot drop out unseen.
 
     measure  --probe measures "Preamp: -6 dB" for real on a stand-in device
              (the runner has no audio device), then saves the record and the
@@ -42,6 +44,7 @@ if (-not $OutputDirectory) { $OutputDirectory = Join-Path $WorkspaceRoot "benchm
 $buildDir = Join-Path $WorkspaceRoot "build-BenchmarkApp-$Platform\release"
 $exe = Join-Path $buildDir "BenchmarkApp.exe"
 $shotsDir = Join-Path $OutputDirectory "shots"
+$koreanShotsDir = Join-Path $OutputDirectory "shots-ko"
 $measureDir = Join-Path $OutputDirectory "measure"
 $configPath = Join-Path $measureDir "minus-six.txt"
 $skins = 5
@@ -51,7 +54,8 @@ $finishes = 2
 $scenes = 19
 $plan = [pscustomobject]@{
     Executable        = $exe
-    ShotArguments     = @("--shots", $shotsDir)
+    ShotArguments     = @("--shots", $shotsDir, "--lang", "en")
+    KoreanShotArguments = @("--shots", $koreanShotsDir, "--lang", "ko")
     ExpectedShots     = $skins * $finishes * ($scenes + 1) + $scenes
     MeasureArguments  = @("--probe", $measureDir, "--config", $configPath, "--stand-in-device", "--seconds", "10")
     Configuration     = "Preamp: -6 dB"
@@ -63,7 +67,7 @@ $plan = [pscustomobject]@{
 if ($PlanOnly) { return $plan }
 
 if (-not (Test-Path -LiteralPath $exe)) { throw "BenchmarkApp.exe was not built: $exe" }
-foreach ($directory in @($shotsDir, $measureDir)) {
+foreach ($directory in @($shotsDir, $koreanShotsDir, $measureDir)) {
     if (Test-Path -LiteralPath $directory) { Remove-Item -LiteralPath $directory -Recurse -Force }
     New-Item -ItemType Directory -Force -Path $directory | Out-Null
 }
@@ -100,11 +104,17 @@ function Invoke-BenchmarkApp([string] $name, [string[]] $arguments, [int] $timeo
 
 $failures = @()
 
-$exitCode = Invoke-BenchmarkApp "shots" $plan.ShotArguments $plan.TimeoutSeconds.Shots
-if ($exitCode -ne 0) { $failures += "shots: BenchmarkApp exited with $exitCode" }
-$shotCount = @(Get-ChildItem -LiteralPath $shotsDir -Filter *.png -ErrorAction SilentlyContinue).Count
-if ($shotCount -ne $plan.ExpectedShots) {
-    $failures += "shots: $shotCount pictures, expected $($plan.ExpectedShots)"
+$shotCount = 0
+foreach ($run in @(
+        @{ Name = "shots"; Arguments = $plan.ShotArguments; Directory = $shotsDir },
+        @{ Name = "shots-ko"; Arguments = $plan.KoreanShotArguments; Directory = $koreanShotsDir })) {
+    $exitCode = Invoke-BenchmarkApp $run.Name $run.Arguments $plan.TimeoutSeconds.Shots
+    if ($exitCode -ne 0) { $failures += "$($run.Name): BenchmarkApp exited with $exitCode" }
+    $count = @(Get-ChildItem -LiteralPath $run.Directory -Filter *.png -ErrorAction SilentlyContinue).Count
+    if ($count -ne $plan.ExpectedShots) {
+        $failures += "$($run.Name): $count pictures, expected $($plan.ExpectedShots)"
+    }
+    $shotCount += $count
 }
 
 Set-Content -LiteralPath $configPath -Value $plan.Configuration -Encoding utf8NoBOM
