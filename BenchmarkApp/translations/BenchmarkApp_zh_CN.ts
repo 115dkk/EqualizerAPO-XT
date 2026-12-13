@@ -156,17 +156,22 @@
         <translation>在“测量条件”中降低脉冲响应时长上限，然后重新保存。</translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="331"/>
+        <location filename="../BenchScenes.cpp" line="323"/>
+        <source>The save needs %1 GB free on the drive.</source>
+        <translation>保存需要磁盘上有 %1 GB 的可用空间。</translation>
+    </message>
+    <message>
+        <location filename="../BenchScenes.cpp" line="336"/>
         <source>Connect the device, then press Reconnect.</source>
         <translation>连接设备后，点击“重新连接”。</translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="343"/>
+        <location filename="../BenchScenes.cpp" line="348"/>
         <source>It went over the limit of %1 seconds and was cut. The impulse response limit can be changed under Conditions.</source>
         <translation>脉冲响应超过了 %1 秒的上限，已被截短。可在“测量条件”中调整脉冲响应时长上限。</translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="329"/>
+        <location filename="../BenchScenes.cpp" line="334"/>
         <source>The device was not found, so nothing can be measured</source>
         <translation>未找到设备，无法测量</translation>
     </message>
@@ -196,42 +201,37 @@
         <translation>磁盘空间不足，无法保存脉冲响应</translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="319"/>
+        <location filename="../BenchScenes.cpp" line="326"/>
         <source>Free space on the drive, or lower the limit under Conditions and save again.</source>
         <translation>腾出磁盘空间，或在“测量条件”中降低脉冲响应时长上限，然后重新保存。</translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="320"/>
-        <source>Free %1 GB or more on the drive, or lower the limit under Conditions and save again.</source>
-        <translation>腾出至少 %1 GB 的磁盘空间，或在“测量条件”中降低脉冲响应时长上限，然后重新保存。</translation>
-    </message>
-    <message>
-        <location filename="../BenchScenes.cpp" line="339"/>
+        <location filename="../BenchScenes.cpp" line="344"/>
         <source>The impulse response is saved</source>
         <translation>脉冲响应已保存</translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="347"/>
+        <location filename="../BenchScenes.cpp" line="352"/>
         <source>To play it, add this line to a configuration:</source>
         <translation>要播放此脉冲响应，在配置中添加以下行：</translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="348"/>
+        <location filename="../BenchScenes.cpp" line="353"/>
         <source>To play it, put the two saved files in the configuration folder and add this line to a configuration:</source>
         <translation>要播放此脉冲响应，将保存的两个文件放入配置文件夹，并在配置中添加以下行：</translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="357"/>
+        <location filename="../BenchScenes.cpp" line="362"/>
         <source>The record is saved as %1</source>
         <translation>记录已保存为 %1</translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="365"/>
+        <location filename="../BenchScenes.cpp" line="370"/>
         <source>The file could not be saved</source>
         <translation>无法保存文件</translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="368"/>
+        <location filename="../BenchScenes.cpp" line="373"/>
         <source>Choose another folder and save again.</source>
         <translation>选择其他文件夹后重新保存。</translation>
     </message>

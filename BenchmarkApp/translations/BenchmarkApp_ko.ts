@@ -75,17 +75,22 @@
         <translation>측정 조건에서 임펄스 응답 상한을 낮추고 다시 저장하십시오.</translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="331"/>
+        <location filename="../BenchScenes.cpp" line="323"/>
+        <source>The save needs %1 GB free on the drive.</source>
+        <translation>저장하려면 드라이브에 %1 GB의 빈 공간이 필요합니다.</translation>
+    </message>
+    <message>
+        <location filename="../BenchScenes.cpp" line="336"/>
         <source>Connect the device, then press Reconnect.</source>
         <translation>장치를 연결한 뒤 재연결을 누르십시오.</translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="343"/>
+        <location filename="../BenchScenes.cpp" line="348"/>
         <source>It went over the limit of %1 seconds and was cut. The impulse response limit can be changed under Conditions.</source>
         <translation>%1초 상한을 초과해 잘라냈습니다. 임펄스 응답 상한은 측정 조건에서 조정할 수 있습니다.</translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="329"/>
+        <location filename="../BenchScenes.cpp" line="334"/>
         <source>The device was not found, so nothing can be measured</source>
         <translation>장치를 찾지 못해 측정할 수 없습니다</translation>
     </message>
@@ -115,42 +120,37 @@
         <translation>디스크 공간이 부족해서 임펄스 응답을 저장할 수 없습니다</translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="319"/>
+        <location filename="../BenchScenes.cpp" line="326"/>
         <source>Free space on the drive, or lower the limit under Conditions and save again.</source>
         <translation>드라이브의 공간을 비우거나, 측정 조건에서 임펄스 응답 상한을 낮추고 다시 저장하십시오.</translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="320"/>
-        <source>Free %1 GB or more on the drive, or lower the limit under Conditions and save again.</source>
-        <translation>드라이브에서 %1 GB 이상을 비우거나, 측정 조건에서 임펄스 응답 상한을 낮추고 다시 저장하십시오.</translation>
-    </message>
-    <message>
-        <location filename="../BenchScenes.cpp" line="339"/>
+        <location filename="../BenchScenes.cpp" line="344"/>
         <source>The impulse response is saved</source>
         <translation>임펄스 응답이 저장되었습니다</translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="347"/>
+        <location filename="../BenchScenes.cpp" line="352"/>
         <source>To play it, add this line to a configuration:</source>
         <translation>재생하려면 설정에 이 줄을 추가하십시오.</translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="348"/>
+        <location filename="../BenchScenes.cpp" line="353"/>
         <source>To play it, put the two saved files in the configuration folder and add this line to a configuration:</source>
         <translation>재생하려면 저장한 두 파일을 설정 폴더에 넣고 설정에 이 줄을 추가하십시오.</translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="357"/>
+        <location filename="../BenchScenes.cpp" line="362"/>
         <source>The record is saved as %1</source>
         <translation>기록이 %1 파일로 저장되었습니다</translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="365"/>
+        <location filename="../BenchScenes.cpp" line="370"/>
         <source>The file could not be saved</source>
         <translation>파일을 저장하지 못했습니다</translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="368"/>
+        <location filename="../BenchScenes.cpp" line="373"/>
         <source>Choose another folder and save again.</source>
         <translation>다른 폴더를 골라 다시 저장하십시오.</translation>
     </message>

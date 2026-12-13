@@ -14,6 +14,13 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+- **Benchmark: the figure shown when the disk is short now says what it
+  is.** When there was too little room to save an impulse response, the
+  window said "Free 23.4 GB or more", but the figure was everything the save
+  needs, not what was missing: with 20 GB free it still asked for 23.4. It
+  now says "The save needs 23.4 GB free on the drive."
+  ([#648](https://github.com/115dkk/EqualizerAPO-XT/pull/648))
+
 - **The wiki has a Benchmark page.** It covers how to open EQ APO XT
   Benchmark, what the four verdicts and the six values mean, the conditions,
   saving a configuration as an impulse response and what that cannot

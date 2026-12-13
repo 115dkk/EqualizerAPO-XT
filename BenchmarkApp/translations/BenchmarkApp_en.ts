@@ -156,17 +156,22 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="331"/>
+        <location filename="../BenchScenes.cpp" line="323"/>
+        <source>The save needs %1 GB free on the drive.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../BenchScenes.cpp" line="336"/>
         <source>Connect the device, then press Reconnect.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="343"/>
+        <location filename="../BenchScenes.cpp" line="348"/>
         <source>It went over the limit of %1 seconds and was cut. The impulse response limit can be changed under Conditions.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="329"/>
+        <location filename="../BenchScenes.cpp" line="334"/>
         <source>The device was not found, so nothing can be measured</source>
         <translation type="unfinished"></translation>
     </message>
@@ -196,42 +201,37 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="319"/>
+        <location filename="../BenchScenes.cpp" line="326"/>
         <source>Free space on the drive, or lower the limit under Conditions and save again.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="320"/>
-        <source>Free %1 GB or more on the drive, or lower the limit under Conditions and save again.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../BenchScenes.cpp" line="339"/>
+        <location filename="../BenchScenes.cpp" line="344"/>
         <source>The impulse response is saved</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="347"/>
+        <location filename="../BenchScenes.cpp" line="352"/>
         <source>To play it, add this line to a configuration:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="348"/>
+        <location filename="../BenchScenes.cpp" line="353"/>
         <source>To play it, put the two saved files in the configuration folder and add this line to a configuration:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="357"/>
+        <location filename="../BenchScenes.cpp" line="362"/>
         <source>The record is saved as %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="365"/>
+        <location filename="../BenchScenes.cpp" line="370"/>
         <source>The file could not be saved</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../BenchScenes.cpp" line="368"/>
+        <location filename="../BenchScenes.cpp" line="373"/>
         <source>Choose another folder and save again.</source>
         <translation type="unfinished"></translation>
     </message>

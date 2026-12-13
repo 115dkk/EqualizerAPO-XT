@@ -315,10 +315,15 @@ DevicePanelState BenchScenes::responseDiskFull(quint64 requiredBytes)
 	state.tone = DeviceReport::Dead;
 	state.title = Bench::tr("There is not enough disk space to save the impulse response");
 	const double gigabytes = std::ceil(double(requiredBytes) / (1024.0 * 1024.0 * 1024.0) * 10.0) / 10.0;
-	state.lines.append(line(DevicePanelState::LineKind::Action, requiredBytes == 0
-		? Bench::tr("Free space on the drive, or lower the limit under Conditions and save again.")
-		: Bench::tr("Free %1 GB or more on the drive, or lower the limit under Conditions and save again.")
-		.arg(number(gigabytes))));
+	// The figure is all the save needs, not what is missing: the sentence
+	// says what must be free, and the drive's own display says what is.
+	if (requiredBytes != 0)
+	{
+		state.lines.append(line(DevicePanelState::LineKind::Body,
+			Bench::tr("The save needs %1 GB free on the drive.").arg(number(gigabytes))));
+	}
+	state.lines.append(line(DevicePanelState::LineKind::Action,
+		Bench::tr("Free space on the drive, or lower the limit under Conditions and save again.")));
 	return state;
 }
 
