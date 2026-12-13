@@ -363,7 +363,10 @@ General Public License, version 2 or (at your option) any later version
 ([License.txt](License.txt)). The ASIO wrapper is built against the Steinberg
 ASIO SDK under the SDK's GPL version 3 option, so the binaries that include it
 (`EqualizerAPOAsio.dll` and the installers that ship it) are distributed under
-GPL version 3 ([License-gpl-3.0.txt](License-gpl-3.0.txt)). Both texts are
+GPL version 3 ([License-gpl-3.0.txt](License-gpl-3.0.txt)). The spatial object
+mixer in `spatial/` is derived from the BIO renderer plug-in for Native Spatial
+Pipe by Bio and is licensed under GPL version 3 or later; binaries that include
+it are distributed under GPL version 3 as well. Both texts are
 installed next to the program. The Subwoofer Routing DSP core and its VST3
 plugin are MIT-licensed ([SubwooferRoutingCore/LICENSE](SubwooferRoutingCore/LICENSE)).
 

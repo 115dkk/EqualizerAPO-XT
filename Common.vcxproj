@@ -304,6 +304,11 @@
     <ClInclude Include="services\registry\RegistrySettings.h" />
     <ClInclude Include="runtime\lifetime\ScopeExit.h" />
     <ClInclude Include="audio\io\SndfileRAII.h" />
+    <ClInclude Include="spatial\LowFrequencyNormalizer.h" />
+    <ClInclude Include="spatial\ObjectMixer.h" />
+    <ClInclude Include="spatial\ObjectPacket.h" />
+    <ClInclude Include="spatial\SpeakerLayout.h" />
+    <ClInclude Include="spatial\VbapTable.h" />
     <ClInclude Include="text\WideString.h" />
     <ClInclude Include="text\TextFile.h" />
     <ClInclude Include="platform\windows\TextEncoding.h" />
@@ -473,6 +478,10 @@
     <ClCompile Include="diagnostics\benchmark\MeasurementRecord.cpp" />
     <ClCompile Include="diagnostics\performance\PerfProfile.cpp" />
     <ClCompile Include="services\registry\WindowsRegistry.cpp" />
+    <ClCompile Include="spatial\LowFrequencyNormalizer.cpp" />
+    <ClCompile Include="spatial\ObjectMixer.cpp" />
+    <ClCompile Include="spatial\SpeakerLayout.cpp" />
+    <ClCompile Include="spatial\VbapTable.cpp" />
     <ClCompile Include="text\WideString.cpp" />
     <ClCompile Include="text\TextFile.cpp" />
     <ClCompile Include="platform\windows\TextEncoding.cpp" />
