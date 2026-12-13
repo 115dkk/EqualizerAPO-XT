@@ -14,6 +14,7 @@
 #include <filesystem>
 #include <fstream>
 #include <limits>
+#include <random>
 #include <system_error>
 
 #include "audio/io/SndfileRAII.h"
@@ -26,6 +27,7 @@
 #include "platform/windows/Win32Error.h"
 #include <windows.h>
 #else
+#include <fcntl.h>
 #include <unistd.h>
 #endif
 
@@ -158,6 +160,65 @@ struct IoError
 	}
 };
 
+// Creates an empty file only when nothing has that name: a file this call did
+// not create is never opened for writing.
+bool createExclusively(const std::filesystem::path& path)
+{
+#ifdef _WIN32
+	const HANDLE file = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
+	if (file == INVALID_HANDLE_VALUE)
+		return false;
+	CloseHandle(file);
+	return true;
+#else
+	const int file = open(path.c_str(), O_WRONLY | O_CREAT | O_EXCL, 0666);
+	if (file < 0)
+		return false;
+	close(file);
+	return true;
+#endif
+}
+
+bool nameIsTaken()
+{
+#ifdef _WIN32
+	const DWORD error = GetLastError();
+	return error == ERROR_FILE_EXISTS || error == ERROR_ALREADY_EXISTS;
+#else
+	return errno == EEXIST;
+#endif
+}
+
+// Whether both paths name one file. Paths that do not both exist are compared
+// as text once resolved, without regard to case on Windows.
+bool sameFile(const std::filesystem::path& first, const std::filesystem::path& second)
+{
+	std::error_code error;
+	if (std::filesystem::equivalent(first, second, error) && !error)
+		return true;
+	error.clear();
+	const std::filesystem::path left = std::filesystem::weakly_canonical(first, error);
+	if (error)
+		return false;
+	const std::filesystem::path right = std::filesystem::weakly_canonical(second, error);
+	if (error)
+		return false;
+#ifdef _WIN32
+	return CompareStringOrdinal(left.c_str(), -1, right.c_str(), -1, TRUE) == CSTR_EQUAL;
+#else
+	return left == right;
+#endif
+}
+
+std::filesystem::path nativePath(const std::wstring& path)
+{
+#ifdef _WIN32
+	return std::filesystem::path(path);
+#else
+	return std::filesystem::path(text::toUtf8(path));
+#endif
+}
+
 // Do not follow a stale link by truncating its target, or remove a directory.
 bool removeTemporary(const std::filesystem::path& path)
 {
@@ -174,27 +235,22 @@ public:
 	static constexpr bool streams() { return true; }
 
 	FileStore(const std::wstring& path, Count byteLimit)
-#ifdef _WIN32
-		: destination(path),
-#else
-		: destination(text::toUtf8(path)),
-#endif
-		  measuring(destination), saving(destination),
+		: destination(nativePath(path)),
 		  directory(destination.has_parent_path() ? destination.parent_path() : "."), limit(byteLimit)
 	{
-		measuring += ".measuring";
-		saving += ".saving";
 	}
 
+	// Removes only the files this call created: a file of another save, or
+	// one a person left beside the destination, is not this call's to delete.
 	~FileStore()
 	{
-		if (!started || committed)
-			return;
 		wav.reset();
 		if (scratch.is_open())
 			scratch.close();
-		removeTemporary(measuring);
-		removeTemporary(saving);
+		if (!measuring.empty())
+			removeTemporary(measuring);
+		if (!saving.empty())
+			removeTemporary(saving);
 	}
 
 	void prepare(Count samples, unsigned matrixChannels)
@@ -202,13 +258,11 @@ public:
 		scratchBytes = samples * sizeof(float);
 		requiredBytes = scratchBytes + (std::min)(samples, maximumPlayableSamples()) * sizeof(float)
 			+ wavHeaderBytes(matrixChannels);
-		clearIoError();
-		if (!removeTemporary(measuring) || !removeTemporary(saving))
-			fail(IoError{});
 		checkSpace(scratchBytes);
-		started = true;
+		measuring = createUnique(".measuring", scratchBytes);
 		clearIoError();
-		scratch.open(measuring, std::ios::binary | std::ios::trunc | std::ios::in | std::ios::out);
+		// No truncation: the file is the empty one this call just created.
+		scratch.open(measuring, std::ios::binary | std::ios::in | std::ios::out);
 		if (!scratch)
 			fail(IoError{}, scratchBytes);
 	}
@@ -252,6 +306,7 @@ public:
 		info.samplerate = static_cast<int>(result.sampleRate);
 		info.channels = static_cast<int>(result.fileChannels);
 		info.format = SF_FORMAT_WAV | SF_FORMAT_FLOAT;
+		saving = createUnique(".saving", outputBytes);
 		clearIoError();
 #ifdef _WIN32
 		wav.reset(sf_wchar_open(saving.c_str(), SFM_WRITE, &info));
@@ -293,6 +348,7 @@ public:
 		scratch.close();
 		if (!scratch || !removeTemporary(measuring))
 			fail(IoError{});
+		measuring.clear();
 #ifdef _WIN32
 		clearIoError();
 		if (!MoveFileExW(saving.c_str(), destination.c_str(), MOVEFILE_REPLACE_EXISTING))
@@ -303,10 +359,32 @@ public:
 		if (error)
 			fail(IoError{error.value()});
 #endif
-		committed = true;
+		saving.clear();
 	}
 
 private:
+	// "<destination>.<8 hex digits><suffix>", created empty under a name
+	// nothing else has. A fixed name would be another save's file, or a
+	// person's, as often as a leftover of this one.
+	std::filesystem::path createUnique(const char* suffix, Count remaining) const
+	{
+		std::random_device random;
+		for (int attempt = 0; attempt < 64; ++attempt)
+		{
+			char digits[16];
+			snprintf(digits, sizeof(digits), ".%08x", static_cast<unsigned>(random()));
+			std::filesystem::path candidate = destination;
+			candidate += digits;
+			candidate += suffix;
+			clearIoError();
+			if (createExclusively(candidate))
+				return candidate;
+			if (!nameIsTaken())
+				fail(IoError{}, remaining);
+		}
+		throw SaveFailure{0, L"No free name was found for a temporary file beside the WAV"};
+	}
+
 	void checkSpace(Count bytes) const
 	{
 		std::error_code error;
@@ -332,15 +410,15 @@ private:
 		throw SaveFailure{0, error.message(fallback)};
 	}
 
-	std::filesystem::path destination, measuring, saving, directory;
+	// measuring and saving are empty unless this call created the file and
+	// has not yet removed or renamed it.
+	std::filesystem::path destination, directory, measuring, saving;
 	std::fstream scratch;
 	sndfile::Handle wav;
 	Count limit;
 	Count scratchBytes = 0;
 	Count requiredBytes = 0;
 	Count written = 0;
-	bool started = false;
-	bool committed = false;
 };
 
 struct InputResponse
@@ -603,6 +681,20 @@ ImpulseSaveResult saveImpulseResponse(const ImpulseRequest& request, const std::
 	if (wavPath.empty() || wavPath.find(L'\0') != std::wstring::npos)
 	{
 		result.writeError = L"The WAV path must be valid";
+		return result;
+	}
+	// Before anything is written: the save ends by replacing the destination,
+	// which must not be the configuration being measured, or a folder.
+	const std::filesystem::path destination = nativePath(wavPath);
+	std::error_code error;
+	if (std::filesystem::is_directory(destination, error))
+	{
+		result.writeError = L"The WAV path is a folder; give the path of a file";
+		return result;
+	}
+	if (!request.setup.customPath.empty() && sameFile(destination, nativePath(request.setup.customPath)))
+	{
+		result.writeError = L"The WAV path is the configuration file itself; saving there would replace the configuration";
 		return result;
 	}
 	try

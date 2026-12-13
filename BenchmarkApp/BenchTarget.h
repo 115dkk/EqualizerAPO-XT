@@ -16,7 +16,19 @@
 #include <QString>
 #include <QVector>
 
-#include "engine/FilterEngine.h"
+#include "diagnostics/benchmark/ImpulseResponse.h"
+#include "diagnostics/benchmark/MeasurementRecord.h"
+
+struct BenchDeviceEntry
+{
+	QString guid;
+	QString name;
+	QString connection;
+	QString kind;
+	bool capture = false;
+	bool isDefault = false;
+	bool installed = false;
+};
 
 struct BenchTarget
 {
@@ -35,16 +47,33 @@ struct BenchTarget
 	// What is measured when the device reports no buffer: 10 ms.
 	unsigned fallbackBufferFrames = 480;
 
-	unsigned bufferFrames() const
+	// What an ASIO entry is measured with when no application has recorded a
+	// buffer for it yet: a size applications commonly pick.
+	static constexpr unsigned asioFallbackBufferFrames = 512;
+
+	// The buffer a measurement uses when nobody chose one: the device's own,
+	// else 512 samples on an ASIO entry and 10 ms elsewhere. The window and
+	// the MCP server both start from it.
+	unsigned defaultBufferFrames() const
 	{
-		return deviceBufferFrames != 0 ? deviceBufferFrames : fallbackBufferFrames;
+		if (deviceBufferFrames != 0)
+			return deviceBufferFrames;
+		return asio ? asioFallbackBufferFrames : fallbackBufferFrames;
 	}
 
 	// configPath and deviceGuid as given on the command line; either may be
 	// empty. capture picks the recording side: the playback and the
 	// recording entry of one ASIO driver carry the same identifier.
 	static BenchTarget resolve(const QString& configPath, const QString& deviceGuid, bool capture);
-	// A device that is on no machine: 48 kHz stereo in 10 ms buffers. For
-	// checks on a machine without an audio device; the window never uses it.
-	static BenchTarget standIn(const QString& configPath);
+	// The devices resolve() can find again by their GUID. A Voicemeeter strip
+	// has no identifier, so it is not listed.
+	static QVector<BenchDeviceEntry> devices();
+	// A device that is on no machine: by default 48 kHz stereo in 10 ms buffers.
+	// For checks on a machine without an audio device; the window never uses it.
+	static BenchTarget standIn(const QString& configPath, unsigned sampleRate = 48000, unsigned channels = 2,
+		unsigned bufferFrames = 480);
+
+	eapo::bench::SessionRequest sessionRequest(unsigned frames, double seconds) const;
+	eapo::bench::ImpulseRequest impulseRequest(unsigned frames, double maxSeconds) const;
+	eapo::bench::RecordSubject recordSubject(unsigned frames, double seconds, const QString& measuredAtUtc) const;
 };

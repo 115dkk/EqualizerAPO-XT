@@ -77,4 +77,40 @@ EQ APO XT Benchmark는 **이 설정이 이 장치에서 끊김 없이 재생되�
 * **오디오 서비스와 같지 않습니다.** 실제 재생은 Windows 오디오 서비스 안에서 그 서비스의 우선순위로 처리됩니다. 벤치마크는 같은 엔진과 같은 CPU 옵션을 쓰지만, 제한시간에 가까운 판정은 실제와 다르게 나오기도 합니다.
 * **두 단계에 모두 XT가 설치된 장치**에서는 `Stage: pre-mix` 아래의 줄이 측정한 비용에 들어가지 않습니다.
 
+## AI 에이전트에서 쓰기
+
+`BenchmarkApp.exe --mcp`는 벤치마크를 표준 입출력의 [Model Context Protocol](https://modelcontextprotocol.io) 서버로 실행합니다. 창은 열리지 않습니다. Claude Code나 Claude Desktop 같은 에이전트가 이 프로그램을 실행하고 도구를 호출합니다.
+
+에이전트에 한 번 등록해야 합니다. 등록할 내용은 `BenchmarkApp.exe`가 자기 경로를 넣어 출력합니다.
+
+* **Claude Code:** 설치 폴더에서 PowerShell로 아래 명령을 실행하고, 출력된 명령을 실행한 뒤 새 세션을 시작하십시오.
+
+  ```powershell
+  .\BenchmarkApp.exe --mcp-command | Out-String
+  ```
+
+  에이전트에게 맡겨도 됩니다. 이렇게 요청하십시오. "Equalizer APO의 설치 폴더(`HKLM\SOFTWARE\EqualizerAPO`의 `InstallPath`)를 찾아서, 거기서 `BenchmarkApp.exe --mcp-command`를 실행하고 출력된 명령을 실행해 줘."
+* **`mcpServers` 블록을 읽는 클라이언트(Claude Desktop 등):** `BenchmarkApp.exe --mcp-config | Out-String`의 출력을 클라이언트의 설정 파일에 붙여 넣으십시오. 출력은 다음과 같은 모양입니다.
+
+  ```json
+  {
+    "mcpServers": {
+      "eqapo-benchmark": {
+        "command": "C:\\path\\to\\BenchmarkApp.exe",
+        "args": ["--mcp"]
+      }
+    }
+  }
+  ```
+
+웹 브라우저의 채팅은 PC의 프로그램을 실행할 수 없으므로 벤치마크를 쓸 수 없습니다.
+
+| 도구 | 하는 일 |
+| --- | --- |
+| `list_devices` | 재생 장치와 녹음 장치의 목록입니다. 장치마다 GUID, 종류, XT가 처리하는 장치인지가 들어 있습니다. Voicemeeter 스트립은 GUID가 없어 목록에 나오지 않습니다. |
+| `measure` | 설정을 측정한 결과입니다. **기록 저장**으로 저장되는 것과 같은 기록입니다. `config`와 `device`를 생략하면 설치된 `config.txt`와 기본 재생 장치로 측정합니다. `format`(샘플레이트, 채널 수, 버퍼 크기)을 주면 장치 없이 측정합니다. `seconds`는 1부터 300까지이고 기본값은 10입니다. |
+| `save_impulse_response` | 설정의 임펄스 응답을 `wavPath`에 저장합니다. 결과에는 `Include`할 파일의 이름이 들어 있습니다. `maxSeconds`는 1부터 60까지이고 기본값은 10입니다. 파일 이름에 `%`와 백틱은 쓸 수 없습니다. |
+
+측정은 한 번에 하나씩 실행되고, 요청한 초만큼 걸립니다. 취소한 측정은 다음 버퍼에서 멈춥니다.
+
 설치 폴더의 콘솔 프로그램 `Benchmark.exe`는 그대로이고, 이 프로그램을 쓰는 스크립트도 그대로 동작합니다.

@@ -77,4 +77,40 @@ When the engine cannot use a line (a `Convolution` whose file is missing, a mist
 * **It is not the audio service.** Real playback runs inside the Windows audio service with its own priority. The benchmark uses the same engine and the same CPU options, but a verdict near the limit can differ.
 * **On a device with XT in both stages**, lines under `Stage: pre-mix` are not part of the measured cost.
 
+## For AI agents
+
+`BenchmarkApp.exe --mcp` runs the benchmark as a [Model Context Protocol](https://modelcontextprotocol.io) server over standard input and output. It opens no window; an agent such as Claude Code or Claude Desktop starts it and calls its tools.
+
+It has to be registered with the agent once. `BenchmarkApp.exe` prints what to register, with its own path filled in:
+
+* **Claude Code.** In the installation folder, run this in PowerShell, then run the command it prints and start a new session:
+
+  ```powershell
+  .\BenchmarkApp.exe --mcp-command | Out-String
+  ```
+
+  Or ask the agent to do it: "Find Equalizer APO's installation folder (`InstallPath` under `HKLM\SOFTWARE\EqualizerAPO`), run `BenchmarkApp.exe --mcp-command` there and run the command it prints."
+* **A client that reads an `mcpServers` block** (Claude Desktop and others). Paste what `BenchmarkApp.exe --mcp-config | Out-String` prints into the client's configuration file. It looks like this:
+
+  ```json
+  {
+    "mcpServers": {
+      "eqapo-benchmark": {
+        "command": "C:\\path\\to\\BenchmarkApp.exe",
+        "args": ["--mcp"]
+      }
+    }
+  }
+  ```
+
+A chat in a web browser cannot start a program on your PC, so it cannot use the benchmark.
+
+| Tool | What it does |
+| --- | --- |
+| `list_devices` | Lists playback and recording devices with their GUID, kind, and whether XT processes them. Voicemeeter strips have no GUID and are not listed. |
+| `measure` | Measures a configuration and answers with the record **Save record** writes. `config` and `device` default to the installed `config.txt` and the default playback device; `format` (sample rate, channels, buffer frames) measures without a device; `seconds` is 1 to 300, 10 by default. |
+| `save_impulse_response` | Saves the configuration's impulse response to `wavPath`, with the file to `Include`. `maxSeconds` is 1 to 60, 10 by default. The file name may not contain `%` or a backtick. |
+
+One measurement runs at a time and takes as long as the seconds asked for. A cancelled measurement stops at the next buffer.
+
 The console program `Benchmark.exe` in the installation folder is unchanged; scripts that use it keep working.

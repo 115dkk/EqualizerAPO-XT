@@ -23,6 +23,22 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
   now says "The save needs 23.4 GB free on the drive."
   ([#648](https://github.com/115dkk/EqualizerAPO-XT/pull/648))
 
+- **AI agents can run the benchmark.** `BenchmarkApp.exe --mcp` is a Model
+  Context Protocol server over stdin and stdout: it opens no window and
+  measures with the code the window uses. Three tools: `list_devices`,
+  `measure` (answers with the same JSON record Save record writes; a format
+  can be given in place of a device, for a machine without one) and
+  `save_impulse_response`. It speaks protocol revision 2026-07-28 and the
+  handshake of 2025-11-25 and 2025-06-18. `BenchmarkApp.exe
+  --mcp-command` prints the Claude Code command that registers it and
+  `--mcp-config` the block for other clients, each with the program's own
+  path filled in; the wiki's Benchmark page shows both. A plug-in that writes to standard output cannot corrupt the
+  stream, but that was not tried with a real plug-in. Saving an impulse
+  response, from the window too, now refuses a destination that is the
+  configuration itself or a folder, and no longer removes files that happen
+  to carry its temporary names.
+  ([#649](https://github.com/115dkk/EqualizerAPO-XT/pull/649))
+
 - **The wiki has a Benchmark page.** It covers how to open EQ APO XT
   Benchmark, what the four verdicts and the six values mean, the conditions,
   saving a configuration as an impulse response and what that cannot
