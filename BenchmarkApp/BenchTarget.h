@@ -25,9 +25,9 @@ struct BenchDeviceEntry
 	QString name;
 	QString connection;
 	QString kind;
-	bool capture;
-	bool isDefault;
-	bool installed;
+	bool capture = false;
+	bool isDefault = false;
+	bool installed = false;
 };
 
 struct BenchTarget
