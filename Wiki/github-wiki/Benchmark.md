@@ -96,9 +96,9 @@ Register it with the path of `BenchmarkApp.exe` in your installation folder. In 
 
 | Tool | What it does |
 | --- | --- |
-| `list_devices` | Lists playback and recording devices with their GUID, kind, and whether XT processes them. |
+| `list_devices` | Lists playback and recording devices with their GUID, kind, and whether XT processes them. Voicemeeter strips have no GUID and are not listed. |
 | `measure` | Measures a configuration and answers with the record **Save record** writes. `config` and `device` default to the installed `config.txt` and the default playback device; `format` (sample rate, channels, buffer frames) measures without a device; `seconds` is 1 to 300, 10 by default. |
-| `save_impulse_response` | Saves the configuration's impulse response to `wavPath`, with the file to `Include`. `maxSeconds` is 1 to 60, 10 by default. |
+| `save_impulse_response` | Saves the configuration's impulse response to `wavPath`, with the file to `Include`. `maxSeconds` is 1 to 60, 10 by default. The file name may not contain `%` or a backtick. |
 
 One measurement runs at a time and takes as long as the seconds asked for. A cancelled measurement stops at the next buffer.
 

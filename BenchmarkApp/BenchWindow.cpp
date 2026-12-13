@@ -353,7 +353,7 @@ void BenchWindow::setTarget(const BenchTarget& newTarget)
 	for (unsigned frames : { 64u, 128u, 256u, 512u, 1024u, 2048u, 4096u })
 		bufferChoice->addItem(Bench::tr("%1 samples").arg(frames), frames);
 	if (target.deviceBufferFrames == 0)
-		bufferChoice->setCurrentIndex(3);
+		bufferChoice->setCurrentIndex(bufferChoice->findData(BenchTarget::asioFallbackBufferFrames));
 	bufferChoice->setVisible(target.asio);
 	bufferLabel->setVisible(target.asio);
 
@@ -365,7 +365,7 @@ void BenchWindow::setTarget(const BenchTarget& newTarget)
 unsigned BenchWindow::chosenBufferFrames() const
 {
 	const unsigned chosen = target.asio ? bufferChoice->currentData().toUInt() : 0;
-	return chosen != 0 ? chosen : target.bufferFrames();
+	return chosen != 0 ? chosen : target.defaultBufferFrames();
 }
 
 // The window before anything was measured.

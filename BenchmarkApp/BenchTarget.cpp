@@ -128,6 +128,8 @@ QVector<BenchDeviceEntry> BenchTarget::devices()
 	QVector<BenchDeviceEntry> entries;
 	for (const auto& info : allDevices())
 	{
+		if (info->getDeviceGuid().empty())
+			continue;
 		entries.append(BenchDeviceEntry{ QString::fromStdWString(info->getDeviceGuid()),
 			QString::fromStdWString(info->getDeviceName()), QString::fromStdWString(info->getConnectionName()),
 			kindName(info->kind()), info->isInput(), info->isDefaultDevice(), info->isInstalled() });

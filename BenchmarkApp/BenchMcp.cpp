@@ -6,16 +6,23 @@
 
 #include "BenchMcp.h"
 
-#include <chrono>
+#include <algorithm>
+#include <atomic>
+#include <cctype>
 #include <cmath>
+#include <condition_variable>
 #include <cstdio>
+#include <cstring>
+#include <deque>
 #include <filesystem>
+#include <functional>
 #include <limits>
-#include <semaphore>
+#include <mutex>
 #include <thread>
 
 #include <QApplication>
 #include <QDateTime>
+#include <QHash>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -27,6 +34,7 @@
 
 #include "BenchRunner.h"
 #include "BenchTarget.h"
+#include "services/logging/Logging.h"
 #include "version.h"
 
 namespace
@@ -42,10 +50,22 @@ const QString instructions = QStringLiteral(
 	"Measures whether an Equalizer APO XT configuration plays on an audio device without dropouts. "
 	"Nothing is played: a test signal is processed at real-time pace and each buffer's processing time is recorded. "
 	"Call list_devices to choose a device, then measure. In the record, verdict.dropouts true means at least one "
-	"buffer took longer than limitMs; verdict.tight means the slowest buffer used more than 80% of it; "
-	"verdict.clipping means the output went over full scale. skippedLines lists configuration lines the engine "
+	"buffer took longer than limitMs. verdict.tight means no buffer went over but the slowest used more than 80% "
+	"of limitMs. verdict.clipping means the output went over full scale. When stopped is true the run was cut "
+	"short and the verdict fields say nothing. skippedLines lists configuration lines the engine "
 	"could not use; they are left out of the measurement and of real playback. A measurement takes as long as "
 	"the seconds asked for and loads this machine's CPU, so do not run two at once.");
+
+// What a client may make this process hold. A request line longer than
+// maxLineBytes is refused; the reader stops reading while more than
+// maxInboxBytes of lines wait for the Qt thread; calls beyond maxPendingCalls
+// are answered as busy; and when replies worth maxOutboxBytes wait for a
+// client that does not read them, the server ends with stalledClientExit.
+constexpr qsizetype maxLineBytes = 1 << 20;
+constexpr size_t maxInboxBytes = size_t(4) << 20;
+constexpr size_t maxOutboxBytes = size_t(16) << 20;
+constexpr qsizetype maxPendingCalls = 32;
+constexpr int stalledClientExit = 4;
 
 QJsonObject serverInfo()
 {
@@ -103,13 +123,16 @@ QJsonArray toolDefinitions()
 	QJsonObject common{
 		{ "config", QJsonObject{ { "type", "string" }, { "description", "Configuration file path. Defaults to the installed config.txt." } } },
 		{ "device", QJsonObject{ { "type", "string" }, { "description", "GUID from list_devices. Defaults to the default playback device." } } },
-		{ "capture", QJsonObject{ { "type", "boolean" }, { "default", false }, { "description", "Select the recording entry for this GUID." } } },
+		{ "capture", QJsonObject{ { "type", "boolean" }, { "default", false }, { "description", "Select the recording entry for this GUID. Needs device." } } },
 		{ "format", format } };
 	QJsonObject measure = common;
 	measure["seconds"] = QJsonObject{ { "type", "number" }, { "minimum", 1 }, { "maximum", 300 }, { "default", 10 } };
-	measure["bufferFrames"] = frames;
+	QJsonObject override = frames;
+	override["description"] = "Buffer size in frames, instead of the one the device works with.";
+	measure["bufferFrames"] = override;
 	QJsonObject save = common;
-	save["wavPath"] = QJsonObject{ { "type", "string" }, { "description", "Absolute output path ending in .wav. Replaces an existing WAV." } };
+	save["bufferFrames"] = override;
+	save["wavPath"] = QJsonObject{ { "type", "string" }, { "description", "Absolute output path ending in .wav, without % or ` in the file name. Replaces an existing WAV." } };
 	save["maxSeconds"] = QJsonObject{ { "type", "number" }, { "minimum", 1 }, { "maximum", 60 }, { "default", 10 } };
 	const QJsonObject exclusive{ { "required", QJsonArray{ "device", "format" } } };
 	return {
@@ -118,7 +141,7 @@ QJsonArray toolDefinitions()
 			{ "inputSchema", QJsonObject{ { "type", "object" }, { "additionalProperties", false } } },
 			{ "outputSchema", objectSchema({ { "devices", arrayOf(device) } }) } },
 		QJsonObject{ { "name", "measure" },
-			{ "description", "Time a test signal through the configuration without playing sound. Returns the benchmark record. bufferFrames overrides the buffer size." },
+			{ "description", "Time a test signal through the configuration without playing sound. Returns the benchmark record." },
 			{ "inputSchema", QJsonObject{ { "type", "object" }, { "properties", measure }, { "additionalProperties", false }, { "not", exclusive } } },
 			{ "outputSchema", record } },
 		QJsonObject{ { "name", "save_impulse_response" },
@@ -169,31 +192,48 @@ QString checkFields(const QJsonObject& fields, const QJsonObject& schema)
 	return {};
 }
 
-QString checkArguments(const QString& name, const QJsonObject& args)
+const QJsonObject* findTool(const QString& name)
 {
-	static const auto tools = toolDefinitions();
-	for (const auto& entry : tools)
+	static const QJsonArray tools = toolDefinitions();
+	static QHash<QString, QJsonObject> byName;
+	if (byName.isEmpty())
 	{
-		const auto tool = entry.toObject();
-		if (tool.value("name") != name)
-			continue;
-		const auto problem = checkFields(args, tool.value("inputSchema").toObject());
-		if (!problem.isEmpty())
-			return problem;
-		if (args.contains("device") && args.contains("format"))
-			return "Choose either device or format, not both";
-		if (name == "save_impulse_response")
-		{
-			// QDir also accepts drive-relative paths like C:out.wav.
-			const QString path = args.value("wavPath").toString();
-			const std::filesystem::path file(path.toStdWString());
-			if (!file.is_absolute() || !path.endsWith(".wav", Qt::CaseInsensitive)
-				|| file.relative_path().native().find_first_of(L":\r\n") != std::wstring::npos)
-				return "Use an absolute wavPath ending in .wav";
-		}
-		return {};
+		for (const auto& entry : tools)
+			byName.insert(entry.toObject().value("name").toString(), entry.toObject());
 	}
-	return "Unknown tool: " + name;
+	const auto found = byName.constFind(name);
+	return found == byName.constEnd() ? nullptr : &*found;
+}
+
+// What is wrong with the arguments of a known tool, in words the calling
+// model can act on; empty when they can be used.
+QString checkArguments(const QString& name, const QJsonObject& tool, const QJsonObject& args)
+{
+	const auto problem = checkFields(args, tool.value("inputSchema").toObject());
+	if (!problem.isEmpty())
+		return problem;
+	const bool device = args.contains("device");
+	const bool format = args.contains("format");
+	if (device && format)
+		return "Give either device or format, not both.";
+	if (device && args.value("device").toString().trimmed().isEmpty())
+		return "device must not be empty. Give a GUID from list_devices, or leave device out for the default playback device.";
+	if (args.value("capture").toBool() && (!device || format))
+		return "capture needs a device GUID from list_devices. Add device, or leave capture out.";
+	if (name == "save_impulse_response")
+	{
+		// QDir also accepts drive-relative paths like C:out.wav.
+		const QString path = args.value("wavPath").toString();
+		const std::filesystem::path file(path.toStdWString());
+		if (!file.is_absolute() || !path.endsWith(".wav", Qt::CaseInsensitive)
+			|| file.relative_path().native().find_first_of(L":\r\n") != std::wstring::npos)
+			return "wavPath must be an absolute path of a file ending in .wav.";
+		// The line that plays the response names the file, and the
+		// configuration reader expands these two characters there.
+		if (file.filename().native().find_first_of(L"%`") != std::wstring::npos)
+			return "The file name in wavPath must not contain % or `: the Include line for the saved response would not find the file. Choose another name.";
+	}
+	return {};
 }
 
 QJsonObject listDevices()
@@ -218,9 +258,66 @@ BenchTarget resolveTarget(const QJsonObject& args)
 	return BenchTarget::resolve(config, args.value("device").toString(), args.value("capture").toBool());
 }
 
+// A request id, a progress token: a string, or an integer every JSON reader
+// keeps exactly (up to 2^53 either way).
 bool identifier(const QJsonValue& value)
 {
-	return value.isString() || (value.isDouble() && std::trunc(value.toDouble()) == value.toDouble());
+	if (value.isString())
+		return true;
+	if (!value.isDouble())
+		return false;
+	constexpr qint64 limit = qint64(1) << 53;
+	const double number = value.toDouble();
+	if (std::trunc(number) != number || std::fabs(number) > double(limit))
+		return false;
+	// An integer just past the limit becomes the limit as a double.
+	const qint64 integer = value.toInteger(0);
+	return integer >= -limit && integer <= limit;
+}
+
+// 8 and 8.0 are one id.
+bool sameIdentifier(const QJsonValue& first, const QJsonValue& second)
+{
+	if (first.isString() || second.isString())
+		return first.isString() && second.isString() && first.toString() == second.toString();
+	return first.toDouble() == second.toDouble();
+}
+
+// QJsonDocument reads "\q" as "q". RFC 8259 allows these escapes only, and no
+// raw control character inside a string.
+bool strictStrings(const QByteArray& line)
+{
+	bool inString = false;
+	for (qsizetype index = 0; index < line.size(); ++index)
+	{
+		const unsigned char character = static_cast<unsigned char>(line[index]);
+		if (!inString)
+			inString = character == '"';
+		else if (character == '"')
+			inString = false;
+		else if (character < 0x20)
+			return false;
+		else if (character == '\\')
+		{
+			if (++index >= line.size())
+				return false;
+			const char escape = line[index];
+			if (escape == 'u')
+			{
+				if (index + 4 >= line.size())
+					return false;
+				for (int digit = 1; digit <= 4; ++digit)
+				{
+					if (!std::isxdigit(static_cast<unsigned char>(line[index + digit])))
+						return false;
+				}
+				index += 4;
+			}
+			else if (escape == '\0' || std::strchr("\"\\/bfnrt", escape) == nullptr)
+				return false;
+		}
+	}
+	return true;
 }
 
 struct Request
@@ -235,23 +332,166 @@ struct Call
 	QString name;
 	QJsonObject args;
 	QJsonValue token;
+	quint64 serial = 0;
+};
+
+// Writes the protocol on a thread of its own, so a client that reads slowly
+// or not at all never holds up the Qt thread: cancellation, ping and the
+// plug-ins' calls into that thread go on meanwhile.
+class Writer
+{
+public:
+	Writer(HANDLE outputPipe, std::function<void()> whenLost)
+		: pipe(outputPipe), lost(std::move(whenLost)), thread([this] { run(); })
+	{
+	}
+
+	~Writer()
+	{
+		close();
+	}
+
+	// False: the client has not read for so long that the allowance is used
+	// up. call marks the progress messages of one call (0: none).
+	bool post(const QByteArray& bytes, quint64 call)
+	{
+		// A record can be larger than the whole allowance (a long run in small
+		// buffers). It is charged a quarter of it, so one large reply never
+		// ends the server by itself while unread replies still add up.
+		const size_t charge = (std::min)(size_t(bytes.size()), maxOutboxBytes / 4);
+		{
+			std::lock_guard<std::mutex> lock(mutex);
+			if (ending)
+				return true;
+			if (charged + charge > maxOutboxBytes)
+				return false;
+			charged += charge;
+			waiting.push_back(Entry{ bytes, call, charge });
+		}
+		wake.notify_one();
+		return true;
+	}
+
+	// Takes back the progress messages of a call that have not gone out.
+	void drop(quint64 call)
+	{
+		std::lock_guard<std::mutex> lock(mutex);
+		for (auto entry = waiting.begin(); entry != waiting.end(); )
+		{
+			if (entry->call == call)
+			{
+				charged -= entry->charge;
+				entry = waiting.erase(entry);
+			}
+			else
+				++entry;
+		}
+	}
+
+	// Ends the thread. With flush, what already waits may still leave for half
+	// a second; a write the client does not take is then interrupted.
+	void close(bool flush = true)
+	{
+		if (!thread.joinable())
+			return;
+		{
+			std::lock_guard<std::mutex> lock(mutex);
+			ending = true;
+		}
+		wake.notify_all();
+		const HANDLE handle = thread.native_handle();
+		if (!flush || WaitForSingleObject(handle, 500) == WAIT_TIMEOUT)
+		{
+			abandoned.store(true);
+			wake.notify_all();
+			while (WaitForSingleObject(handle, 10) == WAIT_TIMEOUT)
+				CancelIoEx(pipe, nullptr);
+		}
+		thread.join();
+	}
+
+private:
+	struct Entry
+	{
+		QByteArray bytes;
+		quint64 call = 0;
+		size_t charge = 0;
+	};
+
+	void run()
+	{
+		for (;;)
+		{
+			Entry entry;
+			{
+				std::unique_lock<std::mutex> lock(mutex);
+				wake.wait(lock, [this] { return ending || !waiting.empty(); });
+				if (waiting.empty() || abandoned.load())
+					return;
+				entry = std::move(waiting.front());
+				waiting.pop_front();
+			}
+			qsizetype offset = 0;
+			while (offset < entry.bytes.size())
+			{
+				DWORD written = 0;
+				const DWORD size = static_cast<DWORD>(qMin<qsizetype>(entry.bytes.size() - offset, 65536));
+				if (abandoned.load() || !WriteFile(pipe, entry.bytes.constData() + offset, size, &written, nullptr) || written == 0)
+				{
+					// The pipe is gone, or the close gave up on it. Nothing
+					// more is written; later messages are dropped.
+					const bool closing = abandoned.load();
+					{
+						std::lock_guard<std::mutex> lock(mutex);
+						ending = true;
+					}
+					if (!closing)
+						lost();
+					return;
+				}
+				offset += written;
+			}
+			std::lock_guard<std::mutex> lock(mutex);
+			charged -= entry.charge;
+		}
+	}
+
+	HANDLE pipe;
+	std::function<void()> lost;
+	std::mutex mutex;
+	std::condition_variable wake;
+	std::deque<Entry> waiting;
+	size_t charged = 0;
+	bool ending = false;
+	std::atomic<bool> abandoned{ false };
+	std::thread thread;
 };
 
 class Server : public QObject
 {
 public:
-	explicit Server(HANDLE pipe) : output(pipe)
+	explicit Server(HANDLE pipe)
+		: writer(pipe, [this] { QMetaObject::invokeMethod(this, &Server::finish, Qt::QueuedConnection); })
 	{
 		connect(&runner, &BenchRunner::sessionFinished, this, &Server::sessionFinished);
 		connect(&runner, &BenchRunner::responseFinished, this, &Server::responseFinished);
 		connect(&timer, &QTimer::timeout, this, &Server::progress);
 	}
 
+	// What was queued before the end may still leave, within the writer's
+	// bound, before the runner is waited for.
+	~Server() override
+	{
+		writer.close();
+	}
+
 	void receive(const QByteArray& line);
+	void refuseLine();
 	void finish();
 
 private:
-	void send(const QJsonObject& message);
+	void send(const QJsonObject& message, quint64 call = 0);
+	void giveUp();
 	void error(const QJsonValue& id, int code, const QString& message, const QJsonObject& data = {});
 	void result(const Request& request, QJsonObject body, bool cacheable = false);
 	void cancel(const QJsonValue& id);
@@ -259,13 +499,14 @@ private:
 	void progress();
 	void sessionFinished();
 	void responseFinished();
-	void success(const QJsonObject& document, const QString& original = {});
-	void failure(const QString& reason);
+	void success(const Request& request, const QJsonObject& document, const QString& original = {});
+	void failure(const Request& request, const QString& reason);
 
-	HANDLE output;
+	Writer writer;
 	enum class Phase { Initial, Initializing, Ready } phase = Phase::Initial;
 	QQueue<Call> pending;
 	Call active;
+	quint64 lastSerial = 0;
 	BenchTarget target;
 	unsigned frames = 0;
 	double total = 0;
@@ -276,21 +517,31 @@ private:
 	QTimer timer;
 };
 
-void Server::send(const QJsonObject& message)
+// Never waits for the client: the message is handed to the writer.
+void Server::send(const QJsonObject& message, quint64 call)
 {
-	const QByteArray bytes = QJsonDocument(message).toJson(QJsonDocument::Compact) + '\n';
-	qsizetype offset = 0;
-	while (offset < bytes.size())
-	{
-		DWORD written = 0;
-		const DWORD size = static_cast<DWORD>(qMin<qsizetype>(bytes.size() - offset, 65536));
-		if (!WriteFile(output, bytes.constData() + offset, size, &written, nullptr) || written == 0)
-		{
-			finish();
-			return;
-		}
-		offset += written;
-	}
+	if (!closing && !writer.post(QJsonDocument(message).toJson(QJsonDocument::Compact) + '\n', call))
+		giveUp();
+}
+
+// The client sends requests and reads no replies. Holding ever more of them
+// helps nobody: the measurement stops and the process ends as failed.
+void Server::giveUp()
+{
+	closing = true;
+	pending.clear();
+	timer.stop();
+	runner.stop();
+	writer.close(false);
+	LogFStatic(L"MCP: the client stopped reading replies (%u MiB of them are waiting), so the server ends",
+		static_cast<unsigned>(maxOutboxBytes >> 20));
+	QCoreApplication::exit(stalledClientExit);
+}
+
+void Server::refuseLine()
+{
+	if (!closing)
+		error(QJsonValue::Null, -32600, QStringLiteral("Invalid request: a line is longer than %1 bytes").arg(maxLineBytes));
 }
 
 void Server::error(const QJsonValue& id, int code, const QString& message, const QJsonObject& data)
@@ -322,7 +573,7 @@ void Server::receive(const QByteArray& line)
 		return;
 	QJsonParseError parse;
 	const auto message = QJsonValue::fromJson(line, &parse).toObject();
-	if (parse.error != QJsonParseError::NoError)
+	if (parse.error != QJsonParseError::NoError || !strictStrings(line))
 		return error(QJsonValue::Null, -32700, "Parse error");
 	const auto id = message.value("id");
 	const auto method = message.value("method");
@@ -384,28 +635,44 @@ void Server::receive(const QByteArray& line)
 	if (!name.isString() || (params.contains("arguments") && !params.value("arguments").isObject())
 		|| (!token.isUndefined() && !identifier(token)))
 		return error(id, -32602, "Expected a tool name, optional arguments object and optional string or integer progressToken");
+	const QJsonObject* tool = findTool(name.toString());
+	if (tool == nullptr)
+		return error(id, -32602, "Unknown tool: " + name.toString());
+	// From here on the call is a tool's to answer: what is wrong with its
+	// arguments, or that too much is waiting, is a result the model can act
+	// on, sent at once under this call's id whatever else is running.
 	const auto args = params.value("arguments").toObject();
-	const QString problem = checkArguments(name.toString(), args);
+	const QString problem = checkArguments(name.toString(), *tool, args);
 	if (!problem.isEmpty())
-		return error(id, -32602, problem);
-	pending.enqueue({ request, name.toString(), args, token });
+		return failure(request, problem);
+	if (pending.size() >= maxPendingCalls)
+		return failure(request, QStringLiteral("busy: %1 measurements are already queued. Wait for their results, then call again.")
+			.arg(pending.size()));
+	pending.enqueue({ request, name.toString(), args, token, ++lastSerial });
 	startNext();
 }
 
 void Server::cancel(const QJsonValue& id)
 {
-	if (runner.busy() && active.request.id == id)
+	if (runner.busy() && sameIdentifier(active.request.id, id))
 	{
 		cancelled = true;
 		timer.stop();
 		runner.stop();
+		// Progress that has not left yet would be a message after the cancellation.
+		writer.drop(active.serial);
 	}
 	else
-		pending.removeIf([&id](const Call& call) { return call.request.id == id; });
+		pending.removeIf([&id](const Call& call) { return sameIdentifier(call.request.id, id); });
 }
 
+// stdin reached its end: that is the client's shutdown. Replies still owed
+// are dropped, as the transport says of a closed stream; only what is already
+// queued for writing may still leave (see Writer::close).
 void Server::finish()
 {
+	if (closing)
+		return;
 	closing = true;
 	pending.clear();
 	timer.stop();
@@ -413,16 +680,16 @@ void Server::finish()
 	QCoreApplication::quit();
 }
 
-void Server::success(const QJsonObject& document, const QString& original)
+void Server::success(const Request& request, const QJsonObject& document, const QString& original)
 {
 	const QString text = original.isEmpty() ? QString::fromUtf8(QJsonDocument(document).toJson(QJsonDocument::Compact)) : original;
-	result(active.request, { { "content", QJsonArray{ QJsonObject{ { "type", "text" }, { "text", text } } } },
+	result(request, { { "content", QJsonArray{ QJsonObject{ { "type", "text" }, { "text", text } } } },
 		{ "structuredContent", document }, { "isError", false } });
 }
 
-void Server::failure(const QString& reason)
+void Server::failure(const Request& request, const QString& reason)
 {
-	result(active.request, { { "content", QJsonArray{ QJsonObject{ { "type", "text" }, { "text", reason } } } },
+	result(request, { { "content", QJsonArray{ QJsonObject{ { "type", "text" }, { "text", reason } } } },
 		{ "isError", true } });
 }
 
@@ -435,28 +702,28 @@ void Server::startNext()
 		lastProgress = -1;
 		if (active.name == "list_devices")
 		{
-			success(listDevices());
+			success(active.request, listDevices());
 			continue;
 		}
 		target = resolveTarget(active.args);
 		if (!target.deviceFound)
 		{
-			failure("Device not found. Call list_devices and check the GUID and capture direction, or use format.");
+			failure(active.request, "Device not found. Call list_devices and check the GUID and capture direction, or use format.");
 			continue;
 		}
 		if (target.configPath.isEmpty())
 		{
-			failure("No installed config.txt was found. Set config to a readable configuration file.");
+			failure(active.request, "No installed config.txt was found. Set config to a readable configuration file.");
 			continue;
 		}
-		frames = active.args.contains("bufferFrames") ? unsigned(active.args.value("bufferFrames").toInt()) : target.bufferFrames();
+		frames = active.args.contains("bufferFrames") ? unsigned(active.args.value("bufferFrames").toInt()) : target.defaultBufferFrames();
 		if (active.name == "measure")
 		{
 			total = active.args.value("seconds").toDouble(10);
 			const double frameCount = total * target.setup.sampleRate;
 			if (frameCount < frames)
 			{
-				failure("No whole audio buffer fits. Increase seconds or reduce bufferFrames.");
+				failure(active.request, "No whole audio buffer fits. Increase seconds or reduce bufferFrames.");
 				continue;
 			}
 			// The sweep and the output each hold the entire run, and the
@@ -467,7 +734,7 @@ void Server::startNext()
 			if (samples > std::numeric_limits<unsigned>::max() || (GlobalMemoryStatusEx(&memory)
 				&& samples * 2 * sizeof(float) > static_cast<double>(memory.ullAvailPhys)))
 			{
-				failure("The audio buffers are too large for this machine. Reduce seconds, sampleRate or channels.");
+				failure(active.request, "The audio buffers are too large for this machine. Reduce seconds, sampleRate or channels.");
 				continue;
 			}
 			runner.startSession(target.sessionRequest(frames, total));
@@ -497,7 +764,7 @@ void Server::progress()
 		return;
 	lastProgress = value;
 	send({ { "jsonrpc", "2.0" }, { "method", "notifications/progress" },
-		{ "params", QJsonObject{ { "progressToken", active.token }, { "progress", value }, { "total", total } } } });
+		{ "params", QJsonObject{ { "progressToken", active.token }, { "progress", value }, { "total", total } } } }, active.serial);
 }
 
 void Server::sessionFinished()
@@ -511,14 +778,14 @@ void Server::sessionFinished()
 		if (!measured.loaded && !measured.stopped)
 		{
 			const auto reason = measured.loadFailure.line > 0 ? eapo::bench::describeLine(measured.loadFailure) : measured.loadError;
-			failure("Check the configuration file and retry: " + QString::fromStdWString(reason));
+			failure(active.request, "Check the configuration file and retry: " + QString::fromStdWString(reason));
 		}
 		else
 		{
 			progress();
 			const auto subject = target.recordSubject(frames, total, QDateTime::currentDateTimeUtc().toString(Qt::ISODate));
 			const auto json = QByteArray::fromStdString(eapo::bench::recordJson(subject, measured));
-			success(QJsonDocument::fromJson(json).object(), QString::fromUtf8(json));
+			success(active.request, QJsonDocument::fromJson(json).object(), QString::fromUtf8(json));
 		}
 	}
 	startNext();
@@ -536,46 +803,86 @@ void Server::responseFinished()
 			QJsonArray skipped;
 			for (const auto& note : response.skippedLines)
 				skipped.append(QString::fromStdWString(eapo::bench::describeLine(note)));
-			success({ { "saved", true }, { "wavPath", active.args.value("wavPath") }, { "includeFile", response.includeName },
+			success(active.request, { { "saved", true }, { "wavPath", active.args.value("wavPath") }, { "includeFile", response.includeName },
 				{ "includeLine", "Include: " + response.includeName }, { "reachedLimit", response.reachedLimit }, { "skippedLines", skipped } });
 		}
 		else if (response.stopped)
-			failure("Saving was cancelled. Retry to generate the impulse response.");
+			failure(active.request, "Saving was cancelled. Retry to generate the impulse response.");
 		else if (response.tooLong)
-			failure("The impulse response is too long to play. Lower maxSeconds.");
+			failure(active.request, "The impulse response is too long to play. Lower maxSeconds.");
 		else if (response.diskFull && response.requiredBytes != 0)
-			failure(QStringLiteral("Saving needs %1 bytes free. Free space or use a different drive.").arg(response.requiredBytes));
+			failure(active.request, QStringLiteral("Saving needs %1 bytes free. Free space or use a different drive.").arg(response.requiredBytes));
 		else if (response.diskFull)
-			failure("Not enough disk space. Free space or use a different drive.");
+			failure(active.request, "Not enough disk space. Free space or use a different drive.");
 		else
-			failure("Check the configuration and WAV destination, then retry: " + response.error);
+			failure(active.request, "Check the configuration and WAV destination, then retry: " + response.error);
 	}
 	startNext();
 }
 
+// Lines the reader has handed to the Qt thread and that thread has not yet
+// dealt with.
+struct Inbox
+{
+	std::mutex mutex;
+	std::condition_variable_any room;
+	size_t bytes = 0;
+};
+
 // Win32 handles work even if the GUI subsystem has no CRT stdin. ReadFile
 // returns available pipe bytes without waiting to fill the whole buffer.
-void readLines(std::stop_token stop, Server& server)
+// Each byte is looked at once; a line past maxLineBytes is not kept, and is
+// refused when its end arrives.
+void readLines(std::stop_token stop, Server& server, Inbox& inbox)
 {
 	const HANDLE input = GetStdHandle(STD_INPUT_HANDLE);
-	QByteArray partial;
+	// Waits while too much is outstanding: the pipe then fills and the client
+	// waits in turn, so nothing grows here whatever is sent.
+	const auto post = [&](const QByteArray& line, bool oversized) {
+		const size_t charge = size_t(line.size()) + 64;
+		{
+			std::unique_lock<std::mutex> lock(inbox.mutex);
+			if (!inbox.room.wait(lock, stop, [&inbox] { return inbox.bytes <= maxInboxBytes; }))
+				return;
+			inbox.bytes += charge;
+		}
+		QMetaObject::invokeMethod(&server, [&server, &inbox, line, oversized, charge]() {
+			if (oversized)
+				server.refuseLine();
+			else
+				server.receive(line);
+			{
+				std::lock_guard<std::mutex> lock(inbox.mutex);
+				inbox.bytes -= charge;
+			}
+			inbox.room.notify_one();
+		}, Qt::QueuedConnection);
+	};
+
+	QByteArray line;
+	bool oversized = false;
 	char bytes[8192];
 	DWORD count = 0;
 	while (!stop.stop_requested() && ReadFile(input, bytes, sizeof(bytes), &count, nullptr) && count != 0)
 	{
-		partial.append(bytes, count);
-		qsizetype start = 0;
-		for (;;)
+		for (DWORD position = 0; position < count; )
 		{
-			const auto newline = partial.indexOf('\n', start);
-			if (newline < 0)
+			const void* newline = std::memchr(bytes + position, '\n', count - position);
+			const DWORD end = newline != nullptr ? static_cast<DWORD>(static_cast<const char*>(newline) - bytes) : count;
+			if (!oversized && line.size() + qsizetype(end - position) > maxLineBytes)
+			{
+				oversized = true;
+				line = QByteArray();
+			}
+			if (!oversized)
+				line.append(bytes + position, qsizetype(end - position));
+			if (newline == nullptr)
 				break;
-			QMetaObject::invokeMethod(&server, [&server, line = partial.sliced(start, newline - start)]() {
-				server.receive(line);
-			}, Qt::QueuedConnection);
-			start = newline + 1;
+			post(line, oversized);
+			line = QByteArray();
+			oversized = false;
+			position = end + 1;
 		}
-		partial.remove(0, start);
 	}
 	QMetaObject::invokeMethod(&server, &Server::finish, Qt::QueuedConnection);
 }
@@ -601,21 +908,16 @@ bool BenchMcp::reserveOutput()
 int BenchMcp::run(QApplication& app) const
 {
 	app.setQuitOnLastWindowClosed(false);
+	Inbox inbox;
 	Server server(output);
-	std::binary_semaphore exited(0);
-	std::jthread reader([&](std::stop_token stop) {
-		readLines(stop, server);
-		// EOF may mean the client stopped draining stdout too. Give the
-		// last reply time to leave, then unblock only our private pipe.
-		while (!exited.try_acquire_for(std::chrono::milliseconds(250)))
-			CancelIoEx(output, nullptr);
-	});
+	std::jthread reader([&](std::stop_token stop) { readLines(stop, server, inbox); });
 	const int status = app.exec();
-	exited.release();
-	// Normally the reader has already seen EOF. If stdout broke first,
+	// Normally the reader has already seen EOF. If the server ended first,
 	// interrupt a pending read as well, including one just about to start.
+	// The reader is gone before the server it posts to.
 	reader.request_stop();
 	while (WaitForSingleObject(reader.native_handle(), 10) == WAIT_TIMEOUT)
 		CancelSynchronousIo(reader.native_handle());
+	reader.join();
 	return status;
 }

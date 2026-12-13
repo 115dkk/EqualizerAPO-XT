@@ -18,6 +18,8 @@
 	device. The window follows the Editor's skin and language.
 
 	--mcp serves benchmark tools over stdin and stdout without a window.
+	It ends with 0 when stdin closes, and with 4 when the client sends
+	requests but has stopped reading the replies.
 
 	--scene shows a canned scene instead of measuring, and --shots renders
 	every canned scene for every skin in both finishes on whatever platform

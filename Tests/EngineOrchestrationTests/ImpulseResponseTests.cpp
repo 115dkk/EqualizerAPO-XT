@@ -8,6 +8,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdint>
+#include <cwctype>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -293,18 +294,47 @@ TEST_CASE(EngineOrchestrationTests, testImpulseResponseProgressCanStop)
 
 namespace
 {
+// The temporary files of a save: "<path>.<anything><suffix>" beside path. A
+// file named exactly "<path><suffix>" is not one of them.
+bool hasTemporary(const std::wstring& path, const std::wstring& suffix)
+{
+	const std::filesystem::path wav(path);
+	const std::wstring prefix = wav.filename().native() + L".";
+	std::error_code error;
+	for (const auto& entry : std::filesystem::directory_iterator(wav.parent_path(), error))
+	{
+		const std::wstring name = entry.path().filename().native();
+		if (name.size() > prefix.size() + suffix.size() && name.compare(0, prefix.size(), prefix) == 0
+			&& name.compare(name.size() - suffix.size(), suffix.size(), suffix) == 0)
+			return true;
+	}
+	return false;
+}
+
 void expectNoScratch(test::Harness& harness, const std::wstring& path)
 {
-	harness.expectFalse(std::filesystem::exists(path + L".measuring"), "the scratch file was removed");
-	harness.expectFalse(std::filesystem::exists(path + L".saving"), "the unfinished WAV was removed");
+	harness.expectFalse(hasTemporary(path, L".measuring"), "the scratch file was removed");
+	harness.expectFalse(hasTemporary(path, L".saving"), "the unfinished WAV was removed");
+}
+
+std::string fileBytes(const std::wstring& path)
+{
+	std::ifstream file(std::filesystem::path(path), std::ios::binary);
+	return std::string{std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
+}
+
+// Files a person or another save left beside the destination under the names
+// the save once used are not this save's to touch.
+void expectBystanders(test::Harness& harness, const std::wstring& path)
+{
+	harness.expectEqual(fileBytes(path + L".measuring"), std::string("stale"), "a file named like the old scratch file is untouched");
+	harness.expectEqual(fileBytes(path + L".saving"), std::string("stale"), "a file named like the old unfinished WAV is untouched");
 }
 
 void expectOriginal(test::Harness& harness, const std::wstring& path)
 {
 	expectNoScratch(harness, path);
-	std::ifstream file(std::filesystem::path(path), std::ios::binary);
-	const std::string bytes{std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
-	harness.expectEqual(bytes, std::string("original"), "the previous destination survived byte for byte");
+	harness.expectEqual(fileBytes(path), std::string("original"), "the previous destination survived byte for byte");
 }
 
 void checkStreamedResponse(test::Harness& harness, const std::string& config, bool mixes)
@@ -316,8 +346,9 @@ void checkStreamedResponse(test::Harness& harness, const std::string& config, bo
 	writeConfig(harness, L"impulse-stream.wav.measuring", "stale");
 	writeConfig(harness, L"impulse-stream.wav.saving", "stale");
 	const auto saved = eapo::bench::saveImpulseResponse(request, path);
-	harness.require(saved.saved && saved.loaded, "a complete file replaces the old WAV despite stale scratch files");
+	harness.require(saved.saved && saved.loaded, "a complete file replaces the old WAV beside files of the old scratch names");
 	expectNoScratch(harness, path);
+	expectBystanders(harness, path);
 	harness.expectEqual(saved.frames, measured.frames, "saved and measured lengths agree");
 	harness.expectEqual(saved.fileChannels, mixes ? 4u : 2u, "the WAV has the requested channel layout");
 	harness.expectEqual(saved.mixesChannels, measured.mixesChannels, "mixing agrees with the reference");
@@ -349,6 +380,8 @@ TEST_CASE(EngineOrchestrationTests, testImpulseResponseCleansUpWhenEitherFileRun
 {
 	const auto config = writeConfig(harness, L"impulse-space.txt", "Delay: 400 ms\n");
 	const auto path = writeConfig(harness, L"impulse-space.wav", "original");
+	writeConfig(harness, L"impulse-space.wav.measuring", "stale");
+	writeConfig(harness, L"impulse-space.wav.saving", "stale");
 	auto request = impulseRequest(config, 0.5);
 	constexpr unsigned long long scratchBytes = impulseSampleRate / 2 * impulseChannels * impulseChannels * sizeof(float);
 	double lastProgress = 0.0;
@@ -359,6 +392,7 @@ TEST_CASE(EngineOrchestrationTests, testImpulseResponseCleansUpWhenEitherFileRun
 	harness.expect(lastProgress > 0.0 && lastProgress < 0.9, "scratch ran out during rendering");
 	harness.expect(rendering.requiredBytes > scratchBytes, "the estimate includes both files");
 	expectOriginal(harness, path);
+	expectBystanders(harness, path);
 
 	request.scratchByteLimit = scratchBytes + 50000;
 	const auto assembling = eapo::bench::saveImpulseResponse(request, path);
@@ -366,6 +400,7 @@ TEST_CASE(EngineOrchestrationTests, testImpulseResponseCleansUpWhenEitherFileRun
 	harness.expect(lastProgress > 0.95 && lastProgress < 1.0, "the disk filled after the first WAV chunk");
 	harness.require(assembling.requiredBytes > request.scratchByteLimit, "the exact requirement includes the unfinished WAV");
 	expectOriginal(harness, path);
+	expectBystanders(harness, path);
 
 	request.scratchByteLimit = assembling.requiredBytes;
 	const auto retry = eapo::bench::saveImpulseResponse(request, path);
@@ -404,7 +439,7 @@ TEST_CASE(EngineOrchestrationTests, testImpulseResponseCleansUpWhenStoppedOrInte
 		request.progress = [&](double progress) {
 			if (progress < stopAfter)
 				return true;
-			sawWav = std::filesystem::exists(path + L".saving");
+			sawWav = hasTemporary(path, L".saving");
 			return false;
 		};
 		const auto stopped = eapo::bench::saveImpulseResponse(request, path);
@@ -452,6 +487,34 @@ TEST_CASE(EngineOrchestrationTests, testImpulseResponseDistinguishesBadPathAndSe
 	harness.expect(changed && !failed.saved && !failed.loaded && !failed.loadError.empty(),
 		"setup failure on the second input cancels the save after the first input wrote to scratch");
 	expectOriginal(harness, path);
+}
+
+TEST_CASE(EngineOrchestrationTests, testImpulseResponseRefusesToReplaceItsConfigurationOrAFolder)
+{
+	const std::string text = "Preamp: -6 dB\n";
+	const auto config = writeConfig(harness, L"impulse-self.txt", text);
+	const auto request = impulseRequest(config, 0.1);
+	// The same file under another spelling, and as the engine was given it.
+	const size_t nameAt = config.find_last_of(L"\\/") + 1;
+	std::wstring otherCase = config;
+	std::transform(otherCase.begin() + nameAt, otherCase.end(), otherCase.begin() + nameAt,
+		[](wchar_t character) { return static_cast<wchar_t>(towupper(character)); });
+	const std::wstring throughDot = config.substr(0, nameAt) + L".\\" + config.substr(nameAt);
+	for (const std::wstring& destination : {config, otherCase, throughDot})
+	{
+		const auto refused = eapo::bench::saveImpulseResponse(request, destination);
+		harness.expect(!refused.saved && !refused.diskFull && !refused.writeError.empty(),
+			"saving onto the configuration is refused as a write error");
+		harness.expectEqual(fileBytes(config), text, "the configuration is intact");
+		expectNoScratch(harness, config);
+	}
+
+	const std::wstring folder = testSubdirectory(L"impulse-folder.wav");
+	const auto refused = eapo::bench::saveImpulseResponse(request, folder);
+	harness.expect(!refused.saved && !refused.diskFull && !refused.writeError.empty(), "a folder is refused as a write error");
+	harness.expect(std::filesystem::is_directory(std::filesystem::path(folder)) && std::filesystem::is_empty(std::filesystem::path(folder)),
+		"the folder is still there and empty");
+	expectNoScratch(harness, folder);
 }
 
 TEST_CASE(EngineOrchestrationTests, testImpulseResponseKeepsSkippedStatementsAcrossIncludes)

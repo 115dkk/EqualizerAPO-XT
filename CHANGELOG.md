@@ -29,7 +29,10 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
   `save_impulse_response`. It speaks protocol revision 2026-07-28 and the
   handshake of 2025-11-25 and 2025-06-18. The wiki's Benchmark page shows how
   to register it. A plug-in that writes to standard output cannot corrupt the
-  stream, but that was not tried with a real plug-in.
+  stream, but that was not tried with a real plug-in. Saving an impulse
+  response, from the window too, now refuses a destination that is the
+  configuration itself or a folder, and no longer removes files that happen
+  to carry its temporary names.
   ([#649](https://github.com/115dkk/EqualizerAPO-XT/pull/649))
 
 - **The wiki has a Benchmark page.** It covers how to open EQ APO XT

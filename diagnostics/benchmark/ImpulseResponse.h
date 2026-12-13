@@ -76,6 +76,10 @@ ImpulseResult measureImpulseResponse(const ImpulseRequest& request);
 // Measures like measureImpulseResponse and saves the response as a 32-bit float WAV at wavPath.
 // Memory stays at a few buffers whatever the length: each input's answer goes to a scratch file
 // beside wavPath while it is rendered, and the WAV is assembled from it.
+// The scratch and the unfinished WAV get names of their own ("<wavPath>.<8 hex
+// digits>.measuring" and ".saving"), so no other file is deleted or overwritten on the way;
+// only the finished WAV replaces what was at wavPath. A wavPath that is the configuration
+// itself, or a folder, is refused with writeError before anything is written.
 ImpulseSaveResult saveImpulseResponse(const ImpulseRequest& request, const std::wstring& wavPath);
 
 std::vector<float> straightResponse(const ImpulseResult& result);
