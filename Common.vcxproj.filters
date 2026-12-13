@@ -314,6 +314,21 @@
     <ClInclude Include="audio\io\SndfileRAII.h">
       <Filter>audio</Filter>
     </ClInclude>
+    <ClInclude Include="spatial\LowFrequencyNormalizer.h">
+      <Filter>spatial</Filter>
+    </ClInclude>
+    <ClInclude Include="spatial\ObjectMixer.h">
+      <Filter>spatial</Filter>
+    </ClInclude>
+    <ClInclude Include="spatial\ObjectPacket.h">
+      <Filter>spatial</Filter>
+    </ClInclude>
+    <ClInclude Include="spatial\SpeakerLayout.h">
+      <Filter>spatial</Filter>
+    </ClInclude>
+    <ClInclude Include="spatial\VbapTable.h">
+      <Filter>spatial</Filter>
+    </ClInclude>
     <ClInclude Include="text\WideString.h">
       <Filter>text</Filter>
     </ClInclude>
@@ -725,6 +740,18 @@
     <ClCompile Include="services\registry\RegistrySettings.cpp">
       <Filter>services</Filter>
     </ClCompile>
+    <ClCompile Include="spatial\LowFrequencyNormalizer.cpp">
+      <Filter>spatial</Filter>
+    </ClCompile>
+    <ClCompile Include="spatial\ObjectMixer.cpp">
+      <Filter>spatial</Filter>
+    </ClCompile>
+    <ClCompile Include="spatial\SpeakerLayout.cpp">
+      <Filter>spatial</Filter>
+    </ClCompile>
+    <ClCompile Include="spatial\VbapTable.cpp">
+      <Filter>spatial</Filter>
+    </ClCompile>
     <ClCompile Include="text\WideString.cpp">
       <Filter>text</Filter>
     </ClCompile>
@@ -875,6 +902,9 @@
     </Filter>
     <Filter Include="services">
       <UniqueIdentifier>{04047531-aac1-4214-8078-fb270268dfe4}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="spatial">
+      <UniqueIdentifier>{ca61e40e-d11f-41b8-b141-30298b007d8c}</UniqueIdentifier>
     </Filter>
     <Filter Include="text">
       <UniqueIdentifier>{a986d11f-aac5-45ef-954e-f83f92cef11c}</UniqueIdentifier>

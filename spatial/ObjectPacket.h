@@ -1,0 +1,57 @@
+/*
+	This file is part of EqualizerAPO-XT, a system-wide equalizer.
+	Copyright (C) 2026 115dkk
+	Derived from the BIO renderer plug-in for Native Spatial Pipe, Copyright (C) 2026 Bio.
+	SPDX-License-Identifier: GPL-3.0-only
+*/
+
+#pragma once
+
+#include <bit>
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+
+namespace eapo::spatial
+{
+	enum class ObjectFlag : uint32_t
+	{
+		Fresh = 1u,
+		PositionValid = 4u,
+		Ends = 8u
+	};
+
+	// NSP renderer ABI 1, little endian. The packet need not be aligned.
+	struct ObjectRecord
+	{
+		uint32_t identity = 0;
+		uint32_t frames = 0;
+		uint32_t type = 0; // 1 for dynamic objects, otherwise an AudioObjectType mask.
+		uint32_t flags = 0;
+		float x = 0, y = 0, z = 0; // Right, up, back.
+		float gain = 1;
+	};
+
+	constexpr size_t objectRecordBytes = 32;
+	constexpr uint32_t maxObjectsPerBlock = 160;
+	constexpr uint32_t maxFramesPerBlock = 4096;
+
+	inline ObjectRecord decodeObjectRecord(const uint8_t* bytes) noexcept
+	{
+		static_assert(sizeof(ObjectRecord) == objectRecordBytes && sizeof(float) == 4);
+		ObjectRecord record;
+		if constexpr (std::endian::native == std::endian::little)
+			std::memcpy(&record, bytes, objectRecordBytes);
+		else
+		{
+			uint32_t words[8]{};
+			for (size_t i = 0; i < 8; ++i)
+			{
+				const uint8_t* p = bytes + i * 4;
+				words[i] = p[0] | (uint32_t(p[1]) << 8) | (uint32_t(p[2]) << 16) | (uint32_t(p[3]) << 24);
+			}
+			std::memcpy(&record, words, objectRecordBytes);
+		}
+		return record;
+	}
+}

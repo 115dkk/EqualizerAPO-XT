@@ -119,6 +119,7 @@
     <ClCompile Include="SendResamplerTests.cpp" />
     <ClCompile Include="SendSeamTests.cpp" />
     <ClCompile Include="SendTests.cpp" />
+    <ClCompile Include="SpatialObjectTests.cpp" />
     <!-- Keep the existing C++17 reference build while comparing stereo-read
          kernels. The reference now uses noinline runtime-shape functions,
          not the old lambdas whose timing depended on the language standard.
