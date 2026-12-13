@@ -182,6 +182,23 @@ if (-not (Test-Path -LiteralPath $responsePath) -or -not (Test-Path -LiteralPath
     }
 }
 
+# What registers the server with a client: --mcp-config must print a block a
+# client can read, naming this very executable, and --mcp-command the Claude
+# Code command for it.
+$registration = (& $exe --mcp-config | Out-String)
+try {
+    $entry = ($registration | ConvertFrom-Json).mcpServers."eqapo-benchmark"
+    if ($entry.command -ne $exe -or ($entry.args -join " ") -cne "--mcp") {
+        $failures += "mcp: --mcp-config registers '$($entry.command) $($entry.args -join " ")'"
+    }
+} catch {
+    $failures += "mcp: --mcp-config did not print JSON: $registration"
+}
+$registrationCommand = (& $exe --mcp-command | Out-String).Trim()
+if ($registrationCommand -cne "claude mcp add eqapo-benchmark -- `"$exe`" --mcp") {
+    $failures += "mcp: --mcp-command printed '$registrationCommand'"
+}
+
 # The MCP exchange. Requests go down the server's stdin one JSON line each.
 # One deadline covers every write, every read, the drain after the input
 # closes and the exit. Every line the server writes must be a JSON-RPC

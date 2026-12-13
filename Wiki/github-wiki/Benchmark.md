@@ -81,18 +81,29 @@ When the engine cannot use a line (a `Convolution` whose file is missing, a mist
 
 `BenchmarkApp.exe --mcp` runs the benchmark as a [Model Context Protocol](https://modelcontextprotocol.io) server over standard input and output. It opens no window; an agent such as Claude Code or Claude Desktop starts it and calls its tools.
 
-Register it with the path of `BenchmarkApp.exe` in your installation folder. In a client that reads an `mcpServers` block:
+It has to be registered with the agent once. `BenchmarkApp.exe` prints what to register, with its own path filled in:
 
-```json
-{
-  "mcpServers": {
-    "eqapo-benchmark": {
-      "command": "C:\\path\\to\\EqualizerAPO-XT\\BenchmarkApp.exe",
-      "args": ["--mcp"]
+* **Claude Code.** In the installation folder, run this in PowerShell, then run the command it prints and start a new session:
+
+  ```powershell
+  .\BenchmarkApp.exe --mcp-command | Out-String
+  ```
+
+  Or ask the agent to do it: "Find Equalizer APO's installation folder (`InstallPath` under `HKLM\SOFTWARE\EqualizerAPO`), run `BenchmarkApp.exe --mcp-command` there and run the command it prints."
+* **A client that reads an `mcpServers` block** (Claude Desktop and others). Paste what `BenchmarkApp.exe --mcp-config | Out-String` prints into the client's configuration file. It looks like this:
+
+  ```json
+  {
+    "mcpServers": {
+      "eqapo-benchmark": {
+        "command": "C:\\path\\to\\BenchmarkApp.exe",
+        "args": ["--mcp"]
+      }
     }
   }
-}
-```
+  ```
+
+A chat in a web browser cannot start a program on your PC, so it cannot use the benchmark.
 
 | Tool | What it does |
 | --- | --- |

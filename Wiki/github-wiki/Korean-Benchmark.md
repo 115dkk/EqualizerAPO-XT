@@ -81,18 +81,29 @@ EQ APO XT Benchmark는 **이 설정이 이 장치에서 끊김 없이 재생되�
 
 `BenchmarkApp.exe --mcp`는 벤치마크를 표준 입출력의 [Model Context Protocol](https://modelcontextprotocol.io) 서버로 실행합니다. 창은 열리지 않습니다. Claude Code나 Claude Desktop 같은 에이전트가 이 프로그램을 실행하고 도구를 호출합니다.
 
-설치 폴더에 있는 `BenchmarkApp.exe`의 경로로 등록하십시오. `mcpServers` 블록을 읽는 클라이언트에서는 다음과 같이 적으십시오.
+에이전트에 한 번 등록해야 합니다. 등록할 내용은 `BenchmarkApp.exe`가 자기 경로를 넣어 출력합니다.
 
-```json
-{
-  "mcpServers": {
-    "eqapo-benchmark": {
-      "command": "C:\\path\\to\\EqualizerAPO-XT\\BenchmarkApp.exe",
-      "args": ["--mcp"]
+* **Claude Code:** 설치 폴더에서 PowerShell로 아래 명령을 실행하고, 출력된 명령을 실행한 뒤 새 세션을 시작하십시오.
+
+  ```powershell
+  .\BenchmarkApp.exe --mcp-command | Out-String
+  ```
+
+  에이전트에게 맡겨도 됩니다. 이렇게 요청하십시오. "Equalizer APO의 설치 폴더(`HKLM\SOFTWARE\EqualizerAPO`의 `InstallPath`)를 찾아서, 거기서 `BenchmarkApp.exe --mcp-command`를 실행하고 출력된 명령을 실행해 줘."
+* **`mcpServers` 블록을 읽는 클라이언트(Claude Desktop 등):** `BenchmarkApp.exe --mcp-config | Out-String`의 출력을 클라이언트의 설정 파일에 붙여 넣으십시오. 출력은 다음과 같은 모양입니다.
+
+  ```json
+  {
+    "mcpServers": {
+      "eqapo-benchmark": {
+        "command": "C:\\path\\to\\BenchmarkApp.exe",
+        "args": ["--mcp"]
+      }
     }
   }
-}
-```
+  ```
+
+웹 브라우저의 채팅은 PC의 프로그램을 실행할 수 없으므로 벤치마크를 쓸 수 없습니다.
 
 | 도구 | 하는 일 |
 | --- | --- |

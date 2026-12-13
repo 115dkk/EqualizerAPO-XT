@@ -27,8 +27,10 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
   `measure` (answers with the same JSON record Save record writes; a format
   can be given in place of a device, for a machine without one) and
   `save_impulse_response`. It speaks protocol revision 2026-07-28 and the
-  handshake of 2025-11-25 and 2025-06-18. The wiki's Benchmark page shows how
-  to register it. A plug-in that writes to standard output cannot corrupt the
+  handshake of 2025-11-25 and 2025-06-18. `BenchmarkApp.exe
+  --mcp-command` prints the Claude Code command that registers it and
+  `--mcp-config` the block for other clients, each with the program's own
+  path filled in; the wiki's Benchmark page shows both. A plug-in that writes to standard output cannot corrupt the
   stream, but that was not tried with a real plug-in. Saving an impulse
   response, from the window too, now refuses a destination that is the
   configuration itself or a folder, and no longer removes files that happen

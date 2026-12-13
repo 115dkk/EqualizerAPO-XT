@@ -9,6 +9,7 @@
 
 	  BenchmarkApp [--config <file>] [--device <guid> [--capture]]
 	  BenchmarkApp --mcp
+	  BenchmarkApp --mcp-config | --mcp-command
 	  BenchmarkApp --scene <name> [--skin <id>] [--light] [--lang <code>]
 	  BenchmarkApp --shots <outDir> [--lang <code>]
 	  BenchmarkApp --probe <outDir> [--config <file>] [--device <guid>] [--seconds <n>] [--stand-in-device]
@@ -18,6 +19,10 @@
 	device. The window follows the Editor's skin and language.
 
 	--mcp serves benchmark tools over stdin and stdout without a window.
+	--mcp-config prints the block that registers that server in a client's
+	mcpServers settings, with this executable's own path filled in, and
+	--mcp-command prints the Claude Code command that does the same; both
+	exit at once.
 	It ends with 0 when stdin closes, and with 4 when the client sends
 	requests but has stopped reading the replies.
 
@@ -34,6 +39,9 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <string>
+
+#include <windows.h>
 #include <string_view>
 
 #include <QApplication>
@@ -176,10 +184,65 @@ int runShots(QApplication& app, const QString& out)
 	fprintf(stderr, "BenchmarkApp shots: %d failures\n", failures);
 	return failures == 0 ? 0 : 1;
 }
+
+// What registers "BenchmarkApp --mcp" with a client, with this executable's
+// own path in it: nobody has to find the installation folder or type it.
+int printRegistration(bool command)
+{
+	std::wstring path(32768, L'\0');
+	const DWORD length = GetModuleFileNameW(nullptr, path.data(), static_cast<DWORD>(path.size()));
+	if (length == 0 || length >= path.size())
+		return 2;
+	path.resize(length);
+
+	std::wstring text;
+	if (command)
+		text = L"claude mcp add eqapo-benchmark -- \"" + path + L"\" --mcp\n";
+	else
+	{
+		std::wstring escaped;
+		for (wchar_t c : path)
+		{
+			if (c == L'\\' || c == L'"')
+				escaped += L'\\';
+			escaped += c;
+		}
+		text = L"{\n  \"mcpServers\": {\n    \"eqapo-benchmark\": {\n      \"command\": \"" + escaped
+			+ L"\",\n      \"args\": [\"--mcp\"]\n    }\n  }\n}\n";
+	}
+
+	// A pipe or a file gets UTF-8. Started from a console, a windowed
+	// program has no output of its own: it borrows the console it was
+	// started in.
+	HANDLE out = GetStdHandle(STD_OUTPUT_HANDLE);
+	DWORD written = 0;
+	if (out != nullptr && out != INVALID_HANDLE_VALUE && GetFileType(out) != FILE_TYPE_UNKNOWN)
+	{
+		const int size = WideCharToMultiByte(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), nullptr, 0, nullptr, nullptr);
+		std::string utf8(static_cast<size_t>(size), '\0');
+		WideCharToMultiByte(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), utf8.data(), size, nullptr, nullptr);
+		return WriteFile(out, utf8.data(), static_cast<DWORD>(utf8.size()), &written, nullptr) ? 0 : 2;
+	}
+	if (!AttachConsole(ATTACH_PARENT_PROCESS))
+		return 2;
+	out = CreateFileW(L"CONOUT$", GENERIC_WRITE, FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
+	if (out == INVALID_HANDLE_VALUE)
+		return 2;
+	const std::wstring shown = L"\n" + text;
+	const bool ok = WriteConsoleW(out, shown.data(), static_cast<DWORD>(shown.size()), &written, nullptr) != FALSE;
+	CloseHandle(out);
+	return ok ? 0 : 2;
+}
 }
 
 int main(int argc, char* argv[])
 {
+	for (int i = 1; i < argc; i++)
+	{
+		const std::string_view argument(argv[i]);
+		if (argument == "--mcp-config" || argument == "--mcp-command")
+			return printRegistration(argument == "--mcp-command");
+	}
 	const bool serve = std::find(argv + 1, argv + argc, std::string_view("--mcp")) != argv + argc;
 	BenchMcp mcp;
 	if (serve && !mcp.reserveOutput())
