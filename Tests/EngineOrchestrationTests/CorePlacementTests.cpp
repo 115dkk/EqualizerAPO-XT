@@ -4,6 +4,9 @@
 	SPDX-License-Identifier: GPL-2.0-or-later
 */
 
+#ifdef _WIN32
+#include <windows.h>
+#endif
 #include <atomic>
 #include <thread>
 #include <vector>
@@ -102,4 +105,61 @@ namespace
 			harness.expectEqual(CorePlacement::workerCap(63), 0u, "one efficient CPU leaves no worker beside the caller");
 		}
 	}
+#ifdef _WIN32
+	// The other cases replace the system call with a fake. This one runs the
+	// real binding on a real thread: turning the option off must leave the
+	// thread exactly as it was, ideal processor included.
+	TEST_CASE(EngineOrchestrationTests, testCorePlacementRestoresTheThread)
+	{
+		struct Observed
+		{
+			bool ran = false;
+			GROUP_AFFINITY before = {}, bound = {}, after = {};
+			PROCESSOR_NUMBER idealBefore = {}, idealBound = {}, idealAfter = {};
+			KAFFINITY wanted = 0;
+		};
+		Observed observed;
+		platform::cpu::Topology topology;
+		std::thread worker([&] {
+			const HANDLE self = GetCurrentThread();
+			if (!GetThreadGroupAffinity(self, &observed.before)
+				|| !GetThreadIdealProcessorEx(self, &observed.idealBefore))
+				return;
+			// One processor the thread may use that is not its ideal processor,
+			// so the binding has to move the ideal processor.
+			for (unsigned bit = 0; bit < sizeof(KAFFINITY) * 8 && observed.wanted == 0; ++bit)
+				if ((observed.before.Mask & (static_cast<KAFFINITY>(1) << bit)) != 0 && bit != observed.idealBefore.Number)
+					observed.wanted = static_cast<KAFFINITY>(1) << bit;
+			if (observed.wanted == 0)
+				return;      // one usable processor: nothing to bind away from
+			topology.hybrid = true;
+			topology.efficientCpuSetIds = {1};
+			topology.efficientLogicalCount = 1;
+			topology.efficientGroup = observed.before.Group;
+			topology.efficientMask = observed.wanted;
+			CorePlacement::TestHooks::install(&topology, nullptr);
+			CorePlacement::setEfficiencyOnly(true);
+			CorePlacement::applyToCurrentThread();
+			GetThreadGroupAffinity(self, &observed.bound);
+			GetThreadIdealProcessorEx(self, &observed.idealBound);
+			CorePlacement::setEfficiencyOnly(false);
+			CorePlacement::applyToCurrentThread();
+			GetThreadGroupAffinity(self, &observed.after);
+			GetThreadIdealProcessorEx(self, &observed.idealAfter);
+			CorePlacement::TestHooks::install(nullptr, nullptr);
+			observed.ran = true;
+		});
+		worker.join();
+		if (!observed.ran)
+			return;
+		harness.expectTrue(observed.bound.Mask == observed.wanted, "the option binds the thread to the efficient processors");
+		harness.expectTrue(observed.idealBound.Number != observed.idealBefore.Number,
+			"binding moves the ideal processor into the mask");
+		harness.expectTrue(observed.after.Mask == observed.before.Mask && observed.after.Group == observed.before.Group,
+			"turning the option off restores the affinity");
+		harness.expectTrue(observed.idealAfter.Number == observed.idealBefore.Number
+			&& observed.idealAfter.Group == observed.idealBefore.Group,
+			"turning the option off restores the ideal processor");
+	}
+#endif
 }
