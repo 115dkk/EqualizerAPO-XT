@@ -329,8 +329,10 @@ Equalizer APO와 EqualizerAPO-XT 자체 코드는 GNU General Public License
 버전 2 또는 (선택에 따라) 그 이후 버전입니다([License.txt](License.txt)).
 ASIO 래퍼는 Steinberg ASIO SDK를 SDK의 GPL 버전 3 선택지로 빌드하므로, 그것을
 포함한 바이너리(`EqualizerAPOAsio.dll`과 이를 담은 설치 파일)는 GPL 버전 3으로
-배포합니다([License-gpl-3.0.txt](License-gpl-3.0.txt)). 두 전문은 프로그램
-옆에 함께 설치됩니다. 서브우퍼 라우팅 DSP 코어와 VST3 플러그인은 MIT
+배포합니다([License-gpl-3.0.txt](License-gpl-3.0.txt)). `spatial/`의 공간 객체
+믹서는 Bio가 만든 Native Spatial Pipe용 BIO 렌더러 플러그인에서 파생했고 GPL
+버전 3 또는 그 이후 버전입니다. 이 코드를 포함한 바이너리도 GPL 버전 3으로
+배포합니다. 두 전문은 프로그램 옆에 함께 설치됩니다. 서브우퍼 라우팅 DSP 코어와 VST3 플러그인은 MIT
 라이선스입니다([SubwooferRoutingCore/LICENSE](SubwooferRoutingCore/LICENSE)).
 
 ASIO is a trademark and software of Steinberg Media Technologies GmbH.
