@@ -87,6 +87,10 @@ SOURCES += main.cpp\
 	../runtime/ipc/EngineBeacon.cpp \
 	../runtime/ipc/TailBeacon.cpp \
 	../runtime/ipc/SendRingWin32.cpp \
+	../spatial/SpeakerLayout.cpp \
+	../spatial/VbapTable.cpp \
+	../spatial/LowFrequencyNormalizer.cpp \
+	../spatial/ObjectMixer.cpp \
 	../runtime/memory/AlignedMemory.cpp \
 	../runtime/concurrency/ParallelExecutor.cpp \
 	../runtime/concurrency/RealtimeFanOut.cpp \
@@ -551,6 +555,11 @@ HEADERS  += \
 	../runtime/ipc/EngineBeacon.h \
 	../runtime/ipc/TailBeacon.h \
 	../runtime/ipc/SendRingWin32.h \
+	../spatial/SpeakerLayout.h \
+	../spatial/VbapTable.h \
+	../spatial/LowFrequencyNormalizer.h \
+	../spatial/ObjectPacket.h \
+	../spatial/ObjectMixer.h \
 	../runtime/memory/AlignedMemory.h \
 	FilterTableRow.h \
 	FilterTemplate.h \
