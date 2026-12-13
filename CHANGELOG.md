@@ -14,14 +14,28 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
-## v2.99.1 — 2026-12-13
+- **Benchmark: a CPU management option changed while the window is open is
+  measured by the next run.** The window read the device's format and the
+  two CPU management options once, when it opened. With the window left
+  open, turning "Process audio on efficiency cores only" off in the Editor
+  changed nothing: the next run still ran on the efficiency cores until the
+  window was opened again. It now reads them every time Measure is pressed,
+  and a chosen buffer size stays chosen. This was not tried on a real device
+  with the option being changed between runs.
+  ([#650](https://github.com/115dkk/EqualizerAPO-XT/pull/650))
 
-- **Benchmark: the figure shown when the disk is short now says what it
-  is.** When there was too little room to save an impulse response, the
-  window said "Free 23.4 GB or more", but the figure was everything the save
-  needs, not what was missing: with 20 GB free it still asked for 23.4. It
-  now says "The save needs 23.4 GB free on the drive."
-  ([#648](https://github.com/115dkk/EqualizerAPO-XT/pull/648))
+- **Turning the efficiency-core option off puts the processing threads back
+  as they were.** Turning it on also makes Windows move each thread's ideal
+  processor onto an efficiency core, and turning it off left that value
+  there. It is now put back. In a test program the threads returned to the
+  performance cores even with the value left behind, so whether this changes
+  real playback was not confirmed.
+  ([#650](https://github.com/115dkk/EqualizerAPO-XT/pull/650))
+
+- **Benchmark: the Korean title of the tight verdict uses a clearer word.**
+  ([#650](https://github.com/115dkk/EqualizerAPO-XT/pull/650))
+
+## v2.100.0 — 2026-12-13
 
 - **AI agents can run the benchmark.** `BenchmarkApp.exe --mcp` is a Model
   Context Protocol server over stdin and stdout: it opens no window and
@@ -38,6 +52,15 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
   configuration itself or a folder, and no longer removes files that happen
   to carry its temporary names.
   ([#649](https://github.com/115dkk/EqualizerAPO-XT/pull/649))
+
+## v2.99.1 — 2026-12-13
+
+- **Benchmark: the figure shown when the disk is short now says what it
+  is.** When there was too little room to save an impulse response, the
+  window said "Free 23.4 GB or more", but the figure was everything the save
+  needs, not what was missing: with 20 GB free it still asked for 23.4. It
+  now says "The save needs 23.4 GB free on the drive."
+  ([#648](https://github.com/115dkk/EqualizerAPO-XT/pull/648))
 
 - **The wiki has a Benchmark page.** It covers how to open EQ APO XT
   Benchmark, what the four verdicts and the six values mean, the conditions,

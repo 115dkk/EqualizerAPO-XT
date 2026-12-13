@@ -50,6 +50,12 @@ namespace eapo::rt
 		// the option off puts the host's own choice back.
 		thread_local GROUP_AFFINITY original = {};
 		thread_local bool moved = false;
+		// Binding a thread also moves its ideal processor into the mask, and
+		// widening the affinity again leaves it there (measured 2026-12-13: the
+		// ideal processor stayed on an efficiency core after the option was
+		// turned off). So the ideal processor is put back with the affinity.
+		thread_local PROCESSOR_NUMBER originalIdeal = {};
+		thread_local bool idealKnown = false;
 #endif
 		const uint64_t wanted = generation.load(std::memory_order_relaxed);
 		if (wanted == applied)
@@ -75,12 +81,16 @@ namespace eapo::rt
 			GROUP_AFFINITY wantedAffinity = {};
 			wantedAffinity.Group = topology.efficientGroup;
 			wantedAffinity.Mask = static_cast<KAFFINITY>(topology.efficientMask);
+			PROCESSOR_NUMBER ideal = {};
+			const bool idealRead = !moved && GetThreadIdealProcessorEx(GetCurrentThread(), &ideal) != FALSE;
 			GROUP_AFFINITY previous = {};
 			success = wantedAffinity.Mask != 0
 				&& SetThreadGroupAffinity(GetCurrentThread(), &wantedAffinity, &previous) != FALSE;
 			if (success && !moved)
 			{
 				original = previous;
+				originalIdeal = ideal;
+				idealKnown = idealRead;
 				moved = true;
 			}
 		}
@@ -88,7 +98,11 @@ namespace eapo::rt
 		{
 			success = SetThreadGroupAffinity(GetCurrentThread(), &original, nullptr) != FALSE;
 			if (success)
+			{
+				if (idealKnown)
+					SetThreadIdealProcessorEx(GetCurrentThread(), &originalIdeal, nullptr);
 				moved = false;
+			}
 		}
 #endif
 		if (success)
