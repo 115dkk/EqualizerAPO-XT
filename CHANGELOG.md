@@ -20,6 +20,7 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
   needs, not what was missing: with 20 GB free it still asked for 23.4. It
   now says "The save needs 23.4 GB free on the drive."
   ([#648](https://github.com/115dkk/EqualizerAPO-XT/pull/648))
+
 - **AI agents can run the benchmark.** `BenchmarkApp.exe --mcp` is a Model
   Context Protocol server over stdin and stdout: it opens no window and
   measures with the code the window uses. Three tools: `list_devices`,

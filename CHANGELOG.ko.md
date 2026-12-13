@@ -14,6 +14,7 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
   20 GB가 비어 있어도 23.4 GB를 비우라고 표시됐습니다. 이제 '저장하려면
   드라이브에 23.4 GB의 빈 공간이 필요합니다'라고 표시됩니다.
   ([#648](https://github.com/115dkk/EqualizerAPO-XT/pull/648))
+
 - **AI 에이전트가 벤치마크를 실행할 수 있습니다.** `BenchmarkApp.exe --mcp`는
   표준 입출력의 Model Context Protocol 서버입니다. 창은 열리지 않고, 창이 쓰는
   코드로 측정합니다. 도구는 `list_devices`, `measure`(결과는 '기록 저장'으로
