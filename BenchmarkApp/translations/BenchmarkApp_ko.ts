@@ -182,7 +182,7 @@
     <message>
         <location filename="../BenchScenes.cpp" line="155"/>
         <source>It plays, with little time to spare</source>
-        <translation>재생되지만 여유가 적습니다</translation>
+        <translation>재생되지만 여유가 부족합니다</translation>
     </message>
     <message>
         <location filename="../BenchScenes.cpp" line="157"/>
