@@ -347,12 +347,18 @@ void BenchWindow::setTarget(const BenchTarget& newTarget)
 		connect(pollTimer, &QTimer::timeout, this, &BenchWindow::poll);
 	}
 
+	// The target is resolved again before every run; a buffer size the user
+	// chose stays chosen.
+	const QVariant chosenBefore = bufferChoice->currentData();
 	bufferChoice->clear();
 	if (target.deviceBufferFrames != 0)
 		bufferChoice->addItem(Bench::tr("As the device asks (%1 samples)").arg(target.deviceBufferFrames), 0);
 	for (unsigned frames : { 64u, 128u, 256u, 512u, 1024u, 2048u, 4096u })
 		bufferChoice->addItem(Bench::tr("%1 samples").arg(frames), frames);
-	if (target.deviceBufferFrames == 0)
+	const int keptIndex = chosenBefore.isValid() ? bufferChoice->findData(chosenBefore) : -1;
+	if (keptIndex >= 0)
+		bufferChoice->setCurrentIndex(keptIndex);
+	else if (target.deviceBufferFrames == 0)
 		bufferChoice->setCurrentIndex(bufferChoice->findData(BenchTarget::asioFallbackBufferFrames));
 	bufferChoice->setVisible(target.asio);
 	bufferLabel->setVisible(target.asio);
@@ -449,13 +455,15 @@ void BenchWindow::measureClicked()
 		return;
 	if (runner->busy())
 		runner->stop();
-	else if (!target.deviceFound && reconnect)
+	else
 	{
-		setTarget(reconnect());
+		// The device's format and the two CPU management options are read when
+		// the target is resolved. Resolving for every run measures what is set
+		// now, not what was set when the window opened.
+		if (reconnect)
+			setTarget(reconnect());
 		startMeasurement();
 	}
-	else
-		startMeasurement();
 }
 
 void BenchWindow::startMeasurement()
