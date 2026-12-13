@@ -14,6 +14,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.100.1 — 2026-12-13
+
 - **Benchmark: a CPU management option changed while the window is open is
   measured by the next run.** The window read the device's format and the
   two CPU management options once, when it opened. With the window left
