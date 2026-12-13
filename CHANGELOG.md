@@ -14,6 +14,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.99.1 — 2026-12-13
+
 - **Benchmark: the figure shown when the disk is short now says what it
   is.** When there was too little room to save an impulse response, the
   window said "Free 23.4 GB or more", but the figure was everything the save
