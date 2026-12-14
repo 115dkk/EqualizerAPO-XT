@@ -8,6 +8,8 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
 
 ## Unreleased
 
+## v2.101.0 — 2026-12-14
+
 - **공간 음향 객체: 게임의 공간 음향을 지정한 스피커 배치로 재생합니다.** 장치의 공간
   음향을 켜면 Windows는 소리를 위치가 있는 객체로 받아 직접 렌더합니다.
   `SpatialObjects:` 줄을 적으면 Equalizer APO가 그 객체를 지정한 배치로 렌더하고,

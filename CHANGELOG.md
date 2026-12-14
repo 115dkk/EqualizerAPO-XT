@@ -14,6 +14,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.101.0 — 2026-12-14
+
 - **Spatial objects: the spatial sound of games on your own speaker layout.**
   With spatial sound turned on for a device, Windows receives sounds as
   objects with a position and renders them itself. A `SpatialObjects:` line
