@@ -25,7 +25,7 @@ EqualizerAPO-XT는 Windows용 시스템 전체 이퀄라이저인 Equalizer APO 
 
 ## 저장소 구조
 
-- `EqualizerAPO.sln`: Visual Studio 솔루션입니다. `Common`, `EqualizerAPO`, `SubwooferRoutingCore`, `SubwooferRoutingVst3`, `Benchmark`, `VoicemeeterClient`, `Installer`, `EqualizerAPOAsio`, `EqualizerAPOHost`, `TestVst2Plugin`, `TestVst3Plugin`, `FakeAsioDriver`, `TestChildApo`, `HybridConvTests`, `EditorLogicTests`, `EngineOrchestrationTests`, `AudioRegressionTests`, `AsioTests`, `VstPreviewProbe`, `AsioProbe`, `ApoHostProbe`, `CaptureProbe` 프로젝트를 묶습니다. Qt 앱(Editor, DeviceSelector)은 솔루션에 없고 `.pro`로만 빌드합니다.
+- `EqualizerAPO.sln`: Visual Studio 솔루션입니다. `Common`, `EqualizerAPO`, `SubwooferRoutingCore`, `SubwooferRoutingVst3`, `Benchmark`, `VoicemeeterClient`, `Installer`, `EqualizerAPOAsio`, `EqualizerAPOHost`, `TestVst2Plugin`, `TestVst3Plugin`, `FakeAsioDriver`, `TestChildApo`, `HybridConvTests`, `EditorLogicTests`, `EngineOrchestrationTests`, `AudioRegressionTests`, `AsioTests`, `VstPreviewProbe`, `AsioProbe`, `ApoHostProbe`, `CaptureProbe`, `SpatialProbe` 프로젝트를 묶습니다. Qt 앱(Editor, DeviceSelector)은 솔루션에 없고 `.pro`로만 빌드합니다.
 - `Common.vcxproj`: 필터 엔진, 필터 구현, 파서 확장, 헬퍼 코드를 포함하는 정적 라이브러리입니다.
 - `EqualizerAPO/`: Windows Audio Processing Object DLL 프로젝트입니다. ATL 기반이므로 `atls.lib`가 필요합니다.
 - `Editor/`: Qt 기반 설정 편집기입니다. `.pro`, `.ui`, 리소스, 번역 파일, 필터별 GUI가 있습니다.
@@ -35,11 +35,11 @@ EqualizerAPO-XT는 Windows용 시스템 전체 이퀄라이저인 Equalizer APO 
 - `VoicemeeterClient/`: Voicemeeter 연동용 보조 프로그램입니다.
 - `EqualizerAPOAsio/`, `EqualizerAPOHost/`: DAW가 불러오는 ASIO 래퍼 드라이버 DLL과, 래퍼가 필요할 때 띄우는 엔진 호스트입니다. 둘이 공유하는 소스는 `asio/`에 있습니다.
 - `Installer/`: Win32 전용 자동 감지 설치기(`EqualizerAPO-XT-Setup.exe`)입니다.
-- `Tests/`: 테스트 스위트(`EditorLogicTests`, `HybridConvTests`, `EngineOrchestrationTests`, `AudioRegressionTests`, `AsioTests`), 스위트가 불러 쓰는 픽스처(`TestVst2Plugin`, `TestVst3Plugin`, `FakeAsioDriver`, `TestChildApo`, `AsioSupport`), CI가 돌리는 프로브(`VstPreviewProbe`, `AsioProbe`, `ApoHostProbe`, `CaptureProbe`)가 있습니다. `TestChildApo`는 고정 게인(-6 dB)만 거는 실제 APO DLL이고, EngineOrchestrationTests와 CI의 캡처 검사가 EqualizerAPO의 자식 효과로 불러 씁니다.
+- `Tests/`: 테스트 스위트(`EditorLogicTests`, `HybridConvTests`, `EngineOrchestrationTests`, `AudioRegressionTests`, `AsioTests`), 스위트가 불러 쓰는 픽스처(`TestVst2Plugin`, `TestVst3Plugin`, `FakeAsioDriver`, `TestChildApo`, `AsioSupport`), CI가 돌리는 프로브(`VstPreviewProbe`, `AsioProbe`, `ApoHostProbe`, `CaptureProbe`)가 있습니다. `SpatialProbe`는 CI가 돌리지 않는 수동 확인용 프로브로, 공간 음향을 켠 장치에 움직이는 객체를 재생합니다. `TestChildApo`는 고정 게인(-6 dB)만 거는 실제 APO DLL이고, EngineOrchestrationTests와 CI의 캡처 검사가 EqualizerAPO의 자식 효과로 불러 씁니다.
 - `filters/`: 실제 오디오 필터 구현과 각 필터의 factory가 있습니다. 새 필터는 구현 파일, 헤더, factory, 필요하면 GUI를 함께 봅니다.
 - `parser/`: muparserx에 붙는 논리 연산자, 문자열 함수, 정규식 함수, 레지스트리 함수입니다.
 - `audio/`, `dsp/`, `platform/`, `runtime/`, `services/`, `text/`, `vst/`: 오디오 지식, 자원 수명, Windows 어댑터, 서비스, VST 호스트 같은 공용 모듈을 책임별로 나눕니다. 범용 `helpers/` 폴더는 사용하지 않습니다.
-- `spatial/`: 공간 음향 객체 믹서입니다. 스피커 배치, VBAP 표, 저역 정규화, 객체별 게인 잇기가 있고, Bio의 BIO 렌더러 플러그인에서 파생한 코드라 이 폴더의 파일은 GPL-3.0-or-later입니다. 객체 캡처 판독기(`ObjectCapture`, `ObjectCaptureLayout`)는 Native Spatial Pipe(Apache-2.0)에서 파생했고, 아직 어떤 프로세스에도 설치하지 않습니다([#651](https://github.com/115dkk/EqualizerAPO-XT/issues/651)).
+- `spatial/`: 공간 음향 객체 믹서입니다. 스피커 배치, VBAP 표, 저역 정규화, 객체별 게인 잇기가 있고, Bio의 BIO 렌더러 플러그인에서 파생한 코드라 이 폴더의 파일은 GPL-3.0-or-later입니다. 객체 캡처 판독기(`ObjectCapture`, `ObjectCaptureLayout`)는 Native Spatial Pipe(Apache-2.0)에서 파생했습니다. 캡처한 블록은 `ObjectFeed`가 엔드포인트의 처리 주기마다 한 번 전달하고, `filters/SpatialObjects*`가 `SpatialObjects:` 줄의 배치로 렌더합니다. 캡처를 오디오 엔진 프로세스에 설치하는 코드는 `EqualizerAPO/SpatialObjectTap`(x64 전용, `platform/windows/PointerSlotPatch.h`와 `GuardedRead.h`를 씀)이고, 지원하는 `audiodg.exe` 판의 범위는 `ObjectCapture.cpp`의 표에 있습니다. Editor의 카드는 `runtime/ipc/SpatialBeacon`의 공유 메모리로 상태와 객체 위치를 받습니다([#651](https://github.com/115dkk/EqualizerAPO-XT/issues/651)).
 - `engine/`: FilterEngine, 설정 파일 읽기와 적재, 설정 교체 같은 엔진 핵심입니다.
 - `devices/`: 장치 목록과 APO 설치·제거(DeviceAPOInfo, ASIO·Voicemeeter 항목, 적용 계획)입니다.
 - `asio/`: ASIO 래퍼와 엔진 호스트가 함께 쓰는 소스입니다. 래퍼, 호스트, `AsioTests`, `AsioProbe`가 함께 컴파일하는 소스의 목록은 `asio/*Sources.props`에 있습니다. 그 목록의 `.cpp`를 소스 목록에 직접 다시 넣는 프로젝트는 셋입니다. `Tests/FakeAsioDriver/FakeAsioDriver.vcxproj`에는 `SampleCodec.cpp`와 `RateConverter.cpp`가, qmake 프로젝트인 `DeviceSelector.pro`와 `Editor.pro`에는 `HostLaunch.cpp`가 들어 있습니다(Editor는 업데이트 훅에서 상주 호스트를 띄웁니다).

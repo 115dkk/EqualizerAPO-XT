@@ -341,6 +341,34 @@ Dither: TPDF auto
 Dither: NJAD 16
 ```
 
+### SpatialObjects
+**Syntax:** `SpatialObjects: Layout <5.1|7.1|5.1.4|7.1.4|9.1.6> [LowFrequency <0..1>] [Gain <dB> dB] [Bed <dB> dB] [Objects <dB> dB]`
+**Syntax:** `SpatialObjects: Speakers <name> <azimuth> <elevation> ... [options as above]`
+
+Renders the sound objects of spatial sound to a speaker layout you choose. When spatial sound is turned on for a device (Windows Sonic, for example), a game or app can hand Windows its sounds as objects with positions, and Windows renders them itself, normally to headphones. With this line, Equalizer APO takes those objects, renders them to the layout, and Windows' own rendering of them goes silent. The lines after it receive the channels, so this is where a BRIR or a downmix goes.
+
+- `Layout` picks one of five layouts. The channels are `L R C LFE` plus `SL SR` (5.1) or `RL RR SL SR` (7.1), the four tops `TFL TFR TRL TRR` for the `.4` layouts, and `WL WR TSL TSR` on top of 7.1.4 for 9.1.6.
+- `Speakers` lists your own speakers instead: a channel name, an azimuth and an elevation in degrees for each. Azimuth 0 is straight ahead, negative is to the left (`L` is at -30) and elevation is positive upwards (the tops of the named layouts are at 45). `LFE` takes two numbers like the others, but they are not used. A name follows the rules of [NewChannel](#newchannel), and a set of speakers that cannot enclose a position (all on one side, for example) is rejected with the reason on the line.
+- A layout channel the device does not have becomes a virtual channel. The rendered sound is added to what is already on the channels.
+- `LowFrequency` evens out the bass of a sound that sits between speakers, which is otherwise louder there than on a single speaker. `0` (the default) turns it off, `1` is the full correction, `0.5` is half. It adds no delay.
+- `Gain`, `Bed` and `Objects` are levels in dB: for everything, for the objects that stay on a fixed channel, and for the objects that move. The unit is required (`Gain -3 dB` or `Gain -3dB`).
+- Options come after the layout or the speaker list, and each may be given once.
+
+```
+# Game objects to 7.1.4, then down to headphones with a twelve-channel BRIR
+SpatialObjects: Layout 7.1.4
+Include: brir_714.txt
+
+# Four speakers of your own, with the low end evened out
+SpatialObjects: Speakers L -45 0 R 45 0 RL -135 0 RR 135 0 LowFrequency 0.5
+```
+
+Only objects are taken. Ordinary playback (music, video, a game that outputs stereo or 5.1) does not travel as objects and passes through unchanged. That includes Dolby Atmos music files: a player decodes their channel core and plays it as ordinary channels.
+
+It works on Windows 11 24H2 (audio engine `audiodg.exe` 10.0.26100.9587 to 10.0.26100.10248), x64, on one 48 kHz device at a time. Anywhere else the line does nothing and Windows plays spatial sound as before; the Editor's Spatial objects card says which case applies, and shows where the objects are while they play. A Windows update that changes the audio engine switches this off until a release supports the new build.
+
+Not verified yet: a real game (the tests used a test program that plays moving objects), two devices passing the role between them while both play, and spatial formats other than Windows Sonic such as Dolby Atmos for Headphones.
+
 ## Control commands
 These do not change the audio directly; they control which commands run and how they apply.
 
