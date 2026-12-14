@@ -23,27 +23,15 @@
 #include "Tests/FakeRegistry.h"
 #include "spatial/ObjectCapture.h"
 #include "spatial/ObjectMixer.h"
+#include "spatial/ObjectFeed.h"
+#include "SpatialCaptureFixture.h"
 
 #include "../TestHarness.h"
 
 namespace
 {
 	using namespace eapo::spatial;
-	constexpr ObjectCaptureLayout small{
-		.entryRva = 96, .prologueSize = 4, .prologue = {1, 2, 3, 4},
-		.entrySlotCount = 2, .entrySlotRva = {16, 32}, .vtableCount = 2, .vtableRva = {48, 64},
-		.blockSearchStart = -128, .blockSearchEnd = -64, .blockSearchStep = 8, .maxBufferIndex = 1,
-		.flagOffset = 12, .countOffset = 16, .indexOffset = 20, .descPtrOffset = 24,
-		.descPropSizeOffset = 0, .descStrideOffset = 4, .propsBase = 8, .pcmBase = 16,
-		.propStride = 16, .frameCountOffset = 4
-	};
-	constexpr ObjectCaptureOptions oneStream{1, 65536};
-
-	template<class T>
-	void put(uint8_t* at, T value)
-	{
-		std::memcpy(at, &value, sizeof(value));
-	}
+	using namespace spatial_test;
 
 	void fillImage(uint8_t* image, const ObjectCaptureLayout& layout)
 	{
@@ -51,76 +39,6 @@ namespace
 		for (uint32_t i = 0; i < layout.entrySlotCount; ++i)
 			put(image + layout.entrySlotRva[i], image + layout.entryRva);
 	}
-
-	struct Audio
-	{
-		std::vector<ObjectRecord> records;
-		std::vector<float> pcm;
-
-		void fill(uint32_t count, uint32_t frames, uint32_t seed)
-		{
-			records.resize(count);
-			pcm.resize(size_t(count) * frames);
-			for (uint32_t i = 0; i < count; ++i)
-				records[i] = {seed + i, frames, i < 12 ? 1u << (i + 1) : 1u};
-			for (size_t i = 0; i < pcm.size(); ++i)
-				pcm[i] = static_cast<float>(seed + i + 1);
-		}
-
-		const uint8_t* properties() const
-		{
-			return reinterpret_cast<const uint8_t*>(records.data());
-		}
-
-		bool matches(const ObjectCapture::Block& block) const
-		{
-			return block.objects == records.size() && block.frames == records.front().frames
-				&& std::memcmp(block.properties, properties(), records.size() * objectRecordBytes) == 0
-				&& std::memcmp(block.samples, pcm.data(), pcm.size() * sizeof(float)) == 0;
-		}
-	};
-
-	struct Endpoint
-	{
-		explicit Endpoint(uintptr_t imageBase, const ObjectCaptureLayout& layout = small, int offset = -96)
-			: block(endpoint + offset)
-		{
-			put(block, imageBase + layout.vtableRva[0]);
-			put(block + layout.flagOffset, uint8_t(1));
-			put(block + layout.indexOffset, 0u);
-			put(block + layout.descPtrOffset, desc.data());
-			put(desc.data() + layout.descPropSizeOffset, 32u);
-			setAudio(12, 480, 1, layout);
-		}
-
-		void setAudio(uint32_t objects, uint32_t frames, uint32_t seed, const ObjectCaptureLayout& layout = small)
-		{
-			put(block + layout.countOffset, objects);
-			put(desc.data() + layout.descStrideOffset, frames * 4);
-			audio.fill(objects, frames, seed);
-			put(desc.data() + layout.propsBase, audio.properties());
-			put(desc.data() + layout.pcmBase, audio.pcm.data());
-		}
-
-		alignas(8) std::array<uint8_t, 2048> storage{};
-		uint8_t* endpoint = storage.data() + 1536;
-		uint8_t* block;
-		std::array<uint8_t, 96> desc{};
-		Audio audio;
-	};
-
-	struct Fixture
-	{
-		std::array<uint8_t, 128> image{};
-		uintptr_t base = reinterpret_cast<uintptr_t>(image.data());
-		Endpoint input{base};
-		ObjectCapture reader{small, base, oneStream};
-
-		CaptureOutcome capture()
-		{
-			return reader.capture(input.endpoint);
-		}
-	};
 
 	void checkBlock(test::Harness& harness, const ObjectCapture& reader, unsigned stream, uint64_t sequence, const Audio& expected)
 	{
@@ -149,6 +67,62 @@ namespace
 	int original() { return 17; }
 	int replacement() { return 42; }
 	int other() { return 99; }
+}
+
+TEST_CASE(EngineOrchestrationTests, testSpatialFeedSnapshot)
+{
+	Fixture f;
+	ObjectFeed feed(f.reader);
+	feed.advance();
+	harness.require(feed.streamCount() == 1 && !feed.stream(0).present && !feed.counters().underruns,
+		"unbound slots do not underrun");
+	for (unsigned i = 0; i < 8; ++i)
+	{
+		f.input.setAudio(1, 480, i);
+		harness.require(f.capture() == CaptureOutcome::Captured, "capture a period");
+		feed.advance();
+		const auto& view = feed.stream(0);
+		harness.require(view.present && view.block.sequence == i && f.input.audio.matches(view.block), "snapshot for this period");
+		checkBlock(harness, f.reader, 0, i, f.input.audio);
+	}
+	feed.advance();
+	const auto counts = feed.counters();
+	harness.require(!feed.stream(0).present && !f.reader.queued(0) && counts.advances == 10
+		&& counts.exposed == 8 && counts.underruns == 1, "one missed period consumes the previous snapshot");
+	harness.expectFalse(feed.renderedRecently(), "exposure alone is not a render");
+	feed.noteRendered();
+	for (unsigned i = 0; i < 10; ++i)
+	{
+		harness.require(feed.renderedRecently(), "a renderer reported within ten periods");
+		feed.advance();
+	}
+	harness.expectFalse(feed.renderedRecently(), "the report expires after ten advances");
+}
+
+TEST_CASE(EngineOrchestrationTests, testSpatialFeedBacklogAndReuse)
+{
+	Fixture f;
+	ObjectFeed feed(f.reader);
+	f.input.setAudio(1, 480, 4);
+	for (unsigned i = 0; i < 5; ++i)
+		harness.require(f.capture() == CaptureOutcome::Captured, "queue five periods");
+	feed.advance();
+	const auto generation = feed.stream(0).generation;
+	harness.require(f.reader.queued(0) == ObjectFeed::maxBacklog && feed.counters().dropped == 3
+		&& feed.stream(0).present && feed.stream(0).block.sequence == 3, "keep the two newest, oldest first");
+	feed.advance();
+	harness.require(feed.stream(0).present && feed.stream(0).block.sequence == 4, "last survivor");
+	for (unsigned i = 1; i < ObjectFeed::idlePeriods; ++i)
+		feed.advance();
+	harness.require(f.reader.bound(0), "short gaps retain the slot");
+	feed.advance();
+	harness.require(!f.reader.bound(0) && feed.counters().released == 1, "idle stream released");
+	Endpoint other(f.base);
+	harness.require(f.reader.capture(other.endpoint) == CaptureOutcome::Captured, "bind a new endpoint");
+	harness.expectFalse(f.reader.release(0, true), "idle release cannot discard a late publication");
+	feed.advance();
+	harness.require(feed.stream(0).present && feed.stream(0).generation != generation
+		&& other.audio.matches(feed.stream(0).block), "rebound slot has a new generation");
 }
 
 TEST_CASE(EngineOrchestrationTests, testSpatialCaptureLayout)

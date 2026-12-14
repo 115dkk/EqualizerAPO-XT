@@ -52,9 +52,10 @@ namespace eapo::spatial
 		};
 		bool peek(unsigned stream, Block& block) const noexcept;
 		void pop(unsigned stream) noexcept;
+		size_t queued(unsigned stream) const noexcept;
 		bool bound(unsigned stream) const noexcept;
 		// Discard pending blocks and unbind. Fails without changes if a producer is active.
-		bool release(unsigned stream) noexcept;
+		bool release(unsigned stream, bool onlyIfEmpty = false) noexcept;
 
 		struct Counters
 		{

@@ -358,12 +358,37 @@ namespace eapo::spatial
 			streams_[stream].read.store(position + readAt<uint32_t>(record), std::memory_order_release);
 	}
 
+	size_t ObjectCapture::queued(unsigned stream) const noexcept
+	{
+		if (stream >= count_)
+			return 0;
+		// Hold read fixed until the scan finishes. Snapshot write once so a
+		// concurrent producer cannot extend the work beyond one ring.
+		const Stream& state = streams_[stream];
+		size_t position = state.read.load(std::memory_order_relaxed);
+		const size_t end = state.write.load(std::memory_order_acquire);
+		size_t blocks = 0;
+		while (position != end)
+		{
+			const size_t offset = position & (capacity_ - 1);
+			const auto bytes = readAt<uint32_t>(state.ring.get() + offset);
+			if (end - position > capacity_ || !bytes)
+				position += capacity_ - offset;
+			else
+			{
+				position += bytes;
+				++blocks;
+			}
+		}
+		return blocks;
+	}
+
 	bool ObjectCapture::bound(unsigned stream) const noexcept
 	{
 		return stream < count_ && streams_[stream].key.load(std::memory_order_acquire) != nullptr;
 	}
 
-	bool ObjectCapture::release(unsigned stream) noexcept
+	bool ObjectCapture::release(unsigned stream, bool onlyIfEmpty) noexcept
 	{
 		if (stream >= count_)
 			return false;
@@ -371,6 +396,12 @@ namespace eapo::spatial
 		bool idle = false;
 		if (!state.busy.compare_exchange_strong(idle, true, std::memory_order_acquire))
 			return false;
+		// A producer may have completed between an empty peek and taking busy.
+		if (onlyIfEmpty && state.read.load(std::memory_order_relaxed) != state.write.load(std::memory_order_relaxed))
+		{
+			state.busy.store(false, std::memory_order_release);
+			return false;
+		}
 		state.read.store(0, std::memory_order_relaxed);
 		state.write.store(0, std::memory_order_relaxed);
 		state.sequence = 0;

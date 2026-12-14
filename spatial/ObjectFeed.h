@@ -1,0 +1,55 @@
+/*
+	This file is part of EqualizerAPO-XT, a system-wide equalizer.
+	Copyright (C) 2026 115dkk
+	Derived from the BIO renderer plug-in for Native Spatial Pipe, Copyright (C) 2026 Bio.
+	SPDX-License-Identifier: GPL-3.0-or-later
+*/
+
+#pragma once
+
+#include <atomic>
+#include <vector>
+
+#include "spatial/ObjectCapture.h"
+
+namespace eapo::spatial
+{
+	class ObjectFeed
+	{
+	public:
+		static constexpr unsigned idlePeriods = 100;
+		static constexpr unsigned maxBacklog = 2;
+
+		explicit ObjectFeed(ObjectCapture& capture);
+		// Single consumer. Views remain valid for all renderers until the next advance.
+		void advance() noexcept;
+		struct StreamBlock
+		{
+			bool present = false;
+			uint32_t generation = 0;
+			ObjectCapture::Block block;
+		};
+		unsigned streamCount() const noexcept {return static_cast<unsigned>(streams_.size());}
+		const StreamBlock& stream(unsigned index) const noexcept {return streams_[index].view;}
+		void noteRendered() noexcept {recent_ = 10;}
+		bool renderedRecently() const noexcept {return recent_ != 0;}
+
+		struct Counters
+		{
+			uint64_t advances = 0, exposed = 0, underruns = 0, dropped = 0, released = 0;
+		};
+		Counters counters() const noexcept;
+
+	private:
+		struct Stream
+		{
+			StreamBlock view;
+			unsigned idle = 0;
+			bool delivered = false;
+		};
+		ObjectCapture& capture_;
+		std::vector<Stream> streams_;
+		unsigned recent_ = 0;
+		std::atomic<uint64_t> advances_{0}, exposed_{0}, underruns_{0}, dropped_{0}, released_{0};
+	};
+}
