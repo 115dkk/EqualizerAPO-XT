@@ -481,6 +481,7 @@ void EqualizerAPO::updateSpatialTap(bool needed) noexcept
 	{
 		if (spatialFeed.load())
 			return;
+		const bool retry = holdsSpatialTap;
 		if (!holdsSpatialTap)
 		{
 			SpatialObjectTap::acquire();
@@ -488,6 +489,8 @@ void EqualizerAPO::updateSpatialTap(bool needed) noexcept
 		}
 		if (SpatialObjectTap::claimConsumer(this))
 			spatialFeed.store(SpatialObjectTap::feed());
+		else if (retry)
+			return; // Log contention once, not on every watcher pass.
 		// A diagnostic failure must not turn a successful lock into a failure.
 		try
 		{
@@ -501,10 +504,10 @@ void EqualizerAPO::updateSpatialTap(bool needed) noexcept
 		{
 			// A reload can remove the line during a block. Stop admission first,
 			// then let both sides of that block's crossfade finish using the view.
+			SpatialObjectTap::capture()->revokeClear(true);
 			while (spatialReading.load())
 				Sleep(1);
 			engine.setObjectFeed(nullptr);
-			SpatialObjectTap::capture()->setSilenceSource(false);
 			SpatialObjectTap::releaseConsumer(this);
 		}
 		try
@@ -581,7 +584,6 @@ void EqualizerAPO::APOProcess(UINT32 u32NumInputConnections,
 		if (feed)
 		{
 			feed->advance();
-			SpatialObjectTap::capture()->setSilenceSource(feed->renderedRecently());
 			engine.setObjectFeed(feed);
 		}
 		else

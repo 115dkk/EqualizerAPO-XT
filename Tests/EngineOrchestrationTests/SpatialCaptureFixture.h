@@ -95,7 +95,12 @@ namespace spatial_test
 		std::array<uint8_t, 128> image{};
 		uintptr_t base = reinterpret_cast<uintptr_t>(image.data());
 		Endpoint input{base};
-		ObjectCapture reader{fixtureLayout, base, oneStream};
+		ObjectCapture reader;
+
+		explicit Fixture(ObjectCaptureOptions options = oneStream)
+			: reader(fixtureLayout, base, options)
+		{
+		}
 
 		CaptureOutcome capture()
 		{

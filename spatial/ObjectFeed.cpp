@@ -18,23 +18,26 @@ namespace eapo::spatial
 
 	void ObjectFeed::resetConsumer() noexcept
 	{
-		recent_ = 0;
+		capture_.resetConsumer();
+		mayAddAudio_ = pendingTail_ = false;
 		for (unsigned i = 0; i < streamCount(); ++i)
 		{
 			const auto generation = streams_[i].view.generation;
 			streams_[i] = {};
 			streams_[i].view.generation = generation + 1;
-			// Another endpoint may have kept the tap installed between owners.
-			for (size_t remaining = capture_.queued(i); remaining; --remaining)
-				capture_.pop(i);
 		}
+	}
+
+	void ObjectFeed::grant(unsigned stream) noexcept
+	{
+		capture_.grantClear(stream, clearAhead);
 	}
 
 	void ObjectFeed::advance() noexcept
 	{
 		advances_.fetch_add(1, std::memory_order_relaxed);
-		if (recent_)
-			--recent_;
+		mayAddAudio_ = pendingTail_;
+		pendingTail_ = false;
 		for (unsigned i = 0; i < streamCount(); ++i)
 		{
 			Stream& state = streams_[i];
@@ -48,15 +51,25 @@ namespace eapo::spatial
 			if (!capture_.bound(i))
 				continue;
 			const size_t queued = capture_.queued(i);
-			if (queued > maxBacklog)
+			size_t dropped = 0;
+			view.present = capture_.peek(i, view.block);
+			while (view.present && queued > maxBacklog + dropped)
 			{
-				for (size_t j = maxBacklog; j < queued; ++j)
-					capture_.pop(i);
-				dropped_.fetch_add(queued - maxBacklog, std::memory_order_relaxed);
+				if (view.block.sourceCleared)
+				{
+					// The system no longer has these samples. Preserve FIFO order.
+					lateCleared_.fetch_add(1, std::memory_order_relaxed);
+					break;
+				}
+				capture_.pop(i);
+				++dropped;
+				view.present = capture_.peek(i, view.block);
 			}
-			if (capture_.peek(i, view.block))
+			if (dropped)
+				dropped_.fetch_add(dropped, std::memory_order_relaxed);
+			if (view.present)
 			{
-				view.present = true;
+				mayAddAudio_ |= view.block.sourceCleared;
 				state.idle = 0;
 				state.delivered = true;
 				exposed_.fetch_add(1, std::memory_order_relaxed);
@@ -80,7 +93,9 @@ namespace eapo::spatial
 	{
 		return {advances_.load(std::memory_order_relaxed), exposed_.load(std::memory_order_relaxed),
 			underruns_.load(std::memory_order_relaxed), dropped_.load(std::memory_order_relaxed),
-			released_.load(std::memory_order_relaxed)};
+			released_.load(std::memory_order_relaxed), lateCleared_.load(std::memory_order_relaxed)};
 	}
 }
+#else
+void eapo::spatial::ObjectFeed::grant(unsigned) noexcept {}
 #endif

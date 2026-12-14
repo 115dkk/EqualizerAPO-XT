@@ -86,14 +86,7 @@ TEST_CASE(EngineOrchestrationTests, testSpatialFeedSnapshot)
 	const auto counts = feed.counters();
 	harness.require(!feed.stream(0).present && !f.reader.queued(0) && counts.advances == 10
 		&& counts.exposed == 8 && counts.underruns == 1, "one missed period consumes the previous snapshot");
-	harness.expectFalse(feed.renderedRecently(), "exposure alone is not a render");
-	feed.noteRendered();
-	for (unsigned i = 0; i < 10; ++i)
-	{
-		harness.require(feed.renderedRecently(), "a renderer reported within ten periods");
-		feed.advance();
-	}
-	harness.expectFalse(feed.renderedRecently(), "the report expires after ten advances");
+	harness.require(!f.reader.counters().silenced, "exposure alone never grants clearing");
 }
 
 TEST_CASE(EngineOrchestrationTests, testSpatialFeedConsumerChange)
@@ -102,16 +95,25 @@ TEST_CASE(EngineOrchestrationTests, testSpatialFeedConsumerChange)
 	ObjectFeed feed(f.reader);
 	harness.require(f.capture() == CaptureOutcome::Captured, "first owner has a block");
 	feed.advance();
-	feed.noteRendered();
+	feed.grant(0);
 	const auto generation = feed.stream(0).generation;
-	harness.require(f.capture() == CaptureOutcome::Captured, "queue another block before handoff");
+	f.reader.revokeClear(true);
+	feed.grant(0); // The last admitted block finishes after detach starts.
+	harness.require(f.capture() == CaptureOutcome::Captured && !f.reader.counters().silenced,
+		"a retiring consumer cannot rearm clearing");
 	feed.resetConsumer();
-	harness.require(!feed.renderedRecently() && !feed.stream(0).present && !f.reader.queued(0),
-		"a new consumer inherits neither audio nor permission to clear the source");
+	harness.require(!feed.stream(0).present && !f.reader.queued(0), "a new consumer inherits no audio");
 	harness.require(f.capture() == CaptureOutcome::Captured, "capture for the new owner");
 	feed.advance();
 	harness.require(feed.stream(0).present && feed.stream(0).generation != generation
-		&& feed.stream(0).block.sequence == 2, "no stale pop on the first advance after handoff");
+		&& !feed.stream(0).block.sourceCleared && feed.stream(0).block.sequence == 2,
+		"no stale pop or grant on the first advance after handoff");
+	feed.grant(0);
+	harness.require(f.capture() == CaptureOutcome::Captured && f.reader.counters().silenced == 1,
+		"the new owner can grant again");
+	feed.resetConsumer();
+	harness.require(f.capture() == CaptureOutcome::Captured && f.reader.counters().silenced == 1,
+		"reset cancels the remaining grant");
 }
 
 TEST_CASE(EngineOrchestrationTests, testSpatialFeedBacklogAndReuse)
@@ -130,6 +132,7 @@ TEST_CASE(EngineOrchestrationTests, testSpatialFeedBacklogAndReuse)
 	for (unsigned i = 1; i < ObjectFeed::idlePeriods; ++i)
 		feed.advance();
 	harness.require(f.reader.bound(0), "short gaps retain the slot");
+	feed.grant(0);
 	feed.advance();
 	harness.require(!f.reader.bound(0) && feed.counters().released == 1, "idle stream released");
 	Endpoint other(f.base);
@@ -138,6 +141,29 @@ TEST_CASE(EngineOrchestrationTests, testSpatialFeedBacklogAndReuse)
 	feed.advance();
 	harness.require(feed.stream(0).present && feed.stream(0).generation != generation
 		&& other.audio.matches(feed.stream(0).block), "rebound slot has a new generation");
+}
+
+TEST_CASE(EngineOrchestrationTests, testSpatialFeedClearedBacklog)
+{
+	Fixture f;
+	ObjectFeed feed(f.reader);
+	feed.grant(0);
+	for (unsigned i = 0; i < 5; ++i)
+	{
+		f.input.setAudio(1, 480, i);
+		harness.require(f.capture() == CaptureOutcome::Captured, "queue two cleared and three system blocks");
+	}
+	for (unsigned i = 0; i < 2; ++i)
+	{
+		feed.advance();
+		const auto& view = feed.stream(0);
+		harness.require(view.present && view.block.sourceCleared && view.block.sequence == i
+			&& feed.counters().lateCleared == i + 1 && !feed.counters().dropped,
+			"late cleared blocks survive in order");
+	}
+	feed.advance();
+	harness.require(feed.stream(0).present && !feed.stream(0).block.sourceCleared && feed.stream(0).block.sequence == 3
+		&& feed.counters().dropped == 1 && feed.counters().lateCleared == 2, "only excess system blocks are evicted");
 }
 
 TEST_CASE(EngineOrchestrationTests, testSpatialCaptureLayout)
@@ -268,7 +294,6 @@ TEST_CASE(EngineOrchestrationTests, testSpatialCaptureTimestamps)
 {
 	Fixture f;
 	const Audio original = f.input.audio;
-	harness.expectFalse(f.reader.silenceSource(), "source silencing defaults to off");
 	LARGE_INTEGER start{}, end{};
 	QueryPerformanceCounter(&start);
 	harness.require(f.capture() == CaptureOutcome::Captured && f.capture() == CaptureOutcome::Captured, "publish two blocks");
@@ -278,6 +303,7 @@ TEST_CASE(EngineOrchestrationTests, testSpatialCaptureTimestamps)
 	{
 		ObjectCapture::Block block;
 		harness.require(f.reader.peek(0, block) && block.sequence == i, "read timestamped block");
+		harness.expectFalse(block.sourceCleared, "without a grant the system owns the block");
 		harness.expect(block.captureTicks && block.captureTicks >= previous && block.captureTicks <= static_cast<uint64_t>(end.QuadPart),
 			"timestamps follow the capture clock in publication order");
 		previous = block.captureTicks;
@@ -288,11 +314,44 @@ TEST_CASE(EngineOrchestrationTests, testSpatialCaptureTimestamps)
 	harness.expect(!f.reader.counters().silenced && !f.reader.counters().silenceFaults, "no attempt to clear");
 }
 
+TEST_CASE(EngineOrchestrationTests, testSpatialCaptureClearBudget)
+{
+	Fixture f;
+	auto check = [&](bool marked)
+	{
+		f.input.setAudio(1, 4, 9);
+		const auto original = f.input.audio;
+		harness.require(f.capture() == CaptureOutcome::Captured, "publish a budget test block");
+		ObjectCapture::Block block;
+		harness.require(f.reader.peek(0, block) && block.sourceCleared == marked && original.matches(block),
+			"the mark and the original samples travel together");
+		harness.require(f.input.audio.pcm == (marked ? std::vector<float>(4) : original.pcm),
+			"only a marked block clears its source");
+		f.reader.pop(0);
+	};
+	check(false);
+	f.reader.grantClear(0, 2);
+	check(true);
+	check(true);
+	check(false);
+	f.reader.grantClear(0, 2);
+	check(true);
+	f.reader.grantClear(0, 2);
+	f.reader.grantClear(0, 1);
+	check(true);
+	check(true);
+	check(false);
+	f.reader.grantClear(0, 2);
+	f.reader.revokeClear();
+	check(false);
+	f.reader.grantClear(0, 1);
+	check(true);
+}
+
 TEST_CASE(EngineOrchestrationTests, testSpatialCaptureSilence)
 {
 	Fixture f;
-	f.reader.setSilenceSource(true);
-	harness.require(f.reader.silenceSource(), "source silencing enabled");
+	f.reader.grantClear(0, 2);
 	f.input.setAudio(3, 4, 1);
 	auto& audio = f.input.audio;
 	audio.records[0].frames = 2;
@@ -306,13 +365,13 @@ TEST_CASE(EngineOrchestrationTests, testSpatialCaptureSilence)
 	const float cleared[] = {0, 0, pad, pad, pad, pad, pad, pad, 0, 0, 0, pad};
 	harness.require(f.capture() == CaptureOutcome::Captured, "publish before clearing the source");
 	ObjectCapture::Block block;
-	harness.require(f.reader.peek(0, block) && block.objects == 3 && !block.frames, "read mixed lengths");
+	harness.require(f.reader.peek(0, block) && block.sourceCleared && block.objects == 3 && !block.frames, "read mixed lengths");
 	harness.expect(std::memcmp(block.samples, packed, sizeof(packed)) == 0, "published samples retain their values");
 	harness.expect(std::memcmp(audio.pcm.data(), cleared, sizeof(cleared)) == 0, "clear only copied bytes, including no bytes for an empty object");
 	harness.expect(std::memcmp(original.properties(), audio.properties(), 3 * objectRecordBytes) == 0
 		&& std::memcmp(original.properties(), block.properties, 3 * objectRecordBytes) == 0, "source and published properties unchanged");
 	harness.expect(f.reader.counters().silenced == 1 && !f.reader.counters().silenceFaults, "count once per block");
-	f.reader.setSilenceSource(false);
+	f.reader.revokeClear();
 	f.input.setAudio(3, 4, 1);
 	Audio restored;
 	restored.fill(3, 4, 1);
@@ -323,12 +382,13 @@ TEST_CASE(EngineOrchestrationTests, testSpatialCaptureSilence)
 TEST_CASE(EngineOrchestrationTests, testSpatialCaptureSilenceRefusals)
 {
 	Fixture f;
-	f.reader.setSilenceSource(true);
+	f.reader.grantClear(0, 2);
 	for (uint32_t i = 0; i < 2; ++i)
 	{
 		f.input.setAudio(12, 480, i);
 		harness.require(f.capture() == CaptureOutcome::Captured, "fill the queue with two beds");
 	}
+	f.reader.grantClear(0, 1);
 	f.input.setAudio(12, 480, 3);
 	const Audio original = f.input.audio;
 	harness.require(f.capture() == CaptureOutcome::Full, "third bed does not fit");
@@ -344,6 +404,11 @@ TEST_CASE(EngineOrchestrationTests, testSpatialCaptureSilenceRefusals)
 	harness.expect(std::memcmp(properties.data(), f.input.audio.properties(), objectRecordBytes) == 0,
 		"malformed sample pointer cannot clear properties");
 	harness.expect(f.reader.counters().silenced == 2 && !f.reader.counters().silenceFaults, "only clear published blocks");
+	f.reader.pop(0);
+	f.input.setAudio(1, 4, 10);
+	ObjectCapture::Block block;
+	harness.require(f.capture() == CaptureOutcome::Captured && f.reader.peek(0, block) && block.sourceCleared
+		&& f.reader.counters().silenced == 3, "full and invalid attempts did not spend the grant");
 }
 
 TEST_CASE(EngineOrchestrationTests, testSpatialCaptureSilenceFault)
@@ -352,7 +417,7 @@ TEST_CASE(EngineOrchestrationTests, testSpatialCaptureSilenceFault)
 	harness.skip("AddressSanitizer does not run intentional access violations");
 #else
 	Fixture f;
-	f.reader.setSilenceSource(true);
+	f.reader.grantClear(0, 2);
 	f.input.setAudio(2, 64, 7);
 	const Audio original = f.input.audio;
 	const size_t bytes = original.pcm.size() * sizeof(float);
@@ -367,12 +432,25 @@ TEST_CASE(EngineOrchestrationTests, testSpatialCaptureSilenceFault)
 	const auto totals = f.reader.counters();
 	harness.expect(totals.captured == 1 && !totals.faults && totals.silenceFaults == 1 && !totals.silenced,
 		"write fault is distinct from a failed capture");
+	ObjectCapture::Block block;
+	harness.require(f.reader.peek(0, block) && block.sourceCleared, "the mark precedes the guarded write");
+	f.reader.pop(0);
+	f.reader.revokeClear();
+	f.reader.grantClear(0, 2);
+	harness.require(f.capture() == CaptureOutcome::Captured && f.reader.peek(0, block) && !block.sourceCleared
+		&& f.reader.counters().silenceFaults == 1, "no repeated write fault on the same slot");
 	f.reader.pop(0);
 	put(f.input.desc.data() + fixtureLayout.pcmBase, f.input.audio.pcm.data());
 	harness.require(f.capture() == CaptureOutcome::Captured, "write fault releases the producer slot");
-	checkBlock(harness, f.reader, 0, 1, original);
+	checkBlock(harness, f.reader, 0, 2, original);
+	harness.require(f.reader.peek(0, block) && !block.sourceCleared && f.input.audio.pcm == original.pcm,
+		"even a writable block stays with the system until release");
+	harness.require(f.reader.release(0), "release the faulted stream");
+	f.reader.grantClear(0, 1);
+	harness.require(f.capture() == CaptureOutcome::Captured && f.reader.peek(0, block) && block.sourceCleared,
+		"a rebound slot accepts a fresh grant");
 	harness.expect(std::all_of(f.input.audio.pcm.begin(), f.input.audio.pcm.end(), [](float value) { return value == 0; })
-		&& f.reader.counters().silenced == 1 && f.reader.counters().silenceFaults == 1, "next writable block clears normally");
+		&& f.reader.counters().silenced == 1 && f.reader.counters().silenceFaults == 1, "writable block clears normally after rebind");
 #endif
 }
 

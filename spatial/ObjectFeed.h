@@ -19,11 +19,12 @@ namespace eapo::spatial
 	public:
 		static constexpr unsigned idlePeriods = 100;
 		static constexpr unsigned maxBacklog = 2;
+		static constexpr unsigned clearAhead = 2;
 
 		explicit ObjectFeed(ObjectCapture& capture);
 		// Single consumer. Views remain valid for all renderers until the next advance.
 		void advance() noexcept;
-		// A new consumer must not inherit a snapshot or a previous render report.
+		// A new consumer must not inherit a snapshot or a previous grant.
 		void resetConsumer() noexcept;
 		struct StreamBlock
 		{
@@ -33,19 +34,15 @@ namespace eapo::spatial
 		};
 		unsigned streamCount() const noexcept {return static_cast<unsigned>(streams_.size());}
 		const StreamBlock& stream(unsigned index) const noexcept {return streams_[index].view;}
-		void noteRendered() noexcept {recent_ = 10;}
-		bool renderedRecently() const noexcept {return recent_ != 0;}
-		bool mayAddAudio() const noexcept
-		{
-			for (const auto& state : streams_)
-				if (state.view.present)
-					return true;
-			return renderedRecently();
-		}
+		void grant(unsigned stream) noexcept;
+		// The APO also needs to inspect a silent buffer while a normalizer
+		// drains, even in a period without a new object block.
+		void notePendingTail() noexcept {pendingTail_ = true;}
+		bool mayAddAudio() const noexcept {return mayAddAudio_;}
 
 		struct Counters
 		{
-			uint64_t advances = 0, exposed = 0, underruns = 0, dropped = 0, released = 0;
+			uint64_t advances = 0, exposed = 0, underruns = 0, dropped = 0, released = 0, lateCleared = 0;
 		};
 		Counters counters() const noexcept;
 
@@ -58,7 +55,7 @@ namespace eapo::spatial
 		};
 		ObjectCapture& capture_;
 		std::vector<Stream> streams_;
-		unsigned recent_ = 0;
-		std::atomic<uint64_t> advances_{0}, exposed_{0}, underruns_{0}, dropped_{0}, released_{0};
+		bool mayAddAudio_ = false, pendingTail_ = false;
+		std::atomic<uint64_t> advances_{0}, exposed_{0}, underruns_{0}, dropped_{0}, released_{0}, lateCleared_{0};
 	};
 }

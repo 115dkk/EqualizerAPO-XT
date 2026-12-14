@@ -35,8 +35,14 @@ namespace eapo::spatial
 		ObjectCapture& operator=(const ObjectCapture&) = delete;
 
 		unsigned maxStreams() const noexcept;
-		void setSilenceSource(bool on) noexcept;
-		bool silenceSource() const noexcept;
+		// Consumer side. Grant up to max(current, blocks) further clears.
+		void grantClear(unsigned stream, unsigned blocks) noexcept;
+		// Any control thread. A retiring consumer must not renew its grants
+		// from a block already admitted when the host revoked them.
+		void revokeClear() noexcept {revokeClear(false);}
+		void revokeClear(bool untilReset) noexcept;
+		// Single consumer, between owners. Discard stale views and permissions.
+		void resetConsumer() noexcept;
 		// One producer per endpoint, after the accessor returns. No waits or allocations.
 		CaptureOutcome capture(const void* endpoint) noexcept;
 
@@ -49,6 +55,7 @@ namespace eapo::spatial
 			uint32_t frames = 0; // Zero if objects have different frame counts.
 			const uint8_t* properties = nullptr; // objects * 32 bytes
 			const float* samples = nullptr; // Packed in object order, no stride padding.
+			bool sourceCleared = false;
 		};
 		bool peek(unsigned stream, Block& block) const noexcept;
 		void pop(unsigned stream) noexcept;
@@ -70,6 +77,10 @@ namespace eapo::spatial
 		{
 			std::atomic<const uint8_t*> key{nullptr};
 			std::atomic<bool> busy{false};
+			// A single atomic makes a fault or retirement win against a
+			// concurrent grant. The disable bit is above every unsigned grant.
+			std::atomic<uint64_t> clearBudget{0};
+			bool clearSource = false; // Producer scratch protected by busy.
 			std::unique_ptr<uint8_t[]> ring;
 			std::array<uint8_t, maxObjectsPerBlock * objectRecordBytes> properties{};
 			std::array<uint32_t, maxObjectsPerBlock> lengths{};
@@ -94,7 +105,8 @@ namespace eapo::spatial
 		size_t capacity_;
 		std::unique_ptr<Stream[]> streams_;
 		std::atomic<int32_t> offset_;
-		std::atomic<bool> silenceSource_{false};
+		static constexpr uint64_t clearDisabled = uint64_t{1} << 32;
+		static bool takeClear(Stream& stream) noexcept;
 		std::atomic<uint64_t> silenced_{0}, silenceFaults_{0};
 		std::array<std::atomic<uint64_t>, static_cast<size_t>(CaptureOutcome::Fault) + 1> totals_{};
 	};

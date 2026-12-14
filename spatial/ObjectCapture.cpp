@@ -57,7 +57,7 @@ namespace eapo::spatial
 			uint32_t bytes;
 			uint32_t objects;
 			uint32_t frames;
-			uint32_t reserved;
+			uint32_t sourceCleared;
 			uint64_t sequence;
 			uint64_t captureTicks;
 		};
@@ -155,14 +155,47 @@ namespace eapo::spatial
 		return nullptr;
 	}
 
-	void ObjectCapture::setSilenceSource(bool on) noexcept
+	void ObjectCapture::grantClear(unsigned stream, unsigned blocks) noexcept
 	{
-		silenceSource_.store(on, std::memory_order_relaxed);
+		if (stream >= count_)
+			return;
+		auto& budget = streams_[stream].clearBudget;
+		auto current = budget.load(std::memory_order_relaxed);
+		while (current < blocks && !budget.compare_exchange_weak(current, blocks, std::memory_order_relaxed))
+		{
+		}
 	}
 
-	bool ObjectCapture::silenceSource() const noexcept
+	void ObjectCapture::revokeClear(bool untilReset) noexcept
 	{
-		return silenceSource_.load(std::memory_order_relaxed);
+		for (unsigned i = 0; i < count_; ++i)
+		{
+			auto& budget = streams_[i].clearBudget;
+			if (untilReset)
+				budget.store(clearDisabled, std::memory_order_relaxed);
+			else
+				budget.fetch_and(clearDisabled, std::memory_order_relaxed);
+		}
+	}
+
+	void ObjectCapture::resetConsumer() noexcept
+	{
+		for (unsigned i = 0; i < count_; ++i)
+		{
+			streams_[i].clearBudget.store(0, std::memory_order_relaxed);
+			// Another endpoint may have kept the tap installed between owners.
+			for (size_t remaining = queued(i); remaining; --remaining)
+				pop(i);
+		}
+	}
+
+	bool ObjectCapture::takeClear(Stream& stream) noexcept
+	{
+		auto current = stream.clearBudget.load(std::memory_order_relaxed);
+		while (current && current != clearDisabled)
+			if (stream.clearBudget.compare_exchange_weak(current, current - 1, std::memory_order_relaxed))
+				return true;
+		return false;
 	}
 
 	CaptureOutcome ObjectCapture::capture(const void* endpoint) noexcept
@@ -180,7 +213,7 @@ namespace eapo::spatial
 			result = CaptureOutcome::Fault;
 		if (auto* stream = active)
 		{
-			if (result == CaptureOutcome::Captured && silenceSource())
+			if (result == CaptureOutcome::Captured && stream->clearSource)
 			{
 				// The consumer can already have popped the record. Only the producer
 				// owns this scratch, until it releases busy below.
@@ -190,6 +223,8 @@ namespace eapo::spatial
 						if (stream->lengths[i])
 							std::memset(stream->pcm + i * stream->stride, 0, stream->lengths[i]);
 				});
+				if (!cleared)
+					stream->clearBudget.store(clearDisabled, std::memory_order_relaxed);
 				(cleared ? silenced_ : silenceFaults_).fetch_add(1, std::memory_order_relaxed);
 			}
 			stream->busy.store(false, std::memory_order_release);
@@ -296,10 +331,8 @@ namespace eapo::spatial
 			std::memcpy(stream.ring.get() + start, &marker, sizeof(marker));
 		}
 		auto* record = stream.ring.get() + (skip ? 0 : start);
-		const Header header{static_cast<uint32_t>(bytes), count, common, 0, stream.sequence, captureTicks};
-		std::memcpy(record, &header, sizeof(header));
-		std::memcpy(record + sizeof(header), stream.properties.data(), propertyBytes);
-		auto* samples = record + sizeof(header) + propertyBytes;
+		std::memcpy(record + sizeof(Header), stream.properties.data(), propertyBytes);
+		auto* samples = record + sizeof(Header) + propertyBytes;
 		for (uint32_t i = 0; i < count; ++i)
 		{
 			readAt(pcm + i * stride, samples, lengths[i]);
@@ -313,6 +346,10 @@ namespace eapo::spatial
 		stream.pcm = pcm;
 		stream.stride = stride;
 		stream.objects = count;
+		// No failure path after this point: the grant belongs to this record.
+		stream.clearSource = takeClear(stream);
+		const Header header{static_cast<uint32_t>(bytes), count, common, stream.clearSource, stream.sequence, captureTicks};
+		std::memcpy(record, &header, sizeof(header));
 		++stream.sequence;
 		stream.write.store(write + skip + bytes, std::memory_order_release);
 		return CaptureOutcome::Captured;
@@ -345,7 +382,7 @@ namespace eapo::spatial
 		const auto header = readAt<Header>(record);
 		const auto* properties = record + sizeof(Header);
 		block = {header.sequence, header.captureTicks, header.objects, header.frames, properties,
-			reinterpret_cast<const float*>(properties + header.objects * objectRecordBytes)};
+			reinterpret_cast<const float*>(properties + header.objects * objectRecordBytes), header.sourceCleared != 0};
 		return true;
 	}
 
@@ -405,6 +442,7 @@ namespace eapo::spatial
 		state.read.store(0, std::memory_order_relaxed);
 		state.write.store(0, std::memory_order_relaxed);
 		state.sequence = 0;
+		state.clearBudget.store(0, std::memory_order_relaxed);
 		state.key.store(nullptr, std::memory_order_release);
 		state.busy.store(false, std::memory_order_release);
 		return true;

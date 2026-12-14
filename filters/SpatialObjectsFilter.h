@@ -30,7 +30,7 @@ public:
 
 	struct Counters
 	{
-		uint64_t mixedBlocks = 0, formatMismatch = 0;
+		uint64_t mixedBlocks = 0, formatMismatch = 0, lostCleared = 0;
 		eapo::spatial::ObjectMixer::Counters mixer;
 	};
 	Counters counters() const noexcept;
@@ -44,6 +44,7 @@ private:
 	std::vector<uint32_t> generations_;
 	bool supportedRate_ = false;
 	unsigned tail_ = 0;
-	std::atomic<uint64_t> mixedBlocks_{0}, formatMismatch_{0}, unpositioned_{0}, unroutedStatic_{0};
+	std::atomic<uint64_t> mixedBlocks_{0}, formatMismatch_{0}, lostCleared_{0};
+	std::atomic<uint64_t> unpositioned_{0}, unroutedStatic_{0};
 };
 #pragma AVRT_VTABLES_END

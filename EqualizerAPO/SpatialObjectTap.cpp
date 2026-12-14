@@ -151,9 +151,8 @@ namespace eapo::spatial
 						return State::PatchFailed;
 			}
 
-			// A pinned capture survives release. Never inherit the old write opt-in
-			// while the first new client is still reading its setting.
-			tap->capture.setSilenceSource(false);
+			// A pinned capture survives release. Never inherit old grants.
+			tap->capture.revokeClear();
 			for (uint32_t i = 0; i < match->entrySlotCount; ++i)
 			{
 				auto** slot = reinterpret_cast<void**>(base + match->entrySlotRva[i]);
@@ -274,7 +273,7 @@ namespace eapo::spatial
 		{
 			const auto c = snapshot->counters();
 			line << L" advances=" << c.advances << L" exposed=" << c.exposed << L" underruns=" << c.underruns
-				<< L" dropped=" << c.dropped << L" released=" << c.released;
+				<< L" dropped=" << c.dropped << L" lateCleared=" << c.lateCleared << L" released=" << c.released;
 		}
 		return line.str();
 	}

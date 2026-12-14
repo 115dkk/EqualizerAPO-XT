@@ -60,6 +60,7 @@ void SpatialObjectsFilter::reportLatency(const std::vector<unsigned>&, std::vect
 SpatialObjectsFilter::Counters SpatialObjectsFilter::counters() const noexcept
 {
 	return {mixedBlocks_.load(std::memory_order_relaxed), formatMismatch_.load(std::memory_order_relaxed),
+		lostCleared_.load(std::memory_order_relaxed),
 		{unpositioned_.load(std::memory_order_relaxed), unroutedStatic_.load(std::memory_order_relaxed)}};
 }
 
@@ -86,8 +87,13 @@ void SpatialObjectsFilter::process(double** output, double**, unsigned frameCoun
 			if (!supportedRate_ || block.frames != frameCount)
 			{
 				formatMismatch_.fetch_add(1, std::memory_order_relaxed);
+				if (block.sourceCleared)
+					lostCleared_.fetch_add(1, std::memory_order_relaxed);
 				continue;
 			}
+			feed->grant(i);
+			if (!block.sourceCleared)
+				continue;
 			if (!mixed)
 				mixer_->beginBlock(frameCount);
 			if (mixer_->addStream(i, block.objects, block.properties, block.samples))
@@ -96,7 +102,6 @@ void SpatialObjectsFilter::process(double** output, double**, unsigned frameCoun
 	}
 	if (mixed)
 	{
-		feed->noteRendered();
 		mixedBlocks_.fetch_add(1, std::memory_order_relaxed);
 		const auto counts = mixer_->counters();
 		unpositioned_.store(counts.unpositioned, std::memory_order_relaxed);
@@ -111,6 +116,8 @@ void SpatialObjectsFilter::process(double** output, double**, unsigned frameCoun
 		mixer_->beginBlock(frameCount);
 		tail_ -= (std::min)(tail_, frameCount);
 	}
+	if (tail_ && feed)
+		feed->notePendingTail();
 	mixer_->endBlock(planes_.data());
 	for (size_t c = 0; c < planes_.size(); ++c)
 		for (unsigned f = 0; f < frameCount; ++f)

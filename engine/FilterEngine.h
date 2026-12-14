@@ -171,6 +171,7 @@ public:
 	eapo::spatial::ObjectFeed* getObjectFeed() const noexcept {return objectFeed.load(std::memory_order_acquire);}
 	// Register after initialize. The handler sees the last successful load
 	// immediately, then every commit under loadMutex, never on the audio thread.
+	// While requested, the watcher repeats the request under the same lock.
 	void setObjectFeedRequestHandler(std::function<void(bool)> handler);
 	void requestObjectFeed() {load.needsObjectFeed = true;}
 	// Read only from the audio thread (filters' process()).

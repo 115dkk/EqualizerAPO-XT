@@ -10,11 +10,15 @@
 #include <cstdio>
 #include <numbers>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "EqualizerAPO/ApoFormat.h"
 #include "filters/SpatialObjectsFilter.h"
+#include "platform/windows/Win32Event.h"
 #include "services/logging/Logging.h"
+#include "services/registry/RegistryPaths.h"
+#include "Tests/FakeRegistry.h"
 #include "spatial/ObjectFeed.h"
 #include "EngineOrchestrationTestSupport.h"
 #include "SpatialCaptureFixture.h"
@@ -28,7 +32,7 @@ namespace
 
 	struct Render
 	{
-		spatial_test::Fixture source;
+		spatial_test::Fixture source{{2, 65536}};
 		ObjectFeed feed{source.reader};
 		std::vector<bool> requests;
 		FilterEngine engine;
@@ -72,12 +76,15 @@ TEST_CASE(EngineOrchestrationTests, testSpatialRenderBedAndDynamic)
 {
 	Render render(downmix);
 	harness.require(render.requests == std::vector<bool>{true}, "the committed layout requests a feed");
+	render.feed.grant(0);
 	render.capture();
 	expectStereo(render.process(), 1, 0);
-	harness.require(render.engine.hasStatefulOrTailFilters() && render.feed.renderedRecently(), "silent device blocks still render");
+	harness.require(render.engine.hasStatefulOrTailFilters() && render.feed.stream(0).block.sourceCleared,
+		"silent device blocks still render");
 	render.capture(1);
 	expectStereo(render.process(), 0.5f, 0.5f);
 	Render centre(layout);
+	centre.feed.grant(0);
 	centre.capture(1);
 	expectStereo(centre.process(), 0, 0);
 }
@@ -93,28 +100,29 @@ TEST_CASE(EngineOrchestrationTests, testSpatialRenderSilentApoBlock)
 	{
 		render.capture();
 		render.feed.advance();
-		render.source.reader.setSilenceSource(render.feed.renderedRecently());
 		facts.hasSpatialInput = render.feed.mayAddAudio();
 		facts.engineHasStatefulOrTailFilters = render.engine.hasStatefulOrTailFilters();
 		const auto plan = apo::makeBlockPlan(facts, frames);
 		std::vector<float> block(frames * 2, 5.0f);
 		const auto result = apo::processBlock(plan, block.data(), block.data(), 2, 2, render.engine, [] {});
-		harness.require(result.outputFlags == BUFFER_VALID, "a silent APO input must not erase an object render");
-		expectStereo(block, 1, 0);
+		harness.require(result.outputFlags == (period ? BUFFER_VALID : BUFFER_SILENT), "only cleared objects make silence audible");
+		expectStereo(block, period ? 1.0f : 0.0f, 0);
 	}
-	harness.require(render.source.reader.counters().silenced == 1, "clearing starts only after the first successful render and next advance");
+	harness.require(render.source.reader.counters().silenced == 2, "the first matching block grants the next two clears");
 }
 
 TEST_CASE(EngineOrchestrationTests, testSpatialRenderPassThroughAndAdd)
 {
 	Render render(layout);
 	expectStereo(render.process(0.125f, -0.375f), 0.125f, -0.375f);
-	harness.expectFalse(render.feed.renderedRecently(), "no objects rendered");
+	harness.expectFalse(render.feed.mayAddAudio(), "no objects rendered");
+	render.feed.grant(0);
 	render.capture();
 	expectStereo(render.process(0.125f, -0.375f), 1.125f, -0.375f);
 	expectStereo(render.process(0.125f, -0.375f), 0.125f, -0.375f);
 
 	Render detached(std::string(layout) + "Copy: L=L+TFL\n", false);
+	detached.feed.grant(0);
 	detached.capture();
 	expectStereo(detached.process(0.25f, -0.75f), 0.25f, -0.75f);
 	harness.require(detached.engine.getObjectFeed() == nullptr, "no feed in analysis");
@@ -127,6 +135,7 @@ TEST_CASE(EngineOrchestrationTests, testSpatialRenderSelectionAndVirtualChannels
 {
 	Render render("Copy: TFL=R OTHER=L\nChannel: L\nSpatialObjects: Layout 7.1.4\n"
 		"Preamp: -6.020599913279624 dB\nCopy: L=L+TFL R=R+OTHER\n");
+	render.feed.grant(0);
 	render.capture(1u << 9);
 	expectStereo(render.process(0.5f, 0.125f), 1.375f, 0.625f);
 	render.capture(4);
@@ -136,6 +145,7 @@ TEST_CASE(EngineOrchestrationTests, testSpatialRenderSelectionAndVirtualChannels
 TEST_CASE(EngineOrchestrationTests, testSpatialRenderMotionAndReuse)
 {
 	Render render("SpatialObjects: Layout 7.1.4\nCopy: L=SL R=SR\n");
+	render.feed.grant(0);
 	render.capture(1, -1, 0);
 	expectStereo(render.process(), 1, 0);
 	render.capture(1, 1, 0);
@@ -150,6 +160,7 @@ TEST_CASE(EngineOrchestrationTests, testSpatialRenderMotionAndReuse)
 		render.process();
 	harness.require(!render.source.reader.bound(0), "old endpoint released");
 	spatial_test::Endpoint other(render.source.base);
+	render.feed.grant(0);
 	render.capture(1, -1, 0, frames, -1, &other);
 	expectStereo(render.process(), 1, 0);
 }
@@ -161,7 +172,7 @@ TEST_CASE(EngineOrchestrationTests, testSpatialRenderFormatMismatch)
 		Render render(layout, true, rate);
 		render.capture(2, 0, -1, rate == 48000 ? 240 : frames);
 		expectStereo(render.process(0.25f, 0.5f), 0.25f, 0.5f);
-		harness.expectFalse(render.feed.renderedRecently(), "a rejected block never authorizes clearing");
+		harness.expectFalse(render.feed.stream(0).block.sourceCleared, "the system owns the mismatched block");
 
 		// Inspect a second renderer on exactly the same snapshot. FilterEngine
 		// keeps its active configuration private to the processing thread.
@@ -174,8 +185,12 @@ TEST_CASE(EngineOrchestrationTests, testSpatialRenderFormatMismatch)
 		for (size_t c = 0; c < names.size(); ++c)
 			planes[c] = data.data() + c * frames;
 		filter.process(planes.data(), nullptr, frames);
-		harness.require(filter.counters().formatMismatch == 1 && !filter.counters().mixedBlocks,
+		harness.require(filter.counters().formatMismatch == 1 && !filter.counters().lostCleared && !filter.counters().mixedBlocks,
 			"count exactly one mismatched stream");
+		render.capture();
+		render.feed.advance();
+		harness.require(!render.feed.stream(0).block.sourceCleared, "neither renderer granted a mismatched stream");
+		filter.process(planes.data(), nullptr, frames);
 		if (rate == 48000)
 		{
 			render.capture(1u << 22);
@@ -183,13 +198,93 @@ TEST_CASE(EngineOrchestrationTests, testSpatialRenderFormatMismatch)
 			filter.process(planes.data(), nullptr, frames);
 			const auto counts = filter.counters();
 			harness.require(counts.mixedBlocks == 1 && counts.mixer.unroutedStatic == 1, "publish mixer diagnostics");
+			for (unsigned i = 0; i <= ObjectFeed::clearAhead; ++i)
+			{
+				render.capture(2, 0, -1, 240);
+				render.feed.advance();
+				filter.process(planes.data(), nullptr, frames);
+				harness.require(render.feed.stream(0).block.sourceCleared == (i < ObjectFeed::clearAhead),
+					"a format change cannot renew the old grant");
+			}
+			const auto changed = filter.counters();
+			harness.require(changed.mixedBlocks == 1 && changed.formatMismatch == ObjectFeed::clearAhead + 2
+				&& changed.lostCleared == ObjectFeed::clearAhead, "count only cleared mismatches as lost");
 		}
 	}
+}
+
+TEST_CASE(EngineOrchestrationTests, testSpatialRenderSystemBlocks)
+{
+	Render render(layout);
+	for (unsigned i = 0; i < 4; ++i)
+	{
+		render.source.reader.revokeClear();
+		render.capture();
+		expectStereo(render.process(0.25f, -0.5f), 0.25f, -0.5f);
+		harness.require(!render.feed.stream(0).block.sourceCleared && render.source.input.audio.pcm.front() == 1,
+			"the system plays every unmarked block exactly once");
+	}
+	render.capture();
+	harness.require(render.source.input.audio.pcm.front() == 0, "an unmarked match still grants");
+	expectStereo(render.process(), 1, 0);
+}
+
+TEST_CASE(EngineOrchestrationTests, testSpatialRenderIndependentGrants)
+{
+	Render render(layout);
+	spatial_test::Endpoint other(render.source.base);
+	for (unsigned i = 0; i < 5; ++i)
+	{
+		render.capture();
+		render.capture(4, 0, -1, 240, -1, &other);
+		harness.require(render.source.input.audio.pcm == std::vector<float>(frames, i ? 0.0f : 1.0f)
+			&& other.audio.pcm == std::vector<float>(240, 1.0f), "only the matching stream has its source cleared");
+		expectStereo(render.process(), i ? 1.0f : 0.0f, 0);
+		harness.require(render.feed.stream(0).block.sourceCleared == (i != 0)
+			&& render.feed.stream(1).present && !render.feed.stream(1).block.sourceCleared, "marks are per stream");
+	}
+}
+
+TEST_CASE(EngineOrchestrationTests, testSpatialRenderStoppedConsumer)
+{
+	Render render(layout);
+	render.capture();
+	expectStereo(render.process(), 0, 0);
+	render.capture();
+	expectStereo(render.process(), 1, 0);
+	for (unsigned i = 0; i < ObjectFeed::clearAhead + 4; ++i)
+	{
+		render.capture();
+		harness.require(render.source.input.audio.pcm.front() == (i < ObjectFeed::clearAhead ? 0 : 1),
+			"clearing stops when the last grant is exhausted");
+	}
+}
+
+TEST_CASE(EngineOrchestrationTests, testSpatialRenderWatcherRetry)
+{
+	const auto directory = testSubdirectory(L"spatial-retry");
+	writeConfig(harness, L"spatial-retry\\config.txt", layout);
+	test::FakeRegistry registry;
+	registry.seedString(APP_REGPATH, L"ConfigPath", directory);
+	auto setup = testEngineSetup(48000, 2, 2, frames, L"");
+	setup.registry = &registry;
+	Win32Event retried(true, false);
+	FilterEngine engine;
+	engine.initialize(setup);
+	const auto initial = std::this_thread::get_id();
+	engine.setObjectFeedRequestHandler([&retried, initial](bool needed) {
+		if (needed && std::this_thread::get_id() != initial)
+			retried.set();
+	});
+	harness.require(Win32Event::waitOne(retried.get(), 20'000) == WAIT_OBJECT_0,
+		"the watcher repeats a feed request without a config edit or an audio callback");
+	engine.setObjectFeedRequestHandler({});
 }
 
 TEST_CASE(EngineOrchestrationTests, testSpatialRenderCrossfade)
 {
 	Render render(layout);
+	render.feed.grant(0);
 	render.capture();
 	expectStereo(render.process(), 1, 0);
 	const auto path = writeConfig(harness, L"spatial-swap.txt", std::string(layout) + "Copy: L=0.25*L\n");
@@ -227,6 +322,7 @@ TEST_CASE(EngineOrchestrationTests, testSpatialRenderRefusals)
 	for (const auto* reason : {L"Unknown spatial layout", L"Invalid speaker angle", L"Duplicate speaker", L"LowFrequency must be",
 		L"4 to 32 speakers", L"gain out of range"})
 		harness.require(messages.find(reason) != std::wstring::npos, "log names the rejected parameter");
+	render.feed.grant(0);
 	render.capture();
 	expectStereo(render.process(0.125f, -0.375f), 0.125f, -0.375f);
 	harness.require(render.requests == std::vector<bool>{false} && !render.engine.hasStatefulOrTailFilters(), "no renderer created");
@@ -237,6 +333,7 @@ TEST_CASE(EngineOrchestrationTests, testSpatialRenderLatencyAndTail)
 	for (unsigned delay : {0u, 128u})
 	{
 		Render render(delay ? "SpatialObjects: Layout 7.1.4 LowFrequency 0.5\n" : layout);
+		render.feed.grant(0);
 		render.capture(2, 0, -1, frames, 0);
 		const auto impulse = render.process();
 		harness.require(render.engine.getRealLatencyByChannel() == std::vector<unsigned>{delay, delay}, "per-channel fixed latency");
@@ -245,6 +342,7 @@ TEST_CASE(EngineOrchestrationTests, testSpatialRenderLatencyAndTail)
 		render.capture(2, 0, -1, frames, frames - 1);
 		render.process();
 		const auto tail = render.process();
+		harness.require(render.feed.mayAddAudio() == (delay != 0), "inspect silent APO output only while a tail is pending");
 		for (unsigned i = 0; i < frames; ++i)
 			harness.require(tail[2 * i] == (i + 1 == delay ? 1 : 0), "missing block still drains the delay");
 	}
@@ -258,12 +356,14 @@ TEST_CASE(EngineOrchestrationTests, testSpatialRenderLayoutsAndGain)
 	for (const auto* name : {"5.1", "7.1", "5.1.4", "7.1.4", "9.1.6"})
 	{
 		Render render(std::string("SpatialObjects: lAyOuT ") + name + "\n");
+		render.feed.grant(0);
 		render.capture();
 		expectStereo(render.process(), 1, 0);
 	}
 	Render render("SpatialObjects: speakers l -30 0 R 30 0 C 0 0 LFE 0 0 SL -110 0 SR 110 0 "
 		"GaIn -6.020599913279624 DB BED 6.020599913279624dB objects -6.020599913279624 dB lowfrequency 0\n"
 		"Copy: L=L+C\n");
+	render.feed.grant(0);
 	render.capture();
 	expectStereo(render.process(), 1, 0);
 	render.capture(1);
