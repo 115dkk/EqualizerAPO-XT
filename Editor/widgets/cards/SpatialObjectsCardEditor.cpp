@@ -135,7 +135,7 @@ SpatialObjectsCardEditor::SpatialObjectsCardEditor(FilterTable* table, const QSt
 	lowEndGroup->setExclusive(false);
 	QHBoxLayout* lowEndRow = makeRow();
 	const QString lowEndTip = tr("Evens out the bass of sounds placed between speakers, which otherwise comes out "
-		"a little louder than the rest. It delays this line's output by 128 samples.");
+		"a little louder than the rest.");
 	struct LowEndChoice
 	{
 		double strength;

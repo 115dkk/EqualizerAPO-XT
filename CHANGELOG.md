@@ -14,6 +14,23 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+- **Spatial objects: the spatial sound of games on your own speaker layout.**
+  With spatial sound turned on for a device, Windows receives sounds as
+  objects with a position and renders them itself. A `SpatialObjects:` line
+  now has Equalizer APO render them instead, to the layout you name, with
+  the filters after it applied: `SpatialObjects: Layout 7.1.4` followed by
+  your BRIR or downmix lines. The layouts are 5.1, 7.1, 5.1.4, 7.1.4 and
+  9.1.6, or `Speakers` with each speaker's name, azimuth and elevation.
+  Channels the device does not have become virtual channels, and music and
+  other ordinary playback pass through unchanged. `LowFrequency 0.5` evens
+  out the bass of sounds placed between speakers. The Editor's Spatial
+  objects card picks the layout and shows where the objects are right now.
+  Supported:
+  Windows 11 24H2 (audio engine 10.0.26100.9587 to 10.0.26100.10248), a
+  48 kHz device, one device at a time. Anywhere else Windows keeps playing
+  the spatial sound as before
+  ([#651](https://github.com/115dkk/EqualizerAPO-XT/issues/651)).
+
 ## v2.100.2 — 2026-12-14
 
 - **Editor: no "APO not installed to device" question at startup when a
