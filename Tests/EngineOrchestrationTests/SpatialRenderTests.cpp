@@ -330,25 +330,34 @@ TEST_CASE(EngineOrchestrationTests, testSpatialRenderRefusals)
 
 TEST_CASE(EngineOrchestrationTests, testSpatialRenderLatencyAndTail)
 {
-	for (unsigned delay : {0u, 128u})
+	for (bool enabled : {false, true})
 	{
-		Render render(delay ? "SpatialObjects: Layout 7.1.4 LowFrequency 0.5\n" : layout);
+		Render render(enabled ? "SpatialObjects: Layout 7.1.4 LowFrequency 0.5\n" : layout);
 		render.feed.grant(0);
 		render.capture(2, 0, -1, frames, 0);
 		const auto impulse = render.process();
-		harness.require(render.engine.getRealLatencyByChannel() == std::vector<unsigned>{delay, delay}, "per-channel fixed latency");
+		harness.require(render.engine.getRealLatencyByChannel() == std::vector<unsigned>{0, 0}, "no per-channel fixed latency");
 		for (unsigned i = 0; i < frames; ++i)
-			harness.require(impulse[2 * i] == (i == delay ? 1 : 0) && impulse[2 * i + 1] == 0, "impulse at the reported frame");
-		render.capture(2, 0, -1, frames, frames - 1);
-		render.process();
+			harness.require(impulse[2 * i] == (i == 0 ? 1 : 0) && impulse[2 * i + 1] == 0, "bed impulse at frame zero");
+
+		// Pan between L and C so both correction buses contribute. Moving the
+		// impulse to the last frame must leave the same response across blocks.
+		render.capture(1, -0.25f, -1, frames, 0);
+		const auto response = render.process();
+		harness.require(response[0] > 0 && (response[2] != 0) == enabled, "panned impulse starts now, with an optional FIR tail");
+		render.capture(1, -0.25f, -1, frames, frames - 1);
+		const auto last = render.process();
+		harness.require(last[2 * (frames - 1)] == response[0], "direct signal stays in its input block");
 		const auto tail = render.process();
-		harness.require(render.feed.mayAddAudio() == (delay != 0), "inspect silent APO output only while a tail is pending");
+		harness.require(render.feed.mayAddAudio() == enabled, "inspect silent APO output only while a tail is pending");
 		for (unsigned i = 0; i < frames; ++i)
-			harness.require(tail[2 * i] == (i + 1 == delay ? 1 : 0), "missing block still drains the delay");
+			harness.require(tail[2 * i] == (i < 128 ? response[2 * (i + 1)] : 0), "drain only the 128 correction frames");
+		expectStereo(render.process(), 0, 0);
+		harness.expectFalse(render.feed.mayAddAudio(), "the previous block drained the tail");
 	}
 	Render delayed("Channel: L\nDelay: 200 samples\nSpatialObjects: Layout 5.1 LowFrequency 1\n");
 	delayed.process();
-	harness.require(delayed.engine.getRealLatencyByChannel() == std::vector<unsigned>{200, 128}, "take max, not sum");
+	harness.require(delayed.engine.getRealLatencyByChannel() == std::vector<unsigned>{200, 0}, "preserve existing channel delays");
 }
 
 TEST_CASE(EngineOrchestrationTests, testSpatialRenderLayoutsAndGain)

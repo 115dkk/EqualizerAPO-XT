@@ -50,13 +50,6 @@ std::vector<std::wstring> SpatialObjectsFilter::initialize(float sampleRate, uns
 	return outputs;
 }
 
-void SpatialObjectsFilter::reportLatency(const std::vector<unsigned>&, std::vector<unsigned>& output) const
-{
-	if (const unsigned delay = mixer_->latencyFrames())
-		for (unsigned& value : output)
-			value = (std::max)(value, delay);
-}
-
 SpatialObjectsFilter::Counters SpatialObjectsFilter::counters() const noexcept
 {
 	return {mixedBlocks_.load(std::memory_order_relaxed), formatMismatch_.load(std::memory_order_relaxed),
@@ -110,7 +103,7 @@ void SpatialObjectsFilter::process(double** output, double**, unsigned frameCoun
 		const auto counts = mixer_->counters();
 		unpositioned_.store(counts.unpositioned, std::memory_order_relaxed);
 		unroutedStatic_.store(counts.unroutedStatic, std::memory_order_relaxed);
-		if (mixer_->latencyFrames())
+		if (command_.lowFrequency > 0.0)
 			tail_ = LowFrequencyNormalizer::taps - 1;
 	}
 	else
