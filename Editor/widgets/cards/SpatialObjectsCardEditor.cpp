@@ -101,6 +101,8 @@ SpatialObjectsCardEditor::SpatialObjectsCardEditor(FilterTable* table, const QSt
 	{
 		QToolButton* chip = makeChip(name, QString());
 		chip->setProperty("layoutName", name);
+		// Read out with its row: "5.1" alone says little to a screen reader.
+		chip->setAccessibleName(tr("Layout") + QLatin1Char(' ') + name);
 		chip->setChecked(model.hasLayout() && !model.customLayout() && model.layoutName() == name);
 		layoutGroup->addButton(chip);
 		layoutRow->addWidget(chip);
@@ -138,7 +140,7 @@ SpatialObjectsCardEditor::SpatialObjectsCardEditor(FilterTable* table, const QSt
 		"a little louder than the rest.");
 	struct LowEndChoice
 	{
-		double strength;
+		double strength = 0.0;
 		QString label;
 	};
 	QList<LowEndChoice> lowEnds{
@@ -153,6 +155,9 @@ SpatialObjectsCardEditor::SpatialObjectsCardEditor(FilterTable* table, const QSt
 	for (const LowEndChoice& choice : lowEnds)
 	{
 		QToolButton* chip = makeChip(choice.label, lowEndTip);
+		// A one-word chip, one character in some languages, is read out with
+		// its row's name.
+		chip->setAccessibleName(tr("Low end") + QLatin1Char(' ') + choice.label);
 		chip->setChecked(idOf(written) == idOf(choice.strength));
 		lowEndGroup->addButton(chip, idOf(choice.strength));
 		lowEndRow->addWidget(chip);
