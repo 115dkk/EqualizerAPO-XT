@@ -366,7 +366,10 @@ ASIO SDK under the SDK's GPL version 3 option, so the binaries that include it
 GPL version 3 ([License-gpl-3.0.txt](License-gpl-3.0.txt)). The spatial object
 mixer in `spatial/` is derived from the BIO renderer plug-in for Native Spatial
 Pipe by Bio and is licensed under GPL version 3 or later; binaries that include
-it are distributed under GPL version 3 as well. Both texts are
+it are distributed under GPL version 3 as well. The object capture reader in
+the same folder is derived from Native Spatial Pipe (Copyright 2026 BestGreed
+and Native Spatial Pipe contributors, Apache License 2.0) and is licensed under
+GPL version 3 or later too. Both texts are
 installed next to the program. The Subwoofer Routing DSP core and its VST3
 plugin are MIT-licensed ([SubwooferRoutingCore/LICENSE](SubwooferRoutingCore/LICENSE)).
 

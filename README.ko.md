@@ -332,7 +332,9 @@ ASIO 래퍼는 Steinberg ASIO SDK를 SDK의 GPL 버전 3 선택지로 빌드하�
 배포합니다([License-gpl-3.0.txt](License-gpl-3.0.txt)). `spatial/`의 공간 객체
 믹서는 Bio가 만든 Native Spatial Pipe용 BIO 렌더러 플러그인에서 파생했고 GPL
 버전 3 또는 그 이후 버전입니다. 이 코드를 포함한 바이너리도 GPL 버전 3으로
-배포합니다. 두 전문은 프로그램 옆에 함께 설치됩니다. 서브우퍼 라우팅 DSP 코어와 VST3 플러그인은 MIT
+배포합니다. 같은 폴더의 객체 캡처 판독기는 Native Spatial Pipe(Copyright 2026
+BestGreed and Native Spatial Pipe contributors, Apache License 2.0)에서 파생했고
+이 파일들도 GPL 버전 3 또는 그 이후 버전입니다. 두 전문은 프로그램 옆에 함께 설치됩니다. 서브우퍼 라우팅 DSP 코어와 VST3 플러그인은 MIT
 라이선스입니다([SubwooferRoutingCore/LICENSE](SubwooferRoutingCore/LICENSE)).
 
 ASIO is a trademark and software of Steinberg Media Technologies GmbH.

@@ -39,7 +39,7 @@ EqualizerAPO-XT는 Windows용 시스템 전체 이퀄라이저인 Equalizer APO 
 - `filters/`: 실제 오디오 필터 구현과 각 필터의 factory가 있습니다. 새 필터는 구현 파일, 헤더, factory, 필요하면 GUI를 함께 봅니다.
 - `parser/`: muparserx에 붙는 논리 연산자, 문자열 함수, 정규식 함수, 레지스트리 함수입니다.
 - `audio/`, `dsp/`, `platform/`, `runtime/`, `services/`, `text/`, `vst/`: 오디오 지식, 자원 수명, Windows 어댑터, 서비스, VST 호스트 같은 공용 모듈을 책임별로 나눕니다. 범용 `helpers/` 폴더는 사용하지 않습니다.
-- `spatial/`: 공간 음향 객체 믹서입니다. 스피커 배치, VBAP 표, 저역 정규화, 객체별 게인 잇기가 있고, Bio의 BIO 렌더러 플러그인에서 파생한 코드라 이 폴더의 파일은 GPL-3.0-or-later입니다([#651](https://github.com/115dkk/EqualizerAPO-XT/issues/651)).
+- `spatial/`: 공간 음향 객체 믹서입니다. 스피커 배치, VBAP 표, 저역 정규화, 객체별 게인 잇기가 있고, Bio의 BIO 렌더러 플러그인에서 파생한 코드라 이 폴더의 파일은 GPL-3.0-or-later입니다. 객체 캡처 판독기(`ObjectCapture`, `ObjectCaptureLayout`)는 Native Spatial Pipe(Apache-2.0)에서 파생했고, 아직 어떤 프로세스에도 설치하지 않습니다([#651](https://github.com/115dkk/EqualizerAPO-XT/issues/651)).
 - `engine/`: FilterEngine, 설정 파일 읽기와 적재, 설정 교체 같은 엔진 핵심입니다.
 - `devices/`: 장치 목록과 APO 설치·제거(DeviceAPOInfo, ASIO·Voicemeeter 항목, 적용 계획)입니다.
 - `asio/`: ASIO 래퍼와 엔진 호스트가 함께 쓰는 소스입니다. 래퍼, 호스트, `AsioTests`, `AsioProbe`가 함께 컴파일하는 소스의 목록은 `asio/*Sources.props`에 있습니다. 그 목록의 `.cpp`를 소스 목록에 직접 다시 넣는 프로젝트는 셋입니다. `Tests/FakeAsioDriver/FakeAsioDriver.vcxproj`에는 `SampleCodec.cpp`와 `RateConverter.cpp`가, qmake 프로젝트인 `DeviceSelector.pro`와 `Editor.pro`에는 `HostLaunch.cpp`가 들어 있습니다(Editor는 업데이트 훅에서 상주 호스트를 띄웁니다).
