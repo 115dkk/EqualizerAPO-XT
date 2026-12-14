@@ -161,6 +161,14 @@ bool FilterEngine::ifBranchTaken() const
 	return hasIfGate() && load.gates.ifGates.back().branchTaken;
 }
 
+void FilterEngine::setObjectFeedRequestHandler(std::function<void(bool)> handler)
+{
+	lock_guard<mutex> lock(loadMutex);
+	objectFeedRequestHandler = std::move(handler);
+	if (objectFeedRequestHandler)
+		objectFeedRequestHandler(load.needsObjectFeed);
+}
+
 void FilterEngine::deferUntilConfigurationCommit(std::function<void()> action)
 {
 	load.commitActions.push_back(std::move(action));
@@ -329,6 +337,9 @@ bool FilterEngine::loadConfigWithPublishPermit(const wstring& customPath)
 
 		double loadTime = timer.stop();
 		TraceF(L"Finished loading configuration after %lf milliseconds", loadTime * 1000.0);
+
+		if (objectFeedRequestHandler)
+			deferUntilConfigurationCommit([this] {objectFeedRequestHandler(load.needsObjectFeed);});
 
 		// Construction is complete and no later load operation can roll back. Run
 		// deferred side effects immediately before publication, so Send metadata is

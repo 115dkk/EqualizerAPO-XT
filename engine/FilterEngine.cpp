@@ -128,6 +128,7 @@ void FilterEngine::initialize(const EngineSetup& setup)
 		lock_guard<mutex> lock(loadMutex);
 
 		configChannel.reset();
+		load.needsObjectFeed = false;
 #ifdef _WIN32
 		processorFloorTiming.store(false, std::memory_order_relaxed);
 		processorFloorLease = {};
