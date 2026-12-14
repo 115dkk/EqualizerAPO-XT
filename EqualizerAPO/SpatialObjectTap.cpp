@@ -37,13 +37,24 @@ namespace eapo::spatial
 		}
 
 #if defined(_M_X64) && !defined(_M_ARM64EC)
+		// Nothing drains the queues while a stream plays yet, so the experiment
+		// record needs room for a whole run. Step 3's renderer drains them every
+		// block and this goes back to the default size.
+		ObjectCaptureOptions experimentOptions() noexcept
+		{
+			ObjectCaptureOptions options;
+			options.maxStreams = 4;
+			options.bytesPerStream = size_t(16) << 20;
+			return options;
+		}
+
 		struct TapData
 		{
 			using Accessor = uintptr_t (*)(void*, void*, void*);
 
 			TapData(const ObjectCaptureLayout& matched, uint8_t* base)
 				: layout(matched), original(reinterpret_cast<Accessor>(base + layout.entryRva)),
-				  capture(layout, reinterpret_cast<uintptr_t>(base), {})
+				  capture(layout, reinterpret_cast<uintptr_t>(base), experimentOptions())
 			{
 			}
 
