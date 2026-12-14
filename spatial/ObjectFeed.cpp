@@ -28,9 +28,9 @@ namespace eapo::spatial
 		}
 	}
 
-	void ObjectFeed::grant(unsigned stream) noexcept
+	void ObjectFeed::grant(unsigned stream, uint32_t frames) noexcept
 	{
-		capture_.grantClear(stream, clearAhead);
+		capture_.grantClear(stream, clearAhead, frames);
 	}
 
 	void ObjectFeed::advance() noexcept
@@ -101,5 +101,5 @@ namespace eapo::spatial
 	}
 }
 #else
-void eapo::spatial::ObjectFeed::grant(unsigned) noexcept {}
+void eapo::spatial::ObjectFeed::grant(unsigned, uint32_t) noexcept {}
 #endif

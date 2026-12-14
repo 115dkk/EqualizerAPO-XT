@@ -99,8 +99,7 @@ namespace eapo::ipc::spatial
 
 	Publication::Publication(const wchar_t* endpointGuid, State initial, const wchar_t* prefix) noexcept
 	{
-		wchar_t name[kMappingNameCapacity];
-		error_ = mappingNameFor(name, prefix, endpointGuid) ? create(name) : ERROR_INVALID_NAME;
+		error_ = mappingNameFor(name_, prefix, endpointGuid) ? create(name_) : ERROR_INVALID_NAME;
 		if (published())
 			setState(initial);
 		else
@@ -177,10 +176,8 @@ namespace eapo::ipc::spatial
 		sequence_ += 4;
 	}
 
-	void Publication::noteBlock(const eapo::spatial::ObjectFeed& feed, uint64_t ticks) noexcept
+	void Publication::noteBlock(const eapo::spatial::ObjectFeed& feed, uint64_t ticks, bool audibleOutput) noexcept
 	{
-		if (!slot_)
-			return;
 		using namespace eapo::spatial;
 		current_.streams = current_.totalObjects = current_.objectCount = 0;
 		current_.updateTicks = ticks;
@@ -196,7 +193,7 @@ namespace eapo::ipc::spatial
 			rendered |= view.rendered;
 			current_.systemBlocks += !block.sourceCleared;
 			current_.formatMismatch += view.formatMismatch;
-			current_.lostCleared += view.formatMismatch && block.sourceCleared;
+			current_.lostCleared += block.sourceCleared && !view.rendered;
 			current_.totalObjects += block.objects;
 			const float* samples = block.samples;
 			for (uint32_t k = 0; k < block.objects && current_.objectCount < maxObjects; ++k)
@@ -210,11 +207,14 @@ namespace eapo::ipc::spatial
 				for (uint32_t f = 0; f < frames; ++f)
 					peak = (std::max)(peak, std::abs(samples[f]));
 				samples += frames;
+				if (block.sourceCleared)
+					clearedPeak_ = (std::max)(clearedPeak_, peak);
 				current_.objects[current_.objectCount++] = {i, record.identity, record.type, record.flags,
 					record.x, record.y, record.z, record.gain, peak};
 			}
 		}
 		current_.renderedBlocks += rendered;
+		audibleMixed_ += rendered && audibleOutput;
 		constexpr unsigned periods = 50;
 		if (rendered)
 			receiving_ = periods;

@@ -35,8 +35,9 @@ namespace eapo::spatial
 		ObjectCapture& operator=(const ObjectCapture&) = delete;
 
 		unsigned maxStreams() const noexcept;
-		// Consumer side. Grant up to max(current, blocks) further clears.
-		void grantClear(unsigned stream, unsigned blocks) noexcept;
+		// Grant up to max(current, blocks) further clears for this frame count.
+		// Zero leaves the grant unrestricted for raw capture tests.
+		void grantClear(unsigned stream, unsigned blocks, uint32_t frames = 0) noexcept;
 		// Any control thread. A retiring consumer must not renew its grants
 		// from a block already admitted when the host revoked them.
 		void revokeClear() noexcept {revokeClear(false);}
@@ -64,6 +65,8 @@ namespace eapo::spatial
 		bool bound(unsigned stream) const noexcept;
 		// Discard pending blocks and unbind. Fails without changes if a producer is active.
 		bool release(unsigned stream, bool onlyIfEmpty = false) noexcept;
+		// Between installations only, with producers stopped and no consumer.
+		bool releaseStreams() noexcept;
 
 		struct Counters
 		{
@@ -106,8 +109,9 @@ namespace eapo::spatial
 		size_t capacity_;
 		std::unique_ptr<Stream[]> streams_;
 		std::atomic<int32_t> offset_;
-		static constexpr uint64_t clearDisabled = uint64_t{1} << 32;
-		static bool takeClear(Stream& stream) noexcept;
+		// Bits 0..31: remaining blocks, 32..62: required length, 63: disabled.
+		static constexpr uint64_t clearDisabled = uint64_t{1} << 63;
+		static bool takeClear(Stream& stream, uint32_t frames) noexcept;
 		std::atomic<uint64_t> silenced_{0}, silenceFaults_{0};
 		std::array<std::atomic<uint64_t>, static_cast<size_t>(CaptureOutcome::Fault) + 1> totals_{};
 	};

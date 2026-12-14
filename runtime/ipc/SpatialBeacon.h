@@ -72,11 +72,18 @@ namespace eapo::ipc::spatial
 		Publication& operator=(const Publication&) = delete;
 		bool published() const noexcept {return slot_ != nullptr;}
 		DWORD error() const noexcept {return error_;}
+		const wchar_t* name() const noexcept {return name_;}
+
+		// Read only after the last callback. Local diagnostics work even if
+		// the section could not be created, without changing the wire layout.
+		const Snapshot& summary() const noexcept {return current_;}
+		float clearedPeak() const noexcept {return clearedPeak_;}
+		uint64_t audibleMixed() const noexcept {return audibleMixed_;}
 
 		// Control thread, before admitting the first audio block.
 		void setState(State state) noexcept;
 		// Single writer. The APO supplies its existing QPC reading.
-		void noteBlock(const eapo::spatial::ObjectFeed& feed, uint64_t ticks) noexcept;
+		void noteBlock(const eapo::spatial::ObjectFeed& feed, uint64_t ticks, bool audibleOutput) noexcept;
 		void write(const Snapshot& snapshot) noexcept;
 
 	private:
@@ -86,7 +93,10 @@ namespace eapo::ipc::spatial
 		WriterSlot* slot_ = nullptr;
 		uint64_t sequence_ = 0;
 		DWORD error_ = ERROR_SUCCESS;
+		wchar_t name_[kMappingNameCapacity]{};
 		Snapshot current_;
+		float clearedPeak_ = 0;
+		uint64_t audibleMixed_ = 0;
 		unsigned receiving_ = 0, arriving_ = 0;
 	};
 

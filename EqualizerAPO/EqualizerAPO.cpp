@@ -502,7 +502,18 @@ void EqualizerAPO::updateSpatialTap(bool needed) noexcept
 		if (spatialPublication && spatialPublication->published())
 			spatialPublication->setState(state);
 		else
+		{
 			spatialPublication.emplace(spatialEndpointGuid.c_str(), state);
+			try
+			{
+				if (spatialPublication->published())
+					LogF(L"Published spatial beacon: %s", spatialPublication->name());
+				else
+					LogF(L"Could not publish spatial beacon: %s (Win32 error %lu)",
+						spatialPublication->name(), spatialPublication->error());
+			}
+			catch (...) {}
+		}
 		// Publish the initialized writer with its feed. Removal waits for the
 		// last admitted callback before unmapping the view.
 		spatialFeed.store(feed);
@@ -510,8 +521,6 @@ void EqualizerAPO::updateSpatialTap(bool needed) noexcept
 		try
 		{
 			LogF(L"LockForProcess: %s consumer=%s", SpatialObjectTap::describe().c_str(), spatialFeed.load() ? L"yes" : L"no");
-			if (!spatialPublication->published())
-				LogF(L"Could not publish spatial beacon (Win32 error %lu)", spatialPublication->error());
 		}
 		catch (...) {}
 	}
@@ -527,12 +536,19 @@ void EqualizerAPO::updateSpatialTap(bool needed) noexcept
 			engine.setObjectFeed(nullptr);
 			SpatialObjectTap::releaseConsumer(this);
 		}
-		spatialPublication.reset();
 		try
 		{
-			LogF(L"UnlockForProcess: %s", SpatialObjectTap::describe().c_str());
+			const auto& counts = spatialPublication->summary();
+			LogF(L"UnlockForProcess: %s endpoint=%s mixed=%llu system=%llu formatMismatch=%llu lostCleared=%llu "
+				L"clearedPeak64=%.8g audibleMixed=%llu", SpatialObjectTap::describe().c_str(), spatialEndpointGuid.c_str(),
+				counts.renderedBlocks, counts.systemBlocks, counts.formatMismatch, counts.lostCleared,
+				spatialPublication->clearedPeak(), spatialPublication->audibleMixed());
+			if (!counts.renderedBlocks && counts.lostCleared)
+				LogF(L"SpatialObjects: exposed %llu cleared blocks but mixed none on %s",
+					counts.lostCleared, spatialEndpointGuid.c_str());
 		}
 		catch (...) {}
+		spatialPublication.reset();
 		holdsSpatialTap = false;
 		SpatialObjectTap::release();
 	}
@@ -595,6 +611,8 @@ void EqualizerAPO::APOProcess(UINT32 u32NumInputConnections,
 	// Pair the second load with the control thread's exchange. A late reader
 	// cannot touch the queue after the role has passed to another endpoint.
 	auto* feed = spatialFeed.load();
+	if (feed && !apo::acceptsSpatialPeriod(input->u32BufferFlags, input->u32ValidFrameCount, engine.getMaxFrameCount()))
+		feed = nullptr;
 	if (feed)
 	{
 		spatialReading.store(true);
@@ -650,16 +668,15 @@ void EqualizerAPO::APOProcess(UINT32 u32NumInputConnections,
 			reinterpret_cast<float*>(output->pBuffer),
 			inputChannelCount, outputChannelCount, engine, processChild);
 	}
-	if (feed)
-		spatialPublication->noteBlock(*feed, static_cast<uint64_t>(entry.QuadPart));
 	if (result.updateOutputProperties)
 	{
 		output->u32ValidFrameCount = result.validFrameCount;
 		output->u32BufferFlags = result.outputFlags;
 	}
-	if (tailPublication && tailPublication->published() && plan.action != apo::BlockAction::Ignore)
+	const bool noteTail = tailPublication && tailPublication->published() && plan.action != apo::BlockAction::Ignore;
+	bool isAudible = false;
+	if (noteTail || facts.hasSpatialInput)
 	{
-		bool isAudible = false;
 		const size_t sampleCount = static_cast<size_t>(plan.frameCount) * outputChannelCount;
 		switch (plan.action)
 		{
@@ -679,8 +696,11 @@ void EqualizerAPO::APOProcess(UINT32 u32NumInputConnections,
 		case apo::BlockAction::Ignore:
 			break;
 		}
-		tailPublication->noteBlock(eapo::ipc::tail::nowMs(), isAudible);
+		if (noteTail)
+			tailPublication->noteBlock(eapo::ipc::tail::nowMs(), isAudible);
 	}
+	if (feed)
+		spatialPublication->noteBlock(*feed, static_cast<uint64_t>(entry.QuadPart), isAudible && result.outputFlags == BUFFER_VALID);
 	LARGE_INTEGER exit{};
 	if (timed && QueryPerformanceCounter(&exit))
 		engine.noteHostBlock(entry.QuadPart, exit.QuadPart, input->u32ValidFrameCount);

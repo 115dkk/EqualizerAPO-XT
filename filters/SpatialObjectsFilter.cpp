@@ -85,7 +85,7 @@ void SpatialObjectsFilter::process(double** output, double**, unsigned frameCoun
 					lostCleared_.fetch_add(1, std::memory_order_relaxed);
 				continue;
 			}
-			feed->grant(i);
+			feed->grant(i, frameCount);
 			if (!block.sourceCleared)
 				continue;
 			if (!mixed)

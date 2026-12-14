@@ -144,11 +144,8 @@ namespace eapo::spatial
 					return State::UnknownBuild;
 				// A previous release may have timed out. Do not recycle live queues.
 				error = ERROR_BUSY;
-				if (inFlight.load())
+				if (inFlight.load() || !tap->capture.releaseStreams())
 					return State::PatchFailed;
-				for (unsigned i = 0; i < tap->capture.maxStreams(); ++i)
-					if (tap->capture.bound(i) && !tap->capture.release(i))
-						return State::PatchFailed;
 			}
 
 			// A pinned capture survives release. Never inherit old grants.

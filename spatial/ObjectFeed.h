@@ -36,7 +36,7 @@ namespace eapo::spatial
 		};
 		unsigned streamCount() const noexcept {return static_cast<unsigned>(streams_.size());}
 		const StreamBlock& stream(unsigned index) const noexcept {return streams_[index].view;}
-		void grant(unsigned stream) noexcept;
+		void grant(unsigned stream, uint32_t frames = 0) noexcept;
 		// Both configurations in a crossfade report the same view. Latch each
 		// outcome until advance so the publisher counts that block only once.
 		void noteRendered(unsigned index) noexcept {streams_[index].view.rendered = true;}

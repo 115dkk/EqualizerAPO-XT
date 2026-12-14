@@ -59,6 +59,27 @@ namespace
 	}
 }
 
+TEST_CASE(EngineOrchestrationTests, testSpatialBeaconEndpointName)
+{
+	constexpr wchar_t guid[] = L"{0B672D6D-9959-4140-974E-5B5FBBB0DA3B}";
+	constexpr wchar_t suffix[] = L"{0b672d6d-9959-4140-974e-5b5fbbb0da3b}";
+	wchar_t name[kMappingNameCapacity];
+	harness.require(mappingNameFor(name, kMappingPrefix, guid)
+		&& std::wstring(name) == L"Global\\EqualizerAPO-XT.Spatial.{0b672d6d-9959-4140-974e-5b5fbbb0da3b}",
+		"the endpoint property and user-session probe agree on the exact global name");
+	const auto prefix = localPrefix();
+	const auto local = prefix + suffix;
+	{
+		Publication publication(guid, State::Idle, prefix.c_str());
+		winutil::UniqueHandle mapping(OpenFileMappingW(FILE_MAP_READ, FALSE, local.c_str()));
+		harness.require(publication.published() && publication.name() == local && mapping,
+			"the reader can open the logged section during the lock");
+	}
+	winutil::UniqueHandle gone(OpenFileMappingW(FILE_MAP_READ, FALSE, local.c_str()));
+	const auto error = GetLastError();
+	harness.require(!gone && error == ERROR_FILE_NOT_FOUND, "no section after the last publication closes");
+}
+
 TEST_CASE(EngineOrchestrationTests, testSpatialBeaconRoundTrip)
 {
 	wchar_t name[kMappingNameCapacity];
@@ -203,8 +224,8 @@ TEST_CASE(EngineOrchestrationTests, testSpatialBeaconEngine)
 	uint64_t ticks = 0;
 	const auto process = [&] {
 		feed.advance();
-		processDcBlock(engine, 0, 0, frames);
-		publication.noteBlock(feed, ++ticks);
+		const auto output = processDcBlock(engine, 0, 0, frames);
+		publication.noteBlock(feed, ++ticks, eapo::ipc::tail::audible(output.data(), output.size()));
 		harness.require(reader.read(result) && result.updateTicks == ticks, "read this engine period");
 	};
 	const auto capture = [&] {
@@ -232,6 +253,8 @@ TEST_CASE(EngineOrchestrationTests, testSpatialBeaconEngine)
 	capture();
 	process();
 	harness.require(result.renderedBlocks == 2 && result.systemBlocks == 1, "crossfade counts one rendered block");
+	harness.require(publication.summary().renderedBlocks == 2 && publication.audibleMixed() == 2
+		&& publication.clearedPeak() == 0.875f, "unlock counts mixed periods with audible output and peaks before clearing");
 	for (unsigned i = 0; i < 49; ++i)
 		process();
 	harness.require(result.state == State::Receiving && !result.objectCount, "status persists but objects are current");
@@ -241,6 +264,29 @@ TEST_CASE(EngineOrchestrationTests, testSpatialBeaconEngine)
 	for (unsigned i = 50; i < ObjectFeed::idlePeriods; ++i)
 		process();
 	harness.require(!result.streams && result.underruns == ObjectFeed::idlePeriods, "idle stream released");
+}
+
+TEST_CASE(EngineOrchestrationTests, testSpatialBeaconUnpublishedCounters)
+{
+	Publication publication(L"");
+	harness.require(!publication.published() && publication.error() == ERROR_INVALID_NAME, "publication failed");
+	spatial_test::Fixture source;
+	ObjectFeed feed(source.reader);
+	for (unsigned i = 0; i < 3; ++i)
+	{
+		source.input.setAudio(1, 4, 1);
+		if (i)
+			feed.grant(0);
+		harness.require(source.capture() == CaptureOutcome::Captured, "capture without a section");
+		feed.advance();
+		if (i == 1)
+			feed.noteFormatMismatch(0);
+		publication.noteBlock(feed, i, false);
+	}
+	const auto& counts = publication.summary();
+	harness.require(counts.systemBlocks == 1 && !counts.renderedBlocks && counts.formatMismatch == 1
+		&& counts.lostCleared == 2 && publication.clearedPeak() == 5 && !publication.audibleMixed(),
+		"count every unrendered clear, including a skipped renderer, even without a mapping");
 }
 
 TEST_CASE(EngineOrchestrationTests, testSpatialBeaconMismatchAndCap)
@@ -265,7 +311,7 @@ TEST_CASE(EngineOrchestrationTests, testSpatialBeaconMismatchAndCap)
 		"capture unlike lengths on one stream and more than 64 objects on the other");
 	feed.advance();
 	processDcBlock(engine, 0, 0, 480);
-	publication.noteBlock(feed, 42);
+	publication.noteBlock(feed, 42, false);
 	Snapshot result;
 	harness.require(reader.read(result) && result.state == State::SystemPlays && result.streams == 2
 		&& result.totalObjects == 72 && result.objectCount == maxObjects, "the cap applies across streams");

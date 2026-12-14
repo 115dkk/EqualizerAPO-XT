@@ -9,6 +9,7 @@
 #include <cmath>
 #include <cstdio>
 #include <numbers>
+#include <optional>
 #include <string>
 #include <thread>
 #include <vector>
@@ -65,6 +66,28 @@ namespace
 		}
 	};
 
+	// SpatialProbe: stereo bed and two moving objects on opposite sides.
+	void captureProbe(ObjectCapture& reader, spatial_test::Endpoint& endpoint, unsigned period)
+	{
+		endpoint.setAudio(4, frames, 1);
+		auto& audio = endpoint.audio;
+		constexpr double turn = 2 * std::numbers::pi;
+		const unsigned start = period * frames;
+		for (unsigned k = 0; k < 4; ++k)
+		{
+			if (k >= 2)
+			{
+				const double angle = turn * (start / 192000.0 + (k - 2) / 2.0);
+				audio.records[k] = {k + 1, frames, 1, 4, static_cast<float>(std::sin(angle)), 0,
+					static_cast<float>(-std::cos(angle))};
+			}
+			const double step = turn * (k < 2 ? 220 : 330 * (k - 1)) / 48000;
+			for (unsigned f = 0; f < frames; ++f)
+				audio.pcm[k * frames + f] = static_cast<float>((k < 2 ? 0.05 : 0.1) * std::sin(step * (start + f)));
+		}
+		harness.require(reader.capture(endpoint.endpoint) == CaptureOutcome::Captured, "capture probe block");
+	}
+
 	void expectStereo(const std::vector<float>& output, float left, float right)
 	{
 		for (size_t i = 0; i < output.size(); i += 2)
@@ -109,6 +132,129 @@ TEST_CASE(EngineOrchestrationTests, testSpatialRenderSilentApoBlock)
 		expectStereo(block, period ? 1.0f : 0.0f, 0);
 	}
 	harness.require(render.source.reader.counters().silenced == 2, "the first matching block grants the next two clears");
+}
+
+TEST_CASE(EngineOrchestrationTests, testSpatialRenderRepeatedLocks)
+{
+	const auto path = writeConfig(harness, L"spatial-locks.txt", "SpatialObjects: Layout 7.1.4\n"
+		"Copy: L=L+0.707*C+0.707*SL+0.5*RL+0.5*TFL+0.5*TRL R=R+0.707*C+0.707*SR+0.5*RR+0.5*TFR+0.5*TRR\n");
+	for (bool reuse : {false, true})
+	{
+		spatial_test::Fixture source(ObjectCaptureOptions{});
+		ObjectFeed feed(source.reader);
+		FilterEngine engine;
+		std::array<std::optional<spatial_test::Endpoint>, 2> endpoints;
+		for (unsigned session = 0; session < 3; ++session)
+		{
+			auto& endpoint = endpoints[reuse ? 0 : session % 2].emplace(source.base);
+			initializeEngine(engine, 48000, 2, frames, path);
+			bool claimed = false;
+			engine.setObjectFeedRequestHandler([&](bool needed) {
+				harness.require(needed && !claimed, "one consumer request at lock");
+				if (session)
+					harness.require(source.reader.releaseStreams(), "reacquire the inactive tap");
+				source.reader.revokeClear();
+				feed.resetConsumer();
+				claimed = true;
+			});
+			harness.require(claimed && !engine.getObjectFeed(), "attach the feed only inside a callback");
+			const unsigned periods = session == 0 ? 800 : 1200;
+			const unsigned firstMixed = session == 2 ? 3 : 2;
+			const auto before = source.reader.counters();
+			const auto feedBefore = feed.counters();
+			for (unsigned period = 0; period < periods; ++period)
+			{
+				if (session != 2 && period)
+					captureProbe(source.reader, endpoint, period - 1);
+				feed.advance();
+				// A publication after advance belongs to the next snapshot. The
+				// first grant also arrives one capture later in this ordering.
+				if (session == 2 && period + 1 < periods)
+					captureProbe(source.reader, endpoint, period);
+				engine.setObjectFeed(&feed);
+				apo::BlockFacts facts;
+				facts.inputFlags = BUFFER_SILENT;
+				facts.inputFormat = facts.outputFormat = apo::SampleFormat::Float32;
+				facts.inPlace = true;
+				facts.hasSpatialInput = feed.mayAddAudio();
+				facts.engineHasStatefulOrTailFilters = engine.hasStatefulOrTailFilters();
+				std::array<float, frames * 2> output{};
+				const auto result = apo::processBlock(apo::makeBlockPlan(facts, frames), output.data(), output.data(),
+					2, 2, engine, [] {});
+				engine.setObjectFeed(nullptr);
+				if (period >= firstMixed)
+					harness.require(feed.stream(0).rendered && result.outputFlags == BUFFER_VALID
+						&& *std::max_element(output.begin(), output.end()) > 0.04f, "every cleared period reaches stereo output");
+				else
+					harness.require(!feed.stream(0).rendered && result.outputFlags == BUFFER_SILENT, "no duplicate before takeover");
+			}
+			const auto after = source.reader.counters();
+			const auto feedAfter = feed.counters();
+			harness.require(after.captured - before.captured == periods - 1 && after.silenced - before.silenced == periods - firstMixed
+				&& feedAfter.advances - feedBefore.advances == periods && feedAfter.exposed - feedBefore.exposed == periods - 1
+				&& feedAfter.underruns == feedBefore.underruns && !feedAfter.dropped && !feedAfter.lateCleared,
+				"one exposure per capture with no underruns or drops within the lock");
+			engine.setObjectFeedRequestHandler({});
+			source.reader.revokeClear(true);
+			if (session == 1)
+				for (unsigned i = 0; i < ObjectFeed::idlePeriods; ++i)
+					feed.advance();
+		}
+	}
+}
+
+TEST_CASE(EngineOrchestrationTests, testSpatialRenderNoPeriod)
+{
+	Render render(downmix);
+	render.capture();
+	render.process();
+	const auto callback = [&](APO_BUFFER_FLAGS flags, unsigned count) {
+		const bool admitted = apo::acceptsSpatialPeriod(flags, count, render.engine.getMaxFrameCount());
+		if (admitted)
+			render.feed.advance();
+		render.engine.setObjectFeed(admitted ? &render.feed : nullptr);
+		apo::BlockFacts facts;
+		facts.inputFlags = flags;
+		facts.inputFormat = facts.outputFormat = apo::SampleFormat::Float32;
+		facts.inPlace = true;
+		facts.hasSpatialInput = admitted && render.feed.mayAddAudio();
+		std::vector<float> audio((std::max)(count, 1u) * 2);
+		apo::processBlock(apo::makeBlockPlan(facts, count), audio.data(), audio.data(), 2, 2, render.engine, [] {});
+		return audio;
+	};
+	for (unsigned count : {frames, 0u, frames + 1})
+	{
+		render.capture();
+		harness.require(!render.source.input.audio.pcm.front(), "capture has handed the block to the renderer");
+		callback(count == frames ? BUFFER_INVALID : BUFFER_SILENT, count);
+		const auto audio = callback(BUFFER_SILENT, frames);
+		harness.require(audio.front() == 1, "a callback without an engine period must not discard cleared audio");
+	}
+}
+
+TEST_CASE(EngineOrchestrationTests, testSpatialRenderChangedObjectLengths)
+{
+	Render render(downmix);
+	render.capture();
+	render.process();
+	render.capture(2, 0, -1, frames / 2);
+	render.process();
+	harness.require(render.source.input.audio.pcm.front() == 1 && !render.feed.stream(0).block.sourceCleared,
+		"a 480-frame grant must not erase a 240-frame source the renderer cannot mix");
+	render.capture();
+	expectStereo(render.process(), 0, 0);
+	harness.require(!render.feed.stream(0).block.sourceCleared, "the old grant expires on mismatch");
+	auto& endpoint = render.source.input;
+	endpoint.setAudio(2, frames, 1);
+	endpoint.audio.records[1].frames = 0;
+	harness.require(render.source.capture() == CaptureOutcome::Captured, "capture mixed lengths");
+	render.process();
+	harness.require(!render.feed.stream(0).block.sourceCleared && endpoint.audio.pcm.front() == 2,
+		"a zero-length plane leaves the whole packet with the system");
+	render.capture();
+	expectStereo(render.process(), 0, 0);
+	render.capture();
+	expectStereo(render.process(), 1, 0);
 }
 
 TEST_CASE(EngineOrchestrationTests, testSpatialRenderPassThroughAndAdd)
@@ -200,9 +346,11 @@ TEST_CASE(EngineOrchestrationTests, testSpatialRenderFormatMismatch)
 			harness.require(counts.mixedBlocks == 1 && counts.mixer.unroutedStatic == 1, "publish mixer diagnostics");
 			for (unsigned i = 0; i <= ObjectFeed::clearAhead; ++i)
 			{
-				render.capture(2, 0, -1, 240);
+				// The packet still matches, but the host changes the callback
+				// length after capture. Only an already granted block can be lost.
+				render.capture();
 				render.feed.advance();
-				filter.process(planes.data(), nullptr, frames);
+				filter.process(planes.data(), nullptr, frames / 2);
 				harness.require(render.feed.stream(0).block.sourceCleared == (i < ObjectFeed::clearAhead),
 					"a format change cannot renew the old grant");
 			}

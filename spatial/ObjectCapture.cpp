@@ -155,15 +155,16 @@ namespace eapo::spatial
 		return nullptr;
 	}
 
-	void ObjectCapture::grantClear(unsigned stream, unsigned blocks) noexcept
+	void ObjectCapture::grantClear(unsigned stream, unsigned blocks, uint32_t frames) noexcept
 	{
-		if (stream >= count_)
+		if (stream >= count_ || !blocks || frames > maxFramesPerBlock)
 			return;
 		auto& budget = streams_[stream].clearBudget;
 		auto current = budget.load(std::memory_order_relaxed);
-		while (current < blocks && !budget.compare_exchange_weak(current, blocks, std::memory_order_relaxed))
-		{
-		}
+		const uint64_t grant = (uint64_t{frames} << 32) | blocks;
+		while (current != clearDisabled && ((current >> 32) != frames || static_cast<uint32_t>(current) < blocks))
+			if (budget.compare_exchange_weak(current, grant, std::memory_order_relaxed))
+				break;
 	}
 
 	void ObjectCapture::revokeClear(bool untilReset) noexcept
@@ -189,12 +190,19 @@ namespace eapo::spatial
 		}
 	}
 
-	bool ObjectCapture::takeClear(Stream& stream) noexcept
+	bool ObjectCapture::takeClear(Stream& stream, uint32_t frames) noexcept
 	{
 		auto current = stream.clearBudget.load(std::memory_order_relaxed);
 		while (current && current != clearDisabled)
-			if (stream.clearBudget.compare_exchange_weak(current, current - 1, std::memory_order_relaxed))
-				return true;
+		{
+			// A short or mixed-length packet cannot be rendered under the old
+			// grant. Leave it to Windows and require a new matching observation.
+			const auto required = current >> 32;
+			const bool match = !required || required == frames;
+			const auto next = match && static_cast<uint32_t>(current) > 1 ? current - 1 : 0;
+			if (stream.clearBudget.compare_exchange_weak(current, next, std::memory_order_relaxed))
+				return match;
+		}
 		return false;
 	}
 
@@ -347,7 +355,7 @@ namespace eapo::spatial
 		stream.stride = stride;
 		stream.objects = count;
 		// No failure path after this point: the grant belongs to this record.
-		stream.clearSource = takeClear(stream);
+		stream.clearSource = takeClear(stream, common);
 		const Header header{static_cast<uint32_t>(bytes), count, common, stream.clearSource, stream.sequence, captureTicks};
 		std::memcpy(record, &header, sizeof(header));
 		++stream.sequence;
@@ -446,6 +454,14 @@ namespace eapo::spatial
 		state.clearBudget.store(0, std::memory_order_relaxed);
 		state.key.store(nullptr, std::memory_order_release);
 		state.busy.store(false, std::memory_order_release);
+		return true;
+	}
+
+	bool ObjectCapture::releaseStreams() noexcept
+	{
+		for (unsigned i = 0; i < count_; ++i)
+			if (bound(i) && !release(i))
+				return false;
 		return true;
 	}
 

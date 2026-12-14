@@ -159,6 +159,13 @@ inline BlockAction chooseBlockAction(const BlockFacts& facts)
 	return facts.inPlace ? BlockAction::PassThroughInPlace : BlockAction::SilenceDistinctBuffers;
 }
 
+// An invalid connection, a zero-length callback or the engine's oversized
+// bypass is not a render period. Do not consume a cleared block there.
+inline bool acceptsSpatialPeriod(APO_BUFFER_FLAGS flags, unsigned frames, unsigned maxFrames) noexcept
+{
+	return (flags == BUFFER_VALID || flags == BUFFER_SILENT) && frames && frames <= maxFrames;
+}
+
 inline BlockPlan makeBlockPlan(const BlockFacts& facts, unsigned frameCount)
 {
 	BlockPlan plan;
