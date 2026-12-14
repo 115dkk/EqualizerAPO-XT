@@ -273,6 +273,7 @@
     <ClInclude Include="runtime\ipc\SendResampler.h" />
     <ClInclude Include="runtime\ipc\EngineBeacon.h" />
     <ClInclude Include="runtime\ipc\TailBeacon.h" />
+    <ClInclude Include="runtime\ipc\SpatialBeacon.h" />
     <ClInclude Include="runtime\ipc\SendRingWin32.h" />
     <ClInclude Include="runtime\memory\AlignedMemory.h" />
     <ClInclude Include="runtime\WeakValueCache.h" />
@@ -473,6 +474,7 @@
     <ClCompile Include="runtime\ipc\SendResampler.cpp" />
     <ClCompile Include="runtime\ipc\EngineBeacon.cpp" />
     <ClCompile Include="runtime\ipc\TailBeacon.cpp" />
+    <ClCompile Include="runtime\ipc\SpatialBeacon.cpp" />
     <ClCompile Include="runtime\ipc\SendRingWin32.cpp" />
     <ClCompile Include="runtime\memory\AlignedMemory.cpp" />
     <ClCompile Include="runtime\concurrency\ParallelExecutor.cpp" />

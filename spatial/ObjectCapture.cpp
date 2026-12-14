@@ -382,7 +382,8 @@ namespace eapo::spatial
 		const auto header = readAt<Header>(record);
 		const auto* properties = record + sizeof(Header);
 		block = {header.sequence, header.captureTicks, header.objects, header.frames, properties,
-			reinterpret_cast<const float*>(properties + header.objects * objectRecordBytes), header.sourceCleared != 0};
+			reinterpret_cast<const float*>(properties + header.objects * objectRecordBytes), header.sourceCleared != 0,
+			layout_.frameCountOffset};
 		return true;
 	}
 

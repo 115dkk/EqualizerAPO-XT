@@ -48,7 +48,9 @@ namespace eapo::spatial
 				view.present = false;
 				view.block = {};
 			}
-			if (!capture_.bound(i))
+			view.rendered = view.formatMismatch = view.underrun = false;
+			view.bound = capture_.bound(i);
+			if (!view.bound)
 				continue;
 			const size_t queued = capture_.queued(i);
 			size_t dropped = 0;
@@ -75,12 +77,14 @@ namespace eapo::spatial
 				exposed_.fetch_add(1, std::memory_order_relaxed);
 				continue;
 			}
-			if (state.delivered)
+			view.underrun = state.delivered;
+			if (view.underrun)
 				underruns_.fetch_add(1, std::memory_order_relaxed);
 			if (state.idle < idlePeriods)
 				++state.idle;
 			if (state.idle == idlePeriods && capture_.release(i, true))
 			{
+				view.bound = false;
 				++view.generation;
 				state.idle = 0;
 				state.delivered = false;

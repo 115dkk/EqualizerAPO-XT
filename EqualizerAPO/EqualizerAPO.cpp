@@ -179,6 +179,7 @@ HRESULT EqualizerAPO::Initialize(UINT32 cbDataSize, BYTE* pbyData)
 		return E_UNEXPECTED;
 	}
 	wstring deviceGuid = var->pwszVal;
+	spatialEndpointGuid = deviceGuid;
 	TraceF(L"Endpoint GUID: %s", deviceGuid.c_str());
 
 	static const bool beaconLogged = [this] {
@@ -487,14 +488,30 @@ void EqualizerAPO::updateSpatialTap(bool needed) noexcept
 			SpatialObjectTap::acquire();
 			holdsSpatialTap = true;
 		}
-		if (SpatialObjectTap::claimConsumer(this))
-			spatialFeed.store(SpatialObjectTap::feed());
-		else if (retry)
+		auto* feed = SpatialObjectTap::claimConsumer(this) ? SpatialObjectTap::feed() : nullptr;
+		if (!feed && retry)
 			return; // Log contention once, not on every watcher pass.
+		using State = eapo::ipc::spatial::State;
+		State state = State::Unavailable;
+		if (feed)
+			state = State::Idle;
+		else if (SpatialObjectTap::state() == SpatialObjectTap::State::Active)
+			state = State::OtherDevice;
+		else if (SpatialObjectTap::state() == SpatialObjectTap::State::UnknownBuild)
+			state = State::UnknownBuild;
+		if (spatialPublication && spatialPublication->published())
+			spatialPublication->setState(state);
+		else
+			spatialPublication.emplace(spatialEndpointGuid.c_str(), state);
+		// Publish the initialized writer with its feed. Removal waits for the
+		// last admitted callback before unmapping the view.
+		spatialFeed.store(feed);
 		// A diagnostic failure must not turn a successful lock into a failure.
 		try
 		{
 			LogF(L"LockForProcess: %s consumer=%s", SpatialObjectTap::describe().c_str(), spatialFeed.load() ? L"yes" : L"no");
+			if (!spatialPublication->published())
+				LogF(L"Could not publish spatial beacon (Win32 error %lu)", spatialPublication->error());
 		}
 		catch (...) {}
 	}
@@ -510,6 +527,7 @@ void EqualizerAPO::updateSpatialTap(bool needed) noexcept
 			engine.setObjectFeed(nullptr);
 			SpatialObjectTap::releaseConsumer(this);
 		}
+		spatialPublication.reset();
 		try
 		{
 			LogF(L"UnlockForProcess: %s", SpatialObjectTap::describe().c_str());
@@ -632,6 +650,8 @@ void EqualizerAPO::APOProcess(UINT32 u32NumInputConnections,
 			reinterpret_cast<float*>(output->pBuffer),
 			inputChannelCount, outputChannelCount, engine, processChild);
 	}
+	if (feed)
+		spatialPublication->noteBlock(*feed, static_cast<uint64_t>(entry.QuadPart));
 	if (result.updateOutputProperties)
 	{
 		output->u32ValidFrameCount = result.validFrameCount;

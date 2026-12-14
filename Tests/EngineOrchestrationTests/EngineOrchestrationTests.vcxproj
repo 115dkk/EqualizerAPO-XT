@@ -122,6 +122,7 @@
     <ClCompile Include="SpatialObjectTests.cpp" />
     <ClCompile Include="SpatialCaptureTests.cpp" />
     <ClCompile Include="SpatialRenderTests.cpp" />
+    <ClCompile Include="SpatialBeaconTests.cpp" />
     <!-- Keep the existing C++17 reference build while comparing stereo-read
          kernels. The reference now uses noinline runtime-shape functions,
          not the old lambdas whose timing depended on the language standard.

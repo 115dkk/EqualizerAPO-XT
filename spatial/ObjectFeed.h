@@ -29,12 +29,18 @@ namespace eapo::spatial
 		struct StreamBlock
 		{
 			bool present = false;
+			bool bound = false, underrun = false;
+			bool rendered = false, formatMismatch = false;
 			uint32_t generation = 0;
 			ObjectCapture::Block block;
 		};
 		unsigned streamCount() const noexcept {return static_cast<unsigned>(streams_.size());}
 		const StreamBlock& stream(unsigned index) const noexcept {return streams_[index].view;}
 		void grant(unsigned stream) noexcept;
+		// Both configurations in a crossfade report the same view. Latch each
+		// outcome until advance so the publisher counts that block only once.
+		void noteRendered(unsigned index) noexcept {streams_[index].view.rendered = true;}
+		void noteFormatMismatch(unsigned index) noexcept {streams_[index].view.formatMismatch = true;}
 		// The APO also needs to inspect a silent buffer while a normalizer
 		// drains, even in a period without a new object block.
 		void notePendingTail() noexcept {pendingTail_ = true;}

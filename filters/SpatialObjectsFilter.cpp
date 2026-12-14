@@ -86,6 +86,7 @@ void SpatialObjectsFilter::process(double** output, double**, unsigned frameCoun
 			const auto& block = view.block;
 			if (!supportedRate_ || block.frames != frameCount)
 			{
+				feed->noteFormatMismatch(i);
 				formatMismatch_.fetch_add(1, std::memory_order_relaxed);
 				if (block.sourceCleared)
 					lostCleared_.fetch_add(1, std::memory_order_relaxed);
@@ -97,7 +98,10 @@ void SpatialObjectsFilter::process(double** output, double**, unsigned frameCoun
 			if (!mixed)
 				mixer_->beginBlock(frameCount);
 			if (mixer_->addStream(i, block.objects, block.properties, block.samples))
+			{
+				feed->noteRendered(i);
 				mixed = true;
+			}
 		}
 	}
 	if (mixed)

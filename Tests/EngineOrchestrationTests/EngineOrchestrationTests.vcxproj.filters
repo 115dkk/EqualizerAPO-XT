@@ -126,6 +126,9 @@
     <ClCompile Include="SpatialCaptureTests.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="SpatialBeaconTests.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="SpatialRenderTests.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>

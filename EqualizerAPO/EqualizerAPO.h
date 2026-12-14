@@ -28,6 +28,7 @@
 #include <BaseAudioProcessingObject.h>
 #include "../engine/FilterEngine.h"
 #include "runtime/ipc/TailBeacon.h"
+#include "runtime/ipc/SpatialBeacon.h"
 #include "ApoFormat.h"
 #include "ChildApo.h"
 
@@ -108,6 +109,8 @@ private:
 	EngineSetup engineSetup{EngineHost::Apo};
 	bool allowSilentBufferModification;
 	bool holdsSpatialTap = false;
+	std::wstring spatialEndpointGuid;
+	std::optional<eapo::ipc::spatial::Publication> spatialPublication;
 	std::atomic<eapo::spatial::ObjectFeed*> spatialFeed{nullptr};
 	std::atomic<bool> spatialReading{false};
 	void updateSpatialTap(bool needed) noexcept;

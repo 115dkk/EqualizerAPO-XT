@@ -56,6 +56,7 @@ namespace eapo::spatial
 			const uint8_t* properties = nullptr; // objects * 32 bytes
 			const float* samples = nullptr; // Packed in object order, no stride padding.
 			bool sourceCleared = false;
+			uint32_t frameCountOffset = 4; // Validated length in each record, even for mixed frame counts.
 		};
 		bool peek(unsigned stream, Block& block) const noexcept;
 		void pop(unsigned stream) noexcept;
