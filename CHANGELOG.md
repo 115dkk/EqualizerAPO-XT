@@ -14,6 +14,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.100.2 — 2026-12-14
+
 - **Editor: no "APO not installed to device" question at startup when a
   microphone or another device already has it.** The Editor asked every time
   it opened whether to run the Device Selector if the default playback
