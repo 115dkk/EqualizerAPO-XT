@@ -23,6 +23,8 @@ namespace eapo::spatial
 		explicit ObjectFeed(ObjectCapture& capture);
 		// Single consumer. Views remain valid for all renderers until the next advance.
 		void advance() noexcept;
+		// A new consumer must not inherit a snapshot or a previous render report.
+		void resetConsumer() noexcept;
 		struct StreamBlock
 		{
 			bool present = false;
@@ -33,6 +35,13 @@ namespace eapo::spatial
 		const StreamBlock& stream(unsigned index) const noexcept {return streams_[index].view;}
 		void noteRendered() noexcept {recent_ = 10;}
 		bool renderedRecently() const noexcept {return recent_ != 0;}
+		bool mayAddAudio() const noexcept
+		{
+			for (const auto& state : streams_)
+				if (state.view.present)
+					return true;
+			return renderedRecently();
+		}
 
 		struct Counters
 		{

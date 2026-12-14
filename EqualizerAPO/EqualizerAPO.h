@@ -108,9 +108,10 @@ private:
 	EngineSetup engineSetup{EngineHost::Apo};
 	bool allowSilentBufferModification;
 	bool holdsSpatialTap = false;
-	std::atomic<uint32_t> spatialLastFrames{0};
-	std::atomic<uint64_t> spatialBlocks{0};
-	std::atomic<uint64_t> spatialLastTicks{0};
+	std::atomic<eapo::spatial::ObjectFeed*> spatialFeed{nullptr};
+	std::atomic<bool> spatialReading{false};
+	void updateSpatialTap(bool needed) noexcept;
+	void detachSpatialTap();
 
 	void sendMessage(std::wstring& deviceTestPipeName, const std::wstring& deviceGuid, GUID apoGuid, const std::string& phase);
 

@@ -110,6 +110,8 @@ struct BlockFacts
 	SampleFormat inputFormat = SampleFormat::Unsupported;
 	SampleFormat outputFormat = SampleFormat::Unsupported;
 	bool inPlace = false;
+	// Object audio is a second input, not a tail of the silent device input.
+	bool hasSpatialInput = false;
 };
 
 enum class OutputFlagRule
@@ -141,7 +143,7 @@ inline BlockAction chooseBlockAction(const BlockFacts& facts)
 	// known sample size will do; an unknown one goes through the normal
 	// branches so it is never mishandled silently.
 	if (facts.inputFlags == BUFFER_SILENT && !facts.allowSilentBufferModification && !facts.hasChildApo
-		&& !facts.engineHasStatefulOrTailFilters && bytesPerSample(facts.outputFormat) > 0)
+		&& !facts.hasSpatialInput && !facts.engineHasStatefulOrTailFilters && bytesPerSample(facts.outputFormat) > 0)
 	{
 		return BlockAction::SilentFastPath;
 	}
@@ -183,7 +185,7 @@ inline BlockPlan makeBlockPlan(const BlockFacts& facts, unsigned frameCount)
 		plan.processChildFirst = facts.hasChildApo;
 		if (facts.inputFlags != BUFFER_SILENT)
 			plan.outputFlagRule = OutputFlagRule::Valid;
-		else if (facts.allowSilentBufferModification)
+		else if (facts.allowSilentBufferModification || facts.hasSpatialInput)
 			plan.outputFlagRule = OutputFlagRule::InspectProcessedOutput;
 		else
 			plan.outputFlagRule = OutputFlagRule::Silent;

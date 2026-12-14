@@ -13,6 +13,7 @@
 namespace eapo::spatial
 {
 	class ObjectCapture;
+	class ObjectFeed;
 
 	// Process-wide. Every APO instance that wants objects holds one reference.
 	class SpatialObjectTap
@@ -27,6 +28,9 @@ namespace eapo::spatial
 		static State state() noexcept;
 		// Null unless Active. Consumer side belongs to one thread at a time.
 		static ObjectCapture* capture() noexcept;
+		static ObjectFeed* feed() noexcept;
+		static bool claimConsumer(const void* owner) noexcept;
+		static void releaseConsumer(const void* owner) noexcept;
 		static std::wstring describe();
 	};
 }

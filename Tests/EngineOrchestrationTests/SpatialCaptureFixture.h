@@ -17,7 +17,7 @@
 namespace spatial_test
 {
 	using namespace eapo::spatial;
-	inline constexpr ObjectCaptureLayout small{
+	inline constexpr ObjectCaptureLayout fixtureLayout{
 		.entryRva = 96, .prologueSize = 4, .prologue = {1, 2, 3, 4},
 		.entrySlotCount = 2, .entrySlotRva = {16, 32}, .vtableCount = 2, .vtableRva = {48, 64},
 		.blockSearchStart = -128, .blockSearchEnd = -64, .blockSearchStep = 8, .maxBufferIndex = 1,
@@ -63,7 +63,7 @@ namespace spatial_test
 
 	struct Endpoint
 	{
-		explicit Endpoint(uintptr_t imageBase, const ObjectCaptureLayout& layout = small, int offset = -96)
+		explicit Endpoint(uintptr_t imageBase, const ObjectCaptureLayout& layout = fixtureLayout, int offset = -96)
 			: block(endpoint + offset)
 		{
 			put(block, imageBase + layout.vtableRva[0]);
@@ -74,7 +74,7 @@ namespace spatial_test
 			setAudio(12, 480, 1, layout);
 		}
 
-		void setAudio(uint32_t objects, uint32_t frames, uint32_t seed, const ObjectCaptureLayout& layout = small)
+		void setAudio(uint32_t objects, uint32_t frames, uint32_t seed, const ObjectCaptureLayout& layout = fixtureLayout)
 		{
 			put(block + layout.countOffset, objects);
 			put(desc.data() + layout.descStrideOffset, frames * 4);
@@ -95,7 +95,7 @@ namespace spatial_test
 		std::array<uint8_t, 128> image{};
 		uintptr_t base = reinterpret_cast<uintptr_t>(image.data());
 		Endpoint input{base};
-		ObjectCapture reader{small, base, oneStream};
+		ObjectCapture reader{fixtureLayout, base, oneStream};
 
 		CaptureOutcome capture()
 		{

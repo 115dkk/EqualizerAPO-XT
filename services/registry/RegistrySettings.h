@@ -20,7 +20,3 @@ bool readManageProcessorMinimum(const IRegistry& registry) noexcept;
 
 // Defaults to disabled; only the exact REG_SZ value L"true" enables it.
 bool readEfficiencyCoreProcessing(const IRegistry& registry) noexcept;
-
-// Defaults to disabled; only the exact REG_SZ value L"true" enables it.
-bool readSpatialObjectTap(const IRegistry& registry) noexcept;
-bool readSpatialObjectSilence(const IRegistry& registry) noexcept;

@@ -50,30 +50,6 @@ bool readManageProcessorMinimum(const IRegistry& registry) noexcept
 	}
 }
 
-bool readSpatialObjectTap(const IRegistry& registry) noexcept
-{
-	try
-	{
-		return registry.readValue(APP_REGPATH, spatialObjectTapValueName) == L"true";
-	}
-	catch (...)
-	{
-		return false;
-	}
-}
-
-bool readSpatialObjectSilence(const IRegistry& registry) noexcept
-{
-	try
-	{
-		return registry.readValue(APP_REGPATH, spatialObjectSilenceValueName) == L"true";
-	}
-	catch (...)
-	{
-		return false;
-	}
-}
-
 bool readEfficiencyCoreProcessing(const IRegistry& registry) noexcept
 {
 	try

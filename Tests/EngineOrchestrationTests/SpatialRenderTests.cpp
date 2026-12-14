@@ -12,6 +12,7 @@
 #include <string>
 #include <vector>
 
+#include "EqualizerAPO/ApoFormat.h"
 #include "filters/SpatialObjectsFilter.h"
 #include "services/logging/Logging.h"
 #include "spatial/ObjectFeed.h"
@@ -79,6 +80,29 @@ TEST_CASE(EngineOrchestrationTests, testSpatialRenderBedAndDynamic)
 	Render centre(layout);
 	centre.capture(1);
 	expectStereo(centre.process(), 0, 0);
+}
+
+TEST_CASE(EngineOrchestrationTests, testSpatialRenderSilentApoBlock)
+{
+	Render render(layout);
+	apo::BlockFacts facts;
+	facts.inputFlags = BUFFER_SILENT;
+	facts.inputFormat = facts.outputFormat = apo::SampleFormat::Float32;
+	facts.inPlace = true;
+	for (unsigned period = 0; period < 3; ++period)
+	{
+		render.capture();
+		render.feed.advance();
+		render.source.reader.setSilenceSource(render.feed.renderedRecently());
+		facts.hasSpatialInput = render.feed.mayAddAudio();
+		facts.engineHasStatefulOrTailFilters = render.engine.hasStatefulOrTailFilters();
+		const auto plan = apo::makeBlockPlan(facts, frames);
+		std::vector<float> block(frames * 2, 5.0f);
+		const auto result = apo::processBlock(plan, block.data(), block.data(), 2, 2, render.engine, [] {});
+		harness.require(result.outputFlags == BUFFER_VALID, "a silent APO input must not erase an object render");
+		expectStereo(block, 1, 0);
+	}
+	harness.require(render.source.reader.counters().silenced == 1, "clearing starts only after the first successful render and next advance");
 }
 
 TEST_CASE(EngineOrchestrationTests, testSpatialRenderPassThroughAndAdd)

@@ -9,6 +9,7 @@
 #include "stdafx.h"
 #include "SpatialObjectTap.h"
 #include "spatial/ObjectCapture.h"
+#include "spatial/ObjectFeed.h"
 
 #if defined(_M_X64) && !defined(_M_ARM64EC)
 #include <cwchar>
@@ -37,24 +38,13 @@ namespace eapo::spatial
 		}
 
 #if defined(_M_X64) && !defined(_M_ARM64EC)
-		// Nothing drains the queues while a stream plays yet, so the experiment
-		// record needs room for a whole run. Step 3's renderer drains them every
-		// block and this goes back to the default size.
-		ObjectCaptureOptions experimentOptions() noexcept
-		{
-			ObjectCaptureOptions options;
-			options.maxStreams = 4;
-			options.bytesPerStream = size_t(16) << 20;
-			return options;
-		}
-
 		struct TapData
 		{
 			using Accessor = uintptr_t (*)(void*, void*, void*);
 
 			TapData(const ObjectCaptureLayout& matched, uint8_t* base)
 				: layout(matched), original(reinterpret_cast<Accessor>(base + layout.entryRva)),
-				  capture(layout, reinterpret_cast<uintptr_t>(base), experimentOptions())
+				  capture(layout, reinterpret_cast<uintptr_t>(base), {}), feed(capture)
 			{
 			}
 
@@ -67,12 +57,14 @@ namespace eapo::spatial
 			const ObjectCaptureLayout& layout;
 			const Accessor original;
 			ObjectCapture capture;
+			ObjectFeed feed;
 			std::array<winutil::PointerSlotPatch, ObjectCaptureLayout::maxEntrySlots> patches;
 		};
 
 		SRWLOCK lifecycle = SRWLOCK_INIT;
 		unsigned references = 0;
 		std::atomic<TapData*> data{nullptr};
+		std::atomic<const void*> consumer{nullptr};
 		// Active doubles as the gate. Use sequential consistency for the gate
 		// and the count so closing it cannot miss an admitted producer.
 		std::atomic<State> current{State::Off};
@@ -246,6 +238,26 @@ namespace eapo::spatial
 		return state() == State::Active ? &data.load()->capture : nullptr;
 	}
 
+	ObjectFeed* SpatialObjectTap::feed() noexcept
+	{
+		return state() == State::Active ? &data.load()->feed : nullptr;
+	}
+
+	bool SpatialObjectTap::claimConsumer(const void* owner) noexcept
+	{
+		ObjectFeed* const snapshot = feed();
+		const void* empty = nullptr;
+		if (!owner || !snapshot || !consumer.compare_exchange_strong(empty, owner))
+			return false;
+		snapshot->resetConsumer();
+		return true;
+	}
+
+	void SpatialObjectTap::releaseConsumer(const void* owner) noexcept
+	{
+		consumer.compare_exchange_strong(owner, nullptr);
+	}
+
 	std::wstring SpatialObjectTap::describe()
 	{
 		std::wostringstream line;
@@ -258,6 +270,12 @@ namespace eapo::spatial
 				<< L" noStreamSlot=" << c.noStreamSlot << L" busy=" << c.busy << L" full=" << c.full
 				<< L" faults=" << c.faults << L" silenced=" << c.silenced << L" silenceFaults=" << c.silenceFaults;
 		}
+		if (const auto* snapshot = feed())
+		{
+			const auto c = snapshot->counters();
+			line << L" advances=" << c.advances << L" exposed=" << c.exposed << L" underruns=" << c.underruns
+				<< L" dropped=" << c.dropped << L" released=" << c.released;
+		}
 		return line.str();
 	}
 #else
@@ -265,6 +283,9 @@ namespace eapo::spatial
 	void SpatialObjectTap::release() noexcept {}
 	SpatialObjectTap::State SpatialObjectTap::state() noexcept { return State::Unsupported; }
 	ObjectCapture* SpatialObjectTap::capture() noexcept { return nullptr; }
+	ObjectFeed* SpatialObjectTap::feed() noexcept { return nullptr; }
+	bool SpatialObjectTap::claimConsumer(const void*) noexcept { return false; }
+	void SpatialObjectTap::releaseConsumer(const void*) noexcept {}
 	std::wstring SpatialObjectTap::describe() { return std::wstring(L"SpatialObjectTap ") + stateName(state()); }
 #endif
 }

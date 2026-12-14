@@ -16,6 +16,20 @@ namespace eapo::spatial
 	{
 	}
 
+	void ObjectFeed::resetConsumer() noexcept
+	{
+		recent_ = 0;
+		for (unsigned i = 0; i < streamCount(); ++i)
+		{
+			const auto generation = streams_[i].view.generation;
+			streams_[i] = {};
+			streams_[i].view.generation = generation + 1;
+			// Another endpoint may have kept the tap installed between owners.
+			for (size_t remaining = capture_.queued(i); remaining; --remaining)
+				capture_.pop(i);
+		}
+	}
+
 	void ObjectFeed::advance() noexcept
 	{
 		advances_.fetch_add(1, std::memory_order_relaxed);
