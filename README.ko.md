@@ -224,7 +224,7 @@ EqualizerAPO-XT는 Windows용 시스템 전체 이퀄라이저인 [Equalizer APO
   별도로 배포합니다.
 - 한 줄 서브우퍼 라우팅: `SubwooferRouting:`가 스피커 그룹별 크로스오버, 전용 베이스 경로, 물리 LFE 입력 보존, 경로별 게인·극성·지연·EQ, 출력 합산 행렬을 JSON 상태 하나로(인라인 또는 `*.swxt.json` 프로필) 실행합니다. 자동 헤드룸이 합산 출력을 지키고, 내장 프리셋은 이슈 #246의 원본 사슬을 샘플 단위로 재현합니다. 같은 MIT 라이선스 DSP 코어가 독립 실행형 `EAPO XT Subwoofer Routing` VST3 플러그인으로도 실려, 동일한 JSON 상태를 주고받습니다. 플러그인은 자기 C++ 런타임을 쓰므로 호스트의 오래된 런타임에 영향을 받지 않습니다([#633](https://github.com/115dkk/EqualizerAPO-XT/pull/633)).
 - 엔드포인트 사이 전송: `Send: {엔드포인트} L=SUB1 R=SUB2`는 같은 컴퓨터의 다른 재생 엔드포인트 이퀄라이저로 채널을 넘기고, 이 엔드포인트의 채널을 그만큼 늦춰 시간을 맞추며, 받는 쪽 소리에 섞거나 대신할 수 있습니다. 장치 선택기의 전송 옵션을 켜면 받는 엔드포인트에서 아무것도 재생하지 않아도 처리가 돕니다. Editor의 Send 카드에서는 엔드포인트, 섞기와 바꾸기, 지연을 고르고, 지연은 노브로 돌리며 기본값이 늘 보입니다.
-- 공간 객체를 지정한 스피커 배치로: 장치의 공간 음향을 켠 뒤 `SpatialObjects: Layout 7.1.4`를 적으면, 게임과 앱의 소리 객체를 Windows 대신 Equalizer APO가 그 배치(5.1부터 9.1.6까지, 또는 이름, 방위각, 고도를 직접 적은 스피커)로 렌더하고, 뒤에 적은 줄(BRIR, 다운믹스)이 그 채널을 받습니다. 음악 같은 일반 재생은 그대로 지나갑니다. Editor의 공간 객체 카드에서 배치를 고르고 객체의 위치를 볼 수 있습니다. Windows 11 24H2, 48 kHz 장치 하나에서 지원하며, 그 밖의 환경에서는 Windows가 예전처럼 공간 음향을 재생합니다.
+- 공간 음향 객체를 지정한 스피커 배치로: 장치의 공간 음향을 켠 뒤 `SpatialObjects: Layout 7.1.4`를 적으면, 게임과 앱의 소리 객체를 Windows 대신 Equalizer APO가 그 배치(5.1부터 9.1.6까지, 또는 이름, 방위각, 고도를 직접 적은 스피커)로 렌더하고, 뒤에 적은 줄(BRIR, 다운믹스)이 그 채널을 받습니다. 음악 같은 일반 재생은 그대로 지나갑니다. Editor의 공간 음향 객체 카드에서 배치를 고르고 객체의 위치를 볼 수 있습니다. Windows 11 24H2, 48 kHz 장치 하나에서 지원하며, 그 밖의 환경에서는 Windows가 예전처럼 공간 음향을 재생합니다.
 - 재생이 멈춘 뒤의 잔향: 재생 엔드포인트에서 장치 선택기의 '무음 버퍼 수정 허용'을 켜면, 마지막 프로그램이 재생을 멈춘 뒤에도 늦춘 소리와 컨볼루션 잔향이 끝까지 재생됩니다. 출력이 조용해질 때까지 장치가 계속 동작합니다([docs/features/tails.md](docs/features/tails.md)).
 - 마지막 디더: `Dither: TPDF auto`(또는 `NJAD`, `Naturalize`)는 줄의 위치와 관계없이 다른 모든 필터 뒤에서 모든 출력 채널을 장치가 받는 PCM 깊이로 줄입니다. NJAD와 Naturalize는 Airwindows에서 옮겼습니다. 공유 모드 16비트 장치에서는 Windows가 이미 디더를 넣으므로 이퀄라이저는 Windows에 맡깁니다([docs/features/dither.md](docs/features/dither.md)).
 - 이름으로 가상 채널을 만듭니다. `NewChannel: VC VRL VRR`은 장치에 없는 무음 채널을 선언하고 채널 선택에 더하므로, VST 업믹서가 늘린 출력을 받아 두었다가 `Copy:` 줄로 장치 채널에 다시 섞을 수 있습니다.
@@ -330,7 +330,7 @@ Equalizer APO와 EqualizerAPO-XT 자체 코드는 GNU General Public License
 버전 2 또는 (선택에 따라) 그 이후 버전입니다([License.txt](License.txt)).
 ASIO 래퍼는 Steinberg ASIO SDK를 SDK의 GPL 버전 3 선택지로 빌드하므로, 그것을
 포함한 바이너리(`EqualizerAPOAsio.dll`과 이를 담은 설치 파일)는 GPL 버전 3으로
-배포합니다([License-gpl-3.0.txt](License-gpl-3.0.txt)). `spatial/`의 공간 객체
+배포합니다([License-gpl-3.0.txt](License-gpl-3.0.txt)). `spatial/`의 공간 음향 객체
 믹서는 Bio가 만든 Native Spatial Pipe용 BIO 렌더러 플러그인에서 파생했고 GPL
 버전 3 또는 그 이후 버전입니다. 이 코드를 포함한 바이너리도 GPL 버전 3으로
 배포합니다. 같은 폴더의 객체 캡처 판독기는 Native Spatial Pipe(Copyright 2026
