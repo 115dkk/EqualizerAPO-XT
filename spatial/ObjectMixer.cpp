@@ -36,12 +36,20 @@ namespace eapo::spatial
 			L"", L"FL", L"FR", L"FC", L"LFE", L"SL", L"SR", L"BL", L"BR",
 			L"TFL", L"TFR", L"TBL", L"TBR", L"FL", L"FR", L"BL", L"BR", L"BL"
 		};
+		constexpr std::wstring_view aliases[] = {
+			L"", L"L", L"R", L"C", L"", L"", L"", L"RL", L"RR",
+			L"", L"", L"TRL", L"TRR", L"L", L"R", L"RL", L"RR", L"RL"
+		};
 		for (size_t bit = 1; bit < routes_.size(); ++bit)
+		{
 			routes_[bit].first = layout.find(names[bit]);
+			if (routes_[bit].first == SpeakerLayout::npos && !aliases[bit].empty())
+				routes_[bit].first = layout.find(aliases[bit]);
+		}
 		Route& backCentre = routes_[17];
 		if (backCentre.first != SpeakerLayout::npos)
 		{
-			backCentre.second = layout.find(L"BR");
+			backCentre.second = routes_[8].first;
 			if (backCentre.second != SpeakerLayout::npos)
 				backCentre.gain = std::numbers::sqrt2 / 2.0;
 		}

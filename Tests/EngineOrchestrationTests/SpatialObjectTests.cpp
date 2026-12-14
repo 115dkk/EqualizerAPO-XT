@@ -332,9 +332,8 @@ TEST_CASE(EngineOrchestrationTests, testSpatialNormalizerFit)
 	harness.expect(std::all_of(signal.begin(), signal.end(), [](double v) { return v == 0.0; }), "reset clears delay and FIR tails");
 }
 
-TEST_CASE(EngineOrchestrationTests, testSpatialStaticBed)
+static void checkStaticBed(test::Harness& harness, const SpeakerLayout& layout)
 {
-	const auto layout = bed714();
 	Packet packet(12);
 	for (uint32_t i = 0; i < packet.objects; ++i)
 	{
@@ -361,6 +360,19 @@ TEST_CASE(EngineOrchestrationTests, testSpatialStaticBed)
 			}
 		}
 	}
+}
+
+TEST_CASE(EngineOrchestrationTests, testSpatialStaticBed)
+{
+	checkStaticBed(harness, bed714());
+}
+
+TEST_CASE(EngineOrchestrationTests, testSpatialEngineStaticBed)
+{
+	checkStaticBed(harness, SpeakerLayout({
+		{L"L", -30}, {L"R", 30}, {L"C", 0}, {L"LFE"}, {L"SL", -90}, {L"SR", 90}, {L"RL", -150},
+		{L"RR", 150}, {L"TFL", -45, 45}, {L"TFR", 45, 45}, {L"TRL", -135, 45}, {L"TRR", 135, 45}
+	}));
 }
 
 TEST_CASE(EngineOrchestrationTests, testSpatialStaticRoutes)
