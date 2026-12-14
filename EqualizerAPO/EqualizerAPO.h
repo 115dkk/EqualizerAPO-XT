@@ -105,6 +105,7 @@ private:
 	// at LockForProcess) for the one initialize(setup) call (audit #250 A6).
 	EngineSetup engineSetup{EngineHost::Apo};
 	bool allowSilentBufferModification;
+	bool holdsSpatialTap = false;
 
 	void sendMessage(std::wstring& deviceTestPipeName, const std::wstring& deviceGuid, GUID apoGuid, const std::string& phase);
 

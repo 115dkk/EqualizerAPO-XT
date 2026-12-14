@@ -160,6 +160,7 @@
     <ClInclude Include="ChildApo.h" />
     <ClInclude Include="ClassFactory.h" />
     <ClInclude Include="EqualizerAPO.h" />
+    <ClInclude Include="SpatialObjectTap.h" />
     <ClInclude Include="resource.h" />
   </ItemGroup>
   <ItemGroup>
@@ -175,6 +176,7 @@
     <ClCompile Include="ClassFactory.cpp" />
     <ClCompile Include="DllMain.cpp" />
     <ClCompile Include="EqualizerAPO.cpp" />
+    <ClCompile Include="SpatialObjectTap.cpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="..\EqualizerAPO.licenseheader" />

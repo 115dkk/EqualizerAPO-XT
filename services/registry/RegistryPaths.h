@@ -38,6 +38,7 @@ inline constexpr wchar_t ignoreConvolutionSilenceValueName[] = L"IgnoreConvoluti
 inline constexpr wchar_t parallelConvolutionValueName[] = L"ParallelConvolution";
 inline constexpr wchar_t manageProcessorMinimumValueName[] = L"ManageProcessorMinimum";
 inline constexpr wchar_t efficiencyCoreProcessingValueName[] = L"EfficiencyCoreProcessing";
+inline constexpr wchar_t spatialObjectTapValueName[] = L"SpatialObjectTap";
 inline constexpr wchar_t enableTraceValueName[] = L"EnableTrace";
 inline constexpr wchar_t migratedFromValueName[] = L"MigratedFrom";
 inline constexpr wchar_t migrationStampValueName[] = L"MigrationStamp";

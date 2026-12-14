@@ -49,6 +49,7 @@ $script:Graph = @(
     @{ Name = "AsioProbe";                Path = "Tests\AsioProbe\AsioProbe.vcxproj";                            Tags = @("probe", "solution") }
     @{ Name = "ApoHostProbe";             Path = "Tests\ApoHostProbe\ApoHostProbe.vcxproj";                      Tags = @("probe", "solution") }
     @{ Name = "CaptureProbe";             Path = "Tests\CaptureProbe\CaptureProbe.vcxproj";                      Tags = @("probe", "solution") }
+    @{ Name = "SpatialProbe";             Path = "Tests\SpatialProbe\SpatialProbe.vcxproj";                      Tags = @("probe", "solution") }
     @{ Name = "Installer";                Path = "Installer\Installer.vcxproj";                                  Tags = @("installer", "product") }
 )
 

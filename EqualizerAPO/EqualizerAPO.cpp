@@ -46,9 +46,68 @@
 #include "services/registry/DeviceAPOInfoKeys.h"
 #include "../devices/DeviceTestWire.h"
 #include "EqualizerAPO.h"
+#include "SpatialObjectTap.h"
+#include "runtime/lifetime/ScopeExit.h"
+#include "services/registry/RegistrySettings.h"
+#include "spatial/ObjectCapture.h"
 
 namespace
 {
+	using eapo::spatial::SpatialObjectTap;
+
+	// Temporary experiment output. Step 3 replaces this consumer with the renderer.
+	void logSpatialObjects()
+	{
+		using namespace eapo::spatial;
+		// Multiple endpoints can unlock concurrently. Each caller still holds
+		// its tap reference, so no stream can be recycled while we drain it.
+		static SRWLOCK consumer = SRWLOCK_INIT;
+		AcquireSRWLockExclusive(&consumer);
+		SCOPE_EXIT { ReleaseSRWLockExclusive(&consumer); };
+		LogFStatic(L"UnlockForProcess: %s", SpatialObjectTap::describe().c_str());
+		auto* source = SpatialObjectTap::capture();
+		if (!source)
+			return;
+		for (unsigned stream = 0; stream < source->maxStreams(); ++stream)
+		{
+			if (!source->bound(stream))
+				continue;
+			ObjectCapture::Block oldest;
+			if (!source->peek(stream, oldest))
+			{
+				LogFStatic(L"SpatialObjectTap stream=%u queued=0", stream);
+				continue;
+			}
+
+			std::wostringstream records;
+			size_t samples = 0;
+			for (uint32_t i = 0; i < oldest.objects; ++i)
+			{
+				const auto record = decodeObjectRecord(oldest.properties + i * objectRecordBytes);
+				samples += record.frames;
+				if (i < 16)
+					records << L" [type=" << record.type << L" flags=" << record.flags << L"]";
+			}
+			float peak = 0;
+			for (size_t i = 0; i < samples; ++i)
+				peak = (std::max)(peak, std::abs(oldest.samples[i]));
+
+			// Another endpoint can keep producing during unlock. Even a block
+			// with no samples occupies at least one property record, so this
+			// bound drains everything already queued without chasing it forever.
+			constexpr size_t limit = ObjectCaptureOptions{}.bytesPerStream / objectRecordBytes;
+			unsigned queued = 0;
+			ObjectCapture::Block next;
+			do
+			{
+				source->pop(stream);
+				++queued;
+			} while (queued < limit && source->peek(stream, next));
+			LogFStatic(L"SpatialObjectTap stream=%u queued=%u objects=%u frames=%u peak=%.9g%s",
+				stream, queued, oldest.objects, oldest.frames, peak, records.str().c_str());
+		}
+	}
+
 	// Format detection lives in ApoFormat.h, where EngineOrchestrationTests
 	// drives the full block plan without constructing the COM class.
 	using apo::detectSampleFormat;
@@ -85,6 +144,9 @@ EqualizerAPO::EqualizerAPO(IUnknown* pUnkOuter)
 
 EqualizerAPO::~EqualizerAPO()
 {
+	// Balance the lock even if the host skipped UnlockForProcess.
+	if (holdsSpatialTap)
+		SpatialObjectTap::release();
 	InterlockedDecrement(&instCount);
 
 	child.reset();
@@ -460,6 +522,17 @@ HRESULT EqualizerAPO::LockForProcess(UINT32 u32NumInputConnections,
 		return E_FAIL;
 	}
 
+	if (!holdsSpatialTap && readSpatialObjectTap(systemRegistry()))
+	{
+		SpatialObjectTap::acquire();
+		holdsSpatialTap = true;
+		// A diagnostic failure must not turn a successful lock into a failure.
+		try
+		{
+			LogF(L"LockForProcess: %s", SpatialObjectTap::describe().c_str());
+		}
+		catch (...) {}
+	}
 	return hr;
 	});
 }
@@ -467,6 +540,16 @@ HRESULT EqualizerAPO::LockForProcess(UINT32 u32NumInputConnections,
 HRESULT EqualizerAPO::UnlockForProcess()
 {
 	return ComBoundary::invoke([&]() -> HRESULT {
+	if (holdsSpatialTap)
+	{
+		try
+		{
+			logSpatialObjects();
+		}
+		catch (...) {}
+		holdsSpatialTap = false;
+		SpatialObjectTap::release();
+	}
 	engine.reportHostBlockTiming(L"in the stream that just stopped");
 	child.unlockForProcess();
 
