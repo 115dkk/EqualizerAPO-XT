@@ -62,6 +62,18 @@ bool readSpatialObjectTap(const IRegistry& registry) noexcept
 	}
 }
 
+bool readSpatialObjectSilence(const IRegistry& registry) noexcept
+{
+	try
+	{
+		return registry.readValue(APP_REGPATH, spatialObjectSilenceValueName) == L"true";
+	}
+	catch (...)
+	{
+		return false;
+	}
+}
+
 bool readEfficiencyCoreProcessing(const IRegistry& registry) noexcept
 {
 	try

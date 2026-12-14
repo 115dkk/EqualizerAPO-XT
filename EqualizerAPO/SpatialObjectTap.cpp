@@ -148,6 +148,9 @@ namespace eapo::spatial
 						return State::PatchFailed;
 			}
 
+			// A pinned capture survives release. Never inherit the old write opt-in
+			// while the first new client is still reading its setting.
+			tap->capture.setSilenceSource(false);
 			for (uint32_t i = 0; i < match->entrySlotCount; ++i)
 			{
 				auto** slot = reinterpret_cast<void**>(base + match->entrySlotRva[i]);
@@ -242,7 +245,7 @@ namespace eapo::spatial
 			line << L" captured=" << c.captured << L" notReady=" << c.notReady << L" invalid=" << c.invalid
 				<< L" blockNotFound=" << c.blockNotFound << L" vtableMismatch=" << c.vtableMismatch
 				<< L" noStreamSlot=" << c.noStreamSlot << L" busy=" << c.busy << L" full=" << c.full
-				<< L" faults=" << c.faults;
+				<< L" faults=" << c.faults << L" silenced=" << c.silenced << L" silenceFaults=" << c.silenceFaults;
 		}
 		return line.str();
 	}

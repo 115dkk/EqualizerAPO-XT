@@ -18,6 +18,9 @@
 #include <vector>
 
 #include "platform/windows/PointerSlotPatch.h"
+#include "services/registry/RegistryPaths.h"
+#include "services/registry/RegistrySettings.h"
+#include "Tests/FakeRegistry.h"
 #include "spatial/ObjectCapture.h"
 #include "spatial/ObjectMixer.h"
 
@@ -270,6 +273,132 @@ TEST_CASE(EngineOrchestrationTests, testSpatialCaptureBed)
 	checkBlock(harness, f.reader, 0, 0, first);
 	f.reader.pop(0);
 	checkBlock(harness, f.reader, 0, 1, f.input.audio);
+}
+
+TEST_CASE(EngineOrchestrationTests, testSpatialCaptureTimestamps)
+{
+	Fixture f;
+	const Audio original = f.input.audio;
+	harness.expectFalse(f.reader.silenceSource(), "source silencing defaults to off");
+	LARGE_INTEGER start{}, end{};
+	QueryPerformanceCounter(&start);
+	harness.require(f.capture() == CaptureOutcome::Captured && f.capture() == CaptureOutcome::Captured, "publish two blocks");
+	QueryPerformanceCounter(&end);
+	uint64_t previous = static_cast<uint64_t>(start.QuadPart);
+	for (uint64_t i = 0; i < 2; ++i)
+	{
+		ObjectCapture::Block block;
+		harness.require(f.reader.peek(0, block) && block.sequence == i, "read timestamped block");
+		harness.expect(block.captureTicks && block.captureTicks >= previous && block.captureTicks <= static_cast<uint64_t>(end.QuadPart),
+			"timestamps follow the capture clock in publication order");
+		previous = block.captureTicks;
+		f.reader.pop(0);
+	}
+	harness.expect(f.input.audio.pcm == original.pcm && std::memcmp(f.input.audio.properties(), original.properties(),
+		original.records.size() * objectRecordBytes) == 0, "default capture leaves the source intact");
+	harness.expect(!f.reader.counters().silenced && !f.reader.counters().silenceFaults, "no attempt to clear");
+}
+
+TEST_CASE(EngineOrchestrationTests, testSpatialCaptureSilence)
+{
+	Fixture f;
+	f.reader.setSilenceSource(true);
+	harness.require(f.reader.silenceSource(), "source silencing enabled");
+	f.input.setAudio(3, 4, 1);
+	auto& audio = f.input.audio;
+	audio.records[0].frames = 2;
+	audio.records[1].frames = 0;
+	audio.records[2].frames = 3;
+	constexpr float pad = -123.5f;
+	std::fill(audio.pcm.begin() + 2, audio.pcm.begin() + 8, pad);
+	audio.pcm.back() = pad;
+	const Audio original = audio;
+	const float packed[] = {2, 3, 10, 11, 12};
+	const float cleared[] = {0, 0, pad, pad, pad, pad, pad, pad, 0, 0, 0, pad};
+	harness.require(f.capture() == CaptureOutcome::Captured, "publish before clearing the source");
+	ObjectCapture::Block block;
+	harness.require(f.reader.peek(0, block) && block.objects == 3 && !block.frames, "read mixed lengths");
+	harness.expect(std::memcmp(block.samples, packed, sizeof(packed)) == 0, "published samples retain their values");
+	harness.expect(std::memcmp(audio.pcm.data(), cleared, sizeof(cleared)) == 0, "clear only copied bytes, including no bytes for an empty object");
+	harness.expect(std::memcmp(original.properties(), audio.properties(), 3 * objectRecordBytes) == 0
+		&& std::memcmp(original.properties(), block.properties, 3 * objectRecordBytes) == 0, "source and published properties unchanged");
+	harness.expect(f.reader.counters().silenced == 1 && !f.reader.counters().silenceFaults, "count once per block");
+	f.reader.setSilenceSource(false);
+	f.input.setAudio(3, 4, 1);
+	Audio restored;
+	restored.fill(3, 4, 1);
+	harness.require(f.capture() == CaptureOutcome::Captured && audio.pcm == restored.pcm,
+		"turning off silencing takes effect immediately");
+}
+
+TEST_CASE(EngineOrchestrationTests, testSpatialCaptureSilenceRefusals)
+{
+	Fixture f;
+	f.reader.setSilenceSource(true);
+	for (uint32_t i = 0; i < 2; ++i)
+	{
+		f.input.setAudio(12, 480, i);
+		harness.require(f.capture() == CaptureOutcome::Captured, "fill the queue with two beds");
+	}
+	f.input.setAudio(12, 480, 3);
+	const Audio original = f.input.audio;
+	harness.require(f.capture() == CaptureOutcome::Full, "third bed does not fit");
+	harness.expect(f.input.audio.pcm == original.pcm, "full queue leaves all planes untouched");
+	f.reader.pop(0);
+	f.input.audio.records.back().frames = 481;
+	harness.require(f.capture() == CaptureOutcome::Invalid, "last plane exceeds stride");
+	harness.expect(f.input.audio.pcm == original.pcm && f.input.audio.records.back().frames == 481, "invalid input stays intact");
+	f.input.setAudio(1, 4, 10);
+	const auto properties = f.input.audio.records;
+	put(f.input.desc.data() + small.pcmBase, f.input.audio.properties() + 4);
+	harness.require(f.capture() == CaptureOutcome::Invalid, "samples cannot alias object properties");
+	harness.expect(std::memcmp(properties.data(), f.input.audio.properties(), objectRecordBytes) == 0,
+		"malformed sample pointer cannot clear properties");
+	harness.expect(f.reader.counters().silenced == 2 && !f.reader.counters().silenceFaults, "only clear published blocks");
+}
+
+TEST_CASE(EngineOrchestrationTests, testSpatialCaptureSilenceFault)
+{
+#ifdef __SANITIZE_ADDRESS__
+	harness.skip("AddressSanitizer does not run intentional access violations");
+#else
+	Fixture f;
+	f.reader.setSilenceSource(true);
+	f.input.setAudio(2, 64, 7);
+	const Audio original = f.input.audio;
+	const size_t bytes = original.pcm.size() * sizeof(float);
+	Page page(VirtualAlloc(nullptr, bytes, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE));
+	harness.require(bool(page), "allocate sample page");
+	std::memcpy(page.get(), original.pcm.data(), bytes);
+	DWORD previous = 0;
+	harness.require(VirtualProtect(page.get(), bytes, PAGE_READONLY, &previous) != FALSE, "make PCM read-only");
+	put(f.input.desc.data() + small.pcmBase, page.get());
+	harness.require(f.capture() == CaptureOutcome::Captured, "write fault does not cancel publication");
+	checkBlock(harness, f.reader, 0, 0, original);
+	const auto totals = f.reader.counters();
+	harness.expect(totals.captured == 1 && !totals.faults && totals.silenceFaults == 1 && !totals.silenced,
+		"write fault is distinct from a failed capture");
+	f.reader.pop(0);
+	put(f.input.desc.data() + small.pcmBase, f.input.audio.pcm.data());
+	harness.require(f.capture() == CaptureOutcome::Captured, "write fault releases the producer slot");
+	checkBlock(harness, f.reader, 0, 1, original);
+	harness.expect(std::all_of(f.input.audio.pcm.begin(), f.input.audio.pcm.end(), [](float value) { return value == 0; })
+		&& f.reader.counters().silenced == 1 && f.reader.counters().silenceFaults == 1, "next writable block clears normally");
+#endif
+}
+
+TEST_CASE(EngineOrchestrationTests, testSpatialCaptureSilenceSetting)
+{
+	test::FakeRegistry registry;
+	harness.expectFalse(readSpatialObjectSilence(registry), "missing key defaults to off");
+	registry.seedString(APP_REGPATH, spatialObjectTapValueName, L"true");
+	harness.expectFalse(readSpatialObjectSilence(registry), "capturing does not imply silencing");
+	registry.seedDword(APP_REGPATH, spatialObjectSilenceValueName, 1);
+	harness.expectFalse(readSpatialObjectSilence(registry), "only a string can enable silencing");
+	registry.seedString(APP_REGPATH, spatialObjectSilenceValueName, L"True");
+	harness.expectFalse(readSpatialObjectSilence(registry), "the opt-in is case sensitive");
+	registry.seedString(APP_REGPATH, spatialObjectSilenceValueName, L"true");
+	harness.expect(readSpatialObjectSilence(registry), "explicit opt-in enables silencing");
 }
 
 TEST_CASE(EngineOrchestrationTests, testSpatialCaptureLimits)

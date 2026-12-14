@@ -55,8 +55,50 @@ namespace
 {
 	using eapo::spatial::SpatialObjectTap;
 
+	const wchar_t* spatialStage(bool preMix) noexcept
+	{
+		return preMix ? L"pre-mix" : L"post-mix";
+	}
+
+	double elapsedMs(uint64_t end, uint64_t start, double msPerTick) noexcept
+	{
+		return static_cast<double>(static_cast<int64_t>(end) - static_cast<int64_t>(start)) * msPerTick;
+	}
+
+	// Keep values, never ring views, until the final queue length is known.
+	struct SpatialSnapshot
+	{
+		uint64_t sequence = 0;
+		uint64_t ticks = 0;
+		uint32_t count = 0;
+		std::array<eapo::spatial::ObjectRecord, 6> objects{};
+		std::array<float, 6> peaks{};
+	};
+
+	void logSpatialSnapshots(unsigned stream, const std::vector<SpatialSnapshot>& snapshots, double msPerTick)
+	{
+		const size_t last = snapshots.size() - 1;
+		for (size_t i = 0; i <= 4; ++i)
+		{
+			const size_t index = i * last / 4;
+			if (i && index == (i - 1) * last / 4)
+				continue;
+			const auto& sample = snapshots[index];
+			std::wostringstream line;
+			for (uint32_t j = 0; j < sample.count; ++j)
+			{
+				const auto& obj = sample.objects[j];
+				line << L" [identity=" << obj.identity << L" type=" << obj.type << L" flags=" << obj.flags
+					<< L" x=" << obj.x << L" y=" << obj.y << L" z=" << obj.z << L" gain=" << obj.gain
+					<< L" peak=" << sample.peaks[j] << L"]";
+			}
+			LogFStatic(L"SpatialObjectTap stream=%u sequence=%llu ageMs=%.6f%s", stream, sample.sequence,
+				elapsedMs(sample.ticks, snapshots.front().ticks, msPerTick), line.str().c_str());
+		}
+	}
+
 	// Temporary experiment output. Step 3 replaces this consumer with the renderer.
-	void logSpatialObjects()
+	uint64_t logSpatialObjects(double msPerTick)
 	{
 		using namespace eapo::spatial;
 		// Multiple endpoints can unlock concurrently. Each caller still holds
@@ -67,7 +109,9 @@ namespace
 		LogFStatic(L"UnlockForProcess: %s", SpatialObjectTap::describe().c_str());
 		auto* source = SpatialObjectTap::capture();
 		if (!source)
-			return;
+			return 0;
+		uint64_t newest = 0;
+		std::vector<SpatialSnapshot> snapshots;
 		for (unsigned stream = 0; stream < source->maxStreams(); ++stream)
 		{
 			if (!source->bound(stream))
@@ -80,32 +124,65 @@ namespace
 			}
 
 			std::wostringstream records;
-			size_t samples = 0;
-			for (uint32_t i = 0; i < oldest.objects; ++i)
-			{
-				const auto record = decodeObjectRecord(oldest.properties + i * objectRecordBytes);
-				samples += record.frames;
-				if (i < 16)
-					records << L" [type=" << record.type << L" flags=" << record.flags << L"]";
-			}
 			float peak = 0;
-			for (size_t i = 0; i < samples; ++i)
-				peak = (std::max)(peak, std::abs(oldest.samples[i]));
+			double minimum = 0, maximum = 0;
+			snapshots.clear();
 
 			// Another endpoint can keep producing during unlock. Even a block
 			// with no samples occupies at least one property record, so this
 			// bound drains everything already queued without chasing it forever.
 			constexpr size_t limit = ObjectCaptureOptions{}.bytesPerStream / objectRecordBytes;
-			unsigned queued = 0;
-			ObjectCapture::Block next;
+			ObjectCapture::Block block = oldest;
 			do
 			{
+				if (!snapshots.empty())
+				{
+					const double interval = elapsedMs(block.captureTicks, snapshots.back().ticks, msPerTick);
+					minimum = snapshots.size() == 1 ? interval : (std::min)(minimum, interval);
+					maximum = snapshots.size() == 1 ? interval : (std::max)(maximum, interval);
+				}
+				newest = (std::max)(newest, block.captureTicks);
+				auto& sample = snapshots.emplace_back();
+				sample.sequence = block.sequence;
+				sample.ticks = block.captureTicks;
+				sample.count = (std::min)(block.objects, static_cast<uint32_t>(sample.objects.size()));
+				const bool first = snapshots.size() == 1;
+				const float* pcm = block.samples;
+				for (uint32_t i = 0; i < (first ? block.objects : sample.count); ++i)
+				{
+					const auto record = decodeObjectRecord(block.properties + i * objectRecordBytes);
+					float objectPeak = 0;
+					for (uint32_t j = 0; j < record.frames; ++j)
+						objectPeak = (std::max)(objectPeak, std::abs(pcm[j]));
+					pcm += record.frames;
+					if (first)
+					{
+						peak = (std::max)(peak, objectPeak);
+						if (i < 16)
+							records << L" [type=" << record.type << L" flags=" << record.flags << L"]";
+					}
+					if (i < sample.count)
+					{
+						sample.objects[i] = record;
+						sample.peaks[i] = objectPeak;
+					}
+				}
 				source->pop(stream);
-				++queued;
-			} while (queued < limit && source->peek(stream, next));
+			} while (snapshots.size() < limit && source->peek(stream, block));
+			const auto queued = static_cast<unsigned>(snapshots.size());
 			LogFStatic(L"SpatialObjectTap stream=%u queued=%u objects=%u frames=%u peak=%.9g%s",
 				stream, queued, oldest.objects, oldest.frames, peak, records.str().c_str());
+			if (queued > 1)
+			{
+				const double mean = elapsedMs(snapshots.back().ticks, oldest.captureTicks, msPerTick) / (queued - 1);
+				LogFStatic(L"SpatialObjectTap stream=%u intervals=%u minMs=%.6f meanMs=%.6f maxMs=%.6f",
+					stream, queued - 1, minimum, mean, maximum);
+			}
+			else
+				LogFStatic(L"SpatialObjectTap stream=%u intervals=0", stream);
+			logSpatialSnapshots(stream, snapshots, msPerTick);
 		}
+		return newest;
 	}
 
 	// Format detection lives in ApoFormat.h, where EngineOrchestrationTests
@@ -524,12 +601,20 @@ HRESULT EqualizerAPO::LockForProcess(UINT32 u32NumInputConnections,
 
 	if (!holdsSpatialTap && readSpatialObjectTap(systemRegistry()))
 	{
-		SpatialObjectTap::acquire();
+		const auto state = SpatialObjectTap::acquire();
+		const bool silence = state == SpatialObjectTap::State::Active && readSpatialObjectSilence(systemRegistry());
+		if (state == SpatialObjectTap::State::Active)
+			SpatialObjectTap::capture()->setSilenceSource(silence);
+		spatialLastFrames.store(0, std::memory_order_relaxed);
+		spatialBlocks.store(0, std::memory_order_relaxed);
+		spatialLastTicks.store(0, std::memory_order_relaxed);
 		holdsSpatialTap = true;
 		// A diagnostic failure must not turn a successful lock into a failure.
 		try
 		{
-			LogF(L"LockForProcess: %s", SpatialObjectTap::describe().c_str());
+			LogF(L"LockForProcess: %s silence=%s stage=%s input=%.9gHz/%luch output=%.9gHz/%luch",
+				SpatialObjectTap::describe().c_str(), silence ? L"on" : L"off", spatialStage(engineSetup.preMix),
+				inFormat.fFramesPerSecond, inFormat.dwSamplesPerFrame, outFormat.fFramesPerSecond, outFormat.dwSamplesPerFrame);
 		}
 		catch (...) {}
 	}
@@ -544,7 +629,19 @@ HRESULT EqualizerAPO::UnlockForProcess()
 	{
 		try
 		{
-			logSpatialObjects();
+			LARGE_INTEGER frequency{};
+			QueryPerformanceFrequency(&frequency);
+			const double msPerTick = 1000.0 / static_cast<double>(frequency.QuadPart);
+			const auto last = spatialLastTicks.load(std::memory_order_relaxed);
+			const auto newest = logSpatialObjects(msPerTick);
+			std::wostringstream delta;
+			if (last && newest)
+				delta << std::showpos << elapsedMs(last, newest, msPerTick);
+			else
+				delta << L"n/a";
+			LogF(L"UnlockForProcess: SpatialObjectTap stage=%s blocks=%llu lastFrames=%u lastEntryTicks=%llu newestCaptureTicks=%llu entryMinusCaptureMs=%s",
+				spatialStage(engineSetup.preMix), spatialBlocks.load(std::memory_order_relaxed),
+				spatialLastFrames.load(std::memory_order_relaxed), last, newest, delta.str().c_str());
 		}
 		catch (...) {}
 		holdsSpatialTap = false;
@@ -594,6 +691,12 @@ void EqualizerAPO::APOProcess(UINT32 u32NumInputConnections,
 	const BOOL timed = QueryPerformanceCounter(&entry);
 	APO_CONNECTION_PROPERTY* const input = ppInputConnections[0];
 	APO_CONNECTION_PROPERTY* const output = ppOutputConnections[0];
+	if (holdsSpatialTap)
+	{
+		spatialLastFrames.store(input->u32ValidFrameCount, std::memory_order_relaxed);
+		spatialBlocks.store(spatialBlocks.load(std::memory_order_relaxed) + 1, std::memory_order_relaxed);
+		spatialLastTicks.store(static_cast<uint64_t>(entry.QuadPart), std::memory_order_relaxed);
+	}
 
 	apo::BlockFacts facts;
 	facts.inputFlags = input->u32BufferFlags;

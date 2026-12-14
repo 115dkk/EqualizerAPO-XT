@@ -34,6 +34,13 @@ namespace winutil
 		return true;
 	}
 
+	// Use the same SEH filter, but give each write its own recovery boundary.
+	template<class Call>
+	bool guardedWrite(const Call& call) noexcept
+	{
+		return guardedRead(call);
+	}
+
 	inline void readAt(const void* address, void* destination, size_t bytes) noexcept
 	{
 		std::memcpy(destination, address, bytes);

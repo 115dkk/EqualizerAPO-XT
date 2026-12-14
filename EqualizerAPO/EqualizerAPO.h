@@ -19,6 +19,8 @@
 
 #pragma once
 
+#include <atomic>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <Unknwn.h>
@@ -106,6 +108,9 @@ private:
 	EngineSetup engineSetup{EngineHost::Apo};
 	bool allowSilentBufferModification;
 	bool holdsSpatialTap = false;
+	std::atomic<uint32_t> spatialLastFrames{0};
+	std::atomic<uint64_t> spatialBlocks{0};
+	std::atomic<uint64_t> spatialLastTicks{0};
 
 	void sendMessage(std::wstring& deviceTestPipeName, const std::wstring& deviceGuid, GUID apoGuid, const std::string& phase);
 
