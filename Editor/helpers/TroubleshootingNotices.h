@@ -19,6 +19,14 @@ inline bool shouldOfferEngineRestart(bool audioServiceRunning, eapo::ipc::beacon
 	return audioServiceRunning && state == eapo::ipc::beacon::EngineState::Stale;
 }
 
+// Startup asks about the Device Selector only when no device has the APO.
+// With it on a microphone alone, the default playback device is left
+// unprocessed on purpose (#653).
+inline bool shouldWarnApoNotInstalled(bool defaultOutputPresent, bool anyDeviceInstalled) noexcept
+{
+	return defaultOutputPresent && !anyDeviceInstalled;
+}
+
 // BackgroundProbe value-initializes its result if the work throws.
 enum class RestartNotice { Failed, None, Restarted };
 

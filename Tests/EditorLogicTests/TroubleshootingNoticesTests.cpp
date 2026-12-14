@@ -9,6 +9,16 @@
 
 #include <limits>
 
+TEST_CASE(EditorLogicTests, testApoNotInstalledWarningOnlyWhenNoDeviceHasIt)
+{
+	using TroubleshootingNotices::shouldWarnApoNotInstalled;
+	expectTrue(shouldWarnApoNotInstalled(true, false), "no device has the APO: ask about the Device Selector");
+	// #653: the APO on a microphone alone is a complete setup.
+	expectTrue(!shouldWarnApoNotInstalled(true, true), "a device has the APO: nothing to ask");
+	expectTrue(!shouldWarnApoNotInstalled(false, false), "no default playback device: nothing to point at");
+	expectTrue(!shouldWarnApoNotInstalled(false, true), "no default playback device, a device has the APO");
+}
+
 TEST_CASE(EditorLogicTests, testEngineRestartOfferRequiresRunningStaleEngine)
 {
 	using eapo::ipc::beacon::EngineState;
