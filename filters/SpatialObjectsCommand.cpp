@@ -8,7 +8,10 @@
 #include "stdafx.h"
 #include "filters/SpatialObjectsCommand.h"
 
+#include <algorithm>
+#include <charconv>
 #include <cmath>
+#include <iterator>
 #include <set>
 #include <sstream>
 #include <stdexcept>
@@ -23,11 +26,19 @@ namespace
 {
 	using namespace eapo::spatial;
 
-	std::vector<Speaker> namedLayout(const std::wstring& name)
+	constexpr const wchar_t* layouts[] = {L"5.1", L"7.1", L"5.1.4", L"7.1.4", L"9.1.6"};
+
+	std::wstring numberText(double value)
+	{
+		// The shortest round-trippable form, independent of the process locale.
+		char digits[64];
+		const auto result = std::to_chars(digits, digits + sizeof(digits), value == 0.0 ? 0.0 : value);
+		return std::wstring(digits, result.ptr);
+	}
+
+	std::vector<Speaker> makeSpeakers(const std::wstring& name)
 	{
 		const bool five = name == L"5.1" || name == L"5.1.4";
-		if (!five && name != L"7.1" && name != L"7.1.4" && name != L"9.1.6")
-			return {};
 		std::vector<Speaker> speakers{{L"L", -30}, {L"R", 30}, {L"C"}, {L"LFE"}};
 		if (five)
 			speakers.insert(speakers.end(), {{L"SL", -110}, {L"SR", 110}});
@@ -44,6 +55,19 @@ namespace
 	{
 		return key == L"lowfrequency" || key == L"gain" || key == L"bed" || key == L"objects";
 	}
+}
+
+std::vector<std::wstring> SpatialObjectsCommand::layoutNames()
+{
+	return {std::begin(layouts), std::end(layouts)};
+}
+
+bool SpatialObjectsCommand::namedLayout(const std::wstring& name, std::vector<eapo::spatial::Speaker>& out)
+{
+	if (std::find(std::begin(layouts), std::end(layouts), name) == std::end(layouts))
+		return false;
+	out = makeSpeakers(name);
+	return true;
 }
 
 bool SpatialObjectsCommand::parse(const std::wstring& command, const std::wstring& parameters,
@@ -67,9 +91,9 @@ bool SpatialObjectsCommand::parse(const std::wstring& command, const std::wstrin
 	{
 		if (!(input >> word))
 			return reject(L"Layout needs a name");
-		parsed.speakers = namedLayout(word);
-		if (parsed.speakers.empty())
+		if (!namedLayout(word, parsed.speakers))
 			return reject(L"Unknown spatial layout: " + word);
+		parsed.layoutName = word;
 		input >> word;
 	}
 	else if (mode == L"speakers")
@@ -89,7 +113,11 @@ bool SpatialObjectsCommand::parse(const std::wstring& command, const std::wstrin
 			const auto elevation = numeric_text::parseNumber(el);
 			if (!azimuth || !elevation)
 				return reject(L"Invalid speaker angle for " + name + L": " + az + L" " + el);
-			parsed.speakers.push_back({name, std::fmod(*azimuth, 360.0), std::fmod(*elevation, 360.0)});
+			// LFE takes two valid numbers like any speaker, but has no direction.
+			if (name == L"LFE")
+				parsed.speakers.push_back({name});
+			else
+				parsed.speakers.push_back({name, std::fmod(*azimuth, 360.0), std::fmod(*elevation, 360.0)});
 		}
 		// Reject impossible geometry here, not in initialize(), where a throw
 		// would reject unrelated lines along with the layout.
@@ -146,4 +174,32 @@ bool SpatialObjectsCommand::parse(const std::wstring& command, const std::wstrin
 			return reject(L"Combined spatial gain out of range");
 	out = std::move(parsed);
 	return true;
+}
+
+std::wstring SpatialObjectsCommand::serialize() const
+{
+	std::wstring result;
+	if (!layoutName.empty())
+		result = L"Layout " + layoutName;
+	else
+	{
+		result = L"Speakers";
+		for (const auto& speaker : speakers)
+		{
+			result += L" " + speaker.name;
+			if (speaker.name == L"LFE")
+				result += L" 0 0";
+			else
+				result += L" " + numberText(speaker.azimuthDeg) + L" " + numberText(speaker.elevationDeg);
+		}
+	}
+	if (lowFrequency != 0.0)
+		result += L" LowFrequency " + numberText(lowFrequency);
+	if (gainDb != 0.0)
+		result += L" Gain " + numberText(gainDb) + L" dB";
+	if (bedDb != 0.0)
+		result += L" Bed " + numberText(bedDb) + L" dB";
+	if (objectsDb != 0.0)
+		result += L" Objects " + numberText(objectsDb) + L" dB";
+	return result;
 }

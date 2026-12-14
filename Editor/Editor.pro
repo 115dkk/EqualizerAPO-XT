@@ -401,6 +401,7 @@ SOURCES += main.cpp\
 	widgets/cards/StageSelectionModel.cpp \
 	widgets/cards/DitherCardEditor.cpp \
 	widgets/cards/DitherCardModel.cpp \
+	widgets/cards/SpatialObjectsCardModel.cpp \
 	widgets/cards/DeviceSelectionModel.cpp \
 	widgets/cards/FilterCardEditorFactory.cpp \
 	widgets/cards/DelayCardEditor.cpp \
@@ -854,6 +855,7 @@ HEADERS  += \
 	widgets/cards/StageSelectionModel.h \
 	widgets/cards/DitherCardEditor.h \
 	widgets/cards/DitherCardModel.h \
+	widgets/cards/SpatialObjectsCardModel.h \
 	widgets/cards/DeviceSelectionModel.h \
 	widgets/cards/FilterCardEditorFactory.h \
 	widgets/cards/DelayCardEditor.h \
