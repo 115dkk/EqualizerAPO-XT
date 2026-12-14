@@ -1,0 +1,89 @@
+/*
+	This file is part of EqualizerAPO-XT, a system-wide equalizer.
+	Copyright (C) 2026 115dkk
+	Derived from Native Spatial Pipe (modules/native-capture), Copyright 2026 BestGreed and
+	Native Spatial Pipe contributors, used under the Apache License, Version 2.0.
+	SPDX-License-Identifier: GPL-3.0-or-later
+*/
+
+#pragma once
+
+#include <atomic>
+#include <memory>
+
+#include "spatial/ObjectCaptureLayout.h"
+#include "spatial/ObjectPacket.h"
+
+namespace eapo::spatial
+{
+	struct ObjectCaptureOptions
+	{
+		unsigned maxStreams = 8; // 1..24
+		size_t bytesPerStream = 1u << 20; // Rounded up to a power of two, at least 64 KiB.
+	};
+
+	enum class CaptureOutcome
+	{
+		Captured, NotReady, Invalid, BlockNotFound, VtableMismatch, NoStreamSlot, Busy, Full, Fault
+	};
+
+	class ObjectCapture
+	{
+	public:
+		ObjectCapture(const ObjectCaptureLayout& layout, uintptr_t imageBase, const ObjectCaptureOptions& options);
+		ObjectCapture(const ObjectCapture&) = delete;
+		ObjectCapture& operator=(const ObjectCapture&) = delete;
+
+		unsigned maxStreams() const noexcept;
+		// One producer per endpoint, after the accessor returns. No waits or allocations.
+		CaptureOutcome capture(const void* endpoint) noexcept;
+
+		// Single consumer. The views are valid until pop or release on this stream.
+		struct Block
+		{
+			uint64_t sequence = 0;
+			uint32_t objects = 0;
+			uint32_t frames = 0; // Zero if objects have different frame counts.
+			const uint8_t* properties = nullptr; // objects * 32 bytes
+			const float* samples = nullptr; // Packed in object order, no stride padding.
+		};
+		bool peek(unsigned stream, Block& block) const noexcept;
+		void pop(unsigned stream) noexcept;
+		bool bound(unsigned stream) const noexcept;
+		// Discard pending blocks and unbind. Fails without changes if a producer is active.
+		bool release(unsigned stream) noexcept;
+
+		struct Counters
+		{
+			uint64_t captured = 0, notReady = 0, invalid = 0, blockNotFound = 0, vtableMismatch = 0;
+			uint64_t noStreamSlot = 0, busy = 0, full = 0, faults = 0;
+		};
+		Counters counters() const noexcept;
+
+	private:
+		struct Stream
+		{
+			std::atomic<const uint8_t*> key{nullptr};
+			std::atomic<bool> busy{false};
+			std::unique_ptr<uint8_t[]> ring;
+			std::array<uint8_t, maxObjectsPerBlock * objectRecordBytes> properties{};
+			uint64_t sequence = 0;
+			std::atomic<size_t> write{0};
+			std::atomic<size_t> read{0};
+		};
+
+		bool hasVtable(const uint8_t* block) const noexcept;
+		Stream* findOrBind(const uint8_t* block) noexcept;
+		CaptureOutcome readBlock(const uint8_t* endpoint, Stream* volatile& active) noexcept;
+		CaptureOutcome copyBlock(Stream& stream, const uint8_t* block, uint32_t count, uint32_t index) const noexcept;
+		const uint8_t* oldest(const Stream& stream, size_t& position) const noexcept;
+
+		ObjectCaptureLayout layout_;
+		uintptr_t imageBase_;
+		unsigned count_;
+		size_t capacity_;
+		std::unique_ptr<Stream[]> streams_;
+		std::atomic<int32_t> offset_;
+		std::array<std::atomic<uint64_t>, static_cast<size_t>(CaptureOutcome::Fault) + 1> totals_{};
+	};
+}
