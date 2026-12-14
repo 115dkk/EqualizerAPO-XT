@@ -49,6 +49,7 @@ enum class FilterCardKind
 	Dither,
 	Loudness,
 	SubwooferRouting,
+	SpatialObjects,
 	If,
 	Eval,
 };
@@ -60,7 +61,7 @@ struct FilterCardKindName
 };
 
 // The one table between the enum and the existing type strings.
-inline constexpr std::array<FilterCardKindName, 23> filterCardKindNames()
+inline constexpr std::array<FilterCardKindName, 24> filterCardKindNames()
 {
 	return { {
 		{ FilterCardKind::Spacer, "spacer" },
@@ -84,6 +85,7 @@ inline constexpr std::array<FilterCardKindName, 23> filterCardKindNames()
 		{ FilterCardKind::Dither, "dither" },
 		{ FilterCardKind::Loudness, "loudness" },
 		{ FilterCardKind::SubwooferRouting, "subwooferrouting" },
+		{ FilterCardKind::SpatialObjects, "spatialobjects" },
 		{ FilterCardKind::If, "if" },
 		{ FilterCardKind::Eval, "eval" },
 	} };

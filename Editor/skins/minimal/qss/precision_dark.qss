@@ -789,7 +789,7 @@ QToolButton#TitleBarClose:hover, QToolButton#TitleBarClose:pressed {
    same mono register as the step list below them. */
 QLabel#MultiConvolutionMappingCaption,
 QLabel#SendFieldCaption,
-QLabel#DitherFieldCaption {
+QLabel#DitherFieldCaption, QLabel#SpatialFieldCaption {
     color: @MUTED@;
     font-family: @MONO_STACK@;
     font-size: 9pt; letter-spacing: 1px;
@@ -803,7 +803,7 @@ QLabel#SendLatencyDefault {
 }
 /* A folded channel-mapping section (Send, MultiConvolution) leaves its
    routing beside the caption, as the line writes it. */
-QLabel#RoutingSectionSummary {
+QLabel#RoutingSectionSummary, QLabel#SpatialStatus {
     color: @MUTED@; background: transparent;
     font-family: @MONO_STACK@;
 }
@@ -840,12 +840,12 @@ QLabel#RoutingSectionSummary {
    ground so no @BG@ patch is stamped under the chips (the
    PreampCardEditor precedent). */
 QWidget#DeviceCardEditor, QWidget#ChannelCardEditor,
-QWidget#StageCardEditor, QWidget#DitherCardEditor, QWidget#CommentCardEditor {
+QWidget#StageCardEditor, QWidget#DitherCardEditor, QWidget#SpatialObjectsCardEditor, QWidget#CommentCardEditor {
     background: transparent; border: 0;
 }
 
 /* -- Shared chip token: boxed mono type, one step above the strip. -- */
-QToolButton#DeviceChip, QToolButton#ChannelChip, QToolButton#StageChip, QToolButton#DitherChip,
+QToolButton#DeviceChip, QToolButton#ChannelChip, QToolButton#StageChip, QToolButton#DitherChip, QToolButton#SpatialChip,
 QToolButton#DeviceChip, QToolButton#ChannelChip, QToolButton#StageChip, QToolButton#SendSyncButton,
 QToolButton#NewChannelChip {
     background: @CARD@; color: @TEXT@;
@@ -861,7 +861,7 @@ QToolButton#NewChannelChip { font-weight: 700; min-width: 14px; }
    Which stage is which is said by the word itself - no per-stage hue
    (that would cross into matrix's signal-light board). */
 QToolButton#StageChip,
-QToolButton#DitherChip,
+QToolButton#DitherChip, QToolButton#SpatialChip,
 QToolButton#SendSyncButton {
     font-weight: 700; text-transform: uppercase; letter-spacing: 1px;
 }
@@ -895,7 +895,7 @@ QToolButton#ChannelChip[allChannels="true"] { letter-spacing: 1px; }
    grammar; a kind's dash and ink read through untouched. */
 QToolButton#DeviceChip:hover, QToolButton#ChannelChip:hover,
 QToolButton#StageChip:hover,
-QToolButton#DitherChip:hover,
+QToolButton#DitherChip:hover, QToolButton#SpatialChip:hover,
 QToolButton#SendSyncButton:hover,
 QToolButton#NewChannelChip:hover {
     background: @CARD_HOVER@;
@@ -906,9 +906,9 @@ QToolButton#NewChannelChip:hover {
    active"; maintainer re-ruling 2026-08-24). The press instant previews
    the selection it is about to commit. A solid edge always sits under
    the cursor, so dashes never read through it. */
-QToolButton#ChannelChip:pressed, QToolButton#StageChip:pressed, QToolButton#DitherChip:pressed,
+QToolButton#ChannelChip:pressed, QToolButton#StageChip:pressed, QToolButton#DitherChip:pressed, QToolButton#SpatialChip:pressed,
 QToolButton#ChannelChip:pressed, QToolButton#StageChip:pressed, QToolButton#SendSyncButton:pressed,
-QToolButton#ChannelChip:checked, QToolButton#StageChip:checked, QToolButton#DitherChip:checked,
+QToolButton#ChannelChip:checked, QToolButton#StageChip:checked, QToolButton#DitherChip:checked, QToolButton#SpatialChip:checked,
 QToolButton#ChannelChip:checked, QToolButton#StageChip:checked, QToolButton#SendSyncButton:checked,
 QToolButton#NewChannelChip:pressed {
     background: @TEXT@; color: @SURFACE@; border: 1px solid @TEXT@;
@@ -927,7 +927,7 @@ QToolButton#DeviceChip:pressed, QToolButton#DeviceChip:checked {
    blocks so it fires on dashed chips too. */
 QToolButton#DeviceChip:focus, QToolButton#ChannelChip:focus,
 QToolButton#StageChip:focus,
-QToolButton#DitherChip:focus,
+QToolButton#DitherChip:focus, QToolButton#SpatialChip:focus,
 QToolButton#SendSyncButton:focus,
 QToolButton#NewChannelChip:focus {
     border: 1px solid @ACCENT@;
@@ -936,7 +936,7 @@ QToolButton#NewChannelChip:focus {
    step below rest into the strip, secondary ink. */
 QToolButton#DeviceChip:disabled, QToolButton#ChannelChip:disabled,
 QToolButton#StageChip:disabled,
-QToolButton#DitherChip:disabled,
+QToolButton#DitherChip:disabled, QToolButton#SpatialChip:disabled,
 QToolButton#SendSyncButton:disabled,
 QToolButton#NewChannelChip:disabled {
     background: @SURFACE@; color: @MUTED@; border: 1px solid @BORDER@;
@@ -952,7 +952,7 @@ QToolButton#NewChannelChip:disabled {
    block dims to the muted ink but the swap survives as the record.
    Last on purpose: it wins the 121-tie against the dashed inert-kind
    rule, so a stored selection reads selected first. */
-QToolButton#ChannelChip:checked:disabled, QToolButton#StageChip:checked:disabled, QToolButton#DitherChip:checked:disabled,
+QToolButton#ChannelChip:checked:disabled, QToolButton#StageChip:checked:disabled, QToolButton#DitherChip:checked:disabled, QToolButton#SpatialChip:checked:disabled,
 QToolButton#ChannelChip:checked:disabled, QToolButton#StageChip:checked:disabled, QToolButton#SendSyncButton:checked:disabled {
     background: @MUTED@; color: @SURFACE@; border: 1px solid @BORDER@;
 }
@@ -1211,7 +1211,7 @@ QFrame#FilterCardRow[inlineRow="true"] QToolButton#DeviceChipMore:hover:!pressed
 QFrame#FilterCardRow[inlineRow="true"] QToolButton#DeviceChip:hover:!pressed:!checked:!focus:!disabled,
 QFrame#FilterCardRow[inlineRow="true"] QToolButton#ChannelChip:hover:!pressed:!checked:!focus:!disabled,
 QFrame#FilterCardRow[inlineRow="true"] QToolButton#StageChip:hover:!pressed:!checked:!focus:!disabled,
-QFrame#FilterCardRow[inlineRow="true"] QToolButton#DitherChip:hover:!pressed:!checked:!focus:!disabled,
+QFrame#FilterCardRow[inlineRow="true"] QToolButton#DitherChip:hover, QToolButton#SpatialChip:hover:!pressed:!checked:!focus:!disabled,
 QFrame#FilterCardRow[inlineRow="true"] QToolButton#SendSyncButton:hover:!pressed:!checked:!focus:!disabled,
 QFrame#FilterCardRow[inlineRow="true"] QToolButton#NewChannelChip:hover:!pressed:!checked:!focus:!disabled,
 QFrame#FilterCardRow[inlineRow="true"] QLineEdit#ChannelChipAdd:hover:!pressed:!checked:!focus:!disabled,
@@ -1243,7 +1243,7 @@ QFrame#FilterCardRow QToolButton#NewChannelChip,
 QFrame#FilterCardRow QToolButton#DeviceChip,
 QFrame#FilterCardRow QToolButton#DeviceChipMore,
 QFrame#FilterCardRow QToolButton#StageChip,
-QFrame#FilterCardRow QToolButton#DitherChip,
+QFrame#FilterCardRow QToolButton#DitherChip, QToolButton#SpatialChip,
 QFrame#FilterCardRow QToolButton#SendSyncButton,
 QFrame#FilterCardRow QToolButton#StageChipUnknown,
 QFrame#FilterCardRow QLineEdit#ChannelChipAdd,

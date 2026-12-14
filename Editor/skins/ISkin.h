@@ -28,6 +28,7 @@
 
 #include "Editor/SkinTokens.h"
 #include "Editor/analysis/AnalysisMetric.h"
+#include "Editor/skins/SpatialFieldState.h"
 #include "Editor/widgets/CommandRowInfo.h"
 
 class FilterPickerView;
@@ -772,6 +773,12 @@ public:
 	// its own instrument (form decided in paint code, not QSS); the neutral
 	// answer (HeritageSkin) is a quiet token-driven rendering.
 	virtual void paintGraphicEqPlot(QPainter& painter, const GraphicEQPlotState& state, const SkinTokens& tokens) const = 0;
+
+	// The SpatialObjects card's field (SpatialFieldView): the listener from
+	// above, the layout's speakers and the objects being rendered. The widget
+	// owns the data; the skin paints all of it as its own instrument. The
+	// neutral answer (HeritageSkin uses it) is a plain token-driven plan.
+	virtual void paintSpatialField(QPainter& painter, const SpatialFieldState& state, const SkinTokens& tokens) const;
 
 	// The analysis dock's response graph (EqGraphView): the whole config's
 	// measured response. The widget owns sampling, axis fitting and cursor

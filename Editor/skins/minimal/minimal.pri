@@ -4,6 +4,7 @@ SOURCES += \
 	$$PWD/MinimalSkin.CommandRows.cpp \
 	$$PWD/MinimalSkin.ListChrome.cpp \
 	$$PWD/MinimalSkin.GraphicEq.cpp \
+	$$PWD/MinimalSkin.SpatialField.cpp \
 	$$PWD/MinimalSkin.Analysis.cpp \
 	$$PWD/MinimalSkin.Toolbar.cpp \
 	$$PWD/MinimalSkin.FileDialog.cpp \

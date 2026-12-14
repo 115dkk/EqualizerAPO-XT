@@ -593,7 +593,7 @@ QToolButton#TitleBarMin:pressed, QToolButton#TitleBarMax:pressed, QToolButton#Ti
    captions: a caption over what it names. */
 QLabel#MultiConvolutionMappingCaption,
 QLabel#SendFieldCaption,
-QLabel#DitherFieldCaption {
+QLabel#DitherFieldCaption, QLabel#SpatialFieldCaption {
     color: @MUTED@;
     font-size: 10pt;
 }
@@ -602,7 +602,7 @@ QLabel#DitherFieldCaption {
 QLabel#SendLatencyDefault { color: @MUTED@; background: transparent; font-size: 9pt; }
 /* A folded channel-mapping section (Send, MultiConvolution) leaves its
    routing beside the caption, as the line writes it. */
-QLabel#RoutingSectionSummary { color: @MUTED@; background: transparent; }
+QLabel#RoutingSectionSummary, QLabel#SpatialStatus { color: @MUTED@; background: transparent; }
 
 /* ====================================================================
    The plumbing cards (Device / Channel / NewChannel / Comment / Stage).
@@ -619,9 +619,9 @@ QLabel#RoutingSectionSummary { color: @MUTED@; background: transparent; }
    these blocks.
    ==================================================================== */
 QWidget#DeviceCardEditor, QWidget#ChannelCardEditor,
-QWidget#StageCardEditor, QWidget#DitherCardEditor, QWidget#CommentCardEditor { background: transparent; }
+QWidget#StageCardEditor, QWidget#DitherCardEditor, QWidget#SpatialObjectsCardEditor, QWidget#CommentCardEditor { background: transparent; }
 
-QToolButton#DeviceChip, QToolButton#ChannelChip, QToolButton#NewChannelChip, QToolButton#StageChip, QToolButton#DitherChip,
+QToolButton#DeviceChip, QToolButton#ChannelChip, QToolButton#NewChannelChip, QToolButton#StageChip, QToolButton#DitherChip, QToolButton#SpatialChip,
 QToolButton#DeviceChip, QToolButton#ChannelChip, QToolButton#NewChannelChip, QToolButton#StageChip, QToolButton#SendSyncButton {
     background: @CARD@; color: @TEXT@;
     border: 1px solid @BORDER_STRONG@; border-radius: 6px;
@@ -629,23 +629,23 @@ QToolButton#DeviceChip, QToolButton#ChannelChip, QToolButton#NewChannelChip, QTo
 }
 QToolButton#ChannelChip, QToolButton#NewChannelChip { min-width: 20px; }
 QToolButton#StageChip,
-QToolButton#DitherChip,
+QToolButton#DitherChip, QToolButton#SpatialChip,
 QToolButton#SendSyncButton { min-width: 64px; }
-QToolButton#DeviceChip:hover, QToolButton#ChannelChip:hover, QToolButton#NewChannelChip:hover, QToolButton#StageChip:hover, QToolButton#DitherChip:hover,
+QToolButton#DeviceChip:hover, QToolButton#ChannelChip:hover, QToolButton#NewChannelChip:hover, QToolButton#StageChip:hover, QToolButton#DitherChip:hover, QToolButton#SpatialChip:hover,
 QToolButton#DeviceChip:hover, QToolButton#ChannelChip:hover, QToolButton#NewChannelChip:hover, QToolButton#StageChip:hover, QToolButton#SendSyncButton:hover {
     background: @CARD_HOVER@; border-color: @EDGE@;
 }
-QToolButton#DeviceChip:focus, QToolButton#ChannelChip:focus, QToolButton#NewChannelChip:focus, QToolButton#StageChip:focus, QToolButton#DitherChip:focus,
+QToolButton#DeviceChip:focus, QToolButton#ChannelChip:focus, QToolButton#NewChannelChip:focus, QToolButton#StageChip:focus, QToolButton#DitherChip:focus, QToolButton#SpatialChip:focus,
 QToolButton#DeviceChip:focus, QToolButton#ChannelChip:focus, QToolButton#NewChannelChip:focus, QToolButton#StageChip:focus, QToolButton#SendSyncButton:focus {
     border-color: @FOCUS@;
 }
-QToolButton#DeviceChip:checked, QToolButton#ChannelChip:checked, QToolButton#StageChip:checked, QToolButton#DitherChip:checked,
+QToolButton#DeviceChip:checked, QToolButton#ChannelChip:checked, QToolButton#StageChip:checked, QToolButton#DitherChip:checked, QToolButton#SpatialChip:checked,
 QToolButton#DeviceChip:checked, QToolButton#ChannelChip:checked, QToolButton#StageChip:checked, QToolButton#SendSyncButton:checked {
     background: @ACCENT@; color: @ON_ACCENT@;
     border: 1px solid @ACCENT@; font-weight: 600;
 }
 /* The same focus line as the filled switch, for the same reason. */
-QToolButton#DeviceChip:checked:focus, QToolButton#ChannelChip:checked:focus, QToolButton#StageChip:checked:focus, QToolButton#DitherChip:checked:focus,
+QToolButton#DeviceChip:checked:focus, QToolButton#ChannelChip:checked:focus, QToolButton#StageChip:checked:focus, QToolButton#DitherChip:checked:focus, QToolButton#SpatialChip:checked:focus,
 QToolButton#DeviceChip:checked:focus, QToolButton#ChannelChip:checked:focus, QToolButton#StageChip:checked:focus, QToolButton#SendSyncButton:checked:focus {
     border-color: rgba(@ACCENT_RGB@, 0.5); background-clip: padding;
 }
@@ -670,7 +670,7 @@ QToolButton#ChannelChip[customChannel="true"]:disabled,
 QToolButton#ChannelChip[allChannels="true"]:disabled,
 QToolButton#NewChannelChip:disabled,
 QToolButton#StageChip:disabled,
-QToolButton#DitherChip:disabled,
+QToolButton#DitherChip:disabled, QToolButton#SpatialChip:disabled,
 QToolButton#SendSyncButton:disabled {
     background: @CARD@; color: rgba(@MUTED_RGB@, 0.55);
     border-color: @BORDER@;
@@ -682,7 +682,7 @@ QToolButton#ChannelChip:disabled:checked,
 QToolButton#ChannelChip[customChannel="true"]:disabled:checked,
 QToolButton#ChannelChip[allChannels="true"]:disabled:checked,
 QToolButton#StageChip:disabled:checked,
-QToolButton#DitherChip:disabled:checked,
+QToolButton#DitherChip:disabled:checked, QToolButton#SpatialChip:disabled:checked,
 QToolButton#SendSyncButton:disabled:checked {
     background: rgba(@ACCENT_RGB@, 0.45); color: @ON_ACCENT@;
     border-color: transparent;
@@ -933,7 +933,7 @@ QFrame#FilterCardRow QToolButton#DeviceChipMore,
 QFrame#FilterCardRow QToolButton#ChannelChip,
 QFrame#FilterCardRow QToolButton#NewChannelChip,
 QFrame#FilterCardRow QToolButton#StageChip,
-QFrame#FilterCardRow QToolButton#DitherChip,
+QFrame#FilterCardRow QToolButton#DitherChip, QToolButton#SpatialChip,
 QFrame#FilterCardRow QToolButton#SendSyncButton,
 QFrame#FilterCardRow QToolButton#StageChipUnknown,
 QFrame#FilterCardRow QLineEdit#ChannelChipAdd,

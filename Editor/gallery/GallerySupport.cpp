@@ -37,6 +37,7 @@
 #include "Editor/widgets/FilterCardRow.h"
 #include "Editor/widgets/MainToolbarKit.h"
 #include "Editor/widgets/cards/FileReferenceController.h"
+#include "Editor/widgets/cards/SpatialObjectsCardEditor.h"
 #include "Editor/widgets/cards/VSTPluginSession.h"
 #include "SubwooferRouting/Preset.h"
 #include "SubwooferRouting/StateCodec.h"
@@ -248,6 +249,20 @@ QList<GalleryRow> galleryRows()
 	rows.append({ QStringLiteral("dither_other_depth"), QStringLiteral("Dither: Naturalize 20") });
 	rows.append({ QStringLiteral("dither_off"), QStringLiteral("Dither: Off") });
 	rows.append({ QStringLiteral("dither_invalid"), QStringLiteral("Dither: TPDF 40") });
+	// The SpatialObjects card. The gallery has no engine, so each line gets
+	// a fixed picture (SpatialObjectsCardEditor::useGalleryPictures): objects
+	// in motion over a 7.1.4 bed, nothing arriving, a second moment with the
+	// low-end correction and a level set, speakers the line lists itself
+	// while Windows plays the sound, and a layout the engine refuses.
+	// Appended at the true end, so no earlier scene is renumbered.
+	SpatialObjectsCardEditor::useGalleryPictures();
+	rows.append({ QStringLiteral("spatial_714_receiving"), QStringLiteral("SpatialObjects: Layout 7.1.4") });
+	rows.append({ QStringLiteral("spatial_51_idle"), QStringLiteral("SpatialObjects: Layout 5.1") });
+	rows.append({ QStringLiteral("spatial_916_lowend"),
+		QStringLiteral("SpatialObjects: Layout 9.1.6 LowFrequency 0.5 Gain -3 dB") });
+	rows.append({ QStringLiteral("spatial_written_speakers"), QStringLiteral(
+		"SpatialObjects: Speakers L -30 0 R 30 0 SL -110 0 SR 110 0 TL -70 40 TR 70 40") });
+	rows.append({ QStringLiteral("spatial_invalid"), QStringLiteral("SpatialObjects: Layout 3.0") });
 	return rows;
 }
 

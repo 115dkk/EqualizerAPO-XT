@@ -374,6 +374,7 @@ SOURCES += main.cpp\
 	widgets/AudioKnob.cpp \
 	widgets/FilterInsertSeam.cpp \
 	widgets/GraphicEQPlotWidget.cpp \
+	widgets/SpatialFieldView.cpp \
 	widgets/FlowLayout.cpp \
 	widgets/CommandRowFrame.cpp \
 	widgets/SkinComboBox.cpp \
@@ -401,6 +402,7 @@ SOURCES += main.cpp\
 	widgets/cards/StageSelectionModel.cpp \
 	widgets/cards/DitherCardEditor.cpp \
 	widgets/cards/DitherCardModel.cpp \
+	widgets/cards/SpatialObjectsCardEditor.cpp \
 	widgets/cards/SpatialObjectsCardModel.cpp \
 	widgets/cards/DeviceSelectionModel.cpp \
 	widgets/cards/FilterCardEditorFactory.cpp \
@@ -813,6 +815,7 @@ HEADERS  += \
 	SkinTokens.h \
 	SkinManager.h \
 	skins/ISkin.h \
+	skins/SpatialFieldState.h \
 	skins/Skins.h \
 	skins/HeritageSkin.h \
 	skins/shared/SkinFileIcons.h \
@@ -826,6 +829,7 @@ HEADERS  += \
 	widgets/KnobTravel.h \
 	widgets/FilterInsertSeam.h \
 	widgets/GraphicEQPlotWidget.h \
+	widgets/SpatialFieldView.h \
 	widgets/FlowLayout.h \
 	widgets/CommandRowFrame.h \
 	widgets/ButtonName.h \
@@ -855,6 +859,7 @@ HEADERS  += \
 	widgets/cards/StageSelectionModel.h \
 	widgets/cards/DitherCardEditor.h \
 	widgets/cards/DitherCardModel.h \
+	widgets/cards/SpatialObjectsCardEditor.h \
 	widgets/cards/SpatialObjectsCardModel.h \
 	widgets/cards/DeviceSelectionModel.h \
 	widgets/cards/FilterCardEditorFactory.h \

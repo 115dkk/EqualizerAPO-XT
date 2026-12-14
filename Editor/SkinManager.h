@@ -30,6 +30,7 @@ struct BadgeTreatment;
 struct CommandRowInfo;
 struct FieldCaptionText;
 struct GraphicEQPlotState;
+struct SpatialFieldState;
 struct KnobState;
 enum class KnobGesture;
 struct ListChromeState;
@@ -113,6 +114,9 @@ public:
 
 	// The GraphicEQ card's response plot (ISkin::paintGraphicEqPlot).
 	void paintGraphicEqPlot(QPainter& painter, const GraphicEQPlotState& state) const;
+
+	// The SpatialObjects card's field (ISkin::paintSpatialField).
+	void paintSpatialField(QPainter& painter, const SpatialFieldState& state) const;
 
 	// The analysis dock's response graph (ISkin::paintAnalysisGraph). In
 	// heritage mode the neutral base rendering answers with the classic look.

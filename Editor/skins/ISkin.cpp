@@ -624,3 +624,64 @@ PhoneControlMetrics ISkin::phoneControlMetrics(const PhoneControlProbe& probe, c
 	metrics.powerPill = probe.powerPill;
 	return metrics;
 }
+
+void ISkin::paintSpatialField(QPainter& painter, const SpatialFieldState& state, const SkinTokens& tokens) const
+{
+	// Neutral default, also the heritage look: a token ground, the listening
+	// circle, the speakers as small squares that fill with their bed's
+	// level, and the moving objects as dots whose size is their level. An
+	// object above or below ear level carries a ring that grows with height.
+	painter.setRenderHint(QPainter::Antialiasing, true);
+	const QColor ink(tokens.text);
+	const QColor muted(tokens.mutedText);
+	const QColor line(tokens.border);
+
+	const QRectF frame = QRectF(state.rect).adjusted(0.5, 0.5, -0.5, -0.5);
+	painter.setPen(QPen(line, 1.0));
+	painter.setBrush(QColor(tokens.graph));
+	painter.drawRoundedRect(frame, 4.0, 4.0);
+	if (!state.enabled)
+		painter.setOpacity(0.45);
+
+	const QRectF square = spatialFieldSquare(frame.adjusted(10, 10, -10, -10));
+	painter.setBrush(Qt::NoBrush);
+	painter.setPen(QPen(QColor(tokens.graphGridMajor), 1.0));
+	painter.drawEllipse(square);
+	painter.drawLine(QPointF(square.center().x(), square.top()), QPointF(square.center().x(), square.bottom()));
+	painter.drawLine(QPointF(square.left(), square.center().y()), QPointF(square.right(), square.center().y()));
+
+	// The listener, facing up.
+	painter.setPen(Qt::NoPen);
+	painter.setBrush(muted);
+	painter.drawEllipse(square.center(), 2.5, 2.5);
+
+	for (const SpatialFieldState::Speaker& speaker : state.speakers)
+	{
+		const QPointF at = speaker.lfe ? QPointF(square.left() + 5.0, square.bottom() - 5.0)
+			: spatialFieldPoint(square, speaker.plan);
+		const QRectF box(at.x() - 3.5, at.y() - 3.5, 7.0, 7.0);
+		QColor fill = ink;
+		fill.setAlphaF(static_cast<float>(state.live ? 0.15 + 0.85 * speaker.level : 0.0));
+		painter.setPen(QPen(muted, 1.0));
+		painter.setBrush(fill);
+		painter.drawRect(box);
+	}
+
+	if (!state.live)
+		return;
+	for (const SpatialFieldState::Object& object : state.objects)
+	{
+		const QPointF at = spatialFieldPoint(square, object.plan, 4.0);
+		const qreal radius = 2.5 + 3.5 * object.level;
+		painter.setPen(Qt::NoPen);
+		painter.setBrush(QColor(tokens.accent));
+		painter.drawEllipse(at, radius, radius);
+		if (qAbs(object.height) > 0.1)
+		{
+			painter.setBrush(Qt::NoBrush);
+			painter.setPen(QPen(QColor(tokens.accent), 1.0, object.height > 0 ? Qt::SolidLine : Qt::DotLine));
+			const qreal ring = radius + 2.0 + 5.0 * qAbs(object.height);
+			painter.drawEllipse(at, ring, ring);
+		}
+	}
+}

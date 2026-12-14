@@ -4,6 +4,7 @@ SOURCES += \
 	$$PWD/FlatSkin.CommandRows.cpp \
 	$$PWD/FlatSkin.ListChrome.cpp \
 	$$PWD/FlatSkin.GraphicEq.cpp \
+	$$PWD/FlatSkin.SpatialField.cpp \
 	$$PWD/FlatSkin.Analysis.cpp \
 	$$PWD/FlatFileIcons.cpp \
 	$$PWD/picker/FlatFilterPicker.cpp \

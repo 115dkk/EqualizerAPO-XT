@@ -87,6 +87,11 @@ const QList<CommandEntry>& commands()
 		{ "SubwooferRouting", "subwooferrouting", "SUB", "#84cc16", "subwoofer-routing", false, false,
 		  QT_TRANSLATE_NOOP("FilterCardModel", "Subwoofer routing"),
 		  QT_TRANSLATE_NOOP("FilterPickerView", "Applies crossover filtering and routes bass and source LFE per speaker group") },
+		// SpatialObjects adds its layout's channels, as NewChannel adds its own,
+		// and is speaker management like SubwooferRouting, whose colour it shares.
+		{ "SpatialObjects", "spatialobjects", "OBJ", "#84cc16", "spatial-objects", true, false,
+		  QT_TRANSLATE_NOOP("FilterCardModel", "Spatial objects"),
+		  QT_TRANSLATE_NOOP("FilterPickerView", "Renders the spatial sound of games and apps to your own speaker layout") },
 		{ "If", "if", "IF", "#f43f5e", "logic-if", false, false,
 		  QT_TRANSLATE_NOOP("FilterCardModel", "If"),
 		  QT_TRANSLATE_NOOP("FilterPickerView", "Applies the following filters only when a condition holds") },
@@ -275,6 +280,9 @@ const QList<TemplateEntry>& pickerTemplates()
 		// Speaker management
 		{ QT_TRANSLATE_NOOP("SubwooferRoutingFilterGUIFactory", "Subwoofer routing (crossover + LFE routing)"), "SubwooferRoutingFilterGUIFactory",
 		  nullptr, TemplateKind::SubwooferRoutingDefaultState,
+		  QT_TRANSLATE_NOOP("SubwooferRoutingFilterGUIFactory", "Speaker management"), "SubwooferRoutingFilterGUIFactory" },
+		{ QT_TRANSLATE_NOOP("FilterCommandCatalog", "Spatial objects (spatial sound on your speaker layout)"), "FilterCommandCatalog",
+		  "SpatialObjects: Layout 7.1.4", TemplateKind::Literal,
 		  QT_TRANSLATE_NOOP("SubwooferRoutingFilterGUIFactory", "Speaker management"), "SubwooferRoutingFilterGUIFactory" },
 		// Control and Branching close the list (the sort-last rule the
 		// Expression factory used to carry).

@@ -4,6 +4,7 @@ SOURCES += \
 	$$PWD/StudioSkin.CommandRows.cpp \
 	$$PWD/StudioSkin.ListChrome.cpp \
 	$$PWD/StudioSkin.GraphicEq.cpp \
+	$$PWD/StudioSkin.SpatialField.cpp \
 	$$PWD/StudioSkin.Analysis.cpp \
 	$$PWD/StudioSkin.TitleBar.cpp \
 	$$PWD/StudioTitleBarChrome.cpp \
