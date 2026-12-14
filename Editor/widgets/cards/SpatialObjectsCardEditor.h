@@ -48,6 +48,9 @@ public:
 	// itself for written speakers.
 	static void useGalleryPictures();
 
+protected:
+	void changeEvent(QEvent* event) override;
+
 private:
 	void layoutClicked(QAbstractButton* chip);
 	void lowEndClicked(QAbstractButton* chip);

@@ -7,6 +7,7 @@
 #include "SpatialObjectsCardEditor.h"
 
 #include <QButtonGroup>
+#include <QEvent>
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -296,7 +297,8 @@ void SpatialObjectsCardEditor::syncStatus()
 	// What the engine is doing, once. A refused line says only that.
 	QString fact;
 	QString problem = model.error();
-	if (problem.isEmpty() && field->published())
+	// A switched-off row is not rendered, so there is nothing to report.
+	if (problem.isEmpty() && isEnabled() && field->published())
 	{
 		const eapo::ipc::spatial::Snapshot& snapshot = field->snapshot();
 		switch (snapshot.state)
@@ -337,6 +339,13 @@ void SpatialObjectsCardEditor::syncStatus()
 	status->setVisible(!fact.isEmpty());
 	validation->setText(problem);
 	validation->setVisible(!problem.isEmpty());
+}
+
+void SpatialObjectsCardEditor::changeEvent(QEvent* event)
+{
+	IFilterGUI::changeEvent(event);
+	if (event->type() == QEvent::EnabledChange && status != nullptr)
+		syncStatus();
 }
 
 void SpatialObjectsCardEditor::commit()
