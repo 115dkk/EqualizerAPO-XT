@@ -58,6 +58,7 @@
 #include "Editor/helpers/BackgroundProbe.h"
 #ifdef Q_OS_WIN
 #include "Editor/helpers/TroubleshootingNotices.h"
+#include <algorithm>
 #include "platform/windows/WindowsPath.h"
 #endif
 #include "Editor/helpers/GUIChannelHelper.h"
@@ -681,7 +682,11 @@ void MainWindow::doChecks()
 		}
 	}
 
-	if (defaultOutputDevice != nullptr && !defaultOutputDevice->isInstalled())
+	const auto installed = [](const shared_ptr<AbstractAPOInfo>& info) { return info != nullptr && info->isInstalled(); };
+	const bool anyDeviceInstalled = installed(defaultOutputDevice)
+		|| std::any_of(outputDevices.begin(), outputDevices.end(), installed)
+		|| std::any_of(inputDevices.begin(), inputDevices.end(), installed);
+	if (TroubleshootingNotices::shouldWarnApoNotInstalled(defaultOutputDevice != nullptr, anyDeviceInstalled))
 	{
 		if (QMessageBox::warning(this, tr("APO not installed to device"), tr("Equalizer APO has not been installed to the selected device.\nDo you want to run the Device Selector application to fix the problem?"), QMessageBox::Yes, QMessageBox::No) == QMessageBox::Yes)
 		{

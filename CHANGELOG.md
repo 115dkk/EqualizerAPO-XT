@@ -14,6 +14,14 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+- **Editor: no "APO not installed to device" question at startup when a
+  microphone or another device already has it.** The Editor asked every time
+  it opened whether to run the Device Selector if the default playback
+  device had no Equalizer APO, even with Equalizer APO installed on a
+  microphone only and that microphone selected. It now asks only when no
+  device has Equalizer APO at all
+  ([#653](https://github.com/115dkk/EqualizerAPO-XT/issues/653)).
+
 ## v2.100.1 — 2026-12-13
 
 - **Benchmark: a CPU management option changed while the window is open is

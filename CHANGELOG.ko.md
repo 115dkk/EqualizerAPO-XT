@@ -8,6 +8,13 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
 
 ## Unreleased
 
+- **Editor: 마이크나 다른 장치에 이미 설치했으면 시작할 때 'APO not installed
+  to device' 질문을 하지 않습니다.** 기본 재생 장치에 Equalizer APO가 없으면,
+  마이크에만 설치하고 그 마이크를 골라 둔 사용자에게도 Editor를 열 때마다
+  Device Selector를 실행할지 물었습니다. 이제는 Equalizer APO를 설치한 장치가
+  하나도 없을 때만 묻습니다
+  ([#653](https://github.com/115dkk/EqualizerAPO-XT/issues/653)).
+
 ## v2.100.1 — 2026-12-13
 
 - **벤치마크: 창을 열어 둔 채 바꾼 CPU 관리 옵션이 다음 측정에 반영됩니다.**
