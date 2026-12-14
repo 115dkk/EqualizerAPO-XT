@@ -142,6 +142,9 @@ SOURCES += main.cpp\
 	../filters/SendCommand.cpp \
 	../filters/SendFilter.cpp \
 	../filters/SendFilterFactory.cpp \
+	../filters/SpatialObjectsCommand.cpp \
+	../filters/SpatialObjectsFilter.cpp \
+	../filters/SpatialObjectsFilterFactory.cpp \
 	../filters/SendLink.cpp \
 	../filters/DitherCommand.cpp \
 	../filters/DitherFilter.cpp \
@@ -608,6 +611,9 @@ HEADERS  += \
 	../filters/SendCommand.h \
 	../filters/SendFilter.h \
 	../filters/SendFilterFactory.h \
+	../filters/SpatialObjectsCommand.h \
+	../filters/SpatialObjectsFilter.h \
+	../filters/SpatialObjectsFilterFactory.h \
 	../filters/SendLink.h \
 	../filters/DitherCommand.h \
 	../filters/DitherFilter.h \

@@ -197,6 +197,9 @@
     <ClInclude Include="filters\SendCommand.h" />
     <ClInclude Include="filters\SendFilter.h" />
     <ClInclude Include="filters\SendFilterFactory.h" />
+    <ClInclude Include="filters\SpatialObjectsCommand.h" />
+    <ClInclude Include="filters\SpatialObjectsFilter.h" />
+    <ClInclude Include="filters\SpatialObjectsFilterFactory.h" />
     <ClInclude Include="filters\SendLink.h" />
     <ClInclude Include="filters\DitherCommand.h" />
     <ClInclude Include="filters\DitherFilter.h" />
@@ -415,6 +418,9 @@
     <ClCompile Include="filters\SendCommand.cpp" />
     <ClCompile Include="filters\SendFilter.cpp" />
     <ClCompile Include="filters\SendFilterFactory.cpp" />
+    <ClCompile Include="filters\SpatialObjectsCommand.cpp" />
+    <ClCompile Include="filters\SpatialObjectsFilter.cpp" />
+    <ClCompile Include="filters\SpatialObjectsFilterFactory.cpp" />
     <ClCompile Include="filters\SendLink.cpp" />
     <ClCompile Include="filters\DitherCommand.cpp" />
     <ClCompile Include="filters\DitherFilter.cpp" />

@@ -126,12 +126,18 @@
     <ClCompile Include="SpatialCaptureTests.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="SpatialRenderTests.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\..\engine\FilterEngine.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="..\TestHarness.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="SpatialCaptureFixture.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="..\..\services\registry\IRegistry.h">
