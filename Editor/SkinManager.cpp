@@ -281,6 +281,11 @@ void SkinManager::paintGraphicEqPlot(QPainter& painter, const GraphicEQPlotState
 	activeSkin->paintGraphicEqPlot(painter, state, currentTokens);
 }
 
+void SkinManager::paintSpatialField(QPainter& painter, const SpatialFieldState& state) const
+{
+	activeSkin->paintSpatialField(painter, state, currentTokens);
+}
+
 void SkinManager::paintAnalysisGraph(QPainter& painter, const AnalysisGraphState& state) const
 {
 	activeSkin->paintAnalysisGraph(painter, state, currentTokens);

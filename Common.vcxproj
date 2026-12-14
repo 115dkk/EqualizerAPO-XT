@@ -197,6 +197,9 @@
     <ClInclude Include="filters\SendCommand.h" />
     <ClInclude Include="filters\SendFilter.h" />
     <ClInclude Include="filters\SendFilterFactory.h" />
+    <ClInclude Include="filters\SpatialObjectsCommand.h" />
+    <ClInclude Include="filters\SpatialObjectsFilter.h" />
+    <ClInclude Include="filters\SpatialObjectsFilterFactory.h" />
     <ClInclude Include="filters\SendLink.h" />
     <ClInclude Include="filters\DitherCommand.h" />
     <ClInclude Include="filters\DitherFilter.h" />
@@ -270,6 +273,7 @@
     <ClInclude Include="runtime\ipc\SendResampler.h" />
     <ClInclude Include="runtime\ipc\EngineBeacon.h" />
     <ClInclude Include="runtime\ipc\TailBeacon.h" />
+    <ClInclude Include="runtime\ipc\SpatialBeacon.h" />
     <ClInclude Include="runtime\ipc\SendRingWin32.h" />
     <ClInclude Include="runtime\memory\AlignedMemory.h" />
     <ClInclude Include="runtime\WeakValueCache.h" />
@@ -307,6 +311,7 @@
     <ClInclude Include="runtime\lifetime\ScopeExit.h" />
     <ClInclude Include="audio\io\SndfileRAII.h" />
     <ClInclude Include="spatial\LowFrequencyNormalizer.h" />
+    <ClInclude Include="spatial\ObjectFeed.h" />
     <ClInclude Include="spatial\ObjectMixer.h" />
     <ClInclude Include="spatial\ObjectCapture.h" />
     <ClInclude Include="spatial\ObjectCaptureLayout.h" />
@@ -414,6 +419,9 @@
     <ClCompile Include="filters\SendCommand.cpp" />
     <ClCompile Include="filters\SendFilter.cpp" />
     <ClCompile Include="filters\SendFilterFactory.cpp" />
+    <ClCompile Include="filters\SpatialObjectsCommand.cpp" />
+    <ClCompile Include="filters\SpatialObjectsFilter.cpp" />
+    <ClCompile Include="filters\SpatialObjectsFilterFactory.cpp" />
     <ClCompile Include="filters\SendLink.cpp" />
     <ClCompile Include="filters\DitherCommand.cpp" />
     <ClCompile Include="filters\DitherFilter.cpp" />
@@ -466,6 +474,7 @@
     <ClCompile Include="runtime\ipc\SendResampler.cpp" />
     <ClCompile Include="runtime\ipc\EngineBeacon.cpp" />
     <ClCompile Include="runtime\ipc\TailBeacon.cpp" />
+    <ClCompile Include="runtime\ipc\SpatialBeacon.cpp" />
     <ClCompile Include="runtime\ipc\SendRingWin32.cpp" />
     <ClCompile Include="runtime\memory\AlignedMemory.cpp" />
     <ClCompile Include="runtime\concurrency\ParallelExecutor.cpp" />
@@ -483,6 +492,7 @@
     <ClCompile Include="diagnostics\performance\PerfProfile.cpp" />
     <ClCompile Include="services\registry\WindowsRegistry.cpp" />
     <ClCompile Include="spatial\LowFrequencyNormalizer.cpp" />
+    <ClCompile Include="spatial\ObjectFeed.cpp" />
     <ClCompile Include="spatial\ObjectMixer.cpp" />
     <ClCompile Include="spatial\ObjectCapture.cpp" />
     <ClCompile Include="spatial\SpeakerLayout.cpp" />

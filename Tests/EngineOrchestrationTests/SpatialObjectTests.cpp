@@ -8,10 +8,14 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <complex>
+#include <cstdio>
 #include <cstring>
 #include <limits>
 #include <numbers>
+#include <numeric>
 #include <random>
+#include <span>
 #include <stdexcept>
 #include <vector>
 
@@ -282,26 +286,112 @@ TEST_CASE(EngineOrchestrationTests, testSpatialNormalizerBypass)
 	harness.expect(signal == before, "bypass ignores both correction inputs");
 }
 
-TEST_CASE(EngineOrchestrationTests, testSpatialNormalizerDelay)
+TEST_CASE(EngineOrchestrationTests, testSpatialNormalizerIdentity)
 {
 	LowFrequencyNormalizer stage(1, 0.5, 48'000, 4096);
 	harness.expect(stage.enabled(), "positive strength enables correction");
-	harness.expectEqual(stage.latencyFrames(), 128u, "enabled latency is 128 frames");
+	harness.expectEqual(stage.latencyFrames(), 0u, "enabled correction has no fixed latency");
 	std::vector<double> signal(4097, -1.0);
-	stage.process(0, signal.data(), nullptr, nullptr, 4097);
-	harness.expect(std::all_of(signal.begin(), signal.end(), [](double v) { return v == -1.0; }), "oversized block is untouched");
-	unsigned offset = 0;
+	const auto before = signal;
+	stage.process(0, signal.data(), before.data(), before.data(), 4097);
+	harness.expect(signal == before, "oversized block is untouched");
 	for (unsigned frames : {1u, 479u, 480u, 7u, 4096u})
 	{
-		for (unsigned i = 0; i < frames; ++i)
-			signal[i] = offset + i + 1.0;
+		std::iota(signal.begin(), signal.end(), 0.0);
+		signal[0] = -0.0;
+		const auto input = signal;
 		stage.process(0, signal.data(), nullptr, nullptr, frames);
-		for (unsigned i = 0; i < frames; ++i)
+		harness.expect(std::memcmp(signal.data(), input.data(), frames * sizeof(double)) == 0,
+			"without correction the main signal is bit-exact and undelayed");
+	}
+}
+
+static double targetMagnitude(std::span<const double> gains, double frequency, double strength)
+{
+	const double taper = (std::max)(0.0, 1.0 - 8.5e-5 * frequency);
+	const double p = 2.0 - 0.5 * std::sqrt(strength) * (1.0 + taper * std::cos(4.7 * std::tanh(4.5e-4 * frequency)));
+	double power = 0.0;
+	for (double gain : gains)
+		power += std::pow(gain, p);
+	// The gains have unit energy, so phi is the reciprocal of their p-norm.
+	return std::pow(power, -1.0 / p);
+}
+
+TEST_CASE(EngineOrchestrationTests, testSpatialNormalizerMagnitude)
+{
+	constexpr double rate = 48'000.0;
+	std::vector<double> pans[] = {{1, 1}, {3, 1}, {1, 1, 1}, {4, 2, 1}, {1, 1, 1, 1}};
+	for (auto& gains : pans)
+	{
+		const double norm = std::sqrt(std::inner_product(gains.begin(), gains.end(), gains.begin(), 0.0));
+		for (double& gain : gains)
+			gain /= norm;
+	}
+	for (double strength : {0.5, 1.0})
+	{
+		LowFrequencyNormalizer stage(1, strength, rate, blockFrames);
+		double worst = 0.0;
+		for (const auto& gains : pans)
 		{
-			const double expected = offset + i < 128 ? 0.0 : offset + i + 1.0 - 128.0;
-			harness.expectEqual(signal[i], expected, "uncorrected samples have exactly 128 frames of delay");
+			const auto fit = stage.fit(gains);
+			std::array<double, blockFrames> signal{1.0}, m1{fit.a1}, m2{fit.a2};
+			stage.reset();
+			stage.process(0, signal.data(), m1.data(), m2.data(), blockFrames);
+			for (unsigned k = 0; k < 64; ++k)
+			{
+				const double frequency = 20.0 * std::pow(1000.0, k / 63.0);
+				const double omega = 2.0 * std::numbers::pi * frequency / rate;
+				std::complex<double> response{};
+				for (unsigned i = 0; i < blockFrames; ++i)
+					response += signal[i] * std::polar(1.0, -omega * i);
+				const double target = targetMagnitude(gains, frequency, strength);
+				const double error = std::abs(20.0 * std::log10(std::abs(response) / target));
+				harness.require(std::isfinite(error), "finite magnitude error");
+				worst = (std::max)(worst, error);
+			}
 		}
-		offset += frames;
+		std::printf("Spatial normalizer strength %.1f: worst magnitude error %.9f dB\n", strength, worst);
+		harness.expect(worst <= (strength == 0.5 ? 0.2 : 0.6), "magnitude tracks the frequency-dependent p-norm");
+	}
+}
+
+TEST_CASE(EngineOrchestrationTests, testSpatialNormalizerCausality)
+{
+	LowFrequencyNormalizer stage(1, 0.5, 48'000, blockFrames);
+	std::array<double, blockFrames> signal{};
+	const std::array<double, blockFrames> impulse{1.0};
+	stage.process(0, signal.data(), impulse.data(), nullptr, blockFrames);
+	harness.expect(signal[0] != 0.0 && signal[128] != 0.0, "correction spans frames 0 through 128");
+	harness.expect(std::all_of(signal.begin() + 129, signal.end(), [](double v) { return v == 0.0; }),
+		"correction ends after frame 128");
+}
+
+TEST_CASE(EngineOrchestrationTests, testSpatialNormalizerBlockSizes)
+{
+	constexpr unsigned count = 8193;
+	std::mt19937 random(651);
+	std::uniform_real_distribution<double> sample(-1.0, 1.0);
+	std::vector<double> input(count), m1(count), m2(count);
+	for (unsigned i = 0; i < count; ++i)
+	{
+		input[i] = sample(random);
+		m1[i] = sample(random);
+		m2[i] = sample(random);
+	}
+	LowFrequencyNormalizer stage(1, 0.5, 48'000, 4096);
+	auto render = [&](unsigned frames) {
+		stage.reset();
+		auto output = input;
+		for (unsigned i = 0; i < count; i += frames)
+			stage.process(0, output.data() + i, m1.data() + i, m2.data() + i, (std::min)(frames, count - i));
+		return output;
+	};
+	const auto reference = render(1);
+	for (unsigned frames : {7u, 480u, 4096u})
+	{
+		const auto output = render(frames);
+		harness.expect(std::memcmp(output.data(), reference.data(), count * sizeof(double)) == 0,
+			"block size does not change any output bit");
 	}
 }
 
@@ -329,12 +419,11 @@ TEST_CASE(EngineOrchestrationTests, testSpatialNormalizerFit)
 	stage.reset();
 	std::fill(signal.begin(), signal.end(), 0.0);
 	stage.process(0, signal.data(), nullptr, nullptr, blockFrames);
-	harness.expect(std::all_of(signal.begin(), signal.end(), [](double v) { return v == 0.0; }), "reset clears delay and FIR tails");
+	harness.expect(std::all_of(signal.begin(), signal.end(), [](double v) { return v == 0.0; }), "reset clears both FIR tails");
 }
 
-TEST_CASE(EngineOrchestrationTests, testSpatialStaticBed)
+static void checkStaticBed(test::Harness& harness, const SpeakerLayout& layout)
 {
-	const auto layout = bed714();
 	Packet packet(12);
 	for (uint32_t i = 0; i < packet.objects; ++i)
 	{
@@ -345,22 +434,32 @@ TEST_CASE(EngineOrchestrationTests, testSpatialStaticBed)
 	{
 		ObjectMixer mixer(layout, mixerOptions(strength));
 		harness.expectEqual(mixer.channelCount(), layout.size(), "one output per layout speaker");
-		const unsigned delay = strength > 0 ? 128u : 0u;
-		harness.expectEqual(mixer.latencyFrames(), delay, "mixer reports the LF delay");
+		harness.expectEqual(mixer.latencyFrames(), 0u, "mixer adds no fixed latency");
 		Output output(layout);
 		for (unsigned block = 0; block < 2; ++block)
 		{
 			output.render(mixer, packet);
 			for (size_t c = 0; c < layout.size(); ++c)
 			{
+				const double expected = static_cast<double>(c + 1);
 				for (unsigned i = 0; i < blockFrames; ++i)
-				{
-					const double expected = block * blockFrames + i < delay ? 0.0 : static_cast<double>(c + 1);
 					harness.require(output.planes[c][i] == expected, "static bed is sample-exact, including LFE");
-				}
 			}
 		}
 	}
+}
+
+TEST_CASE(EngineOrchestrationTests, testSpatialStaticBed)
+{
+	checkStaticBed(harness, bed714());
+}
+
+TEST_CASE(EngineOrchestrationTests, testSpatialEngineStaticBed)
+{
+	checkStaticBed(harness, SpeakerLayout({
+		{L"L", -30}, {L"R", 30}, {L"C", 0}, {L"LFE"}, {L"SL", -90}, {L"SR", 90}, {L"RL", -150},
+		{L"RR", 150}, {L"TFL", -45, 45}, {L"TFR", 45, 45}, {L"TRL", -135, 45}, {L"TRR", 135, 45}
+	}));
 }
 
 TEST_CASE(EngineOrchestrationTests, testSpatialStaticRoutes)
@@ -442,7 +541,7 @@ TEST_CASE(EngineOrchestrationTests, testSpatialGainAndCorrection)
 	Output output(layout);
 	Packet packet(2);
 	// Straight up on the four-speaker fan: g = 1/2 per speaker and
-	// phi(0) = 1/2 at full strength. The static LFE must only be delayed.
+	// phi(0) = 1/2 at full strength. The static LFE is never corrected.
 	packet.set(0, {1, blockFrames, 1, positionValid, 0, 1, 0, 0.5f});
 	packet.set(1, {2, blockFrames, 1u << 4, 0, 0, 0, 0, 0.25f});
 	output.render(mixer, packet);

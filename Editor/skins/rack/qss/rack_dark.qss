@@ -684,14 +684,14 @@ QToolButton#FilterCardIconButton[refActionRole="preset"]:disabled {
    quieter service text; the patch grid below paints itself. */
 QLabel#MultiConvolutionMappingCaption,
 QLabel#SendFieldCaption,
-QLabel#DitherFieldCaption {
+QLabel#DitherFieldCaption, QLabel#SpatialFieldCaption {
     color: @MUTED@;
     font-size: 8pt; font-weight: 700; letter-spacing: 2px;
     text-transform: uppercase;
 }
 /* A folded channel-mapping section (Send, MultiConvolution) leaves its
    routing beside the caption, as the line writes it. */
-QLabel#RoutingSectionSummary {
+QLabel#RoutingSectionSummary, QLabel#SpatialStatus {
     color: @MUTED@; background: transparent;
     font-family: @MONO_STACK@;
 }
@@ -853,7 +853,7 @@ QToolButton#TitleBarClose:pressed {
    rects (the direct-painting law) - keep them transparent like the
    Preamp/Include/reference editors above. */
 QWidget#DeviceCardEditor, QWidget#ChannelCardEditor,
-QWidget#StageCardEditor, QWidget#DitherCardEditor, QWidget#CommentCardEditor { background: transparent; border: 0; }
+QWidget#StageCardEditor, QWidget#DitherCardEditor, QWidget#SpatialObjectsCardEditor, QWidget#CommentCardEditor { background: transparent; border: 0; }
 
 /* ── Device card: the OUTPUT ROUTING switch bank ─────────────────────────
    Each chip is a latching faceplate switch cap (machined gradient, lit
@@ -1228,7 +1228,7 @@ QLineEdit#CommentCardText:disabled {
    service tag printed in warning ink, kept as written (data, not
    engraving). */
 QToolButton#StageChip,
-QToolButton#DitherChip,
+QToolButton#DitherChip, QToolButton#SpatialChip,
 QToolButton#SendSyncButton {
     background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #2C333A, stop:1 #1B2126);
     color: @TEXT@;
@@ -1239,7 +1239,7 @@ QToolButton#SendSyncButton {
     text-transform: uppercase; letter-spacing: 1px;
 }
 QToolButton#StageChip:hover,
-QToolButton#DitherChip:hover,
+QToolButton#DitherChip:hover, QToolButton#SpatialChip:hover,
 QToolButton#SendSyncButton:hover {
     background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #343C44, stop:1 #20272D);
     border: 1px solid #787164;
@@ -1247,14 +1247,14 @@ QToolButton#SendSyncButton:hover {
 }
 /* Engaged: the bronze latch face + the bronze bar along the top edge. */
 QToolButton#StageChip:checked,
-QToolButton#DitherChip:checked,
+QToolButton#DitherChip:checked, QToolButton#SpatialChip:checked,
 QToolButton#SendSyncButton:checked {
     background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #363024, stop:1 #282319);
     border: 1px solid #8C8578; border-top: 2px solid #8C8578;
     color: @TEXT@;
 }
 QToolButton#StageChip:disabled,
-QToolButton#DitherChip:disabled,
+QToolButton#DitherChip:disabled, QToolButton#SpatialChip:disabled,
 QToolButton#SendSyncButton:disabled {
     background: #171B1F;
     border: 1px solid #4E483B; border-top-color: #4E483B;
@@ -1262,7 +1262,7 @@ QToolButton#SendSyncButton:disabled {
 }
 /* Engaged but powered down: the bar dims to a faint memory. */
 QToolButton#StageChip:checked:disabled,
-QToolButton#DitherChip:checked:disabled,
+QToolButton#DitherChip:checked:disabled, QToolButton#SpatialChip:checked:disabled,
 QToolButton#SendSyncButton:checked:disabled {
     background: #211C12;
     border: 1px solid #4E483B; border-top: 2px solid #4E483B;
@@ -1409,7 +1409,7 @@ QToolButton#ChannelChip:focus:!checked,
 QToolButton#NewChannelChip:focus,
 QToolButton#ChannelChip[customChannel="true"]:focus:!checked,
 QToolButton#StageChip:focus:!checked,
-QToolButton#DitherChip:focus:!checked,
+QToolButton#DitherChip:focus, QToolButton#SpatialChip:focus:!checked,
 QToolButton#SendSyncButton:focus:!checked,
 QToolButton#StageChip[stage="capture"]:focus:!checked,
 QToolButton#StageChipUnknown:focus,
@@ -1442,7 +1442,7 @@ QFrame#FilterCardRow QComboBox#SendTargetCombo,
 QFrame#FilterCardRow QToolButton#DeviceChip,
 QFrame#FilterCardRow QToolButton#DeviceChipMore,
 QFrame#FilterCardRow QToolButton#StageChip,
-QFrame#FilterCardRow QToolButton#DitherChip,
+QFrame#FilterCardRow QToolButton#DitherChip, QToolButton#SpatialChip,
 QFrame#FilterCardRow QToolButton#SendSyncButton,
 QFrame#FilterCardRow QToolButton#StageChipUnknown,
 QFrame#FilterCardRow QToolButton#ChannelChip,
@@ -1472,7 +1472,7 @@ QFrame#FilterCardRow QToolButton#ChannelChip:checked {
     padding-top: 1px; padding-bottom: 0px;
 }
 QFrame#FilterCardRow QToolButton#StageChip:checked,
-QFrame#FilterCardRow QToolButton#DitherChip:checked,
+QFrame#FilterCardRow QToolButton#DitherChip:checked, QToolButton#SpatialChip:checked,
 QFrame#FilterCardRow QToolButton#SendSyncButton:checked {
     padding-top: 0px; padding-bottom: 1px;
 }

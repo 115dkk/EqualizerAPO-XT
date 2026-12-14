@@ -20,27 +20,15 @@
 #include "platform/windows/PointerSlotPatch.h"
 #include "spatial/ObjectCapture.h"
 #include "spatial/ObjectMixer.h"
+#include "spatial/ObjectFeed.h"
+#include "SpatialCaptureFixture.h"
 
 #include "../TestHarness.h"
 
 namespace
 {
 	using namespace eapo::spatial;
-	constexpr ObjectCaptureLayout small{
-		.entryRva = 96, .prologueSize = 4, .prologue = {1, 2, 3, 4},
-		.entrySlotCount = 2, .entrySlotRva = {16, 32}, .vtableCount = 2, .vtableRva = {48, 64},
-		.blockSearchStart = -128, .blockSearchEnd = -64, .blockSearchStep = 8, .maxBufferIndex = 1,
-		.flagOffset = 12, .countOffset = 16, .indexOffset = 20, .descPtrOffset = 24,
-		.descPropSizeOffset = 0, .descStrideOffset = 4, .propsBase = 8, .pcmBase = 16,
-		.propStride = 16, .frameCountOffset = 4
-	};
-	constexpr ObjectCaptureOptions oneStream{1, 65536};
-
-	template<class T>
-	void put(uint8_t* at, T value)
-	{
-		std::memcpy(at, &value, sizeof(value));
-	}
+	using namespace spatial_test;
 
 	void fillImage(uint8_t* image, const ObjectCaptureLayout& layout)
 	{
@@ -48,76 +36,6 @@ namespace
 		for (uint32_t i = 0; i < layout.entrySlotCount; ++i)
 			put(image + layout.entrySlotRva[i], image + layout.entryRva);
 	}
-
-	struct Audio
-	{
-		std::vector<ObjectRecord> records;
-		std::vector<float> pcm;
-
-		void fill(uint32_t count, uint32_t frames, uint32_t seed)
-		{
-			records.resize(count);
-			pcm.resize(size_t(count) * frames);
-			for (uint32_t i = 0; i < count; ++i)
-				records[i] = {seed + i, frames, i < 12 ? 1u << (i + 1) : 1u};
-			for (size_t i = 0; i < pcm.size(); ++i)
-				pcm[i] = static_cast<float>(seed + i + 1);
-		}
-
-		const uint8_t* properties() const
-		{
-			return reinterpret_cast<const uint8_t*>(records.data());
-		}
-
-		bool matches(const ObjectCapture::Block& block) const
-		{
-			return block.objects == records.size() && block.frames == records.front().frames
-				&& std::memcmp(block.properties, properties(), records.size() * objectRecordBytes) == 0
-				&& std::memcmp(block.samples, pcm.data(), pcm.size() * sizeof(float)) == 0;
-		}
-	};
-
-	struct Endpoint
-	{
-		explicit Endpoint(uintptr_t imageBase, const ObjectCaptureLayout& layout = small, int offset = -96)
-			: block(endpoint + offset)
-		{
-			put(block, imageBase + layout.vtableRva[0]);
-			put(block + layout.flagOffset, uint8_t(1));
-			put(block + layout.indexOffset, 0u);
-			put(block + layout.descPtrOffset, desc.data());
-			put(desc.data() + layout.descPropSizeOffset, 32u);
-			setAudio(12, 480, 1, layout);
-		}
-
-		void setAudio(uint32_t objects, uint32_t frames, uint32_t seed, const ObjectCaptureLayout& layout = small)
-		{
-			put(block + layout.countOffset, objects);
-			put(desc.data() + layout.descStrideOffset, frames * 4);
-			audio.fill(objects, frames, seed);
-			put(desc.data() + layout.propsBase, audio.properties());
-			put(desc.data() + layout.pcmBase, audio.pcm.data());
-		}
-
-		alignas(8) std::array<uint8_t, 2048> storage{};
-		uint8_t* endpoint = storage.data() + 1536;
-		uint8_t* block;
-		std::array<uint8_t, 96> desc{};
-		Audio audio;
-	};
-
-	struct Fixture
-	{
-		std::array<uint8_t, 128> image{};
-		uintptr_t base = reinterpret_cast<uintptr_t>(image.data());
-		Endpoint input{base};
-		ObjectCapture reader{small, base, oneStream};
-
-		CaptureOutcome capture()
-		{
-			return reader.capture(input.endpoint);
-		}
-	};
 
 	void checkBlock(test::Harness& harness, const ObjectCapture& reader, unsigned stream, uint64_t sequence, const Audio& expected)
 	{
@@ -148,6 +66,106 @@ namespace
 	int other() { return 99; }
 }
 
+TEST_CASE(EngineOrchestrationTests, testSpatialFeedSnapshot)
+{
+	Fixture f;
+	ObjectFeed feed(f.reader);
+	feed.advance();
+	harness.require(feed.streamCount() == 1 && !feed.stream(0).present && !feed.counters().underruns,
+		"unbound slots do not underrun");
+	for (unsigned i = 0; i < 8; ++i)
+	{
+		f.input.setAudio(1, 480, i);
+		harness.require(f.capture() == CaptureOutcome::Captured, "capture a period");
+		feed.advance();
+		const auto& view = feed.stream(0);
+		harness.require(view.present && view.block.sequence == i && f.input.audio.matches(view.block), "snapshot for this period");
+		checkBlock(harness, f.reader, 0, i, f.input.audio);
+	}
+	feed.advance();
+	const auto counts = feed.counters();
+	harness.require(!feed.stream(0).present && !f.reader.queued(0) && counts.advances == 10
+		&& counts.exposed == 8 && counts.underruns == 1, "one missed period consumes the previous snapshot");
+	harness.require(!f.reader.counters().silenced, "exposure alone never grants clearing");
+}
+
+TEST_CASE(EngineOrchestrationTests, testSpatialFeedConsumerChange)
+{
+	Fixture f;
+	ObjectFeed feed(f.reader);
+	harness.require(f.capture() == CaptureOutcome::Captured, "first owner has a block");
+	feed.advance();
+	feed.grant(0);
+	const auto generation = feed.stream(0).generation;
+	f.reader.revokeClear(true);
+	feed.grant(0); // The last admitted block finishes after detach starts.
+	harness.require(f.capture() == CaptureOutcome::Captured && !f.reader.counters().silenced,
+		"a retiring consumer cannot rearm clearing");
+	feed.resetConsumer();
+	harness.require(!feed.stream(0).present && !f.reader.queued(0), "a new consumer inherits no audio");
+	harness.require(f.capture() == CaptureOutcome::Captured, "capture for the new owner");
+	feed.advance();
+	harness.require(feed.stream(0).present && feed.stream(0).generation != generation
+		&& !feed.stream(0).block.sourceCleared && feed.stream(0).block.sequence == 2,
+		"no stale pop or grant on the first advance after handoff");
+	feed.grant(0);
+	harness.require(f.capture() == CaptureOutcome::Captured && f.reader.counters().silenced == 1,
+		"the new owner can grant again");
+	feed.resetConsumer();
+	harness.require(f.capture() == CaptureOutcome::Captured && f.reader.counters().silenced == 1,
+		"reset cancels the remaining grant");
+}
+
+TEST_CASE(EngineOrchestrationTests, testSpatialFeedBacklogAndReuse)
+{
+	Fixture f;
+	ObjectFeed feed(f.reader);
+	f.input.setAudio(1, 480, 4);
+	for (unsigned i = 0; i < 5; ++i)
+		harness.require(f.capture() == CaptureOutcome::Captured, "queue five periods");
+	feed.advance();
+	const auto generation = feed.stream(0).generation;
+	harness.require(f.reader.queued(0) == ObjectFeed::maxBacklog && feed.counters().dropped == 3
+		&& feed.stream(0).present && feed.stream(0).block.sequence == 3, "keep the two newest, oldest first");
+	feed.advance();
+	harness.require(feed.stream(0).present && feed.stream(0).block.sequence == 4, "last survivor");
+	for (unsigned i = 1; i < ObjectFeed::idlePeriods; ++i)
+		feed.advance();
+	harness.require(f.reader.bound(0), "short gaps retain the slot");
+	feed.grant(0);
+	feed.advance();
+	harness.require(!f.reader.bound(0) && feed.counters().released == 1, "idle stream released");
+	Endpoint other(f.base);
+	harness.require(f.reader.capture(other.endpoint) == CaptureOutcome::Captured, "bind a new endpoint");
+	harness.expectFalse(f.reader.release(0, true), "idle release cannot discard a late publication");
+	feed.advance();
+	harness.require(feed.stream(0).present && feed.stream(0).generation != generation
+		&& other.audio.matches(feed.stream(0).block), "rebound slot has a new generation");
+}
+
+TEST_CASE(EngineOrchestrationTests, testSpatialFeedClearedBacklog)
+{
+	Fixture f;
+	ObjectFeed feed(f.reader);
+	feed.grant(0);
+	for (unsigned i = 0; i < 5; ++i)
+	{
+		f.input.setAudio(1, 480, i);
+		harness.require(f.capture() == CaptureOutcome::Captured, "queue two cleared and three system blocks");
+	}
+	for (unsigned i = 0; i < 2; ++i)
+	{
+		feed.advance();
+		const auto& view = feed.stream(0);
+		harness.require(view.present && view.block.sourceCleared && view.block.sequence == i
+			&& feed.counters().lateCleared == i + 1 && !feed.counters().dropped,
+			"late cleared blocks survive in order");
+	}
+	feed.advance();
+	harness.require(feed.stream(0).present && !feed.stream(0).block.sourceCleared && feed.stream(0).block.sequence == 3
+		&& feed.counters().dropped == 1 && feed.counters().lateCleared == 2, "only excess system blocks are evicted");
+}
+
 TEST_CASE(EngineOrchestrationTests, testSpatialCaptureLayout)
 {
 	const auto layouts = knownObjectCaptureLayouts();
@@ -164,7 +182,7 @@ TEST_CASE(EngineOrchestrationTests, testSpatialCaptureLayout)
 
 	auto reject = [&](auto member, auto value)
 	{
-		auto invalid = small;
+		auto invalid = fixtureLayout;
 		invalid.*member = value;
 		harness.expectFalse(isUsable(invalid), "invalid layout field is rejected");
 	};
@@ -176,12 +194,12 @@ TEST_CASE(EngineOrchestrationTests, testSpatialCaptureLayout)
 		reject(&ObjectCaptureLayout::vtableCount, count);
 	}
 	reject(&ObjectCaptureLayout::blockSearchStep, 3u);
-	reject(&ObjectCaptureLayout::blockSearchStart, small.blockSearchEnd);
-	reject(&ObjectCaptureLayout::blockSearchStart, small.blockSearchEnd + 1);
-	reject(&ObjectCaptureLayout::blockSearchStart, small.blockSearchEnd - 0x401);
+	reject(&ObjectCaptureLayout::blockSearchStart, fixtureLayout.blockSearchEnd);
+	reject(&ObjectCaptureLayout::blockSearchStart, fixtureLayout.blockSearchEnd + 1);
+	reject(&ObjectCaptureLayout::blockSearchStart, fixtureLayout.blockSearchEnd - 0x401);
 	reject(&ObjectCaptureLayout::blockSearchStart, INT32_MIN);
-	reject(&ObjectCaptureLayout::countOffset, small.indexOffset);
-	reject(&ObjectCaptureLayout::propsBase, small.pcmBase);
+	reject(&ObjectCaptureLayout::countOffset, fixtureLayout.indexOffset);
+	reject(&ObjectCaptureLayout::propsBase, fixtureLayout.pcmBase);
 	reject(&ObjectCaptureLayout::propStride, 0u);
 	reject(&ObjectCaptureLayout::propStride, 0x81u);
 	reject(&ObjectCaptureLayout::frameCountOffset, 29u);
@@ -191,21 +209,21 @@ TEST_CASE(EngineOrchestrationTests, testSpatialCaptureLayout)
 TEST_CASE(EngineOrchestrationTests, testSpatialCaptureImage)
 {
 	std::array<uint8_t, 128> image{};
-	fillImage(image.data(), small);
-	harness.require(matchesImage(small, image.data(), image.size()), "all anchors match");
-	image[small.entryRva + 3] ^= 1;
-	harness.expectFalse(matchesImage(small, image.data(), image.size()), "one prologue byte differs");
-	fillImage(image.data(), small);
-	put(image.data() + small.entrySlotRva[1], image.data());
-	harness.expectFalse(matchesImage(small, image.data(), image.size()), "the second slot differs");
-	fillImage(image.data(), small);
-	auto invalid = small;
+	fillImage(image.data(), fixtureLayout);
+	harness.require(matchesImage(fixtureLayout, image.data(), image.size()), "all anchors match");
+	image[fixtureLayout.entryRva + 3] ^= 1;
+	harness.expectFalse(matchesImage(fixtureLayout, image.data(), image.size()), "one prologue byte differs");
+	fillImage(image.data(), fixtureLayout);
+	put(image.data() + fixtureLayout.entrySlotRva[1], image.data());
+	harness.expectFalse(matchesImage(fixtureLayout, image.data(), image.size()), "the second slot differs");
+	fillImage(image.data(), fixtureLayout);
+	auto invalid = fixtureLayout;
 	invalid.vtableRva[1] = UINT32_MAX;
 	harness.expectFalse(matchesImage(invalid, image.data(), image.size()), "vtable outside image");
-	invalid = small;
+	invalid = fixtureLayout;
 	invalid.entrySlotRva[0] = 127;
 	harness.expectFalse(matchesImage(invalid, image.data(), image.size()), "slot crosses image end");
-	harness.expectFalse(matchesImage(small, image.data(), small.entryRva + 3), "truncated prologue");
+	harness.expectFalse(matchesImage(fixtureLayout, image.data(), fixtureLayout.entryRva + 3), "truncated prologue");
 }
 
 TEST_CASE(EngineOrchestrationTests, testSpatialCaptureImageFault)
@@ -220,8 +238,8 @@ TEST_CASE(EngineOrchestrationTests, testSpatialCaptureImageFault)
 	harness.require(bool(region), "reserve two pages for the image");
 	auto* image = static_cast<uint8_t*>(VirtualAlloc(region.get(), page, MEM_COMMIT, PAGE_READWRITE));
 	harness.require(image == region.get(), "commit only first page");
-	fillImage(image, small);
-	auto layout = small;
+	fillImage(image, fixtureLayout);
+	auto layout = fixtureLayout;
 	layout.entrySlotRva[1] = system.dwPageSize;
 	harness.expectFalse(matchesImage(layout, image, 2 * page), "fault in last slot refuses image");
 #endif
@@ -270,6 +288,170 @@ TEST_CASE(EngineOrchestrationTests, testSpatialCaptureBed)
 	checkBlock(harness, f.reader, 0, 0, first);
 	f.reader.pop(0);
 	checkBlock(harness, f.reader, 0, 1, f.input.audio);
+}
+
+TEST_CASE(EngineOrchestrationTests, testSpatialCaptureTimestamps)
+{
+	Fixture f;
+	const Audio original = f.input.audio;
+	LARGE_INTEGER start{}, end{};
+	QueryPerformanceCounter(&start);
+	harness.require(f.capture() == CaptureOutcome::Captured && f.capture() == CaptureOutcome::Captured, "publish two blocks");
+	QueryPerformanceCounter(&end);
+	uint64_t previous = static_cast<uint64_t>(start.QuadPart);
+	for (uint64_t i = 0; i < 2; ++i)
+	{
+		ObjectCapture::Block block;
+		harness.require(f.reader.peek(0, block) && block.sequence == i, "read timestamped block");
+		harness.expectFalse(block.sourceCleared, "without a grant the system owns the block");
+		harness.expect(block.captureTicks && block.captureTicks >= previous && block.captureTicks <= static_cast<uint64_t>(end.QuadPart),
+			"timestamps follow the capture clock in publication order");
+		previous = block.captureTicks;
+		f.reader.pop(0);
+	}
+	harness.expect(f.input.audio.pcm == original.pcm && std::memcmp(f.input.audio.properties(), original.properties(),
+		original.records.size() * objectRecordBytes) == 0, "default capture leaves the source intact");
+	harness.expect(!f.reader.counters().silenced && !f.reader.counters().silenceFaults, "no attempt to clear");
+}
+
+TEST_CASE(EngineOrchestrationTests, testSpatialCaptureClearBudget)
+{
+	Fixture f;
+	auto check = [&](bool marked)
+	{
+		f.input.setAudio(1, 4, 9);
+		const auto original = f.input.audio;
+		harness.require(f.capture() == CaptureOutcome::Captured, "publish a budget test block");
+		ObjectCapture::Block block;
+		harness.require(f.reader.peek(0, block) && block.sourceCleared == marked && original.matches(block),
+			"the mark and the original samples travel together");
+		harness.require(f.input.audio.pcm == (marked ? std::vector<float>(4) : original.pcm),
+			"only a marked block clears its source");
+		f.reader.pop(0);
+	};
+	check(false);
+	f.reader.grantClear(0, 2);
+	check(true);
+	check(true);
+	check(false);
+	f.reader.grantClear(0, 2);
+	check(true);
+	f.reader.grantClear(0, 2);
+	f.reader.grantClear(0, 1);
+	check(true);
+	check(true);
+	check(false);
+	f.reader.grantClear(0, 2);
+	f.reader.revokeClear();
+	check(false);
+	f.reader.grantClear(0, 1);
+	check(true);
+}
+
+TEST_CASE(EngineOrchestrationTests, testSpatialCaptureSilence)
+{
+	Fixture f;
+	f.reader.grantClear(0, 2);
+	f.input.setAudio(3, 4, 1);
+	auto& audio = f.input.audio;
+	audio.records[0].frames = 2;
+	audio.records[1].frames = 0;
+	audio.records[2].frames = 3;
+	constexpr float pad = -123.5f;
+	std::fill(audio.pcm.begin() + 2, audio.pcm.begin() + 8, pad);
+	audio.pcm.back() = pad;
+	const Audio original = audio;
+	const float packed[] = {2, 3, 10, 11, 12};
+	const float cleared[] = {0, 0, pad, pad, pad, pad, pad, pad, 0, 0, 0, pad};
+	harness.require(f.capture() == CaptureOutcome::Captured, "publish before clearing the source");
+	ObjectCapture::Block block;
+	harness.require(f.reader.peek(0, block) && block.sourceCleared && block.objects == 3 && !block.frames, "read mixed lengths");
+	harness.expect(std::memcmp(block.samples, packed, sizeof(packed)) == 0, "published samples retain their values");
+	harness.expect(std::memcmp(audio.pcm.data(), cleared, sizeof(cleared)) == 0, "clear only copied bytes, including no bytes for an empty object");
+	harness.expect(std::memcmp(original.properties(), audio.properties(), 3 * objectRecordBytes) == 0
+		&& std::memcmp(original.properties(), block.properties, 3 * objectRecordBytes) == 0, "source and published properties unchanged");
+	harness.expect(f.reader.counters().silenced == 1 && !f.reader.counters().silenceFaults, "count once per block");
+	f.reader.revokeClear();
+	f.input.setAudio(3, 4, 1);
+	Audio restored;
+	restored.fill(3, 4, 1);
+	harness.require(f.capture() == CaptureOutcome::Captured && audio.pcm == restored.pcm,
+		"turning off silencing takes effect immediately");
+}
+
+TEST_CASE(EngineOrchestrationTests, testSpatialCaptureSilenceRefusals)
+{
+	Fixture f;
+	f.reader.grantClear(0, 2);
+	for (uint32_t i = 0; i < 2; ++i)
+	{
+		f.input.setAudio(12, 480, i);
+		harness.require(f.capture() == CaptureOutcome::Captured, "fill the queue with two beds");
+	}
+	f.reader.grantClear(0, 1);
+	f.input.setAudio(12, 480, 3);
+	const Audio original = f.input.audio;
+	harness.require(f.capture() == CaptureOutcome::Full, "third bed does not fit");
+	harness.expect(f.input.audio.pcm == original.pcm, "full queue leaves all planes untouched");
+	f.reader.pop(0);
+	f.input.audio.records.back().frames = 481;
+	harness.require(f.capture() == CaptureOutcome::Invalid, "last plane exceeds stride");
+	harness.expect(f.input.audio.pcm == original.pcm && f.input.audio.records.back().frames == 481, "invalid input stays intact");
+	f.input.setAudio(1, 4, 10);
+	const auto properties = f.input.audio.records;
+	put(f.input.desc.data() + fixtureLayout.pcmBase, f.input.audio.properties() + 4);
+	harness.require(f.capture() == CaptureOutcome::Invalid, "samples cannot alias object properties");
+	harness.expect(std::memcmp(properties.data(), f.input.audio.properties(), objectRecordBytes) == 0,
+		"malformed sample pointer cannot clear properties");
+	harness.expect(f.reader.counters().silenced == 2 && !f.reader.counters().silenceFaults, "only clear published blocks");
+	f.reader.pop(0);
+	f.input.setAudio(1, 4, 10);
+	ObjectCapture::Block block;
+	harness.require(f.capture() == CaptureOutcome::Captured && f.reader.peek(0, block) && block.sourceCleared
+		&& f.reader.counters().silenced == 3, "full and invalid attempts did not spend the grant");
+}
+
+TEST_CASE(EngineOrchestrationTests, testSpatialCaptureSilenceFault)
+{
+#ifdef __SANITIZE_ADDRESS__
+	harness.skip("AddressSanitizer does not run intentional access violations");
+#else
+	Fixture f;
+	f.reader.grantClear(0, 2);
+	f.input.setAudio(2, 64, 7);
+	const Audio original = f.input.audio;
+	const size_t bytes = original.pcm.size() * sizeof(float);
+	Page page(VirtualAlloc(nullptr, bytes, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE));
+	harness.require(bool(page), "allocate sample page");
+	std::memcpy(page.get(), original.pcm.data(), bytes);
+	DWORD previous = 0;
+	harness.require(VirtualProtect(page.get(), bytes, PAGE_READONLY, &previous) != FALSE, "make PCM read-only");
+	put(f.input.desc.data() + fixtureLayout.pcmBase, page.get());
+	harness.require(f.capture() == CaptureOutcome::Captured, "write fault does not cancel publication");
+	checkBlock(harness, f.reader, 0, 0, original);
+	const auto totals = f.reader.counters();
+	harness.expect(totals.captured == 1 && !totals.faults && totals.silenceFaults == 1 && !totals.silenced,
+		"write fault is distinct from a failed capture");
+	ObjectCapture::Block block;
+	harness.require(f.reader.peek(0, block) && block.sourceCleared, "the mark precedes the guarded write");
+	f.reader.pop(0);
+	f.reader.revokeClear();
+	f.reader.grantClear(0, 2);
+	harness.require(f.capture() == CaptureOutcome::Captured && f.reader.peek(0, block) && !block.sourceCleared
+		&& f.reader.counters().silenceFaults == 1, "no repeated write fault on the same slot");
+	f.reader.pop(0);
+	put(f.input.desc.data() + fixtureLayout.pcmBase, f.input.audio.pcm.data());
+	harness.require(f.capture() == CaptureOutcome::Captured, "write fault releases the producer slot");
+	checkBlock(harness, f.reader, 0, 2, original);
+	harness.require(f.reader.peek(0, block) && !block.sourceCleared && f.input.audio.pcm == original.pcm,
+		"even a writable block stays with the system until release");
+	harness.require(f.reader.release(0), "release the faulted stream");
+	f.reader.grantClear(0, 1);
+	harness.require(f.capture() == CaptureOutcome::Captured && f.reader.peek(0, block) && block.sourceCleared,
+		"a rebound slot accepts a fresh grant");
+	harness.expect(std::all_of(f.input.audio.pcm.begin(), f.input.audio.pcm.end(), [](float value) { return value == 0; })
+		&& f.reader.counters().silenced == 1 && f.reader.counters().silenceFaults == 1, "writable block clears normally after rebind");
+#endif
 }
 
 TEST_CASE(EngineOrchestrationTests, testSpatialCaptureLimits)
@@ -329,17 +511,17 @@ TEST_CASE(EngineOrchestrationTests, testSpatialCaptureRefusals)
 	};
 	auto* b = f.input.block;
 	auto* desc = f.input.desc.data();
-	refuse(b + small.flagOffset, uint8_t(0), CaptureOutcome::NotReady);
-	refuse(b + small.countOffset, 0u);
-	refuse(b + small.countOffset, 161u);
-	refuse(b + small.indexOffset, 2u);
-	refuse(b + small.descPtrOffset, uintptr_t(0));
-	refuse(desc + small.descPropSizeOffset, 31u);
+	refuse(b + fixtureLayout.flagOffset, uint8_t(0), CaptureOutcome::NotReady);
+	refuse(b + fixtureLayout.countOffset, 0u);
+	refuse(b + fixtureLayout.countOffset, 161u);
+	refuse(b + fixtureLayout.indexOffset, 2u);
+	refuse(b + fixtureLayout.descPtrOffset, uintptr_t(0));
+	refuse(desc + fixtureLayout.descPropSizeOffset, 31u);
 	for (uint32_t stride : {2u, 16388u, 6u, 1916u})
-		refuse(desc + small.descStrideOffset, stride);
+		refuse(desc + fixtureLayout.descStrideOffset, stride);
 	refuse(reinterpret_cast<uint8_t*>(&f.input.audio.records[1].frames), 4097u);
-	refuse(desc + small.propsBase, uintptr_t(0));
-	refuse(desc + small.pcmBase, uintptr_t(0));
+	refuse(desc + fixtureLayout.propsBase, uintptr_t(0));
+	refuse(desc + fixtureLayout.pcmBase, uintptr_t(0));
 }
 
 TEST_CASE(EngineOrchestrationTests, testSpatialCaptureChangingIndex)
@@ -347,9 +529,9 @@ TEST_CASE(EngineOrchestrationTests, testSpatialCaptureChangingIndex)
 	Fixture f;
 	Audio otherIndex;
 	otherIndex.fill(12, 480, 12000);
-	put(f.input.desc.data() + small.propsBase + small.propStride, otherIndex.properties());
-	put(f.input.desc.data() + small.pcmBase + small.propStride, otherIndex.pcm.data());
-	std::atomic_ref<uint32_t> index(*reinterpret_cast<uint32_t*>(f.input.block + small.indexOffset));
+	put(f.input.desc.data() + fixtureLayout.propsBase + fixtureLayout.propStride, otherIndex.properties());
+	put(f.input.desc.data() + fixtureLayout.pcmBase + fixtureLayout.propStride, otherIndex.pcm.data());
+	std::atomic_ref<uint32_t> index(*reinterpret_cast<uint32_t*>(f.input.block + fixtureLayout.indexOffset));
 	std::latch started(1);
 	std::jthread writer([&](std::stop_token stop)
 	{
@@ -384,16 +566,16 @@ TEST_CASE(EngineOrchestrationTests, testSpatialCaptureLookup)
 	Fixture f;
 	put(f.input.block, uintptr_t(0));
 	harness.expect(f.capture() == CaptureOutcome::BlockNotFound, "initial miss");
-	put(f.input.block, f.base + small.vtableRva[1]);
+	put(f.input.block, f.base + fixtureLayout.vtableRva[1]);
 	harness.require(f.capture() == CaptureOutcome::Captured, "second vtable matches");
 	put(f.input.block, uintptr_t(0));
 	harness.expect(f.capture() == CaptureOutcome::VtableMismatch, "cached offset no longer matches");
-	put(f.input.block, f.base + small.vtableRva[0]);
+	put(f.input.block, f.base + fixtureLayout.vtableRva[0]);
 	harness.require(f.capture() == CaptureOutcome::Captured, "restored vtable matches");
 	const auto totals = f.reader.counters();
 	harness.expect(totals.blockNotFound == 1 && totals.vtableMismatch == 1, "distinguish lookup misses");
 	harness.require(f.reader.release(0), "release old block");
-	Endpoint moved(f.base, small, small.blockSearchEnd);
+	Endpoint moved(f.base, fixtureLayout, fixtureLayout.blockSearchEnd);
 	harness.expect(f.reader.capture(moved.endpoint) == CaptureOutcome::Captured, "rescan includes the last offset");
 }
 
@@ -405,17 +587,17 @@ TEST_CASE(EngineOrchestrationTests, testSpatialCaptureFault)
 	Fixture f;
 	Page reserved(VirtualAlloc(nullptr, 4096, MEM_RESERVE, PAGE_NOACCESS));
 	harness.require(bool(reserved), "reserve unreadable page");
-	put(f.input.block + small.descPtrOffset, reserved.get());
+	put(f.input.block + fixtureLayout.descPtrOffset, reserved.get());
 	ObjectCapture::Block block;
 	harness.require(f.capture() == CaptureOutcome::Fault && f.reader.counters().faults == 1, "descriptor fault counted once");
 	harness.expectFalse(f.reader.peek(0, block), "descriptor fault publishes nothing");
-	put(f.input.block + small.descPtrOffset, f.input.desc.data());
+	put(f.input.block + fixtureLayout.descPtrOffset, f.input.desc.data());
 	harness.require(f.capture() == CaptureOutcome::Captured, "fault does not strand the busy flag");
 	checkBlock(harness, f.reader, 0, 0, f.input.audio);
 	f.reader.pop(0);
-	put(f.input.desc.data() + small.pcmBase, reserved.get());
+	put(f.input.desc.data() + fixtureLayout.pcmBase, reserved.get());
 	harness.require(f.capture() == CaptureOutcome::Fault && !f.reader.peek(0, block), "fault during copy hides partial record");
-	put(f.input.desc.data() + small.pcmBase, f.input.audio.pcm.data());
+	put(f.input.desc.data() + fixtureLayout.pcmBase, f.input.audio.pcm.data());
 	harness.require(f.capture() == CaptureOutcome::Captured, "slot reusable after copy fault");
 	checkBlock(harness, f.reader, 0, 1, f.input.audio);
 #endif
@@ -462,7 +644,7 @@ TEST_CASE(EngineOrchestrationTests, testSpatialCaptureQueue)
 	}
 	f.input.setAudio(12, 2048, 9);
 	harness.expect(f.capture() == CaptureOutcome::Full, "one record larger than capacity cannot be published");
-	ObjectCapture rounded(small, f.base, {1, 65537});
+	ObjectCapture rounded(fixtureLayout, f.base, {1, 65537});
 	harness.require(rounded.capture(f.input.endpoint) == CaptureOutcome::Captured, "capacity rounds up to a power of two");
 	checkBlock(harness, rounded, 0, 0, f.input.audio);
 }
@@ -518,7 +700,7 @@ TEST_CASE(EngineOrchestrationTests, testSpatialCaptureStreams)
 	Endpoint second(f.base), third(f.base);
 	second.setAudio(1, 100, 1000);
 	third.setAudio(2, 80, 3000);
-	ObjectCapture reader(small, f.base, {2, 65536});
+	ObjectCapture reader(fixtureLayout, f.base, {2, 65536});
 	harness.require(reader.maxStreams() == 2 && !reader.bound(0) && !reader.bound(1), "two free stream slots");
 	for (auto* endpoint : {f.input.endpoint, second.endpoint, f.input.endpoint, second.endpoint})
 		harness.require(reader.capture(endpoint) == CaptureOutcome::Captured, "two streams capture independently");
@@ -587,7 +769,7 @@ TEST_CASE(EngineOrchestrationTests, testSpatialCaptureOptions)
 		return false;
 	};
 	harness.expect(rejects({}, oneStream), "invalid layout");
-	harness.expect(rejects(small, {0, 65536}), "zero streams");
-	harness.expect(rejects(small, {25, 65536}), "too many streams");
-	harness.expect(rejects(small, {1, SIZE_MAX}), "unrepresentable rounded capacity");
+	harness.expect(rejects(fixtureLayout, {0, 65536}), "zero streams");
+	harness.expect(rejects(fixtureLayout, {25, 65536}), "too many streams");
+	harness.expect(rejects(fixtureLayout, {1, SIZE_MAX}), "unrepresentable rounded capacity");
 }

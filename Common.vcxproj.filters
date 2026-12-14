@@ -235,6 +235,9 @@
     <ClInclude Include="runtime\ipc\EngineBeacon.h">
       <Filter>runtime</Filter>
     </ClInclude>
+    <ClInclude Include="runtime\ipc\SpatialBeacon.h">
+      <Filter>runtime</Filter>
+    </ClInclude>
     <ClInclude Include="runtime\ipc\TailBeacon.h">
       <Filter>runtime</Filter>
     </ClInclude>
@@ -327,6 +330,9 @@
       <Filter>spatial</Filter>
     </ClInclude>
     <ClInclude Include="spatial\ObjectCaptureLayout.h">
+      <Filter>spatial</Filter>
+    </ClInclude>
+    <ClInclude Include="spatial\ObjectFeed.h">
       <Filter>spatial</Filter>
     </ClInclude>
     <ClInclude Include="spatial\ObjectMixer.h">
@@ -459,6 +465,15 @@
       <Filter>filters</Filter>
     </ClInclude>
     <ClInclude Include="filters\SendFilterFactory.h">
+      <Filter>filters</Filter>
+    </ClInclude>
+    <ClInclude Include="filters\SpatialObjectsCommand.h">
+      <Filter>filters</Filter>
+    </ClInclude>
+    <ClInclude Include="filters\SpatialObjectsFilter.h">
+      <Filter>filters</Filter>
+    </ClInclude>
+    <ClInclude Include="filters\SpatialObjectsFilterFactory.h">
       <Filter>filters</Filter>
     </ClInclude>
     <ClInclude Include="filters\SendLink.h">
@@ -597,6 +612,15 @@
     <ClCompile Include="filters\SendFilterFactory.cpp">
       <Filter>filters</Filter>
     </ClCompile>
+    <ClCompile Include="filters\SpatialObjectsCommand.cpp">
+      <Filter>filters</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\SpatialObjectsFilter.cpp">
+      <Filter>filters</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\SpatialObjectsFilterFactory.cpp">
+      <Filter>filters</Filter>
+    </ClCompile>
     <ClCompile Include="filters\SendLink.cpp">
       <Filter>filters</Filter>
     </ClCompile>
@@ -716,6 +740,9 @@
     <ClCompile Include="runtime\ipc\EngineBeacon.cpp">
       <Filter>runtime</Filter>
     </ClCompile>
+    <ClCompile Include="runtime\ipc\SpatialBeacon.cpp">
+      <Filter>runtime</Filter>
+    </ClCompile>
     <ClCompile Include="runtime\ipc\TailBeacon.cpp">
       <Filter>runtime</Filter>
     </ClCompile>
@@ -756,6 +783,9 @@
       <Filter>spatial</Filter>
     </ClCompile>
     <ClCompile Include="spatial\ObjectCapture.cpp">
+      <Filter>spatial</Filter>
+    </ClCompile>
+    <ClCompile Include="spatial\ObjectFeed.cpp">
       <Filter>spatial</Filter>
     </ClCompile>
     <ClCompile Include="spatial\ObjectMixer.cpp">

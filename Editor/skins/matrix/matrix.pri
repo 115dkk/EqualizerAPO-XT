@@ -4,6 +4,7 @@ SOURCES += \
 	$$PWD/MatrixSkin.CommandRows.cpp \
 	$$PWD/MatrixSkin.ListChrome.cpp \
 	$$PWD/MatrixSkin.GraphicEq.cpp \
+	$$PWD/MatrixSkin.SpatialField.cpp \
 	$$PWD/MatrixSkin.Analysis.cpp \
 	$$PWD/MatrixSkin.TitleBar.cpp \
 	$$PWD/MatrixTitleBarChrome.cpp \

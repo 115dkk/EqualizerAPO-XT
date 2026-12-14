@@ -4,6 +4,7 @@ SOURCES += \
 	$$PWD/RackSkin.CommandRows.cpp \
 	$$PWD/RackSkin.ListChrome.cpp \
 	$$PWD/RackSkin.GraphicEq.cpp \
+	$$PWD/RackSkin.SpatialField.cpp \
 	$$PWD/RackSkin.Analysis.cpp \
 	$$PWD/RackSkin.TitleBar.cpp \
 	$$PWD/RackTitleBarChrome.cpp \

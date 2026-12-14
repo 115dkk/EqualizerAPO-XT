@@ -57,10 +57,11 @@ namespace eapo::spatial
 			uint32_t bytes;
 			uint32_t objects;
 			uint32_t frames;
-			uint32_t reserved;
+			uint32_t sourceCleared;
 			uint64_t sequence;
+			uint64_t captureTicks;
 		};
-		static_assert(sizeof(Header) == 24);
+		static_assert(sizeof(Header) == 32);
 		static_assert(std::atomic<uint64_t>::is_always_lock_free);
 
 		bool inside(size_t size, uint32_t rva, size_t bytes) noexcept
@@ -154,21 +155,93 @@ namespace eapo::spatial
 		return nullptr;
 	}
 
+	void ObjectCapture::grantClear(unsigned stream, unsigned blocks, uint32_t frames) noexcept
+	{
+		if (stream >= count_ || !blocks || frames > maxFramesPerBlock)
+			return;
+		auto& budget = streams_[stream].clearBudget;
+		auto current = budget.load(std::memory_order_relaxed);
+		const uint64_t grant = (uint64_t{frames} << 32) | blocks;
+		while (current != clearDisabled && ((current >> 32) != frames || static_cast<uint32_t>(current) < blocks))
+			if (budget.compare_exchange_weak(current, grant, std::memory_order_relaxed))
+				break;
+	}
+
+	void ObjectCapture::revokeClear(bool untilReset) noexcept
+	{
+		for (unsigned i = 0; i < count_; ++i)
+		{
+			auto& budget = streams_[i].clearBudget;
+			if (untilReset)
+				budget.store(clearDisabled, std::memory_order_relaxed);
+			else
+				budget.fetch_and(clearDisabled, std::memory_order_relaxed);
+		}
+	}
+
+	void ObjectCapture::resetConsumer() noexcept
+	{
+		for (unsigned i = 0; i < count_; ++i)
+		{
+			streams_[i].clearBudget.store(0, std::memory_order_relaxed);
+			// Another endpoint may have kept the tap installed between owners.
+			for (size_t remaining = queued(i); remaining; --remaining)
+				pop(i);
+		}
+	}
+
+	bool ObjectCapture::takeClear(Stream& stream, uint32_t frames) noexcept
+	{
+		auto current = stream.clearBudget.load(std::memory_order_relaxed);
+		while (current && current != clearDisabled)
+		{
+			// A short or mixed-length packet cannot be rendered under the old
+			// grant. Leave it to Windows and require a new matching observation.
+			const auto required = current >> 32;
+			const bool match = !required || required == frames;
+			const auto next = match && static_cast<uint32_t>(current) > 1 ? current - 1 : 0;
+			if (stream.clearBudget.compare_exchange_weak(current, next, std::memory_order_relaxed))
+				return match;
+		}
+		return false;
+	}
+
 	CaptureOutcome ObjectCapture::capture(const void* endpoint) noexcept
 	{
+		LARGE_INTEGER entry{};
+		QueryPerformanceCounter(&entry);
 		// SEH can leave readBlock at any foreign load. Keep the acquired slot
 		// visible across that unwind and clear it outside the guarded region.
 		Stream* volatile active = nullptr;
 		CaptureOutcome result = CaptureOutcome::Fault;
-		if (!winutil::guardedRead([&] { result = readBlock(static_cast<const uint8_t*>(endpoint), active); }))
+		if (!winutil::guardedRead([&]
+		{
+			result = readBlock(static_cast<const uint8_t*>(endpoint), active, static_cast<uint64_t>(entry.QuadPart));
+		}))
 			result = CaptureOutcome::Fault;
-		if (active)
-			active->busy.store(false, std::memory_order_release);
+		if (auto* stream = active)
+		{
+			if (result == CaptureOutcome::Captured && stream->clearSource)
+			{
+				// The consumer can already have popped the record. Only the producer
+				// owns this scratch, until it releases busy below.
+				const bool cleared = winutil::guardedWrite([stream]
+				{
+					for (uint32_t i = 0; i < stream->objects; ++i)
+						if (stream->lengths[i])
+							std::memset(stream->pcm + i * stream->stride, 0, stream->lengths[i]);
+				});
+				if (!cleared)
+					stream->clearBudget.store(clearDisabled, std::memory_order_relaxed);
+				(cleared ? silenced_ : silenceFaults_).fetch_add(1, std::memory_order_relaxed);
+			}
+			stream->busy.store(false, std::memory_order_release);
+		}
 		totals_[static_cast<size_t>(result)].fetch_add(1, std::memory_order_relaxed);
 		return result;
 	}
 
-	CaptureOutcome ObjectCapture::readBlock(const uint8_t* endpoint, Stream* volatile& active) noexcept
+	CaptureOutcome ObjectCapture::readBlock(const uint8_t* endpoint, Stream* volatile& active, uint64_t captureTicks) noexcept
 	{
 		const int32_t cached = offset_.load(std::memory_order_relaxed);
 		const bool resolved = cached != layout_.blockSearchStart + 1;
@@ -207,10 +280,11 @@ namespace eapo::spatial
 		// release() may have won between looking up the key and taking busy.
 		if (stream->key.load(std::memory_order_acquire) != block)
 			return CaptureOutcome::Busy;
-		return copyBlock(*stream, block, count, index);
+		return copyBlock(*stream, block, count, index, captureTicks);
 	}
 
-	CaptureOutcome ObjectCapture::copyBlock(Stream& stream, const uint8_t* block, uint32_t count, uint32_t index) const noexcept
+	CaptureOutcome ObjectCapture::copyBlock(Stream& stream, const uint8_t* block, uint32_t count, uint32_t index,
+		uint64_t captureTicks) const noexcept
 	{
 		const auto* desc = readAt<const uint8_t*>(block + layout_.descPtrOffset);
 		if (!desc || readAt<uint32_t>(desc + layout_.descPropSizeOffset) != objectRecordBytes)
@@ -220,16 +294,20 @@ namespace eapo::spatial
 			return CaptureOutcome::Invalid;
 		const size_t buffer = size_t(index) * layout_.propStride;
 		const auto* props = readAt<const uint8_t*>(desc + layout_.propsBase + buffer);
-		const auto* pcm = readAt<const uint8_t*>(desc + layout_.pcmBase + buffer);
+		auto* pcm = readAt<uint8_t*>(desc + layout_.pcmBase + buffer);
 		if (!props || !pcm)
 			return CaptureOutcome::Invalid;
 
 		// Size the record from the exact property bytes that will be published.
 		const size_t propertyBytes = count * objectRecordBytes;
+		const auto propertyStart = reinterpret_cast<uintptr_t>(props);
+		const auto pcmStart = reinterpret_cast<uintptr_t>(pcm);
+		if (propertyStart > UINTPTR_MAX - propertyBytes || pcmStart > UINTPTR_MAX - count * stride)
+			return CaptureOutcome::Invalid;
 		readAt(props, stream.properties.data(), propertyBytes);
 		size_t bytes = sizeof(Header) + propertyBytes;
 		uint32_t common = 0;
-		std::array<uint32_t, maxObjectsPerBlock> lengths;
+		auto& lengths = stream.lengths;
 		for (uint32_t i = 0; i < count; ++i)
 		{
 			const auto frames = readAt<uint32_t>(stream.properties.data() + i * objectRecordBytes + layout_.frameCountOffset);
@@ -237,6 +315,10 @@ namespace eapo::spatial
 				return CaptureOutcome::Invalid;
 			common = i && common != frames ? 0 : frames;
 			lengths[i] = frames * 4;
+			// A malformed descriptor must not turn properties into writable PCM.
+			const auto plane = pcmStart + i * stride;
+			if (lengths[i] && plane < propertyStart + propertyBytes && propertyStart < plane + lengths[i])
+				return CaptureOutcome::Invalid;
 			bytes += lengths[i];
 		}
 		bytes = (bytes + 7) & ~size_t(7);
@@ -257,10 +339,8 @@ namespace eapo::spatial
 			std::memcpy(stream.ring.get() + start, &marker, sizeof(marker));
 		}
 		auto* record = stream.ring.get() + (skip ? 0 : start);
-		const Header header{static_cast<uint32_t>(bytes), count, common, 0, stream.sequence};
-		std::memcpy(record, &header, sizeof(header));
-		std::memcpy(record + sizeof(header), stream.properties.data(), propertyBytes);
-		auto* samples = record + sizeof(header) + propertyBytes;
+		std::memcpy(record + sizeof(Header), stream.properties.data(), propertyBytes);
+		auto* samples = record + sizeof(Header) + propertyBytes;
 		for (uint32_t i = 0; i < count; ++i)
 		{
 			readAt(pcm + i * stride, samples, lengths[i]);
@@ -271,6 +351,13 @@ namespace eapo::spatial
 		if (readAt<uint8_t>(block + layout_.flagOffset, std::memory_order_relaxed) != 1
 			|| readAt<uint32_t>(block + layout_.indexOffset, std::memory_order_relaxed) != index)
 			return CaptureOutcome::Invalid;
+		stream.pcm = pcm;
+		stream.stride = stride;
+		stream.objects = count;
+		// No failure path after this point: the grant belongs to this record.
+		stream.clearSource = takeClear(stream, common);
+		const Header header{static_cast<uint32_t>(bytes), count, common, stream.clearSource, stream.sequence, captureTicks};
+		std::memcpy(record, &header, sizeof(header));
 		++stream.sequence;
 		stream.write.store(write + skip + bytes, std::memory_order_release);
 		return CaptureOutcome::Captured;
@@ -302,8 +389,9 @@ namespace eapo::spatial
 			return false;
 		const auto header = readAt<Header>(record);
 		const auto* properties = record + sizeof(Header);
-		block = {header.sequence, header.objects, header.frames, properties,
-			reinterpret_cast<const float*>(properties + header.objects * objectRecordBytes)};
+		block = {header.sequence, header.captureTicks, header.objects, header.frames, properties,
+			reinterpret_cast<const float*>(properties + header.objects * objectRecordBytes), header.sourceCleared != 0,
+			layout_.frameCountOffset};
 		return true;
 	}
 
@@ -316,12 +404,37 @@ namespace eapo::spatial
 			streams_[stream].read.store(position + readAt<uint32_t>(record), std::memory_order_release);
 	}
 
+	size_t ObjectCapture::queued(unsigned stream) const noexcept
+	{
+		if (stream >= count_)
+			return 0;
+		// Hold read fixed until the scan finishes. Snapshot write once so a
+		// concurrent producer cannot extend the work beyond one ring.
+		const Stream& state = streams_[stream];
+		size_t position = state.read.load(std::memory_order_relaxed);
+		const size_t end = state.write.load(std::memory_order_acquire);
+		size_t blocks = 0;
+		while (position != end)
+		{
+			const size_t offset = position & (capacity_ - 1);
+			const auto bytes = readAt<uint32_t>(state.ring.get() + offset);
+			if (end - position > capacity_ || !bytes)
+				position += capacity_ - offset;
+			else
+			{
+				position += bytes;
+				++blocks;
+			}
+		}
+		return blocks;
+	}
+
 	bool ObjectCapture::bound(unsigned stream) const noexcept
 	{
 		return stream < count_ && streams_[stream].key.load(std::memory_order_acquire) != nullptr;
 	}
 
-	bool ObjectCapture::release(unsigned stream) noexcept
+	bool ObjectCapture::release(unsigned stream, bool onlyIfEmpty) noexcept
 	{
 		if (stream >= count_)
 			return false;
@@ -329,11 +442,26 @@ namespace eapo::spatial
 		bool idle = false;
 		if (!state.busy.compare_exchange_strong(idle, true, std::memory_order_acquire))
 			return false;
+		// A producer may have completed between an empty peek and taking busy.
+		if (onlyIfEmpty && state.read.load(std::memory_order_relaxed) != state.write.load(std::memory_order_relaxed))
+		{
+			state.busy.store(false, std::memory_order_release);
+			return false;
+		}
 		state.read.store(0, std::memory_order_relaxed);
 		state.write.store(0, std::memory_order_relaxed);
 		state.sequence = 0;
+		state.clearBudget.store(0, std::memory_order_relaxed);
 		state.key.store(nullptr, std::memory_order_release);
 		state.busy.store(false, std::memory_order_release);
+		return true;
+	}
+
+	bool ObjectCapture::releaseStreams() noexcept
+	{
+		for (unsigned i = 0; i < count_; ++i)
+			if (bound(i) && !release(i))
+				return false;
 		return true;
 	}
 
@@ -345,7 +473,8 @@ namespace eapo::spatial
 		};
 		return {total(CaptureOutcome::Captured), total(CaptureOutcome::NotReady), total(CaptureOutcome::Invalid),
 			total(CaptureOutcome::BlockNotFound), total(CaptureOutcome::VtableMismatch), total(CaptureOutcome::NoStreamSlot),
-			total(CaptureOutcome::Busy), total(CaptureOutcome::Full), total(CaptureOutcome::Fault)};
+			total(CaptureOutcome::Busy), total(CaptureOutcome::Full), total(CaptureOutcome::Fault),
+			silenced_.load(std::memory_order_relaxed), silenceFaults_.load(std::memory_order_relaxed)};
 	}
 }
 #endif

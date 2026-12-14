@@ -47,6 +47,7 @@ class ConfigLoadTraceSink;
 class FileSharingRetryPolicy;
 class IInputTap;
 class IRegistry;
+namespace eapo::spatial { class ObjectFeed; }
 
 enum class EngineHost
 {
@@ -165,6 +166,14 @@ public:
 	// virtual-channel zero fill (rather than literally immediately after read),
 	// which keeps targets at indices >= realChannelCount from being wiped.
 	void setInputTap(IInputTap* tap) {inputTap.store(tap, std::memory_order_release);}
+	// Borrowed from the host. Both sides of a transition read the same view.
+	void setObjectFeed(eapo::spatial::ObjectFeed* feed) noexcept {objectFeed.store(feed, std::memory_order_release);}
+	eapo::spatial::ObjectFeed* getObjectFeed() const noexcept {return objectFeed.load(std::memory_order_acquire);}
+	// Register after initialize. The handler sees the last successful load
+	// immediately, then every commit under loadMutex, never on the audio thread.
+	// While requested, the watcher repeats the request under the same lock.
+	void setObjectFeedRequestHandler(std::function<void(bool)> handler);
+	void requestObjectFeed() {load.needsObjectFeed = true;}
 	// Read only from the audio thread (filters' process()).
 	uint64_t blockCounter() const {return processBlockCounter;}
 	// Four surfaces: float interleaved (the APO's usual connection format),
@@ -376,6 +385,7 @@ private:
 		// against an earlier line (an unclosed If at end of file).
 		const std::vector<std::wstring>* traceLines = nullptr;
 		bool frozenDynamicAnalysis = false;
+		bool needsObjectFeed = false;
 	};
 	LoadSession load;
 	EngineParser parser;
@@ -383,6 +393,8 @@ private:
 	ConfigSwapChannel<FilterConfigurationPtr> configChannel;
 	std::atomic<unsigned> realLatency{0};
 	std::atomic<IInputTap*> inputTap{nullptr};
+	std::atomic<eapo::spatial::ObjectFeed*> objectFeed{nullptr};
+	std::function<void(bool)> objectFeedRequestHandler;
 	eapo::diag::BlockTimingMonitor hostBlockTiming;
 	int64_t performanceFrequency = 0;
 #ifdef _WIN32

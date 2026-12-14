@@ -86,10 +86,12 @@ SOURCES += main.cpp\
 	../runtime/ipc/SendResampler.cpp \
 	../runtime/ipc/EngineBeacon.cpp \
 	../runtime/ipc/TailBeacon.cpp \
+	../runtime/ipc/SpatialBeacon.cpp \
 	../runtime/ipc/SendRingWin32.cpp \
 	../spatial/SpeakerLayout.cpp \
 	../spatial/VbapTable.cpp \
 	../spatial/LowFrequencyNormalizer.cpp \
+	../spatial/ObjectFeed.cpp \
 	../spatial/ObjectMixer.cpp \
 	../spatial/ObjectCapture.cpp \
 	../runtime/memory/AlignedMemory.cpp \
@@ -141,6 +143,9 @@ SOURCES += main.cpp\
 	../filters/SendCommand.cpp \
 	../filters/SendFilter.cpp \
 	../filters/SendFilterFactory.cpp \
+	../filters/SpatialObjectsCommand.cpp \
+	../filters/SpatialObjectsFilter.cpp \
+	../filters/SpatialObjectsFilterFactory.cpp \
 	../filters/SendLink.cpp \
 	../filters/DitherCommand.cpp \
 	../filters/DitherFilter.cpp \
@@ -369,6 +374,7 @@ SOURCES += main.cpp\
 	widgets/AudioKnob.cpp \
 	widgets/FilterInsertSeam.cpp \
 	widgets/GraphicEQPlotWidget.cpp \
+	widgets/SpatialFieldView.cpp \
 	widgets/FlowLayout.cpp \
 	widgets/CommandRowFrame.cpp \
 	widgets/SkinComboBox.cpp \
@@ -396,6 +402,8 @@ SOURCES += main.cpp\
 	widgets/cards/StageSelectionModel.cpp \
 	widgets/cards/DitherCardEditor.cpp \
 	widgets/cards/DitherCardModel.cpp \
+	widgets/cards/SpatialObjectsCardEditor.cpp \
+	widgets/cards/SpatialObjectsCardModel.cpp \
 	widgets/cards/DeviceSelectionModel.cpp \
 	widgets/cards/FilterCardEditorFactory.cpp \
 	widgets/cards/DelayCardEditor.cpp \
@@ -557,11 +565,13 @@ HEADERS  += \
 	../runtime/ipc/SendResampler.h \
 	../runtime/ipc/EngineBeacon.h \
 	../runtime/ipc/TailBeacon.h \
+	../runtime/ipc/SpatialBeacon.h \
 	../runtime/ipc/SendRingWin32.h \
 	../spatial/SpeakerLayout.h \
 	../spatial/VbapTable.h \
 	../spatial/LowFrequencyNormalizer.h \
 	../spatial/ObjectPacket.h \
+	../spatial/ObjectFeed.h \
 	../spatial/ObjectMixer.h \
 	../spatial/ObjectCapture.h \
 	../spatial/ObjectCaptureLayout.h \
@@ -606,6 +616,9 @@ HEADERS  += \
 	../filters/SendCommand.h \
 	../filters/SendFilter.h \
 	../filters/SendFilterFactory.h \
+	../filters/SpatialObjectsCommand.h \
+	../filters/SpatialObjectsFilter.h \
+	../filters/SpatialObjectsFilterFactory.h \
 	../filters/SendLink.h \
 	../filters/DitherCommand.h \
 	../filters/DitherFilter.h \
@@ -802,6 +815,7 @@ HEADERS  += \
 	SkinTokens.h \
 	SkinManager.h \
 	skins/ISkin.h \
+	skins/SpatialFieldState.h \
 	skins/Skins.h \
 	skins/HeritageSkin.h \
 	skins/shared/SkinFileIcons.h \
@@ -815,6 +829,7 @@ HEADERS  += \
 	widgets/KnobTravel.h \
 	widgets/FilterInsertSeam.h \
 	widgets/GraphicEQPlotWidget.h \
+	widgets/SpatialFieldView.h \
 	widgets/FlowLayout.h \
 	widgets/CommandRowFrame.h \
 	widgets/ButtonName.h \
@@ -844,6 +859,8 @@ HEADERS  += \
 	widgets/cards/StageSelectionModel.h \
 	widgets/cards/DitherCardEditor.h \
 	widgets/cards/DitherCardModel.h \
+	widgets/cards/SpatialObjectsCardEditor.h \
+	widgets/cards/SpatialObjectsCardModel.h \
 	widgets/cards/DeviceSelectionModel.h \
 	widgets/cards/FilterCardEditorFactory.h \
 	widgets/cards/DelayCardEditor.h \

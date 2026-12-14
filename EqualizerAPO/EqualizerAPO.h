@@ -19,6 +19,8 @@
 
 #pragma once
 
+#include <atomic>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <Unknwn.h>
@@ -26,6 +28,7 @@
 #include <BaseAudioProcessingObject.h>
 #include "../engine/FilterEngine.h"
 #include "runtime/ipc/TailBeacon.h"
+#include "runtime/ipc/SpatialBeacon.h"
 #include "ApoFormat.h"
 #include "ChildApo.h"
 
@@ -105,6 +108,13 @@ private:
 	// at LockForProcess) for the one initialize(setup) call (audit #250 A6).
 	EngineSetup engineSetup{EngineHost::Apo};
 	bool allowSilentBufferModification;
+	bool holdsSpatialTap = false;
+	std::wstring spatialEndpointGuid;
+	std::optional<eapo::ipc::spatial::Publication> spatialPublication;
+	std::atomic<eapo::spatial::ObjectFeed*> spatialFeed{nullptr};
+	std::atomic<bool> spatialReading{false};
+	void updateSpatialTap(bool needed) noexcept;
+	void detachSpatialTap();
 
 	void sendMessage(std::wstring& deviceTestPipeName, const std::wstring& deviceGuid, GUID apoGuid, const std::string& phase);
 

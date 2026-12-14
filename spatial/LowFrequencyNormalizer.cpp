@@ -58,13 +58,15 @@ namespace eapo::spatial
 		for (unsigned k = 0; k <= grid / 2; ++k)
 			q[k] = pValue(sampleRate * k / grid, -qMin_) - 2.0;
 
-		Kernel window{};
+		constexpr unsigned centre = taps - 1;
+		constexpr unsigned designTaps = 2 * centre + 1;
+		std::array<double, designTaps> window{}, h1{}, h2{};
 		double windowSum = 0.0;
 		double sum1 = 0.0;
 		double sum2 = 0.0;
-		for (unsigned t = 0; t < taps; ++t)
+		for (unsigned t = 0; t < designTaps; ++t)
 		{
-			const double n = static_cast<double>(t) - delayFrames;
+			const double n = static_cast<double>(t) - centre;
 			double s1 = 0.0;
 			double s2 = 0.0;
 			for (unsigned k = 0; k <= grid / 2; ++k)
@@ -74,18 +76,26 @@ namespace eapo::spatial
 				s1 += weight * q[k] * cosine;
 				s2 += weight * q[k] * q[k] * cosine;
 			}
-			window[t] = 0.5 - 0.5 * std::cos(2.0 * std::numbers::pi * (t + 1) / (taps + 1));
-			h1_[t] = s1 / grid * window[t];
-			h2_[t] = s2 / grid * window[t];
+			window[t] = 0.5 - 0.5 * std::cos(2.0 * std::numbers::pi * (t + 1) / (designTaps + 1));
+			h1[t] = s1 / grid * window[t];
+			h2[t] = s2 / grid * window[t];
 			windowSum += window[t];
-			sum1 += h1_[t];
-			sum2 += h2_[t];
+			sum1 += h1[t];
+			sum2 += h2[t];
 		}
 		// Restore the DC response lost to windowing.
-		for (unsigned t = 0; t < taps; ++t)
+		for (unsigned t = 0; t < designTaps; ++t)
 		{
-			h1_[t] += (q[0] - sum1) * window[t] / windowSum;
-			h2_[t] += (q[0] * q[0] - sum2) * window[t] / windowSum;
+			h1[t] += (q[0] - sum1) * window[t] / windowSum;
+			h2[t] += (q[0] * q[0] - sum2) * window[t] / windowSum;
+		}
+		// Fold each symmetric pair onto its causal tap, preserving the real response.
+		h1_[0] = h1[centre];
+		h2_[0] = h2[centre];
+		for (unsigned t = 1; t < taps; ++t)
+		{
+			h1_[t] = 2.0 * h1[centre + t];
+			h2_[t] = 2.0 * h2[centre + t];
 		}
 	}
 
@@ -96,7 +106,7 @@ namespace eapo::spatial
 
 	unsigned LowFrequencyNormalizer::latencyFrames() const noexcept
 	{
-		return enabled() ? delayFrames : 0;
+		return 0;
 	}
 
 	LowFrequencyNormalizer::Fit LowFrequencyNormalizer::fit(std::span<const double> gains) const noexcept
@@ -117,11 +127,6 @@ namespace eapo::spatial
 		if (!enabled() || frames > maxFrames_ || !frames || channel >= channels_.size() || !mainSignal)
 			return;
 		Channel& state = channels_[channel];
-		double* x = scratch_.data();
-		std::copy_n(state.delay.data(), delayFrames, x);
-		std::copy_n(mainSignal, frames, x + delayFrames);
-		std::copy_n(x, frames, mainSignal);
-		std::copy_n(x + frames, delayFrames, state.delay.data());
 		correct(state.first, h1_, mainSignal, m1, frames);
 		correct(state.second, h2_, mainSignal, m2, frames);
 	}

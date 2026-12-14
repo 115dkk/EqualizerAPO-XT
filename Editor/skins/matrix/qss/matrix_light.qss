@@ -1510,7 +1510,7 @@ QToolButton#TitleBarClose:pressed {
    crosspoint grid; the hint stays in the same mono register. */
 QLabel#MultiConvolutionMappingCaption,
 QLabel#SendFieldCaption,
-QLabel#DitherFieldCaption {
+QLabel#DitherFieldCaption, QLabel#SpatialFieldCaption {
     color: @MUTED@;
     font-family: @MONO_STACK@;
     font-size: 9pt; letter-spacing: 2px;
@@ -1525,7 +1525,7 @@ QLabel#SendLatencyDefault {
 }
 /* A folded channel-mapping section (Send, MultiConvolution) leaves its
    routing beside the caption, as the line writes it. */
-QLabel#RoutingSectionSummary {
+QLabel#RoutingSectionSummary, QLabel#SpatialStatus {
     color: @MUTED@; background: transparent;
     font-family: @MONO_STACK@;
 }
@@ -1545,7 +1545,7 @@ QLabel#RoutingSectionSummary {
 QWidget#DeviceCardEditor,
 QWidget#ChannelCardEditor,
 QWidget#StageCardEditor,
-QWidget#DitherCardEditor,
+QWidget#DitherCardEditor, QWidget#SpatialObjectsCardEditor,
 QWidget#CommentCardEditor {
     background: transparent;
     border: 0;
@@ -1751,7 +1751,7 @@ QLineEdit#NewChannelAdd:disabled {
 
 /* ----- Stage: path sections as function cells ----- */
 QToolButton#StageChip,
-QToolButton#DitherChip,
+QToolButton#DitherChip, QToolButton#SpatialChip,
 QToolButton#SendSyncButton {
     background: transparent;
     color: @TEXT@;
@@ -1765,27 +1765,27 @@ QToolButton#SendSyncButton {
     letter-spacing: 1px;
 }
 QToolButton#StageChip:hover,
-QToolButton#DitherChip:hover,
+QToolButton#DitherChip:hover, QToolButton#SpatialChip:hover,
 QToolButton#SendSyncButton:hover {
     background: rgba(0, 142, 170, 0.08);
     border-color: @BORDER@;
 }
 QToolButton#StageChip:checked,
-QToolButton#DitherChip:checked,
+QToolButton#DitherChip:checked, QToolButton#SpatialChip:checked,
 QToolButton#SendSyncButton:checked {
     background: rgba(0, 142, 170, 0.18);
     border-color: @ACCENT@;
 }
 QToolButton#StageChip:checked:hover,
-QToolButton#DitherChip:checked:hover,
+QToolButton#DitherChip:checked:hover, QToolButton#SpatialChip:checked:hover,
 QToolButton#SendSyncButton:checked:hover {
     background: rgba(0, 142, 170, 0.24);
 }
 QToolButton#StageChip:disabled,
-QToolButton#DitherChip:disabled,
+QToolButton#DitherChip:disabled, QToolButton#SpatialChip:disabled,
 QToolButton#SendSyncButton:disabled,
 QToolButton#StageChip:checked:disabled,
-QToolButton#DitherChip:checked:disabled,
+QToolButton#DitherChip:checked:disabled, QToolButton#SpatialChip:checked:disabled,
 QToolButton#SendSyncButton:checked:disabled {
     color: #9DB4BD;
     background: transparent;
@@ -2028,7 +2028,7 @@ QFrame#FilterCardRow QToolButton#NewChannelChip,
 QFrame#FilterCardRow QToolButton#DeviceChip,
 QFrame#FilterCardRow QToolButton#DeviceChipMore,
 QFrame#FilterCardRow QToolButton#StageChip,
-QFrame#FilterCardRow QToolButton#DitherChip,
+QFrame#FilterCardRow QToolButton#DitherChip, QToolButton#SpatialChip,
 QFrame#FilterCardRow QToolButton#SendSyncButton,
 QFrame#FilterCardRow QToolButton#StageChipUnknown,
 QFrame#FilterCardRow QLineEdit#ChannelChipAdd,
@@ -2077,7 +2077,7 @@ QFrame#FilterCardRow QToolButton#NewChannelChip:focus,
 QFrame#FilterCardRow QToolButton#DeviceChip:focus,
 QFrame#FilterCardRow QToolButton#DeviceChipMore:focus,
 QFrame#FilterCardRow QToolButton#StageChip:focus,
-QFrame#FilterCardRow QToolButton#DitherChip:focus,
+QFrame#FilterCardRow QToolButton#DitherChip:focus, QToolButton#SpatialChip:focus,
 QFrame#FilterCardRow QToolButton#SendSyncButton:focus {
     border-color: @ACCENT@;
 }/* A checked chip is already ruled in the accent, so focus on it takes the
@@ -2086,7 +2086,7 @@ QFrame#FilterCardRow QToolButton#SendSyncButton:focus {
 QFrame#FilterCardRow QToolButton#ChannelChip:checked:focus,
 QFrame#FilterCardRow QToolButton#DeviceChip:checked:focus,
 QFrame#FilterCardRow QToolButton#StageChip:checked:focus,
-QFrame#FilterCardRow QToolButton#DitherChip:checked:focus,
+QFrame#FilterCardRow QToolButton#DitherChip:checked:focus, QToolButton#SpatialChip:checked:focus,
 QFrame#FilterCardRow QToolButton#SendSyncButton:checked:focus {
     border-color: @TEXT@;
 }
@@ -2095,7 +2095,7 @@ QFrame#FilterCardRow QToolButton#SendSyncButton:checked:focus {
    hover pre-light is the accent rule like every other cell's. */
 QToolButton#GraphicEQActionButton:hover,
 QToolButton#StageChip:hover,
-QToolButton#DitherChip:hover,
+QToolButton#DitherChip:hover, QToolButton#SpatialChip:hover,
 QToolButton#SendSyncButton:hover,
 QToolButton#DeviceChipMore:hover {
     border-color: @ACCENT@;

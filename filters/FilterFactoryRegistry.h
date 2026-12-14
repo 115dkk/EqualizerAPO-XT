@@ -50,6 +50,7 @@ namespace FilterFactoryPriority
 	constexpr int NewChannel = 18;
 	constexpr int Send = 19;
 	constexpr int Dither = 20;
+	constexpr int SpatialObjects = 21;
 }
 
 class FilterFactoryRegistry

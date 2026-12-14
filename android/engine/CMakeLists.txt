@@ -85,6 +85,16 @@ set(EAPO_ENGINE_SOURCES
     ${EAPO_ROOT}/filters/dither/AirwindowsDither.cpp
     ${EAPO_ROOT}/filters/dither/DitherKernels.h
     ${EAPO_ROOT}/filters/dither/DitherKernels.cpp
+    ${EAPO_ROOT}/filters/SpatialObjectsCommand.cpp
+    ${EAPO_ROOT}/filters/SpatialObjectsFilter.cpp
+    ${EAPO_ROOT}/filters/SpatialObjectsFilterFactory.cpp
+    ${EAPO_ROOT}/spatial/SpeakerLayout.cpp
+    ${EAPO_ROOT}/spatial/VbapTable.cpp
+    ${EAPO_ROOT}/spatial/LowFrequencyNormalizer.cpp
+    ${EAPO_ROOT}/spatial/ObjectMixer.cpp
+    ${EAPO_ROOT}/spatial/ObjectCapture.cpp
+    ${EAPO_ROOT}/spatial/ObjectFeed.cpp
+    ${EAPO_ROOT}/runtime/ipc/SpatialBeacon.cpp
     ${EAPO_ROOT}/filters/DelayCommand.cpp
     ${EAPO_ROOT}/filters/DelayFilter.cpp
     ${EAPO_ROOT}/filters/DelayFilterFactory.cpp

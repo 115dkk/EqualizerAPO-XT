@@ -26,6 +26,8 @@ public:
 	KnobGesture knobGesture() const override;
 	void paintGraphicEqPlot(QPainter& painter, const GraphicEQPlotState& state,
 		const SkinTokens& tokens) const override;
+	void paintSpatialField(QPainter& painter, const SpatialFieldState& state,
+		const SkinTokens& tokens) const override;
 	void paintAnalysisGraph(QPainter& painter, const AnalysisGraphState& state,
 		const SkinTokens& tokens) const override;
 	void paintSegmentedControl(QPainter& painter, const SegmentedControlState& state,

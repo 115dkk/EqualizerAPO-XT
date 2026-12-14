@@ -47,6 +47,10 @@ void FilterEngine::notificationThread(FilterEngine* engine)
 			[engine] {
 				ConfigWatcher::Snapshot snapshot;
 				lock_guard<mutex> lock(engine->loadMutex);
+				// The watcher revisits the snapshot on its regular timeout even
+				// without edits. A waiting endpoint can claim a vacated role here.
+				if (engine->load.needsObjectFeed && engine->objectFeedRequestHandler)
+					engine->objectFeedRequestHandler(true);
 				snapshot.directory = engine->configPath;
 				snapshot.registryKeys.assign(
 					engine->load.watchRegistryKeys.begin(),

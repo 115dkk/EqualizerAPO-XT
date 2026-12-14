@@ -829,7 +829,7 @@ QToolButton#FilterCardIconButton[studioLocate="true"]:disabled {
    itself is the Light Trace view (LightTraceRoutingRenderer). */
 QLabel#MultiConvolutionMappingCaption,
 QLabel#SendFieldCaption,
-QLabel#DitherFieldCaption {
+QLabel#DitherFieldCaption, QLabel#SpatialFieldCaption {
     color: @MUTED@;
     font-family: @MONO_STACK@;
     font-size: 9pt;
@@ -844,7 +844,7 @@ QLabel#SendLatencyDefault {
 }
 /* A folded channel-mapping section (Send, MultiConvolution) leaves its
    routing beside the caption, as the line writes it. */
-QLabel#RoutingSectionSummary {
+QLabel#RoutingSectionSummary, QLabel#SpatialStatus {
     color: @MUTED@; background: transparent;
     font-family: @MONO_STACK@;
 }
@@ -1024,7 +1024,7 @@ QToolButton#TitleBarClose:pressed {
 QWidget#DeviceCardEditor,
 QWidget#ChannelCardEditor,
 QWidget#StageCardEditor,
-QWidget#DitherCardEditor,
+QWidget#DitherCardEditor, QWidget#SpatialObjectsCardEditor,
 QWidget#CommentCardEditor {
     background: transparent;
     border: 0;
@@ -1279,7 +1279,7 @@ QLineEdit#NewChannelAdd:disabled {
    rule the border-color shorthand comes first and the left/top edge
    overrides follow - order sensitive. */
 QToolButton#StageChip,
-QToolButton#DitherChip,
+QToolButton#DitherChip, QToolButton#SpatialChip,
 QToolButton#SendSyncButton {
     background: rgba(24, 32, 51, 0.04);
     color: @MUTED@;
@@ -1294,7 +1294,7 @@ QToolButton#SendSyncButton {
 /* Lit, the lamp edge takes the outline's own colour: the light is one
    colour on four sides, and the 3 px edge still reads as the lamp. */
 QToolButton#StageChip:checked:enabled,
-QToolButton#DitherChip:checked:enabled,
+QToolButton#DitherChip:checked:enabled, QToolButton#SpatialChip:checked:enabled,
 QToolButton#SendSyncButton:checked:enabled {
     background: rgba(47, 107, 255, 0.16);
     color: @TEXT@;
@@ -1303,7 +1303,7 @@ QToolButton#SendSyncButton:checked:enabled {
     border-left-color: rgba(47, 107, 255, 0.55);
 }
 QToolButton#StageChip:!checked:hover:enabled,
-QToolButton#DitherChip:!checked:hover:enabled,
+QToolButton#DitherChip, QToolButton#SpatialChip:!checked:hover:enabled,
 QToolButton#SendSyncButton:!checked:hover:enabled {
     background: qradialgradient(cx:0.5, cy:1.05, radius:0.9, fx:0.5, fy:1.05,
         stop:0 rgba(47, 107, 255, 0.16), stop:0.45 rgba(47, 107, 255, 0.07), stop:1 rgba(47, 107, 255, 0));
@@ -1312,7 +1312,7 @@ QToolButton#SendSyncButton:!checked:hover:enabled {
     border-left-color: rgba(47, 107, 255, 0.50);
 }
 QToolButton#StageChip:checked:hover:enabled,
-QToolButton#DitherChip:checked:hover:enabled,
+QToolButton#DitherChip:checked:hover:enabled, QToolButton#SpatialChip:checked:hover:enabled,
 QToolButton#SendSyncButton:checked:hover:enabled {
     background: rgba(47, 107, 255, 0.24);
     border-color: rgba(47, 107, 255, 0.75);
@@ -1320,10 +1320,10 @@ QToolButton#SendSyncButton:checked:hover:enabled {
 }
 /* Pressed = maximum light; four pseudos, after the hover rules. */
 QToolButton#StageChip:!checked:pressed:hover:enabled,
-QToolButton#DitherChip:!checked:pressed:hover:enabled,
+QToolButton#DitherChip, QToolButton#SpatialChip:!checked:pressed:hover:enabled,
 QToolButton#SendSyncButton:!checked:pressed:hover:enabled,
 QToolButton#StageChip:checked:pressed:hover:enabled,
-QToolButton#DitherChip:checked:pressed:hover:enabled,
+QToolButton#DitherChip:checked:pressed:hover:enabled, QToolButton#SpatialChip:checked:pressed:hover:enabled,
 QToolButton#SendSyncButton:checked:pressed:hover:enabled {
     background: rgba(47, 107, 255, 0.30);
     color: @TEXT@;
@@ -1332,7 +1332,7 @@ QToolButton#SendSyncButton:checked:pressed:hover:enabled {
     border-left-color: rgba(47, 107, 255, 0.85);
 }
 QToolButton#StageChip:disabled,
-QToolButton#DitherChip:disabled,
+QToolButton#DitherChip:disabled, QToolButton#SpatialChip:disabled,
 QToolButton#SendSyncButton:disabled {
     background: rgba(24, 32, 51, 0.02);
     color: rgba(93, 106, 132, 0.45);
@@ -1343,7 +1343,7 @@ QToolButton#SendSyncButton:disabled {
 /* Checked but inert: extinguished lamp - neutral socket one step
    above the unchecked socket, zero accent. */
 QToolButton#StageChip:checked:disabled,
-QToolButton#DitherChip:checked:disabled,
+QToolButton#DitherChip:checked:disabled, QToolButton#SpatialChip:checked:disabled,
 QToolButton#SendSyncButton:checked:disabled {
     background: rgba(24, 32, 51, 0.05);
     color: rgba(93, 106, 132, 0.60);
@@ -1550,7 +1550,7 @@ QFrame#FilterCardRow QToolButton#NewChannelChip,
 QFrame#FilterCardRow QToolButton#DeviceChip,
 QFrame#FilterCardRow QToolButton#DeviceChipMore,
 QFrame#FilterCardRow QToolButton#StageChip,
-QFrame#FilterCardRow QToolButton#DitherChip,
+QFrame#FilterCardRow QToolButton#DitherChip, QToolButton#SpatialChip,
 QFrame#FilterCardRow QToolButton#SendSyncButton,
 QFrame#FilterCardRow QToolButton#StageChipUnknown,
 QFrame#FilterCardRow QLineEdit#ChannelChipAdd,
@@ -1580,7 +1580,7 @@ QFrame#FilterCardRow QToolButton#NewChannelChip:focus,
 QFrame#FilterCardRow QToolButton#DeviceChip:focus,
 QFrame#FilterCardRow QToolButton#DeviceChipMore:focus,
 QFrame#FilterCardRow QToolButton#StageChip:focus,
-QFrame#FilterCardRow QToolButton#DitherChip:focus,
+QFrame#FilterCardRow QToolButton#DitherChip:focus, QToolButton#SpatialChip:focus,
 QFrame#FilterCardRow QToolButton#SendSyncButton:focus {
     border-color: @FOCUS@;
 }
@@ -1605,7 +1605,7 @@ QFrame#FilterCardRow QToolButton#NewChannelChip:enabled:!hover:!pressed:!focus,
 QFrame#FilterCardRow QToolButton#DeviceChip:enabled:!hover:!pressed:!checked:!focus,
 QFrame#FilterCardRow QToolButton#DeviceChipMore:enabled:!hover:!pressed:!checked:!focus,
 QFrame#FilterCardRow QToolButton#StageChip:enabled:!hover:!pressed:!checked:!focus,
-QFrame#FilterCardRow QToolButton#DitherChip:enabled:!hover:!pressed:!checked:!focus,
+QFrame#FilterCardRow QToolButton#DitherChip:enabled, QToolButton#SpatialChip:enabled:!hover:!pressed:!checked:!focus,
 QFrame#FilterCardRow QToolButton#SendSyncButton:enabled:!hover:!pressed:!checked:!focus,
 QFrame#FilterCardRow QToolButton#StageChipUnknown:enabled,
 QFrame#FilterCardRow QComboBox:enabled:!hover:!focus:!on,

@@ -13,13 +13,15 @@
 
 namespace eapo::spatial
 {
+	// The causal half of each zero-phase correction keeps the main signal
+	// undelayed. The trade-off is a pan-dependent phase shift of a few degrees
+	// and a peak level error of about 0.15 dB at strength 0.5.
 	class LowFrequencyNormalizer
 	{
 	public:
-		static constexpr unsigned taps = 257;
-		static constexpr unsigned delayFrames = 128;
+		static constexpr unsigned taps = 129;
 
-		// Strength is clamped to [0, 1]. Zero bypasses both correction and delay.
+		// Strength is clamped to [0, 1]. Zero bypasses correction.
 		LowFrequencyNormalizer(unsigned channels, double strength, double sampleRate, unsigned maxFrames);
 		bool enabled() const noexcept;
 		unsigned latencyFrames() const noexcept;
@@ -42,7 +44,6 @@ namespace eapo::spatial
 		};
 		struct Channel
 		{
-			std::array<double, delayFrames> delay{};
 			Correction first;
 			Correction second;
 		};
