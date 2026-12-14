@@ -91,6 +91,7 @@ SOURCES += main.cpp\
 	../spatial/VbapTable.cpp \
 	../spatial/LowFrequencyNormalizer.cpp \
 	../spatial/ObjectMixer.cpp \
+	../spatial/ObjectCapture.cpp \
 	../runtime/memory/AlignedMemory.cpp \
 	../runtime/concurrency/ParallelExecutor.cpp \
 	../runtime/concurrency/RealtimeFanOut.cpp \
@@ -479,6 +480,8 @@ HEADERS  += \
 	../diagnostics/benchmark/ImpulseResponse.h \
 	../diagnostics/benchmark/MeasurementRecord.h \
 	../platform/windows/FileSharingRetry.h \
+	../platform/windows/GuardedRead.h \
+	../platform/windows/PointerSlotPatch.h \
 	../services/logging/Logging.h \
 	../services/logging/TaggedLogger.h \
 	../text/WideString.h \
@@ -560,6 +563,8 @@ HEADERS  += \
 	../spatial/LowFrequencyNormalizer.h \
 	../spatial/ObjectPacket.h \
 	../spatial/ObjectMixer.h \
+	../spatial/ObjectCapture.h \
+	../spatial/ObjectCaptureLayout.h \
 	../runtime/memory/AlignedMemory.h \
 	FilterTableRow.h \
 	FilterTemplate.h \
