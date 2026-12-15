@@ -14,6 +14,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.101.1 — 2026-12-15
+
 - **ASIO entries with a separate microphone: a long playback buffer no longer
   loses recorded packets, and a stream no longer starts with a correction.** An entry that
   plays through one device and records from another read the microphone only
