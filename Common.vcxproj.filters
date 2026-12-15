@@ -491,6 +491,7 @@
     <ClInclude Include="devices\AsioAPOInfo.h"><Filter>devices</Filter></ClInclude>
     <ClInclude Include="asio\AsioRegistration.h"><Filter>asio</Filter></ClInclude>
     <ClInclude Include="asio\EntryOptions.h"><Filter>asio</Filter></ClInclude>
+    <ClInclude Include="asio\RateConverter.h"><Filter>asio</Filter></ClInclude>
     <ClInclude Include="asio\WrapperRecord.h"><Filter>asio</Filter></ClInclude>
     <ClInclude Include="asio\StreamFacts.h"><Filter>asio</Filter></ClInclude>
     <ClInclude Include="asio\StreamProcessor.h"><Filter>asio</Filter></ClInclude>
@@ -913,6 +914,7 @@
     </ClCompile>
     <ClCompile Include="devices\AsioAPOInfo.cpp"><Filter>devices</Filter></ClCompile>
     <ClCompile Include="asio\AsioRegistration.cpp"><Filter>asio</Filter></ClCompile>
+    <ClCompile Include="asio\RateConverter.cpp"><Filter>asio</Filter></ClCompile>
     <ClCompile Include="asio\WrapperRecord.cpp"><Filter>asio</Filter></ClCompile>
     <ClCompile Include="asio\StreamFacts.cpp"><Filter>asio</Filter></ClCompile>
     <ClCompile Include="devices\ReportedOperation.cpp"><Filter>devices</Filter></ClCompile>

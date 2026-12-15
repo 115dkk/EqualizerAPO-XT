@@ -138,6 +138,7 @@
     <ClInclude Include="devices\AsioAPOInfo.h" />
     <ClInclude Include="asio\AsioRegistration.h" />
     <ClInclude Include="asio\EntryOptions.h" />
+    <ClInclude Include="asio\RateConverter.h" />
     <ClInclude Include="asio\WrapperRecord.h" />
     <ClInclude Include="asio\StreamFacts.h" />
     <ClInclude Include="asio\StreamProcessor.h" />
@@ -359,6 +360,9 @@
     <ClCompile Include="devices\AbstractAPOInfo.cpp" />
     <ClCompile Include="devices\AsioAPOInfo.cpp" />
     <ClCompile Include="asio\AsioRegistration.cpp" />
+    <ClCompile Include="asio\RateConverter.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
     <ClCompile Include="asio\WrapperRecord.cpp" />
     <ClCompile Include="asio\StreamFacts.cpp" />
     <ClCompile Include="engine\ConfigurationFileReader.cpp" />
