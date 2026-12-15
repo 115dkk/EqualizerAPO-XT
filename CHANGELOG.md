@@ -14,6 +14,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.101.2 — 2026-12-15
+
 - **The Benchmark window, the Device Selector and the Editor's dialogs get
   their edge and shadow back.** Windows that draw their own caption had no
   border and no shadow of their own, so a light one, the Benchmark window in

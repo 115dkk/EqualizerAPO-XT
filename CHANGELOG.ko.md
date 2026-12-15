@@ -8,6 +8,8 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
 
 ## Unreleased
 
+## v2.101.2 — 2026-12-15
+
 - **Benchmark 창, Device Selector, Editor의 대화상자에 테두리와 그림자가
   생깁니다.** 제목 표시줄을 직접 표시하는 창에는 테두리도 그림자도 없어서,
   Stock Flat의 Benchmark 창 같은 밝은 창은 뒤에 겹친 밝은 창과 경계 없이 붙어
