@@ -14,6 +14,7 @@
 #include <thread>
 #include <vector>
 
+#include "asio/RateConverter.h"
 #include "EqualizerAPO/ApoFormat.h"
 #include "filters/SpatialObjectsFilter.h"
 #include "platform/windows/Win32Event.h"
@@ -38,11 +39,11 @@ namespace
 		std::vector<bool> requests;
 		FilterEngine engine;
 
-		explicit Render(const std::string& text, bool attach = true, unsigned rate = 48000)
+		explicit Render(const std::string& text, bool attach = true, unsigned rate = 48000, unsigned period = frames)
 		{
 			if (attach)
 				engine.setObjectFeed(&feed);
-			initializeEngine(engine, rate, 2, frames, writeConfig(harness, L"spatial-render.txt", text));
+			initializeEngine(engine, rate, 2, period, writeConfig(harness, L"spatial-render.txt", text));
 			engine.setObjectFeedRequestHandler([this](bool needed) {requests.push_back(needed);});
 		}
 
@@ -62,7 +63,37 @@ namespace
 		std::vector<float> process(float left = 0, float right = 0)
 		{
 			feed.advance();
-			return processDcBlock(engine, left, right, frames);
+			return processDcBlock(engine, left, right, engine.getMaxFrameCount());
+		}
+	};
+
+	// FilterEngine keeps its active configuration private to the processing
+	// thread. Inspect a second renderer on exactly the same snapshot.
+	struct DiagnosticRender
+	{
+		static SpatialObjectsCommand command()
+		{
+			SpatialObjectsCommand result;
+			harness.require(SpatialObjectsCommand::parse(L"SpatialObjects", L"Layout 7.1.4", result), "parse diagnostic renderer");
+			return result;
+		}
+
+		SpatialObjectsFilter filter;
+		std::vector<double> data;
+		std::vector<double*> planes;
+
+		DiagnosticRender(FilterEngine& engine, float rate, unsigned period)
+			: filter(&engine, command())
+		{
+			const auto names = filter.initialize(rate, period, {L"L", L"R"});
+			data.resize(names.size() * period);
+			for (size_t c = 0; c < names.size(); ++c)
+				planes.push_back(data.data() + c * period);
+		}
+
+		void process(unsigned count)
+		{
+			filter.process(planes.data(), nullptr, count);
 		}
 	};
 
@@ -311,37 +342,165 @@ TEST_CASE(EngineOrchestrationTests, testSpatialRenderMotionAndReuse)
 	expectStereo(render.process(), 1, 0);
 }
 
+TEST_CASE(EngineOrchestrationTests, testSpatialRenderDeviceRates)
+{
+	for (unsigned rate : {44100u, 88200u, 96000u, 176400u, 192000u, 32000u, 352800u, 384000u})
+	{
+		const unsigned period = rate / 100;
+		Render render(downmix, true, rate, period);
+		DiagnosticRender diagnostic(render.engine, static_cast<float>(rate), period);
+		for (unsigned i = 0; i < 4; ++i)
+		{
+			render.capture(1);
+			const auto block = render.process(0.125f, -0.375f);
+			const auto& view = render.feed.stream(0);
+			harness.require(view.block.sourceCleared == (i != 0) && render.source.input.audio.pcm.front() == (i ? 0 : 1),
+				"the first matched device period grants subsequent 480-frame captures");
+			harness.require(view.rendered == (i != 0) && !view.formatMismatch, "render each cleared block at the device rate");
+			if (!i)
+				expectStereo(block, 0.125f, -0.375f);
+			else if (i >= 2)
+			{
+				for (unsigned f = 0; f < period; ++f)
+				{
+					harness.expectNear(block[2 * f], 0.625, 1e-6, "settled centre object adds 0.5 to left");
+					harness.expectNear(block[2 * f + 1], 0.125, 1e-6, "settled centre object adds 0.5 to right");
+				}
+			}
+			diagnostic.process(period);
+			const auto counts = diagnostic.filter.counters();
+			harness.require(counts.mixedBlocks == i && !counts.formatMismatch && !counts.lostCleared,
+				"one mix per cleared period at the device rate");
+		}
+	}
+}
+
+TEST_CASE(EngineOrchestrationTests, testSpatialRenderConvertedImpulse)
+{
+	constexpr int k = 73;
+	for (unsigned rate : {44100u, 96000u})
+	{
+		const unsigned period = rate / 100;
+		Render render(layout, true, rate, period);
+		DiagnosticRender diagnostic(render.engine, static_cast<float>(rate), period);
+		eapo::asio::RateConverter reference;
+		reference.prepare(1, 48000, rate, frames);
+		const double delay = diagnostic.filter.objectDelaySeconds();
+		harness.require(delay == reference.delaySeconds(), "object delay is the conversion kernel delay");
+		render.capture();
+		render.process();
+		render.capture(2, 0, -1, frames, k);
+		const auto impulse = render.process(0, 0.25f);
+		unsigned peak = 0;
+		for (unsigned i = 0; i < period; ++i)
+		{
+			if (std::abs(impulse[2 * i]) > std::abs(impulse[2 * peak]))
+				peak = i;
+			harness.require(impulse[2 * i + 1] == 0.25f, "ordinary sound passes through without conversion");
+		}
+		const double expected = std::round((k + reference.delayInputFrames()) * rate / 48000);
+		std::printf("SpatialObjects %u Hz: delaySeconds=%.17g, peak=%u, expected=%.0f\n", rate, delay, peak, expected);
+		harness.require(impulse[2 * peak] > 0.5f && std::abs(peak - expected) <= 1, "converted impulse at the reported delay");
+		harness.require(render.engine.getRealLatencyByChannel() == std::vector<unsigned>{0, 0}, "no delay on through channels");
+	}
+}
+
+TEST_CASE(EngineOrchestrationTests, testSpatialRenderConvertedTail)
+{
+	// Short periods distinguish the two FIR histories and exercise more than one drain callback.
+	constexpr unsigned count = 64;
+	eapo::asio::RateConverter reference;
+	reference.prepare(1, 48000, 96000, count);
+	for (bool enabled : {false, true})
+	{
+		Render render(enabled ? "SpatialObjects: Layout 7.1.4 LowFrequency 0.5\n" : layout, true, 96000, count * 2);
+		render.feed.grant(0);
+		render.capture(1, -0.25f, -1, count, count - 1);
+		render.process();
+		const unsigned tail = reference.tapsPerPhase() - 1 + (enabled ? LowFrequencyNormalizer::taps - 1 : 0);
+		for (unsigned n = 0; n < tail; n += count)
+		{
+			const auto block = render.process();
+			harness.require(render.feed.mayAddAudio(), "inspect every silent device period with object history");
+			harness.require(std::any_of(block.begin(), block.end(), [](float x) {return x != 0;}),
+				"the converted impulse continues into the drain period");
+		}
+		expectStereo(render.process(0.25f, -0.125f), 0.25f, -0.125f);
+		harness.expectFalse(render.feed.mayAddAudio(), "no pending tail after both histories drain");
+	}
+}
+
+TEST_CASE(EngineOrchestrationTests, testSpatialRenderInterruptedTail)
+{
+	Render render("SpatialObjects: Layout 7.1.4 LowFrequency 0.5\n", true, 96000, 960);
+	render.feed.grant(0);
+	render.capture(1, -0.25f, -1, frames, frames - 1);
+	render.process();
+	render.feed.advance();
+	expectStereo(processDcBlock(render.engine, 0, 0, 959), 0, 0);
+	expectStereo(render.process(), 0, 0);
+	harness.expectFalse(render.feed.mayAddAudio(), "a fractional period discards both histories");
+	render.capture(4);
+	const auto next = render.process();
+	harness.require(render.feed.stream(0).rendered, "resume rendering on the next exact period");
+	for (unsigned i = 0; i < 960; ++i)
+		harness.require(next[2 * i] == 0, "no left impulse reappears when the right bed resumes");
+}
+
+TEST_CASE(EngineOrchestrationTests, testSpatialRenderUnsupportedRate)
+{
+	Render render(layout);
+	for (float rate : {44100.5f, 48001.0f, 4000.0f})
+	{
+		// The last rate would need more than maxFramesPerBlock at this device period.
+		DiagnosticRender diagnostic(render.engine, rate, frames);
+		render.capture();
+		render.feed.advance();
+		diagnostic.process(frames);
+		harness.require(diagnostic.filter.objectDelaySeconds() == 0 && diagnostic.filter.counters().formatMismatch == 1
+			&& !render.feed.stream(0).block.sourceCleared, "unsupported conversion leaves sound with Windows");
+	}
+}
+
+TEST_CASE(EngineOrchestrationTests, testSpatialFeedLastMismatch)
+{
+	spatial_test::Fixture source;
+	ObjectFeed feed(source.reader);
+	feed.noteFormatMismatch(0, 480, 441);
+	feed.noteFormatMismatch(0, 240, 960);
+	const auto last = feed.lastMismatch();
+	harness.require(feed.stream(0).formatMismatch && last.objectFrames == 240 && last.deviceFrames == 960,
+		"remember the most recent mismatching object and device frame counts");
+}
+
 TEST_CASE(EngineOrchestrationTests, testSpatialRenderFormatMismatch)
 {
-	for (unsigned rate : {48000u, 44100u})
+	for (unsigned rate : {48000u, 44100u, 96000u})
 	{
-		Render render(layout, true, rate);
-		render.capture(2, 0, -1, rate == 48000 ? 240 : frames);
+		// At 44.1 kHz a 480-frame callback does not span a whole number of object frames.
+		const unsigned period = rate == 96000 ? 960 : frames;
+		Render render(layout, true, rate, period);
+		render.capture(2, 0, -1, rate == 44100 ? frames : 240);
 		expectStereo(render.process(0.25f, 0.5f), 0.25f, 0.5f);
 		harness.expectFalse(render.feed.stream(0).block.sourceCleared, "the system owns the mismatched block");
+		const auto last = render.feed.lastMismatch();
+		harness.require(last.objectFrames == render.feed.stream(0).block.frames && last.deviceFrames == period,
+			"log the actual object and device lengths");
 
-		// Inspect a second renderer on exactly the same snapshot. FilterEngine
-		// keeps its active configuration private to the processing thread.
-		SpatialObjectsCommand command;
-		harness.require(SpatialObjectsCommand::parse(L"SpatialObjects", L"Layout 7.1.4", command), "parse diagnostic renderer");
-		SpatialObjectsFilter filter(&render.engine, std::move(command));
-		const auto names = filter.initialize(static_cast<float>(rate), frames, {L"L", L"R"});
-		std::vector<double> data(names.size() * frames);
-		std::vector<double*> planes(names.size());
-		for (size_t c = 0; c < names.size(); ++c)
-			planes[c] = data.data() + c * frames;
-		filter.process(planes.data(), nullptr, frames);
+		DiagnosticRender diagnostic(render.engine, static_cast<float>(rate), period);
+		auto& filter = diagnostic.filter;
+		diagnostic.process(period);
 		harness.require(filter.counters().formatMismatch == 1 && !filter.counters().lostCleared && !filter.counters().mixedBlocks,
 			"count exactly one mismatched stream");
 		render.capture();
 		render.feed.advance();
 		harness.require(!render.feed.stream(0).block.sourceCleared, "neither renderer granted a mismatched stream");
-		filter.process(planes.data(), nullptr, frames);
+		diagnostic.process(period);
 		if (rate == 48000)
 		{
 			render.capture(1u << 22);
 			render.feed.advance();
-			filter.process(planes.data(), nullptr, frames);
+			diagnostic.process(period);
 			const auto counts = filter.counters();
 			harness.require(counts.mixedBlocks == 1 && counts.mixer.unroutedStatic == 1, "publish mixer diagnostics");
 			for (unsigned i = 0; i <= ObjectFeed::clearAhead; ++i)
@@ -350,7 +509,7 @@ TEST_CASE(EngineOrchestrationTests, testSpatialRenderFormatMismatch)
 				// length after capture. Only an already granted block can be lost.
 				render.capture();
 				render.feed.advance();
-				filter.process(planes.data(), nullptr, frames / 2);
+				diagnostic.process(frames / 2);
 				harness.require(render.feed.stream(0).block.sourceCleared == (i < ObjectFeed::clearAhead),
 					"a format change cannot renew the old grant");
 			}
@@ -478,6 +637,14 @@ TEST_CASE(EngineOrchestrationTests, testSpatialRenderRefusals)
 
 TEST_CASE(EngineOrchestrationTests, testSpatialRenderLatencyAndTail)
 {
+	Render direct(layout);
+	DiagnosticRender diagnostic(direct.engine, 48000, frames);
+	harness.require(diagnostic.filter.objectDelaySeconds() == 0, "no converter delay at 48 kHz");
+	direct.feed.grant(0);
+	direct.capture(2, 0, -1, frames, 73);
+	const auto original = direct.process();
+	harness.require(original[2 * 73] == 1 && std::count(original.begin(), original.end(), 0.0f) == 2 * frames - 1,
+		"a direct impulse stays at its original frame without spreading");
 	for (bool enabled : {false, true})
 	{
 		Render render(enabled ? "SpatialObjects: Layout 7.1.4 LowFrequency 0.5\n" : layout);
