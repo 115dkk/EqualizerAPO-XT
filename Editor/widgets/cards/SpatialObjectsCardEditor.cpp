@@ -325,8 +325,8 @@ void SpatialObjectsCardEditor::syncStatus()
 				"for this device and a game or app uses it.");
 			break;
 		case State::SystemPlays:
-			problem = tr("Windows is playing the spatial sound itself. This line renders it only while "
-				"the device runs at 48 kHz.");
+			problem = tr("Windows is playing the spatial sound itself. This line could not match it to "
+				"the device's sample rate or buffer length.");
 			break;
 		case State::OtherDevice:
 			problem = tr("Another device is rendering the spatial sound. One device can at a time.");
