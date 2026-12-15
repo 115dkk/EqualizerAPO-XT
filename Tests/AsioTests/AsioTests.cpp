@@ -1345,12 +1345,47 @@ namespace
 		long input = 0;
 		long output = 0;
 		harness.requireEqual(target.getLatencies(&input, &output), ASE_OK, "the latencies are reported");
-		harness.expectEqual(input, 640L, "the input latency is the follower's cushion, 256 + 256 + 128");
+		harness.expectEqual(input, 696L, "the input latency is the follower's cushion, 256 + 256 + (96 + 24 + 64)");
 		harness.requireEqual(target.start(), ASE_OK, "the two-device stream starts");
 		const bool switched = waitUntil([&host] {return host.switches() >= 8;}, 5000);
 		target.stop();
 		harness.expect(switched, "the two-device stream completes eight buffer switches");
 		harness.expect(target.counters().follower, "two devices run the drift follower");
+		host.disposeBuffers();
+	}
+
+	// #658: a recording stream in exclusive mode holds one period. Read
+	// only at the playback events, a microphone that delivers every 10 ms
+	// under a 20 ms playback period lost every other packet; a measurement
+	// program saw a clock hundreds of ppm off, or a sweep with holes. The
+	// recorder's own event empties it now. A stream thread that stalls for
+	// a recording period on a busy machine still loses that packet, so the
+	// bound is a quarter of what was recorded, where half used to go.
+	TEST_CASE(AsioTests, testWasapiTwoDevicesReadTheRecorderAtItsOwnEvents)
+	{
+		auto render = fakeRenderSetup(std::make_unique<asiotest::FakeEndpointClient>(20), 960);
+		render.containerId = {0x6d241b5e, 0xcf73, 0x4043, {0xa8, 0x5f, 0xef, 0x11, 0xd4, 0x67, 0x09, 0x55}};
+		auto recorder = std::make_unique<asiotest::FakeEndpointClient>(10);
+		recorder->setCapturePackets(true);
+		recorder->setCaptureHoldsOnePacket(true);
+		auto capture = fakeRenderSetup(std::move(recorder), 480);
+		capture.containerId = {0x466a3acf, 0x0324, 0x46f9, {0x9a, 0x38, 0xfb, 0x08, 0xff, 0xdd, 0x20, 0x8e}};
+		eapo::asio::WasapiExclusiveTarget target(std::move(render), std::move(capture));
+		asiotest::HostStub::Options hostOptions;
+		hostOptions.sampleType = ASIOSTFloat32LSB;
+		hostOptions.outputSeed = 0;
+		asiotest::HostStub host(hostOptions);
+		host.openChannels(2, 2);
+		harness.requireEqual(target.init(nullptr), ASIOTrue, "the two devices initialize");
+		harness.requireEqual(host.createBuffers(&target, 1024), ASE_OK, "their stream buffers open at 1024 frames");
+		harness.requireEqual(target.start(), ASE_OK, "the two-device stream starts");
+		const bool switched = waitUntil([&host] {return host.switches() >= 50;}, 10000);
+		target.stop();
+		harness.require(switched, "the stream completes fifty buffer switches");
+		const eapo::asio::WasapiExclusiveTarget::Counters counters = target.counters();
+		// Fifty 20 ms periods are a hundred 480-frame packets.
+		harness.expect(counters.captureMissingFrames <= 12000,
+			"at most a quarter of the 48000 recorded frames is lost; lost " + std::to_string(counters.captureMissingFrames));
 		host.disposeBuffers();
 	}
 
@@ -1683,7 +1718,7 @@ namespace
 		long input = 0;
 		long output = 0;
 		harness.requireEqual(target.getLatencies(&input, &output), ASE_OK, "the latencies are reported");
-		harness.expectEqual(input, 640L, "the input latency is the follower's cushion, 256 + 256 + 128");
+		harness.expectEqual(input, 696L, "the input latency is the follower's cushion, 256 + 256 + (96 + 24 + 64)");
 		harness.requireEqual(target.start(), ASE_OK, "the stream starts");
 		const bool switched = waitUntil([&host] {return host.switches() >= 8;}, 5000);
 		target.stop();

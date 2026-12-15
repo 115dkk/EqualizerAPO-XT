@@ -126,7 +126,12 @@ namespace
 		std::wstring latencyCapture;
 		unsigned clickIntervalMs = 500;
 		std::wstring latencyCsv;
+		long followerStarts = 1;       // with --follower-trace-ms: stop and start the stream again this many times in all
+		long followerTraceMs = 0;      // > 0: print the drift follower's counters at this interval (wasapi targets)
 	};
+
+	// The wasapi target of this run, for --follower-trace-ms.
+	eapo::asio::WasapiExclusiveTarget* traceTarget = nullptr;
 
 	std::string narrow(const std::wstring& text)
 	{
@@ -155,7 +160,8 @@ namespace
 			"          [--seed N] [--host-seed N] [--no-input] [--no-output] [--output-ready] [--float64-samples] [--loopback before|after]\n"
 			"          [--expect-sha256 hex] [--expect-first-sha256 hex] [--expect-input-sha256 hex] [--max-late N] [--trace-slow us] [--no-reference] [--beyond-float32]\n"
 			"          [--seconds 10] [--tone] [--sine Hz]   (live targets only)\n"
-			"          [--latency-capture {capture endpoint GUID}] [--click-interval-ms 500] [--latency-csv <path>]\n", stderr);
+			"          [--latency-capture {capture endpoint GUID}] [--click-interval-ms 500] [--latency-csv <path>]\n"
+			"          [--follower-trace-ms N] [--follower-starts 1]   (wasapi targets with two devices)\n", stderr);
 	}
 
 	bool parse(int argc, wchar_t** argv, Arguments& a)
@@ -184,6 +190,8 @@ namespace
 		TCLAP::MultiArg<std::string> latencyCaptureArg("", "latency-capture", "", false, "value", parser);
 		TCLAP::MultiArg<std::string> clickIntervalArg("", "click-interval-ms", "", false, "value", parser);
 		TCLAP::MultiArg<std::string> latencyCsvArg("", "latency-csv", "", false, "value", parser);
+		TCLAP::MultiArg<std::string> followerTraceArg("", "follower-trace-ms", "", false, "value", parser);
+		TCLAP::MultiArg<std::string> followerStartsArg("", "follower-starts", "", false, "value", parser);
 		TCLAP::MultiArg<std::string> channelsArg("", "channels", "", false, "value", parser);
 		TCLAP::MultiArg<std::string> sampleTypeArg("", "sample-type", "", false, "value", parser);
 		TCLAP::MultiArg<std::string> loopbackArg("", "loopback", "", false, "value", parser);
@@ -256,6 +264,10 @@ namespace
 		}
 		if (latencyCsvArg.isSet())
 			a.latencyCsv = probesupport::lastWide(latencyCsvArg);
+		if (followerTraceArg.isSet())
+			a.followerTraceMs = std::wcstol(probesupport::lastWide(followerTraceArg).c_str(), nullptr, 10);
+		if (followerStartsArg.isSet())
+			a.followerStarts = (std::max)(1L, std::wcstol(probesupport::lastWide(followerStartsArg).c_str(), nullptr, 10));
 		for (const std::string& channelsText : channelsArg.getValue())
 		{
 			const std::wstring channels = probesupport::utf16(channelsText);
@@ -1223,6 +1235,44 @@ namespace
 		}
 		if (capture != nullptr)
 			WaitForSingleObject(capture->failedEvent.get(), static_cast<DWORD>(a.seconds * 1000.0));
+		else if (a.followerTraceMs > 0 && traceTarget != nullptr)
+		{
+			// What the follower did and when: the counters are the stream
+			// thread's, read here without a lock, which a trace can afford.
+			// A measurement program starts the stream once per measurement;
+			// --follower-starts does the same on one driver.
+			const DWORD total = static_cast<DWORD>(a.seconds * 1000.0);
+			for (long run = 1; run <= a.followerStarts; run++)
+			{
+				if (run > 1)
+				{
+					wrapper->stop();
+					Sleep(500);
+					if (wrapper->start() != ASE_OK)
+					{
+						std::fprintf(stderr, "AsioProbe: start %ld failed\n", run);
+						break;
+					}
+				}
+				std::printf("follower-start %ld\n", run);
+				const DWORD started = GetTickCount();
+				for (;;)
+				{
+					const DWORD elapsed = GetTickCount() - started;
+					const eapo::asio::WasapiExclusiveTarget::Counters c = traceTarget->counters();
+					std::printf("follower-trace ms %lu settled=%s level %llu target %llu held %llu drops %llu repeats %llu underruns %llu slow-events %llu arrival %llu late %llu\n",
+						static_cast<unsigned long>(elapsed), c.followerSettled ? "yes" : "no",
+						static_cast<unsigned long long>(c.followerSettledLevel),
+						static_cast<unsigned long long>(c.followerTargetFrames), static_cast<unsigned long long>(c.followerHeldFrames),
+						static_cast<unsigned long long>(c.driftDroppedFrames), static_cast<unsigned long long>(c.driftRepeatedFrames),
+						static_cast<unsigned long long>(c.inputUnderruns), static_cast<unsigned long long>(c.slowEvents),
+						static_cast<unsigned long long>(c.followerArrivalFrames), static_cast<unsigned long long>(c.followerLateFrames));
+					if (elapsed >= total)
+						break;
+					Sleep((std::min)(static_cast<DWORD>(a.followerTraceMs), total - elapsed));
+				}
+			}
+		}
 		else
 			Sleep(static_cast<DWORD>(a.seconds * 1000.0));
 		wrapper->stop();
@@ -1338,6 +1388,7 @@ int wmain(int argc, wchar_t** argv)
 		const std::wstring captureGuid = comma == std::wstring::npos ? std::wstring() : spec.substr(comma + 1);
 		targetClsid = renderGuid.empty() ? captureGuid : renderGuid;
 		wasapi = new eapo::asio::WasapiExclusiveTarget(renderGuid, captureGuid);
+		traceTarget = wasapi;
 		*target.put() = wasapi;      // wasapi stays a non-owning alias for the counters
 	}
 	else

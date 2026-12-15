@@ -14,6 +14,29 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+- **ASIO entries with a separate microphone: the recording no longer loses
+  packets, and a stream no longer starts with a correction.** An entry that
+  plays through one device and records from another read the microphone only
+  when the playback device asked for the next buffer. With a playback buffer
+  longer than the microphone's own period, the microphone's buffer was
+  overwritten before it was read: on the maintainer's PC a virtual recording
+  endpoint lost 7% of its audio at 512 frames and half of it at 1024.
+  Measurement software times a sweep against its own playback, and there a
+  lost packet shows as a clock several hundred ppm off. The microphone is now
+  read whenever it has a packet ready. The start of a stream is also left
+  where it settled when that is safe: until now it could be corrected one
+  sample per buffer for up to fifteen seconds, which is an input running a
+  thousandth off the output clock. A stream that has to be aligned is aligned
+  once, and what the first start learned about the microphone is kept for the
+  next ones while the application has the driver loaded. The input latency of
+  such an entry changes with this: a microphone that delivers one packet at a
+  time stays one playback buffer, one packet and a margin of at least half a
+  packet behind, whatever the buffer size. Each run now writes one line starting with `ASIO two devices:`
+  to `EqualizerAPOAsio.log`, with what was held, dropped, repeated and lost.
+  Not checked with REW or a real microphone
+  ([#658](https://github.com/115dkk/EqualizerAPO-XT/issues/658),
+  [#659](https://github.com/115dkk/EqualizerAPO-XT/pull/659)).
+
 ## v2.101.0 — 2026-12-14
 
 - **Spatial objects: the spatial sound of games on your own speaker layout.**

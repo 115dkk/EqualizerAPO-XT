@@ -10,6 +10,7 @@
 #include "asio/DriverNameText.h"
 #include "asio/HostCallbacks.h"
 #include "asio/WaveFormat.h"
+#include "services/logging/Logging.h"
 
 #include <functiondiscoverykeys_devpkey.h>
 #include <avrt.h>
@@ -20,8 +21,10 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <cwchar>
 #include <iterator>
 #include <limits>
+#include <mutex>
 
 namespace eapo::asio
 {
@@ -451,6 +454,101 @@ namespace eapo::asio
 	{
 		const char* const pairRateMissing = "The playback and recording endpoints share no exclusive-mode sample rate";
 
+		// What the drift follower learned on a pair of endpoints, kept while
+		// the DLL is loaded (#658). An application may release the driver
+		// between two measurements, as Audition does between two playbacks
+		// (#575); the driver object it creates next starts on what the last
+		// one learned. Injected endpoints (the tests) have no GUID and keep
+		// nothing here.
+		struct LearnedFollower
+		{
+			std::wstring render;
+			std::wstring capture;
+			unsigned rate = 0;
+			long deviceFrames = 0;
+			unsigned packetFrames = 0;
+			unsigned arrival = 0;
+			unsigned late = 0;
+
+			bool matches(const std::wstring& r, const std::wstring& c, unsigned streamRate, long device, unsigned packet) const
+			{
+				return rate == streamRate && deviceFrames == device && packetFrames == packet && render == r && capture == c;
+			}
+		};
+
+		constexpr size_t learnedFollowerCap = 16;
+
+		std::mutex& learnedFollowerMutex()
+		{
+			static std::mutex mutex;
+			return mutex;
+		}
+
+		std::vector<LearnedFollower>& learnedFollowers()
+		{
+			static std::vector<LearnedFollower> learned;
+			return learned;
+		}
+
+		void recallFollower(const std::wstring& render, const std::wstring& capture, unsigned rate, long deviceFrames, unsigned packetFrames,
+			unsigned& arrival, unsigned& late) noexcept
+		{
+			if (capture.empty())
+				return;
+			try
+			{
+				std::lock_guard<std::mutex> lock(learnedFollowerMutex());
+				for (const LearnedFollower& entry : learnedFollowers())
+				{
+					if (entry.matches(render, capture, rate, deviceFrames, packetFrames))
+					{
+						arrival = entry.arrival;
+						late = entry.late;
+						return;
+					}
+				}
+			}
+			catch (...)
+			{
+			}
+		}
+
+		// Best effort: what cannot be kept is learned again by the next start.
+		void rememberFollower(const std::wstring& render, const std::wstring& capture, unsigned rate, long deviceFrames, unsigned packetFrames,
+			unsigned arrival, unsigned late) noexcept
+		{
+			if (capture.empty())
+				return;
+			try
+			{
+				std::lock_guard<std::mutex> lock(learnedFollowerMutex());
+				std::vector<LearnedFollower>& learned = learnedFollowers();
+				for (LearnedFollower& entry : learned)
+				{
+					if (entry.matches(render, capture, rate, deviceFrames, packetFrames))
+					{
+						entry.arrival = arrival;
+						entry.late = late;
+						return;
+					}
+				}
+				if (learned.size() >= learnedFollowerCap)
+					learned.erase(learned.begin());
+				LearnedFollower entry;
+				entry.render = render;
+				entry.capture = capture;
+				entry.rate = rate;
+				entry.deviceFrames = deviceFrames;
+				entry.packetFrames = packetFrames;
+				entry.arrival = arrival;
+				entry.late = late;
+				learned.push_back(std::move(entry));
+			}
+			catch (...)
+			{
+			}
+		}
+
 		// PKEY_AudioEngine_DeviceFormat ({F19F064D-082C-4E27-BC73-6882A1BB8E4C},0):
 		// the format the Sound settings show for the endpoint. Spelled out
 		// because the SDK only defines the key for INITGUID translation units.
@@ -756,6 +854,9 @@ namespace eapo::asio
 		result.follower = followerMode_;
 		result.followerSettled = followerMode_ && follower_.settled();
 		result.followerTargetFrames = followerMode_ ? static_cast<uint64_t>(followerTarget_.load(std::memory_order_acquire)) : 0;
+		result.followerSettledLevel = followerMode_ ? static_cast<uint64_t>(follower_.settledLevel() + 0.5) : 0;
+		result.followerArrivalFrames = followerMode_ ? follower_.largestArrivalFrames() : 0;
+		result.followerLateFrames = followerMode_ ? follower_.latestEventFrames() : 0;
 		result.driftDroppedFrames += follower_.droppedFrames();
 		result.driftRepeatedFrames += follower_.repeatedFrames();
 		return result;
@@ -1525,7 +1626,7 @@ namespace eapo::asio
 			}
 		}
 		if (followerMode_ && arrival.frames != 0)
-			follower_.packet(arrival.frames, arrival.firstFrameNanos, Clock::nanoseconds());
+			follower_.packet(arrival.frames, arrival.firstFrameNanos, Clock::nanoseconds(), arrival.largestPacketFrames);
 	}
 
 	// Keeps the result the stream thread judges the event by: a device that
@@ -1686,8 +1787,60 @@ namespace eapo::asio
 	{
 		counters_.driftDroppedFrames += follower_.droppedFrames();
 		counters_.driftRepeatedFrames += follower_.repeatedFrames();
-		follower_.reset(rate_, static_cast<unsigned>(frames), static_cast<unsigned>(deviceFrames), packetFrames);
+		// What a settled run of the same stream learned about the recorder's
+		// arrivals and the machine's late events starts this one, so a second
+		// measurement begins on the target the first one learned (#658).
+		followerDeviceFrames_ = deviceFrames;
+		followerPacketFrames_ = packetFrames;
+		unsigned arrival = 0, late = 0;
+		if (learnedRate_ == rate_ && learnedDeviceFrames_ == deviceFrames && learnedPacketFrames_ == packetFrames)
+		{
+			arrival = learnedArrival_;
+			late = learnedLate_;
+		}
+		else
+		{
+			recallFollower(ports_[0].endpointGuid, ports_[1].endpointGuid, rate_, deviceFrames, packetFrames, arrival, late);
+		}
+		follower_.reset(rate_, static_cast<unsigned>(frames), static_cast<unsigned>(deviceFrames), packetFrames, arrival, late);
 		followerTarget_.store(static_cast<long>(follower_.targetFrames()), std::memory_order_release);
+	}
+
+	// The end of a run with two devices: what the follower learned is kept
+	// for the next start, in this driver and for the next driver object this
+	// process makes for the same two endpoints (an application may release
+	// the driver between two measurements), and what it did goes to the log,
+	// where a measurement that came out wrong can be told from one the
+	// follower left alone (#658).
+	void WasapiExclusiveTarget::closeFollowerRun(const Counters& atStart, const wasapi::CapturePacketTimeline::Counts& captureAtStart) noexcept
+	{
+		if (follower_.settled())
+		{
+			learnedArrival_ = follower_.largestArrivalFrames();
+			learnedLate_ = follower_.latestEventFrames();
+			learnedRate_ = rate_;
+			learnedDeviceFrames_ = followerDeviceFrames_;
+			learnedPacketFrames_ = followerPacketFrames_;
+			rememberFollower(ports_[0].endpointGuid, ports_[1].endpointGuid, rate_, followerDeviceFrames_, followerPacketFrames_, learnedArrival_, learnedLate_);
+		}
+		const wasapi::CapturePacketTimeline::Counts& capture = ports_[1].captureTimeline.counts();
+		wchar_t level[96] = {};
+		if (follower_.settled())
+			std::swprintf(level, std::size(level), L"the input level settled at %.0f frames and is kept at %u", follower_.settledLevel(), follower_.targetFrames());
+		else
+			std::swprintf(level, std::size(level), L"the stream stopped before the input level settled, aiming at %u frames", follower_.targetFrames());
+		LogF(L"ASIO two devices: %llu periods of %ld frames at %u Hz, recording packets of %u frames; the largest arrival was %u frames and the latest playback event %u frames off its period; "
+			L"%s; after settling %llu frames of silence were held, %llu dropped and %llu repeated; "
+			L"%llu input underruns, %llu output misses, %llu slow events, %llu frames the recorder skipped; playback events every %llu us on average, %llu us at most",
+			static_cast<unsigned long long>(counters_.periods - atStart.periods), frames_, rate_, followerPacketFrames_,
+			follower_.largestArrivalFrames(), follower_.latestEventFrames(), level,
+			static_cast<unsigned long long>(follower_.heldFrames()), static_cast<unsigned long long>(follower_.droppedFrames()),
+			static_cast<unsigned long long>(follower_.repeatedFrames()),
+			static_cast<unsigned long long>(counters_.inputUnderruns - atStart.inputUnderruns),
+			static_cast<unsigned long long>(counters_.outputMisses - atStart.outputMisses),
+			static_cast<unsigned long long>(counters_.slowEvents - atStart.slowEvents),
+			static_cast<unsigned long long>(capture.missingFrames - captureAtStart.missingFrames),
+			static_cast<unsigned long long>(counters_.eventIntervalAvgUs), static_cast<unsigned long long>(counters_.eventIntervalMaxUs));
 	}
 
 	void WasapiExclusiveTarget::streamThread() noexcept
@@ -1706,6 +1859,8 @@ namespace eapo::asio
 		Port& out = ports_[0];
 		Port& in = ports_[1];
 		in.captureTimeline.resetPosition();
+		const Counters countersAtStart = counters_;
+		const wasapi::CapturePacketTimeline::Counts captureAtStart = in.captureTimeline.counts();
 		// A start after a stop without disposeBuffers finds the previous
 		// run's last packets still queued; the application must not hear
 		// them before what is recorded now.
@@ -1751,12 +1906,34 @@ namespace eapo::asio
 		uint64_t intervalSum = 0, intervalCount = 0, intervalMax = 0, serviceMax = 0;
 		wasapi::StreamHealthJudge health;
 		const bool enteredLoop = started;
+		// With two devices the recorder's own event empties its buffer too
+		// (#658). An exclusive-mode recording stream holds one period, and the
+		// next one overwrites it: read only at the playback events, a
+		// microphone with 960-frame packets under 1024-frame playback periods
+		// had two packets due in every sixteenth interval and kept the first
+		// only when the event was on time. Each one lost took 960 frames out
+		// of the input, which a sweep timed against its own playback shows as
+		// a clock 915 ppm off over 1024k samples; a virtual cable read every
+		// 21 ms lost half of what it recorded.
+		HANDLE recorder = followerMode_ && out.endpoint != nullptr && in.endpoint != nullptr ? in.endpoint->event() : nullptr;
+		uint64_t lastClockNanos = Clock::nanoseconds();
 		while (started && !stopRequested_.load(std::memory_order_acquire))
 		{
-			const HANDLE waits[2] = {stopEvent_.get(), clock};
-			const DWORD waited = WaitForMultipleObjects(2, waits, FALSE, wasapi::eventWaitMs);
+			const HANDLE waits[3] = {stopEvent_.get(), clock, recorder};
+			DWORD waited = WaitForMultipleObjects(recorder != nullptr ? 3 : 2, waits, FALSE, wasapi::eventWaitMs);
 			if (waited == WAIT_OBJECT_0)
 				break;
+			if (waited == WAIT_OBJECT_0 + 2)
+			{
+				drainCapture(in);
+				// The recorder's events must not hide a playback device that
+				// stopped signalling: that silence still counts as a timeout.
+				const uint64_t drained = Clock::nanoseconds();
+				if (drained - lastClockNanos < static_cast<uint64_t>(wasapi::eventWaitMs) * 1000000ull)
+					continue;
+				lastClockNanos = drained;
+				waited = WAIT_TIMEOUT;
+			}
 			if (waited == WAIT_TIMEOUT)
 			{
 				// A device that was unplugged stops signalling; after a
@@ -1772,6 +1949,7 @@ namespace eapo::asio
 			if (waited != WAIT_OBJECT_0 + 1)
 				break;
 			const uint64_t now = Clock::nanoseconds();
+			lastClockNanos = now;
 			bool calibrationDue = false;
 			if (previousEvent != 0)
 			{
@@ -1818,6 +1996,8 @@ namespace eapo::asio
 				if (!rebridge(calibrator.factor()))
 					break;
 				clock = out.endpoint != nullptr ? out.endpoint->event() : in.endpoint->event();
+				if (recorder != nullptr)
+					recorder = in.endpoint->event();
 				devicePeriodNanos = periodNanos * calibrator.factor();
 				previousEvent = 0;
 				// The reopened period is judged again: a cable whose cycle
@@ -1832,6 +2012,8 @@ namespace eapo::asio
 		counters_.eventIntervalMaxUs = intervalMax / 1000;
 		counters_.serviceMaxUs = serviceMax / 1000;
 		counters_.bridge = bridge_.load(std::memory_order_acquire);
+		if (followerMode_ && enteredLoop)
+			closeFollowerRun(countersAtStart, captureAtStart);
 		if (enteredLoop && !stopRequested_.load(std::memory_order_acquire) && host_.calls.asioMessage != nullptr
 			&& host_.calls.asioMessage(kAsioSelectorSupported, kAsioResetRequest, nullptr, nullptr) == 1)
 			host_.calls.asioMessage(kAsioResetRequest, 0, nullptr, nullptr);
