@@ -171,7 +171,9 @@ application's buffer size, and it is read whenever it has a packet ready, not
 only when the playback device asks for the next buffer. An exclusive-mode
 recording stream holds one period and the next one overwrites it, so a
 microphone that delivers every 10 ms under a longer playback buffer lost
-packets until v2.101.0 (#658): at 96 kHz one lost packet is 960 samples, which
+packets until v2.101.0 (#658). The stream thread does both jobs, so an
+application that spends most of a playback period in its callback can
+still make it miss a packet; the log line below counts those: at 96 kHz one lost packet is 960 samples, which
 a 1024k sweep timed against its own playback shows as a clock about 915 ppm
 off.
 
@@ -194,7 +196,8 @@ thousandth off the output clock. Only a start that would run dry, or one
 more than a whole delivery too full, is aligned, once, by a stretch of
 silence or by dropping the excess. After that the entry drops or repeats a
 single sample whenever the distance drifts by more than two samples, or a
-sixteenth of what the microphone hands over at once if that is more. At
+sixteenth of what the microphone hands over at once, or a quarter of how far
+a playback event came off its period, whichever is most. At
 100 ppm and 48 kHz that is about five single-sample steps a second; at
 20 ppm and 96 kHz about two, and none at all until the drift has crossed
 that band, which takes half a minute. A sweep that has to be free of even
@@ -207,8 +210,11 @@ second, and that first start may be aligned once, a second in; the starts
 after it begin on the right distance.
 
 The reported input latency is the distance plus the driver's own share. A
-microphone that hands over more at once than expected raises it once,
-early, and the application hears about it through `kAsioLatenciesChanged`.
+microphone that hands over more at once than expected raises it, early, and
+so does a start that settled clearly higher than announced; the application
+hears about it through `kAsioLatenciesChanged`. A start that settles lower
+than the last one is not announced, so an application that keeps the figure
+from an earlier start can be off by up to one delivery until it asks again.
 
 Each run writes one line to the log when it stops, starting with `ASIO two
 devices:`. It names the buffer and packet sizes, where the input level
@@ -236,8 +242,8 @@ follower's state: `follower=on`, its target, whether it has settled, and the
 samples it dropped, repeated and held silent. A microphone that delivers
 nothing shows as a follower that never settles while the held count grows.
 `--follower-trace-ms 100` prints those numbers every 100 ms while the stream
-runs, and `--follower-starts 5` stops and starts the stream five times on one
-driver, as a measurement program does.
+runs, and with it `--follower-starts 5` stops and starts the stream five
+times on one driver, as a measurement program does.
 
 Measured on the maintainer's PC (2026-12-15, a USB DAC playing, virtual
 recording endpoints, 48 kHz and once 96 kHz): a recording endpoint that

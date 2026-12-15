@@ -1368,6 +1368,7 @@ namespace
 		auto recorder = std::make_unique<asiotest::FakeEndpointClient>(10);
 		recorder->setCapturePackets(true);
 		recorder->setCaptureHoldsOnePacket(true);
+		const asiotest::FakeEndpointClient* recorderFake = recorder.get();
 		auto capture = fakeRenderSetup(std::move(recorder), 480);
 		capture.containerId = {0x466a3acf, 0x0324, 0x46f9, {0x9a, 0x38, 0xfb, 0x08, 0xff, 0xdd, 0x20, 0x8e}};
 		eapo::asio::WasapiExclusiveTarget target(std::move(render), std::move(capture));
@@ -1383,9 +1384,12 @@ namespace
 		target.stop();
 		harness.require(switched, "the stream completes fifty buffer switches");
 		const eapo::asio::WasapiExclusiveTarget::Counters counters = target.counters();
-		// Fifty 20 ms periods are a hundred 480-frame packets.
-		harness.expect(counters.captureMissingFrames <= 12000,
-			"at most a quarter of the 48000 recorded frames is lost; lost " + std::to_string(counters.captureMissingFrames));
+		// Fifty 20 ms periods are about a hundred 480-frame packets. Read at
+		// the playback events alone, about fifty arrive and as many are lost.
+		const uint64_t taken = recorderFake->packetsTaken();
+		harness.expect(taken >= 70, "at least seventy packets reached the stream; taken " + std::to_string(taken));
+		harness.expect(counters.captureMissingFrames <= taken * 480 / 3,
+			"at most a quarter of what was recorded is lost; lost " + std::to_string(counters.captureMissingFrames) + " frames beside " + std::to_string(taken) + " packets");
 		host.disposeBuffers();
 	}
 

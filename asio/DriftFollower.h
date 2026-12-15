@@ -95,13 +95,31 @@ namespace eapo::asio::wasapi
 		// rate: the stream rate. periodFrames: the ASIO buffer. devicePeriodFrames:
 		// the playback device period (bridge x periodFrames). packetFrames: the
 		// recording period the stream opened with (the expected packet size).
-		// learnedArrivalFrames, learnedLateFrames: largestArrivalFrames() and
-		// latestEventFrames() of an earlier run of the same stream, 0 for none;
-		// the pre-roll then aims at the target that run learned, and a recorder
-		// that delivers in bursts, or a machine that wakes the stream late, has
-		// nothing left to teach the next start.
-		void reset(unsigned rate, unsigned periodFrames, unsigned devicePeriodFrames, unsigned packetFrames,
-			unsigned learnedArrivalFrames = 0, unsigned learnedLateFrames = 0) noexcept;
+		// What a start is given besides the stream itself.
+		struct Start
+		{
+			// largestArrivalFrames() and latestEventFrames() of an earlier
+			// settled run of the same stream, 0 for none. The pre-roll then
+			// aims at the target that run learned, so a recorder that
+			// delivers in bursts, or a machine that wakes the stream late,
+			// has nothing left to teach the next start. The level that run
+			// settled at is not taken over: where a start lands is a little
+			// off its aim, the same way each time, and five starts on one
+			// driver walked the level 60 to 400 frames away.
+			unsigned arrivalFrames = 0;
+			unsigned lateFrames = 0;
+			// The most the target may be, 0 for no limit: what the queue can
+			// hold with a playback period to spare. One stalled second must
+			// not teach a target the queue can never reach, which would keep
+			// the input silent in its pre-roll for good.
+			unsigned targetLimitFrames = 0;
+		};
+
+		void reset(unsigned rate, unsigned periodFrames, unsigned devicePeriodFrames, unsigned packetFrames, const Start& start) noexcept;
+		void reset(unsigned rate, unsigned periodFrames, unsigned devicePeriodFrames, unsigned packetFrames) noexcept
+		{
+			reset(rate, periodFrames, devicePeriodFrames, packetFrames, Start());
+		}
 
 		// One drain entered the queue. frames: its total. firstFrameNanos: when
 		// its first frame was recorded, on Clock::nanoseconds' timeline (the QPC
@@ -140,6 +158,7 @@ namespace eapo::asio::wasapi
 		};
 
 		void raiseTarget() noexcept;
+		unsigned limited(unsigned target) const noexcept;
 		unsigned margin() const noexcept;
 		unsigned leastMargin() const noexcept;
 		double hysteresis() const noexcept;
@@ -151,6 +170,7 @@ namespace eapo::asio::wasapi
 		unsigned devicePeriodFrames_ = 0;
 		unsigned bridge_ = 1;           // ASIO periods per device period: the calls one playback event makes
 		unsigned provisionalTarget_ = 0;
+		unsigned targetLimit_ = 0;
 		unsigned target_ = 0;
 		unsigned maxPacket_ = 0;        // the largest arrival stated, then seen, before following
 		unsigned lateFrames_ = 0;       // how far off its period an event is expected to come: driftExpectedLateSeconds, or what was seen

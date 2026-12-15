@@ -467,8 +467,7 @@ namespace eapo::asio
 			unsigned rate = 0;
 			long deviceFrames = 0;
 			unsigned packetFrames = 0;
-			unsigned arrival = 0;
-			unsigned late = 0;
+			wasapi::DriftFollower::Start start;
 
 			bool matches(const std::wstring& r, const std::wstring& c, unsigned streamRate, long device, unsigned packet) const
 			{
@@ -491,7 +490,7 @@ namespace eapo::asio
 		}
 
 		void recallFollower(const std::wstring& render, const std::wstring& capture, unsigned rate, long deviceFrames, unsigned packetFrames,
-			unsigned& arrival, unsigned& late) noexcept
+			wasapi::DriftFollower::Start& start) noexcept
 		{
 			if (capture.empty())
 				return;
@@ -502,8 +501,7 @@ namespace eapo::asio
 				{
 					if (entry.matches(render, capture, rate, deviceFrames, packetFrames))
 					{
-						arrival = entry.arrival;
-						late = entry.late;
+						start = entry.start;
 						return;
 					}
 				}
@@ -515,7 +513,7 @@ namespace eapo::asio
 
 		// Best effort: what cannot be kept is learned again by the next start.
 		void rememberFollower(const std::wstring& render, const std::wstring& capture, unsigned rate, long deviceFrames, unsigned packetFrames,
-			unsigned arrival, unsigned late) noexcept
+			const wasapi::DriftFollower::Start& start) noexcept
 		{
 			if (capture.empty())
 				return;
@@ -527,8 +525,7 @@ namespace eapo::asio
 				{
 					if (entry.matches(render, capture, rate, deviceFrames, packetFrames))
 					{
-						entry.arrival = arrival;
-						entry.late = late;
+						entry.start = start;
 						return;
 					}
 				}
@@ -540,8 +537,7 @@ namespace eapo::asio
 				entry.rate = rate;
 				entry.deviceFrames = deviceFrames;
 				entry.packetFrames = packetFrames;
-				entry.arrival = arrival;
-				entry.late = late;
+				entry.start = start;
 				learned.push_back(std::move(entry));
 			}
 			catch (...)
@@ -1792,17 +1788,15 @@ namespace eapo::asio
 		// measurement begins on the target the first one learned (#658).
 		followerDeviceFrames_ = deviceFrames;
 		followerPacketFrames_ = packetFrames;
-		unsigned arrival = 0, late = 0;
+		wasapi::DriftFollower::Start start;
 		if (learnedRate_ == rate_ && learnedDeviceFrames_ == deviceFrames && learnedPacketFrames_ == packetFrames)
-		{
-			arrival = learnedArrival_;
-			late = learnedLate_;
-		}
+			start = learnedStart_;
 		else
-		{
-			recallFollower(ports_[0].endpointGuid, ports_[1].endpointGuid, rate_, deviceFrames, packetFrames, arrival, late);
-		}
-		follower_.reset(rate_, static_cast<unsigned>(frames), static_cast<unsigned>(deviceFrames), packetFrames, arrival, late);
+			recallFollower(ports_[0].endpointGuid, ports_[1].endpointGuid, rate_, deviceFrames, packetFrames, start);
+		// The queue has to be able to hold the target with a playback period to spare.
+		const size_t capacity = ports_[1].queue.capacityFrames();
+		start.targetLimitFrames = capacity > static_cast<size_t>(deviceFrames) ? static_cast<unsigned>(capacity - static_cast<size_t>(deviceFrames)) : 0;
+		follower_.reset(rate_, static_cast<unsigned>(frames), static_cast<unsigned>(deviceFrames), packetFrames, start);
 		followerTarget_.store(static_cast<long>(follower_.targetFrames()), std::memory_order_release);
 	}
 
@@ -1816,12 +1810,13 @@ namespace eapo::asio
 	{
 		if (follower_.settled())
 		{
-			learnedArrival_ = follower_.largestArrivalFrames();
-			learnedLate_ = follower_.latestEventFrames();
+			learnedStart_ = wasapi::DriftFollower::Start();
+			learnedStart_.arrivalFrames = follower_.largestArrivalFrames();
+			learnedStart_.lateFrames = follower_.latestEventFrames();
 			learnedRate_ = rate_;
 			learnedDeviceFrames_ = followerDeviceFrames_;
 			learnedPacketFrames_ = followerPacketFrames_;
-			rememberFollower(ports_[0].endpointGuid, ports_[1].endpointGuid, rate_, followerDeviceFrames_, followerPacketFrames_, learnedArrival_, learnedLate_);
+			rememberFollower(ports_[0].endpointGuid, ports_[1].endpointGuid, rate_, followerDeviceFrames_, followerPacketFrames_, learnedStart_);
 		}
 		const wasapi::CapturePacketTimeline::Counts& capture = ports_[1].captureTimeline.counts();
 		wchar_t level[96] = {};
@@ -1829,7 +1824,7 @@ namespace eapo::asio
 			std::swprintf(level, std::size(level), L"the input level settled at %.0f frames and is kept at %u", follower_.settledLevel(), follower_.targetFrames());
 		else
 			std::swprintf(level, std::size(level), L"the stream stopped before the input level settled, aiming at %u frames", follower_.targetFrames());
-		LogF(L"ASIO two devices: %llu periods of %ld frames at %u Hz, recording packets of %u frames; the largest arrival was %u frames and the latest playback event %u frames off its period; "
+		LogF(L"ASIO two devices: %llu periods of %ld frames at %u Hz, recording packets of %u frames; it reckons with arrivals of up to %u frames and playback events up to %u frames off their period, from this run or an earlier one; "
 			L"%s; after settling %llu frames of silence were held, %llu dropped and %llu repeated; "
 			L"%llu input underruns, %llu output misses, %llu slow events, %llu frames the recorder skipped; playback events every %llu us on average, %llu us at most",
 			static_cast<unsigned long long>(counters_.periods - atStart.periods), frames_, rate_, followerPacketFrames_,
@@ -1925,17 +1920,26 @@ namespace eapo::asio
 				break;
 			if (waited == WAIT_OBJECT_0 + 2)
 			{
+				deviceResult_ = S_OK;
 				drainCapture(in);
+				// A recorder that went away ends the stream here as it does
+				// at a playback event.
+				if (deviceResult_ == AUDCLNT_E_DEVICE_INVALIDATED)
+				{
+					setError("The device went away; it may have been unplugged");
+					break;
+				}
 				// The recorder's events must not hide a playback device that
-				// stopped signalling: that silence still counts as a timeout.
+				// stopped signalling: every `eventWaitMs` without a playback
+				// event still counts as one timeout, whichever wait noticed.
 				const uint64_t drained = Clock::nanoseconds();
 				if (drained - lastClockNanos < static_cast<uint64_t>(wasapi::eventWaitMs) * 1000000ull)
 					continue;
-				lastClockNanos = drained;
 				waited = WAIT_TIMEOUT;
 			}
 			if (waited == WAIT_TIMEOUT)
 			{
+				lastClockNanos = Clock::nanoseconds();
 				// A device that was unplugged stops signalling; after a
 				// few silent waits the stream ends and the host is asked
 				// for a reset below, as for any other device failure.
@@ -1998,6 +2002,7 @@ namespace eapo::asio
 				clock = out.endpoint != nullptr ? out.endpoint->event() : in.endpoint->event();
 				if (recorder != nullptr)
 					recorder = in.endpoint->event();
+				lastClockNanos = Clock::nanoseconds();
 				devicePeriodNanos = periodNanos * calibrator.factor();
 				previousEvent = 0;
 				// The reopened period is judged again: a cable whose cycle

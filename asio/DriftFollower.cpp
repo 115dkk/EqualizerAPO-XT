@@ -10,18 +10,18 @@
 
 namespace eapo::asio::wasapi
 {
-	void DriftFollower::reset(unsigned rate, unsigned periodFrames, unsigned devicePeriodFrames, unsigned packetFrames,
-		unsigned learnedArrivalFrames, unsigned learnedLateFrames) noexcept
+	void DriftFollower::reset(unsigned rate, unsigned periodFrames, unsigned devicePeriodFrames, unsigned packetFrames, const Start& start) noexcept
 	{
 		*this = DriftFollower();
 		rate_ = rate;
 		periodFrames_ = periodFrames;
 		devicePeriodFrames_ = devicePeriodFrames;
 		bridge_ = periodFrames != 0 ? std::max(1u, devicePeriodFrames / periodFrames) : 1u;
-		maxPacket_ = std::max(packetFrames, learnedArrivalFrames);
-		seenLateFrames_ = learnedLateFrames;
-		lateFrames_ = std::max(static_cast<unsigned>(static_cast<double>(rate) * driftExpectedLateSeconds + 0.5), learnedLateFrames);
-		provisionalTarget_ = devicePeriodFrames + maxPacket_ + margin();
+		targetLimit_ = start.targetLimitFrames;
+		maxPacket_ = std::max(packetFrames, start.arrivalFrames);
+		seenLateFrames_ = start.lateFrames;
+		lateFrames_ = std::max(static_cast<unsigned>(static_cast<double>(rate) * driftExpectedLateSeconds + 0.5), start.lateFrames);
+		provisionalTarget_ = limited(devicePeriodFrames + maxPacket_ + margin());
 		target_ = provisionalTarget_;
 		// One second of takes.
 		settleCalls_ = periodFrames != 0 ? std::max(1u, rate / periodFrames) : 1u;
@@ -100,12 +100,17 @@ namespace eapo::asio::wasapi
 	{
 		if (seenLateFrames_ > lateFrames_)
 			lateFrames_ = seenLateFrames_;
-		const unsigned target = devicePeriodFrames_ + maxPacket_ + margin();
+		const unsigned target = limited(devicePeriodFrames_ + maxPacket_ + margin());
 		if (target <= target_)
 			return;
 		target_ = target;
 		if (target > provisionalTarget_)
 			targetRaised_ = true;
+	}
+
+	unsigned DriftFollower::limited(unsigned target) const noexcept
+	{
+		return targetLimit_ != 0 && target > targetLimit_ ? targetLimit_ : target;
 	}
 
 	void DriftFollower::startSettling() noexcept
@@ -255,7 +260,7 @@ namespace eapo::asio::wasapi
 				// clearly short of this one.
 				if (mean - target > arrival / 4.0)
 					targetRaised_ = true;
-				target_ = static_cast<unsigned>(mean + 0.5);
+				target_ = limited(static_cast<unsigned>(mean + 0.5));
 			}
 			return adjustment;
 		}

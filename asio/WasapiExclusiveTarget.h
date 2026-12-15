@@ -500,8 +500,7 @@ namespace eapo::asio
 		wasapi::DriftFollower follower_;
 		// The largest arrival and the latest event a settled follower saw, and
 		// the stream it saw them on: the next start of that stream begins with it.
-		unsigned learnedArrival_ = 0;
-		unsigned learnedLate_ = 0;
+		wasapi::DriftFollower::Start learnedStart_;
 		unsigned learnedRate_ = 0;
 		long learnedDeviceFrames_ = 0;
 		unsigned learnedPacketFrames_ = 0;

@@ -170,6 +170,7 @@ namespace
 				{
 					out.settleCall = call;
 					out.alignmentDrop = adjust.drop;
+					out.heldAfter += adjust.hold;   // the alignment's first period of silence
 				}
 				if (adjust.drop > 1)
 				{
@@ -508,10 +509,11 @@ namespace
 
 	// A measurement over two devices (#658): 96 kHz, a 1024-frame buffer and
 	// a microphone that delivers 960-frame packets, 19 ppm slow. Two packets
-	// come in every sixteenth playback interval, each read when it came:
+	// come in every fifteenth playback interval, each read when it came:
 	// the target stays a period and a packet and a half (1024 + 960 + 480),
-	// nothing is held or dropped at the end of settling, and the only
-	// corrections are what the drift asks, 19e-6 x 96000 x 29 = 53 frames.
+	// nothing is held or dropped at the end of settling, and the drift,
+	// 19e-6 x 96000 x 29 = 53 frames, stays inside the band of 60 or just
+	// leaves it: a few repeated frames at most.
 	// Read only at the playback events, the two packets were one arrival:
 	// the target rose to 3904 a second after the start and 1441 frames of
 	// silence went into the sweep.
@@ -597,7 +599,10 @@ namespace
 		harness.expectEqual(follower.targetFrames(), 728u, "the target is one period, one arrival and the margin");
 
 		wasapi::DriftFollower next;
-		next.reset(48000, 128, 128, 128, follower.largestArrivalFrames(), follower.latestEventFrames());
+		wasapi::DriftFollower::Start learned;
+		learned.arrivalFrames = follower.largestArrivalFrames();
+		learned.lateFrames = follower.latestEventFrames();
+		next.reset(48000, 128, 128, 128, learned);
 		harness.expectEqual(next.targetFrames(), 728u, "the next start begins on the learned target");
 		harness.expectFalse(next.targetRaised(), "and has nothing to announce");
 
@@ -620,6 +625,19 @@ namespace
 		bursty.packet(256, now + 2000000ull, now + 2000000ull, 128);
 		bursty.beforeTake(512, now + 2666667ull);
 		harness.expectEqual(bursty.largestArrivalFrames(), 512u, "two bursts between two playback events are one arrival of 512 frames");
+
+		// What one stalled second taught must stay reachable: the target
+		// never passes what the queue can hold.
+		wasapi::DriftFollower limitedFollower;
+		wasapi::DriftFollower::Start stalled;
+		stalled.arrivalFrames = 2400;
+		stalled.lateFrames = 2144;
+		stalled.targetLimitFrames = 4544;
+		limitedFollower.reset(48000, 256, 256, 480, stalled);
+		harness.expectEqual(limitedFollower.targetFrames(), 4544u, "a learned target is held to what the queue can hold");
+		limitedFollower.packet(480, 0, now);
+		limitedFollower.beforeTake(4600, now);
+		harness.expectEqual(limitedFollower.targetFrames(), 4544u, "and the pre-roll does not raise it past that");
 	}
 
 	// Playback events that come off their period (#658): one that wakes late
@@ -649,7 +667,10 @@ namespace
 
 		// 128 + 480 + (192 + 48 + 120): the late event, its band and a quarter packet.
 		wasapi::DriftFollower next;
-		next.reset(48000, 128, 128, 480, follower.largestArrivalFrames(), follower.latestEventFrames());
+		wasapi::DriftFollower::Start learned;
+		learned.arrivalFrames = follower.largestArrivalFrames();
+		learned.lateFrames = follower.latestEventFrames();
+		next.reset(48000, 128, 128, 480, learned);
 		harness.expectEqual(next.targetFrames(), 968u, "the next start keeps the late event, its band and a quarter packet above a period and a packet");
 	}
 

@@ -161,7 +161,7 @@ namespace
 			"          [--expect-sha256 hex] [--expect-first-sha256 hex] [--expect-input-sha256 hex] [--max-late N] [--trace-slow us] [--no-reference] [--beyond-float32]\n"
 			"          [--seconds 10] [--tone] [--sine Hz]   (live targets only)\n"
 			"          [--latency-capture {capture endpoint GUID}] [--click-interval-ms 500] [--latency-csv <path>]\n"
-			"          [--follower-trace-ms N] [--follower-starts 1]   (wasapi targets with two devices)\n", stderr);
+			"          [--follower-trace-ms N [--follower-starts 1]]   (wasapi targets with two devices)\n", stderr);
 	}
 
 	bool parse(int argc, wchar_t** argv, Arguments& a)
@@ -1233,6 +1233,7 @@ namespace
 			wrapper->disposeBuffers();
 			return 2;
 		}
+		bool restartFailed = false;
 		if (capture != nullptr)
 			WaitForSingleObject(capture->failedEvent.get(), static_cast<DWORD>(a.seconds * 1000.0));
 		else if (a.followerTraceMs > 0 && traceTarget != nullptr)
@@ -1251,6 +1252,7 @@ namespace
 					if (wrapper->start() != ASE_OK)
 					{
 						std::fprintf(stderr, "AsioProbe: start %ld failed\n", run);
+						restartFailed = true;
 						break;
 					}
 				}
@@ -1282,7 +1284,7 @@ namespace
 		if (staticWrapper != nullptr)
 			stats = staticWrapper->stats();
 
-		int result = host.switches() > 0 ? 0 : 2;
+		int result = host.switches() > 0 && !restartFailed ? 0 : 2;
 		if (capture != nullptr)
 		{
 			if (FAILED(capture->error))

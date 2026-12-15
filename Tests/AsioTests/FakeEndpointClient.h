@@ -232,6 +232,8 @@ namespace asiotest
 		const std::vector<BYTE>& buffer() const noexcept {return buffer_;}
 		unsigned validBits() const noexcept {return validBits_;}
 
+		// Capture packets handed out since the last start; read it after the stream stopped.
+		uint64_t packetsTaken() const noexcept {return packetsTaken_;}
 		unsigned initializeCalls() const noexcept {return initializeCalls_.load(std::memory_order_relaxed);}
 		unsigned startCalls() const noexcept {return startCalls_.load(std::memory_order_relaxed);}
 		unsigned releaseCalls() const noexcept {return releaseCalls_.load(std::memory_order_relaxed);}
