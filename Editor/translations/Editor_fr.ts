@@ -4191,8 +4191,8 @@ Voulez-vous exécuter l’application Device Selector (Sélecteur de périphéri
     </message>
     <message>
         <location filename="../widgets/cards/SpatialObjectsCardEditor.cpp" line="323"/>
-        <source>Windows is playing the spatial sound itself. This line renders it only while the device runs at 48 kHz.</source>
-        <translation>Windows restitue lui-même le son spatial. Cette ligne ne le traite que si le périphérique fonctionne à 48 kHz.</translation>
+        <source>Windows is playing the spatial sound itself. This line could not match it to the device&apos;s sample rate or buffer length.</source>
+        <translation>Windows restitue lui-même le son spatial. Cette ligne n&apos;a pas pu l&apos;adapter à la fréquence d&apos;échantillonnage ou à la taille de tampon du périphérique.</translation>
     </message>
     <message>
         <location filename="../widgets/cards/SpatialObjectsCardEditor.cpp" line="327"/>

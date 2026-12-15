@@ -4175,8 +4175,8 @@ Möchten Sie die Device Selector-Anwendung starten, um das Problem zu beheben?</
     </message>
     <message>
         <location filename="../widgets/cards/SpatialObjectsCardEditor.cpp" line="323"/>
-        <source>Windows is playing the spatial sound itself. This line renders it only while the device runs at 48 kHz.</source>
-        <translation>Windows gibt den Raumklang selbst wieder. Diese Zeile verarbeitet ihn nur, wenn das Gerät mit 48 kHz arbeitet.</translation>
+        <source>Windows is playing the spatial sound itself. This line could not match it to the device&apos;s sample rate or buffer length.</source>
+        <translation>Windows gibt den Raumklang selbst wieder. Diese Zeile konnte ihn nicht an die Abtastrate oder die Pufferlänge des Geräts anpassen.</translation>
     </message>
     <message>
         <location filename="../widgets/cards/SpatialObjectsCardEditor.cpp" line="327"/>

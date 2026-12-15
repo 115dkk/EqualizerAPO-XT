@@ -4215,8 +4215,8 @@ This folder is now the one the audio pipeline reads. The previous folder is no l
     </message>
     <message>
         <location filename="../widgets/cards/SpatialObjectsCardEditor.cpp" line="323"/>
-        <source>Windows is playing the spatial sound itself. This line renders it only while the device runs at 48 kHz.</source>
-        <translation>Windows가 공간 음향을 직접 재생하고 있습니다. 이 줄에서는 장치의 샘플링 주파수가 48 kHz일 때만 공간 음향을 처리합니다.</translation>
+        <source>Windows is playing the spatial sound itself. This line could not match it to the device&apos;s sample rate or buffer length.</source>
+        <translation>Windows가 공간 음향을 직접 재생하고 있습니다. 장치의 샘플링 주파수나 버퍼 길이가 맞지 않아 이 줄에서 공간 음향을 처리하지 못했습니다.</translation>
     </message>
     <message>
         <location filename="../widgets/cards/SpatialObjectsCardEditor.cpp" line="327"/>

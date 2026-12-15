@@ -8,6 +8,12 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
 
 ## Unreleased
 
+- **공간 음향 객체가 장치의 샘플레이트에서도 재생됩니다.** 44.1, 96, 192 kHz
+  장치에서는 `SpatialObjects:` 줄이 아무것도 하지 않아 Windows가 공간 음향을
+  그대로 재생했습니다. 이제 Equalizer APO가 객체를 지정한 스피커 배치로 렌더한
+  뒤 그 채널을 장치의 레이트로 변환합니다. 일반 재생은 늦어지지 않고, 48 kHz
+  장치에서는 달라지는 것이 없습니다. (#PR)
+
 ## v2.101.2 — 2026-12-15
 
 - **Benchmark 창, Device Selector, Editor의 대화상자에 테두리와 그림자가
