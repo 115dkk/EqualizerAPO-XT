@@ -10,15 +10,20 @@
 #include <QDialog>
 #include <QEvent>
 #include <QLayout>
+#include <QOperatingSystemVersion>
+#include <QPainter>
+#include <QRegion>
 
 #define WIN32_LEAN_AND_MEAN
 #include <QtGlobal>
 #ifdef Q_OS_WIN
 #include <windows.h>
 #include <windowsx.h>
+#include <dwmapi.h>
 #endif
 
 #include "TitleBar.h"
+#include "TitleBarSkin.h"
 #include "Editor/phone/PhoneLayout.h"
 #ifdef Q_OS_WIN
 #include "Editor/helpers/WindowFrameHitTest.h"
@@ -54,11 +59,56 @@ DialogChrome::DialogChrome(QDialog* dialog)
 	// before Qt destroys the native window.
 	dialog->installEventFilter(this);
 
-	// Recalculate the non-client area now that WM_NCCALCSIZE is handled.
+	applyFrame();
+	updateOutline();
+}
+
+void DialogChrome::applyFrame()
+{
 #ifdef Q_OS_WIN
-	SetWindowPos(reinterpret_cast<HWND>(hostWinId), nullptr, 0, 0, 0, 0,
+	const HWND hwnd = reinterpret_cast<HWND>(hostWinId);
+	// A frame that reaches one pixel into the client area: DWM draws a
+	// window's shadow only around a frame, and WM_NCCALCSIZE leaves none.
+	const MARGINS shadowFrame = {1, 1, 1, 1};
+	DwmExtendFrameIntoClientArea(hwnd, &shadowFrame);
+	// Recalculate the non-client area now that WM_NCCALCSIZE is handled.
+	SetWindowPos(hwnd, nullptr, 0, 0, 0, 0,
 		SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
 #endif
+}
+
+bool DialogChrome::outlines() const
+{
+	// Windows 11 draws its own border around a window with a frame, and a
+	// test may ask for the line on any system to look at it.
+	if (qEnvironmentVariableIsSet("EAPO_FORCE_WINDOW_OUTLINE"))
+		return dialog != nullptr && !dialog->isMaximized() && !dialog->isFullScreen();
+#ifdef Q_OS_WIN
+	return dialog != nullptr && QOperatingSystemVersion::current() < QOperatingSystemVersion::Windows11
+		&& !dialog->isMaximized() && !dialog->isFullScreen();
+#else
+	return false;
+#endif
+}
+
+void DialogChrome::updateOutline()
+{
+	// The layout, and the caption strip it carries as its menu bar, sit
+	// inside the dialog's contents rectangle; the margin is the line.
+	const int edge = outlines() ? 1 : 0;
+	const QMargins margins(edge, edge, edge, edge);
+	if (dialog->contentsMargins() != margins)
+		dialog->setContentsMargins(margins);
+	dialog->update();
+}
+
+void DialogChrome::paintOutline()
+{
+	const TitleBarSkin* skin = TitleBarSkin::current();
+	const QColor edge = skin != nullptr ? skin->windowEdge(dialog->isActiveWindow()) : dialog->palette().color(QPalette::Mid);
+	QPainter painter(dialog);
+	for (const QRect& part : QRegion(dialog->rect()).subtracted(QRegion(dialog->contentsRect())))
+		painter.fillRect(part, edge);
 }
 
 DialogChrome::~DialogChrome()
@@ -91,6 +141,24 @@ bool DialogChrome::eventFilter(QObject* watched, QEvent* event)
 		{
 			hostWinId = dialog->winId();
 			setNativeFilter(true);
+			// A dialog shown again may have a new native window.
+			applyFrame();
+			updateOutline();
+		}
+		else if (event->type() == QEvent::WindowStateChange || event->type() == QEvent::ActivationChange)
+		{
+			updateOutline();
+		}
+		else if (event->type() == QEvent::Paint && !paintingDialog && outlines())
+		{
+			// The dialog paints itself first, then the line goes over its
+			// margin: a filter runs before the dialog's own handler, so the
+			// event is delivered here and marked handled.
+			paintingDialog = true;
+			static_cast<QObject*>(dialog)->event(event);
+			paintOutline();
+			paintingDialog = false;
+			return true;
 		}
 	}
 	return QObject::eventFilter(watched, event);

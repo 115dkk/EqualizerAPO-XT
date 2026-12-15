@@ -161,8 +161,8 @@
     </message>
     <message>
         <location filename="../BenchScenes.cpp" line="179"/>
-        <source>Stopped at %1 of %2 seconds, so there is no verdict</source>
-        <translation>%2초 가운데 %1초에서 중지해 판정하지 않았습니다</translation>
+        <source>Measurement stopped</source>
+        <translation>측정을 중지했습니다</translation>
     </message>
     <message>
         <location filename="../BenchScenes.cpp" line="146"/>

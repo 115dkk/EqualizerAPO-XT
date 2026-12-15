@@ -125,7 +125,7 @@ BenchScene BenchFixtures::scene(const QString& name)
 		const QVector<float> values = trace(7, 132, 0.62, 0.22, 0.05, 1.7);
 		const BenchFigures f = figures(values, 0.6, 6.4, 208, 0, -3.1, true);
 		s.chart = BenchScenes::chart(values, false, 10.0, 30.0);
-		s.verdict = BenchScenes::stopped(f);
+		s.verdict = BenchScenes::stopped();
 		s.readouts = BenchScenes::readouts(f);
 	}
 	else if (name == QStringLiteral("passed") || name == QStringLiteral("saving") || name == QStringLiteral("saved")

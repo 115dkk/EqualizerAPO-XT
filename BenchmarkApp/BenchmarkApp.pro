@@ -142,7 +142,7 @@ isEmpty(HIGHWAY_INCLUDE) {
 
 INCLUDEPATH += $$PWD/.. $$LIBSNDFILE_INCLUDE $$FFTW_INCLUDE $$MUPARSERX_INCLUDE $$VST3_SDK $$HIGHWAY_INCLUDE
 
-LIBS += Kernel32.lib version.lib Shlwapi.lib user32.lib advapi32.lib ole32.lib avrt.lib shell32.lib uuid.lib authz.lib crypt32.lib dbghelp.lib winmm.lib
+LIBS += dwmapi.lib Kernel32.lib version.lib Shlwapi.lib user32.lib advapi32.lib ole32.lib avrt.lib shell32.lib uuid.lib authz.lib crypt32.lib dbghelp.lib winmm.lib
 LIBS += sndfile.lib libfftw3.lib muparserx.lib
 QMAKE_LIBDIR += $$LIBSNDFILE_LIB $$FFTW_LIB $$MUPARSERX_LIB
 

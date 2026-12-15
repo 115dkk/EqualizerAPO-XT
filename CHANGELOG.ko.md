@@ -8,6 +8,16 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
 
 ## Unreleased
 
+- **Benchmark 창, Device Selector, Editor의 대화상자에 테두리와 그림자가
+  생깁니다.** 제목 표시줄을 직접 표시하는 창에는 테두리도 그림자도 없어서,
+  Stock Flat의 Benchmark 창 같은 밝은 창은 뒤에 겹친 밝은 창과 경계 없이 붙어
+  보였습니다. 이제 Editor 메인 창이 v2.95.1부터 받던 처리를 같이 받습니다.
+  Windows가 그림자를 다시 표시하고(Windows 11에서는 테두리도), Windows
+  10에서는 창이 스킨 색으로 1픽셀 테두리를 직접 표시합니다(다른 창이 활성화되면
+  더 옅어집니다). 화면에서는 확인하지 못했습니다.
+  중지한 측정에는 이제 '측정을 중지했습니다'만 표시합니다
+  ([#660](https://github.com/115dkk/EqualizerAPO-XT/pull/660)).
+
 ## v2.101.1 — 2026-12-15
 
 - **마이크를 따로 쓰는 ASIO 항목: 재생 버퍼가 길어도 녹음이 유실되지 않고,

@@ -37,6 +37,11 @@ public:
 
 	virtual QColor ink() const = 0;
 	virtual void paintChrome(QPainter& painter, const QRect& rect) const = 0;
+	// The one-pixel edge around a window that draws its own caption, where
+	// Windows draws none: the skin's control edge while the window is
+	// active, its lighter strong border while another window is, as the
+	// native border steps back (WindowOutline, DialogChrome).
+	virtual QColor windowEdge(bool active) const = 0;
 
 signals:
 	// The skin or its mode changed; captions re-tint their glyphs.

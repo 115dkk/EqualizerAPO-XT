@@ -120,7 +120,7 @@ TRANSLATIONS += \
 INCLUDEPATH += $$PWD/..
 
 # Link against Common library and Windows libraries
-LIBS += Kernel32.lib version.lib Shlwapi.lib authz.lib user32.lib advapi32.lib crypt32.lib Dbghelp.lib
+LIBS += dwmapi.lib Kernel32.lib version.lib Shlwapi.lib authz.lib user32.lib advapi32.lib crypt32.lib Dbghelp.lib
 
 # Include Common.lib
 LIBS += Common.lib

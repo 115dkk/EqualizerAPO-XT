@@ -126,8 +126,8 @@
     </message>
     <message>
         <location filename="../BenchScenes.cpp" line="179"/>
-        <source>Stopped at %1 of %2 seconds, so there is no verdict</source>
-        <translation>测量在 %1 秒时停止，未完成预定的 %2 秒，因此无法判定</translation>
+        <source>Measurement stopped</source>
+        <translation>已停止测量</translation>
     </message>
     <message>
         <location filename="../BenchScenes.cpp" line="188"/>

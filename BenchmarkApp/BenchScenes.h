@@ -66,7 +66,7 @@ QString progressText(double doneSeconds, double seconds);
 QString responseProgressText(double fraction);
 
 DevicePanelState verdict(const BenchFigures& figures, bool dropouts, bool tight, bool clipping);
-DevicePanelState stopped(const BenchFigures& figures);
+DevicePanelState stopped();
 // The file itself cannot be read (unsaved, moved, locked).
 DevicePanelState unreadable(const QString& systemText);
 // The file was read and a line of it refused to set up. rootName is the

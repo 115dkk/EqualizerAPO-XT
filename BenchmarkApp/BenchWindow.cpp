@@ -551,7 +551,7 @@ void BenchWindow::sessionFinished()
 	s.chart = BenchScenes::chart(live.slotMs, false, f.limitMs, runSeconds);
 	s.readouts = BenchScenes::readouts(f);
 	if (result.stopped)
-		s.verdict = BenchScenes::stopped(f);
+		s.verdict = BenchScenes::stopped();
 	else
 	{
 		s.verdict = BenchScenes::verdict(f, result.verdict.dropouts, result.verdict.tight, result.verdict.clipping);

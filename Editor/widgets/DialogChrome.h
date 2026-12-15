@@ -59,6 +59,15 @@ private:
 	~DialogChrome() override;
 
 	void setNativeFilter(bool installed);
+	// The window's edge: a one-pixel DWM frame, which gives the dialog the
+	// shadow (and on Windows 11 the border) a captionless client area
+	// loses, and before Windows 11 a one-pixel line in the skin's colour
+	// around the dialog (outlines). Without them a light dialog ran into a
+	// light window behind it, as the main window did before #608.
+	void applyFrame();
+	bool outlines() const;
+	void updateOutline();
+	void paintOutline();
 
 	QDialog* dialog = nullptr;
 	TitleBar* titleBar = nullptr;
@@ -68,4 +77,5 @@ private:
 	// eventFilter note above).
 	quintptr hostWinId = 0;
 	bool nativeFilterInstalled = false;
+	bool paintingDialog = false;
 };

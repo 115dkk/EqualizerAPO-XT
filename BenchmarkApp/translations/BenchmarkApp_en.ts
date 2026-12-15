@@ -126,7 +126,7 @@
     </message>
     <message>
         <location filename="../BenchScenes.cpp" line="179"/>
-        <source>Stopped at %1 of %2 seconds, so there is no verdict</source>
+        <source>Measurement stopped</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

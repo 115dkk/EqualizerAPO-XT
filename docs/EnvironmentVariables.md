@@ -52,6 +52,12 @@ variables and do not belong in this list.
   `--frame-hittest-test` probe open after its checks, with the native child
   cascade still in place, so the title bar and the edges can be dragged by
   hand. Never set in CI.
+- `EAPO_FORCE_WINDOW_OUTLINE` — a review tool: set to anything, it makes the
+  dialogs that draw their own caption (`Editor/widgets/DialogChrome.cpp`: the
+  Editor's dialogs and file dialog, the Device Selector, the Benchmark
+  window) paint the one-pixel window edge they paint before Windows 11, on
+  any system and on the offscreen platform, so the edge can be looked at in
+  rendered pictures.
 - `EAPO_GALLERY_LANG` — renders the gallery with a shipped translation
   (for example `ko`) instead of the default untranslated English, to judge
   translated typography.

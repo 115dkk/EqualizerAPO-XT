@@ -172,12 +172,13 @@ DevicePanelState BenchScenes::verdict(const BenchFigures& figures, bool dropouts
 	return state;
 }
 
-DevicePanelState BenchScenes::stopped(const BenchFigures& figures)
+DevicePanelState BenchScenes::stopped()
 {
+	// Only that: the chart shows how far the run got, and a run that was
+	// stopped has no verdict to explain away.
 	DevicePanelState state;
 	state.tone = DeviceReport::Unchecked;
-	state.title = Bench::tr("Stopped at %1 of %2 seconds, so there is no verdict")
-		.arg(QString::number(int(figures.measuredSeconds)), limitText(figures.seconds));
+	state.title = Bench::tr("Measurement stopped");
 	return state;
 }
 
