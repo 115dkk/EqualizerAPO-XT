@@ -242,7 +242,7 @@ driver, as a measurement program does.
 Measured on the maintainer's PC (2026-12-15, a USB DAC playing, virtual
 recording endpoints, 48 kHz and once 96 kHz): a recording endpoint that
 delivers one packet per event lost no sample, never ran dry and was not
-corrected in any of 44 starts at 256 to 2048 frames, where v2.101.0 lost 7%
+corrected in more than 40 starts at 256 to 2048 frames, where v2.101.0 lost 7%
 of the recording at 512 frames and half of it at 1024. Three endpoints that
 deliver in bursts were aligned once in most first starts and ran dry up to
 once in the first tenth of a second of some; from the second start on the
