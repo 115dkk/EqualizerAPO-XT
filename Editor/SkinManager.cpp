@@ -5,6 +5,7 @@
 */
 
 #include "SkinManager.h"
+#include "Editor/widgets/WindowOutline.h"
 
 #include <QApplication>
 #include <QColor>
@@ -44,6 +45,11 @@ public:
 	void paintChrome(QPainter& painter, const QRect& rect) const override
 	{
 		manager->paintTitleBarChrome(painter, rect);
+	}
+
+	QColor windowEdge(bool active) const override
+	{
+		return WindowOutline::color(manager->tokens(), active);
 	}
 
 private:

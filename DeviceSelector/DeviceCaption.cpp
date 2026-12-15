@@ -34,6 +34,13 @@ public:
 	{
 		DeviceSkinPainter::active()->paintTitleBarChrome(painter, rect, DeviceSkinPainter::activeTokens());
 	}
+
+	// The Editor's rule (WindowOutline::color), from this program's tokens.
+	QColor windowEdge(bool active) const override
+	{
+		const SkinTokens& tokens = DeviceSkinPainter::activeTokens();
+		return QColor(active ? tokens.controlEdge : tokens.borderStrong);
+	}
 };
 
 bool mountingEnabled = false;

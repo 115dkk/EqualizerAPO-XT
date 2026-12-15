@@ -126,8 +126,8 @@
     </message>
     <message>
         <location filename="../BenchScenes.cpp" line="179"/>
-        <source>Stopped at %1 of %2 seconds, so there is no verdict</source>
-        <translation>Arrêt à %1 secondes sur %2, sans conclusion</translation>
+        <source>Measurement stopped</source>
+        <translation>Mesure arrêtée</translation>
     </message>
     <message>
         <location filename="../BenchScenes.cpp" line="188"/>

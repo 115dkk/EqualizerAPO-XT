@@ -14,6 +14,18 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+- **The Benchmark window, the Device Selector and the Editor's dialogs get
+  their edge and shadow back.** Windows that draw their own caption had no
+  border and no shadow of their own, so a light one, the Benchmark window in
+  Stock Flat for instance, ran into a light window behind it. They now get
+  the treatment the Editor's main window has had since v2.95.1: Windows draws
+  the shadow again (and on Windows 11 its border), and on Windows 10 the
+  window draws a one-pixel edge in the skin's colours, lighter while another
+  window is active. Not checked on a screen.
+  A measurement that was stopped now says "Measurement stopped" and nothing
+  else
+  ([#660](https://github.com/115dkk/EqualizerAPO-XT/pull/660)).
+
 ## v2.101.1 — 2026-12-15
 
 - **ASIO entries with a separate microphone: a long playback buffer no longer
