@@ -365,7 +365,7 @@ SpatialObjects: Speakers L -45 0 R 45 0 RL -135 0 RR 135 0 LowFrequency 0.5
 
 Only objects are taken. Ordinary playback (music, video, a game that outputs stereo or 5.1) does not travel as objects and passes through unchanged. That includes Dolby Atmos music files: a player decodes their channel core and plays it as ordinary channels.
 
-It works on Windows 11 24H2 (audio engine `audiodg.exe` 10.0.26100.9587 to 10.0.26100.10248), x64, on one 48 kHz device at a time. Anywhere else the line does nothing and Windows plays spatial sound as before; the Editor's Spatial objects card says which case applies, and shows where the objects are while they play. A Windows update that changes the audio engine switches this off until a release supports the new build.
+It works on Windows 11 24H2 (audio engine `audiodg.exe` 10.0.26100.9587 to 10.0.26100.10248), x64, on one device at a time. Windows delivers objects at 48 kHz. At other device rates, Equalizer APO converts the rendered channels to the device rate, delaying only the spatial sound (2.42 ms at 44.1 kHz, 2.22 ms at 96 kHz) and leaving ordinary playback undelayed. On unsupported systems or when the object and device buffers cover different lengths of time, Windows plays spatial sound as before; the Editor's Spatial objects card says which case applies, and shows where the objects are while they play. A Windows update that changes the audio engine switches this off until a release supports the new build.
 
 Not verified yet: a real game (the tests used a test program that plays moving objects), two devices passing the role between them while both play, and spatial formats other than Windows Sonic such as Dolby Atmos for Headphones.
 

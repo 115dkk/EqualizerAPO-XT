@@ -97,6 +97,7 @@ with the trade stated beside it.
 | `Hilbert:` | 512 samples on the shifted channels and on the channels named in `Align=`. | Configuration |
 | `Send:` `Latency=` | D between the sending and the receiving device. Default: two processing periods of the sender. With `Compensate=` (default on) the sender's own channels are delayed by D so both devices stay together. | Configuration, Send card |
 | "Resample received audio" | None beyond D: the resampler's 48-frame delay is counted inside D. The smallest D that can be asked for grows by that much. | Device Selector |
+| `SpatialObjects:` | None at 48 kHz. At other device rates, conversion delays only the object audio (2.42 ms at 44.1 kHz, 2.22 ms at 96 kHz). The channels passing through are not delayed. | Configuration |
 | A linear-phase impulse response | Half its length. A property of the response. | The file the user loads |
 | ASIO wrapper: buffered (default) or "Remove the buffer" | Buffered adds one ASIO buffer and reports it to the application. Removing it adds none; a block that is not ready in time is then played unprocessed. | Device Selector |
 | ASIO entry: "Allow resampling" (off by default) | Only while the application's rate differs from the device's: the conversion filter's delay in each direction (2.41 ms for 44.1 kHz audio on a 48 kHz device), and on input one application buffer and two frames more. Both are reported to the application. At equal rates nothing is converted and nothing is added. | Device Selector |
