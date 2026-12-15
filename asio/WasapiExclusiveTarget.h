@@ -424,6 +424,9 @@ namespace eapo::asio
 			// count growing, without an input underrun.
 			uint64_t followerHeldFrames = 0;
 			uint64_t followerTargetFrames = 0;
+			uint64_t followerSettledLevel = 0;   // the mean level of the settling second, in frames; 0 until settled
+			uint64_t followerArrivalFrames = 0;  // the largest arrival the follower reckons with
+			uint64_t followerLateFrames = 0;     // how far a playback event came off its period
 			uint64_t driftDroppedFrames = 0;
 			uint64_t driftRepeatedFrames = 0;
 		};
@@ -484,6 +487,7 @@ namespace eapo::asio
 		void commitOutput(long half) noexcept;
 		void drainCapture(Port& port) noexcept;
 		void resetFollower(long frames, long deviceFrames, unsigned packetFrames) noexcept;
+		void closeFollowerRun(const Counters& atStart, const wasapi::CapturePacketTimeline::Counts& captureAtStart) noexcept;
 		void setError(const char* message) noexcept;
 		void fillTimeInfo(ASIOTime& time) const noexcept;
 
@@ -494,6 +498,14 @@ namespace eapo::asio
 		// from createBuffers, which runs while no stream thread does.
 		bool followerMode_ = false;
 		wasapi::DriftFollower follower_;
+		// The largest arrival and the latest event a settled follower saw, and
+		// the stream it saw them on: the next start of that stream begins with it.
+		wasapi::DriftFollower::Start learnedStart_;
+		unsigned learnedRate_ = 0;
+		long learnedDeviceFrames_ = 0;
+		unsigned learnedPacketFrames_ = 0;
+		long followerDeviceFrames_ = 0;       // the stream the follower was last reset for
+		unsigned followerPacketFrames_ = 0;
 		std::atomic<long> followerTarget_{0};   // follower_.targetFrames() for getLatencies on the host's thread
 		uint64_t eventNanos_ = 0;               // stream thread: when the current playback event came
 		bool initialized_ = false;

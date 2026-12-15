@@ -10,25 +10,26 @@
 
 namespace eapo::asio::wasapi
 {
-	void DriftFollower::reset(unsigned rate, unsigned periodFrames, unsigned devicePeriodFrames, unsigned packetFrames) noexcept
+	void DriftFollower::reset(unsigned rate, unsigned periodFrames, unsigned devicePeriodFrames, unsigned packetFrames, const Start& start) noexcept
 	{
 		*this = DriftFollower();
 		rate_ = rate;
 		periodFrames_ = periodFrames;
 		devicePeriodFrames_ = devicePeriodFrames;
 		bridge_ = periodFrames != 0 ? std::max(1u, devicePeriodFrames / periodFrames) : 1u;
-		maxPacket_ = packetFrames;
-		provisionalTarget_ = devicePeriodFrames + packetFrames + packetFrames / 2;
+		targetLimit_ = start.targetLimitFrames;
+		maxPacket_ = std::max(packetFrames, start.arrivalFrames);
+		seenLateFrames_ = start.lateFrames;
+		lateFrames_ = std::max(static_cast<unsigned>(static_cast<double>(rate) * driftExpectedLateSeconds + 0.5), start.lateFrames);
+		provisionalTarget_ = limited(devicePeriodFrames + maxPacket_ + margin());
 		target_ = provisionalTarget_;
 		// One second of takes.
 		settleCalls_ = periodFrames != 0 ? std::max(1u, rate / periodFrames) : 1u;
 		alpha_ = rate != 0 ? static_cast<double>(periodFrames) / (static_cast<double>(rate) * driftSmoothingSeconds) : 0.0;
 	}
 
-	void DriftFollower::packet(unsigned frames, uint64_t firstFrameNanos, uint64_t observedNanos) noexcept
+	void DriftFollower::packet(unsigned frames, uint64_t firstFrameNanos, uint64_t observedNanos, unsigned largestPacketFrames) noexcept
 	{
-		if (!settled_ && frames > maxPacket_)
-			maxPacket_ = frames;
 		if (firstFrameNanos != 0 && rate_ != 0)
 		{
 			// A packet cannot end after it was taken. A time that would put
@@ -39,25 +40,77 @@ namespace eapo::asio::wasapi
 			// then the end.
 			const uint64_t duration = static_cast<uint64_t>(static_cast<double>(frames) * 1e9 / static_cast<double>(rate_) + 0.5);
 			const uint64_t end = firstFrameNanos + duration;
-			lastPacketEndNanos_ = end <= observedNanos + duration / 2 ? end : std::min(firstFrameNanos, observedNanos);
+			const bool firstFrameTime = end <= observedNanos + duration / 2;
+			lastPacketEndNanos_ = firstFrameTime ? end : std::min(firstFrameNanos, observedNanos);
 		}
 		else
 		{
 			lastPacketEndNanos_ = observedNanos;
 		}
+		// The recorder is read at its own events (#658), so one that hands
+		// over a packet per event is seen packet by packet, and its packet
+		// is the arrival the target covers. One drain with several packets
+		// is a recorder that hands over in bursts (or a stream thread that
+		// came late). The ones seen (VB-Audio Cable A and B, a streaming
+		// microphone) do so irregularly, and with only their largest burst
+		// to go by they ran dry: for them everything that arrives between
+		// two playback events counts as one arrival, as it did when the
+		// recorder was only read at those events.
+		if (largestPacketFrames != 0 && frames > largestPacketFrames)
+			bursts_ = true;
+		if (bursts_)
+			sinceEventFrames_ += frames;
+		if (!settled_ && frames > maxPacket_)
+			maxPacket_ = frames;
 		havePacket_ = true;
 	}
 
-	// The target follows the largest packet seen: one device period, one
-	// packet and half a packet.
+	// What the target keeps above a device period and an arrival: half an
+	// arrival, or, where that is less, what a late playback event takes, the
+	// band the average may stray by (a quarter of that) and a quarter of an
+	// arrival. An event that wakes late finds more in the queue, and the
+	// punctual one after it finds that much less: with 288-frame packets and
+	// events up to 3 ms late, half a packet of margin ran dry. The late
+	// event is the expected one until a later one has been seen.
+	unsigned DriftFollower::margin() const noexcept
+	{
+		return std::max(maxPacket_ / 2, lateFrames_ + lateFrames_ / 4 + maxPacket_ / 4);
+	}
+
+	// The least a start may keep above a device period and an arrival and
+	// still be left where it settled: a quarter of an arrival, or what the
+	// latest event this stream has shown takes, with its band.
+	unsigned DriftFollower::leastMargin() const noexcept
+	{
+		return std::max(maxPacket_ / 4, seenLateFrames_ + seenLateFrames_ / 4);
+	}
+
+	// How far the average may stray from the target before a frame is
+	// corrected. Events that come off their period move the level by as much
+	// with no drift at all, and a quarter of the furthest of them is what
+	// the average of those moves stays within.
+	double DriftFollower::hysteresis() const noexcept
+	{
+		return std::max({driftHysteresisFrames, driftHysteresisPerArrival * static_cast<double>(maxPacket_), static_cast<double>(seenLateFrames_) / 4.0});
+	}
+
+	// The target follows the largest arrival seen and the latest event: one
+	// device period, one arrival and the margin.
 	void DriftFollower::raiseTarget() noexcept
 	{
-		const unsigned target = devicePeriodFrames_ + maxPacket_ + maxPacket_ / 2;
+		if (seenLateFrames_ > lateFrames_)
+			lateFrames_ = seenLateFrames_;
+		const unsigned target = limited(devicePeriodFrames_ + maxPacket_ + margin());
 		if (target <= target_)
 			return;
 		target_ = target;
 		if (target > provisionalTarget_)
 			targetRaised_ = true;
+	}
+
+	unsigned DriftFollower::limited(unsigned target) const noexcept
+	{
+		return targetLimit_ != 0 && target > targetLimit_ ? targetLimit_ : target;
 	}
 
 	void DriftFollower::startSettling() noexcept
@@ -86,6 +139,35 @@ namespace eapo::asio::wasapi
 		}
 		const double level = static_cast<double>(pendingFrames) + undelivered;
 		TakeAdjustment adjustment;
+
+		// How far the playback events come off their period, until settled.
+		// One arrival bounds it: a single stall is not what every start
+		// should wait for.
+		if (!settled_ && nowNanos != lastEventNanos_ && rate_ != 0)
+		{
+			if (lastEventNanos_ != 0 && nowNanos > lastEventNanos_)
+			{
+				const double spacing = static_cast<double>(nowNanos - lastEventNanos_) * static_cast<double>(rate_) / 1e9;
+				// What a recorder that hands over in bursts delivered in
+				// one playback interval. The time before the first event
+				// and a stalled interval are not one: a stream that starts
+				// finds a tenth of a second waiting, and taking that for an
+				// arrival kept 8000 frames of input latency.
+				if (sinceEventFrames_ > maxPacket_ && spacing <= 1.75 * static_cast<double>(devicePeriodFrames_))
+					maxPacket_ = sinceEventFrames_;
+				const double off = spacing > static_cast<double>(devicePeriodFrames_) ? spacing - static_cast<double>(devicePeriodFrames_)
+					: static_cast<double>(devicePeriodFrames_) - spacing;
+				const unsigned late = static_cast<unsigned>(std::min(off, static_cast<double>(maxPacket_)) + 0.5);
+				if (late > seenLateFrames_)
+					seenLateFrames_ = late;
+			}
+			lastEventNanos_ = nowNanos;
+		}
+		if (nowNanos != lastTakeNanos_)
+		{
+			sinceEventFrames_ = 0;
+			lastTakeNanos_ = nowNanos;
+		}
 
 		if (phase_ == Phase::PreRoll)
 		{
@@ -145,26 +227,40 @@ namespace eapo::asio::wasapi
 			if (calls_ < settleCalls_)
 				return adjustment;
 
-			// The end of settling: the mean level seeds the average, and a
-			// start still far from the target is aligned once.
+			// The end of settling: the mean level seeds the average. The
+			// target is a device period and an arrival, which the queue must
+			// hold, and the margin. A start that keeps the least margin is
+			// safe, and one within an arrival above the target still has
+			// room: the follower keeps such a start where it is. Anything
+			// else is aligned once.
 			settled_ = true;
 			phase_ = Phase::Following;
 			raiseTarget();
 			const double mean = settlingSum_ / static_cast<double>(calls_);
 			smoothed_ = mean;
+			settledLevel_ = mean;
 			const double target = static_cast<double>(target_);
-			if (mean - target > static_cast<double>(maxPacket_))
+			const double arrival = static_cast<double>(maxPacket_);
+			if (mean - target > arrival)
 			{
 				adjustment.drop = static_cast<unsigned>(mean - target + 0.5);
 				smoothed_ -= static_cast<double>(adjustment.drop);
 				dropped_ += adjustment.drop;
 			}
-			else if (target - mean > static_cast<double>(maxPacket_) / 2.0)
+			else if (mean < static_cast<double>(devicePeriodFrames_ + maxPacket_ + leastMargin()))
 			{
 				alignmentHold_ = static_cast<unsigned>(target - mean + 0.5);
 				adjustment.hold = holdFor(alignmentHold_);
 				smoothed_ += static_cast<double>(adjustment.hold);
 				held_ += adjustment.hold;
+			}
+			else
+			{
+				// The host is told again only when the level it was told is
+				// clearly short of this one.
+				if (mean - target > arrival / 4.0)
+					targetRaised_ = true;
+				target_ = limited(static_cast<unsigned>(mean + 0.5));
 			}
 			return adjustment;
 		}
@@ -177,14 +273,14 @@ namespace eapo::asio::wasapi
 			held_ += adjustment.hold;
 			return adjustment;
 		}
-		const double hysteresis = std::max(driftHysteresisFrames, driftHysteresisPerArrival * static_cast<double>(maxPacket_));
-		if (smoothed_ > static_cast<double>(target_) + hysteresis)
+		const double band = hysteresis();
+		if (smoothed_ > static_cast<double>(target_) + band)
 		{
 			smoothed_ -= 1.0;
 			dropped_++;
 			adjustment.drop = 1;
 		}
-		else if (smoothed_ < static_cast<double>(target_) - hysteresis)
+		else if (smoothed_ < static_cast<double>(target_) - band)
 		{
 			smoothed_ += 1.0;
 			repeated_++;

@@ -120,36 +120,47 @@ namespace
 		{
 			const double now = base + static_cast<double>(k) * eventNanos;
 			const uint64_t nowNanos = static_cast<uint64_t>(std::llround(now));
-			// Every packet whose burst is complete by now, handed to the
-			// follower as one arrival, as the target's drainCapture does.
-			wasapi::CaptureArrival arrival;
+			// Every packet whose burst is complete by now. The target reads
+			// the recorder at the recorder's own events (#658), so each
+			// hand-over is one arrival, taken when it came: a recorder that
+			// delivers packet by packet is seen packet by packet however long
+			// the playback period is, and a burst comes as one drain of
+			// several packets.
 			for (;;)
 			{
-				const uint64_t burstEnd = (nextPacket / s.packetsPerBurst + 1) * s.packetsPerBurst;
-				double burstArrival = start + static_cast<double>(burstEnd) * packetNanos;
-				if (s.handOverSeconds > 0.0)
+				const auto arrivalOf = [&](uint64_t index)
 				{
-					const double recorded = static_cast<double>(nextPacket + 1) * packetNanos;
-					const double cycle = s.handOverSeconds * 1e9;
-					burstArrival = start + std::ceil(recorded / cycle - 1e-9) * cycle;
-				}
+					const uint64_t burstEnd = (index / s.packetsPerBurst + 1) * s.packetsPerBurst;
+					double burstArrival = start + static_cast<double>(burstEnd) * packetNanos;
+					if (s.handOverSeconds > 0.0)
+					{
+						const double recorded = static_cast<double>(index + 1) * packetNanos;
+						const double cycle = s.handOverSeconds * 1e9;
+						burstArrival = start + std::ceil(recorded / cycle - 1e-9) * cycle;
+					}
+					return burstArrival;
+				};
+				const double burstArrival = arrivalOf(nextPacket);
 				if (burstArrival > now)
 					break;
-				const int64_t first = static_cast<int64_t>(nextPacket) * s.packetFrames;
-				for (unsigned i = 0; i < s.packetFrames; i++)
-					packet[i] = static_cast<int32_t>(first + i);
-				const size_t before = queue.pendingFrames();
-				queue.push(packet.data(), s.packetFrames, false);
-				if (follower.settled())
-					out.lostAfter += before + s.packetFrames - queue.pendingFrames();
-				const double stamp = s.stampedAtRead ? now
-					: (s.packetsPerBurst > 1 || s.handOverSeconds > 0.0 ? burstArrival : start + static_cast<double>(nextPacket) * packetNanos);
-				const uint64_t firstNanos = s.packetTimes ? static_cast<uint64_t>(std::llround(stamp)) : 0;
-				arrival.add(s.packetFrames, firstNanos);
-				nextPacket++;
+				wasapi::CaptureArrival arrival;
+				while (arrivalOf(nextPacket) == burstArrival)
+				{
+					const int64_t first = static_cast<int64_t>(nextPacket) * s.packetFrames;
+					for (unsigned i = 0; i < s.packetFrames; i++)
+						packet[i] = static_cast<int32_t>(first + i);
+					const size_t before = queue.pendingFrames();
+					queue.push(packet.data(), s.packetFrames, false);
+					if (follower.settled())
+						out.lostAfter += before + s.packetFrames - queue.pendingFrames();
+					const double stamp = s.stampedAtRead || s.packetsPerBurst > 1 || s.handOverSeconds > 0.0
+						? burstArrival : start + static_cast<double>(nextPacket) * packetNanos;
+					const uint64_t firstNanos = s.packetTimes ? static_cast<uint64_t>(std::llround(stamp)) : 0;
+					arrival.add(s.packetFrames, firstNanos);
+					nextPacket++;
+				}
+				follower.packet(arrival.frames, arrival.firstFrameNanos, static_cast<uint64_t>(std::llround(burstArrival)), arrival.largestPacketFrames);
 			}
-			if (arrival.frames != 0)
-				follower.packet(arrival.frames, arrival.firstFrameNanos, nowNanos);
 			for (unsigned b = 0; b < s.bridge; b++)
 			{
 				const bool wasSettled = follower.settled();
@@ -159,6 +170,7 @@ namespace
 				{
 					out.settleCall = call;
 					out.alignmentDrop = adjust.drop;
+					out.heldAfter += adjust.hold;   // the alignment's first period of silence
 				}
 				if (adjust.drop > 1)
 				{
@@ -331,15 +343,17 @@ namespace
 			harness.expect(out.raisedAtFirstTake, at(phase, "the 480-frame packets raised the target before the pre-roll ended"));
 			harness.expect(out.raised, at(phase, "the raised target is announced"));
 			harness.expect(out.raisedTaken && !out.raisedAfterTaking, at(phase, "taking the announcement clears it"));
-			// 128 + 480 + 240.
-			harness.expectEqual(out.target, 848u, at(phase, "the raised target is one period, one packet and half a packet"));
+			// 128 + 480 + 240, and where the start settled around it (#658).
+			harness.expect(out.target >= 840 && out.target <= 856,
+				at(phase, "the raised target is one period, one packet and half a packet, within 8 frames; target", out.target));
 			harness.expectEqual(out.underrunsAfter, 0ull, at(phase, "the input never runs dry after settling"));
 			expectRampFollowsTheAdjustments(phase, out);
 		}
 
 		wasapi::DriftFollower follower;
 		follower.reset(48000, 128, 128, 128);
-		harness.expectEqual(follower.targetFrames(), 320u, "the provisional target is one period, one packet and half a packet");
+		// 128 + 128 + (96 + 24 + 32): an event 2 ms late, its band and a quarter packet.
+		harness.expectEqual(follower.targetFrames(), 408u, "the provisional target is one period, one packet and the margin for a late event");
 		harness.expectFalse(follower.takeTargetRaised(), "a fresh follower has nothing to announce");
 	}
 
@@ -474,21 +488,190 @@ namespace
 		follower.reset(48000, 128, 128, 128);
 		const uint64_t now = 1000000000ull;
 		follower.packet(128, 0, now);
-		const wasapi::TakeAdjustment first = follower.beforeTake(400, now);
+		const wasapi::TakeAdjustment first = follower.beforeTake(500, now);
 		harness.expectEqual(first.hold, 0u, "a queue past the target ends the pre-roll at once");
-		// 374 more settling takes at 100 frames: the mean is (400 + 374 x 100) / 375 = 100.8,
-		// 219.2 below the target of 320.
+		// 374 more settling takes at 100 frames: the mean is (500 + 374 x 100) / 375 = 101.1,
+		// 306.9 below the target of 408 and short of a period and a packet.
 		wasapi::TakeAdjustment last;
 		for (int i = 0; i < 374; i++)
 			last = follower.beforeTake(100, now);
 		harness.require(follower.settled(), "the 375th take ends settling");
 		harness.expectEqual(last.hold, 128u, "the end of settling holds a whole period of the deficit");
+		const wasapi::TakeAdjustment second = follower.beforeTake(100, now);
+		harness.expectEqual(second.hold, 128u, "the next take holds another period");
 		const wasapi::TakeAdjustment rest = follower.beforeTake(100, now);
-		harness.expectEqual(rest.hold, 91u, "the next take holds the rest of the 219 frames");
-		harness.expectEqual(follower.heldFrames(), 219ull, "the held silence is counted");
+		harness.expectEqual(rest.hold, 51u, "the third holds the rest of the 307 frames");
+		harness.expectEqual(follower.heldFrames(), 307ull, "the held silence is counted");
 		harness.expectEqual(follower.droppedFrames(), 0ull, "nothing was dropped");
 		follower.reset(48000, 128, 128, 128);
 		harness.expectEqual(follower.heldFrames(), 0ull, "reset clears the held count");
+	}
+
+	// A measurement over two devices (#658): 96 kHz, a 1024-frame buffer and
+	// a microphone that delivers 960-frame packets, 19 ppm slow. Two packets
+	// come in every fifteenth playback interval, each read when it came:
+	// the target stays a period and a packet and a half (1024 + 960 + 480),
+	// nothing is held or dropped at the end of settling, and the drift,
+	// 19e-6 x 96000 x 29 = 53 frames, stays inside the band of 60 or just
+	// leaves it: a few repeated frames at most.
+	// Read only at the playback events, the two packets were one arrival:
+	// the target rose to 3904 a second after the start and 1441 frames of
+	// silence went into the sweep.
+	TEST_CASE(DriftFollowerTests, testFollowerKeepsAPacketTheArrivalUnderLongPlaybackPeriods)
+	{
+		for (unsigned periodFrames : {1024u, 2048u})
+		{
+			for (double phase : recorderPhases)
+			{
+				Simulation s;
+				s.rate = 96000;
+				s.periodFrames = periodFrames;
+				s.statedPacketFrames = 960;
+				s.packetFrames = 960;
+				s.ppm = -19.0;
+				s.seconds = 30.0;
+				s.phase = phase;
+				const Outcome out = simulate(s);
+				const std::string where = std::to_string(periodFrames) + " frames, ";
+				const unsigned target = periodFrames + 960 + 480;
+				harness.require(out.settleCall != 0, at(phase, (where + "the follower settles").c_str()));
+				harness.expect(out.target + 240 >= target && out.target <= target + 240,
+					at(phase, (where + "the target stays a period and a packet and a half; target").c_str(), out.target));
+				harness.expectFalse(out.raised, at(phase, (where + "nothing is announced to the host").c_str()));
+				harness.expectEqual(out.alignmentDrop, 0u, at(phase, (where + "the end of settling drops nothing").c_str()));
+				harness.expectEqual(out.heldAfter, 0ull, at(phase, (where + "no silence is held after settling").c_str()));
+				harness.expectEqual(out.underrunsAfter, 0ull, at(phase, (where + "the input never runs dry after settling").c_str()));
+				harness.expectEqual(out.steps[2], 0ull, at(phase, (where + "a slow recorder never gets a frame dropped").c_str()));
+				harness.expect(out.repeatsAfter <= 80, at(phase, (where + "the follower repeats at most 80 frames over 29 s; repeated").c_str(), out.repeatsAfter));
+				expectRampFollowsTheAdjustments(phase, out);
+			}
+		}
+	}
+
+	// A start that settles off its target but safely is left where it is
+	// (#658). Repaired, 92 frames went one a period: at 1024-frame periods
+	// that is an input a thousandth off the output clock for as many periods.
+	TEST_CASE(DriftFollowerTests, testFollowerKeepsAStartThatSettledOffItsTarget)
+	{
+		const uint64_t now = 1000000000ull;
+		for (size_t level : {500u, 300u})
+		{
+			wasapi::DriftFollower follower;
+			follower.reset(48000, 128, 128, 128);
+			follower.packet(128, 0, now);
+			// The first take, past the target of 408, ends the pre-roll at
+			// once; the settling second then stays 92 above it or 108 below,
+			// which still leaves a quarter packet over a period and a packet.
+			wasapi::TakeAdjustment adjust = follower.beforeTake(500, now);
+			harness.expectEqual(adjust.hold, 0u, "a queue past the target ends the pre-roll at once");
+			for (int i = 0; i < 374; i++)
+				adjust = follower.beforeTake(level, now);
+			harness.require(follower.settled(), "the 375th take ends settling");
+			harness.expectEqual(adjust.hold, 0u, "a start that keeps a quarter packet of margin holds no silence");
+			harness.expectEqual(adjust.drop, 0u, "a start within a packet above the target drops nothing");
+			harness.expect(follower.targetFrames() + 1 >= level && follower.targetFrames() <= level + 1,
+				"the level the start settled at is the target; target " + std::to_string(follower.targetFrames()));
+			for (int i = 0; i < 2000; i++)
+			{
+				adjust = follower.beforeTake(level, now);
+				harness.require(adjust.hold == 0 && adjust.drop == 0 && !adjust.repeat, "a level that stays where it settled is never corrected");
+			}
+			harness.expectEqual(follower.droppedFrames() + follower.repeatedFrames() + follower.heldFrames(), 0ull, "nothing was corrected");
+			// 92 above the provisional target is past a quarter packet, and
+			// the host hears about the longer input latency; a lower level is
+			// not announced.
+			harness.expectEqual(follower.takeTargetRaised(), level == 500u, "only the clearly higher level is announced");
+		}
+	}
+
+	// What one run learned starts the next (#658): a recorder that hands over
+	// three packets at once teaches the follower that during its first
+	// second, and the second start's pre-roll already aims there.
+	TEST_CASE(DriftFollowerTests, testFollowerStartsOnWhatAnEarlierRunLearned)
+	{
+		wasapi::DriftFollower follower;
+		follower.reset(48000, 128, 128, 128);
+		const uint64_t now = 1000000000ull;
+		follower.packet(384, now, now);   // timed by its arrival: one arrival of 384 frames
+		harness.expectEqual(follower.largestArrivalFrames(), 384u, "a drain timed by its arrival is one arrival");
+		follower.beforeTake(384, now);
+		// 128 + 384 + (96 + 24 + 96).
+		harness.expectEqual(follower.targetFrames(), 728u, "the target is one period, one arrival and the margin");
+
+		wasapi::DriftFollower next;
+		wasapi::DriftFollower::Start learned;
+		learned.arrivalFrames = follower.largestArrivalFrames();
+		learned.lateFrames = follower.latestEventFrames();
+		next.reset(48000, 128, 128, 128, learned);
+		harness.expectEqual(next.targetFrames(), 728u, "the next start begins on the learned target");
+		harness.expectFalse(next.targetRaised(), "and has nothing to announce");
+
+		// A recorder read packet by packet keeps its packet as the arrival,
+		// however many of them come between two playback events.
+		wasapi::DriftFollower steady;
+		steady.reset(48000, 128, 128, 128);
+		for (uint64_t i = 0; i < 3; i++)
+			steady.packet(128, now + i * 2666667ull, now + (i + 1) * 2666667ull, 128);
+		steady.beforeTake(384, now + 8000000ull);
+		harness.expectEqual(steady.largestArrivalFrames(), 128u, "three packets read one by one are three arrivals");
+
+		// One drain of two packets marks a recorder that hands over in
+		// bursts, and everything it delivers between two playback events is
+		// one arrival from then on.
+		wasapi::DriftFollower bursty;
+		bursty.reset(48000, 128, 128, 128);
+		bursty.beforeTake(0, now);
+		bursty.packet(256, now + 1000000ull, now + 1000000ull, 128);
+		bursty.packet(256, now + 2000000ull, now + 2000000ull, 128);
+		bursty.beforeTake(512, now + 2666667ull);
+		harness.expectEqual(bursty.largestArrivalFrames(), 512u, "two bursts between two playback events are one arrival of 512 frames");
+
+		// What one stalled second taught must stay reachable: the target
+		// never passes what the queue can hold.
+		wasapi::DriftFollower limitedFollower;
+		wasapi::DriftFollower::Start stalled;
+		stalled.arrivalFrames = 2400;
+		stalled.lateFrames = 2144;
+		stalled.targetLimitFrames = 4544;
+		limitedFollower.reset(48000, 256, 256, 480, stalled);
+		harness.expectEqual(limitedFollower.targetFrames(), 4544u, "a learned target is held to what the queue can hold");
+		limitedFollower.packet(480, 0, now);
+		limitedFollower.beforeTake(4600, now);
+		harness.expectEqual(limitedFollower.targetFrames(), 4544u, "and the pre-roll does not raise it past that");
+	}
+
+	// Playback events that come off their period (#658): one that wakes late
+	// finds more in the queue and the punctual one after it less, so the
+	// margin above a period and a packet covers the latest of them, and the
+	// average may stray a quarter of it before a frame is corrected. Every
+	// start expects 2 ms; a later event is learned.
+	TEST_CASE(DriftFollowerTests, testFollowerKeepsAMarginForLateEvents)
+	{
+		wasapi::DriftFollower follower;
+		follower.reset(48000, 128, 128, 480);
+		// 128 + 480 + 240: half a packet covers an event 2 ms late (96 + 24 + 120).
+		harness.expectEqual(follower.targetFrames(), 848u, "half a 480-frame packet covers an event 2 ms late");
+		// 128 frames are 2666667 ns; every eighth event comes 4 ms (192 frames) after its time.
+		uint64_t now = 1000000000ull;
+		follower.packet(480, 0, now);
+		follower.beforeTake(1200, now);
+		for (int i = 0; i < 374; i++)
+		{
+			now += i % 8 == 0 ? 6666667ull : 2666667ull;
+			follower.packet(480, 0, now);
+			follower.beforeTake(1200, now);
+		}
+		harness.require(follower.settled(), "the 375th take ends settling");
+		harness.expectEqual(follower.latestEventFrames(), 192u, "an event 4 ms off its period is 192 frames late");
+		harness.expectEqual(follower.heldFrames() + follower.droppedFrames(), 0ull, "a level with that margin is left where it settled");
+
+		// 128 + 480 + (192 + 48 + 120): the late event, its band and a quarter packet.
+		wasapi::DriftFollower next;
+		wasapi::DriftFollower::Start learned;
+		learned.arrivalFrames = follower.largestArrivalFrames();
+		learned.lateFrames = follower.latestEventFrames();
+		next.reset(48000, 128, 128, 480, learned);
+		harness.expectEqual(next.targetFrames(), 968u, "the next start keeps the late event, its band and a quarter packet above a period and a packet");
 	}
 
 	TEST_CASE(DriftFollowerTests, testCaptureQueueTakeHoldsDropsRepeatsAndKeepsAShortQueue)

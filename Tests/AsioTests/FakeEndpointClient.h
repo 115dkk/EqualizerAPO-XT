@@ -128,6 +128,10 @@ namespace asiotest
 			{
 				// Packets come due a whole burst at a time.
 				const uint64_t due = clock().ticks_.load(std::memory_order_acquire) / burst_ * burst_;
+				// One period is all an exclusive-mode recording stream holds:
+				// a packet not taken before the next is complete is gone.
+				if (holdsOnePacket_ && due > packetsTaken_ + 1)
+					packetsTaken_ = due - 1;
 				*frames = due > packetsTaken_ ? packetFrames_ : 0;
 				return S_OK;
 			}
@@ -194,6 +198,16 @@ namespace asiotest
 			burst_ = packets != 0 ? packets : 1;
 		}
 
+		// A capture fake that keeps only its latest packet, as a real
+		// exclusive-mode recording stream does: a stream thread that reads it
+		// less often than it delivers loses what came in between, and the
+		// positions of the packets it does get show the gap (#658). Off by
+		// default: a late reader then finds every packet it missed.
+		void setCaptureHoldsOnePacket(bool on) noexcept
+		{
+			holdsOnePacket_ = on;
+		}
+
 		// Takes the packets' ticks from another fake (the playback one), so
 		// the two run at exactly one rate however the machine schedules their
 		// timer threads. Set before the stream starts.
@@ -218,6 +232,8 @@ namespace asiotest
 		const std::vector<BYTE>& buffer() const noexcept {return buffer_;}
 		unsigned validBits() const noexcept {return validBits_;}
 
+		// Capture packets handed out since the last start; read it after the stream stopped.
+		uint64_t packetsTaken() const noexcept {return packetsTaken_;}
 		unsigned initializeCalls() const noexcept {return initializeCalls_.load(std::memory_order_relaxed);}
 		unsigned startCalls() const noexcept {return startCalls_.load(std::memory_order_relaxed);}
 		unsigned releaseCalls() const noexcept {return releaseCalls_.load(std::memory_order_relaxed);}
@@ -295,6 +311,7 @@ namespace asiotest
 		bool captureSampleEnabled_ = false;
 		UINT32 captureFrames_ = 0;
 		bool capturePackets_ = false;
+		bool holdsOnePacket_ = false;
 		UINT32 packetFrames_ = 0;
 		uint64_t burst_ = 1;
 		const FakeEndpointClient* tickSource_ = nullptr;

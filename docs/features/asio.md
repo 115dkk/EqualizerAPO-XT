@@ -167,18 +167,62 @@ configuration does not process them.
 Two devices run on two clocks, typically some tens of parts per million
 apart. The playback device stays the clock and nothing is resampled. The
 microphone is opened at its own period (Windows' default for it), not the
-application's buffer size. The entry keeps the microphone's audio a fixed
-distance behind the playback side: one playback period plus one and a half
-times the most the microphone hands over at once. Once the stream has
-settled, about a second after it starts, the entry drops or repeats a single
-sample whenever that distance drifts by more than two samples, or a
-sixteenth of what the microphone hands over at once if that is more. At
-100 ppm and 48 kHz that is about five single-sample steps a second. At every
-start, and when the device period changes, the inputs are silent until the
-microphone's audio has filled that distance (a few tens of milliseconds).
-The reported input latency is that distance plus the driver's own share. A
-microphone that hands over more at once than expected raises it once,
-early, and the application hears about it through `kAsioLatenciesChanged`.
+application's buffer size, and it is read whenever it has a packet ready, not
+only when the playback device asks for the next buffer. An exclusive-mode
+recording stream holds one period and the next one overwrites it, so a
+microphone that delivers every 10 ms under a longer playback buffer lost
+packets until v2.101.0 (#658). The stream thread does both jobs, so an
+application that spends most of a playback period in its callback can
+still make it miss a packet; the log line below counts those: at 96 kHz one lost packet is 960 samples, which
+a 1024k sweep timed against its own playback shows as a clock about 915 ppm
+off.
+
+The entry keeps the microphone's audio a fixed distance behind the playback
+side: one playback period, the most the microphone hands over at once, and a
+margin. The margin is half of that amount, or more where the playback
+device's events come irregularly: an event 2 ms off its period is expected
+from the start, and a later one seen in the first second raises the margin.
+A microphone that hands over one packet per event counts by its packet. One
+that hands over several packets at once (some virtual cables do) counts by
+everything it delivers between two playback events.
+
+At every start, and when the device period changes, the inputs are silent
+until the microphone's audio has filled that distance (a few tens of
+milliseconds). The stream then settles for a second. Where it settled is
+kept as it is when that is safe, even if it is not exactly the distance
+above: a start is never corrected sample by sample, because one sample per
+buffer for some hundred buffers is seconds of an input that runs a
+thousandth off the output clock. Only a start that would run dry, or one
+more than a whole delivery too full, is aligned, once, by a stretch of
+silence or by dropping the excess. After that the entry drops or repeats a
+single sample whenever the distance drifts by more than two samples, or a
+sixteenth of what the microphone hands over at once, or a quarter of how far
+a playback event came off its period, whichever is most. At
+100 ppm and 48 kHz that is about five single-sample steps a second; at
+20 ppm and 96 kHz about two, and none at all until the drift has crossed
+that band, which takes half a minute. A sweep that has to be free of even
+those steps needs one clock: the same device for both directions.
+
+What a start learned about the microphone's deliveries and the playback
+device's events is kept while the application has the driver loaded. A
+microphone that delivers in bursts teaches the entry that during its first
+second, and that first start may be aligned once, a second in; the starts
+after it begin on the right distance.
+
+The reported input latency is the distance plus the driver's own share. A
+microphone that hands over more at once than expected raises it, early, and
+so does a start that settled clearly higher than announced; the application
+hears about it through `kAsioLatenciesChanged`. A start that settles lower
+than the last one is not announced, so an application that keeps the figure
+from an earlier start can be off by up to one delivery until it asks again.
+
+Each run writes one line to the log when it stops, starting with `ASIO two
+devices:`. It names the buffer and packet sizes, where the input level
+settled, how many samples were held silent, dropped and repeated after
+settling, and how often the input ran dry, the output was missed, a playback
+event came late or the microphone skipped samples. A measurement that came
+out wrong can be told there from one the entry left alone. The log is
+`EqualizerAPOAsio.log` under `%LOCALAPPDATA%\EqualizerAPO\logs`.
 
 Two endpoints share a clock, and the input is passed on as it comes, only
 when they belong to one adapter: the same container id and the same
@@ -197,10 +241,23 @@ open and says why.
 follower's state: `follower=on`, its target, whether it has settled, and the
 samples it dropped, repeated and held silent. A microphone that delivers
 nothing shows as a follower that never settles while the held count grows.
+`--follower-trace-ms 100` prints those numbers every 100 ms while the stream
+runs, and with it `--follower-starts 5` stops and starts the stream five
+times on one driver, as a measurement program does.
 
-Not checked: REW, a UMIK, and two real devices with independent clocks.
-The follower was measured in a simulation of two clocks up to 200 ppm apart
-at eight phases, and run on two test endpoints.
+Measured on the maintainer's PC (2026-12-15, a USB DAC playing, virtual
+recording endpoints, 48 kHz and once 96 kHz): a recording endpoint that
+delivers one packet per event lost no sample, never ran dry and was not
+corrected in more than 40 starts at 256 to 2048 frames, where v2.101.0 lost 7%
+of the recording at 512 frames and half of it at 1024. Three endpoints that
+deliver in bursts were aligned once in most first starts and ran dry up to
+once in the first tenth of a second of some; from the second start on the
+same driver, 24 starts needed no alignment and no correction.
+
+Not checked: REW, a UMIK or any other real microphone, and how a real USB
+microphone delivers its packets. The follower was measured in a simulation
+of two clocks up to 200 ppm apart at eight phases, and run on test
+endpoints.
 
 ## What the config sees
 

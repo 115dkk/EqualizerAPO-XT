@@ -35,15 +35,21 @@ namespace eapo::asio::wasapi
 	// the two cables (1/16: 186 and 600 frames corrected a minute where
 	// 2 frames alone corrected 5000 to 7300).
 	constexpr double driftHysteresisPerArrival = 1.0 / 16.0;
+	// How far off its period every start expects a playback event to come,
+	// before any has been seen. On the maintainer's PC a USB DAC's events came
+	// up to 0.8 ms off and a virtual cable's up to 1.5 ms (#658).
+	constexpr double driftExpectedLateSeconds = 0.002;
 
 	// One drain of the recording endpoint (#575). A driver that delivers in
 	// bursts hands over several packets at once with one time between them
 	// (VB-Audio Cable A stamps all three of its 256-frame packets with the
 	// moment they arrived); the follower takes the drain for one arrival:
-	// its total frames, timed by its first packet.
+	// its total frames, timed by its first packet. The largest packet is
+	// kept as well, which tells a burst from a single packet.
 	struct CaptureArrival
 	{
 		unsigned frames = 0;
+		unsigned largestPacketFrames = 0;
 		uint64_t firstFrameNanos = 0;   // the first packet's time on Clock::nanoseconds' timeline; 0 for none
 
 		void add(unsigned packetFrames, uint64_t packetFirstFrameNanos) noexcept
@@ -51,6 +57,8 @@ namespace eapo::asio::wasapi
 			if (frames == 0)
 				firstFrameNanos = packetFirstFrameNanos;
 			frames += packetFrames;
+			if (packetFrames > largestPacketFrames)
+				largestPacketFrames = packetFrames;
 		}
 	};
 
@@ -73,34 +81,73 @@ namespace eapo::asio::wasapi
 	// nothing is taken until the queue has reached the target, so the
 	// follower starts where it means to stay instead of repairing a short
 	// start frame by frame. A second of settling follows without
-	// correction; its mean level seeds the average, and a start that is
-	// still far off is aligned once, by a drop or by held silence.
+	// correction, and its mean level is where the stream started. A level
+	// that covers the playback period and leaves the queue room becomes the
+	// target as it is: a start is never repaired frame by frame, because
+	// one frame a period for some hundred frames is seconds of an input
+	// that runs a thousandth off the output clock, and a measurement that
+	// times a sweep against its own playback reads that as a wrong clock
+	// (#658). Only a start that would run dry, or one more than a packet
+	// too full, is aligned, once, by held silence or by a drop.
 	class DriftFollower
 	{
 	public:
 		// rate: the stream rate. periodFrames: the ASIO buffer. devicePeriodFrames:
 		// the playback device period (bridge x periodFrames). packetFrames: the
 		// recording period the stream opened with (the expected packet size).
-		void reset(unsigned rate, unsigned periodFrames, unsigned devicePeriodFrames, unsigned packetFrames) noexcept;
+		// What a start is given besides the stream itself.
+		struct Start
+		{
+			// largestArrivalFrames() and latestEventFrames() of an earlier
+			// settled run of the same stream, 0 for none. The pre-roll then
+			// aims at the target that run learned, so a recorder that
+			// delivers in bursts, or a machine that wakes the stream late,
+			// has nothing left to teach the next start. The level that run
+			// settled at is not taken over: where a start lands is a little
+			// off its aim, the same way each time, and five starts on one
+			// driver walked the level 60 to 400 frames away.
+			unsigned arrivalFrames = 0;
+			unsigned lateFrames = 0;
+			// The most the target may be, 0 for no limit: what the queue can
+			// hold with a playback period to spare. One stalled second must
+			// not teach a target the queue can never reach, which would keep
+			// the input silent in its pre-roll for good.
+			unsigned targetLimitFrames = 0;
+		};
 
-		// A captured packet entered the queue. firstFrameNanos: when its first
-		// frame was recorded, on Clock::nanoseconds' timeline (the QPC position
-		// IAudioCaptureClient::GetBuffer returns, x100); 0 when the driver gave
-		// none, and then observedNanos (when the stream thread took the packet)
-		// stands for the packet's end.
-		void packet(unsigned frames, uint64_t firstFrameNanos, uint64_t observedNanos) noexcept;
+		void reset(unsigned rate, unsigned periodFrames, unsigned devicePeriodFrames, unsigned packetFrames, const Start& start) noexcept;
+		void reset(unsigned rate, unsigned periodFrames, unsigned devicePeriodFrames, unsigned packetFrames) noexcept
+		{
+			reset(rate, periodFrames, devicePeriodFrames, packetFrames, Start());
+		}
+
+		// One drain entered the queue. frames: its total. firstFrameNanos: when
+		// its first frame was recorded, on Clock::nanoseconds' timeline (the QPC
+		// position IAudioCaptureClient::GetBuffer returns, x100); 0 when the
+		// driver gave none, and then observedNanos (when the stream thread took
+		// the drain) stands for its end. largestPacketFrames: the largest packet
+		// of the drain; 0 when the drain is one packet. A drain of several
+		// packets marks a recorder that hands over in bursts.
+		void packet(unsigned frames, uint64_t firstFrameNanos, uint64_t observedNanos, unsigned largestPacketFrames = 0) noexcept;
 
 		// Before one ASIO period is taken from the queue: the frames queued now
 		// and the time. Says what the period does with the queue.
 		TakeAdjustment beforeTake(size_t pendingFrames, uint64_t nowNanos) noexcept;
 
 		unsigned targetFrames() const noexcept {return target_;}     // the level it keeps, in frames
+		unsigned largestArrivalFrames() const noexcept {return maxPacket_;}   // the largest arrival it reckons with: stated at reset, seen until settled
+		unsigned latestEventFrames() const noexcept {return seenLateFrames_;} // how far a playback event came off its period until settled, in frames
 		bool settled() const noexcept {return settled_;}
-		bool targetRaised() const noexcept {return targetRaised_;}   // true once the pre-roll or settling raised the target above the provisional one; cleared by takeTargetRaised()
+		// True once the target is clearly above what the host could know: the
+		// pre-roll or settling raised it above the provisional one, or the
+		// start settled more than a quarter of an arrival above it. Cleared by
+		// takeTargetRaised().
+		bool targetRaised() const noexcept {return targetRaised_;}
 		bool takeTargetRaised() noexcept;                            // returns targetRaised() and clears it
 		uint64_t droppedFrames() const noexcept {return dropped_;}  // every frame it asked to drop, the alignment included
 		uint64_t repeatedFrames() const noexcept {return repeated_;}
 		uint64_t heldFrames() const noexcept {return held_;}         // silence the end-of-settling alignment held, not the pre-roll
+		double settledLevel() const noexcept {return settledLevel_;} // the mean level of the settling second, before any alignment; 0 until settled
 
 	private:
 		enum class Phase
@@ -111,6 +158,10 @@ namespace eapo::asio::wasapi
 		};
 
 		void raiseTarget() noexcept;
+		unsigned limited(unsigned target) const noexcept;
+		unsigned margin() const noexcept;
+		unsigned leastMargin() const noexcept;
+		double hysteresis() const noexcept;
 		void startSettling() noexcept;
 		unsigned holdFor(unsigned& remaining) const noexcept;
 
@@ -119,8 +170,15 @@ namespace eapo::asio::wasapi
 		unsigned devicePeriodFrames_ = 0;
 		unsigned bridge_ = 1;           // ASIO periods per device period: the calls one playback event makes
 		unsigned provisionalTarget_ = 0;
+		unsigned targetLimit_ = 0;
 		unsigned target_ = 0;
-		unsigned maxPacket_ = 0;        // the largest packet seen before following
+		unsigned maxPacket_ = 0;        // the largest arrival stated, then seen, before following
+		unsigned lateFrames_ = 0;       // how far off its period an event is expected to come: driftExpectedLateSeconds, or what was seen
+		unsigned seenLateFrames_ = 0;   // the furthest one came off it before following, in this run or the one it learned from
+		uint64_t lastEventNanos_ = 0;
+		uint64_t lastTakeNanos_ = 0;
+		unsigned sinceEventFrames_ = 0; // frames a recorder that hands over in bursts delivered since the last playback event
+		bool bursts_ = false;           // a drain held several packets
 		unsigned settleCalls_ = 1;      // takes in the settling second
 		unsigned calls_ = 0;            // takes seen while settling
 		uint64_t preRollCalls_ = 0;
@@ -130,6 +188,7 @@ namespace eapo::asio::wasapi
 		double alpha_ = 0.0;            // the average's weight per take
 		double smoothed_ = 0.0;
 		double settlingSum_ = 0.0;
+		double settledLevel_ = 0.0;
 		Phase phase_ = Phase::PreRoll;
 		bool settled_ = false;
 		bool targetRaised_ = false;
