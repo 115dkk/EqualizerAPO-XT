@@ -363,11 +363,13 @@ Include: brir_714.txt
 SpatialObjects: Speakers L -45 0 R 45 0 RL -135 0 RR 135 0 LowFrequency 0.5
 ```
 
-Only objects are taken. Ordinary playback (music, video, a game that outputs stereo or 5.1) does not travel as objects and passes through unchanged. That includes Dolby Atmos music files: a player decodes their channel core and plays it as ordinary channels.
+Only objects are taken. Ordinary playback (music, video, a game that outputs stereo or 5.1) does not travel as objects and passes through unchanged.
+
+A Dolby Atmos file or stream becomes objects only when the device's spatial sound is set to Dolby Atmos for Headphones (the Dolby Access app, which needs its licence) and the player decodes it through Windows' own Dolby decoder, as Media Player and Films & TV do. Equalizer APO then renders those objects to your layout like a game's. Their positions are places in a room, so the corners of the room are put on your layout's own speakers: front left and right on L and R, the rear corners on the rearmost pair, the ceiling corners on the top speakers. With Windows Sonic selected, or in a player that brings its own decoder, the file plays as ordinary channels and passes through. If a block carries something Equalizer APO does not understand (an object gain other than unity, or a field it has not seen), it leaves that block alone and Dolby plays it as before.
 
 It works on Windows 11 24H2 (audio engine `audiodg.exe` 10.0.26100.9587 to 10.0.26100.10248), x64, on one device at a time. Windows delivers objects at 48 kHz. At other device rates, Equalizer APO converts the rendered channels to the device rate, delaying only the spatial sound (2.42 ms at 44.1 kHz, 2.22 ms at 96 kHz) and leaving ordinary playback undelayed. In practice that means 44.1 kHz: with the device set to 96 or 192 kHz, Windows itself turned spatial sound off in our test with Windows Sonic, so no objects arrive there. On unsupported systems or when the object and device buffers cover different lengths of time, Windows plays spatial sound as before; the Editor's Spatial objects card says which case applies, and shows where the objects are while they play. A Windows update that changes the audio engine switches this off until a release supports the new build.
 
-Not verified yet: a real game (the tests used a test program that plays moving objects), two devices passing the role between them while both play, and spatial formats other than Windows Sonic such as Dolby Atmos for Headphones.
+Measured with Windows Sonic and with Dolby Atmos for Headphones. Not verified yet: a real game (the tests used a test program that plays moving objects), two devices passing the role between them while both play, DTS spatial formats, and for Dolby Atmos files anything beyond one Dolby Digital Plus sample played through Windows' media pipeline (Dolby TrueHD, more than 16 objects, other players).
 
 ## Control commands
 These do not change the audio directly; they control which commands run and how they apply.
