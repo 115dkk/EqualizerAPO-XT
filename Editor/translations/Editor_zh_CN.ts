@@ -721,7 +721,7 @@ Select a different file or change the device configuration.</source>
         <location filename="../widgets/cards/DelayCardEditor.cpp" line="48"/>
         <location filename="../widgets/cards/DelayCardEditor.cpp" line="116"/>
         <source>samples</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">采样</translation>
     </message>
 </context>
 <context>
@@ -1444,7 +1444,7 @@ Select a different file or change the device configuration.</source>
     <message>
         <location filename="../widgets/FilterCardRow.cpp" line="1484"/>
         <source>Delete</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">删除</translation>
     </message>
 </context>
 <context>
@@ -2443,17 +2443,17 @@ Alexander Walch</translation>
         <translation>文件</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="386"/>
+        <location filename="../MainWindow.ui" line="395"/>
         <source>Lat</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="571"/>
+        <location filename="../MainWindow.ui" line="580"/>
         <source>APO settings</source>
         <translation>APO 设置</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="574"/>
+        <location filename="../MainWindow.ui" line="583"/>
         <source>Run the Device Selector to install or remove Equalizer APO on audio devices</source>
         <translation>运行 Device Selector 以在音频设备上安装或移除 Equalizer APO</translation>
     </message>
@@ -2493,193 +2493,203 @@ Alexander Walch</translation>
         <translation>故障排除</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="150"/>
-        <location filename="../MainWindow.ui" line="662"/>
+        <location filename="../MainWindow.ui" line="139"/>
+        <source>ASIO buffer</source>
+        <translation>ASIO 缓冲区</translation>
+    </message>
+    <message>
+        <location filename="../MainWindow.ui" line="142"/>
+        <source>The buffer size every EQ APO XT ASIO entry suggests to an application that does not choose one itself. A size the device cannot run is replaced by the nearest one it can. Applies the next time an application opens the driver.</source>
+        <translation>如果应用程序未自行指定缓冲区大小，每个 EQ APO XT ASIO 条目都会向应用程序建议此值。如果设备不支持该值，则改用设备支持的最接近的值。此设置在应用程序下次打开驱动程序时生效。</translation>
+    </message>
+    <message>
+        <location filename="../MainWindow.ui" line="159"/>
+        <location filename="../MainWindow.ui" line="671"/>
         <source>Toolbar</source>
         <translation>工具栏</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="167"/>
+        <location filename="../MainWindow.ui" line="176"/>
         <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="538"/>
         <location filename="../MainWindowParts/MainWindow.Preferences.cpp" line="583"/>
         <source>Graph</source>
         <translation>图表</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="229"/>
+        <location filename="../MainWindow.ui" line="238"/>
         <source>From</source>
         <translation>起始</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="250"/>
+        <location filename="../MainWindow.ui" line="259"/>
         <source>Channel</source>
         <translation>声道</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="260"/>
+        <location filename="../MainWindow.ui" line="269"/>
         <source>Res</source>
         <translation>分辨率</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="286"/>
+        <location filename="../MainWindow.ui" line="295"/>
         <source>Pos</source>
         <translation>位置</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="294"/>
+        <location filename="../MainWindow.ui" line="303"/>
         <source>Top</source>
         <translation>顶部</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="299"/>
+        <location filename="../MainWindow.ui" line="308"/>
         <source>Bottom</source>
         <translation>底部</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="304"/>
+        <location filename="../MainWindow.ui" line="313"/>
         <source>Right</source>
         <translation>右</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="315"/>
+        <location filename="../MainWindow.ui" line="324"/>
         <source>Include base delay</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="348"/>
+        <location filename="../MainWindow.ui" line="357"/>
         <source>Peak</source>
         <translation>峰值</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="431"/>
+        <location filename="../MainWindow.ui" line="440"/>
         <source>Init</source>
         <translation>初始化</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="469"/>
+        <location filename="../MainWindow.ui" line="478"/>
         <source>CPU</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="579"/>
+        <location filename="../MainWindow.ui" line="588"/>
         <source>Open configuration folder</source>
         <translation>打开配置文件夹</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="582"/>
+        <location filename="../MainWindow.ui" line="591"/>
         <source>Show the folder the configuration files are read from</source>
         <translation>显示程序从中读取配置文件的文件夹</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="587"/>
+        <location filename="../MainWindow.ui" line="596"/>
         <source>Open program folder</source>
         <translation>打开程序文件夹</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="590"/>
+        <location filename="../MainWindow.ui" line="599"/>
         <source>Show the folder this program is installed in</source>
         <translation>显示此程序的安装文件夹</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="595"/>
+        <location filename="../MainWindow.ui" line="604"/>
         <source>Undo</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="603"/>
+        <location filename="../MainWindow.ui" line="612"/>
         <source>Redo</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="670"/>
+        <location filename="../MainWindow.ui" line="679"/>
         <source>Analysis panel</source>
         <translation>分析面板</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="242"/>
+        <location filename="../MainWindow.ui" line="251"/>
         <source>Current file</source>
         <translation>当前文件</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="510"/>
+        <location filename="../MainWindow.ui" line="519"/>
         <source>New</source>
         <translation>新建</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="522"/>
-        <location filename="../MainWindow.ui" line="525"/>
+        <location filename="../MainWindow.ui" line="531"/>
+        <location filename="../MainWindow.ui" line="534"/>
         <source>Open</source>
         <translation>打开</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="537"/>
-        <location filename="../MainWindow.ui" line="540"/>
+        <location filename="../MainWindow.ui" line="546"/>
+        <location filename="../MainWindow.ui" line="549"/>
         <source>Save</source>
         <translation>保存</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="552"/>
-        <location filename="../MainWindow.ui" line="555"/>
+        <location filename="../MainWindow.ui" line="561"/>
+        <location filename="../MainWindow.ui" line="564"/>
         <source>Save as...</source>
         <translation>另存为...</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="563"/>
+        <location filename="../MainWindow.ui" line="572"/>
         <source>Exit</source>
         <translation>退出</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="615"/>
+        <location filename="../MainWindow.ui" line="624"/>
         <source>Cut</source>
         <translation>剪切</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="627"/>
+        <location filename="../MainWindow.ui" line="636"/>
         <source>Copy</source>
         <translation>复制</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="639"/>
+        <location filename="../MainWindow.ui" line="648"/>
         <source>Paste</source>
         <translation>粘贴</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="651"/>
+        <location filename="../MainWindow.ui" line="660"/>
         <source>Delete</source>
         <translation>删除</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="675"/>
+        <location filename="../MainWindow.ui" line="684"/>
         <source>Reset all global preferences</source>
         <translation>重置所有全局首选项</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="680"/>
+        <location filename="../MainWindow.ui" line="689"/>
         <source>Reset all file-specific preferences</source>
         <translation>重置所有文件特定的首选项</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="691"/>
+        <location filename="../MainWindow.ui" line="700"/>
         <source>Automatic updates</source>
         <translation>自动更新</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="702"/>
+        <location filename="../MainWindow.ui" line="711"/>
         <source>Ignore silence in convolution</source>
         <translation>忽略卷积中的静音</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="705"/>
+        <location filename="../MainWindow.ui" line="714"/>
         <source>Cuts the silent end off impulse responses that Convolution and MultiConvolution load. A long silent tail costs as much processing as sound does and can cause dropouts. Applies to every device. Changing it asks for administrator approval.</source>
         <translation>去除 Convolution 和 MultiConvolution 加载的脉冲响应末尾的静音部分。处理静音与处理有声部分所需的计算量相同，因此末尾的静音过长可能导致声音断续。此设置适用于所有设备。每次更改时，Windows 都会请求管理员批准。</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="716"/>
+        <location filename="../MainWindow.ui" line="725"/>
         <source>Multi-core convolution processing</source>
         <translation>多核卷积处理</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="719"/>
+        <location filename="../MainWindow.ui" line="728"/>
         <source>Spreads the work of Convolution and MultiConvolution over several CPU cores, so long impulse responses on many channels no longer load a single core. The sound and the latency stay the same.
 
 It is optional because it starts extra audio threads. Turn it off if it causes dropouts on your system. Applies to every device. Changing it asks for administrator approval.</source>
@@ -2698,12 +2708,12 @@ It is optional because it starts extra audio threads. Turn it off if it causes d
         <translation>CPU 管理选项</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="732"/>
+        <location filename="../MainWindow.ui" line="741"/>
         <source>Adjust the minimum CPU speed while audio plays</source>
         <translation>播放音频时调整 CPU 最低速度</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="735"/>
+        <location filename="../MainWindow.ui" line="744"/>
         <source>Windows slows down a CPU core that rests between audio blocks, so a heavy chain can take twice as long right after the core wakes. With this on, the engine raises the &quot;minimum processor state&quot; of the Windows power plan while audio plays, only as far as the measured processing times need, and puts your value back when audio stops. A light chain changes nothing.
 
 The CPU draws more power while the value is raised. It is not raised on battery. Applies to every device. Changing it asks for administrator approval.</source>
@@ -2712,12 +2722,12 @@ The CPU draws more power while the value is raised. It is not raised on battery.
 该值提高期间，CPU 会消耗更多电量。使用电池供电时不会提高该值。此设置适用于所有设备。每次更改时，Windows 都会请求管理员批准。</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="745"/>
+        <location filename="../MainWindow.ui" line="754"/>
         <source>Process audio on efficiency cores only</source>
         <translation>仅在能效核心上处理音频</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="748"/>
+        <location filename="../MainWindow.ui" line="757"/>
         <source>Keeps the engine&apos;s audio processing on the efficiency cores (E-cores), so other programs have the performance cores to themselves. Processing takes longer on these cores and a heavy chain has less headroom; turn it off if audio drops out.
 
 Multi-core convolution then uses the efficiency cores, and the minimum CPU speed option adjusts them instead of the performance cores. Applies to every device. Changing it asks for administrator approval.</source>
@@ -2726,34 +2736,34 @@ Multi-core convolution then uses the efficiency cores, and the minimum CPU speed
 多核卷积处理此时会使用能效核心，CPU 最低速度选项也会调整能效核心，而不是性能核心。此设置适用于所有设备。每次更改时，Windows 都会请求管理员批准。</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="755"/>
+        <location filename="../MainWindow.ui" line="764"/>
         <source>Restart Windows audio service</source>
         <translation>重启 Windows 音频服务</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="760"/>
-        <location filename="../MainWindow.cpp" line="561"/>
+        <location filename="../MainWindow.ui" line="769"/>
+        <location filename="../MainWindow.cpp" line="609"/>
         <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="402"/>
         <source>Check for updates</source>
         <translation>检查更新</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="765"/>
+        <location filename="../MainWindow.ui" line="774"/>
         <source>Report a problem</source>
         <translation>报告问题</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="779"/>
+        <location filename="../MainWindow.ui" line="788"/>
         <source>Select all</source>
         <translation>全选</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="158"/>
+        <location filename="../MainWindow.cpp" line="160"/>
         <source>Equalizer APO %0 Configuration Editor</source>
         <translation>Equalizer APO %0 配置编辑器</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="175"/>
+        <location filename="../MainWindow.cpp" line="177"/>
         <location filename="../MainWindowParts/MainWindow.Phone.cpp" line="324"/>
         <source>Instant mode</source>
         <translation>即时模式</translation>
@@ -2764,7 +2774,7 @@ Multi-core convolution then uses the efficiency cores, and the minimum CPU speed
         <translation>重启后重新开启</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="179"/>
+        <location filename="../MainWindow.cpp" line="181"/>
         <source>Changes are saved immediately</source>
         <translation>更改将立即保存</translation>
     </message>
@@ -2773,38 +2783,38 @@ Multi-core convolution then uses the efficiency cores, and the minimum CPU speed
         <translation type="vanished">默认</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="197"/>
+        <location filename="../MainWindow.cpp" line="199"/>
         <source>Playback devices:</source>
         <translation>播放设备：</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="208"/>
+        <location filename="../MainWindow.cpp" line="210"/>
         <source>Capture devices:</source>
         <translation>捕获设备：</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="721"/>
+        <location filename="../MainWindow.cpp" line="769"/>
         <source>Registry problem</source>
         <translation>注册表问题</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="734"/>
+        <location filename="../MainWindow.cpp" line="782"/>
         <source>APO not installed to device</source>
         <translation>未将 APO 安装到设备</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="828"/>
+        <location filename="../MainWindow.cpp" line="876"/>
         <source>Audio enhancements disabled</source>
         <translation>音频增强功能已禁用</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="870"/>
-        <location filename="../MainWindow.cpp" line="874"/>
+        <location filename="../MainWindow.cpp" line="918"/>
+        <location filename="../MainWindow.cpp" line="922"/>
         <source>Device Selector</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="871"/>
+        <location filename="../MainWindow.cpp" line="919"/>
         <source>The Device Selector was not opened. It needs administrator approval to manage audio devices; you can try again anytime via File &gt; APO settings.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2967,7 +2977,7 @@ Multi-core convolution then uses the efficiency cores, and the minimum CPU speed
         <translation>配置编辑器将重新启动以应用更改的设置。继续吗？</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="600"/>
+        <location filename="../MainWindow.cpp" line="648"/>
         <location filename="../MainWindowParts/MainWindow.Edit.cpp" line="101"/>
         <location filename="../MainWindowParts/MainWindow.FileActions.cpp" line="211"/>
         <location filename="../MainWindowParts/MainWindow.FileActions.cpp" line="220"/>
@@ -2985,7 +2995,7 @@ Multi-core convolution then uses the efficiency cores, and the minimum CPU speed
         <translation>已移除 %1 个滤波器。</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="601"/>
+        <location filename="../MainWindow.cpp" line="649"/>
         <location filename="../MainWindowParts/MainWindow.FileActions.cpp" line="212"/>
         <location filename="../MainWindowParts/MainWindow.FileActions.cpp" line="221"/>
         <source>The configuration file %0 has unsaved changes.</source>
@@ -3004,123 +3014,129 @@ Multi-core convolution then uses the efficiency cores, and the minimum CPU speed
         <translation>打开文件</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="176"/>
+        <location filename="../MainWindow.cpp" line="178"/>
         <location filename="../MainWindowParts/MainWindow.Edit.cpp" line="101"/>
         <source>Saved</source>
         <translation>已保存</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="180"/>
+        <location filename="../MainWindow.cpp" line="182"/>
         <source>Current file save state</source>
         <translation>当前文件保存状态</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="177"/>
+        <location filename="../MainWindow.cpp" line="179"/>
         <source>Device</source>
         <translation>设备</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="181"/>
+        <location filename="../MainWindow.cpp" line="183"/>
         <source>Whether EqualizerAPO is processing this device&apos;s stream natively, or forwarding it without applying filters.</source>
         <translation>EqualizerAPO 是原生处理此设备的音频流，还是不应用滤波器直接转发。</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="178"/>
+        <location filename="../MainWindow.cpp" line="180"/>
         <source>Channels</source>
         <translation>声道</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="194"/>
+        <location filename="../MainWindow.cpp" line="196"/>
         <source>Default (%1 - %2)</source>
         <translation>默认 (%1 - %2)</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="315"/>
+        <location filename="../MainWindow.cpp" line="317"/>
         <source>Automatic (%0)</source>
         <translation>自动 (%0)</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="375"/>
+        <location filename="../MainWindow.cpp" line="379"/>
         <source>An update has been downloaded and will be applied when you close the editor.</source>
         <translation>更新已下载，将在关闭编辑器时应用。</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="376"/>
+        <location filename="../MainWindow.cpp" line="380"/>
         <source>Update %0 has been downloaded and will be applied when you close the editor.</source>
         <translation>更新 %0 已下载，将在关闭编辑器时应用。</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="383"/>
-        <location filename="../MainWindow.cpp" line="406"/>
+        <location filename="../MainWindow.cpp" line="387"/>
         <location filename="../MainWindow.cpp" line="410"/>
+        <location filename="../MainWindow.cpp" line="414"/>
         <source>Restart Windows audio</source>
         <translation>重启 Windows 音频</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="384"/>
+        <location filename="../MainWindow.cpp" line="388"/>
         <source>Restart Windows audio now? Sound stops for a few seconds.</source>
         <translation>现在重启 Windows 音频吗？声音会中断几秒钟。</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="407"/>
+        <location filename="../MainWindow.cpp" line="411"/>
         <source>Windows audio has been restarted.</source>
         <translation>Windows 音频已重启。</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="411"/>
+        <location filename="../MainWindow.cpp" line="415"/>
         <source>Windows audio could not be restarted. Restart the computer to load the installed version.</source>
         <translation>无法重启 Windows 音频。请重启计算机以加载已安装的版本。</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="448"/>
+        <location filename="../MainWindow.cpp" line="452"/>
         <source>None</source>
         <extracomment>A number of EQ ASIO Loopback channels, in the Settings menu.</extracomment>
         <translation>无</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="448"/>
+        <location filename="../MainWindow.cpp" line="452"/>
         <source>%0</source>
         <comment>loopback channels</comment>
         <translation>%0 个</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="460"/>
-        <location filename="../MainWindow.cpp" line="513"/>
+        <location filename="../MainWindow.cpp" line="464"/>
+        <location filename="../MainWindow.cpp" line="506"/>
+        <location filename="../MainWindow.cpp" line="561"/>
         <source>The setting could not be changed.</source>
         <translation>无法更改此设置。</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="566"/>
+        <location filename="../MainWindow.cpp" line="496"/>
+        <source>Follow the device and the host</source>
+        <translation>跟随设备和宿主应用程序的设置</translation>
+    </message>
+    <message>
+        <location filename="../MainWindow.cpp" line="614"/>
         <source>This copy was not installed by the installer, so it cannot update itself.</source>
         <translation>此副本并非通过安装程序安装，因此无法自行更新。</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="569"/>
+        <location filename="../MainWindow.cpp" line="617"/>
         <source>You have the latest version (%1).</source>
         <translation>您使用的是最新版本（%1）。</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="577"/>
+        <location filename="../MainWindow.cpp" line="625"/>
         <source>Could not check for updates. Check the internet connection and try again.</source>
         <translation>无法检查更新。请检查互联网连接后重试。</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="667"/>
+        <location filename="../MainWindow.cpp" line="715"/>
         <source>Windows audio service</source>
         <translation>Windows 音频服务</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="668"/>
+        <location filename="../MainWindow.cpp" line="716"/>
         <source>The Windows audio service is not running. Sound will not play until it is started.</source>
         <translation>Windows 音频服务未运行。启动该服务后才能播放声音。</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="684"/>
+        <location filename="../MainWindow.cpp" line="732"/>
         <source>Audio engine out of date</source>
         <translation>音频引擎尚未更新</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="685"/>
+        <location filename="../MainWindow.cpp" line="733"/>
         <source>The audio engine is still running Equalizer APO %1, but %2 is installed. Windows audio has to restart before the new version takes over.
 
 Restart Windows audio now? Sound stops for a few seconds.</source>
@@ -3129,12 +3145,12 @@ Restart Windows audio now? Sound stops for a few seconds.</source>
 现在重启 Windows 音频吗？声音会中断几秒钟。</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="715"/>
+        <location filename="../MainWindow.cpp" line="763"/>
         <source>Audio folder access</source>
         <translation>音频服务的文件夹访问权限</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="716"/>
+        <location filename="../MainWindow.cpp" line="764"/>
         <source>The Windows audio service cannot read this folder:
 %0
 
@@ -3145,26 +3161,26 @@ Run tools\Repair-EqualizerAPO.ps1 from the installation folder as administrator 
 请在安装文件夹中以管理员身份运行 tools\Repair-EqualizerAPO.ps1，以修复访问权限。</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="721"/>
+        <location filename="../MainWindow.cpp" line="769"/>
         <source>A registry value that is required for the operation of Equalizer APO is not set correctly.
 Do you want to run the Device Selector application to fix the problem?</source>
         <translation>Equalizer APO 操作所需的注册表值设置不正确。
 是否要运行设备选择器应用程序来修复此问题？</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="734"/>
+        <location filename="../MainWindow.cpp" line="782"/>
         <source>Equalizer APO has not been installed to the selected device.
 Do you want to run the Device Selector application to fix the problem?</source>
         <translation>Equalizer APO 尚未安装到所选设备。
 是否要运行设备选择器应用程序来修复此问题？</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="792"/>
+        <location filename="../MainWindow.cpp" line="840"/>
         <source>EQ inactive on some devices</source>
         <translation>部分设备上均衡器未启用</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="793"/>
+        <location filename="../MainWindow.cpp" line="841"/>
         <source>EqualizerAPO can only process IEEE_FLOAT 32/64-bit streams natively. The following installed devices currently use a different format, so audio passes through them without any filter being applied:
 
 %0
@@ -3177,7 +3193,7 @@ This is not a crash — sound still reaches the device, but no EQ. Switch the de
 这并非崩溃，声音仍会到达设备，只是没有均衡处理。如果你需要对这些设备进行滤波处理，请在声音设置中将其默认格式切换为 32 位 IEEE_FLOAT。</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="828"/>
+        <location filename="../MainWindow.cpp" line="876"/>
         <source>Audio enhancements are not enabled for the device
 %0 %1.
 Do you want to run the Device Selector application to fix the problem?</source>
@@ -3186,7 +3202,7 @@ Do you want to run the Device Selector application to fix the problem?</source>
 是否要运行设备选择器应用程序来修复此问题？</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="874"/>
+        <location filename="../MainWindow.cpp" line="922"/>
         <source>The Device Selector could not be opened:
 %1</source>
         <translation>无法打开 Device Selector：
@@ -3501,22 +3517,22 @@ Do you want to run the Device Selector application to fix the problem?</source>
         <translation>自动检查更新</translation>
     </message>
     <message>
-        <location filename="../MainWindow.ui" line="770"/>
+        <location filename="../MainWindow.ui" line="779"/>
         <source>Open benchmark</source>
         <translation>打开基准测试</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="603"/>
+        <location filename="../MainWindow.cpp" line="651"/>
         <source>The benchmark measures the saved file. Do you want to save the changes first?</source>
         <translation>基准测试测量的是已保存的文件。是否要先保存更改？</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="636"/>
+        <location filename="../MainWindow.cpp" line="684"/>
         <source>Benchmark</source>
         <translation>基准测试</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="637"/>
+        <location filename="../MainWindow.cpp" line="685"/>
         <source>The benchmark could not be opened. Install the program again to restore %0.</source>
         <translation>无法打开基准测试。重新安装程序以恢复 %0。</translation>
     </message>
@@ -4685,14 +4701,14 @@ Do you want to run the Device Selector application to fix the problem?</source>
         <location filename="../widgets/cards/VSTBusStrip.cpp" line="55"/>
         <location filename="../widgets/cards/VSTBusStrip.cpp" line="115"/>
         <source>Out</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">接收</translation>
     </message>
     <message>
         <location filename="../skins/studio/StudioSkin.Controls.cpp" line="607"/>
         <location filename="../widgets/cards/VSTBusStrip.cpp" line="55"/>
         <location filename="../widgets/cards/VSTBusStrip.cpp" line="115"/>
         <source>In</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">送入</translation>
     </message>
     <message>
         <location filename="../widgets/cards/VSTBusStrip.cpp" line="79"/>

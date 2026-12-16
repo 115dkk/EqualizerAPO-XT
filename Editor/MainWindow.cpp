@@ -87,6 +87,8 @@
 #include "services/registry/RegistryPaths.h"
 #ifdef Q_OS_WIN
 #include "asio/LoopbackChannels.h"
+#include "asio/PreferredBuffer.h"
+#include "asio/WrapperRecord.h"
 #endif
 #include "SkinManager.h"
 #include "ui_MainWindow.h"
@@ -334,6 +336,7 @@ MainWindow::MainWindow(QDir configDir, UpdateSession* updateSession, QWidget* pa
 	ui->menuCpuOptions->setToolTipsVisible(true);
 	connect(ui->menuSettings, &QMenu::aboutToShow, this, &MainWindow::refreshEngineOptions);
 	setupAsioLoopbackChannels();
+	setupAsioBuffer();
 	// A processor whose cores are all of one kind has no efficiency cores to
 	// move to, so the option is not offered there at all (maintainer, 2026-12-11).
 	ui->actionEfficiencyCoreProcessing->setVisible(platform::cpu::topology().hybrid);
@@ -341,6 +344,7 @@ MainWindow::MainWindow(QDir configDir, UpdateSession* updateSession, QWidget* pa
 #else
 	// ASIO exists on Windows only.
 	ui->menuAsioLoopbackChannels->menuAction()->setVisible(false);
+	ui->menuAsioBuffer->menuAction()->setVisible(false);
 #endif
 }
 
@@ -467,11 +471,55 @@ void MainWindow::setupAsioLoopbackChannels()
 
 void MainWindow::refreshAsioLoopbackChannels()
 {
+	// Both ASIO settings are for people who use an EQ APO XT ASIO entry, and
+	// are not shown to anyone who has installed none (maintainer, 2026-12-17).
+	ui->menuAsioLoopbackChannels->menuAction()->setVisible(eapo::asio::WrapperRecords::hasAnyEntry(systemRegistry()));
 	const unsigned count = eapo::asio::LoopbackChannels::read(systemRegistry());
 	for (QAction* action : asioLoopbackChannelsGroup->actions())
 	{
 		const QSignalBlocker blocker(action);
 		action->setChecked(action->data().toUInt() == count);
+	}
+}
+
+// The buffer size the ASIO entries suggest (#658): a host is meant to choose
+// its own, and this is for the ones that take whatever the driver prefers.
+void MainWindow::setupAsioBuffer()
+{
+	asioBufferGroup = new QActionGroup(this);
+	const auto add = [this](const QString& text, unsigned frames) {
+		QAction* action = ui->menuAsioBuffer->addAction(text);
+		action->setData(frames);
+		action->setCheckable(true);
+		asioBufferGroup->addAction(action);
+	};
+	add(tr("Follow the device and the host"), 0);
+	for (const unsigned frames : eapo::asio::PreferredBuffer::sizes)
+		add(QString::number(frames), frames);
+	connect(asioBufferGroup, &QActionGroup::triggered, this, [this](QAction* action) {
+		try
+		{
+			eapo::asio::PreferredBuffer::write(systemRegistry(), action->data().toUInt());
+		}
+		catch (const RegistryError&)
+		{
+			QMessageBox::warning(this, ui->menuAsioBuffer->title(), tr("The setting could not be changed."));
+		}
+		refreshAsioBuffer();
+	});
+	ui->menuTroubleshooting->setToolTipsVisible(true);
+	connect(ui->menuTroubleshooting, &QMenu::aboutToShow, this, &MainWindow::refreshAsioBuffer);
+	refreshAsioBuffer();
+}
+
+void MainWindow::refreshAsioBuffer()
+{
+	ui->menuAsioBuffer->menuAction()->setVisible(eapo::asio::WrapperRecords::hasAnyEntry(systemRegistry()));
+	const unsigned frames = eapo::asio::PreferredBuffer::read(systemRegistry());
+	for (QAction* action : asioBufferGroup->actions())
+	{
+		const QSignalBlocker blocker(action);
+		action->setChecked(action->data().toUInt() == frames);
 	}
 }
 

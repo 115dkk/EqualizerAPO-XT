@@ -135,7 +135,7 @@ const QList<GalleryScenario>& galleryScenarios()
 		{ QStringLiteral("menubar"), { QStringLiteral("normal") } },
 		{ QStringLiteral("menu"), { QStringLiteral("normal"), QStringLiteral("settings"),
 			QStringLiteral("convolutionoptions"), QStringLiteral("cpuoptions"), QStringLiteral("asioloopback"),
-			QStringLiteral("troubleshooting") } },
+			QStringLiteral("troubleshooting"), QStringLiteral("asiobuffer") } },
 		{ QStringLiteral("enginerestart"), { QStringLiteral("prompt") } },
 		{ QStringLiteral("addrow"), { QStringLiteral("normal"), QStringLiteral("hover"),
 			QStringLiteral("focused") } },
@@ -1358,13 +1358,33 @@ void renderChromeScenes(SkinRenderContext& ctx)
 	{
 		QMenu* menu = new QMenu();
 		menu->setObjectName(QStringLiteral("GalleryMenu"));
-		menu->addAction(QStringLiteral("Restart Windows audio service"));
-		menu->addAction(QStringLiteral("Check for updates"));
-		menu->addAction(QStringLiteral("Report a problem"));
+		const auto label = [](const char* text) { return QCoreApplication::translate("MainWindow", text); };
+		menu->addAction(label("Open benchmark"));
+		menu->addAction(label("Restart Windows audio service"));
+		menu->addMenu(label("ASIO buffer"));
+		menu->addAction(label("Check for updates"));
+		menu->addAction(label("Report a problem"));
 		menu->show();
 		QApplication::processEvents();
 		failures += saveGrab(menu, outDir, skinId, mode, QStringLiteral("menu"), QStringLiteral("troubleshooting")) ? 0 : 1;
 		delete menu;
+
+		// The buffer size the ASIO entries suggest: the device's and the
+		// host's own by default, or one of nine sizes.
+		QMenu* buffer = new QMenu();
+		buffer->setObjectName(QStringLiteral("GalleryMenu"));
+		QActionGroup* group = new QActionGroup(buffer);
+		for (const int frames : {0, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096})
+		{
+			QAction* choice = buffer->addAction(frames == 0 ? label("Follow the device and the host") : QString::number(frames));
+			choice->setCheckable(true);
+			choice->setChecked(frames == 0);
+			group->addAction(choice);
+		}
+		buffer->show();
+		QApplication::processEvents();
+		failures += saveGrab(buffer, outDir, skinId, mode, QStringLiteral("menu"), QStringLiteral("asiobuffer")) ? 0 : 1;
+		delete buffer;
 	}
 
 	// The question the Editor asks at startup when audiodg still runs an
