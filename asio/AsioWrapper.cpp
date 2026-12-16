@@ -6,6 +6,7 @@
 
 #include "asio/AsioWrapper.h"
 #include "asio/EntryOptions.h"
+#include "asio/LoopbackChannels.h"
 #include "asio/RatePlan.h"
 #include "asio/Clock.h"
 #include "asio/DriverNameText.h"
@@ -87,6 +88,7 @@ namespace eapo::asio
 		: asciiName_(asciiName), rates_(rates), wrapperClsid_(wrapperClsid), targetClsid_(targetClsid),
 		options_(std::move(options)), processor_(std::move(processor))
 	{
+		options_.loopbackChannels = (std::min)(options_.loopbackChannels, LoopbackChannels::maxLoopbackChannels);
 		target->AddRef();
 		*target_.put() = target;
 		instances.fetch_add(1, std::memory_order_acq_rel);
@@ -262,10 +264,15 @@ namespace eapo::asio
 		return options_.loopback == loopbackBeforeConfig || options_.loopback == loopbackAfterConfig;
 	}
 
+	long AsioWrapper::firstPairInput(long inputs, long outputs) const noexcept
+	{
+		return inputs + (loopbackEnabled() ? outputs : 0);
+	}
+
 	ASIOError AsioWrapper::getChannels(long* numInputChannels, long* numOutputChannels)
 	{
 		ASIOError error = ASE_OK;
-		if (!loopbackEnabled())
+		if (!loopbackEnabled() && options_.loopbackChannels == 0)
 			error = target_->getChannels(numInputChannels, numOutputChannels);
 		else
 		{
@@ -273,10 +280,11 @@ namespace eapo::asio
 			error = target_->getChannels(&inputs, &outputs);
 			if (error == ASE_OK)
 			{
+				const long pairs = static_cast<long>(options_.loopbackChannels);
 				if (numInputChannels != nullptr)
-					*numInputChannels = inputs + outputs;
+					*numInputChannels = firstPairInput(inputs, outputs) + pairs;
 				if (numOutputChannels != nullptr)
-					*numOutputChannels = outputs;
+					*numOutputChannels = outputs + pairs;
 			}
 		}
 		const long in = error == ASE_OK && numInputChannels != nullptr ? *numInputChannels : -1;
@@ -446,13 +454,41 @@ namespace eapo::asio
 	ASIOError AsioWrapper::getChannelInfo(ASIOChannelInfo* info)
 	{
 		const ASIOError result = [this, info]() -> ASIOError {
-			if (info != nullptr && info->isInput != ASIOFalse && loopbackEnabled())
+			if (info != nullptr && (options_.loopbackChannels != 0 || (info->isInput != ASIOFalse && loopbackEnabled())))
 			{
 				long inputs = 0, outputs = 0;
 				ASIOError error = target_->getChannels(&inputs, &outputs);
 				if (error != ASE_OK)
 					return error;
-				if (info->channel >= inputs && info->channel < inputs + outputs)
+				const bool input = info->isInput != ASIOFalse;
+				const long first = input ? firstPairInput(inputs, outputs) : outputs;
+				if (info->channel >= first)
+				{
+					const long pair = info->channel - first;
+					if (pair >= static_cast<long>(options_.loopbackChannels))
+						return ASE_InvalidParameter;
+					if (options_.float64Samples)
+						info->type = ASIOSTFloat64LSB;
+					else
+					{
+						ASIOChannelInfo reference = {};
+						reference.isInput = outputs == 0 ? ASIOTrue : ASIOFalse;
+						error = target_->getChannelInfo(&reference);
+						if (error != ASE_OK)
+							return error;
+						info->type = reference.type;
+					}
+					info->isActive = ASIOFalse;
+					if (state() >= State::Prepared && static_cast<size_t>(pair) < loopbackPairs_.size())
+					{
+						const LoopbackPair& channels = loopbackPairs_[static_cast<size_t>(pair)];
+						info->isActive = (input ? channels.input : channels.output).hostInfo != nullptr ? ASIOTrue : ASIOFalse;
+					}
+					info->channelGroup = 0;
+					std::snprintf(info->name, sizeof(info->name), "EQ ASIO Loopback %ld", pair + 1);
+					return ASE_OK;
+				}
+				if (input && info->channel >= inputs)
 				{
 					ASIOChannelInfo outputInfo = {};
 					outputInfo.channel = info->channel - inputs;
@@ -673,7 +709,7 @@ namespace eapo::asio
 				if (channel.input && channel.hostBuffers[applicationIndex_] != nullptr)
 					channel.hostCodec.fromDouble(applicationPlanes_[inputSlot].pointers[static_cast<size_t>(channel.index)], channel.hostBuffers[applicationIndex_], static_cast<unsigned>(applicationFrames_));
 			}
-			fillLoopbackInput(applicationIndex_);
+			fillLoopbackInput(applicationIndex_, silent);
 			applicationEntries_.fetch_add(1, std::memory_order_relaxed);
 			if (host_.supportsTimeInfo)
 			{
@@ -701,6 +737,7 @@ namespace eapo::asio
 						std::fill_n(plane, applicationFrames_, 0.0);
 				}
 			}
+			captureLoopbackPairs(applicationIndex_, silent);
 			captureBridgeLoopback();
 			if (silent)
 			{
@@ -747,9 +784,10 @@ namespace eapo::asio
 		{
 			channels_.assign(static_cast<size_t>(inputs + outputs), Channel());
 			targetInfos_.assign(channels_.size(), ASIOBufferInfo());
+			loopbackPairs_.resize(options_.loopbackChannels);
 			if (loopbackEnabled())
 			{
-				loopbackChannels_.assign(static_cast<size_t>(outputs), LoopbackChannel());
+				loopbackChannels_.assign(static_cast<size_t>(outputs), HostChannel());
 				loopbackSamples_.assign(static_cast<size_t>(outputs) * static_cast<size_t>(bufferSize), 0.0);
 			}
 			for (unsigned slot = 0; slot < directionCount; slot++)
@@ -794,60 +832,94 @@ namespace eapo::asio
 		for (long output = 0; output < static_cast<long>(loopbackChannels_.size()); output++)
 			loopbackChannels_[static_cast<size_t>(output)].hostCodec = channels_[static_cast<size_t>(inputs + output)].hostCodec;
 
+		const SampleCodec& pairCodec = channels_[outputs == 0 ? 0 : static_cast<size_t>(inputs)].hostCodec;
+		for (LoopbackPair& pair : loopbackPairs_)
+			pair.input.hostCodec = pair.output.hostCodec = pairCodec;
+
 		for (long i = 0; i < numChannels; i++)
 		{
 			ASIOBufferInfo& info = bufferInfos[i];
 			const bool input = info.isInput != ASIOFalse;
-			const long count = input ? inputs + static_cast<long>(loopbackChannels_.size()) : outputs;
-			if (info.channelNum < 0 || info.channelNum >= count)
+			const long first = input ? firstPairInput(inputs, outputs) : outputs;
+			if (info.channelNum < 0 || info.channelNum >= first + static_cast<long>(loopbackPairs_.size()))
 			{
 				releaseChannels();
 				return ASE_InvalidParameter;
 			}
 
-			SampleCodec* hostCodec = nullptr;
-			void** hostBuffers = nullptr;
-			ASIOBufferInfo** hostInfo = nullptr;
-			if (input && info.channelNum >= inputs)
+			HostChannel* channel = nullptr;
+			if (info.channelNum >= first)
 			{
-				LoopbackChannel& loopback = loopbackChannels_[static_cast<size_t>(info.channelNum - inputs)];
-				hostCodec = &loopback.hostCodec;
-				hostBuffers = loopback.hostBuffers;
-				hostInfo = &loopback.hostInfo;
+				LoopbackPair& pair = loopbackPairs_[static_cast<size_t>(info.channelNum - first)];
+				channel = input ? &pair.input : &pair.output;
 			}
+			else if (input && info.channelNum >= inputs)
+				channel = &loopbackChannels_[static_cast<size_t>(info.channelNum - inputs)];
 			else
-			{
-				Channel& channel = channels_[static_cast<size_t>(input ? info.channelNum : inputs + info.channelNum)];
-				hostCodec = &channel.hostCodec;
-				hostBuffers = channel.hostBuffers;
-				hostInfo = &channel.hostInfo;
-			}
-			if (*hostInfo != nullptr)
+				channel = &channels_[static_cast<size_t>(input ? info.channelNum : inputs + info.channelNum)];
+			if (channel->hostInfo != nullptr)
 			{
 				releaseChannels();
 				return ASE_InvalidParameter;
 			}
-			*hostInfo = &info;
-			const size_t bytes = static_cast<size_t>(hostCodec->bytesPerSample) * static_cast<size_t>(bufferSize);
-			for (int half = 0; half < 2; half++)
+			channel->hostInfo = &info;
+			const size_t bytes = static_cast<size_t>(channel->hostCodec.bytesPerSample) * static_cast<size_t>(bufferSize);
+			for (void*& buffer : channel->hostBuffers)
 			{
-				hostBuffers[half] = new(std::nothrow) unsigned char[bytes];
-				if (hostBuffers[half] == nullptr)
+				buffer = new(std::nothrow) unsigned char[bytes];
+				if (buffer == nullptr)
 				{
 					releaseChannels();
 					return ASE_NoMemory;
 				}
-				std::memset(hostBuffers[half], 0, bytes);
+				std::memset(buffer, 0, bytes);
 			}
+		}
+		try
+		{
+			for (LoopbackPair& pair : loopbackPairs_)
+			{
+				if (pair.input.hostInfo != nullptr)
+					pair.previous.resize(static_cast<size_t>(pairCodec.bytesPerSample) * static_cast<size_t>(bufferSize));
+			}
+		}
+		catch (const std::exception&)
+		{
+			releaseChannels();
+			return ASE_NoMemory;
 		}
 		return ASE_OK;
 	}
 
-	void AsioWrapper::fillLoopbackInput(long index) noexcept
+	void AsioWrapper::captureLoopbackPairs(long index, bool silent) noexcept
 	{
+		// Both ends use the same codec. Keep even the bits a conversion
+		// through the processor's double planes would discard.
+		for (LoopbackPair& pair : loopbackPairs_)
+		{
+			if (pair.previous.empty() || pair.output.hostBuffers[index] == nullptr)
+				continue;
+			if (silent)
+				std::fill(pair.previous.begin(), pair.previous.end(), 0);
+			else
+				std::memcpy(pair.previous.data(), pair.output.hostBuffers[index], pair.previous.size());
+		}
+	}
+
+	void AsioWrapper::fillLoopbackInput(long index, bool silent) noexcept
+	{
+		for (const LoopbackPair& pair : loopbackPairs_)
+		{
+			if (pair.previous.empty())
+				continue;
+			if (silent)
+				std::memset(pair.input.hostBuffers[index], 0, pair.previous.size());
+			else
+				std::memcpy(pair.input.hostBuffers[index], pair.previous.data(), pair.previous.size());
+		}
 		for (size_t output = 0; output < loopbackChannels_.size(); output++)
 		{
-			LoopbackChannel& loopback = loopbackChannels_[output];
+			HostChannel& loopback = loopbackChannels_[output];
 			if (loopback.hostBuffers[index] == nullptr)
 				continue;
 			const double* source = loopbackSamples_.data() + output * static_cast<size_t>(applicationFrames_);
@@ -925,34 +997,30 @@ namespace eapo::asio
 		return true;
 	}
 
-	void AsioWrapper::releaseChannels() noexcept
+	template<class Visit>
+	void AsioWrapper::forEachHostChannel(Visit&& visit) noexcept
 	{
 		for (Channel& channel : channels_)
+			visit(channel);
+		for (HostChannel& loopback : loopbackChannels_)
+			visit(loopback);
+		for (LoopbackPair& pair : loopbackPairs_)
 		{
-			for (int half = 0; half < 2; half++)
-			{
-				delete[] static_cast<unsigned char*>(channel.hostBuffers[half]);
-				channel.hostBuffers[half] = nullptr;
-			}
-			if (channel.hostInfo != nullptr)
-			{
-				channel.hostInfo->buffers[0] = nullptr;
-				channel.hostInfo->buffers[1] = nullptr;
-			}
+			visit(pair.input);
+			visit(pair.output);
 		}
-		for (LoopbackChannel& loopback : loopbackChannels_)
-		{
-			for (int half = 0; half < 2; half++)
+	}
+
+	void AsioWrapper::releaseChannels() noexcept
+	{
+		detachHostBufferInfos();
+		forEachHostChannel([](HostChannel& channel) {
+			for (void*& buffer : channel.hostBuffers)
 			{
-				delete[] static_cast<unsigned char*>(loopback.hostBuffers[half]);
-				loopback.hostBuffers[half] = nullptr;
+				delete[] static_cast<unsigned char*>(buffer);
+				buffer = nullptr;
 			}
-			if (loopback.hostInfo != nullptr)
-			{
-				loopback.hostInfo->buffers[0] = nullptr;
-				loopback.hostInfo->buffers[1] = nullptr;
-			}
-		}
+		});
 		bridge_.reset();
 		for (unsigned slot = 0; slot < directionCount; slot++)
 		{
@@ -961,7 +1029,8 @@ namespace eapo::asio
 		}
 		channels_.clear();
 		targetInfos_.clear();
-		std::vector<LoopbackChannel>().swap(loopbackChannels_);
+		std::vector<LoopbackPair>().swap(loopbackPairs_);
+		std::vector<HostChannel>().swap(loopbackChannels_);
 		std::vector<double>().swap(loopbackSamples_);
 		for (unsigned slot = 0; slot < directionCount; slot++)
 			std::vector<double>().swap(conversion_[slot]);
@@ -971,24 +1040,14 @@ namespace eapo::asio
 
 	void AsioWrapper::detachHostBufferInfos() noexcept
 	{
-		for (Channel& channel : channels_)
-		{
+		forEachHostChannel([](HostChannel& channel) {
 			if (channel.hostInfo != nullptr)
 			{
 				channel.hostInfo->buffers[0] = nullptr;
 				channel.hostInfo->buffers[1] = nullptr;
 				channel.hostInfo = nullptr;
 			}
-		}
-		for (LoopbackChannel& loopback : loopbackChannels_)
-		{
-			if (loopback.hostInfo != nullptr)
-			{
-				loopback.hostInfo->buffers[0] = nullptr;
-				loopback.hostInfo->buffers[1] = nullptr;
-				loopback.hostInfo = nullptr;
-			}
-		}
+		});
 	}
 
 	ASIOError AsioWrapper::finishBufferCleanup(bool disposeTarget, bool closeProcessor) noexcept
@@ -1120,20 +1179,14 @@ namespace eapo::asio
 		{
 			channels_[i].targetBuffers[0] = targetInfos_[i].buffers[0];
 			channels_[i].targetBuffers[1] = targetInfos_[i].buffers[1];
-			if (channels_[i].hostInfo != nullptr)
-			{
-				channels_[i].hostInfo->buffers[0] = channels_[i].hostBuffers[0];
-				channels_[i].hostInfo->buffers[1] = channels_[i].hostBuffers[1];
-			}
 		}
-		for (LoopbackChannel& loopback : loopbackChannels_)
-		{
-			if (loopback.hostInfo != nullptr)
+		forEachHostChannel([](HostChannel& channel) {
+			if (channel.hostInfo != nullptr)
 			{
-				loopback.hostInfo->buffers[0] = loopback.hostBuffers[0];
-				loopback.hostInfo->buffers[1] = loopback.hostBuffers[1];
+				channel.hostInfo->buffers[0] = channel.hostBuffers[0];
+				channel.hostInfo->buffers[1] = channel.hostBuffers[1];
 			}
-		}
+		});
 
 		auto unwind = [this](bool closeProcessor) noexcept {
 			if (retireCallbacks("a failed createBuffers"))
@@ -1258,6 +1311,8 @@ namespace eapo::asio
 		outputReadyCalls_.store(0, std::memory_order_relaxed);
 		pendingOutputIndex_.store(-1, std::memory_order_release);
 		std::fill(loopbackSamples_.begin(), loopbackSamples_.end(), 0.0);
+		for (LoopbackPair& pair : loopbackPairs_)
+			std::fill(pair.previous.begin(), pair.previous.end(), 0);
 		if (bridge_ != nullptr)
 		{
 			bridge_->reset();
@@ -1365,7 +1420,6 @@ namespace eapo::asio
 			return;
 		}
 		runDirect(Direction::Input, index);
-		fillLoopbackInput(index);
 
 		pendingOutputIndex_.store(index, std::memory_order_release);
 		applicationEntries_.fetch_add(1, std::memory_order_relaxed);
@@ -1459,10 +1513,16 @@ namespace eapo::asio
 		const bool input = direction == Direction::Input;
 		const size_t first = input ? 0 : static_cast<size_t>(inputCount_);
 		const size_t end = input ? static_cast<size_t>(inputCount_) : channels_.size();
-		if (first == end)
-			return;
 		const bool stale = formatStale_.load(std::memory_order_acquire);
 		const bool silent = silenceWhileStale(stale);
+		// The application can have inputs on a playback-only target, or
+		// outputs on a capture-only target. Neither needs a device plane.
+		if (input)
+			fillLoopbackInput(index, silent);
+		else
+			captureLoopbackPairs(index, silent);
+		if (first == end)
+			return;
 		double** planes = processBlock(direction, stale, [&](double** block) noexcept {
 			for (size_t i = first; i < end; i++)
 			{

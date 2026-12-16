@@ -354,7 +354,25 @@ namespace
 		unsigned long targetOutputReadyCalls = 0;
 	};
 
-	LoopbackRun runLoopback(unsigned mode, bool outputReady, bool resampling = false)
+	// The first input is the existing copy of physical output 0. The next
+	// three must match outputs 1..3 byte for byte, even with the EQ running.
+	void expectLoopbackPairs(const asiotest::HostStub& host, long frames)
+	{
+		harness.require(host.switches() > 2, "several application periods reached the loopback pairs");
+		for (long channel = 1; channel <= 3; channel++)
+		{
+			std::vector<double> expected(static_cast<size_t>(host.switches()) * frames, 0.0);
+			for (unsigned long period = 1; period < host.switches(); period++)
+			{
+				for (long frame = 0; frame < frames; frame++)
+					expected[static_cast<size_t>(period) * frames + frame] = loopbackRampValue(period - 1, channel, frame);
+			}
+			expectExactBytes(host.inputRecord(static_cast<size_t>(channel)), oracleEncoded(ASIOSTInt32LSB, expected),
+				"EQ ASIO Loopback " + std::to_string(channel) + " starts silent and returns the exact previous ramp");
+		}
+	}
+
+	LoopbackRun runLoopback(unsigned mode, bool outputReady, bool resampling = false, bool pairs = false)
 	{
 		const long frames = resampling ? 64 : loopbackTestFrames;
 		const long periods = resampling ? 80 : 4;
@@ -369,12 +387,13 @@ namespace
 		options.allowResampling = resampling;
 		options.mode = Mode::Sync;
 		options.loopback = mode;
+		options.loopbackChannels = pairs ? 3u : 0u;
 		asiotest::HostStub::Options hostOptions;
 		hostOptions.outputSeed = 0;
 		hostOptions.callOutputReady = outputReady;
 		Rig rig(config, options, hostOptions);
 		rig.processor->gain = 0.5f;
-		rig.host->openChannelList({0}, {0});
+		rig.host->openChannels(pairs ? 4 : 1, pairs ? 4 : 1);
 		harness.requireEqual(rig.wrapper->init(nullptr), ASIOTrue, "initialize loopback stream");
 		if (resampling)
 			harness.requireEqual(rig.wrapper->setSampleRate(44100.0), ASE_OK, "select the loopback application rate");
@@ -390,11 +409,13 @@ namespace
 		result.output = decode(codec, captured(rig.control(), 0));
 		result.hostSwitches = rig.host->switches();
 		result.targetOutputReadyCalls = rig.counters().outputReadyCalls;
+		if (pairs)
+			expectLoopbackPairs(*rig.host, frames);
 		harness.requireEqual(rig.wrapper->disposeBuffers(), ASE_OK, "dispose loopback buffers");
 		return result;
 	}
 
-	LoopbackRun runPipelinedLoopback(unsigned mode)
+	LoopbackRun runPipelinedLoopback(unsigned mode, bool pairs = false)
 	{
 		constexpr uint32_t periods = 6;
 		loopbackRampFrames = loopbackTestFrames;
@@ -414,6 +435,7 @@ namespace
 		options.processInput = false;
 		options.mode = Mode::Pipelined;
 		options.loopback = mode;
+		options.loopbackChannels = pairs ? 3u : 0u;
 		options.configPath = configPath;
 		asiotest::HostStub::Options hostOptions;
 		hostOptions.outputSeed = 0;
@@ -421,7 +443,7 @@ namespace
 		ObservedThreadHostLink* const observedLink = link.get();
 		auto processor = std::make_unique<eapo::asio::DaemonProcessor>(std::move(link));
 		Rig rig(config, options, hostOptions, std::move(processor));
-		rig.host->openChannelList({0}, {0});
+		rig.host->openChannels(pairs ? 4 : 1, pairs ? 4 : 1);
 		harness.requireEqual(rig.wrapper->init(nullptr), ASIOTrue, "initialize pipelined loopback stream");
 		harness.requireEqual(rig.host->createBuffers(rig.wrapper, loopbackTestFrames), ASE_OK,
 			"create pipelined loopback buffers");
@@ -444,6 +466,8 @@ namespace
 		result.output = decode(codec, captured(rig.control(), 0));
 		result.hostSwitches = rig.host->switches();
 		result.targetOutputReadyCalls = rig.counters().outputReadyCalls;
+		if (pairs)
+			expectLoopbackPairs(*rig.host, loopbackTestFrames);
 		harness.requireEqual(rig.wrapper->disposeBuffers(), ASE_OK, "dispose pipelined loopback buffers");
 		directory.removeAll();
 		return result;
@@ -2271,6 +2295,152 @@ namespace
 	}
 
 	// ---- wrapper: data flow ----
+
+	TEST_CASE(AsioTests, testLoopbackPairsFollowAllOtherChannels)
+	{
+		for (unsigned mode : {eapo::asio::loopbackNone, eapo::asio::loopbackBeforeConfig})
+		{
+			FakeAsioConfig config;
+			config.sampleType = ASIOSTInt24LSB;
+			StreamOptions options;
+			options.loopback = mode;
+			options.loopbackChannels = 3;
+			Rig rig(config, options, asiotest::HostStub::Options());
+			harness.requireEqual(rig.wrapper->init(nullptr), ASIOTrue, "initialize the loopback pairs");
+			const long firstInput = mode == eapo::asio::loopbackNone ? 2 : 4;
+			long inputs = 0, outputs = 0;
+			harness.requireEqual(rig.wrapper->getChannels(&inputs, &outputs), ASE_OK, "count the loopback pairs");
+			harness.expectEqual(inputs, firstInput + 3, "three inputs follow device and per-output inputs");
+			harness.expectEqual(outputs, 5L, "three outputs follow the two physical outputs");
+			if (mode != eapo::asio::loopbackNone)
+			{
+				ASIOChannelInfo info = {};
+				info.isInput = ASIOTrue;
+				info.channel = 3;
+				harness.requireEqual(rig.wrapper->getChannelInfo(&info), ASE_OK, "read the last per-output input");
+				harness.expect(std::strcmp(info.name, "Loopback Out 2") == 0, "the per-output inputs keep their indices and names");
+			}
+			auto checkInfo = [&](bool opened) {
+				for (long pair = 0; pair < 3; pair++)
+				{
+					for (bool input : {false, true})
+					{
+						ASIOChannelInfo info = {};
+						info.isInput = input ? ASIOTrue : ASIOFalse;
+						info.channel = (input ? firstInput : 2) + pair;
+						harness.requireEqual(rig.wrapper->getChannelInfo(&info), ASE_OK, "read a loopback pair channel");
+						harness.expectEqual(info.type, config.sampleType, "both ends use the device output type");
+						harness.expectEqual(info.channelGroup, 0L, "the loopback pair is in group zero");
+						harness.expect(info.name == std::string("EQ ASIO Loopback ") + std::to_string(pair + 1), "the pair has the same name both ways");
+						harness.expectEqual(info.isActive, opened && pair == (input ? 2 : 1) ? ASIOTrue : ASIOFalse,
+							"each end is active only if the application opened it");
+					}
+				}
+			};
+			checkInfo(false);
+			rig.host->openChannelList({firstInput + 3}, {2});
+			harness.expectEqual(rig.host->createBuffers(rig.wrapper, loopbackTestFrames), ASE_InvalidParameter, "reject an input past the pairs");
+			rig.host->openChannelList({firstInput}, {5});
+			harness.expectEqual(rig.host->createBuffers(rig.wrapper, loopbackTestFrames), ASE_InvalidParameter, "reject an output past the pairs");
+			rig.host->openChannelList({firstInput + 2}, {3});
+			harness.requireEqual(rig.host->createBuffers(rig.wrapper, loopbackTestFrames), ASE_OK, "open just two unmatched ends");
+			checkInfo(true);
+			harness.expectEqual(rig.counters().lastChannelCount, 4L, "the target sees just its own channels");
+			harness.expectEqual(rig.processor->openedWith.channelCount(Direction::Input), 2u, "the engine sees two inputs");
+			harness.expectEqual(rig.processor->openedWith.channelCount(Direction::Output), 2u, "the engine sees two outputs");
+			harness.requireEqual(rig.wrapper->start(), ASE_OK, "start the unmatched ends");
+			harness.requireEqual(rig.control()->pump(4), S_OK, "pump the unmatched ends");
+			harness.requireEqual(rig.wrapper->stop(), ASE_OK, "stop the unmatched ends");
+			const std::vector<unsigned char> silent(4 * loopbackTestFrames * 3, 0);
+			expectExactBytes(rig.host->inputRecord(0), silent, "an unmatched input stays silent");
+			for (long channel = 0; channel < 2; channel++)
+				expectExactBytes(captured(rig.control(), channel), silent, "an unmatched output never reaches the device");
+			harness.requireEqual(rig.wrapper->disposeBuffers(), ASE_OK, "dispose the unmatched ends");
+			checkInfo(false);
+		}
+	}
+
+	TEST_CASE(AsioTests, testLoopbackPairsKeepTheApplicationRampAlongsideThePhysicalCopies)
+	{
+		const unsigned before = eapo::asio::loopbackBeforeConfig, after = eapo::asio::loopbackAfterConfig;
+		expectBeforeConfigLoopback(runLoopback(before, true, false, true), loopbackTestFrames, "before EQ with pairs");
+		expectAfterConfigLoopback(runLoopback(after, false, false, true), "after EQ with pairs");
+		expectBeforeConfigLoopback(runLoopback(before, false, true, true), 64, "resampled before EQ with pairs");
+		const LoopbackRun converted = runLoopback(after, true, true, true);
+		harness.expect(std::all_of(converted.input.begin(), converted.input.end(), [](float sample) {return sample == 0.0f;}),
+			"only the after-EQ copy is silent while converting the rate");
+		expectBeforeConfigLoopback(runPipelinedLoopback(before, true), loopbackTestFrames, "pipelined before EQ with pairs");
+		expectPipelinedAfterConfigLoopback(runPipelinedLoopback(after, true), "pipelined after EQ with pairs");
+	}
+
+	TEST_CASE(AsioTests, testLoopbackPairsKeepFloat64BitsAndRestartSilentOnACaptureDevice)
+	{
+		for (bool resampling : {false, true})
+		{
+			FakeAsioConfig config;
+			config.outputChannels = 0;
+			config.sampleType = ASIOSTInt24LSB;
+			StreamOptions options;
+			options.loopbackChannels = 3;
+			options.float64Samples = true;
+			options.allowResampling = resampling;
+			asiotest::HostStub::Options hostOptions;
+			hostOptions.callOutputReady = true;
+			Rig rig(config, options, hostOptions);
+			harness.requireEqual(rig.wrapper->init(nullptr), ASIOTrue, "initialize a capture-only device");
+			if (resampling)
+				harness.requireEqual(rig.wrapper->setSampleRate(44100.0), ASE_OK, "convert the capture device rate");
+			for (bool input : {false, true})
+			{
+				ASIOChannelInfo info = {};
+				info.isInput = input ? ASIOTrue : ASIOFalse;
+				info.channel = input ? 2 : 0;
+				harness.requireEqual(rig.wrapper->getChannelInfo(&info), ASE_OK, "read a capture device loopback pair");
+				harness.expectEqual(info.type, static_cast<long>(ASIOSTFloat64LSB), "the pair uses Float64 in both directions");
+			}
+			rig.host->openChannelList({4, 2, 3}, {1, 2, 0});
+			harness.requireEqual(rig.host->createBuffers(rig.wrapper, 64), ASE_OK, "open pairs on a capture device");
+			rig.host->onSwitch = [](asiotest::HostStub& host, long index) {
+				for (const ASIOBufferInfo& info : host.infos())
+				{
+					if (info.isInput != ASIOFalse)
+						continue;
+					for (long frame = 0; frame < 64; frame++)
+						static_cast<double*>(info.buffers[index])[frame] = loopbackRampValue(host.switches() - 1, info.channelNum, frame) + 0x1p-50;
+				}
+			};
+			for (int run = 0; run < 2; run++)
+			{
+				const unsigned long first = rig.host->switches();
+				harness.requireEqual(rig.wrapper->start(), ASE_OK, "start the Float64 pairs");
+				harness.requireEqual(rig.control()->pump(8), S_OK, "pump the Float64 pairs");
+				const unsigned long end = rig.host->switches();
+				harness.require(end > first + 2, "the capture device clocks the pairs");
+				if (resampling && run == 1)
+				{
+					harness.requireEqual(rig.control()->raiseSampleRateChange(96000.0), S_OK, "invalidate the bridge rate");
+					harness.requireEqual(rig.control()->pump(4), S_OK, "pump the stale bridge");
+					harness.require(rig.host->switches() > end, "the stale bridge still calls the application");
+				}
+				harness.requireEqual(rig.wrapper->stop(), ASE_OK, "stop the Float64 pairs");
+				for (size_t slot = 0; slot < 3; slot++)
+				{
+					const long channel = rig.host->infos()[slot].channelNum - 2;
+					std::vector<double> expected(static_cast<size_t>(rig.host->switches() - first) * 64, 0.0);
+					for (unsigned long period = first + 1; period < end; period++)
+					{
+						for (long frame = 0; frame < 64; frame++)
+							expected[(period - first) * 64 + frame] = loopbackRampValue(period - 1, channel, frame) + 0x1p-50;
+					}
+					const auto& bytes = rig.host->inputRecord(slot);
+					harness.requireEqual(bytes.size(), static_cast<size_t>(rig.host->switches()) * 64 * sizeof(double), "every Float64 block arrived");
+					harness.expect(std::memcmp(bytes.data() + first * 64 * sizeof(double), expected.data(), expected.size() * sizeof(double)) == 0,
+						"Float64 pairs preserve every bit, with silence at each start and while stale");
+				}
+			}
+			harness.requireEqual(rig.wrapper->disposeBuffers(), ASE_OK, "dispose the Float64 pairs");
+		}
+	}
 
 	TEST_CASE(AsioTests, testLoopbackOffLeavesTheChannelsAsTheTargetHasThem)
 	{
