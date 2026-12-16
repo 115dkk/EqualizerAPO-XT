@@ -8,6 +8,8 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
 
 ## Unreleased
 
+## v2.102.0 — 2026-12-16
+
 - **공간 음향 객체가 44.1 kHz 장치에서도 재생됩니다.** `SpatialObjects:` 줄은
   48 kHz에서만 동작했고, 44.1 kHz 장치에서는 아무것도 하지 않아 Windows가 공간
   음향을 그대로 재생했습니다. 이제 Equalizer APO가 객체를 지정한 스피커 배치로

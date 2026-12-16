@@ -14,6 +14,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.102.0 — 2026-12-16
+
 - **Spatial objects now play on a 44.1 kHz device.** `SpatialObjects:` used to
   work only at 48 kHz; at 44.1 kHz it did nothing and Windows kept playing the
   spatial sound. Equalizer APO now renders the objects to your speaker layout
