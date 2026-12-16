@@ -8,6 +8,8 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
 
 ## Unreleased
 
+## v2.103.0 — 2026-12-16
+
 - **Dolby Atmos 파일을 지정한 스피커 배치로 들을 수 있습니다.** 장치의 공간
   음향을 Dolby Atmos for Headphones로 고르면(Dolby Access 앱과 그 라이선스가
   필요합니다), Windows의 Dolby 디코더를 쓰는 플레이어가 파일의 객체를

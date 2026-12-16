@@ -14,6 +14,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.103.0 — 2026-12-16
+
 - **Dolby Atmos files now reach your speaker layout.** With Dolby Atmos for
   Headphones selected as the device's spatial sound (the Dolby Access app and
   its licence), a player that uses Windows' own Dolby decoder hands the file's
