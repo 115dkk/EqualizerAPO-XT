@@ -15,11 +15,12 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
   이제 게임의 객체처럼 지정한 배치로 렌더합니다. 지연은 늘지 않습니다. Atmos
   방의 모서리는 배치에 있는 스피커에 정확히 놓입니다. 블록에 Equalizer APO가
   해독하지 못한 값(1이 아닌 객체 게인, 처음 보는 필드)이 있으면 그 블록은
-  건드리지 않고 예전처럼 Dolby가 재생합니다. Dolby Digital Plus 파일 둘(Dolby의
-  샘플과 Apple Music 음원)로 측정했고, Dolby TrueHD와 다른 플레이어는 확인하지
-  못했습니다. 게임의 객체도
+  건드리지 않고 예전처럼 Dolby가 재생합니다. Dolby Digital Plus 파일 둘을
+  Windows의 미디어 재생으로 틀어 측정했습니다. 미디어 플레이어와 영화 및 TV
+  앱 자체, 다른 플레이어, Dolby TrueHD는 확인하지 못했습니다. 게임의 객체도
   Dolby Atmos for Headphones를 고른 상태에서 측정했고 Windows Sonic일 때와
   동일하게 작동합니다.
+  ([#663](https://github.com/115dkk/EqualizerAPO-XT/pull/663))
 
 ## v2.102.0 — 2026-12-16
 
