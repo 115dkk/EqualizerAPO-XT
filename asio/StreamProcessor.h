@@ -139,6 +139,7 @@ namespace eapo::asio
 		// application sees the target's own sample types.
 		bool float64Samples = false;
 		bool allowResampling = false; // Keep the device's rate; convert only when rates differ
+		bool inputReserve = false;    // Two devices only: let the clocks drift within the input reserve
 		// 0 = none, 1 = application output before the configuration, 2 = device output after it.
 		uint32_t loopback = 0;
 		uint32_t loopbackChannels = 0; // Extra output/input pairs that exist only in the wrapper.

@@ -214,6 +214,34 @@ namespace
 		harness.expectEqual(old.options.loopback, 0u, "a record without Loopback keeps loopback off");
 	}
 
+	TEST_CASE(DeviceRecordTests, testInputReserveRoundTripsAndAnOlderRecordDefaultsToOff)
+	{
+		test::FakeRegistry registry;
+		eapo::asio::WrapperRecord record;
+		record.wrapperClsid = AsioRegistration::wrapperClsidFor(toppingClsid);
+		record.targetClsid = toppingClsid;
+		const std::wstring key = eapo::asio::WrapperRecords::recordKey(record.wrapperClsid);
+		eapo::asio::EntryOptions options;
+		harness.expectFalse(options.inputReserve, "a new entry has no input reserve");
+		for (const bool enabled : {false, true})
+		{
+			options.inputReserve = enabled;
+			eapo::asio::WrapperRecords::setEntryOptions(record, options);
+			eapo::asio::WrapperRecords::write(registry, record);
+			harness.expectEqual(registry.readDWORDValue(key, L"InputReserve"), enabled ? 1ul : 0ul, "the input reserve is a boolean DWORD");
+			eapo::asio::WrapperRecord back;
+			harness.require(eapo::asio::WrapperRecords::read(registry, record.wrapperClsid, back), "the input reserve record reads back");
+			harness.expectEqual(back.options.inputReserve, enabled, "the stream keeps the input reserve option");
+			harness.expectEqual(eapo::asio::WrapperRecords::entryOptions(back).inputReserve, enabled, "the entry keeps the input reserve option");
+			harness.require(eapo::asio::WrapperRecords::parseEntryOptionText(back.options, L"reserve", enabled ? L"0" : L"1"),
+				"the probe factory accepts reserve");
+			harness.expectEqual(back.options.inputReserve, !enabled, "the factory text switches the input reserve on and off");
+		}
+		registry.deleteValue(key, L"InputReserve");
+		harness.require(eapo::asio::WrapperRecords::read(registry, record.wrapperClsid, record), "a record without InputReserve reads");
+		harness.expectFalse(record.options.inputReserve, "a record without InputReserve has no reserve");
+	}
+
 	TEST_CASE(DeviceRecordTests, testApplyingAndReinstallingAnEndpointAsioEntryKeepHandSetTimingValues)
 	{
 		test::FakeRegistry registry;

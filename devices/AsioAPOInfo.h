@@ -94,6 +94,8 @@ public:
 	void setFloat64Samples(bool float64Samples) {selected.float64Samples = float64Samples;}
 	bool isAllowResampling() const {return selected.allowResampling;}
 	void setAllowResampling(bool allowResampling) {selected.allowResampling = allowResampling;}
+	bool isInputReserve() const {return selected.inputReserve;}
+	void setInputReserve(bool inputReserve) {selected.inputReserve = inputReserve;}
 
 private:
 	void loadState();

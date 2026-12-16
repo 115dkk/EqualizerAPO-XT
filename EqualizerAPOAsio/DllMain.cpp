@@ -153,7 +153,7 @@ namespace
 				// error message, not as a failed activation.
 				try
 				{
-					auto* endpoints = new eapo::asio::WasapiExclusiveTarget(record_.renderEndpoint, record_.captureEndpoint);
+					auto* endpoints = new eapo::asio::WasapiExclusiveTarget(record_.renderEndpoint, record_.captureEndpoint, record_.options.inputReserve);
 					*target.put() = endpoints;
 					asciiName = endpoints;
 				}
@@ -217,7 +217,7 @@ namespace
 		WrapperRecord record_;
 	};
 
-	// "output=1;input=0;float64=1;resample=1;loopback=2;mode=pipelined;deadline=250;ready=5000;config=C:\x\config.txt"
+	// "output=1;input=0;float64=1;resample=1;loopback=2;reserve=1;mode=pipelined;deadline=250;ready=5000;config=C:\x\config.txt"
 	StreamOptions parseOptions(const wchar_t* text)
 	{
 		StreamOptions options;

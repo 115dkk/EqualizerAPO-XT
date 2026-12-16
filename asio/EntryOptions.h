@@ -41,7 +41,9 @@
 	/* Keep the device at the rate it is set to and convert the application's rate to it; equal rates are not converted. */ \
 	X(bool, allowResampling, L"AllowResampling", L"resample", false) \
 	/* 0 has no virtual inputs; 1 loops application output before the configuration; 2 loops device output after it. */ \
-	X(unsigned, loopback, L"Loopback", L"loopback", 0)
+	X(unsigned, loopback, L"Loopback", L"loopback", 0) \
+	/* Two devices only: keep 50 ms more input queued and leave the difference between the two clocks uncorrected inside it. */ \
+	X(bool, inputReserve, L"InputReserve", L"reserve", false)
 
 namespace eapo::asio
 {

@@ -199,7 +199,7 @@ void say(const wchar_t* format, ...)
 }
 
 // --install-endpoint {guid} [--install-mode lfx-gfx|sfx-mfx|sfx-efx]
-//                           [--no-original-apo] [--asio-entry] [--asio-float64] [--asio-allow-resampling]
+//                           [--no-original-apo] [--asio-entry] [--asio-float64] [--asio-allow-resampling] [--asio-input-reserve]
 //                           [--asio-inputs {recording-endpoint-guid}|none]
 //                           [--asio-loopback off|before|after]
 //                           [--receive] [--allow-silent] [--no-test]
@@ -221,7 +221,7 @@ int runEndpointCommand(QApplication& app, bool install)
 	const int flagIndex = args.indexOf(flag);
 	if (flagIndex < 0 || flagIndex + 1 >= args.size())
 	{
-		say(L"usage: DeviceSelector %s {endpoint-guid} [--install-mode lfx-gfx|sfx-mfx|sfx-efx] [--no-original-apo] [--asio-entry] [--asio-float64] [--asio-allow-resampling] [--asio-inputs {guid}|none] [--asio-loopback off|before|after] [--receive] [--allow-silent] [--no-test]\n", reinterpret_cast<const wchar_t*>(flag.utf16()));
+		say(L"usage: DeviceSelector %s {endpoint-guid} [--install-mode lfx-gfx|sfx-mfx|sfx-efx] [--no-original-apo] [--asio-entry] [--asio-float64] [--asio-allow-resampling] [--asio-input-reserve] [--asio-inputs {guid}|none] [--asio-loopback off|before|after] [--receive] [--allow-silent] [--no-test]\n", reinterpret_cast<const wchar_t*>(flag.utf16()));
 		return 2;
 	}
 	const std::wstring guid = args[flagIndex + 1].toStdWString();
@@ -274,6 +274,7 @@ int runEndpointCommand(QApplication& app, bool install)
 	// --asio-float64 turns on 64-bit float samples for that entry
 	// (asio/EntryOptions.h); without the flag the entry keeps what it has.
 	// --asio-allow-resampling keeps the device's rate and converts other app rates.
+	// --asio-input-reserve keeps 50 ms more input queued with two devices.
 	// --asio-loopback adds virtual inputs carrying output before or after the configuration.
 	if (args.contains(QStringLiteral("--asio-entry")) || args.contains(QStringLiteral("--exclusive-mode-eq")))
 		state.asioEntry = true;
@@ -281,6 +282,8 @@ int runEndpointCommand(QApplication& app, bool install)
 		state.asioEntryOptions.float64Samples = true;
 	if (args.contains(QStringLiteral("--asio-allow-resampling")))
 		state.asioEntryOptions.allowResampling = true;
+	if (args.contains(QStringLiteral("--asio-input-reserve")))
+		state.asioEntryOptions.inputReserve = true;
 	// --asio-inputs {guid} offers that recording endpoint's channels as the
 	// inputs of a playback endpoint's entry (#575), for a microphone on
 	// another device than the DAC; --asio-inputs none takes them away.

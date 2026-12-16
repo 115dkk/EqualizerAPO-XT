@@ -255,7 +255,8 @@ namespace eapo::asio
 		// behind the output clock. With the drift follower the capacity is
 		// eight device periods: the follower keeps the level, the capacity
 		// only bounds it (followerQueueFrames: and at least a tenth of a
-		// second).
+		// second). A stream with an input reserve adds twice that reserve
+		// to this capacity.
 		class CaptureQueue
 		{
 		public:
@@ -353,10 +354,10 @@ namespace eapo::asio
 	public:
 		// Either GUID may be empty; not both. The GUIDs are the endpoint
 		// GUIDs the Device Selector knows ({...}), not full MMDevice ids.
-		WasapiExclusiveTarget(std::wstring renderEndpointGuid, std::wstring captureEndpointGuid);
+		WasapiExclusiveTarget(std::wstring renderEndpointGuid, std::wstring captureEndpointGuid, bool inputReserve = false);
 		// Adapter constructor used by deterministic stream-thread tests. An empty
 		// setup disables that direction; no MMDevice is opened.
-		WasapiExclusiveTarget(wasapi::EndpointSetup render, wasapi::EndpointSetup capture);
+		WasapiExclusiveTarget(wasapi::EndpointSetup render, wasapi::EndpointSetup capture, bool inputReserve = false);
 		~WasapiExclusiveTarget();
 		WasapiExclusiveTarget(const WasapiExclusiveTarget&) = delete;
 		WasapiExclusiveTarget& operator=(const WasapiExclusiveTarget&) = delete;
@@ -401,6 +402,7 @@ namespace eapo::asio
 		{
 			uint64_t periods = 0;
 			uint64_t inputUnderruns = 0;
+			uint64_t captureQueueFrames = 0;   // how many recorded frames the queue can hold
 			uint64_t captureMissingFrames = 0;
 			uint64_t captureRepeatedFrames = 0;
 			uint64_t captureDiscontinuities = 0;
@@ -489,6 +491,7 @@ namespace eapo::asio
 		void servePeriod(long half) noexcept;
 		void commitOutput(long half) noexcept;
 		void drainCapture(Port& port) noexcept;
+		unsigned inputReserveFrames() const noexcept;
 		void resetFollower(long frames, long deviceFrames, unsigned packetFrames) noexcept;
 		void closeFollowerRun(const Counters& atStart, const wasapi::CapturePacketTimeline::Counts& captureAtStart, uint64_t discardedAtStart) noexcept;
 		void setError(const char* message) noexcept;
@@ -500,6 +503,7 @@ namespace eapo::asio
 		// do not share a clock. The follower is the stream thread's, apart
 		// from createBuffers, which runs while no stream thread does.
 		bool followerMode_ = false;
+		const bool inputReserve_;
 		wasapi::DriftFollower follower_;
 		// The largest arrival and the latest event a settled follower saw, and
 		// the stream it saw them on: the next start of that stream begins with it.
