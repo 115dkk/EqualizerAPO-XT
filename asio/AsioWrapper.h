@@ -117,22 +117,25 @@ namespace eapo::asio
 		static long instanceCount() noexcept;
 
 	private:
-		struct Channel
+		struct HostChannel
 		{
-			bool input = false;
-			long index = 0;                   // channel number on the target
-			SampleCodec targetCodec;   // what the target's buffers hold
 			SampleCodec hostCodec;     // what the application's buffers hold: the target's type, or Float64LSB with float64Samples
-			void* targetBuffers[2] = {nullptr, nullptr};
 			void* hostBuffers[2] = {nullptr, nullptr};   // owned; nullptr when the DAW did not open the channel
 			ASIOBufferInfo* hostInfo = nullptr;          // the DAW's entry, for the pointer hand-back
 		};
 
-		struct LoopbackChannel
+		struct Channel : HostChannel
 		{
-			SampleCodec hostCodec;
-			void* hostBuffers[2] = {nullptr, nullptr};
-			ASIOBufferInfo* hostInfo = nullptr;
+			bool input = false;
+			long index = 0;                   // channel number on the target
+			SampleCodec targetCodec;   // what the target's buffers hold
+			void* targetBuffers[2] = {nullptr, nullptr};
+		};
+
+		struct LoopbackPair
+		{
+			HostChannel input, output;
+			std::vector<unsigned char> previous; // one application period, in the application's sample type
 		};
 
 		// ITargetCallbackSink
@@ -143,7 +146,10 @@ namespace eapo::asio
 
 		ASIOError prepareChannels(ASIOBufferInfo* bufferInfos, long numChannels, long bufferSize);
 		bool loopbackEnabled() const noexcept;
-		void fillLoopbackInput(long index) noexcept;
+		long firstPairInput(long inputs, long outputs) const noexcept;
+		template<class Visit> void forEachHostChannel(Visit&& visit) noexcept;
+		void fillLoopbackInput(long index, bool silent) noexcept;
+		void captureLoopbackPairs(long index, bool silent) noexcept;
 		void captureDirectLoopback(long index) noexcept;
 		void captureBridgeLoopback() noexcept;
 		void releaseChannels() noexcept;
@@ -239,7 +245,8 @@ namespace eapo::asio
 
 		std::vector<Channel> channels_;   // every physical channel, inputs first
 		std::vector<ASIOBufferInfo> targetInfos_;
-		std::vector<LoopbackChannel> loopbackChannels_; // one per physical output; only the application owns these
+		std::vector<LoopbackPair> loopbackPairs_;       // no target or processor channels
+		std::vector<HostChannel> loopbackChannels_;     // one per physical output; only the application owns these
 		std::vector<double> loopbackSamples_;            // previous loopback block, one plane per output
 		std::vector<double> conversion_[directionCount];
 		long inputCount_ = 0;

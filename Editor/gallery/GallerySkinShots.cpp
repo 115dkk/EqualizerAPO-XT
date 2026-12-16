@@ -25,6 +25,7 @@
 
 #include <QAbstractButton>
 #include <QAction>
+#include <QActionGroup>
 #include <QApplication>
 #include <QCheckBox>
 #include <QColor>
@@ -133,7 +134,7 @@ const QList<GalleryScenario>& galleryScenarios()
 		{ QStringLiteral("titlebar"), { QStringLiteral("normal") } },
 		{ QStringLiteral("menubar"), { QStringLiteral("normal") } },
 		{ QStringLiteral("menu"), { QStringLiteral("normal"), QStringLiteral("settings"),
-			QStringLiteral("convolutionoptions"), QStringLiteral("cpuoptions"),
+			QStringLiteral("convolutionoptions"), QStringLiteral("cpuoptions"), QStringLiteral("asioloopback"),
 			QStringLiteral("troubleshooting") } },
 		{ QStringLiteral("enginerestart"), { QStringLiteral("prompt") } },
 		{ QStringLiteral("addrow"), { QStringLiteral("normal"), QStringLiteral("hover"),
@@ -1306,6 +1307,7 @@ void renderChromeScenes(SkinRenderContext& ctx)
 		menu->addSeparator();
 		menu->addMenu(label("Convolution processing options"));
 		menu->addMenu(label("CPU management options"));
+		menu->addMenu(label("EQ ASIO Loopback channels"));
 		menu->addSeparator();
 		menu->addAction(label("Reset all global preferences"));
 		menu->addAction(label("Reset all file-specific preferences"));
@@ -1333,6 +1335,23 @@ void renderChromeScenes(SkinRenderContext& ctx)
 			failures += saveGrab(options, outDir, skinId, mode, QStringLiteral("menu"), QString::fromLatin1(submenu.state)) ? 0 : 1;
 			delete options;
 		}
+
+		// The number of EQ ASIO Loopback channels: one of nine, none by default.
+		QMenu* channels = new QMenu();
+		channels->setObjectName(QStringLiteral("GalleryMenu"));
+		QActionGroup* group = new QActionGroup(channels);
+		const auto counted = [](const char* text, const char* note) { return QCoreApplication::translate("MainWindow", text, note); };
+		for (int count = 0; count <= 8; count++)
+		{
+			QAction* choice = channels->addAction(count == 0 ? label("None") : counted("%0", "loopback channels").arg(count));
+			choice->setCheckable(true);
+			choice->setChecked(count == 0);
+			group->addAction(choice);
+		}
+		channels->show();
+		QApplication::processEvents();
+		failures += saveGrab(channels, outDir, skinId, mode, QStringLiteral("menu"), QStringLiteral("asioloopback")) ? 0 : 1;
+		delete channels;
 	}
 
 	// The Troubleshooting menu as MainWindow.ui builds it.

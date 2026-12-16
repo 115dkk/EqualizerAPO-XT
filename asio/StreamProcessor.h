@@ -141,6 +141,7 @@ namespace eapo::asio
 		bool allowResampling = false; // Keep the device's rate; convert only when rates differ
 		// 0 = none, 1 = application output before the configuration, 2 = device output after it.
 		uint32_t loopback = 0;
+		uint32_t loopbackChannels = 0; // Extra output/input pairs that exist only in the wrapper.
 		Mode mode = Mode::Pipelined;
 		uint32_t deadlineUs = 0;          // 0 = automatic: deadlinePercent of the period
 		uint32_t deadlinePercent = 0;     // Sync only; 0 = 25. The Device Selector offers 25, 50 and 75

@@ -553,6 +553,33 @@ reported latency stay as they were. From a terminal:
 before|after|off`. `AsioProbe --loopback before|after` opens a target with
 them. Exercised with the test driver only; not yet run with REW.
 
+### Loopback channels that reach no device
+
+The inputs above copy a real output, so on a two-channel interface a timing
+reference has to be played on a channel a speaker is connected to (#662: two
+monitors chained on one AES cable cannot be switched off one at a time).
+**EQ ASIO Loopback channels** in the Editor's Settings menu adds up to eight
+pairs that exist only in the driver entry: outputs named `EQ ASIO Loopback 1`,
+`EQ ASIO Loopback 2` and so on after the device's outputs, and inputs of the
+same names after every other input. What an application writes to output
+*k* comes back on input *k*, sample for sample, one application buffer
+later. Nothing of it reaches the device, the EQ or the configuration, and the
+reported latencies do not change.
+
+The number is one setting for the user and applies to every EQ APO XT ASIO
+entry. It is read when an application opens the driver, so reopen the driver
+(or restart the application) after changing it. Existing channel numbers do
+not move: the new channels are always last in both lists. An input opened
+without its output reads silence.
+
+This exists for ASIO only. A device that every Windows program could see
+would have to be a kernel-mode audio driver, which Windows loads only when
+Microsoft has signed it; an APO processes the stream of a device that already
+exists and cannot create one. The value is
+`HKEY_CURRENT_USER\SOFTWARE\EqualizerAPO\ASIO\LoopbackChannels` (0 to 8).
+`EapoAsioCreateWrapper` takes it as `channels=N`. Exercised with the test
+driver only; not yet run with REW.
+
 ## Options in the Device Selector
 
 Besides the synchronous mode and its wait time, an ASIO entry's

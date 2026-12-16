@@ -16,6 +16,7 @@
 
 #include "asio/AsioRegistration.h"
 #include "asio/DriverNameText.h"
+#include "asio/LoopbackChannels.h"
 #include "asio/StreamFacts.h"
 #include "asio/WrapperRecord.h"
 #include "devices/AsioAPOInfo.h"
@@ -168,6 +169,25 @@ namespace
 		harness.expectEqual(registry.readDWORDValue(key, L"Register32"), 1ul, "32-bit registration is the DWORD one");
 		harness.expectEqual(registry.readDWORDValue(key, L"Float64Samples"), 1ul, "Float64 samples are the DWORD one");
 		harness.expectEqual(registry.readDWORDValue(key, L"AllowResampling"), 1ul, "resampling is the DWORD one");
+	}
+
+	TEST_CASE(DeviceRecordTests, testLoopbackChannelCountIsSharedByTheUsersEntries)
+	{
+		namespace channels = eapo::asio::LoopbackChannels;
+		test::FakeRegistry registry;
+		const std::wstring key = USER_REGPATH L"\\ASIO";
+		harness.expectEqual(channels::read(registry), 0u, "no user ASIO key means no extra channels");
+		channels::write(registry, 3);
+		harness.expectEqual(channels::read(registry), 3u, "three loopback pairs round-trip");
+		harness.require(registry.keyExists(key), "the writer creates the user's ASIO key");
+		registry.writeDWORDValue(key, L"LoopbackChannels", 99);
+		harness.expectEqual(channels::read(registry), 8u, "an excessive saved count reads as eight pairs");
+		registry.writeValue(key, L"LoopbackChannels", L"3");
+		harness.expectEqual(channels::read(registry), 0u, "a string is not a loopback channel count");
+		channels::write(registry, 99);
+		harness.expectEqual(registry.readDWORDValue(key, L"LoopbackChannels"), 8ul, "the writer stores at most eight pairs");
+		registry.deleteValue(key, L"LoopbackChannels");
+		harness.expectEqual(channels::read(registry), 0u, "a missing count disables the extra channels");
 	}
 
 	TEST_CASE(DeviceRecordTests, testLoopbackOptionRoundTripsAndAnOlderRecordDefaultsToOff)

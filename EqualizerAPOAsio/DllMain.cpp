@@ -11,11 +11,12 @@
 	never during enumeration.
 
 	EapoAsioCreateWrapper is the probe's door: it builds a wrapper over a
-	target the caller already holds, from options given as text, with no
-	registry involved. It is how CI exercises this DLL without registering
-	anything on the runner.
+	target the caller already holds, from options given as text. Only the
+	user's loopback count is read if the caller omits channels=. It is how
+	CI exercises this DLL without registering anything on the runner.
 */
 
+#include <algorithm>
 #include <cstring>
 #include <memory>
 #include <new>
@@ -25,6 +26,7 @@
 #include "asio/ChosenRates.h"
 #include "asio/ComObject.h"
 #include "asio/DaemonProcessor.h"
+#include "asio/LoopbackChannels.h"
 #include "asio/WasapiExclusiveTarget.h"
 #include "asio/Win32HostLink.h"
 #include "asio/WrapperRecord.h"
@@ -182,8 +184,12 @@ namespace
 
 			try
 			{
+				// A class factory can outlive many wrappers. Each new instance
+				// gets the count the user chose since the previous one opened.
+				StreamOptions options = record_.options;
+				options.loopbackChannels = eapo::asio::LoopbackChannels::read(systemRegistry());
 				winutil::ComPtr<AsioWrapper> wrapper;
-				*wrapper.put() = new AsioWrapper(target.get(), clsid_, record_.targetClsid, record_.options,
+				*wrapper.put() = new AsioWrapper(target.get(), clsid_, record_.targetClsid, std::move(options),
 					makeProcessor(record_.options), asciiName, &applicationRates());
 				return wrapper->QueryInterface(riid, object);
 			}
@@ -215,9 +221,8 @@ namespace
 	StreamOptions parseOptions(const wchar_t* text)
 	{
 		StreamOptions options;
-		if (text == nullptr)
-			return options;
-		std::wstring remaining(text);
+		bool channelsSpecified = false;
+		std::wstring remaining(text != nullptr ? text : L"");
 		while (!remaining.empty())
 		{
 			const size_t separator = remaining.find(L';');
@@ -232,6 +237,13 @@ namespace
 				options.processOutput = value == L"1";
 			else if (key == L"input")
 				options.processInput = value == L"1";
+			else if (key == L"channels")
+			{
+				channelsSpecified = true;
+				const unsigned count = value.find_first_not_of(L"0123456789") == std::wstring::npos
+					? static_cast<unsigned>(std::wcstoul(value.c_str(), nullptr, 10)) : 0;
+				options.loopbackChannels = (std::min)(count, eapo::asio::LoopbackChannels::maxLoopbackChannels);
+			}
 			else if (eapo::asio::WrapperRecords::parseEntryOptionText(options, key, value))
 				continue;
 			else if (key == L"deadline")
@@ -247,6 +259,8 @@ namespace
 			else if (key == L"endpoint")
 				options.daemonEndpoint = value;
 		}
+		if (!channelsSpecified)
+			options.loopbackChannels = eapo::asio::LoopbackChannels::read(systemRegistry());
 		return options;
 	}
 
@@ -309,7 +323,7 @@ STDAPI DllGetClassObject(const CLSID& clsid, const IID& iid, void** object)
 	}
 }
 
-// Probe entry: no registry, no COM activation. The target is the caller's;
+// Probe entry: no registration, no COM activation. The target is the caller's;
 // it is AddRef'd by the wrapper. `processorKind` selects among the adapters
 // the DLL carries: "passthrough" or "daemon" (the engine host over the ring,
 // reached or started as the options say).

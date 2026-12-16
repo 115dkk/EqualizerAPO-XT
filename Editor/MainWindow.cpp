@@ -85,6 +85,9 @@
 #include "services/windows/EngineOptionChange.h"
 #endif
 #include "services/registry/RegistryPaths.h"
+#ifdef Q_OS_WIN
+#include "asio/LoopbackChannels.h"
+#endif
 #include "SkinManager.h"
 #include "ui_MainWindow.h"
 #ifdef Q_OS_WIN
@@ -330,10 +333,14 @@ MainWindow::MainWindow(QDir configDir, UpdateSession* updateSession, QWidget* pa
 	ui->menuConvolutionOptions->setToolTipsVisible(true);
 	ui->menuCpuOptions->setToolTipsVisible(true);
 	connect(ui->menuSettings, &QMenu::aboutToShow, this, &MainWindow::refreshEngineOptions);
+	setupAsioLoopbackChannels();
 	// A processor whose cores are all of one kind has no efficiency cores to
 	// move to, so the option is not offered there at all (maintainer, 2026-12-11).
 	ui->actionEfficiencyCoreProcessing->setVisible(platform::cpu::topology().hybrid);
 	refreshEngineOptions();
+#else
+	// ASIO exists on Windows only.
+	ui->menuAsioLoopbackChannels->menuAction()->setVisible(false);
 #endif
 }
 
@@ -429,6 +436,42 @@ void MainWindow::refreshEngineOptions()
 	{
 		const QSignalBlocker blocker(action);
 		action->setChecked(engineoptions::read(registry, option));
+	}
+}
+
+void MainWindow::setupAsioLoopbackChannels()
+{
+	asioLoopbackChannelsGroup = new QActionGroup(this);
+	for (unsigned count = 0; count <= eapo::asio::LoopbackChannels::maxLoopbackChannels; count++)
+	{
+		//: A number of EQ ASIO Loopback channels, in the Settings menu.
+		QAction* action = ui->menuAsioLoopbackChannels->addAction(count == 0 ? tr("None") : tr("%0", "loopback channels").arg(count));
+		action->setData(count);
+		action->setCheckable(true);
+		asioLoopbackChannelsGroup->addAction(action);
+	}
+	connect(asioLoopbackChannelsGroup, &QActionGroup::triggered, this, [this](QAction* action) {
+		try
+		{
+			eapo::asio::LoopbackChannels::write(systemRegistry(), action->data().toUInt());
+		}
+		catch (const RegistryError&)
+		{
+			QMessageBox::warning(this, ui->menuAsioLoopbackChannels->title(), tr("The setting could not be changed."));
+		}
+		refreshAsioLoopbackChannels();
+	});
+	connect(ui->menuSettings, &QMenu::aboutToShow, this, &MainWindow::refreshAsioLoopbackChannels);
+	refreshAsioLoopbackChannels();
+}
+
+void MainWindow::refreshAsioLoopbackChannels()
+{
+	const unsigned count = eapo::asio::LoopbackChannels::read(systemRegistry());
+	for (QAction* action : asioLoopbackChannelsGroup->actions())
+	{
+		const QSignalBlocker blocker(action);
+		action->setChecked(action->data().toUInt() == count);
 	}
 }
 
