@@ -106,6 +106,7 @@ As the name says, change them only when there is a problem.
 * **Use 64-bit float samples:** Tells the program that all channels use 64-bit float, so a program that mixes in that format sends its audio without converting it. Turn it off if the program cannot use the device or the sound is wrong.
 * **Allow resampling:** Keeps the device at its own sample rate and converts when a program plays at another. One configuration, convolution included, then serves every source rate. Conversion adds about 2.4 ms in each direction.
 * **Inputs, Loop back the outputs:** Let a measurement program such as REW play through the EQ and record a microphone through one ASIO driver, or get back what it played as a timing reference.
+* **EQ ASIO Loopback channels (Editor, Settings menu):** Adds up to eight outputs to every EQ APO XT ASIO entry that never reach the device and come back as inputs of the same name (`EQ ASIO Loopback 1` and so on), one buffer later. Use one as a timing reference when every real output has a speaker on it. Reopen the driver in the program after changing the number. ASIO only: a loopback device for all of Windows would need a driver signed by Microsoft.
 * **Start the engine host automatically at boot, 32-bit host support:** Start the engine host at boot, and also register the driver entry where 32-bit programs look for it.
 
 Behavior and measurements of each are under [ASIO and WASAPI exclusive mode](Documentation#asio-and-wasapi-exclusive-mode).

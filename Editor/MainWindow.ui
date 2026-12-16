@@ -108,6 +108,14 @@
      <addaction name="actionManageProcessorMinimum"/>
      <addaction name="actionEfficiencyCoreProcessing"/>
     </widget>
+    <widget class="QMenu" name="menuAsioLoopbackChannels">
+     <property name="title">
+      <string>EQ ASIO Loopback channels</string>
+     </property>
+     <property name="toolTip">
+      <string>Extra outputs on every EQ APO XT ASIO entry that come back as inputs without reaching the device. Applies the next time an application opens the driver.</string>
+     </property>
+    </widget>
     <addaction name="actionApoSettings"/>
     <addaction name="actionOpenConfigFolder"/>
     <addaction name="actionOpenProgramFolder"/>
@@ -117,6 +125,7 @@
     <addaction name="separator"/>
     <addaction name="menuConvolutionOptions"/>
     <addaction name="menuCpuOptions"/>
+    <addaction name="menuAsioLoopbackChannels"/>
     <addaction name="separator"/>
     <addaction name="actionResetAllGlobalPreferences"/>
     <addaction name="actionResetAllFileSpecificPreferences"/>

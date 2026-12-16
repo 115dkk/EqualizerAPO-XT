@@ -14,6 +14,18 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+- **Loopback channels that play on no speaker.** The ASIO entry's loopback
+  copies a real output, so on a two-channel interface a measurement program's
+  timing reference had to be played where a speaker is connected. **EQ ASIO
+  Loopback channels** in the Editor's Settings menu now adds up to eight
+  outputs that never reach the device and come back as inputs of the same
+  name (`EQ ASIO Loopback 1` and so on), sample for sample, one buffer later.
+  The number applies to every EQ APO XT ASIO entry the next time a program
+  opens it; existing channel numbers do not move. ASIO only: a loopback device
+  for all of Windows would need a driver signed by Microsoft. Exercised with
+  the test driver; not yet run with REW.
+  ([#664](https://github.com/115dkk/EqualizerAPO-XT/pull/664))
+
 ## v2.103.0 — 2026-12-16
 
 - **Dolby Atmos files now reach your speaker layout.** With Dolby Atmos for

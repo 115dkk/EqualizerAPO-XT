@@ -102,17 +102,20 @@ unsigned long WindowsRegistry::readDWORDValue(const wstring& key, const wstring&
 		throw RegistryError(L"Error while reading registry value " + key + L"\\" + valuename + L": " + win32::errorMessage(status));
 	}
 
-	if (type != REG_DWORD)
+	if (type != REG_DWORD || bufSize != sizeof(result))
 	{
 		throw RegistryError(L"Registry value " + key + L"\\" + valuename + L" has wrong type");
 	}
 
-	status = RegQueryValueExW(keyHandle.get(), valuename.c_str(), nullptr, nullptr, reinterpret_cast<LPBYTE>(&result), &bufSize);
+	status = RegQueryValueExW(keyHandle.get(), valuename.c_str(), nullptr, &type, reinterpret_cast<LPBYTE>(&result), &bufSize);
 
 	if (status != ERROR_SUCCESS)
 	{
 		throw RegistryError(L"Error while reading registry value " + key + L"\\" + valuename + L": " + win32::errorMessage(status));
 	}
+
+	if (type != REG_DWORD || bufSize != sizeof(result))
+		throw RegistryError(L"Registry value " + key + L"\\" + valuename + L" has wrong type");
 
 	return result;
 }

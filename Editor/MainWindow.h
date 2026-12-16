@@ -336,6 +336,10 @@ private:
 	// The convolution engine options in the Settings menu: the check marks show
 	// what the registry holds, and a change is one elevated run of this exe.
 	void refreshEngineOptions();
+	// The number of EQ ASIO Loopback channels (#662): one value for the user,
+	// read by the ASIO wrapper when an application opens an entry.
+	void setupAsioLoopbackChannels();
+	void refreshAsioLoopbackChannels();
 	void changeEngineOption(QAction* action, engineoptions::Option option, bool enabled);
 #endif
 	void showManualCheckNotice(ManualCheckNotice notice);
@@ -426,6 +430,7 @@ private:
 	QAction* darkThemeAction = nullptr;
 	QAction* fullscreenGraphAction = nullptr;
 	QActionGroup* knobRangeActionGroup = nullptr;
+	QActionGroup* asioLoopbackChannelsGroup = nullptr;
 	// Custom window chrome (frameless caption); nullptr when the
 	// interface/nativeTitleBar escape hatch keeps the stock caption.
 	TitleBar* titleBar = nullptr;
