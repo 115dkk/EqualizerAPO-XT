@@ -313,6 +313,7 @@
     <ClInclude Include="audio\io\SndfileRAII.h" />
     <ClInclude Include="spatial\LowFrequencyNormalizer.h" />
     <ClInclude Include="spatial\ObjectFeed.h" />
+    <ClInclude Include="spatial\ObjectMetadata.h" />
     <ClInclude Include="spatial\ObjectMixer.h" />
     <ClInclude Include="spatial\ObjectCapture.h" />
     <ClInclude Include="spatial\ObjectCaptureLayout.h" />
@@ -497,6 +498,7 @@
     <ClCompile Include="services\registry\WindowsRegistry.cpp" />
     <ClCompile Include="spatial\LowFrequencyNormalizer.cpp" />
     <ClCompile Include="spatial\ObjectFeed.cpp" />
+    <ClCompile Include="spatial\ObjectMetadata.cpp" />
     <ClCompile Include="spatial\ObjectMixer.cpp" />
     <ClCompile Include="spatial\ObjectCapture.cpp" />
     <ClCompile Include="spatial\SpeakerLayout.cpp" />

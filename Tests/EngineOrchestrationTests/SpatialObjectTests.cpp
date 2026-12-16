@@ -19,7 +19,10 @@
 #include <stdexcept>
 #include <vector>
 
+#include "filters/SpatialObjectsCommand.h"
+#include "spatial/ObjectMetadata.h"
 #include "spatial/ObjectMixer.h"
+#include "SpatialCaptureFixture.h"
 
 #include "../TestHarness.h"
 
@@ -28,6 +31,7 @@ namespace
 	using namespace eapo::spatial;
 	constexpr unsigned blockFrames = 480;
 	constexpr uint32_t positionValid = static_cast<uint32_t>(ObjectFlag::PositionValid);
+	constexpr uint32_t roomPosition = static_cast<uint32_t>(ObjectFlag::RoomPosition);
 	constexpr uint32_t ends = static_cast<uint32_t>(ObjectFlag::Ends);
 	constexpr uint32_t fresh = static_cast<uint32_t>(ObjectFlag::Fresh);
 
@@ -211,6 +215,92 @@ namespace
 		}
 		return largest;
 	}
+}
+
+TEST_CASE(EngineOrchestrationTests, testSpatialMetadataTranslation)
+{
+	using namespace spatial_test::metadata;
+	constexpr std::array<uint8_t, 20> firstRecord{
+		0xE4, 0x5B, 0x87, 0x56, 0xE0, 0x01, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00,
+		0x01, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00
+	};
+	constexpr std::array<uint8_t, 204> twoItems{
+		0xCC, 0x00, 0x02, 0x5A, 0x02, 0x00, 0x08, 0x00, 0xC0, 0x03, 0x00, 0x00,
+		0x00, 0x00, 0x5F, 0x00, 0x00, 0x00, 0x5B, 0x00, 0x0D, 0x0A, 0x00, 0x06,
+		0x01, 0x00, 0x10, 0x0B, 0xFF, 0x7F, 0x09, 0xD7, 0x1A, 0x5B, 0x6B, 0xBC,
+		0x3B, 0x0C, 0x00, 0x0D, 0x01, 0x14, 0x00, 0x13, 0x00, 0x12, 0x00, 0x06,
+		0x00, 0x00, 0x07, 0x03, 0x08, 0x00, 0x15, 0x10, 0x10, 0x10, 0x00, 0x00,
+		0x01, 0x10, 0x10, 0x10, 0x00, 0x00, 0x01, 0x10, 0x10, 0x10, 0x00, 0x00,
+		0x01, 0x10, 0x10, 0x10, 0x00, 0x00, 0x01, 0x10, 0x10, 0x10, 0x00, 0x00,
+		0x01, 0x10, 0x10, 0x10, 0x00, 0x00, 0x01, 0x10, 0x10, 0x10, 0x00, 0x00,
+		0x01, 0x10, 0x10, 0x10, 0x00, 0x00, 0x01, 0x10, 0x10, 0x10, 0x00, 0x00,
+		0x01, 0x5F, 0x00, 0x00, 0x00, 0x5B, 0x00, 0x0D, 0x0A, 0x00, 0x06, 0x01,
+		0x00, 0x10, 0x0B, 0xFF, 0x7F, 0x09, 0x19, 0x23, 0x8C, 0x71, 0xBC, 0x3B,
+		0x0C, 0x00, 0x0D, 0x01, 0x14, 0x00, 0x13, 0x00, 0x12, 0x00, 0x06, 0x00,
+		0x00, 0x07, 0x03, 0x08, 0x00, 0x15, 0x10, 0x10, 0x10, 0x00, 0x00, 0x01,
+		0x10, 0x10, 0x10, 0x00, 0x00, 0x01, 0x10, 0x10, 0x10, 0x00, 0x00, 0x01,
+		0x10, 0x10, 0x10, 0x00, 0x00, 0x01, 0x10, 0x10, 0x10, 0x00, 0x00, 0x01,
+		0x10, 0x10, 0x10, 0x00, 0x00, 0x01, 0x10, 0x10, 0x10, 0x00, 0x00, 0x01,
+		0x10, 0x10, 0x10, 0x00, 0x00, 0x01, 0x10, 0x10, 0x10, 0x00, 0x00, 0x01
+	};
+	ObjectRecord result;
+	harness.require(translateMetadataObject(lfeRecord.data(), lfeBlob, result), "decode static LFE");
+	harness.expect(result.identity == 0xEF705BE4 && result.frames == 480 && result.type == 0x10 && result.flags == fresh
+		&& result.gain == 1 && !result.x && !result.y && !result.z, "LFE is unpositioned at unity gain");
+	harness.require(translateMetadataObject(dynamicRecord.data(), dynamicBlob, result), "decode dynamic object");
+	harness.expect(result.identity == 0x56875BE4 && result.frames == 480 && result.type == 1 && result.gain == 1
+		&& result.flags == (positionValid | roomPosition), "dynamic object uses room coordinates without Fresh");
+	harness.expect(result.x == 0x0A53 / 32767.0f && result.y == 0x3DEF / 32767.0f && result.z == 0x4444 / 32767.0f,
+		"room coordinates are normalized independently");
+	harness.require(translateMetadataObject(firstRecord.data(), twoItems, result), "decode first-block object with two items");
+	harness.expect(result.flags == (fresh | positionValid | roomPosition) && result.x == 8985 / 32767.0f
+		&& result.y == 29068 / 32767.0f && result.z == 15292 / 32767.0f, "the last item supplies the current position");
+	auto changed = twoItems;
+	changed[14 + 95 + 6] = 3; // Only the first three fields, followed by padding.
+	harness.require(translateMetadataObject(dynamicRecord.data(), changed, result) && !result.flags
+		&& !result.x && !result.y && !result.z, "an absent final position does not inherit an earlier item");
+	changed[30] = 0xFF;
+	harness.expectFalse(translateMetadataObject(dynamicRecord.data(), changed, result), "even a superseded item must parse");
+	harness.require(translateMetadataObject(lfeRecord.data(), dynamicBlob, result) && result.flags == fresh
+		&& !result.x && !result.y && !result.z, "static objects ignore valid position tags");
+}
+
+TEST_CASE(EngineOrchestrationTests, testSpatialMetadataRejections)
+{
+	using namespace spatial_test::metadata;
+	ObjectRecord result;
+	for (size_t length = 0; length < dynamicBlob.size(); ++length)
+		harness.expectFalse(translateMetadataObject(dynamicRecord.data(), std::span(dynamicBlob).first(length), result),
+			"truncated metadata never decodes");
+	auto reject = [&](size_t at, uint8_t value, const char* reason)
+	{
+		auto bytes = dynamicBlob;
+		bytes[at] = value;
+		harness.expectFalse(translateMetadataObject(dynamicRecord.data(), bytes, result), reason);
+	};
+	reject(0, 110, "total exceeds the span");
+	reject(2, 3, "wrong magic");
+	reject(4, 0, "no items");
+	reject(4, 2, "missing second item");
+	reject(14, 96, "item overruns total");
+	reject(17, 1, "item length uses all four bytes");
+	reject(18, 90, "payload and item sizes disagree");
+	reject(20, 14, "field count exceeds the item");
+	reject(21, 0xFF, "unknown tag");
+	reject(28, 0xFE, "unknown gain encoding");
+	for (size_t at : {31u, 33u, 35u})
+	{
+		auto bytes = dynamicBlob;
+		bytes[at] = 0;
+		bytes[at + 1] = 0x80;
+		harness.expectFalse(translateMetadataObject(dynamicRecord.data(), bytes, result), "position exceeds 0x7FFF");
+	}
+	auto bytes = dynamicBlob;
+	--bytes[14];
+	--bytes[18];
+	harness.expectFalse(translateMetadataObject(dynamicRecord.data(), bytes, result), "field crosses the item boundary");
+	--bytes[20];
+	harness.expectFalse(translateMetadataObject(dynamicRecord.data(), bytes, result), "unclaimed byte after the last item");
 }
 
 TEST_CASE(EngineOrchestrationTests, testSpatialLayout)
@@ -490,6 +580,65 @@ TEST_CASE(EngineOrchestrationTests, testSpatialStaticRoutes)
 	std::fill(top.pcm.begin(), top.pcm.end(), 0.0f);
 	floorOutput.render(floorMixer, top);
 	harness.expectEqual(floorMixer.counters().unroutedStatic, uint64_t(1), "silent static objects do not count");
+}
+
+TEST_CASE(EngineOrchestrationTests, testSpatialRoomPanning)
+{
+	for (bool five : {false, true})
+	{
+		std::vector<Speaker> speakers;
+		harness.require(SpatialObjectsCommand::namedLayout(five ? L"5.1" : L"7.1.4", speakers), "get named layout");
+		const SpeakerLayout layout(speakers);
+		ObjectMixer mixer(layout, mixerOptions(0));
+		Output output(layout);
+		Packet packet;
+		std::fill(packet.pcm.begin(), packet.pcm.end(), 0.0f);
+		packet.pcm[7] = 1.0f;
+		auto check = [&](float x, float y, float z, const wchar_t* name, bool room = true)
+		{
+			const auto target = layout.find(name);
+			harness.require(target != SpeakerLayout::npos, "layout contains target speaker");
+			packet.set(0, {1, blockFrames, 1, fresh | positionValid | (room ? roomPosition : 0u), x, y, z});
+			output.render(mixer, packet);
+			for (size_t c = 0; c < layout.size(); ++c)
+				for (unsigned i = 0; i < blockFrames; ++i)
+					harness.require(test::nearlyEqual(output.planes[c][i], c == target && i == 7 ? 1.0 : 0.0, 1e-6),
+						"only the intended speaker receives the undelayed impulse");
+		};
+		check(0, 0, 0, L"L");
+		check(0, 1, 0, five ? L"SL" : L"RL");
+		check(1, 1, 0, five ? L"SR" : L"RR");
+		if (five)
+			continue;
+		check(1, 0, 0, L"R");
+		check(0.5f, 0, 0, L"C");
+		check(0, 0.5f, 0, L"SL");
+		check(1, 0.5f, 0, L"SR");
+		check(0, 0, 1, L"TFL");
+		check(1, 0, 1, L"TFR");
+		check(0, 1, 1, L"TRL");
+		check(1, 1, 1, L"TRR");
+		check(1, 0, 0, L"SR", false);
+	}
+}
+
+TEST_CASE(EngineOrchestrationTests, testSpatialRoomDirection)
+{
+	const auto centre = ObjectMixer::roomDirection(0.5, 0.5, 0, 30, 150);
+	harness.expect(centre == std::array{0.0, 1.0, 0.0}, "floor centre points forward");
+	for (double x : {0.0, 0.25, 0.5, 0.75, 1.0})
+		for (double y : {0.0, 0.25, 0.5, 0.75, 1.0})
+			for (double z : {0.0, 0.5, 1.0})
+			{
+				const auto d = ObjectMixer::roomDirection(x, y, z, 30, 110);
+				harness.expectNear(std::inner_product(d.begin(), d.end(), d.begin(), 0.0), 1.0, 1e-12,
+					"room directions have unit length");
+			}
+	const auto halfway = ObjectMixer::roomDirection(1, 0, 0.5, 30, 150);
+	harness.expectNear(std::atan2(halfway[0], halfway[1]) * 180 / std::numbers::pi, 37.5, 1e-9,
+		"the corner warp fades with height");
+	harness.expect(ObjectMixer::roomDirection(-1, 2, 3, 30, 150) == ObjectMixer::roomDirection(0, 1, 1, 30, 150),
+		"room coordinates clamp to the room");
 }
 
 TEST_CASE(EngineOrchestrationTests, testSpatialMotion)

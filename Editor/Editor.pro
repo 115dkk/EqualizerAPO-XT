@@ -92,6 +92,7 @@ SOURCES += main.cpp\
 	../spatial/VbapTable.cpp \
 	../spatial/LowFrequencyNormalizer.cpp \
 	../spatial/ObjectFeed.cpp \
+	../spatial/ObjectMetadata.cpp \
 	../spatial/ObjectMixer.cpp \
 	../spatial/ObjectCapture.cpp \
 	../runtime/memory/AlignedMemory.cpp \
@@ -573,6 +574,7 @@ HEADERS  += \
 	../spatial/LowFrequencyNormalizer.h \
 	../spatial/ObjectPacket.h \
 	../spatial/ObjectFeed.h \
+	../spatial/ObjectMetadata.h \
 	../spatial/ObjectMixer.h \
 	../spatial/ObjectCapture.h \
 	../spatial/ObjectCaptureLayout.h \

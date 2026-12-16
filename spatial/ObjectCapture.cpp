@@ -44,8 +44,10 @@ namespace eapo::spatial
 				.indexOffset = 1488,
 				.descPtrOffset = 1296,
 				.descPropSizeOffset = 12,
+				.descMetadataSizeOffset = 16,
 				.descStrideOffset = 20,
 				.propsBase = 40,
+				.metadataBase = 48,
 				.pcmBase = 56,
 				.propStride = 24,
 				.frameCountOffset = 4
@@ -84,6 +86,7 @@ namespace eapo::spatial
 			&& layout.blockSearchStart < layout.blockSearchEnd
 			&& int64_t(layout.blockSearchEnd) - layout.blockSearchStart <= 0x400
 			&& layout.countOffset != layout.indexOffset && layout.propsBase != layout.pcmBase
+			&& (!layout.metadataBase || (layout.metadataBase != layout.propsBase && layout.metadataBase != layout.pcmBase))
 			&& layout.propStride && layout.propStride <= 0x80
 			&& layout.frameCountOffset <= objectRecordBytes - sizeof(uint32_t);
 	}
@@ -284,10 +287,14 @@ namespace eapo::spatial
 	}
 
 	CaptureOutcome ObjectCapture::copyBlock(Stream& stream, const uint8_t* block, uint32_t count, uint32_t index,
-		uint64_t captureTicks) const noexcept
+		uint64_t captureTicks) noexcept
 	{
 		const auto* desc = readAt<const uint8_t*>(block + layout_.descPtrOffset);
-		if (!desc || readAt<uint32_t>(desc + layout_.descPropSizeOffset) != objectRecordBytes)
+		if (!desc)
+			return CaptureOutcome::Invalid;
+		const auto recordSize = readAt<uint32_t>(desc + layout_.descPropSizeOffset);
+		const bool hasMetadata = recordSize == metadataRecordBytes && layout_.metadataBase != 0;
+		if (recordSize != objectRecordBytes && !hasMetadata)
 			return CaptureOutcome::Invalid;
 		const auto stride = readAt<uint32_t>(desc + layout_.descStrideOffset);
 		if (stride < 4 || stride > 16384 || stride % 4)
@@ -298,13 +305,45 @@ namespace eapo::spatial
 		if (!props || !pcm)
 			return CaptureOutcome::Invalid;
 
-		// Size the record from the exact property bytes that will be published.
-		const size_t propertyBytes = count * objectRecordBytes;
 		const auto propertyStart = reinterpret_cast<uintptr_t>(props);
 		const auto pcmStart = reinterpret_cast<uintptr_t>(pcm);
-		if (propertyStart > UINTPTR_MAX - propertyBytes || pcmStart > UINTPTR_MAX - count * stride)
+		const size_t sourceBytes = count * recordSize;
+		if (propertyStart > UINTPTR_MAX - sourceBytes || pcmStart > UINTPTR_MAX - count * stride)
 			return CaptureOutcome::Invalid;
-		readAt(props, stream.properties.data(), propertyBytes);
+
+		uintptr_t metadataStart = 0;
+		size_t metadataBytes = 0;
+		if (hasMetadata)
+		{
+			const auto metadataSize = readAt<uint32_t>(desc + layout_.descMetadataSizeOffset);
+			if (metadataSize < minObjectMetadataBytes || metadataSize > maxObjectMetadataBytes)
+				return CaptureOutcome::Invalid;
+			const auto* metadata = readAt<const uint8_t*>(desc + layout_.metadataBase + buffer);
+			metadataStart = reinterpret_cast<uintptr_t>(metadata);
+			metadataBytes = count * metadataSize;
+			if (!metadata || metadataStart > UINTPTR_MAX - metadataBytes)
+				return CaptureOutcome::Invalid;
+			for (uint32_t i = 0; i < count; ++i)
+			{
+				const auto* blob = metadata + i * metadataSize;
+				const auto total = readAt<uint16_t>(blob);
+				if (total < minObjectMetadataBytes || total > metadataSize)
+					return CaptureOutcome::Invalid;
+				readAt(props + i * metadataRecordBytes, stream.metadataRecord.data(), metadataRecordBytes);
+				readAt(blob, stream.metadataBlob.data(), total);
+				// Reject a length that changed between sizing and copying the blob.
+				ObjectRecord translated;
+				if (readAt<uint16_t>(stream.metadataBlob.data()) != total
+					|| !translateMetadataObject(stream.metadataRecord.data(), {stream.metadataBlob.data(), total}, translated))
+					return CaptureOutcome::Invalid;
+				std::memcpy(stream.properties.data() + i * objectRecordBytes, &translated, objectRecordBytes);
+			}
+		}
+		else
+			readAt(props, stream.properties.data(), sourceBytes);
+
+		// Size the record from the exact property bytes that will be published.
+		const size_t propertyBytes = count * objectRecordBytes;
 		size_t bytes = sizeof(Header) + propertyBytes;
 		uint32_t common = 0;
 		auto& lengths = stream.lengths;
@@ -317,7 +356,8 @@ namespace eapo::spatial
 			lengths[i] = frames * 4;
 			// A malformed descriptor must not turn properties into writable PCM.
 			const auto plane = pcmStart + i * stride;
-			if (lengths[i] && plane < propertyStart + propertyBytes && propertyStart < plane + lengths[i])
+			if (lengths[i] && ((plane < propertyStart + sourceBytes && propertyStart < plane + lengths[i])
+				|| (hasMetadata && plane < metadataStart + metadataBytes && metadataStart < plane + lengths[i])))
 				return CaptureOutcome::Invalid;
 			bytes += lengths[i];
 		}
@@ -360,6 +400,8 @@ namespace eapo::spatial
 		std::memcpy(record, &header, sizeof(header));
 		++stream.sequence;
 		stream.write.store(write + skip + bytes, std::memory_order_release);
+		if (hasMetadata)
+			metadata_.fetch_add(1, std::memory_order_relaxed);
 		return CaptureOutcome::Captured;
 	}
 
@@ -474,7 +516,8 @@ namespace eapo::spatial
 		return {total(CaptureOutcome::Captured), total(CaptureOutcome::NotReady), total(CaptureOutcome::Invalid),
 			total(CaptureOutcome::BlockNotFound), total(CaptureOutcome::VtableMismatch), total(CaptureOutcome::NoStreamSlot),
 			total(CaptureOutcome::Busy), total(CaptureOutcome::Full), total(CaptureOutcome::Fault),
-			silenced_.load(std::memory_order_relaxed), silenceFaults_.load(std::memory_order_relaxed)};
+			silenced_.load(std::memory_order_relaxed), silenceFaults_.load(std::memory_order_relaxed),
+			metadata_.load(std::memory_order_relaxed)};
 	}
 }
 #endif

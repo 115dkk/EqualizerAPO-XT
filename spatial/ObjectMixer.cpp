@@ -31,6 +31,22 @@ namespace eapo::spatial
 	ObjectMixer::ObjectMixer(const SpeakerLayout& layout, const ObjectMixerOptions& options)
 		: options_(options), channels_(layout.size()), table_(layout)
 	{
+		double front = 90.0, rear = 90.0;
+		for (size_t i = 0; i < channels_; ++i)
+		{
+			if (i == layout.lfe() || std::abs(layout[i].elevationDeg) > 15.0)
+				continue;
+			const double azimuth = std::abs(layout[i].azimuthDeg);
+			if (azimuth > 0.0 && azimuth < front)
+				front = azimuth;
+			if (azimuth < 180.0 && azimuth > rear)
+				rear = azimuth;
+		}
+		if (front < 90.0)
+			frontAnchor_ = front;
+		if (rear > 90.0)
+			rearAnchor_ = rear;
+
 		// AudioObjectType bits 13..16 fold the bottom layer onto the floor.
 		constexpr std::wstring_view names[] = {
 			L"", L"FL", L"FR", L"FC", L"LFE", L"SL", L"SR", L"BL", L"BR",
@@ -68,6 +84,36 @@ namespace eapo::spatial
 			buses_[2].resize(samples);
 			output_.resize(samples);
 		}
+	}
+
+	std::array<double, 3> ObjectMixer::roomDirection(double x, double y, double z,
+		double frontAnchor, double rearAnchor) noexcept
+	{
+		const double right = 2.0 * std::clamp(x, 0.0, 1.0) - 1.0;
+		const double front = 1.0 - 2.0 * std::clamp(y, 0.0, 1.0);
+		const double up = std::clamp(z, 0.0, 1.0);
+		const double radius = (std::max)(std::abs(right), std::abs(front));
+		if (radius == 0.0)
+			return up == 0.0 ? std::array{0.0, 1.0, 0.0} : std::array{0.0, 0.0, 1.0};
+
+		// Channel mixes put their speakers at the room corners. Map each floor
+		// corner to the layout's own speaker, not a point between two speakers.
+		constexpr double radians = std::numbers::pi / 180.0;
+		const double angle = std::abs(std::atan2(right, front)) / radians;
+		double warped;
+		if (angle <= 45.0)
+			warped = frontAnchor * angle / 45.0;
+		else if (angle <= 90.0)
+			warped = std::lerp(frontAnchor, 90.0, (angle - 45.0) / 45.0);
+		else if (angle <= 135.0)
+			warped = std::lerp(90.0, rearAnchor, (angle - 90.0) / 45.0);
+		else
+			warped = std::lerp(rearAnchor, 180.0, (angle - 135.0) / 45.0);
+		const double azimuth = std::lerp(angle, warped, 1.0 - up) * radians;
+		const double elevation = std::atan2(up, radius);
+		const double horizontal = std::cos(elevation);
+		return {(right < 0.0 ? -1.0 : 1.0) * std::sin(azimuth) * horizontal,
+			std::cos(azimuth) * horizontal, std::sin(elevation)};
 	}
 
 	size_t ObjectMixer::channelCount() const noexcept
@@ -138,8 +184,13 @@ namespace eapo::spatial
 		const bool update = hasFlag(record, ObjectFlag::PositionValid);
 		if (update && std::isfinite(record.x) && std::isfinite(record.y) && std::isfinite(record.z))
 		{
-			// NSP right/up/back to VBAP right/front/up.
-			slot.direction = {record.x, -record.z, record.y};
+			if (hasFlag(record, ObjectFlag::RoomPosition))
+				slot.direction = roomDirection(record.x, record.y, record.z, frontAnchor_, rearAnchor_);
+			else
+			{
+				// NSP right/up/back to VBAP right/front/up.
+				slot.direction = {record.x, -record.z, record.y};
+			}
 			slot.positioned = true;
 		}
 		Gains target{};

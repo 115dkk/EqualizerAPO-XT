@@ -12,6 +12,7 @@
 #include <memory>
 
 #include "spatial/ObjectCaptureLayout.h"
+#include "spatial/ObjectMetadata.h"
 #include "spatial/ObjectPacket.h"
 
 namespace eapo::spatial
@@ -73,6 +74,7 @@ namespace eapo::spatial
 			uint64_t captured = 0, notReady = 0, invalid = 0, blockNotFound = 0, vtableMismatch = 0;
 			uint64_t noStreamSlot = 0, busy = 0, full = 0, faults = 0;
 			uint64_t silenced = 0, silenceFaults = 0;
+			uint64_t metadata = 0;
 		};
 		Counters counters() const noexcept;
 
@@ -87,6 +89,8 @@ namespace eapo::spatial
 			bool clearSource = false; // Producer scratch protected by busy.
 			std::unique_ptr<uint8_t[]> ring;
 			std::array<uint8_t, maxObjectsPerBlock * objectRecordBytes> properties{};
+			std::array<uint8_t, metadataRecordBytes> metadataRecord{};
+			std::array<uint8_t, maxObjectMetadataBytes> metadataBlob{};
 			std::array<uint32_t, maxObjectsPerBlock> lengths{};
 			uint8_t* pcm = nullptr;
 			uint32_t stride = 0;
@@ -100,7 +104,7 @@ namespace eapo::spatial
 		Stream* findOrBind(const uint8_t* block) noexcept;
 		CaptureOutcome readBlock(const uint8_t* endpoint, Stream* volatile& active, uint64_t captureTicks) noexcept;
 		CaptureOutcome copyBlock(Stream& stream, const uint8_t* block, uint32_t count, uint32_t index,
-			uint64_t captureTicks) const noexcept;
+			uint64_t captureTicks) noexcept;
 		const uint8_t* oldest(const Stream& stream, size_t& position) const noexcept;
 
 		ObjectCaptureLayout layout_;
@@ -112,7 +116,7 @@ namespace eapo::spatial
 		// Bits 0..31: remaining blocks, 32..62: required length, 63: disabled.
 		static constexpr uint64_t clearDisabled = uint64_t{1} << 63;
 		static bool takeClear(Stream& stream, uint32_t frames) noexcept;
-		std::atomic<uint64_t> silenced_{0}, silenceFaults_{0};
+		std::atomic<uint64_t> silenced_{0}, silenceFaults_{0}, metadata_{0};
 		std::array<std::atomic<uint64_t>, static_cast<size_t>(CaptureOutcome::Fault) + 1> totals_{};
 	};
 }
