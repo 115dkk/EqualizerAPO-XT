@@ -20,6 +20,8 @@ namespace eapo::spatial
 	{
 		capture_.resetConsumer();
 		mayAddAudio_ = pendingTail_ = false;
+		lastObjectFrames_.store(0, std::memory_order_relaxed);
+		lastDeviceFrames_.store(0, std::memory_order_relaxed);
 		for (unsigned i = 0; i < streamCount(); ++i)
 		{
 			const auto generation = streams_[i].view.generation;

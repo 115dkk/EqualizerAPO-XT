@@ -6,6 +6,9 @@
   shipped DLL from them, and AsioTests and AsioProbe compile the same files to
   test that DLL's behaviour, so the list is written once (audit #348 F13).
   AsioInProcSources.props adds the adapters that link the engine.
+  RateConverter.cpp is not in this list: the engine library compiles it too
+  (SpatialObjects converts with it), so AsioTests and AsioProbe get it from
+  Common.lib and EqualizerAPOAsio, which links no engine, lists it itself.
 -->
 <Project>
   <ItemGroup>
@@ -36,7 +39,6 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)AsioWrapper.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)CallbackTrampolines.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)SampleCodec.cpp" />
-    <ClCompile Include="$(MSBuildThisFileDirectory)RateConverter.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)RateBridge.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)RatePlan.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)DaemonProcessor.cpp" />

@@ -41,8 +41,23 @@ namespace eapo::spatial
 		// outcome until advance so the publisher counts that block only once.
 		void noteRendered(unsigned index) noexcept {streams_[index].view.rendered = true;}
 		void noteFormatMismatch(unsigned index) noexcept {streams_[index].view.formatMismatch = true;}
+		void noteFormatMismatch(unsigned index, uint32_t objectFrames, uint32_t deviceFrames) noexcept
+		{
+			noteFormatMismatch(index);
+			lastObjectFrames_.store(objectFrames, std::memory_order_relaxed);
+			lastDeviceFrames_.store(deviceFrames, std::memory_order_relaxed);
+		}
+		struct Mismatch
+		{
+			uint32_t objectFrames = 0, deviceFrames = 0;
+		};
+		// Read after the last callback and before giving up the feed.
+		Mismatch lastMismatch() const noexcept
+		{
+			return {lastObjectFrames_.load(std::memory_order_relaxed), lastDeviceFrames_.load(std::memory_order_relaxed)};
+		}
 		// The APO also needs to inspect a silent buffer while a normalizer
-		// drains, even in a period without a new object block.
+		// or converter drains, even in a period without a new object block.
 		void notePendingTail() noexcept {pendingTail_ = true;}
 		bool mayAddAudio() const noexcept {return mayAddAudio_;}
 
@@ -62,6 +77,7 @@ namespace eapo::spatial
 		ObjectCapture& capture_;
 		std::vector<Stream> streams_;
 		bool mayAddAudio_ = false, pendingTail_ = false;
+		std::atomic<uint32_t> lastObjectFrames_{0}, lastDeviceFrames_{0};
 		std::atomic<uint64_t> advances_{0}, exposed_{0}, underruns_{0}, dropped_{0}, released_{0}, lateCleared_{0};
 	};
 }

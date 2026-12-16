@@ -14,6 +14,14 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+- **Spatial objects now play on a 44.1 kHz device.** `SpatialObjects:` used to
+  work only at 48 kHz; at 44.1 kHz it did nothing and Windows kept playing the
+  spatial sound. Equalizer APO now renders the objects to your speaker layout
+  and converts those channels to the device rate without delaying ordinary
+  playback. At 48 kHz nothing changes. Above 48 kHz Windows turns spatial sound
+  off by itself, so there is nothing to render.
+  ([#661](https://github.com/115dkk/EqualizerAPO-XT/pull/661))
+
 ## v2.101.2 — 2026-12-15
 
 - **The Benchmark window, the Device Selector and the Editor's dialogs get

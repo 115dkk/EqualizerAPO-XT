@@ -4173,8 +4173,8 @@ Do you want to run the Device Selector application to fix the problem?</source>
     </message>
     <message>
         <location filename="../widgets/cards/SpatialObjectsCardEditor.cpp" line="323"/>
-        <source>Windows is playing the spatial sound itself. This line renders it only while the device runs at 48 kHz.</source>
-        <translation>Windows 正在自行播放空间音效。只有设备的采样率为 48 kHz 时，此行才会渲染空间音效。</translation>
+        <source>Windows is playing the spatial sound itself. This line could not match it to the device&apos;s sample rate or buffer length.</source>
+        <translation>Windows 正在自行播放空间音效。此行无法让空间音效与设备的采样率或缓冲区长度相匹配。</translation>
     </message>
     <message>
         <location filename="../widgets/cards/SpatialObjectsCardEditor.cpp" line="327"/>

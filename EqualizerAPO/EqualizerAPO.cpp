@@ -526,7 +526,8 @@ void EqualizerAPO::updateSpatialTap(bool needed) noexcept
 	}
 	else if (holdsSpatialTap)
 	{
-		if (spatialFeed.exchange(nullptr))
+		eapo::spatial::ObjectFeed::Mismatch last;
+		if (auto* feed = spatialFeed.exchange(nullptr))
 		{
 			// A reload can remove the line during a block. Stop admission first,
 			// then let both sides of that block's crossfade finish using the view.
@@ -534,15 +535,19 @@ void EqualizerAPO::updateSpatialTap(bool needed) noexcept
 			while (spatialReading.load())
 				Sleep(1);
 			engine.setObjectFeed(nullptr);
+			last = feed->lastMismatch();
 			SpatialObjectTap::releaseConsumer(this);
 		}
 		try
 		{
 			const auto& counts = spatialPublication->summary();
+			wstring mismatch;
+			if (counts.formatMismatch)
+				mismatch = L" lastMismatch=" + std::to_wstring(last.objectFrames) + L"/" + std::to_wstring(last.deviceFrames);
 			LogF(L"UnlockForProcess: %s endpoint=%s mixed=%llu system=%llu formatMismatch=%llu lostCleared=%llu "
-				L"clearedPeak64=%.8g audibleMixed=%llu", SpatialObjectTap::describe().c_str(), spatialEndpointGuid.c_str(),
+				L"clearedPeak64=%.8g audibleMixed=%llu sampleRate=%.9g%s", SpatialObjectTap::describe().c_str(), spatialEndpointGuid.c_str(),
 				counts.renderedBlocks, counts.systemBlocks, counts.formatMismatch, counts.lostCleared,
-				spatialPublication->clearedPeak(), spatialPublication->audibleMixed());
+				spatialPublication->clearedPeak(), spatialPublication->audibleMixed(), engine.getSampleRate(), mismatch.c_str());
 			if (!counts.renderedBlocks && counts.lostCleared)
 				LogF(L"SpatialObjects: exposed %llu cleared blocks but mixed none on %s",
 					counts.lostCleared, spatialEndpointGuid.c_str());

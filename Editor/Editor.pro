@@ -312,6 +312,7 @@ SOURCES += main.cpp\
 	../devices/AbstractAPOInfo.cpp \
 	../devices/AsioAPOInfo.cpp \
 	../asio/AsioRegistration.cpp \
+	../asio/RateConverter.cpp \
 	../services/registry/ClsidRegistration.cpp \
 	../asio/WrapperRecord.cpp \
 	../asio/StreamFacts.cpp \
@@ -767,6 +768,7 @@ HEADERS  += \
 	../devices/AsioAPOInfo.h \
 	../asio/AsioRegistration.h \
 	../asio/EntryOptions.h \
+	../asio/RateConverter.h \
 	../asio/WrapperRecord.h \
 	../asio/StreamFacts.h \
 	../asio/StreamProcessor.h \
