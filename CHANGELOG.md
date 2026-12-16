@@ -24,6 +24,7 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
   opens it; existing channel numbers do not move. ASIO only: a loopback device
   for all of Windows would need a driver signed by Microsoft. Exercised with
   the test driver; not yet run with REW.
+  ([#664](https://github.com/115dkk/EqualizerAPO-XT/pull/664))
 
 ## v2.103.0 — 2026-12-16
 

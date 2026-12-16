@@ -18,6 +18,7 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
   됩니다. Windows 전체에 보이는 루프백 장치를 만들려면 Microsoft가 서명한
   드라이버가 필요합니다. 시험용 드라이버로만 확인했고 REW로는 아직 돌려 보지
   못했습니다.
+  ([#664](https://github.com/115dkk/EqualizerAPO-XT/pull/664))
 
 ## v2.103.0 — 2026-12-16
 
