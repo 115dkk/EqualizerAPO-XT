@@ -57,17 +57,17 @@ Cette option est facultative, car la conversion utilise le processeur et ajoute 
     </message>
     <message>
         <location line="-5"/>
-        <location line="+510"/>
+        <location line="+523"/>
         <source>Info</source>
         <translation>Information</translation>
     </message>
     <message>
-        <location line="-510"/>
+        <location line="-523"/>
         <source>A registry value that is required for the operation of Equalizer APO was not set correctly. This might have been caused by a driver installation or uninstallation. The value has been corrected. A reboot may be required so that the changes can take effect.</source>
         <translation>Une valeur de registre requise pour le fonctionnement d’Equalizer APO n’a pas été définie correctement. Cela peut être dû à l&apos;installation ou à la désinstallation d&apos;un pilote. La valeur a été corrigée. Un redémarrage peut être nécessaire pour que les modifications puissent prendre effet.</translation>
     </message>
     <message>
-        <location line="+259"/>
+        <location line="+263"/>
         <source>None (playback only)</source>
         <translation>Aucune (lecture seule)</translation>
     </message>
@@ -77,7 +77,7 @@ Cette option est facultative, car la conversion utilise le processeur et ajoute 
         <translation>Un périphérique d&apos;enregistrement non connecté</translation>
     </message>
     <message>
-        <location line="+206"/>
+        <location line="+215"/>
         <source>Upgrades available</source>
         <translation>Mises à niveau disponibles</translation>
     </message>
@@ -102,13 +102,13 @@ Cette option est facultative, car la conversion utilise le processeur et ajoute 
         <translation>Pour appliquer les modifications, Windows doit être redémarré. Redémarrer maintenant?</translation>
     </message>
     <message>
-        <location line="-447"/>
-        <location line="+634"/>
+        <location line="-460"/>
+        <location line="+648"/>
         <source>Cancel</source>
         <translation>Annuler</translation>
     </message>
     <message>
-        <location line="-697"/>
+        <location line="-711"/>
         <source>The registry repair did not finish. Reinstall Equalizer APO or see DeviceSelector.log for details.</source>
         <translation>La réparation du registre n’a pas abouti. Réinstallez Equalizer APO ou consultez DeviceSelector.log pour plus de détails.</translation>
     </message>
@@ -130,12 +130,12 @@ Cette option est facultative, car la conversion utilise le processeur et ajoute 
         <translation type="vanished">Les détails se trouvent dans %1.</translation>
     </message>
     <message>
-        <location line="+640"/>
+        <location line="+654"/>
         <source>Close</source>
         <translation>Fermer</translation>
     </message>
     <message>
-        <location line="+193"/>
+        <location line="+196"/>
         <source>APO will be installed</source>
         <translation>APO va être installé</translation>
     </message>
@@ -203,7 +203,7 @@ Cette option est facultative, car la conversion utilise le processeur et ajoute 
         <translation>Ajoute `&lt;périphérique&gt; - &lt;point de terminaison&gt; (EQ APO XT)` à la liste des pilotes ASIO. Une application qui la choisit ouvre ce périphérique en mode exclusif WASAPI avec l’égaliseur appliqué.</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="-858"/>
+        <location filename="../DeviceSelector.cpp" line="-875"/>
         <source>Troubleshooting options (only use in case of problems)</source>
         <translation>Options de dépannage (à utiliser uniquement en cas de problèmes)</translation>
     </message>
@@ -324,7 +324,17 @@ ATTENTION: Certains pilotes de carte son peuvent produire des sons indésirables
         <translation>Entrées :</translation>
     </message>
     <message>
-        <location line="+41"/>
+        <location line="+20"/>
+        <source>Keeps 50 ms more of the recording device&apos;s audio waiting and, inside that reserve, leaves the difference between the two devices&apos; clocks uncorrected, so no sample is dropped or repeated during a measurement. The inputs arrive up to 100 ms later.</source>
+        <translation>Garde en mémoire tampon 50 ms de son en plus en provenance du périphérique d&apos;enregistrement. Tant que le décalage entre les horloges des deux périphériques reste dans cette marge, le pilote ne le corrige pas et ne supprime ni ne répète aucun échantillon pendant la mesure. Les signaux d&apos;entrée parviennent à l&apos;application jusqu&apos;à 100 ms plus tard.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Input reserve</source>
+        <translation>Marge en entrée</translation>
+    </message>
+    <message>
+        <location line="+28"/>
         <source>Adds one input per output that carries what the output played, one buffer later, so a measurement program such as REW can use it as a timing reference. The choice beside it sets which signal comes back. While the entry converts the sample rate, the after-the-EQ inputs are silent.</source>
         <translation>Ajoute une entrée par sortie qui renvoie le son joué par cette sortie avec un retard d&apos;un tampon, afin qu&apos;un programme de mesure comme REW puisse l&apos;utiliser comme référence temporelle. Le choix à côté détermine le signal renvoyé. Pendant que l&apos;entrée du pilote convertit la fréquence d&apos;échantillonnage, les entrées après l&apos;EQ restent silencieuses.</translation>
     </message>
@@ -361,7 +371,7 @@ ATTENTION: Certains pilotes de carte son peuvent produire des sons indésirables
         <translation>Après l&apos;EQ</translation>
     </message>
     <message>
-        <location line="-256"/>
+        <location line="-266"/>
         <location line="+10"/>
         <source>Sets how long to wait for processing once the buffer is removed. The longer the wait, the less sound without the EQ, but the more latency.</source>
         <translation>Définit combien de temps attendre le traitement une fois le tampon supprimé. Plus l&apos;attente est longue, moins il y a de son sans EQ, mais plus la latence augmente.</translation>
@@ -430,7 +440,7 @@ ATTENTION: Certains pilotes de carte son peuvent produire des sons indésirables
         <translation type="vanished">Statut</translation>
     </message>
     <message>
-        <location line="+240"/>
+        <location line="+250"/>
         <source>Please select the devices for which Equalizer APO is to be installed:</source>
         <translation>Veuillez sélectionner les appareils pour lesquels Equalizer APO doit être installé:</translation>
     </message>
