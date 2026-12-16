@@ -55,6 +55,7 @@ public:
 private:
 	void showAsioWaitTime(bool shown);
 	void showAsioLoopbackPoint(bool shown);
+	void showAsioInputReserve();
 	void placeAsioOptions(bool underAsioEntry);
 	void fillAsioInputs(const std::wstring& selected);
 	bool readAsioOption(const QObject* sender, eapo::asio::EntryOptions& options) const;

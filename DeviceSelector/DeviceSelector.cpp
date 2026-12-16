@@ -228,6 +228,7 @@ void DeviceSelector::finishSetup()
 	connect(ui.asioFloat64CheckBox, &QCheckBox::clicked, this, &DeviceSelector::onTroubleShootingOptionChanged);
 	connect(ui.asioResampleCheckBox, &QCheckBox::clicked, this, &DeviceSelector::onTroubleShootingOptionChanged);
 	connect(ui.asioInputsComboBox, QOverload<int>::of(&QComboBox::activated), this, &DeviceSelector::onTroubleShootingOptionChanged);
+	connect(ui.asioInputReserveCheckBox, &QCheckBox::clicked, this, &DeviceSelector::onTroubleShootingOptionChanged);
 	connect(ui.asioLoopbackCheckBox, &QCheckBox::clicked, this, &DeviceSelector::onTroubleShootingOptionChanged);
 	connect(ui.asioLoopbackComboBox, QOverload<int>::of(&QComboBox::activated), this, &DeviceSelector::onTroubleShootingOptionChanged);
 
@@ -330,6 +331,7 @@ void DeviceSelector::previewAsioEntry()
 	ui.asioInputsLabel->setEnabled(true);
 	ui.asioInputsComboBox->setEnabled(true);
 	fillAsioInputs(std::wstring());
+	showAsioInputReserve();
 }
 
 void DeviceSelector::previewAsioInputs()
@@ -337,6 +339,8 @@ void DeviceSelector::previewAsioInputs()
 	// After previewAsioEntry: the entry with a recording endpoint picked as
 	// its inputs, the first one the roster lists.
 	ui.asioInputsComboBox->setCurrentIndex(ui.asioInputsComboBox->count() > 1 ? 1 : 0);
+	ui.asioInputReserveCheckBox->setEnabled(true);
+	showAsioInputReserve();
 }
 
 // The recording endpoints a playback entry can take its inputs from (#575):
@@ -406,6 +410,13 @@ void DeviceSelector::showAsioLoopbackPoint(bool shown)
 	ui.asioLoopbackComboBox->setVisible(shown);
 }
 
+// The reserve is a detail of the recording device picked beside it (#658):
+// there is nothing to keep waiting while the entry only plays.
+void DeviceSelector::showAsioInputReserve()
+{
+	ui.asioInputReserveCheckBox->setVisible(!ui.asioInputsComboBox->currentData().toString().isEmpty());
+}
+
 void DeviceSelector::placeAsioOptions(bool underAsioEntry)
 {
 	// One set of controls serves an ASIO driver's page and an endpoint's
@@ -444,6 +455,8 @@ bool DeviceSelector::readAsioOption(const QObject* sender, eapo::asio::EntryOpti
 		options.float64Samples = ui.asioFloat64CheckBox->isChecked();
 	else if (sender == ui.asioResampleCheckBox)
 		options.allowResampling = ui.asioResampleCheckBox->isChecked();
+	else if (sender == ui.asioInputReserveCheckBox)
+		options.inputReserve = ui.asioInputReserveCheckBox->isChecked();
 	else if (sender == ui.asioLoopbackCheckBox || sender == ui.asioLoopbackComboBox)
 		// The box turns the loopback on or off; the choice beside it, shown
 		// only while the box is ticked, picks the signal (before or after the
@@ -772,6 +785,7 @@ void DeviceSelector::onTroubleShootingOptionChanged()
 		showAsioWaitTime(ui.asioSyncCheckBox->isEnabled() && ui.asioSyncCheckBox->isChecked());
 		// The same for the loopback's choice of signal.
 		showAsioLoopbackPoint(ui.asioLoopbackCheckBox->isEnabled() && ui.asioLoopbackCheckBox->isChecked());
+		showAsioInputReserve();
 
 		updateList(item);
 	}
@@ -897,6 +911,9 @@ void DeviceSelector::updateButtons()
 		fillAsioInputs(installState.asioInputsFrom);
 	ui.asioInputsLabel->setEnabled(asioEnabled);
 	ui.asioInputsComboBox->setEnabled(asioEnabled);
+	ui.asioInputReserveCheckBox->setEnabled(asioEnabled);
+	ui.asioInputReserveCheckBox->setChecked(asioOptions.inputReserve);
+	showAsioInputReserve();
 	const bool loopbackOn = asioOptions.loopback == eapo::asio::loopbackBeforeConfig
 		|| asioOptions.loopback == eapo::asio::loopbackAfterConfig;
 	ui.asioLoopbackCheckBox->setEnabled(asioEnabled);
