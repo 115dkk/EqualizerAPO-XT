@@ -14,6 +14,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.104.0 — 2026-12-16
+
 - **Loopback channels that play on no speaker.** The ASIO entry's loopback
   copies a real output, so on a two-channel interface a measurement program's
   timing reference had to be played where a speaker is connected. **EQ ASIO
