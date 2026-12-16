@@ -17,6 +17,7 @@
 #include "asio/AsioRegistration.h"
 #include "asio/DriverNameText.h"
 #include "asio/LoopbackChannels.h"
+#include "asio/PreferredBuffer.h"
 #include "asio/StreamFacts.h"
 #include "asio/WrapperRecord.h"
 #include "devices/AsioAPOInfo.h"
@@ -188,6 +189,43 @@ namespace
 		harness.expectEqual(registry.readDWORDValue(key, L"LoopbackChannels"), 8ul, "the writer stores at most eight pairs");
 		registry.deleteValue(key, L"LoopbackChannels");
 		harness.expectEqual(channels::read(registry), 0u, "a missing count disables the extra channels");
+	}
+
+	TEST_CASE(DeviceRecordTests, testPreferredBufferIsSharedByTheUsersEntries)
+	{
+		namespace buffer = eapo::asio::PreferredBuffer;
+		test::FakeRegistry registry;
+		const std::wstring key = USER_REGPATH L"\\ASIO";
+		harness.expectEqual(buffer::read(registry), 0u, "no user ASIO key leaves the choice to the device");
+		buffer::write(registry, 512);
+		harness.expectEqual(buffer::read(registry), 512u, "the preferred buffer round-trips");
+		harness.expect(registry.keyExists(key), "the buffer writer creates the user's ASIO key");
+		registry.seedDword(key, L"BufferFrames", 192);
+		harness.expectEqual(buffer::read(registry), 0u, "ignore a size outside the list");
+		buffer::write(registry, 192);
+		harness.expectEqual(registry.readDWORDValue(key, L"BufferFrames"), 0ul, "an invalid size is stored as zero");
+		registry.writeValue(key, L"BufferFrames", L"256");
+		harness.expectEqual(buffer::read(registry), 0u, "a string is not a buffer size");
+		registry.deleteValue(key, L"BufferFrames");
+		harness.expectEqual(buffer::read(registry), 0u, "a missing size restores the device preference");
+		registry.writeDWORDValue(key, L"BufferFrames", 256);
+		registry.denyRead(key);
+		harness.expectEqual(buffer::read(registry), 0u, "an unreadable size restores the device preference");
+	}
+
+	TEST_CASE(DeviceRecordTests, testAnyWrapperEntryNeedsAMachineRecord)
+	{
+		namespace records = eapo::asio::WrapperRecords;
+		test::FakeRegistry registry;
+		seedTargets(registry);
+		harness.expectFalse(records::hasAnyEntry(registry), "target drivers alone are not wrapper entries");
+		registry.createKey(records::rootKey());
+		harness.expectFalse(records::hasAnyEntry(registry), "an empty record key has no entries");
+		const std::wstring wrapper = AsioRegistration::wrapperClsidFor(toppingClsid);
+		registry.createKey(records::recordKey(wrapper));
+		harness.expectTrue(records::hasAnyEntry(registry), "one subkey is enough without reading its values");
+		records::remove(registry, wrapper);
+		harness.expectFalse(records::hasAnyEntry(registry), "removing the last record leaves no entries");
 	}
 
 	TEST_CASE(DeviceRecordTests, testLoopbackOptionRoundTripsAndAnOlderRecordDefaultsToOff)

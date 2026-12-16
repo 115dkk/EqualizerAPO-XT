@@ -7,6 +7,7 @@
 #include "asio/AsioWrapper.h"
 #include "asio/EntryOptions.h"
 #include "asio/LoopbackChannels.h"
+#include "asio/PreferredBuffer.h"
 #include "asio/RatePlan.h"
 #include "asio/Clock.h"
 #include "asio/DriverNameText.h"
@@ -337,14 +338,33 @@ namespace eapo::asio
 
 	ASIOError AsioWrapper::getBufferSize(long* minSize, long* maxSize, long* preferredSize, long* granularity)
 	{
-		const ASIOError error = target_->getBufferSize(minSize, maxSize, preferredSize, granularity);
-		const long minimum = error == ASE_OK && minSize != nullptr ? *minSize : -1;
-		const long maximum = error == ASE_OK && maxSize != nullptr ? *maxSize : -1;
-		const long preferred = error == ASE_OK && preferredSize != nullptr ? *preferredSize : -1;
-		const long step = error == ASE_OK && granularity != nullptr ? *granularity : -1;
-		if (answerIsNew(Call::BufferSize, {error, minimum, maximum, preferred, step}))
-			LogF(L"ASIO wrapper: getBufferSize: min %ld max %ld preferred %ld granularity %ld, %S",
-				minimum, maximum, preferred, step, resultName(error));
+		// Even a host asking only for the preference needs a size the target accepts.
+		long minimum = -1, maximum = -1, devicePreferred = -1, step = -1;
+		const ASIOError error = target_->getBufferSize(&minimum, &maximum, &devicePreferred, &step);
+		long preferred = devicePreferred;
+		if (error == ASE_OK)
+		{
+			if (minSize != nullptr)
+				*minSize = minimum;
+			if (maxSize != nullptr)
+				*maxSize = maximum;
+			if (preferredSize != nullptr)
+			{
+				preferred = PreferredBuffer::preferredFor(options_.preferredBufferFrames, minimum, maximum, devicePreferred, step);
+				*preferredSize = preferred;
+			}
+			if (granularity != nullptr)
+				*granularity = step;
+		}
+		if (answerIsNew(Call::BufferSize, {error, minimum, maximum, preferred, step, devicePreferred}))
+		{
+			if (preferred != devicePreferred)
+				LogF(L"ASIO wrapper: getBufferSize: min %ld max %ld preferred %ld granularity %ld, device preferred %ld, %S",
+					minimum, maximum, preferred, step, devicePreferred, resultName(error));
+			else
+				LogF(L"ASIO wrapper: getBufferSize: min %ld max %ld preferred %ld granularity %ld, %S",
+					minimum, maximum, preferred, step, resultName(error));
+		}
 		return error;
 	}
 
