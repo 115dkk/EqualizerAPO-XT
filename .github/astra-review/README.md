@@ -94,11 +94,15 @@ policy text.
   comes from the other files.
 - An exhausted API credit in both passes posts a one-line `COMMENT`
   starting with `[API 고갈]`; when only one pass ran out, the other pass's
-  findings are posted with that line as its reason. It is read from an error event in Codex's record of a failed
-  run (`insufficient_quota`, `billing_hard_limit_reached`,
-  `billing_not_active`, or Codex's own "Quota exceeded"), never from the
-  files the model read: the first trial, on the reviewer's own pull request,
-  took the codes in its source for a refusal.
+  findings are posted with that line as its reason. It is read from the
+  errors in Codex's record of a failed run: an error event, or the error a
+  turn ended with, which is the only place Codex 0.177.1 records a refusal
+  (`insufficient_quota`, `billing_hard_limit_reached`, `billing_not_active`,
+  Codex's own "Quota exceeded" or its code `usage_limit_exceeded`). It is
+  never read from the files the model read: the first trial, on the
+  reviewer's own pull request, took the codes in its source for a refusal.
+- A run that failed for another cause posts the error Codex recorded, or
+  says that it recorded none.
 - GitHub refuses an Actions approval unless Settings, Actions, General,
   Workflow permissions, "Allow GitHub Actions to create and approve pull
   requests" is on. The review is then posted as a `COMMENT` that says so.

@@ -1421,6 +1421,41 @@ class CodexReviewTests(unittest.TestCase):
         self.assertEqual(json.loads((self.directory / "code" / "failure.json").read_text()),
                          {"stage": "quota", "reason": "quota"})
 
+    def turn_end(self, error, last_agent_message=None):
+        # The line Codex 0.177.1 ends a turn with, as recorded against a
+        # server that answers 429 insufficient_quota.
+        return {"type": "event_msg", "payload": {"type": "task_complete", "turn_id": "t",
+                                                 "last_agent_message": last_agent_message, "error": error}}
+
+    def test_the_refusal_codex_records_at_the_end_of_a_turn_counts(self):
+        self.rollout({"type": "event_msg", "payload": {"type": "task_started"}},
+                     self.turn_end({"message": "Quota exceeded. Check your plan and billing details.",
+                                    "codex_error_info": "usage_limit_exceeded"}))
+        codex_review.collect(self.args(outcome="failure"))
+        self.assertEqual(json.loads((self.directory / "code" / "failure.json").read_text()),
+                         {"stage": "quota", "reason": "quota"})
+
+    def test_a_quota_code_in_the_last_message_of_a_turn_is_not_a_refusal(self):
+        self.rollout(self.turn_end(None, "The source names insufficient_quota and Quota exceeded."))
+        self.assertFalse(codex_review.quota_refused(self.codex_home))
+        self.assertIsNone(codex_review.last_error(self.codex_home))
+
+    def test_another_failure_reports_the_error_codex_recorded(self):
+        self.rollout(self.turn_end({"message": "stream disconnected\nbefore completion",
+                                    "codex_error_info": "response_stream_disconnected"}))
+        codex_review.collect(self.args(outcome="failure"))
+        failure = json.loads((self.directory / "code" / "failure.json").read_text(encoding="utf-8"))
+        self.assertEqual(failure["stage"], "codex")
+        self.assertIn("'stream disconnected before completion'", failure["reason"])
+        self.assertIn("(failure)", failure["reason"])
+
+    def test_a_failure_without_a_recorded_error_says_so(self):
+        codex_review.collect(self.args(outcome="cancelled"))
+        failure = json.loads((self.directory / "code" / "failure.json").read_text(encoding="utf-8"))
+        self.assertEqual(failure["stage"], "codex")
+        self.assertIn("(cancelled)", failure["reason"])
+        self.assertNotIn("'", failure["reason"])
+
     def test_collect_takes_a_long_korean_result(self):
         many = [finding(title=f"[P3] 긴 근거 {index}", evidence="가" * 1500) for index in range(30)]
         (self.root / "last.json").write_text(json.dumps(result(many), ensure_ascii=False), encoding="utf-8")

@@ -25,9 +25,10 @@ EFFORTS = ("low", "medium", "high", "xhigh", "max")
 GUIDES = {"code": "guide-code.md", "security": "guide-security.md"}
 # The repository rules the model gets as trusted text, read from main.
 RULES = ("CLAUDE.md", "SECURITY.md")
-# How a refusal for want of credit shows in an error event of Codex's record:
-# OpenAI's codes, and the message Codex itself gives for them.
-QUOTA_MARKS = ("insufficient_quota", "billing_hard_limit_reached", "billing_not_active", "Quota exceeded")
+# How a refusal for want of credit shows in an error of Codex's record:
+# OpenAI's codes, and the message and the code Codex itself gives for them.
+QUOTA_MARKS = ("insufficient_quota", "billing_hard_limit_reached", "billing_not_active", "Quota exceeded",
+               "usage_limit_exceeded")
 USAGE_FIELDS = ("input_tokens", "cached_input_tokens", "cache_write_input_tokens",
                 "output_tokens", "reasoning_output_tokens")
 LABELS = dict(PASSES)
@@ -184,11 +185,16 @@ def usage(codex_home):
             for key in USAGE_FIELDS}
 
 
-def quota_refused(codex_home):
-    """Whether OpenAI refused the run for want of credit. Only error events
-    count: the record also holds every file the model read, and a pull request
-    that merely mentions a quota code must not read as a refusal (the first
-    trial of this reviewer, on its own pull request, did)."""
+def _errors(codex_home):
+    """The errors in Codex's record, oldest first, as (text, message). Two
+    shapes count. An event whose type names an error gives its whole payload.
+    The error a turn ended with gives that error alone: Codex 0.177.1 writes
+    no error event, and a refusal for want of credit is only in the error
+    field of task_complete (measured against a server that answers 429
+    insufficient_quota). The rest of the record is never read here: it holds
+    every file the model read, and a pull request that merely mentions a
+    quota code must not read as a refusal (the first trial of this reviewer,
+    on its own pull request, did)."""
     for path in _rollouts(codex_home):
         for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
             try:
@@ -199,12 +205,35 @@ def quota_refused(codex_home):
                 continue
             payload = event.get("payload")
             kinds = (event.get("type"), payload.get("type") if isinstance(payload, dict) else None)
-            if not any(isinstance(kind, str) and "error" in kind for kind in kinds):
-                continue
-            text = json.dumps(payload if payload is not None else event, ensure_ascii=False)
-            if any(mark in text for mark in QUOTA_MARKS):
-                return True
-    return False
+            error = payload.get("error") if isinstance(payload, dict) else None
+            if any(isinstance(kind, str) and "error" in kind for kind in kinds):
+                message = payload.get("message") if isinstance(payload, dict) else None
+                yield json.dumps(payload if payload is not None else event, ensure_ascii=False), message
+            elif isinstance(error, dict):
+                yield json.dumps(error, ensure_ascii=False), error.get("message")
+
+
+def quota_refused(codex_home):
+    """Whether OpenAI refused the run for want of credit."""
+    return any(mark in text for text, _ in _errors(codex_home) for mark in QUOTA_MARKS)
+
+
+def last_error(codex_home):
+    """The message of the last error Codex recorded, on one line, or None."""
+    found = None
+    for _, message in _errors(codex_home):
+        if isinstance(message, str) and message.strip():
+            found = " ".join(message.split())[:300]
+    return found
+
+
+def unfinished_reason(outcome, error):
+    """What the review says when Codex did not finish for another cause than
+    credit: the error Codex recorded, or that it recorded none."""
+    if error is not None:
+        return f"Codex 실행이 끝나지 않았습니다({outcome}). Codex가 기록한 오류는 '{error}'입니다."
+    return (f"Codex 실행이 끝나지 않았습니다({outcome}). Codex의 기록에 오류가 없으므로 "
+            "시간 초과나 취소일 수 있습니다. 원인은 이 실행의 로그에서 확인하십시오.")
 
 
 def collect(args):
@@ -219,7 +248,7 @@ def collect(args):
         _failure(out, "quota", "quota")
         return
     if args.outcome != "success":
-        _failure(out, "codex", f"Codex 실행이 끝나지 않았습니다({args.outcome}). 시간 초과, 취소, API 오류 가운데 하나입니다.")
+        _failure(out, "codex", unfinished_reason(args.outcome, last_error(args.codex_home)))
         return
     try:
         raw = args.output_file.read_bytes()
