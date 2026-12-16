@@ -96,6 +96,7 @@ set(EAPO_ENGINE_SOURCES
     ${EAPO_ROOT}/spatial/ObjectMixer.cpp
     ${EAPO_ROOT}/spatial/ObjectCapture.cpp
     ${EAPO_ROOT}/spatial/ObjectFeed.cpp
+    ${EAPO_ROOT}/spatial/ObjectMetadata.cpp
     ${EAPO_ROOT}/runtime/ipc/SpatialBeacon.cpp
     ${EAPO_ROOT}/filters/DelayCommand.cpp
     ${EAPO_ROOT}/filters/DelayFilter.cpp

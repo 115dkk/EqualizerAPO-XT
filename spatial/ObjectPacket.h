@@ -18,7 +18,10 @@ namespace eapo::spatial
 	{
 		Fresh = 1u,
 		PositionValid = 4u,
-		Ends = 8u
+		Ends = 8u,
+		// Set only by EqualizerAPO-XT when translating metadata objects. The
+		// coordinates are room positions in 0..1 (right, back, up), not a direction.
+		RoomPosition = 0x40000000u
 	};
 
 	// NSP renderer ABI 1, little endian. The packet need not be aligned.

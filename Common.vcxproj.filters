@@ -335,6 +335,9 @@
     <ClInclude Include="spatial\ObjectFeed.h">
       <Filter>spatial</Filter>
     </ClInclude>
+    <ClInclude Include="spatial\ObjectMetadata.h">
+      <Filter>spatial</Filter>
+    </ClInclude>
     <ClInclude Include="spatial\ObjectMixer.h">
       <Filter>spatial</Filter>
     </ClInclude>
@@ -787,6 +790,9 @@
       <Filter>spatial</Filter>
     </ClCompile>
     <ClCompile Include="spatial\ObjectFeed.cpp">
+      <Filter>spatial</Filter>
+    </ClCompile>
+    <ClCompile Include="spatial\ObjectMetadata.cpp">
       <Filter>spatial</Filter>
     </ClCompile>
     <ClCompile Include="spatial\ObjectMixer.cpp">

@@ -232,6 +232,7 @@ TEST_CASE(EngineOrchestrationTests, testSpatialBeaconEngine)
 		source.input.setAudio(2, frames, 1);
 		auto& audio = source.input.audio;
 		audio.records[0] = {73, frames, 1, 4, -0.25f, 0.5f, -0.75f, 0.625f};
+		audio.records[1] = {74, frames, 1, 4u | static_cast<uint32_t>(eapo::spatial::ObjectFlag::RoomPosition), 1.0f, 0.0f, 0.0f, 1.0f};
 		std::fill(audio.pcm.begin(), audio.pcm.end(), 0.125f);
 		audio.pcm[frames - 1] = -0.875f;
 		audio.pcm[frames] = 0.375f;
@@ -249,6 +250,9 @@ TEST_CASE(EngineOrchestrationTests, testSpatialBeaconEngine)
 	harness.require(p.stream == 0 && p.identity == 73 && p.type == 1 && p.flags == 4 && p.x == -0.25f && p.y == 0.5f
 		&& p.z == -0.75f && p.gain == 0.625f && p.peak == 0.875f && result.objects[1].peak == 0.375f,
 		"coordinates and peaks come from captured planes, not the cleared source or output");
+	const auto& room = result.objects[1];
+	harness.require(room.identity == 74 && room.flags == 4 && room.x == 1.0f && room.y == 0.0f && room.z == -1.0f,
+		"a room position is published as right, up, back around the listener");
 	harness.require(engine.loadConfig(path), "queue a crossfade");
 	capture();
 	process();

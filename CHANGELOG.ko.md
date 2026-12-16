@@ -8,6 +8,20 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
 
 ## Unreleased
 
+- **Dolby Atmos 파일을 지정한 스피커 배치로 들을 수 있습니다.** 장치의 공간
+  음향을 Dolby Atmos for Headphones로 고르면(Dolby Access 앱과 그 라이선스가
+  필요합니다), Windows의 Dolby 디코더를 쓰는 플레이어가 파일의 객체를
+  Windows에 보냅니다. `SpatialObjects:`는 지금까지 이 객체를 Dolby에 맡겼는데,
+  이제 게임의 객체처럼 지정한 배치로 렌더합니다. 지연은 늘지 않습니다. Atmos
+  방의 모서리는 배치에 있는 스피커에 정확히 놓입니다. 블록에 Equalizer APO가
+  해독하지 못한 값(1이 아닌 객체 게인, 처음 보는 필드)이 있으면 그 블록은
+  건드리지 않고 예전처럼 Dolby가 재생합니다. Dolby Digital Plus 파일 둘을
+  Windows의 미디어 재생으로 틀어 측정했습니다. 미디어 플레이어와 영화 및 TV
+  앱 자체, 다른 플레이어, Dolby TrueHD는 확인하지 못했습니다. 게임의 객체도
+  Dolby Atmos for Headphones를 고른 상태에서 측정했고 Windows Sonic일 때와
+  동일하게 작동합니다.
+  ([#663](https://github.com/115dkk/EqualizerAPO-XT/pull/663))
+
 ## v2.102.0 — 2026-12-16
 
 - **공간 음향 객체가 44.1 kHz 장치에서도 재생됩니다.** `SpatialObjects:` 줄은

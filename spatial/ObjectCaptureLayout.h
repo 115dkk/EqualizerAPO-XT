@@ -40,8 +40,10 @@ namespace eapo::spatial
 		uint32_t indexOffset = 0;
 		uint32_t descPtrOffset = 0;
 		uint32_t descPropSizeOffset = 0; // Relative to the descriptor.
+		uint32_t descMetadataSizeOffset = 0;
 		uint32_t descStrideOffset = 0;
 		uint32_t propsBase = 0;
+		uint32_t metadataBase = 0; // Zero if this build has no metadata shape.
 		uint32_t pcmBase = 0;
 		uint32_t propStride = 0;
 		uint32_t frameCountOffset = 0; // Within one 32-byte property record.

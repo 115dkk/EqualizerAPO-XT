@@ -209,8 +209,17 @@ namespace eapo::ipc::spatial
 				samples += frames;
 				if (block.sourceCleared)
 					clearedPeak_ = (std::max)(clearedPeak_, peak);
-				current_.objects[current_.objectCount++] = {i, record.identity, record.type, record.flags,
-					record.x, record.y, record.z, record.gain, peak};
+				auto shown = record;
+				if (shown.flags & static_cast<uint32_t>(ObjectFlag::RoomPosition))
+				{
+					// Readers know one convention: right, up, back around the listener.
+					shown.flags &= ~static_cast<uint32_t>(ObjectFlag::RoomPosition);
+					shown.x = 2 * record.x - 1;
+					shown.y = record.z;
+					shown.z = 2 * record.y - 1;
+				}
+				current_.objects[current_.objectCount++] = {i, shown.identity, shown.type, shown.flags,
+					shown.x, shown.y, shown.z, shown.gain, peak};
 			}
 		}
 		current_.renderedBlocks += rendered;

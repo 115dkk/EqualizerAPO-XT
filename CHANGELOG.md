@@ -14,6 +14,20 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+- **Dolby Atmos files now reach your speaker layout.** With Dolby Atmos for
+  Headphones selected as the device's spatial sound (the Dolby Access app and
+  its licence), a player that uses Windows' own Dolby decoder hands the file's
+  objects to Windows. `SpatialObjects:` used to leave those to Dolby; it now
+  renders them to your layout like a game's objects, without added delay. The
+  corners of the Atmos room land on your layout's own speakers. Anything
+  Equalizer APO does not understand in a block (an object gain other than
+  unity, an unknown field) leaves that block to Dolby as before. Measured with
+  two Dolby Digital Plus files played through Windows' media playback; the
+  Media Player and Films & TV apps themselves, other players and Dolby TrueHD
+  are not verified. Game objects were also measured with Dolby Atmos for
+  Headphones selected and work as with Windows Sonic.
+  ([#663](https://github.com/115dkk/EqualizerAPO-XT/pull/663))
+
 ## v2.102.0 — 2026-12-16
 
 - **Spatial objects now play on a 44.1 kHz device.** `SpatialObjects:` used to

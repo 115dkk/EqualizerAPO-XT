@@ -264,7 +264,8 @@ namespace eapo::spatial
 			line << L" captured=" << c.captured << L" notReady=" << c.notReady << L" invalid=" << c.invalid
 				<< L" blockNotFound=" << c.blockNotFound << L" vtableMismatch=" << c.vtableMismatch
 				<< L" noStreamSlot=" << c.noStreamSlot << L" busy=" << c.busy << L" full=" << c.full
-				<< L" faults=" << c.faults << L" silenced=" << c.silenced << L" silenceFaults=" << c.silenceFaults;
+				<< L" faults=" << c.faults << L" silenced=" << c.silenced << L" silenceFaults=" << c.silenceFaults
+				<< L" metadata=" << c.metadata;
 		}
 		if (const auto* snapshot = feed())
 		{

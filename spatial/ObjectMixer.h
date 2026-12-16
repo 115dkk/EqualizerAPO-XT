@@ -35,6 +35,8 @@ namespace eapo::spatial
 		ObjectMixer(const SpeakerLayout& layout, const ObjectMixerOptions& options);
 		size_t channelCount() const noexcept;
 		unsigned latencyFrames() const noexcept;
+		static std::array<double, 3> roomDirection(double x, double y, double z,
+			double frontAnchor, double rearAnchor) noexcept;
 
 		// Begin once with 1..maxFrames, add each contributing stream once,
 		// then end the block. All streams share the same frame count.
@@ -90,6 +92,8 @@ namespace eapo::spatial
 		ObjectMixerOptions options_;
 		size_t channels_;
 		VbapTable table_;
+		double frontAnchor_ = 30.0;
+		double rearAnchor_ = 150.0;
 		std::array<Route, 18> routes_{};
 		std::vector<Stream> streams_;
 		// Reuse the three planar buses across streams. Only the histories
