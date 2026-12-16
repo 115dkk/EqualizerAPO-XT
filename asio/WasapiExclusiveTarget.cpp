@@ -338,7 +338,9 @@ namespace eapo::asio
 				std::memmove(storage_.data(), storage_.data() + plan.dropFromQueue * frameBytes_,
 					(pendingFrames_ - plan.dropFromQueue) * frameBytes_);
 				pendingFrames_ -= plan.dropFromQueue;
+				discarded_ += plan.dropFromQueue;
 			}
+			discarded_ += frames - plan.copyFrames;
 			if (plan.copyFrames == 0)
 				return;
 			unsigned char* at = storage_.data() + pendingFrames_ * frameBytes_;
@@ -1806,7 +1808,7 @@ namespace eapo::asio
 	// the driver between two measurements), and what it did goes to the log,
 	// where a measurement that came out wrong can be told from one the
 	// follower left alone (#658).
-	void WasapiExclusiveTarget::closeFollowerRun(const Counters& atStart, const wasapi::CapturePacketTimeline::Counts& captureAtStart) noexcept
+	void WasapiExclusiveTarget::closeFollowerRun(const Counters& atStart, const wasapi::CapturePacketTimeline::Counts& captureAtStart, uint64_t discardedAtStart) noexcept
 	{
 		if (follower_.settled())
 		{
@@ -1825,16 +1827,19 @@ namespace eapo::asio
 		else
 			std::swprintf(level, std::size(level), L"the stream stopped before the input level settled, aiming at %u frames", follower_.targetFrames());
 		LogF(L"ASIO two devices: %llu periods of %ld frames at %u Hz, recording packets of %u frames; it reckons with arrivals of up to %u frames and playback events up to %u frames off their period, from this run or an earlier one; "
-			L"%s; after settling %llu frames of silence were held, %llu dropped and %llu repeated; "
-			L"%llu input underruns, %llu output misses, %llu slow events, %llu frames the recorder skipped; playback events every %llu us on average, %llu us at most",
+			L"%s; after settling %llu frames of silence were held, %llu dropped and %llu repeated, of which %llu alignments after a jump of the level held %llu and dropped %llu; "
+			L"%llu input underruns, %llu output misses, %llu slow events, %llu frames the recorder skipped, %llu frames a full input queue discarded; playback events every %llu us on average, %llu us at most",
 			static_cast<unsigned long long>(counters_.periods - atStart.periods), frames_, rate_, followerPacketFrames_,
 			follower_.largestArrivalFrames(), follower_.latestEventFrames(), level,
 			static_cast<unsigned long long>(follower_.heldFrames()), static_cast<unsigned long long>(follower_.droppedFrames()),
 			static_cast<unsigned long long>(follower_.repeatedFrames()),
+			static_cast<unsigned long long>(follower_.realignments()), static_cast<unsigned long long>(follower_.realignedHeldFrames()),
+			static_cast<unsigned long long>(follower_.realignedDroppedFrames()),
 			static_cast<unsigned long long>(counters_.inputUnderruns - atStart.inputUnderruns),
 			static_cast<unsigned long long>(counters_.outputMisses - atStart.outputMisses),
 			static_cast<unsigned long long>(counters_.slowEvents - atStart.slowEvents),
 			static_cast<unsigned long long>(capture.missingFrames - captureAtStart.missingFrames),
+			static_cast<unsigned long long>(ports_[1].queue.discardedFrames() - discardedAtStart),
 			static_cast<unsigned long long>(counters_.eventIntervalAvgUs), static_cast<unsigned long long>(counters_.eventIntervalMaxUs));
 	}
 
@@ -1856,6 +1861,7 @@ namespace eapo::asio
 		in.captureTimeline.resetPosition();
 		const Counters countersAtStart = counters_;
 		const wasapi::CapturePacketTimeline::Counts captureAtStart = in.captureTimeline.counts();
+		const uint64_t queueDiscardedAtStart = in.queue.discardedFrames();
 		// A start after a stop without disposeBuffers finds the previous
 		// run's last packets still queued; the application must not hear
 		// them before what is recorded now.
@@ -2018,7 +2024,7 @@ namespace eapo::asio
 		counters_.serviceMaxUs = serviceMax / 1000;
 		counters_.bridge = bridge_.load(std::memory_order_acquire);
 		if (followerMode_ && enteredLoop)
-			closeFollowerRun(countersAtStart, captureAtStart);
+			closeFollowerRun(countersAtStart, captureAtStart, queueDiscardedAtStart);
 		if (enteredLoop && !stopRequested_.load(std::memory_order_acquire) && host_.calls.asioMessage != nullptr
 			&& host_.calls.asioMessage(kAsioSelectorSupported, kAsioResetRequest, nullptr, nullptr) == 1)
 			host_.calls.asioMessage(kAsioResetRequest, 0, nullptr, nullptr);
