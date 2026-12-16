@@ -18,10 +18,12 @@ namespace eapo::asio::wasapi
 		devicePeriodFrames_ = devicePeriodFrames;
 		bridge_ = periodFrames != 0 ? std::max(1u, devicePeriodFrames / periodFrames) : 1u;
 		targetLimit_ = start.targetLimitFrames;
+		reserve_ = start.reserveFrames;
+		anchorStep_ = static_cast<double>(rate) * driftRecoverySeconds * driftFastestPpm * 1e-6;
 		maxPacket_ = std::max(packetFrames, start.arrivalFrames);
 		seenLateFrames_ = start.lateFrames;
 		lateFrames_ = std::max(static_cast<unsigned>(static_cast<double>(rate) * driftExpectedLateSeconds + 0.5), start.lateFrames);
-		provisionalTarget_ = limited(devicePeriodFrames + maxPacket_ + margin());
+		provisionalTarget_ = limited(devicePeriodFrames + maxPacket_ + margin() + reserve_);
 		target_ = provisionalTarget_;
 		// One second of takes.
 		settleCalls_ = periodFrames != 0 ? std::max(1u, rate / periodFrames) : 1u;
@@ -102,7 +104,7 @@ namespace eapo::asio::wasapi
 	{
 		if (seenLateFrames_ > lateFrames_)
 			lateFrames_ = seenLateFrames_;
-		const unsigned target = limited(devicePeriodFrames_ + maxPacket_ + margin());
+		const unsigned target = limited(devicePeriodFrames_ + maxPacket_ + margin() + reserve_);
 		if (target <= target_)
 			return;
 		target_ = target;
@@ -264,7 +266,7 @@ namespace eapo::asio::wasapi
 				smoothed_ -= static_cast<double>(adjustment.drop);
 				dropped_ += adjustment.drop;
 			}
-			else if (mean < static_cast<double>(devicePeriodFrames_ + maxPacket_ + leastMargin()))
+			else if (mean < static_cast<double>(devicePeriodFrames_ + maxPacket_ + leastMargin() + reserve_))
 			{
 				alignmentHold_ = static_cast<unsigned>(target - mean + 0.5);
 				adjustment.hold = holdFor(alignmentHold_);
@@ -279,11 +281,14 @@ namespace eapo::asio::wasapi
 					targetRaised_ = true;
 				target_ = limited(static_cast<unsigned>(mean + 0.5));
 			}
+			anchor_ = smoothed_;
 			return adjustment;
 		}
 
 		const double band = hysteresis();
-		const double target = static_cast<double>(target_);
+		// What a jump is undone to: the target, or with a reserve the level
+		// before the jump.
+		const double target = reserve_ != 0 ? anchor_ : static_cast<double>(target_);
 		if (phase_ == Phase::Following)
 		{
 			smoothed_ += alpha_ * (level - smoothed_);
@@ -319,7 +324,39 @@ namespace eapo::asio::wasapi
 					jumpMean_ = mean;
 					haveJumpMean_ = true;
 				}
+				else if (reserve_ != 0)
+				{
+					// The anchor follows the level as fast as drift can
+					// move it. At the end of the reserve the level goes
+					// back to the target, once.
+					anchor_ += std::clamp(mean - anchor_, -anchorStep_, anchorStep_);
+					const double off = anchor_ - static_cast<double>(target_);
+					if (off > static_cast<double>(reserve_))
+					{
+						adjustment.drop = static_cast<unsigned>(off + 0.5);
+						dropped_ += adjustment.drop;
+						realignedDropped_ += adjustment.drop;
+						realignments_++;
+						anchor_ = static_cast<double>(target_);
+						smoothed_ = anchor_;
+						return adjustment;
+					}
+					if (off < -static_cast<double>(reserve_))
+					{
+						alignmentHold_ = static_cast<unsigned>(-off + 0.5);
+						realignedHeld_ += alignmentHold_;
+						realignments_++;
+						anchor_ = static_cast<double>(target_);
+						adjustment.hold = holdFor(alignmentHold_);
+						smoothed_ += static_cast<double>(adjustment.hold);
+						held_ += adjustment.hold;
+						return adjustment;
+					}
+				}
 			}
+			// With a reserve drift is not met a frame at a time.
+			if (reserve_ != 0 && phase_ == Phase::Following)
+				return adjustment;
 		}
 		else if (stalled)
 		{

@@ -812,6 +812,97 @@ namespace
 		harness.expectTrue(out.lastAdjustmentAfterStallSeconds < 1.0, "the alignment is over within a second");
 	}
 
+	// The reported pair with the input reserve: 50 ms, and a queue that has
+	// room for the target with the reserve on either side of it.
+	Simulation reportedPairWithReserve()
+	{
+		Simulation s = reportedPair();
+		s.start.reserveFrames = static_cast<unsigned>(s.rate * wasapi::driftReserveSeconds);
+		s.capacityFrames = wasapi::followerQueueFrames(s.rate, s.periodFrames) + 2 * static_cast<size_t>(s.start.reserveFrames);
+		return s;
+	}
+
+	TEST_CASE(DriftFollowerTests, testFollowerWithAReserveLeavesDriftAlone)
+	{
+		// Ten minutes of 18 ppm either way move the level by about a
+		// thousand frames, well inside the reserve: no frame is dropped,
+		// repeated or held, where without the reserve one is corrected about
+		// twice a second from the first minute on.
+		const unsigned plainTarget = simulate(reportedPair()).target;
+		for (double ppm : {-18.0, 18.0})
+		{
+			Simulation s = reportedPairWithReserve();
+			s.ppm = ppm;
+			s.seconds = 600.0;
+			const Outcome out = simulate(s);
+			harness.expectEqual(out.dropsAfter, 0ull, at(ppm, "no frame is dropped"));
+			harness.expectEqual(out.repeatsAfter, 0ull, at(ppm, "no frame is repeated"));
+			harness.expectEqual(out.heldAfter, 0ull, at(ppm, "no silence is held"));
+			harness.expectEqual(out.underrunsAfter, 0ull, at(ppm, "the input does not run dry"));
+			harness.expectEqual(out.lostAfter, 0ull, at(ppm, "the queue does not overflow"));
+			harness.expectEqual(out.otherSteps, 0ull, at(ppm, "the recording is whole"));
+			harness.expectTrue(out.target >= plainTarget + s.start.reserveFrames - 64 && out.target <= plainTarget + s.start.reserveFrames + 64,
+				at(ppm, "the target is the reserve above the plain one, target", out.target));
+
+			Simulation plain = reportedPair();
+			plain.ppm = ppm;
+			plain.seconds = 600.0;
+			const Outcome before = simulate(plain);
+			harness.expectTrue(before.dropsAfter + before.repeatsAfter > 500, at(ppm, "without the reserve the drift is corrected frame by frame, frames", before.dropsAfter + before.repeatsAfter));
+		}
+	}
+
+	TEST_CASE(DriftFollowerTests, testFollowerWithAReserveAlignsOnceAtItsEnd)
+	{
+		// 200 ppm crosses 50 ms in 250 s. The level then goes back to the
+		// target in one take, and again 250 s later: two takes in ten
+		// minutes, each of about the reserve, and no frame in between.
+		for (double ppm : {-200.0, 200.0})
+		{
+			Simulation s = reportedPairWithReserve();
+			s.ppm = ppm;
+			s.seconds = 600.0;
+			const Outcome out = simulate(s);
+			const uint64_t moved = out.dropsAfter + out.heldAfter;
+			harness.expectEqual(out.repeatsAfter, 0ull, at(ppm, "no frame is repeated"));
+			harness.expectEqual(ppm > 0 ? out.heldAfter : out.dropsAfter, 0ull, at(ppm, "nothing is aligned the wrong way"));
+			if (ppm > 0)
+				harness.expectEqual(out.largeDrops, 2ull, at(ppm, "two takes drop"));
+			harness.expectTrue(moved > 2ull * s.start.reserveFrames - 256 && moved < 2ull * s.start.reserveFrames + 256,
+				at(ppm, "two alignments of about the reserve, frames", moved));
+			harness.expectEqual(out.underrunsAfter, 0ull, at(ppm, "the input does not run dry"));
+			harness.expectEqual(out.lostAfter, 0ull, at(ppm, "the queue does not overflow"));
+		}
+	}
+
+	TEST_CASE(DriftFollowerTests, testFollowerWithAReserveUndoesAJumpToWhereTheLevelWas)
+	{
+		// A stall and a lost packet are undone as without a reserve, though
+		// both leave the level inside it: the distance between what is
+		// played and what is recorded must not change in the middle of a
+		// stream.
+		{
+			Simulation s = reportedPairWithReserve();
+			s.stallAtSeconds = 10.0;
+			s.stallSeconds = 0.0256;
+			const Outcome out = simulate(s);
+			const double lostFrames = s.stallSeconds * s.rate;
+			harness.expectEqual(out.largeDropsAfterStall, 1ull, "one take undoes the stall");
+			harness.expectEqual(out.singleDropsAfterStall + out.singleRepeatsAfterStall + out.heldAfterStall, 0ull, "nothing else is adjusted after the stall");
+			harness.expectTrue(static_cast<double>(out.droppedAfterStall) > lostFrames - 128.0 && static_cast<double>(out.droppedAfterStall) < lostFrames + 128.0,
+				"what is dropped is what the playback clock lost, dropped " + std::to_string(out.droppedAfterStall));
+		}
+		{
+			Simulation s = reportedPairWithReserve();
+			s.losePacketAtSeconds = 10.0;
+			const Outcome out = simulate(s);
+			harness.expectEqual(out.singleRepeatsAfterStall + out.droppedAfterStall, 0ull, "nothing is repeated or dropped after the lost packet");
+			harness.expectEqual(out.underrunsAfter, 0ull, "the reserve keeps the input from running dry");
+			harness.expectTrue(out.heldAfterStall > 960 - 128 && out.heldAfterStall < 960 + 128,
+				"the silence held is the packet that was lost, held " + std::to_string(out.heldAfterStall));
+		}
+	}
+
 	TEST_CASE(DriftFollowerTests, testCaptureQueueTakeHoldsDropsRepeatsAndKeepsAShortQueue)
 	{
 		// Twelve frames of two 16-bit channels: frame f is 1f 00 | 2f 01.
