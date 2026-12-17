@@ -25,6 +25,7 @@
 #include <QAbstractButton>
 #include <QAbstractSpinBox>
 #include <QApplication>
+#include <QButtonGroup>
 #include <QByteArray>
 #include <QCheckBox>
 #include <QComboBox>
@@ -970,6 +971,119 @@ int checkControlOutlines(QWidget* grabbed, const QImage& image, const QString& s
 	{
 		qWarning("SkinGallery: outlines %s %s %s %s: %d parts, %d failing, %d sides under review", qPrintable(skinId),
 			qPrintable(mode), qPrintable(scene), qPrintable(state), measuredParts, failing, reviewSides);
+	}
+	return failing;
+}
+
+namespace
+{
+// The chips whose chosen state the fill check reads.
+bool isChoiceChip(const QWidget* widget)
+{
+	const QString name = widget->objectName();
+	return name == QLatin1String("DitherChip") || name == QLatin1String("SpatialChip");
+}
+
+// The median colour inside a chip's outline: 3 px in from every side, which
+// clears a 1 px border, a 2 px lamp bar and the 3 px lamp edge. The legend's
+// thin strokes are a minority of these pixels.
+QRgb chipFill(const QImage& image, const QRect& rect)
+{
+	std::vector<QPoint> points;
+	const QRect inner = rect.adjusted(3, 3, -3, -3) & QRect(QPoint(0, 0), image.size());
+	for (int y = inner.top(); y <= inner.bottom(); y++)
+		for (int x = inner.left(); x <= inner.right(); x++)
+			points.emplace_back(x, y);
+	return points.empty() ? QRgb(0) : medianColour(image, points);
+}
+}
+
+int checkChosenChipFill(QWidget* grabbed, const QImage& image, const QString& skinId, const QString& mode,
+	const QString& scene, const QString& state)
+{
+	if (!measuresAtThisScale(image.devicePixelRatio()))
+		return 0;
+	const QImage pixels = image.convertToFormat(QImage::Format_RGB32);
+	struct Chip
+	{
+		QAbstractButton* button = nullptr;
+		QRect rect;
+	};
+	QList<const QButtonGroup*> groups;
+	QList<QList<Chip>> members;
+	for (QAbstractButton* button : grabbed->findChildren<QAbstractButton*>())
+	{
+		if (!isChoiceChip(button) || button->group() == nullptr || !button->isVisibleTo(grabbed))
+			continue;
+		if (!button->isEnabled() || button->isDown() || button->hasFocus() || button->testAttribute(Qt::WA_UnderMouse))
+			continue;
+		const QRect rect(button->mapTo(grabbed, QPoint(0, 0)), button->size());
+		if (!QRect(QPoint(0, 0), pixels.size()).contains(rect))
+			continue;
+		int index = groups.indexOf(button->group());
+		if (index < 0)
+		{
+			groups.append(button->group());
+			members.append(QList<Chip>());
+			index = static_cast<int>(groups.size()) - 1;
+		}
+		members[index].append({ button, rect });
+	}
+	int failing = 0;
+	int pairs = 0;
+	for (const QList<Chip>& group : members)
+	{
+		// The card face: the gaps between chips that stand side by side.
+		std::vector<QPoint> gaps;
+		for (const Chip& left : group)
+		{
+			for (const Chip& right : group)
+			{
+				if (right.rect.left() <= left.rect.right() || right.rect.left() - left.rect.right() > 16
+					|| right.rect.top() != left.rect.top())
+					continue;
+				const int from = left.rect.top() + left.rect.height() / 5;
+				const int to = left.rect.bottom() - left.rect.height() / 5;
+				for (int y = from; y <= to; y++)
+					for (int x = left.rect.right() + 1; x < right.rect.left(); x++)
+						gaps.emplace_back(x, y);
+			}
+		}
+		const bool faceKnown = !gaps.empty();
+		const QRgb face = faceKnown ? medianColour(pixels, gaps) : QRgb(0);
+		for (const Chip& chosen : group)
+		{
+			if (!chosen.button->isChecked())
+				continue;
+			const QRgb chosenFill = chipFill(pixels, chosen.rect);
+			for (const Chip& other : group)
+			{
+				if (other.button->isChecked())
+					continue;
+				pairs++;
+				const QRgb otherFill = chipFill(pixels, other.rect);
+				const double difference = deltaE(chosenFill, otherFill);
+				// The chosen chip is the lit one: it stands off the card face
+				// more than an unchosen chip does.
+				const double chosenOff = faceKnown ? deltaE(chosenFill, face) : 0.0;
+				const double otherOff = faceKnown ? deltaE(otherFill, face) : 0.0;
+				if (difference < kFailLevel || (faceKnown && chosenOff <= otherOff))
+				{
+					qWarning("SkinGallery: CHIP FAIL fill %s %s %s %s: chosen #%s '%s' %s and unchosen '%s' %s differ by %.1f "
+							 "(%.1f needed); off the face %s by %.1f and %.1f (the chosen must stand off more)",
+						qPrintable(skinId), qPrintable(mode), qPrintable(scene), qPrintable(state),
+						qPrintable(chosen.button->objectName()), qPrintable(chosen.button->text()),
+						qPrintable(hexColour(chosenFill)), qPrintable(other.button->text()), qPrintable(hexColour(otherFill)),
+						difference, kFailLevel, faceKnown ? qPrintable(hexColour(face)) : "unknown", chosenOff, otherOff);
+					failing++;
+				}
+			}
+		}
+	}
+	if (pairs > 0)
+	{
+		qWarning("SkinGallery: chip fill %s %s %s %s: %d chosen and unchosen pairs, %d failing", qPrintable(skinId),
+			qPrintable(mode), qPrintable(scene), qPrintable(state), pairs, failing);
 	}
 	return failing;
 }

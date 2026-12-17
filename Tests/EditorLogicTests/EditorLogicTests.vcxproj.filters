@@ -146,6 +146,9 @@
     <ClCompile Include="SpatialObjectsCardModelTests.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="ChipSheetTests.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="RoutingGridModelTests.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>

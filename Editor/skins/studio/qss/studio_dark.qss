@@ -1701,7 +1701,7 @@ QToolButton#SendSyncButton:checked:enabled {
     border-left-color: rgba(91, 140, 255, 0.80);
 }
 QToolButton#StageChip:!checked:hover:enabled,
-QToolButton#DitherChip, QToolButton#SpatialChip:!checked:hover:enabled,
+QToolButton#DitherChip:!checked:hover:enabled, QToolButton#SpatialChip:!checked:hover:enabled,
 QToolButton#SendSyncButton:!checked:hover:enabled {
     background: qradialgradient(cx:0.5, cy:1.05, radius:0.9, fx:0.5, fy:1.05,
         stop:0 rgba(91, 140, 255, 0.22), stop:0.45 rgba(91, 140, 255, 0.09), stop:1 rgba(91, 140, 255, 0));
@@ -1719,7 +1719,7 @@ QToolButton#SendSyncButton:checked:hover:enabled {
 /* Pressed = maximum light; four pseudos, after the hover rules (see
    the device family note). */
 QToolButton#StageChip:!checked:pressed:hover:enabled,
-QToolButton#DitherChip, QToolButton#SpatialChip:!checked:pressed:hover:enabled,
+QToolButton#DitherChip:!checked:pressed:hover:enabled, QToolButton#SpatialChip:!checked:pressed:hover:enabled,
 QToolButton#SendSyncButton:!checked:pressed:hover:enabled,
 QToolButton#StageChip:checked:pressed:hover:enabled,
 QToolButton#DitherChip:checked:pressed:hover:enabled, QToolButton#SpatialChip:checked:pressed:hover:enabled,
@@ -1952,7 +1952,7 @@ QFrame#FilterCardRow QToolButton#NewChannelChip,
 QFrame#FilterCardRow QToolButton#DeviceChip,
 QFrame#FilterCardRow QToolButton#DeviceChipMore,
 QFrame#FilterCardRow QToolButton#StageChip,
-QFrame#FilterCardRow QToolButton#DitherChip, QToolButton#SpatialChip,
+QFrame#FilterCardRow QToolButton#DitherChip, QFrame#FilterCardRow QToolButton#SpatialChip,
 QFrame#FilterCardRow QToolButton#SendSyncButton,
 QFrame#FilterCardRow QToolButton#StageChipUnknown,
 QFrame#FilterCardRow QLineEdit#ChannelChipAdd,
@@ -1982,7 +1982,7 @@ QFrame#FilterCardRow QToolButton#NewChannelChip:focus,
 QFrame#FilterCardRow QToolButton#DeviceChip:focus,
 QFrame#FilterCardRow QToolButton#DeviceChipMore:focus,
 QFrame#FilterCardRow QToolButton#StageChip:focus,
-QFrame#FilterCardRow QToolButton#DitherChip:focus, QToolButton#SpatialChip:focus,
+QFrame#FilterCardRow QToolButton#DitherChip:focus, QFrame#FilterCardRow QToolButton#SpatialChip:focus,
 QFrame#FilterCardRow QToolButton#SendSyncButton:focus {
     border-color: @FOCUS@;
 }
@@ -2007,7 +2007,7 @@ QFrame#FilterCardRow QToolButton#NewChannelChip:enabled:!hover:!pressed:!focus,
 QFrame#FilterCardRow QToolButton#DeviceChip:enabled:!hover:!pressed:!checked:!focus,
 QFrame#FilterCardRow QToolButton#DeviceChipMore:enabled:!hover:!pressed:!checked:!focus,
 QFrame#FilterCardRow QToolButton#StageChip:enabled:!hover:!pressed:!checked:!focus,
-QFrame#FilterCardRow QToolButton#DitherChip:enabled, QToolButton#SpatialChip:enabled:!hover:!pressed:!checked:!focus,
+QFrame#FilterCardRow QToolButton#DitherChip:enabled:!hover:!pressed:!checked:!focus, QFrame#FilterCardRow QToolButton#SpatialChip:enabled:!hover:!pressed:!checked:!focus,
 QFrame#FilterCardRow QToolButton#SendSyncButton:enabled:!hover:!pressed:!checked:!focus,
 QFrame#FilterCardRow QToolButton#StageChipUnknown:enabled,
 QFrame#FilterCardRow QComboBox:enabled:!hover:!focus:!on,

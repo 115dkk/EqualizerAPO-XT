@@ -2028,7 +2028,7 @@ QFrame#FilterCardRow QToolButton#NewChannelChip,
 QFrame#FilterCardRow QToolButton#DeviceChip,
 QFrame#FilterCardRow QToolButton#DeviceChipMore,
 QFrame#FilterCardRow QToolButton#StageChip,
-QFrame#FilterCardRow QToolButton#DitherChip, QToolButton#SpatialChip,
+QFrame#FilterCardRow QToolButton#DitherChip, QFrame#FilterCardRow QToolButton#SpatialChip,
 QFrame#FilterCardRow QToolButton#SendSyncButton,
 QFrame#FilterCardRow QToolButton#StageChipUnknown,
 QFrame#FilterCardRow QLineEdit#ChannelChipAdd,
@@ -2077,7 +2077,7 @@ QFrame#FilterCardRow QToolButton#NewChannelChip:focus,
 QFrame#FilterCardRow QToolButton#DeviceChip:focus,
 QFrame#FilterCardRow QToolButton#DeviceChipMore:focus,
 QFrame#FilterCardRow QToolButton#StageChip:focus,
-QFrame#FilterCardRow QToolButton#DitherChip:focus, QToolButton#SpatialChip:focus,
+QFrame#FilterCardRow QToolButton#DitherChip:focus, QFrame#FilterCardRow QToolButton#SpatialChip:focus,
 QFrame#FilterCardRow QToolButton#SendSyncButton:focus {
     border-color: @ACCENT@;
 }/* A checked chip is already ruled in the accent, so focus on it takes the
@@ -2086,7 +2086,7 @@ QFrame#FilterCardRow QToolButton#SendSyncButton:focus {
 QFrame#FilterCardRow QToolButton#ChannelChip:checked:focus,
 QFrame#FilterCardRow QToolButton#DeviceChip:checked:focus,
 QFrame#FilterCardRow QToolButton#StageChip:checked:focus,
-QFrame#FilterCardRow QToolButton#DitherChip:checked:focus, QToolButton#SpatialChip:checked:focus,
+QFrame#FilterCardRow QToolButton#DitherChip:checked:focus, QFrame#FilterCardRow QToolButton#SpatialChip:checked:focus,
 QFrame#FilterCardRow QToolButton#SendSyncButton:checked:focus {
     border-color: @TEXT@;
 }

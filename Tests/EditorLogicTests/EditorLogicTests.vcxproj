@@ -127,6 +127,7 @@
     <ClCompile Include="SelectionModelTests.cpp" />
     <ClCompile Include="DitherCardModelTests.cpp" />
     <ClCompile Include="SpatialObjectsCardModelTests.cpp" />
+    <ClCompile Include="ChipSheetTests.cpp" />
     <ClCompile Include="RoutingModelTests.cpp" />
     <ClCompile Include="RoutingGridModelTests.cpp" />
     <ClCompile Include="SubwooferRoutingTests.cpp" />

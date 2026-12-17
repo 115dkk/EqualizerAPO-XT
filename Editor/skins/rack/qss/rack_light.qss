@@ -1341,7 +1341,7 @@ QToolButton#ChannelChip:focus:!checked,
 QToolButton#NewChannelChip:focus,
 QToolButton#ChannelChip[customChannel="true"]:focus:!checked,
 QToolButton#StageChip:focus:!checked,
-QToolButton#DitherChip:focus, QToolButton#SpatialChip:focus:!checked,
+QToolButton#DitherChip:focus:!checked, QToolButton#SpatialChip:focus:!checked,
 QToolButton#SendSyncButton:focus:!checked,
 QToolButton#StageChip[stage="capture"]:focus:!checked,
 QToolButton#StageChipUnknown:focus,
@@ -1374,7 +1374,7 @@ QFrame#FilterCardRow QComboBox#SendTargetCombo,
 QFrame#FilterCardRow QToolButton#DeviceChip,
 QFrame#FilterCardRow QToolButton#DeviceChipMore,
 QFrame#FilterCardRow QToolButton#StageChip,
-QFrame#FilterCardRow QToolButton#DitherChip, QToolButton#SpatialChip,
+QFrame#FilterCardRow QToolButton#DitherChip, QFrame#FilterCardRow QToolButton#SpatialChip,
 QFrame#FilterCardRow QToolButton#SendSyncButton,
 QFrame#FilterCardRow QToolButton#StageChipUnknown,
 QFrame#FilterCardRow QToolButton#ChannelChip,
@@ -1404,7 +1404,7 @@ QFrame#FilterCardRow QToolButton#ChannelChip:checked {
     padding-top: 1px; padding-bottom: 0px;
 }
 QFrame#FilterCardRow QToolButton#StageChip:checked,
-QFrame#FilterCardRow QToolButton#DitherChip:checked, QToolButton#SpatialChip:checked,
+QFrame#FilterCardRow QToolButton#DitherChip:checked, QFrame#FilterCardRow QToolButton#SpatialChip:checked,
 QFrame#FilterCardRow QToolButton#SendSyncButton:checked {
     padding-top: 0px; padding-bottom: 1px;
 }
