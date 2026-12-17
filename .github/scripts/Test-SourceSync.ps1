@@ -151,13 +151,19 @@ $windowsOnlyEngineSources = [ordered]@{
 $cmakePath = Join-Path $RepoRoot "android" "engine" "CMakeLists.txt"
 # The Pester cases run this script against a minimal fake tree without android/.
 if (Test-Path -LiteralPath $cmakePath) {
-  $cmakeText = Get-Content -LiteralPath $cmakePath -Raw
+  # Only what the engine library compiles counts: the set() and the
+  # list(APPEND) blocks of EAPO_ENGINE_SOURCES, without comments. The same
+  # file also lists the sources of test programs, and a source that only a
+  # test still names, or one commented out of the engine list, is not in the
+  # engine.
+  $cmakeText = (Get-Content -LiteralPath $cmakePath -Raw) -replace '(?m)#.*$', ''
   $cmakeSources = @(
-    [regex]::Matches($cmakeText, '\$\{EAPO_ROOT\}/([\w./+-]+\.(?:cpp|c))') |
+    [regex]::Matches($cmakeText, '(?s)\b(?:set\s*\(\s*|list\s*\(\s*APPEND\s+)EAPO_ENGINE_SOURCES\b(.*?)\)') |
+      ForEach-Object { [regex]::Matches($_.Groups[1].Value, '\$\{EAPO_ROOT\}/([\w./+-]+\.(?:cpp|c))') } |
       ForEach-Object { $_.Groups[1].Value }
   )
   if ($cmakeSources.Count -eq 0) {
-    throw "No `${EAPO_ROOT}/... sources found in $cmakePath, so this lint checked nothing."
+    throw "No `${EAPO_ROOT}/... sources found in the EAPO_ENGINE_SOURCES blocks of $cmakePath, so this lint checked nothing."
   }
   # CMake builds on case-sensitive file systems, so the comparison is exact.
   $cmakeLookup = [System.Collections.Generic.HashSet[string]]::new([string[]]$cmakeSources, [System.StringComparer]::Ordinal)

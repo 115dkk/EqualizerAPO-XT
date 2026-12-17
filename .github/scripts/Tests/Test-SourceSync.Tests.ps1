@@ -671,6 +671,31 @@ qputenv("EAPO_REMOVED", "value");
             $result.Output | Should -Match 'Common.vcxproj compiles filters/NewFilterFactory.cpp but android/engine/CMakeLists.txt does not'
         }
 
+        It "rejects an engine source that only a test program or a comment still names" -ForEach @(
+            @{ Tail = @('add_executable(SomeTests', '    ${EAPO_ROOT}/filters/NewFilterFactory.cpp', ')') }
+            @{ Tail = @('list(APPEND EAPO_ENGINE_SOURCES', '    # ${EAPO_ROOT}/filters/NewFilterFactory.cpp', ')') }
+        ) {
+            $root = New-CmakeFixture `
+                -CommonSources @('filters/Gain.cpp', 'filters/NewFilterFactory.cpp') `
+                -CmakeSources @('filters/Gain.cpp')
+            Add-Content -LiteralPath (Join-Path $root 'android/engine/CMakeLists.txt') -Value $Tail
+            $result = Invoke-SourceSync -RepoRoot $root
+
+            $result.ExitCode | Should -Not -Be 0
+            $result.Output | Should -Match 'Common.vcxproj compiles filters/NewFilterFactory.cpp but android/engine/CMakeLists.txt does not'
+        }
+
+        It "reads a source appended to the engine list in a later block" {
+            $root = New-CmakeFixture `
+                -CommonSources @('filters/Gain.cpp', 'filters/NewFilterFactory.cpp') `
+                -CmakeSources @('filters/Gain.cpp')
+            Add-Content -LiteralPath (Join-Path $root 'android/engine/CMakeLists.txt') `
+                -Value @('if(SOMETHING)', '    list(APPEND EAPO_ENGINE_SOURCES', '        ${EAPO_ROOT}/filters/NewFilterFactory.cpp)', 'endif()')
+            $result = Invoke-SourceSync -RepoRoot $root
+
+            $result.ExitCode | Should -Be 0 -Because $result.Output
+        }
+
         It "rejects a Windows-only record that the CMake list compiles" {
             $sample = $script:WindowsOnlySamples[0]
             $root = New-CmakeFixture -CommonSources @('filters/Gain.cpp') -CmakeSources @('filters/Gain.cpp', $sample)
