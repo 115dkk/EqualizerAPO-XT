@@ -122,7 +122,7 @@ TEST_CASE(EngineOrchestrationTests, testTheNarrowGrantIsEnoughToSendAndNoMore)
 		readerDone = true;
 	});
 
-	winutil::UniqueHandle client = pipes::openDeviceTestClient(name, true);
+	winutil::UniqueHandle client = pipes::openDeviceTestClient(name);
 	const bool opened = static_cast<bool>(client);
 	harness.expect(opened, "the device test client opens the pipe with FILE_WRITE_DATA");
 	if (opened)

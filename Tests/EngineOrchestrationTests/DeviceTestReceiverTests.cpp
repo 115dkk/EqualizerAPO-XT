@@ -25,7 +25,7 @@ winutil::UniqueHandle connectClient(const std::wstring& name, bool wait = true)
 	const auto deadline = std::chrono::steady_clock::now() + 2s;
 	for (;;)
 	{
-		auto client = winutil::pipes::openDeviceTestClient(full, true);
+		auto client = winutil::pipes::openDeviceTestClient(full);
 		if (client || !wait || std::chrono::steady_clock::now() >= deadline)
 			return client;
 		Sleep(1);

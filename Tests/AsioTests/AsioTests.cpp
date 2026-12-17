@@ -527,18 +527,18 @@ namespace
 	TEST_CASE(AsioTests, testHelperUsesTheShellTokenEvenWhenTheShellIsElevated)
 	{
 		using winutil::HelperLaunch;
-		harness.expectTrue(winutil::helperLaunch(true, true, true) == HelperLaunch::ShellToken,
-			"elevated shell starts helper with the shell token");
-		harness.expectTrue(winutil::helperLaunch(true, true, false) == HelperLaunch::ShellToken,
-			"ordinary shell starts helper with the shell token");
-		harness.expectTrue(winutil::helperLaunch(true, false, false) == HelperLaunch::Refuse,
-			"missing shell refuses elevated helper");
-		harness.expectTrue(winutil::helperLaunch(true, false, true) == HelperLaunch::Refuse,
-			"missing shell never uses caller token");
+		const auto withShell = winutil::helperLaunch(true, true);
+		harness.expectTrue(withShell == HelperLaunch::ShellToken, "an existing shell supplies the helper token regardless of elevation");
+		harness.expectTrue(withShell != HelperLaunch::CallerToken, "an elevated caller never supplies the helper token");
+		const auto withoutShell = winutil::helperLaunch(true, false);
+		harness.expectTrue(withoutShell == HelperLaunch::Refuse, "missing shell refuses elevated helper");
+		harness.expectTrue(withoutShell != HelperLaunch::CallerToken, "missing shell never uses caller token");
 		for (bool found : {false, true})
-			for (bool elevated : {false, true})
-				harness.expectTrue(winutil::helperLaunch(false, found, elevated) == HelperLaunch::CallerToken,
-					"unelevated caller uses its own token regardless of shell");
+		{
+			const auto plain = winutil::helperLaunch(false, found);
+			harness.expectTrue(plain == HelperLaunch::CallerToken, "unelevated caller uses its own token regardless of shell");
+			harness.expectTrue(plain != HelperLaunch::ShellToken, "unelevated caller does not need the shell token");
+		}
 	}
 
 	TEST_CASE(AsioTests, testCodecRoundTrips)

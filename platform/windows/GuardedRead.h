@@ -17,10 +17,9 @@
 
 namespace winutil
 {
-	// Only faults from reading inaccessible memory are recoverable here.
 	// Under /EHsc, call must not depend on destructors during SEH unwinding.
 	template<class Call>
-	bool guardedRead(const Call& call) noexcept
+	bool guardedAccess(const Call& call) noexcept
 	{
 		__try
 		{
@@ -34,11 +33,18 @@ namespace winutil
 		return true;
 	}
 
+	// Only faults from reading inaccessible memory are recoverable here.
+	template<class Call>
+	bool guardedRead(const Call& call) noexcept
+	{
+		return guardedAccess(call);
+	}
+
 	// Use the same SEH filter, but give each write its own recovery boundary.
 	template<class Call>
 	bool guardedWrite(const Call& call) noexcept
 	{
-		return guardedRead(call);
+		return guardedAccess(call);
 	}
 
 	inline void readAt(const void* address, void* destination, size_t bytes) noexcept

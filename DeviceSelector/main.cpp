@@ -39,7 +39,7 @@
 #include <QtWidgets/QApplication>
 #include <devices/VoicemeeterAPOInfo.h>
 #include <winsock2.h>
-#include "ReceiveThread.h"
+#include "devices/DeviceTestReceiver.h"
 #include <devices/ResidentHostLauncher.h>
 #include "DeviceCaption.h"
 #include "DeviceSelector.h"

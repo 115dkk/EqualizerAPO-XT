@@ -584,7 +584,7 @@ void EqualizerAPO::sendMessage(std::wstring& deviceTestPipeName, const std::wstr
 
 	// Only the right the message needs; who may do what with the pipe is in
 	// NamedPipeSecurity.h.
-	winutil::UniqueHandle pipe = winutil::pipes::openDeviceTestClient(L"\\\\.\\pipe\\" + deviceTestPipeName, true);
+	winutil::UniqueHandle pipe = winutil::pipes::openDeviceTestClient(L"\\\\.\\pipe\\" + deviceTestPipeName);
 	if (pipe)
 	{
 		DWORD bytesWritten = 0;

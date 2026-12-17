@@ -42,7 +42,6 @@ SOURCES += \
 	DisclosureHeader.cpp \
 	PreviewDevices.cpp \
 	ScreenshotHarness.cpp \
-	ReceiveThread.cpp \
 	../devices/ResidentHostLauncher.cpp \
 	../asio/HostLaunch.cpp \
 	SkinButton.cpp \
@@ -88,7 +87,6 @@ HEADERS += \
 	DisclosureHeader.h \
 	PreviewDevices.h \
 	ScreenshotHarness.h \
-	ReceiveThread.h \
 	../devices/ResidentHostLauncher.h \
 	../asio/HostLaunch.h \
 	SkinButton.h \

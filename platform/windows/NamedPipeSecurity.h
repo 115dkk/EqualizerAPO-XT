@@ -58,14 +58,12 @@ namespace winutil::pipes
 	// A blocking open may wait for an instance; audiodg must not. A
 	// server that never reads must not stall audiodg or impersonate its token
 	// (testTheNarrowGrantIsEnoughToSendAndNoMore, audit #467 TD-55).
-	inline UniqueHandle openDeviceTestClient(const std::wstring& fullPipeName, bool nonBlocking)
+	inline UniqueHandle openDeviceTestClient(const std::wstring& fullPipeName)
 	{
-		const DWORD access = kDeviceTestClientAccess | (nonBlocking ? FILE_WRITE_ATTRIBUTES : 0);
+		constexpr DWORD access = kDeviceTestClientAccess | FILE_WRITE_ATTRIBUTES;
 		constexpr DWORD flags = SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION;
 		UniqueHandle pipe(CreateFileW(fullPipeName.c_str(), access, 0, nullptr, OPEN_EXISTING, flags, nullptr));
-		if (!pipe && !nonBlocking && WaitNamedPipeW(fullPipeName.c_str(), 1000))
-			pipe.reset(CreateFileW(fullPipeName.c_str(), access, 0, nullptr, OPEN_EXISTING, flags, nullptr));
-		if (pipe && nonBlocking)
+		if (pipe)
 		{
 			DWORD mode = PIPE_NOWAIT;
 			if (!SetNamedPipeHandleState(pipe.get(), &mode, nullptr, nullptr))
