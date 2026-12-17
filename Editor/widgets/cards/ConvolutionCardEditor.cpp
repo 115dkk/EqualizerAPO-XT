@@ -53,6 +53,7 @@ ConvolutionCardEditor::ConvolutionCardEditor(FilterTable* filterTable, const QSt
 	layout->setSpacing(0);
 
 	view = SkinManager::instance()->createReferenceCardView(ReferenceCardKind::Convolution, this);
+	rowBody.reference = view;
 	connect(view, SIGNAL(pathCommitted(QString)), this, SLOT(pathCommitted(QString)));
 	layout->addWidget(view);
 

@@ -134,7 +134,9 @@ FilterCardRow::FilterCardRow(FilterTable* table, int number, FilterTable::Item* 
 	// Per-command-type chrome hook: rows are recreated on every skin switch
 	// (FilterTable::updateGuis), so construction time is the right moment for
 	// the active skin to tag or extend this row.
-	SkinManager::instance()->prepareCommandRow(currentRowInfo(), cardFrame, headerWidget, bodyStack);
+	CommandRowInfo prepared = currentRowInfo();
+	prepared.decorations = &decorations;
+	SkinManager::instance()->prepareCommandRow(prepared, cardFrame, headerWidget, bodyStack);
 	if (phoneHeader)
 		fitPhoneHeader();
 	applyDescriptor();
@@ -678,6 +680,8 @@ void FilterCardRow::mountRawBody()
 		.arg(tk.borderRadius / 2)
 		.arg(tk.monoFontFamily));
 	rawLayout->addWidget(rawLabel, 1);
+	rawGlyph = glyph;
+	rawText = rawLabel;
 
 	bodyStack->addWidget(rawContainer);
 	bodyStack->setCurrentWidget(rawContainer);
@@ -706,6 +710,14 @@ CommandRowInfo FilterCardRow::currentRowInfo() const
 	CommandRowInfo info = CommandRowFacts::describe(descriptor, context,
 		table != nullptr ? table->loadTraceFactsForRow(rowNumber - 1) : QList<ConfigLoadTraceEntry>());
 	info.inlineRow = inlineRow;
+	info.number = rowNumber;
+	info.numberLabel = numberLabel;
+	info.summary = summaryLabel;
+	info.typeBadge = typeBadge;
+	info.rawGlyph = rawGlyph;
+	info.rawText = rawText;
+	if (gui != nullptr)
+		info.editor = gui->commandRowBody();
 	// A row centres its controls on its top band, or on the whole row when
 	// it centres its markers (Copy), not on a strip of rowHeight at its top,
 	// so a scope lane has to meet it there. Before the first layout a
@@ -745,11 +757,7 @@ void FilterCardRow::updateRowPosition(int rowNumber, FilterCardRowScope scope)
 		// which does not change for a shifted row, so keep any non-digit
 		// prefix and replace just the trailing line number - the same text a
 		// full rebuild would produce.
-		const QString text = numberLabel->text();
-		int digitStart = int(text.size());
-		while (digitStart > 0 && text.at(digitStart - 1).isDigit())
-			digitStart--;
-		numberLabel->setText(text.left(digitStart) + QString::number(rowNumber));
+		numberLabel->setText(decorations.numberPrefix + QString::number(rowNumber));
 	}
 
 	if (descriptor.depth != scope.indent || descriptor.logicDepth != scope.logic

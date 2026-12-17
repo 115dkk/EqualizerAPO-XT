@@ -76,6 +76,7 @@ MultiConvolutionCardEditor::MultiConvolutionCardEditor(FilterTable* filterTable,
 	layout->setSpacing(6);
 
 	view = SkinManager::instance()->createReferenceCardView(ReferenceCardKind::MultiConvolution, this);
+	rowBody.reference = view;
 	connect(view, SIGNAL(pathCommitted(QString)), this, SLOT(pathCommitted(QString)));
 	layout->addWidget(view);
 

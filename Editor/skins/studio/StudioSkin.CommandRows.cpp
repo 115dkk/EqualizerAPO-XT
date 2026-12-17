@@ -186,7 +186,7 @@ void StudioSkin::paintCardChrome(QPainter& painter, const QRect& rect, const Com
 			&& painter.device() != nullptr && painter.device()->devType() == QInternal::Widget)
 		{
 			const QWidget* frame = static_cast<const QWidget*>(painter.device());
-			const QLabel* summary = frame->findChild<QLabel*>(QStringLiteral("FilterCardSummary"));
+			const QLabel* summary = info.summary;
 			const QWidget* header = summary != nullptr ? summary->parentWidget() : nullptr;
 			if (summary != nullptr && header != nullptr && summary->isVisible())
 			{
@@ -463,7 +463,7 @@ void StudioSkin::prepareCommandRow(const CommandRowInfo& info, QWidget* card, QW
 		// one-8px-round law - so this hook rewrites it into the sunken
 		// data window the reference cards already use. The '>_'
 		// engraving already sits in muted mono and stays untouched.
-		QLabel* raw = body->findChild<QLabel*>(QStringLiteral("FilterCardRawText"));
+		QLabel* raw = info.rawText;
 		if (raw == nullptr)
 			return;
 		const bool dark = skinIsDark(tokens);
@@ -488,19 +488,11 @@ void StudioSkin::prepareCommandRow(const CommandRowInfo& info, QWidget* card, QW
 	if (info.kind() != FilterCardKind::Biquad)
 		return;
 
-	QComboBox* typeCombo = nullptr;
-	for (QComboBox* combo : body->findChildren<QComboBox*>())
-	{
-		if (combo->property("filterSelector").toBool())
-		{
-			typeCombo = combo;
-			break;
-		}
-	}
+	QComboBox* typeCombo = info.editor.filterSelector;
 	if (typeCombo == nullptr)
 		return;
 
-	const auto applyBand = [card, header, body, typeCombo]() {
+	const auto applyBand = [card, header, badge = info.typeBadge, knobs = info.editor.filterKnobs, typeCombo]() {
 		const QString family = studioBandFamilyForBiQuadType(typeCombo->currentData().toInt());
 		const auto tag = [&family](QWidget* widget) {
 			if (widget == nullptr || widget->property("studioBand").toString() == family)
@@ -510,10 +502,10 @@ void StudioSkin::prepareCommandRow(const CommandRowInfo& info, QWidget* card, QW
 		};
 		tag(card);
 		if (header != nullptr)
-			tag(header->findChild<QLabel*>(QStringLiteral("FilterTypeBadge")));
+			tag(badge);
 		// AudioKnob extends QDial; the knob paint hook reads the tag off
 		// the painter's device.
-		for (QDial* knob : body->findChildren<QDial*>())
+		for (QDial* knob : knobs)
 			tag(knob);
 	};
 	applyBand();

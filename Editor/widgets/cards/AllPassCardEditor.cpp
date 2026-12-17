@@ -138,6 +138,7 @@ AllPassCardEditor::AllPassCardEditor(const BiQuadCommand& command, const QString
 	connect(widthValue, SIGNAL(valueChanged(double)), this, SLOT(widthValueChanged(double)));
 	widthBlock = buildKnobBlock(this, widthKnob,
 		QStringLiteral("AllPassCardWidthKnob"), widthModeCombo, widthValue);
+	rowBody.valueBlocks = {frequencyValue->parentWidget(), widthValue->parentWidget()};
 	parameterRow->addWidget(widthBlock);
 	connect(widthKnob, SIGNAL(valueChanged(int)), this, SLOT(widthKnobChanged(int)));
 	connect(widthKnob, &AudioKnob::resetRequested, this, [this]() {

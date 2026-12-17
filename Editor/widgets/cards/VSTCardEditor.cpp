@@ -85,6 +85,7 @@ VSTCardEditor::VSTCardEditor(std::unique_ptr<VstCardBackend> backend, bool stere
 	root->setSpacing(6);
 
 	view = SkinManager::instance()->createReferenceCardView(ReferenceCardKind::Vst, this);
+	rowBody.reference = view;
 	// DAW slot grammar: the device identity opens the panel.
 	connect(view, SIGNAL(nameActivated()), this, SLOT(openPanel()));
 	connect(view, SIGNAL(pathCommitted(QString)), this, SLOT(pathCommitted(QString)));

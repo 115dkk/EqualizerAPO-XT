@@ -57,6 +57,10 @@ ChannelCardEditor::ChannelCardEditor(const QString& parameters, QWidget* parent)
 	layout->addLayout(chipLayout, phone ? 1 : 0);
 
 	customEdit = new QLineEdit(this);
+	rowBody.channelEditor = this;
+	rowBody.allChannels = allChip;
+	rowBody.channelChips = chipLayout;
+	rowBody.addChannel = customEdit;
 	customEdit->setObjectName(QStringLiteral("ChannelChipAdd"));
 	customEdit->setPlaceholderText(tr("Add channel"));
 	customEdit->setToolTip(tr("Add a custom or virtual channel name (e.g. VSL)"));

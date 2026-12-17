@@ -125,6 +125,9 @@ private:
 	// 1-based document row, kept current by updateRowPosition; indexes the
 	// table's analysis load facts (loadTraceFactsForRow) for currentRowInfo.
 	int rowNumber = 0;
+	CommandRowDecorations decorations;
+	QLabel* rawGlyph = nullptr;
+	QLabel* rawText = nullptr;
 
 	CommandRowFrame* cardFrame = nullptr;
 	CommandRowInfo visualInfo;

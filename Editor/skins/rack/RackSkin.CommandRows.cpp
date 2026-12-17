@@ -101,7 +101,7 @@ void RackSkin::prepareCommandRow(const CommandRowInfo& info, QWidget* card, QWid
 			// Subwoofer Routing units take two lines); the editor is
 			// mounted in the body by now, and its own construction-time
 			// call never sees inlineRow.
-			for (RackReferenceCardView* view : body->findChildren<RackReferenceCardView*>())
+			if (auto* view = qobject_cast<RackReferenceCardView*>(info.editor.reference))
 				view->setInlineRow(true);
 		}
 	}
@@ -127,7 +127,7 @@ void RackSkin::prepareCommandRow(const CommandRowInfo& info, QWidget* card, QWid
 	// (rows are rebuilt whenever the line's state changes).
 	if (FilterCardModel::hostsSharedRawBody(info.type, info.dynamicLine) && body != nullptr)
 	{
-		if (QLabel* raw = body->findChild<QLabel*>(QStringLiteral("FilterCardRawText")))
+		if (QLabel* raw = info.rawText)
 		{
 			const SkinTokens& tk = tokens;
 			const bool dark = skinIsDark(tk);

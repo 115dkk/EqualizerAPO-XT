@@ -160,6 +160,7 @@ SendCardEditor::SendCardEditor(FilterTable* filterTable, const QString& paramete
 	QLabel* toCaption = makeCaption(caption("EXPORT TO", tr("Export to")), this);
 	fields->addWidget(toCaption, 0, 0, Qt::AlignLeft | Qt::AlignVCenter);
 	targetCombo = new QComboBox(this);
+	rowBody.sendTarget = targetCombo;
 	targetCombo->setObjectName(QStringLiteral("SendTargetCombo"));
 	targetCombo->setToolTip(tr("The playback endpoint that receives these channels"));
 	// As wide as the latency controls under it, not as wide as the longest

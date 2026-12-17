@@ -154,6 +154,7 @@ SubwooferRoutingCardEditor::SubwooferRoutingCardEditor(
 	// and two worded actions, drawn by each skin's reference view.
 	view = SkinManager::instance()->createReferenceCardView(
 		ReferenceCardKind::Subwoofer, this);
+	rowBody.reference = view;
 	layout->addWidget(view);
 	connect(view, &ReferenceCardView::nameActivated,
 		this, &SubwooferRoutingCardEditor::openFullEditor);

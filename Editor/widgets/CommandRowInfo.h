@@ -12,9 +12,43 @@
 
 #pragma once
 
+#include <QList>
 #include <QString>
 
 #include "Editor/widgets/FilterCardKind.h"
+
+class QComboBox;
+class QDial;
+class QLabel;
+class QLayout;
+class QLineEdit;
+class QToolButton;
+class QWidget;
+class ReferenceCardView;
+
+// audit #669 TD-104: borrowed from the editor for this row. Chips are
+// rebuilt on channel changes, so expose their stable layout, not the chips.
+struct CommandRowBody
+{
+	ReferenceCardView* reference = nullptr;
+	QWidget* biquad = nullptr;
+	QComboBox* filterSelector = nullptr;
+	QList<QDial*> filterKnobs;
+	QList<QWidget*> valueBlocks;
+	QWidget* channelEditor = nullptr;
+	QToolButton* allChannels = nullptr;
+	QLayout* channelChips = nullptr;
+	QLineEdit* addChannel = nullptr;
+	QComboBox* sendTarget = nullptr;
+};
+
+// Decorations are set by prepareCommandRow and kept by the row on moves.
+struct CommandRowDecorations
+{
+	QString numberPrefix;
+	QLabel* summaryNote = nullptr;
+	QLabel* rawNote = nullptr;
+};
 
 // Identifies a command row for per-command-type chrome decisions.
 struct CommandRowInfo
@@ -147,4 +181,12 @@ struct CommandRowInfo
 	// because it depends on the table's mode. The skin's paint and style hooks need it to leave out what
 	// only a card with a header strip has (the groove under the strip).
 	bool inlineRow = false;
+	int number = 0;
+	QLabel* numberLabel = nullptr;
+	QLabel* summary = nullptr;
+	QLabel* typeBadge = nullptr;
+	QLabel* rawGlyph = nullptr;
+	QLabel* rawText = nullptr;
+	CommandRowBody editor;
+	CommandRowDecorations* decorations = nullptr;
 };
