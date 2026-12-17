@@ -309,6 +309,12 @@ try {
         # the structured copy must say the same.
         $mcpRecord = $measured["content"][0]["text"] | ConvertFrom-Json
         $structured = $measured["structuredContent"]
+        $measureTool = $tools | Where-Object { $_["name"] -ceq "measure" }
+        $schema = ConvertTo-Json -InputObject $measureTool["outputSchema"] -Depth 32 -Compress
+        $document = ConvertTo-Json -InputObject $structured -Depth 32 -Compress
+        if (-not (Test-Json -Json $document -Schema $schema -ErrorAction SilentlyContinue -ErrorVariable schemaErrors)) {
+            $failures += "mcp: measure structuredContent violates its outputSchema: $schemaErrors"
+        }
         $mcpPeak = $mcpRecord.output.peakDb
         if ($mcpRecord.buffers.count -ne $plan.McpExpectedBuffers) {
             $failures += "mcp: $($mcpRecord.buffers.count) buffers measured, expected $($plan.McpExpectedBuffers)"
