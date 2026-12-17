@@ -182,14 +182,16 @@ TEST_CASE(EditorLogicTests, testTheHookReturnsCancellationOnlyForDeclinedElevati
 {
 	using Migration = EqAPO::Import::LegacyMigration;
 	FakeHookLauncher launcher;
-	const auto launch = [&] { return Migration::launchHookAndWait(launcher, L"Editor.exe", {L"--veloapp-uninstall"}, {}); };
-	launcher.error = ERROR_CANCELLED;
-	harness.expect(launch() == 1223 && !launcher.waited, "declined approval returns cancellation without waiting");
-	launcher.error = ERROR_FILE_NOT_FOUND;
-	harness.expect(launch() == 1 && !launcher.waited, "another launch error returns ordinary failure");
-	launcher.error = ERROR_SUCCESS;
+	// The launch error is a parameter: assigned outside the lambda, cppcheck
+	// reads each assignment as overwritten before it was used.
+	const auto launchWith = [&](DWORD error) {
+		launcher.error = error;
+		return Migration::launchHookAndWait(launcher, L"Editor.exe", {L"--veloapp-uninstall"}, {});
+	};
+	harness.expect(launchWith(ERROR_CANCELLED) == 1223 && !launcher.waited, "declined approval returns cancellation without waiting");
+	harness.expect(launchWith(ERROR_FILE_NOT_FOUND) == 1 && !launcher.waited, "another launch error returns ordinary failure");
 	launcher.waitResult = WAIT_TIMEOUT;
-	harness.expect(launch() == 1 && launcher.waited && !launcher.read, "a timeout does not read a still-running child exit code");
+	harness.expect(launchWith(ERROR_SUCCESS) == 1 && launcher.waited && !launcher.read, "a timeout does not read a still-running child exit code");
 	harness.expect(launcher.arguments.find(L"--caller-") == std::wstring::npos, "uninstall forwards no migration values");
 }
 

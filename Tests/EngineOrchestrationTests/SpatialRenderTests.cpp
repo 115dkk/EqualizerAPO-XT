@@ -622,13 +622,15 @@ TEST_CASE(EngineOrchestrationTests, testSpatialObjectsRejectsEachGainOutsideTheI
 		const wchar_t* option;
 		const wchar_t* value;
 	};
-	for (const auto& [option, value] : {InvalidGain{L"Gain", L"300"}, InvalidGain{L"Bed", L"-250"},
+	// Named members instead of a structured binding, which cppcheck reads as
+	// one expression on both sides of the && below.
+	for (const InvalidGain& gain : {InvalidGain{L"Gain", L"300"}, InvalidGain{L"Bed", L"-250"},
 		InvalidGain{L"Objects", L"201"}})
 	{
-		std::wstring parameters = std::wstring(L"Layout 7.1 ") + option + L" " + value + L" dB";
+		std::wstring parameters = std::wstring(L"Layout 7.1 ") + gain.option + L" " + gain.value + L" dB";
 		const auto result = factory.createFilter({}, command, parameters);
 		harness.expectTrue(result.kind == LineOutcome::Kind::Malformed, "out-of-range spatial gain is a line error");
-		harness.expectTrue(result.reason.find(option) != std::wstring::npos && result.reason.find(value) != std::wstring::npos,
+		harness.expectTrue(result.reason.find(gain.option) != std::wstring::npos && result.reason.find(gain.value) != std::wstring::npos,
 			"the error identifies the offending gain and value");
 	}
 	for (const auto* value : {L"+200", L"-200"})
