@@ -30,16 +30,24 @@ mkdir -p "$out"
 cp "$apk" "$out/$name"
 size=$(stat -c %s "$out/$name")
 sha=$(sha256sum "$out/$name" | cut -d' ' -f1)
-python3 - "$out/android-update.json" "$name" "$size" "$sha" <<'EOF'
+# The app refuses an update whose minSdk is above the phone's API level, so
+# the manifest states what this APK itself declares (audit #669 TD-172).
+min_sdk=$("$ANDROID_HOME/build-tools/$ANDROID_BUILD_TOOLS_REVISION/aapt2" dump badging "$out/$name" \
+    | sed -n "s/^minSdkVersion:'\([0-9][0-9]*\)'.*/\1/p")
+if [[ ! "$min_sdk" =~ ^[0-9]+$ ]]; then
+    echo "stage-beta: cannot read minSdkVersion from $apk" >&2
+    exit 1
+fi
+python3 - "$out/android-update.json" "$name" "$size" "$sha" "$min_sdk" <<'EOF'
 import json, os, sys
-path, name, size, sha = sys.argv[1], sys.argv[2], int(sys.argv[3]), sys.argv[4]
+path, name, size, sha, min_sdk = sys.argv[1], sys.argv[2], int(sys.argv[3]), sys.argv[4], int(sys.argv[5])
 manifest = {
     "schema": 1,
     "channel": "beta",
     "versionCode": int(os.environ["EAPO_ANDROID_VERSION_CODE"]),
     "versionName": os.environ["EAPO_ANDROID_VERSION_NAME"],
     "commit": os.environ["GITHUB_SHA"],
-    "minSdk": 33,
+    "minSdk": min_sdk,
     "apk": {"name": name, "size": size, "sha256": sha},
 }
 with open(path, "w") as f:
