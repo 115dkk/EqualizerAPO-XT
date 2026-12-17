@@ -201,7 +201,21 @@ a playback event came off its period, whichever is most. At
 100 ppm and 48 kHz that is about five single-sample steps a second; at
 20 ppm and 96 kHz about two, and none at all until the drift has crossed
 that band, which takes half a minute. A sweep that has to be free of even
-those steps needs one clock: the same device for both directions.
+those steps needs one clock (the same device for both directions) or the
+input reserve below.
+
+**Input reserve** (the checkbox beside **Inputs** in the Device Selector,
+off by default; `--asio-input-reserve` from a terminal) keeps 50 ms more of
+the microphone's audio queued and lets the distance move up to 50 ms either
+way without a correction. While it stays inside that range no sample is
+dropped or repeated, so a measurement reads the two clocks as they are. At
+18 ppm the range lasts about 46 minutes, at 100 ppm about eight. When it is
+used up, the input is brought back in one step, which the log line counts as
+an alignment; stopping and starting the stream begins a new range. The cost
+is latency: the inputs reach the application 50 ms later than without it,
+and up to 100 ms later as the clocks drift, and the reported input latency
+is the figure at the start. A late playback event or a lost packet is still
+undone in one step, to where the distance was before it.
 
 What a start learned about the microphone's deliveries and the playback
 device's events is kept while the application has the driver loaded. A
