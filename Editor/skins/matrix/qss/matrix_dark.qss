@@ -1768,8 +1768,7 @@ QLineEdit#NewChannelAdd:disabled {
 /* ----- Stage: path sections as function cells -----
    The transparent cell keeps them apart from the sunken data cells of
    Device and Channel. No per-stage colour. */
-QToolButton#StageChip,
-QToolButton#DitherChip, QToolButton#SpatialChip,
+QToolButton[chipRow="true"],
 QToolButton#SendSyncButton {
     background: transparent;
     color: @TEXT@;
@@ -1782,28 +1781,23 @@ QToolButton#SendSyncButton {
     text-transform: uppercase;
     letter-spacing: 1px;
 }
-QToolButton#StageChip:hover,
-QToolButton#DitherChip:hover, QToolButton#SpatialChip:hover,
+QToolButton[chipRow="true"]:hover,
 QToolButton#SendSyncButton:hover {
     background: rgba(34, 211, 238, 0.10);
     border-color: @BORDER@;
 }
-QToolButton#StageChip:checked,
-QToolButton#DitherChip:checked, QToolButton#SpatialChip:checked,
+QToolButton[chipRow="true"]:checked,
 QToolButton#SendSyncButton:checked {
     background: rgba(34, 211, 238, 0.28);
     border-color: @ACCENT@;
 }
-QToolButton#StageChip:checked:hover,
-QToolButton#DitherChip:checked:hover, QToolButton#SpatialChip:checked:hover,
+QToolButton[chipRow="true"]:checked:hover,
 QToolButton#SendSyncButton:checked:hover {
     background: rgba(34, 211, 238, 0.34);
 }
-QToolButton#StageChip:disabled,
-QToolButton#DitherChip:disabled, QToolButton#SpatialChip:disabled,
+QToolButton[chipRow="true"]:disabled,
 QToolButton#SendSyncButton:disabled,
-QToolButton#StageChip:checked:disabled,
-QToolButton#DitherChip:checked:disabled, QToolButton#SpatialChip:checked:disabled,
+QToolButton[chipRow="true"]:checked:disabled,
 QToolButton#SendSyncButton:checked:disabled {
     color: #4A6470;
     background: transparent;
@@ -2047,8 +2041,7 @@ QFrame#FilterCardRow QToolButton#ChannelChip,
 QFrame#FilterCardRow QToolButton#NewChannelChip,
 QFrame#FilterCardRow QToolButton#DeviceChip,
 QFrame#FilterCardRow QToolButton#DeviceChipMore,
-QFrame#FilterCardRow QToolButton#StageChip,
-QFrame#FilterCardRow QToolButton#DitherChip, QFrame#FilterCardRow QToolButton#SpatialChip,
+QFrame#FilterCardRow QToolButton[chipRow="true"],
 QFrame#FilterCardRow QToolButton#SendSyncButton,
 QFrame#FilterCardRow QToolButton#StageChipUnknown,
 QFrame#FilterCardRow QLineEdit#ChannelChipAdd,
@@ -2096,8 +2089,7 @@ QFrame#FilterCardRow QToolButton#ChannelChip:focus,
 QFrame#FilterCardRow QToolButton#NewChannelChip:focus,
 QFrame#FilterCardRow QToolButton#DeviceChip:focus,
 QFrame#FilterCardRow QToolButton#DeviceChipMore:focus,
-QFrame#FilterCardRow QToolButton#StageChip:focus,
-QFrame#FilterCardRow QToolButton#DitherChip:focus, QFrame#FilterCardRow QToolButton#SpatialChip:focus,
+QFrame#FilterCardRow QToolButton[chipRow="true"]:focus,
 QFrame#FilterCardRow QToolButton#SendSyncButton:focus {
     border-color: @ACCENT@;
 }/* A checked chip is already ruled in the accent, so focus on it takes the
@@ -2105,8 +2097,7 @@ QFrame#FilterCardRow QToolButton#SendSyncButton:focus {
    not have. */
 QFrame#FilterCardRow QToolButton#ChannelChip:checked:focus,
 QFrame#FilterCardRow QToolButton#DeviceChip:checked:focus,
-QFrame#FilterCardRow QToolButton#StageChip:checked:focus,
-QFrame#FilterCardRow QToolButton#DitherChip:checked:focus, QFrame#FilterCardRow QToolButton#SpatialChip:checked:focus,
+QFrame#FilterCardRow QToolButton[chipRow="true"]:checked:focus,
 QFrame#FilterCardRow QToolButton#SendSyncButton:checked:focus {
     border-color: @TEXT@;
 }
@@ -2114,8 +2105,7 @@ QFrame#FilterCardRow QToolButton#SendSyncButton:checked:focus {
    cell was the border token, which nearly vanishes on the light board; the
    hover pre-light is the accent rule like every other cell's. */
 QToolButton#GraphicEQActionButton:hover,
-QToolButton#StageChip:hover,
-QToolButton#DitherChip:hover, QToolButton#SpatialChip:hover,
+QToolButton[chipRow="true"]:hover,
 QToolButton#SendSyncButton:hover,
 QToolButton#DeviceChipMore:hover {
     border-color: @ACCENT@;

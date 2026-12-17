@@ -26,6 +26,7 @@ QToolButton* ChipRows::chip(const QString& label, const QString& tip) const
 	chip->setObjectName(chipName);
 	chip->setText(label);
 	chip->setCheckable(true);
+	chip->setProperty("chipRow", true);
 	if (!tip.isEmpty())
 		chip->setToolTip(tip);
 	return chip;

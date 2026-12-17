@@ -386,10 +386,10 @@ bool isLampSide(const OutlinedPart& part, Side side)
 		return false;
 	if (part.name == QLatin1String("ChannelChip"))
 		return side == Side::Bottom;
-	// The Dither card's chips and the Send card's latching key wear the Stage
-	// keys' dress, lamp bar included.
-	if (part.name == QLatin1String("StageChip") || part.name == QLatin1String("DitherChip") || part.name == QLatin1String("SpatialChip")
-		|| part.name == QLatin1String("SendSyncButton"))
+	// The chip rows' chips (Stage, Dither, SpatialObjects; ChipRows gives
+	// them the chipRow handle) and the Send card's latching key wear the
+	// Stage keys' dress, lamp bar included.
+	if (hasProp(part, "chipRow=true") || part.name == QLatin1String("SendSyncButton"))
 		return side == Side::Top;
 	return false;
 }
@@ -977,11 +977,11 @@ int checkControlOutlines(QWidget* grabbed, const QImage& image, const QString& s
 
 namespace
 {
-// The chips whose chosen state the fill check reads.
+// The chips whose chosen state the fill check reads: every chip a chip row
+// made (ChipRows), found by the handle the sheets dress them by.
 bool isChoiceChip(const QWidget* widget)
 {
-	const QString name = widget->objectName();
-	return name == QLatin1String("DitherChip") || name == QLatin1String("SpatialChip");
+	return widget->property("chipRow").toBool();
 }
 
 // The median colour inside a chip's outline: 3 px in from every side, which

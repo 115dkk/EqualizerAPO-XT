@@ -8,8 +8,9 @@
 	and the replacement cut the Dither selectors' state conditions and left
 	the SpatialChip selectors without their FilterCardRow ancestor: the
 	default skin stopped showing which Dither chip is chosen, and the gallery
-	passed (audit #669 TD-120). These tests read the sheets from the source
-	tree.
+	passed (audit #669 TD-120). The chips now carry one handle the sheets
+	select (audit #669 C2), and this test keeps it the only way a chip rule
+	is written. It reads the sheets from the source tree.
 */
 
 #include <QDir>
@@ -78,42 +79,38 @@ QList<QStringList> selectorGroups(const QString& sheet)
 }
 }
 
-TEST_CASE(EditorLogicTests, testChipSheetsDressDitherAndSpatialChipsAlike)
+TEST_CASE(EditorLogicTests, testChipSheetsDressChipRowsThroughOneHandle)
 {
-	const QLatin1String dither("#DitherChip");
-	const QLatin1String spatial("#SpatialChip");
+	// The chips of the Stage, Dither and SpatialObjects cards carry one
+	// handle (ChipRows, chipRow=true). A rule names a chip by its object name
+	// only for a deliberate difference of one card: Rack draws the capture
+	// stage chip as a recessed well (#StageChip[stage="capture"]). Writing a
+	// chip rule once per name is how #655 broke the Dither chips' rules.
+	static const QRegularExpression byName(
+		QStringLiteral("#(StageChip|DitherChip|SpatialChip)(?![A-Za-z0-9_])(\\[stage=)?"));
+	const QString handle = QStringLiteral("QToolButton[chipRow=\"true\"]");
 	for (const char* path : chipSheets)
 	{
 		const QString sheet = readSheet(path);
 		requireTrue(!sheet.isEmpty(), QStringLiteral("sheet can be read: ") + QLatin1String(path));
-		int pairedGroups = 0;
+		bool restRule = false;
+		bool checkedRule = false;
 		for (const QStringList& group : selectorGroups(sheet))
 		{
-			bool hasDither = false;
-			bool hasSpatial = false;
 			for (const QString& selector : group)
 			{
-				hasDither = hasDither || selector.contains(dither);
-				hasSpatial = hasSpatial || selector.contains(spatial);
-			}
-			if (!hasDither || !hasSpatial)
-				continue;
-			pairedGroups++;
-			// Every selector of one chip has its twin for the other chip:
-			// the same ancestors, the same states, in the same order.
-			for (const QString& selector : group)
-			{
-				QString twin;
-				if (selector.contains(dither))
-					twin = QString(selector).replace(dither, spatial);
-				else if (selector.contains(spatial))
-					twin = QString(selector).replace(spatial, dither);
-				else
-					continue;
-				expectTrue(group.contains(twin), QStringLiteral("%1: '%2' has no twin '%3'")
-					.arg(QLatin1String(path), selector, twin));
+				for (QRegularExpressionMatchIterator it = byName.globalMatch(selector); it.hasNext();)
+				{
+					const QRegularExpressionMatch match = it.next();
+					const bool captureStage = match.captured(1) == QLatin1String("StageChip") && !match.captured(2).isEmpty();
+					expectTrue(captureStage, QStringLiteral("%1: '%2' names a chip instead of the chipRow handle")
+						.arg(QLatin1String(path), selector));
+				}
+				restRule = restRule || selector == handle;
+				checkedRule = checkedRule || (selector.startsWith(handle) && selector.contains(QLatin1String(":checked")));
 			}
 		}
-		expectTrue(pairedGroups > 0, QStringLiteral("%1 names both chips in some group").arg(QLatin1String(path)));
+		expectTrue(restRule, QStringLiteral("%1 dresses the chips at rest through the handle").arg(QLatin1String(path)));
+		expectTrue(checkedRule, QStringLiteral("%1 dresses the chosen chip through the handle").arg(QLatin1String(path)));
 	}
 }

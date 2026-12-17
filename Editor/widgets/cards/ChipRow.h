@@ -34,7 +34,11 @@ public:
 	// the one its row captions keep.
 	ChipRows(QWidget* owner, QGridLayout* grid, const QString& chipName, const QString& captionName);
 
-	// A checkable chip; tip is set when it is not empty.
+	// A checkable chip; tip is set when it is not empty. Every chip carries
+	// the dynamic property chipRow=true, the one handle the sheets dress
+	// chips by (QToolButton[chipRow="true"]), so a rule is written once per
+	// sheet and a new chip card needs no sheet change. The object name stays
+	// for the code and the gallery that look a card's chips up by it.
 	QToolButton* chip(const QString& label, const QString& tip = QString()) const;
 	// An empty row for chips.
 	static QHBoxLayout* row();
