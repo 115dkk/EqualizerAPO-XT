@@ -259,7 +259,7 @@ SendCardEditor::SendCardEditor(FilterTable* filterTable, const QString& paramete
 	layout->addLayout(routingLayout);
 
 	CommandRowInfo rowInfo;
-	rowInfo.type = QStringLiteral("send");
+	rowInfo.type = filterCardKindType(FilterCardKind::Send);
 	rowInfo.command = QStringLiteral("send");
 	SkinManager::instance()->prepareCommandRow(rowInfo, nullptr, nullptr, this);
 

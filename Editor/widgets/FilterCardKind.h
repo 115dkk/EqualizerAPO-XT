@@ -60,10 +60,11 @@ struct FilterCardKindName
 	const char* type;
 };
 
-// The one table between the enum and the existing type strings.
-inline constexpr std::array<FilterCardKindName, 24> filterCardKindNames()
+// The one table between the enum and the existing type strings. Its size
+// follows the rows.
+inline constexpr auto filterCardKindNames()
 {
-	return { {
+	return std::to_array<FilterCardKindName>({
 		{ FilterCardKind::Spacer, "spacer" },
 		{ FilterCardKind::Text, "text" },
 		{ FilterCardKind::Comment, "comment" },
@@ -88,7 +89,7 @@ inline constexpr std::array<FilterCardKindName, 24> filterCardKindNames()
 		{ FilterCardKind::SpatialObjects, "spatialobjects" },
 		{ FilterCardKind::If, "if" },
 		{ FilterCardKind::Eval, "eval" },
-	} };
+	});
 }
 
 // The kind a type string names, matched exactly (case included, as the string

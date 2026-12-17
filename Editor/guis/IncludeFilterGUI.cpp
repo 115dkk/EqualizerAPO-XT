@@ -38,7 +38,7 @@ IncludeFilterGUI::IncludeFilterGUI(FilterTable* filterTable, const QString& path
 	// the same chrome hook as the card editors (legacyRow marks it for skins
 	// that want to leave the legacy path untouched).
 	CommandRowInfo rowInfo;
-	rowInfo.type = QStringLiteral("include");
+	rowInfo.type = filterCardKindType(FilterCardKind::Include);
 	rowInfo.command = QStringLiteral("include");
 	rowInfo.legacyRow = true;
 	SkinManager::instance()->prepareCommandRow(rowInfo, nullptr, nullptr, this);
