@@ -125,6 +125,7 @@ $windowsOnlyEngineSources = [ordered]@{
   "vst/VST3SpeakerMapping.cpp" = "the in-process Windows VST host"
   "vst/PluginUiThread.cpp" = "the in-process Windows VST host"
   "vst/PanelOpening.cpp" = "the in-process Windows VST host"
+  "vst/InstanceBringUp.cpp" = "the in-process Windows VST host"
   "vst/VSTPluginInstance.cpp" = "the in-process Windows VST host"
   "vst/VST2Instance.cpp" = "the in-process Windows VST host"
   "vst/VST3Instance.cpp" = "the in-process Windows VST host"
