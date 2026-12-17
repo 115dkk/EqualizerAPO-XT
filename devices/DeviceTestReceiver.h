@@ -20,6 +20,7 @@
 #pragma once
 
 #include <atomic>
+#include <exception>
 #include <string>
 #include <thread>
 #include <mutex>
@@ -52,19 +53,24 @@ public:
 class ReceiveThread
 {
 public:
-	ReceiveThread(const std::wstring& pipeName, const std::wstring& securitySddl = winutil::pipes::kDeviceTestServerSddl);
+	ReceiveThread(const std::wstring& pipeName, const std::wstring& securitySddl = winutil::pipes::kDeviceTestServerSddl,
+		void (*beforeListen)() = nullptr);
 	~ReceiveThread();
 	template<class Clock, class Duration> std::string waitUntil(const std::chrono::time_point<Clock, Duration>& time)
 	{
 		std::unique_lock lock(mutex);
-		while (answers.empty() && caughtException.isEmpty())
+		while (answers.empty() && !caughtException)
 		{
 			if (cond.wait_until(lock, time) == std::cv_status::timeout)
 				break;
 		}
 
-		if (!caughtException.isEmpty())
-			throw caughtException;
+		if (caughtException)
+		{
+			try { std::rethrow_exception(caughtException); }
+			catch (const ReceiveException&) { throw; }
+			catch (const std::exception&) { throw ReceiveException(L"Could not read from pipe"); }
+		}
 
 		std::string answer;
 		if (!answers.empty())
@@ -80,7 +86,7 @@ public:
 	unsigned failedClients() const { return clientFailures.load(std::memory_order_relaxed); }
 
 private:
-	void run();
+	void run(void (*beforeListen)());
 
 	const std::wstring pipeName;
 	const std::wstring securitySddl;
@@ -92,5 +98,5 @@ private:
 	std::list<std::string> answers;
 	std::mutex mutex;
 	std::condition_variable cond;
-	ReceiveException caughtException;
+	std::exception_ptr caughtException;
 };

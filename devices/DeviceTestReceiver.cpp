@@ -18,7 +18,6 @@
 */
 
 #include "stdafx.h"
-#include <algorithm>
 #include "platform/windows/Win32Error.h"
 #include "services/app/ProcessShutdown.h"
 #include "services/logging/Logging.h"
@@ -28,13 +27,13 @@
 #include <vector>
 #include "devices/DeviceTestReceiver.h"
 
-ReceiveThread::ReceiveThread(const std::wstring& pipeName, const std::wstring& securitySddl)
+ReceiveThread::ReceiveThread(const std::wstring& pipeName, const std::wstring& securitySddl, void (*beforeListen)())
 	: pipeName(pipeName), securitySddl(securitySddl)
 {
 	stopEvent.reset(CreateEventW(nullptr, TRUE, FALSE, nullptr));
 	if (!stopEvent)
 		throw ReceiveException(L"Could not create named pipe: " + win32::errorMessage(GetLastError()));
-	thread = std::thread(&ReceiveThread::run, this);
+	thread = std::thread(&ReceiveThread::run, this, beforeListen);
 	std::unique_lock lock(mutex);
 	cond.wait(lock, [this] { return ready; });
 }
@@ -53,31 +52,14 @@ void ReceiveThread::stop()
 	// cancellation and the receive thread's native teardown (audit #467 TD-58).
 	constexpr DWORD kReceiveShutdownTimeoutMs = 5000;
 	ProcessShutdown::run({{ [this] { return L"DeviceSelector receive thread (" + pipeName + L")"; }, [this] {
-		const ULONGLONG deadline = GetTickCount64() + kReceiveShutdownTimeoutMs;
+		// audit #669 TD-156: stopEvent wakes the overlapped wait. Each
+		// PipeOperation cancels and drains its own pending I/O before exit.
 		stopping.store(true, std::memory_order_relaxed);
 		SetEvent(stopEvent.get());
-		for (;;)
-		{
-			// Replace the old stop-message WriteFile/FlushFileBuffers: either
-			// could block on a peer. Cancellation itself does not wait. Retry
-			// because the receiver can enter ReadFile just after a cancellation
-			// finds no pending I/O. A peer ignoring cancellation is handled by
-			// testShutdownSequenceTimeoutSkipsApplyAndLaterWaits, audit #467 TD-58.
-			CancelSynchronousIo(thread.native_handle());
-			const ULONGLONG now = GetTickCount64();
-			if (now >= deadline)
-				return false;
-			constexpr DWORD kCancelRetryMs = 50; // Cover the check/enter-I/O race without spinning.
-			const DWORD remaining = static_cast<DWORD>(deadline - now);
-			const DWORD result = WaitForSingleObject(thread.native_handle(), (std::min)(remaining, kCancelRetryMs));
-			if (result == WAIT_OBJECT_0)
-			{
-				thread.join();
-				return true;
-			}
-			if (result != WAIT_TIMEOUT)
-				return false;
-		}
+		if (WaitForSingleObject(thread.native_handle(), kReceiveShutdownTimeoutMs) != WAIT_OBJECT_0)
+			return false;
+		thread.join();
+		return true;
 	} }});
 }
 
@@ -133,7 +115,7 @@ struct PipeOperation
 };
 }
 
-void ReceiveThread::run()
+void ReceiveThread::run(void (*beforeListen)())
 {
 	try
 	{
@@ -164,6 +146,7 @@ void ReceiveThread::run()
 			operation->begin(false);
 			operations.push_back(std::move(operation));
 		};
+		if (beforeListen) beforeListen();
 		// The first instance has to be the first one of that name, so a
 		// program that took the name earlier is found here instead of
 		// receiving the test's messages.
@@ -226,10 +209,12 @@ void ReceiveThread::run()
 			}
 		}
 	}
-	catch (const ReceiveException& e)
+	catch (const std::exception&)
 	{
 		std::scoped_lock lock(mutex);
-		caughtException = e;
+		// audit #669 TD-156: reporting bad_alloc must not allocate another
+		// message on the receiver thread. Translate on the waiting thread.
+		caughtException = std::current_exception();
 		ready = true;
 		cond.notify_all();
 	}

@@ -5,6 +5,7 @@
 */
 
 #include <chrono>
+#include <new>
 #include <string>
 #include "devices/DeviceTestReceiver.h"
 #include "../TestHarness.h"
@@ -42,6 +43,21 @@ std::string receive(ReceiveThread& receiver)
 {
 	try { return receiver.waitUntil(std::chrono::steady_clock::now() + 2s); }
 	catch (const ReceiveException&) { return "receiver failed"; }
+}
+
+TEST_CASE(EngineOrchestrationTests, testAReceiverAllocationFailureWakesTheCallerAndReportsAChannelError)
+{
+	ReceiveThread receiver(pipeName(L"-allocation"), winutil::pipes::userOnlySddl(winutil::pipes::currentUserSid()),
+		[] { throw std::bad_alloc(); });
+	try
+	{
+		receiver.waitUntil(std::chrono::steady_clock::now() + 20s);
+		harness.expect(false, "a failed receiver must not time out or return data");
+	}
+	catch (const ReceiveException& error)
+	{
+		harness.expect(!error.isEmpty(), "the receiver translates allocation failure into a channel error");
+	}
 }
 
 TEST_CASE(EngineOrchestrationTests, testSecondClientConnectsWhileTheFirstHasNotWritten)
