@@ -368,6 +368,18 @@ namespace
 	}
 }
 
+TEST_CASE(ResamplingTests, testBufferCreationExplainsWhyTheNewDeviceRateCannotBeConverted)
+{
+	Rig rig(configFor(), resamplingOptions(), {});
+	harness.requireEqual(rig.wrapper->setSampleRate(48000), ASE_OK, "the application selects 48 kHz");
+	rig.fake->changeSampleRateSilently(48001);
+	harness.expectEqual(rig.host.createBuffers(rig.wrapper, 64), ASE_NoClock, "the new rate pair cannot be converted");
+	char message[errorMessageBytes] = {};
+	rig.wrapper->getErrorMessage(message);
+	harness.expectEqual(std::string(message), std::string("EQ APO XT cannot convert between the application and device sample rates"),
+		"the application can retrieve the reason buffers were refused");
+}
+
 TEST_CASE(ResamplingTests, testResamplingNegotiationAndInputReference)
 {
 	Rig rig(configFor(), resamplingOptions(), {});

@@ -1906,6 +1906,18 @@ namespace
 		harness.expectEqual(std::string(info.name), std::string("Out 1"), "an endpoint without a device name keeps the numbered name");
 	}
 
+	TEST_CASE(AsioTests, testWasapiReportsNoClockForQueriesAndSelectionsOutsideTheRateRange)
+	{
+		auto render = fakeRenderSetup(std::make_unique<asiotest::FakeEndpointClient>(5), 256);
+		eapo::asio::WasapiExclusiveTarget target(std::move(render), {});
+		harness.requireEqual(target.init(nullptr), ASIOTrue, "the playback endpoint initializes");
+		for (double rate : {0.0, -1.0, 1000001.0})
+		{
+			harness.expectEqual(target.canSampleRate(rate), ASE_NoClock, "cannot offer " + std::to_string(rate));
+			harness.expectEqual(target.setSampleRate(rate), ASE_NoClock, "cannot select " + std::to_string(rate));
+		}
+	}
+
 	TEST_CASE(AsioTests, testWasapiEndpointClientCalibration)
 	{
 		asiotest::HostStub::Options hostOptions;

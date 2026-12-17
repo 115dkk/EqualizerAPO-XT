@@ -1162,7 +1162,10 @@ namespace eapo::asio
 			if (rateplan::needsBridge(applicationRate_, deviceRate))
 			{
 				if (!rateplan::convertible(applicationRate_, deviceRate))
+				{
+					setError("EQ APO XT cannot convert between the application and device sample rates");
 					return ASE_NoClock;
+				}
 				deviceFrames_ = deviceBufferSize(bufferSize, deviceRate);
 			}
 		}
