@@ -507,7 +507,7 @@ void EqualizerAPO::updateSpatialTap(bool needed) noexcept
 			try
 			{
 				if (spatialPublication->published())
-					LogF(L"Published spatial beacon: %s", spatialPublication->name());
+					TraceF(L"Published spatial beacon: %s", spatialPublication->name());
 				else
 					LogF(L"Could not publish spatial beacon: %s (Win32 error %lu)",
 						spatialPublication->name(), spatialPublication->error());
@@ -520,7 +520,7 @@ void EqualizerAPO::updateSpatialTap(bool needed) noexcept
 		// A diagnostic failure must not turn a successful lock into a failure.
 		try
 		{
-			LogF(L"LockForProcess: %s consumer=%s", SpatialObjectTap::describe().c_str(), spatialFeed.load() ? L"yes" : L"no");
+			TraceF(L"LockForProcess: %s consumer=%s", SpatialObjectTap::describe().c_str(), spatialFeed.load() ? L"yes" : L"no");
 		}
 		catch (...) {}
 	}
@@ -544,7 +544,7 @@ void EqualizerAPO::updateSpatialTap(bool needed) noexcept
 			wstring mismatch;
 			if (counts.formatMismatch)
 				mismatch = L" lastMismatch=" + std::to_wstring(last.objectFrames) + L"/" + std::to_wstring(last.deviceFrames);
-			LogF(L"UnlockForProcess: %s endpoint=%s mixed=%llu system=%llu formatMismatch=%llu lostCleared=%llu "
+			TraceF(L"UnlockForProcess: %s endpoint=%s mixed=%llu system=%llu formatMismatch=%llu lostCleared=%llu "
 				L"clearedPeak64=%.8g audibleMixed=%llu sampleRate=%.9g%s", SpatialObjectTap::describe().c_str(), spatialEndpointGuid.c_str(),
 				counts.renderedBlocks, counts.systemBlocks, counts.formatMismatch, counts.lostCleared,
 				spatialPublication->clearedPeak(), spatialPublication->audibleMixed(), engine.getSampleRate(), mismatch.c_str());

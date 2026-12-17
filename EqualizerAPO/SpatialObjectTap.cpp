@@ -194,11 +194,11 @@ namespace eapo::spatial
 		try
 		{
 			if (next == State::Active)
-				LogFStatic(L"SpatialObjectTap Active (entry RVA 0x%X)", data.load()->layout.entryRva);
+				TraceFStatic(L"SpatialObjectTap Active (entry RVA 0x%X)", data.load()->layout.entryRva);
 			else if (next == State::PatchFailed)
 				LogFStatic(L"SpatialObjectTap PatchFailed (Win32 error %lu)", error);
 			else
-				LogFStatic(L"SpatialObjectTap %s", stateName(next));
+				TraceFStatic(L"SpatialObjectTap %s", stateName(next));
 		}
 		catch (...) {}
 		return next;
@@ -219,7 +219,10 @@ namespace eapo::spatial
 		}
 		try
 		{
-			LogFStatic(L"SpatialObjectTap Off%s", inFlight.load() ? L" (timed out waiting for capture)" : L"");
+			if (inFlight.load())
+				LogFStatic(L"SpatialObjectTap Off (timed out waiting for capture)");
+			else
+				TraceFStatic(L"SpatialObjectTap Off");
 		}
 		catch (...) {}
 	}
