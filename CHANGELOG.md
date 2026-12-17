@@ -30,6 +30,16 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
   guarded. Those calls are guarded now and the crashed plug-in is passed
   through. The engine host's edit pipe (used by the Android app) answers
   "plug-in failed" and keeps serving instead of ending with the plug-in.
+  The latency query after loading is guarded too. A plug-in that crashed is
+  never called again, not even to close it, because closing a crashed object
+  can crash or hang in turn; that leaves its memory in the process (a test
+  plug-in that takes 4 MiB before crashing grew the process by 840 MB over 200
+  reloads). So a plug-in that crashed is not loaded again in that process
+  with the same file and the same settings: the line passes audio through and
+  the log says why. Change the plug-in's settings on the line, replace the
+  plug-in file, or restart the audio service to try it again. This also holds
+  for a plug-in that crashed while processing, which used to be loaded again
+  on the next configuration change.
   Checked with test plug-ins that crash at each of those calls; not checked
   inside a real `audiodg.exe`.
   ([#670](https://github.com/115dkk/EqualizerAPO-XT/pull/670))
