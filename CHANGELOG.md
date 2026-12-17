@@ -14,6 +14,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.107.0 — 2026-12-17
+
 - **New option: reload plug-ins that crashed while processing.** Since
   v2.106.2 a VST plug-in that crashed is not loaded again until its settings
   or its file change or the audio service restarts. Turn on
