@@ -732,7 +732,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          command -v 7z > /dev/null || sudo apt-get install -y --no-install-recommends p7zip-full > /dev/null
+          # Qt's desktop headers include GL/gl.h and its libraries link libGL,
+          # libEGL, xkbcommon, fontconfig and D-Bus, which the engine build
+          # above never needed.
+          sudo apt-get update > /dev/null
+          sudo apt-get install -y --no-install-recommends p7zip-full libgl-dev libegl1 libxkbcommon0 libfontconfig1 libdbus-1-3 > /dev/null
           android/scripts/install-qt.sh
           mkdir build-host-editor
           cd build-host-editor
