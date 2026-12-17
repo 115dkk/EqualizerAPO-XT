@@ -9,10 +9,11 @@
 #include "FilterFactoryRegistry.h"
 #include "VSTPluginCommand.h"
 #include "services/logging/Logging.h"
-#ifdef EAPO_VST_WINE_HOST
-#include <cstdlib>
-#include <fstream>
+#if defined(EAPO_VST_WINE_HOST) || defined(EAPO_VST_ISOLATED)
 #include "text/WideString.h"
+#include "vst/isolated/PluginFile.h"
+#endif
+#ifdef EAPO_VST_WINE_HOST
 #include "WineHostVstFilter.h"
 #endif
 #ifdef EAPO_VST_ISOLATED
@@ -46,16 +47,19 @@ LineOutcome VSTPluginFilterFactory::createFilter(const std::wstring&, std::wstri
 	if (!parsed.valid) return LineOutcome::malformed(parsed.error);
 	if (parsed.libraryPath.empty())
 		return LineOutcome::malformed(L"expected Library followed by the path of a plugin");
+#if defined(EAPO_VST_WINE_HOST) || defined(EAPO_VST_ISOLATED)
+	using namespace eapo::vst::isolated;
+	const auto info = inspectPluginFile(text::toUtf8(parsed.libraryPath));
+	if (info.problem == PluginFileProblem::WrongMachine)
+		return LineOutcome::malformed(L"wrong machine for plugin");
+	if (info.problem == PluginFileProblem::NotAModule)
+		return LineOutcome::malformed(L"not a module");
+	if (info.problem == PluginFileProblem::NotAPlugin)
+		return LineOutcome::malformed(L"not a VST plugin");
 #ifdef EAPO_VST_WINE_HOST
-	const char* native = std::getenv("EAPO_XT_WINE_HOST_NATIVE");
-	const char* payload = std::getenv("EAPO_XT_WINE_HOST_PAYLOAD");
-	if (native != nullptr && *native != '\0' && payload != nullptr && *payload != '\0')
-	{
-		std::ifstream library(text::toUtf8(parsed.libraryPath), std::ios::binary);
-		char signature[2]{};
-		if (library.read(signature, sizeof(signature)) && signature[0] == 'M' && signature[1] == 'Z')
-			return LineOutcome::produced(singleFilter(makeFilter<WineHostVstFilter>(parsed)));
-	}
+	if (info.problem == PluginFileProblem::None && info.runtime == PluginRuntime::Windows)
+		return LineOutcome::produced(singleFilter(makeFilter<WineHostVstFilter>(parsed)));
+#endif
 #endif
 #ifdef EAPO_VST_ISOLATED
 	return LineOutcome::produced(singleFilter(makeFilter<IsolatedVstFilter>(parsed)));

@@ -195,7 +195,9 @@ if(EAPO_VST_WINE_HOST)
         ${EAPO_ROOT}/vst/winehost/HostEditClient.cpp
         ${EAPO_ROOT}/vst/winehost/Runtime.cpp)
     if(NOT EAPO_ANDROID_VST_ISOLATED)
-        list(APPEND EAPO_ENGINE_SOURCES ${EAPO_ROOT}/vst/isolated/QuantumAdapter.cpp)
+        list(APPEND EAPO_ENGINE_SOURCES
+            ${EAPO_ROOT}/vst/isolated/PluginFile.cpp
+            ${EAPO_ROOT}/vst/isolated/QuantumAdapter.cpp)
     endif()
 endif()
 

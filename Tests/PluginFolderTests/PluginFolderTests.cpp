@@ -73,39 +73,6 @@ Bytes elf(const std::string& runtime, bool vst3 = false)
 	return bytes;
 }
 
-Bytes pe(const std::string& exported, uint16_t machine = 0x8664)
-{
-	Bytes bytes(0x600);
-	put(bytes, 0, 0x5a4d, 2);
-	put(bytes, 0x3c, 0x80, 4);
-	put(bytes, 0x80, 0x00004550, 4);
-	put(bytes, 0x84, machine, 2);
-	put(bytes, 0x86, 1, 2);
-	put(bytes, 0x94, 240, 2);
-	put(bytes, 0x96, 0x2000, 2);
-	const size_t optional = 0x98;
-	put(bytes, optional, 0x20b, 2);
-	put(bytes, optional + 60, 0x200, 4);
-	put(bytes, optional + 108, 1, 4);
-	put(bytes, optional + 112, 0x1000, 4);
-	put(bytes, optional + 116, 0x100, 4);
-	const size_t section = optional + 240;
-	put(bytes, section + 8, 0x400, 4);
-	put(bytes, section + 12, 0x1000, 4);
-	put(bytes, section + 16, 0x400, 4);
-	put(bytes, section + 20, 0x200, 4);
-	if (!exported.empty())
-	{
-		put(bytes, 0x200 + 24, 1, 4);
-		put(bytes, 0x200 + 32, 0x1040, 4);
-		put(bytes, 0x240, 0x1080, 4);
-		for (size_t i = 0; i < exported.size(); ++i)
-			bytes[0x280 + i] = static_cast<unsigned char>(exported[i]);
-		bytes[0x280 + exported.size()] = 0;
-	}
-	return bytes;
-}
-
 bool containsPath(const std::vector<PluginEntry>& entries, const std::string& path)
 {
 	for (const auto& entry : entries)
