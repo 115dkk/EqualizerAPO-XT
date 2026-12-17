@@ -7,17 +7,13 @@
 #include "stdafx.h"
 
 #include "filters/DitherFilter.h"
+#include "audio/SilenceLevel.h"
 
 #include <algorithm>
-#include <cmath>
 #include <cstdint>
 
 namespace
 {
-// Keep this equal to eapo::ipc::tail::kAudibleLevel in
-// runtime/ipc/TailBeacon.h. That header includes Win32Resource.h and cannot be
-// included by the Android engine build.
-constexpr double kDitherSilenceLevel = 1e-6;
 constexpr std::uint32_t kFirstChannelSeed = 0x6d2b79f5U;
 constexpr std::uint32_t kChannelSeedStep = 0x9e3779b9U;
 
@@ -72,16 +68,7 @@ void DitherFilter::process(double** output, double** input, unsigned frameCount)
 {
 	bool silent = processedChannelCount_ != 0;
 	for (unsigned channel = 0; channel < processedChannelCount_ && silent; ++channel)
-	{
-		for (unsigned frame = 0; frame < frameCount; ++frame)
-		{
-			if (std::fabs(input[channel][frame]) >= kDitherSilenceLevel)
-			{
-				silent = false;
-				break;
-			}
-		}
-	}
+		silent = !audio::audible(input[channel], frameCount);
 
 	if (silent)
 	{

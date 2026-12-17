@@ -470,6 +470,19 @@ TEST_CASE(HybridConvTests, testAirwindowsPortsMatchDoublePaths)
 		"Naturalize 16-bit with the scale substitution");
 }
 
+TEST_CASE(HybridConvTests, testDitherOutputsExactSilenceAtMinus120Dbfs)
+{
+	DitherFilter filter(DitherAlgorithm::Tpdf, 24, 1);
+	filter.initialize(48000.0f, 2, {L"L"});
+	double input[] = {1e-6, -1e-6};
+	double output[] = {1.0, 1.0};
+	double* inputs[] = {input};
+	double* outputs[] = {output};
+	filter.process(outputs, inputs, 2);
+	harness.expectEqual(output[0], 0.0, "positive threshold sample becomes exact zero");
+	harness.expectEqual(output[1], 0.0, "negative threshold sample becomes exact zero");
+}
+
 TEST_CASE(HybridConvTests, testDitherSilenceAndRestart)
 {
 	for (DitherAlgorithm algorithm : {DitherAlgorithm::Tpdf,

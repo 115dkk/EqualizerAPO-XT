@@ -639,6 +639,7 @@ HEADERS  += \
 	helpers/GUIChannelHelper.h \
 	../audio/ChannelLayout.h \
 	../audio/SampleFormat.h \
+	../audio/SilenceLevel.h \
 	guis/DelayFilterGUI.h \
 	guis/DelayFilterGUIFactory.h \
 	guis/DitherFilterGUI.h \
