@@ -14,6 +14,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.106.0 — 2026-12-17
+
 - **Two-device ASIO entries: input buffering for measurements.** An entry
   that plays to one device and records from another drops or repeats a single
   sample whenever the two clocks have moved apart, and a sweep that meets
