@@ -62,7 +62,8 @@ protected:
 
 private:
 	void poll();
-	void adopt(const eapo::ipc::spatial::Snapshot& snapshot, bool present);
+	// Takes a read and returns when to read again.
+	int adopt(const eapo::ipc::spatial::Snapshot& snapshot, bool present);
 	SpatialFieldState buildState() const;
 
 	QList<LayoutSpeaker> layout;

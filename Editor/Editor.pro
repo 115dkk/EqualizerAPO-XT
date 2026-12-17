@@ -376,6 +376,7 @@ SOURCES += main.cpp\
 	widgets/AudioKnob.cpp \
 	widgets/FilterInsertSeam.cpp \
 	widgets/GraphicEQPlotWidget.cpp \
+	widgets/SpatialFieldRefresh.cpp \
 	widgets/SpatialFieldView.cpp \
 	widgets/FlowLayout.cpp \
 	widgets/CommandRowFrame.cpp \
@@ -834,6 +835,7 @@ HEADERS  += \
 	widgets/KnobTravel.h \
 	widgets/FilterInsertSeam.h \
 	widgets/GraphicEQPlotWidget.h \
+	widgets/SpatialFieldRefresh.h \
 	widgets/SpatialFieldView.h \
 	widgets/FlowLayout.h \
 	widgets/CommandRowFrame.h \
