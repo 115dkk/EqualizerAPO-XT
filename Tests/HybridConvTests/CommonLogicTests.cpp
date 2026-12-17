@@ -114,6 +114,14 @@ TEST_CASE(CommonLogicTests, testWideString)
 	harness.expectTrue(quoted[1] == L"b c", "quoted span must survive splitQuoted as one token");
 }
 
+TEST_CASE(CommonLogicTests, testInvalidUtf8BytesEachBecomeOneReplacementAndPreserveTheNextCharacter)
+{
+	harness.expectTrue(text::fromUtf8("\xE2\x82!") == L"\xFFFD\xFFFD!",
+		"a truncated three-byte sequence leaves two replacements before the next character");
+	harness.expectTrue(text::fromUtf8("\xF0\x9F\x8E!") == L"\xFFFD\xFFFD\xFFFD!",
+		"a truncated four-byte sequence leaves three replacements before the next character");
+}
+
 TEST_CASE(CommonLogicTests, testChannelLayout)
 {
 	// A stereo default mask must name exactly the front-left/right pair.
