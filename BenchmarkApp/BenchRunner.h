@@ -57,6 +57,8 @@ public:
 		std::vector<eapo::bench::ConfigLineNote> skippedLines;
 		QString error;
 		QString includeName; // the file to Include
+		QString wavPath;
+		QString includePath;
 	};
 
 	explicit BenchRunner(QObject* parent = nullptr);
@@ -68,7 +70,8 @@ public:
 	// beside it. To avoid replacing unrelated files, name.wav uses the first
 	// of name.txt, name (2).txt, name (3).txt, ... that is absent or has
 	// identical contents.
-	void startResponse(const eapo::bench::ImpulseRequest& request, const QString& wavPath);
+	enum class SaveMode { ReplaceWav, NewFiles };
+	void startResponse(const eapo::bench::ImpulseRequest& request, const QString& wavPath, SaveMode mode = SaveMode::ReplaceWav);
 	// Asks the running job to end at the next buffer.
 	void stop();
 	// Ends the running job and waits for it. For the window's close.

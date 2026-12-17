@@ -277,7 +277,24 @@ try {
         $failures += "mcp: server/discover does not offer protocol 2026-07-28"
     }
     Send-Mcp @{ jsonrpc = "2.0"; id = 2; method = "tools/list"; params = @{ _meta = $modern } }
-    $names = @((Receive-Mcp 2)["tools"] | ForEach-Object { $_["name"] })
+    $tools = (Receive-Mcp 2)["tools"]
+    $names = @($tools | ForEach-Object { $_["name"] })
+    foreach ($tool in $tools) {
+        $name = $tool["name"]
+        $listing = $name -ceq "list_devices"
+        $hints = $tool["annotations"]
+        $expectedHints = @{ readOnlyHint = $listing; destructiveHint = ($name -ceq "measure");
+            idempotentHint = $listing; openWorldHint = (-not $listing) }
+        foreach ($key in $expectedHints.Keys) {
+            if ($null -eq $hints -or $hints[$key] -isnot [bool] -or $hints[$key] -ne $expectedHints[$key]) {
+                $failures += "mcp: $name must declare $key=$($expectedHints[$key])"
+            }
+        }
+        if (-not $listing -and ($tool["description"] -notmatch 'VSTPlugin.*load.*plug-in' -or
+                $tool["description"] -notmatch 'Include.*read.*file')) {
+            $failures += "mcp: $name does not describe loading plug-ins and reading included files"
+        }
+    }
     if (($names -join ",") -cne ($plan.McpTools -join ",")) {
         $failures += "mcp: the tools are '$($names -join ",")', expected '$($plan.McpTools -join ",")'"
     }
@@ -304,6 +321,38 @@ try {
             $failures += "mcp: the structured result does not match the record in the text"
         }
         Write-Host ("MCP measured {0} buffers, peak {1:N2} dB" -f $mcpRecord.buffers.count, $mcpPeak)
+    }
+
+    # Different gains make a replacement observable even within one WAV timestamp tick.
+    $requested = Join-Path $measureDir "answer.wav"
+    $secondConfig = Join-Path $measureDir "minus-three.txt"
+    Set-Content -LiteralPath $secondConfig -Value "Preamp: -3 dB" -Encoding utf8NoBOM
+    $occupied = Join-Path $measureDir "answer (2).txt"
+    Set-Content -LiteralPath $occupied -Value "keep" -NoNewline -Encoding utf8NoBOM
+    foreach ($save in @(
+            @{ Id = 6; Config = $configPath; Wav = "answer.wav"; Lines = "answer.txt" },
+            @{ Id = 7; Config = $secondConfig; Wav = "answer (2).wav"; Lines = "answer (2) (2).txt" })) {
+        Send-Mcp @{ jsonrpc = "2.0"; id = $save.Id; method = "tools/call"; params = @{ _meta = $modern;
+                name = "save_impulse_response"; arguments = @{ config = $save.Config; wavPath = $requested; maxSeconds = 1
+                    format = @{ sampleRate = 48000; channels = 2; bufferFrames = 480 } } } }
+        $reply = Receive-Mcp $save.Id
+        if ($reply["isError"]) { throw "saving failed: $($reply['content'][0]['text'])" }
+        $saved = $reply["structuredContent"]
+        $wav = Join-Path $measureDir $save.Wav
+        $lines = Join-Path $measureDir $save.Lines
+        if ($saved["wavPath"] -ne $wav -or -not (Test-Path -LiteralPath $wav -PathType Leaf)) {
+            $failures += "mcp: expected a new WAV at $wav, got $($saved['wavPath'])"
+        }
+        if ($saved["includePath"] -ne $lines -or $saved["includeFile"] -cne $save.Lines -or
+                $saved["includeLine"] -cne "Include: $($save.Lines)" -or
+                -not (Test-Path -LiteralPath $lines -PathType Leaf) -or
+                -not (Get-Content -LiteralPath $lines -Raw).Contains($save.Wav)) {
+            $failures += "mcp: expected a companion naming $($save.Wav) at $lines, got $($saved['includeFile'])"
+        }
+        if ($save.Id -eq 6) { $originalHash = (Get-FileHash -LiteralPath $requested).Hash }
+    }
+    if ((Get-FileHash -LiteralPath $requested).Hash -ne $originalHash -or (Get-Content -LiteralPath $occupied -Raw) -cne "keep") {
+        $failures += "mcp: saving twice replaced an existing file"
     }
 
     # The handshake of the previous revision, for clients that still open with it.
