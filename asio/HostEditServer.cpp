@@ -524,9 +524,10 @@ namespace
 				sendFailure(pipe, ReplyStatus::NotOpen, L"No plug-in is open.", options_.frameTimeoutMs);
 				return;
 			}
+			bool read = false;
 			if (!plugin.guarded(L"readFromEffect", [&] {
-				instance->readFromEffect(command.chunkData, command.paramMap);
-			}))
+				read = instance->readFromEffect(command.chunkData, command.paramMap);
+			}) || !read)
 			{
 				callFailed();
 				return;

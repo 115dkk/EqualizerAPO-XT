@@ -54,8 +54,18 @@ VSTPluginFilterGUIDialog::VSTPluginFilterGUIDialog(QWidget* parent, VSTPluginIns
 	effect->setSizeWindowFunc([this](int width, int height) { onSizeWindow(width, height); });
 }
 
+void VSTPluginFilterGUIDialog::forgetDetachedInstance()
+{
+	editorOpen = false;
+	effect = nullptr;
+	if (isVisible())
+		reject();
+}
+
 VSTPluginFilterGUIDialog::~VSTPluginFilterGUIDialog()
 {
+	if (effect == nullptr)
+		return;
 	// Unconditional: a VST3 startEditing that failed after creating its view
 	// still needs it released before this dialog's frame goes away.
 	pluginCallGuarded([&] { effect->stopEditing(); });

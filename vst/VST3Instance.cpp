@@ -204,7 +204,7 @@ catch (const PluginSetupFault& fault)
 	return false;
 }
 
-void VST3Instance::detachAfterSetupFault()
+void VST3Instance::detachImpl()
 {
 	// audit #669 TD-90: neither terminate nor release may re-enter a
 	// faulted object. The host context must not retain a route back to us.

@@ -38,6 +38,7 @@
 
 #include "Editor/helpers/PanelPreviewFeeder.h"
 #include "Editor/helpers/PluginLoadQueue.h"
+#include "Editor/helpers/VstPanelCall.h"
 #include "Editor/widgets/cards/VSTAutomatedRead.h"
 #include "Editor/widgets/cards/VSTPanelIntent.h"
 #include "vst/PanelOpening.h"
@@ -46,6 +47,7 @@
 
 class QEvent;
 class QWidget;
+class VSTPluginFilterGUIDialog;
 
 class VSTPluginSession : public QObject
 {
@@ -199,14 +201,14 @@ private:
 	// non-parameter state even when a VST3 plug-in sent no parameter edit.
 	void readBack(bool forceRawState = false);
 	bool readAndStoreState(bool automated, bool forceRawState = false, bool announce = true);
-	void captureSemanticBaseline();
 	bool embedPlugin(QWidget* host);
 	void releasePanelProcessing();
 	void markPanelOpen();
 	void clearPanelMarker();
 	void reportSkippedPanelRestore();
 	void setLoadFailed();
-	void reportPanelCrash(const vst::PanelOpenResult& result);
+	bool endIfDetached();
+	void reportPanelCrash();
 
 	void checkLibraryAccess();
 	LibraryAccessProbe libraryAccess;
@@ -216,9 +218,7 @@ private:
 	vst::FaultKey loadedKey;
 	std::wstring currentChunkData;
 	std::unordered_map<std::wstring, float> currentParamMap;
-	VSTPluginInstance::WritableParameterValues committedWritableParameters;
-	uint64_t committedParameterEditSequence = 0;
-	bool semanticStateAvailable = false;
+	VstPanelReadback readback;
 	Status currentStatus;
 	bool isEmbedded = false;
 	// A leftover marker suppresses only the saved automatic restore. Once a
@@ -227,6 +227,7 @@ private:
 	bool panelMarkerOpen = false;
 	QString markedPanelLibrary;
 	VSTPluginInstance::ProcessingLease panelProcessing;
+	VSTPluginFilterGUIDialog* activeDialog = nullptr;
 	bool autoApply = true;
 	// True while the stored state is being written to the instance; an
 	// automate call that arrives meanwhile is the plug-in answering that

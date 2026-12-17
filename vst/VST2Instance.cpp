@@ -154,7 +154,7 @@ public:
 
 protected:
 	bool initializeImpl() override;
-	void detachAfterSetupFault() override
+	void detachImpl() override
 	{
 		clearCallbacks();
 		vst2Processing = false;
@@ -249,7 +249,7 @@ public:
 	}
 
 	StateRestoreResult writeToEffect(const wstring& chunkData, const unordered_map<wstring, float>& paramMap) override;
-	void readFromEffect(wstring& chunkData, unordered_map<wstring, float>& paramMap) const override;
+	bool readFromEffect(wstring& chunkData, unordered_map<wstring, float>& paramMap) const override;
 	bool listParameters(vector<ParameterInfo>& out) const override;
 	bool setParameter(uint32_t id, double normalized, double& actual, wstring& display) override;
 
@@ -653,10 +653,10 @@ VSTPluginInstance::StateRestoreResult VST2Instance::writeToEffect(const wstring&
 	return {};
 }
 
-void VST2Instance::readFromEffect(wstring& chunkData, unordered_map<wstring, float>& paramMap) const
+bool VST2Instance::readFromEffect(wstring& chunkData, unordered_map<wstring, float>& paramMap) const
 {
-	if (effect == NULL)
-		return;
+	if (detached() || effect == NULL)
+		return false;
 
 	chunkData = L"";
 	paramMap.clear();
@@ -681,6 +681,7 @@ void VST2Instance::readFromEffect(wstring& chunkData, unordered_map<wstring, flo
 			paramMap[wintext::toWideString(vsttext::boundedString(buf), CP_UTF8)] = value;
 		}
 	}
+	return true;
 }
 
 bool VST2Instance::listParameters(vector<ParameterInfo>& out) const

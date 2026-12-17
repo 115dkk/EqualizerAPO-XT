@@ -1091,7 +1091,7 @@ TEST_CASE(Vst3HostTests, testRestoreBeyondEditRing)
 	restored.gain = 0.625;
 	wstring chunk;
 	std::unordered_map<wstring, float> parameters;
-	instance.readFromEffect(chunk, parameters);
+	harness.expectTrue(instance.readFromEffect(chunk, parameters), "the live plug-in returns its state");
 	harness.expectTrue(chunk == encodeState(restored),
 		"the value after the 1023rd restored parameter is applied");
 }
@@ -1121,9 +1121,9 @@ TEST_CASE(Vst3HostTests, testEditorEditWithoutZeroSampleFlush)
 	HWND pluginWindow = hostWindow != nullptr ? GetWindow(hostWindow, GW_CHILD) : nullptr;
 	harness.require(pluginWindow != nullptr, "flush-ignoring editor creates its child window");
 	wstring automatedChunk;
-	instance.setAutomateFunc([&instance, &automatedChunk]() {
+	instance.setAutomateFunc([&instance, &harness, &automatedChunk]() {
 		std::unordered_map<wstring, float> parameters;
-		instance.readFromEffect(automatedChunk, parameters);
+		harness.expectTrue(instance.readFromEffect(automatedChunk, parameters), "the live plug-in returns its state");
 	});
 	SendMessageW(pluginWindow, WM_APP + 77, 0, 0);
 	PluginState edited;
@@ -1182,7 +1182,7 @@ TEST_CASE(Vst3HostTests, testEditRaisedInsideGetStateIsOnlyQueued)
 		++automateDepth;
 		deepestAutomateDepth = std::max(deepestAutomateDepth, automateDepth);
 		std::unordered_map<wstring, float> legacyParameters;
-		instance->readFromEffect(automatedChunk, legacyParameters);
+		harness.expectTrue(instance->readFromEffect(automatedChunk, legacyParameters), "the live plug-in returns its state");
 		VSTPluginInstance::WritableParameterValues parameters;
 		instance->readWritableParameterValues(parameters);
 		--automateDepth;
@@ -1227,7 +1227,7 @@ TEST_CASE(Vst3HostTests, testUntouchedVst3PanelsDoNotStoreState)
 
 		wstring committedChunk;
 		std::unordered_map<wstring, float> committedLegacyParameters;
-		instance->readFromEffect(committedChunk, committedLegacyParameters);
+		harness.expectTrue(instance->readFromEffect(committedChunk, committedLegacyParameters), "the live plug-in returns its state");
 		VSTPluginInstance::WritableParameterValues committedParameters;
 		const bool semanticAvailable = instance->readWritableParameterValues(committedParameters);
 		uint64_t committedSequence = instance->parameterEditSequence();
@@ -1235,7 +1235,7 @@ TEST_CASE(Vst3HostTests, testUntouchedVst3PanelsDoNotStoreState)
 		const auto readAsAutoApply = [&]() {
 			wstring chunk;
 			std::unordered_map<wstring, float> legacyParameters;
-			instance->readFromEffect(chunk, legacyParameters);
+			harness.expectTrue(instance->readFromEffect(chunk, legacyParameters), "the live plug-in returns its state");
 			VSTPluginInstance::WritableParameterValues parameters;
 			const bool currentSemanticAvailable = instance->readWritableParameterValues(parameters);
 			const uint64_t sequence = instance->parameterEditSequence();
@@ -1522,9 +1522,9 @@ TEST_CASE(Vst3HostTests, testStateRoundTripAndNativeEditor)
 	instance.setSizeWindowFunc(nullptr);
 	wstring automatedChunk;
 	int automateCallCount = 0;
-	instance.setAutomateFunc([&instance, &automatedChunk, &automateCallCount]() {
+	instance.setAutomateFunc([&instance, &harness, &automatedChunk, &automateCallCount]() {
 		std::unordered_map<wstring, float> automatedParameters;
-		instance.readFromEffect(automatedChunk, automatedParameters);
+		harness.expectTrue(instance.readFromEffect(automatedChunk, automatedParameters), "the live plug-in returns its state");
 		automateCallCount++;
 	});
 	SendMessageW(pluginWindow, WM_APP + 77, 0, 0);
@@ -1584,7 +1584,7 @@ TEST_CASE(Vst3HostTests, testStateRoundTripAndNativeEditor)
 	instance.stopProcessing();
 	wstring liveEditChunk;
 	std::unordered_map<wstring, float> liveEditParameters;
-	instance.readFromEffect(liveEditChunk, liveEditParameters);
+	harness.expectTrue(instance.readFromEffect(liveEditChunk, liveEditParameters), "the live plug-in returns its state");
 	PluginState liveEdited;
 	liveEdited.gain = 0.75;
 	harness.expectTrue(liveEditChunk == encodeState(liveEdited),
@@ -1597,7 +1597,7 @@ TEST_CASE(Vst3HostTests, testStateRoundTripAndNativeEditor)
 	SendMessageW(pluginWindow, WM_APP + 78, 0, 0);
 	wstring componentAndControllerState;
 	std::unordered_map<wstring, float> controllerStateParameters;
-	instance.readFromEffect(componentAndControllerState, controllerStateParameters);
+	harness.expectTrue(instance.readFromEffect(componentAndControllerState, controllerStateParameters), "the live plug-in returns its state");
 	harness.expectTrue(!componentAndControllerState.empty() && componentAndControllerState != componentOnlyState,
 		"VST3 controller-private state is saved with component state");
 	VSTPluginInstance::WritableParameterValues parametersAfterPrivateEdit;
@@ -1654,7 +1654,7 @@ TEST_CASE(Vst3HostTests, testStateRoundTripAndNativeEditor)
 		"VST3 controller-private state restores in a new native editor");
 	wstring controllerOnlyState;
 	std::unordered_map<wstring, float> controllerOnlyParameters;
-	controllerStateInstance.readFromEffect(controllerOnlyState, controllerOnlyParameters);
+	harness.expectTrue(controllerStateInstance.readFromEffect(controllerOnlyState, controllerOnlyParameters), "the live plug-in returns its state");
 	harness.expectTrue(!controllerOnlyState.empty() && controllerOnlyParameters.empty(),
 		"controller state and parameters are saved when component state is unavailable");
 	controllerStateInstance.stopEditing();
@@ -2690,7 +2690,7 @@ TEST_CASE(Vst3HostTests, testRestoringParametersWithoutAControllerReachesTheProc
 	harness.expectEqual(receivedChanges() - before, 1, "the restored parameter reaches the processor queue");
 	wstring chunk;
 	std::unordered_map<wstring, float> parameters;
-	instance->readFromEffect(chunk, parameters);
+	harness.expectTrue(instance->readFromEffect(chunk, parameters), "the live plug-in returns its state");
 	PluginState restored;
 	restored.gain = 0.625;
 	harness.expectTrue(chunk == encodeState(restored),

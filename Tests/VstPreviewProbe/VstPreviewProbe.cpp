@@ -266,7 +266,11 @@ int runPluginProbe(const std::wstring& pluginPath, double seconds, float sampleR
 
 	std::wstring chunkData;
 	std::unordered_map<std::wstring, float> paramMap;
-	instance.readFromEffect(chunkData, paramMap);
+	if (!instance.readFromEffect(chunkData, paramMap))
+	{
+		wprintf(L"FAIL: could not read plug-in state\n");
+		return 3;
+	}
 	clock.lap(L"read state");
 	wprintf(L"INFO: processed %lld frames, output peak %.6f, state chunk %zu chars, %zu named params\n",
 		position, outputPeak, chunkData.size(), paramMap.size());

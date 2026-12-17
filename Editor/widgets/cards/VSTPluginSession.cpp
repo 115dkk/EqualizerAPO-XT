@@ -34,10 +34,8 @@
 #include "Editor/guis/VSTPluginFilterGUIDialog.h"
 #include "Editor/helpers/BackgroundProbe.h"
 #include "Editor/helpers/VstChunkScan.h"
-#include "Editor/helpers/VstChunkState.h"
 #include "Editor/helpers/VstPanelCall.h"
 #include "Editor/helpers/VstPanelCrashMarker.h"
-#include "vst/VSTStateSemantic.h"
 
 using std::unordered_map;
 using std::wstring;
@@ -425,15 +423,17 @@ void VSTPluginSession::openDialog(QWidget* dialogParent)
 	markPanelOpen();
 	[[maybe_unused]] const auto markerCleanup = qScopeGuard([this]() { clearPanelMarker(); });
 	std::optional<VSTPluginFilterGUIDialog> dialog;
+	[[maybe_unused]] const auto dialogCleanup = qScopeGuard([this]() { activeDialog = nullptr; });
 	const auto result = vst::openPanel(*effect, format, {
 		[&] {
 			writingState = true;
 			effect->writeToEffect(currentChunkData, currentParamMap);
 			writingState = false;
-			captureSemanticBaseline();
+			readback.captureSemanticBaseline(*effect);
 		},
 		[&] {
 			dialog.emplace(dialogParent, effect.get(), autoApply);
+			activeDialog = &*dialog;
 			return dialog->isEditorOpen();
 		}}, panelProcessing);
 	writingState = false;
@@ -441,11 +441,15 @@ void VSTPluginSession::openDialog(QWidget* dialogParent)
 	{
 		// Same report as a failed embed, instead of an empty dialog.
 		previewFeeder.stop();
-		reportPanelCrash(result);
+		reportPanelCrash();
 		return;
 	}
 	if (feed && result.prepared)
+	{
 		previewFeeder.attach(effect.get());
+		if (endIfDetached())
+			return;
+	}
 	else
 		previewFeeder.stop();
 	connect(dialog->getApplyButton(), &QPushButton::pressed, this, &VSTPluginSession::applyDialog);
@@ -495,14 +499,18 @@ bool VSTPluginSession::setEmbedded(bool enable, QWidget* host)
 				writingState = true;
 				effect->writeToEffect(currentChunkData, currentParamMap);
 				writingState = false;
-				captureSemanticBaseline();
+				readback.captureSemanticBaseline(*effect);
 			},
 			[&] { return embedPlugin(host); }}, panelProcessing);
 		writingState = false;
 		if (result.ending == vst::PanelOpenResult::Ending::Opened)
 		{
 			if (feed && result.prepared)
+			{
 				previewFeeder.attach(effect.get());
+				if (endIfDetached())
+					return false;
+			}
 			else
 				previewFeeder.stop();
 			// Moving to a display with another scale changes the top-level
@@ -522,7 +530,7 @@ bool VSTPluginSession::setEmbedded(bool enable, QWidget* host)
 			previewFeeder.stop();
 			isEmbedded = false;
 			clearPanelMarker();
-			reportPanelCrash(result);
+			reportPanelCrash();
 		}
 	}
 	else
@@ -534,6 +542,8 @@ bool VSTPluginSession::setEmbedded(bool enable, QWidget* host)
 		if (effect != nullptr)
 		{
 			stateStoredOnClose = readAndStoreState(false, true, false);
+			if (!effect)
+				return false;
 			releasePanelProcessing();
 			pluginCallGuarded([&] { effect->stopEditing(); });
 			effect->setSizeWindowFunc(nullptr);
@@ -630,7 +640,7 @@ void VSTPluginSession::applyDialog()
 
 void VSTPluginSession::onIdle()
 {
-	if (effect == nullptr)
+	if (effect == nullptr || endIfDetached())
 		return;
 
 	if (!pluginCallGuarded([&] { effect->doIdle(); }))
@@ -655,44 +665,21 @@ void VSTPluginSession::onIdle()
 
 void VSTPluginSession::readBack(bool forceRawState)
 {
-	readAndStoreState(false, forceRawState);
 	lastReadTimer.restart();
+	readAndStoreState(false, forceRawState);
 }
 
 bool VSTPluginSession::readAndStoreState(bool automated, bool forceRawState, bool announce)
 {
-	wstring newChunkData;
-	unordered_map<wstring, float> newParamMap;
+	if (!effect || endIfDetached())
+		return false;
 	// An automate call that arrives during these reads is the plug-in
 	// answering them and asks for no further read (VSTAutomatedRead).
 	automatedRead.stateReadStarted();
-	VSTPluginInstance::WritableParameterValues writableParameters;
-	bool newSemanticStateAvailable = false;
-	const auto readResult = pluginCallGuarded([&] {
-		effect->readFromEffect(newChunkData, newParamMap);
-		newSemanticStateAvailable = effect->readWritableParameterValues(writableParameters);
-	});
+	const bool stored = readback.readAndStore(*effect, currentChunkData, currentParamMap, forceRawState);
 	automatedRead.stateReadEnded();
-	if (!readResult)
+	if (endIfDetached() || !stored)
 		return false;
-	const uint64_t editSequence = effect->parameterEditSequence();
-	// Some plug-ins (Kilohearts) write their state as a ZIP archive anew on
-	// every read, so only its file times move. Compared byte for byte, that
-	// rewrote the line and marked the document unsaved every second or two
-	// with nothing touched (#459); the stored chunk stays as it was.
-	const bool rawStateChanged = !vstChunksEquivalent(newChunkData, currentChunkData)
-		|| newParamMap != currentParamMap;
-	if (!vststate::shouldStore(rawStateChanged,
-		semanticStateAvailable && newSemanticStateAvailable,
-		committedWritableParameters, writableParameters,
-		committedParameterEditSequence, editSequence, forceRawState))
-		return false;
-
-	currentChunkData = std::move(newChunkData);
-	currentParamMap = std::move(newParamMap);
-	committedWritableParameters = std::move(writableParameters);
-	committedParameterEditSequence = editSequence;
-	semanticStateAvailable = newSemanticStateAvailable;
 	if (announce)
 	{
 		if (automated)
@@ -701,14 +688,6 @@ bool VSTPluginSession::readAndStoreState(bool automated, bool forceRawState, boo
 			emit stateChanged();
 	}
 	return true;
-}
-
-void VSTPluginSession::captureSemanticBaseline()
-{
-	semanticStateAvailable = vstPanelCallGuarded([&] {
-		return effect->readWritableParameterValues(committedWritableParameters);
-	});
-	committedParameterEditSequence = effect->parameterEditSequence();
 }
 
 void VSTPluginSession::onAutomate()
@@ -781,15 +760,42 @@ void VSTPluginSession::setLoadFailed()
 	currentStatus.text = QCoreApplication::translate("VSTPluginFilterGUI", "Library could not be loaded.");
 }
 
-void VSTPluginSession::reportPanelCrash(const vst::PanelOpenResult& result)
+bool VSTPluginSession::endIfDetached()
 {
-	if (discardDetachedPanelInstance(result, effect, loadedKey, currentChunkData, currentParamMap))
+	// audit #669 TD-90: the feeder, lease and dialog all borrow the wrapper.
+	// Release them before dropping it, without reading or closing the plug-in.
+	const bool watching = !scaleWatchWindow.isNull();
+	if (!discardDetachedPanelInstance(effect, loadedKey, currentChunkData, currentParamMap, [this] {
+		previewFeeder.stop();
+		releasePanelProcessing();
+		if (activeDialog)
+			activeDialog->forgetDetachedInstance();
+		if (scaleWatchWindow)
+			scaleWatchWindow->removeEventFilter(this);
+		scaleWatchWindow = nullptr;
+		isEmbedded = false;
+		disconnect(QAbstractEventDispatcher::instance(), &QAbstractEventDispatcher::aboutToBlock,
+			this, &VSTPluginSession::onIdle);
+		clearPanelMarker();
+	}))
+		return false;
+	automatedRead = VSTAutomatedRead();
+	readback = VstPanelReadback();
+	setLoadFailed();
+	if (watching)
 	{
-		automatedRead = VSTAutomatedRead();
-		setLoadFailed();
-		emit statusChanged();
-		return;
+		if (showEmbedHost)
+			showEmbedHost(false);
+		emit embedStateChanged();
 	}
+	emit statusChanged();
+	return true;
+}
+
+void VSTPluginSession::reportPanelCrash()
+{
+	if (endIfDetached())
+		return;
 	currentStatus.critical = true;
 	currentStatus.libraryMissing = false;
 	currentStatus.text = QCoreApplication::translate("VSTPluginFilterGUI", "Plugin crashed when opening panel.");

@@ -46,6 +46,49 @@ TEST_CASE(EditorLogicTests, rebuildingRowsRetriesARefusedComponent)
 }
 
 #ifndef __SANITIZE_ADDRESS__
+TEST_CASE(EditorLogicTests, aPreviewLatencyFaultCannotEraseSavedStateOnIdleOrClose)
+{
+	const auto bundle = test::prepareVst3Bundle(pathutil::exeDirectory(), L"TestVst3PluginModule.vst3",
+		L"EditorLatency.vst3", testvst3::mode::faultLatency);
+	requireTrue(!bundle.empty(), "the latency fixture is staged");
+	const auto library = VSTPluginLibrary::getInstance(bundle);
+	const std::wstring saved = L"VFNUMwAAAAAAANA/"; // TST3, gain 0.25
+	const std::unordered_map<std::wstring, float> parameters{{L"Gain", 0.25f}};
+	auto load = PluginLoadQueue::loadNow(library, {saved, parameters});
+	auto effect = load.createInstance(library);
+	requireTrue(effect != nullptr, "the latency fixture initializes before restore");
+	VSTPluginInstance::ProcessingLease lease;
+	VstPanelReadback readback;
+	const auto panel = vst::openPanel(*effect, {}, {
+		[&] {
+			if (!effect->writeToEffect(saved, parameters))
+				throw std::runtime_error("fixture refused saved state");
+			readback.captureSemanticBaseline(*effect);
+		}, [] { return true; }}, lease);
+	requireTrue(panel.prepared && panel.ending == vst::PanelOpenResult::Ending::Opened,
+		"the panel prepares and restores before preview attachment");
+	VSTPluginInstance::NegotiationResult layout;
+	requireTrue(!vstPanelFeedLayout(*effect, layout) && !effect->setupFault().result,
+		"the preview latency query faults after restore");
+	auto originalChunk = saved;
+	auto originalParams = parameters;
+	expectFalse(effect->readFromEffect(originalChunk, originalParams), "a detached instance reports read failure");
+	expectTrue(originalChunk == saved && originalParams == parameters, "a failed read preserves caller buffers");
+	for (bool close : {false, true})
+	{
+		auto chunk = saved;
+		auto params = parameters;
+		const bool stored = readback.readAndStore(*effect, chunk, params, close);
+		expectFalse(stored && chunk.empty() && params.empty(), close
+			? "close replaced saved settings with empty state" : "idle replaced saved settings with empty state");
+		expectTrue(!stored && chunk == saved && params == parameters,
+			"a failed preview leaves both the chunk and named parameters unchanged");
+	}
+	discardDetachedPanelInstance(effect, load.key, saved, parameters, [&] { lease.reset(); });
+	expectTrue(!effect && load.key.quarantined(), "the failed attachment unloads and quarantines the requested state");
+	expectFalse(load.key.withState({L"", {}}).quarantined(), "the empty state was never requested");
+}
+
 TEST_CASE(EditorLogicTests, rebuildingRowsInitializesAFaultingPluginOnlyOncePerState)
 {
 	const auto bundle = test::prepareVst3Bundle(pathutil::exeDirectory(), L"TestVst3PluginModule.vst3",
@@ -110,7 +153,7 @@ TEST_CASE(EditorLogicTests, panelFaultsUnloadTheInstanceButAnEditorRefusalKeepsI
 					throw std::runtime_error("panel restore failed");
 			},
 			[&] { editorCalled = true; return false; }}, lease);
-		discardDetachedPanelInstance(result, effect, load.key, L"edited", {{L"Gain", 0.5f}});
+		discardDetachedPanelInstance(effect, load.key, L"edited", {{L"Gain", 0.5f}}, [&] { lease.reset(); });
 		const auto file = ConfigFileReference::library(L"", bundle, L"");
 		const vst::FaultKey panelKey(file.path, L"edited", {{L"Gain", 0.5f}});
 		expectFalse(load.key.quarantined(), "the earlier state stays usable");

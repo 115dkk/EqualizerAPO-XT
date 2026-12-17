@@ -240,9 +240,11 @@ VSTPluginInstance::StateRestoreResult VST3Instance::writeToEffect(const std::wst
 	return {};
 }
 
-void VST3Instance::readFromEffect(std::wstring& chunkData,
+bool VST3Instance::readFromEffect(std::wstring& chunkData,
 	std::unordered_map<std::wstring, float>& paramMap) const
 {
+	if (detached() || vst3Component == NULL)
+		return false;
 	const StateReadScope reading(vst3StateReadDepth);
 	chunkData = L"";
 	paramMap.clear();
@@ -287,6 +289,7 @@ void VST3Instance::readFromEffect(std::wstring& chunkData,
 				paramMap[fromString128(info.title)] = (float)vst3Controller->getParamNormalized(info.id);
 		}
 	}
+	return true;
 }
 
 bool VST3Instance::listParameters(vector<VSTPluginInstance::ParameterInfo>& out) const

@@ -274,13 +274,13 @@ TEST_CASE(VstHostTests, testForeignParameterNames)
 		harness.require(initialized, "parameter name fixture initializes");
 		wstring chunk;
 		unordered_map<wstring, float> parameters;
-		instance->readFromEffect(chunk, parameters);
+		harness.expectTrue(instance->readFromEffect(chunk, parameters), "the live plug-in returns its state");
 		const wstring gainName = wcscmp(mode, L"full-name") == 0
 			? wstring(VST_BUFFER_SIZE_PARAM_NAME, L'N') : L"Gain";
 		harness.expectTrue(parameters.size() == 2 && parameters.count(L"") == 1 && parameters.count(gainName) == 1,
 			"an untouched parameter name is empty and a full name stops at its bound (audit #467 TD-52)");
 		instance->writeToEffect(L"", {{gainName, 0.25f}, {L"", 1.0f}});
-		instance->readFromEffect(chunk, parameters);
+		harness.expectTrue(instance->readFromEffect(chunk, parameters), "the live plug-in returns its state");
 		harness.expectTrue(parameters.count(L"") == 1 && parameters[L""] == 1.0f,
 			"state restoration zeroes each parameter-name buffer too");
 	}
@@ -300,7 +300,7 @@ TEST_CASE(VstHostTests, testZeroStateResult)
 		"a VST2 zero return is not a portable refusal signal");
 	wstring restored;
 	unordered_map<wstring, float> parameters;
-	instance->readFromEffect(restored, parameters);
+	harness.expectTrue(instance->readFromEffect(restored, parameters), "the live plug-in returns its state");
 	harness.expectTrue(restored == chunk, "zero-return fixture actually restores its state");
 	const auto truncated = instance->writeToEffect(L"V", {});
 	harness.expectTrue(!truncated && truncated.reason != nullptr, "VST2 truncated state returns a reason");
@@ -392,6 +392,12 @@ TEST_CASE(VstHostTests, anInitializationFaultNeverCallsTheVst2CloseEntry)
 	SetEnvironmentVariableW(L"EAPO_TEST_VST_METADATA", nullptr);
 	harness.expectTrue(result.step == vst::BringUpStep::Initialize && result.containedByInstance
 		&& result.exceptionCode == EXCEPTION_ACCESS_VIOLATION, "the VST2 initialization fault is contained");
+	wstring chunk = L"saved";
+	unordered_map<wstring, float> parameters{{L"Gain", 0.25f}};
+	harness.expectTrue(instance->detached() && !instance->readFromEffect(chunk, parameters),
+		"a detached VST2 instance refuses the state read");
+	harness.expectTrue(chunk == L"saved" && parameters.size() == 1 && parameters.at(L"Gain") == 0.25f,
+		"a failed VST2 read preserves the caller's settings");
 	instance.reset();
 	harness.expectEqual(closes(), 0, "teardown never calls close on the faulted VST2 effect");
 }
@@ -1169,7 +1175,7 @@ TEST_CASE(VstHostTests, testChunkRoundTrip)
 	// state through the chunk path (writeToEffect/readFromEffect).
 	wstring chunkA;
 	unordered_map<wstring, float> paramsA;
-	instance->readFromEffect(chunkA, paramsA);
+	harness.expectTrue(instance->readFromEffect(chunkA, paramsA), "the live plug-in returns its state");
 	harness.expectFalse(chunkA.empty(), "readFromEffect returned a non-empty chunk");
 
 	ChunkBlob defaultBlob = {};
@@ -1191,7 +1197,7 @@ TEST_CASE(VstHostTests, testChunkRoundTrip)
 
 	wstring chunkB;
 	unordered_map<wstring, float> paramsB;
-	instance->readFromEffect(chunkB, paramsB);
+	harness.expectTrue(instance->readFromEffect(chunkB, paramsB), "the live plug-in returns its state");
 	ChunkBlob readBlob = {};
 	harness.expectTrue(decodeChunk(chunkB, readBlob), "round-tripped chunk decodes");
 	harness.expectNear(readBlob.gain, testGain, 1.0e-9, "gain survived the chunk write/read round-trip");
@@ -1200,7 +1206,7 @@ TEST_CASE(VstHostTests, testChunkRoundTrip)
 	// Re-reading without an intervening write must return the identical string.
 	wstring chunkC;
 	unordered_map<wstring, float> paramsC;
-	instance->readFromEffect(chunkC, paramsC);
+	harness.expectTrue(instance->readFromEffect(chunkC, paramsC), "the live plug-in returns its state");
 	harness.expectTrue(chunkC == chunkB, "consecutive readFromEffect calls are stable");
 
 	instance->stopProcessing();

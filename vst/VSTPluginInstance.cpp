@@ -261,7 +261,7 @@ bool VSTPluginInstance::ProcessingLease::acquire(VSTPluginInstance* instance)
 
 void VSTPluginInstance::ProcessingLease::reset()
 {
-	if (owner != nullptr)
+	if (owner != nullptr && !owner->detached())
 		owner->stopProcessingSafely();
 	owner = nullptr;
 }

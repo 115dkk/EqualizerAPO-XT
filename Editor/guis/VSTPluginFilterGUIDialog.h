@@ -36,6 +36,7 @@ class VSTPluginFilterGUIDialog : public QDialog
 public:
 	explicit VSTPluginFilterGUIDialog(QWidget* parent, VSTPluginInstance* effect, bool autoApply);
 	~VSTPluginFilterGUIDialog();
+	void forgetDetachedInstance();
 
 	QPushButton* getApplyButton();
 	QCheckBox* getAutoApplyCheckBox();

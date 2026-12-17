@@ -61,7 +61,15 @@ public:
 		StructuredException
 	};
 	bool initialize();
-	virtual void detachAfterSetupFault() {}
+	void detachAfterSetupFault()
+	{
+		if (!isDetached)
+		{
+			isDetached = true;
+			detachImpl();
+		}
+	}
+	bool detached() const noexcept { return isDetached; }
 	const PluginSetupFault& setupFault() const { return lastSetupFault; }
 	virtual InitializationFailure initializationFailure() const {return InitializationFailure::Refused;}
 
@@ -157,7 +165,9 @@ public:
 	};
 	virtual StateRestoreResult writeToEffect(const std::wstring& chunkData,
 		const std::unordered_map<std::wstring, float>& paramMap) = 0;
-	virtual void readFromEffect(std::wstring& chunkData,
+	// audit #669 TD-90: a live plug-in can return an empty state. A failed
+	// read must never replace a caller's previously saved settings.
+	[[nodiscard]] virtual bool readFromEffect(std::wstring& chunkData,
 		std::unordered_map<std::wstring, float>& paramMap) const = 0;
 
 	struct ParameterInfo
@@ -235,6 +245,7 @@ public:
 
 protected:
 	PluginSetupFault lastSetupFault{};
+	virtual void detachImpl() {}
 	virtual bool initializeImpl() = 0;
 	virtual bool prepareProcessingImpl(float sampleRate, int blockSize) = 0;
 	// Derived destructors call this before releasing any plug-in object; the
@@ -273,6 +284,7 @@ protected:
 	std::function<void(int, int)> sizeWindowFunc;
 
 private:
+	bool isDetached = false;
 	bool metadataValid() const;
 	std::shared_ptr<ProcessingWorkspace> workspace;
 	int processingInputs = 0;
