@@ -328,6 +328,8 @@ namespace
 				loaded = VSTPluginLibrary::load(candidateCommand.libraryPath, &file.path);
 			}) || !loaded.succeeded())
 			{
+				if (loaded.faulted)
+					opening.faultKey.record();
 				sendFailure(pipe, ReplyStatus::PluginFailed, L"The plug-in library could not be loaded.", options_.frameTimeoutMs);
 				return;
 			}

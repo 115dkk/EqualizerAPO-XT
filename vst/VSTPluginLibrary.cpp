@@ -61,10 +61,29 @@ public:
 	}
 };
 
+// audit #669 TD-90: translate only exceptions from native calls, not e.g.
+// a host allocation failure. A C++ throw leaves the SEH result successful.
+template<class Call>
+auto moduleSetupCall(const wchar_t* step, const Call& call)
+{
+	try
+	{
+		return pluginSetupCall(step, call);
+	}
+	catch (const PluginSetupFault&)
+	{
+		throw;
+	}
+	catch (...)
+	{
+		throw PluginSetupFault{step, {}};
+	}
+}
+
 // The factory-3 lookup both call sites used to repeat: IPluginFactory
 // predates the FUnknown casting helpers, so the iid must be spelled as a
 // TUID by hand before queryInterface.
-Steinberg::IPtr<Steinberg::IPluginFactory3> queryFactory3(Steinberg::IPluginFactory* factory) noexcept
+Steinberg::IPtr<Steinberg::IPluginFactory3> queryFactory3(Steinberg::IPluginFactory* factory)
 {
 	Steinberg::TUID factory3Iid;
 	Steinberg::IPluginFactory3::iid.toTUID(factory3Iid);
@@ -146,6 +165,10 @@ VSTPluginLibrary::LoadResult VSTPluginLibrary::load(const wstring& libPath, cons
 {
 	auto library = getInstance(libPath);
 	const auto status = path != nullptr ? library->initialize(*path) : library->initialize();
+	// Keep the existing load diagnostic for callers that only consume status.
+	// The fault belongs to this attempt, not to the shared library object.
+	if (status == InitializeResult::PluginFault)
+		return {std::move(library), InitializeResult::LoadingFailed, true};
 	if (succeeded(status))
 		retainIfKeepingLoaded(library);
 	return {std::move(library), status};
@@ -309,23 +332,23 @@ AbstractLibrary::InitializeResult VSTPluginLibrary::customInitialize()
 		// whatever this method managed to set up.
 		if (InitDll != nullptr)
 		{
-			if (!pluginSetupCall(L"InitDll", InitDll))
+			if (!moduleSetupCall(L"InitDll", InitDll))
 				return InitializeResult::LoadingFailed;
 			vst3ModuleInitialized = true;
 		}
 
-		factory.reset(pluginSetupCall(L"GetPluginFactory", GetPluginFactory));
+		factory.reset(moduleSetupCall(L"GetPluginFactory", GetPluginFactory));
 		if (!factory)
 			return InitializeResult::FunctionsMissing;
 
-		const auto query = pluginSetupGuarded([&] { factory3 = queryFactory3(factory.get()); });
-		if (!query)
-			throw PluginSetupFault{L"query factory3", query};
+		factory3 = Steinberg::IPtr<Steinberg::IPluginFactory3>::adopt(moduleSetupCall(L"query factory3", [&] {
+			return queryFactory3(factory.get()).take();
+		}));
 		if (factory3)
 		{
 			vst3FactoryHostContext = Steinberg::IPtr<Steinberg::FUnknown>::adopt(
 				static_cast<Steinberg::Vst::IHostApplication*>(new VST3FactoryHostContext()));
-			const Steinberg::tresult hostContextResult = pluginSetupCall(L"setHostContext", [&] {
+			const Steinberg::tresult hostContextResult = moduleSetupCall(L"setHostContext", [&] {
 				return factory3->setHostContext(vst3FactoryHostContext.get());
 			});
 			if (hostContextResult != Steinberg::kResultOk)
@@ -333,13 +356,13 @@ AbstractLibrary::InitializeResult VSTPluginLibrary::customInitialize()
 				LogF(L"IPluginFactory3::setHostContext returned 0x%08X for %s; continuing",
 					static_cast<unsigned int>(hostContextResult), libPath.c_str());
 			}
-			pluginSetupCall(L"factory3 release", [&] { return factory3.take()->release(); });
+			moduleSetupCall(L"factory3 release", [&] { return factory3.take()->release(); });
 		}
 
-		for (Steinberg::int32 i = 0; i < pluginSetupCall(L"countClasses", [&] { return factory->countClasses(); }); i++)
+		for (Steinberg::int32 i = 0; i < moduleSetupCall(L"countClasses", [&] { return factory->countClasses(); }); i++)
 		{
 			Steinberg::PClassInfo info = {};
-			if (pluginSetupCall(L"getClassInfo", [&] { return factory->getClassInfo(i, &info); }) == Steinberg::kResultOk
+			if (moduleSetupCall(L"getClassInfo", [&] { return factory->getClassInfo(i, &info); }) == Steinberg::kResultOk
 				&& vsttext::boundedString(info.category) == kVstAudioEffectClass)
 			{
 				vst3ClassInfo = info;
@@ -347,17 +370,17 @@ AbstractLibrary::InitializeResult VSTPluginLibrary::customInitialize()
 				Steinberg::TUID factory2Iid;
 				Steinberg::IPluginFactory2::iid.toTUID(factory2Iid);
 				Steinberg::IPluginFactory2* rawFactory2 = nullptr;
-				if (pluginSetupCall(L"query factory2", [&] {
+				if (moduleSetupCall(L"query factory2", [&] {
 					return factory->queryInterface(factory2Iid, (void**)&rawFactory2);
 				}) == Steinberg::kResultOk && rawFactory2 != nullptr)
 				{
 					factory2 = Steinberg::IPtr<Steinberg::IPluginFactory2>::adopt(rawFactory2);
 					Steinberg::PClassInfo2 info2 = {};
-					if (pluginSetupCall(L"getClassInfo2", [&] {
+					if (moduleSetupCall(L"getClassInfo2", [&] {
 						return factory2->getClassInfo2(i, &info2);
 					}) == Steinberg::kResultOk)
 						vst3SubCategories = vsttext::boundedString(info2.subCategories);
-					pluginSetupCall(L"factory2 release", [&] { return factory2.take()->release(); });
+					moduleSetupCall(L"factory2 release", [&] { return factory2.take()->release(); });
 				}
 				return InitializeResult::AlreadyLoaded;
 			}
@@ -373,9 +396,12 @@ AbstractLibrary::InitializeResult VSTPluginLibrary::customInitialize()
 		factory2.take();
 		static_cast<void>(factory.release());
 		vst3ModuleInitialized = false;
-		LogF(L"VST3 plugin %s raised a structured exception during initialization in %s (0x%08lX).",
-			libPath.c_str(), fault.step, fault.result.exceptionCode);
-		return InitializeResult::LoadingFailed;
+		if (fault.result)
+			LogF(L"VST3 plugin %s threw a C++ exception during initialization in %s.", libPath.c_str(), fault.step);
+		else
+			LogF(L"VST3 plugin %s raised a structured exception during initialization in %s (0x%08lX).",
+				libPath.c_str(), fault.step, fault.result.exceptionCode);
+		return InitializeResult::PluginFault;
 	}
 }
 

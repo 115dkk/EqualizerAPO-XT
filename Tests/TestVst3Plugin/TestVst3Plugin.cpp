@@ -82,6 +82,9 @@ bool stateLatencyMode = false;
 bool fpStateProcessMode = false;
 bool stackOverflowProcessMode = false;
 bool faultAllocationMode = false;
+bool faultCountClassesMode = false;
+bool throwCountClassesMode = false;
+std::atomic<int> moduleInitAttempts{0};
 std::atomic<int> allocationAttempts{0};
 bool faultInitializeMode = false;
 bool faultControllerInitializeMode = false;
@@ -134,6 +137,17 @@ std::atomic<int> readOnlyMeterAttachCount{0};
 // setComponentHandler(nullptr), the way a misbehaving plug-in would.
 IComponentHandler* retainedHandler = nullptr;
 wchar_t loadedModulePath[MAX_PATH] = {};
+
+void allocateAndFault(void*& allocation)
+{
+	++allocationAttempts;
+	constexpr size_t bytes = 4 * 1024 * 1024;
+	allocation = VirtualAlloc(nullptr, bytes, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+	if (!allocation)
+		return;
+	std::memset(allocation, 0x5a, bytes);
+	RaiseException(EXCEPTION_ACCESS_VIOLATION, 0, 0, nullptr);
+}
 
 bool iidIs(const TUID iid, const FUID& expected)
 {
@@ -520,13 +534,8 @@ public:
 		}
 		if (faultAllocationMode)
 		{
-			++allocationAttempts;
-			constexpr size_t bytes = 4 * 1024 * 1024;
-			allocation = VirtualAlloc(nullptr, bytes, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
-			if (!allocation)
-				return kOutOfMemory;
-			std::memset(allocation, 0x5a, bytes);
-			RaiseException(EXCEPTION_ACCESS_VIOLATION, 0, 0, nullptr);
+			allocateAndFault(allocation);
+			return kOutOfMemory;
 		}
 		if (faultInitializeMode)
 			RaiseException(EXCEPTION_ACCESS_VIOLATION, 0, 0, nullptr);
@@ -1519,7 +1528,18 @@ public:
 		*info = PFactoryInfo("EqualizerAPO-XT Tests", "https://example.invalid", "test@example.invalid", PFactoryInfo::kNoFlags);
 		return kResultOk;
 	}
-	int32 PLUGIN_API countClasses() override { return 2; }
+	int32 PLUGIN_API countClasses() override
+	{
+		if (faultCountClassesMode)
+		{
+			void* allocation = nullptr;
+			allocateAndFault(allocation);
+			return 0;
+		}
+		if (throwCountClassesMode)
+			throw std::runtime_error("fault during countClasses");
+		return 2;
+	}
 	tresult PLUGIN_API getClassInfo(int32 index, PClassInfo* info) override
 	{
 		if (info == nullptr || index < 0 || index > 1)
@@ -1654,7 +1674,10 @@ extern "C" __declspec(dllexport) bool InitDll()
 	const wchar_t* moduleName = separator != nullptr ? separator + 1 : modulePath;
 	if (wcsstr(moduleName, testvst3::mode::faultInitDll) != nullptr)
 		RaiseException(EXCEPTION_ACCESS_VIOLATION, 0, 0, nullptr);
+	++moduleInitAttempts;
 	faultAllocationMode = wcsstr(moduleName, testvst3::mode::faultAllocation) != nullptr;
+	faultCountClassesMode = wcsstr(moduleName, testvst3::mode::faultCountClasses) != nullptr;
+	throwCountClassesMode = wcsstr(moduleName, testvst3::mode::throwCountClasses) != nullptr;
 	faultInitializeMode = wcsstr(moduleName, testvst3::mode::faultInitialize) != nullptr;
 	faultControllerInitializeMode = wcsstr(moduleName, testvst3::mode::faultControllerInitialize) != nullptr;
 	faultCreateInstanceMode = wcsstr(moduleName, testvst3::mode::faultCreateInstance) != nullptr;
@@ -1759,6 +1782,11 @@ extern "C" __declspec(dllexport) bool ExitDll()
 // In-process test hook: the host test asserts that a multichannel device is
 // served by exactly one full-width component instance rather than several
 // stereo copies.
+extern "C" __declspec(dllexport) int GetModuleInitAttempts()
+{
+	return moduleInitAttempts.load();
+}
+
 extern "C" __declspec(dllexport) int GetAllocationAttempts()
 {
 	return allocationAttempts.load();

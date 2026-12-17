@@ -64,9 +64,12 @@ LineOutcome VSTPluginFilterFactory::createFilter(const wstring& configPath, wstr
 		{
 			create = false;
 			TraceF(L"Adding VST plugin %s", library->getLibPath().c_str());
-			const auto res = VSTPluginLibrary::load(pluginCommand.libraryPath, &file.path).status;
-			if (!AbstractLibrary::succeeded(res))
+			const auto loaded = VSTPluginLibrary::load(pluginCommand.libraryPath, &file.path);
+			if (!loaded.succeeded())
 			{
+				if (loaded.faulted)
+					key.record();
+				const auto res = loaded.status;
 				// These four were already diagnosed, but only into the log. They
 				// are reported now so the Editor can mark the line: a plugin of
 				// the wrong architecture is the single most common VST mistake,

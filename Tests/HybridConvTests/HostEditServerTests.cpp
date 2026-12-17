@@ -24,6 +24,7 @@
 #include "../TestHarness.h"
 #include "Tests/LowIntegrityPipeClient.h"
 #include "Tests/Vst3Bundle.h"
+#include "Vst3ModuleFault.h"
 #include "Tests/TestVst3Plugin/TestVst3Protocol.h"
 #include "asio/HostEditServer.h"
 #include "filters/VSTPluginCommand.h"
@@ -349,6 +350,20 @@ wstring savedState(test::Harness& harness, EditServerFixture& fixture, const wst
 	harness.require(state && !state->empty(), "fixture state is not empty");
 	closeSession(harness, client);
 	return fromWire(*state);
+}
+
+TEST_CASE(HostEditServerTests, openRetriesModuleRefusalsButNotFaults)
+{
+	EditServerFixture fixture;
+	EditClient client = fixture.connect();
+	harness.require(static_cast<bool>(client), "module fault client connects");
+	hello(harness, client);
+	test::checkModuleQuarantine(harness, L"Open-", [&](const wstring& bundle) {
+		const OpenRequest request{48000.0, 2, 0, toWire(commandText(bundle))};
+		expectStatus(harness, requireExchange(harness, client, static_cast<uint32_t>(RequestKind::Open),
+			encodeOpenRequest(request), "module Open"), ReplyStatus::PluginFailed, "Open reports module failure");
+	});
+	closeSession(harness, client);
 }
 
 #ifndef __SANITIZE_ADDRESS__

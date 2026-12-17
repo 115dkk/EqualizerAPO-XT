@@ -42,6 +42,7 @@
 #include "../PluginUiThreadRunner.h"
 #include <stdexcept>
 #include "Tests/Vst3Bundle.h"
+#include "Vst3ModuleFault.h"
 #include "platform/windows/WindowsPath.h"
 #include "Tests/TestVst3Plugin/TestVst3Protocol.h"
 #include "vst/VST3MemoryStream.h"
@@ -588,6 +589,18 @@ TEST_CASE(Vst3HostTests, bringUpRetainsTheInitializationExceptionText)
 	const auto result = vst::bringUpInstance(*second);
 	harness.expectTrue(result.step == vst::BringUpStep::Initialize && result.failure == vst::BringUpFailure::CppException
 		&& result.exceptionText == "second component refused initialization", "the C++ failure preserves what()");
+}
+
+TEST_CASE(Vst3HostTests, theFilterFactoryRetriesModuleRefusalsButNotFaults)
+{
+	VSTPluginFilterFactory factory;
+	test::checkModuleQuarantine(harness, L"Filter-", [&](const wstring& bundle) {
+		wstring command = L"VSTPlugin";
+		wstring parameters = L"Library \"" + bundle + L"\"";
+		auto line = factory.createFilter(L"module-reload.txt", command, parameters);
+		if (!line.filters.empty())
+			line.filters.front()->initialize(48000.0f, 4, {L"L", L"R"});
+	});
 }
 
 #ifndef __SANITIZE_ADDRESS__

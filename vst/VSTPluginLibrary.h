@@ -43,6 +43,7 @@ public:
 	{
 		std::shared_ptr<VSTPluginLibrary> library;
 		InitializeResult status = InitializeResult::LoadingFailed;
+		bool faulted = false;
 		bool succeeded() const { return AbstractLibrary::succeeded(status); }
 	};
 	// Gets the shared library, initializes it and retains a successful load
