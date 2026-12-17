@@ -402,7 +402,7 @@ std::shared_ptr<const IrCacheEntry> loadIrCached(
 			for (size_t i = 0; i < gotFrames; ++i)
 				dst[i] = src[i * channels];
 		};
-		if (channels > 1 && gotFrames * channels >= kIrReadChunkSamples)
+		if (channels > 1 && gotFrames == chunkFrameCapacity)
 			ParallelExecutor::forEach(channels, deinterleaveChannel);
 		else
 			for (unsigned c = 0; c < channels; ++c)
