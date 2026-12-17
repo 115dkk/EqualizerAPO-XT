@@ -39,6 +39,7 @@
 #include "Editor/helpers/VstPanelCall.h"
 #include "Editor/helpers/VstPanelCrashMarker.h"
 #include "vst/VSTStateSemantic.h"
+#include "vst/InstanceBringUp.h"
 #include "vst/PanelOpening.h"
 
 using std::unordered_map;
@@ -245,7 +246,7 @@ void VSTPluginSession::applyLoadResult(AbstractLibrary::InitializeResult result)
 	else
 	{
 		effect = VSTPluginInstance::create(pluginLibrary, VSTPluginInstance::ProcessLevel::User);
-		if (vstPanelCallGuarded([&] { return effect->initialize(); }))
+		if (vst::bringUpInstance(*effect))
 		{
 			effect->setLanguage(QLocale().language() == QLocale::German ? 2 : 1);
 			effect->setAutomateFunc([this]() { onAutomate(); });

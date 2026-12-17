@@ -6,6 +6,7 @@
 
 #include "stdafx.h"
 #include "PanelOpening.h"
+#include "InstanceBringUp.h"
 #include "PluginCallGuard.h"
 
 namespace vst
@@ -14,11 +15,14 @@ PanelOpenResult openPanel(VSTPluginInstance& effect, const PanelProcessFormat& f
 	const PanelOpenSteps& steps, VSTPluginInstance::ProcessingLease& lease)
 {
 	PanelOpenResult result;
-	pluginCallGuarded([&] {
-		result.prepared = effect.prepareForProcessing(format.sampleRate, format.maxBlockFrames,
-			VSTPluginInstance::InputWidth::Float);
-	});
-	if (!pluginCallGuarded(steps.restoreState))
+	const ProcessingSetup setup{format.sampleRate, format.maxBlockFrames, VSTPluginInstance::InputWidth::Float,
+		{}, [&] {
+			steps.restoreState();
+			return VSTPluginInstance::StateRestoreResult{};
+		}, false, true};
+	const auto broughtUp = bringUpInstance(effect, {false, nullptr, &setup});
+	result.prepared = broughtUp.prepared;
+	if (!broughtUp)
 	{
 		result.ending = PanelOpenResult::Ending::RestoreFaulted;
 		return result;

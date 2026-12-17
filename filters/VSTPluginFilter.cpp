@@ -29,6 +29,7 @@
 #include "audio/ChannelLayout.h"
 #include "engine/LatencyMath.h"
 #include "vst/PluginCallGuard.h"
+#include "vst/InstanceBringUp.h"
 #include "dsp/SampleConversion.h"
 #include "VSTPluginFilter.h"
 // After VSTPluginFilter.h: the VST3 SDK defines VST_VERSION, which would
@@ -212,40 +213,31 @@ std::vector<std::wstring> VSTPluginFilter::initialize(float sampleRate, unsigned
 }
 
 bool VSTPluginFilter::negotiateInstance(VSTPluginInstance* effect, unsigned targetChannelCount,
-	const std::vector<std::wstring>& outputChannelNames, bool upmixerLayout)
+	const std::vector<std::wstring>& outputChannelNames, bool upmixerLayout, bool initialize)
 {
 	VSTPluginInstance::NegotiationRequest request;
 	request.contract = busContract;
 	request.channelCount = static_cast<int>(targetChannelCount);
 	request.channelNames = outputChannelNames;
 	request.stereoInput = upmixerLayout;
-	const auto result = effect->negotiate(request);
-	if (!result.accepted)
+	const auto result = vst::bringUpInstance(*effect, {initialize, &request});
+	if (result)
+		return true;
+	if (result.step == vst::BringUpStep::Negotiate)
+	{
 		LogF(L"The VST plugin %s could not negotiate: %s.", libPath.c_str(), result.reason.c_str());
-	return result.accepted;
-}
-
-bool VSTPluginFilter::initializeInstance(VSTPluginInstance* effect)
-{
-	try
-	{
-		if (!effect->initialize())
-		{
-			if (effect->initializationFailure() == VSTPluginInstance::InitializationFailure::StructuredException)
-				return passThrough(L"The VST plugin %s raised a structured exception during initialization; passing audio through.");
-			return passThrough(L"The VST plugin %s refused initialization; passing audio through.");
-		}
+		return false;
 	}
-	catch (const std::exception& e)
+	if (result.failure == vst::BringUpFailure::Refused)
+		return passThrough(L"The VST plugin %s refused initialization; passing audio through.");
+	if (result.failure == vst::BringUpFailure::CppException)
 	{
-		return passThrough(L"The VST plugin %s threw a C++ exception during initialization: %S; passing audio through.", e.what());
-	}
-	catch (...)
-	{
+		if (result.exceptionText)
+			return passThrough(L"The VST plugin %s threw a C++ exception during initialization: %S; passing audio through.",
+				result.exceptionText->c_str());
 		return passThrough(L"The VST plugin %s threw an exception of unknown type during initialization; passing audio through.");
 	}
-
-	return true;
+	return passThrough(L"The VST plugin %s raised a structured exception during initialization; passing audio through.");
 }
 
 bool VSTPluginFilter::createFirstInstance(InitContext& context, const std::vector<std::wstring>& channelNames)
@@ -258,8 +250,6 @@ bool VSTPluginFilter::createFirstInstance(InitContext& context, const std::vecto
 	{
 		return passThrough(L"The VST plugin %s could not allocate its host instance; passing audio through.");
 	}
-	if (!initializeInstance(context.firstEffect.get()))
-		return false;
 
 	// A multichannel-capable plugin must see the full device width before its
 	// channel counts are frozen below. Without this, the stereo probe from
@@ -279,8 +269,12 @@ bool VSTPluginFilter::createFirstInstance(InitContext& context, const std::vecto
 	// the fill (issue #519) are only ever addressed by name.
 	if (!negotiateInstance(context.firstEffect.get(), static_cast<unsigned>(selectedChannelCount),
 		channelNameSlice(channelNames, 0, selectedChannelCount),
-		context.upmixerLayout))
+		context.upmixerLayout, true))
+	{
+		if (skipProcessing)
+			return false;
 		return passThrough(L"The VST plugin %s could not negotiate its buses; passing audio through.");
+	}
 	return true;
 }
 
@@ -357,7 +351,7 @@ bool VSTPluginFilter::createRemainingInstances(InitContext& context, const std::
 	if (requiredEffectCount > 1)
 	{
 		if (!negotiateInstance(context.firstEffect.get(), effectChannelCount,
-			channelNameSlice(channelNames, 0, effectChannelCount), context.upmixerLayout))
+			channelNameSlice(channelNames, 0, effectChannelCount), context.upmixerLayout, false))
 		{
 			return passThrough(L"The VST3 plugin %s rejected its repeated automatic bus layout; passing audio through.");
 		}
@@ -381,14 +375,14 @@ bool VSTPluginFilter::createRemainingInstances(InitContext& context, const std::
 		{
 			return passThrough(L"The VST plugin %s could not allocate instance %Iu; passing audio through.", i);
 		}
-		if (!initializeInstance(effects[i].get()))
-			return false;
 
 		// Every additional instance is brought to the same negotiated layout
 		// as the first one before the consistency check below.
 		if (!negotiateInstance(effects[i].get(), effectChannelCount,
-			channelNameSlice(channelNames, i * effectChannelCount, effectChannelCount), context.upmixerLayout))
+			channelNameSlice(channelNames, i * effectChannelCount, effectChannelCount), context.upmixerLayout, true))
 		{
+			if (skipProcessing)
+				return false;
 			return passThrough(L"The VST3 plugin %s rejected an automatic bus layout on instance %Iu; passing audio through.", i);
 		}
 
@@ -467,40 +461,35 @@ void VSTPluginFilter::prepareForProcessing(float sampleRate, unsigned maxFrameCo
 	// modes raise AVs here. Both testEngineFaultContainment cases require
 	// pass-through and a load-time diagnostic (audit #467 TD-28).
 	// A caught overflow consumes the thread's guard page; re-arm it after SEH unwinds.
-	if (!pluginCallGuarded([&] {
-		bool restoreFailureReported = false;
-		for (size_t i = 0; i < effects.size(); i++)
-		{
-			VSTPluginInstance* effect = effects[i].get();
-
-			if (i == effects.size() - 1 && (selectedChannelCount % effectChannelCount) != 0)
-				effect->setUsedChannelCount(static_cast<int>(selectedChannelCount % effectChannelCount));
-			else
-				effect->setUsedChannelCount(effectChannelCount);
-			if (!effect->prepareForProcessing(sampleRate, maxFrameCount,
-				VSTPluginInstance::InputWidth::Double, processingWorkspace))
-			{
-				passThrough(L"The VST plugin %s could not prepare for processing; passing audio through.");
-				return;
-			}
-			const auto restored = effect->writeToEffect(chunkData, paramMap);
-			if (!restored && !restoreFailureReported)
-			{
+	bool restoreFailureReported = false;
+	for (size_t i = 0; i < effects.size(); i++)
+	{
+		VSTPluginInstance* effect = effects[i].get();
+		if (i == effects.size() - 1 && (selectedChannelCount % effectChannelCount) != 0)
+			effect->setUsedChannelCount(static_cast<int>(selectedChannelCount % effectChannelCount));
+		else
+			effect->setUsedChannelCount(effectChannelCount);
+		const vst::ProcessingSetup setup{sampleRate, static_cast<int>(maxFrameCount),
+			VSTPluginInstance::InputWidth::Double, processingWorkspace,
+			[&] { return effect->writeToEffect(chunkData, paramMap); }, true, false,
+			[&](const wchar_t* reason) {
+				if (restoreFailureReported)
+					return;
 				// Split instances restore the same line; testStateRestoreFailureIsReported
 				// requires one load-time report, never a per-block warning (audit #467 TD-36).
-				LogF(L"The VST plugin %s could not restore its state: %s.", libPath.c_str(), restored.reason);
+				LogF(L"The VST plugin %s could not restore its state: %s.", libPath.c_str(), reason);
 				restoreFailureReported = true;
-			}
-			if (!effect->startProcessing())
-			{
-				passThrough(L"The VST plugin %s could not start processing; passing audio through.");
-				return;
-			}
-		}
-	}))
-	{
-		LogF(L"The VST plugin %s crashed while preparing for processing.", libPath.c_str());
-		skipProcessing = true;
+			}};
+		const auto result = vst::bringUpInstance(*effect, {false, nullptr, &setup});
+		if (result)
+			continue;
+		if (result.failure != vst::BringUpFailure::Refused)
+			passThrough(L"The VST plugin %s crashed while preparing for processing.");
+		else if (result.step == vst::BringUpStep::Prepare)
+			passThrough(L"The VST plugin %s could not prepare for processing; passing audio through.");
+		else
+			passThrough(L"The VST plugin %s could not start processing; passing audio through.");
+		return;
 	}
 }
 

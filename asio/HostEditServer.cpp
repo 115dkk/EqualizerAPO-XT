@@ -20,6 +20,7 @@
 #include "platform/windows/NamedPipeSecurity.h"
 #include "services/logging/Logging.h"
 #include "vst/PluginCallGuard.h"
+#include "vst/InstanceBringUp.h"
 #include "vst/VSTPluginInstance.h"
 #include "vst/VSTPluginLibrary.h"
 #include "vst/winehost/EditWire.h"
@@ -198,14 +199,19 @@ namespace
 			const PluginCallResult result = pluginCallGuarded(call);
 			if (result)
 				return true;
-			LogFStatic(L"VST edit host: %s raised 0x%08lX in %s", fileName.c_str(), result.exceptionCode, step);
+			abandon(step, result.exceptionCode);
+			return false;
+		}
+
+		void abandon(const wchar_t* step, unsigned long exceptionCode)
+		{
+			LogFStatic(L"VST edit host: %s raised 0x%08lX in %s", fileName.c_str(), exceptionCode, step);
 			// audit #669 TD-119: never re-enter a faulted instance, even to
 			// destroy it. A fault during a parameter flush can leave its mutex
 			// locked. Reclaim the host's conversion buffers independently.
 			instance.release();
 			if (workspace)
 				*workspace = {};
-			return false;
 		}
 
 		bool close()
@@ -406,11 +412,9 @@ void HostEditServer::serveSession(const std::shared_ptr<SessionControl>& control
 					break;
 				}
 				auto& candidate = opening.instance;
-				bool initialized = false;
 				if (!opening.guarded(L"create", [&] {
 					candidate = VSTPluginInstance::create(loaded.library, VSTPluginInstance::ProcessLevel::User);
-				}) || !candidate || !opening.guarded(L"initialize", [&] { initialized = candidate->initialize(); })
-					|| !initialized)
+				}) || !candidate)
 				{
 					sendFailure(pipe, ReplyStatus::PluginFailed, L"The plug-in instance could not be initialized.", options_.frameTimeoutMs);
 					break;
@@ -420,29 +424,41 @@ void HostEditServer::serveSession(const std::shared_ptr<SessionControl>& control
 				negotiation.stereoInput = candidateCommand.stereoInput;
 				if (candidateCommand.hasBusContract)
 					negotiation.contract = candidateCommand.busContract;
-				bool accepted = false;
-				if (!opening.guarded(L"negotiate", [&] { accepted = candidate->negotiate(negotiation).accepted; })
-					|| !accepted)
-				{
-					sendFailure(pipe, ReplyStatus::PluginFailed, L"The plug-in refused the requested channel layout.", options_.frameTimeoutMs);
-					break;
-				}
 				opening.workspace = std::make_shared<VSTPluginInstance::ProcessingWorkspace>();
-				bool prepared = false;
-				if (!opening.guarded(L"prepare", [&] {
-					prepared = candidate->prepareForProcessing(static_cast<float>(request->sampleRate), editBlockFrames,
-						VSTPluginInstance::InputWidth::Float, opening.workspace);
-				}) || !prepared)
+				const ::vst::ProcessingSetup setup{static_cast<float>(request->sampleRate), editBlockFrames,
+					VSTPluginInstance::InputWidth::Float, opening.workspace, [&] {
+						return candidate->writeToEffect(candidateCommand.chunkData, candidateCommand.paramMap);
+					}};
+				const auto result = ::vst::bringUpInstance(*candidate, {true, &negotiation, &setup});
+				if (!result)
 				{
-					sendFailure(pipe, ReplyStatus::PluginFailed, L"The plug-in could not prepare for editing.", options_.frameTimeoutMs);
-					break;
-				}
-				bool restored = false;
-				if (!opening.guarded(L"restore", [&] {
-					restored = static_cast<bool>(candidate->writeToEffect(candidateCommand.chunkData, candidateCommand.paramMap));
-				}) || !restored)
-				{
-					sendFailure(pipe, ReplyStatus::PluginFailed, L"The plug-in refused its saved state.", options_.frameTimeoutMs);
+					using Step = ::vst::BringUpStep;
+					const wchar_t* step = L"initialize";
+					const wchar_t* message = L"The plug-in instance could not be initialized.";
+					if (result.step == Step::Negotiate)
+					{
+						step = L"negotiate";
+						message = L"The plug-in refused the requested channel layout.";
+					}
+					else if (result.step == Step::Prepare)
+					{
+						step = L"prepare";
+						message = L"The plug-in could not prepare for editing.";
+					}
+					else if (result.step == Step::Restore)
+					{
+						step = L"restore";
+						message = L"The plug-in refused its saved state.";
+					}
+					if (!result.containedByInstance && result.failure != ::vst::BringUpFailure::Refused)
+					{
+						// Preserve the code the session's SEH guard reports for an
+						// MSVC C++ throw (EH_EXCEPTION_NUMBER in ehdata_values.h).
+						constexpr unsigned long cppExceptionCode = 0xE06D7363;
+						opening.abandon(step, result.failure == ::vst::BringUpFailure::CppException
+							? cppExceptionCode : result.exceptionCode);
+					}
+					sendFailure(pipe, ReplyStatus::PluginFailed, message, options_.frameTimeoutMs);
 					break;
 				}
 				std::wstring name;

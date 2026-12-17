@@ -371,6 +371,9 @@
     <ClInclude Include="vst\PluginCallGuard.h">
       <Filter>vst</Filter>
     </ClInclude>
+    <ClInclude Include="vst\InstanceBringUp.h">
+      <Filter>vst</Filter>
+    </ClInclude>
     <ClInclude Include="vst\PanelOpening.h">
       <Filter>vst</Filter>
     </ClInclude>
@@ -829,6 +832,9 @@
       <Filter>vst</Filter>
     </ClCompile>
     <ClCompile Include="vst\PluginUiThread.cpp">
+      <Filter>vst</Filter>
+    </ClCompile>
+    <ClCompile Include="vst\InstanceBringUp.cpp">
       <Filter>vst</Filter>
     </ClCompile>
     <ClCompile Include="vst\PanelOpening.cpp">

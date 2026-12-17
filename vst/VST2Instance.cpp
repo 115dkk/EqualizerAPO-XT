@@ -485,7 +485,7 @@ VST2Instance::LoadResult VST2Instance::load()
 {
 	LoadResult result = LoadResult::Loaded;
 	// A caught overflow consumes the thread's guard page; re-arm it after SEH unwinds.
-	if (!pluginCallGuarded([&] {
+	const auto guarded = pluginCallGuarded([&] {
 		vst_effect_t* candidate = library->VSTPluginMain(callback);
 		if (candidate == NULL)
 		{
@@ -503,8 +503,12 @@ VST2Instance::LoadResult VST2Instance::load()
 
 			usedChannelCount = max(numInputs(), numOutputs());
 		}
-	}))
+	});
+	if (!guarded)
+	{
+		lastSetupFault = {L"initialize", guarded};
 		result = LoadResult::Crashed;
+	}
 
 	return result;
 }

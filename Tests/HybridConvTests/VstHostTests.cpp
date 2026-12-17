@@ -51,6 +51,7 @@
 #include "vst/PluginResidency.h"
 #include "vst/VSTPluginInstance.h"
 #include "vst/PanelOpening.h"
+#include "vst/InstanceBringUp.h"
 #include "filters/VSTPluginCommand.h"
 #include "filters/VSTPluginFilter.h"
 #include "filters/VSTPluginFilterFactory.h"
@@ -329,6 +330,47 @@ TEST_CASE(VstHostTests, testStateRestoreFailureIsReported)
 	harness.expectTrue(first != wstring::npos && log.find(L"could not restore its state", first + 1) == wstring::npos,
 		"a truncated VST2 chunk logs one failure even with split instances (audit #467 TD-36)");
 	harness.expectTrue(log.find(library->getLibPath()) != wstring::npos, "state restore failure includes the library path");
+}
+
+TEST_CASE(VstHostTests, bringUpRestoresVst2GainAndReportsPreparationAndStateFaults)
+{
+	auto loaded = VSTPluginLibrary::load(exeDirectory() + L"\\TestVst2Plugin.dll");
+	harness.require(loaded.succeeded(), "VST2 bring-up fixture loads");
+	const wstring state = encodeChunk({kChunkMagic, kChunkVersion, 0.5f, 0.0f});
+	const wchar_t* modes[] = {nullptr,
+#ifndef __SANITIZE_ADDRESS__
+		L"prepare", L"state", L"overflow",
+#endif
+	};
+	for (const wchar_t* mode : modes)
+	{
+		auto effect = VSTPluginInstance::create(loaded.library, VSTPluginInstance::ProcessLevel::Realtime);
+		VSTPluginInstance::NegotiationRequest negotiation;
+		const bool overflow = mode && wcscmp(mode, L"overflow") == 0;
+		vst::ProcessingSetup setup{48000.0f, 4, VSTPluginInstance::InputWidth::Float, {}, [&] {
+			if (overflow)
+				RaiseException(EXCEPTION_STACK_OVERFLOW, 0, 0, nullptr);
+			return effect->writeToEffect(state, {});
+		}, true};
+		SetEnvironmentVariableW(L"EAPO_TEST_VST_METADATA", mode);
+		const auto result = vst::bringUpInstance(*effect, {true, &negotiation, &setup});
+		SetEnvironmentVariableW(L"EAPO_TEST_VST_METADATA", nullptr);
+		if (mode)
+		{
+			const auto step = wcscmp(mode, L"prepare") == 0 ? vst::BringUpStep::Prepare : vst::BringUpStep::Restore;
+			const auto failure = overflow ? vst::BringUpFailure::StackOverflow : vst::BringUpFailure::StructuredException;
+			harness.expectTrue(result.step == step && result.failure == failure, "VST2 fault step and kind are distinct");
+			harness.expectEqual(result.exceptionCode, overflow ? EXCEPTION_STACK_OVERFLOW : EXCEPTION_ACCESS_VIOLATION,
+				"the VST2 fault code survives");
+			continue;
+		}
+		harness.require(result && result.prepared && effect->canProcessNow(), "VST2 processing is ready");
+		float sample[] = {0.5f}, left[] = {0.0f}, right[] = {0.0f};
+		float* input[] = {sample, sample};
+		float* output[] = {left, right};
+		harness.require(effect->processBlock(input, output, 1), "the VST2 instance processes a block");
+		harness.expectTrue(left[0] == 0.25f && right[0] == 0.25f, "saved VST2 gain applies to both channels");
+	}
 }
 
 TEST_CASE(VstHostTests, testEngineFaultContainment)

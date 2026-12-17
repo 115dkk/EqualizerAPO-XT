@@ -31,6 +31,7 @@
 #include "vst/VSTPluginLibrary.h"
 #include "vst/VSTPluginInstance.h"
 #include "vst/PanelOpening.h"
+#include "vst/InstanceBringUp.h"
 #include "filters/VSTPluginFilter.h"
 #include "filters/VSTPluginFilterFactory.h"
 // After VSTPluginLibrary.h: the VST3 SDK defines a VST_VERSION macro that
@@ -519,6 +520,73 @@ TEST_CASE(Vst3HostTests, testLaterInitializationFailureKeepsTheConfigurationAndN
 	files.removeAll();
 }
 
+TEST_CASE(Vst3HostTests, bringUpAppliesTheSavedGainToBothChannels)
+{
+	auto library = loadScenarioLibrary(L"BringUpNormal.vst3", L"BringUpNormal.vst3");
+	auto effect = VSTPluginInstance::create(library, VSTPluginInstance::ProcessLevel::Realtime);
+	VSTPluginInstance::NegotiationRequest negotiation;
+	const wstring state = encodeState({testvst3::stateMagic, 0.25});
+	vst::ProcessingSetup setup{48000.0f, 4, VSTPluginInstance::InputWidth::Double, {},
+		[&] { return effect->writeToEffect(state, {}); }, true};
+	const auto result = vst::bringUpInstance(*effect, {true, &negotiation, &setup});
+	harness.require(result && result.prepared && effect->canProcessNow(), "bring-up starts a prepared instance");
+	double left[] = {1.0}, right[] = {-0.5}, outLeft[] = {0.0}, outRight[] = {0.0};
+	double* input[] = {left, right};
+	double* output[] = {outLeft, outRight};
+	harness.require(effect->processBlock(input, output, 1), "the brought-up instance processes a block");
+	harness.expectNear(outLeft[0], 0.25, 0.0, "the restored VST3 gain reaches the left output");
+	harness.expectNear(outRight[0], -0.125, 0.0, "the restored VST3 gain reaches the right output");
+}
+
+TEST_CASE(Vst3HostTests, bringUpNamesTheFailedStepAndDistinguishesRefusalFromFault)
+{
+	using Step = vst::BringUpStep;
+	using Failure = vst::BringUpFailure;
+	struct Scenario { const wchar_t* mode; Step step; Failure failure; };
+	const Scenario scenarios[] = {
+		{testvst3::mode::rejectComponent, Step::Initialize, Failure::Refused},
+		{testvst3::mode::rejectSetup, Step::Prepare, Failure::Refused},
+		{testvst3::mode::refuseState, Step::Restore, Failure::Refused},
+		{testvst3::mode::rejectActive, Step::Start, Failure::Refused},
+		{testvst3::mode::rejectProcessing, Step::Start, Failure::Refused},
+#ifndef __SANITIZE_ADDRESS__
+		{testvst3::mode::faultCreateInstance, Step::Initialize, Failure::StructuredException},
+		{testvst3::mode::faultInitialize, Step::Initialize, Failure::StructuredException},
+		{testvst3::mode::faultControllerInitialize, Step::Initialize, Failure::StructuredException},
+		{testvst3::mode::faultNegotiation, Step::Negotiate, Failure::StructuredException},
+		{testvst3::mode::faultState, Step::Restore, Failure::StructuredException},
+		{testvst3::mode::faultActive, Step::Start, Failure::StructuredException},
+#endif
+	};
+	const wstring state = encodeState({testvst3::stateMagic, 0.25});
+	for (const auto& scenario : scenarios)
+	{
+		auto library = loadScenarioLibrary((wstring(L"BringUp-") + scenario.mode).c_str(), scenario.mode);
+		auto effect = VSTPluginInstance::create(library, VSTPluginInstance::ProcessLevel::Realtime);
+		VSTPluginInstance::NegotiationRequest negotiation;
+		vst::ProcessingSetup setup{48000.0f, 16, VSTPluginInstance::InputWidth::Double, {},
+			[&] { return effect->writeToEffect(state, {}); }, true};
+		const auto result = vst::bringUpInstance(*effect, {true, &negotiation, &setup});
+		harness.expectTrue(result.step == scenario.step && result.failure == scenario.failure,
+			"bring-up reports the failed VST3 step and kind");
+		if (scenario.failure == Failure::StructuredException)
+			harness.expectEqual(result.exceptionCode, EXCEPTION_ACCESS_VIOLATION, "the access violation code survives");
+		if (scenario.failure == Failure::Refused)
+			harness.expectFalse(effect->canProcessNow(), "refused processing is never reported ready");
+	}
+}
+
+TEST_CASE(Vst3HostTests, bringUpRetainsTheInitializationExceptionText)
+{
+	auto library = loadScenarioLibrary(L"BringUpThrow.vst3", testvst3::mode::throwSecondInitialize);
+	auto first = VSTPluginInstance::create(library, VSTPluginInstance::ProcessLevel::User);
+	harness.require(first->initialize(), "the first initialization succeeds");
+	auto second = VSTPluginInstance::create(library, VSTPluginInstance::ProcessLevel::User);
+	const auto result = vst::bringUpInstance(*second);
+	harness.expectTrue(result.step == vst::BringUpStep::Initialize && result.failure == vst::BringUpFailure::CppException
+		&& result.exceptionText == "second component refused initialization", "the C++ failure preserves what()");
+}
+
 TEST_CASE(Vst3HostTests, testEngineFaultContainment)
 {
 #ifndef __SANITIZE_ADDRESS__
@@ -741,28 +809,6 @@ TEST_CASE(Vst3HostTests, testConsecutiveStackOverflowsAreContained)
 	harness.expectTrue(guarantee >= pluginCallStackGuaranteeBytes,
 		"a plug-in call leaves the calling thread with the stack-overflow guarantee");
 #endif
-}
-
-TEST_CASE(Vst3HostTests, testProcessingFailureResults)
-{
-	for (const wchar_t* mode : {L"RejectSetup.vst3", L"RejectActive.vst3", L"RejectProcessing.vst3"})
-	{
-		const wstring bundle = prepareBundle(exeDirectory(), (wstring(L"Audit-") + mode).c_str(), mode);
-		auto library = VSTPluginLibrary::getInstance(bundle);
-		harness.require(VSTPluginLibrary::load(bundle).succeeded(), "lifecycle refusal fixture loads");
-		auto instance = VSTPluginInstance::create(library, VSTPluginInstance::ProcessLevel::Realtime);
-		harness.require(instance->initialize(), "lifecycle refusal instance initializes");
-		harness.require(instance->negotiate({}).accepted, "lifecycle refusal buses negotiate");
-		const bool prepared = instance->prepareForProcessing(48000.0f, 16);
-		if (wcscmp(mode, L"RejectSetup.vst3") == 0)
-			harness.expectFalse(prepared, "setupProcessing refusal reaches prepareForProcessing");
-		else
-		{
-			harness.require(prepared, "activation refusal fixture prepares");
-			harness.expectFalse(instance->startProcessing(), "setActive/setProcessing refusal reaches startProcessing");
-		}
-		harness.expectFalse(instance->canProcessNow(), "refused processing is never reported ready");
-	}
 }
 
 wstring encodeBytes(const std::vector<char>& bytes)
