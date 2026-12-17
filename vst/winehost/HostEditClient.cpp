@@ -197,44 +197,6 @@ void readExact(int descriptor, std::span<uint8_t> bytes, uint64_t deadline)
 		throw TransportFailure("cannot read from the Wine edit relay");
 	}
 }
-
-std::u16string toWireText(std::wstring_view value)
-{
-	std::u16string result;
-	result.reserve(value.size());
-	for (wchar_t wide : value)
-	{
-		char32_t codePoint = static_cast<char32_t>(wide);
-		if constexpr (sizeof(wchar_t) == 2)
-		{
-			result.push_back(static_cast<char16_t>(wide));
-			continue;
-		}
-		if (codePoint > 0x10ffff || (codePoint >= 0xd800 && codePoint <= 0xdfff))
-			codePoint = 0xfffd;
-		if (codePoint <= 0xffff)
-			result.push_back(static_cast<char16_t>(codePoint));
-		else
-		{
-			codePoint -= 0x10000;
-			result.push_back(static_cast<char16_t>(0xd800 + (codePoint >> 10)));
-			result.push_back(static_cast<char16_t>(0xdc00 + (codePoint & 0x3ff)));
-		}
-	}
-	return result;
-}
-
-std::string wireTextToUtf8(std::u16string_view value)
-{
-	std::string bytes;
-	bytes.reserve(value.size() * 2);
-	for (char16_t unit : value)
-	{
-		bytes.push_back(static_cast<char>(unit));
-		bytes.push_back(static_cast<char>(unit >> 8));
-	}
-	return text::toUtf8(text::fromUtf16Le(bytes));
-}
 }
 
 class HostEditClient::Impl
@@ -290,7 +252,7 @@ public:
 		editwire::OpenRequest openRequest;
 		openRequest.sampleRate = sampleRate;
 		openRequest.channels = channels;
-		openRequest.parameters = toWireText(
+		openRequest.parameters = editwire::wideToUtf16(
 			L"Library \"" + text::fromUtf8(guest) + L"\"" + body);
 		const auto payload = editwire::encodeOpenRequest(openRequest);
 		if (!payload)
@@ -402,7 +364,7 @@ private:
 				const auto failure = editwire::decodeFailure(reply);
 				if (!failure)
 					throw TransportFailure("Wine edit host returned a malformed failure reply");
-				throw HostEditError(status, wireTextToUtf8(*failure));
+				throw HostEditError(status, editwire::wireTextToUtf8(*failure));
 			}
 			return reply;
 		}
