@@ -21,6 +21,7 @@
 
 #include "filters/SpatialObjectsCommand.h"
 #include "spatial/ObjectMetadata.h"
+#include "audio/AudioObjectBeds.h"
 #include "spatial/ObjectMixer.h"
 #include "SpatialCaptureFixture.h"
 
@@ -550,6 +551,23 @@ TEST_CASE(EngineOrchestrationTests, testSpatialEngineStaticBed)
 		{L"L", -30}, {L"R", 30}, {L"C", 0}, {L"LFE"}, {L"SL", -90}, {L"SR", 90}, {L"RL", -150},
 		{L"RR", 150}, {L"TFL", -45, 45}, {L"TFR", 45, 45}, {L"TRL", -135, 45}, {L"TRR", 135, 45}
 	}));
+}
+
+// audit #669 TD-145: the Editor's field asks this which speakers a bed lights.
+// Its own table stopped at bit 12, so the beds testSpatialStaticRoutes plays
+// through bits 13 and 17 lit nothing.
+TEST_CASE(EngineOrchestrationTests, testSpatialBedTableNamesEverySpeakerTheMixerRoutes)
+{
+	using audio::objectbeds::feeds;
+	harness.expect(feeds(1u << 1, L"FL") && feeds(1u << 1, L"l"), "front left answers to both spellings");
+	harness.expect(!feeds(1u << 1, L"FR"), "front left does not light front right");
+	harness.expect(feeds(1u << 12, L"TBR") && feeds(1u << 12, L"TRR"), "top back right answers to both spellings");
+	harness.expect(feeds(1u << 13, L"FL") && feeds(1u << 14, L"R"), "bottom front folds onto the front pair");
+	harness.expect(feeds(1u << 15, L"RL") && feeds(1u << 16, L"BR"), "bottom back folds onto the rear pair");
+	harness.expect(feeds(1u << 17, L"BL") && feeds(1u << 17, L"RR"), "back centre lights both rears");
+	harness.expect(!feeds(1u << 17, L"SL"), "back centre does not light a side");
+	harness.expect(!feeds(1u, L"FL") && !feeds(1u << 4, L""), "a dynamic object and an unnamed speaker light nothing");
+	harness.expect(feeds((1u << 3) | (1u << 4), L"LFE"), "a type with several bits lights each of them");
 }
 
 TEST_CASE(EngineOrchestrationTests, testSpatialStaticRoutes)
