@@ -711,6 +711,43 @@ jobs:
   # other job of the run passed. The only job that may write to the
   # repository: it creates the android-v... tag and prerelease and deletes the
   # releases (not the tags) of the older betas.
+      # audit #669 TD-126: the phone layout's one automatic check,
+      # --phone-touch-check (docs/PhoneLayout.md), is part of the Linux host
+      # Editor, which no job built: the sources under Editor/preview were not
+      # even compiled in CI. The host Qt is the one the Android Editor's tools
+      # come from, so the cache the editor job fills is restored here. It is
+      # never saved from here: this job does not build the patched QtGui, and
+      # a cache saved without it would make the editor job rebuild it each run.
+      - name: Restore Qt for the host Editor
+        if: matrix.machine == 'x86_64'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: deps/qt
+          key: android-qt-x86_64-ndk${{ env.ANDROID_NDK_VERSION }}-${{ hashFiles('android/qt.lock', 'android/scripts/install-qt.sh', 'android/scripts/build-qt-patched.sh', 'android/qt-patches/*.patch') }}
+
+      - name: Build the host Editor
+        if: matrix.machine == 'x86_64'
+        shell: bash
+        run: |
+          set -euo pipefail
+          command -v 7z > /dev/null || sudo apt-get install -y --no-install-recommends p7zip-full > /dev/null
+          android/scripts/install-qt.sh
+          mkdir build-host-editor
+          cd build-host-editor
+          "$GITHUB_WORKSPACE/deps/qt/host/x86_64/bin/qmake6" ../Editor/Editor.pro
+          make -j"$(nproc)"
+
+      - name: Run the phone touch check
+        if: matrix.machine == 'x86_64'
+        shell: bash
+        run: |
+          set -euo pipefail
+          export QT_QPA_PLATFORM="offscreen:configfile=$GITHUB_WORKSPACE/Editor/preview/android-screen.json"
+          export XDG_CONFIG_HOME="$RUNNER_TEMP/touch-check-config"
+          mkdir -p "$XDG_CONFIG_HOME"
+          export LD_LIBRARY_PATH="$GITHUB_WORKSPACE/build-host-engine:$GITHUB_WORKSPACE/deps/host/x86_64/lib:$GITHUB_WORKSPACE/deps/qt/host/x86_64/lib"
+          ./build-host-editor/Editor --phone-touch-check
+
   beta-release:
     name: Android beta prerelease
     if: github.event_name == 'workflow_dispatch' && inputs.beta_release && github.ref == 'refs/heads/main'

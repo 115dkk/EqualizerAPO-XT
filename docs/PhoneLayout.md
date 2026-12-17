@@ -286,7 +286,9 @@ proportion, giving the card's drag the head start it has on the phone:
       XDG_CONFIG_HOME=<fresh dir> ./build-host-editor/Editor --phone-touch-check
 
 Each scenario prints a `PHONE_TOUCH ok` or `PHONE_TOUCH FAIL` line, and the
-tool exits with 1 when one failed. With `--touch-gesture` the column and the
+tool exits with 1 when one failed. The `android.yml` workflow builds the host
+Editor and runs this check in its Linux host job (x86_64) on every pull
+request. With `--touch-gesture` the column and the
 list grab the touch gesture with Qt's defaults instead, the shell's setup
 before `PhoneScroll`; the scenarios that drag across a control fail then.
 
