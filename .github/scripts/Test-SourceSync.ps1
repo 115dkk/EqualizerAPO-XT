@@ -98,6 +98,89 @@ if ($missingInEditor.Count -gt 0 -or $omissionsNowInEditor.Count -gt 0 -or $omis
 $sharedCount = $commonSources.Count - $knownEditorOmissions.Count
 Write-Host "Editor.pro compiles all $sharedCount shared engine sources from Common.vcxproj; known omissions: $($knownEditorOmissions.Keys -join ', ')."
 
+# audit #669 TD-132: android/engine/CMakeLists.txt is a third list of the
+# engine's sources, written by hand like Editor.pro's. A source added to
+# Common.vcxproj and forgotten there still builds everywhere; if it is a filter
+# factory that registers itself, its command is simply missing on Android and
+# Linux. So every Common source must be in the CMake list, or have its POSIX
+# counterpart there (XPosix.cpp or XUnix.cpp beside X.cpp, and SendRingPosix
+# for SendRingWin32), or be named below as Windows-only with the reason.
+# A key that ends in '/' covers the sources directly in that folder.
+$windowsOnlyEngineSources = [ordered]@{
+  "stdafx.cpp" = "MSBuild's precompiled-header creator"
+  "asio/AsioRegistration.cpp" = "registers ASIO drivers in the Windows registry"
+  "asio/WrapperRecord.cpp" = "the ASIO wrapper's registry record"
+  "asio/StreamFacts.cpp" = "facts about a running ASIO wrapper stream, read by the Windows tools"
+  "devices/" = "Windows audio endpoints: APO registration, the install check, ASIO and Voicemeeter entries"
+  "diagnostics/benchmark/" = "the Windows benchmark tools; nothing on Android runs them"
+  "platform/windows/" = "Win32 adapters"
+  "services/install/" = "COM self-registration"
+  "services/power/" = "the Windows power scheme"
+  "services/registry/ClsidRegistration.cpp" = "COM class registration"
+  "services/registry/RegistryTransaction.cpp" = "transacted Windows registry writes"
+  "services/registry/WindowsRegistry.cpp" = "the Windows registry itself"
+  "vst/" = "the in-process VST2/VST3 host; Android hosts plug-ins out of process (vst/isolated, vst/winehost)"
+  "filters/VSTPluginFilter.cpp" = "the filter of the in-process VST host"
+  "filters/loudnessCorrection/LoudnessCorrectionFilter.cpp" = "follows the Windows endpoint volume"
+  "filters/loudnessCorrection/VolumeController.cpp" = "reads the Windows endpoint volume"
+  "runtime/concurrency/CorePlacement.cpp" = "Windows CPU sets"
+  "runtime/ipc/EngineBeacon.cpp" = "a Windows named section read by the Windows tools"
+  "runtime/ipc/TailBeacon.cpp" = "a Windows named section read by the engine host"
+  "text/TextFile.cpp" = "whole-file text writing for the Windows registry export"
+}
+$cmakePath = Join-Path $RepoRoot "android" "engine" "CMakeLists.txt"
+# The Pester cases run this script against a minimal fake tree without android/.
+if (Test-Path -LiteralPath $cmakePath) {
+  $cmakeText = Get-Content -LiteralPath $cmakePath -Raw
+  $cmakeSources = @(
+    [regex]::Matches($cmakeText, '\$\{EAPO_ROOT\}/([\w./+-]+\.(?:cpp|c))') |
+      ForEach-Object { $_.Groups[1].Value }
+  )
+  if ($cmakeSources.Count -eq 0) {
+    throw "No `${EAPO_ROOT}/... sources found in $cmakePath, so this lint checked nothing."
+  }
+  # CMake builds on case-sensitive file systems, so the comparison is exact.
+  $cmakeLookup = [System.Collections.Generic.HashSet[string]]::new([string[]]$cmakeSources, [System.StringComparer]::Ordinal)
+  function Test-WindowsOnlyEngineSource {
+    param([string]$Source)
+    if ($windowsOnlyEngineSources.Contains($Source)) { return $true }
+    $slash = $Source.LastIndexOf('/')
+    return $slash -ge 0 -and $windowsOnlyEngineSources.Contains($Source.Substring(0, $slash + 1))
+  }
+  function Test-PosixCounterpart {
+    param([string]$Source)
+    $stem = $Source.Substring(0, $Source.Length - '.cpp'.Length)
+    if ($stem.EndsWith('Win32')) { $stem = $stem.Substring(0, $stem.Length - 'Win32'.Length) }
+    return $cmakeLookup.Contains("${stem}Posix.cpp") -or $cmakeLookup.Contains("${stem}Unix.cpp")
+  }
+  $missingInCmake = @($commonSources | Where-Object {
+    -not $cmakeLookup.Contains($_) -and -not (Test-PosixCounterpart $_) -and -not (Test-WindowsOnlyEngineSource $_)
+  })
+  $staleWindowsOnly = @($windowsOnlyEngineSources.Keys | Where-Object {
+    $key = $_
+    if ($key.EndsWith('/')) {
+      -not ($commonSources | Where-Object { $_.StartsWith($key, [System.StringComparison]::Ordinal) -and $_.IndexOf('/', $key.Length) -lt 0 })
+    } else {
+      $commonSources -cnotcontains $key
+    }
+  })
+  $windowsOnlyNowInCmake = @($commonSources | Where-Object { (Test-WindowsOnlyEngineSource $_) -and $cmakeLookup.Contains($_) })
+  foreach ($source in $missingInCmake) {
+    Write-Host "::error file=android/engine/CMakeLists.txt::Common.vcxproj compiles $source but android/engine/CMakeLists.txt does not. Add it to the engine sources there (or its POSIX counterpart), or record it in `$windowsOnlyEngineSources in .github/scripts/Test-SourceSync.ps1 with the reason it is Windows-only."
+  }
+  foreach ($key in $staleWindowsOnly) {
+    Write-Host "::error file=.github/scripts/Test-SourceSync.ps1::$key is recorded as Windows-only but Common.vcxproj compiles nothing it names. Drop it from `$windowsOnlyEngineSources."
+  }
+  foreach ($source in $windowsOnlyNowInCmake) {
+    Write-Host "::error file=.github/scripts/Test-SourceSync.ps1::$source is recorded as Windows-only but android/engine/CMakeLists.txt compiles it. Drop it from `$windowsOnlyEngineSources so the lint guards it from now on."
+  }
+  if ($missingInCmake.Count -gt 0 -or $staleWindowsOnly.Count -gt 0 -or $windowsOnlyNowInCmake.Count -gt 0) {
+    throw "Common.vcxproj and android/engine/CMakeLists.txt engine source lists are out of sync."
+  }
+  $windowsOnlyCount = @($commonSources | Where-Object { Test-WindowsOnlyEngineSource $_ }).Count
+  Write-Host "android/engine/CMakeLists.txt compiles every Common.vcxproj engine source or its POSIX counterpart; $windowsOnlyCount are recorded as Windows-only."
+}
+
 # Every tracked MSBuild project, imported source list and .filters file is
 # checked (audit #348 TD-74). The hand-written list this replaced named nine
 # projects, so new probes and the product projects outside it went unchecked,
