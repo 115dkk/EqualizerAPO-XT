@@ -11,7 +11,8 @@ their normal behavior.
 `.github/scripts/Test-SourceSync.ps1` checks this list in both directions. It
 recognises literal environment reads in C++ (including `%NAME%` config-path
 fixtures), PowerShell environment-variable reads in root scripts and under
-`.github/scripts`, and the CodeQL workflow read listed below. It does not trace
+`.github/scripts`, shell and Python reads in `android/scripts` and
+`android/runtime`, and the CodeQL workflow read listed below. It does not trace
 variable names assembled at runtime. Compile-time defines are not environment
 variables and do not belong in this list.
 
@@ -209,3 +210,32 @@ Both are kill switches for the field and the control arms of the
 - `EAPO_CODEQL_MODEL_PACK` — set by `codeql.yml` to the path of
   `.github/codeql/eapo-models`, so the analyze step can pass the project's
   CodeQL model pack. Used only inside that workflow.
+
+## Android build scripts
+
+Read by the scripts under `android/scripts` and by `android/runtime/build.py`.
+`android.yml` sets the ones it needs; the rest are for building by hand.
+
+- `EAPO_BUILD_JOBS` - parallel build jobs, 1 to 8, for
+  `build-vst-audio.sh`, `build-host-deps.sh` and `build.py` (its `--jobs`
+  default). Unset, the first and the last use 3 and `build-host-deps.sh` uses
+  the processor count, at most 8. A value outside 1 to 8 stops each of them.
+- `EAPO_DEPS_FORCE` - `1` rebuilds or reinstalls even when the stamp of the
+  last build matches (`build-deps.sh`, `build-host-deps.sh`,
+  `build-vst-audio.sh`, `install-qt.sh`, `build-qt-patched.sh`).
+- `EAPO_QT_DOWNLOADS` - where `install-qt.sh` and `build-qt-patched.sh` keep
+  the downloaded Qt archives; unset, `deps/downloads/qt`.
+- `EAPO_QTGUI_WORK` - the work folder of `build-qt-patched.sh`; unset, a
+  folder under `RUNNER_TEMP` or `/tmp`.
+- `EAPO_VST_AUDIO_SOURCE` - a checkout of the vst-audio sources for
+  `build-vst-audio.sh` to build instead of downloading the pinned archive.
+- `EAPO_VST_AUDIO_OFFLINE` - `1` makes `build-vst-audio.sh` skip installing the
+  Rust toolchain and fetching the crates, and build with what is already on
+  the machine.
+- `EAPO_ANDROID_VERSION_CODE` / `EAPO_ANDROID_VERSION_NAME` - printed by
+  `release-version.sh` for a beta and read by `stage-beta.sh`, which writes
+  them into `android-update.json`.
+- `EAPO_EXPECT_VERSION_CODE` / `EAPO_EXPECT_VERSION_NAME` /
+  `EAPO_EXPECT_SIGNER_SHA256` - what `check-apk.sh` requires of the APK it
+  inspects: the version a beta must carry and the SHA-256 of the one
+  certificate that must have signed it. Unset, those checks are skipped.

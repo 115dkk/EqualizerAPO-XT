@@ -20,7 +20,14 @@ root=$(cd -- "$script_dir/../.." && pwd)
 
 CC=${CC:-cc}
 CXX=${CXX:-c++}
-jobs=${EAPO_BUILD_JOBS:-$(getconf _NPROCESSORS_ONLN)}
+# 1 to 8, the range every script that reads EAPO_BUILD_JOBS accepts
+# (docs/EnvironmentVariables.md). Unset, it is the processor count, at most 8.
+processors=$(getconf _NPROCESSORS_ONLN)
+jobs=${EAPO_BUILD_JOBS:-$(( processors > 8 ? 8 : processors ))}
+if [[ ! "$jobs" =~ ^[1-8]$ ]]; then
+    echo "EAPO_BUILD_JOBS must be 1 to 8" >&2
+    exit 2
+fi
 prefix="$root/deps/host/$machine"
 work="$root/deps/build/host/$machine"
 cache="$root/deps/downloads/android"

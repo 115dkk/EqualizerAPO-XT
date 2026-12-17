@@ -441,6 +441,20 @@ if (Test-Path -LiteralPath $environmentDoc) {
       }
     }
   }
+  # audit #669 TD-174: the Android build scripts read EAPO_* switches too, and
+  # eleven of them were in no list. A shell read is $EAPO_X or ${EAPO_X...};
+  # a Python read goes through os.environ. Comment lines are skipped, so an
+  # example in a script's header does not count as a reader.
+  foreach ($folder in @('android/scripts', 'android/runtime')) {
+    $folderPath = Join-Path $RepoRoot $folder
+    if (-not (Test-Path -LiteralPath $folderPath)) { continue }
+    foreach ($file in @(Get-ChildItem -LiteralPath $folderPath -File | Where-Object { $_.Extension -in '.sh', '.py' })) {
+      $code = (Get-Content -LiteralPath $file.FullName | Where-Object { $_ -notmatch '^\s*#' }) -join "`n"
+      foreach ($match in [regex]::Matches($code, '\$\{?(?<name>EAPO_[A-Z0-9_]+)|os\.environ(?:\.get)?\s*[\[(]\s*[''"](?<name>EAPO_[A-Z0-9_]+)')) {
+        $read[$match.Groups['name'].Value] = "$folder/$($file.Name)"
+      }
+    }
+  }
   # The only workflow-only variable in this catalogue. Check its actual read
   # at its owning location, not assignments or arbitrary mentions in YAML.
   $codeqlPath = Join-Path $RepoRoot '.github' 'workflows' 'codeql.yml'

@@ -21,8 +21,10 @@ prefix="$root/deps/android/$abi"
 cache="$root/deps/downloads/android"
 work="$root/deps/build/android/$abi"
 jobs=${EAPO_BUILD_JOBS:-3}
-if [[ ! "$jobs" =~ ^[1-3]$ ]]; then
-    echo "EAPO_BUILD_JOBS must be 1, 2 or 3" >&2
+# 1 to 8, the range every script that reads EAPO_BUILD_JOBS accepts
+# (docs/EnvironmentVariables.md); the default suits a phone-sized machine.
+if [[ ! "$jobs" =~ ^[1-8]$ ]]; then
+    echo "EAPO_BUILD_JOBS must be 1 to 8" >&2
     exit 2
 fi
 for required in "$tool_bin/${target}${api}-clang" "$tool_bin/${target}${api}-clang++" \
