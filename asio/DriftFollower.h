@@ -39,6 +39,18 @@ namespace eapo::asio::wasapi
 	// before any has been seen. On the maintainer's PC a USB DAC's events came
 	// up to 0.8 ms off and a virtual cable's up to 1.5 ms (#658).
 	constexpr double driftExpectedLateSeconds = 0.002;
+	// A playback event that comes this many device periods after the one
+	// before it is a stall: the stream thread was not run, the playback
+	// events of that time never came, and what the recorder delivered
+	// meanwhile is in the queue on top of the level. The same share of a
+	// period makes an event a slow one in the target's counters.
+	constexpr double driftStallPeriods = 1.75;
+	// How long the level is measured again after a stall before it is
+	// aligned, once. On the reporter's pair of #658 (96 kHz, 512 frames,
+	// 10 ms packets) one stall of 12 ms was trimmed a frame a period for
+	// five and a half seconds, which a sweep timed against its own playback
+	// reads as an input almost 2000 ppm off the output clock.
+	constexpr double driftRecoverySeconds = 0.25;
 
 	// One drain of the recording endpoint (#575). A driver that delivers in
 	// bursts hands over several packets at once with one time between them
@@ -89,6 +101,15 @@ namespace eapo::asio::wasapi
 	// times a sweep against its own playback reads that as a wrong clock
 	// (#658). Only a start that would run dry, or one more than a packet
 	// too full, is aligned, once, by held silence or by a drop.
+	//
+	// The same holds later in the stream. One frame a period is for drift,
+	// which moves the level by a few frames a second at most. A level that
+	// jumps, because the stream thread was not run for some periods or
+	// because the recorder lost a packet, is brought back to the target in
+	// one drop or one stretch of silence, by its mean over a quarter of a
+	// second, so the distance between what is played and what is recorded
+	// is the same after the jump as before it. After a late playback event
+	// that quarter second passes without correction.
 	class DriftFollower
 	{
 	public:
@@ -148,6 +169,11 @@ namespace eapo::asio::wasapi
 		uint64_t repeatedFrames() const noexcept {return repeated_;}
 		uint64_t heldFrames() const noexcept {return held_;}         // silence the end-of-settling alignment held, not the pre-roll
 		double settledLevel() const noexcept {return settledLevel_;} // the mean level of the settling second, before any alignment; 0 until settled
+		// The alignments after a jump of the level, and what they dropped
+		// and held; both are in droppedFrames() and heldFrames() as well.
+		uint64_t realignments() const noexcept {return realignments_;}
+		uint64_t realignedDroppedFrames() const noexcept {return realignedDropped_;}
+		uint64_t realignedHeldFrames() const noexcept {return realignedHeld_;}
 
 	private:
 		enum class Phase
@@ -155,6 +181,7 @@ namespace eapo::asio::wasapi
 			PreRoll,
 			Settling,
 			Following,
+			Recovering,
 		};
 
 		void raiseTarget() noexcept;
@@ -163,6 +190,7 @@ namespace eapo::asio::wasapi
 		unsigned leastMargin() const noexcept;
 		double hysteresis() const noexcept;
 		void startSettling() noexcept;
+		void startRecovering() noexcept;
 		unsigned holdFor(unsigned& remaining) const noexcept;
 
 		unsigned rate_ = 0;
@@ -181,6 +209,13 @@ namespace eapo::asio::wasapi
 		bool bursts_ = false;           // a drain held several packets
 		unsigned settleCalls_ = 1;      // takes in the settling second
 		unsigned calls_ = 0;            // takes seen while settling
+		unsigned recoveryCalls_ = 1;    // takes the level is measured for after a jump
+		unsigned recovered_ = 0;        // takes seen since the jump
+		double recoverySum_ = 0.0;
+		unsigned watched_ = 0;          // takes of the quarter second being watched for a jump
+		double watchSum_ = 0.0;
+		double jumpMean_ = 0.0;         // the mean that showed a jump, which the level is aligned by
+		bool haveJumpMean_ = false;
 		uint64_t preRollCalls_ = 0;
 		unsigned landingHold_ = 0;      // pre-roll: silence still to hold in the event that lands on the target
 		bool landing_ = false;
@@ -197,5 +232,8 @@ namespace eapo::asio::wasapi
 		uint64_t dropped_ = 0;
 		uint64_t repeated_ = 0;
 		uint64_t held_ = 0;
+		uint64_t realignments_ = 0;
+		uint64_t realignedDropped_ = 0;
+		uint64_t realignedHeld_ = 0;
 	};
 }

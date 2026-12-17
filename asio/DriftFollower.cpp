@@ -25,6 +25,8 @@ namespace eapo::asio::wasapi
 		target_ = provisionalTarget_;
 		// One second of takes.
 		settleCalls_ = periodFrames != 0 ? std::max(1u, rate / periodFrames) : 1u;
+		recoveryCalls_ = periodFrames != 0
+			? std::max(1u, static_cast<unsigned>(static_cast<double>(rate) * driftRecoverySeconds / static_cast<double>(periodFrames))) : 1u;
 		alpha_ = rate != 0 ? static_cast<double>(periodFrames) / (static_cast<double>(rate) * driftSmoothingSeconds) : 0.0;
 	}
 
@@ -120,6 +122,14 @@ namespace eapo::asio::wasapi
 		settlingSum_ = 0.0;
 	}
 
+	void DriftFollower::startRecovering() noexcept
+	{
+		phase_ = Phase::Recovering;
+		recovered_ = 0;
+		recoverySum_ = 0.0;
+		haveJumpMean_ = false;
+	}
+
 	unsigned DriftFollower::holdFor(unsigned& remaining) const noexcept
 	{
 		const unsigned hold = std::min(remaining, periodFrames_);
@@ -142,10 +152,17 @@ namespace eapo::asio::wasapi
 
 		// How far the playback events come off their period, until settled.
 		// One arrival bounds it: a single stall is not what every start
-		// should wait for.
-		if (!settled_ && nowNanos != lastEventNanos_ && rate_ != 0)
+		// should wait for. Once settled, an event that comes that late is a
+		// stall.
+		bool stalled = false;
+		if (nowNanos != lastEventNanos_ && rate_ != 0)
 		{
-			if (lastEventNanos_ != 0 && nowNanos > lastEventNanos_)
+			if (lastEventNanos_ != 0 && nowNanos > lastEventNanos_ && settled_)
+			{
+				const double spacing = static_cast<double>(nowNanos - lastEventNanos_) * static_cast<double>(rate_) / 1e9;
+				stalled = spacing > driftStallPeriods * static_cast<double>(devicePeriodFrames_);
+			}
+			else if (lastEventNanos_ != 0 && nowNanos > lastEventNanos_)
 			{
 				const double spacing = static_cast<double>(nowNanos - lastEventNanos_) * static_cast<double>(rate_) / 1e9;
 				// What a recorder that hands over in bursts delivered in
@@ -265,15 +282,85 @@ namespace eapo::asio::wasapi
 			return adjustment;
 		}
 
-		smoothed_ += alpha_ * (level - smoothed_);
-		if (alignmentHold_ != 0)
+		const double band = hysteresis();
+		const double target = static_cast<double>(target_);
+		if (phase_ == Phase::Following)
 		{
-			adjustment.hold = holdFor(alignmentHold_);
-			smoothed_ += static_cast<double>(adjustment.hold);
-			held_ += adjustment.hold;
+			smoothed_ += alpha_ * (level - smoothed_);
+			if (alignmentHold_ != 0)
+			{
+				adjustment.hold = holdFor(alignmentHold_);
+				smoothed_ += static_cast<double>(adjustment.hold);
+				held_ += adjustment.hold;
+				return adjustment;
+			}
+			// A jump no late event announced (the recorder lost a packet):
+			// drift is met a frame at a time as soon as the average leaves
+			// the band, so the level never strays a quarter of an arrival
+			// beyond it by drift. The average cannot show such a jump, because every
+			// frame corrected is taken off it; the plain mean of each
+			// quarter of a second can, and is then what the level is
+			// aligned by.
+			watched_++;
+			watchSum_ += level;
+			const double jump = band + std::max(static_cast<double>(maxPacket_) / 4.0, 16.0);
+			if (stalled)
+			{
+				startRecovering();
+			}
+			else if (watched_ >= recoveryCalls_)
+			{
+				const double mean = watchSum_ / static_cast<double>(watched_);
+				watched_ = 0;
+				watchSum_ = 0.0;
+				if (mean > target + jump || mean < target - jump)
+				{
+					phase_ = Phase::Recovering;
+					jumpMean_ = mean;
+					haveJumpMean_ = true;
+				}
+			}
+		}
+		else if (stalled)
+		{
+			// Another stall while the level is measured: measured anew.
+			startRecovering();
+		}
+		if (phase_ == Phase::Recovering)
+		{
+			double mean = jumpMean_;
+			if (!haveJumpMean_)
+			{
+				recovered_++;
+				recoverySum_ += level;
+				if (recovered_ < recoveryCalls_)
+					return adjustment;
+				mean = recoverySum_ / static_cast<double>(recovered_);
+			}
+			haveJumpMean_ = false;
+			watched_ = 0;
+			watchSum_ = 0.0;
+			phase_ = Phase::Following;
+			smoothed_ = mean;
+			if (mean - target > band)
+			{
+				adjustment.drop = static_cast<unsigned>(mean - target + 0.5);
+				smoothed_ -= static_cast<double>(adjustment.drop);
+				dropped_ += adjustment.drop;
+				realignedDropped_ += adjustment.drop;
+				realignments_++;
+			}
+			else if (target - mean > band)
+			{
+				alignmentHold_ = static_cast<unsigned>(target - mean + 0.5);
+				realignedHeld_ += alignmentHold_;
+				realignments_++;
+				adjustment.hold = holdFor(alignmentHold_);
+				smoothed_ += static_cast<double>(adjustment.hold);
+				held_ += adjustment.hold;
+			}
 			return adjustment;
 		}
-		const double band = hysteresis();
 		if (smoothed_ > static_cast<double>(target_) + band)
 		{
 			smoothed_ -= 1.0;
