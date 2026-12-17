@@ -20,6 +20,7 @@
 #include "devices/DeviceAPOInfo.h"
 #include "runtime/errors/WideError.h"
 #include "services/audio/AudioFormatProbe.h"
+#include "services/logging/Logging.h"
 #include "services/registry/IRegistry.h"
 #include "services/registry/RegistryPaths.h"
 #include "services/registry/RegistrySettings.h"
@@ -66,8 +67,9 @@ QString installedConfigPath()
 				return QDir::toNativeSeparators(QDir(folder).filePath(QStringLiteral("config.txt")));
 		}
 	}
-	catch (const WideError&)
+	catch (const WideError& error)
 	{
+		LogFStatic(L"Benchmark: could not read the installed configuration path: %s", error.getMessage().c_str());
 	}
 	return QString();
 }

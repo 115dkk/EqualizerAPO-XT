@@ -182,6 +182,28 @@ if (-not (Test-Path -LiteralPath $responsePath) -or -not (Test-Path -LiteralPath
     }
 }
 
+# A reader that allows writes but not deletion prevents the final rename.
+# A failed record save must be reported and leave the old document intact.
+$lockedDir = Join-Path $measureDir "locked"
+New-Item -ItemType Directory -Path $lockedDir | Out-Null
+$lockedRecord = Join-Path $lockedDir "probe_record.json"
+Set-Content -LiteralPath $lockedRecord -Value '{"old":true}' -NoNewline -Encoding utf8NoBOM
+$reader = [System.IO.File]::Open($lockedRecord, 'Open', 'Read', 'ReadWrite')
+try {
+    $lockedArguments = $plan.MeasureArguments.Clone()
+    $lockedArguments[1] = $lockedDir
+    $exitCode = Invoke-BenchmarkApp "locked-record" $lockedArguments $plan.TimeoutSeconds.Measure
+} finally {
+    $reader.Dispose()
+}
+if ($exitCode -ne 0 -or -not (Select-String -LiteralPath (Join-Path $OutputDirectory "locked-record.log") `
+        -SimpleMatch "BenchmarkApp probe: record not saved" -Quiet)) {
+    $failures += "measure: the probe did not report the failed record commit"
+}
+if ((Get-Content -LiteralPath $lockedRecord -Raw) -cne '{"old":true}') {
+    $failures += "measure: the failed record commit changed the old document"
+}
+
 # What registers the server with a client: --mcp-config must print a block a
 # client can read, naming this very executable, and --mcp-command the Claude
 # Code command for it.
@@ -439,4 +461,4 @@ if ($failures.Count -gt 0) {
     foreach ($failure in $failures) { Write-Host "::error::BenchmarkApp gate: $failure" }
     throw "BenchmarkApp gate failed: $($failures.Count) check(s)"
 }
-Write-Host "BenchmarkApp gate passed: $shotCount pictures, one measured run, one MCP exchange."
+Write-Host "BenchmarkApp gate passed: $shotCount pictures, two measured runs, one MCP exchange and a blocked-load shutdown."
