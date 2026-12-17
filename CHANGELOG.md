@@ -14,6 +14,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.107.1 — 2026-12-17
+
 - **Android beta: two plug-in import failures now say what went wrong.** When
   an import stopped because another file already had the plug-in's name, or
   because the file name had no letters or digits the app could use, the sheet
