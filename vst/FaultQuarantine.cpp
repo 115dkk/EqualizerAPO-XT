@@ -9,8 +9,8 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <map>
 #include <mutex>
-#include <set>
 #include <span>
 #include <string_view>
 #include <tuple>
@@ -21,10 +21,22 @@ namespace vst
 {
 namespace
 {
+static_assert(std::atomic_bool::is_always_lock_free);
+
 struct Quarantine
 {
 	std::mutex mutex;
-	std::set<FaultKey> keys;
+	std::map<FaultKey, std::shared_ptr<std::atomic_bool>> flags;
+
+	// The caller holds mutex. Allocate before inserting so a failed allocation
+	// cannot leave a null flag in the map.
+	const std::shared_ptr<std::atomic_bool>& flagFor(const FaultKey& key)
+	{
+		auto it = flags.find(key);
+		if (it == flags.end())
+			it = flags.emplace(key, std::make_shared<std::atomic_bool>(false)).first;
+		return it->second;
+	}
 };
 
 Quarantine& quarantine()
@@ -88,7 +100,31 @@ bool FaultKey::quarantined() const
 {
 	auto& cache = quarantine();
 	std::lock_guard lock(cache.mutex);
-	return cache.keys.contains(*this);
+	const auto it = cache.flags.find(*this);
+	return it != cache.flags.end() && it->second->load(std::memory_order_relaxed);
+}
+
+std::shared_ptr<std::atomic_bool> FaultKey::acquireProcessingFlag() const
+{
+	if (empty())
+		return std::make_shared<std::atomic_bool>(false);
+	auto& cache = quarantine();
+	std::lock_guard lock(cache.mutex);
+	return cache.flagFor(*this);
+}
+
+void FaultKey::releaseProcessingFlag(std::shared_ptr<std::atomic_bool>& flag) const
+{
+	if (!flag)
+		return;
+	auto& cache = quarantine();
+	std::lock_guard lock(cache.mutex);
+	flag.reset();
+	// audit #669 TD-90: overlapping configurations share one flag. Only
+	// faulted keys need to survive the last filter using this state.
+	const auto it = cache.flags.find(*this);
+	if (it != cache.flags.end() && it->second.use_count() == 1 && !it->second->load(std::memory_order_relaxed))
+		cache.flags.erase(it);
 }
 
 void FaultKey::record() const noexcept
@@ -99,7 +135,7 @@ void FaultKey::record() const noexcept
 	{
 		auto& cache = quarantine();
 		std::lock_guard lock(cache.mutex);
-		cache.keys.insert(*this);
+		cache.flagFor(*this)->store(true, std::memory_order_relaxed);
 	}
 	catch (...)
 	{

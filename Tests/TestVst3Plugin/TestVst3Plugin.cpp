@@ -1792,6 +1792,11 @@ extern "C" __declspec(dllexport) int GetAllocationAttempts()
 	return allocationAttempts.load();
 }
 
+extern "C" __declspec(dllexport) unsigned GetComponentInitializeCount()
+{
+	return componentInitializeCount;
+}
+
 extern "C" __declspec(dllexport) int GetFaultedTeardownCount()
 {
 	return faultedTeardownCount.load();

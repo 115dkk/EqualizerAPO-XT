@@ -649,6 +649,41 @@ TEST_CASE(Vst3HostTests, repeatedLoadsOfTheSameFaultingLineLeakOnlyOneAllocation
 		"200 unchanged reloads grow private bytes by less than 12 MiB");
 }
 
+TEST_CASE(Vst3HostTests, aProcessFaultBlocksTheNextFilterBeforeTheFirstIsDestroyed)
+{
+	const wstring mode = wstring(L"Overlap-") + testvst3::mode::faultProcess;
+	const auto library = loadScenarioLibrary(L"OverlapBundle.vst3", mode.c_str());
+	const auto attempts = reinterpret_cast<unsigned (*)()>(GetProcAddress(
+		GetModuleHandleW(mode.c_str()), "GetComponentInitializeCount"));
+	harness.require(attempts != nullptr, "the fixture counts component initializations");
+	VSTPluginFilterFactory factory;
+	const auto load = [&](const wstring& state) {
+		wstring command = L"VSTPlugin", parameters = L"Library \"" + library->getLibPath() + L"\"" + state;
+		auto line = factory.createFilter(L"overlap.txt", command, parameters);
+		harness.require(line.filters.size() == 1, "the line retains a filter for pass-through");
+		line.filters.front()->initialize(48000.0f, 4, {L"L", L"R"});
+		return std::move(line.filters.front());
+	};
+	auto first = load(L"");
+	harness.requireEqual(attempts(), 1u, "the first filter initializes the component");
+	double left = 0.25, right = -0.5, outLeft = 0.0, outRight = 0.0;
+	double* input[] = {&left, &right};
+	double* output[] = {&outLeft, &outRight};
+	first->process(output, input, 1);
+	harness.expectTrue(outLeft == left && outRight == right, "the faulting block passes through");
+	auto next = load(L"");
+	harness.expectEqual(attempts(), 1u, "a process fault blocks reinitialization before the old filter is destroyed");
+	outLeft = outRight = 0.0;
+	next->process(output, input, 1);
+	harness.expectTrue(outLeft == left && outRight == right, "the replacement filter passes both channels through");
+	auto changed = load(L" Gain 0.25");
+	harness.expectEqual(attempts(), 2u, "a different state still initializes while both filters are alive");
+	first.reset();
+	next.reset();
+	auto later = load(L"");
+	harness.expectEqual(attempts(), 2u, "the fault remains recorded after the last matching filter is destroyed");
+}
+
 TEST_CASE(Vst3HostTests, aPrepareFaultNeverCallsVst3TerminateOrRelease)
 {
 	for (const wchar_t* mode : {testvst3::mode::throwPrepare, testvst3::mode::faultPrepare})

@@ -95,6 +95,7 @@ private:
 	std::shared_ptr<VSTPluginLibrary> library;
 	std::wstring libPath;
 	vst::FaultKey faultKey;
+	std::shared_ptr<std::atomic_bool> processFault;
 	std::wstring chunkData;
 	std::unordered_map<std::wstring, float> paramMap;
 	size_t channelCount = 0;

@@ -6,7 +6,9 @@
 
 #pragma once
 
+#include <atomic>
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <unordered_map>
 
@@ -25,6 +27,8 @@ public:
 	bool empty() const { return path.empty(); }
 	bool quarantined() const;
 	void record() const noexcept;
+	std::shared_ptr<std::atomic_bool> acquireProcessingFlag() const;
+	void releaseProcessingFlag(std::shared_ptr<std::atomic_bool>& flag) const;
 	bool operator<(const FaultKey& other) const;
 
 private:

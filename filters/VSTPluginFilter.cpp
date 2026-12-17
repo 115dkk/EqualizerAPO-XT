@@ -121,7 +121,8 @@ std::vector<std::wstring> VSTPluginFilter::initialize(float sampleRate, unsigned
 	skipProcessing = false;
 	if (faultKey.empty())
 		faultKey = vst::FaultKey(ConfigFileReference::library(L"", libPath, L"").path, chunkData, paramMap);
-	if (faultKey.quarantined())
+	processFault = faultKey.acquireProcessingFlag();
+	if (processFault->load(std::memory_order_relaxed))
 	{
 		passThrough(L"The VST plugin %s crashed earlier with this state and was not loaded again; "
 			L"restart the audio service or change the plug-in file or its settings to retry.");
@@ -593,6 +594,7 @@ void VSTPluginFilter::process(double** output, double** input, unsigned frameCou
 			// audio thread, while the stream is already glitching), and the CRT state
 			// this handler would re-enter is exactly what the plugin just faulted
 			// inside. The fault repeats per block, so a one-shot flag loses nothing.
+			processFault->store(true, std::memory_order_relaxed);
 			reportCrash = false;
 
 			// Audit #250 F032: stop re-entering the plugin that just faulted -
@@ -755,7 +757,6 @@ void VSTPluginFilter::cleanup()
 	// a fresh fault; cleanup() runs at the start of initialize() and at teardown.
 	if (!reportCrash)
 	{
-		faultKey.record();
 		// audit #669 TD-90: the deferred flag identifies the line, not
 		// which split instance crashed. Do not re-enter any of them.
 		for (const auto& effect : effects)
@@ -778,6 +779,7 @@ void VSTPluginFilter::cleanup()
 	for (const auto& effect : effects)
 		effect->stopProcessingSafely();
 	effects.clear();
+	faultKey.releaseProcessingFlag(processFault);
 	effectInputCount = 0;
 	effectOutputCount = 0;
 	effectChannelCount = 0;
