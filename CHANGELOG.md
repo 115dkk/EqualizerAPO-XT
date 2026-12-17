@@ -14,6 +14,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.105.0 — 2026-12-17
+
 - **An ASIO buffer size for programs that do not choose one.** Some programs
   (REW among them) take the buffer size an ASIO driver suggests and offer no
   way to change it. The Editor's Troubleshooting menu now has **ASIO buffer**:
