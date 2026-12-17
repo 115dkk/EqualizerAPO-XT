@@ -140,7 +140,7 @@ void SessionCore::prepare(void* mapping, size_t bytes, uint32_t rate,
 		engine_ = std::make_unique<FilterEngine>();
 	}
 	EngineSetup setup{
-		.host = EngineHost::AsioHost,
+		.host = EngineHost::Android,
 		.sampleRate = static_cast<float>(rate),
 		.inputChannelCount = 2,
 		.realChannelCount = 2,

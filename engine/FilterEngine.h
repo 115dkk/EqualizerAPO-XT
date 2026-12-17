@@ -54,9 +54,11 @@ enum class EngineHost
 	Apo,
 	AsioHost,
 	Benchmark,
+	// Editor identifies analysis even in VST tests; Test identifies the generic fixture (audit #669 TD-153).
 	Editor,
 	VoicemeeterClient,
-	Test
+	Test,
+	Android
 };
 
 class RequiredEngineHost
