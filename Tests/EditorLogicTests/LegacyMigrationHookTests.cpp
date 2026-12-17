@@ -178,7 +178,7 @@ TEST_CASE(EditorLogicTests, testLegacyMigrationHookUsesVerifiedCallerOrFallsBack
 	if (AudioEngineAccess::isElevated())
 	{
 		expectTrue(outcome == L"failed", QStringLiteral("prepare rejects elevated token"));
-		std::puts("SKIP: unelevated prepare assertions (process elevated)");
+		harness.skip("the process is elevated; the unelevated prepare assertions were skipped");
 		return;
 	}
 	expectTrue(outcome == L"adopt", QStringLiteral("unelevated prepare succeeds"));
@@ -413,7 +413,7 @@ TEST_CASE(EditorLogicTests, testConfigHandleGrantRejectsJunctionsAndPreservesChi
 	else
 	{
 		expectTrue(result == Grant::Failed, QStringLiteral("owned-folder grant refuses elevated token"));
-		std::puts("SKIP: owned-folder grant assertions (process elevated)");
+		harness.skip("the process is elevated; the owned-folder grant assertions were skipped");
 	}
 	expectTrue(daclBytes(target) == outsideBefore, QStringLiteral("junction target DACL unchanged"));
 	std::puts("Config owned grant: junction target unchanged");
@@ -435,7 +435,7 @@ TEST_CASE(EditorLogicTests, testOwnedFileGrantGivesTheAudioEngineReadAccess)
 	if (AudioEngineAccess::isElevated())
 	{
 		expectTrue(result == Grant::Failed, QStringLiteral("owned-file grant refuses elevated token"));
-		std::puts("SKIP: owned-file grant assertions (process elevated)");
+		harness.skip("the process is elevated; the owned-file grant assertions were skipped");
 		return;
 	}
 	expectTrue(result == Grant::Applied, QStringLiteral("unelevated owned-file grant applied"));

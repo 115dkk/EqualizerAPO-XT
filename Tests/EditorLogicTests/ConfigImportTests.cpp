@@ -314,7 +314,7 @@ TEST_CASE(EditorLogicTests, testPluginBundleUnreadableResourcesBlockImportButKee
 	});
 	if (!changeAccess(QStringLiteral("/deny"), QStringLiteral("*S-1-1-0:(RD)")))
 	{
-		qInfo("SKIP bundle unreadable resources: could not deny directory listing");
+		harness.skip("the directory listing could not be denied; the unreadable-resources check was skipped");
 		return;
 	}
 	qInfo("Bundle unreadable resources: directory listing deny applied");
