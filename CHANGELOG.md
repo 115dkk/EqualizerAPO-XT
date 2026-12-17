@@ -14,6 +14,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.104.1 — 2026-12-17
+
 - **Two-device ASIO entries: a late buffer no longer skews a measurement for
   seconds.** When the program's audio thread was not run in time (REW at
   512 frames and 96 kHz in the report), the microphone's audio of that time
