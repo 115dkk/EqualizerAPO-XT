@@ -335,6 +335,7 @@ MainWindow::MainWindow(QDir configDir, UpdateSession* updateSession, QWidget* pa
 	ui->menuConvolutionOptions->setToolTipsVisible(true);
 	ui->menuCpuOptions->setToolTipsVisible(true);
 	connect(ui->menuSettings, &QMenu::aboutToShow, this, &MainWindow::refreshEngineOptions);
+	connect(ui->menuTroubleshooting, &QMenu::aboutToShow, this, &MainWindow::refreshEngineOptions);
 	setupAsioLoopbackChannels();
 	setupAsioBuffer();
 	// A processor whose cores are all of one kind has no efficiency cores to

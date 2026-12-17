@@ -45,6 +45,11 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
   Checked with test plug-ins that crash at each of those calls; not checked
   inside a real `audiodg.exe`.
   ([#670](https://github.com/115dkk/EqualizerAPO-XT/pull/670))
+- **You can retry VST plug-ins that crash while processing audio.** Turn on
+  **Troubleshooting > Reload plug-ins that crashed while processing** in the
+  Editor to load a fresh copy whenever the configuration changes. This is off
+  by default. Each crashed copy keeps its memory until the audio service
+  restarts. The option does not apply to crashes during startup. (#PR)
 - **A configuration file that cannot be read keeps the running configuration.**
   When `config.txt` failed to read after it was opened, or was larger than
   16 MiB, the engine applied an empty configuration and the sound went back to
