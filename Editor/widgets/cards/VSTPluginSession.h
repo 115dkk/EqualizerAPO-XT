@@ -37,6 +37,7 @@
 #include <QString>
 
 #include "Editor/helpers/PanelPreviewFeeder.h"
+#include "Editor/helpers/PluginLoadQueue.h"
 #include "Editor/widgets/cards/VSTAutomatedRead.h"
 #include "Editor/widgets/cards/VSTPanelIntent.h"
 #include "vst/VSTPluginInstance.h"
@@ -178,7 +179,7 @@ private:
 	// exists; emits statusChanged. Only for a library that needs no file
 	// system work (none selected, or held by this process already).
 	void initPlugin();
-	void applyLoadResult(AbstractLibrary::InitializeResult result);
+	void applyLoadResult(PluginLoadQueue::Result load);
 	// Runs after every requested load: the row refreshes, then whatever the
 	// user asked for while it loaded happens.
 	void finishLoad();

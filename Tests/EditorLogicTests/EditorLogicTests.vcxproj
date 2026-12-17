@@ -290,6 +290,17 @@
     <ClInclude Include="..\..\Editor\analysis\ImpulseMeasurement.h" />
     <ClInclude Include="..\..\Editor\widgets\subwooferrouting\SubwooferRoutingStateReads.h" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\TestVst3Plugin\TestVst3Plugin.vcxproj">
+      <Project>{A8D60A6B-509B-47DB-8E42-673E67EF3A16}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+      <LinkLibraryDependencies>false</LinkLibraryDependencies>
+    </ProjectReference>
+  </ItemGroup>
+  <Target Name="CopyTestVst3Plugin" AfterTargets="Build">
+    <Copy SourceFiles="$(MSBuildThisFileDirectory)..\TestVst3Plugin\$(Platform)\$(Configuration)\TestVst3Plugin.vst3"
+          DestinationFiles="$(OutDir)TestVst3PluginModule.vst3" />
+  </Target>
   <Import Project="..\..\services\install\InstallSources.props" />
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

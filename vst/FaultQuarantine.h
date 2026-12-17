@@ -21,6 +21,14 @@ namespace vst
 class FaultKey
 {
 public:
+	// audit #669 TD-90: rows sharing a queued module load supply their
+	// own state without copying entire chunks onto the loader thread.
+	struct State
+	{
+		State(const std::wstring& chunk, const std::unordered_map<std::wstring, float>& parameters);
+		uint64_t hash;
+	};
+	FaultKey withState(State requested) const;
 	FaultKey() = default;
 	FaultKey(const JudgedPath& module, const std::wstring& chunk,
 		const std::unordered_map<std::wstring, float>& parameters);

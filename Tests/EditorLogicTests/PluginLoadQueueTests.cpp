@@ -6,12 +6,86 @@
 
 #include "EditorLogicTestSupport.h"
 #include "Editor/helpers/PluginLoadQueue.h"
+#include "../HybridConvTests/Vst3ModuleFault.h"
 
 #include <QCoreApplication>
 #include <QEventLoop>
 #include <QTemporaryDir>
 #include <QThread>
 #include <QTimer>
+
+TEST_CASE(EditorLogicTests, editorRetriesModuleRefusalsButNotModuleFaults)
+{
+	test::checkModuleQuarantine(harness, L"Editor-", [](const std::wstring& bundle) {
+		const auto library = VSTPluginLibrary::getInstance(bundle);
+		PluginLoadQueue::enqueue(library, {{}, {}}, [](PluginLoadQueue::Result result) {
+			expectFalse(AbstractLibrary::succeeded(result.status), "the module cannot be loaded");
+		});
+		requireTrue(PluginLoadQueue::waitForPendingLoads(20000), "the module request completed");
+	});
+}
+
+TEST_CASE(EditorLogicTests, rebuildingRowsRetriesARefusedComponent)
+{
+	const auto bundle = test::prepareVst3Bundle(pathutil::exeDirectory(), L"TestVst3PluginModule.vst3",
+		L"EditorRefused.vst3", testvst3::mode::rejectComponent);
+	requireTrue(!bundle.empty(), "the refusal fixture is staged");
+	const auto library = VSTPluginLibrary::getInstance(bundle);
+	for (int i = 0; i < 2; ++i)
+	{
+		auto load = PluginLoadQueue::loadNow(library, {{}, {}});
+		expectFalse(static_cast<bool>(load.createInstance(library)), "a refusal leaves the row unloaded");
+		expectFalse(load.key.quarantined(), "a refusal does not quarantine the plug-in");
+	}
+	const auto attempts = reinterpret_cast<unsigned (*)()>(GetProcAddress(
+		GetModuleHandleW(testvst3::mode::rejectComponent), "GetComponentInitializeCount"));
+	requireTrue(attempts != nullptr, "the fixture counts component initializations");
+	harness.expectEqual(attempts(), 2u, "the second row retries a refused initialization");
+}
+
+#ifndef __SANITIZE_ADDRESS__
+TEST_CASE(EditorLogicTests, rebuildingRowsInitializesAFaultingPluginOnlyOncePerState)
+{
+	const auto bundle = test::prepareVst3Bundle(pathutil::exeDirectory(), L"TestVst3PluginModule.vst3",
+		L"EditorAllocation.vst3", testvst3::mode::faultAllocation);
+	requireTrue(!bundle.empty(), "the allocation fixture is staged");
+	const auto library = VSTPluginLibrary::getInstance(bundle);
+	const auto rebuild = [&](const std::wstring& chunk = L"saved") {
+		PluginLoadQueue::enqueue(library, {chunk, {{L"Gain", 0.25f}}}, [library](PluginLoadQueue::Result result) {
+			expectFalse(static_cast<bool>(result.createInstance(library)), "the faulting instance cannot initialize");
+		});
+	};
+	PluginLoadQueue::holdLoads();
+	rebuild();
+	rebuild();
+	PluginLoadQueue::releaseLoads();
+	requireTrue(PluginLoadQueue::waitForPendingLoads(20000), "both rows received the shared load");
+	const auto attempts = reinterpret_cast<int (*)()>(GetProcAddress(
+		GetModuleHandleW(testvst3::mode::faultAllocation), "GetAllocationAttempts"));
+	requireTrue(attempts != nullptr, "the fixture counts initialization attempts");
+	expectEqual(attempts(), 1, "two rows sharing a load initialize the faulting instance once");
+	for (int i = 0; i < 3; ++i)
+	{
+		rebuild();
+		requireTrue(PluginLoadQueue::waitForPendingLoads(20000), "the rebuilt row received its result");
+	}
+	expectEqual(attempts(), 1, "rebuilding a row does not repeat the faulting allocation");
+	const auto file = ConfigFileReference::library(L"", bundle, L"");
+	expectTrue(vst::FaultKey(file.path, L"saved", {{L"Gain", 0.25f}}).quarantined(), "the engine sees the same fault");
+	PluginLoadQueue::holdLoads();
+	rebuild();
+	rebuild(L"changed");
+	PluginLoadQueue::releaseLoads();
+	requireTrue(PluginLoadQueue::waitForPendingLoads(20000), "both states received their results");
+	expectEqual(attempts(), 2, "only the changed chunk retries in a shared load");
+	auto cached = PluginLoadQueue::loadNow(library, {L"saved", {{L"Gain", 0.25f}}});
+	expectFalse(static_cast<bool>(cached.createInstance(library)), "the synchronous load also skips the fault");
+	expectEqual(attempts(), 2, "the already loaded module does not bypass quarantine");
+	auto changed = PluginLoadQueue::loadNow(library, {L"saved", {{L"Gain", 0.5f}}});
+	expectFalse(static_cast<bool>(changed.createInstance(library)), "the changed parameters still fault");
+	expectEqual(attempts(), 3, "changing just a parameter allows a retry");
+}
+#endif
 
 TEST_CASE(EditorLogicTests, testPluginLoadsDeliverInOrderAndShutdownCancelsHeldRequests)
 {
@@ -26,17 +100,17 @@ TEST_CASE(EditorLogicTests, testPluginLoadsDeliverInOrderAndShutdownCancelsHeldR
 	bool onMain = true;
 	bool missing = true;
 	const auto record = [&](QChar tag) {
-		return [&, tag](Result result) {
+		return [&, tag](PluginLoadQueue::Result result) {
 			onMain = onMain && QThread::isMainThread();
-			missing = missing && result == Result::FileNotFound;
+			missing = missing && result.status == Result::FileNotFound;
 			order.append(tag);
 		};
 	};
 
 	PluginLoadQueue::holdLoads();
-	PluginLoadQueue::enqueue(first, record('A'));
-	PluginLoadQueue::enqueue(second, record('B'));
-	PluginLoadQueue::enqueue(first, record('C'));
+	PluginLoadQueue::enqueue(first, {{}, {}}, record('A'));
+	PluginLoadQueue::enqueue(second, {{}, {}}, record('B'));
+	PluginLoadQueue::enqueue(first, {{}, {}}, record('C'));
 	expectTrue(PluginLoadQueue::isPending(first.get()) && PluginLoadQueue::isPending(second.get()),
 		"both libraries are pending while the loader is held");
 	expectEqual(PluginLoadQueue::pendingCount(), 2, "two requests for the first library share one load");
@@ -51,13 +125,13 @@ TEST_CASE(EditorLogicTests, testPluginLoadsDeliverInOrderAndShutdownCancelsHeldR
 	expectEqual(PluginLoadQueue::pendingCount(), 0, "delivery drains the queue");
 
 	PluginLoadQueue::holdLoads();
-	PluginLoadQueue::enqueue(first, record('D'));
+	PluginLoadQueue::enqueue(first, {{}, {}}, record('D'));
 	expectTrue(PluginLoadQueue::shutdown(), "shutdown joins the held loader");
 	expectFalse(PluginLoadQueue::isPending(first.get()), "shutdown drops the held request");
 	QEventLoop wait;
 	bool rejected = false;
-	PluginLoadQueue::enqueue(second, [&](Result result) {
-		rejected = result == Result::LoadingFailed && QThread::isMainThread();
+	PluginLoadQueue::enqueue(second, {{}, {}}, [&](PluginLoadQueue::Result result) {
+		rejected = result.status == Result::LoadingFailed && QThread::isMainThread();
 		wait.quit();
 	});
 	QTimer::singleShot(20000, &wait, &QEventLoop::quit);

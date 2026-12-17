@@ -33,13 +33,11 @@
 #include "services/security/AudioEngineAccess.h"
 #include "Editor/guis/VSTPluginFilterGUIDialog.h"
 #include "Editor/helpers/BackgroundProbe.h"
-#include "Editor/helpers/PluginLoadQueue.h"
 #include "Editor/helpers/VstChunkScan.h"
 #include "Editor/helpers/VstChunkState.h"
 #include "Editor/helpers/VstPanelCall.h"
 #include "Editor/helpers/VstPanelCrashMarker.h"
 #include "vst/VSTStateSemantic.h"
-#include "vst/InstanceBringUp.h"
 #include "vst/PanelOpening.h"
 
 using std::unordered_map;
@@ -161,7 +159,7 @@ void VSTPluginSession::initPlugin()
 	// releasing either, and every later load would wait for good. A fault while
 	// loading ends the Editor, and its crash report names the plug-in
 	// (audit #566 TD-90).
-	applyLoadResult(VSTPluginLibrary::load(pluginLibrary->getLibPath()).status);
+	applyLoadResult(PluginLoadQueue::loadNow(pluginLibrary, {currentChunkData, currentParamMap}));
 }
 
 void VSTPluginSession::requestPlugin()
@@ -193,11 +191,11 @@ void VSTPluginSession::requestPlugin()
 
 	const unsigned generation = loadGeneration;
 	QPointer<VSTPluginSession> guard(this);
-	PluginLoadQueue::enqueue(pluginLibrary, [guard, generation](AbstractLibrary::InitializeResult result) {
+	PluginLoadQueue::enqueue(pluginLibrary, {currentChunkData, currentParamMap}, [guard, generation](PluginLoadQueue::Result result) {
 		if (guard.isNull() || guard->loadGeneration != generation)
 			return;
 		guard->currentStatus.loading = false;
-		guard->applyLoadResult(result);
+		guard->applyLoadResult(std::move(result));
 		guard->finishLoad();
 	});
 }
@@ -212,10 +210,12 @@ bool VSTPluginSession::waitForPendingLoads(int timeoutMs)
 	return PluginLoadQueue::waitForPendingLoads(timeoutMs);
 }
 
-void VSTPluginSession::applyLoadResult(AbstractLibrary::InitializeResult result)
+void VSTPluginSession::applyLoadResult(PluginLoadQueue::Result load)
 {
 	const bool card = row == Row::Card;
 	currentStatus = Status();
+	effect = load.createInstance(pluginLibrary);
+	const auto result = load.status;
 	if (!AbstractLibrary::succeeded(result))
 	{
 		currentStatus.critical = true;
@@ -251,8 +251,7 @@ void VSTPluginSession::applyLoadResult(AbstractLibrary::InitializeResult result)
 	}
 	else
 	{
-		effect = VSTPluginInstance::create(pluginLibrary, VSTPluginInstance::ProcessLevel::User);
-		if (vst::bringUpInstance(*effect))
+		if (effect)
 		{
 			effect->setLanguage(QLocale().language() == QLocale::German ? 2 : 1);
 			effect->setAutomateFunc([this]() { onAutomate(); });
@@ -262,7 +261,6 @@ void VSTPluginSession::applyLoadResult(AbstractLibrary::InitializeResult result)
 		}
 		else
 		{
-			effect.reset();
 			currentStatus.critical = true;
 			currentStatus.text = QCoreApplication::translate("VSTPluginFilterGUI", "Plugin crashed during initialization.");
 		}

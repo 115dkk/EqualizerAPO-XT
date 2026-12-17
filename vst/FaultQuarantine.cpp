@@ -74,6 +74,18 @@ uint64_t hashState(const std::wstring& chunk, const std::unordered_map<std::wstr
 }
 }
 
+FaultKey::State::State(const std::wstring& chunk, const std::unordered_map<std::wstring, float>& parameters)
+	: hash(hashState(chunk, parameters))
+{
+}
+
+FaultKey FaultKey::withState(State requested) const
+{
+	FaultKey key = *this;
+	key.state = requested.hash;
+	return key;
+}
+
 FaultKey::FaultKey(const JudgedPath& module, const std::wstring& chunk,
 	const std::unordered_map<std::wstring, float>& parameters)
 	: path(std::filesystem::path(module.path()).lexically_normal().wstring()), state(hashState(chunk, parameters))
