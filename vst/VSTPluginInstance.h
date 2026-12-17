@@ -61,6 +61,7 @@ public:
 		StructuredException
 	};
 	bool initialize();
+	const PluginSetupFault& setupFault() const { return lastSetupFault; }
 	virtual InitializationFailure initializationFailure() const {return InitializationFailure::Refused;}
 
 	virtual int numInputs() const = 0;
@@ -232,6 +233,8 @@ public:
 	void setSizeWindowFunc(std::function<void(int, int)> func) { sizeWindowFunc = std::move(func); }
 
 protected:
+	PluginSetupFault lastSetupFault{};
+	virtual void detachAfterSetupFault() {}
 	virtual bool initializeImpl() = 0;
 	virtual bool prepareProcessingImpl(float sampleRate, int blockSize) = 0;
 	// Derived destructors call this before releasing any plug-in object; the

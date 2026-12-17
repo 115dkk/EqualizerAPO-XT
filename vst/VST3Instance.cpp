@@ -36,7 +36,9 @@ using namespace Steinberg;
 using namespace Steinberg::Vst;
 
 bool VST3Instance::initializeImpl()
+try
 {
+	lastInitializationFailure = InitializationFailure::Refused;
 	vst3HostContext = IPtr<VST3HostContext>::adopt(new VST3HostContext(this));
 
 	const PClassInfo& classInfo = library->getVST3ClassInfo();
@@ -44,10 +46,9 @@ bool VST3Instance::initializeImpl()
 	TUID componentIid;
 	IComponent::iid.toTUID(componentIid);
 	IComponent* rawComponent = NULL;
-	const tresult componentResult = library->getFactory()->createInstance(
-		componentId,
-		componentIid,
-		(void**)&rawComponent);
+	const tresult componentResult = pluginSetupCall(L"createInstance(component)", [&] {
+		return library->getFactory()->createInstance(componentId, componentIid, (void**)&rawComponent);
+	});
 	vst3Component = IPtr<IComponent>::adopt(rawComponent);
 	if (componentResult != kResultOk || vst3Component == NULL)
 	{
@@ -55,8 +56,10 @@ bool VST3Instance::initializeImpl()
 		return false;
 	}
 
-	vst3Component->setIoMode(kSimple);
-	if (vst3Component->initialize(static_cast<IHostApplication*>(vst3HostContext.get())) != kResultOk)
+	pluginSetupCall(L"setIoMode", [&] { return vst3Component->setIoMode(kSimple); });
+	if (pluginSetupCall(L"IComponent::initialize", [&] {
+		return vst3Component->initialize(static_cast<IHostApplication*>(vst3HostContext.get()));
+	}) != kResultOk)
 	{
 		LogF(L"Could not initialize IComponent of VST3 plugin %s.", library->getLibPath().c_str());
 		return false;
@@ -66,7 +69,9 @@ bool VST3Instance::initializeImpl()
 	TUID processorIid;
 	IAudioProcessor::iid.toTUID(processorIid);
 	IAudioProcessor* rawProcessor = NULL;
-	const tresult processorResult = vst3Component->queryInterface(processorIid, (void**)&rawProcessor);
+	const tresult processorResult = pluginSetupCall(L"query processor", [&] {
+		return vst3Component->queryInterface(processorIid, (void**)&rawProcessor);
+	});
 	vst3Processor = IPtr<IAudioProcessor>::adopt(rawProcessor);
 	if (processorResult != kResultOk || vst3Processor == NULL)
 	{
@@ -82,41 +87,51 @@ bool VST3Instance::initializeImpl()
 		TUID controllerIid;
 		IEditController::iid.toTUID(controllerIid);
 		IEditController* rawController = NULL;
-		vst3Component->queryInterface(controllerIid, (void**)&rawController);
+		pluginSetupCall(L"query controller", [&] {
+			return vst3Component->queryInterface(controllerIid, (void**)&rawController);
+		});
 		vst3Controller = IPtr<IEditController>::adopt(rawController);
 	}
 	if (vst3Controller == NULL)
 	{
 		TUID controllerClassId;
 		memset(controllerClassId, 0, sizeof(controllerClassId));
-		if (vst3Component->getControllerClassId(controllerClassId) == kResultOk)
+		if (pluginSetupCall(L"getControllerClassId", [&] {
+			return vst3Component->getControllerClassId(controllerClassId);
+		}) == kResultOk)
 		{
 			TUID controllerIid;
 			IEditController::iid.toTUID(controllerIid);
 			IEditController* rawController = NULL;
-			if (library->getFactory()->createInstance(controllerClassId, controllerIid, (void**)&rawController) == kResultOk
+			if (pluginSetupCall(L"createInstance(controller)", [&] {
+				return library->getFactory()->createInstance(controllerClassId, controllerIid, (void**)&rawController);
+			}) == kResultOk
 				&& rawController != NULL)
 			{
 				vst3Controller = IPtr<IEditController>::adopt(rawController);
-				if (vst3Controller->initialize(static_cast<IHostApplication*>(vst3HostContext.get())) == kResultOk)
+				if (pluginSetupCall(L"IEditController::initialize", [&] {
+					return vst3Controller->initialize(static_cast<IHostApplication*>(vst3HostContext.get()));
+				}) == kResultOk)
 					vst3ControllerInitializedSeparately = true;
 				else
 				{
 					LogF(L"Could not initialize IEditController of VST3 plugin %s.", library->getLibPath().c_str());
-					vst3Controller.reset();
+					pluginSetupCall(L"controller release", [&] { return vst3Controller.take()->release(); });
 				}
 			}
 		}
 	}
 	if (vst3Controller != NULL)
 	{
-		vst3Controller->setComponentHandler(static_cast<IComponentHandler*>(vst3HostContext.get()));
+		pluginSetupCall(L"setComponentHandler", [&] {
+			return vst3Controller->setComponentHandler(static_cast<IComponentHandler*>(vst3HostContext.get()));
+		});
 
 		auto stream = IPtr<VST3MemoryStream>::adopt(new VST3MemoryStream());
-		if (vst3Component->getState(stream.get()) == kResultOk)
+		if (pluginSetupCall(L"getState", [&] { return vst3Component->getState(stream.get()); }) == kResultOk)
 		{
 			stream->seek(0, IBStream::kIBSeekSet);
-			vst3Controller->setComponentState(stream.get());
+			pluginSetupCall(L"setComponentState", [&] { return vst3Controller->setComponentState(stream.get()); });
 		}
 
 		// The connection pair only exists between two distinct objects; a
@@ -126,15 +141,15 @@ bool VST3Instance::initializeImpl()
 			TUID connectionPointIid;
 			Steinberg::Vst::IConnectionPoint::iid.toTUID(connectionPointIid);
 			Steinberg::Vst::IConnectionPoint* rawComponentConnection = NULL;
-			const tresult componentConnectionResult = vst3Component->queryInterface(
-				connectionPointIid,
-				(void**)&rawComponentConnection);
+			const tresult componentConnectionResult = pluginSetupCall(L"component connection", [&] {
+				return vst3Component->queryInterface(connectionPointIid, (void**)&rawComponentConnection);
+			});
 			vst3ComponentConnection = IPtr<Steinberg::Vst::IConnectionPoint>::adopt(rawComponentConnection);
 
 			Steinberg::Vst::IConnectionPoint* rawControllerConnection = NULL;
-			const tresult controllerConnectionResult = vst3Controller->queryInterface(
-				connectionPointIid,
-				(void**)&rawControllerConnection);
+			const tresult controllerConnectionResult = pluginSetupCall(L"controller connection", [&] {
+				return vst3Controller->queryInterface(connectionPointIid, (void**)&rawControllerConnection);
+			});
 			vst3ControllerConnection = IPtr<Steinberg::Vst::IConnectionPoint>::adopt(rawControllerConnection);
 
 			if (componentConnectionResult == kResultOk
@@ -142,20 +157,32 @@ bool VST3Instance::initializeImpl()
 				&& vst3ComponentConnection != NULL
 				&& vst3ControllerConnection != NULL)
 			{
-				vst3ComponentConnection->connect(vst3ControllerConnection);
-				vst3ControllerConnection->connect(vst3ComponentConnection);
+				pluginSetupCall(L"component connect", [&] {
+					return vst3ComponentConnection->connect(vst3ControllerConnection);
+				});
+				pluginSetupCall(L"controller connect", [&] {
+					return vst3ControllerConnection->connect(vst3ComponentConnection);
+				});
 			}
 		}
 	}
 
 	vst3Lifecycle.setInterfaces(vst3Component.get(), vst3Processor.get());
-	vst3InputBusCount = max(0, vst3Component->getBusCount(kAudio, kInput));
-	vst3OutputBusCount = max(0, vst3Component->getBusCount(kAudio, kOutput));
+	vst3InputBusCount = max(0, pluginSetupCall(L"input bus count", [&] {
+		return vst3Component->getBusCount(kAudio, kInput);
+	}));
+	vst3OutputBusCount = max(0, pluginSetupCall(L"output bus count", [&] {
+		return vst3Component->getBusCount(kAudio, kOutput);
+	}));
 	configureVST3Buses(2, {});
 
-	vst3SupportsDouble = vst3Processor->canProcessSampleSize(kSample64) == kResultOk;
+	vst3SupportsDouble = pluginSetupCall(L"canProcessSampleSize(64)", [&] {
+		return vst3Processor->canProcessSampleSize(kSample64);
+	}) == kResultOk;
 	doubleProcessing = vst3SupportsDouble;
-	if (!vst3SupportsDouble && vst3Processor->canProcessSampleSize(kSample32) != kResultOk)
+	if (!vst3SupportsDouble && pluginSetupCall(L"canProcessSampleSize(32)", [&] {
+		return vst3Processor->canProcessSampleSize(kSample32);
+	}) != kResultOk)
 	{
 		LogF(L"VST3 plugin %s supports neither 32-bit nor 64-bit sample processing.", library->getLibPath().c_str());
 		return false;
@@ -164,6 +191,31 @@ bool VST3Instance::initializeImpl()
 	usedChannelCount = max(numInputs(), numOutputs());
 
 	return true;
+}
+catch (const PluginSetupFault& fault)
+{
+	lastSetupFault = fault;
+	lastInitializationFailure = InitializationFailure::StructuredException;
+	detachAfterSetupFault();
+	// The realtime filter reports the pass-through at its load site.
+	if (getProcessLevel() == ProcessLevel::User)
+		LogF(L"VST3 plugin %s raised a structured exception during initialization in %s (0x%08lX).",
+			library->getLibPath().c_str(), fault.step, fault.result.exceptionCode);
+	return false;
+}
+
+void VST3Instance::detachAfterSetupFault()
+{
+	// audit #669 TD-90: neither terminate nor release may re-enter a
+	// faulted object. The host context must not retain a route back to us.
+	if (vst3HostContext)
+		vst3HostContext->detach();
+	vst3Lifecycle.clearInterfaces();
+	vst3ComponentConnection.take();
+	vst3ControllerConnection.take();
+	vst3Controller.take();
+	vst3Processor.take();
+	vst3Component.take();
 }
 
 void VST3Instance::releaseVST3()
@@ -237,7 +289,7 @@ void VST3Instance::configureVST3Buses(int requestedInputChannelCount, int reques
 	vst3InputChannelNameHints = inputChannelNames;
 	vst3OutputChannelNameHints = outputChannelNames;
 
-	applyVST3BusActivation();
+	applyVST3BusActivation(true);
 
 	// Semantic proposals are attempted first. Count-based proposals remain
 	// available afterwards for plugins that reject the semantic arrangement.
@@ -277,9 +329,13 @@ void VST3Instance::configureVST3Buses(int requestedInputChannelCount, int reques
 		SpeakerArrangement inputArrangement = SpeakerArr::kEmpty;
 		SpeakerArrangement outputArrangement = SpeakerArr::kEmpty;
 		if (vst3InputBusCount > 0)
-			vst3Processor->getBusArrangement(kInput, 0, inputArrangement);
+			pluginSetupCall(L"getBusArrangement(input)", [&] {
+				return vst3Processor->getBusArrangement(kInput, 0, inputArrangement);
+			});
 		if (vst3OutputBusCount > 0)
-			vst3Processor->getBusArrangement(kOutput, 0, outputArrangement);
+			pluginSetupCall(L"getBusArrangement(output)", [&] {
+				return vst3Processor->getBusArrangement(kOutput, 0, outputArrangement);
+			});
 		if (inputArrangement != SpeakerArr::kEmpty || outputArrangement != SpeakerArr::kEmpty)
 		{
 			const tresult result = proposeVST3MainArrangements(
@@ -314,12 +370,19 @@ void VST3Instance::configureVST3Buses(int requestedInputChannelCount, int reques
 	updateVST3ChannelMappings();
 }
 
-void VST3Instance::applyVST3BusActivation()
+void VST3Instance::applyVST3BusActivation(bool negotiating)
 {
+	const auto activate = [&](BusDirection direction, int index) {
+		const auto call = [&] { return vst3Component->activateBus(kAudio, direction, index, index == 0); };
+		if (negotiating)
+			pluginSetupCall(L"activateBus", call);
+		else
+			call(); // Preparation has its own guard and failure policy.
+	};
 	for (int i = 0; i < vst3InputBusCount; i++)
-		vst3Component->activateBus(kAudio, kInput, i, i == 0);
+		activate(kInput, i);
 	for (int i = 0; i < vst3OutputBusCount; i++)
-		vst3Component->activateBus(kAudio, kOutput, i, i == 0);
+		activate(kOutput, i);
 }
 
 tresult VST3Instance::proposeVST3MainArrangements(
@@ -341,16 +404,20 @@ tresult VST3Instance::proposeVST3MainArrangements(
 		for (int bus = 1; bus < busCount; bus++)
 		{
 			SpeakerArrangement current = SpeakerArr::kEmpty;
-			if (vst3Processor->getBusArrangement(direction, bus, current) == kResultOk)
+			if (pluginSetupCall(L"getBusArrangement(aux)", [&] {
+				return vst3Processor->getBusArrangement(direction, bus, current);
+			}) == kResultOk)
 				result[bus] = current;
 		}
 		return result;
 	};
 	vector<SpeakerArrangement> inputs = arrangements(kInput, vst3InputBusCount, inputArrangement);
 	vector<SpeakerArrangement> outputs = arrangements(kOutput, vst3OutputBusCount, outputArrangement);
-	return vst3Processor->setBusArrangements(
-		inputs.empty() ? NULL : inputs.data(), static_cast<int32>(inputs.size()),
-		outputs.empty() ? NULL : outputs.data(), static_cast<int32>(outputs.size()));
+	return pluginSetupCall(L"setBusArrangements", [&] {
+		return vst3Processor->setBusArrangements(
+			inputs.empty() ? NULL : inputs.data(), static_cast<int32>(inputs.size()),
+			outputs.empty() ? NULL : outputs.data(), static_cast<int32>(outputs.size()));
+	});
 }
 
 bool VST3Instance::refreshAcceptedVST3Arrangements()
@@ -360,10 +427,14 @@ bool VST3Instance::refreshAcceptedVST3Arrangements()
 	bool available = true;
 
 	if (vst3InputBusCount > 0
-		&& vst3Processor->getBusArrangement(kInput, 0, inputArrangement) != kResultOk)
+		&& pluginSetupCall(L"getBusArrangement(input)", [&] {
+			return vst3Processor->getBusArrangement(kInput, 0, inputArrangement);
+		}) != kResultOk)
 		available = false;
 	if (vst3OutputBusCount > 0
-		&& vst3Processor->getBusArrangement(kOutput, 0, outputArrangement) != kResultOk)
+		&& pluginSetupCall(L"getBusArrangement(output)", [&] {
+			return vst3Processor->getBusArrangement(kOutput, 0, outputArrangement);
+		}) != kResultOk)
 		available = false;
 
 	vst3InputArrangement = inputArrangement;
@@ -384,7 +455,9 @@ int VST3Instance::vst3BusChannelCount(BusDirection direction) const
 {
 	BusInfo busInfo;
 	memset(&busInfo, 0, sizeof(busInfo));
-	if (vst3Component->getBusInfo(kAudio, direction, 0, busInfo) != kResultOk)
+	if (pluginSetupCall(L"getBusInfo", [&] {
+		return vst3Component->getBusInfo(kAudio, direction, 0, busInfo);
+	}) != kResultOk)
 		return 0;
 	return max(0, busInfo.channelCount);
 }
@@ -431,7 +504,7 @@ bool VST3Instance::negotiateBusLayouts(VST3BusLayout inputLayout, VST3BusLayout 
 		return acceptedVST3BusMetadataIsConsistent();
 	}
 
-	applyVST3BusActivation();
+	applyVST3BusActivation(true);
 	refreshAcceptedVST3Arrangements();
 	const SpeakerArrangement currentInput = vst3InputArrangement;
 	const SpeakerArrangement currentOutput = vst3OutputArrangement;

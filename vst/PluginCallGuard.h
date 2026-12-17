@@ -6,7 +6,9 @@
 
 #pragma once
 
+#include <exception>
 #include <malloc.h>
+#include <type_traits>
 #include "dsp/MxcsrGuard.h"
 #include "platform/windows/StackGuarantee.h"
 
@@ -44,4 +46,39 @@ PluginCallResult pluginCallGuarded(const Call& call)
 	if (stackOverflow)
 		_resetstkoflw();
 	return result;
+}
+
+// audit #669 TD-90: initialization can also throw an ordinary C++ exception.
+// Catch it inside the SEH boundary so the caller retains its type and text.
+template<class Call>
+PluginCallResult pluginSetupGuarded(const Call& call)
+{
+	std::exception_ptr error;
+	const auto result = pluginCallGuarded([&] {
+		try { call(); }
+		catch (...) { error = std::current_exception(); }
+	});
+	if (error)
+		std::rethrow_exception(error);
+	return result;
+}
+
+struct PluginSetupFault
+{
+	const wchar_t* step;
+	PluginCallResult result;
+};
+
+// Only the native call and a scalar assignment are inside the guard. The
+// typed failure unwinds host owners normally, including bus proposal vectors.
+template<class Call>
+auto pluginSetupCall(const wchar_t* step, const Call& call)
+{
+	using Value = decltype(call());
+	static_assert(std::is_scalar_v<Value>);
+	Value value{};
+	const auto result = pluginSetupGuarded([&] { value = call(); });
+	if (!result)
+		throw PluginSetupFault{step, result};
+	return value;
 }

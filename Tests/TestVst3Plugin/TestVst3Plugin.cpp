@@ -81,6 +81,11 @@ bool nanOutputMode = false;
 bool stateLatencyMode = false;
 bool fpStateProcessMode = false;
 bool stackOverflowProcessMode = false;
+bool faultInitializeMode = false;
+bool faultControllerInitializeMode = false;
+bool faultCreateInstanceMode = false;
+bool faultGetPluginFactoryMode = false;
+bool faultNegotiationMode = false;
 bool faultActiveMode = false;
 bool faultStateMode = false;
 bool refuseStateMode = false;
@@ -502,6 +507,8 @@ public:
 			if (uiThreadCounters.boundThread != 0 && uiThreadCounters.boundThread != GetCurrentThreadId())
 				++uiThreadCounters.initializeViolations;
 		}
+		if (faultInitializeMode)
+			RaiseException(EXCEPTION_ACCESS_VIOLATION, 0, 0, nullptr);
 		const unsigned initializeNumber = ++componentInitializeCount;
 		if (initializeNumber == 2 && throwSecondInitialize)
 			throw std::runtime_error("second component refused initialization");
@@ -644,6 +651,9 @@ public:
 	tresult PLUGIN_API setBusArrangements(SpeakerArrangement* inputs, int32 numIns,
 		SpeakerArrangement* outputs, int32 numOuts) override
 	{
+		if (faultNegotiationMode && proposedLayout)
+			RaiseException(EXCEPTION_ACCESS_VIOLATION, 0, 0, nullptr);
+		proposedLayout = true;
 		return numIns == 1 && numOuts == 1 && inputs != nullptr && outputs != nullptr
 			&& inputs[0] == SpeakerArr::kStereo && outputs[0] == SpeakerArr::kStereo ? kResultOk : kResultFalse;
 	}
@@ -868,6 +878,7 @@ private:
 	IComponentHandler* componentHandler = nullptr;
 	std::atomic<int> getStateDepth{0};
 	bool initialized = false;
+	bool proposedLayout = false;
 	bool stateRestored = false;
 	std::atomic<bool> active{false};
 	std::atomic<bool> processing{false};
@@ -1306,6 +1317,8 @@ public:
 	{
 		if (context == nullptr || initialized)
 			return kResultFalse;
+		if (faultControllerInitializeMode)
+			RaiseException(EXCEPTION_ACCESS_VIOLATION, 0, 0, nullptr);
 		IPlugInterfaceSupport* support = nullptr;
 		hasHostInterfaceSupport = context->queryInterface(IPlugInterfaceSupport::iid,
 			reinterpret_cast<void**>(&support)) == kResultOk && support != nullptr;
@@ -1478,6 +1491,8 @@ public:
 	}
 	tresult PLUGIN_API createInstance(FIDString cid, FIDString iid, void** obj) override
 	{
+		if (faultCreateInstanceMode)
+			RaiseException(EXCEPTION_ACCESS_VIOLATION, 0, 0, nullptr);
 		if (cid == nullptr || iid == nullptr || obj == nullptr)
 			return kInvalidArgument;
 		*obj = nullptr;
@@ -1595,6 +1610,13 @@ extern "C" __declspec(dllexport) bool InitDll()
 	// reproduces a RejectInit name in a parent directory (audit #467 TD-68).
 	const wchar_t* separator = wcsrchr(modulePath, L'\\');
 	const wchar_t* moduleName = separator != nullptr ? separator + 1 : modulePath;
+	if (wcsstr(moduleName, testvst3::mode::faultInitDll) != nullptr)
+		RaiseException(EXCEPTION_ACCESS_VIOLATION, 0, 0, nullptr);
+	faultInitializeMode = wcsstr(moduleName, testvst3::mode::faultInitialize) != nullptr;
+	faultControllerInitializeMode = wcsstr(moduleName, testvst3::mode::faultControllerInitialize) != nullptr;
+	faultCreateInstanceMode = wcsstr(moduleName, testvst3::mode::faultCreateInstance) != nullptr;
+	faultGetPluginFactoryMode = wcsstr(moduleName, testvst3::mode::faultGetPluginFactory) != nullptr;
+	faultNegotiationMode = wcsstr(moduleName, testvst3::mode::faultNegotiation) != nullptr;
 	faultProcessMode = wcsstr(moduleName, testvst3::mode::faultProcess) != nullptr;
 	nanOutputMode = wcsstr(moduleName, testvst3::mode::nanOutput) != nullptr;
 	stateLatencyMode = wcsstr(moduleName, testvst3::mode::stateLatency) != nullptr;
@@ -1779,6 +1801,8 @@ extern "C" __declspec(dllexport) void ReleaseRetainedComponentHandler()
 
 extern "C" __declspec(dllexport) IPluginFactory* PLUGIN_API GetPluginFactory()
 {
+	if (faultGetPluginFactoryMode)
+		RaiseException(EXCEPTION_ACCESS_VIOLATION, 0, 0, nullptr);
 	if (!moduleInitialized)
 		return nullptr;
 	factory.addRef();

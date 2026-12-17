@@ -521,6 +521,47 @@ TEST_CASE(Vst3HostTests, testLaterInitializationFailureKeepsTheConfigurationAndN
 
 TEST_CASE(Vst3HostTests, testEngineFaultContainment)
 {
+#ifndef __SANITIZE_ADDRESS__
+	test::TestDirectory files(L"Vst3InitializationFaults");
+	const wstring baseline = files.trackFile(L"baseline.txt");
+	std::ofstream(baseline, std::ios::binary) << "Preamp: 0 dB\n";
+	for (const wchar_t* mode : {testvst3::mode::faultInitialize, testvst3::mode::faultControllerInitialize,
+		testvst3::mode::faultCreateInstance, testvst3::mode::faultInitDll, testvst3::mode::faultGetPluginFactory,
+		testvst3::mode::faultNegotiation})
+	{
+		const wstring bundle = prepareBundle(exeDirectory(), (wstring(L"Engine-") + mode).c_str(), mode);
+		harness.require(!bundle.empty(), "VST3 startup fault bundle is assembled");
+		const wstring configPath = files.trackFile(wstring(mode) + L".txt");
+		const wstring logPath = files.trackFile(wstring(mode) + L".log");
+		std::ofstream(configPath, std::ios::binary) << "Copy: 1=0.5*1 2=0.5*2\nVSTPlugin: Library \""
+			<< wintext::toNarrowString(bundle, CP_UTF8) << "\" Gain 0.25\nCopy: 1=0.5*1 2=0.5*2\n";
+		Logging::useFile(logPath, false, true, false);
+		{
+			FilterEngine engine;
+			EngineSetup setup{EngineHost::Test};
+			setup.inputChannelCount = setup.realChannelCount = setup.outputChannelCount = 2;
+			setup.maxFrameCount = 1024;
+			setup.customPath = baseline;
+			engine.initialize(setup);
+			std::vector<double> input(2 * 1024, 1.0), output(input.size());
+			engine.process(output.data(), input.data(), 1024);
+			harness.expectTrue(engine.loadConfig(configPath), "a faulting VST3 line does not reject the configuration");
+			engine.process(output.data(), input.data(), 1024);
+			engine.process(output.data(), input.data(), 1024);
+			harness.expectTrue(std::all_of(output.begin(), output.end(), [](double sample) { return sample == 0.25; }),
+				"both Copy lines still apply and the faulted VST3 does not apply its gain");
+		}
+		Logging::useStream(stdout, true, true, false);
+		std::ifstream stream(logPath, std::ios::binary);
+		const std::string log{std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>()};
+		const char* reason = mode == testvst3::mode::faultNegotiation
+			? "could not negotiate: structured exception" : "structured exception during initialization";
+		const size_t first = log.find(reason);
+		harness.expectTrue(first != std::string::npos && log.find(reason, first + 1) == std::string::npos,
+			"the load log identifies the structured exception once at the failed step");
+	}
+	files.removeAll();
+#endif
 	for (const wchar_t* mode : {L"FaultProcess.vst3", L"FaultActive.vst3", L"FaultState.vst3"})
 	{
 		const wstring bundle = prepareBundle(exeDirectory(), (wstring(L"Audit-") + mode).c_str(), mode);
