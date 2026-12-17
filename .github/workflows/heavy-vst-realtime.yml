@@ -45,6 +45,10 @@ on:
     paths:
       - .github/workflows/heavy-vst-realtime.yml
       - .github/scripts/Invoke-HeavyVstRealtime.ps1
+      # The script imports the harness and reads its pins from the manifest
+      # (audit #669 TD-173).
+      - .github/scripts/ApoEndpointHarness.psm1
+      - .github/simd-variants.psd1
 
 permissions:
   contents: read

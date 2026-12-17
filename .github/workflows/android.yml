@@ -222,6 +222,15 @@ jobs:
           set -euo pipefail
           python3 -I android/runtime/test_build.py
 
+      # publish-beta.sh creates a prerelease and deletes older ones, and runs
+      # only in a beta dispatch. Here it runs against a stand-in for gh, and
+      # every script under android/scripts is parsed (audit #669 TD-173).
+      - name: Test the release scripts
+        shell: bash
+        run: |
+          set -euo pipefail
+          android/scripts/test-publish-beta.sh
+
       # What the build writes depends on these files and on nothing else in
       # the checkout, so a run that changes none of them takes the runtime an
       # earlier run built. The compiler comes from the runner image and is not
