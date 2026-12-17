@@ -47,9 +47,7 @@
 #include <QApplication>
 #include <QDir>
 #include <QLocale>
-#include <QSettings>
 #include <QStyle>
-#include <QStyleHints>
 #include <QTimer>
 #include <QLayout>
 #include <QTranslator>
@@ -65,7 +63,6 @@
 #include "services/app/QtAppBootstrap.h"
 #include "services/logging/Logging.h"
 #include "services/registry/RegistryPaths.h"
-#include "services/settings/EditorSettings.h"
 #include "Editor/skins/SkinThemeData.h"
 #include "skins/BenchSkinPainter.h"
 
@@ -93,25 +90,6 @@ void dress(QApplication& app, const QString& skinId, bool dark)
 {
 	SkinThemeData::applyToApplication(app, skinId, dark);
 	BenchSkinPainter::setActiveTheme(skinId, dark);
-}
-
-// The skin the user picked in the Editor, the Legacy editor's classic look
-// when the Editor runs that, and the Editor's choice of caption: the same
-// rules Device Selector follows.
-void applyEditorTheme(QApplication& app)
-{
-	QSettings settings = EditorSettings::openStore();
-	if (EditorSettings::readListMode(settings) == EditorSettings::ListMode::LegacyEditor)
-	{
-		BenchSkinPainter::setHeritageTheme();
-		if (QGuiApplication::styleHints()->colorScheme() == Qt::ColorScheme::Dark)
-			app.setStyle(QStringLiteral("fusion"));
-		return;
-	}
-	const bool systemDark = QGuiApplication::styleHints()->colorScheme() == Qt::ColorScheme::Dark;
-	const EditorSettings::SkinChoice choice = EditorSettings::readSkinChoice(settings, systemDark);
-	dress(app, choice.id, choice.dark);
-	DeviceCaption::enable(!settings.value(QLatin1String(EditorSettings::Keys::NativeTitleBar), false).toBool());
 }
 
 bool saveShot(BenchWindow& window, const QString& file)
@@ -252,9 +230,7 @@ int main(int argc, char* argv[])
 	}
 	CrashHandler::install(L"BenchmarkApp");
 	// The engine's messages and Qt's warnings go to the app's own file.
-	if (!Logging::useUserFile(L"BenchmarkApp.log", false, false, false))
-		Logging::useDefaultApoLog();
-	QtAppBootstrap::installMessageHandler();
+	QtAppBootstrap::startLogging(L"BenchmarkApp.log", false);
 	// Qt's plug-ins ship in a qt folder beside the executable.
 	QtAppBootstrap::addExecutableRelativePluginPath();
 
@@ -292,7 +268,13 @@ int main(int argc, char* argv[])
 
 	const QString skinId = argumentAfter(args, QStringLiteral("--skin"));
 	if (skinId.isEmpty())
-		applyEditorTheme(app);
+	{
+		// The skin the user picked in the Editor, the Legacy editor's classic look
+		// when the Editor runs that, and the Editor's choice of caption: the same
+		// rules Device Selector follows.
+		QtAppBootstrap::applyEditorTheme(app, BenchSkinPainter::setHeritageTheme,
+			BenchSkinPainter::setActiveTheme, DeviceCaption::enable);
+	}
 	else
 	{
 		dress(app, skinId, !args.contains(QStringLiteral("--light")));

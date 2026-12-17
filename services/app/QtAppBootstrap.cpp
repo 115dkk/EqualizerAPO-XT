@@ -22,11 +22,15 @@
 #include "services/registry/RegistryPaths.h"
 #include "services/settings/EditorSettings.h"
 
+#include <QApplication>
 #include <QCoreApplication>
 #include <QSettings>
+#include <QStyleHints>
 #include <QTranslator>
 
+#include "Editor/skins/SkinThemeData.h"
 #include "services/registry/WindowsRegistry.h"
+#include "services/logging/Logging.h"
 #include "services/logging/TaggedLogger.h"
 #include "QtAppBootstrap.h"
 
@@ -75,6 +79,13 @@ void installMessageHandler()
 		previousMessageHandler = previous;
 }
 
+void startLogging(const wchar_t* fileName, bool enableTrace)
+{
+	if (!Logging::useUserFile(fileName, enableTrace, false, false))
+		Logging::useDefaultApoLog();
+	installMessageHandler();
+}
+
 void addExecutableRelativePluginPath(bool restricted)
 {
 	std::wstring pluginDir = pathutil::exeDirectory();
@@ -90,6 +101,27 @@ void addExecutableRelativePluginPath(bool restricted)
 		QCoreApplication::setLibraryPaths(paths);
 	else if (!paths.empty())
 		QCoreApplication::addLibraryPath(paths.front());
+}
+
+void applyEditorTheme(QApplication& app, void (*setHeritageTheme)(),
+	void (*setActiveTheme)(const QString&, bool), void (*enableCaption)(bool))
+{
+	QSettings settings = EditorSettings::openStore();
+	if (EditorSettings::readListMode(settings) == EditorSettings::ListMode::LegacyEditor)
+	{
+		// Neutral base forms in classic light colours for the painted chrome;
+		// the stock sub-widgets keep the native style.
+		setHeritageTheme();
+		if (QGuiApplication::styleHints()->colorScheme() == Qt::ColorScheme::Dark)
+			app.setStyle(QStringLiteral("fusion"));
+		return;
+	}
+
+	const bool systemDark = QGuiApplication::styleHints()->colorScheme() == Qt::ColorScheme::Dark;
+	const EditorSettings::SkinChoice choice = EditorSettings::readSkinChoice(settings, systemDark);
+	SkinThemeData::applyToApplication(app, choice.id, choice.dark);
+	setActiveTheme(choice.id, choice.dark);
+	enableCaption(!settings.value(QLatin1String(EditorSettings::Keys::NativeTitleBar), false).toBool());
 }
 
 void applyUserLocale()

@@ -34,7 +34,6 @@
 #include <io.h>
 #include <cstring>
 #include <QFontDatabase>
-#include <QSettings>
 #include <QStyleFactory>
 #include <QtWidgets/QApplication>
 #include <devices/VoicemeeterAPOInfo.h>
@@ -49,8 +48,6 @@
 #include "ScreenshotHarness.h"
 #include "skins/DeviceSkinPainter.h"
 #include "services/app/QtAppBootstrap.h"
-#include "services/settings/EditorSettings.h"
-#include "Editor/skins/SkinThemeData.h"
 #include "services/install/ApoRegistration.h"
 #include "services/diagnostics/InstallDiagnostics.h"
 #include "services/logging/Logging.h"
@@ -58,32 +55,6 @@
 
 namespace
 {
-// The skin the user picked in the Editor (registry interface/skin +
-// interface/dark; both default to the Editor's own defaults, so a machine
-// that never chose gets Studio). In the legacy editor the dialog keeps its
-// classic native look, matching the Editor's choice. The windows take the
-// skin's caption too, unless the Editor was told to keep the native one
-// (interface/nativeTitleBar) or runs the heritage look.
-void applyEditorTheme(QApplication& app)
-{
-	QSettings settings = EditorSettings::openStore();
-	if (EditorSettings::readListMode(settings) == EditorSettings::ListMode::LegacyEditor)
-	{
-		// Neutral base forms in classic light colours for the painted chrome;
-		// the stock sub-widgets keep the native style.
-		DeviceSkinPainter::setHeritageTheme();
-		if (QGuiApplication::styleHints()->colorScheme() == Qt::ColorScheme::Dark)
-			app.setStyle(QStringLiteral("fusion"));
-		return;
-	}
-
-	const bool systemDark = QGuiApplication::styleHints()->colorScheme() == Qt::ColorScheme::Dark;
-	const EditorSettings::SkinChoice choice = EditorSettings::readSkinChoice(settings, systemDark);
-	SkinThemeData::applyToApplication(app, choice.id, choice.dark);
-	DeviceSkinPainter::setActiveTheme(choice.id, choice.dark);
-	DeviceCaption::enable(!settings.value(QLatin1String(EditorSettings::Keys::NativeTitleBar), false).toBool());
-}
-
 // --diagnose checks the install path without changing the installation.
 // The check is read-only, but DeviceSelector's manifest requires elevation
 // for every run, including this one.
@@ -427,9 +398,7 @@ int main(int argc, char* argv[])
 
 	// Set up logging before handling any commands. DeviceSelector installs
 	// the APO on endpoints, so Editor.log cannot diagnose those failures.
-	if (!Logging::useUserFile(L"DeviceSelector.log", true, false, false))
-		Logging::useDefaultApoLog();
-	QtAppBootstrap::installMessageHandler();
+	QtAppBootstrap::startLogging(L"DeviceSelector.log", true);
 
 	// Shared bootstrap: anchors the plugin path (a security concern for this
 	// elevated process) and, below, applies the language the user picked in
@@ -460,7 +429,8 @@ int main(int argc, char* argv[])
 	if (app.arguments().contains(QStringLiteral("--uninstall-endpoint")))
 		return runEndpointCommand(app, false);
 
-	applyEditorTheme(app);
+	QtAppBootstrap::applyEditorTheme(app, DeviceSkinPainter::setHeritageTheme,
+		DeviceSkinPainter::setActiveTheme, DeviceCaption::enable);
 
 	if (app.arguments().contains("/u"))
 	{
