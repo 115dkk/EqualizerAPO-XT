@@ -38,8 +38,13 @@ bool sizeOf(platform::FileHandle file, uint64_t& bytes)
 bool readFile(platform::FileHandle file, std::string& bytes)
 {
 	uint64_t length = 0;
-	if (!sizeOf(file, length) || length > maximumConfigurationBytes)
+	if (!sizeOf(file, length))
 		return false;
+	if (length > maximumConfigurationBytes)
+	{
+		errno = EFBIG;
+		return false;
+	}
 	bytes.resize(static_cast<size_t>(length));
 	size_t offset = 0;
 	while (offset < bytes.size())
@@ -48,6 +53,8 @@ bool readFile(platform::FileHandle file, std::string& bytes)
 			static_cast<off_t>(offset));
 		if (count < 0 && errno == EINTR)
 			continue;
+		if (count == 0)
+			errno = EIO;
 		if (count <= 0)
 			return false;
 		offset += static_cast<size_t>(count);
@@ -55,18 +62,21 @@ bool readFile(platform::FileHandle file, std::string& bytes)
 	return true;
 }
 
-std::stringstream readJudged(const JudgedPath& path)
+ConfigurationFileReader::ReadResult readJudged(const JudgedPath& path)
 {
 	std::string bytes;
 	if (!readFile(path.leaf(), bytes))
 	{
-		LogFStatic(L"Error while reading configuration file %ls: errno %d", path.path().c_str(), errno);
-		return failedStream();
+		const int error = errno != 0 ? errno : EIO;
+		LogFStatic(L"Error while reading configuration file %ls: errno %d", path.path().c_str(), error);
+		return {failedStream(), ERROR_SUCCESS, static_cast<DWORD>(error)};
 	}
 	std::stringstream stream;
 	stream.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
 	stream.seekg(0);
-	return stream;
+	if (!stream.good())
+		return {failedStream(), ERROR_SUCCESS, EIO};
+	return {std::move(stream)};
 }
 }
 
@@ -88,15 +98,9 @@ ConfigurationFileReader::ReadResult ConfigurationFileReader::readWithRetryResult
 	const std::wstring& path, HANDLE, DWORD)
 {
 	auto target = ConfigPathPolicy::judge(path, path);
-	ReadResult result;
 	if (target)
-		result.stream = readJudged(target.path);
-	else
-	{
-		result.stream = failedStream();
-		result.openError = target.error;
-	}
-	return result;
+		return readJudged(target.path);
+	return {failedStream(), target.error};
 }
 
 ConfigurationFileReader::ReadResult ConfigurationFileReader::readWithRetryResult(
@@ -113,7 +117,7 @@ bool ConfigurationFileReader::readBytes(const JudgedPath& path, std::string& byt
 
 std::stringstream ConfigurationFileReader::read(const JudgedPath& path)
 {
-	return readJudged(path);
+	return readJudged(path).stream;
 }
 
 ConfigFileReference::Target ConfigurationFileReader::judgeWithRetry(const std::wstring& configPath,

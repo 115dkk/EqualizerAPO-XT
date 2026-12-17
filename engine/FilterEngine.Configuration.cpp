@@ -409,6 +409,11 @@ uint32_t FilterEngine::loadConfigFile(const wstring& path)
 		result = ConfigurationFileReader::readWithRetryResult(path, configChannel.shutdownHandle(),
 			configReadDeadlineMilliseconds);
 	}
+	if (result.readError != ERROR_SUCCESS)
+	{
+		throw std::system_error(static_cast<int>(result.readError), std::system_category(),
+			"could not read the root configuration file");
+	}
 	loadConfigStream(path, move(result.stream));
 	return result.openError;
 }

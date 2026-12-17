@@ -70,13 +70,13 @@ bool readBytesHandle(HANDLE file, std::string& bytes)
 	}
 }
 
-std::stringstream readHandle(HANDLE file, const std::wstring& path)
+ConfigurationFileReader::ReadResult readHandle(HANDLE file, const std::wstring& path)
 {
 	uint64_t fileBytes = 0;
 	if (configurationFileSize(file, fileBytes) && fileBytes > kMaximumConfigurationBytes)
 	{
 		LogFStatic(L"%s", configurationSizeProblem(path, fileBytes).c_str());
-		return makeFailedStream();
+		return {makeFailedStream(), ERROR_SUCCESS, ERROR_FILE_TOO_LARGE};
 	}
 
 	std::string bytes;
@@ -84,13 +84,15 @@ std::stringstream readHandle(HANDLE file, const std::wstring& path)
 	{
 		const DWORD error = GetLastError();
 		LogFStatic(L"Error while reading configuration file %s: %s", path.c_str(), win32::errorMessage(error).c_str());
-		return makeFailedStream();
+		return {makeFailedStream(), ERROR_SUCCESS, error};
 	}
 
 	std::stringstream inputStream;
 	inputStream.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
 	inputStream.seekg(0);
-	return inputStream;
+	if (!inputStream.good())
+		return {makeFailedStream(), ERROR_SUCCESS, ERROR_READ_FAULT};
+	return {std::move(inputStream)};
 }
 
 }
@@ -132,9 +134,7 @@ ConfigurationFileReader::ReadResult ConfigurationFileReader::readWithRetryResult
 		return result;
 	}
 
-	ReadResult result;
-	result.stream = readHandle(file.get(), path);
-	return result;
+	return readHandle(file.get(), path);
 }
 
 bool ConfigurationFileReader::readBytes(const JudgedPath& path, std::string& bytes)
@@ -144,7 +144,7 @@ bool ConfigurationFileReader::readBytes(const JudgedPath& path, std::string& byt
 
 std::stringstream ConfigurationFileReader::read(const JudgedPath& path)
 {
-	return readHandle(path.leaf(), path.path());
+	return readHandle(path.leaf(), path.path()).stream;
 }
 
 ConfigFileReference::Target ConfigurationFileReader::judgeWithRetry(const std::wstring& configPath,

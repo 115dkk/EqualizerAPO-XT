@@ -26,10 +26,11 @@ class ConfigurationFileReader
 public:
 	struct ReadResult
 	{
-		// Only opening sets openError; a later read failure keeps the existing
-		// failed-stream behavior for callers that do not distinguish root files.
+		// A missing root is allowed, but a size refusal or read error after
+		// opening aborts the load. Stream-only callers get a failed stream.
 		std::stringstream stream;
 		DWORD openError = ERROR_SUCCESS;
+		DWORD readError = ERROR_SUCCESS;
 	};
 
 	static bool readBytes(const JudgedPath& path, std::string& bytes);
