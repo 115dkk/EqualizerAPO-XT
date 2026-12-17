@@ -227,6 +227,7 @@ private slots:
 	void on_actionParallelConvolution_triggered(bool checked);
 	void on_actionManageProcessorMinimum_triggered(bool checked);
 	void on_actionEfficiencyCoreProcessing_triggered(bool checked);
+	void on_actionReloadCrashedPlugins_triggered(bool checked);
 	void on_actionRestartAudioService_triggered();
 	void on_actionCheckForUpdates_triggered();
 	void on_actionOpenBenchmark_triggered();

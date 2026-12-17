@@ -15,7 +15,8 @@ void MainWindow::removeWindowsActions()
 	for (QAction* action : {ui->actionApoSettings, ui->actionAutomaticUpdates,
 		ui->actionRestartAudioService, ui->actionCheckForUpdates, ui->actionOpenBenchmark,
 		ui->actionIgnoreConvolutionSilence, ui->actionParallelConvolution,
-		ui->actionManageProcessorMinimum, ui->actionEfficiencyCoreProcessing})
+		ui->actionManageProcessorMinimum, ui->actionEfficiencyCoreProcessing,
+		ui->actionReloadCrashedPlugins})
 	{
 		for (QObject* object : action->associatedObjects())
 		{

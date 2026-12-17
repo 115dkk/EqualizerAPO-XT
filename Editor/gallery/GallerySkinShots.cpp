@@ -1362,6 +1362,8 @@ void renderChromeScenes(SkinRenderContext& ctx)
 		const auto label = [](const char* text) { return QCoreApplication::translate("MainWindow", text); };
 		menu->addAction(label("Open benchmark"));
 		menu->addAction(label("Restart Windows audio service"));
+		QAction* reload = menu->addAction(label("Reload plug-ins that crashed while processing"));
+		reload->setCheckable(true);
 		menu->addMenu(label("ASIO buffer"));
 		menu->addAction(label("Check for updates"));
 		menu->addAction(label("Report a problem"));
