@@ -14,12 +14,12 @@
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QDir>
-#include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QKeyEvent>
 #include <QLabel>
 #include <QPainter>
+#include <QSaveFile>
 #include <QStandardPaths>
 #include <QTimer>
 
@@ -30,10 +30,6 @@
 #include "DeviceSelector/SkinButton.h"
 #include "platform/qt/HoverProgress.h"
 #include "skins/BenchSkinPainter.h"
-
-namespace
-{
-}
 
 namespace
 {
@@ -645,9 +641,10 @@ bool BenchWindow::saveRecordTo(const QString& path)
 	const std::string json = eapo::bench::recordJson(record, runner->session());
 
 	BenchScene s = scene;
-	QFile file(path);
-	const bool written = file.open(QIODevice::WriteOnly | QIODevice::Truncate)
-		&& file.write(json.data(), qint64(json.size())) == qint64(json.size());
+	QSaveFile file(path);
+	const bool written = file.open(QIODevice::WriteOnly)
+		&& file.write(json.data(), qint64(json.size())) == qint64(json.size())
+		&& file.commit();
 	s.notice = written ? BenchScenes::recordSaved(QFileInfo(path).fileName()) : BenchScenes::saveFailed(file.errorString());
 	setScene(s);
 	return written;

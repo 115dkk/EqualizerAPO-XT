@@ -42,6 +42,30 @@ ChannelFlowContext surroundContext()
 }
 }
 
+TEST_CASE(EditorLogicTests, testSpatialObjectsDeclaresSpeakersWithoutChangingTheSelection)
+{
+	ChannelFlowContext context;
+	context.deviceChannels = {L"L", L"R"};
+	const QStringList stereo = {"L", "R"};
+	const auto layout = computeChannelFlow({line(L"SpatialObjects", L"Layout 7.1.4"),
+		line(L"Preamp", L"0 dB")}, context);
+	expectEqual(names(layout.at(1).namesInScope),
+		QStringList{"L", "R", "C", "LFE", "RL", "RR", "SL", "SR", "TFL", "TFR", "TRL", "TRR"},
+		QStringLiteral("all twelve speakers follow the layout order below SpatialObjects"));
+	expectEqual(names(layout.at(1).selected), stereo, QStringLiteral("the device selection stays stereo"));
+
+	const auto custom = computeChannelFlow({line(L"Channel", L"R"),
+		line(L"SpatialObjects", L"Speakers L -30 0 R 30 0 rear 180 0 LFE 0 0"), line(L"Preamp", L"0 dB")}, context);
+	expectEqual(names(custom.at(2).namesInScope), QStringList{"L", "R", "REAR", "LFE"},
+		QStringLiteral("explicit speakers declare their normalized names once"));
+	expectEqual(names(custom.at(2).selected), QStringList{"R"}, QStringLiteral("an explicit selection survives"));
+
+	const auto rejected = computeChannelFlow({line(L"SpatialObjects", L"Layout 7.1.4 LowFrequency 2"),
+		line(L"Preamp", L"0 dB")}, context);
+	expectEqual(names(rejected.at(1).namesInScope), stereo, QStringLiteral("an invalid option rejects the whole layout"));
+	expectEqual(names(rejected.at(1).selected), stereo, QStringLiteral("a rejected layout preserves the selection"));
+}
+
 TEST_CASE(EditorLogicTests, testChannelFlow)
 {
 	const QStringList all = {QStringLiteral("L"), QStringLiteral("R"), QStringLiteral("C"),

@@ -250,10 +250,14 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          # The Primary variant's channel, from the manifest (audit #669 TD-35).
+          Import-Module "$env:GITHUB_WORKSPACE\.github\scripts\Provisioning.psm1" -Force
+          $manifest = Import-PowerShellDataFile -Path "$env:GITHUB_WORKSPACE\.github\simd-variants.psd1"
+          $channel = (Resolve-BuildVariant -Manifest $manifest -Platform x64 -Simd "").Channel
           & "$env:GITHUB_WORKSPACE\.github\scripts\Install-ReleaseBuild.ps1" `
               -Repository "${{ github.repository }}" `
               -Tag "${{ github.event.inputs.release_tag }}" `
-              -Channel "x64-avx2" `
+              -Channel $channel `
               -DownloadDirectory (Join-Path $env:RUNNER_TEMP "release-dl") `
               -GitHubEnvironmentPath $env:GITHUB_ENV
 
@@ -412,10 +416,14 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           $ErrorActionPreference = "Continue"
+          # The Primary variant's channel, from the manifest (audit #669 TD-35).
+          Import-Module "$env:GITHUB_WORKSPACE\.github\scripts\Provisioning.psm1" -Force
+          $manifest = Import-PowerShellDataFile -Path "$env:GITHUB_WORKSPACE\.github\simd-variants.psd1"
+          $channel = (Resolve-BuildVariant -Manifest $manifest -Platform x64 -Simd "").Channel
           & "$env:GITHUB_WORKSPACE\.github\scripts\Install-ReleaseBuild.ps1" `
               -Repository "${{ github.repository }}" `
               -Tag "${{ github.event.inputs.release_tag }}" `
-              -Channel "x64-avx2" `
+              -Channel $channel `
               -DownloadDirectory (Join-Path $env:RUNNER_TEMP "release-dl") `
               -SkipInstallRootResolution `
               -AllowMissing

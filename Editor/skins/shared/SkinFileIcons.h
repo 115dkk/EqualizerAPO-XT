@@ -67,3 +67,11 @@ private:
 	SkinTokens tokens;
 	mutable QHash<int, QIcon> cache;
 };
+
+template<class Provider>
+QAbstractFileIconProvider* sharedFileIconProvider(const SkinTokens& tokens)
+{
+	static Provider iconProvider;
+	iconProvider.updateTokens(tokens);
+	return &iconProvider;
+}

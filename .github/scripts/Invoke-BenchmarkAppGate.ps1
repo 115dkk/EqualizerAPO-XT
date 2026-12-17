@@ -182,6 +182,28 @@ if (-not (Test-Path -LiteralPath $responsePath) -or -not (Test-Path -LiteralPath
     }
 }
 
+# A reader that allows writes but not deletion prevents the final rename.
+# A failed record save must be reported and leave the old document intact.
+$lockedDir = Join-Path $measureDir "locked"
+New-Item -ItemType Directory -Path $lockedDir | Out-Null
+$lockedRecord = Join-Path $lockedDir "probe_record.json"
+Set-Content -LiteralPath $lockedRecord -Value '{"old":true}' -NoNewline -Encoding utf8NoBOM
+$reader = [System.IO.File]::Open($lockedRecord, 'Open', 'Read', 'ReadWrite')
+try {
+    $lockedArguments = $plan.MeasureArguments.Clone()
+    $lockedArguments[1] = $lockedDir
+    $exitCode = Invoke-BenchmarkApp "locked-record" $lockedArguments $plan.TimeoutSeconds.Measure
+} finally {
+    $reader.Dispose()
+}
+if ($exitCode -ne 0 -or -not (Select-String -LiteralPath (Join-Path $OutputDirectory "locked-record.log") `
+        -SimpleMatch "BenchmarkApp probe: record not saved" -Quiet)) {
+    $failures += "measure: the probe did not report the failed record commit"
+}
+if ((Get-Content -LiteralPath $lockedRecord -Raw) -cne '{"old":true}') {
+    $failures += "measure: the failed record commit changed the old document"
+}
+
 # What registers the server with a client: --mcp-config must print a block a
 # client can read, naming this very executable, and --mcp-command the Claude
 # Code command for it.
@@ -277,7 +299,24 @@ try {
         $failures += "mcp: server/discover does not offer protocol 2026-07-28"
     }
     Send-Mcp @{ jsonrpc = "2.0"; id = 2; method = "tools/list"; params = @{ _meta = $modern } }
-    $names = @((Receive-Mcp 2)["tools"] | ForEach-Object { $_["name"] })
+    $tools = (Receive-Mcp 2)["tools"]
+    $names = @($tools | ForEach-Object { $_["name"] })
+    foreach ($tool in $tools) {
+        $name = $tool["name"]
+        $listing = $name -ceq "list_devices"
+        $hints = $tool["annotations"]
+        $expectedHints = @{ readOnlyHint = $listing; destructiveHint = ($name -ceq "measure");
+            idempotentHint = $listing; openWorldHint = (-not $listing) }
+        foreach ($key in $expectedHints.Keys) {
+            if ($null -eq $hints -or $hints[$key] -isnot [bool] -or $hints[$key] -ne $expectedHints[$key]) {
+                $failures += "mcp: $name must declare $key=$($expectedHints[$key])"
+            }
+        }
+        if (-not $listing -and ($tool["description"] -notmatch 'VSTPlugin.*load.*plug-in' -or
+                $tool["description"] -notmatch 'Include.*read.*file')) {
+            $failures += "mcp: $name does not describe loading plug-ins and reading included files"
+        }
+    }
     if (($names -join ",") -cne ($plan.McpTools -join ",")) {
         $failures += "mcp: the tools are '$($names -join ",")', expected '$($plan.McpTools -join ",")'"
     }
@@ -292,6 +331,12 @@ try {
         # the structured copy must say the same.
         $mcpRecord = $measured["content"][0]["text"] | ConvertFrom-Json
         $structured = $measured["structuredContent"]
+        $measureTool = $tools | Where-Object { $_["name"] -ceq "measure" }
+        $schema = ConvertTo-Json -InputObject $measureTool["outputSchema"] -Depth 32 -Compress
+        $document = ConvertTo-Json -InputObject $structured -Depth 32 -Compress
+        if (-not (Test-Json -Json $document -Schema $schema -ErrorAction SilentlyContinue -ErrorVariable schemaErrors)) {
+            $failures += "mcp: measure structuredContent violates its outputSchema: $schemaErrors"
+        }
         $mcpPeak = $mcpRecord.output.peakDb
         if ($mcpRecord.buffers.count -ne $plan.McpExpectedBuffers) {
             $failures += "mcp: $($mcpRecord.buffers.count) buffers measured, expected $($plan.McpExpectedBuffers)"
@@ -304,6 +349,38 @@ try {
             $failures += "mcp: the structured result does not match the record in the text"
         }
         Write-Host ("MCP measured {0} buffers, peak {1:N2} dB" -f $mcpRecord.buffers.count, $mcpPeak)
+    }
+
+    # Different gains make a replacement observable even within one WAV timestamp tick.
+    $requested = Join-Path $measureDir "answer.wav"
+    $secondConfig = Join-Path $measureDir "minus-three.txt"
+    Set-Content -LiteralPath $secondConfig -Value "Preamp: -3 dB" -Encoding utf8NoBOM
+    $occupied = Join-Path $measureDir "answer (2).txt"
+    Set-Content -LiteralPath $occupied -Value "keep" -NoNewline -Encoding utf8NoBOM
+    foreach ($save in @(
+            @{ Id = 6; Config = $configPath; Wav = "answer.wav"; Lines = "answer.txt" },
+            @{ Id = 7; Config = $secondConfig; Wav = "answer (2).wav"; Lines = "answer (2) (2).txt" })) {
+        Send-Mcp @{ jsonrpc = "2.0"; id = $save.Id; method = "tools/call"; params = @{ _meta = $modern;
+                name = "save_impulse_response"; arguments = @{ config = $save.Config; wavPath = $requested; maxSeconds = 1
+                    format = @{ sampleRate = 48000; channels = 2; bufferFrames = 480 } } } }
+        $reply = Receive-Mcp $save.Id
+        if ($reply["isError"]) { throw "saving failed: $($reply['content'][0]['text'])" }
+        $saved = $reply["structuredContent"]
+        $wav = Join-Path $measureDir $save.Wav
+        $lines = Join-Path $measureDir $save.Lines
+        if ($saved["wavPath"] -ne $wav -or -not (Test-Path -LiteralPath $wav -PathType Leaf)) {
+            $failures += "mcp: expected a new WAV at $wav, got $($saved['wavPath'])"
+        }
+        if ($saved["includePath"] -ne $lines -or $saved["includeFile"] -cne $save.Lines -or
+                $saved["includeLine"] -cne "Include: $($save.Lines)" -or
+                -not (Test-Path -LiteralPath $lines -PathType Leaf) -or
+                -not (Get-Content -LiteralPath $lines -Raw).Contains($save.Wav)) {
+            $failures += "mcp: expected a companion naming $($save.Wav) at $lines, got $($saved['includeFile'])"
+        }
+        if ($save.Id -eq 6) { $originalHash = (Get-FileHash -LiteralPath $requested).Hash }
+    }
+    if ((Get-FileHash -LiteralPath $requested).Hash -ne $originalHash -or (Get-Content -LiteralPath $occupied -Raw) -cne "keep") {
+        $failures += "mcp: saving twice replaced an existing file"
     }
 
     # The handshake of the previous revision, for clients that still open with it.
@@ -340,8 +417,48 @@ try {
     if ($serverErrors.Wait(5000) -and $serverErrors.Result) { Write-Host $serverErrors.Result }
 }
 
+# Closing stdin during a blocked configuration load must end the server.
+# Wait for the staged DLL to be mapped, not just the initial progress message:
+# the latter can arrive before the worker even starts.
+$fixture = Join-Path $WorkspaceRoot "Tests\TestVst2Plugin\$Platform\Release\TestVst2Plugin.dll"
+$slowPlugin = Join-Path $measureDir "TestVst2Plugin.SlowLoad30000.dll"
+$slowConfig = Join-Path $measureDir "slow-load.txt"
+Copy-Item -LiteralPath $fixture -Destination $slowPlugin
+Set-Content -LiteralPath $slowConfig -Value "VSTPlugin: Library `"$slowPlugin`"" -Encoding utf8NoBOM
+$server = [System.Diagnostics.Process]::Start($startInfo)
+$serverErrors = $server.StandardError.ReadToEndAsync()
+$deadline = [DateTime]::UtcNow.AddSeconds(20)
+try {
+    Send-Mcp @{ jsonrpc = "2.0"; id = 8; method = "tools/call"; params = @{ _meta = $modern; name = "measure";
+            arguments = @{ config = $slowConfig; seconds = 2; format = @{ sampleRate = 48000; channels = 2; bufferFrames = 480 } } } }
+    do {
+        if ($server.HasExited -or [DateTime]::UtcNow -ge $deadline) { throw "the slow load fixture did not start" }
+        Start-Sleep -Milliseconds 50
+        $server.Refresh()
+    } until ($server.Modules.FileName -contains $slowPlugin)
+    $clock = [System.Diagnostics.Stopwatch]::StartNew()
+    $server.StandardInput.Close()
+    if (-not $server.WaitForExit(20000)) {
+        throw "the server still runs 20 seconds after stdin closed during a slow plug-in load"
+    }
+    $elapsed = $clock.ElapsedMilliseconds
+    Write-Host "MCP shutdown during plug-in load: exit $($server.ExitCode) after $elapsed ms"
+    if ($server.ExitCode -eq 0 -or $elapsed -gt 10000) {
+        throw "expected a failed shutdown within 5 seconds plus margin"
+    }
+} catch {
+    $failures += "mcp: $($_.Exception.Message)"
+} finally {
+    if (-not $server.HasExited) {
+        $server.Kill()
+        $server.WaitForExit(20000) | Out-Null
+    }
+    if ($serverErrors.Wait(20000) -and $serverErrors.Result) { Write-Host $serverErrors.Result }
+    Remove-Item -LiteralPath $slowPlugin
+}
+
 if ($failures.Count -gt 0) {
     foreach ($failure in $failures) { Write-Host "::error::BenchmarkApp gate: $failure" }
     throw "BenchmarkApp gate failed: $($failures.Count) check(s)"
 }
-Write-Host "BenchmarkApp gate passed: $shotCount pictures, one measured run, one MCP exchange."
+Write-Host "BenchmarkApp gate passed: $shotCount pictures, two measured runs, one MCP exchange and a blocked-load shutdown."

@@ -17,15 +17,6 @@
 
 namespace
 {
-constexpr uint64_t kMaximumConfigurationBytes = 16ull * 1024 * 1024;
-
-std::wstring configurationSizeProblem(const std::wstring& path, uint64_t bytes)
-{
-	return L"The configuration file \"" + path + L"\" is "
-		+ std::to_wstring(bytes) + L" bytes; the limit is "
-		+ std::to_wstring(kMaximumConfigurationBytes) + L" bytes";
-}
-
 bool configurationFileSize(HANDLE file, uint64_t& bytes)
 {
 	LARGE_INTEGER size = {};
@@ -35,19 +26,12 @@ bool configurationFileSize(HANDLE file, uint64_t& bytes)
 	return true;
 }
 
-std::stringstream makeFailedStream()
-{
-	std::stringstream stream;
-	stream.setstate(std::ios::badbit);
-	return stream;
-}
-
 bool readBytesHandle(HANDLE file, std::string& bytes)
 {
 	uint64_t fileBytes = 0;
 	if (!configurationFileSize(file, fileBytes))
 		return false;
-	if (fileBytes > kMaximumConfigurationBytes)
+	if (fileBytes > configfile::kMaximumConfigurationBytes)
 	{
 		SetLastError(ERROR_FILE_TOO_LARGE);
 		return false;
@@ -70,28 +54,14 @@ bool readBytesHandle(HANDLE file, std::string& bytes)
 	}
 }
 
-std::stringstream readHandle(HANDLE file, const std::wstring& path)
-{
-	uint64_t fileBytes = 0;
-	if (configurationFileSize(file, fileBytes) && fileBytes > kMaximumConfigurationBytes)
-	{
-		LogFStatic(L"%s", configurationSizeProblem(path, fileBytes).c_str());
-		return makeFailedStream();
-	}
-
-	std::string bytes;
-	if (!readBytesHandle(file, bytes))
-	{
-		const DWORD error = GetLastError();
-		LogFStatic(L"Error while reading configuration file %s: %s", path.c_str(), win32::errorMessage(error).c_str());
-		return makeFailedStream();
-	}
-
-	std::stringstream inputStream;
-	inputStream.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
-	inputStream.seekg(0);
-	return inputStream;
-}
+const configfile::OpenedFileAccess windowsAccess = {
+	configurationFileSize,
+	readBytesHandle,
+	[]() -> DWORD { return GetLastError(); },
+	[](DWORD error) -> std::wstring { return win32::errorMessage(error); },
+	ERROR_FILE_TOO_LARGE,
+	ERROR_READ_FAULT,
+};
 
 }
 
@@ -127,14 +97,12 @@ ConfigurationFileReader::ReadResult ConfigurationFileReader::readWithRetryResult
 	{
 		LogFStatic(L"Error while reading configuration file %s: %s", path.c_str(), win32::errorMessage(error).c_str());
 		ReadResult result;
-		result.stream = makeFailedStream();
+		result.stream.setstate(std::ios::badbit);
 		result.openError = error;
 		return result;
 	}
 
-	ReadResult result;
-	result.stream = readHandle(file.get(), path);
-	return result;
+	return readOpened(file.get(), path, windowsAccess);
 }
 
 bool ConfigurationFileReader::readBytes(const JudgedPath& path, std::string& bytes)
@@ -144,7 +112,7 @@ bool ConfigurationFileReader::readBytes(const JudgedPath& path, std::string& byt
 
 std::stringstream ConfigurationFileReader::read(const JudgedPath& path)
 {
-	return readHandle(path.leaf(), path.path());
+	return readOpened(path.leaf(), path.path(), windowsAccess).stream;
 }
 
 ConfigFileReference::Target ConfigurationFileReader::judgeWithRetry(const std::wstring& configPath,
@@ -155,16 +123,10 @@ ConfigFileReference::Target ConfigurationFileReader::judgeWithRetry(const std::w
 	for (;;)
 	{
 		auto target = ConfigFileReference::target(configPath, written);
-		if (target)
-		{
-			uint64_t fileBytes = 0;
-			if (configurationFileSize(target.path.leaf(), fileBytes)
-				&& fileBytes > kMaximumConfigurationBytes)
-			{
-				target.refusal = configurationSizeProblem(target.path.path(), fileBytes);
-				return target;
-			}
-		}
+		const bool opened = static_cast<bool>(target);
+		refuseOversized(target, windowsAccess);
+		if (opened && !target.refusal.empty())
+			return target;
 		const ULONGLONG elapsed = GetTickCount64() - start;
 		if (target.error != ERROR_SHARING_VIOLATION || elapsed >= deadlineMilliseconds)
 			return target;

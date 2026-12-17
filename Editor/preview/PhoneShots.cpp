@@ -322,14 +322,14 @@ bool savePicture(const QPixmap& picture, const QString& path, const MainWindow& 
 
 void setShotPreferences(const QString& skin, bool dark, bool heritage)
 {
-	QSettings settings(EditorSettingsStore::path(EDITOR_REGPATH), QSettings::NativeFormat);
+	QSettings settings = EditorSettings::openStore();
 	settings.clear();
 	EditorSettings::writeSkinChoice(settings, { skin, dark });
 	EditorSettings::writeListMode(settings, heritage
 		? EditorSettings::ListMode::LegacyEditor : EditorSettings::ListMode::Cards);
 	settings.setValue(QLatin1String(EditorSettings::Keys::InstantMode), false);
 	settings.sync();
-	QSettings perFile(EditorSettingsStore::path(EDITOR_PER_FILE_REGPATH), QSettings::NativeFormat);
+	QSettings perFile = EditorSettings::openPerFileStore();
 	perFile.clear();
 	perFile.sync();
 }

@@ -13,6 +13,7 @@
 */
 
 #include "services/diagnostics/InstallDiagnostics.h"
+#include "text/TextFile.h"
 #include "platform/windows/GuidText.h"
 #include "services/registry/RegistryPaths.h"
 
@@ -328,6 +329,25 @@ vector<wstring> collect()
 	return collect(systemRegistry());
 }
 
+wstring writeReportFile(const wstring& candidate, const vector<wstring>& lines)
+{
+	// audit #669 TD-80: preserve the UTF-8 BOM and text-mode newline translation.
+	wstring report = L"\uFEFF";
+	for (const wstring& line : lines)
+	{
+		for (wchar_t ch : line)
+		{
+			if (ch == L'\0')
+				break;
+			if (ch == L'\n')
+				report += L'\r';
+			report += ch;
+		}
+		report += L"\r\n";
+	}
+	return text::writeTextFile(candidate, report, text::FileEncoding::Utf8) ? candidate : wstring();
+}
+
 wstring writeReport()
 {
 	const vector<wstring> lines = collect();
@@ -341,15 +361,7 @@ wstring writeReport()
 		if (pathutil::createDirectoryRecursive(directory))
 		{
 			const wstring candidate = directory + L"\\diagnose-" + winutil::localTimeStamp(true) + L".txt";
-
-			FILE* file = nullptr;
-			if (_wfopen_s(&file, candidate.c_str(), L"wt, ccs=UTF-8") == 0 && file != nullptr)
-			{
-				for (const wstring& line : lines)
-					fwprintf(file, L"%ls\n", line.c_str());
-				fclose(file);
-				path = candidate;
-			}
+			path = writeReportFile(candidate, lines);
 		}
 	}
 

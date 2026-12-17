@@ -5,6 +5,7 @@
 */
 #include "ConfigFileCodec.h"
 #include "engine/ConfigurationFileReader.h"
+#include "services/logging/Logging.h"
 #include <QFile>
 #include <QSaveFile>
 
@@ -57,9 +58,14 @@ ConfigFileCodec::WriteResult ConfigFileCodec::writeConfig(const QString& path, c
 	result.totalBytes = bytes.size();
 	QSaveFile file(path);
 	file.setDirectWriteFallback(false);
+	const auto logFailure = [&](const wchar_t* stage) {
+		LogFStatic(L"[Editor] configuration save failed during %ls for %ls: %ls", stage,
+			path.toStdWString().c_str(), result.errorMessage.toStdWString().c_str());
+	};
 	if (!file.open(QIODevice::WriteOnly))
 	{
 		result.errorMessage = file.errorString();
+		logFailure(L"temporary-file open");
 		return result;
 	}
 	const qint64 written = file.write(bytes);
@@ -67,11 +73,15 @@ ConfigFileCodec::WriteResult ConfigFileCodec::writeConfig(const QString& path, c
 	if (written != bytes.size())
 	{
 		result.errorMessage = file.errorString();
+		logFailure(L"temporary-file write");
 		file.cancelWriting();
 		return result;
 	}
 	result.opened = file.commit();
 	if (!result.opened)
+	{
 		result.errorMessage = file.errorString();
+		logFailure(L"atomic commit");
+	}
 	return result;
 }

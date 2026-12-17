@@ -6,11 +6,11 @@
 
 #pragma once
 
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
 
+#include "audio/SilenceLevel.h"
 #include "platform/windows/Win32Resource.h"
 
 // How long a playback endpoint's delayed sound and tails still ring.
@@ -51,22 +51,8 @@ namespace eapo::ipc::tail
 		std::uint32_t lastAudibleMs = 0;
 	};
 
-	// Output below this peak counts as quiet: -120 dBFS, below what any
-	// listening level makes audible, and reached by a convolution tail well
-	// before its last sample.
-	inline constexpr double kAudibleLevel = 1e-6;
-
-	template<typename SampleT>
-	bool audible(const SampleT* samples, std::size_t count) noexcept
-	{
-		const SampleT level = static_cast<SampleT>(kAudibleLevel);
-		for (std::size_t i = 0; i < count; i++)
-		{
-			if (std::abs(samples[i]) > level)
-				return true;
-		}
-		return false;
-	}
+	using audio::kAudibleLevel;
+	using audio::audible;
 
 	inline std::uint32_t nowMs() noexcept
 	{

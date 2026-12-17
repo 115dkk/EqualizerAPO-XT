@@ -33,13 +33,9 @@
 #include "services/security/AudioEngineAccess.h"
 #include "Editor/guis/VSTPluginFilterGUIDialog.h"
 #include "Editor/helpers/BackgroundProbe.h"
-#include "Editor/helpers/PluginLoadQueue.h"
 #include "Editor/helpers/VstChunkScan.h"
-#include "Editor/helpers/VstChunkState.h"
 #include "Editor/helpers/VstPanelCall.h"
 #include "Editor/helpers/VstPanelCrashMarker.h"
-#include "vst/VSTStateSemantic.h"
-#include "vst/PanelOpening.h"
 
 using std::unordered_map;
 using std::wstring;
@@ -61,6 +57,12 @@ VSTPluginSession::VSTPluginSession(Row row, std::shared_ptr<VSTPluginLibrary> li
 	currentParamMap(std::move(paramMap))
 {
 	liveSessions().append(this);
+	if (row == Row::Legacy)
+	{
+		connect(this, &VSTPluginSession::stateChanged, this, &VSTPluginSession::checkLibraryAccess);
+		connect(this, &VSTPluginSession::automated, this, &VSTPluginSession::checkLibraryAccess);
+		checkLibraryAccess();
+	}
 	skipAutomaticPanelOpen = VstPanelCrashMarker::takeLeftover(
 		QString::fromStdWString(pluginLibrary->getLibPath()));
 }
@@ -154,7 +156,7 @@ void VSTPluginSession::initPlugin()
 	// releasing either, and every later load would wait for good. A fault while
 	// loading ends the Editor, and its crash report names the plug-in
 	// (audit #566 TD-90).
-	applyLoadResult(VSTPluginLibrary::load(pluginLibrary->getLibPath()).status);
+	applyLoadResult(PluginLoadQueue::loadNow(pluginLibrary, {currentChunkData, currentParamMap}));
 }
 
 void VSTPluginSession::requestPlugin()
@@ -186,11 +188,11 @@ void VSTPluginSession::requestPlugin()
 
 	const unsigned generation = loadGeneration;
 	QPointer<VSTPluginSession> guard(this);
-	PluginLoadQueue::enqueue(pluginLibrary, [guard, generation](AbstractLibrary::InitializeResult result) {
+	PluginLoadQueue::enqueue(pluginLibrary, {currentChunkData, currentParamMap}, [guard, generation](PluginLoadQueue::Result result) {
 		if (guard.isNull() || guard->loadGeneration != generation)
 			return;
 		guard->currentStatus.loading = false;
-		guard->applyLoadResult(result);
+		guard->applyLoadResult(std::move(result));
 		guard->finishLoad();
 	});
 }
@@ -205,10 +207,13 @@ bool VSTPluginSession::waitForPendingLoads(int timeoutMs)
 	return PluginLoadQueue::waitForPendingLoads(timeoutMs);
 }
 
-void VSTPluginSession::applyLoadResult(AbstractLibrary::InitializeResult result)
+void VSTPluginSession::applyLoadResult(PluginLoadQueue::Result load)
 {
 	const bool card = row == Row::Card;
 	currentStatus = Status();
+	effect = load.createInstance(pluginLibrary);
+	loadedKey = std::move(load.key);
+	const auto result = load.status;
 	if (!AbstractLibrary::succeeded(result))
 	{
 		currentStatus.critical = true;
@@ -224,7 +229,7 @@ void VSTPluginSession::applyLoadResult(AbstractLibrary::InitializeResult result)
 				currentStatus.text = QCoreApplication::translate("VSTPluginFilterGUI", "File not found.");
 			break;
 		case AbstractLibrary::InitializeResult::LoadingFailed:
-			currentStatus.text = QCoreApplication::translate("VSTPluginFilterGUI", "Library could not be loaded.");
+			setLoadFailed();
 			break;
 		case AbstractLibrary::InitializeResult::FunctionsMissing:
 			currentStatus.text = QCoreApplication::translate("VSTPluginFilterGUI", "Library does not contain needed functions.");
@@ -244,8 +249,7 @@ void VSTPluginSession::applyLoadResult(AbstractLibrary::InitializeResult result)
 	}
 	else
 	{
-		effect = VSTPluginInstance::create(pluginLibrary, VSTPluginInstance::ProcessLevel::User);
-		if (vstPanelCallGuarded([&] { return effect->initialize(); }))
+		if (effect)
 		{
 			effect->setLanguage(QLocale().language() == QLocale::German ? 2 : 1);
 			effect->setAutomateFunc([this]() { onAutomate(); });
@@ -255,7 +259,6 @@ void VSTPluginSession::applyLoadResult(AbstractLibrary::InitializeResult result)
 		}
 		else
 		{
-			effect.reset();
 			currentStatus.critical = true;
 			currentStatus.text = QCoreApplication::translate("VSTPluginFilterGUI", "Plugin crashed during initialization.");
 		}
@@ -293,6 +296,8 @@ void VSTPluginSession::replaceLibrary(const QString& writtenPath)
 	if (path.length() > 0)
 		path = QDir::toNativeSeparators(QFileInfo(pluginsDir, writtenPath).absoluteFilePath());
 	pluginLibrary = VSTPluginLibrary::getInstance(path.toStdWString());
+	if (row == Row::Legacy)
+		checkLibraryAccess();
 	loadGeneration++;
 	currentStatus = Status();
 	requestPlugin();
@@ -400,6 +405,16 @@ void VSTPluginSession::finishPendingReplacement()
 	{
 		currentChunkData.clear();
 		currentParamMap.clear();
+		// The load was judged with the settings of the plug-in this one replaces.
+		// What the panel will restore is the empty state: if this plug-in already
+		// faulted with it, stop here, before a panel prepares it again. The
+		// instance is alive and nothing borrows it yet, so it is destroyed normally.
+		if (effect != nullptr && loadedKey.withState({currentChunkData, currentParamMap}).quarantined())
+		{
+			effect.reset();
+			setLoadFailed();
+			emit statusChanged();
+		}
 	}
 	replacementOldId = 0;
 }
@@ -418,15 +433,17 @@ void VSTPluginSession::openDialog(QWidget* dialogParent)
 	markPanelOpen();
 	[[maybe_unused]] const auto markerCleanup = qScopeGuard([this]() { clearPanelMarker(); });
 	std::optional<VSTPluginFilterGUIDialog> dialog;
+	[[maybe_unused]] const auto dialogCleanup = qScopeGuard([this]() { activeDialog = nullptr; });
 	const auto result = vst::openPanel(*effect, format, {
 		[&] {
 			writingState = true;
 			effect->writeToEffect(currentChunkData, currentParamMap);
 			writingState = false;
-			captureSemanticBaseline();
+			readback.captureSemanticBaseline(*effect);
 		},
 		[&] {
 			dialog.emplace(dialogParent, effect.get(), autoApply);
+			activeDialog = &*dialog;
 			return dialog->isEditorOpen();
 		}}, panelProcessing);
 	writingState = false;
@@ -438,7 +455,11 @@ void VSTPluginSession::openDialog(QWidget* dialogParent)
 		return;
 	}
 	if (feed && result.prepared)
+	{
 		previewFeeder.attach(effect.get());
+		if (endIfDetached())
+			return;
+	}
 	else
 		previewFeeder.stop();
 	connect(dialog->getApplyButton(), &QPushButton::pressed, this, &VSTPluginSession::applyDialog);
@@ -488,14 +509,18 @@ bool VSTPluginSession::setEmbedded(bool enable, QWidget* host)
 				writingState = true;
 				effect->writeToEffect(currentChunkData, currentParamMap);
 				writingState = false;
-				captureSemanticBaseline();
+				readback.captureSemanticBaseline(*effect);
 			},
 			[&] { return embedPlugin(host); }}, panelProcessing);
 		writingState = false;
 		if (result.ending == vst::PanelOpenResult::Ending::Opened)
 		{
 			if (feed && result.prepared)
+			{
 				previewFeeder.attach(effect.get());
+				if (endIfDetached())
+					return false;
+			}
 			else
 				previewFeeder.stop();
 			// Moving to a display with another scale changes the top-level
@@ -527,6 +552,8 @@ bool VSTPluginSession::setEmbedded(bool enable, QWidget* host)
 		if (effect != nullptr)
 		{
 			stateStoredOnClose = readAndStoreState(false, true, false);
+			if (!effect)
+				return false;
 			releasePanelProcessing();
 			pluginCallGuarded([&] { effect->stopEditing(); });
 			effect->setSizeWindowFunc(nullptr);
@@ -560,10 +587,17 @@ bool VSTPluginSession::eventFilter(QObject* watched, QEvent* event)
 	return QObject::eventFilter(watched, event);
 }
 
+void VSTPluginSession::checkLibraryAccess()
+{
+	const auto path = pluginLibrary->getLibPath();
+	libraryAccess.check(this, QString::fromStdWString(path),
+		[path] { return AudioEngineAccess::isReadableByAudioEngine(path); },
+		[this] { emit libraryPermissionWarningChanged(); });
+}
+
 QString VSTPluginSession::libraryPermissionWarning() const
 {
-	if (pluginLibrary->getLibPath().empty()
-		|| AudioEngineAccess::isReadableByAudioEngine(pluginLibrary->getLibPath()))
+	if (!libraryAccess.unreadable())
 		return QString();
 	return QCoreApplication::translate("VSTPluginFilterGUI",
 		"The library is not readable by the audio service.\nChange the file permissions or copy the file to the VSTPlugins directory.");
@@ -616,7 +650,7 @@ void VSTPluginSession::applyDialog()
 
 void VSTPluginSession::onIdle()
 {
-	if (effect == nullptr)
+	if (effect == nullptr || endIfDetached())
 		return;
 
 	if (!pluginCallGuarded([&] { effect->doIdle(); }))
@@ -641,44 +675,21 @@ void VSTPluginSession::onIdle()
 
 void VSTPluginSession::readBack(bool forceRawState)
 {
-	readAndStoreState(false, forceRawState);
 	lastReadTimer.restart();
+	readAndStoreState(false, forceRawState);
 }
 
 bool VSTPluginSession::readAndStoreState(bool automated, bool forceRawState, bool announce)
 {
-	wstring newChunkData;
-	unordered_map<wstring, float> newParamMap;
+	if (!effect || endIfDetached())
+		return false;
 	// An automate call that arrives during these reads is the plug-in
 	// answering them and asks for no further read (VSTAutomatedRead).
 	automatedRead.stateReadStarted();
-	VSTPluginInstance::WritableParameterValues writableParameters;
-	bool newSemanticStateAvailable = false;
-	const auto readResult = pluginCallGuarded([&] {
-		effect->readFromEffect(newChunkData, newParamMap);
-		newSemanticStateAvailable = effect->readWritableParameterValues(writableParameters);
-	});
+	const bool stored = readback.readAndStore(*effect, currentChunkData, currentParamMap, forceRawState);
 	automatedRead.stateReadEnded();
-	if (!readResult)
+	if (endIfDetached() || !stored)
 		return false;
-	const uint64_t editSequence = effect->parameterEditSequence();
-	// Some plug-ins (Kilohearts) write their state as a ZIP archive anew on
-	// every read, so only its file times move. Compared byte for byte, that
-	// rewrote the line and marked the document unsaved every second or two
-	// with nothing touched (#459); the stored chunk stays as it was.
-	const bool rawStateChanged = !vstChunksEquivalent(newChunkData, currentChunkData)
-		|| newParamMap != currentParamMap;
-	if (!vststate::shouldStore(rawStateChanged,
-		semanticStateAvailable && newSemanticStateAvailable,
-		committedWritableParameters, writableParameters,
-		committedParameterEditSequence, editSequence, forceRawState))
-		return false;
-
-	currentChunkData = std::move(newChunkData);
-	currentParamMap = std::move(newParamMap);
-	committedWritableParameters = std::move(writableParameters);
-	committedParameterEditSequence = editSequence;
-	semanticStateAvailable = newSemanticStateAvailable;
 	if (announce)
 	{
 		if (automated)
@@ -687,14 +698,6 @@ bool VSTPluginSession::readAndStoreState(bool automated, bool forceRawState, boo
 			emit stateChanged();
 	}
 	return true;
-}
-
-void VSTPluginSession::captureSemanticBaseline()
-{
-	semanticStateAvailable = vstPanelCallGuarded([&] {
-		return effect->readWritableParameterValues(committedWritableParameters);
-	});
-	committedParameterEditSequence = effect->parameterEditSequence();
 }
 
 void VSTPluginSession::onAutomate()
@@ -760,8 +763,49 @@ void VSTPluginSession::reportSkippedPanelRestore()
 	emit statusChanged();
 }
 
+void VSTPluginSession::setLoadFailed()
+{
+	currentStatus = Status();
+	currentStatus.critical = true;
+	currentStatus.text = QCoreApplication::translate("VSTPluginFilterGUI", "Library could not be loaded.");
+}
+
+bool VSTPluginSession::endIfDetached()
+{
+	// audit #669 TD-90: the feeder, lease and dialog all borrow the wrapper.
+	// Release them before dropping it, without reading or closing the plug-in.
+	const bool watching = !scaleWatchWindow.isNull();
+	if (!discardDetachedPanelInstance(effect, loadedKey, currentChunkData, currentParamMap, [this] {
+		previewFeeder.stop();
+		releasePanelProcessing();
+		if (activeDialog)
+			activeDialog->forgetDetachedInstance();
+		if (scaleWatchWindow)
+			scaleWatchWindow->removeEventFilter(this);
+		scaleWatchWindow = nullptr;
+		isEmbedded = false;
+		disconnect(QAbstractEventDispatcher::instance(), &QAbstractEventDispatcher::aboutToBlock,
+			this, &VSTPluginSession::onIdle);
+		clearPanelMarker();
+	}))
+		return false;
+	automatedRead = VSTAutomatedRead();
+	readback = VstPanelReadback();
+	setLoadFailed();
+	if (watching)
+	{
+		if (showEmbedHost)
+			showEmbedHost(false);
+		emit embedStateChanged();
+	}
+	emit statusChanged();
+	return true;
+}
+
 void VSTPluginSession::reportPanelCrash()
 {
+	if (endIfDetached())
+		return;
 	currentStatus.critical = true;
 	currentStatus.libraryMissing = false;
 	currentStatus.text = QCoreApplication::translate("VSTPluginFilterGUI", "Plugin crashed when opening panel.");

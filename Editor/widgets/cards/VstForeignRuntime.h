@@ -10,7 +10,7 @@
 
 // The runtime that Linux (glibc) and Windows plug-ins need, as the package
 // carries it: an archive in the package that is unpacked once into the
-// application's files (docs/adr/0002-android-port.md says what is in it).
+// application's files (docs/adr/0003-android-port.md says what is in it).
 // The plug-in library asks this port whether the runtime is there and has it
 // unpacked; the engine and the host find the unpacked runtime on their own.
 // GUI-thread interface; the work itself happens elsewhere.

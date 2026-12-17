@@ -32,6 +32,7 @@ set(EAPO_ENGINE_SOURCES
     ${EAPO_ROOT}/diagnostics/performance/PerfProfile.cpp
     ${EAPO_ROOT}/engine/ChannelRoutingPlan.cpp
     ${EAPO_ROOT}/engine/ConfigWatcherPosix.cpp
+    ${EAPO_ROOT}/engine/ConfigurationFileReaderCommon.cpp
     ${EAPO_ROOT}/engine/ConfigurationFileReaderPosix.cpp
     ${EAPO_ROOT}/engine/FilterConfiguration.cpp
     ${EAPO_ROOT}/engine/FilterEngine.cpp
@@ -139,12 +140,14 @@ set(EAPO_ENGINE_SOURCES
     ${EAPO_ROOT}/runtime/ipc/SendRing.cpp
     ${EAPO_ROOT}/runtime/ipc/SendRingPosix.cpp
     ${EAPO_ROOT}/runtime/ipc/SendResampler.cpp
-    ${EAPO_ROOT}/runtime/memory/AlignedMemoryPosix.cpp
+    ${EAPO_ROOT}/runtime/memory/AlignedMemory.cpp
     ${EAPO_ROOT}/services/logging/LoggingPosix.cpp
     ${EAPO_ROOT}/services/registry/InMemoryRegistry.cpp
     ${EAPO_ROOT}/services/registry/RegistrySettings.cpp
     ${EAPO_ROOT}/text/WideString.cpp
     ${EAPO_ROOT}/text/TextEncodingPosix.cpp
+    ${EAPO_ROOT}/vst/ChunkBase64.h
+    ${EAPO_ROOT}/vst/ChunkBase64.cpp
     ${EAPO_ROOT}/SubwooferRoutingCore/src/Compiler.cpp
     ${EAPO_ROOT}/SubwooferRoutingCore/src/Crossover.cpp
     ${EAPO_ROOT}/SubwooferRoutingCore/src/Graph.cpp
@@ -193,7 +196,9 @@ if(EAPO_VST_WINE_HOST)
         ${EAPO_ROOT}/vst/winehost/HostEditClient.cpp
         ${EAPO_ROOT}/vst/winehost/Runtime.cpp)
     if(NOT EAPO_ANDROID_VST_ISOLATED)
-        list(APPEND EAPO_ENGINE_SOURCES ${EAPO_ROOT}/vst/isolated/QuantumAdapter.cpp)
+        list(APPEND EAPO_ENGINE_SOURCES
+            ${EAPO_ROOT}/vst/isolated/PluginFile.cpp
+            ${EAPO_ROOT}/vst/isolated/QuantumAdapter.cpp)
     endif()
 endif()
 
@@ -286,6 +291,9 @@ if(ANDROID AND EAPO_VST_WINE_HOST)
         VERBATIM)
 endif()
 
+# audit #669 TD-171: Include DSP and command tests that need only the portable
+# engine. Exclude Windows path security, endpoint-volume loudness correction
+# and the in-process VST host, its edit server and VST3 SDK fixtures.
 set(HYBRID_CONV_TEST_SOURCES
     ${EAPO_ROOT}/Tests/HybridConvTests/HybridConvTests.cpp
     ${EAPO_ROOT}/Tests/HybridConvTests/AllPassTests.cpp
@@ -323,9 +331,14 @@ set(HYBRID_CONV_TEST_SOURCES
 )
 eapo_android_test(HybridConvTests ${HYBRID_CONV_TEST_SOURCES})
 
+# audit #669 TD-171: Include portable engine and header-only tests plus the
+# POSIX adapters. Exclude Windows APO/device registration, registry, ACLs,
+# named pipes and mappings, CPU placement, power services and benchmarks.
+# SpatialBeacon.cpp builds here, but SpatialBeaconTests needs Win32 mappings.
 set(ENGINE_ORCHESTRATION_TEST_SOURCES
     ${CMAKE_CURRENT_LIST_DIR}/AndroidAllocationGate.cpp
     ${CMAKE_CURRENT_LIST_DIR}/ConfigWatcherPosixTests.cpp
+    ${EAPO_ROOT}/Tests/EngineOrchestrationTests/CaptureEngineTests.cpp
     ${EAPO_ROOT}/Tests/EngineOrchestrationTests/ChannelInheritanceTests.cpp
     ${EAPO_ROOT}/Tests/EngineOrchestrationTests/ConfigLoadTests.cpp
     ${EAPO_ROOT}/Tests/EngineOrchestrationTests/EngineOrchestrationTests.cpp
@@ -334,9 +347,12 @@ set(ENGINE_ORCHESTRATION_TEST_SOURCES
     ${EAPO_ROOT}/Tests/EngineOrchestrationTests/BlockTimingTests.cpp
     ${EAPO_ROOT}/Tests/EngineOrchestrationTests/FanOutGovernorTests.cpp
     ${EAPO_ROOT}/Tests/EngineOrchestrationTests/NewChannelTests.cpp
+    ${EAPO_ROOT}/Tests/EngineOrchestrationTests/ProcessorFloorGovernorTests.cpp
     ${EAPO_ROOT}/Tests/EngineOrchestrationTests/RealtimeFanOutTests.cpp
     ${EAPO_ROOT}/Tests/EngineOrchestrationTests/RealLatencyTests.cpp
     ${EAPO_ROOT}/Tests/EngineOrchestrationTests/SendResamplerTests.cpp
+    ${EAPO_ROOT}/Tests/EngineOrchestrationTests/posix/SendRingPosixTests.cpp
+    ${EAPO_ROOT}/Tests/EngineOrchestrationTests/SpatialObjectTests.cpp
 )
 eapo_android_test(EngineOrchestrationTests ${ENGINE_ORCHESTRATION_TEST_SOURCES})
 
@@ -359,6 +375,8 @@ if(ANDROID)
 endif()
 
 add_executable(PluginFolderTests
+    ${EAPO_ROOT}/services/logging/LoggingPosix.cpp
+    ${EAPO_ROOT}/text/WideString.cpp
     ${EAPO_ROOT}/vst/isolated/PluginFile.cpp
     ${EAPO_ROOT}/vst/isolated/PluginFolder.cpp
     ${EAPO_ROOT}/vst/isolated/IsolatedVstRuntime.cpp

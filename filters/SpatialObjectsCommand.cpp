@@ -18,6 +18,7 @@
 #include <utility>
 
 #include "filters/NewChannelCommand.h"
+#include "filters/PreampCommand.h"
 #include "parser/NumericText.h"
 #include "spatial/VbapTable.h"
 #include "text/WideString.h"
@@ -71,15 +72,13 @@ bool SpatialObjectsCommand::namedLayout(const std::wstring& name, std::vector<ea
 }
 
 bool SpatialObjectsCommand::parse(const std::wstring& command, const std::wstring& parameters,
-	SpatialObjectsCommand& out, std::wstring* error)
+	SpatialObjectsCommand& out, std::wstring& error)
 {
-	if (error)
-		error->clear();
+	error.clear();
 	if (command != L"SpatialObjects")
 		return false;
-	const auto reject = [error](const std::wstring& reason) {
-		if (error)
-			*error = reason;
+	const auto reject = [&error](const std::wstring& reason) {
+		error = reason;
 		return false;
 	};
 	SpatialObjectsCommand parsed;
@@ -160,6 +159,10 @@ bool SpatialObjectsCommand::parse(const std::wstring& command, const std::wstrin
 			const auto number = numeric_text::parseNumber(value);
 			if (!number)
 				return reject(L"Invalid gain for " + word + L": " + value);
+			if (*number < PreampCommand::minimumDbGain || *number > PreampCommand::maximumDbGain)
+				return reject(L"Spatial gain out of range: " + word + L" \"" + value
+					+ L"\" must be a finite value from " + numberText(PreampCommand::minimumDbGain)
+					+ L" to " + numberText(PreampCommand::maximumDbGain) + L" dB");
 			if (key == L"gain")
 				parsed.gainDb = *number;
 			else if (key == L"bed")

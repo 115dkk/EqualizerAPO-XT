@@ -47,15 +47,15 @@ int main(int argc, char** argv)
 	const QString perFile = EditorSettingsStore::path(EDITOR_PER_FILE_REGPATH);
 	check(QDir::isAbsolutePath(global) && global != perFile, "settings stores have distinct absolute paths");
 	{
-		QSettings settings(global, QSettings::NativeFormat);
+		QSettings settings = EditorSettings::openStore();
 		settings.setValue(QStringLiteral("interface/skin"), QStringLiteral("matrix"));
 		settings.sync();
 		check(settings.status() == QSettings::NoError, "settings write succeeds");
 	}
 	{
-		QSettings settings(global, QSettings::NativeFormat);
+		QSettings settings = EditorSettings::openStore();
 		check(settings.value(QStringLiteral("interface/skin")) == QStringLiteral("matrix"), "settings persist across instances");
-		QSettings files(perFile, QSettings::NativeFormat);
+		QSettings files = EditorSettings::openPerFileStore();
 		check(!files.contains(QStringLiteral("interface/skin")), "per-file preferences are isolated");
 	}
 	const QString testStore = directory.filePath(QStringLiteral("headless.ini"));

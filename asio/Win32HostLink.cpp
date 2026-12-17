@@ -35,6 +35,15 @@ namespace eapo::asio
 			return result;
 		}
 
+		// audit #669 TD-130: a refusal can precede even the server identity
+		// query. A disconnect alone does not prove the host is elevated.
+		bool hostPipeClosed(DWORD error) noexcept
+		{
+			return error == ERROR_BROKEN_PIPE || error == ERROR_NO_DATA || error == ERROR_PIPE_NOT_CONNECTED;
+		}
+
+		constexpr char hostPipeRefusal[] = "EQ APO XT host connection refused or closed. A program running as administrator may be using this entry";
+
 		// The reply may need more time than a cold start left over, so the
 		// exchange always gets at least this much.
 		constexpr ULONGLONG exchangeFloorMs = 2000;
@@ -94,7 +103,10 @@ namespace eapo::asio
 		bool spawned = false;
 		for (;;)
 		{
-			pipe.reset(CreateFileW(pipeName.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, FILE_FLAG_OVERLAPPED, nullptr));
+			// audit #669 TD-130: request static identification so the host can
+			// query the connecting token before reading a stream request.
+			pipe.reset(CreateFileW(pipeName.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING,
+				FILE_FLAG_OVERLAPPED | SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION, nullptr));
 			if (pipe)
 			{
 				DWORD mode = PIPE_READMODE_MESSAGE;
@@ -109,8 +121,11 @@ namespace eapo::asio
 				if (server.empty() || !winutil::pipes::sameFile(server, expected))
 				{
 					pipe.reset();
-					error = server.empty() ? describe("the program serving the EQ APO XT engine host pipe could not be identified", identityError)
-						: "EQ APO XT engine host pipe is held by another program (" + utf8(server) + ")";
+					if (hostPipeClosed(identityError) || identityError == ERROR_ACCESS_DENIED)
+						error = hostPipeRefusal;
+					else
+						error = server.empty() ? describe("the program serving the EQ APO XT engine host pipe could not be identified", identityError)
+							: "EQ APO XT engine host pipe is held by another program (" + utf8(server) + ")";
 					return false;
 				}
 				return true;
@@ -132,7 +147,7 @@ namespace eapo::asio
 			}
 			else
 			{
-				error = describe("EQ APO XT engine host pipe could not be opened", last);
+				error = last == ERROR_ACCESS_DENIED ? hostPipeRefusal : describe("EQ APO XT engine host pipe could not be opened", last);
 				return false;
 			}
 			if (GetTickCount64() >= deadline)
@@ -214,8 +229,11 @@ namespace eapo::asio
 		pipe.reset();
 		if (!exchanged)
 		{
-			error = last == ERROR_TIMEOUT ? "EQ APO XT engine host did not answer the stream request in time"
-				: describe("EQ APO XT engine host did not accept the stream", last);
+			if (hostPipeClosed(last))
+				error = hostPipeRefusal;
+			else
+				error = last == ERROR_TIMEOUT ? "EQ APO XT engine host did not answer the stream request in time"
+					: describe("EQ APO XT engine host did not accept the stream", last);
 			return fail();
 		}
 		if (reply.status != static_cast<uint32_t>(HostOpenStatus::Accepted))

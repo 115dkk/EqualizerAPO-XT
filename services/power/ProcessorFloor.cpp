@@ -46,6 +46,7 @@ namespace eapo::power
 			std::wstring directory;
 			std::optional<std::wstring> (*schemeReader)() noexcept = nullptr;
 			bool ownershipAvailable = true;
+			std::wstring testMutexName;
 		};
 
 		// No static owner can stop a thread from DllMain. The last lease deletes
@@ -138,16 +139,15 @@ namespace eapo::power
 					// openBackupDirectory), and creating it here first would leave it
 					// unprotected.
 					directory = std::wstring(shared.get()) + L"\\EqualizerAPO-XT Power";
-					PSECURITY_DESCRIPTOR descriptor = nullptr;
+					winutil::UniqueLocalPtr<void> descriptor;
 					// Administrators and SYSTEM: full control. Users: modify, inherited
 					// by the files, so one account can replace or delete another's marker.
 					if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(
 						L"D:(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)(A;OICI;0x1301bf;;;BU)",
-						SDDL_REVISION_1, &descriptor, nullptr))
+						SDDL_REVISION_1, descriptor.put(), nullptr))
 						return false;
-					SECURITY_ATTRIBUTES attributes{sizeof(SECURITY_ATTRIBUTES), descriptor, FALSE};
+					SECURITY_ATTRIBUTES attributes{sizeof(SECURITY_ATTRIBUTES), descriptor.get(), FALSE};
 					const bool made = CreateDirectoryW(directory.c_str(), &attributes) || GetLastError() == ERROR_ALREADY_EXISTS;
-					LocalFree(descriptor);
 					if (!made)
 						return false;
 				}
@@ -205,6 +205,21 @@ namespace eapo::power
 				return false;
 			}
 
+			DWORD openOwnershipMutex(const wchar_t* name)
+			{
+				// audit #669 TD-121: audiodg runs as LOCAL SERVICE, other hosts as
+				// the user. Authenticated users need only wait and release (0x100001).
+				constexpr wchar_t security[] = L"D:P(A;;GA;;;SY)(A;;GA;;;LS)(A;;GA;;;BA)(A;;0x00100001;;;AU)";
+				winutil::UniqueLocalPtr<void> descriptor;
+				if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(security, SDDL_REVISION_1, descriptor.put(), nullptr))
+					return GetLastError();
+				SECURITY_ATTRIBUTES attributes{sizeof(SECURITY_ATTRIBUTES), descriptor.get(), FALSE};
+				ownership.reset(CreateMutexW(&attributes, FALSE, name));
+				if (!ownership && GetLastError() == ERROR_ACCESS_DENIED)
+					ownership.reset(OpenMutexW(SYNCHRONIZE | MUTEX_MODIFY_STATE, FALSE, name));
+				return ownership ? ERROR_SUCCESS : GetLastError();
+			}
+
 			bool takeOwnership()
 			{
 				if (ownsMutex)
@@ -212,15 +227,19 @@ namespace eapo::power
 				// Another process holding the setting is normal operation; a mutex
 				// that cannot be created or waited on is a fault.
 				bool heldElsewhere = false;
-				if (manual)
+				if (manual && settings.testMutexName.empty())
 				{
 					ownsMutex = ownershipAvailable.load(std::memory_order_relaxed);
 					heldElsewhere = !ownsMutex;
 				}
 				else
 				{
-					if (!ownership)
-						ownership.reset(CreateMutexW(nullptr, FALSE, L"Global\\EqualizerAPO-XT.ProcessorFloor"));
+					if (!ownership && openOwnershipMutex(manual ? settings.testMutexName.c_str()
+						: L"Global\\EqualizerAPO-XT.ProcessorFloor") == ERROR_ACCESS_DENIED)
+					{
+						unavailable(L"the ownership mutex is held by another account");
+						return false;
+					}
 					if (ownership)
 					{
 						const DWORD result = WaitForSingleObject(ownership.get(), 0);
@@ -312,8 +331,9 @@ namespace eapo::power
 			// process, which could, locked out until this one exits.
 			void dropOwnership() noexcept
 			{
-				if (ownsMutex && !manual && ownership)
+				if (ownsMutex && ownership)
 					ReleaseMutex(ownership.get());
+				ownership.reset();
 				ownsMutex = false;
 			}
 
@@ -612,7 +632,7 @@ namespace eapo::power
 				}
 				try { if (!restore()) restore(); }
 				catch (...) { unavailable(L"cleanup failed"); }
-				if (ownsMutex && !manual)
+				if (ownsMutex && ownership)
 					ReleaseMutex(ownership.get());
 			}
 
@@ -764,19 +784,20 @@ namespace eapo::power
 	}
 
 	bool ProcessorFloor::TestHooks::install(IProcessorPowerPolicy* policy, const std::wstring& markerDirectory,
-		SchemeReader schemeReader, bool ownershipAvailable)
+		SchemeReader schemeReader, bool ownershipAvailable, const std::wstring& testMutexName)
 	{
 #ifdef _WIN32
 		std::lock_guard<std::mutex> lock(lifetimeMutex);
 		if (leases != 0 || (policy != nullptr && schemeReader == nullptr))
 			return false;
-		settings = {policy, markerDirectory, schemeReader, ownershipAvailable};
+		settings = {policy, markerDirectory, schemeReader, ownershipAvailable, testMutexName};
 		return true;
 #else
 		(void)policy;
 		(void)markerDirectory;
 		(void)schemeReader;
 		(void)ownershipAvailable;
+		(void)testMutexName;
 		return false;
 #endif
 	}

@@ -84,8 +84,12 @@ struct ScriptedChannel : Channel
 {
 	std::vector<ChannelItem> items;
 	size_t next = 0;
+	bool failRead = false;
+	unsigned failures = 0;
+	unsigned failedClients() const override { return failures; }
 	ChannelItem waitUntil(std::chrono::steady_clock::time_point) override
 	{
+		if (failRead) throw WideError(L"read failed");
 		return next < items.size() ? items[next++] : ChannelItem{};
 	}
 };
@@ -94,9 +98,15 @@ struct FakeChannels : ChannelFactory
 {
 	std::vector<std::vector<ChannelItem>> rounds;
 	size_t opened = 0;
+	bool failOpen = false;
+	bool failRead = false;
+	unsigned failures = 0;
 	std::unique_ptr<Channel> open(const std::wstring&) override
 	{
+		if (failOpen) throw WideError(L"open failed");
 		auto channel = std::make_unique<ScriptedChannel>();
+		channel->failRead = failRead;
+		channel->failures = failures;
 		if (opened < rounds.size()) channel->items = rounds[opened];
 		++opened;
 		return channel;
@@ -207,6 +217,65 @@ TEST_CASE(EngineOrchestrationTests, testRefusedPublicationStopsWithoutAVerdict)
 	const Event* stopped = f.events.find(Kind::Stopped);
 	harness.expect(stopped && stopped->reason == DeviceTestStop::SetupRefused, "publication failure stops with SetupRefused");
 	harness.expect(!f.events.find(Kind::Done) && f.a.asks == 0, "a refused publication produces no verdict and asks no device");
+}
+
+TEST_CASE(EngineOrchestrationTests, testABrokenChannelStopsTheCheckWithoutRetryingOrLeavingRegistration)
+{
+	for (bool onOpen : {true, false})
+	{
+		Fixture f;
+		f.channels.failOpen = onOpen;
+		f.channels.failRead = !onOpen;
+		f.run({&f.a});
+		const Event* stopped = f.events.find(Kind::Stopped);
+		harness.expect(stopped && stopped->reason == DeviceTestStop::ChannelBroken && stopped->site == Event::FailureSite::Channel
+			&& stopped->detail == (onOpen ? L"open failed" : L"read failed"), "a channel failure reports its source and detail");
+		harness.expect(f.a.asks == (onOpen ? 0 : 1) && f.a.installs.empty() && !f.events.find(Kind::Done),
+			"a broken channel stops probing without retry or a device verdict");
+		harness.expect(!f.registry.valueExists(APP_REGPATH, deviceTestPipeValueName)
+			&& !f.registry.valueExists(APP_REGPATH, deviceTestPipeStampValueName), "a channel failure leaves no publication");
+	}
+}
+
+TEST_CASE(EngineOrchestrationTests, testClientFailuresAreReportedOnlyOnceAndDoNotDiscardValidAnswers)
+{
+	Fixture f;
+	f.channels.failures = 2;
+	f.channels.rounds = {{answer(L"{a}"), answer(L"{b}")}};
+	f.run({&f.a, &f.b});
+	const Event* failures = f.events.find(Kind::ClientFailures);
+	harness.expect(failures && failures->count == 2 && std::count_if(f.events.values.begin(), f.events.values.end(),
+		[](const Event& event) { return event.kind == Kind::ClientFailures; }) == 1, "two failed clients are reported once across both replies");
+	const Event* done = f.events.find(Kind::Done);
+	harness.expect(done && done->verdict == Verdict::Passed && done->count == 0, "valid replies still complete the check");
+}
+
+TEST_CASE(EngineOrchestrationTests, testAnUnreachableDeviceDoesNotPreventCheckingTheNextDevice)
+{
+	Fixture f;
+	f.a.selected.autoAdjust = false;
+	f.a.asking = [] { throw WideError(L"probe failed"); };
+	f.channels.rounds = {{answer(L"{b}")}};
+	f.run({&f.a, &f.b});
+	const Event* unreachable = f.events.find(Kind::Unreachable);
+	harness.expect(unreachable && unreachable->guid == L"{a}" && unreachable->detail == L"probe failed", "the failed probe identifies the endpoint");
+	const Event* done = f.events.find(Kind::Done);
+	harness.expect(f.b.asks == 1 && f.b.installs.empty() && done && done->verdict == Verdict::Failed && done->count == 1,
+		"the other device answers and only the unreachable device fails");
+}
+
+TEST_CASE(EngineOrchestrationTests, testAFailedPipeDeletionStillRemovesTheStampAndReportsTheDeviceVerdict)
+{
+	Fixture f;
+	f.channels.rounds = {{answer(L"{a}")}};
+	f.a.asking = [&] { f.registry.failValueWrite(APP_REGPATH, deviceTestPipeValueName); };
+	f.run({&f.a});
+	const Event* cleanup = f.events.find(Kind::CleanupFailed);
+	harness.expect(cleanup && !cleanup->detail.empty(), "a refused deletion reports the registry error");
+	harness.expect(f.registry.valueExists(APP_REGPATH, deviceTestPipeValueName)
+		&& !f.registry.valueExists(APP_REGPATH, deviceTestPipeStampValueName), "cleanup continues with the stamp after name deletion fails");
+	const Event* done = f.events.find(Kind::Done);
+	harness.expect(done && done->verdict == Verdict::Passed && done->count == 0, "cleanup errors do not change the device verdict");
 }
 
 TEST_CASE(EngineOrchestrationTests, testInterruptionBetweenRoundsProducesNoVerdict)

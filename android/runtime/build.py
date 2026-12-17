@@ -58,6 +58,85 @@ DIRECTORIES = ('wine-prefix/dosdevices', 'wine-prefix/drive_c/app',
                'wine-prefix/drive_c/windows/temp', 'wine-prefix/drive_c/windows/fonts')
 
 
+# audit #669 TD-133: H.exe comes from a release, not from the checkout
+# that supplies relay.c. Read only the constants and assertions on each side.
+# not checked: member order, widths and offsets with no paired assertion in
+# Format, Lane, Header or Open (including the two string lengths in Open and
+# StreamFormat's outputPcmBits in Format's tail padding).
+# not checked: sizeof(Header); the relay omits the reserved tail and uses the
+# full wire header size in the mapping size and the two slot offsets instead.
+# not checked: editChunkBytes is a local transfer buffer size, not a wire limit.
+RING_BYTES = r'\bringHeaderBytes\s*=\s*([^;]+);'
+MAPPING_BASE = r'\bDWORD bytes\s*=\s*(\w+)\s*\+\s*2\s*\*\s*slotbytes\s*;'
+
+
+def host_assert(expression):
+    return r'\bstatic_assert\(\s*' + re.escape(expression) + r'\s*==\s*([^,;]+),'
+
+
+def relay_assert(expression):
+    return r'(?:_Static_assert\(|&&)\s*' + re.escape(expression) + r'\s*==\s*(\w+)\s*(?:&&|,)'
+
+
+# (fact, pinned declaration, relay copy). Sizes precede the offsets that use them.
+RELAY_FACTS = {
+    ('product-stream-processor', 'asio/StreamProcessor.h'): (
+        ('sizeof(StreamFormat)', host_assert('sizeof(StreamFormat)'), relay_assert('sizeof(Format)')),
+    ),
+    ('product-stream-ring', 'asio/StreamRing.h'): (
+        ('ringMagic', r'\bringMagic\s*=\s*([^;]+);', r'header->magic\s*=\s*([^;]+);'),
+        ('ringLayoutVersion', r'\bringLayoutVersion\s*=\s*([^;]+);', r'header->version\s*=\s*([^;]+);'),
+        ('ringHeaderBytes', RING_BYTES, MAPPING_BASE),
+        ('ringHeaderBytes (slot 0)', RING_BYTES, r'header->lanes\[0\]\.offset\[0\]\s*=\s*([^;]+);'),
+        ('ringHeaderBytes (slot 1)', RING_BYTES, r'header->lanes\[0\]\.offset\[1\]\s*=\s*(\w+)\s*\+\s*slotbytes\s*;'),
+        ('sizeof(RingHeader)', host_assert('sizeof(RingHeader)'), MAPPING_BASE),
+        ('sizeof(RingLane)', host_assert('sizeof(RingLane)'), relay_assert('sizeof(Lane)')),
+        ('format', host_assert('offsetof(RingHeader, format)'), relay_assert('offsetof(Header, format)')),
+        ('lanes', host_assert('offsetof(RingHeader, lanes)'), relay_assert('offsetof(Header, lanes)')),
+        ('engineLatency', host_assert('offsetof(RingHeader, engineLatency)'), relay_assert('offsetof(Header, latency)')),
+    ),
+    ('product-host-protocol', 'asio/HostProtocol.h'): (
+        ('hostProtocolVersion', r'\bhostProtocolVersion\s*=\s*([^;]+);', r'Open request\s*=\s*\{\s*\.version\s*=\s*([^,]+),'),
+        ('sizeof(HostOpenRequest)', host_assert('sizeof(HostOpenRequest)'), relay_assert('sizeof(Open)')),
+    ),
+    ('product-edit-wire', 'vst/winehost/EditWire.h'): (
+        ('frameHeaderBytes', r'\bframeHeaderBytes\s*=\s*([^;]+);', r'\beditFrameHeaderBytes\s*=\s*([^,]+),'),
+        ('maxEditPayload', r'\bmaxEditPayload\s*=\s*([^;]+);', r'\bmaxEditPayload\s*=\s*([^;]+);'),
+        ('RequestKind::Close', r'\bRequestKind\s*:[^{]+\{[^}]*\bClose\s*=\s*([^,}]+)', r'\bcloseEditRequest\s*=\s*([^;]+);'),
+    ),
+}
+
+
+def wire_source(path):
+    return re.sub(r'//[^\n]*|/\*.*?\*/', ' ', path.read_text(encoding='utf-8'), flags=re.DOTALL)
+
+
+def wire_value(source, pattern, facts):
+    matches = re.findall(pattern, source)
+    if len(matches) != 1:
+        return 'missing' if not matches else 'ambiguous'
+    expression = matches[0].strip()
+    if expression == 'ringHeaderBytes' and expression in facts:
+        return facts[expression]
+    if shift := re.fullmatch(r'([1-9][0-9]*)[uU]?\s*<<\s*([0-9]{1,2})', expression):
+        return int(shift[1]) << int(shift[2])
+    # Only sums of literals and the two explicitly asserted sizes, optionally
+    # multiplied by a count. Never evaluate arbitrary text from a downloaded file.
+    total = 0
+    for term in expression.split('+'):
+        term = term.strip()
+        if number := re.fullmatch(r'(0[xX][0-9a-fA-F]+|[1-9][0-9]*|0)[uU]?', term):
+            total += int(number[1], 0)
+        elif size := re.fullmatch(r'(?:([1-9][0-9]*)\s*\*\s*)?sizeof\((?:eapo::asio::)?(StreamFormat|RingLane)\)', term):
+            key = f'sizeof({size[2]})'
+            if key not in facts:
+                return f'unknown {key}'
+            total += int(size[1] or 1) * facts[key]
+        else:
+            return f'unsupported expression: {expression}'
+    return total
+
+
 def digest(path):
     with path.open('rb') as stream:
         return hashlib.file_digest(stream, 'sha256').hexdigest()
@@ -416,13 +495,36 @@ class Builder:
                  'gcc': version(['gcc', '--version']), 'strip': version(['strip', '--version'])}
         self.finish('worker', part, tools)
 
+    def check_relay(self, relay):
+        product = self.inputs['product']
+        tag = product['source']['revision']
+        if not all(f'/releases/download/{tag}/' in url for url in product['urls']):
+            raise ValueError(f'product download does not match pinned tag {tag}')
+        local = wire_source(relay)
+        facts = {}
+        for (ident, name), rows in RELAY_FACTS.items():
+            record = self.inputs.get(ident)
+            url = f'https://raw.githubusercontent.com/115dkk/EqualizerAPO-XT/{tag}/{name}'
+            if not record or record.get('version') != tag or record.get('urls') != [url]:
+                raise ValueError(f'{name} must be pinned to the product release {tag}')
+            header = wire_source(self.archive(ident))
+            for fact, declaration, copy in rows:
+                expected = wire_value(header, declaration, facts)
+                actual = wire_value(local, copy, {})
+                if not isinstance(expected, int) or expected != actual:
+                    raise ValueError(f'{fact}: {name} = {expected}, {relay} = {actual}; '
+                                     f'relay.c must match the pinned tag {tag}, not HEAD')
+                facts[fact] = expected
+
     def windows(self):
+        relay = ROOT / 'android/winehost/relay.c'
+        self.check_relay(relay)
         part = self.start('windows')
         self.stage_members(part, 'windows')
         destination = part / 'files/wine-prefix/drive_c/relay2.exe'
         run(['x86_64-w64-mingw32-gcc', '-static', '-O2', '-std=c11', '-Wall', '-Wextra',
              '-Wl,--no-insert-timestamp', '-ffile-prefix-map=' + str(ROOT) + '=/usr/src/product',
-             ROOT / 'android/winehost/relay.c', '-o', destination], env=self.environment(part))
+             relay, '-o', destination], env=self.environment(part))
         destination.chmod(0o644)
         for name in DIRECTORIES:
             (part / 'files' / name).mkdir(parents=True, exist_ok=True)

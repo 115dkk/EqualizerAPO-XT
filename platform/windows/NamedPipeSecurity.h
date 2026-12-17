@@ -24,6 +24,7 @@
 
 #pragma once
 
+#include <exception>
 #include <string>
 #include <vector>
 
@@ -58,14 +59,12 @@ namespace winutil::pipes
 	// A blocking open may wait for an instance; audiodg must not. A
 	// server that never reads must not stall audiodg or impersonate its token
 	// (testTheNarrowGrantIsEnoughToSendAndNoMore, audit #467 TD-55).
-	inline UniqueHandle openDeviceTestClient(const std::wstring& fullPipeName, bool nonBlocking)
+	inline UniqueHandle openDeviceTestClient(const std::wstring& fullPipeName)
 	{
-		const DWORD access = kDeviceTestClientAccess | (nonBlocking ? FILE_WRITE_ATTRIBUTES : 0);
+		constexpr DWORD access = kDeviceTestClientAccess | FILE_WRITE_ATTRIBUTES;
 		constexpr DWORD flags = SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION;
 		UniqueHandle pipe(CreateFileW(fullPipeName.c_str(), access, 0, nullptr, OPEN_EXISTING, flags, nullptr));
-		if (!pipe && !nonBlocking && WaitNamedPipeW(fullPipeName.c_str(), 1000))
-			pipe.reset(CreateFileW(fullPipeName.c_str(), access, 0, nullptr, OPEN_EXISTING, flags, nullptr));
-		if (pipe && nonBlocking)
+		if (pipe)
 		{
 			DWORD mode = PIPE_NOWAIT;
 			if (!SetNamedPipeHandleState(pipe.get(), &mode, nullptr, nullptr))
@@ -105,6 +104,104 @@ namespace winutil::pipes
 		if (!ConvertSidToStringSidW(reinterpret_cast<const TOKEN_USER*>(buffer.data())->User.Sid, text.put()))
 			return std::wstring();
 		return std::wstring(text.get());
+	}
+
+	// audit #669 TD-130: Wine has no Windows integrity boundary and may not
+	// implement named-pipe impersonation. Only Wine bypasses the check.
+	inline bool hostRunsUnderWine() noexcept
+	{
+		static const bool wine = GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "wine_get_version") != nullptr;
+		return wine;
+	}
+
+	inline bool allowHostPipeClient(HANDLE pipe, std::wstring& refusal) noexcept
+	{
+		refusal.clear();
+		if (hostRunsUnderWine())
+			return true;
+
+		const auto integrity = [](HANDLE token, DWORD& rid) noexcept {
+			struct
+			{
+				TOKEN_MANDATORY_LABEL label;
+				BYTE sid[SECURITY_MAX_SID_SIZE];
+			} buffer = {};
+			DWORD size = 0;
+			if (!GetTokenInformation(token, TokenIntegrityLevel, &buffer, sizeof(buffer), &size))
+				return false;
+			PSID sid = buffer.label.Label.Sid;
+			if (!IsValidSid(sid) || *GetSidSubAuthorityCount(sid) != 1)
+				return false;
+			rid = *GetSidSubAuthority(sid, 0);
+			return true;
+		};
+
+		DWORD hostLevel = MAXDWORD;
+		DWORD clientLevel = MAXDWORD;
+		UniqueHandle host;
+		const bool hostKnown = OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, host.put())
+			&& integrity(host.get(), hostLevel);
+		bool clientKnown = false;
+		DWORD error = hostKnown ? ERROR_SUCCESS : GetLastError();
+		if (ImpersonateNamedPipeClient(pipe))
+		{
+			UniqueHandle client;
+			clientKnown = OpenThreadToken(GetCurrentThread(), TOKEN_QUERY, TRUE, client.put())
+				&& integrity(client.get(), clientLevel);
+			if (!clientKnown)
+				error = GetLastError();
+			// Never log, handle a request or accept another client as this one.
+			if (!RevertToSelf())
+				std::terminate();
+		}
+		else
+			error = GetLastError();
+		if (hostKnown && clientKnown && clientLevel >= hostLevel)
+			return true;
+
+		ULONG pid = 0;
+		const bool processCheck = hostKnown && !clientKnown && error == ERROR_CANNOT_IMPERSONATE;
+		if (!GetNamedPipeClientProcessId(pipe, &pid))
+		{
+			if (processCheck)
+				error = GetLastError();
+		}
+		else if (processCheck)
+		{
+			// audit #669 TD-130: wrappers still loaded during an update can
+			// lack static SQOS. Before the first read, judge the process, not
+			// a lowered thread: it can also connect with its original token.
+			UniqueHandle process(OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid));
+			UniqueHandle token;
+			// audit #669 TD-130: access denied cannot distinguish an elevated
+			// process from a Low process that restricts its own DACL. Refuse
+			// both. Restarting a DAW with an unqueryable legacy wrapper loads
+			// the new wrapper, which requests static identification instead.
+			if (process && OpenProcessToken(process.get(), TOKEN_QUERY, token.put())
+				&& integrity(token.get(), clientLevel))
+			{
+				if (clientLevel >= hostLevel)
+					return true;
+				error = ERROR_SUCCESS;
+			}
+			else
+				error = GetLastError();
+		}
+		// The caller logs the sentence: this folder may not include the log
+		// (IncludeLayers.Tests.ps1).
+		try
+		{
+			refusal = L"Engine host: refused pipe client " + std::to_wstring(pid) + L" via "
+				+ (processCheck ? L"process" : L"impersonation") + L" (client integrity "
+				+ std::to_wstring(static_cast<LONG>(clientLevel)) + L", host integrity "
+				+ std::to_wstring(static_cast<LONG>(hostLevel)) + L"; -1 means unknown, error "
+				+ std::to_wstring(error) + L")";
+		}
+		catch (...)
+		{
+			// Out of memory: the refusal stands without its sentence.
+		}
+		return false;
 	}
 
 	// Security attributes built from an SDDL string. The descriptor lives as

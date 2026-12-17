@@ -172,7 +172,7 @@ namespace eapo::asio::wasapi
 				// and a stalled interval are not one: a stream that starts
 				// finds a tenth of a second waiting, and taking that for an
 				// arrival kept 8000 frames of input latency.
-				if (sinceEventFrames_ > maxPacket_ && spacing <= 1.75 * static_cast<double>(devicePeriodFrames_))
+				if (sinceEventFrames_ > maxPacket_ && spacing <= driftStallPeriods * static_cast<double>(devicePeriodFrames_))
 					maxPacket_ = sinceEventFrames_;
 				const double off = spacing > static_cast<double>(devicePeriodFrames_) ? spacing - static_cast<double>(devicePeriodFrames_)
 					: static_cast<double>(devicePeriodFrames_) - spacing;

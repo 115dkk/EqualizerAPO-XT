@@ -20,6 +20,7 @@
 #include "devices/DeviceAPOInfo.h"
 #include "runtime/errors/WideError.h"
 #include "services/audio/AudioFormatProbe.h"
+#include "services/logging/Logging.h"
 #include "services/registry/IRegistry.h"
 #include "services/registry/RegistryPaths.h"
 #include "services/registry/RegistrySettings.h"
@@ -66,8 +67,9 @@ QString installedConfigPath()
 				return QDir::toNativeSeparators(QDir(folder).filePath(QStringLiteral("config.txt")));
 		}
 	}
-	catch (const WideError&)
+	catch (const WideError& error)
 	{
+		LogFStatic(L"Benchmark: could not read the installed configuration path: %s", error.getMessage().c_str());
 	}
 	return QString();
 }
@@ -194,7 +196,7 @@ BenchTarget BenchTarget::resolve(const QString& configPath, const QString& devic
 	// of what real playback pays, so the measurement runs under the same.
 	// Checks set EAPO_XT_TEST_NO_CPU_OPTIONS, as the test executables do, to
 	// leave the machine's power plan alone.
-	const bool cpuOptions = qEnvironmentVariableIsEmpty("EAPO_XT_TEST_NO_CPU_OPTIONS");
+	const bool cpuOptions = !engineoptions::cpuOptionsDisabledForTests();
 	target.setup.manageProcessorMinimum = cpuOptions && readManageProcessorMinimum(systemRegistry());
 	target.setup.efficiencyCoreProcessing = cpuOptions && readEfficiencyCoreProcessing(systemRegistry());
 	target.fallbackBufferFrames = static_cast<unsigned>(std::lround(sampleRate * 0.01));

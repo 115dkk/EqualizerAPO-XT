@@ -25,6 +25,12 @@ BeforeAll {
     # list itself as stale - which is the behaviour two of the cases below check.
     $script:KnownOmissions = @(
         'stdafx.cpp'
+        'diagnostics/benchmark/MeasurementRun.cpp'
+        'diagnostics/benchmark/Verdict.cpp'
+        'diagnostics/benchmark/ProcessMemory.cpp'
+        'diagnostics/benchmark/MeasurementSession.cpp'
+        'diagnostics/benchmark/ImpulseResponse.cpp'
+        'diagnostics/benchmark/MeasurementRecord.cpp'
     )
 
     function New-FixtureRepo {
@@ -612,5 +618,105 @@ qputenv("EAPO_REMOVED", "value");
 
         $result.ExitCode | Should -Not -Be 0
         $result.Output | Should -Match "checked nothing"
+    }
+
+    Context "android/engine/CMakeLists.txt (audit #669 TD-132)" {
+        BeforeAll {
+            # One source for every record of $windowsOnlyEngineSources in the
+            # script under test, so the fixture's Common list keeps those
+            # records true the way the real one does. Read from the script, so
+            # a new record needs no change here.
+            $scriptText = [System.IO.File]::ReadAllText($script:ScriptPath)
+            $table = [regex]::Match($scriptText, '(?s)\$windowsOnlyEngineSources = \[ordered\]@\{(.*?)\r?\n\}').Groups[1].Value
+            $script:WindowsOnlySamples = @(
+                [regex]::Matches($table, '(?m)^\s*"([^"]+)"\s*=') | ForEach-Object {
+                    $key = $_.Groups[1].Value
+                    if ($key -eq 'stdafx.cpp') { return }
+                    if ($key.EndsWith('/')) { "${key}WindowsOnly.cpp" } else { $key }
+                }
+            )
+            $script:WindowsOnlySamples.Count | Should -BeGreaterThan 5
+
+            function New-CmakeFixture {
+                param([string[]]$CommonSources, [string[]]$CmakeSources)
+                $allCommon = @($CommonSources) + $script:WindowsOnlySamples
+                $root = New-FixtureRepo -CommonSources $allCommon -EditorSources @($allCommon | ForEach-Object { "../$_" })
+                $lines = @('set(EAPO_ENGINE_SOURCES')
+                $lines += ($CmakeSources | ForEach-Object { '    ${EAPO_ROOT}/' + $_ })
+                $lines += ')'
+                $cmake = Join-Path $root 'android/engine/CMakeLists.txt'
+                New-Item -ItemType Directory -Path (Split-Path -Parent $cmake) -Force | Out-Null
+                [System.IO.File]::WriteAllLines($cmake, $lines)
+                return $root
+            }
+        }
+
+        It "passes when the CMake list carries each engine source or its POSIX counterpart" {
+            $root = New-CmakeFixture `
+                -CommonSources @('filters/Gain.cpp', 'engine/Reader.cpp', 'Editor/Codec.cpp', 'runtime/ipc/RingWin32.cpp') `
+                -CmakeSources @('filters/Gain.cpp', 'engine/ReaderPosix.cpp', 'Editor/CodecUnix.cpp', 'runtime/ipc/RingPosix.cpp')
+            $result = Invoke-SourceSync -RepoRoot $root
+
+            $result.ExitCode | Should -Be 0 -Because $result.Output
+            $result.Output | Should -Match 'android/engine/CMakeLists.txt compiles every Common.vcxproj engine source'
+        }
+
+        It "rejects an engine source the CMake list does not carry" {
+            $root = New-CmakeFixture `
+                -CommonSources @('filters/Gain.cpp', 'filters/NewFilterFactory.cpp') `
+                -CmakeSources @('filters/Gain.cpp')
+            $result = Invoke-SourceSync -RepoRoot $root
+
+            $result.ExitCode | Should -Not -Be 0
+            $result.Output | Should -Match 'Common.vcxproj compiles filters/NewFilterFactory.cpp but android/engine/CMakeLists.txt does not'
+        }
+
+        It "rejects an engine source that only a test program or a comment still names" -ForEach @(
+            @{ Tail = @('add_executable(SomeTests', '    ${EAPO_ROOT}/filters/NewFilterFactory.cpp', ')') }
+            @{ Tail = @('list(APPEND EAPO_ENGINE_SOURCES', '    # ${EAPO_ROOT}/filters/NewFilterFactory.cpp', ')') }
+        ) {
+            $root = New-CmakeFixture `
+                -CommonSources @('filters/Gain.cpp', 'filters/NewFilterFactory.cpp') `
+                -CmakeSources @('filters/Gain.cpp')
+            Add-Content -LiteralPath (Join-Path $root 'android/engine/CMakeLists.txt') -Value $Tail
+            $result = Invoke-SourceSync -RepoRoot $root
+
+            $result.ExitCode | Should -Not -Be 0
+            $result.Output | Should -Match 'Common.vcxproj compiles filters/NewFilterFactory.cpp but android/engine/CMakeLists.txt does not'
+        }
+
+        It "reads a source appended to the engine list in a later block" {
+            $root = New-CmakeFixture `
+                -CommonSources @('filters/Gain.cpp', 'filters/NewFilterFactory.cpp') `
+                -CmakeSources @('filters/Gain.cpp')
+            Add-Content -LiteralPath (Join-Path $root 'android/engine/CMakeLists.txt') `
+                -Value @('if(SOMETHING)', '    list(APPEND EAPO_ENGINE_SOURCES', '        ${EAPO_ROOT}/filters/NewFilterFactory.cpp)', 'endif()')
+            $result = Invoke-SourceSync -RepoRoot $root
+
+            $result.ExitCode | Should -Be 0 -Because $result.Output
+        }
+
+        It "rejects a Windows-only record that the CMake list compiles" {
+            $sample = $script:WindowsOnlySamples[0]
+            $root = New-CmakeFixture -CommonSources @('filters/Gain.cpp') -CmakeSources @('filters/Gain.cpp', $sample)
+            $result = Invoke-SourceSync -RepoRoot $root
+
+            $result.ExitCode | Should -Not -Be 0
+            $result.Output | Should -Match ([regex]::Escape("$sample is recorded as Windows-only but android/engine/CMakeLists.txt compiles it"))
+        }
+
+        It "rejects a Windows-only record that names nothing Common.vcxproj compiles" {
+            $root = New-CmakeFixture -CommonSources @('filters/Gain.cpp') -CmakeSources @('filters/Gain.cpp')
+            $project = Join-Path $root 'Common.vcxproj'
+            $gone = $script:WindowsOnlySamples[0]
+            $text = [System.IO.File]::ReadAllText($project).Replace(('    <ClCompile Include="' + ($gone -replace '/', '\') + '" />'), '')
+            [System.IO.File]::WriteAllText($project, $text, (New-Object System.Text.UTF8Encoding($true)))
+            $pro = Join-Path $root 'Editor/Editor.pro'
+            [System.IO.File]::WriteAllText($pro, [System.IO.File]::ReadAllText($pro).Replace("`t../$gone \", "`t../filters/Gain.cpp \"))
+            $result = Invoke-SourceSync -RepoRoot $root
+
+            $result.ExitCode | Should -Not -Be 0
+            $result.Output | Should -Match 'is recorded as Windows-only but Common.vcxproj compiles nothing it names'
+        }
     }
 }

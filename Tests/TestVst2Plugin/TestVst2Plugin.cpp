@@ -131,6 +131,7 @@ enum class StatePersona
 };
 
 testvst2::PanelCalls panelCalls;
+std::atomic<int> faultedCloseCount{0};
 
 struct PluginState
 {
@@ -148,6 +149,7 @@ struct PluginState
 	bool dispatcherActive = false;
 	bool editorFailed = false;
 	bool panelOrder = false;
+	bool faultInitialize = false;
 	bool faultState = false;
 	bool faultEditor = false;
 	bool faultProcess = false;
@@ -396,6 +398,7 @@ intptr_t VST_FUNCTION_INTERFACE dispatcher(vst_effect_t* effect, int32_t opcode,
 	// SEH containment is the subject, including in MSVC ASan builds.
 	if (state != nullptr
 		&& ((state->faultState && opcode == VST_EFFECT_OPCODE_SET_CHUNK_DATA)
+			|| (state->faultInitialize && opcode == VST_EFFECT_OPCODE_INITIALIZE)
 			|| (state->faultEditor && opcode == VST_EFFECT_OPCODE_EDITOR_OPEN)
 			|| (state->faultPrepare && opcode == VST_EFFECT_OPCODE_SET_SAMPLE_RATE)
 			|| (state->faultName && opcode == VST_EFFECT_OPCODE_EFFECT_NAME)))
@@ -432,6 +435,8 @@ intptr_t VST_FUNCTION_INTERFACE dispatcher(vst_effect_t* effect, int32_t opcode,
 		return 0;
 
 	case VST_EFFECT_OPCODE_DESTROY: // effClose
+		if (state && state->faultInitialize)
+			++faultedCloseCount;
 		unregisterLiveEffect(effect);
 		// The host must detach caller closures before entering plug-in teardown.
 		if (state != nullptr && state->host != nullptr)
@@ -705,6 +710,7 @@ vst_effect_t* createEffect(vst_host_callback_t callback)
 		state->panelOrder = wcscmp(faultMode, L"panel-order") == 0;
 		if (state->panelOrder)
 			panelCalls = {};
+		state->faultInitialize = wcscmp(faultMode, L"initialize") == 0;
 		state->faultState = wcscmp(faultMode, L"state") == 0;
 		state->faultEditor = wcscmp(faultMode, L"editor") == 0;
 		state->faultProcess = wcscmp(faultMode, L"process") == 0;
@@ -849,6 +855,11 @@ private:
 	std::atomic<Steinberg::uint32> refCount{1};
 };
 } // namespace
+
+extern "C" __declspec(dllexport) int GetFaultedCloseCount()
+{
+	return faultedCloseCount.load();
+}
 
 extern "C" __declspec(dllexport) void GetPanelCalls(testvst2::PanelCalls* calls)
 {

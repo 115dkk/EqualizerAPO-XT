@@ -12,6 +12,7 @@
 
 #include <string>
 #include <fstream>
+#include <iterator>
 #include "Tests/TestDirectory.h"
 #include "platform/windows/Win32Resource.h"
 #include "runtime/lifetime/ScopeExit.h"
@@ -184,6 +185,19 @@ TEST_CASE(EditorLogicTests, testAutoInstallerDetectionOutputContract)
 	}
 }
 
+TEST_CASE(EditorLogicTests, testTheInstallerWritesTheCompleteDetectionResultWithoutABomOrTerminator)
+{
+	test::TestDirectory temp(L"InstallerDetection");
+	const auto cleanup = lifetime::ScopeExit([&]() { temp.removeAll(); });
+	const auto path = temp.trackFile(L"detection.txt");
+	const auto text = detectionOutput(L"x64-avx2", L"https://example.invalid/\uAC00");
+	harness.expect(writeTextFile(path.c_str(), text), "both UTF-8 conversion and detection file write succeed");
+	std::ifstream file(path, std::ios::binary);
+	const std::string bytes{std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
+	harness.expect(bytes == "x64-avx2\nhttps://example.invalid/\xEA\xB0\x80\n", "detection output contains only UTF-8 payload and LF separators");
+	harness.expectFalse(writeTextFile(temp.path().c_str(), text), "a directory cannot accept the detection output");
+}
+
 TEST_CASE(EditorLogicTests, testAutoInstallerChannelDescriptions)
 {
 	// The window's "detected" line reads the same table channelForCpu does
@@ -248,6 +262,17 @@ TEST_CASE(EditorLogicTests, testAutoInstallerChecksumParsing)
 	text = hash + "  some-other-asset.zip\n";
 	expectTrue(expectedHashFromChecksums(text, name).empty(), "absent asset yields empty");
 	expectTrue(expectedHashFromChecksums(std::string(), name).empty(), "empty text yields empty");
+}
+
+TEST_CASE(EditorLogicTests, testTheInstallerMatchesTheCompleteUtf8AssetNameInTheChecksums)
+{
+	const std::string checksums = std::string(64, '1') + "  A\n"
+		+ std::string(64, '2') + "  Setup-\xEA\xB0\x80\n"
+		+ std::string(64, '3') + "  Setup-\xEA\xB0\x81\n";
+	harness.expect(expectedHashFromChecksums(checksums, L"A") == std::wstring(64, L'1'),
+		"a one-byte name matches without its terminator");
+	harness.expect(expectedHashFromChecksums(checksums, L"Setup-\uAC01") == std::wstring(64, L'3'),
+		"the final byte of a multibyte name selects the correct asset");
 }
 
 TEST_CASE(EditorLogicTests, testAutoInstallerVerifiedHeldFileFlow)

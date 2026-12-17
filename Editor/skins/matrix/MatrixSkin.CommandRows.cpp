@@ -283,7 +283,7 @@ void MatrixSkin::prepareCommandRow(const CommandRowInfo& info, QWidget* card, QW
 			body->setContentsMargins(0, 0, 0, 0);
 			// The reference view lays itself out for the row; its own
 			// construction-time consultation never sees inlineRow.
-			for (MatrixReferenceCardView* view : body->findChildren<MatrixReferenceCardView*>())
+			if (auto* view = qobject_cast<MatrixReferenceCardView*>(info.editor.reference))
 				view->setInlineRow(true);
 		}
 	}
@@ -293,13 +293,10 @@ void MatrixSkin::prepareCommandRow(const CommandRowInfo& info, QWidget* card, QW
 	// blank board lines and carry no coordinate.
 	if (card != nullptr && header != nullptr && info.kind() != FilterCardKind::Spacer)
 	{
-		QLabel* coordinateCell = header->findChild<QLabel*>(QStringLiteral("FilterCardNumber"));
-		if (coordinateCell != nullptr)
+		if (info.numberLabel != nullptr && info.decorations != nullptr)
 		{
-			bool plainNumber = false;
-			const int line = coordinateCell->text().toInt(&plainNumber);
-			if (plainNumber)
-				coordinateCell->setText(matrixBusLetter(info.type) + QString::number(line));
+			info.decorations->numberPrefix = matrixBusLetter(info.type);
+			info.numberLabel->setText(info.decorations->numberPrefix + QString::number(info.number));
 		}
 	}
 
@@ -309,14 +306,14 @@ void MatrixSkin::prepareCommandRow(const CommandRowInfo& info, QWidget* card, QW
 	// its two labels, so the board answer is inline too.
 	if (FilterCardModel::hostsSharedRawBody(info.type, info.dynamicLine) && body != nullptr)
 	{
-		if (QLabel* glyph = body->findChild<QLabel*>(QStringLiteral("FilterCardRawGlyph")))
+		if (QLabel* glyph = info.rawGlyph)
 		{
 			glyph->setStyleSheet(QStringLiteral(
 				"QLabel#FilterCardRawGlyph { background:transparent; color:%1; border:0;"
 				" padding:2px 0; font-family:\"%2\"; font-weight:700; font-size:9pt; }")
 				.arg(tokens.mutedText, tokens.monoFontFamily));
 		}
-		if (QLabel* raw = body->findChild<QLabel*>(QStringLiteral("FilterCardRawText")))
+		if (QLabel* raw = info.rawText)
 		{
 			raw->setStyleSheet(QStringLiteral(
 				"QLabel#FilterCardRawText { background:transparent; color:%1; border:0;"

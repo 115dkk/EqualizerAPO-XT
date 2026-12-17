@@ -63,5 +63,6 @@ std::vector<std::wstring> attachedEndpoints(const IRegistry& registry);
 // running "Editor --diagnose" from PowerShell would print nothing at all and
 // read as a switch that does not work.
 std::wstring writeReport();
+std::wstring writeReportFile(const std::wstring& candidate, const std::vector<std::wstring>& lines);
 
 } // namespace InstallDiagnostics

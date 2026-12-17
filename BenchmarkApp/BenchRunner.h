@@ -14,8 +14,10 @@
 #pragma once
 
 #include <atomic>
+#include <condition_variable>
 #include <functional>
 #include <mutex>
+#include <thread>
 
 #include <QObject>
 #include <QString>
@@ -57,6 +59,8 @@ public:
 		std::vector<eapo::bench::ConfigLineNote> skippedLines;
 		QString error;
 		QString includeName; // the file to Include
+		QString wavPath;
+		QString includePath;
 	};
 
 	explicit BenchRunner(QObject* parent = nullptr);
@@ -64,11 +68,16 @@ public:
 
 	bool busy() const;
 	void startSession(const eapo::bench::SessionRequest& request);
-	// Measures the impulse response and writes <wavPath> and, beside it, a
-	// configuration file of the same name that plays it.
-	void startResponse(const eapo::bench::ImpulseRequest& request, const QString& wavPath);
+	// Saves the impulse response to <wavPath> and a playback configuration
+	// beside it. To avoid replacing unrelated files, name.wav uses the first
+	// of name.txt, name (2).txt, name (3).txt, ... that is absent or has
+	// identical contents.
+	enum class SaveMode { ReplaceWav, NewFiles };
+	void startResponse(const eapo::bench::ImpulseRequest& request, const QString& wavPath, SaveMode mode = SaveMode::ReplaceWav);
 	// Asks the running job to end at the next buffer.
 	void stop();
+	// Also callable on the MCP reader thread when stdin closes.
+	void beginShutdown();
 	// Ends the running job and waits for it. For the window's close.
 	void shutdown();
 
@@ -83,7 +92,12 @@ signals:
 
 private:
 	void launch(std::function<void()> work, void (BenchRunner::* done)());
+	void finishWorker(void (BenchRunner::* done)());
 
+	std::mutex shutdownMutex;
+	std::condition_variable shutdownChanged;
+	bool closing = false;
+	bool finished = false;
 	QThread* worker = nullptr;
 	std::atomic<bool> stopRequested{ false };
 	std::atomic<double> responseFraction{ 0.0 };
@@ -91,4 +105,5 @@ private:
 	Live liveState;
 	eapo::bench::SessionResult sessionResult;
 	ResponseOutcome responseOutcome;
+	std::thread shutdownWatch;
 };

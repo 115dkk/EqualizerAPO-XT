@@ -83,9 +83,6 @@
     <ClCompile Include="..\..\EqualizerAPOHost\Keepalive.cpp" />
     <ClCompile Include="..\..\EqualizerAPOHost\AppSessions.cpp" />
     <ClCompile Include="..\FakeAsioDriver\FakeAsio.cpp" />
-    <!-- The wrapper DLL compiles it too; the Editor never needs it, so it
-         stays out of Common (Test-SourceSync.ps1). -->
-    <ClCompile Include="..\..\asio\ChosenRates.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\..\EqualizerAPOHost\KeepaliveFill.h" />
@@ -95,12 +92,14 @@
     <ClInclude Include="FakeEndpointClient.h" />
     <ClInclude Include="..\AsioSupport\HostStub.h" />
     <ClInclude Include="..\AsioSupport\LatencyMatch.h" />
+    <ClInclude Include="..\AsioSupport\Rig.h" />
     <ClInclude Include="..\AsioSupport\SampleOracle.h" />
     <ClInclude Include="..\FakeRegistry.h" />
     <ClInclude Include="..\FakeAsioDriver\FakeAsio.h" />
     <ClInclude Include="..\FakeAsioDriver\FakeAsioControl.h" />
     <ClInclude Include="..\TestHarness.h" />
     <ClInclude Include="..\TestDirectory.h" />
+    <ClInclude Include="..\LowIntegrityPipeClient.h" />
   </ItemGroup>
   <Import Project="..\..\asio\AsioCoreSources.props" />
   <Import Project="..\..\asio\AsioInProcSources.props" />

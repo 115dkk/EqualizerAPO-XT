@@ -50,6 +50,10 @@
     -PlanOnly returns the projects, the suites and their arguments, for
     Pester.
 #>
+# Written for PowerShell 7 (pwsh), the shell the memcheck job runs it in: the
+# three-argument Join-Path below does not exist in Windows PowerShell 5.1,
+# which would stop there with a positional-parameter error (audit #669 TD-125).
+#requires -Version 7.0
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)] [string] $WorkspaceRoot,
@@ -152,5 +156,11 @@ $suiteRuns = @($suites | ForEach-Object {
     }
 })
 if ($suiteRuns.Count -gt 0) {
-    Invoke-TestSuites -Suites $suiteRuns -TimeoutSeconds ($SuiteTimeoutMinutes * 60)
+    # On the hosted runners the cases that may skip are known; anywhere else
+    # (a developer's machine) they depend on the machine and are only listed.
+    $suiteArgumentsForRun = @{ Suites = $suiteRuns; TimeoutSeconds = ($SuiteTimeoutMinutes * 60) }
+    if ($env:GITHUB_ACTIONS -eq 'true') {
+        $suiteArgumentsForRun.ExpectedSkipsPath = Join-Path $PSScriptRoot ".." "expected-test-skips.psd1"
+    }
+    Invoke-TestSuites @suiteArgumentsForRun
 }

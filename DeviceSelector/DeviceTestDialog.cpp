@@ -7,6 +7,7 @@
 #include "stdafx.h"
 #include <QDir>
 #include <devices/DeviceAPOInfo.h>
+#include <devices/DeviceChange.h>
 #include <devices/DeviceTestPlan.h>
 #include <platform/windows/ComPtr.h>
 #include <services/windows/AudioServiceNames.h>
@@ -72,13 +73,13 @@ void DeviceTestDialog::begin(const QSet<QString>& reinstall)
 	{
 		if (!reinstall.contains(keyOf(device->getDeviceGuid())))
 			continue;
-		try
-		{
-			log(DeviceTestView::tr("Reinstalling %1 %2").arg(QString::fromStdWString(device->getConnectionName()),
-				QString::fromStdWString(device->getDeviceName())));
-			device->reinstall();
-		}
-		catch (const WideError& e)
+		log(DeviceTestView::tr("Reinstalling %1 %2").arg(QString::fromStdWString(device->getConnectionName()),
+			QString::fromStdWString(device->getDeviceName())));
+		// audit #669 TD-34: the check owns the restart after all requested reinstalls.
+		const DevicePlan plan{DeviceAction::Reinstall, DevicePlan::Reason::Requested};
+		const auto result = DeviceChange::apply({ { plan, device.get() } }, DeviceChange::Context::Dialog);
+		const auto& changed = result.devices.front();
+		if (!changed.error.empty() || changed.report.outcome == DeviceInstallReport::Outcome::Failed)
 		{
 			InstallFailure failure;
 			failure.guid = QString::fromStdWString(device->getDeviceGuid());
@@ -86,7 +87,7 @@ void DeviceTestDialog::begin(const QSet<QString>& reinstall)
 			failure.device = QString::fromStdWString(device->getDeviceName());
 			failure.input = device->isInput();
 			failure.defaultDevice = device->isDefaultDevice();
-			failure.message = QString::fromStdWString(e.getMessage());
+			failure.message = QString::fromStdWString(changed.error);
 			failure.fromReinstall = true;
 			failures.append(failure);
 		}

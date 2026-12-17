@@ -191,3 +191,40 @@ if ($hardeningOffenders.Count -gt 0) {
 }
 
 Write-Host "Every shipped project compiles its Release build with control-flow guard and the SDL checks."
+
+# audit #669 TD-172: the Android lock files repeat three pins of the manifest
+# (their headers say "bump the two together"), and nothing compared them, so a
+# bump on the Windows side alone left both CIs green on different versions.
+# A fixture tree has no android/ folder and is passed over.
+function Read-ShellPins {
+  param([string]$Path)
+  $pins = @{}
+  foreach ($match in [regex]::Matches((Get-Content -LiteralPath $Path -Raw), "(?m)^([A-Z][A-Z0-9_]*)='([^']*)'\s*$")) {
+    $pins[$match.Groups[1].Value] = $match.Groups[2].Value
+  }
+  return $pins
+}
+$depsLockPath = Join-Path $RepoRoot "android" "deps.lock"
+$qtLockPath = Join-Path $RepoRoot "android" "qt.lock"
+if ((Test-Path -LiteralPath $depsLockPath) -and (Test-Path -LiteralPath $qtLockPath)) {
+  $depsLock = Read-ShellPins $depsLockPath
+  $qtLock = Read-ShellPins $qtLockPath
+  $muparserx = $manifest.DependencyReleases['115dkk/muparserx']
+  $lockPins = @(
+    @{ File = 'android/deps.lock'; Name = 'MUPARSERX_VERSION'; Actual = $depsLock['MUPARSERX_VERSION']; Expected = $muparserx.Tag; Source = "DependencyReleases['115dkk/muparserx'].Tag" }
+    @{ File = 'android/deps.lock'; Name = 'MUPARSERX_SHA256'; Actual = $depsLock['MUPARSERX_SHA256']; Expected = $muparserx.Sha256[[string]$depsLock['MUPARSERX_ASSET']]; Source = "DependencyReleases['115dkk/muparserx'].Sha256 of the asset MUPARSERX_ASSET names" }
+    @{ File = 'android/deps.lock'; Name = 'HIGHWAY_COMMIT'; Actual = $depsLock['HIGHWAY_COMMIT']; Expected = $manifest.Shared.HighwayCommit; Source = 'Shared.HighwayCommit' }
+    @{ File = 'android/qt.lock'; Name = 'QT_VERSION'; Actual = $qtLock['QT_VERSION']; Expected = $manifest.Shared.QtVersion; Source = 'Shared.QtVersion' }
+  )
+  $lockErrors = 0
+  foreach ($pin in $lockPins) {
+    if ([string]::IsNullOrEmpty($pin.Actual) -or [string]::IsNullOrEmpty($pin.Expected) -or $pin.Actual -cne $pin.Expected) {
+      Write-Host "::error file=$($pin.File)::$($pin.Name) is '$($pin.Actual)' but .github/simd-variants.psd1 $($pin.Source) is '$($pin.Expected)'. Bump the two together."
+      $lockErrors++
+    }
+  }
+  if ($lockErrors -gt 0) {
+    throw "An Android lock file and .github/simd-variants.psd1 pin different versions of the same dependency."
+  }
+  Write-Host "The $($lockPins.Count) pins the Android lock files share with the manifest match."
+}

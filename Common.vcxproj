@@ -241,6 +241,7 @@
     <ClInclude Include="vst\aeffectx.h" />
     <ClInclude Include="audio\ChannelLayout.h" />
     <ClInclude Include="audio\SampleFormat.h" />
+    <ClInclude Include="audio\SilenceLevel.h" />
     <ClInclude Include="audio\AudioObjectBeds.h" />
     <ClInclude Include="platform\windows\ComBoundary.h" />
     <ClInclude Include="platform\windows\ComPtr.h" />
@@ -331,6 +332,8 @@
     <ClInclude Include="parser\NumericText.h" />
     <ClInclude Include="vst\PluginUiThread.h" />
     <ClInclude Include="vst\PluginCallGuard.h" />
+    <ClInclude Include="vst\FaultQuarantine.h" />
+    <ClInclude Include="vst\InstanceBringUp.h" />
     <ClInclude Include="vst\PanelOpening.h" />
     <ClInclude Include="vst\winehost\EditWire.h" />
     <ClInclude Include="vst\VSTPluginInstance.h" />
@@ -342,6 +345,7 @@
     <ClInclude Include="vst\VST3HostContext.h" />
     <ClInclude Include="vst\VST3Instance.h" />
     <ClInclude Include="vst\VST3MemoryStream.h" />
+    <ClInclude Include="vst\ChunkBase64.h" />
     <ClInclude Include="vst\VSTChunkBase64.h" />
     <ClInclude Include="vst\VSTBoundedString.h" />
     <ClInclude Include="vst\VSTPluginLibrary.h" />
@@ -368,6 +372,7 @@
     <ClCompile Include="asio\WrapperRecord.cpp" />
     <ClCompile Include="asio\StreamFacts.cpp" />
     <ClCompile Include="engine\ConfigurationFileReader.cpp" />
+    <ClCompile Include="engine\ConfigurationFileReaderCommon.cpp" />
     <ClCompile Include="devices\ApoRuntimeFacts.cpp" />
     <ClCompile Include="devices\HostAutoStart.cpp" />
     <ClCompile Include="devices\ReceiverEndpoints.cpp" />
@@ -513,6 +518,8 @@
     <ClCompile Include="vst\VST3Lifecycle.cpp" />
     <ClCompile Include="vst\VST3SpeakerMapping.cpp" />
     <ClCompile Include="vst\PluginUiThread.cpp" />
+    <ClCompile Include="vst\FaultQuarantine.cpp" />
+    <ClCompile Include="vst\InstanceBringUp.cpp" />
     <ClCompile Include="vst\PanelOpening.cpp" />
     <ClCompile Include="vst\VSTPluginInstance.cpp" />
     <ClCompile Include="vst\VST2Instance.cpp" />
@@ -520,6 +527,7 @@
     <ClCompile Include="vst\VST3Instance.Editor.cpp" />
     <ClCompile Include="vst\VST3Instance.Processing.cpp" />
     <ClCompile Include="vst\VST3Instance.State.cpp" />
+    <ClCompile Include="vst\ChunkBase64.cpp" />
     <ClCompile Include="vst\VSTPluginLibrary.cpp" />
     <ClCompile Include="engine\IFilter.cpp" />
     <ClCompile Include="libHybridConv-0.1.1\libHybridConv_eapo.cpp" />

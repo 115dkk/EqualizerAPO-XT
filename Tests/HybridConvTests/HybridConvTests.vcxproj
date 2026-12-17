@@ -120,8 +120,10 @@
     <ClInclude Include="..\TestVst3Plugin\TestVst3Protocol.h" />
     <ClInclude Include="..\PluginUiThreadRunner.h" />
     <ClInclude Include="..\TestDirectory.h" />
+    <ClInclude Include="..\LowIntegrityPipeClient.h" />
     <ClInclude Include="..\FakeRegistry.h" />
     <ClInclude Include="..\Vst3Bundle.h" />
+    <ClInclude Include="Vst3ModuleFault.h" />
     <ClInclude Include="..\WavFixtures.h" />
     <ClInclude Include="..\..\VST3\SubwooferRouting\parameter_table.h" />
   </ItemGroup>

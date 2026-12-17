@@ -12,44 +12,14 @@
 
 namespace EditorSettingsStore
 {
-inline QString& temporaryRoot()
-{
-	static QString root;
-	return root;
-}
-
-inline void setTemporaryRoot(const QString& root)
-{
-	temporaryRoot() = QDir::cleanPath(root);
-	QDir().mkpath(temporaryRoot());
-}
-
-inline QString path(const wchar_t* registryPath)
-{
-#ifdef Q_OS_WIN
-	return QString::fromWCharArray(registryPath);
-#else
-	const QString directory = temporaryRoot().isEmpty()
-		? QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation)
-		: QDir(temporaryRoot()).filePath(QStringLiteral("settings"));
-	QDir().mkpath(directory);
-	const bool perFile = QString::fromWCharArray(registryPath) == QString::fromWCharArray(EDITOR_PER_FILE_REGPATH);
-	return QDir(directory).filePath(perFile ? QStringLiteral("file-specific.ini") : QStringLiteral("editor.ini"));
-#endif
-}
+using EditorSettings::temporaryRoot;
+using EditorSettings::setTemporaryRoot;
+using EditorSettings::path;
 
 // Preserve main's disposable headless store on Windows while keeping the
 // Android preferences in the application's private directory.
-inline QSettings openStore()
-{
-#ifdef Q_OS_WIN
-	return EditorSettings::openStore();
-#else
-	if (!EditorSettings::testStoreFile.isEmpty())
-		return EditorSettings::openStore();
-	return QSettings(path(EDITOR_REGPATH), QSettings::NativeFormat);
-#endif
-}
+using EditorSettings::openStore;
+using EditorSettings::openPerFileStore;
 
 inline QString configDirectory()
 {

@@ -7,6 +7,7 @@
 #include "stdafx.h"
 #include "asio/WrapperRecord.h"
 
+#include <algorithm>
 #include <cwchar>
 
 #include "services/registry/RegistryPaths.h"
@@ -89,12 +90,17 @@ namespace eapo::asio
 			return 0;
 		}
 
+		uint32_t boundedDeadlinePercent(uint32_t value) noexcept
+		{
+			return (std::min)(value, 100u);
+		}
+
 		void applyRegistryValueToRecord(WrapperRecord& record, EntryOptionFieldId id, uint32_t value)
 		{
 			switch (id)
 			{
 			case EntryOptionFieldId::synchronous: record.options.mode = value == 1 ? Mode::Pipelined : Mode::Sync; return;
-			case EntryOptionFieldId::deadlinePercent: record.options.deadlinePercent = value; return;
+			case EntryOptionFieldId::deadlinePercent: record.options.deadlinePercent = boundedDeadlinePercent(value); return;
 			case EntryOptionFieldId::autoStart: record.autoStart = value != 0; return;
 			case EntryOptionFieldId::host32: record.register32 = value != 0; return;
 			case EntryOptionFieldId::float64Samples: record.options.float64Samples = value != 0; return;
@@ -111,7 +117,9 @@ namespace eapo::asio
 			switch (id)
 			{
 			case EntryOptionFieldId::synchronous: options.mode = value == L"pipelined" ? Mode::Pipelined : Mode::Sync; return true;
-			case EntryOptionFieldId::deadlinePercent: options.deadlinePercent = static_cast<uint32_t>(std::wcstoul(value.c_str(), nullptr, 10)); return true;
+			case EntryOptionFieldId::deadlinePercent:
+				options.deadlinePercent = boundedDeadlinePercent(static_cast<uint32_t>(std::wcstoul(value.c_str(), nullptr, 10)));
+				return true;
 			case EntryOptionFieldId::float64Samples: options.float64Samples = value == L"1"; return true;
 			case EntryOptionFieldId::allowResampling: options.allowResampling = value == L"1"; return true;
 			case EntryOptionFieldId::inputReserve: options.inputReserve = value == L"1"; return true;
@@ -160,7 +168,11 @@ namespace eapo::asio
 				else if (field.id == EntryOptionFieldId::allowResampling)
 					applyRegistryValueToRecord(record, field.id, readDwordOr(registry, key, deviceSampleRateValue, 0));
 			}
-			record.options.deadlineUs = readDwordOr(registry, key, deadlineValue, defaults.deadlineUs);
+			// audit #669 TD-142: a one-period limit needs the stream format,
+			// unknown here. One second exceeds ASIO host buffer periods without
+			// cutting a legitimate wait. Explicit deadlines set in code (including
+			// the tests' 20 seconds) do not pass through the registry record.
+			record.options.deadlineUs = (std::min)(readDwordOr(registry, key, deadlineValue, defaults.deadlineUs), 1000000ul);
 			record.options.readyTimeoutMs = readDwordOr(registry, key, readyTimeoutValue, defaults.readyTimeoutMs);
 			record.options.lingerMs = readDwordOr(registry, key, lingerValue, defaults.lingerMs);
 			record.targetKind = readDwordOr(registry, key, targetKindValue, 0) == 1 ? TargetKind::WasapiExclusive : TargetKind::AsioDriver;

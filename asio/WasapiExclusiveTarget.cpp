@@ -9,6 +9,7 @@
 #include "asio/Clock.h"
 #include "asio/DriverNameText.h"
 #include "asio/HostCallbacks.h"
+#include "asio/StreamRing.h"
 #include "asio/WaveFormat.h"
 #include "services/logging/Logging.h"
 
@@ -455,6 +456,11 @@ namespace eapo::asio
 	namespace
 	{
 		const char* const pairRateMissing = "The playback and recording endpoints share no exclusive-mode sample rate";
+
+		bool inSampleRateRange(ASIOSampleRate rate) noexcept
+		{
+			return rate > 0.0 && rate <= ipc::maxRingSampleRate;
+		}
 
 		// What the drift follower learned on a pair of endpoints, kept while
 		// the DLL is loaded (#658). An application may release the driver
@@ -1220,7 +1226,7 @@ namespace eapo::asio
 	{
 		if (!initialized_)
 			return ASE_NotPresent;
-		if (!(sampleRate > 0.0) || sampleRate > 1000000.0)
+		if (!inSampleRateRange(sampleRate))
 			return ASE_NoClock;
 		const unsigned rate = static_cast<unsigned>(sampleRate + 0.5);
 		for (Port& port : ports_)
@@ -1244,8 +1250,8 @@ namespace eapo::asio
 			return ASE_NotPresent;
 		if (prepared_)
 			return ASE_InvalidMode;
-		if (!(sampleRate > 0.0) || sampleRate > 1000000.0)
-			return ASE_InvalidParameter;
+		if (!inSampleRateRange(sampleRate))
+			return ASE_NoClock;
 		const unsigned rate = static_cast<unsigned>(sampleRate + 0.5);
 		wasapi::Container found[2];
 		for (size_t i = 0; i < 2; i++)
@@ -1604,8 +1610,17 @@ namespace eapo::asio
 		// With two devices the drain is one arrival for the follower (#575).
 		wasapi::CaptureArrival arrival;
 		UINT32 packet = 0;
-		while (SUCCEEDED(port.endpoint->getNextPacketSize(&packet)) && packet > 0)
+		for (;;)
 		{
+			const HRESULT sized = port.endpoint->getNextPacketSize(&packet);
+			if (FAILED(sized))
+			{
+				// audit #669 TD-122: a recorder that went away can fail here first.
+				noteDeviceResult(sized);
+				break;
+			}
+			if (packet == 0)
+				break;
 			BYTE* data = nullptr;
 			UINT32 frames = 0;
 			DWORD flags = 0;
@@ -1780,8 +1795,7 @@ namespace eapo::asio
 		bridge_.store(factor, std::memory_order_release);
 		counters_.bridge = factor;
 		counters_.captureQueueFrames = in.queue.capacityFrames();
-		if (host_.calls.asioMessage != nullptr
-			&& host_.calls.asioMessage(kAsioSelectorSupported, kAsioLatenciesChanged, nullptr, nullptr) == 1)
+		if (host_.supportsLatenciesChanged)
 			host_.calls.asioMessage(kAsioLatenciesChanged, 0, nullptr, nullptr);
 		return true;
 	}
@@ -1983,7 +1997,7 @@ namespace eapo::asio
 			if (previousEvent != 0)
 			{
 				const uint64_t interval = now - previousEvent;
-				if (devicePeriodNanos != 0 && interval > devicePeriodNanos + devicePeriodNanos * 3 / 4)
+				if (devicePeriodNanos != 0 && interval > devicePeriodNanos * wasapi::driftStallNumerator / wasapi::driftStallDenominator)
 					counters_.slowEvents++;
 				intervalSum += interval;
 				intervalCount++;
@@ -2013,8 +2027,7 @@ namespace eapo::asio
 				// Settling on packets coarser than the period raises the
 				// cushion, and with it the input latency the host was told.
 				followerTarget_.store(static_cast<long>(follower_.targetFrames()), std::memory_order_release);
-				if (follower_.takeTargetRaised() && host_.calls.asioMessage != nullptr
-					&& host_.calls.asioMessage(kAsioSelectorSupported, kAsioLatenciesChanged, nullptr, nullptr) == 1)
+				if (follower_.takeTargetRaised() && host_.supportsLatenciesChanged)
 					host_.calls.asioMessage(kAsioLatenciesChanged, 0, nullptr, nullptr);
 			}
 
@@ -2044,8 +2057,7 @@ namespace eapo::asio
 		counters_.bridge = bridge_.load(std::memory_order_acquire);
 		if (followerMode_ && enteredLoop)
 			closeFollowerRun(countersAtStart, captureAtStart, queueDiscardedAtStart);
-		if (enteredLoop && !stopRequested_.load(std::memory_order_acquire) && host_.calls.asioMessage != nullptr
-			&& host_.calls.asioMessage(kAsioSelectorSupported, kAsioResetRequest, nullptr, nullptr) == 1)
+		if (enteredLoop && !stopRequested_.load(std::memory_order_acquire) && host_.supportsResetRequest)
 			host_.calls.asioMessage(kAsioResetRequest, 0, nullptr, nullptr);
 
 		if (out.endpoint != nullptr)

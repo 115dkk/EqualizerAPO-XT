@@ -14,6 +14,91 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+- **Android beta: its changes are recorded here from now on.** The Android
+  port (an arm64 beta, described in the README) has been in the repository
+  since [#567](https://github.com/115dkk/EqualizerAPO-XT/pull/567) without
+  entries in this file. It carries the same filter engine and the Editor laid
+  out for a phone, receives playback through Shizuku, hosts VST plug-ins built
+  for Linux and for Windows in a separate process, and updates itself from
+  within the app. On Windows, the engine host (`EqualizerAPOHost`) has a
+  second pipe through which the Android app edits a Windows plug-in's
+  parameters
+  ([#611](https://github.com/115dkk/EqualizerAPO-XT/pull/611)).
+- **A VST3 plug-in that crashes while it starts no longer takes the audio
+  engine down.** A crash in a plug-in's initialisation, module load or bus
+  negotiation ended `audiodg.exe`, because only preparing and processing were
+  guarded. Those calls are guarded now and the crashed plug-in is passed
+  through. The engine host's edit pipe (used by the Android app) answers
+  "plug-in failed" and keeps serving instead of ending with the plug-in.
+  The latency query after loading is guarded too. A plug-in that crashed is
+  never called again, not even to close it, because closing a crashed object
+  can crash or hang in turn; that leaves its memory in the process (a test
+  plug-in that takes 4 MiB before crashing grew the process by 840 MB over 200
+  reloads). So a plug-in that crashed is not loaded again in that process
+  with the same file and the same settings: the line passes audio through and
+  the log says why. Change the plug-in's settings on the line, replace the
+  plug-in file, or restart the audio service to try it again. This also holds
+  for a plug-in that crashed while processing, which used to be loaded again
+  on the next configuration change.
+  Checked with test plug-ins that crash at each of those calls; not checked
+  inside a real `audiodg.exe`.
+  ([#670](https://github.com/115dkk/EqualizerAPO-XT/pull/670))
+- **A configuration file that cannot be read keeps the running configuration.**
+  When `config.txt` failed to read after it was opened, or was larger than
+  16 MiB, the engine applied an empty configuration and the sound went back to
+  unprocessed. It now keeps what was running and logs the reason.
+  ([#670](https://github.com/115dkk/EqualizerAPO-XT/pull/670))
+- **CPU minimum speed during playback works across two accounts.** The audio
+  engine (LOCAL SERVICE) and an ASIO engine host (your account) could not
+  share the mutex that decides which of them holds the power setting; the
+  second one was denied access. Both can open it now, and a process that
+  cannot write the power setting gives the ownership up. Not checked with two
+  real accounts.
+  ([#670](https://github.com/115dkk/EqualizerAPO-XT/pull/670))
+- **Two-device ASIO entries stop when the recording device goes away.**
+  Unplugging the recording device left the stream running on silence. It now
+  ends with the same message and reset request as losing the playback device.
+  A buffer size or sample rate the entry refuses comes back with a reason the
+  DAW can show. Not checked by unplugging a real device.
+  ([#670](https://github.com/115dkk/EqualizerAPO-XT/pull/670))
+- **The engine host refuses programs of lower integrity than itself.** Both of
+  its pipes now check who connects, and the edit pipe exists only when the
+  host is started with `--edit-pipe` (the Android runtime does that). If a DAW
+  running as administrator started the host, a DAW started normally afterwards
+  is refused with "A program running as administrator may be using this
+  entry"; close the elevated DAW or run both the same way. Hosts started by
+  the Device Selector, the Editor or sign-in run without elevation and are not
+  affected.
+  ([#670](https://github.com/115dkk/EqualizerAPO-XT/pull/670))
+- **Editor: cards below a SpatialObjects line know its speaker channels.** They
+  listed only the device's channels.
+  ([#670](https://github.com/115dkk/EqualizerAPO-XT/pull/670))
+- **Editor: checking a VST plug-in file no longer stalls the window.** The VST
+  card inspected the plug-in file on the UI thread. An elevation request also
+  no longer holds up the device check.
+  ([#670](https://github.com/115dkk/EqualizerAPO-XT/pull/670))
+- **SpatialObjects: Gain, Bed and Objects outside ±200 dB are a line error**
+  instead of producing infinite or zero gain silently.
+  ([#670](https://github.com/115dkk/EqualizerAPO-XT/pull/670))
+- **Benchmark's MCP server: `save_impulse_response` no longer overwrites a
+  file.** An existing `.wav` gets a new name beside it. The tool descriptions
+  say that a configuration loads plug-ins and reads other files, the server
+  ends a measurement that does not stop within five seconds, and a history
+  entry counts as saved only when the file was fully stored.
+  ([#670](https://github.com/115dkk/EqualizerAPO-XT/pull/670))
+- **Installer and install check: a report that was cut short is a failure.**
+  The diagnostic report and the installer's detection result were treated as
+  written even when the disk refused part of them. A conversion buffer in the
+  installer that was one character short was corrected.
+  ([#670](https://github.com/115dkk/EqualizerAPO-XT/pull/670))
+- **Android beta: plug-in sheets and installs.** A failed read of the host's answer ends the
+  session instead of leaving it out of step, a plug-in install that fails on a
+  file operation records the error number in the log (the sentence on screen
+  is unchanged), and the engine chooses the Linux or
+  Windows host by inspecting the file the way the Editor does. Not checked on
+  a device.
+  ([#670](https://github.com/115dkk/EqualizerAPO-XT/pull/670))
+
 ## v2.106.1 — 2026-12-17
 
 - **Studio and Minimal: the chosen chip on the Dither and SpatialObjects cards

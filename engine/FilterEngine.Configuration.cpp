@@ -19,9 +19,6 @@
 
 #include "stdafx.h"
 #include "text/WideString.h"
-#ifdef _WIN32
-#include "platform/windows/TextEncoding.h"
-#endif
 #include <cmath>
 #include <sstream>
 #include <fstream>
@@ -271,8 +268,13 @@ bool FilterEngine::loadConfigWithPublishPermit(const wstring& customPath)
 		// power plan and thread placement alone unless their setup asks.
 		// Test executables build engines with the real host kinds; they set
 		// EAPO_XT_TEST_NO_CPU_OPTIONS, which their child processes inherit.
-		static const bool offForTests = GetEnvironmentVariableW(L"EAPO_XT_TEST_NO_CPU_OPTIONS", nullptr, 0) != 0
-			|| GetLastError() != ERROR_ENVVAR_NOT_FOUND;
+		// audit #669 TD-148: these two are applied here, before the factories
+		// run, and a load that fails afterwards does not put them back. That
+		// is deliberate. They come from the registry, not from the
+		// configuration text: the user set them for the machine, and they
+		// hold whichever configuration keeps running. A load is only the
+		// moment the engine looks at the registry again.
+		static const bool offForTests = engineoptions::cpuOptionsDisabledForTests();
 		const bool audioHost = !offForTests && (host == EngineHost::Apo || host == EngineHost::AsioHost
 			|| host == EngineHost::VoicemeeterClient);
 		eapo::rt::CorePlacement::setEfficiencyOnly(efficiencyCoreProcessingOverride
@@ -409,6 +411,11 @@ uint32_t FilterEngine::loadConfigFile(const wstring& path)
 		result = ConfigurationFileReader::readWithRetryResult(path, configChannel.shutdownHandle(),
 			configReadDeadlineMilliseconds);
 	}
+	if (result.readError != ERROR_SUCCESS)
+	{
+		throw std::system_error(static_cast<int>(result.readError), std::system_category(),
+			"could not read the root configuration file");
+	}
 	loadConfigStream(path, move(result.stream));
 	return result.openError;
 }
@@ -514,11 +521,7 @@ void FilterEngine::loadConfigStream(const wstring& path, stringstream inputStrea
 					// Stamped like reportParseError's log line, so an exception
 					// escaping a factory is as locatable as a parse error
 					// (audit #275 TD-03).
-#ifdef _WIN32
-					reportParseError(key, wintext::toWideString(e.what(), CP_UTF8));
-#else
 					reportParseError(key, text::fromUtf8(e.what()));
-#endif
 				}
 
 				if (outcome.kind == LineOutcome::Kind::NotMine)
@@ -581,13 +584,8 @@ void FilterEngine::addFilters(FilterVector filters)
 			ConfigLoadTraceEntry traceEntry;
 			traceEntry.kind = ConfigLoadTraceEntry::Kind::SetupError;
 			traceEntry.error = true;
-#ifdef _WIN32
-			traceEntry.text = L"could not be set up (" + wintext::toWideString(e.what(), CP_UTF8)
-				+ L"), so the configuration was not applied";
-#else
 			traceEntry.text = L"could not be set up (" + text::fromUtf8(e.what())
 				+ L"), so the configuration was not applied";
-#endif
 			traceLoadEvent(std::move(traceEntry));
 			throw FilterSetupFailure(e.what(), load.traceFile, load.traceLine);
 		}

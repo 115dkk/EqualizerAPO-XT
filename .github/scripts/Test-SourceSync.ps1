@@ -41,6 +41,12 @@ $ErrorActionPreference = "Stop"
 # was written; they are now listed in Editor.pro rather than excused here.
 $knownEditorOmissions = [ordered]@{
   "stdafx.cpp" = "MSBuild's precompiled-header creator (/Yc stdafx.h); qmake builds its own PCH unit from Editor/stable.h"
+  "diagnostics/benchmark/MeasurementRun.cpp" = "Benchmark tools only; Editor launches BenchmarkApp as a separate process (audit #669 TD-165)"
+  "diagnostics/benchmark/Verdict.cpp" = "Benchmark tools only; Editor launches BenchmarkApp as a separate process (audit #669 TD-165)"
+  "diagnostics/benchmark/ProcessMemory.cpp" = "Benchmark tools only; Editor launches BenchmarkApp as a separate process (audit #669 TD-165)"
+  "diagnostics/benchmark/MeasurementSession.cpp" = "Benchmark tools only; Editor launches BenchmarkApp as a separate process (audit #669 TD-165)"
+  "diagnostics/benchmark/ImpulseResponse.cpp" = "Benchmark tools only; Editor launches BenchmarkApp as a separate process (audit #669 TD-165)"
+  "diagnostics/benchmark/MeasurementRecord.cpp" = "Benchmark tools only; Editor launches BenchmarkApp as a separate process (audit #669 TD-165)"
 }
 
 $projectPath = Join-Path $RepoRoot "Common.vcxproj"
@@ -97,6 +103,109 @@ if ($missingInEditor.Count -gt 0 -or $omissionsNowInEditor.Count -gt 0 -or $omis
 
 $sharedCount = $commonSources.Count - $knownEditorOmissions.Count
 Write-Host "Editor.pro compiles all $sharedCount shared engine sources from Common.vcxproj; known omissions: $($knownEditorOmissions.Keys -join ', ')."
+
+# audit #669 TD-132: android/engine/CMakeLists.txt is a third list of the
+# engine's sources, written by hand like Editor.pro's. A source added to
+# Common.vcxproj and forgotten there still builds everywhere; if it is a filter
+# factory that registers itself, its command is simply missing on Android and
+# Linux. So every Common source must be in the CMake list, or have its POSIX
+# counterpart there (XPosix.cpp or XUnix.cpp beside X.cpp, and SendRingPosix
+# for SendRingWin32), or be named below as Windows-only with the reason.
+# A key that ends in '/' covers the sources directly in that folder.
+$windowsOnlyEngineSources = [ordered]@{
+  "stdafx.cpp" = "MSBuild's precompiled-header creator"
+  "asio/AsioRegistration.cpp" = "registers ASIO drivers in the Windows registry"
+  "asio/WrapperRecord.cpp" = "the ASIO wrapper's registry record"
+  "asio/StreamFacts.cpp" = "facts about a running ASIO wrapper stream, read by the Windows tools"
+  "devices/" = "Windows audio endpoints: APO registration, the install check, ASIO and Voicemeeter entries"
+  "diagnostics/benchmark/" = "the Windows benchmark tools; nothing on Android runs them"
+  "platform/windows/" = "Win32 adapters"
+  "services/install/" = "COM self-registration"
+  "services/power/" = "the Windows power scheme"
+  "services/registry/ClsidRegistration.cpp" = "COM class registration"
+  "services/registry/RegistryTransaction.cpp" = "transacted Windows registry writes"
+  "services/registry/WindowsRegistry.cpp" = "the Windows registry itself"
+  "vst/AbstractLibrary.cpp" = "the in-process Windows VST host"
+  "vst/VST3PluginIIDs.cpp" = "the in-process Windows VST host"
+  "vst/VST3Lifecycle.cpp" = "the in-process Windows VST host"
+  "vst/VST3SpeakerMapping.cpp" = "the in-process Windows VST host"
+  "vst/PluginUiThread.cpp" = "the in-process Windows VST host"
+  "vst/PanelOpening.cpp" = "the in-process Windows VST host"
+  "vst/FaultQuarantine.cpp" = "the in-process Windows VST host"
+  "vst/InstanceBringUp.cpp" = "the in-process Windows VST host"
+  "vst/VSTPluginInstance.cpp" = "the in-process Windows VST host"
+  "vst/VST2Instance.cpp" = "the in-process Windows VST host"
+  "vst/VST3Instance.cpp" = "the in-process Windows VST host"
+  "vst/VST3Instance.Editor.cpp" = "the in-process Windows VST host"
+  "vst/VST3Instance.Processing.cpp" = "the in-process Windows VST host"
+  "vst/VST3Instance.State.cpp" = "the in-process Windows VST host"
+  "vst/VSTPluginLibrary.cpp" = "the in-process Windows VST host"
+  "filters/VSTPluginFilter.cpp" = "the filter of the in-process VST host"
+  "filters/loudnessCorrection/LoudnessCorrectionFilter.cpp" = "follows the Windows endpoint volume"
+  "filters/loudnessCorrection/VolumeController.cpp" = "reads the Windows endpoint volume"
+  "runtime/concurrency/CorePlacement.cpp" = "Windows CPU sets"
+  "runtime/ipc/EngineBeacon.cpp" = "a Windows named section read by the Windows tools"
+  "runtime/ipc/TailBeacon.cpp" = "a Windows named section read by the engine host"
+  "text/TextFile.cpp" = "whole-file text writing for the Windows registry export"
+}
+$cmakePath = Join-Path $RepoRoot "android" "engine" "CMakeLists.txt"
+# The Pester cases run this script against a minimal fake tree without android/.
+if (Test-Path -LiteralPath $cmakePath) {
+  # Only what the engine library compiles counts: the set() and the
+  # list(APPEND) blocks of EAPO_ENGINE_SOURCES, without comments. The same
+  # file also lists the sources of test programs, and a source that only a
+  # test still names, or one commented out of the engine list, is not in the
+  # engine.
+  $cmakeText = (Get-Content -LiteralPath $cmakePath -Raw) -replace '(?m)#.*$', ''
+  $cmakeSources = @(
+    [regex]::Matches($cmakeText, '(?s)\b(?:set\s*\(\s*|list\s*\(\s*APPEND\s+)EAPO_ENGINE_SOURCES\b(.*?)\)') |
+      ForEach-Object { [regex]::Matches($_.Groups[1].Value, '\$\{EAPO_ROOT\}/([\w./+-]+\.(?:cpp|c))') } |
+      ForEach-Object { $_.Groups[1].Value }
+  )
+  if ($cmakeSources.Count -eq 0) {
+    throw "No `${EAPO_ROOT}/... sources found in the EAPO_ENGINE_SOURCES blocks of $cmakePath, so this lint checked nothing."
+  }
+  # CMake builds on case-sensitive file systems, so the comparison is exact.
+  $cmakeLookup = [System.Collections.Generic.HashSet[string]]::new([string[]]$cmakeSources, [System.StringComparer]::Ordinal)
+  function Test-WindowsOnlyEngineSource {
+    param([string]$Source)
+    if ($windowsOnlyEngineSources.Contains($Source)) { return $true }
+    $slash = $Source.LastIndexOf('/')
+    return $slash -ge 0 -and $windowsOnlyEngineSources.Contains($Source.Substring(0, $slash + 1))
+  }
+  function Test-PosixCounterpart {
+    param([string]$Source)
+    $stem = $Source.Substring(0, $Source.Length - '.cpp'.Length)
+    if ($stem.EndsWith('Win32')) { $stem = $stem.Substring(0, $stem.Length - 'Win32'.Length) }
+    return $cmakeLookup.Contains("${stem}Posix.cpp") -or $cmakeLookup.Contains("${stem}Unix.cpp")
+  }
+  $missingInCmake = @($commonSources | Where-Object {
+    -not $cmakeLookup.Contains($_) -and -not (Test-PosixCounterpart $_) -and -not (Test-WindowsOnlyEngineSource $_)
+  })
+  $staleWindowsOnly = @($windowsOnlyEngineSources.Keys | Where-Object {
+    $key = $_
+    if ($key.EndsWith('/')) {
+      -not ($commonSources | Where-Object { $_.StartsWith($key, [System.StringComparison]::Ordinal) -and $_.IndexOf('/', $key.Length) -lt 0 })
+    } else {
+      $commonSources -cnotcontains $key
+    }
+  })
+  $windowsOnlyNowInCmake = @($commonSources | Where-Object { (Test-WindowsOnlyEngineSource $_) -and $cmakeLookup.Contains($_) })
+  foreach ($source in $missingInCmake) {
+    Write-Host "::error file=android/engine/CMakeLists.txt::Common.vcxproj compiles $source but android/engine/CMakeLists.txt does not. Add it to the engine sources there (or its POSIX counterpart), or record it in `$windowsOnlyEngineSources in .github/scripts/Test-SourceSync.ps1 with the reason it is Windows-only."
+  }
+  foreach ($key in $staleWindowsOnly) {
+    Write-Host "::error file=.github/scripts/Test-SourceSync.ps1::$key is recorded as Windows-only but Common.vcxproj compiles nothing it names. Drop it from `$windowsOnlyEngineSources."
+  }
+  foreach ($source in $windowsOnlyNowInCmake) {
+    Write-Host "::error file=.github/scripts/Test-SourceSync.ps1::$source is recorded as Windows-only but android/engine/CMakeLists.txt compiles it. Drop it from `$windowsOnlyEngineSources so the lint guards it from now on."
+  }
+  if ($missingInCmake.Count -gt 0 -or $staleWindowsOnly.Count -gt 0 -or $windowsOnlyNowInCmake.Count -gt 0) {
+    throw "Common.vcxproj and android/engine/CMakeLists.txt engine source lists are out of sync."
+  }
+  $windowsOnlyCount = @($commonSources | Where-Object { Test-WindowsOnlyEngineSource $_ }).Count
+  Write-Host "android/engine/CMakeLists.txt compiles every Common.vcxproj engine source or its POSIX counterpart; $windowsOnlyCount are recorded as Windows-only."
+}
 
 # Every tracked MSBuild project, imported source list and .filters file is
 # checked (audit #348 TD-74). The hand-written list this replaced named nine
@@ -161,8 +270,7 @@ foreach ($relative in @($projectFiles | Where-Object { $_ -notlike '*.filters' }
 # the project does not list is a leftover of a rename or a removal.
 # The other direction is not an error: an entry the project lists and its
 # .filters file does not is shown at the top of the project in the IDE and
-# builds the same, and seventy such entries exist, most of them in the test
-# projects (TECH_DEBT_AUDIT TD-72, audit #566).
+# builds the same (TECH_DEBT_AUDIT TD-72, audit #566).
 $checkedFilters = 0
 foreach ($relative in @($projectFiles | Where-Object { $_ -like '*.vcxproj.filters' })) {
   $checkedFilters++
@@ -356,6 +464,20 @@ if (Test-Path -LiteralPath $environmentDoc) {
     foreach ($pattern in $readPatterns) {
       foreach ($match in [regex]::Matches($text, $pattern)) {
         $read[$match.Groups['name'].Value] = $source
+      }
+    }
+  }
+  # audit #669 TD-174: the Android build scripts read EAPO_* switches too, and
+  # eleven of them were in no list. A shell read is $EAPO_X or ${EAPO_X...};
+  # a Python read goes through os.environ. Comment lines are skipped, so an
+  # example in a script's header does not count as a reader.
+  foreach ($folder in @('android/scripts', 'android/runtime')) {
+    $folderPath = Join-Path $RepoRoot $folder
+    if (-not (Test-Path -LiteralPath $folderPath)) { continue }
+    foreach ($file in @(Get-ChildItem -LiteralPath $folderPath -File | Where-Object { $_.Extension -in '.sh', '.py' })) {
+      $code = (Get-Content -LiteralPath $file.FullName | Where-Object { $_ -notmatch '^\s*#' }) -join "`n"
+      foreach ($match in [regex]::Matches($code, '\$\{?(?<name>EAPO_[A-Z0-9_]+)|os\.environ(?:\.get)?\s*[\[(]\s*[''"](?<name>EAPO_[A-Z0-9_]+)')) {
+        $read[$match.Groups['name'].Value] = "$folder/$($file.Name)"
       }
     }
   }

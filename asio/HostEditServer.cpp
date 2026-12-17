@@ -19,6 +19,10 @@
 #include "filters/VSTPluginCommand.h"
 #include "platform/windows/NamedPipeSecurity.h"
 #include "services/logging/Logging.h"
+#include "services/security/ConfigFileReference.h"
+#include "vst/FaultQuarantine.h"
+#include "vst/PluginCallGuard.h"
+#include "vst/InstanceBringUp.h"
 #include "vst/VSTPluginInstance.h"
 #include "vst/VSTPluginLibrary.h"
 #include "vst/winehost/EditWire.h"
@@ -185,6 +189,384 @@ namespace
 		return payload && sendFrame(pipe, status, *payload, timeoutMs);
 	}
 
+	class EditPlugin
+	{
+	public:
+		explicit EditPlugin(const std::wstring& fileName) : fileName(fileName) {}
+		~EditPlugin() { close(); }
+
+		template<class Call>
+		bool guarded(const wchar_t* step, const Call& call)
+		{
+			const PluginCallResult result = pluginCallGuarded(call);
+			if (result)
+				return true;
+			abandon(step, result.exceptionCode);
+			return false;
+		}
+
+		void logFault(const wchar_t* step, unsigned long exceptionCode) const
+		{
+			LogFStatic(L"VST edit host: %s raised 0x%08lX in %s", fileName.c_str(), exceptionCode, step);
+		}
+
+		void abandon(const wchar_t* step, unsigned long exceptionCode)
+		{
+			faultKey.record();
+			logFault(step, exceptionCode);
+			// audit #669 TD-119: never re-enter a faulted instance, even to
+			// destroy it. A fault during a parameter flush can leave its mutex
+			// locked. Reclaim the host's conversion buffers independently.
+			instance.release();
+			if (workspace)
+				*workspace = {};
+		}
+
+		bool close()
+		{
+			return !instance || guarded(L"destroy", [&] { instance.reset(); });
+		}
+
+		::vst::FaultKey faultKey;
+		VSTPluginInstancePtr instance;
+		std::shared_ptr<VSTPluginInstance::ProcessingWorkspace> workspace;
+	private:
+		const std::wstring& fileName;
+	};
+
+	class EditSession
+	{
+	public:
+		EditSession(HANDLE pipe, const HostEditOptions& options) : pipe(pipe), options_(options), plugin(pluginFileName) {}
+
+		bool awaitingHello() const { return !helloCompleted; }
+		bool closing() const { return closeRequested; }
+		void finish() { plugin.close(); }
+
+		void dispatch(RequestKind kind, std::span<const uint8_t> payload)
+		{
+			try
+			{
+				switch (kind)
+				{
+				case RequestKind::Hello: handleHello(payload); break;
+				case RequestKind::Open: handleOpen(payload); break;
+				case RequestKind::List: handleList(payload); break;
+				case RequestKind::Set: handleSet(payload); break;
+				case RequestKind::Read: handleRead(payload); break;
+				case RequestKind::Close: handleClose(payload); break;
+				default:
+					sendFailure(pipe, ReplyStatus::BadRequest, L"The request kind is unknown.", options_.frameTimeoutMs);
+					break;
+				}
+			}
+			catch (const std::exception& error)
+			{
+				LogFStatic(L"VST edit host: plug-in %s threw a C++ exception: %S",
+					pluginFileName.empty() ? L"(not open)" : pluginFileName.c_str(), error.what());
+				sendFailure(pipe, ReplyStatus::PluginFailed, L"The plug-in call failed.", options_.frameTimeoutMs);
+			}
+			catch (...)
+			{
+				LogFStatic(L"VST edit host: plug-in %s threw an exception of unknown type",
+					pluginFileName.empty() ? L"(not open)" : pluginFileName.c_str());
+				sendFailure(pipe, ReplyStatus::PluginFailed, L"The plug-in call failed.", options_.frameTimeoutMs);
+			}
+		}
+
+	private:
+		void callFailed()
+		{
+			sendFailure(pipe, ReplyStatus::PluginFailed, L"The plug-in call failed.", options_.frameTimeoutMs);
+		}
+
+		void handleHello(std::span<const uint8_t> payload)
+		{
+			const auto requestedVersion = eapo::vst::editwire::decodeHelloRequest(payload);
+			if (!requestedVersion || helloCompleted)
+			{
+				sendFailure(pipe, ReplyStatus::BadRequest, L"The Hello request is malformed.", options_.frameTimeoutMs);
+				return;
+			}
+			const auto reply = eapo::vst::editwire::encodeHelloReply();
+			if (!reply || !sendFrame(pipe, ReplyStatus::Ok, *reply, options_.frameTimeoutMs))
+				closeRequested = true;
+			helloCompleted = *requestedVersion == eapo::vst::editwire::editProtocolVersion;
+			if (!helloCompleted)
+				closeRequested = true;
+		}
+
+		void handleOpen(std::span<const uint8_t> payload)
+		{
+			auto& instance = plugin.instance;
+			if (!helloCompleted || instance)
+			{
+				sendFailure(pipe, ReplyStatus::BadRequest, L"The edit session cannot open another plug-in.", options_.frameTimeoutMs);
+				return;
+			}
+			const auto request = eapo::vst::editwire::decodeOpenRequest(payload);
+			if (!request || request->reserved != 0 || request->channels == 0 || request->channels > 1024
+				|| !std::isfinite(request->sampleRate) || request->sampleRate <= 0.0
+				|| request->sampleRate > (std::numeric_limits<float>::max)())
+			{
+				sendFailure(pipe, ReplyStatus::BadRequest, L"The Open request is malformed.", options_.frameTimeoutMs);
+				return;
+			}
+
+			VSTPluginCommand candidateCommand = VSTPluginCommand::parse(fromWireText(request->parameters));
+			pluginFileName = fileNameOnly(candidateCommand.libraryPath);
+			if (!candidateCommand.valid || candidateCommand.libraryPath.empty())
+			{
+				sendFailure(pipe, ReplyStatus::BadRequest, L"The VSTPlugin command is invalid.", options_.frameTimeoutMs);
+				return;
+			}
+			EditPlugin opening(pluginFileName);
+			const auto file = ConfigFileReference::library(L"", candidateCommand.libraryPath, L"");
+			opening.faultKey = ::vst::FaultKey(file.path, candidateCommand.chunkData, candidateCommand.paramMap);
+			VSTPluginLibrary::LoadResult loaded;
+			if (!file || opening.faultKey.quarantined() || !opening.guarded(L"load", [&] {
+				loaded = VSTPluginLibrary::load(candidateCommand.libraryPath, &file.path);
+			}) || !loaded.succeeded())
+			{
+				if (loaded.faulted)
+					opening.faultKey.record();
+				sendFailure(pipe, ReplyStatus::PluginFailed, L"The plug-in library could not be loaded.", options_.frameTimeoutMs);
+				return;
+			}
+			auto& candidate = opening.instance;
+			if (!opening.guarded(L"create", [&] {
+				candidate = VSTPluginInstance::create(loaded.library, VSTPluginInstance::ProcessLevel::User);
+			}) || !candidate)
+			{
+				sendFailure(pipe, ReplyStatus::PluginFailed, L"The plug-in instance could not be initialized.", options_.frameTimeoutMs);
+				return;
+			}
+			VSTPluginInstance::NegotiationRequest negotiation;
+			negotiation.channelCount = static_cast<int>(request->channels);
+			negotiation.stereoInput = candidateCommand.stereoInput;
+			if (candidateCommand.hasBusContract)
+				negotiation.contract = candidateCommand.busContract;
+			opening.workspace = std::make_shared<VSTPluginInstance::ProcessingWorkspace>();
+			const ::vst::ProcessingSetup setup{static_cast<float>(request->sampleRate), editBlockFrames,
+				VSTPluginInstance::InputWidth::Float, opening.workspace, [&] {
+					return candidate->writeToEffect(candidateCommand.chunkData, candidateCommand.paramMap);
+				}};
+			const auto result = ::vst::bringUpInstance(*candidate, {true, &negotiation, &setup});
+			if (!result)
+			{
+				using Step = ::vst::BringUpStep;
+				const wchar_t* step = L"initialize";
+				const wchar_t* message = L"The plug-in instance could not be initialized.";
+				if (result.step == Step::Negotiate)
+				{
+					step = L"negotiate";
+					message = L"The plug-in refused the requested channel layout.";
+				}
+				else if (result.step == Step::Prepare)
+				{
+					step = L"prepare";
+					message = L"The plug-in could not prepare for editing.";
+				}
+				else if (result.step == Step::Restore)
+				{
+					step = L"restore";
+					message = L"The plug-in refused its saved state.";
+				}
+				if (result.containedByInstance)
+					opening.faultKey.record();
+				if (result.containedByInstance && candidate->setupFault().result)
+				{
+					// Preserve the code the session's SEH guard reports for an
+					// MSVC C++ throw (EH_EXCEPTION_NUMBER in ehdata_values.h).
+					constexpr unsigned long cppExceptionCode = 0xE06D7363;
+					opening.logFault(step, result.failure == ::vst::BringUpFailure::CppException
+						? cppExceptionCode : result.exceptionCode);
+				}
+				sendFailure(pipe, ReplyStatus::PluginFailed, message, options_.frameTimeoutMs);
+				return;
+			}
+			std::wstring name;
+			if (!opening.guarded(L"getName", [&] { name = candidate->getName(); }))
+			{
+				callFailed();
+				return;
+			}
+			const auto reply = eapo::vst::editwire::encodeOpenReply(
+				toWireText(name, maxReplyStringUnits));
+			if (!reply || !sendFrame(pipe, ReplyStatus::Ok, *reply, options_.frameTimeoutMs))
+			{
+				closeRequested = true;
+				return;
+			}
+			command = std::move(candidateCommand);
+			instance = std::move(candidate);
+			plugin.faultKey = std::move(opening.faultKey);
+			plugin.workspace = std::move(opening.workspace);
+		}
+
+		void handleList(std::span<const uint8_t> payload)
+		{
+			auto& instance = plugin.instance;
+			if (!helloCompleted || !eapo::vst::editwire::decodeListRequest(payload))
+			{
+				sendFailure(pipe, ReplyStatus::BadRequest, L"The List request is malformed.", options_.frameTimeoutMs);
+				return;
+			}
+			if (!instance)
+			{
+				sendFailure(pipe, ReplyStatus::NotOpen, L"No plug-in is open.", options_.frameTimeoutMs);
+				return;
+			}
+			std::vector<VSTPluginInstance::ParameterInfo> listed;
+			bool supported = false;
+			if (!plugin.guarded(L"listParameters", [&] {
+				supported = instance->listParameters(listed);
+			}))
+			{
+				callFailed();
+				return;
+			}
+			if (!supported)
+			{
+				sendFailure(pipe, ReplyStatus::Unsupported, L"The plug-in does not expose a parameter list.", options_.frameTimeoutMs);
+				return;
+			}
+			std::vector<Parameter> replyParameters;
+			replyParameters.reserve(listed.size());
+			bool invalidValue = false;
+			for (const auto& source : listed)
+			{
+				if (!std::isfinite(source.value) || source.value < 0.0 || source.value > 1.0)
+				{
+					invalidValue = true;
+					break;
+				}
+				Parameter target;
+				target.id = source.id;
+				target.flags = (source.writable ? eapo::vst::editwire::parameterFlagWritable : 0u)
+					| (source.readOnly ? eapo::vst::editwire::parameterFlagReadOnly : 0u)
+					| (source.hidden ? eapo::vst::editwire::parameterFlagHidden : 0u);
+				target.value = source.value;
+				target.name = toWireText(source.name, maxReplyStringUnits);
+				target.unit = toWireText(source.unit, maxReplyStringUnits);
+				target.display = toWireText(source.display, maxReplyStringUnits);
+				replyParameters.push_back(std::move(target));
+			}
+			if (invalidValue)
+			{
+				sendFailure(pipe, ReplyStatus::PluginFailed, L"The plug-in reported an invalid parameter value.", options_.frameTimeoutMs);
+				return;
+			}
+			const auto reply = eapo::vst::editwire::encodeListReply(replyParameters);
+			if (!reply)
+				sendFailure(pipe, ReplyStatus::PluginFailed, L"The parameter list is too large.", options_.frameTimeoutMs);
+			else if (!sendFrame(pipe, ReplyStatus::Ok, *reply, options_.frameTimeoutMs))
+				closeRequested = true;
+		}
+
+		void handleSet(std::span<const uint8_t> payload)
+		{
+			auto& instance = plugin.instance;
+			if (!helloCompleted)
+			{
+				sendFailure(pipe, ReplyStatus::BadRequest, L"Hello must complete before Set.", options_.frameTimeoutMs);
+				return;
+			}
+			const auto request = eapo::vst::editwire::decodeSetRequest(payload);
+			if (!request || !std::isfinite(request->value) || request->value < 0.0 || request->value > 1.0)
+			{
+				sendFailure(pipe, ReplyStatus::BadRequest, L"The Set request is malformed.", options_.frameTimeoutMs);
+				return;
+			}
+			if (!instance)
+			{
+				sendFailure(pipe, ReplyStatus::NotOpen, L"No plug-in is open.", options_.frameTimeoutMs);
+				return;
+			}
+			double actual = 0.0;
+			std::wstring display;
+			bool supported = false;
+			if (!plugin.guarded(L"setParameter", [&] {
+				supported = instance->setParameter(request->id, request->value, actual, display);
+			}))
+			{
+				callFailed();
+				return;
+			}
+			if (!supported)
+			{
+				sendFailure(pipe, ReplyStatus::Unsupported, L"The parameter is not writable.", options_.frameTimeoutMs);
+				return;
+			}
+			if (!std::isfinite(actual) || actual < 0.0 || actual > 1.0)
+			{
+				sendFailure(pipe, ReplyStatus::PluginFailed, L"The plug-in reported an invalid parameter value.", options_.frameTimeoutMs);
+				return;
+			}
+			SetReply setReply;
+			setReply.value = actual;
+			setReply.display = toWireText(display, maxReplyStringUnits);
+			const auto reply = eapo::vst::editwire::encodeSetReply(setReply);
+			if (!reply || !sendFrame(pipe, ReplyStatus::Ok, *reply, options_.frameTimeoutMs))
+				closeRequested = true;
+		}
+
+		void handleRead(std::span<const uint8_t> payload)
+		{
+			auto& instance = plugin.instance;
+			if (!helloCompleted || !eapo::vst::editwire::decodeReadRequest(payload))
+			{
+				sendFailure(pipe, ReplyStatus::BadRequest, L"The Read request is malformed.", options_.frameTimeoutMs);
+				return;
+			}
+			if (!instance)
+			{
+				sendFailure(pipe, ReplyStatus::NotOpen, L"No plug-in is open.", options_.frameTimeoutMs);
+				return;
+			}
+			bool read = false;
+			if (!plugin.guarded(L"readFromEffect", [&] {
+				read = instance->readFromEffect(command.chunkData, command.paramMap);
+			}) || !read)
+			{
+				callFailed();
+				return;
+			}
+			const auto reply = eapo::vst::editwire::encodeReadReply(toWireText(command.serialize()));
+			if (!reply)
+				sendFailure(pipe, ReplyStatus::PluginFailed, L"The plug-in state is too large.", options_.frameTimeoutMs);
+			else if (!sendFrame(pipe, ReplyStatus::Ok, *reply, options_.frameTimeoutMs))
+				closeRequested = true;
+		}
+
+		void handleClose(std::span<const uint8_t> payload)
+		{
+			if (!helloCompleted || !eapo::vst::editwire::decodeCloseRequest(payload))
+				sendFailure(pipe, ReplyStatus::BadRequest, L"The Close request is malformed.", options_.frameTimeoutMs);
+			else
+			{
+				if (!plugin.close())
+				{
+					callFailed();
+					closeRequested = true;
+					return;
+				}
+				const auto reply = eapo::vst::editwire::encodeCloseReply();
+				if (reply)
+					sendFrame(pipe, ReplyStatus::Ok, *reply, options_.frameTimeoutMs);
+				closeRequested = true;
+			}
+		}
+
+		HANDLE pipe;
+		const HostEditOptions& options_;
+		VSTPluginCommand command;
+		bool helloCompleted = false;
+		bool closeRequested = false;
+		std::wstring pluginFileName;
+		EditPlugin plugin;
+	};
+
 	class ActivityFinishScope
 	{
 	public:
@@ -282,20 +664,16 @@ void HostEditServer::serveSession(const std::shared_ptr<SessionControl>& control
 		pipe = control->pipe.get();
 	}
 
-	VSTPluginInstancePtr instance;
-	VSTPluginCommand command;
-	bool helloCompleted = false;
-	bool closeRequested = false;
-	std::wstring pluginFileName;
-
-	while (!stopping_.load(std::memory_order_acquire) && !closeRequested)
+	EditSession session(pipe, options_);
+	while (!stopping_.load(std::memory_order_acquire) && !session.closing())
 	{
 		std::array<uint8_t, eapo::vst::editwire::frameHeaderBytes> headerBytes{};
 		ULONGLONG frameDeadline = 0;
 		if (!readHeader(pipe, headerBytes, options_.idleTimeoutMs, options_.frameTimeoutMs, frameDeadline))
 			break;
 		const std::optional<FrameHeader> header = eapo::vst::editwire::decodeFrameHeader(headerBytes);
-		if (!header)
+		// audit #669 TD-136: only Hello's uint32 version can precede the handshake.
+		if (!header || (session.awaitingHello() && header->bytes > sizeof(uint32_t)))
 		{
 			sendFailure(pipe, ReplyStatus::BadRequest, L"The frame header is invalid or too large.", options_.frameTimeoutMs);
 			break;
@@ -314,239 +692,10 @@ void HostEditServer::serveSession(const std::shared_ptr<SessionControl>& control
 		if (!payload.empty() && !readExact(pipe, payload, frameDeadline))
 			break;
 
-		const RequestKind kind = static_cast<RequestKind>(header->kindOrStatus);
-		try
-		{
-			switch (kind)
-			{
-			case RequestKind::Hello:
-			{
-				const auto requestedVersion = eapo::vst::editwire::decodeHelloRequest(payload);
-				if (!requestedVersion || helloCompleted)
-				{
-					sendFailure(pipe, ReplyStatus::BadRequest, L"The Hello request is malformed.", options_.frameTimeoutMs);
-					break;
-				}
-				const auto reply = eapo::vst::editwire::encodeHelloReply();
-				if (!reply || !sendFrame(pipe, ReplyStatus::Ok, *reply, options_.frameTimeoutMs))
-					closeRequested = true;
-				helloCompleted = *requestedVersion == eapo::vst::editwire::editProtocolVersion;
-				if (!helloCompleted)
-					closeRequested = true;
-				break;
-			}
-			case RequestKind::Open:
-			{
-				if (!helloCompleted || instance)
-				{
-					sendFailure(pipe, ReplyStatus::BadRequest, L"The edit session cannot open another plug-in.", options_.frameTimeoutMs);
-					break;
-				}
-				const auto request = eapo::vst::editwire::decodeOpenRequest(payload);
-				if (!request || request->reserved != 0 || request->channels == 0 || request->channels > 1024
-					|| !std::isfinite(request->sampleRate) || request->sampleRate <= 0.0
-					|| request->sampleRate > (std::numeric_limits<float>::max)())
-				{
-					sendFailure(pipe, ReplyStatus::BadRequest, L"The Open request is malformed.", options_.frameTimeoutMs);
-					break;
-				}
-
-				VSTPluginCommand candidateCommand = VSTPluginCommand::parse(fromWireText(request->parameters));
-				pluginFileName = fileNameOnly(candidateCommand.libraryPath);
-				if (!candidateCommand.valid || candidateCommand.libraryPath.empty())
-				{
-					sendFailure(pipe, ReplyStatus::BadRequest, L"The VSTPlugin command is invalid.", options_.frameTimeoutMs);
-					break;
-				}
-				auto loaded = VSTPluginLibrary::load(candidateCommand.libraryPath);
-				if (!loaded.succeeded())
-				{
-					sendFailure(pipe, ReplyStatus::PluginFailed, L"The plug-in library could not be loaded.", options_.frameTimeoutMs);
-					break;
-				}
-				VSTPluginInstancePtr candidate = VSTPluginInstance::create(
-					loaded.library, VSTPluginInstance::ProcessLevel::User);
-				if (!candidate || !candidate->initialize())
-				{
-					sendFailure(pipe, ReplyStatus::PluginFailed, L"The plug-in instance could not be initialized.", options_.frameTimeoutMs);
-					break;
-				}
-				VSTPluginInstance::NegotiationRequest negotiation;
-				negotiation.channelCount = static_cast<int>(request->channels);
-				negotiation.stereoInput = candidateCommand.stereoInput;
-				if (candidateCommand.hasBusContract)
-					negotiation.contract = candidateCommand.busContract;
-				const auto negotiated = candidate->negotiate(negotiation);
-				if (!negotiated.accepted)
-				{
-					sendFailure(pipe, ReplyStatus::PluginFailed, L"The plug-in refused the requested channel layout.", options_.frameTimeoutMs);
-					break;
-				}
-				const auto restored = candidate->writeToEffect(candidateCommand.chunkData, candidateCommand.paramMap);
-				if (!restored)
-				{
-					sendFailure(pipe, ReplyStatus::PluginFailed, L"The plug-in refused its saved state.", options_.frameTimeoutMs);
-					break;
-				}
-				if (!candidate->prepareForProcessing(static_cast<float>(request->sampleRate), editBlockFrames,
-					VSTPluginInstance::InputWidth::Float))
-				{
-					sendFailure(pipe, ReplyStatus::PluginFailed, L"The plug-in could not prepare for editing.", options_.frameTimeoutMs);
-					break;
-				}
-				const std::wstring name = candidate->getName();
-				const auto reply = eapo::vst::editwire::encodeOpenReply(
-					toWireText(name, maxReplyStringUnits));
-				if (!reply || !sendFrame(pipe, ReplyStatus::Ok, *reply, options_.frameTimeoutMs))
-				{
-					closeRequested = true;
-					break;
-				}
-				command = std::move(candidateCommand);
-				instance = std::move(candidate);
-				break;
-			}
-			case RequestKind::List:
-			{
-				if (!helloCompleted || !eapo::vst::editwire::decodeListRequest(payload))
-				{
-					sendFailure(pipe, ReplyStatus::BadRequest, L"The List request is malformed.", options_.frameTimeoutMs);
-					break;
-				}
-				if (!instance)
-				{
-					sendFailure(pipe, ReplyStatus::NotOpen, L"No plug-in is open.", options_.frameTimeoutMs);
-					break;
-				}
-				std::vector<VSTPluginInstance::ParameterInfo> listed;
-				if (!instance->listParameters(listed))
-				{
-					sendFailure(pipe, ReplyStatus::Unsupported, L"The plug-in does not expose a parameter list.", options_.frameTimeoutMs);
-					break;
-				}
-				std::vector<Parameter> replyParameters;
-				replyParameters.reserve(listed.size());
-				bool invalidValue = false;
-				for (const auto& source : listed)
-				{
-					if (!std::isfinite(source.value) || source.value < 0.0 || source.value > 1.0)
-					{
-						invalidValue = true;
-						break;
-					}
-					Parameter target;
-					target.id = source.id;
-					target.flags = (source.writable ? eapo::vst::editwire::parameterFlagWritable : 0u)
-						| (source.readOnly ? eapo::vst::editwire::parameterFlagReadOnly : 0u)
-						| (source.hidden ? eapo::vst::editwire::parameterFlagHidden : 0u);
-					target.value = source.value;
-					target.name = toWireText(source.name, maxReplyStringUnits);
-					target.unit = toWireText(source.unit, maxReplyStringUnits);
-					target.display = toWireText(source.display, maxReplyStringUnits);
-					replyParameters.push_back(std::move(target));
-				}
-				if (invalidValue)
-				{
-					sendFailure(pipe, ReplyStatus::PluginFailed, L"The plug-in reported an invalid parameter value.", options_.frameTimeoutMs);
-					break;
-				}
-				const auto reply = eapo::vst::editwire::encodeListReply(replyParameters);
-				if (!reply)
-					sendFailure(pipe, ReplyStatus::PluginFailed, L"The parameter list is too large.", options_.frameTimeoutMs);
-				else if (!sendFrame(pipe, ReplyStatus::Ok, *reply, options_.frameTimeoutMs))
-					closeRequested = true;
-				break;
-			}
-			case RequestKind::Set:
-			{
-				if (!helloCompleted)
-				{
-					sendFailure(pipe, ReplyStatus::BadRequest, L"Hello must complete before Set.", options_.frameTimeoutMs);
-					break;
-				}
-				const auto request = eapo::vst::editwire::decodeSetRequest(payload);
-				if (!request || !std::isfinite(request->value) || request->value < 0.0 || request->value > 1.0)
-				{
-					sendFailure(pipe, ReplyStatus::BadRequest, L"The Set request is malformed.", options_.frameTimeoutMs);
-					break;
-				}
-				if (!instance)
-				{
-					sendFailure(pipe, ReplyStatus::NotOpen, L"No plug-in is open.", options_.frameTimeoutMs);
-					break;
-				}
-				double actual = 0.0;
-				std::wstring display;
-				if (!instance->setParameter(request->id, request->value, actual, display))
-				{
-					sendFailure(pipe, ReplyStatus::Unsupported, L"The parameter is not writable.", options_.frameTimeoutMs);
-					break;
-				}
-				if (!std::isfinite(actual) || actual < 0.0 || actual > 1.0)
-				{
-					sendFailure(pipe, ReplyStatus::PluginFailed, L"The plug-in reported an invalid parameter value.", options_.frameTimeoutMs);
-					break;
-				}
-				SetReply setReply;
-				setReply.value = actual;
-				setReply.display = toWireText(display, maxReplyStringUnits);
-				const auto reply = eapo::vst::editwire::encodeSetReply(setReply);
-				if (!reply || !sendFrame(pipe, ReplyStatus::Ok, *reply, options_.frameTimeoutMs))
-					closeRequested = true;
-				break;
-			}
-			case RequestKind::Read:
-			{
-				if (!helloCompleted || !eapo::vst::editwire::decodeReadRequest(payload))
-				{
-					sendFailure(pipe, ReplyStatus::BadRequest, L"The Read request is malformed.", options_.frameTimeoutMs);
-					break;
-				}
-				if (!instance)
-				{
-					sendFailure(pipe, ReplyStatus::NotOpen, L"No plug-in is open.", options_.frameTimeoutMs);
-					break;
-				}
-				instance->readFromEffect(command.chunkData, command.paramMap);
-				const auto reply = eapo::vst::editwire::encodeReadReply(toWireText(command.serialize()));
-				if (!reply)
-					sendFailure(pipe, ReplyStatus::PluginFailed, L"The plug-in state is too large.", options_.frameTimeoutMs);
-				else if (!sendFrame(pipe, ReplyStatus::Ok, *reply, options_.frameTimeoutMs))
-					closeRequested = true;
-				break;
-			}
-			case RequestKind::Close:
-				if (!helloCompleted || !eapo::vst::editwire::decodeCloseRequest(payload))
-					sendFailure(pipe, ReplyStatus::BadRequest, L"The Close request is malformed.", options_.frameTimeoutMs);
-				else
-				{
-					instance.reset();
-					const auto reply = eapo::vst::editwire::encodeCloseReply();
-					if (reply)
-						sendFrame(pipe, ReplyStatus::Ok, *reply, options_.frameTimeoutMs);
-					closeRequested = true;
-				}
-				break;
-			default:
-				sendFailure(pipe, ReplyStatus::BadRequest, L"The request kind is unknown.", options_.frameTimeoutMs);
-				break;
-			}
-		}
-		catch (const std::exception& error)
-		{
-			LogFStatic(L"VST edit host: plug-in %s threw a C++ exception: %S",
-				pluginFileName.empty() ? L"(not open)" : pluginFileName.c_str(), error.what());
-			sendFailure(pipe, ReplyStatus::PluginFailed, L"The plug-in call failed.", options_.frameTimeoutMs);
-		}
-		catch (...)
-		{
-			LogFStatic(L"VST edit host: plug-in %s threw an exception of unknown type",
-				pluginFileName.empty() ? L"(not open)" : pluginFileName.c_str());
-			sendFailure(pipe, ReplyStatus::PluginFailed, L"The plug-in call failed.", options_.frameTimeoutMs);
-		}
+		session.dispatch(static_cast<RequestKind>(header->kindOrStatus), payload);
 	}
 
-	instance.reset();
+	session.finish();
 	// The last reply (Close, or a failure that ended the session) is still in
 	// the pipe; a client that went away returns from this at once.
 	if (!stopping_.load(std::memory_order_acquire))
@@ -573,20 +722,10 @@ int HostEditServer::run() noexcept
 		return 2;
 	}
 	const auto createInstance = [&](bool first) {
-		return winutil::UniqueHandle(CreateNamedPipeW(pipeName.c_str(),
+		winutil::UniqueHandle pipe(CreateNamedPipeW(pipeName.c_str(),
 			PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED | (first ? FILE_FLAG_FIRST_PIPE_INSTANCE : 0),
 			PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT, PIPE_UNLIMITED_INSTANCES,
 			64 * 1024, 64 * 1024, 0, security.attributes()));
-	};
-
-	LogFStatic(L"VST edit host: listening on %s", pipeName.c_str());
-	bool first = true;
-	int result = 0;
-	while (!stopping_.load(std::memory_order_acquire))
-	{
-		reapFinishedWorkers();
-		winutil::UniqueHandle pipe(createInstance(first));
-		first = false;
 		if (!pipe)
 		{
 			const DWORD error = GetLastError();
@@ -594,10 +733,19 @@ int HostEditServer::run() noexcept
 				LogFStatic(L"VST edit host: another program already holds %s", pipeName.c_str());
 			else
 				LogFStatic(L"VST edit host: the pipe could not be created (error %lu)", error);
-			result = 2;
-			break;
 		}
+		return pipe;
+	};
 
+	LogFStatic(L"VST edit host: listening on %s", pipeName.c_str());
+	int result = 0;
+	winutil::UniqueHandle next = createInstance(true);
+	if (!next)
+		return 2;
+	while (!stopping_.load(std::memory_order_acquire))
+	{
+		reapFinishedWorkers();
+		winutil::UniqueHandle pipe = std::move(next);
 		winutil::UniqueHandle event(CreateEventW(nullptr, TRUE, FALSE, nullptr));
 		if (!event)
 		{
@@ -611,25 +759,17 @@ int HostEditServer::run() noexcept
 		if (connectError == ERROR_PIPE_CONNECTED)
 			connected = true;
 		else if (!connected && connectError != ERROR_IO_PENDING)
-		{
 			LogFStatic(L"VST edit host: the pipe could not accept a connection (error %lu)", connectError);
-			result = 2;
-			break;
-		}
 
 		DWORD transferred = 0;
-		while (!connected && !stopping_.load(std::memory_order_acquire))
+		while (connectError == ERROR_IO_PENDING && !stopping_.load(std::memory_order_acquire))
 		{
 			const DWORD waited = WaitForSingleObject(event.get(), 250);
 			if (waited == WAIT_OBJECT_0)
 			{
 				connected = GetOverlappedResult(pipe.get(), &overlapped, &transferred, FALSE) != FALSE;
 				if (!connected)
-				{
-					const DWORD error = GetLastError();
-					if (error != ERROR_OPERATION_ABORTED)
-						LogFStatic(L"VST edit host: a pipe connection failed (error %lu)", error);
-				}
+					LogFStatic(L"VST edit host: a pipe connection failed (error %lu)", GetLastError());
 				break;
 			}
 			if (waited == WAIT_FAILED)
@@ -638,12 +778,32 @@ int HostEditServer::run() noexcept
 				break;
 			}
 		}
-		if (!connected)
+		if (result != 0 || stopping_.load(std::memory_order_acquire))
 		{
-			CancelIoEx(pipe.get(), &overlapped);
-			GetOverlappedResult(pipe.get(), &overlapped, &transferred, TRUE);
-			if (result != 0 || stopping_.load(std::memory_order_acquire))
-				break;
+			if (!connected && connectError == ERROR_IO_PENDING)
+			{
+				CancelIoEx(pipe.get(), &overlapped);
+				GetOverlappedResult(pipe.get(), &overlapped, &transferred, TRUE);
+			}
+			break;
+		}
+
+		// audit #669 TD-131: keep the name owned even if the client leaves
+		// before ConnectNamedPipe or the worker closes its handle at once.
+		next = createInstance(false);
+		if (!next)
+		{
+			result = 2;
+			break;
+		}
+		if (!connected)
+			continue;
+		std::wstring refusal;
+		if (!winutil::pipes::allowHostPipeClient(pipe.get(), refusal))
+		{
+			if (!refusal.empty())
+				LogFStatic(L"%s", refusal.c_str());
+			DisconnectNamedPipe(pipe.get());
 			continue;
 		}
 

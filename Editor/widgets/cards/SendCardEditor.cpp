@@ -161,6 +161,7 @@ SendCardEditor::SendCardEditor(FilterTable* filterTable, const QString& paramete
 	QLabel* toCaption = makeCaption(caption("EXPORT TO", tr("Export to")), this);
 	fields->addWidget(toCaption, 0, 0, Qt::AlignLeft | Qt::AlignVCenter);
 	targetCombo = new QComboBox(this);
+	rowBody.sendTarget = targetCombo;
 	targetCombo->setObjectName(QStringLiteral("SendTargetCombo"));
 	targetCombo->setToolTip(tr("The playback endpoint that receives these channels"));
 	// As wide as the latency controls under it, not as wide as the longest
@@ -285,8 +286,10 @@ void SendCardEditor::store(QString& command, QString& parameters)
 
 void SendCardEditor::setChannelFlow(const ChannelFlowAtLine& flow)
 {
-	rowSources = flow.namesInScope;
 	const size_t count = std::min(flow.deviceChannelCount, flow.namesInScope.size());
+	if (rowSources == flow.namesInScope && ownChannels.size() == count)
+		return;
+	rowSources = flow.namesInScope;
 	ownChannels.assign(flow.namesInScope.begin(), flow.namesInScope.begin() + std::ptrdiff_t(count));
 	loadEndpoints();
 	rebuildRoutingView();

@@ -22,6 +22,7 @@
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include "Tests/LowIntegrityPipeClient.h"
 #else
 #include "Tests/AndroidTestCompat.h"
 #endif
@@ -1024,8 +1025,15 @@ void cleanupHybridConvTests()
 	scratchDirectory().removeAll();
 }
 
-int main()
+int main([[maybe_unused]] int argc, [[maybe_unused]] char** argv)
 {
+#ifdef _WIN32
+	if (argc >= 3 && std::strcmp(argv[1], "--test-low-pipe") == 0)
+	{
+		const bool denyQuery = argc == 4 && std::strcmp(argv[3], "--deny-query") == 0;
+		std::_Exit(test::runLowIntegrityPipeChild(argv[2], denyQuery)); // Only the parent runs the suites checked at exit.
+	}
+#endif
 	// The engines built here must not manage this machine's power plan or bind
 	// threads (docs/EnvironmentVariables.md).
 #ifdef _WIN32

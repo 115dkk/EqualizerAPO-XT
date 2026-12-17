@@ -218,7 +218,7 @@ Current work areas:
     parameter sheet edits Windows plug-ins too: the engine host opens a
     second instance of the plug-in for editing, and the card stores the
     state it reads back. The design and the measurements are in
-    [ADR 0002](docs/adr/0002-android-port.md) (Korean). Until Android
+    [ADR 0003](docs/adr/0003-android-port.md) (Korean). Until Android
     joins the regular releases, only the newest beta stays on the releases
     page.
 
@@ -232,6 +232,20 @@ Current work areas:
   DAWs and other ASIO hosts pick, and the same `config.txt` applies. The
   engine runs in a separate host process started on demand, so nothing but a
   thin wrapper enters the application ([docs/features/asio.md](docs/features/asio.md)).
+- For measuring over ASIO: **EQ ASIO Loopback channels** (Editor, Settings)
+  adds up to eight outputs that reach no device and come back as inputs of the
+  same name; **ASIO buffer** (Editor, Troubleshooting) suggests a buffer size
+  to programs that take whatever the driver suggests; **Input buffering**
+  (Device Selector) keeps an entry that plays to one device and records from
+  another from dropping or repeating samples while the two clocks stay within
+  50 ms of each other. The same page says what has been checked on real
+  hardware and what has not.
+- CPU options (Editor, Settings): *Adjust the minimum CPU speed while audio
+  plays* raises Windows' minimum processor state only as far as the measured
+  processing times need and puts your value back when audio stops (on by
+  default, never on battery); *Process audio on efficiency cores only* keeps
+  the engine on the E-cores for people who want the performance cores free
+  (off by default; the processing itself gets slower).
 - MultiConvolution filter for true-stereo and BRIR (Binaural Room Impulse Response) playback: `MultiConvolution: L=0+1 R=2+3 brir.wav` convolves each channel's own signal with its mapped channels of one multichannel impulse response and sums them back, independent of the Channel command - the fan-out/sum pattern the in-place Convolution filter cannot express, in one line. Each mapped channel takes an optional factor with Copy's grammar (`L=0.5*0+1`; `-1` inverts the phase, `-6dB` works too). The Editor edits the mapping in every skin's routing view.
 - A built-in 1025-tap linear-phase Hilbert transform with explicit phase-shift
   and latency-alignment roles. For example,
@@ -343,8 +357,9 @@ Qt tools are built through qmake in CI and in the documented local setup. The Vi
 `Tests/` holds the test suites, the fixtures they load and the probes CI drives:
 
 - **Suites:** `EditorLogicTests` and `HybridConvTests` (unit tests), `EngineOrchestrationTests` (engine routing, config swap, device and registry behavior), `AudioRegressionTests` (engine output compared against committed references, also run across SIMD variants in CI) and `AsioTests` (the ASIO wrapper, host link and engine host).
-- **Fixtures:** `TestVst2Plugin` and `TestVst3Plugin` (self-built plug-ins that exercise the VST2 and VST3 hosts), `FakeAsioDriver` (an ASIO driver for the wrapper tests) and `AsioSupport` (shared test headers).
-- **Probes:** `VstPreviewProbe` (the `vst3-preview-probe` workflow's check of the panel's live-audio preview on a real endpoint), `AsioProbe` (the ASIO probe gate), and `ApoHostProbe` and `CaptureProbe` (the capture gate on a virtual-cable runner).
+- **Fixtures:** `TestVst2Plugin` and `TestVst3Plugin` (self-built plug-ins that exercise the VST2 and VST3 hosts), `FakeAsioDriver` (an ASIO driver for the wrapper tests), `TestChildApo` (a real APO DLL that applies a fixed -6 dB gain, loaded as a child effect by EngineOrchestrationTests and the capture gate) and `AsioSupport` (shared test headers).
+- **Probes:** `VstPreviewProbe` (the `vst3-preview-probe` workflow's check of the panel's live-audio preview on a real endpoint), `AsioProbe` (the ASIO probe gate), and `ApoHostProbe` and `CaptureProbe` (the capture gate on a virtual-cable runner). `SpatialProbe` plays moving objects on a device with spatial sound turned on; it is for checking by hand and CI does not run it.
+- **Linux and Android suites:** `android/engine/CMakeLists.txt` builds the engine suites for a Linux host and for Android, together with `IsolatedVstTests`, `PluginFolderTests` and `WineHostTests`, which exist only there. The `android.yml` workflow runs the Linux host ones on every pull request.
 - **Panel input gate:** `.github/scripts/Invoke-PanelInputGate.ps1` opens the panels of DPF-Plugins' 3 Band EQ and MVerb (VST2 and VST3, built from pinned sources by `Build-DpfTestPlugins.ps1`) in the Editor, drags their controls with real mouse input, presses OK and Save, and checks the saved state, the reopened panel and what Benchmark renders from the saved line. CI runs it with the shipped Editor and with an Editor built with AddressSanitizer.
 
 Test policy per variant is part of [docs/SimdBuildMatrix.md](docs/SimdBuildMatrix.md).

@@ -117,7 +117,7 @@ TEST_CASE(EditorLogicTests, testSpatialObjectsCardModelRefusedLines)
 	{
 		SpatialObjectsCommand command;
 		std::wstring reason;
-		requireTrue(!SpatialObjectsCommand::parse(L"SpatialObjects", text.toStdWString(), command, &reason), "engine refusal");
+		requireTrue(!SpatialObjectsCommand::parse(L"SpatialObjects", text.toStdWString(), command, reason), "engine refusal");
 		expectFalse(model.load(text), "card refuses " + text);
 		expectEqual(model.error(), QString::fromStdWString(reason), "the engine's exact reason");
 		expectFalse(model.error().isEmpty(), "there is a reason");

@@ -85,6 +85,7 @@ VSTCardEditor::VSTCardEditor(std::unique_ptr<VstCardBackend> backend, bool stere
 	root->setSpacing(6);
 
 	view = SkinManager::instance()->createReferenceCardView(ReferenceCardKind::Vst, this);
+	rowBody.reference = view;
 	// DAW slot grammar: the device identity opens the panel.
 	connect(view, SIGNAL(nameActivated()), this, SLOT(openPanel()));
 	connect(view, SIGNAL(pathCommitted(QString)), this, SLOT(pathCommitted(QString)));
@@ -227,7 +228,12 @@ VSTCardEditor::VSTCardEditor(std::unique_ptr<VstCardBackend> backend, bool stere
 
 	// The card draws what the session reports; the session never touches
 	// the card's widgets beyond the embed host it is handed.
-	connect(session.get(), &VstCardBackend::statusChanged, this, &VSTCardEditor::updateReferenceState);
+	connect(session.get(), &VstCardBackend::statusChanged, this, [this] {
+		// audit #669 TD-90: a panel fault can unload the instance without a loadFinished.
+		if (!session->loaded() && session->status().critical)
+			updateBusControls();
+		updateReferenceState();
+	});
 	connect(session.get(), &VstCardBackend::loadFinished, this, &VSTCardEditor::pluginLoadFinished);
 	connect(session.get(), &VstCardBackend::stateChanged, this, &VSTCardEditor::pluginStateChanged);
 	connect(session.get(), &VstCardBackend::automated, this, &VSTCardEditor::pluginStateChanged);

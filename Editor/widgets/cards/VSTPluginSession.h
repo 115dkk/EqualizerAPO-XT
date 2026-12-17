@@ -24,6 +24,10 @@
 
 #pragma once
 
+#include "ReferenceProbeRequests.h"
+#include "VSTBusVerdict.h"
+
+#include <algorithm>
 #include <functional>
 #include <memory>
 #include <string>
@@ -35,13 +39,17 @@
 #include <QString>
 
 #include "Editor/helpers/PanelPreviewFeeder.h"
+#include "Editor/helpers/PluginLoadQueue.h"
+#include "Editor/helpers/VstPanelCall.h"
 #include "Editor/widgets/cards/VSTAutomatedRead.h"
 #include "Editor/widgets/cards/VSTPanelIntent.h"
+#include "vst/PanelOpening.h"
 #include "vst/VSTPluginInstance.h"
 #include "vst/VSTPluginLibrary.h"
 
 class QEvent;
 class QWidget;
+class VSTPluginFilterGUIDialog;
 
 class VSTPluginSession : public QObject
 {
@@ -76,6 +84,9 @@ public:
 	const std::shared_ptr<VSTPluginLibrary>& library() const;
 	// The Editor's own plug-in instance; nullptr until a load succeeds.
 	VSTPluginInstance* instance() const;
+	// After a call through instance(), discard a detached wrapper and report
+	// the load failure before the row examines the result.
+	bool endIfDetached();
 	const std::wstring& chunkData() const;
 	const std::unordered_map<std::wstring, float>& paramMap() const;
 	const Status& status() const;
@@ -165,6 +176,7 @@ signals:
 	void sizeRequested(int width, int height);
 	// chunkPermissionWarning() has a new answer for the current chunk.
 	void chunkPermissionWarningChanged();
+	void libraryPermissionWarningChanged();
 
 private slots:
 	void applyDialog();
@@ -175,7 +187,7 @@ private:
 	// exists; emits statusChanged. Only for a library that needs no file
 	// system work (none selected, or held by this process already).
 	void initPlugin();
-	void applyLoadResult(AbstractLibrary::InitializeResult result);
+	void applyLoadResult(PluginLoadQueue::Result load);
 	// Runs after every requested load: the row refreshes, then whatever the
 	// user asked for while it loaded happens.
 	void finishLoad();
@@ -194,22 +206,23 @@ private:
 	// non-parameter state even when a VST3 plug-in sent no parameter edit.
 	void readBack(bool forceRawState = false);
 	bool readAndStoreState(bool automated, bool forceRawState = false, bool announce = true);
-	void captureSemanticBaseline();
 	bool embedPlugin(QWidget* host);
 	void releasePanelProcessing();
 	void markPanelOpen();
 	void clearPanelMarker();
 	void reportSkippedPanelRestore();
+	void setLoadFailed();
 	void reportPanelCrash();
 
+	void checkLibraryAccess();
+	LibraryAccessProbe libraryAccess;
 	Row row;
 	std::shared_ptr<VSTPluginLibrary> pluginLibrary;
 	VSTPluginInstancePtr effect;
+	vst::FaultKey loadedKey;
 	std::wstring currentChunkData;
 	std::unordered_map<std::wstring, float> currentParamMap;
-	VSTPluginInstance::WritableParameterValues committedWritableParameters;
-	uint64_t committedParameterEditSequence = 0;
-	bool semanticStateAvailable = false;
+	VstPanelReadback readback;
 	Status currentStatus;
 	bool isEmbedded = false;
 	// A leftover marker suppresses only the saved automatic restore. Once a
@@ -218,6 +231,7 @@ private:
 	bool panelMarkerOpen = false;
 	QString markedPanelLibrary;
 	VSTPluginInstance::ProcessingLease panelProcessing;
+	VSTPluginFilterGUIDialog* activeDialog = nullptr;
 	bool autoApply = true;
 	// True while the stored state is being written to the instance; an
 	// automate call that arrives meanwhile is the plug-in answering that
@@ -248,3 +262,38 @@ private:
 	// pump before the instance it feeds goes away.
 	PanelPreviewFeeder previewFeeder;
 };
+
+// Widget-free so the card and EditorLogicTests use the same negotiation.
+template<class EndIfDetached>
+void negotiateVstCardBuses(VSTPluginInstance* effect, VSTBusFacts& facts,
+	const std::optional<VST3BusContract>& contract, const std::vector<std::wstring>& channelNames,
+	const EndIfDetached& endIfDetached)
+{
+	if (!effect || !facts.negotiates())
+		return;
+	VSTPluginInstance::NegotiationRequest request;
+	request.contract = contract;
+	request.channelNames = channelNames;
+	request.channelCount = !channelNames.empty() ? static_cast<int>(channelNames.size())
+		: std::max({2, effect->numInputs(), effect->numOutputs()});
+	VSTPluginInstance::NegotiationResult result;
+	facts.accepted = vstPanelCallGuarded([&] {
+		result = effect->negotiate(request);
+		return result.accepted;
+	});
+	if (endIfDetached())
+	{
+		// audit #669 TD-90: statusChanged refreshes the card synchronously.
+		// This outer refresh must not restore the stale loaded verdict.
+		facts.instanceLoaded = false;
+		facts.isVST3 = false;
+		return;
+	}
+	if (facts.accepted && facts.anyAuto())
+	{
+		facts.negotiatedInput = result.inputLayout;
+		facts.negotiatedOutput = result.outputLayout;
+		facts.negotiatedInputChannels = result.inputs;
+		facts.negotiatedOutputChannels = result.outputs;
+	}
+}

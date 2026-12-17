@@ -151,23 +151,17 @@ namespace eapo::asio
 			if (connectError == ERROR_PIPE_CONNECTED)
 				connected = true;
 			else if (!connected && connectError != ERROR_IO_PENDING)
-			{
 				LogFStatic(L"ASIO host: the control pipe could not accept a connection (error %lu)", connectError);
-				return 2;
-			}
 
 			DWORD transferred = 0;
-			while (!connected)
+			while (connectError == ERROR_IO_PENDING)
 			{
 				const DWORD waited = WaitForSingleObject(event.get(), 1000);
 				if (waited == WAIT_OBJECT_0)
 				{
 					connected = GetOverlappedResult(pipe.get(), &overlapped, &transferred, FALSE) != FALSE;
 					if (!connected)
-					{
 						LogFStatic(L"ASIO host: the control pipe connection failed (error %lu)", GetLastError());
-						return 2;
-					}
 					break;
 				}
 				if (waited == WAIT_FAILED)
@@ -186,13 +180,19 @@ namespace eapo::asio
 					break;
 				}
 			}
-			if (connected)
-				handleConnection(pipe.get());
 
 			// Keep the name continuously owned: the next listening instance exists
 			// before the connected one is disconnected.
 			winutil::UniqueHandle next(stopping_.load(std::memory_order_acquire) ? INVALID_HANDLE_VALUE : createInstance(false));
 			const DWORD nextError = GetLastError();
+			if (connected)
+			{
+				std::wstring refusal;
+				if (winutil::pipes::allowHostPipeClient(pipe.get(), refusal))
+					handleConnection(pipe.get());
+				else if (!refusal.empty())
+					LogFStatic(L"%s", refusal.c_str());
+			}
 			if (next)
 				instanceHandoffs_.fetch_add(1, std::memory_order_release);
 			DisconnectNamedPipe(pipe.get());

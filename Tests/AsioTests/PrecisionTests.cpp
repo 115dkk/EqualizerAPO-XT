@@ -18,6 +18,7 @@
 #include "engine/FilterEngine.h"
 #include "platform/windows/ComPtr.h"
 #include "Tests/AsioSupport/HostStub.h"
+#include "Tests/AsioSupport/Rig.h"
 #include "Tests/AsioSupport/SampleOracle.h"
 #include "Tests/FakeAsioDriver/FakeAsio.h"
 #include "Tests/TestDirectory.h"
@@ -77,11 +78,10 @@ namespace
 		options.processInput = true;
 		options.processOutput = true;
 		options.float64Samples = float64Samples;
-		AsioWrapper* concrete = new AsioWrapper(fake, precisionWrapperClsid, CLSID_FakeAsioText,
+		AsioWrapper* concrete = asiotest::wrapFake(fake, precisionWrapperClsid,
 			options, std::make_unique<eapo::asio::InProcProcessor>());
 		ComPtr<IASIO> wrapper;
 		*wrapper.put() = concrete;
-		fake->Release();
 
 		harness.requireEqual(wrapper->init(nullptr), ASIOTrue, "initialize the precision wrapper");
 		ASIOChannelInfo channelInfo = {};

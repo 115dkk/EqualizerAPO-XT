@@ -44,7 +44,9 @@ namespace eapo::asio::wasapi
 	// events of that time never came, and what the recorder delivered
 	// meanwhile is in the queue on top of the level. The same share of a
 	// period makes an event a slow one in the target's counters.
-	constexpr double driftStallPeriods = 1.75;
+	constexpr unsigned driftStallNumerator = 7;
+	constexpr unsigned driftStallDenominator = 4;
+	constexpr double driftStallPeriods = static_cast<double>(driftStallNumerator) / driftStallDenominator;
 	// How long the level is measured again after a stall before it is
 	// aligned, once. On the reporter's pair of #658 (96 kHz, 512 frames,
 	// 10 ms packets) one stall of 12 ms was trimmed a frame a period for

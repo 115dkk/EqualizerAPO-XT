@@ -18,7 +18,7 @@ public:
 		const SkinTokens& tokens) const override;
 
 	void styleMainToolbar(QToolBar* toolBar, const SkinTokens& tokens) const override;
-	void styleFileDialog(QFileDialog* dialog, const SkinTokens& tokens) const override;
+	// Use the shared navigation icons tinted with the skin's text color.
 	QAbstractFileIconProvider* fileIconProvider(const SkinTokens& tokens) const override;
 
 	void paintKnob(QPainter& painter, const QRect& rect, const KnobState& state,

@@ -5,8 +5,10 @@
 */
 #include "PluginFolder.h"
 #include "PluginFile.h"
+#include "services/logging/Logging.h"
 
 #include <algorithm>
+#include <cerrno>
 #include <cstdint>
 #include <filesystem>
 #include <locale.h>
@@ -28,11 +30,32 @@ bool plainDirectory(const fs::path& path)
 	return fs::symlink_status(path).type() == fs::file_type::directory;
 }
 
+bool checked(bool success, const wchar_t* call, int savedError = 0) noexcept
+{
+	if (!success)
+	{
+		const int code = savedError ? savedError : errno;
+		// Logging must not interrupt a bundle rollback.
+		try { LogFStatic(L"PluginFolder: %ls failed (errno=%d)", call, code); }
+		catch (...) {}
+	}
+	return success;
+}
+
+bool renameEntry(const char* from, const char* to) noexcept
+{
+	return checked(::rename(from, to) == 0, L"rename");
+}
+
 bool privateDirectory(const fs::path& path)
 {
-	if (mkdir(path.c_str(), 0700) != 0 && !plainDirectory(path))
-		return false;
-	return plainDirectory(path) && chmod(path.c_str(), 0700) == 0;
+	if (mkdir(path.c_str(), 0700) != 0)
+	{
+		const int code = errno;
+		if (!plainDirectory(path))
+			return checked(false, L"mkdir", code);
+	}
+	return plainDirectory(path) && checked(chmod(path.c_str(), 0700) == 0, L"chmod");
 }
 
 bool plainFile(const fs::path& path)
@@ -299,9 +322,11 @@ InstallResult PluginFolder::install(const std::string& staged, const std::string
 		const fs::path source(staged);
 		// Invalid caller paths must not even be consumed: they do not belong to
 		// this staging area. Symlinks are never accepted as staged modules.
-		if (staging.empty() || source.parent_path() != staging || source.filename() == "." || source.filename() == ".."
-			|| !plainFile(source))
+		if (staging.empty())
 			return {InstallProblem::FolderNotWritable, {}};
+		if (source.parent_path() != staging || source.filename() == "." || source.filename() == ".."
+			|| !plainFile(source))
+			return {InstallProblem::BadSource, {}};
 		const Cleanup cleanup(source);
 		if (fs::file_size(source) > maximumSize)
 			return {InstallProblem::TooLarge, {}};
@@ -322,7 +347,7 @@ InstallResult PluginFolder::install(const std::string& staged, const std::string
 			return {problem, {}};
 		const auto name = safeName(displayName);
 		if (name.empty())
-			return {InstallProblem::FolderNotWritable, {}};
+			return {InstallProblem::BadSource, {}};
 		// The worker selects either format by path, so dual-export modules can
 		// use either form. Prefer VST3: it is still maintained and has a defined
 		// state and bus contract.
@@ -338,28 +363,28 @@ InstallResult PluginFolder::install(const std::string& staged, const std::string
 		InstallResult result{InstallProblem::None, {name, destination.string(), vst3, info.runtime}};
 		const bool exists = fs::symlink_status(destination).type() != fs::file_type::not_found;
 		if (exists && !managed(destination, kind))
-			return {InstallProblem::FolderNotWritable, {}};
-		if (chmod(source.c_str(), 0400) != 0)
+			return {InstallProblem::NameTaken, {}};
+		if (!checked(chmod(source.c_str(), 0400) == 0, L"chmod"))
 			return {InstallProblem::FolderNotWritable, {}};
 		if (kind == PluginFolderKind::Windows || !vst3)
 		{
-			if (::rename(source.c_str(), destination.c_str()) != 0)
+			if (!renameEntry(source.c_str(), destination.c_str()))
 				return {InstallProblem::FolderNotWritable, {}};
 			return result;
 		}
 
 		std::string pattern = staging + "/bundle-XXXXXX";
-		if (!mkdtemp(pattern.data()))
+		if (!checked(mkdtemp(pattern.data()) != nullptr, L"mkdtemp"))
 			return {InstallProblem::FolderNotWritable, {}};
 		const Cleanup bundleCleanup(pattern);
 		const auto contents = fs::path(pattern) / "Contents";
 		const auto architectureFolder = contents / architecture(info.runtime);
 		if (!privateDirectory(contents) || !privateDirectory(architectureFolder)
-			|| ::rename(source.c_str(), (architectureFolder / (name + ".so")).c_str()) != 0)
+			|| !renameEntry(source.c_str(), (architectureFolder / (name + ".so")).c_str()))
 			return {InstallProblem::FolderNotWritable, {}};
 		if (!exists)
 		{
-			if (::rename(pattern.c_str(), destination.c_str()) != 0)
+			if (!renameEntry(pattern.c_str(), destination.c_str()))
 				return {InstallProblem::FolderNotWritable, {}};
 			return result;
 		}
@@ -367,19 +392,34 @@ InstallResult PluginFolder::install(const std::string& staged, const std::string
 		// Replacing a bundle of the other runtime changes its architecture
 		// directory too. Keep the old complete bundle available for rollback.
 		std::string backup = staging + "/old-XXXXXX";
-		if (!mkdtemp(backup.data()) || rmdir(backup.c_str()) != 0)
+		if (!checked(mkdtemp(backup.data()) != nullptr, L"mkdtemp") || !checked(rmdir(backup.c_str()) == 0, L"rmdir"))
 			return {InstallProblem::FolderNotWritable, {}};
 		const Cleanup backupCleanup(backup);
-		if (::rename(destination.c_str(), backup.c_str()) != 0)
+		if (!renameEntry(destination.c_str(), backup.c_str()))
 			return {InstallProblem::FolderNotWritable, {}};
-		if (::rename(pattern.c_str(), destination.c_str()) != 0)
+		if (!renameEntry(pattern.c_str(), destination.c_str()))
 		{
-			(void)::rename(backup.c_str(), destination.c_str());
+			(void)renameEntry(backup.c_str(), destination.c_str());
 			return {InstallProblem::FolderNotWritable, {}};
 		}
 		return result;
 	}
-	catch (...) { return {InstallProblem::FolderNotWritable, {}}; }
+	catch (const fs::filesystem_error& error)
+	{
+		try { LogF(L"PluginFolder::install: %hs (errno=%d)", error.what(), error.code().value()); }
+		catch (...) {}
+	}
+	catch (const std::exception& error)
+	{
+		try { LogF(L"PluginFolder::install: %hs", error.what()); }
+		catch (...) {}
+	}
+	catch (...)
+	{
+		try { LogF(L"PluginFolder::install: unknown exception"); }
+		catch (...) {}
+	}
+	return {InstallProblem::FolderNotWritable, {}};
 }
 
 bool PluginFolder::remove(const std::string& entryPath)

@@ -35,7 +35,8 @@ public:
 		FileNotFound = -1,
 		LoadingFailed = -2,
 		FunctionsMissing = -3,
-		WrongArchitecture = -4
+		WrongArchitecture = -4,
+		PluginFault = -5
 	};
 	static bool succeeded(InitializeResult result)
 	{

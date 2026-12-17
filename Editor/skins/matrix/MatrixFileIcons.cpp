@@ -98,7 +98,5 @@ protected:
 
 QAbstractFileIconProvider* MatrixSkin::fileIconProvider(const SkinTokens& tokens) const
 {
-	static MatrixFileIconProvider iconProvider;
-	iconProvider.updateTokens(tokens);
-	return &iconProvider;
+	return sharedFileIconProvider<MatrixFileIconProvider>(tokens);
 }

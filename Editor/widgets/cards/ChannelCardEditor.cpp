@@ -57,6 +57,10 @@ ChannelCardEditor::ChannelCardEditor(const QString& parameters, QWidget* parent)
 	layout->addLayout(chipLayout, phone ? 1 : 0);
 
 	customEdit = new QLineEdit(this);
+	rowBody.channelEditor = this;
+	rowBody.allChannels = allChip;
+	rowBody.channelChips = chipLayout;
+	rowBody.addChannel = customEdit;
 	customEdit->setObjectName(QStringLiteral("ChannelChipAdd"));
 	customEdit->setPlaceholderText(tr("Add channel"));
 	customEdit->setToolTip(tr("Add a custom or virtual channel name (e.g. VSL)"));
@@ -86,6 +90,8 @@ void ChannelCardEditor::setChannelFlow(const ChannelFlowAtLine& flow)
 	// channels plus what Copy created above), keeping the current selection
 	// (parameters tracks the latest edit). The selection this line hands the
 	// rows below is computed from the stored line (computeChannelFlow).
+	if (deviceChannels == flow.namesInScope)
+		return;
 	deviceChannels = flow.namesInScope;
 	model.load(parameters, deviceChannels);
 	reloadChips();

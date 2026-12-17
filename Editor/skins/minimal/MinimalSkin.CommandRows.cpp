@@ -95,22 +95,25 @@ QString minimalTypeGlyph(const QString& type)
 class RowChipFloor final : public QObject
 {
 public:
-	using QObject::QObject;
+	explicit RowChipFloor(const CommandRowBody& body)
+			: QObject(body.channelEditor), all(body.allChannels), chips(body.channelChips), prompt(body.addChannel)
+		{
+		}
 
 	bool eventFilter(QObject* watched, QEvent* event) override
 	{
 		if (event->type() == QEvent::LayoutRequest || event->type() == QEvent::Show)
 		{
-			if (QWidget* editor = qobject_cast<QWidget*>(watched))
-				restate(editor);
+			restate();
 		}
 		return QObject::eventFilter(watched, event);
 	}
 
-	static void restate(QWidget* editor)
+	void restate()
 	{
-		for (QToolButton* chip : editor->findChildren<QToolButton*>(QStringLiteral("ChannelChip")))
+		for (int i = -1; i < chips->count(); ++i)
 		{
+			QWidget* chip = i < 0 ? all : chips->itemAt(i)->widget();
 			chip->ensurePolished();
 			const int word = chip->sizeHint().width();
 			if (chip->minimumWidth() != word)
@@ -119,7 +122,7 @@ public:
 		// The prompt's floor: its first word and an ellipsis, the 6 px
 		// padding on each side, the hairline and the line edit's own 2 px
 		// text margins.
-		if (QLineEdit* add = editor->findChild<QLineEdit*>(QStringLiteral("ChannelChipAdd")))
+		if (QLineEdit* add = prompt)
 		{
 			add->ensurePolished();
 			const QString word = add->placeholderText().section(QLatin1Char(' '), 0, 0);
@@ -128,6 +131,11 @@ public:
 				add->setMinimumWidth(floor);
 		}
 	}
+
+private:
+	QToolButton* all;
+	QLayout* chips;
+	QLineEdit* prompt;
 };
 }
 
@@ -224,14 +232,14 @@ void MinimalSkin::prepareCommandRow(const CommandRowInfo& info, QWidget* card, Q
 			// The reference line lays itself out for the row (a loaded VST
 			// unit takes two lines). The editor is mounted in the body by
 			// now, and its own construction-time call never sees inlineRow.
-			for (MinimalReferenceCardView* view : body->findChildren<MinimalReferenceCardView*>())
+			if (auto* view = qobject_cast<MinimalReferenceCardView*>(info.editor.reference))
 				view->setInlineRow(true);
 			// The Filter editor separates its type selector and its three
 			// parameter columns with 8 px spacers. The drums already carry
 			// their own clear margin around the rims, so on one line the
 			// spacers shrink to a 2 px hair and the width goes to the last
 			// column, which an indented line under a Channel scope needs.
-			if (QWidget* biquad = body->findChild<QWidget*>(QStringLiteral("BiQuadFilterGUI")))
+			if (QWidget* biquad = info.editor.biquad)
 			{
 				if (QLayout* grid = biquad->layout())
 				{
@@ -248,17 +256,12 @@ void MinimalSkin::prepareCommandRow(const CommandRowInfo& info, QWidget* card, Q
 			// 28 px unit selector above it the block outgrew the row's band
 			// (Delay and All-pass lines were 87 px); 3 px keeps the block at
 			// the drum's 66 px and the line at 84 px.
-			for (QWidget* block : body->findChildren<QWidget*>())
+			for (QWidget* block : info.editor.valueBlocks)
 			{
-				const QString name = block->objectName();
-				if (name == QStringLiteral("PreampCardValueBlock") || name == QStringLiteral("DelayCardValueBlock")
-					|| name == QStringLiteral("AllPassCardValueBlock"))
-				{
-					if (QLayout* stack = block->layout())
-						stack->setSpacing(3);
-				}
+				if (QLayout* stack = block->layout())
+					stack->setSpacing(3);
 			}
-			if (QWidget* channels = body->findChild<QWidget*>(QStringLiteral("ChannelCardEditor")))
+			if (QWidget* channels = info.editor.channelEditor)
 			{
 				// The seats stand 4 px apart instead of 6 in a row.
 				if (QBoxLayout* line = qobject_cast<QBoxLayout*>(channels->layout()))
@@ -270,8 +273,9 @@ void MinimalSkin::prepareCommandRow(const CommandRowInfo& info, QWidget* card, Q
 							seats->setSpacing(4);
 					}
 				}
-				channels->installEventFilter(new RowChipFloor(channels));
-				RowChipFloor::restate(channels);
+				auto* floor = new RowChipFloor(info.editor);
+				channels->installEventFilter(floor);
+				floor->restate();
 			}
 			// The Send line's device name is a data column: across one row
 			// it gives way first (shared article 4). The combo sizes itself to
@@ -279,7 +283,7 @@ void MinimalSkin::prepareCommandRow(const CommandRowInfo& info, QWidget* card, Q
 			// out of the row in the longer languages; in a row its floor is
 			// 10 characters plus the field's padding and caret (28 px right,
 			// 10 px left, the hairline), and the name elides inside it.
-			if (QComboBox* target = body->findChild<QComboBox*>(QStringLiteral("SendTargetCombo")))
+			if (QComboBox* target = info.editor.sendTarget)
 			{
 				target->ensurePolished();
 				target->setMinimumWidth(10 * target->fontMetrics().horizontalAdvance(QLatin1Char('X')) + 40);
@@ -295,7 +299,7 @@ void MinimalSkin::prepareCommandRow(const CommandRowInfo& info, QWidget* card, Q
 	if (FilterCardModel::hostsSharedRawBody(info.type, info.dynamicLine) && body != nullptr)
 	{
 		const SkinTokens& tk = tokens;
-		if (QLabel* rawText = body->findChild<QLabel*>(QStringLiteral("FilterCardRawText")))
+		if (QLabel* rawText = info.rawText)
 		{
 			rawText->setStyleSheet(QStringLiteral("QLabel#FilterCardRawText { background: transparent; color: %1; border: 0; border-radius: 0; padding: 2px 0; font-family: \"%2\"; }")
 				.arg(info.enabled ? tk.text : tk.mutedText, tk.monoFontFamily));

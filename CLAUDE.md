@@ -25,7 +25,7 @@ EqualizerAPO-XT는 Windows용 시스템 전체 이퀄라이저인 Equalizer APO 
 
 ## 저장소 구조
 
-- `EqualizerAPO.sln`: Visual Studio 솔루션입니다. `Common`, `EqualizerAPO`, `SubwooferRoutingCore`, `SubwooferRoutingVst3`, `Benchmark`, `VoicemeeterClient`, `Installer`, `EqualizerAPOAsio`, `EqualizerAPOHost`, `TestVst2Plugin`, `TestVst3Plugin`, `FakeAsioDriver`, `TestChildApo`, `HybridConvTests`, `EditorLogicTests`, `EngineOrchestrationTests`, `AudioRegressionTests`, `AsioTests`, `VstPreviewProbe`, `AsioProbe`, `ApoHostProbe`, `CaptureProbe`, `SpatialProbe` 프로젝트를 묶습니다. Qt 앱(Editor, DeviceSelector)은 솔루션에 없고 `.pro`로만 빌드합니다.
+- `EqualizerAPO.sln`: Visual Studio 솔루션입니다. `Common`, `EqualizerAPO`, `SubwooferRoutingCore`, `SubwooferRoutingVst3`, `Benchmark`, `VoicemeeterClient`, `Installer`, `EqualizerAPOAsio`, `EqualizerAPOHost`, `TestVst2Plugin`, `TestVst3Plugin`, `FakeAsioDriver`, `TestChildApo`, `HybridConvTests`, `EditorLogicTests`, `EngineOrchestrationTests`, `AudioRegressionTests`, `AsioTests`, `VstPreviewProbe`, `AsioProbe`, `ApoHostProbe`, `CaptureProbe`, `SpatialProbe` 프로젝트를 묶습니다. Qt 앱(Editor, DeviceSelector, BenchmarkApp)은 솔루션에 없고 `.pro`로만 빌드합니다.
 - `Common.vcxproj`: 필터 엔진, 필터 구현, 파서 확장, 헬퍼 코드를 포함하는 정적 라이브러리입니다.
 - `EqualizerAPO/`: Windows Audio Processing Object DLL 프로젝트입니다. ATL 기반이므로 `atls.lib`가 필요합니다.
 - `Editor/`: Qt 기반 설정 편집기입니다. `.pro`, `.ui`, 리소스, 번역 파일, 필터별 GUI가 있습니다.
@@ -35,18 +35,20 @@ EqualizerAPO-XT는 Windows용 시스템 전체 이퀄라이저인 Equalizer APO 
 - `VoicemeeterClient/`: Voicemeeter 연동용 보조 프로그램입니다.
 - `EqualizerAPOAsio/`, `EqualizerAPOHost/`: DAW가 불러오는 ASIO 래퍼 드라이버 DLL과, 래퍼가 필요할 때 띄우는 엔진 호스트입니다. 둘이 공유하는 소스는 `asio/`에 있습니다.
 - `Installer/`: Win32 전용 자동 감지 설치기(`EqualizerAPO-XT-Setup.exe`)입니다.
-- `Tests/`: 테스트 스위트(`EditorLogicTests`, `HybridConvTests`, `EngineOrchestrationTests`, `AudioRegressionTests`, `AsioTests`), 스위트가 불러 쓰는 픽스처(`TestVst2Plugin`, `TestVst3Plugin`, `FakeAsioDriver`, `TestChildApo`, `AsioSupport`), CI가 돌리는 프로브(`VstPreviewProbe`, `AsioProbe`, `ApoHostProbe`, `CaptureProbe`)가 있습니다. `SpatialProbe`는 CI가 돌리지 않는 수동 확인용 프로브로, 공간 음향을 켠 장치에 움직이는 객체를 재생합니다. `TestChildApo`는 고정 게인(-6 dB)만 거는 실제 APO DLL이고, EngineOrchestrationTests와 CI의 캡처 검사가 EqualizerAPO의 자식 효과로 불러 씁니다.
+- `Tests/`: 테스트 스위트(`EditorLogicTests`, `HybridConvTests`, `EngineOrchestrationTests`, `AudioRegressionTests`, `AsioTests`), 스위트가 불러 쓰는 픽스처(`TestVst2Plugin`, `TestVst3Plugin`, `FakeAsioDriver`, `TestChildApo`, `AsioSupport`), CI가 돌리는 프로브(`VstPreviewProbe`, `AsioProbe`, `ApoHostProbe`, `CaptureProbe`)가 있습니다. `SpatialProbe`는 CI가 돌리지 않는 수동 확인용 프로브로, 공간 음향을 켠 장치에 움직이는 객체를 재생합니다. Linux와 Android에서만 빌드되는 스위트(`IsolatedVstTests`, `PluginFolderTests`, `WineHostTests`)는 솔루션에 없고 `android/engine/CMakeLists.txt`가 빌드합니다. `TestChildApo`는 고정 게인(-6 dB)만 거는 실제 APO DLL이고, EngineOrchestrationTests와 CI의 캡처 검사가 EqualizerAPO의 자식 효과로 불러 씁니다.
 - `filters/`: 실제 오디오 필터 구현과 각 필터의 factory가 있습니다. 새 필터는 구현 파일, 헤더, factory, 필요하면 GUI를 함께 봅니다.
 - `parser/`: muparserx에 붙는 논리 연산자, 문자열 함수, 정규식 함수, 레지스트리 함수입니다.
 - `audio/`, `dsp/`, `platform/`, `runtime/`, `services/`, `text/`, `vst/`: 오디오 지식, 자원 수명, Windows 어댑터, 서비스, VST 호스트 같은 공용 모듈을 책임별로 나눕니다. 범용 `helpers/` 폴더는 사용하지 않습니다.
 - `spatial/`: 공간 음향 객체 믹서입니다. 스피커 배치, VBAP 표, 저역 정규화, 객체별 게인 잇기가 있고, Bio의 BIO 렌더러 플러그인에서 파생한 코드라 이 폴더의 파일은 GPL-3.0-or-later입니다. 객체 캡처 판독기(`ObjectCapture`, `ObjectCaptureLayout`)는 Native Spatial Pipe(Apache-2.0)에서 파생했습니다. 캡처한 블록은 `ObjectFeed`가 엔드포인트의 처리 주기마다 한 번 전달하고, `filters/SpatialObjects*`가 `SpatialObjects:` 줄의 배치로 렌더합니다. 캡처를 오디오 엔진 프로세스에 설치하는 코드는 `EqualizerAPO/SpatialObjectTap`(x64 전용, `platform/windows/PointerSlotPatch.h`와 `GuardedRead.h`를 씀)이고, 지원하는 `audiodg.exe` 판의 범위는 `ObjectCapture.cpp`의 표에 있습니다. Editor의 카드는 `runtime/ipc/SpatialBeacon`의 공유 메모리로 상태와 객체 위치를 받습니다([#651](https://github.com/115dkk/EqualizerAPO-XT/issues/651)).
 - `engine/`: FilterEngine, 설정 파일 읽기와 적재, 설정 교체 같은 엔진 핵심입니다.
 - `devices/`: 장치 목록과 APO 설치·제거(DeviceAPOInfo, ASIO·Voicemeeter 항목, 적용 계획)입니다.
-- `asio/`: ASIO 래퍼와 엔진 호스트가 함께 쓰는 소스입니다. 래퍼, 호스트, `AsioTests`, `AsioProbe`가 함께 컴파일하는 소스의 목록은 `asio/*Sources.props`에 있습니다. 그 목록의 `.cpp`를 소스 목록에 직접 다시 넣는 프로젝트는 셋입니다. `Tests/FakeAsioDriver/FakeAsioDriver.vcxproj`에는 `SampleCodec.cpp`와 `RateConverter.cpp`가, qmake 프로젝트인 `DeviceSelector.pro`와 `Editor.pro`에는 `HostLaunch.cpp`가 들어 있습니다(Editor는 업데이트 훅에서 상주 호스트를 띄웁니다).
+- `asio/`: ASIO 래퍼와 엔진 호스트가 함께 쓰는 소스입니다. 래퍼, 호스트, `AsioTests`, `AsioProbe`가 함께 컴파일하는 소스의 목록은 `asio/*Sources.props`에 있습니다. 그 목록의 `.cpp`를 소스 목록에 직접 다시 넣는 프로젝트는 셋입니다. `Tests/FakeAsioDriver/FakeAsioDriver.vcxproj`에는 `SampleCodec.cpp`가, qmake 프로젝트인 `DeviceSelector.pro`와 `Editor.pro`에는 `HostLaunch.cpp`가 들어 있습니다(Editor는 업데이트 훅에서 상주 호스트를 띄웁니다). `RateConverter.cpp`는 그 목록에 없습니다. 엔진 라이브러리(`Common.vcxproj`)가 컴파일하므로 `AsioTests`와 `AsioProbe`는 `Common.lib`에서 얻고, 엔진을 링크하지 않는 `EqualizerAPOAsio.vcxproj`와 `FakeAsioDriver.vcxproj`는 이 파일을 소스 목록에 직접 넣습니다.
+- `android/`: Android 포트(베타)입니다. `engine/CMakeLists.txt`는 엔진 소스를 다시 나열한 셋째 빌드 목록이고, Android와 Linux 호스트에서 엔진과 스위트를 빌드합니다. `session/`에는 앱의 오디오 세션과 Windows 플러그인의 파라미터 편집이, `winehost/`와 `runtime/`에는 Wine 아래에서 도는 엔진 호스트에 붙는 relay와 그 runtime의 빌드가 있습니다. 고정한 입력은 `deps.lock`, `qt.lock`, `vst-audio.lock`, `runtime/runtime.lock.json`에 있습니다. Editor의 phone 배치는 `Editor/phone/`에, Android에서 도는 VST 호스트는 `vst/isolated/`와 `vst/winehost/`에 있습니다.
 - `diagnostics/`: 성능 측정 같은 진단 코드입니다.
 - `libHybridConv-0.1.1/`: convolution 처리에 쓰는 libHybridConv 코드와 Equalizer APO 연결 코드입니다.
 - `Setup/`: 설치 시 함께 들어가는 기본 설정 파일입니다.
 - `.github/workflows/build.yml`: CI 빌드와 설치 파일 생성 파이프라인입니다.
+- `.github/workflows/android.yml`: Android 엔진과 세션, VST runtime, Editor APK를 빌드하고 Linux 호스트에서 엔진 스위트를 돌리는 파이프라인입니다. 모든 PR에서 실행됩니다.
 - `version.h`: 릴리스 버전의 기준 파일입니다.
 - `TECH_DEBT_AUDIT.md`: 격주 감사가 끝날 때마다 CI가 커밋하는 최신 기술 부채 감사입니다. 다음 감사가 이 파일을 기준 결과로 읽으므로 손으로 고치지 않습니다.
 - `uncrustify.cfg`, `reformat.bat`: C/C++ 코드 포맷 기준과 실행 스크립트입니다.
@@ -97,7 +99,7 @@ x64 AVX2 변형의 바이너리 자산은 CI에서 사용하는 GitHub Release�
 .\setup-build.ps1
 ```
 
-MSBuild 프로젝트(엔진, DLL, 테스트)와 Qt 앱(Editor, DeviceSelector)은 각각 스크립트 하나가 빌드합니다. 두 스크립트는 arch 플래그, 업데이트 채널, 의존성과 Qt의 위치를 `.github/simd-variants.psd1`과 체크아웃에서 읽으므로, 준비를 마친 체크아웃이면 새 셸에서도 플랫폼과 변형만 주면 됩니다. `-SimdVariant`를 빼면 매니페스트의 기본 변형(avx2)이 빌드됩니다. `msbuild`가 `PATH`에 있어야 하므로 VS Developer PowerShell이나 Developer Command Prompt에서 `pwsh`를 띄워 실행하십시오. `setup-build.ps1`과 두 빌드 스크립트는 PowerShell 7용이고, Windows PowerShell 5.1에서는 PowerShell 7이 필요하다는 오류로 끝납니다.
+MSBuild 프로젝트(엔진, DLL, 테스트)와 Qt 앱(Editor, DeviceSelector, BenchmarkApp)은 각각 스크립트 하나가 빌드합니다. 두 스크립트는 arch 플래그, 업데이트 채널, 의존성과 Qt의 위치를 `.github/simd-variants.psd1`과 체크아웃에서 읽으므로, 준비를 마친 체크아웃이면 새 셸에서도 플랫폼과 변형만 주면 됩니다. `-SimdVariant`를 빼면 매니페스트의 기본 변형(avx2)이 빌드됩니다. `msbuild`가 `PATH`에 있어야 하므로 VS Developer PowerShell이나 Developer Command Prompt에서 `pwsh`를 띄워 실행하십시오. `setup-build.ps1`과 두 빌드 스크립트는 PowerShell 7용이고, Windows PowerShell 5.1에서는 PowerShell 7이 필요하다는 오류로 끝납니다.
 
 ```powershell
 # 저장소 루트에서, VS 개발자 환경에서 띄운 PowerShell 7(pwsh)
@@ -106,7 +108,7 @@ $root = (Get-Location).Path
 .\.github\scripts\Build-QtApps.ps1 -WorkspaceRoot $root -Platform x64 -SimdVariant avx2
 ```
 
-`Build-Solution.ps1`은 빌드한 뒤 런타임 스위트(EditorLogicTests, HybridConvTests, EngineOrchestrationTests, AsioTests)까지 실행합니다. 빌드만 하려면 `-CanExecute:$false`를, 빌드할 프로젝트 목록만 보려면 `-PlanOnly`를 붙이십시오. `Build-QtApps.ps1`은 `lrelease`, `qmake`, `nmake`, `windeployqt`를 차례로 돌려 CI가 배포하는 것과 같은 Editor와 DeviceSelector를 `build-Editor-x64\release`, `build-DeviceSelector-x64\release`에 만듭니다.
+`Build-Solution.ps1`은 빌드한 뒤 런타임 스위트(EditorLogicTests, HybridConvTests, EngineOrchestrationTests, AsioTests)까지 실행합니다. 빌드만 하려면 `-CanExecute:$false`를, 빌드할 프로젝트 목록만 보려면 `-PlanOnly`를 붙이십시오. `Build-QtApps.ps1`은 `lrelease`, `qmake`, `nmake`, `windeployqt`를 차례로 돌려 CI가 배포하는 것과 같은 Editor, DeviceSelector, BenchmarkApp을 `build-Editor-x64\release`, `build-DeviceSelector-x64\release`, `build-BenchmarkApp-x64\release`에 만듭니다. BenchmarkApp은 `Common.lib`와 `SubwooferRoutingCore.lib`를 링크하므로 `Build-Solution.ps1`을 먼저 실행해야 합니다.
 
 프로젝트 하나만 다시 빌드할 때는 `msbuild`를 직접 실행하십시오. `setup-build.ps1`을 돌린 세션이 아니면 먼저 `.\.github\scripts\Initialize-DepsEnvironment.ps1 -DepsPath "$root\deps"`를 실행해 의존성 경로를 환경 변수로 설정하십시오. VS 환경의 `LIB`를 덮어쓰면 표준 라이브러리를 찾지 못하므로 의존성 폴더를 `LIB`의 앞에 붙이십시오. msbuild는 `/p:`의 상대 경로를 각 프로젝트 폴더 기준으로 풀기 때문에 경로는 절대 경로로 넘기십시오.
 
@@ -190,11 +192,11 @@ PR은 CI가 모두 통과하면 사람의 리뷰를 기다리지 않고 squash�
 
 기본 신호 처리에 지연을 붙이는 변경은 받지 않습니다. 오디오 처리를 바꾸기 전에 [docs/LatencyPolicy.ko.md](docs/LatencyPolicy.ko.md)의 '지킬 것'을 읽으십시오. 고정 지연을 붙이는 필터는 `IFilter::reportLatency`를 재정의하고, 샘플 위치를 비교하는 테스트를 함께 넣으십시오.
 
-필터를 추가하거나 바꿀 때는 런타임 구현, factory, 설정 파싱, Editor GUI, 리소스 파일, 프로젝트 파일 포함 여부를 함께 확인합니다.
+필터를 추가하거나 바꿀 때는 런타임 구현, factory, 설정 파싱, Editor GUI, 리소스 파일, 프로젝트 파일 포함 여부를 함께 확인하십시오. 엔진 소스를 추가했다면 `Common.vcxproj`와 `Editor/Editor.pro`뿐 아니라 `android/engine/CMakeLists.txt`의 소스 목록에도 넣으십시오. Windows에서만 쓰는 소스라면 그 목록에 넣지 마십시오.
 
 GUI 변경은 Qt `.ui`, `.qrc`, `.pro`, 번역 파일 영향을 확인합니다. 번역 파일은 요청이나 실제 문자열 변경이 있을 때만 건드립니다.
 
-설치 관련 변경은 CI `create-release` job의 `vpk pack` 호출과 `services/install/ApoRegistration`, `services/update/VelopackBootstrap`, `Editor/main.cpp`의 Velopack 훅 처리를 함께 확인합니다. NSIS 기반 설치는 제거되었습니다.
+설치 관련 변경은 CI `create-release` job이 실행하는 `.github/scripts/New-VelopackRelease.ps1`의 `vpk pack` 호출과 `services/install/ApoRegistration`, `services/update/VelopackBootstrap`, `Editor/main.cpp`의 Velopack 훅 처리를 함께 확인합니다. NSIS 기반 설치는 제거되었습니다.
 
 릴리스 버전 변경은 `version.h`를 기준으로 합니다.
 

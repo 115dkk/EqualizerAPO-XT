@@ -699,7 +699,9 @@ namespace
 		harness.expect(numbered == L"Topping USB Audio Device 2 (EQ APO XT)", "the driver entry is numbered");
 		registry.deleteKey(taken);
 		AsioAPOInfo* asioOut = static_cast<AsioAPOInfo*>(out.get());
-		asioOut->setSynchronous(true);
+		auto selected = asioOut->getEntryOptions();
+		selected.synchronous = true;
+		asioOut->setEntryOptions(selected);
 		asioOut->reinstall();
 		harness.expect(AsioRegistration::registeredEntryName(registry, wrapper) == numbered, "the reinstall keeps the number");
 		harness.expect(asioOut->getLastOperationReport().asioEntry == numbered, "and the report names it");
@@ -778,15 +780,17 @@ namespace
 
 		// The synchronous mode is the record's one option, shared by both directions.
 		AsioAPOInfo* asioOut = static_cast<AsioAPOInfo*>(out.get());
-		harness.expectFalse(asioOut->isSynchronous(), "pipelined by default");
+		harness.expectFalse(asioOut->getEntryOptions().synchronous, "pipelined by default");
 		harness.expectFalse(asioOut->hasChanges(), "no change before the option is touched");
-		asioOut->setSynchronous(true);
+		auto selected = asioOut->getEntryOptions();
+		selected.synchronous = true;
+		asioOut->setEntryOptions(selected);
 		harness.expectTrue(asioOut->hasChanges(), "selecting the option is a change on an installed record");
 		asioOut->reinstall();
 		harness.require(eapo::asio::WrapperRecords::read(registry, wrapper, record), "the record survives the reinstall");
 		harness.expect(record.options.mode == eapo::asio::Mode::Sync, "the record now runs synchronous");
 		harness.expectFalse(asioOut->hasChanges(), "applied: no change pending");
-		harness.expectTrue(asioOut->isSynchronous(), "the option reads back");
+		harness.expectTrue(asioOut->getEntryOptions().synchronous, "the option reads back");
 		out->uninstall();
 	}
 
@@ -807,31 +811,37 @@ namespace
 				minidsp = record;
 		}
 		harness.require(topping != nullptr && minidsp != nullptr, "both playback records exist");
-		harness.expectFalse(topping->isAutoStart(), "start at boot is off by default");
-		harness.expectFalse(topping->isHost32(), "32-bit host support is off by default");
-		harness.expectEqual(topping->getDeadlinePercent(), 25u, "the wait defaults to a quarter of the buffer");
+		harness.expectFalse(topping->getEntryOptions().autoStart, "start at boot is off by default");
+		harness.expectFalse(topping->getEntryOptions().host32, "32-bit host support is off by default");
+		harness.expectEqual(topping->getEntryOptions().deadlinePercent, 25u, "the wait defaults to a quarter of the buffer");
 		harness.expectFalse(topping->canHost32(), "no x86 wrapper file beside this test: 32-bit support unavailable");
 
 		topping->install();
 		harness.expectFalse(AsioRegistration::autoStartRegistered(registry), "installing without the option writes no Run value");
-		topping->setAutoStart(true);
+		auto selected = topping->getEntryOptions();
+		selected.autoStart = true;
+		topping->setEntryOptions(selected);
 		harness.expectTrue(topping->hasChanges(), "turning the option on is a change on an installed record");
 		topping->reinstall();
 		harness.expectTrue(AsioRegistration::autoStartRegistered(registry), "the Run value appears");
 		harness.expect(registry.readValue(AsioRegistration::autoStartKey(), AsioRegistration::autoStartValueName())
 			== L"\"" + installDirectory().path() + L"\\EqualizerAPOHost.exe\" --resident", "the Run value starts the host resident");
-		harness.expect(topping->isAutoStart() && !topping->hasChanges(), "applied: the option reads back, no change pending");
+		harness.expect(topping->getEntryOptions().autoStart && !topping->hasChanges(), "applied: the option reads back, no change pending");
 
-		minidsp->setAutoStart(true);
+		auto other = minidsp->getEntryOptions();
+		other.autoStart = true;
+		minidsp->setEntryOptions(other);
 		minidsp->install();
-		topping->setAutoStart(false);
+		selected.autoStart = false;
+		topping->setEntryOptions(selected);
 		topping->reinstall();
 		harness.expectTrue(AsioRegistration::autoStartRegistered(registry), "the value stays while another target asks for it");
 		minidsp->uninstall();
 		harness.expectFalse(AsioRegistration::autoStartRegistered(registry), "the last target's uninstall removes it");
 
-		topping->setDeadlinePercent(75);
-		topping->setHost32(true);
+		selected.deadlinePercent = 75;
+		selected.host32 = true;
+		topping->setEntryOptions(selected);
 		harness.expectTrue(topping->hasChanges(), "the wait share and 32-bit support are changes too");
 		topping->reinstall();
 		eapo::asio::WrapperRecord record;
@@ -840,7 +850,7 @@ namespace
 		harness.expectTrue(record.register32, "32-bit support is in the record");
 		harness.expectFalse(registry.keyExists(AsioRegistration::classesClsidRoot(true) + L"\\" + topping->getWrapperClsid()),
 			"without the x86 file the 32-bit view still stays empty");
-		harness.expectEqual(topping->getDeadlinePercent(), 75u, "the wait share reads back");
+		harness.expectEqual(topping->getEntryOptions().deadlinePercent, 75u, "the wait share reads back");
 		harness.expectFalse(topping->hasChanges(), "applied");
 
 		// With the x86 wrapper in the install directory the same record
@@ -1188,7 +1198,9 @@ namespace
 
 			// A reinstall that fails in its install half must not leave the
 			// entry removed by its uninstall half.
-			topping->setSynchronous(true);
+			auto selected = topping->getEntryOptions();
+			selected.synchronous = true;
+			topping->setEntryOptions(selected);
 			registry.failValueWrite(recordKey, L"Mode");
 			bool threw = false;
 			try

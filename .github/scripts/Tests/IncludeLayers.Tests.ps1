@@ -29,8 +29,7 @@ BeforeAll {
     # implementation and in its POSIX sibling; nothing else under runtime/ may
     # include services/.
     $script:KnownOutOfScope = @(
-        'runtime/memory/AlignedMemory.cpp|services',
-        'runtime/memory/AlignedMemoryPosix.cpp|services'
+        'runtime/memory/AlignedMemory.cpp|services'
     )
 }
 

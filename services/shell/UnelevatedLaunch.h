@@ -25,7 +25,7 @@ enum class HelperLaunch
 	Refuse
 };
 
-inline HelperLaunch helperLaunch(bool callerElevated, bool shellFound, bool /*shellElevated*/)
+inline HelperLaunch helperLaunch(bool callerElevated, bool shellFound)
 {
 	if (!callerElevated)
 		return HelperLaunch::CallerToken;
@@ -63,7 +63,7 @@ inline UnelevatedLaunchResult launchUnelevated(const std::wstring& executable, s
 	};
 	const auto shell = [&]() -> DWORD {
 		const HWND window = GetShellWindow();
-		if (helperLaunch(true, window != nullptr, false) == HelperLaunch::Refuse)
+		if (helperLaunch(true, window != nullptr) == HelperLaunch::Refuse)
 		{
 			// No interactive user is safer than loading a user-writable plugin
 			// as administrator (testHelperLaunchDropsTheAdministratorToken,
@@ -80,11 +80,6 @@ inline UnelevatedLaunchResult launchUnelevated(const std::wstring& executable, s
 		UniqueHandle token;
 		if (!OpenProcessToken(shellProcess.get(), TOKEN_QUERY | TOKEN_DUPLICATE, token.put()))
 			return GetLastError();
-		TOKEN_ELEVATION shellElevation{};
-		if (!GetTokenInformation(token.get(), TokenElevation, &shellElevation, sizeof(shellElevation), &returned))
-			return GetLastError();
-		if (helperLaunch(true, true, shellElevation.TokenIsElevated != 0) == HelperLaunch::Refuse)
-			return ERROR_ACCESS_DENIED;
 		UniqueHandle primary;
 		if (!DuplicateTokenEx(token.get(), TOKEN_QUERY | TOKEN_DUPLICATE | TOKEN_ASSIGN_PRIMARY,
 			nullptr, SecurityImpersonation, TokenPrimary, primary.put()))

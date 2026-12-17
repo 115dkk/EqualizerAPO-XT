@@ -16,9 +16,18 @@
 
 #include "diagnostics/performance/PrecisionTimer.h"
 #include "engine/FilterEngine.h"
+#include "platform/windows/Win32Resource.h"
 
 namespace eapo::bench
 {
+namespace
+{
+struct MmcssTaskTraits : winutil::HandleTraits
+{
+	static void close(HANDLE task) noexcept { AvRevertMmThreadCharacteristics(task); }
+};
+}
+
 BatchStatistics summarizeBatches(const std::vector<double>& batchSeconds)
 {
 	BatchStatistics statistics;
@@ -88,14 +97,15 @@ TimedRunResult runTimedBatches(FilterEngine& engine, const float* input, float* 
 	// processing kept the calling thread on those cores.
 	result.batchesOnProcessor.assign(256, 0);
 	const bool realtime = options.realtime;
-	const HANDLE paceTimer = realtime ? CreateWaitableTimerExW(nullptr, nullptr,
-		CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS) : nullptr;
+	winutil::UniqueHandle paceTimer(realtime ? CreateWaitableTimerExW(nullptr, nullptr,
+		CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS) : nullptr);
 	// The audio service calls the engine on an MMCSS thread; the class decides
 	// which cores and clock speed Windows gives a thread that sleeps most of
 	// the time, so a paced run asks for the same class.
 	DWORD mmcssTaskIndex = 0;
-	const HANDLE mmcssTask = realtime ? AvSetMmThreadCharacteristicsW(L"Pro Audio", &mmcssTaskIndex) : nullptr;
-	if (realtime && mmcssTask == nullptr)
+	winutil::UniqueResource<MmcssTaskTraits> mmcssTask(
+		realtime ? AvSetMmThreadCharacteristicsW(L"Pro Audio", &mmcssTaskIndex) : nullptr);
+	if (realtime && !mmcssTask)
 	{
 		result.mmcssFailed = true;
 		result.mmcssError = GetLastError();
@@ -117,8 +127,8 @@ TimedRunResult runTimedBatches(FilterEngine& engine, const float* input, float* 
 		{
 			LARGE_INTEGER wait = {};
 			wait.QuadPart = -static_cast<LONGLONG>((due - elapsed) * 1e7);
-			if (wait.QuadPart < 0 && SetWaitableTimer(paceTimer, &wait, 0, nullptr, nullptr, FALSE))
-				WaitForSingleObject(paceTimer, INFINITE);
+			if (wait.QuadPart < 0 && SetWaitableTimer(paceTimer.get(), &wait, 0, nullptr, nullptr, FALSE))
+				WaitForSingleObject(paceTimer.get(), INFINITE);
 		}
 	};
 
@@ -141,16 +151,14 @@ TimedRunResult runTimedBatches(FilterEngine& engine, const float* input, float* 
 				result.stopped = true;
 				break;
 			}
-			if (paceTimer != nullptr)
+			if (paceTimer)
 				waitForNextBatch();
 		}
 	}
 
 	result.wallSeconds = wallTimer.stop();
-	if (paceTimer != nullptr)
-		CloseHandle(paceTimer);
-	if (mmcssTask != nullptr)
-		AvRevertMmThreadCharacteristics(mmcssTask);
+	paceTimer.reset();
+	mmcssTask.reset();
 
 	// A paced run sleeps between batches, so only the batches themselves count.
 	result.busySeconds = realtime

@@ -17,6 +17,7 @@
     <ClInclude Include="$(MSBuildThisFileDirectory)AsioSdk.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)AsioWrapper.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)CallbackTrampolines.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)ChosenRates.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)Clock.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)ComObject.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)DaemonProcessor.h" />
@@ -38,6 +39,9 @@
     <ClInclude Include="$(MSBuildThisFileDirectory)WrapperRecord.h" />
     <ClCompile Include="$(MSBuildThisFileDirectory)AsioWrapper.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)CallbackTrampolines.cpp" />
+    <!-- The wrapper DLL compiles it too; the Editor never needs it, so it
+         stays out of Common (Test-SourceSync.ps1). -->
+    <ClCompile Include="$(MSBuildThisFileDirectory)ChosenRates.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)SampleCodec.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)RateBridge.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)RatePlan.cpp" />

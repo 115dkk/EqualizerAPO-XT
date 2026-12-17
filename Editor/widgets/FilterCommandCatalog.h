@@ -119,13 +119,9 @@ QString badgeIconResource(const QString& type, const QString& badge);
 
 const QList<BiquadCurveEntry>& biquadCurves();
 
-// The add-picker roster in its final display order: sections in their
-// intended sequence (General, Basic, Parametric, Phase & Time, Graphic
-// equalizers, Advanced, Plugins, Speaker management, then Control and
-// Branching closing the list), entries in order within each section. The
-// order used to be emergent - registry order crossed with a sort-last flag
-// and section first-appearance, with the Convolution/MultiConvolution tie
-// left to link order - and is now simply this list.
+// List order determines both the sections and the entries within them, so
+// the add picker shows Convolution before MultiConvolution regardless of
+// factory registration or link order.
 const QList<TemplateEntry>& pickerTemplates();
 
 QString iconResource(const char* baseName);

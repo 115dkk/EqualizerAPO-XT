@@ -26,6 +26,7 @@
 #include <aclapi.h>
 #include <shellapi.h>
 #include "platform/windows/CommandLineQuoting.h"
+#include "platform/windows/ElevatedLaunch.h"
 #include <cstdio>
 #include <map>
 
@@ -115,6 +116,85 @@ private:
 };
 }
 
+namespace
+{
+struct FakeHookLauncher : winutil::ElevatedLauncher
+{
+	DWORD error = ERROR_SUCCESS;
+	DWORD waitResult = WAIT_OBJECT_0;
+	std::wstring executable;
+	std::wstring arguments;
+	bool elevatedAndHidden = false;
+	HANDLE process = nullptr;
+	bool waited = false;
+	bool read = false;
+
+	BOOL execute(SHELLEXECUTEINFOW& info) override
+	{
+		executable = info.lpFile;
+		arguments = info.lpParameters;
+		elevatedAndHidden = info.lpVerb && std::wstring(info.lpVerb) == L"runas" && !info.lpDirectory
+			&& info.nShow == SW_HIDE && info.fMask == (SEE_MASK_NOASYNC | SEE_MASK_NOCLOSEPROCESS);
+		if (error != ERROR_SUCCESS)
+		{
+			SetLastError(error);
+			return FALSE;
+		}
+		process = info.hProcess = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+		return process != nullptr;
+	}
+	DWORD wait(HANDLE child, DWORD timeout) override
+	{
+		waited = child == process && timeout == INFINITE;
+		return waitResult;
+	}
+	BOOL readExitCode(HANDLE child, DWORD* code) override
+	{
+		read = waited && child == process;
+		*code = 37;
+		return TRUE;
+	}
+};
+}
+
+TEST_CASE(EditorLogicTests, testTheElevatedHookReceivesThePreparedHandoffAndReturnsTheChildExitCode)
+{
+	using Migration = EqAPO::Import::LegacyMigration;
+	FakeHookLauncher launcher;
+	const std::wstring exe = L"C:\\Application Files\\Editor.exe";
+	const Migration::Handoff details{L"C:\\Users\\\uD55C \"user\"\\AppData\\Local\\", L"legacy", L"C:\\Old config\\", L"42", true};
+	const int result = Migration::launchHookAndWait(launcher, exe, {L"--veloapp-install", L"--caller-localappdata", L"stale"}, details);
+	harness.expect(result == 37 && launcher.read, "the exit code comes from the child handle after waiting for it");
+	harness.expect(launcher.executable == exe && launcher.elevatedAndHidden, "runas uses the editor, inherited directory and hidden child with a retained handle");
+	const std::wstring command = L"Editor.exe " + launcher.arguments;
+	int argc = 0;
+	winutil::UniqueLocalPtr<wchar_t*> argv(CommandLineToArgvW(command.c_str(), &argc));
+	harness.require(argv && argc == 14, "the hook retains its three arguments and appends five handoff pairs");
+	const std::vector<std::wstring> arguments(argv.get() + 1, argv.get() + argc);
+	harness.expect(arguments[0] == L"--veloapp-install" && arguments[1] == L"--caller-localappdata" && arguments[2] == L"stale",
+		"the original hook arguments stay in order");
+	const auto parsed = Migration::parseHandoff(arguments);
+	harness.expect(parsed.localAppData == details.localAppData && parsed.outcome == L"legacy" && parsed.migratedFrom == details.migratedFrom
+		&& parsed.migratedFiles == L"42" && parsed.installGrantsPrepared, "the prepared caller wins and survives Windows quoting");
+}
+
+TEST_CASE(EditorLogicTests, testTheHookReturnsCancellationOnlyForDeclinedElevationAndDoesNotReadAnUnfinishedChild)
+{
+	using Migration = EqAPO::Import::LegacyMigration;
+	FakeHookLauncher launcher;
+	// The launch error is a parameter: assigned outside the lambda, cppcheck
+	// reads each assignment as overwritten before it was used.
+	const auto launchWith = [&](DWORD error) {
+		launcher.error = error;
+		return Migration::launchHookAndWait(launcher, L"Editor.exe", {L"--veloapp-uninstall"}, {});
+	};
+	harness.expect(launchWith(ERROR_CANCELLED) == 1223 && !launcher.waited, "declined approval returns cancellation without waiting");
+	harness.expect(launchWith(ERROR_FILE_NOT_FOUND) == 1 && !launcher.waited, "another launch error returns ordinary failure");
+	launcher.waitResult = WAIT_TIMEOUT;
+	harness.expect(launchWith(ERROR_SUCCESS) == 1 && launcher.waited && !launcher.read, "a timeout does not read a still-running child exit code");
+	harness.expect(launcher.arguments.find(L"--caller-") == std::wstring::npos, "uninstall forwards no migration values");
+}
+
 TEST_CASE(EditorLogicTests, testCallerProfileCheckRejectsUnsafePaths)
 {
 	using EqAPO::Import::CallerProfileCheck::verify;
@@ -178,7 +258,7 @@ TEST_CASE(EditorLogicTests, testLegacyMigrationHookUsesVerifiedCallerOrFallsBack
 	if (AudioEngineAccess::isElevated())
 	{
 		expectTrue(outcome == L"failed", QStringLiteral("prepare rejects elevated token"));
-		std::puts("SKIP: unelevated prepare assertions (process elevated)");
+		harness.skip("the process is elevated; the unelevated prepare assertions were skipped");
 		return;
 	}
 	expectTrue(outcome == L"adopt", QStringLiteral("unelevated prepare succeeds"));
@@ -413,7 +493,7 @@ TEST_CASE(EditorLogicTests, testConfigHandleGrantRejectsJunctionsAndPreservesChi
 	else
 	{
 		expectTrue(result == Grant::Failed, QStringLiteral("owned-folder grant refuses elevated token"));
-		std::puts("SKIP: owned-folder grant assertions (process elevated)");
+		harness.skip("the process is elevated; the owned-folder grant assertions were skipped");
 	}
 	expectTrue(daclBytes(target) == outsideBefore, QStringLiteral("junction target DACL unchanged"));
 	std::puts("Config owned grant: junction target unchanged");
@@ -435,7 +515,7 @@ TEST_CASE(EditorLogicTests, testOwnedFileGrantGivesTheAudioEngineReadAccess)
 	if (AudioEngineAccess::isElevated())
 	{
 		expectTrue(result == Grant::Failed, QStringLiteral("owned-file grant refuses elevated token"));
-		std::puts("SKIP: owned-file grant assertions (process elevated)");
+		harness.skip("the process is elevated; the owned-file grant assertions were skipped");
 		return;
 	}
 	expectTrue(result == Grant::Applied, QStringLiteral("unelevated owned-file grant applied"));

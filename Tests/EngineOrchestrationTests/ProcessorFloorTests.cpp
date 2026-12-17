@@ -16,6 +16,8 @@
 #include <utility>
 #include <vector>
 #include "services/power/ProcessorFloor.h"
+#include "platform/windows/Win32Resource.h"
+#include <aclapi.h>
 #include "../TestDirectory.h"
 #include "../TestHarness.h"
 
@@ -42,6 +44,7 @@ namespace
 		std::atomic<bool> writesFail{false};
 		std::atomic<bool> readOnly{false};
 		std::atomic<bool> storeThenFail{false};
+		bool checkedWritable = false;
 		bool allRaisesHadMarker = true;
 		bool usedControlThread = true;
 		std::thread::id caller = std::this_thread::get_id();
@@ -63,6 +66,7 @@ namespace
 		}
 		bool writable(const std::wstring&, CoreClass) noexcept override
 		{
+			checkedWritable = true;
 			return !readOnly;
 		}
 		bool schemeExists(const std::wstring& scheme) noexcept override
@@ -99,13 +103,13 @@ namespace
 	{
 		test::TestDirectory directory{L"ProcessorFloorTests"};
 		FakePolicy policy;
-		FloorScope()
+		explicit FloorScope(const std::wstring& mutexName = {})
 		{
 			secondSchemeActive.store(false);
 			policy.marker = directory.trackFile(L"processor-floor.txt");
 			directory.trackFile(L"processor-floor.txt.tmp");
 			DeleteFileW(policy.marker.c_str());
-			if (!ProcessorFloor::TestHooks::install(&policy, directory.path(), fakeScheme))
+			if (!ProcessorFloor::TestHooks::install(&policy, directory.path(), fakeScheme, true, mutexName))
 				throw std::runtime_error("floor test hooks could not be installed");
 		}
 		~FloorScope()
@@ -133,6 +137,52 @@ namespace
 	void drop(ProcessorFloor::Lease& lease)
 	{
 		const ProcessorFloor::Lease released(std::move(lease));
+	}
+
+	TEST_CASE(EngineOrchestrationTests, testProcessorFloorGrantsOnlyWaitAndReleaseToAuthenticatedUsers)
+	{
+		const std::wstring name = L"Local\\EAPO.Floor.Permissions." + std::to_wstring(GetCurrentProcessId());
+		FloorScope scope(name);
+		auto lease = ProcessorFloor::Lease::acquire(CoreClass::Performance);
+		slow();
+		winutil::UniqueHandle mutex(OpenMutexW(READ_CONTROL, FALSE, name.c_str()));
+		harness.require(static_cast<bool>(mutex), "a raised floor holds the test mutex");
+		winutil::UniqueLocalPtr<void> descriptor;
+		PACL dacl = nullptr;
+		harness.require(GetSecurityInfo(mutex.get(), SE_KERNEL_OBJECT, DACL_SECURITY_INFORMATION,
+			nullptr, nullptr, &dacl, nullptr, descriptor.put()) == ERROR_SUCCESS && dacl, "mutex DACL is readable");
+		std::map<WELL_KNOWN_SID_TYPE, DWORD> rights;
+		for (DWORD i = 0; i < dacl->AceCount; ++i)
+		{
+			void* entry = nullptr;
+			harness.require(GetAce(dacl, i, &entry) != FALSE, "mutex ACE is readable");
+			auto* ace = static_cast<ACCESS_ALLOWED_ACE*>(entry);
+			harness.require(ace->Header.AceType == ACCESS_ALLOWED_ACE_TYPE, "mutex grants are allow ACEs");
+			for (auto account : {WinAuthenticatedUserSid, WinLocalServiceSid, WinLocalSystemSid, WinBuiltinAdministratorsSid})
+				if (IsWellKnownSid(&ace->SidStart, account))
+					rights[account] |= ace->Mask;
+		}
+		harness.expectEqual(rights[WinAuthenticatedUserSid], DWORD(SYNCHRONIZE | MUTEX_MODIFY_STATE),
+			"authenticated users may only wait and release");
+		harness.expectEqual(rights[WinLocalServiceSid], DWORD(MUTEX_ALL_ACCESS), "LOCAL SERVICE has full access");
+		harness.expectEqual(rights[WinLocalSystemSid], DWORD(MUTEX_ALL_ACCESS), "SYSTEM has full access");
+		harness.expectEqual(rights[WinBuiltinAdministratorsSid], DWORD(MUTEX_ALL_ACCESS), "administrators have full access");
+		harness.expectEqual(dacl->AceCount, WORD(4), "only the four specified accounts have grants");
+	}
+
+	TEST_CASE(EngineOrchestrationTests, testReadOnlyProcessorFloorClosesTheMutexBeforeAnotherHostTakesIt)
+	{
+		const std::wstring name = L"Local\\EAPO.Floor.ReadOnly." + std::to_wstring(GetCurrentProcessId());
+		FloorScope scope(name);
+		scope.policy.readOnly = true;
+		auto lease = ProcessorFloor::Lease::acquire(CoreClass::Performance);
+		harness.require(scope.policy.checkedWritable, "the first manager checked permission to write");
+		winutil::UniqueHandle second(CreateMutexW(nullptr, FALSE, name.c_str()));
+		const DWORD status = GetLastError();
+		harness.require(static_cast<bool>(second), "a second host can create the mutex");
+		harness.expectTrue(status != ERROR_ALREADY_EXISTS, "the read-only manager closed its mutex handle");
+		harness.require(WaitForSingleObject(second.get(), 0) == WAIT_OBJECT_0, "a second host can take ownership immediately");
+		ReleaseMutex(second.get());
 	}
 
 	TEST_CASE(EngineOrchestrationTests, testProcessorFloorRaiseIdleAndLeaseRestore)

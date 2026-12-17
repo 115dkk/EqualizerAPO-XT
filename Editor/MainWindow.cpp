@@ -397,7 +397,7 @@ void MainWindow::restartWindowsAudio()
 	ui->actionRestartAudioService->setEnabled(false);
 	// Work captures no window state. BackgroundProbe drops the completion if
 	// this window is destroyed while UAC or the service restart is pending.
-	BackgroundProbe::runFor(this, [] {
+	BackgroundProbe::runFor(BackgroundProbe::Kind::Elevation, this, [] {
 		return TroubleshootingNotices::restartNotice(audioengine::requestRestart(pathutil::exePath(),
 			[](const std::wstring& exe, const std::wstring& args) {
 				return winutil::launchElevated(exe, args, true);
@@ -549,7 +549,7 @@ void MainWindow::changeEngineOption(QAction* action, engineoptions::Option optio
 	// written the new one; a declined prompt therefore changes nothing on screen.
 	refreshEngineOptions();
 	action->setEnabled(false);
-	BackgroundProbe::runFor(this, [option, enabled] {
+	BackgroundProbe::runFor(BackgroundProbe::Kind::Elevation, this, [option, enabled] {
 		return engineoptions::requestSet(pathutil::exePath(), option, enabled,
 			[](const std::wstring& exe, const std::wstring& args) {
 				return winutil::launchElevated(exe, args, true);

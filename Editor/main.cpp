@@ -24,6 +24,7 @@
 #include <optional>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include <QApplication>
@@ -54,7 +55,6 @@
 #include "vst/PluginResidency.h"
 #include "services/logging/Logging.h"
 #include "services/logging/TaggedLogger.h"
-#include "platform/windows/CommandLineQuoting.h"
 #include "services/app/ProcessShutdown.h"
 #include "services/install/ApoRegistration.h"
 #include "devices/DeviceUninstallSweep.h"
@@ -166,43 +166,17 @@ int relaunchElevatedAndWait()
 	}
 
 	auto arguments = wideArgumentsAfterProgramName();
-	// Last occurrence wins on the elevated side, so an incoming value cannot
-	// override the environment of the process actually requesting elevation.
+	using Migration = EqAPO::Import::LegacyMigration;
+	Migration::Handoff details;
 	if (std::find(arguments.begin(), arguments.end(), L"--veloapp-install") != arguments.end()
 		|| std::find(arguments.begin(), arguments.end(), L"--veloapp-updated") != arguments.end())
 	{
-		EqAPO::Import::LegacyMigration::Handoff details;
-		const auto outcome = EqAPO::Import::LegacyMigration::prepareHookStep(pathutil::exeDirectory(), &details);
-		logLine(L"INFO", L"Unelevated migration preparation: %s", outcome.c_str());
-		arguments.push_back(L"--caller-localappdata");
-		arguments.push_back(pathutil::environmentVariable(L"LOCALAPPDATA"));
-		arguments.push_back(L"--caller-migration-outcome");
-		arguments.push_back(outcome);
-		arguments.push_back(L"--caller-migrated-from");
-		arguments.push_back(details.migratedFrom);
-		arguments.push_back(L"--caller-migrated-files");
-		arguments.push_back(details.migratedFiles);
-		arguments.push_back(L"--caller-install-grants-prepared");
-		arguments.push_back(details.installGrantsPrepared ? L"1" : L"0");
+		details.outcome = Migration::prepareHookStep(pathutil::exeDirectory(), &details);
+		logLine(L"INFO", L"Unelevated migration preparation: %s", details.outcome.c_str());
+		details.localAppData = pathutil::environmentVariable(L"LOCALAPPDATA");
 	}
-	std::wstring parameters = winutil::joinCommandLineArguments(arguments);
-
-	auto launch = winutil::launchElevated(exePath, parameters, true);
-	if (!launch.started)
-	{
-		logLine(L"ERR", L"ShellExecuteEx(runas) failed (gle=%lu)", launch.error);
-		return launch.error == ERROR_CANCELLED ? 1223 : 1;
-	}
-	if (!launch.process)
-		return 1;
-	if (WaitForSingleObject(launch.process.get(), installwait::remaining(INFINITE)) != WAIT_OBJECT_0)
-	{
-		logLine(L"ERR", L"Elevated install hook wait reached its deadline or failed");
-		return 1;
-	}
-	DWORD exitCode = 1;
-	GetExitCodeProcess(launch.process.get(), &exitCode);
-	return static_cast<int>(exitCode);
+	winutil::ElevatedLauncher launcher;
+	return Migration::launchHookAndWait(launcher, exePath, std::move(arguments), details);
 }
 
 int handleVelopackHook(int argc, char* argv[])
@@ -395,15 +369,11 @@ int main(int argc, char* argv[])
 	// report behind.
 	CrashHandler::install();
 
-	// Before the hooks, not after. The hooks are the part of this program that
-	// registers the APO, restarts the audio service and removes the APO from every
-	// device, and they used to run before any log destination was chosen - so
-	// their output landed in Logging's fallback, %TEMP%\EqualizerAPO.log. Under
-	// elevation that %TEMP% belongs to whichever account the installer elevated
-	// to, which is not the one the user would look in. The hook output now goes
-	// where the rest of the Editor's does. It is still that account's
-	// %LOCALAPPDATA% when elevated, but it is the same file the elevated update
-	// coordinator writes, so there is one place to look rather than two.
+	// Select Editor.log before the Velopack hooks so the update coordinator
+	// and the hooks share a log for APO registration, audio service restarts
+	// and APO removal from devices. Otherwise hook messages can end up in
+	// %TEMP%\EqualizerAPO.log. Under elevation, both %LOCALAPPDATA% and
+	// %TEMP% belong to the elevated account.
 	if (!Logging::useUserFile(L"Editor.log", true, false, false))
 		Logging::useDefaultApoLog();
 	QtAppBootstrap::installMessageHandler();

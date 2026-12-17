@@ -96,7 +96,5 @@ protected:
 
 QAbstractFileIconProvider* MinimalSkin::fileIconProvider(const SkinTokens& tokens) const
 {
-	static MinimalFileIconProvider iconProvider;
-	iconProvider.updateTokens(tokens);
-	return &iconProvider;
+	return sharedFileIconProvider<MinimalFileIconProvider>(tokens);
 }

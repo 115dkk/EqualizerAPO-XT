@@ -432,10 +432,8 @@ QSize ISkin::vstSlotFillCellSize(const QString& role, const QString& value, cons
 
 void ISkin::paintVstSlotFillRail(QPainter& painter, const VstSlotFillRailState& state, const SkinTokens& tokens) const
 {
-	// Neutral default (moved here from HeritageSkin once every product skin
-	// answered the joined block): a quiet sunken tray under the cells, and the fold
-	// latch as a small labelled toggle - a state dot plus the FILL token -
-	// so the whole-feature fold never reads as one more channel dropdown.
+	// The state dot and FILL label distinguish the toggle for the entire
+	// rail from the individual channel dropdowns in the sunken tray.
 	QPainterStateGuard painterState(&painter);
 	painter.setRenderHint(QPainter::Antialiasing, true);
 	painter.setRenderHint(QPainter::TextAntialiasing, true);

@@ -16,6 +16,7 @@
 
 #pragma once
 
+#include <functional>
 #include <QSet>
 #include <QString>
 
@@ -36,4 +37,20 @@ private:
 	QString current;
 	bool hasCurrent = false;
 	QSet<QString> running;
+};
+
+class QObject;
+
+// audit #669 TD-59: context owns this state. Only a confirmed access
+// failure on the current path warrants a warning.
+class LibraryAccessProbe
+{
+public:
+	void check(QObject* context, const QString& path, std::function<bool()> readable, std::function<void()> answered);
+	bool unreadable() const { return denied; }
+
+private:
+	ReferenceProbeRequests requests;
+	QString currentPath;
+	bool denied = false;
 };

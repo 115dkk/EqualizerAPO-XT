@@ -5,6 +5,7 @@
 */
 
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -13,7 +14,9 @@
 #include <shellapi.h>
 
 #include "platform/windows/Win32Resource.h"
+#include "runtime/lifetime/ScopeExit.h"
 #include "services/registry/RegistryPaths.h"
+#include "services/registry/RegistrySettings.h"
 #include "services/windows/EngineOptionChange.h"
 #include "Tests/FakeRegistry.h"
 #include "../TestHarness.h"
@@ -40,6 +43,37 @@ std::vector<std::wstring> splitAfterProgramName(const std::wstring& arguments)
 	for (int i = 1; i < argc; i++)
 		result.push_back(argv.get()[i]);
 	return result;
+}
+
+TEST_CASE(EngineOrchestrationTests, testOnlyNonemptyValuesOtherThanZeroDisableCpuOptions)
+{
+	constexpr wchar_t name[] = L"EAPO_XT_TEST_NO_CPU_OPTIONS";
+	SCOPE_EXIT { SetEnvironmentVariableW(name, L"1"); };
+	const auto disabled = [&](const wchar_t* value) {
+		harness.require(SetEnvironmentVariableW(name, value) != FALSE, "the CPU option test switch changes");
+		return engineoptions::cpuOptionsDisabledForTests();
+	};
+	harness.expectFalse(disabled(nullptr), "an unset switch leaves CPU options enabled");
+	harness.expectFalse(disabled(L""), "an empty switch leaves CPU options enabled");
+	harness.expectFalse(disabled(L"0"), "zero leaves CPU options enabled");
+	harness.expectTrue(disabled(L"1"), "one disables CPU options");
+	harness.expectTrue(disabled(L"00"), "only an exact zero is exempt");
+	harness.expectTrue(disabled(L"false"), "other nonempty values disable CPU options");
+}
+
+TEST_CASE(EngineOrchestrationTests, testUnexpectedRegistryExceptionsKeepEachEngineOptionAtItsDefault)
+{
+	struct ThrowingRegistry final : FakeRegistry
+	{
+		std::wstring readValue(const std::wstring&, const std::wstring&) const override
+		{
+			throw std::runtime_error("unexpected read failure");
+		}
+	} registry;
+	harness.expectTrue(readParallelConvolution(registry), "parallel convolution defaults to enabled");
+	harness.expectTrue(readIgnoreConvolutionSilence(registry), "silence removal defaults to enabled");
+	harness.expectTrue(readManageProcessorMinimum(registry), "processor floor defaults to enabled");
+	harness.expectFalse(readEfficiencyCoreProcessing(registry), "efficiency-only placement defaults to disabled");
 }
 
 TEST_CASE(EngineOrchestrationTests, testEngineOptionNamesAcceptOnlyExactPersistedNames)

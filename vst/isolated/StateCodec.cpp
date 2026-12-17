@@ -6,43 +6,15 @@
 #include "StateCodec.h"
 
 #include <stdexcept>
-#include <string_view>
+#include "vst/ChunkBase64.h"
 
 namespace eapo::vst::isolated
 {
 std::vector<uint8_t> decodeState(const std::wstring& encoded)
 {
-	constexpr std::wstring_view alphabet = L"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-	if (encoded.size() % 4 != 0)
-		throw std::runtime_error("invalid base64 ChunkData");
 	std::vector<uint8_t> result;
-	result.reserve(encoded.size() / 4 * 3);
-	for (size_t offset = 0; offset < encoded.size(); offset += 4)
-	{
-		uint32_t value = 0;
-		unsigned padding = 0;
-		for (unsigned index = 0; index < 4; ++index)
-		{
-			const wchar_t ch = encoded[offset + index];
-			value <<= 6;
-			if (ch == L'=' && index >= 2 && offset + 4 == encoded.size())
-				++padding;
-			else
-			{
-				const size_t digit = alphabet.find(ch);
-				if (padding != 0 || digit == std::wstring_view::npos)
-					throw std::runtime_error("invalid base64 ChunkData");
-				value |= static_cast<uint32_t>(digit);
-			}
-		}
-		if ((padding == 1 && (value & 0xff) != 0) || (padding == 2 && (value & 0xffff) != 0))
-			throw std::runtime_error("invalid base64 ChunkData padding");
-		result.push_back(static_cast<uint8_t>(value >> 16));
-		if (padding < 2)
-			result.push_back(static_cast<uint8_t>(value >> 8));
-		if (padding == 0)
-			result.push_back(static_cast<uint8_t>(value));
-	}
+	if (!encoded.empty() && !vstchunk::decodeChunk(encoded, result))
+		throw std::runtime_error("invalid base64 ChunkData");
 	return result;
 }
 

@@ -39,7 +39,7 @@ namespace eapo::power
 			// Requires no live leases. A fake policy never uses the real mutex or
 			// power APIs. All methods still run on the manager's control thread.
 			static bool install(IProcessorPowerPolicy* policy, const std::wstring& markerDirectory,
-				SchemeReader schemeReader, bool ownershipAvailable = true);
+				SchemeReader schemeReader, bool ownershipAvailable = true, const std::wstring& testMutexName = {});
 			static void step();
 			static void setOwnershipAvailable(bool available);
 			static bool reset();

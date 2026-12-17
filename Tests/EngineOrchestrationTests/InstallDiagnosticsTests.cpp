@@ -17,6 +17,8 @@
 	nothing tested it and the property GUIDs were written out a second time.
 */
 
+#include <fstream>
+#include <iterator>
 #include <string>
 #include "platform/windows/GuidText.h"
 #include "services/registry/RegistryPaths.h"
@@ -32,6 +34,7 @@
 #include "services/diagnostics/InstallDiagnostics.h"
 #include "services/registry/WindowsRegistry.h"
 #include "../TestHarness.h"
+#include "EngineOrchestrationTestSupport.h"
 
 #include "Tests/FakeRegistry.h"
 
@@ -60,6 +63,25 @@ void seedEndpoint(FakeRegistry& registry, const wchar_t* root, const std::wstrin
 	registry.seedDword(deviceKey, L"DeviceState", 1);
 	registry.seedString(deviceKey + L"\\Properties", deviceValueName, deviceName);
 	registry.seedString(deviceKey + L"\\Properties", connectionValueName, connectionName);
+}
+
+TEST_CASE(EngineOrchestrationTests, testTheInstallReportKeepsItsUtf8BomAndWindowsLineEndings)
+{
+	const auto path = testFilePath(L"diagnose-utf8.txt");
+	const std::vector<std::wstring> lines{L"Device: \uAC00", L"", L"A\nB"};
+	harness.require(InstallDiagnostics::writeReportFile(path, lines) == path, "the complete report returns its path");
+	std::ifstream file(path, std::ios::binary);
+	const std::string bytes{std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
+	harness.expect(bytes == "\xEF\xBB\xBF" "Device: \xEA\xB0\x80\r\n\r\nA\r\nB\r\n", "the report has a BOM and CRLF for every newline");
+}
+
+TEST_CASE(EngineOrchestrationTests, testAnIncompleteInstallReportDoesNotAdvertiseItsPath)
+{
+	const auto path = testFilePath(L"diagnose-incomplete.txt");
+	harness.expect(InstallDiagnostics::writeReportFile(testDirectory(), {L"report"}).empty(), "a directory is not a writable report file");
+	const std::wstring invalid(1, static_cast<wchar_t>(0xD800));
+	harness.expect(InstallDiagnostics::writeReportFile(path, {L"heading", invalid}).empty(), "an encoding failure after opening the file returns no report path");
+	harness.expect(GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES, "the failure occurs after creating the file");
 }
 
 TEST_CASE(EngineOrchestrationTests, testTheScanNamesEveryEndpointHoldingOurApos)

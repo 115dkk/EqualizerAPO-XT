@@ -63,7 +63,7 @@ public:
 	void paintTitleBarChrome(QPainter& painter, const QRect& rect,
 		const SkinTokens& tokens) const override;
 	void styleMainToolbar(QToolBar* toolBar, const SkinTokens& tokens) const override;
-	void styleFileDialog(QFileDialog* dialog, const SkinTokens& tokens) const override;
+	// Use the shared navigation icons tinted with the skin's text color.
 	QAbstractFileIconProvider* fileIconProvider(const SkinTokens& tokens) const override;
 
 	FilterPickerView* createFilterPicker(QWidget* parent, const SkinTokens& tokens) const override;

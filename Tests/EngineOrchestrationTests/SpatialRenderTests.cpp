@@ -17,6 +17,7 @@
 #include "asio/RateConverter.h"
 #include "EqualizerAPO/ApoFormat.h"
 #include "filters/SpatialObjectsFilter.h"
+#include "filters/SpatialObjectsFilterFactory.h"
 #include "platform/windows/Win32Event.h"
 #include "services/logging/Logging.h"
 #include "services/registry/RegistryPaths.h"
@@ -74,7 +75,8 @@ namespace
 		static SpatialObjectsCommand command()
 		{
 			SpatialObjectsCommand result;
-			harness.require(SpatialObjectsCommand::parse(L"SpatialObjects", L"Layout 7.1.4", result), "parse diagnostic renderer");
+			std::wstring error;
+			harness.require(SpatialObjectsCommand::parse(L"SpatialObjects", L"Layout 7.1.4", result, error), "parse diagnostic renderer");
 			return result;
 		}
 
@@ -609,6 +611,35 @@ TEST_CASE(EngineOrchestrationTests, testSpatialRenderCrossfade)
 	expectStereo(render.process(), 0.25f, 0);
 	harness.require(render.engine.loadConfig(writeConfig(harness, L"spatial-remove.txt", "Preamp: 0 dB\n")), "remove renderer");
 	harness.require(render.requests == std::vector<bool>({true, true, false}), "each commit reports its own feed requirement");
+}
+
+TEST_CASE(EngineOrchestrationTests, testSpatialObjectsRejectsEachGainOutsideTheInclusivePreampRange)
+{
+	SpatialObjectsFilterFactory factory;
+	std::wstring command = L"SpatialObjects";
+	struct InvalidGain
+	{
+		const wchar_t* option;
+		const wchar_t* value;
+	};
+	// Named members instead of a structured binding, which cppcheck reads as
+	// one expression on both sides of the && below.
+	for (const InvalidGain& gain : {InvalidGain{L"Gain", L"300"}, InvalidGain{L"Bed", L"-250"},
+		InvalidGain{L"Objects", L"201"}})
+	{
+		std::wstring parameters = std::wstring(L"Layout 7.1 ") + gain.option + L" " + gain.value + L" dB";
+		const auto result = factory.createFilter({}, command, parameters);
+		harness.expectTrue(result.kind == LineOutcome::Kind::Malformed, "out-of-range spatial gain is a line error");
+		harness.expectTrue(result.reason.find(gain.option) != std::wstring::npos && result.reason.find(gain.value) != std::wstring::npos,
+			"the error identifies the offending gain and value");
+	}
+	for (const auto* value : {L"+200", L"-200"})
+	{
+		std::wstring parameters = std::wstring(L"Layout 7.1 Gain ") + value + L" dB Bed " + value + L" dB Objects " + value + L" dB";
+		const auto result = factory.createFilter({}, command, parameters);
+		harness.expectTrue(result.kind == LineOutcome::Kind::Produced && result.filters.size() == 1,
+			"each spatial gain accepts the limits even if their sum exceeds them");
+	}
 }
 
 TEST_CASE(EngineOrchestrationTests, testSpatialRenderRefusals)

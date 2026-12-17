@@ -20,6 +20,7 @@
 
 #include "Editor/helpers/PluginUiThreadBridge.h"
 #include "vst/VSTPluginInstance.h"
+#include "Editor/helpers/VstPanelCall.h"
 #include "../TestHarness.h"
 #include "EditorLogicTestSupport.h"
 
@@ -86,7 +87,7 @@ public:
 	std::wstring getName() const override { return L"retirement marker"; }
 	int getInitialDelay() const override { return 0; }
 	StateRestoreResult writeToEffect(const std::wstring&, const std::unordered_map<std::wstring, float>&) override { return {}; }
-	void readFromEffect(std::wstring&, std::unordered_map<std::wstring, float>&) const override {}
+	bool readFromEffect(std::wstring&, std::unordered_map<std::wstring, float>&) const override { return !detached(); }
 	bool startProcessing() override { return false; }
 	void stopProcessing() override {}
 	void doIdle() override {}
@@ -114,6 +115,16 @@ void postRetirement(std::function<void()> work)
 	VSTPluginInstancePtr marker(new RetirementMarker(std::move(work)));
 	marker.reset();
 }
+}
+
+TEST_CASE(EditorLogicTests, aLivePluginCanReplaceSavedSettingsWithAnEmptyState)
+{
+	const RetirementMarker empty([] {});
+	VstPanelReadback readback;
+	std::wstring chunk = L"old";
+	std::unordered_map<std::wstring, float> parameters{{L"Gain", 0.5f}};
+	expectTrue(readback.readAndStore(empty, chunk, parameters, true) && chunk.empty() && parameters.empty(),
+		"a successful empty read is a real change");
 }
 
 TEST_CASE(EditorLogicTests, testPluginUiBridgeWaitServicingRunsParkedWorker)

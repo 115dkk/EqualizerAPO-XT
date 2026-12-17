@@ -190,7 +190,7 @@ void FlatSkin::prepareCommandRow(const CommandRowInfo& info, QWidget* card, QWid
 		// construction never sees inlineRow.
 		if (body != nullptr)
 		{
-			for (FlatReferenceCardView* view : body->findChildren<FlatReferenceCardView*>())
+			if (auto* view = qobject_cast<FlatReferenceCardView*>(info.editor.reference))
 				view->setInlineRow(true);
 		}
 	}
@@ -206,13 +206,13 @@ void FlatSkin::prepareCommandRow(const CommandRowInfo& info, QWidget* card, QWid
 	// calls rebuildSummary() right after this hook, which would restore
 	// the as-written summary immediately; the queued call lands once the
 	// row has settled (the gallery's processEvents() delivers it too).
-	// Known limit: a later rebuildSummary() (raw edit, row reshuffle)
+	// Known limit: a later rebuildSummary() on the same widgets
 	// restores the as-written text until the row is rebuilt.
 	// In a row the summary is a cell of the frame, not of the header.
-	QWidget* summaryHost = info.inlineRow ? card : header;
+	const QWidget* summaryHost = info.inlineRow ? card : header;
 	if (summaryHost != nullptr && info.kind() != FilterCardKind::Text && !info.dynamicLine)
 	{
-		if (QLabel* summary = summaryHost->findChild<QLabel*>(QStringLiteral("FilterCardSummary")))
+		if (QLabel* summary = info.summary)
 		{
 			const QString command = info.command;
 			QMetaObject::invokeMethod(summary, [summary, command]() {
@@ -235,12 +235,13 @@ void FlatSkin::prepareCommandRow(const CommandRowInfo& info, QWidget* card, QWid
 	if (info.inlineRow && info.kind() == FilterCardKind::Text && card != nullptr)
 	{
 		QBoxLayout* rowLayout = qobject_cast<QBoxLayout*>(card->layout());
-		QLabel* summary = card->findChild<QLabel*>(QStringLiteral("FilterCardSummary"), Qt::FindDirectChildrenOnly);
-		if (rowLayout != nullptr && summary != nullptr && card->findChild<QLabel*>(QStringLiteral("FlatNotAppliedNote")) == nullptr)
+		QLabel* summary = info.summary;
+		if (rowLayout != nullptr && summary != nullptr && info.decorations != nullptr && info.decorations->summaryNote == nullptr)
 		{
 			const int at = rowLayout->indexOf(summary);
 			rowLayout->setStretch(at, 0);
 			QLabel* note = new QLabel(QCoreApplication::translate("FlatSkin", "Not applied to the audio."), card);
+			info.decorations->summaryNote = note;
 			note->setObjectName(QStringLiteral("FlatNotAppliedNote"));
 			note->setStyleSheet(QStringLiteral("QLabel#FlatNotAppliedNote { color:%1; font-weight:700; background:transparent; padding-left:6px; }")
 				.arg(tokens.text));
@@ -255,9 +256,9 @@ void FlatSkin::prepareCommandRow(const CommandRowInfo& info, QWidget* card, QWid
 	// skin shows a line as written. The terminal prompt glyph is dropped; the
 	// field already says "this is text".
 	const SkinTokens& t = tokens;
-	if (QLabel* glyph = body->findChild<QLabel*>(QStringLiteral("FilterCardRawGlyph")))
+	if (QLabel* glyph = info.rawGlyph)
 		glyph->setVisible(false);
-	QLabel* raw = body->findChild<QLabel*>(QStringLiteral("FilterCardRawText"));
+	QLabel* raw = info.rawText;
 	if (raw == nullptr)
 		return;
 	raw->setStyleSheet(QStringLiteral(
@@ -272,10 +273,11 @@ void FlatSkin::prepareCommandRow(const CommandRowInfo& info, QWidget* card, QWid
 		return;
 	QWidget* rawHost = raw->parentWidget();
 	QBoxLayout* rawLayout = rawHost != nullptr ? qobject_cast<QBoxLayout*>(rawHost->layout()) : nullptr;
-	if (rawLayout == nullptr || rawHost->findChild<QLabel*>(QStringLiteral("FlatNotAppliedNote")) != nullptr)
+	if (rawLayout == nullptr || info.decorations == nullptr || info.decorations->rawNote != nullptr)
 		return;
 	rawLayout->setStretchFactor(raw, 0);
 	QLabel* note = new QLabel(QCoreApplication::translate("FlatSkin", "Not applied to the audio."), rawHost);
+	info.decorations->rawNote = note;
 	note->setObjectName(QStringLiteral("FlatNotAppliedNote"));
 	note->setStyleSheet(QStringLiteral("QLabel#FlatNotAppliedNote { color:%1; font-weight:700; background:transparent; }")
 		.arg(t.text));

@@ -94,11 +94,9 @@ QString qssResource(const QString& id, bool dark);
 
 // Replaces the @TOKEN@ sentinels of a skin sheet with the token values.
 //
-// Every colour token also answers to an @TOKEN_RGB@ form, which expands to the
-// three channels without the "#": a sheet writes rgba(@ACCENT_RGB@, 0.30) where
-// it previously had to spell the palette value out by hand, which meant a token
-// change did not reach it. QSS has no variables and its rgba() wants numbers, so
-// this is the only way a sheet can hold a token at partial alpha.
+// QSS rgba() needs numeric channels, so @TOKEN_RGB@ expands to the red,
+// green and blue values of a colour token. This keeps translucent colours
+// such as rgba(@ACCENT_RGB@, 0.30) in sync with the palette.
 //
 // @FONT_STACK@ and @MONO_STACK@ expand to a whole font-family value: the
 // skin's body or monospace face followed by the bundled fallback families,

@@ -48,6 +48,9 @@ BiQuadFilterGUI::BiQuadFilterGUI(const BiQuadCommand& command)
 	// Shared identity for the skins: these are genuine parameter mode
 	// selectors, not labels, and skins may key their styling off these
 	// properties without touching the legacy .ui.
+	rowBody.biquad = this;
+	rowBody.filterSelector = ui->typeComboBox;
+	rowBody.filterKnobs = {ui->freqDial, ui->gainDial, ui->qDial};
 	ui->typeComboBox->setProperty("filterSelector", true);
 	ui->freqComboBox->setProperty("paramSelector", true);
 	ui->qComboBox->setProperty("paramSelector", true);

@@ -7,7 +7,9 @@
 #include "PluginLoadQueue.h"
 #include "CrashHandler.h"
 #include "platform/windows/ThreadWait.h"
+#include "vst/InstanceBringUp.h"
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
@@ -30,13 +32,42 @@
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <objbase.h>
 #include <UIAutomation.h>
 
 #include "services/logging/Logging.h"
 
 namespace
 {
-using Callback = std::function<void(AbstractLibrary::InitializeResult result)>;
+struct Callback
+{
+	vst::FaultKey::State state;
+	std::function<void(PluginLoadQueue::Result)> deliver;
+};
+
+struct ModuleLoad
+{
+	vst::FaultKey module;
+	VSTPluginLibrary::LoadResult result;
+
+	// audit #669 TD-90: judge the actual module once and keep it pinned
+	// from the quarantine check through LoadLibrary, just as the engine does.
+	template<class Wanted>
+	void run(const std::wstring& path, const Wanted& wanted)
+	{
+		const auto file = ConfigFileReference::library(L"", path, L"");
+		if (!file.refusal.empty())
+			return;
+		module = vst::FaultKey(file.path, {}, {});
+		if (wanted(module))
+			result = VSTPluginLibrary::load(path, &file.path);
+	}
+
+	PluginLoadQueue::Result forState(vst::FaultKey::State state) const
+	{
+		return {result.status, module.withState(state)};
+	}
+};
 
 class Queue;
 
@@ -99,7 +130,7 @@ public:
 				// every other completion.
 				pendingDeliveries++;
 				QMetaObject::invokeMethod(receiver, [this, callback = std::move(callback)]() {
-					callback(AbstractLibrary::InitializeResult::LoadingFailed);
+					callback.deliver({});
 					{
 						std::lock_guard<std::mutex> deliveryLock(mutex);
 						pendingDeliveries--;
@@ -202,48 +233,77 @@ private:
 			const std::wstring path = request->library->getLoadPath();
 			TraceFStatic(L"Loading plug-in library %s on the plug-in loader thread", path.c_str());
 			const auto started = std::chrono::steady_clock::now();
-			AbstractLibrary::InitializeResult result = AbstractLibrary::InitializeResult::LoadingFailed;
+			ModuleLoad load;
+			bool delivered = false;
 			try
 			{
 				CrashHandler::setBreadcrumb(L"loading plug-in " + path);
-				result = VSTPluginLibrary::load(request->library->getLibPath()).status;
+				load.run(request->library->getLibPath(), [&](const vst::FaultKey& module) {
+					std::lock_guard<std::mutex> lock(mutex);
+					if (std::any_of(request->callbacks.begin(), request->callbacks.end(), [&](const Callback& callback) {
+						return !module.withState(callback.state).quarantined();
+					}))
+						return true;
+					// Do not let a later row with a different state join a skipped load.
+					deliver(*request, load);
+					delivered = true;
+					return false;
+				});
 			}
 			catch (...)
 			{
-				result = AbstractLibrary::InitializeResult::LoadingFailed;
+				load.result = {};
 			}
 			const long long elapsedMs = std::chrono::duration_cast<std::chrono::milliseconds>(
 				std::chrono::steady_clock::now() - started).count();
-			LogFStatic(L"Plug-in library %s loaded in %lld ms, result %d", path.c_str(), elapsedMs, static_cast<int>(result));
+			LogFStatic(L"Plug-in library %s loaded in %lld ms, result %d", path.c_str(), elapsedMs, static_cast<int>(load.result.status));
 
-			// Posting under the lock keeps the receiver alive until the events
-			// are queued: its destructor takes the same lock.
-			std::lock_guard<std::mutex> lock(mutex);
-			std::vector<Callback> callbacks = std::move(request->callbacks);
-			requests.erase(request->library.get());
-			if (receiver == nullptr)
+			// cppcheck does not see the callback above set this through its
+			// reference capture.
+			// cppcheck-suppress knownConditionTrueFalse
+			if (!delivered)
 			{
-				pendingDeliveries--;
-				wakePendingLoadWaiters();
-				continue;
+				std::lock_guard<std::mutex> lock(mutex);
+				deliver(*request, load);
 			}
-			// Every delivery runs on the UI thread, so the count needs no atomic.
-			auto remaining = std::make_shared<size_t>(callbacks.size());
-			for (Callback& callback : callbacks)
-			{
-				QMetaObject::invokeMethod(receiver,
-					[this, callback = std::move(callback), remaining, result]() {
-						callback(result);
-						if (--*remaining == 0)
+		}
+	}
+
+	void deliver(Request& request, const ModuleLoad& load)
+	{
+		// Posting under the lock keeps the receiver alive until the events
+		// are queued: its destructor takes the same lock.
+		std::vector<Callback> callbacks = std::move(request.callbacks);
+		requests.erase(request.library.get());
+		// Record even if the row or the application went away during the load.
+		if (load.result.faulted)
+		{
+			for (const auto& callback : callbacks)
+				load.module.withState(callback.state).record();
+		}
+		if (receiver == nullptr)
+		{
+			pendingDeliveries--;
+			wakePendingLoadWaiters();
+			return;
+		}
+		// Every delivery runs on the UI thread, so the count needs no atomic.
+		auto remaining = std::make_shared<size_t>(callbacks.size());
+		for (Callback& callback : callbacks)
+		{
+			auto result = load.forState(callback.state);
+			QMetaObject::invokeMethod(receiver,
+				[this, callback = std::move(callback), remaining, result]() {
+					callback.deliver(result);
+					if (--*remaining == 0)
+					{
 						{
-							{
-								std::lock_guard<std::mutex> deliveryLock(mutex);
-								pendingDeliveries--;
-							}
-							wakePendingLoadWaiters();
+							std::lock_guard<std::mutex> deliveryLock(mutex);
+							pendingDeliveries--;
 						}
-					}, Qt::QueuedConnection);
-			}
+						wakePendingLoadWaiters();
+					}
+				}, Qt::QueuedConnection);
 		}
 	}
 
@@ -277,10 +337,38 @@ Queue& queue()
 }
 }
 
-void PluginLoadQueue::enqueue(const std::shared_ptr<VSTPluginLibrary>& library,
-	std::function<void(AbstractLibrary::InitializeResult result)> onDoneOnUiThread)
+PluginLoadQueue::Result PluginLoadQueue::loadNow(const std::shared_ptr<VSTPluginLibrary>& library,
+	vst::FaultKey::State state)
 {
-	queue().enqueue(library, std::move(onDoneOnUiThread));
+	ModuleLoad load;
+	load.run(library->getLibPath(), [&](const vst::FaultKey& module) { return !module.withState(state).quarantined(); });
+	auto result = load.forState(state);
+	if (load.result.faulted)
+		result.key.record();
+	return result;
+}
+
+VSTPluginInstancePtr PluginLoadQueue::Result::createInstance(const std::shared_ptr<VSTPluginLibrary>& library)
+{
+	// audit #669 TD-90: an earlier row in this very delivery may have
+	// faulted while initializing its instance on the UI thread.
+	if (key.quarantined())
+		status = AbstractLibrary::InitializeResult::LoadingFailed;
+	if (!AbstractLibrary::succeeded(status))
+		return {};
+	auto effect = VSTPluginInstance::create(library, VSTPluginInstance::ProcessLevel::User);
+	const auto result = vst::bringUpInstance(*effect);
+	if (result)
+		return effect;
+	if (result.containedByInstance)
+		key.record();
+	return {};
+}
+
+void PluginLoadQueue::enqueue(const std::shared_ptr<VSTPluginLibrary>& library, vst::FaultKey::State state,
+	std::function<void(Result)> onDoneOnUiThread)
+{
+	queue().enqueue(library, {state, std::move(onDoneOnUiThread)});
 }
 
 bool PluginLoadQueue::isPending(const VSTPluginLibrary* library)

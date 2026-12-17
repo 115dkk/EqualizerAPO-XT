@@ -47,10 +47,14 @@ struct DitherCommand
 	std::wstring error;
 	DitherProblem problem = DitherProblem::None;
 
+	// Legacy three-argument contract:
 	// Returns false only when command is not "Dither". A Dither line always
 	// returns true and records malformed input in valid/error.
+
+	// audit #669 TD-48: the factory checks the keyword first. A false
+	// result then rejects the line, regardless of the error text.
 	static bool parse(const std::wstring& command, const std::wstring& parameters,
-		DitherCommand& out);
+		DitherCommand& out, std::wstring& error);
 
 	// Canonical parameter text: "TPDF 24", "NJAD auto", "Naturalize 16",
 	// or "Off".

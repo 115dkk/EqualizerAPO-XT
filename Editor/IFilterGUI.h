@@ -25,6 +25,7 @@
 #include <QVariantMap>
 
 #include "Editor/widgets/ChannelFlow.h"
+#include "Editor/widgets/CommandRowInfo.h"
 
 class IFilterGUI : public QWidget
 {
@@ -44,6 +45,11 @@ public:
 
 	virtual void loadPreferences(const QVariantMap& prefs) {}
 	virtual void storePreferences(QVariantMap& prefs) {}
+
+	const CommandRowBody& commandRowBody() const { return rowBody; }
+
+protected:
+	CommandRowBody rowBody;
 
 signals:
 	void updateModel();

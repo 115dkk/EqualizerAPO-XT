@@ -154,6 +154,16 @@ public:
 
 protected:
 	bool initializeImpl() override;
+	void detachImpl() override
+	{
+		clearCallbacks();
+		vst2Processing = false;
+		editorOpen = false;
+		// audit #669 TD-90: abandon the effect without dispatching close.
+		// Even its host pointer belongs to possibly damaged plug-in memory.
+		if (auto* abandoned = effect.release())
+			pluginCallGuarded([&] { abandoned->host_internal = nullptr; });
+	}
 public:
 	InitializationFailure initializationFailure() const override {return lastInitializationFailure;}
 
@@ -239,7 +249,7 @@ public:
 	}
 
 	StateRestoreResult writeToEffect(const wstring& chunkData, const unordered_map<wstring, float>& paramMap) override;
-	void readFromEffect(wstring& chunkData, unordered_map<wstring, float>& paramMap) const override;
+	bool readFromEffect(wstring& chunkData, unordered_map<wstring, float>& paramMap) const override;
 	bool listParameters(vector<ParameterInfo>& out) const override;
 	bool setParameter(uint32_t id, double normalized, double& actual, wstring& display) override;
 
@@ -422,7 +432,7 @@ intptr_t callback(struct vst_effect_t* effect, int32_t opcode, int32_t index, in
 		return 0;
 
 	case VST_HOST_OPCODE_EDITOR_UPDATE:
-		return effect != NULL ? effect->control(effect, VST_EFFECT_OPCODE_EDITOR_KEEP_ALIVE, 0, 0, NULL, 0.0f) : 0;
+		return instance != NULL ? effect->control(effect, VST_EFFECT_OPCODE_EDITOR_KEEP_ALIVE, 0, 0, NULL, 0.0f) : 0;
 
 	case VST_HOST_OPCODE_GET_TIME:
 		if (instance != NULL)
@@ -485,7 +495,7 @@ VST2Instance::LoadResult VST2Instance::load()
 {
 	LoadResult result = LoadResult::Loaded;
 	// A caught overflow consumes the thread's guard page; re-arm it after SEH unwinds.
-	if (!pluginCallGuarded([&] {
+	const auto guarded = pluginCallGuarded([&] {
 		vst_effect_t* candidate = library->VSTPluginMain(callback);
 		if (candidate == NULL)
 		{
@@ -502,9 +512,14 @@ VST2Instance::LoadResult VST2Instance::load()
 			effect->control(effect.get(), VST_EFFECT_OPCODE_INITIALIZE, 0, 0, NULL, 0.0f);
 
 			usedChannelCount = max(numInputs(), numOutputs());
+			refreshSampleWidths();
 		}
-	}))
+	});
+	if (!guarded)
+	{
+		lastSetupFault = {L"initialize", guarded};
 		result = LoadResult::Crashed;
+	}
 
 	return result;
 }
@@ -521,7 +536,6 @@ bool VST2Instance::initializeImpl()
 #ifdef _DEBUG
 	callbackLog.drain();
 #endif
-	refreshSampleWidths();
 	switch (result)
 	{
 	case LoadResult::Loaded:
@@ -639,10 +653,10 @@ VSTPluginInstance::StateRestoreResult VST2Instance::writeToEffect(const wstring&
 	return {};
 }
 
-void VST2Instance::readFromEffect(wstring& chunkData, unordered_map<wstring, float>& paramMap) const
+bool VST2Instance::readFromEffect(wstring& chunkData, unordered_map<wstring, float>& paramMap) const
 {
-	if (effect == NULL)
-		return;
+	if (detached() || effect == NULL)
+		return false;
 
 	chunkData = L"";
 	paramMap.clear();
@@ -667,6 +681,7 @@ void VST2Instance::readFromEffect(wstring& chunkData, unordered_map<wstring, flo
 			paramMap[wintext::toWideString(vsttext::boundedString(buf), CP_UTF8)] = value;
 		}
 	}
+	return true;
 }
 
 bool VST2Instance::listParameters(vector<ParameterInfo>& out) const

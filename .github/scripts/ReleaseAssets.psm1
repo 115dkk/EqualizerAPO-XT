@@ -53,7 +53,7 @@ function Select-PreviousReleaseTag {
     return $null
 }
 
-# The SHA256SUMS.txt body Installer/AutoInstaller.cpp parses:
+# SHA256SUMS.txt format for expectedHashFromChecksums in Installer/AutoInstallerLogic.cpp:
 # sha256sum-compatible lines (lowercase hex, two spaces, name), LF, sorted
 # by name, with a final LF. Audit #422 TD-43 moved it here from
 # New-ReleaseChecksums.ps1 so Pester can import it instead of cutting it out

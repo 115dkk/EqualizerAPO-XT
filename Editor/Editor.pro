@@ -300,6 +300,7 @@ SOURCES += main.cpp\
 	../filters/VelvetFilterFactory.cpp \
 	../filters/velvet/VelvetProcessor.cpp \
 	../engine/ConfigurationFileReader.cpp \
+	../engine/ConfigurationFileReaderCommon.cpp \
 	../filters/IrCache.cpp \
 	../parser/ParserExtensions.cpp \
 	../parser/EngineParser.cpp \
@@ -320,6 +321,7 @@ SOURCES += main.cpp\
 	../devices/VoicemeeterAPOInfo.cpp \
 	../vst/AbstractLibrary.cpp \
 	../vst/VST3PluginIIDs.cpp \
+	../vst/ChunkBase64.cpp \
 	../vst/VSTPluginLibrary.cpp \
 	../vst/VST3Lifecycle.cpp \
 	../vst/VST3SpeakerMapping.cpp \
@@ -331,6 +333,8 @@ SOURCES += main.cpp\
 	../filters/VSTPluginFilter.cpp \
 	../filters/VSTPluginFilterFactory.cpp \
 	../vst/PluginUiThread.cpp \
+	../vst/FaultQuarantine.cpp \
+	../vst/InstanceBringUp.cpp \
 	../vst/PanelOpening.cpp \
 	../vst/VSTPluginInstance.cpp \
 	../vst/VST2Instance.cpp \
@@ -338,12 +342,6 @@ SOURCES += main.cpp\
 	../vst/VST3Instance.Editor.cpp \
 	../vst/VST3Instance.Processing.cpp \
 	../vst/VST3Instance.State.cpp \
-	../diagnostics/benchmark/MeasurementRun.cpp \
-	../diagnostics/benchmark/Verdict.cpp \
-	../diagnostics/benchmark/ProcessMemory.cpp \
-	../diagnostics/benchmark/MeasurementSession.cpp \
-	../diagnostics/benchmark/ImpulseResponse.cpp \
-	../diagnostics/benchmark/MeasurementRecord.cpp \
 	../diagnostics/performance/PerfProfile.cpp \
 	guis/LoudnessCorrectionFilterGUI.cpp \
 	guis/LoudnessCorrectionFilterGUIFactory.cpp \
@@ -485,12 +483,6 @@ SOURCES += main.cpp\
 	widgets/DocumentTabBar.cpp
 
 HEADERS  += \
-	../diagnostics/benchmark/MeasurementRun.h \
-	../diagnostics/benchmark/Verdict.h \
-	../diagnostics/benchmark/ProcessMemory.h \
-	../diagnostics/benchmark/MeasurementSession.h \
-	../diagnostics/benchmark/ImpulseResponse.h \
-	../diagnostics/benchmark/MeasurementRecord.h \
 	../platform/windows/FileSharingRetry.h \
 	../platform/windows/GuardedRead.h \
 	../platform/windows/PointerSlotPatch.h \
@@ -640,6 +632,7 @@ HEADERS  += \
 	helpers/GUIChannelHelper.h \
 	../audio/ChannelLayout.h \
 	../audio/SampleFormat.h \
+	../audio/SilenceLevel.h \
 	guis/DelayFilterGUI.h \
 	guis/DelayFilterGUIFactory.h \
 	guis/DitherFilterGUI.h \
@@ -789,11 +782,14 @@ HEADERS  += \
 	../filters/VSTPluginFilterFactory.h \
 	../vst/PluginUiThread.h \
 	../vst/PluginCallGuard.h \
+	../vst/FaultQuarantine.h \
+	../vst/InstanceBringUp.h \
 	../vst/PanelOpening.h \
 	../vst/VSTPluginInstance.h \
 	../vst/VST3Instance.h \
 	../vst/VST3HostContext.h \
 	../vst/VST3MemoryStream.h \
+	../vst/ChunkBase64.h \
 	../vst/VSTChunkBase64.h \
 	../vst/VSTBoundedString.h \
 	../vst/VST3Lifecycle.h \
@@ -844,6 +840,7 @@ HEADERS  += \
 	widgets/SkinComboBox.h \
 	widgets/cards/ChannelCardEditor.h \
 	widgets/cards/ChannelSelectionModel.h \
+	widgets/cards/ConvolutionReadout.h \
 	widgets/cards/ConvolutionFileInfo.h \
 	widgets/cards/ConvolutionCardEditor.h \
 	widgets/cards/SubwooferRoutingCardEditor.h \

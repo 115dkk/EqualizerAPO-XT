@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "AAudioOutput.h"
+#include "JniString.h"
 #include "SessionStatsJson.h"
 #include "VstSelfTest.h"
 
@@ -189,7 +190,7 @@ Java_dev_eqapoxt_app_NativeSession_nativeStats(JNIEnv* env, jobject, jlong handl
 	{
 		if (!session || handle != currentHandle)
 			return env->NewStringUTF("{}");
-		return env->NewStringUTF(statsJson(session->output->stats()).c_str());
+		return eapo::session::javaStringUtf8(env, statsJson(session->output->stats()));
 	}
 	catch (...) { return env->NewStringUTF("{}"); }
 }
@@ -204,7 +205,7 @@ Java_dev_eqapoxt_app_NativeSession_nativeVstSelfTest(JNIEnv* env, jobject, jstri
 		if (session)
 			return env->NewStringUTF("{\"loaded\":false,\"error\":\"An audio session is already running\"}");
 		const auto result = eapo::session::runVstSelfTest(pathUtf8(env, pluginPath), pathUtf8(env, scratchDir));
-		return env->NewStringUTF(result.c_str());
+		return eapo::session::javaStringUtf8(env, result);
 	}
 	catch (...) { return env->NewStringUTF("{\"loaded\":false,\"error\":\"Cannot run VST self-test\"}"); }
 }
@@ -216,7 +217,7 @@ Java_dev_eqapoxt_app_NativeSession_nativeLastError(JNIEnv* env, jobject)
 	try
 	{
 		const std::string outputError = session ? session->output->lastError() : std::string();
-		return env->NewStringUTF((lastError.empty() ? outputError : lastError).c_str());
+		return eapo::session::javaStringUtf8(env, lastError.empty() ? outputError : lastError);
 	}
 	catch (...) { return env->NewStringUTF("Could not read the session error"); }
 }

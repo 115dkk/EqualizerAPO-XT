@@ -147,5 +147,11 @@ $suiteRuns = @($runtimeTests | ForEach-Object {
     @{ Name = $_; FilePath = (Join-Path $WorkspaceRoot "Tests\$_\$Platform\Release\$_.exe") }
 })
 if ($suiteRuns.Count -gt 0) {
-    Invoke-TestSuites -Suites $suiteRuns -TimeoutSeconds ($SuiteTimeoutMinutes * 60)
+    # On the hosted runners the cases that may skip are known; anywhere else
+    # (a developer's machine) they depend on the machine and are only listed.
+    $suiteArgumentsForRun = @{ Suites = $suiteRuns; TimeoutSeconds = ($SuiteTimeoutMinutes * 60) }
+    if ($env:GITHUB_ACTIONS -eq 'true') {
+        $suiteArgumentsForRun.ExpectedSkipsPath = Join-Path $PSScriptRoot ".." "expected-test-skips.psd1"
+    }
+    Invoke-TestSuites @suiteArgumentsForRun
 }

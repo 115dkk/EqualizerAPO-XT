@@ -44,6 +44,7 @@ void ScalarKnobCardEditor::initializeScalarCard(const QString& editorObjectName,
 	layout->addWidget(knob, 0, Qt::AlignVCenter);
 
 	QWidget* valueBlock = new QWidget(this);
+	rowBody.valueBlocks.append(valueBlock);
 	valueBlock->setObjectName(valueBlockObjectName);
 	QVBoxLayout* valueLayout = new QVBoxLayout(valueBlock);
 	valueLayout->setContentsMargins(0, 0, 0, 0);

@@ -22,6 +22,6 @@ struct SpatialObjectsCommand
 	static std::vector<std::wstring> layoutNames();
 	static bool namedLayout(const std::wstring& name, std::vector<eapo::spatial::Speaker>& out);
 	static bool parse(const std::wstring& command, const std::wstring& parameters,
-		SpatialObjectsCommand& out, std::wstring* error = nullptr);
+		SpatialObjectsCommand& out, std::wstring& error);
 	std::wstring serialize() const;
 };

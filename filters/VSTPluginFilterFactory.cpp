@@ -54,14 +54,22 @@ LineOutcome VSTPluginFilterFactory::createFilter(const wstring& configPath, wstr
 		if (library == nullptr)
 			return LineOutcome::malformed(L"expected Library followed by the path of a plugin");
 
-		bool create = true;
+		vst::FaultKey key;
 		if (mode == Mode::LoadBinary)
+			key = vst::FaultKey(file.path, pluginCommand.chunkData, pluginCommand.paramMap);
+		// audit #669 TD-90: skip even module initialization on a hit. Keep
+		// the filter so the same channel selection passes through unchanged.
+		bool create = true;
+		if (mode == Mode::LoadBinary && !key.quarantined())
 		{
 			create = false;
 			TraceF(L"Adding VST plugin %s", library->getLibPath().c_str());
-			const auto res = VSTPluginLibrary::load(pluginCommand.libraryPath, &file.path).status;
-			if (!AbstractLibrary::succeeded(res))
+			const auto loaded = VSTPluginLibrary::load(pluginCommand.libraryPath, &file.path);
+			if (!loaded.succeeded())
 			{
+				if (loaded.faulted)
+					key.record();
+				const auto res = loaded.status;
 				// These four were already diagnosed, but only into the log. They
 				// are reported now so the Editor can mark the line: a plugin of
 				// the wrong architecture is the single most common VST mistake,
@@ -94,10 +102,10 @@ LineOutcome VSTPluginFilterFactory::createFilter(const wstring& configPath, wstr
 			if (pluginCommand.hasBusContract && (mode == Mode::ParseOnly || library->isVST3()))
 				filter = makeFilter<VSTPluginFilter>(library, pluginCommand.chunkData,
 					pluginCommand.paramMap, pluginCommand.busContract,
-					pluginCommand.inputChannels, pluginCommand.outputChannels);
+					pluginCommand.inputChannels, pluginCommand.outputChannels, std::move(key));
 			else
 				filter = makeFilter<VSTPluginFilter>(library, pluginCommand.chunkData,
-					pluginCommand.paramMap, pluginCommand.stereoInput);
+					pluginCommand.paramMap, pluginCommand.stereoInput, std::move(key));
 		}
 	}
 

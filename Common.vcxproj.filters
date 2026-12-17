@@ -181,6 +181,9 @@
     <ClInclude Include="audio\SampleFormat.h">
       <Filter>audio</Filter>
     </ClInclude>
+    <ClInclude Include="audio\SilenceLevel.h">
+      <Filter>audio</Filter>
+    </ClInclude>
     <ClInclude Include="audio\AudioObjectBeds.h">
       <Filter>audio</Filter>
     </ClInclude>
@@ -374,6 +377,12 @@
     <ClInclude Include="vst\PluginCallGuard.h">
       <Filter>vst</Filter>
     </ClInclude>
+    <ClInclude Include="vst\FaultQuarantine.h">
+      <Filter>vst</Filter>
+    </ClInclude>
+    <ClInclude Include="vst\InstanceBringUp.h">
+      <Filter>vst</Filter>
+    </ClInclude>
     <ClInclude Include="vst\PanelOpening.h">
       <Filter>vst</Filter>
     </ClInclude>
@@ -405,6 +414,9 @@
       <Filter>vst</Filter>
     </ClInclude>
     <ClInclude Include="vst\VST3MemoryStream.h">
+      <Filter>vst</Filter>
+    </ClInclude>
+    <ClInclude Include="vst\ChunkBase64.h">
       <Filter>vst</Filter>
     </ClInclude>
     <ClInclude Include="vst\VSTChunkBase64.h">
@@ -834,6 +846,12 @@
     <ClCompile Include="vst\PluginUiThread.cpp">
       <Filter>vst</Filter>
     </ClCompile>
+    <ClCompile Include="vst\FaultQuarantine.cpp">
+      <Filter>vst</Filter>
+    </ClCompile>
+    <ClCompile Include="vst\InstanceBringUp.cpp">
+      <Filter>vst</Filter>
+    </ClCompile>
     <ClCompile Include="vst\PanelOpening.cpp">
       <Filter>vst</Filter>
     </ClCompile>
@@ -853,6 +871,9 @@
       <Filter>vst</Filter>
     </ClCompile>
     <ClCompile Include="vst\VST3Instance.State.cpp">
+      <Filter>vst</Filter>
+    </ClCompile>
+    <ClCompile Include="vst\ChunkBase64.cpp">
       <Filter>vst</Filter>
     </ClCompile>
     <ClCompile Include="vst\VSTPluginLibrary.cpp">
@@ -885,6 +906,7 @@
     <ClCompile Include="devices\VoicemeeterAPOInfo.cpp" />
     <ClCompile Include="devices\AbstractAPOInfo.cpp" />
     <ClCompile Include="engine\ConfigurationFileReader.cpp" />
+    <ClCompile Include="engine\ConfigurationFileReaderCommon.cpp" />
     <ClCompile Include="devices\ApoRuntimeFacts.cpp" />
     <ClCompile Include="devices\HostAutoStart.cpp" />
     <ClCompile Include="devices\ReceiverEndpoints.cpp" />

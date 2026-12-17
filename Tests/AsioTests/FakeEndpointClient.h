@@ -120,8 +120,13 @@ namespace asiotest
 				? AUDCLNT_E_DEVICE_INVALIDATED : S_OK;
 		}
 
+		void invalidateRecorder() noexcept {recorderInvalidated_.store(true, std::memory_order_relaxed);}
+		bool stopped() const noexcept {return WaitForSingleObject(stop_.get(), 0) == WAIT_OBJECT_0;}
+
 		HRESULT getNextPacketSize(UINT32* frames) noexcept override
 		{
+			if (recorderInvalidated_.load(std::memory_order_relaxed))
+				return AUDCLNT_E_DEVICE_INVALIDATED;
 			if (frames == nullptr)
 				return E_POINTER;
 			if (capturePackets_)
@@ -310,6 +315,7 @@ namespace asiotest
 		BYTE captureSample_[4] = {};
 		bool captureSampleEnabled_ = false;
 		UINT32 captureFrames_ = 0;
+		std::atomic<bool> recorderInvalidated_{false};
 		bool capturePackets_ = false;
 		bool holdsOnePacket_ = false;
 		UINT32 packetFrames_ = 0;

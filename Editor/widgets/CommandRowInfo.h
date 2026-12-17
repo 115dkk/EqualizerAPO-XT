@@ -12,9 +12,43 @@
 
 #pragma once
 
+#include <QList>
 #include <QString>
 
 #include "Editor/widgets/FilterCardKind.h"
+
+class QComboBox;
+class QDial;
+class QLabel;
+class QLayout;
+class QLineEdit;
+class QToolButton;
+class QWidget;
+class ReferenceCardView;
+
+// audit #669 TD-104: borrowed from the editor for this row. Chips are
+// rebuilt on channel changes, so expose their stable layout, not the chips.
+struct CommandRowBody
+{
+	ReferenceCardView* reference = nullptr;
+	QWidget* biquad = nullptr;
+	QComboBox* filterSelector = nullptr;
+	QList<QDial*> filterKnobs;
+	QList<QWidget*> valueBlocks;
+	QWidget* channelEditor = nullptr;
+	QToolButton* allChannels = nullptr;
+	QLayout* channelChips = nullptr;
+	QLineEdit* addChannel = nullptr;
+	QComboBox* sendTarget = nullptr;
+};
+
+// Decorations are set by prepareCommandRow and kept by the row on moves.
+struct CommandRowDecorations
+{
+	QString numberPrefix;
+	QLabel* summaryNote = nullptr;
+	QLabel* rawNote = nullptr;
+};
 
 // Identifies a command row for per-command-type chrome decisions.
 struct CommandRowInfo
@@ -126,14 +160,11 @@ struct CommandRowInfo
 	// (empty when unknown); valueError marks a parser failure.
 	QString evalText;
 	bool valueError = false;
-	// Why the last analysis run could not use this line's parameters, straight
-	// from the factory that owns the command, or empty when it was fine. A row
-	// with this set is one the engine skipped, which until now looked exactly
-	// like a note somebody typed.
+	// The factory's first parse error for this line in the last analysis run,
+	// or empty if none. The tooltip distinguishes a command the engine skips
+	// because of invalid parameters from a plain comment.
 	//
-	// No skin paints it yet: a per-skin treatment for it is a design decision and
-	// belongs in a round with the gallery gate. The card carries it as a tooltip
-	// in the meantime, which is not a skin surface.
+	// A skin-specific error indicator requires gallery review.
 	QString parseError;
 	// The engine could not prepare this line's filter (it threw while being set
 	// up), so the whole configuration was not applied and the previous one keeps
@@ -150,4 +181,12 @@ struct CommandRowInfo
 	// because it depends on the table's mode. The skin's paint and style hooks need it to leave out what
 	// only a card with a header strip has (the groove under the strip).
 	bool inlineRow = false;
+	int number = 0;
+	QLabel* numberLabel = nullptr;
+	QLabel* summary = nullptr;
+	QLabel* typeBadge = nullptr;
+	QLabel* rawGlyph = nullptr;
+	QLabel* rawText = nullptr;
+	CommandRowBody editor;
+	CommandRowDecorations* decorations = nullptr;
 };

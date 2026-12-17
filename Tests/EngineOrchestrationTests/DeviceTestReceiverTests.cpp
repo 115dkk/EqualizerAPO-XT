@@ -5,6 +5,7 @@
 */
 
 #include <chrono>
+#include <new>
 #include <string>
 #include "devices/DeviceTestReceiver.h"
 #include "../TestHarness.h"
@@ -24,7 +25,7 @@ winutil::UniqueHandle connectClient(const std::wstring& name, bool wait = true)
 	const auto deadline = std::chrono::steady_clock::now() + 2s;
 	for (;;)
 	{
-		auto client = winutil::pipes::openDeviceTestClient(full, true);
+		auto client = winutil::pipes::openDeviceTestClient(full);
 		if (client || !wait || std::chrono::steady_clock::now() >= deadline)
 			return client;
 		Sleep(1);
@@ -42,6 +43,21 @@ std::string receive(ReceiveThread& receiver)
 {
 	try { return receiver.waitUntil(std::chrono::steady_clock::now() + 2s); }
 	catch (const ReceiveException&) { return "receiver failed"; }
+}
+
+TEST_CASE(EngineOrchestrationTests, testAReceiverAllocationFailureWakesTheCallerAndReportsAChannelError)
+{
+	ReceiveThread receiver(pipeName(L"-allocation"), winutil::pipes::userOnlySddl(winutil::pipes::currentUserSid()),
+		[] { throw std::bad_alloc(); });
+	try
+	{
+		receiver.waitUntil(std::chrono::steady_clock::now() + 20s);
+		harness.expect(false, "a failed receiver must not time out or return data");
+	}
+	catch (const ReceiveException& error)
+	{
+		harness.expect(!error.isEmpty(), "the receiver translates allocation failure into a channel error");
+	}
 }
 
 TEST_CASE(EngineOrchestrationTests, testSecondClientConnectsWhileTheFirstHasNotWritten)
@@ -72,8 +88,8 @@ TEST_CASE(EngineOrchestrationTests, testDisconnectWithoutWritingDoesNotEndTheRec
 	harness.expect(receive(receiver) == "after-disconnect", "a client disconnect is not a receiver failure");
 }
 
-// Not an APO message: the Device Selector writes it into its own pipe to end
-// the receiving thread (ReceiveThread::stop).
+// Shutdown uses an event, not a pipe command. The receiver must deliver
+// "stop" as data and still accept the next client's message.
 TEST_CASE(EngineOrchestrationTests, testStopTextIsJustAnotherClientMessage)
 {
 	const auto name = pipeName(L"-stop-text");

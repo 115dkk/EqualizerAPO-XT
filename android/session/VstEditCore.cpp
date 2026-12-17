@@ -54,47 +54,9 @@ uint64_t readU64(std::span<const uint8_t> bytes)
 	return value;
 }
 
-std::u16string toWireText(std::wstring_view value)
-{
-	std::u16string result;
-	result.reserve(value.size());
-	for (wchar_t wide : value)
-	{
-		char32_t codePoint = static_cast<char32_t>(wide);
-		if constexpr (sizeof(wchar_t) == 2)
-		{
-			result.push_back(static_cast<char16_t>(wide));
-			continue;
-		}
-		if (codePoint > 0x10ffff || (codePoint >= 0xd800 && codePoint <= 0xdfff))
-			codePoint = 0xfffd;
-		if (codePoint <= 0xffff)
-			result.push_back(static_cast<char16_t>(codePoint));
-		else
-		{
-			codePoint -= 0x10000;
-			result.push_back(static_cast<char16_t>(0xd800 + (codePoint >> 10)));
-			result.push_back(static_cast<char16_t>(0xdc00 + (codePoint & 0x3ff)));
-		}
-	}
-	return result;
-}
-
-std::string fromWireText(std::u16string_view value)
-{
-	std::string bytes;
-	bytes.reserve(value.size() * 2);
-	for (char16_t unit : value)
-	{
-		bytes.push_back(static_cast<char>(unit));
-		bytes.push_back(static_cast<char>(unit >> 8));
-	}
-	return text::toUtf8(text::fromUtf16Le(bytes));
-}
-
 std::u16string errorText(const char* message)
 {
-	return toWireText(text::fromUtf8(message != nullptr ? message : "Plug-in edit failed"));
+	return eapo::vst::editwire::wideToUtf16(text::fromUtf8(message != nullptr ? message : "Plug-in edit failed"));
 }
 
 std::vector<uint8_t> reply(ReplyStatus status, std::span<const uint8_t> payload)
@@ -137,7 +99,7 @@ std::string failureMessage(std::span<const uint8_t> bytes)
 	if (bytes.size() < 4)
 		return "The edit self-test returned a malformed reply";
 	const auto message = eapo::vst::editwire::decodeFailure(bytes.subspan(4));
-	return message ? fromWireText(*message) : "The edit self-test returned a malformed failure";
+	return message ? eapo::vst::editwire::wireTextToUtf8(*message) : "The edit self-test returned a malformed failure";
 }
 
 void writeJsonString(std::ostream& output, std::string_view value)
@@ -188,8 +150,9 @@ public:
 	std::vector<uint8_t> open(const std::wstring& library, const std::wstring& body,
 		double sampleRate, uint32_t channels)
 	{
-		std::lock_guard lock(mutex);
-		return openLocked(library, body, sampleRate, channels);
+		std::lock_guard opening(openMutex);
+		std::unique_lock lock(mutex);
+		return openSession(lock, library, body, sampleRate, channels);
 	}
 
 	std::vector<uint8_t> list(uint64_t handle)
@@ -237,7 +200,8 @@ public:
 
 	std::string selfTest(const std::wstring& library)
 	{
-		std::lock_guard lock(mutex);
+		std::lock_guard opening(openMutex);
+		std::unique_lock lock(mutex);
 		bool opened = false;
 		std::string name;
 		size_t parameterCount = 0;
@@ -265,7 +229,7 @@ public:
 			errorMessage = failureMessage(response);
 		};
 
-		const auto openedReply = openLocked(library, L"", 48000.0, 2);
+		const auto openedReply = openSession(lock, library, L"", 48000.0, 2);
 		const auto openStatus = statusOf(openedReply);
 		if (!openStatus)
 			failMalformed();
@@ -282,7 +246,7 @@ public:
 			else
 			{
 				opened = true;
-				name = fromWireText(*decodedName);
+				name = eapo::vst::editwire::wireTextToUtf8(*decodedName);
 			}
 		}
 
@@ -339,7 +303,7 @@ public:
 					else
 					{
 						setValue = decoded->value;
-						setDisplay = fromWireText(decoded->display);
+						setDisplay = eapo::vst::editwire::wireTextToUtf8(decoded->display);
 					}
 				}
 			}
@@ -400,8 +364,8 @@ private:
 
 	using SessionIterator = std::map<uint64_t, Session>::iterator;
 
-	std::vector<uint8_t> openLocked(const std::wstring& library, const std::wstring& body,
-		double sampleRate, uint32_t channels)
+	std::vector<uint8_t> openSession(std::unique_lock<std::mutex>& lock, const std::wstring& library,
+		const std::wstring& body, double sampleRate, uint32_t channels)
 	{
 		if (!factory)
 			return unsupportedReply();
@@ -415,6 +379,10 @@ private:
 			remove(oldest);
 		}
 
+		// audit #669 TD-138: openMutex serializes admission, including the LRU
+		// eviction above. Only completed opens get a handle. The other sessions
+		// need the map mutex while the factory and Open wait for Wine.
+		lock.unlock();
 		std::unique_ptr<VstEditClient> client;
 		try
 		{
@@ -428,6 +396,7 @@ private:
 				client->close();
 				return encodingFailure();
 			}
+			lock.lock();
 			if (nextHandle == 0)
 			{
 				client->close();
@@ -462,13 +431,14 @@ private:
 		}
 	}
 
-	std::vector<uint8_t> listLocked(uint64_t handle)
+	template<typename Call>
+	std::vector<uint8_t> callLocked(uint64_t handle, Call&& call)
 	{
 		auto found = sessions.find(handle);
 		if (found == sessions.end()) return closedReply();
 		try
 		{
-			const auto payload = eapo::vst::editwire::encodeListReply(found->second.client->list());
+			const auto payload = call(*found->second.client);
 			touch(found->second);
 			return payload ? reply(ReplyStatus::Ok, *payload) : encodingFailure();
 		}
@@ -488,62 +458,27 @@ private:
 			remove(found);
 			return result;
 		}
+	}
+
+	std::vector<uint8_t> listLocked(uint64_t handle)
+	{
+		return callLocked(handle, [](VstEditClient& client) {
+			return eapo::vst::editwire::encodeListReply(client.list());
+		});
 	}
 
 	std::vector<uint8_t> setLocked(uint64_t handle, uint32_t id, double normalized)
 	{
-		auto found = sessions.find(handle);
-		if (found == sessions.end()) return closedReply();
-		try
-		{
-			const auto payload = eapo::vst::editwire::encodeSetReply(found->second.client->set(id, normalized));
-			touch(found->second);
-			return payload ? reply(ReplyStatus::Ok, *payload) : encodingFailure();
-		}
-#ifdef EAPO_VST_WINE_HOST
-		catch (const eapo::vst::winehost::HostEditError& error)
-		{
-			touch(found->second);
-			const auto result = failure(error.status, error.what());
-			if (error.status == ReplyStatus::NotOpen) remove(found);
-			return result;
-		}
-#endif
-		catch (const std::exception& error)
-		{
-			touch(found->second);
-			const auto result = failure(ReplyStatus::PluginFailed, error.what());
-			remove(found);
-			return result;
-		}
+		return callLocked(handle, [id, normalized](VstEditClient& client) {
+			return eapo::vst::editwire::encodeSetReply(client.set(id, normalized));
+		});
 	}
 
 	std::vector<uint8_t> readLocked(uint64_t handle)
 	{
-		auto found = sessions.find(handle);
-		if (found == sessions.end()) return closedReply();
-		try
-		{
-			const auto payload = eapo::vst::editwire::encodeReadReply(found->second.client->read());
-			touch(found->second);
-			return payload ? reply(ReplyStatus::Ok, *payload) : encodingFailure();
-		}
-#ifdef EAPO_VST_WINE_HOST
-		catch (const eapo::vst::winehost::HostEditError& error)
-		{
-			touch(found->second);
-			const auto result = failure(error.status, error.what());
-			if (error.status == ReplyStatus::NotOpen) remove(found);
-			return result;
-		}
-#endif
-		catch (const std::exception& error)
-		{
-			touch(found->second);
-			const auto result = failure(ReplyStatus::PluginFailed, error.what());
-			remove(found);
-			return result;
-		}
+		return callLocked(handle, [](VstEditClient& client) {
+			return eapo::vst::editwire::encodeReadReply(client.read());
+		});
 	}
 
 	std::vector<uint8_t> closeLocked(uint64_t handle)
@@ -580,6 +515,7 @@ private:
 	VstEditClientFactory factory;
 	std::function<int64_t()> nowMs;
 	Limits limits;
+	std::mutex openMutex;
 	std::mutex mutex;
 	std::map<uint64_t, Session> sessions;
 	uint64_t nextHandle = 1;

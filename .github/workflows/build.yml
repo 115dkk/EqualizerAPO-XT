@@ -277,7 +277,7 @@ jobs:
     #   Highway) are cloned at the manifest's tags and held to its commits:
     #   a retargeted upstream tag fails here instead of changing what ships
     #   (audit #348 TD-26).
-    # - Qt for the Editor and DeviceSelector comes from Qt's online
+    # - The Qt SDK for all Qt apps comes from Qt's online
     #   repository (aqtinstall cannot read the Qt 6.12 layout), every archive
     #   checked against the manifest's SHA-256 pins, and its qmake must run
     #   and report the pinned version.
@@ -383,7 +383,7 @@ jobs:
         retention-days: 30
         if-no-files-found: warn
 
-    # Build Qt projects with qmake (Editor, DeviceSelector)
+    # Build Editor, DeviceSelector and BenchmarkApp with qmake.
     - name: Build Qt Applications
       shell: pwsh
       run: |

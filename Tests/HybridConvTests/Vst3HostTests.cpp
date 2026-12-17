@@ -26,11 +26,13 @@
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <psapi.h>
 #include "vst/VSTChunkBase64.h"
 
 #include "vst/VSTPluginLibrary.h"
 #include "vst/VSTPluginInstance.h"
 #include "vst/PanelOpening.h"
+#include "vst/InstanceBringUp.h"
 #include "filters/VSTPluginFilter.h"
 #include "filters/VSTPluginFilterFactory.h"
 // After VSTPluginLibrary.h: the VST3 SDK defines a VST_VERSION macro that
@@ -40,6 +42,7 @@
 #include "../PluginUiThreadRunner.h"
 #include <stdexcept>
 #include "Tests/Vst3Bundle.h"
+#include "Vst3ModuleFault.h"
 #include "platform/windows/WindowsPath.h"
 #include "Tests/TestVst3Plugin/TestVst3Protocol.h"
 #include "vst/VST3MemoryStream.h"
@@ -519,8 +522,268 @@ TEST_CASE(Vst3HostTests, testLaterInitializationFailureKeepsTheConfigurationAndN
 	files.removeAll();
 }
 
+TEST_CASE(Vst3HostTests, bringUpAppliesTheSavedGainToBothChannels)
+{
+	auto library = loadScenarioLibrary(L"BringUpNormal.vst3", L"BringUpNormal.vst3");
+	auto effect = VSTPluginInstance::create(library, VSTPluginInstance::ProcessLevel::Realtime);
+	VSTPluginInstance::NegotiationRequest negotiation;
+	const wstring state = encodeState({testvst3::stateMagic, 0.25});
+	vst::ProcessingSetup setup{48000.0f, 4, VSTPluginInstance::InputWidth::Double, {},
+		[&] { return effect->writeToEffect(state, {}); }, true};
+	const auto result = vst::bringUpInstance(*effect, {true, &negotiation, &setup});
+	harness.require(result && result.prepared && effect->canProcessNow(), "bring-up starts a prepared instance");
+	double left[] = {1.0}, right[] = {-0.5}, outLeft[] = {0.0}, outRight[] = {0.0};
+	double* input[] = {left, right};
+	double* output[] = {outLeft, outRight};
+	harness.require(effect->processBlock(input, output, 1), "the brought-up instance processes a block");
+	harness.expectNear(outLeft[0], 0.25, 0.0, "the restored VST3 gain reaches the left output");
+	harness.expectNear(outRight[0], -0.125, 0.0, "the restored VST3 gain reaches the right output");
+}
+
+TEST_CASE(Vst3HostTests, bringUpNamesTheFailedStepAndDistinguishesRefusalFromFault)
+{
+	using Step = vst::BringUpStep;
+	using Failure = vst::BringUpFailure;
+	struct Scenario { const wchar_t* mode = L""; Step step = Step::Initialize; Failure failure = Failure::Refused; };
+	const Scenario scenarios[] = {
+		{testvst3::mode::rejectComponent, Step::Initialize, Failure::Refused},
+		{testvst3::mode::rejectSetup, Step::Prepare, Failure::Refused},
+		{testvst3::mode::refuseState, Step::Restore, Failure::Refused},
+		{testvst3::mode::rejectActive, Step::Start, Failure::Refused},
+		{testvst3::mode::rejectProcessing, Step::Start, Failure::Refused},
+#ifndef __SANITIZE_ADDRESS__
+		{testvst3::mode::faultCreateInstance, Step::Initialize, Failure::StructuredException},
+		{testvst3::mode::faultInitialize, Step::Initialize, Failure::StructuredException},
+		{testvst3::mode::faultControllerInitialize, Step::Initialize, Failure::StructuredException},
+		{testvst3::mode::faultNegotiation, Step::Negotiate, Failure::StructuredException},
+		{testvst3::mode::faultState, Step::Restore, Failure::StructuredException},
+		{testvst3::mode::faultActive, Step::Start, Failure::StructuredException},
+#endif
+	};
+	const wstring state = encodeState({testvst3::stateMagic, 0.25});
+	for (const auto& scenario : scenarios)
+	{
+		auto library = loadScenarioLibrary((wstring(L"BringUp-") + scenario.mode).c_str(), scenario.mode);
+		auto effect = VSTPluginInstance::create(library, VSTPluginInstance::ProcessLevel::Realtime);
+		VSTPluginInstance::NegotiationRequest negotiation;
+		vst::ProcessingSetup setup{48000.0f, 16, VSTPluginInstance::InputWidth::Double, {},
+			[&] { return effect->writeToEffect(state, {}); }, true};
+		const auto result = vst::bringUpInstance(*effect, {true, &negotiation, &setup});
+		harness.expectTrue(result.containedByInstance == (scenario.failure != Failure::Refused),
+			"only a fault detaches the VST3 instance");
+		harness.expectTrue(result.step == scenario.step && result.failure == scenario.failure,
+			"bring-up reports the failed VST3 step and kind");
+		if (scenario.failure == Failure::StructuredException)
+			harness.expectEqual(result.exceptionCode, EXCEPTION_ACCESS_VIOLATION, "the access violation code survives");
+		if (scenario.failure == Failure::Refused)
+			harness.expectFalse(effect->canProcessNow(), "refused processing is never reported ready");
+	}
+}
+
+TEST_CASE(Vst3HostTests, bringUpRetainsTheInitializationExceptionText)
+{
+	auto library = loadScenarioLibrary(L"BringUpThrow.vst3", testvst3::mode::throwSecondInitialize);
+	auto first = VSTPluginInstance::create(library, VSTPluginInstance::ProcessLevel::User);
+	harness.require(first->initialize(), "the first initialization succeeds");
+	auto second = VSTPluginInstance::create(library, VSTPluginInstance::ProcessLevel::User);
+	const auto result = vst::bringUpInstance(*second);
+	harness.expectTrue(result.step == vst::BringUpStep::Initialize && result.failure == vst::BringUpFailure::CppException
+		&& result.exceptionText == "second component refused initialization", "the C++ failure preserves what()");
+}
+
+TEST_CASE(Vst3HostTests, theFilterFactoryRetriesModuleRefusalsButNotFaults)
+{
+	VSTPluginFilterFactory factory;
+	test::checkModuleQuarantine(harness, L"Filter-", [&](const wstring& bundle) {
+		wstring command = L"VSTPlugin";
+		wstring parameters = L"Library \"" + bundle + L"\"";
+		auto line = factory.createFilter(L"module-reload.txt", command, parameters);
+		if (!line.filters.empty())
+			line.filters.front()->initialize(48000.0f, 4, {L"L", L"R"});
+	});
+}
+
+#ifndef __SANITIZE_ADDRESS__
+TEST_CASE(Vst3HostTests, repeatedLoadsOfTheSameFaultingLineLeakOnlyOneAllocation)
+{
+	const auto library = loadScenarioLibrary(L"FaultAllocationBundle.vst3", testvst3::mode::faultAllocation);
+	const auto attempts = reinterpret_cast<int (*)()>(GetProcAddress(
+		GetModuleHandleW(testvst3::mode::faultAllocation), "GetAllocationAttempts"));
+	harness.require(attempts != nullptr, "the fixture counts initialization attempts");
+	struct Usage { SIZE_T bytes; DWORD handles; };
+	const auto measure = [&harness] {
+		PROCESS_MEMORY_COUNTERS_EX counters{};
+		DWORD handles = 0;
+		harness.require(GetProcessMemoryInfo(GetCurrentProcess(),
+			reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&counters), sizeof(counters)) != FALSE
+			&& GetProcessHandleCount(GetCurrentProcess(), &handles), "process counters are available");
+		return Usage{counters.PrivateUsage, handles};
+	};
+	VSTPluginFilterFactory factory;
+	wstring command = L"VSTPlugin";
+	wstring parameters = L"Library \"" + library->getLibPath() + L"\"";
+	const Usage before = measure();
+	Usage after{};
+	for (int n = 1; n <= 200; ++n)
+	{
+		{
+			auto line = factory.createFilter(L"fault-reload.txt", command, parameters);
+			harness.require(line.filters.size() == 1, "a faulting line still produces a filter");
+			line.filters.front()->initialize(48000.0f, 4, {L"L", L"R"});
+			double in = 0.25, outLeft = 0.0, outRight = 0.0;
+			double* inputs[] = {&in, &in};
+			double* outputs[] = {&outLeft, &outRight};
+			line.filters.front()->process(outputs, inputs, 1);
+			harness.expectTrue(outLeft == in && outRight == in, "a repeated fault passes both channels through");
+		}
+		if (n % 50 == 0)
+		{
+			after = measure();
+			std::printf("VST reloads=%d private=%zu -> %zu bytes/reload=%.2f handles=%lu -> %lu attempts=%d\n",
+				n, before.bytes, after.bytes, (static_cast<double>(after.bytes) - before.bytes) / n,
+				before.handles, after.handles, attempts());
+		}
+	}
+	harness.expectEqual(attempts(), 1, "200 unchanged reloads initialize the faulting plug-in once");
+	harness.expectTrue(after.bytes < before.bytes + 3 * 4 * 1024 * 1024,
+		"200 unchanged reloads grow private bytes by less than 12 MiB");
+}
+
+TEST_CASE(Vst3HostTests, aProcessFaultBlocksTheNextFilterBeforeTheFirstIsDestroyed)
+{
+	const wstring mode = wstring(L"Overlap-") + testvst3::mode::faultProcess;
+	const auto library = loadScenarioLibrary(L"OverlapBundle.vst3", mode.c_str());
+	const auto attempts = reinterpret_cast<unsigned (*)()>(GetProcAddress(
+		GetModuleHandleW(mode.c_str()), "GetComponentInitializeCount"));
+	harness.require(attempts != nullptr, "the fixture counts component initializations");
+	VSTPluginFilterFactory factory;
+	const auto load = [&](const wstring& state) {
+		wstring command = L"VSTPlugin", parameters = L"Library \"" + library->getLibPath() + L"\"" + state;
+		auto line = factory.createFilter(L"overlap.txt", command, parameters);
+		harness.require(line.filters.size() == 1, "the line retains a filter for pass-through");
+		line.filters.front()->initialize(48000.0f, 4, {L"L", L"R"});
+		return std::move(line.filters.front());
+	};
+	auto first = load(L"");
+	harness.requireEqual(attempts(), 1u, "the first filter initializes the component");
+	double left = 0.25, right = -0.5, outLeft = 0.0, outRight = 0.0;
+	double* input[] = {&left, &right};
+	double* output[] = {&outLeft, &outRight};
+	first->process(output, input, 1);
+	harness.expectTrue(outLeft == left && outRight == right, "the faulting block passes through");
+	auto next = load(L"");
+	harness.expectEqual(attempts(), 1u, "a process fault blocks reinitialization before the old filter is destroyed");
+	outLeft = outRight = 0.0;
+	next->process(output, input, 1);
+	harness.expectTrue(outLeft == left && outRight == right, "the replacement filter passes both channels through");
+	auto changed = load(L" Gain 0.25");
+	harness.expectEqual(attempts(), 2u, "a different state still initializes while both filters are alive");
+	first.reset();
+	next.reset();
+	auto later = load(L"");
+	harness.expectEqual(attempts(), 2u, "the fault remains recorded after the last matching filter is destroyed");
+}
+
+TEST_CASE(Vst3HostTests, aPrepareFaultNeverCallsVst3TerminateOrRelease)
+{
+	for (const wchar_t* mode : {testvst3::mode::throwPrepare, testvst3::mode::faultPrepare})
+	{
+		auto library = loadScenarioLibrary((wstring(L"Prepare-") + mode).c_str(), mode);
+		const auto teardowns = reinterpret_cast<int (*)()>(GetProcAddress(
+			GetModuleHandleW(mode), "GetFaultedTeardownCount"));
+		harness.require(teardowns != nullptr, "the VST3 fixture counts teardown after a fault");
+		auto effect = VSTPluginInstance::create(library, VSTPluginInstance::ProcessLevel::Realtime);
+		bool restored = false;
+		vst::ProcessingSetup setup{48000.0f, 4, VSTPluginInstance::InputWidth::Double, {},
+			[&] { restored = true; return effect->writeToEffect({}, {}); }, true, true};
+		const auto result = vst::bringUpInstance(*effect, {true, nullptr, &setup});
+		const auto failure = mode == testvst3::mode::throwPrepare ? vst::BringUpFailure::CppException
+			: vst::BringUpFailure::StructuredException;
+		harness.expectTrue(result.step == vst::BringUpStep::Prepare && result.failure == failure
+			&& result.containedByInstance, "the fixture faults during VST3 preparation");
+		harness.expectFalse(restored, "allowUnprepared permits a refusal but not a fault");
+		effect->stopProcessingSafely();
+		effect.reset();
+		harness.expectEqual(teardowns(), 0, "teardown never calls terminate or release on the faulted VST3 component");
+	}
+}
+
+TEST_CASE(Vst3HostTests, aLatencyFaultAfterRestorePassesAudioThroughAndLogsOnce)
+{
+	auto library = loadScenarioLibrary(L"LatencyFaultBundle.vst3", testvst3::mode::faultLatency);
+	FILE* logFile = nullptr;
+	harness.require(tmpfile_s(&logFile) == 0 && logFile != nullptr, "latency fault log opens");
+	Logging::useStream(logFile, false, true, false);
+	{
+		VSTPluginFilter filter(library, encodeState({testvst3::stateMagic, 0.25}), {});
+		const auto result = pluginCallGuarded([&] { filter.initialize(48000.0f, 4, {L"L", L"R"}); });
+		harness.expectTrue(static_cast<bool>(result), "the restored latency query must not let an access violation escape initialize");
+		if (result)
+		{
+			double left = 1.0, right = -0.5, outLeft = 0.0, outRight = 0.0;
+			double* input[] = {&left, &right};
+			double* output[] = {&outLeft, &outRight};
+			filter.process(output, input, 1);
+			harness.expectTrue(outLeft == left && outRight == right, "a latency fault bypasses the restored gain");
+		}
+	}
+	Logging::useStream(stdout, true, true, false);
+	std::rewind(logFile);
+	wstring log;
+	wchar_t text[1024] = {};
+	while (std::fgetws(text, 1024, logFile))
+		log.append(text);
+	std::fclose(logFile);
+	const wstring message = library->getLibPath() + L" crashed while reporting its latency";
+	const auto first = log.find(message);
+	harness.expectTrue(first != wstring::npos && log.find(message, first + 1) == wstring::npos,
+		"a single latency crash log identifies the plug-in");
+}
+#endif
+
 TEST_CASE(Vst3HostTests, testEngineFaultContainment)
 {
+#ifndef __SANITIZE_ADDRESS__
+	test::TestDirectory files(L"Vst3InitializationFaults");
+	const wstring baseline = files.trackFile(L"baseline.txt");
+	std::ofstream(baseline, std::ios::binary) << "Preamp: 0 dB\n";
+	for (const wchar_t* mode : {testvst3::mode::faultInitialize, testvst3::mode::faultControllerInitialize,
+		testvst3::mode::faultCreateInstance, testvst3::mode::faultInitDll, testvst3::mode::faultGetPluginFactory,
+		testvst3::mode::faultNegotiation})
+	{
+		const wstring bundle = prepareBundle(exeDirectory(), (wstring(L"Engine-") + mode).c_str(), mode);
+		harness.require(!bundle.empty(), "VST3 startup fault bundle is assembled");
+		const wstring configPath = files.trackFile(wstring(mode) + L".txt");
+		const wstring logPath = files.trackFile(wstring(mode) + L".log");
+		std::ofstream(configPath, std::ios::binary) << "Copy: 1=0.5*1 2=0.5*2\nVSTPlugin: Library \""
+			<< wintext::toNarrowString(bundle, CP_UTF8) << "\" Gain 0.25\nCopy: 1=0.5*1 2=0.5*2\n";
+		Logging::useFile(logPath, false, true, false);
+		{
+			FilterEngine engine;
+			EngineSetup setup{EngineHost::Test};
+			setup.inputChannelCount = setup.realChannelCount = setup.outputChannelCount = 2;
+			setup.maxFrameCount = 1024;
+			setup.customPath = baseline;
+			engine.initialize(setup);
+			std::vector<double> input(2 * 1024, 1.0), output(input.size());
+			engine.process(output.data(), input.data(), 1024);
+			harness.expectTrue(engine.loadConfig(configPath), "a faulting VST3 line does not reject the configuration");
+			engine.process(output.data(), input.data(), 1024);
+			engine.process(output.data(), input.data(), 1024);
+			harness.expectTrue(std::all_of(output.begin(), output.end(), [](double sample) { return sample == 0.25; }),
+				"both Copy lines still apply and the faulted VST3 does not apply its gain");
+		}
+		Logging::useStream(stdout, true, true, false);
+		std::ifstream stream(logPath, std::ios::binary);
+		const std::string log{std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>()};
+		const char* reason = mode == testvst3::mode::faultNegotiation
+			? "could not negotiate: structured exception" : "structured exception during initialization";
+		const size_t first = log.find(reason);
+		harness.expectTrue(first != std::string::npos && log.find(reason, first + 1) == std::string::npos,
+			"the load log identifies the structured exception once at the failed step");
+	}
+	files.removeAll();
+#endif
 	for (const wchar_t* mode : {L"FaultProcess.vst3", L"FaultActive.vst3", L"FaultState.vst3"})
 	{
 		const wstring bundle = prepareBundle(exeDirectory(), (wstring(L"Audit-") + mode).c_str(), mode);
@@ -558,6 +821,12 @@ TEST_CASE(Vst3HostTests, testEngineFaultContainment)
 			log.append(text);
 		Logging::useStream(stdout, true, true, false);
 		std::fclose(logFile);
+		if (wcscmp(mode, testvst3::mode::faultProcess) == 0)
+		{
+			const auto teardowns = reinterpret_cast<int (*)()>(GetProcAddress(
+				GetModuleHandleW(mode), "GetFaultedTeardownCount"));
+			harness.expectTrue(teardowns && teardowns() == 0, "cleanup detaches a VST3 that faulted in process");
+		}
 		const wchar_t* marker = wcscmp(mode, L"FaultProcess.vst3") == 0
 			? L"crashed during audio processing" : L"crashed while preparing for processing";
 		const size_t first = log.find(marker);
@@ -702,28 +971,6 @@ TEST_CASE(Vst3HostTests, testConsecutiveStackOverflowsAreContained)
 #endif
 }
 
-TEST_CASE(Vst3HostTests, testProcessingFailureResults)
-{
-	for (const wchar_t* mode : {L"RejectSetup.vst3", L"RejectActive.vst3", L"RejectProcessing.vst3"})
-	{
-		const wstring bundle = prepareBundle(exeDirectory(), (wstring(L"Audit-") + mode).c_str(), mode);
-		auto library = VSTPluginLibrary::getInstance(bundle);
-		harness.require(VSTPluginLibrary::load(bundle).succeeded(), "lifecycle refusal fixture loads");
-		auto instance = VSTPluginInstance::create(library, VSTPluginInstance::ProcessLevel::Realtime);
-		harness.require(instance->initialize(), "lifecycle refusal instance initializes");
-		harness.require(instance->negotiate({}).accepted, "lifecycle refusal buses negotiate");
-		const bool prepared = instance->prepareForProcessing(48000.0f, 16);
-		if (wcscmp(mode, L"RejectSetup.vst3") == 0)
-			harness.expectFalse(prepared, "setupProcessing refusal reaches prepareForProcessing");
-		else
-		{
-			harness.require(prepared, "activation refusal fixture prepares");
-			harness.expectFalse(instance->startProcessing(), "setActive/setProcessing refusal reaches startProcessing");
-		}
-		harness.expectFalse(instance->canProcessNow(), "refused processing is never reported ready");
-	}
-}
-
 wstring encodeBytes(const std::vector<char>& bytes)
 {
 	wstring encoded;
@@ -844,7 +1091,7 @@ TEST_CASE(Vst3HostTests, testRestoreBeyondEditRing)
 	restored.gain = 0.625;
 	wstring chunk;
 	std::unordered_map<wstring, float> parameters;
-	instance.readFromEffect(chunk, parameters);
+	harness.expectTrue(instance.readFromEffect(chunk, parameters), "the live plug-in returns its state");
 	harness.expectTrue(chunk == encodeState(restored),
 		"the value after the 1023rd restored parameter is applied");
 }
@@ -874,9 +1121,9 @@ TEST_CASE(Vst3HostTests, testEditorEditWithoutZeroSampleFlush)
 	HWND pluginWindow = hostWindow != nullptr ? GetWindow(hostWindow, GW_CHILD) : nullptr;
 	harness.require(pluginWindow != nullptr, "flush-ignoring editor creates its child window");
 	wstring automatedChunk;
-	instance.setAutomateFunc([&instance, &automatedChunk]() {
+	instance.setAutomateFunc([&instance, &harness, &automatedChunk]() {
 		std::unordered_map<wstring, float> parameters;
-		instance.readFromEffect(automatedChunk, parameters);
+		harness.expectTrue(instance.readFromEffect(automatedChunk, parameters), "the live plug-in returns its state");
 	});
 	SendMessageW(pluginWindow, WM_APP + 77, 0, 0);
 	PluginState edited;
@@ -935,7 +1182,7 @@ TEST_CASE(Vst3HostTests, testEditRaisedInsideGetStateIsOnlyQueued)
 		++automateDepth;
 		deepestAutomateDepth = std::max(deepestAutomateDepth, automateDepth);
 		std::unordered_map<wstring, float> legacyParameters;
-		instance->readFromEffect(automatedChunk, legacyParameters);
+		harness.expectTrue(instance->readFromEffect(automatedChunk, legacyParameters), "the live plug-in returns its state");
 		VSTPluginInstance::WritableParameterValues parameters;
 		instance->readWritableParameterValues(parameters);
 		--automateDepth;
@@ -980,7 +1227,7 @@ TEST_CASE(Vst3HostTests, testUntouchedVst3PanelsDoNotStoreState)
 
 		wstring committedChunk;
 		std::unordered_map<wstring, float> committedLegacyParameters;
-		instance->readFromEffect(committedChunk, committedLegacyParameters);
+		harness.expectTrue(instance->readFromEffect(committedChunk, committedLegacyParameters), "the live plug-in returns its state");
 		VSTPluginInstance::WritableParameterValues committedParameters;
 		const bool semanticAvailable = instance->readWritableParameterValues(committedParameters);
 		uint64_t committedSequence = instance->parameterEditSequence();
@@ -988,7 +1235,7 @@ TEST_CASE(Vst3HostTests, testUntouchedVst3PanelsDoNotStoreState)
 		const auto readAsAutoApply = [&]() {
 			wstring chunk;
 			std::unordered_map<wstring, float> legacyParameters;
-			instance->readFromEffect(chunk, legacyParameters);
+			harness.expectTrue(instance->readFromEffect(chunk, legacyParameters), "the live plug-in returns its state");
 			VSTPluginInstance::WritableParameterValues parameters;
 			const bool currentSemanticAvailable = instance->readWritableParameterValues(parameters);
 			const uint64_t sequence = instance->parameterEditSequence();
@@ -1275,9 +1522,9 @@ TEST_CASE(Vst3HostTests, testStateRoundTripAndNativeEditor)
 	instance.setSizeWindowFunc(nullptr);
 	wstring automatedChunk;
 	int automateCallCount = 0;
-	instance.setAutomateFunc([&instance, &automatedChunk, &automateCallCount]() {
+	instance.setAutomateFunc([&instance, &harness, &automatedChunk, &automateCallCount]() {
 		std::unordered_map<wstring, float> automatedParameters;
-		instance.readFromEffect(automatedChunk, automatedParameters);
+		harness.expectTrue(instance.readFromEffect(automatedChunk, automatedParameters), "the live plug-in returns its state");
 		automateCallCount++;
 	});
 	SendMessageW(pluginWindow, WM_APP + 77, 0, 0);
@@ -1337,7 +1584,7 @@ TEST_CASE(Vst3HostTests, testStateRoundTripAndNativeEditor)
 	instance.stopProcessing();
 	wstring liveEditChunk;
 	std::unordered_map<wstring, float> liveEditParameters;
-	instance.readFromEffect(liveEditChunk, liveEditParameters);
+	harness.expectTrue(instance.readFromEffect(liveEditChunk, liveEditParameters), "the live plug-in returns its state");
 	PluginState liveEdited;
 	liveEdited.gain = 0.75;
 	harness.expectTrue(liveEditChunk == encodeState(liveEdited),
@@ -1350,7 +1597,7 @@ TEST_CASE(Vst3HostTests, testStateRoundTripAndNativeEditor)
 	SendMessageW(pluginWindow, WM_APP + 78, 0, 0);
 	wstring componentAndControllerState;
 	std::unordered_map<wstring, float> controllerStateParameters;
-	instance.readFromEffect(componentAndControllerState, controllerStateParameters);
+	harness.expectTrue(instance.readFromEffect(componentAndControllerState, controllerStateParameters), "the live plug-in returns its state");
 	harness.expectTrue(!componentAndControllerState.empty() && componentAndControllerState != componentOnlyState,
 		"VST3 controller-private state is saved with component state");
 	VSTPluginInstance::WritableParameterValues parametersAfterPrivateEdit;
@@ -1407,7 +1654,7 @@ TEST_CASE(Vst3HostTests, testStateRoundTripAndNativeEditor)
 		"VST3 controller-private state restores in a new native editor");
 	wstring controllerOnlyState;
 	std::unordered_map<wstring, float> controllerOnlyParameters;
-	controllerStateInstance.readFromEffect(controllerOnlyState, controllerOnlyParameters);
+	harness.expectTrue(controllerStateInstance.readFromEffect(controllerOnlyState, controllerOnlyParameters), "the live plug-in returns its state");
 	harness.expectTrue(!controllerOnlyState.empty() && controllerOnlyParameters.empty(),
 		"controller state and parameters are saved when component state is unavailable");
 	controllerStateInstance.stopEditing();
@@ -2443,7 +2690,7 @@ TEST_CASE(Vst3HostTests, testRestoringParametersWithoutAControllerReachesTheProc
 	harness.expectEqual(receivedChanges() - before, 1, "the restored parameter reaches the processor queue");
 	wstring chunk;
 	std::unordered_map<wstring, float> parameters;
-	instance->readFromEffect(chunk, parameters);
+	harness.expectTrue(instance->readFromEffect(chunk, parameters), "the live plug-in returns its state");
 	PluginState restored;
 	restored.gain = 0.625;
 	harness.expectTrue(chunk == encodeState(restored),

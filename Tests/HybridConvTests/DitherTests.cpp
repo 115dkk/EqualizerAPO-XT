@@ -33,7 +33,8 @@ void expectCommand(const std::wstring& parameters, DitherAlgorithm algorithm,
 	unsigned depth, const std::wstring& serialized)
 {
 	DitherCommand command;
-	harness.require(DitherCommand::parse(L"Dither", parameters, command),
+	std::wstring error;
+	harness.require(DitherCommand::parse(L"Dither", parameters, command, error),
 		"Dither command is recognized");
 	harness.require(command.valid, "valid Dither parameters are accepted");
 	harness.expectEqual(static_cast<int>(command.algorithm), static_cast<int>(algorithm),
@@ -46,10 +47,11 @@ void expectCommand(const std::wstring& parameters, DitherAlgorithm algorithm,
 void expectMalformed(const std::wstring& parameters, DitherProblem problem)
 {
 	DitherCommand command;
-	harness.require(DitherCommand::parse(L"Dither", parameters, command),
-		"malformed Dither line is still recognized");
+	std::wstring error;
+	harness.require(!DitherCommand::parse(L"Dither", parameters, command, error),
+		"a malformed Dither line fails to parse");
 	harness.expectFalse(command.valid, "malformed Dither parameters are rejected");
-	harness.expectFalse(command.error.empty(), "malformed Dither parameters have a reason");
+	harness.expectTrue(!error.empty() && command.error == error, "malformed Dither parameters have a reason");
 	// The Editor translates the reason by this code (DitherCardModel).
 	harness.expect(command.problem == problem, "malformed Dither parameters name the right problem");
 }
@@ -360,7 +362,8 @@ TEST_CASE(HybridConvTests, testDitherCommandContract)
 	expectCommand(L"oFf 24", DitherAlgorithm::Off, 24, L"Off");
 
 	DitherCommand notDither;
-	harness.expectFalse(DitherCommand::parse(L"Preamp", L"TPDF 16", notDither),
+	std::wstring error;
+	harness.expectFalse(DitherCommand::parse(L"Preamp", L"TPDF 16", notDither, error),
 		"Dither parser leaves other commands alone");
 
 	expectMalformed(L"", DitherProblem::MissingAlgorithm);
@@ -468,6 +471,19 @@ TEST_CASE(HybridConvTests, testAirwindowsPortsMatchDoublePaths)
 		"Naturalize 24-bit");
 	expectAirwindowsMatch<dither::NaturalizeDitherKernel, ReferenceNaturalize>(16,
 		"Naturalize 16-bit with the scale substitution");
+}
+
+TEST_CASE(HybridConvTests, testDitherOutputsExactSilenceAtMinus120Dbfs)
+{
+	DitherFilter filter(DitherAlgorithm::Tpdf, 24, 1);
+	filter.initialize(48000.0f, 2, {L"L"});
+	double input[] = {1e-6, -1e-6};
+	double output[] = {1.0, 1.0};
+	double* inputs[] = {input};
+	double* outputs[] = {output};
+	filter.process(outputs, inputs, 2);
+	harness.expectEqual(output[0], 0.0, "positive threshold sample becomes exact zero");
+	harness.expectEqual(output[1], 0.0, "negative threshold sample becomes exact zero");
 }
 
 TEST_CASE(HybridConvTests, testDitherSilenceAndRestart)

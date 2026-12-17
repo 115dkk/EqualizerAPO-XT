@@ -154,7 +154,5 @@ QAbstractFileIconProvider* RackSkin::fileIconProvider(const SkinTokens& tokens) 
 {
 	// The shelf objects behind the machine: skeuomorphic folder/file
 	// pictograms.
-	static RackFileIconProvider iconProvider;
-	iconProvider.updateTokens(tokens);
-	return &iconProvider;
+	return sharedFileIconProvider<RackFileIconProvider>(tokens);
 }

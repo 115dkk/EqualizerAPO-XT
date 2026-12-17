@@ -113,7 +113,7 @@ QJsonArray toolDefinitions()
 		{ "latencyFramesByChannel", arrayOf(integer) },
 		{ "output", objectSchema({ { "peakDb", number }, { "samplesAboveFullScale", integer } }) },
 		{ "skippedLines", arrayOf(text) }, { "loadMs", number }, { "bufferMs", arrayOf(number) } });
-	const auto response = objectSchema({ { "saved", flag }, { "wavPath", text }, { "includeFile", text },
+	const auto response = objectSchema({ { "saved", flag }, { "wavPath", text }, { "includeFile", text }, { "includePath", text },
 		{ "includeLine", text }, { "reachedLimit", flag }, { "skippedLines", arrayOf(text) } });
 
 	const auto frames = integerRange(16, 65536);
@@ -132,20 +132,27 @@ QJsonArray toolDefinitions()
 	measure["bufferFrames"] = override;
 	QJsonObject save = common;
 	save["bufferFrames"] = override;
-	save["wavPath"] = QJsonObject{ { "type", "string" }, { "description", "Absolute output path ending in .wav, without % or ` in the file name. Replaces an existing WAV." } };
+	save["wavPath"] = QJsonObject{ { "type", "string" }, { "description", "Absolute output path ending in .wav, without % or ` in the file name. Existing names get a number, starting at (2)." } };
 	save["maxSeconds"] = QJsonObject{ { "type", "number" }, { "minimum", 1 }, { "maximum", 60 }, { "default", 10 } };
 	const QJsonObject exclusive{ { "required", QJsonArray{ "device", "format" } } };
+	const QString loads = QStringLiteral(" VSTPlugin lines load the plug-ins they name into this process. Include lines read the files they name.");
 	return {
 		QJsonObject{ { "name", "list_devices" },
+			{ "annotations", QJsonObject{ { "readOnlyHint", true }, { "destructiveHint", false },
+				{ "idempotentHint", true }, { "openWorldHint", false } } },
 			{ "description", "List playback and recording devices. installed means Equalizer APO XT processes the device." },
 			{ "inputSchema", QJsonObject{ { "type", "object" }, { "additionalProperties", false } } },
 			{ "outputSchema", objectSchema({ { "devices", arrayOf(device) } }) } },
 		QJsonObject{ { "name", "measure" },
-			{ "description", "Time a test signal through the configuration without playing sound. Returns the benchmark record." },
+			{ "description", "Time a test signal through the configuration without playing sound. Returns the benchmark record." + loads },
+			{ "annotations", QJsonObject{ { "readOnlyHint", false }, { "destructiveHint", true },
+				{ "idempotentHint", false }, { "openWorldHint", true } } },
 			{ "inputSchema", QJsonObject{ { "type", "object" }, { "properties", measure }, { "additionalProperties", false }, { "not", exclusive } } },
 			{ "outputSchema", record } },
 		QJsonObject{ { "name", "save_impulse_response" },
-			{ "description", "Save the configuration's impulse response as a WAV and a companion text file. Use includeLine to load that file from the same folder." },
+			{ "description", "Save the configuration's impulse response without replacing files. wavPath and includePath give the actual WAV and text paths. Use includeLine to load the text file from the same folder." + loads },
+			{ "annotations", QJsonObject{ { "readOnlyHint", false }, { "destructiveHint", false },
+				{ "idempotentHint", false }, { "openWorldHint", true } } },
 			{ "inputSchema", QJsonObject{ { "type", "object" }, { "properties", save }, { "additionalProperties", false },
 				{ "required", QJsonArray{ "wavPath" } }, { "not", exclusive } } },
 			{ "outputSchema", response } }
@@ -487,6 +494,13 @@ public:
 
 	void receive(const QByteArray& line);
 	void refuseLine();
+	void inputClosed()
+	{
+		// Arm the timeout on the reader: a plug-in can block Qt before
+		// it receives the queued finish (audit #669 TD-159).
+		runner.beginShutdown();
+		QMetaObject::invokeMethod(this, &Server::finish, Qt::QueuedConnection);
+	}
 	void finish();
 
 private:
@@ -743,7 +757,7 @@ void Server::startNext()
 		{
 			total = 100;
 			runner.startResponse(target.impulseRequest(frames, active.args.value("maxSeconds").toDouble(10)),
-				active.args.value("wavPath").toString());
+				active.args.value("wavPath").toString(), BenchRunner::SaveMode::NewFiles);
 		}
 		if (!active.token.isUndefined())
 		{
@@ -803,7 +817,8 @@ void Server::responseFinished()
 			QJsonArray skipped;
 			for (const auto& note : response.skippedLines)
 				skipped.append(QString::fromStdWString(eapo::bench::describeLine(note)));
-			success(active.request, { { "saved", true }, { "wavPath", active.args.value("wavPath") }, { "includeFile", response.includeName },
+			success(active.request, { { "saved", true }, { "wavPath", response.wavPath }, { "includeFile", response.includeName },
+				{ "includePath", response.includePath },
 				{ "includeLine", "Include: " + response.includeName }, { "reachedLimit", response.reachedLimit }, { "skippedLines", skipped } });
 		}
 		else if (response.stopped)
@@ -884,7 +899,7 @@ void readLines(std::stop_token stop, Server& server, Inbox& inbox)
 			position = end + 1;
 		}
 	}
-	QMetaObject::invokeMethod(&server, &Server::finish, Qt::QueuedConnection);
+	server.inputClosed();
 }
 }
 

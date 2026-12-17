@@ -30,6 +30,7 @@ public:
 	void load(const QString& parameters);
 	// The device's own channels: names the line may not take.
 	void setDeviceChannels(std::vector<std::wstring> channels);
+	const std::vector<std::wstring>& getDeviceChannels() const { return deviceChannels; }
 
 	const QStringList& names() const { return list; }
 	NewChannelCommand::Problem problem(const QString& name) const;

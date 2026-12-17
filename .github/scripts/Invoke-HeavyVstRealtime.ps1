@@ -373,7 +373,11 @@ function Install-SecretPlugin([string] $source, [string] $label, [string] $expec
     # (TECH_DEBT_AUDIT TD-114).
     if ($pinSecret -and $value -match '^https?://') {
         if ([string]::IsNullOrWhiteSpace($expectedSha256)) {
-            Write-Host "::notice::the $label download is not held to a hash; set the $pinSecret secret to the SHA-256 of the $label download to pin it"
+            # audit #669, question 10: a download that is to be pinned and has no
+            # hash is not run. An installer out of an unchecked address would run
+            # on the runner with nothing to say it is the file that was reviewed.
+            Write-Host "::error title=heavy-vst infrastructure::the $label download is not held to a hash, so nothing from it was run; set the $pinSecret secret to the SHA-256 of the $label download"
+            exit $InfrastructureExitCode
         } elseif ((Get-FileHash -LiteralPath $payload -Algorithm SHA256).Hash -ne $expectedSha256.Trim().ToUpperInvariant()) {
             Write-Host "::error title=heavy-vst infrastructure::the $label download does not match the pinned SHA-256; nothing from it was run"
             exit $InfrastructureExitCode

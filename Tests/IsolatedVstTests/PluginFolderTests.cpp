@@ -4,20 +4,15 @@
 	SPDX-License-Identifier: GPL-2.0-or-later
 */
 #include "Tests/TestHarness.h"
+#include "Tests/PluginFolderTests/PluginFolderFixtures.h"
 #include "vst/isolated/PluginFile.h"
 #include "vst/isolated/PluginFolder.h"
 #include "vst/isolated/EditSession.h"
 
-#include <algorithm>
-#include <chrono>
-#include <cstdio>
-#include <cstdlib>
-#include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <map>
 #include <stdexcept>
-#include <string_view>
 #include <sys/stat.h>
 #include <unistd.h>
 #include <vector>
@@ -25,31 +20,7 @@
 namespace
 {
 using namespace eapo::vst::isolated;
-namespace fs = std::filesystem;
-using Bytes = std::vector<unsigned char>;
-
-class TemporaryFolder
-{
-public:
-	TemporaryFolder()
-	{
-		const char* tmp = std::getenv("TMPDIR");
-		if (!tmp || !*tmp)
-			throw std::runtime_error("set TMPDIR for plug-in folder tests");
-		std::string pattern = std::string(tmp) + "/plugin-folder-XXXXXX";
-		if (!mkdtemp(pattern.data()))
-			throw std::runtime_error("cannot create plug-in test directory");
-		path = pattern;
-	}
-	~TemporaryFolder()
-	{
-		std::error_code error;
-		fs::remove_all(path, error);
-	}
-	TemporaryFolder(const TemporaryFolder&) = delete;
-	TemporaryFolder& operator=(const TemporaryFolder&) = delete;
-	fs::path path;
-};
+using namespace test::pluginFolder;
 
 std::string fixture(bool vst3)
 {
@@ -63,166 +34,6 @@ Bytes readBytes(const fs::path& path)
 	if (!stream)
 		throw std::runtime_error("cannot read test input");
 	return {std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>()};
-}
-
-void writeBytes(const fs::path& path, const Bytes& bytes)
-{
-	std::ofstream stream(path, std::ios::binary);
-	stream.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
-	if (!stream)
-		throw std::runtime_error("cannot write test input");
-}
-
-void put(Bytes& bytes, size_t offset, uint64_t value, unsigned count)
-{
-	for (unsigned i = 0; i < count; ++i)
-		bytes.at(offset + i) = static_cast<unsigned char>(value >> (8 * i));
-}
-
-Bytes synthetic(const std::string& runtime = "libc.so.6", bool both = false, bool legacy = false)
-{
-	Bytes bytes(1024);
-	put(bytes, 0, 0x464c457f, 4);
-	put(bytes, 4, 2, 1);
-	put(bytes, 5, 1, 1);
-	put(bytes, 6, 1, 1);
-	put(bytes, 16, 3, 2);
-	put(bytes, 18, 183, 2);
-	put(bytes, 20, 1, 4);
-	put(bytes, 32, 64, 8);
-	put(bytes, 52, 64, 2);
-	put(bytes, 54, 56, 2);
-	put(bytes, 56, 2, 2);
-	// A sectionless shared object: one PT_LOAD maps the whole file and
-	// PT_DYNAMIC supplies its string and symbol tables without a hash table.
-	put(bytes, 64, 1, 4);
-	put(bytes, 80, 0x10000, 8);
-	put(bytes, 96, bytes.size(), 8);
-	put(bytes, 104, bytes.size(), 8);
-	put(bytes, 120, 2, 4);
-	put(bytes, 128, 176, 8);
-	put(bytes, 136, 0x10000 + 176, 8);
-	put(bytes, 152, 96, 8);
-	put(bytes, 160, 96, 8);
-	std::string strings(1, '\0');
-	strings += runtime;
-	strings += '\0';
-	const size_t vst2Name = strings.size();
-	strings += legacy ? "main" : "VSTPluginMain";
-	strings += '\0';
-	const size_t vst3Name = strings.size();
-	strings += "GetPluginFactory";
-	strings += '\0';
-	for (size_t i = 0; i < strings.size(); ++i)
-		bytes[400 + i] = static_cast<unsigned char>(strings[i]);
-	put(bytes, 176, 1, 8); put(bytes, 184, 1, 8);
-	put(bytes, 192, 5, 8); put(bytes, 200, 0x10000 + 400, 8);
-	put(bytes, 208, 6, 8); put(bytes, 216, 0x10000 + 280, 8);
-	put(bytes, 224, 10, 8); put(bytes, 232, strings.size(), 8);
-	put(bytes, 240, 11, 8); put(bytes, 248, 24, 8);
-	put(bytes, 304, vst2Name, 4);
-	put(bytes, 308, 0x12, 1);
-	put(bytes, 310, 1, 2);
-	put(bytes, 312, 0x10000 + 900, 8);
-	if (both)
-	{
-		put(bytes, 328, vst3Name, 4);
-		put(bytes, 332, 0x12, 1);
-		put(bytes, 334, 1, 2);
-	}
-	return bytes;
-}
-
-void mapWholeFile(Bytes& bytes)
-{
-	put(bytes, 96, static_cast<uint64_t>(bytes.size()), 8);
-	put(bytes, 104, static_cast<uint64_t>(bytes.size()), 8);
-}
-
-Bytes longNameSymbols()
-{
-	constexpr size_t symbolOffset = 280;
-	constexpr size_t symbolCount = 300000;
-	constexpr size_t stringSize = size_t{8} << 20;
-	const size_t stringOffset = symbolOffset + symbolCount * 24;
-	auto bytes = synthetic();
-	bytes.resize(stringOffset + stringSize);
-	mapWholeFile(bytes);
-	put(bytes, 200, 0x10000 + stringOffset, 8);
-	put(bytes, 216, 0x10000 + symbolOffset, 8);
-	put(bytes, 232, stringSize, 8);
-	std::fill(bytes.begin() + static_cast<Bytes::difference_type>(symbolOffset),
-		bytes.begin() + static_cast<Bytes::difference_type>(stringOffset), 0);
-	std::fill(bytes.begin() + static_cast<Bytes::difference_type>(stringOffset), bytes.end(), 'x');
-	bytes[stringOffset] = 0;
-	constexpr std::string_view runtime = "libc.so";
-	for (size_t i = 0; i < runtime.size(); ++i)
-		bytes[stringOffset + 1 + i] = static_cast<unsigned char>(runtime[i]);
-	bytes[stringOffset + 1 + runtime.size()] = 0;
-	const size_t longName = 2 + runtime.size();
-	bytes.back() = 0;
-	for (size_t i = 0; i < symbolCount; ++i)
-	{
-		const size_t symbol = symbolOffset + i * 24;
-		put(bytes, symbol, longName, 4);
-		put(bytes, symbol + 4, 0x12, 1);
-		put(bytes, symbol + 6, 1, 2);
-	}
-	return bytes;
-}
-
-Bytes oversizedDynamic()
-{
-	constexpr size_t dynamicOffset = 176;
-	constexpr size_t dynamicSize = (size_t{1} << 20) + 16;
-	auto bytes = synthetic();
-	bytes.resize(dynamicOffset + dynamicSize);
-	mapWholeFile(bytes);
-	put(bytes, 152, dynamicSize, 8);
-	put(bytes, 160, dynamicSize, 8);
-	for (size_t offset = 0; offset + 16 < dynamicSize; offset += 16)
-	{
-		put(bytes, dynamicOffset + offset, 1, 8);
-		put(bytes, dynamicOffset + offset + 8, 1, 8);
-	}
-	put(bytes, dynamicOffset + dynamicSize - 16, 0, 8);
-	put(bytes, dynamicOffset + dynamicSize - 8, 0, 8);
-	return bytes;
-}
-
-Bytes gnuHashSynthetic(bool terminated)
-{
-	constexpr size_t hashOffset = 600;
-	auto bytes = synthetic();
-	if (!terminated)
-		bytes.resize(size_t{12} << 20);
-	mapWholeFile(bytes);
-	// Replace DT_NEEDED with DT_GNU_HASH; the remaining tags and DT_NULL stay put.
-	put(bytes, 176, 0x6ffffef5, 8);
-	put(bytes, 184, 0x10000 + hashOffset, 8);
-	put(bytes, hashOffset, 1, 4); // one bucket
-	put(bytes, hashOffset + 4, 1, 4); // first hashed symbol is index one
-	put(bytes, hashOffset + 8, 1, 4); // one Bloom word
-	put(bytes, hashOffset + 12, 0, 4);
-	put(bytes, hashOffset + 24, 1, 4);
-	put(bytes, hashOffset + 28, terminated ? 1 : 0, 4);
-	return bytes;
-}
-
-struct TimedInspection
-{
-	PluginFileInfo info;
-	double milliseconds = 0;
-};
-
-TimedInspection timedInspect(const fs::path& path, const char* name)
-{
-	const auto started = std::chrono::steady_clock::now();
-	const auto info = inspectPluginFile(path.string());
-	const double milliseconds = std::chrono::duration<double, std::milli>(
-		std::chrono::steady_clock::now() - started).count();
-	std::printf("PLUGIN_FILE_HOSTILE %s %.3f ms\n", name, milliseconds);
-	return {info, milliseconds};
 }
 
 mode_t mode(const fs::path& path)
@@ -241,13 +52,6 @@ Snapshot snapshot(const fs::path& root)
 		result[item.path().lexically_relative(root).string()] = {mode(item.path()), item.is_regular_file() ? readBytes(item.path()) : Bytes{}};
 	return result;
 }
-
-std::string stage(PluginFolder& folder, const Bytes& bytes)
-{
-	const auto path = fs::path(folder.stagingDirectory()) / "picked.so";
-	writeBytes(path, bytes);
-	return path.string();
-}
 }
 
 TEST_CASE(IsolatedVstTests, inspectPluginFiles)
@@ -264,6 +68,12 @@ TEST_CASE(IsolatedVstTests, inspectPluginFiles)
 	TemporaryFolder temp;
 	const auto path = temp.path / "input.so";
 	harness.expect(inspectPluginFile(path.string()).problem == PluginFileProblem::Unreadable, "missing file is unreadable");
+	// A VST3 bundle is a directory; the engine's factory must not read "not a
+	// module" for it and refuse the line (found by review of audit #669 TD-135).
+	const auto bundle = temp.path / "Bundle.vst3";
+	std::filesystem::create_directories(bundle / "Contents");
+	harness.expect(inspectPluginFile(bundle.string()).problem == PluginFileProblem::Unreadable,
+		"a bundle directory is left to the caller, not called a non-module");
 	for (const Bytes& bytes : {Bytes{}, Bytes{'t', 'e', 'x', 't'}})
 	{
 		writeBytes(path, bytes);
@@ -330,52 +140,6 @@ TEST_CASE(IsolatedVstTests, inspectPluginFiles)
 	}
 }
 
-TEST_CASE(IsolatedVstTests, inspectHostilePluginFiles)
-{
-	TemporaryFolder temp;
-	const auto path = temp.path / "hostile.so";
-
-	auto objects = synthetic("libc.so", true);
-	put(objects, 308, 0x11, 1);
-	put(objects, 332, 0x11, 1);
-	writeBytes(path, objects);
-	const auto objectInfo = inspectPluginFile(path.string());
-	harness.expect(objectInfo.problem == PluginFileProblem::NotAPlugin && !objectInfo.vst2 && !objectInfo.vst3,
-		"VST entry-point names on global object symbols are not exports");
-
-	auto unterminatedStrings = synthetic();
-	const size_t stringSize = 1 + std::string("libc.so.6").size() + 1
-		+ std::string("VSTPluginMain").size() + 1 + std::string("GetPluginFactory").size() + 1;
-	unterminatedStrings[400 + stringSize - 1] = 'x';
-	writeBytes(path, unterminatedStrings);
-	harness.expect(inspectPluginFile(path.string()).problem == PluginFileProblem::NotAModule,
-		"a dynamic string table without a trailing NUL is malformed");
-
-	writeBytes(path, longNameSymbols());
-	const auto quadratic = timedInspect(path, "long-names");
-	harness.expect(quadratic.info.problem == PluginFileProblem::NotAPlugin,
-		"300000 symbols pointing at one 8 MiB name are not a plug-in");
-	harness.expect(quadratic.milliseconds < 5000, "long symbol names are inspected within five seconds");
-
-	writeBytes(path, oversizedDynamic());
-	const auto dynamic = timedInspect(path, "oversized-dynamic");
-	harness.expect(dynamic.info.problem == PluginFileProblem::NotAModule,
-		"a dynamic segment larger than one MiB is malformed");
-	harness.expect(dynamic.milliseconds < 5000, "an oversized dynamic segment is rejected within five seconds");
-
-	writeBytes(path, gnuHashSynthetic(false));
-	const auto unterminatedHash = timedInspect(path, "unterminated-gnu-hash");
-	harness.expect(unterminatedHash.info.problem == PluginFileProblem::NotAModule,
-		"a GNU hash chain without a terminating low bit is malformed");
-	harness.expect(unterminatedHash.milliseconds < 5000, "an unterminated GNU hash chain is rejected within five seconds");
-
-	writeBytes(path, gnuHashSynthetic(true));
-	const auto validHash = inspectPluginFile(path.string());
-	harness.expect(validHash.problem == PluginFileProblem::None && validHash.vst2 && !validHash.vst3
-		&& validHash.runtime == PluginRuntime::Unknown,
-		"a well-formed GNU-hash-only VST2 image is identified");
-}
-
 TEST_CASE(IsolatedVstTests, pluginFolderInstallAndRemove)
 {
 	TemporaryFolder temp;
@@ -388,7 +152,7 @@ TEST_CASE(IsolatedVstTests, pluginFolderInstallAndRemove)
 	{
 		const bool vst3 = format != PluginFormat::Vst2;
 		const auto input = readBytes(fixture(vst3));
-		const auto result = folder.install(stage(folder, input), "Same.so", format);
+		const auto result = folder.install(stage(folder, input, "picked.so"), "Same.so", format);
 		harness.require(result.problem == InstallProblem::None, "fixture installs");
 		if (format != PluginFormat::None)
 			installed.push_back(result.entry);
@@ -412,7 +176,7 @@ TEST_CASE(IsolatedVstTests, pluginFolderInstallAndRemove)
 		// rather than merely succeeding when the old file already exists.
 		auto replacement = input;
 		replacement.push_back(0x42);
-		const auto again = folder.install(stage(folder, replacement), "Same.so", format);
+		const auto again = folder.install(stage(folder, replacement, "picked.so"), "Same.so", format);
 		harness.expect(again.problem == InstallProblem::None && readBytes(module) == replacement, "reinstall replaces a read-only module");
 		harness.expectEqual(mode(module), mode_t{0400}, "replacement is read-only before publication");
 	}
@@ -428,15 +192,15 @@ TEST_CASE(IsolatedVstTests, pluginFolderInstallAndRemove)
 		{wrong, InstallProblem::WrongMachine}, {synthetic("libunknown.so"), InstallProblem::NotAPlugin}};
 	for (const auto& [bytes, problem] : rejected)
 	{
-		const auto result = folder.install(stage(folder, bytes), "Same.so");
+		const auto result = folder.install(stage(folder, bytes, "picked.so"), "Same.so");
 		harness.expect(result.problem == problem, "refused import has its specific reason");
 		harness.expect(snapshot(temp.path / "plugins") == before, "refused replacement leaves folder bytes and modes unchanged");
 		harness.expect(fs::is_empty(folder.stagingDirectory()), "refused import consumes staging input");
 	}
-	const auto unsupported = folder.install(stage(folder, synthetic("libc.so")), "Same.so", PluginFormat::Vst3);
+	const auto unsupported = folder.install(stage(folder, synthetic("libc.so"), "picked.so"), "Same.so", PluginFormat::Vst3);
 	harness.expect(unsupported.problem == InstallProblem::NotAPlugin, "requesting an unexported format is refused");
 	harness.expect(snapshot(temp.path / "plugins") == before, "format mismatch consumes input without changing the folder");
-	const auto oversized = stage(folder, {});
+	const auto oversized = stage(folder, {}, "picked.so");
 	fs::resize_file(oversized, uint64_t{512} * 1024 * 1024 + 1);
 	harness.expect(folder.install(oversized, "Same.so").problem == InstallProblem::TooLarge, "folder also rejects oversized staged input");
 	harness.expect(snapshot(temp.path / "plugins") == before, "oversized import leaves no changes");
@@ -453,23 +217,4 @@ TEST_CASE(IsolatedVstTests, pluginFolderInstallAndRemove)
 		harness.expect(folder.remove(entry.path), "read-only installed entry can be removed");
 	harness.expect(folder.entries().empty(), "no installed entries remain");
 	harness.expect(fs::exists(temp.path / "plugins/text.so"), "unmanaged file is not deleted");
-}
-
-TEST_CASE(IsolatedVstTests, pluginSafeNames)
-{
-	const std::vector<std::string> names{"../../x", "a/b", "\"quote\"", "", "...", std::string(300, 'a'), "line\nbreak", "한국어 플러그인.so"};
-	for (const auto& name : names)
-	{
-		const auto safe = PluginFolder::safeName(name);
-		harness.expect(!safe.empty() && safe.front() != '.', "safe name is nonempty and not hidden");
-		harness.expect(safe.find_first_of("/\\\"\r\n\t") == std::string::npos, "safe name contains no config or path delimiters");
-		size_t count = 0;
-		for (const unsigned char ch : safe)
-			if ((ch & 0xc0) != 0x80)
-				++count;
-		harness.expect(count <= 80, "safe name has at most 80 Unicode characters");
-	}
-	harness.expectEqual(PluginFolder::safeName("한국어 플러그인.so"), std::string("한국어 플러그인"), "Korean letters survive sanitization");
-	harness.expectEqual(PluginFolder::safeName("a/b.so"), std::string("ab"), "slash is removed rather than interpreted as a path");
-	harness.expectEqual(PluginFolder::safeName("a\x01" "b.so"), std::string("ab"), "control characters are removed");
 }

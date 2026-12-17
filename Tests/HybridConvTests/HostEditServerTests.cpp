@@ -22,7 +22,10 @@
 #include <windows.h>
 
 #include "../TestHarness.h"
+#include "Tests/LowIntegrityPipeClient.h"
 #include "Tests/Vst3Bundle.h"
+#include "Vst3ModuleFault.h"
+#include "Tests/TestVst3Plugin/TestVst3Protocol.h"
 #include "asio/HostEditServer.h"
 #include "filters/VSTPluginCommand.h"
 #include "platform/windows/WindowsPath.h"
@@ -97,11 +100,11 @@ public:
 	static EditClient connect(const wstring& endpoint)
 	{
 		const wstring pipeName = L"\\\\.\\pipe\\" + endpoint + L".edit";
-		const ULONGLONG deadline = GetTickCount64() + 3000;
+		const ULONGLONG deadline = GetTickCount64() + 20000;
 		while (GetTickCount64() < deadline)
 		{
 			winutil::UniqueHandle pipe(CreateFileW(pipeName.c_str(), GENERIC_READ | GENERIC_WRITE,
-				0, nullptr, OPEN_EXISTING, 0, nullptr));
+				0, nullptr, OPEN_EXISTING, SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION, nullptr));
 			if (pipe)
 				return EditClient(std::move(pipe));
 			WaitNamedPipeW(pipeName.c_str(), 50);
@@ -324,6 +327,201 @@ TEST_CASE(HostEditServerTests, fixturesListSetReadAndRestoreOverTheRealPipe)
 	harness.expect(fixture.waitForSessions(0), "all successful sessions release their host activity");
 }
 
+EditClient openFixture(test::Harness& harness, EditServerFixture& fixture, const wstring& path,
+	const wstring& state, ReplyStatus expected)
+{
+	EditClient client = fixture.connect();
+	harness.require(static_cast<bool>(client), "fixture client connects");
+	hello(harness, client);
+	OpenRequest request{48000.0, 2, 0, toWire(commandText(path, state))};
+	const Frame reply = requireExchange(harness, client, static_cast<uint32_t>(RequestKind::Open),
+		encodeOpenRequest(request), "fixture Open");
+	expectStatus(harness, reply, expected, "Open reports the fixture outcome");
+	return client;
+}
+
+wstring savedState(test::Harness& harness, EditServerFixture& fixture, const wstring& path)
+{
+	EditClient client = openFixture(harness, fixture, path, {}, ReplyStatus::Ok);
+	const Frame reply = requireExchange(harness, client, static_cast<uint32_t>(RequestKind::Read),
+		encodeReadRequest(), "save fixture state");
+	expectStatus(harness, reply, ReplyStatus::Ok, "fixture state is available");
+	const auto state = decodeReadReply(reply.payload);
+	harness.require(state && !state->empty(), "fixture state is not empty");
+	closeSession(harness, client);
+	return fromWire(*state);
+}
+
+TEST_CASE(HostEditServerTests, openRetriesModuleRefusalsButNotFaults)
+{
+	EditServerFixture fixture;
+	EditClient client = fixture.connect();
+	harness.require(static_cast<bool>(client), "module fault client connects");
+	hello(harness, client);
+	test::checkModuleQuarantine(harness, L"Open-", [&](const wstring& bundle) {
+		const OpenRequest request{48000.0, 2, 0, toWire(commandText(bundle))};
+		expectStatus(harness, requireExchange(harness, client, static_cast<uint32_t>(RequestKind::Open),
+			encodeOpenRequest(request), "module Open"), ReplyStatus::PluginFailed, "Open reports module failure");
+	});
+	closeSession(harness, client);
+}
+
+#ifndef __SANITIZE_ADDRESS__
+TEST_CASE(HostEditServerTests, openSkipsAStateThatFaultedDuringTheNameQuery)
+{
+	EditServerFixture fixture;
+	const wstring path = pathutil::exeDirectory() + L"\\TestVst2Plugin.dll";
+	SetEnvironmentVariableW(L"EAPO_TEST_VST_METADATA", L"name-query");
+	EditClient client = openFixture(harness, fixture, path, L" Gain 0.375", ReplyStatus::PluginFailed);
+	SetEnvironmentVariableW(L"EAPO_TEST_VST_METADATA", nullptr);
+	const auto open = [&](const wstring& state) {
+		return requireExchange(harness, client, static_cast<uint32_t>(RequestKind::Open),
+			encodeOpenRequest({48000.0, 2, 0, toWire(commandText(path, state))}), "retry Open");
+	};
+	expectStatus(harness, open(L" Gain 0.375"), ReplyStatus::PluginFailed, "the same Open is quarantined");
+	expectStatus(harness, open(L" Gain 0.25"), ReplyStatus::Ok, "changed Open state permits a retry");
+	closeSession(harness, client);
+}
+
+TEST_CASE(HostEditServerTests, faultsDuringRestoreAndSetLeaveTheServerAvailable)
+{
+	EditServerFixture fixture;
+	const wstring directory = pathutil::exeDirectory();
+	const wstring normal = test::prepareVst3Bundle(directory, L"TestVst3PluginModule.vst3",
+		L"EditHealthy.vst3", L"TestVst3Plugin.vst3");
+	harness.require(!normal.empty(), "normal edit bundle is assembled");
+	const wstring state = savedState(harness, fixture, normal);
+	for (const wchar_t* mode : {testvst3::mode::faultState, testvst3::mode::faultActive})
+	{
+		const wstring path = test::prepareVst3Bundle(directory, L"TestVst3PluginModule.vst3",
+			(wstring(L"Edit-") + mode).c_str(), mode);
+		harness.require(!path.empty(), "faulting edit bundle is assembled");
+		const bool duringSet = mode == testvst3::mode::faultActive;
+		EditClient failed = openFixture(harness, fixture, path, state,
+			duringSet ? ReplyStatus::Ok : ReplyStatus::PluginFailed);
+		if (duringSet)
+		{
+			const Frame reply = requireExchange(harness, failed, static_cast<uint32_t>(RequestKind::Set),
+				encodeSetRequest({100, 0.37}), "Set with a fault in setActive");
+			expectStatus(harness, reply, ReplyStatus::PluginFailed, "parameter flush fault fails Set");
+		}
+		const Frame read = requireExchange(harness, failed, static_cast<uint32_t>(RequestKind::Read),
+			encodeReadRequest(), "Read after fault");
+		expectStatus(harness, read, ReplyStatus::NotOpen, "the faulted instance is no longer accessible");
+		const OpenRequest retry{48000.0, 2, 0, toWire(commandText(path, state))};
+		expectStatus(harness, requireExchange(harness, failed, static_cast<uint32_t>(RequestKind::Open),
+			encodeOpenRequest(retry), "repeat Open"), ReplyStatus::PluginFailed, "a fault blocks the same Open");
+		closeSession(harness, failed);
+		EditClient healthy = openFixture(harness, fixture, normal, state, ReplyStatus::Ok);
+		closeSession(harness, healthy);
+	}
+}
+#endif
+
+TEST_CASE(HostEditServerTests, openPreparesProcessingBeforeRestoringSavedState)
+{
+	EditServerFixture fixture;
+	const wstring directory = pathutil::exeDirectory();
+	const wstring normal = test::prepareVst3Bundle(directory, L"TestVst3PluginModule.vst3",
+		L"EditSave.vst3", L"TestVst3Plugin.vst3");
+	const wstring path = test::prepareVst3Bundle(directory, L"TestVst3PluginModule.vst3",
+		L"EditOrder.vst3", testvst3::mode::panelOrder);
+	harness.require(!normal.empty() && !path.empty(), "edit order fixtures are assembled");
+	EditClient client = openFixture(harness, fixture, path, savedState(harness, fixture, normal), ReplyStatus::Ok);
+	const wstring module = test::vst3BundleModulePath(path, testvst3::mode::panelOrder);
+	const auto readCalls = reinterpret_cast<testvst3::ReadPanelCalls>(
+		GetProcAddress(GetModuleHandleW(module.c_str()), testvst3::panelCallsExport));
+	harness.require(readCalls != nullptr, "edit fixture records the processing calls");
+	testvst3::PanelCalls calls;
+	readCalls(&calls);
+	harness.expectEqual(calls.sequence, 12u, "setupProcessing precedes setState during Open");
+	closeSession(harness, client);
+}
+
+TEST_CASE(HostEditServerTests, beforeHelloTheServerRejectsAnOversizedHeaderWithoutWaitingForItsPayload)
+{
+	EditServerFixture fixture;
+	EditClient client = fixture.connect();
+	harness.require(static_cast<bool>(client), "pre-Hello client connects");
+	std::vector<uint8_t> header(frameHeaderBytes, 0);
+	header[0] = static_cast<uint8_t>(RequestKind::Open);
+	header[4] = 5; // Hello contains just a four-byte version.
+	harness.require(writeAll(client.get(), header), "only the header is sent");
+	const auto reply = client.receive();
+	harness.require(reply.has_value(), "pre-Hello size violation gets a reply without a payload");
+	expectStatus(harness, *reply, ReplyStatus::BadRequest, "pre-Hello payload over four bytes is refused");
+	client.close();
+	EditClient next = fixture.connect();
+	hello(harness, next);
+	closeSession(harness, next);
+}
+
+TEST_CASE(HostEditServerTests, theEditServerRefusesLowerIntegrityAndStillAnswersANormalClient)
+{
+	EditServerFixture fixture;
+	const wstring name = eapo::asio::HostNames::pipe(fixture.endpoint) + L".edit";
+	const ULONGLONG deadline = GetTickCount64() + 20000;
+	while (!WaitNamedPipeW(name.c_str(), 20) && GetTickCount64() < deadline)
+		Sleep(10);
+	const auto payload = encodeHelloRequest();
+	harness.require(payload.has_value(), "the low-integrity client's Hello payload encodes");
+	auto frame = encodeFrame(static_cast<uint32_t>(RequestKind::Hello), *payload);
+	harness.require(frame.has_value(), "the low-integrity client's Hello encodes");
+	const auto low = test::tryLowIntegrityPipe(name, frame->data(), static_cast<DWORD>(frame->size()));
+	harness.expect(low.disconnected(), "the edit server closes without replying to Low: open " + std::to_string(low.openError)
+		+ ", exchange " + std::to_string(low.exchangeError) + ", read-only " + std::to_string(low.readOnly));
+	EditClient normal = fixture.connect();
+	hello(harness, normal);
+	closeSession(harness, normal);
+}
+
+TEST_CASE(HostEditServerTests, theEditServerAnswersALegacyClientButRefusesALowProcess)
+{
+	EditServerFixture fixture;
+	const wstring name = eapo::asio::HostNames::pipe(fixture.endpoint) + L".edit";
+	const ULONGLONG deadline = GetTickCount64() + 20000;
+	while (!WaitNamedPipeW(name.c_str(), 20) && GetTickCount64() < deadline)
+		Sleep(10);
+	harness.expectEqual(test::tryLowIntegrityPipeChild(name), 0ul, "the edit server disconnects a Low process without SQOS");
+	harness.expectEqual(test::tryLowIntegrityPipeChild(name, true), 0ul, "the edit server disconnects a process it cannot query");
+	EditClient legacy(winutil::UniqueHandle(CreateFileW(name.c_str(), GENERIC_READ | GENERIC_WRITE,
+		0, nullptr, OPEN_EXISTING, 0, nullptr)));
+	harness.require(static_cast<bool>(legacy), "the legacy edit client connects without SQOS");
+	hello(harness, legacy);
+	closeSession(harness, legacy);
+}
+
+TEST_CASE(HostEditServerTests, anotherClientCanConnectWhileTheServerFinishesARefusal)
+{
+	EditServerFixture fixture;
+	std::array<EditClient, 4> held;
+	for (EditClient& client : held)
+	{
+		client = fixture.connect();
+		hello(harness, client);
+	}
+	// The accept thread waits for this client to close after its refusal.
+	// Free a worker while the thread is there and connect without retrying.
+	EditClient refused = fixture.connect();
+	const auto reply = refused.receive();
+	harness.require(reply && reply->kindOrStatus == static_cast<uint32_t>(ReplyStatus::BadRequest),
+		"the fifth client receives the session limit refusal");
+	closeSession(harness, held.back());
+	harness.require(fixture.waitForSessions(3, 20000), "three sessions remain active");
+	const wstring name = eapo::asio::HostNames::pipe(fixture.endpoint) + L".edit";
+	EditClient next(winutil::UniqueHandle(CreateFileW(name.c_str(), GENERIC_READ | GENERIC_WRITE,
+		0, nullptr, OPEN_EXISTING, SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION, nullptr)));
+	const DWORD error = next ? ERROR_SUCCESS : GetLastError();
+	const bool connected = static_cast<bool>(next);
+	next.close(); // Leave before the accept thread calls ConnectNamedPipe.
+	refused.close();
+	harness.require(connected, "a new client connects on its first try, error " + std::to_string(error));
+	EditClient normal = fixture.connect();
+	harness.require(static_cast<bool>(normal), "the server still accepts clients after the early close");
+	hello(harness, normal);
+	closeSession(harness, normal);
+}
+
 TEST_CASE(HostEditServerTests, protocolFailuresStayBoundedAndDoNotStopTheServer)
 {
 	EditServerFixture fixture;
@@ -363,6 +561,7 @@ TEST_CASE(HostEditServerTests, protocolFailuresStayBoundedAndDoNotStopTheServer)
 
 	EditClient vanished = fixture.connect();
 	harness.require(static_cast<bool>(vanished), "mid-frame client connects");
+	hello(harness, vanished);
 	std::vector<uint8_t> partialHeader(frameHeaderBytes, 0);
 	partialHeader[0] = static_cast<uint8_t>(RequestKind::Open);
 	partialHeader[4] = 16;

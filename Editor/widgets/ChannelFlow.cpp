@@ -17,6 +17,7 @@
 #include "filters/FilterFactoryRegistry.h"
 #include "filters/MultiConvolutionCommand.h"
 #include "filters/NewChannelCommand.h"
+#include "filters/SpatialObjectsCommand.h"
 #include "filters/StageCommand.h"
 #include "text/WideString.h"
 
@@ -206,6 +207,19 @@ std::vector<ChannelFlowAtLine> computeChannelFlow(const std::vector<ChannelFlowL
 			MultiConvolutionCommand cmd;
 			if (MultiConvolutionCommand::parse(keyword, line.parameters, cmd))
 				cmd.declareChannels(state.names);
+		}
+		else if (keyword == L"SpatialObjects")
+		{
+			// audit #669 TD-123: the mixer preserves the selection and places
+			// outputs by exact name. ChannelLayout::declare aliases SL to RL.
+			SpatialObjectsCommand cmd;
+			std::wstring error;
+			if (SpatialObjectsCommand::parse(keyword, line.parameters, cmd, error))
+			{
+				for (const auto& speaker : cmd.speakers)
+					if (std::find(state.names.begin(), state.names.end(), speaker.name) == state.names.end())
+						state.names.push_back(speaker.name);
+			}
 		}
 		else if (keyword == L"NewChannel")
 		{

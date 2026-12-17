@@ -70,6 +70,7 @@ std::wstring downloadUrl(const std::wstring& channel);
 
 // --detect-only stdout and --out share this exact two-line, LF-terminated text.
 std::wstring detectionOutput(const std::wstring& channel, const std::wstring& url);
+bool writeTextFile(const wchar_t* path, const std::wstring& text);
 
 // Find fileName in sha256sum-style checksum text and return its digest as
 // lowercase hex. Each line is "<64 hex chars>  <name>"; the binary-mode form

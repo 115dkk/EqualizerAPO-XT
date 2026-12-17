@@ -154,6 +154,7 @@ SubwooferRoutingCardEditor::SubwooferRoutingCardEditor(
 	// and two worded actions, drawn by each skin's reference view.
 	view = SkinManager::instance()->createReferenceCardView(
 		ReferenceCardKind::Subwoofer, this);
+	rowBody.reference = view;
 	layout->addWidget(view);
 	connect(view, &ReferenceCardView::nameActivated,
 		this, &SubwooferRoutingCardEditor::openFullEditor);
@@ -261,6 +262,8 @@ void SubwooferRoutingCardEditor::loadCommand(
 	profilePath = profilePayloadPath(
 		QString::fromStdWString(command.payload));
 	const QString absolutePath = resolvedProfilePath(profilePath);
+	// audit #669 TD-59: the decoded profile determines the initial summary
+	// and whether the editor can open. There is no pending profile state.
 	QFile file(absolutePath);
 	if (!file.exists())
 	{

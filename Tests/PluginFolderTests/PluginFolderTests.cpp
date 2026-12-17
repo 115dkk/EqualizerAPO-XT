@@ -4,15 +4,15 @@
 	SPDX-License-Identifier: GPL-2.0-or-later
 */
 #include "Tests/TestHarness.h"
+#include "Tests/PluginFolderTests/PluginFolderFixtures.h"
 #include "vst/isolated/IsolatedVstRuntime.h"
 #include "vst/isolated/PluginFile.h"
 #include "vst/isolated/PluginFolder.h"
 
+#include <chrono>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
-#include <filesystem>
-#include <fstream>
-#include <stdexcept>
 #include <string>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -25,42 +25,22 @@ size_t AlignedMemory::freeCountForTesting() noexcept { return 0; }
 namespace
 {
 using namespace eapo::vst::isolated;
-namespace fs = std::filesystem;
-using Bytes = std::vector<unsigned char>;
+using namespace test::pluginFolder;
 
-class TemporaryFolder
+struct TimedInspection
 {
-public:
-	TemporaryFolder()
-	{
-		const char* tmp = std::getenv("TMPDIR");
-		if (!tmp || !*tmp)
-			throw std::runtime_error("set TMPDIR for PluginFolderTests");
-		std::string pattern = std::string(tmp) + "/plugin-folder-standalone-XXXXXX";
-		if (!mkdtemp(pattern.data()))
-			throw std::runtime_error("cannot create plug-in test directory");
-		path = pattern;
-	}
-	~TemporaryFolder()
-	{
-		std::error_code error;
-		fs::remove_all(path, error);
-	}
-	fs::path path;
+	PluginFileInfo info;
+	double milliseconds = 0;
 };
 
-void put(Bytes& bytes, size_t offset, uint64_t value, unsigned count)
+TimedInspection timedInspect(const fs::path& path, const char* name)
 {
-	for (unsigned i = 0; i < count; ++i)
-		bytes.at(offset + i) = static_cast<unsigned char>(value >> (8 * i));
-}
-
-void writeBytes(const fs::path& path, const Bytes& bytes)
-{
-	std::ofstream file(path, std::ios::binary | std::ios::trunc);
-	file.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
-	if (!file)
-		throw std::runtime_error("cannot write fixture");
+	const auto started = std::chrono::steady_clock::now();
+	const auto info = inspectPluginFile(path.string());
+	const double milliseconds = std::chrono::duration<double, std::milli>(
+		std::chrono::steady_clock::now() - started).count();
+	std::printf("PLUGIN_FILE_HOSTILE %s %.3f ms\n", name, milliseconds);
+	return {info, milliseconds};
 }
 
 Bytes elf(const std::string& runtime, bool vst3 = false)
@@ -91,46 +71,6 @@ Bytes elf(const std::string& runtime, bool vst3 = false)
 		put(bytes, 328, vst3Name, 4); put(bytes, 332, 0x12, 1); put(bytes, 334, 1, 2);
 	}
 	return bytes;
-}
-
-Bytes pe(const std::string& exported, uint16_t machine = 0x8664)
-{
-	Bytes bytes(0x600);
-	put(bytes, 0, 0x5a4d, 2);
-	put(bytes, 0x3c, 0x80, 4);
-	put(bytes, 0x80, 0x00004550, 4);
-	put(bytes, 0x84, machine, 2);
-	put(bytes, 0x86, 1, 2);
-	put(bytes, 0x94, 240, 2);
-	put(bytes, 0x96, 0x2000, 2);
-	const size_t optional = 0x98;
-	put(bytes, optional, 0x20b, 2);
-	put(bytes, optional + 60, 0x200, 4);
-	put(bytes, optional + 108, 1, 4);
-	put(bytes, optional + 112, 0x1000, 4);
-	put(bytes, optional + 116, 0x100, 4);
-	const size_t section = optional + 240;
-	put(bytes, section + 8, 0x400, 4);
-	put(bytes, section + 12, 0x1000, 4);
-	put(bytes, section + 16, 0x400, 4);
-	put(bytes, section + 20, 0x200, 4);
-	if (!exported.empty())
-	{
-		put(bytes, 0x200 + 24, 1, 4);
-		put(bytes, 0x200 + 32, 0x1040, 4);
-		put(bytes, 0x240, 0x1080, 4);
-		for (size_t i = 0; i < exported.size(); ++i)
-			bytes[0x280 + i] = static_cast<unsigned char>(exported[i]);
-		bytes[0x280 + exported.size()] = 0;
-	}
-	return bytes;
-}
-
-std::string stage(PluginFolder& folder, const Bytes& bytes, const char* name = "picked")
-{
-	const fs::path path = fs::path(folder.stagingDirectory()) / name;
-	writeBytes(path, bytes);
-	return path.string();
 }
 
 bool containsPath(const std::vector<PluginEntry>& entries, const std::string& path)
@@ -165,6 +105,71 @@ private:
 	std::string previous;
 	bool present = false;
 };
+}
+
+TEST_CASE(PluginFolderTests, inspectHostilePluginFiles)
+{
+	TemporaryFolder temp;
+	const auto path = temp.path / "hostile.so";
+
+	auto objects = synthetic("libc.so", true);
+	put(objects, 308, 0x11, 1);
+	put(objects, 332, 0x11, 1);
+	writeBytes(path, objects);
+	const auto objectInfo = inspectPluginFile(path.string());
+	harness.expect(objectInfo.problem == PluginFileProblem::NotAPlugin && !objectInfo.vst2 && !objectInfo.vst3,
+		"VST entry-point names on global object symbols are not exports");
+
+	auto unterminatedStrings = synthetic();
+	const size_t stringSize = 1 + std::string("libc.so.6").size() + 1
+		+ std::string("VSTPluginMain").size() + 1 + std::string("GetPluginFactory").size() + 1;
+	unterminatedStrings[400 + stringSize - 1] = 'x';
+	writeBytes(path, unterminatedStrings);
+	harness.expect(inspectPluginFile(path.string()).problem == PluginFileProblem::NotAModule,
+		"a dynamic string table without a trailing NUL is malformed");
+
+	writeBytes(path, longNameSymbols());
+	const auto quadratic = timedInspect(path, "long-names");
+	harness.expect(quadratic.info.problem == PluginFileProblem::NotAPlugin,
+		"300000 symbols pointing at one 8 MiB name are not a plug-in");
+	harness.expect(quadratic.milliseconds < 5000, "long symbol names are inspected within five seconds");
+
+	writeBytes(path, oversizedDynamic());
+	const auto dynamic = timedInspect(path, "oversized-dynamic");
+	harness.expect(dynamic.info.problem == PluginFileProblem::NotAModule,
+		"a dynamic segment larger than one MiB is malformed");
+	harness.expect(dynamic.milliseconds < 5000, "an oversized dynamic segment is rejected within five seconds");
+
+	writeBytes(path, gnuHashSynthetic(false));
+	const auto unterminatedHash = timedInspect(path, "unterminated-gnu-hash");
+	harness.expect(unterminatedHash.info.problem == PluginFileProblem::NotAModule,
+		"a GNU hash chain without a terminating low bit is malformed");
+	harness.expect(unterminatedHash.milliseconds < 5000, "an unterminated GNU hash chain is rejected within five seconds");
+
+	writeBytes(path, gnuHashSynthetic(true));
+	const auto validHash = inspectPluginFile(path.string());
+	harness.expect(validHash.problem == PluginFileProblem::None && validHash.vst2 && !validHash.vst3
+		&& validHash.runtime == PluginRuntime::Unknown,
+		"a well-formed GNU-hash-only VST2 image is identified");
+}
+
+TEST_CASE(PluginFolderTests, pluginSafeNames)
+{
+	const std::vector<std::string> names{"../../x", "a/b", "\"quote\"", "", "...", std::string(300, 'a'), "line\nbreak", "\xed\x95\x9c\xea\xb5\xad\xec\x96\xb4 \xed\x94\x8c\xeb\x9f\xac\xea\xb7\xb8\xec\x9d\xb8.so"};
+	for (const auto& name : names)
+	{
+		const auto safe = PluginFolder::safeName(name);
+		harness.expect(!safe.empty() && safe.front() != '.', "safe name is nonempty and not hidden");
+		harness.expect(safe.find_first_of("/\\\"\r\n\t") == std::string::npos, "safe name contains no config or path delimiters");
+		size_t count = 0;
+		for (const unsigned char ch : safe)
+			if ((ch & 0xc0) != 0x80)
+				++count;
+		harness.expect(count <= 80, "safe name has at most 80 Unicode characters");
+	}
+	harness.expectEqual(PluginFolder::safeName("\xed\x95\x9c\xea\xb5\xad\xec\x96\xb4 \xed\x94\x8c\xeb\x9f\xac\xea\xb7\xb8\xec\x9d\xb8.so"), std::string("\xed\x95\x9c\xea\xb5\xad\xec\x96\xb4 \xed\x94\x8c\xeb\x9f\xac\xea\xb7\xb8\xec\x9d\xb8"), "Korean letters survive sanitization");
+	harness.expectEqual(PluginFolder::safeName("a/b.so"), std::string("ab"), "slash is removed rather than interpreted as a path");
+	harness.expectEqual(PluginFolder::safeName("a\x01" "b.so"), std::string("ab"), "control characters are removed");
 }
 
 TEST_CASE(PluginFolderTests, peInspection)
@@ -281,6 +286,26 @@ TEST_CASE(PluginFolderTests, windowsFolderInstallListAndRemove)
 	harness.expect(folder.remove(vst2.entry.path) && folder.remove(vst3.entry.path),
 		"Windows entries can be removed");
 	harness.expect(folder.entries().empty(), "removed Windows entries no longer list");
+}
+
+TEST_CASE(PluginFolderTests, installDistinguishesTakenNamesFromInvalidSources)
+{
+	TemporaryFolder temp;
+	const auto directory = temp.path / "plugins";
+	PluginFolder folder(directory.string());
+	const auto taken = directory / "Same.so";
+	writeBytes(taken, {42});
+	const auto collision = folder.install(stage(folder, elf("libc.so")), "Same.so");
+	harness.expect(collision.problem == InstallProblem::NameTaken && fs::file_size(taken) == 1,
+		"a taken name reports NameTaken without replacing the unmanaged file");
+	const fs::path staging(folder.stagingDirectory());
+	const auto subdirectory = staging / "directory";
+	const auto fifo = staging / "fifo";
+	fs::create_directory(subdirectory);
+	harness.require(mkfifo(fifo.c_str(), 0600) == 0, "create staged FIFO");
+	for (const auto& path : {subdirectory, fifo})
+		harness.expect(folder.install(path.string(), "Picked.so").problem == InstallProblem::BadSource
+			&& fs::exists(path), "a staged directory or FIFO reports BadSource and is not consumed");
 }
 
 TEST_CASE(PluginFolderTests, absentParentCreatesNothing)

@@ -27,6 +27,7 @@
 #include "engine/ConfigLoadTrace.h"
 #include "engine/IFilterFactory.h"
 #include "filters/FilterFactoryRegistry.h"
+#include "platform/windows/Win32Resource.h"
 #include "services/logging/Logging.h"
 #include "Tests/FakeRegistry.h"
 #include "Tests/WavFixtures.h"
@@ -786,6 +787,51 @@ TEST_CASE(EngineOrchestrationTests, testFilterSetupFailureInsideAnIncludedFileRo
 	harness.expectNear(after[(size_t)478 * 2], 0.5f, 1e-3f,
 		"the configuration before the failed include keeps running");
 }
+
+TEST_CASE(EngineOrchestrationTests, testAnOversizedRootKeepsTheRunningConfigurationAndLogsTheLimit)
+{
+	const std::wstring path = writeConfig(harness, L"root-size.txt", "Preamp: -6.0206 dB\n");
+	FilterEngine engine;
+	initializeEngine(engine, 48000, 2, 480, path);
+	processDcBlock(engine, 0.0f, 0.0f, 480);
+	writeSparseFile(harness, L"root-size.txt", 16777217);
+
+	FILE* logFile = nullptr;
+	harness.require(tmpfile_s(&logFile) == 0 && logFile != nullptr, "the size refusal log capture is available");
+	Logging::useStream(logFile, false, true, false);
+	const bool loaded = engine.loadConfig(path);
+	const std::wstring log = readLog(logFile);
+	Logging::useStream(stderr, false, false, false);
+	std::fclose(logFile);
+
+	harness.expectFalse(loaded, "a root file over 16 MiB fails the load");
+	harness.expect(log.find(L"16777217 bytes; the limit is 16777216 bytes") != std::wstring::npos,
+		"the size refusal names both the file size and the limit");
+	const auto after = processDcBlock(engine, 1.0f, 1.0f, 480);
+	harness.expectNear(after.back(), 0.5f, 1e-3f, "an oversized root keeps the running preamp");
+}
+
+// A byte range lock is how this test makes a read fail after the open
+// succeeded; the Linux and Android builds of this file have no such lock.
+#ifdef _WIN32
+TEST_CASE(EngineOrchestrationTests, testAReadFailureAfterOpeningTheRootKeepsTheRunningConfiguration)
+{
+	const std::wstring path = writeConfig(harness, L"root-read.txt", "Preamp: -6.0206 dB\n");
+	FilterEngine engine;
+	initializeEngine(engine, 48000, 2, 480, path);
+	processDcBlock(engine, 0.0f, 0.0f, 480);
+	winutil::UniqueHandle file(CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
+		OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr));
+	harness.require(static_cast<bool>(file), "the root permits another reader to open it");
+	OVERLAPPED firstByte = {};
+	harness.require(LockFileEx(file.get(), LOCKFILE_EXCLUSIVE_LOCK | LOCKFILE_FAIL_IMMEDIATELY,
+		0, 1, 0, &firstByte) != FALSE, "a byte range lock prevents reading the first byte");
+
+	harness.expectFalse(engine.loadConfig(path), "a root read failure after open fails the load");
+	const auto after = processDcBlock(engine, 1.0f, 1.0f, 480);
+	harness.expectNear(after.back(), 0.5f, 1e-3f, "an unreadable root keeps the running preamp");
+}
+#endif
 
 TEST_CASE(EngineOrchestrationTests, testFailedLoadLogNamesTheIncludedSetupFailurePosition)
 {

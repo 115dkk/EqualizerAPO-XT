@@ -5,9 +5,6 @@
 */
 #include "VstCardBackend.h"
 #include "VSTPluginSession.h"
-#include "VSTBusVerdict.h"
-#include "Editor/helpers/VstPanelCall.h"
-#include <algorithm>
 
 namespace
 {
@@ -25,6 +22,7 @@ public:
 		connect(&session, &VSTPluginSession::embedStateChanged, this, &VstCardBackend::embedStateChanged);
 		connect(&session, &VSTPluginSession::automated, this, &VstCardBackend::automated);
 		connect(&session, &VSTPluginSession::sizeRequested, this, &VstCardBackend::sizeRequested);
+		connect(&session, &VSTPluginSession::libraryPermissionWarningChanged, this, &VstCardBackend::libraryPermissionWarningChanged);
 		connect(&session, &VSTPluginSession::chunkPermissionWarningChanged, this, &VstCardBackend::chunkPermissionWarningChanged);
 	}
 	QString libraryPath() const override { return QString::fromStdWString(session.library()->getLibPath()); }
@@ -56,26 +54,8 @@ public:
 	void negotiate(VSTBusFacts& facts, const std::optional<VST3BusContract>& contract,
 		const std::vector<std::wstring>& channelNames) override
 	{
-		auto* effect = session.instance();
-		if (!effect || !facts.negotiates())
-			return;
-		VSTPluginInstance::NegotiationRequest request;
-		request.contract = contract;
-		request.channelNames = channelNames;
-		request.channelCount = !channelNames.empty() ? static_cast<int>(channelNames.size())
-			: std::max({2, effect->numInputs(), effect->numOutputs()});
-		VSTPluginInstance::NegotiationResult result;
-		facts.accepted = vstPanelCallGuarded([&] {
-			result = effect->negotiate(request);
-			return result.accepted;
-		});
-		if (facts.accepted && facts.anyAuto())
-		{
-			facts.negotiatedInput = result.inputLayout;
-			facts.negotiatedOutput = result.outputLayout;
-			facts.negotiatedInputChannels = result.inputs;
-			facts.negotiatedOutputChannels = result.outputs;
-		}
+		negotiateVstCardBuses(session.instance(), facts, contract, channelNames,
+			[this] { return session.endIfDetached(); });
 	}
 private:
 	VSTPluginSession session;

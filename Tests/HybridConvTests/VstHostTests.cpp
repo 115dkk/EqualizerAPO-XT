@@ -51,6 +51,7 @@
 #include "vst/PluginResidency.h"
 #include "vst/VSTPluginInstance.h"
 #include "vst/PanelOpening.h"
+#include "vst/InstanceBringUp.h"
 #include "filters/VSTPluginCommand.h"
 #include "filters/VSTPluginFilter.h"
 #include "filters/VSTPluginFilterFactory.h"
@@ -273,13 +274,13 @@ TEST_CASE(VstHostTests, testForeignParameterNames)
 		harness.require(initialized, "parameter name fixture initializes");
 		wstring chunk;
 		unordered_map<wstring, float> parameters;
-		instance->readFromEffect(chunk, parameters);
+		harness.expectTrue(instance->readFromEffect(chunk, parameters), "the live plug-in returns its state");
 		const wstring gainName = wcscmp(mode, L"full-name") == 0
 			? wstring(VST_BUFFER_SIZE_PARAM_NAME, L'N') : L"Gain";
 		harness.expectTrue(parameters.size() == 2 && parameters.count(L"") == 1 && parameters.count(gainName) == 1,
 			"an untouched parameter name is empty and a full name stops at its bound (audit #467 TD-52)");
 		instance->writeToEffect(L"", {{gainName, 0.25f}, {L"", 1.0f}});
-		instance->readFromEffect(chunk, parameters);
+		harness.expectTrue(instance->readFromEffect(chunk, parameters), "the live plug-in returns its state");
 		harness.expectTrue(parameters.count(L"") == 1 && parameters[L""] == 1.0f,
 			"state restoration zeroes each parameter-name buffer too");
 	}
@@ -299,7 +300,7 @@ TEST_CASE(VstHostTests, testZeroStateResult)
 		"a VST2 zero return is not a portable refusal signal");
 	wstring restored;
 	unordered_map<wstring, float> parameters;
-	instance->readFromEffect(restored, parameters);
+	harness.expectTrue(instance->readFromEffect(restored, parameters), "the live plug-in returns its state");
 	harness.expectTrue(restored == chunk, "zero-return fixture actually restores its state");
 	const auto truncated = instance->writeToEffect(L"V", {});
 	harness.expectTrue(!truncated && truncated.reason != nullptr, "VST2 truncated state returns a reason");
@@ -331,10 +332,123 @@ TEST_CASE(VstHostTests, testStateRestoreFailureIsReported)
 	harness.expectTrue(log.find(library->getLibPath()) != wstring::npos, "state restore failure includes the library path");
 }
 
+#ifndef __SANITIZE_ADDRESS__
+TEST_CASE(VstHostTests, onlyTheSameFileAndStateAreSkippedAfterAFault)
+{
+	test::TestDirectory files(L"VstQuarantine");
+	const wstring path = files.trackFile(L"Quarantine.dll");
+	harness.require(CopyFileW((exeDirectory() + L"\\TestVst2Plugin.dll").c_str(), path.c_str(), FALSE) != FALSE,
+		"a private VST2 fixture can be replaced between loads");
+	const auto load = [&](const wstring& name, const wstring& state, bool fault, bool skipped = false) {
+		VSTPluginFilterFactory factory;
+		wstring command = L"VSTPlugin", parameters = L"Library \"" + name + L"\"" + state;
+		auto line = factory.createFilter(L"quarantine.txt", command, parameters);
+		harness.require(line.filters.size() == 1, "a quarantined plug-in keeps its filter");
+		if (skipped)
+			harness.expectTrue(GetModuleHandleW(name.c_str()) == nullptr, "quarantine skips loading the DLL itself");
+		if (fault)
+			SetEnvironmentVariableW(L"EAPO_TEST_VST_METADATA", L"prepare");
+		else if (state.find(L"ChunkData") == wstring::npos)
+			SetEnvironmentVariableW(L"EAPO_TEST_VST_METADATA", L"untouched-name");
+		line.filters.front()->initialize(48000.0f, 4, {L"L", L"R"});
+		SetEnvironmentVariableW(L"EAPO_TEST_VST_METADATA", nullptr);
+		double in = 1.0, left = 0.0, right = 0.0;
+		double* inputs[] = {&in, &in};
+		double* outputs[] = {&left, &right};
+		line.filters.front()->process(outputs, inputs, 1);
+		return left;
+	};
+	const wstring settings = L" Gain 0.25 Bypass 0";
+	harness.expectNear(load(path, settings, true), 1.0, 0.0, "the first fault passes audio through");
+	harness.expectNear(load(files.path() + L"\\QUARANTINE.dll", L" Bypass 0 Gain 0.25", false, true), 1.0, 0.0,
+		"path case and parameter order do not permit a retry");
+	harness.expectNear(load(path, L" Gain 0.5 Bypass 0", false), 0.5, 0.0, "a new gain permits a retry");
+	const wstring chunk = L" ChunkData " + encodeChunk({kChunkMagic, kChunkVersion, 0.125f, 0.0f});
+	harness.expectNear(load(path, chunk, true), 1.0, 0.0, "a chunk fault is contained");
+	harness.expectNear(load(path, chunk, false, true), 1.0, 0.0, "an identical chunk is skipped");
+	harness.expectNear(load(path, L" ChunkData " + encodeChunk({kChunkMagic, kChunkVersion, 0.75f, 0.0f}), false),
+		0.75, 0.0, "changed chunk bytes permit a retry");
+	{
+		winutil::UniqueHandle file(CreateFileW(path.c_str(), FILE_WRITE_ATTRIBUTES | FILE_READ_ATTRIBUTES,
+			FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr));
+		FILETIME time{};
+		harness.require(file && GetFileTime(file.get(), nullptr, nullptr, &time), "the module timestamp is available");
+		++time.dwHighDateTime;
+		harness.require(SetFileTime(file.get(), nullptr, nullptr, &time) != FALSE, "the module timestamp changes");
+	}
+	harness.expectNear(load(path, settings, false), 0.25, 0.0, "a changed module permits a retry");
+	files.removeAll();
+}
+
+TEST_CASE(VstHostTests, anInitializationFaultNeverCallsTheVst2CloseEntry)
+{
+	auto library = loadScenarioLibrary();
+	const auto closes = reinterpret_cast<int (*)()>(GetProcAddress(
+		GetModuleHandleW(library->getLibPath().c_str()), "GetFaultedCloseCount"));
+	harness.require(closes != nullptr, "the VST2 fixture counts close calls after a fault");
+	auto instance = VSTPluginInstance::create(library, VSTPluginInstance::ProcessLevel::Realtime);
+	SetEnvironmentVariableW(L"EAPO_TEST_VST_METADATA", L"initialize");
+	const auto result = vst::bringUpInstance(*instance);
+	SetEnvironmentVariableW(L"EAPO_TEST_VST_METADATA", nullptr);
+	harness.expectTrue(result.step == vst::BringUpStep::Initialize && result.containedByInstance
+		&& result.exceptionCode == EXCEPTION_ACCESS_VIOLATION, "the VST2 initialization fault is contained");
+	wstring chunk = L"saved";
+	unordered_map<wstring, float> parameters{{L"Gain", 0.25f}};
+	harness.expectTrue(instance->detached() && !instance->readFromEffect(chunk, parameters),
+		"a detached VST2 instance refuses the state read");
+	harness.expectTrue(chunk == L"saved" && parameters.size() == 1 && parameters.at(L"Gain") == 0.25f,
+		"a failed VST2 read preserves the caller's settings");
+	instance.reset();
+	harness.expectEqual(closes(), 0, "teardown never calls close on the faulted VST2 effect");
+}
+#endif
+
+TEST_CASE(VstHostTests, bringUpRestoresVst2GainAndReportsPreparationAndStateFaults)
+{
+	auto loaded = VSTPluginLibrary::load(exeDirectory() + L"\\TestVst2Plugin.dll");
+	harness.require(loaded.succeeded(), "VST2 bring-up fixture loads");
+	const wstring state = encodeChunk({kChunkMagic, kChunkVersion, 0.5f, 0.0f});
+	const wchar_t* modes[] = {nullptr,
+#ifndef __SANITIZE_ADDRESS__
+		L"prepare", L"state", L"overflow",
+#endif
+	};
+	for (const wchar_t* mode : modes)
+	{
+		auto effect = VSTPluginInstance::create(loaded.library, VSTPluginInstance::ProcessLevel::Realtime);
+		VSTPluginInstance::NegotiationRequest negotiation;
+		const bool overflow = mode && wcscmp(mode, L"overflow") == 0;
+		vst::ProcessingSetup setup{48000.0f, 4, VSTPluginInstance::InputWidth::Float, {}, [&] {
+			if (overflow)
+				RaiseException(EXCEPTION_STACK_OVERFLOW, 0, 0, nullptr);
+			return effect->writeToEffect(state, {});
+		}, true};
+		SetEnvironmentVariableW(L"EAPO_TEST_VST_METADATA", mode);
+		const auto result = vst::bringUpInstance(*effect, {true, &negotiation, &setup});
+		SetEnvironmentVariableW(L"EAPO_TEST_VST_METADATA", nullptr);
+		if (mode)
+		{
+			const auto step = wcscmp(mode, L"prepare") == 0 ? vst::BringUpStep::Prepare : vst::BringUpStep::Restore;
+			const auto failure = overflow ? vst::BringUpFailure::StackOverflow : vst::BringUpFailure::StructuredException;
+			harness.expectTrue(result.step == step && result.failure == failure, "VST2 fault step and kind are distinct");
+			harness.expectEqual(result.exceptionCode, overflow ? EXCEPTION_STACK_OVERFLOW : EXCEPTION_ACCESS_VIOLATION,
+				"the VST2 fault code survives");
+			continue;
+		}
+		harness.require(result && result.prepared && effect->canProcessNow(), "VST2 processing is ready");
+		float sample[] = {0.5f}, left[] = {0.0f}, right[] = {0.0f};
+		float* input[] = {sample, sample};
+		float* output[] = {left, right};
+		harness.require(effect->processBlock(input, output, 1), "the VST2 instance processes a block");
+		harness.expectTrue(left[0] == 0.25f && right[0] == 0.25f, "saved VST2 gain applies to both channels");
+	}
+}
+
 TEST_CASE(VstHostTests, testEngineFaultContainment)
 {
 	auto library = VSTPluginLibrary::getInstance(exeDirectory() + L"\\TestVst2Plugin.dll");
 	harness.require(VSTPluginLibrary::load(library->getLibPath()).succeeded(), "engine fault fixture loads");
+	float faultGain = 0.125f;
 	for (const wchar_t* mode : {L"process", L"prepare", L"state"})
 	{
 		FILE* logFile = nullptr;
@@ -342,7 +456,9 @@ TEST_CASE(VstHostTests, testEngineFaultContainment)
 		Logging::useStream(logFile, false, true, false);
 		SetEnvironmentVariableW(L"EAPO_TEST_VST_METADATA", mode);
 		{
-			VSTPluginFilter filter(library, encodeChunk({kChunkMagic, kChunkVersion, 0.5f, 0.0f}), {});
+			// audit #669 TD-90: these fault modes share one DLL, so each needs a distinct state.
+			VSTPluginFilter filter(library, encodeChunk({kChunkMagic, kChunkVersion, faultGain, 0.0f}), {});
+			faultGain += 0.125f;
 			filter.initialize(48000.0f, 4, {L"L", L"R"});
 			SetEnvironmentVariableW(L"EAPO_TEST_VST_METADATA", nullptr);
 			double inLeft[] = {0.25, 0.5, 0.75, 1.0}, inRight[] = {-0.25, -0.5, -0.75, -1.0};
@@ -1059,7 +1175,7 @@ TEST_CASE(VstHostTests, testChunkRoundTrip)
 	// state through the chunk path (writeToEffect/readFromEffect).
 	wstring chunkA;
 	unordered_map<wstring, float> paramsA;
-	instance->readFromEffect(chunkA, paramsA);
+	harness.expectTrue(instance->readFromEffect(chunkA, paramsA), "the live plug-in returns its state");
 	harness.expectFalse(chunkA.empty(), "readFromEffect returned a non-empty chunk");
 
 	ChunkBlob defaultBlob = {};
@@ -1081,7 +1197,7 @@ TEST_CASE(VstHostTests, testChunkRoundTrip)
 
 	wstring chunkB;
 	unordered_map<wstring, float> paramsB;
-	instance->readFromEffect(chunkB, paramsB);
+	harness.expectTrue(instance->readFromEffect(chunkB, paramsB), "the live plug-in returns its state");
 	ChunkBlob readBlob = {};
 	harness.expectTrue(decodeChunk(chunkB, readBlob), "round-tripped chunk decodes");
 	harness.expectNear(readBlob.gain, testGain, 1.0e-9, "gain survived the chunk write/read round-trip");
@@ -1090,7 +1206,7 @@ TEST_CASE(VstHostTests, testChunkRoundTrip)
 	// Re-reading without an intervening write must return the identical string.
 	wstring chunkC;
 	unordered_map<wstring, float> paramsC;
-	instance->readFromEffect(chunkC, paramsC);
+	harness.expectTrue(instance->readFromEffect(chunkC, paramsC), "the live plug-in returns its state");
 	harness.expectTrue(chunkC == chunkB, "consecutive readFromEffect calls are stable");
 
 	instance->stopProcessing();

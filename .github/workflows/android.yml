@@ -6,7 +6,7 @@ name: Android
 #
 # The engine job is a compile and link gate. The runner is x86_64 and cannot
 # execute arm64 bionic programs, so the suites that job builds are run on a
-# device (docs/adr/0002-android-port.md says how). The job uploads what it
+# device (docs/adr/0003-android-port.md says how). The job uploads what it
 # built so a device run can use exactly these binaries.
 #
 # The host job is where the same POSIX sources are executed: it builds the
@@ -44,6 +44,10 @@ on:
     inputs:
       beta_release:
         description: Publish the APK as an Android beta prerelease (main only)
+        type: boolean
+        default: false
+      gradle_metadata:
+        description: Rewrite Editor/android/gradle/verification-metadata.xml and upload it (after a Gradle dependency changed)
         type: boolean
         default: false
 
@@ -222,10 +226,22 @@ jobs:
           set -euo pipefail
           python3 -I android/runtime/test_build.py
 
+      # publish-beta.sh creates a prerelease and deletes older ones, and runs
+      # only in a beta dispatch. Here it runs against a stand-in for gh, and
+      # every script under android/scripts is parsed (audit #669 TD-173).
+      - name: Test the release scripts
+        shell: bash
+        run: |
+          set -euo pipefail
+          android/scripts/test-publish-beta.sh
+
       # What the build writes depends on these files and on nothing else in
       # the checkout, so a run that changes none of them takes the runtime an
       # earlier run built. The compiler comes from the runner image and is not
-      # in the key: a new image does not rebuild the runtime by itself.
+      # in the key: a new image does not rebuild the runtime by itself. The
+      # build writes the compilers it used to toolchain.txt, which is cached
+      # with the runtime, so a restored runtime still says what built it
+      # (audit #669 TD-175).
       - name: Restore the built runtime
         id: built
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -234,6 +250,7 @@ jobs:
             build-vst-runtime/run/runtime.zip
             build-vst-runtime/run/runtime.sha256
             build-vst-runtime/run/runtime.size
+            build-vst-runtime/run/toolchain.txt
             build-vst-runtime/run/native/libvst_rtld.so
           key: android-vst-runtime-${{ hashFiles('android/runtime/**', 'android/scripts/build-vst-runtime.sh', 'android/winehost/relay.c', 'vst/winehost/Wire.h', 'android/vst-audio.lock') }}
 
@@ -271,6 +288,7 @@ jobs:
         run: |
           set -euo pipefail
           android/scripts/build-vst-runtime.sh all
+          { gcc --version | head -1; x86_64-w64-mingw32-gcc --version | head -1; } > build-vst-runtime/run/toolchain.txt
 
       # Also for a restored runtime: the archive is the one its name file
       # says, it lists what the app reads first, nothing in it is a link or
@@ -301,6 +319,8 @@ jobs:
           PY
           readelf -hW native/libvst_rtld.so | grep -Eq 'Machine: +AArch64'
           ls -l runtime.zip native/libvst_rtld.so
+          # A runtime cached before the compilers were recorded has no such file.
+          if [ -f toolchain.txt ]; then cat toolchain.txt; else echo "::notice::this runtime was built before its compilers were recorded"; fi
 
       - name: Upload the runtime
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -453,6 +473,22 @@ jobs:
       # The .qm files the resource file lists are the ones committed with the
       # .ts files; this job does not run lrelease (the x86_64 host lrelease
       # needs Qt's QML library, which android/qt.lock does not install).
+      # A metadata run exists to write the file after a dependency changed,
+      # which is exactly when the recorded file refuses the new artifacts. So
+      # this run builds without it: the committed file is removed from the
+      # checkout before Gradle starts and written again below. Nothing a
+      # metadata run builds is published; it may not be a beta run.
+      - name: Set the recorded Gradle verification metadata aside (metadata run)
+        if: github.event_name == 'workflow_dispatch' && inputs.gradle_metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$BETA_RELEASE" == "true" ]]; then
+            echo "::error::gradle_metadata builds without dependency verification and cannot be combined with beta_release"
+            exit 1
+          fi
+          rm -f Editor/android/gradle/verification-metadata.xml
+
       - name: Build the Editor APK
         shell: bash
         run: |
@@ -474,10 +510,18 @@ jobs:
       # and lint run on exactly what went into the APK.
       - name: Run the app's unit tests and lint
         shell: bash
+        env:
+          GRADLE_METADATA_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.gradle_metadata }}
         run: |
           set -euo pipefail
           export JAVA_HOME="$JAVA_HOME_21_X64"
           cd build-editor-android/android-build
+          # audit #669 TD-128: Gradle checks nothing when the file is absent,
+          # and says nothing about it. androiddeployqt copies it here from
+          # Editor/android/gradle with the rest of the package sources.
+          if [[ "$GRADLE_METADATA_RUN" != "true" ]]; then
+            test -f gradle/verification-metadata.xml
+          fi
           ./gradlew --no-daemon testDebugUnitTest lintDebug
           # Gradle does not say how many tests ran, and a test source set it
           # stopped picking up would pass with none.
@@ -486,6 +530,33 @@ jobs:
           if (( ran == 0 )); then
             echo "::error::testDebugUnitTest ran no tests"; exit 1
           fi
+
+      # audit #669 TD-128: Gradle takes its plugin and the app's libraries from
+      # Google's and Maven Central's repositories by version. With
+      # Editor/android/gradle/verification-metadata.xml in the tree, Gradle
+      # refuses any of them whose SHA-256 is not the recorded one, in every
+      # build above and in the signing step below. After a dependency of
+      # Editor/android/build.gradle changes, start this workflow by hand with
+      # gradle_metadata set (that run builds without the recorded file, see
+      # above), take the file from the artifact, read its diff and commit it.
+      - name: Write the Gradle verification metadata
+        if: github.event_name == 'workflow_dispatch' && inputs.gradle_metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          cd build-editor-android/android-build
+          ./gradlew --no-daemon --write-verification-metadata sha256 assembleDebug assembleRelease testDebugUnitTest lintDebug
+          test -f gradle/verification-metadata.xml
+
+      - name: Upload the Gradle verification metadata
+        if: github.event_name == 'workflow_dispatch' && inputs.gradle_metadata
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gradle-verification-metadata
+          retention-days: 14
+          if-no-files-found: error
+          path: build-editor-android/android-build/gradle/verification-metadata.xml
 
       # What installing it would otherwise find out late: the wrong package
       # or API levels, a library missing from the package, a library that a
@@ -619,6 +690,8 @@ jobs:
           # What a plug-in file is (Android, Linux, Windows; from its ELF or PE
           # headers alone) and what the app's plug-in folders accept.
           ./build-host-engine/PluginFolderTests
+          # Variable callback sizes preserve every bit with one quantum of delay and no allocations.
+          ./build-host-engine/QuantumAdapterTests
           ./build-host-session/session_core_tests
           ./build-host-session/session_stats_json_test
           # The processing side of a Windows plug-in's parameter sheet: handles,
@@ -664,6 +737,47 @@ jobs:
   # other job of the run passed. The only job that may write to the
   # repository: it creates the android-v... tag and prerelease and deletes the
   # releases (not the tags) of the older betas.
+      # audit #669 TD-126: the phone layout's one automatic check,
+      # --phone-touch-check (docs/PhoneLayout.md), is part of the Linux host
+      # Editor, which no job built: the sources under Editor/preview were not
+      # even compiled in CI. The host Qt is the one the Android Editor's tools
+      # come from, so the cache the editor job fills is restored here. It is
+      # never saved from here: this job does not build the patched QtGui, and
+      # a cache saved without it would make the editor job rebuild it each run.
+      - name: Restore Qt for the host Editor
+        if: matrix.machine == 'x86_64'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: deps/qt
+          key: android-qt-x86_64-ndk${{ env.ANDROID_NDK_VERSION }}-${{ hashFiles('android/qt.lock', 'android/scripts/install-qt.sh', 'android/scripts/build-qt-patched.sh', 'android/qt-patches/*.patch') }}
+
+      - name: Build the host Editor
+        if: matrix.machine == 'x86_64'
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Qt's desktop headers include GL/gl.h and its libraries link libGL,
+          # libEGL, xkbcommon, fontconfig and D-Bus, which the engine build
+          # above never needed.
+          sudo apt-get update > /dev/null
+          sudo apt-get install -y --no-install-recommends p7zip-full libgl-dev libegl1 libxkbcommon0 libfontconfig1 libdbus-1-3 > /dev/null
+          android/scripts/install-qt.sh
+          mkdir build-host-editor
+          cd build-host-editor
+          "$GITHUB_WORKSPACE/deps/qt/host/x86_64/bin/qmake6" ../Editor/Editor.pro
+          make -j"$(nproc)"
+
+      - name: Run the phone touch check
+        if: matrix.machine == 'x86_64'
+        shell: bash
+        run: |
+          set -euo pipefail
+          export QT_QPA_PLATFORM="offscreen:configfile=$GITHUB_WORKSPACE/Editor/preview/android-screen.json"
+          export XDG_CONFIG_HOME="$RUNNER_TEMP/touch-check-config"
+          mkdir -p "$XDG_CONFIG_HOME"
+          export LD_LIBRARY_PATH="$GITHUB_WORKSPACE/build-host-engine:$GITHUB_WORKSPACE/deps/host/x86_64/lib:$GITHUB_WORKSPACE/deps/qt/host/x86_64/lib"
+          ./build-host-editor/Editor --phone-touch-check
+
   beta-release:
     name: Android beta prerelease
     if: github.event_name == 'workflow_dispatch' && inputs.beta_release && github.ref == 'refs/heads/main'

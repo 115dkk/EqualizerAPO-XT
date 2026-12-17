@@ -18,7 +18,7 @@
 // Three kinds of plug-in can be listed. One built for Android runs in the
 // isolated host as it is. One built for desktop Linux (glibc, aarch64) or for
 // Windows (x86-64) needs the runtime the package carries
-// (docs/adr/0002-android-port.md), which is unpacked into the application's
+// (docs/adr/0003-android-port.md), which is unpacked into the application's
 // files the first time such a plug-in is imported: about 410 MB, once. The
 // library asks before it does that (unpackRuntime) and reports how far it is
 // (progress). A build without that runtime refuses those plug-ins.

@@ -26,7 +26,8 @@
 #include "engine/IFilter.h"
 #include "runtime/memory/AlignedMemory.h"
 #include "filters/VSTChannelPlan.h"
-#include "vst/VSTPluginInstance.h"
+#include "vst/FaultQuarantine.h"
+#include "vst/InstanceBringUp.h"
 #include "vst/VSTPluginLibrary.h"
 
 #pragma AVRT_VTABLES_BEGIN
@@ -34,11 +35,12 @@ class VSTPluginFilter : public IFilter
 {
 public:
 	VSTPluginFilter(std::shared_ptr<VSTPluginLibrary> library, std::wstring chunkData, const std::unordered_map<std::wstring, float>& paramMap,
-		bool stereoInput = false);
+		bool stereoInput = false, vst::FaultKey key = {});
 	VSTPluginFilter(std::shared_ptr<VSTPluginLibrary> library, std::wstring chunkData,
 		const std::unordered_map<std::wstring, float>& paramMap, VST3BusContract busContract,
 		std::vector<std::wstring> inputChannels = std::vector<std::wstring>(),
-		std::vector<std::wstring> outputChannels = std::vector<std::wstring>());
+		std::vector<std::wstring> outputChannels = std::vector<std::wstring>(),
+		vst::FaultKey key = {});
 	~VSTPluginFilter();
 
 	bool getInPlace() override {return false;}
@@ -65,9 +67,7 @@ private:
 	{
 		VSTPluginInstancePtr firstEffect;
 		bool upmixerLayout = false;
-		int reportedInputCount = 0;
-		int reportedOutputCount = 0;
-		int reportedLatency = 0;
+		vst::InstanceMetadata reported;
 		VSTChannelPlan plan;
 	};
 
@@ -78,12 +78,11 @@ private:
 	bool passThrough(const wchar_t* format, Args... args);
 	// Brings one instance to the bus layout this line asks for.
 	bool negotiateInstance(VSTPluginInstance* effect, unsigned targetChannelCount,
-		const std::vector<std::wstring>& outputChannelNames, bool upmixerLayout);
-	bool initializeInstance(VSTPluginInstance* effect);
+		const std::vector<std::wstring>& outputChannelNames, bool upmixerLayout, bool initialize);
 	// Creates, initializes and negotiates the full-width first instance.
 	bool createFirstInstance(InitContext& context, const std::vector<std::wstring>& channelNames);
 	// Snapshots the metadata validated by the instance's negotiation.
-	void readMetadata(InitContext& context);
+	bool readMetadata(VSTPluginInstance& effect, vst::InstanceMetadata& metadata);
 	// Maps the channels onto instances (planVstChannels) and keeps the fill.
 	bool planChannels(InitContext& context, const std::vector<std::wstring>& channelNames);
 	// Re-negotiates a split first instance and creates the other instances.
@@ -95,6 +94,8 @@ private:
 
 	std::shared_ptr<VSTPluginLibrary> library;
 	std::wstring libPath;
+	vst::FaultKey faultKey;
+	std::shared_ptr<std::atomic_bool> processFault;
 	std::wstring chunkData;
 	std::unordered_map<std::wstring, float> paramMap;
 	size_t channelCount = 0;

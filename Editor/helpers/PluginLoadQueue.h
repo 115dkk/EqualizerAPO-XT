@@ -12,14 +12,24 @@
 
 #include <QtGui/qwindowdefs.h>
 
+#include "vst/FaultQuarantine.h"
+#include "vst/VSTPluginInstance.h"
 #include "vst/VSTPluginLibrary.h"
 
 namespace PluginLoadQueue
 {
+struct Result
+{
+	AbstractLibrary::InitializeResult status = AbstractLibrary::InitializeResult::LoadingFailed;
+	vst::FaultKey key;
+	VSTPluginInstancePtr createInstance(const std::shared_ptr<VSTPluginLibrary>& library);
+};
+
+Result loadNow(const std::shared_ptr<VSTPluginLibrary>& library, vst::FaultKey::State state);
 // Call these on the UI thread while a QCoreApplication exists. A request made
 // after shutdown completes as AbstractLibrary::InitializeResult::LoadingFailed.
-void enqueue(const std::shared_ptr<VSTPluginLibrary>& library,
-	std::function<void(AbstractLibrary::InitializeResult result)> onDoneOnUiThread);
+void enqueue(const std::shared_ptr<VSTPluginLibrary>& library, vst::FaultKey::State state,
+	std::function<void(Result)> onDoneOnUiThread);
 bool isPending(const VSTPluginLibrary* library);
 int pendingCount();
 // Handles events until every pending completion has run, or until timeoutMs

@@ -62,7 +62,6 @@ QString referenceCardKindName(ReferenceCardKind kind);
 // changes; views render it and never mutate it.
 struct ReferenceCardState
 {
-	// "include", "convolution", "multiconvolution", "vst" or "subwoofer".
 	ReferenceCardKind kind = ReferenceCardKind::Unknown;
 	// Primary label: the plugin display name (VST, once the library loaded) or
 	// the target file name (for "subwoofer", the profile's name).

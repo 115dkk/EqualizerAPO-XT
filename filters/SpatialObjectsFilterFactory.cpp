@@ -18,10 +18,12 @@ REGISTER_FILTER_FACTORY(FilterFactoryPriority::SpatialObjects, SpatialObjectsFil
 LineOutcome SpatialObjectsFilterFactory::createFilter(const std::wstring&, std::wstring& command,
 	std::wstring& parameters)
 {
+	if (command != L"SpatialObjects")
+		return LineOutcome::notMine();
 	SpatialObjectsCommand parsed;
 	std::wstring error;
-	if (!SpatialObjectsCommand::parse(command, parameters, parsed, &error))
-		return error.empty() ? LineOutcome::notMine() : LineOutcome::malformed(std::move(error));
+	if (!SpatialObjectsCommand::parse(command, parameters, parsed, error))
+		return LineOutcome::malformed(std::move(error));
 	if (engine())
 		engine()->requestObjectFeed();
 	return LineOutcome::produced(singleFilter(makeFilter<SpatialObjectsFilter>(engine(), std::move(parsed))));

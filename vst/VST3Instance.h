@@ -49,8 +49,10 @@ public:
 
 protected:
 	bool initializeImpl() override;
+	void detachImpl() override;
 public:
 
+	InitializationFailure initializationFailure() const override { return lastInitializationFailure; }
 	int numInputs() const override;
 	int numOutputs() const override;
 	bool negotiateChannelCount(int channelCount,
@@ -71,7 +73,7 @@ public:
 	bool prepareProcessingImpl(float sampleRate, int blockSize) override;
 	StateRestoreResult writeToEffect(const std::wstring& chunkData,
 		const std::unordered_map<std::wstring, float>& paramMap) override;
-	void readFromEffect(std::wstring& chunkData,
+	bool readFromEffect(std::wstring& chunkData,
 		std::unordered_map<std::wstring, float>& paramMap) const override;
 	bool listParameters(std::vector<VSTPluginInstance::ParameterInfo>& out) const override;
 	bool setParameter(uint32_t id, double normalized, double& actual, std::wstring& display) override;
@@ -108,13 +110,14 @@ private:
 
 	static constexpr unsigned vst3ParameterEditQueueSize = 1024;
 
+	InitializationFailure lastInitializationFailure = InitializationFailure::Refused;
 	void releaseVST3();
 	void configureVST3Buses(int requestedChannelCount,
 		const std::vector<std::wstring>& channelNames);
 	void configureVST3Buses(int requestedInputChannelCount, int requestedOutputChannelCount,
 		const std::vector<std::wstring>& inputChannelNames,
 		const std::vector<std::wstring>& outputChannelNames);
-	void applyVST3BusActivation();
+	void applyVST3BusActivation(bool negotiating = false);
 	// Proposes arrangements for the two main buses. Every other bus is handed
 	// back the arrangement it reports, so the call names all buses.
 	Steinberg::tresult proposeVST3MainArrangements(

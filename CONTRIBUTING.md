@@ -53,7 +53,9 @@ A pull request is closed in these nine cases only.
   that suddenly adds video playback, or puts a new app unrelated to this
   project into the repository. The project covers system-wide audio
   processing on Windows: the APO engine, the Editor, the Device Selector, the
-  ASIO wrapper, plug-in hosting and the tools around them.
+  ASIO wrapper, plug-in hosting and the tools around them. The Android port
+  (a beta, described in the README) brings the same engine and Editor to a
+  phone and is part of the project too.
 - **I. Anything else that tries to take the project the opposite way from the
   direction it has set**
 
@@ -171,7 +173,9 @@ time.
 - Title the pull request in Conventional Commits form (`fix:`, `feat:`,
   `docs:` and so on). The title becomes the squashed commit's title, and the
   prefix decides how the version goes up.
-- Write C++ sources in ASCII. Leave the line endings to git: the repository
+- C++ sources are UTF-8 (the build passes `/utf-8`). Keep new code and
+  comments to ASCII where you can, and do not add or remove a byte order mark
+  in a file you edit. Leave the line endings to git: the repository
   stores sources with LF, and a checkout gets the line endings your own git
   settings ask for (`core.autocrlf`). `.gitattributes` marks the sources as
   text, so a file you saved with CRLF is still stored with LF when you commit

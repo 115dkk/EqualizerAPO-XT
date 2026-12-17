@@ -11,11 +11,9 @@
 
 namespace
 {
-// The ISkin half of the roster: which class implements each id. The membership
-// and the order come from SkinThemeData::roster(), so this table only answers
-// "who paints it" - and an id in the roster with no implementation here is
-// reported rather than silently drawn as Studio, which is what the old
-// hand-written list allowed.
+// SkinThemeData::roster() defines the ids and their order. Return nullptr
+// for a missing implementation so Skins::all() can report the id instead
+// of silently substituting Studio.
 ISkin* implementationFor(const QString& id)
 {
 	if (id == QStringLiteral("studio"))

@@ -31,6 +31,7 @@
 #include <unistd.h>
 
 #include "Tests/TestHarness.h"
+#include "Tests/PluginFolderTests/PluginFolderFixtures.h"
 #include "filters/VSTPluginFilterFactory.h"
 #include "filters/WineHostVstFilter.h"
 #include "services/logging/Logging.h"
@@ -420,10 +421,37 @@ void stopExternalServer(pid_t pid)
 }
 }
 
+TEST_CASE(WineHostTests, factoryRejectsInvalidModulesBeforeStartingAHost)
+{
+	using namespace test::pluginFolder;
+	Fixture fixture;
+	VSTPluginFilterFactory factory;
+	std::wstring command = L"VSTPlugin";
+	std::wstring parameters = L"Library \"" + text::fromUtf8(fixture.plugin.string()) + L"\"";
+	const auto reject = [&](const Bytes& bytes, const wchar_t* reason)
+	{
+		writeBytes(fixture.plugin, bytes);
+		const auto outcome = factory.createFilter(L"", command, parameters);
+		harness.expect(outcome.kind == LineOutcome::Kind::Malformed && outcome.reason == reason,
+			"invalid plug-in line reports " + text::toUtf8(reason));
+		harness.expect(outcome.filters.empty() && !fs::exists(fixture.hostPidPath()), "no filter or host for a rejected file");
+	};
+	reject(pe("VSTPluginMain", 0x14c), L"wrong machine for plugin");
+	reject({'M', 'Z'}, L"not a module");
+	reject(pe("OtherExport"), L"not a VST plugin");
+
+	EnvironmentValue unavailable("EAPO_XT_WINE_HOST_NATIVE", nullptr);
+	writeBytes(fixture.plugin, pe("GetPluginFactory"));
+	const auto outcome = factory.createFilter(L"", command, parameters);
+	harness.expect(outcome.filters.size() == 1 && dynamic_cast<WineHostVstFilter*>(outcome.filters.front().get()),
+		"a Windows plug-in still belongs to Wine when the runtime is unconfigured");
+}
+
 TEST_CASE(WineHostTests, gainPluginThroughFactory)
 {
 	const auto childrenBefore = childProcesses();
 	Fixture fixture;
+	test::pluginFolder::writeBytes(fixture.plugin, test::pluginFolder::pe("VSTPluginMain"));
 	Control control;
 	control.gain = 0.5;
 	control.latency = 37;

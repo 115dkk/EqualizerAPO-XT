@@ -34,12 +34,11 @@
 #include <io.h>
 #include <cstring>
 #include <QFontDatabase>
-#include <QSettings>
 #include <QStyleFactory>
 #include <QtWidgets/QApplication>
 #include <devices/VoicemeeterAPOInfo.h>
 #include <winsock2.h>
-#include "ReceiveThread.h"
+#include "devices/DeviceTestReceiver.h"
 #include <devices/ResidentHostLauncher.h>
 #include "DeviceCaption.h"
 #include "DeviceSelector.h"
@@ -49,8 +48,6 @@
 #include "ScreenshotHarness.h"
 #include "skins/DeviceSkinPainter.h"
 #include "services/app/QtAppBootstrap.h"
-#include "services/settings/EditorSettings.h"
-#include "Editor/skins/SkinThemeData.h"
 #include "services/install/ApoRegistration.h"
 #include "services/diagnostics/InstallDiagnostics.h"
 #include "services/logging/Logging.h"
@@ -58,35 +55,9 @@
 
 namespace
 {
-// The skin the user picked in the Editor (registry interface/skin +
-// interface/dark; both default to the Editor's own defaults, so a machine
-// that never chose gets Studio). In the legacy editor the dialog keeps its
-// classic native look, matching the Editor's choice. The windows take the
-// skin's caption too, unless the Editor was told to keep the native one
-// (interface/nativeTitleBar) or runs the heritage look.
-void applyEditorTheme(QApplication& app)
-{
-	QSettings settings(QString::fromWCharArray(EDITOR_REGPATH), QSettings::NativeFormat);
-	if (EditorSettings::readListMode(settings) == EditorSettings::ListMode::LegacyEditor)
-	{
-		// Neutral base forms in classic light colours for the painted chrome;
-		// the stock sub-widgets keep the native style.
-		DeviceSkinPainter::setHeritageTheme();
-		if (QGuiApplication::styleHints()->colorScheme() == Qt::ColorScheme::Dark)
-			app.setStyle(QStringLiteral("fusion"));
-		return;
-	}
-
-	const bool systemDark = QGuiApplication::styleHints()->colorScheme() == Qt::ColorScheme::Dark;
-	const EditorSettings::SkinChoice choice = EditorSettings::readSkinChoice(settings, systemDark);
-	SkinThemeData::applyToApplication(app, choice.id, choice.dark);
-	DeviceSkinPainter::setActiveTheme(choice.id, choice.dark);
-	DeviceCaption::enable(!settings.value(QLatin1String(EditorSettings::Keys::NativeTitleBar), false).toBool());
-}
-
-// --diagnose: writes the install-path report. Read-only and unelevated, because
-// the point of it is to be able to look before deciding whether to change
-// anything.
+// --diagnose checks the install path without changing the installation.
+// The check is read-only, but DeviceSelector's manifest requires elevation
+// for every run, including this one.
 //
 // The report goes to a file and, when this process was started from a console, to
 // that console as well. DeviceSelector is a GUI-subsystem executable, so its
@@ -425,13 +396,9 @@ int main(int argc, char* argv[])
 	CrashHandler::install(L"DeviceSelector");
 	int result = 0;
 
-	// Before anything else, because this is the process that performs the APO
-	// install and until now it wrote no log at all. A user reporting that
-	// installing did nothing left behind an Editor.log with no mention of the
-	// install, because the Editor was not the program that ran it.
-	if (!Logging::useUserFile(L"DeviceSelector.log", true, false, false))
-		Logging::useDefaultApoLog();
-	QtAppBootstrap::installMessageHandler();
+	// Set up logging before handling any commands. DeviceSelector installs
+	// the APO on endpoints, so Editor.log cannot diagnose those failures.
+	QtAppBootstrap::startLogging(L"DeviceSelector.log", true);
 
 	// Shared bootstrap: anchors the plugin path (a security concern for this
 	// elevated process) and, below, applies the language the user picked in
@@ -462,7 +429,8 @@ int main(int argc, char* argv[])
 	if (app.arguments().contains(QStringLiteral("--uninstall-endpoint")))
 		return runEndpointCommand(app, false);
 
-	applyEditorTheme(app);
+	QtAppBootstrap::applyEditorTheme(app, DeviceSkinPainter::setHeritageTheme,
+		DeviceSkinPainter::setActiveTheme, DeviceCaption::enable);
 
 	if (app.arguments().contains("/u"))
 	{

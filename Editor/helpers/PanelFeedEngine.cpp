@@ -346,15 +346,8 @@ bool PanelFeedEngine::attach(VSTPluginInstance* effect)
 		return false;
 	s->effect = effect;
 
-	// Keep the card's accepted buses; a zero automatic width only validates
-	// the current layout before any preview buffers are allocated.
-	VSTPluginInstance::NegotiationRequest request;
-	request.channelCount = 0;
 	VSTPluginInstance::NegotiationResult layout;
-	if (!vstPanelCallGuarded([&] {
-		layout = effect->negotiate(request);
-		return layout.accepted;
-	}) || layout.inputs <= 0 || layout.outputs <= 0)
+	if (!vstPanelFeedLayout(*effect, layout))
 		return false;
 	const int inputChannelCount = layout.inputs;
 	const int outputChannelCount = layout.outputs;

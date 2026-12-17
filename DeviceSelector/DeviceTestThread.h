@@ -25,7 +25,7 @@
 #include <devices/DeviceTestRun.h>
 #include <QHash>
 #include <QThread>
-#include "ReceiveThread.h"
+#include "devices/DeviceTestReceiver.h"
 
 enum class ItemStatusType
 {

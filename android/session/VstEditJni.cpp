@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "VstEditCore.h"
+#include "JniString.h"
 
 #include <jni.h>
 
@@ -49,40 +50,6 @@ std::wstring javaString(JNIEnv* env, jstring value)
 	}
 	env->ReleaseStringChars(value, characters);
 	return text::fromUtf16Le(bytes);
-}
-
-std::u16string toUtf16(std::wstring_view value)
-{
-	std::u16string result;
-	result.reserve(value.size());
-	for (wchar_t wide : value)
-	{
-		char32_t codePoint = static_cast<char32_t>(wide);
-		if constexpr (sizeof(wchar_t) == 2)
-		{
-			result.push_back(static_cast<char16_t>(wide));
-			continue;
-		}
-		if (codePoint > 0x10ffff || (codePoint >= 0xd800 && codePoint <= 0xdfff))
-			codePoint = 0xfffd;
-		if (codePoint <= 0xffff)
-			result.push_back(static_cast<char16_t>(codePoint));
-		else
-		{
-			codePoint -= 0x10000;
-			result.push_back(static_cast<char16_t>(0xd800 + (codePoint >> 10)));
-			result.push_back(static_cast<char16_t>(0xdc00 + (codePoint & 0x3ff)));
-		}
-	}
-	return result;
-}
-
-jstring javaStringUtf8(JNIEnv* env, const std::string& value)
-{
-	const std::u16string utf16 = toUtf16(text::fromUtf8(value));
-	if (utf16.size() > static_cast<size_t>((std::numeric_limits<jsize>::max)()))
-		throw std::length_error("The edit self-test result is too large");
-	return env->NewString(reinterpret_cast<const jchar*>(utf16.data()), static_cast<jsize>(utf16.size()));
 }
 
 jbyteArray byteArray(JNIEnv* env, const std::vector<uint8_t>& value)
@@ -254,7 +221,7 @@ Java_dev_eqapoxt_app_NativeVstEdit_nativeSelfTest(JNIEnv* env, jobject, jstring 
 {
 	try
 	{
-		return javaStringUtf8(env, editCore().selfTest(javaString(env, library)));
+		return eapo::session::javaStringUtf8(env, editCore().selfTest(javaString(env, library)));
 	}
 	catch (const std::exception& error)
 	{

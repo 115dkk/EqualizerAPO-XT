@@ -7,7 +7,6 @@ SOURCES += \
 	$$PWD/MinimalSkin.SpatialField.cpp \
 	$$PWD/MinimalSkin.Analysis.cpp \
 	$$PWD/MinimalSkin.Toolbar.cpp \
-	$$PWD/MinimalSkin.FileDialog.cpp \
 	$$PWD/MinimalFileIcons.cpp \
 	$$PWD/picker/MinimalFilterPicker.cpp \
 	$$PWD/cards/MinimalReferenceCardView.cpp \

@@ -11,7 +11,7 @@
 
 #include <limits>
 #include <string>
-#include <utility>
+#include "ChunkBase64.h"
 #include <vector>
 
 #include "platform/windows/Win32Resource.h"
@@ -21,50 +21,7 @@ namespace vstchunk
 {
 	inline bool decodeBase64(const std::wstring& encoded, std::vector<char>& decoded)
 	{
-		// CryptStringToBinary accepts even one base64 digit and invents a byte.
-		// testStateRestoreFailureIsReported truncates a chunk to that impossible
-		// final quantum; report it instead of handing defaults to the plugin
-		// (audit #467 TD-36). Unpadded two/three-digit tails remain accepted.
-		size_t digits = 0;
-		for (wchar_t value : encoded)
-		{
-			if (value == L'=')
-				break;
-			if (value != L' ' && value != L'\r' && value != L'\n' && value != L'\t')
-				digits++;
-		}
-		if (digits % 4 == 1)
-			return false;
-		DWORD requiredSize = 0;
-		if (CryptStringToBinaryW(
-			encoded.c_str(),
-			0,
-			CRYPT_STRING_BASE64,
-			NULL,
-			&requiredSize,
-			NULL,
-			NULL) != TRUE)
-		{
-			return false;
-		}
-
-		std::vector<char> result(requiredSize);
-		DWORD actualSize = requiredSize;
-		if (requiredSize != 0 && CryptStringToBinaryW(
-			encoded.c_str(),
-			0,
-			CRYPT_STRING_BASE64,
-			reinterpret_cast<BYTE*>(result.data()),
-			&actualSize,
-			NULL,
-			NULL) != TRUE)
-		{
-			return false;
-		}
-
-		result.resize(actualSize);
-		decoded = std::move(result);
-		return true;
+		return decodeChunk(encoded, decoded);
 	}
 
 	inline bool encodeBase64(const void* data, size_t size, std::wstring& encoded)

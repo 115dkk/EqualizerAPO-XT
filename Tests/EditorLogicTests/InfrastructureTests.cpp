@@ -15,7 +15,11 @@
 #include "version.h"
 #include <stdexcept>
 
+#include <QCoreApplication>
 #include <QDir>
+#include <QEventLoop>
+#include <QTimer>
+#include "Editor/widgets/cards/ReferenceProbeRequests.h"
 #include <QSet>
 #include <QFile>
 #include <QFileInfo>
@@ -60,7 +64,29 @@ TEST_CASE(EditorLogicTests, testEditorCheckRunRecognizesEverySupportedFlagSpelli
 		"a run without a check flag is not a check");
 }
 
-TEST_CASE(EditorLogicTests, testBackgroundFileProbeDoesNotBlockDeviceProbeOrShutdown)
+TEST_CASE(EditorLogicTests, testLibraryWarningFollowsOnlyTheCurrentFileProbeAnswer)
+{
+	QObject context;
+	LibraryAccessProbe access;
+	QEventLoop wait;
+	int answers = 0;
+	auto answered = [&] { ++answers; wait.quit(); };
+	access.check(&context, "old.dll", [] { return true; }, answered);
+	access.check(&context, "new.dll", [] { return false; }, answered);
+	expectFalse(access.unreadable(), "no library warning appears before the probe answers");
+	expectEqual(answers, 0, "library checks do not deliver synchronously on the UI thread");
+	if (!answers)
+	{
+		QTimer::singleShot(20000, &wait, &QEventLoop::quit);
+		wait.exec();
+	}
+	expectEqual(answers, 1, "only the current library's answer reaches the row");
+	expectTrue(access.unreadable(), "the probe's denied answer shows the library warning");
+	access.check(&context, QString(), [] { return false; }, answered);
+	expectFalse(access.unreadable(), "clearing the path removes the warning");
+}
+
+TEST_CASE(EditorLogicTests, testFileAndElevationJobsDoNotBlockDeviceProbesOrShutdown)
 {
 	std::promise<void> fileStarted;
 	std::future<void> fileStartedFuture = fileStarted.get_future();
@@ -95,15 +121,33 @@ TEST_CASE(EditorLogicTests, testBackgroundFileProbeDoesNotBlockDeviceProbeOrShut
 	expectTrue(deviceFinishedFuture.wait_for(std::chrono::seconds(20)) == std::future_status::ready,
 		"a device probe completes while the file probe is blocked");
 
+	std::promise<void> elevationStarted;
+	std::promise<void> releaseElevation;
+	std::promise<void> elevationFinished;
+	std::promise<void> secondDeviceFinished;
+	BackgroundProbe::run(BackgroundProbe::Kind::Elevation, &context, [&] {
+		elevationStarted.set_value();
+		releaseElevation.get_future().wait();
+		elevationFinished.set_value();
+	}, [] {});
+	expectTrue(elevationStarted.get_future().wait_for(std::chrono::seconds(20)) == std::future_status::ready,
+		"an elevation request starts while a file probe is blocked");
+	BackgroundProbe::run(&context, [&] { secondDeviceFinished.set_value(); }, [] {});
+	expectTrue(secondDeviceFinished.get_future().wait_for(std::chrono::seconds(20)) == std::future_status::ready,
+		"a device probe completes while elevation is blocked");
+
 	const auto shutdownStart = std::chrono::steady_clock::now();
 	const bool stopped = BackgroundProbe::shutdown();
 	const auto shutdownMs = std::chrono::duration_cast<std::chrono::milliseconds>(
 		std::chrono::steady_clock::now() - shutdownStart).count();
-	expectTrue(stopped, "shutdown abandons a blocked file probe");
+	expectTrue(stopped, "shutdown abandons blocked file and elevation jobs");
 	// A shutdown that waited for the file probe would take the full
 	// kShutdownTimeoutMs (5 s) and report false.
-	expectTrue(shutdownMs < 4000, "shutdown does not wait for the blocked file probe");
+	expectTrue(shutdownMs < 4000, "shutdown does not wait for the blocked file and elevation jobs");
 
+	releaseElevation.set_value();
+	expectTrue(elevationFinished.get_future().wait_for(std::chrono::seconds(20)) == std::future_status::ready,
+		"the abandoned elevation request can finish after shutdown");
 	releaseFile.set_value();
 	expectTrue(fileFinishedFuture.wait_for(std::chrono::seconds(20)) == std::future_status::ready,
 		"the abandoned test probe can finish before the suite exits");

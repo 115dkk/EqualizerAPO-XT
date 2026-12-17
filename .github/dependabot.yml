@@ -14,3 +14,16 @@ updates:
           - "*"
     commit-message:
       prefix: ci
+  # audit #669 TD-128: the Android app's Gradle plugin and libraries. A bump
+  # also needs Editor/android/gradle/verification-metadata.xml rewritten
+  # (android.yml, gradle_metadata), or Gradle refuses the new artifacts.
+  - package-ecosystem: gradle
+    directory: /Editor/android
+    schedule:
+      interval: monthly
+    groups:
+      android-gradle:
+        patterns:
+          - "*"
+    commit-message:
+      prefix: build

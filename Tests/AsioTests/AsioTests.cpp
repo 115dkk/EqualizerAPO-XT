@@ -17,6 +17,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <exception>
 #include <fstream>
@@ -44,7 +45,9 @@
 #include "asio/WrapperRecord.h"
 #include "services/logging/Logging.h"
 #include "Tests/AlignedMemoryGate.h"
+#include "Tests/LowIntegrityPipeClient.h"
 #include "Tests/AsioSupport/HostStub.h"
+#include "Tests/AsioSupport/Rig.h"
 #include "Tests/AsioSupport/LatencyMatch.h"
 #include "Tests/AsioSupport/SampleOracle.h"
 #include "Tests/AsioTests/FakeEndpointClient.h"
@@ -175,52 +178,10 @@ namespace
 		std::vector<double*> planes_[eapo::asio::directionCount];
 	};
 
-	struct Rig
-	{
-		FakeAsioDriver* fake;
-		ScriptedProcessor* processor;
-		AsioWrapper* wrapper;
-		std::unique_ptr<asiotest::HostStub> host;
-
-		Rig(FakeAsioConfig config, StreamOptions options, asiotest::HostStub::Options hostOptions,
-			std::unique_ptr<IStreamProcessor> selected = nullptr)
-		{
-			fake = new FakeAsioDriver();
-			fake->configure(&config);
-			processor = nullptr;
-			if (selected == nullptr)
-			{
-				auto scripted = std::make_unique<ScriptedProcessor>();
-				processor = scripted.get();
-				selected = std::move(scripted);
-			}
-			const bool float64Samples = options.float64Samples;
-			wrapper = new AsioWrapper(fake, testWrapperClsid, testTargetClsid, std::move(options), std::move(selected));
-			fake->Release();       // the wrapper holds the reference now
-			hostOptions.sampleType = float64Samples ? ASIOSTFloat64LSB : config.sampleType;
-			host = std::make_unique<asiotest::HostStub>(hostOptions);
-		}
-
-		~Rig()
-		{
-			host.reset();
-			wrapper->Release();
-		}
-
-		Rig(const Rig&) = delete;
-		Rig& operator=(const Rig&) = delete;
-
-		IFakeAsioControl* control()
-		{
-			return fake;
-		}
-
-		FakeAsioCounters counters()
-		{
-			FakeAsioCounters c;
-			fake->counters(&c);
-			return c;
-		}
+	using ScriptedRig = asiotest::Rig<ScriptedProcessor>;
+	constexpr asiotest::RigOptions manualRig = {
+		.entry = testWrapperClsid, .host = asiotest::HostLifetime::ReleaseBeforeWrapper, .matchSampleType = true,
+		.openChannels = false, .initialize = false, .stopAndDispose = false
 	};
 
 	class ObservedThreadHostLink final : public eapo::asio::IHostLink
@@ -391,7 +352,7 @@ namespace
 		asiotest::HostStub::Options hostOptions;
 		hostOptions.outputSeed = 0;
 		hostOptions.callOutputReady = outputReady;
-		Rig rig(config, options, hostOptions);
+		ScriptedRig rig(manualRig, config, options, hostOptions);
 		rig.processor->gain = 0.5f;
 		rig.host->openChannels(pairs ? 4 : 1, pairs ? 4 : 1);
 		harness.requireEqual(rig.wrapper->init(nullptr), ASIOTrue, "initialize loopback stream");
@@ -442,7 +403,7 @@ namespace
 		auto link = std::make_unique<ObservedThreadHostLink>();
 		ObservedThreadHostLink* const observedLink = link.get();
 		auto processor = std::make_unique<eapo::asio::DaemonProcessor>(std::move(link));
-		Rig rig(config, options, hostOptions, std::move(processor));
+		ScriptedRig rig(manualRig, config, options, hostOptions, std::move(processor));
 		rig.host->openChannels(pairs ? 4 : 1, pairs ? 4 : 1);
 		harness.requireEqual(rig.wrapper->init(nullptr), ASIOTrue, "initialize pipelined loopback stream");
 		harness.requireEqual(rig.host->createBuffers(rig.wrapper, loopbackTestFrames), ASE_OK,
@@ -568,18 +529,18 @@ namespace
 	TEST_CASE(AsioTests, testHelperUsesTheShellTokenEvenWhenTheShellIsElevated)
 	{
 		using winutil::HelperLaunch;
-		harness.expectTrue(winutil::helperLaunch(true, true, true) == HelperLaunch::ShellToken,
-			"elevated shell starts helper with the shell token");
-		harness.expectTrue(winutil::helperLaunch(true, true, false) == HelperLaunch::ShellToken,
-			"ordinary shell starts helper with the shell token");
-		harness.expectTrue(winutil::helperLaunch(true, false, false) == HelperLaunch::Refuse,
-			"missing shell refuses elevated helper");
-		harness.expectTrue(winutil::helperLaunch(true, false, true) == HelperLaunch::Refuse,
-			"missing shell never uses caller token");
+		const auto withShell = winutil::helperLaunch(true, true);
+		harness.expectTrue(withShell == HelperLaunch::ShellToken, "an existing shell supplies the helper token regardless of elevation");
+		harness.expectTrue(withShell != HelperLaunch::CallerToken, "an elevated caller never supplies the helper token");
+		const auto withoutShell = winutil::helperLaunch(true, false);
+		harness.expectTrue(withoutShell == HelperLaunch::Refuse, "missing shell refuses elevated helper");
+		harness.expectTrue(withoutShell != HelperLaunch::CallerToken, "missing shell never uses caller token");
 		for (bool found : {false, true})
-			for (bool elevated : {false, true})
-				harness.expectTrue(winutil::helperLaunch(false, found, elevated) == HelperLaunch::CallerToken,
-					"unelevated caller uses its own token regardless of shell");
+		{
+			const auto plain = winutil::helperLaunch(false, found);
+			harness.expectTrue(plain == HelperLaunch::CallerToken, "unelevated caller uses its own token regardless of shell");
+			harness.expectTrue(plain != HelperLaunch::ShellToken, "unelevated caller does not need the shell token");
+		}
 	}
 
 	TEST_CASE(AsioTests, testCodecRoundTrips)
@@ -1906,6 +1867,18 @@ namespace
 		harness.expectEqual(std::string(info.name), std::string("Out 1"), "an endpoint without a device name keeps the numbered name");
 	}
 
+	TEST_CASE(AsioTests, testWasapiReportsNoClockForQueriesAndSelectionsOutsideTheRateRange)
+	{
+		auto render = fakeRenderSetup(std::make_unique<asiotest::FakeEndpointClient>(5), 256);
+		eapo::asio::WasapiExclusiveTarget target(std::move(render), {});
+		harness.requireEqual(target.init(nullptr), ASIOTrue, "the playback endpoint initializes");
+		for (double rate : {0.0, -1.0, 1000001.0})
+		{
+			harness.expectEqual(target.canSampleRate(rate), ASE_NoClock, "cannot offer " + std::to_string(rate));
+			harness.expectEqual(target.setSampleRate(rate), ASE_NoClock, "cannot select " + std::to_string(rate));
+		}
+	}
+
 	TEST_CASE(AsioTests, testWasapiEndpointClientCalibration)
 	{
 		asiotest::HostStub::Options hostOptions;
@@ -2000,6 +1973,37 @@ namespace
 			harness.expectEqual(firstSwitchPosition.position.load(std::memory_order_acquire), uint64_t(0),
 				run == 0 ? "the first run starts at sample position 0" : "a run after a stop starts at sample position 0 again");
 		}
+		host.disposeBuffers();
+	}
+
+	TEST_CASE(AsioTests, testLosingTheRecorderAtPacketSizeStopsBothDevicesAndRequestsOneReset)
+	{
+		auto player = std::make_unique<asiotest::FakeEndpointClient>(5);
+		auto recorder = std::make_unique<asiotest::FakeEndpointClient>(5);
+		auto* playback = player.get();
+		auto* recording = recorder.get();
+		recorder->setCapturePackets(true);
+		auto render = fakeRenderSetup(std::move(player), 256);
+		auto capture = fakeRenderSetup(std::move(recorder), 256);
+		render.containerId.Data1 = 1;
+		capture.containerId.Data1 = 2;
+		eapo::asio::WasapiExclusiveTarget target(std::move(render), std::move(capture));
+		asiotest::HostStub::Options options;
+		options.sampleType = ASIOSTFloat32LSB;
+		asiotest::HostStub host(options);
+		host.openChannels(2, 2);
+		harness.requireEqual(target.init(nullptr), ASIOTrue, "the two devices initialize");
+		harness.requireEqual(host.createBuffers(&target, 256), ASE_OK, "their stream buffers open");
+		harness.requireEqual(target.start(), ASE_OK, "the two-device stream starts");
+		recording->invalidateRecorder();
+		const bool stopped = waitUntil([&] {return playback->stopped() && recording->stopped();}, 20000);
+		target.stop();
+		harness.expect(stopped, "losing the recorder stops both devices before the host calls stop");
+		harness.expectEqual(host.resetRequests(), 1ul, "recorder loss asks the ASIO host to reset once");
+		char message[eapo::asio::errorMessageBytes] = {};
+		target.getErrorMessage(message);
+		harness.expectEqual(std::string(message), std::string("The device went away; it may have been unplugged"),
+			"recorder loss reports the lost device");
 		host.disposeBuffers();
 	}
 
@@ -2224,7 +2228,7 @@ namespace
 	{
 		FakeAsioConfig config;
 		StreamOptions options;
-		Rig rig(config, options, asiotest::HostStub::Options());
+		ScriptedRig rig(manualRig, config, options, asiotest::HostStub::Options());
 		AsioWrapper* w = rig.wrapper;
 		rig.host->openChannels(2, 2);
 
@@ -2276,7 +2280,7 @@ namespace
 	{
 		FakeAsioConfig config;
 		StreamOptions options;
-		Rig rig(config, options, asiotest::HostStub::Options());
+		ScriptedRig rig(manualRig, config, options, asiotest::HostStub::Options());
 		std::vector<ASIOBufferInfo> oldInfos = outputInfos(2);
 		std::vector<ASIOBufferInfo> newInfos = outputInfos(2);
 		harness.requireEqual(rig.wrapper->init(nullptr), ASIOTrue, "the quarantine fixture initializes");
@@ -2310,7 +2314,7 @@ namespace
 	{
 		FakeAsioConfig config;
 		StreamOptions options;
-		Rig rig(config, options, asiotest::HostStub::Options());
+		ScriptedRig rig(manualRig, config, options, asiotest::HostStub::Options());
 		std::vector<ASIOBufferInfo> oldInfos = outputInfos(2);
 		std::vector<ASIOBufferInfo> newInfos = outputInfos(2);
 		rig.processor->openStatus = OpenReport::Status::Unavailable;
@@ -2347,7 +2351,7 @@ namespace
 		FakeAsioConfig config;
 		config.failCreateAfterCallbacks = 1;
 		StreamOptions options;
-		Rig rig(config, options, asiotest::HostStub::Options());
+		ScriptedRig rig(manualRig, config, options, asiotest::HostStub::Options());
 		std::vector<ASIOBufferInfo> oldInfos = outputInfos(2);
 		std::vector<ASIOBufferInfo> newInfos = outputInfos(2);
 		failedCreateEnteredCallback = nullptr;
@@ -2388,7 +2392,7 @@ namespace
 		auto check = [&](unsigned chosen, long expected, const char* reason) {
 			StreamOptions options;
 			options.preferredBufferFrames = chosen;
-			Rig rig(config, options, asiotest::HostStub::Options());
+			ScriptedRig rig(manualRig, config, options, asiotest::HostStub::Options());
 			harness.requireEqual(rig.wrapper->init(nullptr), ASIOTrue, "initialize the buffer size fixture");
 			long minimum = 0, maximum = 0, preferred = 0, step = 0;
 			harness.requireEqual(rig.wrapper->getBufferSize(&minimum, &maximum, &preferred, &step), ASE_OK, "query buffer sizes");
@@ -2419,7 +2423,7 @@ namespace
 	{
 		StreamOptions options;
 		options.preferredBufferFrames = 512;
-		Rig rig(FakeAsioConfig(), options, asiotest::HostStub::Options());
+		ScriptedRig rig(manualRig, FakeAsioConfig(), options, asiotest::HostStub::Options());
 		harness.requireEqual(rig.wrapper->init(nullptr), ASIOTrue, "initialize for an explicit buffer size");
 		long preferred = 0;
 		harness.requireEqual(rig.wrapper->getBufferSize(nullptr, nullptr, &preferred, nullptr), ASE_OK, "ask only for the preference");
@@ -2441,7 +2445,7 @@ namespace
 			StreamOptions options;
 			options.loopback = mode;
 			options.loopbackChannels = 3;
-			Rig rig(config, options, asiotest::HostStub::Options());
+			ScriptedRig rig(manualRig, config, options, asiotest::HostStub::Options());
 			harness.requireEqual(rig.wrapper->init(nullptr), ASIOTrue, "initialize the loopback pairs");
 			const long firstInput = mode == eapo::asio::loopbackNone ? 2 : 4;
 			long inputs = 0, outputs = 0;
@@ -2522,7 +2526,7 @@ namespace
 			options.allowResampling = resampling;
 			asiotest::HostStub::Options hostOptions;
 			hostOptions.callOutputReady = true;
-			Rig rig(config, options, hostOptions);
+			ScriptedRig rig(manualRig, config, options, hostOptions);
 			harness.requireEqual(rig.wrapper->init(nullptr), ASIOTrue, "initialize a capture-only device");
 			if (resampling)
 				harness.requireEqual(rig.wrapper->setSampleRate(44100.0), ASE_OK, "convert the capture device rate");
@@ -2584,7 +2588,7 @@ namespace
 		config.inputChannels = 2;
 		config.outputChannels = 2;
 		StreamOptions options;
-		Rig rig(config, options, asiotest::HostStub::Options());
+		ScriptedRig rig(manualRig, config, options, asiotest::HostStub::Options());
 		long inputs = -1, outputs = -1;
 		harness.requireEqual(rig.wrapper->getChannels(&inputs, &outputs), ASE_OK, "read channels with loopback off");
 		harness.expectEqual(inputs, 2L, "loopback off keeps the two target inputs");
@@ -2609,7 +2613,7 @@ namespace
 		config.sampleType = ASIOSTInt24LSB;
 		StreamOptions options;
 		options.loopback = eapo::asio::loopbackBeforeConfig;
-		Rig rig(config, options, asiotest::HostStub::Options());
+		ScriptedRig rig(manualRig, config, options, asiotest::HostStub::Options());
 		long inputs = -1, outputs = -1;
 		harness.requireEqual(rig.wrapper->getChannels(&inputs, &outputs), ASE_OK, "read channels with loopback on");
 		harness.expectEqual(inputs, 4L, "two outputs add two loopback inputs after the target inputs");
@@ -2644,7 +2648,7 @@ namespace
 		StreamOptions floatOptions;
 		floatOptions.loopback = eapo::asio::loopbackBeforeConfig;
 		floatOptions.float64Samples = true;
-		Rig floatRig(config, floatOptions, asiotest::HostStub::Options());
+		ScriptedRig floatRig(manualRig, config, floatOptions, asiotest::HostStub::Options());
 		ASIOChannelInfo floatLoopback = {};
 		floatLoopback.channel = 2;
 		floatLoopback.isInput = ASIOTrue;
@@ -2652,7 +2656,7 @@ namespace
 		harness.expectEqual(floatLoopback.type, static_cast<long>(ASIOSTFloat64LSB),
 			"the Float64 option applies to loopback inputs");
 
-		Rig invalidRig(config, options, asiotest::HostStub::Options());
+		ScriptedRig invalidRig(manualRig, config, options, asiotest::HostStub::Options());
 		invalidRig.host->openChannelList({4}, {0});
 		harness.requireEqual(invalidRig.wrapper->init(nullptr), ASIOTrue, "initialize invalid loopback channel stream");
 		harness.expectEqual(invalidRig.host->createBuffers(invalidRig.wrapper, loopbackTestFrames), ASE_InvalidParameter,
@@ -2702,7 +2706,7 @@ namespace
 		config.outputChannels = 2;
 		StreamOptions options;
 		options.loopback = eapo::asio::loopbackBeforeConfig;
-		Rig rig(config, options, asiotest::HostStub::Options());
+		ScriptedRig rig(manualRig, config, options, asiotest::HostStub::Options());
 		rig.host->openChannelList({2, 3}, {0});
 		harness.requireEqual(rig.wrapper->init(nullptr), ASIOTrue, "initialize isolated loopback stream");
 		harness.requireEqual(rig.host->createBuffers(rig.wrapper, loopbackTestFrames), ASE_OK,
@@ -2753,7 +2757,7 @@ namespace
 		options.loopback = eapo::asio::loopbackBeforeConfig;
 		asiotest::HostStub::Options hostOptions;
 		hostOptions.outputSeed = 0;
-		Rig rig(config, options, hostOptions);
+		ScriptedRig rig(manualRig, config, options, hostOptions);
 		rig.host->openChannelList({0}, {0});
 		harness.requireEqual(rig.wrapper->init(nullptr), ASIOTrue, "initialize restart loopback stream");
 		harness.requireEqual(rig.host->createBuffers(rig.wrapper, loopbackTestFrames), ASE_OK,
@@ -2786,7 +2790,7 @@ namespace
 		config.sampleType = ASIOSTInt24LSB;
 		StreamOptions options;
 		options.float64Samples = true;
-		Rig rig(config, options, asiotest::HostStub::Options());
+		ScriptedRig rig(manualRig, config, options, asiotest::HostStub::Options());
 		AsioWrapper* wrapper = rig.wrapper;
 		harness.requireEqual(wrapper->init(nullptr), ASIOTrue, "initialize the Float64-reporting wrapper");
 
@@ -2832,7 +2836,7 @@ namespace
 		checkChannels("after disposeBuffers");
 
 		StreamOptions targetTypeOptions;
-		Rig targetTypeRig(config, targetTypeOptions, asiotest::HostStub::Options());
+		ScriptedRig targetTypeRig(manualRig, config, targetTypeOptions, asiotest::HostStub::Options());
 		for (int direction = 0; direction < 2; direction++)
 		{
 			const bool input = direction != 0;
@@ -2863,7 +2867,7 @@ namespace
 		asiotest::HostStub::Options hostOptions;
 		hostOptions.outputSeed = 7;
 		hostOptions.fullPrecision = true;
-		Rig rig(config, options, hostOptions);
+		ScriptedRig rig(manualRig, config, options, hostOptions);
 		rig.processor->gain = 0.5f;
 		rig.host->openChannels(2, 2);
 		harness.requireEqual(rig.wrapper->init(nullptr), ASIOTrue, "initialize the converted processed stream");
@@ -2907,7 +2911,7 @@ namespace
 		hostOptions.outputSeed = 7;
 		hostOptions.sampleType = ASIOSTFloat64LSB;
 		hostOptions.fullPrecision = true;
-		Rig rig(config, options, hostOptions);
+		ScriptedRig rig(manualRig, config, options, hostOptions);
 		rig.processor->gain = 0.5f;
 		rig.processor->script = {Outcome::Processed, Outcome::LateDropped, Outcome::Processed};
 		rig.host->openChannels(1, 1);
@@ -2936,9 +2940,8 @@ namespace
 		harness.requireEqual(fake->configure(&config), S_OK, "configure the passthrough conversion target");
 		StreamOptions passthroughOptions;
 		passthroughOptions.float64Samples = true;
-		AsioWrapper* wrapper = new AsioWrapper(fake, testWrapperClsid, testTargetClsid,
+		AsioWrapper* wrapper = asiotest::wrapFake(fake, testWrapperClsid,
 			passthroughOptions, std::make_unique<PassthroughProcessor>());
-		fake->Release();
 		std::vector<unsigned char> passthroughInput;
 		std::vector<unsigned char> passthroughSupplied;
 		{
@@ -2974,7 +2977,7 @@ namespace
 		options.float64Samples = true;
 		asiotest::HostStub::Options hostOptions;
 		hostOptions.fullPrecision = true;
-		Rig rig(config, options, hostOptions);
+		ScriptedRig rig(manualRig, config, options, hostOptions);
 		rig.processor->gain = 1.0f;
 		rig.host->openChannelList({}, {0, 2});
 		harness.requireEqual(rig.wrapper->init(nullptr), ASIOTrue, "initialize Float64 unopened-channel stream");
@@ -3000,7 +3003,7 @@ namespace
 		StreamOptions options;
 		options.float64Samples = true;
 		options.processOutput = false;
-		Rig rig(config, options, {});
+		ScriptedRig rig(manualRig, config, options, {});
 		rig.host->openChannelList({0, 2}, {});
 		harness.requireEqual(rig.wrapper->init(nullptr), ASIOTrue, "initialize sparse input stream");
 		harness.requireEqual(rig.host->createBuffers(rig.wrapper, 16), ASE_OK, "create sparse input stream");
@@ -3039,7 +3042,7 @@ namespace
 				options.processOutput = direction == Direction::Output;
 				asiotest::HostStub::Options hostOptions;
 				hostOptions.fullPrecision = true;
-				Rig rig(config, options, hostOptions);
+				ScriptedRig rig(manualRig, config, options, hostOptions);
 				rig.processor->mutateOnFailure = true;
 				rig.processor->script = {outcome, outcome};
 				rig.host->openChannels(1, 1);
@@ -3074,7 +3077,7 @@ namespace
 			StreamOptions options;
 			options.float64Samples = true;
 			options.processOutput = processOutput;
-			Rig rig(config, options, {});
+			ScriptedRig rig(manualRig, config, options, {});
 			rig.host->openChannels(1, 1);
 			harness.requireEqual(rig.wrapper->init(nullptr), ASIOTrue, "initialize stale direct stream");
 			harness.requireEqual(rig.host->createBuffers(rig.wrapper, 16), ASE_OK, "create stale direct stream");
@@ -3103,7 +3106,7 @@ namespace
 		config.sampleType = ASIOSTDSDInt8LSB1;
 		StreamOptions options;
 		options.float64Samples = true;
-		Rig rig(config, options, asiotest::HostStub::Options());
+		ScriptedRig rig(manualRig, config, options, asiotest::HostStub::Options());
 		ASIOChannelInfo info = {};
 		info.channel = 0;
 		info.isInput = ASIOFalse;
@@ -3122,7 +3125,7 @@ namespace
 		StreamOptions options;
 		asiotest::HostStub::Options hostOptions;
 		hostOptions.outputSeed = 7;
-		Rig rig(config, options, hostOptions);
+		ScriptedRig rig(manualRig, config, options, hostOptions);
 		rig.processor->gain = 0.5f;
 		AsioWrapper* w = rig.wrapper;
 		rig.host->openChannels(2, 2);
@@ -3172,7 +3175,7 @@ namespace
 	{
 		FakeAsioConfig config;
 		StreamOptions options;
-		Rig rig(config, options, asiotest::HostStub::Options());
+		ScriptedRig rig(manualRig, config, options, asiotest::HostStub::Options());
 		rig.processor->gain = 0.25f;
 		AsioWrapper* w = rig.wrapper;
 		rig.host->openChannels(0, 1);
@@ -3202,7 +3205,7 @@ namespace
 		FakeAsioConfig config;
 		StreamOptions options;
 		options.processInput = false;
-		Rig rig(config, options, asiotest::HostStub::Options());
+		ScriptedRig rig(manualRig, config, options, asiotest::HostStub::Options());
 		rig.processor->gain = 0.5f;
 		rig.processor->script = {Outcome::Processed, Outcome::LateDropped, Outcome::Processed};
 		AsioWrapper* w = rig.wrapper;
@@ -3247,7 +3250,7 @@ namespace
 		FakeAsioConfig config;
 		StreamOptions options;
 		options.processInput = false;
-		Rig rig(config, options, asiotest::HostStub::Options());
+		ScriptedRig rig(manualRig, config, options, asiotest::HostStub::Options());
 		rig.processor->script = {Outcome::Gone};
 		AsioWrapper* w = rig.wrapper;
 		rig.host->openChannels(0, 1);
@@ -3280,7 +3283,7 @@ namespace
 		config.seed = 5;
 		StreamOptions options;
 		options.processInput = false;
-		Rig rig(config, options, asiotest::HostStub::Options());
+		ScriptedRig rig(manualRig, config, options, asiotest::HostStub::Options());
 		AsioWrapper* w = rig.wrapper;
 		rig.host->openChannels(1, 1);
 		harness.require(w->init(nullptr) == ASIOTrue, "init");
@@ -3314,7 +3317,7 @@ namespace
 		options.processInput = false;
 		asiotest::HostStub::Options hostOptions;
 		hostOptions.callOutputReady = true;
-		Rig rig(config, options, hostOptions);
+		ScriptedRig rig(manualRig, config, options, hostOptions);
 		rig.processor->gain = 0.5f;
 		AsioWrapper* w = rig.wrapper;
 		rig.host->openChannels(0, 2);
@@ -3343,7 +3346,7 @@ namespace
 		config.outputChannels = 4;
 		StreamOptions options;
 		options.processInput = false;
-		Rig rig(config, options, asiotest::HostStub::Options());
+		ScriptedRig rig(manualRig, config, options, asiotest::HostStub::Options());
 		rig.processor->gain = 1.0f;
 		AsioWrapper* w = rig.wrapper;
 		rig.host->openChannelList({}, {0, 2});
@@ -3376,7 +3379,7 @@ namespace
 		FakeAsioConfig config;
 		StreamOptions options;
 		options.processInput = false;
-		Rig rig(config, options, asiotest::HostStub::Options());
+		ScriptedRig rig(manualRig, config, options, asiotest::HostStub::Options());
 		rig.processor->gain = 0.5f;
 		AsioWrapper* w = rig.wrapper;
 		rig.host->openChannels(0, 1);
@@ -3419,7 +3422,7 @@ namespace
 			FakeAsioConfig config;
 			config.sampleType = ASIOSTDSDInt8LSB1;
 			StreamOptions options;
-			Rig rig(config, options, asiotest::HostStub::Options());
+			ScriptedRig rig(manualRig, config, options, asiotest::HostStub::Options());
 			AsioWrapper* w = rig.wrapper;
 			rig.host->openChannels(1, 1);
 			w->init(nullptr);
@@ -3434,7 +3437,7 @@ namespace
 		{
 			FakeAsioConfig config;
 			StreamOptions options;
-			Rig rig(config, options, asiotest::HostStub::Options());
+			ScriptedRig rig(manualRig, config, options, asiotest::HostStub::Options());
 			rig.processor->openStatus = OpenReport::Status::Unavailable;
 			AsioWrapper* w = rig.wrapper;
 			rig.host->openChannels(1, 1);
@@ -3481,7 +3484,7 @@ namespace
 			FakeAsioConfig config;
 			config.failInit = 1;
 			StreamOptions options;
-			Rig rig(config, options, asiotest::HostStub::Options());
+			ScriptedRig rig(manualRig, config, options, asiotest::HostStub::Options());
 			AsioWrapper* w = rig.wrapper;
 			harness.expectEqual(w->init(nullptr), ASIOFalse, "a target that fails init fails the wrapper's init");
 			char message[124] = {};
@@ -3498,7 +3501,7 @@ namespace
 		config.outputLatency = 20;
 		StreamOptions options;
 		options.processInput = false;
-		Rig rig(config, options, asiotest::HostStub::Options());
+		ScriptedRig rig(manualRig, config, options, asiotest::HostStub::Options());
 		rig.processor->extraLatency = 64;
 		AsioWrapper* w = rig.wrapper;
 		rig.host->openChannels(1, 1);
@@ -3525,7 +3528,7 @@ namespace
 		config.outputLatency = 20;
 		StreamOptions options;
 		options.processInput = false;
-		Rig rig(config, options, asiotest::HostStub::Options());
+		ScriptedRig rig(manualRig, config, options, asiotest::HostStub::Options());
 		rig.processor->extraLatency = 64;
 		rig.processor->engineLatency[static_cast<unsigned>(Direction::Output)] = 37;
 		rig.processor->engineLatency[static_cast<unsigned>(Direction::Input)] = 11;
@@ -3560,7 +3563,7 @@ namespace
 			asiotest::HostStub::Options hostOptions;
 			hostOptions.supportsLatenciesChanged = supports;
 			hostOptions.callOutputReady = path == Path::OutputReady;
-			Rig rig(config, options, hostOptions);
+			ScriptedRig rig(manualRig, config, options, hostOptions);
 			AsioWrapper* w = rig.wrapper;
 			rig.host->openChannels(1, 1);
 			harness.require(w->init(nullptr) == ASIOTrue, label + ": init");
@@ -3599,7 +3602,7 @@ namespace
 		StreamOptions options;
 		asiotest::HostStub::Options hostOptions;
 		hostOptions.supportsTimeInfo = false;
-		Rig rig(config, options, hostOptions);
+		ScriptedRig rig(manualRig, config, options, hostOptions);
 		AsioWrapper* w = rig.wrapper;
 		rig.host->openChannels(1, 1);
 		w->init(nullptr);
@@ -3632,6 +3635,39 @@ namespace
 		options.deadlineUs = 0;
 		format.sampleRate = 0.0;
 		harness.expectEqual(eapo::asio::syncDeadlineUs(format, options), 0u, "no rate: no deadline");
+	}
+
+	TEST_CASE(AsioTests, testReadingSyncDeadlinesLimitsTheWaitWithoutChangingTheRecord)
+	{
+		test::FakeRegistry registry;
+		eapo::asio::WrapperRecord record;
+		record.wrapperClsid = L"{11111111-2222-3333-4444-555555555555}";
+		record.targetClsid = L"{AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE}";
+		record.options.mode = Mode::Sync;
+		eapo::asio::WrapperRecords::write(registry, record);
+		const std::wstring key = eapo::asio::WrapperRecords::recordKey(record.wrapperClsid);
+		StreamFormat format;
+		format.sampleRate = 48000.0;
+		format.frames = 480;
+		auto readOptions = [&](unsigned percent, unsigned us) {
+			registry.writeDWORDValue(key, L"DeadlinePercent", percent);
+			registry.writeDWORDValue(key, L"DeadlineUs", us);
+			eapo::asio::WrapperRecord loaded;
+			harness.require(eapo::asio::WrapperRecords::read(registry, record.wrapperClsid, loaded), "the deadline record loads");
+			return loaded.options;
+		};
+		const auto excessive = readOptions(400, 0);
+		harness.expectEqual(excessive.deadlinePercent, 100u, "a registry percentage stops at 100");
+		harness.expectEqual(eapo::asio::syncDeadlineUs(format, excessive), 10000u, "400 percent waits one 10 ms period");
+		harness.expectEqual(registry.readDWORDValue(key, L"DeadlinePercent"), 400ul, "reading preserves the stored percentage");
+		harness.expectEqual(readOptions(75, 40000000).deadlineUs, 1000000u, "a registry deadline stops at one second");
+		harness.expectEqual(registry.readDWORDValue(key, L"DeadlineUs"), 40000000ul, "reading preserves the stored microseconds");
+		harness.expectEqual(eapo::asio::syncDeadlineUs(format, readOptions(75, 0)), 7500u, "75 percent of 10 ms is 7500 us");
+		harness.expectEqual(eapo::asio::syncDeadlineUs(format, readOptions(0, 0)), 2500u, "zero keeps the quarter-period default");
+
+		StreamOptions options;
+		harness.require(eapo::asio::WrapperRecords::parseEntryOptionText(options, L"deadlinepercent", L"400"), "the text option loads");
+		harness.expectEqual(options.deadlinePercent, 100u, "a text percentage stops at 100 too");
 	}
 
 	TEST_CASE(AsioTests, testWrapperRecordRoundTrip)
@@ -3768,14 +3804,11 @@ namespace
 		StreamOptions options;
 		options.configPath = configPath;
 		options.processInput = false;
-		FakeAsioDriver* fake = new FakeAsioDriver();
-		fake->configure(&config);
-		AsioWrapper* w = new AsioWrapper(fake, testWrapperClsid, testTargetClsid, options, std::make_unique<eapo::asio::InProcProcessor>());
-		fake->Release();
-		asiotest::HostStub::Options hostOptions;
-		hostOptions.sampleType = ASIOSTFloat32LSB;
 		{
-			asiotest::HostStub host(hostOptions);
+			ScriptedRig rig(manualRig, config, options, {}, std::make_unique<eapo::asio::InProcProcessor>());
+			AsioWrapper* w = rig.wrapper;
+			FakeAsioDriver* fake = rig.fake;
+			auto& host = *rig.host;
 			host.openChannels(0, 2);
 			harness.require(w->init(nullptr) == ASIOTrue, "init");
 			harness.requireEqual(host.createBuffers(w, 64), ASE_OK, "createBuffers with the in-process engine");
@@ -3802,7 +3835,6 @@ namespace
 			harness.expect(rightHalved, "the -6 dB preamp halves R");
 			harness.expect(firstBlockHalved, "the first block is already filtered: the config loaded inside createBuffers");
 		}
-		w->Release();
 		directory.removeAll();
 	}
 
@@ -3813,8 +3845,13 @@ namespace
 	}
 }
 
-int main()
+int main(int argc, char** argv)
 {
+	if (argc >= 3 && std::strcmp(argv[1], "--test-low-pipe") == 0)
+	{
+		const bool denyQuery = argc == 4 && std::strcmp(argv[3], "--deny-query") == 0;
+		std::_Exit(test::runLowIntegrityPipeChild(argv[2], denyQuery)); // Only the parent runs the suites checked at exit.
+	}
 	// The engines built here must not manage this machine's power plan or bind
 	// threads (docs/EnvironmentVariables.md).
 #ifdef _WIN32

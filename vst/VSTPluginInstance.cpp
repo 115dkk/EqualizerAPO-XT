@@ -47,6 +47,7 @@ void VSTPluginInstanceDeleter::operator()(VSTPluginInstance* instance) const noe
 
 bool VSTPluginInstance::initialize()
 {
+	lastSetupFault = {};
 	bool initialized = false;
 	if (!PluginUiThread::run([&] { initialized = initializeImpl(); }))
 	{
@@ -110,9 +111,10 @@ bool VSTPluginInstance::metadataValid() const
 }
 
 VSTPluginInstance::NegotiationResult VSTPluginInstance::negotiate(const NegotiationRequest& request)
+try
 {
 	NegotiationResult result;
-	if (!metadataValid())
+	if (!pluginSetupCall(L"metadata", [&] { return metadataValid(); }))
 	{
 		result.reason = L"Invalid channel or latency metadata";
 		return result;
@@ -138,7 +140,7 @@ VSTPluginInstance::NegotiationResult VSTPluginInstance::negotiate(const Negotiat
 			result.path = NegotiationResult::Path::StereoInput;
 		result.accepted = true;
 	}
-	if (!metadataValid())
+	if (!pluginSetupCall(L"metadata", [&] { return metadataValid(); }))
 	{
 		result.accepted = false;
 		result.reason = L"Invalid channel or latency metadata";
@@ -150,6 +152,17 @@ VSTPluginInstance::NegotiationResult VSTPluginInstance::negotiate(const Negotiat
 		result.inputLayout = getNegotiatedVST3InputLayout();
 		result.outputLayout = getNegotiatedVST3OutputLayout();
 	}
+	return result;
+}
+catch (const PluginSetupFault& fault)
+{
+	lastSetupFault = fault;
+	detachAfterSetupFault();
+	if (getProcessLevel() == ProcessLevel::User)
+		LogF(L"VST plugin %s raised a structured exception during negotiation in %s (0x%08lX).",
+			library->getLibPath().c_str(), fault.step, fault.result.exceptionCode);
+	NegotiationResult result;
+	result.reason = L"structured exception";
 	return result;
 }
 
@@ -248,7 +261,7 @@ bool VSTPluginInstance::ProcessingLease::acquire(VSTPluginInstance* instance)
 
 void VSTPluginInstance::ProcessingLease::reset()
 {
-	if (owner != nullptr)
+	if (owner != nullptr && !owner->detached())
 		owner->stopProcessingSafely();
 	owner = nullptr;
 }
