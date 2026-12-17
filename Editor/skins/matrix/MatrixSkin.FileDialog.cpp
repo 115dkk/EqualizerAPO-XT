@@ -10,9 +10,6 @@
 
 void MatrixSkin::styleFileDialog(QFileDialog* dialog, const SkinTokens& tokens) const
 {
-	// Navigation keeps the shared stroke set on phosphor ink; the entry
-	// pictograms switch to the panel's chamfered CRT glyphs. The faint
-	// board grid behind the views comes from the skin sheet
-	// (QFileDialog-scoped rules in matrix_*.qss).
+	// Use the shared navigation icons tinted with the skin's text color.
 	ISkin::styleFileDialog(dialog, tokens);
 }

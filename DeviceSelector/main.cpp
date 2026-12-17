@@ -84,9 +84,9 @@ void applyEditorTheme(QApplication& app)
 	DeviceCaption::enable(!settings.value(QLatin1String(EditorSettings::Keys::NativeTitleBar), false).toBool());
 }
 
-// --diagnose: writes the install-path report. Read-only and unelevated, because
-// the point of it is to be able to look before deciding whether to change
-// anything.
+// --diagnose checks the install path without changing the installation.
+// The check is read-only, but DeviceSelector's manifest requires elevation
+// for every run, including this one.
 //
 // The report goes to a file and, when this process was started from a console, to
 // that console as well. DeviceSelector is a GUI-subsystem executable, so its

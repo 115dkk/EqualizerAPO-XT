@@ -26,9 +26,8 @@
 class QCoreApplication;
 class QTranslator;
 
-// Startup bootstrap shared by the two Qt apps (Editor, DeviceSelector), so
-// the plugin-path anchoring and translator setup cannot drift apart between
-// the two main()s.
+// Editor, DeviceSelector and BenchmarkApp share this startup code to keep
+// plugin paths and translator setup consistent across the Qt apps.
 namespace QtAppBootstrap
 {
 // Qt's plugins (platforms\qwindows.dll, imageformats, styles, tls) ship in a

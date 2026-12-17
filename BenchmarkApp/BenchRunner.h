@@ -64,8 +64,10 @@ public:
 
 	bool busy() const;
 	void startSession(const eapo::bench::SessionRequest& request);
-	// Measures the impulse response and writes <wavPath> and, beside it, a
-	// configuration file of the same name that plays it.
+	// Saves the impulse response to <wavPath> and a playback configuration
+	// beside it. To avoid replacing unrelated files, name.wav uses the first
+	// of name.txt, name (2).txt, name (3).txt, ... that is absent or has
+	// identical contents.
 	void startResponse(const eapo::bench::ImpulseRequest& request, const QString& wavPath);
 	// Asks the running job to end at the next buffer.
 	void stop();

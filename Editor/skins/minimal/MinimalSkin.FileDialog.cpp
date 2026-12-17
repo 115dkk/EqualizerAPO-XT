@@ -10,8 +10,6 @@
 
 void MinimalSkin::styleFileDialog(QFileDialog* dialog, const SkinTokens& tokens) const
 {
-	// Navigation keeps the shared stroke set in body ink; the entry
-	// pictograms switch to the terminal's hairline provider
-	// (fileIconProvider).
+	// Use the shared navigation icons tinted with the skin's text color.
 	ISkin::styleFileDialog(dialog, tokens);
 }
