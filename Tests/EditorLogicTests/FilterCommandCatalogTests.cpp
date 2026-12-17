@@ -17,6 +17,7 @@
 #include <QRegularExpression>
 #include <QSet>
 
+#include "Editor/widgets/FilterCardKind.h"
 #include "Editor/widgets/FilterCardModel.h"
 #include "Editor/widgets/FilterCommandCatalog.h"
 #include "Editor/helpers/VstChunkScan.h"
@@ -94,6 +95,30 @@ TEST_CASE(EditorLogicTests, testFilterCommandCatalogRoster)
 		requireTrue(entry != nullptr, "If-family row exists");
 		expectEqual(QLatin1String(entry->type), QStringLiteral("if"), "If family shares the card type");
 	}
+}
+
+// Every catalogued type names a kind, so no command falls into the Unknown
+// branches the skins keep for a type nobody decided (audit #669 TD-163:
+// Matrix printed five newer kinds with the remark letter R). The kind table
+// spells each kind once, and that spelling maps back to the kind.
+TEST_CASE(EditorLogicTests, testFilterCommandCatalogTypesHaveKinds)
+{
+	for (const FilterCommandCatalog::CommandEntry& entry : FilterCommandCatalog::commands())
+	{
+		const QString type = QLatin1String(entry.type);
+		expectTrue(filterCardKindFromType(type) != FilterCardKind::Unknown,
+			QStringLiteral("catalog type '%1' (%2) maps to a kind").arg(type, QLatin1String(entry.keyword)));
+	}
+	QSet<QString> types;
+	for (const FilterCardKindName& entry : filterCardKindNames())
+	{
+		const QString type = QLatin1String(entry.type);
+		expectFalse(types.contains(type), "kind type appears once: " + type);
+		types.insert(type);
+		expectTrue(filterCardKindFromType(type) == entry.kind, "kind type maps back: " + type);
+		expectEqual(filterCardKindType(entry.kind), type, "kind spells its type: " + type);
+	}
+	expectEqual(filterCardKindType(FilterCardKind::Unknown), QString(), "Unknown has no type");
 }
 
 TEST_CASE(EditorLogicTests, testFilterCommandCatalogIconsExistOnDisk)

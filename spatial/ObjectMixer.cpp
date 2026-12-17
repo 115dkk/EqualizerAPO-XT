@@ -9,6 +9,8 @@
 
 #include "spatial/ObjectMixer.h"
 
+#include "audio/AudioObjectBeds.h"
+
 #include <algorithm>
 #include <cmath>
 #include <numbers>
@@ -47,27 +49,22 @@ namespace eapo::spatial
 		if (rear > 90.0)
 			rearAnchor_ = rear;
 
-		// AudioObjectType bits 13..16 fold the bottom layer onto the floor.
-		constexpr std::wstring_view names[] = {
-			L"", L"FL", L"FR", L"FC", L"LFE", L"SL", L"SR", L"BL", L"BR",
-			L"TFL", L"TFR", L"TBL", L"TBR", L"FL", L"FR", L"BL", L"BR", L"BL"
-		};
-		constexpr std::wstring_view aliases[] = {
-			L"", L"L", L"R", L"C", L"", L"", L"", L"RL", L"RR",
-			L"", L"", L"TRL", L"TRR", L"L", L"R", L"RL", L"RR", L"RL"
-		};
-		for (size_t bit = 1; bit < routes_.size(); ++bit)
+		// Which speaker each static bit plays through is audio/AudioObjectBeds.h.
+		static_assert(std::tuple_size<decltype(routes_)>::value == audio::objectbeds::lastBit + 1);
+		for (const audio::objectbeds::Bed& bed : audio::objectbeds::beds)
 		{
-			routes_[bit].first = layout.find(names[bit]);
-			if (routes_[bit].first == SpeakerLayout::npos && !aliases[bit].empty())
-				routes_[bit].first = layout.find(aliases[bit]);
+			routes_[bed.bit].first = layout.find(bed.name);
+			if (routes_[bed.bit].first == SpeakerLayout::npos && !bed.alias.empty())
+				routes_[bed.bit].first = layout.find(bed.alias);
 		}
-		Route& backCentre = routes_[17];
-		if (backCentre.first != SpeakerLayout::npos)
+		for (const audio::objectbeds::Bed& bed : audio::objectbeds::beds)
 		{
-			backCentre.second = routes_[8].first;
-			if (backCentre.second != SpeakerLayout::npos)
-				backCentre.gain = std::numbers::sqrt2 / 2.0;
+			Route& shared = routes_[bed.bit];
+			if (bed.sharedWith == 0 || shared.first == SpeakerLayout::npos)
+				continue;
+			shared.second = routes_[bed.sharedWith].first;
+			if (shared.second != SpeakerLayout::npos)
+				shared.gain = std::numbers::sqrt2 / 2.0;
 		}
 
 		const LowFrequencyNormalizer initial(static_cast<unsigned>(channels_), options.lowFrequencyStrength,

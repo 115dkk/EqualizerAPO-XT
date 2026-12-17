@@ -8,6 +8,7 @@
 #include "Editor/phone/PhoneReflow.h"
 #include "Editor/phone/PhoneStyle.h"
 #include "NewChannelCardEditor.h"
+#include "CardValidationMessage.h"
 
 #include <algorithm>
 
@@ -67,11 +68,8 @@ NewChannelCardEditor::NewChannelCardEditor(const QString& parameters, QWidget* p
 		row->addStretch(1);
 	}
 
-	warning = new QLabel(this);
 	// The validation line Hilbert and Velvet use, which every skin dresses.
-	warning->setObjectName(QStringLiteral("CardValidationMessage"));
-	warning->setWordWrap(true);
-	warning->hide();
+	warning = makeCardValidationMessage(this);
 	column->addWidget(warning);
 
 	model.load(parameters);

@@ -5,6 +5,7 @@
 */
 
 #include "VelvetCardEditor.h"
+#include "CardValidationMessage.h"
 
 #include <algorithm>
 #include <cmath>
@@ -37,10 +38,7 @@ VelvetCardEditor::VelvetCardEditor(const VelvetCommand& command,
 	root->setContentsMargins(0, 0, 0, 0);
 	root->setSpacing(8);
 
-	validation = new QLabel(validationError, this);
-	validation->setObjectName(QStringLiteral("CardValidationMessage"));
-	validation->setWordWrap(true);
-	validation->setVisible(!validationError.isEmpty());
+	validation = makeCardValidationMessage(this, validationError);
 	root->addWidget(validation);
 
 	QWidget* primaryWidget = new QWidget(this);

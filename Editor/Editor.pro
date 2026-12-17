@@ -376,6 +376,7 @@ SOURCES += main.cpp\
 	widgets/AudioKnob.cpp \
 	widgets/FilterInsertSeam.cpp \
 	widgets/GraphicEQPlotWidget.cpp \
+	widgets/SpatialFieldRefresh.cpp \
 	widgets/SpatialFieldView.cpp \
 	widgets/FlowLayout.cpp \
 	widgets/CommandRowFrame.cpp \
@@ -400,6 +401,7 @@ SOURCES += main.cpp\
 	widgets/cards/NewChannelListModel.cpp \
 	widgets/cards/SendCardEditor.cpp \
 	widgets/cards/SendCardModel.cpp \
+	widgets/cards/ChipRow.cpp \
 	widgets/cards/StageCardEditor.cpp \
 	widgets/cards/StageSelectionModel.cpp \
 	widgets/cards/DitherCardEditor.cpp \
@@ -833,6 +835,7 @@ HEADERS  += \
 	widgets/KnobTravel.h \
 	widgets/FilterInsertSeam.h \
 	widgets/GraphicEQPlotWidget.h \
+	widgets/SpatialFieldRefresh.h \
 	widgets/SpatialFieldView.h \
 	widgets/FlowLayout.h \
 	widgets/CommandRowFrame.h \
@@ -859,6 +862,8 @@ HEADERS  += \
 	widgets/cards/NewChannelListModel.h \
 	widgets/cards/SendCardEditor.h \
 	widgets/cards/SendCardModel.h \
+	widgets/cards/CardValidationMessage.h \
+	widgets/cards/ChipRow.h \
 	widgets/cards/StageCardEditor.h \
 	widgets/cards/StageSelectionModel.h \
 	widgets/cards/DitherCardEditor.h \

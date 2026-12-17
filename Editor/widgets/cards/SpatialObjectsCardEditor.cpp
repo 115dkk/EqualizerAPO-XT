@@ -5,6 +5,8 @@
 */
 
 #include "SpatialObjectsCardEditor.h"
+#include "CardValidationMessage.h"
+#include "ChipRow.h"
 
 #include <QButtonGroup>
 #include <QEvent>
@@ -15,8 +17,6 @@
 #include <QToolButton>
 
 #include "Editor/FilterTable.h"
-#include "Editor/SkinManager.h"
-#include "Editor/phone/PhoneReflow.h"
 #include "Editor/skins/ISkin.h"
 #include "Editor/widgets/SpatialFieldView.h"
 #include "devices/AbstractAPOInfo.h"
@@ -47,25 +47,6 @@ SpatialObjectsCardEditor::SpatialObjectsCardEditor(FilterTable* table, const QSt
 
 	model.load(parameters);
 
-	// Every choice is a chip in the Stage card's grammar: the skins dress
-	// SpatialChip in the same selector groups as StageChip.
-	auto makeChip = [this](const QString& label, const QString& tip) {
-		QToolButton* chip = new QToolButton(this);
-		chip->setObjectName(QStringLiteral("SpatialChip"));
-		chip->setText(label);
-		chip->setCheckable(true);
-		if (!tip.isEmpty())
-			chip->setToolTip(tip);
-		return chip;
-	};
-	auto makeRow = []() {
-		QHBoxLayout* row = new QHBoxLayout();
-		row->setContentsMargins(0, 0, 0, 0);
-		row->setSpacing(6);
-		return row;
-	};
-
-	const bool phone = PhoneReflow::cards();
 	// One grid, packed to the left edge. The layout chips take the full
 	// width on top; under them the low-end row and what the engine says
 	// stand in front of the field, so the card is no wider than its widest
@@ -77,29 +58,19 @@ SpatialObjectsCardEditor::SpatialObjectsCardEditor(FilterTable* table, const QSt
 	grid->setContentsMargins(0, 0, 0, 0);
 	grid->setHorizontalSpacing(10);
 	grid->setVerticalSpacing(6);
-	int gridRow = 0;
-	auto addRow = [this, grid, phone, &gridRow](const FieldCaptionText& name, QHBoxLayout* row, int span) {
-		QLabel* caption = new QLabel(SkinManager::instance()->fieldCaption(name), this);
-		caption->setObjectName(QStringLiteral("SpatialFieldCaption"));
-		row->addStretch(1);
-		if (phone)
-			grid->addWidget(caption, gridRow++, 0, Qt::AlignLeft | Qt::AlignVCenter);
-		else
-			grid->addWidget(caption, gridRow, 0, Qt::AlignRight | Qt::AlignVCenter);
-		if (QWidget* wrapped = PhoneReflow::wrap(row, this, 6, 6))
-			grid->addWidget(wrapped, gridRow++, 0);
-		else
-			grid->addLayout(row, gridRow++, phone ? 0 : 1, 1, phone ? 1 : span);
-	};
+	// Every choice is a chip in the Stage card's grammar: the skins dress
+	// SpatialChip in the same selector groups as StageChip.
+	ChipRows rows(this, grid, QStringLiteral("SpatialChip"), QStringLiteral("SpatialFieldCaption"));
+	const bool phone = rows.phone();
 
 	// The layout. The names are the ones the line writes and the ones
 	// printed on receivers, so they stay as they are in every language.
 	layoutGroup = new QButtonGroup(this);
 	layoutGroup->setExclusive(true);
-	QHBoxLayout* layoutRow = makeRow();
+	QHBoxLayout* layoutRow = ChipRows::row();
 	for (const QString& name : SpatialObjectsCardModel::layoutChoices())
 	{
-		QToolButton* chip = makeChip(name, QString());
+		QToolButton* chip = rows.chip(name);
 		chip->setProperty("layoutName", name);
 		// Read out with its row: "5.1" alone says little to a screen reader.
 		chip->setAccessibleName(tr("Layout") + QLatin1Char(' ') + name);
@@ -113,29 +84,29 @@ SpatialObjectsCardEditor::SpatialObjectsCardEditor(FilterTable* table, const QSt
 		// until a named layout replaces them.
 		//: Chip on the SpatialObjects card for a speaker layout the
 		//: configuration line lists itself; %n is the number of speakers.
-		writtenLayoutChip = makeChip(tr("%n speakers", nullptr, static_cast<int>(model.speakers().size())),
+		writtenLayoutChip = rows.chip(tr("%n speakers", nullptr, static_cast<int>(model.speakers().size())),
 			tr("The speakers this line lists. Choosing another layout replaces them."));
 		writtenLayoutChip->setChecked(true);
 		layoutGroup->addButton(writtenLayoutChip);
 	}
 	//: Caption in front of the SpatialObjects card's layout chips (5.1,
 	//: 7.1.4): the speakers the objects are rendered to.
-	addRow({ QStringLiteral("LAYOUT"), tr("Layout") }, layoutRow, 2);
+	rows.addRow({ QStringLiteral("LAYOUT"), tr("Layout") }, layoutRow, 2);
 	if (writtenLayoutChip != nullptr)
 	{
 		// On a line of its own under the named layouts: beside them the row
 		// would be wider than the narrow list.
-		QHBoxLayout* writtenRow = makeRow();
+		QHBoxLayout* writtenRow = ChipRows::row();
 		writtenRow->addWidget(writtenLayoutChip);
 		writtenRow->addStretch(1);
-		grid->addLayout(writtenRow, gridRow++, phone ? 0 : 1, 1, phone ? 1 : 2);
+		grid->addLayout(writtenRow, rows.takeRow(), phone ? 0 : 1, 1, phone ? 1 : 2);
 	}
 
 	// The low-end correction. Neither chip checked is off, the default, so
 	// there is no Off chip; a click on the checked chip turns it off.
 	lowEndGroup = new QButtonGroup(this);
 	lowEndGroup->setExclusive(false);
-	QHBoxLayout* lowEndRow = makeRow();
+	QHBoxLayout* lowEndRow = ChipRows::row();
 	const QString lowEndTip = tr("Evens out the bass of sounds placed between speakers, which otherwise comes out "
 		"a little louder than the rest.");
 	struct LowEndChoice
@@ -154,7 +125,7 @@ SpatialObjectsCardEditor::SpatialObjectsCardEditor(FilterTable* table, const QSt
 		lowEnds.append({ written, QLocale().toString(written, 'g', 3) });
 	for (const LowEndChoice& choice : lowEnds)
 	{
-		QToolButton* chip = makeChip(choice.label, lowEndTip);
+		QToolButton* chip = rows.chip(choice.label, lowEndTip);
 		// A one-word chip, one character in some languages, is read out with
 		// its row's name.
 		chip->setAccessibleName(tr("Low end") + QLatin1Char(' ') + choice.label);
@@ -164,25 +135,24 @@ SpatialObjectsCardEditor::SpatialObjectsCardEditor(FilterTable* table, const QSt
 	}
 	//: Caption in front of the SpatialObjects card's low-end chips (Light,
 	//: Full): how strongly the bass between speakers is evened out.
-	const int bandRow = gridRow;
-	addRow({ QStringLiteral("LOW END"), tr("Low end") }, lowEndRow, 1);
+	const int bandRow = rows.nextRow();
+	rows.addRow({ QStringLiteral("LOW END"), tr("Low end") }, lowEndRow, 1);
 
 	// Levels the line sets. There is no control for them here, so the card
 	// says them rather than hide them.
 	levels = new QLabel(this);
 	levels->setObjectName(QStringLiteral("SpatialStatus"));
-	grid->addWidget(levels, gridRow++, 0, 1, phone ? 1 : 2);
+	grid->addWidget(levels, rows.takeRow(), 0, 1, phone ? 1 : 2);
 
 	status = new QLabel(this);
 	status->setObjectName(QStringLiteral("SpatialStatus"));
 	status->setWordWrap(true);
-	grid->addWidget(status, gridRow++, 0, 1, phone ? 1 : 2);
+	grid->addWidget(status, rows.takeRow(), 0, 1, phone ? 1 : 2);
 
-	validation = new QLabel(this);
-	validation->setObjectName(QStringLiteral("CardValidationMessage"));
-	validation->setWordWrap(true);
-	grid->addWidget(validation, gridRow++, 0, 1, phone ? 1 : 2);
+	validation = makeCardValidationMessage(this);
+	grid->addWidget(validation, rows.takeRow(), 0, 1, phone ? 1 : 2);
 
+	const int gridRow = rows.nextRow();
 	grid->setRowStretch(gridRow, 1);
 
 	field = new SpatialFieldView(this);

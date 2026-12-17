@@ -127,6 +127,8 @@
     <ClCompile Include="SelectionModelTests.cpp" />
     <ClCompile Include="DitherCardModelTests.cpp" />
     <ClCompile Include="SpatialObjectsCardModelTests.cpp" />
+    <ClCompile Include="ChipSheetTests.cpp" />
+    <ClCompile Include="SpatialFieldRefreshTests.cpp" />
     <ClCompile Include="RoutingModelTests.cpp" />
     <ClCompile Include="RoutingGridModelTests.cpp" />
     <ClCompile Include="SubwooferRoutingTests.cpp" />
@@ -200,6 +202,7 @@
     <ClCompile Include="..\..\Editor\widgets\cards\StageSelectionModel.cpp" />
     <ClCompile Include="..\..\Editor\widgets\cards\DitherCardModel.cpp" />
     <ClCompile Include="..\..\Editor\widgets\cards\SpatialObjectsCardModel.cpp" />
+    <ClCompile Include="..\..\Editor\widgets\SpatialFieldRefresh.cpp" />
     <ClCompile Include="..\..\Editor\widgets\cards\NewChannelListModel.cpp" />
     <ClCompile Include="..\..\Editor\widgets\cards\SendCardModel.cpp" />
     <ClCompile Include="..\..\Editor\widgets\routing\MultiConvolutionRoutingAdapter.cpp" />
@@ -255,6 +258,7 @@
     <ClInclude Include="..\..\Editor\widgets\cards\VSTBusVerdict.h" />
     <ClInclude Include="..\..\Editor\widgets\cards\DitherCardModel.h" />
     <ClInclude Include="..\..\Editor\widgets\cards\SpatialObjectsCardModel.h" />
+    <ClInclude Include="..\..\Editor\widgets\SpatialFieldRefresh.h" />
     <ClInclude Include="..\..\Editor\analysis\AnalysisPanelState.h" />
     <ClInclude Include="..\..\Editor\widgets\DeviceFormatBadgeState.h" />
     <ClInclude Include="..\..\Editor\MainWindowParts\OpenDocument.h" />

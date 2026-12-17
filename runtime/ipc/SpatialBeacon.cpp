@@ -10,6 +10,8 @@
 #include <cmath>
 #include <numbers>
 
+#include "audio/AudioObjectBeds.h"
+
 #ifdef _WIN32
 #include <atomic>
 #include <cstring>
@@ -26,8 +28,8 @@ namespace eapo::ipc::spatial
 		result.state = State::Receiving;
 		result.streams = 1;
 		result.renderedBlocks = 1;
-		// AudioObjectType bits 1..12: front, LFE, sides, rear and four heights.
-		for (uint32_t bit = 1; bit <= 12; ++bit)
+		// The beds with a speaker of their own: front, LFE, sides, rear and four heights.
+		for (uint32_t bit = 1; bit <= audio::objectbeds::lastPositionedBit; ++bit)
 			result.objects[result.objectCount++] = {0, bit, 1u << bit, 0, 0, 0, 0, 1, 0.02f + 0.003f * bit};
 
 		const auto dynamic = [&result](double x, double y, double z, float peak) {

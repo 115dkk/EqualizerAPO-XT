@@ -181,6 +181,9 @@
     <ClInclude Include="audio\SampleFormat.h">
       <Filter>audio</Filter>
     </ClInclude>
+    <ClInclude Include="audio\AudioObjectBeds.h">
+      <Filter>audio</Filter>
+    </ClInclude>
     <ClInclude Include="platform\windows\ComBoundary.h">
       <Filter>platform</Filter>
     </ClInclude>
