@@ -581,9 +581,12 @@ private:
 			return tr("The plug-in file is larger than 512 MiB.");
 		case InstallProblem::Unreadable:
 			return tr("The plug-in file could not be read.");
-		// audit #669 TD-137: both cases still share the folder error sentence.
 		case InstallProblem::NameTaken:
+			return tr("Another file already uses this name. Rename the plug-in file and import it again.");
+		// The Editor stages the file itself, so the cause a user can reach is a
+		// name PluginFolder::safeName() reduces to nothing.
 		case InstallProblem::BadSource:
+			return tr("The file name has no letters or digits that can be used. Rename the plug-in file and import it again.");
 		case InstallProblem::FolderNotWritable:
 			return tr("The plug-in folder could not be changed.");
 		default:
