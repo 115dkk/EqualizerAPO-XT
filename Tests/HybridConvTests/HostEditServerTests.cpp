@@ -383,6 +383,26 @@ TEST_CASE(HostEditServerTests, faultsDuringRestoreAndSetLeaveTheServerAvailable)
 }
 #endif
 
+TEST_CASE(HostEditServerTests, openPreparesProcessingBeforeRestoringSavedState)
+{
+	EditServerFixture fixture;
+	const wstring directory = pathutil::exeDirectory();
+	const wstring normal = test::prepareVst3Bundle(directory, L"TestVst3PluginModule.vst3",
+		L"EditSave.vst3", L"TestVst3Plugin.vst3");
+	const wstring path = test::prepareVst3Bundle(directory, L"TestVst3PluginModule.vst3",
+		L"EditOrder.vst3", testvst3::mode::panelOrder);
+	harness.require(!normal.empty() && !path.empty(), "edit order fixtures are assembled");
+	EditClient client = openFixture(harness, fixture, path, savedState(harness, fixture, normal), ReplyStatus::Ok);
+	const wstring module = test::vst3BundleModulePath(path, testvst3::mode::panelOrder);
+	const auto readCalls = reinterpret_cast<testvst3::ReadPanelCalls>(
+		GetProcAddress(GetModuleHandleW(module.c_str()), testvst3::panelCallsExport));
+	harness.require(readCalls != nullptr, "edit fixture records the processing calls");
+	testvst3::PanelCalls calls;
+	readCalls(&calls);
+	harness.expectEqual(calls.sequence, 12u, "setupProcessing precedes setState during Open");
+	closeSession(harness, client);
+}
+
 TEST_CASE(HostEditServerTests, protocolFailuresStayBoundedAndDoNotStopTheServer)
 {
 	EditServerFixture fixture;

@@ -426,14 +426,6 @@ void HostEditServer::serveSession(const std::shared_ptr<SessionControl>& control
 					sendFailure(pipe, ReplyStatus::PluginFailed, L"The plug-in refused the requested channel layout.", options_.frameTimeoutMs);
 					break;
 				}
-				bool restored = false;
-				if (!opening.guarded(L"restore", [&] {
-					restored = static_cast<bool>(candidate->writeToEffect(candidateCommand.chunkData, candidateCommand.paramMap));
-				}) || !restored)
-				{
-					sendFailure(pipe, ReplyStatus::PluginFailed, L"The plug-in refused its saved state.", options_.frameTimeoutMs);
-					break;
-				}
 				opening.workspace = std::make_shared<VSTPluginInstance::ProcessingWorkspace>();
 				bool prepared = false;
 				if (!opening.guarded(L"prepare", [&] {
@@ -442,6 +434,14 @@ void HostEditServer::serveSession(const std::shared_ptr<SessionControl>& control
 				}) || !prepared)
 				{
 					sendFailure(pipe, ReplyStatus::PluginFailed, L"The plug-in could not prepare for editing.", options_.frameTimeoutMs);
+					break;
+				}
+				bool restored = false;
+				if (!opening.guarded(L"restore", [&] {
+					restored = static_cast<bool>(candidate->writeToEffect(candidateCommand.chunkData, candidateCommand.paramMap));
+				}) || !restored)
+				{
+					sendFailure(pipe, ReplyStatus::PluginFailed, L"The plug-in refused its saved state.", options_.frameTimeoutMs);
 					break;
 				}
 				std::wstring name;
