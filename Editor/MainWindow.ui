@@ -134,8 +134,17 @@
     <property name="title">
      <string>Troubleshooting</string>
     </property>
+    <widget class="QMenu" name="menuAsioBuffer">
+     <property name="title">
+      <string>ASIO buffer</string>
+     </property>
+     <property name="toolTip">
+      <string>The buffer size every EQ APO XT ASIO entry suggests to an application that does not choose one itself. A size the device cannot run is replaced by the nearest one it can. Applies the next time an application opens the driver.</string>
+     </property>
+    </widget>
     <addaction name="actionOpenBenchmark"/>
     <addaction name="actionRestartAudioService"/>
+    <addaction name="menuAsioBuffer"/>
     <addaction name="actionCheckForUpdates"/>
     <addaction name="actionReportProblem"/>
    </widget>
