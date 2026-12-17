@@ -9,7 +9,9 @@
 #include "vst/isolated/PluginFile.h"
 #include "vst/isolated/PluginFolder.h"
 
+#include <chrono>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <string>
 #include <sys/stat.h>
@@ -24,6 +26,22 @@ namespace
 {
 using namespace eapo::vst::isolated;
 using namespace test::pluginFolder;
+
+struct TimedInspection
+{
+	PluginFileInfo info;
+	double milliseconds = 0;
+};
+
+TimedInspection timedInspect(const fs::path& path, const char* name)
+{
+	const auto started = std::chrono::steady_clock::now();
+	const auto info = inspectPluginFile(path.string());
+	const double milliseconds = std::chrono::duration<double, std::milli>(
+		std::chrono::steady_clock::now() - started).count();
+	std::printf("PLUGIN_FILE_HOSTILE %s %.3f ms\n", name, milliseconds);
+	return {info, milliseconds};
+}
 
 Bytes elf(const std::string& runtime, bool vst3 = false)
 {
@@ -120,6 +138,71 @@ private:
 	std::string previous;
 	bool present = false;
 };
+}
+
+TEST_CASE(PluginFolderTests, inspectHostilePluginFiles)
+{
+	TemporaryFolder temp;
+	const auto path = temp.path / "hostile.so";
+
+	auto objects = synthetic("libc.so", true);
+	put(objects, 308, 0x11, 1);
+	put(objects, 332, 0x11, 1);
+	writeBytes(path, objects);
+	const auto objectInfo = inspectPluginFile(path.string());
+	harness.expect(objectInfo.problem == PluginFileProblem::NotAPlugin && !objectInfo.vst2 && !objectInfo.vst3,
+		"VST entry-point names on global object symbols are not exports");
+
+	auto unterminatedStrings = synthetic();
+	const size_t stringSize = 1 + std::string("libc.so.6").size() + 1
+		+ std::string("VSTPluginMain").size() + 1 + std::string("GetPluginFactory").size() + 1;
+	unterminatedStrings[400 + stringSize - 1] = 'x';
+	writeBytes(path, unterminatedStrings);
+	harness.expect(inspectPluginFile(path.string()).problem == PluginFileProblem::NotAModule,
+		"a dynamic string table without a trailing NUL is malformed");
+
+	writeBytes(path, longNameSymbols());
+	const auto quadratic = timedInspect(path, "long-names");
+	harness.expect(quadratic.info.problem == PluginFileProblem::NotAPlugin,
+		"300000 symbols pointing at one 8 MiB name are not a plug-in");
+	harness.expect(quadratic.milliseconds < 5000, "long symbol names are inspected within five seconds");
+
+	writeBytes(path, oversizedDynamic());
+	const auto dynamic = timedInspect(path, "oversized-dynamic");
+	harness.expect(dynamic.info.problem == PluginFileProblem::NotAModule,
+		"a dynamic segment larger than one MiB is malformed");
+	harness.expect(dynamic.milliseconds < 5000, "an oversized dynamic segment is rejected within five seconds");
+
+	writeBytes(path, gnuHashSynthetic(false));
+	const auto unterminatedHash = timedInspect(path, "unterminated-gnu-hash");
+	harness.expect(unterminatedHash.info.problem == PluginFileProblem::NotAModule,
+		"a GNU hash chain without a terminating low bit is malformed");
+	harness.expect(unterminatedHash.milliseconds < 5000, "an unterminated GNU hash chain is rejected within five seconds");
+
+	writeBytes(path, gnuHashSynthetic(true));
+	const auto validHash = inspectPluginFile(path.string());
+	harness.expect(validHash.problem == PluginFileProblem::None && validHash.vst2 && !validHash.vst3
+		&& validHash.runtime == PluginRuntime::Unknown,
+		"a well-formed GNU-hash-only VST2 image is identified");
+}
+
+TEST_CASE(PluginFolderTests, pluginSafeNames)
+{
+	const std::vector<std::string> names{"../../x", "a/b", "\"quote\"", "", "...", std::string(300, 'a'), "line\nbreak", "\xed\x95\x9c\xea\xb5\xad\xec\x96\xb4 \xed\x94\x8c\xeb\x9f\xac\xea\xb7\xb8\xec\x9d\xb8.so"};
+	for (const auto& name : names)
+	{
+		const auto safe = PluginFolder::safeName(name);
+		harness.expect(!safe.empty() && safe.front() != '.', "safe name is nonempty and not hidden");
+		harness.expect(safe.find_first_of("/\\\"\r\n\t") == std::string::npos, "safe name contains no config or path delimiters");
+		size_t count = 0;
+		for (const unsigned char ch : safe)
+			if ((ch & 0xc0) != 0x80)
+				++count;
+		harness.expect(count <= 80, "safe name has at most 80 Unicode characters");
+	}
+	harness.expectEqual(PluginFolder::safeName("\xed\x95\x9c\xea\xb5\xad\xec\x96\xb4 \xed\x94\x8c\xeb\x9f\xac\xea\xb7\xb8\xec\x9d\xb8.so"), std::string("\xed\x95\x9c\xea\xb5\xad\xec\x96\xb4 \xed\x94\x8c\xeb\x9f\xac\xea\xb7\xb8\xec\x9d\xb8"), "Korean letters survive sanitization");
+	harness.expectEqual(PluginFolder::safeName("a/b.so"), std::string("ab"), "slash is removed rather than interpreted as a path");
+	harness.expectEqual(PluginFolder::safeName("a\x01" "b.so"), std::string("ab"), "control characters are removed");
 }
 
 TEST_CASE(PluginFolderTests, peInspection)

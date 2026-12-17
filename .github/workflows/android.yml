@@ -666,6 +666,8 @@ jobs:
           # What a plug-in file is (Android, Linux, Windows; from its ELF or PE
           # headers alone) and what the app's plug-in folders accept.
           ./build-host-engine/PluginFolderTests
+          # Variable callback sizes preserve every bit with one quantum of delay and no allocations.
+          ./build-host-engine/QuantumAdapterTests
           ./build-host-session/session_core_tests
           ./build-host-session/session_stats_json_test
           # The processing side of a Windows plug-in's parameter sheet: handles,
