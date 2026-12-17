@@ -7,6 +7,7 @@
 #include "EditorLogicTestSupport.h"
 #include "Editor/helpers/PluginLoadQueue.h"
 #include "Editor/helpers/VstPanelCall.h"
+#include "Editor/widgets/cards/VSTPluginSession.h"
 #include "vst/PanelOpening.h"
 #include "../HybridConvTests/Vst3ModuleFault.h"
 
@@ -87,6 +88,48 @@ TEST_CASE(EditorLogicTests, aPreviewLatencyFaultCannotEraseSavedStateOnIdleOrClo
 	discardDetachedPanelInstance(effect, load.key, saved, parameters, [&] { lease.reset(); });
 	expectTrue(!effect && load.key.quarantined(), "the failed attachment unloads and quarantines the requested state");
 	expectFalse(load.key.withState({L"", {}}).quarantined(), "the empty state was never requested");
+}
+
+TEST_CASE(EditorLogicTests, cardNegotiationUnloadsAFaultingInstanceButKeepsARefusal)
+{
+	for (const wchar_t* mode : {testvst3::mode::faultNegotiation, L"RefusedLayout.vst3"})
+	{
+		const bool fault = mode == testvst3::mode::faultNegotiation;
+		const auto bundle = test::prepareVst3Bundle(pathutil::exeDirectory(), L"TestVst3PluginModule.vst3",
+			(std::wstring(L"Card-") + mode).c_str(), mode);
+		requireTrue(!bundle.empty(), "the negotiation fixture is staged");
+		const auto library = VSTPluginLibrary::getInstance(bundle);
+		auto load = PluginLoadQueue::loadNow(library, {L"original", {}});
+		auto effect = load.createInstance(library);
+		requireTrue(effect != nullptr, "the card initially loads the stereo instance");
+		VSTBusFacts facts;
+		facts.instanceLoaded = true;
+		facts.isVST3 = true;
+		facts.hasContract = true;
+		facts.requestedInput = VST3BusLayout::Surround51;
+		facts.requestedOutput = VST3BusLayout::Surround51;
+		const VST3BusContract contract{facts.requestedInput, facts.requestedOutput};
+		negotiateVstCardBuses(effect.get(), facts, contract, {}, [&] {
+			return discardDetachedPanelInstance(effect, load.key, L"edited", {{L"Gain", 0.5f}}, [] {});
+		});
+		expectFalse(facts.accepted, "the stereo fixture cannot accept 5.1");
+		const auto requested = load.key.withState({L"edited", {{L"Gain", 0.5f}}});
+		expectFalse(load.key.quarantined(), "a previous state stays usable");
+		if (fault)
+		{
+			expectTrue(!effect && !facts.instanceLoaded, "a negotiation fault unloads the card instance");
+			expectTrue(requested.quarantined(), "the fault quarantines the current requested state");
+			expectFalse(VSTBusVerdict::describe(facts).selectorsEnabled, "the fault leaves bus selectors disabled");
+			auto retry = PluginLoadQueue::loadNow(library, {L"edited", {{L"Gain", 0.5f}}});
+			expectFalse(static_cast<bool>(retry.createInstance(library)), "rebuilding cannot recreate the detached instance");
+		}
+		else
+		{
+			expectTrue(effect && !effect->detached() && facts.instanceLoaded && !requested.quarantined(),
+				"a refused arrangement leaves the instance available");
+			expectTrue(VSTBusVerdict::describe(facts).selectorsEnabled, "a refusal permits another layout");
+		}
+	}
 }
 
 TEST_CASE(EditorLogicTests, rebuildingRowsInitializesAFaultingPluginOnlyOncePerState)

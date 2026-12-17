@@ -25,7 +25,9 @@
 #pragma once
 
 #include "ReferenceProbeRequests.h"
+#include "VSTBusVerdict.h"
 
+#include <algorithm>
 #include <functional>
 #include <memory>
 #include <string>
@@ -82,6 +84,9 @@ public:
 	const std::shared_ptr<VSTPluginLibrary>& library() const;
 	// The Editor's own plug-in instance; nullptr until a load succeeds.
 	VSTPluginInstance* instance() const;
+	// After a call through instance(), discard a detached wrapper and report
+	// the load failure before the row examines the result.
+	bool endIfDetached();
 	const std::wstring& chunkData() const;
 	const std::unordered_map<std::wstring, float>& paramMap() const;
 	const Status& status() const;
@@ -207,7 +212,6 @@ private:
 	void clearPanelMarker();
 	void reportSkippedPanelRestore();
 	void setLoadFailed();
-	bool endIfDetached();
 	void reportPanelCrash();
 
 	void checkLibraryAccess();
@@ -258,3 +262,38 @@ private:
 	// pump before the instance it feeds goes away.
 	PanelPreviewFeeder previewFeeder;
 };
+
+// Widget-free so the card and EditorLogicTests use the same negotiation.
+template<class EndIfDetached>
+void negotiateVstCardBuses(VSTPluginInstance* effect, VSTBusFacts& facts,
+	const std::optional<VST3BusContract>& contract, const std::vector<std::wstring>& channelNames,
+	const EndIfDetached& endIfDetached)
+{
+	if (!effect || !facts.negotiates())
+		return;
+	VSTPluginInstance::NegotiationRequest request;
+	request.contract = contract;
+	request.channelNames = channelNames;
+	request.channelCount = !channelNames.empty() ? static_cast<int>(channelNames.size())
+		: std::max({2, effect->numInputs(), effect->numOutputs()});
+	VSTPluginInstance::NegotiationResult result;
+	facts.accepted = vstPanelCallGuarded([&] {
+		result = effect->negotiate(request);
+		return result.accepted;
+	});
+	if (endIfDetached())
+	{
+		// audit #669 TD-90: statusChanged refreshes the card synchronously.
+		// This outer refresh must not restore the stale loaded verdict.
+		facts.instanceLoaded = false;
+		facts.isVST3 = false;
+		return;
+	}
+	if (facts.accepted && facts.anyAuto())
+	{
+		facts.negotiatedInput = result.inputLayout;
+		facts.negotiatedOutput = result.outputLayout;
+		facts.negotiatedInputChannels = result.inputs;
+		facts.negotiatedOutputChannels = result.outputs;
+	}
+}
