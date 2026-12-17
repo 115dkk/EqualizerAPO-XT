@@ -14,6 +14,17 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+- **Android beta: its changes are recorded here from now on.** The Android
+  port (an arm64 beta, described in the README) has been in the repository
+  since [#567](https://github.com/115dkk/EqualizerAPO-XT/pull/567) without
+  entries in this file. It carries the same filter engine and the Editor laid
+  out for a phone, receives playback through Shizuku, hosts VST plug-ins built
+  for Linux and for Windows in a separate process, and updates itself from
+  within the app. On Windows, the engine host (`EqualizerAPOHost`) has a
+  second pipe through which the Android app edits a Windows plug-in's
+  parameters
+  ([#611](https://github.com/115dkk/EqualizerAPO-XT/pull/611)).
+
 ## v2.106.0 — 2026-12-17
 
 - **Two-device ASIO entries: input buffering for measurements.** An entry

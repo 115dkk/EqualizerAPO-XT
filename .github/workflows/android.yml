@@ -6,7 +6,7 @@ name: Android
 #
 # The engine job is a compile and link gate. The runner is x86_64 and cannot
 # execute arm64 bionic programs, so the suites that job builds are run on a
-# device (docs/adr/0002-android-port.md says how). The job uploads what it
+# device (docs/adr/0003-android-port.md says how). The job uploads what it
 # built so a device run can use exactly these binaries.
 #
 # The host job is where the same POSIX sources are executed: it builds the

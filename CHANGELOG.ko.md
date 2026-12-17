@@ -8,6 +8,17 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
 
 ## Unreleased
 
+- **Android 베타의 변경을 이제부터 이 문서에 기록합니다.** Android 포트(arm64
+  베타, README에 설명이 있습니다)는
+  [#567](https://github.com/115dkk/EqualizerAPO-XT/pull/567)부터 저장소에
+  있었지만 이 문서에는 항목이 없었습니다. Windows판과 같은 필터 엔진과 휴대폰
+  화면에 맞춘 Editor가 들어 있고, Shizuku로 재생음을 받으며, Linux용과
+  Windows용 VST 플러그인을 별도 프로세스에서 돌리고, 앱 안에서 새 베타로
+  업데이트합니다. Windows 쪽에서는 엔진 호스트(`EqualizerAPOHost`)에 pipe가
+  하나 더 생겼고, Android 앱이 이 pipe로 Windows 플러그인의 파라미터를
+  편집합니다
+  ([#611](https://github.com/115dkk/EqualizerAPO-XT/pull/611)).
+
 ## v2.106.0 — 2026-12-17
 
 - **두 장치 ASIO 항목에 측정용 '입력 버퍼링' 옵션이 생겼습니다.** 재생 장치와

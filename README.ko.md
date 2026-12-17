@@ -195,7 +195,7 @@ EqualizerAPO-XT는 Windows용 시스템 전체 이퀄라이저인 [Equalizer APO
     플러그인을 받습니다. 윈도우 플러그인의 매개변수도 같은 시트에서
     고칩니다. 엔진 호스트가 편집용 인스턴스를 하나 더 띄우고, 카드는
     거기서 읽은 상태를 설정에 저장합니다. 설계와 측정값은
-    [ADR 0002](docs/adr/0002-android-port.md)에 있습니다. 안드로이드가
+    [ADR 0003](docs/adr/0003-android-port.md)에 있습니다. 안드로이드가
     정식 릴리스에 들어가기 전까지는 최신 베타 하나만 릴리스 페이지에
     남깁니다.
 
@@ -209,6 +209,19 @@ EqualizerAPO-XT는 Windows용 시스템 전체 이퀄라이저인 [Equalizer APO
   같은 `config.txt`가 적용됩니다. 엔진은 필요할 때 뜨는 별도 호스트
   프로세스에서 돌고, 애플리케이션 안에는 얇은 래퍼만 들어갑니다
   ([docs/features/asio.md](docs/features/asio.md)).
+- ASIO로 측정할 때 쓰는 옵션이 셋 있습니다. Editor 설정 메뉴의 **가상 루프백
+  수량**은 장치로 나가지 않고 같은 이름의 입력으로 돌아오는 출력을 여덟 개까지
+  추가합니다. Editor 문제 해결 메뉴의 **ASIO 버퍼**는 드라이버가 권하는 크기를
+  그대로 쓰는 프로그램에 권할 버퍼 크기를 정합니다. 장치 선택기의 **입력
+  버퍼링**은 한 장치로 재생하고 다른 장치로 녹음하는 항목에서, 두 장치의 시계
+  차이가 50 ms 안에 있는 동안 샘플이 빠지거나 겹치지 않게 합니다. 실제 장치로
+  확인한 것과 확인하지 못한 것은 같은 문서에 있습니다.
+- CPU 옵션이 Editor 설정 메뉴에 둘 있습니다. **재생 중 CPU 최소 속도 조절**은
+  Windows의 최소 프로세서 상태를 측정된 처리 시간에 필요한 만큼만 올리고,
+  소리가 멈추면 사용자가 정해 둔 값으로 되돌립니다(기본으로 켜져 있고 배터리로
+  쓸 때는 올리지 않습니다). **효율 코어에서만 처리**는 성능 코어를 다른
+  프로그램에 남겨 두려는 사용자를 위한 옵션으로, 엔진을 효율 코어(E코어)에만
+  둡니다(기본으로 꺼져 있고 처리는 더 오래 걸립니다).
 - 트루 스테레오와 BRIR(Binaural Room Impulse Response) 재생을 위한 MultiConvolution 필터가 있습니다. `MultiConvolution: L=0+1 R=2+3 brir.wav`처럼 각 채널 자신의 신호를 매핑된 파일 채널들과 컨볼루션해 합산하며, Channel 명령과 무관하게 동작합니다. 제자리 처리만 하는 기존 Convolution 필터가 표현하지 못하는 분기·합산 패턴이 한 줄로 끝나고, 파일 채널마다 Copy와 같은 문법으로 배율을 붙일 수 있습니다(`L=0.5*0+1`, `-1`은 역위상, `-6dB`도 가능). Editor에서는 스킨마다 다른 라우팅 화면으로 매핑을 편집합니다.
 - 1025탭 선형 위상 힐베르트 변환이 내장되어 있습니다.
   `Hilbert: Shift=SL,SR Align=L,R Direction=-90`처럼 위상을 ±90° 바꿀
@@ -311,8 +324,9 @@ Qt 도구는 CI에서도, 문서화된 로컬 설정에서도 qmake로 빌드합
 `Tests/`에는 테스트 스위트, 스위트가 불러 쓰는 픽스처, CI가 돌리는 프로브가 있습니다.
 
 - **스위트:** `EditorLogicTests`와 `HybridConvTests`(단위 테스트), `EngineOrchestrationTests`(엔진 라우팅, 설정 교체, 장치와 레지스트리 동작), `AudioRegressionTests`(엔진 출력을 커밋된 기준값과 비교하며 CI에서는 SIMD 변형끼리도 비교), `AsioTests`(ASIO 래퍼, 호스트 연결, 엔진 호스트)가 있습니다.
-- **픽스처:** `TestVst2Plugin`과 `TestVst3Plugin`(VST2·VST3 호스트를 시험하는 자체 플러그인), `FakeAsioDriver`(래퍼 테스트용 ASIO 드라이버), `AsioSupport`(공용 테스트 헤더)가 있습니다.
-- **프로브:** `VstPreviewProbe`(`vst3-preview-probe` 워크플로가 실제 엔드포인트에서 패널 실시간 미리 듣기를 확인), `AsioProbe`(ASIO 프로브 게이트), 가상 케이블 러너에서 캡처 게이트를 돌리는 `ApoHostProbe`와 `CaptureProbe`가 있습니다.
+- **픽스처:** `TestVst2Plugin`과 `TestVst3Plugin`(VST2·VST3 호스트를 시험하는 자체 플러그인), `FakeAsioDriver`(래퍼 테스트용 ASIO 드라이버), `TestChildApo`(고정 게인 -6 dB만 거는 실제 APO DLL로, EngineOrchestrationTests와 캡처 검사가 자식 효과로 불러 씁니다), `AsioSupport`(공용 테스트 헤더)가 있습니다.
+- **프로브:** `VstPreviewProbe`(`vst3-preview-probe` 워크플로가 실제 엔드포인트에서 패널 실시간 미리 듣기를 확인), `AsioProbe`(ASIO 프로브 게이트), 가상 케이블 러너에서 캡처 검사를 실행하는 `ApoHostProbe`와 `CaptureProbe`가 있습니다. `SpatialProbe`는 공간 음향을 켠 장치에 움직이는 객체를 재생하는 수동 확인용 프로브이고 CI에서는 실행되지 않습니다.
+- **Linux와 Android 스위트:** `android/engine/CMakeLists.txt`가 엔진 스위트를 Linux 호스트용과 Android용으로 빌드하고, 그 두 곳에서만 빌드되는 `IsolatedVstTests`, `PluginFolderTests`, `WineHostTests`도 함께 빌드합니다. Linux 호스트용 스위트는 `android.yml` 워크플로가 모든 PR에서 실행합니다.
 - **패널 입력 게이트:** `.github/scripts/Invoke-PanelInputGate.ps1`이 DPF-Plugins의 3 Band EQ와 MVerb(VST2와 VST3, `Build-DpfTestPlugins.ps1`이 고정한 소스에서 빌드) 패널을 Editor에서 열고, 실제 마우스 입력으로 조작부를 끈 뒤 OK와 Save를 누릅니다. 그런 다음 저장된 상태, 다시 연 패널, 저장된 줄로 Benchmark가 낸 소리를 확인합니다. CI는 출시본 Editor와 AddressSanitizer로 빌드한 Editor 두 가지로 돌립니다.
 
 변형별 테스트 정책은 [docs/SimdBuildMatrix.md](docs/SimdBuildMatrix.md)에 있습니다.

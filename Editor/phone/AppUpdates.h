@@ -10,7 +10,7 @@
 #include <QString>
 
 // The app updating itself from the Android betas the repository publishes
-// (docs/adr/0002-android-port.md, 'Beta distribution'): it looks for a newer
+// (docs/adr/0003-android-port.md, 'Beta distribution'): it looks for a newer
 // version, downloads it when the user asks and hands it to Android's
 // installer. GUI-thread interface; the work happens in the app's Kotlin side.
 class AppUpdates : public QObject
