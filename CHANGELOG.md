@@ -14,6 +14,17 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+- **An ASIO buffer size for programs that do not choose one.** Some programs
+  (REW among them) take the buffer size an ASIO driver suggests and offer no
+  way to change it. The Editor's Troubleshooting menu now has **ASIO buffer**:
+  *Follow the device and the host* (the default), or a size from 16 to 4096
+  frames that every EQ APO XT ASIO entry then suggests. A program that sets
+  its own size is not affected, and a size outside what the device accepts
+  becomes the nearest one it does. The program has to select the driver again, or be restarted,
+  to pick up a change. The menu, like **EQ ASIO Loopback channels** under
+  Settings, is shown only when an EQ APO XT ASIO entry is installed.
+  ([#666](https://github.com/115dkk/EqualizerAPO-XT/pull/666))
+
 ## v2.104.1 — 2026-12-17
 
 - **Two-device ASIO entries: a late buffer no longer skews a measurement for
