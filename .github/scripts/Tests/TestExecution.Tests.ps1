@@ -83,6 +83,17 @@ Describe "TestExecution" {
             Get-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Raw | Should -Match 'InnerSuite: the machine lacks a thing'
         }
 
+        It "counts every case when several skip for the same reason" {
+            $env:GITHUB_STEP_SUMMARY = Join-Path $TestDrive "summary-repeated.md"
+            $repeating = @{ Name = "RepeatingSuite"; FilePath = $script:pwsh; Arguments = @(
+                "-NoProfile", "-Command",
+                "1..3 | ForEach-Object { [Console]::Out.WriteLine('InnerSuite skipped: the machine lacks a thing') }; [Console]::Out.WriteLine('InnerSuite passed (3 checks, 3 skipped)')") }
+            { Invoke-TestSuites -Suites @($repeating) -TimeoutSeconds 30 } | Should -Not -Throw
+            $text = Get-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Raw
+            $text | Should -Match 'Skipped test cases \(3\)'
+            $text | Should -Match 'InnerSuite: the machine lacks a thing \(3 cases\)'
+        }
+
         It "fails when a case skips that the expectation does not name" {
             $env:GITHUB_STEP_SUMMARY = Join-Path $TestDrive "summary-unexpected.md"
             $expectation = Join-Path $TestDrive "none-expected.psd1"
@@ -107,7 +118,7 @@ Describe "TestExecution" {
             $expectation = Join-Path $TestDrive "more-expected.psd1"
             Set-Content -LiteralPath $expectation -Value "@{ Expected = @('InnerSuite: the machine lacks a thing', 'OtherSuite: runs now'); AllowedPatterns = @() }"
             { Invoke-TestSuites -Suites @($script:SkippingSuite) -TimeoutSeconds 30 -ExpectedSkipsPath $expectation } | Should -Not -Throw
-            Get-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Raw | Should -Match '(?s)Expected to skip, but ran.*OtherSuite: runs now'
+            Get-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Raw | Should -Match '(?s)Expected to skip, but no skip was recorded.*OtherSuite: runs now'
         }
 
         It "names only cases the real suites can print in the repository's expectation" {

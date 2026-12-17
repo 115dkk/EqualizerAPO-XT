@@ -148,13 +148,22 @@ function Invoke-TestSuites {
     }
     $summary = @()
     if ($skippedCases.Count -gt 0) {
-        $summary += "### Skipped test cases ($($skippedCases.Count))"
+        # Several cases of one suite can skip for the same reason and print the
+        # same line. The heading counts the cases, as the suites' own totals
+        # do; a reason is listed once with how many cases gave it.
+        $times = @{}
+        foreach ($case in $skipped) { $times[$case] = 1 + [int]$times[$case] }
+        $summary += "### Skipped test cases ($($skipped.Count))"
         $summary += ""
-        $summary += $skippedCases | ForEach-Object { if ($unexpected -ccontains $_) { "- **not expected:** $_" } else { "- $_" } }
+        $summary += $skippedCases | ForEach-Object {
+            $line = if ($unexpected -ccontains $_) { "- **not expected:** $_" } else { "- $_" }
+            if ($times[$_] -gt 1) { "$line ($($times[$_]) cases)" } else { $line }
+        }
     }
     if ($absent.Count -gt 0) {
+        # Not "ran": a suite that was missing or ended early records no skip either.
         $summary += ""
-        $summary += "### Expected to skip, but ran ($($absent.Count))"
+        $summary += "### Expected to skip, but no skip was recorded ($($absent.Count))"
         $summary += ""
         $summary += $absent | ForEach-Object { "- $_" }
     }
