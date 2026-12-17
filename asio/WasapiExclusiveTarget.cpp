@@ -1992,7 +1992,7 @@ namespace eapo::asio
 			if (previousEvent != 0)
 			{
 				const uint64_t interval = now - previousEvent;
-				if (devicePeriodNanos != 0 && interval > devicePeriodNanos + devicePeriodNanos * 3 / 4)
+				if (devicePeriodNanos != 0 && interval > devicePeriodNanos * wasapi::driftStallNumerator / wasapi::driftStallDenominator)
 					counters_.slowEvents++;
 				intervalSum += interval;
 				intervalCount++;
