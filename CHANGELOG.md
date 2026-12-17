@@ -19,7 +19,7 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
   because the file name had no letters or digits the app could use, the sheet
   said "The plug-in folder could not be changed." It now names the cause and
   says to rename the file and import it again.
-  ([#PRNUM](https://github.com/115dkk/EqualizerAPO-XT/pull/PRNUM))
+  ([#673](https://github.com/115dkk/EqualizerAPO-XT/pull/673))
 
 ## v2.107.0 — 2026-12-17
 

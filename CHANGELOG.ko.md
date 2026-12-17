@@ -13,7 +13,7 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
   없어서 가져오지 못했을 때, 고르기 시트에는 '플러그인 폴더를 바꾸지
   못했습니다.'라고만 나왔습니다. 이제 원인을 알려 주고, 파일 이름을 바꿔 다시
   가져오라고 안내합니다.
-  ([#PRNUM](https://github.com/115dkk/EqualizerAPO-XT/pull/PRNUM))
+  ([#673](https://github.com/115dkk/EqualizerAPO-XT/pull/673))
 
 ## v2.107.0 — 2026-12-17
 
