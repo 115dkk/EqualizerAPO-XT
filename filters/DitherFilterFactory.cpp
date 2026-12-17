@@ -27,11 +27,12 @@ LineOutcome DitherFilterFactory::createFilter(const std::wstring& configPath,
 	std::wstring& command, std::wstring& parameters)
 {
 	(void)configPath;
-	DitherCommand parsed;
-	if (!DitherCommand::parse(command, parameters, parsed))
+	if (command != L"Dither")
 		return LineOutcome::notMine();
-	if (!parsed.valid)
-		return LineOutcome::malformed(parsed.error);
+	DitherCommand parsed;
+	std::wstring error;
+	if (!DitherCommand::parse(command, parameters, parsed, error))
+		return LineOutcome::malformed(std::move(error));
 	request_ = parsed;
 	return LineOutcome::consumed();
 }

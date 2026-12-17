@@ -72,15 +72,13 @@ bool SpatialObjectsCommand::namedLayout(const std::wstring& name, std::vector<ea
 }
 
 bool SpatialObjectsCommand::parse(const std::wstring& command, const std::wstring& parameters,
-	SpatialObjectsCommand& out, std::wstring* error)
+	SpatialObjectsCommand& out, std::wstring& error)
 {
-	if (error)
-		error->clear();
+	error.clear();
 	if (command != L"SpatialObjects")
 		return false;
-	const auto reject = [error](const std::wstring& reason) {
-		if (error)
-			*error = reason;
+	const auto reject = [&error](const std::wstring& reason) {
+		error = reason;
 		return false;
 	};
 	SpatialObjectsCommand parsed;

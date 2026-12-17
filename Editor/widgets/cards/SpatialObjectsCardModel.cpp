@@ -29,7 +29,8 @@ namespace
 		const bool named = words.value(0).compare(QStringLiteral("Layout"), Qt::CaseInsensitive) == 0;
 		const auto prefix = words.mid(0, named ? 2 : first).join(QLatin1Char(' '));
 		SpatialObjectsCommand layout;
-		SpatialObjectsCommand::parse(L"SpatialObjects", prefix.toStdWString(), layout);
+		std::wstring reason;
+		SpatialObjectsCommand::parse(L"SpatialObjects", prefix.toStdWString(), layout, reason);
 
 		// Keep accepted options in the probe so the engine still checks
 		// duplicates and the combined gain, even with an unread layout.
@@ -41,7 +42,7 @@ namespace
 			while (next < words.size() && !options.contains(words[next], Qt::CaseInsensitive))
 				++next;
 			const auto probe = accepted + L" " + words.mid(first, next - first).join(QLatin1Char(' ')).toStdWString();
-			if (SpatialObjectsCommand::parse(L"SpatialObjects", probe, result))
+			if (SpatialObjectsCommand::parse(L"SpatialObjects", probe, result, reason))
 				accepted = probe;
 			first = next;
 		}
@@ -54,7 +55,7 @@ namespace
 bool SpatialObjectsCardModel::load(const QString& parameters)
 {
 	std::wstring reason;
-	if (!SpatialObjectsCommand::parse(L"SpatialObjects", parameters.toStdWString(), command, &reason))
+	if (!SpatialObjectsCommand::parse(L"SpatialObjects", parameters.toStdWString(), command, reason))
 	{
 		problem = QString::fromStdWString(reason);
 		original = parameters;
@@ -168,7 +169,8 @@ void SpatialObjectsCardModel::setGain(double& value, double db)
 	probe.gainDb = command.gainDb;
 	probe.bedDb = command.bedDb;
 	probe.objectsDb = command.objectsDb;
-	if (!SpatialObjectsCommand::parse(L"SpatialObjects", probe.serialize(), probe))
+	std::wstring reason;
+	if (!SpatialObjectsCommand::parse(L"SpatialObjects", probe.serialize(), probe, reason))
 	{
 		value = previous;
 		return;

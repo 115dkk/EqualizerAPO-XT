@@ -45,12 +45,19 @@ bool parseDepth(const std::wstring& token, unsigned& depth)
 }
 
 bool DitherCommand::parse(const std::wstring& command,
-	const std::wstring& parameters, DitherCommand& out)
+	const std::wstring& parameters, DitherCommand& out, std::wstring& error)
 {
+	error.clear();
 	out = DitherCommand();
 	if (command != L"Dither")
 		return false;
 
+	const auto reject = [&out, &error](DitherProblem problem, const wchar_t* reason) {
+		out.problem = problem;
+		out.error = reason;
+		error = out.error;
+		return false;
+	};
 	std::wistringstream stream(parameters);
 	std::vector<std::wstring> tokens;
 	std::wstring token;
@@ -58,17 +65,9 @@ bool DitherCommand::parse(const std::wstring& command,
 		tokens.push_back(token);
 
 	if (tokens.empty())
-	{
-		out.error = L"Dither needs an algorithm";
-		out.problem = DitherProblem::MissingAlgorithm;
-		return true;
-	}
+		return reject(DitherProblem::MissingAlgorithm, L"Dither needs an algorithm");
 	if (tokens.size() > 2)
-	{
-		out.error = L"Dither accepts an algorithm and one optional depth";
-		out.problem = DitherProblem::TooManyParts;
-		return true;
-	}
+		return reject(DitherProblem::TooManyParts, L"Dither accepts an algorithm and one optional depth");
 
 	const std::wstring algorithm = lowerAscii(tokens[0]);
 	if (algorithm == L"tpdf")
@@ -80,19 +79,11 @@ bool DitherCommand::parse(const std::wstring& command,
 	else if (algorithm == L"off")
 		out.algorithm = DitherAlgorithm::Off;
 	else
-	{
-		out.error = L"Unknown Dither algorithm";
-		out.problem = DitherProblem::UnknownAlgorithm;
-		return true;
-	}
+		return reject(DitherProblem::UnknownAlgorithm, L"Unknown Dither algorithm");
 
 	out.depth = 0;
 	if (tokens.size() == 2 && !parseDepth(tokens[1], out.depth))
-	{
-		out.error = L"Dither depth must be auto or an integer from 8 to 32";
-		out.problem = DitherProblem::DepthOutOfRange;
-		return true;
-	}
+		return reject(DitherProblem::DepthOutOfRange, L"Dither depth must be auto or an integer from 8 to 32");
 
 	out.valid = true;
 	return true;

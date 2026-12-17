@@ -75,7 +75,8 @@ namespace
 		static SpatialObjectsCommand command()
 		{
 			SpatialObjectsCommand result;
-			harness.require(SpatialObjectsCommand::parse(L"SpatialObjects", L"Layout 7.1.4", result), "parse diagnostic renderer");
+			std::wstring error;
+			harness.require(SpatialObjectsCommand::parse(L"SpatialObjects", L"Layout 7.1.4", result, error), "parse diagnostic renderer");
 			return result;
 		}
 

@@ -20,7 +20,8 @@ const QList<unsigned>& standardDepths()
 
 bool parseDither(const QString& parameters, DitherCommand& out)
 {
-	return DitherCommand::parse(L"Dither", parameters.toStdWString(), out) && out.valid;
+	std::wstring error;
+	return DitherCommand::parse(L"Dither", parameters.toStdWString(), out, error);
 }
 }
 
