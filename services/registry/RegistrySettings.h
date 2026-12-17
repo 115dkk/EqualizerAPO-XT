@@ -6,7 +6,26 @@
 
 #pragma once
 
+#include <optional>
+#include <string>
+
 class IRegistry;
+
+namespace engineoptions
+{
+	enum class Option { IgnoreConvolutionSilence, ParallelConvolution, ManageProcessorMinimum, EfficiencyCoreProcessing };
+
+	// ignoreConvolutionSilenceValueName / parallelConvolutionValueName.
+	const wchar_t* valueName(Option option) noexcept;
+	// Exact, case-sensitive match on the value name; anything else is nullopt.
+	std::optional<Option> optionNamed(const std::wstring& valueName) noexcept;
+
+	// The state the engine reads (readIgnoreConvolutionSilence / readParallelConvolution).
+	bool read(const IRegistry& registry, Option option) noexcept;
+#ifdef _WIN32
+	bool cpuOptionsDisabledForTests() noexcept;
+#endif
+}
 
 // Defaults to enabled when the value is absent or cannot be read. Only the
 // exact REG_SZ value L"false" disables trailing-silence removal.

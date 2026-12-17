@@ -18,23 +18,15 @@
 #include <string>
 #include <vector>
 
+#include "services/registry/RegistrySettings.h"
 #include "services/windows/AudioEngineRestart.h"
 
 class IRegistry;
 
 namespace engineoptions
 {
-	enum class Option { IgnoreConvolutionSilence, ParallelConvolution, ManageProcessorMinimum, EfficiencyCoreProcessing };
-
 	inline constexpr wchar_t kSetArgument[] = L"--eapo-set-engine-option";
 
-	// ignoreConvolutionSilenceValueName / parallelConvolutionValueName.
-	const wchar_t* valueName(Option option) noexcept;
-	// Exact, case-sensitive match on the value name; anything else is nullopt.
-	std::optional<Option> optionNamed(const std::wstring& valueName) noexcept;
-
-	// The state the engine reads (readIgnoreConvolutionSilence / readParallelConvolution).
-	bool read(const IRegistry& registry, Option option) noexcept;
 	// Writes REG_SZ L"true" or L"false" under APP_REGPATH. Throws what IRegistry::writeValue throws.
 	void write(IRegistry& registry, Option option, bool enabled);
 

@@ -271,8 +271,7 @@ bool FilterEngine::loadConfigWithPublishPermit(const wstring& customPath)
 		// power plan and thread placement alone unless their setup asks.
 		// Test executables build engines with the real host kinds; they set
 		// EAPO_XT_TEST_NO_CPU_OPTIONS, which their child processes inherit.
-		static const bool offForTests = GetEnvironmentVariableW(L"EAPO_XT_TEST_NO_CPU_OPTIONS", nullptr, 0) != 0
-			|| GetLastError() != ERROR_ENVVAR_NOT_FOUND;
+		static const bool offForTests = engineoptions::cpuOptionsDisabledForTests();
 		const bool audioHost = !offForTests && (host == EngineHost::Apo || host == EngineHost::AsioHost
 			|| host == EngineHost::VoicemeeterClient);
 		eapo::rt::CorePlacement::setEfficiencyOnly(efficiencyCoreProcessingOverride

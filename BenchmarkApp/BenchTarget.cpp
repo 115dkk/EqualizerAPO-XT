@@ -194,7 +194,7 @@ BenchTarget BenchTarget::resolve(const QString& configPath, const QString& devic
 	// of what real playback pays, so the measurement runs under the same.
 	// Checks set EAPO_XT_TEST_NO_CPU_OPTIONS, as the test executables do, to
 	// leave the machine's power plan alone.
-	const bool cpuOptions = qEnvironmentVariableIsEmpty("EAPO_XT_TEST_NO_CPU_OPTIONS");
+	const bool cpuOptions = !engineoptions::cpuOptionsDisabledForTests();
 	target.setup.manageProcessorMinimum = cpuOptions && readManageProcessorMinimum(systemRegistry());
 	target.setup.efficiencyCoreProcessing = cpuOptions && readEfficiencyCoreProcessing(systemRegistry());
 	target.fallbackBufferFrames = static_cast<unsigned>(std::lround(sampleRate * 0.01));

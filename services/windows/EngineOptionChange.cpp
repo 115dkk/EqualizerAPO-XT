@@ -17,51 +17,6 @@
 
 namespace engineoptions
 {
-	const wchar_t* valueName(Option option) noexcept
-	{
-		switch (option)
-		{
-		case Option::IgnoreConvolutionSilence:
-			return ignoreConvolutionSilenceValueName;
-		case Option::ParallelConvolution:
-			return parallelConvolutionValueName;
-		case Option::ManageProcessorMinimum:
-			return manageProcessorMinimumValueName;
-		case Option::EfficiencyCoreProcessing:
-			return efficiencyCoreProcessingValueName;
-		}
-		return L"";
-	}
-
-	std::optional<Option> optionNamed(const std::wstring& name) noexcept
-	{
-		if (name == ignoreConvolutionSilenceValueName)
-			return Option::IgnoreConvolutionSilence;
-		if (name == parallelConvolutionValueName)
-			return Option::ParallelConvolution;
-		if (name == manageProcessorMinimumValueName)
-			return Option::ManageProcessorMinimum;
-		if (name == efficiencyCoreProcessingValueName)
-			return Option::EfficiencyCoreProcessing;
-		return std::nullopt;
-	}
-
-	bool read(const IRegistry& registry, Option option) noexcept
-	{
-		switch (option)
-		{
-		case Option::IgnoreConvolutionSilence:
-			return readIgnoreConvolutionSilence(registry);
-		case Option::ParallelConvolution:
-			return readParallelConvolution(registry);
-		case Option::ManageProcessorMinimum:
-			return readManageProcessorMinimum(registry);
-		case Option::EfficiencyCoreProcessing:
-			return readEfficiencyCoreProcessing(registry);
-		}
-		return true;
-	}
-
 	void write(IRegistry& registry, Option option, bool enabled)
 	{
 		registry.writeValue(APP_REGPATH, valueName(option), enabled ? L"true" : L"false");
