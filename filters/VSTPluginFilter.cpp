@@ -120,7 +120,10 @@ std::vector<std::wstring> VSTPluginFilter::initialize(float sampleRate, unsigned
 	InitContext context;
 	if (!createFirstInstance(context, channelNames))
 		return channelNames;
-	readMetadata(context);
+	if (!readMetadata(*context.firstEffect, context.reported))
+		return channelNames;
+	effectInputCount = static_cast<unsigned>(context.reported.inputs);
+	effectOutputCount = static_cast<unsigned>(context.reported.outputs);
 	if (!planChannels(context, channelNames) || !createRemainingInstances(context, channelNames))
 		return channelNames;
 
@@ -129,20 +132,25 @@ std::vector<std::wstring> VSTPluginFilter::initialize(float sampleRate, unsigned
 	if (skipProcessing)
 		return channelNames;
 
-	const int activeLatency = effects.front()->getInitialDelay();
+	vst::InstanceMetadata active;
+	if (!readMetadata(*effects.front(), active))
+		return channelNames;
+	const int activeLatency = active.latency;
 	for (size_t i = 1; i < effects.size(); i++)
 	{
-		if (effects[i]->getInitialDelay() != activeLatency)
+		if (!readMetadata(*effects[i], active))
+			return channelNames;
+		if (active.latency != activeLatency)
 		{
 			passThrough(L"The VST plugin %s reported inconsistent per-instance latency after loading its state; passing audio through.");
 			return channelNames;
 		}
 	}
-	if (activeLatency != context.reportedLatency)
+	if (activeLatency != context.reported.latency)
 	{
 		LogF(L"The VST plugin %s reports %d samples of latency after loading its state (%d before); compensation uses the new value.",
-			libPath.c_str(), activeLatency, context.reportedLatency);
-		context.reportedLatency = activeLatency;
+			libPath.c_str(), activeLatency, context.reported.latency);
+		context.reported.latency = activeLatency;
 	}
 
 	if (!allocateBuffers(context, maxFrameCount))
@@ -150,7 +158,7 @@ std::vector<std::wstring> VSTPluginFilter::initialize(float sampleRate, unsigned
 	if (!allocateDelayCompensation(context, maxFrameCount))
 		return channelNames;
 
-	reportedLatencyFrames = static_cast<unsigned>(context.reportedLatency);
+	reportedLatencyFrames = static_cast<unsigned>(context.reported.latency);
 	pluginWrittenChannels.clear();
 	pluginWrittenInputChannels.clear();
 	pluginZeroedChannels.clear();
@@ -278,18 +286,15 @@ bool VSTPluginFilter::createFirstInstance(InitContext& context, const std::vecto
 	return true;
 }
 
-void VSTPluginFilter::readMetadata(InitContext& context)
+bool VSTPluginFilter::readMetadata(VSTPluginInstance& effect, vst::InstanceMetadata& metadata)
 {
 	// Metadata is plugin-controlled. Snapshot it once, validate the signed
 	// values, and use only the cached values for every allocation and processing
 	// loop below. Re-reading allows a broken plugin to change the loop bounds
 	// after the corresponding buffers were sized.
-	context.reportedInputCount = context.firstEffect->numInputs();
-	context.reportedOutputCount = context.firstEffect->numOutputs();
-	context.reportedLatency = context.firstEffect->getInitialDelay();
-
-	effectInputCount = static_cast<unsigned>(context.reportedInputCount);
-	effectOutputCount = static_cast<unsigned>(context.reportedOutputCount);
+	if (!vst::bringUpInstance(effect, {false, nullptr, nullptr, &metadata}))
+		return passThrough(L"The VST plugin %s crashed while reporting its latency; passing audio through.");
+	return true;
 }
 
 bool VSTPluginFilter::planChannels(InitContext& context, const std::vector<std::wstring>& channelNames)
@@ -355,9 +360,11 @@ bool VSTPluginFilter::createRemainingInstances(InitContext& context, const std::
 		{
 			return passThrough(L"The VST3 plugin %s rejected its repeated automatic bus layout; passing audio through.");
 		}
-		if (context.firstEffect->numInputs() != context.reportedInputCount
-			|| context.firstEffect->numOutputs() != context.reportedOutputCount
-			|| context.firstEffect->getInitialDelay() != context.reportedLatency)
+		vst::InstanceMetadata first;
+		if (!readMetadata(*context.firstEffect, first))
+			return false;
+		if (first.inputs != context.reported.inputs || first.outputs != context.reported.outputs
+			|| first.latency != context.reported.latency)
 		{
 			return passThrough(L"The VST plugin %s changed metadata while configuring its first split instance; passing audio through.");
 		}
@@ -386,12 +393,11 @@ bool VSTPluginFilter::createRemainingInstances(InitContext& context, const std::
 			return passThrough(L"The VST3 plugin %s rejected an automatic bus layout on instance %Iu; passing audio through.", i);
 		}
 
-		const int instanceInputCount = effects[i]->numInputs();
-		const int instanceOutputCount = effects[i]->numOutputs();
-		const int instanceLatency = effects[i]->getInitialDelay();
-		if (instanceInputCount != context.reportedInputCount
-			|| instanceOutputCount != context.reportedOutputCount
-			|| instanceLatency != context.reportedLatency)
+		vst::InstanceMetadata instance;
+		if (!readMetadata(*effects[i], instance))
+			return false;
+		if (instance.inputs != context.reported.inputs || instance.outputs != context.reported.outputs
+			|| instance.latency != context.reported.latency)
 		{
 			return passThrough(L"The VST plugin %s reported inconsistent per-instance metadata; passing audio through.");
 		}
@@ -436,7 +442,7 @@ bool VSTPluginFilter::allocateDelayCompensation(const InitContext& context, unsi
 	// with the processed ones: with a fill, the channels no output slot names;
 	// without one, the device channels beyond the instances' buses, which an
 	// explicit contract copies through unchanged.
-	const unsigned latency = static_cast<unsigned>(context.reportedLatency);
+	const unsigned latency = static_cast<unsigned>(context.reported.latency);
 	if (latency == 0)
 		return true;
 	if (context.plan.usesFill())

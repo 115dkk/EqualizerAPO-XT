@@ -26,7 +26,7 @@
 #include "engine/IFilter.h"
 #include "runtime/memory/AlignedMemory.h"
 #include "filters/VSTChannelPlan.h"
-#include "vst/VSTPluginInstance.h"
+#include "vst/InstanceBringUp.h"
 #include "vst/VSTPluginLibrary.h"
 
 #pragma AVRT_VTABLES_BEGIN
@@ -65,9 +65,7 @@ private:
 	{
 		VSTPluginInstancePtr firstEffect;
 		bool upmixerLayout = false;
-		int reportedInputCount = 0;
-		int reportedOutputCount = 0;
-		int reportedLatency = 0;
+		vst::InstanceMetadata reported;
 		VSTChannelPlan plan;
 	};
 
@@ -82,7 +80,7 @@ private:
 	// Creates, initializes and negotiates the full-width first instance.
 	bool createFirstInstance(InitContext& context, const std::vector<std::wstring>& channelNames);
 	// Snapshots the metadata validated by the instance's negotiation.
-	void readMetadata(InitContext& context);
+	bool readMetadata(VSTPluginInstance& effect, vst::InstanceMetadata& metadata);
 	// Maps the channels onto instances (planVstChannels) and keeps the fill.
 	bool planChannels(InitContext& context, const std::vector<std::wstring>& channelNames);
 	// Re-negotiates a split first instance and creates the other instances.

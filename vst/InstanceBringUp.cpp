@@ -44,9 +44,8 @@ bool runStep(BringUpResult& result, BringUpStep step, const Call& call)
 	}
 	return false;
 }
-}
 
-BringUpResult bringUpInstance(VSTPluginInstance& effect, const BringUpPlan& plan)
+BringUpResult performSteps(VSTPluginInstance& effect, const BringUpPlan& plan)
 {
 	BringUpResult result;
 	if (plan.initialize && !runStep(result, BringUpStep::Initialize, [&] { return effect.initialize(); }))
@@ -108,6 +107,22 @@ BringUpResult bringUpInstance(VSTPluginInstance& effect, const BringUpPlan& plan
 	}
 	if (setup.start)
 		runStep(result, BringUpStep::Start, [&] { return effect.startProcessing(); });
+	return result;
+}
+}
+
+BringUpResult bringUpInstance(VSTPluginInstance& effect, const BringUpPlan& plan)
+{
+	auto result = performSteps(effect, plan);
+	// audit #669 TD-90: even after start, a latency query enters the processor.
+	if (result && plan.metadata && !runStep(result, BringUpStep::Metadata, [&] {
+		*plan.metadata = {effect.numInputs(), effect.numOutputs(), effect.getInitialDelay()};
+		return true;
+	}))
+	{
+		effect.detachAfterSetupFault();
+		result.containedByInstance = true;
+	}
 	return result;
 }
 }

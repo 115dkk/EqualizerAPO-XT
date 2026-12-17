@@ -587,6 +587,40 @@ TEST_CASE(Vst3HostTests, bringUpRetainsTheInitializationExceptionText)
 		&& result.exceptionText == "second component refused initialization", "the C++ failure preserves what()");
 }
 
+#ifndef __SANITIZE_ADDRESS__
+TEST_CASE(Vst3HostTests, aLatencyFaultAfterRestorePassesAudioThroughAndLogsOnce)
+{
+	auto library = loadScenarioLibrary(L"LatencyFaultBundle.vst3", testvst3::mode::faultLatency);
+	FILE* logFile = nullptr;
+	harness.require(tmpfile_s(&logFile) == 0 && logFile != nullptr, "latency fault log opens");
+	Logging::useStream(logFile, false, true, false);
+	{
+		VSTPluginFilter filter(library, encodeState({testvst3::stateMagic, 0.25}), {});
+		const auto result = pluginCallGuarded([&] { filter.initialize(48000.0f, 4, {L"L", L"R"}); });
+		harness.expectTrue(static_cast<bool>(result), "the restored latency query must not let an access violation escape initialize");
+		if (result)
+		{
+			double left = 1.0, right = -0.5, outLeft = 0.0, outRight = 0.0;
+			double* input[] = {&left, &right};
+			double* output[] = {&outLeft, &outRight};
+			filter.process(output, input, 1);
+			harness.expectTrue(outLeft == left && outRight == right, "a latency fault bypasses the restored gain");
+		}
+	}
+	Logging::useStream(stdout, true, true, false);
+	std::rewind(logFile);
+	wstring log;
+	wchar_t text[1024] = {};
+	while (std::fgetws(text, 1024, logFile))
+		log.append(text);
+	std::fclose(logFile);
+	const wstring message = library->getLibPath() + L" crashed while reporting its latency";
+	const auto first = log.find(message);
+	harness.expectTrue(first != wstring::npos && log.find(message, first + 1) == wstring::npos,
+		"a single latency crash log identifies the plug-in");
+}
+#endif
+
 TEST_CASE(Vst3HostTests, testEngineFaultContainment)
 {
 #ifndef __SANITIZE_ADDRESS__

@@ -66,6 +66,7 @@ constexpr wchar_t faultInitDll[] = L"FaultInitDll.vst3";
 constexpr wchar_t faultGetPluginFactory[] = L"FaultGetPluginFactory.vst3";
 constexpr wchar_t faultNegotiation[] = L"FaultNegotiation.vst3";
 constexpr wchar_t faultActive[] = L"FaultActive.vst3";
+constexpr wchar_t faultLatency[] = L"FaultLatency.vst3";
 constexpr wchar_t faultState[] = L"FaultState.vst3";
 constexpr wchar_t refuseState[] = L"RefuseState.vst3";
 constexpr wchar_t fullName[] = L"FullName.vst3";

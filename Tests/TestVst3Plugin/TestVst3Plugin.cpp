@@ -87,6 +87,7 @@ bool faultCreateInstanceMode = false;
 bool faultGetPluginFactoryMode = false;
 bool faultNegotiationMode = false;
 bool faultActiveMode = false;
+bool faultLatencyMode = false;
 bool faultStateMode = false;
 bool refuseStateMode = false;
 bool fullNameMode = false;
@@ -668,7 +669,12 @@ public:
 	{
 		return size == kSample32 || (supportsDouble && size == kSample64) ? kResultOk : kResultFalse;
 	}
-	uint32 PLUGIN_API getLatencySamples() override { return stateLatencyMode && stateRestored ? 64 : 0; }
+	uint32 PLUGIN_API getLatencySamples() override
+	{
+		if (faultLatencyMode && stateRestored)
+			RaiseException(EXCEPTION_ACCESS_VIOLATION, 0, 0, nullptr);
+		return stateLatencyMode && stateRestored ? 64 : 0;
+	}
 	tresult PLUGIN_API setupProcessing(ProcessSetup& newSetup) override
 	{
 		if (rejectSetupMode)
@@ -1623,6 +1629,7 @@ extern "C" __declspec(dllexport) bool InitDll()
 	fpStateProcessMode = wcsstr(moduleName, testvst3::mode::fpStateProcess) != nullptr;
 	stackOverflowProcessMode = wcsstr(moduleName, testvst3::mode::stackOverflowProcess) != nullptr;
 	faultActiveMode = wcsstr(moduleName, testvst3::mode::faultActive) != nullptr;
+	faultLatencyMode = wcsstr(moduleName, testvst3::mode::faultLatency) != nullptr;
 	faultStateMode = wcsstr(moduleName, testvst3::mode::faultState) != nullptr;
 	refuseStateMode = wcsstr(moduleName, testvst3::mode::refuseState) != nullptr;
 	fullNameMode = wcsstr(moduleName, testvst3::mode::fullName) != nullptr;

@@ -24,6 +24,13 @@ struct ProcessingSetup
 	std::function<void(const wchar_t*)> onRestoreRefused;
 };
 
+struct InstanceMetadata
+{
+	int inputs = 0;
+	int outputs = 0;
+	int latency = 0;
+};
+
 struct BringUpPlan
 {
 	// Split instances need the negotiated widths before workspace setup;
@@ -31,9 +38,10 @@ struct BringUpPlan
 	bool initialize = true;
 	const VSTPluginInstance::NegotiationRequest* negotiation = nullptr;
 	const ProcessingSetup* processing = nullptr;
+	InstanceMetadata* metadata = nullptr;
 };
 
-enum class BringUpStep { Initialize, Negotiate, Prepare, Restore, Start };
+enum class BringUpStep { Initialize, Negotiate, Prepare, Restore, Start, Metadata };
 enum class BringUpFailure { None, Refused, StructuredException, StackOverflow, CppException };
 
 struct BringUpResult
