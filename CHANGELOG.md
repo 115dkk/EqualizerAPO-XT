@@ -23,7 +23,7 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
   each reload leaves the crashed copy's memory in the audio service until the
   service restarts. It does not apply to a plug-in that crashed while it was
   loading, or to one that crashed before the option was turned on.
-  (#PR)
+  ([#672](https://github.com/115dkk/EqualizerAPO-XT/pull/672))
 
 ## v2.106.2 — 2026-12-17
 
