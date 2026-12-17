@@ -333,7 +333,8 @@ void HostEditServer::serveSession(const std::shared_ptr<SessionControl>& control
 		if (!readHeader(pipe, headerBytes, options_.idleTimeoutMs, options_.frameTimeoutMs, frameDeadline))
 			break;
 		const std::optional<FrameHeader> header = eapo::vst::editwire::decodeFrameHeader(headerBytes);
-		if (!header)
+		// audit #669 TD-136: only Hello's uint32 version can precede the handshake.
+		if (!header || (!helloCompleted && header->bytes > sizeof(uint32_t)))
 		{
 			sendFailure(pipe, ReplyStatus::BadRequest, L"The frame header is invalid or too large.", options_.frameTimeoutMs);
 			break;

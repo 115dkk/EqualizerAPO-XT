@@ -403,6 +403,24 @@ TEST_CASE(HostEditServerTests, openPreparesProcessingBeforeRestoringSavedState)
 	closeSession(harness, client);
 }
 
+TEST_CASE(HostEditServerTests, beforeHelloTheServerRejectsAnOversizedHeaderWithoutWaitingForItsPayload)
+{
+	EditServerFixture fixture;
+	EditClient client = fixture.connect();
+	harness.require(static_cast<bool>(client), "pre-Hello client connects");
+	std::vector<uint8_t> header(frameHeaderBytes, 0);
+	header[0] = static_cast<uint8_t>(RequestKind::Open);
+	header[4] = 5; // Hello contains just a four-byte version.
+	harness.require(writeAll(client.get(), header), "only the header is sent");
+	const auto reply = client.receive();
+	harness.require(reply.has_value(), "pre-Hello size violation gets a reply without a payload");
+	expectStatus(harness, *reply, ReplyStatus::BadRequest, "pre-Hello payload over four bytes is refused");
+	client.close();
+	EditClient next = fixture.connect();
+	hello(harness, next);
+	closeSession(harness, next);
+}
+
 TEST_CASE(HostEditServerTests, protocolFailuresStayBoundedAndDoNotStopTheServer)
 {
 	EditServerFixture fixture;
@@ -442,6 +460,7 @@ TEST_CASE(HostEditServerTests, protocolFailuresStayBoundedAndDoNotStopTheServer)
 
 	EditClient vanished = fixture.connect();
 	harness.require(static_cast<bool>(vanished), "mid-frame client connects");
+	hello(harness, vanished);
 	std::vector<uint8_t> partialHeader(frameHeaderBytes, 0);
 	partialHeader[0] = static_cast<uint8_t>(RequestKind::Open);
 	partialHeader[4] = 16;
