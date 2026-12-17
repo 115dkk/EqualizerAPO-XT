@@ -441,6 +441,21 @@ TEST_CASE(HostEditServerTests, theEditServerRefusesLowerIntegrityAndStillAnswers
 	closeSession(harness, normal);
 }
 
+TEST_CASE(HostEditServerTests, theEditServerAnswersALegacyClientButRefusesALowProcess)
+{
+	EditServerFixture fixture;
+	const wstring name = eapo::asio::HostNames::pipe(fixture.endpoint) + L".edit";
+	const ULONGLONG deadline = GetTickCount64() + 20000;
+	while (!WaitNamedPipeW(name.c_str(), 20) && GetTickCount64() < deadline)
+		Sleep(10);
+	harness.expectEqual(test::tryLowIntegrityPipeChild(name), 0ul, "the edit server disconnects a Low process without SQOS");
+	EditClient legacy(winutil::UniqueHandle(CreateFileW(name.c_str(), GENERIC_READ | GENERIC_WRITE,
+		0, nullptr, OPEN_EXISTING, 0, nullptr)));
+	harness.require(static_cast<bool>(legacy), "the legacy edit client connects without SQOS");
+	hello(harness, legacy);
+	closeSession(harness, legacy);
+}
+
 TEST_CASE(HostEditServerTests, anotherClientCanConnectWhileTheServerFinishesARefusal)
 {
 	EditServerFixture fixture;

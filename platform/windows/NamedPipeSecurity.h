@@ -160,10 +160,42 @@ namespace winutil::pipes
 			return true;
 
 		ULONG pid = 0;
-		GetNamedPipeClientProcessId(pipe, &pid);
-		LogFStatic(L"Engine host: refused pipe client %lu (client integrity %ld, host integrity %ld; -1 means unknown, error %lu)",
-			pid, static_cast<LONG>(clientLevel), static_cast<LONG>(hostLevel), error);
-		return false;
+		const bool processCheck = hostKnown && !clientKnown && error == ERROR_CANNOT_IMPERSONATE;
+		bool allowUnqueryable = false;
+		if (!GetNamedPipeClientProcessId(pipe, &pid))
+		{
+			if (processCheck)
+				error = GetLastError();
+		}
+		else if (processCheck)
+		{
+			// audit #669 TD-130: wrappers still loaded during an update can
+			// lack static SQOS. Before the first read, judge the process, not
+			// a lowered thread: it can also connect with its original token.
+			UniqueHandle process(OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid));
+			UniqueHandle token;
+			if (!process || !OpenProcessToken(process.get(), TOKEN_QUERY, token.put()))
+			{
+				error = GetLastError();
+				// audit #669 TD-130: the same-user/SYSTEM pipe ACL already
+				// applies. For legacy compatibility admit an inaccessible peer
+				// that may be elevated. Access denied is not proof of elevation:
+				// the process or token DACL can also deny these opens.
+				allowUnqueryable = error == ERROR_ACCESS_DENIED;
+			}
+			else if (integrity(token.get(), clientLevel))
+			{
+				if (clientLevel >= hostLevel)
+					return true;
+				error = ERROR_SUCCESS;
+			}
+			else
+				error = GetLastError();
+		}
+		LogFStatic(L"Engine host: %s pipe client %lu via %s (client integrity %ld, host integrity %ld; -1 means unknown, error %lu)",
+			allowUnqueryable ? L"allowed" : L"refused", pid, processCheck ? L"process" : L"impersonation",
+			static_cast<LONG>(clientLevel), static_cast<LONG>(hostLevel), error);
+		return allowUnqueryable;
 	}
 
 	// Security attributes built from an SDDL string. The descriptor lives as

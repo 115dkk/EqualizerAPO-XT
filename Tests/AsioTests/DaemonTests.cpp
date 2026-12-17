@@ -976,6 +976,35 @@ namespace
 		harness.expectEqual(result, 0, "only the stop request ends the control server");
 	}
 
+	TEST_CASE(DaemonTests, theControlServerAnswersALegacyClientButRefusesALowProcess)
+	{
+		using namespace eapo::asio;
+		HostActivity activity;
+		HostControlOptions options;
+		options.endpoint = L"EAPO.ASIO.test.legacy." + std::to_wstring(GetCurrentProcessId());
+		options.resident = true;
+		options.transferTimeoutMs = 60000;
+		HostControlServer server(options, activity, [](HostOpenRequest) { return HostOpenReply(); });
+		std::thread thread([&] { server.run(); });
+		const std::wstring name = HostNames::pipe(options.endpoint);
+		const DWORD child = waitForPipe(options.endpoint) ? test::tryLowIntegrityPipeChild(name) : ERROR_TIMEOUT;
+		winutil::UniqueHandle legacy(CreateFileW(name.c_str(), GENERIC_READ | GENERIC_WRITE,
+			0, nullptr, OPEN_EXISTING, FILE_FLAG_OVERLAPPED, nullptr));
+		HostOpenRequest request;
+		request.ringBytes = static_cast<uint32_t>(eapo::ipc::ringHeaderBytes);
+		wcscpy_s(request.ringName, L"legacy");
+		HostOpenReply reply;
+		const ULONGLONG deadline = GetTickCount64() + 20000;
+		const bool answered = legacy && pipeTransfer(legacy.get(), true, &request, sizeof(request), deadline) == ERROR_SUCCESS
+			&& pipeTransfer(legacy.get(), false, &reply, sizeof(reply), deadline) == ERROR_SUCCESS;
+		legacy.reset();
+		server.requestStop();
+		thread.join();
+		harness.expectEqual(child, 0ul, "the control server disconnects a Low process without SQOS");
+		harness.expect(answered && reply.hostPid == GetCurrentProcessId() && reply.status == static_cast<uint32_t>(HostOpenStatus::Accepted),
+			"the control server accepts a legacy wrapper without SQOS");
+	}
+
 	TEST_CASE(DaemonTests, testHostControlServerWithWin32Client)
 	{
 		test::TestDirectory directory(L"DaemonTests-control");

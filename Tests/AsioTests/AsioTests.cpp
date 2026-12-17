@@ -17,6 +17,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <exception>
 #include <fstream>
@@ -44,6 +45,7 @@
 #include "asio/WrapperRecord.h"
 #include "services/logging/Logging.h"
 #include "Tests/AlignedMemoryGate.h"
+#include "Tests/LowIntegrityPipeClient.h"
 #include "Tests/AsioSupport/HostStub.h"
 #include "Tests/AsioSupport/Rig.h"
 #include "Tests/AsioSupport/LatencyMatch.h"
@@ -3843,8 +3845,10 @@ namespace
 	}
 }
 
-int main()
+int main(int argc, char** argv)
 {
+	if (argc == 3 && std::strcmp(argv[1], "--test-low-pipe") == 0)
+		std::_Exit(test::runLowIntegrityPipeChild(argv[2])); // Only the parent runs the suites checked at exit.
 	// The engines built here must not manage this machine's power plan or bind
 	// threads (docs/EnvironmentVariables.md).
 #ifdef _WIN32
