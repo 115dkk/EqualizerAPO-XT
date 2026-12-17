@@ -118,7 +118,7 @@ Behavior and measurements of each are under [ASIO and WASAPI exclusive mode](Doc
 Use **Troubleshooting** to restart Windows audio or choose when to retry a plug-in after a crash.
 
 * **Restart Windows audio service:** Asks, then restarts the Windows audio service. Sound stops for a few seconds. Use it when the audio engine has to load the APO afresh, for example when the engine still runs the previous version after an update.
-* **Reload plug-ins that crashed while processing:** Off by default. A plug-in that crashes stays off until you change its settings, replace its file or restart the audio service. Turn this on to retry it whenever the configuration changes. Each crashed copy keeps its memory until the service restarts. Plug-ins that crash during startup are never retried with the same file and settings in that process.
+* **Reload plug-ins that crashed while processing:** Off by default. A plug-in that crashes stays off until you change its settings, replace its file or restart the audio service. Turn this on to retry it whenever the configuration changes. Each crashed copy keeps its memory until the service restarts. Plug-ins that crash during startup are never retried with the same file and settings in that process. A plug-in that crashed before you turned this on also stays off until the audio service restarts.
 * **Check for updates:** Checks for a new version now.
 * **Report a problem:** Shows the repository's new-issue page in your browser. Please attach the logs from the locations given under [Log files](Documentation#log-files).
 
