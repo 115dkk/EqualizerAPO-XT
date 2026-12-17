@@ -15,7 +15,11 @@
 #include "version.h"
 #include <stdexcept>
 
+#include <QCoreApplication>
 #include <QDir>
+#include <QEventLoop>
+#include <QTimer>
+#include "Editor/widgets/cards/ReferenceProbeRequests.h"
 #include <QSet>
 #include <QFile>
 #include <QFileInfo>
@@ -58,6 +62,28 @@ TEST_CASE(EditorLogicTests, testEditorCheckRunRecognizesEverySupportedFlagSpelli
 		"a known flag that prefixes another name does not match it");
 	expectFalse(EditorGateArguments::isCheckRun({ QStringLiteral("Editor.exe") }, checkFlags),
 		"a run without a check flag is not a check");
+}
+
+TEST_CASE(EditorLogicTests, testLibraryWarningFollowsOnlyTheCurrentFileProbeAnswer)
+{
+	QObject context;
+	LibraryAccessProbe access;
+	QEventLoop wait;
+	int answers = 0;
+	auto answered = [&] { ++answers; wait.quit(); };
+	access.check(&context, "old.dll", [] { return true; }, answered);
+	access.check(&context, "new.dll", [] { return false; }, answered);
+	expectFalse(access.unreadable(), "no library warning appears before the probe answers");
+	expectEqual(answers, 0, "library checks do not deliver synchronously on the UI thread");
+	if (!answers)
+	{
+		QTimer::singleShot(20000, &wait, &QEventLoop::quit);
+		wait.exec();
+	}
+	expectEqual(answers, 1, "only the current library's answer reaches the row");
+	expectTrue(access.unreadable(), "the probe's denied answer shows the library warning");
+	access.check(&context, QString(), [] { return false; }, answered);
+	expectFalse(access.unreadable(), "clearing the path removes the warning");
 }
 
 TEST_CASE(EditorLogicTests, testFileAndElevationJobsDoNotBlockDeviceProbesOrShutdown)

@@ -25,6 +25,7 @@ public:
 		connect(&session, &VSTPluginSession::embedStateChanged, this, &VstCardBackend::embedStateChanged);
 		connect(&session, &VSTPluginSession::automated, this, &VstCardBackend::automated);
 		connect(&session, &VSTPluginSession::sizeRequested, this, &VstCardBackend::sizeRequested);
+		connect(&session, &VSTPluginSession::libraryPermissionWarningChanged, this, &VstCardBackend::libraryPermissionWarningChanged);
 		connect(&session, &VSTPluginSession::chunkPermissionWarningChanged, this, &VstCardBackend::chunkPermissionWarningChanged);
 	}
 	QString libraryPath() const override { return QString::fromStdWString(session.library()->getLibPath()); }

@@ -62,6 +62,12 @@ VSTPluginSession::VSTPluginSession(Row row, std::shared_ptr<VSTPluginLibrary> li
 	currentParamMap(std::move(paramMap))
 {
 	liveSessions().append(this);
+	if (row == Row::Legacy)
+	{
+		connect(this, &VSTPluginSession::stateChanged, this, &VSTPluginSession::checkLibraryAccess);
+		connect(this, &VSTPluginSession::automated, this, &VSTPluginSession::checkLibraryAccess);
+		checkLibraryAccess();
+	}
 	skipAutomaticPanelOpen = VstPanelCrashMarker::takeLeftover(
 		QString::fromStdWString(pluginLibrary->getLibPath()));
 }
@@ -294,6 +300,8 @@ void VSTPluginSession::replaceLibrary(const QString& writtenPath)
 	if (path.length() > 0)
 		path = QDir::toNativeSeparators(QFileInfo(pluginsDir, writtenPath).absoluteFilePath());
 	pluginLibrary = VSTPluginLibrary::getInstance(path.toStdWString());
+	if (row == Row::Legacy)
+		checkLibraryAccess();
 	loadGeneration++;
 	currentStatus = Status();
 	requestPlugin();
@@ -561,10 +569,17 @@ bool VSTPluginSession::eventFilter(QObject* watched, QEvent* event)
 	return QObject::eventFilter(watched, event);
 }
 
+void VSTPluginSession::checkLibraryAccess()
+{
+	const auto path = pluginLibrary->getLibPath();
+	libraryAccess.check(this, QString::fromStdWString(path),
+		[path] { return AudioEngineAccess::isReadableByAudioEngine(path); },
+		[this] { emit libraryPermissionWarningChanged(); });
+}
+
 QString VSTPluginSession::libraryPermissionWarning() const
 {
-	if (pluginLibrary->getLibPath().empty()
-		|| AudioEngineAccess::isReadableByAudioEngine(pluginLibrary->getLibPath()))
+	if (!libraryAccess.unreadable())
 		return QString();
 	return QCoreApplication::translate("VSTPluginFilterGUI",
 		"The library is not readable by the audio service.\nChange the file permissions or copy the file to the VSTPlugins directory.");

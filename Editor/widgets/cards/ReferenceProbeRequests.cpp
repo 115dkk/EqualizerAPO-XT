@@ -5,6 +5,7 @@
 */
 
 #include "ReferenceProbeRequests.h"
+#include "Editor/helpers/BackgroundProbe.h"
 
 bool ReferenceProbeRequests::begin(const QString& key)
 {
@@ -29,4 +30,29 @@ bool ReferenceProbeRequests::finish(const QString& key)
 	if (!running.remove(key))
 		return false;
 	return hasCurrent && key == current;
+}
+
+void LibraryAccessProbe::check(QObject* context, const QString& path, std::function<bool()> readable,
+	std::function<void()> answered)
+{
+	if (path != currentPath)
+	{
+		currentPath = path;
+		denied = false;
+	}
+	if (path.isEmpty())
+	{
+		requests.clear();
+		return;
+	}
+	if (!requests.begin(path))
+		return;
+	BackgroundProbe::runFor(BackgroundProbe::Kind::File, context,
+		[readable = std::move(readable)] { return !readable(); },
+		[this, path, answered = std::move(answered)](bool blocked) {
+			if (!requests.finish(path))
+				return;
+			denied = blocked;
+			answered();
+		});
 }

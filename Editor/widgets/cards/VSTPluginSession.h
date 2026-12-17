@@ -24,6 +24,8 @@
 
 #pragma once
 
+#include "ReferenceProbeRequests.h"
+
 #include <functional>
 #include <memory>
 #include <string>
@@ -165,6 +167,7 @@ signals:
 	void sizeRequested(int width, int height);
 	// chunkPermissionWarning() has a new answer for the current chunk.
 	void chunkPermissionWarningChanged();
+	void libraryPermissionWarningChanged();
 
 private slots:
 	void applyDialog();
@@ -202,6 +205,8 @@ private:
 	void reportSkippedPanelRestore();
 	void reportPanelCrash();
 
+	void checkLibraryAccess();
+	LibraryAccessProbe libraryAccess;
 	Row row;
 	std::shared_ptr<VSTPluginLibrary> pluginLibrary;
 	VSTPluginInstancePtr effect;

@@ -120,6 +120,8 @@ VSTPluginFilterGUI::VSTPluginFilterGUI(std::unique_ptr<VstCardBackend> backend,
 	connect(session.get(), &VstCardBackend::stateChanged, this, &VSTPluginFilterGUI::pluginStateChanged);
 	connect(session.get(), &VstCardBackend::automated, this, &VSTPluginFilterGUI::pluginStateChanged);
 	connect(session.get(), &VstCardBackend::embedStateChanged, this, &VSTPluginFilterGUI::embedStateChanged);
+	connect(session.get(), &VstCardBackend::libraryPermissionWarningChanged,
+		this, &VSTPluginFilterGUI::updatePermissionWarning);
 	// The chunk scan answers from the background probe thread (audit #467 TD-59).
 	connect(session.get(), &VstCardBackend::chunkPermissionWarningChanged,
 		this, &VSTPluginFilterGUI::updatePermissionWarning);

@@ -261,6 +261,8 @@ void SubwooferRoutingCardEditor::loadCommand(
 	profilePath = profilePayloadPath(
 		QString::fromStdWString(command.payload));
 	const QString absolutePath = resolvedProfilePath(profilePath);
+	// audit #669 TD-59: the decoded profile determines the initial summary
+	// and whether the editor can open. There is no pending profile state.
 	QFile file(absolutePath);
 	if (!file.exists())
 	{

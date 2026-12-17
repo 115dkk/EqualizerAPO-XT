@@ -73,6 +73,7 @@ signals:
 	void automated();
 	void sizeRequested(int width, int height);
 	void chunkPermissionWarningChanged();
+	void libraryPermissionWarningChanged();
 };
 
 std::unique_ptr<VstCardBackend> makeVstCardBackend(VstCardBackend::Row row,
