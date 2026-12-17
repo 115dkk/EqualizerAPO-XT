@@ -722,7 +722,7 @@ Wählen Sie eine andere Datei oder ändern Sie die Konfiguration des Geräts.</t
         <location filename="../widgets/cards/DelayCardEditor.cpp" line="48"/>
         <location filename="../widgets/cards/DelayCardEditor.cpp" line="116"/>
         <source>samples</source>
-        <translation type="unfinished">Samples</translation>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>

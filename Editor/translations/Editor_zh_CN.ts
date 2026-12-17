@@ -721,7 +721,7 @@ Select a different file or change the device configuration.</source>
         <location filename="../widgets/cards/DelayCardEditor.cpp" line="48"/>
         <location filename="../widgets/cards/DelayCardEditor.cpp" line="116"/>
         <source>samples</source>
-        <translation type="unfinished">采样</translation>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
