@@ -51,6 +51,8 @@ typedef struct
 	WCHAR name[128], config[260];
 } Open;
 
+_Static_assert(sizeof(Lane) == 20, "ring lane size");
+_Static_assert(offsetof(Header, format) == 16, "ring format offset");
 _Static_assert(sizeof(Format) == 240 && offsetof(Header, lanes) == 272
 	&& offsetof(Header, latency) == 364 && sizeof(Open) == 792, "ring wire layout");
 _Static_assert(sizeof(WineHostHello) == 28 && sizeof(WineHostBlock) == 8

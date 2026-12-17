@@ -8,6 +8,8 @@ import importlib.util
 import io
 import json
 from pathlib import Path
+import shutil
+import subprocess
 import sys
 import tarfile
 import tempfile
@@ -19,6 +21,31 @@ sys.dont_write_bytecode = True
 SPEC = importlib.util.spec_from_file_location('runtime_build', Path(__file__).with_name('build.py'))
 build = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(build)
+
+
+# The runtime job checks out only the tip. Keep the wire declarations from
+# v2.96.0 here so the negative cases also run without Git or any release tags.
+HEADERS = {
+    'asio/StreamProcessor.h': b'static_assert(sizeof(StreamFormat) == 240, "format");',
+    'asio/StreamRing.h': b'''
+        constexpr uint32_t ringMagic = 0x52504145u;
+        constexpr uint32_t ringLayoutVersion = 2;
+        constexpr size_t ringHeaderBytes = 512;
+        static_assert(sizeof(RingLane) == 20, "lane");
+        static_assert(sizeof(RingHeader) == ringHeaderBytes, "header");
+        static_assert(offsetof(RingHeader, format) == 16, "format");
+        static_assert(offsetof(RingHeader, lanes) == 16 + sizeof(eapo::asio::StreamFormat) + 16, "lanes");
+        static_assert(offsetof(RingHeader, engineLatency) == 16 + sizeof(eapo::asio::StreamFormat) + 16
+            + 2 * sizeof(RingLane) + 48 + 4, "latency");''',
+    'asio/HostProtocol.h': b'''
+        constexpr uint32_t hostProtocolVersion = 1;
+        static_assert(sizeof(HostOpenRequest) == 16 + 256 + 520, "request");''',
+    'vst/winehost/EditWire.h': b'''
+        inline constexpr uint32_t maxEditPayload = 64u << 20;
+        inline constexpr size_t frameHeaderBytes = 8;
+        enum class RequestKind : uint32_t { Hello = 1, Open = 2, List = 3, Set = 4, Read = 5, Close = 6 };''',
+}
+RELAY = build.ROOT / 'android/winehost/relay.c'
 
 
 class RuntimeBuildTests(unittest.TestCase):
@@ -223,6 +250,92 @@ class RuntimeBuildTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             builder.materialize()
         self.assertFalse((self.root / 'escape').exists())
+
+    def relay_builder(self, headers):
+        builder = build.Builder(SimpleNamespace(output=self.root / 'out', cache=self.root / 'cache', offline=True))
+        if headers is None:
+            tag = builder.inputs['product']['source']['revision']
+            git = ['git', '-C', str(build.ROOT)]
+            if not shutil.which('git') or subprocess.run(git + ['rev-parse', '--verify', '--quiet', f'refs/tags/{tag}'],
+                                                         capture_output=True).returncode:
+                self.skipTest(f'local checkout has no accessible release tag {tag}')
+        records = {record['file']: record for record in builder.inputs.values()}
+        for name in HEADERS:
+            record = records.get(Path(name).name)
+            self.assertIsNotNone(record, f'missing pinned header: {name}')
+            path = builder.cache / record['id'] / record['file']
+            if headers is None:
+                build.write(path, subprocess.check_output(git + ['show', f'{tag}:{name}']))
+            else:
+                build.write(path, headers[name])
+                record['sha256'] = build.digest(path)
+        return builder
+
+    def test_relay_matches_pinned_wire_declarations(self):
+        self.relay_builder(HEADERS).check_relay(RELAY)
+
+    def test_relay_matches_real_release_headers_when_tag_is_available(self):
+        self.relay_builder(None).check_relay(RELAY)
+
+    def test_changed_relay_values_identify_the_mismatching_fact(self):
+        builder = self.relay_builder(HEADERS)
+        text = RELAY.read_text(encoding='utf-8')
+        relay = self.root / 'relay.c'
+        for original, changed, fact in (
+                ('header->magic = 0x52504145', 'header->magic = 0x52504146', 'ringMagic'),
+                ('header->version = 2', 'header->version = 3', 'ringLayoutVersion'),
+                ('bytes = 512 +', 'bytes = 513 +', 'ringHeaderBytes'),
+                ('offset[0] = 512;', 'offset[0] = 513;', 'ringHeaderBytes'),
+                ('offset[1] = 512 +', 'offset[1] = 513 +', 'ringHeaderBytes'),
+                ('sizeof(Format) == 240', 'sizeof(Format) == 244', 'StreamFormat'),
+                ('sizeof(Lane) == 20', 'sizeof(Lane) == 24', 'RingLane'),
+                ('format) == 16', 'format) == 20', 'format'),
+                ('lanes) == 272', 'lanes) == 276', 'lanes'),
+                ('latency) == 364', 'latency) == 368', 'engineLatency'),
+                ('.version = 1,', '.version = 2,', 'hostProtocolVersion'),
+                ('sizeof(Open) == 792', 'sizeof(Open) == 796', 'HostOpenRequest'),
+                ('editFrameHeaderBytes = 8', 'editFrameHeaderBytes = 9', 'frameHeaderBytes'),
+                ('64u << 20', '64u << 19', 'maxEditPayload'),
+                ('closeEditRequest = 6', 'closeEditRequest = 7', 'Close')):
+            with self.subTest(fact=fact, changed=changed):
+                self.assertIn(original, text)
+                relay.write_text(text.replace(original, changed, 1), encoding='utf-8')
+                with self.assertRaisesRegex(ValueError, fact) as error:
+                    builder.check_relay(relay)
+                for word in ('relay.c', builder.inputs['product']['source']['revision'], 'not HEAD'):
+                    self.assertIn(word, str(error.exception))
+
+    def test_a_commented_out_relay_fact_is_missing(self):
+        builder = self.relay_builder(HEADERS)
+        relay = self.root / 'relay.c'
+        text = RELAY.read_text(encoding='utf-8')
+        relay.write_text(text.replace('header->version = 2;', '/* header->version = 2; */'), encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, 'ringLayoutVersion') as error:
+            builder.check_relay(relay)
+        self.assertIn('missing', str(error.exception))
+
+    def test_windows_rejects_a_missing_header_fact_before_staging_the_host(self):
+        name = 'asio/StreamRing.h'
+        builder = self.relay_builder({**HEADERS, name: HEADERS[name].replace(b'constexpr size_t', b'// constexpr size_t')})
+        with self.assertRaisesRegex(ValueError, 'ringHeaderBytes') as error:
+            builder.windows()
+        for word in ('StreamRing.h', 'missing', 'relay.c', '512'):
+            self.assertIn(word, str(error.exception))
+
+    def test_changed_host_offset_expression_reports_both_values(self):
+        name = 'asio/StreamRing.h'
+        builder = self.relay_builder({**HEADERS, name: HEADERS[name].replace(b'2 * sizeof', b'3 * sizeof')})
+        with self.assertRaisesRegex(ValueError, 'engineLatency') as error:
+            builder.check_relay(RELAY)
+        for word in ('StreamRing.h', '384', 'relay.c', '364'):
+            self.assertIn(word, str(error.exception))
+
+    def test_header_pins_must_follow_the_host_release(self):
+        builder = self.relay_builder(HEADERS)
+        record = next(item for item in builder.inputs.values() if item['file'] == 'EditWire.h')
+        record['urls'] = ['https://raw.githubusercontent.com/115dkk/EqualizerAPO-XT/main/vst/winehost/EditWire.h']
+        with self.assertRaisesRegex(ValueError, 'EditWire.h'):
+            builder.check_relay(RELAY)
 
     def test_repository_lock(self):
         options = SimpleNamespace(output=self.root / 'out', cache=self.root / 'cache')
