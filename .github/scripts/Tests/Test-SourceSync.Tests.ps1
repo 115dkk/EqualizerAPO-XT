@@ -25,6 +25,12 @@ BeforeAll {
     # list itself as stale - which is the behaviour two of the cases below check.
     $script:KnownOmissions = @(
         'stdafx.cpp'
+        'diagnostics/benchmark/MeasurementRun.cpp'
+        'diagnostics/benchmark/Verdict.cpp'
+        'diagnostics/benchmark/ProcessMemory.cpp'
+        'diagnostics/benchmark/MeasurementSession.cpp'
+        'diagnostics/benchmark/ImpulseResponse.cpp'
+        'diagnostics/benchmark/MeasurementRecord.cpp'
     )
 
     function New-FixtureRepo {

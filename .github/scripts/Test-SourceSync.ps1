@@ -41,6 +41,12 @@ $ErrorActionPreference = "Stop"
 # was written; they are now listed in Editor.pro rather than excused here.
 $knownEditorOmissions = [ordered]@{
   "stdafx.cpp" = "MSBuild's precompiled-header creator (/Yc stdafx.h); qmake builds its own PCH unit from Editor/stable.h"
+  "diagnostics/benchmark/MeasurementRun.cpp" = "Benchmark tools only; Editor launches BenchmarkApp as a separate process (audit #669 TD-165)"
+  "diagnostics/benchmark/Verdict.cpp" = "Benchmark tools only; Editor launches BenchmarkApp as a separate process (audit #669 TD-165)"
+  "diagnostics/benchmark/ProcessMemory.cpp" = "Benchmark tools only; Editor launches BenchmarkApp as a separate process (audit #669 TD-165)"
+  "diagnostics/benchmark/MeasurementSession.cpp" = "Benchmark tools only; Editor launches BenchmarkApp as a separate process (audit #669 TD-165)"
+  "diagnostics/benchmark/ImpulseResponse.cpp" = "Benchmark tools only; Editor launches BenchmarkApp as a separate process (audit #669 TD-165)"
+  "diagnostics/benchmark/MeasurementRecord.cpp" = "Benchmark tools only; Editor launches BenchmarkApp as a separate process (audit #669 TD-165)"
 }
 
 $projectPath = Join-Path $RepoRoot "Common.vcxproj"

@@ -106,7 +106,5 @@ protected:
 
 QAbstractFileIconProvider* FlatSkin::fileIconProvider(const SkinTokens& tokens) const
 {
-	static FlatFileIconProvider iconProvider;
-	iconProvider.updateTokens(tokens);
-	return &iconProvider;
+	return sharedFileIconProvider<FlatFileIconProvider>(tokens);
 }

@@ -33,10 +33,6 @@
 
 namespace
 {
-}
-
-namespace
-{
 QVector<BenchLineNote> lineNotes(const std::vector<eapo::bench::ConfigLineNote>& notes)
 {
 	QVector<BenchLineNote> list;

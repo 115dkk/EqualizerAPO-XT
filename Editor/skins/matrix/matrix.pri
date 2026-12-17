@@ -9,7 +9,6 @@ SOURCES += \
 	$$PWD/MatrixSkin.TitleBar.cpp \
 	$$PWD/MatrixTitleBarChrome.cpp \
 	$$PWD/MatrixSkin.Toolbar.cpp \
-	$$PWD/MatrixSkin.FileDialog.cpp \
 	$$PWD/MatrixFileIcons.cpp \
 	$$PWD/picker/MatrixFilterPicker.cpp \
 	$$PWD/cards/MatrixReferenceCardView.cpp \

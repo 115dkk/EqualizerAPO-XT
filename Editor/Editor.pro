@@ -340,12 +340,6 @@ SOURCES += main.cpp\
 	../vst/VST3Instance.Editor.cpp \
 	../vst/VST3Instance.Processing.cpp \
 	../vst/VST3Instance.State.cpp \
-	../diagnostics/benchmark/MeasurementRun.cpp \
-	../diagnostics/benchmark/Verdict.cpp \
-	../diagnostics/benchmark/ProcessMemory.cpp \
-	../diagnostics/benchmark/MeasurementSession.cpp \
-	../diagnostics/benchmark/ImpulseResponse.cpp \
-	../diagnostics/benchmark/MeasurementRecord.cpp \
 	../diagnostics/performance/PerfProfile.cpp \
 	guis/LoudnessCorrectionFilterGUI.cpp \
 	guis/LoudnessCorrectionFilterGUIFactory.cpp \
@@ -485,12 +479,6 @@ SOURCES += main.cpp\
 	widgets/DocumentTabBar.cpp
 
 HEADERS  += \
-	../diagnostics/benchmark/MeasurementRun.h \
-	../diagnostics/benchmark/Verdict.h \
-	../diagnostics/benchmark/ProcessMemory.h \
-	../diagnostics/benchmark/MeasurementSession.h \
-	../diagnostics/benchmark/ImpulseResponse.h \
-	../diagnostics/benchmark/MeasurementRecord.h \
 	../platform/windows/FileSharingRetry.h \
 	../platform/windows/GuardedRead.h \
 	../platform/windows/PointerSlotPatch.h \
