@@ -23,6 +23,7 @@
 
 #include "../TestHarness.h"
 #include "Tests/Vst3Bundle.h"
+#include "Tests/TestVst3Plugin/TestVst3Protocol.h"
 #include "asio/HostEditServer.h"
 #include "filters/VSTPluginCommand.h"
 #include "platform/windows/WindowsPath.h"
@@ -323,6 +324,64 @@ TEST_CASE(HostEditServerTests, fixturesListSetReadAndRestoreOverTheRealPipe)
 	exercisePlugin(harness, fixture, vst3, u"TestVst3Plugin", 100, 1);
 	harness.expect(fixture.waitForSessions(0), "all successful sessions release their host activity");
 }
+
+EditClient openFixture(test::Harness& harness, EditServerFixture& fixture, const wstring& path,
+	const wstring& state, ReplyStatus expected)
+{
+	EditClient client = fixture.connect();
+	harness.require(static_cast<bool>(client), "fixture client connects");
+	hello(harness, client);
+	OpenRequest request{48000.0, 2, 0, toWire(commandText(path, state))};
+	const Frame reply = requireExchange(harness, client, static_cast<uint32_t>(RequestKind::Open),
+		encodeOpenRequest(request), "fixture Open");
+	expectStatus(harness, reply, expected, "Open reports the fixture outcome");
+	return client;
+}
+
+wstring savedState(test::Harness& harness, EditServerFixture& fixture, const wstring& path)
+{
+	EditClient client = openFixture(harness, fixture, path, {}, ReplyStatus::Ok);
+	const Frame reply = requireExchange(harness, client, static_cast<uint32_t>(RequestKind::Read),
+		encodeReadRequest(), "save fixture state");
+	expectStatus(harness, reply, ReplyStatus::Ok, "fixture state is available");
+	const auto state = decodeReadReply(reply.payload);
+	harness.require(state && !state->empty(), "fixture state is not empty");
+	closeSession(harness, client);
+	return fromWire(*state);
+}
+
+#ifndef __SANITIZE_ADDRESS__
+TEST_CASE(HostEditServerTests, faultsDuringRestoreAndSetLeaveTheServerAvailable)
+{
+	EditServerFixture fixture;
+	const wstring directory = pathutil::exeDirectory();
+	const wstring normal = test::prepareVst3Bundle(directory, L"TestVst3PluginModule.vst3",
+		L"EditHealthy.vst3", L"TestVst3Plugin.vst3");
+	harness.require(!normal.empty(), "normal edit bundle is assembled");
+	const wstring state = savedState(harness, fixture, normal);
+	for (const wchar_t* mode : {testvst3::mode::faultState, testvst3::mode::faultActive})
+	{
+		const wstring path = test::prepareVst3Bundle(directory, L"TestVst3PluginModule.vst3",
+			(wstring(L"Edit-") + mode).c_str(), mode);
+		harness.require(!path.empty(), "faulting edit bundle is assembled");
+		const bool duringSet = mode == testvst3::mode::faultActive;
+		EditClient failed = openFixture(harness, fixture, path, state,
+			duringSet ? ReplyStatus::Ok : ReplyStatus::PluginFailed);
+		if (duringSet)
+		{
+			const Frame reply = requireExchange(harness, failed, static_cast<uint32_t>(RequestKind::Set),
+				encodeSetRequest({100, 0.37}), "Set with a fault in setActive");
+			expectStatus(harness, reply, ReplyStatus::PluginFailed, "parameter flush fault fails Set");
+		}
+		const Frame read = requireExchange(harness, failed, static_cast<uint32_t>(RequestKind::Read),
+			encodeReadRequest(), "Read after fault");
+		expectStatus(harness, read, ReplyStatus::NotOpen, "the faulted instance is no longer accessible");
+		closeSession(harness, failed);
+		EditClient healthy = openFixture(harness, fixture, normal, state, ReplyStatus::Ok);
+		closeSession(harness, healthy);
+	}
+}
+#endif
 
 TEST_CASE(HostEditServerTests, protocolFailuresStayBoundedAndDoNotStopTheServer)
 {

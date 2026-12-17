@@ -19,6 +19,7 @@
 #include "filters/VSTPluginCommand.h"
 #include "platform/windows/NamedPipeSecurity.h"
 #include "services/logging/Logging.h"
+#include "vst/PluginCallGuard.h"
 #include "vst/VSTPluginInstance.h"
 #include "vst/VSTPluginLibrary.h"
 #include "vst/winehost/EditWire.h"
@@ -185,6 +186,39 @@ namespace
 		return payload && sendFrame(pipe, status, *payload, timeoutMs);
 	}
 
+	class EditPlugin
+	{
+	public:
+		explicit EditPlugin(const std::wstring& fileName) : fileName(fileName) {}
+		~EditPlugin() { close(); }
+
+		template<class Call>
+		bool guarded(const wchar_t* step, const Call& call)
+		{
+			const PluginCallResult result = pluginCallGuarded(call);
+			if (result)
+				return true;
+			LogFStatic(L"VST edit host: %s raised 0x%08lX in %s", fileName.c_str(), result.exceptionCode, step);
+			// audit #669 TD-119: never re-enter a faulted instance, even to
+			// destroy it. A fault during a parameter flush can leave its mutex
+			// locked. Reclaim the host's conversion buffers independently.
+			instance.release();
+			if (workspace)
+				*workspace = {};
+			return false;
+		}
+
+		bool close()
+		{
+			return !instance || guarded(L"destroy", [&] { instance.reset(); });
+		}
+
+		VSTPluginInstancePtr instance;
+		std::shared_ptr<VSTPluginInstance::ProcessingWorkspace> workspace;
+	private:
+		const std::wstring& fileName;
+	};
+
 	class ActivityFinishScope
 	{
 	public:
@@ -282,11 +316,15 @@ void HostEditServer::serveSession(const std::shared_ptr<SessionControl>& control
 		pipe = control->pipe.get();
 	}
 
-	VSTPluginInstancePtr instance;
 	VSTPluginCommand command;
 	bool helloCompleted = false;
 	bool closeRequested = false;
 	std::wstring pluginFileName;
+	EditPlugin plugin(pluginFileName);
+	auto& instance = plugin.instance;
+	const auto callFailed = [&] {
+		sendFailure(pipe, ReplyStatus::PluginFailed, L"The plug-in call failed.", options_.frameTimeoutMs);
+	};
 
 	while (!stopping_.load(std::memory_order_acquire) && !closeRequested)
 	{
@@ -358,15 +396,20 @@ void HostEditServer::serveSession(const std::shared_ptr<SessionControl>& control
 					sendFailure(pipe, ReplyStatus::BadRequest, L"The VSTPlugin command is invalid.", options_.frameTimeoutMs);
 					break;
 				}
-				auto loaded = VSTPluginLibrary::load(candidateCommand.libraryPath);
-				if (!loaded.succeeded())
+				EditPlugin opening(pluginFileName);
+				VSTPluginLibrary::LoadResult loaded;
+				if (!opening.guarded(L"load", [&] { loaded = VSTPluginLibrary::load(candidateCommand.libraryPath); })
+					|| !loaded.succeeded())
 				{
 					sendFailure(pipe, ReplyStatus::PluginFailed, L"The plug-in library could not be loaded.", options_.frameTimeoutMs);
 					break;
 				}
-				VSTPluginInstancePtr candidate = VSTPluginInstance::create(
-					loaded.library, VSTPluginInstance::ProcessLevel::User);
-				if (!candidate || !candidate->initialize())
+				auto& candidate = opening.instance;
+				bool initialized = false;
+				if (!opening.guarded(L"create", [&] {
+					candidate = VSTPluginInstance::create(loaded.library, VSTPluginInstance::ProcessLevel::User);
+				}) || !candidate || !opening.guarded(L"initialize", [&] { initialized = candidate->initialize(); })
+					|| !initialized)
 				{
 					sendFailure(pipe, ReplyStatus::PluginFailed, L"The plug-in instance could not be initialized.", options_.frameTimeoutMs);
 					break;
@@ -376,25 +419,37 @@ void HostEditServer::serveSession(const std::shared_ptr<SessionControl>& control
 				negotiation.stereoInput = candidateCommand.stereoInput;
 				if (candidateCommand.hasBusContract)
 					negotiation.contract = candidateCommand.busContract;
-				const auto negotiated = candidate->negotiate(negotiation);
-				if (!negotiated.accepted)
+				bool accepted = false;
+				if (!opening.guarded(L"negotiate", [&] { accepted = candidate->negotiate(negotiation).accepted; })
+					|| !accepted)
 				{
 					sendFailure(pipe, ReplyStatus::PluginFailed, L"The plug-in refused the requested channel layout.", options_.frameTimeoutMs);
 					break;
 				}
-				const auto restored = candidate->writeToEffect(candidateCommand.chunkData, candidateCommand.paramMap);
-				if (!restored)
+				bool restored = false;
+				if (!opening.guarded(L"restore", [&] {
+					restored = static_cast<bool>(candidate->writeToEffect(candidateCommand.chunkData, candidateCommand.paramMap));
+				}) || !restored)
 				{
 					sendFailure(pipe, ReplyStatus::PluginFailed, L"The plug-in refused its saved state.", options_.frameTimeoutMs);
 					break;
 				}
-				if (!candidate->prepareForProcessing(static_cast<float>(request->sampleRate), editBlockFrames,
-					VSTPluginInstance::InputWidth::Float))
+				opening.workspace = std::make_shared<VSTPluginInstance::ProcessingWorkspace>();
+				bool prepared = false;
+				if (!opening.guarded(L"prepare", [&] {
+					prepared = candidate->prepareForProcessing(static_cast<float>(request->sampleRate), editBlockFrames,
+						VSTPluginInstance::InputWidth::Float, opening.workspace);
+				}) || !prepared)
 				{
 					sendFailure(pipe, ReplyStatus::PluginFailed, L"The plug-in could not prepare for editing.", options_.frameTimeoutMs);
 					break;
 				}
-				const std::wstring name = candidate->getName();
+				std::wstring name;
+				if (!opening.guarded(L"getName", [&] { name = candidate->getName(); }))
+				{
+					callFailed();
+					break;
+				}
 				const auto reply = eapo::vst::editwire::encodeOpenReply(
 					toWireText(name, maxReplyStringUnits));
 				if (!reply || !sendFrame(pipe, ReplyStatus::Ok, *reply, options_.frameTimeoutMs))
@@ -404,6 +459,7 @@ void HostEditServer::serveSession(const std::shared_ptr<SessionControl>& control
 				}
 				command = std::move(candidateCommand);
 				instance = std::move(candidate);
+				plugin.workspace = std::move(opening.workspace);
 				break;
 			}
 			case RequestKind::List:
@@ -419,7 +475,15 @@ void HostEditServer::serveSession(const std::shared_ptr<SessionControl>& control
 					break;
 				}
 				std::vector<VSTPluginInstance::ParameterInfo> listed;
-				if (!instance->listParameters(listed))
+				bool supported = false;
+				if (!plugin.guarded(L"listParameters", [&] {
+					supported = instance->listParameters(listed);
+				}))
+				{
+					callFailed();
+					break;
+				}
+				if (!supported)
 				{
 					sendFailure(pipe, ReplyStatus::Unsupported, L"The plug-in does not expose a parameter list.", options_.frameTimeoutMs);
 					break;
@@ -477,7 +541,15 @@ void HostEditServer::serveSession(const std::shared_ptr<SessionControl>& control
 				}
 				double actual = 0.0;
 				std::wstring display;
-				if (!instance->setParameter(request->id, request->value, actual, display))
+				bool supported = false;
+				if (!plugin.guarded(L"setParameter", [&] {
+					supported = instance->setParameter(request->id, request->value, actual, display);
+				}))
+				{
+					callFailed();
+					break;
+				}
+				if (!supported)
 				{
 					sendFailure(pipe, ReplyStatus::Unsupported, L"The parameter is not writable.", options_.frameTimeoutMs);
 					break;
@@ -507,7 +579,13 @@ void HostEditServer::serveSession(const std::shared_ptr<SessionControl>& control
 					sendFailure(pipe, ReplyStatus::NotOpen, L"No plug-in is open.", options_.frameTimeoutMs);
 					break;
 				}
-				instance->readFromEffect(command.chunkData, command.paramMap);
+				if (!plugin.guarded(L"readFromEffect", [&] {
+					instance->readFromEffect(command.chunkData, command.paramMap);
+				}))
+				{
+					callFailed();
+					break;
+				}
 				const auto reply = eapo::vst::editwire::encodeReadReply(toWireText(command.serialize()));
 				if (!reply)
 					sendFailure(pipe, ReplyStatus::PluginFailed, L"The plug-in state is too large.", options_.frameTimeoutMs);
@@ -520,7 +598,12 @@ void HostEditServer::serveSession(const std::shared_ptr<SessionControl>& control
 					sendFailure(pipe, ReplyStatus::BadRequest, L"The Close request is malformed.", options_.frameTimeoutMs);
 				else
 				{
-					instance.reset();
+					if (!plugin.close())
+					{
+						callFailed();
+						closeRequested = true;
+						break;
+					}
 					const auto reply = eapo::vst::editwire::encodeCloseReply();
 					if (reply)
 						sendFrame(pipe, ReplyStatus::Ok, *reply, options_.frameTimeoutMs);
@@ -546,7 +629,7 @@ void HostEditServer::serveSession(const std::shared_ptr<SessionControl>& control
 		}
 	}
 
-	instance.reset();
+	plugin.close();
 	// The last reply (Close, or a failure that ended the session) is still in
 	// the pipe; a client that went away returns from this at once.
 	if (!stopping_.load(std::memory_order_acquire))
