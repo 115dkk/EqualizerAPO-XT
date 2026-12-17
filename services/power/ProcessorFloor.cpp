@@ -139,16 +139,15 @@ namespace eapo::power
 					// openBackupDirectory), and creating it here first would leave it
 					// unprotected.
 					directory = std::wstring(shared.get()) + L"\\EqualizerAPO-XT Power";
-					PSECURITY_DESCRIPTOR descriptor = nullptr;
+					winutil::UniqueLocalPtr<void> descriptor;
 					// Administrators and SYSTEM: full control. Users: modify, inherited
 					// by the files, so one account can replace or delete another's marker.
 					if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(
 						L"D:(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)(A;OICI;0x1301bf;;;BU)",
-						SDDL_REVISION_1, &descriptor, nullptr))
+						SDDL_REVISION_1, descriptor.put(), nullptr))
 						return false;
-					SECURITY_ATTRIBUTES attributes{sizeof(SECURITY_ATTRIBUTES), descriptor, FALSE};
+					SECURITY_ATTRIBUTES attributes{sizeof(SECURITY_ATTRIBUTES), descriptor.get(), FALSE};
 					const bool made = CreateDirectoryW(directory.c_str(), &attributes) || GetLastError() == ERROR_ALREADY_EXISTS;
-					LocalFree(descriptor);
 					if (!made)
 						return false;
 				}
