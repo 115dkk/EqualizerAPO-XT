@@ -15,6 +15,11 @@
 	File-system checks use their own background thread. A disconnected path can
 	therefore delay other file checks without delaying device checks (audit #566
 	TD-116).
+
+	Elevation requests use a third, independent queue (audit #669 TD-162).
+	Shutdown drops pending requests and abandons any wait for consent or
+	the child process: the child owns the operation and the UI that consumes
+	its result is gone. Neither wait can use the device shutdown deadline.
 */
 
 #pragma once
@@ -31,7 +36,8 @@ namespace BackgroundProbe
 enum class Kind
 {
 	Device,
-	File
+	File,
+	Elevation
 };
 
 // Runs work on the probe thread (COM initialized there for the

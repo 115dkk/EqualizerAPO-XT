@@ -194,9 +194,12 @@ Receiver::~Receiver()
 // shutdown still finds the object.
 Queue* existingDevice = nullptr;
 Queue* existingFile = nullptr;
+Queue* existingElevation = nullptr;
 
 Queue*& existing(BackgroundProbe::Kind kind)
 {
+	if (kind == BackgroundProbe::Kind::Elevation)
+		return existingElevation;
 	return kind == BackgroundProbe::Kind::File ? existingFile : existingDevice;
 }
 
@@ -217,6 +220,8 @@ void BackgroundProbe::run(Kind kind, QObject* context, std::function<void()> wor
 
 bool BackgroundProbe::shutdown()
 {
+	if (existingElevation != nullptr)
+		existingElevation->abandon();
 	if (existingFile != nullptr)
 		existingFile->abandon();
 	return existingDevice == nullptr || existingDevice->shutdown();
