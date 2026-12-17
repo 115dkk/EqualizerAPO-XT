@@ -144,6 +144,7 @@
     </widget>
     <addaction name="actionOpenBenchmark"/>
     <addaction name="actionRestartAudioService"/>
+    <addaction name="actionReloadCrashedPlugins"/>
     <addaction name="menuAsioBuffer"/>
     <addaction name="actionCheckForUpdates"/>
     <addaction name="actionReportProblem"/>
@@ -762,6 +763,19 @@ Multi-core convolution then uses the efficiency cores, and the minimum CPU speed
   <action name="actionRestartAudioService">
    <property name="text">
     <string>Restart Windows audio service</string>
+   </property>
+  </action>
+  <action name="actionReloadCrashedPlugins">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+   <property name="text">
+    <string>Reload plug-ins that crashed while processing</string>
+   </property>
+   <property name="toolTip">
+    <string>A plug-in that crashed while processing audio stays off until its settings or its file change or the audio service restarts. With this on, the engine loads it again whenever the configuration changes.
+
+Each reload leaves the crashed copy's memory in the audio service until the service restarts. Applies to every device. Changing it asks for administrator approval.</string>
    </property>
   </action>
   <action name="actionCheckForUpdates">

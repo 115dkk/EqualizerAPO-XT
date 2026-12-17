@@ -263,6 +263,7 @@ bool FilterEngine::loadConfigWithPublishPermit(const wstring& customPath)
 		parser.beginLoad();
 		load.watchRegistryKeys.insert(APP_REGPATH);
 #ifdef _WIN32
+		load.reloadCrashedPlugins = host != EngineHost::Benchmark && readReloadCrashedPlugins(registryAccess());
 		// The two CPU options belong to the hosts that play audio in real time.
 		// The Editor's analysis engine, Benchmark and tests leave the machine's
 		// power plan and thread placement alone unless their setup asks.

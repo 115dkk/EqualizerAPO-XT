@@ -335,6 +335,7 @@ MainWindow::MainWindow(QDir configDir, UpdateSession* updateSession, QWidget* pa
 	ui->menuConvolutionOptions->setToolTipsVisible(true);
 	ui->menuCpuOptions->setToolTipsVisible(true);
 	connect(ui->menuSettings, &QMenu::aboutToShow, this, &MainWindow::refreshEngineOptions);
+	connect(ui->menuTroubleshooting, &QMenu::aboutToShow, this, &MainWindow::refreshEngineOptions);
 	setupAsioLoopbackChannels();
 	setupAsioBuffer();
 	// A processor whose cores are all of one kind has no efficiency cores to
@@ -435,7 +436,8 @@ void MainWindow::refreshEngineOptions()
 		{ui->actionIgnoreConvolutionSilence, engineoptions::Option::IgnoreConvolutionSilence},
 		{ui->actionParallelConvolution, engineoptions::Option::ParallelConvolution},
 		{ui->actionManageProcessorMinimum, engineoptions::Option::ManageProcessorMinimum},
-		{ui->actionEfficiencyCoreProcessing, engineoptions::Option::EfficiencyCoreProcessing}};
+		{ui->actionEfficiencyCoreProcessing, engineoptions::Option::EfficiencyCoreProcessing},
+		{ui->actionReloadCrashedPlugins, engineoptions::Option::ReloadCrashedPlugins}};
 	for (const auto& [action, option] : options)
 	{
 		const QSignalBlocker blocker(action);
@@ -541,6 +543,11 @@ void MainWindow::on_actionManageProcessorMinimum_triggered(bool checked)
 void MainWindow::on_actionEfficiencyCoreProcessing_triggered(bool checked)
 {
 	changeEngineOption(ui->actionEfficiencyCoreProcessing, engineoptions::Option::EfficiencyCoreProcessing, checked);
+}
+
+void MainWindow::on_actionReloadCrashedPlugins_triggered(bool checked)
+{
+	changeEngineOption(ui->actionReloadCrashedPlugins, engineoptions::Option::ReloadCrashedPlugins, checked);
 }
 
 void MainWindow::changeEngineOption(QAction* action, engineoptions::Option option, bool enabled)

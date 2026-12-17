@@ -35,12 +35,12 @@ class VSTPluginFilter : public IFilter
 {
 public:
 	VSTPluginFilter(std::shared_ptr<VSTPluginLibrary> library, std::wstring chunkData, const std::unordered_map<std::wstring, float>& paramMap,
-		bool stereoInput = false, vst::FaultKey key = {});
+		bool stereoInput = false, vst::FaultKey key = {}, bool reloadAfterProcessingFault = false);
 	VSTPluginFilter(std::shared_ptr<VSTPluginLibrary> library, std::wstring chunkData,
 		const std::unordered_map<std::wstring, float>& paramMap, VST3BusContract busContract,
 		std::vector<std::wstring> inputChannels = std::vector<std::wstring>(),
 		std::vector<std::wstring> outputChannels = std::vector<std::wstring>(),
-		vst::FaultKey key = {});
+		vst::FaultKey key = {}, bool reloadAfterProcessingFault = false);
 	~VSTPluginFilter();
 
 	bool getInPlace() override {return false;}
@@ -96,6 +96,7 @@ private:
 	std::wstring libPath;
 	vst::FaultKey faultKey;
 	std::shared_ptr<std::atomic_bool> processFault;
+	bool reloadAfterProcessingFault;
 	std::wstring chunkData;
 	std::unordered_map<std::wstring, float> paramMap;
 	size_t channelCount = 0;

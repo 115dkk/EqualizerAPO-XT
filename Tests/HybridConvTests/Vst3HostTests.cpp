@@ -51,6 +51,8 @@
 #include "engine/FilterEngine.h"
 #include "platform/windows/TextEncoding.h"
 #include "Tests/TestDirectory.h"
+#include "Tests/FakeRegistry.h"
+#include "services/registry/RegistryPaths.h"
 #include "dsp/MxcsrGuard.h"
 #include "vst/PluginCallGuard.h"
 #include "platform/windows/StackGuarantee.h"
@@ -682,6 +684,50 @@ TEST_CASE(Vst3HostTests, aProcessFaultBlocksTheNextFilterBeforeTheFirstIsDestroy
 	next.reset();
 	auto later = load(L"");
 	harness.expectEqual(attempts(), 2u, "the fault remains recorded after the last matching filter is destroyed");
+}
+
+TEST_CASE(Vst3HostTests, onlyProcessingFaultsAreRetriedWhenReloadIsEnabled)
+{
+	test::TestDirectory files(L"Vst3Reload");
+	const wstring config = files.trackFile(L"reload.txt");
+	const auto loadTwice = [&](const wchar_t* module, EngineHost host, bool enabled) {
+		const auto library = loadScenarioLibrary(module, module);
+		const HMODULE handle = GetModuleHandleW(module);
+		const auto attempts = reinterpret_cast<unsigned (*)()>(GetProcAddress(handle, "GetComponentInitializeCount"));
+		const auto teardowns = reinterpret_cast<int (*)()>(GetProcAddress(handle, "GetFaultedTeardownCount"));
+		harness.require(attempts && teardowns, "the fixture counts initialization and teardown after faults");
+		std::ofstream(config, std::ios::binary) << "VSTPlugin: Library \""
+			<< wintext::toNarrowString(library->getLibPath(), CP_UTF8) << "\"\n";
+		test::FakeRegistry registry;
+		registry.seedString(APP_REGPATH, L"ReloadCrashedPlugins", enabled ? L"true" : L"false");
+		EngineSetup setup{host};
+		setup.registry = &registry;
+		setup.customPath = config;
+		setup.inputChannelCount = setup.realChannelCount = setup.outputChannelCount = 2;
+		setup.maxFrameCount = 4;
+		for (int load = 0; load < 2; ++load)
+		{
+			// Retire the previous filter before loading the same file and state.
+			FilterEngine engine;
+			engine.initialize(setup);
+			if (load == 0)
+				harness.requireEqual(attempts(), 1u, "the first load initializes the plug-in");
+			double input[] = {0.25, -0.5}, output[2] = {};
+			engine.process(output, input, 1);
+			harness.expectTrue(output[0] == 0.25 && output[1] == -0.5, "the fault passes audio through");
+		}
+		harness.expectEqual(teardowns(), 0, "neither policy re-enters the crashed component at teardown");
+		return attempts();
+	};
+	harness.expectEqual(loadTwice(L"Off-FaultProcess.vst3", EngineHost::Apo, false), 1u,
+		"reload off quarantines the processing fault");
+	harness.expectEqual(loadTwice(L"On-FaultProcess.vst3", EngineHost::AsioHost, true), 2u,
+		"reload on initializes a new component after a processing fault");
+	harness.expectEqual(loadTwice(L"On-FaultPrepare.vst3", EngineHost::Apo, true), 1u,
+		"reload on still quarantines the preparation fault");
+	harness.expectEqual(loadTwice(L"Bench-FaultProcess.vst3", EngineHost::Benchmark, true), 1u,
+		"Benchmark does not opt in to retries through the registry");
+	files.removeAll();
 }
 
 TEST_CASE(Vst3HostTests, aPrepareFaultNeverCallsVst3TerminateOrRelease)
