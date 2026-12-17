@@ -28,7 +28,8 @@ namespace
 		// measured cost is a few watts while a heavy chain plays and nothing
 		// otherwise (maintainer's decision, 2026-12-11).
 		{Option::ManageProcessorMinimum, manageProcessorMinimumValueName, true},
-		{Option::EfficiencyCoreProcessing, efficiencyCoreProcessingValueName, false}
+		{Option::EfficiencyCoreProcessing, efficiencyCoreProcessingValueName, false},
+		{Option::ReloadCrashedPlugins, reloadCrashedPluginsValueName, false}
 	};
 
 	consteval OptionSetting lookup(Option option)
@@ -46,6 +47,7 @@ namespace
 	constexpr OptionSetting parallelConvolutionSetting = lookup(Option::ParallelConvolution);
 	constexpr OptionSetting manageProcessorMinimumSetting = lookup(Option::ManageProcessorMinimum);
 	constexpr OptionSetting efficiencyCoreProcessingSetting = lookup(Option::EfficiencyCoreProcessing);
+	constexpr OptionSetting reloadCrashedPluginsSetting = lookup(Option::ReloadCrashedPlugins);
 
 	OptionSetting settingFor(Option option) noexcept
 	{
@@ -59,6 +61,8 @@ namespace
 			return manageProcessorMinimumSetting;
 		case Option::EfficiencyCoreProcessing:
 			return efficiencyCoreProcessingSetting;
+		case Option::ReloadCrashedPlugins:
+			return reloadCrashedPluginsSetting;
 		}
 		return {option, L"", true};
 	}
@@ -125,4 +129,9 @@ bool readManageProcessorMinimum(const IRegistry& registry) noexcept
 bool readEfficiencyCoreProcessing(const IRegistry& registry) noexcept
 {
 	return readOption(registry, Option::EfficiencyCoreProcessing);
+}
+
+bool readReloadCrashedPlugins(const IRegistry& registry) noexcept
+{
+	return readOption(registry, Option::ReloadCrashedPlugins);
 }

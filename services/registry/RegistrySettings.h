@@ -13,7 +13,11 @@ class IRegistry;
 
 namespace engineoptions
 {
-	enum class Option { IgnoreConvolutionSilence, ParallelConvolution, ManageProcessorMinimum, EfficiencyCoreProcessing };
+	enum class Option
+	{
+		IgnoreConvolutionSilence, ParallelConvolution, ManageProcessorMinimum, EfficiencyCoreProcessing,
+		ReloadCrashedPlugins
+	};
 
 	// ignoreConvolutionSilenceValueName / parallelConvolutionValueName.
 	const wchar_t* valueName(Option option) noexcept;
@@ -39,3 +43,6 @@ bool readManageProcessorMinimum(const IRegistry& registry) noexcept;
 
 // Defaults to disabled; only the exact REG_SZ value L"true" enables it.
 bool readEfficiencyCoreProcessing(const IRegistry& registry) noexcept;
+
+// Defaults to disabled; only the exact REG_SZ value L"true" enables it.
+bool readReloadCrashedPlugins(const IRegistry& registry) noexcept;

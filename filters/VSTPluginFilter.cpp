@@ -51,16 +51,18 @@ std::vector<std::wstring> channelNameSlice(const std::vector<std::wstring>& chan
 }
 
 VSTPluginFilter::VSTPluginFilter(std::shared_ptr<VSTPluginLibrary> library, std::wstring chunkData, const std::unordered_map<std::wstring, float>& paramMap,
-	bool stereoInput, vst::FaultKey key)
+	bool stereoInput, vst::FaultKey key, bool reloadAfterProcessingFault)
 	: library(library), libPath(library->getLibPath()), faultKey(std::move(key)),
+	reloadAfterProcessingFault(reloadAfterProcessingFault),
 	chunkData(chunkData), paramMap(paramMap), forceStereoInput(stereoInput)
 {
 }
 
 VSTPluginFilter::VSTPluginFilter(std::shared_ptr<VSTPluginLibrary> library, std::wstring chunkData,
 	const std::unordered_map<std::wstring, float>& paramMap, VST3BusContract busContract,
-	std::vector<std::wstring> inputChannels, std::vector<std::wstring> outputChannels, vst::FaultKey key)
+	std::vector<std::wstring> inputChannels, std::vector<std::wstring> outputChannels, vst::FaultKey key, bool reloadAfterProcessingFault)
 	: library(library), libPath(library->getLibPath()), faultKey(std::move(key)),
+	reloadAfterProcessingFault(reloadAfterProcessingFault),
 	chunkData(chunkData), paramMap(paramMap),
 	busContract(busContract), inputChannels(std::move(inputChannels)), outputChannels(std::move(outputChannels))
 {
@@ -121,8 +123,14 @@ std::vector<std::wstring> VSTPluginFilter::initialize(float sampleRate, unsigned
 	skipProcessing = false;
 	if (faultKey.empty())
 		faultKey = vst::FaultKey(ConfigFileReference::library(L"", libPath, L"").path, chunkData, paramMap);
-	processFault = faultKey.acquireProcessingFlag();
-	if (processFault->load(std::memory_order_relaxed))
+	// With the reload option on, a fault while processing must not mark the
+	// key: the audio thread then sets a flag only this filter holds. A key
+	// already marked (a bring-up fault, or a processing fault from before the
+	// option was turned on) still keeps the plug-in off.
+	const bool keyFaulted = reloadAfterProcessingFault && faultKey.quarantined();
+	processFault = reloadAfterProcessingFault ? std::make_shared<std::atomic_bool>(false)
+		: faultKey.acquireProcessingFlag();
+	if (keyFaulted || processFault->load(std::memory_order_relaxed))
 	{
 		passThrough(L"The VST plugin %s crashed earlier with this state and was not loaded again; "
 			L"restart the audio service or change the plug-in file or its settings to retry.");

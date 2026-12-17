@@ -74,6 +74,7 @@ TEST_CASE(EngineOrchestrationTests, testUnexpectedRegistryExceptionsKeepEachEngi
 	harness.expectTrue(readIgnoreConvolutionSilence(registry), "silence removal defaults to enabled");
 	harness.expectTrue(readManageProcessorMinimum(registry), "processor floor defaults to enabled");
 	harness.expectFalse(readEfficiencyCoreProcessing(registry), "efficiency-only placement defaults to disabled");
+	harness.expectFalse(readReloadCrashedPlugins(registry), "a read failure disables processing fault retries");
 }
 
 TEST_CASE(EngineOrchestrationTests, testEngineOptionNamesAcceptOnlyExactPersistedNames)
@@ -115,15 +116,16 @@ TEST_CASE(EngineOrchestrationTests, testEngineOptionReadDefaultsTrueAndWriteStor
 	}
 }
 
-TEST_CASE(EngineOrchestrationTests, testEfficiencyCoreOptionDefaultsFalseAndNeedsExactTrue)
+TEST_CASE(EngineOrchestrationTests, testOptInOptionsDefaultFalseAndNeedExactTrue)
 {
 	for (const NamedOption& named : {
-			NamedOption{Option::EfficiencyCoreProcessing, L"EfficiencyCoreProcessing"}})
+			NamedOption{Option::EfficiencyCoreProcessing, L"EfficiencyCoreProcessing"},
+			NamedOption{Option::ReloadCrashedPlugins, L"ReloadCrashedPlugins"}})
 	{
 		harness.expectTrue(std::wstring(engineoptions::valueName(named.option)) == named.name,
-			"CPU option uses the exact persisted name");
+			"the option uses the exact persisted name");
 		harness.expectTrue(engineoptions::optionNamed(named.name) == named.option,
-			"persisted CPU option name maps back");
+			"the persisted option name maps back");
 		FakeRegistry registry;
 		harness.expectFalse(engineoptions::read(registry, named.option), "missing key defaults to false");
 		registry.seedKey(APP_REGPATH);
@@ -131,14 +133,14 @@ TEST_CASE(EngineOrchestrationTests, testEfficiencyCoreOptionDefaultsFalseAndNeed
 		for (const wchar_t* value : {L"True", L"TRUE", L"1", L"false", L""})
 		{
 			registry.seedString(APP_REGPATH, named.name, value);
-			harness.expectFalse(engineoptions::read(registry, named.option), "only exact true enables CPU management");
+			harness.expectFalse(engineoptions::read(registry, named.option), "only exact true enables the option");
 		}
 		registry.seedDword(APP_REGPATH, named.name, 1);
 		harness.expectFalse(engineoptions::read(registry, named.option), "wrong registry type defaults to false");
 		for (bool enabled : {true, false})
 		{
 			engineoptions::write(registry, named.option, enabled);
-			harness.expectEqual(engineoptions::read(registry, named.option), enabled, "CPU option write/read round trip");
+			harness.expectEqual(engineoptions::read(registry, named.option), enabled, "opt-in option write/read round trip");
 		}
 		registry.denyRead(APP_REGPATH);
 		harness.expectFalse(engineoptions::read(registry, named.option), "read error defaults to false");
@@ -146,13 +148,14 @@ TEST_CASE(EngineOrchestrationTests, testEfficiencyCoreOptionDefaultsFalseAndNeed
 	harness.expectFalse(engineoptions::optionNamed(L"manageprocessorminimum").has_value(), "names are case sensitive");
 }
 
-TEST_CASE(EngineOrchestrationTests, testEngineOptionChildArgumentsRoundTripBothOptionsAndStates)
+TEST_CASE(EngineOrchestrationTests, testEngineOptionChildArgumentsRoundTripAllOptionsAndBothStates)
 {
 	for (const NamedOption& named : {
 			NamedOption{Option::IgnoreConvolutionSilence, L"IgnoreConvolutionSilence"},
 			NamedOption{Option::ParallelConvolution, L"ParallelConvolution"},
 			NamedOption{Option::ManageProcessorMinimum, L"ManageProcessorMinimum"},
-			NamedOption{Option::EfficiencyCoreProcessing, L"EfficiencyCoreProcessing"}})
+			NamedOption{Option::EfficiencyCoreProcessing, L"EfficiencyCoreProcessing"},
+			NamedOption{Option::ReloadCrashedPlugins, L"ReloadCrashedPlugins"}})
 	{
 		for (const bool enabled : {false, true})
 		{

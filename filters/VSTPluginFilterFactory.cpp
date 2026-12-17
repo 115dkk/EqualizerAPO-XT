@@ -21,6 +21,7 @@
 #include "vst/VSTPluginInstance.h"
 #include "vst/VSTPluginLibrary.h"
 #include "services/logging/Logging.h"
+#include "engine/FilterEngine.h"
 #include "VSTPluginCommand.h"
 #include "VSTPluginFilter.h"
 #include "services/security/ConfigFileReference.h"
@@ -95,6 +96,7 @@ LineOutcome VSTPluginFilterFactory::createFilter(const wstring& configPath, wstr
 
 		if (create)
 		{
+			const bool reload = engine() && engine()->reloadCrashedPlugins();
 			// At runtime initialize() has inspected the loaded module's actual ABI.
 			// Explicit layouts affect VST3 only; a loaded VST2 module quietly takes
 			// the existing VST2 path. Parser-only callers retain the contract so a
@@ -102,10 +104,10 @@ LineOutcome VSTPluginFilterFactory::createFilter(const wstring& configPath, wstr
 			if (pluginCommand.hasBusContract && (mode == Mode::ParseOnly || library->isVST3()))
 				filter = makeFilter<VSTPluginFilter>(library, pluginCommand.chunkData,
 					pluginCommand.paramMap, pluginCommand.busContract,
-					pluginCommand.inputChannels, pluginCommand.outputChannels, std::move(key));
+					pluginCommand.inputChannels, pluginCommand.outputChannels, std::move(key), reload);
 			else
 				filter = makeFilter<VSTPluginFilter>(library, pluginCommand.chunkData,
-					pluginCommand.paramMap, pluginCommand.stereoInput, std::move(key));
+					pluginCommand.paramMap, pluginCommand.stereoInput, std::move(key), reload);
 		}
 	}
 
