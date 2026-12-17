@@ -370,6 +370,7 @@
     <ClCompile Include="asio\WrapperRecord.cpp" />
     <ClCompile Include="asio\StreamFacts.cpp" />
     <ClCompile Include="engine\ConfigurationFileReader.cpp" />
+    <ClCompile Include="engine\ConfigurationFileReaderCommon.cpp" />
     <ClCompile Include="devices\ApoRuntimeFacts.cpp" />
     <ClCompile Include="devices\HostAutoStart.cpp" />
     <ClCompile Include="devices\ReceiverEndpoints.cpp" />

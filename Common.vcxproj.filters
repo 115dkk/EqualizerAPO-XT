@@ -897,6 +897,7 @@
     <ClCompile Include="devices\VoicemeeterAPOInfo.cpp" />
     <ClCompile Include="devices\AbstractAPOInfo.cpp" />
     <ClCompile Include="engine\ConfigurationFileReader.cpp" />
+    <ClCompile Include="engine\ConfigurationFileReaderCommon.cpp" />
     <ClCompile Include="devices\ApoRuntimeFacts.cpp" />
     <ClCompile Include="devices\HostAutoStart.cpp" />
     <ClCompile Include="devices\ReceiverEndpoints.cpp" />

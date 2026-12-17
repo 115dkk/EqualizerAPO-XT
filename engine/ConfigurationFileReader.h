@@ -32,6 +32,22 @@ inline std::wstring configurationSizeProblem(const std::wstring& path, uint64_t 
 		+ std::to_wstring(bytes) + L" bytes; the limit is "
 		+ std::to_wstring(kMaximumConfigurationBytes) + L" bytes";
 }
+
+// What reading an opened file needs from the platform: its size, its bytes
+// and its last error, as a number and as log text. The Windows and POSIX
+// readers each fill this once. The size limit, the two log sentences and the
+// stream are written once, in ConfigurationFileReaderCommon.cpp, because a
+// change to one reader was missed in the other (audit #669 C4).
+struct OpenedFileAccess
+{
+	bool (*size)(platform::FileHandle file, uint64_t& bytes);
+	// Fails with the platform's "too large" error over the limit.
+	bool (*read)(platform::FileHandle file, std::string& bytes);
+	DWORD (*lastError)();
+	std::wstring (*describe)(DWORD error);
+	DWORD tooLarge;
+	DWORD readFault;
+};
 }
 
 class ConfigurationFileReader
@@ -45,6 +61,14 @@ public:
 		DWORD openError = ERROR_SUCCESS;
 		DWORD readError = ERROR_SUCCESS;
 	};
+
+	// The part of a read that is the same on every platform: refuse a file
+	// over the limit, read it, log a failure, return the stream.
+	static ReadResult readOpened(platform::FileHandle file, const std::wstring& path,
+		const configfile::OpenedFileAccess& access);
+	// Marks an opened target over the limit as refused, with the sentence
+	// readOpened logs.
+	static void refuseOversized(ConfigFileReference::Target& target, const configfile::OpenedFileAccess& access);
 
 	static bool readBytes(const JudgedPath& path, std::string& bytes);
 	static std::stringstream read(const JudgedPath& path);

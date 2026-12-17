@@ -17,13 +17,6 @@
 
 namespace
 {
-std::stringstream failedStream()
-{
-	std::stringstream stream;
-	stream.setstate(std::ios::badbit);
-	return stream;
-}
-
 bool sizeOf(platform::FileHandle file, uint64_t& bytes)
 {
 	struct stat info{};
@@ -60,28 +53,18 @@ bool readFile(platform::FileHandle file, std::string& bytes)
 	return true;
 }
 
+const configfile::OpenedFileAccess posixAccess = {
+	sizeOf,
+	readFile,
+	[]() -> DWORD { return static_cast<DWORD>(errno != 0 ? errno : EIO); },
+	[](DWORD error) -> std::wstring { return L"errno " + std::to_wstring(error); },
+	static_cast<DWORD>(EFBIG),
+	static_cast<DWORD>(EIO),
+};
+
 ConfigurationFileReader::ReadResult readJudged(const JudgedPath& path)
 {
-	// The same sentence the Windows reader logs for a file over the limit.
-	uint64_t length = 0;
-	if (sizeOf(path.leaf(), length) && length > configfile::kMaximumConfigurationBytes)
-	{
-		LogFStatic(L"%ls", configfile::configurationSizeProblem(path.path(), length).c_str());
-		return {failedStream(), ERROR_SUCCESS, static_cast<DWORD>(EFBIG)};
-	}
-	std::string bytes;
-	if (!readFile(path.leaf(), bytes))
-	{
-		const int error = errno != 0 ? errno : EIO;
-		LogFStatic(L"Error while reading configuration file %ls: errno %d", path.path().c_str(), error);
-		return {failedStream(), ERROR_SUCCESS, static_cast<DWORD>(error)};
-	}
-	std::stringstream stream;
-	stream.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
-	stream.seekg(0);
-	if (!stream.good())
-		return {failedStream(), ERROR_SUCCESS, EIO};
-	return {std::move(stream)};
+	return ConfigurationFileReader::readOpened(path.leaf(), path.path(), posixAccess);
 }
 }
 
@@ -105,7 +88,10 @@ ConfigurationFileReader::ReadResult ConfigurationFileReader::readWithRetryResult
 	auto target = ConfigPathPolicy::judge(path, path);
 	if (target)
 		return readJudged(target.path);
-	return {failedStream(), target.error};
+	ReadResult result;
+	result.stream.setstate(std::ios::badbit);
+	result.openError = target.error;
+	return result;
 }
 
 ConfigurationFileReader::ReadResult ConfigurationFileReader::readWithRetryResult(
@@ -129,13 +115,6 @@ ConfigFileReference::Target ConfigurationFileReader::judgeWithRetry(const std::w
 	const std::wstring& written, HANDLE, DWORD)
 {
 	auto target = ConfigFileReference::target(configPath, written);
-	if (target)
-	{
-		uint64_t bytes = 0;
-		if (sizeOf(target.path.leaf(), bytes) && bytes > configfile::kMaximumConfigurationBytes)
-		{
-			target.refusal = configfile::configurationSizeProblem(target.path.path(), bytes);
-		}
-	}
+	refuseOversized(target, posixAccess);
 	return target;
 }

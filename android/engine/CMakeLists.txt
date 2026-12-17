@@ -32,6 +32,7 @@ set(EAPO_ENGINE_SOURCES
     ${EAPO_ROOT}/diagnostics/performance/PerfProfile.cpp
     ${EAPO_ROOT}/engine/ChannelRoutingPlan.cpp
     ${EAPO_ROOT}/engine/ConfigWatcherPosix.cpp
+    ${EAPO_ROOT}/engine/ConfigurationFileReaderCommon.cpp
     ${EAPO_ROOT}/engine/ConfigurationFileReaderPosix.cpp
     ${EAPO_ROOT}/engine/FilterConfiguration.cpp
     ${EAPO_ROOT}/engine/FilterEngine.cpp

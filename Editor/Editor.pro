@@ -300,6 +300,7 @@ SOURCES += main.cpp\
 	../filters/VelvetFilterFactory.cpp \
 	../filters/velvet/VelvetProcessor.cpp \
 	../engine/ConfigurationFileReader.cpp \
+	../engine/ConfigurationFileReaderCommon.cpp \
 	../filters/IrCache.cpp \
 	../parser/ParserExtensions.cpp \
 	../parser/EngineParser.cpp \
