@@ -285,6 +285,8 @@ namespace eapo::asio
 			size_t pendingFrames() const noexcept {return pendingFrames_;}
 			size_t capacityFrames() const noexcept {return frameBytes_ != 0 ? storage_.size() / frameBytes_ : 0;}
 			uint64_t underruns() const noexcept {return underruns_;}
+			// Frames push() discarded from the head because the queue was full.
+			uint64_t discardedFrames() const noexcept {return discarded_;}
 
 		private:
 			std::vector<unsigned char> storage_;
@@ -293,6 +295,7 @@ namespace eapo::asio
 			size_t frameBytes_ = 0;
 			size_t pendingFrames_ = 0;
 			uint64_t underruns_ = 0;
+			uint64_t discarded_ = 0;
 		};
 
 		// The playback side's ASIO periods gathered into one device period:
@@ -487,7 +490,7 @@ namespace eapo::asio
 		void commitOutput(long half) noexcept;
 		void drainCapture(Port& port) noexcept;
 		void resetFollower(long frames, long deviceFrames, unsigned packetFrames) noexcept;
-		void closeFollowerRun(const Counters& atStart, const wasapi::CapturePacketTimeline::Counts& captureAtStart) noexcept;
+		void closeFollowerRun(const Counters& atStart, const wasapi::CapturePacketTimeline::Counts& captureAtStart, uint64_t discardedAtStart) noexcept;
 		void setError(const char* message) noexcept;
 		void fillTimeInfo(ASIOTime& time) const noexcept;
 

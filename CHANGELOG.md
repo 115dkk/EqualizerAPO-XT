@@ -14,6 +14,22 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+- **Two-device ASIO entries: a late buffer no longer skews a measurement for
+  seconds.** When the program's audio thread was not run in time (REW at
+  512 frames and 96 kHz in the report), the microphone's audio of that time
+  piled up and was removed one frame per buffer: 12 ms took five and a half
+  seconds, and REW read the clocks up to a few hundred ppm apart for a sweep
+  that fell into them. The input is now brought back in one step within a
+  quarter of a second, also when the recording device loses a packet. The
+  `ASIO two devices:` line in the log counts these alignments and what a full
+  input queue discarded; it is written once per stream, not per measurement.
+  Reproduced and checked in a simulation with the reporter's numbers; not yet
+  confirmed on a second real device. The single-sample steps that follow the
+  difference between the two clocks are unchanged.
+  ([#665](https://github.com/115dkk/EqualizerAPO-XT/pull/665))
+
+## v2.104.0 — 2026-12-16
+
 - **Loopback channels that play on no speaker.** The ASIO entry's loopback
   copies a real output, so on a two-channel interface a measurement program's
   timing reference had to be played where a speaker is connected. **EQ ASIO

@@ -55,6 +55,21 @@ namespace
 		// The packet time is the moment the packet was read, as Cable A
 		// stamps it, not its first frame.
 		bool stampedAtRead = false;
+		// > 0: the stream thread is not run for stallSeconds from the first
+		// playback event at or after stallAtSeconds (#658). The playback
+		// events of that time never come, so the playback clock loses it;
+		// the recorder goes on, and what it recorded waits for the event
+		// that ends the stall and comes as one drain.
+		double stallAtSeconds = 0.0;
+		double stallSeconds = 0.0;
+		// > 0: the packet the recorder would hand over first at or after
+		// this time never comes.
+		double losePacketAtSeconds = 0.0;
+		// The stalled event only comes late: the events after it are on
+		// their periods again and the playback clock lost nothing.
+		bool stallLosesNothing = false;
+		// The follower's start, as an earlier run of the same stream left it.
+		wasapi::DriftFollower::Start start;
 	};
 
 	struct Outcome
@@ -70,6 +85,17 @@ namespace
 		uint64_t lostAfter = 0;         // after settling: frames the queue discarded on overflow
 		uint64_t steps[3] = {};         // after settling: taken value steps of 0, 1 and 2
 		uint64_t otherSteps = 0;
+		// After a stall: frames dropped and repeated in takes of at most one
+		// frame, the takes that dropped more, the time from the end of the
+		// stall to the last adjustment of either kind, and the frames the
+		// queue discarded on overflow.
+		uint64_t singleDropsAfterStall = 0;
+		uint64_t singleRepeatsAfterStall = 0;
+		uint64_t largeDropsAfterStall = 0;
+		uint64_t droppedAfterStall = 0;
+		uint64_t heldAfterStall = 0;
+		double lastAdjustmentAfterStallSeconds = 0.0;
+		uint64_t lostAfterStall = 0;
 		// The pre-roll: the first take that gave anything from the queue,
 		// the value of its first taken frame, whether every frame before it
 		// was silence, and what the taken ramp did from there to the end.
@@ -89,7 +115,7 @@ namespace
 	{
 		const unsigned devicePeriod = s.periodFrames * s.bridge;
 		wasapi::DriftFollower follower;
-		follower.reset(s.rate, s.periodFrames, devicePeriod, s.statedPacketFrames);
+		follower.reset(s.rate, s.periodFrames, devicePeriod, s.statedPacketFrames, s.start);
 		wasapi::CaptureQueue queue;
 		queue.reset(1, 4, s.capacityFrames != 0 ? s.capacityFrames : wasapi::followerQueueFrames(s.rate, devicePeriod));
 		if (s.prefillFrames != 0)
@@ -116,9 +142,21 @@ namespace
 		uint64_t call = 0;
 		bool haveLast = false;
 		int32_t last = 0;
+		double stalledNanos = 0.0;
+		double stallEnd = 0.0;
 		for (uint64_t k = 0; k < events; k++)
 		{
-			const double now = base + static_cast<double>(k) * eventNanos;
+			double now = base + static_cast<double>(k) * eventNanos + stalledNanos;
+			bool endsStall = false;
+			if (s.stallSeconds > 0.0 && stalledNanos == 0.0 && now >= base + s.stallAtSeconds * 1e9)
+			{
+				stalledNanos = s.stallSeconds * 1e9;
+				now += stalledNanos;
+				stallEnd = now;
+				endsStall = true;
+				if (s.stallLosesNothing)
+					stalledNanos = 1.0;   // nothing to speak of, and not taken for "no stall yet"
+			}
 			const uint64_t nowNanos = static_cast<uint64_t>(std::llround(now));
 			// Every packet whose burst is complete by now. The target reads
 			// the recorder at the recorder's own events (#658), so each
@@ -144,7 +182,14 @@ namespace
 				if (burstArrival > now)
 					break;
 				wasapi::CaptureArrival arrival;
-				while (arrivalOf(nextPacket) == burstArrival)
+				// What waited through a stall is read in one drain.
+				if (s.losePacketAtSeconds > 0.0 && stallEnd == 0.0 && burstArrival >= base + s.losePacketAtSeconds * 1e9)
+				{
+					stallEnd = now;
+					nextPacket++;
+					continue;
+				}
+				while (endsStall ? arrivalOf(nextPacket) <= now : arrivalOf(nextPacket) == burstArrival)
 				{
 					const int64_t first = static_cast<int64_t>(nextPacket) * s.packetFrames;
 					for (unsigned i = 0; i < s.packetFrames; i++)
@@ -153,13 +198,16 @@ namespace
 					queue.push(packet.data(), s.packetFrames, false);
 					if (follower.settled())
 						out.lostAfter += before + s.packetFrames - queue.pendingFrames();
+					if (stallEnd != 0.0)
+						out.lostAfterStall += before + s.packetFrames - queue.pendingFrames();
 					const double stamp = s.stampedAtRead || s.packetsPerBurst > 1 || s.handOverSeconds > 0.0
 						? burstArrival : start + static_cast<double>(nextPacket) * packetNanos;
 					const uint64_t firstNanos = s.packetTimes ? static_cast<uint64_t>(std::llround(stamp)) : 0;
 					arrival.add(s.packetFrames, firstNanos);
 					nextPacket++;
 				}
-				follower.packet(arrival.frames, arrival.firstFrameNanos, static_cast<uint64_t>(std::llround(burstArrival)), arrival.largestPacketFrames);
+				follower.packet(arrival.frames, arrival.firstFrameNanos, static_cast<uint64_t>(std::llround(endsStall ? now : burstArrival)),
+					arrival.largestPacketFrames);
 			}
 			for (unsigned b = 0; b < s.bridge; b++)
 			{
@@ -176,6 +224,18 @@ namespace
 				{
 					out.largeDrops++;
 					out.largeDropCall = call;
+				}
+				if (stallEnd != 0.0)
+				{
+					if (adjust.drop > 1)
+						out.largeDropsAfterStall++;
+					else
+						out.singleDropsAfterStall += adjust.drop;
+					out.singleRepeatsAfterStall += adjust.repeat ? 1 : 0;
+					out.droppedAfterStall += adjust.drop;
+					out.heldAfterStall += adjust.hold;
+					if (adjust.drop != 0 || adjust.repeat || adjust.hold != 0)
+						out.lastAdjustmentAfterStallSeconds = (now - stallEnd) / 1e9;
 				}
 				if (wasSettled)
 				{
@@ -672,6 +732,84 @@ namespace
 		learned.lateFrames = follower.latestEventFrames();
 		next.reset(48000, 128, 128, 480, learned);
 		harness.expectEqual(next.targetFrames(), 968u, "the next start keeps the late event, its band and a quarter packet above a period and a packet");
+	}
+
+	// The pair of #658: a DAC at 96 kHz with 512-frame periods and a
+	// measurement microphone that delivers 10 ms packets 18 ppm slow, on a
+	// machine whose playback events came up to 431 frames off their period.
+	Simulation reportedPair()
+	{
+		Simulation s;
+		s.rate = 96000;
+		s.periodFrames = 512;
+		s.statedPacketFrames = 960;
+		s.packetFrames = 960;
+		s.ppm = -18.0;
+		s.seconds = 30.0;
+		s.start.arrivalFrames = 960;
+		s.start.lateFrames = 431;
+		return s;
+	}
+
+	TEST_CASE(DriftFollowerTests, testFollowerAlignsOnceAfterAStall)
+	{
+		// The stream thread is not run for a while, the playback clock loses
+		// that time and the recorder's frames of it are in the queue. They
+		// are dropped in one take a quarter of a second later, not a frame a
+		// period for seconds (12 ms took 1020 periods, 5.5 s, before).
+		for (double stall : {0.012, 0.0256, 0.05})
+		{
+			Simulation s = reportedPair();
+			s.stallAtSeconds = 10.0;
+			s.stallSeconds = stall;
+			const Outcome out = simulate(s);
+			const double lostFrames = stall * s.rate;
+			harness.expectEqual(out.largeDropsAfterStall, 1ull, at(stall, "one take aligns the level after the stall"));
+			harness.expectEqual(out.singleDropsAfterStall, 0ull, at(stall, "no frame is dropped a period at a time"));
+			harness.expectEqual(out.singleRepeatsAfterStall, 0ull, at(stall, "no frame is repeated"));
+			harness.expectEqual(out.heldAfterStall, 0ull, at(stall, "no silence is held"));
+			harness.expectTrue(static_cast<double>(out.droppedAfterStall) > lostFrames - 128.0
+				&& static_cast<double>(out.droppedAfterStall) < lostFrames + 128.0,
+				at(stall, "what is dropped is what the playback clock lost, dropped", out.droppedAfterStall));
+			harness.expectTrue(out.lastAdjustmentAfterStallSeconds <= wasapi::driftRecoverySeconds,
+				at(stall, "the alignment comes within the time the level is measured again"));
+			harness.expectEqual(out.underrunsAfter, 0ull, at(stall, "the input does not run dry"));
+			harness.expectEqual(out.lostAfterStall, 0ull, at(stall, "the queue held what waited"));
+		}
+	}
+
+	TEST_CASE(DriftFollowerTests, testFollowerLeavesALateEventThatLostNothingAlone)
+	{
+		// An event that comes late within its period's slack moves the level
+		// for that event only. Nothing is aligned.
+		Simulation s = reportedPair();
+		s.stallAtSeconds = 10.0;
+		s.stallSeconds = 0.002;
+		s.stallLosesNothing = true;
+		const Outcome out = simulate(s);
+		harness.expectEqual(out.droppedAfterStall, 0ull, "nothing is dropped after an event 2 ms late");
+		harness.expectEqual(out.heldAfterStall, 0ull, "nothing is held after an event 2 ms late");
+	}
+
+	TEST_CASE(DriftFollowerTests, testFollowerHoldsOnceAfterTheRecorderLostAPacket)
+	{
+		// The other direction: the recorder loses a packet and the level
+		// falls by it. A period that then finds the queue short is silence,
+		// which gives the level a period back; the follower holds the rest
+		// as silence once, and does not repeat a frame a period for
+		// hundreds of periods (391 before).
+		Simulation s = reportedPair();
+		s.losePacketAtSeconds = 10.0;
+		const Outcome out = simulate(s);
+		// Until a quarter second has shown the jump, the average asks for a
+		// frame a period: two quarter seconds of periods at most.
+		harness.expectTrue(out.singleRepeatsAfterStall <= 96, "few frames are repeated a period at a time, repeated " + std::to_string(out.singleRepeatsAfterStall));
+		harness.expectEqual(out.droppedAfterStall, 0ull, "nothing is dropped");
+		const uint64_t restored = out.heldAfterStall + out.singleRepeatsAfterStall + out.underrunsAfter * s.periodFrames;
+		harness.expectTrue(out.heldAfterStall != 0 && restored > 960 - 128 && restored < 960 + 128,
+			"silence and repeats make up for the packet that was lost: held " + std::to_string(out.heldAfterStall) + ", repeated "
+			+ std::to_string(out.singleRepeatsAfterStall) + ", periods run dry " + std::to_string(out.underrunsAfter));
+		harness.expectTrue(out.lastAdjustmentAfterStallSeconds < 1.0, "the alignment is over within a second");
 	}
 
 	TEST_CASE(DriftFollowerTests, testCaptureQueueTakeHoldsDropsRepeatsAndKeepsAShortQueue)
