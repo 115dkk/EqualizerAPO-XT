@@ -19,6 +19,11 @@
 #include "vst/winehost/HostEditClient.h"
 #include "vst/winehost/Runtime.h"
 
+namespace allocation_gate
+{
+void failNextOfSize(size_t size) noexcept;
+}
+
 namespace
 {
 namespace fs = std::filesystem;
@@ -302,6 +307,38 @@ TEST_CASE(WineHostTests, editClientTimesOutStalledReply)
 	harness.expect(timedOut, "a stalled edit reply becomes a transport timeout");
 	harness.expect(elapsed < std::chrono::seconds(1), "the test timeout knob keeps the stall test under one second");
 	harness.expect(fixture.hasEditRelayLog(), "a timed-out edit session keeps its relay log");
+}
+
+TEST_CASE(WineHostTests, failedReplyAllocationClosesTheSessionBeforeTheNextRequest)
+{
+	EditFixture fixture;
+	HostEditClient client(fixture.locations());
+	client.open(fixture.plugin.wstring(), L"", 48000.0, 2);
+	bool failed = false;
+	// StandInLauncher List: count, two records with three 16-bit lengths
+	// each, and 21 UTF-16 code units. The empty List request is only 8 bytes.
+	allocation_gate::failNextOfSize(90);
+	try
+	{
+		(void)client.list();
+	}
+	catch (const std::bad_alloc&)
+	{
+		failed = true;
+	}
+	allocation_gate::failNextOfSize(0);
+	harness.require(failed, "the announced List payload allocation failed");
+	bool closed = false;
+	try
+	{
+		(void)client.read();
+	}
+	catch (const HostEditError& error)
+	{
+		closed = dynamic_cast<const HostEditTransportError*>(&error) != nullptr
+			&& std::string(error.what()) == "the Wine edit session is closed";
+	}
+	harness.expect(closed, "the next request sees a closed session, not the unread List payload");
 }
 
 TEST_CASE(WineHostTests, editClientClosesAfterRelayExit)

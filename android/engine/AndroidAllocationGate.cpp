@@ -3,6 +3,8 @@
 
 namespace allocation_gate
 {
+thread_local size_t failSize = 0;
+void failNextOfSize(size_t size) noexcept { failSize = size; }
 thread_local bool armed = false;
 thread_local size_t allocations = 0;
 void begin() noexcept { allocations = 0; armed = true; }
@@ -10,6 +12,11 @@ size_t end() noexcept { armed = false; return allocations; }
 void* allocate(size_t size)
 {
 	if (armed) ++allocations;
+	if (failSize != 0 && failSize == size)
+	{
+		failSize = 0;
+		throw std::bad_alloc();
+	}
 	if (void* memory = std::malloc(size == 0 ? 1 : size)) return memory;
 	throw std::bad_alloc();
 }

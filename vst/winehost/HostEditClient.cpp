@@ -411,6 +411,17 @@ private:
 			abortSession();
 			throw HostEditTransportError(error.what());
 		}
+		catch (const HostEditError&)
+		{
+			// A complete failure reply leaves the protocol synchronized.
+			throw;
+		}
+		catch (...)
+		{
+			// audit #669 TD-136: even allocation failure can leave a payload unread.
+			abortSession();
+			throw;
+		}
 	}
 
 	[[noreturn]] void malformedReply(const char* message)
