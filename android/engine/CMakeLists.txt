@@ -286,6 +286,9 @@ if(ANDROID AND EAPO_VST_WINE_HOST)
         VERBATIM)
 endif()
 
+# audit #669 TD-171: Include DSP and command tests that need only the portable
+# engine. Exclude Windows path security, endpoint-volume loudness correction
+# and the in-process VST host, its edit server and VST3 SDK fixtures.
 set(HYBRID_CONV_TEST_SOURCES
     ${EAPO_ROOT}/Tests/HybridConvTests/HybridConvTests.cpp
     ${EAPO_ROOT}/Tests/HybridConvTests/AllPassTests.cpp
@@ -323,9 +326,14 @@ set(HYBRID_CONV_TEST_SOURCES
 )
 eapo_android_test(HybridConvTests ${HYBRID_CONV_TEST_SOURCES})
 
+# audit #669 TD-171: Include portable engine and header-only tests plus the
+# POSIX adapters. Exclude Windows APO/device registration, registry, ACLs,
+# named pipes and mappings, CPU placement, power services and benchmarks.
+# SpatialBeacon.cpp builds here, but SpatialBeaconTests needs Win32 mappings.
 set(ENGINE_ORCHESTRATION_TEST_SOURCES
     ${CMAKE_CURRENT_LIST_DIR}/AndroidAllocationGate.cpp
     ${CMAKE_CURRENT_LIST_DIR}/ConfigWatcherPosixTests.cpp
+    ${EAPO_ROOT}/Tests/EngineOrchestrationTests/CaptureEngineTests.cpp
     ${EAPO_ROOT}/Tests/EngineOrchestrationTests/ChannelInheritanceTests.cpp
     ${EAPO_ROOT}/Tests/EngineOrchestrationTests/ConfigLoadTests.cpp
     ${EAPO_ROOT}/Tests/EngineOrchestrationTests/EngineOrchestrationTests.cpp
@@ -334,9 +342,12 @@ set(ENGINE_ORCHESTRATION_TEST_SOURCES
     ${EAPO_ROOT}/Tests/EngineOrchestrationTests/BlockTimingTests.cpp
     ${EAPO_ROOT}/Tests/EngineOrchestrationTests/FanOutGovernorTests.cpp
     ${EAPO_ROOT}/Tests/EngineOrchestrationTests/NewChannelTests.cpp
+    ${EAPO_ROOT}/Tests/EngineOrchestrationTests/ProcessorFloorGovernorTests.cpp
     ${EAPO_ROOT}/Tests/EngineOrchestrationTests/RealtimeFanOutTests.cpp
     ${EAPO_ROOT}/Tests/EngineOrchestrationTests/RealLatencyTests.cpp
     ${EAPO_ROOT}/Tests/EngineOrchestrationTests/SendResamplerTests.cpp
+    ${EAPO_ROOT}/Tests/EngineOrchestrationTests/posix/SendRingPosixTests.cpp
+    ${EAPO_ROOT}/Tests/EngineOrchestrationTests/SpatialObjectTests.cpp
 )
 eapo_android_test(EngineOrchestrationTests ${ENGINE_ORCHESTRATION_TEST_SOURCES})
 
