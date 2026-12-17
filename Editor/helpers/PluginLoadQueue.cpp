@@ -258,6 +258,9 @@ private:
 				std::chrono::steady_clock::now() - started).count();
 			LogFStatic(L"Plug-in library %s loaded in %lld ms, result %d", path.c_str(), elapsedMs, static_cast<int>(load.result.status));
 
+			// cppcheck does not see the callback above set this through its
+			// reference capture.
+			// cppcheck-suppress knownConditionTrueFalse
 			if (!delivered)
 			{
 				std::lock_guard<std::mutex> lock(mutex);
