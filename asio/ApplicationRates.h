@@ -10,31 +10,10 @@
 #include <utility>
 #include <vector>
 
-#include <guiddef.h>
+#include "asio/ChosenRates.h"
 
 namespace eapo::asio
 {
-	// A rate an application chose for an entry, with the rate the device ran
-	// at when it chose it.
-	struct ChosenRate
-	{
-		double rate = 0.0;
-		double deviceRate = 0.0;
-	};
-
-	// Where a chosen rate outlives the application's process, so the driver
-	// it loads when it starts again reports that rate (#575). The wrapper DLL
-	// keeps it in the user's registry hive; the tests use a fake registry.
-	class IChosenRateStore
-	{
-	public:
-		virtual ~IChosenRateStore() = default;
-		// False when nothing usable is stored for the entry.
-		virtual bool load(const GUID& entry, ChosenRate& chosen) const noexcept = 0;
-		// Best effort: a choice that cannot be stored is lost at exit.
-		virtual void save(const GUID& entry, const ChosenRate& chosen) noexcept = 0;
-	};
-
 	// The sample rate an application last chose for each entry while the
 	// entry resamples. A hardware driver's clock outlives the driver object,
 	// so an application may set the rate, release the driver and expect the
@@ -56,7 +35,7 @@ namespace eapo::asio
 
 		ApplicationRates() = default;
 		// `store`, when given, outlives this object.
-		explicit ApplicationRates(IChosenRateStore* store) : store_(store) {}
+		explicit ApplicationRates(RegistryChosenRates* store) : store_(store) {}
 
 		// Called from IASIO::setSampleRate, so nothing may escape: a rate that
 		// cannot be stored only costs the next driver the reset again.
@@ -115,7 +94,7 @@ namespace eapo::asio
 		}
 
 	private:
-		IChosenRateStore* store_ = nullptr;
+		RegistryChosenRates* store_ = nullptr;
 		mutable std::mutex mutex_;
 		std::vector<std::pair<GUID, ChosenRate>> rates_;
 	};

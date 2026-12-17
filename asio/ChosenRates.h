@@ -15,20 +15,34 @@
 
 #include <string>
 
-#include "asio/ApplicationRates.h"
+#include <guiddef.h>
+
 #include "services/registry/IRegistry.h"
 
 namespace eapo::asio
 {
-	class RegistryChosenRates final : public IChosenRateStore
+	// A rate an application chose for an entry, with the rate the device ran
+	// at when it chose it.
+	struct ChosenRate
+	{
+		double rate = 0.0;
+		double deviceRate = 0.0;
+	};
+
+	// Where a chosen rate outlives the application's process, so the driver
+	// it loads when it starts again reports that rate (#575). The wrapper DLL
+	// keeps it in the user's registry hive; the tests use a fake registry.
+	class RegistryChosenRates final
 	{
 	public:
 		// `application` names the program, normally its file name. Empty
 		// keeps nothing.
 		RegistryChosenRates(IRegistry& registry, std::wstring application);
 
-		bool load(const GUID& entry, ChosenRate& chosen) const noexcept override;
-		void save(const GUID& entry, const ChosenRate& chosen) noexcept override;
+		// False when nothing usable is stored for the entry.
+		bool load(const GUID& entry, ChosenRate& chosen) const noexcept;
+		// Best effort: a choice that cannot be stored is lost at exit.
+		void save(const GUID& entry, const ChosenRate& chosen) noexcept;
 
 		// HKEY_CURRENT_USER\SOFTWARE\EqualizerAPO\ASIO Rates\{entry}\<application>
 		static std::wstring key(const GUID& entry, const std::wstring& application);

@@ -1795,8 +1795,7 @@ namespace eapo::asio
 		bridge_.store(factor, std::memory_order_release);
 		counters_.bridge = factor;
 		counters_.captureQueueFrames = in.queue.capacityFrames();
-		if (host_.calls.asioMessage != nullptr
-			&& host_.calls.asioMessage(kAsioSelectorSupported, kAsioLatenciesChanged, nullptr, nullptr) == 1)
+		if (host_.supportsLatenciesChanged)
 			host_.calls.asioMessage(kAsioLatenciesChanged, 0, nullptr, nullptr);
 		return true;
 	}
@@ -2028,8 +2027,7 @@ namespace eapo::asio
 				// Settling on packets coarser than the period raises the
 				// cushion, and with it the input latency the host was told.
 				followerTarget_.store(static_cast<long>(follower_.targetFrames()), std::memory_order_release);
-				if (follower_.takeTargetRaised() && host_.calls.asioMessage != nullptr
-					&& host_.calls.asioMessage(kAsioSelectorSupported, kAsioLatenciesChanged, nullptr, nullptr) == 1)
+				if (follower_.takeTargetRaised() && host_.supportsLatenciesChanged)
 					host_.calls.asioMessage(kAsioLatenciesChanged, 0, nullptr, nullptr);
 			}
 
@@ -2059,8 +2057,7 @@ namespace eapo::asio
 		counters_.bridge = bridge_.load(std::memory_order_acquire);
 		if (followerMode_ && enteredLoop)
 			closeFollowerRun(countersAtStart, captureAtStart, queueDiscardedAtStart);
-		if (enteredLoop && !stopRequested_.load(std::memory_order_acquire) && host_.calls.asioMessage != nullptr
-			&& host_.calls.asioMessage(kAsioSelectorSupported, kAsioResetRequest, nullptr, nullptr) == 1)
+		if (enteredLoop && !stopRequested_.load(std::memory_order_acquire) && host_.supportsResetRequest)
 			host_.calls.asioMessage(kAsioResetRequest, 0, nullptr, nullptr);
 
 		if (out.endpoint != nullptr)

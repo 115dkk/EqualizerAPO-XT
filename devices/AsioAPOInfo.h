@@ -64,38 +64,21 @@ public:
 
 	// The Device Selector's options for this target (asio/EntryOptions.h).
 	// Both directions share them, since they share the wrapper record.
+	//
+	// The synchronous mode (no extra buffer; a missed deadline passes the
+	// buffer through).
+	// How much of the buffer period a synchronous buffer waits for the host
+	// before it passes through: 25 (the default), 50 or 75.
+	// Start the engine host at boot: one Run value shared by every entry,
+	// kept while any installed entry asks for it. Off by default.
+	// Register the entry for 32-bit hosts too. Off by default, and not
+	// possible without the x86 wrapper beside the 64-bit one.
+	// Present 64-bit float samples to the application on every channel while
+	// the driver keeps its own sample type. Off by default.
 	const eapo::asio::EntryOptions& getEntryOptions() const {return selected;}
 	void setEntryOptions(const eapo::asio::EntryOptions& options) {selected = options;}
 
-	// The synchronous mode (no extra buffer; a missed deadline passes the
-	// buffer through).
-	bool isSynchronous() const {return selected.synchronous;}
-	void setSynchronous(bool synchronous) {selected.synchronous = synchronous;}
-
-	// How much of the buffer period a synchronous buffer waits for the host
-	// before it passes through: 25 (the default), 50 or 75.
-	unsigned getDeadlinePercent() const {return selected.deadlinePercent;}
-	void setDeadlinePercent(unsigned percent) {selected.deadlinePercent = percent;}
-
-	// Start the engine host at boot: one Run value shared by every entry,
-	// kept while any installed entry asks for it. Off by default.
-	bool isAutoStart() const {return selected.autoStart;}
-	void setAutoStart(bool autoStart) {selected.autoStart = autoStart;}
-
-	// Register the entry for 32-bit hosts too. Off by default, and not
-	// possible without the x86 wrapper beside the 64-bit one.
-	bool isHost32() const {return selected.host32;}
-	void setHost32(bool host32) {selected.host32 = host32;}
 	bool canHost32() const;
-
-	// Present 64-bit float samples to the application on every channel while
-	// the driver keeps its own sample type. Off by default.
-	bool isFloat64Samples() const {return selected.float64Samples;}
-	void setFloat64Samples(bool float64Samples) {selected.float64Samples = float64Samples;}
-	bool isAllowResampling() const {return selected.allowResampling;}
-	void setAllowResampling(bool allowResampling) {selected.allowResampling = allowResampling;}
-	bool isInputReserve() const {return selected.inputReserve;}
-	void setInputReserve(bool inputReserve) {selected.inputReserve = inputReserve;}
 
 private:
 	void loadState();
