@@ -14,8 +14,10 @@
 #pragma once
 
 #include <atomic>
+#include <condition_variable>
 #include <functional>
 #include <mutex>
+#include <thread>
 
 #include <QObject>
 #include <QString>
@@ -74,6 +76,8 @@ public:
 	void startResponse(const eapo::bench::ImpulseRequest& request, const QString& wavPath, SaveMode mode = SaveMode::ReplaceWav);
 	// Asks the running job to end at the next buffer.
 	void stop();
+	// Also callable on the MCP reader thread when stdin closes.
+	void beginShutdown();
 	// Ends the running job and waits for it. For the window's close.
 	void shutdown();
 
@@ -88,7 +92,12 @@ signals:
 
 private:
 	void launch(std::function<void()> work, void (BenchRunner::* done)());
+	void finishWorker(void (BenchRunner::* done)());
 
+	std::mutex shutdownMutex;
+	std::condition_variable shutdownChanged;
+	bool closing = false;
+	bool finished = false;
 	QThread* worker = nullptr;
 	std::atomic<bool> stopRequested{ false };
 	std::atomic<double> responseFraction{ 0.0 };
@@ -96,4 +105,5 @@ private:
 	Live liveState;
 	eapo::bench::SessionResult sessionResult;
 	ResponseOutcome responseOutcome;
+	std::thread shutdownWatch;
 };

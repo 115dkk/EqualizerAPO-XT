@@ -494,6 +494,13 @@ public:
 
 	void receive(const QByteArray& line);
 	void refuseLine();
+	void inputClosed()
+	{
+		// Arm the timeout on the reader: a plug-in can block Qt before
+		// it receives the queued finish (audit #669 TD-159).
+		runner.beginShutdown();
+		QMetaObject::invokeMethod(this, &Server::finish, Qt::QueuedConnection);
+	}
 	void finish();
 
 private:
@@ -892,7 +899,7 @@ void readLines(std::stop_token stop, Server& server, Inbox& inbox)
 			position = end + 1;
 		}
 	}
-	QMetaObject::invokeMethod(&server, &Server::finish, Qt::QueuedConnection);
+	server.inputClosed();
 }
 }
 

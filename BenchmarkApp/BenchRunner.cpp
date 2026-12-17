@@ -12,8 +12,11 @@
 #include <QFileInfo>
 #include <QTemporaryDir>
 #include <QThread>
+#include <QTimer>
 
-#include <windows.h>
+#include <chrono>
+
+#include "services/app/ProcessShutdown.h"
 
 #include "audio/ChannelLayout.h"
 #include "Editor/helpers/PluginUiThreadBridge.h"
@@ -23,6 +26,10 @@ using namespace eapo::bench;
 
 namespace
 {
+// Five seconds lets a cooperative job stop between buffers, but a stuck
+// plug-in load must not keep a closed app alive (audit #669 TD-159).
+constexpr int shutdownTimeoutMs = 5000;
+
 QString numberedPath(const QFileInfo& wav, int number, const QString& extension)
 {
 	return wav.absolutePath() + QLatin1Char('/') + wav.completeBaseName()
@@ -66,13 +73,26 @@ ImpulseSaveResult saveNewResponse(const ImpulseRequest& job, QString& wavPath)
 }
 
 BenchRunner::BenchRunner(QObject* parent)
-	: QObject(parent)
+	: QObject(parent), shutdownWatch([this] {
+		// Start before any load: DllMain can prevent new threads from
+		// starting, the reader from exiting and Qt from serving its queue.
+		std::unique_lock lock(shutdownMutex);
+		shutdownChanged.wait(lock, [this] { return closing || finished; });
+		if (!shutdownChanged.wait_for(lock, std::chrono::milliseconds(shutdownTimeoutMs), [this] { return finished; }))
+			ProcessShutdown::hardExit(1);
+	})
 {
 }
 
 BenchRunner::~BenchRunner()
 {
 	shutdown();
+	{
+		std::lock_guard lock(shutdownMutex);
+		finished = true;
+	}
+	shutdownChanged.notify_one();
+	shutdownWatch.join();
 }
 
 bool BenchRunner::busy() const
@@ -86,15 +106,25 @@ void BenchRunner::launch(std::function<void()> work, void (BenchRunner::* done)(
 		return;
 	stopRequested.store(false);
 	worker = QThread::create(std::move(work));
-	connect(worker, &QThread::finished, this, [this, done]() {
-		// A plug-in's teardown may still be waiting for the window's thread to serve
-		// it, so the wait keeps serving.
-		PluginUiThreadBridge::waitServicing(*worker, QDeadlineTimer(QDeadlineTimer::Forever));
-		worker->deleteLater();
-		worker = nullptr;
-		(this->*done)();
-	});
+	connect(worker, &QThread::finished, this, [this, done]() { finishWorker(done); });
 	worker->start(QThread::HighPriority);
+}
+
+void BenchRunner::finishWorker(void (BenchRunner::* done)())
+{
+	if (worker == nullptr)
+		return;
+	// A plug-in's teardown may still be waiting for the window's thread to serve
+	// it, so the wait keeps serving.
+	if (!PluginUiThreadBridge::waitServicing(*worker, QDeadlineTimer(0)))
+	{
+		// Keep accepting close events without putting a deadline on a normal run.
+		QTimer::singleShot(5, this, [this, done]() { finishWorker(done); });
+		return;
+	}
+	worker->deleteLater();
+	worker = nullptr;
+	(this->*done)();
 }
 
 void BenchRunner::startSession(const SessionRequest& request)
@@ -223,13 +253,25 @@ void BenchRunner::stop()
 	stopRequested.store(true);
 }
 
+void BenchRunner::beginShutdown()
+{
+	{
+		std::lock_guard lock(shutdownMutex);
+		closing = true;
+	}
+	shutdownChanged.notify_one();
+}
+
 void BenchRunner::shutdown()
 {
 	if (worker == nullptr)
 		return;
+	beginShutdown();
 	stopRequested.store(true);
 	disconnect(worker, nullptr, this, nullptr);
-	PluginUiThreadBridge::waitServicing(*worker, QDeadlineTimer(QDeadlineTimer::Forever));
+	ProcessShutdown::run({{ [] { return L"benchmark worker"; }, [this] {
+		return PluginUiThreadBridge::waitServicing(*worker, QDeadlineTimer(shutdownTimeoutMs));
+	} }});
 	delete worker;
 	worker = nullptr;
 }

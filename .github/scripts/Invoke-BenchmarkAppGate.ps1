@@ -389,6 +389,46 @@ try {
     if ($serverErrors.Wait(5000) -and $serverErrors.Result) { Write-Host $serverErrors.Result }
 }
 
+# Closing stdin during a blocked configuration load must end the server.
+# Wait for the staged DLL to be mapped, not just the initial progress message:
+# the latter can arrive before the worker even starts.
+$fixture = Join-Path $WorkspaceRoot "Tests\TestVst2Plugin\$Platform\Release\TestVst2Plugin.dll"
+$slowPlugin = Join-Path $measureDir "TestVst2Plugin.SlowLoad30000.dll"
+$slowConfig = Join-Path $measureDir "slow-load.txt"
+Copy-Item -LiteralPath $fixture -Destination $slowPlugin
+Set-Content -LiteralPath $slowConfig -Value "VSTPlugin: Library `"$slowPlugin`"" -Encoding utf8NoBOM
+$server = [System.Diagnostics.Process]::Start($startInfo)
+$serverErrors = $server.StandardError.ReadToEndAsync()
+$deadline = [DateTime]::UtcNow.AddSeconds(20)
+try {
+    Send-Mcp @{ jsonrpc = "2.0"; id = 8; method = "tools/call"; params = @{ _meta = $modern; name = "measure";
+            arguments = @{ config = $slowConfig; seconds = 2; format = @{ sampleRate = 48000; channels = 2; bufferFrames = 480 } } } }
+    do {
+        if ($server.HasExited -or [DateTime]::UtcNow -ge $deadline) { throw "the slow load fixture did not start" }
+        Start-Sleep -Milliseconds 50
+        $server.Refresh()
+    } until ($server.Modules.FileName -contains $slowPlugin)
+    $clock = [System.Diagnostics.Stopwatch]::StartNew()
+    $server.StandardInput.Close()
+    if (-not $server.WaitForExit(20000)) {
+        throw "the server still runs 20 seconds after stdin closed during a slow plug-in load"
+    }
+    $elapsed = $clock.ElapsedMilliseconds
+    Write-Host "MCP shutdown during plug-in load: exit $($server.ExitCode) after $elapsed ms"
+    if ($server.ExitCode -eq 0 -or $elapsed -gt 10000) {
+        throw "expected a failed shutdown within 5 seconds plus margin"
+    }
+} catch {
+    $failures += "mcp: $($_.Exception.Message)"
+} finally {
+    if (-not $server.HasExited) {
+        $server.Kill()
+        $server.WaitForExit(20000) | Out-Null
+    }
+    if ($serverErrors.Wait(20000) -and $serverErrors.Result) { Write-Host $serverErrors.Result }
+    Remove-Item -LiteralPath $slowPlugin
+}
+
 if ($failures.Count -gt 0) {
     foreach ($failure in $failures) { Write-Host "::error::BenchmarkApp gate: $failure" }
     throw "BenchmarkApp gate failed: $($failures.Count) check(s)"
