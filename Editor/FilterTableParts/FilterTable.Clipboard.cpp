@@ -220,7 +220,7 @@ void FilterTable::savePreferences()
 			}
 		}
 
-		QSettings settings(EditorSettingsStore::path(EDITOR_PER_FILE_REGPATH), QSettings::NativeFormat);
+		QSettings settings = EditorSettings::openPerFileStore();
 		settings.beginGroup(EditorSettings::perFileGroup(configPath));
 		settings.setValue("rowPrefs", prefLines);
 		settings.setValue("scrollX", scrollArea->horizontalScrollBar()->value());

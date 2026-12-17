@@ -28,7 +28,7 @@ namespace
 {
 QVariantMap preferencesSnapshot()
 {
-	const QSettings settings(QString::fromWCharArray(EDITOR_REGPATH), QSettings::NativeFormat);
+	const QSettings settings = EditorSettings::openStore(QString());
 	QVariantMap result;
 	for (const QString& key : settings.allKeys())
 		result.insert(key, settings.value(key));
@@ -54,7 +54,7 @@ int SkinGallery::runInterfaceMenuTest()
 		verdict.fail(QStringLiteral("requires offscreen and a temporary directory"));
 		return verdict.finish();
 	}
-	QSettings testSettings(scene.filePath(QStringLiteral("editor-test.ini")), QSettings::IniFormat);
+	QSettings testSettings = EditorSettings::openStore(scene.filePath(QStringLiteral("editor-test.ini")));
 	EditorSettings::writeListMode(testSettings, EditorSettings::ListMode::LegacyEditor);
 	testSettings.sync();
 	const QVariantMap savedPreferences = preferencesSnapshot();

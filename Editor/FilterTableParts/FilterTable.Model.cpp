@@ -251,7 +251,7 @@ void FilterTable::setLines(const QString& configPath, const QList<QString>& line
 	// here because it reads the registry.
 	model.setLines(lines);
 
-	QSettings settings(EditorSettingsStore::path(EDITOR_PER_FILE_REGPATH), QSettings::NativeFormat);
+	QSettings settings = EditorSettings::openPerFileStore();
 	settings.beginGroup(EditorSettings::perFileGroup(configPath));
 	QVariant prefsValue = settings.value("rowPrefs");
 	QStringList prefLines;

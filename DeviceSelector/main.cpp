@@ -66,7 +66,7 @@ namespace
 // (interface/nativeTitleBar) or runs the heritage look.
 void applyEditorTheme(QApplication& app)
 {
-	QSettings settings(QString::fromWCharArray(EDITOR_REGPATH), QSettings::NativeFormat);
+	QSettings settings = EditorSettings::openStore();
 	if (EditorSettings::readListMode(settings) == EditorSettings::ListMode::LegacyEditor)
 	{
 		// Neutral base forms in classic light colours for the painted chrome;

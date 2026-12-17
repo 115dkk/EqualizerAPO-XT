@@ -599,7 +599,7 @@ QString LegacyMigration::adoptMigratedFile(const QString& path)
 	// Row prefs and scroll offsets are keyed by the absolute path; port them
 	// so the remapped tab keeps its per-file state. Never overwrite prefs the
 	// new path already accumulated.
-	QSettings settings(QString::fromWCharArray(EDITOR_PER_FILE_REGPATH), QSettings::NativeFormat);
+	QSettings settings = EditorSettings::openPerFileStore();
 	const QString oldGroup = EditorSettings::perFileGroup(path);
 	const QString newGroup = EditorSettings::perFileGroup(remapped);
 	settings.beginGroup(newGroup);

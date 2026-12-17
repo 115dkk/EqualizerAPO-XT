@@ -100,7 +100,7 @@ void dress(QApplication& app, const QString& skinId, bool dark)
 // rules Device Selector follows.
 void applyEditorTheme(QApplication& app)
 {
-	QSettings settings(QString::fromWCharArray(EDITOR_REGPATH), QSettings::NativeFormat);
+	QSettings settings = EditorSettings::openStore();
 	if (EditorSettings::readListMode(settings) == EditorSettings::ListMode::LegacyEditor)
 	{
 		BenchSkinPainter::setHeritageTheme();

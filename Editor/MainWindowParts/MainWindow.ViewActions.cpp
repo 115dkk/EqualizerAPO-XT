@@ -351,7 +351,7 @@ void MainWindow::on_actionResetAllFileSpecificPreferences_triggered()
 {
 	if (PhoneMessage::question(this, tr("Restart required"), tr("Configuration Editor will be restarted to apply the changed settings. Proceed?")) == QMessageBox::Yes)
 	{
-		QSettings settings(EditorSettingsStore::path(EDITOR_PER_FILE_REGPATH), QSettings::NativeFormat);
+		QSettings settings = EditorSettings::openPerFileStore();
 		for (const QString& key : settings.childGroups())
 			settings.remove(key);
 		for (const QString& key : settings.childKeys())

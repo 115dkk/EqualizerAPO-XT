@@ -9,6 +9,7 @@
 #include <QDir>
 #include <QList>
 #include <QSettings>
+#include <QStandardPaths>
 #include <QString>
 #include <optional>
 
@@ -80,11 +81,46 @@ inline void setTestStoreFile(const QString& fileName)
 	testStoreFile = fileName;
 }
 
-inline QSettings openStore()
+inline QString& temporaryRoot()
+{
+	static QString root;
+	return root;
+}
+
+inline void setTemporaryRoot(const QString& root)
+{
+	temporaryRoot() = QDir::cleanPath(root);
+	QDir().mkpath(temporaryRoot());
+}
+
+inline QString path(const wchar_t* registryPath)
+{
+#ifdef Q_OS_WIN
+	return QString::fromWCharArray(registryPath);
+#else
+	const QString directory = temporaryRoot().isEmpty()
+		? QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation)
+		: QDir(temporaryRoot()).filePath(QStringLiteral("settings"));
+	QDir().mkpath(directory);
+	const bool perFile = QString::fromWCharArray(registryPath) == QString::fromWCharArray(EDITOR_PER_FILE_REGPATH);
+	return QDir(directory).filePath(perFile ? QStringLiteral("file-specific.ini") : QStringLiteral("editor.ini"));
+#endif
+}
+
+// An explicit empty file selects the saved preferences for read-only
+// comparisons even while the headless store is active (audit #669 TD-50).
+inline QSettings openStore(const QString& file = testStoreFile)
+{
+	if (!file.isEmpty())
+		return QSettings(file, QSettings::IniFormat);
+	return QSettings(path(EDITOR_REGPATH), QSettings::NativeFormat);
+}
+
+inline QSettings openPerFileStore()
 {
 	if (!testStoreFile.isEmpty())
-		return QSettings(testStoreFile, QSettings::IniFormat);
-	return QSettings(QString::fromWCharArray(EDITOR_REGPATH), QSettings::NativeFormat);
+		return QSettings(testStoreFile + QStringLiteral(".file-specific.ini"), QSettings::IniFormat);
+	return QSettings(path(EDITOR_PER_FILE_REGPATH), QSettings::NativeFormat);
 }
 
 // A dock height the layout before AnalysisDockExtraHeight could reach without

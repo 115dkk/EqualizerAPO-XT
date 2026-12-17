@@ -94,7 +94,7 @@ void addExecutableRelativePluginPath(bool restricted)
 
 void applyUserLocale()
 {
-	QSettings settings(QString::fromWCharArray(EDITOR_REGPATH), QSettings::NativeFormat);
+	QSettings settings = EditorSettings::openStore();
 	QVariant languageValue = settings.value(QLatin1String(EditorSettings::Keys::Language));
 	if (languageValue.isValid())
 		QLocale::setDefault(QLocale(languageValue.toString()));

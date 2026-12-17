@@ -125,7 +125,7 @@ void MainWindow::loadPreferences()
 
 	// Keep the live-window gates' existing skin choice, but only read it. The
 	// mode and any migration writes above belong to the throwaway settings.
-	const QSettings savedSettings(EditorSettingsStore::path(EDITOR_REGPATH), QSettings::NativeFormat);
+	const QSettings savedSettings = EditorSettings::openStore(QString());
 	const EditorSettings::SkinChoice choice = EditorSettings::readSkinChoice(savedSettings, GUIHelper::isSystemDarkMode());
 	skinId = choice.id;
 	skinDark = choice.dark;

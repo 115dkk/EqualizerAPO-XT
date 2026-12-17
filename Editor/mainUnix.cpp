@@ -103,7 +103,7 @@ int main(int argc, char* argv[])
 		if (application.arguments().contains(QStringLiteral("--phone-touch-check")))
 			return PhoneTouchCheck::run(application.arguments());
 #endif
-		QSettings settings(EditorSettingsStore::path(EDITOR_REGPATH), QSettings::NativeFormat);
+		QSettings settings = EditorSettings::openStore();
 		const bool legacy = EditorSettings::adoptListMode(settings) == EditorSettings::ListMode::LegacyEditor;
 		SpinBoxEditFieldFix::installIfAffected(application);
 		if (legacy)
