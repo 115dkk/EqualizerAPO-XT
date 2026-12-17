@@ -68,6 +68,12 @@ TEST_CASE(IsolatedVstTests, inspectPluginFiles)
 	TemporaryFolder temp;
 	const auto path = temp.path / "input.so";
 	harness.expect(inspectPluginFile(path.string()).problem == PluginFileProblem::Unreadable, "missing file is unreadable");
+	// A VST3 bundle is a directory; the engine's factory must not read "not a
+	// module" for it and refuse the line (found by review of audit #669 TD-135).
+	const auto bundle = temp.path / "Bundle.vst3";
+	std::filesystem::create_directories(bundle / "Contents");
+	harness.expect(inspectPluginFile(bundle.string()).problem == PluginFileProblem::Unreadable,
+		"a bundle directory is left to the caller, not called a non-module");
 	for (const Bytes& bytes : {Bytes{}, Bytes{'t', 'e', 'x', 't'}})
 	{
 		writeBytes(path, bytes);

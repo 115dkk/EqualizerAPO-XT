@@ -10,8 +10,10 @@
 #include <cstdio>
 #include <cstdint>
 #include <cstring>
+#include <filesystem>
 #include <memory>
 #include <string_view>
+#include <system_error>
 #include <vector>
 
 namespace eapo::vst::isolated
@@ -530,6 +532,13 @@ PluginFileInfo inspectPluginFile(const std::string& path)
 {
 	try
 	{
+		// A VST3 bundle is a directory. fopen opens a directory for reading on
+		// Linux and Android and the first read fails, which read as "not a
+		// module" and made the engine refuse every bundle. A directory is not
+		// a file this function judges: the caller resolves the module inside.
+		std::error_code ignored;
+		if (std::filesystem::is_directory(std::filesystem::path(path), ignored))
+			return {};
 		const std::unique_ptr<FILE, decltype(&fclose)> file(fopen(path.c_str(), "rb"), &fclose);
 		if (!file)
 			return {};
