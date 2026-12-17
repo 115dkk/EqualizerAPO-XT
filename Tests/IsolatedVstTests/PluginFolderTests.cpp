@@ -4,6 +4,7 @@
 	SPDX-License-Identifier: GPL-2.0-or-later
 */
 #include "Tests/TestHarness.h"
+#include "Tests/PluginFolderTests/PluginFolderFixtures.h"
 #include "vst/isolated/PluginFile.h"
 #include "vst/isolated/PluginFolder.h"
 #include "vst/isolated/EditSession.h"
@@ -11,8 +12,6 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
-#include <cstdlib>
-#include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <map>
@@ -25,31 +24,7 @@
 namespace
 {
 using namespace eapo::vst::isolated;
-namespace fs = std::filesystem;
-using Bytes = std::vector<unsigned char>;
-
-class TemporaryFolder
-{
-public:
-	TemporaryFolder()
-	{
-		const char* tmp = std::getenv("TMPDIR");
-		if (!tmp || !*tmp)
-			throw std::runtime_error("set TMPDIR for plug-in folder tests");
-		std::string pattern = std::string(tmp) + "/plugin-folder-XXXXXX";
-		if (!mkdtemp(pattern.data()))
-			throw std::runtime_error("cannot create plug-in test directory");
-		path = pattern;
-	}
-	~TemporaryFolder()
-	{
-		std::error_code error;
-		fs::remove_all(path, error);
-	}
-	TemporaryFolder(const TemporaryFolder&) = delete;
-	TemporaryFolder& operator=(const TemporaryFolder&) = delete;
-	fs::path path;
-};
+using namespace test::pluginFolder;
 
 std::string fixture(bool vst3)
 {
@@ -63,20 +38,6 @@ Bytes readBytes(const fs::path& path)
 	if (!stream)
 		throw std::runtime_error("cannot read test input");
 	return {std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>()};
-}
-
-void writeBytes(const fs::path& path, const Bytes& bytes)
-{
-	std::ofstream stream(path, std::ios::binary);
-	stream.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
-	if (!stream)
-		throw std::runtime_error("cannot write test input");
-}
-
-void put(Bytes& bytes, size_t offset, uint64_t value, unsigned count)
-{
-	for (unsigned i = 0; i < count; ++i)
-		bytes.at(offset + i) = static_cast<unsigned char>(value >> (8 * i));
 }
 
 Bytes synthetic(const std::string& runtime = "libc.so.6", bool both = false, bool legacy = false)
@@ -241,13 +202,6 @@ Snapshot snapshot(const fs::path& root)
 		result[item.path().lexically_relative(root).string()] = {mode(item.path()), item.is_regular_file() ? readBytes(item.path()) : Bytes{}};
 	return result;
 }
-
-std::string stage(PluginFolder& folder, const Bytes& bytes)
-{
-	const auto path = fs::path(folder.stagingDirectory()) / "picked.so";
-	writeBytes(path, bytes);
-	return path.string();
-}
 }
 
 TEST_CASE(IsolatedVstTests, inspectPluginFiles)
@@ -388,7 +342,7 @@ TEST_CASE(IsolatedVstTests, pluginFolderInstallAndRemove)
 	{
 		const bool vst3 = format != PluginFormat::Vst2;
 		const auto input = readBytes(fixture(vst3));
-		const auto result = folder.install(stage(folder, input), "Same.so", format);
+		const auto result = folder.install(stage(folder, input, "picked.so"), "Same.so", format);
 		harness.require(result.problem == InstallProblem::None, "fixture installs");
 		if (format != PluginFormat::None)
 			installed.push_back(result.entry);
@@ -412,7 +366,7 @@ TEST_CASE(IsolatedVstTests, pluginFolderInstallAndRemove)
 		// rather than merely succeeding when the old file already exists.
 		auto replacement = input;
 		replacement.push_back(0x42);
-		const auto again = folder.install(stage(folder, replacement), "Same.so", format);
+		const auto again = folder.install(stage(folder, replacement, "picked.so"), "Same.so", format);
 		harness.expect(again.problem == InstallProblem::None && readBytes(module) == replacement, "reinstall replaces a read-only module");
 		harness.expectEqual(mode(module), mode_t{0400}, "replacement is read-only before publication");
 	}
@@ -428,15 +382,15 @@ TEST_CASE(IsolatedVstTests, pluginFolderInstallAndRemove)
 		{wrong, InstallProblem::WrongMachine}, {synthetic("libunknown.so"), InstallProblem::NotAPlugin}};
 	for (const auto& [bytes, problem] : rejected)
 	{
-		const auto result = folder.install(stage(folder, bytes), "Same.so");
+		const auto result = folder.install(stage(folder, bytes, "picked.so"), "Same.so");
 		harness.expect(result.problem == problem, "refused import has its specific reason");
 		harness.expect(snapshot(temp.path / "plugins") == before, "refused replacement leaves folder bytes and modes unchanged");
 		harness.expect(fs::is_empty(folder.stagingDirectory()), "refused import consumes staging input");
 	}
-	const auto unsupported = folder.install(stage(folder, synthetic("libc.so")), "Same.so", PluginFormat::Vst3);
+	const auto unsupported = folder.install(stage(folder, synthetic("libc.so"), "picked.so"), "Same.so", PluginFormat::Vst3);
 	harness.expect(unsupported.problem == InstallProblem::NotAPlugin, "requesting an unexported format is refused");
 	harness.expect(snapshot(temp.path / "plugins") == before, "format mismatch consumes input without changing the folder");
-	const auto oversized = stage(folder, {});
+	const auto oversized = stage(folder, {}, "picked.so");
 	fs::resize_file(oversized, uint64_t{512} * 1024 * 1024 + 1);
 	harness.expect(folder.install(oversized, "Same.so").problem == InstallProblem::TooLarge, "folder also rejects oversized staged input");
 	harness.expect(snapshot(temp.path / "plugins") == before, "oversized import leaves no changes");

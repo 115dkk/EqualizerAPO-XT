@@ -4,15 +4,13 @@
 	SPDX-License-Identifier: GPL-2.0-or-later
 */
 #include "Tests/TestHarness.h"
+#include "Tests/PluginFolderTests/PluginFolderFixtures.h"
 #include "vst/isolated/IsolatedVstRuntime.h"
 #include "vst/isolated/PluginFile.h"
 #include "vst/isolated/PluginFolder.h"
 
 #include <cstdint>
 #include <cstdlib>
-#include <filesystem>
-#include <fstream>
-#include <stdexcept>
 #include <string>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -25,43 +23,7 @@ size_t AlignedMemory::freeCountForTesting() noexcept { return 0; }
 namespace
 {
 using namespace eapo::vst::isolated;
-namespace fs = std::filesystem;
-using Bytes = std::vector<unsigned char>;
-
-class TemporaryFolder
-{
-public:
-	TemporaryFolder()
-	{
-		const char* tmp = std::getenv("TMPDIR");
-		if (!tmp || !*tmp)
-			throw std::runtime_error("set TMPDIR for PluginFolderTests");
-		std::string pattern = std::string(tmp) + "/plugin-folder-standalone-XXXXXX";
-		if (!mkdtemp(pattern.data()))
-			throw std::runtime_error("cannot create plug-in test directory");
-		path = pattern;
-	}
-	~TemporaryFolder()
-	{
-		std::error_code error;
-		fs::remove_all(path, error);
-	}
-	fs::path path;
-};
-
-void put(Bytes& bytes, size_t offset, uint64_t value, unsigned count)
-{
-	for (unsigned i = 0; i < count; ++i)
-		bytes.at(offset + i) = static_cast<unsigned char>(value >> (8 * i));
-}
-
-void writeBytes(const fs::path& path, const Bytes& bytes)
-{
-	std::ofstream file(path, std::ios::binary | std::ios::trunc);
-	file.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
-	if (!file)
-		throw std::runtime_error("cannot write fixture");
-}
+using namespace test::pluginFolder;
 
 Bytes elf(const std::string& runtime, bool vst3 = false)
 {
@@ -124,13 +86,6 @@ Bytes pe(const std::string& exported, uint16_t machine = 0x8664)
 		bytes[0x280 + exported.size()] = 0;
 	}
 	return bytes;
-}
-
-std::string stage(PluginFolder& folder, const Bytes& bytes, const char* name = "picked")
-{
-	const fs::path path = fs::path(folder.stagingDirectory()) / name;
-	writeBytes(path, bytes);
-	return path.string();
 }
 
 bool containsPath(const std::vector<PluginEntry>& entries, const std::string& path)
