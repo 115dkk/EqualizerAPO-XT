@@ -225,7 +225,10 @@ jobs:
       # What the build writes depends on these files and on nothing else in
       # the checkout, so a run that changes none of them takes the runtime an
       # earlier run built. The compiler comes from the runner image and is not
-      # in the key: a new image does not rebuild the runtime by itself.
+      # in the key: a new image does not rebuild the runtime by itself. The
+      # build writes the compilers it used to toolchain.txt, which is cached
+      # with the runtime, so a restored runtime still says what built it
+      # (audit #669 TD-175).
       - name: Restore the built runtime
         id: built
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -234,6 +237,7 @@ jobs:
             build-vst-runtime/run/runtime.zip
             build-vst-runtime/run/runtime.sha256
             build-vst-runtime/run/runtime.size
+            build-vst-runtime/run/toolchain.txt
             build-vst-runtime/run/native/libvst_rtld.so
           key: android-vst-runtime-${{ hashFiles('android/runtime/**', 'android/scripts/build-vst-runtime.sh', 'android/winehost/relay.c', 'vst/winehost/Wire.h', 'android/vst-audio.lock') }}
 
@@ -271,6 +275,7 @@ jobs:
         run: |
           set -euo pipefail
           android/scripts/build-vst-runtime.sh all
+          { gcc --version | head -1; x86_64-w64-mingw32-gcc --version | head -1; } > build-vst-runtime/run/toolchain.txt
 
       # Also for a restored runtime: the archive is the one its name file
       # says, it lists what the app reads first, nothing in it is a link or
@@ -301,6 +306,8 @@ jobs:
           PY
           readelf -hW native/libvst_rtld.so | grep -Eq 'Machine: +AArch64'
           ls -l runtime.zip native/libvst_rtld.so
+          # A runtime cached before the compilers were recorded has no such file.
+          if [ -f toolchain.txt ]; then cat toolchain.txt; else echo "::notice::this runtime was built before its compilers were recorded"; fi
 
       - name: Upload the runtime
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
