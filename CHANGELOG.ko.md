@@ -8,6 +8,20 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
 
 ## Unreleased
 
+- **Studio와 Minimal: Dither와 SpatialObjects 카드에서 선택한 칩이 다시
+  구별됩니다.** 두 카드의 칩이 모두 선택된 색으로 표시돼, 어느 모듈과 비트
+  수, 배치, 저역 옵션이 설정돼 있는지 카드에서 알 수 없었습니다.
+  ([#671](https://github.com/115dkk/EqualizerAPO-XT/pull/671))
+- **Matrix: Dither, Hilbert, Velvet, SubwooferRouting, SpatialObjects 행에
+  글자가 따로 생겼습니다.** 모두 `R`이었고, 이제 차례대로 `T`, `H`, `N`,
+  `W`, `A`입니다.
+  ([#671](https://github.com/115dkk/EqualizerAPO-XT/pull/671))
+- **SpatialObjects 카드: 엔진이 재생하는 bed가 모두 스피커에 표시됩니다.**
+  Windows가 아래층이나 back centre로 보낸 bed는 바닥 스피커와 뒤 스피커에서
+  재생되는데 카드에는 표시되지 않았습니다. 그런 bed를 보내는 프로그램으로는
+  확인하지 못했습니다.
+  ([#671](https://github.com/115dkk/EqualizerAPO-XT/pull/671))
+
 ## v2.106.0 — 2026-12-17
 
 - **두 장치 ASIO 항목에 측정용 '입력 버퍼링' 옵션이 생겼습니다.** 재생 장치와

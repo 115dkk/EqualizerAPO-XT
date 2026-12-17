@@ -14,6 +14,21 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+- **Studio and Minimal: the chosen chip on the Dither and SpatialObjects cards
+  is visible again.** Every chip on those two cards was drawn in the chosen
+  colour, so the card did not show which module, depth, layout or low-end
+  option was set.
+  ([#671](https://github.com/115dkk/EqualizerAPO-XT/pull/671))
+- **Matrix: Dither, Hilbert, Velvet, SubwooferRouting and SpatialObjects rows
+  have letters of their own.** They all carried `R`. They are now `T`, `H`,
+  `N`, `W` and `A`.
+  ([#671](https://github.com/115dkk/EqualizerAPO-XT/pull/671))
+- **SpatialObjects card: every bed the engine plays lights its speaker.** A
+  bed Windows sends for the bottom layer or back centre was played through the
+  floor and rear speakers but lit nothing on the card. Not checked with a
+  program that sends those beds.
+  ([#671](https://github.com/115dkk/EqualizerAPO-XT/pull/671))
+
 ## v2.106.0 — 2026-12-17
 
 - **Two-device ASIO entries: input buffering for measurements.** An entry
