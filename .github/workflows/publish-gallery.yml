@@ -17,15 +17,16 @@ on:
         default: "r4_"
       branch:
         description: Review branch to commit onto
-        default: "gallery-bm-review2"
+        required: true
 
-permissions:
-  contents: write
-  actions: read
+permissions: {}
 
 jobs:
   publish:
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      actions: read
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -38,13 +39,20 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: __shots
 
+      # The inputs reach the script as environment variables, never as script
+      # text: a quote or $( ) in one must not run under the write token
+      # (audit #669 TD-176). PATTERN is left unquoted on purpose; it is a glob.
       - name: Copy matching shots and push
+        env:
+          PATTERN: ${{ inputs.pattern }}
+          PREFIX: ${{ inputs.prefix }}
+          RUN_ID: ${{ inputs.run_id }}
         run: |
           set -eu
           copied=0
-          for f in __shots/${{ inputs.pattern }}.png; do
+          for f in __shots/$PATTERN.png; do
             [ -e "$f" ] || continue
-            cp "$f" "${{ inputs.prefix }}$(basename "$f")"
+            cp "$f" "$PREFIX$(basename "$f")"
             copied=$((copied+1))
           done
           rm -rf __shots
@@ -53,5 +61,5 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit -m "Publish ${{ inputs.prefix }} gallery shots from run ${{ inputs.run_id }}"
+          git commit -m "Publish $PREFIX gallery shots from run $RUN_ID"
           git push
