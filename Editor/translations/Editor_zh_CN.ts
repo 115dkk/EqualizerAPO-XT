@@ -1444,7 +1444,7 @@ Select a different file or change the device configuration.</source>
     <message>
         <location filename="../widgets/FilterCardRow.cpp" line="1492"/>
         <source>Delete</source>
-        <translation type="unfinished">删除</translation>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -4715,14 +4715,14 @@ Do you want to run the Device Selector application to fix the problem?</source>
         <location filename="../widgets/cards/VSTBusStrip.cpp" line="55"/>
         <location filename="../widgets/cards/VSTBusStrip.cpp" line="115"/>
         <source>Out</source>
-        <translation type="unfinished">接收</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../skins/studio/StudioSkin.Controls.cpp" line="607"/>
         <location filename="../widgets/cards/VSTBusStrip.cpp" line="55"/>
         <location filename="../widgets/cards/VSTBusStrip.cpp" line="115"/>
         <source>In</source>
-        <translation type="unfinished">送入</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../widgets/cards/VSTBusStrip.cpp" line="79"/>

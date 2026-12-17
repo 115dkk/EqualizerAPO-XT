@@ -1445,7 +1445,7 @@ Wählen Sie eine andere Datei oder ändern Sie die Konfiguration des Geräts.</t
     <message>
         <location filename="../widgets/FilterCardRow.cpp" line="1492"/>
         <source>Delete</source>
-        <translation type="unfinished">Löschen</translation>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -4717,14 +4717,14 @@ Möchten Sie die Device Selector-Anwendung starten, um das Problem zu beheben?</
         <location filename="../widgets/cards/VSTBusStrip.cpp" line="55"/>
         <location filename="../widgets/cards/VSTBusStrip.cpp" line="115"/>
         <source>Out</source>
-        <translation type="unfinished">Aus</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../skins/studio/StudioSkin.Controls.cpp" line="607"/>
         <location filename="../widgets/cards/VSTBusStrip.cpp" line="55"/>
         <location filename="../widgets/cards/VSTBusStrip.cpp" line="115"/>
         <source>In</source>
-        <translation type="unfinished">Ein</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../widgets/cards/VSTBusStrip.cpp" line="79"/>

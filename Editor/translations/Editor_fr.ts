@@ -732,7 +732,7 @@ Supprimer un terme (d&apos;addition)</translatorcomment>
         <location filename="../widgets/cards/DelayCardEditor.cpp" line="48"/>
         <location filename="../widgets/cards/DelayCardEditor.cpp" line="116"/>
         <source>samples</source>
-        <translation type="unfinished">échantillons</translation>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -1455,7 +1455,7 @@ Supprimer un terme (d&apos;addition)</translatorcomment>
     <message>
         <location filename="../widgets/FilterCardRow.cpp" line="1492"/>
         <source>Delete</source>
-        <translation type="unfinished">Supprimer</translation>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -4733,14 +4733,14 @@ Voulez-vous exécuter l’application Device Selector (Sélecteur de périphéri
         <location filename="../widgets/cards/VSTBusStrip.cpp" line="55"/>
         <location filename="../widgets/cards/VSTBusStrip.cpp" line="115"/>
         <source>Out</source>
-        <translation type="unfinished">Sortie</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../skins/studio/StudioSkin.Controls.cpp" line="607"/>
         <location filename="../widgets/cards/VSTBusStrip.cpp" line="55"/>
         <location filename="../widgets/cards/VSTBusStrip.cpp" line="115"/>
         <source>In</source>
-        <translation type="unfinished">Entrée</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../widgets/cards/VSTBusStrip.cpp" line="79"/>
