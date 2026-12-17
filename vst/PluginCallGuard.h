@@ -65,7 +65,7 @@ PluginCallResult pluginSetupGuarded(const Call& call)
 
 struct PluginSetupFault
 {
-	const wchar_t* step;
+	const wchar_t* step = L"";
 	PluginCallResult result;
 };
 

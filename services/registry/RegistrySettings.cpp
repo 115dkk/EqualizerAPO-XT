@@ -39,18 +39,26 @@ namespace
 		throw "missing engine option";
 	}
 
+	// One constant per option, evaluated at compile time: an option missing
+	// from the table stops the build here, and settingFor below calls nothing
+	// that could throw.
+	constexpr OptionSetting ignoreConvolutionSilenceSetting = lookup(Option::IgnoreConvolutionSilence);
+	constexpr OptionSetting parallelConvolutionSetting = lookup(Option::ParallelConvolution);
+	constexpr OptionSetting manageProcessorMinimumSetting = lookup(Option::ManageProcessorMinimum);
+	constexpr OptionSetting efficiencyCoreProcessingSetting = lookup(Option::EfficiencyCoreProcessing);
+
 	OptionSetting settingFor(Option option) noexcept
 	{
 		switch (option)
 		{
 		case Option::IgnoreConvolutionSilence:
-			return lookup(Option::IgnoreConvolutionSilence);
+			return ignoreConvolutionSilenceSetting;
 		case Option::ParallelConvolution:
-			return lookup(Option::ParallelConvolution);
+			return parallelConvolutionSetting;
 		case Option::ManageProcessorMinimum:
-			return lookup(Option::ManageProcessorMinimum);
+			return manageProcessorMinimumSetting;
 		case Option::EfficiencyCoreProcessing:
-			return lookup(Option::EfficiencyCoreProcessing);
+			return efficiencyCoreProcessingSetting;
 		}
 		return {option, L"", true};
 	}

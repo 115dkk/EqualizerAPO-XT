@@ -12,9 +12,9 @@ namespace vst
 {
 struct ProcessingSetup
 {
-	float sampleRate;
-	int blockFrames;
-	VSTPluginInstance::InputWidth width;
+	float sampleRate = 0.0f;
+	int blockFrames = 0;
+	VSTPluginInstance::InputWidth width = VSTPluginInstance::InputWidth::Double;
 	std::shared_ptr<VSTPluginInstance::ProcessingWorkspace> workspace;
 	std::function<VSTPluginInstance::StateRestoreResult()> restore;
 	bool start = false;

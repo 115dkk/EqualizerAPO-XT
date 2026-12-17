@@ -371,7 +371,7 @@ AbstractLibrary::InitializeResult VSTPluginLibrary::customInitialize()
 		// factory, including its release and ExitDll entry points.
 		factory3.take();
 		factory2.take();
-		factory.release();
+		static_cast<void>(factory.release());
 		vst3ModuleInitialized = false;
 		LogF(L"VST3 plugin %s raised a structured exception during initialization in %s (0x%08lX).",
 			libPath.c_str(), fault.step, fault.result.exceptionCode);

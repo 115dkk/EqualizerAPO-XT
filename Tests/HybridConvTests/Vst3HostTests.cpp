@@ -542,7 +542,7 @@ TEST_CASE(Vst3HostTests, bringUpNamesTheFailedStepAndDistinguishesRefusalFromFau
 {
 	using Step = vst::BringUpStep;
 	using Failure = vst::BringUpFailure;
-	struct Scenario { const wchar_t* mode; Step step; Failure failure; };
+	struct Scenario { const wchar_t* mode = L""; Step step = Step::Initialize; Failure failure = Failure::Refused; };
 	const Scenario scenarios[] = {
 		{testvst3::mode::rejectComponent, Step::Initialize, Failure::Refused},
 		{testvst3::mode::rejectSetup, Step::Prepare, Failure::Refused},
