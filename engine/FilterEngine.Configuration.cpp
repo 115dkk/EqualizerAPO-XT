@@ -271,6 +271,12 @@ bool FilterEngine::loadConfigWithPublishPermit(const wstring& customPath)
 		// power plan and thread placement alone unless their setup asks.
 		// Test executables build engines with the real host kinds; they set
 		// EAPO_XT_TEST_NO_CPU_OPTIONS, which their child processes inherit.
+		// audit #669 TD-148: these two are applied here, before the factories
+		// run, and a load that fails afterwards does not put them back. That
+		// is deliberate. They come from the registry, not from the
+		// configuration text: the user set them for the machine, and they
+		// hold whichever configuration keeps running. A load is only the
+		// moment the engine looks at the registry again.
 		static const bool offForTests = engineoptions::cpuOptionsDisabledForTests();
 		const bool audioHost = !offForTests && (host == EngineHost::Apo || host == EngineHost::AsioHost
 			|| host == EngineHost::VoicemeeterClient);
