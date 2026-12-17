@@ -244,8 +244,7 @@ foreach ($relative in @($projectFiles | Where-Object { $_ -notlike '*.filters' }
 # the project does not list is a leftover of a rename or a removal.
 # The other direction is not an error: an entry the project lists and its
 # .filters file does not is shown at the top of the project in the IDE and
-# builds the same, and seventy such entries exist, most of them in the test
-# projects (TECH_DEBT_AUDIT TD-72, audit #566).
+# builds the same (TECH_DEBT_AUDIT TD-72, audit #566).
 $checkedFilters = 0
 foreach ($relative in @($projectFiles | Where-Object { $_ -like '*.vcxproj.filters' })) {
   $checkedFilters++

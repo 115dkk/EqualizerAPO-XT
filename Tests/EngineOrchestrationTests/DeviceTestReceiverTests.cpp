@@ -72,8 +72,8 @@ TEST_CASE(EngineOrchestrationTests, testDisconnectWithoutWritingDoesNotEndTheRec
 	harness.expect(receive(receiver) == "after-disconnect", "a client disconnect is not a receiver failure");
 }
 
-// Not an APO message: the Device Selector writes it into its own pipe to end
-// the receiving thread (ReceiveThread::stop).
+// Shutdown uses an event, not a pipe command. The receiver must deliver
+// "stop" as data and still accept the next client's message.
 TEST_CASE(EngineOrchestrationTests, testStopTextIsJustAnotherClientMessage)
 {
 	const auto name = pipeName(L"-stop-text");
