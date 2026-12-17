@@ -40,13 +40,13 @@ inline std::wstring configurationSizeProblem(const std::wstring& path, uint64_t 
 // change to one reader was missed in the other (audit #669 C4).
 struct OpenedFileAccess
 {
-	bool (*size)(platform::FileHandle file, uint64_t& bytes);
+	bool (*size)(platform::FileHandle file, uint64_t& bytes) = nullptr;
 	// Fails with the platform's "too large" error over the limit.
-	bool (*read)(platform::FileHandle file, std::string& bytes);
-	DWORD (*lastError)();
-	std::wstring (*describe)(DWORD error);
-	DWORD tooLarge;
-	DWORD readFault;
+	bool (*read)(platform::FileHandle file, std::string& bytes) = nullptr;
+	DWORD (*lastError)() = nullptr;
+	std::wstring (*describe)(DWORD error) = nullptr;
+	DWORD tooLarge = 0;
+	DWORD readFault = 0;
 };
 }
 
