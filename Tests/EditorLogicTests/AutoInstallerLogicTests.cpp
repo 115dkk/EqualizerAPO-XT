@@ -264,6 +264,17 @@ TEST_CASE(EditorLogicTests, testAutoInstallerChecksumParsing)
 	expectTrue(expectedHashFromChecksums(std::string(), name).empty(), "empty text yields empty");
 }
 
+TEST_CASE(EditorLogicTests, testTheInstallerMatchesTheCompleteUtf8AssetNameInTheChecksums)
+{
+	const std::string checksums = std::string(64, '1') + "  A\n"
+		+ std::string(64, '2') + "  Setup-\xEA\xB0\x80\n"
+		+ std::string(64, '3') + "  Setup-\xEA\xB0\x81\n";
+	harness.expect(expectedHashFromChecksums(checksums, L"A") == std::wstring(64, L'1'),
+		"a one-byte name matches without its terminator");
+	harness.expect(expectedHashFromChecksums(checksums, L"Setup-\uAC01") == std::wstring(64, L'3'),
+		"the final byte of a multibyte name selects the correct asset");
+}
+
 TEST_CASE(EditorLogicTests, testAutoInstallerVerifiedHeldFileFlow)
 {
 	InstallFixture fixture;

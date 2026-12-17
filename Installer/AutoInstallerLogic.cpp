@@ -142,17 +142,14 @@ bool writeTextFile(const wchar_t* path, const std::wstring& text)
 
 std::wstring expectedHashFromChecksums(const std::string& text, const std::wstring& fileName)
 {
-	std::string narrowName;
-	int needed = WideCharToMultiByte(CP_UTF8, 0, fileName.c_str(), -1, nullptr, 0,
-		nullptr, nullptr);
-	if (needed > 1)
-	{
-		narrowName.resize(needed - 1);
-		WideCharToMultiByte(CP_UTF8, 0, fileName.c_str(), -1, &narrowName[0], needed - 1,
-			nullptr, nullptr);
-	}
-	if (narrowName.empty())
+	// audit #669 TD-80: the conversion needs the terminator; the checksum name excludes it.
+	const int needed = WideCharToMultiByte(CP_UTF8, 0, fileName.c_str(), -1, nullptr, 0, nullptr, nullptr);
+	if (needed <= 1)
 		return std::wstring();
+	std::string narrowName(needed, '\0');
+	if (WideCharToMultiByte(CP_UTF8, 0, fileName.c_str(), -1, narrowName.data(), needed, nullptr, nullptr) != needed)
+		return std::wstring();
+	narrowName.pop_back();
 
 	// Skip a UTF-8 byte order mark, in case the generator wrote one.
 	size_t lineStart = 0;
