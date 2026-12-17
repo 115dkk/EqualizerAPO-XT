@@ -151,6 +151,9 @@ void MultiConvolutionCardEditor::store(QString& command, QString& parameters)
 
 void MultiConvolutionCardEditor::setChannelFlow(const ChannelFlowAtLine& flow)
 {
+	if (hasChannelFlow && rowChannels == flow.namesInScope)
+		return;
+	hasChannelFlow = true;
 	rowChannels = flow.namesInScope;
 	rebuildRoutingView();
 }

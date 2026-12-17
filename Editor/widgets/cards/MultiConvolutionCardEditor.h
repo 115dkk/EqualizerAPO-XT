@@ -81,6 +81,7 @@ private:
 	// Channels in scope at this row (setChannelFlow) and virtual outputs the
 	// user added in this session; both seed the routing view's output side.
 	std::vector<std::wstring> rowChannels;
+	bool hasChannelFlow = false;
 	std::vector<std::wstring> extraTargets;
 	// Channel count of the resolved IR file; 0 while missing/unreadable, in
 	// which case the mapping is not editable (an edit could not know what

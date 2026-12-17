@@ -91,6 +91,9 @@ void NewChannelCardEditor::setChannelFlow(const ChannelFlowAtLine& flow)
 	// declared above may be named again (the engine adds them to the
 	// selection and nothing else).
 	const size_t count = std::min(flow.deviceChannelCount, flow.namesInScope.size());
+	const auto& current = model.getDeviceChannels();
+	if (current.size() == count && std::equal(current.begin(), current.end(), flow.namesInScope.begin()))
+		return;
 	model.setDeviceChannels(std::vector<std::wstring>(flow.namesInScope.begin(),
 		flow.namesInScope.begin() + std::ptrdiff_t(count)));
 	reloadChips();

@@ -86,6 +86,8 @@ void ChannelCardEditor::setChannelFlow(const ChannelFlowAtLine& flow)
 	// channels plus what Copy created above), keeping the current selection
 	// (parameters tracks the latest edit). The selection this line hands the
 	// rows below is computed from the stored line (computeChannelFlow).
+	if (deviceChannels == flow.namesInScope)
+		return;
 	deviceChannels = flow.namesInScope;
 	model.load(parameters, deviceChannels);
 	reloadChips();
