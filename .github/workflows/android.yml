@@ -46,6 +46,10 @@ on:
         description: Publish the APK as an Android beta prerelease (main only)
         type: boolean
         default: false
+      gradle_metadata:
+        description: Rewrite Editor/android/gradle/verification-metadata.xml and upload it (after a Gradle dependency changed)
+        type: boolean
+        default: false
 
 # A beta run keeps a group of its own, so a push to main queued behind a run
 # can never replace a pending beta run.
@@ -502,6 +506,33 @@ jobs:
           if (( ran == 0 )); then
             echo "::error::testDebugUnitTest ran no tests"; exit 1
           fi
+
+      # audit #669 TD-128: Gradle takes its plugin and the app's libraries from
+      # Google's and Maven Central's repositories by version. With
+      # Editor/android/gradle/verification-metadata.xml in the tree, Gradle
+      # refuses any of them whose SHA-256 is not the recorded one, in every
+      # build above and in the signing step below. After a dependency of
+      # Editor/android/build.gradle changes, start this workflow by hand with
+      # gradle_metadata set, take the file from the artifact, read its diff and
+      # commit it.
+      - name: Write the Gradle verification metadata
+        if: github.event_name == 'workflow_dispatch' && inputs.gradle_metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          cd build-editor-android/android-build
+          ./gradlew --no-daemon --write-verification-metadata sha256 assembleDebug assembleRelease testDebugUnitTest lintDebug
+          test -f gradle/verification-metadata.xml
+
+      - name: Upload the Gradle verification metadata
+        if: github.event_name == 'workflow_dispatch' && inputs.gradle_metadata
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gradle-verification-metadata
+          retention-days: 14
+          if-no-files-found: error
+          path: build-editor-android/android-build/gradle/verification-metadata.xml
 
       # What installing it would otherwise find out late: the wrong package
       # or API levels, a library missing from the package, a library that a
