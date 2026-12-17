@@ -8,6 +8,8 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
 
 ## Unreleased
 
+## v2.106.2 — 2026-12-17
+
 - **Android 베타의 변경을 이제부터 이 문서에 기록합니다.** Android 포트(arm64
   베타, README에 설명이 있습니다)는
   [#567](https://github.com/115dkk/EqualizerAPO-XT/pull/567)부터 저장소에

@@ -14,6 +14,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.106.2 — 2026-12-17
+
 - **Android beta: its changes are recorded here from now on.** The Android
   port (an arm64 beta, described in the README) has been in the repository
   since [#567](https://github.com/115dkk/EqualizerAPO-XT/pull/567) without
