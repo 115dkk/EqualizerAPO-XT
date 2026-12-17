@@ -150,6 +150,24 @@ TEST_CASE(FilterFactoryRegistryTests, testEmptyAndUnregisteredKeys)
 	expectCanonical(L"note", wstring(), "\"note: ...\" is the ordinary way users leave comments with a colon in them");
 }
 
+TEST_CASE(FilterFactoryRegistryTests, testEveryBuildRegistersExactlyTheSupportedCommands)
+{
+	// audit #669 TD-132: Keep this list independent of the linked factories.
+	// The POSIX replacements also register LoudnessCorrection and VSTPlugin.
+	const set<wstring> expected = {
+		L"Channel", L"Convolution", L"Copy", L"Delay", L"Device", L"Dither",
+		L"Else", L"ElseIf", L"EndIf", L"Eval", L"Filter", L"GraphicEQ", L"Hilbert",
+		L"If", L"Include", L"LoudnessCorrection", L"MultiConvolution", L"NewChannel",
+		L"Preamp", L"Send", L"SpatialObjects", L"Stage", L"SubwooferRouting",
+		L"VSTPlugin", L"Velvet"
+	};
+	const set<wstring>& commands = FilterFactoryRegistry::knownConfigCommands();
+	for (const wstring& keyword : expected)
+		harness.expectTrue(commands.count(keyword) == 1, "missing registered command: " + narrow(keyword));
+	for (const wstring& keyword : commands)
+		harness.expectTrue(expected.count(keyword) == 1, "unexpected registered command: " + narrow(keyword));
+}
+
 // Sweeps the whole registered vocabulary so a filter added later inherits this
 // coverage without anyone remembering to extend the case list above.
 TEST_CASE(FilterFactoryRegistryTests, testEveryRegisteredKeywordRoundTrips)
