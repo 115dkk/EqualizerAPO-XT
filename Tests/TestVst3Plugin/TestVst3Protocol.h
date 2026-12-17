@@ -59,6 +59,7 @@ constexpr wchar_t nanOutput[] = L"NanOutput.vst3";
 constexpr wchar_t stateLatency[] = L"StateLatency.vst3";
 constexpr wchar_t fpStateProcess[] = L"FpStateProcess.vst3";
 constexpr wchar_t stackOverflowProcess[] = L"StackOverflowProcess.vst3";
+constexpr wchar_t faultAllocation[] = L"FaultAllocation.vst3";
 constexpr wchar_t faultInitialize[] = L"FaultInitialize.vst3";
 constexpr wchar_t faultControllerInitialize[] = L"FaultControllerInitialize.vst3";
 constexpr wchar_t faultCreateInstance[] = L"FaultCreateInstance.vst3";

@@ -81,6 +81,8 @@ bool nanOutputMode = false;
 bool stateLatencyMode = false;
 bool fpStateProcessMode = false;
 bool stackOverflowProcessMode = false;
+bool faultAllocationMode = false;
+std::atomic<int> allocationAttempts{0};
 bool faultInitializeMode = false;
 bool faultControllerInitializeMode = false;
 bool faultCreateInstanceMode = false;
@@ -516,6 +518,16 @@ public:
 			if (uiThreadCounters.boundThread != 0 && uiThreadCounters.boundThread != GetCurrentThreadId())
 				++uiThreadCounters.initializeViolations;
 		}
+		if (faultAllocationMode)
+		{
+			++allocationAttempts;
+			constexpr size_t bytes = 4 * 1024 * 1024;
+			allocation = VirtualAlloc(nullptr, bytes, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+			if (!allocation)
+				return kOutOfMemory;
+			std::memset(allocation, 0x5a, bytes);
+			RaiseException(EXCEPTION_ACCESS_VIOLATION, 0, 0, nullptr);
+		}
 		if (faultInitializeMode)
 			RaiseException(EXCEPTION_ACCESS_VIOLATION, 0, 0, nullptr);
 		const unsigned initializeNumber = ++componentInitializeCount;
@@ -882,8 +894,11 @@ public:
 	}
 
 private:
+	void* allocation = nullptr;
 	~TestComponent() override
 	{
+		if (allocation)
+			VirtualFree(allocation, 0, MEM_RELEASE);
 		if (controllerDelegate != nullptr)
 			controllerDelegate->release();
 		if (uiThreadCounted)
@@ -1639,6 +1654,7 @@ extern "C" __declspec(dllexport) bool InitDll()
 	const wchar_t* moduleName = separator != nullptr ? separator + 1 : modulePath;
 	if (wcsstr(moduleName, testvst3::mode::faultInitDll) != nullptr)
 		RaiseException(EXCEPTION_ACCESS_VIOLATION, 0, 0, nullptr);
+	faultAllocationMode = wcsstr(moduleName, testvst3::mode::faultAllocation) != nullptr;
 	faultInitializeMode = wcsstr(moduleName, testvst3::mode::faultInitialize) != nullptr;
 	faultControllerInitializeMode = wcsstr(moduleName, testvst3::mode::faultControllerInitialize) != nullptr;
 	faultCreateInstanceMode = wcsstr(moduleName, testvst3::mode::faultCreateInstance) != nullptr;
@@ -1743,6 +1759,11 @@ extern "C" __declspec(dllexport) bool ExitDll()
 // In-process test hook: the host test asserts that a multichannel device is
 // served by exactly one full-width component instance rather than several
 // stereo copies.
+extern "C" __declspec(dllexport) int GetAllocationAttempts()
+{
+	return allocationAttempts.load();
+}
+
 extern "C" __declspec(dllexport) int GetFaultedTeardownCount()
 {
 	return faultedTeardownCount.load();

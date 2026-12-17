@@ -19,6 +19,8 @@
 #include "filters/VSTPluginCommand.h"
 #include "platform/windows/NamedPipeSecurity.h"
 #include "services/logging/Logging.h"
+#include "services/security/ConfigFileReference.h"
+#include "vst/FaultQuarantine.h"
 #include "vst/PluginCallGuard.h"
 #include "vst/InstanceBringUp.h"
 #include "vst/VSTPluginInstance.h"
@@ -210,6 +212,7 @@ namespace
 
 		void abandon(const wchar_t* step, unsigned long exceptionCode)
 		{
+			faultKey.record();
 			logFault(step, exceptionCode);
 			// audit #669 TD-119: never re-enter a faulted instance, even to
 			// destroy it. A fault during a parameter flush can leave its mutex
@@ -224,6 +227,7 @@ namespace
 			return !instance || guarded(L"destroy", [&] { instance.reset(); });
 		}
 
+		::vst::FaultKey faultKey;
 		VSTPluginInstancePtr instance;
 		std::shared_ptr<VSTPluginInstance::ProcessingWorkspace> workspace;
 	private:
@@ -317,9 +321,12 @@ namespace
 				return;
 			}
 			EditPlugin opening(pluginFileName);
+			const auto file = ConfigFileReference::library(L"", candidateCommand.libraryPath, L"");
+			opening.faultKey = ::vst::FaultKey(file.path, candidateCommand.chunkData, candidateCommand.paramMap);
 			VSTPluginLibrary::LoadResult loaded;
-			if (!opening.guarded(L"load", [&] { loaded = VSTPluginLibrary::load(candidateCommand.libraryPath); })
-				|| !loaded.succeeded())
+			if (!file || opening.faultKey.quarantined() || !opening.guarded(L"load", [&] {
+				loaded = VSTPluginLibrary::load(candidateCommand.libraryPath, &file.path);
+			}) || !loaded.succeeded())
 			{
 				sendFailure(pipe, ReplyStatus::PluginFailed, L"The plug-in library could not be loaded.", options_.frameTimeoutMs);
 				return;
@@ -363,6 +370,8 @@ namespace
 					step = L"restore";
 					message = L"The plug-in refused its saved state.";
 				}
+				if (result.containedByInstance)
+					opening.faultKey.record();
 				if (result.containedByInstance && candidate->setupFault().result)
 				{
 					// Preserve the code the session's SEH guard reports for an
@@ -389,6 +398,7 @@ namespace
 			}
 			command = std::move(candidateCommand);
 			instance = std::move(candidate);
+			plugin.faultKey = std::move(opening.faultKey);
 			plugin.workspace = std::move(opening.workspace);
 		}
 

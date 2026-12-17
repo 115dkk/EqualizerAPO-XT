@@ -54,8 +54,13 @@ LineOutcome VSTPluginFilterFactory::createFilter(const wstring& configPath, wstr
 		if (library == nullptr)
 			return LineOutcome::malformed(L"expected Library followed by the path of a plugin");
 
-		bool create = true;
+		vst::FaultKey key;
 		if (mode == Mode::LoadBinary)
+			key = vst::FaultKey(file.path, pluginCommand.chunkData, pluginCommand.paramMap);
+		// audit #669 TD-90: skip even module initialization on a hit. Keep
+		// the filter so the same channel selection passes through unchanged.
+		bool create = true;
+		if (mode == Mode::LoadBinary && !key.quarantined())
 		{
 			create = false;
 			TraceF(L"Adding VST plugin %s", library->getLibPath().c_str());
@@ -94,10 +99,10 @@ LineOutcome VSTPluginFilterFactory::createFilter(const wstring& configPath, wstr
 			if (pluginCommand.hasBusContract && (mode == Mode::ParseOnly || library->isVST3()))
 				filter = makeFilter<VSTPluginFilter>(library, pluginCommand.chunkData,
 					pluginCommand.paramMap, pluginCommand.busContract,
-					pluginCommand.inputChannels, pluginCommand.outputChannels);
+					pluginCommand.inputChannels, pluginCommand.outputChannels, std::move(key));
 			else
 				filter = makeFilter<VSTPluginFilter>(library, pluginCommand.chunkData,
-					pluginCommand.paramMap, pluginCommand.stereoInput);
+					pluginCommand.paramMap, pluginCommand.stereoInput, std::move(key));
 		}
 	}
 

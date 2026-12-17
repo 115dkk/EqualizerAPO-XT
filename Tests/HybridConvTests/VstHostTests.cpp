@@ -333,6 +333,53 @@ TEST_CASE(VstHostTests, testStateRestoreFailureIsReported)
 }
 
 #ifndef __SANITIZE_ADDRESS__
+TEST_CASE(VstHostTests, onlyTheSameFileAndStateAreSkippedAfterAFault)
+{
+	test::TestDirectory files(L"VstQuarantine");
+	const wstring path = files.trackFile(L"Quarantine.dll");
+	harness.require(CopyFileW((exeDirectory() + L"\\TestVst2Plugin.dll").c_str(), path.c_str(), FALSE) != FALSE,
+		"a private VST2 fixture can be replaced between loads");
+	const auto load = [&](const wstring& name, const wstring& state, bool fault, bool skipped = false) {
+		VSTPluginFilterFactory factory;
+		wstring command = L"VSTPlugin", parameters = L"Library \"" + name + L"\"" + state;
+		auto line = factory.createFilter(L"quarantine.txt", command, parameters);
+		harness.require(line.filters.size() == 1, "a quarantined plug-in keeps its filter");
+		if (skipped)
+			harness.expectTrue(GetModuleHandleW(name.c_str()) == nullptr, "quarantine skips loading the DLL itself");
+		if (fault)
+			SetEnvironmentVariableW(L"EAPO_TEST_VST_METADATA", L"prepare");
+		else if (state.find(L"ChunkData") == wstring::npos)
+			SetEnvironmentVariableW(L"EAPO_TEST_VST_METADATA", L"untouched-name");
+		line.filters.front()->initialize(48000.0f, 4, {L"L", L"R"});
+		SetEnvironmentVariableW(L"EAPO_TEST_VST_METADATA", nullptr);
+		double in = 1.0, left = 0.0, right = 0.0;
+		double* inputs[] = {&in, &in};
+		double* outputs[] = {&left, &right};
+		line.filters.front()->process(outputs, inputs, 1);
+		return left;
+	};
+	const wstring settings = L" Gain 0.25 Bypass 0";
+	harness.expectNear(load(path, settings, true), 1.0, 0.0, "the first fault passes audio through");
+	harness.expectNear(load(files.path() + L"\\QUARANTINE.dll", L" Bypass 0 Gain 0.25", false, true), 1.0, 0.0,
+		"path case and parameter order do not permit a retry");
+	harness.expectNear(load(path, L" Gain 0.5 Bypass 0", false), 0.5, 0.0, "a new gain permits a retry");
+	const wstring chunk = L" ChunkData " + encodeChunk({kChunkMagic, kChunkVersion, 0.125f, 0.0f});
+	harness.expectNear(load(path, chunk, true), 1.0, 0.0, "a chunk fault is contained");
+	harness.expectNear(load(path, chunk, false, true), 1.0, 0.0, "an identical chunk is skipped");
+	harness.expectNear(load(path, L" ChunkData " + encodeChunk({kChunkMagic, kChunkVersion, 0.75f, 0.0f}), false),
+		0.75, 0.0, "changed chunk bytes permit a retry");
+	{
+		winutil::UniqueHandle file(CreateFileW(path.c_str(), FILE_WRITE_ATTRIBUTES | FILE_READ_ATTRIBUTES,
+			FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr));
+		FILETIME time{};
+		harness.require(file && GetFileTime(file.get(), nullptr, nullptr, &time), "the module timestamp is available");
+		++time.dwHighDateTime;
+		harness.require(SetFileTime(file.get(), nullptr, nullptr, &time) != FALSE, "the module timestamp changes");
+	}
+	harness.expectNear(load(path, settings, false), 0.25, 0.0, "a changed module permits a retry");
+	files.removeAll();
+}
+
 TEST_CASE(VstHostTests, anInitializationFaultNeverCallsTheVst2CloseEntry)
 {
 	auto library = loadScenarioLibrary();
@@ -395,6 +442,7 @@ TEST_CASE(VstHostTests, testEngineFaultContainment)
 {
 	auto library = VSTPluginLibrary::getInstance(exeDirectory() + L"\\TestVst2Plugin.dll");
 	harness.require(VSTPluginLibrary::load(library->getLibPath()).succeeded(), "engine fault fixture loads");
+	float faultGain = 0.125f;
 	for (const wchar_t* mode : {L"process", L"prepare", L"state"})
 	{
 		FILE* logFile = nullptr;
@@ -402,7 +450,9 @@ TEST_CASE(VstHostTests, testEngineFaultContainment)
 		Logging::useStream(logFile, false, true, false);
 		SetEnvironmentVariableW(L"EAPO_TEST_VST_METADATA", mode);
 		{
-			VSTPluginFilter filter(library, encodeChunk({kChunkMagic, kChunkVersion, 0.5f, 0.0f}), {});
+			// audit #669 TD-90: these fault modes share one DLL, so each needs a distinct state.
+			VSTPluginFilter filter(library, encodeChunk({kChunkMagic, kChunkVersion, faultGain, 0.0f}), {});
+			faultGain += 0.125f;
 			filter.initialize(48000.0f, 4, {L"L", L"R"});
 			SetEnvironmentVariableW(L"EAPO_TEST_VST_METADATA", nullptr);
 			double inLeft[] = {0.25, 0.5, 0.75, 1.0}, inRight[] = {-0.25, -0.5, -0.75, -1.0};

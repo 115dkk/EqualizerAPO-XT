@@ -26,6 +26,7 @@
 #include "engine/IFilter.h"
 #include "runtime/memory/AlignedMemory.h"
 #include "filters/VSTChannelPlan.h"
+#include "vst/FaultQuarantine.h"
 #include "vst/InstanceBringUp.h"
 #include "vst/VSTPluginLibrary.h"
 
@@ -34,11 +35,12 @@ class VSTPluginFilter : public IFilter
 {
 public:
 	VSTPluginFilter(std::shared_ptr<VSTPluginLibrary> library, std::wstring chunkData, const std::unordered_map<std::wstring, float>& paramMap,
-		bool stereoInput = false);
+		bool stereoInput = false, vst::FaultKey key = {});
 	VSTPluginFilter(std::shared_ptr<VSTPluginLibrary> library, std::wstring chunkData,
 		const std::unordered_map<std::wstring, float>& paramMap, VST3BusContract busContract,
 		std::vector<std::wstring> inputChannels = std::vector<std::wstring>(),
-		std::vector<std::wstring> outputChannels = std::vector<std::wstring>());
+		std::vector<std::wstring> outputChannels = std::vector<std::wstring>(),
+		vst::FaultKey key = {});
 	~VSTPluginFilter();
 
 	bool getInPlace() override {return false;}
@@ -92,6 +94,7 @@ private:
 
 	std::shared_ptr<VSTPluginLibrary> library;
 	std::wstring libPath;
+	vst::FaultKey faultKey;
 	std::wstring chunkData;
 	std::unordered_map<std::wstring, float> paramMap;
 	size_t channelCount = 0;

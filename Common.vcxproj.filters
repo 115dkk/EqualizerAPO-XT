@@ -374,6 +374,9 @@
     <ClInclude Include="vst\PluginCallGuard.h">
       <Filter>vst</Filter>
     </ClInclude>
+    <ClInclude Include="vst\FaultQuarantine.h">
+      <Filter>vst</Filter>
+    </ClInclude>
     <ClInclude Include="vst\InstanceBringUp.h">
       <Filter>vst</Filter>
     </ClInclude>
@@ -838,6 +841,9 @@
       <Filter>vst</Filter>
     </ClCompile>
     <ClCompile Include="vst\PluginUiThread.cpp">
+      <Filter>vst</Filter>
+    </ClCompile>
+    <ClCompile Include="vst\FaultQuarantine.cpp">
       <Filter>vst</Filter>
     </ClCompile>
     <ClCompile Include="vst\InstanceBringUp.cpp">

@@ -26,6 +26,7 @@
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <psapi.h>
 #include "vst/VSTChunkBase64.h"
 
 #include "vst/VSTPluginLibrary.h"
@@ -590,6 +591,51 @@ TEST_CASE(Vst3HostTests, bringUpRetainsTheInitializationExceptionText)
 }
 
 #ifndef __SANITIZE_ADDRESS__
+TEST_CASE(Vst3HostTests, repeatedLoadsOfTheSameFaultingLineLeakOnlyOneAllocation)
+{
+	const auto library = loadScenarioLibrary(L"FaultAllocationBundle.vst3", testvst3::mode::faultAllocation);
+	const auto attempts = reinterpret_cast<int (*)()>(GetProcAddress(
+		GetModuleHandleW(testvst3::mode::faultAllocation), "GetAllocationAttempts"));
+	harness.require(attempts != nullptr, "the fixture counts initialization attempts");
+	struct Usage { SIZE_T bytes; DWORD handles; };
+	const auto measure = [&harness] {
+		PROCESS_MEMORY_COUNTERS_EX counters{};
+		DWORD handles = 0;
+		harness.require(GetProcessMemoryInfo(GetCurrentProcess(),
+			reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&counters), sizeof(counters)) != FALSE
+			&& GetProcessHandleCount(GetCurrentProcess(), &handles), "process counters are available");
+		return Usage{counters.PrivateUsage, handles};
+	};
+	VSTPluginFilterFactory factory;
+	wstring command = L"VSTPlugin";
+	wstring parameters = L"Library \"" + library->getLibPath() + L"\"";
+	const Usage before = measure();
+	Usage after{};
+	for (int n = 1; n <= 200; ++n)
+	{
+		{
+			auto line = factory.createFilter(L"fault-reload.txt", command, parameters);
+			harness.require(line.filters.size() == 1, "a faulting line still produces a filter");
+			line.filters.front()->initialize(48000.0f, 4, {L"L", L"R"});
+			double in = 0.25, outLeft = 0.0, outRight = 0.0;
+			double* inputs[] = {&in, &in};
+			double* outputs[] = {&outLeft, &outRight};
+			line.filters.front()->process(outputs, inputs, 1);
+			harness.expectTrue(outLeft == in && outRight == in, "a repeated fault passes both channels through");
+		}
+		if (n % 50 == 0)
+		{
+			after = measure();
+			std::printf("VST reloads=%d private=%zu -> %zu bytes/reload=%.2f handles=%lu -> %lu attempts=%d\n",
+				n, before.bytes, after.bytes, (static_cast<double>(after.bytes) - before.bytes) / n,
+				before.handles, after.handles, attempts());
+		}
+	}
+	harness.expectEqual(attempts(), 1, "200 unchanged reloads initialize the faulting plug-in once");
+	harness.expectTrue(after.bytes < before.bytes + 3 * 4 * 1024 * 1024,
+		"200 unchanged reloads grow private bytes by less than 12 MiB");
+}
+
 TEST_CASE(Vst3HostTests, aPrepareFaultNeverCallsVst3TerminateOrRelease)
 {
 	for (const wchar_t* mode : {testvst3::mode::throwPrepare, testvst3::mode::faultPrepare})

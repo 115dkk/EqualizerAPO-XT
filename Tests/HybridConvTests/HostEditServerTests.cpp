@@ -352,6 +352,22 @@ wstring savedState(test::Harness& harness, EditServerFixture& fixture, const wst
 }
 
 #ifndef __SANITIZE_ADDRESS__
+TEST_CASE(HostEditServerTests, openSkipsAStateThatFaultedDuringTheNameQuery)
+{
+	EditServerFixture fixture;
+	const wstring path = pathutil::exeDirectory() + L"\\TestVst2Plugin.dll";
+	SetEnvironmentVariableW(L"EAPO_TEST_VST_METADATA", L"name-query");
+	EditClient client = openFixture(harness, fixture, path, L" Gain 0.375", ReplyStatus::PluginFailed);
+	SetEnvironmentVariableW(L"EAPO_TEST_VST_METADATA", nullptr);
+	const auto open = [&](const wstring& state) {
+		return requireExchange(harness, client, static_cast<uint32_t>(RequestKind::Open),
+			encodeOpenRequest({48000.0, 2, 0, toWire(commandText(path, state))}), "retry Open");
+	};
+	expectStatus(harness, open(L" Gain 0.375"), ReplyStatus::PluginFailed, "the same Open is quarantined");
+	expectStatus(harness, open(L" Gain 0.25"), ReplyStatus::Ok, "changed Open state permits a retry");
+	closeSession(harness, client);
+}
+
 TEST_CASE(HostEditServerTests, faultsDuringRestoreAndSetLeaveTheServerAvailable)
 {
 	EditServerFixture fixture;
@@ -377,6 +393,9 @@ TEST_CASE(HostEditServerTests, faultsDuringRestoreAndSetLeaveTheServerAvailable)
 		const Frame read = requireExchange(harness, failed, static_cast<uint32_t>(RequestKind::Read),
 			encodeReadRequest(), "Read after fault");
 		expectStatus(harness, read, ReplyStatus::NotOpen, "the faulted instance is no longer accessible");
+		const OpenRequest retry{48000.0, 2, 0, toWire(commandText(path, state))};
+		expectStatus(harness, requireExchange(harness, failed, static_cast<uint32_t>(RequestKind::Open),
+			encodeOpenRequest(retry), "repeat Open"), ReplyStatus::PluginFailed, "a fault blocks the same Open");
 		closeSession(harness, failed);
 		EditClient healthy = openFixture(harness, fixture, normal, state, ReplyStatus::Ok);
 		closeSession(harness, healthy);

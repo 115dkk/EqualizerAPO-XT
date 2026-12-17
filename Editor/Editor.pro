@@ -333,6 +333,7 @@ SOURCES += main.cpp\
 	../filters/VSTPluginFilter.cpp \
 	../filters/VSTPluginFilterFactory.cpp \
 	../vst/PluginUiThread.cpp \
+	../vst/FaultQuarantine.cpp \
 	../vst/InstanceBringUp.cpp \
 	../vst/PanelOpening.cpp \
 	../vst/VSTPluginInstance.cpp \
@@ -779,6 +780,7 @@ HEADERS  += \
 	../filters/VSTPluginFilterFactory.h \
 	../vst/PluginUiThread.h \
 	../vst/PluginCallGuard.h \
+	../vst/FaultQuarantine.h \
 	../vst/InstanceBringUp.h \
 	../vst/PanelOpening.h \
 	../vst/VSTPluginInstance.h \

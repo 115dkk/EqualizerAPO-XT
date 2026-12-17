@@ -26,6 +26,7 @@
 #include <limits>
 #include <new>
 #include "services/logging/Logging.h"
+#include "services/security/ConfigFileReference.h"
 #include "audio/ChannelLayout.h"
 #include "engine/LatencyMath.h"
 #include "vst/PluginCallGuard.h"
@@ -50,15 +51,17 @@ std::vector<std::wstring> channelNameSlice(const std::vector<std::wstring>& chan
 }
 
 VSTPluginFilter::VSTPluginFilter(std::shared_ptr<VSTPluginLibrary> library, std::wstring chunkData, const std::unordered_map<std::wstring, float>& paramMap,
-	bool stereoInput)
-	: library(library), libPath(library->getLibPath()), chunkData(chunkData), paramMap(paramMap), forceStereoInput(stereoInput)
+	bool stereoInput, vst::FaultKey key)
+	: library(library), libPath(library->getLibPath()), faultKey(std::move(key)),
+	chunkData(chunkData), paramMap(paramMap), forceStereoInput(stereoInput)
 {
 }
 
 VSTPluginFilter::VSTPluginFilter(std::shared_ptr<VSTPluginLibrary> library, std::wstring chunkData,
 	const std::unordered_map<std::wstring, float>& paramMap, VST3BusContract busContract,
-	std::vector<std::wstring> inputChannels, std::vector<std::wstring> outputChannels)
-	: library(library), libPath(library->getLibPath()), chunkData(chunkData), paramMap(paramMap),
+	std::vector<std::wstring> inputChannels, std::vector<std::wstring> outputChannels, vst::FaultKey key)
+	: library(library), libPath(library->getLibPath()), faultKey(std::move(key)),
+	chunkData(chunkData), paramMap(paramMap),
 	busContract(busContract), inputChannels(std::move(inputChannels)), outputChannels(std::move(outputChannels))
 {
 }
@@ -116,6 +119,14 @@ std::vector<std::wstring> VSTPluginFilter::initialize(float sampleRate, unsigned
 	}
 
 	skipProcessing = false;
+	if (faultKey.empty())
+		faultKey = vst::FaultKey(ConfigFileReference::library(L"", libPath, L"").path, chunkData, paramMap);
+	if (faultKey.quarantined())
+	{
+		passThrough(L"The VST plugin %s crashed earlier with this state and was not loaded again; "
+			L"restart the audio service or change the plug-in file or its settings to retry.");
+		return channelNames;
+	}
 
 	InitContext context;
 	if (!createFirstInstance(context, channelNames))
@@ -231,6 +242,8 @@ bool VSTPluginFilter::negotiateInstance(VSTPluginInstance* effect, unsigned targ
 	const auto result = vst::bringUpInstance(*effect, {initialize, &request});
 	if (result)
 		return true;
+	if (result.containedByInstance)
+		faultKey.record();
 	if (result.step == vst::BringUpStep::Negotiate)
 	{
 		LogF(L"The VST plugin %s could not negotiate: %s.", libPath.c_str(), result.reason.c_str());
@@ -293,7 +306,10 @@ bool VSTPluginFilter::readMetadata(VSTPluginInstance& effect, vst::InstanceMetad
 	// loop below. Re-reading allows a broken plugin to change the loop bounds
 	// after the corresponding buffers were sized.
 	if (!vst::bringUpInstance(effect, {false, nullptr, nullptr, &metadata}))
+	{
+		faultKey.record();
 		return passThrough(L"The VST plugin %s crashed while reporting its latency; passing audio through.");
+	}
 	return true;
 }
 
@@ -489,8 +505,11 @@ void VSTPluginFilter::prepareForProcessing(float sampleRate, unsigned maxFrameCo
 		const auto result = vst::bringUpInstance(*effect, {false, nullptr, &setup});
 		if (result)
 			continue;
-		if (result.failure != vst::BringUpFailure::Refused)
+		if (result.containedByInstance)
+		{
+			faultKey.record();
 			passThrough(L"The VST plugin %s crashed while preparing for processing.");
+		}
 		else if (result.step == vst::BringUpStep::Prepare)
 			passThrough(L"The VST plugin %s could not prepare for processing; passing audio through.");
 		else
@@ -736,6 +755,7 @@ void VSTPluginFilter::cleanup()
 	// a fresh fault; cleanup() runs at the start of initialize() and at teardown.
 	if (!reportCrash)
 	{
+		faultKey.record();
 		// audit #669 TD-90: the deferred flag identifies the line, not
 		// which split instance crashed. Do not re-enter any of them.
 		for (const auto& effect : effects)
