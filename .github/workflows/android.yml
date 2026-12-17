@@ -473,6 +473,22 @@ jobs:
       # The .qm files the resource file lists are the ones committed with the
       # .ts files; this job does not run lrelease (the x86_64 host lrelease
       # needs Qt's QML library, which android/qt.lock does not install).
+      # A metadata run exists to write the file after a dependency changed,
+      # which is exactly when the recorded file refuses the new artifacts. So
+      # this run builds without it: the committed file is removed from the
+      # checkout before Gradle starts and written again below. Nothing a
+      # metadata run builds is published; it may not be a beta run.
+      - name: Set the recorded Gradle verification metadata aside (metadata run)
+        if: github.event_name == 'workflow_dispatch' && inputs.gradle_metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$BETA_RELEASE" == "true" ]]; then
+            echo "::error::gradle_metadata builds without dependency verification and cannot be combined with beta_release"
+            exit 1
+          fi
+          rm -f Editor/android/gradle/verification-metadata.xml
+
       - name: Build the Editor APK
         shell: bash
         run: |
@@ -494,6 +510,8 @@ jobs:
       # and lint run on exactly what went into the APK.
       - name: Run the app's unit tests and lint
         shell: bash
+        env:
+          GRADLE_METADATA_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.gradle_metadata }}
         run: |
           set -euo pipefail
           export JAVA_HOME="$JAVA_HOME_21_X64"
@@ -501,7 +519,9 @@ jobs:
           # audit #669 TD-128: Gradle checks nothing when the file is absent,
           # and says nothing about it. androiddeployqt copies it here from
           # Editor/android/gradle with the rest of the package sources.
-          test -f gradle/verification-metadata.xml
+          if [[ "$GRADLE_METADATA_RUN" != "true" ]]; then
+            test -f gradle/verification-metadata.xml
+          fi
           ./gradlew --no-daemon testDebugUnitTest lintDebug
           # Gradle does not say how many tests ran, and a test source set it
           # stopped picking up would pass with none.
@@ -517,8 +537,8 @@ jobs:
       # refuses any of them whose SHA-256 is not the recorded one, in every
       # build above and in the signing step below. After a dependency of
       # Editor/android/build.gradle changes, start this workflow by hand with
-      # gradle_metadata set, take the file from the artifact, read its diff and
-      # commit it.
+      # gradle_metadata set (that run builds without the recorded file, see
+      # above), take the file from the artifact, read its diff and commit it.
       - name: Write the Gradle verification metadata
         if: github.event_name == 'workflow_dispatch' && inputs.gradle_metadata
         shell: bash
