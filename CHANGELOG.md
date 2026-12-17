@@ -83,8 +83,9 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
   ([#670](https://github.com/115dkk/EqualizerAPO-XT/pull/670))
 - **Android beta: plug-in sheets and installs.** Opening one plug-in sheet no
   longer waits for another, a failed read of the host's answer ends the
-  session instead of leaving it out of step, installing a plug-in tells "name
-  already exists" from "not a plug-in", and the engine chooses the Linux or
+  session instead of leaving it out of step, a plug-in install that fails on a
+  file operation records the error number in the log (the sentence on screen
+  is unchanged), and the engine chooses the Linux or
   Windows host by inspecting the file the way the Editor does. Not checked on
   a device.
   ([#670](https://github.com/115dkk/EqualizerAPO-XT/pull/670))
