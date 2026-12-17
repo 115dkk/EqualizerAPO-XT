@@ -24,6 +24,7 @@
 
 #pragma once
 
+#include <exception>
 #include <string>
 #include <vector>
 
@@ -32,6 +33,7 @@
 
 #include "platform/windows/Win32Resource.h"
 #include "platform/windows/WellKnownSids.h"
+#include "services/logging/Logging.h"
 
 namespace winutil::pipes
 {
@@ -103,6 +105,65 @@ namespace winutil::pipes
 		if (!ConvertSidToStringSidW(reinterpret_cast<const TOKEN_USER*>(buffer.data())->User.Sid, text.put()))
 			return std::wstring();
 		return std::wstring(text.get());
+	}
+
+	// audit #669 TD-130: Wine has no Windows integrity boundary and may not
+	// implement named-pipe impersonation. Only Wine bypasses the check.
+	inline bool hostRunsUnderWine() noexcept
+	{
+		static const bool wine = GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "wine_get_version") != nullptr;
+		return wine;
+	}
+
+	inline bool allowHostPipeClient(HANDLE pipe) noexcept
+	{
+		if (hostRunsUnderWine())
+			return true;
+
+		const auto integrity = [](HANDLE token, DWORD& rid) noexcept {
+			struct
+			{
+				TOKEN_MANDATORY_LABEL label;
+				BYTE sid[SECURITY_MAX_SID_SIZE];
+			} buffer = {};
+			DWORD size = 0;
+			if (!GetTokenInformation(token, TokenIntegrityLevel, &buffer, sizeof(buffer), &size))
+				return false;
+			PSID sid = buffer.label.Label.Sid;
+			if (!IsValidSid(sid) || *GetSidSubAuthorityCount(sid) != 1)
+				return false;
+			rid = *GetSidSubAuthority(sid, 0);
+			return true;
+		};
+
+		DWORD hostLevel = MAXDWORD;
+		DWORD clientLevel = MAXDWORD;
+		UniqueHandle host;
+		const bool hostKnown = OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, host.put())
+			&& integrity(host.get(), hostLevel);
+		bool clientKnown = false;
+		DWORD error = hostKnown ? ERROR_SUCCESS : GetLastError();
+		if (ImpersonateNamedPipeClient(pipe))
+		{
+			UniqueHandle client;
+			clientKnown = OpenThreadToken(GetCurrentThread(), TOKEN_QUERY, TRUE, client.put())
+				&& integrity(client.get(), clientLevel);
+			if (!clientKnown)
+				error = GetLastError();
+			// Never log, handle a request or accept another client as this one.
+			if (!RevertToSelf())
+				std::terminate();
+		}
+		else
+			error = GetLastError();
+		if (hostKnown && clientKnown && clientLevel >= hostLevel)
+			return true;
+
+		ULONG pid = 0;
+		GetNamedPipeClientProcessId(pipe, &pid);
+		LogFStatic(L"Engine host: refused pipe client %lu (client integrity %ld, host integrity %ld; -1 means unknown, error %lu)",
+			pid, static_cast<LONG>(clientLevel), static_cast<LONG>(hostLevel), error);
+		return false;
 	}
 
 	// Security attributes built from an SDDL string. The descriptor lives as

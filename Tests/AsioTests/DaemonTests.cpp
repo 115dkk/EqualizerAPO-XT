@@ -47,6 +47,7 @@
 #include "Tests/AsioSupport/Rig.h"
 #include "Tests/FakeAsioDriver/FakeAsio.h"
 #include "Tests/FakeRegistry.h"
+#include "Tests/LowIntegrityPipeClient.h"
 #include "Tests/TestDirectory.h"
 #include "../TestHarness.h"
 
@@ -676,16 +677,18 @@ namespace
 	class PipeSquatter
 	{
 	public:
-		explicit PipeSquatter(const std::wstring& endpoint)
+		explicit PipeSquatter(const std::wstring& endpoint, bool disconnectOnAccept = false)
 			: pipe_(CreateNamedPipeW(eapo::asio::HostNames::pipe(endpoint).c_str(), PIPE_ACCESS_DUPLEX,
 				PIPE_TYPE_MESSAGE | PIPE_READMODE_MESSAGE | PIPE_WAIT, PIPE_UNLIMITED_INSTANCES,
 				sizeof(eapo::asio::HostOpenReply), sizeof(eapo::asio::HostOpenRequest), 0, nullptr)),
 			release_(CreateEventW(nullptr, TRUE, FALSE, nullptr)),
 			doneEvent_(CreateEventW(nullptr, TRUE, FALSE, nullptr))
 		{
-			thread_ = std::thread([this] {
+			thread_ = std::thread([this, disconnectOnAccept] {
 				const bool connected = ConnectNamedPipe(pipe_, nullptr) || GetLastError() == ERROR_PIPE_CONNECTED;
-				if (connected)
+				if (connected && disconnectOnAccept)
+					DisconnectNamedPipe(pipe_);
+				else if (connected)
 				{
 					eapo::asio::HostOpenRequest request;
 					DWORD read = 0;
@@ -801,6 +804,30 @@ namespace
 		link.close(std::move(producer));
 	}
 
+	TEST_CASE(DaemonTests, anImmediateHostDisconnectReportsThePossibleAdministratorConflictToTheDaw)
+	{
+		StreamOptions options;
+		options.daemonEndpoint = L"EAPO.ASIO.test.refusal." + std::to_wstring(GetCurrentProcessId());
+		PipeSquatter server(options.daemonEndpoint, true);
+		harness.require(server.created(), "the refusing server holds the control pipe");
+		wchar_t self[MAX_PATH] = {};
+		GetModuleFileNameW(nullptr, self, MAX_PATH);
+		options.daemonExePath = self;
+		options.readyTimeoutMs = 20000;
+		options.processInput = false;
+		asiotest::Rig<> rig(daemonRig, FakeAsioConfig(), options, {},
+			std::make_unique<DaemonProcessor>(std::make_unique<eapo::asio::Win32HostLink>()));
+		asiotest::HostStub host(asiotest::HostStub::Options{});
+		host.openChannels(0, 2);
+		rig.wrapper->init(nullptr);
+		harness.expectEqual(host.createBuffers(rig.wrapper, 64), ASE_HWMalfunction, "a refused connection fails createBuffers");
+		char message[124] = {};
+		rig.wrapper->getErrorMessage(message);
+		harness.expect(std::string(message).find("administrator") != std::string::npos,
+			std::string("the DAW gets the possible administrator conflict: ") + message);
+		rig.wrapper.reset();
+	}
+
 	TEST_CASE(DaemonTests, testASilentServerTimesOut)
 	{
 		const std::wstring endpoint = L"EAPO.ASIO.test.silent." + std::to_wstring(GetCurrentProcessId());
@@ -871,6 +898,8 @@ namespace
 			return eapo::asio::HostLaunch::parseCommandLine(static_cast<int>(argv.size()), argv.data());
 		};
 
+		harness.expectFalse(parse({L"host", L"--resident"}).editPipe, "a resident host does not request an edit server by default");
+		harness.expect(parse({L"host", L"--linger", L"1000", L"--edit-pipe"}).editPipe, "--edit-pipe requests an edit server");
 		harness.expectEqual(parse({L"host", L"--linger", L"1500"}).lingerMs, 1500u,
 			"a whole linger value in range is accepted");
 		harness.expectEqual(parse({L"host", L"--linger", L"600000"}).lingerMs, 600000u,
@@ -916,7 +945,7 @@ namespace
 		const std::wstring name = HostNames::pipe(options.endpoint);
 		const auto connect = [&] {
 			return winutil::UniqueHandle(CreateFileW(name.c_str(), GENERIC_READ | GENERIC_WRITE,
-				0, nullptr, OPEN_EXISTING, FILE_FLAG_OVERLAPPED, nullptr));
+				0, nullptr, OPEN_EXISTING, FILE_FLAG_OVERLAPPED | SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION, nullptr));
 		};
 		const bool listening = waitForPipe(options.endpoint);
 		const ULONGLONG deadline = GetTickCount64() + 20000;
@@ -958,10 +987,16 @@ namespace
 		eapo::asio::HostControlOptions serverOptions;
 		serverOptions.endpoint = endpoint;
 		serverOptions.resident = true;
+		// Keep a read timeout from masquerading as an integrity refusal.
+		serverOptions.transferTimeoutMs = 60000;
 		eapo::asio::HostControlServer server(serverOptions, activity,
 			[&rings](eapo::asio::HostOpenRequest request) {return rings.open(request);});
 		std::thread serverThread([&server] {server.run();});
 		harness.require(waitForPipe(endpoint), "the real host control server starts listening");
+		eapo::asio::HostOpenRequest request;
+		const auto low = test::tryLowIntegrityPipe(eapo::asio::HostNames::pipe(endpoint), &request, sizeof(request));
+		harness.expect(low.disconnected(), "the control server closes without replying to Low: open " + std::to_string(low.openError)
+			+ ", exchange " + std::to_string(low.exchangeError) + ", read-only " + std::to_string(low.readOnly));
 
 		wchar_t self[MAX_PATH] = {};
 		GetModuleFileNameW(nullptr, self, MAX_PATH);
@@ -982,10 +1017,11 @@ namespace
 		harness.expectEqual(server.lingerMs(), eapo::asio::maxHostLingerMs, "a client linger is clamped to the documented maximum");
 		// The server counts a handoff after it finishes a connection, which
 		// can be after this thread's close returns; wait for the second one.
-		const ULONGLONG handoffDeadline = GetTickCount64() + 5000;
-		while (server.instanceHandoffs() < 2 && GetTickCount64() < handoffDeadline)
+		constexpr uint64_t expectedHandoffs = 3; // One refusal, then two stream opens.
+		const ULONGLONG handoffDeadline = GetTickCount64() + 20000;
+		while (server.instanceHandoffs() < expectedHandoffs && GetTickCount64() < handoffDeadline)
 			Sleep(1);
-		harness.expect(server.instanceHandoffs() >= 2, "each next pipe instance existed before the connected one closed");
+		harness.expect(server.instanceHandoffs() >= expectedHandoffs, "each next pipe instance existed before the connected one closed");
 		server.requestStop();
 		serverThread.join();
 		rings.stop();

@@ -780,6 +780,11 @@ int HostEditServer::run() noexcept
 		}
 		if (!connected)
 			continue;
+		if (!winutil::pipes::allowHostPipeClient(pipe.get()))
+		{
+			DisconnectNamedPipe(pipe.get());
+			continue;
+		}
 
 		if (activeSessions_.load(std::memory_order_acquire) >= maxEditSessions)
 		{

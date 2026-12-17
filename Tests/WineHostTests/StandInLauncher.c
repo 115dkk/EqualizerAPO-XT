@@ -184,7 +184,8 @@ static int writePidFile(const char* path, pid_t pid)
 
 static int runHost(int argc, char** argv, const char* payload)
 {
-	if (argc != 6 || strcmp(argv[2], "--endpoint") != 0 || strcmp(argv[4], "--linger") != 0)
+	if (argc != 7 || strcmp(argv[2], "--endpoint") != 0 || strcmp(argv[4], "--linger") != 0
+		|| strcmp(argv[6], "--edit-pipe") != 0)
 	{
 		fprintf(stderr, "stand-in launcher: invalid host arguments\n");
 		return 2;

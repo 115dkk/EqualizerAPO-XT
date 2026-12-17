@@ -99,6 +99,7 @@
     <ClInclude Include="..\FakeAsioDriver\FakeAsioControl.h" />
     <ClInclude Include="..\TestHarness.h" />
     <ClInclude Include="..\TestDirectory.h" />
+    <ClInclude Include="..\LowIntegrityPipeClient.h" />
   </ItemGroup>
   <Import Project="..\..\asio\AsioCoreSources.props" />
   <Import Project="..\..\asio\AsioInProcSources.props" />

@@ -62,6 +62,8 @@ namespace eapo::asio::HostLaunch
 			}
 			else if (key == residentFlag)
 				arguments.resident = true;
+			else if (key == editPipeFlag)
+				arguments.editPipe = true;
 			else
 				LogFStatic(L"ASIO host: ignoring unknown command-line argument %s", key.c_str());
 		}

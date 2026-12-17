@@ -133,6 +133,9 @@
     <ClInclude Include="..\TestVst3Plugin\TestVst3Protocol.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="..\LowIntegrityPipeClient.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="..\TestDirectory.h">
       <Filter>Header Files</Filter>
     </ClInclude>

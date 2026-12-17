@@ -22,6 +22,7 @@
 #include <windows.h>
 
 #include "../TestHarness.h"
+#include "Tests/LowIntegrityPipeClient.h"
 #include "Tests/Vst3Bundle.h"
 #include "Tests/TestVst3Plugin/TestVst3Protocol.h"
 #include "asio/HostEditServer.h"
@@ -102,7 +103,7 @@ public:
 		while (GetTickCount64() < deadline)
 		{
 			winutil::UniqueHandle pipe(CreateFileW(pipeName.c_str(), GENERIC_READ | GENERIC_WRITE,
-				0, nullptr, OPEN_EXISTING, 0, nullptr));
+				0, nullptr, OPEN_EXISTING, SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION, nullptr));
 			if (pipe)
 				return EditClient(std::move(pipe));
 			WaitNamedPipeW(pipeName.c_str(), 50);
@@ -421,6 +422,25 @@ TEST_CASE(HostEditServerTests, beforeHelloTheServerRejectsAnOversizedHeaderWitho
 	closeSession(harness, next);
 }
 
+TEST_CASE(HostEditServerTests, theEditServerRefusesLowerIntegrityAndStillAnswersANormalClient)
+{
+	EditServerFixture fixture;
+	const wstring name = eapo::asio::HostNames::pipe(fixture.endpoint) + L".edit";
+	const ULONGLONG deadline = GetTickCount64() + 20000;
+	while (!WaitNamedPipeW(name.c_str(), 20) && GetTickCount64() < deadline)
+		Sleep(10);
+	const auto payload = encodeHelloRequest();
+	harness.require(payload.has_value(), "the low-integrity client's Hello payload encodes");
+	auto frame = encodeFrame(static_cast<uint32_t>(RequestKind::Hello), *payload);
+	harness.require(frame.has_value(), "the low-integrity client's Hello encodes");
+	const auto low = test::tryLowIntegrityPipe(name, frame->data(), static_cast<DWORD>(frame->size()));
+	harness.expect(low.disconnected(), "the edit server closes without replying to Low: open " + std::to_string(low.openError)
+		+ ", exchange " + std::to_string(low.exchangeError) + ", read-only " + std::to_string(low.readOnly));
+	EditClient normal = fixture.connect();
+	hello(harness, normal);
+	closeSession(harness, normal);
+}
+
 TEST_CASE(HostEditServerTests, anotherClientCanConnectWhileTheServerFinishesARefusal)
 {
 	EditServerFixture fixture;
@@ -440,7 +460,7 @@ TEST_CASE(HostEditServerTests, anotherClientCanConnectWhileTheServerFinishesARef
 	harness.require(fixture.waitForSessions(3, 20000), "three sessions remain active");
 	const wstring name = eapo::asio::HostNames::pipe(fixture.endpoint) + L".edit";
 	EditClient next(winutil::UniqueHandle(CreateFileW(name.c_str(), GENERIC_READ | GENERIC_WRITE,
-		0, nullptr, OPEN_EXISTING, 0, nullptr)));
+		0, nullptr, OPEN_EXISTING, SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION, nullptr)));
 	const DWORD error = next ? ERROR_SUCCESS : GetLastError();
 	const bool connected = static_cast<bool>(next);
 	next.close(); // Leave before the accept thread calls ConnectNamedPipe.

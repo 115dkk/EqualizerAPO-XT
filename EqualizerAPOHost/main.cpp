@@ -11,6 +11,7 @@
 	arguments and assembles those parts.
 */
 
+#include <optional>
 #include <thread>
 
 #include "EqualizerAPOHost/Keepalive.h"
@@ -18,6 +19,7 @@
 #include "asio/HostEditServer.h"
 #include "asio/HostLaunch.h"
 #include "asio/StreamHost.h"
+#include "platform/windows/NamedPipeSecurity.h"
 #include "services/logging/Logging.h"
 #include "services/registry/WindowsRegistry.h"
 #include "vst/PluginResidency.h"
@@ -52,10 +54,17 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int)
 		// HostControlServer calls this handler inside catch (...) and answers
 		// the client with a failure reply.
 		[&streams](eapo::asio::HostOpenRequest request) {return streams.open(request);});
-	eapo::asio::HostEditOptions editOptions;
-	editOptions.endpoint = arguments.endpoint;
-	eapo::asio::HostEditServer editServer(editOptions, activity);
-	std::jthread editThread([&editServer] { editServer.run(); });
+	if (winutil::pipes::hostRunsUnderWine())
+		LogFStatic(L"Engine host: running under Wine, skipping pipe client integrity checks");
+	std::optional<eapo::asio::HostEditServer> editServer;
+	std::jthread editThread;
+	if (arguments.editPipe)
+	{
+		eapo::asio::HostEditOptions editOptions;
+		editOptions.endpoint = arguments.endpoint;
+		editServer.emplace(editOptions, activity);
+		editThread = std::jthread([&editServer] { editServer->run(); });
+	}
 
 	int result;
 	{
@@ -65,8 +74,11 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int)
 		std::jthread keepalive = startKeepalive(activity);
 		result = server.run();
 	}
-	editServer.requestStop();
-	editThread.join();
+	if (editServer)
+	{
+		editServer->requestStop();
+		editThread.join();
+	}
 	streams.stop();
 	ReleaseMutex(owner.get());
 	return result;

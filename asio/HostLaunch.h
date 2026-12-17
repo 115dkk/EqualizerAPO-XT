@@ -18,6 +18,7 @@ namespace eapo::asio::HostLaunch
 	inline constexpr wchar_t endpointFlag[] = L"--endpoint";
 	inline constexpr wchar_t lingerFlag[] = L"--linger";
 	inline constexpr wchar_t residentFlag[] = L"--resident";
+	inline constexpr wchar_t editPipeFlag[] = L"--edit-pipe";
 	inline constexpr uint32_t defaultLingerMs = 60000;
 	inline constexpr uint32_t maxLingerMs = 10u * 60u * 1000u;
 
@@ -26,6 +27,7 @@ namespace eapo::asio::HostLaunch
 		std::wstring endpoint;
 		uint32_t lingerMs = defaultLingerMs;
 		bool resident = false;
+		bool editPipe = false;
 	};
 
 	struct LaunchResult

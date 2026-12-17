@@ -480,7 +480,7 @@ void Runtime::ensureHost()
 		return;
 	host.stop();
 	host.start({locations.native + "/libvst_wine.so", "C:\\app\\H.exe", "--endpoint", hostEndpoint,
-		"--linger", "1000"}, env, locations.payload + "/wine-prefix/drive_c", hostLog, -1, -1, true);
+		"--linger", "1000", "--edit-pipe"}, env, locations.payload + "/wine-prefix/drive_c", hostLog, -1, -1, true);
 }
 
 Runtime::~Runtime()
