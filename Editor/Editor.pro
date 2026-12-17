@@ -846,6 +846,7 @@ HEADERS  += \
 	widgets/SkinComboBox.h \
 	widgets/cards/ChannelCardEditor.h \
 	widgets/cards/ChannelSelectionModel.h \
+	widgets/cards/ConvolutionReadout.h \
 	widgets/cards/ConvolutionFileInfo.h \
 	widgets/cards/ConvolutionCardEditor.h \
 	widgets/cards/SubwooferRoutingCardEditor.h \

@@ -69,7 +69,6 @@ private slots:
 private:
 	unsigned currentDeviceSampleRate() const;
 	void updateFileInfo();
-	void showAudioServiceProblem(const QString& problem);
 	void rebuildRoutingView();
 	void updateRoutingSummary();
 

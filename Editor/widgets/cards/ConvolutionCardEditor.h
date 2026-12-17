@@ -35,7 +35,6 @@ private slots:
 private:
 	unsigned currentDeviceSampleRate() const;
 	void updateFileInfo();
-	void showAudioServiceProblem(const QString& problem);
 
 	FilterTable* filterTable = nullptr;
 	FileReferenceController* reference = nullptr;

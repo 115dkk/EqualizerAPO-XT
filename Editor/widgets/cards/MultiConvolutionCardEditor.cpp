@@ -52,7 +52,7 @@
 #include "ReferenceCardView.h"
 #include "FileReferenceController.h"
 #include "services/registry/IRegistry.h"
-#include "audio/io/SndfileRAII.h"
+#include "ConvolutionReadout.h"
 
 MultiConvolutionCardEditor::MultiConvolutionCardEditor(FilterTable* filterTable,
 	const std::vector<MultiConvolutionCommand::Mapping>& mappings,
@@ -306,106 +306,46 @@ unsigned MultiConvolutionCardEditor::currentDeviceSampleRate() const
 
 void MultiConvolutionCardEditor::updateFileInfo()
 {
-	const QString absolute = reference->resolvedAbsolutePath();
-	ReferenceCardState state = reference->describe(tr("No file selected"));
 	fileChannelCount = 0;
-	bool offerImport = false;
-	bool askAudioService = false;
 	// The readout and the audio-service question need the file; while the
 	// card is checking whether it exists, neither is asked.
-	if (!state.missing && !state.checking)
-	{
-		QFileInfo fileInfo(absolute);
-			SF_INFO sfInfo = {};
-			sndfile::Handle file(openSndfile(state.fullPath, SFM_READ, &sfInfo));
-			if (!file)
-			{
-				state.statusText = tr("Unsupported file format");
-				state.statusSeverity = ReferenceCardState::Severity::Critical;
-			}
-			else
-			{
-				const int sampleRate = sfInfo.samplerate;
-				const double lengthMs = sampleRate > 0 ? sfInfo.frames * 1000.0 / sampleRate : 0.0;
-				// The channel count doubles as the routing view's source-port
-				// list: every file channel becomes a mappable input.
-				state.readout << tr("%1 ms").arg(QString::number(lengthMs, 'f', 1))
-					<< tr("%1 samples").arg(static_cast<qlonglong>(sfInfo.frames))
-					<< tr("%1 Hz").arg(sampleRate)
-					<< tr("%1 ch").arg(sfInfo.channels);
-				fileChannelCount = sfInfo.channels;
-				const unsigned deviceRate = currentDeviceSampleRate();
-				if (deviceRate != 0 && static_cast<unsigned>(sampleRate) != deviceRate)
-				{
-					state.statusText = tr("Sample rate does not match the device (%1 Hz)").arg(deviceRate);
-					state.statusSeverity = ReferenceCardState::Severity::Warning;
-				}
-				else
-				{
-					// A mapping that references a channel the file does not have
-					// contributes silence; surface it before the user wonders why
-					// an ear stays quiet.
-					unsigned highest = 0;
-					bool any = false;
-					for (const MultiConvolutionCommand::Mapping& mapping : mappings)
-						for (const MultiConvolutionCommand::IrChannelRef& ref : mapping.irChannels)
-						{
-							highest = std::max(highest, ref.channel);
-							any = true;
-						}
-					if (any && (int)highest >= fileChannelCount)
-					{
-						state.statusText = tr("Mapping references channel %1, but the file has %2 channels").arg(highest).arg(fileChannelCount);
-						state.statusSeverity = ReferenceCardState::Severity::Warning;
-					}
-				}
-			}
-
-			// See ConvolutionCardEditor: the audio service only holds rights
-			// inside the config directory. The offscreen gallery's policy skips
-			// the probe.
-			if (FileReferenceController::checksAudioService())
-			{
-				// The audio-service verdict arrives later (showAudioServiceProblem).
-				askAudioService = true;
-				const QString configDir = QDir::cleanPath(QFileInfo(filterTable->getConfigPath()).absolutePath());
-				const QString fileDir = QDir::cleanPath(fileInfo.absolutePath());
-				if (!configDir.isEmpty() && !fileDir.startsWith(configDir, Qt::CaseInsensitive))
-					offerImport = true;
-			}
-	}
-
-	const bool locate = state.missing && !reference->writtenPath().isEmpty();
-	chooseButton->setText(locate ? tr("Locate...") : QString());
-	chooseButton->setToolTip(locate ? tr("Locate the missing file") : tr("Select impulse response file"));
-
-	shownState = state;
-	view->setState(state);
-	importButton->setVisible(offerImport);
-	rebuildRoutingView();
+	// See ConvolutionCardEditor: the audio service only holds rights
+	// inside the config directory. The offscreen gallery's policy skips
+	// the probe.
+	// The audio-service verdict arrives later (showAudioServiceProblem).
 	// The presence answer (audit #467 TD-59) describes the card again.
-	if (state.checking)
-	{
-		reference->askNothing();
-		reference->askPresence([this]() { updateFileInfo(); });
-	}
-	else if (askAudioService)
-		reference->askAudioService(state.fullPath, filterTable->getConfigPath(),
-			[this](const QString& problem) { showAudioServiceProblem(problem); });
-	else
-		reference->askNothing();
-}
-
-// See ConvolutionCardEditor: the problem outranks the readout's warnings and
-// offers the import.
-void MultiConvolutionCardEditor::showAudioServiceProblem(const QString& problem)
-{
-	if (problem.isEmpty())
-		return;
-	shownState.statusText = problem;
-	shownState.statusSeverity = ReferenceCardState::Severity::Critical;
-	view->setState(shownState);
-	importButton->setVisible(true);
+	// See ConvolutionCardEditor: the problem outranks the readout's warnings and
+	// offers the import.
+	updateConvolutionReadout(reference, filterTable, view, shownState, chooseButton, importButton,
+		currentDeviceSampleRate(), {tr("No file selected"), tr("Unsupported file format"),
+			tr("%1 ms"), tr("%1 samples"), tr("%1 Hz"), tr("Sample rate does not match the device (%1 Hz)"),
+			tr("Locate..."), tr("Locate the missing file"), tr("Select impulse response file")},
+		[this]() { updateFileInfo(); },
+		[this](ReferenceCardState& state, int channels) {
+			// The channel count doubles as the routing view's source-port
+			// list: every file channel becomes a mappable input.
+			state.readout << tr("%1 ch").arg(channels);
+			fileChannelCount = channels;
+		},
+		[this](ReferenceCardState& state) {
+			// A mapping that references a channel the file does not have
+			// contributes silence; surface it before the user wonders why
+			// an ear stays quiet.
+			unsigned highest = 0;
+			bool any = false;
+			for (const MultiConvolutionCommand::Mapping& mapping : mappings)
+				for (const MultiConvolutionCommand::IrChannelRef& ref : mapping.irChannels)
+				{
+					highest = std::max(highest, ref.channel);
+					any = true;
+				}
+			if (any && (int)highest >= fileChannelCount)
+			{
+				state.statusText = tr("Mapping references channel %1, but the file has %2 channels").arg(highest).arg(fileChannelCount);
+				state.statusSeverity = ReferenceCardState::Severity::Warning;
+			}
+		},
+		[this]() { rebuildRoutingView(); });
 }
 
 #include "FilterCardEditorRegistry.h"
