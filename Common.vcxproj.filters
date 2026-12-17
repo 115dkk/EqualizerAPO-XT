@@ -410,6 +410,9 @@
     <ClInclude Include="vst\VST3MemoryStream.h">
       <Filter>vst</Filter>
     </ClInclude>
+    <ClInclude Include="vst\ChunkBase64.h">
+      <Filter>vst</Filter>
+    </ClInclude>
     <ClInclude Include="vst\VSTChunkBase64.h">
       <Filter>vst</Filter>
     </ClInclude>
@@ -859,6 +862,9 @@
       <Filter>vst</Filter>
     </ClCompile>
     <ClCompile Include="vst\VST3Instance.State.cpp">
+      <Filter>vst</Filter>
+    </ClCompile>
+    <ClCompile Include="vst\ChunkBase64.cpp">
       <Filter>vst</Filter>
     </ClCompile>
     <ClCompile Include="vst\VSTPluginLibrary.cpp">

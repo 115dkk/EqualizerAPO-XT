@@ -7,6 +7,9 @@
 #include "Editor/helpers/VstChunkState.h"
 #include "Editor/helpers/VstChunkScan.h"
 #include "vst/VSTChunkBase64.h"
+#include "vst/ChunkBase64.h"
+
+#include <random>
 
 #include <string>
 
@@ -17,6 +20,55 @@
 
 namespace
 {
+// Keep the original Windows implementation independent of the portable decoder.
+bool windowsDecode(const std::wstring& encoded, std::vector<char>& decoded)
+{
+	// CryptStringToBinary accepts even one base64 digit and invents a byte.
+	// testStateRestoreFailureIsReported truncates a chunk to that impossible
+	// final quantum; report it instead of handing defaults to the plugin
+	// (audit #467 TD-36). Unpadded two/three-digit tails remain accepted.
+	size_t digits = 0;
+	for (wchar_t value : encoded)
+	{
+		if (value == L'=')
+			break;
+		if (value != L' ' && value != L'\r' && value != L'\n' && value != L'\t')
+			digits++;
+	}
+	if (digits % 4 == 1)
+		return false;
+	DWORD requiredSize = 0;
+	if (CryptStringToBinaryW(
+		encoded.c_str(),
+		0,
+		CRYPT_STRING_BASE64,
+		NULL,
+		&requiredSize,
+		NULL,
+		NULL) != TRUE)
+	{
+		return false;
+	}
+
+	std::vector<char> result(requiredSize);
+	DWORD actualSize = requiredSize;
+	if (requiredSize != 0 && CryptStringToBinaryW(
+		encoded.c_str(),
+		0,
+		CRYPT_STRING_BASE64,
+		reinterpret_cast<BYTE*>(result.data()),
+		&actualSize,
+		NULL,
+		NULL) != TRUE)
+	{
+		return false;
+	}
+
+	result.resize(actualSize);
+	decoded = std::move(result);
+	return true;
+}
+
 void appendU16(QByteArray& bytes, quint16 value)
 {
 	bytes.append(static_cast<char>(value & 0xFF));
@@ -176,6 +228,9 @@ TEST_CASE(EditorLogicTests, testVstChunkDecodingMatchesHost)
 		const std::string label = std::string("host base64 ") + row.label;
 		std::vector<char> decoded;
 		const bool accepted = vstchunk::decodeBase64(row.encoded, decoded);
+		std::vector<uint8_t> portable;
+		harness.expectTrue(vstchunk::decodeChunk(row.encoded, portable) == row.accepted
+			&& (!row.accepted || portable == std::vector<uint8_t>{'U'}), label + ": portable decoder");
 		harness.expectTrue(accepted == row.accepted, label + ": expected host decision");
 		harness.expectTrue(!accepted || decoded == std::vector<char>{'U'}, label + ": host bytes are 55");
 		harness.expectTrue(vstChunksEquivalent(row.encoded, L"VQ==") == accepted,
@@ -189,6 +244,26 @@ TEST_CASE(EditorLogicTests, testVstChunkDecodingMatchesHost)
 		const QStringList expected = accepted ? QStringList{QStringLiteral("C:\\Samples\\room.wav")} : QStringList{};
 		harness.expectTrue(vstChunkPathCandidates(withPath) == expected,
 			label + ": scanner refuses the same malformed chunks as the host");
+	}
+}
+
+TEST_CASE(EditorLogicTests, portableChunkDecodingMatchesWindowsForEveryPrefix)
+{
+	std::mt19937 generator(669);
+	constexpr std::wstring_view characters = L"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/-_ \t\r\n  ====!!%\v";
+	for (unsigned sample = 0; sample < 512; ++sample)
+	{
+		std::wstring input;
+		for (unsigned length = 0; length <= 16; ++length)
+		{
+			std::vector<char> windows;
+			std::vector<uint8_t> portable;
+			const bool accepted = windowsDecode(input, windows);
+			harness.expectTrue(vstchunk::decodeChunk(input, portable) == accepted
+				&& portable == std::vector<uint8_t>(windows.begin(), windows.end()),
+				"Windows chunk verdict and bytes for " + QString::fromStdWString(input).toLatin1().toHex().toStdString());
+			input.push_back(characters[generator() % characters.size()]);
+		}
 	}
 }
 

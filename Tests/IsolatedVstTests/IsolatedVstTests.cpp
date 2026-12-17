@@ -734,7 +734,12 @@ TEST_CASE(IsolatedVstTests, editStateCodec)
 		bytes.push_back(static_cast<uint8_t>(value));
 	}
 	harness.expect(encodeState(std::vector<uint8_t>{0, 255, 128}) == L"AP+A", "standard base64 alphabet");
-	for (const auto* invalid : {L"A", L"AAA", L"====", L"=AAA", L"A===", L"AA=A", L"AA==AAAA", L"AA-_", L"AA\n=", L"AAĀ=", L"AB==", L"AAB="})
+	harness.expect(decodeState(L"A\nAA") == std::vector<uint8_t>{0, 0}, "wrapped, unpadded chunk");
+	harness.expect(decodeState(L"AA==AAAA") == std::vector<uint8_t>{0}, "trailing text after padding");
+	harness.expect(decodeState(L"AA-_") == std::vector<uint8_t>{0, 15, 191}, "URL-safe alphabet");
+	harness.expect(decodeState(L"AB==") == std::vector<uint8_t>{0}, "unused bits in two digits");
+	harness.expect(decodeState(L"AAB=") == std::vector<uint8_t>{0, 0}, "unused bits in three digits");
+	for (const auto* invalid : {L"A", L"====", L"=AAA", L"A===", L"AA=A", L"AA\n=", L"AA\u0100="})
 	{
 		bool rejected = false;
 		try
@@ -743,8 +748,7 @@ TEST_CASE(IsolatedVstTests, editStateCodec)
 		}
 		catch (const std::runtime_error& error)
 		{
-			const bool padding = std::wstring(invalid) == L"AB==" || std::wstring(invalid) == L"AAB=";
-			rejected = std::string(error.what()) == (padding ? "invalid base64 ChunkData padding" : "invalid base64 ChunkData");
+			rejected = std::string(error.what()) == "invalid base64 ChunkData";
 		}
 		harness.expect(rejected, "invalid base64 retains the decoder's original error");
 	}

@@ -343,6 +343,7 @@
     <ClInclude Include="vst\VST3HostContext.h" />
     <ClInclude Include="vst\VST3Instance.h" />
     <ClInclude Include="vst\VST3MemoryStream.h" />
+    <ClInclude Include="vst\ChunkBase64.h" />
     <ClInclude Include="vst\VSTChunkBase64.h" />
     <ClInclude Include="vst\VSTBoundedString.h" />
     <ClInclude Include="vst\VSTPluginLibrary.h" />
@@ -522,6 +523,7 @@
     <ClCompile Include="vst\VST3Instance.Editor.cpp" />
     <ClCompile Include="vst\VST3Instance.Processing.cpp" />
     <ClCompile Include="vst\VST3Instance.State.cpp" />
+    <ClCompile Include="vst\ChunkBase64.cpp" />
     <ClCompile Include="vst\VSTPluginLibrary.cpp" />
     <ClCompile Include="engine\IFilter.cpp" />
     <ClCompile Include="libHybridConv-0.1.1\libHybridConv_eapo.cpp" />

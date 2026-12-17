@@ -320,6 +320,7 @@ SOURCES += main.cpp\
 	../devices/VoicemeeterAPOInfo.cpp \
 	../vst/AbstractLibrary.cpp \
 	../vst/VST3PluginIIDs.cpp \
+	../vst/ChunkBase64.cpp \
 	../vst/VSTPluginLibrary.cpp \
 	../vst/VST3Lifecycle.cpp \
 	../vst/VST3SpeakerMapping.cpp \
@@ -795,6 +796,7 @@ HEADERS  += \
 	../vst/VST3Instance.h \
 	../vst/VST3HostContext.h \
 	../vst/VST3MemoryStream.h \
+	../vst/ChunkBase64.h \
 	../vst/VSTChunkBase64.h \
 	../vst/VSTBoundedString.h \
 	../vst/VST3Lifecycle.h \

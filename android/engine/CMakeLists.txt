@@ -145,6 +145,8 @@ set(EAPO_ENGINE_SOURCES
     ${EAPO_ROOT}/services/registry/RegistrySettings.cpp
     ${EAPO_ROOT}/text/WideString.cpp
     ${EAPO_ROOT}/text/TextEncodingPosix.cpp
+    ${EAPO_ROOT}/vst/ChunkBase64.h
+    ${EAPO_ROOT}/vst/ChunkBase64.cpp
     ${EAPO_ROOT}/SubwooferRoutingCore/src/Compiler.cpp
     ${EAPO_ROOT}/SubwooferRoutingCore/src/Crossover.cpp
     ${EAPO_ROOT}/SubwooferRoutingCore/src/Graph.cpp

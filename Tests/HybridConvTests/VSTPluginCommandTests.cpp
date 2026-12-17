@@ -25,6 +25,7 @@
 #include <unordered_map>
 
 #include "filters/VSTPluginCommand.h"
+#include "vst/ChunkBase64.h"
 #include "platform/windows/TextEncoding.h"
 #include "../TestHarness.h"
 
@@ -44,6 +45,16 @@ float paramValue(const unordered_map<wstring, float>& paramMap, const wstring& n
 	if (it == paramMap.end())
 		return 0.0f;
 	return it->second;
+}
+
+TEST_CASE(VSTPluginCommandTests, lineBreaksAndMissingPaddingPreserveChunkBytes)
+{
+	for (const auto* encoded : {L"AP8=", L"A\r\nP8=", L"AP8", L"A\nP8"})
+	{
+		std::vector<uint8_t> bytes;
+		harness.expectTrue(vstchunk::decodeChunk(encoded, bytes) && bytes == std::vector<uint8_t>{0, 255},
+			"canonical, wrapped and unpadded chunks decode to 00 ff");
+	}
 }
 
 TEST_CASE(VSTPluginCommandTests, testLibraryOnly)
