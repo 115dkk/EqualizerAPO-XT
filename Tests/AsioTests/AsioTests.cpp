@@ -3635,6 +3635,39 @@ namespace
 		harness.expectEqual(eapo::asio::syncDeadlineUs(format, options), 0u, "no rate: no deadline");
 	}
 
+	TEST_CASE(AsioTests, testReadingSyncDeadlinesLimitsTheWaitWithoutChangingTheRecord)
+	{
+		test::FakeRegistry registry;
+		eapo::asio::WrapperRecord record;
+		record.wrapperClsid = L"{11111111-2222-3333-4444-555555555555}";
+		record.targetClsid = L"{AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE}";
+		record.options.mode = Mode::Sync;
+		eapo::asio::WrapperRecords::write(registry, record);
+		const std::wstring key = eapo::asio::WrapperRecords::recordKey(record.wrapperClsid);
+		StreamFormat format;
+		format.sampleRate = 48000.0;
+		format.frames = 480;
+		auto readOptions = [&](unsigned percent, unsigned us) {
+			registry.writeDWORDValue(key, L"DeadlinePercent", percent);
+			registry.writeDWORDValue(key, L"DeadlineUs", us);
+			eapo::asio::WrapperRecord loaded;
+			harness.require(eapo::asio::WrapperRecords::read(registry, record.wrapperClsid, loaded), "the deadline record loads");
+			return loaded.options;
+		};
+		const auto excessive = readOptions(400, 0);
+		harness.expectEqual(excessive.deadlinePercent, 100u, "a registry percentage stops at 100");
+		harness.expectEqual(eapo::asio::syncDeadlineUs(format, excessive), 10000u, "400 percent waits one 10 ms period");
+		harness.expectEqual(registry.readDWORDValue(key, L"DeadlinePercent"), 400ul, "reading preserves the stored percentage");
+		harness.expectEqual(readOptions(75, 40000000).deadlineUs, 1000000u, "a registry deadline stops at one second");
+		harness.expectEqual(registry.readDWORDValue(key, L"DeadlineUs"), 40000000ul, "reading preserves the stored microseconds");
+		harness.expectEqual(eapo::asio::syncDeadlineUs(format, readOptions(75, 0)), 7500u, "75 percent of 10 ms is 7500 us");
+		harness.expectEqual(eapo::asio::syncDeadlineUs(format, readOptions(0, 0)), 2500u, "zero keeps the quarter-period default");
+
+		StreamOptions options;
+		harness.require(eapo::asio::WrapperRecords::parseEntryOptionText(options, L"deadlinepercent", L"400"), "the text option loads");
+		harness.expectEqual(options.deadlinePercent, 100u, "a text percentage stops at 100 too");
+	}
+
 	TEST_CASE(AsioTests, testWrapperRecordRoundTrip)
 	{
 		test::FakeRegistry registry;
