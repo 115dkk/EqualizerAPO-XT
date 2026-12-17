@@ -92,6 +92,7 @@
     <ClInclude Include="FakeEndpointClient.h" />
     <ClInclude Include="..\AsioSupport\HostStub.h" />
     <ClInclude Include="..\AsioSupport\LatencyMatch.h" />
+    <ClInclude Include="..\AsioSupport\Rig.h" />
     <ClInclude Include="..\AsioSupport\SampleOracle.h" />
     <ClInclude Include="..\FakeRegistry.h" />
     <ClInclude Include="..\FakeAsioDriver\FakeAsio.h" />

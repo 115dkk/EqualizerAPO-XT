@@ -19,6 +19,7 @@
 #include "asio/InProcProcessor.h"
 #include "asio/ThreadHostLink.h"
 #include "Tests/AsioSupport/HostStub.h"
+#include "Tests/AsioSupport/Rig.h"
 #include "Tests/AsioTests/FakeEndpointClient.h"
 #include "Tests/FakeAsioDriver/FakeAsio.h"
 #include "Tests/FakeRegistry.h"
@@ -32,38 +33,10 @@ namespace
 	constexpr GUID wrapperId = {0xc0ffee09, 0x1111, 0x4222, {0x83,0x33,0x44,0x44,0x55,0x55,0x66,0x66}};
 	constexpr double pi = 3.14159265358979323846;
 
-	struct Rig
-	{
-		FakeAsioDriver* fake;
-		AsioWrapper* wrapper;
-		asiotest::HostStub host;
-		Rig(FakeAsioConfig config, StreamOptions options, asiotest::HostStub::Options hostOptions,
-			std::unique_ptr<IStreamProcessor> processor = std::make_unique<PassthroughProcessor>(),
-			ApplicationRates* rates = nullptr, const GUID& entry = wrapperId)
-			: fake(new FakeAsioDriver()), wrapper(nullptr), host(hostOptions)
-		{
-			fake->configure(&config);
-			wrapper = new AsioWrapper(fake, entry, CLSID_FakeAsioText, options, std::move(processor), nullptr, rates);
-			fake->Release();
-			host.openChannels(config.inputChannels, config.outputChannels);
-			harness.requireEqual(wrapper->init(nullptr), ASIOTrue, "fake wrapper initializes");
-		}
-		~Rig()
-		{
-			if (wrapper->state() == AsioWrapper::State::Running)
-				wrapper->stop();
-			if (wrapper->state() == AsioWrapper::State::Prepared)
-				wrapper->disposeBuffers();
-			wrapper->Release();
-		}
-		Rig(const Rig&) = delete;
-		Rig& operator=(const Rig&) = delete;
-		void open(long frames, double rate = 44100)
-		{
-			harness.requireEqual(wrapper->setSampleRate(rate), ASE_OK, "application selects its rate");
-			harness.requireEqual(host.createBuffers(wrapper, frames), ASE_OK, "buffers open");
-			harness.requireEqual(wrapper->start(), ASE_OK, "stream starts");
-		}
+	using ResamplingRig = asiotest::Rig<>;
+	constexpr asiotest::RigOptions resamplingRig = {
+		.entry = wrapperId, .host = asiotest::HostLifetime::ReleaseAfterWrapper, .matchSampleType = false,
+		.openChannels = true, .initialize = true, .stopAndDispose = true
 	};
 
 	FakeAsioConfig configFor(double rate = 48000)
@@ -93,7 +66,7 @@ namespace
 		return result;
 	}
 
-	std::vector<double> captured(Rig& rig, bool input = false)
+	std::vector<double> captured(ResamplingRig& rig, bool input = false)
 	{
 		const unsigned char* bytes = nullptr;
 		unsigned long size = 0;
@@ -370,10 +343,10 @@ namespace
 
 TEST_CASE(ResamplingTests, testBufferCreationExplainsWhyTheNewDeviceRateCannotBeConverted)
 {
-	Rig rig(configFor(), resamplingOptions(), {});
+	ResamplingRig rig(resamplingRig, configFor(), resamplingOptions(), {});
 	harness.requireEqual(rig.wrapper->setSampleRate(48000), ASE_OK, "the application selects 48 kHz");
 	rig.fake->changeSampleRateSilently(48001);
-	harness.expectEqual(rig.host.createBuffers(rig.wrapper, 64), ASE_NoClock, "the new rate pair cannot be converted");
+	harness.expectEqual(rig.host->createBuffers(rig.wrapper, 64), ASE_NoClock, "the new rate pair cannot be converted");
 	char message[errorMessageBytes] = {};
 	rig.wrapper->getErrorMessage(message);
 	harness.expectEqual(std::string(message), std::string("EQ APO XT cannot convert between the application and device sample rates"),
@@ -382,7 +355,7 @@ TEST_CASE(ResamplingTests, testBufferCreationExplainsWhyTheNewDeviceRateCannotBe
 
 TEST_CASE(ResamplingTests, testResamplingNegotiationAndInputReference)
 {
-	Rig rig(configFor(), resamplingOptions(), {});
+	ResamplingRig rig(resamplingRig, configFor(), resamplingOptions(), {});
 	double rate = 0.0;
 	rig.fake->getSampleRate(&rate);
 	harness.expectEqual(rate, 48000.0, "init leaves the device clock alone");
@@ -399,7 +372,7 @@ TEST_CASE(ResamplingTests, testResamplingNegotiationAndInputReference)
 	harness.expectEqual(rate, 48000.0, "target stays at its initial rate");
 	harness.expectEqual(rig.wrapper->format().sampleRate, 48000.0, "engine format is device rate");
 	harness.expectEqual(rig.wrapper->format().frames, 64u, "engine format is device frames");
-	harness.expectEqual(rig.host.rateChanges(), 0ul, "device rate is not reported as an application rate change");
+	harness.expectEqual(rig.host->rateChanges(), 0ul, "device rate is not reported as an application rate change");
 	FakeAsioCounters counters;
 	rig.fake->counters(&counters);
 	harness.expectEqual(counters.setSampleRateCalls, 0ul, "resampling never calls the target rate setter");
@@ -412,7 +385,7 @@ TEST_CASE(ResamplingTests, testResamplingNegotiationAndInputReference)
 	const double* source[] = {supplied.data()};
 	double* destination[] = {reference.data()};
 	converter.process(source, static_cast<uint32_t>(supplied.size()), destination);
-	const auto& bytes = rig.host.inputRecord(0);
+	const auto& bytes = rig.host->inputRecord(0);
 	const std::vector<double> received = decode(bytes.data(), bytes.size());
 	bool exact = received.size() > 66;
 	for (size_t frame = 0; frame < received.size(); frame++)
@@ -458,7 +431,7 @@ TEST_CASE(ResamplingTests, testTonePassthroughEngineAndDaemonModes)
 		hostOptions.sineHz = 1000;
 		hostOptions.outputScale = 0.25f;
 		hostOptions.callOutputReady = adapter % 2 == 1;
-		Rig rig(configFor(), options, hostOptions, std::move(processor));
+		ResamplingRig rig(resamplingRig, configFor(), options, hostOptions, std::move(processor));
 		rig.open(512);
 		for (uint32_t sequence = 1; sequence <= 200; sequence++)
 		{
@@ -503,9 +476,9 @@ TEST_CASE(ResamplingTests, testApplicationClockAndRestart)
 			config.granularity = 0;
 			config.preferredSize = appFrames * 2;
 		}
-		Rig rig(config, resamplingOptions(), {});
+		ResamplingRig rig(resamplingRig, config, resamplingOptions(), {});
 		rig.open(appFrames);
-		rig.host.onSwitch = &inspectClock;
+		rig.host->onSwitch = &inspectClock;
 		for (unsigned run = 0; run < 2; run++)
 		{
 			clockCheck = {rig.wrapper, 0, 0, appFrames, true, rig.fake};
@@ -528,17 +501,17 @@ TEST_CASE(ResamplingTests, testMeasuredLatencies)
 	{
 		FakeAsioConfig config = configFor();
 		config.inputImpulseFrame = 10000;
-		Rig rig(config, resamplingOptions(), {});
+		ResamplingRig rig(resamplingRig, config, resamplingOptions(), {});
 		rig.open(frames);
 		impulsePosition = 0;
 		impulseFrames = frames;
-		rig.host.onSwitch = &outputImpulse;
+		rig.host->onSwitch = &outputImpulse;
 		long inputLatency = 0, outputLatency = 0;
 		rig.wrapper->getLatencies(&inputLatency, &outputLatency);
 		const uint32_t deviceFrames = rig.wrapper->format().frames;
 		rig.fake->pump(static_cast<long>(50000u / deviceFrames));
 		rig.wrapper->stop();
-		const auto& inputBytes = rig.host.inputRecord(0);
+		const auto& inputBytes = rig.host->inputRecord(0);
 		const double measuredInput = static_cast<double>(peak(decode(inputBytes.data(), inputBytes.size()))) - 10000.0 * 44100.0 / 48000.0;
 		const double measuredOutput = static_cast<double>(peak(captured(rig))) * 44100.0 / 48000.0 - 10000.0;
 		harness.expect(measuredInput <= inputLatency && measuredOutput <= outputLatency, "reported latencies never understate the measured impulse delay");
@@ -563,7 +536,7 @@ TEST_CASE(ResamplingTests, testEqualRates)
 		const FakeAsioConfig config = configFor();
 		StreamOptions options;
 		options.allowResampling = run != 0;
-		Rig rig(config, options, {});
+		ResamplingRig rig(resamplingRig, config, options, {});
 		rig.open(64, 48000);
 		rig.fake->pump(40);
 		rig.wrapper->stop();
@@ -579,20 +552,20 @@ TEST_CASE(ResamplingTests, testEqualRates)
 TEST_CASE(ResamplingTests, testRateChangesAndDeviceSizing)
 {
 	{
-		Rig rig(configFor(), resamplingOptions(), {}, std::make_unique<PassthroughProcessor>());
+		ResamplingRig rig(resamplingRig, configFor(), resamplingOptions(), {}, std::make_unique<PassthroughProcessor>());
 		rig.open(64);
 		rig.fake->pump(10);
 		harness.expectEqual(rig.wrapper->setSampleRate(96000), ASE_OK, "live application rate changes are accepted for the next stream");
-		harness.expectEqual(rig.host.lastRateChange(), 96000.0, "application sees its requested new rate");
-		harness.expectEqual(rig.host.resetRequests(), 1ul, "application rate change requests reset");
+		harness.expectEqual(rig.host->lastRateChange(), 96000.0, "application sees its requested new rate");
+		harness.expectEqual(rig.host->resetRequests(), 1ul, "application rate change requests reset");
 		harness.expectEqual(rig.wrapper->setSampleRate(96000), ASE_OK, "the pending application rate can be selected again");
-		harness.expectEqual(rig.host.resetRequests(), 1ul, "repeating the pending rate does not request another reset");
+		harness.expectEqual(rig.host->resetRequests(), 1ul, "repeating the pending rate does not request another reset");
 		double rate = 0;
 		rig.wrapper->getSampleRate(&rate);
 		harness.expectEqual(rate, 44100.0, "existing buffers retain their original application rate until reopened");
 		rig.fake->pump(10);
 		rig.wrapper->disposeBuffers();
-		harness.requireEqual(rig.host.createBuffers(rig.wrapper, 64), ASE_OK, "new rate stream reopens");
+		harness.requireEqual(rig.host->createBuffers(rig.wrapper, 64), ASE_OK, "new rate stream reopens");
 		rig.wrapper->getSampleRate(&rate);
 		harness.expectEqual(rate, 96000.0, "reopened stream adopts new application rate");
 		rig.wrapper->start();
@@ -603,7 +576,7 @@ TEST_CASE(ResamplingTests, testRateChangesAndDeviceSizing)
 	}
 	for (const long frames : {64L,2048L})
 	{
-		Rig rig(configFor(192000), resamplingOptions(), {});
+		ResamplingRig rig(resamplingRig, configFor(192000), resamplingOptions(), {});
 		rig.open(frames);
 		FakeAsioCounters counters;
 		rig.fake->counters(&counters);
@@ -631,26 +604,26 @@ TEST_CASE(ResamplingTests, testChosenRateCarriesToTheNextDriver)
 		hostOptions.outputScale = 0.25f;
 		ApplicationRates rates;
 		{
-			Rig rig(config, resamplingOptions(), hostOptions, std::make_unique<PassthroughProcessor>(), &rates);
-			harness.requireEqual(rig.host.createBuffers(rig.wrapper, 2048), ASE_OK, "buffers open at the rate the driver reports");
+			ResamplingRig rig(resamplingRig, config, resamplingOptions(), hostOptions, std::make_unique<PassthroughProcessor>(), &rates);
+			harness.requireEqual(rig.host->createBuffers(rig.wrapper, 2048), ASE_OK, "buffers open at the rate the driver reports");
 			double rate = 0.0;
 			rig.wrapper->getSampleRate(&rate);
 			harness.expectEqual(rate, 96000.0, "a fresh entry reports the device rate");
 			harness.expectEqual(rig.wrapper->setSampleRate(documentRate), ASE_OK, "the document's rate is accepted");
-			harness.expectEqual(rig.host.resetRequests(), 1ul, "the application is asked to reset");
+			harness.expectEqual(rig.host->resetRequests(), 1ul, "the application is asked to reset");
 		}
-		Rig rig(config, resamplingOptions(), hostOptions, std::make_unique<PassthroughProcessor>(), &rates);
+		ResamplingRig rig(resamplingRig, config, resamplingOptions(), hostOptions, std::make_unique<PassthroughProcessor>(), &rates);
 		double rate = 0.0;
 		rig.wrapper->getSampleRate(&rate);
 		harness.expectEqual(rate, documentRate, "the next driver reports the rate the application chose");
-		harness.requireEqual(rig.host.createBuffers(rig.wrapper, 2048), ASE_OK, "buffers open at the chosen rate");
+		harness.requireEqual(rig.host->createBuffers(rig.wrapper, 2048), ASE_OK, "buffers open at the chosen rate");
 		rig.wrapper->getSampleRate(&rate);
 		harness.expectEqual(rate, documentRate, "the stream runs at the chosen rate");
 		harness.requireEqual(rig.wrapper->start(), ASE_OK, "the stream starts");
 		rig.fake->pump(120);
 		rig.wrapper->stop();
 		checkTone(captured(rig), 1.0, 96000);
-		harness.expectEqual(rig.host.resetRequests(), 0ul, "the reopened stream asks for no further reset");
+		harness.expectEqual(rig.host->resetRequests(), 0ul, "the reopened stream asks for no further reset");
 		FakeAsioCounters counters;
 		rig.fake->counters(&counters);
 		harness.expectEqual(counters.setSampleRateCalls, 0ul, "the device keeps its own rate");
@@ -667,25 +640,27 @@ TEST_CASE(ResamplingTests, testCarriedRateNeedsTheEntryAndAConversion)
 	rates.remember(wrapperId, 44100, 96000);
 	double rate = 0.0;
 	{
-		Rig rig(configFor(96000), resamplingOptions(), {}, std::make_unique<PassthroughProcessor>(), &rates, otherEntry);
+		auto setup = resamplingRig;
+		setup.entry = otherEntry;
+		ResamplingRig rig(setup, configFor(96000), resamplingOptions(), {}, std::make_unique<PassthroughProcessor>(), &rates);
 		rig.wrapper->getSampleRate(&rate);
 		harness.expectEqual(rate, 96000.0, "another entry does not follow the rate");
 	}
 	{
 		StreamOptions options = resamplingOptions();
 		options.allowResampling = false;
-		Rig rig(configFor(96000), options, {}, std::make_unique<PassthroughProcessor>(), &rates);
+		ResamplingRig rig(resamplingRig, configFor(96000), options, {}, std::make_unique<PassthroughProcessor>(), &rates);
 		rig.wrapper->getSampleRate(&rate);
 		harness.expectEqual(rate, 96000.0, "an entry that does not resample reports the device rate");
-		harness.requireEqual(rig.host.createBuffers(rig.wrapper, 64), ASE_OK, "it opens");
+		harness.requireEqual(rig.host->createBuffers(rig.wrapper, 64), ASE_OK, "it opens");
 		harness.expectEqual(rig.wrapper->format().sampleRate, 96000.0, "at the device rate");
 	}
 	rates.remember(wrapperId, 44056, 96000);
 	{
-		Rig rig(configFor(96000), resamplingOptions(), {}, std::make_unique<PassthroughProcessor>(), &rates);
+		ResamplingRig rig(resamplingRig, configFor(96000), resamplingOptions(), {}, std::make_unique<PassthroughProcessor>(), &rates);
 		rig.wrapper->getSampleRate(&rate);
 		harness.expectEqual(rate, 96000.0, "a rate the entry cannot convert to falls back to the device rate");
-		harness.requireEqual(rig.host.createBuffers(rig.wrapper, 64), ASE_OK, "and opens there");
+		harness.requireEqual(rig.host->createBuffers(rig.wrapper, 64), ASE_OK, "and opens there");
 	}
 }
 
@@ -709,8 +684,8 @@ TEST_CASE(ResamplingTests, testChosenRateCarriesToTheNextRun)
 	{
 		RegistryChosenRates store(registry, audition);
 		ApplicationRates rates(&store);
-		Rig rig(config, resamplingOptions(), hostOptions, std::make_unique<PassthroughProcessor>(), &rates);
-		harness.requireEqual(rig.host.createBuffers(rig.wrapper, 2048), ASE_OK, "the first run opens at the device rate");
+		ResamplingRig rig(resamplingRig, config, resamplingOptions(), hostOptions, std::make_unique<PassthroughProcessor>(), &rates);
+		harness.requireEqual(rig.host->createBuffers(rig.wrapper, 2048), ASE_OK, "the first run opens at the device rate");
 		harness.expectEqual(rig.wrapper->setSampleRate(44100), ASE_OK, "and chooses the document's rate");
 	}
 	const std::wstring key = RegistryChosenRates::key(wrapperId, audition);
@@ -721,8 +696,8 @@ TEST_CASE(ResamplingTests, testChosenRateCarriesToTheNextRun)
 
 	RegistryChosenRates store(registry, audition);
 	ApplicationRates rates(&store);
-	Rig rig(config, resamplingOptions(), hostOptions, std::make_unique<PassthroughProcessor>(), &rates);
-	harness.requireEqual(rig.host.createBuffers(rig.wrapper, 2048), ASE_OK, "the next run opens without choosing a rate");
+	ResamplingRig rig(resamplingRig, config, resamplingOptions(), hostOptions, std::make_unique<PassthroughProcessor>(), &rates);
+	harness.requireEqual(rig.host->createBuffers(rig.wrapper, 2048), ASE_OK, "the next run opens without choosing a rate");
 	double rate = 0.0;
 	rig.wrapper->getSampleRate(&rate);
 	harness.expectEqual(rate, 44100.0, "at the rate it chose when it last ran");
@@ -731,7 +706,7 @@ TEST_CASE(ResamplingTests, testChosenRateCarriesToTheNextRun)
 	rig.fake->pump(120);
 	rig.wrapper->stop();
 	checkTone(captured(rig), 1.0, 96000);
-	harness.expectEqual(rig.host.resetRequests(), 0ul, "no reset is asked for");
+	harness.expectEqual(rig.host->resetRequests(), 0ul, "no reset is asked for");
 	FakeAsioCounters counters;
 	rig.fake->counters(&counters);
 	harness.expectEqual(counters.setSampleRateCalls, 0ul, "the device rate is never set");
@@ -746,7 +721,7 @@ TEST_CASE(ResamplingTests, testStoredRateNeedsTheSameProgramAndDeviceRate)
 	const auto reported = [](test::FakeRegistry& registry, const std::wstring& program, double deviceRate) {
 		RegistryChosenRates store(registry, program);
 		ApplicationRates rates(&store);
-		Rig rig(configFor(deviceRate), resamplingOptions(), {}, std::make_unique<PassthroughProcessor>(), &rates);
+		ResamplingRig rig(resamplingRig, configFor(deviceRate), resamplingOptions(), {}, std::make_unique<PassthroughProcessor>(), &rates);
 		double rate = 0.0;
 		rig.wrapper->getSampleRate(&rate);
 		return rate;
@@ -794,14 +769,14 @@ TEST_CASE(ResamplingTests, testDeviceRateChangeReopensAtNewDeviceRate)
 	}
 	StreamOptions options = resamplingOptions();
 	options.configPath = path;
-	Rig rig(configFor(), options, hostOptions, std::make_unique<InProcProcessor>());
+	ResamplingRig rig(resamplingRig, configFor(), options, hostOptions, std::make_unique<InProcProcessor>());
 	rig.open(512);
 	rig.fake->pump(10);
 	rig.fake->raiseSampleRateChange(48000);
-	harness.expectEqual(rig.host.resetRequests(), 0ul, "an unchanged device rate does not reset the stream");
+	harness.expectEqual(rig.host->resetRequests(), 0ul, "an unchanged device rate does not reset the stream");
 	rig.fake->raiseSampleRateChange(96000);
-	harness.expectEqual(rig.host.resetRequests(), 1ul, "an external device rate change requests a reset");
-	harness.expectEqual(rig.host.rateChanges(), 0ul, "the device's new rate is never handed to the application");
+	harness.expectEqual(rig.host->resetRequests(), 1ul, "an external device rate change requests a reset");
+	harness.expectEqual(rig.host->rateChanges(), 0ul, "the device's new rate is never handed to the application");
 	double rate = 0.0;
 	rig.wrapper->getSampleRate(&rate);
 	harness.expectEqual(rate, 44100.0, "existing buffers keep their application rate after a device change");
@@ -837,18 +812,18 @@ TEST_CASE(ResamplingTests, testNotifiedRateChangeSilencesUntilReset)
 	}
 	StreamOptions options = resamplingOptions();
 	options.configPath = path;
-	Rig rig(configFor(), options, hostOptions, std::make_unique<InProcProcessor>());
+	ResamplingRig rig(resamplingRig, configFor(), options, hostOptions, std::make_unique<InProcProcessor>());
 	rig.open(512);
 	rig.fake->pump(10);
-	const size_t firstStaleInput = rig.host.inputRecord(0).size() / sizeof(int32_t) + 512u;
-	const unsigned long switchesBefore = rig.host.switches();
+	const size_t firstStaleInput = rig.host->inputRecord(0).size() / sizeof(int32_t) + 512u;
+	const unsigned long switchesBefore = rig.host->switches();
 	rig.fake->raiseSampleRateChange(96000);
 	rig.fake->clearRecords();
 	rig.fake->pump(10);
-	harness.expectEqual(rig.host.resetRequests(), 1ul, "a notified device rate change requests one reset");
-	harness.expect(rig.host.switches() > switchesBefore, "application callbacks continue while the changed stream is silent");
+	harness.expectEqual(rig.host->resetRequests(), 1ul, "a notified device rate change requests one reset");
+	harness.expect(rig.host->switches() > switchesBefore, "application callbacks continue while the changed stream is silent");
 	harness.expect(allZero(captured(rig)), "notified rate change silences device output until reset");
-	const auto& inputBytes = rig.host.inputRecord(0);
+	const auto& inputBytes = rig.host->inputRecord(0);
 	harness.expect(allZero(decode(inputBytes.data(), inputBytes.size()), firstStaleInput),
 		"notified rate change silences application input after the queued buffer");
 	rig.wrapper->disposeBuffers();
@@ -876,16 +851,16 @@ TEST_CASE(ResamplingTests, testRateChangeInTimeInfoOnlyIsNoticed)
 	}
 	StreamOptions options = resamplingOptions();
 	options.configPath = path;
-	Rig rig(configFor(), options, hostOptions, std::make_unique<InProcProcessor>());
+	ResamplingRig rig(resamplingRig, configFor(), options, hostOptions, std::make_unique<InProcProcessor>());
 	rig.open(512);
 	rig.fake->pump(10);
 	rig.fake->changeSampleRateSilently(96000);
 	rig.fake->pump(1);
-	harness.expectEqual(rig.host.resetRequests(), 1ul, "a time-info-only rate change requests reset");
+	harness.expectEqual(rig.host->resetRequests(), 1ul, "a time-info-only rate change requests reset");
 	harness.expect(rig.wrapper->stats().staleBlocks > 0, "a time-info-only rate change marks the stream stale");
 	rig.fake->clearRecords();
 	rig.fake->pump(10);
-	harness.expectEqual(rig.host.resetRequests(), 1ul, "repeated changed time info does not request another reset");
+	harness.expectEqual(rig.host->resetRequests(), 1ul, "repeated changed time info does not request another reset");
 	harness.expect(allZero(captured(rig)), "a time-info-only rate change silences device output");
 	rig.wrapper->disposeBuffers();
 	rig.fake->clearRecords();
@@ -914,11 +889,11 @@ TEST_CASE(ResamplingTests, testMeasuredExternalClockRateKeepsPlaying)
 	}
 	StreamOptions options = resamplingOptions();
 	options.configPath = path;
-	Rig rig(fakeConfig, options, hostOptions, std::make_unique<InProcProcessor>());
+	ResamplingRig rig(resamplingRig, fakeConfig, options, hostOptions, std::make_unique<InProcProcessor>());
 	rig.open(512);
 	rig.fake->pump(200);
 	rig.wrapper->stop();
-	harness.expectEqual(rig.host.resetRequests(), 0ul, "a measured external clock rate does not request reset");
+	harness.expectEqual(rig.host->resetRequests(), 0ul, "a measured external clock rate does not request reset");
 	harness.expectEqual(rig.wrapper->stats().staleBlocks, uint64_t(0), "a measured external clock rate does not stale the stream");
 	checkTone(captured(rig), 1.0);
 	rig.wrapper->disposeBuffers();
@@ -939,17 +914,17 @@ TEST_CASE(ResamplingTests, testEqualRateResamplingStreamSilencesOnRateChange)
 	}
 	StreamOptions options = resamplingOptions();
 	options.configPath = path;
-	Rig rig(configFor(), options, hostOptions, std::make_unique<InProcProcessor>());
+	ResamplingRig rig(resamplingRig, configFor(), options, hostOptions, std::make_unique<InProcProcessor>());
 	rig.open(512, 48000);
 	rig.fake->raiseSampleRateChange(96000);
 	rig.fake->clearRecords();
 	rig.fake->pump(10);
-	harness.expectEqual(rig.host.resetRequests(), 1ul, "equal-rate resampling stream requests reset after a device rate change");
+	harness.expectEqual(rig.host->resetRequests(), 1ul, "equal-rate resampling stream requests reset after a device rate change");
 	harness.expect(allZero(captured(rig)), "equal-rate resampling stream silences device output after a rate change");
-	const auto& inputBytes = rig.host.inputRecord(0);
+	const auto& inputBytes = rig.host->inputRecord(0);
 	harness.expect(allZero(decode(inputBytes.data(), inputBytes.size())),
 		"equal-rate resampling stream silences application input after a rate change");
-	harness.expectEqual(rig.host.switches(), 10ul, "equal-rate stale stream keeps every application callback");
+	harness.expectEqual(rig.host->switches(), 10ul, "equal-rate stale stream keeps every application callback");
 	harness.expectEqual(rig.wrapper->stats().staleBlocks, 20ull,
 		"equal-rate stale stream counts both directions once per period");
 	rig.wrapper->disposeBuffers();
@@ -958,19 +933,19 @@ TEST_CASE(ResamplingTests, testEqualRateResamplingStreamSilencesOnRateChange)
 
 TEST_CASE(ResamplingTests, testNoChosenRateFollowsDeviceBetweenStreams)
 {
-	Rig rig(configFor(), resamplingOptions(), {});
+	ResamplingRig rig(resamplingRig, configFor(), resamplingOptions(), {});
 	for (const double deviceRate : {48000.0, 96000.0})
 	{
 		rig.fake->raiseSampleRateChange(deviceRate);
 		double rate = 0.0;
 		harness.requireEqual(rig.wrapper->getSampleRate(&rate), ASE_OK, "device rate is queried afresh before the stream");
 		harness.expectEqual(rate, deviceRate, "an application without a selection follows the current device rate");
-		harness.requireEqual(rig.host.createBuffers(rig.wrapper, 64), ASE_OK, "buffers open without setting a rate");
+		harness.requireEqual(rig.host->createBuffers(rig.wrapper, 64), ASE_OK, "buffers open without setting a rate");
 		harness.expectEqual(rig.wrapper->format().sampleRate, deviceRate, "engine uses the current device rate");
 		if (deviceRate == 96000)
 		{
 			harness.requireEqual(rig.wrapper->setSampleRate(deviceRate), ASE_OK, "selecting the stream's existing rate is harmless");
-			harness.expectEqual(rig.host.resetRequests(), 0ul, "the first explicit selection of an unchanged rate needs no reset");
+			harness.expectEqual(rig.host->resetRequests(), 0ul, "the first explicit selection of an unchanged rate needs no reset");
 		}
 		rig.wrapper->disposeBuffers();
 	}
@@ -1034,7 +1009,7 @@ TEST_CASE(ResamplingTests, testMissingDeviceRateForwardsWithoutConversion)
 		config.failGetSampleRate = failure;
 		StreamOptions options = resamplingOptions();
 		options.allowResampling = enabled;
-		Rig rig(config, options, {});
+		ResamplingRig rig(resamplingRig, config, options, {});
 		harness.expectEqual(rig.wrapper->canSampleRate(192000), ASE_NoClock, "a missing device rate forwards unsupported rate queries");
 		harness.expectEqual(rig.wrapper->canSampleRate(44100), ASE_OK, "a missing device rate forwards supported rate queries");
 		harness.expectEqual(rig.wrapper->setSampleRate(192000), ASE_NoClock, "a missing device rate forwards a refused set");
@@ -1046,16 +1021,16 @@ TEST_CASE(ResamplingTests, testMissingDeviceRateForwardsWithoutConversion)
 		harness.expectEqual(counters.setSampleRateCalls, 2ul, "both setters reached the target");
 		if (failure == 1)
 		{
-			harness.expectEqual(rig.host.createBuffers(rig.wrapper, 64), ASE_HWMalfunction, "a permanently missing format fails exactly as with resampling off");
+			harness.expectEqual(rig.host->createBuffers(rig.wrapper, 64), ASE_HWMalfunction, "a permanently missing format fails exactly as with resampling off");
 			continue;
 		}
-		harness.requireEqual(rig.host.createBuffers(rig.wrapper, 64), ASE_OK, "a target that reports its rate after buffer creation opens normally");
+		harness.requireEqual(rig.host->createBuffers(rig.wrapper, 64), ASE_OK, "a target that reports its rate after buffer creation opens normally");
 		harness.expectEqual(rig.wrapper->format().sampleRate, 44100.0, "the stream uses the forwarded rate unconverted");
 		harness.requireEqual(rig.wrapper->start(), ASE_OK, "the unconverted stream starts");
 		rig.fake->pump(20);
-		harness.expectEqual(rig.host.switches(), 20ul, "fallback preserves one application callback per device period");
+		harness.expectEqual(rig.host->switches(), 20ul, "fallback preserves one application callback per device period");
 		rig.fake->raiseSampleRateChange(48000);
-		harness.expectEqual(rig.host.lastRateChange(), 48000.0, "fallback forwards the device rate notification too");
+		harness.expectEqual(rig.host->lastRateChange(), 48000.0, "fallback forwards the device rate notification too");
 	}
 }
 
@@ -1114,14 +1089,14 @@ TEST_CASE(ResamplingTests, testBridgeNoAudioOutcomesDiscardMutatedInputPlanes)
 		config.inputImpulseFrame = 1000000;
 		auto processor = std::make_unique<MutatingProcessor>(outcome, true);
 		const MutatingProcessor* observed = processor.get();
-		Rig rig(config, resamplingOptions(), {}, std::move(processor));
+		ResamplingRig rig(resamplingRig, config, resamplingOptions(), {}, std::move(processor));
 		rig.open(64);
 		harness.requireEqual(rig.fake->pump(60), S_OK, "pump bridge fallback through converter history");
 		harness.requireEqual(rig.wrapper->stop(), ASE_OK, "stop bridge fallback stream");
 		harness.expectEqual(observed->calls, outcome == Outcome::Gone ? 1u : 120u,
 			"bridge processing runs per direction until Gone makes it stop");
-		harness.expect(rig.host.switches() > 30, "the application receives callbacks beyond converter startup");
-		const auto& bytes = rig.host.inputRecord(0);
+		harness.expect(rig.host->switches() > 30, "the application receives callbacks beyond converter startup");
+		const auto& bytes = rig.host->inputRecord(0);
 		harness.expect(allZero(decode(bytes.data(), bytes.size())),
 			"Off, LateDropped and Gone preserve silent original input instead of nonzero processor planes");
 	}
@@ -1131,7 +1106,7 @@ TEST_CASE(ResamplingTests, testOriginalAudioSurvivesProcessorOutcomesAndStaleRes
 {
 	std::vector<double> original;
 	{
-		Rig rig(configFor(), resamplingOptions(), {});
+		ResamplingRig rig(resamplingRig, configFor(), resamplingOptions(), {});
 		rig.open(64);
 		rig.fake->pump(60);
 		rig.wrapper->stop();
@@ -1139,7 +1114,7 @@ TEST_CASE(ResamplingTests, testOriginalAudioSurvivesProcessorOutcomesAndStaleRes
 	}
 	for (const Outcome outcome : {Outcome::Off, Outcome::LateDropped, Outcome::Gone, Outcome::Processed})
 	{
-		Rig rig(configFor(), resamplingOptions(), {}, std::make_unique<MutatingProcessor>(outcome));
+		ResamplingRig rig(resamplingRig, configFor(), resamplingOptions(), {}, std::make_unique<MutatingProcessor>(outcome));
 		rig.open(64);
 		rig.fake->pump(30);
 		if (outcome == Outcome::Processed)
@@ -1171,7 +1146,7 @@ TEST_CASE(ResamplingTests, testPreferredAndSteppedSizes)
 		config.maxSize = 400;
 		config.preferredSize = 192;
 		config.granularity = granularity;
-		Rig rig(config, resamplingOptions(), {});
+		ResamplingRig rig(resamplingRig, config, resamplingOptions(), {});
 		rig.open(64);
 		FakeAsioCounters counters;
 		rig.fake->counters(&counters);
@@ -1185,7 +1160,7 @@ TEST_CASE(ResamplingTests, testGeometricBufferSizeTieChoosesSmaller)
 	config.minSize = 36;
 	config.maxSize = 81;
 	config.granularity = 45;
-	Rig rig(config, resamplingOptions(), {});
+	ResamplingRig rig(resamplingRig, config, resamplingOptions(), {});
 	rig.open(64, 48000);
 	FakeAsioCounters counters;
 	rig.fake->counters(&counters);

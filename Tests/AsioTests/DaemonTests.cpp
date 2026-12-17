@@ -44,6 +44,7 @@
 #include "devices/AsioAPOInfo.h"
 #include "services/logging/Logging.h"
 #include "Tests/AsioSupport/HostStub.h"
+#include "Tests/AsioSupport/Rig.h"
 #include "Tests/FakeAsioDriver/FakeAsio.h"
 #include "Tests/FakeRegistry.h"
 #include "Tests/TestDirectory.h"
@@ -96,7 +97,10 @@ namespace
 	test::HarnessAccess harness;
 
 	constexpr GUID testWrapperClsid = {0xc0ffee01, 0x1111, 0x4222, {0x83, 0x33, 0x44, 0x44, 0x55, 0x55, 0x66, 0x66}};
-	const wchar_t* const testTargetClsid = L"{B7E3A9F4-52C1-4D0B-8A6E-1F9C3D5E7B21}";
+	constexpr asiotest::RigOptions daemonRig = {
+		.entry = testWrapperClsid, .host = asiotest::HostLifetime::CallerOwned, .matchSampleType = false,
+		.openChannels = false, .initialize = false, .stopAndDispose = false
+	};
 	constexpr DWORD completionTimeoutMs = 10000;
 
 	struct Capture
@@ -161,10 +165,9 @@ namespace
 		config.sampleType = ASIOSTInt32LSB;
 		config.inputChannels = inputs;
 		config.outputChannels = outputs;
-		FakeAsioDriver* fake = new FakeAsioDriver();
-		fake->configure(&config);
-		AsioWrapper* wrapper = new AsioWrapper(fake, testWrapperClsid, testTargetClsid, options, std::move(processor));
-		fake->Release();
+		asiotest::Rig<> rig(daemonRig, config, options, {}, std::move(processor));
+		FakeAsioDriver* fake = rig.fake;
+		AsioWrapper* wrapper = rig.wrapper;
 		asiotest::HostStub::Options hostOptions;
 		hostOptions.sampleType = ASIOSTInt32LSB;
 		{
@@ -206,12 +209,9 @@ namespace
 		}
 		if (keep != nullptr)
 		{
+			wrapper->AddRef();
 			*keep = wrapper;
 			*keepFake = fake;
-		}
-		else
-		{
-			wrapper->Release();
 		}
 		return capture;
 	}
@@ -378,10 +378,9 @@ namespace
 		config.sampleType = ASIOSTInt32LSB;
 		config.outputChannels = 1;
 		config.inputChannels = 0;
-		FakeAsioDriver* fake = new FakeAsioDriver();
-		fake->configure(&config);
-		AsioWrapper* wrapper = new AsioWrapper(fake, testWrapperClsid, testTargetClsid, options, std::move(processor));
-		fake->Release();
+		asiotest::Rig<> rig(daemonRig, config, options, {}, std::move(processor));
+		FakeAsioDriver* fake = rig.fake;
+		AsioWrapper* wrapper = rig.wrapper;
 		asiotest::HostStub::Options hostOptions;
 		hostOptions.sampleType = ASIOSTInt32LSB;
 		asiotest::HostStub host(hostOptions);
@@ -461,7 +460,7 @@ namespace
 		harness.expect(periodIs(9, dry(7), half), "after the hold the host's results resume in order");
 		harness.expect(periodIs(10, dry(9), half), "and the one-period delay is back");
 		harness.expect(periodIs(11, dry(10), half), "and stays");
-		wrapper->Release();
+		rig.wrapper.reset();
 		directory.removeAll();
 	}
 
@@ -591,10 +590,9 @@ namespace
 		FakeAsioConfig config;
 		config.outputChannels = 1;
 		config.inputChannels = 0;
-		FakeAsioDriver* fake = new FakeAsioDriver();
-		fake->configure(&config);
-		AsioWrapper* wrapper = new AsioWrapper(fake, testWrapperClsid, testTargetClsid, options, std::move(processor));
-		fake->Release();
+		asiotest::Rig<> rig(daemonRig, config, options, {}, std::move(processor));
+		FakeAsioDriver* fake = rig.fake;
+		AsioWrapper* wrapper = rig.wrapper;
 		asiotest::HostStub::Options hostOptions;
 		hostOptions.sampleType = ASIOSTInt32LSB;
 		asiotest::HostStub host(hostOptions);
@@ -617,7 +615,7 @@ namespace
 		wrapper->stop();
 		harness.expectEqual(wrapper->stats().gone[0], 0ull, "the fresh stream is not Gone");
 		wrapper->disposeBuffers();
-		wrapper->Release();
+		rig.wrapper.reset();
 		directory.removeAll();
 	}
 
@@ -629,11 +627,9 @@ namespace
 		options.readyTimeoutMs = 3000;
 		options.processInput = false;
 		FakeAsioConfig config;
-		FakeAsioDriver* fake = new FakeAsioDriver();
-		fake->configure(&config);
-		AsioWrapper* wrapper = new AsioWrapper(fake, testWrapperClsid, testTargetClsid, options,
+		asiotest::Rig<> rig(daemonRig, config, options, {},
 			std::make_unique<DaemonProcessor>(std::make_unique<eapo::asio::Win32HostLink>()));
-		fake->Release();
+		AsioWrapper* wrapper = rig.wrapper;
 		asiotest::HostStub::Options hostOptions;
 		hostOptions.sampleType = ASIOSTInt32LSB;
 		asiotest::HostStub host(hostOptions);
@@ -644,7 +640,7 @@ namespace
 		wrapper->getErrorMessage(message);
 		harness.expect(std::string(message).find("missing") != std::string::npos, std::string("the error names the missing executable: ") + message);
 		harness.expect(wrapper->state() == AsioWrapper::State::Initialized, "the wrapper stays Initialized");
-		wrapper->Release();
+		rig.wrapper.reset();
 	}
 
 	// Audit #348 TD-46: the 32-bit wrapper ships alone in the x86 folder and
