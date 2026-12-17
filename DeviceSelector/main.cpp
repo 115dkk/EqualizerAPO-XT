@@ -425,10 +425,8 @@ int main(int argc, char* argv[])
 	CrashHandler::install(L"DeviceSelector");
 	int result = 0;
 
-	// Before anything else, because this is the process that performs the APO
-	// install and until now it wrote no log at all. A user reporting that
-	// installing did nothing left behind an Editor.log with no mention of the
-	// install, because the Editor was not the program that ran it.
+	// Set up logging before handling any commands. DeviceSelector installs
+	// the APO on endpoints, so Editor.log cannot diagnose those failures.
 	if (!Logging::useUserFile(L"DeviceSelector.log", true, false, false))
 		Logging::useDefaultApoLog();
 	QtAppBootstrap::installMessageHandler();

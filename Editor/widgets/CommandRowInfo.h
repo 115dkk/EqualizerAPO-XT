@@ -126,14 +126,11 @@ struct CommandRowInfo
 	// (empty when unknown); valueError marks a parser failure.
 	QString evalText;
 	bool valueError = false;
-	// Why the last analysis run could not use this line's parameters, straight
-	// from the factory that owns the command, or empty when it was fine. A row
-	// with this set is one the engine skipped, which until now looked exactly
-	// like a note somebody typed.
+	// The factory's first parse error for this line in the last analysis run,
+	// or empty if none. The tooltip distinguishes a command the engine skips
+	// because of invalid parameters from a plain comment.
 	//
-	// No skin paints it yet: a per-skin treatment for it is a design decision and
-	// belongs in a round with the gallery gate. The card carries it as a tooltip
-	// in the meantime, which is not a skin surface.
+	// A skin-specific error indicator requires gallery review.
 	QString parseError;
 	// The engine could not prepare this line's filter (it threw while being set
 	// up), so the whole configuration was not applied and the previous one keeps

@@ -395,15 +395,11 @@ int main(int argc, char* argv[])
 	// report behind.
 	CrashHandler::install();
 
-	// Before the hooks, not after. The hooks are the part of this program that
-	// registers the APO, restarts the audio service and removes the APO from every
-	// device, and they used to run before any log destination was chosen - so
-	// their output landed in Logging's fallback, %TEMP%\EqualizerAPO.log. Under
-	// elevation that %TEMP% belongs to whichever account the installer elevated
-	// to, which is not the one the user would look in. The hook output now goes
-	// where the rest of the Editor's does. It is still that account's
-	// %LOCALAPPDATA% when elevated, but it is the same file the elevated update
-	// coordinator writes, so there is one place to look rather than two.
+	// Select Editor.log before the Velopack hooks so the update coordinator
+	// and the hooks share a log for APO registration, audio service restarts
+	// and APO removal from devices. Otherwise hook messages can end up in
+	// %TEMP%\EqualizerAPO.log. Under elevation, both %LOCALAPPDATA% and
+	// %TEMP% belong to the elevated account.
 	if (!Logging::useUserFile(L"Editor.log", true, false, false))
 		Logging::useDefaultApoLog();
 	QtAppBootstrap::installMessageHandler();
