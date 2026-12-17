@@ -209,7 +209,7 @@ void FlatSkin::prepareCommandRow(const CommandRowInfo& info, QWidget* card, QWid
 	// Known limit: a later rebuildSummary() on the same widgets
 	// restores the as-written text until the row is rebuilt.
 	// In a row the summary is a cell of the frame, not of the header.
-	QWidget* summaryHost = info.inlineRow ? card : header;
+	const QWidget* summaryHost = info.inlineRow ? card : header;
 	if (summaryHost != nullptr && info.kind() != FilterCardKind::Text && !info.dynamicLine)
 	{
 		if (QLabel* summary = info.summary)
