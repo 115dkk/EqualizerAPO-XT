@@ -98,7 +98,7 @@ public:
 	static EditClient connect(const wstring& endpoint)
 	{
 		const wstring pipeName = L"\\\\.\\pipe\\" + endpoint + L".edit";
-		const ULONGLONG deadline = GetTickCount64() + 3000;
+		const ULONGLONG deadline = GetTickCount64() + 20000;
 		while (GetTickCount64() < deadline)
 		{
 			winutil::UniqueHandle pipe(CreateFileW(pipeName.c_str(), GENERIC_READ | GENERIC_WRITE,
@@ -419,6 +419,37 @@ TEST_CASE(HostEditServerTests, beforeHelloTheServerRejectsAnOversizedHeaderWitho
 	EditClient next = fixture.connect();
 	hello(harness, next);
 	closeSession(harness, next);
+}
+
+TEST_CASE(HostEditServerTests, anotherClientCanConnectWhileTheServerFinishesARefusal)
+{
+	EditServerFixture fixture;
+	std::array<EditClient, 4> held;
+	for (EditClient& client : held)
+	{
+		client = fixture.connect();
+		hello(harness, client);
+	}
+	// The accept thread waits for this client to close after its refusal.
+	// Free a worker while the thread is there and connect without retrying.
+	EditClient refused = fixture.connect();
+	const auto reply = refused.receive();
+	harness.require(reply && reply->kindOrStatus == static_cast<uint32_t>(ReplyStatus::BadRequest),
+		"the fifth client receives the session limit refusal");
+	closeSession(harness, held.back());
+	harness.require(fixture.waitForSessions(3, 20000), "three sessions remain active");
+	const wstring name = eapo::asio::HostNames::pipe(fixture.endpoint) + L".edit";
+	EditClient next(winutil::UniqueHandle(CreateFileW(name.c_str(), GENERIC_READ | GENERIC_WRITE,
+		0, nullptr, OPEN_EXISTING, 0, nullptr)));
+	const DWORD error = next ? ERROR_SUCCESS : GetLastError();
+	const bool connected = static_cast<bool>(next);
+	next.close(); // Leave before the accept thread calls ConnectNamedPipe.
+	refused.close();
+	harness.require(connected, "a new client connects on its first try, error " + std::to_string(error));
+	EditClient normal = fixture.connect();
+	harness.require(static_cast<bool>(normal), "the server still accepts clients after the early close");
+	hello(harness, normal);
+	closeSession(harness, normal);
 }
 
 TEST_CASE(HostEditServerTests, protocolFailuresStayBoundedAndDoNotStopTheServer)

@@ -704,20 +704,10 @@ int HostEditServer::run() noexcept
 		return 2;
 	}
 	const auto createInstance = [&](bool first) {
-		return winutil::UniqueHandle(CreateNamedPipeW(pipeName.c_str(),
+		winutil::UniqueHandle pipe(CreateNamedPipeW(pipeName.c_str(),
 			PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED | (first ? FILE_FLAG_FIRST_PIPE_INSTANCE : 0),
 			PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT, PIPE_UNLIMITED_INSTANCES,
 			64 * 1024, 64 * 1024, 0, security.attributes()));
-	};
-
-	LogFStatic(L"VST edit host: listening on %s", pipeName.c_str());
-	bool first = true;
-	int result = 0;
-	while (!stopping_.load(std::memory_order_acquire))
-	{
-		reapFinishedWorkers();
-		winutil::UniqueHandle pipe(createInstance(first));
-		first = false;
 		if (!pipe)
 		{
 			const DWORD error = GetLastError();
@@ -725,10 +715,19 @@ int HostEditServer::run() noexcept
 				LogFStatic(L"VST edit host: another program already holds %s", pipeName.c_str());
 			else
 				LogFStatic(L"VST edit host: the pipe could not be created (error %lu)", error);
-			result = 2;
-			break;
 		}
+		return pipe;
+	};
 
+	LogFStatic(L"VST edit host: listening on %s", pipeName.c_str());
+	int result = 0;
+	winutil::UniqueHandle next = createInstance(true);
+	if (!next)
+		return 2;
+	while (!stopping_.load(std::memory_order_acquire))
+	{
+		reapFinishedWorkers();
+		winutil::UniqueHandle pipe = std::move(next);
 		winutil::UniqueHandle event(CreateEventW(nullptr, TRUE, FALSE, nullptr));
 		if (!event)
 		{
@@ -742,25 +741,17 @@ int HostEditServer::run() noexcept
 		if (connectError == ERROR_PIPE_CONNECTED)
 			connected = true;
 		else if (!connected && connectError != ERROR_IO_PENDING)
-		{
 			LogFStatic(L"VST edit host: the pipe could not accept a connection (error %lu)", connectError);
-			result = 2;
-			break;
-		}
 
 		DWORD transferred = 0;
-		while (!connected && !stopping_.load(std::memory_order_acquire))
+		while (connectError == ERROR_IO_PENDING && !stopping_.load(std::memory_order_acquire))
 		{
 			const DWORD waited = WaitForSingleObject(event.get(), 250);
 			if (waited == WAIT_OBJECT_0)
 			{
 				connected = GetOverlappedResult(pipe.get(), &overlapped, &transferred, FALSE) != FALSE;
 				if (!connected)
-				{
-					const DWORD error = GetLastError();
-					if (error != ERROR_OPERATION_ABORTED)
-						LogFStatic(L"VST edit host: a pipe connection failed (error %lu)", error);
-				}
+					LogFStatic(L"VST edit host: a pipe connection failed (error %lu)", GetLastError());
 				break;
 			}
 			if (waited == WAIT_FAILED)
@@ -769,14 +760,26 @@ int HostEditServer::run() noexcept
 				break;
 			}
 		}
-		if (!connected)
+		if (result != 0 || stopping_.load(std::memory_order_acquire))
 		{
-			CancelIoEx(pipe.get(), &overlapped);
-			GetOverlappedResult(pipe.get(), &overlapped, &transferred, TRUE);
-			if (result != 0 || stopping_.load(std::memory_order_acquire))
-				break;
-			continue;
+			if (!connected && connectError == ERROR_IO_PENDING)
+			{
+				CancelIoEx(pipe.get(), &overlapped);
+				GetOverlappedResult(pipe.get(), &overlapped, &transferred, TRUE);
+			}
+			break;
 		}
+
+		// audit #669 TD-131: keep the name owned even if the client leaves
+		// before ConnectNamedPipe or the worker closes its handle at once.
+		next = createInstance(false);
+		if (!next)
+		{
+			result = 2;
+			break;
+		}
+		if (!connected)
+			continue;
 
 		if (activeSessions_.load(std::memory_order_acquire) >= maxEditSessions)
 		{

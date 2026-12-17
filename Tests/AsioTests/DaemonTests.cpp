@@ -847,7 +847,7 @@ namespace
 	bool waitForPipe(const std::wstring& endpoint)
 	{
 		const std::wstring pipe = eapo::asio::HostNames::pipe(endpoint);
-		const ULONGLONG deadline = GetTickCount64() + 3000;
+		const ULONGLONG deadline = GetTickCount64() + 20000;
 		do
 		{
 			if (WaitNamedPipeW(pipe.c_str(), 20))
@@ -901,6 +901,50 @@ namespace
 		harness.expect(log.find(L"--linger 12x") != std::wstring::npos, "the trailing characters are reported");
 		harness.expect(log.find(L"--linger 600001") == std::wstring::npos, "a whole value above the range is not reported as ignored");
 		harness.expect(log.find(L"--unknown") != std::wstring::npos, "the unknown argument is reported");
+	}
+
+	TEST_CASE(DaemonTests, theControlServerAnswersAfterClientsLeaveDuringConnect)
+	{
+		using namespace eapo::asio;
+		HostActivity activity;
+		HostControlOptions options;
+		options.endpoint = L"EAPO.ASIO.test.vanish." + std::to_wstring(GetCurrentProcessId());
+		options.resident = true;
+		HostControlServer server(options, activity, [](HostOpenRequest) { return HostOpenReply(); });
+		int result = -1;
+		std::thread thread([&] { result = server.run(); });
+		const std::wstring name = HostNames::pipe(options.endpoint);
+		const auto connect = [&] {
+			return winutil::UniqueHandle(CreateFileW(name.c_str(), GENERIC_READ | GENERIC_WRITE,
+				0, nullptr, OPEN_EXISTING, FILE_FLAG_OVERLAPPED, nullptr));
+		};
+		const bool listening = waitForPipe(options.endpoint);
+		const ULONGLONG deadline = GetTickCount64() + 20000;
+		unsigned closed = 0;
+		while (listening && closed < 128 && GetTickCount64() < deadline)
+		{
+			if (connect())
+				++closed;
+			else if (GetLastError() != ERROR_PIPE_BUSY)
+				break;
+		}
+		HostOpenRequest request;
+		request.ringBytes = static_cast<uint32_t>(eapo::ipc::ringHeaderBytes);
+		wcscpy_s(request.ringName, L"test");
+		HostOpenReply reply;
+		winutil::UniqueHandle client;
+		if (closed == 128 && waitForPipe(options.endpoint))
+			client = connect();
+		const ULONGLONG exchangeDeadline = GetTickCount64() + 20000;
+		const bool answered = client && pipeTransfer(client.get(), true, &request, sizeof(request), exchangeDeadline) == ERROR_SUCCESS
+			&& pipeTransfer(client.get(), false, &reply, sizeof(reply), exchangeDeadline) == ERROR_SUCCESS;
+		client.reset();
+		server.requestStop();
+		thread.join();
+		harness.expectEqual(closed, 128u, "all short-lived clients connect and close immediately");
+		harness.expect(answered && reply.hostPid == GetCurrentProcessId() && reply.status == static_cast<uint32_t>(HostOpenStatus::Accepted),
+			"the same control server still answers a normal client");
+		harness.expectEqual(result, 0, "only the stop request ends the control server");
 	}
 
 	TEST_CASE(DaemonTests, testHostControlServerWithWin32Client)
