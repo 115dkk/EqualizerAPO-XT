@@ -12,6 +12,7 @@
 
 #include <string>
 #include <fstream>
+#include <iterator>
 #include "Tests/TestDirectory.h"
 #include "platform/windows/Win32Resource.h"
 #include "runtime/lifetime/ScopeExit.h"
@@ -182,6 +183,19 @@ TEST_CASE(EditorLogicTests, testAutoInstallerDetectionOutputContract)
 		expectEqual(wide(detectionOutput(channel, downloadUrl(channel))), expected,
 			"detect-only output is channel, LF, absolute URL, LF, with no extra text");
 	}
+}
+
+TEST_CASE(EditorLogicTests, testTheInstallerWritesTheCompleteDetectionResultWithoutABomOrTerminator)
+{
+	test::TestDirectory temp(L"InstallerDetection");
+	const auto cleanup = lifetime::ScopeExit([&]() { temp.removeAll(); });
+	const auto path = temp.trackFile(L"detection.txt");
+	const auto text = detectionOutput(L"x64-avx2", L"https://example.invalid/\uAC00");
+	harness.expect(writeTextFile(path.c_str(), text), "both UTF-8 conversion and detection file write succeed");
+	std::ifstream file(path, std::ios::binary);
+	const std::string bytes{std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
+	harness.expect(bytes == "x64-avx2\nhttps://example.invalid/\xEA\xB0\x80\n", "detection output contains only UTF-8 payload and LF separators");
+	harness.expectFalse(writeTextFile(temp.path().c_str(), text), "a directory cannot accept the detection output");
 }
 
 TEST_CASE(EditorLogicTests, testAutoInstallerChannelDescriptions)

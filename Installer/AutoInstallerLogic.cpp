@@ -121,6 +121,25 @@ std::wstring detectionOutput(const std::wstring& channel, const std::wstring& ur
 	return channel + L"\n" + url + L"\n";
 }
 
+bool writeTextFile(const wchar_t* path, const std::wstring& text)
+{
+	// audit #669 TD-80: the standalone installer cannot link Common.lib.
+	// The conversion count includes the terminator, but the file does not.
+	const int needed = WideCharToMultiByte(CP_UTF8, 0, text.c_str(), -1, nullptr, 0, nullptr, nullptr);
+	if (needed <= 0)
+		return false;
+	std::string utf8(needed, '\0');
+	if (WideCharToMultiByte(CP_UTF8, 0, text.c_str(), -1, utf8.data(), needed, nullptr, nullptr) != needed)
+		return false;
+	winutil::UniqueHandle file(CreateFileW(path, GENERIC_WRITE, 0, nullptr,
+		CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr));
+	if (!file)
+		return false;
+	const DWORD size = static_cast<DWORD>(needed - 1);
+	DWORD written = 0;
+	return WriteFile(file.get(), utf8.data(), size, &written, nullptr) && written == size;
+}
+
 std::wstring expectedHashFromChecksums(const std::string& text, const std::wstring& fileName)
 {
 	std::string narrowName;

@@ -390,23 +390,6 @@ bool launchSetup(const std::wstring& setupPath, bool silent, DWORD& exitCode)
 
 // hasFlag / flagValue moved to AutoInstallerLogic.
 
-void writeTextFile(const wchar_t* path, const std::wstring& text)
-{
-    winutil::UniqueHandle file(CreateFileW(path, GENERIC_WRITE, 0, nullptr,
-        CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr));
-    if (!file)
-        return;
-    std::string utf8;
-    int needed = WideCharToMultiByte(CP_UTF8, 0, text.c_str(), -1, nullptr, 0, nullptr, nullptr);
-    if (needed > 1)
-    {
-        utf8.resize(needed - 1);
-        WideCharToMultiByte(CP_UTF8, 0, text.c_str(), -1, &utf8[0], needed - 1, nullptr, nullptr);
-        DWORD written = 0;
-        WriteFile(file.get(), utf8.data(), static_cast<DWORD>(utf8.size()), &written, nullptr);
-    }
-}
-
 // Mark the verified download as coming from the internet - the same
 // Zone.Identifier stream a browser writes. Defender's behavior heuristics
 // read launching an untagged, freshly downloaded executable as dropper
@@ -418,7 +401,8 @@ void tagAsInternetDownload(const std::wstring& path, const std::wstring& sourceU
     const std::wstring streamPath = path + L":Zone.Identifier";
     const std::wstring text = std::wstring(L"[ZoneTransfer]\r\nZoneId=3\r\nReferrerUrl=") +
         kReleasesPage + L"\r\nHostUrl=" + sourceUrl + L"\r\n";
-    writeTextFile(streamPath.c_str(), text);
+	// audit #669 TD-80: tagging is best effort; filesystems without alternate streams must still allow installation.
+	writeTextFile(streamPath.c_str(), text);
 }
 
 class DownloadedSetup final : public HeldSetup
@@ -564,8 +548,8 @@ int reportDetection(const std::wstring& channel, const std::wstring& url,
             L"EqualizerAPO-XT - detected variant", MB_OK | MB_ICONINFORMATION);
     }
 
-    if (outPath != nullptr)
-        writeTextFile(outPath, text);
+	if (outPath != nullptr && !writeTextFile(outPath, text))
+		return ERROR_WRITE_FAULT;
 
     return index;
 }
