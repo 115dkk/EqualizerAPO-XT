@@ -498,6 +498,10 @@ jobs:
           set -euo pipefail
           export JAVA_HOME="$JAVA_HOME_21_X64"
           cd build-editor-android/android-build
+          # audit #669 TD-128: Gradle checks nothing when the file is absent,
+          # and says nothing about it. androiddeployqt copies it here from
+          # Editor/android/gradle with the rest of the package sources.
+          test -f gradle/verification-metadata.xml
           ./gradlew --no-daemon testDebugUnitTest lintDebug
           # Gradle does not say how many tests ran, and a test source set it
           # stopped picking up would pass with none.
