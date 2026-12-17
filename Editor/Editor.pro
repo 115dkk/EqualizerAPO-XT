@@ -400,6 +400,7 @@ SOURCES += main.cpp\
 	widgets/cards/NewChannelListModel.cpp \
 	widgets/cards/SendCardEditor.cpp \
 	widgets/cards/SendCardModel.cpp \
+	widgets/cards/ChipRow.cpp \
 	widgets/cards/StageCardEditor.cpp \
 	widgets/cards/StageSelectionModel.cpp \
 	widgets/cards/DitherCardEditor.cpp \
@@ -859,6 +860,8 @@ HEADERS  += \
 	widgets/cards/NewChannelListModel.h \
 	widgets/cards/SendCardEditor.h \
 	widgets/cards/SendCardModel.h \
+	widgets/cards/CardValidationMessage.h \
+	widgets/cards/ChipRow.h \
 	widgets/cards/StageCardEditor.h \
 	widgets/cards/StageSelectionModel.h \
 	widgets/cards/DitherCardEditor.h \
