@@ -62,6 +62,13 @@ bool readFile(platform::FileHandle file, std::string& bytes)
 
 ConfigurationFileReader::ReadResult readJudged(const JudgedPath& path)
 {
+	// The same sentence the Windows reader logs for a file over the limit.
+	uint64_t length = 0;
+	if (sizeOf(path.leaf(), length) && length > configfile::kMaximumConfigurationBytes)
+	{
+		LogFStatic(L"%ls", configfile::configurationSizeProblem(path.path(), length).c_str());
+		return {failedStream(), ERROR_SUCCESS, static_cast<DWORD>(EFBIG)};
+	}
 	std::string bytes;
 	if (!readFile(path.leaf(), bytes))
 	{

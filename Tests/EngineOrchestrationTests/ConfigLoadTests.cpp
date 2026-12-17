@@ -811,6 +811,9 @@ TEST_CASE(EngineOrchestrationTests, testAnOversizedRootKeepsTheRunningConfigurat
 	harness.expectNear(after.back(), 0.5f, 1e-3f, "an oversized root keeps the running preamp");
 }
 
+// A byte range lock is how this test makes a read fail after the open
+// succeeded; the Linux and Android builds of this file have no such lock.
+#ifdef _WIN32
 TEST_CASE(EngineOrchestrationTests, testAReadFailureAfterOpeningTheRootKeepsTheRunningConfiguration)
 {
 	const std::wstring path = writeConfig(harness, L"root-read.txt", "Preamp: -6.0206 dB\n");
@@ -828,6 +831,7 @@ TEST_CASE(EngineOrchestrationTests, testAReadFailureAfterOpeningTheRootKeepsTheR
 	const auto after = processDcBlock(engine, 1.0f, 1.0f, 480);
 	harness.expectNear(after.back(), 0.5f, 1e-3f, "an unreadable root keeps the running preamp");
 }
+#endif
 
 TEST_CASE(EngineOrchestrationTests, testFailedLoadLogNamesTheIncludedSetupFailurePosition)
 {
