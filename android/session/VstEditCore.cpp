@@ -188,8 +188,9 @@ public:
 	std::vector<uint8_t> open(const std::wstring& library, const std::wstring& body,
 		double sampleRate, uint32_t channels)
 	{
-		std::lock_guard lock(mutex);
-		return openLocked(library, body, sampleRate, channels);
+		std::lock_guard opening(openMutex);
+		std::unique_lock lock(mutex);
+		return openSession(lock, library, body, sampleRate, channels);
 	}
 
 	std::vector<uint8_t> list(uint64_t handle)
@@ -237,7 +238,8 @@ public:
 
 	std::string selfTest(const std::wstring& library)
 	{
-		std::lock_guard lock(mutex);
+		std::lock_guard opening(openMutex);
+		std::unique_lock lock(mutex);
 		bool opened = false;
 		std::string name;
 		size_t parameterCount = 0;
@@ -265,7 +267,7 @@ public:
 			errorMessage = failureMessage(response);
 		};
 
-		const auto openedReply = openLocked(library, L"", 48000.0, 2);
+		const auto openedReply = openSession(lock, library, L"", 48000.0, 2);
 		const auto openStatus = statusOf(openedReply);
 		if (!openStatus)
 			failMalformed();
@@ -400,8 +402,8 @@ private:
 
 	using SessionIterator = std::map<uint64_t, Session>::iterator;
 
-	std::vector<uint8_t> openLocked(const std::wstring& library, const std::wstring& body,
-		double sampleRate, uint32_t channels)
+	std::vector<uint8_t> openSession(std::unique_lock<std::mutex>& lock, const std::wstring& library,
+		const std::wstring& body, double sampleRate, uint32_t channels)
 	{
 		if (!factory)
 			return unsupportedReply();
@@ -415,6 +417,10 @@ private:
 			remove(oldest);
 		}
 
+		// audit #669 TD-138: openMutex serializes admission, including the LRU
+		// eviction above. Only completed opens get a handle. The other sessions
+		// need the map mutex while the factory and Open wait for Wine.
+		lock.unlock();
 		std::unique_ptr<VstEditClient> client;
 		try
 		{
@@ -428,6 +434,7 @@ private:
 				client->close();
 				return encodingFailure();
 			}
+			lock.lock();
 			if (nextHandle == 0)
 			{
 				client->close();
@@ -580,6 +587,7 @@ private:
 	VstEditClientFactory factory;
 	std::function<int64_t()> nowMs;
 	Limits limits;
+	std::mutex openMutex;
 	std::mutex mutex;
 	std::map<uint64_t, Session> sessions;
 	uint64_t nextHandle = 1;

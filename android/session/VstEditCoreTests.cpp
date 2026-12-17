@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "VstEditCore.h"
 
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <functional>
+#include <future>
 #include <memory>
 #include <optional>
 #include <span>
@@ -77,6 +79,7 @@ struct Script
 	double openedRate = 0;
 	uint32_t openedChannels = 0;
 	unsigned made = 0;
+	std::function<void(unsigned)> onOpen;
 };
 
 class FakeClient final : public VstEditClient
@@ -92,6 +95,7 @@ public:
 		script->openedBody = body;
 		script->openedRate = sampleRate;
 		script->openedChannels = channels;
+		if (script->onOpen) script->onOpen(identity);
 		if (script->openFailure)
 		{
 #ifdef EAPO_VST_WINE_HOST
@@ -179,6 +183,46 @@ void openAndPassThrough()
 	require(status(read) == ReplyStatus::Ok, "Read did not return Ok");
 	const auto body = decodeReadReply(std::span(read).subspan(4));
 	require(body && *body == script->body, "Read payload did not pass through");
+}
+
+void startingSessionDoesNotBlockChangesOrSweep()
+{
+	using namespace std::chrono_literals;
+	auto script = std::make_shared<Script>();
+	VstEditCore core(factory(script), [] { return int64_t{0}; }, VstEditCore::Limits(3));
+	const auto first = openedHandle(core.open(L"ready", L"", 48000, 2));
+	std::promise<void> entered;
+	std::promise<void> release;
+	auto resume = release.get_future();
+	script->onOpen = [&](unsigned identity) {
+		if (identity == 2)
+		{
+			entered.set_value();
+			require(resume.wait_for(20s) == std::future_status::ready, "Open release timed out");
+		}
+	};
+	auto start = [&] { return core.open(L"other", L"", 48000, 2); };
+	auto pending = std::async(std::launch::async, start);
+	if (entered.get_future().wait_for(20s) != std::future_status::ready)
+	{
+		release.set_value();
+		throw std::runtime_error("The scripted Open did not start");
+	}
+	auto sameLibrary = std::async(std::launch::async, start);
+	auto other = std::async(std::launch::async, [&] {
+		const auto changed = core.set(first, 7, 0.75);
+		const auto value = decodeSetReply(std::span(changed).subspan(4));
+		return status(changed) == ReplyStatus::Ok && value && value->value == 0.75
+			&& core.sweep() == 1 && status(core.list(first + 1)) == ReplyStatus::NotOpen;
+	});
+	const bool ready = other.wait_for(20s) == std::future_status::ready;
+	release.set_value();
+	const auto second = openedHandle(pending.get());
+	require(ready && other.get(), "Set and sweep must finish before the blocked Open is released");
+	// Open takes no handle: even the same library gets a distinct session.
+	const auto third = openedHandle(sameLibrary.get());
+	require(second == first + 1 && third == second + 1 && script->made == 3 && core.sweep() == 3,
+		"A pending handle was reused or an extra host was started");
 }
 
 void unknownHandleAndIdempotentClose()
@@ -330,6 +374,7 @@ int main()
 		catch (...) { ++failures; std::printf("FAIL %s: unknown exception\n", name); }
 	};
 	run("open/list/set/read pass-through", openAndPassThrough);
+	run("starting a session does not block changes or sweep", startingSessionDoesNotBlockChangesOrSweep);
 	run("unknown handle and idempotent close", unknownHandleAndIdempotentClose);
 #ifdef EAPO_VST_WINE_HOST
 	run("HostEditError status pass-through", hostStatusPassesThrough);
