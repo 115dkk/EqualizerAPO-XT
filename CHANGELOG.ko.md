@@ -8,6 +8,8 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
 
 ## Unreleased
 
+## v2.106.1 — 2026-12-17
+
 - **Studio와 Minimal: Dither와 SpatialObjects 카드에서 선택한 칩이 다시
   구별됩니다.** 두 카드의 칩이 모두 선택된 색으로 표시돼, 어느 모듈과 비트
   수, 배치, 저역 옵션이 설정돼 있는지 카드에서 알 수 없었습니다.

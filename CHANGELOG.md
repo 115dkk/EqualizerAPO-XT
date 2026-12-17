@@ -14,6 +14,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.106.1 — 2026-12-17
+
 - **Studio and Minimal: the chosen chip on the Dither and SpatialObjects cards
   is visible again.** Every chip on those two cards was drawn in the chosen
   colour, so the card did not show which module, depth, layout or low-end
