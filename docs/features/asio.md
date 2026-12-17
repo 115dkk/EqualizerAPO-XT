@@ -594,6 +594,26 @@ exists and cannot create one. The value is
 `EapoAsioCreateWrapper` takes it as `channels=N`. Exercised with the test
 driver only; not yet run with REW.
 
+### The buffer size the entry suggests
+
+An ASIO host is meant to choose its buffer size between the minimum and the
+maximum a driver reports. Some take the size the driver prefers and offer no
+way to change it (REW, #658), and the wrapper has no control panel.
+**ASIO buffer** in the Editor's Troubleshooting menu sets that preferred
+size for every EQ APO XT ASIO entry: **Follow the device and the host**
+(the default) passes the device's own preferred size on, and 16 to 4096
+frames in powers of two replace it. A size the device cannot run is moved to
+the nearest one it can: clamped to its range, and on a device with a fixed
+step to the nearest step. A device that runs one size only keeps it. The
+minimum, the maximum and the step the host is told stay the device's, and a
+host that asks for another size in that range still gets it.
+
+The value is `HKEY_CURRENT_USER\SOFTWARE\EqualizerAPO\ASIO\BufferFrames`
+(0 follows the device), read when an application opens the driver.
+`EapoAsioCreateWrapper` takes it as `buffer=N`. Both this menu and **EQ ASIO
+Loopback channels** are shown only on a machine with at least one EQ APO XT
+ASIO entry. Exercised with the test driver only; not yet run with REW.
+
 ## Options in the Device Selector
 
 Besides the synchronous mode and its wait time, an ASIO entry's

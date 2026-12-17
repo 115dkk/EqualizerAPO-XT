@@ -2379,6 +2379,57 @@ namespace
 		failedCreateCallbackEntered = false;
 	}
 
+	TEST_CASE(AsioTests, testPreferredBufferFollowsTheDeviceLimits)
+	{
+		FakeAsioConfig config;
+		config.minSize = 32;
+		config.maxSize = 512;
+		config.preferredSize = 64;
+		auto check = [&](unsigned chosen, long expected, const char* reason) {
+			StreamOptions options;
+			options.preferredBufferFrames = chosen;
+			Rig rig(config, options, asiotest::HostStub::Options());
+			harness.requireEqual(rig.wrapper->init(nullptr), ASIOTrue, "initialize the buffer size fixture");
+			long minimum = 0, maximum = 0, preferred = 0, step = 0;
+			harness.requireEqual(rig.wrapper->getBufferSize(&minimum, &maximum, &preferred, &step), ASE_OK, "query buffer sizes");
+			harness.expectEqual(minimum, config.minSize, "keep the device minimum");
+			harness.expectEqual(maximum, config.maxSize, "keep the device maximum");
+			harness.expectEqual(step, config.granularity, "keep the device granularity");
+			harness.expectEqual(preferred, expected, reason);
+		};
+		check(0, 64, "by default the device chooses the preferred size");
+		check(256, 256, "offer the user's preferred size");
+		check(4096, 512, "clamp to the device maximum");
+		check(16, 32, "clamp to the device minimum");
+		config.granularity = 64;
+		config.preferredSize = 224;
+		check(128, 96, "an exact tie between steps goes down");
+		config.granularity = 48;
+		config.maxSize = 310;
+		check(256, 272, "round up to the nearest step from the minimum");
+		check(512, 272, "the last whole step can be below the maximum");
+		config.granularity = 0;
+		check(128, 224, "zero granularity keeps the device preference");
+		config.granularity = -1;
+		config.minSize = config.maxSize = config.preferredSize = 128;
+		check(256, 128, "a one-size device keeps its only size");
+	}
+
+	TEST_CASE(AsioTests, testPreferredBufferDoesNotOverrideTheApplication)
+	{
+		StreamOptions options;
+		options.preferredBufferFrames = 512;
+		Rig rig(FakeAsioConfig(), options, asiotest::HostStub::Options());
+		harness.requireEqual(rig.wrapper->init(nullptr), ASIOTrue, "initialize for an explicit buffer size");
+		long preferred = 0;
+		harness.requireEqual(rig.wrapper->getBufferSize(nullptr, nullptr, &preferred, nullptr), ASE_OK, "ask only for the preference");
+		harness.expectEqual(preferred, 512L, "the preference is independent of which other limits the host requests");
+		rig.host->openChannels(1, 1);
+		harness.requireEqual(rig.host->createBuffers(rig.wrapper, 128), ASE_OK, "the application can choose a different size");
+		harness.expectEqual(rig.counters().lastBufferSize, 128L, "the target receives the application's size");
+		harness.requireEqual(rig.wrapper->disposeBuffers(), ASE_OK, "dispose the application-sized buffers");
+	}
+
 	// ---- wrapper: data flow ----
 
 	TEST_CASE(AsioTests, testLoopbackPairsFollowAllOtherChannels)

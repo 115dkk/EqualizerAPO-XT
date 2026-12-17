@@ -51,6 +51,21 @@ namespace eapo::asio
 		std::wstring rootKey();
 		std::wstring recordKey(const std::wstring& wrapperClsid);
 
+		// Both hardware drivers and Windows audio endpoints have records here.
+		// The Editor need not open any of them to decide whether to show the menu.
+		inline bool hasAnyEntry(const IRegistry& registry) noexcept
+		{
+			try
+			{
+				const std::wstring root = rootKey();
+				return registry.keyExists(root) && !registry.enumSubKeys(root).empty();
+			}
+			catch (...)
+			{
+				return false;
+			}
+		}
+
 		// False when no record exists for the CLSID; throws RegistryError on
 		// a record that exists but cannot be read.
 		bool read(const IRegistry& registry, const std::wstring& wrapperClsid, WrapperRecord& record);

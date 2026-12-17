@@ -11,9 +11,10 @@
 	never during enumeration.
 
 	EapoAsioCreateWrapper is the probe's door: it builds a wrapper over a
-	target the caller already holds, from options given as text. Only the
-	user's loopback count is read if the caller omits channels=. It is how
-	CI exercises this DLL without registering anything on the runner.
+	target the caller already holds, from options given as text. The user's
+	loopback count and buffer preference are read only when the caller omits
+	channels= and buffer=, respectively. It is how CI exercises this DLL
+	without registering anything on the runner.
 */
 
 #include <algorithm>
@@ -27,6 +28,7 @@
 #include "asio/ComObject.h"
 #include "asio/DaemonProcessor.h"
 #include "asio/LoopbackChannels.h"
+#include "asio/PreferredBuffer.h"
 #include "asio/WasapiExclusiveTarget.h"
 #include "asio/Win32HostLink.h"
 #include "asio/WrapperRecord.h"
@@ -185,9 +187,10 @@ namespace
 			try
 			{
 				// A class factory can outlive many wrappers. Each new instance
-				// gets the count the user chose since the previous one opened.
+				// gets the count and buffer preference the user chose since the previous one opened.
 				StreamOptions options = record_.options;
 				options.loopbackChannels = eapo::asio::LoopbackChannels::read(systemRegistry());
+				options.preferredBufferFrames = eapo::asio::PreferredBuffer::read(systemRegistry());
 				winutil::ComPtr<AsioWrapper> wrapper;
 				*wrapper.put() = new AsioWrapper(target.get(), clsid_, record_.targetClsid, std::move(options),
 					makeProcessor(record_.options), asciiName, &applicationRates());
@@ -222,6 +225,7 @@ namespace
 	{
 		StreamOptions options;
 		bool channelsSpecified = false;
+		bool bufferSpecified = false;
 		std::wstring remaining(text != nullptr ? text : L"");
 		while (!remaining.empty())
 		{
@@ -237,12 +241,20 @@ namespace
 				options.processOutput = value == L"1";
 			else if (key == L"input")
 				options.processInput = value == L"1";
-			else if (key == L"channels")
+			else if (key == L"channels" || key == L"buffer")
 			{
-				channelsSpecified = true;
 				const unsigned count = value.find_first_not_of(L"0123456789") == std::wstring::npos
 					? static_cast<unsigned>(std::wcstoul(value.c_str(), nullptr, 10)) : 0;
-				options.loopbackChannels = (std::min)(count, eapo::asio::LoopbackChannels::maxLoopbackChannels);
+				if (key == L"channels")
+				{
+					channelsSpecified = true;
+					options.loopbackChannels = (std::min)(count, eapo::asio::LoopbackChannels::maxLoopbackChannels);
+				}
+				else
+				{
+					bufferSpecified = true;
+					options.preferredBufferFrames = eapo::asio::PreferredBuffer::validated(count);
+				}
 			}
 			else if (eapo::asio::WrapperRecords::parseEntryOptionText(options, key, value))
 				continue;
@@ -261,6 +273,8 @@ namespace
 		}
 		if (!channelsSpecified)
 			options.loopbackChannels = eapo::asio::LoopbackChannels::read(systemRegistry());
+		if (!bufferSpecified)
+			options.preferredBufferFrames = eapo::asio::PreferredBuffer::read(systemRegistry());
 		return options;
 	}
 

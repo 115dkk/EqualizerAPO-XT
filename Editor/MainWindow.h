@@ -340,6 +340,8 @@ private:
 	// read by the ASIO wrapper when an application opens an entry.
 	void setupAsioLoopbackChannels();
 	void refreshAsioLoopbackChannels();
+	void setupAsioBuffer();
+	void refreshAsioBuffer();
 	void changeEngineOption(QAction* action, engineoptions::Option option, bool enabled);
 #endif
 	void showManualCheckNotice(ManualCheckNotice notice);
@@ -431,6 +433,7 @@ private:
 	QAction* fullscreenGraphAction = nullptr;
 	QActionGroup* knobRangeActionGroup = nullptr;
 	QActionGroup* asioLoopbackChannelsGroup = nullptr;
+	QActionGroup* asioBufferGroup = nullptr;
 	// Custom window chrome (frameless caption); nullptr when the
 	// interface/nativeTitleBar escape hatch keeps the stock caption.
 	TitleBar* titleBar = nullptr;
