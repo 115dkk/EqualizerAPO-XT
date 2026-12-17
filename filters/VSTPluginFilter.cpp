@@ -736,6 +736,10 @@ void VSTPluginFilter::cleanup()
 	// a fresh fault; cleanup() runs at the start of initialize() and at teardown.
 	if (!reportCrash)
 	{
+		// audit #669 TD-90: the deferred flag identifies the line, not
+		// which split instance crashed. Do not re-enter any of them.
+		for (const auto& effect : effects)
+			effect->detachAfterSetupFault();
 		LogF(L"The VST plugin %s crashed during audio processing.", libPath.c_str());
 		reportCrash = true;
 	}

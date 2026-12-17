@@ -567,6 +567,8 @@ TEST_CASE(Vst3HostTests, bringUpNamesTheFailedStepAndDistinguishesRefusalFromFau
 		vst::ProcessingSetup setup{48000.0f, 16, VSTPluginInstance::InputWidth::Double, {},
 			[&] { return effect->writeToEffect(state, {}); }, true};
 		const auto result = vst::bringUpInstance(*effect, {true, &negotiation, &setup});
+		harness.expectTrue(result.containedByInstance == (scenario.failure != Failure::Refused),
+			"only a fault detaches the VST3 instance");
 		harness.expectTrue(result.step == scenario.step && result.failure == scenario.failure,
 			"bring-up reports the failed VST3 step and kind");
 		if (scenario.failure == Failure::StructuredException)
@@ -588,6 +590,30 @@ TEST_CASE(Vst3HostTests, bringUpRetainsTheInitializationExceptionText)
 }
 
 #ifndef __SANITIZE_ADDRESS__
+TEST_CASE(Vst3HostTests, aPrepareFaultNeverCallsVst3TerminateOrRelease)
+{
+	for (const wchar_t* mode : {testvst3::mode::throwPrepare, testvst3::mode::faultPrepare})
+	{
+		auto library = loadScenarioLibrary((wstring(L"Prepare-") + mode).c_str(), mode);
+		const auto teardowns = reinterpret_cast<int (*)()>(GetProcAddress(
+			GetModuleHandleW(mode), "GetFaultedTeardownCount"));
+		harness.require(teardowns != nullptr, "the VST3 fixture counts teardown after a fault");
+		auto effect = VSTPluginInstance::create(library, VSTPluginInstance::ProcessLevel::Realtime);
+		bool restored = false;
+		vst::ProcessingSetup setup{48000.0f, 4, VSTPluginInstance::InputWidth::Double, {},
+			[&] { restored = true; return effect->writeToEffect({}, {}); }, true, true};
+		const auto result = vst::bringUpInstance(*effect, {true, nullptr, &setup});
+		const auto failure = mode == testvst3::mode::throwPrepare ? vst::BringUpFailure::CppException
+			: vst::BringUpFailure::StructuredException;
+		harness.expectTrue(result.step == vst::BringUpStep::Prepare && result.failure == failure
+			&& result.containedByInstance, "the fixture faults during VST3 preparation");
+		harness.expectFalse(restored, "allowUnprepared permits a refusal but not a fault");
+		effect->stopProcessingSafely();
+		effect.reset();
+		harness.expectEqual(teardowns(), 0, "teardown never calls terminate or release on the faulted VST3 component");
+	}
+}
+
 TEST_CASE(Vst3HostTests, aLatencyFaultAfterRestorePassesAudioThroughAndLogsOnce)
 {
 	auto library = loadScenarioLibrary(L"LatencyFaultBundle.vst3", testvst3::mode::faultLatency);
@@ -701,6 +727,12 @@ TEST_CASE(Vst3HostTests, testEngineFaultContainment)
 			log.append(text);
 		Logging::useStream(stdout, true, true, false);
 		std::fclose(logFile);
+		if (wcscmp(mode, testvst3::mode::faultProcess) == 0)
+		{
+			const auto teardowns = reinterpret_cast<int (*)()>(GetProcAddress(
+				GetModuleHandleW(mode), "GetFaultedTeardownCount"));
+			harness.expectTrue(teardowns && teardowns() == 0, "cleanup detaches a VST3 that faulted in process");
+		}
 		const wchar_t* marker = wcscmp(mode, L"FaultProcess.vst3") == 0
 			? L"crashed during audio processing" : L"crashed while preparing for processing";
 		const size_t first = log.find(marker);

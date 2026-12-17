@@ -17,6 +17,22 @@ using namespace Steinberg::Vst;
 
 namespace
 {
+	// audit #669 TD-90: preparation and state restore can fault under
+	// this lock. With /EHsc, detach cannot rely on lock_guard unwinding.
+	template<class Call>
+	bool underSetupLock(std::mutex& mutex, const Call& call)
+	{
+		mutex.lock();
+		__try
+		{
+			return call();
+		}
+		__finally
+		{
+			mutex.unlock();
+		}
+	}
+
 	class TransitionGuard
 	{
 	public:
@@ -74,14 +90,15 @@ bool VST3Lifecycle::setupProcessing(const ProcessSetup& setup)
 	if (!transition)
 		return false;
 
-	lock_guard<std::mutex> lock(mutex);
-	if (processor == nullptr || active || editorSession || processing.load(memory_order_acquire))
-		return false;
-	ProcessSetup requested = setup;
-	if (processor->setupProcessing(requested) != kResultOk)
-		return false;
-	prepared = true;
-	return true;
+	return underSetupLock(mutex, [&] {
+		if (processor == nullptr || active || editorSession || processing.load(memory_order_acquire))
+			return false;
+		ProcessSetup requested = setup;
+		if (processor->setupProcessing(requested) != kResultOk)
+			return false;
+		prepared = true;
+		return true;
+	});
 }
 
 bool VST3Lifecycle::prepareOnce(int32 symbolicSampleSize)
@@ -248,40 +265,41 @@ bool VST3Lifecycle::flushParameters(ProcessData& data,
 	if (!transition)
 		return false;
 
-	lock_guard<std::mutex> lock(mutex);
-	if (processing.load(memory_order_acquire) || !hasPendingChanges())
-		return false;
+	return underSetupLock(mutex, [&] {
+		if (processing.load(memory_order_acquire) || !hasPendingChanges())
+			return false;
 
-	// An editor session already holds the component in the Processing state.
-	// Other idle instances use one activation cycle around the flush call.
-	const bool sessionFlush = editorSession;
-	bool activatedForFlush = false;
-	if (!sessionFlush)
-	{
-		if (!active)
+		// An editor session already holds the component in the Processing state.
+		// Other idle instances use one activation cycle around the flush call.
+		const bool sessionFlush = editorSession;
+		bool activatedForFlush = false;
+		if (!sessionFlush)
 		{
-			if (!prepareOnceLocked(symbolicSampleSize) || !activateLocked())
+			if (!active)
+			{
+				if (!prepareOnceLocked(symbolicSampleSize) || !activateLocked())
+					return false;
+				activatedForFlush = true;
+			}
+			if (!processingStarted(processor->setProcessing(true)))
+			{
+				if (activatedForFlush)
+					deactivateLocked();
 				return false;
-			activatedForFlush = true;
+			}
 		}
-		if (!processingStarted(processor->setProcessing(true)))
+
+		data.inputParameterChanges = prepareParameterChanges();
+		processor->process(data);
+
+		if (!sessionFlush)
 		{
+			processor->setProcessing(false);
 			if (activatedForFlush)
 				deactivateLocked();
-			return false;
 		}
-	}
-
-	data.inputParameterChanges = prepareParameterChanges();
-	processor->process(data);
-
-	if (!sessionFlush)
-	{
-		processor->setProcessing(false);
-		if (activatedForFlush)
-			deactivateLocked();
-	}
-	return true;
+		return true;
+	});
 }
 
 bool VST3Lifecycle::audioProcessing() const noexcept

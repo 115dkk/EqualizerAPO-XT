@@ -203,9 +203,14 @@ namespace
 			return false;
 		}
 
-		void abandon(const wchar_t* step, unsigned long exceptionCode)
+		void logFault(const wchar_t* step, unsigned long exceptionCode) const
 		{
 			LogFStatic(L"VST edit host: %s raised 0x%08lX in %s", fileName.c_str(), exceptionCode, step);
+		}
+
+		void abandon(const wchar_t* step, unsigned long exceptionCode)
+		{
+			logFault(step, exceptionCode);
 			// audit #669 TD-119: never re-enter a faulted instance, even to
 			// destroy it. A fault during a parameter flush can leave its mutex
 			// locked. Reclaim the host's conversion buffers independently.
@@ -358,12 +363,12 @@ namespace
 					step = L"restore";
 					message = L"The plug-in refused its saved state.";
 				}
-				if (!result.containedByInstance && result.failure != ::vst::BringUpFailure::Refused)
+				if (result.containedByInstance && candidate->setupFault().result)
 				{
 					// Preserve the code the session's SEH guard reports for an
 					// MSVC C++ throw (EH_EXCEPTION_NUMBER in ehdata_values.h).
 					constexpr unsigned long cppExceptionCode = 0xE06D7363;
-					opening.abandon(step, result.failure == ::vst::BringUpFailure::CppException
+					opening.logFault(step, result.failure == ::vst::BringUpFailure::CppException
 						? cppExceptionCode : result.exceptionCode);
 				}
 				sendFailure(pipe, ReplyStatus::PluginFailed, message, options_.frameTimeoutMs);

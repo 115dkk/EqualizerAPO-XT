@@ -154,6 +154,16 @@ public:
 
 protected:
 	bool initializeImpl() override;
+	void detachAfterSetupFault() override
+	{
+		clearCallbacks();
+		vst2Processing = false;
+		editorOpen = false;
+		// audit #669 TD-90: abandon the effect without dispatching close.
+		// Even its host pointer belongs to possibly damaged plug-in memory.
+		if (auto* abandoned = effect.release())
+			pluginCallGuarded([&] { abandoned->host_internal = nullptr; });
+	}
 public:
 	InitializationFailure initializationFailure() const override {return lastInitializationFailure;}
 
@@ -422,7 +432,7 @@ intptr_t callback(struct vst_effect_t* effect, int32_t opcode, int32_t index, in
 		return 0;
 
 	case VST_HOST_OPCODE_EDITOR_UPDATE:
-		return effect != NULL ? effect->control(effect, VST_EFFECT_OPCODE_EDITOR_KEEP_ALIVE, 0, 0, NULL, 0.0f) : 0;
+		return instance != NULL ? effect->control(effect, VST_EFFECT_OPCODE_EDITOR_KEEP_ALIVE, 0, 0, NULL, 0.0f) : 0;
 
 	case VST_HOST_OPCODE_GET_TIME:
 		if (instance != NULL)
@@ -502,6 +512,7 @@ VST2Instance::LoadResult VST2Instance::load()
 			effect->control(effect.get(), VST_EFFECT_OPCODE_INITIALIZE, 0, 0, NULL, 0.0f);
 
 			usedChannelCount = max(numInputs(), numOutputs());
+			refreshSampleWidths();
 		}
 	});
 	if (!guarded)
@@ -525,7 +536,6 @@ bool VST2Instance::initializeImpl()
 #ifdef _DEBUG
 	callbackLog.drain();
 #endif
-	refreshSampleWidths();
 	switch (result)
 	{
 	case LoadResult::Loaded:

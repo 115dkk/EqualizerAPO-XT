@@ -332,6 +332,24 @@ TEST_CASE(VstHostTests, testStateRestoreFailureIsReported)
 	harness.expectTrue(log.find(library->getLibPath()) != wstring::npos, "state restore failure includes the library path");
 }
 
+#ifndef __SANITIZE_ADDRESS__
+TEST_CASE(VstHostTests, anInitializationFaultNeverCallsTheVst2CloseEntry)
+{
+	auto library = loadScenarioLibrary();
+	const auto closes = reinterpret_cast<int (*)()>(GetProcAddress(
+		GetModuleHandleW(library->getLibPath().c_str()), "GetFaultedCloseCount"));
+	harness.require(closes != nullptr, "the VST2 fixture counts close calls after a fault");
+	auto instance = VSTPluginInstance::create(library, VSTPluginInstance::ProcessLevel::Realtime);
+	SetEnvironmentVariableW(L"EAPO_TEST_VST_METADATA", L"initialize");
+	const auto result = vst::bringUpInstance(*instance);
+	SetEnvironmentVariableW(L"EAPO_TEST_VST_METADATA", nullptr);
+	harness.expectTrue(result.step == vst::BringUpStep::Initialize && result.containedByInstance
+		&& result.exceptionCode == EXCEPTION_ACCESS_VIOLATION, "the VST2 initialization fault is contained");
+	instance.reset();
+	harness.expectEqual(closes(), 0, "teardown never calls close on the faulted VST2 effect");
+}
+#endif
+
 TEST_CASE(VstHostTests, bringUpRestoresVst2GainAndReportsPreparationAndStateFaults)
 {
 	auto loaded = VSTPluginLibrary::load(exeDirectory() + L"\\TestVst2Plugin.dll");

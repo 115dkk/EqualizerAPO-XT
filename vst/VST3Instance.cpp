@@ -208,8 +208,11 @@ void VST3Instance::detachAfterSetupFault()
 {
 	// audit #669 TD-90: neither terminate nor release may re-enter a
 	// faulted object. The host context must not retain a route back to us.
+	clearCallbacks();
 	if (vst3HostContext)
 		vst3HostContext->detach();
+	vst3ViewAttached = false;
+	vst3View.take();
 	vst3Lifecycle.clearInterfaces();
 	vst3ComponentConnection.take();
 	vst3ControllerConnection.take();

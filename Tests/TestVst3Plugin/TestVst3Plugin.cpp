@@ -87,6 +87,9 @@ bool faultCreateInstanceMode = false;
 bool faultGetPluginFactoryMode = false;
 bool faultNegotiationMode = false;
 bool faultActiveMode = false;
+bool faultPrepareMode = false;
+bool throwPrepareMode = false;
+std::atomic<int> faultedTeardownCount{0};
 bool faultLatencyMode = false;
 bool faultStateMode = false;
 bool refuseStateMode = false;
@@ -496,7 +499,12 @@ public:
 		return kResultOk;
 	}
 	uint32 PLUGIN_API addRef() override { return retain(); }
-	uint32 PLUGIN_API release() override { return drop(); }
+	uint32 PLUGIN_API release() override
+	{
+		if (faulted)
+			++faultedTeardownCount;
+		return drop();
+	}
 
 	tresult PLUGIN_API initialize(FUnknown* context) override
 	{
@@ -548,6 +556,8 @@ public:
 	}
 	tresult PLUGIN_API terminate() override
 	{
+		if (faulted)
+			++faultedTeardownCount;
 		if (uiThreadCounted)
 		{
 			std::lock_guard<std::mutex> lock(uiThreadMutex);
@@ -677,6 +687,13 @@ public:
 	}
 	tresult PLUGIN_API setupProcessing(ProcessSetup& newSetup) override
 	{
+		if (throwPrepareMode || faultPrepareMode)
+		{
+			faulted = true;
+			if (faultPrepareMode)
+				RaiseException(EXCEPTION_ACCESS_VIOLATION, 0, 0, nullptr);
+			throw std::runtime_error("fault during setupProcessing");
+		}
 		if (rejectSetupMode)
 			return kResultFalse;
 		setup = newSetup;
@@ -713,7 +730,10 @@ public:
 		if (editInGetStateMode && getStateDepth.load() != 0)
 			++processCallsInsideGetState;
 		if (faultProcessMode)
+		{
+			faulted = true;
 			RaiseException(EXCEPTION_ACCESS_VIOLATION, 0, 0, nullptr);
+		}
 		if (fpStateProcessMode)
 		{
 			poisonFpControlState();
@@ -885,6 +905,7 @@ private:
 	std::atomic<int> getStateDepth{0};
 	bool initialized = false;
 	bool proposedLayout = false;
+	bool faulted = false;
 	bool stateRestored = false;
 	std::atomic<bool> active{false};
 	std::atomic<bool> processing{false};
@@ -1629,6 +1650,8 @@ extern "C" __declspec(dllexport) bool InitDll()
 	fpStateProcessMode = wcsstr(moduleName, testvst3::mode::fpStateProcess) != nullptr;
 	stackOverflowProcessMode = wcsstr(moduleName, testvst3::mode::stackOverflowProcess) != nullptr;
 	faultActiveMode = wcsstr(moduleName, testvst3::mode::faultActive) != nullptr;
+	faultPrepareMode = wcsstr(moduleName, testvst3::mode::faultPrepare) != nullptr;
+	throwPrepareMode = wcsstr(moduleName, testvst3::mode::throwPrepare) != nullptr;
 	faultLatencyMode = wcsstr(moduleName, testvst3::mode::faultLatency) != nullptr;
 	faultStateMode = wcsstr(moduleName, testvst3::mode::faultState) != nullptr;
 	refuseStateMode = wcsstr(moduleName, testvst3::mode::refuseState) != nullptr;
@@ -1720,6 +1743,11 @@ extern "C" __declspec(dllexport) bool ExitDll()
 // In-process test hook: the host test asserts that a multichannel device is
 // served by exactly one full-width component instance rather than several
 // stereo copies.
+extern "C" __declspec(dllexport) int GetFaultedTeardownCount()
+{
+	return faultedTeardownCount.load();
+}
+
 extern "C" __declspec(dllexport) void GetPanelCalls(testvst3::PanelCalls* calls)
 {
 	if (calls != nullptr)

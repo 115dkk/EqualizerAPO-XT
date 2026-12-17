@@ -56,7 +56,6 @@ BringUpResult performSteps(VSTPluginInstance& effect, const BringUpPlan& plan)
 			&& effect.initializationFailure() == VSTPluginInstance::InitializationFailure::StructuredException)
 		{
 			recordFault(result, effect.setupFault().result);
-			result.containedByInstance = true;
 		}
 		return result;
 	}
@@ -72,7 +71,6 @@ BringUpResult performSteps(VSTPluginInstance& effect, const BringUpPlan& plan)
 			if (result.failure == BringUpFailure::Refused && !effect.setupFault().result)
 			{
 				recordFault(result, effect.setupFault().result);
-				result.containedByInstance = true;
 			}
 			return result;
 		}
@@ -86,7 +84,7 @@ BringUpResult performSteps(VSTPluginInstance& effect, const BringUpPlan& plan)
 	});
 	if (!result.prepared)
 	{
-		if (!setup.allowUnprepared)
+		if (!setup.allowUnprepared || result.failure != BringUpFailure::Refused)
 			return result;
 		result = {};
 	}
@@ -115,10 +113,16 @@ BringUpResult bringUpInstance(VSTPluginInstance& effect, const BringUpPlan& plan
 {
 	auto result = performSteps(effect, plan);
 	// audit #669 TD-90: even after start, a latency query enters the processor.
-	if (result && plan.metadata && !runStep(result, BringUpStep::Metadata, [&] {
-		*plan.metadata = {effect.numInputs(), effect.numOutputs(), effect.getInitialDelay()};
-		return true;
-	}))
+	if (result && plan.metadata)
+	{
+		runStep(result, BringUpStep::Metadata, [&] {
+			*plan.metadata = {effect.numInputs(), effect.numOutputs(), effect.getInitialDelay()};
+			return true;
+		});
+	}
+	// audit #669 TD-90: every fault leaves an inert instance. A refusal
+	// still owns its plug-in and follows normal teardown.
+	if (!result && result.failure != BringUpFailure::Refused)
 	{
 		effect.detachAfterSetupFault();
 		result.containedByInstance = true;
