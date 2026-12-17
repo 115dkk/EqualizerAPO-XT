@@ -3,317 +3,345 @@
 | 항목 | 값 |
 |---|---|
 | 저장소 | EqualizerAPO-XT |
-| 날짜 | 2026-12-02 |
-| 커밋 | `4e987dc5` (main, `version.h` 2.90.0) |
+| 날짜 | 2026-12-17 |
+| 커밋 | `71b121c4` (main, `version.h` 2.106.0) |
 | 모드 | CI. 질문은 전부 맨 아래 '메인테이너에게 묻는 것'에 모았고 아무것도 커밋하지 않았습니다 |
 | 범위 | 저장소 전체. `docs/`, `Wiki/`, 번역, 이미지, 글꼴, 기준 오디오는 코드나 빌드 문제를 드러낼 때만 다뤘고 `.ipynb`는 보지 않았습니다 |
-| 기준(baseline) | 2026-11-15의 감사, 커밋 `bf1a77b3`(2.63.2), 발견 80건. 그 발견은 이슈 #467로 올라가 PR #468(`76d5ad24`)과 #473(`0d1cad68`)에서 처리됐습니다. 기준 뒤로 버전 커밋을 뺀 커밋 83건이 main에 들어왔습니다 |
-| 진행 방식 | 병렬. 기준 80건의 상태를 하위 감사 넷이, 기준 뒤에 바뀐 네이티브 코드와 문서·설정을 하위 감사 둘이 살폈습니다. 주 감사자가 그 보고와 같은 실행의 아키텍처 검토에서 나온 관찰을 코드와 실행으로 다시 확인해 합쳤습니다 |
-| 아키텍처 검토 | 같은 실행의 `ARCHITECTURE_AUDIT.md`를 읽었고, 그 'Fine as is' 항목은 나누거나 합치자고 하지 않았습니다 |
+| 기준(baseline) | 2026-12-02의 감사, 커밋 `4e987dc5`(2.90.0), 발견 61건. 그 발견은 이슈 #566으로 올라가 PR #568(`8f30947d`), #569(`db0ac1fc`), #570(`a964f297`), #571(`2c5af89b`), #584(`e7973ccf`)에서 처리됐습니다. 기준 뒤로 버전 커밋을 뺀 커밋 95건이 main에 들어왔습니다(파일 923개, +93,576줄, -4,472줄) |
+| 진행 방식 | 병렬. 기준 61건의 상태를 하위 감사 셋이, 기준 뒤에 바뀐 코드를 하위 감사 넷(네이티브 엔진, ASIO·VST·Android, Qt 앱, 문서·CI·테스트)이 살폈습니다. 주 감사자가 그 보고와 같은 실행의 아키텍처 검토에서 나온 관찰을 코드와 실행으로 다시 확인해 합쳤습니다 |
+| 아키텍처 검토 | 같은 실행의 `ARCHITECTURE_AUDIT.md`를 읽었고, 그 'Fine as is' 항목은 나누거나 합치거나 간접 계층을 걷어내자고 하지 않았습니다. 후보는 그 문서의 번호(`C1`부터 `C10`)로 인용합니다 |
 
-**실행한 것.** avx2 구성으로 MSBuild 솔루션을 빌드했고 경고와 오류는 0건이었습니다. HybridConvTests, EngineOrchestrationTests(5,239,720 checks, 건너뜀 2건, 같은 실행 파일의 ChildApoTests 315 checks 포함), AsioTests(889 checks)가 통과했습니다. EditorLogicTests는 확인 5199개 가운데 3개가 이 러너에서 실패했습니다(TD-86). cppcheck 2.22.0을 `build.yml`의 플래그 그대로 돌려 0건을 확인했습니다. lizard로 함수 8,110개의 길이와 순환 복잡도를 쟀습니다. `Benchmark.exe -v`에 시험용 설정 셋을 넣어 돌렸고(TD-11), EngineOrchestrationTests에 확인용 테스트 두 건을 잠깐 넣어 빌드하고 실행한 뒤 되돌렸습니다(TD-82, TD-83, TD-84). Windows PowerShell 5.1로 `Build-Solution.ps1 -PlanOnly`를 돌렸고(TD-109), 공용 폴더 사이의 include 그래프를 스크립트로 다시 그렸습니다(TD-115).
+**실행한 것.** avx2 구성으로 MSBuild 솔루션을 빌드했고 경고와 오류는 0건이었습니다. EditorLogicTests(5,636 checks, 건너뜀 1건), HybridConvTests(16,068 checks), EngineOrchestrationTests(6,502,106 checks, 건너뜀 2건, 같은 실행 파일의 ChildApoTests 329 checks 포함), AsioTests(1,897 checks와 하위 스위트)가 모두 통과했습니다. `Build-QtApps.ps1`로 Editor, DeviceSelector, BenchmarkApp을 빌드했습니다. cppcheck 2.22.0을 `build.yml`의 플래그 그대로 추적되는 소스 827개에 돌렸고, CI처럼 LP64 자료 모델(`--platform=unix64`)에서는 0건이었습니다. lizard로 함수 11,043개의 길이와 순환 복잡도를 쟀습니다. Editor의 `--skin-gallery`를 offscreen으로 돌려 그림 3,001장을 받았고 Dither와 SpatialObjects 카드의 그림을 직접 봤습니다(TD-120). HybridConvTests의 `HostEditServerTests.cpp`에 확인용 테스트 한 건을 잠깐 넣어 빌드하고 실행한 뒤 되돌렸습니다(TD-119). 하위 감사는 `Test-SourceSync.ps1`과 `Test-VariantSync.ps1`을 돌려 통과를 확인했습니다.
 
-**쓰지 못한 도구와 확인하지 못한 것.** `clang-tidy`는 `compile_commands.json`이 없어 돌리지 않았습니다. Editor와 DeviceSelector(qmake)는 빌드하지 않았고 offscreen 게이트도 돌리지 않았으므로, 두 앱에 관한 발견은 코드를 읽어 얻었습니다. `gh`를 쓰지 않아 CodeQL 알림, GitHub의 ruleset과 릴리스, 다른 job의 러너 상태는 보지 못했습니다. 실제 오디오 장치가 없어 TD-81은 하드웨어에서 확인하지 못했습니다. 의존성의 알려진 취약점은 조회하지 않았고 커버리지 도구도 돌리지 않았습니다.
+**쓰지 못한 도구와 확인하지 못한 것.** `clang-tidy`는 `compile_commands.json`이 없어 돌리지 않았습니다. `gh`를 쓰지 않아 CodeQL 알림, GitHub의 ruleset과 비밀, 릴리스, 다른 job의 러너 상태는 보지 못했습니다. AudioRegressionTests와 Pester 테스트, 커버리지 도구는 돌리지 않았고 의존성의 알려진 취약점도 조회하지 않았습니다. Android와 Linux 쪽(CMake 빌드, Gradle, Wine)은 빌드하지 않았으므로 그쪽 발견은 코드를 읽어 얻었습니다. 실제 오디오 장치, Android 장치, 계정 둘이 필요한 조건(TD-121, TD-122)은 실행하지 못했습니다. gallery 그림 가운데 Rack, Flat, Matrix 스킨의 Dither 카드는 보지 않았습니다.
 
 **검증 표시.** 표의 설명 끝에 붙은 `[실행]`은 이번 감사에서 실행으로 재현한 것, `[코드]`는 주 감사자가 해당 줄을 읽어 확인한 것, `[보고]`는 하위 감사가 줄 번호와 함께 보고했고 주 감사자가 일부만 대조한 것입니다.
 
-**ID.** 기준의 번호를 잇습니다. 기준에 있던 발견이 남아 있으면 번호를 그대로 두고 상태를 `OPEN`으로 적었고, 새 발견은 `TD-81`부터 `NEW`입니다. 해결된 번호는 다시 쓰지 않습니다. 기준의 수정은 코드 주석에 `audit #467 TD-NN`으로 남아 있는데, 그 주석은 고친 자리를 찾는 단서로만 썼고 해결 여부는 지금 코드로 판단했습니다. 이 파일의 번호를 인용할 때는 `TECH_DEBT_AUDIT TD-NN`으로 적으면 이슈별 번호와 구분됩니다.
+**ID.** 기준의 번호를 잇습니다. 기준에 있던 발견이 남아 있으면 번호를 그대로 두고 상태를 `OPEN`으로 적었고, 새 발견은 `TD-119`부터 `NEW`입니다. 해결된 번호는 다시 쓰지 않습니다. 기준의 발견 가운데 지목한 자리가 모두 고쳐졌고 같은 종류의 문제가 다른 자리에 새로 생긴 것은, 기준의 번호를 해결로 닫고 새 번호를 줬습니다. 기준의 수정은 코드 주석에 `audit #566 TD-NN`이나 `TECH_DEBT_AUDIT TD-NN`으로 남아 있는데, 그 주석은 고친 자리를 찾는 단서로만 썼고 해결 여부는 지금 코드로 판단했습니다.
 
 ---
 
 ## 요약
 
-발견은 61건입니다(High 1, Medium 12, Low 48). 상태로는 `OPEN` 23건, `NEW` 38건이고, 기준의 80건 가운데 57건이 해결됐습니다. 영향이 큰 순서로 적습니다.
+발견은 76건입니다(High 1, Medium 11, Low 64). 상태로는 `OPEN` 15건, `NEW` 61건이고, 기준의 61건 가운데 46건이 해결됐습니다. 영향이 큰 순서로 적습니다.
 
-- **ASIO 래퍼가 24비트 장치에 샘플을 틀린 자리로 보냅니다(TD-81).** WASAPI 독점 형식이 32비트 그릇에 유효 24비트이면 ASIO에는 오른쪽 정렬 형식으로 알리고 바이트는 그대로 복사합니다. WASAPI는 왼쪽 정렬이므로 출력이 약 48 dB 작아지고 입력은 잡음이 됩니다. 코드와 테스트를 읽어 확인했고 실제 장치로는 확인하지 못했습니다.
-- **설정 load가 실패했는데 성공으로 보고하는 경우가 둘 있습니다(TD-82, TD-83).** `Include:`된 파일 안의 필터가 준비에 실패하면 포함된 파일의 앞부분만 든 설정이 게시되고, 루트 설정 파일을 열지 못하면 빈 설정이 게시돼 EQ가 꺼집니다. 두 경우 모두 `loadConfig`는 `true`를 돌려줍니다. 실행으로 재현했습니다.
-- **살아 있는 엔진의 재초기화가 오디오 스레드를 기한 없이 기다립니다(TD-84).** 다른 로더가 먼저 게시하면 `initialize()`는 `process()`가 불릴 때까지 돌아오지 않습니다. APO는 `LockForProcess` 안에서 `initialize()`를 부릅니다. 실행으로 재현했습니다(5회 중 5회).
-- **컨트롤러 없는 VST3 플러그인의 상태 복원이 null을 역참조합니다(TD-85).** #488이 null 검사를 다른 검사로 바꾸면서 생긴 회귀입니다.
-- **기준의 수정 넷이 새 문제를 남겼습니다(TD-84, TD-88, TD-89, TD-92).** TD-09, TD-15, TD-55, TD-14를 고치면서 각각 재초기화의 대기, UAC를 끈 PC에서의 보조 프로세스 거절, 설치 확인 메시지의 유실, 닫을 때의 5초 한도가 생겼습니다. 넷 다 수정이 막으려던 조건은 막았습니다.
-- **감사 세션이 쓰기 권한 토큰 옆에서 돕니다(TD-87).** 격주 감사 워크플로 전체가 `contents: write`이고 audit job의 checkout이 토큰을 남깁니다. 그 job은 고정하지 않은 CLI와 플러그인을 설치해 셸을 가진 세션을 돌립니다.
-- **설치 확인을 돌리는 DeviceSelector 코드에 테스트가 없습니다(TD-91).** 256줄짜리 실행 루프가 서비스 재시작과 재설치를 직접 부르고, 위의 TD-89와 TD-92가 그 안에서 나왔습니다.
-- **EditorLogicTests가 프로세스 권한에 따라 실패하고 나머지 스위트를 가립니다(TD-86).** 이 러너의 토큰에는 `SeBackupPrivilege`가 켜져 있어 ACL 거부에 기대는 테스트 하나가 실패했고, 빌드 스크립트는 첫 실패에서 멈춥니다.
-- **플러그인 호출 가드와 구동 순서가 호출자마다 따로 있습니다(TD-90, TD-32).** 가드 블록이 일곱 벌이고, 대화상자 길과 카드 길은 상태 쓰기와 준비의 순서가 서로 반대입니다.
-- **기준의 Critical 1건과 High 3건은 해결됐거나 Low로 내려갔습니다.** 사용자 파일을 지우던 TD-01과 TD-02, 상수를 내보내던 TD-03은 해결됐고, TD-04는 설치 게이트가 생겨 승격 재실행 갈래만 남았습니다. 남은 `OPEN` 23건 가운데 21건이 Low입니다.
+- **VST3 플러그인이 초기화 도중에 죽으면 audiodg가 함께 끝납니다(TD-90).** 기준이 '감싸지 않은 호출'이라고 적은 부분이 그대로 남았습니다. 준비, 처리, 상태 복원과 VST2의 초기화는 SEH 가드 안에 있고 VST3의 초기화만 밖에 있습니다. 초기화에서 죽는 fixture가 없어 실행하지는 못했습니다.
+- **엔진 호스트의 편집 서버는 플러그인 호출을 하나도 감싸지 않습니다(TD-119).** 상태 복원에서 접근 위반을 내는 fixture를 열었더니 서버를 돌리던 프로세스가 `0xC0000005`로 끝났습니다. 이 서버는 상태를 준비보다 먼저 복원해 다른 호출자와 순서도 반대입니다(TD-32). 지금 영향을 받는 것은 Android 베타입니다.
+- **기본 스킨에서 Dither 카드가 고른 값을 보여 주지 못합니다(TD-120).** #655가 SpatialChip을 선택자에 더하면서 Dither chip의 상태 조건을 떨어뜨렸습니다. Studio dark에서는 chip 여섯이 모두 같은 밝기이고 light에서는 고른 chip이 더 옅습니다. gallery는 이것을 잡지 못하고 통과했습니다.
+- **CPU 최소 성능 상태의 주인을 정하는 mutex에 기본 DACL이 붙습니다(TD-121).** 그 mutex를 나눠 써야 하는 호스트들은 서로 다른 계정으로 돕니다. 둘째 계정의 호스트는 접근 거부를 받아 이 설정을 다루지 못합니다. Windows의 규칙에서 추론한 것이고 계정 둘로 실행하지는 못했습니다.
+- **두 장치 ASIO 항목에서 녹음 장치가 빠져도 스트림이 끝나지 않습니다(TD-122).** `getNextPacketSize`의 실패가 장치 결과에 닿지 않아, 바로 아래의 '사라진 녹음 장치는 스트림을 끝낸다'는 검사가 참이 될 수 없습니다.
+- **Editor는 SpatialObjects가 만든 채널을 모릅니다(TD-123).** 엔진은 배치의 스피커를 채널로 더하는데 `ChannelFlow`에는 그 분기가 없어, 그 아래 카드들이 장치의 채널만 내놓습니다.
+- **Android 쪽은 검사가 덜 걸려 있습니다(TD-124, TD-126, TD-128, TD-132).** 장치 없이 돌 수 있는 테스트 둘이 CI에서 돌지 않고, phone 배치의 검사와 그 소스는 어느 job도 빌드하지 않으며, Gradle 의존성은 해시 없이 서명 keystore와 같은 환경에서 받습니다. `Common.vcxproj`와 CMake 소스 목록을 견주는 검사도 없습니다.
+- **건너뛴 테스트가 어디에도 드러나지 않습니다(TD-127).** 이번 실행에서 센 건너뛰기가 3건이고, `puts`로만 알리고 수에 들지 않는 것이 3건 더 있습니다. CI 스크립트는 그 수를 읽지 않습니다.
+- **`CLAUDE.md`에 Android가 없습니다(TD-125).** android, CMake라는 낱말이 한 번도 나오지 않고, Qt 앱의 수와 `vpk pack`의 자리를 비롯한 네 문장이 저장소와 어긋납니다.
+- **기준의 High 1건과 Medium 12건 가운데 11건이 해결됐습니다.** 24비트 정렬(TD-81), load 실패의 보고(TD-82, TD-83), 재초기화의 대기(TD-84), 감사 job의 쓰기 토큰(TD-87)이 모두 테스트와 함께 고쳐졌습니다. Medium으로 남은 것은 TD-32와 TD-90이고, 둘 다 `ARCHITECTURE_AUDIT.md`의 C1이 다루는 자리입니다.
 
 ---
 
 ## 아키텍처 모델
 
-제품은 Windows 오디오 서비스(audiodg, LOCAL SERVICE) 안에 올라가는 APO DLL 하나와 그 주변 도구들입니다. APO는 `Common.lib`의 `FilterEngine`을 품고, 엔진은 `config.txt`를 줄 단위로 읽어 필터 팩토리에 차례로 제시해 필터 사슬을 만든 뒤 `ConfigSwapChannel`을 거쳐 오디오 스레드에 넘깁니다. 같은 엔진을 Benchmark, VoicemeeterClient, ASIO 래퍼가 띄우는 엔진 호스트(`EqualizerAPOHost`)가 씁니다. Editor는 Qt 앱으로, 엔진 소스를 직접 컴파일하고 문서 모델 위에 카드 편집기와 다섯 스킨을 올립니다. DeviceSelector는 승격된 채 장치별 등록을 고치고 설치 확인을 돌립니다. 빌드는 MSBuild(엔진, DLL, 테스트)와 qmake(Qt 앱 둘)로 나뉘고, 릴리스는 Velopack으로 포장돼 자동 업데이트로 나갑니다. README의 설명은 이 구조와 맞고, 어긋난 곳은 수동 의존성 배치 하나입니다(TD-112).
+제품은 Windows 오디오 서비스(audiodg, LOCAL SERVICE) 안에 올라가는 APO DLL 하나와 그 주변 도구들입니다. APO는 `Common.lib`의 `FilterEngine`을 품고, 엔진은 `config.txt`를 줄 단위로 읽어 필터 팩토리에 차례로 제시해 필터 사슬을 만든 뒤 `ConfigSwapChannel`을 거쳐 오디오 스레드에 넘깁니다. 같은 엔진을 콘솔 Benchmark, BenchmarkApp(창과 MCP stdio 서버), VoicemeeterClient, ASIO 래퍼가 띄우는 엔진 호스트(`EqualizerAPOHost`)가 씁니다. Editor는 Qt 앱으로, 엔진 소스를 직접 컴파일하고 문서 모델 위에 카드 편집기와 다섯 스킨을 올립니다. DeviceSelector는 승격된 채 장치별 등록을 고치고 설치 확인을 돌립니다. 빌드는 MSBuild(엔진, DLL, 테스트)와 qmake(Qt 앱 셋)로 나뉘고, 릴리스는 Velopack으로 포장돼 자동 업데이트로 나갑니다.
 
-기준 뒤 17일 동안 들어온 것은 ASIO 래퍼의 샘플레이트 변환(`asio/RateConverter`, `RateBridge`), Send의 비동기 재표본화(`runtime/ipc/SendResampler`), 다섯 스킨의 Modern row, 분석 패널, 게시 전 설치 게이트, 실제 오디오로 도는 heavy VST 점검입니다. 커밋 83건이 닿은 곳을 세면 `Tests/` 45건, `Editor/widgets` 28건, `Editor/Editor.pro` 24건, `Editor/gallery` 23건, `Editor/skins` 20건, `.github/scripts` 19건, `DeviceSelector/` 18건, `filters/` 16건입니다. 가장 큰 파일과 가장 자주 고친 파일에 함께 드는 것은 `Editor/gallery/GallerySkinShots.cpp`(2,773줄), `GallerySelfTests.cpp`, `Tests/HybridConvTests/Vst3HostTests.cpp`, `Editor/widgets/FilterCardRow.cpp`, `Editor/skins/ISkin.h`, `Editor/main.cpp`, `Editor/Editor.pro`, `Common.vcxproj`입니다. 게이트 코드와 프로젝트 목록이 가장 자주 바뀐다는 뜻이고, TD-38, TD-72, TD-104가 그 파일들에 있습니다.
+기준 뒤 15일 동안 제품의 범위가 Windows 밖으로 넓어졌습니다. Android 포트가 들어와 셋째 빌드 체계(`android/engine/CMakeLists.txt`)가 엔진 소스를 다시 나열하고, POSIX 쪽 짝 파일(`*Posix.cpp`)이 플랫폼 seam을 채우며, Editor는 phone 배치(`Editor/phone`)로 같은 문서 모델을 씁니다. Windows VST 플러그인은 Android에서 Wine 아래의 엔진 호스트(`H.exe`, 고정한 릴리스 2.96.0)로 돌고, 그 호스트의 둘째 pipe(`asio/HostEditServer`)가 파라미터 편집을 받습니다. Windows 쪽에는 공간 음향 객체 믹서(`spatial/`, `SpatialObjects:`), Dither, CPU 옵션(`services/power`), 두 장치 ASIO 항목(`asio/DriftFollower`), BenchmarkApp, ASTRA 리뷰 워크플로가 들어왔습니다. README는 이 구조를 대체로 맞게 적었고, 어긋난 곳은 테스트 절의 빠진 프로젝트와 기능 절의 빠진 항목입니다(TD-178). `CONTRIBUTING.md`는 프로젝트의 범위를 Windows로 적고 있어 README의 Android 포트와 맞지 않습니다(질문 4).
 
-기준의 발견은 값이 검증 없이 넘어가는 자리에 몰려 있었고 그 대부분이 고쳐졌습니다. 이번에 무게가 실린 발견은 세 종류입니다. 실패를 성공으로 보고하는 자리(TD-82, TD-83), 기준의 수정이 한 조건을 막으면서 다른 조건에서 멈추거나 거절하게 된 자리(TD-84, TD-88, TD-89, TD-92), 그리고 새로 들어온 ASIO 독점 출력과 레이트 변환 코드(TD-81, TD-93, TD-94)입니다.
+가장 큰 파일과 가장 자주 고친 파일에 함께 드는 것은 `Tests/AsioTests/AsioTests.cpp`(3,322줄, 6개월간 42번), `Tests/HybridConvTests/Vst3HostTests.cpp`(2,129줄, 41번), `Editor/widgets/FilterCardRow.cpp`(1,191줄, 62번)입니다. 가장 자주 바뀐 파일은 `Editor/Editor.pro`(162번)이고 `EditorLogicTests.cpp`, `Editor/SkinGallery.cpp`, `Editor/main.cpp`, `build.yml`이 뒤를 잇습니다. 소스 목록과 게이트 코드가 가장 자주 바뀐다는 뜻이고, TD-104, TD-132, TD-177이 그 파일들에 있습니다.
+
+기준의 발견은 실패를 성공으로 보고하는 자리와 새로 들어온 ASIO 코드에 몰려 있었고 그 대부분이 고쳐졌습니다. 이번 발견은 세 종류입니다. 첫째는 새 호출자가 기존 규칙을 따라가지 못한 자리입니다(가드 없는 편집 서버 TD-119, 순서가 반대인 복원 TD-32, 선택자를 복사하다 깨진 sheet TD-120, 규칙과 다른 codec 둘 TD-48). 둘째는 Windows에 걸려 있던 검사가 Android 쪽 사본에는 걸려 있지 않은 자리입니다(TD-124, TD-126, TD-132, TD-133, TD-171, TD-172). 셋째는 기준의 수정이 한 조건을 막고 옆 조건을 남긴 자리입니다(TD-129, TD-127, TD-162).
 
 ---
 
 ## 발견
 
-분류 번호는 감사 차원입니다(1 구조 부식, 2 일관성, 3 타입·계약, 4 테스트, 5 의존성·설정, 6 성능·자원, 7 오류 처리·관측, 8 보안, 9 문서). 심각도 순서로 적었고 같은 심각도 안에서는 번호 순서입니다.
+분류 번호는 감사 차원입니다(1 구조 부식, 2 일관성, 3 타입·계약, 4 테스트, 5 의존성·설정, 6 성능·자원, 7 오류 처리·관측, 8 보안, 9 문서, 10 남는 코드). 차원마다 발견이 있었고 수는 차례로 6, 6, 14, 11, 5, 8, 8, 4, 6, 8건입니다. 심각도 순서로 적었고 같은 심각도 안에서는 번호 순서입니다.
 
 | ID | 상태 | 분류 | 파일:줄 | 심각도 | 공수 | 설명 | 권고 |
 |---|---|---|---|---|---|---|---|
-| TD-81 | NEW | 3 | `asio/WasapiExclusiveTarget.cpp:33`, `:58`, `:99`, `:153-183`, `asio/SampleCodec.cpp:121-150`, `EqualizerAPOHost/KeepaliveFill.cpp:72-74`, `Tests/AsioTests/AsioTests.cpp:1042-1052` | High | S | WASAPI 독점 장치의 형식이 32비트 그릇에 유효 24비트(또는 20, 16비트)이면 래퍼가 그것을 ASIO의 `ASIOSTInt32LSB24`로 알립니다. 이 ASIO 형식은 값을 아래쪽 24비트에 두는데 WASAPI는 위쪽에 둡니다. 샘플은 자리 옮김 없이 4바이트씩 복사되므로 출력은 약 48 dB 작아지고, 입력은 위쪽 8비트를 잃어 잡음이 됩니다. 같은 저장소의 `KeepaliveFill.cpp`는 "Valid PCM bits are left-aligned"라고 적고 왼쪽으로 밉니다. 24비트 온보드 장치에 흔한 형식입니다. 실제 장치로는 확인하지 못했고 `docs/architecture/wasapi-exclusive-study.md:265`도 실기기 실행이 남았다고 적었습니다. `[코드]` | 32비트 그릇은 유효 비트 수와 상관없이 `ASIOSTInt32LSB`로 알리고, 장치에 여는 형식의 `wValidBitsPerSample`만 장치가 말한 값으로 둡니다. 엔드포인트에 닿는 바이트를 고정하는 테스트를 AsioTests에 더합니다 |
-| TD-16 | OPEN | 8 | `asio/AsioRegistration.cpp:24`, `:213-215`, `services/shell/StartMenuShortcuts.cpp:39`, `services/app/QtAppBootstrap.cpp:78-93` | Medium | L | 승격된 DeviceSelector의 Qt 플러그인 검색은 `setLibraryPaths`로 바뀌었습니다. 기기 전체에 걸리는 등록 셋은 그대로입니다. HKLM `Run` 값, 모든 사용자용 시작 메뉴 바로 가기, audiodg가 올리는 COM 서버가 설치한 사용자의 프로필 안 파일을 가리킵니다. 이 선택을 받아들인다는 기록은 이번에도 찾지 못했습니다. `[보고]` | 결정을 문서로 남기거나 `Run` 값을 HKCU로 옮깁니다(질문 1) |
-| TD-32 | OPEN | 1 | `Editor/helpers/PanelFeedEngine.cpp:255-345`, `Editor/helpers/PanelPreviewFeeder.cpp:22-39`, `Editor/widgets/cards/VSTPluginSession.cpp:402-417`, `:465-681`, `vst/VST2Instance.cpp:243-266`, `filters/VSTPluginFilter.cpp:477-498`, `Tests/VstPreviewProbe/VstPreviewProbe.cpp:180-221` | Medium | L | 협상, 처리 폭 고르기, 처리 임대는 `VSTPluginInstance` 안으로 들어갔습니다. 순서(초기화, 협상, 준비, 상태 쓰기, 시작)는 여전히 호출자마다 적혀 있고 실제로 서로 다릅니다. 대화상자 길은 상태를 쓴 뒤 준비하고 카드 길은 준비한 뒤 상태를 씁니다. 패널 미리듣기는 WASAPI 여섯 단계가 모두 성공한 뒤에야 `prepareForProcessing`을 부르므로, 미리듣기를 열지 못하는 PC나 `EAPO_DISABLE_PANEL_FEED`가 켜진 실행에서는 VST2 플러그인이 샘플레이트와 블록 크기를 받지 못한 채 시작됩니다. 테스트의 `create` 호출은 23곳에서 41곳으로 늘었습니다. `[코드]` | `ARCHITECTURE_AUDIT.md` 후보 6. 패널을 여는 순서를 한 함수가 갖고, 미리듣기는 그 뒤에 붙습니다 |
-| TD-82 | NEW | 7 | `engine/FilterEngine.Configuration.cpp:417-431`, `:478-494`, `filters/IncludeFilterFactory.cpp:65`, `engine/FilterEngine.h:105-108` | Medium | S | `Include:`된 파일 안에서 필터의 준비(`initialize`)가 실패하면 설정이 되돌아가지 않습니다. 준비 실패는 예외로 올라오는데, Include 줄을 처리하던 바깥 루프가 그것을 '팩토리가 던진 예외'로 보고 로그만 남긴 뒤 다음 줄로 갑니다. 확인용 테스트에서 `loadConfig`는 `true`를 돌려줬고, 포함된 파일의 앞부분과 바깥 파일의 나머지만 든 설정이 게시됐으며, trace에는 "so the configuration was not applied"라는 줄이 남았습니다. 루트 파일에서 같은 실패는 계약대로 되돌아갑니다. `[실행]` | 준비 실패를 전용 예외 타입으로 올리고 줄 분배 루프가 그 타입은 다시 던지게 합니다. `IncludeFilterFactory`의 깊이 계수는 scope guard로 내립니다. `testFilterSetupFailureNamesItsLine`의 Include판을 더합니다 |
-| TD-83 | NEW | 7 | `engine/ConfigurationFileReader.cpp:100-115`, `engine/FilterEngine.Configuration.cpp:357-358`, `engine/FilterEngine.h:105-108` | Medium | S | 루트 설정 파일을 열지 못하면(재시도가 끝난 공유 위반, 접근 거부, 파일 없음) `loadConfig`가 빈 설정을 게시하고 `true`를 돌려줍니다. 돌고 있던 EQ가 꺼지고 호출자는 성공으로 압니다. 감쇠가 큰 Preamp를 쓰던 사용자에게는 소리가 갑자기 커집니다. 헤더의 계약은 "A failed load keeps the active configuration and returns false"입니다. 확인용 테스트는 없는 파일로 돌렸고, 공유 위반과 접근 거부가 같은 코드를 거친다는 것은 읽어서 확인했습니다. `[실행]` | 열지 못한 까닭을 `loadConfig`까지 올려, 파일이 없을 때와 그 밖의 실패를 따로 다룹니다. 뒤쪽은 돌던 설정을 유지하고 `false`를 돌려줍니다(질문 2) |
-| TD-84 | NEW | 6 | `engine/FilterEngine.cpp:117-119`, `:200`, `engine/FilterEngine.Configuration.cpp:212`, `engine/ConfigSwapChannel.h:42`, `:93-103`, `EqualizerAPO/EqualizerAPO.cpp:414`, `Tests/EngineOrchestrationTests/EngineLifecycleTests.cpp:299-356` | Medium | M | 살아 있는 엔진을 다시 초기화할 때 다른 로더(감시 스레드)가 먼저 게시하면, `initialize()`의 load는 오디오 스레드가 그 슬롯을 소비할 때까지 기한 없이 권한을 기다립니다. 확인용 테스트에서 `process()`를 부르지 않은 채 1.5초가 지나도 `initialize()`가 돌아오지 않은 것이 5회 중 5회였습니다. APO는 `LockForProcess` 안에서 `initialize()`를 부르고 `UnlockForProcess`는 감시 스레드를 멈추지 않으므로, 스트림이 쉬는 동안 설정이 두 번 저장된 뒤 다시 잠그면 돌아오지 않습니다. TD-09의 수정(게시 권한의 주인을 하나로 유지)에서 생긴 결과입니다. audiodg가 같은 APO 인스턴스를 다시 잠그는 일이 얼마나 잦은지는 확인하지 못했습니다. `[실행]` | 재초기화의 load가 권한을 기다리는 대신, 소비되지 않은 슬롯을 버리고 권한을 넘겨받게 합니다(질문 3) |
-| TD-85 | NEW | 8 | `vst/VST3Instance.State.cpp:192-194`, `:296-298`, `vst/VST3Instance.cpp:88-108`, `filters/VSTPluginFilter.cpp:504-509` | Medium | S | 컨트롤러가 없는 VST3 인스턴스에 매개변수가 든 저장 상태를 되돌리면 null 포인터로 `setParamNormalized`를 부릅니다. #488(`e11d9a4f`)이 `if (vst3Controller != NULL)`을 읽기 전용 검사로 바꾸면서 생겼고, 그 검사는 컨트롤러가 없으면 `false`를 돌려줍니다. 컨트롤러 초기화에 실패한 인스턴스는 지원하는 상태입니다(같은 파일의 다른 자리는 null을 검사합니다). 엔진에서는 SEH 가드가 이를 준비 중 크래시로 처리해 그 플러그인이 통과로 바뀝니다. 실행으로 재현하지는 않았습니다. `[코드]` | null 검사를 되돌리고, 컨트롤러 없는 fixture 모드로 상태 복원 테스트를 더합니다 |
-| TD-86 | NEW | 4 | `Tests/EditorLogicTests/ConfigImportTests.cpp:288-332`, `.github/scripts/Build-Solution.ps1:137-142` | Medium | S | `testPluginBundleUnreadableResourcesBlockImportButKeepModuleItem`은 `icacls` 거부 ACE가 폴더 열람을 막는다고 가정합니다. 프로세스 토큰에 `SeBackupPrivilege`가 켜져 있으면 Qt의 디렉터리 열람이 그대로 성공해 확인 3개가 실패합니다(이 러너에서 5199개 중 3개). 권한에 기대는 다른 테스트는 승격을 감지해 `SKIP`을 찍는데 이 테스트는 그러지 않습니다. `Build-Solution.ps1`은 첫 실패 스위트에서 던지므로 나머지 세 스위트는 돌지 않습니다. 빌드 job의 러너에서 이 권한이 꺼져 있는지는 확인하지 못했습니다. `[실행]` | 거부가 실제로 먹는지 먼저 확인하고 아니면 `harness.skip`으로 건너뜁니다. 스크립트는 스위트를 모두 돌린 뒤 실패를 한 번에 보고합니다 |
-| TD-87 | NEW | 8 | `.github/workflows/biweekly-audit.yml:36`, `:65-67`, `:276-278`, `:305`, `:358-359`, `:463`, `:737-738` | Medium | S | 감사 세션이 쓰기 권한 토큰 옆에서 돕니다. 워크플로 전체가 `contents: write`, `issues: write`이고 audit job의 checkout은 `persist-credentials`를 끄지 않아 토큰이 `.git/config`에 남습니다. 같은 job이 버전을 고정하지 않은 CLI와 플러그인을 설치하고 셸을 가진 세션을 자동 승인으로 돌립니다. 머리말은 배포 키를 이 job에 주지 않는다고 적었지만(`:36`), 이 토큰만으로도 태그와 브랜치를 밀고 릴리스를 만들거나 고칩니다. Editor의 업데이트는 릴리스를 읽습니다. main은 ruleset이 막는다고 적혀 있습니다(설정은 확인하지 못했습니다). `[코드]` | audit job은 `contents: read`와 `persist-credentials: false`로 돌리고, 태그 push와 이슈 작성은 산출물을 받아 쓰는 뒤 job으로 옮깁니다 |
-| TD-88 | NEW | 7 | `services/shell/UnelevatedLaunch.h:70-71`, `devices/VoicemeeterAPOInfo.cpp:389-392`, `DeviceSelector/ResidentHostLauncher.cpp:36-41` | Medium | S | 셸(explorer)의 토큰이 승격돼 있으면 보조 프로세스를 띄우지 않고 `ERROR_ACCESS_DENIED`를 돌려줍니다. UAC를 끈 PC와 내장 Administrator 계정이 여기에 듭니다(Windows의 동작은 이번에 실행으로 확인하지 못했습니다). 그러면 Voicemeeter 항목의 적용은 "Could not start the Voicemeeter client"로 실패하고 ASIO 상주 호스트는 뜨지 않습니다. TD-15의 수정 전에는 둘 다 떴습니다. `[코드]` | 셸 토큰이 승격돼 있으면 그 토큰으로 띄웁니다. 그 사용자가 여는 다른 프로그램과 같은 권한이므로 TD-15가 막으려던 권한 상승에 들지 않습니다(질문 4) |
-| TD-89 | NEW | 7 | `DeviceSelector/ReceiveThread.cpp:109-141`, `platform/windows/NamedPipeSecurity.h:60-76`, `EqualizerAPO/EqualizerAPO.cpp:204-235`, `:457-474`, `DeviceSelector/DeviceTestThread.cpp:182-195`, `:229-268` | Medium | S | 설치 확인의 수신 쪽이 메시지를 놓치거나 한 클라이언트의 실패로 확인 전체를 끝냅니다. 서버는 파이프 인스턴스를 하나만 열어 두고 메시지를 읽은 뒤에야 다음 인스턴스를 만듭니다. APO는 TD-55의 수정으로 기다리지 않고 열기 때문에 그 사이에 온 메시지는 버려지고, APO는 파이프 이름을 지워 뒤따르는 ChildAPO 메시지도 보내지 않습니다. 확인은 3초 뒤 'Check failed'로 판정해 그 장치의 설치 모드를 바꾸고 다시 설치합니다. 읽기 한 번의 실패, 0바이트 읽기, 해석할 수 없는 메시지 하나도 모든 장치의 확인을 `ChannelBroken`으로 끝냅니다(모르는 GUID는 넘어갑니다). 실행으로 재현하지는 않았습니다. `[코드]` | 서버가 대기 인스턴스를 둘 이상 유지하거나, 클라이언트가 `ERROR_PIPE_BUSY`에 한해 수십 ms 안에서 다시 엽니다. 한 클라이언트의 읽기 실패와 깨진 메시지는 기록하고 다음 클라이언트로 넘어갑니다 |
-| TD-90 | NEW | 1 | `Editor/helpers/VstPanelCall.h:16-41`, `Editor/helpers/PanelFeedEngine.cpp:157-180`, `filters/VSTPluginFilter.cpp:463-510`, `:524-667`, `vst/VSTPluginInstance.h:179-198`, `vst/VST2Instance.cpp:126-143`, `:499-532`, `Tests/VstPreviewProbe/VstPreviewProbe.cpp:143-153`, `Editor/guis/VSTPluginFilterGUIDialog.cpp:55-61` | Medium | M | 플러그인 호출을 SEH로 감싸는 블록이 일곱 벌 있고, 감싸지 않은 호출이 남아 있습니다. `startEditing`이 가드 안에서 죽은 뒤에도 대화상자의 소멸자는 `stopEditing()`을 가드 없이 부릅니다(VST2에서는 `EDITOR_CLOSE`가 나갑니다). 닫을 때 다시 죽는 플러그인은 대화상자 길에서만 Editor를 끕니다. 프로브는 자기 `__try`를 따로 씁니다. `[코드]` | `ARCHITECTURE_AUDIT.md` 후보 1. 작게는 소멸자의 `stopEditing()`을 `vstPanelCallGuarded`로 감쌉니다 |
-| TD-91 | NEW | 4 | `DeviceSelector/DeviceTestThread.cpp:75-330`, `DeviceSelector/ReceiveThread.cpp:77-150`, `DeviceSelector/DeviceTestDialog.cpp:79`, `:566`, `DeviceSelector/main.cpp:316` | Medium | M | 설치 확인을 실제로 돌리는 코드가 어느 테스트 프로젝트에도 없습니다. `DeviceTestThread::run`은 256줄(순환 복잡도 38)이고 그 안에서 `reinstall()`과 오디오 서비스 재시작을 직접 부릅니다. 판정 표(`DeviceTestPlan`)에는 테스트가 있지만 그것을 모는 순서, 시간 초과, 수신 실패 처리에는 없습니다. TD-89와 TD-92가 이 코드에서 나왔고, 기준 뒤 `DeviceSelector/`를 고친 커밋은 83건 중 18건입니다. `[코드]` | `ARCHITECTURE_AUDIT.md` 후보 7. 실행 순서를 위젯과 `QThread`를 모르는 함수로 빼고 수신과 서비스 재시작을 주입받게 해 테스트에서 돌립니다 |
-| TD-04 | OPEN | 4 | `Editor/main.cpp:159-205`, `:224-227`, `.github/scripts/Invoke-InstallerGate.ps1`, `.github/workflows/build.yml:1206`, `:1373-1422` | Low | M | 게시 전에 포장된 설치 파일을 실행하는 게이트(`installer-gate`)가 생겨 설치, 업데이트 훅, 제거가 돕니다. 러너가 이미 승격돼 있어서 승격 재실행 갈래(`relaunchElevatedAndWait`와 인계)는 여전히 어느 게이트에서도 돌지 않고, 기본 채널만 실행합니다. `[보고]` | 승격되지 않은 토큰으로 훅을 시작하는 단계를 게이트에 더합니다. 러너에서 가능한지는 확인하지 못했습니다 |
-| TD-11 | OPEN | 3 | `filters/IIRFilter.cpp:127-146`, `filters/GraphicEQCommand.cpp:72-78`, `engine/FilterConfiguration.cpp:274`, `:548` | Low | S | `Preamp: 99999 dB`는 이제 줄 오류로 거절됩니다. `Filter: ON IIR Order 1 Coefficients 1 0 1 -2`와 `GraphicEQ: 100 6000; 1000 0`은 480프레임 블록에서 여전히 `Max output level: inf`를 냅니다. IIR의 검사는 블록 끝의 double 상태만 보고, GraphicEQ는 dB 범위 없이 선형 값이 유한한지만 봅니다. double로는 유한하지만 float 범위를 넘는 값이 그대로 나갑니다. `[실행]` | GraphicEQ에 Preamp와 같은 ±200 dB 범위를 두고, IIR의 검사를 유한성 대신 크기 한도로 바꿉니다 |
-| TD-29 | OPEN | 4 | `.github/scripts/Invoke-AudioRegression.ps1:71`, `.github/workflows/build.yml:350-366`, `Tests/AudioRegressionTests/AudioRegressionTests.cpp:762` | Low | S | 런타임 스위트 넷은 사례 이름을 먼저 찍고 스위트마다 기한을 두고 돕니다. AudioRegressionTests만 기한 없이 실행되고 사례 머리글을 flush하지 않습니다. 여기서 멈추면 job의 기본 한도(360분)까지 갑니다. `[보고]` | `Invoke-TestExecutable`로 돌리고 머리글 뒤에 `fflush`를 둡니다 |
-| TD-34 | OPEN | 3 | `Editor/widgets/cards/SendCardEditor.cpp:184-186`, `DeviceSelector/DeviceTestDialog.cpp:79`, `DeviceSelector/DeviceTestThread.cpp:288`, `devices/AbstractAPOInfo.h:53` | Low | S | 기준이 지목한 자리는 `kind()`와 `isBackingProductMissing()`으로 바뀌었고 변경은 `DeviceChange::apply`를 거칩니다. Send 카드는 아직 표시 문자열이 비었는지로 엔드포인트를 골라내고, 설치 확인은 `reinstall()`을 직접 부르며, `stateNote()`는 이제 테스트만 부릅니다. `[코드]` | Send 카드는 `kind()`로 묻고 `stateNote()`는 지웁니다 |
-| TD-35 | OPEN | 2 | `.github/scripts/Invoke-CodeQLBuild.ps1:54`, `.github/workflows/heavy-vst-realtime.yml:70`, `:91`, `.github/workflows/audio-live-repro.yml:256` | Low | S | 작업 공간 준비는 `Initialize-Workspace.ps1` 하나가 됐고 기본 variant는 매니페스트에서 읽습니다. 기본 variant의 이름과 arch 플래그는 아직 네 곳에 글자로 적혀 있습니다. `[코드]` | 스크립트는 `Get-PrimaryVariant`를 부르고, 워크플로의 아티팩트 이름은 매니페스트에서 만든 출력을 씁니다 |
-| TD-38 | OPEN | 1 | `Editor/gallery/GallerySelfTests.cpp:1003`, `Editor/gallery/GalleryProbes.cpp:827`, `:1200`, `Editor/gallery/GalleryGates.cpp:570`, `Benchmark/Benchmark.cpp:61`, `Editor/main.cpp:372-661`, `DeviceSelector/DeviceTestThread.cpp:75` | Low | M | 기준이 지목한 일곱 함수는 모두 150줄 아래로 나뉘었습니다. 전체로는 150줄을 넘는 함수가 80개, 순환 복잡도 30을 넘는 함수가 71개입니다. 게이트 코드가 가장 깁니다. `runRoutingEditTest`는 630줄에 복잡도 112이고(기준 때 358줄), `armAnalysisDockProbe` 366줄, `armAnalysisLatencyProbe` 309줄, `runCardMoveTest` 224줄입니다. 제품 쪽은 Benchmark의 `main` 412줄(기준 때 323줄), Editor의 `main` 290줄, `DeviceTestThread::run` 256줄입니다. `[실행]` | 게이트는 `ARCHITECTURE_AUDIT.md` 후보 2(scene harness)로 줄이고, 나머지는 고칠 일이 생긴 함수부터 나눕니다 |
-| TD-40 | OPEN | 1 | `Editor/widgets/cards/ConvolutionCardEditor.cpp:116-203`, `Editor/widgets/cards/MultiConvolutionCardEditor.cpp:300-404`, `filters/ConvolutionFilterFactory.cpp:47-63`, `filters/MultiConvolutionFilterFactory.cpp:49-65`, `Editor/guis/GraphicEQFilterGUI.cpp:364-383`, `Editor/guis/ConvolutionFilterGUI.cpp:129-130` | Low | M | 파일 고르기와 가져오기는 `FileReferenceController`로, GraphicEQ의 CSV 동작은 `GraphicEQCsv.h`로 모였습니다. 두 convolution 카드의 `updateFileInfo`와 `showAudioServiceProblem` 약 70줄, 두 팩토리의 줄 처리 17줄은 여전히 두 벌입니다. Legacy 편집기는 카드에만 들어간 방어 둘(GraphicEQ 정규화의 `maxGain` 검사, 파일 정보의 `sampleRate > 0` 검사)을 따라가지 못했습니다. `[코드]` | `ARCHITECTURE_AUDIT.md` 후보 8. 두 계산은 위젯을 모르는 함수로 옮겨 Legacy와 카드가 함께 씁니다 |
-| TD-47 | OPEN | 2 | `devices/AsioEntryWriter.h:19-26`, `services/install/ApoRegistration.cpp:626-627`, `vst/VSTPluginLibrary.cpp:202-215`, `Editor/MainWindow.cpp:626` | Low | S | 엔드포인트 ID 접두와 레지스트리 값 이름은 상수가 됐습니다. 설치 폴더는 아직 네 가지 방법으로 구하고, 찾지 못했을 때의 처리(빈 값, 예외, 실행 파일 폴더)가 서로 다릅니다. `[보고]` | 설치 폴더를 구하는 함수 하나를 두고 실패 처리를 호출자가 고르게 합니다 |
-| TD-48 | OPEN | 2 | `filters/IIRCommand.h:38`, `filters/HilbertCommand.h:21`, `filters/BiQuadCommand.h:51-55`, `filters/DelayCommand.h:49`, `filters/VSTPluginCommand.h:78`, `filters/MultiConvolutionFilterFactory.cpp:42-46`, `filters/VSTPluginFilterFactory.cpp:104-105` | Low | M | 고쳐지지 않았습니다. 코덱의 `parse` 모양이 여전히 여럿이고 `false`가 '내 줄이 아님'과 '깨진 줄'을 함께 뜻해, 두 팩토리가 `parse` 실패 뒤 키워드를 다시 검사합니다. '내 줄이 아님'을 `return {};`로 쓰는 팩토리도 하나 남았습니다. `[보고]` | 새 코덱부터 `parse(command, parameters, out, error)` 하나로 맞춥니다. 코덱 패턴 자체는 그대로 둡니다 |
-| TD-50 | OPEN | 3 | `Editor/helpers/GUIHelper.cpp:150`, `Editor/import/LegacyMigration.cpp:589`, `:600`, `Editor/widgets/cards/FileReferenceController.Dialogs.cpp:98`, `:109`, `Editor/MainWindowParts/MainWindow.Preferences.cpp:107` | Low | S | 환경 설정 키는 `EditorSettings::Keys`로 옮겨졌고 장치는 GUID로 저장합니다. 날 문자열 키가 세 가지 남았습니다(`recentFiles`, `interface/migrationNoticeShown`, `vst/lastDir`). 설정 저장소를 직접 여는 자리는 30곳인데 시험 실행에서 `editor-test.ini`로 돌리는 처리는 두 곳에만 있습니다. `[보고]` | 세 키를 `Keys`로 옮기고, 저장소를 여는 함수 하나가 시험 실행의 전환을 맡게 합니다 |
-| TD-55 | OPEN | 8 | `DeviceSelector/DeviceTestThread.cpp:94-100`, `:138`, `:147`, `EqualizerAPO/EqualizerAPO.cpp:191-205`, `:470-474` | Low | S | 클라이언트는 이제 `SECURITY_IDENTIFICATION`으로 열고 flush하지 않습니다. 파이프 이름을 담은 레지스트리 값은 DeviceSelector가 비정상 종료하면 여전히 남아, 다음 확인이 시작될 때까지 모든 APO 초기화가 그 파이프를 열어 보고 실패를 로그에 적습니다. `[보고]` | 값에 만든 프로세스의 ID나 시각을 함께 적어 APO가 낡은 값을 건너뛰게 합니다 |
-| TD-57 | OPEN | 6 | `filters/IrCache.cpp:47`, `:348`, `:368` | Low | M | IR에는 2^28 샘플, 설정 파일에는 16 MiB 상한이 생겼습니다. 상한 아래에서는 여전히 헤더가 말한 크기만큼 한 번에 할당해 0으로 채우고 채널별로 한 번 더 복사합니다. audiodg 안에서 최대 2 GiB씩 두 번입니다. `[보고]` | 조각으로 읽고 채널 버퍼에 바로 씁니다 |
-| TD-59 | OPEN | 6 | `Editor/guis/ConvolutionFilterGUI.cpp:103-113`, `Editor/guis/IncludeFilterGUI.cpp:113-122`, `Editor/guis/VSTPluginFilterGUI.cpp:433`, `Editor/widgets/cards/SubwooferRoutingCardEditor.cpp:263-274` | Low | S | 카드의 파일 존재 확인과 chunk 검사는 `BackgroundProbe`로 옮겨졌습니다. Legacy 행 셋과 SubwooferRouting 카드의 프로필 확인은 UI 스레드에 남아 있습니다. `[보고]` | 같은 `BackgroundProbe`를 쓰게 합니다 |
-| TD-62 | OPEN | 7 | `filters/VSTPluginFilter.cpp:378-379`, `:240-256` | Low | S | 기준이 지목한 자리는 고쳐졌습니다. 둘째 이후 인스턴스의 `initialize()`는 try 밖에 있고 모든 실패를 "crashed during initialization"으로 적습니다. 첫 인스턴스는 거절, 구조적 예외, C++ 예외, 알 수 없는 예외를 구분합니다. 둘째 인스턴스에서 C++ 예외가 나면 그 플러그인만 통과로 바뀌는 대신 설정 전체가 적용되지 않습니다. `[코드]` | 첫 인스턴스의 try 블록을 함수로 빼서 모든 인스턴스가 씁니다 |
-| TD-68 | OPEN | 4 | `Editor/Editor.pro:144`, `:146`, `:380`, `Editor/widgets/cards/VSTPluginSession.cpp`, `Editor/helpers/PluginLoadQueue.cpp`, `Editor/helpers/PanelPreviewFeeder.cpp`, `Editor/guis/VSTPluginFilterGUIDialog.cpp` | Low | M | 테스트가 따로 든 사본들(CLSID, base64 인코더, fixture 모드)은 제품의 것을 쓰게 바뀌었습니다. Editor의 `VSTPluginSession`, `PluginLoadQueue`, `PanelPreviewFeeder`, `VSTPluginFilterGUIDialog`는 여전히 어느 테스트 프로젝트에도 없습니다. TD-32와 TD-90이 이 파일들에 있습니다. `[코드]` | TD-32의 순서 함수를 위젯 없이 테스트할 수 있게 뺀 뒤 EditorLogicTests에 넣습니다 |
-| TD-69 | OPEN | 5 | `.github/workflows/build.yml:906-954`, `.github/scripts/Provisioning.psm1:803`, `.github/scripts/New-BuildMatrix.ps1:46` | Low | S | cppcheck, vpk, numpy는 해시나 커밋으로 고정됐고 `ubuntu-latest`는 없어졌습니다. Pester는 CDN에서 받은 파일의 해시가 어긋나도 갤러리 설치로 넘어가 경고만 남깁니다(받기 실패와 해시 불일치를 같은 catch가 받습니다). py7zr은 해시 없이 받고, `windows-11-arm`은 떠 있는 라벨입니다. `[코드]` | 해시 불일치는 다음 설치 방법으로 넘기지 말고 job을 끝냅니다 |
-| TD-72 | OPEN | 5 | `Common.vcxproj:261`, `:422`, `Common.vcxproj.filters`, `.github/scripts/Test-SourceSync.ps1:160-184`, `services/install/InstallSources.props`, `Editor/Editor.pro:54-60`, `DeviceSelector/DeviceSelector.pro:54-59` | Low | S | 쓰이지 않던 `*_LIB` 블록과 중복 컴파일, CI가 빌드하지 않던 Win32 구성은 정리됐습니다. `.filters`는 다시 뒤처졌습니다. #494가 더한 `runtime\ipc\SendResampler.h`와 `.cpp`가 빠져 있고, lint는 `.filters`에 남는 항목만 봅니다. 설치 소스 목록은 세 군데에 있고 서로 맞춰 보는 검사가 없습니다. `[코드]` | `ARCHITECTURE_AUDIT.md` 후보 10. lint에 빠진 방향 둘을 더합니다 |
-| TD-76 | OPEN | 9 | `docs/ArchitectureRoadmap.md:114`, `docs/RuntimeDispatchEpic.md:35`, `:56`, `docs/ErrorHandlingPolicy.md:76` | Low | S | 기준이 지목한 아홉 곳은 고쳐졌습니다. 다른 문서 셋이 여전히 없는 것을 가리킵니다. `ArchitectureRoadmap.md`는 `ParseReportingFactory`를 지금 있는 것처럼 적고, `RuntimeDispatchEpic.md`는 `UpdateChecker`와 `UpdateChecker.pro`를 고칠 파일로 들며, `ErrorHandlingPolicy.md`는 VST 로드에 실패 분류가 없다고 하지만 `InitializationFailure`가 생겼습니다. `[코드]` | 세 곳을 고치거나 문서 머리에 작성 시점의 기록이라고 적습니다 |
-| TD-77 | OPEN | 9 | `.github/workflows/build.yml:168`, `:91-92`, `:1266-1267`, `platform/windows/NamedPipeSecurity.h:38-39`, `:57`, `engine/FilterEngine.Configuration.cpp:308-309`, `.github/simd-variants.psd1:19-21`, `:108-109`, `Directory.Build.props:5`, `:57` | Low | S | 기준이 지목한 주석 열두 곳은 고쳐졌고, 옆의 코드와 어긋나는 주석이 새로 생겼습니다. 채널 문자열이 `Installer/AutoInstaller.cpp`에 있다는 주석(지금은 `AutoInstallerLogic.cpp`), main에 브랜치 보호가 없다는 주석과 ruleset이 있다는 주석이 한 파일에 함께 있는 것, Device Selector가 "stop"을 쓴다는 주석(TD-106), 예외 때 load 위치가 남는다는 주석(TD-98), 지금은 없는 `build.yml` 단계 이름을 드는 매니페스트 머리말입니다. `Directory.Build.props`의 두 주석은 `[보고]`입니다. `[코드]` | 다섯 곳을 지금의 코드에 맞춥니다 |
-| TD-78 | OPEN | 9 | `CHANGELOG.md:9-11`, `:1148`, `:1855`, `.github/workflows/build.yml:126-135` | Low | S | 다음 릴리스의 절에 '게시되지 않았다'는 안내가 붙었습니다. `v2.61.5`와 `v2.54.12`의 날짜 붙은 절은 그대로 있고 머리말의 '게시되지 않은 버전' 목록에는 두 버전이 없습니다. 이 체크아웃의 태그 301개에도 둘은 없습니다. 원인(절을 게이트보다 먼저 자름)은 그대로입니다. `[코드]` | 두 버전을 머리말 목록에 더하거나, 절을 릴리스가 성공한 뒤에 자릅니다 |
-| TD-80 | OPEN | 2 | `services/logging/Logging.cpp:70`, `Editor/EditorGates.cpp:96`, `Editor/helpers/CrashHandler.cpp:135`, `services/registry/WindowsRegistry.cpp:534`, `Installer/AutoInstaller.cpp:400-406` | Low | M | chunk의 base64는 `vstchunk::decodeBase64` 하나로, 덮어쓰는 복사는 `ImportExecutor`로 모였습니다. 넓은 문자를 파일에 쓰는 방법은 여전히 여섯 가지입니다(`ccs=UTF-8`로 여는 두 가지 호출, UTF-16을 그대로 쓰는 `WriteFile`, 기본 로캘의 `wofstream`, 직접 변환한 뒤 `WriteFile`). 기본 로캘의 `wofstream`은 TD-101의 자리입니다. `[보고]` | UTF-8 텍스트 파일을 쓰는 함수 하나를 `text/`에 두고 새 코드부터 씁니다 |
-| TD-92 | NEW | 6 | `DeviceSelector/DeviceTestDialog.cpp:647-671`, `DeviceSelector/DeviceTestThread.cpp:113`, `:288`, `:302`, `DeviceSelector/DeviceSelector.cpp:616` | Low | S | 확인 대화상자를 닫으면 작업 스레드를 5초 기다린 뒤 떼어 내고 프로세스를 끝냅니다. 스레드가 오디오 서비스 재시작이나 `reinstall()` 안에 5초 넘게 있으면 정지와 시작 사이에서 프로세스가 끝나 Windows 오디오가 꺼진 채 남습니다. 같은 함수는 제거 스레드를 기한 없이 기다리고 그 까닭("cutting it off would leave a device between installed and not")도 적었습니다. TD-14의 수정으로 Esc도 이 대기를 거칩니다. 실행으로 재현하지는 않았습니다. `[코드]` | 스레드가 서비스 재시작이나 재설치 안에 있는 동안에는 기한 없이 기다리고, 그 밖의 대기만 5초로 둡니다 |
-| TD-93 | NEW | 8 | `asio/AsioWrapper.cpp:283-289`, `:688-696`, `:731-741`, `:797-801`, `:576`, `:1041` | Low | S | `createBuffers`가 장치 샘플레이트를 두 번 읽습니다. 첫 값으로 장치 프레임 수를 정하고(`:740`), `fillFormat`이 다시 읽은 값으로 변환기를 만들지 정합니다(`:800`). 두 읽기 사이에 장치 레이트가 응용 프로그램 레이트와 같아지면 변환기 없이 `deviceFrames_`만큼을 응용 프로그램 크기로 잡은 호스트 버퍼(`:576`)에 씁니다. 장치 프레임 수가 더 크면 DAW 프로세스의 힙을 넘겨 씁니다. 두 읽기 사이의 시간은 짧습니다. `[코드]` | 첫 읽기의 값을 `fillFormat`에 넘겨 한 번만 읽고, 변환기 없이 가는 길에서 `deviceFrames_`가 응용 프로그램 프레임 수와 다르면 실패로 끝냅니다 |
-| TD-94 | NEW | 1 | `asio/AsioWrapper.cpp:188`, `:200`, `:216-218`, `:735-738`, `asio/RateBridge.cpp:111`, `Tests/AsioTests/RateBridgeTests.cpp:21-27`, `asio/AsioWrapper.cpp:383-497`, `:1010-1128` | Low | M | ASIO 래퍼의 레이트 규칙과 블록 처리가 여러 벌입니다. '두 방향 모두 변환할 수 있는가'가 네 번, '고른 레이트가 있으면 그것'이 세 번 적혀 있고 그중 한 곳(`:218`)은 고른 레이트가 없을 때 쓰는 값이 다릅니다. 장치 버퍼 크기를 고르는 함수는 private이라 테스트가 2의 거듭제곱 분기를 `nearestPower`로 다시 구현해 씁니다. 블록 하나를 처리하는 순서는 세 번 적혀 있고 레이트가 바뀐 직후의 무음 규칙이 서로 다릅니다(`:1018`, `:1078`과 `:407`). `[코드]` | `ARCHITECTURE_AUDIT.md` 후보 3과 4. 무음 규칙의 차이는 질문 5 |
-| TD-95 | NEW | 3 | `devices/DeviceAPOInfo.Change.cpp:115-127`, `asio/WrapperRecord.cpp:96-98`, `:127-135`, `devices/AsioAPOInfo.cpp:145-147`, `:161-173` | Low | S | 엔드포인트의 ASIO 항목을 적용하거나 다시 설치하면 손으로 넣은 `DeadlineUs`, `ReadyTimeoutMs`, `LingerMs`가 기본값으로 돌아갑니다. 엔드포인트 쪽은 새 `WrapperRecord`에서 시작해 세 값을 조건 없이 쓰고, 드라이버 행은 기존 기록을 먼저 읽습니다. 드라이버 쪽의 옵션 병합은 여섯 줄을 손으로 적은 것이라 옵션이 늘 때 한쪽이 빠지기 쉽습니다. 엔드포인트 항목의 값 보존을 확인하는 테스트는 찾지 못했습니다. `[코드]` | 두 쪽이 '기존 기록을 읽고 옵션만 덮는' 함수 하나를 씁니다(`ARCHITECTURE_AUDIT.md` 후보 9) |
-| TD-96 | NEW | 3 | `asio/AsioWrapper.cpp:700-701`, `asio/StreamProcessor.h:52-53`, `asio/HostLaunch.cpp:25-41` | Low | S | ring 머리말의 `mode`와 `deadlineUs`는 쓰기만 하고 읽는 곳도 검증하는 곳도 없습니다. `HostLaunch::parseCommandLine`은 `--linger`를 끝 포인터 없이 `wcstoul`로 읽어 `abc`는 0, `-1`은 4294967295가 되고 모르는 인자는 말없이 버립니다. 이 함수를 부르는 테스트는 없습니다. `[코드]` | 쓰지 않는 두 필드는 지우거나 `validFormat`이 검사하게 합니다. `--linger`는 범위를 확인해 벗어나면 기본값을 쓰고 로그 한 줄을 남깁니다 |
-| TD-97 | NEW | 3 | `vst/VSTPluginInstance.cpp:168`, `:204-213` | Low | S | `processBlock(float**)`는 플러그인이 double 처리를 지원하면 `workspace->doubleInputs`를 인덱싱하는데, 그 버퍼는 `InputWidth::Float`로 준비했을 때만 생깁니다. 기본값(`Double`)으로 준비한 인스턴스에 float 블록을 넘기면 빈 벡터를 인덱싱합니다. 지금의 호출자는 모두 맞게 부릅니다. `[코드]` | 준비한 폭을 인스턴스에 기억하고 어긋난 호출은 `false`로 거절합니다 |
-| TD-98 | NEW | 7 | `filters/IrCache.cpp:308`, `:314`, `:327`, `:336`, `:345`, `:359`, `engine/FilterEngine.Configuration.cpp:417-428`, `:306-311`, `:451-455` | Low | S | 줄에서 난 실패가 Editor의 trace에 닿지 않는 자리가 셋 있습니다. IR을 연 뒤의 실패 여섯 가지(읽기 오류, 샘플레이트 불일치 등)는 `LogFStatic`만 남깁니다. 팩토리의 `createFilter`가 던진 예외는 로그 한 줄뿐이고 그 행에는 오류 표시가 없습니다. 실패한 load의 로그 줄은 위치를 잃었습니다. TD-45의 수정으로 `loadConfigStream`이 예외 때도 위치를 되돌리므로 `loadConfig`의 catch에서 `traceLine`은 항상 0입니다. `[코드]` | IR 실패는 `LineOutcome::malformed`로 돌려주고, 줄 분배 루프의 catch는 `reportParseError`를 부르며, 실패 위치는 예외에 실어 올립니다 |
-| TD-99 | NEW | 7 | `filters/SendFilterFactory.cpp:98-102`, `:62-78` | Low | S | Send 수신의 `tryAttach()`는 가드 없이 `startOfConfiguration`에서 불립니다. 바로 위의 `configure()`는 "Receiving is optional, so log and go on"이라는 주석과 함께 try로 감쌌습니다. 붙는 과정에서 예외가 나면 받는 쪽 엔드포인트의 설정 load 전체가 버려집니다. 어떤 입력이 실제로 던지게 하는지는 확인하지 못했습니다. `[보고]` | `configure()`와 같은 방식으로 감싸고 수신만 끕니다 |
-| TD-100 | NEW | 7 | `EqualizerAPO/EqualizerAPO.cpp:372-381`, `:414-431`, `EqualizerAPO/ChildApo.cpp:113-117` | Low | S | `LockForProcess`가 자식 APO를 먼저 잠근 뒤 기반 클래스의 잠금이 실패하면 자식을 풀지 않고 돌아갑니다. 엔진 초기화 실패 세 갈래는 `UnlockForProcess()`를 부릅니다. 하위 감사 보고로는 다음 잠금에서 자식이 이미 잠겨 있다고 답하면 `ChildApo`가 자식을 떼어 내, 그 스트림에서 제조사 효과가 빠집니다. 기준 커밋에도 있던 순서입니다. `[코드]` | 기반 클래스가 실패하면 `child.unlockForProcess()`를 부르고 돌아갑니다 |
-| TD-101 | NEW | 7 | `services/registry/WindowsRegistry.cpp:534-548`, `devices/DeviceAPOInfo.Change.cpp:216-220` | Low | S | 레지스트리 백업(`.reg`)을 쓸 때 열기만 확인하고 쓰기와 닫기의 결과는 보지 않습니다. 디스크가 차면 잘린 백업이 남고 함수는 정상으로 돌아오며, 호출자는 그것을 복원 파일로 기록한 뒤 `FxProperties`를 고칩니다. `[코드]` | 닫기 전에 스트림 상태를 확인해 실패하면 `RegistryError`를 던집니다 |
-| TD-102 | NEW | 2 | `Editor/MainWindowParts/MainWindow.FileIO.cpp:50-62`, `Editor/MainWindowParts/MainWindow.Analysis.cpp:287` | Low | S | 이미 열린 문서인지를 `load()`는 경로 문자열의 정확한 일치로 판단하고, 분석 쪽은 대소문자를 무시하고 비교합니다. 대소문자만 다른 경로로 같은 파일을 두 탭에 열면 두 탭이 서로의 저장을 덮어씁니다. Editor를 빌드하지 않아 실행으로 확인하지는 못했습니다. `[코드]` | 두 곳이 같은 경로 비교 함수를 쓰게 합니다 |
-| TD-103 | NEW | 2 | `Editor/main.cpp:110-125`, `Editor/EditorGates.cpp:694`, `:721`, `:746` | Low | S | '이 실행이 게이트 실행인가'를 세 가지 규칙으로 판단합니다(`flag` 또는 `flag=value`, `arguments.contains`의 정확한 일치, `parser.isSet`). 값을 받는 플래그를 `--flag=value`로 주면 한 곳은 게이트로 보고 다른 곳은 그렇게 보지 않습니다. `[코드]` | `EditorGates`에 판정 함수 하나를 두고 네 곳이 그것을 씁니다 |
-| TD-104 | NEW | 1 | `Editor/widgets/FilterCardRow.h:157`, `Editor/skins/matrix/MatrixSkinDetail.h:21`, `Editor/widgets/FilterCardRow.cpp:552-568`, `Editor/skins/flat/FlatSkin.CommandRows.cpp:203-211` | Low | M | Modern row와 스킨이 서로의 내부를 압니다. `FilterCardRow::InlineBandHeight = 74`는 private인데 Matrix 스킨이 같은 수를 따로 적어 쓰고, 행은 Matrix가 붙인 번호 접두를 문자열로 다시 풀어냅니다. 스킨 코드에는 `findChild`가 38번 나오고 Flat 스킨은 그 한계를 "Known limit"이라고 주석에 적었습니다. #550으로 다섯 스킨에 들어간 지 얼마 되지 않은 코드입니다. `[코드]` | `ARCHITECTURE_AUDIT.md` 후보 5. 작게는 높이를 공개 상수 하나로 둡니다 |
-| TD-105 | NEW | 2 | `Editor/skins/ISkin.h:114`, `Editor/skins/flat/FlatSkin.Analysis.cpp:283`, `Editor/skins/minimal/MinimalSkin.Analysis.cpp:314`, `Editor/skins/rack/RackSkin.Analysis.cpp:399`, `Editor/skins/studio/StudioSkin.Analysis.cpp:364`, `Editor/skins/matrix/MatrixSkin.Analysis.cpp:416-418` | Low | S | '읽을 값이 있는가'(`magnitude \|\| !state.cursorText.isEmpty()`)를 다섯 스킨이 각자 다시 계산합니다. `AnalysisGraphState`는 위젯이 만든 snapshot을 스킨이 그리기만 하게 하려는 구조인데 이 파생 값 하나가 빠져 있습니다. `[코드]` | `AnalysisGraphState`에 `hasReading`을 더하고 위젯이 채웁니다 |
-| TD-106 | NEW | 1 | `devices/DeviceTestWire.h:44-46`, `DeviceSelector/ReceiveThread.cpp:127`, `:54-58`, `platform/windows/NamedPipeSecurity.h:60` | Low | S | 수신 스레드는 여전히 "stop"이라는 메시지를 받으면 끝나는데, 그것을 쓰던 코드는 지워졌습니다(멈춤은 `CancelSynchronousIo`로 합니다). 파이프의 ACL이 허락하는 쓰는 쪽(LOCAL SERVICE)이 이 글자를 보내면 수신이 오류 없이 끝나고 확인은 모든 장치를 무응답으로 봅니다. `openDeviceTestClient`의 `nonBlocking = false` 기본값도 쓰는 곳이 없습니다. `[코드]` | `kStopMessage`와 그 분기, 쓰지 않는 기본값을 지웁니다 |
-| TD-107 | NEW | 3 | `engine/FilterEngine.h:48-54`, `:83`, `filters/SendFilterFactory.cpp:59`, `:80`, `:152` | Low | S | 엔진을 누가 품었는지 나타내는 `EngineHost`의 기본값이 `Test`이고, 배포되는 Benchmark와 VoicemeeterClient가 그 기본값으로 돕니다. 지금 이 값을 읽는 곳은 Send 팩토리뿐이라 결과는 같습니다. 다음에 `Test`를 조건으로 쓰는 코드는 두 제품에서도 테스트용으로 작동하게 됩니다. `[코드]` | 기본값을 없애 호출자가 반드시 고르게 하고 두 제품의 값을 더합니다 |
-| TD-108 | NEW | 2 | `.github/scripts/Invoke-CaptureGate.ps1:82-83`, `:297-308`, `.github/scripts/Invoke-HeavyVstRealtime.ps1:73-74`, `:108-119`, `.github/workflows/vst3-preview-probe.yml:101-106`, `.github/workflows/audio-live-repro.yml:107-112` | Low | M | 실제 오디오를 쓰는 게이트들이 준비 단계를 따로 갖고 있습니다. `Get-EndpointGuid`는 두 스크립트에 같은 본문으로 있고, VB-CABLE의 주소와 해시는 두 스크립트에 따로 적혀 있습니다. 하위 감사 보고로는 Scream의 주소와 해시도 두 워크플로에 따로 있습니다. 한쪽만 올리면 두 게이트가 서로 다른 드라이버로 돕니다. `[코드]` | `ARCHITECTURE_AUDIT.md` 후보 11. 작게는 두 핀을 `simd-variants.psd1`로 옮깁니다 |
-| TD-109 | NEW | 9 | `.github/scripts/Build-Solution.ps1:18`, `.github/scripts/Build-QtApps.ps1:22`, `CLAUDE.md:101`, `setup-build.ps1:119` | Low | S | 문서가 안내하는 빌드 명령이 Windows PowerShell 5.1에서 첫 줄에 실패합니다. 두 스크립트가 인자 셋짜리 `Join-Path`(PowerShell 6 이상)를 쓰는데 문서는 'VS Developer PowerShell'이라고만 적었습니다. 5.1.26100에서 `-PlanOnly`로 돌리면 "A positional parameter cannot be found that accepts argument 'simd-variants.psd1'"로 멈춥니다. Developer PowerShell 바로 가기가 어느 버전을 띄우는지는 설치마다 달라 확인하지 못했습니다. `[실행]` | 두 줄을 중첩 `Join-Path`로 바꾸거나, 스크립트 머리에 `#requires -Version 7`을 두고 문서에 PowerShell 7을 적습니다 |
-| TD-110 | NEW | 5 | `.github/scripts/Get-PreviousInstallerAsset.ps1:32-40`, `Directory.Build.props:39`, `:49-64`, `.github/scripts/Build-Solution.ps1:32`, `.github/workflows/build.yml:1466-1468` | Low | S | 릴리스는 설치기 소스가 그대로면 이전 릴리스의 설치기 바이트를 다시 올립니다. 그 판단에 쓰는 감시 목록에는 소스 폴더만 있고 빌드 설정(toolset, 컴파일 옵션, 빌드 스크립트의 인자)은 없습니다. 주석은 "Everything the installer binary is built from"이라고 적었습니다. toolset이나 보안 옵션을 바꿔도 게시되는 설치기는 예전 것으로 남고, PR은 새로 빌드한 것으로 시험합니다. `[코드]` | 감시 목록에 `Directory.Build.props`, `BuildModel.psm1`, `Build-Solution.ps1`을 더합니다 |
-| TD-111 | NEW | 5 | `VST3/SubwooferRouting/SubwooferRoutingVst3.vcxproj:59`, `common.pri:10-11`, `EqualizerAPO/EqualizerAPO.vcxproj:111`, `:145` | Low | S | 배포되는 SubwooferRouting VST3 플러그인에는 `ControlFlowGuard`만 있고 `SDLCheck`가 없습니다(`Directory.Build.props`에도 없습니다). `common.pri`의 주석은 MSBuild 제품이 CFG, SDL, `/WX`를 받는다고 적었습니다. `CETCompat`은 APO DLL에만 있습니다(질문 7). `[코드]` | 플러그인 프로젝트에 `SDLCheck`를 더하고, `Test-VariantSync.ps1`이 배포 프로젝트의 스위치 내용을 확인하게 합니다 |
-| TD-112 | NEW | 9 | `CLAUDE.md:28`, `:35`, `:43`, `:58`, `:123`, `README.md:209-223`, `README.ko.md:190-204`, `.github/scripts/Build-Solution.ps1:32`, `Tests/Tests.props:24-27`, `Tests/FakeAsioDriver/FakeAsioDriver.vcxproj:76-77` | Low | S | 빌드 안내가 지금과 다른 곳이 다섯 군데 있습니다. `CLAUDE.md`는 VS 2022에서는 `v143`으로 덮어쓰면 되고 CI도 그렇게 한다고 적었지만 `Build-Solution.ps1`은 `v145`를 고정해 쓰고 받는 인자가 없습니다. 프로젝트 목록에는 `TestChildApo`가 없습니다(솔루션과 `BuildModel.psm1`에는 있습니다). ASIO 소스 목록을 `asio/*Sources.props`가 한 번만 적는다고 했지만 `FakeAsioDriver.vcxproj`가 두 파일을 다시 적습니다. 테스트 실행 전에 DLL을 `PATH`에 두라고 하지만 `Tests.props`가 DLL을 옆에 복사합니다. 두 README의 수동 의존성 배치에는 `ASIO_SDK`와 Velopack 변수가 없습니다. `[코드]` | 다섯 곳을 고칩니다. `v143` 안내는 스크립트에 toolset 인자를 두거나 문서에서 뺍니다 |
-| TD-113 | NEW | 9 | `CONTRIBUTING.md:163`, `CONTRIBUTING.ko.md:150`, `.gitattributes:4`, `EqualizerAPO.licenseheader:2-4`, `CONTRIBUTING.md:123-130` | Low | S | 기여 안내가 저장소와 어긋납니다. C++ 소스를 ASCII와 CRLF로 쓰라고 하지만 추적되는 `.cpp`와 `.h` 1,210개가 모두 LF로 저장돼 있고, `.gitattributes`는 파일 하나만 다룹니다. 안내대로 CRLF로 커밋하면 파일 전체가 바뀐 diff가 됩니다. 하위 감사 보고로는 라이선스 머리말 템플릿도 안내가 정한 머리말과 다른 옛 Equalizer APO 머리말을 찍습니다. `[실행]` | 안내를 LF로 고치고 `.gitattributes`에 `*.cpp`, `*.h`의 `eol`을 정합니다 |
-| TD-114 | NEW | 8 | `.github/workflows/heavy-vst-realtime.yml:40-43`, `:104-108`, `.github/scripts/Invoke-HeavyVstRealtime.ps1:353`, `:388`, `.github/workflows/build.yml:1385-1389` | Low | M | 비밀 값을 쥔 단계가 고정되지 않은 실행 파일을 돌립니다. heavy VST 점검은 비밀 주소에서 받은 설치 파일을 해시 확인 없이 실행하고, 같은 워크플로가 PR(같은 저장소의 브랜치)에서 고친 스크립트를 그 비밀과 함께 돌립니다. 릴리스 job은 쓰기 토큰을 포장된 설치 파일을 실행하는 단계에 넘깁니다. 하위 감사 보고로는 같은 스크립트를 돌리는 installer-gate job은 읽기 토큰으로 충분했습니다. `[코드]` | heavy VST 쪽은 받은 파일의 해시를 비밀이나 매니페스트에 두고 대조합니다. 릴리스 쪽은 그 단계의 토큰을 읽기 전용으로 바꿉니다 |
-| TD-115 | NEW | 1 | `services/install/ApoRegistration.cpp:37-45`, `services/diagnostics/InstallDiagnostics.cpp:36`, `vst/AbstractLibrary.h:26`, `.github/scripts/Tests/IncludeLayers.Tests.ps1:26` | Low | M | 기준이 지목한 네 쌍의 순환은 풀렸습니다. 폴더 단위로 보면 `services`가 아직 `devices`를 8곳, `asio`를 1곳에서 include하고(두 폴더는 `services`를 include합니다), `vst`는 `filters/ConfigFileReference.h` 하나를 include합니다. `IncludeLayers.Tests.ps1`에는 이 방향을 막는 규칙이 없습니다. `[실행]` | `ApoRegistration`이 장치 목록을 주입받게 하거나 `devices/`로 옮기고, `ConfigFileReference.h`는 두 폴더가 함께 쓰는 자리로 내립니다. 그 뒤 lint에 규칙을 더합니다 |
-| TD-116 | NEW | 6 | `Editor/helpers/BackgroundProbe.cpp:83`, `:96-125`, `Editor/widgets/cards/FileReferenceController.Probe.cpp:35`, `Editor/main.cpp:319-325` | Low | M | `BackgroundProbe`는 작업 스레드 하나가 순서대로 처리합니다. 끊긴 네트워크 위치의 파일 존재 확인 하나가 멈춰 있으면 다른 카드의 확인과 엔드포인트 형식 확인이 모두 그 뒤에 밀립니다. 그동안 Editor를 닫으면 5초 한도를 넘겨 강제 종료로 끝나고, 받아 둔 업데이트의 적용을 건너뜁니다. 실행으로 확인하지는 못했습니다. `[보고]` | 파일 확인과 장치 확인의 줄을 나누거나, 종료 때 진행 중인 파일 확인을 기다리지 않고 버립니다 |
-| TD-117 | NEW | 6 | `Installer/AutoInstaller.cpp:427-434`, `:449-461` | Low | S | 설치기는 실행할 때마다 `%TEMP%`에 무작위 이름의 폴더를 만들어 Setup.exe를 받고, 실행에 성공하면 지우지 않습니다. 설치기를 돌릴 때마다 Setup.exe 하나가 든 폴더가 남습니다. TD-56의 수정 전에는 고정된 이름 하나를 다시 썼습니다. `[코드]` | 시작할 때 예전 `EqualizerAPO-XT-*` 폴더 가운데 하루 넘은 것을 지웁니다 |
-| TD-118 | NEW | 3 | `Editor/skins/matrix/cards/MatrixReferenceCardView.cpp:25-32`, `Editor/skins/rack/cards/RackReferenceCardView.cpp:41-45`, `Editor/widgets/cards/DefaultReferenceCardView.cpp:26-30` | Low | S | 행의 종류는 `FilterCardKind` enum이 됐지만(TD-49) 참조 카드의 `ReferenceCardState::kind`는 아직 문자열이고 세 view가 12곳에서 문자열로 비교합니다. `[보고]` | 같은 enum을 씁니다 |
-
-차원별로 보면 구조 부식 8건, 일관성 8건, 타입·계약 9건, 테스트 5건, 의존성·설정 4건, 성능·자원 6건, 오류 처리·관측 9건, 보안 6건, 문서 6건입니다.
+| TD-90 | OPEN | 7 | `vst/VST3Instance.cpp:38-113`, `vst/VSTPluginInstance.cpp:48-57`, `filters/VSTPluginFilter.cpp:228-249`, `vst/VSTPluginLibrary.cpp:305-330`, `vst/VST2Instance.cpp:488-530` | High | M | 가드 블록 일곱 벌은 `pluginCallGuarded` 하나가 됐고 대화상자의 소멸자와 프로브도 그것을 씁니다(#568). 남은 것은 기준이 '감싸지 않은 호출'이라고 적은 부분입니다. VST3의 `initializeImpl`(`createInstance`, `IComponent::initialize`, 컨트롤러의 `initialize`)과 모듈 적재(`InitDll`, `GetPluginFactory`), `negotiate`에는 SEH 가드가 없고 C++ `catch`만 있습니다. 프로젝트는 `/EHsc`로 빌드하므로 그 `catch (...)`는 접근 위반을 받지 못합니다. APO 안에서 그런 플러그인을 만나면 audiodg가 끝나 시스템 소리가 모두 끊기고, 다시 뜬 audiodg는 같은 `VSTPlugin:` 줄을 또 읽습니다(뒤쪽은 Windows의 동작에서 추론했습니다). VST2는 같은 단계를 감싸고 `StructuredException`으로 보고합니다. 남은 부분이 audiodg를 끝내는 자리뿐이어서 심각도를 Medium에서 High로 올렸습니다. 초기화에서 죽는 fixture가 없어 이 자리는 실행하지 못했고, 같은 구조인 TD-119는 실행으로 확인했습니다. `[코드]` | `ARCHITECTURE_AUDIT.md` C1. 작게는 `initializeImpl` 안의 플러그인 호출을 하나씩 `pluginCallGuarded`로 감싸고 `initializationFailure()`를 재정의합니다. fixture에 `FaultInitialize.vst3` 모드를 더해 `testEngineFaultContainment`를 넓힙니다 |
+| TD-32 | OPEN | 1 | `asio/HostEditServer.cpp:385-391`, `vst/PanelOpening.h:36-43`, `filters/VSTPluginFilter.cpp:464-505`, `Editor/widgets/cards/VSTPluginSession.cpp:247-253`, `:412-421`, `Editor/helpers/PanelFeedEngine.cpp:315-340`, `Tests/VstPreviewProbe/VstPreviewProbe.cpp:176-222` | Medium | M | 대화상자와 카드는 `vst::openPanel`(준비, 복원, 편집기, 임대) 하나를 쓰고, 미리듣기가 없는 패널도 준비됩니다(#570, 테스트 셋이 고정합니다). 순서를 직접 적는 호출자는 아직 넷이고(엔진 필터, Editor 세션의 초기화, `PanelFeedEngine::start`, 프로브) 이들의 순서는 이제 같습니다. #611로 들어온 다섯째 호출자 `HostEditServer`는 상태를 복원한 뒤에 준비합니다. `PanelOpening.h:42`의 주석 "VST2 needs its sample rate and block size before it is resumed"가 정한 순서와 반대입니다. Android의 파라미터 시트는 엔진과 다른 순서로 띄운 인스턴스에서 상태를 읽고 저장합니다. 테스트의 `create` 호출은 41곳에서 55곳이 됐습니다. 순서에 따라 복원 결과가 달라지는 실제 플러그인으로 확인하지는 못했습니다. `[코드]` | C1. 작게는 `HostEditServer`의 :385와 :391을 바꿔 준비한 뒤 복원하게 하고, 그 순서를 고정하는 HostEditServerTests 한 건을 더합니다 |
+| TD-119 | NEW | 7 | `asio/HostEditServer.cpp:361-397`, `:422`, `:480`, `:510`, `:535-546`, `EqualizerAPOHost/main.cpp:55-58`, `vst/winehost/Runtime.cpp:482-483` | Medium | M | 엔진 호스트의 편집 서버(#611)는 플러그인을 부르는 모든 자리(`load`, `initialize`, `negotiate`, `writeToEffect`, `prepareForProcessing`, `listParameters`, `setParameter`, `readFromEffect`)를 C++ `catch`로만 감쌉니다. 확인용 테스트로 `FaultState.vst3` fixture를 저장된 상태와 함께 열었더니, 서버를 돌리던 프로세스가 답 없이 `0xC0000005`로 끝났습니다(스택의 맨 위가 `FaultState.vst3`였습니다). 호스트에서는 같은 프로세스가 `StreamHost`, 제어 서버, keepalive를 함께 돌리므로 스트림도 같이 끝납니다. 이 pipe의 제품 쪽 클라이언트는 Android의 relay뿐이어서 지금 영향을 받는 것은 Android 베타에서 Windows 플러그인의 파라미터 시트를 여는 사용자입니다. 하위 감사 보고로는 그때 앱 하나가 `H.exe` 하나를 오디오와 편집에 함께 쓰므로 Windows 플러그인 전체가 원음 통과로 떨어집니다. 다른 호출자는 같은 호출을 모두 `pluginCallGuarded`로 감쌉니다. `[실행]` | C1. 작게는 세션 안의 플러그인 호출마다 `pluginCallGuarded`를 씌워 `PluginFailed`로 답하고, 인스턴스를 버리고 파일 이름과 예외 코드를 로그에 남깁니다. fixture의 결함 모드(`FaultState`, `FaultActive`)를 여는 HostEditServerTests를 더합니다. Android는 고정한 호스트 릴리스를 쓰므로 핀을 올려야 수정이 닿습니다 |
+| TD-120 | NEW | 2 | `Editor/skins/studio/qss/studio_dark.qss:1704`, `:1722`, `:1955`, `:1985`, `:2010`, `Editor/skins/studio/qss/studio_light.qss:1306`, `:1323`, `:1608`, `Editor/skins/minimal/qss/precision_light.qss:1128`, `:1244`, `Editor/skins/rack/qss/rack_dark.qss:1412`, `Editor/gallery/GalleryOutlineCheck.cpp:906-1110`, `services/settings/EditorSettings.h:253` | Medium | S | #655(`dec7db0a`)가 `QToolButton#DitherChip<상태>` 선택자에 SpatialChip을 더하면서, `:!`로 시작하는 부정 상태를 SpatialChip 쪽에만 남겼습니다. 여섯 sheet의 선택자 11개에서 Dither chip의 상태 조건이 빠졌고, 열 sheet의 선택자 23개에서는 SpatialChip 쪽이 `QFrame#FilterCardRow` 조상을 잃었습니다. 기본 스킨인 Studio로 Dither 카드를 그려 보면 dark에서는 chip 여섯이 모두 같은 밝기여서 고른 값이 드러나지 않고, light에서는 고른 chip이 고르지 않은 chip보다 옅습니다. gallery는 그림 3,001장을 내고 "SkinGallery: PASS (0 failure(s))"로 끝났습니다. 하위 감사 보고로는 윤곽 검사가 control contract를 선언한 Rack에서만 돌고, 그때도 어느 상태의 색이 칠해졌는지는 보지 않습니다. Minimal dark의 그림 한 장은 정상이었고 Rack, Flat, Matrix의 Dither 그림은 보지 않았습니다. `[실행]` | C2. 작게는 Dither 선택자 11개에 원래의 상태 조건을 되돌리고 23개의 두 쪽에 같은 조상을 붙입니다. EditorLogicTests에 sheet 검사(두 chip을 함께 든 쉼표 묶음은 양쪽의 조상과 상태가 같아야 한다)를 더하고, gallery에 고른 chip과 고르지 않은 chip의 채움이 다른지 보는 확인을 넣습니다 |
+| TD-121 | NEW | 8 | `services/power/ProcessorFloor.cpp:223`, `:231-237`, `:311-338`, `:363-366`, `runtime/ipc/TailBeacon.cpp:28-29`, `runtime/ipc/SpatialBeacon.cpp:67` | Medium | S | CPU 최소 성능 상태(processor floor)의 주인을 정하는 mutex를 `CreateMutexW(nullptr, FALSE, L"Global\\EqualizerAPO-XT.ProcessorFloor")`로 만듭니다. 보안 설명자를 주지 않아 만든 계정의 기본 DACL이 붙습니다. 이 설정을 다루는 호스트들은 서로 다른 계정으로 돕니다(audiodg는 LOCAL SERVICE, ASIO 호스트와 VoicemeeterClient는 사용자). 이미 있는 이름에 `CreateMutexW`를 부르면 `MUTEX_ALL_ACCESS`를 요구하므로 둘째 계정의 호스트는 접근 거부를 받고, "the ownership mutex is unavailable"을 고장으로 적은 뒤 설정을 다루지 않습니다. 하위 감사 보고로는 먼저 만든 쪽이 전원 설정을 바꿀 권한이 없다고 판정한 뒤에도 handle을 프로세스가 끝날 때까지 쥡니다. 같은 파일의 주석(:311-312)은 "A process that cannot manage the setting must not keep another process, which could, locked out"이라고 적었습니다. 이 옵션은 기본으로 켜져 있고, beacon 둘은 같은 사정 때문에 SDDL을 명시합니다. 테스트는 `manual` 정책만 쓰고 실제 mutex를 열지 않습니다. 계정 둘로 실행하지는 못했고 Windows의 기본 DACL 규칙에서 추론했습니다. `[코드]` | mutex를 명시한 설명자(SY, LS, BA는 전체, AU는 `SYNCHRONIZE`와 `MUTEX_MODIFY_STATE`)로 만들고, 접근 거부면 `OpenMutexW`에 그 두 권한만 요구합니다. `ERROR_ACCESS_DENIED`는 만들기 실패와 구분해 적습니다 |
+| TD-122 | NEW | 7 | `asio/WasapiExclusiveTarget.cpp:1607`, `:1614-1630`, `:1946-1956`, `Tests/AsioTests/FakeEndpointClient.h:123` | Medium | S | `drainCapture`의 loop 조건은 `SUCCEEDED(getNextPacketSize(&packet))`이고 `packet > 0`입니다. `getNextPacketSize`가 실패하면 `noteDeviceResult` 없이 loop만 끝나 `deviceResult_`는 `S_OK`로 남습니다. 호출한 쪽은 바로 뒤에서 `deviceResult_ == AUDCLNT_E_DEVICE_INVALIDATED`를 검사하고 그 위에 "A recorder that went away ends the stream here"라고 적었는데, 이 실패로는 그 검사가 참이 되지 않습니다. 두 장치 항목에서 녹음 장치가 빠지면 재생은 계속되고 입력은 무음이나 멈춘 값이 되며, 호스트에는 `kAsioResetRequest`도 오류 문구도 가지 않습니다. 하위 감사 보고로는 가짜 엔드포인트가 이 호출을 실패시키지 않습니다. 실제 장치가 빠졌을 때 돌려주는 값은 문서로만 확인했습니다. `[코드]` | HRESULT를 받아 실패면 `noteDeviceResult`에 넘깁니다. 가짜 엔드포인트의 `getNextPacketSize`가 `AUDCLNT_E_DEVICE_INVALIDATED`를 돌려주는 테스트를 더합니다. C8이 녹음 쪽을 한 module로 모으면 이 판정도 그 안에 둡니다 |
+| TD-123 | NEW | 3 | `Editor/widgets/ChannelFlow.cpp:85`, `:183-222`, `filters/SpatialObjectsFilter.cpp:55-84`, `Editor/widgets/cards/ChannelCardEditor.cpp:83-92`, `:158`, `Tests/EditorLogicTests/ChannelFlowTests.cpp` | Medium | S | Editor의 `ChannelFlow`는 Dither, Channel, Copy, MultiConvolution, NewChannel을 키워드로 나눠 다루고 SpatialObjects 분기가 없습니다. 엔진에서는 `SpatialObjectsFilter::initialize`가 배치의 스피커 이름을 출력 채널로 돌려줍니다. 하위 감사 보고로는 스테레오 장치에서 `SpatialObjects: Layout 7.1.4` 뒤에 온 Channel 카드가 L과 R chip만 내놓고, 직접 적은 SL과 SR은 알 수 없는 사용자 chip으로 그려지며, 그 아래 VST, Send, MultiConvolution 카드의 범위 표시도 비어 나옵니다. ChannelFlowTests에는 SpatialObjects를 다루는 테스트가 없습니다. 화면으로 확인하지는 않았습니다. `[코드]` | `ChannelFlow`에 SpatialObjects 분기를 더해 배치를 풀고 `namesInScope`를 엔진처럼 늘립니다. ChannelFlowTests에 한 건을 더합니다 |
+| TD-124 | NEW | 4 | `android/engine/CMakeLists.txt:346-350`, `:375-383`, `.github/workflows/android.yml:606-626`, `:155-171`, `Tests/IsolatedVstTests/PluginFolderTests.cpp:333`, `:458`, `vst/isolated/PluginFolder.cpp:45`, `:211`, `:323` | Medium | S | 장치가 없어도 돌 수 있는 테스트가 CI에서 돌지 않습니다. `QuantumAdapterTests`는 Linux host job이 빌드하는데 'Run the suites' 단계의 목록에 없습니다. `IsolatedVstTests`는 arm64에서만 만들어지고 CI는 그 ELF 머리만 확인합니다. 하위 감사 보고로는 그 파일에만 있는 테스트 가운데 적대적인 ELF 파일을 다루는 것(`inspectHostilePluginFiles`)과 `PluginFolder::safeName`이 `"../../x"`를 다루는 것(`pluginSafeNames`)이 fixture 없이 바이트만으로 돕니다. host에서 도는 `Tests/PluginFolderTests`에는 둘 다 없으므로, 폴더를 벗어나는 이름의 정리나 ELF 범위 검사를 깨는 PR이 초록으로 통과합니다. `[코드]`(실행 단계의 목록), `[보고]`(테스트 본문) | 실행 단계에 `./build-host-engine/QuantumAdapterTests`를 더하고, fixture가 필요 없는 두 테스트를 host에서 도는 `PluginFolderTests`로 옮깁니다 |
+| TD-125 | NEW | 9 | `CLAUDE.md:28`, `:38`, `:45`, `:100`, `:154`, `:193`, `:197`, `.github/scripts/Build-QtApps.ps1:47-49`, `.github/scripts/New-VelopackRelease.ps1`, `asio/AsioCoreSources.props:9`, `.github/scripts/Invoke-MemcheckTests.ps1:69` | Medium | S | 에이전트 지시가 저장소와 어긋난 곳이 다섯입니다. (1) `CLAUDE.md`에는 android, CMake, phone, isolated, winehost라는 낱말이 한 번도 나오지 않습니다. `android.yml`은 모든 PR에서 돌고, 하위 감사 보고로는 기준 뒤로 `android/engine/CMakeLists.txt`와 `android.yml`이 14번씩 바뀌었습니다. :193의 필터 점검 목록을 따르는 세션은 `Common.vcxproj`와 `Editor.pro`만 고치고, 셋째 빌드 목록과 lock 파일, Linux·Android 전용 스위트(`Tests/IsolatedVstTests`, `PluginFolderTests`, `WineHostTests`)를 알지 못합니다. (2) :28과 :100은 Qt 앱을 Editor와 DeviceSelector 둘로 적는데 `Build-QtApps.ps1`은 BenchmarkApp까지 셋을 빌드하고, BenchmarkApp은 `Build-Solution.ps1`이 만든 `Common.lib`가 먼저 있어야 합니다. (3) :197은 `create-release` job의 `vpk pack` 호출을 보라고 하는데 `build.yml`에는 그 문자열이 없고 호출은 `New-VelopackRelease.ps1`에 있습니다. (4) :45는 `RateConverter.cpp`를 props 목록의 소스로 적는데 `AsioCoreSources.props:9`는 그 파일이 목록에 없다고 적었습니다. (5) :154가 로컬 재현에 쓰라고 한 `Invoke-MemcheckTests.ps1`은 인자 셋짜리 `Join-Path`를 쓰면서 `#requires -Version 7.0`이 없습니다(TD-109와 같은 증상이고 5.1에서 실행해 보지는 않았습니다). `[코드]` | 지시를 지우지 않고 더하거나 바로잡습니다. 구조 목록에 `android/` 항목을, `Tests/` 항목에 세 폴더를, CI 절에 `android.yml`의 job을, :193의 목록에 CMake 목록을 더합니다. 세 문장을 고치고 스크립트에 `#requires -Version 7.0`을 답니다. 이 문서가 Android를 다뤄야 하는지는 질문 4에 적었습니다 |
+| TD-126 | NEW | 4 | `Editor/linuxhost.pri:1-12`, `Editor/Editor.pro:1060-1061`, `Editor/mainUnix.cpp:101-103`, `Editor/preview/PhoneShots.cpp`, `Editor/preview/PhoneTouchCheck.cpp`, `docs/PhoneLayout.md:267-290` | Medium | M | phone 배치의 자동 검사는 `--phone-touch-check` 하나인데 어느 워크플로도 돌리지 않습니다. 이 검사는 Linux host Editor(`linux:!android: include(linuxhost.pri)`)에 들어 있고 그 Editor를 빌드하는 job이 없습니다. 그래서 `Editor/preview/`의 소스는 CI에서 컴파일조차 되지 않습니다(하위 감사 보고로는 `PhoneShots.cpp`가 기준 뒤 6번 바뀌었습니다). `.github` 아래에 `linuxhost`, `build-host-editor`, `phone-touch-check`는 한 번도 나오지 않습니다. 문서는 손으로 돌리라고 안내합니다. `[코드]` | Linux host job에서 host Editor를 빌드해 `--phone-touch-check`를 offscreen으로 돌립니다. 비용이 크다고 판단하면 `docs/PhoneLayout.md`에 이 검사가 수동이고 게이트가 아니라고 적습니다. 러너에 데스크톱 Linux Qt를 준비하는 비용은 확인하지 못했습니다 |
+| TD-127 | NEW | 4 | `Tests/EditorLogicTests/LegacyMigrationHookTests.cpp:181`, `:416`, `:438`, `Tests/EditorLogicTests/ConfigImportTests.cpp:315-330`, `Tests/EngineOrchestrationTests/EngineRoutingTests.cpp:254-264`, `Tests/EngineOrchestrationTests/RealtimeFanOutTests.cpp:76-89`, `Tests/TestHarness.h:233-265`, `.github/scripts/TestExecution.psm1`, `Editor/import/ConfigDependencyScanner.cpp:281-285` | Medium | S | 매번 건너뛰는 테스트가 있고 그 사실이 어디에도 드러나지 않습니다. 이번 실행에서 EditorLogicTests는 1건, EngineOrchestrationTests는 2건을 건너뛰었다고 셌습니다(ACL 거부가 먹지 않는 프로세스, `EAPO_XT_BRIR_DIR` 없음, 논리 프로세서 8개 이하). LegacyMigrationHook의 세 테스트는 프로세스가 승격돼 있으면 "SKIP: ... (process elevated)"만 찍고 돌아가 그 수에도 들지 않습니다. 이번 로그에 그 세 줄이 있었습니다. 러너가 승격된 채 돌면 승격되지 않은 쪽의 동작(인수, 소유 폴더와 파일의 ACL 부여)은 CI에서 확인되지 않습니다(TD-04와 TD-86에서 이어지는 문제입니다). `TestHarness.h`는 "N checks, M skipped"를 찍는데 `TestExecution.psm1`에는 skip이라는 낱말이 없어, 어떤 테스트가 새로 건너뛰기 시작해도 job은 표시 없이 초록입니다. ACL 테스트가 건너뛰면 `ConfigDependencyScanner.cpp:281-285`의 목록 실패 분기는 어떤 확인도 거치지 않습니다. `[실행]` | 건너뛰기는 모두 `harness.skip`을 거치게 하고, `Invoke-TestSuites`가 건너뛴 이름과 까닭을 job summary에 옮기게 합니다. 러너 종류별 예상 목록을 저장소에 두고 다르면 실패시킵니다 |
+| TD-128 | NEW | 5 | `Editor/android/build.gradle:10`, `:25-28`, `.github/workflows/android.yml:481`, `:503-524`, `.github/dependabot.yml` | Medium | M | Android Gradle plugin(`com.android.tools.build:gradle:9.2.1`)과 라이브러리 넷(`androidx.core`, `dev.rikka.shizuku`의 둘, `junit`)을 `google()`과 `mavenCentral()`에서 버전만으로 받습니다. `gradle/verification-metadata.xml`도 의존성 lock도 없습니다. 하위 감사 보고로는 서명 keystore와 그 암호를 든 'Build and sign the beta APK' 단계가 `androiddeployqt --release --sign`으로 Gradle을 돌리므로, 그 의존성의 빌드 시점 코드가 keystore와 같은 환경에서 실행됩니다. Android 쪽의 다른 입력은 해시로 고정돼 있고(`android/runtime/runtime.lock.json`의 sha256 47개) Dependabot은 `github-actions`만 봅니다. TD-114와 같은 종류의 새 자리입니다. `[코드]`(build.gradle과 dependabot), `[보고]`(서명 단계) | Gradle verification metadata(sha256)를 두고 `dependabot.yml`에 `gradle` 항목을 더합니다. 또는 서명 없이 빌드한 뒤 별도 단계에서 `apksigner`로 서명해 keystore가 Gradle의 환경에 들어가지 않게 합니다 |
+| TD-04 | OPEN | 4 | `Editor/main.cpp:159-205`, `:226-227`, `.github/scripts/Invoke-InstallerGate.ps1:94-112`, `.github/workflows/build.yml:1260`, `:1440-1458` | Low | M | 그대로입니다. `relaunchElevatedAndWait`(인자 인계, `ShellExecuteEx` runas, 대기)는 어느 게이트에서도 돌지 않고, 게이트 스크립트는 러너의 UAC 상태를 찍기만 합니다. `parseHandoff`와 `prepareHookStep`에는 단위 테스트가 있습니다(`LegacyMigrationHookTests.cpp:177-223`). `[보고]` | 게이트 로그에서 UAC 상태를 읽어 조용한 승격이 가능하면 승격되지 않은 토큰으로 훅을 시작하는 회차를 더하고, 아니면 인자를 만드는 부분을 가짜 launcher 뒤로 빼 단위 테스트합니다 |
+| TD-34 | OPEN | 3 | `DeviceSelector/DeviceTestDialog.cpp:71-93`, `DeviceSelector/DeviceTestThread.cpp:58-64` | Low | S | Send 카드는 `kind()`로 묻고 `stateNote()`는 지워졌습니다. 남은 것은 설치 확인의 사전 재설치가 `device->reinstall()`을 자기 try/catch로 직접 부르는 한 곳입니다. 결함은 아니고, 등록 변경이 지나는 길이 둘이라는 문제입니다. `[보고]` | `DeviceTestDialog.cpp:79`를 `DeviceChange::apply`로 보내거나, 설치 확인이 재설치를 직접 맡는다고 그 자리에 적습니다 |
+| TD-35 | OPEN | 2 | `.github/workflows/audio-uninstall-repro.yml:256`, `:418`, `.github/workflows/audio-live-repro.yml:246-249` | Low | S | 기준이 든 네 곳은 `Resolve-BuildVariant`를 부르게 바뀌었습니다. 남은 것은 `audio-uninstall-repro.yml`이 `Install-ReleaseBuild.ps1`에 `-Channel "x64-avx2"`를 글자로 넘기는 두 단계입니다(같은 단계가 `audio-live-repro.yml`에서는 고쳐졌습니다). `[보고]` | 그 두 단계도 매니페스트에서 채널을 풉니다 |
+| TD-38 | OPEN | 1 | `Editor/gallery/GalleryProbes.cpp:824`, `:1196`, `Benchmark/Benchmark.cpp:59`, `Editor/main.cpp:392`, `Editor/skins/matrix/MatrixSkin.Analysis.cpp:19`, `Editor/preview/PhoneShots.cpp`, `asio/HostEditServer.cpp`, `devices/DeviceTestRun.cpp:25` | Low | M | 150줄을 넘는 함수가 80개에서 105개로, 순환 복잡도 30을 넘는 함수가 71개에서 105개로 늘었습니다(함수 11,043개). `runRoutingEditTest`는 25줄이 됐고 `DeviceTestThread::run`의 loop는 `devicetest::Run::execute`(273줄, 복잡도 54)로 옮겨졌습니다. 여전히 긴 것은 `armAnalysisDockProbe` 365줄, `armAnalysisLatencyProbe` 309줄, Benchmark의 `main` 380줄, Editor의 `main` 330줄(기준 때 290줄)입니다. 새로 든 것은 스킨별 `paintAnalysisGraph` 다섯(252줄에서 440줄), `PhoneShots::renderPhoneShot` 326줄(복잡도 115), `HostEditServer::serveSession` 289줄(복잡도 79)입니다. `[실행]` | 분석 프로브 둘은 `GateHarness`의 단계로 옮기고, Benchmark의 `main`은 C3으로 줄입니다. `serveSession`은 TD-119를 고치면서 요청별 함수로 나눕니다. 나머지는 고칠 일이 있을 때 나눕니다 |
+| TD-40 | OPEN | 1 | `Editor/widgets/cards/ConvolutionCardEditor.cpp:121-207`, `Editor/widgets/cards/MultiConvolutionCardEditor.cpp:304-407`, `:326` | Low | S | 두 팩토리는 `prepareImpulseResponseFilter`를 함께 쓰고 Legacy 편집기는 두 방어를 따라갔습니다(#568). 두 카드의 `updateFileInfo`와 `showAudioServiceProblem`은 아직 거의 같은 사본이고(각 약 85줄), `MultiConvolutionCardEditor.cpp:326`은 길이 방어를 공용 함수 대신 직접 적습니다. `[보고]` | 판독 표시, 가져오기 제안, 묻는 순서를 도우미 하나에 두고 카드별 덧붙임은 hook으로 받습니다 |
+| TD-48 | OPEN | 2 | `filters/IIRCommand.h:38-41`, `filters/BiQuadCommand.h:51-56`, `filters/DitherCommand.cpp:47-99`, `filters/SpatialObjectsCommand.cpp:73-79`, `filters/SpatialObjectsFilterFactory.cpp:23-24`, `docs/ArchitectureRoadmap.md:206-211` | Low | M | #568은 새 codec의 모양(`parse(command, parameters, out, error)`)을 로드맵에 적고 옛 codec을 예외로 뒀습니다. 그 뒤에 들어온 codec 둘이 그 규칙을 따르지 않습니다. Dither(#606)는 오류 인자 없이 `out.valid`와 `out.error`로 알리고, SpatialObjects(#655)는 '내 줄이 아님'을 스스로 정해 팩토리가 빈 오류 문자열로 그것을 짐작합니다. 나중에 `reject(L"")`가 생기면 깨진 줄이 '내 줄이 아님'이 됩니다. `[보고]` | 두 codec을 적힌 모양으로 맞춥니다. 규칙을 강제하지 않기로 했다면 그렇게 적습니다(질문 6). codec 패턴 자체는 그대로 둡니다 |
+| TD-50 | OPEN | 3 | `Editor/FilterTableParts/FilterTable.Clipboard.cpp:223`, `Editor/FilterTableParts/FilterTable.Model.cpp:254`, `Editor/MainWindowParts/MainWindow.ViewActions.cpp:354`, `Editor/import/LegacyMigration.cpp:559`, `services/app/QtAppBootstrap.cpp:97`, `services/settings/EditorSettings.h:83-87`, `Editor/helpers/EditorSettingsStore.h:50` | Low | S | 세 키는 `EditorSettings::Keys`로 옮겨졌습니다. 저장소를 여는 함수는 둘이 됐습니다(`EditorSettings::openStore` 호출 9곳, `EditorSettingsStore::openStore` 호출 21곳). `QSettings`를 직접 만드는 자리는 두 함수의 본문을 빼고 12곳이고, 파일별 저장소(`EDITOR_PER_FILE_REGPATH`)를 여는 다섯 곳에는 시험 실행의 전환이 없습니다. DeviceSelector와 BenchmarkApp의 `applyEditorTheme`도 직접 엽니다. `[코드]` | 여는 함수를 하나로 정하고 `openPerFileStore()`를 같은 전환과 함께 더해, 직접 여는 자리를 그리로 보냅니다 |
+| TD-59 | OPEN | 6 | `Editor/guis/ConvolutionFilterGUI.cpp:105-116`, `Editor/guis/IncludeFilterGUI.cpp:113-123`, `Editor/guis/VSTPluginFilterGUI.cpp:436`, `Editor/widgets/cards/VSTPluginSession.cpp:563-566`, `Editor/widgets/cards/SubwooferRoutingCardEditor.cpp:263-275` | Low | S | 그대로입니다. Legacy 행 셋의 파일 확인과 SubwooferRouting 카드의 프로필 읽기가 UI 스레드에서 돕니다. `[보고]` | 카드처럼 `BackgroundProbe::Kind::File`을 거치게 합니다 |
+| TD-68 | OPEN | 4 | `Editor/Editor.pro:175`, `:177`, `:328`, `:441` | Low | M | 여는 순서는 `vst::openPanel`로, 가드는 `vst/PluginCallGuard.h`로 옮겨져 HybridConvTests가 다룹니다(#570). `VSTPluginSession.cpp`(769줄), `PluginLoadQueue.cpp`(386줄), `PanelPreviewFeeder.cpp`, `VSTPluginFilterGUIDialog.cpp`는 여전히 `Editor.pro`에서만 컴파일되고 panel-input-gate만 이들을 실행합니다. `[보고]` | include가 위젯과 무관한 `PluginLoadQueue`부터 EditorLogicTests에 넣습니다. Editor 코드 없이 링크되는지는 확인하지 못했습니다 |
+| TD-78 | OPEN | 9 | `CHANGELOG.md:9-11`, `CHANGELOG.ko.md:7`, `.github/workflows/build.yml:126-143` | Low | S | 머리말의 '게시되지 않은 버전' 목록은 바로잡혔습니다(태그가 없는 `v2.61.5`, `v2.55.0`, `v2.54.12`가 모두 들어 있습니다). 원인은 그대로입니다. version-bump가 빌드와 게이트보다 먼저 `Update-Changelog.ps1`을 돌려 push하므로, 다음에 릴리스가 실패하면 또 손으로 적어야 합니다. `[보고]` | 절과 태그를 견주는 Pester 검사를 더하거나, 이 상태를 받아들인다고 적고 닫습니다(질문 7) |
+| TD-80 | OPEN | 2 | `services/diagnostics/InstallDiagnostics.cpp:346`, `Installer/AutoInstaller.cpp:394-408`, `Editor/helpers/CrashHandler.cpp:135`, `text/TextFile.h:25-26` | Low | S | `text::writeTextFile`이 생겨 레지스트리 내보내기가 그것을 씁니다(호출자는 그 하나입니다). 파일 전체를 쓰면서 변환을 따로 하는 자리가 둘 남았습니다(`InstallDiagnostics.cpp:346`의 `ccs=UTF-8`, `AutoInstaller.cpp:394-408`의 직접 변환과 결과를 확인하지 않는 `WriteFile`). `[보고]` | 그 둘을 `text::writeTextFile`로 옮깁니다. 크래시 처리기와 스트림 둘은 그대로 둡니다 |
+| TD-104 | OPEN | 1 | `Editor/widgets/FilterCardRow.cpp:742-752`, `Editor/skins/flat/FlatSkin.CommandRows.cpp:209`, `Editor/widgets/CommandRowInfo.h:84` | Low | M | 높이는 공개 상수 `CommandRowInfo::inlineBandHeight` 하나가 됐습니다. 행은 스킨이 고쳐 쓴 label에서 끝 숫자를 여전히 떼어 내고, 스킨 코드의 `findChild`는 38번 그대로이며(26번이 다섯 `*CommandRows.cpp`에 있습니다) Flat의 "Known limit" 주석도 남아 있습니다. `FilterCardRow.cpp`는 크기와 변경 빈도가 함께 높은 파일입니다. `[보고]` | 번호 접두를 `CommandRowInfo`에 실어 보내고 스킨에는 이름 붙은 위젯 포인터를 넘깁니다 |
+| TD-108 | OPEN | 2 | `.github/scripts/Invoke-CaptureGate.ps1:372`, `:1062-1145`, `.github/scripts/Invoke-HeavyVstRealtime.ps1:127`, `:173-222` | Low | S | `Get-EndpointGuid`는 `ApoEndpointHarness.psm1` 하나가 됐고 VB-CABLE과 Scream의 핀은 `simd-variants.psd1`에 있습니다. 준비 단계는 아직 두 벌입니다(`Wait-CableEndpoints`, 마이크 동의 블록, 약 40줄짜리 VB-CABLE 내려받기·확인·신뢰·설치). `[코드]` | C10. 작게는 그 셋을 `ApoEndpointHarness.psm1`의 함수 하나로 옮깁니다 |
+| TD-129 | NEW | 7 | `engine/ConfigurationFileReader.cpp:73-94`, `:135-137`, `engine/ConfigurationFileReaderPosix.cpp:39-71`, `engine/FilterEngine.Configuration.cpp:317-324`, `:412-413`, `:439-440`, `:504-522`, `engine/ConfigurationFileReader.h:26-33` | Low | S | TD-83의 수정은 여는 데 실패했을 때만 다룹니다. 루트 `config.txt`가 열렸는데 16 MiB를 넘거나 읽다가 실패하면 `readHandle`이 실패한 스트림을 돌려주고 `openError`는 `ERROR_SUCCESS`로 남습니다. `loadConfigStream`은 말없이 돌아오고 루트 검사는 통과하므로, 빈 설정이 게시되고 흔적은 로그 한 줄입니다. 하위 감사 보고로는 Include된 파일 안에서 `FilterSetupFailure`가 아닌 예외(예를 들어 `bad_alloc`)가 나면 Include 줄의 오류가 되고 앞부분만 든 설정으로 load가 이어지며(루트에서는 되돌립니다), POSIX 쪽의 크기 거절은 낡은 `errno`를 적습니다. 헤더(:30)는 이것을 호출자를 위한 "failed-stream behavior"로 적어 뒀습니다. 두 조건 모두 드물고 실행하지는 않았습니다. `[코드]` | `ReadResult`에 `readError`를 더해 크기 거절과 읽기 실패에 채우고, 루트 검사가 그것도 던지게 해 돌던 설정을 유지합니다. 의도인지는 질문 8에 적었습니다 |
+| TD-130 | NEW | 8 | `EqualizerAPOHost/main.cpp:55-58`, `asio/HostEditServer.cpp:566-580`, `:354-361`, `platform/windows/NamedPipeSecurity.h:80-85`, `asio/Win32HostLink.cpp:72-88` | Low | S | Windows의 엔진 호스트는 모두 `\\.\pipe\<endpoint>.edit`를 듣는데, 이 pipe의 클라이언트는 Android의 relay와 테스트뿐입니다. Open 요청은 `Library` 경로를 받고 호스트가 그 DLL을 올립니다. DACL은 같은 사용자와 SYSTEM만 허용하고 클라이언트가 누구인지는 확인하지 않습니다. 하위 감사는 DAW를 관리자로 띄우면 호스트도 승격돼 뜨므로, 같은 사용자의 승격되지 않은 프로세스가 승격된 호스트에 DLL을 올릴 수 있다고 보고했습니다. 높은 무결성 프로세스가 만든 pipe에 중간 무결성 프로세스가 붙는지는 실행으로 확인하지 못했고, 그래서 Low로 뒀습니다. `[코드]` | `HostEditServer`는 Wine runtime이 넘기는 명령줄 스위치가 있을 때만 시작합니다. 두 pipe 모두 호스트보다 무결성이 낮은 클라이언트를 거절합니다(질문 1) |
+| TD-131 | NEW | 7 | `asio/HostControlServer.cpp:153-157`, `:165-170`, `:192-199`, `asio/HostEditServer.cpp:575-580`, `:626-647` | Low | S | overlapped 수락 loop가 두 벌이고 실패를 다루는 규칙이 다릅니다. 제어 서버는 `ConnectNamedPipe`나 `GetOverlappedResult`가 한 번 실패하면 2를 돌려주며 끝나고, 그러면 호스트와 그 호스트가 맡은 스트림이 모두 끝납니다. 편집 서버는 같은 오류를 로그에 적고 계속 듣습니다. 다음 인스턴스를 만드는 시점도 다릅니다. 제어 서버는 연결을 끊기 전에 만들고("Keep the name continuously owned"), 편집 서버는 worker에 넘긴 뒤에 만들어 그 사이에 듣는 인스턴스가 없습니다. 클라이언트가 연결 도중에 떠날 때 실제로 어떤 오류가 오는지는 확인하지 못했습니다. `[코드]` | C6. 작게는 제어 서버도 실패한 수락을 로그에 적고 다음 수락으로 넘어가게 하고, 편집 서버는 다음 인스턴스를 먼저 만듭니다 |
+| TD-132 | NEW | 5 | `android/engine/CMakeLists.txt:26-156`, `.github/scripts/Test-SourceSync.ps1:200-205`, `filters/FilterFactoryRegistry.h:101-104`, `Tests/HybridConvTests/FilterFactoryRegistryTests.cpp:153-169` | Low | S | `Common.vcxproj`와 Android 엔진의 소스 목록을 견주는 검사가 없습니다. `Test-SourceSync.ps1`은 Common을 `Editor.pro`와 Windows 스위트 넷에 대고, 스크립트에 CMake라는 낱말이 없습니다. Common의 소스 70개가 CMake 목록에 없고 대부분은 Windows 전용입니다. 하위 감사 보고로는 새 소스가 자기 등록하는 필터 팩토리이면 빌드는 통과하고 그 명령만 Android에서 조용히 빠집니다(레지스트리 테스트는 등록된 것을 훑을 뿐 기대 목록이 없습니다). `[보고]` | `Test-SourceSync.ps1`에 CMake 갈래를 더합니다(Common의 소스는 `EAPO_ENGINE_SOURCES`에 있거나, 까닭을 적은 Windows 전용 목록에 있어야 합니다). `FilterFactoryRegistryTests`에 기대하는 명령 목록을 고정합니다 |
+| TD-133 | NEW | 4 | `android/winehost/relay.c:21-55`, `:75-78`, `:211`, `:233-234`, `android/runtime/build.py:52`, `:422-425`, `android/runtime/runtime.lock.json:1154-1165`, `.github/workflows/android.yml:615-616` | Low | M | `relay2.exe`는 체크아웃에서 컴파일되고 고정한 v2.96.0 패키지의 `H.exe`와 이야기합니다. ring 머리, `Open` 요청, 상수를 손으로 옮겨 적은 것은 맞는 선택입니다(`ARCHITECTURE_AUDIT.md`의 Fine as is). 빠진 것은 검사입니다. `_Static_assert`는 자기 사본만 보고, CI는 Wine 없이 대역으로 스위트를 돌립니다. 하위 감사 보고로는 지금 어긋난 곳이 없습니다(v2.96.0과 HEAD 사이에 해당 헤더가 바뀌지 않았습니다). 기준 뒤에 `RingHeader`와 `StreamFormat`에 필드가 더해지면서도 `ringLayoutVersion`은 2로 남았으므로, 다음 변경이나 새 핀이 어긋나면 장치에서야 드러납니다. `[보고]` | 헤더는 공유하지 않고 검사만 더합니다. `build.py`가 고정한 태그의 `asio/StreamRing.h`, `asio/HostProtocol.h`, `vst/winehost/EditWire.h`에서 offset과 상수를 뽑아 relay의 값과 견주고, 다르면 빌드를 멈춥니다 |
+| TD-134 | NEW | 3 | `vst/isolated/StateCodec.cpp:13-47`, `vst/VSTChunkBase64.h:22-68`, `Tests/EditorLogicTests/VstChunkStateTests.cpp:157-166`, `filters/IsolatedVstFilter.cpp:134` | Low | S | `ChunkData` 해독기가 둘이고 받는 글이 다릅니다. Windows 쪽은 공백, 줄 끝, 채움 없는 글, 남는 채움, 뒤따르는 글을 받는다고 테스트가 고정했습니다. isolated 쪽은 길이가 4의 배수가 아니거나 알파벳 밖의 글자가 있으면 던집니다. 그런 줄을 Windows 엔진은 복원하고, isolated 필터는 인스턴스를 모두 올린 뒤에 던져 필터 전체를 잃습니다. Editor는 정규 형태로만 쓰므로 해당하는 것은 손으로 고쳤거나 다른 도구가 쓴 설정입니다. `[코드]` | Windows 쪽 문법을 따르는 이식 가능한 해독기 하나를 두 호스트가 쓰고(둘째가 생긴 까닭은 `VSTChunkBase64.h`가 wincrypt를 쓰기 때문입니다), 테스트의 표를 그 해독기에 돌립니다 |
+| TD-135 | NEW | 3 | `filters/VSTPluginFilterFactoryPosix.cpp:49-58`, `Editor/widgets/cards/VstCardBackendIsolated.cpp:643-648`, `vst/isolated/PluginFile.cpp:529` | Low | S | POSIX 엔진은 환경 변수 둘과 두 바이트 `MZ` 검사로 Wine 호스트를 고르고, 편집기는 `inspectPluginFile`(x64 DLL이고 export가 있는지)로 고릅니다. 올바른 파일에서는 결과가 같습니다. 32비트나 ARM64 DLL, EXE, 잘린 PE에서는 엔진이 Windows 호스트를 띄우고 편집기는 Windows 파일이 아니라고 보며, 변수가 없을 때는 반대가 됩니다. 그때 카드의 오류 문구는 실패한 호스트와 다른 호스트를 가리킵니다. `[보고]` | C5. 작게는 팩토리가 `inspectPluginFile`을 불러 `WrongMachine`과 `NotAPlugin`을 그 까닭으로 거절합니다 |
+| TD-136 | NEW | 3 | `asio/HostEditServer.cpp:304-307`, `vst/winehost/HostEditClient.cpp:396` | Low | S | pipe의 양쪽이 상대가 8바이트 머리에 적은 크기만큼(최대 64 MiB) 할당합니다. 서버는 Hello가 끝나기 전에도, 세션 넷 각각에 그렇게 합니다. 클라이언트에서 :396의 `bad_alloc`은 `TransportFailure`가 아니어서 `abortSession()` 없이 빠져나가고, 읽지 않은 payload가 pipe에 남아 다음 요청이 그것을 frame 머리로 읽습니다. `[보고]` | Hello 전의 frame은 Hello 크기로 제한하고, 머리를 읽은 뒤의 예외는 종류와 무관하게 세션을 끊습니다 |
+| TD-137 | NEW | 7 | `vst/isolated/PluginFolder.cpp:304`, `:325`, `:341-382`, `Editor/widgets/cards/VstCardBackendIsolated.cpp:559`, `:627`, `BenchmarkApp/BenchWindow.cpp:640`, `BenchmarkApp/BenchTarget.cpp:69`, `Editor/ConfigFileCodecUnix.cpp` | Low | S | 새 코드가 실패의 원인을 버리는 자리가 여럿입니다. `PluginFolder::install()`은 12곳에서 `FolderNotWritable`을 돌려줍니다(이름 충돌, 일반 파일이 아닌 원본, `chmod`, `mkdtemp`, `rename` 다섯, `catch (...)`). 사용자는 어느 때나 폴더에 쓸 수 없다는 말을 듣고 `errno`는 사라집니다. isolated VST backend는 예외를 고정된 문장으로 바꾸면서 `what()`을 적지 않습니다. `saveRecordTo`는 `QFile`의 flush와 close를 확인하지 않고, BenchTarget은 `WideError`를 삼키며, Unix codec은 저장 실패를 호출자에게 알리되 Windows codec과 달리 로그를 남기지 않습니다. `[보고]` | `InstallProblem`에 `NameTaken`과 `BadSource`를 더하고 실패한 호출에서 `errno`를 적습니다. 나머지 자리는 잡은 글을 로그에 남기고 `saveRecordTo`는 `QSaveFile`을 씁니다 |
+| TD-138 | NEW | 6 | `android/session/VstEditCore.cpp:188-216`, `vst/isolated/EditSession.cpp:129-158` | Low | M | Android 파라미터 시트의 두 자리입니다. `VstEditCore`의 mutex 하나가 `open`부터 `sweep`까지를 덮고, `open`은 Wine을 띄우고 시작 제한 시간을 기다리는 동안 그것을 쥡니다. 한 플러그인의 시트가 열리는 동안 다른 시트의 값 변경과 idle sweep이 기다립니다. `EditSession::setParameter`는 값 하나를 바꿀 때마다 파라미터 전체 목록, `saveState()`, 플러그인 정보를 든 snapshot을 돌려주므로, 조작부를 끄는 동안 걸음마다 상태 전체를 직렬화합니다. 장치에서 재지는 못했습니다. `[보고]` | 느린 open은 lock 밖에서 하고 끝난 세션만 lock 안에서 넣습니다. `setParameter`는 바뀐 값과 표시 글만 돌려주고 상태는 시트를 저장하거나 닫을 때 읽습니다 |
+| TD-139 | NEW | 10 | `vst/winehost/HostEditClient.cpp:201-237`, `android/session/VstEditCore.cpp:57-93`, `:465-547`, `android/session/VstEditJni.cpp:54-78`, `asio/HostEditServer.cpp:146-165` | Low | S | wstring을 UTF-16 wire 글로 바꾸는 코드가 네 벌이고(POSIX loop 셋은 바이트까지 같고 Windows 쪽은 cast 판입니다) 반대 방향이 두 벌입니다. `VstEditCore`의 `listLocked`, `setLocked`, `readLocked`는 찾기, try, touch, 답, `catch (HostEditError)`, `catch (std::exception)`을 세 번 되풀이하고, 다른 것은 클라이언트 호출과 인코더뿐입니다. `[보고]` | 두 방향의 변환을 `vst/winehost/EditWire.h`의 Writer와 Reader 옆에 두고 사본을 지웁니다. 세 함수는 호출을 lambda로 받는 도우미 하나로 합칩니다 |
+| TD-140 | NEW | 3 | `asio/DriftFollower.h:47`, `asio/DriftFollower.cpp:165`, `:175`, `asio/WasapiExclusiveTarget.cpp:1986` | Low | S | 멈춤 판정의 1.75 주기가 세 가지로 적혀 있습니다. 상수 `driftStallPeriods`, 그 열 줄 아래의 글자 `1.75`, 스트림 loop의 `devicePeriodNanos + devicePeriodNanos * 3 / 4`입니다. 상수를 바꾸면 세 비교 가운데 하나만 움직입니다. `[코드]` | :175는 상수를 쓰고 나노초 식은 상수에서 끌어냅니다. C8이 녹음 쪽을 모으면 한 곳이 됩니다 |
+| TD-141 | NEW | 2 | `asio/WasapiExclusiveTarget.cpp:1223-1224`, `:1247-1248`, `asio/AsioWrapper.cpp:1162-1165`, `asio/StreamRing.h:75` | Low | S | 레이트가 0 이하이거나 1 MHz를 넘는 같은 조건에 `canSampleRate`는 `ASE_NoClock`을, `setSampleRate`는 `ASE_InvalidParameter`를 돌려줍니다. 1 MHz 한도는 `maxRingSampleRate`라는 이름이 있는데도 글자로 적혀 있습니다. `AsioWrapper::openBuffers`는 변환할 수 없는 레이트 쌍을 `setError` 없이 `ASE_NoClock`으로 거절해 DAW가 보여 줄 문구가 없습니다. `[보고]` | 레이트 검사 하나가 코드 하나와 이름 붙은 상수를 쓰게 하고, :1165에 문구를 답니다 |
+| TD-142 | NEW | 3 | `asio/WrapperRecord.cpp:97`, `:114`, `:163-165`, `asio/StreamProcessor.h:149`, `:169-177`, `asio/HostControlServer.cpp:49` | Low | S | `DeadlinePercent`와 `DeadlineUs`는 레지스트리에서 `syncDeadlineUs`까지 범위 검사 없이 갑니다. 주석은 Device Selector가 25, 50, 75를 내놓는다고 적었습니다. 손으로 400을 넣으면 동기 buffer switch가 네 주기까지 기다린 뒤에 통과시킵니다. 이 키는 관리자만 쓸 수 있고, `lingerMs`는 읽는 자리에서 자릅니다. `[보고]` | 기한을 계산하는 자리에서 백분율은 100 아래로, 마이크로초는 한 주기 아래로 자릅니다 |
+| TD-143 | NEW | 10 | `devices/AsioAPOInfo.h:72-98`, `asio/ChosenRates.h`, `asio/ChosenRates.cpp`, `asio/WasapiExclusiveTarget.cpp:1783-1785`, `:2016-2018`, `:2047-2049`, `asio/HostCallbacks.h:18-31` | Low | S | ASIO 쪽에 쓰는 곳 없이 남은 구조가 셋입니다. `AsioAPOInfo`의 옵션별 접근자 14개는 제품 코드가 부르지 않습니다(8개는 `DeviceRecordTests.cpp`만 부르고 6개는 아무도 부르지 않으며, 제품은 `getEntryOptions`와 `setEntryOptions`를 씁니다). `IChosenRateStore`는 구현이 `RegistryChosenRates` 하나이고 테스트는 가짜 `IRegistry` 위에 그 클래스를 직접 세우므로, 실제 seam은 `IRegistry`입니다. 대상은 `host_.set()`이 이미 받아 둔 `supportsResetRequest`와 `supportsLatenciesChanged`를 두고 스트림 스레드에서 `kAsioSelectorSupported`를 세 번 다시 묻습니다. `[보고]` | 접근자 14개를 지우고 테스트는 `EntryOptions`를 씁니다. interface를 빼고 구체 클래스를 넘깁니다. 세 자리는 받아 둔 flag를 씁니다 |
+| TD-144 | NEW | 3 | `android/session/SessionJni.cpp:192`, `:207`, `:219`, `android/session/VstEditJni.cpp:26-52`, `Editor/phone/AndroidAppUpdates.cpp:52` | Low | S | JNI를 건너는 문자열 두 가지입니다. `SessionJni`는 통계, 자가 검사, 마지막 오류 글을 표준 UTF-8인 채 `NewStringUTF`로 돌려줍니다. BMP 밖의 글자(오류에 든 파일 이름)가 있으면 Modified UTF-8로는 틀린 글이고 CheckJNI는 거기서 중단합니다(`VstEditJni`는 UTF-16 `NewString`으로 돌려줍니다). `AndroidAppUpdates`는 업데이트 상태를 `UpdateBridge.kt`의 이름과 손으로 맞춘 문자열로 받아, 모르는 이름을 로그 없이 Idle로 바꾸고 상태를 JNI 호출 아홉 번쯤으로 나눠 읽습니다. Kotlin 쪽은 읽지 않았습니다. `[보고]` | 세 반환에 `VstEditJni`의 도우미를 씁니다. 모르는 이름은 로그에 적고 snapshot은 한 번에 가져옵니다 |
+| TD-145 | NEW | 3 | `spatial/ObjectMixer.cpp:50-58`, `:89-117`, `Editor/widgets/SpatialFieldView.cpp:41-50`, `:185-192`, `runtime/ipc/SpatialBeacon.cpp:29-31`, `:213-220` | Low | S | AudioObjectType의 bit를 스피커에 잇는 표가 세 벌이고 다루는 범위가 다릅니다. mixer는 bit 1부터 17까지를 보내고 Editor의 표는 12까지만 알아, 엔진이 bit 13부터 17로 재생하는 bed에는 카드가 스피커를 밝히지 않습니다. 방 좌표를 청자 방향으로 바꾸는 식도 두 벌입니다. 하위 감사 보고로는 mixer가 [0,1]로 자르고 방위각을 배치의 앞뒤 기준에 맞춰 옮기는데, beacon은 자르지도 옮기지도 않은 값을 보내고 Editor도 옮기지 않습니다. 그래서 방 모서리의 객체가 화면에는 45도로 그려지고 소리는 배치의 스피커(예를 들어 30도)에서 납니다. 지원하는 audiodg 판에서 Windows가 bit 13부터 17을 실제로 보내는지는 확인하지 못했습니다. `[코드]`(표 셋), `[보고]`(변환) | `spatial/`의 헤더에 `constexpr` 표 하나(bit, 이름, 접힐 대상)를 두고 셋이 읽습니다. 변환 함수 하나를 `ObjectMixer::roomDirection`과 beacon이 함께 부릅니다. 두 쪽의 라이선스가 달라 표를 둘 자리는 질문 5에 적었습니다 |
+| TD-146 | NEW | 6 | `EqualizerAPO/EqualizerAPO.cpp:510`, `:523`, `:547-550`, `EqualizerAPO/SpatialObjectTap.cpp:197`, `:201`, `:222`, `services/power/ProcessorFloor.cpp:97-100` | Low | S | `SpatialObjects:` 줄이 있으면 스트림을 열고 닫을 때와 설정을 다시 읽을 때마다 정상 동작을 알리는 `LogF` 줄 네댓 개가 `%TEMP%\EqualizerAPO.log`에 쌓입니다("Published spatial beacon", "LockForProcess: ...", "UnlockForProcess: ... mixed=..."). 하위 감사 보고로는 audiodg가 이 파일을 돌려 쓰지 않고, 같은 저장소의 `ProcessorFloor.cpp:97-100`은 정상 동작을 trace로 낸다는 규칙을 적었으며 tail beacon은 `TraceF`를 씁니다. 파일이 늘어나는 속도는 재지 않았습니다. `[코드]` | 정상 상태는 `TraceF`로 바꾸고, `PatchFailed`, beacon 게시 실패, :552의 이상 줄은 `LogF`로 둡니다 |
+| TD-147 | NEW | 3 | `filters/DitherFilter.cpp:17-20`, `:77`, `runtime/ipc/TailBeacon.h:57-68` | Low | S | -120 dBFS 무음 기준이 손으로 맞추는 사본입니다("Keep this equal to eapo::ipc::tail::kAudibleLevel"). `TailBeacon.h`가 Win32 헤더를 끌어오기 때문에 그렇게 됐습니다. 하위 감사 보고로는 두 사용처가 이미 등호에서 다릅니다. Dither는 절댓값이 1e-6 이상이면, tail beacon은 1e-6을 넘어야 신호로 봅니다. `[보고]` | 상수와 `audible()`을 플랫폼과 무관한 헤더(예를 들어 `audio/SilenceLevel.h`)로 옮겨 둘이 include합니다 |
+| TD-148 | NEW | 7 | `engine/FilterEngine.Configuration.cpp:255-257`, `:268-305`, `:372-393` | Low | S | CPU 옵션 블록은 load 안에서 돌지만 되돌리기가 복구하는 범위 밖에 있습니다. 팩토리가 돌기 전에 프로세스 전역인 `CorePlacement::setEfficiencyOnly`, `processorFloorLease`, `processorFloorTiming`을 바꾸고, 되돌리기는 `LoadSession`만 돌려놓습니다. load가 실패해 "keeping the active configuration"을 적은 뒤에도 배치와 floor는 새 레지스트리 값을 따릅니다. 옵션이 설정 글이 아닌 레지스트리에서 오므로 영향은 작습니다. `[보고]` | 두 값을 먼저 계산해 두고 `configChannel.publish` 옆에서 적용하거나, 되돌리기에서 저장해 둔 값을 복구합니다 |
+| TD-149 | NEW | 10 | `services/registry/RegistrySettings.cpp:14-60`, `services/windows/EngineOptionChange.cpp:19-64`, `engine/FilterEngine.Configuration.cpp:274-275`, `BenchmarkApp/BenchTarget.cpp:197-199` | Low | S | 엔진 옵션 넷이 reader 함수 넷과 나란한 switch 셋(`valueName`, `optionNamed`, `read`)에 따로 적혀 있습니다. reader끼리도 다릅니다. `noexcept`인 둘은 `RegistryError`만 잡아 다른 예외면 프로세스가 끝나고, 나머지 둘은 `(...)`를 잡습니다. `EAPO_XT_TEST_NO_CPU_OPTIONS`도 뜻이 둘입니다. 엔진은 값이 빈 채 설정된 변수를 '끔'으로 보고 BenchmarkApp은 '켬'으로 봅니다(테스트는 모두 "1"을 넣으므로 빈 값일 때만 다릅니다). `[보고]` | `constexpr` 표 하나(옵션, 값 이름, 기본값)와 `(...)`를 잡는 `readOption` 하나로 바꾸면 세 switch는 표 조회가 됩니다. 환경 변수는 `services/`의 도우미 하나가 판정합니다 |
+| TD-150 | NEW | 10 | `engine/FilterEngine.Configuration.cpp:517-521`, `:584-589`, `filters/IfFilterFactory.cpp:87-91`, `filters/SendFilterFactory.cpp:77-82`, `parser/RegexFunctions.cpp:72-76` | Low | S | `e.what()`을 넓은 문자열로 바꾸는 `#ifdef _WIN32`와 `#else` 한 쌍(`wintext::toWideString(e.what(), CP_UTF8)`과 `text::fromUtf8(e.what())`)이 여덟 벌이고 모두 기준 뒤에 생겼습니다. `text::fromUtf8`은 이식 가능하고 Windows에서 조건 없이 쓰는 자리도 있습니다(`filters/SpatialObjectsCommand.cpp:130`). `[보고]`(여덟 곳 가운데 :584-589는 직접 읽었습니다) | 여덟 곳 모두 `text::fromUtf8(e.what())`을 부르고 `#ifdef`를 지웁니다 |
+| TD-151 | NEW | 10 | `runtime/memory/AlignedMemoryPosix.cpp:15-79`, `runtime/memory/AlignedMemory.cpp:33-110`, `engine/ConfigurationFileReaderPosix.cpp:20`, `:126-131`, `Editor/ConfigFileCodecUnix.cpp`, `Editor/ConfigFileCodec.cpp` | Low | S | POSIX 쪽 짝 파일이 플랫폼과 무관한 로직까지 베꼈습니다. `AlignedMemoryPosix.cpp`는 할당 실패 countdown과 memcheck 카나리아가 기대는 alloc/free 수를 다시 적었고, 다른 것은 `platform/AlignedAllocation.h`가 이미 감싼 할당 호출 하나입니다. 16 MiB 설정 한도와 거절 문구는 플랫폼마다 한 번씩 정의돼 있고, `decodeLines`와 `encodeLines`는 두 codec 파일에 같은 본문으로 있습니다. `[보고]` | `AlignedMemory.cpp` 하나를 `platform::allocateAligned` 위에 두고(`_DEBUG`의 `_aligned_malloc_dbg`는 유지합니다), 한도와 문구는 `ConfigurationFileReader.h`로 옮깁니다. 설정 파일 쪽은 C4가 다룹니다 |
+| TD-152 | NEW | 3 | `filters/SpatialObjectsCommand.cpp:160-174` | Low | S | `Gain`, `Bed`, `Objects`는 합친 선형 gain이 double로 유한하기만 하면 어떤 dB 값이든 받습니다. `Gain 300 dB`가 읽혀 객체 bus에 1e15를 곱합니다. TD-11의 수정은 GraphicEQ를 ±200 dB로 묶었고, 하위 감사 보고로는 Preamp도 같은 범위입니다. 실행하지는 않았습니다. `[코드]` | 세 값 각각에 같은 범위를 줍니다 |
+| TD-153 | NEW | 3 | `android/session/SessionCore.cpp:143`, `engine/FilterEngine.h:53-61`, `engine/FilterEngine.Configuration.cpp:276-277` | Low | S | Android 세션은 자기 엔진을 주석 없이 `EngineHost::AsioHost`로 적습니다. `EngineHost::Editor`와 `EngineHost::Test`는 테스트 밖 어디서도 비교되지 않습니다. AsioHost 분기가 지금은 `#ifdef _WIN32` 안에만 있어 동작에는 영향이 없고, 나중에 AsioHost 전용 동작이 생기면 Android에 말없이 적용됩니다. `[보고]` | `Android` 값을 더합니다. `Editor`와 `Test`는 하나로 합치거나 둘을 둔 까닭을 적습니다 |
+| TD-154 | NEW | 1 | `services/shell/UnelevatedLaunch.h:28-35`, `:83-87`, `platform/windows/GuardedRead.h:37-42`, `DeviceSelector/ReceiveThread.cpp:19-21`, `DeviceSelector/ReceiveThread.h:22`, `platform/windows/NamedPipeSecurity.h:66-67`, `services/registry/WindowsRegistry.cpp:44` | Low | S | 기준의 수정 뒤에 남은 죽은 코드입니다. `helperLaunch`는 셋째 인자(`shellElevated`)를 쓰지 않아 :86-87의 `Refuse` 분기에 닿을 수 없고, 그 앞의 `GetTokenInformation` 호출은 실패할 자리로만 남았습니다. `guardedWrite`는 `return guardedRead(call);`뿐인데 주석은 자기만의 복구 경계를 약속합니다(호출자는 하나입니다). `ReceiveThread.cpp`는 include 하나뿐인 빈 번역 단위이고 헤더는 `devices/DeviceTestReceiver.h`로 넘기기만 합니다. `NamedPipeSecurity.h`의 blocking 분기는 모든 호출자가 `true`를 넘겨 불리지 않고, `WindowsRegistry.cpp:44`의 `using std::wofstream;`은 쓰는 곳이 없습니다. `[보고]` | 인자와 죽은 분기, 토큰 조회를 지웁니다(`AsioTests.cpp:571-581`을 맞춥니다). `guardedWrite`는 지우거나 둘을 `guardedAccess` 하나로 부릅니다. `ReceiveThread` 두 파일과 `.pro`의 두 줄을 지우고 `devices/DeviceTestReceiver.h`를 직접 include합니다 |
+| TD-155 | NEW | 10 | `diagnostics/benchmark/MeasurementRun.cpp:91-97`, `:150-153`, `services/power/ProcessorFloor.cpp:141-150`, `runtime/ipc/SpatialBeacon.cpp:115`, `runtime/ipc/TailBeacon.cpp:84` | Low | S | 새 코드가 저장소의 wrapper를 두고 handle을 손으로 닫습니다. `paceTimer`와 MMCSS task는 함수 끝에서 직접 닫으므로 그 사이에 예외가 나면 샙니다. 보안 설명자는 `LocalFree`로 직접 풀고, beacon 둘은 같은 일에 `winutil::UniqueLocalPtr`를 씁니다. `[보고]` | timer는 `winutil::UniqueHandle`, `AvRevertMmThreadCharacteristics`는 작은 scope guard, 설명자는 `UniqueLocalPtr`로 바꿉니다 |
+| TD-156 | NEW | 7 | `devices/DeviceTestReceiver.cpp:229`, `:59-66` | Low | S | 수신 스레드의 본문은 `ReceiveException`만 잡습니다. `make_unique`, `events` vector, `answers.emplace_back`이 `bad_alloc`을 던지면 `std::thread` 함수 밖으로 나가 DeviceSelector가 끝납니다. `stop()`은 "entering ReadFile"이라는 주석과 함께 `CancelSynchronousIo`를 되풀이하는데, pipe I/O가 모두 overlapped가 된 뒤로 그 loop가 취소하는 것은 없습니다. `[보고]` | `catch (const std::exception&)`를 더해 기존 처리처럼 실패를 저장하고, 취소 loop는 기한 있는 대기로 바꿉니다 |
+| TD-157 | NEW | 6 | `filters/IrCache.cpp:385-386`, `:405` | Low | S | 병렬 de-interleave의 조건 `gotFrames * channels >= kIrReadChunkSamples`는 채널 수가 2^18을 나눌 때만 참이 됩니다. 3, 5, 6, 7채널 IR은 가득 찬 chunk가 `floor(2^18/channels)*channels`여서 2^18보다 작고, 그래서 늘 직렬로 풀립니다. load 시간에만 해당합니다. `[보고]` | `gotFrames == chunkFrameCapacity`로 비교합니다 |
+| TD-158 | NEW | 8 | `BenchmarkApp/BenchMcp.cpp:124`, `:210`, `:251` | Low | M | MCP 도구는 모양과 범위를 잘 검사하지만(줄 1 MiB, 닫힌 객체, 정수 범위) `config`는 어떤 경로든 받고 엔진이 그 설정을 실행합니다. `Include:`는 다른 파일을 읽고 `VSTPlugin: Library <dll>`은 사용자 세션에서 DLL을 올립니다. `save_impulse_response`는 절대 경로의 기존 `.wav`를 덮어쓰고 옆에 `.txt`를 씁니다. schema는 `config`를 "Configuration file path. Defaults to the installed config.txt."라고만 적고 도구에는 MCP annotation이 없어, 클라이언트는 이 호출이 코드를 올리거나 파일을 덮어쓴다는 것을 알 수 없습니다. 실행하지 않았습니다. `[보고]` | 도구 설명에 설정이 지목한 플러그인이 올라간다고 적고 annotation(`readOnlyHint`, `destructiveHint`)을 답니다. `config`는 서버를 명시적인 추가 root와 함께 띄우지 않는 한 설치된 설정 폴더로 제한하고, 기존 `.wav`는 `overwrite` flag 없이는 덮어쓰지 않습니다 |
+| TD-159 | NEW | 6 | `BenchmarkApp/BenchRunner.cpp:43`, `:167`, `BenchmarkApp/BenchMcp.cpp:672`, `Editor/main.cpp:320-372` | Low | S | `BenchRunner::shutdown`과 worker 인계가 `QDeadlineTimer::Forever`로 기다리고, `stop()`은 진행 callback에서만 읽혀 설정을 load하는 동안에는 듣지 않습니다. load 중에 멈춘 플러그인이나 convolution이 있으면 클라이언트가 stdin을 닫은 뒤에도 `BenchmarkApp --mcp`가 남고, 창을 닫으면 GUI 스레드가 그만큼 멈춥니다. 재현하지는 않았습니다. `[보고]` | 종료 대기에 한도를 두고 넘으면 프로세스를 끝냅니다(Editor는 5초 뒤 `ProcessShutdown`으로 끝냅니다) |
+| TD-160 | NEW | 4 | `BenchmarkApp/BenchMcp.cpp:104-115`, `:49-57`, `:78-82`, `diagnostics/benchmark/MeasurementRecord.cpp:106`, `.github/scripts/Invoke-BenchmarkAppGate.ps1` | Low | S | 측정 기록의 필드 이름이 네 곳에 손으로 적혀 있습니다(`outputSchema`, 안내 문구, `MeasurementRecord.cpp`가 만드는 JSON, 게이트 스크립트). schema는 `additionalProperties:false`이고 모든 키가 필수여서, 기록에 필드가 하나 늘면 `structuredContent`가 선언한 schema와 어긋나고 엄격한 MCP 클라이언트는 결과를 거절합니다. 게이트는 필드 셋만 견줍니다. BenchMcp, BenchTarget, BenchRunner는 어느 테스트 프로젝트에도 없습니다. `[보고]` | 만든 기록을 `outputSchema`에 대 보는 테스트(또는 게이트 단계)를 더하고, schema의 키와 기록의 키를 표 하나에서 만듭니다 |
+| TD-161 | NEW | 6 | `Editor/widgets/cards/SendCardEditor.cpp:288`, `Editor/widgets/cards/MultiConvolutionCardEditor.cpp:152`, `Editor/widgets/cards/ChannelCardEditor.cpp:83`, `Editor/widgets/cards/NewChannelCardEditor.cpp:88`, `Editor/FilterTableParts/FilterTable.Model.cpp:113`, `Editor/guis/CopyFilterGUI.cpp:67` | Low | S | `applyChannelFlow`는 행을 넣고 빼고 옮기고 다시 만들 때마다 흐름을 모든 행에 밀어 넣는데, 카드 넷은 견주지 않고 다시 만듭니다. Send는 엔드포인트를 다시 읽고 routing board를 새로 만들며, MultiConvolution은 board를, Channel과 NewChannel은 chip 전부를 다시 만듭니다. Legacy의 `CopyFilterGUI.cpp:67`은 이름 목록이 달라졌을 때만 다시 만듭니다. 비용은 재지 않았습니다. `[보고]` | 네 `setChannelFlow` 본문에 같은 비교를 넣습니다 |
+| TD-162 | NEW | 6 | `Editor/MainWindow.cpp:400`, `:552`, `Editor/helpers/BackgroundProbe.cpp`, `Editor/MainWindowParts/MainWindow.Device.cpp:248`, `Editor/widgets/cards/SendCardEditor.cpp:454` | Low | S | TD-116과 같은 종류의 새 자리입니다. `audioengine::requestRestart`와 `engineoptions::requestSet`(UAC 창과 승격된 자식을 최대 60초 기다립니다)이 Device probe 대기열에서 돕니다. 돌아올 때까지 장치 목록과 Send 엔드포인트 확인이 그 뒤에서 기다리고, 그 사이에 Editor를 닫으면 5초 종료 한도와 강제 종료에 걸려 받아 둔 업데이트를 적용하지 못합니다. `[보고]` | 승격 요청에 자기 대기열이나 스레드를 줍니다 |
+| TD-163 | NEW | 3 | `Editor/skins/matrix/MatrixSkin.CommandRows.cpp:33-65`, `Editor/skins/minimal/MinimalSkin.CommandRows.cpp:31-55`, `Editor/widgets/FilterCardKind.h:64`, `:108`, `Editor/widgets/cards/SendCardEditor.cpp:264`, `Tests/EditorLogicTests/FilterCommandCatalogTests.cpp:51` | Low | S | `matrixBusLetter`와 `minimalTypeGlyph`는 `FilterCardKind`를 default가 있는 if 사다리로 풉니다. 그래서 Dither, SpatialObjects, SubwooferRouting, Hilbert, Velvet은 Matrix에서 `"R"`(알 수 없는 remark 줄의 글자)로, Minimal에서 가운뎃점으로 나오고, 다음에 들어올 종류도 경고 없이 그렇게 됩니다. 종류 문자열을 손으로 적는 자리가 여덟 곳인데 `filterCardKindType(kind)`가 있고 그 호출자는 하나입니다. 종류 표는 크기를 글자 24로 적은 `std::array`이고, catalogue의 모든 type이 Unknown이 아닌 종류로 이어지는지 보는 테스트가 없습니다. `[보고]` | 두 함수를 default 없는 `switch`로 바꾸거나 모든 종류를 도는 테스트를 둡니다. 여덟 곳은 `filterCardKindType`을 쓰고 배열 크기는 추론하게 합니다 |
+| TD-164 | NEW | 1 | `BenchmarkApp/main.cpp:101-115`, `:253-262`, `DeviceSelector/main.cpp:67-85`, `:425-451`, `Editor/mainUnix.cpp:106-121`, `BenchmarkApp/skins/BenchSkinPainter.cpp:20-32`, `Editor/skins/Skins.cpp:19-32`, `DeviceSelector/skins/DeviceSkinPainter.cpp:29-49`, `services/app/QtAppBootstrap.h:44` | Low | M | Qt 앱의 시작 골격이 복사돼 있습니다. `applyEditorTheme`이 두 벌(BenchmarkApp, DeviceSelector), 시작 순서가 네 벌(Editor, 로캘과 번역기 load를 손으로 다시 적은 `mainUnix.cpp`, DeviceSelector, BenchmarkApp), 스킨 id 사다리가 세 벌입니다. 사다리 가운데 BenchmarkApp 것만 모르는 id를 로그 없이 Studio로 바꿉니다. 헤더의 계약("Reapply after QApplication construction")은 DeviceSelector와 BenchmarkApp이 따르고 Editor는 따르지 않습니다(호출 하나가 프로세스 안 재시작 loop 앞에 있습니다). 그것이 둘째 `QApplication`에서 문제를 일으키는지는 확인하지 못했습니다. `[코드]`(사다리 셋), `[보고]`(나머지) | plugin 경로, 설정, 테마, 스킨 찾기를 세 앱에 해 주는 `QtAppBootstrap` 진입 함수 하나를 둡니다. BenchmarkApp이 스킨을 바꿔 쓸 때는 로그에 적습니다 |
+| TD-165 | NEW | 10 | `Editor/Editor.pro:341-346`, `.github/scripts/Test-SourceSync.ps1`, `Editor/skins/matrix/MatrixSkin.FileDialog.cpp:11`, `Editor/skins/minimal/MinimalSkin.FileDialog.cpp:11`, `Editor/skins/flat/FlatFileIcons.cpp:107`, `BenchmarkApp/BenchWindow.cpp:34-36` | Low | S | `Editor.pro`는 Editor의 어느 소스도 include하지 않는 `diagnostics/benchmark` 단위 여섯을 컴파일합니다. `Test-SourceSync.ps1`이 `$knownEditorOmissions`(지금은 `stdafx.cpp`뿐)에 없는 Common 소스를 모두 요구하기 때문입니다. Matrix와 Minimal의 `styleFileDialog` 재정의는 `ISkin::styleFileDialog`를 부르기만 하고, `fileIconProvider`는 Flat, Matrix, Minimal, Rack에 같은 세 줄 본문으로 있습니다. `BenchWindow.cpp:34-36`은 빈 namespace입니다. `[보고]` | 여섯 단위를 까닭과 함께 `$knownEditorOmissions`에 넣고 `Editor.pro`에서 뺍니다. 기반만 부르는 재정의 둘을 지우고(hook 자체는 그대로 둡니다), icon provider는 template 도우미 하나로 합칩니다 |
+| TD-166 | NEW | 6 | `Editor/widgets/SpatialFieldView.cpp:26`, `:115`, `:125`, `runtime/ipc/SpatialBeacon.cpp:247` | Low | S | field view는 33 ms마다 poll하고 `adopt()`가 조건 없이 `update()`를 부릅니다. SpatialObjects 카드가 보이는 동안에는 beacon이 쉬거나 없어도 초당 30번 다시 그리고, poll마다 section을 열어 map합니다(매번 다시 여는 까닭은 `SpatialBeacon.cpp:247`에 적혀 있습니다). CPU 비용은 재지 않았습니다. `[보고]` | snapshot이 앞의 것과 다를 때만 다시 그리고, 게시가 없는 동안에는 느리게(예를 들어 500 ms) poll합니다 |
+| TD-167 | NEW | 10 | `Editor/widgets/cards/DitherCardEditor.cpp:29-69`, `Editor/widgets/cards/SpatialObjectsCardEditor.cpp:52-93`, `:313-316`, `Editor/widgets/cards/StageCardEditor.cpp:37-88`, `Editor/widgets/SpatialFieldView.cpp:129-134` | Low | S | Dither 카드의 `makeChip`, `makeRow`, `addRow` lambda가 SpatialObjects 카드에 복사됐고 Stage 카드에 셋째 `makeChip`이 있습니다. TD-120의 선택자 손상은 같은 복사를 sheet에서 하다가 생겼습니다. 하위 감사 보고로는 '움직이는 객체'의 수도 카드와 field view가 각각 셉니다. `[코드]`(세 카드) | C2. 작게는 chip 줄 도우미 하나를 세 카드가 씁니다 |
+| TD-168 | NEW | 9 | `DeviceSelector/main.cpp:87`, `services/app/QtAppBootstrap.h:29`, `BenchmarkApp/BenchRunner.h:67`, `Editor/skins/matrix/MatrixSkin.FileDialog.cpp:13`, `Editor/widgets/cards/ReferenceCardView.h:64` | Low | S | Qt 앱에서 옆의 코드와 어긋난 주석이 여섯입니다. DeviceSelector는 `--diagnose`가 승격 없이 돈다고 적었는데 `DeviceSelector.pro:140`은 `requireAdministrator`입니다. `QtAppBootstrap.h`는 Qt 앱이 둘이라고 적었고(셋이 씁니다), `BenchRunner.h`는 짝 파일의 이름이 같다고 적었습니다(이미 있으면 번호를 붙입니다). 두 FileDialog 주석(Matrix, Minimal)은 자기가 붙은 전달 함수가 아닌 `fileIconProvider`의 일을 적었고, `ReferenceCardView.h:64`는 enum으로 바뀌기 전의 문자열을 나열합니다. `[보고]` | 고치거나 지웁니다 |
+| TD-169 | NEW | 9 | `.github/scripts/Test-SourceSync.ps1:164`, `.github/workflows/build.yml:280`, `:386`, `.github/scripts/ReleaseAssets.psm1:56`, `Tests/EngineOrchestrationTests/DeviceTestReceiverTests.cpp:75-76` | Low | S | CI 스크립트와 테스트에서 어긋난 주석이 다섯입니다. 검사 스크립트는 `.filters`에 없는 항목이 "seventy"라고 적었는데 하위 감사가 세어 보니 67개입니다. `build.yml`의 두 주석은 Qt 앱을 둘로 적었고 그 단계는 셋을 빌드합니다. `ReleaseAssets.psm1:56`은 `SHA256SUMS.txt`를 `AutoInstaller.cpp`가 푼다고 적었는데 푸는 함수는 `AutoInstallerLogic.cpp:124`에 있습니다. `DeviceTestReceiverTests.cpp:75-76`은 없어진 "stop" 메시지를 Device Selector가 보낸다고 적었습니다. `[보고]`('seventy'는 직접 읽었습니다) | 수는 주석에서 빼거나 스크립트가 찍게 하고, 나머지는 고칩니다 |
+| TD-170 | NEW | 9 | `Editor/widgets/ChannelFlow.h:10`, `Editor/widgets/FilterCommandCatalog.h:126`, `Editor/skins/ISkin.cpp:435`, `Editor/skins/Skins.cpp:17-18`, `DeviceSelector/main.cpp:428-429` | Low | S | Qt 앱의 주석 열두 개쯤이 코드가 아닌 편집의 내력을 적습니다("moved here from HeritageSkin", "until now it wrote no log at all" 같은 글입니다). 다른 예는 `Editor/main.cpp:398-407`, `Editor/FilterTable.cpp:692`, `Editor/widgets/CommandRowInfo.h:131`, `Editor/skins/SkinThemeData.h:99`, `Editor/helpers/PanelPreviewFeeder.cpp:29`입니다. 하위 감사가 정규식으로 찾은 약 43곳 가운데 읽어서 고른 수이고, 나머지는 동작의 까닭을 적은 주석이라 남겨 둘 것입니다. `[보고]` | 까닭은 남기고 내력은 지웁니다. 내력은 커밋 메시지에 있습니다 |
+| TD-171 | NEW | 4 | `android/engine/CMakeLists.txt:289-340`, `:90-100`, `:139-141`, `docs/adr/0002-android-port.md:103-105`, `Tests/EngineOrchestrationTests/SpatialObjectTests.cpp`, `runtime/ipc/SendRingPosix.cpp` | Low | M | Android 쪽 테스트 목록은 EngineOrchestrationTests의 49개 파일 가운데 11개, HybridConvTests의 41개 가운데 33개를 담고, 나머지가 빠진 까닭은 목록에도 문서에도 없습니다. include로 보면 `SpatialObjectTests.cpp`(23건)와 `SpatialBeaconTests.cpp`(9건)는 Windows의 것을 쓰지 않는데, `spatial/*.cpp`와 `filters/SpatialObjects*`는 Android 엔진에 컴파일됩니다. 그 코드는 clang에서도 Linux에서도 테스트 없이 나갑니다. `runtime/ipc/SendRingPosix.cpp`는 어느 플랫폼에도 테스트가 없습니다. `SpatialCaptureFixture.h`가 Windows 밖에서 컴파일되는지는 확인하지 못했습니다. `[보고]` | 두 spatial 파일을 `ENGINE_ORCHESTRATION_TEST_SOURCES`에 더하고, 두 목록 위에 넣는 기준을 주석으로 적고, POSIX SendRing 왕복 테스트를 하나 더합니다 |
+| TD-172 | NEW | 5 | `android/deps.lock:16-23`, `.github/simd-variants.psd1:236`, `:243`, `:307`, `android/qt.lock:11`, `android/scripts/stage-beta.sh:42`, `Editor/android.pri:73` | Low | S | 매니페스트의 핀을 베낀 값이 있고 견주는 검사가 없습니다. `android/deps.lock`의 `MUPARSERX_SHA256`과 `HIGHWAY_COMMIT`, `android/qt.lock`의 `QT_VERSION='6.12.0'`은 `simd-variants.psd1`의 값과 같아야 하는데, lock의 머리말은 둘을 함께 올리라고만 적었습니다. `.github/scripts` 아래 어느 스크립트도 `android/*.lock`을 읽지 않으므로 Windows 쪽만 올려도 양쪽 CI가 초록입니다. `stage-beta.sh:42`는 게시되는 `android-update.json`에 `"minSdk": 33`을 글자로 쓰는데, 이 값은 업데이트를 거르는 데 쓰이고 APK의 값과 이어져 있지 않습니다. `[보고]` | `Test-VariantSync.ps1`에 세 비교를 더하고(`prepare-matrix`에서 이미 돕니다), `stage-beta.sh`는 `check-apk.sh`가 이미 들여다보는 APK에서 minSdk를 가져옵니다 |
+| TD-173 | NEW | 4 | `.github/scripts/Invoke-HeavyVstRealtime.ps1:84`, `.github/workflows/heavy-vst-realtime.yml:44-47`, `.github/scripts/Install-ScreamDriver.ps1`, `android/scripts/publish-beta.sh`, `android/scripts/release-version.sh` | Low | M | 어떤 테스트도 없는 스크립트가 있습니다. Pester 파일이 한 번도 가리키지 않는 `.ps1`이 열 개이고(`Invoke-HeavyVstRealtime.ps1` 865줄, `Diagnose-*`, `Save-*Snapshot`, `Hold-WasapiStream.ps1`, `tools/Diagnose-EqualizerAPO.ps1` 등) 모든 스크립트가 parse되는지 보는 테스트도 없습니다. 대부분 수동 dispatch 워크플로에서만 돌기 때문에, `ApoEndpointHarness.psm1`의 이름을 바꾸면 그 진단이 필요해진 날에야 드러납니다. heavy VST 워크플로의 PR 필터에는 자기 자신과 자기 스크립트만 있습니다. `android/scripts/*.sh` 열 개에는 테스트도 `bash -n`도 없고, prerelease를 만들고 지난 베타를 지우는 `publish-beta.sh`는 수동 베타 dispatch에서만 돕니다. `[보고]` | 추적되는 `.ps1`과 `.psm1`을 모두 parse하고 import한 module의 명령을 푸는 Pester 테스트 하나를 더합니다. heavy VST의 필터에 `ApoEndpointHarness.psm1`과 `simd-variants.psd1`을 넣고, `publish-beta.sh`에 dry-run을 두어 PR job에서 돌립니다 |
+| TD-174 | NEW | 5 | `docs/EnvironmentVariables.md:3-5`, `:11-16`, `android/scripts/build-vst-audio.sh:23-27`, `android/runtime/build.py:623-624`, `android/scripts/build-host-deps.sh:23`, `.github/workflows/android.yml:270` | Low | S | `docs/EnvironmentVariables.md`는 스스로를 `EAPO_*`의 하나뿐인 목록이라고 하는데 그 검사는 C++과 PowerShell만 읽습니다. Android 스크립트의 스위치 열한 개(`EAPO_DEPS_FORCE`, `EAPO_BUILD_JOBS`, `EAPO_VST_AUDIO_SOURCE` 등)가 빠져 있습니다. `EAPO_BUILD_JOBS`는 규칙이 셋입니다. `build-vst-audio.sh`는 1부터 3만 받고 아니면 멈추고, `build.py`는 1부터 8을 받고, `build-host-deps.sh`는 `nproc`이 기본이며, CI는 runtime 단계에 4를 줍니다. CI의 값을 export한 개발자는 다음 스크립트에서 오류를 만납니다. `[보고]` | 문서에 Android 빌드 스크립트 절을 더하고 검사가 `android/scripts/*.sh`와 `android/runtime/*.py`도 읽게 합니다. 세 reader의 범위를 하나로 맞춥니다 |
+| TD-175 | NEW | 5 | `.github/workflows/astra-review.yml:48`, `:84`, `:188`, `.github/workflows/astra-review-request.yml:28`, `.github/workflows/astra-review-tests.yml:26`, `.github/workflows/android.yml:259`, `:225-228` | Low | S | TD-69가 사라졌다고 적은 `ubuntu-latest`가 2026-12-12에 들어온 astra-review 워크플로 셋의 job 다섯에 다시 있습니다(다른 워크플로는 모두 `ubuntu-24.04`입니다). `android.yml`의 runtime job은 `gcc-mingw-w64-x86-64`, `bison`, `flex`를 버전 없이 `apt-get`으로 깝니다. mingw는 APK의 runtime에 실리는 Windows 실행 파일을 컴파일하고, :225-228의 주석은 컴파일러가 cache key에 없다고 적었습니다. cache에서 온 runtime과 새로 빌드한 runtime이 다른 컴파일러에서 나와도 기록이 남지 않습니다. `[보고]` | 다섯 job에 `ubuntu-24.04`를 적고, mingw의 버전을 runtime manifest나 cache key에 넣습니다 |
+| TD-176 | NEW | 8 | `.github/workflows/publish-gallery.yml:21-23`, `:41-56` | Low | S | 이 워크플로는 workflow 단위로 `contents: write`이고 `${{ inputs.pattern }}`, `${{ inputs.prefix }}`, `${{ inputs.run_id }}`를 `run:` 스크립트에 그대로 끼워 넣습니다. 기본 branch 입력은 한 번 쓰고 만 `gallery-bm-review2`이고 이 워크플로를 언급하는 문서가 없습니다. 쓰기 권한이 있는 사람만 dispatch할 수 있어 권한 상승은 아니고, 따옴표나 `$(...)`가 든 입력이 쓰기 토큰 아래에서 실행되는 견고성 결함입니다. `[보고]` | 입력을 `env:`로 넘기고 권한을 job으로 내리고, 기본 branch를 빼거나 문서에 적습니다 |
+| TD-177 | NEW | 4 | `Tests/AsioTests/AsioTests.cpp:178-224`, `Tests/AsioTests/ResamplingTests.cpp:35-67`, `Tests/IsolatedVstTests/PluginFolderTests.cpp:31`, `Tests/PluginFolderTests/PluginFolderTests.cpp:31` | Low | S | 한 스위트에 서로 다른 `struct Rig`가 둘입니다. 하나는 raw 포인터와 `unique_ptr<HostStub>`을 들고 초기화도 정리도 하지 않고, 다른 하나는 `HostStub`을 값으로 들고 `init`과 `openChannels`를 부르며 소멸자에서 멈추고 정리합니다. `new AsioWrapper(`는 네 파일에 13번 손으로 조립돼 있습니다. 파일 사이로 옮긴 테스트는 정리 방식이 다른 rig에 대고 컴파일됩니다. 두 `PluginFolderTests.cpp`는 같은 제품 소스 둘을 겹치지 않는 테스트로 다루면서 `TemporaryFolder`, `put`, `writeBytes`, `stage`를 각각 다시 선언합니다. `AsioTests.cpp`는 크기와 변경 빈도가 함께 높은 파일입니다. `[보고]` | `Tests/AsioSupport/`에 옵션을 명시하는 rig 헤더 하나를 두고, 두 plug-in folder 파일은 도우미 헤더 하나를 함께 씁니다(그러면 TD-124의 이동이 두 줄이 됩니다) |
+| TD-178 | NEW | 9 | `README.md:225-272`, `:341-350`, `CONTRIBUTING.md:52-56`, `:174`, `CHANGELOG.md:15-17`, `Editor/Licenseheader.txt:1-3`, `docs/adr/0002-android-port.md:1`, `docs/adr/0002-machine-wide-registrations-into-per-user-install.md:1` | Low | S | 문서에서 저장소와 어긋난 자리입니다. README의 기능 절에는 CHANGELOG에 기록된 CPU 관리 옵션(#638), ASIO loopback 채널(#664), ASIO buffer 크기(#666), 입력 buffering(#667)이 없습니다. 테스트 절은 `TestChildApo`, `SpatialProbe`, Android와 Linux 스위트를 빼놓았습니다. 두 CHANGELOG에는 Android라는 말이 없고 #611(호스트의 편집 pipe)의 항목도 없습니다. `CONTRIBUTING.md:174`는 소스를 ASCII로 쓰라고 하는데 추적되는 `.cpp`와 `.h` 54개에 ASCII 밖의 글자가 있고 45개는 UTF-8 BOM으로 시작합니다(빌드는 `/utf-8`입니다). `Editor/Licenseheader.txt`는 고쳐진 `EqualizerAPO.licenseheader`와 달리 옛 머리말을 찍습니다. ADR 둘이 0002 번호를 함께 써서 'ADR 0002'라는 인용이 둘을 가리킵니다. `[보고]` | 네 기능과 빠진 테스트 프로젝트를 두 README에 더합니다. ASCII 규칙은 실제(UTF-8)에 맞추고 header template을 고칩니다. Android를 CHANGELOG에 적을지와 ADR의 번호는 질문 4와 9에 적었습니다 |
+| TD-179 | NEW | 4 | `devices/DeviceTestRun.cpp:107-111`, `:120-125`, `:155-161`, `:170-177`, `:210-214`, `Tests/EngineOrchestrationTests/DeviceTestRunTests.cpp` | Low | S | TD-91로 테스트 안에 들어온 `devicetest::Run::execute`(한 함수 273줄)의 분기 넷에 테스트가 없습니다(`ChannelBroken`, `ClientFailures`, `Unreachable`, `CleanupFailed`). 넷 다 설치 확인이 사용자에게 실패를 알리는 자리입니다. `[보고]` | 주입된 가짜들로 네 분기를 각각 지나는 테스트를 DeviceTestRunTests에 더합니다 |
 
 ---
 
 ## 기준 이후 해결된 것
 
-기준의 80건 가운데 57건이 지금 코드에는 해당하지 않습니다. 줄 번호는 하위 감사가 보고한 것이고, 주 감사자는 TD-06, TD-07, TD-09, TD-14, TD-15, TD-17, TD-20, TD-23, TD-26, TD-27, TD-36, TD-39, TD-45, TD-56, TD-75의 자리를 직접 읽거나 실행 로그에서 확인했습니다. 근거로 든 테스트는 이번에 통과한 스위트에 들어 있습니다(EditorLogicTests의 실패 3건은 TD-86의 테스트 하나뿐입니다).
+기준의 61건 가운데 46건이 지금 코드에는 해당하지 않습니다. 줄 번호는 하위 감사가 보고한 것이고, 주 감사자는 TD-16, TD-69, TD-72, TD-83, TD-96, TD-116의 자리를 직접 읽었습니다. 근거로 든 C++ 테스트는 이번에 통과한 스위트에 들어 있고, Pester 테스트는 돌리지 않았습니다.
 
-- **TD-01:** 절대 경로로 풀리는 참조는 경고와 함께 빼고, 복사는 임시 파일을 거쳐 `MoveFileExW`로 옮긴 뒤에야 원본을 지웁니다(`Editor/import/ConfigDependencyScanner.cpp:89`, `Editor/import/ImportExecutor.cpp:51-61`, `:186-241`, `ConfigImportTests.cpp:632`).
-- **TD-02:** 원본과 대상이 같은 파일이면 `alreadyInPlace`로 보고하고 지우지 않습니다(`ImportExecutor.cpp:179-184`, `ConfigImportTests.cpp:814`).
-- **TD-03:** 없는 채널을 든 항은 빼고 줄 오류로 알립니다(`filters/CopyFilterFactory.cpp:50-66`, `filters/CopyFilter.cpp:69-83`, `EngineRoutingTests.cpp:182`).
-- **TD-05:** 형식 확인이 `winutil::endpointId`로 엔드포인트 ID를 만듭니다(`services/audio/AudioFormatProbe.cpp:59`).
-- **TD-06:** 없는 IR 파일은 줄 번호와 오류 번호가 든 줄 오류가 됩니다(`filters/ConvolutionFilterFactory.cpp:47-49`, `ConfigLoadTests.cpp:748`).
-- **TD-07:** `Include:`가 열지 못한 파일도 같은 줄 오류가 되고, 로그는 잡아 둔 오류 번호를 씁니다(`filters/IncludeFilterFactory.cpp:59-61`, `engine/ConfigurationFileReader.cpp:107-115`).
-- **TD-08:** 잘못된 정규식은 `ParserError`가 되고 `If:`는 본문을 실행하지 않습니다(`parser/RegexFunctions.cpp:51-70`, `filters/IfFilterFactory.cpp:77-95`, `ConfigLoadTests.cpp:377`).
-- **TD-09:** `reset()`은 게시된 슬롯이 있을 때만 권한을 돌려줍니다(`engine/ConfigSwapChannel.h:93-103`, `EngineLifecycleTests.cpp:226`). 이 수정에서 TD-84가 나왔습니다.
-- **TD-10:** `maxFrameCount`를 넘는 블록은 엔진 입구에서 통과시키고 셉니다(`engine/FilterEngine.Process.cpp:231-241`, `EngineLifecycleTests.cpp:93`).
-- **TD-12:** 로그 파일을 `ccs=UTF-8`로 엽니다(`services/logging/Logging.cpp:70`, `RuntimeUtilityTests.cpp:98`).
-- **TD-13:** 오디오 서비스를 멈추고 하는 작업이 `SCOPE_EXIT`로 서비스를 다시 올립니다(`services/install/ApoRegistration.cpp:424-447`, `ApoRegistrationTests.cpp:105`).
-- **TD-14:** `reject()`와 `done()`이 `closeEvent`와 같은 대기를 합니다(`DeviceSelector/DeviceTestDialog.cpp:682-700`). 남은 문제는 TD-92입니다.
-- **TD-15:** 보조 프로세스를 셸의 토큰으로 띄우고 호출자의 토큰으로 되돌아가지 않습니다(`services/shell/UnelevatedLaunch.h:29-90`). 이 수정에서 TD-88이 나왔습니다.
-- **TD-17:** 설정 폴더의 권한이 이미 충분하면 부여를 건너뛰고(`services/security/AudioEngineAccess.cpp:254-272`), `.reg` 백업은 관리자 전용 `%ProgramData%` 폴더로 옮겨졌습니다(`services/registry/WindowsRegistry.cpp:447-533`). 승격된 훅에 남은 파일 작업과 `icacls /T`의 수동 확인 결과는 `Editor/import/LegacyMigration.h:70-78`에 받아들인 것으로 적혀 있습니다.
-- **TD-18:** ACL 실패와 서비스 실패를 따로 돌려주고, Editor가 시작할 때 읽기 권한을 확인해 복구 스크립트를 안내합니다(`ApoRegistration.cpp:231-243`, `Editor/MainWindow.cpp:470-495`).
-- **TD-19:** 엔진, 카드, 패널 미리듣기가 `VSTPluginInstance::negotiate` 하나를 씁니다(`vst/VSTPluginInstance.cpp:112-150`).
-- **TD-20:** 대화상자 길과 카드 길이 `vstPanelCallGuarded`를 씁니다(`Editor/helpers/VstPanelCall.h:16-40`). 소멸자에 남은 호출은 TD-90입니다.
-- **TD-21:** 플러그인이 말한 채널 수와 지연을 `metadataValid()`가 한도 안에서만 받습니다(`vst/VSTPluginInstance.cpp:103-110`, `VstHostTests.cpp:493`).
-- **TD-22:** ring 연결이 요청 안에서 끝나고 실패하면 스레드를 띄우기 전에 `BadRing`을 돌려줍니다(`asio/StreamHost.cpp:39-89`, `DaemonTests.cpp:797`).
-- **TD-23:** pathspec 파일이 `eol=lf`로 고정됐고 읽을 때도 `\r`을 뗍니다(`.gitattributes:4`, `.github/workflows/biweekly-audit.yml:109`).
-- **TD-24:** Qt 앱 둘이 `/guard:cf /sdl /WX`로 빌드됩니다(`common.pri:21-23`).
-- **TD-25:** 빌드한 설치기를 `--detect-only`로 실행해 채널과 파일 이름을 매니페스트와 대조합니다(`.github/scripts/Build-Solution.ps1:111-132`, `AutoInstallerLogicTests.cpp:249`).
-- **TD-26:** 자식 APO 흐름이 `EqualizerAPO/ChildApo.cpp`로 빠졌고 `ChildApoTests`(315 checks)가 통과했습니다.
-- **TD-27:** 감시 스레드의 reload를 처리 중인 엔진에서 확인하는 테스트가 생겼습니다(`EngineLifecycleTests.cpp:614`).
-- **TD-28:** 처리, 준비, 상태 복원에서 죽는 fixture 모드와 그 테스트가 생겼습니다(`VstHostTests.cpp:333`, `Vst3HostTests.cpp:465`).
-- **TD-30:** Voicemeeter와 ASIO 목록을 각자의 try로 감싸 한쪽의 실패가 엔드포인트 목록을 지우지 않습니다(`devices/DeviceAPOInfo.cpp:102-128`, `DeviceApoInfoTests.cpp:1308`).
-- **TD-31:** `CLAUDE.md`의 `LIB` 안내가 앞에 붙이는 방식으로 고쳐졌습니다(`CLAUDE.md:109-112`).
-- **TD-33:** 게이트가 표 하나(`kGates`)에 한 번씩만 적혀 있습니다(`Editor/EditorGates.cpp:123`, `:327`).
-- **TD-36:** `writeToEffect`가 복원 실패를 돌려주고 엔진이 한 번 로그에 적습니다(`vst/VST3Instance.State.cpp:159-181`, `VstHostTests.cpp:307`).
-- **TD-37:** 공유 위반 재시도가 시계와 대기를 주입받아 테스트가 벽시계 없이 횟수를 확인합니다(`platform/windows/FileSharingRetry.h:28-62`).
-- **TD-39:** 지목한 네 쌍은 서로 include하지 않습니다(`.github/scripts/Tests/IncludeLayers.Tests.ps1:26`). 폴더 단위로 남은 것은 TD-115입니다.
-- **TD-41:** 지목한 죽은 코드 열 가지가 저장소 어디에도 없습니다(`git grep`).
-- **TD-42:** 쓰지 않는 include와 도달하지 못하는 분기가 지워졌습니다(`Editor/main.cpp:48-82`, `Editor/MainWindowParts/MainWindow.FileIO.cpp:91-141`).
-- **TD-43:** 범위 계산이 `computeChannelFlow` 한 번으로 모였습니다(`Editor/widgets/FilterCardModel.cpp:409-437`, `FilterCardModelTests.cpp:483`).
-- **TD-44:** 저장 뒤의 상태 전환을 `DocumentSaveCore::transition` 하나가 정합니다(`Editor/MainWindowParts/OpenDocument.cpp:64-110`, `MainWindowStateTests.cpp:488`).
-- **TD-45:** 줄을 건너뛰는 판단이 `LoadSession`과 줄 분배 루프로 모였고 Send는 설정이 확정된 뒤에 게시합니다(`engine/FilterEngine.h:190-199`, `ConfigLoadTests.cpp:247`). 이 수정에서 TD-98의 셋째 항목이 나왔습니다.
-- **TD-46:** 호스트 실행 파일 이름과 인자가 `asio/HostLaunch.h:17-21` 한 곳에 있습니다.
-- **TD-49:** 행의 종류가 `FilterCardKind` enum입니다(`Editor/widgets/FilterCardKind.h:29-110`). 참조 카드에 남은 문자열은 TD-118입니다.
-- **TD-51:** 처리 수준, 초기화 결과, 팩토리 모드가 enum과 타입이 됐습니다(`vst/VSTPluginInstance.h:50-53`, `vst/AbstractLibrary.h:31-43`).
-- **TD-52:** 플러그인이 준 이름을 길이가 정해진 버퍼로 받습니다(`vst/VSTBoundedString.h:17-21`, `asio/WaveFormat.h:31-34`, `VstHostTests.cpp:262`).
-- **TD-53:** ring 생산자가 검증한 offset의 사본만 씁니다(`asio/StreamRing.cpp:146`, `StreamRingTests.cpp:319`).
-- **TD-54:** 미리 만들어진 mapping을 거절합니다(`asio/Win32HostLink.cpp:162-174`, `DaemonTests.cpp:717`).
-- **TD-56:** 설치기가 실행마다 새 폴더에 `CREATE_NEW`로 받고, 해시를 계산한 handle을 실행 때까지 쥡니다(`Installer/AutoInstaller.cpp:449-490`, `:509-535`). 남는 폴더는 TD-117입니다.
-- **TD-58:** 종료 때의 대기에 기한이 생겼고 넘으면 강제 종료합니다(`Editor/helpers/PluginLoadQueue.cpp:171`, `Editor/AnalysisThread.cpp:44-57`, `DeviceSelector/ReceiveThread.cpp:41-74`).
-- **TD-60:** GUI 로그가 시작할 때 4 MiB를 넘으면 `.1`로 넘어갑니다(`services/logging/Logging.cpp:79-95`, `RuntimeUtilityTests.cpp:243`).
-- **TD-61:** FFTW wisdom을 넓은 문자 경로로 열고, LoudnessCorrection은 꺼져 있으면 스레드를 만들지 않습니다(`dsp/FftwPlanningPolicy.cpp:54-65`, `filters/loudnessCorrection/LoudnessCorrectionFilter.cpp:79-80`).
-- **TD-63:** Voicemeeter 콜백이 예외를 잡아 입력을 그대로 내보내고, DeviceSelector에도 크래시 핸들러가 붙었습니다(`VoicemeeterClient/VoicemeeterClient.cpp:167-209`, `DeviceSelector/main.cpp:364`).
-- **TD-64:** 종료 전에 받는 중인 업데이트를 취소로 표시해 적용하지 않습니다(`Editor/main.cpp:302-306`, `services/update/UpdateSession.cpp:179-191`).
-- **TD-65:** 등록된 스위트가 돌지 않으면 실행 파일이 실패하고, 건너뛴 사례를 결과 줄에 셉니다(`Tests/TestHarness.h:355-374`, `:233-241`).
-- **TD-66:** `require()`가 현재 사례만 끝냅니다(`Tests/TestHarness.h:193-198`).
-- **TD-67:** 게이트의 판정이 `GateVerdicts.psm1`로 빠졌고 실패 입력을 넣는 Pester 테스트가 있습니다(`.github/scripts/Tests/GateVerdicts.Tests.ps1:75-296`).
-- **TD-70:** 무시 규칙에 걸리는 추적 파일이 없습니다(`git ls-files -ci --exclude-standard`가 빕니다).
-- **TD-71:** 게시되는 설치기를 `Get-EapoMsBuildArguments`로 빌드합니다(`.github/workflows/build.yml:1470-1478`).
-- **TD-73:** `build.yml`의 기본 권한이 `contents: read`이고 `create-release`만 더 받습니다(`.github/workflows/build.yml:35-36`, `:1285-1287`).
-- **TD-74:** `EAPO_XT_JUDGED_IR`이 문서에 들어갔고 lint가 양방향으로 대조합니다(`.github/scripts/Test-SourceSync.ps1:232-312`).
-- **TD-75:** 카드가 환경 변수 대신 주입받은 `Policy`를 읽고 프로브 상태는 `MainWindow::Probe::State`로 모였습니다(`Editor/widgets/cards/FileReferenceController.h:150-153`, `Editor/MainWindow.h:108-115`). DeviceSelector의 스크린샷 하네스는 결정으로 적혔습니다(`DeviceSelector/ScreenshotHarness.cpp:75-76`).
-- **TD-79:** 창을 띄우는 프로브 셋이 게이트 표에 들어갔고 두 convolution 카드가 장치 샘플레이트를 읽습니다(`Editor/EditorGates.cpp:544-551`, `Editor/widgets/cards/ConvolutionCardEditor.cpp:111-114`).
+- **TD-11:** GraphicEQ는 ±200 dB 밖의 gain을 줄 오류로 거절하고, IIR은 상태가 1e30을 넘으면 블록과 상태를 버립니다(`filters/GraphicEQCommand.cpp:74-88`, `filters/IIRFilter.cpp:136-158`, `ConfigLoadTests.cpp:615`, `:667`). IIR은 블록 끝의 상태만 봅니다. 기준의 두 재현은 다시 돌리지 않았습니다.
+- **TD-16:** 코드는 그대로이고 `docs/adr/0002-machine-wide-registrations-into-per-user-install.md`(채택, 2026-12-02)가 '그대로 둔다'를 골라 세 등록과 ASIO 항목, 그 결과, 다시 열 조건을 적었습니다.
+- **TD-29:** AudioRegressionTests가 `Invoke-TestExecutable`의 15분 기한 아래에서 돌고 테스트 머리 뒤에 stdout을 flush합니다(`.github/scripts/Invoke-AudioRegression.ps1:24-27`, `:72-76`, `AudioRegressionTests.cpp:764-767`).
+- **TD-47:** 설치 폴더는 `installedDirectory(registry)` 하나가 읽고, 호출자마다 실패 처리가 다른 까닭이 주석에 있습니다(`services/registry/RegistryPaths.h:49-62`).
+- **TD-55:** 회차마다 `DeviceTestPipePublishedAt`을 이름보다 먼저 쓰고, APO는 10분 넘게 어긋난 stamp의 이름을 무시합니다(`devices/DeviceTestWire.h:32-39`, `EqualizerAPO/EqualizerAPO.cpp:199-213`).
+- **TD-57:** 채널 buffer를 한 번 할당해 2^18 샘플 chunk로 제자리에서 풉니다(`filters/IrCache.cpp:378-412`).
+- **TD-62:** `initializeInstance`가 첫 인스턴스와 뒤 인스턴스를 같은 결과로 다룹니다(`filters/VSTPluginFilter.cpp:228-249`, `Vst3HostTests.cpp:466`).
+- **TD-69:** Pester 해시가 다르면 던지고 arm 갈래는 `windows-11-vs2026-arm`을 씁니다(`.github/workflows/build.yml:971-973`, `New-BuildMatrix.ps1:49`). py7zr을 버전으로만 고정한 까닭은 그 자리에 적혔습니다(`.github/scripts/Provisioning.psm1:806-811`). 다시 나타난 `ubuntu-latest`는 새 워크플로의 것이라 TD-175로 적었습니다.
+- **TD-72:** `Common.vcxproj`와 그 `.filters`가 같은 소스 405개를 담고, 설치 소스 목록 셋도 검사에 들어갔습니다. 프로젝트에서 `.filters`로 가는 방향을 보지 않는 것은 스크립트에 결정으로 적혔습니다(`.github/scripts/Test-SourceSync.ps1:160-165`). 그 주석의 수는 TD-169에 적었습니다.
+- **TD-76:** 세 문서가 고쳐졌습니다(`docs/ArchitectureRoadmap.md:114`, `docs/RuntimeDispatchEpic.md:35`, `docs/ErrorHandlingPolicy.md:76-80`).
+- **TD-77:** 지목한 주석 일곱이 모두 코드와 맞습니다(`.github/workflows/build.yml:168`, `platform/windows/NamedPipeSecurity.h:38-40`, `engine/FilterEngine.Configuration.cpp:374-376`, `Directory.Build.props:5`).
+- **TD-81:** `containerOf`가 32비트 그릇을 모두 `ASIOSTInt32LSB`로 알리고 유효 비트 수는 장치 형식에만 남깁니다(`asio/WasapiExclusiveTarget.cpp:58-65`, `:95-109`, `AsioTests.cpp:1234-1279`). 실제 장치로는 확인하지 못했습니다.
+- **TD-82:** `addFilters`가 `FilterSetupFailure`를 던지고 줄 loop가 다시 던져 load가 되돌아갑니다(`engine/FilterEngine.Configuration.cpp:508-511`, `:572-593`, `ConfigLoadTests.cpp:756`). 다른 종류의 예외는 TD-129에 적었습니다.
+- **TD-83:** 파일 없음과 경로 없음이 아닌 열기 오류는 던져서 돌던 설정을 유지합니다(`engine/FilterEngine.Configuration.cpp:315-324`, `EngineLifecycleTests.cpp:744`, `:767`). 열린 뒤의 읽기 실패는 TD-129에 적었습니다.
+- **TD-84:** `initialize()`가 게시 권한을 50 ms 단위로 시도하고, 시간이 지나면 `loadMutex`를 잡아 채널을 seed 설정으로 초기화합니다(`engine/FilterEngine.cpp:220-246`, `EngineLifecycleTests.cpp:327`, `:403`).
+- **TD-85:** `setParamNormalized`가 다시 null 검사 아래에 있습니다(`vst/VST3Instance.State.cpp:204-205`, `Vst3HostTests.cpp:2416`).
+- **TD-86:** 테스트가 거부 뒤에도 폴더를 나열할 수 있으면 `harness.skip`을 부르고, `Invoke-TestSuites`는 스위트를 모두 돌린 뒤 한 번 던집니다(`ConfigImportTests.cpp:315-330`, `.github/scripts/TestExecution.psm1:86-119`). 이번 실행에서 실제로 건너뛰었고, 그 비용은 TD-127에 적었습니다.
+- **TD-87:** 워크플로 토큰이 `contents: read`이고 audit job의 checkout은 `persist-credentials: false`입니다. 이슈와 태그는 세션이 없는 job이 씁니다(`.github/workflows/biweekly-audit.yml:82-84`, `:304-309`, `:677-695`). CLI와 플러그인을 고정하지 않는 것은 메인테이너의 결정으로 적혔습니다(`:336-340`).
+- **TD-88:** `helperLaunch`가 셸이 있으면 승격 여부와 무관하게 셸 토큰을 고릅니다(`services/shell/UnelevatedLaunch.h:28-35`, `AsioTests.cpp:568-583`). 남은 죽은 분기는 TD-154에 적었습니다.
+- **TD-89:** 수신 서버가 대기 인스턴스 둘을 두고 연결마다 하나를 더합니다. 실패한 읽기와 빈 읽기는 세고 넘어갑니다(`devices/DeviceTestReceiver.cpp:148-171`, `:203-225`). audiodg 아래에서는 돌리지 못했습니다.
+- **TD-91:** 실행 순서가 Common의 `devicetest::Run::execute`가 됐고 테스트 22건이 다룹니다(`devices/DeviceTestRun.cpp:25-297`, `DeviceTestRunTests.cpp:145-379`). 테스트가 없는 분기는 TD-179에 적었습니다.
+- **TD-92:** `requestStop()`이 새 보호 구간을 막고, 구간이 도는 동안에는 한도 없이 기다립니다(`DeviceSelector/DeviceTestDialog.cpp:658-678`, `devices/DeviceTestRun.h:114-130`).
+- **TD-93:** 장치 레이트를 한 번 읽어 frame 수와 `fillFormat`에 함께 씁니다(`asio/AsioWrapper.cpp:1156-1167`, `:1218-1224`, `ResamplingTests.cpp:967`).
+- **TD-94:** 레이트 규칙이 `rateplan::`에 모였고 `processBlock` 하나와 `silenceWhileStale` 하나가 두 길을 맡습니다(#569, `asio/RatePlan.cpp:17-81`, `asio/AsioWrapper.cpp:648-677`).
+- **TD-95:** 두 행이 `readAndOverlayOptions`로 기존 기록을 먼저 읽습니다(`devices/AsioEntryWriter.h:27-48`, `DeviceRecordTests.cpp:283`, `:862`).
+- **TD-96:** `--linger`는 숫자만 받고 범위로 자르며 거절한 인자를 로그에 적습니다(`asio/HostLaunch.cpp:26-71`, `DaemonTests.cpp:865`). ring 머리의 `mode`와 `deadlineUs`를 읽지 않는 것은 진단용이라는 까닭과 함께 그 자리에 적혔습니다(`asio/StreamProcessor.h:53-55`).
+- **TD-97:** float 진입점이 double plane이 없으면 출력을 건드리지 않고 블록을 거절합니다(`vst/VSTPluginInstance.cpp:206-216`, `VstHostTests.cpp:516`).
+- **TD-98:** IR 실패, 팩토리 예외, 실패한 load의 위치가 모두 trace에 닿습니다(`filters/IrCache.cpp:161-168`, `engine/FilterEngine.Configuration.cpp:512-522`, `ConfigLoadTests.cpp:548`, `:572`, `:790`).
+- **TD-99:** `tryAttach()`가 try/catch 안에 있어 실패하면 받기만 끕니다(`filters/SendFilterFactory.cpp:102-124`, `EngineLifecycleTests.cpp:785`).
+- **TD-100:** `lockWithBase`가 기반 잠금이 실패하면 자식을 풉니다(`EqualizerAPO/ChildApo.h:44-54`, `ChildApoTests.cpp:631`).
+- **TD-101:** 내보내기가 `text::writeTextFile`로 쓰고 짧은 쓰기와 닫기 실패에서 던집니다(`services/registry/WindowsRegistry.cpp:583-601`, `text/TextFile.cpp:81-94`).
+- **TD-102:** `load()`와 분석이 `DocumentPaths::sameFile`을 함께 씁니다(`Editor/MainWindowParts/OpenDocument.cpp:129-141`, `MainWindowStateTests.cpp:572-592`).
+- **TD-103:** `EditorGateArguments::isCheckRun` 하나가 네 자리의 규칙입니다(`Editor/EditorGateArguments.cpp:9-22`, `InfrastructureTests.cpp:44-59`).
+- **TD-105:** `AnalysisGraphState::hasReading`을 위젯이 채우고 다섯 스킨이 읽습니다(`Editor/skins/ISkin.h:189`, `Editor/widgets/EqGraphView.cpp:344`).
+- **TD-106:** `kStopMessage`와 그 분기가 없어졌고 인자의 기본값도 없습니다(`devices/DeviceTestReceiver.cpp:216-221`, `DeviceTestReceiverTests.cpp:77-90`).
+- **TD-107:** `initialize`가 기본값 없는 `RequiredEngineHost`를 받고 Benchmark와 VoicemeeterClient가 자기 값을 넘깁니다(`engine/FilterEngine.h:52-78`, `Benchmark/Benchmark.cpp:224`, `VoicemeeterClient/VoicemeeterClient.cpp:374`). Android 세션의 값은 TD-153에 적었습니다.
+- **TD-109:** 세 스크립트에 `#requires -Version 7.0`이 붙었고 `CLAUDE.md`가 PowerShell 7을 적었습니다(`.github/scripts/Build-Solution.ps1:5`, `setup-build.ps1:35`). 같은 증상의 다른 스크립트는 TD-125에 적었습니다.
+- **TD-110:** 재사용 판정의 감시 목록에 `Directory.Build.props`, `BuildModel.psm1`, `Build-Solution.ps1`이 들어갔습니다(`.github/scripts/Get-PreviousInstallerAsset.ps1:33-48`).
+- **TD-111:** VST3 플러그인에 SDLCheck가 붙었고 `Test-VariantSync.ps1`이 CFG나 SDL이 없는 Release 프로젝트를 실패시킵니다. CET는 메인테이너의 답대로 DeviceSelector에 켜졌습니다(#584, `.github/scripts/Test-VariantSync.ps1:162-190`, `DeviceSelector/DeviceSelector.pro:141-149`).
+- **TD-112:** 기준이 든 다섯 곳이 모두 고쳐졌습니다(`CLAUDE.md:28`, `:45`, `:60`, `README.md:325-326`). 그 뒤에 생긴 어긋남은 TD-125에 적었습니다.
+- **TD-113:** 두 안내서가 LF를 적고 `.gitattributes`가 소스 확장자 넷을 `text`로 둡니다. header template도 고쳐졌습니다(`CONTRIBUTING.md:174-178`, `.gitattributes:6-13`, `EqualizerAPO.licenseheader:2-7`).
+- **TD-114:** reverb 내려받기를 `HEAVY_REVERB_SHA256`과 견주고, 제3자 프로그램을 띄우기 전에 비밀을 환경에서 뺍니다(`.github/scripts/Invoke-HeavyVstRealtime.ps1:370-383`, `.github/scripts/ApoEndpointHarness.psm1:136-164`). 그 비밀이 비어 있으면 알림만 찍고 계속 갑니다(질문 10).
+- **TD-115:** `services/`가 devices, asio, engine, filters, vst를, `vst/`가 filters, engine, devices를 include하지 않고 Pester 규칙이 막습니다(`.github/scripts/Tests/IncludeLayers.Tests.ps1:18-25`).
+- **TD-116:** 대기열이 Device와 File 둘이 됐고 종료는 장치 쪽만 기다립니다. File 쪽 worker가 하나인 것은 헤더에 적혔습니다(`Editor/helpers/BackgroundProbe.h:15-17`, `InfrastructureTests.cpp:62-104`). 같은 종류의 새 자리는 TD-162에 적었습니다.
+- **TD-117:** `removeOldDownloads`가 시작할 때 24시간 넘은 자기 폴더를 지웁니다(`Installer/AutoInstallerLogic.cpp:349-420`, `AutoInstallerLogicTests.cpp:378-445`).
+- **TD-118:** `ReferenceCardState::kind`가 `enum class ReferenceCardKind`입니다(`Editor/widgets/cards/ReferenceCardView.h:46-54`). 옛 문자열을 적은 주석은 TD-168에 적었습니다.
 
 ---
 
 ## 고칠 것이 다섯뿐이라면
 
-### 1. TD-81: 32비트 그릇의 정렬
+### 1. TD-90, TD-119, TD-32: 플러그인을 띄우는 호출을 가드 안으로
 
-ASIO의 `ASIOSTInt32LSB24`는 값을 아래쪽에 두는 형식이고 WASAPI의 24-in-32는 위쪽에 둡니다. 두 형식을 같은 것으로 본 한 줄이 원인이므로, 32비트 그릇은 모두 왼쪽 정렬 32비트로 알리고 장치에 여는 형식에만 유효 비트 수를 남기면 됩니다.
+세 발견은 원인이 같습니다. 인스턴스를 띄우는 순서(초기화, 협상, 준비, 복원)를 호출자가 각자 적고, 그 가운데 어느 호출을 SEH로 감쌀지도 호출자가 정합니다. `ARCHITECTURE_AUDIT.md`의 C1은 그 순서와 가드를 한 module로 옮기자는 제안이고, 아래는 그 전에 따로 넣을 수 있는 크기의 수정입니다.
 
-```cpp
-// asio/WasapiExclusiveTarget.cpp
--const Container int24In32Container = {ASIOSTInt32LSB24, 32, 24, false};
- ...
- case 32:
--    out = described.validBits >= 32 ? int32Container : int24In32Container;
-+    // WASAPI keeps the valid bits at the top of the container. The application
-+    // sees left-justified 32-bit samples; only the format opened on the device
-+    // keeps the valid-bit count the device asked for.
-+    out = int32Container;
-+    out.validBits = described.validBits;
-     return true;
-```
-
-`sameContainer`는 `asioType`만 비교하므로 그대로 둡니다. 테스트는 가짜 오디오 클라이언트에 24-in-32 형식을 주고, 풀스케일 양수 샘플이 엔드포인트 버퍼에 `00 FF FF 7F`(리틀 엔디언)로 닿는지를 확인합니다. `AsioTests.cpp:1042-1052`의 코덱 테스트는 ASIO 형식 자체의 규칙을 고정한 것이라 그대로 둡니다. 가능하면 실제 24비트 장치에서 `AsioProbe`를 한 번 돌려 확인합니다.
-
-### 2. TD-82, TD-83: 실패한 load는 실패로 보고하기
-
-두 발견은 같은 계약(`engine/FilterEngine.h:105-108`)을 어깁니다. 준비 실패를 다른 예외와 구분되는 타입으로 올리고, 루트 파일을 열지 못한 까닭을 `loadConfig`가 알게 합니다. 아래의 타입과 함수 이름은 예시입니다.
+VST3의 초기화는 플러그인을 부르는 줄마다 가드를 씌웁니다. lambda 안에 소멸자가 있는 지역 변수를 두지 않으면, 결함이 났을 때 플러그인의 frame만 걷힙니다.
 
 ```cpp
-// engine/FilterEngine.Configuration.cpp, addFilters
- catch (const exception& e)
+// vst/VST3Instance.cpp
+ bool VST3Instance::initializeImpl()
  {
      ...
-     traceLoadEvent(std::move(traceEntry));
--    throw;
-+    throw FilterSetupFailure(e.what(), load.traceFile, load.traceLine);
- }
-
-// the line dispatch loop
- try
- {
-     outcome = factory->createFilter(path, key, value);
- }
-+catch (const FilterSetupFailure&)
-+{
-+    throw;   // a setup failure inside an included file fails the whole load
-+}
- catch (const exception& e)
- {
-     LogF(L"%S (line %d of %s)", e.what(), load.traceLine, load.traceFile.c_str());
-+    reportParseError(key, wintext::toWideString(e.what(), CP_UTF8));
- }
-
-// loadConfig, after opening the root file
-+if (!root.opened() && root.error() != ERROR_FILE_NOT_FOUND && root.error() != ERROR_PATH_NOT_FOUND)
-+{
-+    rollback();
-+    configChannel.releasePublishPermit();
-+    LogF(L"The configuration file could not be opened; keeping the active configuration: %s", ...);
-+    return false;
-+}
+     IComponent* rawComponent = NULL;
+-    const tresult componentResult = library->getFactory()->createInstance(
+-        componentId, componentIid, (void**)&rawComponent);
++    tresult componentResult = kResultFalse;
++    // TECH_DEBT_AUDIT TD-90: the lambda holds no destructible locals, so a
++    // fault unwinds only the plug-in's own frames.
++    if (!pluginCallGuarded([&] {
++            componentResult = library->getFactory()->createInstance(
++                componentId, componentIid, (void**)&rawComponent);
++        }))
++        return failedByFault(L"createInstance");
+     vst3Component = IPtr<IComponent>::adopt(rawComponent);
+     ...
+-    if (vst3Component->initialize(static_cast<IHostApplication*>(vst3HostContext.get())) != kResultOk)
++    tresult initialized = kResultFalse;
++    if (!pluginCallGuarded([&] {
++            initialized = vst3Component->initialize(static_cast<IHostApplication*>(vst3HostContext.get()));
++        }))
++        return failedByFault(L"IComponent::initialize");
++    if (initialized != kResultOk)
 ```
 
-예외에 파일과 줄을 실으면 TD-98의 셋째 항목(로그 줄의 위치)도 함께 풀립니다. `IncludeFilterFactory`의 깊이 계수는 scope guard로 내립니다. 테스트는 이번 감사의 확인용 테스트 둘을 그대로 옮기면 됩니다. 포함된 파일의 둘째 필터가 던질 때 `loadConfig`가 `false`이고 출력이 앞 설정 그대로인지, 루트 파일이 공유 위반으로 열리지 않을 때도 그런지를 봅니다. 파일이 없을 때를 어떻게 다룰지는 질문 2의 답에 따릅니다.
+`failedByFault`는 `InitializationFailure::StructuredException`을 기록하고 로그를 남긴 뒤, 결함을 낸 플러그인의 포인터를 `release` 없이 떼어 냅니다. 소멸자가 그 플러그인을 다시 부르지 않게 하려는 것입니다. 같은 처리를 컨트롤러의 `initialize`, `VSTPluginLibrary`의 `InitDll`과 `GetPluginFactory`, `negotiate`에 넣습니다. 그러면 `filters/VSTPluginFilter.cpp:234-235`의 통과 분기가 VST3에서도 닿습니다.
 
-### 3. TD-84: 재초기화가 오디오 스레드를 기다리지 않게 하기
-
-재초기화하는 동안에는 오디오 스레드가 돌지 않으므로, 다른 로더가 방금 게시한 슬롯을 소비해 줄 쪽이 없습니다. 그 슬롯은 재초기화가 버리고 권한을 넘겨받아야 합니다.
+편집 서버는 순서를 바로잡고 세션의 플러그인 호출을 모두 같은 가드에 넣습니다.
 
 ```cpp
-// engine/FilterEngine.cpp, initialize(), in place of the plain loadConfig(customPath)
-+// No audio thread runs during initialize(), so a slot another loader has just
-+// published would never be consumed. Drop it and take its permit.
-+while (!configChannel.acquirePublishPermit(50))
-+{
-+    lock_guard<mutex> lock(loadMutex);
-+    configChannel.reset();
-+}
-+const bool loaded = loadConfigHoldingPermit(customPath);
+// asio/HostEditServer.cpp (serveSession)
++    // TECH_DEBT_AUDIT TD-119: a fault in the plug-in answers PluginFailed and
++    // drops the instance; it must not end the host that also carries audio.
++    const auto guarded = [&](const wchar_t* step, const auto& call) {
++        const PluginCallResult result = pluginCallGuarded(call);
++        if (!result)
++            LogFStatic(L"VST edit host: %s raised 0x%08lX in %s",
++                libraryName.c_str(), result.exceptionCode, step);
++        return static_cast<bool>(result);
++    };
+     ...
+-    const auto restored = candidate->writeToEffect(candidateCommand.chunkData, candidateCommand.paramMap);
+-    if (!restored) { ...PluginFailed... }
+-    if (!candidate->prepareForProcessing(static_cast<float>(request->sampleRate), editBlockFrames,
+-        VSTPluginInstance::InputWidth::Float)) { ...PluginFailed... }
++    // Prepare, then restore: the order vst::openPanel and the engine filter use (TD-32).
++    bool prepared = false;
++    if (!guarded(L"prepare", [&] {
++            prepared = candidate->prepareForProcessing(static_cast<float>(request->sampleRate),
++                editBlockFrames, VSTPluginInstance::InputWidth::Float);
++        }) || !prepared) { ...PluginFailed... }
++    bool restored = false;
++    if (!guarded(L"restore", [&] {
++            restored = static_cast<bool>(candidate->writeToEffect(
++                candidateCommand.chunkData, candidateCommand.paramMap));
++        }) || !restored) { ...PluginFailed... }
 ```
 
-`loadConfigHoldingPermit`은 지금의 `loadConfig`에서 권한을 얻는 첫 줄만 뺀 본문입니다. 권한을 쥐고 load 중인 다른 로더가 있으면 `reset()`은 아무것도 돌려주지 않으므로(TD-09의 수정), 그 로더가 게시한 뒤의 다음 바퀴에서 슬롯이 버려집니다. 테스트는 확인용 테스트를 옮겨 '`process()` 없이 `initialize()`가 돌아온다'를 고정합니다. 재초기화 중에 오디오 스레드가 돌지 않는다는 전제는 APO와 VoicemeeterClient의 호출 자리를 읽어 얻은 것이니, 고치기 전에 질문 3과 함께 확인해 주십시오.
+테스트는 이번 감사가 잠깐 넣었던 확인과 같은 모양입니다. 정상 fixture를 열어 상태를 읽고, 그 상태로 `FaultState.vst3`를 엽니다. 지금은 프로세스가 `0xC0000005`로 끝나고, 고친 뒤에는 `PluginFailed` 답이 오며 같은 서버에 대한 다음 Open도 답을 받아야 합니다. 엔진 쪽은 fixture에 `FaultInitialize.vst3` 모드를 더해 `testEngineFaultContainment`가 초기화 결함도 다루게 합니다.
 
-### 4. TD-85: VST3 컨트롤러의 null 검사 되돌리기
+### 2. TD-120: chip 선택자의 상태 조건 되돌리기
+
+#655의 치환이 `:!`로 시작하는 상태를 Dither 쪽에서 떼어 냈습니다. 원래 선택자는 그 커밋의 diff에 그대로 있으므로, Dither 쪽을 되돌리고 SpatialChip 쪽에 같은 조상과 상태를 붙이면 됩니다.
+
+```css
+/* Editor/skins/studio/qss/studio_dark.qss */
+-QToolButton#DitherChip, QToolButton#SpatialChip:!checked:hover:enabled,
++QToolButton#DitherChip:!checked:hover:enabled, QToolButton#SpatialChip:!checked:hover:enabled,
+-QToolButton#DitherChip, QToolButton#SpatialChip:!checked:pressed:hover:enabled,
++QToolButton#DitherChip:!checked:pressed:hover:enabled, QToolButton#SpatialChip:!checked:pressed:hover:enabled,
+-QFrame#FilterCardRow QToolButton#DitherChip, QToolButton#SpatialChip,
++QFrame#FilterCardRow QToolButton#DitherChip, QFrame#FilterCardRow QToolButton#SpatialChip,
+-QFrame#FilterCardRow QToolButton#DitherChip:focus, QToolButton#SpatialChip:focus,
++QFrame#FilterCardRow QToolButton#DitherChip:focus, QFrame#FilterCardRow QToolButton#SpatialChip:focus,
+-QFrame#FilterCardRow QToolButton#DitherChip:enabled, QToolButton#SpatialChip:enabled:!hover:!pressed:!checked:!focus,
++QFrame#FilterCardRow QToolButton#DitherChip:enabled:!hover:!pressed:!checked:!focus, QFrame#FilterCardRow QToolButton#SpatialChip:enabled:!hover:!pressed:!checked:!focus,
+```
+
+같은 수정을 나머지 아홉 sheet에 합니다(상태 조건이 빠진 선택자 11개, 조상이 빠진 선택자 23개). 다시 생기지 않게 하는 검사는 둘입니다. EditorLogicTests가 열 sheet를 읽어, 두 chip을 함께 든 쉼표 묶음에서 양쪽의 조상과 상태 조건이 같은지 봅니다. gallery는 Dither 장면에서 고른 chip과 고르지 않은 chip의 가운데 픽셀을 견줘 채움이 다른지 봅니다. 지금 gallery는 이 결함이 있는 채로 통과하므로, 뒤의 검사는 수정 전에 실패하는지부터 확인해야 합니다. C2처럼 chip 줄과 선택자 손잡이를 한 module로 모으면 넷째 카드가 들어올 때 sheet를 다시 복사하지 않아도 됩니다.
+
+### 3. TD-121: processor floor mutex에 설명자 주기
 
 ```cpp
-// vst/VST3Instance.State.cpp
- for (const VST3HostParameterState& parameter : parameters)
+// services/power/ProcessorFloor.cpp
+-ownership.reset(CreateMutexW(nullptr, FALSE, L"Global\\EqualizerAPO-XT.ProcessorFloor"));
++// TECH_DEBT_AUDIT TD-121: the hosts run under different accounts (audiodg as
++// LOCAL SERVICE, the ASIO host and the Voicemeeter client as the user). The
++// default DACL would admit only the account that created the mutex.
++// 0x00100001 = SYNCHRONIZE | MUTEX_MODIFY_STATE.
++static const wchar_t kOwnershipSddl[] =
++    L"D:P(A;;GA;;;SY)(A;;GA;;;LS)(A;;GA;;;BA)(A;;0x00100001;;;AU)";
++PSECURITY_DESCRIPTOR raw = nullptr;
++ConvertStringSecurityDescriptorToSecurityDescriptorW(kOwnershipSddl, SDDL_REVISION_1, &raw, nullptr);
++winutil::UniqueLocalPtr<void> descriptor(raw);
++SECURITY_ATTRIBUTES attributes{sizeof(attributes), descriptor.get(), FALSE};
++ownership.reset(CreateMutexW(descriptor ? &attributes : nullptr, FALSE, kOwnershipName));
++if (!ownership && GetLastError() == ERROR_ACCESS_DENIED)
++    ownership.reset(OpenMutexW(SYNCHRONIZE | MUTEX_MODIFY_STATE, FALSE, kOwnershipName));
+```
+
+접근 거부로 열지 못했을 때는 "the ownership mutex is unavailable"과 구분되는 문구를 적습니다. 옛 판의 프로세스가 기본 DACL로 먼저 만든 mutex는 그 프로세스가 끝날 때까지 남으므로, `OpenMutexW`도 거부되는 동안은 고장이 아닌 '다른 계정이 쥐고 있음'으로 다룹니다. 테스트는 beacon의 테스트(`EngineBeaconTests.cpp:84`)처럼 만든 객체의 DACL을 읽어 AU에게 두 권한이 있는지 봅니다. 계정 둘로 도는 확인은 CI에서 하기 어렵고, audiodg와 ASIO 호스트를 함께 띄운 PC에서 로그 한 번으로 볼 수 있습니다. 어느 계정이 이 설정의 주인이어야 하는지는 질문 2에 적었습니다.
+
+### 4. TD-122: 녹음 장치가 사라진 것을 장치 결과로 알리기
+
+```cpp
+// asio/WasapiExclusiveTarget.cpp (drainCapture)
+-while (SUCCEEDED(port.endpoint->getNextPacketSize(&packet)) && packet > 0)
++for (;;)
  {
-     if (isVST3ParameterReadOnly(parameter.id))
-         continue;
--    vst3Controller->setParamNormalized(parameter.id, parameter.value);
-+    if (vst3Controller != NULL)
-+        vst3Controller->setParamNormalized(parameter.id, parameter.value);
-     if (!queueRestoredParameterEdit(parameter.id, parameter.value))
-         dropped++;
++    const HRESULT sized = port.endpoint->getNextPacketSize(&packet);
++    if (FAILED(sized))
++    {
++        // TECH_DEBT_AUDIT TD-122: a recorder that went away fails here first.
++        noteDeviceResult(sized);
++        break;
++    }
++    if (packet == 0)
++        break;
+     BYTE* data = nullptr;
 ```
 
-테스트 플러그인(`Tests/TestVst3Plugin`)에 컨트롤러 초기화가 실패하는 모드를 더하고, 매개변수가 든 chunk를 되돌렸을 때 `writeToEffect`가 성공하고 처리기 쪽 큐로 값이 들어가는지를 확인합니다.
+이렇게 하면 :1952의 `deviceResult_ == AUDCLNT_E_DEVICE_INVALIDATED` 검사가 주석이 말한 대로 작동합니다. 테스트는 `FakeEndpointClient`에 `getNextPacketSize`의 실패를 넣을 수 있게 하고, 두 장치 스트림에서 그 실패 뒤에 오류 문구가 서고 스트림 loop가 끝나는지 봅니다.
 
-### 5. TD-87: 감사 job에서 쓰기 토큰 떼기
+### 5. TD-123: SpatialObjects가 만든 채널을 Editor가 알게 하기
 
-```yaml
-# .github/workflows/biweekly-audit.yml
--permissions:
--  contents: write
--  issues: write
-+permissions:
-+  contents: read
-
- jobs:
-   audit:
-     steps:
-       - uses: actions/checkout@...
-         with:
-           fetch-depth: 0
-+          persist-credentials: false
-       ...
-+  # The audit job uploads its reports; this job, which runs no session,
-+  # is the only one that can write.
-+  publish-audit:
-+    needs: audit
-+    permissions:
-+      contents: write   # the audit/* tag
-+      issues: write     # the audit issue
-+    steps:
-+      - download the audit artifact
-+      - create the issue (the current "Create GitHub Issue or summary" step)
-+      - push the audit/* tag (the current "Tag audit checkpoint" step)
+```cpp
+// Editor/widgets/ChannelFlow.cpp
+     else if (keyword == L"NewChannel")
+     {
+         ...
+     }
++    else if (keyword == L"SpatialObjects")
++    {
++        // The engine adds every speaker of the layout as a channel
++        // (SpatialObjectsFilter::initialize returns the layout's names).
++        SpatialObjectsCommand cmd;
++        std::wstring error;
++        if (SpatialObjectsCommand::parse(keyword, line.parameters, cmd, &error))
++            for (const auto& speaker : cmd.speakers)
++                ChannelLayout::declare(state.names, speaker.name);
++    }
 ```
 
-`commit-baseline` job이 이미 같은 방식(세션이 없는 job이 배포 키로 push)으로 짜여 있으니 그 모양을 따르면 됩니다.
+선택을 함께 늘릴지는 엔진의 `SpatialObjectsFilter::getSelectChannels()`에 맞춥니다(이번에 그 값을 확인하지 못했습니다). ChannelFlowTests에는 스테레오 장치에 `SpatialObjects: Layout 7.1.4`를 둔 뒤 `namesInScope`에 SL과 SR이 있는지 보는 테스트를 더합니다. TD-163의 skin 사다리와 종류 문자열도 같은 카드가 들어오면서 빠뜨린 자리이므로 함께 보면 좋습니다.
 
 ---
 
@@ -321,44 +349,49 @@ ASIO의 `ASIOSTInt32LSB24`는 값을 아래쪽에 두는 형식이고 WASAPI의 
 
 공수가 S이고 심각도가 Medium 이상인 것입니다.
 
-- [ ] **TD-81:** 32비트 그릇을 `ASIOSTInt32LSB`로 알리고 엔드포인트에 닿는 바이트를 고정하는 테스트를 더합니다.
-- [ ] **TD-82:** 준비 실패를 전용 예외로 올려 Include 안에서도 설정 전체가 되돌아가게 합니다.
-- [ ] **TD-83:** 루트 설정 파일을 열지 못하면 돌던 설정을 유지하고 `false`를 돌려줍니다.
-- [ ] **TD-85:** `setParamNormalized` 앞의 null 검사를 되돌립니다.
-- [ ] **TD-86:** ACL 거부가 먹지 않는 프로세스에서는 그 테스트를 건너뛰고, 빌드 스크립트가 스위트를 모두 돌린 뒤 실패를 보고하게 합니다.
-- [ ] **TD-87:** 감사 job을 `contents: read`와 `persist-credentials: false`로 돌립니다.
-- [ ] **TD-88:** 셸 토큰이 승격돼 있을 때의 처리를 정합니다(그 토큰으로 띄우거나, 까닭을 적은 오류).
-- [ ] **TD-89:** 수신 스레드가 한 클라이언트의 읽기 실패에서 끝나지 않게 하고, 대기 인스턴스를 둘 이상 둡니다.
+- [ ] **TD-120:** Dither 선택자 11개의 상태 조건을 되돌리고 선택자 23개의 SpatialChip 쪽에 `QFrame#FilterCardRow`를 붙입니다.
+- [ ] **TD-121:** processor floor mutex를 명시한 보안 설명자로 만들고 접근 거부를 따로 적습니다.
+- [ ] **TD-122:** `drainCapture`가 `getNextPacketSize`의 실패를 `noteDeviceResult`에 넘기게 합니다.
+- [ ] **TD-123:** `ChannelFlow`에 SpatialObjects 분기와 테스트 한 건을 더합니다.
+- [ ] **TD-124:** `android.yml`의 실행 단계에 `QuantumAdapterTests`를 더하고, fixture가 필요 없는 테스트 둘을 host의 `PluginFolderTests`로 옮깁니다.
+- [ ] **TD-125:** `CLAUDE.md`에 Android 항목을 더하고 어긋난 세 문장을 고치며, `Invoke-MemcheckTests.ps1`에 `#requires -Version 7.0`을 답니다.
+- [ ] **TD-127:** 건너뛰기를 모두 `harness.skip`으로 보내고 `Invoke-TestSuites`가 그 목록을 job summary에 적게 합니다.
 
 ---
 
 ## 나빠 보이지만 괜찮은 것
 
-기준의 15개 항목 가운데 14개는 지금도 성립합니다. 근거가 선 파일이 바뀐 항목은 근거가 남아 있는지 다시 봤습니다(`--selftest-crash`는 `Editor/EditorGates.cpp:218-228`로, 설치기의 무결성 주석은 `Installer/AutoInstallerLogic.cpp:267`로 옮겨졌습니다). `DeviceFilterFactory::endOfFile` 항목은 그 함수가 없어져 더는 해당하지 않습니다. '필터 하나의 `initialize()`가 던지면 설정 전체가 되돌아간다'는 항목은 루트 파일에서는 성립하고 Include된 파일 안에서는 TD-82처럼 어긋납니다.
+기준의 19개 항목 가운데 기준이 새로 적은 다섯은 근거 자리를 다시 확인했고 모두 성립합니다(`devices/DeviceChange.h:39-41`의 주석, `Editor/import/LegacyMigration.h:77`의 수동 확인 기록, `DeviceSelector/ScreenshotHarness.cpp:76`, `filters/MultiConvolutionFilter.cpp:196`, `EngineLifecycleTests.cpp:403`의 테스트). 그보다 앞선 14개는 이번에 다시 보지 못했습니다.
 
-이번에 새로 적는 항목은 다섯입니다.
+이번에 새로 적는 항목은 아홉입니다. 첫 항목은 주 감사자가 실행으로 확인했고, 나머지는 하위 감사가 근거 자리와 함께 보고한 것입니다.
 
-- **재초기화 뒤에 다른 로더가 오디오 스레드를 기다립니다**(`engine/ConfigSwapChannel.h:93-103`). TD-84와 같은 문제로 보이지만, 게시 권한의 주인을 하나로 두는 규칙 자체는 맞고 `EngineLifecycleTests.cpp:299-356`(`testLiveReinitializeKeepsOnePublishPermitOwner`)이 고정합니다. TD-84는 기다리는 쪽이 `initialize()` 자신일 때의 이야기입니다.
-- **`DeviceChange::apply`가 요청이 없어도 두 보조 프로세스의 시작을 돌려줍니다**(`devices/DeviceChange.h:39-47`). 변경이 없는데 프로세스를 띄우는 것처럼 보이지만, 대화상자를 그냥 닫아도 두 클라이언트를 띄우던 동작을 유지한 것이라고 그 자리에 적혀 있습니다.
-- **승격된 훅이 사용자 프로필 안에서 파일을 만들고 옮깁니다**(`Editor/import/LegacyMigration.cpp:233-286`, `services/install/ApoRegistration.cpp:276-288`). TD-17이 남은 것처럼 보이지만, 인계가 없을 때는 자기 프로필에만 쓰고 호출자의 프로필은 믿지 않는다는 것, 그리고 `icacls /T`가 junction 대상의 ACL을 바꾸지 않았다는 수동 확인(Windows 11에서 세 번)이 `Editor/import/LegacyMigration.h:70-78`에 적혀 있습니다. 그 확인은 테스트가 아닌 주석이라는 점은 그대로입니다.
-- **승격된 DeviceSelector에 스크린샷 하네스가 들어 있습니다**(`DeviceSelector/ScreenshotHarness.cpp:75-76`). 배포 매니페스트가 승격을 요구하므로 승격된 실행에서 캡처를 거절하면 리뷰 게이트의 `--skin-shots`가 막힌다는 까닭이 그 자리에 적혀 있습니다.
-- **쓸 수 있는 IR이 없을 때 Convolution은 원음을 통과시키고 MultiConvolution은 무음을 씁니다**(`filters/ConvolutionFilter.cpp:76-77`, `filters/MultiConvolutionFilter.cpp:196-206`). 두 필터의 동작이 어긋난 것처럼 보이지만, MultiConvolution은 여러 입력을 대상 채널에 새로 쓰는 필터라 대상을 초기화되지 않은 채 두지 않으려고 무음을 쓴다고 그 자리에 적혀 있습니다.
+- **Windows에서 돌린 cppcheck가 `android/winehost/launcher.c:31-40`에 `shiftTooManyBits` 열 건을 냅니다.** `unsigned long` 값을 56비트까지 미는 코드라 32비트 값의 넘침으로 보이지만, 바로 그 매크로(:25)가 aarch64 inline asm(`.inst`, `x0`)이어서 이 파일은 `unsigned long`이 64비트인 곳에서만 컴파일됩니다. CI의 cppcheck는 Linux에서 돌고, 같은 자료 모델(`--platform=unix64`)로 돌리면 0건입니다.
+- **플러그인이 `process`에서 죽은 것을 한참 뒤 `cleanup()`에서야 로그에 적습니다**(`filters/VSTPluginFilter.cpp:571-582`). 그 자리의 주석은 로그가 오디오 스레드에서 파일을 열고 플러그인이 방금 결함을 낸 CRT 상태에 다시 들어가기 때문이라고 적었고, `testEngineFaultContainment`가 늦춘 보고를 확인합니다.
+- **캡처 ring 여덟 개(각 1 MiB)를 풀지 않고 module을 고정해 둡니다**(`EqualizerAPO/SpatialObjectTap.cpp:136-138`, `:151`). 복구한 뒤에도 스레드가 detour 주소를 쥐고 있을 수 있고 loader lock 아래에서는 파괴하면 안 된다는 까닭이 그 자리에 적혀 있습니다.
+- **beacon의 reader가 poll마다 file mapping을 다시 엽니다**(`runtime/ipc/SpatialBeacon.cpp:245-275`). 오디오 프로세스가 끝난 뒤에 옛 section이 살아남지 않게 하려는 것이라고 :247에 적혀 있습니다. 그 결과로 생기는 Editor 쪽 비용은 TD-166에 따로 적었습니다.
+- **`rebridge`가 스트림 스레드에서 다시 할당하고 엔드포인트를 다시 엽니다**(`asio/WasapiExclusiveTarget.cpp:1760-1787`). :1756-1759의 주석이 스트림을 멈춘 채 주기 사이에 한 번 하는 보정 단계라고 적었습니다.
+- **`rateplan::needsBridge`를 `openBuffers`에서 서로 다른 둘째 인자로 두 번 부릅니다**(`asio/AsioWrapper.cpp:1162`, `:1230`). :1218의 주석(TD-93)대로 `fillFormat`이 같은 장치 레이트를 `format_.sampleRate`에 넣으므로 두 답은 다를 수 없습니다.
+- **phone 미리보기가 gallery harness의 도우미를 따로 갖고 있습니다**(`Editor/preview/PhoneShots.cpp:256-281`, `Editor/preview/PhoneTouchCheck.cpp:59-72`). `Editor/posix.pri:5-6`이 POSIX 빌드에서 `gallery/`를 빼고 `Editor/linuxhost.pri:8-9`가 preview를 거기에만 넣으므로, gallery의 harness를 그대로 링크할 수 없습니다.
+- **`writable()`이 전원 설정을 실제로 써 보고 scheme을 다시 활성화합니다**(`services/power/ProcessorPowerPolicy.cpp:134-139`). 이미 든 값을 그대로 쓰는 것이고, 다시 활성화해야 하는 까닭은 `ProcessorPowerPolicy.h:26-29`에 적혀 있습니다.
+- **astra-review의 publish job이 PR 이벤트에서 `contents: write`와 `pull-requests: write`를 갖습니다**(`.github/workflows/astra-review.yml:190-197`). 워크플로의 기본 권한은 `permissions: {}`이고, 이 job은 main의 코드만 돌리며 PR의 head는 `persist-credentials: false`로 자료로만 checkout합니다. `pull_request_target`을 쓰는 워크플로는 없습니다.
+
+무음 기준이 `EqualizerAPO/ApoFormat.h:70`(1e-10)과 `runtime/ipc/TailBeacon.h:57`(1e-6)에 따로 있는 것은 같은 값의 사본이 아닙니다. 앞의 것은 드라이버에 `BUFFER_SILENT`를 알릴지를, 뒤의 것은 tail이 다 꺼졌는지를 정합니다. 실제 사본은 Dither 쪽 하나이고 TD-147에 적었습니다.
 
 ---
 
 ## 메인테이너에게 묻는 것
 
-기준의 질문 12개 가운데 여섯은 코드가 답했습니다(Copy의 없는 채널, 승격 상속, `icacls /T`와 junction, 창을 띄우는 프로브 셋, Send의 게시 시점, `Agent.md`). `vcredist143`과 `v145`의 조합, ASIO ring의 64채널 한도 문서, `tools/Repair-EqualizerAPO.ps1`의 포장은 이번에 다시 확인하지 못했습니다. 나머지와 새 질문은 아래와 같습니다.
+기준의 질문 12개는 모두 답이 났습니다. 질문 1(TD-16)은 `docs/adr/0002-machine-wide-registrations-into-per-user-install.md`가, 질문 2부터 6은 #568과 #569의 코드가, 질문 7, 8, 10, 11은 #584가 답했습니다. 질문 9는 Send 카드가 `RoutingViewScroll`을 쓰게 되어(`Editor/widgets/cards/SendCardEditor.cpp:614`) 더는 해당하지 않습니다. 새 질문은 아래와 같습니다.
 
-1. **TD-16:** HKLM `Run` 값, 모든 사용자용 바로 가기, COM 서버가 설치한 사용자의 프로필 안을 가리키는 것은 받아들인 선택입니까? 기준의 질문 1과 같고, 답이 저장소에 적히지 않아 다시 묻습니다.
-2. **TD-83:** 루트 설정 파일이 없을 때 빈 설정을 게시하는 것은 의도입니까? 의도라면 '파일 없음'만 그렇게 다루고 공유 위반과 접근 거부는 돌던 설정을 유지하도록 나눠도 됩니까?
-3. **TD-84:** audiodg가 같은 APO 인스턴스에 `UnlockForProcess` 뒤 `LockForProcess`를 다시 부르는 일이 실제로 있습니까? 기준의 질문 6과 같습니다. 있다면 TD-84는 스트림 시작이 멈추는 문제이고, 없다면 VoicemeeterClient의 재시작 때만 해당합니다.
-4. **TD-88:** 셸 자신이 승격된 PC(UAC 끔, 내장 Administrator)에서 보조 프로세스를 띄우지 않는 것은 의도입니까? `testHelperLaunchDropsTheAdministratorToken`은 고르는 함수만 고정하고 이 경우는 다루지 않습니다.
-5. **TD-94:** 레이트가 바뀐 직후의 무음을 `runInput`과 `commitOutput`은 `streamResampling_ && stale`로, bridge 쪽은 `formatStale_`만으로 정합니다(`asio/AsioWrapper.cpp:1018`, `:1078`, `:407`). 이 차이는 의도입니까?
-6. **TD-81:** 24-in-32 형식의 장치에서 ASIO 래퍼를 돌려 본 적이 있습니까? 있었고 소리가 정상이었다면 제가 읽은 것 가운데 틀린 곳이 있으니 알려 주십시오.
-7. **TD-111:** `CETCompat`이 APO DLL에만 켜져 있습니다. Editor와 엔진 호스트는 제3자 플러그인을 올리므로 끈 것이 맞아 보이는데, 플러그인을 올리지 않는 DeviceSelector(승격)와 설치기에는 켤 수 있습니까?
-8. **ASIO가 알리는 지연:** `AsioWrapper::getLatencies`(`asio/AsioWrapper.cpp:159-176`)는 래퍼의 버퍼와 bridge의 지연만 더하고 엔진의 `getRealLatency()`는 더하지 않습니다. `docs/LatencyPolicy.md:120-125`는 APO의 `GetLatency`가 엔진 지연을 빼는 결정을 적었는데, 지연 보상을 하는 DAW에 대해서도 같은 결정입니까?
-9. **Send 카드의 routing view:** `Editor/widgets/cards/SendCardEditor.cpp:327-329`는 routing view를 `RoutingViewScroll` 없이 넣습니다(MultiConvolution 카드와 `FilterCardRow`는 감쌉니다). 채널이 많은 장치에서 잘리는지는 화면으로 확인하지 못했습니다. 의도입니까?
-10. **즉시 저장과 편집 중인 값:** 파일 메뉴의 저장은 `commitPendingEdits()`를 먼저 부르는데(`Editor/MainWindowParts/MainWindow.FileActions.cpp:84`), 즉시 저장 타이머와 flush(`MainWindow.Device.cpp:160`, `MainWindow.FileIO.cpp:150`)는 부르지 않습니다. 입력 중인 칸을 저장하지 않으려는 의도입니까?
-11. **IR의 data 크기:** `filters/IrCache.cpp:204-214`는 data chunk의 크기가 파일보다 큰 WAV를 거절합니다(하위 감사 보고). 스트림으로 쓴 WAV는 크기를 `0xFFFFFFFF`로 적는 경우가 있는데, 이런 파일을 거절하는 것까지 의도입니까?
-12. **`ARCHITECTURE_AUDIT.md`의 'Fine as is':** 이의 없습니다.
+1. **TD-130:** Windows의 엔진 호스트가 `.edit` pipe를 들어야 합니까? 지금 클라이언트는 Android의 relay와 테스트뿐입니다. Wine 아래에서만 켜도 되는지, 그리고 호스트보다 무결성이 낮은 클라이언트를 거절해도 되는지 묻습니다.
+2. **TD-121:** processor floor는 어느 계정의 호스트가 맡아야 합니까? audiodg(LOCAL SERVICE)가 전원 설정을 바꿀 수 있는 환경이 있는지, 없다면 audiodg가 mutex를 만들지 않게 하는 쪽이 맞는지 판단이 필요합니다.
+3. **`EngineBeacon`의 SDDL:** `runtime/ipc/EngineBeacon.cpp:26`의 설명자에는 owner(`OW`) 항목이 없고 `TailBeacon.cpp:29`와 `SpatialBeacon.cpp:67`에는 있습니다. 의도한 차이입니까? `ARCHITECTURE_AUDIT.md`의 C7이 셋을 한 module로 모을 때 어느 쪽을 따를지가 여기에 달려 있습니다.
+4. **Android의 범위(TD-125, TD-178):** `CONTRIBUTING.md:52-56`은 프로젝트의 범위를 Windows의 시스템 전체 오디오 처리로 적고, `README.md:176-223`은 베타 APK를 내는 Android 포트를 적습니다. 외부 기여자와 에이전트는 어느 쪽을 따라야 합니까? `CLAUDE.md`가 Android를 다뤄야 하는지, Android 베타의 변경을 네 파일 규칙대로 CHANGELOG에 적는지도 함께 묻습니다.
+5. **TD-145의 공용 표:** `spatial/`의 파일은 GPL-3.0-or-later이고 `runtime/ipc/SpatialBeacon.*`과 `Editor/widgets/SpatialFieldView.cpp`는 GPL-2.0-or-later입니다. 세 곳이 함께 읽을 bit 표와 좌표 변환을 어느 폴더에, 어느 라이선스로 둘 수 있습니까?
+6. **TD-48:** `docs/ArchitectureRoadmap.md:206-211`의 codec 모양은 새 codec에 강제하는 규칙입니까? 그 뒤에 들어온 Dither와 SpatialObjects가 따르지 않았습니다.
+7. **TD-78:** 릴리스가 실패했을 때 CHANGELOG의 절을 손으로 바로잡는 지금 방식을 받아들이고 닫습니까, 절과 태그를 견주는 검사를 더합니까?
+8. **설정 파일의 읽기 실패(TD-129):** `engine/ConfigurationFileReader.h:30`은 읽기 실패를 "failed-stream behavior"로 남겨 둔다고 적었습니다. 루트 파일이 열린 뒤 읽기에 실패하거나 16 MiB를 넘을 때 빈 설정을 게시하는 것까지 의도입니까? 같은 module에서 `decodeLines`는 Windows에서 CP_ACP로 물러나고 POSIX에서는 UTF-16LE BOM을 읽는데(C4), 이 차이도 의도인지 묻습니다.
+9. **ADR 번호:** `docs/adr/0002-android-port.md`와 `docs/adr/0002-machine-wide-registrations-into-per-user-install.md`가 같은 번호를 씁니다. 어느 쪽 번호를 바꿉니까? 이 감사는 `docs/adr/`를 건드리지 않았습니다.
+10. **TD-114의 나머지:** `HEAVY_REVERB_SHA256`이 비어 있으면 `Invoke-HeavyVstRealtime.ps1:375-376`은 알림만 찍고 내려받은 설치기를 돌립니다. 비밀이 없을 때 멈추지 않는 것은 의도입니까? 그 비밀이 지금 설정돼 있는지는 확인하지 못했습니다.
+11. **`sameContainer`:** 하위 감사 보고로는 이 함수가 `asioType`만 비교하므로, TD-81의 수정 뒤에는 32비트 그릇에 유효 24비트인 장치 형식이 32/32 후보를 가립니다(`asio/WasapiExclusiveTarget.cpp:40-43`, `:84-91`, 후보 넷을 고정한 `AsioTests.cpp:807`). 의도입니까? 실제 장치로는 확인하지 못했습니다.
+12. **`ARCHITECTURE_AUDIT.md`의 'Fine as is':** 이의 없습니다. TD-133은 `relay.c`의 사본을 합치자는 것이 아니고 고정한 릴리스와 견주는 검사를 더하자는 것이며, TD-165는 `ISkin`의 hook을 그대로 두고 기반만 부르는 재정의 둘만 지우자는 것입니다.
