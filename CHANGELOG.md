@@ -91,9 +91,7 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
   written even when the disk refused part of them. A conversion buffer in the
   installer that was one character short was corrected.
   ([#670](https://github.com/115dkk/EqualizerAPO-XT/pull/670))
-- **Android beta: plug-in sheets and installs.** While one plug-in
-  sheet is opening, a sheet that is already open can change and read its
-  values (two sheets still open one after the other), a failed read of the host's answer ends the
+- **Android beta: plug-in sheets and installs.** A failed read of the host's answer ends the
   session instead of leaving it out of step, a plug-in install that fails on a
   file operation records the error number in the log (the sentence on screen
   is unchanged), and the engine chooses the Linux or
