@@ -5,6 +5,7 @@
 */
 #include "AppUpdates.h"
 
+#include <QDebug>
 #include <QGuiApplication>
 #include <QJniEnvironment>
 #include <QJniObject>
@@ -52,6 +53,7 @@ AppUpdates::State stateFromName(const QString& name)
 {
 	using State = AppUpdates::State;
 	static const struct { const char* name; State state; } names[] = {
+		{ "idle", State::Idle },
 		{ "checking", State::Checking }, { "upToDate", State::UpToDate }, { "available", State::Available },
 		{ "downloading", State::Downloading }, { "ready", State::Ready }, { "needsPermission", State::NeedsPermission },
 		{ "installing", State::Installing }, { "failed", State::Failed }, { "unsupported", State::Unsupported },
@@ -61,6 +63,7 @@ AppUpdates::State stateFromName(const QString& name)
 		if (name == QLatin1String(entry.name))
 			return entry.state;
 	}
+	qWarning() << "Unknown UpdateBridge state:" << name;
 	return State::Idle;
 }
 
