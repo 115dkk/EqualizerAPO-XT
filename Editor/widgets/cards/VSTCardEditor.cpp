@@ -228,7 +228,12 @@ VSTCardEditor::VSTCardEditor(std::unique_ptr<VstCardBackend> backend, bool stere
 
 	// The card draws what the session reports; the session never touches
 	// the card's widgets beyond the embed host it is handed.
-	connect(session.get(), &VstCardBackend::statusChanged, this, &VSTCardEditor::updateReferenceState);
+	connect(session.get(), &VstCardBackend::statusChanged, this, [this] {
+		// audit #669 TD-90: a panel fault can unload the instance without a loadFinished.
+		if (!session->loaded() && session->status().critical)
+			updateBusControls();
+		updateReferenceState();
+	});
 	connect(session.get(), &VstCardBackend::loadFinished, this, &VSTCardEditor::pluginLoadFinished);
 	connect(session.get(), &VstCardBackend::stateChanged, this, &VSTCardEditor::pluginStateChanged);
 	connect(session.get(), &VstCardBackend::automated, this, &VSTCardEditor::pluginStateChanged);

@@ -35,6 +35,8 @@ struct PanelOpenResult
 	// A refused format still allows the editor, but not an audio feed.
 	bool prepared = false;
 	bool processing = false;
+	// audit #669 TD-90: a setup fault leaves no usable instance. An editor refusal does.
+	bool detached = false;
 };
 
 // audit #566 TD-32: prepare, restore, start the editor, take the lease.

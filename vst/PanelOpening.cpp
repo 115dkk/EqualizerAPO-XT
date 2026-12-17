@@ -25,6 +25,7 @@ PanelOpenResult openPanel(VSTPluginInstance& effect, const PanelProcessFormat& f
 	if (!broughtUp)
 	{
 		result.ending = PanelOpenResult::Ending::RestoreFaulted;
+		result.detached = broughtUp.containedByInstance;
 		return result;
 	}
 	// Not under the guard: the step is the caller's own code and may build

@@ -40,6 +40,7 @@
 #include "Editor/helpers/PluginLoadQueue.h"
 #include "Editor/widgets/cards/VSTAutomatedRead.h"
 #include "Editor/widgets/cards/VSTPanelIntent.h"
+#include "vst/PanelOpening.h"
 #include "vst/VSTPluginInstance.h"
 #include "vst/VSTPluginLibrary.h"
 
@@ -204,13 +205,15 @@ private:
 	void markPanelOpen();
 	void clearPanelMarker();
 	void reportSkippedPanelRestore();
-	void reportPanelCrash();
+	void setLoadFailed();
+	void reportPanelCrash(const vst::PanelOpenResult& result);
 
 	void checkLibraryAccess();
 	LibraryAccessProbe libraryAccess;
 	Row row;
 	std::shared_ptr<VSTPluginLibrary> pluginLibrary;
 	VSTPluginInstancePtr effect;
+	vst::FaultKey loadedKey;
 	std::wstring currentChunkData;
 	std::unordered_map<std::wstring, float> currentParamMap;
 	VSTPluginInstance::WritableParameterValues committedWritableParameters;

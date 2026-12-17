@@ -6,7 +6,21 @@
 
 #pragma once
 
+#include "vst/FaultQuarantine.h"
+#include "vst/PanelOpening.h"
 #include "vst/PluginCallGuard.h"
+
+// audit #669 TD-90: the session owns the wrapper, but a detached wrapper
+// has no plug-in left. The panel may restore edits made since the load.
+inline bool discardDetachedPanelInstance(const vst::PanelOpenResult& result, VSTPluginInstancePtr& effect,
+	const vst::FaultKey& loadedKey, const std::wstring& chunk, const std::unordered_map<std::wstring, float>& parameters)
+{
+	if (!result.detached)
+		return false;
+	effect.reset();
+	loadedKey.withState({chunk, parameters}).record();
+	return true;
+}
 
 // Widget-free so the same boundary used by both panel hosts is testable.
 template<class Call>

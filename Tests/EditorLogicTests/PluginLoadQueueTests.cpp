@@ -6,6 +6,8 @@
 
 #include "EditorLogicTestSupport.h"
 #include "Editor/helpers/PluginLoadQueue.h"
+#include "Editor/helpers/VstPanelCall.h"
+#include "vst/PanelOpening.h"
 #include "../HybridConvTests/Vst3ModuleFault.h"
 
 #include <QCoreApplication>
@@ -86,6 +88,54 @@ TEST_CASE(EditorLogicTests, rebuildingRowsInitializesAFaultingPluginOnlyOncePerS
 	expectEqual(attempts(), 3, "changing just a parameter allows a retry");
 }
 #endif
+
+TEST_CASE(EditorLogicTests, panelFaultsUnloadTheInstanceButAnEditorRefusalKeepsIt)
+{
+	for (const wchar_t* mode : {testvst3::mode::throwPrepare, L"RestoreThrows.vst3", L"EditorRefuses.vst3"})
+	{
+		const bool prepareFault = mode == testvst3::mode::throwPrepare;
+		const bool restoreFault = std::wstring(mode) == L"RestoreThrows.vst3";
+		const auto bundle = test::prepareVst3Bundle(pathutil::exeDirectory(), L"TestVst3PluginModule.vst3",
+			(std::wstring(L"Panel-") + mode).c_str(), mode);
+		requireTrue(!bundle.empty(), "the panel fixture is staged");
+		const auto library = VSTPluginLibrary::getInstance(bundle);
+		auto load = PluginLoadQueue::loadNow(library, {L"original", {}});
+		auto effect = load.createInstance(library);
+		requireTrue(effect != nullptr, "the row starts with a loaded instance");
+		VSTPluginInstance::ProcessingLease lease;
+		bool editorCalled = false;
+		const auto result = vst::openPanel(*effect, {}, {
+			[&] {
+				if (restoreFault)
+					throw std::runtime_error("panel restore failed");
+			},
+			[&] { editorCalled = true; return false; }}, lease);
+		discardDetachedPanelInstance(result, effect, load.key, L"edited", {{L"Gain", 0.5f}});
+		const auto file = ConfigFileReference::library(L"", bundle, L"");
+		const vst::FaultKey panelKey(file.path, L"edited", {{L"Gain", 0.5f}});
+		expectFalse(load.key.quarantined(), "the earlier state stays usable");
+		if (prepareFault || restoreFault)
+		{
+			expectFalse(editorCalled || result.processing, "a fault precedes the editor and the processing lease");
+			expectTrue(effect == nullptr, "a detached panel instance no longer counts as loaded");
+			expectTrue(panelKey.quarantined(), "the row quarantines the state requested for this panel");
+			auto retry = PluginLoadQueue::loadNow(library, {L"edited", {{L"Gain", 0.5f}}});
+			expectFalse(static_cast<bool>(retry.createInstance(library)), "the next click cannot recreate the faulting instance");
+			if (prepareFault)
+			{
+				const auto teardowns = reinterpret_cast<int (*)()>(GetProcAddress(GetModuleHandleW(mode), "GetFaultedTeardownCount"));
+				requireTrue(teardowns != nullptr, "the fixture counts calls after a setup fault");
+				expectEqual(teardowns(), 0, "discarding the wrapper does not terminate or release the faulted component");
+			}
+		}
+		else
+		{
+			expectTrue(editorCalled && result.ending == vst::PanelOpenResult::Ending::EditorRefused,
+				"an editor refusal remains distinguishable");
+			expectTrue(effect != nullptr && !panelKey.quarantined(), "a refused editor keeps its usable instance");
+		}
+	}
+}
 
 TEST_CASE(EditorLogicTests, testPluginLoadsDeliverInOrderAndShutdownCancelsHeldRequests)
 {

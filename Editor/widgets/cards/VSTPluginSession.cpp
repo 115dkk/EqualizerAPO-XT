@@ -38,7 +38,6 @@
 #include "Editor/helpers/VstPanelCall.h"
 #include "Editor/helpers/VstPanelCrashMarker.h"
 #include "vst/VSTStateSemantic.h"
-#include "vst/PanelOpening.h"
 
 using std::unordered_map;
 using std::wstring;
@@ -215,6 +214,7 @@ void VSTPluginSession::applyLoadResult(PluginLoadQueue::Result load)
 	const bool card = row == Row::Card;
 	currentStatus = Status();
 	effect = load.createInstance(pluginLibrary);
+	loadedKey = std::move(load.key);
 	const auto result = load.status;
 	if (!AbstractLibrary::succeeded(result))
 	{
@@ -231,7 +231,7 @@ void VSTPluginSession::applyLoadResult(PluginLoadQueue::Result load)
 				currentStatus.text = QCoreApplication::translate("VSTPluginFilterGUI", "File not found.");
 			break;
 		case AbstractLibrary::InitializeResult::LoadingFailed:
-			currentStatus.text = QCoreApplication::translate("VSTPluginFilterGUI", "Library could not be loaded.");
+			setLoadFailed();
 			break;
 		case AbstractLibrary::InitializeResult::FunctionsMissing:
 			currentStatus.text = QCoreApplication::translate("VSTPluginFilterGUI", "Library does not contain needed functions.");
@@ -441,7 +441,7 @@ void VSTPluginSession::openDialog(QWidget* dialogParent)
 	{
 		// Same report as a failed embed, instead of an empty dialog.
 		previewFeeder.stop();
-		reportPanelCrash();
+		reportPanelCrash(result);
 		return;
 	}
 	if (feed && result.prepared)
@@ -522,7 +522,7 @@ bool VSTPluginSession::setEmbedded(bool enable, QWidget* host)
 			previewFeeder.stop();
 			isEmbedded = false;
 			clearPanelMarker();
-			reportPanelCrash();
+			reportPanelCrash(result);
 		}
 	}
 	else
@@ -774,8 +774,22 @@ void VSTPluginSession::reportSkippedPanelRestore()
 	emit statusChanged();
 }
 
-void VSTPluginSession::reportPanelCrash()
+void VSTPluginSession::setLoadFailed()
 {
+	currentStatus = Status();
+	currentStatus.critical = true;
+	currentStatus.text = QCoreApplication::translate("VSTPluginFilterGUI", "Library could not be loaded.");
+}
+
+void VSTPluginSession::reportPanelCrash(const vst::PanelOpenResult& result)
+{
+	if (discardDetachedPanelInstance(result, effect, loadedKey, currentChunkData, currentParamMap))
+	{
+		automatedRead = VSTAutomatedRead();
+		setLoadFailed();
+		emit statusChanged();
+		return;
+	}
 	currentStatus.critical = true;
 	currentStatus.libraryMissing = false;
 	currentStatus.text = QCoreApplication::translate("VSTPluginFilterGUI", "Plugin crashed when opening panel.");
