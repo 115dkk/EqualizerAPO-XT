@@ -139,7 +139,7 @@ set(EAPO_ENGINE_SOURCES
     ${EAPO_ROOT}/runtime/ipc/SendRing.cpp
     ${EAPO_ROOT}/runtime/ipc/SendRingPosix.cpp
     ${EAPO_ROOT}/runtime/ipc/SendResampler.cpp
-    ${EAPO_ROOT}/runtime/memory/AlignedMemoryPosix.cpp
+    ${EAPO_ROOT}/runtime/memory/AlignedMemory.cpp
     ${EAPO_ROOT}/services/logging/LoggingPosix.cpp
     ${EAPO_ROOT}/services/registry/InMemoryRegistry.cpp
     ${EAPO_ROOT}/services/registry/RegistrySettings.cpp

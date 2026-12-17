@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include <cstdint>
 #include <istream>
 #include <iterator>
 #include "services/security/ConfigFileReference.h"
@@ -20,6 +21,18 @@
 #include <vector>
 
 class FileSharingRetryPolicy;
+
+namespace configfile
+{
+inline constexpr uint64_t kMaximumConfigurationBytes = 16ull * 1024 * 1024;
+
+inline std::wstring configurationSizeProblem(const std::wstring& path, uint64_t bytes)
+{
+	return L"The configuration file \"" + path + L"\" is "
+		+ std::to_wstring(bytes) + L" bytes; the limit is "
+		+ std::to_wstring(kMaximumConfigurationBytes) + L" bytes";
+}
+}
 
 class ConfigurationFileReader
 {

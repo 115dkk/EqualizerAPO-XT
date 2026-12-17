@@ -17,15 +17,6 @@
 
 namespace
 {
-constexpr uint64_t kMaximumConfigurationBytes = 16ull * 1024 * 1024;
-
-std::wstring configurationSizeProblem(const std::wstring& path, uint64_t bytes)
-{
-	return L"The configuration file \"" + path + L"\" is "
-		+ std::to_wstring(bytes) + L" bytes; the limit is "
-		+ std::to_wstring(kMaximumConfigurationBytes) + L" bytes";
-}
-
 bool configurationFileSize(HANDLE file, uint64_t& bytes)
 {
 	LARGE_INTEGER size = {};
@@ -47,7 +38,7 @@ bool readBytesHandle(HANDLE file, std::string& bytes)
 	uint64_t fileBytes = 0;
 	if (!configurationFileSize(file, fileBytes))
 		return false;
-	if (fileBytes > kMaximumConfigurationBytes)
+	if (fileBytes > configfile::kMaximumConfigurationBytes)
 	{
 		SetLastError(ERROR_FILE_TOO_LARGE);
 		return false;
@@ -73,9 +64,9 @@ bool readBytesHandle(HANDLE file, std::string& bytes)
 ConfigurationFileReader::ReadResult readHandle(HANDLE file, const std::wstring& path)
 {
 	uint64_t fileBytes = 0;
-	if (configurationFileSize(file, fileBytes) && fileBytes > kMaximumConfigurationBytes)
+	if (configurationFileSize(file, fileBytes) && fileBytes > configfile::kMaximumConfigurationBytes)
 	{
-		LogFStatic(L"%s", configurationSizeProblem(path, fileBytes).c_str());
+		LogFStatic(L"%s", configfile::configurationSizeProblem(path, fileBytes).c_str());
 		return {makeFailedStream(), ERROR_SUCCESS, ERROR_FILE_TOO_LARGE};
 	}
 
@@ -159,9 +150,9 @@ ConfigFileReference::Target ConfigurationFileReader::judgeWithRetry(const std::w
 		{
 			uint64_t fileBytes = 0;
 			if (configurationFileSize(target.path.leaf(), fileBytes)
-				&& fileBytes > kMaximumConfigurationBytes)
+				&& fileBytes > configfile::kMaximumConfigurationBytes)
 			{
-				target.refusal = configurationSizeProblem(target.path.path(), fileBytes);
+				target.refusal = configfile::configurationSizeProblem(target.path.path(), fileBytes);
 				return target;
 			}
 		}

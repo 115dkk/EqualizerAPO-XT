@@ -20,10 +20,8 @@
 #include "stdafx.h"
 #include <atomic>
 #include <limits>
-#define WIN32_LEAN_AND_MEAN
-#include <windows.h>
-#include <malloc.h>
-#ifdef _DEBUG
+#include "platform/AlignedAllocation.h"
+#if defined(_WIN32) && defined(_DEBUG)
 #include <crtdbg.h>
 #endif
 
@@ -52,7 +50,7 @@ void* AlignedMemory::alloc(size_t size)
 	{
 		if (remaining == 0)
 		{
-			LogFStatic(L"Injected allocation failure for %Iu bytes.", size);
+			LogFStatic(L"Injected allocation failure for %zu bytes.", size);
 			return nullptr;
 		}
 		if (allocationFailureCountdown.compare_exchange_weak(
@@ -60,14 +58,14 @@ void* AlignedMemory::alloc(size_t size)
 			break;
 	}
 
-#ifdef _DEBUG
+#if defined(_WIN32) && defined(_DEBUG)
 	void* memory = _aligned_malloc_dbg(size, 16, __FILE__, __LINE__);
 #else
-	void* memory = _aligned_malloc(size, 16);
+	void* memory = platform::allocateAligned(size, 16);
 #endif
 	if (memory == nullptr)
 	{
-		LogFStatic(L"Allocation of %Iu bytes failed.", size);
+		LogFStatic(L"Allocation of %zu bytes failed.", size);
 		return nullptr;
 	}
 
@@ -108,9 +106,9 @@ void AlignedMemory::free(void* ptr)
 	if (ptr != nullptr)
 		completedFreeCount.fetch_add(1, std::memory_order_relaxed);
 
-#ifdef _DEBUG
+#if defined(_WIN32) && defined(_DEBUG)
 	_aligned_free_dbg(ptr);
 #else
-	_aligned_free(ptr);
+	platform::freeAligned(ptr);
 #endif
 }

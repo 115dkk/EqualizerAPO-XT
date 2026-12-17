@@ -17,8 +17,6 @@
 
 namespace
 {
-constexpr uint64_t maximumConfigurationBytes = 16ull * 1024 * 1024;
-
 std::stringstream failedStream()
 {
 	std::stringstream stream;
@@ -40,7 +38,7 @@ bool readFile(platform::FileHandle file, std::string& bytes)
 	uint64_t length = 0;
 	if (!sizeOf(file, length))
 		return false;
-	if (length > maximumConfigurationBytes)
+	if (length > configfile::kMaximumConfigurationBytes)
 	{
 		errno = EFBIG;
 		return false;
@@ -127,11 +125,9 @@ ConfigFileReference::Target ConfigurationFileReader::judgeWithRetry(const std::w
 	if (target)
 	{
 		uint64_t bytes = 0;
-		if (sizeOf(target.path.leaf(), bytes) && bytes > maximumConfigurationBytes)
+		if (sizeOf(target.path.leaf(), bytes) && bytes > configfile::kMaximumConfigurationBytes)
 		{
-			target.refusal = L"The configuration file \"" + target.path.path() + L"\" is "
-				+ std::to_wstring(bytes) + L" bytes; the limit is "
-				+ std::to_wstring(maximumConfigurationBytes) + L" bytes";
+			target.refusal = configfile::configurationSizeProblem(target.path.path(), bytes);
 		}
 	}
 	return target;
