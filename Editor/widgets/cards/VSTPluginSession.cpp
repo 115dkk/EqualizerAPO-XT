@@ -405,6 +405,16 @@ void VSTPluginSession::finishPendingReplacement()
 	{
 		currentChunkData.clear();
 		currentParamMap.clear();
+		// The load was judged with the settings of the plug-in this one replaces.
+		// What the panel will restore is the empty state: if this plug-in already
+		// faulted with it, stop here, before a panel prepares it again. The
+		// instance is alive and nothing borrows it yet, so it is destroyed normally.
+		if (effect != nullptr && loadedKey.withState({currentChunkData, currentParamMap}).quarantined())
+		{
+			effect.reset();
+			setLoadFailed();
+			emit statusChanged();
+		}
 	}
 	replacementOldId = 0;
 }
