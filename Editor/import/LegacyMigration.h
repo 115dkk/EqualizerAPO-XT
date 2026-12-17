@@ -24,6 +24,7 @@
 
 class QWidget;
 class IRegistry;
+namespace winutil { struct ElevatedLauncher; }
 
 namespace EqAPO::Import
 {
@@ -79,6 +80,8 @@ public:
     static std::wstring prepareHookStep(const std::wstring& exeDir, const IRegistry& registry,
         Handoff* details = nullptr);
     static std::wstring prepareHookStep(const std::wstring& exeDir, Handoff* details = nullptr);
+	static int launchHookAndWait(winutil::ElevatedLauncher& launcher, const std::wstring& executable,
+		std::vector<std::wstring> arguments, const Handoff& details);
     static Handoff parseHandoff(const std::vector<std::wstring>& arguments);
     static void runElevatedHookStep(const std::wstring& exeDir, const Handoff& handoff);
     static bool recordPreparedHookStep(const Handoff& handoff, IRegistry& registry,

@@ -5,6 +5,10 @@
 */
 
 #include "LegacyMigration.h"
+#include "platform/windows/CommandLineQuoting.h"
+#include "platform/windows/ElevatedLaunch.h"
+#include "services/install/InstallWaitBudget.h"
+#include "services/logging/TaggedLogger.h"
 #include "services/registry/RegistryPaths.h"
 #include "services/settings/EditorSettings.h"
 #include "LegacyMigrationPolicy.h"
@@ -331,6 +335,45 @@ std::wstring LegacyMigration::prepareHookStep(const std::wstring& exeDir, const 
         details->migratedFiles = std::to_wstring(outcome.filesCopied);
     }
     return outcome.action;
+}
+
+int LegacyMigration::launchHookAndWait(winutil::ElevatedLauncher& launcher, const std::wstring& executable,
+	std::vector<std::wstring> arguments, const Handoff& details)
+{
+	constexpr logging::TaggedLogger logLine(L"Editor");
+	// Last occurrence wins on the elevated side, so an incoming value cannot
+	// override the environment of the process actually requesting elevation.
+	if (details.localAppData)
+	{
+		arguments.push_back(L"--caller-localappdata");
+		arguments.push_back(*details.localAppData);
+		arguments.push_back(L"--caller-migration-outcome");
+		arguments.push_back(details.outcome);
+		arguments.push_back(L"--caller-migrated-from");
+		arguments.push_back(details.migratedFrom);
+		arguments.push_back(L"--caller-migrated-files");
+		arguments.push_back(details.migratedFiles);
+		arguments.push_back(L"--caller-install-grants-prepared");
+		arguments.push_back(details.installGrantsPrepared ? L"1" : L"0");
+	}
+	std::wstring parameters = winutil::joinCommandLineArguments(arguments);
+
+	auto launch = winutil::launchElevated(launcher, executable, parameters, true);
+	if (!launch.started)
+	{
+		logLine(L"ERR", L"ShellExecuteEx(runas) failed (gle=%lu)", launch.error);
+		return launch.error == ERROR_CANCELLED ? 1223 : 1;
+	}
+	if (!launch.process)
+		return 1;
+	if (launcher.wait(launch.process.get(), installwait::remaining(INFINITE)) != WAIT_OBJECT_0)
+	{
+		logLine(L"ERR", L"Elevated install hook wait reached its deadline or failed");
+		return 1;
+	}
+	DWORD exitCode = 1;
+	launcher.readExitCode(launch.process.get(), &exitCode);
+	return static_cast<int>(exitCode);
 }
 
 LegacyMigration::Handoff LegacyMigration::parseHandoff(const std::vector<std::wstring>& arguments)
