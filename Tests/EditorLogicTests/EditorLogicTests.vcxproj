@@ -64,7 +64,7 @@
       <PreprocessorDefinitions>UNICODE;_UNICODE;QT_CORE_LIB;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <Link>
-      <AdditionalDependencies>Dbghelp.lib;Qt6Core.lib;Qt6Gui.lib;Qt6Widgets.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>UIAutomationCore.lib;Dbghelp.lib;Qt6Core.lib;Qt6Gui.lib;Qt6Widgets.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
   <!-- Tests.props turns SDLCheck on for every suite. This one includes Qt's
@@ -83,6 +83,12 @@
     <EapoRuntimeFile Include="$(QT_ROOT)\bin\Qt6Core.dll" />
     <EapoRuntimeFile Include="$(QT_ROOT)\bin\Qt6Gui.dll" />
     <EapoRuntimeFile Include="$(QT_ROOT)\bin\Qt6Widgets.dll" />
+  </ItemGroup>
+  <!-- audit #669 TD-68: PluginLoadQueue uses Qt's GUI thread pool. Match
+       qmake's gui-private directories without pinning another SDK version. -->
+  <ItemGroup>
+    <QtPrivateHeader Include="$(QT_ROOT)\include\QtCore\*\QtCore\private\qcoreapplication_p.h" />
+    <QtPrivateHeader Include="$(QT_ROOT)\include\QtGui\*\QtGui\private\qguiapplication_p.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="EditorLogicTests.cpp" />
@@ -114,7 +120,11 @@
     <ClInclude Include="..\..\Editor\helpers\TroubleshootingNotices.h" />
     <ClCompile Include="PanelMonitorGateTests.cpp" />
     <ClCompile Include="PluginUiThreadBridgeTests.cpp" />
+    <ClCompile Include="PluginLoadQueueTests.cpp" />
     <ClCompile Include="..\..\Editor\helpers\PluginUiThreadBridge.cpp" />
+    <ClCompile Include="..\..\Editor\helpers\PluginLoadQueue.cpp">
+      <AdditionalIncludeDirectories>@(QtPrivateHeader->'%(RootDir)%(Directory)..\..');@(QtPrivateHeader->'%(RootDir)%(Directory)..');%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
     <ClCompile Include="..\..\Editor\helpers\BackgroundProbe.cpp" />
     <ClCompile Include="InfrastructureTests.cpp" />
     <ClCompile Include="..\..\Editor\EditorGateArguments.cpp" />
@@ -227,6 +237,7 @@
     <ClInclude Include="..\..\Editor\skins\SkinThemeData.h" />
     <ClInclude Include="..\..\Editor\import\ImportManifest.h" />
     <ClInclude Include="..\..\Editor\helpers\PluginUiThreadBridge.h" />
+    <ClInclude Include="..\..\Editor\helpers\PluginLoadQueue.h" />
     <ClInclude Include="..\..\Editor\helpers\BackgroundProbe.h" />
     <ClInclude Include="..\..\Editor\helpers\VstChunkScan.h" />
     <ClInclude Include="..\..\Editor\helpers\VstChunkState.h" />
