@@ -2003,6 +2003,37 @@ namespace
 		host.disposeBuffers();
 	}
 
+	TEST_CASE(AsioTests, testLosingTheRecorderAtPacketSizeStopsBothDevicesAndRequestsOneReset)
+	{
+		auto player = std::make_unique<asiotest::FakeEndpointClient>(5);
+		auto recorder = std::make_unique<asiotest::FakeEndpointClient>(5);
+		auto* playback = player.get();
+		auto* recording = recorder.get();
+		recorder->setCapturePackets(true);
+		auto render = fakeRenderSetup(std::move(player), 256);
+		auto capture = fakeRenderSetup(std::move(recorder), 256);
+		render.containerId.Data1 = 1;
+		capture.containerId.Data1 = 2;
+		eapo::asio::WasapiExclusiveTarget target(std::move(render), std::move(capture));
+		asiotest::HostStub::Options options;
+		options.sampleType = ASIOSTFloat32LSB;
+		asiotest::HostStub host(options);
+		host.openChannels(2, 2);
+		harness.requireEqual(target.init(nullptr), ASIOTrue, "the two devices initialize");
+		harness.requireEqual(host.createBuffers(&target, 256), ASE_OK, "their stream buffers open");
+		harness.requireEqual(target.start(), ASE_OK, "the two-device stream starts");
+		recording->invalidateRecorder();
+		const bool stopped = waitUntil([&] {return playback->stopped() && recording->stopped();}, 20000);
+		target.stop();
+		harness.expect(stopped, "losing the recorder stops both devices before the host calls stop");
+		harness.expectEqual(host.resetRequests(), 1ul, "recorder loss asks the ASIO host to reset once");
+		char message[eapo::asio::errorMessageBytes] = {};
+		target.getErrorMessage(message);
+		harness.expectEqual(std::string(message), std::string("The device went away; it may have been unplugged"),
+			"recorder loss reports the lost device");
+		host.disposeBuffers();
+	}
+
 	TEST_CASE(AsioTests, testWasapiEndpointClientDeviceLost)
 	{
 		auto endpoint = std::make_unique<asiotest::FakeEndpointClient>(2, 4);

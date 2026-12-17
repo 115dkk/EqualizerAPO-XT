@@ -1604,8 +1604,17 @@ namespace eapo::asio
 		// With two devices the drain is one arrival for the follower (#575).
 		wasapi::CaptureArrival arrival;
 		UINT32 packet = 0;
-		while (SUCCEEDED(port.endpoint->getNextPacketSize(&packet)) && packet > 0)
+		for (;;)
 		{
+			const HRESULT sized = port.endpoint->getNextPacketSize(&packet);
+			if (FAILED(sized))
+			{
+				// audit #669 TD-122: a recorder that went away can fail here first.
+				noteDeviceResult(sized);
+				break;
+			}
+			if (packet == 0)
+				break;
 			BYTE* data = nullptr;
 			UINT32 frames = 0;
 			DWORD flags = 0;
