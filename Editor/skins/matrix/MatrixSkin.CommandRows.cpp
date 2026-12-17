@@ -75,7 +75,9 @@ QString matrixBusLetter(const QString& type)
 	case FilterCardKind::Dither:
 		return QStringLiteral("T");
 	case FilterCardKind::SpatialObjects:
-		return QStringLiteral("O");
+		// Not "O": beside the line number in the board's mono face it reads
+		// as a zero ("O52" as "052").
+		return QStringLiteral("A");
 	case FilterCardKind::SubwooferRouting:
 		return QStringLiteral("W");
 	case FilterCardKind::Hilbert:
