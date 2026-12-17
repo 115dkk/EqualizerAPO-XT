@@ -288,6 +288,26 @@ TEST_CASE(PluginFolderTests, windowsFolderInstallListAndRemove)
 	harness.expect(folder.entries().empty(), "removed Windows entries no longer list");
 }
 
+TEST_CASE(PluginFolderTests, installDistinguishesTakenNamesFromInvalidSources)
+{
+	TemporaryFolder temp;
+	const auto directory = temp.path / "plugins";
+	PluginFolder folder(directory.string());
+	const auto taken = directory / "Same.so";
+	writeBytes(taken, {42});
+	const auto collision = folder.install(stage(folder, elf("libc.so")), "Same.so");
+	harness.expect(collision.problem == InstallProblem::NameTaken && fs::file_size(taken) == 1,
+		"a taken name reports NameTaken without replacing the unmanaged file");
+	const fs::path staging(folder.stagingDirectory());
+	const auto subdirectory = staging / "directory";
+	const auto fifo = staging / "fifo";
+	fs::create_directory(subdirectory);
+	harness.require(mkfifo(fifo.c_str(), 0600) == 0, "create staged FIFO");
+	for (const auto& path : {subdirectory, fifo})
+		harness.expect(folder.install(path.string(), "Picked.so").problem == InstallProblem::BadSource
+			&& fs::exists(path), "a staged directory or FIFO reports BadSource and is not consumed");
+}
+
 TEST_CASE(PluginFolderTests, absentParentCreatesNothing)
 {
 	TemporaryFolder temp;

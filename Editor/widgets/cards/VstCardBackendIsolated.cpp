@@ -14,6 +14,7 @@
 #include "VstParameterPanel.h"
 #include "filters/VSTPluginCommand.h"
 #include "phone/AndroidVstHostEdit.h"
+#include "services/logging/Logging.h"
 #include "vst/isolated/EditSession.h"
 #include "vst/isolated/PluginFile.h"
 #include "vst/isolated/StateCodec.h"
@@ -44,6 +45,19 @@ using editbridge::BridgeReply;
 using editwire::ReplyStatus;
 
 constexpr size_t maximumStateBytes = size_t{16} << 20;
+
+void logLoadException(const QString& file)
+{
+	try { throw; }
+	catch (const std::exception& error)
+	{
+		LogFStatic(L"[Editor] plug-in load failed for %ls: %hs", file.toStdWString().c_str(), error.what());
+	}
+	catch (...)
+	{
+		LogFStatic(L"[Editor] plug-in load failed for %ls: unknown exception", file.toStdWString().c_str());
+	}
+}
 
 bool hasStatus(const BridgeReply& reply, ReplyStatus status)
 {
@@ -558,6 +572,7 @@ public:
 					}
 					catch (...)
 					{
+						logLoadException(file);
 						prepared = target->failWindows(windowsFailure(u"The plug-in could not be loaded."));
 					}
 				}
@@ -626,6 +641,7 @@ public:
 				}
 				catch (...)
 				{
+					logLoadException(file);
 					target->resetSessions();
 					result.error = "The plug-in could not be loaded.";
 				}

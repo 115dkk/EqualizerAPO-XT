@@ -30,7 +30,9 @@ enum class InstallProblem
 	GlibcNotSupported,
 	WindowsNotSupported,
 	TooLarge,
-	FolderNotWritable
+	FolderNotWritable,
+	NameTaken,
+	BadSource
 };
 struct InstallOptions { bool glibc = false; };
 struct InstallResult { InstallProblem problem = InstallProblem::None; PluginEntry entry; };

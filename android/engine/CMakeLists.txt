@@ -374,6 +374,8 @@ if(ANDROID)
 endif()
 
 add_executable(PluginFolderTests
+    ${EAPO_ROOT}/services/logging/LoggingPosix.cpp
+    ${EAPO_ROOT}/text/WideString.cpp
     ${EAPO_ROOT}/vst/isolated/PluginFile.cpp
     ${EAPO_ROOT}/vst/isolated/PluginFolder.cpp
     ${EAPO_ROOT}/vst/isolated/IsolatedVstRuntime.cpp
