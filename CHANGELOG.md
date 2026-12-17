@@ -14,6 +14,17 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+- **New option: reload plug-ins that crashed while processing.** Since
+  v2.106.2 a VST plug-in that crashed is not loaded again until its settings
+  or its file change or the audio service restarts. Turn on
+  **Troubleshooting > Reload plug-ins that crashed while processing** in the
+  Editor to have one that crashed while processing audio loaded again whenever
+  the configuration changes, as earlier releases did. It is off by default:
+  each reload leaves the crashed copy's memory in the audio service until the
+  service restarts. It does not apply to a plug-in that crashed while it was
+  loading, or to one that crashed before the option was turned on.
+  (#PR)
+
 ## v2.106.2 — 2026-12-17
 
 - **Android beta: its changes are recorded here from now on.** The Android
@@ -45,11 +56,6 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
   Checked with test plug-ins that crash at each of those calls; not checked
   inside a real `audiodg.exe`.
   ([#670](https://github.com/115dkk/EqualizerAPO-XT/pull/670))
-- **You can retry VST plug-ins that crash while processing audio.** Turn on
-  **Troubleshooting > Reload plug-ins that crashed while processing** in the
-  Editor to load a fresh copy whenever the configuration changes. This is off
-  by default. Each crashed copy keeps its memory until the audio service
-  restarts. The option does not apply to crashes during startup. (#PR)
 - **A configuration file that cannot be read keeps the running configuration.**
   When `config.txt` failed to read after it was opened, or was larger than
   16 MiB, the engine applied an empty configuration and the sound went back to
