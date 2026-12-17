@@ -14,6 +14,13 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+- **Android beta: two plug-in import failures now say what went wrong.** When
+  an import stopped because another file already had the plug-in's name, or
+  because the file name had no letters or digits the app could use, the sheet
+  said "The plug-in folder could not be changed." It now names the cause and
+  says to rename the file and import it again.
+  ([#PRNUM](https://github.com/115dkk/EqualizerAPO-XT/pull/PRNUM))
+
 ## v2.107.0 — 2026-12-17
 
 - **New option: reload plug-ins that crashed while processing.** Since

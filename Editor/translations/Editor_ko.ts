@@ -4780,14 +4780,14 @@ This folder is now the one the audio pipeline reads. The previous folder is no l
 <context>
     <name>VSTCardEditor</name>
     <message>
-        <location filename="../widgets/cards/VSTCardEditor.cpp" line="586"/>
-        <location filename="../widgets/cards/VSTCardEditor.cpp" line="692"/>
+        <location filename="../widgets/cards/VSTCardEditor.cpp" line="591"/>
+        <location filename="../widgets/cards/VSTCardEditor.cpp" line="697"/>
         <source>Select VST plugin</source>
         <translation>VST 플러그인 선택</translation>
     </message>
     <message>
         <location filename="../widgets/cards/VSTCardEditor.cpp" line="131"/>
-        <location filename="../widgets/cards/VSTCardEditor.cpp" line="748"/>
+        <location filename="../widgets/cards/VSTCardEditor.cpp" line="753"/>
         <source>Open panel</source>
         <translation>패널 열기</translation>
     </message>
@@ -4838,7 +4838,7 @@ This folder is now the one the audio pipeline reads. The previous folder is no l
         <translation type="vanished">초기화 중 플러그인이 충돌했습니다.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTCardEditor.cpp" line="469"/>
+        <location filename="../widgets/cards/VSTCardEditor.cpp" line="474"/>
         <source>No plugin selected</source>
         <translation>선택된 플러그인 없음</translation>
     </message>
@@ -4847,12 +4847,12 @@ This folder is now the one the audio pipeline reads. The previous folder is no l
         <translation type="vanished">오디오 서비스가 읽을 수 없습니다</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTCardEditor.cpp" line="585"/>
+        <location filename="../widgets/cards/VSTCardEditor.cpp" line="590"/>
         <source>Locate...</source>
         <translation>위치 찾기...</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTCardEditor.cpp" line="586"/>
+        <location filename="../widgets/cards/VSTCardEditor.cpp" line="591"/>
         <source>Locate the missing plugin library</source>
         <translation>누락된 플러그인 라이브러리 위치 찾기</translation>
     </message>
@@ -4893,7 +4893,7 @@ This folder is now the one the audio pipeline reads. The previous folder is no l
         <translation>구형 &apos;스테레오 입력&apos; 옵션을 Input Stereo, Output Auto로 읽었습니다. 저장할 때에도 이 형태로 기록됩니다.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTCardEditor.cpp" line="692"/>
+        <location filename="../widgets/cards/VSTCardEditor.cpp" line="697"/>
         <source>VST plugins (*.dll *.vst3)</source>
         <translation>VST 플러그인 (*.dll *.vst3)</translation>
     </message>
@@ -4902,7 +4902,7 @@ This folder is now the one the audio pipeline reads. The previous folder is no l
         <translation type="vanished">패널을 여는 중 플러그인이 충돌했습니다.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTCardEditor.cpp" line="748"/>
+        <location filename="../widgets/cards/VSTCardEditor.cpp" line="753"/>
         <source>Close panel</source>
         <translation type="unfinished">패널 닫기</translation>
     </message>
@@ -4915,7 +4915,7 @@ Change the file permissions or copy the files to the config directory.</source>
 파일 권한을 바꾸거나 구성 디렉터리로 파일을 복사하세요.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTCardEditor.cpp" line="580"/>
+        <location filename="../widgets/cards/VSTCardEditor.cpp" line="585"/>
         <source>Loading plugin...</source>
         <translation>플러그인을 불러오는 중...</translation>
     </message>
@@ -4928,7 +4928,7 @@ Change the file permissions or copy the files to the config directory.</source>
 <context>
     <name>VSTPluginFilterGUI</name>
     <message>
-        <location filename="../widgets/cards/VSTPluginSession.cpp" line="774"/>
+        <location filename="../widgets/cards/VSTPluginSession.cpp" line="761"/>
         <source>The Editor closed unexpectedly while this plug-in&apos;s panel was open, so the panel was not reopened. Open it again from the card.</source>
         <translation>이 플러그인의 패널을 열어 둔 상태에서 편집기가 비정상적으로 종료되어, 이번에는 패널을 자동으로 열지 않았습니다. 카드에서 다시 열어 주세요.</translation>
     </message>
@@ -5015,32 +5015,32 @@ Change the file permissions or copy the files to the config directory.</source>
         <translation>입력/출력 레이아웃이 설정된 동안에는 쓸 수 없습니다.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTPluginSession.cpp" line="152"/>
+        <location filename="../widgets/cards/VSTPluginSession.cpp" line="147"/>
         <source>No file selected.</source>
         <translation>선택된 파일 없음.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTPluginSession.cpp" line="231"/>
+        <location filename="../widgets/cards/VSTPluginSession.cpp" line="229"/>
         <source>File not found.</source>
         <translation>파일을 찾을 수 없음.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTPluginSession.cpp" line="234"/>
+        <location filename="../widgets/cards/VSTPluginSession.cpp" line="770"/>
         <source>Library could not be loaded.</source>
         <translation>라이브러리를 로드할 수 없습니다.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTPluginSession.cpp" line="237"/>
+        <location filename="../widgets/cards/VSTPluginSession.cpp" line="235"/>
         <source>Library does not contain needed functions.</source>
         <translation>라이브러리에 필요한 함수가 없습니다.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTPluginSession.cpp" line="246"/>
+        <location filename="../widgets/cards/VSTPluginSession.cpp" line="244"/>
         <source>Library has the wrong architecture. Only %1-bit libraries are supported.</source>
         <translation>라이브러리의 아키텍처가 올바르지 않습니다. %1비트 라이브러리만 지원합니다.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTPluginSession.cpp" line="267"/>
+        <location filename="../widgets/cards/VSTPluginSession.cpp" line="263"/>
         <source>Plugin crashed during initialization.</source>
         <translation>초기화 중 플러그인이 충돌했습니다.</translation>
     </message>
@@ -5055,7 +5055,7 @@ Change the file permissions or copy the files to the config directory.</source>
         <translation>VST 플러그인 (*.dll *.vst3)</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTPluginSession.cpp" line="783"/>
+        <location filename="../widgets/cards/VSTPluginSession.cpp" line="811"/>
         <source>Plugin crashed when opening panel.</source>
         <translation>패널을 여는 중 플러그인이 충돌했습니다.</translation>
     </message>
@@ -5065,14 +5065,14 @@ Change the file permissions or copy the files to the config directory.</source>
         <translation>패널 닫기</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTPluginSession.cpp" line="584"/>
+        <location filename="../widgets/cards/VSTPluginSession.cpp" line="602"/>
         <source>The library is not readable by the audio service.
 Change the file permissions or copy the file to the VSTPlugins directory.</source>
         <translation>오디오 서비스가 이 라이브러리를 읽을 수 없습니다.
 파일 권한을 바꾸거나 VSTPlugins 디렉터리로 파일을 복사하세요.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTPluginSession.cpp" line="616"/>
+        <location filename="../widgets/cards/VSTPluginSession.cpp" line="634"/>
         <source>The plugin seemingly accesses these files not readable by the audio service:
 %0
 Change the file permissions or copy the files to the config directory.</source>
@@ -5376,13 +5376,23 @@ Change the file permissions or copy the files to the config directory.</source>
         <translation>플러그인 파일을 읽지 못했습니다.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VstPluginLibraryIsolated.cpp" line="588"/>
+        <location filename="../widgets/cards/VstPluginLibraryIsolated.cpp" line="585"/>
+        <source>Another file already uses this name. Rename the plug-in file and import it again.</source>
+        <translation>같은 이름의 다른 파일이 이미 있습니다. 플러그인 파일의 이름을 바꿔 다시 가져오세요.</translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/VstPluginLibraryIsolated.cpp" line="589"/>
+        <source>The file name has no letters or digits that can be used. Rename the plug-in file and import it again.</source>
+        <translation>파일 이름에 쓸 수 있는 글자나 숫자가 없습니다. 플러그인 파일의 이름을 바꿔 다시 가져오세요.</translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/VstPluginLibraryIsolated.cpp" line="591"/>
         <source>The plug-in folder could not be changed.</source>
         <translation>플러그인 폴더를 바꾸지 못했습니다.</translation>
     </message>
     <message>
         <location filename="../widgets/cards/VstPluginLibraryIsolated.cpp" line="394"/>
-        <location filename="../widgets/cards/VstPluginLibraryIsolated.cpp" line="590"/>
+        <location filename="../widgets/cards/VstPluginLibraryIsolated.cpp" line="593"/>
         <source>This is not a supported plug-in file.</source>
         <translation>지원하지 않는 플러그인 파일입니다.</translation>
     </message>

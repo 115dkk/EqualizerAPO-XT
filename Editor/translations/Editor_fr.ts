@@ -4756,14 +4756,14 @@ Voulez-vous exécuter l’application Device Selector (Sélecteur de périphéri
 <context>
     <name>VSTCardEditor</name>
     <message>
-        <location filename="../widgets/cards/VSTCardEditor.cpp" line="586"/>
-        <location filename="../widgets/cards/VSTCardEditor.cpp" line="692"/>
+        <location filename="../widgets/cards/VSTCardEditor.cpp" line="591"/>
+        <location filename="../widgets/cards/VSTCardEditor.cpp" line="697"/>
         <source>Select VST plugin</source>
         <translation>Sélectionner le plugin VST</translation>
     </message>
     <message>
         <location filename="../widgets/cards/VSTCardEditor.cpp" line="131"/>
-        <location filename="../widgets/cards/VSTCardEditor.cpp" line="748"/>
+        <location filename="../widgets/cards/VSTCardEditor.cpp" line="753"/>
         <source>Open panel</source>
         <translation>Ouvrir le panneau</translation>
     </message>
@@ -4814,7 +4814,7 @@ Voulez-vous exécuter l’application Device Selector (Sélecteur de périphéri
         <translation type="vanished">Le plugin a planté lors de l&apos;initialisation.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTCardEditor.cpp" line="469"/>
+        <location filename="../widgets/cards/VSTCardEditor.cpp" line="474"/>
         <source>No plugin selected</source>
         <translation>Aucun plugin sélectionné</translation>
     </message>
@@ -4823,12 +4823,12 @@ Voulez-vous exécuter l’application Device Selector (Sélecteur de périphéri
         <translation type="vanished">Illisible par le service audio</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTCardEditor.cpp" line="585"/>
+        <location filename="../widgets/cards/VSTCardEditor.cpp" line="590"/>
         <source>Locate...</source>
         <translation>Localiser...</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTCardEditor.cpp" line="586"/>
+        <location filename="../widgets/cards/VSTCardEditor.cpp" line="591"/>
         <source>Locate the missing plugin library</source>
         <translation>Localiser la bibliothèque de plugin manquante</translation>
     </message>
@@ -4869,7 +4869,7 @@ Voulez-vous exécuter l’application Device Selector (Sélecteur de périphéri
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTCardEditor.cpp" line="692"/>
+        <location filename="../widgets/cards/VSTCardEditor.cpp" line="697"/>
         <source>VST plugins (*.dll *.vst3)</source>
         <translation>Plugins VST (*.dll *.vst3)</translation>
     </message>
@@ -4878,7 +4878,7 @@ Voulez-vous exécuter l’application Device Selector (Sélecteur de périphéri
         <translation type="vanished">Le plugin a planté à l&apos;ouverture du panneau.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTCardEditor.cpp" line="748"/>
+        <location filename="../widgets/cards/VSTCardEditor.cpp" line="753"/>
         <source>Close panel</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4891,7 +4891,7 @@ Change the file permissions or copy the files to the config directory.</source>
 Modifiez les autorisations des fichiers ou copiez les fichiers dans le dossier de configuration.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTCardEditor.cpp" line="580"/>
+        <location filename="../widgets/cards/VSTCardEditor.cpp" line="585"/>
         <source>Loading plugin...</source>
         <translation>Chargement du plugin...</translation>
     </message>
@@ -4904,7 +4904,7 @@ Modifiez les autorisations des fichiers ou copiez les fichiers dans le dossier d
 <context>
     <name>VSTPluginFilterGUI</name>
     <message>
-        <location filename="../widgets/cards/VSTPluginSession.cpp" line="774"/>
+        <location filename="../widgets/cards/VSTPluginSession.cpp" line="761"/>
         <source>The Editor closed unexpectedly while this plug-in&apos;s panel was open, so the panel was not reopened. Open it again from the card.</source>
         <translation>L&apos;éditeur s&apos;est fermé de manière inattendue alors que le panneau de ce plugin était ouvert. Le panneau n&apos;a donc pas été rouvert automatiquement. Rouvrez-le depuis la carte.</translation>
     </message>
@@ -4991,32 +4991,32 @@ Modifiez les autorisations des fichiers ou copiez les fichiers dans le dossier d
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTPluginSession.cpp" line="152"/>
+        <location filename="../widgets/cards/VSTPluginSession.cpp" line="147"/>
         <source>No file selected.</source>
         <translation>Aucun fichier sélectionné.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTPluginSession.cpp" line="231"/>
+        <location filename="../widgets/cards/VSTPluginSession.cpp" line="229"/>
         <source>File not found.</source>
         <translation>Fichier introuvable.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTPluginSession.cpp" line="234"/>
+        <location filename="../widgets/cards/VSTPluginSession.cpp" line="770"/>
         <source>Library could not be loaded.</source>
         <translation>La bibliothèque n&apos;a pas pu être chargée.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTPluginSession.cpp" line="237"/>
+        <location filename="../widgets/cards/VSTPluginSession.cpp" line="235"/>
         <source>Library does not contain needed functions.</source>
         <translation>La bibliothèque ne contient pas les fonctions nécessaires.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTPluginSession.cpp" line="246"/>
+        <location filename="../widgets/cards/VSTPluginSession.cpp" line="244"/>
         <source>Library has the wrong architecture. Only %1-bit libraries are supported.</source>
         <translation>La bibliothèque a une mauvaise architecture. Seules les bibliothèques %1 bits sont prises en charge.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTPluginSession.cpp" line="267"/>
+        <location filename="../widgets/cards/VSTPluginSession.cpp" line="263"/>
         <source>Plugin crashed during initialization.</source>
         <translation>Le plugin a planté lors de l&apos;initialisation.</translation>
     </message>
@@ -5031,7 +5031,7 @@ Modifiez les autorisations des fichiers ou copiez les fichiers dans le dossier d
         <translation>Plugins VST (*.dll *.vst3)</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTPluginSession.cpp" line="783"/>
+        <location filename="../widgets/cards/VSTPluginSession.cpp" line="811"/>
         <source>Plugin crashed when opening panel.</source>
         <translation>Le plugin a planté lors de l&apos;ouverture du panneau.</translation>
     </message>
@@ -5041,14 +5041,14 @@ Modifiez les autorisations des fichiers ou copiez les fichiers dans le dossier d
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTPluginSession.cpp" line="584"/>
+        <location filename="../widgets/cards/VSTPluginSession.cpp" line="602"/>
         <source>The library is not readable by the audio service.
 Change the file permissions or copy the file to the VSTPlugins directory.</source>
         <translation>La bibliothèque n&apos;est pas lisible par le service audio.
 Modifiez les autorisations du fichier ou copiez le fichier dans le répertoire VSTPlugins.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTPluginSession.cpp" line="616"/>
+        <location filename="../widgets/cards/VSTPluginSession.cpp" line="634"/>
         <source>The plugin seemingly accesses these files not readable by the audio service:
 %0
 Change the file permissions or copy the files to the config directory.</source>
@@ -5352,13 +5352,23 @@ Modifiez les autorisations des fichiers ou copiez les fichiers dans le dossier d
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VstPluginLibraryIsolated.cpp" line="588"/>
+        <location filename="../widgets/cards/VstPluginLibraryIsolated.cpp" line="585"/>
+        <source>Another file already uses this name. Rename the plug-in file and import it again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/VstPluginLibraryIsolated.cpp" line="589"/>
+        <source>The file name has no letters or digits that can be used. Rename the plug-in file and import it again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/VstPluginLibraryIsolated.cpp" line="591"/>
         <source>The plug-in folder could not be changed.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../widgets/cards/VstPluginLibraryIsolated.cpp" line="394"/>
-        <location filename="../widgets/cards/VstPluginLibraryIsolated.cpp" line="590"/>
+        <location filename="../widgets/cards/VstPluginLibraryIsolated.cpp" line="593"/>
         <source>This is not a supported plug-in file.</source>
         <translation type="unfinished"></translation>
     </message>
