@@ -18,6 +18,68 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
   하나 더 생겼고, Android 앱이 이 pipe로 Windows 플러그인의 파라미터를
   편집합니다
   ([#611](https://github.com/115dkk/EqualizerAPO-XT/pull/611)).
+- **VST3 플러그인이 시작하다 죽어도 오디오 엔진이 함께 끝나지 않습니다.**
+  플러그인의 초기화, 모듈 적재, 버스 협상에서 플러그인이 죽으면
+  `audiodg.exe`가 같이 끝났습니다. 준비와 처리 호출만 보호하고 있었기
+  때문입니다. 이제 이 호출들도 보호하고, 죽은 플러그인 줄은 소리를 그대로
+  통과시킵니다. 엔진 호스트의 편집 pipe(Android 앱이 사용)도 플러그인이 죽으면
+  호스트가 끝나는 대신 '플러그인 실패'로 답하고 계속 동작합니다. 각 호출에서
+  죽는 시험용 플러그인으로 확인했고, 실제 `audiodg.exe` 안에서는 확인하지
+  못했습니다.
+  ([#670](https://github.com/115dkk/EqualizerAPO-XT/pull/670))
+- **설정 파일을 읽지 못하면 돌던 설정을 유지합니다.** `config.txt`를 연 뒤
+  읽다가 실패하거나 파일이 16 MiB보다 크면 엔진이 빈 설정을 적용해 소리가
+  처리 전 상태로 돌아갔습니다. 이제 돌던 설정을 그대로 두고 이유를 로그에
+  남깁니다.
+  ([#670](https://github.com/115dkk/EqualizerAPO-XT/pull/670))
+- **재생 중 CPU 최소 속도 조절이 두 계정에서 함께 동작합니다.** 오디오
+  엔진(LOCAL SERVICE)과 ASIO 엔진 호스트(사용자 계정)는 전원 설정을 누가
+  맡을지 정하는 mutex를 함께 쓸 수 없었고, 나중에 뜬 쪽이 접근 거부를
+  받았습니다. 이제 둘 다 mutex에 들어가고, 전원 설정을 바꿀 권한이 없는
+  프로세스는 맡은 것을 내려놓습니다. 실제 계정 둘로는 확인하지 못했습니다.
+  ([#670](https://github.com/115dkk/EqualizerAPO-XT/pull/670))
+- **두 장치 ASIO 항목은 녹음 장치가 빠지면 스트림을 끝냅니다.** 녹음 장치를
+  뽑아도 스트림이 무음으로 계속 돌았습니다. 이제 재생 장치가 빠졌을 때와 같은
+  문구와 재설정 요청으로 끝납니다. 항목이 거절한 버퍼 크기나 샘플 레이트에는
+  DAW가 표시할 수 있는 이유가 붙습니다. 실제 장치를 뽑아서는 확인하지
+  못했습니다.
+  ([#670](https://github.com/115dkk/EqualizerAPO-XT/pull/670))
+- **엔진 호스트가 자신보다 무결성 수준이 낮은 프로그램을 거절합니다.** 호스트의
+  pipe 둘 다 연결한 프로그램을 확인하고, 편집 pipe는 호스트를 `--edit-pipe`로
+  띄웠을 때만 생깁니다(Android runtime이 이 스위치를 붙여 호스트를 띄웁니다).
+  관리자 권한으로 실행한 DAW가 호스트를 띄운 뒤에 일반 권한으로 실행한 DAW는
+  'A program running as administrator may be using this entry'라는 문구와 함께
+  거절됩니다. 그때는 관리자 권한 DAW를 끄거나 둘을 같은 권한으로 실행하십시오.
+  Device Selector, Editor, 로그인 때 뜨는 호스트는 일반 권한으로 뜨므로
+  해당하지 않습니다.
+  ([#670](https://github.com/115dkk/EqualizerAPO-XT/pull/670))
+- **Editor: SpatialObjects 줄 아래의 카드가 그 줄의 스피커 채널을 압니다.**
+  전에는 장치의 채널만 보여 줬습니다.
+  ([#670](https://github.com/115dkk/EqualizerAPO-XT/pull/670))
+- **Editor: VST 플러그인 파일을 확인하는 동안 창이 멈추지 않습니다.** VST 카드가
+  플러그인 파일을 UI 스레드에서 검사하고 있었습니다. 권한 상승 요청 때문에 장치
+  확인이 늦어지던 것도 고쳤습니다.
+  ([#670](https://github.com/115dkk/EqualizerAPO-XT/pull/670))
+- **SpatialObjects의 Gain, Bed, Objects가 ±200 dB를 벗어나면 줄 오류입니다.**
+  전에는 알림 없이 무한대나 0인 게인이 적용됐습니다.
+  ([#670](https://github.com/115dkk/EqualizerAPO-XT/pull/670))
+- **Benchmark의 MCP 서버: `save_impulse_response`가 파일을 덮어쓰지
+  않습니다.** 같은 이름의 `.wav`가 있으면 그 옆에 새 이름으로 저장합니다. 도구
+  설명에 설정이 플러그인을 올리고 다른 파일을 읽는다는 사실을 넣었고, 5초 안에
+  멈추지 않는 측정은 서버가 끝내며, 기록은 파일을 끝까지 저장했을 때만 저장된
+  것으로 표시합니다.
+  ([#670](https://github.com/115dkk/EqualizerAPO-XT/pull/670))
+- **설치기와 설치 확인: 중간에 끊긴 보고서는 실패로 처리합니다.** 진단 보고서와
+  설치기의 감지 결과는 디스크가 일부를 거절해도 저장된 것으로 처리되고
+  있었습니다. 설치기에서 한 글자 부족하던 변환 버퍼도 바로잡았습니다.
+  ([#670](https://github.com/115dkk/EqualizerAPO-XT/pull/670))
+- **Android 베타: 플러그인 시트와 설치.** 플러그인 시트 하나를 여는 동안 다른
+  시트가 기다리지 않습니다. 호스트의 답을 읽다가 실패하면 세션을 끊어 순서가
+  어긋난 채 남지 않습니다. 플러그인 설치 실패에서 '이름이 이미 있음'과
+  '플러그인이 아님'을 구별합니다. 엔진은 Editor와 같은 방법으로 파일을 검사해
+  Linux용 호스트와 Windows용 호스트 중 하나를 고릅니다. 실제 기기에서는
+  확인하지 못했습니다.
+  ([#670](https://github.com/115dkk/EqualizerAPO-XT/pull/670))
 
 ## v2.106.0 — 2026-12-17
 
