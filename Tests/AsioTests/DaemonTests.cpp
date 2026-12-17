@@ -988,6 +988,7 @@ namespace
 		std::thread thread([&] { server.run(); });
 		const std::wstring name = HostNames::pipe(options.endpoint);
 		const DWORD child = waitForPipe(options.endpoint) ? test::tryLowIntegrityPipeChild(name) : ERROR_TIMEOUT;
+		const DWORD inaccessible = test::tryLowIntegrityPipeChild(name, true);
 		winutil::UniqueHandle legacy(CreateFileW(name.c_str(), GENERIC_READ | GENERIC_WRITE,
 			0, nullptr, OPEN_EXISTING, FILE_FLAG_OVERLAPPED, nullptr));
 		HostOpenRequest request;
@@ -1001,6 +1002,7 @@ namespace
 		server.requestStop();
 		thread.join();
 		harness.expectEqual(child, 0ul, "the control server disconnects a Low process without SQOS");
+		harness.expectEqual(inaccessible, 0ul, "the control server disconnects a process it cannot query");
 		harness.expect(answered && reply.hostPid == GetCurrentProcessId() && reply.status == static_cast<uint32_t>(HostOpenStatus::Accepted),
 			"the control server accepts a legacy wrapper without SQOS");
 	}

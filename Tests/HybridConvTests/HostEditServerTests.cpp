@@ -449,6 +449,7 @@ TEST_CASE(HostEditServerTests, theEditServerAnswersALegacyClientButRefusesALowPr
 	while (!WaitNamedPipeW(name.c_str(), 20) && GetTickCount64() < deadline)
 		Sleep(10);
 	harness.expectEqual(test::tryLowIntegrityPipeChild(name), 0ul, "the edit server disconnects a Low process without SQOS");
+	harness.expectEqual(test::tryLowIntegrityPipeChild(name, true), 0ul, "the edit server disconnects a process it cannot query");
 	EditClient legacy(winutil::UniqueHandle(CreateFileW(name.c_str(), GENERIC_READ | GENERIC_WRITE,
 		0, nullptr, OPEN_EXISTING, 0, nullptr)));
 	harness.require(static_cast<bool>(legacy), "the legacy edit client connects without SQOS");

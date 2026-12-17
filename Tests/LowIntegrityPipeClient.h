@@ -40,7 +40,7 @@ namespace test
 
 	// Run only in the disposable child: lowering its own primary token needs
 	// no privilege to assign a different user's token to a process.
-	inline int runLowIntegrityPipeChild(const char* argument)
+	inline int runLowIntegrityPipeChild(const char* argument, bool denyQuery)
 	{
 		const std::string ascii(argument);
 		const std::wstring name(ascii.begin(), ascii.end());
@@ -50,6 +50,18 @@ namespace test
 		if (!OpenProcessToken(GetCurrentProcess(), TOKEN_ADJUST_DEFAULT | TOKEN_QUERY, token.put())
 			|| !lowerPipeClientToken(token.get()))
 			return static_cast<int>(GetLastError());
+		if (denyQuery)
+		{
+			// Only this short-lived test process gets an empty DACL. Its
+			// parent already holds the handle it needs to wait for exit.
+			ACL empty = {};
+			SECURITY_DESCRIPTOR descriptor = {};
+			if (!InitializeAcl(&empty, sizeof(empty), ACL_REVISION)
+				|| !InitializeSecurityDescriptor(&descriptor, SECURITY_DESCRIPTOR_REVISION)
+				|| !SetSecurityDescriptorDacl(&descriptor, TRUE, &empty, FALSE)
+				|| !SetKernelObjectSecurity(GetCurrentProcess(), DACL_SECURITY_INFORMATION, &descriptor))
+				return static_cast<int>(GetLastError());
+		}
 		// Low can open the pipe for reading, but Windows may deny writes. The
 		// host must disconnect before reading anything from a legacy client.
 		winutil::UniqueHandle pipe(CreateFileW(name.c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING,
@@ -62,12 +74,14 @@ namespace test
 		return result.disconnected() ? 0 : ERROR_INVALID_DATA;
 	}
 
-	inline DWORD tryLowIntegrityPipeChild(const std::wstring& name)
+	inline DWORD tryLowIntegrityPipeChild(const std::wstring& name, bool denyQuery = false)
 	{
 		wchar_t self[MAX_PATH] = {};
 		if (!GetModuleFileNameW(nullptr, self, MAX_PATH))
 			return GetLastError();
 		std::wstring command = L"\"" + std::wstring(self) + L"\" --test-low-pipe " + name;
+		if (denyQuery)
+			command += L" --deny-query";
 		STARTUPINFOW startup = {};
 		startup.cb = sizeof(startup);
 		PROCESS_INFORMATION child = {};

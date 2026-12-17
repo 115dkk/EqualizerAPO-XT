@@ -3847,8 +3847,11 @@ namespace
 
 int main(int argc, char** argv)
 {
-	if (argc == 3 && std::strcmp(argv[1], "--test-low-pipe") == 0)
-		std::_Exit(test::runLowIntegrityPipeChild(argv[2])); // Only the parent runs the suites checked at exit.
+	if (argc >= 3 && std::strcmp(argv[1], "--test-low-pipe") == 0)
+	{
+		const bool denyQuery = argc == 4 && std::strcmp(argv[3], "--deny-query") == 0;
+		std::_Exit(test::runLowIntegrityPipeChild(argv[2], denyQuery)); // Only the parent runs the suites checked at exit.
+	}
 	// The engines built here must not manage this machine's power plan or bind
 	// threads (docs/EnvironmentVariables.md).
 #ifdef _WIN32
