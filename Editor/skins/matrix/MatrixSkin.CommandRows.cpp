@@ -29,40 +29,78 @@ namespace
 
 // Bus letter of a command type for the row coordinate ("B3"). Letters are
 // designations, not identifiers - two types may share one; uniqueness stays
-// with the line number.
+// with the line number. Every kind is listed and there is no default: a new
+// kind does not build until its letter is decided (audit #669 TD-163, where
+// five newer kinds fell through to R).
+// C4062 (an enumerator the switch does not handle) is off by default; it is
+// an error here, as in asio/WrapperRecord.cpp. Other compilers warn with
+// -Wswitch.
+#ifdef _MSC_VER
+#pragma warning(push)
+#pragma warning(error: 4062)
+#endif
 QString matrixBusLetter(const QString& type)
 {
-	const FilterCardKind kind = filterCardKindFromType(type);
-	if (kind == FilterCardKind::Biquad)
+	switch (filterCardKindFromType(type))
+	{
+	case FilterCardKind::Biquad:
 		return QStringLiteral("B");
-	if (kind == FilterCardKind::Preamp)
+	case FilterCardKind::Preamp:
 		return QStringLiteral("P");
-	if (kind == FilterCardKind::Delay || kind == FilterCardKind::Device)
+	case FilterCardKind::Delay:
+	case FilterCardKind::Device:
 		return QStringLiteral("D");
-	if (kind == FilterCardKind::GraphicEq)
+	case FilterCardKind::GraphicEq:
 		return QStringLiteral("G");
-	if (kind == FilterCardKind::Copy || kind == FilterCardKind::Channel || kind == FilterCardKind::NewChannel
-		|| kind == FilterCardKind::Send || kind == FilterCardKind::Convolution)
+	case FilterCardKind::Copy:
+	case FilterCardKind::Channel:
+	case FilterCardKind::NewChannel:
+	case FilterCardKind::Send:
+	case FilterCardKind::Convolution:
 		return QStringLiteral("C");
-	if (kind == FilterCardKind::Include)
+	case FilterCardKind::Include:
 		return QStringLiteral("I");
-	if (kind == FilterCardKind::Vst)
+	case FilterCardKind::Vst:
 		return QStringLiteral("V");
 	// If/Eval get their own designations so they stay out of the R (remark)
 	// carrier.
-	if (kind == FilterCardKind::If)
+	case FilterCardKind::If:
 		return QStringLiteral("F");
-	if (kind == FilterCardKind::Eval)
+	case FilterCardKind::Eval:
 		return QStringLiteral("E");
-	if (kind == FilterCardKind::Stage)
+	case FilterCardKind::Stage:
 		return QStringLiteral("S");
-	if (kind == FilterCardKind::Loudness)
+	case FilterCardKind::Loudness:
 		return QStringLiteral("L");
-	if (kind == FilterCardKind::Comment)
+	case FilterCardKind::Dither:
+		return QStringLiteral("T");
+	case FilterCardKind::SpatialObjects:
+		// Not "O": beside the line number in the board's mono face it reads
+		// as a zero ("O52" as "052").
+		return QStringLiteral("A");
+	case FilterCardKind::SubwooferRouting:
+		return QStringLiteral("W");
+	case FilterCardKind::Hilbert:
+		return QStringLiteral("H");
+	case FilterCardKind::Velvet:
+		return QStringLiteral("N");
+	case FilterCardKind::Comment:
 		return QStringLiteral("#");
+	// A spacer row is a blank board line and carries no coordinate; the
+	// caller does not ask for its letter.
+	case FilterCardKind::Spacer:
+		return QString();
 	// Unrecognized raw lines: a remark entry on the board.
+	case FilterCardKind::Text:
+	case FilterCardKind::Unknown:
+		return QStringLiteral("R");
+	}
+	// Not an enumerator: read as an unrecognized line.
 	return QStringLiteral("R");
 }
+#ifdef _MSC_VER
+#pragma warning(pop)
+#endif
 
 // Status lamp in the left gutter: solid green = active, hollow amber =
 // bypassed. Gate rows post the engine's branch decision in the same lamp

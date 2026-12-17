@@ -835,7 +835,8 @@ bool saveGrab(QWidget* row, const QDir& outDir, const QString& skinId, const QSt
 	// controls (ISkin::controlContract), measured on this capture's pixels.
 	const bool named = checkButtonNames(row, fileName) == 0;
 	const bool contractKept = checkControlOutlines(row, pixmap.toImage(), skinId, mode, rowName, state) == 0;
-	return named && contractKept;
+	const bool choiceShown = checkChosenChipFill(row, pixmap.toImage(), skinId, mode, rowName, state) == 0;
+	return named && contractKept && choiceShown;
 }
 
 // saveGrab for a scene made of several top-level windows, such as a menu and

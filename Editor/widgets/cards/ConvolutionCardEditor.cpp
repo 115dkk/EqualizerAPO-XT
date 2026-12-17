@@ -80,7 +80,7 @@ ConvolutionCardEditor::ConvolutionCardEditor(FilterTable* filterTable, const QSt
 	// Let the active skin decorate this convolution body (the row is recreated on
 	// skin switches, so construction is the only moment needed).
 	CommandRowInfo rowInfo;
-	rowInfo.type = QStringLiteral("convolution");
+	rowInfo.type = filterCardKindType(FilterCardKind::Convolution);
 	rowInfo.command = QStringLiteral("convolution");
 	SkinManager::instance()->prepareCommandRow(rowInfo, nullptr, nullptr, this);
 

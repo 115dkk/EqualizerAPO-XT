@@ -28,31 +28,63 @@ namespace
 // Leading type glyph for the line head, plain ASCII for the mapped types so
 // every mono fallback font covers it. The glyph is shape information ("which
 // kind of line is this"); the colour tag next to it stays the badge token.
+// Every kind is listed and there is no default, so a new kind does not build
+// until someone decides whether it gets a glyph (audit #669 TD-163).
+// C4062 (an enumerator the switch does not handle) is off by default; it is
+// an error here, as in asio/WrapperRecord.cpp. Other compilers warn with
+// -Wswitch.
+#ifdef _MSC_VER
+#pragma warning(push)
+#pragma warning(error: 4062)
+#endif
 QString minimalTypeGlyph(const QString& type)
 {
-	const FilterCardKind kind = filterCardKindFromType(type);
-	if (kind == FilterCardKind::Biquad)
+	switch (filterCardKindFromType(type))
+	{
+	case FilterCardKind::Biquad:
 		return QStringLiteral("~");
-	if (kind == FilterCardKind::Include)
+	case FilterCardKind::Include:
 		return QStringLiteral(">>");
-	if (kind == FilterCardKind::Vst)
+	case FilterCardKind::Vst:
 		return QStringLiteral("[]");
-	if (kind == FilterCardKind::Copy)
+	case FilterCardKind::Copy:
 		return QStringLiteral("->");
-	if (kind == FilterCardKind::NewChannel)
+	case FilterCardKind::NewChannel:
 		return QStringLiteral("+");
-	if (kind == FilterCardKind::Send)
+	case FilterCardKind::Send:
 		return QStringLiteral("=>");
-	if (kind == FilterCardKind::Comment)
+	case FilterCardKind::Comment:
 		return QStringLiteral("#");
-	if (kind == FilterCardKind::Spacer)
+	case FilterCardKind::Spacer:
 		return QString();
+	case FilterCardKind::Unknown:
+	case FilterCardKind::Text:
+	case FilterCardKind::Preamp:
+	case FilterCardKind::Delay:
+	case FilterCardKind::Hilbert:
+	case FilterCardKind::Velvet:
+	case FilterCardKind::GraphicEq:
+	case FilterCardKind::Channel:
+	case FilterCardKind::Convolution:
+	case FilterCardKind::Device:
+	case FilterCardKind::Stage:
+	case FilterCardKind::Dither:
+	case FilterCardKind::Loudness:
+	case FilterCardKind::SubwooferRouting:
+	case FilterCardKind::SpatialObjects:
+	case FilterCardKind::If:
+	case FilterCardKind::Eval:
+		break;
+	}
 	// Unmapped commands keep the fixed-width column so line heads stay
 	// aligned; the middle dot (U+00B7) deliberately carries no further
 	// meaning. Built from a code point so the source stays pure ASCII (no
 	// /utf-8 flag is set for MSVC).
 	return QString(QChar(0x00B7));
 }
+#ifdef _MSC_VER
+#pragma warning(pop)
+#endif
 
 // A chip never elides its label. The sheet's 14 px floor (one-letter seats
 // must not collapse into slivers) let a crowded Channel row squeeze the ALL

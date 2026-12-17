@@ -7,6 +7,7 @@
 #include "Editor/phone/PhoneReflow.h"
 #include "Editor/phone/PhoneScroll.h"
 #include "SendCardEditor.h"
+#include "CardValidationMessage.h"
 
 #include <algorithm>
 #include <cmath>
@@ -239,10 +240,7 @@ SendCardEditor::SendCardEditor(FilterTable* filterTable, const QString& paramete
 
 	// The validation line Hilbert, Velvet and NewChannel use, which every
 	// skin dresses.
-	warning = new QLabel(this);
-	warning->setObjectName(QStringLiteral("CardValidationMessage"));
-	warning->setWordWrap(true);
-	warning->hide();
+	warning = makeCardValidationMessage(this);
 	layout->addWidget(warning);
 
 	// The routing is a section of its own under the fields. Folded, it is
@@ -262,7 +260,7 @@ SendCardEditor::SendCardEditor(FilterTable* filterTable, const QString& paramete
 	layout->addLayout(routingLayout);
 
 	CommandRowInfo rowInfo;
-	rowInfo.type = QStringLiteral("send");
+	rowInfo.type = filterCardKindType(FilterCardKind::Send);
 	rowInfo.command = QStringLiteral("send");
 	SkinManager::instance()->prepareCommandRow(rowInfo, nullptr, nullptr, this);
 

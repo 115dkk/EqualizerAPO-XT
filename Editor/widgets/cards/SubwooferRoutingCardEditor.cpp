@@ -213,7 +213,7 @@ SubwooferRoutingCardEditor::SubwooferRoutingCardEditor(
 	view->addActionButton(ReferenceCardView::ActionRole::Preset, presetButton);
 
 	CommandRowInfo rowInfo;
-	rowInfo.type = QStringLiteral("subwooferrouting");
+	rowInfo.type = filterCardKindType(FilterCardKind::SubwooferRouting);
 	rowInfo.command = QStringLiteral("subwooferrouting");
 	SkinManager::instance()->prepareCommandRow(
 		rowInfo, nullptr, nullptr, this);

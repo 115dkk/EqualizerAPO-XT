@@ -222,7 +222,7 @@ VSTCardEditor::VSTCardEditor(std::unique_ptr<VstCardBackend> backend, bool stere
 	// Let the active skin decorate this VST body (the row is recreated on
 	// skin switches, so construction is the only moment needed).
 	CommandRowInfo rowInfo;
-	rowInfo.type = QStringLiteral("vst");
+	rowInfo.type = filterCardKindType(FilterCardKind::Vst);
 	rowInfo.command = QStringLiteral("vstplugin");
 	SkinManager::instance()->prepareCommandRow(rowInfo, nullptr, nullptr, this);
 

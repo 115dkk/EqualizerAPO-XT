@@ -88,7 +88,7 @@ IncludeCardEditor::IncludeCardEditor(FilterTable* filterTable, const QString& pa
 	// Let the active skin decorate this Include body (the row is recreated on
 	// skin switches, so construction is the only moment needed).
 	CommandRowInfo rowInfo;
-	rowInfo.type = QStringLiteral("include");
+	rowInfo.type = filterCardKindType(FilterCardKind::Include);
 	rowInfo.command = QStringLiteral("include");
 	SkinManager::instance()->prepareCommandRow(rowInfo, nullptr, nullptr, this);
 

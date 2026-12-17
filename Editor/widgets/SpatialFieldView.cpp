@@ -13,7 +13,9 @@
 
 #include <cmath>
 
+#include "audio/AudioObjectBeds.h"
 #include "Editor/SkinManager.h"
+#include "Editor/widgets/SpatialFieldRefresh.h"
 
 namespace
 {
@@ -21,9 +23,6 @@ namespace
 	using eapo::ipc::spatial::Snapshot;
 	using eapo::ipc::spatial::State;
 
-	// Thirty pictures a second follow a moving object without a visible
-	// step; the engine publishes a hundred.
-	constexpr int pollMs = 33;
 	// The field's edge. The plan is a square, so the widget is one.
 	constexpr int side = 176;
 
@@ -35,30 +34,11 @@ namespace
 		return qBound(0.0, (20.0 * std::log10(static_cast<double>(peak)) + 60.0) / 60.0, 1.0);
 	}
 
-	// The bed positions Windows names, in the order of their bits, under the
-	// engine's channel names and the spellings a written layout may use.
-	struct BedName
-	{
-		unsigned bit;
-		const char* names[2];
-	};
-	constexpr BedName bedNames[] = {
-		{ 1, { "L", "FL" } }, { 2, { "R", "FR" } }, { 3, { "C", "FC" } }, { 4, { "LFE", "LFE" } },
-		{ 5, { "SL", "SL" } }, { 6, { "SR", "SR" } }, { 7, { "RL", "BL" } }, { 8, { "RR", "BR" } },
-		{ 9, { "TFL", "TFL" } }, { 10, { "TFR", "TFR" } }, { 11, { "TRL", "TBL" } }, { 12, { "TRR", "TBR" } },
-	};
-
+	// Which speakers a bed plays through is the engine's table
+	// (audio/AudioObjectBeds.h), so the card lights what the mixer routes.
 	bool bedFeeds(uint32_t type, const QString& speaker)
 	{
-		for (const BedName& bed : bedNames)
-		{
-			if ((type & (1u << bed.bit)) == 0)
-				continue;
-			for (const char* name : bed.names)
-				if (speaker.compare(QLatin1String(name), Qt::CaseInsensitive) == 0)
-					return true;
-		}
-		return false;
+		return audio::objectbeds::feeds(type, speaker.toStdWString());
 	}
 }
 
@@ -69,7 +49,8 @@ SpatialFieldView::SpatialFieldView(QWidget* parent)
 	setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
 	setFocusPolicy(Qt::NoFocus);
 	timer = new QTimer(this);
-	timer->setInterval(pollMs);
+	// The first read sets the pace (SpatialFieldRefresh).
+	timer->setInterval(SpatialFieldRefresh::idlePollMs);
 	connect(timer, &QTimer::timeout, this, &SpatialFieldView::poll);
 }
 
@@ -119,26 +100,26 @@ void SpatialFieldView::poll()
 	Snapshot read;
 	const eapo::ipc::spatial::Reader reader(endpoint.toStdWString().c_str());
 	const bool present = reader.read(read);
-	adopt(present ? read : Snapshot(), present);
+	const int pollMs = adopt(present ? read : Snapshot(), present);
+	// Fast while a publication is there to follow, slow while there is none.
+	if (timer->interval() != pollMs)
+		timer->setInterval(pollMs);
 }
 
-void SpatialFieldView::adopt(const Snapshot& snapshot, bool present)
+int SpatialFieldView::adopt(const Snapshot& snapshot, bool present)
 {
 	// The status line names the state and the two counts; anything else
-	// that changed is only a picture.
-	auto movingCount = [](const Snapshot& value) {
-		uint32_t moving = 0;
-		for (uint32_t i = 0; i < qMin(value.objectCount, eapo::ipc::spatial::maxObjects); ++i)
-			moving += value.objects[i].type == 1 ? 1 : 0;
-		return moving;
-	};
-	const bool status = present != hasPublication || snapshot.state != current.state
-		|| snapshot.totalObjects != current.totalObjects || movingCount(snapshot) != movingCount(current);
+	// that changed is only a picture, and a read that changes neither (an
+	// idle engine, no engine) repaints nothing.
+	const SpatialFieldRefresh::Decision decision
+		= SpatialFieldRefresh::decide(current, hasPublication, snapshot, present);
 	current = snapshot;
 	hasPublication = present;
-	update();
-	if (status)
+	if (decision.repaint)
+		update();
+	if (decision.status)
 		emit statusChanged();
+	return decision.pollMs;
 }
 
 SpatialFieldState SpatialFieldView::buildState() const

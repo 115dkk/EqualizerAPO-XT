@@ -111,7 +111,7 @@ VSTPluginFilterGUI::VSTPluginFilterGUI(std::unique_ptr<VstCardBackend> backend,
 	// same chrome hook as the card editors (legacyRow marks it for skins
 	// that want to leave the legacy path untouched).
 	CommandRowInfo rowInfo;
-	rowInfo.type = QStringLiteral("vst");
+	rowInfo.type = filterCardKindType(FilterCardKind::Vst);
 	rowInfo.command = QStringLiteral("vstplugin");
 	rowInfo.legacyRow = true;
 	SkinManager::instance()->prepareCommandRow(rowInfo, nullptr, nullptr, this);

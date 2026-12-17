@@ -133,7 +133,7 @@ MultiConvolutionCardEditor::MultiConvolutionCardEditor(FilterTable* filterTable,
 	// Let the active skin decorate this body. It shares the convolution row type
 	// so a skin that styles convolution cards covers this one too.
 	CommandRowInfo rowInfo;
-	rowInfo.type = QStringLiteral("convolution");
+	rowInfo.type = filterCardKindType(FilterCardKind::Convolution);
 	rowInfo.command = QStringLiteral("multiconvolution");
 	SkinManager::instance()->prepareCommandRow(rowInfo, nullptr, nullptr, this);
 

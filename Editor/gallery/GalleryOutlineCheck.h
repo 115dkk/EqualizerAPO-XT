@@ -61,6 +61,19 @@ QList<OutlinedPart> collectOutlinedParts(QWidget* root);
 int checkControlOutlines(QWidget* grabbed, const QImage& image, const QString& skinId, const QString& mode,
 	const QString& scene, const QString& state);
 
+// A chosen chip is told apart from the others by its fill: in every chip
+// group of the capture (the chips of one QButtonGroup) that holds a checked
+// and an unchecked chip, both enabled and neither hovered, pressed nor
+// focused, the median fill inside the outline of each checked chip differs
+// from each unchecked chip's by at least the outline check's failure level,
+// and stands further off the card face (the gaps between side-by-side
+// chips) than the unchecked chip's: the chosen chip is the lit one. Runs for
+// every skin. Prints one "SkinGallery:" line per failing pair and returns
+// their number (audit #669 TD-120: Studio dark gave the unchosen Dither chips
+// the pressed fill, brighter than the chosen one, and the gallery passed).
+int checkChosenChipFill(QWidget* grabbed, const QImage& image, const QString& skinId, const QString& mode,
+	const QString& scene, const QString& state);
+
 // Keyboard focus lights a cap's outline: for one instance of each focusable
 // cap class in the gallery rows, the outline with the focus differs from the
 // resting outline by at least the review level on all four sides. Runs only

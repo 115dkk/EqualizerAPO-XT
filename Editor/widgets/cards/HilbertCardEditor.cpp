@@ -8,6 +8,7 @@
 #include "Editor/phone/PhoneStyle.h"
 #include "Editor/phone/PhoneReflow.h"
 #include "HilbertCardEditor.h"
+#include "CardValidationMessage.h"
 
 #include <algorithm>
 #include <functional>
@@ -239,10 +240,7 @@ HilbertCardEditor::HilbertCardEditor(const HilbertCommand& command,
 	root->setContentsMargins(0, 0, 0, 0);
 	root->setSpacing(10);
 
-	validation = new QLabel(validationError, this);
-	validation->setObjectName(QStringLiteral("CardValidationMessage"));
-	validation->setWordWrap(true);
-	validation->setVisible(!validationError.isEmpty());
+	validation = makeCardValidationMessage(this, validationError);
 	root->addWidget(validation);
 
 	QHBoxLayout* modeRow = new QHBoxLayout();

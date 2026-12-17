@@ -4,9 +4,9 @@
 	SPDX-License-Identifier: GPL-2.0-or-later
 */
 
-#include "Editor/phone/PhoneReflow.h"
-#include "Editor/SkinManager.h"
 #include "Editor/skins/ISkin.h"
+#include "CardValidationMessage.h"
+#include "ChipRow.h"
 #include "DitherCardEditor.h"
 
 #include <QAbstractButton>
@@ -24,49 +24,20 @@ DitherCardEditor::DitherCardEditor(const QString& parameters, QWidget* parent)
 
 	model.load(parameters);
 
-	// Every choice is a chip in the Stage card's grammar: the skins dress
-	// DitherChip in the same selector groups as StageChip.
-	auto makeChip = [this](const QString& label, const QString& tip) {
-		QToolButton* chip = new QToolButton(this);
-		chip->setObjectName(QStringLiteral("DitherChip"));
-		chip->setText(label);
-		chip->setCheckable(true);
-		if (!tip.isEmpty())
-			chip->setToolTip(tip);
-		return chip;
-	};
-	auto makeRow = []() {
-		QHBoxLayout* row = new QHBoxLayout();
-		row->setContentsMargins(0, 0, 0, 0);
-		row->setSpacing(6);
-		return row;
-	};
-
 	// Each row is named in front of it, laid out as the Stage card lays out
 	// its captioned lanes. The skin picks the name's register (an engraving
 	// token or the translated caption, ISkin::fieldCaption) and the sheets
-	// dress it as the Send card's field captions.
+	// dress it as the Send card's field captions. Every choice is a chip in
+	// the Stage card's grammar: the skins dress DitherChip in the same
+	// selector groups as StageChip.
 	QGridLayout* grid = new QGridLayout(this);
 	grid->setContentsMargins(4, 2, 4, 2);
 	grid->setHorizontalSpacing(10);
 	grid->setVerticalSpacing(6);
 	// A phone puts each caption above its row and wraps the row onto further
 	// lines when the skin's chips are wide.
-	const bool phone = PhoneReflow::cards();
-	int gridRow = 0;
-	auto addRow = [this, grid, phone, &gridRow](const FieldCaptionText& name, QHBoxLayout* row) {
-		QLabel* caption = new QLabel(SkinManager::instance()->fieldCaption(name), this);
-		caption->setObjectName(QStringLiteral("DitherFieldCaption"));
-		row->addStretch(1);
-		if (phone)
-			grid->addWidget(caption, gridRow++, 0, Qt::AlignLeft | Qt::AlignVCenter);
-		else
-			grid->addWidget(caption, gridRow, 0, Qt::AlignRight | Qt::AlignVCenter);
-		if (QWidget* wrapped = PhoneReflow::wrap(row, this, 6, 6))
-			grid->addWidget(wrapped, gridRow++, 0);
-		else
-			grid->addLayout(row, gridRow++, phone ? 0 : 1);
-	};
+	ChipRows rows(this, grid, QStringLiteral("DitherChip"), QStringLiteral("DitherFieldCaption"));
+	const bool phone = rows.phone();
 
 	// The algorithm. TPDF, NJAD and Naturalize are the names the line itself
 	// writes (two of them Airwindows' product names), so they stay as they
@@ -90,28 +61,28 @@ DitherCardEditor::DitherCardEditor(const QString& parameters, QWidget* parent)
 	};
 	algorithmGroup = new QButtonGroup(this);
 	algorithmGroup->setExclusive(true);
-	QHBoxLayout* algorithmRow = makeRow();
+	QHBoxLayout* algorithmRow = ChipRows::row();
 	for (const AlgorithmChoice& choice : algorithms)
 	{
-		QToolButton* chip = makeChip(choice.label, choice.tip);
+		QToolButton* chip = rows.chip(choice.label, choice.tip);
 		chip->setChecked(model.hasAlgorithm() && model.algorithm() == choice.algorithm);
 		algorithmGroup->addButton(chip, static_cast<int>(choice.algorithm));
 		algorithmRow->addWidget(chip);
 	}
 	//: Caption in front of the Dither card's algorithm chips (TPDF, NJAD,
 	//: Naturalize): the dither module the line runs.
-	addRow({ QStringLiteral("MODULE"), tr("Module") }, algorithmRow);
+	rows.addRow({ QStringLiteral("MODULE"), tr("Module") }, algorithmRow);
 
 	// The depth. A depth the line writes outside Auto/16/24 gets a chip of
 	// its own, checked, so the card never hides what the file says.
 	depthGroup = new QButtonGroup(this);
 	depthGroup->setExclusive(true);
-	QHBoxLayout* depthRow = makeRow();
+	QHBoxLayout* depthRow = ChipRows::row();
 	for (unsigned depth : model.depthChoices())
 	{
 		QToolButton* chip = depth == 0
-			? makeChip(tr("Auto"), tr("Follows the depth the device receives; does nothing when the device takes float samples"))
-			: makeChip(tr("%1 bit").arg(depth), QString());
+			? rows.chip(tr("Auto"), tr("Follows the depth the device receives; does nothing when the device takes float samples"))
+			: rows.chip(tr("%1 bit").arg(depth));
 		chip->setChecked(model.hasDepth() && model.depth() == depth);
 		depthGroup->addButton(chip, static_cast<int>(depth));
 		depthRow->addWidget(chip);
@@ -120,15 +91,12 @@ DitherCardEditor::DitherCardEditor(const QString& parameters, QWidget* parent)
 	}
 	//: Caption in front of the Dither card's depth chips (Auto, 16 bit,
 	//: 24 bit): the value the module is set to.
-	addRow({ QStringLiteral("VALUE"), tr("Value") }, depthRow);
+	rows.addRow({ QStringLiteral("VALUE"), tr("Value") }, depthRow);
 
 	// A line the engine refuses says why on the validation line Hilbert,
 	// Velvet, NewChannel and Send use, which every skin dresses.
-	validation = new QLabel(model.error(), this);
-	validation->setObjectName(QStringLiteral("CardValidationMessage"));
-	validation->setWordWrap(true);
-	validation->setVisible(!model.error().isEmpty());
-	grid->addWidget(validation, gridRow, 0, 1, phone ? 1 : 2);
+	validation = makeCardValidationMessage(this, model.error());
+	grid->addWidget(validation, rows.nextRow(), 0, 1, phone ? 1 : 2);
 
 	// On a phone everything stands in the first column, which takes the
 	// card's width.

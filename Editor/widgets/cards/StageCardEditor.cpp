@@ -16,7 +16,7 @@
     51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 */
 
-#include "Editor/phone/PhoneReflow.h"
+#include "ChipRow.h"
 #include "StageCardEditor.h"
 
 #include <QGridLayout>
@@ -32,27 +32,6 @@ StageCardEditor::StageCardEditor(const QString& parameters, QWidget* parent)
 
 	model.load(parameters);
 
-	// One chip per engine stage. The property carries a stable QSS handle so a
-	// skin can give each stage its own look without parsing the label text.
-	auto makeChip = [this](const QString& token, const QString& label,
-	                       const QString& property, const QString& tip) {
-		QToolButton* chip = new QToolButton(this);
-		chip->setObjectName(QStringLiteral("StageChip"));
-		chip->setText(label);
-		chip->setCheckable(true);
-		chip->setChecked(model.isSelected(token));
-		chip->setProperty("stage", property);
-		chip->setToolTip(tip);
-		connect(chip, SIGNAL(toggled(bool)), this, SLOT(chipToggled()));
-		chips.push_back({chip, token});
-		return chip;
-	};
-	auto makeLaneCaption = [this](const QString& text) {
-		QLabel* caption = new QLabel(text, this);
-		caption->setObjectName(QStringLiteral("StageLaneCaption"));
-		return caption;
-	};
-
 	// The three stages are not flat peers: pre-mix and post-mix are the two
 	// taps of the playback pipeline, in signal order, while capture belongs
 	// to the recording pipeline. Two captioned lanes state that hierarchy,
@@ -64,15 +43,23 @@ StageCardEditor::StageCardEditor(const QString& parameters, QWidget* parent)
 
 	// A phone puts each lane's caption above its chips, and the chain wraps
 	// onto a second line when the skin's chips are wide.
-	const bool phone = PhoneReflow::cards();
-	QWidget* playbackCaption = makeLaneCaption(tr("Playback"));
-	if (phone)
-		grid->addWidget(playbackCaption, 0, 0, Qt::AlignLeft | Qt::AlignVCenter);
-	else
-		grid->addWidget(playbackCaption, 0, 0, Qt::AlignRight | Qt::AlignVCenter);
-	QHBoxLayout* playbackLane = new QHBoxLayout();
-	playbackLane->setContentsMargins(0, 0, 0, 0);
-	playbackLane->setSpacing(6);
+	ChipRows rows(this, grid, QStringLiteral("StageChip"), QStringLiteral("StageLaneCaption"));
+	const bool phone = rows.phone();
+
+	// One chip per engine stage. The property carries a stable QSS handle so a
+	// skin can give each stage its own look without parsing the label text.
+	auto makeChip = [this, &rows](const QString& token, const QString& label,
+	                       const QString& property, const QString& tip) {
+		QToolButton* chip = rows.chip(label, tip);
+		chip->setChecked(model.isSelected(token));
+		chip->setProperty("stage", property);
+		connect(chip, SIGNAL(toggled(bool)), this, SLOT(chipToggled()));
+		chips.push_back({chip, token});
+		return chip;
+	};
+
+	QLabel* playbackCaption = rows.caption(tr("Playback"));
+	QHBoxLayout* playbackLane = ChipRows::row();
 	playbackLane->addWidget(makeChip(QStringLiteral("pre-mix"), tr("Pre-mix"), QStringLiteral("pre"),
 		tr("Apply in each program's stream, before Windows mixes them")));
 	QLabel* chainArrow = new QLabel(QStringLiteral("→"), this);
@@ -81,20 +68,10 @@ StageCardEditor::StageCardEditor(const QString& parameters, QWidget* parent)
 	playbackLane->addWidget(chainArrow);
 	playbackLane->addWidget(makeChip(QStringLiteral("post-mix"), tr("Post-mix"), QStringLiteral("post"),
 		tr("Apply to the device's mixed output (the default stage)")));
-	playbackLane->addStretch(1);
-	if (QWidget* wrapped = PhoneReflow::wrap(playbackLane, this, 6, 6))
-		grid->addWidget(wrapped, 1, 0);
-	else
-		grid->addLayout(playbackLane, 0, 1);
+	rows.addRow(playbackCaption, playbackLane);
 
-	QWidget* recordingCaption = makeLaneCaption(tr("Recording"));
-	if (phone)
-		grid->addWidget(recordingCaption, 2, 0, Qt::AlignLeft | Qt::AlignVCenter);
-	else
-		grid->addWidget(recordingCaption, 1, 0, Qt::AlignRight | Qt::AlignVCenter);
-	QHBoxLayout* recordingLane = new QHBoxLayout();
-	recordingLane->setContentsMargins(0, 0, 0, 0);
-	recordingLane->setSpacing(6);
+	QLabel* recordingCaption = rows.caption(tr("Recording"));
+	QHBoxLayout* recordingLane = ChipRows::row();
 	recordingLane->addWidget(makeChip(QStringLiteral("capture"), tr("Capture"), QStringLiteral("capture"),
 		tr("Apply to recording devices")));
 
@@ -109,11 +86,7 @@ StageCardEditor::StageCardEditor(const QString& parameters, QWidget* parent)
 		unknownChip->setToolTip(tr("Selectors the engine does not recognize; they are kept as written"));
 		recordingLane->addWidget(unknownChip);
 	}
-	recordingLane->addStretch(1);
-	if (QWidget* wrapped = PhoneReflow::wrap(recordingLane, this, 6, 6))
-		grid->addWidget(wrapped, 3, 0);
-	else
-		grid->addLayout(recordingLane, 1, 1);
+	rows.addRow(recordingCaption, recordingLane);
 
 	// On a phone everything stands in the first column, which takes the
 	// card's width so a chain that fits stays on one line.
