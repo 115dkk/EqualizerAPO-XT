@@ -185,8 +185,14 @@ namespace eapo::asio
 			// before the connected one is disconnected.
 			winutil::UniqueHandle next(stopping_.load(std::memory_order_acquire) ? INVALID_HANDLE_VALUE : createInstance(false));
 			const DWORD nextError = GetLastError();
-			if (connected && winutil::pipes::allowHostPipeClient(pipe.get()))
-				handleConnection(pipe.get());
+			if (connected)
+			{
+				std::wstring refusal;
+				if (winutil::pipes::allowHostPipeClient(pipe.get(), refusal))
+					handleConnection(pipe.get());
+				else if (!refusal.empty())
+					LogFStatic(L"%s", refusal.c_str());
+			}
 			if (next)
 				instanceHandoffs_.fetch_add(1, std::memory_order_release);
 			DisconnectNamedPipe(pipe.get());

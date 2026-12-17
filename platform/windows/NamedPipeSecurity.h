@@ -33,7 +33,6 @@
 
 #include "platform/windows/Win32Resource.h"
 #include "platform/windows/WellKnownSids.h"
-#include "services/logging/Logging.h"
 
 namespace winutil::pipes
 {
@@ -115,8 +114,9 @@ namespace winutil::pipes
 		return wine;
 	}
 
-	inline bool allowHostPipeClient(HANDLE pipe) noexcept
+	inline bool allowHostPipeClient(HANDLE pipe, std::wstring& refusal) noexcept
 	{
+		refusal.clear();
 		if (hostRunsUnderWine())
 			return true;
 
@@ -187,8 +187,20 @@ namespace winutil::pipes
 			else
 				error = GetLastError();
 		}
-		LogFStatic(L"Engine host: refused pipe client %lu via %s (client integrity %ld, host integrity %ld; -1 means unknown, error %lu)",
-			pid, processCheck ? L"process" : L"impersonation", static_cast<LONG>(clientLevel), static_cast<LONG>(hostLevel), error);
+		// The caller logs the sentence: this folder may not include the log
+		// (IncludeLayers.Tests.ps1).
+		try
+		{
+			refusal = L"Engine host: refused pipe client " + std::to_wstring(pid) + L" via "
+				+ (processCheck ? L"process" : L"impersonation") + L" (client integrity "
+				+ std::to_wstring(static_cast<LONG>(clientLevel)) + L", host integrity "
+				+ std::to_wstring(static_cast<LONG>(hostLevel)) + L"; -1 means unknown, error "
+				+ std::to_wstring(error) + L")";
+		}
+		catch (...)
+		{
+			// Out of memory: the refusal stands without its sentence.
+		}
 		return false;
 	}
 

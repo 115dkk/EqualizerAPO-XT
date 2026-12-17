@@ -780,8 +780,11 @@ int HostEditServer::run() noexcept
 		}
 		if (!connected)
 			continue;
-		if (!winutil::pipes::allowHostPipeClient(pipe.get()))
+		std::wstring refusal;
+		if (!winutil::pipes::allowHostPipeClient(pipe.get(), refusal))
 		{
+			if (!refusal.empty())
+				LogFStatic(L"%s", refusal.c_str());
 			DisconnectNamedPipe(pipe.get());
 			continue;
 		}
