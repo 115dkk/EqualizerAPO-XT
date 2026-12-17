@@ -330,8 +330,8 @@ ATTENTION: Certains pilotes de carte son peuvent produire des sons indésirables
     </message>
     <message>
         <location line="+3"/>
-        <source>Input reserve</source>
-        <translation>Marge en entrée</translation>
+        <source>Input buffering</source>
+        <translation>Mise en tampon de l’entrée</translation>
     </message>
     <message>
         <location line="+28"/>

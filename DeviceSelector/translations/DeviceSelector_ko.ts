@@ -330,8 +330,8 @@ CAUTION: Some sound card drivers can produce unwanted sounds when this is enable
     </message>
     <message>
         <location filename="../DeviceSelector.ui" line="444"/>
-        <source>Input reserve</source>
-        <translation>입력 여유</translation>
+        <source>Input buffering</source>
+        <translation>입력 버퍼링</translation>
     </message>
     <message>
         <location filename="../DeviceSelector.ui" line="472"/>

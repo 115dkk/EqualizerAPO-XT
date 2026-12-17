@@ -322,8 +322,8 @@ ACHTUNG: Einige Soundkartentreiber erzeugen unerwünschte Geräusche, wenn diese
     </message>
     <message>
         <location line="+3"/>
-        <source>Input reserve</source>
-        <translation>Reserve am Eingang</translation>
+        <source>Input buffering</source>
+        <translation>Eingangspufferung</translation>
     </message>
     <message>
         <location line="+28"/>

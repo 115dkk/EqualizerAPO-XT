@@ -202,9 +202,9 @@ a playback event came off its period, whichever is most. At
 20 ppm and 96 kHz about two, and none at all until the drift has crossed
 that band, which takes half a minute. A sweep that has to be free of even
 those steps needs one clock (the same device for both directions) or the
-input reserve below.
+input buffering below.
 
-**Input reserve** (the checkbox beside **Inputs** in the Device Selector,
+**Input buffering** (the checkbox beside **Inputs** in the Device Selector,
 off by default; `--asio-input-reserve` from a terminal) keeps 50 ms more of
 the microphone's audio queued and lets the distance move up to 50 ms either
 way without a correction. While it stays inside that range no sample is

@@ -322,8 +322,8 @@ CAUTION: Some sound card drivers can produce unwanted sounds when this is enable
     </message>
     <message>
         <location line="+3"/>
-        <source>Input reserve</source>
-        <translation>输入缓冲余量</translation>
+        <source>Input buffering</source>
+        <translation>输入缓冲</translation>
     </message>
     <message>
         <location line="+28"/>

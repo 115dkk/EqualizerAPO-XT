@@ -371,7 +371,7 @@ CAUTION: Some sound card drivers can produce unwanted sounds when this is enable
     </message>
     <message>
         <location line="+3"/>
-        <source>Input reserve</source>
+        <source>Input buffering</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
