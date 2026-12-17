@@ -771,7 +771,8 @@ namespace eapo::asio
 
 	// ---- lifetime ----
 
-	WasapiExclusiveTarget::WasapiExclusiveTarget(std::wstring renderEndpointGuid, std::wstring captureEndpointGuid)
+	WasapiExclusiveTarget::WasapiExclusiveTarget(std::wstring renderEndpointGuid, std::wstring captureEndpointGuid, bool inputReserve)
+		: inputReserve_(inputReserve)
 	{
 		ports_[0].capture = false;
 		ports_[0].endpointGuid = std::move(renderEndpointGuid);
@@ -788,7 +789,8 @@ namespace eapo::asio
 			setError("The stream start event could not be created");
 	}
 
-	WasapiExclusiveTarget::WasapiExclusiveTarget(wasapi::EndpointSetup render, wasapi::EndpointSetup capture)
+	WasapiExclusiveTarget::WasapiExclusiveTarget(wasapi::EndpointSetup render, wasapi::EndpointSetup capture, bool inputReserve)
+		: inputReserve_(inputReserve)
 	{
 		injectedEndpoints_ = true;
 		ports_[0].capture = false;
@@ -1347,8 +1349,11 @@ namespace eapo::asio
 			// packet the follower expects, and the queue holds eight of
 			// whichever period is longer. A rebridge lands here too, and the
 			// follower settles again on the new device period.
-			port.queue.reset(port.channels, port.container.bytes(), std::max(wasapi::followerQueueFrames(rate_, static_cast<unsigned>(deviceFrames)),
-				wasapi::followerQueueFrames(rate_, bufferFrames)));
+			// One reserve raises the target; the other lets the level move
+			// that far above it without taking the spare playback period.
+			const size_t base = std::max(wasapi::followerQueueFrames(rate_, static_cast<unsigned>(deviceFrames)),
+				wasapi::followerQueueFrames(rate_, bufferFrames));
+			port.queue.reset(port.channels, port.container.bytes(), base + 2 * static_cast<size_t>(inputReserveFrames()));
 			port.captureTimeline.resetPosition();
 			resetFollower(frames, deviceFrames, bufferFrames);
 		}
@@ -1471,6 +1476,7 @@ namespace eapo::asio
 		counters_ = Counters();
 		ports_[1].captureTimeline.reset();
 		counters_.bridge = bridge;
+		counters_.captureQueueFrames = ports_[1].queue.capacityFrames();
 		prepared_ = true;
 		errorMessage_[0] = '\0';
 		return ASE_OK;
@@ -1773,10 +1779,16 @@ namespace eapo::asio
 			return false;
 		bridge_.store(factor, std::memory_order_release);
 		counters_.bridge = factor;
+		counters_.captureQueueFrames = in.queue.capacityFrames();
 		if (host_.calls.asioMessage != nullptr
 			&& host_.calls.asioMessage(kAsioSelectorSupported, kAsioLatenciesChanged, nullptr, nullptr) == 1)
 			host_.calls.asioMessage(kAsioLatenciesChanged, 0, nullptr, nullptr);
 		return true;
+	}
+
+	unsigned WasapiExclusiveTarget::inputReserveFrames() const noexcept
+	{
+		return inputReserve_ && followerMode_ ? static_cast<unsigned>(static_cast<double>(rate_) * wasapi::driftReserveSeconds + 0.5) : 0;
 	}
 
 	// The follower settles anew for a device period of `deviceFrames`; what
@@ -1796,8 +1808,12 @@ namespace eapo::asio
 		else
 			recallFollower(ports_[0].endpointGuid, ports_[1].endpointGuid, rate_, deviceFrames, packetFrames, start);
 		// The queue has to be able to hold the target with a playback period to spare.
+		// The reserve belongs to this entry, not to what the last run learned.
+		// With capacity base + 2R, the highest target is base + R - period.
+		start.reserveFrames = inputReserveFrames();
+		const size_t spare = static_cast<size_t>(deviceFrames) + start.reserveFrames;
 		const size_t capacity = ports_[1].queue.capacityFrames();
-		start.targetLimitFrames = capacity > static_cast<size_t>(deviceFrames) ? static_cast<unsigned>(capacity - static_cast<size_t>(deviceFrames)) : 0;
+		start.targetLimitFrames = capacity > spare ? static_cast<unsigned>(capacity - spare) : 0;
 		follower_.reset(rate_, static_cast<unsigned>(frames), static_cast<unsigned>(deviceFrames), packetFrames, start);
 		followerTarget_.store(static_cast<long>(follower_.targetFrames()), std::memory_order_release);
 	}
@@ -1826,11 +1842,14 @@ namespace eapo::asio
 			std::swprintf(level, std::size(level), L"the input level settled at %.0f frames and is kept at %u", follower_.settledLevel(), follower_.targetFrames());
 		else
 			std::swprintf(level, std::size(level), L"the stream stopped before the input level settled, aiming at %u frames", follower_.targetFrames());
+		wchar_t reserve[64] = {};
+		if (follower_.reserveFrames() != 0)
+			std::swprintf(reserve, std::size(reserve), L" with an input reserve of %u frames", follower_.reserveFrames());
 		LogF(L"ASIO two devices: %llu periods of %ld frames at %u Hz, recording packets of %u frames; it reckons with arrivals of up to %u frames and playback events up to %u frames off their period, from this run or an earlier one; "
-			L"%s; after settling %llu frames of silence were held, %llu dropped and %llu repeated, of which %llu alignments after a jump of the level held %llu and dropped %llu; "
+			L"%s%s; after settling %llu frames of silence were held, %llu dropped and %llu repeated, of which %llu alignments after a jump of the level held %llu and dropped %llu; "
 			L"%llu input underruns, %llu output misses, %llu slow events, %llu frames the recorder skipped, %llu frames a full input queue discarded; playback events every %llu us on average, %llu us at most",
 			static_cast<unsigned long long>(counters_.periods - atStart.periods), frames_, rate_, followerPacketFrames_,
-			follower_.largestArrivalFrames(), follower_.latestEventFrames(), level,
+			follower_.largestArrivalFrames(), follower_.latestEventFrames(), level, reserve,
 			static_cast<unsigned long long>(follower_.heldFrames()), static_cast<unsigned long long>(follower_.droppedFrames()),
 			static_cast<unsigned long long>(follower_.repeatedFrames()),
 			static_cast<unsigned long long>(follower_.realignments()), static_cast<unsigned long long>(follower_.realignedHeldFrames()),

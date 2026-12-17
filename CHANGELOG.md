@@ -14,6 +14,19 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+- **Two-device ASIO entries: input buffering for measurements.** An entry
+  that plays to one device and records from another drops or repeats a single
+  sample whenever the two clocks have moved apart, and a sweep that meets
+  those steps reads the clocks further apart than they are. The Device
+  Selector has a new **Input buffering** checkbox beside the entry's recording
+  device (off by default; `--asio-input-reserve` from a terminal). With it the
+  entry keeps 50 ms more of the recording queued and corrects nothing while
+  the difference stays within 50 ms: about 46 minutes at 18 ppm, eight at
+  100 ppm. The inputs reach the program 50 to 100 ms later. Checked in a
+  simulation (18 ppm for ten minutes: no sample dropped or repeated); not yet
+  confirmed on two real devices.
+  ([#667](https://github.com/115dkk/EqualizerAPO-XT/pull/667))
+
 ## v2.105.0 — 2026-12-17
 
 - **An ASIO buffer size for programs that do not choose one.** Some programs

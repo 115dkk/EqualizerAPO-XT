@@ -1378,6 +1378,91 @@ namespace
 		host.disposeBuffers();
 	}
 
+	// #658: a reserve raises the level reported to the application, but
+	// only when the two endpoints run on different clocks.
+	TEST_CASE(AsioTests, testWasapiInputReserveOnlyChangesTwoDevices)
+	{
+		const GUID dacContainer = {0x6d241b5e, 0xcf73, 0x4043, {0xa8, 0x5f, 0xef, 0x11, 0xd4, 0x67, 0x09, 0x55}};
+		const GUID micContainer = {0x466a3acf, 0x0324, 0x46f9, {0x9a, 0x38, 0xfb, 0x08, 0xff, 0xdd, 0x20, 0x8e}};
+		const BYTE half[] = {0x00, 0x00, 0x00, 0x3f};
+		for (const bool twoDevices : {false, true})
+		{
+			long plainInput = 0, plainOutput = 0;
+			uint64_t plainCapacity = 0;
+			for (const bool enabled : {false, true})
+			{
+				auto dac = std::make_unique<asiotest::FakeEndpointClient>(5);
+				auto microphone = std::make_unique<asiotest::FakeEndpointClient>(5);
+				// A burst too large for the target makes the follower aim at
+				// its limit, so the test can check what still fits above it.
+				microphone->setCaptureBurst(twoDevices ? 32 : 1);
+				microphone->setCaptureSample(half);
+				microphone->shareTicksWith(dac.get());
+				auto render = fakeRenderSetup(std::move(dac), 256);
+				render.containerId = dacContainer;
+				render.deviceName = L"TOPPING USB DAC";
+				auto capture = fakeRenderSetup(std::move(microphone), 256);
+				capture.containerId = twoDevices ? micContainer : dacContainer;
+				capture.deviceName = twoDevices ? L"UMIK-2" : L"TOPPING USB DAC";
+				StreamOptions options;
+				options.inputReserve = enabled;
+				options.processInput = false;
+				eapo::asio::WasapiExclusiveTarget target(std::move(render), std::move(capture), options.inputReserve);
+				AsioWrapper wrapper(&target, testWrapperClsid, testTargetClsid, options, std::make_unique<PassthroughProcessor>(), &target);
+				asiotest::HostStub::Options hostOptions;
+				hostOptions.sampleType = ASIOSTFloat32LSB;
+				hostOptions.outputSeed = 0;
+				asiotest::HostStub host(hostOptions);
+				host.openChannels(2, 2);
+				harness.requireEqual(wrapper.init(nullptr), ASIOTrue, "the wrapped endpoints initialize");
+				harness.requireEqual(host.createBuffers(&wrapper, 256), ASE_OK, "the wrapped stream opens at 256 frames");
+				long input = 0, output = 0;
+				harness.requireEqual(wrapper.getLatencies(&input, &output), ASE_OK, "the wrapper reports both latencies");
+				const auto opened = target.counters();
+				harness.expectEqual(opened.follower, twoDevices, "only two devices use the follower");
+				if (!enabled)
+				{
+					plainInput = input;
+					plainOutput = output;
+					plainCapacity = opened.captureQueueFrames;
+					host.disposeBuffers();
+					continue;
+				}
+				const long reserve = twoDevices ? 2400L : 0L; // 50 ms at 48 kHz
+				harness.expectEqual(input, plainInput + reserve, "only two devices add the reserve to the input latency");
+				harness.expectEqual(output, plainOutput, "the output latency never changes");
+				harness.expectEqual(opened.captureQueueFrames, plainCapacity + 2 * static_cast<uint64_t>(reserve),
+					"only two devices grow the capture queue by twice the reserve");
+				harness.requireEqual(wrapper.start(), ASE_OK, "the stream with the option starts");
+				if (twoDevices)
+				{
+					// Wait for the burst to raise the target beyond even the
+					// largest bridge, rather than count callbacks on a timer.
+					const bool ran = waitUntil([&target, input] {
+						long level = 0;
+						return target.getLatencies(&level, nullptr) == ASE_OK
+							&& level > input + 256L * static_cast<long>(eapo::asio::wasapi::bridgeCap);
+					}, 20000);
+					wrapper.stop();
+					harness.require(ran, "the stream runs past the first burst");
+					const auto stopped = target.counters();
+					harness.require(stopped.followerArrivalFrames >= 32 * 256, "the follower saw the burst");
+					harness.expectEqual(stopped.followerTargetFrames + static_cast<uint64_t>(reserve) + 256 * stopped.bridge,
+						stopped.captureQueueFrames, "the highest target leaves a reserve and a playback period free");
+				}
+				else
+				{
+					const bool switched = waitUntil([&host] {return host.switches() >= 1;}, 20000);
+					wrapper.stop();
+					const auto& recorded = host.inputRecord(0);
+					harness.require(switched && recorded.size() >= sizeof(half), "the shared-clock stream delivered input");
+					harness.expect(std::memcmp(recorded.data(), half, sizeof(half)) == 0, "one device delivers the first sample without pre-roll");
+				}
+				host.disposeBuffers();
+			}
+		}
+	}
+
 	// #658: a recording stream in exclusive mode holds one period. Read
 	// only at the playback events, a microphone that delivers every 10 ms
 	// under a 20 ms playback period lost every other packet; a measurement

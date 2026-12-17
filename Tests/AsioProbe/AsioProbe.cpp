@@ -119,6 +119,7 @@ namespace
 		bool reference = true;
 		bool beyondFloat32 = false;
 		bool float64Samples = false;
+		bool inputReserve = false;
 		unsigned loopback = eapo::asio::loopbackNone;
 		std::wstring daemonExe;
 		std::wstring endpoint = L"EAPO.ASIO.probe";
@@ -161,7 +162,7 @@ namespace
 			"          [--expect-sha256 hex] [--expect-first-sha256 hex] [--expect-input-sha256 hex] [--max-late N] [--trace-slow us] [--no-reference] [--beyond-float32]\n"
 			"          [--seconds 10] [--tone] [--sine Hz]   (live targets only)\n"
 			"          [--latency-capture {capture endpoint GUID}] [--click-interval-ms 500] [--latency-csv <path>]\n"
-			"          [--follower-trace-ms N [--follower-starts 1]]   (wasapi targets with two devices)\n", stderr);
+			"          [--input-reserve] [--follower-trace-ms N [--follower-starts 1]]   (wasapi targets with two devices)\n", stderr);
 	}
 
 	bool parse(int argc, wchar_t** argv, Arguments& a)
@@ -204,6 +205,7 @@ namespace
 		TCLAP::MultiSwitchArg noReferenceArg("", "no-reference", "", parser);
 		TCLAP::MultiSwitchArg beyondFloat32Arg("", "beyond-float32", "", parser);
 		TCLAP::MultiSwitchArg float64SamplesArg("", "float64-samples", "", parser);
+		TCLAP::MultiSwitchArg inputReserveArg("", "input-reserve", "", parser);
 		TCLAP::MultiSwitchArg toneArg("", "tone", "", parser);
 		TCLAP::MultiArg<std::string> sineArg("", "sine", "", false, "value", parser);
 		if (!commandLine.parse(argc, argv))
@@ -315,6 +317,7 @@ namespace
 		a.reference = noReferenceArg.getValue() == 0;
 		a.beyondFloat32 = beyondFloat32Arg.getValue() != 0;
 		a.float64Samples = float64SamplesArg.getValue() != 0;
+		a.inputReserve = inputReserveArg.getValue() != 0;
 		a.tone = toneArg.getValue() != 0;
 		if (sineArg.isSet())
 			a.sineHz = std::wcstod(probesupport::lastWide(sineArg).c_str(), nullptr);
@@ -406,6 +409,7 @@ namespace
 		std::wstring options = L"output=" + std::wstring(a.processOutput ? L"1" : L"0")
 			+ L";input=" + std::wstring(a.processInput ? L"1" : L"0")
 			+ L";float64=" + std::wstring(a.float64Samples ? L"1" : L"0")
+			+ L";reserve=" + std::wstring(a.inputReserve ? L"1" : L"0")
 			+ L";loopback=" + std::to_wstring(a.loopback)
 			+ L";mode=" + a.mode + L";deadline=" + std::to_wstring(a.deadlineUs)
 			+ L";endpoint=" + a.endpoint + L";daemon=" + a.daemonExe + L";config=" + a.config;
@@ -1389,7 +1393,7 @@ int wmain(int argc, wchar_t** argv)
 		const std::wstring renderGuid = comma == std::wstring::npos ? spec : spec.substr(0, comma);
 		const std::wstring captureGuid = comma == std::wstring::npos ? std::wstring() : spec.substr(comma + 1);
 		targetClsid = renderGuid.empty() ? captureGuid : renderGuid;
-		wasapi = new eapo::asio::WasapiExclusiveTarget(renderGuid, captureGuid);
+		wasapi = new eapo::asio::WasapiExclusiveTarget(renderGuid, captureGuid, a.inputReserve);
 		traceTarget = wasapi;
 		*target.put() = wasapi;      // wasapi stays a non-owning alias for the counters
 	}
@@ -1425,6 +1429,7 @@ int wmain(int argc, wchar_t** argv)
 	options.processInput = a.processInput;
 	options.processOutput = a.processOutput;
 	options.float64Samples = a.float64Samples;
+	options.inputReserve = a.inputReserve;
 	options.loopback = a.loopback;
 	options.mode = a.mode == L"pipelined" ? Mode::Pipelined : Mode::Sync;
 	options.configPath = a.config;

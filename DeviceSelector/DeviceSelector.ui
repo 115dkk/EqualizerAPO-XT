@@ -436,6 +436,16 @@ CAUTION: Some sound card drivers can produce unwanted sounds when this is enable
              </widget>
             </item>
             <item>
+             <widget class="QCheckBox" name="asioInputReserveCheckBox">
+              <property name="toolTip">
+               <string>Keeps 50 ms more of the recording device's audio waiting and, inside that reserve, leaves the difference between the two devices' clocks uncorrected, so no sample is dropped or repeated during a measurement. The inputs arrive up to 100 ms later.</string>
+              </property>
+              <property name="text">
+               <string>Input buffering</string>
+              </property>
+             </widget>
+            </item>
+            <item>
              <spacer name="asioInputsSpacer">
               <property name="orientation">
                <enum>Qt::Horizontal</enum>

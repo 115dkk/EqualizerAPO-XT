@@ -57,12 +57,12 @@ Die Funktion ist optional, weil die Umwandlung Rechenleistung benötigt und etwa
     </message>
     <message>
         <location line="-5"/>
-        <location line="+510"/>
+        <location line="+523"/>
         <source>Info</source>
         <translation>Info</translation>
     </message>
     <message>
-        <location line="-510"/>
+        <location line="-523"/>
         <source>A registry value that is required for the operation of Equalizer APO was not set correctly. This might have been caused by a driver installation or uninstallation. The value has been corrected. A reboot may be required so that the changes can take effect.</source>
         <translation>Ein Registrywert, der für den Betrieb von Equalizer APO erforderlich ist, war nicht korrekt gesetzt. Dies könnte durch eine Treiberinstallation oder -deinstallation ausgelöst worden sein. Der Wert ist nun korrigiert. Ein Neustart kann erforderlich sein, damit die Änderungen wirksam werden.</translation>
     </message>
@@ -89,7 +89,7 @@ Die Funktion ist optional, weil die Umwandlung Rechenleistung benötigt und etwa
         <translation type="vanished">Einzelheiten finden Sie in %1.</translation>
     </message>
     <message>
-        <location line="+836"/>
+        <location line="+853"/>
         <source>APO will be uninstalled</source>
         <translation>APO wird deinstalliert</translation>
     </message>
@@ -139,12 +139,12 @@ Die Funktion ist optional, weil die Umwandlung Rechenleistung benötigt und etwa
         <translation>Nicht angeschlossen</translation>
     </message>
     <message>
-        <location line="-444"/>
+        <location line="-448"/>
         <source>Upgrades available</source>
         <translation>Aktualisierungen verfügbar</translation>
     </message>
     <message>
-        <location line="-227"/>
+        <location line="-236"/>
         <source>None (playback only)</source>
         <translation>Keine (nur Wiedergabe)</translation>
     </message>
@@ -154,7 +154,7 @@ Die Funktion ist optional, weil die Umwandlung Rechenleistung benötigt und etwa
         <translation>Ein nicht angeschlossenes Aufnahmegerät</translation>
     </message>
     <message>
-        <location line="+206"/>
+        <location line="+215"/>
         <source>The APO installation of some devices should be upgraded. Do you really want to cancel?</source>
         <translation>Die APO-Installation einiger Geräte sollte aktualisiert werden. Möchten Sie wirklich abbrechen?</translation>
     </message>
@@ -169,13 +169,13 @@ Die Funktion ist optional, weil die Umwandlung Rechenleistung benötigt und etwa
         <translation>Um die Änderungen anzuwenden, sollte Windows neugestartet werden. Jetzt neustarten?</translation>
     </message>
     <message>
-        <location line="+385"/>
+        <location line="+389"/>
         <source>APO will be installed</source>
         <translation>APO wird installiert</translation>
     </message>
     <message>
-        <location line="-832"/>
-        <location line="+634"/>
+        <location line="-849"/>
+        <location line="+648"/>
         <source>Cancel</source>
         <translation>Abbrechen</translation>
     </message>
@@ -185,7 +185,7 @@ Die Funktion ist optional, weil die Umwandlung Rechenleistung benötigt und etwa
         <translation>Schließen</translation>
     </message>
     <message>
-        <location line="-198"/>
+        <location line="-199"/>
         <source>This dialog can be reopened anytime by launching Device Selector from the start menu.</source>
         <translation>Dieser Dialog kann jederzeit erneut geöffnet werden, indem Device Selector aus dem Startmenü gestartet wird.</translation>
     </message>
@@ -215,7 +215,7 @@ Die Funktion ist optional, weil die Umwandlung Rechenleistung benötigt und etwa
         <translation type="vanished">Status</translation>
     </message>
     <message>
-        <location filename="../DeviceSelector.cpp" line="-438"/>
+        <location filename="../DeviceSelector.cpp" line="-451"/>
         <source>Troubleshooting options (only use in case of problems)</source>
         <translation>Problemlösungsoptionen (nur im Fall von Problemen verwenden)</translation>
     </message>
@@ -316,7 +316,17 @@ ACHTUNG: Einige Soundkartentreiber erzeugen unerwünschte Geräusche, wenn diese
         <translation>Eingänge:</translation>
     </message>
     <message>
-        <location line="+41"/>
+        <location line="+20"/>
+        <source>Keeps 50 ms more of the recording device&apos;s audio waiting and, inside that reserve, leaves the difference between the two devices&apos; clocks uncorrected, so no sample is dropped or repeated during a measurement. The inputs arrive up to 100 ms later.</source>
+        <translation>Puffert zusätzlich 50 ms des Audiosignals vom Aufnahmegerät. Solange die Taktabweichung zwischen den beiden Geräten innerhalb dieser Reserve bleibt, korrigiert der Treiber sie nicht und verwirft oder wiederholt bei der Messung kein Sample. Die Eingangssignale erreichen die Anwendung bis zu 100 ms später.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Input buffering</source>
+        <translation>Eingangspufferung</translation>
+    </message>
+    <message>
+        <location line="+28"/>
         <source>Adds one input per output that carries what the output played, one buffer later, so a measurement program such as REW can use it as a timing reference. The choice beside it sets which signal comes back. While the entry converts the sample rate, the after-the-EQ inputs are silent.</source>
         <translation>Fügt für jeden Ausgang einen Eingang hinzu, der das von diesem Ausgang wiedergegebene Signal um die Dauer eines Puffers verzögert zurückliefert, damit ein Messprogramm wie REW es als Zeitreferenz nutzen kann. Die Auswahl daneben legt fest, welches Signal zurückkommt. Während der Eintrag die Abtastrate umwandelt, bleiben die Eingänge nach dem EQ stumm.</translation>
     </message>
@@ -331,7 +341,7 @@ ACHTUNG: Einige Soundkartentreiber erzeugen unerwünschte Geräusche, wenn diese
         <translation>Vor dem EQ: das Ausgangssignal der Anwendung, Abtastwert für Abtastwert unverändert. Nach dem EQ: das an das Gerät übergebene Signal einschließlich der Verarbeitung durch die Konfiguration. Während der Eintrag die Abtastrate umwandelt, bleiben die Eingänge nach dem EQ stumm.</translation>
     </message>
     <message>
-        <location line="-247"/>
+        <location line="-257"/>
         <location line="+10"/>
         <source>Sets how long to wait for processing once the buffer is removed. The longer the wait, the less sound without the EQ, but the more latency.</source>
         <translation>Legt fest, wie lange nach dem Entfernen des Puffers auf die Verarbeitung gewartet wird. Je länger gewartet wird, desto seltener kommt Ton ohne EQ, aber desto höher die Latenz.</translation>
@@ -415,7 +425,7 @@ ACHTUNG: Einige Soundkartentreiber erzeugen unerwünschte Geräusche, wenn diese
         <translation type="vanished">Keine</translation>
     </message>
     <message>
-        <location line="+114"/>
+        <location line="+124"/>
         <source>Before the EQ</source>
         <translation>Vor dem EQ</translation>
     </message>
@@ -435,7 +445,7 @@ ACHTUNG: Einige Soundkartentreiber erzeugen unerwünschte Geräusche, wenn diese
         <translation>Bitte die Geräte auswählen, für die Equalizer APO installiert werden soll:</translation>
     </message>
     <message>
-        <location line="-517"/>
+        <location line="-527"/>
         <source>Please select exactly one activated device by clicking on its name</source>
         <translation>Bitte genau ein aktiviertes Gerät durch Klick auf den Namen wählen</translation>
     </message>

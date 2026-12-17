@@ -51,6 +51,14 @@ namespace eapo::asio::wasapi
 	// five and a half seconds, which a sweep timed against its own playback
 	// reads as an input almost 2000 ppm off the output clock.
 	constexpr double driftRecoverySeconds = 0.25;
+	// The input reserve (#658): how much more input a stream that asks for
+	// it keeps queued, and how far the level may then move either way
+	// before anything is corrected. 18 ppm between two devices is 1.7 frames
+	// a second at 96 kHz, which takes 46 minutes to cross 50 ms.
+	constexpr double driftReserveSeconds = 0.05;
+	// The fastest the level is taken to move by drift: what the anchor of a
+	// stream with a reserve follows. Anything faster is a jump.
+	constexpr double driftFastestPpm = 1000.0;
 
 	// One drain of the recording endpoint (#575). A driver that delivers in
 	// bursts hands over several packets at once with one time between them
@@ -110,6 +118,14 @@ namespace eapo::asio::wasapi
 	// second, so the distance between what is played and what is recorded
 	// is the same after the jump as before it. After a late playback event
 	// that quarter second passes without correction.
+	//
+	// A stream may ask for a reserve instead (Start::reserveFrames). The
+	// target is then that much higher, and no frame is dropped or repeated
+	// for drift while the level stays within the reserve of it, so a sweep
+	// that is timed against its own playback meets no correction at all
+	// and reads the two clocks as they are. A level that reaches the end of
+	// the reserve is brought back to the target in one alignment. A jump is
+	// undone to where the level was before it, not to the target.
 	class DriftFollower
 	{
 	public:
@@ -134,6 +150,8 @@ namespace eapo::asio::wasapi
 			// not teach a target the queue can never reach, which would keep
 			// the input silent in its pre-roll for good.
 			unsigned targetLimitFrames = 0;
+			// The input reserve, 0 for none: see the class comment.
+			unsigned reserveFrames = 0;
 		};
 
 		void reset(unsigned rate, unsigned periodFrames, unsigned devicePeriodFrames, unsigned packetFrames, const Start& start) noexcept;
@@ -156,6 +174,7 @@ namespace eapo::asio::wasapi
 		TakeAdjustment beforeTake(size_t pendingFrames, uint64_t nowNanos) noexcept;
 
 		unsigned targetFrames() const noexcept {return target_;}     // the level it keeps, in frames
+		unsigned reserveFrames() const noexcept {return reserve_;}   // how far the level may move from it uncorrected; 0 without a reserve
 		unsigned largestArrivalFrames() const noexcept {return maxPacket_;}   // the largest arrival it reckons with: stated at reset, seen until settled
 		unsigned latestEventFrames() const noexcept {return seenLateFrames_;} // how far a playback event came off its period until settled, in frames
 		bool settled() const noexcept {return settled_;}
@@ -199,6 +218,9 @@ namespace eapo::asio::wasapi
 		unsigned bridge_ = 1;           // ASIO periods per device period: the calls one playback event makes
 		unsigned provisionalTarget_ = 0;
 		unsigned targetLimit_ = 0;
+		unsigned reserve_ = 0;
+		double anchor_ = 0.0;           // with a reserve: where the level is, followed no faster than drift moves it
+		double anchorStep_ = 0.0;       // the most the anchor moves in one watched quarter second
 		unsigned target_ = 0;
 		unsigned maxPacket_ = 0;        // the largest arrival stated, then seen, before following
 		unsigned lateFrames_ = 0;       // how far off its period an event is expected to come: driftExpectedLateSeconds, or what was seen
