@@ -68,8 +68,8 @@ Current work areas:
 
    Legacy configurations can keep semicolon-separated expressions such as
    `Eval: inL=1;inR=2`. This restores compatibility with SECS channel mappings and
-   other configurations written for Equalizer APO's older parser. FIR sample rates
-   must still match the device. See the
+   other configurations written for Equalizer APO's older parser. An impulse
+   response at another sample rate than the device is converted when it loads. See the
    [reproduction and compatibility notes](docs/architecture/legacy-expression-separators.md)
    ([#426](https://github.com/115dkk/EqualizerAPO-XT/pull/426)).
 5. Subwoofer routing ([#246](https://github.com/115dkk/EqualizerAPO-XT/issues/246)) — the core feature set is complete: the `SubwooferRouting:` command, the MIT SubwooferRoutingCore DSP library, the standalone VST3 plugin, the 4.1 host-negotiation fix, the Editor card with a per-skin instrument in every skin, and the full editor dialog with both routing matrices and a response view. Remaining follow-ups: writing changes back to a linked profile file (the dialog currently converts the row to inline state), audition/solo overrides, Korean translations for the new strings, and a custom VST3 editor view (hosts show their generic parameter panel).

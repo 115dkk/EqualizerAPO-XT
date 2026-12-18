@@ -99,6 +99,7 @@ with the trade stated beside it.
 | "Resample received audio" | None beyond D: the resampler's 48-frame delay is counted inside D. The smallest D that can be asked for grows by that much. | Device Selector |
 | `SpatialObjects:` | None at 48 kHz. At other device rates, conversion delays only the object audio (2.42 ms at 44.1 kHz, 2.22 ms at 96 kHz). The channels passing through are not delayed. | Configuration |
 | A linear-phase impulse response | Half its length. A property of the response. | The file the user loads |
+| An impulse response at another sample rate than the device | None when the response starts quiet or is minimum phase: it is converted without moving in time. Any other response starts later by the conversion's pre-ring (116 frames, 2.42 ms, for a 44.1 kHz file on a 48 kHz device). Like the row above, that is part of the response the engine plays and is not in `getRealLatency()`. | The file the user loads |
 | ASIO wrapper: buffered (default) or "Remove the buffer" | Buffered adds one ASIO buffer and reports it to the application. Removing it adds none; a block that is not ready in time is then played unprocessed. | Device Selector |
 | ASIO entry: "Allow resampling" (off by default) | Only while the application's rate differs from the device's: the conversion filter's delay in each direction (2.41 ms for 44.1 kHz audio on a 48 kHz device), and on input one application buffer and two frames more. Both are reported to the application. At equal rates nothing is converted and nothing is added. | Device Selector |
 
