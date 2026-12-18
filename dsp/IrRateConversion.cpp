@@ -277,7 +277,7 @@ IrConversionVerdict classifyIrRateConversion(const Channels& channels, unsigned 
 }
 
 IrConversionResult convertIrRate(const Channels& channels, unsigned frames,
-	double sourceRate, double targetRate)
+	double sourceRate, double targetRate, unsigned maxFrames)
 {
 	const Ratio ratio = rateRatio(sourceRate, targetRate);
 	if (!ratio.up || !frames || channels.empty())
@@ -289,8 +289,8 @@ IrConversionResult convertIrRate(const Channels& channels, unsigned frames,
 	const bool minimumPhase = result.verdict.kind == IrConversionKind::MinimumPhase;
 	const int64_t length = minimumPhase ? (frames * kernel.up + kernel.down - 1) / kernel.down
 		: ((frames - 1) * kernel.up + kernel.centre) / kernel.down + 1 + delay;
-	if (length > UINT32_MAX)
-		throw std::length_error("Converted IR is too long");
+	if (length > maxFrames)
+		throw IrConversionTooLong(static_cast<uint64_t>(length));
 	result.frames = static_cast<unsigned>(length);
 	result.channels.resize(channels.size());
 	if (minimumPhase)

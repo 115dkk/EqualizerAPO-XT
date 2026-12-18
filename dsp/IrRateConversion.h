@@ -6,6 +6,9 @@
 
 #pragma once
 
+#include <cstdint>
+#include <limits>
+#include <stdexcept>
 #include <vector>
 
 enum class IrConversionKind { None, Centred, MinimumPhase, Padded };
@@ -30,6 +33,14 @@ struct IrConversionResult
 	std::vector<std::vector<double>> channels;
 };
 
+// Check the caller's limit before allocating the converted channels. Keep
+// the full length so the caller can report the refused size without guessing.
+struct IrConversionTooLong : std::length_error
+{
+	explicit IrConversionTooLong(uint64_t length) : std::length_error("Converted IR is too long"), frames(length) {}
+	uint64_t frames;
+};
+
 IrConversionResult convertIrRate(
 	const std::vector<std::vector<double>>& channels, unsigned frames,
-	double sourceRate, double targetRate);
+	double sourceRate, double targetRate, unsigned maxFrames = (std::numeric_limits<unsigned>::max)());

@@ -220,6 +220,76 @@ TEST_CASE(EngineOrchestrationTests, testCopyDropsUnavailableSourceChannels)
 		"a genuine Copy constant was reported as an unavailable channel");
 }
 
+TEST_CASE(EngineOrchestrationTests, convolutionConvertsAQuietStartWithoutAddingLatency)
+{
+	std::vector<double> ir(512);
+	ir[200] = 1;
+	harness.require(test::writeWavFile(testFilePath(L"quiet-start.wav"), 44100, ir), "write the quiet-start IR");
+	const auto config = writeConfig(harness, L"quiet-start.txt", "Convolution: quiet-start.wav\n");
+	RoutingTraceCollector trace;
+	FilterEngine engine;
+	engine.setLoadTraceSink(&trace);
+	initializeEngine(engine, 48000, 2, 128, config);
+	std::vector<float> left, right;
+	processLeftImpulse(engine, 128, 6, left, right);
+	double peak;
+	size_t position;
+	peakOf(left, peak, position);
+	harness.expect(trace.parseErrors().empty(), "the engine accepts the 44100 Hz IR on a 48000 Hz device");
+	harness.expectEqual(position, size_t{218}, "the converted impulse arrives at the same time in seconds");
+	harness.expectEqual(engine.getRealLatency(), 0u, "centred conversion adds no latency");
+}
+
+TEST_CASE(EngineOrchestrationTests, paddingPreservesBothArrivalsWithoutCountingAsEngineLatency)
+{
+	std::vector<std::vector<double>> ir(2, std::vector<double>(256));
+	ir[0][0] = 1;
+	ir[1][30] = 1;
+	harness.require(test::writeWavFile(testFilePath(L"padded-ears.wav"), 44100, ir), "write the two-ear IR");
+	const auto config = writeConfig(harness, L"padded-ears.txt", "Convolution: padded-ears.wav\n");
+	FilterEngine engine;
+	initializeEngine(engine, 48000, 2, 128, config);
+	std::vector<float> input(256), output(256), left, right;
+	input[0] = input[1] = 1;
+	for (unsigned block = 0; block < 4; ++block)
+	{
+		engine.process(output.data(), input.data(), 128);
+		input[0] = input[1] = 0;
+		for (size_t i = 0; i < output.size(); i += 2)
+		{
+			left.push_back(output[i]);
+			right.push_back(output[i + 1]);
+		}
+	}
+	double peak;
+	size_t position;
+	peakOf(left, peak, position);
+	harness.expectEqual(position, size_t{116}, "the left impulse follows the pre-ring");
+	peakOf(right, peak, position);
+	harness.expectEqual(position, size_t{149}, "the right impulse preserves its offset after the same padding");
+	harness.expectEqual(engine.getRealLatency(), 0u, "the padding belongs to the response, not the engine");
+}
+
+TEST_CASE(EngineOrchestrationTests, unsupportedImpulseRatesKeepTheMismatchReason)
+{
+	const auto path = testFilePath(L"unsupported-rate.wav");
+	harness.require(test::writeWavFile(path, 44100, std::vector<double>{1.0}), "write the unsupported-rate IR");
+	const auto config = writeConfig(harness, L"unsupported-rate.txt", "Convolution: unsupported-rate.wav\n");
+	for (unsigned rate : {44101u, 44102u})
+	{
+		RoutingTraceCollector trace;
+		FilterEngine engine;
+		engine.setLoadTraceSink(&trace);
+		initializeEngine(engine, rate, 2, 128, config);
+		const auto errors = trace.parseErrors();
+		harness.requireEqual(errors.size(), size_t{1}, "an unsupported IR rate produces a single error");
+		const auto reason = L"Impulse response file " + path
+			+ L" has sample rate 44100 Hz, which does not match device sample rate "
+			+ std::to_wstring(static_cast<double>(rate)) + L" Hz";
+		harness.expect(errors.front()->text.find(reason) != std::wstring::npos, "the mismatch sentence is unchanged");
+	}
+}
+
 // MultiConvolution must convolve the mapping target's OWN signal with its
 // listed IR channels, independent of the Channel selection. The config selects
 // only R before the line; under the old selection-based semantics that would
