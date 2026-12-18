@@ -28,7 +28,7 @@ namespace IrRateVerdict
 {
 // Up to this many samples (frames times channels) the card classifies on the
 // UI thread; above it on the background file thread.
-inline constexpr qint64 kForegroundSampleLimit = 2000000;
+inline constexpr qint64 kForegroundSampleLimit = 500000;
 // Above either limit the card does not read the samples at all and shows
 // the two rates without the added time: the classification holds every
 // sample as a double and transforms eight times the frame count per channel.
