@@ -13,8 +13,10 @@
 
 #include "Editor/gallery/GallerySupport.h"
 
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <vector>
 
 #include <QApplication>
 #include <QDataStream>
@@ -23,6 +25,7 @@
 #include <QLayout>
 #include <QScrollArea>
 #include <QToolBar>
+#include <QVector>
 
 #define WIN32_LEAN_AND_MEAN
 #ifndef NOMINMAX
@@ -37,6 +40,7 @@
 #include "Editor/widgets/FilterCardRow.h"
 #include "Editor/widgets/MainToolbarKit.h"
 #include "Editor/widgets/cards/FileReferenceController.h"
+#include "dsp/IrRateConversion.h"
 #include "Editor/widgets/cards/SpatialObjectsCardEditor.h"
 #include "Editor/widgets/cards/VSTPluginSession.h"
 #include "SubwooferRouting/Preset.h"
@@ -303,6 +307,84 @@ bool writeWavFile(const QString& path, quint16 channels, quint32 sampleRate, qui
 	return out.writeRawData(silence.constData(), silence.size()) == silence.size();
 }
 
+namespace
+{
+// Interleaved 16-bit samples: lead frames of silence, then white noise under
+// an exponential decay. The noise comes from a fixed linear congruential
+// sequence, so the file has the same bytes on every run and every machine.
+QVector<qint16> decayingNoiseBurst(quint16 channels, quint32 frames, quint32 lead, quint32 seed)
+{
+	QVector<qint16> samples(static_cast<qsizetype>(frames) * channels, 0);
+	quint32 state = seed;
+	for (quint32 i = lead; i < frames; ++i)
+	{
+		const double envelope = std::exp(-static_cast<double>(i - lead) / 400.0);
+		for (quint16 c = 0; c < channels; ++c)
+		{
+			state = state * 1664525u + 1013904223u;
+			const double noise = static_cast<double>(state >> 8) / 8388608.0 - 1.0;
+			samples[static_cast<qsizetype>(i) * channels + c] = static_cast<qint16>(std::lround(noise * envelope * 16000.0));
+		}
+	}
+	return samples;
+}
+
+// A canonical 16-bit PCM WAV holding samples (interleaved, channels wide).
+bool writeWavSamples(const QString& path, quint16 channels, quint32 sampleRate, const QVector<qint16>& samples)
+{
+	QFile file(path);
+	if (!file.open(QIODevice::WriteOnly))
+		return false;
+	QDataStream out(&file);
+	out.setByteOrder(QDataStream::LittleEndian);
+	const quint16 bitsPerSample = 16;
+	const quint16 blockAlign = channels * bitsPerSample / 8;
+	const quint32 dataSize = static_cast<quint32>(samples.size()) * (bitsPerSample / 8);
+	out.writeRawData("RIFF", 4);
+	out << quint32(36 + dataSize);
+	out.writeRawData("WAVE", 4);
+	out.writeRawData("fmt ", 4);
+	out << quint32(16) << quint16(1) << channels << sampleRate
+		<< quint32(sampleRate * blockAlign) << blockAlign << bitsPerSample;
+	out.writeRawData("data", 4);
+	out << dataSize;
+	for (qint16 sample : samples)
+		out << sample;
+	return out.status() == QDataStream::Ok;
+}
+
+// The conversion the engine picks for samples played at deviceRate, from the
+// same values libsndfile hands it (16-bit PCM divided by 32768).
+IrConversionKind conversionKindAt(const QVector<qint16>& samples, quint16 channels, quint32 fileRate, quint32 deviceRate)
+{
+	const unsigned frames = static_cast<unsigned>(samples.size() / channels);
+	std::vector<std::vector<double>> split(channels, std::vector<double>(frames));
+	for (unsigned i = 0; i < frames; ++i)
+		for (quint16 c = 0; c < channels; ++c)
+			split[c][i] = samples[static_cast<qsizetype>(i) * channels + c] / 32768.0;
+	return classifyIrRateConversion(split, frames, fileRate, deviceRate).kind;
+}
+
+bool writeConvolutionRateFixtures(const QDir& refsDir)
+{
+	// 100 ms at 44100 Hz, played on the gallery's 48000 Hz endpoint. The
+	// first file starts after a quiet lead, so the engine converts it without
+	// moving it (Centred); the second, stereo for the MultiConvolution
+	// mapping, starts at frame 0 and is no minimum-phase response, so the
+	// engine pads it (Padded). A fixture the engine would classify otherwise
+	// fails the gallery instead of rendering a plausible wrong picture.
+	const quint32 fileRate = 44100;
+	const quint32 deviceRate = 48000;
+	const QVector<qint16> late = decayingNoiseBurst(1, 4410, 1024, 0x2026u);
+	const QVector<qint16> burst = decayingNoiseBurst(2, 4410, 0, 0x4410u);
+	if (conversionKindAt(late, 1, fileRate, deviceRate) != IrConversionKind::Centred
+		|| conversionKindAt(burst, 2, fileRate, deviceRate) != IrConversionKind::Padded)
+		return false;
+	return writeWavSamples(refsDir.filePath(QStringLiteral("rate44k_late.wav")), 1, fileRate, late)
+		&& writeWavSamples(refsDir.filePath(QStringLiteral("rate44k_burst.wav")), 2, fileRate, burst);
+}
+}
+
 // Synthetic reference targets for the gallery rows, next to a synthetic
 // config file so relative references resolve: example.txt (Include),
 // example.wav (Convolution, 100 ms mono) and brir.wav (MultiConvolution,
@@ -343,6 +425,8 @@ QString buildReferenceFiles(const QDir& outDir)
 	if (!writeWavFile(refsDir.filePath(QStringLiteral("example.wav")), 1, 48000, 4800))
 		return QString();
 	if (!writeWavFile(refsDir.filePath(QStringLiteral("brir.wav")), 4, 48000, 4800))
+		return QString();
+	if (!writeConvolutionRateFixtures(refsDir))
 		return QString();
 
 	QFile config(refsDir.filePath(QStringLiteral("gallery.txt")));
