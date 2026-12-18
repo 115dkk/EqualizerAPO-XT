@@ -195,6 +195,7 @@ SOURCES += main.cpp\
 	../libHybridConv-0.1.1/libHybridConv_eapo.cpp \
 	../dsp/FftwPlanningPolicy.cpp \
 	../dsp/DelayLine.cpp \
+	../dsp/IrRateConversion.cpp \
 	../filters/graphicEq/GainCurveIterator.cpp \
 	guis/GraphicEQFilterGUIScene.cpp \
 	widgets/FrequencyPlotView.cpp \
@@ -655,6 +656,7 @@ HEADERS  += \
 	../libHybridConv-0.1.1/libHybridConv_eapo.h \
 	../dsp/FftwPlanningPolicy.h \
 	../dsp/DelayLine.h \
+	../dsp/IrRateConversion.h \
 	../dsp/SampleConversion.h \
 	../runtime/WeakValueCache.h \
 	../filters/graphicEq/GainCurveIterator.h \

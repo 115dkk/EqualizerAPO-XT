@@ -232,6 +232,9 @@
     <ClInclude Include="dsp\DelayLine.h">
       <Filter>dsp</Filter>
     </ClInclude>
+    <ClInclude Include="dsp\IrRateConversion.h">
+      <Filter>dsp</Filter>
+    </ClInclude>
     <ClInclude Include="runtime\ipc\SendRing.h">
       <Filter>runtime</Filter>
     </ClInclude>
@@ -886,6 +889,9 @@
       <Filter>dsp</Filter>
     </ClCompile>
     <ClCompile Include="dsp\DelayLine.cpp">
+      <Filter>dsp</Filter>
+    </ClCompile>
+    <ClCompile Include="dsp\IrRateConversion.cpp">
       <Filter>dsp</Filter>
     </ClCompile>
     <ClCompile Include="parser\ParserExtensions.cpp">

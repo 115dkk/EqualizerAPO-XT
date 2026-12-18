@@ -50,6 +50,9 @@
     <ClCompile Include="ConvolutionCommandTests.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="IrRateConversionTests.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="CopyCommandTests.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>

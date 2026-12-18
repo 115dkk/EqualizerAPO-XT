@@ -28,6 +28,8 @@ set(EAPO_ENGINE_SOURCES
     ${EAPO_ROOT}/asio/RateConverter.h
     ${EAPO_ROOT}/audio/ChannelLayout.cpp
     ${EAPO_ROOT}/dsp/DelayLine.cpp
+    ${EAPO_ROOT}/dsp/IrRateConversion.cpp
+    ${EAPO_ROOT}/dsp/IrRateConversion.h
     ${EAPO_ROOT}/dsp/FftwPlanningPolicyPosix.cpp
     ${EAPO_ROOT}/diagnostics/performance/PerfProfile.cpp
     ${EAPO_ROOT}/engine/ChannelRoutingPlan.cpp
