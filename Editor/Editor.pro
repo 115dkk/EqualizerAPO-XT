@@ -414,6 +414,7 @@ SOURCES += main.cpp\
 	widgets/cards/FileReferenceController.Dialogs.cpp \
 	widgets/cards/FileReferenceController.Probe.cpp \
 	widgets/cards/FileReferenceController.cpp \
+	widgets/cards/IrRateVerdict.cpp \
 	widgets/cards/ReferenceProbeRequests.cpp \
 	widgets/cards/ReferencePresence.cpp \
 	widgets/cards/GraphicEQCsv.cpp \
@@ -875,6 +876,7 @@ HEADERS  += \
 	widgets/cards/FilterCardEditorRegistry.h \
 	widgets/cards/FilterLineCard.h \
 	widgets/cards/FileReferenceController.h \
+	widgets/cards/IrRateVerdict.h \
 	widgets/cards/ReferenceProbeRequests.h \
 	widgets/cards/ReferencePresence.h \
 	widgets/cards/GraphicEQCsv.h \

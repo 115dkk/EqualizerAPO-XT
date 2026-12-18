@@ -54,11 +54,21 @@ private:
 	void restateStatus();
 
 	bool inRow = false;
-	bool twoLines = false;
+	// What the second printed line of a row holds: nothing, the wiring of a
+	// loaded VST unit, or a convolution readout too long for the first line.
+	enum class RowLines
+	{
+		One,
+		Wiring,
+		Readout
+	};
+	RowLines rowLines = RowLines::One;
+	qsizetype readoutValues = 0;
 	QHBoxLayout* pathLayout = nullptr;
 	// The second printed line of a loaded VST unit in a row: where the unit
 	// points (the location prefix) and how it is wired (the bus expression
 	// and the measured readout). Empty, it takes no height.
+	// It holds a long convolution readout alone as well (RowLines::Readout).
 	QHBoxLayout* wiringLayout = nullptr;
 	QWidget* busStrip = nullptr;
 	// In a row the status sentence prints whole on a line of its own under

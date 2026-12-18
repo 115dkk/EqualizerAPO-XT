@@ -7,15 +7,21 @@
 #pragma once
 
 #include <functional>
+#include <QCoreApplication>
+#include <QDateTime>
 #include <QDir>
 #include <QFileInfo>
+#include <QPointer>
 #include <QToolButton>
 
 #include "Editor/FilterTable.h"
+#include "Editor/helpers/BackgroundProbe.h"
 #include "Editor/helpers/SndfilePath.h"
 #include "audio/io/SndfileRAII.h"
+#include "dsp/IrRateConversion.h"
 #include "ConvolutionFileInfo.h"
 #include "FileReferenceController.h"
+#include "IrRateVerdict.h"
 #include "ReferenceCardView.h"
 
 // audit #669 TD-40: each card supplies its own translation context.
@@ -23,6 +29,48 @@ struct ConvolutionReadoutText
 {
 	QString empty, unsupported, duration, samples, rate, mismatch, locate, locateTip, selectTip;
 };
+
+// The conversion the engine picks for the file at fullPath (described by
+// info) played at deviceRate, from the shared cache, else read now for a
+// small file, else asked on the background file thread: refresh runs on the
+// UI thread once that verdict is in the cache, while the controller still
+// exists, for every card that asked meanwhile. Until then, and for a file too
+// large to read, the verdict is None.
+// Call only for a pair irRateConversionSupported accepts.
+inline IrConversionVerdict convertedIrVerdict(const QString& fullPath, const SF_INFO& info, unsigned deviceRate,
+	FileReferenceController* reference, const std::function<void()>& refresh)
+{
+	if (!IrRateVerdict::readsSamples(info.frames, info.channels))
+		return {};
+	IrRateVerdict::Cache& cache = IrRateVerdict::Cache::shared();
+	const QString key = IrRateVerdict::Cache::keyFor(fullPath,
+		QFileInfo(fullPath).lastModified().toMSecsSinceEpoch(), deviceRate);
+	if (const IrConversionVerdict* known = cache.find(key))
+		return *known;
+	if (static_cast<qint64>(info.frames) * info.channels <= IrRateVerdict::kForegroundSampleLimit)
+	{
+		const IrConversionVerdict verdict = IrRateVerdict::classifyFile(fullPath, deviceRate).value_or(IrConversionVerdict{});
+		cache.store(key, verdict);
+		return verdict;
+	}
+	// The card hears of the verdict only while its controller (a child of
+	// the card) exists; the application owns the classification, so a card
+	// closed meanwhile still ends it for the others.
+	QPointer<FileReferenceController> alive(reference);
+	const bool start = cache.wait(key, reference, [alive, refresh]() {
+		if (alive && refresh)
+			refresh();
+	});
+	if (start)
+	{
+		BackgroundProbe::runFor(BackgroundProbe::Kind::File, QCoreApplication::instance(),
+			[fullPath, deviceRate]() {
+				return IrRateVerdict::classifyFile(fullPath, deviceRate).value_or(IrConversionVerdict{});
+			},
+			[key](const IrConversionVerdict& verdict) { IrRateVerdict::Cache::shared().finish(key, verdict); });
+	}
+	return {};
+}
 
 // A file the audio service cannot read, or one in a place it does not open,
 // is offered for import (see updateFileInfo); the problem outranks the
@@ -58,12 +106,26 @@ inline void updateConvolutionReadout(FileReferenceController* reference, FilterT
 		{
 			const int sampleRate = sfInfo.samplerate;
 			const double lengthMs = ConvolutionFileInfo::durationMilliseconds(sfInfo.frames, sampleRate);
+			// A file at another rate than the device that the engine converts
+			// when it loads it shows both rates in the rate value; only a
+			// pair the engine refuses keeps the warning.
+			const bool otherRate = deviceRate != 0 && static_cast<unsigned>(sampleRate) != deviceRate;
+			const bool converted = otherRate && irRateConversionSupported(sampleRate, deviceRate);
 			state.readout << text.duration.arg(QString::number(lengthMs, 'f', 1))
 				<< text.samples.arg(static_cast<qlonglong>(sfInfo.frames))
-				<< text.rate.arg(sampleRate);
+				<< (converted
+					? text.rate.arg(QStringLiteral("%1 %2 %3").arg(sampleRate).arg(QChar(0x2192)).arg(deviceRate))
+					: text.rate.arg(sampleRate));
+			if (converted)
+			{
+				const QString added = IrRateVerdict::addedMilliseconds(
+					convertedIrVerdict(state.fullPath, sfInfo, deviceRate, reference, refresh), deviceRate);
+				if (!added.isEmpty())
+					state.readout << QStringLiteral("+") + text.duration.arg(added);
+			}
 			if (onChannels)
 				onChannels(state, sfInfo.channels);
-			if (deviceRate != 0 && static_cast<unsigned>(sampleRate) != deviceRate)
+			if (otherRate && !converted)
 			{
 				state.statusText = text.mismatch.arg(deviceRate);
 				state.statusSeverity = ReferenceCardState::Severity::Warning;

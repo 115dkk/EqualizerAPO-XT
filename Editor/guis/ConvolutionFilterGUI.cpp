@@ -26,6 +26,7 @@
 #include "filters/ConvolutionCommand.h"
 #include "services/security/AudioEngineAccess.h"
 #include "audio/io/SndfileRAII.h"
+#include "dsp/IrRateConversion.h"
 #include "ConvolutionFilterGUI.h"
 #include "ui_ConvolutionFilterGUI.h"
 
@@ -135,7 +136,10 @@ void ConvolutionFilterGUI::updateFileInfo()
 
 					ui->labelLengthValue->setText(tr("%0 ms (%1 samples)").arg(length).arg(info.frames));
 					ui->labelSampleRateValue->setText(tr("%0 Hz").arg(sampleRate));
-					if (sampleRate != deviceSampleRate)
+					// The engine converts a file at another rate when it
+					// loads it; only a pair it refuses is an error here.
+					if (static_cast<unsigned>(sampleRate) != deviceSampleRate
+						&& !irRateConversionSupported(sampleRate, deviceSampleRate))
 					{
 						error = tr("The file sample rate does not match the device sample rate (%0 Hz)!\nSelect a different file or change the device configuration.").arg(deviceSampleRate);
 					}
