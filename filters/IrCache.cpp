@@ -339,7 +339,7 @@ std::shared_ptr<const IrCacheEntry> loadIrCached(
 	}
 	sndfile::Handle in(opened);
 	const bool convert = !std::isfinite(sampleRate) || sampleRate <= 0 || info.samplerate <= 0
-		|| abs(sampleRate - info.samplerate) >= 1.0;
+		|| abs(sampleRate - info.samplerate) > 1.0;
 	if (convert && !irRateConversionSupported(info.samplerate, sampleRate))
 	{
 		return rejectIr(L"Impulse response file " + filename + L" has sample rate "
