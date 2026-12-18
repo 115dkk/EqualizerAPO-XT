@@ -549,6 +549,12 @@ RackReferenceCardView::RackReferenceCardView(ReferenceCardKind kind, const SkinT
 	// the machine buttons, where hardware mounts its meters.
 	lcdWindow = new RackLcdWindow(skinTokens, page);
 	lcdWindow->setVisible(false);
+	// An impulse response converted to the device rate prints both rates
+	// and the added time, which the card's 320 px cap cut to "48000 ...". The
+	// convolution units' display takes the width it needs; only when the
+	// plate itself is narrower does it elide, as before.
+	if (kind == ReferenceCardKind::Convolution || kind == ReferenceCardKind::MultiConvolution)
+		lcdWindow->setMaximumWidth(QWIDGETSIZE_MAX);
 	rootLayout->addWidget(lcdWindow, 0, Qt::AlignVCenter);
 
 	// The machine buttons mount right after the readout window, not on the

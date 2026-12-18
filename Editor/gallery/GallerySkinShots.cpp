@@ -194,7 +194,12 @@ const QList<GalleryScenario>& galleryScenarios()
 		// at rest, and with the pointer on the current tab's close button.
 		// Each render also checks that every close button's hover stays
 		// inside its tab (checkTabCloseInsideTabs).
-		{ QStringLiteral("tabbar"), { QStringLiteral("normal"), QStringLiteral("closehover") } }
+		{ QStringLiteral("tabbar"), { QStringLiteral("normal"), QStringLiteral("closehover") } },
+		// Convolution files at 44100 Hz on the 48000 Hz endpoint
+		// (renderConvolutionRateScenes): a file that starts late, one that
+		// starts at once, and the latter on a MultiConvolution card.
+		{ QStringLiteral("convrate"), { QStringLiteral("centred"), QStringLiteral("padded"),
+			QStringLiteral("multipadded") } }
 	};
 	return scenarios;
 }
@@ -225,6 +230,8 @@ QList<GalleryScenario> rowScenarios()
 	scenarios.append({ QStringLiteral("rows-states"), { QStringLiteral("selected"), QStringLiteral("focused"),
 		QStringLiteral("hover"), QStringLiteral("poweredoff"), QStringLiteral("comment"),
 		QStringLiteral("loaderror"), QStringLiteral("drop") } });
+	scenarios.append({ QStringLiteral("rows-convrate"), { QStringLiteral("centred"), QStringLiteral("padded"),
+		QStringLiteral("multipadded") } });
 	return scenarios;
 }
 
@@ -2753,6 +2760,41 @@ void renderTabBarScene(SkinRenderContext& ctx)
 	}
 }
 
+// Impulse responses at another sample rate than the device: the 44100 Hz
+// fixtures (writeConvolutionRateFixtures) on a stereo 48000 Hz endpoint, as
+// cards and, for a skin that draws Modern rows, as rows.
+void renderConvolutionRateScenes(SkinRenderContext& ctx)
+{
+	const QList<QString> lines = {
+		QStringLiteral("Convolution: rate44k_late.wav"),
+		QStringLiteral("Convolution: rate44k_burst.wav"),
+		QStringLiteral("MultiConvolution: L=0 R=1 rate44k_burst.wav") };
+	const QStringList states = { QStringLiteral("centred"), QStringLiteral("padded"),
+		QStringLiteral("multipadded") };
+	const auto render = [&](FilterTable::RenderMode renderMode, const QString& name) {
+		auto stereo = std::make_shared<GalleryAPOInfo>(L"Speakers", L"Example Audio", false, true, 2, 0x3);
+		RowScene scene;
+		const QList<FilterCardRow*> rows = scene.buildRows(ctx.configPath, lines, stereo, 0x3, renderMode);
+		if (rows.size() != lines.size())
+		{
+			qWarning("SkinGallery: %s scene expected %lld rows, got %lld (%s %s)", qPrintable(name),
+				static_cast<long long>(lines.size()), static_cast<long long>(rows.size()),
+				qPrintable(ctx.skinId), qPrintable(ctx.mode));
+			ctx.failures++;
+			return;
+		}
+		for (int i = 0; i < rows.size(); i++)
+		{
+			ctx.failures += assertNoHorizontalScrollBar(rows[i], ctx.skinId, ctx.mode, name, states[i]);
+			ctx.failures += assertBodyInsideCard(rows[i], ctx.skinId, ctx.mode, name, states[i]);
+			ctx.failures += saveGrab(rows[i], ctx.outDir, ctx.skinId, ctx.mode, name, states[i]) ? 0 : 1;
+		}
+	};
+	render(FilterTable::ModernCards, QStringLiteral("convrate"));
+	if (SkinManager::instance()->supportsRowMode())
+		render(FilterTable::ModernRows, QStringLiteral("rows-convrate"));
+}
+
 int renderSkin(const QDir& outDir, const QString& skinId, const QString& configPath, bool dark)
 {
 	SkinManager::instance()->applySkin(skinId, dark);
@@ -2799,6 +2841,7 @@ int renderSkin(const QDir& outDir, const QString& skinId, const QString& configP
 	renderInterfaceMenuScene(ctx);
 	renderWindowEdgeScene(ctx);
 	renderTabBarScene(ctx);
+	renderConvolutionRateScenes(ctx);
 	// Keyboard focus lights a cap's outline on four sides, where the skin
 	// promises closed outlines (writes no capture); a skin that draws rows
 	// passes the same test once more in rows.

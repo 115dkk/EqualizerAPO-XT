@@ -264,6 +264,42 @@ TEST_CASE(HybridConvTests, assertJudgedIrCacheReuse)
 	DeleteFileW(filename.c_str());
 }
 
+TEST_CASE(HybridConvTests, theIrCacheConvertsBeforeTrimmingAndKeepsRatesDistinct)
+{
+	const auto file = scratchDirectory().trackFile(L"converted-cache.wav");
+	std::vector<double> delta(64);
+	delta.front() = 1;
+	harness.require(test::writeWavFile(file, 44100, delta), "write the minimum-phase IR");
+	const auto target = ConfigFileReference::target(L"", file);
+	harness.require(static_cast<bool>(target), "judge the minimum-phase IR");
+	const auto full = loadIrCached(target.path, 48000, false);
+	const auto trimmed = loadIrCached(target.path, 48000, true);
+	const auto original = loadIrCached(target.path, 44100, false);
+	harness.require(full && trimmed && original, "all three IR variants load");
+	harness.expectEqual(full->sourceSampleRate, 44100, "the entry keeps the file rate");
+	harness.expect(full->conversion == IrConversionKind::MinimumPhase && full->addedDelayFrames == 0,
+		"a unit impulse is converted without delay");
+	harness.expect(original->conversion == IrConversionKind::None && original->addedDelayFrames == 0,
+		"a matching rate bypasses conversion");
+	harness.expectEqual(full->frames, 70u, "the full converted response preserves duration");
+	harness.expectEqual(trimmed->frames, 1u, "trimming removes the converted silent tail");
+	harness.expectEqual(original->frames, 64u, "the original response stays intact");
+	harness.expect(loadIrCached(target.path, 48000, false) == full, "the converted response is shared");
+	harness.expect(!loadIrCached(target.path, 48000.5, false), "a fractional rate cannot hit an integer rate entry");
+}
+
+TEST_CASE(HybridConvTests, theIrCacheChecksConvertedSizeBeforeAllocatingTheOutput)
+{
+	const auto file = scratchDirectory().trackFile(L"too-long-after-conversion.wav");
+	harness.require(test::writeWavFile(file, 10, std::vector<double>(65537)), "write a short low-rate IR");
+	const auto target = ConfigFileReference::target(L"", file);
+	harness.require(static_cast<bool>(target), "judge the low-rate IR");
+	std::wstring reason;
+	harness.expect(!loadIrCached(target.path, 40960, true, &reason), "the converted IR exceeds the sample limit");
+	harness.expect(reason.find(file) != wstring::npos && reason.find(L"268435456-sample limit") != wstring::npos,
+		"the rejection names the file and limit before trimming");
+}
+
 TEST_CASE(HybridConvTests, assertIrReadDiagnosticsNameTheirFiles)
 {
 	const wstring unreadable = scratchDirectory().trackFile(L"not-an-ir.wav");

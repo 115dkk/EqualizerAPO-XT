@@ -60,7 +60,7 @@ EqualizerAPO-XT는 Windows용 시스템 전체 이퀄라이저인 [Equalizer APO
 
    `Eval: inL=1;inR=2`처럼 세미콜론으로 나눈 기존 수식도 읽습니다. SECS의 채널
    매핑을 비롯해 원본 Equalizer APO의 구형 파서에 맞춰 작성한 설정과 호환됩니다.
-   FIR 샘플레이트는 여전히 장치와 같아야 합니다.
+   장치와 샘플레이트가 다른 임펄스 응답은 불러올 때 변환합니다.
    [재현 결과와 호환 처리](docs/architecture/legacy-expression-separators.md)에
    확인 범위를 정리했습니다
    ([#426](https://github.com/115dkk/EqualizerAPO-XT/pull/426)).

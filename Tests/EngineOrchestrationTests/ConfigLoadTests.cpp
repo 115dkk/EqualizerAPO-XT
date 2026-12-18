@@ -575,7 +575,7 @@ TEST_CASE(EngineOrchestrationTests, testUnusableImpulseResponsesReportReasonsOnT
 	const std::wstring mismatchName = L"ir-rate-mismatch.wav";
 	const std::wstring mismatchPath = testDirectory() + L"\\" + mismatchName;
 	trackWrittenFile(mismatchPath);
-	harness.require(test::writeWavFile(mismatchPath, 44100, std::vector<double>{1.0}),
+	harness.require(test::writeWavFile(mismatchPath, 44101, std::vector<double>{1.0}),
 		"the sample-rate mismatch WAV is written");
 	const std::wstring emptyName = L"ir-empty.wav";
 	const std::wstring emptyPath = testDirectory() + L"\\" + emptyName;
@@ -601,7 +601,7 @@ TEST_CASE(EngineOrchestrationTests, testUnusableImpulseResponsesReportReasonsOnT
 	harness.expectEqual(errors[0]->line, 1, "the sample-rate mismatch is attached to its line");
 	harness.expect(errors[0]->file == configPath, "the sample-rate mismatch names its configuration file");
 	harness.expect(errors[0]->error, "the sample-rate mismatch is flagged as an error");
-	harness.expect(errors[0]->text.find(L"44100") != std::wstring::npos
+	harness.expect(errors[0]->text.find(L"44101") != std::wstring::npos
 		&& errors[0]->text.find(L"48000") != std::wstring::npos,
 		"the sample-rate mismatch names both rates");
 	harness.expectEqual(errors[1]->line, 2, "the empty impulse response is attached to its line");

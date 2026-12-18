@@ -14,6 +14,17 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+- **Impulse responses at another sample rate than the device now load.**
+  `Convolution:` and `MultiConvolution:` refused a file whose sample rate
+  differed from the device's, so a 44.1 kHz correction filter or room response
+  had to be converted by hand for a 48 kHz device. The file is now converted
+  when it loads. A response that starts after a quiet stretch and a
+  minimum-phase equalizer response keep their timing exactly. Any other
+  response is also converted exactly but starts about 2.4 ms later. The card
+  shows both rates, and that added time when there is one. A rate that is not
+  a whole number of hertz, or a pair whose ratio is too fine, is still refused.
+  ([#675](https://github.com/115dkk/EqualizerAPO-XT/pull/675))
+
 ## v2.107.1 — 2026-12-17
 
 - **Android beta: two plug-in import failures now say what went wrong.** When

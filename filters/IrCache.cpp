@@ -67,7 +67,7 @@ namespace
 	{
 		std::wstring path;
 		unsigned long long mtime = 0;
-		int sampleRate = 0;
+		double sampleRate = 0;
 		bool ignoreTrailingSilence = true;
 
 		bool operator==(const IrCacheKey&) const = default;
@@ -79,7 +79,7 @@ namespace
 		{
 			size_t h = std::hash<std::wstring>{}(k.path);
 			h ^= std::hash<unsigned long long>{}(k.mtime) + 0x9e3779b97f4a7c15ULL + (h << 6) + (h >> 2);
-			h ^= std::hash<int>{}(k.sampleRate) + 0x9e3779b97f4a7c15ULL + (h << 6) + (h >> 2);
+			h ^= std::hash<double>{}(k.sampleRate) + 0x9e3779b97f4a7c15ULL + (h << 6) + (h >> 2);
 			h ^= std::hash<bool>{}(k.ignoreTrailingSilence) + 0x9e3779b97f4a7c15ULL + (h << 6) + (h >> 2);
 			return h;
 		}
@@ -317,9 +317,7 @@ std::shared_ptr<const IrCacheEntry> loadIrCached(
 	if (file == platform::invalidFileHandle || modified == 0)
 		return nullptr;
 #endif
-	const int sampleRateKey = static_cast<int>(sampleRate);
-	IrCacheKey key{ filename, modified,
-		sampleRateKey, ignoreTrailingSilence };
+	IrCacheKey key{ filename, modified, sampleRate, ignoreTrailingSilence };
 
 	if (auto entry = irCache().find(key))
 		return entry;
@@ -340,7 +338,9 @@ std::shared_ptr<const IrCacheEntry> loadIrCached(
 			+ reason, failureReason);
 	}
 	sndfile::Handle in(opened);
-	if (abs(sampleRate - info.samplerate) > 1.0)
+	const bool convert = !std::isfinite(sampleRate) || sampleRate <= 0 || info.samplerate <= 0
+		|| abs(sampleRate - info.samplerate) > 1.0;
+	if (convert && !irRateConversionSupported(info.samplerate, sampleRate))
 	{
 		return rejectIr(L"Impulse response file " + filename + L" has sample rate "
 			+ std::to_wstring(info.samplerate) + L" Hz, which does not match device sample rate "
@@ -376,6 +376,7 @@ std::shared_ptr<const IrCacheEntry> loadIrCached(
 		return rejectIr(sampleLimitProblem(filename, totalSamples, fileBytes), failureReason);
 	}
 	auto entry = std::make_shared<IrCacheEntry>();
+	entry->sourceSampleRate = info.samplerate;
 	entry->channels = channels;
 	entry->frames = frames;
 	entry->buffers.resize(channels);
@@ -418,16 +419,59 @@ std::shared_ptr<const IrCacheEntry> loadIrCached(
 			+ filename, failureReason);
 	}
 
+	if (convert)
+	{
+		try
+		{
+			auto converted = convertIrRate(entry->buffers, frames, info.samplerate, sampleRate,
+				static_cast<unsigned>(kMaxIrSamples / channels));
+			entry->conversion = converted.verdict.kind;
+			entry->addedDelayFrames = converted.verdict.addedDelayFrames;
+			entry->frames = converted.frames;
+			entry->buffers = std::move(converted.channels);
+		}
+		catch (const IrConversionTooLong& error)
+		{
+			if (error.frames > INT_MAX)
+			{
+				return rejectIr(L"Impulse response has no usable audio (frames="
+					+ std::to_wstring(error.frames) + L", channels="
+					+ std::to_wstring(channels) + L"); ignoring " + filename, failureReason);
+			}
+			const sf_count_t bytes = platform::fileSize(file);
+			return rejectIr(sampleLimitProblem(filename, error.frames * channels,
+				bytes > 0 ? static_cast<uint64_t>(bytes) : 0), failureReason);
+		}
+		catch (const std::exception&)
+		{
+			return rejectIr(L"Could not convert the sample rate of impulse response file "
+				+ filename, failureReason);
+		}
+
+		if (entry->conversion == IrConversionKind::Padded)
+		{
+			LogFStatic(L"Converted impulse response %s from %d Hz to %.0f Hz (padded, %u frames added delay).",
+				filename.c_str(), info.samplerate, sampleRate, entry->addedDelayFrames);
+		}
+		else
+		{
+			LogFStatic(L"Converted impulse response %s from %d Hz to %.0f Hz (%s).",
+				filename.c_str(), info.samplerate, sampleRate,
+				entry->conversion == IrConversionKind::Centred ? L"centred" : L"minimum phase");
+		}
+	}
+
 	if (ignoreTrailingSilence)
 	{
-		const unsigned trimmedFrames = trailingSilenceTrimmedLength(entry->buffers, frames);
-		if (trimmedFrames < frames)
+		const unsigned fullFrames = entry->frames;
+		const unsigned trimmedFrames = trailingSilenceTrimmedLength(entry->buffers, fullFrames);
+		if (trimmedFrames < fullFrames)
 		{
 			for (std::vector<double>& buffer : entry->buffers)
 				buffer.resize(trimmedFrames);
 			entry->frames = trimmedFrames;
 			LogFStatic(L"Ignoring %u silent frames at the end of impulse response %s.",
-				frames - trimmedFrames, filename.c_str());
+				fullFrames - trimmedFrames, filename.c_str());
 		}
 	}
 

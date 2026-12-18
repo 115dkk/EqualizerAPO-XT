@@ -195,6 +195,7 @@ SOURCES += main.cpp\
 	../libHybridConv-0.1.1/libHybridConv_eapo.cpp \
 	../dsp/FftwPlanningPolicy.cpp \
 	../dsp/DelayLine.cpp \
+	../dsp/IrRateConversion.cpp \
 	../filters/graphicEq/GainCurveIterator.cpp \
 	guis/GraphicEQFilterGUIScene.cpp \
 	widgets/FrequencyPlotView.cpp \
@@ -413,6 +414,7 @@ SOURCES += main.cpp\
 	widgets/cards/FileReferenceController.Dialogs.cpp \
 	widgets/cards/FileReferenceController.Probe.cpp \
 	widgets/cards/FileReferenceController.cpp \
+	widgets/cards/IrRateVerdict.cpp \
 	widgets/cards/ReferenceProbeRequests.cpp \
 	widgets/cards/ReferencePresence.cpp \
 	widgets/cards/GraphicEQCsv.cpp \
@@ -655,6 +657,7 @@ HEADERS  += \
 	../libHybridConv-0.1.1/libHybridConv_eapo.h \
 	../dsp/FftwPlanningPolicy.h \
 	../dsp/DelayLine.h \
+	../dsp/IrRateConversion.h \
 	../dsp/SampleConversion.h \
 	../runtime/WeakValueCache.h \
 	../filters/graphicEq/GainCurveIterator.h \
@@ -873,6 +876,7 @@ HEADERS  += \
 	widgets/cards/FilterCardEditorRegistry.h \
 	widgets/cards/FilterLineCard.h \
 	widgets/cards/FileReferenceController.h \
+	widgets/cards/IrRateVerdict.h \
 	widgets/cards/ReferenceProbeRequests.h \
 	widgets/cards/ReferencePresence.h \
 	widgets/cards/GraphicEQCsv.h \

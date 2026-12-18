@@ -23,6 +23,7 @@
 #include <string>
 #include <vector>
 
+#include "dsp/IrRateConversion.h"
 #include "services/security/ConfigFileReference.h"
 
 // Decoded impulse-response PCM, shared between filters that reference the same
@@ -35,6 +36,9 @@ struct IrCacheEntry
 	unsigned frames = 0;
 	// Channel-major IR samples; each inner vector has `frames` elements.
 	std::vector<std::vector<double>> buffers;
+	IrConversionKind conversion = IrConversionKind::None;
+	unsigned addedDelayFrames = 0;
+	int sourceSampleRate = 0;
 };
 
 // Checks dimensions declared by an impulse-response header without allocating
@@ -53,8 +57,9 @@ unsigned trailingSilenceTrimmedLength(
 
 // Loads the impulse response at `filename` (or returns the cached copy, keyed
 // by path + mtime + sample rate + silence-removal setting), validated against the device sample rate.
+// A supported rate mismatch converts once on load, before silence removal.
 // Returns nullptr and logs when the file is unreadable, the sample rate does
-// not match, or the file has no usable audio (0 frames / 0 channels /
+// not match and cannot convert, or the file has no usable audio (0 frames / 0 channels /
 // frames > INT_MAX). One implementation shared by ConvolutionFilter and
 // MultiConvolutionFilter so the intake hardening and the cache cannot
 // diverge between them.

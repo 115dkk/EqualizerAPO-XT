@@ -63,6 +63,7 @@ MinimalReferenceCardView::MinimalReferenceCardView(ReferenceCardKind kind, QWidg
 	// One printed line; a second one exists only for a loaded VST unit in a
 	// Modern row (updateRowArrangement) and is empty everywhere else, where
 	// an empty box layout takes neither height nor spacing.
+	// A convolution readout of five values takes that line in a row too.
 	QVBoxLayout* pageLayout = new QVBoxLayout(page);
 	pageLayout->setContentsMargins(0, 0, 0, 0);
 	pageLayout->setSpacing(0);
@@ -254,6 +255,7 @@ void MinimalReferenceCardView::applyState(const ReferenceCardState& state)
 	dirLabel->setFullText(state.locationPrefix());
 
 	readoutLabel->setVisible(!state.readout.isEmpty());
+	readoutValues = state.readout.size();
 	// Two-space runs are the terminal's column separator; the middle dot is
 	// reserved for "no meaning" in this skin.
 	readoutLabel->setText(state.readout.join(QStringLiteral("  ")));
@@ -330,11 +332,32 @@ void MinimalReferenceCardView::updateRowArrangement()
 	// it prints two lines: identity, status and commands on the first, the
 	// location prefix, the bus expression and the readout on the second. A
 	// unit that is not loaded has no format token and keeps its one line.
-	const bool wanted = inRow && busStrip != nullptr && !busStrip->isHidden() && !formatToken->isHidden();
-	if (wanted == twoLines)
+	// A convolution readout of five values (a file converted to the device
+	// rate shows both rates and the added time beside the channel count)
+	// does not fit beside the name and the commands either; in a row it
+	// prints alone on the second line. Numbers never elide, so it moves.
+	const bool wiring = inRow && busStrip != nullptr && !busStrip->isHidden() && !formatToken->isHidden();
+	const bool longReadout = inRow && readoutValues >= 5
+		&& (cardKind == ReferenceCardKind::Convolution || cardKind == ReferenceCardKind::MultiConvolution);
+	const RowLines wanted = wiring ? RowLines::Wiring : longReadout ? RowLines::Readout : RowLines::One;
+	if (wanted == rowLines)
 		return;
-	twoLines = wanted;
-	if (twoLines)
+	if (rowLines != RowLines::One)
+	{
+		// The layout items go; the widgets they held move back to line 1.
+		while (QLayoutItem* item = wiringLayout->takeAt(0))
+			delete item;
+		wiringLayout->setContentsMargins(0, 0, 0, 0);
+		const int status = lineLayout->indexOf(statusLabel);
+		lineLayout->insertWidget(status, readoutLabel, 0, Qt::AlignVCenter);
+		if (rowLines == RowLines::Wiring)
+		{
+			pathLayout->insertWidget(0, dirLabel, 0, Qt::AlignVCenter);
+			lineLayout->insertWidget(lineLayout->indexOf(statusLabel), busStrip, 0, Qt::AlignVCenter);
+		}
+	}
+	rowLines = wanted;
+	if (rowLines == RowLines::Wiring)
 	{
 		pathLayout->removeWidget(dirLabel);
 		lineLayout->removeWidget(busStrip);
@@ -345,16 +368,12 @@ void MinimalReferenceCardView::updateRowArrangement()
 		wiringLayout->addWidget(readoutLabel, 0, Qt::AlignVCenter);
 		wiringLayout->addStretch(1);
 	}
-	else
+	else if (rowLines == RowLines::Readout)
 	{
-		// The layout items go; the widgets they held move back to line 1.
-		while (QLayoutItem* item = wiringLayout->takeAt(0))
-			delete item;
-		wiringLayout->setContentsMargins(0, 0, 0, 0);
-		pathLayout->insertWidget(0, dirLabel, 0, Qt::AlignVCenter);
-		const int status = lineLayout->indexOf(statusLabel);
-		lineLayout->insertWidget(status, readoutLabel, 0, Qt::AlignVCenter);
-		lineLayout->insertWidget(lineLayout->indexOf(statusLabel), busStrip, 0, Qt::AlignVCenter);
+		lineLayout->removeWidget(readoutLabel);
+		wiringLayout->setContentsMargins(0, 2, 0, 0);
+		wiringLayout->addWidget(readoutLabel, 0, Qt::AlignVCenter);
+		wiringLayout->addStretch(1);
 	}
 }
 
