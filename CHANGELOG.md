@@ -14,6 +14,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.108.0 — 2026-12-18
+
 - **Impulse responses at another sample rate than the device now load.**
   `Convolution:` and `MultiConvolution:` refused a file whose sample rate
   differed from the device's, so a 44.1 kHz correction filter or room response

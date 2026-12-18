@@ -8,6 +8,8 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
 
 ## Unreleased
 
+## v2.108.0 — 2026-12-18
+
 - **장치와 샘플레이트가 다른 임펄스 응답을 불러올 수 있습니다.**
   `Convolution:`과 `MultiConvolution:`은 파일의 샘플레이트가 장치와 다르면
   파일을 거부해서, 44.1 kHz로 만든 보정 필터나 방 응답을 48 kHz 장치에서
