@@ -1060,11 +1060,21 @@ namespace eapo::asio
 
 	void AsioWrapper::detachHostBufferInfos() noexcept
 	{
-		forEachHostChannel([](HostChannel& channel) {
+		// The host's array is ours to write only during createBuffers. A failed
+		// create hands the pointers back cleared; disposeBuffers only forgets
+		// the array, because the host may have freed it already. JAsioHost,
+		// which REW uses, frees it before it calls disposeBuffers, and writing
+		// the two null pointers there damaged REW's heap: REW crashed when a
+		// new measurement reopened the driver (#658).
+		const bool live = hostArrayLive_;
+		forEachHostChannel([live](HostChannel& channel) {
 			if (channel.hostInfo != nullptr)
 			{
-				channel.hostInfo->buffers[0] = nullptr;
-				channel.hostInfo->buffers[1] = nullptr;
+				if (live)
+				{
+					channel.hostInfo->buffers[0] = nullptr;
+					channel.hostInfo->buffers[1] = nullptr;
+				}
 				channel.hostInfo = nullptr;
 			}
 		});
@@ -1124,7 +1134,9 @@ namespace eapo::asio
 
 	ASIOError AsioWrapper::createBuffers(ASIOBufferInfo* bufferInfos, long numChannels, long bufferSize, ASIOCallbacks* callbacks)
 	{
+		hostArrayLive_ = true;
 		const ASIOError result = openBuffers(bufferInfos, numChannels, bufferSize, callbacks);
+		hostArrayLive_ = false;
 		if (result == ASE_OK)
 		{
 			LogF(L"ASIO wrapper: createBuffers(%ld channels, %ld frames): ASE_OK, the application at %.0f Hz, the device at %.0f Hz with %ld frames",
@@ -1328,6 +1340,7 @@ namespace eapo::asio
 			LogF(L"ASIO wrapper: start: ASE_HWMalfunction, the engine host went away");
 			return ASE_HWMalfunction;
 		}
+		stopping_.store(false, std::memory_order_release);
 		deviceSwitches_.store(0, std::memory_order_relaxed);
 		applicationEntries_.store(0, std::memory_order_relaxed);
 		applicationReturns_.store(0, std::memory_order_relaxed);
@@ -1363,6 +1376,15 @@ namespace eapo::asio
 			LogF(L"ASIO wrapper: stop: ASE_InvalidMode, not running");
 			return ASE_InvalidMode;
 		}
+		// From here no device period calls the application. The target ends
+		// its thread only between periods, and the period under way when stop
+		// is called used to run to its end and enter the application's
+		// bufferSwitch while the application was inside ASIOStop. foobar2000's
+		// ASIO host then never got stop back: its playback stopped with the
+		// device repeating its last buffer as a loud hum, after about ten seeks
+		// at 512 samples (#658). The flag cannot cover a switch that has
+		// already passed the check; that one returns as before.
+		stopping_.store(true, std::memory_order_release);
 		// Logged before the driver is asked to stop: a driver whose stop waits
 		// for its callback thread never returns while the application is stuck
 		// in bufferSwitch, and that is the case these counts tell apart (one
@@ -1434,6 +1456,11 @@ namespace eapo::asio
 	{
 		if (state() != State::Running || index < 0 || index > 1)
 			return;
+		if (stopping_.load(std::memory_order_acquire))
+		{
+			silenceTargetOutput(index);
+			return;
+		}
 		deviceSwitches_.fetch_add(1, std::memory_order_relaxed);
 
 		if (bridge_ != nullptr)
@@ -1478,6 +1505,16 @@ namespace eapo::asio
 		// has its output processed inside its own bufferSwitch, and the message
 		// waits until that callback has returned.
 		announceLatencyChange();
+	}
+
+	void AsioWrapper::silenceTargetOutput(long index) noexcept
+	{
+		for (const Channel& channel : channels_)
+		{
+			if (!channel.input && channel.targetBuffers[index] != nullptr)
+				std::memset(channel.targetBuffers[index], 0,
+					static_cast<size_t>(channel.targetCodec.bytesPerSample) * static_cast<size_t>(deviceFrames_));
+		}
 	}
 
 	void AsioWrapper::announceLatencyChange() noexcept

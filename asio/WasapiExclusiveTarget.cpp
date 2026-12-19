@@ -1590,7 +1590,17 @@ namespace eapo::asio
 		if (stopEvent_)
 			SetEvent(stopEvent_.get());
 		if (thread_.joinable())
+		{
+			// The thread ends after the period it is serving. One that has
+			// not ended within two seconds is held by a call it made: the
+			// application's bufferSwitch, or a message to it. The wait goes
+			// on (its buffers are in use), but the log says so (#658).
+			for (int waited = 0; waited < 2000 && threadAlive_.load(std::memory_order_acquire); waited++)
+				Sleep(1);
+			if (threadAlive_.load(std::memory_order_acquire))
+				LogF(L"WASAPI exclusive: the stream thread has not ended 2 s after stop; a call it made into the application has not returned");
 			thread_.join();
+		}
 		running_.store(false, std::memory_order_release);
 		return ASE_OK;
 	}

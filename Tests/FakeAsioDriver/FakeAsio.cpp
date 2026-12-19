@@ -148,6 +148,8 @@ ASIOError FakeAsioDriver::stop()
 {
 	if (!started_)
 		return ASE_NotPresent;
+	if (stopHook_ != nullptr)
+		stopHook_(this);
 	counters_.stopCalls++;
 	started_ = false;
 	return ASE_OK;

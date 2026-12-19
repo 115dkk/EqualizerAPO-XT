@@ -2222,7 +2222,76 @@ namespace
 		failedCreateCallbackEntered = eapo::asio::CallbackTrampolines::testEnter(callbacks);
 	}
 
+	void pumpDuringStop(FakeAsioDriver* fake)
+	{
+		fake->pump(1);
+	}
+
 	// ---- wrapper: state machine ----
+
+	TEST_CASE(AsioTests, testDisposeLeavesFreedHostArrayAlone)
+	{
+		// JAsioHost, which REW uses, frees its ASIOBufferInfo array and its
+		// callbacks before it calls ASIODisposeBuffers. The wrapper wrote two
+		// null pointers into that array there, and REW crashed when a new
+		// measurement reopened the driver (#658).
+		FakeAsioConfig config;
+		StreamOptions options;
+		ScriptedRig rig(manualRig, config, options, asiotest::HostStub::Options());
+		std::vector<ASIOBufferInfo> infos = outputInfos(2);
+		ASIOCallbacks callbacks = *rig.host->callbacks();
+		harness.requireEqual(rig.wrapper->init(nullptr), ASIOTrue, "the freed-array fixture initializes");
+		harness.requireEqual(rig.wrapper->createBuffers(infos.data(), static_cast<long>(infos.size()), 64, &callbacks),
+			ASE_OK, "the freed-array fixture opens buffers");
+		harness.expect(infos[0].buffers[0] != nullptr && infos[1].buffers[1] != nullptr, "createBuffers hands the buffers back");
+		harness.requireEqual(rig.wrapper->start(), ASE_OK, "the freed-array fixture starts");
+		harness.requireEqual(rig.control()->pump(2), S_OK, "the freed-array fixture streams");
+		harness.requireEqual(rig.wrapper->stop(), ASE_OK, "the freed-array fixture stops");
+		std::memset(infos.data(), 0xA5, infos.size() * sizeof(ASIOBufferInfo));
+		std::memset(&callbacks, 0xA5, sizeof(callbacks));
+		const std::vector<unsigned char> sentinel(infos.size() * sizeof(ASIOBufferInfo), 0xA5);
+		harness.expectEqual(rig.wrapper->disposeBuffers(), ASE_OK, "dispose succeeds after the host freed its array");
+		harness.expect(std::memcmp(infos.data(), sentinel.data(), sentinel.size()) == 0,
+			"dispose never writes into the host's freed array");
+		std::vector<ASIOBufferInfo> again = outputInfos(2);
+		harness.expectEqual(rig.wrapper->createBuffers(again.data(), static_cast<long>(again.size()), 64, rig.host->callbacks()),
+			ASE_OK, "the driver reopens for the next measurement");
+		harness.expectEqual(rig.wrapper->disposeBuffers(), ASE_OK, "the reopened buffers dispose");
+	}
+
+	TEST_CASE(AsioTests, testPeriodDuringStopDoesNotEnterApplication)
+	{
+		// A driver may serve one more period while the application is inside
+		// ASIOStop. foobar2000's ASIO host never got stop back when that
+		// period entered its bufferSwitch, and the device repeated its last
+		// buffer as a loud hum (#658). That period now plays silence.
+		FakeAsioConfig config;
+		config.inputChannels = 0;
+		config.outputChannels = 1;
+		StreamOptions options;
+		options.processInput = false;
+		ScriptedRig rig(manualRig, config, options, asiotest::HostStub::Options());
+		rig.host->openChannels(0, 1);
+		harness.requireEqual(rig.wrapper->init(nullptr), ASIOTrue, "the stop-period fixture initializes");
+		harness.requireEqual(rig.host->createBuffers(rig.wrapper, 64), ASE_OK, "the stop-period fixture opens buffers");
+		harness.requireEqual(rig.wrapper->start(), ASE_OK, "the stop-period fixture starts");
+		harness.requireEqual(rig.control()->pump(3), S_OK, "the stop-period fixture streams");
+		const unsigned long before = rig.host->switches();
+		harness.requireEqual(rig.control()->clearRecords(), S_OK, "the records before stop are cleared");
+		rig.fake->setStopHookForTesting(&pumpDuringStop);
+		harness.expectEqual(rig.wrapper->stop(), ASE_OK, "stop succeeds with a period inside it");
+		rig.fake->setStopHookForTesting(nullptr);
+		harness.expectEqual(rig.counters().periods, 4ul, "the driver served one period during stop");
+		harness.expectEqual(rig.host->switches(), before, "that period did not enter the application");
+		const std::vector<unsigned char> output = captured(rig.control(), 0);
+		harness.require(!output.empty(), "the period during stop reached the device");
+		harness.expect(std::all_of(output.begin(), output.end(), [](unsigned char b) {return b == 0;}),
+			"the period during stop played silence");
+		harness.expectEqual(rig.wrapper->start(), ASE_OK, "the stream starts again");
+		harness.requireEqual(rig.control()->pump(1), S_OK, "the restarted stream streams");
+		harness.expectEqual(rig.host->switches(), before + 1, "a restarted stream calls the application again");
+		harness.expectEqual(rig.wrapper->disposeBuffers(), ASE_OK, "the stop-period fixture disposes");
+	}
 
 	TEST_CASE(AsioTests, testStateMachineOrdering)
 	{
@@ -2292,8 +2361,8 @@ namespace
 		harness.expectEqual(rig.wrapper->disposeBuffers(), ASE_OK, "dispose returns after the bounded quarantine wait");
 		if (timer == TIMERR_NOERROR)
 			timeEndPeriod(1);
-		harness.expect(oldInfos[0].buffers[0] == nullptr && oldInfos[0].buffers[1] == nullptr,
-			"dispose returns the old host buffer pointers before the array can expire");
+		harness.expect(oldInfos[0].buffers[0] != nullptr && oldInfos[0].buffers[1] != nullptr,
+			"dispose never writes into the host's array, which the host may have freed already (#658)");
 		harness.expectEqual(rig.counters().disposeBuffersCalls, 0ul, "the target buffers remain alive while its callback is in flight");
 		harness.expectEqual(rig.processor->closes, 0u, "the processor remains open while its callback is in flight");
 		std::memset(oldInfos.data(), 0xA5, oldInfos.size() * sizeof(ASIOBufferInfo));

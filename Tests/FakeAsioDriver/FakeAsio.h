@@ -71,6 +71,10 @@ public:
 	ASIOCallbacks* callbackSetForTesting() const noexcept {return callbackSet_;}
 	using CreateBuffersHook = void (*)(ASIOCallbacks*);
 	void setCreateBuffersHookForTesting(CreateBuffersHook hook) noexcept {createBuffersHook_ = hook;}
+	// Called at the top of stop(), while the driver still runs: a test can
+	// pump the period a real driver serves while the host is inside ASIOStop.
+	using StopHook = void (*)(FakeAsioDriver*);
+	void setStopHookForTesting(StopHook hook) noexcept {stopHook_ = hook;}
 
 	// The generator the tests use to predict input contents: channel c,
 	// sample n (counted from the first pump after createBuffers, so a reopen
@@ -112,6 +116,7 @@ private:
 	ASIOCallbacks callbacks_ = {};
 	ASIOCallbacks* callbackSet_ = nullptr;
 	CreateBuffersHook createBuffersHook_ = nullptr;
+	StopHook stopHook_ = nullptr;
 	bool hostSupportsTimeInfo_ = false;
 	std::vector<Channel> channels_;
 	std::vector<Record> records_;
