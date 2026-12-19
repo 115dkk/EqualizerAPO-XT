@@ -1605,7 +1605,7 @@ Supprimer un terme (d&apos;addition)</translatorcomment>
     </message>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="74"/>
-        <source>Convolves several inputs, as in BRIR headphone synthesis</source>
+        <source>Convolves each channel&apos;s own signal with several IR channels</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

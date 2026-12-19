@@ -14,6 +14,16 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+- **The MultiConvolution guide no longer leads to a BRIR without crossfeed.**
+  The wiki's first `MultiConvolution:` example and the Editor's filter menu
+  presented `L=0+1 R=2+3 brir.wav` as a complete 4-track BRIR. Each mapping
+  uses only its own channel's signal, so with that line the right speaker never
+  reached the left ear. The example now says what the line does, the menu
+  describes the filter as it works, and the wiki gives the crossfeed lines for
+  ear-ordered files and for Impulcifer's `jamesdsp.wav`, whose crossfeed
+  tracks are numbered the other way round. The filter itself did not change.
+  ([#676](https://github.com/115dkk/EqualizerAPO-XT/issues/676))
+
 ## v2.108.0 — 2026-12-18
 
 - **Impulse responses at another sample rate than the device now load.**

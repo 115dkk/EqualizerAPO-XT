@@ -71,7 +71,7 @@ const QList<CommandEntry>& commands()
 		  QT_TRANSLATE_NOOP("FilterPickerView", "Applies an impulse response, such as a room or reverb") },
 		{ "MultiConvolution", "convolution", "MCONV", "#ec4899", "multi-convolution", false, true,
 		  QT_TRANSLATE_NOOP("FilterCardModel", "MultiConvolution"),
-		  QT_TRANSLATE_NOOP("FilterPickerView", "Convolves several inputs, as in BRIR headphone synthesis") },
+		  QT_TRANSLATE_NOOP("FilterPickerView", "Convolves each channel's own signal with several IR channels") },
 		{ "VSTPlugin", "vst", "VST", "#a855f7", "plugin", false, true,
 		  QT_TRANSLATE_NOOP("FilterCardModel", "VST Plugin"),
 		  QT_TRANSLATE_NOOP("FilterPickerView", "Runs a VST audio plugin, with explicit VST3 input and output bus layouts") },
