@@ -718,6 +718,14 @@ namespace eapo::asio
 		}
 		for (uint32_t call = 0; call < bridge_->maxCallsPerPeriod() && bridge_->applicationDue(); call++)
 		{
+			// A period that needs several application buffers checks before
+			// each one: stop() may have begun during the one before (#658).
+			if (stopping_.load(std::memory_order_acquire) || state() != State::Running)
+			{
+				silenceTargetOutput(index);
+				devicePeriods_++;
+				return;
+			}
 			bridge_->popApplicationInput(applicationPlanes_[inputSlot].pointers.data());
 			if (silent)
 			{
@@ -1385,6 +1393,9 @@ namespace eapo::asio
 		// at 512 samples (#658). The flag cannot cover a switch that has
 		// already passed the check; that one returns as before.
 		stopping_.store(true, std::memory_order_release);
+		// An output the application finishes later on another thread is not
+		// processed into a half that is now silenced.
+		pendingOutputIndex_.store(-1, std::memory_order_release);
 		// Logged before the driver is asked to stop: a driver whose stop waits
 		// for its callback thread never returns while the application is stuck
 		// in bufferSwitch, and that is the case these counts tell apart (one
@@ -1402,6 +1413,8 @@ namespace eapo::asio
 			static_cast<unsigned long long>(outputReadyCalls_.load(std::memory_order_relaxed)));
 		const ASIOError error = target_->stop();
 		state_.store(State::Prepared, std::memory_order_release);
+		// Messages reach the application again; switches stop at the state.
+		stopping_.store(false, std::memory_order_release);
 		// The device's callbacks have ended, so the block counts are final.
 		const unsigned out = slotOf(Direction::Output);
 		const unsigned in = slotOf(Direction::Input);
@@ -1422,7 +1435,7 @@ namespace eapo::asio
 		if (bridge_ != nullptr)
 			return targetOutputReady_;
 		const long index = pendingOutputIndex_.exchange(-1, std::memory_order_acq_rel);
-		if (index >= 0 && state() == State::Running)
+		if (index >= 0 && state() == State::Running && !stopping_.load(std::memory_order_acquire))
 			runDirect(Direction::Output, index);
 		return target_->outputReady();
 	}
@@ -1466,10 +1479,18 @@ namespace eapo::asio
 		if (bridge_ != nullptr)
 		{
 			switchBridge(index, direct, time);
-			announceLatencyChange();
+			if (!stopping_.load(std::memory_order_acquire))
+				announceLatencyChange();
 			return;
 		}
 		runDirect(Direction::Input, index);
+		// Processing the input can wait on the engine host; stop() may have
+		// begun meanwhile (#658).
+		if (stopping_.load(std::memory_order_acquire) || state() != State::Running)
+		{
+			silenceTargetOutput(index);
+			return;
+		}
 
 		pendingOutputIndex_.store(index, std::memory_order_release);
 		applicationEntries_.fetch_add(1, std::memory_order_relaxed);
@@ -1638,7 +1659,7 @@ namespace eapo::asio
 		// This can run on the device's callback thread, so the log line waits
 		// for disposeBuffers.
 		staleDeviceRate_.store(rate, std::memory_order_relaxed);
-		if (host_.present && host_.supportsResetRequest)
+		if (host_.present && host_.supportsResetRequest && !stopping_.load(std::memory_order_acquire))
 			host_.calls.asioMessage(kAsioResetRequest, 0, nullptr, nullptr);
 	}
 
@@ -1658,6 +1679,11 @@ namespace eapo::asio
 			formatStale_.store(true, std::memory_order_release);
 			askForReset = true;
 		}
+		// While stop() runs the application is not called, not even with a
+		// message: it may wait in ASIOStop for what the message would need
+		// (#658). The stale format stays marked.
+		if (stopping_.load(std::memory_order_acquire))
+			return;
 		if (host_.present && host_.calls.sampleRateDidChange != nullptr)
 			host_.calls.sampleRateDidChange(rate);
 		if (askForReset && host_.present && host_.supportsResetRequest)
@@ -1683,6 +1709,8 @@ namespace eapo::asio
 		default:
 			break;
 		}
+		if (stopping_.load(std::memory_order_acquire))
+			return 0;
 		if (host_.present && host_.calls.asioMessage != nullptr)
 			return host_.calls.asioMessage(selector, value, message, opt);
 		return 0;

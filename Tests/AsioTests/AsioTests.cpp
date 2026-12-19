@@ -2227,6 +2227,21 @@ namespace
 		fake->pump(1);
 	}
 
+	void resetRequestDuringStop(FakeAsioDriver* fake)
+	{
+		fake->raiseResetRequest();
+	}
+
+	AsioWrapper* stopFromSwitchWrapper = nullptr;
+
+	void stopFromFirstSwitch(asiotest::HostStub&, long)
+	{
+		AsioWrapper* wrapper = stopFromSwitchWrapper;
+		stopFromSwitchWrapper = nullptr;
+		if (wrapper != nullptr)
+			wrapper->stop();
+	}
+
 	// ---- wrapper: state machine ----
 
 	TEST_CASE(AsioTests, testDisposeLeavesFreedHostArrayAlone)
@@ -2290,7 +2305,48 @@ namespace
 		harness.expectEqual(rig.wrapper->start(), ASE_OK, "the stream starts again");
 		harness.requireEqual(rig.control()->pump(1), S_OK, "the restarted stream streams");
 		harness.expectEqual(rig.host->switches(), before + 1, "a restarted stream calls the application again");
+
+		// A message the driver sends while the application is inside
+		// ASIOStop does not reach the application either; once stopped it does.
+		const unsigned long resets = rig.host->resetRequests();
+		rig.fake->setStopHookForTesting(&resetRequestDuringStop);
+		harness.expectEqual(rig.wrapper->stop(), ASE_OK, "stop succeeds with a message inside it");
+		rig.fake->setStopHookForTesting(nullptr);
+		harness.expectEqual(rig.host->resetRequests(), resets, "a reset request during stop did not reach the application");
+		harness.requireEqual(rig.control()->raiseResetRequest(), S_OK, "the driver asks for a reset after stop");
+		harness.expectEqual(rig.host->resetRequests(), resets + 1, "a reset request after stop reaches the application");
 		harness.expectEqual(rig.wrapper->disposeBuffers(), ASE_OK, "the stop-period fixture disposes");
+	}
+
+	TEST_CASE(AsioTests, testStopInsideResampledPeriodEndsItsCalls)
+	{
+		// With resampling one device period can need several application
+		// buffers. When the application calls stop from the first, the
+		// period does not call it again (#658).
+		FakeAsioConfig config;
+		config.inputChannels = 0;
+		config.outputChannels = 1;
+		config.minSize = 256;
+		config.preferredSize = 256;
+		StreamOptions options;
+		options.processInput = false;
+		options.allowResampling = true;
+		ScriptedRig rig(manualRig, config, options, asiotest::HostStub::Options());
+		rig.host->openChannels(0, 1);
+		harness.requireEqual(rig.wrapper->init(nullptr), ASIOTrue, "the resampled stop fixture initializes");
+		harness.requireEqual(rig.wrapper->setSampleRate(44100.0), ASE_OK, "the application picks a converted rate");
+		harness.requireEqual(rig.host->createBuffers(rig.wrapper, 64), ASE_OK, "the resampled stop fixture opens buffers");
+		harness.requireEqual(rig.wrapper->start(), ASE_OK, "the resampled stop fixture starts");
+		harness.requireEqual(rig.control()->pump(4), S_OK, "the resampled stop fixture streams");
+		const unsigned long before = rig.host->switches();
+		harness.require(before >= 8, "a device period took several application buffers");
+		stopFromSwitchWrapper = rig.wrapper;
+		rig.host->onSwitch = &stopFromFirstSwitch;
+		harness.requireEqual(rig.control()->pump(1), S_OK, "a period runs into the stop");
+		rig.host->onSwitch = nullptr;
+		harness.expect(rig.wrapper->state() == AsioWrapper::State::Prepared, "the application's stop took effect");
+		harness.expectEqual(rig.host->switches(), before + 1, "the period called the application once, not again after its stop");
+		harness.expectEqual(rig.wrapper->disposeBuffers(), ASE_OK, "the resampled stop fixture disposes");
 	}
 
 	TEST_CASE(AsioTests, testStateMachineOrdering)

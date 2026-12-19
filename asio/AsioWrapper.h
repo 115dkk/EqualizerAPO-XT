@@ -290,8 +290,8 @@ namespace eapo::asio
 		// array and may free it once that call returns: JAsioHost (REW) frees
 		// it before it calls disposeBuffers (#658).
 		bool hostArrayLive_ = false;
-		// Set at the start of stop(); a device period that arrives after it
-		// plays silence and does not call the application (#658).
+		// True while stop() runs: a device period plays silence and neither
+		// the period nor a message calls the application (#658).
 		std::atomic<bool> stopping_{false};
 
 		StreamFormat format_;
