@@ -22,7 +22,7 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
   describes the filter as it works, and the wiki gives the crossfeed lines for
   ear-ordered files and for Impulcifer's `jamesdsp.wav`, whose crossfeed
   tracks are numbered the other way round. The filter itself did not change.
-  ([#676](https://github.com/115dkk/EqualizerAPO-XT/issues/676))
+  ([#677](https://github.com/115dkk/EqualizerAPO-XT/pull/677))
 
 ## v2.108.0 — 2026-12-18
 

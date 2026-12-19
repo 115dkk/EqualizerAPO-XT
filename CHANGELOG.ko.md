@@ -16,7 +16,7 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
   필터의 동작과 맞습니다. 위키에는 귀 기준 순서 파일과 Impulcifer의
   `jamesdsp.wav`에 맞는 크로스피드 줄을 실었습니다. `jamesdsp.wav`는 크로스피드
   트랙 두 개의 번호가 반대입니다. 필터 동작은 바뀌지 않았습니다.
-  ([#676](https://github.com/115dkk/EqualizerAPO-XT/issues/676))
+  ([#677](https://github.com/115dkk/EqualizerAPO-XT/pull/677))
 
 ## v2.108.0 — 2026-12-18
 
