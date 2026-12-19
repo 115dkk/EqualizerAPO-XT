@@ -1608,8 +1608,8 @@ Select a different file or change the device configuration.</source>
     </message>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="74"/>
-        <source>Convolves several inputs, as in BRIR headphone synthesis</source>
-        <translation>BRIR 헤드폰 합성처럼 여러 입력을 컨볼루션합니다</translation>
+        <source>Convolves each channel&apos;s own signal with several IR channels</source>
+        <translation>각 채널 자신의 신호를 IR 파일의 여러 채널과 컨볼루션합니다</translation>
     </message>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="86"/>
