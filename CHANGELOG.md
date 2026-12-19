@@ -14,6 +14,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.109.0 — 2026-12-19
+
 - **With Input buffering on, an ASIO entry that plays to one device and
   records from another now starts the microphone at the same delay in every
   measurement and keeps it on the playback device's clock.** Before, REW
