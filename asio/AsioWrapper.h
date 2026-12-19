@@ -121,7 +121,7 @@ namespace eapo::asio
 		{
 			SampleCodec hostCodec;     // what the application's buffers hold: the target's type, or Float64LSB with float64Samples
 			void* hostBuffers[2] = {nullptr, nullptr};   // owned; nullptr when the DAW did not open the channel
-			ASIOBufferInfo* hostInfo = nullptr;          // the DAW's entry, for the pointer hand-back
+			ASIOBufferInfo* hostInfo = nullptr;          // the DAW's entry; written only inside createBuffers (hostArrayLive_)
 		};
 
 		struct Channel : HostChannel
@@ -188,6 +188,9 @@ namespace eapo::asio
 			const SampleCodec& to, void* destination) noexcept;
 		void account(Direction direction, Outcome outcome, uint64_t startTick) noexcept;
 		bool processorEnabled(Direction direction) const noexcept;
+		// Buffer-switch thread, after stop() began: zeroes the output half the
+		// target is about to play. No lock, allocation or logging.
+		void silenceTargetOutput(long index) noexcept;
 		// Buffer-switch thread, once the host's bufferSwitch of the period has
 		// returned: sends kAsioLatenciesChanged once when the configuration
 		// delay of an enabled direction differs from the one last seen. No
@@ -283,6 +286,13 @@ namespace eapo::asio
 		ASIOCallbacks* quarantinedCallbacks_ = nullptr;
 		bool quarantineDisposesTarget_ = false;
 		bool quarantineClosesProcessor_ = false;
+		// True only while createBuffers runs. The host owns its ASIOBufferInfo
+		// array and may free it once that call returns: JAsioHost (REW) frees
+		// it before it calls disposeBuffers (#658).
+		bool hostArrayLive_ = false;
+		// True while stop() runs: a device period plays silence and neither
+		// the period nor a message calls the application (#658).
+		std::atomic<bool> stopping_{false};
 
 		StreamFormat format_;
 		uint32_t extraLatencyFrames_ = 0;

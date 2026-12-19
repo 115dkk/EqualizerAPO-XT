@@ -718,6 +718,14 @@ namespace eapo::asio
 		}
 		for (uint32_t call = 0; call < bridge_->maxCallsPerPeriod() && bridge_->applicationDue(); call++)
 		{
+			// A period that needs several application buffers checks before
+			// each one: stop() may have begun during the one before (#658).
+			if (stopping_.load(std::memory_order_acquire) || state() != State::Running)
+			{
+				silenceTargetOutput(index);
+				devicePeriods_++;
+				return;
+			}
 			bridge_->popApplicationInput(applicationPlanes_[inputSlot].pointers.data());
 			if (silent)
 			{
@@ -1060,11 +1068,21 @@ namespace eapo::asio
 
 	void AsioWrapper::detachHostBufferInfos() noexcept
 	{
-		forEachHostChannel([](HostChannel& channel) {
+		// The host's array is ours to write only during createBuffers. A failed
+		// create hands the pointers back cleared; disposeBuffers only forgets
+		// the array, because the host may have freed it already. JAsioHost,
+		// which REW uses, frees it before it calls disposeBuffers, and writing
+		// the two null pointers there damaged REW's heap: REW crashed when a
+		// new measurement reopened the driver (#658).
+		const bool live = hostArrayLive_;
+		forEachHostChannel([live](HostChannel& channel) {
 			if (channel.hostInfo != nullptr)
 			{
-				channel.hostInfo->buffers[0] = nullptr;
-				channel.hostInfo->buffers[1] = nullptr;
+				if (live)
+				{
+					channel.hostInfo->buffers[0] = nullptr;
+					channel.hostInfo->buffers[1] = nullptr;
+				}
 				channel.hostInfo = nullptr;
 			}
 		});
@@ -1124,7 +1142,9 @@ namespace eapo::asio
 
 	ASIOError AsioWrapper::createBuffers(ASIOBufferInfo* bufferInfos, long numChannels, long bufferSize, ASIOCallbacks* callbacks)
 	{
+		hostArrayLive_ = true;
 		const ASIOError result = openBuffers(bufferInfos, numChannels, bufferSize, callbacks);
+		hostArrayLive_ = false;
 		if (result == ASE_OK)
 		{
 			LogF(L"ASIO wrapper: createBuffers(%ld channels, %ld frames): ASE_OK, the application at %.0f Hz, the device at %.0f Hz with %ld frames",
@@ -1328,6 +1348,7 @@ namespace eapo::asio
 			LogF(L"ASIO wrapper: start: ASE_HWMalfunction, the engine host went away");
 			return ASE_HWMalfunction;
 		}
+		stopping_.store(false, std::memory_order_release);
 		deviceSwitches_.store(0, std::memory_order_relaxed);
 		applicationEntries_.store(0, std::memory_order_relaxed);
 		applicationReturns_.store(0, std::memory_order_relaxed);
@@ -1363,6 +1384,15 @@ namespace eapo::asio
 			LogF(L"ASIO wrapper: stop: ASE_InvalidMode, not running");
 			return ASE_InvalidMode;
 		}
+		// From here no device period calls the application. The target ends
+		// its thread only between periods, and the period under way when stop
+		// is called used to run to its end and enter the application's
+		// bufferSwitch while the application was inside ASIOStop. foobar2000's
+		// ASIO host then never got stop back: its playback stopped with the
+		// device repeating its last buffer as a loud hum, after about ten seeks
+		// at 512 samples (#658). The flag cannot cover a switch that has
+		// already passed the check; that one returns as before.
+		stopping_.store(true, std::memory_order_release);
 		// Logged before the driver is asked to stop: a driver whose stop waits
 		// for its callback thread never returns while the application is stuck
 		// in bufferSwitch, and that is the case these counts tell apart (one
@@ -1380,6 +1410,8 @@ namespace eapo::asio
 			static_cast<unsigned long long>(outputReadyCalls_.load(std::memory_order_relaxed)));
 		const ASIOError error = target_->stop();
 		state_.store(State::Prepared, std::memory_order_release);
+		// Messages reach the application again; switches stop at the state.
+		stopping_.store(false, std::memory_order_release);
 		// The device's callbacks have ended, so the block counts are final.
 		const unsigned out = slotOf(Direction::Output);
 		const unsigned in = slotOf(Direction::Input);
@@ -1400,8 +1432,19 @@ namespace eapo::asio
 		if (bridge_ != nullptr)
 			return targetOutputReady_;
 		const long index = pendingOutputIndex_.exchange(-1, std::memory_order_acq_rel);
-		if (index >= 0 && state() == State::Running)
-			runDirect(Direction::Output, index);
+		if (index >= 0)
+		{
+			// While stop() runs, or once the application stopped from inside
+			// its callback, the half is silenced rather than processed:
+			// processing can wait on the engine host, and the half must not
+			// keep what it held two periods before (#658). After
+			// disposeBuffers there is no half to touch.
+			const State now = state();
+			if (now == State::Running && !stopping_.load(std::memory_order_acquire))
+				runDirect(Direction::Output, index);
+			else if (now == State::Running || now == State::Prepared)
+				silenceTargetOutput(index);
+		}
 		return target_->outputReady();
 	}
 
@@ -1434,15 +1477,28 @@ namespace eapo::asio
 	{
 		if (state() != State::Running || index < 0 || index > 1)
 			return;
+		if (stopping_.load(std::memory_order_acquire))
+		{
+			silenceTargetOutput(index);
+			return;
+		}
 		deviceSwitches_.fetch_add(1, std::memory_order_relaxed);
 
 		if (bridge_ != nullptr)
 		{
 			switchBridge(index, direct, time);
-			announceLatencyChange();
+			if (!stopping_.load(std::memory_order_acquire))
+				announceLatencyChange();
 			return;
 		}
 		runDirect(Direction::Input, index);
+		// Processing the input can wait on the engine host; stop() may have
+		// begun meanwhile (#658).
+		if (stopping_.load(std::memory_order_acquire) || state() != State::Running)
+		{
+			silenceTargetOutput(index);
+			return;
+		}
 
 		pendingOutputIndex_.store(index, std::memory_order_release);
 		applicationEntries_.fetch_add(1, std::memory_order_relaxed);
@@ -1468,6 +1524,15 @@ namespace eapo::asio
 		}
 		applicationReturns_.fetch_add(1, std::memory_order_relaxed);
 
+		// stop() began while the application was in this callback, or the
+		// application stopped from inside it: the half plays silence, not
+		// whatever it held from two periods before, and no message follows.
+		if (stopping_.load(std::memory_order_acquire) || state() != State::Running)
+		{
+			pendingOutputIndex_.store(-1, std::memory_order_release);
+			silenceTargetOutput(index);
+			return;
+		}
 		if (!hostUsesOutputReady_.load(std::memory_order_acquire))
 		{
 			const long pending = pendingOutputIndex_.exchange(-1, std::memory_order_acq_rel);
@@ -1478,6 +1543,16 @@ namespace eapo::asio
 		// has its output processed inside its own bufferSwitch, and the message
 		// waits until that callback has returned.
 		announceLatencyChange();
+	}
+
+	void AsioWrapper::silenceTargetOutput(long index) noexcept
+	{
+		for (const Channel& channel : channels_)
+		{
+			if (!channel.input && channel.targetBuffers[index] != nullptr)
+				std::memset(channel.targetBuffers[index], 0,
+					static_cast<size_t>(channel.targetCodec.bytesPerSample) * static_cast<size_t>(deviceFrames_));
+		}
 	}
 
 	void AsioWrapper::announceLatencyChange() noexcept
@@ -1601,7 +1676,7 @@ namespace eapo::asio
 		// This can run on the device's callback thread, so the log line waits
 		// for disposeBuffers.
 		staleDeviceRate_.store(rate, std::memory_order_relaxed);
-		if (host_.present && host_.supportsResetRequest)
+		if (host_.present && host_.supportsResetRequest && !stopping_.load(std::memory_order_acquire))
 			host_.calls.asioMessage(kAsioResetRequest, 0, nullptr, nullptr);
 	}
 
@@ -1621,6 +1696,11 @@ namespace eapo::asio
 			formatStale_.store(true, std::memory_order_release);
 			askForReset = true;
 		}
+		// While stop() runs the application is not called, not even with a
+		// message: it may wait in ASIOStop for what the message would need
+		// (#658). The stale format stays marked.
+		if (stopping_.load(std::memory_order_acquire))
+			return;
 		if (host_.present && host_.calls.sampleRateDidChange != nullptr)
 			host_.calls.sampleRateDidChange(rate);
 		if (askForReset && host_.present && host_.supportsResetRequest)
@@ -1646,6 +1726,8 @@ namespace eapo::asio
 		default:
 			break;
 		}
+		if (stopping_.load(std::memory_order_acquire))
+			return 0;
 		if (host_.present && host_.calls.asioMessage != nullptr)
 			return host_.calls.asioMessage(selector, value, message, opt);
 		return 0;

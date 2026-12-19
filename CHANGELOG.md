@@ -14,6 +14,22 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+- **REW no longer crashes when it reopens an ASIO entry, and foobar2000 should
+  no longer stop with a loud hum after seeks.** REW frees the list of buffers
+  it gave the driver before it closes them, and the entry changed two values
+  in that freed memory when it closed. REW crashed at a later measurement,
+  after one or a few. foobar2000 stops and restarts the stream at every seek,
+  and in the reporter's log the last stop never finished; the device then
+  repeated its last buffer as a hum until foobar2000 reported an error or
+  closed. The log cannot show which call kept the stop from finishing. The
+  likely one was a device period that arrived during the stop and still called
+  into foobar2000. While a stop runs, the entry now plays silence and calls the
+  application neither for audio nor with a message. If a stop still does not
+  finish within two seconds, `EqualizerAPOAsio.log` says so and says whether
+  the stream was inside a buffer switch. Both were checked with the test
+  driver, not with REW or foobar2000.
+  ([#678](https://github.com/115dkk/EqualizerAPO-XT/pull/678))
+
 ## v2.108.1 — 2026-12-19
 
 - **The MultiConvolution guide no longer leads to a BRIR without crossfeed.**
