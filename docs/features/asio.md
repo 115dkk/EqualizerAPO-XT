@@ -206,16 +206,40 @@ input buffering below.
 
 **Input buffering** (the checkbox beside **Inputs** in the Device Selector,
 off by default; `--asio-input-reserve` from a terminal) keeps 50 ms more of
-the microphone's audio queued and lets the distance move up to 50 ms either
-way without a correction. While it stays inside that range no sample is
-dropped or repeated, so a measurement reads the two clocks as they are. At
-18 ppm the range lasts about 46 minutes, at 100 ppm about eight. When it is
-used up, the input is brought back in one step, which the log line counts as
-an alignment; stopping and starting the stream begins a new range. The cost
-is latency: the inputs reach the application 50 ms later than without it,
-and up to 100 ms later as the clocks drift, and the reported input latency
-is the figure at the start. A late playback event or a lost packet is still
-undone in one step, to where the distance was before it.
+the microphone's audio queued and times the microphone by the two devices'
+own clocks (#658): the playback device's position and time from
+`IAudioClock`, and each recording packet's device position and time.
+
+- **The same delay at every start.** Before the application receives its
+  first recorded frame, the entry places the queue so that the time from
+  recording a frame to playing the output frame beside it is the same fixed
+  figure at every start, to within a frame. It does not depend on when the
+  stream thread happened to wake for a playback event. A loopback timing
+  reference (an EQ ASIO Loopback channel) therefore sees the microphone at
+  the same distance in every measurement.
+- **No stretch.** The recording is resampled continuously onto the playback
+  clock (a 64-tap windowed-sinc interpolator, 32 frames of delay, included in
+  the reported input latency), at the ratio of the two clocks measured over
+  the last half minute plus a correction of at most 20 ppm that keeps the
+  delay on its figure. No sample is dropped or repeated, and a measurement
+  timed against a loopback sees one clock. The ratio a run measured is kept
+  for the next start while the application has the driver loaded, so the
+  second measurement starts on it. The first run after loading starts at the
+  ratio 1 and needs about ten seconds to measure it; in the simulation the
+  delay stayed within 2 frames meanwhile.
+- **A late playback event or a lost packet** is brought back in one step
+  when the delay stays off by more than the jump tolerance for a quarter of a
+  second, or at once when it leaves the 50 ms reserve.
+- **Without packet times.** A microphone whose packets carry no valid time
+  cannot be placed. After two seconds of silence the entry falls back to the
+  queue-only behaviour: the distance may move up to 50 ms either way without
+  a correction, which at 18 ppm lasts about 46 minutes, and is then brought
+  back in one step. The log line says which of the two ran.
+
+The cost is latency: the inputs reach the application about 50 ms later than
+without it. All of this was checked in a simulation of the reporter's devices
+(96 kHz, 2048-frame periods, 960-frame packets, 18.8 ppm, playback events up
+to 4 ms late) and with the fake endpoints, not on real hardware.
 
 What a start learned about the microphone's deliveries and the playback
 device's events is kept while the application has the driver loaded. A

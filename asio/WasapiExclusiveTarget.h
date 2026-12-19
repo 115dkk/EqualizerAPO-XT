@@ -51,6 +51,7 @@
 #include "asio/DriftFollower.h"
 #include "asio/DriverNameText.h"
 #include "asio/HostCallbacks.h"
+#include "asio/SampleCodec.h"
 #include "platform/windows/ComPtr.h"
 #include "platform/windows/EndpointId.h"
 #include "platform/windows/Win32Resource.h"
@@ -91,6 +92,8 @@ namespace eapo::asio
 			virtual HRESULT start() noexcept = 0;
 			virtual HRESULT stop() noexcept = 0;
 			virtual HANDLE event() const noexcept = 0;
+			virtual void prepareClock() noexcept = 0;
+			virtual HRESULT getClockPosition(UINT64* frames, UINT64* qpcNanos) noexcept = 0;
 			virtual HRESULT getRenderBuffer(UINT32 frames, BYTE** data) noexcept = 0;
 			virtual HRESULT releaseRenderBuffer(UINT32 frames, DWORD flags) noexcept = 0;
 			virtual HRESULT getNextPacketSize(UINT32* frames) noexcept = 0;
@@ -104,6 +107,7 @@ namespace eapo::asio
 		struct EndpointSetup
 		{
 			std::unique_ptr<IEndpointClient> client;
+			std::wstring learningId; // opt in to cross-instance learning in a test
 			std::wstring friendlyName;
 			std::wstring deviceName;    // the device's own name (PKEY_DeviceInterface_FriendlyName), e.g. "UMIK-2"
 			unsigned channels = 0;
@@ -261,6 +265,7 @@ namespace eapo::asio
 		{
 		public:
 			void reset(unsigned channels, unsigned bytesPerSample, size_t capacityFrames);
+			bool prepareResampling(long asioType, unsigned periodFrames);
 			void clear() noexcept;
 			// Forgets every queued frame and keeps the storage: no free, no
 			// allocation, for a stream that starts again.
@@ -290,6 +295,12 @@ namespace eapo::asio
 			uint64_t discardedFrames() const noexcept {return discarded_;}
 
 		private:
+			bool takeResampled(void* const* planes, unsigned frames, const TakeAdjustment& adjust) noexcept;
+			DriftResampler resampler_;
+			SampleCodec codec_;
+			std::vector<unsigned char> encoded_;
+			std::vector<double> decoded_;
+			std::vector<double> converted_;
 			std::vector<unsigned char> storage_;
 			unsigned channels_ = 0;
 			unsigned bytesPerSample_ = 0;
@@ -514,6 +525,9 @@ namespace eapo::asio
 		long followerDeviceFrames_ = 0;       // the stream the follower was last reset for
 		unsigned followerPacketFrames_ = 0;
 		std::atomic<long> followerTarget_{0};   // follower_.targetFrames() for getLatencies on the host's thread
+		std::atomic<long> resamplerDelay_{0};  // published separately when timed pre-roll gives up
+		unsigned outputLead_ = 0;
+		uint64_t submittedFrames_ = 0;          // render clock position of the next block, including the silent prime
 		uint64_t eventNanos_ = 0;               // stream thread: when the current playback event came
 		bool initialized_ = false;
 		bool prepared_ = false;
