@@ -236,10 +236,11 @@ Current work areas:
   adds up to eight outputs that reach no device and come back as inputs of the
   same name; **ASIO buffer** (Editor, Troubleshooting) suggests a buffer size
   to programs that take whatever the driver suggests; **Input buffering**
-  (Device Selector) keeps an entry that plays to one device and records from
-  another from dropping or repeating samples while the two clocks stay within
-  50 ms of each other. The same page says what has been checked on real
-  hardware and what has not.
+  (Device Selector) makes an entry that plays to one device and records from
+  another start the microphone at the same delay every time and resample it
+  continuously onto the playback device's clock, so no sample is dropped or
+  repeated and a loopback timing reference works with two devices. The same
+  page says what has been checked on real hardware and what has not.
 - CPU options (Editor, Settings): *Adjust the minimum CPU speed while audio
   plays* raises Windows' minimum processor state only as far as the measured
   processing times need and puts your value back when audio stops (on by

@@ -31,7 +31,9 @@
     <ClInclude Include="$(MSBuildThisFileDirectory)RateBridge.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)RatePlan.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)StreamProcessor.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)ClockPair.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)DriftFollower.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)DriftResampler.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)WasapiExclusiveTarget.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)..\platform\windows\EndpointId.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)WaveFormat.h" />
@@ -47,7 +49,9 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)RatePlan.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)DaemonProcessor.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)Win32HostLink.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)ClockPair.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)DriftFollower.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)DriftResampler.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)WasapiExclusiveTarget.cpp" />
   </ItemGroup>
   <Import Project="$(MSBuildThisFileDirectory)AsioHostLaunchSources.props" />

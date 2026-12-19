@@ -7,6 +7,7 @@
 #include "asio/DriftFollower.h"
 
 #include <algorithm>
+#include <cmath>
 
 namespace eapo::asio::wasapi
 {
@@ -19,11 +20,15 @@ namespace eapo::asio::wasapi
 		bridge_ = periodFrames != 0 ? std::max(1u, devicePeriodFrames / periodFrames) : 1u;
 		targetLimit_ = start.targetLimitFrames;
 		reserve_ = start.reserveFrames;
+		if (reserve_ != 0)
+			clocks_.reset(rate, start.haveLearnedPpm, start.learnedPpm);
 		anchorStep_ = static_cast<double>(rate) * driftRecoverySeconds * driftFastestPpm * 1e-6;
 		maxPacket_ = std::max(packetFrames, start.arrivalFrames);
 		seenLateFrames_ = start.lateFrames;
 		lateFrames_ = std::max(static_cast<unsigned>(static_cast<double>(rate) * driftExpectedLateSeconds + 0.5), start.lateFrames);
 		provisionalTarget_ = limited(devicePeriodFrames + maxPacket_ + margin() + reserve_);
+		if (reserve_ != 0 && start.clockedTargetFrames != 0)
+			provisionalTarget_ = limited(start.clockedTargetFrames);
 		target_ = provisionalTarget_;
 		// One second of takes.
 		settleCalls_ = periodFrames != 0 ? std::max(1u, rate / periodFrames) : 1u;
@@ -50,6 +55,19 @@ namespace eapo::asio::wasapi
 		else
 		{
 			lastPacketEndNanos_ = observedNanos;
+		}
+		if (reserve_ != 0 && drain_.firstTime != 0)
+		{
+			// Decide once for the whole drain, after GetBuffer has supplied
+			// all its packets. The first usable stamp may follow a flagged
+			// packet. A repeated stamp times the end of its burst, even when
+			// several bursts waited through a stall and arrived together.
+			const double duration = static_cast<double>(drain_.lastEnd - drain_.firstFrame) * 1e9 / rate_;
+			if (drain_.repeated || static_cast<double>(drain_.firstTime) + duration / 2 > static_cast<double>(observedNanos))
+				clocks_.recorder(drain_.lastEnd, std::min(drain_.lastTime, observedNanos));
+			else
+				clocks_.recorder(drain_.firstFrame, drain_.firstTime);
+			drain_ = {};
 		}
 		// The recorder is read at its own events (#658), so one that hands
 		// over a packet per event is seen packet by packet, and its packet
@@ -139,8 +157,231 @@ namespace eapo::asio::wasapi
 		return hold;
 	}
 
+	void DriftFollower::playbackClock(uint64_t frame, uint64_t nanos, uint64_t outputFrame, unsigned leadFrames) noexcept
+	{
+		if (clockless_)
+			return;
+		clocked_ = true;
+		if (nanos > lastPlayNanos_)
+		{
+			if (frame < lastPlayed_)
+				playbackOffset_ += static_cast<double>(frame) - clocks_.playbackFrameAt(nanos);
+			lastPlayed_ = frame;
+			lastPlayNanos_ = nanos;
+			clocks_.playback(frame, nanos);
+		}
+		// The endpoint already has the silent prime. The block submitted
+		// at this switch plays that many frames later. Each bridged ASIO
+		// slot advances the switch position by its own period below.
+		switchFrame_ = static_cast<double>(outputFrame) - leadFrames + playbackOffset_;
+		slot_ = 0;
+	}
+
+	void DriftFollower::recorderClock(uint64_t frame, uint64_t nanos, unsigned frames, bool discontinuity) noexcept
+	{
+		if (clockless_)
+			return;
+		if (discontinuity || (nanos != 0 && contiguous_ != 0 && frame != recorderEnd_))
+		{
+			contiguous_ = 0;
+			gap_ = settled_;
+			drain_ = {};
+		}
+		contiguous_ += frames;
+		// A flagged timestamp is not an observation. Still account for the
+		// samples that entered the queue since the last timed packet.
+		recorderEnd_ = (nanos != 0 ? frame : recorderEnd_) + frames;
+		if (nanos == 0)
+			return;
+		if (drain_.firstTime == 0)
+		{
+			drain_.firstFrame = frame;
+			drain_.firstTime = nanos;
+		}
+		drain_.repeated = drain_.lastTime == nanos;
+		drain_.lastEnd = recorderEnd_;
+		drain_.lastTime = nanos;
+	}
+
+	void DriftFollower::saveRatio(Start& start) const noexcept
+	{
+		if (!followedByClocks())
+			return;
+		start.clockedTargetFrames = target_;
+		if (clocks_.valid() || clocks_.seeded())
+		{
+			start.learnedPpm = (clocks_.ratio() - 1.0) * 1e6;
+			start.haveLearnedPpm = true;
+		}
+	}
+
+	double DriftFollower::rmsDelayError() const noexcept
+	{
+		return errorCount_ != 0 ? std::sqrt(squaredError_ / static_cast<double>(errorCount_)) : 0.0;
+	}
+
+	TakeAdjustment DriftFollower::clockedTake(size_t pendingFrames, uint64_t nowNanos) noexcept
+	{
+		TakeAdjustment adjustment;
+		const double position = switchFrame_;
+		switchFrame_ += periodFrames_;
+		const bool firstSlot = slot_++ == 0;
+		if (!settled_)
+		{
+			// A burst too large for even the reserve needs a larger queue
+			// target before landing. Never learn a delay from wake jitter.
+			if (maxPacket_ + devicePeriodFrames_ > target_)
+				raiseTarget();
+			if (!clocks_.canPlace())
+			{
+				unplaced();
+				adjustment.hold = periodFrames_;
+				return adjustment;
+			}
+		}
+
+		// The queue includes the filter history. Its cursor is 32 input
+		// frames ahead of the sample heard by the application. Express the
+		// specified delay (including those 32 frames) on the playback clock.
+		const double desired = clocks_.recorderFrameFor(position - target_ - DriftResampler::delayFrames) + DriftResampler::delayFrames;
+		const double head = static_cast<double>(recorderEnd_) - static_cast<double>(pendingFrames) + DriftResampler::historyFrames;
+		double error = desired - head - fraction_;
+		const double ratio = clocks_.ratio();
+		adjustment.step.phase = fraction_;
+		if (settled_)
+		{
+			// A jump that persists for a quarter second is a stall or a
+			// missing packet. The clock fit gives its size directly, without
+			// averaging the wake times of the events after it.
+			const double jump = hysteresis() + std::max(maxPacket_ / 4.0, 16.0);
+			// With no recorder observation for a second, the extrapolated
+			// frame can look perfect even as the queue runs dry. Bound the
+			// actual queue independently, once per playback event.
+			const uint64_t lastTimed = clocks_.recorderNanos();
+			const bool stale = nowNanos > lastTimed && nowNanos - lastTimed > 1000000000ull;
+			if (stale)
+			{
+				const double distance = static_cast<double>(pendingFrames) - target_;
+				error = firstSlot && std::abs(distance) > reserve_ ? distance : 0.0;
+			}
+			watched_ = !stale && (gap_ || std::abs(error) > jump) ? watched_ + 1 : 0;
+			if (alignmentHold_ == 0 && (watched_ >= recoveryCalls_ || std::abs(error) > reserve_))
+			{
+				watched_ = 0;
+				gap_ = false;
+				if (stale)
+					staleAlignments_++;
+				if (error < 0.0)
+				{
+					alignmentHold_ = static_cast<unsigned>(std::min(-error / ratio + 0.5, static_cast<double>(target_ + reserve_)));
+					realignedHeld_ += alignmentHold_;
+					realignments_++;
+				}
+				else if (error + fraction_ < static_cast<double>(pendingFrames))
+				{
+					adjustment.drop = static_cast<unsigned>(error + fraction_);
+					adjustment.step.phase = error + fraction_ - adjustment.drop;
+					error = 0.0;
+				}
+			}
+			if (alignmentHold_ != 0)
+			{
+				adjustment.hold = holdFor(alignmentHold_);
+				held_ += adjustment.hold;
+				error += adjustment.hold * ratio;
+			}
+		}
+		else
+		{
+			// Keep whole silent periods until the first complete period can
+			// be placed, with all its history already recorded. Set the
+			// fractional cursor once, before delivering any input.
+			// Never take a sample or filter tap from before a capture gap.
+			const size_t obsolete = pendingFrames > contiguous_ ? pendingFrames - static_cast<size_t>(contiguous_) : 0;
+			if (error < static_cast<double>(obsolete) || error >= static_cast<double>(pendingFrames))
+			{
+				unplaced();
+				adjustment.hold = periodFrames_;
+				return adjustment;
+			}
+			adjustment.drop = static_cast<unsigned>(error);
+			adjustment.step.phase = error - adjustment.drop;
+			error = 0.0;
+		}
+		adjustment.resample = true;
+		// Positive error: the input is too old. Consume a little faster,
+		// with a 20 s time constant, at most 20 ppm either way.
+		adjustment.step.ratio = ratio * (1.0 + std::clamp(error / (20.0 * rate_), -20e-6, 20e-6));
+		const unsigned give = periodFrames_ - adjustment.hold;
+		const unsigned needed = DriftResampler::required(give, adjustment.step);
+		if (static_cast<size_t>(adjustment.drop) + needed > pendingFrames)
+		{
+			if (!settled_)
+			{
+				unplaced();
+				adjustment = {};
+				adjustment.hold = periodFrames_;
+				return adjustment;
+			}
+			if (pendingFrames < needed)
+				return adjustment; // queue underrun: keep the cursor for the next take
+			// As in the queue-only follower, a drop cannot uncover the period.
+			const unsigned spare = static_cast<unsigned>(pendingFrames - needed);
+			error += adjustment.drop - spare;
+			adjustment.drop = spare;
+		}
+		dropped_ += adjustment.drop;
+		if (settled_ && adjustment.drop != 0)
+		{
+			realignedDropped_ += adjustment.drop;
+			realignments_++;
+		}
+		if (!settled_)
+		{
+			landingDrop_ = adjustment.drop;
+			settledLevel_ = target_;
+			settled_ = true;
+		}
+		fraction_ = adjustment.step.nextPhase(give);
+		const double delayError = error / ratio;
+		peakError_ = std::max(peakError_, std::abs(delayError));
+		squaredError_ += delayError * delayError;
+		errorCount_++;
+		return adjustment;
+	}
+
+	void DriftFollower::unplaced() noexcept
+	{
+		// A recorder that gives no usable packet times, or clocks that never
+		// let the first period be placed, must not keep the input silent:
+		// after two seconds the queue-only follower takes over from its own
+		// pre-roll, as with Input buffering before device clocks were read.
+		// Nothing has been delivered yet, so it starts as on any start.
+		if (++unplacedCalls_ >= 2 * settleCalls_ && slot_ == 1)
+			clockless_ = true;
+	}
+
 	TakeAdjustment DriftFollower::beforeTake(size_t pendingFrames, uint64_t nowNanos) noexcept
 	{
+		if (reserve_ != 0 && clocked_ && !clockless_)
+		{
+			TakeAdjustment clocked = clockedTake(pendingFrames, nowNanos);
+			if (clockless_)
+			{
+				// This silent slot zero is also the first slot of the new
+				// pre-roll. No samples from the clock timeout may escape.
+				clocked.discardQueue = true;
+				landingDrop_ = static_cast<unsigned>(pendingFrames);
+				dropped_ += landingDrop_;
+				preRollCalls_ = 1;
+				landing_ = false;
+				landingHold_ = 0;
+				havePacket_ = false;
+				sinceEventFrames_ = 0;
+				lastTakeNanos_ = lastEventNanos_ = nowNanos;
+			}
+			return clocked;
+		}
 		// The queue's own count moves in whole packets; the frames recorded
 		// since the last packet ended make the level a smooth measure.
 		double undelivered = 0.0;

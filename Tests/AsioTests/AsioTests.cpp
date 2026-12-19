@@ -1339,6 +1339,135 @@ namespace
 		host.disposeBuffers();
 	}
 
+	TEST_CASE(AsioTests, testBufferedInputReportsDriverQueueAndResamplerDelay)
+	{
+		auto dac = std::make_unique<asiotest::FakeEndpointClient>(6);
+		auto microphone = std::make_unique<asiotest::FakeEndpointClient>(6);
+		dac->setExactClock();
+		microphone->setCapturePackets(true);
+		microphone->shareTicksWith(dac.get());
+		auto render = fakeRenderSetup(std::move(dac), 256);
+		microphone->setLatency(10000); // 1 ms at 48 kHz
+		auto capture = fakeRenderSetup(std::move(microphone), 256);
+		eapo::asio::WasapiExclusiveTarget target(std::move(render), std::move(capture), true);
+		asiotest::HostStub::Options options;
+		options.sampleType = ASIOSTFloat32LSB;
+		asiotest::HostStub host(options);
+		host.openChannels(2, 2);
+		harness.requireEqual(target.init(nullptr), ASIOTrue, "the two endpoints initialize");
+		harness.requireEqual(host.createBuffers(&target, 128), ASE_OK, "the buffered stream opens");
+		long input = 0;
+		harness.requireEqual(target.getLatencies(&input, nullptr), ASE_OK, "the target reports the input latency");
+		harness.expectEqual(input, 696L + 2400L + 32L + 48L, "the input includes the cushion, reserve, group delay and driver share");
+		harness.requireEqual(target.start(), ASE_OK, "the buffered stream starts");
+		const bool ran = waitUntil([&host] {return host.switches() >= 64;}, 20000);
+		target.stop();
+		harness.require(ran && target.counters().followerSettled, "the fake render and capture clocks allow landing");
+		double peak = 0.0;
+		for (size_t channel = 0; channel < 2; channel++)
+		{
+			const auto& recorded = host.inputRecord(channel);
+			unsigned checked = 0;
+			for (size_t f = 0; f < recorded.size() / sizeof(float); f += 128)
+			{
+				float sample = 0.0f;
+				std::memcpy(&sample, recorded.data() + f * sizeof(float), sizeof(float));
+				if (sample == 0.0f && checked == 0)
+					continue;
+				// The first output is queued behind the silent 256-frame prime.
+				// Both ASIO slots are measured at their nominal switch positions.
+				const double age = static_cast<double>(f) - sample;
+				peak = (std::max)(peak, std::abs(age - (input - 48)));
+				checked++;
+			}
+			harness.expect(checked >= 32, "both channels carry the timestamped ramp");
+		}
+		std::printf("buffer switch ramp: lead 256 frames, peak age error %.6f frames\n", peak);
+		harness.expect(peak <= 1.0, "the output lead is not counted in input latency");
+		host.disposeBuffers();
+	}
+
+	TEST_CASE(AsioTests, testClockPreparationAndResetBeforeTheFirstEvent)
+	{
+		auto dac = std::make_unique<asiotest::FakeEndpointClient>(10000);
+		const auto* observed = dac.get();
+		auto render = fakeRenderSetup(std::move(dac), 256);
+		auto capture = fakeRenderSetup(std::make_unique<asiotest::FakeEndpointClient>(10000), 256);
+		eapo::asio::WasapiExclusiveTarget target(std::move(render), std::move(capture), true);
+		asiotest::HostStub host({});
+		host.openChannels(1, 1);
+		harness.requireEqual(target.init(nullptr), ASIOTrue, "the endpoints initialize");
+		harness.requireEqual(host.createBuffers(&target, 256), ASE_OK, "the stream opens");
+		for (unsigned run = 1; run <= 2; run++)
+		{
+			harness.requireEqual(target.start(), ASE_OK, "the stream primes before the first event");
+			target.stop();
+			harness.expectEqual(observed->clockQueries(), 0u, "no event queried the clock");
+			harness.expect(observed->preparedAtStart(), "the clock was acquired before start");
+			harness.expectEqual(observed->resets(), run, "stopping immediately resets the primed origin");
+		}
+		host.disposeBuffers();
+	}
+
+	TEST_CASE(AsioTests, testUntimedStreamWithdrawsTheFilterLatency)
+	{
+		auto dac = std::make_unique<asiotest::FakeEndpointClient>(5);
+		auto microphone = std::make_unique<asiotest::FakeEndpointClient>(5);
+		microphone->setCapturePackets(true);
+		microphone->setUntimed();
+		microphone->shareTicksWith(dac.get());
+		eapo::asio::WasapiExclusiveTarget target(fakeRenderSetup(std::move(dac), 256), fakeRenderSetup(std::move(microphone), 256), true);
+		asiotest::HostStub host({});
+		host.openChannels(1, 1);
+		harness.requireEqual(target.init(nullptr), ASIOTrue, "the endpoints initialize");
+		harness.requireEqual(host.createBuffers(&target, 256), ASE_OK, "the untimed stream opens");
+		harness.requireEqual(target.start(), ASE_OK, "the untimed stream starts");
+		const bool ran = waitUntil([&host] {return host.switches() >= 420;}, 20000);
+		target.stop();
+		harness.require(ran, "the stream passes the clock timeout");
+		long input = 0;
+		target.getLatencies(&input, nullptr);
+		harness.expectEqual(input, static_cast<long>(target.counters().followerTargetFrames), "the queue-only stream reports no filter delay");
+		harness.expect(host.latencyChanges() != 0, "the host is notified when the filter goes away");
+		harness.requireEqual(target.start(), ASE_OK, "a new stream retries the clocks");
+		target.getLatencies(&input, nullptr);
+		target.stop();
+		harness.expectEqual(input, static_cast<long>(target.counters().followerTargetFrames) + 32L, "a restart provisionally reports the filter again");
+		host.disposeBuffers();
+	}
+
+	TEST_CASE(AsioTests, testBufferedRunSharesOnlyArrivalLearningWithPlainDriver)
+	{
+		for (unsigned run = 0; run < 3; run++)
+		{
+			auto dac = std::make_unique<asiotest::FakeEndpointClient>(6);
+			auto microphone = std::make_unique<asiotest::FakeEndpointClient>(6);
+			dac->setExactClock();
+			microphone->setCaptureBurst(3);
+			microphone->shareTicksWith(dac.get());
+			auto render = fakeRenderSetup(std::move(dac), 256);
+			auto capture = fakeRenderSetup(std::move(microphone), 256);
+			capture.learningId = L"#658 cache test microphone";
+			eapo::asio::WasapiExclusiveTarget target(std::move(render), std::move(capture), run != 1);
+			asiotest::HostStub host({});
+			host.openChannels(1, 1);
+			harness.requireEqual(target.init(nullptr), ASIOTrue, "the endpoints initialize");
+			harness.requireEqual(host.createBuffers(&target, 256), ASE_OK, "the stream opens");
+			if (run == 0)
+			{
+				harness.requireEqual(target.start(), ASE_OK, "the first object measures the burst");
+				const bool ran = waitUntil([&host] {return host.switches() >= 48;}, 20000);
+				target.stop();
+				harness.require(ran && target.counters().followerSettled, "the buffered run landed");
+			}
+			else if (run == 1)
+				harness.expectEqual(target.counters().followerArrivalFrames, 768ull, "the unbuffered object recalls the original arrival fields");
+			else
+				harness.expectEqual(target.counters().followerTargetFrames, 3096ull, "the buffered object recalls the actual target");
+			host.disposeBuffers();
+		}
+	}
+
 	// #658: a reserve raises the level reported to the application, but
 	// only when the two endpoints run on different clocks.
 	TEST_CASE(AsioTests, testWasapiInputReserveOnlyChangesTwoDevices)
@@ -1390,7 +1519,8 @@ namespace
 					continue;
 				}
 				const long reserve = twoDevices ? 2400L : 0L; // 50 ms at 48 kHz
-				harness.expectEqual(input, plainInput + reserve, "only two devices add the reserve to the input latency");
+				const long filterDelay = twoDevices ? static_cast<long>(eapo::asio::wasapi::DriftResampler::delayFrames) : 0;
+				harness.expectEqual(input, plainInput + reserve + filterDelay, "only two devices add the reserve and conversion delay to the input latency");
 				harness.expectEqual(output, plainOutput, "the output latency never changes");
 				harness.expectEqual(opened.captureQueueFrames, plainCapacity + 2 * static_cast<uint64_t>(reserve),
 					"only two devices grow the capture queue by twice the reserve");
@@ -4034,7 +4164,9 @@ int main(int argc, char** argv)
 			"ResamplingTests",
 			"DaemonTests",
 			"DeviceRecordTests",
+			"ClockPairTests",
 			"DriftFollowerTests",
+			"DriftResamplerTests",
 			"ReceiverKeepaliveTests",
 			"TailKeepaliveTests",
 			"PrecisionTests",

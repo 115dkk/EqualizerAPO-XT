@@ -11,9 +11,13 @@
 	phases of the recorder against the playback clock.
 */
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
+#include <iterator>
+#include <random>
 #include <string>
 #include <vector>
 
@@ -41,6 +45,10 @@ namespace
 		double seconds = 60.0;
 		double phase = 0.37;
 		bool packetTimes = true;
+		bool deviceClocks = false;          // also supply correlated playback and recording positions
+		double eventJitterSeconds = 0.0;
+		unsigned seed = 658;
+		bool fingerprint = false;
 		size_t prefillFrames = 0;           // queued before the first packet
 		size_t capacityFrames = 0;          // 0: what the target allocates (followerQueueFrames)
 		// Packets the recorder hands over at once, all stamped with the
@@ -48,6 +56,7 @@ namespace
 		// packet arrives when its last frame is recorded, stamped with its
 		// first frame.
 		unsigned packetsPerBurst = 1;
+		bool initialBurst = false;
 		// > 0: the recorder hands its complete packets over only at every
 		// multiple of this many seconds after its start, as VB-Audio Cable A
 		// does at its own cycle of about 16 ms whatever period it accepted.
@@ -109,6 +118,16 @@ namespace
 		bool raised = false;
 		bool raisedTaken = false;       // what takeTargetRaised() answered at the end
 		bool raisedAfterTaking = false;
+		wasapi::DriftFollower::Start learned;
+		uint64_t hash = 14695981039346656037ull;
+		bool discardedOnFirstSlot = false;
+		double firstAge = 0.0;
+		double landingError = 0.0;
+		double earlyPeak = 0.0;
+		double latePeak = 0.0;
+		double recoveredPeak = 0.0;
+		uint64_t periodsMeasured = 0;
+		uint64_t periodsRecovered = 0;
 	};
 
 	Outcome simulate(const Simulation& s)
@@ -118,6 +137,9 @@ namespace
 		follower.reset(s.rate, s.periodFrames, devicePeriod, s.statedPacketFrames, s.start);
 		wasapi::CaptureQueue queue;
 		queue.reset(1, 4, s.capacityFrames != 0 ? s.capacityFrames : wasapi::followerQueueFrames(s.rate, devicePeriod));
+		if (s.deviceClocks)
+			harness.require(queue.prepareResampling(ASIOSTInt32LSB, s.periodFrames), "the simulator uses the target's PCM codec");
+		std::mt19937 random(s.seed);
 		if (s.prefillFrames != 0)
 		{
 			// The frames before the recording's frame 0.
@@ -157,7 +179,18 @@ namespace
 				if (s.stallLosesNothing)
 					stalledNanos = 1.0;   // nothing to speak of, and not taken for "no stall yet"
 			}
+			const double boundary = now;
+			const double jitter = s.eventJitterSeconds > 0.0 ? s.eventJitterSeconds * (static_cast<double>(random()) / random.max()) : 0.0;
+			now += jitter * 1e9;
 			const uint64_t nowNanos = static_cast<uint64_t>(std::llround(now));
+			if (s.deviceClocks)
+			{
+				// The device observation moves with the wake, but the time of
+				// frame k * devicePeriod does not.
+				const uint64_t extra = static_cast<uint64_t>(jitter * s.rate);
+				const double stamp = boundary + static_cast<double>(extra) * 1e9 / s.rate;
+				follower.playbackClock(k * devicePeriod + extra, static_cast<uint64_t>(std::llround(stamp)), k * devicePeriod);
+			}
 			// Every packet whose burst is complete by now. The target reads
 			// the recorder at the recorder's own events (#658), so each
 			// hand-over is one arrival, taken when it came: a recorder that
@@ -168,7 +201,7 @@ namespace
 			{
 				const auto arrivalOf = [&](uint64_t index)
 				{
-					const uint64_t burstEnd = (index / s.packetsPerBurst + 1) * s.packetsPerBurst;
+					const uint64_t burstEnd = s.initialBurst && index < 3 ? 3 : (index / s.packetsPerBurst + 1) * s.packetsPerBurst;
 					double burstArrival = start + static_cast<double>(burstEnd) * packetNanos;
 					if (s.handOverSeconds > 0.0)
 					{
@@ -204,6 +237,8 @@ namespace
 						? burstArrival : start + static_cast<double>(nextPacket) * packetNanos;
 					const uint64_t firstNanos = s.packetTimes ? static_cast<uint64_t>(std::llround(stamp)) : 0;
 					arrival.add(s.packetFrames, firstNanos);
+					if (s.deviceClocks)
+						follower.recorderClock(static_cast<uint64_t>(first), firstNanos, s.packetFrames);
 					nextPacket++;
 				}
 				follower.packet(arrival.frames, arrival.firstFrameNanos, static_cast<uint64_t>(std::llround(endsStall ? now : burstArrival)),
@@ -214,6 +249,8 @@ namespace
 				const bool wasSettled = follower.settled();
 				const wasapi::TakeAdjustment adjust = follower.beforeTake(queue.pendingFrames(), nowNanos);
 				call++;
+				if (adjust.discardQueue)
+					out.discardedOnFirstSlot = b == 0;
 				if (!wasSettled && follower.settled())
 				{
 					out.settleCall = call;
@@ -250,12 +287,34 @@ namespace
 						out.underrunsAfter++;
 					continue;
 				}
+				if (s.fingerprint)
+					for (int32_t value : plane)
+						out.hash = (out.hash ^ static_cast<uint32_t>(value)) * 1099511628211ull;
+				if (s.deviceClocks && hold == 0)
+				{
+					const double play = boundary + static_cast<double>(b * s.periodFrames) * 1e9 / s.rate;
+					const double record = start + plane[0] * packetNanos / s.packetFrames;
+					const double delay = (play - record) * s.rate / 1e9;
+					const double error = std::abs(delay - follower.targetFrames() - wasapi::DriftResampler::delayFrames);
+					if (out.periodsMeasured++ == 0)
+						out.landingError = error;
+					if ((call - out.settleCall) * s.periodFrames < 10ull * s.rate)
+						out.earlyPeak = std::max(out.earlyPeak, error);
+					else
+						out.latePeak = std::max(out.latePeak, error);
+					if (stallEnd != 0 && play >= stallEnd + 1e9)
+					{
+						out.periodsRecovered++;
+						out.recoveredPeak = std::max(out.recoveredPeak, error);
+					}
+				}
 				for (unsigned i = 0; i < hold; i++)
 					out.silentBeforeFirstTake = out.silentBeforeFirstTake && (out.firstTakeCall != 0 || plane[i] == 0);
 				if (hold < s.periodFrames && out.firstTakeCall == 0)
 				{
 					out.firstTakeCall = call;
 					out.firstTakenValue = plane[hold];
+					out.firstAge = (boundary - start) * s.rate / 1e9 + b * s.periodFrames + hold - plane[hold] / (1.0 + s.ppm * 1e-6);
 					out.raisedAtFirstTake = follower.targetRaised();
 				}
 				// Held frames are silence, not audio: the steps run over the
@@ -279,6 +338,10 @@ namespace
 				}
 			}
 		}
+		out.learned = s.start;
+		out.learned.arrivalFrames = follower.largestArrivalFrames();
+		out.learned.lateFrames = follower.latestEventFrames();
+		follower.saveRatio(out.learned);
 		out.target = follower.targetFrames();
 		out.raised = follower.targetRaised();
 		out.raisedTaken = follower.takeTargetRaised();
@@ -901,6 +964,205 @@ namespace
 			harness.expectTrue(out.heldAfterStall > 960 - 128 && out.heldAfterStall < 960 + 128,
 				"the silence held is the packet that was lost, held " + std::to_string(out.heldAfterStall));
 		}
+	}
+
+	TEST_CASE(DriftFollowerTests, testUnbufferedSamplesMatchOriginalFollower)
+	{
+		// FNV-1a over every delivered 32-bit value, including the silent
+		// pre-roll, measured with the original #658 queue and follower.
+		const uint64_t original[] = {
+			15775466576570602557ull, 16693637186020740434ull, 10048442302747685789ull, 13636443582377428573ull,
+			11059344353005408381ull, 7348665731527064669ull, 4751771505965740782ull, 859511176944990909ull,
+		};
+		unsigned index = 0;
+		for (double phase : recorderPhases)
+		{
+			Simulation s;
+			s.phase = phase;
+			s.ppm = 200.0;
+			s.fingerprint = true;
+			const Outcome out = simulate(s);
+			harness.expectEqual(out.hash, original[index++], at(phase, "every sample matches the original"));
+			harness.expectEqual(out.dropsAfter, 559ull, at(phase, "the original drop count"));
+			harness.expectEqual(out.repeatsAfter + out.heldAfter + out.underrunsAfter, 0ull, at(phase, "no other adjustment"));
+		}
+	}
+
+	Simulation loopbackPair(double phase)
+	{
+		Simulation s;
+		s.rate = 96000;
+		s.periodFrames = 2048;
+		s.packetFrames = s.statedPacketFrames = 960;
+		s.deviceClocks = true;
+		s.phase = phase;
+		s.ppm = -18.8;
+		s.eventJitterSeconds = 0.00424;
+		s.start.reserveFrames = 4800;
+		s.capacityFrames = wasapi::followerQueueFrames(s.rate, s.periodFrames) + 2 * static_cast<size_t>(s.start.reserveFrames);
+		return s;
+	}
+
+	TEST_CASE(DriftFollowerTests, testLoopbackStartsOnTheSameDelay)
+	{
+		double peak = 0.0;
+		unsigned index = 0;
+		for (double phase : recorderPhases)
+		{
+			Simulation s = loopbackPair(phase);
+			s.seconds = 1.25;
+			for (unsigned run = 0; run < 20; run++)
+			{
+				s.initialBurst = run == 18;
+				s.seed = 658 + 20 * index + run;
+				s.phase = recorderPhases[(index + run) % std::size(recorderPhases)];
+				const Outcome out = simulate(s);
+				harness.require(out.periodsMeasured != 0, at(s.phase, "input was delivered after landing"));
+				harness.expect(out.silentBeforeFirstTake && out.firstTakeCall == out.settleCall, at(s.phase, "no recording precedes landing"));
+				harness.expectEqual(out.target, 8288u, at(s.phase, "the same queue target at every start"));
+				harness.expect(out.landingError <= 1.0, at(s.phase, "within one frame on the first period"));
+				peak = std::max(peak, out.landingError);
+				s.start = out.learned;
+			}
+			index++;
+		}
+		std::printf("loopback 8 x 20 starts: landing peak %.6f frames\n", peak);
+	}
+
+	TEST_CASE(DriftFollowerTests, testClockedLandingWaitsForTimestampsAndAdvancesWithinABridge)
+	{
+		for (double phase : recorderPhases)
+		{
+			Simulation s = loopbackPair(phase);
+			s.bridge = 4;
+			s.periodFrames = 512;
+			s.seconds = 1.5;
+			s.packetTimes = false;
+			const Outcome untimed = simulate(s);
+			harness.expect(untimed.firstTakeCall == 0 && untimed.silentBeforeFirstTake, at(phase, "no landing on a flagged timestamp"));
+			// A recorder that never gives a packet time does not keep the
+			// input silent: after two seconds the queue-only follower runs.
+			s.seconds = 6.0;
+			const Outcome fallBack = simulate(s);
+			harness.expect(fallBack.firstTakeCall != 0 && fallBack.silentBeforeFirstTake,
+				at(phase, "without packet times the queue-only follower delivers the input"));
+			harness.expect(static_cast<double>(fallBack.firstTakeCall) * s.periodFrames < 4.0 * s.rate,
+				at(phase, "the fall-back starts within four seconds"));
+			harness.expect(fallBack.discardedOnFirstSlot, at(phase, "the queue restarts at slot zero of the device period"));
+			harness.expect(fallBack.firstAge <= fallBack.target + s.packetFrames, at(phase, "no stale audio at fall-back, age", static_cast<uint64_t>(fallBack.firstAge)));
+			harness.expect(fallBack.alignmentDrop <= s.packetFrames, at(phase, "no large settling drop after fall-back", fallBack.alignmentDrop));
+			std::printf("fallback %.3f: age %.3f, target %u, settling drop %u\n", phase, fallBack.firstAge, fallBack.target, fallBack.alignmentDrop);
+			s.seconds = 2.0;
+			s.packetTimes = true;
+			s.start.haveLearnedPpm = true;
+			s.start.learnedPpm = s.ppm;
+			const Outcome timed = simulate(s);
+			harness.expect(timed.periodsMeasured > 300 && timed.earlyPeak <= 1.0, at(phase, "four periods use the same clock reading without repeating a position"));
+		}
+	}
+
+	TEST_CASE(DriftFollowerTests, testClockedPacketGapsAndReadTimeStamps)
+	{
+		double before = 0.0, after = 0.0, stamped = 0.0;
+		for (double phase : recorderPhases)
+		{
+			Simulation s = loopbackPair(phase);
+			s.seconds = 3.0;
+			s.start.haveLearnedPpm = true;
+			s.start.learnedPpm = s.ppm;
+			s.losePacketAtSeconds = 0.055;
+			const Outcome early = simulate(s);
+			harness.expect(early.periodsMeasured != 0 && early.landingError <= 1.0 && early.firstTakenValue >= 5 * 960,
+				at(phase, "the filter history and the first delivered period are after the gap"));
+			before = std::max(before, early.landingError);
+			s.losePacketAtSeconds = 1.25;
+			const Outcome late = simulate(s);
+			harness.expect(late.periodsRecovered != 0 && late.recoveredPeak <= 1.0 && late.heldAfterStall >= 959 && late.heldAfterStall <= 961,
+				at(phase, "a missing packet after landing is restored by the jump recovery"));
+			after = std::max(after, late.recoveredPeak);
+			s.losePacketAtSeconds = 0.0;
+			s.stampedAtRead = true;
+			s.packetsPerBurst = 3;
+			const Outcome read = simulate(s);
+			harness.expect(read.periodsMeasured != 0 && read.earlyPeak <= 1.0, at(phase, "a common read stamp is the end of the burst"));
+			stamped = std::max(stamped, read.earlyPeak);
+		}
+		std::printf("clocked gaps: before %.6f, after %.6f; read burst %.6f frames\n", before, after, stamped);
+	}
+
+	TEST_CASE(DriftFollowerTests, testStaleRecorderUsesQueueBounds)
+	{
+		for (int change : {-48, 48})
+		{
+			wasapi::DriftFollower follower;
+			wasapi::DriftFollower::Start start;
+			start.reserveFrames = 2400;
+			follower.reset(48000, 480, 480, 480, start);
+			size_t pending = 0;
+			uint64_t recorded = 0;
+			unsigned maxDistance = 0;
+			for (unsigned i = 0; i < 400; i++)
+			{
+				const uint64_t nanos = 1000000000ull + i * 10000000ull;
+				const unsigned count = static_cast<unsigned>(480 + (i > 250 ? change : 0));
+				const uint64_t stamp = i < 140 ? nanos - 10000000ull : 0;
+				follower.recorderClock(recorded, stamp, count);
+				follower.packet(count, stamp, nanos, count);
+				pending += count;
+				recorded += count;
+				follower.playbackClock(i * 480, nanos, i * 480);
+				const auto take = follower.beforeTake(pending, nanos);
+				if (i > 250)
+				{
+					const int distance = static_cast<int>(pending) - static_cast<int>(follower.targetFrames());
+					maxDistance = std::max(maxDistance, static_cast<unsigned>(std::abs(distance)));
+				}
+				const size_t consumed = take.drop + take.step.consumed(480 - take.hold);
+				if (pending >= consumed)
+					pending -= consumed;
+			}
+			std::printf("stale %d: max queue deviation %u, alignments %llu\n", change, maxDistance, static_cast<unsigned long long>(follower.realignments()));
+			harness.expect(follower.followedByClocks() && follower.staleAlignments() != 0 && follower.staleAlignments() == follower.realignments()
+				&& maxDistance <= 2400 + 48,
+				"a stale clock cannot drain or overfill the queue");
+		}
+	}
+
+	TEST_CASE(DriftFollowerTests, testLoopbackDelayAcrossSweeps)
+	{
+		double firstEarly = 0.0, firstLate = 0.0, learnedPeak = 0.0, recoveredPeak = 0.0;
+		for (double phase : recorderPhases)
+		{
+			Simulation s = loopbackPair(phase);
+			s.seconds = 60.25; // at least 60 s after pre-roll
+			const Outcome first = simulate(s);
+			harness.require(first.periodsMeasured * s.periodFrames >= 60ull * s.rate, at(phase, "a complete first sweep"));
+			harness.expect(first.latePeak <= 3.0, at(phase, "within three frames after 10 s without a seed"));
+			firstEarly = std::max(firstEarly, first.earlyPeak);
+			firstLate = std::max(firstLate, first.latePeak);
+			harness.require(first.learned.haveLearnedPpm, at(phase, "the first sweep learned a ratio"));
+			s.start = first.learned;
+			s.seed++;
+			const Outcome next = simulate(s);
+			harness.require(next.periodsMeasured * s.periodFrames >= 60ull * s.rate, at(phase, "a complete seeded sweep"));
+			harness.expectEqual(next.dropsAfter + next.heldAfter + next.repeatsAfter + next.underrunsAfter + next.lostAfter, 0ull,
+				at(phase, "no jumps, held silence or queue losses after landing"));
+			const double peak = std::max(next.earlyPeak, next.latePeak);
+			harness.expect(peak <= 1.0, at(phase, "within one frame for the entire seeded sweep"));
+			learnedPeak = std::max(learnedPeak, peak);
+
+			s.packetsPerBurst = 3;
+			s.stallAtSeconds = 20.0;
+			s.stallSeconds = 0.05;
+			const Outcome stalled = simulate(s);
+			harness.require(stalled.periodsRecovered != 0, at(phase, "input continued past the stall"));
+			harness.expectEqual(stalled.largeDropsAfterStall, 1ull, at(phase, "one alignment after the stall"));
+			harness.expectEqual(stalled.underrunsAfter + stalled.lostAfter, 0ull, at(phase, "bursts and a stall fit the reserve"));
+			harness.expect(stalled.recoveredPeak <= 1.0, at(phase, "within one frame a second after the stall"));
+			recoveredPeak = std::max(recoveredPeak, stalled.recoveredPeak);
+		}
+		std::printf("loopback peak frames: fresh before 10 s %.6f, after %.6f; seeded %.6f; bursts after stall %.6f\n",
+			firstEarly, firstLate, learnedPeak, recoveredPeak);
 	}
 
 	TEST_CASE(DriftFollowerTests, testCaptureQueueTakeHoldsDropsRepeatsAndKeepsAShortQueue)

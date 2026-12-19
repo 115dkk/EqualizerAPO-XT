@@ -367,8 +367,56 @@ namespace eapo::asio
 			return false;
 		}
 
+		bool CaptureQueue::prepareResampling(long asioType, unsigned periodFrames)
+		{
+			if (!findSampleCodec(asioType, codec_) || bytesPerSample_ != codec_.bytesPerSample)
+				return false;
+			resampler_.prepare();
+			// The clock ratio is bounded to 1000 ppm plus 20 ppm feedback.
+			const size_t size = DriftResampler::historyFrames + periodFrames + periodFrames / 500 + 2;
+			encoded_.resize(size * bytesPerSample_);
+			decoded_.resize(size);
+			converted_.resize(periodFrames);
+			return true;
+		}
+
+		bool CaptureQueue::takeResampled(void* const* planes, unsigned frames, const TakeAdjustment& adjust) noexcept
+		{
+			const unsigned hold = std::min(adjust.hold, frames);
+			const unsigned give = frames - hold;
+			const unsigned needed = DriftResampler::required(give, adjust.step);
+			if (needed > decoded_.size() || give > converted_.size() || static_cast<size_t>(adjust.drop) + needed > pendingFrames_)
+			{
+				for (unsigned c = 0; c < channels_; c++)
+					std::memset(planes[c], 0, static_cast<size_t>(frames) * bytesPerSample_);
+				underruns_++;
+				return false;
+			}
+			for (unsigned c = 0; c < channels_; c++)
+			{
+				unsigned char* plane = static_cast<unsigned char*>(planes[c]);
+				std::memset(plane, 0, static_cast<size_t>(hold) * bytesPerSample_);
+				if (give == 0)
+					continue;
+				const unsigned char* from = storage_.data() + adjust.drop * frameBytes_ + c * bytesPerSample_;
+				for (unsigned f = 0; f < needed; f++)
+					std::memcpy(encoded_.data() + f * bytesPerSample_, from + f * frameBytes_, bytesPerSample_);
+				codec_.toDouble(encoded_.data(), decoded_.data(), needed);
+				resampler_.process(decoded_.data(), converted_.data(), give, adjust.step);
+				codec_.fromDouble(converted_.data(), plane + hold * bytesPerSample_, give);
+			}
+			const size_t taken = adjust.drop + adjust.step.consumed(give);
+			pendingFrames_ -= taken;
+			std::memmove(storage_.data(), storage_.data() + taken * frameBytes_, pendingFrames_ * frameBytes_);
+			return true;
+		}
+
 		bool CaptureQueue::take(void* const* planes, unsigned frames, const TakeAdjustment& adjust) noexcept
 		{
+			if (adjust.discardQueue)
+				discard();
+			if (adjust.resample)
+				return takeResampled(planes, frames, adjust);
 			const unsigned hold = std::min(adjust.hold, frames);
 			const unsigned give = frames - hold;
 			const unsigned taken = adjust.repeat && give > 1 ? give - 1 : give;
@@ -475,7 +523,19 @@ namespace eapo::asio
 			unsigned rate = 0;
 			long deviceFrames = 0;
 			unsigned packetFrames = 0;
-			wasapi::DriftFollower::Start start;
+			// The old fields are shared across all entries for this pair.
+			// For a given rate there is just one nonzero reserve size. Keep
+			// its timing data separately so a plain run cannot overwrite it.
+			unsigned arrival = 0, late = 0;
+			wasapi::DriftFollower::Start timing;
+
+			void remember(const wasapi::DriftFollower::Start& start) noexcept
+			{
+				arrival = start.arrivalFrames;
+				late = start.lateFrames;
+				if (start.reserveFrames != 0 && start.clockedTargetFrames != 0)
+					timing = start;
+			}
 
 			bool matches(const std::wstring& r, const std::wstring& c, unsigned streamRate, long device, unsigned packet) const
 			{
@@ -509,7 +569,10 @@ namespace eapo::asio
 				{
 					if (entry.matches(render, capture, rate, deviceFrames, packetFrames))
 					{
-						start = entry.start;
+						if (start.reserveFrames != 0 && start.reserveFrames == entry.timing.reserveFrames)
+							start = entry.timing;
+						start.arrivalFrames = entry.arrival;
+						start.lateFrames = entry.late;
 						return;
 					}
 				}
@@ -533,7 +596,7 @@ namespace eapo::asio
 				{
 					if (entry.matches(render, capture, rate, deviceFrames, packetFrames))
 					{
-						entry.start = start;
+						entry.remember(start);
 						return;
 					}
 				}
@@ -545,7 +608,7 @@ namespace eapo::asio
 				entry.rate = rate;
 				entry.deviceFrames = deviceFrames;
 				entry.packetFrames = packetFrames;
-				entry.start = start;
+				entry.remember(start);
 				learned.push_back(std::move(entry));
 			}
 			catch (...)
@@ -664,6 +727,7 @@ namespace eapo::asio
 					hr = client_->GetService(__uuidof(IAudioRenderClient), reinterpret_cast<void**>(render_.put()));
 				if (FAILED(hr))
 					return hr;
+				rate_ = format->nSamplesPerSec;
 				client_->GetStreamLatency(&latency);
 				return S_OK;
 			}
@@ -679,8 +743,48 @@ namespace eapo::asio
 			}
 
 			HRESULT start() noexcept override {return client_ != nullptr ? client_->Start() : E_FAIL;}
-			HRESULT stop() noexcept override {return client_ != nullptr ? client_->Stop() : S_OK;}
+			HRESULT stop() noexcept override
+			{
+				const HRESULT hr = client_ != nullptr ? client_->Stop() : S_OK;
+				if (clockRequested_)
+				{
+					// Release on the same stream thread that obtained the clock.
+					// Stop freezes the position; Reset makes the next silent prime
+					// start at zero even on a restart without disposeBuffers.
+					clock_.reset();
+					clockRequested_ = false;
+					if (client_ != nullptr)
+						client_->Reset();
+				}
+				return hr;
+			}
 			HANDLE event() const noexcept override {return event_.get();}
+			void prepareClock() noexcept override
+			{
+				if (!clockRequested_ && client_ != nullptr)
+				{
+					clockRequested_ = true;
+					frequency_ = 0;
+					if (SUCCEEDED(client_->GetService(__uuidof(IAudioClock), reinterpret_cast<void**>(clock_.put())))
+						&& FAILED(clock_->GetFrequency(&frequency_)))
+						frequency_ = 0;
+				}
+			}
+			HRESULT getClockPosition(UINT64* frames, UINT64* qpcNanos) noexcept override
+			{
+				if (frames == nullptr || qpcNanos == nullptr)
+					return E_POINTER;
+				if (clock_ == nullptr || frequency_ == 0)
+					return E_NOINTERFACE;
+				UINT64 position = 0, qpc = 0;
+				const HRESULT hr = clock_->GetPosition(&position, &qpc);
+				if (hr == S_OK)
+				{
+					*frames = static_cast<UINT64>(static_cast<long double>(position) * rate_ / frequency_ + 0.5L);
+					*qpcNanos = qpc * 100;
+				}
+				return hr;
+			}
 			HRESULT getRenderBuffer(UINT32 frames, BYTE** data) noexcept override
 			{
 				return render_ != nullptr ? render_->GetBuffer(frames, data) : E_NOINTERFACE;
@@ -716,6 +820,10 @@ namespace eapo::asio
 			bool capture_;
 			winutil::ComPtr<IMMDevice> device_;
 			winutil::ComPtr<IAudioClient> client_;
+			winutil::ComPtr<IAudioClock> clock_;
+			bool clockRequested_ = false;
+			UINT64 frequency_ = 0;
+			unsigned rate_ = 0;
 			winutil::ComPtr<IAudioRenderClient> render_;
 			winutil::ComPtr<IAudioCaptureClient> captureClient_;
 			winutil::UniqueHandle event_;
@@ -807,6 +915,7 @@ namespace eapo::asio
 			Port& port = ports_[i];
 			wasapi::EndpointSetup& setup = setups[i];
 			port.endpoint = std::move(setup.client);
+			port.endpointGuid = std::move(setup.learningId);
 			port.friendlyName = std::move(setup.friendlyName);
 			port.deviceName = std::move(setup.deviceName);
 			port.channels = setup.channels;
@@ -1187,7 +1296,8 @@ namespace eapo::asio
 		// With two devices (#575) the input waits in the drift follower's
 		// cushion instead: the level it keeps, provisional until it settles.
 		if (inputLatency != nullptr && followerMode_)
-			*inputLatency = followerTarget_.load(std::memory_order_acquire) + ports_[1].latencyFrames.load(std::memory_order_relaxed);
+			*inputLatency = followerTarget_.load(std::memory_order_acquire) + ports_[1].latencyFrames.load(std::memory_order_relaxed)
+				+ resamplerDelay_.load(std::memory_order_acquire);
 		else if (inputLatency != nullptr)
 			*inputLatency = ports_[1].endpoint != nullptr ? bridge * frames_ + ports_[1].latencyFrames.load(std::memory_order_relaxed) : 0;
 		if (outputLatency != nullptr)
@@ -1360,6 +1470,12 @@ namespace eapo::asio
 			const size_t base = std::max(wasapi::followerQueueFrames(rate_, static_cast<unsigned>(deviceFrames)),
 				wasapi::followerQueueFrames(rate_, bufferFrames));
 			port.queue.reset(port.channels, port.container.bytes(), base + 2 * static_cast<size_t>(inputReserveFrames()));
+			if (inputReserve_ && !port.queue.prepareResampling(port.container.asioType, static_cast<unsigned>(frames)))
+			{
+				setError("The recording sample format cannot be resampled");
+				port.closeStream();
+				return E_FAIL;
+			}
 			port.captureTimeline.resetPosition();
 			resetFollower(frames, deviceFrames, bufferFrames);
 		}
@@ -1644,7 +1760,12 @@ namespace eapo::asio
 			port.queue.push(data, frames, (flags & AUDCLNT_BUFFERFLAGS_SILENT) != 0);
 			// The QPC position is in 100 ns units; a flagged one is no time.
 			if (followerMode_)
-				arrival.add(frames, (flags & AUDCLNT_BUFFERFLAGS_TIMESTAMP_ERROR) == 0 ? qpcPosition * 100 : 0);
+			{
+				const uint64_t nanos = (flags & AUDCLNT_BUFFERFLAGS_TIMESTAMP_ERROR) == 0 ? qpcPosition * 100 : 0;
+				arrival.add(frames, nanos);
+				if (inputReserve_)
+					follower_.recorderClock(devicePosition, nanos, frames, (flags & AUDCLNT_BUFFERFLAGS_DATA_DISCONTINUITY) != 0);
+			}
 			hr = port.endpoint->releaseCaptureBuffer(frames);
 			if (FAILED(hr))
 			{
@@ -1693,6 +1814,8 @@ namespace eapo::asio
 		}
 		std::memcpy(data, port.block.data(), static_cast<size_t>(deviceFrames) * frameBytes);
 		hr = port.endpoint->releaseRenderBuffer(deviceFrames, 0);
+		if (inputReserve_ && followerMode_ && SUCCEEDED(hr))
+			submittedFrames_ += deviceFrames;
 		noteDeviceResult(hr);
 	}
 
@@ -1742,10 +1865,19 @@ namespace eapo::asio
 		Port& out = ports_[0];
 		if (out.endpoint == nullptr)
 			return;
+		// Both the initial start and each rebridge prime on the stream
+		// thread. Acquire the clock before the first playback deadline,
+		// even if the host stops before making its first position query.
+		if (inputReserve_ && followerMode_)
+			out.endpoint->prepareClock();
 		const UINT32 deviceFrames = static_cast<UINT32>(frames_) * out.bridge;
 		BYTE* data = nullptr;
 		if (SUCCEEDED(out.endpoint->getRenderBuffer(deviceFrames, &data)))
-			out.endpoint->releaseRenderBuffer(deviceFrames, AUDCLNT_BUFFERFLAGS_SILENT);
+		{
+			const HRESULT hr = out.endpoint->releaseRenderBuffer(deviceFrames, AUDCLNT_BUFFERFLAGS_SILENT);
+			if (inputReserve_ && followerMode_ && SUCCEEDED(hr))
+				submittedFrames_ = outputLead_ = deviceFrames;
+		}
 	}
 
 	// Starts the recording endpoint, then the playback one, the order the
@@ -1825,6 +1957,8 @@ namespace eapo::asio
 		followerDeviceFrames_ = deviceFrames;
 		followerPacketFrames_ = packetFrames;
 		wasapi::DriftFollower::Start start;
+		// Keep the two timing policies separate in the process-wide cache.
+		start.reserveFrames = inputReserveFrames();
 		if (learnedRate_ == rate_ && learnedDeviceFrames_ == deviceFrames && learnedPacketFrames_ == packetFrames)
 			start = learnedStart_;
 		else
@@ -1833,6 +1967,11 @@ namespace eapo::asio
 		// The reserve belongs to this entry, not to what the last run learned.
 		// With capacity base + 2R, the highest target is base + R - period.
 		start.reserveFrames = inputReserveFrames();
+		if (inputReserve_)
+		{
+			submittedFrames_ = outputLead_ = 0;
+			resamplerDelay_.store(static_cast<long>(wasapi::DriftResampler::delayFrames), std::memory_order_release);
+		}
 		const size_t spare = static_cast<size_t>(deviceFrames) + start.reserveFrames;
 		const size_t capacity = ports_[1].queue.capacityFrames();
 		start.targetLimitFrames = capacity > spare ? static_cast<unsigned>(capacity - spare) : 0;
@@ -1853,6 +1992,11 @@ namespace eapo::asio
 			learnedStart_ = wasapi::DriftFollower::Start();
 			learnedStart_.arrivalFrames = follower_.largestArrivalFrames();
 			learnedStart_.lateFrames = follower_.latestEventFrames();
+			if (inputReserve_)
+			{
+				learnedStart_.reserveFrames = follower_.reserveFrames();
+				follower_.saveRatio(learnedStart_);
+			}
 			learnedRate_ = rate_;
 			learnedDeviceFrames_ = followerDeviceFrames_;
 			learnedPacketFrames_ = followerPacketFrames_;
@@ -1864,15 +2008,17 @@ namespace eapo::asio
 			std::swprintf(level, std::size(level), L"the input level settled at %.0f frames and is kept at %u", follower_.settledLevel(), follower_.targetFrames());
 		else
 			std::swprintf(level, std::size(level), L"the stream stopped before the input level settled, aiming at %u frames", follower_.targetFrames());
-		wchar_t reserve[64] = {};
+		wchar_t reserve[384] = {};
 		if (follower_.reserveFrames() != 0)
-			std::swprintf(reserve, std::size(reserve), L" with an input reserve of %u frames", follower_.reserveFrames());
+			std::swprintf(reserve, std::size(reserve), L" with an input reserve of %u frames; device clocks %S; pre-roll discarded %u frames; recorder %.3f ppm (valid %d, seeded %d), delay error %.3f peak, %.3f RMS frames, %llu queue alignments with stale timestamps",
+				follower_.reserveFrames(), follower_.followedByClocks() ? "followed" : "not used, the queue was followed", follower_.landingDrop(), follower_.clocks().ppm(), follower_.clocks().valid(), follower_.clocks().seeded(),
+				follower_.peakDelayError(), follower_.rmsDelayError(), static_cast<unsigned long long>(follower_.staleAlignments()));
 		LogF(L"ASIO two devices: %llu periods of %ld frames at %u Hz, recording packets of %u frames; it reckons with arrivals of up to %u frames and playback events up to %u frames off their period, from this run or an earlier one; "
 			L"%s%s; after settling %llu frames of silence were held, %llu dropped and %llu repeated, of which %llu alignments after a jump of the level held %llu and dropped %llu; "
 			L"%llu input underruns, %llu output misses, %llu slow events, %llu frames the recorder skipped, %llu frames a full input queue discarded; playback events every %llu us on average, %llu us at most",
 			static_cast<unsigned long long>(counters_.periods - atStart.periods), frames_, rate_, followerPacketFrames_,
 			follower_.largestArrivalFrames(), follower_.latestEventFrames(), level, reserve,
-			static_cast<unsigned long long>(follower_.heldFrames()), static_cast<unsigned long long>(follower_.droppedFrames()),
+			static_cast<unsigned long long>(follower_.heldFrames()), static_cast<unsigned long long>(follower_.droppedFrames() - follower_.landingDrop()),
 			static_cast<unsigned long long>(follower_.repeatedFrames()),
 			static_cast<unsigned long long>(follower_.realignments()), static_cast<unsigned long long>(follower_.realignedHeldFrames()),
 			static_cast<unsigned long long>(follower_.realignedDroppedFrames()),
@@ -2016,6 +2162,16 @@ namespace eapo::asio
 			previousEvent = now;
 			deviceResult_ = S_OK;
 			eventNanos_ = now;
+			if (inputReserve_ && followerMode_ && !follower_.clockless())
+			{
+				UINT64 played = 0, nanos = 0;
+				const HRESULT hr = out.endpoint->getClockPosition(&played, &nanos);
+				// S_FALSE is a delayed, inaccurate reading. Initial zeroes
+				// can also precede the first sample reaching the DAC.
+				follower_.playbackClock(played, hr == S_OK && (played != 0 || follower_.settled()) ? nanos : 0, submittedFrames_, outputLead_);
+				if (hr == AUDCLNT_E_DEVICE_INVALIDATED)
+					noteDeviceResult(hr);
+			}
 			const unsigned bridge = bridge_.load(std::memory_order_acquire);
 			for (unsigned k = 0; k < bridge; k++)
 			{
@@ -2035,7 +2191,10 @@ namespace eapo::asio
 				// Settling on packets coarser than the period raises the
 				// cushion, and with it the input latency the host was told.
 				followerTarget_.store(static_cast<long>(follower_.targetFrames()), std::memory_order_release);
-				if (follower_.takeTargetRaised() && host_.supportsLatenciesChanged)
+				const bool withdrewDelay = inputReserve_ && follower_.clockless() && resamplerDelay_.load(std::memory_order_relaxed) != 0;
+				if (withdrewDelay)
+					resamplerDelay_.store(0, std::memory_order_release);
+				if ((follower_.takeTargetRaised() || withdrewDelay) && host_.supportsLatenciesChanged)
 					host_.calls.asioMessage(kAsioLatenciesChanged, 0, nullptr, nullptr);
 			}
 

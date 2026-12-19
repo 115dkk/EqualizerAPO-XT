@@ -53,7 +53,7 @@ namespace asiotest
 		{
 			initializeCalls_.fetch_add(1, std::memory_order_relaxed);
 			actualFrames = expectedFrames;
-			latency = 0;
+			latency = latency_;
 			const size_t bytes = format != nullptr ? static_cast<size_t>(expectedFrames) * format->nBlockAlign : 0;
 			buffer_.assign(bytes, 0);
 			if (captureSampleEnabled_)
@@ -61,6 +61,8 @@ namespace asiotest
 					std::memcpy(buffer_.data() + i, captureSample_, 4);
 			captureFrames_ = captureSampleEnabled_ ? expectedFrames : 0;
 			packetFrames_ = expectedFrames;
+			rate_ = format != nullptr ? format->nSamplesPerSec : 0;
+			channels_ = format != nullptr ? format->nChannels : 0;
 			expectedFrames_.store(expectedFrames, std::memory_order_relaxed);
 			packetsTaken_ = 0;
 			if (format != nullptr && format->wFormatTag == WAVE_FORMAT_EXTENSIBLE)
@@ -79,6 +81,8 @@ namespace asiotest
 				return E_FAIL;
 			if (ticker_.joinable())
 				return S_OK;
+			preparedAtStart_ = prepared_;
+			epoch_ = eapo::asio::Clock::nanoseconds();
 			ResetEvent(stop_.get());
 			ticks_.store(0, std::memory_order_relaxed);
 			packetsTaken_ = 0;
@@ -100,10 +104,45 @@ namespace asiotest
 				SetEvent(stop_.get());
 			if (ticker_.joinable())
 				ticker_.join();
+			if (prepared_)
+			{
+				prepared_ = false;
+				origin_ = releaseCalls();
+				resets_++;
+			}
 			return S_OK;
 		}
 
 		HANDLE event() const noexcept override {return event_.get();}
+
+		void prepareClock() noexcept override {prepared_ = true;}
+		bool preparedAtStart() const noexcept {return preparedAtStart_;}
+		unsigned resets() const noexcept {return resets_;}
+		unsigned clockQueries() const noexcept {return clockQueries_;}
+		// One queued block ahead of frame 0, then exactly one device
+		// period per switch group. Timer jitter cannot change the ramp.
+		void setExactClock() noexcept {exactClock_ = true;}
+		void setUntimed() noexcept {untimed_ = true;}
+		void setLatency(REFERENCE_TIME latency) noexcept {latency_ = latency;}
+
+		HRESULT getClockPosition(UINT64* frames, UINT64* qpcNanos) noexcept override
+		{
+			if (frames == nullptr || qpcNanos == nullptr)
+				return E_POINTER;
+			clockQueries_++;
+			if (exactClock_)
+			{
+				*frames = exactPeriods() * packetFrames_;
+				*qpcNanos = epoch_ + *frames * 1000000000ull / rate_;
+				return S_OK;
+			}
+			const uint64_t ticks = clock().ticks_.load(std::memory_order_acquire);
+			if (ticks == 0)
+				return S_FALSE;
+			*frames = ticks * packetFrames_;
+			*qpcNanos = clock().tickNanos(ticks - 1);
+			return S_OK;
+		}
 
 		HRESULT getRenderBuffer(UINT32, BYTE** data) noexcept override
 		{
@@ -132,7 +171,8 @@ namespace asiotest
 			if (capturePackets_)
 			{
 				// Packets come due a whole burst at a time.
-				const uint64_t due = clock().ticks_.load(std::memory_order_acquire) / burst_ * burst_;
+				const uint64_t ticks = clock().exactClock_ ? clock().exactPeriods() : clock().ticks_.load(std::memory_order_acquire);
+				const uint64_t due = ticks / burst_ * burst_;
 				// One period is all an exclusive-mode recording stream holds:
 				// a packet not taken before the next is complete is gone.
 				if (holdsOnePacket_ && due > packetsTaken_ + 1)
@@ -155,6 +195,20 @@ namespace asiotest
 				// performance counter.
 				*frames = packetFrames_;
 				*position = packetsTaken_ * packetFrames_;
+				if (untimed_)
+					*flags |= AUDCLNT_BUFFERFLAGS_TIMESTAMP_ERROR;
+				if (clock().exactClock_)
+				{
+					for (unsigned f = 0; f < packetFrames_; f++)
+					{
+						const float value = static_cast<float>(*position + f);
+						for (unsigned c = 0; c < channels_; c++)
+							std::memcpy(buffer_.data() + (f * channels_ + c) * sizeof(value), &value, sizeof(value));
+					}
+					if (qpcPosition != nullptr)
+						*qpcPosition = (clock().epoch_ + *position * 1000000000ull / rate_) / 100;
+					return S_OK;
+				}
 				// A burst's packets all carry the tick's time, as VB-Audio
 				// Cable A stamps its bursts (#575): the moment they arrived,
 				// not each packet's first frame.
@@ -244,6 +298,12 @@ namespace asiotest
 		unsigned releaseCalls() const noexcept {return releaseCalls_.load(std::memory_order_relaxed);}
 
 	private:
+		uint64_t exactPeriods() const noexcept
+		{
+			const unsigned count = releaseCalls() - origin_;
+			return count != 0 ? count - 1 : 0;
+		}
+
 		uint64_t cadenceNanos() const noexcept
 		{
 			return static_cast<uint64_t>(cadenceMs_) * 1000000ull;
@@ -327,6 +387,17 @@ namespace asiotest
 		std::atomic<uint64_t> ticks_{0};
 		std::atomic<uint64_t> tickTimes_[tickTimeSlots] = {};
 		unsigned validBits_ = 0;
+		REFERENCE_TIME latency_ = 0;
+		bool prepared_ = false;
+		bool preparedAtStart_ = false;
+		bool exactClock_ = false;
+		bool untimed_ = false;
+		unsigned origin_ = 0;
+		unsigned resets_ = 0;
+		unsigned clockQueries_ = 0;
+		unsigned channels_ = 0;
+		unsigned rate_ = 0;
+		uint64_t epoch_ = 0;
 		DWORD cadenceMs_;
 		unsigned invalidateAfterReleases_;
 		winutil::UniqueHandle event_;

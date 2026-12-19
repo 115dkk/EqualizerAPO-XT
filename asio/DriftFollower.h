@@ -16,6 +16,9 @@
 #include <cstddef>
 #include <cstdint>
 
+#include "asio/ClockPair.h"
+#include "asio/DriftResampler.h"
+
 namespace eapo::asio::wasapi
 {
 	// Tuning, not yet measured on hardware: the time constant of the level's
@@ -90,6 +93,9 @@ namespace eapo::asio::wasapi
 		unsigned hold = 0;     // frames of silence at the start of the period, not taken from the queue (0..frames)
 		unsigned drop = 0;     // frames discarded from the head before taking (never uncovering the period, as now)
 		bool repeat = false;   // take one frame less and repeat the last frame taken
+		bool discardQueue = false; // discard the pre-roll backlog before a clockless restart
+		bool resample = false;
+		DriftStep step;
 	};
 
 	// Keeps a recording endpoint of one device on the playback clock of another
@@ -121,6 +127,9 @@ namespace eapo::asio::wasapi
 	// is the same after the jump as before it. After a late playback event
 	// that quarter second passes without correction.
 	//
+	// With device clock readings the reserve instead fixes the delay
+	// before the first delivered frame and lets the input be resampled
+	// continuously. The following describes the queue-only follower.
 	// A stream may ask for a reserve instead (Start::reserveFrames). The
 	// target is then that much higher, and no frame is dropped or repeated
 	// for drift while the level stays within the reserve of it, so a sweep
@@ -154,6 +163,9 @@ namespace eapo::asio::wasapi
 			unsigned targetLimitFrames = 0;
 			// The input reserve, 0 for none: see the class comment.
 			unsigned reserveFrames = 0;
+			unsigned clockedTargetFrames = 0; // the target actually used, not the largest burst it covered
+			double learnedPpm = 0.0;
+			bool haveLearnedPpm = false;
 		};
 
 		void reset(unsigned rate, unsigned periodFrames, unsigned devicePeriodFrames, unsigned packetFrames, const Start& start) noexcept;
@@ -170,6 +182,21 @@ namespace eapo::asio::wasapi
 		// of the drain; 0 when the drain is one packet. A drain of several
 		// packets marks a recorder that hands over in bursts.
 		void packet(unsigned frames, uint64_t firstFrameNanos, uint64_t observedNanos, unsigned largestPacketFrames = 0) noexcept;
+
+		// Buffered streams only. outputFrame is the position of the first
+		// frame we are about to submit, not the one already playing.
+		void playbackClock(uint64_t frame, uint64_t nanos, uint64_t outputFrame, unsigned leadFrames = 0) noexcept;
+		void recorderClock(uint64_t frame, uint64_t nanos, unsigned frames, bool discontinuity = false) noexcept;
+		bool clockless() const noexcept {return clockless_;}
+		uint64_t staleAlignments() const noexcept {return staleAlignments_;}
+		const ClockPair& clocks() const noexcept {return clocks_;}
+		unsigned landingDrop() const noexcept {return landingDrop_;}
+		double peakDelayError() const noexcept {return peakError_;}
+		double rmsDelayError() const noexcept;
+		// True when the delay was placed and followed by the device clocks;
+		// false without clock readings or after the fall-back to the queue.
+		bool followedByClocks() const noexcept {return clocked_ && !clockless_ && settled_;}
+		void saveRatio(Start& start) const noexcept;
 
 		// Before one ASIO period is taken from the queue: the frames queued now
 		// and the time. Says what the period does with the queue.
@@ -204,6 +231,34 @@ namespace eapo::asio::wasapi
 			Following,
 			Recovering,
 		};
+
+		TakeAdjustment clockedTake(size_t pendingFrames, uint64_t nowNanos) noexcept;
+		void unplaced() noexcept;
+		ClockPair clocks_;
+		bool clocked_ = false;
+		bool clockless_ = false;        // the device clocks never placed the first period: the queue-only follower runs
+		unsigned unplacedCalls_ = 0;
+		double switchFrame_ = 0.0;
+		double playbackOffset_ = 0.0;
+		uint64_t lastPlayed_ = 0;
+		uint64_t lastPlayNanos_ = 0;
+		unsigned slot_ = 0;
+		uint64_t recorderEnd_ = 0;
+		uint64_t contiguous_ = 0; // frames after the last gap, including the filter history
+		uint64_t staleAlignments_ = 0;
+		bool gap_ = false;
+		struct Drain
+		{
+			uint64_t firstFrame = 0, firstTime = 0;
+			uint64_t lastEnd = 0, lastTime = 0;
+			bool repeated = false;
+		};
+		Drain drain_;
+		unsigned landingDrop_ = 0;
+		double fraction_ = 0.0;
+		double peakError_ = 0.0;
+		double squaredError_ = 0.0;
+		uint64_t errorCount_ = 0;
 
 		void raiseTarget() noexcept;
 		unsigned limited(unsigned target) const noexcept;

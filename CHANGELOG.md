@@ -14,6 +14,22 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+- **With Input buffering on, an ASIO entry that plays to one device and
+  records from another now starts the microphone at the same delay in every
+  measurement and keeps it on the playback device's clock.** Before, REW
+  opened a new stream for each measurement and the microphone landed a little
+  earlier or later each time (0.2 to 5 ms in the reporter's measurements),
+  and its recording ran on its own clock, about 19 ppm off. Both broke a
+  loopback timing reference, which stays on the playback clock. The entry
+  now times the microphone by both devices' clocks, places it before the
+  first recorded frame reaches the program, and resamples it continuously
+  onto the playback clock, so no sample is dropped or repeated. The
+  resampler adds 32 frames to the input latency, which the reported latency
+  includes. A microphone whose packets carry no time keeps the previous
+  behaviour. Checked in a simulation of the reporter's devices, not on real
+  hardware. With Input buffering off nothing changes.
+  ([#679](https://github.com/115dkk/EqualizerAPO-XT/pull/679))
+
 ## v2.108.2 — 2026-12-19
 
 - **REW no longer crashes when it reopens an ASIO entry, and foobar2000 should
