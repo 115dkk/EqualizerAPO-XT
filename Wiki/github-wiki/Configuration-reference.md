@@ -222,10 +222,14 @@ Each file channel may carry a factor with `Copy:`'s grammar: `L=0.5*0+1` halves 
 
 A mapping target may name a channel that does not exist yet; it is created as a virtual channel (silent unless an earlier line wrote to it). A file-channel index beyond the file's channel count contributes silence and leaves a note in the log. The same path and sample-rate rules as `Convolution` apply: the file name is relative to the configuration file, may be quoted, may contain environment variables such as `%USERPROFILE%`, and must be in a format supported by libsndfile; a file at another sample rate than the device's is converted when it loads, as with `Convolution`. A bad path, a sample rate that cannot be converted, or an unusable file still creates the mapped channels, just silent, so later channel selections do not shift. In the Editor, the card shows the file next to a channel-mapping view in every skin: the sources are the file's channels, the outputs are the config's channels plus any virtual channel you add. The signal each output reads is that output channel itself, not a source in the view.
 
+Channels that no mapping names pass through unchanged, whatever `Channel:` selected before the line. That makes it the shorter way to correct some speakers of a large layout and leave the others alone. On a 7.1 device, with a file that holds one correction response per corrected speaker:
+
 ```
-# Each channel through two responses of its own, summed into it (no crossfeed)
-MultiConvolution: L=0+1 R=2+3 responses.wav
+# Correct five speakers; LFE, RL and RR are not named and stay as they are
+MultiConvolution: L=0 R=1 C=2 SL=3 SR=4 correction.wav
 ```
+
+`Convolution` needs a `Channel:` line for the same job, assigns the file's tracks to the selected channels in order, and leaves that selection in place for the lines after it. Here each speaker names its own track, the tracks may be in any order, and the selection is not touched.
 
 When an ear also needs the other speaker's signal (a full crossfeed matrix, which is what a 4-track speaker BRIR is), copy it into a helper channel first; the helper's own signal is then the right input. The file channel numbers depend on the order of the tracks in the file. For a file ordered by ear (FL→left ear, FR→left ear, FL→right ear, FR→right ear):
 

@@ -222,7 +222,7 @@ EqualizerAPO-XT는 Windows용 시스템 전체 이퀄라이저인 [Equalizer APO
   쓸 때는 올리지 않습니다). **효율 코어에서만 처리**는 성능 코어를 다른
   프로그램에 남겨 두려는 사용자를 위한 옵션으로, 엔진을 효율 코어(E코어)에만
   둡니다(기본으로 꺼져 있고 처리는 더 오래 걸립니다).
-- 트루 스테레오와 BRIR(Binaural Room Impulse Response) 재생을 위한 MultiConvolution 필터가 있습니다. `MultiConvolution: L=0+1 R=2+3 responses.wav`처럼 각 채널 자신의 신호를 매핑된 파일 채널들과 컨볼루션해 합산하며, Channel 명령과 무관하게 동작합니다. 제자리 처리만 하는 기존 Convolution 필터가 표현하지 못하는 분기·합산 패턴이 한 줄로 끝납니다. 들어가는 신호는 그 채널 자신뿐이므로, 양쪽 귀가 두 스피커 소리를 모두 듣는 4트랙 스피커 BRIR에는 앞뒤에 `Copy:` 줄이 필요합니다. 귀 기준 순서 파일과 Impulcifer의 `jamesdsp.wav`에 맞는 줄은 위키의 설정 참조에 있습니다. 파일 채널마다 Copy와 같은 문법으로 배율을 붙일 수 있습니다(`L=0.5*0+1`, `-1`은 역위상, `-6dB`도 가능). Editor에서는 스킨마다 다른 라우팅 화면으로 매핑을 편집합니다.
+- 트루 스테레오와 BRIR(Binaural Room Impulse Response) 재생을 위한 MultiConvolution 필터가 있습니다. 각 매핑은 그 채널 자신의 신호를 다채널 임펄스 응답 파일에서 나열한 채널들과 컨볼루션해 합산하며, Channel 명령과 무관하게 동작합니다. 들어가는 신호는 그 채널 자신뿐이므로, 양쪽 귀가 두 스피커 소리를 모두 듣는 4트랙 스피커 BRIR에는 앞뒤에 `Copy:` 줄이 필요합니다. 귀 기준 순서 파일과 Impulcifer의 `jamesdsp.wav`에 맞는 줄은 위키의 설정 참조에 있습니다. 매핑에 적지 않은 채널은 그대로 통과하므로, `MultiConvolution: L=0 R=1 C=2 SL=3 SR=4 correction.wav` 한 줄로 `Channel:` 줄 없이 7.1 배치의 스피커 다섯 개만 보정할 수 있습니다. 파일 채널마다 Copy와 같은 문법으로 배율을 붙일 수 있습니다(`L=0.5*0+1`, `-1`은 역위상, `-6dB`도 가능). Editor에서는 스킨마다 다른 라우팅 화면으로 매핑을 편집합니다.
 - 1025탭 선형 위상 힐베르트 변환이 내장되어 있습니다.
   `Hilbert: Shift=SL,SR Align=L,R Direction=-90`처럼 위상을 ±90° 바꿀
   채널과 512샘플 지연만 맞출 채널을 명시적으로 나눕니다.
