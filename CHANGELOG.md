@@ -14,6 +14,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.108.2 — 2026-12-19
+
 - **REW no longer crashes when it reopens an ASIO entry, and foobar2000 should
   no longer stop with a loud hum after seeks.** REW frees the list of buffers
   it gave the driver before it closes them, and the entry changed two values
