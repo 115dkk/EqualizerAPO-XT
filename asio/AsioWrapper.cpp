@@ -1393,9 +1393,6 @@ namespace eapo::asio
 		// at 512 samples (#658). The flag cannot cover a switch that has
 		// already passed the check; that one returns as before.
 		stopping_.store(true, std::memory_order_release);
-		// An output the application finishes later on another thread is not
-		// processed into a half that is now silenced.
-		pendingOutputIndex_.store(-1, std::memory_order_release);
 		// Logged before the driver is asked to stop: a driver whose stop waits
 		// for its callback thread never returns while the application is stuck
 		// in bufferSwitch, and that is the case these counts tell apart (one
@@ -1435,8 +1432,19 @@ namespace eapo::asio
 		if (bridge_ != nullptr)
 			return targetOutputReady_;
 		const long index = pendingOutputIndex_.exchange(-1, std::memory_order_acq_rel);
-		if (index >= 0 && state() == State::Running && !stopping_.load(std::memory_order_acquire))
-			runDirect(Direction::Output, index);
+		if (index >= 0)
+		{
+			// While stop() runs, or once the application stopped from inside
+			// its callback, the half is silenced rather than processed:
+			// processing can wait on the engine host, and the half must not
+			// keep what it held two periods before (#658). After
+			// disposeBuffers there is no half to touch.
+			const State now = state();
+			if (now == State::Running && !stopping_.load(std::memory_order_acquire))
+				runDirect(Direction::Output, index);
+			else if (now == State::Running || now == State::Prepared)
+				silenceTargetOutput(index);
+		}
 		return target_->outputReady();
 	}
 
@@ -1516,6 +1524,15 @@ namespace eapo::asio
 		}
 		applicationReturns_.fetch_add(1, std::memory_order_relaxed);
 
+		// stop() began while the application was in this callback, or the
+		// application stopped from inside it: the half plays silence, not
+		// whatever it held from two periods before, and no message follows.
+		if (stopping_.load(std::memory_order_acquire) || state() != State::Running)
+		{
+			pendingOutputIndex_.store(-1, std::memory_order_release);
+			silenceTargetOutput(index);
+			return;
+		}
 		if (!hostUsesOutputReady_.load(std::memory_order_acquire))
 		{
 			const long pending = pendingOutputIndex_.exchange(-1, std::memory_order_acq_rel);

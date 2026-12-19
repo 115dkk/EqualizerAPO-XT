@@ -2318,6 +2318,47 @@ namespace
 		harness.expectEqual(rig.wrapper->disposeBuffers(), ASE_OK, "the stop-period fixture disposes");
 	}
 
+	TEST_CASE(AsioTests, testStopInsideDirectCallbackPlaysSilence)
+	{
+		// An application that stops from inside its bufferSwitch, or whose
+		// stop begins on another thread meanwhile: the half of that period
+		// plays silence, with or without outputReady, not what it held from
+		// two periods before (#658).
+		for (const bool callOutputReady : {false, true})
+		{
+			const std::string label = callOutputReady ? "with outputReady" : "without outputReady";
+			FakeAsioConfig config;
+			config.inputChannels = 0;
+			config.outputChannels = 1;
+			StreamOptions options;
+			options.processInput = false;
+			asiotest::HostStub::Options hostOptions;
+			hostOptions.callOutputReady = callOutputReady;
+			ScriptedRig rig(manualRig, config, options, hostOptions);
+			rig.host->openChannels(0, 1);
+			harness.requireEqual(rig.wrapper->init(nullptr), ASIOTrue, label + ": the direct stop fixture initializes");
+			harness.requireEqual(rig.host->createBuffers(rig.wrapper, 64), ASE_OK, label + ": the direct stop fixture opens buffers");
+			harness.requireEqual(rig.wrapper->start(), ASE_OK, label + ": the direct stop fixture starts");
+			harness.requireEqual(rig.control()->pump(4), S_OK, label + ": the direct stop fixture streams");
+			const std::vector<unsigned char> playing = captured(rig.control(), 0);
+			harness.require(std::any_of(playing.begin(), playing.end(), [](unsigned char b) {return b != 0;}),
+				label + ": the periods before the stop carry sound");
+			harness.requireEqual(rig.control()->clearRecords(), S_OK, label + ": the records before stop are cleared");
+			const unsigned long before = rig.host->switches();
+			stopFromSwitchWrapper = rig.wrapper;
+			rig.host->onSwitch = &stopFromFirstSwitch;
+			harness.requireEqual(rig.control()->pump(1), S_OK, label + ": a period runs into the stop");
+			rig.host->onSwitch = nullptr;
+			harness.expect(rig.wrapper->state() == AsioWrapper::State::Prepared, label + ": the application's stop took effect");
+			harness.expectEqual(rig.host->switches(), before + 1, label + ": the period called the application once");
+			const std::vector<unsigned char> output = captured(rig.control(), 0);
+			harness.require(!output.empty(), label + ": the period of the stop reached the device");
+			harness.expect(std::all_of(output.begin(), output.end(), [](unsigned char b) {return b == 0;}),
+				label + ": the period of the stop played silence");
+			harness.expectEqual(rig.wrapper->disposeBuffers(), ASE_OK, label + ": the direct stop fixture disposes");
+		}
+	}
+
 	TEST_CASE(AsioTests, testStopInsideResampledPeriodEndsItsCalls)
 	{
 		// With resampling one device period can need several application

@@ -1595,7 +1595,8 @@ namespace eapo::asio
 			// on past two seconds (its buffers are in use), but the log says
 			// that it did not end in time (#658).
 			if (WaitForSingleObject(static_cast<HANDLE>(thread_.native_handle()), 2000) == WAIT_TIMEOUT)
-				LogF(L"WASAPI exclusive: the stream thread has not ended 2 s after stop");
+				LogF(L"WASAPI exclusive: the stream thread has not ended 2 s after stop; it is %S",
+					pendingHalf_.load(std::memory_order_acquire) >= 0 ? "inside a buffer switch (the application or the engine host)" : "outside any buffer switch");
 			thread_.join();
 		}
 		running_.store(false, std::memory_order_release);
