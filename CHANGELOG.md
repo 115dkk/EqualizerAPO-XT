@@ -14,6 +14,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.108.1 — 2026-12-19
+
 - **The MultiConvolution guide no longer leads to a BRIR without crossfeed.**
   The wiki's first `MultiConvolution:` example and the Editor's filter menu
   presented `L=0+1 R=2+3 brir.wav` as a complete 4-track BRIR. Each mapping

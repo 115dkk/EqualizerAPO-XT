@@ -8,6 +8,8 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
 
 ## Unreleased
 
+## v2.108.1 — 2026-12-19
+
 - **MultiConvolution 안내를 따라 하면 크로스피드 없는 BRIR이 만들어지던 문제를
   고쳤습니다.** 위키의 첫 `MultiConvolution:` 예제와 Editor의 필터 메뉴는
   `L=0+1 R=2+3 brir.wav` 한 줄을 완전한 4트랙 BRIR처럼 소개했습니다. 하지만 각
