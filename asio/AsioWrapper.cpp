@@ -505,7 +505,9 @@ namespace eapo::asio
 						info->isActive = (input ? channels.input : channels.output).hostInfo != nullptr ? ASIOTrue : ASIOFalse;
 					}
 					info->channelGroup = 0;
-					std::snprintf(info->name, sizeof(info->name), "EQ ASIO Loopback %ld", pair + 1);
+					// The two ends of a pair are told apart by name (#662, #658): REW
+					// lists outputs and inputs side by side.
+					std::snprintf(info->name, sizeof(info->name), "EQ ASIO Loopback %s %ld", input ? "In" : "Out", pair + 1);
 					return ASE_OK;
 				}
 				if (input && info->channel >= inputs)
@@ -519,7 +521,16 @@ namespace eapo::asio
 					info->isActive = outputInfo.isActive;
 					info->channelGroup = 0;
 					info->type = outputInfo.type;
-					std::snprintf(info->name, sizeof(info->name), "Loopback Out %ld", outputInfo.channel + 1);
+					// Named after the output it copies, so it is not taken for the input
+					// end of an EQ ASIO Loopback pair (#658). The output's name is cut
+					// so the suffix always fits the 32 bytes of the field.
+					constexpr char suffix[] = " Loopback";
+					const size_t room = sizeof(info->name) - sizeof(suffix);
+					const size_t length = strnlen(outputInfo.name, sizeof(outputInfo.name));
+					if (length != 0)
+						std::snprintf(info->name, sizeof(info->name), "%.*s%s", static_cast<int>((std::min)(length, room)), outputInfo.name, suffix);
+					else
+						std::snprintf(info->name, sizeof(info->name), "Out %ld%s", outputInfo.channel + 1, suffix);
 					if (options_.float64Samples)
 					{
 						SampleCodec targetCodec;

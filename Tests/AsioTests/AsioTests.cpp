@@ -329,7 +329,7 @@ namespace
 					expected[static_cast<size_t>(period) * frames + frame] = loopbackRampValue(period - 1, channel, frame);
 			}
 			expectExactBytes(host.inputRecord(static_cast<size_t>(channel)), oracleEncoded(ASIOSTInt32LSB, expected),
-				"EQ ASIO Loopback " + std::to_string(channel) + " starts silent and returns the exact previous ramp");
+				"EQ ASIO Loopback In " + std::to_string(channel) + " starts silent and returns the exact previous ramp");
 		}
 	}
 
@@ -2754,7 +2754,7 @@ namespace
 				info.isInput = ASIOTrue;
 				info.channel = 3;
 				harness.requireEqual(rig.wrapper->getChannelInfo(&info), ASE_OK, "read the last per-output input");
-				harness.expect(std::strcmp(info.name, "Loopback Out 2") == 0, "the per-output inputs keep their indices and names");
+				harness.expect(std::strcmp(info.name, "Out 2 Loopback") == 0, "the per-output inputs keep their indices and are named after their output");
 			}
 			auto checkInfo = [&](bool opened) {
 				for (long pair = 0; pair < 3; pair++)
@@ -2767,7 +2767,8 @@ namespace
 						harness.requireEqual(rig.wrapper->getChannelInfo(&info), ASE_OK, "read a loopback pair channel");
 						harness.expectEqual(info.type, config.sampleType, "both ends use the device output type");
 						harness.expectEqual(info.channelGroup, 0L, "the loopback pair is in group zero");
-						harness.expect(info.name == std::string("EQ ASIO Loopback ") + std::to_string(pair + 1), "the pair has the same name both ways");
+						harness.expect(info.name == std::string(input ? "EQ ASIO Loopback In " : "EQ ASIO Loopback Out ") + std::to_string(pair + 1),
+							"the two ends of a pair are named In and Out");
 						harness.expectEqual(info.isActive, opened && pair == (input ? 2 : 1) ? ASIOTrue : ASIOFalse,
 							"each end is active only if the application opened it");
 					}
@@ -2918,7 +2919,7 @@ namespace
 		loopback.channel = 2;
 		loopback.isInput = ASIOTrue;
 		harness.requireEqual(rig.wrapper->getChannelInfo(&loopback), ASE_OK, "read the first loopback channel");
-		harness.expect(std::strcmp(loopback.name, "Loopback Out 1") == 0, "the first loopback input names output one");
+		harness.expect(std::strcmp(loopback.name, "Out 1 Loopback") == 0, "the first loopback input is named after output one");
 		harness.expectEqual(loopback.type, static_cast<long>(ASIOSTInt24LSB), "the loopback input uses its output sample type");
 		harness.expectEqual(loopback.channelGroup, 0L, "the loopback input is in channel group zero");
 		ASIOChannelInfo output = {};
