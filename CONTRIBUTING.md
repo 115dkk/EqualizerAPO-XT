@@ -160,6 +160,38 @@ dependencies and Qt.
 For a pull request that changes audio processing, read the
 [latency policy](docs/LatencyPolicy.md)'s "What to keep" first.
 
+## Code rules
+
+Code in this repository follows [docs/CodeRules.md](docs/CodeRules.md). It
+covers seven things:
+
+1. passing the compiler and cppcheck;
+2. ownership and object lifetime (RAII), including objects that come from
+   Windows, C libraries and plug-in SDKs;
+3. keeping implementation out of headers;
+4. classes as a tool: no Java-style helper classes, and the forms of
+   inheritance that are not accepted;
+5. the architecture and the deep-module method it is designed by;
+6. line endings;
+7. the mistakes that are easy to make in Qt code.
+
+A pull request that does not follow them is not closed for it. One of two
+things happens:
+
+- **A change request.** The review names the rule and the place, and you fix
+  it. As everywhere in this document, a change request means the pull request
+  will be merged.
+- **The maintainer fixes it.** For a small repair, a rule you could not have
+  checked without building, or a pull request with no answer (see "When there
+  is no answer"), the maintainer stacks commits on your branch that rewrite
+  the code to follow the rules. This can change how your code is organised:
+  a body moved from a header to a source file, a helper class turned into
+  functions, a hand-released resource wrapped in an owner. What your change
+  does is kept, and your name stays on the merged commit.
+
+If you disagree with a rule, say so in the pull request or open an issue. The
+rules can change; a pull request is not where they are bypassed.
+
 ## Rules you may miss
 
 These are welcome, but if you miss them the maintainer fixes them at merge
