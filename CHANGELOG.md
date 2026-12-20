@@ -14,6 +14,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.110.0 — 2026-12-20
+
 - **The ASIO loopback channels have names that tell them apart.** REW lists
   every input together, and `Loopback Out 1` (a copy of the real output 1, from
   **Loop back the outputs**) was easily taken for the input end of the

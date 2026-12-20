@@ -8,6 +8,8 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
 
 ## Unreleased
 
+## v2.110.0 — 2026-12-20
+
 - **ASIO 루프백 채널의 이름만 보고도 서로 구분할 수 있게 했습니다.** REW는
   입력을 한 목록에 모두 보여 주는데, `Loopback Out 1`(**루프백 출력**으로 생기는,
   실제 출력 1의 복사본)을 가상 쌍 `EQ ASIO Loopback 1`의 입력 쪽으로 오해하기
