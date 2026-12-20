@@ -30,6 +30,12 @@ const QList<CommandEntry>& commands()
 		{ "Preamp", "preamp", "PRE", "#f59e0b", "preamp-gain", false, true,
 		  QT_TRANSLATE_NOOP("FilterCardModel", "Preamp"),
 		  QT_TRANSLATE_NOOP("FilterPickerView", "Applies overall gain before the other filters") },
+		{ "Compressor", "compressor", "CMP", "#f59e0b", "preamp-gain", false, true,
+		  QT_TRANSLATE_NOOP("FilterCardModel", "Compressor"),
+		  QT_TRANSLATE_NOOP("FilterPickerView", "Reduces gain above a threshold across selected channels") },
+		{ "Limiter", "limiter", "LIM", "#f59e0b", "preamp-gain", false, true,
+		  QT_TRANSLATE_NOOP("FilterCardModel", "Limiter"),
+		  QT_TRANSLATE_NOOP("FilterPickerView", "Caps sample peaks across selected channels without lookahead") },
 		// Dither changes no routing and is not a channel-selection target: the
 		// engine applies it on every output channel, after every other filter,
 		// wherever the line stands. The neutral is Include's (no new colours).
@@ -196,6 +202,12 @@ const QList<TemplateEntry>& pickerTemplates()
 		// Basic filters
 		{ QT_TRANSLATE_NOOP("PreampFilterGUIFactory", "Preamp (Preamplification)"), "PreampFilterGUIFactory",
 		  "Preamp: 0 dB", TemplateKind::Literal,
+		  QT_TRANSLATE_NOOP("PreampFilterGUIFactory", "Basic filters"), "PreampFilterGUIFactory" },
+		{ QT_TRANSLATE_NOOP("FilterCommandCatalog", "Compressor"), "FilterCommandCatalog",
+		  "Compressor: Threshold -16 dB Ratio 3 Attack 3 ms Release 120 ms", TemplateKind::Literal,
+		  QT_TRANSLATE_NOOP("PreampFilterGUIFactory", "Basic filters"), "PreampFilterGUIFactory" },
+		{ QT_TRANSLATE_NOOP("FilterCommandCatalog", "Limiter"), "FilterCommandCatalog",
+		  "Limiter: Ceiling -3 dB Release 70 ms", TemplateKind::Literal,
 		  QT_TRANSLATE_NOOP("PreampFilterGUIFactory", "Basic filters"), "PreampFilterGUIFactory" },
 		// Dither's name has the catalogue's own context, where its translations
 		// are: the command came before its Legacy editor row (#597), so it has

@@ -204,6 +204,8 @@
     <ClInclude Include="filters\SendLink.h" />
     <ClInclude Include="filters\DitherCommand.h" />
     <ClInclude Include="filters\DitherFilter.h" />
+    <ClInclude Include="filters\DynamicsFilter.h" />
+    <ClInclude Include="filters\DynamicsCommand.h" />
     <ClInclude Include="filters\DitherFilterFactory.h" />
     <ClInclude Include="filters\dither\AirwindowsDither.h" />
     <ClInclude Include="filters\dither\DitherKernels.h" />
@@ -437,6 +439,7 @@
     <ClCompile Include="filters\SendLink.cpp" />
     <ClCompile Include="filters\DitherCommand.cpp" />
     <ClCompile Include="filters\DitherFilter.cpp" />
+    <ClCompile Include="filters\DynamicsFilter.cpp" />
     <ClCompile Include="filters\DitherFilterFactory.cpp" />
     <ClCompile Include="filters\dither\AirwindowsDither.cpp" />
     <ClCompile Include="filters\dither\DitherKernels.cpp" />

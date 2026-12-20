@@ -502,6 +502,8 @@
     </ClInclude>
     <ClInclude Include="filters\DitherCommand.h"><Filter>filters</Filter></ClInclude>
     <ClInclude Include="filters\DitherFilter.h"><Filter>filters</Filter></ClInclude>
+    <ClInclude Include="filters\DynamicsFilter.h"><Filter>filters</Filter></ClInclude>
+    <ClInclude Include="filters\DynamicsCommand.h"><Filter>filters</Filter></ClInclude>
     <ClInclude Include="filters\DitherFilterFactory.h"><Filter>filters</Filter></ClInclude>
     <ClInclude Include="filters\dither\AirwindowsDither.h"><Filter>filters\dither</Filter></ClInclude>
     <ClInclude Include="filters\dither\DitherKernels.h"><Filter>filters\dither</Filter></ClInclude>
@@ -648,6 +650,7 @@
     </ClCompile>
     <ClCompile Include="filters\DitherCommand.cpp"><Filter>filters</Filter></ClCompile>
     <ClCompile Include="filters\DitherFilter.cpp"><Filter>filters</Filter></ClCompile>
+    <ClCompile Include="filters\DynamicsFilter.cpp"><Filter>filters</Filter></ClCompile>
     <ClCompile Include="filters\DitherFilterFactory.cpp"><Filter>filters</Filter></ClCompile>
     <ClCompile Include="filters\dither\AirwindowsDither.cpp"><Filter>filters\dither</Filter></ClCompile>
     <ClCompile Include="filters\dither\DitherKernels.cpp"><Filter>filters\dither</Filter></ClCompile>

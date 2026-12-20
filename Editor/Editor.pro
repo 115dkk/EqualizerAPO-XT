@@ -150,6 +150,7 @@ SOURCES += main.cpp\
 	../filters/SendLink.cpp \
 	../filters/DitherCommand.cpp \
 	../filters/DitherFilter.cpp \
+	../filters/DynamicsFilter.cpp \
 	../filters/DitherFilterFactory.cpp \
 	../filters/dither/AirwindowsDither.cpp \
 	../filters/dither/DitherKernels.cpp \
@@ -429,6 +430,7 @@ SOURCES += main.cpp\
 	analysis/AnalysisPanelState.cpp \
 	widgets/cards/IncludeCardEditor.cpp \
 	widgets/cards/PreampCardEditor.cpp \
+	widgets/cards/DynamicsCardEditor.cpp \
 	widgets/cards/ScalarKnobCardEditor.cpp \
 	widgets/cards/ReferenceCardView.cpp \
 	widgets/cards/ReferenceCardState.cpp \
@@ -621,6 +623,8 @@ HEADERS  += \
 	../filters/SendLink.h \
 	../filters/DitherCommand.h \
 	../filters/DitherFilter.h \
+	../filters/DynamicsFilter.h \
+	../filters/DynamicsCommand.h \
 	../filters/DitherFilterFactory.h \
 	../filters/dither/AirwindowsDither.h \
 	../filters/dither/DitherKernels.h \

@@ -155,9 +155,9 @@ TEST_CASE(FilterFactoryRegistryTests, testEveryBuildRegistersExactlyTheSupported
 	// audit #669 TD-132: Keep this list independent of the linked factories.
 	// The POSIX replacements also register LoudnessCorrection and VSTPlugin.
 	const set<wstring> expected = {
-		L"Channel", L"Convolution", L"Copy", L"Delay", L"Device", L"Dither",
+		L"Channel", L"Compressor", L"Convolution", L"Copy", L"Delay", L"Device", L"Dither",
 		L"Else", L"ElseIf", L"EndIf", L"Eval", L"Filter", L"GraphicEQ", L"Hilbert",
-		L"If", L"Include", L"LoudnessCorrection", L"MultiConvolution", L"NewChannel",
+		L"If", L"Include", L"Limiter", L"LoudnessCorrection", L"MultiConvolution", L"NewChannel",
 		L"Preamp", L"Send", L"SpatialObjects", L"Stage", L"SubwooferRouting",
 		L"VSTPlugin", L"Velvet"
 	};

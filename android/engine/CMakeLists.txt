@@ -83,6 +83,8 @@ set(EAPO_ENGINE_SOURCES
     ${EAPO_ROOT}/filters/DitherCommand.h
     ${EAPO_ROOT}/filters/DitherCommand.cpp
     ${EAPO_ROOT}/filters/DitherFilter.h
+    ${EAPO_ROOT}/filters/DynamicsFilter.h
+    ${EAPO_ROOT}/filters/DynamicsCommand.h
     ${EAPO_ROOT}/filters/DitherFilter.cpp
     ${EAPO_ROOT}/filters/DitherFilterFactory.h
     ${EAPO_ROOT}/filters/DitherFilterFactory.cpp
@@ -122,6 +124,7 @@ set(EAPO_ENGINE_SOURCES
     ${EAPO_ROOT}/filters/loudnessCorrection/LoudnessCorrectionFilterFactoryPosix.cpp
     ${EAPO_ROOT}/filters/PreampCommand.cpp
     ${EAPO_ROOT}/filters/PreampFilter.cpp
+    ${EAPO_ROOT}/filters/DynamicsFilter.cpp
     ${EAPO_ROOT}/filters/PreampFilterFactory.cpp
     ${EAPO_ROOT}/filters/StageCommand.cpp
     ${EAPO_ROOT}/filters/StageFilterFactory.cpp
@@ -329,6 +332,7 @@ set(HYBRID_CONV_TEST_SOURCES
     ${EAPO_ROOT}/Tests/HybridConvTests/VSTChannelPlanTests.cpp
     ${EAPO_ROOT}/Tests/HybridConvTests/NumericTextTests.cpp
     ${EAPO_ROOT}/Tests/HybridConvTests/ParserPreampTests.cpp
+    ${EAPO_ROOT}/Tests/HybridConvTests/DynamicsTests.cpp
     ${EAPO_ROOT}/Tests/HybridConvTests/ParserTests.cpp
 )
 eapo_android_test(HybridConvTests ${HYBRID_CONV_TEST_SOURCES})
