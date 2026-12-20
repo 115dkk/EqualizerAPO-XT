@@ -14,6 +14,15 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+- **The ASIO loopback channels have names that tell them apart.** REW lists
+  every input together, and `Loopback Out 1` (a copy of the real output 1, from
+  **Loop back the outputs**) was easily taken for the input end of the
+  virtual pair `EQ ASIO Loopback 1`. The copies of real outputs are now named
+  after the output, such as `Eitr 2 Out 1 Loopback`. The two ends of each
+  virtual pair are `EQ ASIO Loopback Out 1` and `EQ ASIO Loopback In 1`. A
+  program that remembers channels by name needs them chosen again once.
+  ([#680](https://github.com/115dkk/EqualizerAPO-XT/pull/680))
+
 ## v2.109.0 — 2026-12-19
 
 - **With Input buffering on, an ASIO entry that plays to one device and

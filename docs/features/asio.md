@@ -564,7 +564,11 @@ measurement microphone there is no output to cable back into an input, so an
 entry can offer the loopback itself (#575).
 
 **Loop back the outputs** in the entry's options adds one input per output,
-after the device's own inputs: `Loopback Out 1`, `Loopback Out 2` and so on.
+after the device's own inputs, named after the output it copies with
+` Loopback` added (`Speakers Out 1 Loopback`; a long output name is cut so
+the name fits ASIO's 32 bytes). Until v2.109.0 they were named
+`Loopback Out 1`, `Loopback Out 2`, which REW users took for the input end of
+an EQ ASIO Loopback pair (#658).
 Each carries what its output played, one application buffer later, on the
 same clock as the outputs, so it never drifts. The option names the outputs
 because they are what is looped back; the application sees the copies as
@@ -597,9 +601,11 @@ The inputs above copy a real output, so on a two-channel interface a timing
 reference has to be played on a channel a speaker is connected to (#662: two
 monitors chained on one AES cable cannot be switched off one at a time).
 **EQ ASIO Loopback channels** in the Editor's Settings menu adds up to eight
-pairs that exist only in the driver entry: outputs named `EQ ASIO Loopback 1`,
-`EQ ASIO Loopback 2` and so on after the device's outputs, and inputs of the
-same names after every other input. What an application writes to output
+pairs that exist only in the driver entry: outputs named
+`EQ ASIO Loopback Out 1`, `EQ ASIO Loopback Out 2` and so on after the
+device's outputs, and inputs `EQ ASIO Loopback In 1`, `EQ ASIO Loopback In 2`
+after every other input. Until v2.109.0 both ends had the same name
+(`EQ ASIO Loopback 1`). What an application writes to output
 *k* comes back on input *k*, sample for sample, one application buffer
 later. Nothing of it reaches the device, the EQ or the configuration, and the
 reported latencies do not change.

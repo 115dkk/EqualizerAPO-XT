@@ -8,6 +8,15 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
 
 ## Unreleased
 
+- **ASIO 루프백 채널의 이름만 보고도 서로 구분할 수 있게 했습니다.** REW는
+  입력을 한 목록에 모두 보여 주는데, `Loopback Out 1`(**루프백 출력**으로 생기는,
+  실제 출력 1의 복사본)을 가상 쌍 `EQ ASIO Loopback 1`의 입력 쪽으로 오해하기
+  쉬웠습니다. 이제 실제 출력의 복사본은 `Eitr 2 Out 1 Loopback`처럼 그 출력의
+  이름을 따르고, 가상 쌍의 두 끝은 `EQ ASIO Loopback Out 1`과
+  `EQ ASIO Loopback In 1`입니다. 채널을 이름으로 기억하는 프로그램에서는 채널을
+  한 번 다시 골라야 합니다.
+  ([#680](https://github.com/115dkk/EqualizerAPO-XT/pull/680))
+
 ## v2.109.0 — 2026-12-19
 
 - **입력 버퍼링을 켠 ASIO 항목이 한 장치로 재생하고 다른 장치로 녹음할 때,

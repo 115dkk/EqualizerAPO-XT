@@ -233,8 +233,8 @@ Current work areas:
   engine runs in a separate host process started on demand, so nothing but a
   thin wrapper enters the application ([docs/features/asio.md](docs/features/asio.md)).
 - For measuring over ASIO: **EQ ASIO Loopback channels** (Editor, Settings)
-  adds up to eight outputs that reach no device and come back as inputs of the
-  same name; **ASIO buffer** (Editor, Troubleshooting) suggests a buffer size
+  adds up to eight outputs that reach no device and come back as inputs
+  (`EQ ASIO Loopback Out 1` returns on `EQ ASIO Loopback In 1`); **ASIO buffer** (Editor, Troubleshooting) suggests a buffer size
   to programs that take whatever the driver suggests; **Input buffering**
   (Device Selector) makes an entry that plays to one device and records from
   another start the microphone at the same delay every time and resample it
