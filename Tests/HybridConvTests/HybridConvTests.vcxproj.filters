@@ -122,6 +122,9 @@
     <ClCompile Include="ParserPreampTests.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="DynamicsTests.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\TestVst2Plugin\TestVst2Protocol.h">

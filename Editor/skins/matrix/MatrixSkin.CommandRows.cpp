@@ -53,6 +53,7 @@ QString matrixBusLetter(const QString& type)
 	case FilterCardKind::GraphicEq:
 		return QStringLiteral("G");
 	case FilterCardKind::Copy:
+	case FilterCardKind::Compressor:
 	case FilterCardKind::Channel:
 	case FilterCardKind::NewChannel:
 	case FilterCardKind::Send:
@@ -71,6 +72,7 @@ QString matrixBusLetter(const QString& type)
 	case FilterCardKind::Stage:
 		return QStringLiteral("S");
 	case FilterCardKind::Loudness:
+	case FilterCardKind::Limiter:
 		return QStringLiteral("L");
 	case FilterCardKind::Dither:
 		return QStringLiteral("T");
