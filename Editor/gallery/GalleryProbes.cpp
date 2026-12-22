@@ -2035,7 +2035,9 @@ QList<SkinGalleryDetail::GalleryRow> closeSaveSweepRows()
 		QStringLiteral("preamp"), QStringLiteral("include"), QStringLiteral("vst"),
 		QStringLiteral("channel"), QStringLiteral("comment"), QStringLiteral("convolution"),
 		QStringLiteral("multiconvolution"), QStringLiteral("graphiceq"), QStringLiteral("hilbert"),
-		QStringLiteral("velvet_dynamic"), QStringLiteral("delay_zero"), QStringLiteral("newchannel")
+		QStringLiteral("velvet_dynamic"), QStringLiteral("delay_zero"), QStringLiteral("newchannel"),
+		QStringLiteral("effect_contour"), QStringLiteral("effect_bassshape"), QStringLiteral("effect_treblelift"),
+		QStringLiteral("effect_harmonics"), QStringLiteral("effect_stereowidth")
 	};
 	for (const SkinGalleryDetail::GalleryRow& source : originals)
 	{

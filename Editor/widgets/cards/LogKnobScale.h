@@ -14,8 +14,8 @@ struct LogKnobScale
 {
 	static constexpr int Steps = 1000;
 
-	double minimum;
-	double maximum;
+	double minimum = 1.0;
+	double maximum = 1.0;
 
 	int stepOf(double value) const;
 	double valueAt(int step) const;

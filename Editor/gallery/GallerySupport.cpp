@@ -267,6 +267,17 @@ QList<GalleryRow> galleryRows()
 	rows.append({ QStringLiteral("spatial_written_speakers"), QStringLiteral(
 		"SpatialObjects: Speakers L -30 0 R 30 0 SL -110 0 SR 110 0 TL -70 40 TR 70 40") });
 	rows.append({ QStringLiteral("spatial_invalid"), QStringLiteral("SpatialObjects: Layout 3.0") });
+	// The effect cards: each command as the picker inserts it, Harmonics with
+	// every knob at an end (From at 0 Hz, the whole signal), and a line the
+	// engine refuses, which opens on the defaults under the engine's message.
+	// Appended at the true end, so no earlier scene is renumbered.
+	rows.append({ QStringLiteral("effect_contour"), QStringLiteral("Contour: Amount=50% Frequency=3500Hz") });
+	rows.append({ QStringLiteral("effect_bassshape"), QStringLiteral("BassShape: Mode=Deep Amount=30%") });
+	rows.append({ QStringLiteral("effect_treblelift"), QStringLiteral("TrebleLift: Amount=30% Frequency=8000Hz") });
+	rows.append({ QStringLiteral("effect_harmonics"), QStringLiteral("Harmonics: Amount=30% Drive=0dB From=3000Hz") });
+	rows.append({ QStringLiteral("effect_stereowidth"), QStringLiteral("StereoWidth: Width=130% Above=0Hz") });
+	rows.append({ QStringLiteral("effect_harmonics_extremes"), QStringLiteral("Harmonics: Amount=100% Drive=6dB From=0Hz") });
+	rows.append({ QStringLiteral("effect_invalid"), QStringLiteral("TrebleLift: Amount=loud") });
 	return rows;
 }
 

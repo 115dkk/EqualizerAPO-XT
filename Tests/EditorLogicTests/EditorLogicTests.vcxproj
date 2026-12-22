@@ -139,6 +139,8 @@
     <ClCompile Include="SpatialObjectsCardModelTests.cpp" />
     <ClCompile Include="ChipSheetTests.cpp" />
     <ClCompile Include="LogKnobScaleTests.cpp" />
+    <ClCompile Include="EffectCardModelTests.cpp" />
+    <ClCompile Include="EffectSheetTests.cpp" />
     <ClCompile Include="SkinSheets.cpp" />
     <ClCompile Include="SpatialFieldRefreshTests.cpp" />
     <ClCompile Include="RoutingModelTests.cpp" />
@@ -215,6 +217,7 @@
     <ClCompile Include="..\..\Editor\widgets\cards\StageSelectionModel.cpp" />
     <ClCompile Include="..\..\Editor\widgets\cards\DitherCardModel.cpp" />
     <ClCompile Include="..\..\Editor\widgets\cards\LogKnobScale.cpp" />
+    <ClCompile Include="..\..\Editor\widgets\cards\EffectCardModel.cpp" />
     <ClCompile Include="..\..\Editor\widgets\cards\SpatialObjectsCardModel.cpp" />
     <ClCompile Include="..\..\Editor\widgets\SpatialFieldRefresh.cpp" />
     <ClCompile Include="..\..\Editor\widgets\cards\NewChannelListModel.cpp" />
@@ -274,6 +277,7 @@
     <ClInclude Include="..\..\Editor\widgets\cards\VSTBusVerdict.h" />
     <ClInclude Include="..\..\Editor\widgets\cards\DitherCardModel.h" />
     <ClInclude Include="..\..\Editor\widgets\cards\LogKnobScale.h" />
+    <ClInclude Include="..\..\Editor\widgets\cards\EffectCardModel.h" />
     <ClInclude Include="..\..\Editor\widgets\cards\SpatialObjectsCardModel.h" />
     <ClInclude Include="..\..\Editor\widgets\SpatialFieldRefresh.h" />
     <ClInclude Include="..\..\Editor\analysis\AnalysisPanelState.h" />

@@ -432,6 +432,8 @@ SOURCES += main.cpp\
 	widgets/cards/IIRCardEditor.cpp \
 	widgets/cards/AllPassCardEditor.cpp \
 	widgets/cards/LogKnobScale.cpp \
+	widgets/cards/EffectCardEditor.cpp \
+	widgets/cards/EffectCardModel.cpp \
 	widgets/cards/HilbertCardEditor.cpp \
 	widgets/cards/VelvetCardEditor.cpp \
 	widgets/cards/FilterCardEditorRouter.cpp \
@@ -905,6 +907,8 @@ HEADERS  += \
 	widgets/cards/IIRCardEditor.h \
 	widgets/cards/AllPassCardEditor.h \
 	widgets/cards/LogKnobScale.h \
+	widgets/cards/EffectCardEditor.h \
+	widgets/cards/EffectCardModel.h \
 	widgets/cards/HilbertCardEditor.h \
 	widgets/cards/VelvetCardEditor.h \
 	analysis/AnalysisViewController.h \

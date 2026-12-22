@@ -32,6 +32,8 @@ QString unitLabel(const CommandRowInfo& info)
 		{ "vst", "PLUGIN" }, { "copy", "ROUTE" }, { "preamp", "PREAMP" },
 		{ "channel", "CHANNEL" }, { "newchannel", "NEW CH" }, { "send", "SEND" }, { "device", "DEVICE" }, { "stage", "STAGE" },
 		{ "delay", "DELAY" }, { "convolution", "CONV" }, { "loudness", "LOUDNESS" },
+		{ "contour", "CONTOUR" }, { "bassshape", "BASS" }, { "treblelift", "TREBLE" },
+		{ "harmonics", "HARMONIC" }, { "stereowidth", "WIDTH" },
 		{ "comment", "NOTE" }, { "text", "AUX" }
 	};
 	for (const auto& entry : table)
