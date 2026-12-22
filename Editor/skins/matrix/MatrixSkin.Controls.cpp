@@ -108,9 +108,15 @@ void MatrixSkin::paintKnob(QPainter& painter, const QRect& rect, const KnobState
 		// 0 dB the gap plus this tick is the whole detent statement.
 		if (state.bipolar)
 		{
-			painter.setPen(QPen(state.enabled ? QColor(tokens.text) : QColor(trackColor), 1.0, Qt::SolidLine, Qt::FlatCap));
-			painter.drawLine(matrixRadialPoint(center, outerRadius + 1.0, 0.5),
-				matrixRadialPoint(center, outerRadius + 4.0, 0.5));
+			// Crisp (rule 7): an antialiased 1px line on the centre of an even
+			// box fell on two pixel columns at half the ink each. The mark
+			// takes the whole pixels the centre touches: two in an even box,
+			// one in an odd one.
+			const int left = qCeil(center.x() - 1.0);
+			const int right = qFloor(center.x() + 1.0);
+			const int top = qRound(center.y() - outerRadius - 4.0);
+			painter.fillRect(QRect(left, top, right - left, 3),
+				state.enabled ? QColor(tokens.text) : QColor(trackColor));
 		}
 
 		QColor bodyColor(state.enabled ? tokens.card : tokens.surface);
