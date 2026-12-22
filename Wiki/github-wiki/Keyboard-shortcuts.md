@@ -106,7 +106,7 @@ The arrow keys move only the focused point, and there is no Shift fine step on t
 
 ## Other cards
 
-* **Switches** with several options (All-pass order, Hilbert direction, Velvet mode, the analysis metric): Left / Up for the previous option, Right / Down for the next, Home and End for the first and last.
+* **Switches** with several options (All-pass order, Hilbert direction, Velvet and Bass shape mode, the analysis metric): Left / Up for the previous option, Right / Down for the next, Home and End for the first and last.
 * **Channel and NewChannel cards:** type a name in the add-channel field and press Enter.
 * **Subwoofer routing card:** double-click or press Enter to open the routing editor.
 * **Include and VST cards:** click the file or plug-in name to open the file or the plug-in panel.

@@ -20,10 +20,10 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
   harmonics, and Stereo width narrows or widens the image, down to a chosen
   frequency if you like. Use one alone or several in a row; none of them
   delays the sound. Bass shape boosts by up to 23 dB at full Amount, so lower
-  the preamp to match. The configuration lines are `Contour:`, `BassShape:`,
-  `TrebleLift:`, `Harmonics:` and `StereoWidth:`. They are derived from
-  DDALKKAK EQ by tetomikubobim (GPL version 3 or later); its bass compressor is
-  not included.
+  the preamp to match. The wiki's new Effects page says what each one does. The
+  configuration lines are `Contour:`, `BassShape:`, `TrebleLift:`, `Harmonics:`
+  and `StereoWidth:`. They are derived from DDALKKAK EQ by tetomikubobim (GPL
+  version 3 or later); its bass compressor is not included.
   ([#685](https://github.com/115dkk/EqualizerAPO-XT/pull/685))
 - **Include is near the top when you add a filter.** It was the 28th entry, after
   every filter; now it stands second, right after Comment. The new effects and

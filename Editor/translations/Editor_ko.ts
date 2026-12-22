@@ -1388,7 +1388,7 @@ Select a different file or change the device configuration.</source>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="51"/>
         <source>Contour</source>
-        <translation>컨투어</translation>
+        <translation>V자 음색</translation>
     </message>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="54"/>
@@ -1403,7 +1403,7 @@ Select a different file or change the device configuration.</source>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="60"/>
         <source>Harmonics</source>
-        <translation>하모닉스</translation>
+        <translation>배음 추가</translation>
     </message>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="63"/>
@@ -1608,7 +1608,7 @@ Select a different file or change the device configuration.</source>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="296"/>
         <source>Contour</source>
-        <translation>컨투어</translation>
+        <translation>V자 음색</translation>
     </message>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="298"/>
@@ -1633,7 +1633,7 @@ Select a different file or change the device configuration.</source>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="305"/>
         <source>Harmonics</source>
-        <translation>하모닉스</translation>
+        <translation>배음 추가</translation>
     </message>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="308"/>

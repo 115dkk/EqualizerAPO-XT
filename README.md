@@ -265,7 +265,8 @@ Current work areas:
   highs up), `BassShape:` (deep or punchy low end), `TrebleLift:`,
   `Harmonics:` (even harmonics, with the original sound left untouched) and
   `StereoWidth:` (optionally only above a chosen frequency). None of them
-  delays the sound. The wiki's Configuration reference has the settings.
+  delays the sound. The wiki's [Effects](https://github.com/115dkk/EqualizerAPO-XT/wiki/Effects) page
+  says what each one does, and the Configuration reference has the settings.
 - One-line subwoofer routing: `SubwooferRouting:` runs per-speaker-group
   crossovers, dedicated bass paths, preservation of the physical LFE input,
   per-path gain/polarity/delay/EQ and an output summing matrix from one JSON

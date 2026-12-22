@@ -308,7 +308,7 @@ The Editor exposes the two channel roles separately and plots the phase and grou
 ### Velvet
 **Syntax:** `Velvet: [Mode=Dynamic|Static] [Amount=0%..100%] [Length=1ms..100ms] [Density=100/s..4000/s] [Evolution=0.1s..60s] [Transition=1ms..2000ms] [Decay=-120dB..0dB] [Variation=1..4294967295]`
 
-Runs an independently generated sparse velvet-noise FIR on every currently selected channel. It decorrelates input audio; it does not add a continuous noise signal. `Amount` is the dry/wet mix, `Length` is the FIR time spread, `Density` is the average impulse density, `Decay` sets the end-of-window gain, and `Variation` is the deterministic seed stored in the configuration.
+Runs an independently generated sparse velvet-noise FIR on every currently selected channel. The [Effects](Effects#velvet-decorrelator) page describes it in plain words. It decorrelates input audio; it does not add a continuous noise signal. `Amount` is the dry/wet mix, `Length` is the FIR time spread, `Density` is the average impulse density, `Decay` sets the end-of-window gain, and `Variation` is the deterministic seed stored in the configuration.
 
 `Mode=Dynamic` is the default. A new deterministic bank is generated every `Evolution` interval and replaces the active bank through an equal-power `Transition`; the transition may not exceed 90% of the evolution interval. `Mode=Static` keeps one bank. Each channel receives a separately generated, unit-energy sparse response, and processing performs no allocation after initialization.
 
@@ -319,7 +319,7 @@ Velvet: Mode=Dynamic Amount=100% Length=27.5625ms Density=1088.435/s Evolution=5
 The Editor keeps the primary controls compact, reveals dynamic controls only when they apply, and puts density, transition, decay and variation in an Advanced fold. The former impulse-tap preview and correlation readout have been removed. Frequency-response analysis freezes a dynamic filter to its deterministic static snapshot and labels the graph accordingly, so an evolving response is never presented as a stationary measurement.
 
 ### Contour, BassShape, TrebleLift, Harmonics and StereoWidth
-Five effects that can be used alone or one after another. Each takes whitespace-separated `Key=value` settings in any order; a setting that is left out keeps its default, and a line without settings uses all defaults. They work on the currently selected channels. Values beyond the range of a card's knob are accepted.
+Five effects that can be used alone or one after another. The [Effects](Effects) page explains in plain words what each one does and when it helps. Each takes whitespace-separated `Key=value` settings in any order; a setting that is left out keeps its default, and a line without settings uses all defaults. They work on the currently selected channels. Values beyond the range of a card's knob are accepted.
 
 **Syntax:** `Contour: [Amount=50%] [Frequency=3500Hz]`
 
