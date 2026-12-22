@@ -126,7 +126,8 @@ const QList<GalleryScenario>& galleryScenarios()
 {
 	static const QList<GalleryScenario> scenarios = {
 		{ QStringLiteral("picker"), { QStringLiteral("normal"), QStringLiteral("hover"),
-			QStringLiteral("empty"), QStringLiteral("phasetime"), QStringLiteral("control") } },
+			QStringLiteral("empty"), QStringLiteral("phasetime"), QStringLiteral("control"),
+			QStringLiteral("effects") } },
 		{ QStringLiteral("srdialog"), { QStringLiteral("default"),
 			QStringLiteral("preset"), QStringLiteral("expanded") } },
 		{ QStringLiteral("toolbar"), { QStringLiteral("normal") } },
@@ -1082,6 +1083,11 @@ void renderPickerScenes(SkinRenderContext& ctx)
 	picker->galleryShowcase(FilterPickerView::GalleryShowcase::ControlSearch);
 	QApplication::processEvents();
 	failures += saveGrab(picker, outDir, skinId, mode, QStringLiteral("picker"), QStringLiteral("control")) ? 0 : 1;
+	// The Effects group, below the fold in the resting shot: its icons, names
+	// and descriptions, and on the Matrix board its bus.
+	picker->galleryShowcase(FilterPickerView::GalleryShowcase::EffectsSearch);
+	QApplication::processEvents();
+	failures += saveGrab(picker, outDir, skinId, mode, QStringLiteral("picker"), QStringLiteral("effects")) ? 0 : 1;
 	delete picker;
 }
 

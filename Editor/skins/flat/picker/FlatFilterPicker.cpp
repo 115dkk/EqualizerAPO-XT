@@ -331,6 +331,11 @@ void FlatFilterPickerView::galleryShowcase(GalleryShowcase kind)
 		searchEdit->setText(QStringLiteral("control"));
 		return;
 	}
+	if (kind == GalleryShowcase::EffectsSearch)
+	{
+		searchEdit->setText(effectsSectionName());
+		return;
+	}
 	if (kind == GalleryShowcase::EmptySearch)
 	{
 		// What the user sees after a fruitless search: the friendly

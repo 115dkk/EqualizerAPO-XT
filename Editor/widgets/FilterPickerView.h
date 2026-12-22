@@ -67,7 +67,11 @@ public:
 		// reaches such names only in the General group and in Basic filters,
 		// and the Matrix board, which opens on the parametric filters, not at
 		// all.
-		ControlSearch
+		ControlSearch,
+		// A search for the name of the Effects section, which lies below the
+		// fold in every resting shot. The shot shows its icons, names and
+		// descriptions, and in a translated run the translated ones.
+		EffectsSearch
 	};
 
 	explicit FilterPickerView(QWidget* parent = nullptr);
@@ -81,6 +85,9 @@ protected:
 	const QList<FilterPickerEntry>& pickerEntries() const;
 	QList<FilterPickerMatch> pickerMatches() const;
 	const QString& pickerQuery() const;
+	// The Effects section as the entries name it, in the language of the
+	// interface; the search text of GalleryShowcase::EffectsSearch.
+	QString effectsSectionName() const;
 	void setPickerQuery(const QString& query);
 
 	// Shared scaffolding for presentations backed by one search field and one

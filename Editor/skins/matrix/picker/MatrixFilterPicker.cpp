@@ -93,6 +93,14 @@ void MatrixFilterPickerView::galleryShowcase(GalleryShowcase kind)
 		return;
 	}
 
+	if (kind == GalleryShowcase::EffectsSearch)
+	{
+		query = effectsSectionName();
+		applyQuery();
+		update();
+		return;
+	}
+
 	if (kind == GalleryShowcase::EmptySearch)
 	{
 		// A scan no template answers: every bus count drops to 0, the rail
