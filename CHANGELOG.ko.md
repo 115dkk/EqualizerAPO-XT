@@ -8,10 +8,22 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
 
 ## Unreleased
 
-- **DDALKKAK EQ를 바탕으로 효과 명령 다섯 가지를 추가했습니다.** `Contour`로
-  중음과 고음의 균형을 조절하고 `BassShape`로 저음을, `TrebleLift`로 고음을
-  강조할 수 있습니다. `Harmonics`로 짝수 배음을 추가하거나 `StereoWidth`로
-  스테레오 폭을 조절할 수도 있습니다. [#674](https://github.com/115dkk/EqualizerAPO-XT/issues/674)
+- **이펙터 다섯 가지를 각각의 카드로 추가할 수 있습니다.** 컨투어는 중역을
+  낮추고 고역을 올리며, 베이스 셰이프는 저음을 올립니다(Deep 또는 Punch).
+  트레블 리프트는 정한 주파수보다 높은 소리를 올리고, 하모닉스는 짝수 배음을
+  추가하며, 스테레오 폭은 좌우를 좁히거나 넓힙니다. 스테레오 폭은 정한
+  주파수보다 높은 소리에만 적용할 수도 있습니다. 하나만 써도 되고 이어서 써도
+  되며, 어느 것도 소리를 늦추지 않습니다. 베이스 셰이프는 양을 끝까지 올리면
+  저음이 최대 23 dB 커지므로 프리앰프를 그만큼 낮추십시오. 설정 줄은 `Contour:`,
+  `BassShape:`, `TrebleLift:`, `Harmonics:`, `StereoWidth:`입니다. tetomikubobim의
+  딸깍EQ(DDALKKAK EQ, GPL 버전 3 이상)에서 파생했으며, 원본의 저음 컴프레서는
+  포함하지 않았습니다.
+  [#674](https://github.com/115dkk/EqualizerAPO-XT/issues/674)
+- **필터를 추가할 때 포함(Include)을 바로 고를 수 있습니다.** 지금까지는 모든
+  필터 뒤인 28번째에 있었지만, 이제 주석 바로 다음인 두 번째에 있습니다. 새
+  이펙터와 벨벳 비상관화는 새 분류인 '이펙터'에 모았습니다. Matrix 스킨에서는
+  맨 아래에 있던 일반 분류가 맨 위로 올라갔습니다.
+  [#674](https://github.com/115dkk/EqualizerAPO-XT/issues/674)
 
 ## v2.110.0 — 2026-12-20
 

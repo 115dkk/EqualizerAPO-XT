@@ -7,7 +7,7 @@ Configuration files are read line by line. Each meaningful line has the form:
 Command: Parameters
 ```
 
-Lines that do not name a supported command are inert text. That is how comments work — a line starting with `#` is simply not a recognised command — and unknown command names are ignored too. Command names are case-sensitive: `Preamp` is active, while `preamp` is not. Every filtering command — `Preamp`, `Filter`, `IIR`, `Delay`, `Copy`, `GraphicEQ`, both convolution commands, `VSTPlugin`, `Hilbert`, `Velvet`, `SubwooferRouting` and `LoudnessCorrection` — reports the file, line and reason for malformed input in `EqualizerAPO.log` and on the line itself in the Editor. Later lines still load. Only the control commands (`Include`, `Device`, `Stage`, `If`, `Eval`) report through their own messages.
+Lines that do not name a supported command are inert text. That is how comments work — a line starting with `#` is simply not a recognised command — and unknown command names are ignored too. Command names are case-sensitive: `Preamp` is active, while `preamp` is not. Every filtering command — `Preamp`, `Filter`, `IIR`, `Delay`, `Copy`, `GraphicEQ`, both convolution commands, `VSTPlugin`, `Hilbert`, `Velvet`, `Contour`, `BassShape`, `TrebleLift`, `Harmonics`, `StereoWidth`, `SubwooferRouting` and `LoudnessCorrection` — reports the file, line and reason for malformed input in `EqualizerAPO.log` and on the line itself in the Editor. Later lines still load. Only the control commands (`Include`, `Device`, `Stage`, `If`, `Eval`) report through their own messages.
 
 File paths in a configuration (`Include`, `Convolution`, `MultiConvolution`, `SubwooferRouting: Profile`, `VSTPlugin: Library`) may point anywhere on a local drive, absolute or relative to the file that names them. Network shares (`\\server\share\...`, also when written `\\?\UNC\server\share\...`), network drives and device paths (`\\.\pipe\...`, `\\?\GLOBALROOT\...`) are not opened: the audio service runs as LOCAL SERVICE and would authenticate to whatever host a configuration line names, so such a line is reported as an error on that line and skipped while the rest of the file still loads. A path is judged by where it leads: a symbolic link or junction on the way that points at a share is refused like the share. A local path written in the verbatim form (`\\?\C:\...`) counts as local. The one exception is a configuration that itself lives on a network share, which may reference files on that same share.
 
@@ -317,6 +317,40 @@ Velvet: Mode=Dynamic Amount=100% Length=27.5625ms Density=1088.435/s Evolution=5
 ```
 
 The Editor keeps the primary controls compact, reveals dynamic controls only when they apply, and puts density, transition, decay and variation in an Advanced fold. The former impulse-tap preview and correlation readout have been removed. Frequency-response analysis freezes a dynamic filter to its deterministic static snapshot and labels the graph accordingly, so an evolving response is never presented as a stationary measurement.
+
+### Contour, BassShape, TrebleLift, Harmonics and StereoWidth
+Five effects that can be used alone or one after another. Each takes whitespace-separated `Key=value` settings in any order; a setting that is left out keeps its default, and a line without settings uses all defaults. They work on the currently selected channels. Values beyond the range of a card's knob are accepted.
+
+**Syntax:** `Contour: [Amount=50%] [Frequency=3500Hz]`
+
+Lowers the mids and lifts the highs. `Frequency` sets where the lift begins; the lower it is, the brighter the sound. At `Amount=100%` and 3500 Hz the response is about 5 dB down at 2 kHz and 4 dB up at 20 kHz.
+
+**Syntax:** `BassShape: [Mode=Deep|Punch] [Amount=30%]`
+
+Boosts the low end. `Deep` is a wide lift around 50 Hz. `Punch` is smaller, reaches into the low mids and turns the phase by about 180° near 50 Hz. The boost is large at high settings: `Deep` peaks at about +7 dB at 30%, +12 dB at 50% and +23 dB at 100%, so lower [`Preamp:`](#preamp) to match. The analysis panel shows the peak.
+
+**Syntax:** `TrebleLift: [Amount=30%] [Frequency=8000Hz]`
+
+Lifts the highs above `Frequency`, with a slight dip just below it. `Amount=100%` lifts by about 8 dB.
+
+**Syntax:** `Harmonics: [Amount=30%] [Drive=0dB] [From=3000Hz]`
+
+Adds even harmonics of the sound above `From`; `From=0Hz` uses the whole signal. `Amount` is how loud the added harmonics are. `Drive` is the level into the harmonic generator: raising it brings harmonics out of quieter passages. The original sound passes through unchanged and without delay, so nothing is compressed. Because the result depends on how loud the sound is, a `Preamp:` above this line changes the effect.
+
+**Syntax:** `StereoWidth: [Width=130%] [Above=0Hz]`
+
+Scales the difference between left and right. 100% changes nothing, 0% is mono, and more than 100% widens the image; the sum of left and right stays the same. `Above` limits the change to what lies above that frequency, which keeps the bass centred. It works on the pairs L/R, SL/SR, RL/RR, TFL/TFR and TRL/TRR among the selected channels. If none of these is complete and exactly two channels are selected, those two are the pair. Other channels pass through.
+
+```
+BassShape: Mode=Deep Amount=20%
+Contour: Amount=40% Frequency=3500Hz
+Harmonics: Amount=30% Drive=0dB From=3000Hz
+StereoWidth: Width=130% Above=150Hz
+```
+
+The analysis panel shows Contour, BassShape and TrebleLift exactly. It measures with one impulse on every channel, so it cannot show Harmonics (left out of the measurement) or StereoWidth (left and right are the same there). At `Width=200%` a sound on one side only gets up to 3.5 dB louder, and one that is opposite in both channels 6 dB.
+
+These effects are derived from DDALKKAK EQ by tetomikubobim and are licensed under GPL version 3 or later.
 
 ### SubwooferRouting
 **Syntax:** `SubwooferRouting: State <compact JSON state>`

@@ -14,10 +14,22 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
-- **Five new effect commands** let you adjust the tonal balance (`Contour`),
-  shape the bass (`BassShape`), boost the highs (`TrebleLift`), add even
-  harmonics (`Harmonics`) or change the stereo width (`StereoWidth`). They are
-  adapted from DDALKKAK EQ. [#674](https://github.com/115dkk/EqualizerAPO-XT/issues/674)
+- **Five effects can be added as cards of their own.** Contour lowers the mids
+  and lifts the highs, Bass shape boosts the low end (Deep or Punch), Treble
+  lift raises the highs above a chosen frequency, Harmonics adds even
+  harmonics, and Stereo width narrows or widens the image, down to a chosen
+  frequency if you like. Use one alone or several in a row; none of them
+  delays the sound. Bass shape boosts by up to 23 dB at full Amount, so lower
+  the preamp to match. The configuration lines are `Contour:`, `BassShape:`,
+  `TrebleLift:`, `Harmonics:` and `StereoWidth:`. They are derived from
+  DDALKKAK EQ by tetomikubobim (GPL version 3 or later); its bass compressor is
+  not included.
+  [#674](https://github.com/115dkk/EqualizerAPO-XT/issues/674)
+- **Include is near the top when you add a filter.** It was the 28th entry, after
+  every filter; now it stands second, right after Comment. The new effects and
+  the Velvet decorrelator have a section of their own, Effects. In the Matrix
+  skin the General group is now first instead of last.
+  [#674](https://github.com/115dkk/EqualizerAPO-XT/issues/674)
 
 ## v2.110.0 — 2026-12-20
 
