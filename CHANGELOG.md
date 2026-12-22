@@ -22,10 +22,12 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
   830 MB. Updating or restarting the service then left it "stopping" while it
   discarded them, with no sound. Nothing is left behind now. Versions 2.94.1 to
   2.111.0 had this problem.
+  ([#688](https://github.com/115dkk/EqualizerAPO-XT/pull/688))
 - **An update recovers when the Windows Audio service will not stop.** So that a PC
   which already has those records can take this update, the service's process is
   ended and started again when it does not stop in time. The same applies when the
   Editor or the Device Selector restarts the audio service.
+  ([#688](https://github.com/115dkk/EqualizerAPO-XT/pull/688))
 
 
 ## v2.111.0 — 2026-12-22
