@@ -1393,12 +1393,12 @@ Select a different file or change the device configuration.</source>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="54"/>
         <source>Bass shape</source>
-        <translation>베이스 셰이프</translation>
+        <translation>저음 강화</translation>
     </message>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="57"/>
         <source>Treble lift</source>
-        <translation>트레블 리프트</translation>
+        <translation>고음 강화</translation>
     </message>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="60"/>
@@ -1623,12 +1623,12 @@ Select a different file or change the device configuration.</source>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="299"/>
         <source>Bass shape</source>
-        <translation>베이스 셰이프</translation>
+        <translation>저음 강화</translation>
     </message>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="302"/>
         <source>Treble lift</source>
-        <translation>트레블 리프트</translation>
+        <translation>고음 강화</translation>
     </message>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="305"/>
