@@ -1052,105 +1052,105 @@ Select a different file or change the device configuration.</source>
         <location filename="../widgets/cards/EffectCardEditor.cpp" line="48"/>
         <source>Amount</source>
         <extracomment>Caption over an effect card&apos;s main knob, in percent.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>양</translation>
     </message>
     <message>
         <location filename="../widgets/cards/EffectCardEditor.cpp" line="51"/>
         <source>Frequency</source>
         <extracomment>Caption over the knob of the frequency an effect starts at.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>주파수</translation>
     </message>
     <message>
         <location filename="../widgets/cards/EffectCardEditor.cpp" line="55"/>
         <source>Drive</source>
         <extracomment>Caption over the Harmonics card&apos;s knob for the level into the harmonic generator, in dB.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>드라이브</translation>
     </message>
     <message>
         <location filename="../widgets/cards/EffectCardEditor.cpp" line="59"/>
         <source>From</source>
         <extracomment>Caption over the Harmonics card&apos;s frequency knob: harmonics are made from what lies above this frequency (&quot;from 3000 Hz up&quot;).</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>시작 주파수</translation>
     </message>
     <message>
         <location filename="../widgets/cards/EffectCardEditor.cpp" line="62"/>
         <source>Width</source>
         <extracomment>Caption over the Stereo width card&apos;s main knob, in percent.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>폭</translation>
     </message>
     <message>
         <location filename="../widgets/cards/EffectCardEditor.cpp" line="66"/>
         <source>Above</source>
         <extracomment>Caption over the Stereo width card&apos;s frequency knob: only what lies above this frequency is widened (&quot;above 200 Hz&quot;).</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>적용 주파수</translation>
     </message>
     <message>
         <location filename="../widgets/cards/EffectCardEditor.cpp" line="104"/>
         <source>Deep is a wide lift around 50 Hz; Punch is smaller and reaches into the low mids.</source>
-        <translation type="unfinished"></translation>
+        <translation>‘깊게’를 선택하면 50 Hz 부근의 넓은 대역을 강조합니다. ‘단단하게’를 선택하면 저음을 덜 강조하는 대신 중저역까지 올립니다.</translation>
     </message>
     <message>
         <location filename="../widgets/cards/EffectCardEditor.cpp" line="109"/>
         <source>Mode</source>
         <extracomment>Caption over the Bass shape card&apos;s Deep/Punch switch.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>방식</translation>
     </message>
     <message>
         <location filename="../widgets/cards/EffectCardEditor.cpp" line="119"/>
         <source>Deep</source>
         <extracomment>A mode of the Bass shape card: a deep, wide bass lift. Short: it is one half of a two-way switch.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>깊게</translation>
     </message>
     <message>
         <location filename="../widgets/cards/EffectCardEditor.cpp" line="122"/>
         <source>Punch</source>
         <extracomment>A mode of the Bass shape card: a tight, punchy bass. Short: it is one half of a two-way switch.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>단단하게</translation>
     </message>
     <message>
         <location filename="../widgets/cards/EffectCardEditor.cpp" line="228"/>
         <source>How much the mids are lowered and the highs lifted.</source>
-        <translation type="unfinished"></translation>
+        <translation>중역을 얼마나 낮추고 고역을 얼마나 올릴지 정합니다.</translation>
     </message>
     <message>
         <location filename="../widgets/cards/EffectCardEditor.cpp" line="230"/>
         <source>How loud the added harmonics are.</source>
-        <translation type="unfinished"></translation>
+        <translation>추가할 배음의 음량을 조절합니다.</translation>
     </message>
     <message>
         <location filename="../widgets/cards/EffectCardEditor.cpp" line="232"/>
         <source>How much the highs are lifted.</source>
-        <translation type="unfinished"></translation>
+        <translation>고역을 얼마나 올릴지 정합니다.</translation>
     </message>
     <message>
         <location filename="../widgets/cards/EffectCardEditor.cpp" line="233"/>
         <source>How much the low end is boosted.</source>
-        <translation type="unfinished"></translation>
+        <translation>저음을 얼마나 올릴지 정합니다.</translation>
     </message>
     <message>
         <location filename="../widgets/cards/EffectCardEditor.cpp" line="235"/>
         <source>The frequency from which the highs are lifted.</source>
-        <translation type="unfinished"></translation>
+        <translation>어느 주파수부터 고역을 올릴지 정합니다.</translation>
     </message>
     <message>
         <location filename="../widgets/cards/EffectCardEditor.cpp" line="237"/>
         <source>The level into the harmonic generator; raising it brings harmonics out of quieter passages.</source>
-        <translation type="unfinished"></translation>
+        <translation>배음을 만들 때 쓰는 입력 레벨입니다. 값을 높이면 조용한 구간에서도 배음이 뚜렷해집니다.</translation>
     </message>
     <message>
         <location filename="../widgets/cards/EffectCardEditor.cpp" line="239"/>
         <source>Harmonics are made from the sound above this frequency; 0 Hz means the whole signal.</source>
-        <translation type="unfinished"></translation>
+        <translation>이 주파수보다 높은 소리로 배음을 만듭니다. 0 Hz로 설정하면 전체 신호를 사용합니다.</translation>
     </message>
     <message>
         <location filename="../widgets/cards/EffectCardEditor.cpp" line="241"/>
         <source>100% leaves the stereo image as it is, 0% is mono, and more than 100% widens it.</source>
-        <translation type="unfinished"></translation>
+        <translation>100%에서는 원래 스테레오 폭을 유지하고 0%에서는 모노가 됩니다. 100%를 넘으면 음상이 더 넓어집니다.</translation>
     </message>
     <message>
         <location filename="../widgets/cards/EffectCardEditor.cpp" line="243"/>
         <source>Only the sound above this frequency changes; 0 Hz means the whole signal.</source>
-        <translation type="unfinished"></translation>
+        <translation>이 주파수보다 높은 대역에서만 스테레오 폭이 바뀝니다. 0 Hz로 설정하면 전체 신호에 적용합니다.</translation>
     </message>
 </context>
 <context>
@@ -1388,27 +1388,27 @@ Select a different file or change the device configuration.</source>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="51"/>
         <source>Contour</source>
-        <translation type="unfinished"></translation>
+        <translation>컨투어</translation>
     </message>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="54"/>
         <source>Bass shape</source>
-        <translation type="unfinished"></translation>
+        <translation>베이스 셰이프</translation>
     </message>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="57"/>
         <source>Treble lift</source>
-        <translation type="unfinished"></translation>
+        <translation>트레블 리프트</translation>
     </message>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="60"/>
         <source>Harmonics</source>
-        <translation type="unfinished"></translation>
+        <translation>하모닉스</translation>
     </message>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="63"/>
         <source>Stereo width</source>
-        <translation type="unfinished"></translation>
+        <translation>스테레오 폭</translation>
     </message>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="69"/>
@@ -1608,7 +1608,7 @@ Select a different file or change the device configuration.</source>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="296"/>
         <source>Contour</source>
-        <translation type="unfinished"></translation>
+        <translation>컨투어</translation>
     </message>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="298"/>
@@ -1623,22 +1623,22 @@ Select a different file or change the device configuration.</source>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="299"/>
         <source>Bass shape</source>
-        <translation type="unfinished"></translation>
+        <translation>베이스 셰이프</translation>
     </message>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="302"/>
         <source>Treble lift</source>
-        <translation type="unfinished"></translation>
+        <translation>트레블 리프트</translation>
     </message>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="305"/>
         <source>Harmonics</source>
-        <translation type="unfinished"></translation>
+        <translation>하모닉스</translation>
     </message>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="308"/>
         <source>Stereo width</source>
-        <translation type="unfinished"></translation>
+        <translation>스테레오 폭</translation>
     </message>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="323"/>
@@ -1686,27 +1686,27 @@ Select a different file or change the device configuration.</source>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="52"/>
         <source>Lowers the mids and lifts the highs</source>
-        <translation type="unfinished"></translation>
+        <translation>중역을 낮추고 고역을 올립니다</translation>
     </message>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="55"/>
         <source>Boosts the low end, deep or punchy</source>
-        <translation type="unfinished"></translation>
+        <translation>저음을 깊게 또는 단단하게 강조합니다</translation>
     </message>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="58"/>
         <source>Lifts the highs above a chosen frequency</source>
-        <translation type="unfinished"></translation>
+        <translation>지정한 주파수보다 높은 대역을 올립니다</translation>
     </message>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="61"/>
         <source>Adds even harmonics to the sound</source>
-        <translation type="unfinished"></translation>
+        <translation>원음에 짝수 배음을 추가합니다</translation>
     </message>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="64"/>
         <source>Widens or narrows the stereo image</source>
-        <translation type="unfinished"></translation>
+        <translation>스테레오 음상을 넓히거나 좁힙니다</translation>
     </message>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="79"/>

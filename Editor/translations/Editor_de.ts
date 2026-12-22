@@ -1039,105 +1039,105 @@ Wählen Sie eine andere Datei oder ändern Sie die Konfiguration des Geräts.</t
         <location filename="../widgets/cards/EffectCardEditor.cpp" line="48"/>
         <source>Amount</source>
         <extracomment>Caption over an effect card&apos;s main knob, in percent.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>Stärke</translation>
     </message>
     <message>
         <location filename="../widgets/cards/EffectCardEditor.cpp" line="51"/>
         <source>Frequency</source>
         <extracomment>Caption over the knob of the frequency an effect starts at.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>Frequenz</translation>
     </message>
     <message>
         <location filename="../widgets/cards/EffectCardEditor.cpp" line="55"/>
         <source>Drive</source>
         <extracomment>Caption over the Harmonics card&apos;s knob for the level into the harmonic generator, in dB.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>Drive</translation>
     </message>
     <message>
         <location filename="../widgets/cards/EffectCardEditor.cpp" line="59"/>
         <source>From</source>
         <extracomment>Caption over the Harmonics card&apos;s frequency knob: harmonics are made from what lies above this frequency (&quot;from 3000 Hz up&quot;).</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>Ab</translation>
     </message>
     <message>
         <location filename="../widgets/cards/EffectCardEditor.cpp" line="62"/>
         <source>Width</source>
         <extracomment>Caption over the Stereo width card&apos;s main knob, in percent.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>Breite</translation>
     </message>
     <message>
         <location filename="../widgets/cards/EffectCardEditor.cpp" line="66"/>
         <source>Above</source>
         <extracomment>Caption over the Stereo width card&apos;s frequency knob: only what lies above this frequency is widened (&quot;above 200 Hz&quot;).</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>Über</translation>
     </message>
     <message>
         <location filename="../widgets/cards/EffectCardEditor.cpp" line="104"/>
         <source>Deep is a wide lift around 50 Hz; Punch is smaller and reaches into the low mids.</source>
-        <translation type="unfinished"></translation>
+        <translation>„Tief“ hebt einen breiten Bereich um 50 Hz an. „Druckvoll“ hebt die Bässe weniger stark an, erfasst aber auch die unteren Mitten.</translation>
     </message>
     <message>
         <location filename="../widgets/cards/EffectCardEditor.cpp" line="109"/>
         <source>Mode</source>
         <extracomment>Caption over the Bass shape card&apos;s Deep/Punch switch.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>Modus</translation>
     </message>
     <message>
         <location filename="../widgets/cards/EffectCardEditor.cpp" line="119"/>
         <source>Deep</source>
         <extracomment>A mode of the Bass shape card: a deep, wide bass lift. Short: it is one half of a two-way switch.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>Tief</translation>
     </message>
     <message>
         <location filename="../widgets/cards/EffectCardEditor.cpp" line="122"/>
         <source>Punch</source>
         <extracomment>A mode of the Bass shape card: a tight, punchy bass. Short: it is one half of a two-way switch.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>Druckvoll</translation>
     </message>
     <message>
         <location filename="../widgets/cards/EffectCardEditor.cpp" line="228"/>
         <source>How much the mids are lowered and the highs lifted.</source>
-        <translation type="unfinished"></translation>
+        <translation>Regelt, wie stark die Mitten abgesenkt und die Höhen angehoben werden.</translation>
     </message>
     <message>
         <location filename="../widgets/cards/EffectCardEditor.cpp" line="230"/>
         <source>How loud the added harmonics are.</source>
-        <translation type="unfinished"></translation>
+        <translation>Regelt die Lautstärke der hinzugefügten Harmonischen.</translation>
     </message>
     <message>
         <location filename="../widgets/cards/EffectCardEditor.cpp" line="232"/>
         <source>How much the highs are lifted.</source>
-        <translation type="unfinished"></translation>
+        <translation>Regelt, wie stark die Höhen angehoben werden.</translation>
     </message>
     <message>
         <location filename="../widgets/cards/EffectCardEditor.cpp" line="233"/>
         <source>How much the low end is boosted.</source>
-        <translation type="unfinished"></translation>
+        <translation>Regelt, wie stark die Bässe angehoben werden.</translation>
     </message>
     <message>
         <location filename="../widgets/cards/EffectCardEditor.cpp" line="235"/>
         <source>The frequency from which the highs are lifted.</source>
-        <translation type="unfinished"></translation>
+        <translation>Legt fest, ab welcher Frequenz die Höhen angehoben werden.</translation>
     </message>
     <message>
         <location filename="../widgets/cards/EffectCardEditor.cpp" line="237"/>
         <source>The level into the harmonic generator; raising it brings harmonics out of quieter passages.</source>
-        <translation type="unfinished"></translation>
+        <translation>Regelt den Eingangspegel des Obertongenerators. Bei höherem Pegel treten die Harmonischen auch in leisen Passagen deutlicher hervor.</translation>
     </message>
     <message>
         <location filename="../widgets/cards/EffectCardEditor.cpp" line="239"/>
         <source>Harmonics are made from the sound above this frequency; 0 Hz means the whole signal.</source>
-        <translation type="unfinished"></translation>
+        <translation>Nur Signalanteile oberhalb dieser Frequenz dienen zur Erzeugung von Harmonischen. Bei 0 Hz wird das gesamte Signal verwendet.</translation>
     </message>
     <message>
         <location filename="../widgets/cards/EffectCardEditor.cpp" line="241"/>
         <source>100% leaves the stereo image as it is, 0% is mono, and more than 100% widens it.</source>
-        <translation type="unfinished"></translation>
+        <translation>Bei 100 % bleibt das Stereobild unverändert, bei 0 % wird es zu Mono. Werte über 100 % verbreitern das Stereobild.</translation>
     </message>
     <message>
         <location filename="../widgets/cards/EffectCardEditor.cpp" line="243"/>
         <source>Only the sound above this frequency changes; 0 Hz means the whole signal.</source>
-        <translation type="unfinished"></translation>
+        <translation>Die Stereobreite ändert sich nur oberhalb dieser Frequenz. Bei 0 Hz gilt die Einstellung für das gesamte Signal.</translation>
     </message>
 </context>
 <context>
@@ -1375,27 +1375,27 @@ Wählen Sie eine andere Datei oder ändern Sie die Konfiguration des Geräts.</t
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="51"/>
         <source>Contour</source>
-        <translation type="unfinished"></translation>
+        <translation>Klangkontur</translation>
     </message>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="54"/>
         <source>Bass shape</source>
-        <translation type="unfinished"></translation>
+        <translation>Bassformung</translation>
     </message>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="57"/>
         <source>Treble lift</source>
-        <translation type="unfinished"></translation>
+        <translation>Höhenanhebung</translation>
     </message>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="60"/>
         <source>Harmonics</source>
-        <translation type="unfinished"></translation>
+        <translation>Harmonische</translation>
     </message>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="63"/>
         <source>Stereo width</source>
-        <translation type="unfinished"></translation>
+        <translation>Stereobreite</translation>
     </message>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="69"/>
@@ -1595,7 +1595,7 @@ Wählen Sie eine andere Datei oder ändern Sie die Konfiguration des Geräts.</t
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="296"/>
         <source>Contour</source>
-        <translation type="unfinished"></translation>
+        <translation>Klangkontur</translation>
     </message>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="298"/>
@@ -1605,27 +1605,27 @@ Wählen Sie eine andere Datei oder ändern Sie die Konfiguration des Geräts.</t
         <location filename="../widgets/FilterCommandCatalog.cpp" line="310"/>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="314"/>
         <source>Effects</source>
-        <translation type="unfinished"></translation>
+        <translation>Effekte</translation>
     </message>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="299"/>
         <source>Bass shape</source>
-        <translation type="unfinished"></translation>
+        <translation>Bassformung</translation>
     </message>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="302"/>
         <source>Treble lift</source>
-        <translation type="unfinished"></translation>
+        <translation>Höhenanhebung</translation>
     </message>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="305"/>
         <source>Harmonics</source>
-        <translation type="unfinished"></translation>
+        <translation>Harmonische</translation>
     </message>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="308"/>
         <source>Stereo width</source>
-        <translation type="unfinished"></translation>
+        <translation>Stereobreite</translation>
     </message>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="323"/>
@@ -1673,27 +1673,27 @@ Wählen Sie eine andere Datei oder ändern Sie die Konfiguration des Geräts.</t
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="52"/>
         <source>Lowers the mids and lifts the highs</source>
-        <translation type="unfinished"></translation>
+        <translation>Senkt die Mitten ab und hebt die Höhen an</translation>
     </message>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="55"/>
         <source>Boosts the low end, deep or punchy</source>
-        <translation type="unfinished"></translation>
+        <translation>Sorgt für tiefere oder druckvollere Bässe</translation>
     </message>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="58"/>
         <source>Lifts the highs above a chosen frequency</source>
-        <translation type="unfinished"></translation>
+        <translation>Hebt die Höhen oberhalb der gewählten Frequenz an</translation>
     </message>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="61"/>
         <source>Adds even harmonics to the sound</source>
-        <translation type="unfinished"></translation>
+        <translation>Fügt dem Signal geradzahlige Harmonische hinzu</translation>
     </message>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="64"/>
         <source>Widens or narrows the stereo image</source>
-        <translation type="unfinished"></translation>
+        <translation>Verbreitert oder verengt das Stereobild</translation>
     </message>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="79"/>

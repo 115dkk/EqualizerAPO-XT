@@ -1038,105 +1038,105 @@ Select a different file or change the device configuration.</source>
         <location filename="../widgets/cards/EffectCardEditor.cpp" line="48"/>
         <source>Amount</source>
         <extracomment>Caption over an effect card&apos;s main knob, in percent.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>强度</translation>
     </message>
     <message>
         <location filename="../widgets/cards/EffectCardEditor.cpp" line="51"/>
         <source>Frequency</source>
         <extracomment>Caption over the knob of the frequency an effect starts at.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>频率</translation>
     </message>
     <message>
         <location filename="../widgets/cards/EffectCardEditor.cpp" line="55"/>
         <source>Drive</source>
         <extracomment>Caption over the Harmonics card&apos;s knob for the level into the harmonic generator, in dB.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>驱动增益</translation>
     </message>
     <message>
         <location filename="../widgets/cards/EffectCardEditor.cpp" line="59"/>
         <source>From</source>
         <extracomment>Caption over the Harmonics card&apos;s frequency knob: harmonics are made from what lies above this frequency (&quot;from 3000 Hz up&quot;).</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>起始频率</translation>
     </message>
     <message>
         <location filename="../widgets/cards/EffectCardEditor.cpp" line="62"/>
         <source>Width</source>
         <extracomment>Caption over the Stereo width card&apos;s main knob, in percent.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>宽度</translation>
     </message>
     <message>
         <location filename="../widgets/cards/EffectCardEditor.cpp" line="66"/>
         <source>Above</source>
         <extracomment>Caption over the Stereo width card&apos;s frequency knob: only what lies above this frequency is widened (&quot;above 200 Hz&quot;).</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>频率下限</translation>
     </message>
     <message>
         <location filename="../widgets/cards/EffectCardEditor.cpp" line="104"/>
         <source>Deep is a wide lift around 50 Hz; Punch is smaller and reaches into the low mids.</source>
-        <translation type="unfinished"></translation>
+        <translation>“深沉”模式提升 50 Hz 附近较宽的频段。“紧实”模式的提升幅度较小，但也会增强中低频。</translation>
     </message>
     <message>
         <location filename="../widgets/cards/EffectCardEditor.cpp" line="109"/>
         <source>Mode</source>
         <extracomment>Caption over the Bass shape card&apos;s Deep/Punch switch.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>模式</translation>
     </message>
     <message>
         <location filename="../widgets/cards/EffectCardEditor.cpp" line="119"/>
         <source>Deep</source>
         <extracomment>A mode of the Bass shape card: a deep, wide bass lift. Short: it is one half of a two-way switch.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>深沉</translation>
     </message>
     <message>
         <location filename="../widgets/cards/EffectCardEditor.cpp" line="122"/>
         <source>Punch</source>
         <extracomment>A mode of the Bass shape card: a tight, punchy bass. Short: it is one half of a two-way switch.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>紧实</translation>
     </message>
     <message>
         <location filename="../widgets/cards/EffectCardEditor.cpp" line="228"/>
         <source>How much the mids are lowered and the highs lifted.</source>
-        <translation type="unfinished"></translation>
+        <translation>调节中频的衰减幅度和高频的提升幅度。</translation>
     </message>
     <message>
         <location filename="../widgets/cards/EffectCardEditor.cpp" line="230"/>
         <source>How loud the added harmonics are.</source>
-        <translation type="unfinished"></translation>
+        <translation>调节新增谐波的电平。</translation>
     </message>
     <message>
         <location filename="../widgets/cards/EffectCardEditor.cpp" line="232"/>
         <source>How much the highs are lifted.</source>
-        <translation type="unfinished"></translation>
+        <translation>调节高频的提升幅度。</translation>
     </message>
     <message>
         <location filename="../widgets/cards/EffectCardEditor.cpp" line="233"/>
         <source>How much the low end is boosted.</source>
-        <translation type="unfinished"></translation>
+        <translation>调节低频的提升幅度。</translation>
     </message>
     <message>
         <location filename="../widgets/cards/EffectCardEditor.cpp" line="235"/>
         <source>The frequency from which the highs are lifted.</source>
-        <translation type="unfinished"></translation>
+        <translation>从此频率起增强高频。</translation>
     </message>
     <message>
         <location filename="../widgets/cards/EffectCardEditor.cpp" line="237"/>
         <source>The level into the harmonic generator; raising it brings harmonics out of quieter passages.</source>
-        <translation type="unfinished"></translation>
+        <translation>调节谐波发生器的输入电平。提高电平后，音量较小的段落中也能听到更明显的谐波。</translation>
     </message>
     <message>
         <location filename="../widgets/cards/EffectCardEditor.cpp" line="239"/>
         <source>Harmonics are made from the sound above this frequency; 0 Hz means the whole signal.</source>
-        <translation type="unfinished"></translation>
+        <translation>仅用高于此频率的信号成分生成谐波。设为 0 Hz 时，使用整个信号。</translation>
     </message>
     <message>
         <location filename="../widgets/cards/EffectCardEditor.cpp" line="241"/>
         <source>100% leaves the stereo image as it is, 0% is mono, and more than 100% widens it.</source>
-        <translation type="unfinished"></translation>
+        <translation>设为 100% 时保持原有的立体声宽度，设为 0% 时变为单声道，超过 100% 时声场变宽。</translation>
     </message>
     <message>
         <location filename="../widgets/cards/EffectCardEditor.cpp" line="243"/>
         <source>Only the sound above this frequency changes; 0 Hz means the whole signal.</source>
-        <translation type="unfinished"></translation>
+        <translation>仅调整此频率以上的立体声宽度。设为 0 Hz 时，调整整个信号的立体声宽度。</translation>
     </message>
 </context>
 <context>
@@ -1374,27 +1374,27 @@ Select a different file or change the device configuration.</source>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="51"/>
         <source>Contour</source>
-        <translation type="unfinished"></translation>
+        <translation>音色轮廓</translation>
     </message>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="54"/>
         <source>Bass shape</source>
-        <translation type="unfinished"></translation>
+        <translation>低频塑形</translation>
     </message>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="57"/>
         <source>Treble lift</source>
-        <translation type="unfinished"></translation>
+        <translation>高频提升</translation>
     </message>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="60"/>
         <source>Harmonics</source>
-        <translation type="unfinished"></translation>
+        <translation>谐波</translation>
     </message>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="63"/>
         <source>Stereo width</source>
-        <translation type="unfinished"></translation>
+        <translation>立体声宽度</translation>
     </message>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="69"/>
@@ -1594,7 +1594,7 @@ Select a different file or change the device configuration.</source>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="296"/>
         <source>Contour</source>
-        <translation type="unfinished"></translation>
+        <translation>音色轮廓</translation>
     </message>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="298"/>
@@ -1604,27 +1604,27 @@ Select a different file or change the device configuration.</source>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="310"/>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="314"/>
         <source>Effects</source>
-        <translation type="unfinished"></translation>
+        <translation>效果器</translation>
     </message>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="299"/>
         <source>Bass shape</source>
-        <translation type="unfinished"></translation>
+        <translation>低频塑形</translation>
     </message>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="302"/>
         <source>Treble lift</source>
-        <translation type="unfinished"></translation>
+        <translation>高频提升</translation>
     </message>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="305"/>
         <source>Harmonics</source>
-        <translation type="unfinished"></translation>
+        <translation>谐波</translation>
     </message>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="308"/>
         <source>Stereo width</source>
-        <translation type="unfinished"></translation>
+        <translation>立体声宽度</translation>
     </message>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="323"/>
@@ -1672,27 +1672,27 @@ Select a different file or change the device configuration.</source>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="52"/>
         <source>Lowers the mids and lifts the highs</source>
-        <translation type="unfinished"></translation>
+        <translation>衰减中频并提升高频</translation>
     </message>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="55"/>
         <source>Boosts the low end, deep or punchy</source>
-        <translation type="unfinished"></translation>
+        <translation>增强低频，让低音更深沉或更紧实</translation>
     </message>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="58"/>
         <source>Lifts the highs above a chosen frequency</source>
-        <translation type="unfinished"></translation>
+        <translation>增强高于所选频率的声音</translation>
     </message>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="61"/>
         <source>Adds even harmonics to the sound</source>
-        <translation type="unfinished"></translation>
+        <translation>为原始信号添加偶次谐波</translation>
     </message>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="64"/>
         <source>Widens or narrows the stereo image</source>
-        <translation type="unfinished"></translation>
+        <translation>加宽或收窄立体声声场</translation>
     </message>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="79"/>
