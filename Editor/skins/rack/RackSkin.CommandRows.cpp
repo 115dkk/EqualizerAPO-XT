@@ -33,7 +33,7 @@ QString unitLabel(const CommandRowInfo& info)
 		{ "channel", "CHANNEL" }, { "newchannel", "NEW CH" }, { "send", "SEND" }, { "device", "DEVICE" }, { "stage", "STAGE" },
 		{ "delay", "DELAY" }, { "convolution", "CONV" }, { "loudness", "LOUDNESS" },
 		{ "contour", "CONTOUR" }, { "bassshape", "BASS" }, { "treblelift", "TREBLE" },
-		{ "harmonics", "HARMONIC" }, { "stereowidth", "WIDTH" },
+		{ "harmonics", "HARMONICS" }, { "stereowidth", "STEREO" },
 		{ "comment", "NOTE" }, { "text", "AUX" }
 	};
 	for (const auto& entry : table)
@@ -76,6 +76,17 @@ QString RackSkin::cardHeaderStyle(const CommandRowInfo&, const SkinTokens&) cons
 	// The header strip is part of the painted faceplate; a transparent
 	// background lets the brushed metal, ears and LEDs show through.
 	return QStringLiteral("QWidget#FilterCardHeader { background: transparent; }");
+}
+
+BadgeTreatment RackSkin::badgeTreatment(const CommandRowInfo& info, const QString& typeColor,
+	const QString& badgeToken, const SkinTokens& tokens) const
+{
+	// The catalogue gives a command without a colour of its own a slate grey.
+	// This plate has no cold ink (docs/skins/rack.md, "do not"), and on the
+	// dark finish the slate sank into the steel: such a pictogram is printed
+	// in the ink of the plate's captions. A real type colour stays.
+	const bool colourless = QColor(typeColor).hslSaturationF() < 0.35F;
+	return ISkin::badgeTreatment(info, colourless ? tokens.mutedText : typeColor, badgeToken, tokens);
 }
 
 bool RackSkin::supportsRowMode() const

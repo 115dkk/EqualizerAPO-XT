@@ -593,6 +593,11 @@ QLabel#PreampCardCaption {
     color: @MUTED@; font-weight: 700;
     text-transform: uppercase; letter-spacing: 2px; font-size: 9pt;
 }
+/* A powered-down unit fades its engravings together, at the density of the
+   mode selectors, and its segments go dim rather than turn to panel ink. */
+QFrame#FilterCardRow[filterEnabled="false"] QLabel#AllPassCardCaption,
+QFrame#FilterCardRow[filterEnabled="false"] QLabel#EffectCardCaption,
+QFrame#FilterCardRow[filterEnabled="false"] QLabel#PreampCardCaption { color: #A99F8E; }
 /* Value readouts are LED display windows set into the plate: dark glass with
    lit green digits, even on the cream faceplate - as real hardware reads. */
 QLabel#EditableValue {
@@ -601,12 +606,20 @@ QLabel#EditableValue {
     padding: 4px 8px;
     font-family: @MONO_STACK@; font-weight: 700;
 }
+QFrame#FilterCardRow[filterEnabled="false"] QLabel#EditableValue { color: #2F6B4D; background: #14170F; }
 
 QLineEdit#EditableValueEditor {
     background: #11150F; color: #3ED68E; border: 1px solid @ACCENT@;
     border-radius: 2px; padding: 4px 8px;
     font-family: @MONO_STACK@; font-weight: 700;
 }
+/* An effect's window is cut to its reading: eight digits (-20.0 dB,
+   20000 Hz) and the bezel, one width for all five units, so the second
+   knob stands in one column from unit to unit. */
+EditableValue#EffectCardValue { min-width: 96px; max-width: 96px; }
+/* The two-way switch is as tall as a display window, so its caption is
+   engraved on the line of the knobs' captions. */
+SegmentedControl#EffectCardModeSegment { min-height: 29px; }
 /* ── Reference units (Include / Convolution / MultiConvolution / VST) ────
    The card body is a service face painted by RackReferenceCardView directly
    on the cream plate (bezel status lamp, engraved identity printing,
@@ -1435,3 +1448,8 @@ QFrame#FilterCardRow[inlineRow="true"] AudioKnob#EffectCardKnob,
 QFrame#FilterCardRow[inlineRow="true"] AudioKnob#AllPassCardWidthKnob {
     min-width: 66px; max-width: 66px; min-height: 66px; max-height: 66px;
 }
+/* Three effect instruments and the channel badges share one line, so the
+   window keeps its eight digits and gives up part of its bezel. */
+QFrame#FilterCardRow[inlineRow="true"] EditableValue#EffectCardValue { min-width: 80px; max-width: 80px; }
+QFrame#FilterCardRow[inlineRow="true"] EditableValue#EffectCardValue QLabel#EditableValue { padding: 4px 6px; }
+QFrame#FilterCardRow[inlineRow="true"] EditableValue#EffectCardValue QLineEdit#EditableValueEditor { padding: 4px 4px; }
