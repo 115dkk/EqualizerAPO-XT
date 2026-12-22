@@ -168,6 +168,36 @@ TEST_CASE(EffectFilterTests, secondHarmonicTracksSaturationAndBothHighPassCorner
 	harness.expectNear(level(steadySine(1000, 0.1, settings), 2000), -90.30, 0.1, "H2 through the From/2 block");
 }
 
+TEST_CASE(EffectFilterTests, driveIsTheLevelIntoTheGeneratorAndLeavesTheSignalAlone)
+{
+	// Small signals make a square law: 6 dB more drive is 12 dB more H2.
+	const double driven = level(steadySine(1000, 0.001, L"Amount=100 From=0 Drive=6dB"), 2000);
+	const double plain = level(steadySine(1000, 0.001), 2000);
+	harness.expectNear(driven - plain, 12.0, 0.05, "quiet passages gain two dB of H2 per dB of drive");
+	// Fourier coefficients of the even tanh for a sine 6 dB louder: -31.7 dBFS
+	// at -12 dBFS becomes the -28.2 dBFS of a -6 dBFS sine.
+	const auto period = steadySine(1000, std::pow(10.0, -12.0 / 20.0), L"Amount=100 From=0 Drive=6dB");
+	harness.expectNear(level(period, 2000), -28.2, 0.1, "drive saturates like a louder input");
+	harness.expectNear(level(period, 1000), -12.0, 0.001, "drive does not reach the fundamental");
+	harness.expect(mono(L"Harmonics", L"Amount=100 From=0 Drive=10000dB", impulse()) == impulse(),
+		"a drive that overflows bypasses the effect");
+}
+
+TEST_CASE(EffectFilterTests, aliasesStayUnderMinus45dBFSAtTheTopOfTheDriveKnob)
+{
+	// The worst case is a 19 kHz sine at -6 dBFS, which measures -47.5 dBFS.
+	// Doubling the oversampling would lower it at twice the processing time.
+	for (int khz : {5, 9, 11, 13, 15, 17, 19})
+	{
+		const auto period = steadySine(1000.0 * khz, std::pow(10.0, -6.0 / 20.0), L"Amount=100 From=0 Drive=6dB");
+		double worst = -300.0;
+		for (int bin = 1; bin < 20; ++bin)
+			if (bin != khz && bin % (2 * khz) != 0)
+				worst = std::max(worst, level(period, 1000.0 * bin));
+		harness.expect(worst < -45.0, "alias " + std::to_string(worst) + " dBFS for " + std::to_string(khz) + " kHz input");
+	}
+}
+
 TEST_CASE(EffectFilterTests, aliasesBelow20kHzStayUnderMinus60dBFS)
 {
 	for (int khz : {5, 9, 11, 13, 15, 17, 19})
@@ -254,7 +284,7 @@ TEST_CASE(EffectFilterTests, extremeSettingsRemainStableAcrossRatesAndBlockSizes
 	const Setting cases[] = {
 		{L"Contour", L"Amount=180 Frequency=22000"}, {L"BassShape", L"Amount=150"},
 		{L"BassShape", L"Mode=Punch Amount=150"}, {L"TrebleLift", L"Amount=180 Frequency=1e8"},
-		{L"Harmonics", L"Amount=180 From=1e8"}, {L"StereoWidth", L"Width=300 Above=1e8"}
+		{L"Harmonics", L"Amount=180 From=1e8 Drive=60dB"}, {L"StereoWidth", L"Width=300 Above=1e8"}
 	};
 	for (float rate : {8000.f, 11025.f, 22050.f, 44100.f, 48000.f, 96000.f, 192000.f, 384000.f})
 		for (const auto& setting : cases)

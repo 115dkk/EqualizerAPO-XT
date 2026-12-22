@@ -25,7 +25,8 @@ bool HarmonicsProcessor::prepare(const HarmonicsCommand& command, double rate, s
 		initial.source = highPass2(command.fromHz, 0.291, rate);
 	initial.dcBlock = highPass((std::max)(0.5 * command.fromHz, 20.0), rate * oversampling);
 	amount = command.amountPercent / 100.0;
-	if (!std::isfinite(amount) || !initial.source.stable() || !initial.dcBlock.stable())
+	drive = std::pow(10.0, command.driveDb / 20.0);
+	if (!std::isfinite(amount) || !std::isfinite(drive) || !initial.source.stable() || !initial.dcBlock.stable())
 	{
 		channels.clear();
 		return false;
@@ -41,10 +42,10 @@ double HarmonicsProcessor::Channel::shape(double value) noexcept
 	// -B*t^2 / (k*(1-B^2*t^2)). One tanh, no subtraction of nearly equal
 	// terms at low levels, and exactly zero for silence.
 	constexpr double bias = 0.3363755443363322; // tanh(0.35)
-	constexpr double drive = 4.0;
-	const double t = std::tanh(drive * value);
+	constexpr double steepness = 4.0;
+	const double t = std::tanh(steepness * value);
 	const double square = t * t;
-	return dcBlock.process(-bias * square / (drive * (1.0 - bias * bias * square)));
+	return dcBlock.process(-bias * square / (steepness * (1.0 - bias * bias * square)));
 }
 
 double HarmonicsProcessor::Channel::added(double input, unsigned factor) noexcept
@@ -75,7 +76,7 @@ void HarmonicsProcessor::process(double** output, double** input, unsigned frame
 		for (unsigned i = 0; i < frames; ++i)
 		{
 			const double dry = input[ch][i];
-			output[ch][i] = dry + amount * channels[ch].added(dry, oversampling);
+			output[ch][i] = dry + amount * channels[ch].added(drive * dry, oversampling);
 		}
 	}
 }

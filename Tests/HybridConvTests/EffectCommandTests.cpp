@@ -35,7 +35,7 @@ TEST_CASE(EffectCommandTests, missingSettingsKeepTheirDefaults)
 	check<ContourCommand>(L"Contour", L"", L"Amount=50% Frequency=3500Hz");
 	check<BassShapeCommand>(L"BassShape", L" ", L"Mode=Deep Amount=30%");
 	check<TrebleLiftCommand>(L"TrebleLift", L"", L"Amount=30% Frequency=8000Hz");
-	check<HarmonicsCommand>(L"Harmonics", L"", L"Amount=30% From=3000Hz");
+	check<HarmonicsCommand>(L"Harmonics", L"", L"Amount=30% Drive=0dB From=3000Hz");
 	check<StereoWidthCommand>(L"StereoWidth", L"", L"Width=130% Above=0Hz");
 }
 
@@ -44,7 +44,7 @@ TEST_CASE(EffectCommandTests, settingsIgnoreOrderAndCaseAndKeepValuesBeyondTheKn
 	check<ContourCommand>(L"Contour", L" FREQUENCY=12,5kHz\tamount=150,25 ", L"Amount=150.25% Frequency=12500Hz");
 	check<BassShapeCommand>(L"BassShape", L"Amount=123% mode=pUnCh", L"Mode=Punch Amount=123%");
 	check<TrebleLiftCommand>(L"TrebleLift", L"frequency=12345.6789123", L"Amount=30% Frequency=12345.67891Hz");
-	check<HarmonicsCommand>(L"Harmonics", L"FROM=0HZ Amount=0", L"Amount=0% From=0Hz");
+	check<HarmonicsCommand>(L"Harmonics", L"FROM=0HZ dRiVe=-7,5DB Amount=0", L"Amount=0% Drive=-7.5dB From=0Hz");
 	check<StereoWidthCommand>(L"StereoWidth", L"above=3,5KHZ WIDTH=250", L"Width=250% Above=3500Hz");
 }
 
@@ -60,6 +60,8 @@ TEST_CASE(EffectCommandTests, theFactoryReportsTheReasonForEachMalformedSetting)
 		{L"Contour", L"Frequency=-1", L"positive"}, {L"Contour", L"Frequency=5%", L"finite"},
 		{L"Harmonics", L"From=-1Hz", L"negative"}, {L"Harmonics", L"Amount=-1%", L"negative"},
 		{L"Harmonics", L"From=1e307kHz", L"finite"}, {L"Harmonics", L"Amount=nan", L"finite"},
+		{L"Harmonics", L"Drive=3%", L"dB"}, {L"Harmonics", L"Drive=inf", L"dB"},
+		{L"Harmonics", L"Drive=1 Amount=2 drive=1", L"more than once"}, {L"Contour", L"Drive=3dB", L"unknown"},
 		{L"StereoWidth", L"Above=-20", L"negative"}, {L"StereoWidth", L"Width=inf", L"finite"},
 		{L"StereoWidth", L"Width=-2", L"negative"}, {L"StereoWidth", L"Amount=50", L"unknown"}
 	};

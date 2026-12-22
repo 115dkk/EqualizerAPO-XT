@@ -8,11 +8,14 @@
 #include "stdafx.h"
 #include "filters/EffectCommands.h"
 
+#include <algorithm>
 #include <cmath>
+#include <functional>
+#include <initializer_list>
 #include <iomanip>
 #include <locale>
+#include <set>
 #include <sstream>
-#include <type_traits>
 #include <string>
 
 #include "parser/NumericText.h"
@@ -37,13 +40,35 @@ bool fail(wstring* error, const wstring& reason)
 	return false;
 }
 
-bool readValue(const wstring& key, wstring value, double& target, wstring* error)
+enum class Unit { Percent, Frequency, FrequencyOrZero, Decibel };
+
+// One Key=value setting of a command and where its value goes. The name is
+// spelled as serialize() writes it; lines match it in any case.
+struct Setting
 {
-	const bool percent = key == L"amount" || key == L"width";
+	const wchar_t* name;
+	Unit unit;
+	double* target;
+};
+
+bool readValue(const Setting& setting, wstring value, wstring* error)
+{
+	const wstring name = setting.name;
 	double scale = 1.0;
-	if (percent && value.ends_with(L'%'))
-		value.pop_back();
-	else if (!percent && value.ends_with(L"hz"))
+	const wchar_t* expected = L" must be a finite frequency in Hz or kHz";
+	if (setting.unit == Unit::Percent)
+	{
+		expected = L" must be a finite percentage";
+		if (value.ends_with(L'%'))
+			value.pop_back();
+	}
+	else if (setting.unit == Unit::Decibel)
+	{
+		expected = L" must be a finite number of dB";
+		if (value.ends_with(L"db"))
+			value.resize(value.size() - 2);
+	}
+	else if (value.ends_with(L"hz"))
 	{
 		value.resize(value.size() - 2);
 		if (value.ends_with(L'k'))
@@ -54,62 +79,58 @@ bool readValue(const wstring& key, wstring value, double& target, wstring* error
 	}
 	const auto parsed = numeric_text::parseNumber(value);
 	if (!parsed || !std::isfinite(*parsed * scale))
-		return fail(error, key + (percent ? L" must be a finite percentage" : L" must be a finite frequency in Hz or kHz"));
-	if (key == L"frequency" && *parsed <= 0.0)
-		return fail(error, L"Frequency must be positive");
-	if (*parsed < 0.0)
-		return fail(error, key + L" cannot be negative");
-	target = *parsed * scale;
+		return fail(error, name + expected);
+	if (setting.unit == Unit::Frequency && *parsed <= 0.0)
+		return fail(error, name + L" must be positive");
+	if (setting.unit != Unit::Decibel && *parsed < 0.0)
+		return fail(error, name + L" cannot be negative");
+	*setting.target = *parsed * scale;
 	return true;
 }
 
-// Each command has a percentage and either a frequency or the bass mode.
-// Parse into a fresh command, so missing fields keep defaults and a bad
-// line never leaves a caller with a mixture of old and new settings.
-template<class Command>
-bool parseSettings(const wstring& command, const wchar_t* expected, const wstring& text,
-	Command& out, wstring* error, const wchar_t* percentKey, double Command::*percent,
-	const wchar_t* otherKey, auto other)
+// Reads a line's settings into their targets. A command whose only other
+// setting is a word passes readWord, which answers whether it took the pair.
+bool readSettings(const wstring& text, std::initializer_list<Setting> settings, wstring* error,
+	const std::function<bool(const wstring& key, const wstring& value)>& readWord = nullptr)
 {
-	if (error)
-		error->clear();
-	if (command != expected)
-		return false;
-	Command parsed;
-	bool havePercent = false, haveOther = false;
-	std::wistringstream settings(text);
-	settings.imbue(std::locale::classic());
+	std::set<wstring> seen;
+	std::wistringstream line(text);
+	line.imbue(std::locale::classic());
 	wstring token;
-	while (settings >> token)
+	while (line >> token)
 	{
 		const auto equals = token.find(L'=');
 		if (equals == wstring::npos || equals == 0 || equals + 1 == token.size() || equals != token.rfind(L'='))
 			return fail(error, L"expected whitespace-separated key=value settings");
 		const wstring key = text::toLower(token.substr(0, equals));
 		const wstring value = text::toLower(token.substr(equals + 1));
-		if (key != percentKey && key != otherKey)
-			return fail(error, L"unknown setting: " + key);
-		bool& seen = key == percentKey ? havePercent : haveOther;
-		if (seen)
+		if (!seen.insert(key).second)
 			return fail(error, key + L" appears more than once");
-		seen = true;
-		if (key == percentKey)
+		const auto setting = std::find_if(settings.begin(), settings.end(),
+			[&key](const Setting& candidate) { return text::toLower(candidate.name) == key; });
+		if (setting != settings.end())
 		{
-			if (!readValue(key, value, parsed.*percent, error))
+			if (!readValue(*setting, value, error))
 				return false;
 		}
-		else if constexpr (std::is_same_v<Command, BassShapeCommand>)
-		{
-			if (value == L"deep")
-				parsed.*other = BassShapeCommand::Mode::Deep;
-			else if (value == L"punch")
-				parsed.*other = BassShapeCommand::Mode::Punch;
-			else
-				return fail(error, L"Mode must be Deep or Punch");
-		}
-		else if (!readValue(key, value, parsed.*other, error))
-			return false;
+		else if (!readWord || !readWord(key, value))
+			return fail(error, L"unknown setting: " + token);
 	}
+	return true;
+}
+
+// The shape every parse() below shares: decline a foreign command without a
+// reason, and replace out only by a line that was read completely.
+template<class Command, class Read>
+bool parseCommand(const wstring& command, const wchar_t* expected, Command& out, wstring* error, Read read)
+{
+	if (error)
+		error->clear();
+	if (command != expected)
+		return false;
+	Command parsed;
+	if (!read(parsed))
+		return false;
 	out = parsed;
 	return true;
 }
@@ -117,8 +138,10 @@ bool parseSettings(const wstring& command, const wchar_t* expected, const wstrin
 
 bool ContourCommand::parse(const std::wstring& command, const std::wstring& text, ContourCommand& out, std::wstring* error)
 {
-	return parseSettings(command, L"Contour", text, out, error, L"amount", &ContourCommand::amountPercent,
-		L"frequency", &ContourCommand::frequencyHz);
+	return parseCommand(command, L"Contour", out, error, [&](ContourCommand& parsed) {
+		return readSettings(text, {{L"Amount", Unit::Percent, &parsed.amountPercent},
+			{L"Frequency", Unit::Frequency, &parsed.frequencyHz}}, error);
+	});
 }
 
 std::wstring ContourCommand::serialize() const
@@ -128,8 +151,19 @@ std::wstring ContourCommand::serialize() const
 
 bool BassShapeCommand::parse(const std::wstring& command, const std::wstring& text, BassShapeCommand& out, std::wstring* error)
 {
-	return parseSettings(command, L"BassShape", text, out, error, L"amount", &BassShapeCommand::amountPercent,
-		L"mode", &BassShapeCommand::mode);
+	return parseCommand(command, L"BassShape", out, error, [&](BassShapeCommand& parsed) {
+		bool knownMode = true;
+		const auto readMode = [&](const std::wstring& key, const std::wstring& value) {
+			if (key != L"mode")
+				return false;
+			knownMode = value == L"deep" || value == L"punch";
+			parsed.mode = value == L"punch" ? Mode::Punch : Mode::Deep;
+			return true;
+		};
+		if (!readSettings(text, {{L"Amount", Unit::Percent, &parsed.amountPercent}}, error, readMode))
+			return false;
+		return knownMode || fail(error, L"Mode must be Deep or Punch");
+	});
 }
 
 std::wstring BassShapeCommand::serialize() const
@@ -139,8 +173,10 @@ std::wstring BassShapeCommand::serialize() const
 
 bool TrebleLiftCommand::parse(const std::wstring& command, const std::wstring& text, TrebleLiftCommand& out, std::wstring* error)
 {
-	return parseSettings(command, L"TrebleLift", text, out, error, L"amount", &TrebleLiftCommand::amountPercent,
-		L"frequency", &TrebleLiftCommand::frequencyHz);
+	return parseCommand(command, L"TrebleLift", out, error, [&](TrebleLiftCommand& parsed) {
+		return readSettings(text, {{L"Amount", Unit::Percent, &parsed.amountPercent},
+			{L"Frequency", Unit::Frequency, &parsed.frequencyHz}}, error);
+	});
 }
 
 std::wstring TrebleLiftCommand::serialize() const
@@ -150,19 +186,24 @@ std::wstring TrebleLiftCommand::serialize() const
 
 bool HarmonicsCommand::parse(const std::wstring& command, const std::wstring& text, HarmonicsCommand& out, std::wstring* error)
 {
-	return parseSettings(command, L"Harmonics", text, out, error, L"amount", &HarmonicsCommand::amountPercent,
-		L"from", &HarmonicsCommand::fromHz);
+	return parseCommand(command, L"Harmonics", out, error, [&](HarmonicsCommand& parsed) {
+		return readSettings(text, {{L"Amount", Unit::Percent, &parsed.amountPercent},
+			{L"Drive", Unit::Decibel, &parsed.driveDb},
+			{L"From", Unit::FrequencyOrZero, &parsed.fromHz}}, error);
+	});
 }
 
 std::wstring HarmonicsCommand::serialize() const
 {
-	return L"Amount=" + number(amountPercent) + L"% From=" + number(fromHz) + L"Hz";
+	return L"Amount=" + number(amountPercent) + L"% Drive=" + number(driveDb) + L"dB From=" + number(fromHz) + L"Hz";
 }
 
 bool StereoWidthCommand::parse(const std::wstring& command, const std::wstring& text, StereoWidthCommand& out, std::wstring* error)
 {
-	return parseSettings(command, L"StereoWidth", text, out, error, L"width", &StereoWidthCommand::widthPercent,
-		L"above", &StereoWidthCommand::aboveHz);
+	return parseCommand(command, L"StereoWidth", out, error, [&](StereoWidthCommand& parsed) {
+		return readSettings(text, {{L"Width", Unit::Percent, &parsed.widthPercent},
+			{L"Above", Unit::FrequencyOrZero, &parsed.aboveHz}}, error);
+	});
 }
 
 std::wstring StereoWidthCommand::serialize() const

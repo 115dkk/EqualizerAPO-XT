@@ -31,7 +31,7 @@ private:
 		double added(double input, unsigned factor) noexcept;
 	};
 	std::vector<Channel> channels;
-	double amount = 0.0;
+	double amount = 0.0, drive = 1.0;
 	unsigned oversampling = 1;
 };
 }

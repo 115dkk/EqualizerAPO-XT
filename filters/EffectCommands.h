@@ -9,11 +9,11 @@
 	any order, keys case-insensitive, a missing setting keeps the default given
 	here, and an empty line is all defaults.
 
-	Values stay in the units of the config line (percent, Hz), so a card can
-	show and write back exactly what was typed. parse() refuses what cannot be
-	read (unknown or repeated settings, no number, a negative or non-finite
-	value, a frequency of 0 where one is needed). A value beyond a card's knob
-	is kept, not refused and not clamped.
+	Values stay in the units of the config line (percent, Hz, dB), so a card
+	can show and write back exactly what was typed. parse() refuses what cannot
+	be read (unknown or repeated settings, no number, a non-finite value, a
+	negative percentage or frequency, a frequency of 0 where one is needed). A
+	value beyond a card's knob is kept, not refused and not clamped.
 */
 
 #pragma once
@@ -60,10 +60,13 @@ struct TrebleLiftCommand
 };
 
 // Adds even harmonics of what lies above From; the signal itself passes
-// untouched and undelayed. From=0Hz takes the whole signal.
+// untouched and undelayed. From=0Hz takes the whole signal. Drive is the level
+// into the harmonic generator only: raising it brings harmonics out of quieter
+// passages, while Amount scales whatever was generated.
 struct HarmonicsCommand
 {
 	double amountPercent = 30.0;
+	double driveDb = 0.0;
 	double fromHz = 3000.0;
 
 	bool changesNothing() const { return amountPercent == 0.0; }
