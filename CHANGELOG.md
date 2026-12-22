@@ -14,6 +14,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.111.0 — 2026-12-22
+
 - **Five effects can be added as cards of their own.** Contour lowers the mids
   and lifts the highs, Bass shape boosts the low end (Deep or Punch), Treble
   lift raises the highs above a chosen frequency, Harmonics adds even
