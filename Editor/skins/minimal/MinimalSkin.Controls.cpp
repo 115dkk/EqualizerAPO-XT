@@ -169,8 +169,14 @@ void MinimalSkin::paintKnob(QPainter& painter, const QRect& rect, const KnobStat
 		painter.drawLine(ruleX, cy - radius, ruleX, cy + radius);
 		if (state.bipolar)
 		{
+			// A longer graduation than the position tick, so it still shows
+			// on both sides of the tick when the value sits on it: at its
+			// centre a bipolar drum is not a unipolar one that is half way.
+			// A bare drum (the Filter card's) stands right against its
+			// caption, so there the mark keeps the tick's length.
+			const int detent = hasNumber ? 4 : 2;
 			painter.setPen(QPen(ink.secondary, 1));
-			painter.drawLine(ruleX - 2, cy, ruleX + 2, cy);
+			painter.drawLine(ruleX - detent, cy, ruleX + detent, cy);
 		}
 		const int positionY = cy + radius - qRound(state.ratio * 2.0 * radius);
 		painter.setPen(QPen(ink.travelled, 1));
@@ -221,7 +227,19 @@ void MinimalSkin::paintSegmentedControl(QPainter& painter, const SegmentedContro
 	painter.setRenderHint(QPainter::Antialiasing, false);
 	painter.setRenderHint(QPainter::TextAntialiasing, true);
 
-	const QRect rect = state.rect;
+	bool inList = false;
+	for (const QWidget* w = dynamic_cast<const QWidget*>(painter.device()); w != nullptr && !inList; w = w->parentWidget())
+		inList = w->objectName() == QLatin1String("FilterCardRow");
+
+	// In the list the field is the 24 px cap. A control the sheet holds taller
+	// stands on a line it shares with a figure (the effect cards' switch); the
+	// cap keeps 2 px off the line's foot there, which sets its words on the
+	// figure's baseline. The cells stay the control's own, so a click answers
+	// the word it is over.
+	constexpr int listCap = 24;
+	QRect rect = state.rect;
+	if (inList && rect.height() > listCap)
+		rect = QRect(rect.left(), rect.bottom() - 1 - listCap, rect.width(), listCap);
 	const QColor bodyInk(tokens.text);
 	const QColor secondary(tokens.mutedText);
 	const QColor inverted(tokens.surface);
@@ -346,14 +364,8 @@ void MinimalSkin::paintSegmentedControl(QPainter& painter, const SegmentedContro
 	// (5 to 6 delta-E), so there the hairline is the border grey taken 35 %
 	// toward the secondary ink, the list hairline of the light sheet.
 	QColor edge(tokens.border);
-	if (!skinIsDark(tokens))
-	{
-		bool inList = false;
-		for (const QWidget* w = dynamic_cast<const QWidget*>(painter.device()); w != nullptr && !inList; w = w->parentWidget())
-			inList = w->objectName() == QLatin1String("FilterCardRow");
-		if (inList)
-			edge = mixColor(QColor(tokens.border), QColor(tokens.mutedText), 0.35);
-	}
+	if (inList && !skinIsDark(tokens))
+		edge = mixColor(QColor(tokens.border), QColor(tokens.mutedText), 0.35);
 	painter.setPen(QPen(edge, 1));
 	painter.setBrush(Qt::NoBrush);
 	painter.drawRect(rect.adjusted(0, 0, -1, -1));
