@@ -24,25 +24,25 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
   `TrebleLift:`, `Harmonics:` and `StereoWidth:`. They are derived from
   DDALKKAK EQ by tetomikubobim (GPL version 3 or later); its bass compressor is
   not included.
-  [#674](https://github.com/115dkk/EqualizerAPO-XT/issues/674)
+  ([#685](https://github.com/115dkk/EqualizerAPO-XT/pull/685))
 - **Include is near the top when you add a filter.** It was the 28th entry, after
   every filter; now it stands second, right after Comment. The new effects and
   the Velvet decorrelator have a section of their own, Effects, and Velvet has
   its own icon instead of Convolution's. In the Matrix
   skin the General group is now first instead of last.
-  [#674](https://github.com/115dkk/EqualizerAPO-XT/issues/674)
+  ([#685](https://github.com/115dkk/EqualizerAPO-XT/pull/685))
 - **A switched-off card dims its values and captions too.** On cards with knobs,
   such as Preamp, Delay, All-pass and Send, the numbers or captions stayed as
   bright as on a running card. In Hardware Rack, two units had their engraved
   names cut to `SPATIALO` and `SUBWOOFE`; they now show whole words. Soft Lab
   shows a card's warning as plain text beside a coloured dot instead of a whole
   sentence in red.
-  [#674](https://github.com/115dkk/EqualizerAPO-XT/issues/674)
+  ([#685](https://github.com/115dkk/EqualizerAPO-XT/pull/685))
 - **In the Android beta, Hardware Rack's two-way toggle no longer cuts off its
   lower word.** The all-pass Order and the Hilbert direction toggles were
   affected. A switch that shares a line with a knob also stands level with it
   now, in every skin.
-  [#674](https://github.com/115dkk/EqualizerAPO-XT/issues/674)
+  ([#685](https://github.com/115dkk/EqualizerAPO-XT/pull/685))
 
 ## v2.110.0 — 2026-12-20
 
