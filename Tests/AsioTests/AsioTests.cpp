@@ -4170,6 +4170,7 @@ int main(int argc, char** argv)
 			"DriftResamplerTests",
 			"ReceiverKeepaliveTests",
 			"TailKeepaliveTests",
+			"AppSessionsTests",
 			"PrecisionTests",
 			"AsioTests",
 		});
