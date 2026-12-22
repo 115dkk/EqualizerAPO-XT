@@ -1705,7 +1705,7 @@ int SkinGallery::runCloseSaveTest()
 			// Answers the unsaved-changes prompt with Save, as the user did.
 			QTimer answer;
 			answer.setInterval(20);
-			QObject::connect(&answer, &QTimer::timeout, [&prompts]() {
+			QObject::connect(&answer, &QTimer::timeout, &answer, [&prompts]() {
 				QMessageBox* box = qobject_cast<QMessageBox*>(QApplication::activeModalWidget());
 				if (box == nullptr)
 					return;
@@ -2162,7 +2162,7 @@ int SkinGallery::runCloseSaveSweep(const QStringList& arguments)
 							}
 							QTimer answer;
 							answer.setInterval(15);
-							QObject::connect(&answer, &QTimer::timeout, [&prompts, &atPrompt, table]() {
+							QObject::connect(&answer, &QTimer::timeout, &answer, [&prompts, &atPrompt, table]() {
 								QMessageBox* box = qobject_cast<QMessageBox*>(QApplication::activeModalWidget());
 								if (box == nullptr)
 									return;
@@ -2327,7 +2327,7 @@ bool closeVstTestWindow(MainWindow& window, QMessageBox::StandardButton answer,
 {
 	QTimer answerTimer;
 	answerTimer.setInterval(20);
-	QObject::connect(&answerTimer, &QTimer::timeout, [&prompts, answer]() {
+	QObject::connect(&answerTimer, &QTimer::timeout, &answerTimer, [&prompts, answer]() {
 		QMessageBox* box = qobject_cast<QMessageBox*>(QApplication::activeModalWidget());
 		if (box == nullptr)
 			return;
@@ -2474,7 +2474,7 @@ int SkinGallery::runVstUntouchedTest()
 					QString modalProblem;
 					QTimer closeDialog;
 					closeDialog.setSingleShot(true);
-					QObject::connect(&closeDialog, &QTimer::timeout, [&dialogSeen, &modalProblem, moveFirst, moveGain]() {
+					QObject::connect(&closeDialog, &QTimer::timeout, &closeDialog, [&dialogSeen, &modalProblem, moveFirst, moveGain]() {
 						QWidget* modal = QApplication::activeModalWidget();
 						if (QDialog* dialog = qobject_cast<QDialog*>(modal))
 						{

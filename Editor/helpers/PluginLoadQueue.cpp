@@ -397,7 +397,7 @@ bool PluginLoadQueue::waitForPendingLoads(int timeoutMs)
 	QTimer deadline;
 	deadline.setSingleShot(true);
 	deadline.setTimerType(Qt::PreciseTimer);
-	QObject::connect(&deadline, &QTimer::timeout, [&expired]() { expired = true; });
+	QObject::connect(&deadline, &QTimer::timeout, &deadline, [&expired]() { expired = true; });
 	deadline.start(timeoutMs);
 	// A completion that brings the count to zero interrupts the dispatcher
 	// while this is set (wakePendingLoadWaiters); the loop then sees the

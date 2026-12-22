@@ -165,7 +165,7 @@ int SkinGallery::runInterfaceMenuTest()
 				// Unexpected questions are declined instead of hanging a headless run.
 				QTimer answer;
 				answer.setInterval(5);
-				QObject::connect(&answer, &QTimer::timeout, [&]() {
+				QObject::connect(&answer, &QTimer::timeout, &answer, [&]() {
 					QMessageBox* box = qobject_cast<QMessageBox*>(QApplication::activeModalWidget());
 					if (box == nullptr)
 						return;

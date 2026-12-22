@@ -24,6 +24,7 @@ namespace eapo::asio
 			const long remaining = refCount_.fetch_sub(1, std::memory_order_acq_rel) - 1;
 			if (remaining == 0)
 			{
+				// COM only, and not a pattern to copy: docs/CodeRules.md, section 2.
 				delete static_cast<Self*>(this);
 				return 0;
 			}

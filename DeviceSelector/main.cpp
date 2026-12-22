@@ -359,23 +359,25 @@ int runEndpointCommand(QApplication& app, bool install)
 	devices.append(info);
 	DeviceTestThread thread(nullptr, devices);
 	bool aborted = false;
-	QObject::connect(&thread, &DeviceTestThread::log, [](const QString& message) {
+	// Direct: these run on the test thread, as it emits them, so a line is
+	// printed when it happens. aborted is read after thread.wait().
+	QObject::connect(&thread, &DeviceTestThread::log, &thread, [](const QString& message) {
 		say(L"test: %s\n", reinterpret_cast<const wchar_t*>(plainText(message).utf16()));
-	});
-	QObject::connect(&thread, &DeviceTestThread::logError, [](const QString& message) {
+	}, Qt::DirectConnection);
+	QObject::connect(&thread, &DeviceTestThread::logError, &thread, [](const QString& message) {
 		say(L"test error: %s\n", reinterpret_cast<const wchar_t*>(plainText(message).utf16()));
-	});
-	QObject::connect(&thread, &DeviceTestThread::showErrorDialog, [](const QString& message) {
+	}, Qt::DirectConnection);
+	QObject::connect(&thread, &DeviceTestThread::showErrorDialog, &thread, [](const QString& message) {
 		say(L"test error: %s\n", reinterpret_cast<const wchar_t*>(plainText(message).utf16()));
-	});
-	QObject::connect(&thread, &DeviceTestThread::abort, [&aborted](const QString& message, int) {
+	}, Qt::DirectConnection);
+	QObject::connect(&thread, &DeviceTestThread::abort, &thread, [&aborted](const QString& message, int) {
 		aborted = true;
 		say(L"test aborted: %s\n", reinterpret_cast<const wchar_t*>(plainText(message).utf16()));
-	});
-	QObject::connect(&thread, &DeviceTestThread::setItemStatus, [](const QString& deviceGuid, bool postMix, ItemStatusType status) {
+	}, Qt::DirectConnection);
+	QObject::connect(&thread, &DeviceTestThread::setItemStatus, &thread, [](const QString& deviceGuid, bool postMix, ItemStatusType status) {
 		static const char* const names[] = {"waiting", "success", "warning", "error"};
 		say(L"test status: %s %hs %hs\n", reinterpret_cast<const wchar_t*>(deviceGuid.utf16()), postMix ? "post-mix" : "pre-mix", names[static_cast<int>(status)]);
-	});
+	}, Qt::DirectConnection);
 	QEventLoop loop;
 	QObject::connect(&thread, &DeviceTestThread::finished, &loop, &QEventLoop::quit);
 	thread.start();

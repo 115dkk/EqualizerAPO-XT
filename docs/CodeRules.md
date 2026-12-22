@@ -41,14 +41,24 @@ anything.
 
 - **No manual release at the end of a function.** A `CloseHandle`, `Release`,
   `sf_close`, `free` or `delete` written before a `return` is skipped by the
-  next early return someone adds, and by every exception.
+  next early return someone adds, and by every exception. The one exception is
+  a close whose failure has to be reported, because a destructor cannot report
+  it. `diagnostics/benchmark/ImpulseResponse.cpp` ends a finished file with
+  `sf_close(wav.release())` and checks the result. Until that line the handle
+  owns the file, so every earlier way out still closes it.
 - **No naked `new` and `delete`.** Use `std::make_unique`, a container, or a
-  value member. There are two exceptions, and both are still ownership by
-  type:
+  value member. There are three exceptions, and all three are still ownership
+  by type:
   - a filter is created with `makeFilter<T>(...)` (`engine/IFilter.h`), which
     allocates aligned memory and returns a `FilterPtr` whose deleter frees it;
   - a Qt widget is created with `new` and a parent, and the parent deletes it
-    (section 7).
+    (section 7);
+  - an object `std::make_unique` cannot build goes from `new` into its owner in
+    the same expression: a `std::unique_ptr` with its own deleter
+    (`VSTPluginInstancePtr(new VST2Instance(...))`) or a counted pointer
+    (`IPtr<T>::adopt(new T(...))`).
+
+  `delete this` is not one of them. See below.
 - **A raw pointer or a reference never owns.** It borrows something whose
   owner outlives the borrower. If a function takes ownership, it takes a
   `std::unique_ptr` (or the project's handle type) by value.
@@ -105,6 +115,31 @@ the kind you need is probably there.
 When an outside API fills an out-parameter, receive it straight into the
 owner (`ComPtr::put()`, `UniqueResource::put()` or the type's equivalent) so
 that no line exists where the resource is held by a bare variable.
+
+### `delete this` is tolerated, not recommended
+
+The COM objects written by hand here run `delete this` in `Release()` when
+their count reaches zero. This project does not recommend that. It is still
+there for one reason: to remove it, the reference counting, and in the APO the
+COM aggregation as well, would have to be rewritten on ATL. Most of these
+objects live in processes this project does not control, such as `audiodg.exe`
+or a DAW. Nobody can say beforehand where such a rewrite breaks, a mistake in
+the APO stops it from loading for every user, and automated tests cannot show
+that it is safe (see the comment on `INonDelegatingUnknown` in
+`EqualizerAPO/EqualizerAPO.h`). The risk is larger than the gain, so the code
+stays.
+
+- `delete this` belongs only in the `Release()` of a reference-counted COM or
+  VST3 object. It is not accepted anywhere else. VST3 objects have the same
+  shape because the SDK's `FUnknown` prescribes it.
+- The existing ones are not a precedent. Do not write another reference count
+  by hand: derive a new COM object from `eapo::asio::ComObject`
+  (`asio/ComObject.h`) and a new VST3 object from `VST3RefCounted`
+  (`vst/VST3RefCounted.h`). If neither fits, extend the base.
+- Do not move the existing ones to ATL as a cleanup. That is a piece of work of
+  its own, and it needs a plan for checking the result inside the real hosts.
+- Whoever uses such an object still owns it by type, with `winutil::ComPtr` or
+  the SDK's `IPtr`.
 
 ### Lifetime across threads
 
@@ -301,26 +336,27 @@ times). The rules are short.
   a whole file as rewritten because its line endings flipped cannot be
   reviewed and conflicts with every other open branch. It gets a change
   request, or the maintainer rewrites it.
-- **C and C++ sources are stored with LF.** `.gitattributes` marks `*.cpp`,
-  `*.h`, `*.c` and `*.hpp` as text, so git stores LF whatever your
-  `core.autocrlf` is, and your checkout gets what your own settings ask for.
-  You do not convert anything by hand.
-- **Every other file keeps the line endings it already has.** Project files
-  (`.vcxproj`, `.pro`, `.ui`, `.qrc`), style sheets, translation catalogues,
-  scripts and documents are not normalized by `.gitattributes`. Do not
-  convert them, and do not let a tool convert them.
-- **`EqualizerAPO/resource.h` is UTF-16** and is excluded from conversion.
-  Leave its encoding alone.
+- **Text is stored with LF, and git sees to it.** `.gitattributes` says
+  `* text=auto`, so git turns every text file into LF when it is added,
+  whatever your `core.autocrlf` is and whatever a tool saved. Your checkout
+  gets what your own settings ask for. You do not convert anything by hand.
+- **Shell scripts, patches and lock files are LF in the checkout too**
+  (`*.sh`, `*.patch`, `*.lock`): a shell reads them from a Windows checkout as
+  well. A new kind of file with the same need gets its own line in
+  `.gitattributes`.
+- **Two files stay out of the conversion.** `EqualizerAPO/resource.h` is
+  UTF-16, so leave its encoding alone. `android/capture-spike/gradlew.bat`
+  keeps the CRLF that Gradle generated.
 - **Do not add or remove a byte order mark** in a file you edit. New C++
   sources are ASCII where possible; a source without a BOM that holds other
   characters is read in the system code page by some tools.
 
-Tools that change line endings without telling you:
+git repairs line endings and nothing else. These can still change the encoding,
+the byte order mark or the indentation of a whole file without telling you:
 
-- `sed -i` in Git Bash rewrites a CRLF file with LF;
 - an editor set to normalize on save, or an `.editorconfig` from elsewhere;
-- a script that reads a file as text and writes it back (PowerShell
-  `Set-Content`, Python `open(..., 'w')` without `newline=''`);
+- a script that reads a file as text and writes it back (Windows PowerShell's
+  `Set-Content` saves in the system code page);
 - an AI agent that rewrites a whole file to change three lines.
 
 The last one happened here often enough that the maintainer's own agent
@@ -337,9 +373,9 @@ you are editing uses, and what its neighbours use for a new file. Do not
 re-indent lines you are not changing.
 
 Before you push, run `git diff --stat origin/main` and `git diff --check`. If
-a file you touched in one place shows hundreds of changed lines, the line
-endings moved. Restore the file and make the edit again with a tool that
-keeps them.
+a file you touched in one place shows hundreds of changed lines, a tool
+rewrote it. Restore the file and make the edit again with a tool that changes
+only what you meant to change.
 
 ## 7. Qt: common mistakes and how not to make them
 
@@ -376,7 +412,13 @@ A `QObject` with a parent is deleted by its parent.
   `deleteLater()`.
 - A lambda connected to a signal names a context object as the third
   argument: `connect(sender, &Sender::changed, this, [this] { ... });`.
-  Without it the lambda runs after `this` is gone.
+  Without it the connection lasts as long as the sender, and the lambda runs
+  after `this` is gone. The builds define `QT_NO_CONTEXTLESS_CONNECT`
+  (`common.pri`), so the form without a context does not compile.
+- The context also decides the thread: the lambda runs in the thread the
+  context object lives in. If it has to run on the thread that emits the
+  signal, say so with `Qt::DirectConnection`, as the device test's console
+  output in `DeviceSelector/main.cpp` does.
 
 ### Signal connections
 
@@ -397,8 +439,11 @@ governed by its document under [docs/skins/](skins/README.md).
   class. A widget with neither gets the default look in all five skins.
 - **A custom widget class needs `Q_OBJECT`** for a class selector to match
   it. Without the macro its class name is `QWidget`.
-- **No colours, fonts or pixel sizes in C++.** They belong to the skin's
-  sheet and tokens. A hard-coded colour is wrong in nine of the ten sheets.
+- **No colours, fonts or pixel sizes in widget code.** They belong to the
+  skin's sheet and tokens, and a widget asks for a token. The token values are
+  C++ themselves (`Editor/skins/SkinThemeData.cpp` and the skin's own folder),
+  and a command's colour comes from `FilterCommandCatalog`. A colour written
+  into a widget is wrong in nine of the ten sheets.
 - **Build a card from the parts the other cards use** (`EditableValue`,
   `AudioKnob`, `ChipRow`, `ScalarKnobCardEditor`,
   `ISkin::fieldCaption`). A bare `QSpinBox` gets only the sheet's general
