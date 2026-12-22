@@ -94,6 +94,11 @@ void FlatSkin::paintSegmentedControl(QPainter& painter, const SegmentedControlSt
 		const QFont& font = arrival > 0.5 ? chosenFont : restFont;
 		painter.setFont(font);
 		painter.setPen(mixColor(QColor(tokens.text), onAccent, arrival));
+		// Switched off, the chosen cell's fill has faded already. Its word
+		// faded on top of that stood at 1.7:1 and could not be read; it keeps
+		// its ink, as the word on a switched-off chip does (2.9:1).
+		if (!state.enabled)
+			painter.setOpacity(FlatPaint::disabledOpacity + (1.0 - FlatPaint::disabledOpacity) * arrival);
 		painter.drawText(cell, Qt::AlignCenter,
 			QFontMetricsF(font).elidedText(state.labels.at(i), Qt::ElideRight, int(qMax(8.0, cell.width() - 6.0))));
 	}

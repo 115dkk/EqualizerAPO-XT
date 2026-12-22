@@ -224,9 +224,10 @@ void FlatSkin::prepareCommandRow(const CommandRowInfo& info, QWidget* card, QWid
 		}
 	}
 
-	// A card's own message is a state said once: a lamp and a sentence. The
-	// messages are refusals (the engine skips the line), except Send's, which
-	// says what the line will do and asks for a look.
+	// A card's own message is a state said once: a lamp and a sentence. Every
+	// message but Send's says why the line does nothing (the engine refuses
+	// it, or Windows keeps the spatial sound to itself). Send's line works,
+	// and its message asks for a look.
 	if (!info.legacyRow && card != nullptr && body != nullptr)
 	{
 		const QColor lamp(info.kind() == FilterCardKind::Send ? tokens.warning : tokens.danger);

@@ -809,7 +809,7 @@ QLabel#CardValidationMessage {
 }
 QLabel#HilbertCaption, QLabel#VelvetCaption { color: @MUTED@; font-size: 10pt; }
 QLabel#HilbertReadout { color: @TEXT@; font-weight: 600; }
-/* Why a line is refused, or what a line will not do: a lamp and a sentence
+/* Why a line does nothing, or what it will not do: a lamp and a sentence
    (constitution rule 4). FlatSkin::prepareCommandRow puts the lamp in the
    padding; the sentence is in the body ink. */
 QLabel#CardValidationMessage { color: @TEXT@; padding-left: 16px; }
@@ -1034,13 +1034,15 @@ QFrame#FilterCardRow QWidget#MultiConvolutionCardEditor QToolButton#FilterCardIc
 /* ====================================================================
    Switched off, the names of the controls fade with the controls
    (constitution rule 6: off only fades). The knobs, fields and switches
-   already did; the captions over them stayed at full ink. A name select
+   already did; the captions over them, the Hilbert readings and Velvet's
+   "Advanced" button stayed at full ink. A name select
    is also disabled while it has a single name to offer, and then it names
    a live control: only a switched-off row fades it.
    ==================================================================== */
 QLabel#EffectCardCaption:disabled, QLabel#AllPassCardCaption:disabled,
 QLabel#PreampCardCaption:disabled, QLabel#IIRCardCaption:disabled, QLabel#IIRCardCoefficientCaption:disabled,
-QLabel#HilbertCaption:disabled, QLabel#VelvetCaption:disabled,
+QLabel#HilbertCaption:disabled, QLabel#HilbertReadout:disabled, QLabel#VelvetCaption:disabled,
+QToolButton#VelvetAdvancedToggle:disabled,
 QLabel#MultiConvolutionMappingCaption:disabled, QLabel#SendFieldCaption:disabled, QLabel#SendLatencyDefault:disabled,
 QLabel#DitherFieldCaption:disabled, QLabel#SpatialFieldCaption:disabled, QLabel#StageLaneCaption:disabled,
 QWidget#BiQuadFilterGUI QLabel:disabled,
