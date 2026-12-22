@@ -34,7 +34,7 @@ QString unitLabel(const CommandRowInfo& info)
 		{ "delay", "DELAY" }, { "convolution", "CONV" }, { "loudness", "LOUDNESS" },
 		{ "contour", "CONTOUR" }, { "bassshape", "BASS" }, { "treblelift", "TREBLE" },
 		{ "harmonics", "HARMONICS" }, { "stereowidth", "STEREO" },
-		{ "spatialobjects", "SPATIAL" }, { "subwooferrouting", "SUBWOOFER" },
+		{ "spatialobjects", "SPATIAL" }, { "subwooferrouting", "SUB" },
 		{ "comment", "NOTE" }, { "text", "AUX" }
 	};
 	for (const auto& entry : table)
