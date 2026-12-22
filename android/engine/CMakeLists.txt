@@ -26,6 +26,7 @@ endif()
 set(EAPO_ENGINE_SOURCES
     ${EAPO_ROOT}/asio/RateConverter.cpp
     ${EAPO_ROOT}/asio/RateConverter.h
+    ${EAPO_ROOT}/audio/ChannelPairs.cpp
     ${EAPO_ROOT}/audio/ChannelLayout.cpp
     ${EAPO_ROOT}/dsp/DelayLine.cpp
     ${EAPO_ROOT}/dsp/IrRateConversion.cpp
@@ -69,6 +70,15 @@ set(EAPO_ENGINE_SOURCES
     ${EAPO_ROOT}/filters/HilbertCommand.cpp
     ${EAPO_ROOT}/filters/HilbertFilter.cpp
     ${EAPO_ROOT}/filters/HilbertFilterFactory.cpp
+    ${EAPO_ROOT}/filters/EffectCommands.cpp
+    ${EAPO_ROOT}/filters/EffectFilterFactory.cpp
+    ${EAPO_ROOT}/filters/ToneEffectFilter.cpp
+    ${EAPO_ROOT}/filters/HarmonicsFilter.cpp
+    ${EAPO_ROOT}/filters/StereoWidthFilter.cpp
+    ${EAPO_ROOT}/filters/effects/EffectDesign.cpp
+    ${EAPO_ROOT}/filters/effects/ParallelTone.cpp
+    ${EAPO_ROOT}/filters/effects/HarmonicsProcessor.cpp
+    ${EAPO_ROOT}/filters/effects/HalfBand.cpp
     ${EAPO_ROOT}/filters/VelvetCommand.cpp
     ${EAPO_ROOT}/filters/VelvetFilter.cpp
     ${EAPO_ROOT}/filters/VelvetFilterFactory.cpp
@@ -317,6 +327,8 @@ set(HYBRID_CONV_TEST_SOURCES
     ${EAPO_ROOT}/Tests/HybridConvTests/DelayCommandTests.cpp
     ${EAPO_ROOT}/Tests/HybridConvTests/DeviceCommandTests.cpp
     ${EAPO_ROOT}/Tests/HybridConvTests/ExpressionCommandTests.cpp
+    ${EAPO_ROOT}/Tests/HybridConvTests/EffectCommandTests.cpp
+    ${EAPO_ROOT}/Tests/HybridConvTests/EffectFilterTests.cpp
     ${EAPO_ROOT}/Tests/HybridConvTests/FilterFactoryRegistryTests.cpp
     ${EAPO_ROOT}/Tests/HybridConvTests/GraphicEQCommandTests.cpp
     ${EAPO_ROOT}/Tests/HybridConvTests/HilbertVelvetTests.cpp

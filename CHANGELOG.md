@@ -14,6 +14,11 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+- **Five new effect commands** let you adjust the tonal balance (`Contour`),
+  shape the bass (`BassShape`), boost the highs (`TrebleLift`), add even
+  harmonics (`Harmonics`) or change the stereo width (`StereoWidth`). They are
+  adapted from DDALKKAK EQ. [#674](https://github.com/115dkk/EqualizerAPO-XT/issues/674)
+
 ## v2.110.0 — 2026-12-20
 
 - **The ASIO loopback channels have names that tell them apart.** REW lists

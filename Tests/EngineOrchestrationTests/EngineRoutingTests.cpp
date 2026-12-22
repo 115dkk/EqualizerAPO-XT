@@ -21,6 +21,7 @@
 
 #include "audio/io/SndfileRAII.h"
 #include "engine/ConfigLoadTrace.h"
+#include "filters/EffectFilterFactory.h"
 #include "Tests/WavFixtures.h"
 
 #include "EngineOrchestrationTestSupport.h"
@@ -134,6 +135,45 @@ struct RoutingTraceCollector : ConfigLoadTraceSink
 		return result;
 	}
 };
+}
+
+TEST_CASE(EngineOrchestrationTests, effectsRespectTheSelectionAndAddNoFixedDelay)
+{
+	const auto config = writeConfig(harness, L"effects-left.txt",
+		"Channel: L\nContour: Amount=50%\nBassShape: Mode=Deep\nTrebleLift: Amount=30%\n"
+		"Harmonics: From=0Hz\nStereoWidth: Width=0%\n");
+	FilterEngine engine;
+	initializeEngine(engine, 48000, 2, 256, config);
+	harness.expectEqual(engine.getRealLatency(), 0u, "the effects add no fixed delay");
+	std::vector<float> input(512), output(512);
+	input[38] = input[39] = 0.25f;
+	engine.process(output.data(), input.data(), 256);
+	harness.expect(std::abs(output[38]) > 0.01f && output[38] != 0.25f,
+		"the selected impulse changes at its original sample");
+	for (size_t i = 0; i < output.size(); ++i)
+		if (i < 38 || i % 2 != 0)
+			harness.expectEqual(output[i], input[i], "no pre-echo or change on the unselected channel");
+}
+
+TEST_CASE(EngineOrchestrationTests, harmonicsRunsOnlyDuringPlaybackAndDoesNotFreezeAnalysis)
+{
+	const auto config = writeConfig(harness, L"effects-analysis.txt", "Harmonics: Amount=100% From=0Hz\n");
+	for (bool analysis : {false, true})
+	{
+		FilterEngine engine;
+		engine.setAnalysisMode(analysis);
+		initializeEngine(engine, 48000, 2, 256, config);
+		EffectFilterFactory factory;
+		factory.initialize(&engine);
+		std::wstring command = L"Harmonics", parameters = L"Amount=100% From=0Hz";
+		const auto result = factory.createFilter(config, command, parameters);
+		harness.expect(result.kind == (analysis ? LineOutcome::Kind::Consumed : LineOutcome::Kind::Produced)
+			&& result.filters.empty() == analysis, "analysis consumes the command without installing a filter");
+		const auto output = processDcBlock(engine, 0.25f, 0.25f, 256);
+		const bool dry = std::all_of(output.begin(), output.end(), [](float x) { return x == 0.25f; });
+		harness.expectEqual(dry, analysis, "only the analysis impulse response omits harmonics");
+		harness.expect(!engine.usedFrozenDynamicAnalysis(), "no frozen response for harmonics");
+	}
 }
 
 // A Channel selector must route the following filter to the named channel

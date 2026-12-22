@@ -158,6 +158,7 @@ SOURCES += main.cpp\
 	guis/CopyFilterGUIForm.cpp \
 	guis/CopyFilterGUIRow.cpp \
 	helpers/GUIChannelHelper.cpp \
+	../audio/ChannelPairs.cpp \
 	../audio/ChannelLayout.cpp \
 	guis/DelayFilterGUI.cpp \
 	guis/DelayFilterGUIFactory.cpp \
@@ -296,6 +297,15 @@ SOURCES += main.cpp\
 	../filters/HilbertCommand.cpp \
 	../filters/HilbertFilter.cpp \
 	../filters/HilbertFilterFactory.cpp \
+	../filters/EffectCommands.cpp \
+	../filters/EffectFilterFactory.cpp \
+	../filters/ToneEffectFilter.cpp \
+	../filters/HarmonicsFilter.cpp \
+	../filters/StereoWidthFilter.cpp \
+	../filters/effects/EffectDesign.cpp \
+	../filters/effects/ParallelTone.cpp \
+	../filters/effects/HarmonicsProcessor.cpp \
+	../filters/effects/HalfBand.cpp \
 	../filters/VelvetCommand.cpp \
 	../filters/VelvetFilter.cpp \
 	../filters/VelvetFilterFactory.cpp \
@@ -632,6 +642,7 @@ HEADERS  += \
 	guis/CopyFilterGUIForm.h \
 	guis/CopyFilterGUIRow.h \
 	helpers/GUIChannelHelper.h \
+	../audio/ChannelPairs.h \
 	../audio/ChannelLayout.h \
 	../audio/SampleFormat.h \
 	../audio/SilenceLevel.h \
@@ -751,6 +762,15 @@ HEADERS  += \
 	../filters/HilbertCommand.h \
 	../filters/HilbertFilter.h \
 	../filters/HilbertFilterFactory.h \
+	../filters/EffectCommands.h \
+	../filters/EffectFilterFactory.h \
+	../filters/ToneEffectFilter.h \
+	../filters/HarmonicsFilter.h \
+	../filters/StereoWidthFilter.h \
+	../filters/effects/EffectDesign.h \
+	../filters/effects/ParallelTone.h \
+	../filters/effects/HarmonicsProcessor.h \
+	../filters/effects/HalfBand.h \
 	../filters/VelvetCommand.h \
 	../filters/VelvetFilter.h \
 	../filters/VelvetFilterFactory.h \

@@ -387,8 +387,14 @@ Pipe by Bio and is licensed under GPL version 3 or later; binaries that include
 it are distributed under GPL version 3 as well. The object capture reader in
 the same folder is derived from Native Spatial Pipe (Copyright 2026 BestGreed
 and Native Spatial Pipe contributors, Apache License 2.0) and is licensed under
-GPL version 3 or later too. Both texts are
-installed next to the program. The Subwoofer Routing DSP core and its VST3
+GPL version 3 or later too. Both GPL texts are installed next to the program.
+
+The implementations of `Contour`, `BassShape`, `TrebleLift`, `Harmonics` and
+`StereoWidth` in `filters/` are derived from DDALKKAK EQ (`engine/core/Vital`,
+Copyright 2026 tetomikubobim) and licensed under GPL version 3 or later
+(`GPL-3.0-or-later`).
+
+The Subwoofer Routing DSP core and its VST3
 plugin are MIT-licensed ([SubwooferRoutingCore/LICENSE](SubwooferRoutingCore/LICENSE)).
 
 ASIO is a trademark and software of Steinberg Media Technologies GmbH.

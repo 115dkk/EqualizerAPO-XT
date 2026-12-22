@@ -93,6 +93,8 @@
     <ClCompile Include="DelayCommandTests.cpp" />
     <ClCompile Include="DeviceCommandTests.cpp" />
     <ClCompile Include="ExpressionCommandTests.cpp" />
+    <ClCompile Include="EffectCommandTests.cpp" />
+    <ClCompile Include="EffectFilterTests.cpp" />
     <ClCompile Include="FilterFactoryRegistryTests.cpp" />
     <ClCompile Include="GraphicEQCommandTests.cpp" />
     <ClCompile Include="HilbertVelvetTests.cpp" />

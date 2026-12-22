@@ -68,6 +68,12 @@
     <ClCompile Include="ExpressionCommandTests.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="EffectCommandTests.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="EffectFilterTests.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="FilterFactoryRegistryTests.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>

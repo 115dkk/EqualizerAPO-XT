@@ -8,6 +8,11 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
 
 ## Unreleased
 
+- **DDALKKAK EQ를 바탕으로 효과 명령 다섯 가지를 추가했습니다.** `Contour`로
+  중음과 고음의 균형을 조절하고 `BassShape`로 저음을, `TrebleLift`로 고음을
+  강조할 수 있습니다. `Harmonics`로 짝수 배음을 추가하거나 `StereoWidth`로
+  스테레오 폭을 조절할 수도 있습니다. [#674](https://github.com/115dkk/EqualizerAPO-XT/issues/674)
+
 ## v2.110.0 — 2026-12-20
 
 - **ASIO 루프백 채널의 이름만 보고도 서로 구분할 수 있게 했습니다.** REW는

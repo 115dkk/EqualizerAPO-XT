@@ -26,7 +26,8 @@ using FilterFactoryCreator = std::unique_ptr<IFilterFactory>(*)();
 //
 // Both factories that handle "Filter ..." must keep IIR directly before
 // BiQuad. Changing a value here changes the runtime order, so keep the
-// numbering contiguous and intentional.
+// numbering contiguous and intentional. A priority allocated to a factory
+// in a parallel change may be left unused until the changes are combined.
 namespace FilterFactoryPriority
 {
 	constexpr int Device = 0;
@@ -51,6 +52,7 @@ namespace FilterFactoryPriority
 	constexpr int Send = 19;
 	constexpr int Dither = 20;
 	constexpr int SpatialObjects = 21;
+	constexpr int Effects = 23; // After Dynamics (priority 22).
 }
 
 class FilterFactoryRegistry

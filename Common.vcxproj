@@ -188,6 +188,15 @@
     <ClInclude Include="filters\HilbertCommand.h" />
     <ClInclude Include="filters\HilbertFilter.h" />
     <ClInclude Include="filters\HilbertFilterFactory.h" />
+    <ClInclude Include="filters\EffectCommands.h" />
+    <ClInclude Include="filters\EffectFilterFactory.h" />
+    <ClInclude Include="filters\ToneEffectFilter.h" />
+    <ClInclude Include="filters\HarmonicsFilter.h" />
+    <ClInclude Include="filters\StereoWidthFilter.h" />
+    <ClInclude Include="filters\effects\EffectDesign.h" />
+    <ClInclude Include="filters\effects\ParallelTone.h" />
+    <ClInclude Include="filters\effects\HarmonicsProcessor.h" />
+    <ClInclude Include="filters\effects\HalfBand.h" />
     <ClInclude Include="filters\VelvetCommand.h" />
     <ClInclude Include="filters\VelvetFilter.h" />
     <ClInclude Include="filters\VelvetFilterFactory.h" />
@@ -239,6 +248,7 @@
     <ClInclude Include="filters\VSTPluginFilterFactory.h" />
     <ClInclude Include="vst\AbstractLibrary.h" />
     <ClInclude Include="vst\aeffectx.h" />
+    <ClInclude Include="audio\ChannelPairs.h" />
     <ClInclude Include="audio\ChannelLayout.h" />
     <ClInclude Include="audio\SampleFormat.h" />
     <ClInclude Include="audio\SilenceLevel.h" />
@@ -421,6 +431,15 @@
     <ClCompile Include="filters\HilbertCommand.cpp" />
     <ClCompile Include="filters\HilbertFilter.cpp" />
     <ClCompile Include="filters\HilbertFilterFactory.cpp" />
+    <ClCompile Include="filters\EffectCommands.cpp" />
+    <ClCompile Include="filters\EffectFilterFactory.cpp" />
+    <ClCompile Include="filters\ToneEffectFilter.cpp" />
+    <ClCompile Include="filters\HarmonicsFilter.cpp" />
+    <ClCompile Include="filters\StereoWidthFilter.cpp" />
+    <ClCompile Include="filters\effects\EffectDesign.cpp" />
+    <ClCompile Include="filters\effects\ParallelTone.cpp" />
+    <ClCompile Include="filters\effects\HarmonicsProcessor.cpp" />
+    <ClCompile Include="filters\effects\HalfBand.cpp" />
     <ClCompile Include="filters\VelvetCommand.cpp" />
     <ClCompile Include="filters\VelvetFilter.cpp" />
     <ClCompile Include="filters\VelvetFilterFactory.cpp" />
@@ -471,6 +490,7 @@
     <ClCompile Include="filters\VSTPluginFilter.cpp" />
     <ClCompile Include="filters\VSTPluginFilterFactory.cpp" />
     <ClCompile Include="vst\AbstractLibrary.cpp" />
+    <ClCompile Include="audio\ChannelPairs.cpp" />
     <ClCompile Include="audio\ChannelLayout.cpp" />
     <ClCompile Include="filters\graphicEq\GainCurveIterator.cpp" />
     <ClCompile Include="services\registry\ClsidRegistration.cpp" />

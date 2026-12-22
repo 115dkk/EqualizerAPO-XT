@@ -78,6 +78,15 @@
     <ClInclude Include="filters\HilbertCommand.h"><Filter>filters</Filter></ClInclude>
     <ClInclude Include="filters\HilbertFilter.h"><Filter>filters</Filter></ClInclude>
     <ClInclude Include="filters\HilbertFilterFactory.h"><Filter>filters</Filter></ClInclude>
+    <ClInclude Include="filters\EffectCommands.h"><Filter>filters</Filter></ClInclude>
+    <ClInclude Include="filters\EffectFilterFactory.h"><Filter>filters</Filter></ClInclude>
+    <ClInclude Include="filters\ToneEffectFilter.h"><Filter>filters</Filter></ClInclude>
+    <ClInclude Include="filters\HarmonicsFilter.h"><Filter>filters</Filter></ClInclude>
+    <ClInclude Include="filters\StereoWidthFilter.h"><Filter>filters</Filter></ClInclude>
+    <ClInclude Include="filters\effects\EffectDesign.h"><Filter>filters\effects</Filter></ClInclude>
+    <ClInclude Include="filters\effects\ParallelTone.h"><Filter>filters\effects</Filter></ClInclude>
+    <ClInclude Include="filters\effects\HarmonicsProcessor.h"><Filter>filters\effects</Filter></ClInclude>
+    <ClInclude Include="filters\effects\HalfBand.h"><Filter>filters\effects</Filter></ClInclude>
     <ClInclude Include="filters\VelvetCommand.h"><Filter>filters</Filter></ClInclude>
     <ClInclude Include="filters\VelvetFilter.h"><Filter>filters</Filter></ClInclude>
     <ClInclude Include="filters\VelvetFilterFactory.h"><Filter>filters</Filter></ClInclude>
@@ -175,6 +184,7 @@
     <ClInclude Include="vst\aeffectx.h">
       <Filter>vst</Filter>
     </ClInclude>
+    <ClInclude Include="audio\ChannelPairs.h"><Filter>audio</Filter></ClInclude>
     <ClInclude Include="audio\ChannelLayout.h">
       <Filter>audio</Filter>
     </ClInclude>
@@ -612,6 +622,15 @@
     <ClCompile Include="filters\HilbertCommand.cpp"><Filter>filters</Filter></ClCompile>
     <ClCompile Include="filters\HilbertFilter.cpp"><Filter>filters</Filter></ClCompile>
     <ClCompile Include="filters\HilbertFilterFactory.cpp"><Filter>filters</Filter></ClCompile>
+    <ClCompile Include="filters\EffectCommands.cpp"><Filter>filters</Filter></ClCompile>
+    <ClCompile Include="filters\EffectFilterFactory.cpp"><Filter>filters</Filter></ClCompile>
+    <ClCompile Include="filters\ToneEffectFilter.cpp"><Filter>filters</Filter></ClCompile>
+    <ClCompile Include="filters\HarmonicsFilter.cpp"><Filter>filters</Filter></ClCompile>
+    <ClCompile Include="filters\StereoWidthFilter.cpp"><Filter>filters</Filter></ClCompile>
+    <ClCompile Include="filters\effects\EffectDesign.cpp"><Filter>filters\effects</Filter></ClCompile>
+    <ClCompile Include="filters\effects\ParallelTone.cpp"><Filter>filters\effects</Filter></ClCompile>
+    <ClCompile Include="filters\effects\HarmonicsProcessor.cpp"><Filter>filters\effects</Filter></ClCompile>
+    <ClCompile Include="filters\effects\HalfBand.cpp"><Filter>filters\effects</Filter></ClCompile>
     <ClCompile Include="filters\VelvetCommand.cpp"><Filter>filters</Filter></ClCompile>
     <ClCompile Include="filters\VelvetFilter.cpp"><Filter>filters</Filter></ClCompile>
     <ClCompile Include="filters\VelvetFilterFactory.cpp"><Filter>filters</Filter></ClCompile>
@@ -732,6 +751,7 @@
     <ClCompile Include="vst\AbstractLibrary.cpp">
       <Filter>vst</Filter>
     </ClCompile>
+    <ClCompile Include="audio\ChannelPairs.cpp"><Filter>audio</Filter></ClCompile>
     <ClCompile Include="audio\ChannelLayout.cpp">
       <Filter>audio</Filter>
     </ClCompile>
@@ -998,6 +1018,9 @@
     </Filter>
     <Filter Include="filters\subwooferRouting">
       <UniqueIdentifier>{79d2e3c6-5f68-4e60-9dbe-43972105c4b9}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="filters\effects">
+      <UniqueIdentifier>{332eaf39-13af-43a9-9e2c-2d50e31e9069}</UniqueIdentifier>
     </Filter>
     <Filter Include="filters\velvet">
       <UniqueIdentifier>{0ce9cc67-a2b9-4a19-bdd0-b467f8a5c2d4}</UniqueIdentifier>
