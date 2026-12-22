@@ -106,7 +106,6 @@ QWidget* EffectCardEditor::modeBlock()
 	block->setToolTip(tr("Deep is a wide lift around 50 Hz; Punch is smaller and reaches into the low mids."));
 	QVBoxLayout* layout = new QVBoxLayout(block);
 	layout->setContentsMargins(0, 0, 0, 0);
-	layout->setSpacing(6);
 	//: Caption over the Bass shape card's Deep/Punch switch.
 	QLabel* caption = makeCaption(block, { QStringLiteral("MODE"), tr("Mode") });
 	// Centred over the compact switch, as the all-pass card's Order is; the
@@ -128,6 +127,7 @@ QWidget* EffectCardEditor::modeBlock()
 		if (model.setMode(index == 1 ? BassShapeCommand::Mode::Punch : BassShapeCommand::Mode::Deep))
 			commit();
 	});
+	layout->setSpacing(segment->captionSpacing());
 	layout->addWidget(segment);
 	block->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Preferred);
 	return block;

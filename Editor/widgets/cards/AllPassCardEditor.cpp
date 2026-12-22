@@ -138,7 +138,6 @@ AllPassCardEditor::AllPassCardEditor(const BiQuadCommand& command, const QString
 		block->setObjectName(blockName);
 		QVBoxLayout* layout = new QVBoxLayout(block);
 		layout->setContentsMargins(0, 0, 0, 0);
-		layout->setSpacing(6);
 		QLabel* label = new QLabel(caption, block);
 		label->setObjectName(QStringLiteral("AllPassCardCaption"));
 		// Centred over the control it names. Left-aligned captions over compact
@@ -151,6 +150,7 @@ AllPassCardEditor::AllPassCardEditor(const BiQuadCommand& command, const QString
 		out = new SegmentedControl(block);
 		out->setObjectName(segmentName);
 		out->setLabels(labels);
+		layout->setSpacing(out->captionSpacing());
 		layout->addWidget(out);
 		// The block is only as wide as its widest child, so centring the
 		// caption centres it over the segment rather than over empty space.

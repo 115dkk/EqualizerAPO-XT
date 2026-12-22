@@ -38,6 +38,11 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
   shows a card's warning as plain text beside a coloured dot instead of a whole
   sentence in red.
   ([#685](https://github.com/115dkk/EqualizerAPO-XT/pull/685))
+- **Hardware Rack's two-way switches are larger.** The all-pass Order, Hilbert
+  direction, Velvet mode and Send Mix/Replace switches were so small that it was
+  hard to see which side was chosen. The lettering and the lever are bigger, and
+  the switch is about 1.6 times as tall.
+  ([#685](https://github.com/115dkk/EqualizerAPO-XT/pull/685))
 - **In the Android beta, Hardware Rack's two-way toggle no longer cuts off its
   lower word.** The all-pass Order and the Hilbert direction toggles were
   affected. A switch that shares a line with a knob also stands level with it

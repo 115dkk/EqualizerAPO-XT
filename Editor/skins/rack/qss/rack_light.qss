@@ -617,9 +617,11 @@ QLineEdit#EditableValueEditor {
    20000 Hz) and the bezel, one width for all five units, so the second
    knob stands in one column from unit to unit. */
 EditableValue#EffectCardValue { min-width: 96px; max-width: 96px; }
-/* The two-way switch is as tall as a display window, so its caption is
-   engraved on the line of the knobs' captions. */
-SegmentedControl#EffectCardModeSegment { min-height: 29px; }
+/* The upright toggle is taller than a display window, and its block is
+   centred in the row: the room above its caption puts the engraving back on
+   the line of the knobs' captions. */
+QWidget#EffectCardParamBlock[parameter="mode"] QLabel#EffectCardCaption { padding-top: 10px; }
+QWidget#AllPassCardOrderBlock QLabel#AllPassCardCaption { padding-top: 9px; }
 /* ── Reference units (Include / Convolution / MultiConvolution / VST) ────
    The card body is a service face painted by RackReferenceCardView directly
    on the cream plate (bezel status lamp, engraved identity printing,

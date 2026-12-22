@@ -32,6 +32,10 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
   `SUBWOOFE`로 잘려 있던 것도 고쳤습니다. Soft Lab은 카드의 경고 문장을 전부
   빨갛게 표시하는 대신, 보통 글자색으로 쓰고 앞에 색 점을 둡니다.
   ([#685](https://github.com/115dkk/EqualizerAPO-XT/pull/685))
+- **Hardware Rack의 두 갈래 스위치가 커졌습니다.** 올패스의 차수, 힐베르트의
+  방향, 벨벳의 모드, Send의 섞기와 바꾸기 스위치가 작아서 어느 쪽인지 알아보기
+  어려웠습니다. 글자와 레버를 키우고 높이를 약 1.6배로 늘렸습니다.
+  ([#685](https://github.com/115dkk/EqualizerAPO-XT/pull/685))
 - **Android 베타의 Hardware Rack에서 두 갈래 토글의 아래쪽 글자가 잘리지
   않습니다.** 올패스의 차수와 힐베르트의 방향 토글이 이 문제를 겪고 있었습니다.
   노브와 같은 줄에 놓인 스위치가 위로 떠 있던 것도 다른 스킨까지 함께
