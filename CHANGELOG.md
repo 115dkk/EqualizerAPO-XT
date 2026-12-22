@@ -35,6 +35,11 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
   bright as on a running card. In Hardware Rack, two units had their engraved
   names cut to `SPATIALO` and `SUBWOOFE`; they now show whole words.
   [#674](https://github.com/115dkk/EqualizerAPO-XT/issues/674)
+- **In the Android beta, Hardware Rack's two-way toggle no longer cuts off its
+  lower word.** The all-pass Order and the Hilbert direction toggles were
+  affected. A switch that shares a line with a knob also stands level with it
+  now, in every skin.
+  [#674](https://github.com/115dkk/EqualizerAPO-XT/issues/674)
 
 ## v2.110.0 — 2026-12-20
 

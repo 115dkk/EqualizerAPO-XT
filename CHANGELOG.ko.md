@@ -29,6 +29,11 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
   남아 있었습니다. Hardware Rack에서는 두 카드의 이름이 `SPATIALO`,
   `SUBWOOFE`로 잘려 있던 것도 고쳤습니다.
   [#674](https://github.com/115dkk/EqualizerAPO-XT/issues/674)
+- **Android 베타의 Hardware Rack에서 두 갈래 토글의 아래쪽 글자가 잘리지
+  않습니다.** 올패스의 차수와 힐베르트의 방향 토글이 이 문제를 겪고 있었습니다.
+  노브와 같은 줄에 놓인 스위치가 위로 떠 있던 것도 다른 스킨까지 함께
+  고쳤습니다.
+  [#674](https://github.com/115dkk/EqualizerAPO-XT/issues/674)
 
 ## v2.110.0 — 2026-12-20
 
