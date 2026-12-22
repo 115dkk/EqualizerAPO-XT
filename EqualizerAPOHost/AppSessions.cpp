@@ -59,7 +59,7 @@ namespace eapo::host
 			{
 				const ULONG remaining = references_.fetch_sub(1, std::memory_order_acq_rel) - 1;
 				if (remaining == 0)
-					delete this;
+					delete this; // COM only, and not a pattern to copy: docs/CodeRules.md, section 2.
 				return remaining;
 			}
 

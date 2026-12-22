@@ -208,8 +208,7 @@ time.
 - C++ sources are UTF-8 (the build passes `/utf-8`). Keep new code and
   comments to ASCII where you can, and do not add or remove a byte order mark
   in a file you edit. Leave the line endings to git: the repository
-  stores sources with LF, and a checkout gets the line endings your own git
-  settings ask for (`core.autocrlf`). `.gitattributes` marks the sources as
-  text, so a file you saved with CRLF is still stored with LF when you commit
-  it.
+  stores text with LF, and a checkout gets the line endings your own git
+  settings ask for (`core.autocrlf`). `.gitattributes` covers every text file,
+  so one you saved with CRLF is still stored with LF when you commit it.
 - A single compiler warning or cppcheck finding fails CI.

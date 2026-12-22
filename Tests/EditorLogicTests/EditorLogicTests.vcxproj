@@ -61,7 +61,7 @@
        (audit #275 D1/TD-20); only the Qt-specific pieces remain here. -->
   <ItemDefinitionGroup>
     <ClCompile>
-      <PreprocessorDefinitions>UNICODE;_UNICODE;QT_CORE_LIB;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>UNICODE;_UNICODE;QT_CORE_LIB;QT_NO_CONTEXTLESS_CONNECT;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <Link>
       <AdditionalDependencies>UIAutomationCore.lib;Dbghelp.lib;Qt6Core.lib;Qt6Gui.lib;Qt6Widgets.lib;%(AdditionalDependencies)</AdditionalDependencies>

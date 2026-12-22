@@ -7,6 +7,11 @@
 # The C++ standard mode is set once here for both Qt applications.
 CONFIG += c++20
 
+# A connection to a lambda has to name a context object (docs/CodeRules.md,
+# section 7). Without this Qt accepts the form that runs the lambda after the
+# object it captured is gone.
+DEFINES += QT_NO_CONTEXTLESS_CONNECT
+
 # The switches the MSBuild products get from their .vcxproj and
 # Directory.Build.props: control-flow guard, the SDL checks, and warnings as
 # errors. The Qt applications compiled the same engine sources without any of

@@ -111,7 +111,7 @@ bool seamHasKeyboardParity(FilterInsertSeam& accessibilitySeam, int& seamActivat
 {
 	int* const activations = &seamActivations;
 	QObject::connect(&accessibilitySeam, &FilterInsertSeam::activated,
-		[activations]() { (*activations)++; });
+		&accessibilitySeam, [activations]() { (*activations)++; });
 	QKeyEvent activateSeam(QEvent::KeyPress, Qt::Key_Space, Qt::NoModifier);
 	QApplication::sendEvent(&accessibilitySeam, &activateSeam);
 	if (accessibilitySeam.focusPolicy() != Qt::StrongFocus || seamActivations != 1
