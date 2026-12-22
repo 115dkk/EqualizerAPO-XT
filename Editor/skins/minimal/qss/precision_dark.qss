@@ -634,11 +634,13 @@ QLineEdit#EditableValueEditor {
    The two-way switch is a column of the same width: the knob after it stands
    where every second knob stands, and the mark's travel is the column's half,
    whatever the words are. Its caption is set from the left like every caption
-   here, on the box's edge. Its line is the figure's 35 px and the field in it
-   the list's 24 px cap (MinimalSkin::paintSegmentedControl), so caption and
-   word share the lines of the caption and the figure beside them. */
+   here, on the box's edge, and so is the all-pass card's Order. Its line is
+   the figure's 35 px and the field in it the list's 24 px cap
+   (MinimalSkin::paintSegmentedControl), so caption and word share the lines
+   of the caption and the figure beside them. */
 EditableValue#EffectCardValue { min-width: 96px; max-width: 96px; }
 QFrame#FilterCardRow[inlineRow="true"] EditableValue#EffectCardValue { min-width: 80px; max-width: 88px; }
+QWidget#AllPassCardOrderBlock QLabel#AllPassCardCaption,
 QWidget#EffectCardParamBlock[parameter="mode"] QLabel#EffectCardCaption {
     padding-left: 0; qproperty-alignment: 'AlignLeft | AlignVCenter';
 }
@@ -1211,7 +1213,9 @@ QFrame#FilterCardRow[inlineRow="true"] QComboBox[filterSelector="true"] {
 /* The Preamp, Delay and all-pass drums are 74 px boxes in their cards; in
    a row they take the Filter drums' 66 px height and 64 px width, so those
    lines are as tall as a Filter line. The 45 px drum, its travel rule and
-   the 14 px hover readout of a bare drum still fit. */
+   the 14 px hover readout of a bare drum still fit. An effect line that runs
+   out of width gives its drums up to 14 px, as a Filter line does: the
+   travel rule folds and the figure stays. */
 QFrame#FilterCardRow[inlineRow="true"] AudioKnob#PreampCardKnob,
 QFrame#FilterCardRow[inlineRow="true"] AudioKnob#DelayCardKnob,
 QFrame#FilterCardRow[inlineRow="true"] AudioKnob#SendLatencyKnob,
@@ -1220,6 +1224,7 @@ QFrame#FilterCardRow[inlineRow="true"] AudioKnob#EffectCardKnob,
 QFrame#FilterCardRow[inlineRow="true"] AudioKnob#AllPassCardWidthKnob {
     min-width: 64px; max-width: 64px; min-height: 66px; max-height: 66px;
 }
+QFrame#FilterCardRow[inlineRow="true"] AudioKnob#EffectCardKnob { min-width: 50px; }
 /* Hover is one background step above what the part stands on. In a card
    the editor's parts stand on the body strip and their hover is the card
    step; in a row they stand on the frame, which already rises to the

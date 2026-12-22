@@ -170,13 +170,15 @@ void MinimalSkin::paintKnob(QPainter& painter, const QRect& rect, const KnobStat
 		if (state.bipolar)
 		{
 			// A longer graduation than the position tick, so it still shows
-			// on both sides of the tick when the value sits on it: at its
-			// centre a bipolar drum is not a unipolar one that is half way.
+			// past the tick when the value sits on it: at its centre a
+			// bipolar drum is not a unipolar one that is half way. It is
+			// longer on the outside only. Toward the drum it would run into
+			// the rim's index tick, and the two would print as one line.
 			// A bare drum (the Filter card's) stands right against its
 			// caption, so there the mark keeps the tick's length.
-			const int detent = hasNumber ? 4 : 2;
+			const int outside = hasNumber ? 4 : 2;
 			painter.setPen(QPen(ink.secondary, 1));
-			painter.drawLine(ruleX - detent, cy, ruleX + detent, cy);
+			painter.drawLine(ruleX - 2, cy, ruleX + outside, cy);
 		}
 		const int positionY = cy + radius - qRound(state.ratio * 2.0 * radius);
 		painter.setPen(QPen(ink.travelled, 1));
