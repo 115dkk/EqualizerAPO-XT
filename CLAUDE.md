@@ -48,7 +48,7 @@ EqualizerAPO-XT는 Windows용 시스템 전체 이퀄라이저인 Equalizer APO 
 - `libHybridConv-0.1.1/`: convolution 처리에 쓰는 libHybridConv 코드와 Equalizer APO 연결 코드입니다.
 - `Setup/`: 설치 시 함께 들어가는 기본 설정 파일입니다.
 - `.github/workflows/build.yml`: CI 빌드와 설치 파일 생성 파이프라인입니다.
-- `.github/workflows/android.yml`: Android 엔진과 세션, VST runtime, Editor APK를 빌드하고 Linux 호스트에서 엔진 스위트를 돌리는 파이프라인입니다. 모든 PR에서 실행됩니다.
+- `.github/workflows/android.yml`: Android 엔진과 세션, VST runtime, Editor APK를 빌드하고 Linux 호스트에서 엔진 스위트를 돌리는 파이프라인입니다. 문서만 바꾼 PR이 아니면 모든 PR에서 빌드합니다.
 - `version.h`: 릴리스 버전의 기준 파일입니다.
 - `TECH_DEBT_AUDIT.md`: 격주 감사가 끝날 때마다 CI가 커밋하는 최신 기술 부채 감사입니다. 다음 감사가 이 파일을 기준 결과로 읽으므로 손으로 고치지 않습니다.
 - `uncrustify.cfg`, `reformat.bat`: C/C++ 코드 포맷 기준과 실행 스크립트입니다.
@@ -137,7 +137,7 @@ CI가 실행하는 스위트 목록은 `Build-Solution.ps1 -PlanOnly`의 `Runtim
 
 ### CI
 
-CI는 x64 `sse2`, `avx`, `avx2`, `avx512`, `avx10_1`, ARM64 `neon` 조합을 빌드하고 산출물과 설치 파일을 업로드합니다. PR에서는 AVX2만 빌드하고, `main` push에서는 버전이 올라갈 때만 전체 조합을 빌드합니다. 버전이 오르지 않는 push(docs/ci/chore/refactor 등)는 새 릴리스를 만들 수 없으므로 빌드 매트릭스 자체를 건너뜁니다. 그런 push에 전체 빌드가 필요하면 `gh workflow run build.yml`(workflow_dispatch)로 직접 실행합니다.
+CI는 x64 `sse2`, `avx`, `avx2`, `avx512`, `avx10_1`, ARM64 `neon` 조합을 빌드하고 산출물과 설치 파일을 업로드합니다. PR에서는 AVX2만 빌드하고, 문서만 바꾼 PR은 빌드하지 않습니다(판정은 `.github/scripts/Get-ChangeScope.ps1`). `main` push에서는 버전이 올라갈 때만 전체 조합을 빌드합니다. 버전이 오르지 않는 push(docs/ci/chore/refactor 등)는 새 릴리스를 만들 수 없으므로 빌드 매트릭스 자체를 건너뜁니다. 그런 push에 전체 빌드가 필요하면 `gh workflow run build.yml`(workflow_dispatch)로 직접 실행합니다.
 
 `main`에 push되면 CI가 모든 변형 빌드를 끝낸 뒤 GitHub Release를 만듭니다. Release에는 Velopack으로 감싼 설치 파일과 `git archive`로 만든 소스 코드 zip이 올라갑니다. Velopack Release job은 빌드 산출물을 payload로 삼아 패키징합니다.
 
