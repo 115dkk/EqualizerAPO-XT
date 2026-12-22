@@ -28,7 +28,8 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
 - **꺼진 카드의 값과 이름이 함께 흐려집니다.** 프리앰프, 딜레이, 올패스,
   Send처럼 노브가 있는 카드는 전원을 꺼도 숫자나 캡션이 켜져 있을 때처럼 밝게
   남아 있었습니다. Hardware Rack에서는 두 카드의 이름이 `SPATIALO`,
-  `SUBWOOFE`로 잘려 있던 것도 고쳤습니다.
+  `SUBWOOFE`로 잘려 있던 것도 고쳤습니다. Soft Lab은 카드의 경고 문장을 전부
+  빨갛게 표시하는 대신, 보통 글자색으로 쓰고 앞에 색 점을 둡니다.
   [#674](https://github.com/115dkk/EqualizerAPO-XT/issues/674)
 - **Android 베타의 Hardware Rack에서 두 갈래 토글의 아래쪽 글자가 잘리지
   않습니다.** 올패스의 차수와 힐베르트의 방향 토글이 이 문제를 겪고 있었습니다.

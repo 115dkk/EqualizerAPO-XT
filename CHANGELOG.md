@@ -34,7 +34,9 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 - **A switched-off card dims its values and captions too.** On cards with knobs,
   such as Preamp, Delay, All-pass and Send, the numbers or captions stayed as
   bright as on a running card. In Hardware Rack, two units had their engraved
-  names cut to `SPATIALO` and `SUBWOOFE`; they now show whole words.
+  names cut to `SPATIALO` and `SUBWOOFE`; they now show whole words. Soft Lab
+  shows a card's warning as plain text beside a coloured dot instead of a whole
+  sentence in red.
   [#674](https://github.com/115dkk/EqualizerAPO-XT/issues/674)
 - **In the Android beta, Hardware Rack's two-way toggle no longer cuts off its
   lower word.** The all-pass Order and the Hilbert direction toggles were
