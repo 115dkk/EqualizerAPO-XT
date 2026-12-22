@@ -1196,14 +1196,16 @@ QLineEdit#EditableValueEditor {
    card, and the first column is the parameter the card is about (rule 3).
    With the 24 px the layout keeps between them a column repeats every eight
    pitches (192 = knob 74 + 14 + value 80 + 24). The value cell holds
-   "20000 Hz" and does not stretch; what it opens into starts at the same
-   pixel as the reading. The rows' narrower column is in the Modern rows
+   "20000 Hz" and does not stretch. It has no padding on the right, so a
+   hand-written value past the knob's range ("-100.0 dB", "192000 Hz") keeps
+   its ninth character whole. What it opens into starts at the same pixel as
+   the reading. The rows' narrower column is in the Modern rows
    block. A caption token has to fit the value cell: seven letters. */
 QWidget#EffectCardValue {
     min-width: 80px; max-width: 80px;
 }
 QWidget#EffectCardValue QLabel#EditableValue {
-    padding: 2px 6px;
+    padding: 2px 0 2px 6px;
     qproperty-indent: 0;
 }
 QWidget#EffectCardValue QLineEdit#EditableValueEditor {
@@ -2014,18 +2016,18 @@ QFrame#FilterCardRow[inlineRow="true"] AudioKnob#EffectCardKnob,
 QFrame#FilterCardRow[inlineRow="true"] AudioKnob#AllPassCardWidthKnob {
     min-width: 66px; max-width: 66px; min-height: 66px; max-height: 66px;
 }
-/* The effect cards' column in a row: seven pitches (168 = knob 54 + 14 +
-   value 76 + 24), so three parameters stand beside a channel scope at
+/* The effect cards' column in a row: seven pitches (168 = knob 52 + 14 +
+   value 78 + 24), so three parameters stand beside a channel scope at
    960 px. The LED ring keeps its 38 px face, which the 66 px height sets;
    only the empty air beside it goes. */
 QFrame#FilterCardRow[inlineRow="true"] AudioKnob#EffectCardKnob {
-    min-width: 54px; max-width: 54px;
+    min-width: 52px; max-width: 52px;
 }
 QFrame#FilterCardRow[inlineRow="true"] QWidget#EffectCardValue {
-    min-width: 76px; max-width: 76px;
+    min-width: 78px; max-width: 78px;
 }
 QFrame#FilterCardRow[inlineRow="true"] QWidget#EffectCardValue QLabel#EditableValue {
-    padding: 2px 4px;
+    padding: 2px 0 2px 4px;
 }
 QFrame#FilterCardRow[inlineRow="true"] QWidget#EffectCardValue QLineEdit#EditableValueEditor {
     padding: 2px 2px;

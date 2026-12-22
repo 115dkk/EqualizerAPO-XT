@@ -146,8 +146,11 @@ void MatrixSkin::paintKnob(QPainter& painter, const QRect& rect, const KnobState
 			const QRect cellRect(rect.center().x() - cellWidth / 2,
 				rect.bottom() - MatrixMetrics::knobCellHeight + 1, cellWidth, MatrixMetrics::knobCellHeight - 1);
 			painter.setFont(monoFont);
+			// On a cancelled card this copy takes the value cell's dead ink:
+			// the cell is the authority (rule 5), and at full muted ink the
+			// copy read stronger than the cell beside it.
 			if (!state.enabled)
-				painter.setPen(QColor(mutedColor));
+				painter.setPen(withAlpha(mutedColor, 140));
 			else if (state.dragging || state.hovered)
 				painter.setPen(accentColor);
 			else
@@ -296,8 +299,10 @@ void MatrixSkin::paintSegmentedControl(QPainter& painter, const SegmentedControl
 		// squeezed.
 		QFont cellFont(tokens.monoFontFamily);
 		cellFont.setPointSizeF(8.5);
+		// No added tracking: half a pixel on the mono face's whole-pixel
+		// advance put the letters at 7 and 8 px in turn, and DEEP read as
+		// "DE EP".
 		cellFont.setWeight(QFont::DemiBold);
-		cellFont.setLetterSpacing(QFont::AbsoluteSpacing, 0.5);
 		painter.setFont(cellFont);
 		const QFontMetrics cellMetrics(cellFont);
 		const auto drawLabels = [&](bool lit) {
