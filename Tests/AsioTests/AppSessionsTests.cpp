@@ -154,7 +154,9 @@ TEST_CASE(AppSessionsTests, testWatchingForDaysLeavesNothingInTheAudioService)
 
 TEST_CASE(AppSessionsTests, testFirstQuerySeesEverySession)
 {
+	// Both outlive the watcher, which unregisters from the last one it opened.
 	FakeManager manager;
+	FakeManager own;
 	manager.add(AudioSessionStateActive);
 	eapo::host::AppSessions watched;
 	harness.expectEqual(watched.open(&manager), S_OK, "the endpoint is watched");
@@ -162,7 +164,6 @@ TEST_CASE(AppSessionsTests, testFirstQuerySeesEverySession)
 	manager.add(AudioSessionStateInactive);
 	harness.expect(otherActive(watched), "the session that was there from the start is in the list as well");
 
-	FakeManager own;
 	own.add(AudioSessionStateActive, GetCurrentProcessId());
 	harness.expectEqual(watched.open(&own), S_OK, "another endpoint is watched");
 	harness.expectFalse(otherActive(watched), "the host's own stream is not another application");
