@@ -139,6 +139,7 @@
     <ClCompile Include="SpatialObjectsCardModelTests.cpp" />
     <ClCompile Include="ChipSheetTests.cpp" />
     <ClCompile Include="LogKnobScaleTests.cpp" />
+    <ClCompile Include="SkinSheets.cpp" />
     <ClCompile Include="SpatialFieldRefreshTests.cpp" />
     <ClCompile Include="RoutingModelTests.cpp" />
     <ClCompile Include="RoutingGridModelTests.cpp" />
@@ -291,6 +292,7 @@
     <ClInclude Include="..\..\filters\ChannelCommand.h" />
     <ClInclude Include="..\..\filters\FilterFactoryRegistry.h" />
     <ClInclude Include="EditorLogicTestSupport.h" />
+    <ClInclude Include="SkinSheets.h" />
     <ClInclude Include="..\..\Editor\analysis\AnalysisRequestFence.h" />
     <ClInclude Include="..\..\Editor\analysis\ImpulseMeasurement.h" />
     <ClInclude Include="..\..\Editor\widgets\subwooferrouting\SubwooferRoutingStateReads.h" />
