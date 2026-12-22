@@ -742,8 +742,7 @@ QLabel#EditableValue:disabled { border-color: @BORDER@; }
    One arc, one caption, one value per instrument, packed from the left.
    The value field is as wide as the longest number these cards show
    (20000 Hz, -20.0 dB) and no wider, so each field stays with its own arc
-   and the second and third instruments stand in the same columns on every
-   effect card that opens with a knob (Bass shape opens with its switch).
+   and the instruments stand in the same columns on every effect card.
    A caption longer than the number widens its own field;
    min-width lets the others give way to it on a crowded line. */
 QWidget#EffectCardValue QLineEdit#EditableValueEditor { width: 86px; min-width: 50px; }

@@ -86,10 +86,12 @@ EffectCardEditor::EffectCardEditor(const QString& command, const QString& parame
 	QHBoxLayout* row = new QHBoxLayout();
 	row->setContentsMargins(0, 0, 0, 0);
 	row->setSpacing(24);
-	if (model.hasMode())
-		row->addWidget(modeBlock(), 0, Qt::AlignVCenter);
 	for (const EffectParameter& parameter : model.parameters())
 		row->addWidget(instrumentBlock(parameter));
+	// After the knobs, as the all-pass card's Order is: every effect card then
+	// opens with its main knob in the same place.
+	if (model.hasMode())
+		row->addWidget(modeBlock(), 0, Qt::AlignVCenter);
 	row->addStretch(1);
 	// A phone wraps the blocks onto as many lines as its width needs.
 	if (QWidget* wrapped = PhoneReflow::wrap(row, this, 24, 12))

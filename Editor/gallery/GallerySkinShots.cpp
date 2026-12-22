@@ -56,6 +56,7 @@
 #include <QPainter>
 #include <QPixmap>
 #include <QPointer>
+#include <QPropertyAnimation>
 #include <QPushButton>
 #include <QRadioButton>
 #include <QScrollArea>
@@ -1043,6 +1044,14 @@ struct SkinRenderContext
 	int failures = 0;
 };
 
+// The search field fades its clear button in when a showcase types into it.
+// Ending the fade here keeps two runs of the gallery identical.
+void endAnimations(QWidget* widget)
+{
+	for (QPropertyAnimation* animation : widget->findChildren<QPropertyAnimation*>())
+		animation->setCurrentTime(animation->totalDuration());
+}
+
 // The skin's "add filter" picker with the real template set, captured the
 // same way the rows are. A throwaway FilterTable supplies the entries from
 // the same command catalog chooseFilterTemplate consults at runtime.
@@ -1069,6 +1078,7 @@ void renderPickerScenes(SkinRenderContext& ctx)
 	failures += saveGrab(picker, outDir, skinId, mode, QStringLiteral("picker"), QStringLiteral("hover")) ? 0 : 1;
 	picker->galleryShowcase(FilterPickerView::GalleryShowcase::EmptySearch);
 	QApplication::processEvents();
+	endAnimations(picker);
 	failures += saveGrab(picker, outDir, skinId, mode, QStringLiteral("picker"), QStringLiteral("empty")) ? 0 : 1;
 	// The Phase & Time group. Without this the gallery only shows that the
 	// all-pass left the parametric list, not where it went - and the list
@@ -1076,17 +1086,20 @@ void renderPickerScenes(SkinRenderContext& ctx)
 	// resting shot.
 	picker->galleryShowcase(FilterPickerView::GalleryShowcase::PhaseAndTimeSearch);
 	QApplication::processEvents();
+	endAnimations(picker);
 	failures += saveGrab(picker, outDir, skinId, mode, QStringLiteral("picker"), QStringLiteral("phasetime")) ? 0 : 1;
 	// The Control group: the templates named "Name (Description)", so
 	// the shot judges how the skin prints the description beside the
 	// name (the Matrix board never opens on this bus by itself).
 	picker->galleryShowcase(FilterPickerView::GalleryShowcase::ControlSearch);
 	QApplication::processEvents();
+	endAnimations(picker);
 	failures += saveGrab(picker, outDir, skinId, mode, QStringLiteral("picker"), QStringLiteral("control")) ? 0 : 1;
 	// The Effects group, below the fold in the resting shot: its icons, names
 	// and descriptions, and on the Matrix board its bus.
 	picker->galleryShowcase(FilterPickerView::GalleryShowcase::EffectsSearch);
 	QApplication::processEvents();
+	endAnimations(picker);
 	failures += saveGrab(picker, outDir, skinId, mode, QStringLiteral("picker"), QStringLiteral("effects")) ? 0 : 1;
 	delete picker;
 }

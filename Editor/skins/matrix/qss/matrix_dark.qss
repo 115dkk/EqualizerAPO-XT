@@ -1216,8 +1216,8 @@ QWidget#EffectCardValue QLineEdit#EditableValueEditor {
     padding: 2px 4px;
 }
 /* The mode strip is a cell of the same column, so its two ports keep one
-   travel whatever the words are, and the knob after it stands in the second
-   column. Its caption prints at the column's left edge on the line of the
+   travel whatever the words are, and it fills the second column of its card.
+   Its caption prints at the column's left edge on the line of the
    other captions, and the strip is centred on the value cells' line. */
 QWidget#EffectCardParamBlock[parameter="mode"] {
     min-width: 168px; max-width: 168px; min-height: 51px;

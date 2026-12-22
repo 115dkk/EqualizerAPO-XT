@@ -918,8 +918,8 @@ QFrame#FilterCardRow[inlineRow="true"] QLabel#EditableValue { padding-left: 8px;
    "20000 Hz", 80 "-20.0 dB" and 70 "200 %". Three equal fields of a
    Harmonics row were squeezed until "20000 Hz" lost its unit, once the row
    was indented and carried channel badges. A knob and its percent field
-   come to 150 px, the width of the mode switch, so the second instrument
-   of all five effects stands in one column. */
+   come to 150 px, the width of the mode switch, so the second control of
+   all five effects starts in one column. */
 QFrame#FilterCardRow[inlineRow="true"] QWidget#EffectCardValue { max-width: 88px; }
 QFrame#FilterCardRow[inlineRow="true"] QWidget#EffectCardValue[parameter="amount"],
 QFrame#FilterCardRow[inlineRow="true"] QWidget#EffectCardValue[parameter="width"] { max-width: 70px; }
