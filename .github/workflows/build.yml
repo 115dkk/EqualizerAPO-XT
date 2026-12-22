@@ -183,9 +183,21 @@ jobs:
       # EqualizerAPO-x64-avx2 in those jobs, and the build steps chose the
       # primary leg by comparing simd_variant with 'avx2').
       primary_artifact: ${{ steps.gen.outputs.primary_artifact }}
+      # 'true' for a pull request that changes documents only. The builds and
+      # the gates are then skipped; the lints here and Pester, which do read
+      # documents, still run.
+      docs_only: ${{ steps.scope.outputs.docs_only }}
     steps:
     - name: Checkout repository
       uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      with:
+        # The merge commit and its parents, for the change scope below.
+        fetch-depth: 2
+
+    - name: Find out whether only documents changed
+      id: scope
+      shell: pwsh
+      run: ./.github/scripts/Get-ChangeScope.ps1 -EventName "${{ github.event_name }}"
 
     - name: Lint variant consumers against the manifest
       shell: pwsh
@@ -222,7 +234,7 @@ jobs:
     # new commit's run waited behind it. !cancelled() overrides a skipped
     # `needs` in the same way and lets a cancelled run stop.
     if: |
-      !cancelled() && needs.prepare-matrix.result == 'success' && (
+      !cancelled() && needs.prepare-matrix.result == 'success' && needs.prepare-matrix.outputs.docs_only != 'true' && (
         github.event_name != 'push' ||
         github.ref != 'refs/heads/main' ||
         needs.version-bump.result == 'skipped' ||
@@ -758,6 +770,8 @@ jobs:
         retention-days: 90
 
   cppcheck:
+    needs: prepare-matrix
+    if: needs.prepare-matrix.outputs.docs_only != 'true'
     runs-on: ubuntu-24.04
     steps:
     - name: Checkout repository
@@ -867,6 +881,8 @@ jobs:
   # which takes its suite list from Build-Solution.ps1's plan plus
   # AudioRegressionTests. create-release waits for this job.
   memcheck:
+    needs: prepare-matrix
+    if: needs.prepare-matrix.outputs.docs_only != 'true'
     # Named image rather than windows-latest (audit #348 TD-78):
     # Invoke-MemcheckTests.ps1 builds with the v145 toolset this image carries.
     runs-on: windows-2025-vs2026
@@ -916,6 +932,29 @@ jobs:
         path: ${{ runner.temp }}\asan-apo
         retention-days: 7
         if-no-files-found: error
+
+  # The ruleset on main requires the build and the panel gate by the names of
+  # their matrix legs. A matrix job that is skipped reports only its bare name,
+  # so without this job a pull request that changes documents would wait for
+  # those checks for ever. (A skipped job that is no matrix reports its own name
+  # and passes: cppcheck, memcheck and capture-gate need no stand-in.) Its own
+  # legs carry the names only when it runs, so it can never cover for a build
+  # that was meant to happen.
+  docs-only-checks:
+    needs: prepare-matrix
+    if: needs.prepare-matrix.outputs.docs_only == 'true'
+    name: ${{ matrix.check }}
+    runs-on: ubuntu-24.04
+    permissions: {}
+    strategy:
+      matrix:
+        check:
+        - build (windows-x64-avx2)
+        - panel-input-gate (release)
+        - panel-input-gate (asan)
+    steps:
+    - name: Nothing to build
+      run: echo "This pull request changes documents only."
 
   pester:
     # Runs every Pester suite under .github/scripts/Tests: the release-keystone
