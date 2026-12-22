@@ -14,6 +14,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.111.1 — 2026-12-22
+
 - **The Windows Audio service no longer hangs after the PC has been on for days.**
   With the Device Selector's "Allow silent buffer modification" on for a device,
   the resident host (`EqualizerAPOHost.exe`) left a record in the Windows Audio
@@ -28,7 +30,6 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
   ended and started again when it does not stop in time. The same applies when the
   Editor or the Device Selector restarts the audio service.
   ([#688](https://github.com/115dkk/EqualizerAPO-XT/pull/688))
-
 
 ## v2.111.0 — 2026-12-22
 

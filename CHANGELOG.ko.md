@@ -8,6 +8,8 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
 
 ## Unreleased
 
+## v2.111.1 — 2026-12-22
+
 - **PC를 며칠 켜 둔 뒤 Windows Audio 서비스가 멈추거나 다시 시작되지 않던 문제를
   고쳤습니다.** 장치 선택기의 '무음 버퍼 수정 허용'을 켠 장치가 있으면, 상주
   호스트(`EqualizerAPOHost.exe`)가 재생 중인 프로그램을 확인할 때마다 Windows
@@ -22,7 +24,6 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
   멈추지 않으면 그 서비스의 프로세스를 끝내고 다시 시작합니다. Editor와 장치
   선택기에서 오디오 서비스를 다시 시작할 때도 같습니다.
   ([#688](https://github.com/115dkk/EqualizerAPO-XT/pull/688))
-
 
 ## v2.111.0 — 2026-12-22
 
