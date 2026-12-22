@@ -1,7 +1,8 @@
 /*
 	This file is part of EqualizerAPO-XT, a system-wide equalizer.
-	Copyright (C) 2026 115dkk
-	Derived from DDALKKAK EQ (engine/core/Vital), Copyright (C) 2026 tetomikubobim.
+	Derived from DDALKKAK EQ (engine/core/Vital) by tetomikubobim.
+	SPDX-FileCopyrightText: 2026 tetomikubobim
+	SPDX-FileCopyrightText: 2026 115dkk
 	SPDX-License-Identifier: GPL-3.0-or-later
 */
 
