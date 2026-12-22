@@ -196,6 +196,19 @@ int EffectCardModel::knobStep(EffectParameterId id) const
 	}, current);
 }
 
+int EffectCardModel::displayDecimals(EffectParameterId id) const
+{
+	constexpr int most = 2;
+	int decimals = 0;
+	for (const EffectParameter& parameter : parameters())
+		if (parameter.id == id)
+			decimals = parameter.decimals;
+	double scaled = value(id) * std::pow(10.0, decimals);
+	for (; decimals < most && std::abs(scaled - std::round(scaled)) > 1e-6; ++decimals)
+		scaled *= 10.0;
+	return decimals;
+}
+
 bool EffectCardModel::setValue(EffectParameterId id, double value)
 {
 	if (!std::isfinite(value))

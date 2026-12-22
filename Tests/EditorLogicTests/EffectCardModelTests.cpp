@@ -194,6 +194,18 @@ TEST_CASE(EditorLogicTests, testEffectCardModelKeepsValuesBeyondTheKnob)
 	expectTrue(card("Contour", qPrintable(before)).error().isEmpty(), "every line the card writes is accepted");
 }
 
+TEST_CASE(EditorLogicTests, testEffectCardModelShowsTheFractionTheLineSpells)
+{
+	EffectCardModel model = card("Harmonics", "Amount=33.5% Drive=-7.25dB From=0.4Hz");
+	expectEqual(model.displayDecimals(Id::Amount), 1, "33.5 % is not shown as a whole number");
+	expectEqual(model.displayDecimals(Id::Drive), 2, "-7.25 dB keeps its second decimal");
+	expectEqual(model.displayDecimals(Id::From), 1, "0.4 Hz is not shown as the 0 Hz that means the whole signal");
+	model.setKnobStep(Id::Amount, 40);
+	expectEqual(model.displayDecimals(Id::Amount), 0, "a turned knob shows whole percents again");
+	expectEqual(card("Harmonics", "Amount=33.33333%").displayDecimals(Id::Amount), 2, "two decimals are the most");
+	expectEqual(card("Harmonics", "Drive=3dB").displayDecimals(Id::Drive), 1, "the parameter's own decimals are the least");
+}
+
 TEST_CASE(EditorLogicTests, testEffectCardModelRefusedLine)
 {
 	EffectCardModel model = card("TrebleLift", "Amount=90% Frequency=0Hz");

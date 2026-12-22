@@ -213,8 +213,10 @@ void EffectCardEditor::showKnob(const Instrument& instrument)
 void EffectCardEditor::showValue(const Instrument& instrument)
 {
 	const double value = model.value(instrument.parameter.id);
-	instrument.knob->setValueText(QLocale::c().toString(value, 'f', instrument.parameter.decimals));
+	const int decimals = model.displayDecimals(instrument.parameter.id);
+	instrument.knob->setValueText(QLocale::c().toString(value, 'f', decimals));
 	const QSignalBlocker blocker(instrument.value);
+	instrument.value->setDecimals(decimals);
 	instrument.value->setValue(value);
 }
 

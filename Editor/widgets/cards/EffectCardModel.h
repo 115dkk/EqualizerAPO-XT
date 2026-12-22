@@ -62,6 +62,9 @@ public:
 	// The value a double-click on the knob restores.
 	double defaultValue(EffectParameterId id) const;
 	int knobStep(EffectParameterId id) const;
+	// The decimals the card shows the value with: the parameter's own, or up
+	// to two when the line spells a fraction those would hide ("33.5 %").
+	int displayDecimals(EffectParameterId id) const;
 
 	// Both answer whether the line changed. A typed value is clamped only at
 	// what the engine refuses; one that is not a number changes nothing. A
