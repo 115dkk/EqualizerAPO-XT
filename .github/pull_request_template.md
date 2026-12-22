@@ -21,3 +21,13 @@ Forks owned by an organization do not have this option; fork to a personal accou
 빌드나 시험을 돌리지 않았다면 그렇다고 적어 주세요.
 If you ran no build or test, say so.
 -->
+
+## 만약 코드에서 변경할 사항이 있다면 / If the code needs changes
+
+<!--
+하나만 [x]로 표시해 주세요.
+Mark only one with [x].
+-->
+- [x] 알아서 (기본값) / Whichever suits the maintainer (default)
+- [ ] 메인테이너가 고쳐주기를 희망합니다 / I would like the maintainer to make them
+- [ ] 제가 고칠 것입니다 / I will make them myself
