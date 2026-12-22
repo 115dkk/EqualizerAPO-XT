@@ -726,6 +726,35 @@ QLineEdit#EditableValueEditor {
     qproperty-alignment: 'AlignLeft | AlignVCenter';
 }
 
+/* A switched-off card is unlit glass, and its numbers and captions go dark
+   with it: they used to keep the full text ink beside a dimmed arc. */
+QLabel#EditableValue:disabled,
+QLabel#AllPassCardCaption:disabled, QLabel#EffectCardCaption:disabled,
+QLabel#PreampCardCaption:disabled {
+    color: rgba(93, 106, 132, 0.60);
+}
+
+/* ===== Effect cards (Contour, Bass shape, Treble lift, Harmonics, Stereo
+   width) =====
+   One arc, one caption, one value per instrument, packed from the left.
+   The value field is as wide as the longest number these cards show
+   (20000 Hz, -20.0 dB) and no wider, so each field stays with its own arc
+   and the second and third instruments stand in the same columns on every
+   effect card. A caption longer than the number widens its own field;
+   min-width lets the others give way to it on a crowded line. */
+QWidget#EffectCardValue QLineEdit#EditableValueEditor { width: 86px; min-width: 50px; }
+/* The instrument the effect is bought for is found by luminance: its
+   caption takes the text ink, the others stay muted. */
+QWidget#EffectCardParamBlock[parameter="amount"] QLabel#EffectCardCaption:enabled,
+QWidget#EffectCardParamBlock[parameter="width"] QLabel#EffectCardCaption:enabled {
+    color: @TEXT@;
+}
+/* The two-way switch's caption hangs from the strip's left edge, as the
+   other captions hang from their fields. */
+QWidget#EffectCardParamBlock[parameter="mode"] QLabel#EffectCardCaption {
+    qproperty-alignment: 'AlignLeft | AlignVCenter';
+}
+
 /* ===== Reference cards (Include / Conv / MultiConv / VST bodies) =====
    Built by StudioReferenceCardView; white glass cannot get brighter, so
    hierarchy comes from ink depth and border depth. */
@@ -1522,6 +1551,15 @@ QFrame#FilterCardRow[inlineRow="true"] AudioKnob#EffectCardKnob,
 QFrame#FilterCardRow[inlineRow="true"] AudioKnob#AllPassCardWidthKnob {
     min-width: 66px; max-width: 66px; min-height: 66px; max-height: 66px;
 }
+/* On one line the effect fields give up some air on each side, as the value
+   boxes do. All of them are 92 px with their outline, whatever number they
+   hold, and three of those are what a Harmonics row has room for beside two
+   columns of channel badges. */
+QFrame#FilterCardRow[inlineRow="true"] QWidget#EffectCardValue QLabel#EditableValue,
+QFrame#FilterCardRow[inlineRow="true"] QWidget#EffectCardValue QLineEdit#EditableValueEditor {
+    padding-left: 6px; padding-right: 3px;
+}
+QFrame#FilterCardRow[inlineRow="true"] QWidget#EffectCardValue QLineEdit#EditableValueEditor { width: 81px; }
 
 /* ===== One cap height in the list =====
    Every cap in the filter list (power cap, the header's actions in a card,
