@@ -5,6 +5,7 @@ This wiki mirrors the structure of the original Equalizer APO documentation and 
 
 ## Pages
 * **[Documentation](Documentation)** — user guide: installation, first configuration, and troubleshooting. Start here.
+* **[Effects](Effects)**: what each effect card does to the sound, how it differs from an equalizer, and how to tell whether it helps.
 * **[Processing options](Processing-options)**: the Editor's convolution and CPU options and the Device Selector's troubleshooting options. Look here when audio drops out.
 * **[Benchmark](Benchmark)**: the window that measures whether a configuration plays on a device without dropouts, and how to read its result.
 * **[Interface and skins](Interface-and-skins)**: what cards and rows are, and what each of the five skins is meant to do and looks like.

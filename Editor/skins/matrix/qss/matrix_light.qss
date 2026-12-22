@@ -1131,13 +1131,14 @@ QWidget#PreampCardValueBlock, QWidget#DelayCardValueBlock,
 QWidget#IIRCardEditor, QWidget#IIRCardOrderBlock, QWidget#IIRCardCoefficientBlock,
 QWidget#AllPassCardEditor, QWidget#AllPassCardParamBlock, QWidget#AllPassCardValueBlock,
 QWidget#AllPassCardOrderBlock,
+QWidget#EffectCardEditor, QWidget#EffectCardParamBlock, QWidget#EffectCardValueBlock,
 QLabel#IIRCardCaption, QLabel#IIRCardCoefficientCaption,
-QLabel#AllPassCardCaption,
+QLabel#AllPassCardCaption, QLabel#EffectCardCaption,
 QLabel#PreampCardCaption {
     background: transparent;
     border: 0;
 }
-QLabel#AllPassCardCaption,
+QLabel#AllPassCardCaption, QLabel#EffectCardCaption,
 QLabel#PreampCardCaption {
     color: @MUTED@;
     font-weight: 600;
@@ -1163,6 +1164,18 @@ QLabel#EditableValue {
     qproperty-alignment: 'AlignLeft | AlignVCenter';
     min-height: 22px; max-height: 22px;
 }
+/* The two states the value cells have and the readouts lacked: the pointer
+   rules the cell in the accent before a double-click opens it, and on a
+   cancelled card the reading takes the dead ink on the darker floor. It
+   kept the live ink, so an OFF card's brightest print was its values. */
+QLabel#EditableValue:hover {
+    border-color: @ACCENT@;
+}
+QLabel#EditableValue:disabled {
+    color: #9DB4BD;
+    background: #DDE7EA;
+    border-color: transparent;
+}
 
 /* Typing into a readout is the value cell's input state: accent rule and
    the focused cell's fill, at the cell's own size. */
@@ -1176,6 +1189,39 @@ QLineEdit#EditableValueEditor {
     font-weight: 700;
     qproperty-alignment: 'AlignLeft | AlignVCenter';
     min-height: 22px; max-height: 22px;
+}
+/* ===== Effect cards: the board's columns =====
+   Every parameter of an effect card is one cell of one width, so the knobs,
+   captions and readings of the family stand in the same columns from card to
+   card, and the first column is the parameter the card is about (rule 3).
+   With the 24 px the layout keeps between them a column repeats every eight
+   pitches (192 = knob 74 + 14 + value 80 + 24). The value cell holds
+   "20000 Hz" and does not stretch. It has no padding on the right, so a
+   hand-written value past the knob's range ("-100.0 dB", "192000 Hz") keeps
+   its ninth character whole. What it opens into starts at the same pixel as
+   the reading. The rows' narrower column is in the Modern rows
+   block. A caption token has to fit the value cell: seven letters. */
+QWidget#EffectCardValue {
+    min-width: 80px; max-width: 80px;
+}
+QWidget#EffectCardValue QLabel#EditableValue {
+    padding: 2px 0 2px 6px;
+    qproperty-indent: 0;
+}
+QWidget#EffectCardValue QLineEdit#EditableValueEditor {
+    padding: 2px 4px;
+}
+/* The mode strip is a cell of the same column, so its two ports keep one
+   travel whatever the words are, and it fills the second column of its card.
+   Its caption prints at the column's left edge on the line of the
+   other captions, and the strip is centred on the value cells' line. */
+QWidget#EffectCardParamBlock[parameter="mode"] {
+    min-width: 168px; max-width: 168px; min-height: 51px;
+}
+QWidget#EffectCardParamBlock[parameter="mode"] QLabel#EffectCardCaption {
+    qproperty-alignment: 'AlignLeft | AlignTop';
+    qproperty-indent: 0;
+    min-height: 17px; max-height: 17px; padding-bottom: 2px;
 }
 /* ===== GraphicEQ card =====
    The response plot is painted whole by MatrixSkin::paintGraphicEqPlot;
@@ -1867,6 +1913,19 @@ QLabel#HilbertReadout {
     font-weight: 700;
 }
 QLabel#CardValidationMessage { color: @DANGER@; font-weight: 700; }
+/* A refused line's message is the board's status line, as on the reference
+   cards (QLabel#MatrixRefStatusLine): one mono remark in the danger ink. The
+   Send and spatial cards keep the rule above: they use the same label for a
+   sentence or two about a line the engine accepted. */
+QWidget#EffectCardEditor QLabel#CardValidationMessage,
+QWidget#DitherCardEditor QLabel#CardValidationMessage,
+QWidget#HilbertCardEditor QLabel#CardValidationMessage,
+QWidget#VelvetCardEditor QLabel#CardValidationMessage,
+QWidget#NewChannelCardEditor QLabel#CardValidationMessage {
+    font-family: @MONO_STACK@;
+    font-size: 10pt;
+    font-weight: 500;
+}
 QToolButton#VelvetAdvancedToggle {
     min-height: 28px; padding: 0 10px; color: @MUTED@;
     background: transparent; border: 1px solid transparent;
@@ -1953,8 +2012,28 @@ QFrame#FilterCardRow[inlineRow="true"] AudioKnob#PreampCardKnob,
 QFrame#FilterCardRow[inlineRow="true"] AudioKnob#DelayCardKnob,
 QFrame#FilterCardRow[inlineRow="true"] AudioKnob#SendLatencyKnob,
 QFrame#FilterCardRow[inlineRow="true"] AudioKnob#AllPassCardFrequencyKnob,
+QFrame#FilterCardRow[inlineRow="true"] AudioKnob#EffectCardKnob,
 QFrame#FilterCardRow[inlineRow="true"] AudioKnob#AllPassCardWidthKnob {
     min-width: 66px; max-width: 66px; min-height: 66px; max-height: 66px;
+}
+/* The effect cards' column in a row: seven pitches (168 = knob 52 + 14 +
+   value 78 + 24), so three parameters stand beside a channel scope at
+   960 px. The LED ring keeps its 38 px face, which the 66 px height sets;
+   only the empty air beside it goes. */
+QFrame#FilterCardRow[inlineRow="true"] AudioKnob#EffectCardKnob {
+    min-width: 52px; max-width: 52px;
+}
+QFrame#FilterCardRow[inlineRow="true"] QWidget#EffectCardValue {
+    min-width: 78px; max-width: 78px;
+}
+QFrame#FilterCardRow[inlineRow="true"] QWidget#EffectCardValue QLabel#EditableValue {
+    padding: 2px 0 2px 4px;
+}
+QFrame#FilterCardRow[inlineRow="true"] QWidget#EffectCardValue QLineEdit#EditableValueEditor {
+    padding: 2px 2px;
+}
+QFrame#FilterCardRow[inlineRow="true"] QWidget#EffectCardParamBlock[parameter="mode"] {
+    min-width: 144px; max-width: 144px;
 }
 /* The coordinate cell is one grid pitch high on the band's centre line,
    level with the power key; stretched to the band it stood as a tall

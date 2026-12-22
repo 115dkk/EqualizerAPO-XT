@@ -5,6 +5,7 @@
 */
 
 #include "DelayCardEditor.h"
+#include "LogKnobScale.h"
 
 #include <cmath>
 
@@ -21,23 +22,8 @@ namespace
 // knob turn covers the same musically useful range. Values typed outside it
 // peg the knob at an end while the editable value keeps the real number,
 // like the Preamp card.
-constexpr double DialSteps = 1000.0;
-constexpr double DialMin = 1.0;
-constexpr double DialMax = 10000.0;
+constexpr LogKnobScale DialScale{1.0, 10000.0};
 constexpr double MaximumDelay = 1000000.0;
-
-int delayToKnobValue(double delay)
-{
-	if (delay <= DialMin)
-		return 0;
-	const int value = static_cast<int>(std::round(DialSteps * std::log(delay / DialMin) / std::log(DialMax / DialMin)));
-	return qBound(0, value, static_cast<int>(DialSteps));
-}
-
-double knobValueToDelay(int value)
-{
-	return std::pow(DialMax / DialMin, value / DialSteps) * DialMin;
-}
 }
 
 DelayCardEditor::DelayCardEditor(double delay, bool isMs, QWidget* parent)
@@ -57,7 +43,7 @@ DelayCardEditor::DelayCardEditor(double delay, bool isMs, QWidget* parent)
 	connect(unitCombo, SIGNAL(currentIndexChanged(int)), this, SLOT(unitChanged(int)));
 	initializeScalarCard(QStringLiteral("DelayCardEditor"), QStringLiteral("DelayCardKnob"),
 		QStringLiteral("DelayCardValueBlock"), unitCombo, editableValue, QString(),
-		false, 0, static_cast<int>(DialSteps));
+		false, 0, LogKnobScale::Steps);
 	connect(scalarKnob(), SIGNAL(valueChanged(int)), this, SLOT(knobChanged(int)));
 	// A double-click is no delay at all, the template's 0 ms; the knob's
 	// lowest step would write 1 ms.
@@ -72,7 +58,7 @@ DelayCardEditor::DelayCardEditor(const QString& dynamicParameters, QWidget* pare
 	unitCombo = new QComboBox(this);
 	initializeScalarCard(QStringLiteral("DelayCardEditor"), QStringLiteral("DelayCardKnob"),
 		QStringLiteral("DelayCardValueBlock"), unitCombo, nullptr, dynamicParameters,
-		false, 0, static_cast<int>(DialSteps));
+		false, 0, LogKnobScale::Steps);
 	// The unit lives inside the as-written text; a live selector would
 	// promise a mode change the card cannot serialize.
 	unitCombo->setVisible(false);
@@ -99,7 +85,7 @@ void DelayCardEditor::store(QString& command, QString& parameters)
 
 void DelayCardEditor::knobChanged(int value)
 {
-	setDelay(knobValueToDelay(value), true);
+	setDelay(DialScale.valueAt(value), true);
 }
 
 void DelayCardEditor::valueChanged(double value)
@@ -128,7 +114,7 @@ void DelayCardEditor::setDelay(double value, bool notify)
 	if (!msMode)
 		currentDelay = std::round(currentDelay);
 
-	synchronizeScalar(currentDelay, delayToKnobValue(currentDelay), delayText(), notify);
+	synchronizeScalar(currentDelay, DialScale.stepOf(currentDelay), delayText(), notify);
 }
 
 QString DelayCardEditor::delayText() const

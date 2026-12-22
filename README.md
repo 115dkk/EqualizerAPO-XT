@@ -261,6 +261,12 @@ Current work areas:
   The independent, MIT-licensed
   [Dynamic Velvet Decorrelator VST3](https://github.com/115dkk/Velvet-Noise-Decorrelator-VST3)
   exposes the same portable DSP outside EqualizerAPO-XT.
+- Five effects, each a command and a card of its own: `Contour:` (mids down,
+  highs up), `BassShape:` (deep or punchy low end), `TrebleLift:`,
+  `Harmonics:` (even harmonics, with the original sound left untouched) and
+  `StereoWidth:` (optionally only above a chosen frequency). None of them
+  delays the sound. The wiki's [Effects](https://github.com/115dkk/EqualizerAPO-XT/wiki/Effects) page
+  says what each one does, and the Configuration reference has the settings.
 - One-line subwoofer routing: `SubwooferRouting:` runs per-speaker-group
   crossovers, dedicated bass paths, preservation of the physical LFE input,
   per-path gain/polarity/delay/EQ and an output summing matrix from one JSON
@@ -387,8 +393,14 @@ Pipe by Bio and is licensed under GPL version 3 or later; binaries that include
 it are distributed under GPL version 3 as well. The object capture reader in
 the same folder is derived from Native Spatial Pipe (Copyright 2026 BestGreed
 and Native Spatial Pipe contributors, Apache License 2.0) and is licensed under
-GPL version 3 or later too. Both texts are
-installed next to the program. The Subwoofer Routing DSP core and its VST3
+GPL version 3 or later too. Both GPL texts are installed next to the program.
+
+The implementations of `Contour`, `BassShape`, `TrebleLift`, `Harmonics` and
+`StereoWidth` in `filters/` are derived from DDALKKAK EQ (`engine/core/Vital`,
+Copyright 2026 tetomikubobim) and licensed under GPL version 3 or later
+(`GPL-3.0-or-later`).
+
+The Subwoofer Routing DSP core and its VST3
 plugin are MIT-licensed ([SubwooferRoutingCore/LICENSE](SubwooferRoutingCore/LICENSE)).
 
 ASIO is a trademark and software of Steinberg Media Technologies GmbH.
@@ -396,6 +408,7 @@ ASIO is a trademark and software of Steinberg Media Technologies GmbH.
 ## Special Thanks
 
 - **Mephistos (DCinside)** - diagnosed why VST3 plugin panels showed no live meters or graphs in the Editor, built and shared a working WASAPI-loopback patch under the GPL, and provided the Open-XTC plugin used to verify the fix. The panel preview feed (`Editor/helpers/PanelPreviewFeeder`) is derived from that contribution.
+- **[tetomikubobim](https://github.com/tetomikubobim)** - wrote [DDALKKAK EQ](https://github.com/tetomikubobim/DDALKKAK-EQ_Customization_AutoEQ_Tool) (GPL version 3 or later). The Contour, Bass shape, Treble lift, Harmonics and Stereo width effects are derived from its engine.
 - **[weirdsoup](https://github.com/weirdsoup)** - shared the source of Custom Audio Manager (MIT). Several of EqualizerAPO-XT's plug-in safeguards and diagnostics were adapted from it; they are listed with the notice in [ThirdPartyNotices.txt](ThirdPartyNotices.txt).
 
 ## Begging

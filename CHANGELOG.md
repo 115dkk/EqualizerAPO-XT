@@ -14,6 +14,41 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+- **Five effects can be added as cards of their own.** Contour lowers the mids
+  and lifts the highs, Bass shape boosts the low end (Deep or Punch), Treble
+  lift raises the highs above a chosen frequency, Harmonics adds even
+  harmonics, and Stereo width narrows or widens the image, down to a chosen
+  frequency if you like. Use one alone or several in a row; none of them
+  delays the sound. Bass shape boosts by up to 23 dB at full Amount, so lower
+  the preamp to match. The wiki's new Effects page says what each one does. The
+  configuration lines are `Contour:`, `BassShape:`, `TrebleLift:`, `Harmonics:`
+  and `StereoWidth:`. They are derived from DDALKKAK EQ by tetomikubobim (GPL
+  version 3 or later); its bass compressor is not included.
+  ([#685](https://github.com/115dkk/EqualizerAPO-XT/pull/685))
+- **Include is near the top when you add a filter.** It was the 28th entry, after
+  every filter; now it stands second, right after Comment. The new effects and
+  the Velvet decorrelator have a section of their own, Effects, and Velvet has
+  its own icon instead of Convolution's. In the Matrix
+  skin the General group is now first instead of last.
+  ([#685](https://github.com/115dkk/EqualizerAPO-XT/pull/685))
+- **A switched-off card dims its values and captions too.** On cards with knobs,
+  such as Preamp, Delay, All-pass and Send, the numbers or captions stayed as
+  bright as on a running card. In Hardware Rack, two units had their engraved
+  names cut to `SPATIALO` and `SUBWOOFE`; they now show whole words. Soft Lab
+  shows a card's warning as plain text beside a coloured dot instead of a whole
+  sentence in red.
+  ([#685](https://github.com/115dkk/EqualizerAPO-XT/pull/685))
+- **Hardware Rack's two-way switches are larger.** The all-pass Order, Hilbert
+  direction, Velvet mode and Send Mix/Replace switches were so small that it was
+  hard to see which side was chosen. The lettering and the lever are bigger, and
+  the switch is about 1.6 times as tall.
+  ([#685](https://github.com/115dkk/EqualizerAPO-XT/pull/685))
+- **In the Android beta, Hardware Rack's two-way toggle no longer cuts off its
+  lower word.** The all-pass Order and the Hilbert direction toggles were
+  affected. A switch that shares a line with a knob also stands level with it
+  now, in every skin.
+  ([#685](https://github.com/115dkk/EqualizerAPO-XT/pull/685))
+
 ## v2.110.0 — 2026-12-20
 
 - **The ASIO loopback channels have names that tell them apart.** REW lists

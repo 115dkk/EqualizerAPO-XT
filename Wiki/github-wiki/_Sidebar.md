@@ -4,6 +4,7 @@
 
 **English**
 * [Documentation](Documentation)
+* [Effects](Effects)
 * [Processing options](Processing-options)
 * [Benchmark](Benchmark)
 * [Interface and skins](Interface-and-skins)
@@ -14,6 +15,7 @@
 **한국어**
 * [시작](Korean)
 * [사용자 문서](Korean-Documentation)
+* [이펙터](Korean-Effects)
 * [처리 옵션](Korean-Processing-options)
 * [벤치마크](Korean-Benchmark)
 * [인터페이스와 스킨](Korean-Interface-and-skins)

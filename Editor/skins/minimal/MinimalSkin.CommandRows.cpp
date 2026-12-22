@@ -53,6 +53,12 @@ QString minimalTypeGlyph(const QString& type)
 		return QStringLiteral("+");
 	case FilterCardKind::Send:
 		return QStringLiteral("=>");
+	case FilterCardKind::Contour:
+	case FilterCardKind::BassShape:
+	case FilterCardKind::TrebleLift:
+	case FilterCardKind::Harmonics:
+	case FilterCardKind::StereoWidth:
+		return QStringLiteral("fx");
 	case FilterCardKind::Comment:
 		return QStringLiteral("#");
 	case FilterCardKind::Spacer:

@@ -102,6 +102,11 @@ bool SegmentedControl::risingScale() const
 	return rising;
 }
 
+int SegmentedControl::captionSpacing() const
+{
+	return SkinManager::instance()->segmentedControlAxis(int(segmentLabels.size())) == Qt::Vertical ? 3 : 6;
+}
+
 QSize SegmentedControl::sizeHint() const
 {
 	// The skin's part first (ISkin::segmentedControlSizeHint); an invalid

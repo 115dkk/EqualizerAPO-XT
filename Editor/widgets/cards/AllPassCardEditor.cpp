@@ -6,8 +6,7 @@
 
 #include "Editor/phone/PhoneReflow.h"
 #include "AllPassCardEditor.h"
-
-#include <cmath>
+#include "LogKnobScale.h"
 
 #include <QComboBox>
 #include <QHBoxLayout>
@@ -26,25 +25,8 @@ namespace
 {
 // The legacy dial sweeps, kept so a knob turn covers the same range it always
 // has and a filter opened in either editor feels the same under the hand.
-constexpr double DialSteps = 1000.0;
-constexpr double FrequencyMin = 20.0;
-constexpr double FrequencyMax = 20000.0;
-constexpr double QMin = 0.3333;
-constexpr double QMax = 33.3333;
-
-int logKnobValue(double value, double minimum, double maximum)
-{
-	if (value <= minimum)
-		return 0;
-	const int step = static_cast<int>(std::round(
-		DialSteps * std::log(value / minimum) / std::log(maximum / minimum)));
-	return qBound(0, step, static_cast<int>(DialSteps));
-}
-
-double logKnobToValue(int step, double minimum, double maximum)
-{
-	return std::pow(maximum / minimum, step / DialSteps) * minimum;
-}
+constexpr LogKnobScale FrequencyScale{20.0, 20000.0};
+constexpr LogKnobScale QScale{0.3333, 33.3333};
 
 QWidget* buildKnobBlock(QWidget* parent, AudioKnob*& knob, const QString& knobObjectName,
 	QWidget* caption, EditableValue* value)
@@ -61,7 +43,7 @@ QWidget* buildKnobBlock(QWidget* parent, AudioKnob*& knob, const QString& knobOb
 
 	knob = new AudioKnob(block);
 	knob->setObjectName(knobObjectName);
-	knob->setRange(0, static_cast<int>(DialSteps));
+	knob->setRange(0, LogKnobScale::Steps);
 	knob->setSingleStep(1);
 	knob->setPageStep(10);
 	layout->addWidget(knob, 0, Qt::AlignVCenter);
@@ -156,7 +138,6 @@ AllPassCardEditor::AllPassCardEditor(const BiQuadCommand& command, const QString
 		block->setObjectName(blockName);
 		QVBoxLayout* layout = new QVBoxLayout(block);
 		layout->setContentsMargins(0, 0, 0, 0);
-		layout->setSpacing(6);
 		QLabel* label = new QLabel(caption, block);
 		label->setObjectName(QStringLiteral("AllPassCardCaption"));
 		// Centred over the control it names. Left-aligned captions over compact
@@ -169,6 +150,7 @@ AllPassCardEditor::AllPassCardEditor(const BiQuadCommand& command, const QString
 		out = new SegmentedControl(block);
 		out->setObjectName(segmentName);
 		out->setLabels(labels);
+		layout->setSpacing(out->captionSpacing());
 		layout->addWidget(out);
 		// The block is only as wide as its widest child, so centring the
 		// caption centres it over the segment rather than over empty space.
@@ -255,7 +237,7 @@ void AllPassCardEditor::store(QString& command, QString& parameters)
 
 void AllPassCardEditor::frequencyKnobChanged(int value)
 {
-	setFrequency(logKnobToValue(value, FrequencyMin, FrequencyMax), true);
+	setFrequency(FrequencyScale.valueAt(value), true);
 }
 
 void AllPassCardEditor::frequencyValueChanged(double value)
@@ -268,7 +250,7 @@ void AllPassCardEditor::widthKnobChanged(int value)
 	// The knob always sweeps Q, because that is the range a width knob has a
 	// feel for. In bandwidth mode the swept Q is converted before it is shown,
 	// so the knob covers the same filters either way round.
-	const double q = logKnobToValue(value, QMin, QMax);
+	const double q = QScale.valueAt(value);
 	setWidth(bandwidthMode() ? BiQuadWidth::bandwidthFromQ(q) : q, true);
 }
 
@@ -308,7 +290,7 @@ void AllPassCardEditor::setFrequency(double value, bool notify)
 		const QScopedValueRollback<bool> sync(synchronizing, true);
 		{
 			const QSignalBlocker blocker(frequencyKnob);
-			frequencyKnob->setValue(logKnobValue(currentFrequency, FrequencyMin, FrequencyMax));
+			frequencyKnob->setValue(FrequencyScale.stepOf(currentFrequency));
 		}
 		frequencyKnob->setValueText(QLocale::c().toString(currentFrequency, 'f', 0));
 		{
@@ -332,7 +314,7 @@ void AllPassCardEditor::setWidth(double value, bool notify)
 		const QScopedValueRollback<bool> sync(synchronizing, true);
 		{
 			const QSignalBlocker blocker(widthKnob);
-			widthKnob->setValue(logKnobValue(asQ, QMin, QMax));
+			widthKnob->setValue(QScale.stepOf(asQ));
 		}
 		widthKnob->setValueText(QLocale::c().toString(currentWidth, 'f', 3));
 		{

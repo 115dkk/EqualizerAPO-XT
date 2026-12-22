@@ -278,7 +278,9 @@ past the top and the bounce back, a sideways and a vertical drag on the
 routing board). The card column also
 gets the sideways start, a scroll that starts right after a tap beside
 it, and a double tap, quick and with the second tap held, on a cell that
-acts on a press and on a double-click. The check's screen measures 2.5 mm as 5 px, about a third of a phone's
+acts on a press and on a double-click. Last, it loads a card with a knob and a
+two-way switch in every skin: the switch must be tall enough for its words and
+stand level with a knob on the same line. The check's screen measures 2.5 mm as 5 px, about a third of a phone's
 16 px, so for the header drag it lowers Qt's drag distance in the same
 proportion, giving the card's drag the head start it has on the phone:
 

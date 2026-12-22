@@ -18,9 +18,11 @@
 #include <QPointer>
 #include <QListWidget>
 #include <QPushButton>
+#include <QScreen>
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QScroller>
+#include <QSettings>
 #include <QStyleFactory>
 #include <QStyleHints>
 #include <QTemporaryDir>
@@ -37,6 +39,7 @@
 #include "Editor/phone/PhoneLayout.h"
 #include "Editor/phone/PhonePicker.h"
 #include "Editor/phone/PhoneScroll.h"
+#include "Editor/helpers/PointSizeDpi.h"
 #include "Editor/skins/ISkin.h"
 #include "Editor/skins/SkinThemeData.h"
 #include "Editor/widgets/AddCardRow.h"
@@ -45,6 +48,8 @@
 #include "Editor/widgets/FilterCommandCatalog.h"
 #include "Editor/widgets/FilterPickerModel.h"
 #include "Editor/widgets/FilterPickerView.h"
+#include "Editor/widgets/SegmentedControl.h"
+#include "services/settings/EditorSettings.h"
 
 namespace PhoneTouchCheck
 {
@@ -660,12 +665,22 @@ protected:
 	}
 };
 
+// A main window applies the stored skin when it is built, so a check that opens
+// one stores its skin first.
+void useSkin(const QString& skin)
+{
+	QSettings settings = EditorSettings::openStore();
+	EditorSettings::writeSkinChoice(settings, { skin, true });
+	settings.sync();
+	SkinManager::instance()->applySkin(skin, true);
+}
+
 // The main window's own card list (MainWindow::addTab) with a configuration
 // of many filters. A finger that rests on a card's header and then moves
 // scrolls the list: it neither drags the card nor holds the list still.
 void checkCardList(const QString& skin)
 {
-	SkinManager::instance()->applySkin(skin, true);
+	useSkin(skin);
 	const QString configPath = QDir(EditorSettingsStore::configDirectory()).filePath(QStringLiteral("touch-check.txt"));
 	{
 		QFile config(configPath);
@@ -720,8 +735,19 @@ void checkCardList(const QString& skin)
 		QTest::qWait(50);
 	};
 	auto header = [&]() {
-		FilterCardRow* card = nearest(&window, viewport, table->findChildren<FilterCardRow*>(), Height * 2 / 3);
-		return card != nullptr ? card->mapTo(&window, card->getHeaderRect().center()) : QPoint();
+		// The header on show nearest the lower third. A card itself can be
+		// too tall to be on show whole.
+		const QRect visible(viewport->mapTo(&window, QPoint(0, 0)), viewport->size());
+		QPoint best;
+		for (const FilterCardRow* card : table->findChildren<FilterCardRow*>())
+		{
+			const QRect area = card->getHeaderRect().translated(card->mapTo(&window, QPoint(0, 0)));
+			if (!card->isVisible() || !visible.contains(area))
+				continue;
+			if (best.isNull() || qAbs(area.center().y() - Height * 2 / 3) < qAbs(best.y() - Height * 2 / 3))
+				best = area.center();
+		}
+		return best;
 	};
 
 	{
@@ -802,6 +828,9 @@ void checkCardList(const QString& skin)
 			area->ensureWidgetVisible(addRow, 0, Height / 4);
 		QTest::qWait(QGuiApplication::styleHints()->mouseDoubleClickInterval() + 100);
 		int sheetScrolled = -1;
+		// A picker that fits in the sheet (the Matrix board) has nothing to
+		// scroll.
+		bool fits = false;
 		QString detail = QStringLiteral("the picker sheet did not open");
 		QTimer::singleShot(400, &window, [&]() {
 			const QPointer<BottomSheet> sheet = window.findChild<BottomSheet*>(QStringLiteral("FilterPickerSheet"));
@@ -826,6 +855,7 @@ void checkCardList(const QString& skin)
 			drag(&window, from, from - QPoint(0, pixels(listViewport, 25)), 8);
 			settle(listViewport);
 			sheetScrolled = listBar->value() - before;
+			fits = listBar->maximum() == 0;
 			detail = QStringLiteral("range %1 px, scrolled %2 px").arg(listBar->maximum()).arg(sheetScrolled);
 			if (sheet != nullptr)
 				sheet->dismiss();
@@ -833,7 +863,8 @@ void checkCardList(const QString& skin)
 		if (addRow != nullptr)
 			tap(&window, addRow->mapTo(&window, addRow->rect().center()));
 		QTest::qWait(300);
-		report(QStringLiteral("tap_add_then_drag_picker_%1").arg(skin), sheetScrolled > pixels(viewport, 5), detail);
+		report(QStringLiteral("tap_add_then_drag_picker_%1").arg(skin),
+			fits ? sheetScrolled == 0 : sheetScrolled > pixels(viewport, 5), detail);
 	}
 
 	// The Send card's routing board, eight channels wide: a sideways drag on it
@@ -996,12 +1027,73 @@ void checkSkinPicker(const QString& skin)
 	sheet->dismiss();
 	QTest::qWait(100);
 }
+
+// Cards with knobs and a two-way switch, in the window's own card list. A switch
+// that stacks its two words keeps the height both need, and
+// what stands beside the knob stands level with it.
+void checkSwitchCard(const QString& skin)
+{
+	const QString scenario = QStringLiteral("switch_card_%1").arg(skin);
+	useSkin(skin);
+	const QString configPath = QDir(EditorSettingsStore::configDirectory()).filePath(QStringLiteral("switch-check.txt"));
+	{
+		QFile config(configPath);
+		if (!config.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text))
+		{
+			report(scenario, false, QStringLiteral("cannot write %1").arg(configPath));
+			return;
+		}
+		config.write("BassShape: Mode=Deep Amount=30%\nFilter: ON AP Fc 900 Hz Q 0.7\n");
+	}
+	MainWindow window(QDir(EditorSettingsStore::configDirectory()), nullptr);
+	window.probe().suppressPreferenceWrites();
+	window.resize(Width, Height);
+	window.load(configPath);
+	window.show();
+	const bool exposed = QTest::qWaitForWindowExposed(&window);
+	QTest::qWait(300);
+
+	const FilterTable* table = window.probe().currentFilterTable();
+	const QList<QWidget*> blocks = table != nullptr
+		? table->findChildren<QWidget*>(QStringLiteral("EffectCardParamBlock")) : QList<QWidget*>();
+	const QList<SegmentedControl*> switches = table != nullptr
+		? table->findChildren<SegmentedControl*>() : QList<SegmentedControl*>();
+	if (!exposed || blocks.size() != 2 || switches.size() != 2)
+	{
+		report(scenario, false, QStringLiteral("no Bass shape and all-pass cards with a switch each"));
+		return;
+	}
+	bool whole = true;
+	QStringList heights;
+	for (const SegmentedControl* segments : switches)
+	{
+		const bool stacked = SkinManager::instance()->segmentedControlAxis(int(segments->labels().size())) == Qt::Vertical;
+		const int needed = segments->minimumSizeHint().height();
+		// What its block leaves of it on show, not the height it was given.
+		const int shown = qMin(segments->height(), segments->parentWidget()->height() - segments->y());
+		whole = whole && (!stacked || shown >= needed);
+		heights.append(QStringLiteral("%1 px of %2%3").arg(shown).arg(needed)
+			.arg(stacked ? QStringLiteral(" stacked") : QString()));
+	}
+	const QRect first = blocks[0]->geometry();
+	const QRect second = blocks[1]->geometry();
+	const bool sameLine = first.top() <= second.bottom() && second.top() <= first.bottom();
+	const int offset = qAbs(first.center().y() - second.center().y());
+	report(scenario, whole && (!sameLine || offset <= 1),
+		QStringLiteral("switches %1; on the knob's line %2, %3 px off its centre")
+			.arg(heights.join(QStringLiteral(", ")), yesNo(sameLine)).arg(offset));
+}
 }
 
 int run(const QStringList& arguments)
 {
 	touchGesture = arguments.contains(QStringLiteral("--touch-gesture"));
 	PhoneLayout::setPreviewActive(true);
+	// The device's point-size fix, as --phone-shots applies it: without it the
+	// text, and every control sized from it, is smaller than on a phone.
+	if (const QScreen* screen = QGuiApplication::primaryScreen();
+		screen != nullptr && qRound(screen->logicalDotsPerInchY()) != 96)
+		PointSizeDpi::install(*static_cast<QApplication*>(QCoreApplication::instance()));
 
 	QTemporaryDir temporary;
 	if (!temporary.isValid())
@@ -1028,6 +1120,8 @@ int run(const QStringList& arguments)
 		checkSkinPicker(QString::fromLatin1(skin));
 	for (const char* skin : { "flat", "matrix" })
 		checkCardList(QString::fromLatin1(skin));
+	for (const char* skin : { "flat", "rack", "studio", "minimal", "matrix" })
+		checkSwitchCard(QString::fromLatin1(skin));
 	std::printf("PHONE_TOUCH drag start %d px, press delay %d ms\n",
 		qRound(QGuiApplication::primaryScreen()->physicalDotsPerInchY() * PhoneScroll::DragStartMeters / 0.0254),
 		int(PhoneScroll::PressDelaySeconds * 1000));

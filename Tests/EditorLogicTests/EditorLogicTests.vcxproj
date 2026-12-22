@@ -138,6 +138,10 @@
     <ClCompile Include="DitherCardModelTests.cpp" />
     <ClCompile Include="SpatialObjectsCardModelTests.cpp" />
     <ClCompile Include="ChipSheetTests.cpp" />
+    <ClCompile Include="LogKnobScaleTests.cpp" />
+    <ClCompile Include="EffectCardModelTests.cpp" />
+    <ClCompile Include="EffectSheetTests.cpp" />
+    <ClCompile Include="SkinSheets.cpp" />
     <ClCompile Include="SpatialFieldRefreshTests.cpp" />
     <ClCompile Include="RoutingModelTests.cpp" />
     <ClCompile Include="RoutingGridModelTests.cpp" />
@@ -212,6 +216,8 @@
     <ClCompile Include="..\..\Editor\MainWindowParts\OpenDocument.cpp" />
     <ClCompile Include="..\..\Editor\widgets\cards\StageSelectionModel.cpp" />
     <ClCompile Include="..\..\Editor\widgets\cards\DitherCardModel.cpp" />
+    <ClCompile Include="..\..\Editor\widgets\cards\LogKnobScale.cpp" />
+    <ClCompile Include="..\..\Editor\widgets\cards\EffectCardModel.cpp" />
     <ClCompile Include="..\..\Editor\widgets\cards\SpatialObjectsCardModel.cpp" />
     <ClCompile Include="..\..\Editor\widgets\SpatialFieldRefresh.cpp" />
     <ClCompile Include="..\..\Editor\widgets\cards\NewChannelListModel.cpp" />
@@ -270,6 +276,8 @@
     <ClInclude Include="..\..\Editor\widgets\cards\VSTPanelIntent.h" />
     <ClInclude Include="..\..\Editor\widgets\cards\VSTBusVerdict.h" />
     <ClInclude Include="..\..\Editor\widgets\cards\DitherCardModel.h" />
+    <ClInclude Include="..\..\Editor\widgets\cards\LogKnobScale.h" />
+    <ClInclude Include="..\..\Editor\widgets\cards\EffectCardModel.h" />
     <ClInclude Include="..\..\Editor\widgets\cards\SpatialObjectsCardModel.h" />
     <ClInclude Include="..\..\Editor\widgets\SpatialFieldRefresh.h" />
     <ClInclude Include="..\..\Editor\analysis\AnalysisPanelState.h" />
@@ -288,6 +296,7 @@
     <ClInclude Include="..\..\filters\ChannelCommand.h" />
     <ClInclude Include="..\..\filters\FilterFactoryRegistry.h" />
     <ClInclude Include="EditorLogicTestSupport.h" />
+    <ClInclude Include="SkinSheets.h" />
     <ClInclude Include="..\..\Editor\analysis\AnalysisRequestFence.h" />
     <ClInclude Include="..\..\Editor\analysis\ImpulseMeasurement.h" />
     <ClInclude Include="..\..\Editor\widgets\subwooferrouting\SubwooferRoutingStateReads.h" />

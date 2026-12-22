@@ -42,9 +42,26 @@ const QList<CommandEntry>& commands()
 		{ "Hilbert", "hilbert", "H90", "#6366f1", "eq-allpass", false, false,
 		  QT_TRANSLATE_NOOP("FilterCardModel", "Hilbert transform"),
 		  QT_TRANSLATE_NOOP("FilterPickerView", "Shifts phase by 90 degrees per channel, as in crossfeed synthesis") },
-		{ "Velvet", "velvet", "VEL", "#d946ef", "waveform", false, true,
+		{ "Velvet", "velvet", "VEL", "#d946ef", "effect-velvet", false, true,
 		  QT_TRANSLATE_NOOP("FilterCardModel", "Velvet decorrelator"),
 		  QT_TRANSLATE_NOOP("FilterPickerView", "Decorrelates channels with sparse velvet noise for a wider image") },
+		// The five tone and stereo effects of issue #674, one command each. They
+		// share Include's neutral (no new colours).
+		{ "Contour", "contour", "CTR", "#64748b", "effect-contour", false, true,
+		  QT_TRANSLATE_NOOP("FilterCardModel", "Contour"),
+		  QT_TRANSLATE_NOOP("FilterPickerView", "Lowers the mids and lifts the highs") },
+		{ "BassShape", "bassshape", "BASS", "#64748b", "effect-bass", false, true,
+		  QT_TRANSLATE_NOOP("FilterCardModel", "Bass shape"),
+		  QT_TRANSLATE_NOOP("FilterPickerView", "Boosts the low end, deep or punchy") },
+		{ "TrebleLift", "treblelift", "TRBL", "#64748b", "effect-treble", false, true,
+		  QT_TRANSLATE_NOOP("FilterCardModel", "Treble lift"),
+		  QT_TRANSLATE_NOOP("FilterPickerView", "Lifts the highs above a chosen frequency") },
+		{ "Harmonics", "harmonics", "HARM", "#64748b", "effect-harmonics", false, true,
+		  QT_TRANSLATE_NOOP("FilterCardModel", "Harmonics"),
+		  QT_TRANSLATE_NOOP("FilterPickerView", "Adds even harmonics to the sound") },
+		{ "StereoWidth", "stereowidth", "WIDE", "#64748b", "effect-width", false, true,
+		  QT_TRANSLATE_NOOP("FilterCardModel", "Stereo width"),
+		  QT_TRANSLATE_NOOP("FilterPickerView", "Widens or narrows the stereo image") },
 		{ "Filter", "biquad", "BQUAD", "#22c55e", "eq-peaking", false, true,
 		  QT_TRANSLATE_NOOP("FilterCardModel", "Biquad"),
 		  nullptr },
@@ -190,9 +207,13 @@ const QList<BiquadCurveEntry>& biquadCurves()
 const QList<TemplateEntry>& pickerTemplates()
 {
 	static const QList<TemplateEntry> entries = {
-		// General
+		// General: the two lines that process nothing themselves. Include stands
+		// here rather than in Control so that it is reached without scrolling
+		// past every filter.
 		{ QT_TRANSLATE_NOOP("CommentFilterGUIFactory", "Comment"), "CommentFilterGUIFactory",
 		  "# ", TemplateKind::Literal, nullptr, nullptr },
+		{ QT_TRANSLATE_NOOP("IncludeFilterGUIFactory", "Include (Include configuration file)"), "IncludeFilterGUIFactory",
+		  "Include:", TemplateKind::Literal, nullptr, nullptr },
 		// Basic filters
 		{ QT_TRANSLATE_NOOP("PreampFilterGUIFactory", "Preamp (Preamplification)"), "PreampFilterGUIFactory",
 		  "Preamp: 0 dB", TemplateKind::Literal,
@@ -266,13 +287,31 @@ const QList<TemplateEntry>& pickerTemplates()
 		{ QT_TRANSLATE_NOOP("MultiConvolutionFilterGUIFactory", "MultiConvolution (BRIR / multi-input synthesis convolution)"), "MultiConvolutionFilterGUIFactory",
 		  "MultiConvolution:", TemplateKind::Literal,
 		  QT_TRANSLATE_NOOP("MultiConvolutionFilterGUIFactory", "Advanced filters"), "MultiConvolutionFilterGUIFactory" },
-		{ QT_TRANSLATE_NOOP("SpatialFilterGUIFactory", "Velvet decorrelator"), "SpatialFilterGUIFactory",
-		  "Velvet: Mode=Dynamic Amount=100% Length=27.5625ms Density=1088.435/s Evolution=5s Transition=250ms Decay=-60dB Variation=2050083136",
-		  TemplateKind::Literal,
-		  QT_TRANSLATE_NOOP("SpatialFilterGUIFactory", "Advanced filters"), "SpatialFilterGUIFactory" },
 		{ QT_TRANSLATE_NOOP("LoudnessCorrectionFilterGUIFactory", "Loudness correction"), "LoudnessCorrectionFilterGUIFactory",
 		  "LoudnessCorrection: State 1 ReferenceLevel 0 ReferenceOffset 0 Attenuation 1.0", TemplateKind::Literal,
 		  QT_TRANSLATE_NOOP("LoudnessCorrectionFilterGUIFactory", "Advanced filters"), "LoudnessCorrectionFilterGUIFactory" },
+		// Effects. Every row has the catalogue's own section context: the
+		// pickers group by the translated text, so one section must be one
+		// string.
+		{ QT_TRANSLATE_NOOP("FilterCommandCatalog", "Contour"), "FilterCommandCatalog",
+		  "Contour: Amount=50% Frequency=3500Hz", TemplateKind::Literal,
+		  QT_TRANSLATE_NOOP("FilterCommandCatalog", "Effects"), "FilterCommandCatalog" },
+		{ QT_TRANSLATE_NOOP("FilterCommandCatalog", "Bass shape"), "FilterCommandCatalog",
+		  "BassShape: Mode=Deep Amount=30%", TemplateKind::Literal,
+		  QT_TRANSLATE_NOOP("FilterCommandCatalog", "Effects"), "FilterCommandCatalog" },
+		{ QT_TRANSLATE_NOOP("FilterCommandCatalog", "Treble lift"), "FilterCommandCatalog",
+		  "TrebleLift: Amount=30% Frequency=8000Hz", TemplateKind::Literal,
+		  QT_TRANSLATE_NOOP("FilterCommandCatalog", "Effects"), "FilterCommandCatalog" },
+		{ QT_TRANSLATE_NOOP("FilterCommandCatalog", "Harmonics"), "FilterCommandCatalog",
+		  "Harmonics: Amount=30% Drive=0dB From=3000Hz", TemplateKind::Literal,
+		  QT_TRANSLATE_NOOP("FilterCommandCatalog", "Effects"), "FilterCommandCatalog" },
+		{ QT_TRANSLATE_NOOP("FilterCommandCatalog", "Stereo width"), "FilterCommandCatalog",
+		  "StereoWidth: Width=130% Above=0Hz", TemplateKind::Literal,
+		  QT_TRANSLATE_NOOP("FilterCommandCatalog", "Effects"), "FilterCommandCatalog" },
+		{ QT_TRANSLATE_NOOP("SpatialFilterGUIFactory", "Velvet decorrelator"), "SpatialFilterGUIFactory",
+		  "Velvet: Mode=Dynamic Amount=100% Length=27.5625ms Density=1088.435/s Evolution=5s Transition=250ms Decay=-60dB Variation=2050083136",
+		  TemplateKind::Literal,
+		  QT_TRANSLATE_NOOP("FilterCommandCatalog", "Effects"), "FilterCommandCatalog" },
 		// Plugins
 		{ QT_TRANSLATE_NOOP("VSTPluginFilterGUIFactory", "VST plugin"), "VSTPluginFilterGUIFactory",
 		  "VSTPlugin:", TemplateKind::Literal,
@@ -289,9 +328,6 @@ const QList<TemplateEntry>& pickerTemplates()
 		{ QT_TRANSLATE_NOOP("ExpressionFilterGUIFactory", "Eval (Evaluate expression)"), "ExpressionFilterGUIFactory",
 		  "Eval: ", TemplateKind::Literal,
 		  QT_TRANSLATE_NOOP("ExpressionFilterGUIFactory", "Control"), "ExpressionFilterGUIFactory" },
-		{ QT_TRANSLATE_NOOP("IncludeFilterGUIFactory", "Include (Include configuration file)"), "IncludeFilterGUIFactory",
-		  "Include:", TemplateKind::Literal,
-		  QT_TRANSLATE_NOOP("IncludeFilterGUIFactory", "Control"), "IncludeFilterGUIFactory" },
 		{ QT_TRANSLATE_NOOP("DeviceFilterGUIFactory", "Device (Select device)"), "DeviceFilterGUIFactory",
 		  "Device: all", TemplateKind::Literal,
 		  QT_TRANSLATE_NOOP("DeviceFilterGUIFactory", "Control"), "DeviceFilterGUIFactory" },

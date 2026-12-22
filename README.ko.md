@@ -237,6 +237,11 @@ EqualizerAPO-XT는 Windows용 시스템 전체 이퀄라이저인 [Equalizer APO
   휴대용 DSP를 EqualizerAPO-XT 밖에서 쓰는 독립 MIT 프로젝트
   [Dynamic Velvet Decorrelator VST3](https://github.com/115dkk/Velvet-Noise-Decorrelator-VST3)도
   별도로 배포합니다.
+- 이펙터 다섯 가지를 각각의 명령과 카드로 쓸 수 있습니다. `Contour:`(중역은
+  낮추고 고역은 올림), `BassShape:`(깊은 저음 또는 단단한 저음),
+  `TrebleLift:`(고역 올림), `Harmonics:`(원래 소리는 그대로 두고 짝수 배음을
+  추가), `StereoWidth:`(정한 주파수보다 높은 소리에만 적용할 수도 있음)입니다.
+  어느 것도 소리를 늦추지 않습니다. 각각 무엇을 하는지는 위키의 [이펙터](https://github.com/115dkk/EqualizerAPO-XT/wiki/Korean-Effects) 문서에, 설정 방법은 설정 레퍼런스에 있습니다.
 - 한 줄 서브우퍼 라우팅: `SubwooferRouting:`가 스피커 그룹별 크로스오버, 전용 베이스 경로, 물리 LFE 입력 보존, 경로별 게인·극성·지연·EQ, 출력 합산 행렬을 JSON 상태 하나로(인라인 또는 `*.swxt.json` 프로필) 실행합니다. 자동 헤드룸이 합산 출력을 지키고, 내장 프리셋은 이슈 #246의 원본 사슬을 샘플 단위로 재현합니다. 같은 MIT 라이선스 DSP 코어가 독립 실행형 `EAPO XT Subwoofer Routing` VST3 플러그인으로도 실려, 동일한 JSON 상태를 주고받습니다. 플러그인은 자기 C++ 런타임을 쓰므로 호스트의 오래된 런타임에 영향을 받지 않습니다([#633](https://github.com/115dkk/EqualizerAPO-XT/pull/633)).
 - 엔드포인트 사이 전송: `Send: {엔드포인트} L=SUB1 R=SUB2`는 같은 컴퓨터의 다른 재생 엔드포인트 이퀄라이저로 채널을 넘기고, 이 엔드포인트의 채널을 그만큼 늦춰 시간을 맞추며, 받는 쪽 소리에 섞거나 대신할 수 있습니다. 장치 선택기의 전송 옵션을 켜면 받는 엔드포인트에서 아무것도 재생하지 않아도 처리가 돕니다. Editor의 Send 카드에서는 엔드포인트, 섞기와 바꾸기, 지연을 고르고, 지연은 노브로 돌리며 기본값이 늘 보입니다.
 - 공간 음향 객체를 지정한 스피커 배치로: 장치의 공간 음향을 켠 뒤 `SpatialObjects: Layout 7.1.4`를 적으면, 게임과 앱의 소리 객체를 Windows 대신 Equalizer APO가 그 배치(5.1부터 9.1.6까지, 또는 이름, 방위각, 고도를 직접 적은 스피커)로 렌더하고, 뒤에 적은 줄(BRIR, 다운믹스)이 그 채널을 받습니다. 음악 같은 일반 재생은 그대로 지나갑니다. Dolby Atmos for Headphones(Dolby Access)를 고르면 Windows의 디코더로 재생하는 Dolby Atmos 파일의 객체도 같은 식으로 렌더합니다. Editor의 공간 음향 객체 카드에서 배치를 고르고 객체의 위치를 볼 수 있습니다. Windows 11 24H2에서 장치 하나에, 44.1 kHz나 48 kHz에서 동작합니다(장치를 48 kHz보다 높게 설정하면 Windows가 공간 음향을 끕니다). 샘플레이트나 버퍼 길이가 맞지 않으면 Windows가 예전처럼 공간 음향을 재생합니다.
@@ -352,7 +357,13 @@ ASIO 래퍼는 Steinberg ASIO SDK를 SDK의 GPL 버전 3 선택지로 빌드하�
 버전 3 또는 그 이후 버전입니다. 이 코드를 포함한 바이너리도 GPL 버전 3으로
 배포합니다. 같은 폴더의 객체 캡처 판독기는 Native Spatial Pipe(Copyright 2026
 BestGreed and Native Spatial Pipe contributors, Apache License 2.0)에서 파생했고
-이 파일들도 GPL 버전 3 또는 그 이후 버전입니다. 두 전문은 프로그램 옆에 함께 설치됩니다. 서브우퍼 라우팅 DSP 코어와 VST3 플러그인은 MIT
+이 파일들도 GPL 버전 3 또는 그 이후 버전입니다. 두 GPL 전문은 프로그램과 함께 설치됩니다.
+
+`filters/`의 `Contour`, `BassShape`, `TrebleLift`, `Harmonics`, `StereoWidth`는
+DDALKKAK EQ의 `engine/core/Vital`(Copyright 2026 tetomikubobim)을 바탕으로
+구현했습니다. 이 코드에는 GPL 버전 3 또는 그 이후 버전(`GPL-3.0-or-later`)을 적용합니다.
+
+서브우퍼 라우팅 DSP 코어와 VST3 플러그인은 MIT
 라이선스입니다([SubwooferRoutingCore/LICENSE](SubwooferRoutingCore/LICENSE)).
 
 ASIO is a trademark and software of Steinberg Media Technologies GmbH.
@@ -360,6 +371,7 @@ ASIO is a trademark and software of Steinberg Media Technologies GmbH.
 ## Special Thanks
 
 - **Mephistos (DCinside)** - Editor의 VST3 플러그인 패널에서 레벨 미터와 그래프가 살아나지 않는 원인을 진단하고, 동작하는 WASAPI 루프백 패치를 GPL로 공개했으며, 수정 검증에 쓰인 Open-XTC 플러그인을 제공해 주셨습니다. 패널 프리뷰 피드(`Editor/helpers/PanelPreviewFeeder`)는 이 기여에서 파생되었습니다.
+- **[tetomikubobim](https://github.com/tetomikubobim)** - [딸깍EQ(DDALKKAK EQ)](https://github.com/tetomikubobim/DDALKKAK-EQ_Customization_AutoEQ_Tool)를 만들었습니다(GPL 버전 3 이상). V자 음색, 저음 강화, 고음 강화, 배음 추가, 스테레오 폭 이펙터는 이 프로그램의 엔진에서 파생했습니다.
 - **[weirdsoup](https://github.com/weirdsoup)** - Custom Audio Manager의 소스(MIT)를 공유해 주셨습니다. EqualizerAPO-XT의 플러그인 방어와 진단 몇 가지를 이 소스에서 가져왔으며, 그 목록과 고지문은 [ThirdPartyNotices.txt](ThirdPartyNotices.txt)에 있습니다.
 
 ## 구걸
