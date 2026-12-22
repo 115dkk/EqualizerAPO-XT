@@ -42,7 +42,7 @@ const QList<CommandEntry>& commands()
 		{ "Hilbert", "hilbert", "H90", "#6366f1", "eq-allpass", false, false,
 		  QT_TRANSLATE_NOOP("FilterCardModel", "Hilbert transform"),
 		  QT_TRANSLATE_NOOP("FilterPickerView", "Shifts phase by 90 degrees per channel, as in crossfeed synthesis") },
-		{ "Velvet", "velvet", "VEL", "#d946ef", "waveform", false, true,
+		{ "Velvet", "velvet", "VEL", "#d946ef", "effect-velvet", false, true,
 		  QT_TRANSLATE_NOOP("FilterCardModel", "Velvet decorrelator"),
 		  QT_TRANSLATE_NOOP("FilterPickerView", "Decorrelates channels with sparse velvet noise for a wider image") },
 		// The five tone and stereo effects of issue #674, one command each. They

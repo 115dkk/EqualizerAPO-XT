@@ -27,7 +27,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
   [#674](https://github.com/115dkk/EqualizerAPO-XT/issues/674)
 - **Include is near the top when you add a filter.** It was the 28th entry, after
   every filter; now it stands second, right after Comment. The new effects and
-  the Velvet decorrelator have a section of their own, Effects. In the Matrix
+  the Velvet decorrelator have a section of their own, Effects, and Velvet has
+  its own icon instead of Convolution's. In the Matrix
   skin the General group is now first instead of last.
   [#674](https://github.com/115dkk/EqualizerAPO-XT/issues/674)
 - **A switched-off card dims its values and captions too.** On cards with knobs,
