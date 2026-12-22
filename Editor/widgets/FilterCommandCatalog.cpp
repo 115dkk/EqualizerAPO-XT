@@ -190,9 +190,13 @@ const QList<BiquadCurveEntry>& biquadCurves()
 const QList<TemplateEntry>& pickerTemplates()
 {
 	static const QList<TemplateEntry> entries = {
-		// General
+		// General: the two lines that process nothing themselves. Include stands
+		// here rather than in Control so that it is reached without scrolling
+		// past every filter.
 		{ QT_TRANSLATE_NOOP("CommentFilterGUIFactory", "Comment"), "CommentFilterGUIFactory",
 		  "# ", TemplateKind::Literal, nullptr, nullptr },
+		{ QT_TRANSLATE_NOOP("IncludeFilterGUIFactory", "Include (Include configuration file)"), "IncludeFilterGUIFactory",
+		  "Include:", TemplateKind::Literal, nullptr, nullptr },
 		// Basic filters
 		{ QT_TRANSLATE_NOOP("PreampFilterGUIFactory", "Preamp (Preamplification)"), "PreampFilterGUIFactory",
 		  "Preamp: 0 dB", TemplateKind::Literal,
@@ -266,13 +270,16 @@ const QList<TemplateEntry>& pickerTemplates()
 		{ QT_TRANSLATE_NOOP("MultiConvolutionFilterGUIFactory", "MultiConvolution (BRIR / multi-input synthesis convolution)"), "MultiConvolutionFilterGUIFactory",
 		  "MultiConvolution:", TemplateKind::Literal,
 		  QT_TRANSLATE_NOOP("MultiConvolutionFilterGUIFactory", "Advanced filters"), "MultiConvolutionFilterGUIFactory" },
-		{ QT_TRANSLATE_NOOP("SpatialFilterGUIFactory", "Velvet decorrelator"), "SpatialFilterGUIFactory",
-		  "Velvet: Mode=Dynamic Amount=100% Length=27.5625ms Density=1088.435/s Evolution=5s Transition=250ms Decay=-60dB Variation=2050083136",
-		  TemplateKind::Literal,
-		  QT_TRANSLATE_NOOP("SpatialFilterGUIFactory", "Advanced filters"), "SpatialFilterGUIFactory" },
 		{ QT_TRANSLATE_NOOP("LoudnessCorrectionFilterGUIFactory", "Loudness correction"), "LoudnessCorrectionFilterGUIFactory",
 		  "LoudnessCorrection: State 1 ReferenceLevel 0 ReferenceOffset 0 Attenuation 1.0", TemplateKind::Literal,
 		  QT_TRANSLATE_NOOP("LoudnessCorrectionFilterGUIFactory", "Advanced filters"), "LoudnessCorrectionFilterGUIFactory" },
+		// Effects. Every row has the catalogue's own section context: the
+		// pickers group by the translated text, so one section must be one
+		// string.
+		{ QT_TRANSLATE_NOOP("SpatialFilterGUIFactory", "Velvet decorrelator"), "SpatialFilterGUIFactory",
+		  "Velvet: Mode=Dynamic Amount=100% Length=27.5625ms Density=1088.435/s Evolution=5s Transition=250ms Decay=-60dB Variation=2050083136",
+		  TemplateKind::Literal,
+		  QT_TRANSLATE_NOOP("FilterCommandCatalog", "Effects"), "FilterCommandCatalog" },
 		// Plugins
 		{ QT_TRANSLATE_NOOP("VSTPluginFilterGUIFactory", "VST plugin"), "VSTPluginFilterGUIFactory",
 		  "VSTPlugin:", TemplateKind::Literal,
@@ -289,9 +296,6 @@ const QList<TemplateEntry>& pickerTemplates()
 		{ QT_TRANSLATE_NOOP("ExpressionFilterGUIFactory", "Eval (Evaluate expression)"), "ExpressionFilterGUIFactory",
 		  "Eval: ", TemplateKind::Literal,
 		  QT_TRANSLATE_NOOP("ExpressionFilterGUIFactory", "Control"), "ExpressionFilterGUIFactory" },
-		{ QT_TRANSLATE_NOOP("IncludeFilterGUIFactory", "Include (Include configuration file)"), "IncludeFilterGUIFactory",
-		  "Include:", TemplateKind::Literal,
-		  QT_TRANSLATE_NOOP("IncludeFilterGUIFactory", "Control"), "IncludeFilterGUIFactory" },
 		{ QT_TRANSLATE_NOOP("DeviceFilterGUIFactory", "Device (Select device)"), "DeviceFilterGUIFactory",
 		  "Device: all", TemplateKind::Literal,
 		  QT_TRANSLATE_NOOP("DeviceFilterGUIFactory", "Control"), "DeviceFilterGUIFactory" },

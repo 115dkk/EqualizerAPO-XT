@@ -64,8 +64,9 @@ public:
 		// A search that lands on the Control group, whose templates are the
 		// ones named "Name (Description)". The shot shows each skin's way of
 		// printing the description apart from the name; the resting shot
-		// reaches such names only in Basic filters, and the Matrix board,
-		// which opens on its densest bus, not at all.
+		// reaches such names only in the General group and in Basic filters,
+		// and the Matrix board, which opens on the parametric filters, not at
+		// all.
 		ControlSearch
 	};
 

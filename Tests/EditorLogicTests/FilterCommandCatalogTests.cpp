@@ -164,6 +164,12 @@ TEST_CASE(EditorLogicTests, testFilterCommandCatalogTemplateRoster)
 	const QList<FilterCommandCatalog::TemplateEntry>& templates = FilterCommandCatalog::pickerTemplates();
 	requireEqual(int(templates.size()), 36, "the picker roster holds every template");
 
+	// The unnamed General group leads every picker: Comment first, because
+	// Return inserts the first entry and a gallery check picks it, and then
+	// Include, which needs no scrolling there.
+	expectEqual(commandWordOfTemplate(templates[0]), QStringLiteral("#"), "Comment is the first template");
+	expectEqual(commandWordOfTemplate(templates[1]), QStringLiteral("Include"), "Include is the second template");
+
 	// Every template resolves to a command the engine (or the comment card)
 	// recognizes - a template whose line does not parse as its command would
 	// insert a dead row.
@@ -205,6 +211,7 @@ TEST_CASE(EditorLogicTests, testFilterCommandCatalogTemplateRoster)
 		QStringLiteral("Phase & Time"),
 		QStringLiteral("Graphic equalizers"),
 		QStringLiteral("Advanced filters"),
+		QStringLiteral("Effects"),
 		QStringLiteral("Plugins"),
 		QStringLiteral("Speaker management"),
 		QStringLiteral("Control"),
