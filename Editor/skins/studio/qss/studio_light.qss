@@ -733,6 +733,9 @@ QLabel#AllPassCardCaption:disabled, QLabel#EffectCardCaption:disabled,
 QLabel#PreampCardCaption:disabled {
     color: rgba(93, 106, 132, 0.60);
 }
+/* The well's shaded top edge is for a live field. Left on an unlit one it
+   parts from the other three sides and the outline is a U. */
+QLabel#EditableValue:disabled { border-color: @BORDER@; }
 
 /* ===== Effect cards (Contour, Bass shape, Treble lift, Harmonics, Stereo
    width) =====
@@ -740,7 +743,8 @@ QLabel#PreampCardCaption:disabled {
    The value field is as wide as the longest number these cards show
    (20000 Hz, -20.0 dB) and no wider, so each field stays with its own arc
    and the second and third instruments stand in the same columns on every
-   effect card. A caption longer than the number widens its own field;
+   effect card that opens with a knob (Bass shape opens with its switch).
+   A caption longer than the number widens its own field;
    min-width lets the others give way to it on a crowded line. */
 QWidget#EffectCardValue QLineEdit#EditableValueEditor { width: 86px; min-width: 50px; }
 /* The instrument the effect is bought for is found by luminance: its
