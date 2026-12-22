@@ -23,4 +23,19 @@ bool waitFor(State target, Tick deadline, Query query, Clock clock, Pause pause)
 	}
 	return true;
 }
+
+// Waits for a service to stop. When it has not after `patience`, endProcess()
+// gets one chance to end the process that is stuck, and the wait goes on to
+// the deadline. A patience at or past the deadline never ends anything.
+template<class State, class Tick, class Query, class EndProcess, class Clock, class Pause>
+bool waitForStop(State stopped, Tick patience, Tick deadline, Query query, EndProcess endProcess, Clock clock, Pause pause)
+{
+	if (patience < deadline)
+	{
+		if (waitFor(stopped, patience, query, clock, pause))
+			return true;
+		endProcess();
+	}
+	return waitFor(stopped, deadline, query, clock, pause);
+}
 }

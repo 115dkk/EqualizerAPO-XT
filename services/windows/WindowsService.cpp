@@ -23,10 +23,14 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <optional>
 
 #include "diagnostics/performance/PrecisionTimer.h"
+#include "services/logging/Logging.h"
+#include "services/windows/AudioServiceNames.h"
 #include "services/windows/WindowsService.h"
 #include "services/windows/ServiceWait.h"
+#include "platform/windows/TokenPrivilege.h"
 #include "platform/windows/Win32Resource.h"
 
 using std::make_shared;
@@ -54,7 +58,7 @@ void stopAndWait(WindowsService& service, ULONGLONG deadline)
 	}
 	if (state != SERVICE_STOPPED && state != SERVICE_STOP_PENDING)
 		service.stop();
-	service.waitFor(SERVICE_STOPPED, deadline);
+	service.waitForStop(deadline);
 }
 
 void startAndWait(WindowsService& service, ULONGLONG deadline)
@@ -62,7 +66,7 @@ void startAndWait(WindowsService& service, ULONGLONG deadline)
 	DWORD state = service.getState();
 	if (state == SERVICE_STOP_PENDING)
 	{
-		service.waitFor(SERVICE_STOPPED, deadline);
+		service.waitForStop(deadline);
 		state = SERVICE_STOPPED;
 	}
 	if (state != SERVICE_RUNNING && state != SERVICE_START_PENDING)
@@ -168,14 +172,69 @@ void WindowsService::waitFor(DWORD state, ULONGLONG deadline)
 		throw WindowsServiceError(L"Service transition timed out on service \"" + serviceName + L"\"");
 }
 
+void WindowsService::waitForStop(ULONGLONG deadline)
+{
+	// Versions 2.94.1 to 2.111.0 could leave millions of session records in the
+	// audio service (EqualizerAPOHost/AppSessions.cpp says how), and a service
+	// that has to discard them stays in "stopping" for a very long time. The
+	// update that brings the correction would hang on it as every other restart
+	// does, so the audio service, and only that one, is ended when it does not
+	// stop. A healthy one takes well under a second.
+	const ULONGLONG now = GetTickCount64();
+	ULONGLONG patience = deadline;
+	if (_wcsicmp(serviceName.c_str(), audioServiceName) == 0 && now < deadline)
+		patience = now + (std::min)((deadline - now) * 2 / 3, 10000ull);
+	if (!servicecontrol::waitForStop<DWORD>(SERVICE_STOPPED, patience, deadline, [this] {return getState();},
+		[this] {endStuckProcess();}, [] {return GetTickCount64();},
+		[](ULONGLONG delay) {Sleep(static_cast<DWORD>(delay));}))
+		throw WindowsServiceError(L"Service transition timed out on service \"" + serviceName + L"\"");
+}
+
+void WindowsService::endStuckProcess()
+{
+	const SERVICE_STATUS_PROCESS before = queryStatus();
+	// Never a process other services share.
+	if (before.dwCurrentState != SERVICE_STOP_PENDING || before.dwServiceType != SERVICE_WIN32_OWN_PROCESS
+		|| before.dwProcessId == 0)
+		return;
+	std::optional<winutil::PrivilegeScope> privilege;
+	try
+	{
+		privilege.emplace(SE_DEBUG_NAME);
+	}
+	catch (const WideError&)
+	{
+		// Opening the process below says whether it was needed.
+	}
+	winutil::UniqueHandle process(OpenProcess(PROCESS_TERMINATE, FALSE, before.dwProcessId));
+	if (!process)
+	{
+		LogF(L"Service \"%s\" is stuck stopping and its process could not be opened (error %lu)", serviceName.c_str(), GetLastError());
+		return;
+	}
+	// The process may have exited, and its id been reused, before it was opened.
+	const SERVICE_STATUS_PROCESS after = queryStatus();
+	if (after.dwCurrentState != SERVICE_STOP_PENDING || after.dwProcessId != before.dwProcessId)
+		return;
+	if (TerminateProcess(process.get(), 1))
+		LogF(L"Service \"%s\" was stuck stopping; ended its process %lu", serviceName.c_str(), before.dwProcessId);
+	else
+		LogF(L"Service \"%s\" is stuck stopping and its process could not be ended (error %lu)", serviceName.c_str(), GetLastError());
+}
+
 DWORD WindowsService::getState()
 {
-	SERVICE_STATUS_PROCESS ssp;
+	return queryStatus().dwCurrentState;
+}
+
+SERVICE_STATUS_PROCESS WindowsService::queryStatus()
+{
+	SERVICE_STATUS_PROCESS ssp{};
 	DWORD dwBytesNeeded;
 	if (!QueryServiceStatusEx(serviceHandle.get(), SC_STATUS_PROCESS_INFO, (LPBYTE)&ssp, sizeof(SERVICE_STATUS_PROCESS), &dwBytesNeeded))
 		fail(L"QueryServiceStatusEx", GetLastError());
 
-	return ssp.dwCurrentState;
+	return ssp;
 }
 
 void WindowsService::start()
