@@ -30,6 +30,11 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
   the Velvet decorrelator have a section of their own, Effects. In the Matrix
   skin the General group is now first instead of last.
   [#674](https://github.com/115dkk/EqualizerAPO-XT/issues/674)
+- **A switched-off card dims its values and captions too.** On cards with knobs,
+  such as Preamp, Delay, All-pass and Send, the numbers or captions stayed as
+  bright as on a running card. In Hardware Rack, two units had their engraved
+  names cut to `SPATIALO` and `SUBWOOFE`; they now show whole words.
+  [#674](https://github.com/115dkk/EqualizerAPO-XT/issues/674)
 
 ## v2.110.0 — 2026-12-20
 
