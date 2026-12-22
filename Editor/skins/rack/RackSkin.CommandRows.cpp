@@ -34,12 +34,14 @@ QString unitLabel(const CommandRowInfo& info)
 		{ "delay", "DELAY" }, { "convolution", "CONV" }, { "loudness", "LOUDNESS" },
 		{ "contour", "CONTOUR" }, { "bassshape", "BASS" }, { "treblelift", "TREBLE" },
 		{ "harmonics", "HARMONICS" }, { "stereowidth", "STEREO" },
+		{ "spatialobjects", "SPATIAL" }, { "subwooferrouting", "SUBWOOFER" },
 		{ "comment", "NOTE" }, { "text", "AUX" }
 	};
 	for (const auto& entry : table)
 		if (info.type == QLatin1String(entry.type))
 			return QLatin1String(entry.label);
-	return info.command.toUpper().left(8);
+	// The whole word: paintCardChrome leaves off one that does not fit the ear.
+	return info.command.toUpper();
 }
 }
 

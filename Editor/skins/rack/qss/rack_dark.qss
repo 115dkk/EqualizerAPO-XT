@@ -1517,7 +1517,8 @@ QFrame#FilterCardRow[inlineRow="true"] AudioKnob#AllPassCardWidthKnob {
     min-width: 66px; max-width: 66px; min-height: 66px; max-height: 66px;
 }
 /* Three effect instruments and the channel badges share one line, so the
-   window keeps its eight digits and gives up part of its bezel. */
-QFrame#FilterCardRow[inlineRow="true"] EditableValue#EffectCardValue { min-width: 80px; max-width: 80px; }
-QFrame#FilterCardRow[inlineRow="true"] EditableValue#EffectCardValue QLabel#EditableValue { padding: 4px 6px; }
-QFrame#FilterCardRow[inlineRow="true"] EditableValue#EffectCardValue QLineEdit#EditableValueEditor { padding: 4px 4px; }
+   window keeps its eight digits and gives up part of its bezel; the last
+   one still stands clear of the badges. */
+QFrame#FilterCardRow[inlineRow="true"] EditableValue#EffectCardValue { min-width: 76px; max-width: 76px; }
+QFrame#FilterCardRow[inlineRow="true"] EditableValue#EffectCardValue QLabel#EditableValue { padding: 4px 4px; }
+QFrame#FilterCardRow[inlineRow="true"] EditableValue#EffectCardValue QLineEdit#EditableValueEditor { padding: 4px 2px; }
