@@ -78,6 +78,12 @@ int runVstRoundTripSelfTest();
 // could not be fed from the legacy rows at all.
 int runVstFillSelfTest();
 
+// Third part of --selftest-vst: a plug-in named an upmixer starts with a
+// stereo input when it is newly chosen, and only then. Needs the VST3 fixture
+// and its Upmixer.vst3 copy (EAPO_GALLERY_VST3_PLUGIN, EAPO_GALLERY_VST3_UPMIXER)
+// and says so when it is run without them.
+int runVstUpmixerStartSelfTest();
+
 // Entry point behind --power-toggle-test: the header power toggle must
 // round-trip a row's text (off adds "# ", on removes it, nothing else
 // changes) and the re-enabled row must come back as its real editor, not

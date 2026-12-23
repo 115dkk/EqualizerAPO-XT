@@ -172,10 +172,11 @@ int runVstUntouchedTest(const QStringList&)
 
 int runVstSelfTest(const QStringList&)
 {
-	// Both halves always run so one log shows every loss at once.
+	// Every part always runs so one log shows every loss at once.
 	const int roundTrip = SkinGallery::runVstRoundTripSelfTest();
 	const int fill = SkinGallery::runVstFillSelfTest();
-	return (roundTrip != 0 || fill != 0) ? 1 : 0;
+	const int upmixerStart = SkinGallery::runVstUpmixerStartSelfTest();
+	return (roundTrip != 0 || fill != 0 || upmixerStart != 0) ? 1 : 0;
 }
 
 int runSkinGallery(const QStringList& arguments)

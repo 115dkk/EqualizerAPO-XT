@@ -89,6 +89,7 @@ private slots:
 	void panelButtonClicked();
 	void pluginStateChanged();
 	void pluginLoadFinished();
+	void newPluginLoaded();
 	void pathCommitted(const QString& text);
 	void selectFile();
 	void importToConfig();

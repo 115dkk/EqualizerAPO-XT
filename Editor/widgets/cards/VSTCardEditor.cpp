@@ -235,6 +235,7 @@ VSTCardEditor::VSTCardEditor(std::unique_ptr<VstCardBackend> backend, bool stere
 		updateReferenceState();
 	});
 	connect(session.get(), &VstCardBackend::loadFinished, this, &VSTCardEditor::pluginLoadFinished);
+	connect(session.get(), &VstCardBackend::newPluginLoaded, this, &VSTCardEditor::newPluginLoaded);
 	connect(session.get(), &VstCardBackend::stateChanged, this, &VSTCardEditor::pluginStateChanged);
 	connect(session.get(), &VstCardBackend::automated, this, &VSTCardEditor::pluginStateChanged);
 	connect(session.get(), &VstCardBackend::embedStateChanged, this, &VSTCardEditor::embedStateChanged);
@@ -451,6 +452,32 @@ void VSTCardEditor::pluginLoadFinished()
 	updateReferenceState();
 }
 
+// The session stores the line and announces the finished load right after
+// this, which draws what is decided here.
+void VSTCardEditor::newPluginLoaded()
+{
+	document.pluginReplaced();
+	if (!document.bus().contract() && session->isVST3()
+		&& VSTBusModel::namesUpmixer(session->pluginName().toStdWString()))
+	{
+		// The channels selected at this row, as the engine counts an Auto side.
+		// Without more than two there is nothing to spread into, and a plug-in
+		// that turns the layouts down stays on Auto, where it still runs.
+		const VST3BusContract upmixer = VSTBusModel::upmixerContract();
+		VSTBusFacts facts;
+		facts.hasContract = true;
+		facts.requestedInput = upmixer.input;
+		facts.requestedOutput = upmixer.output;
+		facts.instanceLoaded = true;
+		facts.isVST3 = true;
+		facts.embedded = session->embedded();
+		session->negotiate(facts, upmixer, document.fill().selectedChannels());
+		if (facts.spreadsStereo())
+			document.startAsUpmixer();
+	}
+	updateFillRails();
+}
+
 void VSTCardEditor::pluginStateChanged()
 {
 	updateModel();
@@ -638,6 +665,7 @@ void VSTCardEditor::updateBusControls()
 	facts.requestedInput = busModel.input();
 	facts.requestedOutput = busModel.output();
 	facts.migratedLegacyStereoInput = busModel.migratedLegacyStereoInput();
+	facts.startedAsUpmixer = busModel.startedAsUpmixer();
 	facts.instanceLoaded = session->loaded();
 	facts.isVST3 = session->loaded() && session->isVST3();
 	facts.embedded = session->embedded();
@@ -799,6 +827,9 @@ REGISTER_FILTER_CARD_EDITOR(VSTPlugin, [](FilterTable* filterTable, const QStrin
 	std::wstring refusal;
 	const bool usable = cmd.valid && !cmd.libraryPath.empty()
 		&& ConfigPathPolicy::allowsOpen(cmd.libraryPath, L"", refusal);
+	std::vector<std::wstring> deviceChannels;
+	if (filterTable != nullptr)
+		deviceChannels = filterTable->getChannelNames();
 	VSTCardEditor* editor;
 	if (usable)
 	{
@@ -808,15 +839,14 @@ REGISTER_FILTER_CARD_EDITOR(VSTPlugin, [](FilterTable* filterTable, const QStrin
 			? std::optional<VST3BusContract>(cmd.busContract) : std::nullopt;
 		editor = new VSTCardEditor(makeVstCardBackend(VstCardBackend::Row::Card, cmd.libraryPath, cmd.chunkData, cmd.paramMap),
 			cmd.hasBusContract ? false : cmd.stereoInput, busContract,
-			filterTable != nullptr ? filterTable->getChannelNames() : std::vector<std::wstring>(),
-			filterTable, nullptr,
+			std::move(deviceChannels), filterTable, nullptr,
 			cmd.hasBusContract ? cmd.inputChannels : std::vector<std::wstring>(),
 			cmd.hasBusContract ? cmd.outputChannels : std::vector<std::wstring>());
 	}
 	else
 	{
 		editor = new VSTCardEditor(makeVstCardBackend(VstCardBackend::Row::Card, L"", L"", {}),
-			false, std::nullopt, std::vector<std::wstring>(), filterTable);
+			false, std::nullopt, std::move(deviceChannels), filterTable);
 	}
 	return editor;
 })

@@ -44,8 +44,12 @@ $editorExe = Join-Path $buildDir "Editor.exe"
 $gates = @{
     "selftest-vst" = [pscustomobject]@{
         Arguments  = @("--selftest-vst")
-        ExtraEnv   = @{}
-        LogPath    = $null
+        # The upmixer part chooses real plug-ins; without the fixture it only
+        # says that it was skipped (the installer check runs it that way).
+        ExtraEnv   = @{
+            EAPO_GALLERY_VST3_PLUGIN = Join-Path $WorkspaceRoot "Tests\TestVst3Plugin\$Platform\Release\TestVst3Plugin.vst3"
+        }
+        LogPath    = Join-Path $WorkspaceRoot "selftest-vst.log"
         PostChecks = @()
     }
     "harness-negative-control" = [pscustomobject]@{
@@ -369,10 +373,10 @@ foreach ($name in $spec.ExtraEnv.Keys) {
     Set-Item -Path "env:$name" -Value $spec.ExtraEnv[$name]
 }
 
-if ($Gate -like "skin-gallery*") {
-    foreach ($fixture in @($env:EAPO_GALLERY_VST3_PLUGIN, $env:EAPO_GALLERY_VST2_PLUGIN)) {
-        if (-not (Test-Path $fixture)) {
-            throw "VST gallery fixture not found: $fixture"
+if ($Gate -like "skin-gallery*" -or $Gate -eq "selftest-vst") {
+    foreach ($name in @("EAPO_GALLERY_VST3_PLUGIN", "EAPO_GALLERY_VST2_PLUGIN")) {
+        if ($spec.ExtraEnv.ContainsKey($name) -and -not (Test-Path $spec.ExtraEnv[$name])) {
+            throw "VST gallery fixture not found: $($spec.ExtraEnv[$name])"
         }
     }
     $env:EAPO_GALLERY_VST3_UPMIXER = Join-Path ([System.IO.Path]::GetTempPath()) "Upmixer.vst3"

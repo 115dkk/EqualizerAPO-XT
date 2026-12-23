@@ -5059,6 +5059,11 @@ Voulez-vous exécuter l’application Device Selector (Sélecteur de périphéri
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <location filename="../widgets/cards/VSTBusVerdict.cpp" line="116"/>
+        <source>This plugin is named an upmixer, so its input starts as Stereo. Change it if that is wrong.</source>
+        <translation>Le nom du plugin indique un upmixer : son entrée commence donc en Stereo. Modifiez-la si ce n&apos;est pas le cas.</translation>
+    </message>
+    <message>
         <location filename="../widgets/cards/VSTCardEditor.cpp" line="697"/>
         <source>VST plugins (*.dll *.vst3)</source>
         <translation>Plugins VST (*.dll *.vst3)</translation>

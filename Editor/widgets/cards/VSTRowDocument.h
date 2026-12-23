@@ -46,6 +46,12 @@ public:
 	void setLayouts(VST3BusLayout input, VST3BusLayout output);
 	// Removes the contract and both fill lists.
 	void clearLayouts();
+	// Another plug-in took the row. Layouts the user or the line set stay; ones
+	// the row only started from (startAsUpmixer) go with the plug-in they were
+	// for.
+	void pluginReplaced();
+	// A row without layouts starts from the upmixer ones (VSTBusModel).
+	void startAsUpmixer();
 	// The channels selected at this row (the channel flow).
 	void setSelectedChannels(std::vector<std::wstring> names);
 	// Every channel name in scope at this row; see VSTSlotFillModel::setNamesInScope.

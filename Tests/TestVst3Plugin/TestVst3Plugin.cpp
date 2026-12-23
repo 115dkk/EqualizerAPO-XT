@@ -47,6 +47,9 @@ using namespace Steinberg::Vst;
 namespace
 {
 const TUID componentCid = INLINE_UID(0x7A53DB11, 0x446B41D4, 0x9D7659A1, 0x19A23401);
+// The upmixer modes are another product: a name and an ID of its own, and like
+// every upmixer met so far the word is in the name and not in the subcategory.
+const TUID upmixerCid = INLINE_UID(0x5F1C7E02, 0x446B41D4, 0x9D7659A1, 0x19A23401);
 const TUID controllerCid = INLINE_UID(0xC49B9B30, 0x72E44A1B, 0x935EAB31, 0x2EEFA402);
 constexpr ParamID gainParamId = 100;
 constexpr ParamID meterParamId = 101;
@@ -1521,6 +1524,7 @@ public:
 	}
 	uint32 PLUGIN_API addRef() override { return ++refCount; }
 	uint32 PLUGIN_API release() override { return --refCount; }
+	static const TUID& audioCid() { return upmixerMode ? upmixerCid : componentCid; }
 	tresult PLUGIN_API getFactoryInfo(PFactoryInfo* info) override
 	{
 		if (info == nullptr)
@@ -1545,7 +1549,8 @@ public:
 		if (info == nullptr || index < 0 || index > 1)
 			return kInvalidArgument;
 		*info = index == 0
-			? PClassInfo(componentCid, PClassInfo::kManyInstances, kVstAudioEffectClass, "TestVst3Plugin")
+			? PClassInfo(audioCid(), PClassInfo::kManyInstances, kVstAudioEffectClass,
+				upmixerMode ? "Test Upmixer" : "TestVst3Plugin")
 			: PClassInfo(controllerCid, PClassInfo::kManyInstances, kVstComponentControllerClass, "TestVst3Controller");
 		if (fullNameMode)
 			std::memset(info->name, 'N', sizeof(info->name));
@@ -1561,7 +1566,7 @@ public:
 		if (!hostContextSet && !hostContextNotImplementedMode)
 			return kResultFalse;
 		FUnknown* instance = nullptr;
-		if (FUnknownPrivate::iidEqual(cid, componentCid))
+		if (FUnknownPrivate::iidEqual(cid, audioCid()))
 		{
 			if (surround41Mode)
 				instance = static_cast<IComponent*>(new TestSurround41Component());
