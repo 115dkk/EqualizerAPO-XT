@@ -8,6 +8,8 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
 
 ## Unreleased
 
+## v2.111.2 — 2026-12-23
+
 - **설치 파일이 약 9 MB 작아졌습니다.** XT의 어느 프로그램도 쓰지 않는 Direct3D
   셰이더 컴파일러 파일 세 개(`d3dcompiler_47.dll`, `dxcompiler.dll`,
   `dxil.dll`)가 함께 들어 있었습니다. 이제 이 파일들을 넣지 않습니다. 그 밖에

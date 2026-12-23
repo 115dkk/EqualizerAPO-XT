@@ -14,6 +14,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.111.2 — 2026-12-23
+
 - **The installers are about 9 MB smaller.** They carried three Direct3D shader
   compiler files (`d3dcompiler_47.dll`, `dxcompiler.dll`, `dxil.dll`) that no XT
   program uses. Those files are no longer included. Nothing else changes.
