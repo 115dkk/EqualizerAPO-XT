@@ -14,14 +14,14 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
-- **An upmixer you pick in a VST card starts with a stereo input.** Upmixers
-  such as zDolbi Surround Upmixer and zAuro Pro 2D-3D Upmixer do not declare
-  themselves as upmixers, so on a 7.1 device they were given all eight channels
-  until you set Input to Stereo yourself. Now, when you choose a VST3 plug-in
-  whose name contains "Upmix" and it accepts a stereo input beside a wider
-  output, the card sets Input to Stereo and says so. Change it if the plug-in is
-  something else. Existing configurations, layouts you set yourself and the
-  Legacy editor do not change.
+- **An upmixer you pick in a VST card starts with a stereo input.** Some
+  upmixers, OpenSpatial Upmixer among them, do not declare themselves as
+  upmixers, so on a 7.1 device they were given all eight channels and did not
+  upmix until you set Input to Stereo yourself. Now, when you choose a VST3
+  plug-in whose name contains "Upmix" and it accepts a stereo input beside a
+  wider output, the card sets Input to Stereo and says so. Change it if the
+  plug-in is something else. Existing configurations, layouts you set yourself
+  and the Legacy editor do not change.
   ([#691](https://github.com/115dkk/EqualizerAPO-XT/pull/691))
 
 ## v2.111.1 — 2026-12-22

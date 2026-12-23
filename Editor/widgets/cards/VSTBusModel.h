@@ -12,12 +12,12 @@
 
 	It also knows the upmixer default: where a newly chosen plug-in whose own
 	name says Upmix starts. An upmixer runs on a stereo input beside a wide
-	output. The engine recognizes one by its VST3 subcategory, and the ones
-	met so far (zDolbi Surround, zAuro Pro 2D-3D, zSonic, OpenSpatial) all say
-	"Upmixer" in their name and only "Fx" there. The name is a guess, so it
-	decides nothing in the engine and nothing for a saved line: the card
-	writes the layouts it stands for into the line, where they can be seen and
-	changed.
+	output. The engine recognizes one by its VST3 subcategory (Up-Downmix,
+	Spatial, Surround), and some give only "Fx" there: OpenSpatial Upmixer
+	does (measured in PR #213), and passes left and right through until its
+	input is stereo. The name is a guess, so it decides nothing in the engine
+	and nothing for a saved line: the card writes the layouts it stands for
+	into the line, where they can be seen and changed.
 */
 
 #pragma once

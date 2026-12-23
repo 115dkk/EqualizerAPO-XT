@@ -47,8 +47,8 @@ using namespace Steinberg::Vst;
 namespace
 {
 const TUID componentCid = INLINE_UID(0x7A53DB11, 0x446B41D4, 0x9D7659A1, 0x19A23401);
-// The upmixer modes are another product: a name and an ID of its own, and like
-// every upmixer met so far the word is in the name and not in the subcategory.
+// The upmixer modes are another product: a name and an ID of its own. As with
+// OpenSpatial Upmixer, only the name says what it is; the subcategory does not.
 const TUID upmixerCid = INLINE_UID(0x5F1C7E02, 0x446B41D4, 0x9D7659A1, 0x19A23401);
 const TUID controllerCid = INLINE_UID(0xC49B9B30, 0x72E44A1B, 0x935EAB31, 0x2EEFA402);
 constexpr ParamID gainParamId = 100;
