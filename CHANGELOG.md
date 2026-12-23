@@ -14,6 +14,11 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+- **The installers are about 9 MB smaller.** They carried three Direct3D shader
+  compiler files (`d3dcompiler_47.dll`, `dxcompiler.dll`, `dxil.dll`) that no XT
+  program uses. Those files are no longer included. Nothing else changes.
+  ([#690](https://github.com/115dkk/EqualizerAPO-XT/pull/690))
+
 ## v2.111.1 — 2026-12-22
 
 - **The Windows Audio service no longer hangs after the PC has been on for days.**
