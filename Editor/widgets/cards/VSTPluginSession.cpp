@@ -12,6 +12,7 @@
 #include "VSTPluginSession.h"
 
 #include <optional>
+#include <utility>
 
 #include <QAbstractEventDispatcher>
 #include <QCheckBox>
@@ -285,7 +286,10 @@ void VSTPluginSession::replaceLibrary(const QString& writtenPath)
 	// A replacement that lands before the previous one finished compares
 	// against the plug-in the row started from, not the one never loaded.
 	if (!replacementPending)
+	{
 		replacementOldId = effect != nullptr ? effect->uniqueID() : 0;
+		replacementOldFile = QFileInfo(QString::fromStdWString(pluginLibrary->getLibPath())).fileName();
+	}
 	effect.reset();
 	// A read the old instance asked for is nobody's now.
 	automatedRead = VSTAutomatedRead();
@@ -307,6 +311,10 @@ void VSTPluginSession::replaceLibrary(const QString& writtenPath)
 
 void VSTPluginSession::finishLoad()
 {
+	// First: the row's answer may negotiate with the instance and lose it, and
+	// what it decides belongs to the line stored below.
+	if (std::exchange(newPluginLanded, false))
+		emit newPluginLoaded();
 	const VSTPanelIntent::Completion done = intent.loadFinished(effect != nullptr);
 	if (done.storeLine)
 		emit stateChanged();
@@ -415,8 +423,12 @@ void VSTPluginSession::finishPendingReplacement()
 			setLoadFailed();
 			emit statusChanged();
 		}
+		const QString newFile = QFileInfo(QString::fromStdWString(pluginLibrary->getLibPath())).fileName();
+		newPluginLanded = effect != nullptr
+			&& (replacementOldId != 0 || newFile.compare(replacementOldFile, Qt::CaseInsensitive) != 0);
 	}
 	replacementOldId = 0;
+	replacementOldFile.clear();
 }
 
 void VSTPluginSession::openDialog(QWidget* dialogParent)

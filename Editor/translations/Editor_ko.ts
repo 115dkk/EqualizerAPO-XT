@@ -5083,6 +5083,11 @@ This folder is now the one the audio pipeline reads. The previous folder is no l
         <translation>구형 &apos;스테레오 입력&apos; 옵션을 Input Stereo, Output Auto로 읽었습니다. 저장할 때에도 이 형태로 기록됩니다.</translation>
     </message>
     <message>
+        <location filename="../widgets/cards/VSTBusVerdict.cpp" line="116"/>
+        <source>This plugin is named an upmixer, so its input starts as Stereo. Change it if that is wrong.</source>
+        <translation>이름에 Upmix가 있는 플러그인이라 입력을 Stereo로 시작했습니다. 업믹서가 아니라면 바꾸세요.</translation>
+    </message>
+    <message>
         <location filename="../widgets/cards/VSTCardEditor.cpp" line="697"/>
         <source>VST plugins (*.dll *.vst3)</source>
         <translation>VST 플러그인 (*.dll *.vst3)</translation>

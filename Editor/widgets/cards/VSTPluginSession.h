@@ -160,6 +160,11 @@ signals:
 	void statusChanged();
 	// A requested load finished, including a synchronous fast path.
 	void loadFinished();
+	// replaceLibrary landed with a plug-in the row did not hold before. Not for
+	// the same plug-in loaded from another place, and not for a missing file
+	// found again under its own name: those rows keep what they had. Comes
+	// before the stateChanged that stores the replaced library's line.
+	void newPluginLoaded();
 	// The plug-in state changed (dialog applied or accepted, the idle
 	// read-back found a change, a replaced library finished loading); the row
 	// must store its line again.
@@ -250,6 +255,11 @@ private:
 	QPointer<QWidget> pendingDialogParent;
 	bool replacementPending = false;
 	int replacementOldId = 0;
+	// The replaced library's file name: all there is to know a plug-in by when
+	// its file was missing and it never said its ID.
+	QString replacementOldFile;
+	// finishPendingReplacement found another plug-in; finishLoad announces it.
+	bool newPluginLanded = false;
 	QElapsedTimer lastReadTimer;
 	// The chunk scan's last answer and the chunk it was for, and the chunk a
 	// scan was last started for while it runs (chunkPermissionWarning).

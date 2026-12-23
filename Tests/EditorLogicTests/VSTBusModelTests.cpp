@@ -47,3 +47,28 @@ TEST_CASE(EditorLogicTests, testVSTBusModelMigratesAndEdits)
 	expectTrue(legacy.input() == VST3BusLayout::Auto && legacy.output() == VST3BusLayout::Auto,
 		QStringLiteral("a cleared model reads Auto/Auto again"));
 }
+
+TEST_CASE(EditorLogicTests, testVSTBusModelUpmixerStart)
+{
+	// The names the upmixers met so far give themselves.
+	for (const wchar_t* name : {L"zDolbi Surround Upmixer", L"zAuro Pro 2D-3D Upmixer", L"zSonic Upmixer",
+			L"OpenSpatial Upmixer", L"UPMIX 7.1", L"stereo upmix"})
+		expectTrue(VSTBusModel::namesUpmixer(name), QStringLiteral("%1 is an upmixer").arg(QString::fromWCharArray(name)));
+	for (const wchar_t* name : {L"", L"Upmi", L"MIMO Room Processor", L"Mixer Up", L"Downmixer"})
+		expectFalse(VSTBusModel::namesUpmixer(name), QStringLiteral("%1 is not").arg(QString::fromWCharArray(name)));
+
+	VSTBusModel model;
+	model.startAsUpmixer();
+	expectTrue(model.input() == VST3BusLayout::Stereo && model.output() == VST3BusLayout::Auto,
+		QStringLiteral("an upmixer starts with Input Stereo, Output Auto"));
+	expectTrue(model.startedAsUpmixer(), QStringLiteral("the start is flagged for the card"));
+	expectFalse(model.migratedLegacyStereoInput(), QStringLiteral("a start is not a migration"));
+
+	model.setLayouts(VST3BusLayout::Stereo, VST3BusLayout::Surround71);
+	expectFalse(model.startedAsUpmixer(), QStringLiteral("an edit makes the layouts the user's"));
+
+	model.startAsUpmixer();
+	model.clear();
+	expectFalse(model.contract().has_value() || model.startedAsUpmixer(),
+		QStringLiteral("removing the layouts removes the flag with them"));
+}

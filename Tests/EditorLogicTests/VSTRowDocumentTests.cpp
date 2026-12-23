@@ -96,3 +96,35 @@ TEST_CASE(EditorLogicTests, testVSTRowDocument)
 		expectFalse(kept.bus().contract().has_value(), QStringLiteral("without the flag there is no contract"));
 	}
 }
+
+TEST_CASE(EditorLogicTests, testVSTRowDocumentUpmixerStart)
+{
+	// The start belongs to the plug-in it was for and leaves with it.
+	{
+		VSTRowDocument document(std::nullopt, false, {}, {});
+		document.startAsUpmixer();
+		expectTrue(document.fill().railPresent(false) && !document.fill().railPresent(true),
+			QStringLiteral("the fill follows the upmixer start: a stereo input rail, no rail for an Auto output"));
+		document.pickSlot(false, 0, L"RL");
+		document.pluginReplaced();
+		expectFalse(document.bus().contract().has_value(), QStringLiteral("the next plug-in does not inherit the start"));
+		expectTrue(document.fill().inputFill().empty(), QStringLiteral("nor the fill made on it"));
+	}
+
+	// Layouts from the line, or edited by the user, outlive the plug-in and are
+	// never overwritten by a start.
+	{
+		VSTRowDocument document(VST3BusContract{VST3BusLayout::Surround51, VST3BusLayout::Surround51}, false, {}, {});
+		document.pluginReplaced();
+		document.startAsUpmixer();
+		expectTrue(document.bus().input() == VST3BusLayout::Surround51 && !document.bus().startedAsUpmixer(),
+			QStringLiteral("saved layouts stay"));
+	}
+	{
+		VSTRowDocument document(std::nullopt, false, {}, {});
+		document.startAsUpmixer();
+		document.setLayouts(VST3BusLayout::Stereo, VST3BusLayout::Surround71);
+		document.pluginReplaced();
+		expectTrue(document.bus().output() == VST3BusLayout::Surround71, QStringLiteral("edited layouts stay"));
+	}
+}

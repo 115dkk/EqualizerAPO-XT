@@ -25,6 +25,7 @@
 // #275 B7).
 #include <optional>
 #include <unordered_map>
+#include "filters/VSTPluginCommand.h"
 #include "filters/VSTPluginFilter.h"
 #include "filters/VSTPluginFilterFactory.h"
 
@@ -60,6 +61,7 @@
 #include "Editor/skins/rack/cards/RackReferenceCardView.h"
 #include "Editor/widgets/ButtonName.h"
 #include "Editor/widgets/FilterCardRow.h"
+#include "Editor/widgets/cards/VSTCardEditor.h"
 #include "Editor/widgets/cards/VSTPluginSession.h"
 #include "Editor/widgets/cards/VSTSlotFillBlock.h"
 #include "Editor/widgets/cards/VSTSlotFillRail.h"
@@ -1045,6 +1047,71 @@ int SkinGallery::runVstFillSelfTest()
 	}
 	verdict.add(checkFillCellFit());
 	return verdict.finish();
+}
+
+int SkinGallery::runVstUpmixerStartSelfTest()
+{
+	const QString plain = qEnvironmentVariable("EAPO_GALLERY_VST3_PLUGIN");
+	const QString upmixer = qEnvironmentVariable("EAPO_GALLERY_VST3_UPMIXER");
+	if (plain.isEmpty() || upmixer.isEmpty())
+	{
+		fprintf(stderr, "[VST upmixer start selftest] SKIP: the VST3 fixtures are not set\n");
+		return 0;
+	}
+
+	const QString saved = QStringLiteral("VSTPlugin: Library \"%1\"");
+	const QString empty = QStringLiteral("VSTPlugin: ");
+	// Each case chooses its libraries one after another on one VST row, on a
+	// 7.1 device, and names the Input/Output pair its line must end with
+	// (empty: none).
+	struct Case { const char* name = nullptr; QList<QString> rowsAbove; QString line; QStringList chosen; QString layouts; };
+	const Case cases[] = {
+		{ "an upmixer in an empty row", {}, empty, { upmixer }, QStringLiteral("Stereo/Auto") },
+		{ "another plug-in after it", {}, empty, { upmixer, plain }, QString() },
+		{ "an upmixer after another plug-in", {}, saved.arg(plain), { upmixer }, QStringLiteral("Stereo/Auto") },
+		{ "a plug-in with another name", {}, empty, { plain }, QString() },
+		{ "two channels selected", { QStringLiteral("Channel: L R") }, empty, { upmixer }, QString() },
+		{ "a saved line that is only opened", {}, saved.arg(upmixer), {}, QString() },
+		{ "a moved file found again", {}, saved.arg(QStringLiteral("C:\\eapo-moved\\Upmixer.vst3")), { upmixer }, QString() },
+		{ "layouts chosen before", {}, saved.arg(plain) + QStringLiteral(" Input Stereo Output Stereo"), { upmixer },
+		  QStringLiteral("Stereo/Stereo") }
+	};
+
+	GateVerdict verdict("VST upmixer start selftest");
+	for (const Case& c : cases)
+	{
+		const QString name = QString::fromLatin1(c.name);
+		RowScene scene;
+		QList<QString> lines = c.rowsAbove;
+		lines.append(c.line);
+		scene.buildRows(QString(), lines,
+			std::make_shared<GalleryAPOInfo>(L"Speakers", L"Example Audio", false, true, 8, 0x63F), 0x63F);
+		verdict.expect(settleLoads(), name + QStringLiteral(": the plug-in in the line did not finish loading"));
+		for (const QString& library : c.chosen)
+		{
+			VSTCardEditor* card = scene.table()->findChild<VSTCardEditor*>();
+			if (!verdict.expect(card != nullptr, name + QStringLiteral(": no VST card")))
+				break;
+			verdict.expect(QMetaObject::invokeMethod(card, "pathCommitted", Qt::DirectConnection, Q_ARG(QString, library)),
+				name + QStringLiteral(": the card has no pathCommitted slot"));
+			verdict.expect(settleLoads(), name + QStringLiteral(": the chosen plug-in did not finish loading"));
+			card = scene.table()->findChild<VSTCardEditor*>();
+			verdict.expect(card != nullptr && card->pluginSession()->instance() != nullptr,
+				name + QStringLiteral(": the chosen plug-in did not load"));
+		}
+
+		const QString text = scene.table()->documentItems().at(c.rowsAbove.size())->text;
+		const VSTPluginCommand command = VSTPluginCommand::parse(text.section(QLatin1Char(':'), 1).toStdWString());
+		const QString layouts = command.hasBusContract
+			? QStringLiteral("%1/%2").arg(QString::fromWCharArray(vst3BusLayoutName(command.busContract.input)),
+				QString::fromWCharArray(vst3BusLayoutName(command.busContract.output)))
+			: QString();
+		verdict.expect(layouts == c.layouts, QStringLiteral("%1: expected layouts '%2', the line reads '%3'")
+			.arg(name, c.layouts, text));
+		if (c.chosen.isEmpty())
+			verdict.expect(text == c.line, name + QStringLiteral(": opening the line rewrote it"));
+	}
+	return verdict.finish(QStringLiteral("%1 cases").arg(std::size(cases)));
 }
 
 namespace

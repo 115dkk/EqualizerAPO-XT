@@ -5043,6 +5043,11 @@ Möchten Sie die Device Selector-Anwendung starten, um das Problem zu beheben?</
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <location filename="../widgets/cards/VSTBusVerdict.cpp" line="116"/>
+        <source>This plugin is named an upmixer, so its input starts as Stereo. Change it if that is wrong.</source>
+        <translation>Der Name des Plugins weist auf einen Upmixer hin, daher beginnt der Eingang mit Stereo. Ändern Sie ihn, falls das nicht stimmt.</translation>
+    </message>
+    <message>
         <location filename="../widgets/cards/VSTCardEditor.cpp" line="697"/>
         <source>VST plugins (*.dll *.vst3)</source>
         <translation>VST-Plugins (*.dll *.vst3)</translation>

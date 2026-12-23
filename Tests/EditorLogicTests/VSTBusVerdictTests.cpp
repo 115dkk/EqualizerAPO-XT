@@ -145,6 +145,26 @@ TEST_CASE(EditorLogicTests, testVSTBusVerdictCoversEveryRow)
 	}
 
 	{
+		VSTBusFacts facts = loadedVst3(VST3BusLayout::Stereo, VST3BusLayout::Auto);
+		facts.negotiatedInputChannels = 2;
+		facts.negotiatedOutputChannels = 8;
+		expectFalse(facts.spreadsStereo(), "a refused request spreads nothing");
+		facts.accepted = true;
+		expectTrue(facts.spreadsStereo(), "a stereo input beside a wider output is an upmix");
+		facts.startedAsUpmixer = true;
+		const VSTBusVerdict verdict = VSTBusVerdict::describe(facts);
+		expectEqual(verdict.statusText,
+			QStringLiteral("This plugin is named an upmixer, so its input starts as Stereo. Change it if that is wrong."),
+			"the card says where the layouts came from");
+		expectTrue(verdict.statusSeverity == Severity::None, "the note carries no severity");
+		facts.negotiatedOutputChannels = 2;
+		expectFalse(facts.spreadsStereo(), "stereo to stereo is not");
+		facts.negotiatedInputChannels = 8;
+		facts.negotiatedOutputChannels = 8;
+		expectFalse(facts.spreadsStereo(), "nor is the same width on both sides");
+	}
+
+	{
 		VSTBusFacts facts = loadedVst3(VST3BusLayout::Auto, VST3BusLayout::Auto);
 		facts.accepted = true;
 		facts.negotiatedInput = VST3BusLayout::Stereo;
