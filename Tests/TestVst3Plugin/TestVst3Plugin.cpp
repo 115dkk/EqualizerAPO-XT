@@ -48,7 +48,9 @@ namespace
 {
 const TUID componentCid = INLINE_UID(0x7A53DB11, 0x446B41D4, 0x9D7659A1, 0x19A23401);
 // The upmixer modes are another product: a name and an ID of its own. As with
-// OpenSpatial Upmixer, only the name says what it is; the subcategory does not.
+// OpenSpatial Upmixer, the subcategory does not say what it is; the buses it
+// comes up with do. The names are the wrong way round on purpose: only the one
+// that is no upmixer (SymmetricUpmixer.vst3) is called one.
 const TUID upmixerCid = INLINE_UID(0x5F1C7E02, 0x446B41D4, 0x9D7659A1, 0x19A23401);
 const TUID controllerCid = INLINE_UID(0xC49B9B30, 0x72E44A1B, 0x935EAB31, 0x2EEFA402);
 constexpr ParamID gainParamId = 100;
@@ -73,6 +75,7 @@ unsigned componentInitializeCount = 0;
 bool componentStateUnavailable = false;
 bool upmixerMode = false;
 bool declaredUpmixerMode = false;
+bool symmetricUpmixerMode = false;
 bool panelOrderMode = false;
 testvst3::PanelCalls panelCalls;
 bool rejectSetupMode = false;
@@ -1165,7 +1168,8 @@ private:
 	std::atomic<bool> active{false};
 	std::atomic<bool> processing{false};
 	ProcessSetup setup{};
-	SpeakerArrangement inputArrangement = SpeakerArr::k71Music;
+	// What the plug-in comes up with, until the host proposes something else.
+	SpeakerArrangement inputArrangement = symmetricUpmixerMode ? SpeakerArr::k71Music : SpeakerArr::kStereo;
 	SpeakerArrangement outputArrangement = SpeakerArr::k71Music;
 };
 
@@ -1550,7 +1554,7 @@ public:
 			return kInvalidArgument;
 		*info = index == 0
 			? PClassInfo(audioCid(), PClassInfo::kManyInstances, kVstAudioEffectClass,
-				upmixerMode ? "Test Upmixer" : "TestVst3Plugin")
+				symmetricUpmixerMode ? "Test Upmixer" : upmixerMode ? "Test Immersive" : "TestVst3Plugin")
 			: PClassInfo(controllerCid, PClassInfo::kManyInstances, kVstComponentControllerClass, "TestVst3Controller");
 		if (fullNameMode)
 			std::memset(info->name, 'N', sizeof(info->name));
@@ -1717,6 +1721,7 @@ extern "C" __declspec(dllexport) bool InitDll()
 	busInfoMismatchMode = wcsstr(moduleName, testvst3::mode::busInfoMismatch) != nullptr;
 	upmixerMode = wcsstr(moduleName, testvst3::mode::upmixer) != nullptr || busInfoMismatchMode;
 	declaredUpmixerMode = wcsstr(moduleName, testvst3::mode::declaredUpmixer) != nullptr;
+	symmetricUpmixerMode = wcsstr(moduleName, testvst3::mode::symmetricUpmixer) != nullptr;
 	panelOrderMode = wcsstr(moduleName, testvst3::mode::panelOrder) != nullptr;
 	panelCalls = {};
 	rejectSetupMode = wcsstr(moduleName, testvst3::mode::rejectSetup) != nullptr;
@@ -1768,6 +1773,7 @@ extern "C" __declspec(dllexport) bool ExitDll()
 	rejectComponentInitialize = false;
 	componentStateUnavailable = false;
 	upmixerMode = false;
+	symmetricUpmixerMode = false;
 	surround41Mode = false;
 	surround41CineOnlyMode = false;
 	busInfoMismatchMode = false;

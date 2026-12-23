@@ -10,20 +10,19 @@
 	widget code makes the config transition deterministic and testable in
 	EditorLogicTests without a QWidget in sight.
 
-	It also knows the upmixer default: where a newly chosen plug-in whose own
-	name says Upmix starts. An upmixer runs on a stereo input beside a wide
-	output. The engine recognizes one by its VST3 subcategory (Up-Downmix,
-	Spatial, Surround), and some give only "Fx" there: OpenSpatial Upmixer
-	does (measured in PR #213), and passes left and right through until its
-	input is stereo. The name is a guess, so it decides nothing in the engine
-	and nothing for a saved line: the card writes the layouts it stands for
-	into the line, where they can be seen and changed.
+	It also knows where a newly chosen upmixer starts. An upmixer runs on a
+	stereo input beside a wide output. The engine recognizes one by its VST3
+	subcategory (Up-Downmix, Spatial, Surround), and some give only "Fx" there:
+	OpenSpatial Upmixer does (measured in PR #213), and passes left and right
+	through until its input is stereo. The card goes by the buses the plug-in
+	sets up by itself (VST3BusWidths::spreadsStereo). That decides nothing in
+	the engine and nothing for a saved line: the card writes the layouts into
+	the line, where they can be seen and changed.
 */
 
 #pragma once
 
 #include <optional>
-#include <string>
 
 #include "vst/VST3BusLayout.h"
 
@@ -47,8 +46,6 @@ public:
 
 	// Input Stereo, Output Auto.
 	static VST3BusContract upmixerContract() noexcept;
-	// The plug-in's own name says it is an upmixer.
-	static bool namesUpmixer(const std::wstring& pluginName);
 	// Starts from upmixerContract(), and is flagged until the next edit so the
 	// card can say where the layouts came from.
 	void startAsUpmixer();

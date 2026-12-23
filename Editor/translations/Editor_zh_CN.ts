@@ -5042,8 +5042,8 @@ Do you want to run the Device Selector application to fix the problem?</source>
     </message>
     <message>
         <location filename="../widgets/cards/VSTBusVerdict.cpp" line="116"/>
-        <source>This plugin is named an upmixer, so its input starts as Stereo. Change it if that is wrong.</source>
-        <translation>插件名称表明它是上混器，因此输入从 Stereo 开始。如果不对，请更改。</translation>
+        <source>By default this plugin takes stereo in and puts out more channels, so its input starts as Stereo. Change it if that is wrong.</source>
+        <translation>此插件默认接收立体声并输出更多声道，因此输入从 Stereo 开始。如果不对，请更改。</translation>
     </message>
     <message>
         <location filename="../widgets/cards/VSTCardEditor.cpp" line="697"/>

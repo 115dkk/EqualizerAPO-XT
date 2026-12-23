@@ -31,7 +31,7 @@ struct VSTBusFacts
 	VST3BusLayout requestedOutput = VST3BusLayout::Auto;
 	// The legacy StereoInput flag was read as Input Stereo / Output Auto.
 	bool migratedLegacyStereoInput = false;
-	// The layouts are where a plug-in named an upmixer starts, not a choice.
+	// The layouts are where a newly chosen upmixer starts, not a choice.
 	bool startedAsUpmixer = false;
 	bool instanceLoaded = false;
 	// The ABI the loader established; read only while instanceLoaded (the

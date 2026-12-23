@@ -28,7 +28,7 @@ bool VSTBusFacts::anyAuto() const
 
 bool VSTBusFacts::spreadsStereo() const
 {
-	return accepted && negotiatedInputChannels == 2 && negotiatedOutputChannels > 2;
+	return accepted && VST3BusWidths{negotiatedInputChannels, negotiatedOutputChannels}.spreadsStereo();
 }
 
 // The texts keep the translation context of the card they were written for.
@@ -113,6 +113,6 @@ VSTBusVerdict VSTBusVerdict::describe(const VSTBusFacts& facts)
 	if (facts.migratedLegacyStereoInput)
 		verdict.statusText = QCoreApplication::translate("VSTCardEditor", "The legacy Stereo input option now reads as Input Stereo, Output Auto and will be saved that way.");
 	else if (facts.startedAsUpmixer)
-		verdict.statusText = QCoreApplication::translate("VSTCardEditor", "This plugin is named an upmixer, so its input starts as Stereo. Change it if that is wrong.");
+		verdict.statusText = QCoreApplication::translate("VSTCardEditor", "By default this plugin takes stereo in and puts out more channels, so its input starts as Stereo. Change it if that is wrong.");
 	return verdict;
 }
