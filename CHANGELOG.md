@@ -14,6 +14,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.112.0 — 2026-12-24
+
 - **An upmixer you pick in a VST card starts with a stereo input.** Some
   upmixers, OpenSpatial Upmixer among them, do not declare themselves as
   upmixers, so on a 7.1 device they were given all eight channels and did not
@@ -23,6 +25,13 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
   plug-in is something else. Existing configurations, layouts you set yourself
   and the Legacy editor do not change.
   ([#691](https://github.com/115dkk/EqualizerAPO-XT/pull/691))
+
+## v2.111.2 — 2026-12-23
+
+- **The installers are about 9 MB smaller.** They carried three Direct3D shader
+  compiler files (`d3dcompiler_47.dll`, `dxcompiler.dll`, `dxil.dll`) that no XT
+  program uses. Those files are no longer included. Nothing else changes.
+  ([#690](https://github.com/115dkk/EqualizerAPO-XT/pull/690))
 
 ## v2.111.1 — 2026-12-22
 

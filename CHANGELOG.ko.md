@@ -8,6 +8,8 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
 
 ## Unreleased
 
+## v2.112.0 — 2026-12-24
+
 - **VST 카드에서 업믹서를 고르면 입력이 Stereo로 시작합니다.** OpenSpatial
   Upmixer처럼 자기가 업믹서라고 알리지 않는 업믹서는 7.1 장치에서 여덟 채널을
   모두 입력으로 받아, 사용자가 Input을 직접 Stereo로 바꾸기 전까지 업믹스를
@@ -16,6 +18,14 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
   Stereo로 정하고 그 사실을 알려 줍니다. 업믹서가 아니라면 바꾸면 됩니다. 기존
   설정과 직접 고른 레이아웃, 레거시 편집기는 바뀌지 않습니다.
   ([#691](https://github.com/115dkk/EqualizerAPO-XT/pull/691))
+
+## v2.111.2 — 2026-12-23
+
+- **설치 파일이 약 9 MB 작아졌습니다.** XT의 어느 프로그램도 쓰지 않는 Direct3D
+  셰이더 컴파일러 파일 세 개(`d3dcompiler_47.dll`, `dxcompiler.dll`,
+  `dxil.dll`)가 함께 들어 있었습니다. 이제 이 파일들을 넣지 않습니다. 그 밖에
+  달라지는 것은 없습니다.
+  ([#690](https://github.com/115dkk/EqualizerAPO-XT/pull/690))
 
 ## v2.111.1 — 2026-12-22
 
