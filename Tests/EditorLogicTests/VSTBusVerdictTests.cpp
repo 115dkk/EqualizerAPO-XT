@@ -154,7 +154,7 @@ TEST_CASE(EditorLogicTests, testVSTBusVerdictCoversEveryRow)
 		facts.startedAsUpmixer = true;
 		const VSTBusVerdict verdict = VSTBusVerdict::describe(facts);
 		expectEqual(verdict.statusText,
-			QStringLiteral("This plugin is named an upmixer, so its input starts as Stereo. Change it if that is wrong."),
+			QStringLiteral("By default this plugin takes stereo in and puts out more channels, so its input starts as Stereo. Change it if that is wrong."),
 			"the card says where the layouts came from");
 		expectTrue(verdict.statusSeverity == Severity::None, "the note carries no severity");
 		facts.negotiatedOutputChannels = 2;

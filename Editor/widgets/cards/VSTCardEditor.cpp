@@ -454,15 +454,16 @@ void VSTCardEditor::pluginLoadFinished()
 
 // The session stores the line and announces the finished load right after
 // this, which draws what is decided here.
-void VSTCardEditor::newPluginLoaded()
+void VSTCardEditor::newPluginLoaded(VST3BusWidths defaults)
 {
 	document.pluginReplaced();
-	if (!document.bus().contract() && session->isVST3()
-		&& VSTBusModel::namesUpmixer(session->pluginName().toStdWString()))
+	if (!document.bus().contract() && defaults.spreadsStereo())
 	{
-		// The channels selected at this row, as the engine counts an Auto side.
-		// Without more than two there is nothing to spread into, and a plug-in
-		// that turns the layouts down stays on Auto, where it still runs.
+		// The default says what the plug-in is, the negotiation whether it fits
+		// here: with the channels selected at this row, as the engine counts an
+		// Auto side. Without more than two there is nothing to spread into, and
+		// a plug-in that turns the layouts down stays on Auto, where it still
+		// runs.
 		const VST3BusContract upmixer = VSTBusModel::upmixerContract();
 		VSTBusFacts facts;
 		facts.hasContract = true;

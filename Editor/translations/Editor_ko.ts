@@ -5084,8 +5084,8 @@ This folder is now the one the audio pipeline reads. The previous folder is no l
     </message>
     <message>
         <location filename="../widgets/cards/VSTBusVerdict.cpp" line="116"/>
-        <source>This plugin is named an upmixer, so its input starts as Stereo. Change it if that is wrong.</source>
-        <translation>이름에 Upmix가 있는 플러그인이라 입력을 Stereo로 시작했습니다. 업믹서가 아니라면 바꾸세요.</translation>
+        <source>By default this plugin takes stereo in and puts out more channels, so its input starts as Stereo. Change it if that is wrong.</source>
+        <translation>기본 배치가 스테레오 입력에 다채널 출력인 플러그인이라 입력을 Stereo로 시작했습니다. 맞지 않으면 바꾸세요.</translation>
     </message>
     <message>
         <location filename="../widgets/cards/VSTCardEditor.cpp" line="697"/>

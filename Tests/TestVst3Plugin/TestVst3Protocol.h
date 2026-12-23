@@ -41,6 +41,9 @@ constexpr wchar_t controllerState[] = L"ControllerState.vst3";
 constexpr wchar_t busInfoMismatch[] = L"BusInfoMismatch.vst3";
 constexpr wchar_t upmixer[] = L"Upmixer.vst3";
 constexpr wchar_t declaredUpmixer[] = L"DeclaredUpmixer.vst3";
+// Takes every layout the upmixer takes, but comes up with 7.1 on both sides:
+// a plug-in that can run stereo into 7.1 without being made for it.
+constexpr wchar_t symmetricUpmixer[] = L"SymmetricUpmixer.vst3";
 constexpr wchar_t rejectSetup[] = L"RejectSetup.vst3";
 constexpr wchar_t rejectActive[] = L"RejectActive.vst3";
 constexpr wchar_t rejectProcessing[] = L"RejectProcessing.vst3";

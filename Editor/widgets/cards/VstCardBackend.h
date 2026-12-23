@@ -70,9 +70,10 @@ signals:
 	void loadFinished();
 	// replaceLibrary put a plug-in into the row that the row did not hold
 	// before. It comes ahead of the stateChanged that stores the line, so a
-	// default the row picks for the new plug-in is stored with it. Only a
-	// backend that can negotiate a bus layout sends it.
-	void newPluginLoaded();
+	// default the row picks for the new plug-in is stored with it. defaults
+	// is VSTPluginInstance::defaultBusWidths. Only a backend that can
+	// negotiate a bus layout sends it.
+	void newPluginLoaded(VST3BusWidths defaults);
 	void stateChanged();
 	void embedStateChanged();
 	void automated();

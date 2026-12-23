@@ -163,8 +163,9 @@ signals:
 	// replaceLibrary landed with a plug-in the row did not hold before. Not for
 	// the same plug-in loaded from another place, and not for a missing file
 	// found again under its own name: those rows keep what they had. Comes
-	// before the stateChanged that stores the replaced library's line.
-	void newPluginLoaded();
+	// before the stateChanged that stores the replaced library's line. defaults
+	// is the instance's defaultBusWidths.
+	void newPluginLoaded(VST3BusWidths defaults);
 	// The plug-in state changed (dialog applied or accepted, the idle
 	// read-back found a change, a replaced library finished loading); the row
 	// must store its line again.

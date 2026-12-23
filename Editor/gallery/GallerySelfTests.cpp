@@ -1053,7 +1053,8 @@ int SkinGallery::runVstUpmixerStartSelfTest()
 {
 	const QString plain = qEnvironmentVariable("EAPO_GALLERY_VST3_PLUGIN");
 	const QString upmixer = qEnvironmentVariable("EAPO_GALLERY_VST3_UPMIXER");
-	if (plain.isEmpty() || upmixer.isEmpty())
+	const QString symmetric = qEnvironmentVariable("EAPO_GALLERY_VST3_SYMMETRIC_UPMIXER");
+	if (plain.isEmpty() || upmixer.isEmpty() || symmetric.isEmpty())
 	{
 		fprintf(stderr, "[VST upmixer start selftest] SKIP: the VST3 fixtures are not set\n");
 		return 0;
@@ -1069,7 +1070,8 @@ int SkinGallery::runVstUpmixerStartSelfTest()
 		{ "an upmixer in an empty row", {}, empty, { upmixer }, QStringLiteral("Stereo/Auto") },
 		{ "another plug-in after it", {}, empty, { upmixer, plain }, QString() },
 		{ "an upmixer after another plug-in", {}, saved.arg(plain), { upmixer }, QStringLiteral("Stereo/Auto") },
-		{ "a plug-in with another name", {}, empty, { plain }, QString() },
+		{ "a stereo plug-in", {}, empty, { plain }, QString() },
+		{ "a 7.1 plug-in that would take the layouts too", {}, empty, { symmetric }, QString() },
 		{ "two channels selected", { QStringLiteral("Channel: L R") }, empty, { upmixer }, QString() },
 		{ "a saved line that is only opened", {}, saved.arg(upmixer), {}, QString() },
 		{ "a moved file found again", {}, saved.arg(QStringLiteral("C:\\eapo-moved\\Upmixer.vst3")), { upmixer }, QString() },

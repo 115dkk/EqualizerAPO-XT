@@ -144,6 +144,19 @@ inline std::vector<std::wstring> vst3BusLayoutChannelNames(VST3BusLayout layout)
 	return std::vector<std::wstring>(names.begin(), names.end());
 }
 
+// How many channels the two main buses have.
+struct VST3BusWidths
+{
+	int input = 0;
+	int output = 0;
+
+	// A stereo input beside a wider output: what an upmixer runs on.
+	bool spreadsStereo() const noexcept
+	{
+		return input == 2 && output > 2;
+	}
+};
+
 struct VST3BusContract
 {
 	VST3BusLayout input = VST3BusLayout::Auto;

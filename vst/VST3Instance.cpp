@@ -174,6 +174,11 @@ try
 	vst3OutputBusCount = max(0, pluginSetupCall(L"output bus count", [&] {
 		return vst3Component->getBusCount(kAudio, kOutput);
 	}));
+	// The proposal below replaces the layout the plug-in came with.
+	vst3DefaultBusWidths = {
+		vst3InputBusCount > 0 ? vst3BusChannelCount(kInput) : 0,
+		vst3OutputBusCount > 0 ? vst3BusChannelCount(kOutput) : 0
+	};
 	configureVST3Buses(2, {});
 
 	vst3SupportsDouble = pluginSetupCall(L"canProcessSampleSize(64)", [&] {

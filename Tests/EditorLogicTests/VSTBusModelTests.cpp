@@ -50,12 +50,13 @@ TEST_CASE(EditorLogicTests, testVSTBusModelMigratesAndEdits)
 
 TEST_CASE(EditorLogicTests, testVSTBusModelUpmixerStart)
 {
-	// The names the upmixers met so far give themselves.
-	for (const wchar_t* name : {L"zDolbi Surround Upmixer", L"zAuro Pro 2D-3D Upmixer", L"zSonic Upmixer",
-			L"OpenSpatial Upmixer", L"UPMIX 7.1", L"stereo upmix"})
-		expectTrue(VSTBusModel::namesUpmixer(name), QStringLiteral("%1 is an upmixer").arg(QString::fromWCharArray(name)));
-	for (const wchar_t* name : {L"", L"Upmi", L"MIMO Room Processor", L"Mixer Up", L"Downmixer"})
-		expectFalse(VSTBusModel::namesUpmixer(name), QStringLiteral("%1 is not").arg(QString::fromWCharArray(name)));
+	// The buses a plug-in comes up with: zDolbi Surround has a stereo input and
+	// a 7.1.4 output, OpenSpatial and zSonic a stereo input and a 5.1 output.
+	expectTrue((VST3BusWidths{2, 12}.spreadsStereo()), QStringLiteral("stereo into 7.1.4 is an upmixer"));
+	expectTrue((VST3BusWidths{2, 6}.spreadsStereo()), QStringLiteral("stereo into 5.1 is an upmixer"));
+	for (const VST3BusWidths& widths : {VST3BusWidths{}, VST3BusWidths{2, 2}, VST3BusWidths{16, 16},
+			VST3BusWidths{8, 2}, VST3BusWidths{1, 2}, VST3BusWidths{0, 8}})
+		expectFalse(widths.spreadsStereo(), QStringLiteral("%1 into %2 channels is not").arg(widths.input).arg(widths.output));
 
 	VSTBusModel model;
 	model.startAsUpmixer();

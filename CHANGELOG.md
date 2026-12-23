@@ -14,6 +14,18 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.113.0 — 2026-12-24
+
+- **The VST card now recognizes an upmixer by its buses instead of its name.**
+  v2.112.0 set Input to Stereo only for a VST3 plug-in whose name contains
+  "Upmix", so an upmixer called anything else still had to be set by hand. Now
+  the card looks at the layout the plug-in comes up with: when that is a stereo
+  input beside a wider output, and the plug-in accepts it on your device, Input
+  starts as Stereo and the card says why. A plug-in that has "Upmix" in its name
+  but comes up with the same width on both sides now stays on Auto. Existing
+  configurations, layouts you set yourself and the Legacy editor do not change.
+  ([#692](https://github.com/115dkk/EqualizerAPO-XT/pull/692))
+
 ## v2.112.0 — 2026-12-24
 
 - **An upmixer you pick in a VST card starts with a stereo input.** Some

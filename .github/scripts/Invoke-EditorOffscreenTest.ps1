@@ -379,9 +379,12 @@ if ($Gate -like "skin-gallery*" -or $Gate -eq "selftest-vst") {
             throw "VST gallery fixture not found: $($spec.ExtraEnv[$name])"
         }
     }
-    $env:EAPO_GALLERY_VST3_UPMIXER = Join-Path ([System.IO.Path]::GetTempPath()) "Upmixer.vst3"
-    if ($env:RUNNER_TEMP) { $env:EAPO_GALLERY_VST3_UPMIXER = Join-Path $env:RUNNER_TEMP "Upmixer.vst3" }
-    Copy-Item $env:EAPO_GALLERY_VST3_PLUGIN -Destination $env:EAPO_GALLERY_VST3_UPMIXER -Force
+    $copyFolder = if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } else { [System.IO.Path]::GetTempPath() }
+    $env:EAPO_GALLERY_VST3_UPMIXER = Join-Path $copyFolder "Upmixer.vst3"
+    $env:EAPO_GALLERY_VST3_SYMMETRIC_UPMIXER = Join-Path $copyFolder "SymmetricUpmixer.vst3"
+    foreach ($copy in @($env:EAPO_GALLERY_VST3_UPMIXER, $env:EAPO_GALLERY_VST3_SYMMETRIC_UPMIXER)) {
+        Copy-Item $env:EAPO_GALLERY_VST3_PLUGIN -Destination $copy -Force
+    }
 }
 
 if ($Gate -eq "vst-untouched" -and -not (Test-Path $env:EAPO_GALLERY_VST2_PLUGIN)) {

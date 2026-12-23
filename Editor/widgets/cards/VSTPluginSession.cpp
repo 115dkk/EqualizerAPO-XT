@@ -313,8 +313,8 @@ void VSTPluginSession::finishLoad()
 {
 	// First: the row's answer may negotiate with the instance and lose it, and
 	// what it decides belongs to the line stored below.
-	if (std::exchange(newPluginLanded, false))
-		emit newPluginLoaded();
+	if (std::exchange(newPluginLanded, false) && effect != nullptr)
+		emit newPluginLoaded(effect->defaultBusWidths());
 	const VSTPanelIntent::Completion done = intent.loadFinished(effect != nullptr);
 	if (done.storeLine)
 		emit stateChanged();

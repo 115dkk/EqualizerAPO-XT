@@ -5060,8 +5060,8 @@ Voulez-vous exécuter l’application Device Selector (Sélecteur de périphéri
     </message>
     <message>
         <location filename="../widgets/cards/VSTBusVerdict.cpp" line="116"/>
-        <source>This plugin is named an upmixer, so its input starts as Stereo. Change it if that is wrong.</source>
-        <translation>Le nom du plugin indique un upmixer : son entrée commence donc en Stereo. Modifiez-la si ce n&apos;est pas le cas.</translation>
+        <source>By default this plugin takes stereo in and puts out more channels, so its input starts as Stereo. Change it if that is wrong.</source>
+        <translation>Par défaut, ce plugin reçoit une entrée stéréo et produit davantage de canaux : son entrée commence donc en Stereo. Modifiez-la si ce n&apos;est pas ce qu&apos;il faut.</translation>
     </message>
     <message>
         <location filename="../widgets/cards/VSTCardEditor.cpp" line="697"/>
