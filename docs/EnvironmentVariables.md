@@ -81,7 +81,11 @@ variables and do not belong in this list.
   `EAPO_GALLERY_VST3_UPMIXER` — the test plug-ins the gallery's VST cards
   load (`TestVst2Plugin`, `TestVst3Plugin`, and a copy of the latter named
   `Upmixer.vst3`); `Invoke-EditorOffscreenTest.ps1` sets them. The
-  `--vst-untouched-test` gate loads `EAPO_GALLERY_VST2_PLUGIN` as well.
+  `--vst-untouched-test` gate loads `EAPO_GALLERY_VST2_PLUGIN` as well, and
+  `--selftest-vst` the two VST3 ones.
+- `EAPO_GALLERY_VST3_SYMMETRIC_UPMIXER` — a third copy for `--selftest-vst`
+  alone (`SymmetricUpmixer.vst3`), a plug-in that takes the upmixer's layouts
+  but does not come up with them; set by the same script.
 
 ## Editor field switches
 
