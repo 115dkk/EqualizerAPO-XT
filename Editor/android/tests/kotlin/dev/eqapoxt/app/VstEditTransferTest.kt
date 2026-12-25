@@ -45,4 +45,45 @@ class VstEditTransferTest {
     @Test fun transferThresholdIsTwoHundredFiftySixKibibytes() {
         assertEquals(256 * 1024, VstEditTransfer.threshold)
     }
+
+    @Test fun panelPictureHoldsTheRuntimeDesktop() {
+        // A whole number of 4 KiB and of 16 KiB pages, so the kernel does not round it up.
+        assertEquals(16_384_000, VstEditTransfer.panelPictureBytes)
+        assertEquals(0, VstEditTransfer.panelPictureBytes % 16_384)
+    }
+
+    @Test fun panelScaleIsLimitedToTheWireRange() {
+        for (scale in listOf(0.5, 1.0, 4.0)) assertTrue(VstEditTransfer.isPanelScale(scale))
+        for (scale in listOf(0.49, 4.01, 0.0, -1.0, Double.NaN, Double.POSITIVE_INFINITY))
+            assertFalse(VstEditTransfer.isPanelScale(scale))
+    }
+
+    @Test fun eachPanelPictureIsUnmappedOnce() {
+        val unmapped = mutableListOf<String>()
+        val pictures = VstPanelPictures<String> { unmapped += it }
+        pictures.put(1, "first")
+        pictures.put(2, "second")
+        assertEquals("first", pictures[1])
+        assertNull(pictures[3])
+
+        pictures.put(1, "reopened")
+        assertEquals(listOf("first"), unmapped)
+        assertEquals("reopened", pictures[1])
+
+        pictures.release(1)
+        pictures.release(1)
+        assertEquals(listOf("first", "reopened"), unmapped)
+        assertNull(pictures[1])
+    }
+
+    @Test fun picturesOfEndedPanelsAreUnmapped() {
+        val unmapped = mutableListOf<String>()
+        val pictures = VstPanelPictures<String> { unmapped += it }
+        for (handle in 1L..3L) pictures.put(handle, "picture $handle")
+        pictures.retain { it == 2L }
+        assertEquals(setOf("picture 1", "picture 3"), unmapped.toSet())
+        assertEquals("picture 2", pictures[2])
+        pictures.retain { it == 2L }
+        assertEquals(2, unmapped.size)
+    }
 }

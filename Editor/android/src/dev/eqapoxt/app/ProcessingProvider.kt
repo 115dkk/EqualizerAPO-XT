@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SharedMemory
 import java.util.concurrent.FutureTask
 
 /** Plain wire fields: keep the codec usable without Android's Bundle in JVM tests. */
@@ -103,6 +104,18 @@ class ProcessingProvider : ContentProvider() {
             }
             "vstEditRead" -> NativeVstEdit.nativeRead(extra(extras, "handle"))
             "vstEditClose" -> NativeVstEdit.nativeClose(extra(extras, "handle"))
+            "vstPanelOpen" -> {
+                val handle = extra<Long>(extras, "handle")
+                val scale = extra<Double>(extras, "scale")
+                // The mapping stays valid after this closes the descriptor.
+                extra<SharedMemory>(extras, "picture").use { picture ->
+                    if (!VstEditTransfer.isPanelScale(scale) || picture.size != VstEditTransfer.panelPictureBytes)
+                        throw BadEditRequest()
+                    VstEditSessions.openPanel(handle, scale, picture.mapReadWrite())
+                }
+            }
+            "vstPanelExchange" -> VstEditSessions.exchangePanel(extra(extras, "handle"), extra(extras, "request"))
+            "vstPanelClose" -> NativeVstEdit.nativePanelClose(extra(extras, "handle"))
             else -> throw BadEditRequest()
         }
     } catch (_: BadEditRequest) {
@@ -148,6 +161,7 @@ class ProcessingProvider : ContentProvider() {
         val STATE_URI: Uri = Uri.parse("content://dev.eqapoxt.app.processing/state")
         private val editMethods = setOf(
             "vstEditOpen", "vstEditList", "vstEditSet", "vstEditRead", "vstEditClose",
+            "vstPanelOpen", "vstPanelExchange", "vstPanelClose",
         )
     }
 }
