@@ -46,6 +46,7 @@
 #include <QStyleFactory>
 #include <QTabWidget>
 #include <QTemporaryDir>
+#include <QTest>
 #include <QThread>
 #include <QTranslator>
 
@@ -60,8 +61,11 @@
 #include "Editor/phone/BottomSheet.h"
 #include "Editor/phone/PhoneLayout.h"
 #include "Editor/phone/PhoneStyle.h"
+#include "Editor/phone/VstEditorCanvas.h"
+#include "Editor/phone/VstEditorView.h"
 #include "Editor/preview/PhoneShotsUpdates.h"
 #include "Editor/preview/PhoneShotsVst.h"
+#include "Editor/preview/PreviewEditorSource.h"
 #include "Editor/widgets/cards/VstPluginLibrary.h"
 #include "Editor/phone/ProcessingControl.h"
 #include "Editor/widgets/ElidedLabel.h"
@@ -482,8 +486,10 @@ void reportSquare(const QPixmap& picture, const QWidget& root, const QString& na
 		if (!power->property("powerToggle").toBool() || !power->isVisibleTo(&root))
 			continue;
 		const QPoint origin = power->mapTo(&root, QPoint(0, (power->height() - cap) / 2));
-		// A switch under an open sheet's panel is not on show.
-		bool covered = false;
+		// A switch under an open sheet's panel, or under the view of a
+		// plug-in's editor, is not on show.
+		const auto* editorView = root.findChild<VstEditorView*>();
+		bool covered = editorView != nullptr && editorView->isVisible();
 		for (BottomSheet* sheet : root.findChildren<BottomSheet*>())
 		{
 			if (sheet->isVisible() && sheet->panel() != nullptr
@@ -997,6 +1003,81 @@ QString windowsSheetProblem(const BottomSheet& sheet)
 	return {};
 }
 
+// The Windows plug-in's own editor in the phone's view, opened from the card:
+// opening, fitted, zoomed around a knob with two fingers, a list open below the
+// editor's edge, the view turned on its side, and an editor that did not open.
+// Back leaves it.
+template<typename Shoot>
+bool shootEditorView(MainWindow& window, QWidget& card, const Shoot& shoot)
+{
+	auto* open = card.findChild<QAbstractButton*>(QStringLiteral("VSTCardPanelButton"));
+	PreviewEditorSource* source = PhoneShotsVst::editor();
+	auto view = [&]() -> VstEditorView* { return window.findChild<VstEditorView*>(); };
+	if (open == nullptr || !open->isVisible() || source == nullptr)
+	{
+		reportFailure(QStringLiteral("the VST card of a Windows plug-in does not offer its editor"));
+		return false;
+	}
+	open->click();
+	settleEvents();
+	if (view() == nullptr)
+	{
+		reportFailure(QStringLiteral("Open panel opened no editor view"));
+		return false;
+	}
+	bool ok = shoot(QStringLiteral("editor_opening"));
+	source->answerOpened();
+	settleEvents();
+	ok = shoot(QStringLiteral("editor_fitted")) && ok;
+	source->showMenu(true);
+	settleEvents();
+	ok = shoot(QStringLiteral("editor_menu")) && ok;
+	source->showMenu(false);
+
+	const QSize upright = window.size();
+	window.resize(upright.height(), upright.width());
+	settleEvents();
+	ok = shoot(QStringLiteral("editor_landscape")) && ok;
+	window.resize(upright);
+	settleEvents();
+
+	VstEditorCanvas* canvas = window.findChild<VstEditorCanvas*>();
+	static QPointingDevice* touchscreen = QTest::createTouchDevice();
+	// Around the Size and Decay knobs, at the left of the picture.
+	const QPoint centre = canvas->mapTo(&window, QPoint(canvas->width() / 4, canvas->height() / 2 + 6));
+	const QPoint reach(16, 0);
+	QTest::touchEvent(&window, touchscreen).press(0, centre - reach, &window).press(1, centre + reach, &window);
+	for (int step = 1; step <= 10; ++step)
+		QTest::touchEvent(&window, touchscreen).move(0, centre - reach * (1.0 + step * 0.2), &window)
+			.move(1, centre + reach * (1.0 + step * 0.2), &window);
+	QTest::touchEvent(&window, touchscreen).release(0, centre - reach * 3, &window).release(1, centre + reach * 3, &window);
+	settleEvents();
+	if (canvas->fitted())
+	{
+		reportFailure(QStringLiteral("two fingers did not zoom the plug-in's editor"));
+		ok = false;
+	}
+	ok = shoot(QStringLiteral("editor_zoomed")) && ok;
+
+	QTest::keyClick(window.windowHandle(), Qt::Key_Back);
+	settleEvents();
+	if (view() != nullptr || source->stops != 1)
+	{
+		reportFailure(QStringLiteral("Back did not close the plug-in's editor once"));
+		ok = false;
+	}
+	open->click();
+	settleEvents();
+	source->answerFailed(QStringLiteral("The plug-in did not open its editor."));
+	settleEvents();
+	ok = view() != nullptr && shoot(QStringLiteral("editor_failed")) && ok;
+	if (view() != nullptr)
+		view()->dismiss();
+	settleEvents();
+	source->stops = 0;
+	return ok;
+}
+
 // Plug-ins built for Linux and Windows: the kinds in the plug-in sheet, the
 // consent to unpack their runtime, the unpacking, its storage failure, and
 // the VST card of a Windows plug-in, with its parameter sheet while the
@@ -1070,6 +1151,9 @@ bool shootForeignPlugins(MainWindow& window, FilterTable& table, const Shoot& sh
 		if (parameters == nullptr)
 			reportFailure(QStringLiteral("the VST card of a Windows plug-in with an edit session offers no Parameters"));
 		ok = parameters != nullptr && shoot(QStringLiteral("vstcard_windows"));
+
+		ok = card != nullptr && shootEditorView(window, *card, shoot) && ok;
+		showCard();
 
 		// Its Parameters open the sheet with the plug-in's own text for each
 		// value and the read-only level without controls.
@@ -1172,6 +1256,9 @@ bool renderPhoneShot(const Options& options, const QSize& size, const QString& c
 {
 	// A quick look at the cards alone, while the metrics are tuned.
 	fullGallery = fullGallery && !qEnvironmentVariableIsSet("PHONE_CARDS_ONLY");
+	// The scenes of plug-ins alone, for work on their card, sheets and view.
+	const bool pluginsOnly = fullGallery && qEnvironmentVariableIsSet("PHONE_PLUGINS_ONLY");
+	fullGallery = fullGallery && !pluginsOnly;
 	const bool heritage = skin == QLatin1String("heritage");
 	setShotPreferences(heritage ? QStringLiteral("studio") : skin, dark, heritage);
 	if (heritage)
@@ -1216,6 +1303,8 @@ bool renderPhoneShot(const Options& options, const QSize& size, const QString& c
 	// The consent message's line breaks on the narrowest common phone.
 	if (suffix == QLatin1String("_360x800"))
 		ok = shootForeignPlugins(window, *table, shoot, false) && ok;
+	if (pluginsOnly)
+		ok = shootForeignPlugins(window, *table, shoot, true) && ok;
 	if (fullGallery || heritage)
 	{
 		ok = click(window.findChild<QAbstractButton*>(QStringLiteral("PhoneOverflowButton"))) && ok;
