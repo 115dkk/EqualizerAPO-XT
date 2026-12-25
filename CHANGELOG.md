@@ -14,6 +14,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.114.0 — 2026-12-25
+
 - **The engine host can hand a plug-in's own editor to the Android version.**
   Until now the Android version could only list and set the parameters of a
   Windows plug-in. The engine host it runs can now open the plug-in's editor,

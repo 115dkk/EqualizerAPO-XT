@@ -8,6 +8,8 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
 
 ## Unreleased
 
+## v2.114.0 — 2026-12-25
+
 - **엔진 호스트가 플러그인의 원래 편집 화면을 Android 버전에 전달할 수 있습니다.**
   지금까지 Android 버전에서는 Windows 플러그인의 파라미터 목록을 보고 값을
   바꾸는 일만 할 수 있었습니다. 이제 Android 버전이 실행하는 엔진 호스트가
