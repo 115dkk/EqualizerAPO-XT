@@ -108,6 +108,20 @@ TEST_CASE(EditorLogicTests, testVSTBusVerdictCoversEveryRow)
 	}
 
 	{
+		// Android: the host runs the plug-in but does not say on which buses.
+		VSTBusFacts facts = loadedVst3(VST3BusLayout::Auto, VST3BusLayout::Auto);
+		facts.accepted = true;
+		facts.negotiatedInput.reset();
+		facts.negotiatedOutput.reset();
+		facts.negotiatedInputChannels = 0;
+		facts.negotiatedOutputChannels = 0;
+		const VSTBusVerdict verdict = VSTBusVerdict::describe(facts);
+		expectTrue(verdict.readout == Readout::Single && verdict.verdictText.isEmpty()
+			&& verdict.tone == Tone::Neutral, "unknown buses claim nothing");
+		expectTrue(verdict.statusText.isEmpty(), "unknown buses are not a rejection");
+	}
+
+	{
 		VSTBusFacts facts = loadedVst3(VST3BusLayout::Stereo, VST3BusLayout::Surround51);
 		facts.accepted = true;
 		const VSTBusVerdict verdict = VSTBusVerdict::describe(facts);

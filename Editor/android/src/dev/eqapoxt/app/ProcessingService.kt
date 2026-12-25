@@ -180,6 +180,9 @@ class ProcessingService : Service() {
         stats.put("capture", capture).put("configDir", paths.config).put("wisdomDir", paths.wisdom)
         // With configGeneration: a file newer than the last reload was not picked up.
         stats.put("configFileModifiedMs", java.io.File(paths.config, "config.txt").lastModified())
+        // Blocks a Windows plug-in answered too late passed through dry; the output does not underrun.
+        val host = ProcessingPaths.hostStatus(applicationContext)
+        if (host.isFile) stats.put("windowsVstHost", runCatching { host.readText().trim() }.getOrDefault(""))
         ProcessingState.stats(token, stats.toString())
     }
 
