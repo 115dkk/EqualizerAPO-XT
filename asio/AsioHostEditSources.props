@@ -5,8 +5,10 @@
     <ClInclude Include="$(MSBuildThisFileDirectory)HostEditServer.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)HostUiThread.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)HostPanel.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)VBlankWait.h" />
     <ClCompile Include="$(MSBuildThisFileDirectory)HostEditServer.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)HostUiThread.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)HostPanel.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)VBlankWait.cpp" />
   </ItemGroup>
 </Project>

@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <atomic>
 #include <functional>
+#include <iterator>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -26,6 +27,7 @@
 #include "Tests/TestVst3Plugin/TestVst3Protocol.h"
 #include "asio/HostPanel.h"
 #include "asio/HostUiThread.h"
+#include "asio/VBlankWait.h"
 #include "filters/VSTPluginCommand.h"
 #include "platform/windows/Win32Resource.h"
 #include "platform/windows/WindowsPath.h"
@@ -215,6 +217,45 @@ TEST_CASE(HostUiThreadTests, aFaultInAWindowProcedureCallsTheRegisteredHandler)
 	harness.expect(waitFor([&] { return code.load() != 0; }), "the fault reaches the handler");
 	harness.expectEqual(code.load(), 0xC0000005ul, "the handler receives the fault's code");
 	harness.expect(thread.call([&] { DestroyWindow(window); }), "the thread still serves work");
+}
+
+// An object with nothing but a vtable, as long as IDXGIOutput's is up to
+// WaitForVBlank. The real dxgi.dll is never touched here.
+struct FakeOutput
+{
+	explicit FakeOutput(HRESULT(STDMETHODCALLTYPE* wait)(IDXGIOutput*))
+	{
+		vtable[10] = reinterpret_cast<void*>(wait);
+	}
+	IDXGIOutput& output() { return *reinterpret_cast<IDXGIOutput*>(this); }
+
+	void** table = vtable;
+	void* vtable[11] = {};
+};
+
+HRESULT STDMETHODCALLTYPE workingWait(IDXGIOutput*) { return S_OK; }
+HRESULT STDMETHODCALLTYPE missingWait(IDXGIOutput*) { return E_NOTIMPL; }
+
+TEST_CASE(VBlankWaitTests, onlyAFailingWaitIsReplaced)
+{
+	using eapo::asio::VBlankWait;
+	FakeOutput working(&workingWait);
+	harness.expect(eapo::asio::ensureVBlankWait(working.output()) == VBlankWait::Works, "a working wait is kept");
+	harness.expect(working.vtable[10] == reinterpret_cast<void*>(&workingWait), "its vtable entry is untouched");
+
+	FakeOutput missing(&missingWait);
+	harness.expect(eapo::asio::ensureVBlankWait(missing.output()) == VBlankWait::Replaced, "a missing wait is replaced");
+	harness.require(missing.vtable[10] != reinterpret_cast<void*>(&missingWait), "its vtable entry changed");
+	harness.expect(std::count(std::begin(missing.vtable), std::end(missing.vtable), nullptr) == 10,
+		"no other entry changed");
+	using Wait = HRESULT(STDMETHODCALLTYPE*)(IDXGIOutput*);
+	const ULONGLONG start = GetTickCount64();
+	HRESULT result = E_FAIL;
+	for (int frame = 0; frame < 10; ++frame)
+		result = reinterpret_cast<Wait>(missing.vtable[10])(&missing.output());
+	harness.expect(result == S_OK, "the replacement returns S_OK");
+	harness.expect(GetTickCount64() - start >= 100, "and takes about a frame each time");
+	harness.expect(eapo::asio::ensureVBlankWait(missing.output()) == VBlankWait::Works, "the replacement counts as working");
 }
 
 using namespace test::hostedit;

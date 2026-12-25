@@ -8,6 +8,10 @@
 
 #include "asio/HostPanel.h"
 
+// Makes the display functions Wine leaves out usable for plug-in editors. Once
+// per process, under Wine only, on the UI thread and before a plug-in loads.
+void prepareWineDisplay() noexcept;
+
 // Moves the cursor, sends system-wide input and takes the foreground. Only a
 // host under Wine may use it: there the desktop holds this process's windows
 // and nobody else's.

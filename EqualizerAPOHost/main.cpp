@@ -55,7 +55,15 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int)
 	if (arguments.editPipe)
 	{
 		if (uiThread.start())
+		{
+			if (winutil::pipes::hostRunsUnderWine())
+			{
+				uiThread.post([] { prepareWineDisplay(); });
+				// Streams load plug-in modules on threads of their own, so wait.
+				uiThread.call([] {});
+			}
 			PluginUiThread::setRunner(&uiThread);
+		}
 		else
 			LogFStatic(L"Engine host: the plug-in UI thread could not be started");
 	}

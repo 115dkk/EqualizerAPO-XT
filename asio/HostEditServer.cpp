@@ -49,7 +49,8 @@ namespace
 	constexpr int editBlockFrames = 8192;
 	constexpr DWORD panelCaptureIntervalMs = 10;
 	// How long a reply waits for the UI thread to take the input and paint: a
-	// new editor gets longer for its first picture than a drag for the next.
+	// new editor gets longer for its first picture than a drag for the next. An
+	// editor that repaints all the time is never done and uses up the limit.
 	constexpr ULONGLONG firstPaintMs = 500;
 	constexpr ULONGLONG inputPaintMs = 20;
 	constexpr ULONGLONG modalLoopEndMs = 2000;

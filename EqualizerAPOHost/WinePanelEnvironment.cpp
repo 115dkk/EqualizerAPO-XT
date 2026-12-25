@@ -6,6 +6,12 @@
 
 #include "EqualizerAPOHost/WinePanelEnvironment.h"
 
+#include "asio/VBlankWait.h"
+#include "platform/windows/ComPtr.h"
+#include "services/logging/Logging.h"
+
+#include <dxgi.h>
+
 using eapo::vst::editwire::PanelInput;
 using eapo::vst::editwire::PanelInputType;
 
@@ -43,6 +49,38 @@ namespace
 		default:
 			return 0;
 		}
+	}
+}
+
+void prepareWineDisplay() noexcept
+{
+	// Loaded by name, so the host has no dxgi import on Windows, and never
+	// freed: ensureVBlankWait can leave a changed vtable in it.
+	const HMODULE module = LoadLibraryExW(L"dxgi.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+	using CreateFactory = HRESULT(WINAPI*)(REFIID, void**);
+	const auto createFactory = module != nullptr
+		? reinterpret_cast<CreateFactory>(GetProcAddress(module, "CreateDXGIFactory")) : nullptr;
+	winutil::ComPtr<IDXGIFactory> factory;
+	winutil::ComPtr<IDXGIAdapter> adapter;
+	winutil::ComPtr<IDXGIOutput> output;
+	if (createFactory == nullptr
+		|| FAILED(createFactory(__uuidof(IDXGIFactory), reinterpret_cast<void**>(factory.put()))) || !factory
+		|| FAILED(factory->EnumAdapters(0, adapter.put())) || !adapter
+		|| FAILED(adapter->EnumOutputs(0, output.put())) || !output)
+	{
+		LogFStatic(L"Engine host: no display output to check, so some plug-in editors may not repaint");
+		return;
+	}
+	switch (eapo::asio::ensureVBlankWait(*output.get()))
+	{
+	case eapo::asio::VBlankWait::Works:
+		break;
+	case eapo::asio::VBlankWait::Replaced:
+		LogFStatic(L"Engine host: WaitForVBlank is missing and was replaced with a timed wait");
+		break;
+	case eapo::asio::VBlankWait::NotReplaced:
+		LogFStatic(L"Engine host: WaitForVBlank is missing and could not be replaced, so some plug-in editors may not repaint");
+		break;
 	}
 }
 
