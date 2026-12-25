@@ -52,10 +52,43 @@ WINE_PATCH = 'android/runtime/wine-app-layout.patch'
 LOCAL_SOURCES = ('android/winehost/relay.c', 'vst/winehost/Wire.h', WINE_PATCH)
 CRATES_INDEX = 'registry+https://github.com/rust-lang/crates.io-index'
 EPOCH = 946684800  # 2000-01-01, the timestamp of everything built here.
-STEPS = ('linux', 'wine', 'worker', 'windows', 'licenses')
+STEPS = ('linux', 'wine', 'mesa', 'worker', 'windows', 'licenses')
 DIRECTORIES = ('wine-prefix/dosdevices', 'wine-prefix/drive_c/app',
                'wine-prefix/drive_c/config', 'wine-prefix/drive_c/windows/system32',
                'wine-prefix/drive_c/windows/temp', 'wine-prefix/drive_c/windows/fonts')
+
+# Registry text the unpacking app adds to the files it generates: the phone's CPU
+# values go in front of the machine part, the user part is the whole user.reg.
+# Wine draws windows into memory with the driver named null (there is no display).
+# The app links PHONE_FONTS from /system/fonts into C:\\windows\\fonts, because Wine
+# has no drive that reaches /system and DWrite opens fonts by drive path. DWrite
+# sees only fonts the registry lists; both text engines take the names Windows
+# programs ask for from the replacements.
+PHONE_FONTS = {'Roboto-Regular.ttf': 'Roboto', 'DroidSansMono.ttf': 'Droid Sans Mono',
+               'NotoSansCJK-Regular.ttc': 'Noto Sans CJK'}
+FONT_REPLACEMENTS = {
+    'Roboto': ('Arial', 'Calibri', 'Helvetica', 'Segoe UI', 'Times New Roman', 'Verdana'),
+    'Droid Sans Mono': ('Consolas', 'Courier New', 'Lucida Console'),
+    'Noto Sans CJK KR': ('Malgun Gothic',)}
+
+
+def registry_key(path, values):
+    return '\n[' + path.replace('\\', '\\\\') + ']\n' + ''.join(f'"{name}"={value}\n' for name, value in values)
+
+
+MACHINE_REGISTRY = (
+    registry_key(r'Software\Microsoft\Windows NT\CurrentVersion\Fonts',
+                 ((f'{family} (TrueType)', f'"{file}"') for file, family in PHONE_FONTS.items()))
+    + registry_key(r'Software\Microsoft\Windows NT\CurrentVersion\FontLink\SystemLink',
+                   ((name, 'str(7):"NotoSansCJK-Regular.ttc,Noto Sans CJK KR\\0"')
+                    for name in ('Arial', 'Microsoft Sans Serif', 'Roboto', 'Segoe UI', 'Tahoma'))))
+USER_REGISTRY = (
+    'WINE REGISTRY Version 2\n;; All keys relative to REGISTRY\\\\User\\\\S-1-5-21-0-0-0-1000\n\n#arch=win64\n'
+    + registry_key(r'Software\Wine\Drivers', (('Graphics', '"null"'),))
+    + registry_key(r'Software\Wine\Fonts\Replacements',
+                   ((name, f'"{font}"') for font, names in FONT_REPLACEMENTS.items() for name in names)))
+# No folders: scanning every font of the phone took longer than the links above.
+FONT_CONFIG = '<?xml version="1.0"?>\n<!DOCTYPE fontconfig SYSTEM "fonts.dtd">\n<fontconfig></fontconfig>\n'
 
 
 # audit #669 TD-133: H.exe comes from a release, not from the checkout
@@ -354,6 +387,7 @@ class Builder:
         """Yield (path below the single top folder, entry, archive) for each regular file."""
         seen = set()
         top = None
+        skip_links = self.record(ident).get('links') == 'skip'
         with tarfile.open(self.archive(ident)) as archive:
             for entry in archive:
                 path = relative(entry.name)
@@ -361,7 +395,7 @@ class Builder:
                     top = path.parts[0]
                 if path.parts[0] != top:
                     raise ValueError('source archive has multiple roots')
-                if entry.isdir():
+                if entry.isdir() or skip_links and entry.issym():
                     continue
                 if not entry.isfile() or len(path.parts) < 2 or entry.name in seen:
                     raise ValueError(f'unsupported source member: {entry.name}')
@@ -369,10 +403,9 @@ class Builder:
                 yield PurePosixPath(*path.parts[1:]), entry, archive
 
     def source_files(self, ident, names):
-        """Top-level files of a source archive, by name; every name must be there."""
-        found = {path.name: archive.extractfile(entry).read()
-                 for path, entry, archive in self.source_entries(ident)
-                 if len(path.parts) == 1 and path.name in names}
+        """Files of a source archive, by path below its top folder; every one must be there."""
+        found = {path.as_posix(): archive.extractfile(entry).read()
+                 for path, entry, archive in self.source_entries(ident) if path.as_posix() in names}
         if found.keys() != set(names):
             raise ValueError(f'missing files in {ident}: {set(names) - found.keys()}')
         return found
@@ -416,7 +449,7 @@ class Builder:
                     offset = edit['offset']
                     before, after = bytes.fromhex(edit['before']), bytes.fromhex(edit['after'])
                     if len(before) != 4 or len(after) != 4 or data[offset:offset + 4] != before:
-                        raise ValueError('unexpected glibc instruction')
+                        raise ValueError(f'unexpected instruction in {entry["path"]}')
                     data = verified(data[:offset] + after + data[offset + 4:], edit['sha256'], entry['path'])
                 destination = entry['destination']
                 base = part / 'files'
@@ -452,11 +485,20 @@ class Builder:
         # Map diagnostics too, not only DWARF, so build-directory names do not
         # become part of stripped Wine's assertion/source strings.
         env['CFLAGS'] = f'-O2 -ffile-prefix-map={source}=/usr/src/wine -ffile-prefix-map={build}=/usr/src/wine-build'
+        # win32u loads these three by the names configure finds; without one of
+        # them the build succeeds and plug-in editors have no text or no OpenGL.
         run([source / 'configure', '--enable-win64', '--disable-tests', '--without-x',
-             '--disable-win16', '--without-freetype'], cwd=build, env=env)
-        run(['make', f'-j{self.options.jobs}', 'server/wineserver', 'dlls/ntdll/ntdll.so', 'loader/wine'], cwd=build, env=env)
+             '--disable-win16', '--with-freetype', '--with-fontconfig', '--with-opengl'], cwd=build, env=env)
+        config = (build / 'include/config.h').read_text()
+        for name in ('SONAME_LIBFREETYPE "libfreetype.so.6"', 'SONAME_LIBFONTCONFIG "libfontconfig.so.1"',
+                     'SONAME_LIBEGL "libEGL.so.1"'):
+            if f'#define {name}' not in config:
+                raise ValueError(f'Wine was configured without {name}')
+        run(['make', f'-j{self.options.jobs}', 'server/wineserver', 'dlls/ntdll/ntdll.so', 'dlls/win32u/win32u.so',
+             'loader/wine'], cwd=build, env=env)
         for name, target in [('server/wineserver', 'wineserver-image'),
                              ('dlls/ntdll/ntdll.so', 'lib/wine/aarch64-unix/ntdll.so'),
+                             ('dlls/win32u/win32u.so', 'lib/wine/aarch64-unix/win32u.so'),
                              ('loader/wine', 'lib/wine/aarch64-unix/wine-image')]:
             dest = part / 'files/runtime-win/files' / target
             dest.parent.mkdir(parents=True, exist_ok=True)
@@ -464,6 +506,47 @@ class Builder:
             dest.chmod(0o644)
         tools = {name: version([name, '--version']) for name in ('gcc', 'ld', 'make', 'bison', 'flex', 'strip', 'patch')}
         self.finish('wine', part, tools)
+
+    def mesa(self):
+        """Software OpenGL for plug-in editors: EGL without a display, drawn by llvmpipe."""
+        part = self.start('mesa')
+        source = part / 'work/source'
+        self.extract_source('mesa-source', source)
+        for script in source.rglob('*.py'):
+            script.chmod(0o755)
+        build, install = part / 'work/build', part / 'work/install'
+        env = self.environment(part)
+        flags = f'-ffile-prefix-map={source}=/usr/src/mesa -ffile-prefix-map={build}=/usr/src/mesa-build'
+        env.update(CFLAGS=flags, CXXFLAGS=flags, LLVM_CONFIG=self.options.llvm_config)
+        # Mesa needs a newer Meson than the build machine packages.
+        tool = part / 'work/meson'
+        with zipfile.ZipFile(self.archive('meson')) as wheel:
+            wheel.extractall(tool)
+        env['PYTHONPATH'] = str(tool)
+        meson = [sys.executable, '-m', 'mesonbuild.mesonmain']
+        native = part / 'work/native.ini'
+        write(native, f"[binaries]\nllvm-config = '{self.options.llvm_config}'\n".encode())
+        run([*meson, 'setup', build, source, '--native-file', native, '--prefix', '/usr', '--libdir', 'lib',
+             '--buildtype', 'release', '--wrap-mode', 'nodownload', '-Dplatforms=', '-Degl-native-platform=surfaceless',
+             '-Dgallium-drivers=llvmpipe', '-Dvulkan-drivers=', '-Dllvm=enabled', '-Dshared-llvm=disabled',
+             '-Dglx=disabled', '-Degl=enabled', '-Dgbm=disabled', '-Dglvnd=disabled', '-Dgles1=disabled', '-Dgles2=disabled',
+             '-Dopengl=true', '-Dshader-cache=disabled', '-Dzstd=disabled', '-Dexpat=disabled', '-Dxmlconfig=disabled',
+             '-Dvalgrind=disabled', '-Dlibunwind=disabled', '-Dlmsensors=disabled', '-Dvideo-codecs='], cwd=source, env=env)
+        run([*meson, 'compile', '-C', build, f'-j{self.options.jobs}'], cwd=source, env=env)
+        env['DESTDIR'] = str(install)
+        run([*meson, 'install', '-C', build, '--no-rebuild'], cwd=source, env=env)
+        library = install / 'usr/lib'
+        for name in ('libEGL.so.1', 'libgallium-25.2.8.so'):
+            destination = part / 'files/runtime/files/lib' / name
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            run(['strip', '-s', '-o', destination, (library / name).resolve()], env=env)
+            destination.chmod(0o644)
+        # LLVM is linked in from the build machine's package; its terms ship with it.
+        prefix = subprocess.check_output([self.options.llvm_config, '--prefix'], text=True).strip()
+        terms = Path('/usr/share/doc') / (Path(prefix).name + '-dev') / 'copyright'
+        write(part / 'files/licenses/llvm/copyright', terms.read_bytes())
+        self.finish('mesa', part, {name: version([name, '--version']) for name in ('gcc', 'ninja', 'strip')}
+                    | {'meson': self.inputs['meson']['version'], 'llvm': version([self.options.llvm_config, '--version'])})
 
     def worker(self):
         part = self.start('worker')
@@ -528,6 +611,10 @@ class Builder:
         destination.chmod(0o644)
         for name in DIRECTORIES:
             (part / 'files' / name).mkdir(parents=True, exist_ok=True)
+        write(part / 'files/wine-prefix/machine-registry.txt', MACHINE_REGISTRY.encode())
+        write(part / 'files/wine-prefix/user-registry.txt', USER_REGISTRY.encode())
+        write(part / 'files/wine-prefix/phone-fonts.txt', ''.join(f'{name}\n' for name in PHONE_FONTS).encode())
+        write(part / 'files/runtime-win/files/fonts.conf', FONT_CONFIG.encode())
         self.finish('windows', part, {'mingw-gcc': version(['x86_64-w64-mingw32-gcc', '--version']),
                                      'mingw-ld': version(['x86_64-w64-mingw32-ld', '--version'])})
 
@@ -535,6 +622,7 @@ class Builder:
         part = self.start('licenses')
         self.stage_members(part, 'licenses')
         for ident, names in (('wine-source', ('COPYING.LIB', 'LICENSE')),
+                             ('mesa-source', ('docs/license.rst',)),
                              ('worker-source', ('LICENSE-MIT', 'LICENSE-APACHE', 'LICENSE-ISC-DPF', 'NOTICE'))):
             for name, data in self.source_files(ident, names).items():
                 write(part / 'files/licenses' / ident / name, data)
@@ -563,13 +651,13 @@ class Builder:
                                            record.get('license') or crate_terms.get(record['id'], 'See bundled notices'),
                                            source.get('url', record.get('urls', [''])[0]) + ' @ ' + source.get('revision', record['version'])]) + ' |')
         lines += ['', '## Changes', '',
-                  'Binary package members are copied without modification except the two glibc instructions below.',
+                  'Binary package members are copied without modification except for the instructions listed below.',
                   'Ubuntu libraries are installed under their SONAMEs. H.exe is the unchanged product host under a shorter name.',
                   'libgcc-s1 and libstdc++6 point to gcc-14-base notices in the packages; those notices are copied for each package here.',
-                  'Wine Unix core is rebuilt with wine-app-layout.patch; other Wine and FEX binaries are repacked.',
+                  'Wine Unix core and win32u are rebuilt with wine-app-layout.patch; other Wine and FEX binaries are repacked.',
                   'The worker is a stripped release build of the pinned vst-audio source. The relay is built from this product checkout.',
                   'No test plug-ins, generated registry, user profile, or optional ALSA/Pulse/Wayland Unix drivers are shipped.', '']
-        for entry in self.inputs['glibc']['members']:
+        for entry in (m for r in self.inputs.values() for m in r.get('members', ()) if 'edit' in m):
             edit = entry['edit']
             lines.append(f'- {PurePosixPath(entry["path"]).name}: offset 0x{edit["offset"]:x}, bytes {edit["before"]} -> {edit["after"]}. {edit["purpose"]}')
         lines += ['', 'Termux packaging recipe: ' + self.inputs['glibc']['recipe'], '',
@@ -578,6 +666,18 @@ class Builder:
         write(part / 'files/licenses/README.md', '\n'.join(lines).encode())
         write(part / 'files/licenses/wine-source/wine-app-layout.patch', (ROOT / WINE_PATCH).read_bytes())
         self.finish('licenses', part, {})
+
+    def check_libraries(self, folder):
+        """Everything a packaged Linux library needs is packaged beside it."""
+        present = {path.name for path in folder.iterdir()} | {'ld-linux-aarch64.so.1'}
+        for path in sorted(folder.iterdir()):
+            with path.open('rb') as stream:
+                if stream.read(4) != b'\x7fELF':
+                    continue
+            text = subprocess.check_output(['readelf', '-dW', str(path)], text=True)
+            missing = set(re.findall(r'\(NEEDED\)[^\[]*\[([^\]]+)\]', text)) - present
+            if missing:
+                raise ValueError(f'{path.name} needs {sorted(missing)}, which the runtime does not carry')
 
     def receipt(self, step):
         part = self.out / 'parts' / step
@@ -601,6 +701,7 @@ class Builder:
                 write(destination, (part / 'files' / name).read_bytes())
         for name in DIRECTORIES:
             (tree / name).mkdir(parents=True, exist_ok=True)
+        self.check_libraries(tree / 'runtime/files/lib')
         links = {'wine-prefix/dosdevices/c:': '../drive_c'}
         system = 'wine-prefix/drive_c/windows/system32'
         for path in sorted((tree / 'runtime-win/files/lib/wine/aarch64-windows').iterdir()):
@@ -675,6 +776,8 @@ class Builder:
             path = destination / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.symlink_to(target)
+        for name in (destination / 'wine-prefix/phone-fonts.txt').read_text().splitlines():
+            (destination / 'wine-prefix/drive_c/windows/fonts' / name).symlink_to('/system/fonts/' + name)
         for name in ('home', 'tmp'):
             (destination / name).mkdir(mode=0o700)
         registers = subprocess.check_output([self.options.native.resolve() / 'libvst_wine.so', '--cpu-registry'],
@@ -690,8 +793,10 @@ class Builder:
             raise ValueError('incomplete CPU registry output')
         registry = ('WINE REGISTRY Version 2\n;; All keys relative to REGISTRY\\Machine\n\n#arch=win64\n\n'
                     '[Hardware\\\\Description\\\\System\\\\CentralProcessor\\\\0]\n'
-                    '"ProcessorNameString"="ARM64"\n' + registers)
+                    '"ProcessorNameString"="ARM64"\n' + registers
+                    + (destination / 'wine-prefix/machine-registry.txt').read_text())
         write(destination / 'wine-prefix/system.reg', registry.encode(), 0o600)
+        write(destination / 'wine-prefix/user.reg', (destination / 'wine-prefix/user-registry.txt').read_bytes(), 0o600)
         print(f'MATERIALIZED {destination}; {len(links)} links; device CPU key only', flush=True)
 
 
@@ -724,6 +829,7 @@ def main():
     parser.add_argument('--offline', action='store_true')
     parser.add_argument('--jobs', type=int, choices=range(1, 9), metavar='1..8',
                         default=int(os.environ.get('EAPO_BUILD_JOBS', '3')))
+    parser.add_argument('--llvm-config', default='llvm-config-20', help='mesa: the llvm-config of a static LLVM')
     parser.add_argument('--native', type=Path, help='materialize: the folder that holds libvst_wine.so')
     options = parser.parse_args()
     if (options.step == 'materialize') != (len(options.paths) == 2 and options.native is not None):

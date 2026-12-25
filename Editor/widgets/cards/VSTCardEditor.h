@@ -86,6 +86,7 @@ public:
 
 private slots:
 	void openPanel();
+	void openParameters();
 	void panelButtonClicked();
 	void pluginStateChanged();
 	void pluginLoadFinished();

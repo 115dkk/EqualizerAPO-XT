@@ -217,7 +217,8 @@ Current work areas:
     (glibc, aarch64) and Windows (64-bit x86, single file) plug-ins. The
     parameter sheet edits Windows plug-ins too: the engine host opens a
     second instance of the plug-in for editing, and the card stores the
-    state it reads back. The design and the measurements are in
+    state it reads back. The card also opens a Windows plug-in's own panel,
+    where one finger is the mouse and two fingers zoom. The design and the measurements are in
     [ADR 0003](docs/adr/0003-android-port.md) (Korean). Until Android
     joins the regular releases, only the newest beta stays on the releases
     page.

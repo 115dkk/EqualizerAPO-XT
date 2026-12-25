@@ -1465,8 +1465,10 @@ QComboBox[matrixBusCell="true"] QLineEdit {
     font-family: @MONO_STACK@;
 }
 /* Panel cell (VST): the open-panel button joins the action cell train's
-   metrics instead of standing as a tall dialog button. */
-QPushButton#VSTCardPanelButton {
+   metrics instead of standing as a tall dialog button. The phone's
+   Parameters button beside it is the same cell. */
+QPushButton#VSTCardPanelButton,
+QPushButton#VSTCardParametersButton {
     padding: 2px 10px;
     min-height: 22px;
     max-height: 22px;
@@ -1474,11 +1476,13 @@ QPushButton#VSTCardPanelButton {
     background: transparent;
     border: 1px solid transparent;
 }
-QPushButton#VSTCardPanelButton:hover {
+QPushButton#VSTCardPanelButton:hover,
+QPushButton#VSTCardParametersButton:hover {
     background: rgba(@ACCENT_RGB@, 0.15);
     border-color: @ACCENT@;
 }
-QPushButton#VSTCardPanelButton:disabled {
+QPushButton#VSTCardPanelButton:disabled,
+QPushButton#VSTCardParametersButton:disabled {
     background: transparent;
     border-color: transparent;
 }
@@ -2114,6 +2118,7 @@ QFrame#FilterCardRow QToolButton#GraphicEQActionButton,
 QFrame#FilterCardRow QToolButton#VelvetAdvancedToggle,
 QFrame#FilterCardRow QToolButton#VelvetRegenerate,
 QFrame#FilterCardRow QPushButton#VSTCardPanelButton,
+QFrame#FilterCardRow QPushButton#VSTCardParametersButton,
 QFrame#FilterCardRow QComboBox[filterSelector="true"],
 QFrame#FilterCardRow QComboBox#SendTargetCombo,
 QFrame#FilterCardRow QToolButton#ChannelChip,
@@ -2164,6 +2169,7 @@ QFrame#FilterCardRow QToolButton#GraphicEQActionButton:focus,
 QFrame#FilterCardRow QToolButton#VelvetAdvancedToggle:focus,
 QFrame#FilterCardRow QToolButton#VelvetRegenerate:focus,
 QFrame#FilterCardRow QPushButton#VSTCardPanelButton:focus,
+QFrame#FilterCardRow QPushButton#VSTCardParametersButton:focus,
 QFrame#FilterCardRow QToolButton#ChannelChip:focus,
 QFrame#FilterCardRow QToolButton#NewChannelChip:focus,
 QFrame#FilterCardRow QToolButton#DeviceChip:focus,

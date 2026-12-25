@@ -11,6 +11,8 @@
 // the state the caller supplied (or the last successful readback).
 #include "VSTBusVerdict.h"
 #include "VstCardBackend.h"
+#include "VstEditorExchange.h"
+#include "VstEditorPanel.h"
 #include "VstForeignRuntime.h"
 #include "VstParameterPanel.h"
 #include "filters/VSTPluginCommand.h"
@@ -22,17 +24,21 @@
 
 #include <QDateTime>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFileInfo>
+#include <QImage>
 #include <QMap>
 #include <QMetaType>
 #include <QPointer>
 #include <QStandardPaths>
 #include <QThread>
 #include <QTimer>
+#include <QWidget>
 
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <cstring>
 #include <exception>
 #include <utility>
 
@@ -84,17 +90,71 @@ QString stateBody(const std::wstring& chunk, const VstCardBackend::Parameters& p
 	return QString::fromStdWString(command.serialize());
 }
 
+// The one refusal of PanelOpen that passes: the host shows one editor at a time,
+// and one that was cut off can hold its place for a moment (HostEditServer.cpp).
+bool anotherEditorOpen(const BridgeReply& reply)
+{
+	return editwire::decodeFailure(reply.payload) == u"Another plug-in editor is open.";
+}
+
 struct WindowsSession
 {
 	explicit WindowsSession(quint64 handle) : handle(handle) {}
 	~WindowsSession()
 	{
+		closePanel();
 		if (handle != 0)
 			androidvsthostedit::close(handle);
 	}
 	WindowsSession(const WindowsSession&) = delete;
 	WindowsSession& operator=(const WindowsSession&) = delete;
+	void closePanel()
+	{
+		if (std::exchange(panelOpen, false))
+			androidvsthostedit::panelClose(handle);
+	}
 	quint64 handle;
+	bool panelOpen = false;
+};
+
+// The session or its transport is gone; opening it again can help.
+bool sessionLost(const BridgeReply& reply)
+{
+	return hasStatus(reply, ReplyStatus::NotOpen) || hasStatus(reply, ReplyStatus::PluginFailed);
+}
+
+QSize toSize(const editwire::PanelSize& size)
+{
+	return {static_cast<int>(size.width), static_cast<int>(size.height)};
+}
+
+// The plug-in's editor on the worker thread, from start() to stop() or failure.
+struct EditorRun
+{
+	quint64 ticket = 0;
+	quint64 generation = 0;
+	QString file;
+	// The state the card holds, which a reopened session starts from.
+	QString body;
+	double scale = 1.0;
+	std::shared_ptr<VstEditorInputs> inputs;
+	// Set while the session named by handle shows the panel.
+	std::optional<VstEditorExchange> exchange;
+	quint64 handle = 0;
+	std::span<const uint8_t> picture;
+	QSize sentEditorSize;
+	// Set until an exchange succeeds after the session was opened again.
+	bool reopened = false;
+};
+
+// A changed part of the canvas on its way to the GUI thread. Without pixels
+// only the editor's size changed.
+struct EditorPiece
+{
+	QSize canvas;
+	QSize editor;
+	QPoint position;
+	QImage pixels;
 };
 
 struct FileIdentity
@@ -148,6 +208,7 @@ struct PreparedSnapshot
 
 Q_DECLARE_METATYPE(FileIdentity)
 Q_DECLARE_METATYPE(PreparedSnapshot)
+Q_DECLARE_METATYPE(EditorPiece)
 
 namespace
 {
@@ -166,6 +227,40 @@ public:
 	std::function<void(quint32, double)> change;
 };
 
+class EditorSource final : public VstEditorSource
+{
+public:
+	using VstEditorSource::VstEditorSource;
+	QString title() const override { return name; }
+	void start(double scale) override { begin(scale); }
+	void stop() override { end(); }
+	void send(Input input, const QPoint& position, int value) override { deliver(input, position, value); }
+	const QImage& canvas() const override { return picture; }
+	QSize editorSize() const override { return size; }
+
+	QString name;
+	QImage picture;
+	QSize size;
+	std::function<void(double)> begin;
+	std::function<void()> end;
+	std::function<void(Input, const QPoint&, int)> deliver;
+};
+
+editwire::PanelInputType wireType(VstEditorSource::Input input)
+{
+	switch (input)
+	{
+	case VstEditorSource::Input::PointerMove: return editwire::PanelInputType::PointerMove;
+	case VstEditorSource::Input::PointerDown: return editwire::PanelInputType::PointerDown;
+	case VstEditorSource::Input::PointerUp: return editwire::PanelInputType::PointerUp;
+	case VstEditorSource::Input::Wheel: return editwire::PanelInputType::Wheel;
+	case VstEditorSource::Input::KeyDown: return editwire::PanelInputType::KeyDown;
+	case VstEditorSource::Input::KeyUp: return editwire::PanelInputType::KeyUp;
+	case VstEditorSource::Input::Text: return editwire::PanelInputType::Text;
+	}
+	return editwire::PanelInputType::PointerMove;
+}
+
 class EditWorker final : public QObject
 {
 	Q_OBJECT
@@ -178,6 +273,10 @@ public:
 	// Successful sets since the last read are not in the card's saved body yet.
 	// Reapply them after reopening, including a set whose following read failed.
 	QMap<quint32, double> windowsUnstored;
+	std::unique_ptr<EditorRun> editor;
+	// Pieces the GUI thread has not painted yet. The worker counts up, the GUI
+	// thread down.
+	std::atomic<unsigned> editorPieces{0};
 
 	bool cancelled(quint64 ticket) const
 	{
@@ -187,6 +286,7 @@ public:
 	void resetSessions()
 	{
 		session.reset();
+		editor.reset();
 		windowsSession.reset();
 		windowsUnstored.clear();
 	}
@@ -213,18 +313,29 @@ public:
 		return reply;
 	}
 
+	static BridgeReply noSession()
+	{
+		return {static_cast<uint32_t>(ReplyStatus::NotOpen),
+			editwire::encodeFailure(u"The edit session has closed").value_or(std::vector<uint8_t>())};
+	}
+
 	// Reads the session's state into values. A reply that is not Ok comes back
 	// for the caller to fail with.
 	BridgeReply readWindowsState(quint64 ticket, const QString& file, const QString& body, SnapshotValues& values)
 	{
 		auto reply = androidvsthostedit::read(windowsSession->handle);
-		if ((hasStatus(reply, ReplyStatus::NotOpen) || hasStatus(reply, ReplyStatus::PluginFailed))
-			&& !cancelled(ticket))
+		if (sessionLost(reply) && !cancelled(ticket))
 		{
 			reply = recoverWindows(ticket, file, body, values.parametersForPanel);
 			if (hasStatus(reply, ReplyStatus::Ok) && !cancelled(ticket))
 				reply = androidvsthostedit::read(windowsSession->handle);
 		}
+		return takeWindowsState(std::move(reply), file, values);
+	}
+
+	// Puts the state of a Read reply into values.
+	BridgeReply takeWindowsState(BridgeReply reply, const QString& file, SnapshotValues& values)
+	{
 		if (!hasStatus(reply, ReplyStatus::Ok))
 			return reply;
 		if (reply.payload.size() > maximumStateBytes)
@@ -241,7 +352,27 @@ public:
 		values.chunk = std::move(command.chunkData);
 		values.parameters = std::move(command.paramMap);
 		windowsUnstored.clear();
+		if (editor)
+		{
+			editor->body = stateBody(values.chunk, values.parameters);
+			if (editor->exchange)
+				editor->exchange->stateRead();
+		}
 		return reply;
+	}
+
+	static QList<VstParameterSource::Parameter> listedParameters(const std::vector<editwire::Parameter>& listed)
+	{
+		QList<VstParameterSource::Parameter> panel;
+		for (const auto& parameter : listed)
+		{
+			if (!editbridge::listedOnPhone(parameter.flags))
+				continue;
+			panel.append({parameter.id, fromUtf16(parameter.name), parameter.value,
+				editbridge::writableOnPhone(parameter.flags), fromUtf16(parameter.display),
+				fromUtf16(parameter.unit)});
+		}
+		return panel;
 	}
 
 	// readState: the card's library was just replaced. Its saved values belong to
@@ -271,14 +402,7 @@ public:
 		auto values = std::make_shared<SnapshotValues>();
 		values->chunk = savedChunk;
 		values->parameters = savedParameters;
-		for (const auto& parameter : *listed)
-		{
-			if (!editbridge::listedOnPhone(parameter.flags))
-				continue;
-			values->parametersForPanel.append({parameter.id, fromUtf16(parameter.name), parameter.value,
-				editbridge::writableOnPhone(parameter.flags), fromUtf16(parameter.display),
-				fromUtf16(parameter.unit)});
-		}
+		values->parametersForPanel = listedParameters(*listed);
 		if (readState && !cancelled(ticket))
 		{
 			reply = readWindowsState(ticket, file, body, *values);
@@ -290,6 +414,9 @@ public:
 
 	BridgeReply setWindows(quint32 id, double value, QList<VstParameterSource::Parameter>& panel)
 	{
+		// The editor's own recovery can leave no session behind.
+		if (!windowsSession)
+			return noSession();
 		auto reply = androidvsthostedit::set(windowsSession->handle, id, value);
 		if (!hasStatus(reply, ReplyStatus::Ok))
 			return reply;
@@ -347,6 +474,70 @@ public:
 		return {true, {}, std::move(values)};
 	}
 
+	void startEditor(std::unique_ptr<EditorRun> run)
+	{
+		if (cancelled(run->generation))
+			return;
+		editor = std::move(run);
+		editorPaused = false;
+		auto reply = openPanel();
+		if (sessionLost(reply) && !cancelled(editor->generation))
+			reply = reopenEditor(std::move(reply));
+		if (cancelled(editor->generation))
+			return;
+		if (!hasStatus(reply, ReplyStatus::Ok))
+		{
+			// With a session open this is the host's answer to a valid PanelOpen:
+			// this plug-in or this host has no editor to show, and asking again
+			// changes nothing.
+			failEditor(reply, windowsSession != nullptr
+				&& (hasStatus(reply, ReplyStatus::BadRequest) || hasStatus(reply, ReplyStatus::Unsupported))
+				&& !anotherEditorOpen(reply));
+			return;
+		}
+		editor->sentEditorSize = toSize(editor->exchange->editorSize());
+		emit editorOpened(editor->ticket, editor->sentEditorSize);
+		queueEditorStep(0);
+	}
+
+	void stopEditor(quint64 ticket)
+	{
+		if (!editor || editor->ticket != ticket || cancelled(editor->generation))
+			return;
+		if (panelConnected())
+		{
+			// A last release or key may still be on its way.
+			for (auto inputs = editor->inputs->take(); !inputs.empty(); inputs = editor->inputs->take())
+			{
+				const auto update = exchangeInputs(std::move(inputs));
+				if (!hasStatus(update, ReplyStatus::Ok))
+					break;
+			}
+			if (editor->exchange->readOnStop())
+			{
+				const auto reply = readEditorState();
+				if (!hasStatus(reply, ReplyStatus::Ok))
+					LogFStatic(L"[Editor] the state of %ls could not be read after its editor closed (status %u)",
+						editor->file.toStdWString().c_str(), reply.status);
+			}
+		}
+		dropEditor();
+	}
+
+	void dropEditor()
+	{
+		if (windowsSession)
+			windowsSession->closePanel();
+		editor.reset();
+	}
+
+	// The GUI thread has painted a piece or sent an input.
+	void wakeEditor()
+	{
+		if (std::exchange(editorPaused, false))
+			stepEditor();
+	}
+
 	PreparedSnapshot prepare(const EditSnapshot& snapshot)
 	{
 		if (snapshot.state.size() > maximumStateBytes)
@@ -379,6 +570,210 @@ public:
 signals:
 	void loadFinished(quint64 ticket, FileIdentity identity, PreparedSnapshot snapshot);
 	void changeFinished(quint64 ticket, PreparedSnapshot snapshot);
+	void editorOpened(quint64 ticket, QSize editorSize);
+	void editorPainted(quint64 ticket, EditorPiece piece);
+	void editorFailed(quint64 ticket, QString message, bool refused);
+	// ticket is the load's, not the editor's: what stop() read is stored as well.
+	void editorStateRead(quint64 ticket, PreparedSnapshot snapshot);
+
+private:
+	bool panelConnected() const
+	{
+		return windowsSession && editor->exchange && editor->handle == windowsSession->handle;
+	}
+
+	BridgeReply openPanel()
+	{
+		editor->exchange.reset();
+		editor->picture = {};
+		if (!windowsSession)
+			return noSession();
+		auto reply = androidvsthostedit::panelOpen(windowsSession->handle, editor->scale);
+		if (!hasStatus(reply, ReplyStatus::Ok))
+			return reply;
+		windowsSession->panelOpen = true;
+		auto size = editwire::decodePanelOpenReply(reply.payload);
+		if (const auto fitting = size ? fittingEditorScale(*size, editor->scale) : std::nullopt)
+		{
+			// A lost session opens at the smaller scale at once.
+			editor->scale = *fitting;
+			androidvsthostedit::panelClose(windowsSession->handle);
+			windowsSession->panelOpen = false;
+			reply = androidvsthostedit::panelOpen(windowsSession->handle, editor->scale);
+			if (!hasStatus(reply, ReplyStatus::Ok))
+				return reply;
+			windowsSession->panelOpen = true;
+			size = editwire::decodePanelOpenReply(reply.payload);
+		}
+		if (!size)
+			return windowsFailure(u"The plug-in host returned an invalid editor size.");
+		editor->handle = windowsSession->handle;
+		editor->exchange.emplace(*size);
+		return reply;
+	}
+
+	// Opens the session with the stored state and the panel in it. A session
+	// that is lost again before any exchange succeeded returns lost.
+	BridgeReply reopenEditor(BridgeReply lost)
+	{
+		if (std::exchange(editor->reopened, true))
+			return lost;
+		QList<VstParameterSource::Parameter> unused;
+		auto reply = recoverWindows(editor->generation, editor->file, editor->body, unused);
+		if (hasStatus(reply, ReplyStatus::Ok) && !cancelled(editor->generation))
+			reply = openPanel();
+		return reply;
+	}
+
+	void failEditor(const BridgeReply& reply, bool refused = false)
+	{
+		const auto message = editbridge::firstLine(editwire::decodeFailure(reply.payload).value_or(u""));
+		const quint64 ticket = editor->ticket;
+		dropEditor();
+		emit editorFailed(ticket, fromUtf16(message), refused);
+	}
+
+	// One exchange. An Ok reply has been taken into editor->exchange.
+	BridgeReply exchangeInputs(std::vector<editwire::PanelInput> inputs)
+	{
+		VstEditorExchange& exchange = *editor->exchange;
+		const auto request = editwire::encodePanelExchangeRequest(
+			exchange.request(std::move(inputs), editorPieces.load(), clock.elapsed()));
+		if (!request)
+			return windowsFailure(u"The input for the plug-in editor could not be sent.");
+		auto exchanged = androidvsthostedit::panelExchange(editor->handle, *request);
+		if (!hasStatus(exchanged.reply, ReplyStatus::Ok))
+			return std::move(exchanged.reply);
+		const auto update = editbridge::decodePanelUpdate(exchanged.reply.payload);
+		if (!update || ((update->flags & editbridge::panelPictureMissed) == 0
+			&& !editbridge::panelPictureFits(update->width, update->height, exchanged.picture.size())))
+			return windowsFailure(u"The plug-in host returned an invalid editor picture.");
+		editor->picture = exchanged.picture;
+		editor->reopened = false;
+		exchange.accept(*update, clock.elapsed());
+		return std::move(exchanged.reply);
+	}
+
+	void sendPiece()
+	{
+		VstEditorExchange& exchange = *editor->exchange;
+		if (exchange.canvas().width == 0)
+			return;
+		const unsigned queued = editorPieces.load();
+		const auto area = exchange.takePiece(queued);
+		const QSize editorSize = toSize(exchange.editorSize());
+		if (!area && (queued >= VstEditorExchange::maxQueuedPieces || editorSize == editor->sentEditorSize))
+			return;
+		EditorPiece piece{toSize(exchange.canvas()), editorSize, {}, {}};
+		if (area)
+		{
+			// The next exchange writes into the shared picture, so take a copy.
+			const size_t stride = size_t{exchange.canvas().width} * 4;
+			piece.position = {static_cast<int>(area->left), static_cast<int>(area->top)};
+			piece.pixels = QImage(editor->picture.data() + area->top * stride + size_t{area->left} * 4,
+				static_cast<int>(area->width), static_cast<int>(area->height),
+				static_cast<qsizetype>(stride), QImage::Format_RGB32).copy();
+		}
+		editor->sentEditorSize = editorSize;
+		editorPieces.fetch_add(1);
+		emit editorPainted(editor->ticket, std::move(piece));
+	}
+
+	// Sends the state and the parameter values for the card to store.
+	BridgeReply readEditorState()
+	{
+		auto values = std::make_shared<SnapshotValues>();
+		auto reply = takeWindowsState(androidvsthostedit::read(windowsSession->handle), editor->file, *values);
+		if (!hasStatus(reply, ReplyStatus::Ok))
+			return reply;
+		const auto list = androidvsthostedit::list(windowsSession->handle);
+		if (hasStatus(list, ReplyStatus::Ok))
+			if (const auto listed = editwire::decodeListReply(list.payload))
+				values->parametersForPanel = listedParameters(*listed);
+		emit editorStateRead(editor->generation, {true, {}, std::move(values)});
+		return reply;
+	}
+
+	void queueEditorStep(int delayMs)
+	{
+		// Through the event queue, so that parameter changes, stop and
+		// cancellation get their turn between two exchanges.
+		if (std::exchange(editorStepQueued, true))
+			return;
+		auto step = [this] {
+			editorStepQueued = false;
+			stepEditor();
+		};
+		if (delayMs == 0)
+			QMetaObject::invokeMethod(this, step, Qt::QueuedConnection);
+		else
+			QTimer::singleShot(delayMs, this, step);
+	}
+
+	void stepEditor()
+	{
+		if (!editor || editorPaused || cancelled(editor->generation))
+			return;
+		BridgeReply reply;
+		try
+		{
+			reply = exchangeEditor();
+		}
+		catch (...)
+		{
+			reply = windowsFailure(u"The plug-in editor could not be shown.");
+		}
+		if (cancelled(editor->generation))
+			return;
+		if (!hasStatus(reply, ReplyStatus::Ok))
+			failEditor(reply);
+		else if (!editorPaused)
+			queueEditorStep(editor->exchange->pictureMissed() ? 100 : 0);
+	}
+
+	BridgeReply exchangeEditor()
+	{
+		const BridgeReply ok;
+		if (!panelConnected())
+		{
+			// A parameter change found the session lost and opened another one, or
+			// could not.
+			auto reply = openPanel();
+			return sessionLost(reply) ? reopenEditor(std::move(reply)) : reply;
+		}
+		sendPiece();
+		auto inputs = editor->inputs->take();
+		if (inputs.empty() && editorPieces.load() >= VstEditorExchange::maxQueuedPieces)
+		{
+			// wakeEditor follows every painted piece and every input.
+			editorPaused = true;
+			return ok;
+		}
+		auto reply = exchangeInputs(std::move(inputs));
+		if (sessionLost(reply))
+			return cancelled(editor->generation) ? reply : reopenEditor(std::move(reply));
+		if (!hasStatus(reply, ReplyStatus::Ok))
+			return reply;
+		if (editor->exchange->pictureMissed() && editor->exchange->canvas().width == 0)
+			return windowsFailure(u"The plug-in editor is too large to show.");
+		sendPiece();
+		if (editor->exchange->readDue(clock.elapsed()))
+		{
+			reply = readEditorState();
+			// The next exchange finds a lost session and opens it again.
+			if (!hasStatus(reply, ReplyStatus::Ok) && !sessionLost(reply))
+				return reply;
+		}
+		return ok;
+	}
+
+	QElapsedTimer clock = [] {
+		QElapsedTimer started;
+		started.start();
+		return started;
+	}();
+	bool editorStepQueued = false;
+	bool editorPaused = false;
 };
 
 class VstCardBackendIsolated final : public VstCardBackend
@@ -386,13 +781,20 @@ class VstCardBackendIsolated final : public VstCardBackend
 	Q_OBJECT
 public:
 	VstCardBackendIsolated(const std::wstring& path, const std::wstring& chunk, const Parameters& parameters)
-		: path(QString::fromStdWString(path)), chunk(chunk), parameters(parameters), source(this), worker(new EditWorker)
+		: path(QString::fromStdWString(path)), chunk(chunk), parameters(parameters), source(this), editorSource(this), worker(new EditWorker)
 	{
 		qRegisterMetaType<FileIdentity>();
 		qRegisterMetaType<PreparedSnapshot>();
+		qRegisterMetaType<EditorPiece>();
 		inspectPlugin();
 		source.name = pluginName();
 		source.change = [this](quint32 id, double value) { changeParameter(id, value); };
+		editorSource.name = source.name;
+		editorSource.begin = [this](double scale) { startEditor(scale); };
+		editorSource.end = [this] { stopEditor(); };
+		editorSource.deliver = [this](VstEditorSource::Input input, const QPoint& position, int value) {
+			sendEditorInput(input, position, value);
+		};
 		stateTimer.setSingleShot(true);
 		stateTimer.setInterval(150);
 		stateTimer.setTimerType(Qt::PreciseTimer);
@@ -436,9 +838,57 @@ public:
 				emit source.closed();
 			if (!isCurrent(guard, ticket))
 				return;
+			if (!isLoaded)
+				closeEditorSource();
+			if (!isCurrent(guard, ticket))
+				return;
 			emit source.parametersChanged();
 			if (isCurrent(guard, ticket))
 				emit statusChanged();
+		}, Qt::QueuedConnection);
+		connect(worker, &EditWorker::editorOpened, this, [this](quint64 ticket, const QSize& size) {
+			if (ticket != editorTicket)
+				return;
+			editorSource.size = size;
+			emit editorSource.opened();
+		}, Qt::QueuedConnection);
+		connect(worker, &EditWorker::editorPainted, this, [this](quint64 ticket, const EditorPiece& piece) {
+			// Count a piece of a stopped editor as well: the worker counted it.
+			worker->editorPieces.fetch_sub(1);
+			QMetaObject::invokeMethod(worker, &EditWorker::wakeEditor, Qt::QueuedConnection);
+			if (ticket == editorTicket)
+				paintEditorPiece(piece);
+		}, Qt::QueuedConnection);
+		connect(worker, &EditWorker::editorFailed, this, [this](quint64 ticket, const QString& message, bool refused) {
+			if (ticket != editorTicket)
+				return;
+			++editorTicket;
+			editorRunning = false;
+			editorRefused = editorRefused || refused;
+			const quint64 load = generation;
+			const QPointer<VstCardBackendIsolated> guard(this);
+			emit editorSource.failed(message);
+			if (refused && isCurrent(guard, load))
+				emit statusChanged();
+		}, Qt::QueuedConnection);
+		connect(worker, &EditWorker::editorStateRead, this, [this](quint64 ticket, const PreparedSnapshot& snapshot) {
+			if (ticket != generation || !isLoaded)
+				return;
+			SnapshotValues& read = *snapshot.values;
+			// Some plug-ins count an edit that changed nothing, and stop() reads
+			// after every input.
+			if (read.chunk != this->chunk || read.parameters != this->parameters)
+			{
+				this->chunk = std::move(read.chunk);
+				this->parameters = std::move(read.parameters);
+				if (!stateTimer.isActive())
+					stateTimer.start();
+			}
+			if (!read.parametersForPanel.isEmpty())
+			{
+				source.values = std::move(read.parametersForPanel);
+				emit source.parametersChanged();
+			}
 		}, Qt::QueuedConnection);
 		thread->start();
 		// An app update unpacks its runtime in the background. Until that ends a
@@ -467,6 +917,7 @@ public:
 		thread->quit();
 		thread->wait(200);
 		emit source.closed();
+		closeEditorSource();
 	}
 
 	// The line keeps the library relative to the plug-ins folder, as the
@@ -514,6 +965,22 @@ public:
 	{
 		return panelsAvailable() && openVstParameterPanel(parent, &source);
 	}
+	bool editorAvailable() const override
+	{
+		return isLoaded && windowsPlugin && !editorRefused && vstEditorPanelAvailable();
+	}
+	bool requestEditor(QWidget* parent) override
+	{
+		if (!editorAvailable())
+			return false;
+		std::function<void()> showParameters;
+		if (panelsAvailable())
+			showParameters = [guard = QPointer<VstCardBackendIsolated>(this), window = QPointer<QWidget>(parent)] {
+				if (!guard.isNull() && !window.isNull())
+					guard->requestPanel(window);
+			};
+		return openVstEditorPanel(parent, &editorSource, std::move(showParameters));
+	}
 	QString libraryPermissionWarning() const override { return {}; }
 	QString chunkPermissionWarning() override { return {}; }
 	void negotiate(VSTBusFacts& facts, const std::optional<VST3BusContract>& contract,
@@ -541,10 +1008,16 @@ public:
 		source.values.clear();
 		source.changing = false;
 		source.name = pluginName();
+		editorRefused = false;
+		const quint64 replaced = generation;
 		const QPointer<VstCardBackendIsolated> guard(this);
 		emit source.closed();
-		if (guard.isNull())
+		if (!isCurrent(guard, replaced))
 			return;
+		closeEditorSource();
+		if (!isCurrent(guard, replaced))
+			return;
+		editorSource.name = pluginName();
 		requestPlugin();
 	}
 
@@ -803,6 +1276,105 @@ private:
 		}, Qt::QueuedConnection);
 	}
 
+	void startEditor(double scale)
+	{
+		if (std::exchange(editorRunning, true))
+			return;
+		const quint64 ticket = ++editorTicket;
+		editorSource.picture = QImage();
+		editorSource.size = QSize();
+		if (!isLoaded || !windowsPlugin)
+		{
+			QMetaObject::invokeMethod(this, [this, ticket] {
+				if (ticket != editorTicket)
+					return;
+				++editorTicket;
+				editorRunning = false;
+				emit editorSource.failed(QString());
+			}, Qt::QueuedConnection);
+			return;
+		}
+		editorInputs = std::make_shared<VstEditorInputs>();
+		// The host answers a scale outside its range as it answers when it has no
+		// editors at all, so never send one.
+		const double hostScale = std::isfinite(scale)
+			? std::clamp(scale, editwire::minPanelScale, editwire::maxPanelScale) : 1.0;
+		QMetaObject::invokeMethod(worker, [target = worker, ticket, load = generation, file = pluginFile(),
+			savedChunk = chunk, savedParameters = parameters, hostScale, inputs = editorInputs] {
+			try
+			{
+				auto run = std::make_unique<EditorRun>();
+				run->ticket = ticket;
+				run->generation = load;
+				run->file = file;
+				run->body = stateBody(savedChunk, savedParameters);
+				run->scale = hostScale;
+				run->inputs = inputs;
+				target->startEditor(std::move(run));
+			}
+			catch (...)
+			{
+				target->dropEditor();
+				emit target->editorFailed(ticket, {}, false);
+			}
+		}, Qt::QueuedConnection);
+	}
+
+	void stopEditor()
+	{
+		if (!std::exchange(editorRunning, false))
+			return;
+		const quint64 ticket = editorTicket++;
+		QMetaObject::invokeMethod(worker, [target = worker, ticket] {
+			try
+			{
+				target->stopEditor(ticket);
+			}
+			catch (...)
+			{
+				target->dropEditor();
+			}
+		}, Qt::QueuedConnection);
+	}
+
+	void sendEditorInput(VstEditorSource::Input input, const QPoint& position, int value)
+	{
+		const editwire::PanelInput wireInput{wireType(input), position.x(), position.y(), value};
+		// One value the wire refuses would take the whole request with it.
+		if (!editorRunning || editorInputs == nullptr || !editwire::validPanelInput(wireInput))
+			return;
+		editorInputs->add(wireInput);
+		QMetaObject::invokeMethod(worker, &EditWorker::wakeEditor, Qt::QueuedConnection);
+	}
+
+	void paintEditorPiece(const EditorPiece& piece)
+	{
+		QRect dirty(piece.position, piece.pixels.size());
+		if (editorSource.size != piece.editor)
+			dirty = QRect(QPoint(), piece.canvas);
+		editorSource.size = piece.editor;
+		QImage& canvas = editorSource.picture;
+		// The first piece of a new size is the whole canvas.
+		if (canvas.size() != piece.canvas)
+			canvas = QImage(piece.canvas, QImage::Format_RGB32);
+		if (canvas.isNull())
+			return;
+		const size_t rowBytes = static_cast<size_t>(piece.pixels.width()) * 4;
+		for (int row = 0; row < piece.pixels.height(); ++row)
+			std::memcpy(canvas.scanLine(piece.position.y() + row) + static_cast<size_t>(piece.position.x()) * 4,
+				piece.pixels.constScanLine(row), rowBytes);
+		emit editorSource.canvasChanged(dirty);
+	}
+
+	void closeEditorSource()
+	{
+		// The worker ends the panel with its session; nothing it still sends is
+		// for this source.
+		++editorTicket;
+		editorRunning = false;
+		emit editorSource.closed();
+	}
+
 	QString path;
 	FileIdentity loadedIdentity;
 	std::wstring chunk;
@@ -817,6 +1389,13 @@ private:
 	quint64 generation = 0;
 	QMap<quint32, double> pending;
 	ParameterSource source;
+	EditorSource editorSource;
+	std::shared_ptr<VstEditorInputs> editorInputs;
+	// One for each start; a result with an older one is not for the view.
+	quint64 editorTicket = 0;
+	bool editorRunning = false;
+	// The host has no editor for this library.
+	bool editorRefused = false;
 	QTimer stateTimer;
 	QThread* thread = new QThread;
 	EditWorker* worker;

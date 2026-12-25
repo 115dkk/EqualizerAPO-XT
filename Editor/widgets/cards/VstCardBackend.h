@@ -58,6 +58,11 @@ public:
 	virtual void requestEmbed(bool enable) = 0;
 	virtual bool embedPending() const = 0;
 	virtual bool requestPanel(QWidget* parent) = 0;
+	// The plug-in's own editor shown from another process (VstEditorPanel.h).
+	// Where it exists, requestPanel keeps opening the parameter list and the
+	// card offers both; requestEditor returns false when no view opened.
+	virtual bool editorAvailable() const { return false; }
+	virtual bool requestEditor(QWidget*) { return false; }
 	virtual QString libraryPermissionWarning() const = 0;
 	virtual QString chunkPermissionWarning() = 0;
 	virtual void negotiate(VSTBusFacts& facts, const std::optional<VST3BusContract>& contract,

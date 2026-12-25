@@ -83,5 +83,10 @@ extern std::atomic<uint64_t> deadLinks;
 extern std::atomic<uint64_t> instances;
 extern std::atomic<uint64_t> latencyChanges;
 std::string nextIdentity();
+// Kills the Windows programs of this payload. Wine starts explorer.exe, the
+// owner of the desktop, in a session of its own, so stopping the host's group
+// misses it, and it outlives the server too. Call only while no server runs.
+// The Linux plug-in worker uses the same libraries but names no Windows path.
+void stopLeftoverWineProcesses(const std::string& payload) noexcept;
 uint64_t monotonicNs() noexcept;
 }

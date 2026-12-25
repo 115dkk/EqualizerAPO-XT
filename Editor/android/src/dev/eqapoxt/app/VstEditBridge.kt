@@ -6,9 +6,14 @@ import android.os.Bundle
 import android.os.DeadObjectException
 import android.os.Looper
 import android.os.RemoteException
+import android.os.SharedMemory
+import java.nio.ByteBuffer
 
 /** Blocking JNI-facing bridge. Editor calls these methods only from its edit worker. */
 object VstEditBridge {
+    // Every card has a worker thread and session handles of its own.
+    private val pictures = VstPanelPictures<ByteBuffer> { SharedMemory.unmap(it) }
+
     @JvmStatic fun open(context: Context, library: String, body: String): ByteArray {
         if (onMainThread()) return mainThreadFailure()
         val extras = Bundle().apply { putString("library", library) }
@@ -40,8 +45,50 @@ object VstEditBridge {
     @JvmStatic fun read(context: Context, handle: Long): ByteArray =
         call(context, "vstEditRead", Bundle().apply { putLong("handle", handle) }, VstEditTransfer.notOpen)
 
-    @JvmStatic fun close(context: Context, handle: Long): ByteArray =
-        call(context, "vstEditClose", Bundle().apply { putLong("handle", handle) }, VstEditTransfer.notOpen)
+    @JvmStatic fun close(context: Context, handle: Long): ByteArray {
+        pictures.release(handle)
+        return call(context, "vstEditClose", Bundle().apply { putLong("handle", handle) }, VstEditTransfer.notOpen)
+    }
+
+    /** Shares a new picture with the processing service; [panelPicture] has it until the panel or session closes. */
+    @JvmStatic fun panelOpen(context: Context, handle: Long, scale: Double): ByteArray {
+        if (onMainThread()) return mainThreadFailure()
+        var picture: ByteBuffer? = null
+        try {
+            // Both mappings outlive the descriptor.
+            return SharedMemory.create("eqapoxt-panel", VstEditTransfer.panelPictureBytes).use { memory ->
+                picture = memory.mapReadOnly()
+                val reply = call(context, "vstPanelOpen", Bundle().apply {
+                    putLong("handle", handle)
+                    putDouble("scale", scale)
+                    putParcelable("picture", memory)
+                }, VstEditTransfer.notOpen)
+                if (VstEditTransfer.status(reply) == VstEditTransfer.ok) {
+                    picture?.let { pictures.put(handle, it) }
+                    picture = null
+                }
+                reply
+            }
+        } catch (_: Exception) {
+            return VstEditTransfer.failure(VstEditTransfer.pluginFailed, "There is no memory for the plug-in editor")
+        } finally {
+            picture?.let { SharedMemory.unmap(it) }
+        }
+    }
+
+    @JvmStatic fun panelExchange(context: Context, handle: Long, request: ByteArray): ByteArray =
+        call(context, "vstPanelExchange", Bundle().apply {
+            putLong("handle", handle)
+            putByteArray("request", request)
+        }, VstEditTransfer.notOpen)
+
+    /** The canvas of the last exchange, direct and read-only. Not to be used after [panelClose] or [close]. */
+    @JvmStatic fun panelPicture(handle: Long): ByteBuffer? = pictures[handle]
+
+    @JvmStatic fun panelClose(context: Context, handle: Long): ByteArray {
+        pictures.release(handle)
+        return call(context, "vstPanelClose", Bundle().apply { putLong("handle", handle) }, VstEditTransfer.notOpen)
+    }
 
     private fun call(context: Context, method: String, extras: Bundle, unavailableStatus: Int): ByteArray {
         if (onMainThread()) return mainThreadFailure()

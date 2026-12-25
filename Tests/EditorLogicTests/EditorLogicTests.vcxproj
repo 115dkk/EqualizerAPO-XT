@@ -97,6 +97,7 @@
     <ClCompile Include="PhaseCurveTests.cpp" />
     <ClCompile Include="BiQuadWidthConversionTests.cpp" />
     <ClCompile Include="KnobTravelTests.cpp" />
+    <ClCompile Include="VstEditorGestureTests.cpp" />
     <ClCompile Include="VstChunkStateTests.cpp" />
     <ClCompile Include="ConfigFileCodecTests.cpp" />
     <ClCompile Include="AutoInstallerLogicTests.cpp" />
@@ -226,6 +227,8 @@
     <ClCompile Include="..\..\Editor\widgets\routing\RoutingFold.cpp" />
     <ClCompile Include="..\..\Editor\widgets\routing\CopyRoutingAdapter.cpp" />
     <ClCompile Include="..\..\Editor\widgets\routing\RoutingGridModel.cpp" />
+    <ClCompile Include="..\..\Editor\phone\VstEditorGesture.cpp" />
+    <ClCompile Include="..\..\Editor\phone\VstEditorViewport.cpp" />
     <!-- The engine-side command parsers and helpers this suite exercises are
          not listed here: they live in Common.lib, which is now linked whole
          (see the Link settings above). Compiling them a second time would make
@@ -235,6 +238,8 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\..\Editor\widgets\routing\RoutingGridModel.h" />
+    <ClInclude Include="..\..\Editor\phone\VstEditorGesture.h" />
+    <ClInclude Include="..\..\Editor\phone\VstEditorViewport.h" />
     <ClInclude Include="..\..\Editor\widgets\routing\CopyRoutingAdapter.h" />
     <ClInclude Include="..\..\Benchmark\BatchPlan.h" />
     <ClInclude Include="..\..\Benchmark\OutputFormat.h" />

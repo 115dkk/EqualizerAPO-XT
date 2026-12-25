@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <iomanip>
 #include <limits>
 #include <locale>
@@ -16,6 +17,7 @@
 #include <utility>
 
 #include "text/WideString.h"
+#include "vst/winehost/EditBridgeReply.h"
 #ifdef EAPO_VST_WINE_HOST
 #include "vst/winehost/HostEditClient.h"
 #endif
@@ -102,6 +104,16 @@ std::string failureMessage(std::span<const uint8_t> bytes)
 	return message ? eapo::vst::editwire::wireTextToUtf8(*message) : "The edit self-test returned a malformed failure";
 }
 
+// Copies the changed rows of a canvas that fits into picture.
+void copyPicture(const eapo::vst::editwire::PanelExchangeReply& reply, std::span<uint8_t> picture)
+{
+	const size_t rowBytes = size_t{reply.width} * 4;
+	const size_t dirtyRowBytes = size_t{reply.dirtyWidth} * 4;
+	const size_t first = static_cast<size_t>(reply.top) * rowBytes + static_cast<size_t>(reply.left) * 4;
+	for (size_t row = 0; row < reply.dirtyHeight; ++row)
+		std::memcpy(picture.data() + first + row * rowBytes, reply.pixels.data() + row * dirtyRowBytes, dirtyRowBytes);
+}
+
 void writeJsonString(std::ostream& output, std::string_view value)
 {
 	output << '"';
@@ -177,6 +189,65 @@ public:
 	{
 		std::lock_guard lock(mutex);
 		return closeLocked(handle);
+	}
+
+	std::vector<uint8_t> panelOpen(uint64_t handle, double scale)
+	{
+		std::lock_guard lock(mutex);
+		std::vector<uint64_t> open;
+		for (const auto& [other, session] : sessions)
+			if (session.panelOpen)
+				open.push_back(other);
+		for (const uint64_t other : open)
+			(void)panelCloseLocked(other);
+		return callLocked(handle, [scale](Session& session) {
+			const auto size = session.client->panelOpen(scale);
+			session.panelOpen = true;
+			session.pictureMissed = false;
+			return eapo::vst::editwire::encodePanelOpenReply(size);
+		});
+	}
+
+	std::vector<uint8_t> panelExchange(uint64_t handle, std::span<const uint8_t> request, std::span<uint8_t> picture)
+	{
+		auto decoded = eapo::vst::editwire::decodePanelExchangeRequest(request);
+		if (!decoded)
+			return failure(ReplyStatus::BadRequest, "The panel request is malformed");
+		std::lock_guard lock(mutex);
+		const auto found = sessions.find(handle);
+		if (found == sessions.end())
+			return closedReply();
+		// The host would answer NotOpen, which ends the whole session here.
+		if (!found->second.panelOpen)
+			return failure(ReplyStatus::NotOpen, "No plug-in editor is open");
+		return callLocked(handle, [&decoded, picture](Session& session) {
+			if (session.pictureMissed)
+				decoded->knownFrame = 0;
+			const auto reply = session.client->panelExchange(*decoded);
+			if (!eapo::vst::editwire::validPanelReply(reply)
+				|| reply.pixels.size() != size_t{reply.dirtyWidth} * reply.dirtyHeight * 4)
+				throw std::runtime_error("The plug-in editor sent a malformed picture");
+			session.pictureMissed = reply.dirtyWidth != 0
+				&& !eapo::vst::editbridge::panelPictureFits(reply.width, reply.height, picture.size());
+			if (reply.dirtyWidth != 0 && !session.pictureMissed)
+				copyPicture(reply, picture);
+			return eapo::vst::editbridge::encodePanelUpdate({reply.width, reply.height, reply.frame, reply.edits,
+				reply.left, reply.top, reply.dirtyWidth, reply.dirtyHeight,
+				session.pictureMissed ? eapo::vst::editbridge::panelPictureMissed : 0});
+		});
+	}
+
+	std::vector<uint8_t> panelClose(uint64_t handle)
+	{
+		std::lock_guard lock(mutex);
+		return panelCloseLocked(handle);
+	}
+
+	bool panelIsOpen(uint64_t handle) const
+	{
+		std::lock_guard lock(mutex);
+		const auto found = sessions.find(handle);
+		return found != sessions.end() && found->second.panelOpen;
 	}
 
 	size_t sweep()
@@ -360,6 +431,9 @@ private:
 		std::unique_ptr<VstEditClient> client;
 		int64_t lastUseMs = 0;
 		uint64_t useOrder = 0;
+		bool panelOpen = false;
+		// The Editor has not got the canvas its request names.
+		bool pictureMissed = false;
 	};
 
 	using SessionIterator = std::map<uint64_t, Session>::iterator;
@@ -408,7 +482,7 @@ private:
 			payload.reserve(8 + namePayload->size());
 			appendU64(payload, handle);
 			payload.insert(payload.end(), namePayload->begin(), namePayload->end());
-			Session session{std::move(client), nowMs(), ++useCounter};
+			Session session{std::move(client), nowMs(), ++useCounter, false, false};
 			sessions.emplace(handle, std::move(session));
 			return reply(ReplyStatus::Ok, payload);
 		}
@@ -438,7 +512,7 @@ private:
 		if (found == sessions.end()) return closedReply();
 		try
 		{
-			const auto payload = call(*found->second.client);
+			const auto payload = call(found->second);
 			touch(found->second);
 			return payload ? reply(ReplyStatus::Ok, *payload) : encodingFailure();
 		}
@@ -462,22 +536,35 @@ private:
 
 	std::vector<uint8_t> listLocked(uint64_t handle)
 	{
-		return callLocked(handle, [](VstEditClient& client) {
-			return eapo::vst::editwire::encodeListReply(client.list());
+		return callLocked(handle, [](Session& session) {
+			return eapo::vst::editwire::encodeListReply(session.client->list());
 		});
 	}
 
 	std::vector<uint8_t> setLocked(uint64_t handle, uint32_t id, double normalized)
 	{
-		return callLocked(handle, [id, normalized](VstEditClient& client) {
-			return eapo::vst::editwire::encodeSetReply(client.set(id, normalized));
+		return callLocked(handle, [id, normalized](Session& session) {
+			return eapo::vst::editwire::encodeSetReply(session.client->set(id, normalized));
 		});
 	}
 
 	std::vector<uint8_t> readLocked(uint64_t handle)
 	{
-		return callLocked(handle, [](VstEditClient& client) {
-			return eapo::vst::editwire::encodeReadReply(client.read());
+		return callLocked(handle, [](Session& session) {
+			return eapo::vst::editwire::encodeReadReply(session.client->read());
+		});
+	}
+
+	// Closing an editor that is not open succeeds, as closing a session does.
+	std::vector<uint8_t> panelCloseLocked(uint64_t handle)
+	{
+		const auto found = sessions.find(handle);
+		if (found == sessions.end() || !found->second.panelOpen)
+			return reply(ReplyStatus::Ok, {});
+		return callLocked(handle, [](Session& session) {
+			session.panelOpen = false;
+			session.client->panelClose();
+			return eapo::vst::editwire::encodePanelCloseReply();
 		});
 	}
 
@@ -516,7 +603,7 @@ private:
 	std::function<int64_t()> nowMs;
 	Limits limits;
 	std::mutex openMutex;
-	std::mutex mutex;
+	mutable std::mutex mutex;
 	std::map<uint64_t, Session> sessions;
 	uint64_t nextHandle = 1;
 	uint64_t useCounter = 0;
@@ -541,6 +628,14 @@ std::vector<uint8_t> VstEditCore::set(uint64_t handle, uint32_t id, double norma
 	return impl->set(handle, id, normalized);
 }
 std::vector<uint8_t> VstEditCore::read(uint64_t handle) { return impl->read(handle); }
+std::vector<uint8_t> VstEditCore::panelOpen(uint64_t handle, double scale) { return impl->panelOpen(handle, scale); }
+std::vector<uint8_t> VstEditCore::panelExchange(uint64_t handle, std::span<const uint8_t> request,
+	std::span<uint8_t> picture)
+{
+	return impl->panelExchange(handle, request, picture);
+}
+std::vector<uint8_t> VstEditCore::panelClose(uint64_t handle) { return impl->panelClose(handle); }
+bool VstEditCore::panelIsOpen(uint64_t handle) const { return impl->panelIsOpen(handle); }
 std::vector<uint8_t> VstEditCore::close(uint64_t handle) { return impl->close(handle); }
 size_t VstEditCore::sweep() { return impl->sweep(); }
 std::string VstEditCore::selfTest(const std::wstring& library) { return impl->selfTest(library); }

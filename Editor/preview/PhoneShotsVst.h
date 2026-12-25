@@ -20,6 +20,8 @@
 #include "Editor/widgets/cards/VstParameterPanel.h"
 #include "Editor/widgets/cards/VstPluginLibrary.h"
 
+class PreviewEditorSource;
+
 namespace PhoneShotsVst
 {
 // Turns staging on. A VST card whose library path is stagedPath then gets
@@ -49,7 +51,7 @@ void failImport(const QString& message);
 // ordinary staged plug-in. Editable: the Windows engine host has opened an
 // edit session, so the plug-in is loaded and its parameters (a reverb's, with
 // the plug-in's own text and units, one of them read-only) open in the
-// parameter sheet. Unavailable: the edit session could not open; not loaded,
+// parameter sheet and its own editor in the phone's view. Unavailable: the edit session could not open; not loaded,
 // no parameters, the quiet status line the phone's backend gives. The cards
 // built already draw again.
 enum class WindowsPlugin { No, Editable, Unavailable };
@@ -58,6 +60,10 @@ void setWindowsPlugin(WindowsPlugin state);
 // The parameters the staged plug-in lists now, as its parameter sheet reads
 // them (the gallery checks the sheet against them).
 QList<VstParameterSource::Parameter> parameters();
+
+// The staged Windows plug-in's own editor (preview/PreviewEditorSource.h);
+// nullptr while no card holds the staged plug-in.
+PreviewEditorSource* editor();
 
 // The factory's preview branch: a backend for the staged plug-in, or nullptr.
 std::unique_ptr<VstCardBackend> makeBackend(const std::wstring& path, const std::wstring& chunk,

@@ -382,6 +382,50 @@ TEST_CASE(EditWireTests, malformedPanelPayloadsAreRejected)
 	reply.pixels.pop_back();
 	harness.expectFalse(encodePanelExchangeReply(reply).has_value(), "a partial pixel is refused");
 }
+
+TEST_CASE(EditWireTests, panelUpdatesRoundTripWithoutPixels)
+{
+	using namespace eapo::vst::editbridge;
+	const PanelUpdate update{4, 3, 0x0102030405060708, 0xffffffff, 2, 1, 2, 1, panelPictureMissed};
+	const auto encoded = encodePanelUpdate(update);
+	harness.require(encoded.has_value(), "a panel update encodes");
+	harness.expect(*encoded == std::vector<uint8_t>({4, 0, 0, 0, 3, 0, 0, 0, 8, 7, 6, 5, 4, 3, 2, 1,
+		255, 255, 255, 255, 2, 0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0}),
+		"the ten fields are little-endian and in order");
+	const auto decoded = decodePanelUpdate(*encoded);
+	harness.expect(decoded && *decoded == update, "a panel update round-trips");
+
+	for (size_t length = 0; length < encoded->size(); ++length)
+		harness.expectFalse(decodePanelUpdate(std::span<const uint8_t>(*encoded).first(length)).has_value(),
+			"a truncated panel update is rejected");
+	std::vector<uint8_t> trailing = *encoded;
+	trailing.push_back(0);
+	harness.expectFalse(decodePanelUpdate(trailing).has_value(), "a panel update with trailing bytes is rejected");
+	std::vector<uint8_t> unknownFlag = *encoded;
+	unknownFlag[36] = 2;
+	harness.expectFalse(decodePanelUpdate(unknownFlag).has_value(), "an unknown flag is rejected");
+	std::vector<uint8_t> pastEdge = *encoded;
+	pastEdge[20] = 3;
+	harness.expectFalse(decodePanelUpdate(pastEdge).has_value(), "a rectangle past the canvas is rejected");
+	std::vector<uint8_t> negative = *encoded;
+	negative[23] = 0x80;
+	harness.expectFalse(decodePanelUpdate(negative).has_value(), "a negative edge is rejected");
+	PanelUpdate tooWide = update;
+	tooWide.width = 4097;
+	harness.expectFalse(encodePanelUpdate(tooWide).has_value(), "a canvas wider than 4096 does not encode");
+}
+
+TEST_CASE(EditWireTests, pictureCapacityCountsWholeRows)
+{
+	using eapo::vst::editbridge::panelPictureFits;
+	harness.expect(panelPictureFits(2560, 1600, 16384000), "the runtime's desktop fits its own size");
+	harness.expectFalse(panelPictureFits(2560, 1600, 16383999), "one byte less does not hold it");
+	harness.expectFalse(panelPictureFits(2560, 1601, 16384000), "one row more does not fit");
+	harness.expect(panelPictureFits(4096, 1000, 16384000), "a wider canvas with fewer rows fits");
+	harness.expectFalse(panelPictureFits(1, 1, 0), "nothing fits an empty picture");
+	harness.expectFalse(panelPictureFits(0, 1, 16), "an empty canvas is refused");
+	harness.expectFalse(panelPictureFits(0xffffffff, 0xffffffff, 16384000), "sizes whose product wraps do not fit");
+}
 }
 
 int main()

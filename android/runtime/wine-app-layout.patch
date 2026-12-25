@@ -71,12 +71,14 @@
      /* ignore SIGPIPE so that we get an EPIPE error instead  */
 --- a/dlls/ntdll/unix/loader.c
 +++ b/dlls/ntdll/unix/loader.c
-@@ -396,7 +396,7 @@
+@@ -396,7 +396,9 @@
          if (!(dll_dir = remove_tail( ntdll_dir, get_so_dir(current_machine) ))) dll_dir = ntdll_dir;
          bin_dir = build_relative_path( dll_dir, LIBDIR "/wine", BINDIR );
          data_dir = build_relative_path( dll_dir, LIBDIR "/wine", DATADIR "/wine" );
 -        wineloader = build_path( ntdll_dir, "wine" );
-+        wineloader = build_relative_path( dll_dir, "files/lib/wine", "native/libvst_wine.so" );
++        /* The executable launcher ships in the package's native library folder,
++         * which moves with every update; the host names it. */
++        if (!(wineloader = getenv( "VST_WINE_LAUNCHER" ))) wineloader = build_path( ntdll_dir, "wine" );
      }
  
      set_dll_path();
@@ -132,3 +134,101 @@
  
      /* map the header */
  
+--- a/dlls/win32u/opengl.c
++++ b/dlls/win32u/opengl.c
+@@ -278,6 +278,7 @@
+ struct framebuffer_surface
+ {
+     struct opengl_drawable base;
++    LARGE_INTEGER last_swap; /* performance counter value of the last paced swap */
+ };
+ 
+ static GLenum color_format_from_pfd( const struct wgl_pixel_format *desc )
+@@ -500,9 +501,74 @@
+     make_client_context_current();
+ }
+ 
++/* There is no display to scan the framebuffer out to. Copy it into the window, where
++ * GDI reads and other windows' clipping see it like anything else that was drawn there. */
++static void framebuffer_surface_copy_to_window( struct opengl_drawable *drawable )
++{
++    const struct opengl_funcs *funcs = &display_funcs;
++    GLenum buffer = drawable->doublebuffer ? GL_COLOR_ATTACHMENT1 : GL_COLOR_ATTACHMENT0;
++    BITMAPINFO info = {.bmiHeader = {.biSize = sizeof(info.bmiHeader), .biPlanes = 1, .biBitCount = 32}};
++    SIZE size = drawable->virtual_size;
++    GLint previous = buffer;
++    void *bits;
++    HDC hdc;
++
++    if (size.cx <= 0 || size.cy <= 0 || !(bits = calloc( size.cy, (SIZE_T)size.cx * 4 ))) return;
++    info.bmiHeader.biWidth = size.cx;
++    info.bmiHeader.biHeight = size.cy; /* both GL and this DIB start at the bottom row */
++
++    make_null_context_current( NULL );
++    if (drawable->draw_fbo != drawable->read_fbo)
++    {
++        funcs->p_glBindFramebuffer( GL_READ_FRAMEBUFFER, drawable->draw_fbo );
++        funcs->p_glGetIntegerv( GL_READ_BUFFER, &previous );
++        funcs->p_glReadBuffer( buffer );
++        funcs->p_glBindFramebuffer( GL_DRAW_FRAMEBUFFER, drawable->read_fbo );
++        funcs->p_glDrawBuffer( buffer );
++        funcs->p_glBlitFramebuffer( 0, 0, size.cx, size.cy, 0, 0, size.cx, size.cy, GL_COLOR_BUFFER_BIT, GL_NEAREST );
++        funcs->p_glReadBuffer( previous );
++        funcs->p_glBindFramebuffer( GL_DRAW_FRAMEBUFFER, 0 );
++    }
++    funcs->p_glBindFramebuffer( GL_READ_FRAMEBUFFER, drawable->read_fbo );
++    funcs->p_glGetIntegerv( GL_READ_BUFFER, &previous );
++    funcs->p_glReadBuffer( buffer );
++    funcs->p_glReadPixels( 0, 0, size.cx, size.cy, GL_BGRA, GL_UNSIGNED_BYTE, bits );
++    funcs->p_glReadBuffer( previous );
++    funcs->p_glBindFramebuffer( GL_READ_FRAMEBUFFER, 0 );
++    make_client_context_current();
++
++    if ((hdc = NtUserGetDCEx( drawable->client->hwnd, 0, DCX_CACHE | DCX_USESTYLE )))
++    {
++        NtGdiSetDIBitsToDeviceInternal( hdc, 0, 0, size.cx, size.cy, 0, 0, 0, size.cy,
++                                        bits, &info, DIB_RGB_COLORS, 0, 0, FALSE, NULL );
++        NtUserReleaseDC( drawable->client->hwnd, hdc );
++    }
++    free( bits );
++}
++
+ static BOOL framebuffer_surface_swap( struct opengl_drawable *drawable )
+ {
++    struct framebuffer_surface *surface = CONTAINING_RECORD( drawable, struct framebuffer_surface, base );
++    LARGE_INTEGER now, frequency, delay;
++
+     TRACE( "%s\n", debugstr_opengl_drawable( drawable ) );
++
++    if (drawable->client) framebuffer_surface_copy_to_window( drawable );
++
++    /* A swap interval has to block, or a program that repaints after each swap never
++     * lets its message queue run dry. Pace to 60 frames per second. */
++    if (drawable->interval)
++    {
++        NtQueryPerformanceCounter( &now, &frequency );
++        delay.QuadPart = surface->last_swap.QuadPart + frequency.QuadPart / 60 - now.QuadPart;
++        if (surface->last_swap.QuadPart && delay.QuadPart > 0 && delay.QuadPart <= frequency.QuadPart / 60)
++        {
++            delay.QuadPart = -(delay.QuadPart * 10000000 / frequency.QuadPart);
++            NtDelayExecution( FALSE, &delay );
++            NtQueryPerformanceCounter( &now, NULL );
++        }
++        surface->last_swap = now;
++    }
+     return TRUE;
+ }
+ 
+--- a/dlls/win32u/sysparams.c
++++ b/dlls/win32u/sysparams.c
+@@ -2706,6 +2706,10 @@
+     {
+         mode = modes[2];
+         mode.dmFields |= DM_POSITION;
++        /* Without a display the desktop only bounds where windows are drawn,
++         * so it must hold the largest plug-in editor and its menus. */
++        mode.dmPelsWidth = 2560;
++        mode.dmPelsHeight = 1600;
+     }
+     monitor.rc_monitor.right = mode.dmPelsWidth;
+     monitor.rc_monitor.bottom = mode.dmPelsHeight;
