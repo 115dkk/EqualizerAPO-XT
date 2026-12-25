@@ -508,6 +508,10 @@ class Builder:
             destination.parent.mkdir(parents=True, exist_ok=True)
             run(['strip', '-s', '-o', destination, (library / name).resolve()], env=env)
             destination.chmod(0o644)
+        # LLVM is linked in from the build machine's package; its terms ship with it.
+        prefix = subprocess.check_output([self.options.llvm_config, '--prefix'], text=True).strip()
+        terms = Path('/usr/share/doc') / (Path(prefix).name + '-dev') / 'copyright'
+        write(part / 'files/licenses/llvm/copyright', terms.read_bytes())
         self.finish('mesa', part, {name: version([name, '--version']) for name in ('gcc', 'ninja', 'strip')}
                     | {'meson': self.inputs['meson']['version'], 'llvm': version([self.options.llvm_config, '--version'])})
 
