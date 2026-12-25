@@ -21,7 +21,7 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
   small controls and move the picture without touching any of them, and a tap
   with two fingers is a right click. The parameter list is still there, beside
   Open panel and in the bar above the panel.
-  ([#TBD](https://github.com/115dkk/EqualizerAPO-XT/pull/TBD))
+  ([#694](https://github.com/115dkk/EqualizerAPO-XT/pull/694))
 
 ## v2.114.0 — 2026-12-25
 

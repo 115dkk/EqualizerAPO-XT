@@ -16,7 +16,7 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
   옮길 수 있고, 이때 노브 값은 바뀌지 않습니다. 두 손가락으로 톡 치면 마우스
   오른쪽 버튼을 누른 것과 같습니다. 매개변수 목록도 카드와 패널 위쪽 막대에서
   계속 열 수 있습니다.
-  ([#TBD](https://github.com/115dkk/EqualizerAPO-XT/pull/TBD))
+  ([#694](https://github.com/115dkk/EqualizerAPO-XT/pull/694))
 
 ## v2.114.0 — 2026-12-25
 
