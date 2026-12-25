@@ -641,7 +641,13 @@ VST 카드가 윈도우 플러그인의 매개변수 목록만 보이던 데서 
   `EditWireTests`(답의 형식과 `VstEditorExchange`)가 앱 쪽을 본다. Kotlin의 `VstEditTransferTest`는 매핑을
   한 번씩만 푸는지 본다. 호스트 쪽은 Windows에서 `HybridConvTests`의 `HostPanelTests`가 본다.
 
-<!-- lead: device results -->
+- **기기에서 본 것(SM-S948N, 2026-12-25):** 패키지 이름이 다른 시험 앱(targetSdk 36, `run-as`로 실행)에서 이
+  런타임과 #693의 엔진 호스트를 돌렸다. 편집 화면 셋이 모두 나왔다. OpenGL로 그리는 VST2는 노브를 끌자 값이
+  바뀌고 Read가 그 값을 돌려줬다. GDI로 그리는 JUCE VST2는 버튼이 눌렸다. Direct2D로 그리는 JUCE 8 VST3는
+  1920x1200으로 나왔고 한국어 글자와 콤보 메뉴가 보였다. 입력을 보내고 다음 그림을 받기까지는 평균 20~68 ms였다.
+  라이선스 보호가 든 플러그인 둘은 화면을 열기 전, 불러오는 동안 실패했다.
+- **남은 것:** JUCE 8 플러그인이 메뉴 그림자에 쓰는 투명 창의 그림이 깨져, 메뉴 모서리에 색 얼룩이 보인다.
+  원인은 찾지 못했다. `run-as`에는 앱 프로세스의 seccomp 필터가 없어, 설치한 앱에서 다시 확인해야 한다.
 
 ### 5. 빌드와 CI
 

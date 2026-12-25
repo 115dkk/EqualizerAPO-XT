@@ -1249,59 +1249,59 @@
    "id": "product-stream-processor",
    "file": "StreamProcessor.h",
    "urls": [
-    "https://raw.githubusercontent.com/115dkk/EqualizerAPO-XT/v2.96.0/asio/StreamProcessor.h"
+    "https://raw.githubusercontent.com/115dkk/EqualizerAPO-XT/v2.114.0/asio/StreamProcessor.h"
    ],
-   "sha256": "b8d28a2fadc10ee1909b19acbdaead7557bba824f8a995d68c3a849ccbebcd99",
+   "sha256": "33b59b5a82b5f894e7e86d132964466d57a48435c5680e18d6d34deb766ff736",
    "kind": "file",
-   "version": "v2.96.0",
+   "version": "v2.114.0",
    "license": "GPL-2.0-or-later (build-time check only)"
   },
   {
    "id": "product-stream-ring",
    "file": "StreamRing.h",
    "urls": [
-    "https://raw.githubusercontent.com/115dkk/EqualizerAPO-XT/v2.96.0/asio/StreamRing.h"
+    "https://raw.githubusercontent.com/115dkk/EqualizerAPO-XT/v2.114.0/asio/StreamRing.h"
    ],
    "sha256": "8e6fd7bc4fd86a343b0a8fcad46cfa66837ce40c35903262a73ef0112685186c",
    "kind": "file",
-   "version": "v2.96.0",
+   "version": "v2.114.0",
    "license": "GPL-2.0-or-later (build-time check only)"
   },
   {
    "id": "product-host-protocol",
    "file": "HostProtocol.h",
    "urls": [
-    "https://raw.githubusercontent.com/115dkk/EqualizerAPO-XT/v2.96.0/asio/HostProtocol.h"
+    "https://raw.githubusercontent.com/115dkk/EqualizerAPO-XT/v2.114.0/asio/HostProtocol.h"
    ],
    "sha256": "ae648b115efa1a2a6689b524a53ffa87746e4ecdf72973d92a753a6b4120631c",
    "kind": "file",
-   "version": "v2.96.0",
+   "version": "v2.114.0",
    "license": "GPL-2.0-or-later (build-time check only)"
   },
   {
    "id": "product-edit-wire",
    "file": "EditWire.h",
    "urls": [
-    "https://raw.githubusercontent.com/115dkk/EqualizerAPO-XT/v2.96.0/vst/winehost/EditWire.h"
+    "https://raw.githubusercontent.com/115dkk/EqualizerAPO-XT/v2.114.0/vst/winehost/EditWire.h"
    ],
-   "sha256": "101c00b8f89753c482e35e7cf274fb7b4c5a57b758a21124c5cf8f9faa2e9283",
+   "sha256": "e8bcef66f19bc479a9a6a9e3176764b1d28ce230498d964ee2d0e487a3e9031f",
    "kind": "file",
-   "version": "v2.96.0",
+   "version": "v2.114.0",
    "license": "GPL-2.0-or-later (build-time check only)"
   },
   {
    "id": "product",
-   "file": "EqualizerAPO-XT-x64-sse2-2.96.0-x64-sse2-full.nupkg",
+   "file": "EqualizerAPO-XT-x64-sse2-2.114.0-x64-sse2-full.nupkg",
    "urls": [
-    "https://github.com/115dkk/EqualizerAPO-XT/releases/download/v2.96.0/EqualizerAPO-XT-x64-sse2-2.96.0-x64-sse2-full.nupkg"
+    "https://github.com/115dkk/EqualizerAPO-XT/releases/download/v2.114.0/EqualizerAPO-XT-x64-sse2-2.114.0-x64-sse2-full.nupkg"
    ],
-   "sha256": "86bf0855ebad2d167453fa66b8d59478a4c53951898243fce672d382d35f651e",
+   "sha256": "747c82731e3edeffda6d700ab77d919d81b1a773244761699d485be286c4edac",
    "kind": "zip",
-   "version": "2.96.0 x64-sse2",
+   "version": "2.114.0 x64-sse2",
    "license": "GPL-2.0-or-later (product code); bundled third-party notices",
    "source": {
-    "url": "https://github.com/115dkk/EqualizerAPO-XT/tree/v2.96.0",
-    "revision": "v2.96.0"
+    "url": "https://github.com/115dkk/EqualizerAPO-XT/tree/v2.114.0",
+    "revision": "v2.114.0"
    },
    "members": [
     {"path": "lib/app/EqualizerAPOHost.exe", "destination": "wine-prefix/drive_c/app/H.exe", "step": "windows"},
