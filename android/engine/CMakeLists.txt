@@ -380,7 +380,9 @@ eapo_android_test(QuantumAdapterTests
 target_compile_definitions(QuantumAdapterTests PRIVATE EAPO_QUANTUM_ADAPTER_TEST_MAIN)
 
 add_executable(EditWireTests
-    ${EAPO_ROOT}/Tests/WineHostTests/EditWireTests.cpp)
+    ${EAPO_ROOT}/Editor/widgets/cards/VstEditorExchange.cpp
+    ${EAPO_ROOT}/Tests/WineHostTests/EditWireTests.cpp
+    ${EAPO_ROOT}/Tests/WineHostTests/VstEditorExchangeTests.cpp)
 target_compile_options(EditWireTests PRIVATE -Wall -Wextra
     -include ${EAPO_ROOT}/Tests/AndroidTestCompat.h)
 target_include_directories(EditWireTests PRIVATE ${CMAKE_CURRENT_LIST_DIR}/compat ${EAPO_ROOT})
