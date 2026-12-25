@@ -120,6 +120,9 @@ bool hostContextNotImplementedMode = false;
 // IgnoreParameterFlush.vst3 mode: like every DPF-based plug-in, a zero-sample
 // process call returns before the parameter changes are read.
 bool ignoreParameterFlushMode = false;
+bool panelMode = false;
+bool panelFaultMode = false;
+bool panelAlphaMode = false;
 // AuxBusUpmixer.vst3 mode: the upmixer with three mono auxiliary buses per
 // direction beside its main pair, as zAuro Pro 2D-3D Upmixer 0.3.0 has. Like
 // that plug-in it applies a setBusArrangements call that names the main buses
@@ -350,6 +353,9 @@ public:
 	}
 	tresult PLUGIN_API removed() override
 	{
+		if (popup != nullptr)
+			DestroyWindow(popup);
+		popup = nullptr;
 		if (window != nullptr)
 			DestroyWindow(window);
 		window = nullptr;
@@ -426,9 +432,112 @@ private:
 			handler->release();
 	}
 
+	static void paintSolid(HWND window, COLORREF color)
+	{
+		PAINTSTRUCT paint = {};
+		const HDC dc = BeginPaint(window, &paint);
+		RECT client = {};
+		GetClientRect(window, &client);
+		SetDCBrushColor(dc, color);
+		FillRect(dc, &client, static_cast<HBRUSH>(GetStockObject(DC_BRUSH)));
+		EndPaint(window, &paint);
+	}
+
+	static void paintTranslucent(HWND window)
+	{
+		PAINTSTRUCT paint = {};
+		const HDC dc = BeginPaint(window, &paint);
+		const uint32 pixel = 0x80141464u;
+		BITMAPINFO info = {};
+		info.bmiHeader.biSize = sizeof(info.bmiHeader);
+		info.bmiHeader.biWidth = 1;
+		info.bmiHeader.biHeight = 1;
+		info.bmiHeader.biPlanes = 1;
+		info.bmiHeader.biBitCount = 32;
+		StretchDIBits(dc, 0, 0, testvst3::panelPopupWidth, testvst3::panelPopupHeight,
+			0, 0, 1, 1, &pixel, &info, DIB_RGB_COLORS, SRCCOPY);
+		EndPaint(window, &paint);
+	}
+
+	static LRESULT CALLBACK popupProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam)
+	{
+		if (message == WM_PAINT)
+		{
+			if (panelAlphaMode)
+				paintTranslucent(window);
+			else
+				paintSolid(window, RGB(40, 40, 200));
+			return 0;
+		}
+		return DefWindowProcW(window, message, wParam, lParam);
+	}
+
+	void togglePopup()
+	{
+		if (popup != nullptr)
+		{
+			DestroyWindow(popup);
+			popup = nullptr;
+			return;
+		}
+		RECT area = {};
+		GetWindowRect(window, &area);
+		// Layered, because it is off screen in the tests: see OffscreenPanels in
+		// HostPanelTests.cpp.
+		popup = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_LAYERED, L"STATIC", L"", WS_POPUP,
+			area.right, area.top, testvst3::panelPopupWidth, testvst3::panelPopupHeight,
+			GetAncestor(window, GA_ROOT), nullptr, GetModuleHandleW(nullptr), nullptr);
+		if (popup == nullptr)
+			return;
+		SetWindowLongPtrW(popup, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(&TestView::popupProc));
+		SetLayeredWindowAttributes(popup, 0, 255, LWA_ALPHA);
+		ShowWindow(popup, SW_SHOWNOACTIVATE);
+	}
+
+	// True when the message belongs to EAPO_TEST_VST3_PANEL and is done.
+	bool handlePanelMessage(UINT message, LRESULT& result)
+	{
+		result = 0;
+		switch (message)
+		{
+		case WM_NCHITTEST:
+			// A STATIC control lets the pointer through otherwise.
+			result = HTCLIENT;
+			return true;
+		case WM_ERASEBKGND:
+			result = 1;
+			return true;
+		case WM_PAINT:
+			paintSolid(window, clicked ? RGB(40, 200, 40) : RGB(200, 40, 40));
+			return true;
+		case WM_LBUTTONDOWN:
+			if (panelFaultMode)
+				RaiseException(EXCEPTION_ACCESS_VIOLATION, 0, 0, nullptr);
+			clicked = true;
+			InvalidateRect(window, nullptr, FALSE);
+			if (state != nullptr)
+				state->gain = 0.25;
+			if (handler != nullptr)
+			{
+				handler->beginEdit(gainParamId);
+				handler->performEdit(gainParamId, 0.25);
+				handler->endEdit(gainParamId);
+			}
+			return true;
+		case WM_RBUTTONDOWN:
+			togglePopup();
+			return true;
+		default:
+			return false;
+		}
+	}
+
 	static LRESULT CALLBACK windowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam)
 	{
 		TestView* view = reinterpret_cast<TestView*>(GetWindowLongPtrW(window, GWLP_USERDATA));
+		LRESULT panelResult = 0;
+		if (view != nullptr && panelMode && view->handlePanelMessage(message, panelResult))
+			return panelResult;
 		if (view != nullptr && (message == WM_APP + 77 || message == WM_APP + 79))
 		{
 			if (view->handler != nullptr)
@@ -480,6 +589,8 @@ private:
 	ParamValue* meterValue = nullptr;
 	HWND parentWindow = nullptr;
 	HWND window = nullptr;
+	HWND popup = nullptr;
+	bool clicked = false;
 	WNDPROC originalWindowProc = nullptr;
 };
 
@@ -1745,6 +1856,12 @@ extern "C" __declspec(dllexport) bool InitDll()
 		static_cast<DWORD>(sizeof(hostContextMode) / sizeof(hostContextMode[0]))) > 0
 		&& wcscmp(hostContextMode, L"notimpl") == 0;
 	ignoreParameterFlushMode = wcsstr(moduleName, testvst3::mode::ignoreParameterFlush) != nullptr;
+	wchar_t panelText[8] = {};
+	const bool panelSet = GetEnvironmentVariableW(L"EAPO_TEST_VST3_PANEL", panelText,
+		static_cast<DWORD>(sizeof(panelText) / sizeof(panelText[0]))) > 0;
+	panelFaultMode = panelSet && wcscmp(panelText, L"fault") == 0;
+	panelAlphaMode = panelSet && wcscmp(panelText, L"alpha") == 0;
+	panelMode = panelFaultMode || panelAlphaMode || (panelSet && wcscmp(panelText, L"1") == 0);
 	volatileStateReadCount.store(0);
 	editsRaisedInsideGetState.store(0);
 	processCallsInsideGetState.store(0);
@@ -1787,6 +1904,9 @@ extern "C" __declspec(dllexport) bool ExitDll()
 	editInGetStateMode = false;
 	hostContextNotImplementedMode = false;
 	ignoreParameterFlushMode = false;
+	panelMode = false;
+	panelFaultMode = false;
+	panelAlphaMode = false;
 	return true;
 }
 

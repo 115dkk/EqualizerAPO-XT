@@ -15,6 +15,7 @@
 #include <thread>
 
 #include "EqualizerAPOHost/Keepalive.h"
+#include "EqualizerAPOHost/WinePanelEnvironment.h"
 #include "asio/HostControlServer.h"
 #include "asio/HostEditServer.h"
 #include "asio/HostLaunch.h"
@@ -71,12 +72,15 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int)
 		[&streams](eapo::asio::HostOpenRequest request) {return streams.open(request);});
 	if (winutil::pipes::hostRunsUnderWine())
 		LogFStatic(L"Engine host: running under Wine, skipping pipe client integrity checks");
+	WinePanelEnvironment winePanels;
 	std::optional<eapo::asio::HostEditServer> editServer;
 	std::jthread editThread;
 	if (arguments.editPipe)
 	{
 		eapo::asio::HostEditOptions editOptions;
 		editOptions.endpoint = arguments.endpoint;
+		if (winutil::pipes::hostRunsUnderWine())
+			editOptions.panels = &winePanels;
 		editServer.emplace(editOptions, activity);
 		editThread = std::jthread([&editServer] { editServer->run(); });
 	}

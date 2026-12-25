@@ -16,6 +16,8 @@
 #include <thread>
 #include <utility>
 
+#include "asio/HostPanel.h"
+#include "asio/HostUiThread.h"
 #include "filters/VSTPluginCommand.h"
 #include "platform/windows/NamedPipeSecurity.h"
 #include "services/logging/Logging.h"
@@ -34,6 +36,9 @@ namespace
 {
 	using eapo::vst::editwire::FrameHeader;
 	using eapo::vst::editwire::OpenRequest;
+	using eapo::vst::editwire::PanelExchangeReply;
+	using eapo::vst::editwire::PanelExchangeRequest;
+	using eapo::vst::editwire::PanelSize;
 	using eapo::vst::editwire::Parameter;
 	using eapo::vst::editwire::ReplyStatus;
 	using eapo::vst::editwire::RequestKind;
@@ -42,6 +47,12 @@ namespace
 	constexpr uint32_t maxEditSessions = 4;
 	constexpr size_t maxReplyStringUnits = 1024;
 	constexpr int editBlockFrames = 8192;
+	constexpr DWORD panelCaptureIntervalMs = 10;
+	// How long a reply waits for the UI thread to take the input and paint: a
+	// new editor gets longer for its first picture than a drag for the next.
+	constexpr ULONGLONG firstPaintMs = 500;
+	constexpr ULONGLONG inputPaintMs = 20;
+	constexpr ULONGLONG modalLoopEndMs = 2000;
 
 	struct TransferResult
 	{
@@ -203,6 +214,8 @@ namespace
 		{
 			bool returned = false;
 			const bool accepted = PluginUiThread::run([&] {
+				if (panelFailed())
+					return;
 				const PluginCallResult result = pluginCallGuarded(call);
 				if (result)
 					returned = true;
@@ -221,30 +234,129 @@ namespace
 		{
 			faultKey.record();
 			logFault(step, exceptionCode);
+			if (panel)
+			{
+				panel->abandon();
+				panelFault.store(true, std::memory_order_release);
+			}
 			// audit #669 TD-119: never re-enter a faulted instance, even to
 			// destroy it. A fault during a parameter flush can leave its mutex
 			// locked. Reclaim the host's conversion buffers independently.
-			instance.release();
-			if (workspace)
-				*workspace = {};
+			leaveInstance();
 		}
 
 		bool close()
 		{
-			return !instance || guarded(L"destroy", [&] { instance.reset(); });
+			if (panelFailed())
+			{
+				reclaimAfterPanelFault();
+				return true;
+			}
+			return closePanel() && (!instance || guarded(L"destroy", [&] { instance.reset(); }));
+		}
+
+		// The panel's idle call or a window message faulted since the session
+		// last looked, or a call did while the panel was open. From then on the
+		// session answers PluginFailed.
+		bool panelFailed() const noexcept { return panelFault.load(std::memory_order_acquire); }
+
+		// The UI thread only closes the windows and raises panelFault, because
+		// the session thread owns the instance. The rest of abandon() is here.
+		void reclaimAfterPanelFault()
+		{
+			PluginUiThread::run([&] { dropAbandonedPanel(); });
+			leaveInstance();
+		}
+
+		bool openPanel(PanelEnvironment& environment, double scale, PanelSize& size, HostPanel::Opening& opening)
+		{
+			PluginUiThread::run([&] {
+				panel = std::make_unique<HostPanel>(environment, *instance,
+					[this](const wchar_t* step, unsigned long exceptionCode) {
+						faultKey.record();
+						logFault(step, exceptionCode);
+						panelFault.store(true, std::memory_order_release);
+					});
+			});
+			if (!guarded(L"startEditing", [&] { opening = panel->open(scale, size); }))
+				return false;
+			if (opening != HostPanel::Opening::Opened)
+				PluginUiThread::run([&] { panel.reset(); });
+			return true;
+		}
+
+		// False when the plug-in faulted or could not be left.
+		bool closePanel()
+		{
+			if (!panel)
+				return true;
+			const ULONGLONG deadline = GetTickCount64() + modalLoopEndMs;
+			while (true)
+			{
+				bool waiting = false;
+				bool closed = false;
+				PluginUiThread::run([&] {
+					const HostUiThread* uiThread = HostUiThread::current();
+					// A menu or message box of the plug-in is up: its code is on
+					// the stack below and returns into the editor.
+					if (!panelFailed() && uiThread != nullptr && uiThread->insideNestedLoop())
+					{
+						if (GetTickCount64() < deadline)
+						{
+							panel->endModalLoops();
+							waiting = true;
+							return;
+						}
+						LogFStatic(L"VST edit host: %s stayed in a message loop, so its editor was abandoned",
+							fileName.c_str());
+						panel->abandon();
+						panelFault.store(true, std::memory_order_release);
+						dropAbandonedPanel();
+						leaveInstance();
+						return;
+					}
+					closed = guarded(L"stopEditing", [&] { panel->close(); });
+					panel.reset();
+				});
+				if (!waiting)
+					return closed;
+				Sleep(panelCaptureIntervalMs);
+			}
 		}
 
 		::vst::FaultKey faultKey;
 		VSTPluginInstancePtr instance;
 		std::shared_ptr<VSTPluginInstance::ProcessingWorkspace> workspace;
+		// Used on the UI thread; the session thread only asks whether it exists.
+		std::unique_ptr<HostPanel> panel;
 	private:
+		void dropAbandonedPanel() noexcept
+		{
+			// Inside a plug-in's message loop the panel's idle call can be on
+			// the stack below, so the object stays for it, as the instance does.
+			const HostUiThread* uiThread = HostUiThread::current();
+			if (uiThread != nullptr && uiThread->insideNestedLoop())
+				static_cast<void>(panel.release());
+			else
+				panel.reset();
+		}
+
+		void leaveInstance() noexcept
+		{
+			instance.release();
+			if (workspace)
+				*workspace = {};
+		}
+
 		const std::wstring& fileName;
+		std::atomic<bool> panelFault{false};
 	};
 
 	class EditSession
 	{
 	public:
-		EditSession(HANDLE pipe, const HostEditOptions& options) : pipe(pipe), options_(options), plugin(pluginFileName) {}
+		EditSession(HANDLE pipe, const HostEditOptions& options, const std::atomic<bool>& serverStopping)
+			: pipe(pipe), options_(options), serverStopping_(serverStopping), plugin(pluginFileName) {}
 
 		bool awaitingHello() const { return !helloCompleted; }
 		bool closing() const { return closeRequested; }
@@ -254,6 +366,12 @@ namespace
 		{
 			try
 			{
+				if (plugin.panelFailed() && kind != RequestKind::Close)
+				{
+					plugin.reclaimAfterPanelFault();
+					callFailed();
+					return;
+				}
 				switch (kind)
 				{
 				case RequestKind::Hello: handleHello(payload); break;
@@ -262,6 +380,9 @@ namespace
 				case RequestKind::Set: handleSet(payload); break;
 				case RequestKind::Read: handleRead(payload); break;
 				case RequestKind::Close: handleClose(payload); break;
+				case RequestKind::PanelOpen: handlePanelOpen(payload); break;
+				case RequestKind::PanelExchange: handlePanelExchange(payload); break;
+				case RequestKind::PanelClose: handlePanelClose(payload); break;
 				default:
 					sendFailure(pipe, ReplyStatus::BadRequest, L"The request kind is unknown.", options_.frameTimeoutMs);
 					break;
@@ -572,11 +693,148 @@ namespace
 			}
 		}
 
+		// Answers the request when it cannot reach a panel.
+		bool refusePanelRequest(bool decoded)
+		{
+			if (!helloCompleted)
+				sendFailure(pipe, ReplyStatus::BadRequest, L"Hello must complete before a panel request.", options_.frameTimeoutMs);
+			else if (options_.panels == nullptr)
+				sendFailure(pipe, ReplyStatus::Unsupported, L"This host cannot show plug-in editors.", options_.frameTimeoutMs);
+			else if (!decoded)
+				sendFailure(pipe, ReplyStatus::BadRequest, L"The panel request is malformed.", options_.frameTimeoutMs);
+			else if (!plugin.instance)
+				sendFailure(pipe, ReplyStatus::NotOpen, L"No plug-in is open.", options_.frameTimeoutMs);
+			else
+				return false;
+			return true;
+		}
+
+		bool refuseWithoutPanel(bool decoded)
+		{
+			if (refusePanelRequest(decoded))
+				return true;
+			if (plugin.panel)
+				return false;
+			sendFailure(pipe, ReplyStatus::NotOpen, L"No plug-in editor is open.", options_.frameTimeoutMs);
+			return true;
+		}
+
+		void handlePanelOpen(std::span<const uint8_t> payload)
+		{
+			const auto request = eapo::vst::editwire::decodePanelOpenRequest(payload);
+			if (refusePanelRequest(request.has_value()))
+				return;
+			if (plugin.panel)
+			{
+				sendFailure(pipe, ReplyStatus::BadRequest, L"The plug-in editor is already open.", options_.frameTimeoutMs);
+				return;
+			}
+			PanelSize size;
+			HostPanel::Opening opening = HostPanel::Opening::NoWindow;
+			if (!plugin.openPanel(*options_.panels, request->scale, size, opening))
+			{
+				callFailed();
+				return;
+			}
+			const wchar_t* refusal = nullptr;
+			switch (opening)
+			{
+			case HostPanel::Opening::Opened: break;
+			case HostPanel::Opening::NoEditor: refusal = L"The plug-in has no editor of its own."; break;
+			case HostPanel::Opening::AnotherPanelOpen: refusal = L"Another plug-in editor is open."; break;
+			case HostPanel::Opening::NoWindow: refusal = L"This host cannot show plug-in editors."; break;
+			}
+			if (refusal != nullptr)
+			{
+				sendFailure(pipe, ReplyStatus::Unsupported, refusal, options_.frameTimeoutMs);
+				return;
+			}
+			panelPainted = false;
+			const auto reply = eapo::vst::editwire::encodePanelOpenReply(size);
+			if (!reply || !sendFrame(pipe, ReplyStatus::Ok, *reply, options_.frameTimeoutMs))
+				closeRequested = true;
+		}
+
+		void handlePanelExchange(std::span<const uint8_t> payload)
+		{
+			const auto request = eapo::vst::editwire::decodePanelExchangeRequest(payload);
+			if (refuseWithoutPanel(request.has_value()))
+				return;
+			const ULONGLONG deadline = GetTickCount64() + request->waitMs;
+			if (!request->inputs.empty() && !plugin.guarded(L"panel input", [&] { plugin.panel->deliver(request->inputs); }))
+			{
+				callFailed();
+				return;
+			}
+			if (!panelPainted || !request->inputs.empty())
+				awaitPanelPaint(panelPainted ? inputPaintMs : firstPaintMs);
+			panelPainted = true;
+
+			PanelExchangeReply exchanged;
+			while (true)
+			{
+				bool captured = false;
+				PluginUiThread::run([&] {
+					if (plugin.panelFailed())
+						return;
+					plugin.panel->capture(request->knownFrame, exchanged);
+					captured = true;
+				});
+				if (!captured)
+				{
+					callFailed();
+					return;
+				}
+				const ULONGLONG now = GetTickCount64();
+				if (!exchanged.pixels.empty() || now >= deadline || serverStopping_.load(std::memory_order_acquire))
+					break;
+				Sleep(static_cast<DWORD>((std::min<ULONGLONG>)(deadline - now, panelCaptureIntervalMs)));
+			}
+			const auto reply = eapo::vst::editwire::encodePanelExchangeReply(exchanged);
+			if (!reply)
+				sendFailure(pipe, ReplyStatus::PluginFailed, L"The editor picture is too large.", options_.frameTimeoutMs);
+			else if (!sendFrame(pipe, ReplyStatus::Ok, *reply, options_.frameTimeoutMs))
+				closeRequested = true;
+		}
+
+		// Posted messages are taken before input, and input before painting, so a
+		// capture right after the input would still show the old picture. The
+		// wait is on this thread; the UI thread keeps working.
+		void awaitPanelPaint(ULONGLONG limitMs)
+		{
+			const ULONGLONG deadline = GetTickCount64() + limitMs;
+			bool pending = true;
+			while (pending && !serverStopping_.load(std::memory_order_acquire))
+			{
+				PluginUiThread::run([&] { pending = HostPanel::workPending(); });
+				if (GetTickCount64() >= deadline)
+					return;
+				if (pending)
+					Sleep(1);
+			}
+		}
+
+		void handlePanelClose(std::span<const uint8_t> payload)
+		{
+			if (refuseWithoutPanel(eapo::vst::editwire::decodePanelCloseRequest(payload)))
+				return;
+			if (!plugin.closePanel())
+			{
+				callFailed();
+				return;
+			}
+			const auto reply = eapo::vst::editwire::encodePanelCloseReply();
+			if (!reply || !sendFrame(pipe, ReplyStatus::Ok, *reply, options_.frameTimeoutMs))
+				closeRequested = true;
+		}
+
 		HANDLE pipe;
 		const HostEditOptions& options_;
+		const std::atomic<bool>& serverStopping_;
 		VSTPluginCommand command;
 		bool helloCompleted = false;
 		bool closeRequested = false;
+		bool panelPainted = false;
 		std::wstring pluginFileName;
 		EditPlugin plugin;
 	};
@@ -678,7 +936,7 @@ void HostEditServer::serveSession(const std::shared_ptr<SessionControl>& control
 		pipe = control->pipe.get();
 	}
 
-	EditSession session(pipe, options_);
+	EditSession session(pipe, options_, stopping_);
 	while (!stopping_.load(std::memory_order_acquire) && !session.closing())
 	{
 		std::array<uint8_t, eapo::vst::editwire::frameHeaderBytes> headerBytes{};

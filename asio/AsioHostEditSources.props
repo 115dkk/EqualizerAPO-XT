@@ -4,7 +4,9 @@
   <ItemGroup>
     <ClInclude Include="$(MSBuildThisFileDirectory)HostEditServer.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)HostUiThread.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)HostPanel.h" />
     <ClCompile Include="$(MSBuildThisFileDirectory)HostEditServer.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)HostUiThread.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)HostPanel.cpp" />
   </ItemGroup>
 </Project>
