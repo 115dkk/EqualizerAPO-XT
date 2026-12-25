@@ -14,6 +14,14 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+- **The engine host can hand a plug-in's own editor to the Android version.**
+  Until now the Android version could only list and set the parameters of a
+  Windows plug-in. The engine host it runs can now open the plug-in's editor,
+  send its picture and take pointer and key input for it; the screen that shows
+  it in the app comes separately. Nothing changes for Windows users: on Windows
+  the host refuses these requests.
+  ([#693](https://github.com/115dkk/EqualizerAPO-XT/pull/693))
+
 ## v2.113.0 — 2026-12-24
 
 - **The VST card now recognizes an upmixer by its buses instead of its name.**

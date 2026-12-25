@@ -28,6 +28,14 @@ struct UiThreadCounters
 using ReadUiThreadCounters = void (*)(UiThreadCounters*);
 constexpr char uiThreadCountersExport[] = "GetUiThreadCounters";
 
+// EAPO_TEST_VST3_PANEL=1 gives the editor a picture the panel tests can check:
+// red, green after a left click that also edits the gain, and a blue popup
+// window at the editor's right edge that a right click opens and another one
+// closes. EAPO_TEST_VST3_PANEL=fault raises an access violation on the click;
+// alpha paints the popup half transparent, premultiplied.
+constexpr int panelPopupWidth = 100;
+constexpr int panelPopupHeight = 60;
+
 namespace mode
 {
 constexpr wchar_t panelOrder[] = L"PanelOrder.vst3";
