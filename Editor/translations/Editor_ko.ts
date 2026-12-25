@@ -5489,6 +5489,29 @@ Change the file permissions or copy the files to the config directory.</source>
     </message>
 </context>
 <context>
+    <name>VstEditorView</name>
+    <message>
+        <location filename="../phone/VstEditorView.cpp" line="87"/>
+        <source>Fit to screen</source>
+        <translation>화면에 맞추기</translation>
+    </message>
+    <message>
+        <location filename="../phone/VstEditorView.cpp" line="89"/>
+        <source>Keyboard</source>
+        <translation>키보드</translation>
+    </message>
+    <message>
+        <location filename="../phone/VstEditorView.cpp" line="204"/>
+        <source>The panel stopped working.</source>
+        <translation>패널이 작동을 멈췄습니다.</translation>
+    </message>
+    <message>
+        <location filename="../phone/VstEditorView.cpp" line="204"/>
+        <source>The panel could not be opened.</source>
+        <translation>패널을 열지 못했습니다.</translation>
+    </message>
+</context>
+<context>
     <name>VstParameterSheet</name>
     <message>
         <location filename="../phone/VstParameterSheet.cpp" line="169"/>

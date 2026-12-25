@@ -14,6 +14,19 @@
 class QAction;
 class QLabel;
 
+// A word to tap, outlined in the accent in a 48 px tall target: the banner's
+// action, and the way on from a plug-in editor that did not open.
+class PhoneTextButton : public QAbstractButton
+{
+	Q_OBJECT
+public:
+	explicit PhoneTextButton(QWidget* parent = nullptr);
+	QSize sizeHint() const override;
+
+protected:
+	void paintEvent(QPaintEvent* event) override;
+};
+
 // A 48 x 48 tap target with one glyph, painted from the skin's tokens.
 class PhoneIconButton : public QAbstractButton
 {

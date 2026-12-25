@@ -5465,6 +5465,29 @@ Modifiez les autorisations des fichiers ou copiez les fichiers dans le dossier d
     </message>
 </context>
 <context>
+    <name>VstEditorView</name>
+    <message>
+        <location filename="../phone/VstEditorView.cpp" line="87"/>
+        <source>Fit to screen</source>
+        <translation>Adapter à l&apos;écran</translation>
+    </message>
+    <message>
+        <location filename="../phone/VstEditorView.cpp" line="89"/>
+        <source>Keyboard</source>
+        <translation>Clavier</translation>
+    </message>
+    <message>
+        <location filename="../phone/VstEditorView.cpp" line="204"/>
+        <source>The panel stopped working.</source>
+        <translation>Le panneau a cessé de fonctionner.</translation>
+    </message>
+    <message>
+        <location filename="../phone/VstEditorView.cpp" line="204"/>
+        <source>The panel could not be opened.</source>
+        <translation>Le panneau n&apos;a pas pu être ouvert.</translation>
+    </message>
+</context>
+<context>
     <name>VstParameterSheet</name>
     <message>
         <location filename="../phone/VstParameterSheet.cpp" line="169"/>
