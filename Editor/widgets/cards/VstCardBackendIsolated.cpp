@@ -591,7 +591,19 @@ private:
 		if (!hasStatus(reply, ReplyStatus::Ok))
 			return reply;
 		windowsSession->panelOpen = true;
-		const auto size = editwire::decodePanelOpenReply(reply.payload);
+		auto size = editwire::decodePanelOpenReply(reply.payload);
+		if (const auto fitting = size ? fittingEditorScale(*size, editor->scale) : std::nullopt)
+		{
+			// A lost session opens at the smaller scale at once.
+			editor->scale = *fitting;
+			androidvsthostedit::panelClose(windowsSession->handle);
+			windowsSession->panelOpen = false;
+			reply = androidvsthostedit::panelOpen(windowsSession->handle, editor->scale);
+			if (!hasStatus(reply, ReplyStatus::Ok))
+				return reply;
+			windowsSession->panelOpen = true;
+			size = editwire::decodePanelOpenReply(reply.payload);
+		}
 		if (!size)
 			return windowsFailure(u"The plug-in host returned an invalid editor size.");
 		editor->handle = windowsSession->handle;

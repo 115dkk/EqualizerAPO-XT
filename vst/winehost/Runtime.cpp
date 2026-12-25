@@ -88,6 +88,38 @@ void removeLeftoverInstances(const std::filesystem::path& config)
 }
 }
 
+void stopLeftoverWineProcesses(const std::string& payload) noexcept
+{
+	namespace fs = std::filesystem;
+	try
+	{
+		const std::string library = payload + "/runtime/files/lib";
+		std::error_code error;
+		for (fs::directory_iterator entry("/proc", error), end; !error && entry != end; entry.increment(error))
+		{
+			const std::string name = entry->path().filename().string();
+			if (name.empty() || name.find_first_not_of("0123456789") != std::string::npos)
+				continue;
+			// Processes of other users have an empty or unreadable command line.
+			std::ifstream file(entry->path() / "cmdline", std::ios::binary);
+			bool fromPayload = false;
+			bool windowsProgram = false;
+			for (std::string argument; std::getline(file, argument, '\0');)
+			{
+				fromPayload = fromPayload || argument == library;
+				windowsProgram = windowsProgram || argument.starts_with("C:\\");
+			}
+			const long id = std::strtol(name.c_str(), nullptr, 10);
+			if (fromPayload && windowsProgram && id > 1 && id != getpid())
+				kill(static_cast<pid_t>(id), SIGKILL);
+		}
+	}
+	catch (...)
+	{
+		// What stays costs memory only; the next start tries again.
+	}
+}
+
 uint64_t monotonicNs() noexcept
 {
 	timespec now{};
@@ -441,6 +473,7 @@ void Runtime::ensureServer()
 	// No live server owns this prefix now. Instance directories therefore belong
 	// to a process that died before its filter destructors could remove them.
 	removeLeftoverInstances(fs::path(drive) / "config");
+	stopLeftoverWineProcesses(locations.payload);
 	server.start({locations.native + "/libvst_wineserver.so", "-f", "-p0"}, env, drive,
 		serverLog, -1, -1, true);
 	const uint64_t deadline = monotonicNs() + static_cast<uint64_t>(locations.serverWaitMs) * 1000000;
@@ -493,6 +526,7 @@ Runtime::~Runtime()
 	// No instance can still launch or use a relay once the last owner leaves.
 	host.stop();
 	server.stop();
+	stopLeftoverWineProcesses(locations.payload);
 	if (!retainLogs.load(std::memory_order_relaxed))
 	{
 		unlink(hostLog.c_str());

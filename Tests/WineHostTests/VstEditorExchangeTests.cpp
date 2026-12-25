@@ -155,6 +155,15 @@ TEST_CASE(EditWireTests, editorStateIsReadAfterAnEndedChange)
 	}
 }
 
+TEST_CASE(EditWireTests, editorThatDoesNotFitOpensSmaller)
+{
+	harness.expect(!fittingEditorScale({2560, 1600}, 2.0), "an editor as large as the picture fits");
+	harness.expect(fittingEditorScale({2561, 100}, 2.0) == 1.75, "one pixel too wide takes the next smaller step");
+	harness.expect(fittingEditorScale({2000, 2400}, 2.0) == 1.25, "the height counts as well");
+	harness.expect(fittingEditorScale({20000, 100}, 2.0) == 0.5, "no scale below one half");
+	harness.expect(!fittingEditorScale({2561, 100}, 0.5), "and nothing is left to try from there");
+}
+
 TEST_CASE(EditWireTests, editorSizeFollowsOnlyAProvenResize)
 {
 	VstEditorExchange exchange({100, 50});

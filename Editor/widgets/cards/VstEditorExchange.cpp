@@ -6,6 +6,7 @@
 #include "VstEditorExchange.h"
 
 #include <algorithm>
+#include <cmath>
 #include <utility>
 
 using eapo::vst::editbridge::PanelUpdate;
@@ -21,6 +22,13 @@ namespace
 	constexpr uint32_t quietWaitMs = 100;
 	constexpr unsigned quietAfterExchanges = 20;
 	constexpr int64_t settleMs = 500;
+
+	// The virtual screen of the Wine runtime (wine-app-layout.patch) and the
+	// shared picture (panelPictureBytes in VstEditTransfer.kt).
+	constexpr uint32_t pictureWidth = 2560;
+	constexpr uint32_t pictureHeight = 1600;
+	constexpr double scaleStep = 0.25;
+	constexpr double smallestScale = 0.5;
 
 	bool sameSize(const PanelSize& left, const PanelSize& right)
 	{
@@ -47,6 +55,18 @@ std::vector<PanelInput> VstEditorInputs::take()
 	std::vector<PanelInput> taken(waiting_.begin(), end);
 	waiting_.erase(waiting_.begin(), end);
 	return taken;
+}
+
+std::optional<double> fittingEditorScale(PanelSize opened, double scale)
+{
+	if (opened.width <= pictureWidth && opened.height <= pictureHeight)
+		return std::nullopt;
+	const double fit = scale * std::min(static_cast<double>(pictureWidth) / opened.width,
+		static_cast<double>(pictureHeight) / opened.height);
+	const double fitting = std::max(std::floor(fit / scaleStep) * scaleStep, smallestScale);
+	if (fitting >= scale)
+		return std::nullopt;
+	return fitting;
 }
 
 VstEditorExchange::VstEditorExchange(PanelSize opened)

@@ -32,6 +32,11 @@ private:
 	std::vector<eapo::vst::editwire::PanelInput> waiting_;
 };
 
+// The scale to open the editor at instead of scale, when opened, its size at
+// that scale, does not fit the picture. None if it fits or no smaller scale is
+// left to try.
+std::optional<double> fittingEditorScale(eapo::vst::editwire::PanelSize opened, double scale);
+
 // One opened panel. Used by the worker thread only; nowMs is a monotonic clock.
 class VstEditorExchange
 {

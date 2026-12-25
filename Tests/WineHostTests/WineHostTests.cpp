@@ -872,6 +872,72 @@ TEST_CASE(WineHostTests, staleAndLiveServerOwnership)
 	}
 }
 
+// A process whose command line ends in the given arguments, in a session of its
+// own like the ones Wine starts.
+pid_t startNamedProcess(const std::string& library, const std::string& program)
+{
+	const pid_t started = fork();
+	if (started < 0)
+		throw std::runtime_error("cannot fork the test process");
+	if (started == 0)
+	{
+		setsid();
+		execl("/bin/sh", "sh", "-c", "sleep 60; exit 0", "loader", "--library-path", library.c_str(),
+			program.c_str(), static_cast<char*>(nullptr));
+		_exit(126);
+	}
+	const auto deadline = Clock::now() + std::chrono::seconds(5);
+	const fs::path commandLine = "/proc/" + std::to_string(started) + "/cmdline";
+	while (Clock::now() < deadline)
+	{
+		std::ifstream file(commandLine, std::ios::binary);
+		const std::string text((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+		if (text.find(program) != std::string::npos)
+			return started;
+		std::this_thread::sleep_for(std::chrono::milliseconds(5));
+	}
+	throw std::runtime_error("the test process did not start");
+}
+
+bool endedWithin(pid_t child, std::chrono::milliseconds timeout)
+{
+	const auto deadline = Clock::now() + timeout;
+	do
+	{
+		int status = 0;
+		if (waitpid(child, &status, WNOHANG) == child)
+			return true;
+		std::this_thread::sleep_for(std::chrono::milliseconds(5));
+	}
+	while (Clock::now() < deadline);
+	return false;
+}
+
+TEST_CASE(WineHostTests, leftoverWindowsProgramsOfThePayloadAreStopped)
+{
+	const std::string explorer = "C:\\windows\\system32\\explorer.exe";
+	Fixture fixture;
+	const std::string library = fs::canonical(fixture.payload).string() + "/runtime/files/lib";
+	const pid_t before = startNamedProcess(library, explorer);
+	const pid_t otherPayload = startNamedProcess("/somewhere/else/runtime/files/lib", explorer);
+	const pid_t linuxWorker = startNamedProcess(library, "/payload/plugin-worker");
+	pid_t during = -1;
+	{
+		WineHostVstFilter filter(commandFor(fixture.plugin));
+		initialize(harness, filter);
+		harness.expect(endedWithin(before, std::chrono::seconds(5)), "a start stops what an earlier host left");
+		during = startNamedProcess(library, explorer);
+	}
+	harness.expect(endedWithin(during, std::chrono::seconds(5)), "the last owner stops what its host left");
+	harness.expect(!endedWithin(otherPayload, std::chrono::milliseconds(50)), "another payload's programs stay");
+	harness.expect(!endedWithin(linuxWorker, std::chrono::milliseconds(50)), "a Linux program of the payload stays");
+	for (const pid_t child : {before, during, otherPayload, linuxWorker})
+	{
+		kill(-child, SIGKILL);
+		waitpid(child, nullptr, 0);
+	}
+}
+
 TEST_CASE(WineHostTests, leftoverFoldersAndCleanDestruction)
 {
 	const auto childrenBefore = childProcesses();
