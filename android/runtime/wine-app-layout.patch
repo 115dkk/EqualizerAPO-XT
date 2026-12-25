@@ -203,12 +203,12 @@
 +    if (drawable->client) framebuffer_surface_copy_to_window( drawable );
 +
 +    /* A swap interval has to block, or a program that repaints after each swap never
-+     * lets its message queue run dry. Pace to 30 frames per second. */
++     * lets its message queue run dry. Pace to 60 frames per second. */
 +    if (drawable->interval)
 +    {
 +        NtQueryPerformanceCounter( &now, &frequency );
-+        delay.QuadPart = surface->last_swap.QuadPart + frequency.QuadPart / 30 - now.QuadPart;
-+        if (surface->last_swap.QuadPart && delay.QuadPart > 0 && delay.QuadPart <= frequency.QuadPart / 30)
++        delay.QuadPart = surface->last_swap.QuadPart + frequency.QuadPart / 60 - now.QuadPart;
++        if (surface->last_swap.QuadPart && delay.QuadPart > 0 && delay.QuadPart <= frequency.QuadPart / 60)
 +        {
 +            delay.QuadPart = -(delay.QuadPart * 10000000 / frequency.QuadPart);
 +            NtDelayExecution( FALSE, &delay );

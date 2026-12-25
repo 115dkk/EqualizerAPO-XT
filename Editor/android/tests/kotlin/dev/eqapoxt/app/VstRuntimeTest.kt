@@ -33,6 +33,7 @@ class VstRuntimeTest {
         "runtime/files/lib/library.so" to "library".toByteArray(),
         "runtime/files/worker" to "worker".toByteArray(),
         "wine-prefix/machine-registry.txt" to "\n[Machine]\n".toByteArray(),
+        "wine-prefix/phone-fonts.txt" to "NotOnThisMachine-Regular.ttf\n".toByteArray(),
         "wine-prefix/user-registry.txt" to "[User]\n".toByteArray(),
         "links.tsv" to linkText.toByteArray())
 

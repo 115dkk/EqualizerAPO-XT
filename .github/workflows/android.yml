@@ -340,6 +340,7 @@ jobs:
                                'runtime/files/lib/libc.so.6', 'runtime-win/files/wineserver-image',
                                'runtime/files/lib/libEGL.so.1', 'runtime-win/files/fonts.conf',
                                'wine-prefix/machine-registry.txt', 'wine-prefix/user-registry.txt',
+                               'wine-prefix/phone-fonts.txt',
                                'runtime-win/files/lib/wine/aarch64-unix/ntdll.so',
                                'runtime-win/files/lib/wine/aarch64-unix/win32u.so',
                                'runtime-win/files/lib/wine/aarch64-windows/explorer.exe',
