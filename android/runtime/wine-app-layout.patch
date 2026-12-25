@@ -160,7 +160,7 @@
 +    void *bits;
 +    HDC hdc;
 +
-+    if (size.cx <= 0 || size.cy <= 0 || !(bits = malloc( (SIZE_T)size.cx * size.cy * 4 ))) return;
++    if (size.cx <= 0 || size.cy <= 0 || !(bits = calloc( size.cy, (SIZE_T)size.cx * 4 ))) return;
 +    info.bmiHeader.biWidth = size.cx;
 +    info.bmiHeader.biHeight = size.cy; /* both GL and this DIB start at the bottom row */
 +
