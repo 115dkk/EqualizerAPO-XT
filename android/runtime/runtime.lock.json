@@ -1247,7 +1247,7 @@
   },
   {
    "id": "product-stream-processor",
-   "file": "StreamProcessor.h",
+   "file": "StreamProcessor-v2.114.0.h",
    "urls": [
     "https://raw.githubusercontent.com/115dkk/EqualizerAPO-XT/v2.114.0/asio/StreamProcessor.h"
    ],
@@ -1258,7 +1258,7 @@
   },
   {
    "id": "product-stream-ring",
-   "file": "StreamRing.h",
+   "file": "StreamRing-v2.114.0.h",
    "urls": [
     "https://raw.githubusercontent.com/115dkk/EqualizerAPO-XT/v2.114.0/asio/StreamRing.h"
    ],
@@ -1269,7 +1269,7 @@
   },
   {
    "id": "product-host-protocol",
-   "file": "HostProtocol.h",
+   "file": "HostProtocol-v2.114.0.h",
    "urls": [
     "https://raw.githubusercontent.com/115dkk/EqualizerAPO-XT/v2.114.0/asio/HostProtocol.h"
    ],
@@ -1280,7 +1280,7 @@
   },
   {
    "id": "product-edit-wire",
-   "file": "EditWire.h",
+   "file": "EditWire-v2.114.0.h",
    "urls": [
     "https://raw.githubusercontent.com/115dkk/EqualizerAPO-XT/v2.114.0/vst/winehost/EditWire.h"
    ],
