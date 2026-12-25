@@ -95,7 +95,8 @@ VSTBusVerdict VSTBusVerdict::describe(const VSTBusFacts& facts)
 	// negotiated result the informative fact, so the verdict prints what
 	// actually engaged; an arrangement outside the config grammar honestly
 	// reads as a channel count.
-	if (facts.anyAuto() && facts.negotiatedInputChannels == 0 && facts.negotiatedOutputChannels == 0)
+	if (facts.anyAuto() && !facts.negotiatedInput && !facts.negotiatedOutput
+		&& facts.negotiatedInputChannels == 0 && facts.negotiatedOutputChannels == 0)
 	{
 		// Nothing is known about what engaged, so nothing is claimed.
 		verdict.readout = Readout::Single;
