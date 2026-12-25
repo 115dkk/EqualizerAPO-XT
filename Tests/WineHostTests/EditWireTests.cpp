@@ -233,6 +233,155 @@ TEST_CASE(EditWireTests, malformedPayloadsAreRejected)
 	harness.expectFalse(decodeText(oddText).has_value(), "odd UTF-16 payload is rejected");
 	harness.expectFalse(decodeEmptyPayload(oddText), "nonempty Close/List/Read payload is rejected");
 }
+
+TEST_CASE(EditWireTests, panelMessagesRoundTrip)
+{
+	harness.expect(static_cast<uint32_t>(RequestKind::PanelOpen) == 7
+		&& static_cast<uint32_t>(RequestKind::PanelExchange) == 8
+		&& static_cast<uint32_t>(RequestKind::PanelClose) == 9, "panel request kinds keep their wire numbers");
+	harness.expectEqual(editProtocolVersion, uint32_t{1}, "panel requests keep the protocol version");
+
+	const auto open = encodePanelOpenRequest({1.5});
+	harness.require(open.has_value(), "PanelOpen request encodes");
+	const auto opened = decodePanelOpenRequest(*open);
+	harness.expect(opened && opened->scale == 1.5, "PanelOpen scale round-trips");
+	const auto size = encodePanelOpenReply({360, 8192});
+	harness.require(size.has_value(), "PanelOpen reply encodes");
+	harness.expect(*size == std::vector<uint8_t>({0x68, 0x01, 0, 0, 0x00, 0x20, 0, 0}),
+		"panel size is little-endian");
+	const auto decodedSize = decodePanelOpenReply(*size);
+	harness.expect(decodedSize && decodedSize->width == 360 && decodedSize->height == 8192,
+		"panel size round-trips");
+
+	PanelExchangeRequest request;
+	request.waitMs = 250;
+	request.knownFrame = 0x0102030405060708;
+	request.inputs = {
+		{PanelInputType::PointerMove, -5, 7, 0},
+		{PanelInputType::PointerDown, 1, 2, 0},
+		{PanelInputType::PointerUp, 1, 2, 1},
+		{PanelInputType::Wheel, 1, 2, -120},
+		{PanelInputType::KeyDown, 0, 0, 1},
+		{PanelInputType::KeyUp, 0, 0, 254},
+		{PanelInputType::Text, 0, 0, 0xac00}
+	};
+	const auto exchange = encodePanelExchangeRequest(request);
+	harness.require(exchange.has_value(), "PanelExchange request encodes");
+	harness.expectEqual(exchange->size(), size_t{16 + 7 * 16}, "each input has four 32-bit fields");
+	const auto exchanged = decodePanelExchangeRequest(*exchange);
+	harness.require(exchanged.has_value(), "PanelExchange request decodes");
+	harness.expect(exchanged->waitMs == 250 && exchanged->knownFrame == 0x0102030405060708
+		&& exchanged->inputs == request.inputs, "PanelExchange request round-trips");
+
+	PanelExchangeReply reply;
+	reply.width = 4;
+	reply.height = 3;
+	reply.frame = 9;
+	reply.edits = 0xffffffff;
+	reply.left = 2;
+	reply.top = 1;
+	reply.dirtyWidth = 2;
+	reply.dirtyHeight = 1;
+	reply.pixels = {40, 40, 200, 255, 1, 2, 3, 255};
+	const auto encoded = encodePanelExchangeReply(reply);
+	harness.require(encoded.has_value(), "PanelExchange reply encodes");
+	harness.expectEqual(encoded->size(), size_t{44}, "the pixels follow nine fixed fields");
+	const auto decoded = decodePanelExchangeReply(*encoded);
+	harness.require(decoded.has_value(), "PanelExchange reply decodes");
+	harness.expect(decoded->width == 4 && decoded->height == 3 && decoded->frame == 9
+		&& decoded->edits == 0xffffffff && decoded->left == 2 && decoded->top == 1
+		&& decoded->dirtyWidth == 2 && decoded->dirtyHeight == 1 && decoded->pixels == reply.pixels,
+		"PanelExchange reply round-trips");
+
+	PanelExchangeReply whole;
+	whole.width = whole.dirtyWidth = 4096;
+	whole.height = whole.dirtyHeight = 4000;
+	whole.frame = 1;
+	whole.pixels.assign(size_t{4096} * 4000 * 4, 255);
+	harness.expect(encodePanelExchangeReply(whole).has_value(), "the largest canvas fits one payload");
+	harness.expect(decodePanelCloseRequest(*encodePanelCloseRequest())
+		&& decodePanelCloseReply(*encodePanelCloseReply()), "PanelClose has empty payloads");
+}
+
+TEST_CASE(EditWireTests, malformedPanelPayloadsAreRejected)
+{
+	for (double scale : {0.49, 4.01, 0.0, -1.0, std::numeric_limits<double>::infinity(),
+		std::numeric_limits<double>::quiet_NaN()})
+	{
+		harness.expectFalse(encodePanelOpenRequest({scale}).has_value(), "an unusable scale does not encode");
+		// A Set request value has the same encoding as the scale.
+		auto payload = *encodeSetRequest({0, scale});
+		payload.erase(payload.begin(), payload.begin() + 4);
+		harness.expectFalse(decodePanelOpenRequest(payload).has_value(), "an unusable scale is rejected");
+	}
+	const auto rejectsOtherLengths = [&](const std::vector<uint8_t>& valid, auto decode, const char* message) {
+		harness.expect(decode(valid), message);
+		for (size_t length = 0; length < valid.size(); ++length)
+			harness.expectFalse(decode(std::span<const uint8_t>(valid).first(length)), message);
+		std::vector<uint8_t> trailing = valid;
+		trailing.push_back(0);
+		harness.expectFalse(decode(trailing), message);
+	};
+	rejectsOtherLengths(*encodePanelOpenRequest({1.0}), [](std::span<const uint8_t> bytes) {
+		return decodePanelOpenRequest(bytes).has_value(); }, "PanelOpen request accepts its exact length only");
+	rejectsOtherLengths(*encodePanelOpenReply({1, 1}), [](std::span<const uint8_t> bytes) {
+		return decodePanelOpenReply(bytes).has_value(); }, "PanelOpen reply accepts its exact length only");
+	PanelExchangeRequest request;
+	request.inputs = {{PanelInputType::PointerDown, 1, 2, 0}};
+	const auto validRequest = *encodePanelExchangeRequest(request);
+	rejectsOtherLengths(validRequest, [](std::span<const uint8_t> bytes) {
+		return decodePanelExchangeRequest(bytes).has_value(); }, "PanelExchange request accepts its exact length only");
+	PanelExchangeReply reply;
+	reply.width = reply.height = 2;
+	reply.frame = 1;
+	reply.dirtyWidth = reply.dirtyHeight = 1;
+	reply.pixels = {1, 2, 3, 255};
+	const auto validReply = *encodePanelExchangeReply(reply);
+	rejectsOtherLengths(validReply, [](std::span<const uint8_t> bytes) {
+		return decodePanelExchangeReply(bytes).has_value(); }, "PanelExchange reply accepts its exact length only");
+
+	harness.expectFalse(encodePanelOpenReply({0, 1}).has_value(), "an empty panel is refused");
+	harness.expectFalse(encodePanelOpenReply({1, 8193}).has_value(), "a panel side over 8192 is refused");
+	harness.expectFalse(decodePanelOpenReply(std::vector<uint8_t>{0, 0, 0, 0, 1, 0, 0, 0}).has_value(),
+		"a zero panel side is rejected");
+
+	const auto changed = [](std::vector<uint8_t> bytes, size_t offset, uint8_t value) {
+		bytes[offset] = value;
+		return bytes;
+	};
+	harness.expectFalse(decodePanelExchangeRequest(changed(validRequest, 0, 251)).has_value(),
+		"a wait over 250 ms is rejected");
+	harness.expectFalse(decodePanelExchangeRequest(changed(validRequest, 12, 2)).has_value(),
+		"an input count past the payload is rejected");
+	harness.expectFalse(decodePanelExchangeRequest(changed(validRequest, 16, 0)).has_value(),
+		"input type 0 is rejected");
+	harness.expectFalse(decodePanelExchangeRequest(changed(validRequest, 16, 8)).has_value(),
+		"an unknown input type is rejected");
+	harness.expectFalse(decodePanelExchangeRequest(changed(validRequest, 28, 2)).has_value(),
+		"a third button is rejected");
+	request.inputs.assign(257, {PanelInputType::PointerMove, 0, 0, 0});
+	harness.expectFalse(encodePanelExchangeRequest(request).has_value(), "257 inputs are refused");
+	for (const PanelInput& input : {PanelInput{PanelInputType::PointerMove, 0, 0, 1},
+		PanelInput{PanelInputType::KeyDown, 0, 0, 0}, PanelInput{PanelInputType::KeyUp, 0, 0, 255},
+		PanelInput{PanelInputType::Text, 0, 0, 0x10000}, PanelInput{PanelInputType::Text, 0, 0, -1}})
+	{
+		request.inputs = {input};
+		harness.expectFalse(encodePanelExchangeRequest(request).has_value(), "an input value out of range is refused");
+	}
+
+	harness.expectFalse(decodePanelExchangeReply(changed(validReply, 20, 2)).has_value(),
+		"a dirty rectangle past the right edge is rejected");
+	harness.expectFalse(decodePanelExchangeReply(changed(validReply, 24, 2)).has_value(),
+		"a dirty rectangle past the bottom edge is rejected");
+	harness.expectFalse(decodePanelExchangeReply(changed(validReply, 23, 0x80)).has_value(),
+		"a negative dirty edge is rejected");
+	harness.expectFalse(decodePanelExchangeReply(changed(validReply, 28, 0)).has_value(),
+		"a dirty rectangle with one empty side is rejected");
+	harness.expectFalse(decodePanelExchangeReply(changed(validReply, 1, 0x10)).has_value(),
+		"a canvas wider than 4096 is rejected");
+	reply.pixels.pop_back();
+	harness.expectFalse(encodePanelExchangeReply(reply).has_value(), "a partial pixel is refused");
+}
 }
 
 int main()
