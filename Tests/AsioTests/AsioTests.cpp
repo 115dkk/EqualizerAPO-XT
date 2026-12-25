@@ -4135,6 +4135,42 @@ namespace
 		directory.removeAll();
 	}
 
+	// #696: "Copy: C=L" copied nothing on an interface with 20 outputs,
+	// because its channels had no names but 1 to 20.
+	TEST_CASE(AsioTests, testWideInterfaceTakesChannelNames)
+	{
+		for (const char* line : {"Copy: C=L LFE=R SL=L SR=R\n", "Copy: C=L LFE=R RL=L RR=R\n", "Copy: 3=1 4=2 5=1 6=2\n"})
+		{
+			test::TestDirectory directory(L"AsioTests");
+			const std::wstring configPath = directory.trackFile(L"config.txt");
+			{
+				std::ofstream file(configPath);
+				file << line;
+			}
+			StreamFormat format;
+			format.sampleRate = 48000.0;
+			format.frames = 64;
+			format.channels[0] = 20;
+			StreamOptions options;
+			options.configPath = configPath;
+			{
+				eapo::asio::InProcProcessor processor;
+				harness.require(processor.open(format, options).status == OpenReport::Status::Ok, "a 20-output stream opens");
+				double** planes = processor.planes(Direction::Output);
+				std::fill_n(planes[0], format.frames, 0.5);
+				std::fill_n(planes[1], format.frames, 0.25);
+				harness.require(processor.process(Direction::Output) == Outcome::Processed, "the block is processed");
+				for (unsigned channel = 0; channel < 20; channel++)
+				{
+					const double expected = channel >= 6 ? 0.0 : (channel % 2 == 0 ? 0.5 : 0.25);
+					harness.expectNear(planes[channel][format.frames - 1], expected, 1e-12,
+						std::string(line) + "output " + std::to_string(channel + 1));
+				}
+			}
+			directory.removeAll();
+		}
+	}
+
 	TEST_CASE(AsioTests, testAllInstancesReleased)
 	{
 		harness.expectEqual(AsioWrapper::instanceCount(), 0L, "every wrapper was released");

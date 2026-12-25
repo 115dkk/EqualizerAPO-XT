@@ -61,6 +61,7 @@
 #include "asio/ThreadHostLink.h"
 #include "asio/Win32HostLink.h"
 #include "asio/WasapiExclusiveTarget.h"
+#include "audio/ChannelLayout.h"
 #include "engine/FilterEngine.h"
 #include "platform/windows/ComPtr.h"
 #include "platform/windows/Win32Resource.h"
@@ -462,7 +463,7 @@ namespace
 			setup.inputChannelCount = static_cast<unsigned>(channels);
 			setup.realChannelCount = static_cast<unsigned>(channels);
 			setup.outputChannelCount = static_cast<unsigned>(channels);
-			setup.channelMask = 0;
+			setup.channelMask = static_cast<unsigned>(ChannelLayout::getAsioChannelMask(static_cast<int>(channels)));
 			setup.maxFrameCount = static_cast<unsigned>(a.frames);
 			setup.customPath = a.config;
 			setup.capture = capture;
