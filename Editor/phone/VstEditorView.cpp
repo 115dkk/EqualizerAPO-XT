@@ -59,6 +59,14 @@ PhoneIconButton* barButton(QWidget* bar, const QString& objectName, const QStrin
 	return button;
 }
 
+// Most editors are drawn for a desktop, wider than tall, and come out half as
+// large again on a phone's long side. A tall one keeps the window as it is.
+void turnFor(const QSize& editor)
+{
+	if (editor.width() > editor.height())
+		PhoneScreen::holdLandscape();
+}
+
 // Margins of what stands in the middle of the view instead of a picture, and
 // its widest.
 constexpr int NoticeMargin = 24;
@@ -200,14 +208,6 @@ void VstEditorView::dismiss()
 	PhoneScreen::releaseLandscape();
 	hide();
 	deleteLater();
-}
-
-// Most editors are drawn for a desktop, wider than tall, and come out half as
-// large again on a phone's long side. A tall one keeps the window as it is.
-void VstEditorView::turnFor(const QSize& editor)
-{
-	if (editor.width() > editor.height())
-		PhoneScreen::holdLandscape();
 }
 
 // Down the left side of a window wider than tall the bar leaves the picture the

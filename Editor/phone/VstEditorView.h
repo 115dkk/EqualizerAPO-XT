@@ -47,7 +47,6 @@ private:
 	void setState(State next);
 	void fail(const QString& message);
 	void sourceGone();
-	void turnFor(const QSize& editor);
 	void layBar(bool upright);
 	void place();
 	void dress();
