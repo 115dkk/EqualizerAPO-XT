@@ -9,6 +9,7 @@
 // restores these exact bytes through the same host, which already supplies a
 // parameter-state format for chunk-less VST2 plug-ins. Failed loads never replace
 // the state the caller supplied (or the last successful readback).
+#include "VSTBusVerdict.h"
 #include "VstCardBackend.h"
 #include "VstEditorExchange.h"
 #include "VstEditorPanel.h"
