@@ -20,7 +20,7 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
   send its picture and take pointer and key input for it; the screen that shows
   it in the app comes separately. Nothing changes for Windows users: on Windows
   the host refuses these requests.
-  (#TBD)
+  ([#693](https://github.com/115dkk/EqualizerAPO-XT/pull/693))
 
 ## v2.113.0 — 2026-12-24
 
