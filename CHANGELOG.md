@@ -14,6 +14,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.116.0 — 2026-12-25
+
 - **Channel names now work on ASIO interfaces with many channels.** On an
   interface with more than 8 channels, a line such as `Copy: C=L LFE=R SL=L SR=R`
   copied nothing, because its channels could only be called `1`, `2`, `3` and so
