@@ -288,6 +288,9 @@ jobs:
           key: android-vst-runtime-inputs-${{ hashFiles('android/runtime/runtime.lock.json', 'android/vst-audio.lock') }}
           restore-keys: android-vst-runtime-inputs-
 
+      # Wine's win32u needs the FreeType, Fontconfig and EGL headers to load
+      # those libraries later. Mesa links LLVM statically, so the runtime needs
+      # no LLVM library; LLVM's own archives name the other -dev packages here.
       # bison and flex generate Wine's parsers; MinGW builds the relay, the
       # one Windows program this checkout owns. The fetch step has rustup
       # install the Rust release the pinned worker source names.
@@ -297,8 +300,12 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update > /dev/null
-          sudo apt-get install -y --no-install-recommends bison flex gcc-mingw-w64-x86-64 patch dpkg-dev xz-utils > /dev/null
-          for tool in gcc make bison flex patch dpkg-deb x86_64-w64-mingw32-gcc rustup cargo; do
+          sudo apt-get install -y --no-install-recommends bison flex gcc-mingw-w64-x86-64 patch dpkg-dev xz-utils \
+            libfreetype-dev libfontconfig-dev libegl-dev libgl-dev \
+            ninja-build python3-mako python3-yaml python3-packaging llvm-20-dev libpolly-20-dev \
+            libdrm-dev libzstd-dev zlib1g-dev libxml2-dev libedit-dev libncurses-dev libffi-dev \
+            libcurl4-openssl-dev > /dev/null
+          for tool in gcc make bison flex patch dpkg-deb x86_64-w64-mingw32-gcc rustup cargo ninja llvm-config-20; do
             command -v "$tool" > /dev/null || { echo "::error::$tool is missing from the runner"; exit 1; }
           done
           gcc --version | head -1
@@ -331,7 +338,11 @@ jobs:
               assert open('runtime.size').read() == f'{size}\n', 'runtime.size is not the unpacked size'
               for required in ('manifest.json', 'links.tsv', 'licenses/README.md', 'runtime/files/worker',
                                'runtime/files/lib/libc.so.6', 'runtime-win/files/wineserver-image',
+                               'runtime/files/lib/libEGL.so.1', 'runtime-win/files/fonts.conf',
+                               'wine-prefix/machine-registry.txt', 'wine-prefix/user-registry.txt',
                                'runtime-win/files/lib/wine/aarch64-unix/ntdll.so',
+                               'runtime-win/files/lib/wine/aarch64-unix/win32u.so',
+                               'runtime-win/files/lib/wine/aarch64-windows/explorer.exe',
                                'runtime-win/files/lib/wine/aarch64-windows/libarm64ecfex.dll',
                                'wine-prefix/drive_c/app/H.exe', 'wine-prefix/drive_c/relay2.exe'):
                   assert required in names, f'{required} is not in the runtime'

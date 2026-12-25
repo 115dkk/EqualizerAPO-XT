@@ -185,11 +185,15 @@ internal object VstRuntimeFiles {
                     createLinks(incoming)
                     directory(File(incoming, "home"))
                     directory(File(incoming, "tmp"))
-                    val registryText = registryText(registry())
+                    val prefix = File(incoming, "wine-prefix")
+                    val registryText = registryText(registry()) + File(prefix, "machine-registry.txt").readText()
                     val registryFile = File(incoming, "wine-prefix/system.reg")
                     // These are generated locally, never supplied by the archive or its links.
                     if (Files.exists(registryFile.toPath(), NOFOLLOW_LINKS)) throw Invalid()
                     write(registryFile, registryText.toByteArray(Charsets.UTF_8))
+                    val userRegistry = File(prefix, "user.reg")
+                    if (Files.exists(userRegistry.toPath(), NOFOLLOW_LINKS)) throw Invalid()
+                    write(userRegistry, File(prefix, "user-registry.txt").readBytes())
                     val destination = File(incoming, plugins)
                     if (Files.exists(destination.toPath(), NOFOLLOW_LINKS)) throw Invalid()
                     val old = runtimeDirectories(root).map { File(it, plugins) }

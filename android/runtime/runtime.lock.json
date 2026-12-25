@@ -856,7 +856,6 @@
     {"path": "usr/lib/wine/aarch64-unix/nsiproxy.so", "destination": "runtime-win/files/lib/wine/aarch64-unix/nsiproxy.so", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-unix/opengl32.so", "destination": "runtime-win/files/lib/wine/aarch64-unix/opengl32.so", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-unix/secur32.so", "destination": "runtime-win/files/lib/wine/aarch64-unix/secur32.so", "step": "wine"},
-    {"path": "usr/lib/wine/aarch64-unix/win32u.so", "destination": "runtime-win/files/lib/wine/aarch64-unix/win32u.so", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-unix/wined3d.so", "destination": "runtime-win/files/lib/wine/aarch64-unix/wined3d.so", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-unix/winex11.so", "destination": "runtime-win/files/lib/wine/aarch64-unix/winex11.so", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-unix/winspool.so", "destination": "runtime-win/files/lib/wine/aarch64-unix/winspool.so", "step": "wine"},
@@ -866,12 +865,15 @@
     {"path": "usr/lib/wine/aarch64-windows/avrt.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/avrt.dll", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/bcrypt.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/bcrypt.dll", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/bcryptprimitives.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/bcryptprimitives.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/cabinet.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/cabinet.dll", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/cfgmgr32.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/cfgmgr32.dll", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/cmd.exe", "destination": "runtime-win/files/lib/wine/aarch64-windows/cmd.exe", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/combase.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/combase.dll", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/comctl32.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/comctl32.dll", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/comdlg32.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/comdlg32.dll", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/coml2.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/coml2.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/concrt140.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/concrt140.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/credui.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/credui.dll", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/crypt32.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/crypt32.dll", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/cryptbase.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/cryptbase.dll", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/cryptsp.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/cryptsp.dll", "step": "wine"},
@@ -881,32 +883,46 @@
     {"path": "usr/lib/wine/aarch64-windows/d3d10_1.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/d3d10_1.dll", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/d3d10core.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/d3d10core.dll", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/d3d11.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/d3d11.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/d3d9.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/d3d9.dll", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/d3dcompiler_47.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/d3dcompiler_47.dll", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/dbghelp.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/dbghelp.dll", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/dcomp.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/dcomp.dll", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/dhcpcsvc.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/dhcpcsvc.dll", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/dnsapi.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/dnsapi.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/dsound.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/dsound.dll", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/dwmapi.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/dwmapi.dll", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/dwrite.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/dwrite.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/dxcore.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/dxcore.dll", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/dxgi.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/dxgi.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/explorer.exe", "destination": "runtime-win/files/lib/wine/aarch64-windows/explorer.exe", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/gdi32.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/gdi32.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/gdiplus.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/gdiplus.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/glu32.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/glu32.dll", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/hid.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/hid.dll", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/iertutil.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/iertutil.dll", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/imm32.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/imm32.dll", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/iphlpapi.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/iphlpapi.dll", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/kernel32.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/kernel32.dll", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/kernelbase.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/kernelbase.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/ksuser.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/ksuser.dll", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/mmdevapi.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/mmdevapi.dll", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/mpr.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/mpr.dll", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/msacm32.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/msacm32.dll", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/msacm32.drv", "destination": "runtime-win/files/lib/wine/aarch64-windows/msacm32.drv", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/msftedit.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/msftedit.dll", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/msimg32.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/msimg32.dll", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/msv1_0.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/msv1_0.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/msvcp100.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/msvcp100.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/msvcp110.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/msvcp110.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/msvcp120.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/msvcp120.dll", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/msvcp140.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/msvcp140.dll", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/msvcp140_1.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/msvcp140_1.dll", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/msvcp140_2.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/msvcp140_2.dll", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/msvcp140_atomic_wait.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/msvcp140_atomic_wait.dll", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/msvcp_win.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/msvcp_win.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/msvcr100.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/msvcr100.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/msvcr110.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/msvcr110.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/msvcr120.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/msvcr120.dll", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/msvcrt.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/msvcrt.dll", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/mswsock.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/mswsock.dll", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/netapi32.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/netapi32.dll", "step": "wine"},
@@ -917,12 +933,14 @@
     {"path": "usr/lib/wine/aarch64-windows/ole32.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/ole32.dll", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/oleacc.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/oleacc.dll", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/oleaut32.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/oleaut32.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/oledlg.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/oledlg.dll", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/opengl32.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/opengl32.dll", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/powrprof.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/powrprof.dll", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/profapi.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/profapi.dll", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/propsys.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/propsys.dll", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/psapi.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/psapi.dll", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/reg.exe", "destination": "runtime-win/files/lib/wine/aarch64-windows/reg.exe", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/riched20.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/riched20.dll", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/rpcrt4.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/rpcrt4.dll", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/rtworkq.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/rtworkq.dll", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/sechost.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/sechost.dll", "step": "wine"},
@@ -930,6 +948,7 @@
     {"path": "usr/lib/wine/aarch64-windows/setupapi.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/setupapi.dll", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/shcore.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/shcore.dll", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/shell32.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/shell32.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/shfolder.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/shfolder.dll", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/shlwapi.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/shlwapi.dll", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/sspicli.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/sspicli.dll", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/ucrtbase.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/ucrtbase.dll", "step": "wine"},
@@ -937,6 +956,8 @@
     {"path": "usr/lib/wine/aarch64-windows/user32.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/user32.dll", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/userenv.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/userenv.dll", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/usp10.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/usp10.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/uxtheme.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/uxtheme.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/vcomp140.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/vcomp140.dll", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/vcruntime140.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/vcruntime140.dll", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/vcruntime140_1.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/vcruntime140_1.dll", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/version.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/version.dll", "step": "wine"},
@@ -954,9 +975,13 @@
     {"path": "usr/lib/wine/aarch64-windows/winmm.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/winmm.dll", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/winspool.drv", "destination": "runtime-win/files/lib/wine/aarch64-windows/winspool.drv", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/wintrust.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/wintrust.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/wldap32.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/wldap32.dll", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/wow64.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/wow64.dll", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/wow64win.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/wow64win.dll", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/ws2_32.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/ws2_32.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/wsock32.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/wsock32.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/wtsapi32.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/wtsapi32.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/xmllite.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/xmllite.dll", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/xtajit64.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/xtajit64.dll", "step": "wine"},
     {"path": "usr/share/doc/hangover-wine/copyright", "destination": "licenses/wine-binary/copyright", "step": "licenses"},
     {"path": "usr/share/wine/fonts/coue1255.fon", "destination": "runtime-win/files/share/wine/fonts/coue1255.fon", "step": "wine"},
@@ -1130,6 +1155,79 @@
    "source": {
     "url": "https://github.com/AndreRH/wine/archive/3ea3a14941b6a122b892c84141ce9662c008081e.tar.gz",
     "revision": "3ea3a14941b6a122b892c84141ce9662c008081e"
+   }
+  },
+  {
+   "id": "libdrm2",
+   "file": "libdrm2_2.4.125-1ubuntu0.1~24.04.2_arm64.deb",
+   "urls": [
+    "https://ports.ubuntu.com/ubuntu-ports/pool/main/libd/libdrm/libdrm2_2.4.125-1ubuntu0.1~24.04.2_arm64.deb",
+    "https://launchpad.net/ubuntu/+archive/primary/+files/libdrm2_2.4.125-1ubuntu0.1~24.04.2_arm64.deb"
+   ],
+   "sha256": "6ed8a3f9da5fdc36a289503341a608c21fb33b77acf1604c83265c3f70ca9018",
+   "kind": "deb",
+   "version": "2.4.125-1ubuntu0.1~24.04.2",
+   "package": "libdrm2",
+   "source": {
+    "url": "https://launchpad.net/ubuntu/+source/libdrm/2.4.125-1ubuntu0.1~24.04.2",
+    "revision": "2.4.125-1ubuntu0.1~24.04.2"
+   },
+   "license": "Per-file terms in licenses/ubuntu/libdrm2/copyright",
+   "members": [
+    {"path": "usr/lib/aarch64-linux-gnu/libdrm.so.2.125.0", "destination": "runtime/files/lib/libdrm.so.2", "step": "linux"},
+    {"path": "usr/share/doc/libdrm2/copyright", "destination": "licenses/ubuntu/libdrm2/copyright", "step": "licenses"}
+   ]
+  },
+  {
+   "id": "libzstd1",
+   "file": "libzstd1_1.5.5+dfsg2-2ubuntu0.1_arm64.deb",
+   "urls": [
+    "https://ports.ubuntu.com/ubuntu-ports/pool/main/libz/libzstd/libzstd1_1.5.5+dfsg2-2ubuntu0.1_arm64.deb",
+    "https://launchpad.net/ubuntu/+archive/primary/+files/libzstd1_1.5.5+dfsg2-2ubuntu0.1_arm64.deb"
+   ],
+   "sha256": "6d62f40da7c3602f0faf0d375954f4e18bdb99ce635943b5d7c664bec567fb19",
+   "kind": "deb",
+   "version": "1.5.5+dfsg2-2ubuntu0.1",
+   "package": "libzstd1",
+   "source": {
+    "url": "https://launchpad.net/ubuntu/+source/libzstd/1.5.5+dfsg2-2ubuntu0.1",
+    "revision": "1.5.5+dfsg2-2ubuntu0.1"
+   },
+   "license": "Per-file terms in licenses/ubuntu/libzstd1/copyright",
+   "members": [
+    {"path": "usr/lib/aarch64-linux-gnu/libzstd.so.1.5.5", "destination": "runtime/files/lib/libzstd.so.1", "step": "linux"},
+    {"path": "usr/share/doc/libzstd1/copyright", "destination": "licenses/ubuntu/libzstd1/copyright", "step": "licenses"}
+   ]
+  },
+  {
+   "id": "mesa-source",
+   "file": "mesa-25.2.8.tar.xz",
+   "urls": [
+    "https://archive.mesa3d.org/mesa-25.2.8.tar.xz"
+   ],
+   "sha256": "097842f3e49d996868b38688db87b006f7d4541e93ce86d2f341d8b3e7be7c93",
+   "kind": "source",
+   "links": "skip",
+   "version": "25.2.8",
+   "license": "MIT and the other terms in docs/license.rst; links LLVM (Apache-2.0 WITH LLVM-exception)",
+   "source": {
+    "url": "https://archive.mesa3d.org/mesa-25.2.8.tar.xz",
+    "revision": "25.2.8"
+   }
+  },
+  {
+   "id": "meson",
+   "file": "meson-1.9.1-py3-none-any.whl",
+   "urls": [
+    "https://files.pythonhosted.org/packages/9c/07/b48592d325cb86682829f05216e4efb2dc881762b8f1bafb48b57442307a/meson-1.9.1-py3-none-any.whl"
+   ],
+   "sha256": "f824ab770c041a202f532f69e114c971918ed2daff7ea56583d80642564598d0",
+   "kind": "zip",
+   "version": "1.9.1",
+   "license": "Apache-2.0 (build tool, not shipped)",
+   "source": {
+    "url": "https://github.com/mesonbuild/meson",
+    "revision": "1.9.1"
    }
   },
   {
