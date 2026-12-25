@@ -1174,6 +1174,21 @@
    }
   },
   {
+   "id": "meson",
+   "file": "meson-1.9.1-py3-none-any.whl",
+   "urls": [
+    "https://files.pythonhosted.org/packages/9c/07/b48592d325cb86682829f05216e4efb2dc881762b8f1bafb48b57442307a/meson-1.9.1-py3-none-any.whl"
+   ],
+   "sha256": "f824ab770c041a202f532f69e114c971918ed2daff7ea56583d80642564598d0",
+   "kind": "zip",
+   "version": "1.9.1",
+   "license": "Apache-2.0 (build tool, not shipped)",
+   "source": {
+    "url": "https://github.com/mesonbuild/meson",
+    "revision": "1.9.1"
+   }
+  },
+  {
    "id": "worker-source",
    "file": "vst-audio-e63607d4ea533377c2d9194a10ddc3ed10754582.tar.gz",
    "urls": [

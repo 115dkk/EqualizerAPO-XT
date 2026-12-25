@@ -485,25 +485,31 @@ class Builder:
         env = self.environment(part)
         flags = f'-ffile-prefix-map={source}=/usr/src/mesa -ffile-prefix-map={build}=/usr/src/mesa-build'
         env.update(CFLAGS=flags, CXXFLAGS=flags, LLVM_CONFIG=self.options.llvm_config)
+        # Mesa needs a newer Meson than the build machine packages.
+        tool = part / 'work/meson'
+        with zipfile.ZipFile(self.archive('meson')) as wheel:
+            wheel.extractall(tool)
+        env['PYTHONPATH'] = str(tool)
+        meson = [sys.executable, '-m', 'mesonbuild.mesonmain']
         native = part / 'work/native.ini'
         write(native, f"[binaries]\nllvm-config = '{self.options.llvm_config}'\n".encode())
-        run(['meson', 'setup', build, source, '--native-file', native, '--prefix', '/usr', '--libdir', 'lib',
+        run([*meson, 'setup', build, source, '--native-file', native, '--prefix', '/usr', '--libdir', 'lib',
              '--buildtype', 'release', '--wrap-mode', 'nodownload', '-Dplatforms=', '-Degl-native-platform=surfaceless',
              '-Dgallium-drivers=llvmpipe', '-Dvulkan-drivers=', '-Dllvm=enabled', '-Dshared-llvm=disabled',
              '-Dglx=disabled', '-Degl=enabled', '-Dgbm=disabled', '-Dglvnd=disabled', '-Dgles1=disabled', '-Dgles2=disabled',
              '-Dopengl=true', '-Dshader-cache=disabled', '-Dzstd=disabled', '-Dexpat=disabled', '-Dxmlconfig=disabled',
              '-Dvalgrind=disabled', '-Dlibunwind=disabled', '-Dlmsensors=disabled', '-Dvideo-codecs='], cwd=source, env=env)
-        run(['meson', 'compile', '-C', build, f'-j{self.options.jobs}'], cwd=source, env=env)
+        run([*meson, 'compile', '-C', build, f'-j{self.options.jobs}'], cwd=source, env=env)
         env['DESTDIR'] = str(install)
-        run(['meson', 'install', '-C', build, '--no-rebuild'], cwd=source, env=env)
+        run([*meson, 'install', '-C', build, '--no-rebuild'], cwd=source, env=env)
         library = install / 'usr/lib'
         for name in ('libEGL.so.1', 'libgallium-25.2.8.so'):
             destination = part / 'files/runtime/files/lib' / name
             destination.parent.mkdir(parents=True, exist_ok=True)
             run(['strip', '-s', '-o', destination, (library / name).resolve()], env=env)
             destination.chmod(0o644)
-        self.finish('mesa', part, {name: version([name, '--version']) for name in ('gcc', 'meson', 'ninja', 'strip')}
-                    | {'llvm': version([self.options.llvm_config, '--version'])})
+        self.finish('mesa', part, {name: version([name, '--version']) for name in ('gcc', 'ninja', 'strip')}
+                    | {'meson': self.inputs['meson']['version'], 'llvm': version([self.options.llvm_config, '--version'])})
 
     def worker(self):
         part = self.start('worker')
