@@ -17,7 +17,7 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
   채널을 만들어 쓰고 있었다면 이제 실제 출력으로 소리가 나가므로, 그 채널의
   이름을 다른 것으로 바꾸십시오.
   ([#696](https://github.com/115dkk/EqualizerAPO-XT/issues/696),
-  [#PRNUM](https://github.com/115dkk/EqualizerAPO-XT/pull/PRNUM))
+  [#697](https://github.com/115dkk/EqualizerAPO-XT/pull/697))
 
 ## v2.115.0 — 2026-12-25
 

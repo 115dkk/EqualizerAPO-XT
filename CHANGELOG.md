@@ -23,7 +23,7 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
   its own with one of these names, such as `Copy: C=1+2`, it now writes to the
   real output; give the made-up channel another name.
   ([#696](https://github.com/115dkk/EqualizerAPO-XT/issues/696),
-  [#PRNUM](https://github.com/115dkk/EqualizerAPO-XT/pull/PRNUM))
+  [#697](https://github.com/115dkk/EqualizerAPO-XT/pull/697))
 
 ## v2.115.0 — 2026-12-25
 
