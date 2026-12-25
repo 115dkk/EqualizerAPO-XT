@@ -14,6 +14,15 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+- **You can now use a Windows plug-in's own editor on a phone.** On Android you
+  could only change a Windows plug-in through a list of sliders. The VST card
+  now has Open panel, which shows the panel the plug-in's maker designed. One
+  finger works as the mouse: tap a switch, drag a knob. Two fingers zoom in on
+  small controls and move the picture without touching any of them, and a tap
+  with two fingers is a right click. The parameter list is still there, beside
+  Open panel and in the bar above the panel.
+  ([#TBD](https://github.com/115dkk/EqualizerAPO-XT/pull/TBD))
+
 - **The engine host can hand a plug-in's own editor to the Android version.**
   Until now the Android version could only list and set the parameters of a
   Windows plug-in. The engine host it runs can now open the plug-in's editor,

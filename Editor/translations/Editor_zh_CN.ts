@@ -5447,6 +5447,29 @@ Change the file permissions or copy the files to the config directory.</source>
     </message>
 </context>
 <context>
+    <name>VstEditorView</name>
+    <message>
+        <location filename="../phone/VstEditorView.cpp" line="87"/>
+        <source>Fit to screen</source>
+        <translation>适应屏幕</translation>
+    </message>
+    <message>
+        <location filename="../phone/VstEditorView.cpp" line="89"/>
+        <source>Keyboard</source>
+        <translation>键盘</translation>
+    </message>
+    <message>
+        <location filename="../phone/VstEditorView.cpp" line="204"/>
+        <source>The panel stopped working.</source>
+        <translation>面板已停止工作。</translation>
+    </message>
+    <message>
+        <location filename="../phone/VstEditorView.cpp" line="204"/>
+        <source>The panel could not be opened.</source>
+        <translation>无法打开面板。</translation>
+    </message>
+</context>
+<context>
     <name>VstParameterSheet</name>
     <message>
         <location filename="../phone/VstParameterSheet.cpp" line="169"/>

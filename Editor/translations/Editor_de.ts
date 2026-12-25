@@ -5449,6 +5449,29 @@ Change the file permissions or copy the files to the config directory.</source>
     </message>
 </context>
 <context>
+    <name>VstEditorView</name>
+    <message>
+        <location filename="../phone/VstEditorView.cpp" line="87"/>
+        <source>Fit to screen</source>
+        <translation>An Bildschirm anpassen</translation>
+    </message>
+    <message>
+        <location filename="../phone/VstEditorView.cpp" line="89"/>
+        <source>Keyboard</source>
+        <translation>Tastatur</translation>
+    </message>
+    <message>
+        <location filename="../phone/VstEditorView.cpp" line="204"/>
+        <source>The panel stopped working.</source>
+        <translation>Das Bedienfeld funktioniert nicht mehr.</translation>
+    </message>
+    <message>
+        <location filename="../phone/VstEditorView.cpp" line="204"/>
+        <source>The panel could not be opened.</source>
+        <translation>Das Bedienfeld konnte nicht geöffnet werden.</translation>
+    </message>
+</context>
+<context>
     <name>VstParameterSheet</name>
     <message>
         <location filename="../phone/VstParameterSheet.cpp" line="169"/>

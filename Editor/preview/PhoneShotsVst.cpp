@@ -16,6 +16,7 @@
 #include "Editor/widgets/cards/VSTBusVerdict.h"
 #include "Editor/widgets/cards/VstParameterPanel.h"
 #include "Editor/widgets/cards/VstPluginLibrary.h"
+#include "PreviewEditorSource.h"
 
 namespace PhoneShotsVst
 {
@@ -234,6 +235,12 @@ public:
 	{
 		return windowsPlugin != WindowsPlugin::Unavailable && openVstParameterPanel(parent, &source);
 	}
+	bool editorAvailable() const override { return windowsPlugin == WindowsPlugin::Editable && vstEditorPanelAvailable(); }
+	bool requestEditor(QWidget* parent) override
+	{
+		return editorAvailable() && openVstEditorPanel(parent, &editorSource, [this, parent]() { requestPanel(parent); });
+	}
+	PreviewEditorSource* editor() { return &editorSource; }
 	QList<VstParameterSource::Parameter> listedParameters() const { return source.parameters(); }
 	QString libraryPermissionWarning() const override { return {}; }
 	QString chunkPermissionWarning() override { return {}; }
@@ -252,6 +259,7 @@ private:
 	std::wstring chunk;
 	Parameters parameters;
 	PreviewParameterSource source;
+	PreviewEditorSource editorSource;
 };
 
 class PreviewLibrary final : public VstPluginLibrary
@@ -342,6 +350,11 @@ QList<VstParameterSource::Parameter> parameters()
 	if (!liveBackends.isEmpty())
 		return liveBackends.first()->listedParameters();
 	return listed();
+}
+
+PreviewEditorSource* editor()
+{
+	return liveBackends.isEmpty() ? nullptr : liveBackends.first()->editor();
 }
 
 VstPluginLibrary* library()

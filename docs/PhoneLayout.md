@@ -27,6 +27,7 @@ phone difference branches on it.
 | Window integration: shell, home and the files over it, menu, skin, knob range, language and file sheets, graph dock, scroll bars | `Editor/MainWindowParts/MainWindow.Phone.cpp` |
 | Reference rows (Include, Convolution, VST, Subwoofer routing) | `ReferenceCardView::setPhoneWidth`, one default for every skin |
 | VST parameter sheet (the POSIX `VstParameterPanel.h` functions) and plug-in sheet (the phone's Locate) | `Editor/phone/VstParameterSheet.*`, `Editor/phone/VstPluginSheet.*` |
+| A plug-in's own editor: the view with its bar (`openVstEditorPanel`), the picture and its input, what fingers on it mean, where the picture stands | `Editor/phone/VstEditorView.*`, `VstEditorCanvas.*`, `VstEditorGesture.*`, `VstEditorViewport.*` |
 
 The shell's own widgets paint themselves from `SkinTokens`, so they follow
 every skin and the Heritage presentation, which has no style sheet. The one
@@ -146,7 +147,8 @@ window raises back under itself (`BottomSheet::eventFilter`).
 Every viewport of the shell that scrolls (the card list, the sheets, every
 list of the filter picker, the Send card's routing board) goes through
 `PhoneScroll::enable`. It grabs Qt's mouse-button gesture, not the touch
-gesture. Nothing in the shell takes touch events, so Qt turns each touch
+gesture. Nothing in the shell takes touch events apart from the picture of a
+plug-in's editor (see 'A plug-in's own editor' below), so Qt turns each touch
 into mouse events, and only the mouse-button gesture holds a press back
 until the finger rests or lifts, and sends the control a release far away
 from it once a drag starts. Under the touch gesture, which the list and the
@@ -294,6 +296,53 @@ request. With `--touch-gesture` the column and the
 list grab the touch gesture with Qt's defaults instead, the shell's setup
 before `PhoneScroll`; the scenarios that drag across a control fail then.
 
+## A plug-in's own editor
+
+The engine host can show the editor window of a Windows plug-in as pictures
+(`VstEditorSource` in `Editor/widgets/cards/VstEditorPanel.h`). Where the
+card's backend says so (`VstCardBackend::editorAvailable`), the VST card
+offers Open panel beside Parameters, and a tap on the plug-in's name opens
+the editor instead of the parameters. `VstEditorView` covers the window as a
+sheet does. Its bar holds the way back with the plug-in's name, Keyboard and
+Parameters, and Fit to screen while the picture is zoomed. That button
+stands before the other two, so they stay where they are when it appears.
+
+The picture is asked for at twice the plug-in's own size on a screen with a
+pixel ratio of 2 or more, and at its own size otherwise. It starts fitted:
+all of it, centred, at most 2 device pixels per canvas pixel. A drawing made
+for a mouse has controls 10 to 20 px tall, so zooming has to be easy and must
+never turn a knob:
+
+| Fingers | What the plug-in gets |
+| --- | --- |
+| One finger | The left button, where the finger landed. The press is held back for 60 ms or 6 px of travel, since a second finger may follow. A drag goes on outside the picture |
+| Two fingers | Nothing. The picture zooms (from fitted to 4 device pixels per canvas pixel) and pans with them |
+| A second finger during a drag | The button is released where it was last sent; then the two fingers zoom |
+| A tap with two fingers, both down and up within 250 ms and moved less than 12 px | A right click between them |
+
+After two fingers nothing is sent until every finger is up. While the two may
+still be a tap the picture keeps still, so a zoom starts after 12 px of
+travel or 250 ms. A tap whose second finger lands after the first has already
+pressed is a click and no right click. A mouse maps directly, its wheel
+included.
+
+The picture stays inside the editor's edges, and the canvas pixel in the
+middle of the view stays there when the phone is turned. A menu that opens
+past the editor's edge makes the canvas larger. The picture then moves just
+far enough to show the menu's end, without pushing the pressed spot out of
+view, and goes back when the menu closes. It waits for the finger to lift:
+moved under a finger, the plug-in would see a drag to another entry.
+
+Keys reach the plug-in only while the bar's Keyboard is on: text as it is
+committed, and Backspace, Enter, Tab, Escape, the arrows, Delete, Home and
+End as keys. Back puts the keyboard away first and then closes the view.
+With the keyboard away Escape closes the view too. No key reaches a shortcut
+of the window underneath.
+
+`VstEditorGesture` and `VstEditorViewport` know neither Qt nor the time, and
+`EditorLogicTests` pins their rules. The touch check drives them through the
+view (the `editor_` scenarios).
+
 ## Rendering the gallery
 
 Inside the build container, with a fresh `XDG_CONFIG_HOME`:
@@ -326,7 +375,10 @@ checked, `_plugins_consent` is the question before the runtime is unpacked
 Besides the ordinary plug-in (`No`), `setWindowsPlugin` stages the card
 of a Windows plug-in in two states. `Editable` is the card once the
 Windows engine host has opened an edit session: `_vstcard_windows` shows
-it on the main view, loaded and with its Parameters action, and
+it on the main view, loaded and with its Open panel and Parameters actions,
+the `_editor_` scenes the plug-in's own editor (opening, fitted, with a list
+open past its lower edge, on its side, zoomed with two fingers, failed; the
+stand-in plug-in is `preview/PreviewEditorSource`), and
 `_vstparams_windows` the parameter sheet that action opens, with a
 reverb's parameters as that host reports them (the plug-in's own text for
 each value with its unit, a long text that elides, and one read-only level
@@ -390,6 +442,8 @@ With `PHONE_METRICS=1` in the environment the run also prints a
 header, buttons, fields and frame, and the gaps above its highest and under
 its lowest body control), and `PHONE_CARDS_ONLY=1` renders only `_main` and `_cards` per
 skin and mode.
+`PHONE_PLUGINS_ONLY=1` renders `_main`, `_cards` and the scenes of Linux and
+Windows plug-ins.
 
 Qt for Android reports a logical DPI of 72 where Windows and the host
 report 96, and a widget resolves point sizes at its screen's logical DPI,

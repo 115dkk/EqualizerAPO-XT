@@ -102,6 +102,8 @@
         <file>icons/modern/folder-new.svg</file>
         <file>icons/modern/view-list.svg</file>
         <file>icons/modern/view-detail.svg</file>
+        <file>icons/modern/keyboard.svg</file>
+        <file>icons/modern/zoom-fit.svg</file>
         <file>icons/modern/cut.svg</file>
         <file>icons/modern/copy.svg</file>
         <file>icons/modern/paste.svg</file>
