@@ -14,6 +14,9 @@ internal object ProcessingPaths {
     @Volatile private var directories: Directories? = null
     @Volatile private var mismatch: String? = null
 
+    /** One line the Wine host filters write: instances, delivered and missed blocks. */
+    fun hostStatus(context: Context) = File(context.cacheDir, "vst-winehost-status.txt")
+
     @Synchronized
     fun prepare(context: Context): Directories {
         mismatch?.let { error(it) }
@@ -29,6 +32,10 @@ internal object ProcessingPaths {
         Os.setenv("EAPO_XT_FFTW_WISDOM_DIR", paths.wisdom, true)
         val plugins = File(context.filesDir, "plugins")
         check(plugins.isDirectory || plugins.mkdirs()) { "Cannot create plug-in directory" }
+        val processing = Application.getProcessName() == "${context.packageName}:processing"
+        // The cards write a library relative to this folder; the engine that plays the sound
+        // reads it from there. The Editor resolves its cards' files itself.
+        if (processing) Os.setenv("EAPO_XT_VST_PLUGIN_DIR", plugins.canonicalPath, true)
         val worker = File(context.applicationInfo.nativeLibraryDir, VstSelfTest.workerName)
         if (worker.isFile) Os.setenv("EAPO_XT_VST_WORKER", worker.absolutePath, true)
         // The runtime for Linux and Windows plug-ins, when the package carries one. The variables
@@ -38,7 +45,6 @@ internal object ProcessingPaths {
         if (runtimeId != null) {
             val native = context.applicationInfo.nativeLibraryDir
             val runtime = VstRuntime.directory(context, runtimeId).absolutePath
-            val processing = Application.getProcessName() == "${context.packageName}:processing"
             VstRuntime.prepare(context)
             Os.setenv("EAPO_XT_VST_GLIBC_LOADER", "$native/libvst_rtld.so", true)
             Os.setenv("EAPO_XT_VST_GLIBC_LIBRARY_DIR", "$runtime/runtime/files/lib", true)
@@ -46,7 +52,7 @@ internal object ProcessingPaths {
             Os.setenv("EAPO_XT_WINE_HOST_NATIVE", native, true)
             Os.setenv("EAPO_XT_WINE_HOST_PAYLOAD", runtime, true)
             if (processing) {
-                Os.setenv("EAPO_XT_WINE_HOST_STATUS", File(context.cacheDir, "vst-winehost-status.txt").absolutePath, true)
+                Os.setenv("EAPO_XT_WINE_HOST_STATUS", hostStatus(context).absolutePath, true)
                 var wasReady = VstRuntime.current == VstRuntime.State.Ready
                 VstRuntime.addListener {
                     val ready = VstRuntime.current == VstRuntime.State.Ready

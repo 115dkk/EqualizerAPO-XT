@@ -447,6 +447,29 @@ TEST_CASE(WineHostTests, factoryRejectsInvalidModulesBeforeStartingAHost)
 		"a Windows plug-in still belongs to Wine when the runtime is unconfigured");
 }
 
+TEST_CASE(WineHostTests, relativeLibraryIsTakenFromThePluginFolder)
+{
+	using namespace test::pluginFolder;
+	Fixture fixture;
+	writeBytes(fixture.plugin, pe("GetPluginFactory"));
+	fs::create_directories(fixture.root / "plugins");
+	// What the card writes: relative to the plug-ins folder, which is not where
+	// the Windows plug-ins are.
+	const std::wstring written = L"Library \"../" + text::fromUtf8(
+		fs::relative(fixture.plugin, fixture.root).generic_string()) + L"\"";
+	const auto kindWith = [&](const char* folder)
+	{
+		EnvironmentValue pluginFolder("EAPO_XT_VST_PLUGIN_DIR", folder);
+		VSTPluginFilterFactory factory;
+		std::wstring command = L"VSTPlugin";
+		std::wstring parameters = written;
+		const auto outcome = factory.createFilter(L"", command, parameters);
+		return outcome.filters.size() == 1 && dynamic_cast<WineHostVstFilter*>(outcome.filters.front().get());
+	};
+	harness.expect(kindWith((fixture.root / "plugins").c_str()), "the file is found from the plug-ins folder");
+	harness.expect(!kindWith(nullptr), "and not from the working directory");
+}
+
 TEST_CASE(WineHostTests, gainPluginThroughFactory)
 {
 	const auto childrenBefore = childProcesses();

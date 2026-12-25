@@ -14,6 +14,16 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+- **A plug-in chosen on the phone now changes the sound.** On Android, a plug-in
+  picked in a VST card looked fine and its values could be changed, but the sound
+  passed by it untouched: the part that processes the audio looked for the plug-in
+  file in the wrong folder. Cards you already have work after the update; there is
+  no need to choose the plug-in again.
+  ([#695](https://github.com/115dkk/EqualizerAPO-XT/pull/695))
+- **VST3 cards on the phone no longer report a rejected layout by mistake.** Every
+  VST3 plug-in with input and output on Auto showed the error, even when nothing
+  was wrong. ([#695](https://github.com/115dkk/EqualizerAPO-XT/pull/695))
+
 ## v2.114.0 — 2026-12-25
 
 - **The engine host can hand a plug-in's own editor to the Android version.**

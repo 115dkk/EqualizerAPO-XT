@@ -116,6 +116,10 @@ Both are kill switches for the field and the control arms of the
 - `EAPO_XT_LOG_DIR` is read by `services/logging/LoggingPosix.cpp` in the
   Android engine. It names the directory for user log files. When it is unset,
   the engine uses `TMPDIR`, then `/data/local/tmp` if `TMPDIR` is unset too.
+- `EAPO_XT_VST_PLUGIN_DIR` is read by `vst/VSTPluginPath.h` on Linux and
+  Android. It names the plug-ins folder, from which a relative `Library` of a
+  `VSTPlugin` line is taken. The Android app sets it in its processing process
+  only. Unset, a relative name is taken from the working directory.
 - `EAPO_XT_VST_WORKER` is read by `vst/isolated/IsolatedVstRuntime.cpp` in the
   Android engine, unless the host was given its locations in code. It names
   the `vst-audio-worker` executable the isolated VST host starts for a
