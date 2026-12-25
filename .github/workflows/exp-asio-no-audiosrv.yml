@@ -1,0 +1,54 @@
+name: Experiment - ASIO without the Windows Audio service
+on:
+  push:
+    branches: [ exp/asio-no-audiosrv ]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  probe:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch the released build and the probe
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 51832582314 -R $env:GITHUB_REPOSITORY -n EqualizerAPO-x64-avx2 -D product
+          gh run download 51832582314 -R $env:GITHUB_REPOSITORY -n capture-probes -D probes
+          Get-ChildItem product -Recurse -Include EqualizerAPOHost.exe,EqualizerAPOAsio.dll,*fftw*.dll,sndfile.dll | ForEach-Object FullName
+      - name: Probe with the service running, stopped, and with the endpoint builder stopped too
+        shell: pwsh
+        run: |
+          $probe = (Get-ChildItem probes -Recurse -Filter AsioProbe.exe | Select-Object -First 1).FullName
+          $hostExe = (Get-ChildItem product -Recurse -Filter EqualizerAPOHost.exe | Select-Object -First 1).FullName
+          $config = (Resolve-Path Tests\AsioProbe\probe-config.txt).Path
+          $env:PATH = "$(Split-Path $hostExe);$env:PATH"
+          function Show-Services { Get-Service audiosrv, AudioEndpointBuilder, MMCSS -ErrorAction SilentlyContinue | Format-Table Name, Status, StartType | Out-String | Write-Host }
+          $script:bad = 0
+          function Invoke-Probe($label) {
+            Write-Host "=== $label"
+            Show-Services
+            foreach ($type in "int32", "float64") {
+              & $probe --target fake --wrapper static --processor daemon --config $config --daemon $hostExe `
+                --endpoint EAPO.ASIO.probe.nosvc --frames 64 --periods 300 --sample-type $type `
+                --deadline-us 1000000 --max-late 0 --beyond-float32 2>&1 | Out-Host
+              Write-Host "RESULT [$label/$type] exit $LASTEXITCODE"
+              if ($LASTEXITCODE -ne 0) { $script:bad++ }
+            }
+            # A fresh host for the next state.
+            Get-Process EqualizerAPOHost -ErrorAction SilentlyContinue | Stop-Process -Force
+            Start-Sleep 2
+          }
+          Start-Service AudioEndpointBuilder; Start-Service audiosrv
+          Invoke-Probe "service running"
+          Set-Service audiosrv -StartupType Disabled
+          Stop-Service audiosrv -Force
+          Invoke-Probe "audiosrv disabled"
+          Set-Service AudioEndpointBuilder -StartupType Disabled
+          Stop-Service AudioEndpointBuilder -Force
+          Invoke-Probe "both disabled"
+          Show-Services
+          exit $script:bad
