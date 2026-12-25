@@ -43,7 +43,8 @@ struct VSTBusFacts
 	bool accepted = false;
 	// What engaged, read only for an accepted request with an Auto
 	// direction: the negotiated arrangement (nullopt when it is outside the
-	// config grammar) and the instance's channel count for each side.
+	// config grammar) and the instance's channel count for each side. Zero
+	// where the host does not report them (Android).
 	std::optional<VST3BusLayout> negotiatedInput;
 	std::optional<VST3BusLayout> negotiatedOutput;
 	int negotiatedInputChannels = 0;

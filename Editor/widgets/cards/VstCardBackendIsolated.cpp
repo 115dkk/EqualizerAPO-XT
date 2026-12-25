@@ -515,8 +515,15 @@ public:
 	}
 	QString libraryPermissionWarning() const override { return {}; }
 	QString chunkPermissionWarning() override { return {}; }
-	void negotiate(VSTBusFacts&, const std::optional<VST3BusContract>&,
-		const std::vector<std::wstring>&) override {}
+	void negotiate(VSTBusFacts& facts, const std::optional<VST3BusContract>& contract,
+		const std::vector<std::wstring>&) override
+	{
+		// The hosts run a plug-in on the channels of its line and pass the audio
+		// through when the line asks for a layout (WineHostVstFilter,
+		// IsolatedVstFilter). They do not report the buses, so the channel
+		// counts stay unknown.
+		facts.accepted = facts.negotiates() && !contract;
+	}
 
 	void replaceLibrary(const QString& writtenPath) override
 	{
