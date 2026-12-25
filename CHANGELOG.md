@@ -23,6 +23,9 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
   with two fingers is a right click. The parameter list is still there, beside
   Open panel and in the bar above the panel.
   ([#694](https://github.com/115dkk/EqualizerAPO-XT/pull/694))
+
+## v2.114.1 — 2026-12-25
+
 - **A plug-in chosen on the phone now changes the sound.** On Android, a plug-in
   picked in a VST card looked fine and its values could be changed, but the sound
   passed by it untouched: the part that processes the audio looked for the plug-in
