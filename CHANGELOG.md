@@ -14,6 +14,17 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+- **Channel names now work on ASIO interfaces with many channels.** On an
+  interface with more than 8 channels, a line such as `Copy: C=L LFE=R SL=L SR=R`
+  copied nothing, because its channels could only be called `1`, `2`, `3` and so
+  on. The first six are now also `L R C LFE SL SR`, in the order a 5.1 device
+  has them, and numbers keep working. Lines such as `Channel: L`, which these
+  interfaces used to skip, now take effect there too. If your configuration made up a channel of
+  its own with one of these names, such as `Copy: C=1+2`, it now writes to the
+  real output; give the made-up channel another name.
+  ([#696](https://github.com/115dkk/EqualizerAPO-XT/issues/696),
+  [#PRNUM](https://github.com/115dkk/EqualizerAPO-XT/pull/PRNUM))
+
 ## v2.115.0 — 2026-12-25
 
 - **You can now use a Windows plug-in's own editor on a phone.** On Android you

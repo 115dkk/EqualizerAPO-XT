@@ -416,7 +416,7 @@ Device: High Definition Audio Device Speakers; Benchmark
 ### Channel
 **문법:** `Channel: <채널 위치 1> <채널 위치 2> ...`
 
-이후의 일반 필터링 명령이 적용될 채널을 선택합니다. `Preamp`, `Filter`, `Delay`, `GraphicEQ`, `Convolution`, `VSTPlugin`, `Velvet`, `LoudnessCorrection` 등이 해당합니다. 채널을 명령 자체에 적는 `Copy`, `MultiConvolution`, `Hilbert`, `SubwooferRouting`은 각 명령의 규칙을 따릅니다. 위치는 식별자(1~3글자 약어)나 번호(1부터)로 줄 수 있습니다. 지원 구성은 아래와 같으며, 지원하지 않는 구성에서는 번호로만 선택할 수 있습니다. 여러 채널은 공백으로 구분합니다. 특수 위치 `all`은 모든 채널을 선택합니다. ASIO 스트림도 채널 수에서 같은 방식으로 이름을 정하며(2 → `L R`, 6 → 5.1, 8 → 7.1, 그 밖에는 번호), 엔진은 인터페이스의 모든 물리 채널을 보므로 응용 프로그램이 일부 채널만 열어도 이름이 밀리지 않습니다.
+이후의 일반 필터링 명령이 적용될 채널을 선택합니다. `Preamp`, `Filter`, `Delay`, `GraphicEQ`, `Convolution`, `VSTPlugin`, `Velvet`, `LoudnessCorrection` 등이 해당합니다. 채널을 명령 자체에 적는 `Copy`, `MultiConvolution`, `Hilbert`, `SubwooferRouting`은 각 명령의 규칙을 따릅니다. 위치는 식별자(1~3글자 약어)나 번호(1부터)로 줄 수 있습니다. 지원 구성은 아래와 같으며, 지원하지 않는 구성에서는 번호로만 선택할 수 있습니다. 여러 채널은 공백으로 구분합니다. 특수 위치 `all`은 모든 채널을 선택합니다. ASIO 스트림도 채널 수에서 같은 방식으로 이름을 정하며(2 → `L R`, 6 → 5.1, 8 → 7.1, 8개 초과 → `L R C LFE SL SR` 다음에 7번부터 번호), 엔진은 인터페이스의 모든 물리 채널을 보므로 응용 프로그램이 일부 채널만 열어도 이름이 밀리지 않습니다. 채널이 8개보다 많은 인터페이스에서는 `RL RR`이 `SL SR`과 동일한 채널(5번과 6번)을 가리키므로, 7번과 8번은 번호로 쓰십시오.
 
 | 구성 | L | R | C | LFE | RL | RR | RC | SL | SR |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
