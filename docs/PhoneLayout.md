@@ -28,6 +28,7 @@ phone difference branches on it.
 | Reference rows (Include, Convolution, VST, Subwoofer routing) | `ReferenceCardView::setPhoneWidth`, one default for every skin |
 | VST parameter sheet (the POSIX `VstParameterPanel.h` functions) and plug-in sheet (the phone's Locate) | `Editor/phone/VstParameterSheet.*`, `Editor/phone/VstPluginSheet.*` |
 | A plug-in's own editor: the view with its bar (`openVstEditorPanel`), the picture and its input, what fingers on it mean, where the picture stands | `Editor/phone/VstEditorView.*`, `VstEditorCanvas.*`, `VstEditorGesture.*`, `VstEditorViewport.*` |
+| The screen on its side for a view that asks (`holdLandscape`, `releaseLandscape`) | `Editor/phone/PhoneScreen.h`, `AndroidPhoneScreen.cpp`, `PhoneScreenNone.cpp`, `ScreenBridge.kt` |
 
 The shell's own widgets paint themselves from `SkinTokens`, so they follow
 every skin and the Heritage presentation, which has no style sheet. The one
@@ -306,6 +307,14 @@ the editor instead of the parameters. `VstEditorView` covers the window as a
 sheet does. Its bar holds the way back with the plug-in's name, Keyboard and
 Parameters, and Fit to screen while the picture is zoomed. That button
 stands before the other two, so they stay where they are when it appears.
+
+An editor wider than tall, as most are, turns the window to landscape as
+soon as its size is known and hides the system bars until a swipe from the
+edge (`PhoneScreen`, `ScreenBridge.kt`). Closing the view gives back the
+orientation the window had asked for before, and the bars. A tall editor
+leaves the window as it is. In a window wider than tall, turned by the view
+or by hand, the bar stands down the left side without the name, so the
+picture gets the whole height.
 
 The picture is asked for at twice the plug-in's own size on a screen with a
 pixel ratio of 2 or more, and at its own size otherwise. It starts fitted:

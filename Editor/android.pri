@@ -9,6 +9,9 @@ SOURCES += phone/AndroidProcessingControl.cpp
 # The app updates itself from the published betas (UpdateBridge.kt).
 SOURCES -= phone/AppUpdatesNone.cpp
 SOURCES += phone/AndroidAppUpdates.cpp
+# The window can turn here (ScreenBridge.kt).
+SOURCES -= phone/PhoneScreenNone.cpp
+SOURCES += phone/AndroidPhoneScreen.cpp
 HEADERS += phone/AndroidProcessingControl.h
 
 # ProcessingApplication loads the session before Qt constructs any FilterEngine.

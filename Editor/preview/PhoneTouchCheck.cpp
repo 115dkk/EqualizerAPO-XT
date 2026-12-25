@@ -40,6 +40,7 @@
 #include "Editor/helpers/EditorSettingsStore.h"
 #include "Editor/phone/BottomSheet.h"
 #include "Editor/phone/PhoneLayout.h"
+#include "Editor/phone/PhoneScreen.h"
 #include "Editor/phone/PhonePicker.h"
 #include "Editor/phone/PhoneScroll.h"
 #include "Editor/phone/VstEditorCanvas.h"
@@ -1270,7 +1271,9 @@ void checkEditorZoom()
 			.arg(hidden ? QStringLiteral("hidden") : QStringLiteral("shown"),
 				fit != nullptr && fit->isVisible() ? QStringLiteral("shown") : QStringLiteral("hidden")));
 	{
-		// The phone turned on its side.
+		// The phone turned on its side. The editor, wider than tall, asked for
+		// it as soon as its size was known.
+		report(QStringLiteral("editor_asks_for_landscape"), PhoneScreen::landscapeHeld(), QString());
 		editor.window.resize(Height, Width);
 		QTest::qWait(30);
 		const double moved = (editor.middle() - before).manhattanLength();
@@ -1329,6 +1332,7 @@ void checkEditorKeys()
 	editor.key(Qt::Key_Back);
 	QTest::qWait(30);
 	const bool gone = editor.view() == nullptr;
+	report(QStringLiteral("editor_gives_screen_back"), !PhoneScreen::landscapeHeld(), QString());
 	report(QStringLiteral("editor_back"), stays && gone && editor.source.stops == 1 && editor.backs == 0,
 		QStringLiteral("first Back keeps the view %1, second closes it %2, stopped %3 times, window saw Back %4 times")
 			.arg(yesNo(stays), yesNo(gone)).arg(editor.source.stops).arg(editor.backs));

@@ -9,7 +9,7 @@
 
 #include <QApplication>
 #include <QCoreApplication>
-#include <QHBoxLayout>
+#include <QBoxLayout>
 #include <QKeyEvent>
 #include <QLabel>
 #include <QMouseEvent>
@@ -22,6 +22,7 @@
 #include "Editor/widgets/cards/VstEditorPanel.h"
 #include "PhoneAppBar.h"
 #include "PhoneLayout.h"
+#include "PhoneScreen.h"
 #include "PhoneStyle.h"
 #include "VstEditorCanvas.h"
 
@@ -32,7 +33,8 @@ const SkinTokens& activeTokens()
 	return SkinManager::instance()->tokens();
 }
 
-// The app bar's ground.
+// The app bar's ground, with its line towards the picture: under a bar across
+// the top, at the right of one down the side.
 class EditorBar : public QWidget
 {
 public:
@@ -43,7 +45,8 @@ protected:
 	{
 		QPainter painter(this);
 		painter.fillRect(rect(), QColor(activeTokens().surface));
-		painter.fillRect(QRect(0, height() - 1, width(), 1), QColor(activeTokens().border));
+		painter.fillRect(height() > width() ? QRect(width() - 1, 0, 1, height()) : QRect(0, height() - 1, width(), 1),
+			QColor(activeTokens().border));
 	}
 };
 
@@ -69,28 +72,28 @@ VstEditorView::VstEditorView(QWidget* window, VstEditorSource* source, std::func
 	setAttribute(Qt::WA_OpaquePaintEvent);
 	setFocusPolicy(Qt::StrongFocus);
 
-	const QString name = source->title();
+	name = source->title();
 	const QString parameters = QCoreApplication::translate("VSTCardEditor", "Parameters");
 	bar = new EditorBar(this);
 	bar->setObjectName(QStringLiteral("VstEditorBar"));
-	auto* row = new QHBoxLayout(bar);
-	row->setContentsMargins(4, 4, 4, 4);
-	row->setSpacing(0);
+	barLayout = new QBoxLayout(QBoxLayout::LeftToRight, bar);
+	barLayout->setContentsMargins(4, 4, 4, 4);
+	barLayout->setSpacing(0);
 	title = new PhoneTitleButton(bar);
 	title->setLocation(name, true, false);
 	title->setToolTip(name);
 	title->setAccessibleName(QCoreApplication::translate("PhoneAppBar", "Back from %1").arg(name));
 	connect(title, &QAbstractButton::clicked, this, &VstEditorView::dismiss);
-	row->addWidget(title, 1);
+	barLayout->addWidget(title, 1);
 	// It comes and goes with the zoom, so it stands before the others: they
 	// keep their places, and the name gives way.
 	fitButton = barButton(bar, QStringLiteral("VstEditorFitButton"), tr("Fit to screen"));
-	row->addWidget(fitButton);
+	barLayout->addWidget(fitButton);
 	keyboardButton = barButton(bar, QStringLiteral("VstEditorKeyboardButton"), tr("Keyboard"));
-	row->addWidget(keyboardButton);
+	barLayout->addWidget(keyboardButton);
 	parametersButton = barButton(bar, QStringLiteral("VstEditorParametersButton"), parameters);
 	parametersButton->setVisible(static_cast<bool>(this->showParameters));
-	row->addWidget(parametersButton);
+	barLayout->addWidget(parametersButton);
 
 	canvas = new VstEditorCanvas(source, this);
 	canvas->setAccessibleName(name);
@@ -132,6 +135,10 @@ VstEditorView::VstEditorView(QWidget* window, VstEditorSource* source, std::func
 		});
 	}
 
+	connect(source, &VstEditorSource::opened, this, [this]() {
+		if (this->source != nullptr)
+			turnFor(this->source->editorSize());
+	});
 	connect(source, &VstEditorSource::canvasChanged, this, [this]() {
 		if (state == State::Opening && this->source != nullptr && !this->source->canvas().isNull())
 			setState(State::Shown);
@@ -165,6 +172,8 @@ VstEditorView::~VstEditorView()
 		source->disconnect(this);
 		source->stop();
 	}
+	if (!closing)
+		PhoneScreen::releaseLandscape();
 }
 
 void VstEditorView::open()
@@ -188,8 +197,41 @@ void VstEditorView::dismiss()
 		source->disconnect(canvas);
 		source->stop();
 	}
+	PhoneScreen::releaseLandscape();
 	hide();
 	deleteLater();
+}
+
+// Most editors are drawn for a desktop, wider than tall, and come out half as
+// large again on a phone's long side. A tall one keeps the window as it is.
+void VstEditorView::turnFor(const QSize& editor)
+{
+	if (editor.width() > editor.height())
+		PhoneScreen::holdLandscape();
+}
+
+// Down the left side of a window wider than tall the bar leaves the picture the
+// whole height, which is what a phone on its side is short of. Its name has no
+// room there and goes; the arrow stays at the top.
+void VstEditorView::layBar(bool upright)
+{
+	const QBoxLayout::Direction direction = upright ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight;
+	if (barLayout->direction() == direction)
+		return;
+	barLayout->setDirection(direction);
+	title->setLocation(upright ? QString() : name, true, false);
+	barLayout->setStretchFactor(title, upright ? 0 : 1);
+	if (upright)
+	{
+		title->setFixedSize(PhoneLayout::TouchTarget, PhoneLayout::TouchTarget);
+		barLayout->insertStretch(1, 1);
+	}
+	else
+	{
+		title->setMinimumSize(0, 0);
+		title->setMaximumSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX);
+		delete barLayout->takeAt(1);
+	}
 }
 
 // The source must not be touched again.
@@ -231,8 +273,12 @@ void VstEditorView::place()
 	QMargins inset = handle != nullptr ? handle->safeAreaMargins() : QMargins();
 	inset.setBottom(PhoneLayout::bottomInset(this));
 	const QRect area = rect().marginsRemoved(inset);
-	bar->setGeometry(area.left(), area.top(), area.width(), PhoneLayout::AppBarHeight);
-	const QRect rest = area.adjusted(0, PhoneLayout::AppBarHeight, 0, 0);
+	const bool upright = area.width() > area.height();
+	layBar(upright);
+	bar->setGeometry(area.left(), area.top(), upright ? PhoneLayout::AppBarHeight : area.width(),
+		upright ? area.height() : PhoneLayout::AppBarHeight);
+	const QRect rest = upright ? area.adjusted(PhoneLayout::AppBarHeight, 0, 0, 0)
+		: area.adjusted(0, PhoneLayout::AppBarHeight, 0, 0);
 	canvas->setGeometry(rest);
 
 	const int width = qMin(rest.width(), NoticeWidth);

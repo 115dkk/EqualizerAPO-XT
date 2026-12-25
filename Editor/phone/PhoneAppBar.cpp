@@ -181,7 +181,8 @@ void PhoneTitleButton::paintEvent(QPaintEvent*)
 		pen.setCapStyle(Qt::RoundCap);
 		pen.setJoinStyle(Qt::RoundJoin);
 		painter.setPen(pen);
-		const QPointF tip(14, height() / 2.0);
+		// Without a name the arrow is the whole button and stands in its middle.
+		const QPointF tip(text().isEmpty() ? width() / 2.0 - 7 : 14, height() / 2.0);
 		painter.drawLine(tip, tip + QPointF(14, 0));
 		painter.drawPolyline(QPolygonF({ tip + QPointF(6, -6), tip, tip + QPointF(6, 6) }));
 	}

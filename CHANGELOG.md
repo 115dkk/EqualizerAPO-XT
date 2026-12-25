@@ -16,7 +16,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 - **You can now use a Windows plug-in's own editor on a phone.** On Android you
   could only change a Windows plug-in through a list of sliders. The VST card
-  now has Open panel, which shows the panel the plug-in's maker designed. One
+  now has Open panel, which shows the panel the plug-in's maker designed. A wide
+  panel turns the screen to landscape, and closing it turns the screen back. One
   finger works as the mouse: tap a switch, drag a knob. Two fingers zoom in on
   small controls and move the picture without touching any of them, and a tap
   with two fingers is a right click. The parameter list is still there, beside

@@ -12,13 +12,15 @@
 
 class PhoneIconButton;
 class PhoneTitleButton;
+class QBoxLayout;
 class QLabel;
 class SheetProgress;
 class VstEditorCanvas;
 class VstEditorSource;
 
 // The phone's view of a plug-in's own editor (docs/PhoneLayout.md): a bar with
-// the way back, and the plug-in's picture under it. Like a BottomSheet it is a
+// the way back, and the plug-in's picture under it. An editor wider than it is
+// tall turns the window to landscape while the view is open (PhoneScreen). Like a BottomSheet it is a
 // child over the whole window that closes on Back and deletes itself.
 // openVstEditorPanel (Editor/widgets/cards/VstEditorPanel.h) opens it.
 class VstEditorView : public QWidget
@@ -45,6 +47,8 @@ private:
 	void setState(State next);
 	void fail(const QString& message);
 	void sourceGone();
+	void turnFor(const QSize& editor);
+	void layBar(bool upright);
 	void place();
 	void dress();
 	void holdFocus();
@@ -53,6 +57,8 @@ private:
 	QPointer<VstEditorSource> source;
 	std::function<void()> showParameters;
 	QWidget* bar = nullptr;
+	QBoxLayout* barLayout = nullptr;
+	QString name;
 	PhoneTitleButton* title = nullptr;
 	PhoneIconButton* fitButton = nullptr;
 	PhoneIconButton* keyboardButton = nullptr;
