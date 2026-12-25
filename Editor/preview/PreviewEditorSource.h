@@ -22,9 +22,9 @@ class PreviewEditorSource final : public VstEditorSource
 public:
 	struct Sent
 	{
-		Input input;
+		Input input = Input::PointerMove;
 		QPoint at;
-		int value;
+		int value = 0;
 	};
 	// The editor's size at scale 1.
 	static constexpr int Width = 780;
