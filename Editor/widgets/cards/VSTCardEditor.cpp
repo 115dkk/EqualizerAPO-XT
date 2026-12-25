@@ -118,13 +118,14 @@ VSTCardEditor::VSTCardEditor(std::unique_ptr<VstCardBackend> backend, bool stere
 
 	// A phone shows the plug-in's parameters as a sheet (VstParameterPanel.h)
 	// when the backend can reach them; the desktop's Open panel stays hidden
-	// there (ReferenceCardView::setPhoneWidth).
+	// there (ReferenceCardView::setPhoneWidth), unless the backend can show the
+	// plug-in's own editor (VstCardBackend::editorAvailable).
 	if (PhoneLayout::active())
 	{
 		parametersButton = new QPushButton(tr("Parameters"), view);
 		parametersButton->setObjectName(QStringLiteral("VSTCardParametersButton"));
 		parametersButton->setVisible(false);
-		connect(parametersButton, &QPushButton::clicked, this, &VSTCardEditor::openPanel);
+		connect(parametersButton, &QPushButton::clicked, this, &VSTCardEditor::openParameters);
 		view->addActionButton(ReferenceCardView::ActionRole::Parameters, parametersButton);
 	}
 
@@ -437,6 +438,14 @@ const VSTPluginSession* VSTCardEditor::pluginSession() const
 
 void VSTCardEditor::openPanel()
 {
+	// Where another process shows the plug-in's own editor, that is the panel.
+	if (session->editorAvailable() && session->requestEditor(this))
+		return;
+	openParameters();
+}
+
+void VSTCardEditor::openParameters()
+{
 	// A dialog that waits for the library's load leaves the card showing the
 	// loading state meanwhile.
 	if (session->requestPanel(this))
@@ -532,7 +541,7 @@ void VSTCardEditor::updateReferenceState()
 		else if (!state.missing)
 		{
 			// A present library can be retried once the pending load finishes.
-			state.nameClickable = session->panelsAvailable() && !status.loading;
+			state.nameClickable = (session->panelsAvailable() || session->editorAvailable()) && !status.loading;
 			if (status.critical && !status.text.isEmpty())
 			{
 				state.statusText = status.text;
@@ -541,10 +550,11 @@ void VSTCardEditor::updateReferenceState()
 			else if (parametersUnavailable)
 			{
 				// Information, not a fault: the plug-in plays; only its
-				// parameters cannot be reached, so the name opens nothing.
+				// parameters cannot be reached, so the name opens nothing but
+				// the plug-in's own editor.
 				state.statusText = status.text;
 				state.statusSeverity = ReferenceCardState::Severity::None;
-				state.nameClickable = false;
+				state.nameClickable = session->editorAvailable();
 			}
 		}
 	}
@@ -618,7 +628,8 @@ void VSTCardEditor::updateReferenceState()
 	selectButton->setText(locate ? tr("Locate...") : QString());
 	selectButton->setToolTip(locate ? tr("Locate the missing plugin library") : tr("Select VST plugin"));
 	openPanelButton->setEnabled(!state.missing && !state.checking && !reference->writtenPath().isEmpty()
-		&& session->panelsAvailable() && !session->loading());
+		&& (session->panelsAvailable() || session->editorAvailable()) && !session->loading());
+	view->setPhonePanelOffered(!state.missing && !state.checking && session->editorAvailable() && !session->loading());
 	embedAction->setEnabled(session->panelsAvailable());
 	// The phone's Parameters action exists only while the parameters can be
 	// reached.
