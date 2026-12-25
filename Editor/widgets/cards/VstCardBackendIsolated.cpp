@@ -89,6 +89,13 @@ QString stateBody(const std::wstring& chunk, const VstCardBackend::Parameters& p
 	return QString::fromStdWString(command.serialize());
 }
 
+// The one refusal of PanelOpen that passes: the host shows one editor at a time,
+// and one that was cut off can hold its place for a moment (HostEditServer.cpp).
+bool anotherEditorOpen(const BridgeReply& reply)
+{
+	return editwire::decodeFailure(reply.payload) == u"Another plug-in editor is open.";
+}
+
 struct WindowsSession
 {
 	explicit WindowsSession(quint64 handle) : handle(handle) {}
@@ -483,7 +490,8 @@ public:
 			// this plug-in or this host has no editor to show, and asking again
 			// changes nothing.
 			failEditor(reply, windowsSession != nullptr
-				&& (hasStatus(reply, ReplyStatus::BadRequest) || hasStatus(reply, ReplyStatus::Unsupported)));
+				&& (hasStatus(reply, ReplyStatus::BadRequest) || hasStatus(reply, ReplyStatus::Unsupported))
+				&& !anotherEditorOpen(reply));
 			return;
 		}
 		editor->sentEditorSize = toSize(editor->exchange->editorSize());
