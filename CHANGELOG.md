@@ -14,6 +14,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.115.0 — 2026-12-25
+
 - **You can now use a Windows plug-in's own editor on a phone.** On Android you
   could only change a Windows plug-in through a list of sliders. The VST card
   now has Open panel, which shows the panel the plug-in's maker designed. A wide
