@@ -18,11 +18,13 @@
 #include "asio/HostControlServer.h"
 #include "asio/HostEditServer.h"
 #include "asio/HostLaunch.h"
+#include "asio/HostUiThread.h"
 #include "asio/StreamHost.h"
 #include "platform/windows/NamedPipeSecurity.h"
 #include "services/logging/Logging.h"
 #include "services/registry/WindowsRegistry.h"
 #include "vst/PluginResidency.h"
+#include "vst/PluginUiThread.h"
 
 // After windows.h (through the ring header): shellapi.h needs its types.
 #include <shellapi.h>
@@ -43,6 +45,19 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int)
 		return 2;
 	if (GetLastError() == ERROR_ALREADY_EXISTS)
 		return 0;
+
+	// Plug-ins built on JUCE bind to the thread of their module's first
+	// instance. This process holds audio and edit instances of the same module,
+	// so both have to be initialized on the thread that shows the editor: the
+	// runner is in place before any stream can open.
+	eapo::asio::HostUiThread uiThread;
+	if (arguments.editPipe)
+	{
+		if (uiThread.start())
+			PluginUiThread::setRunner(&uiThread);
+		else
+			LogFStatic(L"Engine host: the plug-in UI thread could not be started");
+	}
 
 	eapo::asio::HostActivity activity;
 	eapo::asio::StreamHost streams(activity, systemRegistry());
@@ -80,6 +95,8 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int)
 		editThread.join();
 	}
 	streams.stop();
+	PluginUiThread::setRunner(nullptr);
+	uiThread.stop();
 	ReleaseMutex(owner.get());
 	return result;
 }

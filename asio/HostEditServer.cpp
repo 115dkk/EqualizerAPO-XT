@@ -23,6 +23,7 @@
 #include "vst/FaultQuarantine.h"
 #include "vst/PluginCallGuard.h"
 #include "vst/InstanceBringUp.h"
+#include "vst/PluginUiThread.h"
 #include "vst/VSTPluginInstance.h"
 #include "vst/VSTPluginLibrary.h"
 #include "vst/winehost/EditWire.h"
@@ -195,14 +196,20 @@ namespace
 		explicit EditPlugin(const std::wstring& fileName) : fileName(fileName) {}
 		~EditPlugin() { close(); }
 
+		// Every call into the plug-in runs on the thread that shows editors,
+		// with its guard there. Without a runner that is this thread.
 		template<class Call>
 		bool guarded(const wchar_t* step, const Call& call)
 		{
-			const PluginCallResult result = pluginCallGuarded(call);
-			if (result)
-				return true;
-			abandon(step, result.exceptionCode);
-			return false;
+			bool returned = false;
+			const bool accepted = PluginUiThread::run([&] {
+				const PluginCallResult result = pluginCallGuarded(call);
+				if (result)
+					returned = true;
+				else
+					abandon(step, result.exceptionCode);
+			});
+			return accepted && returned;
 		}
 
 		void logFault(const wchar_t* step, unsigned long exceptionCode) const
@@ -351,7 +358,14 @@ namespace
 				VSTPluginInstance::InputWidth::Float, opening.workspace, [&] {
 					return candidate->writeToEffect(candidateCommand.chunkData, candidateCommand.paramMap);
 				}};
-			const auto result = ::vst::bringUpInstance(*candidate, {true, &negotiation, &setup});
+			::vst::BringUpResult result;
+			if (!PluginUiThread::run([&] {
+				result = ::vst::bringUpInstance(*candidate, {true, &negotiation, &setup});
+			}))
+			{
+				callFailed();
+				return;
+			}
 			if (!result)
 			{
 				using Step = ::vst::BringUpStep;

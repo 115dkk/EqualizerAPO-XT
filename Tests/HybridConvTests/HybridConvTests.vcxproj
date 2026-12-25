@@ -111,6 +111,7 @@
     <ClCompile Include="VstHostTests.cpp" />
     <ClCompile Include="Vst3HostTests.cpp" />
     <ClCompile Include="HostEditServerTests.cpp" />
+    <ClCompile Include="HostPanelTests.cpp" />
     <ClCompile Include="NumericTextTests.cpp" />
     <ClCompile Include="ParserPreampTests.cpp" />
     <ClCompile Include="ParserTests.cpp" />
@@ -126,6 +127,7 @@
     <ClInclude Include="..\LowIntegrityPipeClient.h" />
     <ClInclude Include="..\FakeRegistry.h" />
     <ClInclude Include="..\Vst3Bundle.h" />
+    <ClInclude Include="HostEditTestClient.h" />
     <ClInclude Include="Vst3ModuleFault.h" />
     <ClInclude Include="..\WavFixtures.h" />
     <ClInclude Include="..\..\VST3\SubwooferRouting\parameter_table.h" />
