@@ -1,0 +1,32 @@
+name: exp runtime
+on:
+  push:
+    branches: [ 'exp/vst-panel-runtime' ]
+permissions:
+  contents: read
+jobs:
+  runtime:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      - run: python3 -I android/runtime/test_build.py
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: build-vst-runtime/cache
+          key: android-vst-runtime-inputs-${{ hashFiles('android/runtime/runtime.lock.json', 'android/vst-audio.lock') }}
+          restore-keys: android-vst-runtime-inputs-
+      - run: |
+          set -euo pipefail
+          sudo apt-get update > /dev/null
+          sudo apt-get install -y --no-install-recommends bison flex gcc-mingw-w64-x86-64 patch dpkg-dev xz-utils libfreetype-dev libfontconfig-dev libegl-dev libgl-dev meson ninja-build python3-mako python3-yaml python3-packaging llvm-20-dev libdrm-dev libzstd-dev zlib1g-dev > /dev/null
+          llvm-config-20 --version; ls /usr/lib/llvm-20/lib/*.a | wc -l
+          export EAPO_BUILD_JOBS=4
+          android/scripts/build-vst-runtime.sh all
+          ls -l build-vst-runtime/run/tree/runtime/files/lib/libgallium* build-vst-runtime/run/runtime.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rt
+          path: |
+            build-vst-runtime/run/runtime.zip
+            build-vst-runtime/run/native

@@ -52,7 +52,7 @@ WINE_PATCH = 'android/runtime/wine-app-layout.patch'
 LOCAL_SOURCES = ('android/winehost/relay.c', 'vst/winehost/Wire.h', WINE_PATCH)
 CRATES_INDEX = 'registry+https://github.com/rust-lang/crates.io-index'
 EPOCH = 946684800  # 2000-01-01, the timestamp of everything built here.
-STEPS = ('linux', 'wine', 'worker', 'windows', 'licenses')
+STEPS = ('linux', 'wine', 'mesa', 'worker', 'windows', 'licenses')
 DIRECTORIES = ('wine-prefix/dosdevices', 'wine-prefix/drive_c/app',
                'wine-prefix/drive_c/config', 'wine-prefix/drive_c/windows/system32',
                'wine-prefix/drive_c/windows/temp', 'wine-prefix/drive_c/windows/fonts')
@@ -354,6 +354,7 @@ class Builder:
         """Yield (path below the single top folder, entry, archive) for each regular file."""
         seen = set()
         top = None
+        skip_links = self.record(ident).get('links') == 'skip'
         with tarfile.open(self.archive(ident)) as archive:
             for entry in archive:
                 path = relative(entry.name)
@@ -361,7 +362,7 @@ class Builder:
                     top = path.parts[0]
                 if path.parts[0] != top:
                     raise ValueError('source archive has multiple roots')
-                if entry.isdir():
+                if entry.isdir() or skip_links and entry.issym():
                     continue
                 if not entry.isfile() or len(path.parts) < 2 or entry.name in seen:
                     raise ValueError(f'unsupported source member: {entry.name}')
@@ -369,10 +370,9 @@ class Builder:
                 yield PurePosixPath(*path.parts[1:]), entry, archive
 
     def source_files(self, ident, names):
-        """Top-level files of a source archive, by name; every name must be there."""
-        found = {path.name: archive.extractfile(entry).read()
-                 for path, entry, archive in self.source_entries(ident)
-                 if len(path.parts) == 1 and path.name in names}
+        """Files of a source archive, by path below its top folder; every one must be there."""
+        found = {path.as_posix(): archive.extractfile(entry).read()
+                 for path, entry, archive in self.source_entries(ident) if path.as_posix() in names}
         if found.keys() != set(names):
             raise ValueError(f'missing files in {ident}: {set(names) - found.keys()}')
         return found
@@ -452,11 +452,20 @@ class Builder:
         # Map diagnostics too, not only DWARF, so build-directory names do not
         # become part of stripped Wine's assertion/source strings.
         env['CFLAGS'] = f'-O2 -ffile-prefix-map={source}=/usr/src/wine -ffile-prefix-map={build}=/usr/src/wine-build'
+        # win32u loads these three by the names configure finds; without one of
+        # them the build succeeds and plug-in editors have no text or no OpenGL.
         run([source / 'configure', '--enable-win64', '--disable-tests', '--without-x',
-             '--disable-win16', '--without-freetype'], cwd=build, env=env)
-        run(['make', f'-j{self.options.jobs}', 'server/wineserver', 'dlls/ntdll/ntdll.so', 'loader/wine'], cwd=build, env=env)
+             '--disable-win16', '--with-freetype', '--with-fontconfig', '--with-opengl'], cwd=build, env=env)
+        config = (build / 'include/config.h').read_text()
+        for name in ('SONAME_LIBFREETYPE "libfreetype.so.6"', 'SONAME_LIBFONTCONFIG "libfontconfig.so.1"',
+                     'SONAME_LIBEGL "libEGL.so.1"'):
+            if f'#define {name}' not in config:
+                raise ValueError(f'Wine was configured without {name}')
+        run(['make', f'-j{self.options.jobs}', 'server/wineserver', 'dlls/ntdll/ntdll.so', 'dlls/win32u/win32u.so',
+             'loader/wine'], cwd=build, env=env)
         for name, target in [('server/wineserver', 'wineserver-image'),
                              ('dlls/ntdll/ntdll.so', 'lib/wine/aarch64-unix/ntdll.so'),
+                             ('dlls/win32u/win32u.so', 'lib/wine/aarch64-unix/win32u.so'),
                              ('loader/wine', 'lib/wine/aarch64-unix/wine-image')]:
             dest = part / 'files/runtime-win/files' / target
             dest.parent.mkdir(parents=True, exist_ok=True)
@@ -464,6 +473,37 @@ class Builder:
             dest.chmod(0o644)
         tools = {name: version([name, '--version']) for name in ('gcc', 'ld', 'make', 'bison', 'flex', 'strip', 'patch')}
         self.finish('wine', part, tools)
+
+    def mesa(self):
+        """Software OpenGL for plug-in editors: EGL without a display, drawn by llvmpipe."""
+        part = self.start('mesa')
+        source = part / 'work/source'
+        self.extract_source('mesa-source', source)
+        for script in source.rglob('*.py'):
+            script.chmod(0o755)
+        build, install = part / 'work/build', part / 'work/install'
+        env = self.environment(part)
+        flags = f'-ffile-prefix-map={source}=/usr/src/mesa -ffile-prefix-map={build}=/usr/src/mesa-build'
+        env.update(CFLAGS=flags, CXXFLAGS=flags, LLVM_CONFIG=self.options.llvm_config)
+        native = part / 'work/native.ini'
+        write(native, f"[binaries]\nllvm-config = '{self.options.llvm_config}'\n".encode())
+        run(['meson', 'setup', build, source, '--native-file', native, '--prefix', '/usr', '--libdir', 'lib',
+             '--buildtype', 'release', '--wrap-mode', 'nodownload', '-Dplatforms=', '-Degl-native-platform=surfaceless',
+             '-Dgallium-drivers=llvmpipe', '-Dvulkan-drivers=', '-Dllvm=enabled', '-Dshared-llvm=disabled',
+             '-Dglx=disabled', '-Degl=enabled', '-Dgbm=disabled', '-Dglvnd=disabled', '-Dgles1=disabled', '-Dgles2=disabled',
+             '-Dopengl=true', '-Dshader-cache=disabled', '-Dzstd=disabled', '-Dexpat=disabled', '-Dxmlconfig=disabled',
+             '-Dvalgrind=disabled', '-Dlibunwind=disabled', '-Dlmsensors=disabled', '-Dvideo-codecs='], cwd=source, env=env)
+        run(['meson', 'compile', '-C', build, f'-j{self.options.jobs}'], cwd=source, env=env)
+        env['DESTDIR'] = str(install)
+        run(['meson', 'install', '-C', build, '--no-rebuild'], cwd=source, env=env)
+        library = install / 'usr/lib'
+        for name in ('libEGL.so.1', 'libgallium-25.2.8.so'):
+            destination = part / 'files/runtime/files/lib' / name
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            run(['strip', '-s', '-o', destination, (library / name).resolve()], env=env)
+            destination.chmod(0o644)
+        self.finish('mesa', part, {name: version([name, '--version']) for name in ('gcc', 'meson', 'ninja', 'strip')}
+                    | {'llvm': version([self.options.llvm_config, '--version'])})
 
     def worker(self):
         part = self.start('worker')
@@ -535,6 +575,7 @@ class Builder:
         part = self.start('licenses')
         self.stage_members(part, 'licenses')
         for ident, names in (('wine-source', ('COPYING.LIB', 'LICENSE')),
+                             ('mesa-source', ('docs/license.rst',)),
                              ('worker-source', ('LICENSE-MIT', 'LICENSE-APACHE', 'LICENSE-ISC-DPF', 'NOTICE'))):
             for name, data in self.source_files(ident, names).items():
                 write(part / 'files/licenses' / ident / name, data)
@@ -579,6 +620,18 @@ class Builder:
         write(part / 'files/licenses/wine-source/wine-app-layout.patch', (ROOT / WINE_PATCH).read_bytes())
         self.finish('licenses', part, {})
 
+    def check_libraries(self, folder):
+        """Everything a packaged Linux library needs is packaged beside it."""
+        present = {path.name for path in folder.iterdir()} | {'ld-linux-aarch64.so.1'}
+        for path in sorted(folder.iterdir()):
+            with path.open('rb') as stream:
+                if stream.read(4) != b'\x7fELF':
+                    continue
+            text = subprocess.check_output(['readelf', '-dW', str(path)], text=True)
+            missing = set(re.findall(r'\(NEEDED\)[^\[]*\[([^\]]+)\]', text)) - present
+            if missing:
+                raise ValueError(f'{path.name} needs {sorted(missing)}, which the runtime does not carry')
+
     def receipt(self, step):
         part = self.out / 'parts' / step
         receipt = json.loads((part / 'receipt.json').read_text())
@@ -601,6 +654,7 @@ class Builder:
                 write(destination, (part / 'files' / name).read_bytes())
         for name in DIRECTORIES:
             (tree / name).mkdir(parents=True, exist_ok=True)
+        self.check_libraries(tree / 'runtime/files/lib')
         links = {'wine-prefix/dosdevices/c:': '../drive_c'}
         system = 'wine-prefix/drive_c/windows/system32'
         for path in sorted((tree / 'runtime-win/files/lib/wine/aarch64-windows').iterdir()):
@@ -724,6 +778,7 @@ def main():
     parser.add_argument('--offline', action='store_true')
     parser.add_argument('--jobs', type=int, choices=range(1, 9), metavar='1..8',
                         default=int(os.environ.get('EAPO_BUILD_JOBS', '3')))
+    parser.add_argument('--llvm-config', default='llvm-config-20', help='mesa: the llvm-config of a static LLVM')
     parser.add_argument('--native', type=Path, help='materialize: the folder that holds libvst_wine.so')
     options = parser.parse_args()
     if (options.step == 'materialize') != (len(options.paths) == 2 and options.native is not None):
