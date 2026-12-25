@@ -356,7 +356,11 @@ Runtime::Runtime(const Locations& where, const std::string& identity)
 		"VST_WINE_NLS=" + locations.payload + "/runtime-win/files/share/wine/nls",
 		"WINEDEBUG=-all,+pid,+loaddll,err+module", "HODLL64=libarm64ecfex.dll",
 		"WINEDLLOVERRIDES=winemenubuilder.exe=d;winedbg.exe=d", "VST_FOREIGN_PAYLOAD=" + locations.payload,
-		"VST_WINE_LAUNCHER=" + locations.native + "/libvst_wine.so"};
+		"VST_WINE_LAUNCHER=" + locations.native + "/libvst_wine.so",
+		// Plug-in editors: no fontconfig scan of the phone's fonts (Wine finds the
+		// linked ones itself), and software OpenGL on two threads so that a busy
+		// editor leaves cores for the audio.
+		"FONTCONFIG_FILE=" + locations.payload + "/runtime-win/files/fonts.conf", "LP_NUM_THREADS=2"};
 	launcher = std::make_unique<Launcher>();
 	std::packaged_task<void()> task([this] { ensureHost(); });
 	launcher->run(task);

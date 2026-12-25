@@ -57,6 +57,39 @@ DIRECTORIES = ('wine-prefix/dosdevices', 'wine-prefix/drive_c/app',
                'wine-prefix/drive_c/config', 'wine-prefix/drive_c/windows/system32',
                'wine-prefix/drive_c/windows/temp', 'wine-prefix/drive_c/windows/fonts')
 
+# Registry text the unpacking app adds to the files it generates: the phone's CPU
+# values go in front of the machine part, the user part is the whole user.reg.
+# Wine draws windows into memory with the driver named null (there is no display).
+# The app links PHONE_FONTS from /system/fonts into C:\\windows\\fonts, because Wine
+# has no drive that reaches /system and DWrite opens fonts by drive path. DWrite
+# sees only fonts the registry lists; both text engines take the names Windows
+# programs ask for from the replacements.
+PHONE_FONTS = {'Roboto-Regular.ttf': 'Roboto', 'DroidSansMono.ttf': 'Droid Sans Mono',
+               'NotoSansCJK-Regular.ttc': 'Noto Sans CJK'}
+FONT_REPLACEMENTS = {
+    'Roboto': ('Arial', 'Calibri', 'Helvetica', 'Segoe UI', 'Times New Roman', 'Verdana'),
+    'Droid Sans Mono': ('Consolas', 'Courier New', 'Lucida Console'),
+    'Noto Sans CJK KR': ('Malgun Gothic',)}
+
+
+def registry_key(path, values):
+    return '\n[' + path.replace('\\', '\\\\') + ']\n' + ''.join(f'"{name}"={value}\n' for name, value in values)
+
+
+MACHINE_REGISTRY = (
+    registry_key(r'Software\Microsoft\Windows NT\CurrentVersion\Fonts',
+                 ((f'{family} (TrueType)', f'"{file}"') for file, family in PHONE_FONTS.items()))
+    + registry_key(r'Software\Microsoft\Windows NT\CurrentVersion\FontLink\SystemLink',
+                   ((name, 'str(7):"NotoSansCJK-Regular.ttc,Noto Sans CJK KR\\0"')
+                    for name in ('Arial', 'Microsoft Sans Serif', 'Roboto', 'Segoe UI', 'Tahoma'))))
+USER_REGISTRY = (
+    'WINE REGISTRY Version 2\n;; All keys relative to REGISTRY\\\\User\\\\S-1-5-21-0-0-0-1000\n\n#arch=win64\n'
+    + registry_key(r'Software\Wine\Drivers', (('Graphics', '"null"'),))
+    + registry_key(r'Software\Wine\Fonts\Replacements',
+                   ((name, f'"{font}"') for font, names in FONT_REPLACEMENTS.items() for name in names)))
+# No folders: scanning every font of the phone took longer than the links above.
+FONT_CONFIG = '<?xml version="1.0"?>\n<!DOCTYPE fontconfig SYSTEM "fonts.dtd">\n<fontconfig></fontconfig>\n'
+
 
 # audit #669 TD-133: H.exe comes from a release, not from the checkout
 # that supplies relay.c. Read only the constants and assertions on each side.
@@ -416,7 +449,7 @@ class Builder:
                     offset = edit['offset']
                     before, after = bytes.fromhex(edit['before']), bytes.fromhex(edit['after'])
                     if len(before) != 4 or len(after) != 4 or data[offset:offset + 4] != before:
-                        raise ValueError('unexpected glibc instruction')
+                        raise ValueError(f'unexpected instruction in {entry["path"]}')
                     data = verified(data[:offset] + after + data[offset + 4:], edit['sha256'], entry['path'])
                 destination = entry['destination']
                 base = part / 'files'
@@ -578,6 +611,10 @@ class Builder:
         destination.chmod(0o644)
         for name in DIRECTORIES:
             (part / 'files' / name).mkdir(parents=True, exist_ok=True)
+        write(part / 'files/wine-prefix/machine-registry.txt', MACHINE_REGISTRY.encode())
+        write(part / 'files/wine-prefix/user-registry.txt', USER_REGISTRY.encode())
+        write(part / 'files/wine-prefix/phone-fonts.txt', ''.join(f'{name}\n' for name in PHONE_FONTS).encode())
+        write(part / 'files/runtime-win/files/fonts.conf', FONT_CONFIG.encode())
         self.finish('windows', part, {'mingw-gcc': version(['x86_64-w64-mingw32-gcc', '--version']),
                                      'mingw-ld': version(['x86_64-w64-mingw32-ld', '--version'])})
 
@@ -614,13 +651,13 @@ class Builder:
                                            record.get('license') or crate_terms.get(record['id'], 'See bundled notices'),
                                            source.get('url', record.get('urls', [''])[0]) + ' @ ' + source.get('revision', record['version'])]) + ' |')
         lines += ['', '## Changes', '',
-                  'Binary package members are copied without modification except the two glibc instructions below.',
+                  'Binary package members are copied without modification except for the instructions listed below.',
                   'Ubuntu libraries are installed under their SONAMEs. H.exe is the unchanged product host under a shorter name.',
                   'libgcc-s1 and libstdc++6 point to gcc-14-base notices in the packages; those notices are copied for each package here.',
-                  'Wine Unix core is rebuilt with wine-app-layout.patch; other Wine and FEX binaries are repacked.',
+                  'Wine Unix core and win32u are rebuilt with wine-app-layout.patch; other Wine and FEX binaries are repacked.',
                   'The worker is a stripped release build of the pinned vst-audio source. The relay is built from this product checkout.',
                   'No test plug-ins, generated registry, user profile, or optional ALSA/Pulse/Wayland Unix drivers are shipped.', '']
-        for entry in self.inputs['glibc']['members']:
+        for entry in (m for r in self.inputs.values() for m in r.get('members', ()) if 'edit' in m):
             edit = entry['edit']
             lines.append(f'- {PurePosixPath(entry["path"]).name}: offset 0x{edit["offset"]:x}, bytes {edit["before"]} -> {edit["after"]}. {edit["purpose"]}')
         lines += ['', 'Termux packaging recipe: ' + self.inputs['glibc']['recipe'], '',
@@ -739,6 +776,8 @@ class Builder:
             path = destination / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.symlink_to(target)
+        for name in (destination / 'wine-prefix/phone-fonts.txt').read_text().splitlines():
+            (destination / 'wine-prefix/drive_c/windows/fonts' / name).symlink_to('/system/fonts/' + name)
         for name in ('home', 'tmp'):
             (destination / name).mkdir(mode=0o700)
         registers = subprocess.check_output([self.options.native.resolve() / 'libvst_wine.so', '--cpu-registry'],
@@ -754,8 +793,10 @@ class Builder:
             raise ValueError('incomplete CPU registry output')
         registry = ('WINE REGISTRY Version 2\n;; All keys relative to REGISTRY\\Machine\n\n#arch=win64\n\n'
                     '[Hardware\\\\Description\\\\System\\\\CentralProcessor\\\\0]\n'
-                    '"ProcessorNameString"="ARM64"\n' + registers)
+                    '"ProcessorNameString"="ARM64"\n' + registers
+                    + (destination / 'wine-prefix/machine-registry.txt').read_text())
         write(destination / 'wine-prefix/system.reg', registry.encode(), 0o600)
+        write(destination / 'wine-prefix/user.reg', (destination / 'wine-prefix/user-registry.txt').read_bytes(), 0o600)
         print(f'MATERIALIZED {destination}; {len(links)} links; device CPU key only', flush=True)
 
 

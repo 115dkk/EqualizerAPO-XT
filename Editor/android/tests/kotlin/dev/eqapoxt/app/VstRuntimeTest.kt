@@ -32,6 +32,9 @@ class VstRuntimeTest {
     private fun payload(linkText: String = links) = linkedMapOf(
         "runtime/files/lib/library.so" to "library".toByteArray(),
         "runtime/files/worker" to "worker".toByteArray(),
+        "wine-prefix/machine-registry.txt" to "\n[Machine]\n".toByteArray(),
+        "wine-prefix/phone-fonts.txt" to "NotOnThisMachine-Regular.ttf\n".toByteArray(),
+        "wine-prefix/user-registry.txt" to "[User]\n".toByteArray(),
         "links.tsv" to linkText.toByteArray())
 
     private fun manifest(files: Map<String, ByteArray>, dirs: List<String> = directories): ByteArray =
@@ -85,7 +88,9 @@ class VstRuntimeTest {
         assertEquals("library", File(current, "runtime/files/lib/alias.so").readText())
         assertEquals("../drive_c", Files.readSymbolicLink(File(current, "wine-prefix/dosdevices/c:").toPath()).toString())
         for (name in listOf("home", "tmp", "wine-prefix/drive_c/plugins")) assertTrue(File(current, name).isDirectory)
-        assertEquals(VstRuntimeFiles.registryText(registers), File(current, "wine-prefix/system.reg").readText())
+        assertEquals(VstRuntimeFiles.registryText(registers) + "\n[Machine]\n",
+            File(current, "wine-prefix/system.reg").readText())
+        assertEquals("[User]\n", File(current, "wine-prefix/user.reg").readText())
         assertEquals(PosixFilePermissions.fromString("rw-------"), Files.getPosixFilePermissions(File(current, "runtime/files/worker").toPath()))
         assertEquals(PosixFilePermissions.fromString("rwx------"), Files.getPosixFilePermissions(File(current, "home").toPath()))
         assertEquals(listOf(archive.size), progress)

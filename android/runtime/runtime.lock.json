@@ -891,7 +891,7 @@
     {"path": "usr/lib/wine/aarch64-windows/dnsapi.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/dnsapi.dll", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/dsound.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/dsound.dll", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/dwmapi.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/dwmapi.dll", "step": "wine"},
-    {"path": "usr/lib/wine/aarch64-windows/dwrite.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/dwrite.dll", "step": "wine"},
+    {"path": "usr/lib/wine/aarch64-windows/dwrite.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/dwrite.dll", "step": "wine", "edit": {"offset": 334292, "before": "3f050071", "after": "3f010071", "sha256": "44ad54f610b2857570d283c75312d0326e6a49130379fe3e3707f12e5a6dddc1", "purpose": "Ask a text source for more text only after its last character. Plug-in toolkits answer a later position with a null pointer, which font fallback then read."}},
     {"path": "usr/lib/wine/aarch64-windows/dxcore.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/dxcore.dll", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/dxgi.dll", "destination": "runtime-win/files/lib/wine/aarch64-windows/dxgi.dll", "step": "wine"},
     {"path": "usr/lib/wine/aarch64-windows/explorer.exe", "destination": "runtime-win/files/lib/wine/aarch64-windows/explorer.exe", "step": "wine"},
