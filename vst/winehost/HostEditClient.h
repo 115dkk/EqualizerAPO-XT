@@ -55,6 +55,11 @@ public:
 	std::vector<editwire::Parameter> list();
 	editwire::SetReply set(uint32_t id, double normalized);
 	std::u16string read();
+	// The plug-in's own editor (EditWire.h). A host without panel support answers
+	// panelOpen with BadRequest or Unsupported and keeps the session.
+	editwire::PanelSize panelOpen(double scale);
+	editwire::PanelExchangeReply panelExchange(const editwire::PanelExchangeRequest& exchange);
+	void panelClose();
 	void close() noexcept;
 
 private:

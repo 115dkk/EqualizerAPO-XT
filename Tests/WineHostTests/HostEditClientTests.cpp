@@ -118,12 +118,15 @@ public:
 		return Locations::read();
 	}
 
-	void writeControl(uint32_t openStatus = 0, uint32_t stallKind = 0, uint32_t exitKind = 0) const
+	// panel: the PanelMode of StandInLauncher.c.
+	void writeControl(uint32_t openStatus = 0, uint32_t stallKind = 0, uint32_t exitKind = 0,
+		uint32_t panel = 0) const
 	{
 		std::ofstream file(payload / "tmp/winehost-control", std::ios::trunc);
 		file << "edit_open_status=" << openStatus << '\n'
 			<< "edit_stall_kind=" << stallKind << '\n'
-			<< "edit_exit_kind=" << exitKind << '\n';
+			<< "edit_exit_kind=" << exitKind << '\n'
+			<< "edit_panel=" << panel << '\n';
 		if (!file)
 			throw std::runtime_error("cannot write edit test control");
 	}
@@ -375,6 +378,129 @@ TEST_CASE(WineHostTests, editClientClosesAfterRelayExit)
 	harness.expect(stayedClosed, "later calls fail after the relay has exited");
 	harness.expect(elapsed < std::chrono::milliseconds(100), "a later call on the closed client fails at once");
 	harness.expect(fixture.hasEditRelayLog(), "an exited edit session keeps its relay log");
+}
+
+TEST_CASE(WineHostTests, editClientCarriesAPanel)
+{
+	using namespace eapo::vst::editwire;
+	EditFixture fixture;
+	fixture.writeControl(0, 0, 0, 1);
+	HostEditClient client(fixture.locations());
+	(void)client.open(fixture.plugin.wstring(), L"", 48000.0, 2);
+	const PanelSize size = client.panelOpen(1.5);
+	harness.expect(size.width == 4 && size.height == 3, "PanelOpen returns the editor size");
+
+	PanelExchangeRequest request;
+	const PanelExchangeReply first = client.panelExchange(request);
+	harness.expect(first.width == 4 && first.height == 3 && first.frame == 1 && first.edits == 0
+		&& first.dirtyWidth == 4 && first.dirtyHeight == 3, "the first exchange carries the whole canvas");
+	harness.requireEqual(first.pixels.size(), size_t{48}, "the canvas has 12 pixels");
+	harness.expect(first.pixels[0] == 0 && first.pixels[3] == 255 && first.pixels[44] == 11
+		&& first.pixels[47] == 255, "the pixels arrive in order");
+
+	request.knownFrame = 1;
+	const PanelExchangeReply same = client.panelExchange(request);
+	harness.expect(same.frame == 1 && same.dirtyWidth == 0 && same.pixels.empty(),
+		"a known canvas is not sent again");
+
+	request.inputs = {{PanelInputType::PointerDown, 1, 2, 0}, {PanelInputType::PointerUp, 1, 2, 0}};
+	const PanelExchangeReply clicked = client.panelExchange(request);
+	harness.expect(clicked.frame == 2 && clicked.edits == 2 && clicked.dirtyWidth == 4,
+		"both inputs reach the host");
+	client.panelClose();
+
+	bool closed = false;
+	try
+	{
+		(void)client.panelExchange(request);
+	}
+	catch (const HostEditError& error)
+	{
+		closed = dynamic_cast<const HostEditTransportError*>(&error) == nullptr;
+	}
+	harness.expect(closed, "an exchange after PanelClose is refused by the host");
+	harness.expectEqual(client.list().size(), size_t{2}, "the edit session outlives its panel");
+	bool scaleRefused = false;
+	try
+	{
+		(void)client.panelOpen(4.5);
+	}
+	catch (const HostEditError& error)
+	{
+		scaleRefused = error.status == ReplyStatus::BadRequest
+			&& std::string(error.what()) == "the editor scale is out of range";
+	}
+	harness.expect(scaleRefused, "a scale over 4 is refused before it is sent");
+}
+
+TEST_CASE(WineHostTests, editClientReadsALargePictureThatArrivesInPieces)
+{
+	EditFixture fixture;
+	fixture.writeControl(0, 0, 0, 2);
+	HostEditClient client(fixture.locations());
+	(void)client.open(fixture.plugin.wstring(), L"", 48000.0, 2);
+	(void)client.panelOpen(1.0);
+	const auto reply = client.panelExchange({});
+	harness.expect(reply.width == 1024 && reply.height == 640, "the canvas size arrives");
+	harness.requireEqual(reply.pixels.size(), size_t{2621440}, "2.5 MiB of pixels arrive");
+	// The stand-in numbers the pixels: B, G and R are the low three bytes.
+	size_t wrong = 0;
+	for (size_t pixel = 0; pixel < 655360; ++pixel)
+	{
+		const uint8_t* bytes = reply.pixels.data() + pixel * 4;
+		if ((bytes[0] | bytes[1] << 8 | bytes[2] << 16) != static_cast<int>(pixel) || bytes[3] != 255)
+			++wrong;
+	}
+	harness.expectEqual(wrong, size_t{0}, "no pixel is lost, repeated or shifted between pieces");
+	harness.expectEqual(client.list().size(), size_t{2}, "the pipe is still in step after the picture");
+}
+
+TEST_CASE(WineHostTests, editClientKeepsTheSessionOfAHostWithoutPanels)
+{
+	EditFixture fixture;
+	HostEditClient client(fixture.locations());
+	(void)client.open(fixture.plugin.wstring(), L"", 48000.0, 2);
+	bool refused = false;
+	try
+	{
+		(void)client.panelOpen(1.0);
+	}
+	catch (const HostEditError& error)
+	{
+		refused = error.status == ReplyStatus::BadRequest
+			&& dynamic_cast<const HostEditTransportError*>(&error) == nullptr;
+	}
+	harness.expect(refused, "an older host's BadRequest reaches the caller as the host's answer");
+	harness.expectEqual(client.list().size(), size_t{2}, "List still works after the refusal");
+}
+
+TEST_CASE(WineHostTests, editClientEndsTheSessionOnAMalformedPicture)
+{
+	EditFixture fixture;
+	fixture.writeControl(0, 0, 0, 3);
+	HostEditClient client(fixture.locations());
+	(void)client.open(fixture.plugin.wstring(), L"", 48000.0, 2);
+	(void)client.panelOpen(1.0);
+	bool malformed = false;
+	try
+	{
+		(void)client.panelExchange({});
+	}
+	catch (const HostEditTransportError& error)
+	{
+		malformed = std::string(error.what()) == "Wine edit host returned a malformed PanelExchange reply";
+	}
+	harness.expect(malformed, "a dirty rectangle past the canvas is a transport error");
+	bool closed = false;
+	try
+	{
+		(void)client.list();
+	}
+	catch (const HostEditTransportError& error)
+	{
+		closed = std::string(error.what()) == "the Wine edit session is closed";
+	}
+	harness.expect(closed, "the session is over after a malformed reply");
 }
 
 TEST_CASE(WineHostTests, guestLibraryPathChecksContainmentAndToken)
