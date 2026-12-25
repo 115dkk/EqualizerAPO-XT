@@ -152,6 +152,23 @@ namespace winutil
 		static void close(resource_type value) noexcept { DestroyWindow(value); }
 	};
 
+	struct BitmapTraits
+	{
+		using resource_type = HBITMAP;
+		static resource_type invalid() noexcept { return nullptr; }
+		static bool isValid(resource_type value) noexcept { return value != nullptr; }
+		static void close(resource_type value) noexcept { DeleteObject(value); }
+	};
+
+	// A DC from CreateCompatibleDC. One from GetDC goes back with ReleaseDC.
+	struct MemoryDcTraits
+	{
+		using resource_type = HDC;
+		static resource_type invalid() noexcept { return nullptr; }
+		static bool isValid(resource_type value) noexcept { return value != nullptr; }
+		static void close(resource_type value) noexcept { DeleteDC(value); }
+	};
+
 	struct SidTraits
 	{
 		using resource_type = PSID;
@@ -223,6 +240,8 @@ namespace winutil
 	using UniqueChangeNotification = UniqueResource<ChangeNotificationTraits>;
 	using UniqueMappedView = UniqueResource<MappedViewTraits>;
 	using UniqueWindowHandle = UniqueResource<WindowHandleTraits>;
+	using UniqueBitmap = UniqueResource<BitmapTraits>;
+	using UniqueMemoryDc = UniqueResource<MemoryDcTraits>;
 	using UniqueSid = UniqueResource<SidTraits>;
 	using UniqueAuthzResourceManager = UniqueResource<AuthzResourceManagerTraits>;
 	using UniqueAuthzContext = UniqueResource<AuthzContextTraits>;

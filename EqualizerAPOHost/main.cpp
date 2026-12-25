@@ -15,14 +15,17 @@
 #include <thread>
 
 #include "EqualizerAPOHost/Keepalive.h"
+#include "EqualizerAPOHost/WinePanelEnvironment.h"
 #include "asio/HostControlServer.h"
 #include "asio/HostEditServer.h"
 #include "asio/HostLaunch.h"
+#include "asio/HostUiThread.h"
 #include "asio/StreamHost.h"
 #include "platform/windows/NamedPipeSecurity.h"
 #include "services/logging/Logging.h"
 #include "services/registry/WindowsRegistry.h"
 #include "vst/PluginResidency.h"
+#include "vst/PluginUiThread.h"
 
 // After windows.h (through the ring header): shellapi.h needs its types.
 #include <shellapi.h>
@@ -44,6 +47,27 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int)
 	if (GetLastError() == ERROR_ALREADY_EXISTS)
 		return 0;
 
+	// Plug-ins built on JUCE bind to the thread of their module's first
+	// instance. This process holds audio and edit instances of the same module,
+	// so both have to be initialized on the thread that shows the editor: the
+	// runner is in place before any stream can open.
+	eapo::asio::HostUiThread uiThread;
+	if (arguments.editPipe)
+	{
+		if (uiThread.start())
+		{
+			if (winutil::pipes::hostRunsUnderWine())
+			{
+				uiThread.post([] { prepareWineDisplay(); });
+				// Streams load plug-in modules on threads of their own, so wait.
+				uiThread.call([] {});
+			}
+			PluginUiThread::setRunner(&uiThread);
+		}
+		else
+			LogFStatic(L"Engine host: the plug-in UI thread could not be started");
+	}
+
 	eapo::asio::HostActivity activity;
 	eapo::asio::StreamHost streams(activity, systemRegistry());
 	eapo::asio::HostControlOptions controlOptions;
@@ -56,12 +80,15 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int)
 		[&streams](eapo::asio::HostOpenRequest request) {return streams.open(request);});
 	if (winutil::pipes::hostRunsUnderWine())
 		LogFStatic(L"Engine host: running under Wine, skipping pipe client integrity checks");
+	WinePanelEnvironment winePanels;
 	std::optional<eapo::asio::HostEditServer> editServer;
 	std::jthread editThread;
 	if (arguments.editPipe)
 	{
 		eapo::asio::HostEditOptions editOptions;
 		editOptions.endpoint = arguments.endpoint;
+		if (winutil::pipes::hostRunsUnderWine())
+			editOptions.panels = &winePanels;
 		editServer.emplace(editOptions, activity);
 		editThread = std::jthread([&editServer] { editServer->run(); });
 	}
@@ -80,6 +107,8 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int)
 		editThread.join();
 	}
 	streams.stop();
+	PluginUiThread::setRunner(nullptr);
+	uiThread.stop();
 	ReleaseMutex(owner.get());
 	return result;
 }

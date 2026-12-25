@@ -175,6 +175,12 @@ Both are kill switches for the field and the control arms of the
   `TestVst3Plugin` bundle to bind its live components to the thread of the
   first initialization. Its panel refuses attachment on another thread and
   exported counters record lifecycle violations. Used only by host tests.
+- `EAPO_TEST_VST3_PANEL` — set by `HybridConvTests` (`HostPanelTests.cpp`)
+  while it loads a fresh `TestVst3Plugin` bundle: `1` gives the fixture's
+  editor a solid red picture that a left click turns green, with a gain edit,
+  and a popup window that a right click opens and closes. `alpha` makes the
+  popup half transparent, and `fault` raises an access violation on the left
+  click. Not meant to be set by hand.
 - `EAPO_TEST_VST3_HOST_CONTEXT` — set to `notimpl` by `HybridConvTests`
   (`Vst3HostTests.cpp`) while it loads a fresh `TestVst3Plugin` bundle: the
   fixture's factory returns `kNotImplemented` from `setHostContext` without
