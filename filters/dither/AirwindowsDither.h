@@ -25,22 +25,24 @@ SOFTWARE.
 #pragma once
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 
 // Adapted from Airwindows NotJustAnotherDither and NaturalizeDither by Chris Johnson (MIT); see ThirdPartyNotices.txt.
 // https://github.com/airwindows/airwindows/tree/master/plugins/WinVST
 namespace dither::airwindows
 {
+// bins[1..9] count how often each leading digit was chosen.
 struct NjadState
 {
-	std::array<double, 13> bins = {};
+	std::array<double, 10> bins = {};
 	double noiseShaping = 0.0;
 	std::uint32_t fpd = 0;
 };
 
 struct NaturalizeState
 {
-	std::array<double, 13> bins = {};
+	std::array<double, 10> bins = {};
 	std::uint32_t fpd = 0;
 };
 
@@ -50,4 +52,10 @@ void resetErrorFeedback(NjadState& state) noexcept;
 
 double process(NjadState& state, double sample, double scale) noexcept;
 double process(NaturalizeState& state, double sample, double scale) noexcept;
+
+// The same as one call per sample. Output and input may be the same buffer.
+void process(NjadState& state, double* output, const double* input,
+	std::size_t frameCount, double scale) noexcept;
+void process(NaturalizeState& state, double* output, const double* input,
+	std::size_t frameCount, double scale) noexcept;
 }
