@@ -14,6 +14,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.116.1 — 2026-12-26
+
 - **Dither uses much less CPU, above all on interfaces with many outputs.** The
   dither ran on every output of the device, so on a 20-output ASIO interface
   that plays on six, the 14 unused outputs cost as much as the others and
