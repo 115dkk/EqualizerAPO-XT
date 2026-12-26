@@ -379,7 +379,7 @@ The depth is `auto` when it is omitted: the PCM depth the device receives, read 
 - `NJAD`: Airwindows NotJustAnotherDither, ported from its double-precision code (MIT). It adds no random noise; the rounding error is fed back so that its noise moves toward high frequencies. Low-level harmonics are not fully removed.
 - `Naturalize`: Airwindows NaturalizeDither, ported the same way. Airwindows ships it at 24 bits only; at other depths it runs the same method at that step size.
 
-Digital silence stays silent: a block whose peak stays below -120 dBFS comes out as exact zeros. The Editor's analysis graph leaves the dither out.
+Digital silence stays silent: a block whose peak stays below -120 dBFS on every channel comes out as exact zeros, and a channel that carries only exact zeros stays that way while the others play. The Editor's analysis graph leaves the dither out.
 
 On a playback device whose shared-mode format is 16-bit, Windows applies TPDF dither itself when it converts the output, so the equalizer skips its own dither there and says so in its log. ASIO entries are not affected.
 

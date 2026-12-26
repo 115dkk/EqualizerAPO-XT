@@ -221,7 +221,9 @@ public:
 		while (benfordize >= 1.0) {benfordize /= 10;}
 		if (benfordize < 1.0) {benfordize *= 10;}
 		if (benfordize < 1.0) {benfordize *= 10;}
-		hotbinA = static_cast<int>(floor(benfordize));
+		// Only the cast differs from the original: at 32 bits a negative value
+		// times 100 leaves int's range. Every value below 1 means "no digit".
+		hotbinA = static_cast<int>(floor((std::max)(benfordize, -1.0)));
 		//hotbin becomes the Benford bin value for this number floored
 		totalA = 0;
 		if ((hotbinA > 0) && (hotbinA < 10))
@@ -244,7 +246,7 @@ public:
 		while (benfordize >= 1.0) {benfordize /= 10;}
 		if (benfordize < 1.0) {benfordize *= 10;}
 		if (benfordize < 1.0) {benfordize *= 10;}
-		hotbinB = static_cast<int>(floor(benfordize));
+		hotbinB = static_cast<int>(floor((std::max)(benfordize, -1.0)));
 		//hotbin becomes the Benford bin value for this number ceiled
 		totalB = 0;
 		if ((hotbinB > 0) && (hotbinB < 10))
@@ -347,6 +349,68 @@ void expectAirwindowsMatch(unsigned depth, const std::string& name)
 		}
 	}
 	harness.expectTrue(identical, name + " remains bit-identical to the Airwindows double path");
+}
+
+// Whole numbers around every change of leading digit, then full-range noise,
+// then exact zeros: the inputs that reach each way the kernels pick a digit.
+std::vector<double> digitCoverageSignal(double scale)
+{
+	std::vector<double> samples;
+	for (double power = 1.0; power <= scale; power *= 10.0)
+	{
+		for (int digit = 1; digit <= 9; ++digit)
+		{
+			for (double offset : {-1.5, -1.0, -0.5, 0.0, 0.5, 1.0})
+			{
+				const double value = (digit * power + offset) / scale;
+				if (std::fabs(value) <= 0.9)
+				{
+					samples.push_back(value);
+					samples.push_back(-value);
+				}
+			}
+		}
+	}
+	std::uint32_t random = 0x2545f491U;
+	for (unsigned i = 0; i < 60000; ++i)
+	{
+		random ^= random << 13;
+		random ^= random >> 17;
+		random ^= random << 5;
+		// Seven levels, 20 dB apart, so low digits are as common as high ones.
+		const double level = 0.9 * std::pow(10.0, -static_cast<double>(i % 7));
+		samples.push_back(level * (2.0 * static_cast<double>(random) / kUint32Maximum - 1.0));
+	}
+	samples.insert(samples.end(), 5000, 0.0);
+	return samples;
+}
+
+template<typename Kernel, typename Reference>
+void expectAirwindowsMatchForEveryDigit(unsigned depth, const std::string& name)
+{
+	const std::vector<double> input = digitCoverageSignal(std::ldexp(1.0, static_cast<int>(depth) - 1));
+	Kernel bySample(depth, kReferenceSeed);
+	Kernel byBlock(depth, kReferenceSeed);
+	Reference reference(depth, kReferenceSeed);
+	std::vector<double> block = input;
+	// Uneven blocks, in place, as the engine runs them.
+	for (std::size_t start = 0; start < block.size(); start += 479)
+	{
+		byBlock.process(block.data() + start, block.data() + start,
+			(std::min)(block.size() - start, std::size_t{479}));
+	}
+	std::size_t sampleMismatches = 0;
+	std::size_t blockMismatches = 0;
+	for (std::size_t i = 0; i < input.size(); ++i)
+	{
+		const std::uint64_t expected = std::bit_cast<std::uint64_t>(reference.process(input[i]));
+		sampleMismatches += std::bit_cast<std::uint64_t>(bySample.process(input[i])) != expected;
+		blockMismatches += std::bit_cast<std::uint64_t>(block[i]) != expected;
+	}
+	harness.expectEqual(sampleMismatches, std::size_t{0},
+		name + " matches the Airwindows loop at every digit");
+	harness.expectEqual(blockMismatches, std::size_t{0},
+		name + " gives the same samples a block at a time");
 }
 }
 
@@ -471,6 +535,100 @@ TEST_CASE(HybridConvTests, testAirwindowsPortsMatchDoublePaths)
 		"Naturalize 24-bit");
 	expectAirwindowsMatch<dither::NaturalizeDitherKernel, ReferenceNaturalize>(16,
 		"Naturalize 16-bit with the scale substitution");
+	for (unsigned depth : {8U, 16U, 24U, 32U})
+	{
+		const std::string suffix = " " + std::to_string(depth) + "-bit";
+		expectAirwindowsMatchForEveryDigit<dither::NjadDitherKernel, ReferenceNjad>(
+			depth, "NJAD" + suffix);
+		expectAirwindowsMatchForEveryDigit<dither::NaturalizeDitherKernel, ReferenceNaturalize>(
+			depth, "Naturalize" + suffix);
+	}
+}
+
+TEST_CASE(HybridConvTests, testTpdfMatchesTheTextbookFormula)
+{
+	for (unsigned depth : {8U, 16U, 24U, 32U})
+	{
+		const double scale = std::ldexp(1.0, static_cast<int>(depth) - 1);
+		std::vector<double> input = digitCoverageSignal(scale);
+		input.insert(input.end(), {1.0, -1.0, 1.5, -1.5, 2.0, -2.0, 1.0e9, -1.0e9, 1.0e300, -1.0e300});
+		dither::TpdfDitherKernel kernel(depth, kReferenceSeed);
+		std::vector<double> output(input.size());
+		kernel.process(output.data(), input.data(), input.size());
+		std::uint32_t random = kReferenceSeed;
+		const auto uniform = [&random] {
+			random ^= random << 13;
+			random ^= random >> 17;
+			random ^= random << 5;
+			return std::ldexp(static_cast<double>(random), -32);
+		};
+		std::size_t mismatches = 0;
+		for (std::size_t i = 0; i < input.size(); ++i)
+		{
+			const double first = uniform();
+			const double second = uniform();
+			const double expected = (std::clamp)(
+				std::round(input[i] * scale + first - second) / scale,
+				-1.0, (scale - 1.0) / scale);
+			mismatches += output[i] != expected;
+		}
+		harness.expectEqual(mismatches, std::size_t{0},
+			"TPDF is round(x * S + u1 - u2) / S, clamped, at " + std::to_string(depth) + " bits");
+	}
+}
+
+TEST_CASE(HybridConvTests, testDitherLeavesSilentChannelsAlone)
+{
+	// Issue #696: an interface with 20 outputs plays on six of them. The rest
+	// carried dither noise and cost as much as the ones with sound.
+	constexpr unsigned frameCount = 64;
+	for (DitherAlgorithm algorithm : {DitherAlgorithm::Tpdf,
+		DitherAlgorithm::Njad, DitherAlgorithm::Naturalize})
+	{
+		DitherFilter alone(algorithm, 24, 1);
+		alone.initialize(48000.0f, frameCount, {L"L"});
+		DitherFilter filter(algorithm, 24, 3);
+		filter.initialize(48000.0f, frameCount, {L"L", L"R", L"C"});
+
+		std::array<double, frameCount> loud = {};
+		for (unsigned i = 0; i < frameCount; ++i)
+			loud[i] = 0.25 * std::sin(0.1 * i);
+		std::array<double, frameCount> silent = {};
+		std::array<double, frameCount> quiet;
+		quiet.fill(9.0e-7);
+		std::array<double, frameCount> expected = {};
+		std::array<std::array<double, frameCount>, 3> output;
+		for (std::array<double, frameCount>& channel : output)
+			channel.fill(1.0);
+
+		double* aloneInputs[] = {loud.data()};
+		double* aloneOutputs[] = {expected.data()};
+		alone.process(aloneOutputs, aloneInputs, frameCount);
+		double* inputs[] = {loud.data(), silent.data(), quiet.data()};
+		double* outputs[] = {output[0].data(), output[1].data(), output[2].data()};
+		filter.process(outputs, inputs, frameCount);
+
+		harness.expectTrue(output[0] == expected,
+			"a silent neighbour does not change a channel with sound");
+		harness.expectTrue(output[1] == silent,
+			"a channel of exact zeros stays exact zero while another plays");
+		harness.expectTrue(std::any_of(output[2].begin(), output[2].end(),
+			[](double sample) {return sample != 0.0;}),
+			"a quiet channel is still dithered while another plays");
+
+		// The silent channel starts to play: it goes on as if it began here.
+		DitherFilter fresh(algorithm, 24, 3);
+		fresh.initialize(48000.0f, frameCount, {L"L", L"R", L"C"});
+		double* resumedInputs[] = {loud.data(), loud.data(), silent.data()};
+		filter.process(outputs, resumedInputs, frameCount);
+		std::array<std::array<double, frameCount>, 3> freshOutput = {};
+		double* freshOutputs[] = {freshOutput[0].data(), freshOutput[1].data(), freshOutput[2].data()};
+		fresh.process(freshOutputs, resumedInputs, frameCount);
+		harness.expectTrue(output[1] == freshOutput[1],
+			"silent blocks leave no trace in the channel's dither state");
+		harness.expectTrue(output[2] == silent,
+			"a channel that falls silent becomes exact zero at once");
+	}
 }
 
 TEST_CASE(HybridConvTests, testDitherOutputsExactSilenceAtMinus120Dbfs)
