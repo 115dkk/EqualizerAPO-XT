@@ -27,6 +27,9 @@ public:
 	void process(double** output, double** input, unsigned frameCount) override;
 
 private:
+	void processChannel(unsigned channel, double* output, const double* input,
+		unsigned frameCount);
+
 	DitherAlgorithm algorithm_ = DitherAlgorithm::Off;
 	unsigned depth_ = 0;
 	unsigned requestedOutputChannelCount_ = 0;

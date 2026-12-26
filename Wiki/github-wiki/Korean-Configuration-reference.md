@@ -351,7 +351,7 @@ SubwooferRouting: Profile "SubwooferRouting\Issue 246 Front Rear 4.1.swxt.json"
 - `NJAD`: Airwindows NotJustAnotherDither를 double 정밀도 코드에서 옮겼습니다(MIT). 무작위 잡음을 더하지 않고, 반올림 오차를 되먹여 잡음을 고역으로 보냅니다. 작은 소리의 고조파는 다 사라지지 않습니다.
 - `Naturalize`: Airwindows NaturalizeDither를 같은 방식으로 옮겼습니다. Airwindows는 24비트로만 내놓았고, 다른 깊이에서는 같은 방법을 그 깊이의 단위로 씁니다.
 
-디지털 무음은 무음으로 남습니다. 봉우리가 -120 dBFS 아래인 블록은 정확한 0으로 나갑니다. Editor의 분석 그래프에는 디더가 들어가지 않습니다.
+디지털 무음은 무음으로 남습니다. 모든 채널의 봉우리가 -120 dBFS 아래인 블록은 정확한 0으로 나갑니다. 다른 채널에서 소리가 나는 동안에도, 값이 모두 0인 채널은 0으로 나갑니다. Editor의 분석 그래프에는 디더가 들어가지 않습니다.
 
 공유 모드 형식이 16비트인 재생 장치에서는 Windows가 출력을 변환하면서 TPDF 디더를 직접 넣으므로, 이퀄라이저는 그 장치에서 자기 디더를 건너뛰고 로그에 그 사실을 남깁니다. ASIO 항목에는 해당하지 않습니다.
 

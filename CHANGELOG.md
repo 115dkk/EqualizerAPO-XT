@@ -14,6 +14,15 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+- **Dither uses much less CPU, above all on interfaces with many outputs.** The
+  dither ran on every output of the device, so on a 20-output ASIO interface
+  that plays on six, the 14 unused outputs cost as much as the others and
+  carried a faint dither noise. Outputs with nothing on them are now skipped and
+  stay exactly silent. `NJAD`, `Naturalize` and `TPDF` also take about half the
+  time they did, with the same result for every output that carries sound.
+  ([#696](https://github.com/115dkk/EqualizerAPO-XT/issues/696),
+  [#699](https://github.com/115dkk/EqualizerAPO-XT/pull/699))
+
 ## v2.116.0 — 2026-12-25
 
 - **Channel names now work on ASIO interfaces with many channels.** On an

@@ -49,6 +49,13 @@ near -87 dBFS, above the tail beacon's audible level (`kAudibleLevel` in
 would never apply. At 16 bits a signal at -120 dBFS is 24 dB below the dither
 noise, so nothing audible is lost.
 
+While other channels play, a channel whose block is all exact zeros also comes
+out as exact zeros and skips the kernel (issue #696). On an interface with 20
+outputs that plays on six, the other 14 used to carry one or two steps of dither
+noise and cost as much as the six. The test here is for exact zeros and not for
+-120 dBFS, because that level is 8 steps at 24 bits and a quiet passage on one
+channel would be cut while the others play.
+
 ## The algorithms
 
 - **TPDF** (`filters/dither/DitherKernels.cpp`) is written from the textbook:
@@ -73,7 +80,36 @@ noise, so nothing audible is lost.
   rounds up. In a port of NJAD fed one second of a -20 dBFS sine, 23,991 of the
   23,992 samples where both candidates were valid tied. Naturalize's own source
   says its "scaling back" code does nothing and is kept for the known sound. The
-  ports keep both behaviours.
+  ports keep the tie rule and leave the no-op out.
+
+## Cost
+
+The loops above give the original's samples but not its arithmetic. The original
+finds each candidate's leading digit by dividing by ten until the value drops
+below one, up to seven divisions per candidate at 24 bits, and adds up both
+scores for every sample. The port looks the digit up from the value's exponent,
+and adds up the scores only when the two candidates have different digits. Rounding
+does not call the C library, which has no single instruction for it in the SSE2
+build.
+
+One channel at 24 bits, a -20 dBFS sine, compiled for SSE2, on the E-cores of an
+i5-12600KF (nanoseconds per sample, best of nine passes):
+
+| | before | now |
+|---|---|---|
+| NJAD | 40.3 | 17.4 |
+| Naturalize | 35.5 | 14.9 |
+| TPDF | 18.0 | 8.6 |
+
+Every sample was equal to the old kernels' output (sines at -20 and -100 dBFS and
+full-scale noise). The digit lookup was compared with the original's loop for
+every whole number up to 2^31. The reporter's Celeron N5100 was not available for
+a measurement.
+
+The Benchmark window plays its test signal on every channel of the device, so it
+shows the faster kernels but not the skipped channels.
+
+## Measured distortion
 
 A 1 kHz sine at -80 dBFS (3.3 steps at 16 bits), 48 kHz, one second, one seed,
 quantized to 16 bits by plain rounding, by TPDF and by the NJAD port:

@@ -21,6 +21,12 @@ std::uint32_t seedForChannel(unsigned channel) noexcept
 {
 	return kFirstChannelSeed + kChannelSeedStep * channel;
 }
+
+bool isDigitalSilence(const double* samples, unsigned frameCount) noexcept
+{
+	return std::all_of(samples, samples + frameCount,
+		[](double sample) {return sample == 0.0;});
+}
 }
 
 DitherFilter::DitherFilter(DitherAlgorithm algorithm, unsigned depth,
@@ -64,6 +70,32 @@ std::vector<std::wstring> DitherFilter::initialize(float sampleRate,
 }
 
 #pragma AVRT_CODE_BEGIN
+void DitherFilter::processChannel(unsigned channel, double* output,
+	const double* input, unsigned frameCount)
+{
+	// An interface with many outputs is mostly channels nothing plays on. Zero
+	// already sits on every PCM step, so dither would only put noise on them,
+	// at the cost of a channel that carries sound. Only exact zeros count: the
+	// -120 dBFS rule of process() would cut a quiet passage here while the
+	// other channels still play.
+	if (isDigitalSilence(input, frameCount))
+	{
+		std::fill_n(output, frameCount, 0.0);
+		if (algorithm_ == DitherAlgorithm::Njad)
+			njadKernels_[channel].resetErrorFeedback();
+		return;
+	}
+
+	if (algorithm_ == DitherAlgorithm::Tpdf)
+		tpdfKernels_[channel].process(output, input, frameCount);
+	else if (algorithm_ == DitherAlgorithm::Njad)
+		njadKernels_[channel].process(output, input, frameCount);
+	else if (algorithm_ == DitherAlgorithm::Naturalize)
+		naturalizeKernels_[channel].process(output, input, frameCount);
+	else if (output != input)
+		std::copy_n(input, frameCount, output);
+}
+
 void DitherFilter::process(double** output, double** input, unsigned frameCount)
 {
 	bool silent = processedChannelCount_ != 0;
@@ -83,20 +115,7 @@ void DitherFilter::process(double** output, double** input, unsigned frameCount)
 	else
 	{
 		for (unsigned channel = 0; channel < processedChannelCount_; ++channel)
-		{
-			for (unsigned frame = 0; frame < frameCount; ++frame)
-			{
-				const double sample = input[channel][frame];
-				if (algorithm_ == DitherAlgorithm::Tpdf)
-					output[channel][frame] = tpdfKernels_[channel].process(sample);
-				else if (algorithm_ == DitherAlgorithm::Njad)
-					output[channel][frame] = njadKernels_[channel].process(sample);
-				else if (algorithm_ == DitherAlgorithm::Naturalize)
-					output[channel][frame] = naturalizeKernels_[channel].process(sample);
-				else if (output[channel] != input[channel])
-					output[channel][frame] = sample;
-			}
-		}
+			processChannel(channel, output[channel], input[channel], frameCount);
 	}
 
 	// Device channels come first. Virtual channels after them pass through.

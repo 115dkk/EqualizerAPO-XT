@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 
 #include "filters/dither/AirwindowsDither.h"
@@ -19,6 +20,7 @@ public:
 
 	void reset() noexcept;
 	double process(double sample) noexcept;
+	void process(double* output, const double* input, std::size_t frameCount) noexcept;
 
 private:
 	std::uint32_t initialSeed_ = 0;
@@ -34,6 +36,7 @@ public:
 	void reset() noexcept;
 	void resetErrorFeedback() noexcept;
 	double process(double sample) noexcept;
+	void process(double* output, const double* input, std::size_t frameCount) noexcept;
 
 private:
 	std::uint32_t seed_ = 0;
@@ -48,6 +51,7 @@ public:
 
 	void reset() noexcept;
 	double process(double sample) noexcept;
+	void process(double* output, const double* input, std::size_t frameCount) noexcept;
 
 private:
 	std::uint32_t seed_ = 0;
