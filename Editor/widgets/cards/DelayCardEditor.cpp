@@ -32,7 +32,6 @@ DelayCardEditor::DelayCardEditor(double delay, bool isMs, QWidget* parent)
 	EditableValue* editableValue = new EditableValue(this);
 	editableValue->setObjectName(QStringLiteral("DelayCardValue"));
 	editableValue->setUnit(msMode ? QStringLiteral("ms") : tr("samples"));
-	editableValue->setDecimals(msMode ? 2 : 0);
 	connect(editableValue, SIGNAL(valueChanged(double)), this, SLOT(valueChanged(double)));
 	unitCombo = new QComboBox(this);
 	unitCombo->setObjectName(QStringLiteral("DelayCardUnit"));
@@ -85,7 +84,9 @@ void DelayCardEditor::store(QString& command, QString& parameters)
 
 void DelayCardEditor::knobChanged(int value)
 {
-	setDelay(DialScale.valueAt(value), true);
+	// The knob writes what the card shows by default; finer values are typed.
+	const double scale = std::pow(10.0, DelayCommand::decimals(msMode).shown);
+	setDelay(std::round(DialScale.valueAt(value) * scale) / scale, true);
 }
 
 void DelayCardEditor::valueChanged(double value)
@@ -100,7 +101,6 @@ void DelayCardEditor::unitChanged(int index)
 
 	msMode = index == 0;
 	scalarValue()->setUnit(msMode ? QStringLiteral("ms") : tr("samples"));
-	scalarValue()->setDecimals(msMode ? 2 : 0);
 	// The number keeps its magnitude across the unit switch, exactly like the
 	// legacy GUI: 5 ms becomes 5 samples as written.
 	setDelay(currentDelay, true);
@@ -109,17 +109,25 @@ void DelayCardEditor::unitChanged(int index)
 void DelayCardEditor::setDelay(double value, bool notify)
 {
 	currentDelay = qBound(0.0, value, MaximumDelay);
-	// Samples are whole; the engine floors fractions anyway, so the editor is
-	// honest about it up front.
-	if (!msMode)
-		currentDelay = std::round(currentDelay);
-
+	scalarValue()->setDecimals(displayDecimals());
 	synchronizeScalar(currentDelay, DialScale.stepOf(currentDelay), delayText(), notify);
 }
 
 QString DelayCardEditor::delayText() const
 {
-	return QLocale::c().toString(currentDelay, 'f', msMode ? 2 : 0);
+	return QLocale::c().toString(currentDelay, 'f', displayDecimals());
+}
+
+int DelayCardEditor::displayDecimals() const
+{
+	// More digits only when the value has them: 5 ms stays "5.00 ms" and
+	// 0.0227 ms does not read as 0.02 ms.
+	const DelayCommand::Decimals decimals = DelayCommand::decimals(msMode);
+	const QString text = QLocale::c().toString(currentDelay, 'f', decimals.most);
+	int count = decimals.most;
+	for (qsizetype last = text.size() - 1; count > decimals.shown && text[last] == QLatin1Char('0'); --last)
+		--count;
+	return count;
 }
 
 #include "FilterCardEditorRegistry.h"

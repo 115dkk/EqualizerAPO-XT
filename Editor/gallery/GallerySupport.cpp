@@ -278,6 +278,9 @@ QList<GalleryRow> galleryRows()
 	rows.append({ QStringLiteral("effect_stereowidth"), QStringLiteral("StereoWidth: Width=130% Above=0Hz") });
 	rows.append({ QStringLiteral("effect_harmonics_extremes"), QStringLiteral("Harmonics: Amount=100% Drive=6dB From=0Hz") });
 	rows.append({ QStringLiteral("effect_invalid"), QStringLiteral("TrebleLift: Amount=loud") });
+	// A delay between two samples, which shows more decimals than the others.
+	// Appended at the true end, so no earlier scene is renumbered.
+	rows.append({ QStringLiteral("delay_between_samples"), QStringLiteral("Delay: 1.0227 ms") });
 	return rows;
 }
 

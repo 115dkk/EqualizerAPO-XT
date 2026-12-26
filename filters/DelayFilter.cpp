@@ -45,11 +45,12 @@ static const double kMaxDelaySamples = 32.0 * 1024.0 * 1024.0;
 vector<wstring> DelayFilter::initialize(float sampleRate, unsigned maxFrameCount, vector<wstring> channelNames)
 {
 	delayLine.release();
+	fractionalDelay.release();
+	delaySamples = 0;
 
 	channelCount = (unsigned)channelNames.size();
 
 	double samples = isMs ? (static_cast<double>(sampleRate) * delay / 1000.0) : delay;
-	samples = std::floor(samples + 0.5);
 	if (!(samples >= 1.0))
 		samples = 1.0;
 	if (samples > kMaxDelaySamples)
@@ -57,10 +58,20 @@ vector<wstring> DelayFilter::initialize(float sampleRate, unsigned maxFrameCount
 		LogFStatic(L"Delay length %.0f samples exceeds the %.0f sample cap; clamping", samples, kMaxDelaySamples);
 		samples = kMaxDelaySamples;
 	}
-	const unsigned bufferLength = static_cast<unsigned>(samples);
+	const DelaySplit split = DelaySplit::of(samples);
+	if (split.rounded)
+		TraceFStatic(L"A delay of %.3f samples is too short to interpolate (it takes %u); rounded to %u",
+			samples, DelaySplit::MinimumLookahead, split.wholeSamples);
 
-	if (!delayLine.allocate(channelCount, bufferLength, maxFrameCount))
-		LogFStatic(L"Delay buffer allocation failed (%u samples); passing audio through", bufferLength);
+	if (!delayLine.allocate(channelCount, split.wholeSamples, maxFrameCount)
+		|| (split.lookahead != 0
+			&& !fractionalDelay.allocate(channelCount, split.lookahead, split.fraction, maxFrameCount)))
+	{
+		delayLine.release();
+		LogFStatic(L"Delay buffer allocation failed (%.3f samples); passing audio through", samples);
+		return channelNames;
+	}
+	delaySamples = static_cast<unsigned>(std::floor(samples + 0.5));
 
 	return channelNames;
 }
@@ -71,22 +82,23 @@ void DelayFilter::process(double** output, double** input, unsigned frameCount)
 	PerfScope _ps("DelayFilter::process");
 	if (delayLine.empty())
 	{
-		// Allocation failed at initialize(): pass audio through undelayed rather
-		// than dereferencing a null ring buffer.
+		// The interpolator covers the whole delay, or allocation failed at
+		// initialize() and audio passes through undelayed.
 		for (unsigned i = 0; i < channelCount; i++)
 			if (output[i] != input[i])
 				std::copy_n(input[i], frameCount, output[i]);
-		return;
 	}
-	delayLine.process(output, input, frameCount);
+	else
+	{
+		delayLine.process(output, input, frameCount);
+	}
+	fractionalDelay.process(output, frameCount);
 }
 #pragma AVRT_CODE_END
 
 void DelayFilter::reportLatency(const vector<unsigned>& input, vector<unsigned>& output) const
 {
-	if (delayLine.empty())
-		return;
 	const size_t count = (std::min)(input.size(), output.size());
 	for (size_t channel = 0; channel < count; ++channel)
-		output[channel] = addLatency(input[channel], delayLine.length());
+		output[channel] = addLatency(input[channel], delaySamples);
 }

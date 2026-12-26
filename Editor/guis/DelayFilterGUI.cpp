@@ -32,10 +32,18 @@ DelayFilterGUI::DelayFilterGUI(double delay, bool isMs)
 
 	ui->delayDial->setFixedSize(QSize(100, 66));
 	ui->unitComboBox->setCurrentIndex(isMs ? 0 : 1);
+	setSpinBoxDecimals(isMs);
 	ui->delaySpinBox->setValue(delay);
 }
 
 DelayFilterGUI::~DelayFilterGUI() = default;
+
+void DelayFilterGUI::setSpinBoxDecimals(bool isMs)
+{
+	const DelayCommand::Decimals decimals = DelayCommand::decimals(isMs);
+	ui->delaySpinBox->setMinimumDecimals(decimals.shown);
+	ui->delaySpinBox->setDecimals(decimals.most);
+}
 
 void DelayFilterGUI::store(QString& command, QString& parameters)
 {
@@ -52,14 +60,16 @@ void DelayFilterGUI::store(QString& command, QString& parameters)
 void DelayFilterGUI::on_unitComboBox_currentIndexChanged(int index)
 {
 	ui->delaySpinBox->setSuffix(index == 0 ? tr(" ms") : tr(" samples"));
-	ui->delaySpinBox->setDecimals(index == 0 ? 2 : 0);
+	setSpinBoxDecimals(index == 0);
 
 	emit updateModel();
 }
 
 void DelayFilterGUI::on_delayDial_valueChanged(int value)
 {
-	ui->delaySpinBox->setValue(pow(dialMax / dialMin, value / dialSteps) * dialMin);
+	// The dial writes what the box shows by default; finer values are typed.
+	const double scale = pow(10.0, DelayCommand::decimals(ui->unitComboBox->currentIndex() == 0).shown);
+	ui->delaySpinBox->setValue(round(pow(dialMax / dialMin, value / dialSteps) * dialMin * scale) / scale);
 }
 
 void DelayFilterGUI::on_delaySpinBox_valueChanged(double value)

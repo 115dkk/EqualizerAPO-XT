@@ -22,6 +22,7 @@
 #include <vector>
 
 #include "dsp/DelayLine.h"
+#include "dsp/FractionalDelay.h"
 #include "engine/IFilter.h"
 
 #pragma AVRT_VTABLES_BEGIN
@@ -39,6 +40,10 @@ private:
 	double delay;
 	bool isMs;
 	unsigned channelCount = 0;
+	// The delay to the nearest whole sample, as reportLatency counts it; 0
+	// while audio passes through undelayed.
+	unsigned delaySamples = 0;
 	DelayLine delayLine;
+	FractionalDelay fractionalDelay;
 };
 #pragma AVRT_VTABLES_END

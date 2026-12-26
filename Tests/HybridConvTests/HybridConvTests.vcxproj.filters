@@ -62,6 +62,9 @@
     <ClCompile Include="DelayCommandTests.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="DelayFilterTests.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="DeviceCommandTests.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>

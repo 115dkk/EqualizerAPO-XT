@@ -24,6 +24,7 @@
 #include <QColor>
 #include <QComboBox>
 #include <QDir>
+#include <QDoubleSpinBox>
 #include <QElapsedTimer>
 #include <QFileDialog>
 #include <QFileInfo>
@@ -55,6 +56,7 @@
 #include "Editor/SkinManager.h"
 #include "Editor/diagnostics/ToolbarPixelProbe.h"
 #include "Editor/guis/CopyFilterGUI.h"
+#include "Editor/guis/DelayFilterGUI.h"
 #include "Editor/guis/DitherFilterGUI.h"
 #include "Editor/skins/ISkin.h"
 #include "Editor/skins/SkinThemeData.h"
@@ -69,6 +71,7 @@
 #include "Editor/widgets/MainToolbarKit.h"
 #include "Editor/widgets/TitleBar.h"
 #include "Editor/widgets/UpdateToast.h"
+#include "Editor/widgets/cards/DelayCardEditor.h"
 #include "Editor/widgets/cards/VSTPluginSession.h"
 
 using namespace SkinGalleryDetail;
@@ -380,6 +383,47 @@ int checkLegacyDitherRow()
 	return failures;
 }
 
+// Both Delay rows (#698) keep the decimals that place a delay between two
+// samples, show them only when the value has them, and write a round value
+// from the knob.
+int checkDelayDecimals()
+{
+	int failures = 0;
+	auto stored = [](IFilterGUI& gui) {
+		QString command, parameters;
+		gui.store(command, parameters);
+		return parameters;
+	};
+	auto expect = [&failures](const QString& actual, const char* expected, const char* what) {
+		if (actual == QLatin1String(expected))
+			return;
+		qWarning("SkinSwitchTest: Delay row: %s is '%s', expected '%s'", what, qPrintable(actual), expected);
+		failures++;
+	};
+
+	struct Case {double delay; bool isMs; const char* parameters; const char* text;};
+	for (const Case& written : {Case{5.0, true, "5 ms", "5.00 ms"}, Case{0.25, true, "0.25 ms", "0.25 ms"},
+		Case{0.0227, true, "0.0227 ms", "0.0227 ms"}, Case{480.0, false, "480 samples", "480 samples"},
+		Case{100.25, false, "100.25 samples", "100.25 samples"}})
+	{
+		DelayCardEditor card(written.delay, written.isMs);
+		expect(stored(card), written.parameters, "the card's line");
+		const QLabel* shown = card.findChild<QLabel*>(QStringLiteral("EditableValue"));
+		expect(shown != nullptr ? shown->text() : QString(), written.text, "the card's value");
+
+		DelayFilterGUI legacy(written.delay, written.isMs);
+		expect(stored(legacy), written.parameters, "the Legacy row's line");
+		const QDoubleSpinBox* box = legacy.findChild<QDoubleSpinBox*>();
+		expect(box != nullptr ? box->text() : QString(), written.text, "the Legacy row's value");
+	}
+
+	DelayCardEditor turned(5.0, true);
+	if (AudioKnob* knob = turned.findChild<AudioKnob*>(QStringLiteral("DelayCardKnob")))
+		knob->setValue(125);
+	expect(stored(turned), "3.16 ms", "a line written by the knob");
+	return failures;
+}
+
 int checkLegacyCopyScene(FilterTable* table)
 {
 	int failures = 0;
@@ -667,6 +711,7 @@ int runSwitchTest(const QStringList& arguments)
 	verdict.add(checkSwitchToolbar(probeWindow, probeToolBar, QStringLiteral("baseline (before any switch)")));
 	verdict.add(checkLegacyCopyScene(table));
 	verdict.add(checkLegacyDitherRow());
+	verdict.add(checkDelayDecimals());
 	const int rounds = 3;
 	for (int round = 1; round <= rounds; round++)
 	{

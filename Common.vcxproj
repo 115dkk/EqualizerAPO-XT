@@ -281,6 +281,8 @@
     <ClInclude Include="dsp\FftwRAII.h" />
     <ClInclude Include="dsp\FftwPlanningPolicy.h" />
     <ClInclude Include="dsp\DelayLine.h" />
+    <ClInclude Include="dsp\FractionalDelay.h" />
+    <ClInclude Include="dsp\KaiserWindow.h" />
     <ClInclude Include="dsp\IrRateConversion.h" />
     <ClInclude Include="runtime\errors\WideError.h" />
     <ClInclude Include="runtime\ipc\SendRing.h" />
@@ -554,6 +556,8 @@
     <ClCompile Include="libHybridConv-0.1.1\libHybridConv_eapo.cpp" />
     <ClCompile Include="dsp\FftwPlanningPolicy.cpp" />
     <ClCompile Include="dsp\DelayLine.cpp" />
+    <ClCompile Include="dsp\FractionalDelay.cpp" />
+    <ClCompile Include="dsp\KaiserWindow.cpp" />
     <ClCompile Include="dsp\IrRateConversion.cpp" />
     <ClCompile Include="parser\LogicalOperators.cpp" />
     <ClCompile Include="parser\ParserExtensions.cpp" />
