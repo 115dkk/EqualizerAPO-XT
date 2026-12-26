@@ -47,15 +47,17 @@ constexpr std::array<double, 11> kPowersOfTen = {
 // 10^k is either whole or at least 1e-9 below the next whole number, so the
 // raise (under 1e-11 here) cannot reach that number, and it is large enough
 // that rounding never leaves an exact quotient just under its digit.
-constexpr std::array<double, 10> kRaisedReciprocals = [] {
+constexpr std::array<double, 10> raisedReciprocals() noexcept
+{
 	std::array<double, 10> reciprocals = {};
 	for (std::size_t power = 0; power < reciprocals.size(); ++power)
 		reciprocals[power] = (1.0 + 0x1p-40) / kPowersOfTen[power];
 	return reciprocals;
-}();
+}
 
 // The largest k with 10^k <= 2^exponent, for exponents 0..32.
-constexpr std::array<std::uint8_t, 33> kPowerBelow = [] {
+constexpr std::array<std::uint8_t, 33> powersBelow() noexcept
+{
 	std::array<std::uint8_t, 33> powers = {};
 	double value = 1.0;
 	std::uint8_t power = 0;
@@ -67,7 +69,10 @@ constexpr std::array<std::uint8_t, 33> kPowerBelow = [] {
 		value *= 2.0;
 	}
 	return powers;
-}();
+}
+
+constexpr std::array<double, 10> kRaisedReciprocals = raisedReciprocals();
+constexpr std::array<std::uint8_t, 33> kPowerBelow = powersBelow();
 
 void resetBins(std::array<double, 10>& bins) noexcept
 {
