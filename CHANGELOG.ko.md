@@ -20,6 +20,8 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
   ([#698](https://github.com/115dkk/EqualizerAPO-XT/issues/698),
   [#700](https://github.com/115dkk/EqualizerAPO-XT/pull/700))
 
+## v2.116.1 — 2026-12-26
+
 - **디더의 CPU 사용량이 크게 줄었고, 출력이 많은 장치일수록 차이가 큽니다.**
   지금까지 디더는 장치의 모든 출력에 적용됐습니다. 출력이 20개인 ASIO 장치에서
   여섯 개만 써도 나머지 14개에 똑같은 계산이 들었고, 그 출력에는 아주 작은
