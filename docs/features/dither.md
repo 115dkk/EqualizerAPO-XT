@@ -54,7 +54,9 @@ out as exact zeros and skips the kernel (issue #696). On an interface with 20
 outputs that plays on six, the other 14 used to carry one or two steps of dither
 noise and cost as much as the six. The test here is for exact zeros and not for
 -120 dBFS, because that level is 8 steps at 24 bits and a quiet passage on one
-channel would be cut while the others play.
+channel would be cut while the others play. The skip leaves the random state and
+the digit counts where they were, so a channel that goes on after a silent
+stretch gets other one-step choices than a kernel that kept running would give.
 
 ## The algorithms
 

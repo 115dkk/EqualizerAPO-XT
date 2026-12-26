@@ -12,8 +12,8 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
   지금까지 디더는 장치의 모든 출력에 적용됐습니다. 출력이 20개인 ASIO 장치에서
   여섯 개만 써도 나머지 14개에 똑같은 계산이 들었고, 그 출력에는 아주 작은
   디더 잡음도 나갔습니다. 이제 소리가 없는 출력은 건너뛰어 완전한 무음으로
-  둡니다. `NJAD`, `Naturalize`, `TPDF`의 계산 시간도 절반 정도로 줄었고, 소리가
-  나는 출력의 결과는 전과 동일합니다.
+  둡니다. `NJAD`, `Naturalize`, `TPDF`의 계산 시간도 절반 정도로 줄었고, 쓰고
+  있는 출력의 소리는 달라지지 않습니다.
   ([#696](https://github.com/115dkk/EqualizerAPO-XT/issues/696),
   [#699](https://github.com/115dkk/EqualizerAPO-XT/pull/699))
 

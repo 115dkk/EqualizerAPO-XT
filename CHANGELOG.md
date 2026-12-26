@@ -19,7 +19,7 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
   that plays on six, the 14 unused outputs cost as much as the others and
   carried a faint dither noise. Outputs with nothing on them are now skipped and
   stay exactly silent. `NJAD`, `Naturalize` and `TPDF` also take about half the
-  time they did, with the same result for every output that carries sound.
+  time they did, and the sound of the outputs you use does not change.
   ([#696](https://github.com/115dkk/EqualizerAPO-XT/issues/696),
   [#699](https://github.com/115dkk/EqualizerAPO-XT/pull/699))
 

@@ -221,7 +221,9 @@ public:
 		while (benfordize >= 1.0) {benfordize /= 10;}
 		if (benfordize < 1.0) {benfordize *= 10;}
 		if (benfordize < 1.0) {benfordize *= 10;}
-		hotbinA = static_cast<int>(floor(benfordize));
+		// Only the cast differs from the original: at 32 bits a negative value
+		// times 100 leaves int's range. Every value below 1 means "no digit".
+		hotbinA = static_cast<int>(floor((std::max)(benfordize, -1.0)));
 		//hotbin becomes the Benford bin value for this number floored
 		totalA = 0;
 		if ((hotbinA > 0) && (hotbinA < 10))
@@ -244,7 +246,7 @@ public:
 		while (benfordize >= 1.0) {benfordize /= 10;}
 		if (benfordize < 1.0) {benfordize *= 10;}
 		if (benfordize < 1.0) {benfordize *= 10;}
-		hotbinB = static_cast<int>(floor(benfordize));
+		hotbinB = static_cast<int>(floor((std::max)(benfordize, -1.0)));
 		//hotbin becomes the Benford bin value for this number ceiled
 		totalB = 0;
 		if ((hotbinB > 0) && (hotbinB < 10))
@@ -613,6 +615,19 @@ TEST_CASE(HybridConvTests, testDitherLeavesSilentChannelsAlone)
 		harness.expectTrue(std::any_of(output[2].begin(), output[2].end(),
 			[](double sample) {return sample != 0.0;}),
 			"a quiet channel is still dithered while another plays");
+
+		// The silent channel starts to play: it goes on as if it began here.
+		DitherFilter fresh(algorithm, 24, 3);
+		fresh.initialize(48000.0f, frameCount, {L"L", L"R", L"C"});
+		double* resumedInputs[] = {loud.data(), loud.data(), silent.data()};
+		filter.process(outputs, resumedInputs, frameCount);
+		std::array<std::array<double, frameCount>, 3> freshOutput = {};
+		double* freshOutputs[] = {freshOutput[0].data(), freshOutput[1].data(), freshOutput[2].data()};
+		fresh.process(freshOutputs, resumedInputs, frameCount);
+		harness.expectTrue(output[1] == freshOutput[1],
+			"silent blocks leave no trace in the channel's dither state");
+		harness.expectTrue(output[2] == silent,
+			"a channel that falls silent becomes exact zero at once");
 	}
 }
 
