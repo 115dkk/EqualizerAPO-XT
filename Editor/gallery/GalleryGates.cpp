@@ -414,13 +414,20 @@ int checkDelayDecimals()
 		DelayFilterGUI legacy(written.delay, written.isMs);
 		expect(stored(legacy), written.parameters, "the Legacy row's line");
 		const QDoubleSpinBox* box = legacy.findChild<QDoubleSpinBox*>();
-		expect(box != nullptr ? box->text() : QString(), written.text, "the Legacy row's value");
+		// The spin box writes the number in the user's locale.
+		expect(box != nullptr ? box->text().replace(box->locale().decimalPoint(), QLatin1String(".")) : QString(),
+			written.text, "the Legacy row's value");
 	}
 
 	DelayCardEditor turned(5.0, true);
 	if (AudioKnob* knob = turned.findChild<AudioKnob*>(QStringLiteral("DelayCardKnob")))
 		knob->setValue(125);
 	expect(stored(turned), "3.16 ms", "a line written by the knob");
+
+	DelayCardEditor switched(0.0004, true);
+	if (QComboBox* unit = switched.findChild<QComboBox*>(QStringLiteral("DelayCardUnit")))
+		unit->setCurrentIndex(1);
+	expect(stored(switched), "0 samples", "a value below the last decimal after a unit switch");
 	return failures;
 }
 

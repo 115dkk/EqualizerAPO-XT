@@ -109,6 +109,13 @@ void DelayCardEditor::unitChanged(int index)
 void DelayCardEditor::setDelay(double value, bool notify)
 {
 	currentDelay = qBound(0.0, value, MaximumDelay);
+	// An edit stores what the card shows. A line that was only opened keeps
+	// every digit it was written with.
+	if (notify)
+	{
+		const double scale = std::pow(10.0, DelayCommand::decimals(msMode).most);
+		currentDelay = std::round(currentDelay * scale) / scale;
+	}
 	scalarValue()->setDecimals(displayDecimals());
 	synchronizeScalar(currentDelay, DialScale.stepOf(currentDelay), delayText(), notify);
 }

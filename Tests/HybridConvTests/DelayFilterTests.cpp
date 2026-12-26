@@ -12,6 +12,7 @@
 #include <bit>
 #include <cmath>
 #include <cstdint>
+#include <limits>
 #include <numbers>
 #include <string>
 #include <vector>
@@ -100,6 +101,8 @@ double worstSineError(double delay, bool isMs, double samples, double frequency)
 	double worst = 0.0;
 	for (size_t i = static_cast<size_t>(samples) + 64; i < output[0].size(); ++i)
 	{
+		if (!std::isfinite(output[0][i]) || !std::isfinite(output[1][i]))
+			return std::numeric_limits<double>::infinity();
 		const double phase = omega * (static_cast<double>(i) - samples);
 		worst = (std::max)({worst, std::abs(output[0][i] - std::sin(phase)),
 			std::abs(output[1][i] - std::cos(phase))});

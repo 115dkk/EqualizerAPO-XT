@@ -173,10 +173,10 @@ The delay does not have to end on a sample. At 44.1 kHz one sample is 0.0227 ms,
 
 - A delay that comes to a whole number of samples (within a thousandth of one) moves the samples and changes nothing in them.
 - Any other delay is interpolated. From 31 samples up (0.7 ms at 44.1 kHz) the result stays within 0.001 dB up to 20 kHz.
-- From 11 to 31 samples the interpolator has less room and gets less accurate, down to 0.25 dB at 20 kHz.
+- From 11 to 31 samples the interpolator has less room and gets less accurate: at 11 samples the level is off by up to 0.25 dB below 20 kHz.
 - Below 11 samples (0.25 ms at 44.1 kHz) the delay is rounded to a whole sample.
 
-The interpolation never adds delay of its own. Only the differences between channels matter in a crossover, so to delay a band by less than 31 samples precisely, add the same 1 ms to every channel.
+These figures are for sample rates of 44.1 kHz and above. The interpolation never adds delay of its own. Only the differences between channels matter in a crossover, so to delay a band by less than 31 samples precisely, add the same 1 ms to every channel.
 
 ### Copy
 **Syntax:**
