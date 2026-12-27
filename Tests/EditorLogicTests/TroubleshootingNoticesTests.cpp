@@ -19,6 +19,15 @@ TEST_CASE(EditorLogicTests, testApoNotInstalledWarningOnlyWhenNoDeviceHasIt)
 	expectTrue(!shouldWarnApoNotInstalled(false, true), "no default playback device, a device has the APO");
 }
 
+TEST_CASE(EditorLogicTests, testStoppedAudioServiceWarningNeedsADeviceThatUsesIt)
+{
+	using TroubleshootingNotices::shouldWarnAudioServiceStopped;
+	// #696: with only ASIO drivers in use the service may be off on purpose.
+	expectTrue(!shouldWarnAudioServiceStopped(true, false), "only ASIO driver entries are installed: nothing to warn about");
+	expectTrue(shouldWarnAudioServiceStopped(true, true), "a Windows device is installed: it stays silent");
+	expectTrue(shouldWarnAudioServiceStopped(false, false), "nothing is installed yet: the warning stays");
+}
+
 TEST_CASE(EditorLogicTests, testEngineRestartOfferRequiresRunningStaleEngine)
 {
 	using eapo::ipc::beacon::EngineState;

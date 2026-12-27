@@ -8,6 +8,14 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
 
 ## Unreleased
 
+- **ASIO만 쓰는 PC에서는 Windows 오디오 서비스 경고가 더는 나오지 않습니다.**
+  서비스를 꺼 두면 Editor를 켤 때마다 서비스를 시작하기 전에는 소리가 나지
+  않는다는 경고가 나왔습니다. ASIO 드라이버는 이 서비스 없이도 소리를 내므로,
+  Equalizer APO를 ASIO 드라이버에만 설치했다면 사실이 아닌 경고였습니다. Windows
+  장치에도 설치했다면 경고는 전과 같이 나옵니다.
+  ([#696](https://github.com/115dkk/EqualizerAPO-XT/issues/696),
+  [#701](https://github.com/115dkk/EqualizerAPO-XT/pull/701))
+
 ## v2.117.0 — 2026-12-27
 
 - **`Delay`가 더는 정수 샘플로 반올림하지 않습니다.** 액티브 크로스오버에서 두
