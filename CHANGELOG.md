@@ -14,6 +14,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.117.0 — 2026-12-27
+
 - **`Delay` no longer rounds to a whole sample.** In an active crossover two
   bands could end up a full sample apart, which at 44.1 kHz is 41 degrees at
   5 kHz. A delay between two samples, such as `Delay: 1.0227 ms` or
