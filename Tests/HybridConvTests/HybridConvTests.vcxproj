@@ -91,6 +91,7 @@
     <ClCompile Include="CopyCommandTests.cpp" />
     <ClCompile Include="SendCommandTests.cpp" />
     <ClCompile Include="DelayCommandTests.cpp" />
+    <ClCompile Include="DelayFilterTests.cpp" />
     <ClCompile Include="DeviceCommandTests.cpp" />
     <ClCompile Include="ExpressionCommandTests.cpp" />
     <ClCompile Include="EffectCommandTests.cpp" />

@@ -47,6 +47,14 @@ class ValueScrubBox : public QDoubleSpinBox
 
 public:
 	explicit ValueScrubBox(QWidget* parent = nullptr);
+
+	// Drops trailing zeros down to this many decimals, so decimals() can allow a
+	// finer value without every value showing the extra digits. Off by default.
+	void setMinimumDecimals(int decimals);
+	QString textFromValue(double value) const override;
+
+private:
+	int minimumDecimals = -1;
 };
 
 class ValueScrubIntBox : public QSpinBox

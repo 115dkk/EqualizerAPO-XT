@@ -165,7 +165,18 @@ Delays the selected channels by `t` milliseconds or `n` samples. Prefer millisec
 Delay: 50.5 ms
 # Delays the audio by 480 samples (10 ms at 48 kHz)
 Delay: 480 samples
+# Half a sample later than 100 samples
+Delay: 100.5 samples
 ```
+
+The delay does not have to end on a sample. At 44.1 kHz one sample is 0.0227 ms, a phase shift of 41 degrees at 5 kHz, which matters between the bands of an active crossover.
+
+- A delay that comes to a whole number of samples (within a thousandth of one) moves the samples and changes nothing in them.
+- Any other delay is interpolated. From 31 samples up (0.7 ms at 44.1 kHz) the result stays within 0.001 dB up to 20 kHz.
+- From 11 to 31 samples the interpolator has less room and gets less accurate: at 11 samples the level is off by up to 0.25 dB below 20 kHz.
+- Below 11 samples (0.25 ms at 44.1 kHz) the delay is rounded to a whole sample.
+
+These figures are for sample rates of 44.1 kHz and above. The interpolation never adds delay of its own. Only the differences between channels matter in a crossover, so to delay a band by less than 31 samples precisely, add the same 1 ms to every channel.
 
 ### Copy
 **Syntax:**

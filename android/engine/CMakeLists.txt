@@ -29,6 +29,8 @@ set(EAPO_ENGINE_SOURCES
     ${EAPO_ROOT}/audio/ChannelPairs.cpp
     ${EAPO_ROOT}/audio/ChannelLayout.cpp
     ${EAPO_ROOT}/dsp/DelayLine.cpp
+    ${EAPO_ROOT}/dsp/FractionalDelay.cpp
+    ${EAPO_ROOT}/dsp/KaiserWindow.cpp
     ${EAPO_ROOT}/dsp/IrRateConversion.cpp
     ${EAPO_ROOT}/dsp/IrRateConversion.h
     ${EAPO_ROOT}/dsp/FftwPlanningPolicyPosix.cpp
@@ -325,6 +327,7 @@ set(HYBRID_CONV_TEST_SOURCES
     ${EAPO_ROOT}/Tests/HybridConvTests/CopyCommandTests.cpp
     ${EAPO_ROOT}/Tests/HybridConvTests/SendCommandTests.cpp
     ${EAPO_ROOT}/Tests/HybridConvTests/DelayCommandTests.cpp
+    ${EAPO_ROOT}/Tests/HybridConvTests/DelayFilterTests.cpp
     ${EAPO_ROOT}/Tests/HybridConvTests/DeviceCommandTests.cpp
     ${EAPO_ROOT}/Tests/HybridConvTests/ExpressionCommandTests.cpp
     ${EAPO_ROOT}/Tests/HybridConvTests/EffectCommandTests.cpp

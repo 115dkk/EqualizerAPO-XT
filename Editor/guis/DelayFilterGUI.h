@@ -45,5 +45,7 @@ private slots:
 	void on_delaySpinBox_valueChanged(double value);
 
 private:
+	void setSpinBoxDecimals(bool isMs);
+
 	std::unique_ptr<Ui::DelayFilterGUI> ui;
 };

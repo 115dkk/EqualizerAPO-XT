@@ -36,6 +36,7 @@ private slots:
 private:
 	void setDelay(double value, bool notify);
 	QString delayText() const;
+	int displayDecimals() const;
 
 	QComboBox* unitCombo = nullptr;
 	double currentDelay = 0.0;

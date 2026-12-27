@@ -165,6 +165,7 @@ TEST_CASE(EngineOrchestrationTests, testFilterEngineProcessDoesNotAllocate)
 		"Harmonics: Amount=30% From=3000Hz\n"
 		"StereoWidth: Width=130% Above=150Hz\n"
 		"Delay: 1 ms\n"
+		"Delay: 1.01 ms\n"
 		"Copy: L=0.75*L+0.25*R R=R\n"
 		"VSTPlugin: Library \"" + toNarrow(vstPath) + "\" Gain 0.5\n";
 	const std::wstring config = writeConfig(harness, L"allocation-gate.txt", configText);

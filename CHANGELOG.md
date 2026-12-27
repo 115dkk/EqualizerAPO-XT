@@ -14,6 +14,18 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+- **`Delay` no longer rounds to a whole sample.** In an active crossover two
+  bands could end up a full sample apart, which at 44.1 kHz is 41 degrees at
+  5 kHz. A delay between two samples, such as `Delay: 1.0227 ms` or
+  `Delay: 100.5 samples`, now comes out as written, and the Delay card accepts
+  the extra decimals. Delays that are a whole number of samples change nothing
+  in the signal, as before. A delay under 11 samples (0.25 ms at 44.1 kHz) is
+  too short for this and is still rounded; in a crossover, add the same 1 ms to
+  every channel. A value typed on a card with a decimal comma and three digits,
+  such as `1,023`, is no longer read as 1023.
+  ([#698](https://github.com/115dkk/EqualizerAPO-XT/issues/698),
+  [#700](https://github.com/115dkk/EqualizerAPO-XT/pull/700))
+
 ## v2.116.1 — 2026-12-26
 
 - **Dither uses much less CPU, above all on interfaces with many outputs.** The

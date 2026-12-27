@@ -17,6 +17,7 @@
 #include "dsp/FftwPlanningPolicy.h"
 #include "dsp/FftwRAII.h"
 #include "dsp/IrRateConversion.h"
+#include "dsp/KaiserWindow.h"
 #include "runtime/concurrency/ParallelExecutor.h"
 
 namespace
@@ -43,19 +44,6 @@ namespace
 		if (out / divisor > 4096)
 			return {};
 		return {out / divisor, in / divisor};
-	}
-
-	double besselI0(double x)
-	{
-		const double factor = x * x / 4;
-		double sum = 1;
-		double term = 1;
-		for (double i = 1; term > sum * std::numeric_limits<double>::epsilon(); ++i)
-		{
-			term *= factor / (i * i);
-			sum += term;
-		}
-		return sum;
 	}
 
 	// Prototype indices use signed 64-bit arithmetic: m starts before zero,

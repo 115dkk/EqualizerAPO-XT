@@ -126,6 +126,11 @@ TEST_CASE(DelayCommandTests, testSerializeRoundTrip)
 	expectRoundTrip(L"512 samples", L"512 samples");
 	expectRoundTrip(L"50.5 ms", L"50.5 ms");
 
+	// The decimals that place a long delay between two samples survive.
+	expectRoundTrip(L"1000.1234 ms", L"1000.1234 ms");
+	expectRoundTrip(L"12345.678 samples", L"12345.678 samples");
+	expectRoundTrip(L"0.0227 ms", L"0.0227 ms");
+
 	// Normalised / case-folded inputs serialize to the canonical text.
 	expectRoundTrip(L"50,5 ms", L"50.5 ms");
 	expectRoundTrip(L"100 MS", L"100 ms");

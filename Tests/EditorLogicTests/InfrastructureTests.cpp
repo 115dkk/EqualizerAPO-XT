@@ -374,6 +374,13 @@ TEST_CASE(EditorLogicTests, testEditableValueTextUsesDisplayedDecimalFormatFirst
 		"system-locale decimal text remains accepted as a fallback");
 	expectNear(value, 12.5, 0.000001,
 		"system-locale fallback keeps its decimal meaning");
+	expectTrue(parseEditableValueText(QStringLiteral("100,125"), german, &value),
+		"a decimal comma before three digits parses");
+	expectNear(value, 100.125, 0.000001,
+		"a decimal comma before three digits is not a thousands separator");
+	expectTrue(parseEditableValueText(QStringLiteral("1,000"), QLocale(QLocale::English, QLocale::UnitedStates), &value),
+		"a thousands comma parses where the locale writes one");
+	expectNear(value, 1000.0, 0.000001, "a thousands comma keeps its meaning in that locale");
 }
 
 TEST_CASE(EditorLogicTests, testBenchmarkBatchPlanUsesOnlyComparableFullBatches)

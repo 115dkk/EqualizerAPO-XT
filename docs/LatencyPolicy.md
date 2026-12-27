@@ -92,7 +92,7 @@ with the trade stated beside it.
 
 | Choice | Delay | Where |
 |---|---|---|
-| `Delay: <t> ms` or `<n> samples` | Exactly that, on the selected channels. | Configuration |
+| `Delay: <t> ms` or `<n> samples` | Exactly that, on the selected channels. A delay between two samples is interpolated, and the 31 samples the interpolator looks ahead are taken out of the delay itself. A delay under 11 samples has no room for that and is rounded to a whole sample. | Configuration |
 | A VST plugin that reports latency | What the plugin reports, on every channel leaving the filter. | Configuration |
 | `Hilbert:` | 512 samples on the shifted channels and on the channels named in `Align=`. | Configuration |
 | `Send:` `Latency=` | D between the sending and the receiving device. Default: two processing periods of the sender. With `Compensate=` (default on) the sender's own channels are delayed by D so both devices stay together. | Configuration, Send card |
