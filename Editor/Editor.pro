@@ -198,6 +198,7 @@ SOURCES += main.cpp\
 	../dsp/DelayLine.cpp \
 	../dsp/FractionalDelay.cpp \
 	../dsp/KaiserWindow.cpp \
+	../dsp/SilentChannels.cpp \
 	../dsp/IrRateConversion.cpp \
 	../filters/graphicEq/GainCurveIterator.cpp \
 	guis/GraphicEQFilterGUIScene.cpp \
@@ -676,6 +677,7 @@ HEADERS  += \
 	../dsp/DelayLine.h \
 	../dsp/FractionalDelay.h \
 	../dsp/KaiserWindow.h \
+	../dsp/SilentChannels.h \
 	../dsp/IrRateConversion.h \
 	../dsp/SampleConversion.h \
 	../runtime/WeakValueCache.h \

@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "dsp/SilentChannels.h"
 #include "filters/effects/EffectDesign.h"
 
 #include "runtime/memory/AlignedMemory.h"
@@ -70,10 +71,20 @@ double HarmonicsProcessor::Channel::added(double input, unsigned factor) noexcep
 	return first.down(pair);
 }
 
+bool HarmonicsProcessor::Channel::atRest() const noexcept
+{
+	return source.atRest() && dcBlock.atRest() && first.atRest() && second.atRest();
+}
+
 void HarmonicsProcessor::process(double** output, double** input, unsigned frames) noexcept
 {
 	for (size_t ch = 0; ch < channels.size(); ++ch)
 	{
+		if (silence::isSkippable(input[ch], frames) && channels[ch].atRest())
+		{
+			std::fill_n(output[ch], frames, 0.0);
+			continue;
+		}
 		for (unsigned i = 0; i < frames; ++i)
 		{
 			const double dry = input[ch][i];

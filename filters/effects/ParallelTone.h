@@ -24,6 +24,7 @@ struct Section
 
 	bool stable() const;
 	double process(double input) noexcept;
+	bool atRest() const noexcept {return z1 == 0.0 && z2 == 0.0;}
 };
 
 struct Branch

@@ -8,6 +8,16 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
 
 ## Unreleased
 
+- **쓰지 않는 출력은 이제 CPU를 거의 쓰지 않습니다.** 출력이 20개인 오디오
+  인터페이스에서 여섯 개만 써도, 지금까지는 모든 필터가 소리 없는 14개까지
+  계산했습니다. 이제 컨볼루션, GraphicEQ, 파라메트릭 필터, IIR 필터, 효과,
+  Velvet, 라우드니스 보정, 소수점 지연이 완전히 무음인 채널을 건너뜁니다. 이런
+  구성에서 GraphicEQ의 부하는 3분의 1 정도로 줄고, 쓰지 않는 출력에
+  컨볼루션이 걸리지 않게 하려고 `Channel:` 줄을 넣을 필요도 없습니다. 소리는
+  달라지지 않으며, 잔향은 마지막 샘플까지 계산합니다.
+  ([#696](https://github.com/115dkk/EqualizerAPO-XT/issues/696),
+  [#702](https://github.com/115dkk/EqualizerAPO-XT/pull/702))
+
 ## v2.117.1 — 2026-12-27
 
 - **ASIO만 쓰는 PC에서는 Windows 오디오 서비스 경고가 더는 나오지 않습니다.**

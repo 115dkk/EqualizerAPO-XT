@@ -30,6 +30,7 @@ private:
 		HalfBand first{HalfBand::Stage::First}, second{HalfBand::Stage::Second};
 		double shape(double value) noexcept;
 		double added(double input, unsigned factor) noexcept;
+		bool atRest() const noexcept;
 	};
 	std::vector<Channel> channels;
 	double amount = 0.0, drive = 1.0;

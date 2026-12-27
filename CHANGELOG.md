@@ -14,6 +14,17 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+- **Outputs you do not use cost almost no CPU time.** On an audio interface with
+  20 outputs that plays on six, every filter also computed the 14 silent ones. A
+  channel that carries exact silence is now skipped by the convolutions,
+  GraphicEQ, the parametric and IIR filters, the effects, Velvet, loudness
+  correction and fractional delays. In that situation a GraphicEQ costs about a
+  third of what it did, and you no longer need a `Channel:` line to keep a
+  convolution off the unused outputs. The sound does not change: reverb tails
+  are computed to their last sample.
+  ([#696](https://github.com/115dkk/EqualizerAPO-XT/issues/696),
+  [#702](https://github.com/115dkk/EqualizerAPO-XT/pull/702))
+
 ## v2.117.1 — 2026-12-27
 
 - **No more warning about the Windows audio service on an ASIO-only PC.** With

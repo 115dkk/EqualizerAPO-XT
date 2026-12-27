@@ -69,6 +69,10 @@ public:
 	void process(double* const* output, const double* const* input,
 		std::size_t frameCount) noexcept;
 
+	// A channel whose input and delay line hold only zeros is not computed;
+	// the pattern renewal goes on for it. Tests turn this off to compare.
+	void setSilenceSkipping(bool enabled) noexcept;
+
 	bool isPrepared() const noexcept;
 	double sampleRate() const noexcept;
 	std::size_t channelCount() const noexcept;
@@ -88,6 +92,9 @@ private:
 	{
 		std::vector<double> delayLine;
 		std::size_t writePosition = 0;
+		// Zeros written in a row, counted in whole blocks. Once it reaches the
+		// delay line's size, the line holds nothing else.
+		std::size_t zeroRun = 0;
 		Bank banks[2];
 	};
 
@@ -97,6 +104,9 @@ private:
 	void generateBank(std::size_t channel, unsigned bankIndex,
 		std::uint64_t generation) noexcept;
 	static double convolve(const Channel& channel, unsigned bankIndex) noexcept;
+	template <class Sample>
+	void selectSounding(Sample* const* output, const Sample* const* input,
+		std::size_t frameCount) noexcept;
 	void startTransition() noexcept;
 	void finishTransition() noexcept;
 	std::size_t secondsToSamples(double seconds) const noexcept;
@@ -107,6 +117,9 @@ private:
 	std::size_t maximumLengthSamples = 0;
 	std::size_t maximumTapCount = 0;
 	std::vector<Channel> channels;
+	// The channels this block computes; prepare() sets its size aside.
+	std::vector<std::size_t> sounding;
+	bool skipSilence = true;
 	Parameters current;
 	std::size_t currentTailSamples = 0;
 	std::size_t refreshSamples = 0;

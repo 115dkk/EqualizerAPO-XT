@@ -9,6 +9,7 @@
 #include "stdafx.h"
 #include "filters/effects/HalfBand.h"
 
+#include "dsp/SilentChannels.h"
 #include "runtime/memory/AlignedMemory.h"
 
 namespace effects
@@ -54,6 +55,15 @@ HalfBand::Pair HalfBand::up(double input) noexcept
 double HalfBand::down(Pair input) noexcept
 {
 	return 0.5 * (path(decimation, 0, input[1]) + path(decimation, 1, input[0]));
+}
+
+bool HalfBand::atRest() const noexcept
+{
+	const auto quiet = [](const History& history) {
+		return silence::isDigital(history.x.data(), history.x.size())
+			&& silence::isDigital(history.y.data(), history.y.size());
+	};
+	return quiet(interpolation) && quiet(decimation);
 }
 #pragma AVRT_CODE_END
 }
