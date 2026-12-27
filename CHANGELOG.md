@@ -14,6 +14,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.118.0 — 2026-12-27
+
 - **Outputs you do not use cost almost no CPU time.** On an audio interface with
   20 outputs that plays on six, every filter also computed the 14 silent ones. A
   channel that carries exact silence is now skipped by the convolutions,
