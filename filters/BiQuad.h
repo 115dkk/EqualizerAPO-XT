@@ -78,6 +78,8 @@ public:
 		return result;
 	}
 
+	bool atRest() const {return x1 == 0.0 && x2 == 0.0 && y1 == 0.0 && y2 == 0.0;}
+
 	EAPO_FORCE_INLINE
 	void setCoefficients(const double ain[], const double& a0in)
 	{

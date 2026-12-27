@@ -82,6 +82,8 @@ bool Processor::prepare(double sampleRate, std::size_t channelCount,
 
 	channels.clear();
 	channels.resize(channelCount);
+	sounding.clear();
+	sounding.reserve(channelCount);
 	for (Channel& channel : channels)
 	{
 		channel.delayLine.assign(maximumLengthSamples, 0.0);
@@ -139,6 +141,7 @@ void Processor::reset() noexcept
 	{
 		std::fill(channel.delayLine.begin(), channel.delayLine.end(), 0.0);
 		channel.writePosition = 0;
+		channel.zeroRun = channel.delayLine.size();
 	}
 	transitioning = false;
 	transitionPosition = 0;
@@ -159,6 +162,36 @@ void Processor::process(double* const* output, const double* const* input,
 	processTyped(output, input, frameCount);
 }
 
+void Processor::setSilenceSkipping(bool enabled) noexcept
+{
+	skipSilence = enabled;
+}
+
+template <class Sample>
+void Processor::selectSounding(Sample* const* output, const Sample* const* input,
+	std::size_t frameCount) noexcept
+{
+	sounding.clear();
+	for (std::size_t c = 0; c < channels.size(); ++c)
+	{
+		Channel& channel = channels[c];
+		const bool silent = input[c] == nullptr
+			|| std::all_of(input[c], input[c] + frameCount,
+				[](Sample sample) {return sample == Sample(0);});
+		if (skipSilence && silent && channel.zeroRun >= channel.delayLine.size())
+		{
+			// The delay line already holds the zeros this block would write.
+			channel.writePosition = (channel.writePosition + frameCount) % channel.delayLine.size();
+			if (output[c] != nullptr && output[c] != input[c])
+				std::fill_n(output[c], frameCount, Sample(0));
+			continue;
+		}
+		channel.zeroRun = silent
+			? (std::min)(channel.zeroRun + frameCount, channel.delayLine.size()) : 0;
+		sounding.push_back(c);
+	}
+}
+
 template <class Sample>
 void Processor::processTyped(Sample* const* output, const Sample* const* input,
 	std::size_t frameCount) noexcept
@@ -166,6 +199,7 @@ void Processor::processTyped(Sample* const* output, const Sample* const* input,
 	if (!isPrepared() || output == nullptr || input == nullptr)
 		return;
 
+	selectSounding(output, input, frameCount);
 	for (std::size_t frame = 0; frame < frameCount; ++frame)
 	{
 		double oldWeight = 1.0;
@@ -179,7 +213,7 @@ void Processor::processTyped(Sample* const* output, const Sample* const* input,
 			newWeight = std::sin(phase);
 		}
 
-		for (std::size_t c = 0; c < channels.size(); ++c)
+		for (const std::size_t c : sounding)
 		{
 			Channel& channel = channels[c];
 			const double dry = input[c] == nullptr ? 0.0
@@ -193,8 +227,9 @@ void Processor::processTyped(Sample* const* output, const Sample* const* input,
 					dry + current.amount * (wet - dry));
 		}
 
-		for (Channel& channel : channels)
+		for (const std::size_t c : sounding)
 		{
+			Channel& channel = channels[c];
 			channel.writePosition++;
 			if (channel.writePosition >= channel.delayLine.size())
 				channel.writePosition = 0;

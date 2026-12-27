@@ -18,9 +18,11 @@
 */
 
 #include "stdafx.h"
+#include <algorithm>
 #include "BiQuadFilter.h"
 #include "BiQuadKernelPlan.h"
 #include "diagnostics/performance/PerfProfile.h"
+#include "dsp/SilentChannels.h"
 #include "services/logging/Logging.h"
 
 #include "hwy/highway.h"
@@ -118,6 +120,25 @@ std::vector<std::wstring> BiQuadFilter::initialize(float sampleRate, unsigned ma
 
 #pragma AVRT_CODE_BEGIN
 
+// Writes the zeros and returns true when the channels carry nothing. The groups
+// of planBiQuadKernels stay as they are and are skipped whole: a channel moved
+// to another kernel could round differently.
+bool BiQuadFilter::skipSilentChannels(double** output, double** input, unsigned frameCount, unsigned startChannel, unsigned numChannels)
+{
+    for (unsigned i = startChannel; i < startChannel + numChannels; ++i)
+    {
+        if (!silence::isSkippable(input[i], frameCount)
+            || x1[i] != 0.0 || x2[i] != 0.0 || y1[i] != 0.0 || y2[i] != 0.0)
+            return false;
+    }
+    for (unsigned i = startChannel; i < startChannel + numChannels; ++i)
+    {
+        if (output[i] != input[i])
+            std::fill_n(output[i], frameCount, 0.0);
+    }
+    return true;
+}
+
 void BiQuadFilter::process(double** output, double** input, unsigned frameCount)
 {
 	PerfScope _ps("BiQuadFilter::process");
@@ -155,6 +176,9 @@ void BiQuadFilter::process_simd(double** output, double** input, unsigned frameC
 
     for (unsigned i = startChannel; i < startChannel + numChannels; i += (unsigned)N)
     {
+        if (skipSilentChannels(output, input, frameCount, i, (unsigned)N))
+            continue;
+
         const auto _a0 = hn::LoadU(d, &a0[i]);
         const auto _b1 = hn::LoadU(d, &b1[i]);
         const auto _b2 = hn::LoadU(d, &b2[i]);
@@ -206,6 +230,9 @@ void BiQuadFilter::process_simd(double** output, double** input, unsigned frameC
 // differs. BiQuadKernelTests pins that equality.
 void BiQuadFilter::process_dual(double** output, double** input, unsigned frameCount, unsigned startChannel)
 {
+    if (skipSilentChannels(output, input, frameCount, startChannel, 2))
+        return;
+
     const unsigned chA = startChannel;
     const unsigned chB = startChannel + 1;
 
@@ -246,6 +273,9 @@ void BiQuadFilter::process_scalar(double** output, double** input, unsigned fram
 {
     for (unsigned i = startChannel; i < channelCount; ++i)
     {
+        if (skipSilentChannels(output, input, frameCount, i, 1))
+            continue;
+
         double cur_x1 = x1[i], cur_x2 = x2[i];
         double cur_y1 = y1[i], cur_y2 = y2[i];
         const double c_a0 = a0[i], c_b1 = b1[i], c_b2 = b2[i];

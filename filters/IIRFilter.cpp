@@ -25,6 +25,7 @@
 #include <new>
 #include <stdexcept>
 #include "runtime/memory/AlignedMemory.h"
+#include "dsp/SilentChannels.h"
 #include "IIRFilter.h"
 #include "diagnostics/performance/PerfProfile.h"
 
@@ -105,6 +106,13 @@ void IIRFilter::process(double** output, double** input, unsigned frameCount)
 		unsigned channelOffset = i * order;
 		double* xo = x.data() + channelOffset;
 		double* yo = y.data() + channelOffset;
+		if (silence::isSkippable(inputChannel, frameCount)
+			&& silence::isDigital(xo, order) && silence::isDigital(yo, order))
+		{
+			if (outputChannel != inputChannel)
+				std::fill_n(outputChannel, frameCount, 0.0);
+			continue;
+		}
 		for (unsigned j = 0; j < frameCount; j++)
 		{
 			double sample = inputChannel[j];

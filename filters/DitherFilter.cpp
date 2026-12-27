@@ -8,6 +8,7 @@
 
 #include "filters/DitherFilter.h"
 #include "audio/SilenceLevel.h"
+#include "dsp/SilentChannels.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -20,12 +21,6 @@ constexpr std::uint32_t kChannelSeedStep = 0x9e3779b9U;
 std::uint32_t seedForChannel(unsigned channel) noexcept
 {
 	return kFirstChannelSeed + kChannelSeedStep * channel;
-}
-
-bool isDigitalSilence(const double* samples, unsigned frameCount) noexcept
-{
-	return std::all_of(samples, samples + frameCount,
-		[](double sample) {return sample == 0.0;});
 }
 }
 
@@ -78,7 +73,7 @@ void DitherFilter::processChannel(unsigned channel, double* output,
 	// at the cost of a channel that carries sound. Only exact zeros count: the
 	// -120 dBFS rule of process() would cut a quiet passage here while the
 	// other channels still play.
-	if (isDigitalSilence(input, frameCount))
+	if (silence::isDigital(input, frameCount))
 	{
 		std::fill_n(output, frameCount, 0.0);
 		if (algorithm_ == DitherAlgorithm::Njad)

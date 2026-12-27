@@ -9,8 +9,10 @@
 #include "stdafx.h"
 #include "filters/effects/ParallelTone.h"
 
+#include <algorithm>
 #include <cmath>
 
+#include "dsp/SilentChannels.h"
 #include "runtime/memory/AlignedMemory.h"
 
 namespace effects
@@ -50,6 +52,15 @@ void ParallelTone::process(double** output, double** input, unsigned frames) noe
 	for (size_t ch = 0; ch < channels.size(); ++ch)
 	{
 		auto& branches = channels[ch];
+		if (silence::isSkippable(input[ch], frames)
+			&& std::all_of(branches.begin(), branches.end(), [](const Branch& branch) {
+				return branch.first.atRest() && (!branch.second || branch.second->atRest());
+			}))
+		{
+			if (output[ch] != input[ch])
+				std::fill_n(output[ch], frames, 0.0);
+			continue;
+		}
 		for (unsigned i = 0; i < frames; ++i)
 		{
 			const double dry = input[ch][i];

@@ -55,6 +55,7 @@ private:
     // dependency chains overlapped in one loop, scalar arithmetic identical to
     // process_scalar bit for bit); a final odd channel goes through
     // process_scalar. planBiQuadKernels decides the split.
+    bool skipSilentChannels(double** output, double** input, unsigned frameCount, unsigned startChannel, unsigned numChannels);
     void process_simd(double** output, double** input, unsigned frameCount, unsigned startChannel, unsigned numChannels);
     void process_dual(double** output, double** input, unsigned frameCount, unsigned startChannel);
     void process_scalar(double** output, double** input, unsigned frameCount, unsigned startChannel);

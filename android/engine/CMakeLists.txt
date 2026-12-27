@@ -31,6 +31,7 @@ set(EAPO_ENGINE_SOURCES
     ${EAPO_ROOT}/dsp/DelayLine.cpp
     ${EAPO_ROOT}/dsp/FractionalDelay.cpp
     ${EAPO_ROOT}/dsp/KaiserWindow.cpp
+    ${EAPO_ROOT}/dsp/SilentChannels.cpp
     ${EAPO_ROOT}/dsp/IrRateConversion.cpp
     ${EAPO_ROOT}/dsp/IrRateConversion.h
     ${EAPO_ROOT}/dsp/FftwPlanningPolicyPosix.cpp
@@ -336,6 +337,7 @@ set(HYBRID_CONV_TEST_SOURCES
     ${EAPO_ROOT}/Tests/HybridConvTests/GraphicEQCommandTests.cpp
     ${EAPO_ROOT}/Tests/HybridConvTests/HilbertVelvetTests.cpp
     ${EAPO_ROOT}/Tests/HybridConvTests/DitherTests.cpp
+    ${EAPO_ROOT}/Tests/HybridConvTests/SilentChannelTests.cpp
     ${EAPO_ROOT}/Tests/HybridConvTests/IfCommandTests.cpp
     ${EAPO_ROOT}/Tests/HybridConvTests/IIRCommandTests.cpp
     ${EAPO_ROOT}/Tests/HybridConvTests/IncludeCommandTests.cpp
@@ -361,6 +363,7 @@ set(ENGINE_ORCHESTRATION_TEST_SOURCES
     ${EAPO_ROOT}/Tests/EngineOrchestrationTests/EngineOrchestrationTests.cpp
     ${EAPO_ROOT}/Tests/EngineOrchestrationTests/EngineRoutingTests.cpp
     ${EAPO_ROOT}/Tests/EngineOrchestrationTests/DitherEngineTests.cpp
+    ${EAPO_ROOT}/Tests/EngineOrchestrationTests/SilentChannelEngineTests.cpp
     ${EAPO_ROOT}/Tests/EngineOrchestrationTests/BlockTimingTests.cpp
     ${EAPO_ROOT}/Tests/EngineOrchestrationTests/FanOutGovernorTests.cpp
     ${EAPO_ROOT}/Tests/EngineOrchestrationTests/NewChannelTests.cpp

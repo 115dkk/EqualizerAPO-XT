@@ -23,6 +23,7 @@ public:
 	using Pair = std::array<double, 2>;
 	Pair up(double input) noexcept;
 	double down(Pair input) noexcept;
+	bool atRest() const noexcept;
 
 private:
 	struct History

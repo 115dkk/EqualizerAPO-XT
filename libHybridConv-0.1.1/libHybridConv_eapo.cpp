@@ -36,6 +36,7 @@
 #include <fftw3.h>
 #include "../dsp/FftwRAII.h"
 #include "../dsp/FftwPlanningPolicy.h"
+#include "../dsp/SilentChannels.h"
 #include "../services/logging/Logging.h"
 #include "HcAlignedStorage.h"
 #include "platform/Prefetch.h"
@@ -72,7 +73,20 @@ struct HConvSingleStorage
 	std::vector<double*> mixRealPtrs;
 	std::vector<double*> mixImagPtrs;
 	HcAlignedPtr<double> historyTime;
+	// What holds sound. A buffer that is not live counts as all zeros, and the
+	// transforms and products that would only add zeros are left out. Every
+	// position counter still moves with every block, so a channel that starts
+	// again is computed on the same schedule as one that never stopped.
+	bool inputLive = false;
+	bool historyLive = false;
+	std::vector<unsigned char> mixLive;
 };
+
+namespace
+{
+	constexpr int partitionedInputBufferCount = 3;
+	constexpr int partitionedOutputBufferCount = 2;
+}
 
 struct HConvPartitionedStorage
 {
@@ -108,6 +122,14 @@ struct HConvPartitionedStorage
 	unsigned long long nextPendingReadyCall = 0;
 	unsigned long long processCall = 0;
 	unsigned long long inputSequence = 0;
+	// The same marks as in HConvSingleStorage. A buffer that is not live may
+	// hold stale samples; whoever reads it checks the mark first.
+	bool gatherLive = false;
+	bool inputBlockLive[partitionedInputBufferCount] = {};
+	std::vector<unsigned char> inputSpectrumLive;
+	bool accumulatorLive = false;
+	bool overlapLive = false;
+	bool outputBlockLive[partitionedOutputBufferCount] = {};
 };
 
 ////////////////////////////////////////////////////////////////
@@ -117,6 +139,10 @@ void hcPutSingle(HConvSingle* filter, double* x)
 	const size_t flen = (size_t)filter->framelength;
 	const size_t dft_len = 2 * flen;
 	const size_t freq_len = flen + 1;
+
+	filter->storage->inputLive = !silence::isSkippable(x, flen);
+	if (!filter->storage->inputLive)
+		return;
 
 	// --- Phase 1: Input Preparation (copy x[0..flen-1], zero-pad [flen..2*flen-1]) ---
 	const hn::ScalableTag<double> d;
@@ -179,8 +205,15 @@ void hcProcessSingle(HConvSingle* filter)
 	const int start = filter->steptask[filter->step];
 	const int stop = filter->steptask[filter->step + 1];
 
+	if (!filter->storage->inputLive)
+	{
+		filter->step = (filter->step + 1) % filter->maxstep;
+		return;
+	}
+
 	for (int s = start; s < stop; ++s) {
 		const int mix_idx = (s + filter->mixpos) % filter->num_mixbuf;
+		filter->storage->mixLive[mix_idx] = 1;
 
 		double* const       y_real = filter->mixbuf_freq_real[mix_idx];
 		double* const       y_imag = filter->mixbuf_freq_imag[mix_idx];
@@ -293,6 +326,25 @@ void hcGetSingle(HConvSingle* filter, double* y)
 
 	const double* out = filter->dft_time;        // length = 2*flen
 	double* hist = filter->history_time;    // length = flen
+	HConvSingleStorage& storage = *filter->storage;
+
+	if (!storage.mixLive[mpos])
+	{
+		// Nothing was mixed into this slot: only the last block's overlap is
+		// left to play.
+		if (storage.historyLive)
+		{
+			copy_hist_from_out_tail_simd(y, hist, flen);
+			zero_doubles_simd(hist, flen);
+			storage.historyLive = false;
+		}
+		else
+		{
+			zero_doubles_simd(y, flen);
+		}
+		filter->mixpos = (mpos + 1) % filter->num_mixbuf;
+		return;
+	}
 
 	// Move one frequency frame from mixbuf -> dft_freq and zero the source.
 	// Keep scalar here to preserve exact per-bin assignment order into AoS fftw_complex.
@@ -318,6 +370,8 @@ void hcGetSingle(HConvSingle* filter, double* y)
 
 	// Update history with tail: hist <- out[flen .. 2*flen-1] (vectorized).
 	copy_hist_from_out_tail_simd(hist, out + flen, flen);
+	storage.historyLive = true;
+	storage.mixLive[mpos] = 0;
 
 	// Advance circular position.
 	filter->mixpos = (mpos + 1) % filter->num_mixbuf;
@@ -461,6 +515,7 @@ namespace
 		storage.mixSlab = makeHcSlab<double>(mixSlabElements);
 		storage.mixRealPtrs.resize(mixSegmentCount);
 		storage.mixImagPtrs.resize(mixSegmentCount);
+		storage.mixLive.assign(mixSegmentCount, 0);
 		temp.mixbuf_freq_real = storage.mixRealPtrs.data();
 		temp.mixbuf_freq_imag = storage.mixImagPtrs.data();
 		for (int i = 0; i < temp.num_mixbuf; ++i)
@@ -586,8 +641,6 @@ void hcCloseSingle(HConvSingle* filter)
 
 namespace
 {
-	constexpr int partitionedInputBufferCount = 3;
-	constexpr int partitionedOutputBufferCount = 2;
 
 	int choosePartitionedFactor(int impulseLength, int blockLength)
 	{
@@ -641,6 +694,7 @@ namespace
 			makeHcSlab<double>(checkedHcMultiply(partitionCount, partitionStride));
 		storage->inputRealPtrs.resize(partitionCount);
 		storage->inputImagPtrs.resize(partitionCount);
+		storage->inputSpectrumLive.assign(partitionCount, 0);
 		for (size_t i = 0; i < partitionCount; ++i)
 		{
 			storage->inputRealPtrs[i] = storage->inputSpectrumSlab.get() + i * partitionStride;
@@ -722,6 +776,14 @@ namespace
 			const unsigned long long inputSequence = storage.activeSequence - partition;
 			const int inputSlot = static_cast<int>(
 				inputSequence % static_cast<unsigned long long>(partitionCount));
+			if (!storage.inputSpectrumLive[inputSlot])
+				continue;
+			if (!storage.accumulatorLive)
+			{
+				memset(storage.accumulatorReal.get(), 0, checkedHcMultiply(elementCount, sizeof(double)));
+				memset(storage.accumulatorImag.get(), 0, checkedHcMultiply(elementCount, sizeof(double)));
+				storage.accumulatorLive = true;
+			}
 			const double* xReal = storage.inputRealPtrs[inputSlot];
 			const double* xImag = storage.inputImagPtrs[inputSlot];
 			const double* hReal = bank.realPtrs[partition];
@@ -778,41 +840,54 @@ namespace
 	{
 		const size_t tailLength = static_cast<size_t>(storage.tailLength);
 		const size_t complexLength = tailLength + 1;
+		const int inputSlot = static_cast<int>(storage.activeSequence %
+			static_cast<unsigned long long>(storage.tailFilterBank->segmentCount));
+		const bool live = storage.inputBlockLive[storage.activeInput];
+		storage.inputSpectrumLive[inputSlot] = live ? 1 : 0;
+		// The first product of the job clears the accumulators.
+		storage.accumulatorLive = false;
+		if (!live)
+			return;
+
 		const double* input = storage.inputBlocks.get() +
 			static_cast<size_t>(storage.activeInput) * tailLength;
 		memcpy(storage.dftTime.get(), input, checkedHcMultiply(tailLength, sizeof(double)));
 		memset(storage.dftTime.get() + tailLength, 0,
 			checkedHcMultiply(tailLength, sizeof(double)));
 		fftw_execute(storage.fft.get());
-		const int inputSlot = static_cast<int>(storage.activeSequence %
-			static_cast<unsigned long long>(storage.tailFilterBank->segmentCount));
 		copy_split_complex_vec(storage.dftFreq.get(), storage.inputRealPtrs[inputSlot],
 			storage.inputImagPtrs[inputSlot], static_cast<int>(complexLength));
-		memset(storage.accumulatorReal.get(), 0,
-			checkedHcMultiply(complexLength, sizeof(double)));
-		memset(storage.accumulatorImag.get(), 0,
-			checkedHcMultiply(complexLength, sizeof(double)));
 	}
 
 	void finishPartitionedTailJob(HConvPartitionedStorage& storage)
 	{
-		const int complexLength = storage.tailLength + 1;
-		for (int i = 0; i < complexLength; ++i)
-		{
-			storage.dftFreq.get()[i][0] = storage.accumulatorReal.get()[i];
-			storage.dftFreq.get()[i][1] = storage.accumulatorImag.get()[i];
-		}
-		fftw_execute(storage.ifft.get());
-
 		int outputIndex = 0;
 		if (storage.activeOutput == 0 || storage.queuedOutput == 0)
 			outputIndex = 1;
 		double* output = storage.outputBlocks.get() +
 			static_cast<size_t>(outputIndex) * storage.tailLength;
-		add_out_hist_to_y_simd(storage.dftTime.get(), storage.overlap.get(), output,
-			storage.tailLength, 0);
-		copy_hist_from_out_tail_simd(storage.overlap.get(),
-			storage.dftTime.get() + storage.tailLength, storage.tailLength);
+		storage.outputBlockLive[outputIndex] = storage.accumulatorLive || storage.overlapLive;
+		if (storage.accumulatorLive)
+		{
+			const int complexLength = storage.tailLength + 1;
+			for (int i = 0; i < complexLength; ++i)
+			{
+				storage.dftFreq.get()[i][0] = storage.accumulatorReal.get()[i];
+				storage.dftFreq.get()[i][1] = storage.accumulatorImag.get()[i];
+			}
+			fftw_execute(storage.ifft.get());
+			add_out_hist_to_y_simd(storage.dftTime.get(), storage.overlap.get(), output,
+				storage.tailLength, 0);
+			copy_hist_from_out_tail_simd(storage.overlap.get(),
+				storage.dftTime.get() + storage.tailLength, storage.tailLength);
+			storage.overlapLive = true;
+		}
+		else if (storage.overlapLive)
+		{
+			copy_hist_from_out_tail_simd(output, storage.overlap.get(), storage.tailLength);
+			zero_doubles_simd(storage.overlap.get(), storage.tailLength);
+			storage.overlapLive = false;
+		}
 		storage.queuedOutput = outputIndex;
 		storage.activeInput = -1;
 	}
@@ -914,11 +989,14 @@ void hcPutPartitioned(HConvPartitioned* filter, double* x)
 		static_cast<size_t>(storage->gatherIndex) * tailLength;
 	memcpy(gather + static_cast<size_t>(storage->gatherBlocks) * blockLength,
 		x, checkedHcMultiply(blockLength, sizeof(double)));
+	storage->gatherLive = storage->gatherLive || filter->head.storage->inputLive;
 	++storage->gatherBlocks;
 	if (storage->gatherBlocks != storage->factor)
 		return;
 
 	const int completedInput = storage->gatherIndex;
+	storage->inputBlockLive[completedInput] = storage->gatherLive;
+	storage->gatherLive = false;
 	const unsigned long long sequence = storage->inputSequence++;
 	const unsigned long long readyCall = storage->processCall + 1;
 	if (storage->pendingInput < 0)
@@ -988,16 +1066,19 @@ void hcGetPartitioned(HConvPartitioned* filter, double* y)
 
 	if (storage->activeOutput >= 0)
 	{
-		const size_t offset = static_cast<size_t>(storage->activeOutput) * storage->tailLength +
-			static_cast<size_t>(storage->activeOutputBlock) * storage->blockLength;
-		const double* tail = storage->outputBlocks.get() + offset;
-		const hn::ScalableTag<double> d;
-		const size_t laneCount = hn::Lanes(d);
-		size_t i = 0;
-		for (; i + laneCount <= static_cast<size_t>(storage->blockLength); i += laneCount)
-			hn::StoreU(hn::Add(hn::LoadU(d, y + i), hn::LoadU(d, tail + i)), d, y + i);
-		for (; i < static_cast<size_t>(storage->blockLength); ++i)
-			y[i] += tail[i];
+		if (storage->outputBlockLive[storage->activeOutput])
+		{
+			const size_t offset = static_cast<size_t>(storage->activeOutput) * storage->tailLength +
+				static_cast<size_t>(storage->activeOutputBlock) * storage->blockLength;
+			const double* tail = storage->outputBlocks.get() + offset;
+			const hn::ScalableTag<double> d;
+			const size_t laneCount = hn::Lanes(d);
+			size_t i = 0;
+			for (; i + laneCount <= static_cast<size_t>(storage->blockLength); i += laneCount)
+				hn::StoreU(hn::Add(hn::LoadU(d, y + i), hn::LoadU(d, tail + i)), d, y + i);
+			for (; i < static_cast<size_t>(storage->blockLength); ++i)
+				y[i] += tail[i];
+		}
 		++storage->activeOutputBlock;
 		if (storage->activeOutputBlock == storage->factor)
 		{
