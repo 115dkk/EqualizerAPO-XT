@@ -14,6 +14,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.117.1 — 2026-12-27
+
 - **No more warning about the Windows audio service on an ASIO-only PC.** With
   the service turned off, the Editor said at every start that sound will not
   play until it is started. That is not true when Equalizer APO is installed
