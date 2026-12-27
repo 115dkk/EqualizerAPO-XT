@@ -14,6 +14,14 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+- **No more warning about the Windows audio service on an ASIO-only PC.** With
+  the service turned off, the Editor said at every start that sound will not
+  play until it is started. That is not true when Equalizer APO is installed
+  only on ASIO drivers, which play without the service, so the message no longer
+  appears there. It still does when any Windows device has Equalizer APO.
+  ([#696](https://github.com/115dkk/EqualizerAPO-XT/issues/696),
+  [#701](https://github.com/115dkk/EqualizerAPO-XT/pull/701))
+
 ## v2.117.0 — 2026-12-27
 
 - **`Delay` no longer rounds to a whole sample.** In an active crossover two

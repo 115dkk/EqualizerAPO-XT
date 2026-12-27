@@ -709,6 +709,19 @@ MainWindow::~MainWindow()
 #ifdef Q_OS_WIN
 void MainWindow::doChecks()
 {
+	const auto installed = [](const shared_ptr<AbstractAPOInfo>& info) { return info != nullptr && info->isInstalled(); };
+	// "Use in ASIO apps" belongs to a Windows endpoint, so this kind is only
+	// the entries on ASIO drivers.
+	const auto usesWindowsAudio = [&installed](const shared_ptr<AbstractAPOInfo>& info) {
+		return installed(info) && info->kind() != AbstractAPOInfo::Kind::Asio;
+	};
+	const auto anyDevice = [this](const auto& matches) {
+		return matches(defaultOutputDevice)
+			|| std::any_of(outputDevices.begin(), outputDevices.end(), matches)
+			|| std::any_of(inputDevices.begin(), inputDevices.end(), matches);
+	};
+	const bool anyDeviceInstalled = anyDevice(installed);
+
 	// Query only: no transition wait on the UI thread (audit #467 TD-13).
 	bool audioServiceRunning = false;
 	try
@@ -718,7 +731,8 @@ void MainWindow::doChecks()
 		{
 			WindowsService audio(manager.get(), audioServiceName, SERVICE_QUERY_STATUS);
 			audioServiceRunning = audio.getState() == SERVICE_RUNNING;
-			if (!audioServiceRunning)
+			if (!audioServiceRunning && TroubleshootingNotices::shouldWarnAudioServiceStopped(
+				anyDeviceInstalled, anyDevice(usesWindowsAudio)))
 				QMessageBox::warning(this, tr("Windows audio service"),
 					tr("The Windows audio service is not running. Sound will not play until it is started."));
 		}
@@ -780,10 +794,6 @@ void MainWindow::doChecks()
 		}
 	}
 
-	const auto installed = [](const shared_ptr<AbstractAPOInfo>& info) { return info != nullptr && info->isInstalled(); };
-	const bool anyDeviceInstalled = installed(defaultOutputDevice)
-		|| std::any_of(outputDevices.begin(), outputDevices.end(), installed)
-		|| std::any_of(inputDevices.begin(), inputDevices.end(), installed);
 	if (TroubleshootingNotices::shouldWarnApoNotInstalled(defaultOutputDevice != nullptr, anyDeviceInstalled))
 	{
 		if (QMessageBox::warning(this, tr("APO not installed to device"), tr("Equalizer APO has not been installed to the selected device.\nDo you want to run the Device Selector application to fix the problem?"), QMessageBox::Yes, QMessageBox::No) == QMessageBox::Yes)

@@ -19,6 +19,15 @@ inline bool shouldOfferEngineRestart(bool audioServiceRunning, eapo::ipc::beacon
 	return audioServiceRunning && state == eapo::ipc::beacon::EngineState::Stale;
 }
 
+// A stopped audio service silences Windows playback, the APO in it and the
+// Windows devices offered to ASIO applications. An entry on an ASIO driver
+// plays without it, so when every installed device is one of those the service
+// may be off on purpose (#696).
+inline bool shouldWarnAudioServiceStopped(bool anyDeviceInstalled, bool anyInstalledUsesWindowsAudio) noexcept
+{
+	return !anyDeviceInstalled || anyInstalledUsesWindowsAudio;
+}
+
 // Startup asks about the Device Selector only when no device has the APO.
 // With it on a microphone alone, the default playback device is left
 // unprocessed on purpose (#653).
