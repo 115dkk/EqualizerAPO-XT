@@ -109,8 +109,7 @@ void IIRFilter::process(double** output, double** input, unsigned frameCount)
 		if (silence::isSkippable(inputChannel, frameCount)
 			&& silence::isDigital(xo, order) && silence::isDigital(yo, order))
 		{
-			if (outputChannel != inputChannel)
-				std::fill_n(outputChannel, frameCount, 0.0);
+			std::fill_n(outputChannel, frameCount, 0.0);
 			continue;
 		}
 		for (unsigned j = 0; j < frameCount; j++)

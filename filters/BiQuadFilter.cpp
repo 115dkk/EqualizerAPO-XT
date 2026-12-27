@@ -132,10 +132,7 @@ bool BiQuadFilter::skipSilentChannels(double** output, double** input, unsigned 
             return false;
     }
     for (unsigned i = startChannel; i < startChannel + numChannels; ++i)
-    {
-        if (output[i] != input[i])
-            std::fill_n(output[i], frameCount, 0.0);
-    }
+        std::fill_n(output[i], frameCount, 0.0);
     return true;
 }
 

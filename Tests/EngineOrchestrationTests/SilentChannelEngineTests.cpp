@@ -77,8 +77,13 @@ std::vector<double> renderEngine(const std::wstring& config, bool skipping, unsi
 				random ^= random << 13;
 				random ^= random >> 17;
 				random ^= random << 5;
-				input[static_cast<size_t>(frame) * channels + channel] = sounding(channel, block)
+				double sample = sounding(channel, block)
 					? (static_cast<double>(random) / 4294967296.0 - 0.5) * 0.5 : 0.0;
+				// The channel that never plays carries a stray subnormal, which
+				// the engine's arithmetic treats as zero.
+				if (channel == 3 && frame == 7)
+					sample = std::numeric_limits<double>::denorm_min();
+				input[static_cast<size_t>(frame) * channels + channel] = sample;
 			}
 		}
 		engine.process(output.data(), input.data(), kFrames);
@@ -92,7 +97,7 @@ std::vector<double> renderEngine(const std::wstring& config, bool skipping, unsi
 TEST_CASE(EngineOrchestrationTests, testSilentChannelsChangeNoSample)
 {
 	const std::string impulse = writeImpulse(harness, 2, 24000);
-	struct Case {const char* name; std::string text;};
+	struct Case {std::string name; std::string text;};
 	const Case cases[] = {
 		{"Convolution", "Convolution: \"" + impulse + "\"\n"},
 		{"MultiConvolution", "MultiConvolution: 1=0+1 2=1 3=0.5*0 4=1 5=0 6=0+1 \"" + impulse + "\"\n"},
@@ -125,9 +130,9 @@ TEST_CASE(EngineOrchestrationTests, testSilentChannelsChangeNoSample)
 			if (i % 6 == 4 && i / 6 >= 20 * kFrames && expected[i] != 0.0)
 				changedByFilter++;
 		}
-		harness.expectEqual(mismatches, size_t{0}, std::string(tested.name) + ": skipping changes no sample");
+		harness.expectEqual(mismatches, size_t{0}, tested.name + ": skipping changes no sample");
 		harness.expectTrue(loudest > 0.01 && changedByFilter != 0,
-			std::string(tested.name) + ": the line was loaded and its tail is part of the comparison");
+			tested.name + ": the line was loaded and its tail is part of the comparison");
 	}
 }
 
@@ -140,7 +145,7 @@ TEST_CASE(EngineOrchestrationTests, testUnusedChannelsCostLess)
 	std::string filters;
 	for (int band = 0; band < 8; ++band)
 		filters += "Filter: ON PK Fc " + std::to_string(100 << band) + " Hz Gain -2 dB Q 1\n";
-	struct Case {const char* name; std::string text;};
+	struct Case {std::string name; std::string text;};
 	const Case cases[] = {
 		{"GraphicEQ", "GraphicEQ: 20 0; 1000 -4; 20000 2\n"},
 		{"parametric filters", filters},
@@ -171,9 +176,9 @@ TEST_CASE(EngineOrchestrationTests, testUnusedChannelsCostLess)
 		const double skipped = cost(true);
 		const double computed = cost(false);
 		std::printf("One of 20 channels in use, %s: %.2f ms, %.2f ms without skipping\n",
-			tested.name, skipped * 1e3, computed * 1e3);
+			tested.name.c_str(), skipped * 1e3, computed * 1e3);
 		harness.expectTrue(skipped * 1.5 < computed,
-			std::string(tested.name) + ": 19 unused channels do not cost what they did");
+			tested.name + ": 19 unused channels do not cost what they did");
 	}
 #endif
 }

@@ -57,8 +57,7 @@ void ParallelTone::process(double** output, double** input, unsigned frames) noe
 				return branch.first.atRest() && (!branch.second || branch.second->atRest());
 			}))
 		{
-			if (output[ch] != input[ch])
-				std::fill_n(output[ch], frames, 0.0);
+			std::fill_n(output[ch], frames, 0.0);
 			continue;
 		}
 		for (unsigned i = 0; i < frames; ++i)

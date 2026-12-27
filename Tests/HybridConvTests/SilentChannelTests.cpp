@@ -114,19 +114,26 @@ TEST_CASE(SilentChannelTests, testConvolverGapsChangeNoSample)
 		const size_t impulseBlocks = static_cast<size_t>(shape.impulseLength / shape.blockLength) + 1;
 		const size_t rest = impulseBlocks + 4 * factor;
 
-		// Starts silent, then comes back after gaps that end at every offset of
-		// the tail's K-block groups: short ones, while the response still
-		// rings, and long ones, after everything has faded.
+		// Starts silent, then comes back at every offset of the tail's K-block
+		// groups: after short gaps, while the response still rings, and after
+		// long ones, when everything has faded.
 		std::vector<bool> sounding(3, false);
-		for (size_t offset = 0; offset < factor + 1; ++offset)
+		const auto silentUntil = [&](size_t blocks, size_t offset) {
+			sounding.insert(sounding.end(), blocks, false);
+			while (sounding.size() % factor != offset)
+				sounding.push_back(false);
+		};
+		for (size_t offset = 0; offset < factor; ++offset)
 		{
 			sounding.insert(sounding.end(), 1 + offset % 3, true);
-			sounding.insert(sounding.end(), 1 + offset, false);
+			silentUntil(1, offset);
 			sounding.insert(sounding.end(), 2, true);
-			sounding.insert(sounding.end(), rest + offset, false);
+			silentUntil(factor + 1, offset);
+			sounding.insert(sounding.end(), 2, true);
+			silentUntil(rest, offset);
 		}
 		sounding.insert(sounding.end(), 5, true);
-		sounding.insert(sounding.end(), rest + 1, false);
+		silentUntil(rest, 0);
 
 		std::vector<double> expected;
 		{

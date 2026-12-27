@@ -82,8 +82,7 @@ void HarmonicsProcessor::process(double** output, double** input, unsigned frame
 	{
 		if (silence::isSkippable(input[ch], frames) && channels[ch].atRest())
 		{
-			if (output[ch] != input[ch])
-				std::fill_n(output[ch], frames, 0.0);
+			std::fill_n(output[ch], frames, 0.0);
 			continue;
 		}
 		for (unsigned i = 0; i < frames; ++i)

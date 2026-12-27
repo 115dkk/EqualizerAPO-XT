@@ -14,7 +14,7 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
-- **Outputs you do not use no longer cost CPU time.** On an audio interface with
+- **Outputs you do not use cost almost no CPU time.** On an audio interface with
   20 outputs that plays on six, every filter also computed the 14 silent ones. A
   channel that carries exact silence is now skipped by the convolutions,
   GraphicEQ, the parametric and IIR filters, the effects, Velvet, loudness

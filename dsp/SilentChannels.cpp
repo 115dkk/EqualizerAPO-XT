@@ -28,13 +28,14 @@ bool isDigital(const double* samples, std::size_t count) noexcept
 	const std::size_t lanes = hn::Lanes(d);
 	const auto zero = hn::Zero(d);
 	std::size_t i = 0;
-	// A channel with sound leaves at its first vectors. The OR of the bits is
-	// zero, or subnormal, only when each of the four is.
+	// A channel with sound leaves at its first vectors.
 	for (; i + 4 * lanes <= count; i += 4 * lanes)
 	{
-		const auto first = hn::Or(hn::LoadU(d, samples + i), hn::LoadU(d, samples + i + lanes));
-		const auto second = hn::Or(hn::LoadU(d, samples + i + 2 * lanes), hn::LoadU(d, samples + i + 3 * lanes));
-		if (!hn::AllTrue(d, hn::Eq(hn::Or(first, second), zero)))
+		const auto first = hn::And(hn::Eq(hn::LoadU(d, samples + i), zero),
+			hn::Eq(hn::LoadU(d, samples + i + lanes), zero));
+		const auto second = hn::And(hn::Eq(hn::LoadU(d, samples + i + 2 * lanes), zero),
+			hn::Eq(hn::LoadU(d, samples + i + 3 * lanes), zero));
+		if (!hn::AllTrue(d, hn::And(first, second)))
 			return false;
 	}
 	for (; i < count; ++i)

@@ -119,7 +119,10 @@ void FractionalDelay::processBlock(double* channel, double* history, unsigned fr
 {
 	const size_t kept = taps.size() - 1;
 	if (silence::isSkippable(channel, frameCount) && silence::isDigital(history, kept))
+	{
+		std::fill_n(channel, frameCount, 0.0);
 		return;
+	}
 
 	double* const block = history + kept;
 	std::copy_n(channel, frameCount, block);

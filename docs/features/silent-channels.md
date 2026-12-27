@@ -11,8 +11,8 @@ A filter skips a channel for a block when both of these hold:
 - every sample of the block is exactly zero, and
 - the filter's own state for that channel is exactly zero.
 
-The result would be zero whatever the coefficients are, so the output does not
-change. There is no level below which sound counts as silence, and no waiting
+The result would be zero whatever the finite coefficients are, so the output does
+not change. There is no level below which sound counts as silence, and no waiting
 time. A reverb tail or a filter that still rings has state left, so it is
 computed until the last sample has gone.
 
@@ -55,7 +55,7 @@ Not covered, on purpose:
 
 If the filter computes each channel on its own, check
 `silence::isSkippable(input, frameCount)` first and the channel's state after it.
-Write zeros when the output is not the input buffer. Then add the filter's line
+Write the zeros, also when the output is the input buffer. Then add the filter's line
 to `testSilentChannelsChangeNoSample`
 (`Tests/EngineOrchestrationTests/SilentChannelEngineTests.cpp`), which compares
 the whole engine with the skipping on and off.

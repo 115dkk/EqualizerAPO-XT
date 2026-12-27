@@ -182,7 +182,7 @@ void Processor::selectSounding(Sample* const* output, const Sample* const* input
 		{
 			// The delay line already holds the zeros this block would write.
 			channel.writePosition = (channel.writePosition + frameCount) % channel.delayLine.size();
-			if (output[c] != nullptr && output[c] != input[c])
+			if (output[c] != nullptr)
 				std::fill_n(output[c], frameCount, Sample(0));
 			continue;
 		}

@@ -274,8 +274,7 @@ void LoudnessCorrectionFilter::process(double** output, double** input, unsigned
 		if (silence::isSkippable(inputChannel, frameCount)
 			&& _lowShelfBiquads[i].atRest() && _highShelfBiquads[i].atRest())
 		{
-			if (outputChannel != inputChannel)
-				std::fill_n(outputChannel, frameCount, 0.0);
+			std::fill_n(outputChannel, frameCount, 0.0);
 			continue;
 		}
 		for (unsigned j = 0; j < frameCount; j++)
