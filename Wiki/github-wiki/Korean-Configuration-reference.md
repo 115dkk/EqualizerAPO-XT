@@ -7,7 +7,7 @@
 Command: Parameters
 ```
 
-지원하는 명령 이름이 없는 줄은 아무 동작도 하지 않는 텍스트입니다. 주석이 이렇게 동작합니다. `#`로 시작하는 줄은 인식되는 명령이 아니며, 존재하지 않는 명령 이름도 무시됩니다. 명령 이름은 대소문자를 구분합니다. `Preamp`는 동작하지만 `preamp`는 동작하지 않습니다. 모든 필터링 명령(`Preamp`, `Filter`, `IIR`, `Delay`, `Copy`, `GraphicEQ`, 두 컨볼루션 명령, `VSTPlugin`, `Hilbert`, `Velvet`, `Contour`, `BassShape`, `TrebleLift`, `Harmonics`, `StereoWidth`, `SubwooferRouting`, `LoudnessCorrection`)은 잘못된 입력의 파일·줄·이유를 `EqualizerAPO.log`와 Editor의 해당 줄에 남깁니다. 뒤의 줄은 계속 불러옵니다. 제어 명령(`Include`, `Device`, `Stage`, `If`, `Eval`)만 자체 메시지로 보고합니다.
+지원하는 명령 이름이 없는 줄은 아무 동작도 하지 않는 텍스트입니다. 주석이 이렇게 동작합니다. `#`로 시작하는 줄은 인식되는 명령이 아니며, 존재하지 않는 명령 이름도 무시됩니다. 명령 이름은 대소문자를 구분합니다. `Preamp`는 동작하지만 `preamp`는 동작하지 않습니다. 모든 필터링 명령(`Preamp`, `Filter`, `IIR`, `Delay`, `Copy`, `GraphicEQ`, 두 컨볼루션 명령, `VSTPlugin`, `Hilbert`, `Velvet`, `Contour`, `BassShape`, `TrebleLift`, `Harmonics`, `StereoWidth`, `Compressor`, `Limiter`, `SubwooferRouting`, `LoudnessCorrection`)은 잘못된 입력의 파일·줄·이유를 `EqualizerAPO.log`와 Editor의 해당 줄에 남깁니다. 뒤의 줄은 계속 불러옵니다. 제어 명령(`Include`, `Device`, `Stage`, `If`, `Eval`)만 자체 메시지로 보고합니다.
 
 설정 파일이 가리키는 파일 경로(`Include`, `Convolution`, `MultiConvolution`, `SubwooferRouting: Profile`, `VSTPlugin: Library`)는 로컬 드라이브 어디든 될 수 있고, 절대 경로나 그 줄이 든 파일 기준의 상대 경로로 씁니다. 네트워크 공유(`\\server\share\...`, `\\?\UNC\server\share\...`로 적어도 같습니다), 네트워크 드라이브, 장치 경로(`\\.\pipe\...`, `\\?\GLOBALROOT\...`)는 열지 않습니다. 오디오 서비스는 LOCAL SERVICE 계정으로 돌기 때문에 설정 줄이 적은 호스트에 인증을 시도하게 되므로, 그런 줄은 해당 줄의 오류로 보고하고 건너뛰며 나머지 줄은 계속 불러옵니다. 경로는 실제로 닿는 곳을 보고 판정합니다. 가는 길에 있는 심볼릭 링크나 정션이 공유를 가리키면 공유를 직접 적은 것과 똑같이 거부합니다. `\\?\C:\...`처럼 적은 로컬 경로는 로컬로 봅니다. 예외는 설정 파일 자체가 네트워크 공유에 있는 경우뿐이며, 그때는 같은 공유의 파일을 가리킬 수 있습니다.
 
@@ -334,6 +334,26 @@ StereoWidth: Width=130% Above=150Hz
 분석 패널에서 Contour, BassShape, TrebleLift의 응답은 정확하게 확인할 수 있습니다. 분석은 모든 채널에 같은 임펄스를 넣어 측정하므로 Harmonics(측정에서 제외됨)와 StereoWidth(좌우가 같아 차이가 없음)는 나타나지 않습니다. `Width=200%`이면 한쪽에만 있는 소리는 최대 3.5 dB, 좌우가 서로 반대인 소리는 6 dB 커집니다.
 
 이 이펙터들은 tetomikubobim의 딸깍EQ(DDALKKAK EQ)에서 파생했으며 GPL 버전 3 이상으로 배포됩니다.
+
+### Compressor, Limiter
+**문법:** `Compressor: Threshold <dB> dB [Ratio 3] [Attack 3 ms] [Release 120 ms]`
+**문법:** `Limiter: Ceiling <dB> dB [Release 70 ms]`
+
+컴프레서는 큰 소리를 줄입니다. `Threshold`를 넘은 만큼을 `Ratio`로 나눕니다. `Ratio`가 3이면, 기준보다 12 dB 큰 소리가 이어질 때 기준보다 4 dB 큰 소리로 줄어듭니다. 기준보다 작은 소리는 그대로이고, 줄어든 만큼 전체를 다시 키우지도 않습니다. 키우려면 이 줄 뒤에 [`Preamp:`](#preamp)를 추가하십시오. 리미터는 어느 샘플도 `Ceiling`을 넘지 못하게 합니다.
+
+두 명령 모두 현재 선택된 채널 가운데 가장 큰 소리를 기준으로 모든 채널을 똑같이 줄이므로 좌우 균형이 바뀌지 않습니다. 채널마다 따로 조절하려면 `Channel:` 줄마다 하나씩 추가하십시오. 소리를 늦추지 않습니다.
+
+설정의 순서는 상관없습니다. `Threshold`와 `Ceiling`은 반드시 적어야 하고, 나머지를 생략하면 위에 적힌 값이 적용됩니다. `Ratio`는 1 이상이고 `4:1`과 `4`는 같은 뜻입니다. 뒤에 있는 `Preamp:`가 소리를 줄이는 구성처럼, 0 dB보다 높은 값도 쓸 수 있습니다. `Attack`은 소리가 커졌을 때 줄이는 속도이고 `Release`는 원래 크기로 돌아오는 속도입니다. 둘 다 시정수여서, 그 시간이 지나면 변화의 약 63%가 진행됩니다. 0 ms이면 바로 반응합니다. `Attack`이 0보다 크면 갑자기 커진 소리의 첫머리는 줄지 않고 지나가며, `Release`가 아주 짧으면 저음이 일그러집니다.
+
+리미터는 맨 뒤에 두십시오. 뒤에 다른 줄이 있으면 소리가 다시 커질 수 있습니다. 샘플의 크기만 제한하므로, 아날로그로 바뀐 파형은 샘플 사이에서 조금 더 커지기도 합니다. 앞에서 이미 잘린 소리를 되살리지는 못합니다.
+
+```
+Preamp: 6 dB
+Compressor: Threshold -16 dB Ratio 3 Attack 3 ms Release 120 ms
+Limiter: Ceiling -1 dB
+```
+
+분석 패널에서는 두 명령을 빼고 측정합니다. 분석 패널은 주파수마다 크기가 얼마나 변하는지 표시하는데, 이 두 명령의 효과는 소리의 크기에 따라 달라지기 때문입니다.
 
 ### SubwooferRouting
 **문법:** `SubwooferRouting: State <압축 JSON 상태>`
