@@ -4,14 +4,18 @@ AI에게 Equalizer APO 설정을 맡기면 대개 몇 줄은 틀립니다. 문�
 
 ## Claude Code
 
-컴퓨터에 EqualizerAPO-XT 2.119 이상과 Claude Code 2.1.229 이상이 있어야 합니다. 터미널에서 다음 명령을 실행하십시오.
+컴퓨터에 EqualizerAPO-XT 2.119 이상이 있어야 합니다.
+
+**claude.ai에서 설치하기:** 플러그인 화면에서 추가, 마켓플레이스 추가를 차례로 고르고 `115dkk/EqualizerAPO-XT`를 입력하십시오. 그다음 Equalizer APO XT 플러그인을 켜십시오. 같은 계정으로 로그인한 Claude Code에도 적용됩니다(터미널에서는 2.1.273 이상). claude.ai의 채팅에서는 문법 안내만 쓸 수 있고, 검사는 이퀄라이저가 설치된 컴퓨터에서만 합니다.
+
+**터미널에서 설치하기:** 이 컴퓨터에서만 쓰려면 다음 명령을 실행하십시오.
 
 ```
-claude plugin marketplace add https://raw.githubusercontent.com/115dkk/EqualizerAPO-XT/main/.claude-plugin/marketplace.json
+claude plugin marketplace add 115dkk/EqualizerAPO-XT --sparse .claude-plugin ConfigCheck/claude-plugin
 claude plugin install eqapo-xt@equalizer-apo-xt
 ```
 
-두 번째 명령은 실행할 명령줄을 표시하고 허용할지 묻습니다. 레지스트리에서 설치 폴더를 찾아 설치된 `ConfigCheck.exe`를 실행하는 명령이고, 이 프로그램이 플러그인을 만듭니다. 이퀄라이저를 업데이트하면 플러그인도 한두 세션 안에 따라 바뀝니다.
+플러그인에는 작은 프로그램 `eqapo-xt.exe`가 들어 있습니다. 설치된 이퀄라이저를 찾아 그 안의 `ConfigCheck.exe`를 실행하므로, 검사는 언제나 설치된 판의 엔진으로 합니다. 이퀄라이저가 없는 컴퓨터에서는 아무 일도 하지 않습니다.
 
 그다음에는 Claude에게 원하는 것을 말하면 됩니다. 예를 들어 "USB 헤드셋에만 적용되는 헤드폰 보정을 Equalizer APO에 넣어 줘"라고 요청하십시오.
 
@@ -22,8 +26,6 @@ claude plugin install eqapo-xt@equalizer-apo-xt
 * **셸 명령**은 텍스트 파일이나 설정 폴더의 이름이 들어 있을 때, 실행된 뒤에 검사합니다. 이때는 명령이 저장한 내용이 이미 소리에 적용되어 있습니다.
 
 검사는 이 컴퓨터에서 합니다. 설정을 바꾸거나 VST 플러그인을 불러오지 않고, 네트워크에 연결하지도 않습니다. 찾은 문제와 해당 줄은 Claude에게 전달됩니다.
-
-마켓플레이스를 쓰지 않으려면 설치 폴더에서 `ConfigCheck.exe claude-plugin`을 실행하십시오. 플러그인을 만든 폴더가 출력되니, `claude --plugin-dir <폴더>`로 Claude Code를 시작하면 됩니다.
 
 ## 다른 AI 도구와 직접 검사하기
 

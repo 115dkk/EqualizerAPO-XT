@@ -1,5 +1,8 @@
 param(
   [string]$VersionHeader = "version.h",
+  # The Claude plug-in's manifest. claude.ai and Claude Code fetch a plug-in
+  # again only when its version changed, so it takes the version of the release.
+  [string]$PluginManifest = "ConfigCheck/claude-plugin/.claude-plugin/plugin.json",
   [switch]$Check
 )
 
@@ -104,4 +107,10 @@ if ($Check) {
 }
 
 Set-Content -Path $VersionHeader -Value $nextLines -Encoding ASCII
+if (Test-Path $PluginManifest) {
+  $manifest = Get-Content -Raw -Path $PluginManifest
+  $pattern = '(?m)^(  "version": ")[^"]*(",?)'
+  if ($manifest -notmatch $pattern) { throw "No version found in $PluginManifest" }
+  Set-Content -Path $PluginManifest -Value ($manifest -replace $pattern, "`${1}$nextVersion`${2}") -Encoding utf8NoBOM -NoNewline
+}
 Write-Host "Bumped $VersionHeader to $nextVersion using $bumpKind rule"

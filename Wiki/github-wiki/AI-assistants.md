@@ -4,14 +4,18 @@ An AI that writes an Equalizer APO configuration usually gets some of it wrong. 
 
 ## Claude Code
 
-You need EqualizerAPO-XT 2.119 or newer on the computer and Claude Code 2.1.229 or newer. In a terminal, run:
+You need EqualizerAPO-XT 2.119 or newer on the computer.
+
+**On claude.ai:** open the plugins page, choose Add and then Add marketplace, and enter `115dkk/EqualizerAPO-XT`. Turn on the plugin Equalizer APO XT. Claude Code loads it as well when it is signed in to the same account (2.1.273 or newer in a terminal). In a chat on claude.ai the plugin brings the syntax only; the check needs the computer that has the equalizer.
+
+**In a terminal**, for this computer only:
 
 ```
-claude plugin marketplace add https://raw.githubusercontent.com/115dkk/EqualizerAPO-XT/main/.claude-plugin/marketplace.json
+claude plugin marketplace add 115dkk/EqualizerAPO-XT --sparse .claude-plugin ConfigCheck/claude-plugin
 claude plugin install eqapo-xt@equalizer-apo-xt
 ```
 
-The second command shows a command line and asks whether it may run. It looks up the installation folder in the registry and starts the installed `ConfigCheck.exe`, which writes the plugin. After an update of the equalizer, the plugin follows by itself within a session or two.
+The plugin holds a small program, `eqapo-xt.exe`, that finds the installed equalizer and starts its `ConfigCheck.exe`. The check is therefore always the one of the version you have. On a computer without the equalizer it does nothing.
 
 Then ask Claude for what you want, for example "put a correction for my headphones into Equalizer APO, only for the USB headset".
 
@@ -22,8 +26,6 @@ Then ask Claude for what you want, for example "put a correction for my headphon
 * **Shell commands** are checked after they ran, when they name a text file or the configuration folder. What they wrote is already playing by then.
 
 The check runs on your computer. It does not change your configuration, it does not load your plug-ins, and it makes no connection. What it finds goes to Claude, with the lines concerned.
-
-Without the marketplace, run `ConfigCheck.exe claude-plugin` in the installation folder. It prints the folder it wrote; start Claude Code with `claude --plugin-dir <folder>`.
 
 ## Other assistants, and checking by hand
 

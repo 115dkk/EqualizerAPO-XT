@@ -28,3 +28,8 @@ android/capture-spike/gradlew.bat -text
 # puts a carriage return in the middle of its two-byte characters, so this
 # file stays out of it.
 EqualizerAPO/resource.h -text
+
+# A POSIX shell starts it on every system, also from a Windows checkout, and
+# its neighbour is the built program of the Claude plug-in.
+ConfigCheck/claude-plugin/programs/eqapo-xt text eol=lf
+ConfigCheck/claude-plugin/programs/eqapo-xt.exe binary
