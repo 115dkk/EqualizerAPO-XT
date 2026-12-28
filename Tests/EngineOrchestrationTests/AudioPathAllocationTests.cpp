@@ -164,6 +164,8 @@ TEST_CASE(EngineOrchestrationTests, testFilterEngineProcessDoesNotAllocate)
 		"TrebleLift: Amount=30%\n"
 		"Harmonics: Amount=30% From=3000Hz\n"
 		"StereoWidth: Width=130% Above=150Hz\n"
+		"Compressor: Threshold -30 dB\n"
+		"Limiter: Ceiling -20 dB\n"
 		"Delay: 1 ms\n"
 		"Delay: 1.01 ms\n"
 		"Copy: L=0.75*L+0.25*R R=R\n"

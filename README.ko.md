@@ -239,6 +239,9 @@ EqualizerAPO-XT는 Windows용 시스템 전체 이퀄라이저인 [Equalizer APO
   휴대용 DSP를 EqualizerAPO-XT 밖에서 쓰는 독립 MIT 프로젝트
   [Dynamic Velvet Decorrelator VST3](https://github.com/115dkk/Velvet-Noise-Decorrelator-VST3)도
   별도로 배포합니다.
+- 컴프레서와 리미터가 있습니다. `Compressor:`는 큰 소리를 줄이고,
+  `Limiter:`는 소리가 정한 크기를 넘지 못하게 합니다. 선택한 채널을 모두
+  똑같이 줄이므로 좌우 균형이 바뀌지 않고, 소리를 늦추지도 않습니다.
 - 이펙터 다섯 가지를 각각의 명령과 카드로 쓸 수 있습니다. `Contour:`(중역은
   낮추고 고역은 올림), `BassShape:`(깊은 저음 또는 단단한 저음),
   `TrebleLift:`(고역 올림), `Harmonics:`(원래 소리는 그대로 두고 짝수 배음을
@@ -375,6 +378,7 @@ ASIO is a trademark and software of Steinberg Media Technologies GmbH.
 
 - **Mephistos (DCinside)** - Editor의 VST3 플러그인 패널에서 레벨 미터와 그래프가 살아나지 않는 원인을 진단하고, 동작하는 WASAPI 루프백 패치를 GPL로 공개했으며, 수정 검증에 쓰인 Open-XTC 플러그인을 제공해 주셨습니다. 패널 프리뷰 피드(`Editor/helpers/PanelPreviewFeeder`)는 이 기여에서 파생되었습니다.
 - **[tetomikubobim](https://github.com/tetomikubobim)** - [딸깍EQ(DDALKKAK EQ)](https://github.com/tetomikubobim/DDALKKAK-EQ_Customization_AutoEQ_Tool)를 만들었습니다(GPL 버전 3 이상). V자 음색, 저음 강화, 고음 강화, 배음 추가, 스테레오 폭 이펙터는 이 프로그램의 엔진에서 파생했습니다.
+- **[xing-cg](https://github.com/xing-cg)** - 컴프레서와 리미터를 작성했습니다([#682](https://github.com/115dkk/EqualizerAPO-XT/pull/682)).
 - **[weirdsoup](https://github.com/weirdsoup)** - Custom Audio Manager의 소스(MIT)를 공유해 주셨습니다. EqualizerAPO-XT의 플러그인 방어와 진단 몇 가지를 이 소스에서 가져왔으며, 그 목록과 고지문은 [ThirdPartyNotices.txt](ThirdPartyNotices.txt)에 있습니다.
 
 ## 구걸

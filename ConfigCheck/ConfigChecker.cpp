@@ -158,7 +158,7 @@ wstring otherCommand(const wstring& word)
 		{L"peak", L"Filter: ON PK"}, {L"peaking", L"Filter: ON PK"},
 		{L"lowshelf", L"Filter: ON LS"}, {L"highshelf", L"Filter: ON HS"},
 		{L"lowpass", L"Filter: ON LP"}, {L"highpass", L"Filter: ON HP"}, {L"notch", L"Filter: ON NO"},
-		{L"gain", L"Preamp:"}, {L"volume", L"Preamp:"}, {L"compressor", L""}, {L"limiter", L""},
+		{L"gain", L"Preamp:"}, {L"volume", L"Preamp:"},
 		{L"reverb", L"Convolution:"}, {L"echo", L""}, {L"balance", L"Copy:"}, {L"mute", L"Copy: L=0 R=0"},
 		{L"crossfeed", L"Copy:"}, {L"bass", L"BassShape:"}, {L"treble", L"TrebleLift:"},
 		{L"equalizer", L"GraphicEQ:"},

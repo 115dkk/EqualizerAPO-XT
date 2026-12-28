@@ -18,6 +18,7 @@
 #include "Editor/skins/ISkin.h"
 #include "Editor/widgets/AudioKnob.h"
 #include "Editor/widgets/EditableValue.h"
+#include "Editor/widgets/FlowLayout.h"
 #include "Editor/widgets/SegmentedControl.h"
 
 namespace
@@ -64,6 +65,26 @@ FieldCaptionText parameterCaption(EffectParameterId id)
 		//: Caption over the Stereo width card's frequency knob: only what
 		//: lies above this frequency is widened ("above 200 Hz").
 		return { QStringLiteral("ABOVE"), EffectCardEditor::tr("Above") };
+	case EffectParameterId::Threshold:
+		//: Caption over the Compressor card's knob for the level above which
+		//: the sound is turned down, in dB.
+		return { QStringLiteral("THRESHOLD"), EffectCardEditor::tr("Threshold") };
+	case EffectParameterId::Ratio:
+		//: Caption over the Compressor card's knob for how strongly it turns
+		//: the sound down ("3 : 1").
+		return { QStringLiteral("RATIO"), EffectCardEditor::tr("Ratio") };
+	case EffectParameterId::Attack:
+		//: Caption over the Compressor card's knob for how fast it reacts to a
+		//: louder sound, in ms.
+		return { QStringLiteral("ATTACK"), EffectCardEditor::tr("Attack") };
+	case EffectParameterId::Release:
+		//: Caption over the Compressor and Limiter cards' knob for how fast the
+		//: level comes back after a loud sound, in ms.
+		return { QStringLiteral("RELEASE"), EffectCardEditor::tr("Release") };
+	case EffectParameterId::Ceiling:
+		//: Caption over the Limiter card's knob for the level no sample goes
+		//: over, in dB.
+		return { QStringLiteral("CEILING"), EffectCardEditor::tr("Ceiling") };
 	}
 	return {};
 }
@@ -83,10 +104,25 @@ EffectCardEditor::EffectCardEditor(const QString& command, const QString& parame
 	validation = makeCardValidationMessage(this, model.error());
 	mainLayout->addWidget(validation);
 
+	const QList<EffectParameter> knobs = model.parameters();
+	// The compressor's four knobs are wider than a one-line row or a phone.
+	// They then stand two and two, the level's over the time's, instead of
+	// behind a scroll bar.
+	if (knobs.size() > 3)
+	{
+		FlowLayout* columns = new FlowLayout(0, 24, 10);
+		columns->setLinesCentred(true);
+		columns->setColumnsAligned(true);
+		for (const EffectParameter& parameter : knobs)
+			columns->addWidget(instrumentBlock(parameter));
+		mainLayout->addLayout(columns);
+		return;
+	}
+
 	QHBoxLayout* row = new QHBoxLayout();
 	row->setContentsMargins(0, 0, 0, 0);
 	row->setSpacing(24);
-	for (const EffectParameter& parameter : model.parameters())
+	for (const EffectParameter& parameter : knobs)
 		row->addWidget(instrumentBlock(parameter));
 	// After the knobs, as the all-pass card's Order is: every effect card then
 	// opens with its main knob in the same place.
@@ -245,6 +281,16 @@ QString EffectCardEditor::parameterToolTip(EffectParameterId id) const
 		return tr("100% leaves the stereo image as it is, 0% is mono, and more than 100% widens it.");
 	case EffectParameterId::Above:
 		return tr("Only the sound above this frequency changes; 0 Hz means the whole signal.");
+	case EffectParameterId::Threshold:
+		return tr("Sound louder than this is turned down.");
+	case EffectParameterId::Ratio:
+		return tr("How strongly loud sound is turned down: at 3 : 1, 12 dB over the threshold becomes 4 dB.");
+	case EffectParameterId::Attack:
+		return tr("How fast loud sound is turned down; 0 ms is at once.");
+	case EffectParameterId::Release:
+		return tr("How fast the level comes back after a loud sound; 0 ms is at once.");
+	case EffectParameterId::Ceiling:
+		return tr("No sample leaves this row louder than this.");
 	}
 	return QString();
 }
@@ -260,7 +306,7 @@ void EffectCardEditor::commit()
 
 namespace
 {
-// Every line of the five commands opens the card, a refused one included: a
+// Every line of these commands opens the card, a refused one included: a
 // refused line would otherwise fall back to raw text.
 IFilterGUI* createEffectCard(FilterTable*, const QString& command, const QString& parameters)
 {
@@ -275,3 +321,5 @@ REGISTER_FILTER_CARD_EDITOR(BassShape, createEffectCard)
 REGISTER_FILTER_CARD_EDITOR(TrebleLift, createEffectCard)
 REGISTER_FILTER_CARD_EDITOR(Harmonics, createEffectCard)
 REGISTER_FILTER_CARD_EDITOR(StereoWidth, createEffectCard)
+REGISTER_FILTER_CARD_EDITOR(Compressor, createEffectCard)
+REGISTER_FILTER_CARD_EDITOR(Limiter, createEffectCard)

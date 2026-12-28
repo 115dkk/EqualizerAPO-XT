@@ -23,6 +23,19 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
   ([#642](https://github.com/115dkk/EqualizerAPO-XT/issues/642),
   [#706](https://github.com/115dkk/EqualizerAPO-XT/pull/706))
 
+## v2.120.0 — 2026-12-28
+
+- **A compressor and a limiter.** Raising quiet passages with a preamp also
+  pushed the loud ones past full scale, and only a plug-in could prevent that.
+  The new Compressor card turns down what is louder than its threshold, and the
+  Limiter card keeps every peak below a level you set. Both turn all selected
+  channels down together, so the stereo image stays where it is, and neither
+  delays the sound. What the knobs do is on the wiki's
+  [Effects](https://github.com/115dkk/EqualizerAPO-XT/wiki/Effects) page. Written
+  by xing-cg.
+  ([#681](https://github.com/115dkk/EqualizerAPO-XT/issues/681),
+  [#682](https://github.com/115dkk/EqualizerAPO-XT/pull/682))
+
 ## v2.119.0 — 2026-12-28
 
 - **AI assistants can write configurations that work.** An AI usually gets some

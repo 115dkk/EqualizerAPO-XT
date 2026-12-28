@@ -116,6 +116,7 @@
     <ClCompile Include="HostPanelTests.cpp" />
     <ClCompile Include="NumericTextTests.cpp" />
     <ClCompile Include="ParserPreampTests.cpp" />
+    <ClCompile Include="DynamicsTests.cpp" />
     <ClCompile Include="ParserTests.cpp" />
   </ItemGroup>
   <ItemGroup>

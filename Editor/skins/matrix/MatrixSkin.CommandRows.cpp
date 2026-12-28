@@ -84,12 +84,14 @@ QString matrixBusLetter(const QString& type)
 		return QStringLiteral("H");
 	case FilterCardKind::Velvet:
 		return QStringLiteral("N");
-	// The five effects are one family on the board.
+	// The effects are one family on the board.
 	case FilterCardKind::Contour:
 	case FilterCardKind::BassShape:
 	case FilterCardKind::TrebleLift:
 	case FilterCardKind::Harmonics:
 	case FilterCardKind::StereoWidth:
+	case FilterCardKind::Compressor:
+	case FilterCardKind::Limiter:
 		return QStringLiteral("X");
 	case FilterCardKind::Comment:
 		return QStringLiteral("#");

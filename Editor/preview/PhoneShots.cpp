@@ -205,6 +205,8 @@ QStringList representativeLines()
 		QStringLiteral("TrebleLift: Amount=30% Frequency=8000Hz"),
 		QStringLiteral("Harmonics: Amount=30% Drive=0dB From=3000Hz"),
 		QStringLiteral("StereoWidth: Width=130% Above=0Hz"),
+		QStringLiteral("Compressor: Threshold -16 dB Ratio 3 Attack 3 ms Release 120 ms"),
+		QStringLiteral("Limiter: Ceiling -3 dB Release 70 ms"),
 		QStringLiteral("GraphicEQ: 25 -4.5; 100 -2; 1000 0; 8000 3.5; 16000 1"),
 		QStringLiteral("Copy: VC=0.5*L+0.5*R R=L"),
 		QStringLiteral("Channel: L R"),

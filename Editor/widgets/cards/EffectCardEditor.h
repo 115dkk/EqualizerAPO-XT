@@ -13,15 +13,17 @@ class AudioKnob;
 class EditableValue;
 class QLabel;
 
-// The card of the five effect commands (Contour, BassShape, TrebleLift,
-// Harmonics, StereoWidth): one knob with its caption and value per parameter,
-// packed left, and in front of them the Deep/Punch switch BassShape has.
+// The card of the effect commands (Contour, BassShape, TrebleLift, Harmonics,
+// StereoWidth) and of Compressor and Limiter: one knob with its caption and
+// value per parameter, packed left, and behind them the Deep/Punch switch
+// BassShape has.
 //
-// The object names are the same for all five, so a skin dresses them once. A
-// skin that wants one instrument to differ addresses it by two dynamic
+// The object names are the same for all of them, so a skin dresses them once.
+// A skin that wants one instrument to differ addresses it by two dynamic
 // properties: `effect` on the editor ("contour", "bassshape", "treblelift",
-// "harmonics", "stereowidth") and `parameter` on each block, knob, value and
-// the switch ("amount", "frequency", "drive", "from", "width", "above",
+// "harmonics", "stereowidth", "compressor", "limiter") and `parameter` on each
+// block, knob, value and the switch ("amount", "frequency", "drive", "from",
+// "width", "above", "threshold", "ratio", "attack", "release", "ceiling",
 // "mode").
 class EffectCardEditor : public IFilterGUI
 {

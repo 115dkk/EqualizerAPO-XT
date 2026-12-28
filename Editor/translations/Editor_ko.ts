@@ -174,64 +174,64 @@
 <context>
     <name>BiQuadFilterGUIFactory</name>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="239"/>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="242"/>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="245"/>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="248"/>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="251"/>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="254"/>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="257"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="260"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="263"/>
         <source>Parametric filters</source>
         <translation>파라메트릭 필터</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="237"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="243"/>
         <source>Peaking filter</source>
         <translation>피킹 필터</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="240"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="246"/>
         <source>Low-pass filter</source>
         <translation>로우패스 필터</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="243"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="249"/>
         <source>High-pass filter</source>
         <translation>하이패스 필터</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="246"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="252"/>
         <source>Band-pass filter</source>
         <translation>밴드패스 필터</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="249"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="255"/>
         <source>Low-shelf filter</source>
         <translation>로우셸프 필터</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="252"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="258"/>
         <source>High-shelf filter</source>
         <translation>하이셸프 필터</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="255"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="261"/>
         <source>Notch filter</source>
         <translation>노치 필터</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="263"/>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="266"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="269"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="272"/>
         <source>Phase &amp; Time</source>
         <translation>위상과 시간</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="261"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="267"/>
         <source>1st-order all-pass</source>
         <translation>1차 올패스</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="264"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="270"/>
         <source>2nd-order all-pass</source>
         <translation>2차 올패스</translation>
     </message>
@@ -368,13 +368,13 @@
 <context>
     <name>ChannelFilterGUIFactory</name>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="334"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="346"/>
         <source>Channel (Select channels)</source>
         <translation>채널 (채널 선택)</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="336"/>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="341"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="348"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="353"/>
         <source>Control</source>
         <translation>컨트롤</translation>
     </message>
@@ -406,7 +406,7 @@
 <context>
     <name>CommentFilterGUIFactory</name>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="213"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="219"/>
         <source>Comment</source>
         <translation>주석</translation>
     </message>
@@ -595,12 +595,12 @@ Select a different file or change the device configuration.</source>
 <context>
     <name>ConvolutionFilterGUIFactory</name>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="284"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="290"/>
         <source>Convolution (Convolution with impulse response)</source>
         <translation>컨볼루션 (임펄스 응답 적용)</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="286"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="292"/>
         <source>Advanced filters</source>
         <translation>고급 필터</translation>
     </message>
@@ -631,13 +631,13 @@ Select a different file or change the device configuration.</source>
 <context>
     <name>CopyFilterGUIFactory</name>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="227"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="233"/>
         <source>Copy (Copy between channels)</source>
         <translation>복사 (채널 간 복사)</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="229"/>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="235"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="241"/>
         <source>Basic filters</source>
         <translation>기본 필터</translation>
     </message>
@@ -696,7 +696,7 @@ Select a different file or change the device configuration.</source>
 <context>
     <name>DefaultFilterPickerView</name>
     <message>
-        <location filename="../widgets/FilterPickerView.cpp" line="216"/>
+        <location filename="../widgets/FilterPickerView.cpp" line="226"/>
         <source>Search filters</source>
         <translation>필터 검색</translation>
     </message>
@@ -722,18 +722,18 @@ Select a different file or change the device configuration.</source>
 <context>
     <name>DelayCardEditor</name>
     <message>
-        <location filename="../widgets/cards/DelayCardEditor.cpp" line="40"/>
+        <location filename="../widgets/cards/DelayCardEditor.cpp" line="39"/>
         <source>Time</source>
         <translation>시간</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/DelayCardEditor.cpp" line="41"/>
+        <location filename="../widgets/cards/DelayCardEditor.cpp" line="40"/>
         <source>Samples</source>
         <translation>샘플</translation>
     </message>
     <message>
         <location filename="../widgets/cards/DelayCardEditor.cpp" line="34"/>
-        <location filename="../widgets/cards/DelayCardEditor.cpp" line="102"/>
+        <location filename="../widgets/cards/DelayCardEditor.cpp" line="103"/>
         <source>samples</source>
         <translation>샘플</translation>
     </message>
@@ -742,7 +742,7 @@ Select a different file or change the device configuration.</source>
     <name>DelayFilterGUI</name>
     <message>
         <location filename="../guis/DelayFilterGUI.ui" line="32"/>
-        <location filename="../guis/DelayFilterGUI.cpp" line="54"/>
+        <location filename="../guis/DelayFilterGUI.cpp" line="62"/>
         <source> ms</source>
         <translation type="unfinished"></translation>
     </message>
@@ -762,7 +762,7 @@ Select a different file or change the device configuration.</source>
         <translation>샘플</translation>
     </message>
     <message>
-        <location filename="../guis/DelayFilterGUI.cpp" line="54"/>
+        <location filename="../guis/DelayFilterGUI.cpp" line="62"/>
         <source> samples</source>
         <translation> 샘플</translation>
     </message>
@@ -770,12 +770,12 @@ Select a different file or change the device configuration.</source>
 <context>
     <name>DelayFilterGUIFactory</name>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="267"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="273"/>
         <source>Delay</source>
         <translation>지연</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="269"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="275"/>
         <source>Phase &amp; Time</source>
         <translation>위상과 시간</translation>
     </message>
@@ -961,12 +961,12 @@ Select a different file or change the device configuration.</source>
 <context>
     <name>DeviceFilterGUIFactory</name>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="331"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="343"/>
         <source>Device (Select device)</source>
         <translation>장치 (장치 선택)</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="333"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="345"/>
         <source>Control</source>
         <translation>컨트롤</translation>
     </message>
@@ -1085,72 +1085,127 @@ Select a different file or change the device configuration.</source>
         <translation>적용 주파수</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="104"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="70"/>
+        <source>Threshold</source>
+        <extracomment>Caption over the Compressor card&apos;s knob for the level above which the sound is turned down, in dB.</extracomment>
+        <translation>기준 레벨</translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="74"/>
+        <source>Ratio</source>
+        <extracomment>Caption over the Compressor card&apos;s knob for how strongly it turns the sound down (&quot;3 : 1&quot;).</extracomment>
+        <translation>비율</translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="78"/>
+        <source>Attack</source>
+        <extracomment>Caption over the Compressor card&apos;s knob for how fast it reacts to a louder sound, in ms.</extracomment>
+        <translation>어택</translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="82"/>
+        <source>Release</source>
+        <extracomment>Caption over the Compressor and Limiter cards&apos; knob for how fast the level comes back after a loud sound, in ms.</extracomment>
+        <translation>릴리스</translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="86"/>
+        <source>Ceiling</source>
+        <extracomment>Caption over the Limiter card&apos;s knob for the level no sample goes over, in dB.</extracomment>
+        <translation>상한</translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="126"/>
         <source>Deep is a wide lift around 50 Hz; Punch is smaller and reaches into the low mids.</source>
         <translation>‘깊게’를 선택하면 50 Hz 부근의 넓은 대역을 강조합니다. ‘단단하게’를 선택하면 저음을 덜 강조하는 대신 중저역까지 올립니다.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="109"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="130"/>
         <source>Mode</source>
         <extracomment>Caption over the Bass shape card&apos;s Deep/Punch switch.</extracomment>
         <translation>방식</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="119"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="140"/>
         <source>Deep</source>
         <extracomment>A mode of the Bass shape card: a deep, wide bass lift. Short: it is one half of a two-way switch.</extracomment>
         <translation>깊게</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="122"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="143"/>
         <source>Punch</source>
         <extracomment>A mode of the Bass shape card: a tight, punchy bass. Short: it is one half of a two-way switch.</extracomment>
         <translation>단단하게</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="228"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="252"/>
         <source>How much the mids are lowered and the highs lifted.</source>
         <translation>중역을 얼마나 낮추고 고역을 얼마나 올릴지 정합니다.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="230"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="254"/>
         <source>How loud the added harmonics are.</source>
         <translation>추가할 배음의 음량을 조절합니다.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="232"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="256"/>
         <source>How much the highs are lifted.</source>
         <translation>고역을 얼마나 올릴지 정합니다.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="233"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="257"/>
         <source>How much the low end is boosted.</source>
         <translation>저음을 얼마나 올릴지 정합니다.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="235"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="259"/>
         <source>The frequency from which the highs are lifted.</source>
         <translation>어느 주파수부터 고역을 올릴지 정합니다.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="237"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="261"/>
         <source>The level into the harmonic generator; raising it brings harmonics out of quieter passages.</source>
         <translation>배음을 만들 때 쓰는 입력 레벨입니다. 값을 높이면 조용한 구간에서도 배음이 뚜렷해집니다.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="239"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="263"/>
         <source>Harmonics are made from the sound above this frequency; 0 Hz means the whole signal.</source>
         <translation>이 주파수보다 높은 소리로 배음을 만듭니다. 0 Hz로 설정하면 전체 신호를 사용합니다.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="241"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="265"/>
         <source>100% leaves the stereo image as it is, 0% is mono, and more than 100% widens it.</source>
         <translation>100%에서는 원래 스테레오 폭을 유지하고 0%에서는 모노가 됩니다. 100%를 넘으면 음상이 더 넓어집니다.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="243"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="267"/>
         <source>Only the sound above this frequency changes; 0 Hz means the whole signal.</source>
         <translation>이 주파수보다 높은 대역에서만 스테레오 폭이 바뀝니다. 0 Hz로 설정하면 전체 신호에 적용합니다.</translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="269"/>
+        <source>Sound louder than this is turned down.</source>
+        <translation>이보다 큰 소리를 줄입니다.</translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="271"/>
+        <source>How strongly loud sound is turned down: at 3 : 1, 12 dB over the threshold becomes 4 dB.</source>
+        <translation>큰 소리를 얼마나 줄일지 정합니다. 3 : 1이면 기준보다 12 dB 큰 소리가 4 dB 큰 소리로 줄어듭니다.</translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="273"/>
+        <source>How fast loud sound is turned down; 0 ms is at once.</source>
+        <translation>큰 소리를 얼마나 빨리 줄일지 정합니다. 0 ms로 설정하면 즉시 줄입니다.</translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="275"/>
+        <source>How fast the level comes back after a loud sound; 0 ms is at once.</source>
+        <translation>큰 소리가 지나간 뒤 원래 크기로 얼마나 빨리 돌아갈지 정합니다. 0 ms로 설정하면 즉시 돌아갑니다.</translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="277"/>
+        <source>No sample leaves this row louder than this.</source>
+        <translation>소리가 이 크기를 넘지 못하게 합니다.</translation>
     </message>
 </context>
 <context>
@@ -1222,40 +1277,40 @@ Select a different file or change the device configuration.</source>
 <context>
     <name>ExpressionFilterGUIFactory</name>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="330"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="342"/>
         <source>Control</source>
         <translation>컨트롤</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="347"/>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="350"/>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="353"/>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="356"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="359"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="362"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="365"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="368"/>
         <source>Branching</source>
         <translation>분기점</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="345"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="357"/>
         <source>If (Begin conditional section)</source>
         <translation>If (조건 구간 시작)</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="348"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="360"/>
         <source>ElseIf (Alternative condition)</source>
         <translation>ElseIf (그 외 조건)</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="351"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="363"/>
         <source>Else (Fallback section)</source>
         <translation>Else (나머지 경우)</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="354"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="366"/>
         <source>EndIf (End conditional section)</source>
         <translation>EndIf (조건 구간 끝)</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="328"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="340"/>
         <source>Eval (Evaluate expression)</source>
         <translation>Eval (식 계산)</translation>
     </message>
@@ -1376,7 +1431,7 @@ Select a different file or change the device configuration.</source>
     </message>
     <message>
         <location filename="../widgets/FilterCardModel.cpp" line="83"/>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="66"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="72"/>
         <source>Biquad</source>
         <translation>바이쿼드</translation>
     </message>
@@ -1411,97 +1466,107 @@ Select a different file or change the device configuration.</source>
         <translation>스테레오 폭</translation>
     </message>
     <message>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="66"/>
+        <source>Compressor</source>
+        <translation>컴프레서</translation>
+    </message>
+    <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="69"/>
+        <source>Limiter</source>
+        <translation>리미터</translation>
+    </message>
+    <message>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="75"/>
         <source>Graphic EQ</source>
         <translation>그래픽 EQ</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="72"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="78"/>
         <source>Copy</source>
         <translation>복사</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="75"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="81"/>
         <source>Channel</source>
         <translation>채널</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="78"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="84"/>
         <source>New channel</source>
         <translation>새 채널</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="81"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="87"/>
         <source>Send</source>
         <translation>전송</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="84"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="90"/>
         <source>Include</source>
         <translation>포함</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="87"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="93"/>
         <source>Convolution</source>
         <translation>컨볼루션</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="90"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="96"/>
         <source>MultiConvolution</source>
         <translation>멀티 컨볼루션</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="93"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="99"/>
         <source>VST Plugin</source>
         <translation>VST 플러그인</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="96"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="102"/>
         <source>Device</source>
         <translation>장치</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="99"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="105"/>
         <source>Stage</source>
         <translation>스테이지</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="102"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="108"/>
         <source>Loudness</source>
         <translation>라우드니스</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="105"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="111"/>
         <source>Subwoofer routing</source>
         <translation>서브우퍼 라우팅</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="110"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="116"/>
         <source>Spatial objects</source>
         <translation>공간 음향 객체</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="113"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="119"/>
         <source>If</source>
         <translation>조건</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="116"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="122"/>
         <source>Else if</source>
         <translation>그 외 조건</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="119"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="125"/>
         <source>Else</source>
         <translation>나머지 경우</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="122"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="128"/>
         <source>End if</source>
         <translation>조건 끝</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="125"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="131"/>
         <source>Eval</source>
         <translation>식 계산</translation>
     </message>
@@ -1509,7 +1574,7 @@ Select a different file or change the device configuration.</source>
 <context>
     <name>FilterCardRow</name>
     <message>
-        <location filename="../widgets/FilterCardRow.cpp" line="1622"/>
+        <location filename="../widgets/FilterCardRow.cpp" line="1624"/>
         <source>Expand filter card</source>
         <translation>필터 카드 펼치기</translation>
     </message>
@@ -1518,77 +1583,77 @@ Select a different file or change the device configuration.</source>
         <translation type="vanished">이 명령을 활성화하거나 주석 처리합니다</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCardRow.cpp" line="383"/>
+        <location filename="../widgets/FilterCardRow.cpp" line="385"/>
         <source>Add filter above this card</source>
         <translation>이 카드 위에 필터 추가</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCardRow.cpp" line="397"/>
+        <location filename="../widgets/FilterCardRow.cpp" line="399"/>
         <source>Remove filter</source>
         <translation>필터 제거</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCardRow.cpp" line="398"/>
+        <location filename="../widgets/FilterCardRow.cpp" line="400"/>
         <source>Remove this filter. %1 brings it back.</source>
         <translation>이 필터를 제거합니다. %1로 되돌릴 수 있습니다.</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCardRow.cpp" line="414"/>
+        <location filename="../widgets/FilterCardRow.cpp" line="416"/>
         <source>Edit raw command</source>
         <translation>원본 명령 편집</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCardRow.cpp" line="1319"/>
+        <location filename="../widgets/FilterCardRow.cpp" line="1321"/>
         <source>This line was not applied: %1</source>
         <translation>이 줄은 적용되지 않았습니다: %1</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCardRow.cpp" line="1622"/>
+        <location filename="../widgets/FilterCardRow.cpp" line="1624"/>
         <source>Collapse filter card</source>
         <translation>필터 카드 접기</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCardRow.cpp" line="1625"/>
+        <location filename="../widgets/FilterCardRow.cpp" line="1627"/>
         <source>Switch this line off. It stays in the file as a comment.</source>
         <translation>이 줄을 끕니다. 파일에는 주석으로 남습니다.</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCardRow.cpp" line="1626"/>
+        <location filename="../widgets/FilterCardRow.cpp" line="1628"/>
         <source>Switch this line back on.</source>
         <translation>이 줄을 다시 켭니다.</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCardRow.cpp" line="1317"/>
+        <location filename="../widgets/FilterCardRow.cpp" line="1319"/>
         <source>Equalizer APO could not prepare this filter, so the whole configuration was not applied and the previous settings keep playing. Check the file or plug-in this line uses, or switch the line off.</source>
         <translation>Equalizer APO가 이 필터를 준비하지 못해 설정 전체를 적용하지 않았고, 이전 설정이 계속 재생됩니다. 이 줄이 쓰는 파일이나 플러그인을 확인하거나 이 줄을 끄십시오.</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCardRow.cpp" line="550"/>
+        <location filename="../widgets/FilterCardRow.cpp" line="552"/>
         <source>More actions</source>
         <translation>더 보기</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCardRow.cpp" line="1464"/>
+        <location filename="../widgets/FilterCardRow.cpp" line="1466"/>
         <source>Add filter below</source>
         <translation>아래에 필터 추가</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCardRow.cpp" line="1473"/>
+        <location filename="../widgets/FilterCardRow.cpp" line="1475"/>
         <source>Edit as text</source>
         <translation>텍스트로 편집</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCardRow.cpp" line="1481"/>
+        <location filename="../widgets/FilterCardRow.cpp" line="1483"/>
         <source>Move up</source>
         <translation>위로 이동</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCardRow.cpp" line="1487"/>
+        <location filename="../widgets/FilterCardRow.cpp" line="1489"/>
         <source>Move down</source>
         <translation>아래로 이동</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCardRow.cpp" line="1492"/>
+        <location filename="../widgets/FilterCardRow.cpp" line="1494"/>
         <source>Delete</source>
         <translation>삭제</translation>
     </message>
@@ -1596,57 +1661,69 @@ Select a different file or change the device configuration.</source>
 <context>
     <name>FilterCommandCatalog</name>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="224"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="230"/>
         <source>Dither (Dither to the device&apos;s PCM depth)</source>
         <translation>디더 (장치의 PCM 깊이에 맞춘 디더)</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="233"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="239"/>
         <source>NewChannel (Create virtual channels)</source>
         <translation>새 채널 (가상 채널 만들기)</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="296"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="302"/>
         <source>Contour</source>
         <translation>V자 음색</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="298"/>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="301"/>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="304"/>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="307"/>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="310"/>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="314"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="313"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="316"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="319"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="322"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="326"/>
         <source>Effects</source>
         <translation>이펙터</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="299"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="305"/>
         <source>Bass shape</source>
         <translation>저음 강화</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="302"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="308"/>
         <source>Treble lift</source>
         <translation>고음 강화</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="305"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="311"/>
         <source>Harmonics</source>
         <translation>배음 추가</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="308"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="314"/>
         <source>Stereo width</source>
         <translation>스테레오 폭</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="323"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="317"/>
+        <source>Compressor</source>
+        <translation>컴프레서</translation>
+    </message>
+    <message>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="320"/>
+        <source>Limiter</source>
+        <translation>리미터</translation>
+    </message>
+    <message>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="335"/>
         <source>Spatial objects (spatial sound on your speaker layout)</source>
         <translation>공간 음향 객체 (스피커 배치에 맞춰 공간 음향 재생)</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="339"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="351"/>
         <source>Send (Send channels to another endpoint)</source>
         <translation>전송 (다른 엔드포인트로 채널 전송)</translation>
     </message>
@@ -1709,67 +1786,77 @@ Select a different file or change the device configuration.</source>
         <translation>스테레오 음상을 넓히거나 좁힙니다</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="79"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="67"/>
+        <source>Turns loud passages down</source>
+        <translation>큰 소리를 줄입니다</translation>
+    </message>
+    <message>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="70"/>
+        <source>Keeps peaks from going over a level you set</source>
+        <translation>소리가 정한 크기를 넘지 못하게 합니다</translation>
+    </message>
+    <message>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="85"/>
         <source>Creates silent virtual channels and adds them to the selection</source>
         <translation>무음 가상 채널을 만들어 채널 선택에 더합니다</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="82"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="88"/>
         <source>Hands channels to the equalizer of another playback endpoint</source>
         <translation>다른 재생 엔드포인트의 이퀄라이저로 채널을 보냅니다</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="94"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="100"/>
         <source>Runs a VST audio plugin, with explicit VST3 input and output bus layouts</source>
         <translation>VST 오디오 플러그인을 실행합니다. VST3는 입력·출력 버스 레이아웃을 명시할 수 있습니다</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="106"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="112"/>
         <source>Applies crossover filtering and routes bass and source LFE per speaker group</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="111"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="117"/>
         <source>Renders the spatial sound of games and apps to your own speaker layout</source>
         <translation>게임과 앱의 공간 음향을 스피커 배치에 맞춰 재생합니다</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="188"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="194"/>
         <source>Boosts or cuts a band around a center frequency</source>
         <translation>중심 주파수 주변 대역을 키우거나 줄입니다</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="190"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="196"/>
         <source>Passes the lows and rolls off above the cutoff</source>
         <translation>낮은 대역만 통과시키고 차단 주파수 위를 깎습니다</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="192"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="198"/>
         <source>Passes the highs and rolls off below the cutoff</source>
         <translation>높은 대역만 통과시키고 차단 주파수 아래를 깎습니다</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="194"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="200"/>
         <source>Passes a band around the center and drops the rest</source>
         <translation>중심 주변 대역만 통과시키고 나머지를 줄입니다</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="196"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="202"/>
         <source>Raises or lowers everything below the corner frequency</source>
         <translation>기준 주파수 아래 전체를 올리거나 내립니다</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="198"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="204"/>
         <source>Raises or lowers everything above the corner frequency</source>
         <translation>기준 주파수 위 전체를 올리거나 내립니다</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="200"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="206"/>
         <source>Cuts a narrow band deeply and leaves the rest</source>
         <translation>좁은 대역만 깊게 깎고 나머지는 그대로 둡니다</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="202"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="208"/>
         <source>Changes phase and group delay around the center frequency. Level remains unchanged.</source>
         <translation>중심 주파수 부근의 위상과 그룹 지연을 바꿉니다. 음량은 바뀌지 않습니다.</translation>
     </message>
@@ -1784,72 +1871,72 @@ Select a different file or change the device configuration.</source>
         <translation>신호를 지정한 시간이나 거리만큼 늦춥니다</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="73"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="79"/>
         <source>Mixes and routes the signal between channels</source>
         <translation>채널 사이로 신호를 섞거나 보냅니다</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="70"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="76"/>
         <source>Sets a gain for each graphic-EQ band</source>
         <translation>그래픽 EQ 대역마다 이득을 지정합니다</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="88"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="94"/>
         <source>Applies an impulse response, such as a room or reverb</source>
         <translation>방이나 리버브 같은 임펄스 응답을 적용합니다</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="91"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="97"/>
         <source>Convolves each channel&apos;s own signal with several IR channels</source>
         <translation>각 채널 자신의 신호를 IR 파일의 여러 채널과 컨볼루션합니다</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="103"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="109"/>
         <source>Compensates hearing at low listening levels</source>
         <translation>낮은 음량에서 청감을 보정합니다</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="76"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="82"/>
         <source>Selects which channels the following filters affect</source>
         <translation>뒤따르는 필터가 적용될 채널을 고릅니다</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="97"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="103"/>
         <source>Limits the following filters to one device</source>
         <translation>뒤따르는 필터를 특정 장치로 한정합니다</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="100"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="106"/>
         <source>Chooses the processing stage for the following filters</source>
         <translation>뒤따르는 필터의 처리 단계를 고릅니다</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="85"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="91"/>
         <source>Loads another configuration file here</source>
         <translation>다른 설정 파일을 이 자리에 불러옵니다</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="126"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="132"/>
         <source>Computes a variable from an expression</source>
         <translation>식을 계산해 변수에 담습니다</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="114"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="120"/>
         <source>Applies the following filters only when a condition holds</source>
         <translation>조건이 참일 때만 뒤따르는 필터를 적용합니다</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="117"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="123"/>
         <source>Tries another condition when the previous one failed</source>
         <translation>앞 조건이 어긋나면 다른 조건을 확인합니다</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="120"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="126"/>
         <source>Runs when none of the conditions above matched</source>
         <translation>위 조건에 하나도 맞지 않을 때 실행합니다</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="123"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="129"/>
         <source>Closes the conditional block</source>
         <translation>조건 블록을 닫습니다</translation>
     </message>
@@ -1907,12 +1994,12 @@ Select a different file or change the device configuration.</source>
         <translation type="vanished">일반</translation>
     </message>
     <message>
-        <location filename="../skins/flat/picker/FlatFilterPicker.cpp" line="421"/>
+        <location filename="../skins/flat/picker/FlatFilterPicker.cpp" line="426"/>
         <source>Nothing matches your search</source>
         <translation>검색 결과가 없습니다</translation>
     </message>
     <message>
-        <location filename="../skins/flat/picker/FlatFilterPicker.cpp" line="422"/>
+        <location filename="../skins/flat/picker/FlatFilterPicker.cpp" line="427"/>
         <source>Try a shorter or different keyword</source>
         <translation>더 짧거나 다른 키워드로 검색해 보세요</translation>
     </message>
@@ -1928,83 +2015,83 @@ Select a different file or change the device configuration.</source>
 <context>
     <name>FlatSkin</name>
     <message>
-        <location filename="../skins/flat/FlatSkin.CommandRows.cpp" line="58"/>
+        <location filename="../skins/flat/FlatSkin.CommandRows.cpp" line="59"/>
         <source>Otherwise</source>
         <translation>그렇지 않으면</translation>
     </message>
     <message>
-        <location filename="../skins/flat/FlatSkin.CommandRows.cpp" line="60"/>
+        <location filename="../skins/flat/FlatSkin.CommandRows.cpp" line="61"/>
         <source>End of the rule</source>
         <translation>규칙 끝</translation>
     </message>
     <message>
-        <location filename="../skins/flat/FlatSkin.CommandRows.cpp" line="71"/>
+        <location filename="../skins/flat/FlatSkin.CommandRows.cpp" line="72"/>
         <source>Set %1 to %2</source>
         <translation>%1에 %2 값을 적용합니다</translation>
     </message>
     <message>
-        <location filename="../skins/flat/FlatSkin.CommandRows.cpp" line="92"/>
+        <location filename="../skins/flat/FlatSkin.CommandRows.cpp" line="93"/>
         <source>If %1 is %2</source>
         <translation>%1이(가) %2이면</translation>
     </message>
     <message>
-        <location filename="../skins/flat/FlatSkin.CommandRows.cpp" line="94"/>
+        <location filename="../skins/flat/FlatSkin.CommandRows.cpp" line="95"/>
         <source>If %1 is not %2</source>
         <translation>%1이(가) %2이(가) 아니면</translation>
     </message>
     <message>
-        <location filename="../skins/flat/FlatSkin.CommandRows.cpp" line="96"/>
+        <location filename="../skins/flat/FlatSkin.CommandRows.cpp" line="97"/>
         <source>If %1 is at least %2</source>
         <translation>%1이(가) %2 이상이면</translation>
     </message>
     <message>
-        <location filename="../skins/flat/FlatSkin.CommandRows.cpp" line="98"/>
+        <location filename="../skins/flat/FlatSkin.CommandRows.cpp" line="99"/>
         <source>If %1 is more than %2</source>
         <translation>%1이(가) %2보다 크면</translation>
     </message>
     <message>
-        <location filename="../skins/flat/FlatSkin.CommandRows.cpp" line="100"/>
+        <location filename="../skins/flat/FlatSkin.CommandRows.cpp" line="101"/>
         <source>If %1 is at most %2</source>
         <translation>%1이(가) %2 이하이면</translation>
     </message>
     <message>
-        <location filename="../skins/flat/FlatSkin.CommandRows.cpp" line="102"/>
+        <location filename="../skins/flat/FlatSkin.CommandRows.cpp" line="103"/>
         <source>If %1 is less than %2</source>
         <translation>%1이(가) %2보다 작으면</translation>
     </message>
     <message>
-        <location filename="../skins/flat/FlatSkin.CommandRows.cpp" line="107"/>
+        <location filename="../skins/flat/FlatSkin.CommandRows.cpp" line="108"/>
         <source>Otherwise, if %1 is %2</source>
         <translation>그렇지 않고 %1이(가) %2이면</translation>
     </message>
     <message>
-        <location filename="../skins/flat/FlatSkin.CommandRows.cpp" line="109"/>
+        <location filename="../skins/flat/FlatSkin.CommandRows.cpp" line="110"/>
         <source>Otherwise, if %1 is not %2</source>
         <translation>그렇지 않고 %1이(가) %2이(가) 아니면</translation>
     </message>
     <message>
-        <location filename="../skins/flat/FlatSkin.CommandRows.cpp" line="111"/>
+        <location filename="../skins/flat/FlatSkin.CommandRows.cpp" line="112"/>
         <source>Otherwise, if %1 is at least %2</source>
         <translation>그렇지 않고 %1이(가) %2 이상이면</translation>
     </message>
     <message>
-        <location filename="../skins/flat/FlatSkin.CommandRows.cpp" line="113"/>
+        <location filename="../skins/flat/FlatSkin.CommandRows.cpp" line="114"/>
         <source>Otherwise, if %1 is more than %2</source>
         <translation>그렇지 않고 %1이(가) %2보다 크면</translation>
     </message>
     <message>
-        <location filename="../skins/flat/FlatSkin.CommandRows.cpp" line="115"/>
+        <location filename="../skins/flat/FlatSkin.CommandRows.cpp" line="116"/>
         <source>Otherwise, if %1 is at most %2</source>
         <translation>그렇지 않고 %1이(가) %2 이하이면</translation>
     </message>
     <message>
-        <location filename="../skins/flat/FlatSkin.CommandRows.cpp" line="117"/>
+        <location filename="../skins/flat/FlatSkin.CommandRows.cpp" line="118"/>
         <source>Otherwise, if %1 is less than %2</source>
         <translation>그렇지 않고 %1이(가) %2보다 작으면</translation>
     </message>
     <message>
-        <location filename="../skins/flat/FlatSkin.CommandRows.cpp" line="243"/>
-        <location filename="../skins/flat/FlatSkin.CommandRows.cpp" line="279"/>
+        <location filename="../skins/flat/FlatSkin.CommandRows.cpp" line="283"/>
+        <location filename="../skins/flat/FlatSkin.CommandRows.cpp" line="319"/>
         <source>Not applied to the audio.</source>
         <translation>오디오에 반영되지 않습니다.</translation>
     </message>
@@ -2250,24 +2337,24 @@ Select a different file or change the device configuration.</source>
 <context>
     <name>GraphicEQFilterGUIFactory</name>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="276"/>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="279"/>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="282"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="285"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="288"/>
         <source>Graphic equalizers</source>
         <translation>그래픽 이퀄라이저</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="274"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="280"/>
         <source>15-band graphic equalizer</source>
         <translation>15밴드 그래픽 이퀄라이저</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="277"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="283"/>
         <source>31-band graphic equalizer</source>
         <translation>31밴드 그래픽 이퀄라이저</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="280"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="286"/>
         <source>Graphic equalizer with variable bands</source>
         <translation>가변 밴드 그래픽 이퀄라이저</translation>
     </message>
@@ -2498,7 +2585,7 @@ Change the file permissions or copy the file to the config directory.</source>
 <context>
     <name>IncludeFilterGUIFactory</name>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="215"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="221"/>
         <source>Include (Include configuration file)</source>
         <translation>포함 (구성 파일 포함)</translation>
     </message>
@@ -2638,12 +2725,12 @@ Alexander Walch</translation>
 <context>
     <name>LoudnessCorrectionFilterGUIFactory</name>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="290"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="296"/>
         <source>Loudness correction</source>
         <translation>라우드니스 보정</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="292"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="298"/>
         <source>Advanced filters</source>
         <translation>고급 필터</translation>
     </message>
@@ -3106,22 +3193,22 @@ Each reload leaves the crashed copy&apos;s memory in the audio service until the
         <translation>업데이트를 확인하지 못했습니다. 인터넷 연결을 확인하고 다시 시도하세요.</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="722"/>
+        <location filename="../MainWindow.cpp" line="736"/>
         <source>Windows audio service</source>
         <translation>Windows 오디오 서비스</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="723"/>
+        <location filename="../MainWindow.cpp" line="737"/>
         <source>The Windows audio service is not running. Sound will not play until it is started.</source>
         <translation>Windows 오디오 서비스가 실행되지 않았습니다. 서비스를 시작해야 소리를 재생할 수 있습니다.</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="739"/>
+        <location filename="../MainWindow.cpp" line="753"/>
         <source>Audio engine out of date</source>
         <translation>오디오 엔진이 이전 버전입니다</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="740"/>
+        <location filename="../MainWindow.cpp" line="754"/>
         <source>The audio engine is still running Equalizer APO %1, but %2 is installed. Windows audio has to restart before the new version takes over.
 
 Restart Windows audio now? Sound stops for a few seconds.</source>
@@ -3130,12 +3217,12 @@ Restart Windows audio now? Sound stops for a few seconds.</source>
 지금 Windows 오디오를 다시 시작할까요? 몇 초 동안 소리가 끊깁니다.</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="770"/>
+        <location filename="../MainWindow.cpp" line="784"/>
         <source>Audio folder access</source>
         <translation>오디오 서비스의 폴더 접근</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="771"/>
+        <location filename="../MainWindow.cpp" line="785"/>
         <source>The Windows audio service cannot read this folder:
 %0
 
@@ -3146,36 +3233,36 @@ Run tools\Repair-EqualizerAPO.ps1 from the installation folder as administrator 
 접근 권한을 복구하려면 설치 폴더에서 tools\Repair-EqualizerAPO.ps1을 관리자 권한으로 실행하십시오.</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="776"/>
+        <location filename="../MainWindow.cpp" line="790"/>
         <source>Registry problem</source>
         <translation>레지스트리 문제</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="776"/>
+        <location filename="../MainWindow.cpp" line="790"/>
         <source>A registry value that is required for the operation of Equalizer APO is not set correctly.
 Do you want to run the Device Selector application to fix the problem?</source>
         <translation>Equalizer APO 작동에 필요한 레지스트리 값이 올바르게 설정되지 않았습니다.
 문제를 해결하기 위해 장치 선택기 앱을 실행하시겠습니까?</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="789"/>
+        <location filename="../MainWindow.cpp" line="799"/>
         <source>APO not installed to device</source>
         <translation>장치에 APO 미설치</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="789"/>
+        <location filename="../MainWindow.cpp" line="799"/>
         <source>Equalizer APO has not been installed to the selected device.
 Do you want to run the Device Selector application to fix the problem?</source>
         <translation>선택한 장치에 Equalizer APO가 설치되지 않았습니다.
 문제를 해결하기 위해 장치 선택기 앱을 실행하시겠습니까?</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="847"/>
+        <location filename="../MainWindow.cpp" line="857"/>
         <source>EQ inactive on some devices</source>
         <translation>일부 장치에서 EQ 비활성</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="848"/>
+        <location filename="../MainWindow.cpp" line="858"/>
         <source>EqualizerAPO can only process IEEE_FLOAT 32/64-bit streams natively. The following installed devices currently use a different format, so audio passes through them without any filter being applied:
 
 %0
@@ -3188,12 +3275,12 @@ This is not a crash — sound still reaches the device, but no EQ. Switch the de
 충돌은 아닙니다. 소리는 장치로 전달되지만 EQ는 적용되지 않습니다. 이 장치에 필터링이 필요하면 소리 설정에서 장치 기본 형식을 32비트 IEEE_FLOAT로 바꾸세요.</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="883"/>
+        <location filename="../MainWindow.cpp" line="893"/>
         <source>Audio enhancements disabled</source>
         <translation>오디오 향상 사용 안 함</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="883"/>
+        <location filename="../MainWindow.cpp" line="893"/>
         <source>Audio enhancements are not enabled for the device
 %0 %1.
 Do you want to run the Device Selector application to fix the problem?</source>
@@ -3202,18 +3289,18 @@ Do you want to run the Device Selector application to fix the problem?</source>
 문제를 해결하기 위해 장치 선택기 앱을 실행하시겠습니까?</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="925"/>
-        <location filename="../MainWindow.cpp" line="929"/>
+        <location filename="../MainWindow.cpp" line="935"/>
+        <location filename="../MainWindow.cpp" line="939"/>
         <source>Device Selector</source>
         <translation>장치 선택기</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="926"/>
+        <location filename="../MainWindow.cpp" line="936"/>
         <source>The Device Selector was not opened. It needs administrator approval to manage audio devices; you can try again anytime via File &gt; APO settings.</source>
         <translation>장치 선택기를 열지 않았습니다. 오디오 장치를 관리하려면 관리자 승인이 필요하며, 파일 &gt; APO 설정에서 언제든 다시 열 수 있습니다.</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="929"/>
+        <location filename="../MainWindow.cpp" line="939"/>
         <source>The Device Selector could not be opened:
 %1</source>
         <translation>Device Selector를 열지 못했습니다.
@@ -3547,22 +3634,22 @@ Do you want to run the Device Selector application to fix the problem?</source>
         <translation type="vanished">%1바이트 중 %0바이트만 기록되었습니다!</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Device.cpp" line="83"/>
+        <location filename="../MainWindowParts/MainWindow.Device.cpp" line="87"/>
         <source>From device (%1)</source>
         <translation>장치 설정 따름 (%1)</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Device.cpp" line="85"/>
+        <location filename="../MainWindowParts/MainWindow.Device.cpp" line="89"/>
         <source>From device (%1 channels)</source>
         <translation>장치 설정 따름 (%1채널)</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Device.cpp" line="87"/>
+        <location filename="../MainWindowParts/MainWindow.Device.cpp" line="91"/>
         <source>From device (? channels)</source>
         <translation>장치 설정 따름 (?채널)</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Device.cpp" line="91"/>
+        <location filename="../MainWindowParts/MainWindow.Device.cpp" line="95"/>
         <source>From device (?)</source>
         <translation>장치 설정 따름 (?)</translation>
     </message>
@@ -3767,7 +3854,7 @@ Do you want to run the Device Selector application to fix the problem?</source>
 <context>
     <name>MatrixFilterPickerView</name>
     <message>
-        <location filename="../skins/matrix/picker/MatrixFilterPicker.cpp" line="140"/>
+        <location filename="../skins/matrix/picker/MatrixFilterPicker.cpp" line="148"/>
         <source>General</source>
         <translation>일반</translation>
     </message>
@@ -3783,7 +3870,7 @@ Do you want to run the Device Selector application to fix the problem?</source>
 <context>
     <name>MinimalFilterPickerView</name>
     <message>
-        <location filename="../skins/minimal/picker/MinimalFilterPicker.cpp" line="380"/>
+        <location filename="../skins/minimal/picker/MinimalFilterPicker.cpp" line="385"/>
         <source>General</source>
         <translation>일반</translation>
     </message>
@@ -3928,12 +4015,12 @@ Do you want to run the Device Selector application to fix the problem?</source>
 <context>
     <name>MultiConvolutionFilterGUIFactory</name>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="287"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="293"/>
         <source>MultiConvolution (BRIR / multi-input synthesis convolution)</source>
         <translation>다중 합성 컨볼루션 (BRIR / 다중 입력 합성 컨볼루션)</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="289"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="295"/>
         <source>Advanced filters</source>
         <translation>고급 필터</translation>
     </message>
@@ -3998,25 +4085,26 @@ Do you want to run the Device Selector application to fix the problem?</source>
 <context>
     <name>PhoneAppBar</name>
     <message>
+        <location filename="../phone/PhoneAppBar.cpp" line="318"/>
         <location filename="../phone/PhoneAppBar.cpp" line="319"/>
-        <location filename="../phone/PhoneAppBar.cpp" line="320"/>
-        <location filename="../phone/PhoneAppBar.cpp" line="364"/>
+        <location filename="../phone/PhoneAppBar.cpp" line="363"/>
         <source>Menu</source>
         <translation>메뉴</translation>
     </message>
     <message>
-        <location filename="../phone/PhoneAppBar.cpp" line="345"/>
-        <location filename="../phone/PhoneAppBar.cpp" line="353"/>
+        <location filename="../phone/PhoneAppBar.cpp" line="344"/>
+        <location filename="../phone/PhoneAppBar.cpp" line="352"/>
         <source>%1, unsaved changes</source>
         <translation>%1, 저장되지 않은 변경 사항</translation>
     </message>
     <message>
-        <location filename="../phone/PhoneAppBar.cpp" line="352"/>
+        <location filename="../phone/PhoneAppBar.cpp" line="351"/>
+        <location filename="../phone/VstEditorView.cpp" line="93"/>
         <source>Back from %1</source>
         <translation>%1에서 돌아가기</translation>
     </message>
     <message>
-        <location filename="../phone/PhoneAppBar.cpp" line="364"/>
+        <location filename="../phone/PhoneAppBar.cpp" line="363"/>
         <source>Menu, %1</source>
         <translation>메뉴, %1</translation>
     </message>
@@ -4051,13 +4139,13 @@ Do you want to run the Device Selector application to fix the problem?</source>
 <context>
     <name>PreampFilterGUIFactory</name>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="218"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="224"/>
         <source>Preamp (Preamplification)</source>
         <translation>프리앰프</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="220"/>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="226"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="232"/>
         <source>Basic filters</source>
         <translation>기본 필터</translation>
     </message>
@@ -4065,37 +4153,37 @@ Do you want to run the Device Selector application to fix the problem?</source>
 <context>
     <name>ProcessingBanner</name>
     <message>
-        <location filename="../phone/PhoneAppBar.cpp" line="428"/>
+        <location filename="../phone/PhoneAppBar.cpp" line="427"/>
         <source>Shizuku is required to capture audio.</source>
         <translation>오디오를 캡처하려면 Shizuku가 필요합니다.</translation>
     </message>
     <message>
-        <location filename="../phone/PhoneAppBar.cpp" line="429"/>
+        <location filename="../phone/PhoneAppBar.cpp" line="428"/>
         <source>Set up</source>
         <translation>설정 안내</translation>
     </message>
     <message>
-        <location filename="../phone/PhoneAppBar.cpp" line="432"/>
+        <location filename="../phone/PhoneAppBar.cpp" line="431"/>
         <source>Shizuku is not running.</source>
         <translation>Shizuku가 실행되고 있지 않습니다.</translation>
     </message>
     <message>
-        <location filename="../phone/PhoneAppBar.cpp" line="433"/>
+        <location filename="../phone/PhoneAppBar.cpp" line="432"/>
         <source>Open Shizuku</source>
         <translation>Shizuku 열기</translation>
     </message>
     <message>
-        <location filename="../phone/PhoneAppBar.cpp" line="436"/>
+        <location filename="../phone/PhoneAppBar.cpp" line="435"/>
         <source>Shizuku permission needed.</source>
         <translation>Shizuku 권한이 필요합니다.</translation>
     </message>
     <message>
-        <location filename="../phone/PhoneAppBar.cpp" line="437"/>
+        <location filename="../phone/PhoneAppBar.cpp" line="436"/>
         <source>Allow</source>
         <translation>허용</translation>
     </message>
     <message>
-        <location filename="../phone/PhoneAppBar.cpp" line="441"/>
+        <location filename="../phone/PhoneAppBar.cpp" line="440"/>
         <source>Retry</source>
         <translation>다시 시도</translation>
     </message>
@@ -4103,23 +4191,23 @@ Do you want to run the Device Selector application to fix the problem?</source>
 <context>
     <name>ProcessingToggle</name>
     <message>
-        <location filename="../phone/PhoneAppBar.cpp" line="229"/>
-        <location filename="../phone/PhoneAppBar.cpp" line="237"/>
+        <location filename="../phone/PhoneAppBar.cpp" line="228"/>
+        <location filename="../phone/PhoneAppBar.cpp" line="236"/>
         <source>Off</source>
         <translation>꺼짐</translation>
     </message>
     <message>
-        <location filename="../phone/PhoneAppBar.cpp" line="233"/>
+        <location filename="../phone/PhoneAppBar.cpp" line="232"/>
         <source>On</source>
         <translation>켜짐</translation>
     </message>
     <message>
-        <location filename="../phone/PhoneAppBar.cpp" line="235"/>
+        <location filename="../phone/PhoneAppBar.cpp" line="234"/>
         <source>Starting…</source>
         <translation>시작 중…</translation>
     </message>
     <message>
-        <location filename="../phone/PhoneAppBar.cpp" line="244"/>
+        <location filename="../phone/PhoneAppBar.cpp" line="243"/>
         <source>Audio processing: %1</source>
         <translation>오디오 처리: %1</translation>
     </message>
@@ -4202,7 +4290,7 @@ This folder is now the one the audio pipeline reads. The previous folder is no l
 <context>
     <name>ReferenceCardView</name>
     <message>
-        <location filename="../widgets/cards/ReferenceCardView.cpp" line="217"/>
+        <location filename="../widgets/cards/ReferenceCardView.cpp" line="222"/>
         <source>Missing</source>
         <translation>누락</translation>
     </message>
@@ -4367,17 +4455,17 @@ This folder is now the one the audio pipeline reads. The previous folder is no l
 <context>
     <name>SpatialFilterGUIFactory</name>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="270"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="276"/>
         <source>Hilbert transform</source>
         <translation>힐베르트 변환</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="272"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="278"/>
         <source>Phase &amp; Time</source>
         <translation>위상과 시간</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="311"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="323"/>
         <source>Velvet decorrelator</source>
         <translation>벨벳 비상관화</translation>
     </message>
@@ -4564,12 +4652,12 @@ This folder is now the one the audio pipeline reads. The previous folder is no l
 <context>
     <name>StageFilterGUIFactory</name>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="342"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="354"/>
         <source>Stage (Select processing stage)</source>
         <translation>스테이지 (처리 단계 선택)</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="344"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="356"/>
         <source>Control</source>
         <translation>컨트롤</translation>
     </message>
@@ -4895,13 +4983,13 @@ This folder is now the one the audio pipeline reads. The previous folder is no l
 <context>
     <name>SubwooferRoutingFilterGUIFactory</name>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="320"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="332"/>
         <source>Subwoofer routing (crossover + LFE routing)</source>
         <translation>서브우퍼 라우팅 (크로스오버 + LFE 라우팅)</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="322"/>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="325"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="334"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="337"/>
         <source>Speaker management</source>
         <translation>스피커 관리</translation>
     </message>
@@ -4970,14 +5058,14 @@ This folder is now the one the audio pipeline reads. The previous folder is no l
 <context>
     <name>VSTCardEditor</name>
     <message>
-        <location filename="../widgets/cards/VSTCardEditor.cpp" line="591"/>
-        <location filename="../widgets/cards/VSTCardEditor.cpp" line="697"/>
+        <location filename="../widgets/cards/VSTCardEditor.cpp" line="629"/>
+        <location filename="../widgets/cards/VSTCardEditor.cpp" line="737"/>
         <source>Select VST plugin</source>
         <translation>VST 플러그인 선택</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTCardEditor.cpp" line="131"/>
-        <location filename="../widgets/cards/VSTCardEditor.cpp" line="753"/>
+        <location filename="../widgets/cards/VSTCardEditor.cpp" line="132"/>
+        <location filename="../widgets/cards/VSTCardEditor.cpp" line="793"/>
         <source>Open panel</source>
         <translation>패널 열기</translation>
     </message>
@@ -4987,27 +5075,27 @@ This folder is now the one the audio pipeline reads. The previous folder is no l
         <translation>오디오 서비스가 읽을 수 있도록 라이브러리를 구성 디렉터리로 복사</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTCardEditor.cpp" line="142"/>
+        <location filename="../widgets/cards/VSTCardEditor.cpp" line="143"/>
         <source>Embed panel in card</source>
         <translation>카드에 패널 삽입</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTCardEditor.cpp" line="148"/>
+        <location filename="../widgets/cards/VSTCardEditor.cpp" line="149"/>
         <source>Remove Input/Output layouts</source>
         <translation>Input/Output 레이아웃 제거</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTCardEditor.cpp" line="149"/>
+        <location filename="../widgets/cards/VSTCardEditor.cpp" line="150"/>
         <source>Deletes the saved VST3 bus layouts from this line.</source>
         <translation>이 줄에 저장된 VST3 버스 레이아웃을 삭제합니다.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTCardEditor.cpp" line="155"/>
+        <location filename="../widgets/cards/VSTCardEditor.cpp" line="156"/>
         <source>Remove channel fill</source>
         <translation>채널 채우기 제거</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTCardEditor.cpp" line="156"/>
+        <location filename="../widgets/cards/VSTCardEditor.cpp" line="157"/>
         <source>Deletes the saved per-slot channel lists from this line.</source>
         <translation>이 라인에 저장된 슬롯별 채널 목록을 지웁니다.</translation>
     </message>
@@ -5028,7 +5116,7 @@ This folder is now the one the audio pipeline reads. The previous folder is no l
         <translation type="vanished">초기화 중 플러그인이 충돌했습니다.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTCardEditor.cpp" line="474"/>
+        <location filename="../widgets/cards/VSTCardEditor.cpp" line="511"/>
         <source>No plugin selected</source>
         <translation>선택된 플러그인 없음</translation>
     </message>
@@ -5037,58 +5125,58 @@ This folder is now the one the audio pipeline reads. The previous folder is no l
         <translation type="vanished">오디오 서비스가 읽을 수 없습니다</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTCardEditor.cpp" line="590"/>
+        <location filename="../widgets/cards/VSTCardEditor.cpp" line="628"/>
         <source>Locate...</source>
         <translation>위치 찾기...</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTCardEditor.cpp" line="591"/>
+        <location filename="../widgets/cards/VSTCardEditor.cpp" line="629"/>
         <source>Locate the missing plugin library</source>
         <translation>누락된 플러그인 라이브러리 위치 찾기</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTBusVerdict.cpp" line="43"/>
+        <location filename="../widgets/cards/VSTBusVerdict.cpp" line="48"/>
         <source>The bus layout can be changed after the plugin loads.</source>
         <translation>버스 레이아웃은 플러그인이 로드된 뒤에 바꿀 수 있습니다.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTBusVerdict.cpp" line="51"/>
+        <location filename="../widgets/cards/VSTBusVerdict.cpp" line="56"/>
         <source>Input and Output layouts are only supported for VST3 plugins.</source>
         <translation>Input/Output 레이아웃은 VST3 플러그인에서만 지원합니다.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTBusVerdict.cpp" line="57"/>
+        <location filename="../widgets/cards/VSTBusVerdict.cpp" line="62"/>
         <source>This module loaded as VST2 and ignores the saved Input/Output layouts. Remove them via Options.</source>
         <translation>이 모듈은 VST2로 로드되어 저장된 Input/Output 레이아웃을 무시합니다. 옵션 메뉴에서 제거할 수 있습니다.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTBusVerdict.cpp" line="67"/>
+        <location filename="../widgets/cards/VSTBusVerdict.cpp" line="72"/>
         <source>Close the plugin panel to change the bus layout.</source>
         <translation>버스 레이아웃을 바꾸려면 플러그인 패널을 닫으세요.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTBusVerdict.cpp" line="82"/>
+        <location filename="../widgets/cards/VSTBusVerdict.cpp" line="87"/>
         <source>The plugin rejected %1 in / %2 out. Audio passes through unchanged.</source>
         <translation>플러그인이 입력 %1 / 출력 %2 구성을 거부했습니다. 소리는 그대로 통과합니다.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTBusVerdict.cpp" line="97"/>
-        <location filename="../widgets/cards/VSTBusVerdict.cpp" line="99"/>
+        <location filename="../widgets/cards/VSTBusVerdict.cpp" line="108"/>
+        <location filename="../widgets/cards/VSTBusVerdict.cpp" line="110"/>
         <source>%1 ch</source>
         <translation>%1채널</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTBusVerdict.cpp" line="109"/>
+        <location filename="../widgets/cards/VSTBusVerdict.cpp" line="120"/>
         <source>The legacy Stereo input option now reads as Input Stereo, Output Auto and will be saved that way.</source>
         <translation>구형 &apos;스테레오 입력&apos; 옵션을 Input Stereo, Output Auto로 읽었습니다. 저장할 때에도 이 형태로 기록됩니다.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTBusVerdict.cpp" line="116"/>
+        <location filename="../widgets/cards/VSTBusVerdict.cpp" line="122"/>
         <source>By default this plugin takes stereo in and puts out more channels, so its input starts as Stereo. Change it if that is wrong.</source>
         <translation>기본 배치가 스테레오 입력에 다채널 출력인 플러그인이라 입력을 Stereo로 시작했습니다. 맞지 않으면 바꾸세요.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTCardEditor.cpp" line="697"/>
+        <location filename="../widgets/cards/VSTCardEditor.cpp" line="737"/>
         <source>VST plugins (*.dll *.vst3)</source>
         <translation>VST 플러그인 (*.dll *.vst3)</translation>
     </message>
@@ -5097,7 +5185,7 @@ This folder is now the one the audio pipeline reads. The previous folder is no l
         <translation type="vanished">패널을 여는 중 플러그인이 충돌했습니다.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTCardEditor.cpp" line="753"/>
+        <location filename="../widgets/cards/VSTCardEditor.cpp" line="793"/>
         <source>Close panel</source>
         <translation type="unfinished">패널 닫기</translation>
     </message>
@@ -5110,12 +5198,14 @@ Change the file permissions or copy the files to the config directory.</source>
 파일 권한을 바꾸거나 구성 디렉터리로 파일을 복사하세요.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTCardEditor.cpp" line="585"/>
+        <location filename="../phone/VstEditorView.cpp" line="115"/>
+        <location filename="../widgets/cards/VSTCardEditor.cpp" line="623"/>
         <source>Loading plugin...</source>
         <translation>플러그인을 불러오는 중...</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTCardEditor.cpp" line="124"/>
+        <location filename="../phone/VstEditorView.cpp" line="84"/>
+        <location filename="../widgets/cards/VSTCardEditor.cpp" line="125"/>
         <source>Parameters</source>
         <translation>매개변수</translation>
     </message>
@@ -5123,7 +5213,7 @@ Change the file permissions or copy the files to the config directory.</source>
 <context>
     <name>VSTPluginFilterGUI</name>
     <message>
-        <location filename="../widgets/cards/VSTPluginSession.cpp" line="761"/>
+        <location filename="../widgets/cards/VSTPluginSession.cpp" line="773"/>
         <source>The Editor closed unexpectedly while this plug-in&apos;s panel was open, so the panel was not reopened. Open it again from the card.</source>
         <translation>이 플러그인의 패널을 열어 둔 상태에서 편집기가 비정상적으로 종료되어, 이번에는 패널을 자동으로 열지 않았습니다. 카드에서 다시 열어 주세요.</translation>
     </message>
@@ -5210,32 +5300,32 @@ Change the file permissions or copy the files to the config directory.</source>
         <translation>입력/출력 레이아웃이 설정된 동안에는 쓸 수 없습니다.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTPluginSession.cpp" line="147"/>
+        <location filename="../widgets/cards/VSTPluginSession.cpp" line="148"/>
         <source>No file selected.</source>
         <translation>선택된 파일 없음.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTPluginSession.cpp" line="229"/>
+        <location filename="../widgets/cards/VSTPluginSession.cpp" line="230"/>
         <source>File not found.</source>
         <translation>파일을 찾을 수 없음.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTPluginSession.cpp" line="770"/>
+        <location filename="../widgets/cards/VSTPluginSession.cpp" line="782"/>
         <source>Library could not be loaded.</source>
         <translation>라이브러리를 로드할 수 없습니다.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTPluginSession.cpp" line="235"/>
+        <location filename="../widgets/cards/VSTPluginSession.cpp" line="236"/>
         <source>Library does not contain needed functions.</source>
         <translation>라이브러리에 필요한 함수가 없습니다.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTPluginSession.cpp" line="244"/>
+        <location filename="../widgets/cards/VSTPluginSession.cpp" line="245"/>
         <source>Library has the wrong architecture. Only %1-bit libraries are supported.</source>
         <translation>라이브러리의 아키텍처가 올바르지 않습니다. %1비트 라이브러리만 지원합니다.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTPluginSession.cpp" line="263"/>
+        <location filename="../widgets/cards/VSTPluginSession.cpp" line="264"/>
         <source>Plugin crashed during initialization.</source>
         <translation>초기화 중 플러그인이 충돌했습니다.</translation>
     </message>
@@ -5250,7 +5340,7 @@ Change the file permissions or copy the files to the config directory.</source>
         <translation>VST 플러그인 (*.dll *.vst3)</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTPluginSession.cpp" line="811"/>
+        <location filename="../widgets/cards/VSTPluginSession.cpp" line="823"/>
         <source>Plugin crashed when opening panel.</source>
         <translation>패널을 여는 중 플러그인이 충돌했습니다.</translation>
     </message>
@@ -5260,14 +5350,14 @@ Change the file permissions or copy the files to the config directory.</source>
         <translation>패널 닫기</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTPluginSession.cpp" line="602"/>
+        <location filename="../widgets/cards/VSTPluginSession.cpp" line="614"/>
         <source>The library is not readable by the audio service.
 Change the file permissions or copy the file to the VSTPlugins directory.</source>
         <translation>오디오 서비스가 이 라이브러리를 읽을 수 없습니다.
 파일 권한을 바꾸거나 VSTPlugins 디렉터리로 파일을 복사하세요.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTPluginSession.cpp" line="634"/>
+        <location filename="../widgets/cards/VSTPluginSession.cpp" line="646"/>
         <source>The plugin seemingly accesses these files not readable by the audio service:
 %0
 Change the file permissions or copy the files to the config directory.</source>
@@ -5292,12 +5382,12 @@ Change the file permissions or copy the files to the config directory.</source>
 <context>
     <name>VSTPluginFilterGUIFactory</name>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="316"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="328"/>
         <source>VST plugin</source>
         <translation>VST 플러그인</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="318"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="330"/>
         <source>Plugins</source>
         <translation>플러그인</translation>
     </message>
@@ -5305,30 +5395,30 @@ Change the file permissions or copy the files to the config directory.</source>
 <context>
     <name>VSTSlotFillBlock</name>
     <message>
-        <location filename="../skins/flat/FlatSkin.Controls.cpp" line="248"/>
+        <location filename="../skins/flat/FlatSkin.Controls.cpp" line="257"/>
         <source>Choose which channel goes into and comes out of each plugin slot.</source>
         <translation>플러그인의 자리마다 어느 채널을 넣고 받을지 고르십시오.</translation>
     </message>
     <message>
-        <location filename="../skins/flat/FlatSkin.Controls.cpp" line="255"/>
+        <location filename="../skins/flat/FlatSkin.Controls.cpp" line="264"/>
         <source>Out</source>
         <comment>row caption: the channels the plugin&apos;s output slots write</comment>
         <translation>받기</translation>
     </message>
     <message>
-        <location filename="../skins/flat/FlatSkin.Controls.cpp" line="256"/>
+        <location filename="../skins/flat/FlatSkin.Controls.cpp" line="265"/>
         <source>In</source>
         <comment>row caption: the channels fed into the plugin&apos;s input slots</comment>
         <translation>넣기</translation>
     </message>
     <message>
-        <location filename="../skins/flat/FlatSkin.Controls.cpp" line="266"/>
+        <location filename="../skins/flat/FlatSkin.Controls.cpp" line="275"/>
         <source>Discard</source>
         <comment>an output slot whose sound is thrown away</comment>
         <translation>버림</translation>
     </message>
     <message>
-        <location filename="../skins/flat/FlatSkin.Controls.cpp" line="267"/>
+        <location filename="../skins/flat/FlatSkin.Controls.cpp" line="276"/>
         <source>Silence</source>
         <comment>an input slot that gets no channel</comment>
         <translation>무음</translation>
@@ -5360,7 +5450,7 @@ Change the file permissions or copy the files to the config directory.</source>
 <context>
     <name>VSTSlotFillRail</name>
     <message>
-        <location filename="../skins/flat/FlatSkin.Controls.cpp" line="243"/>
+        <location filename="../skins/flat/FlatSkin.Controls.cpp" line="252"/>
         <location filename="../widgets/cards/VSTSlotFillBlock.cpp" line="195"/>
         <location filename="../widgets/cards/VSTSlotFillRail.cpp" line="248"/>
         <source>Channel fill</source>
@@ -5443,47 +5533,47 @@ Change the file permissions or copy the files to the config directory.</source>
 <context>
     <name>VstCardBackendIsolated</name>
     <message>
-        <location filename="../widgets/cards/VstCardBackendIsolated.cpp" line="696"/>
+        <location filename="../widgets/cards/VstCardBackendIsolated.cpp" line="1177"/>
         <source>The parameters of this Windows plug-in could not be opened: %1</source>
         <translation>이 Windows 플러그인의 매개변수를 열지 못했습니다. %1</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VstCardBackendIsolated.cpp" line="593"/>
+        <location filename="../widgets/cards/VstCardBackendIsolated.cpp" line="1074"/>
         <source>The VST host is not available in this build.</source>
         <translation>이 버전에서는 VST 호스트를 사용할 수 없습니다.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VstCardBackendIsolated.cpp" line="675"/>
+        <location filename="../widgets/cards/VstCardBackendIsolated.cpp" line="1156"/>
         <source>The saved plug-in state could not be restored.</source>
         <translation>저장된 플러그인 상태를 복원하지 못했습니다.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VstCardBackendIsolated.cpp" line="677"/>
+        <location filename="../widgets/cards/VstCardBackendIsolated.cpp" line="1158"/>
         <source>The plug-in parameters could not be read or changed.</source>
         <translation>플러그인 매개변수를 읽거나 바꾸지 못했습니다.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VstCardBackendIsolated.cpp" line="679"/>
+        <location filename="../widgets/cards/VstCardBackendIsolated.cpp" line="1160"/>
         <source>The plug-in state could not be read.</source>
         <translation>플러그인 상태를 읽지 못했습니다.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VstCardBackendIsolated.cpp" line="681"/>
+        <location filename="../widgets/cards/VstCardBackendIsolated.cpp" line="1162"/>
         <source>The plug-in state is too large to store.</source>
         <translation>플러그인 상태가 너무 커서 저장할 수 없습니다.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VstCardBackendIsolated.cpp" line="683"/>
+        <location filename="../widgets/cards/VstCardBackendIsolated.cpp" line="1164"/>
         <source>The plug-in is not loaded.</source>
         <translation>불러온 플러그인이 없습니다.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VstCardBackendIsolated.cpp" line="685"/>
+        <location filename="../widgets/cards/VstCardBackendIsolated.cpp" line="1166"/>
         <source>The saved plug-in state is invalid.</source>
         <translation>저장된 플러그인 상태가 올바르지 않습니다.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VstCardBackendIsolated.cpp" line="686"/>
+        <location filename="../widgets/cards/VstCardBackendIsolated.cpp" line="1167"/>
         <source>The plug-in could not be loaded.</source>
         <translation>플러그인을 불러오지 못했습니다.</translation>
     </message>
@@ -5491,22 +5581,22 @@ Change the file permissions or copy the files to the config directory.</source>
 <context>
     <name>VstEditorView</name>
     <message>
-        <location filename="../phone/VstEditorView.cpp" line="87"/>
+        <location filename="../phone/VstEditorView.cpp" line="98"/>
         <source>Fit to screen</source>
         <translation>화면에 맞추기</translation>
     </message>
     <message>
-        <location filename="../phone/VstEditorView.cpp" line="89"/>
+        <location filename="../phone/VstEditorView.cpp" line="100"/>
         <source>Keyboard</source>
         <translation>키보드</translation>
     </message>
     <message>
-        <location filename="../phone/VstEditorView.cpp" line="204"/>
+        <location filename="../phone/VstEditorView.cpp" line="246"/>
         <source>The panel stopped working.</source>
         <translation>패널이 작동을 멈췄습니다.</translation>
     </message>
     <message>
-        <location filename="../phone/VstEditorView.cpp" line="204"/>
+        <location filename="../phone/VstEditorView.cpp" line="246"/>
         <source>The panel could not be opened.</source>
         <translation>패널을 열지 못했습니다.</translation>
     </message>
