@@ -14,6 +14,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.121.0 — 2026-12-28
+
 - **Bass shape: heavy bass notes no longer have to stick out.** The card has a
   new Compression knob. While the bass is loud it turns down the low end that
   the card adds, and leaves the bass of the recording and everything above it
