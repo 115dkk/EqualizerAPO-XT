@@ -14,6 +14,30 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+- **Linkwitz transform.** A new `LinkwitzTransform:` filter reshapes the bass of
+  a closed speaker system: a driver in a box tuned to `f0` with Q `Q0` behaves
+  like one in a bigger box tuned to `fp` with Q `Qp`, which extends the low end
+  (the boost at 0 Hz is `40*log10(f0/fp)` dB). The Editor row has F0/Q0/Fp/Qp
+  controls and shows the resulting maximum boost. An `f0` at or above the
+  sample rate's Nyquist frequency is clamped just below it with a warning
+  instead of designing an exploding filter.
+  ([evoeram/equalizerAPO64 `0dee4d9`](https://github.com/evoeram/equalizerAPO64/commit/0dee4d9de2aebabecff2aee25936356b65d1c910),
+  [`5fcd099`](https://github.com/evoeram/equalizerAPO64/commit/5fcd099f0478945db34fbe3d442ed7fd2f4f91fb))
+- **Loudness correction: shelf shaping and a subsonic filter.** The Editor's
+  "Shelves…" section moves where and how strongly the two loudness shelves
+  correct (`LowShelfFreq`, `LowShelfSlope`, `LowShelfGainRatio`,
+  `HighShelfFreq`, `HighShelfSlope`, `HighShelfGainRatio`), and a checkable
+  `Subsonic filter` group adds a high-pass cascade
+  (`SubsonicState`, `SubsonicCutoff`, `SubsonicOrder`, `SubsonicQ`) that also
+  runs while the shelves sit at their neutral point. All new parameters are
+  optional; lines without them sound exactly as before.
+  ([evoeram/equalizerAPO64 `52e8faa`](https://github.com/evoeram/equalizerAPO64/commit/52e8faa4f5a722c9f01dda9ee96acba8236136ce))
+- **A shelf slope above 12 dB no longer produces silence.** The shelf
+  coefficient formulas only hold for slopes up to the RBJ maximum of 12 dB;
+  above it they produced NaN coefficients and the filter output turned to
+  garbage. The parser now clamps such a slope to 12 dB and says so in the
+  trace. ([evoeram/equalizerAPO64 `e3d0eaf`](https://github.com/evoeram/equalizerAPO64/commit/e3d0eaf0f61127176c6c50a2e3c33725126133f3))
+
 ## v2.121.0 — 2026-12-28
 
 - **Bass shape: heavy bass notes no longer have to stick out.** The card has a
