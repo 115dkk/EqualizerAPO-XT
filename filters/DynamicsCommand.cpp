@@ -22,10 +22,10 @@ using std::wstring;
 
 struct Setting
 {
-	const wchar_t* name;
+	const wchar_t* name = L"";
 	// In lower case. The ratio may be written "3:1".
-	const wchar_t* unit;
-	double* target;
+	const wchar_t* unit = L"";
+	double* target = nullptr;
 	bool seen = false;
 };
 

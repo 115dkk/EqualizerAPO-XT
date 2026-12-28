@@ -7,6 +7,7 @@
 #include "filters/DynamicsFilter.h"
 #include "filters/FilterFactoryRegistry.h"
 #include "Tests/TestHarness.h"
+#include <cmath>
 #include <limits>
 #include <string>
 
