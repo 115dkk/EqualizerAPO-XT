@@ -11,14 +11,23 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
 - **AI에게 맡긴 설정이 제대로 동작합니다.** AI가 쓴 Equalizer APO 설정에는
   틀린 줄이 섞이기 쉽고, 이퀄라이저는 틀린 줄을 대부분 아무 말 없이
   지나갑니다. 새로 추가한 `ConfigCheck.exe`는 적힌 대로 동작하지 않을 줄을
-  모두 찾아 줍니다. 엔진이 직접 검사하며, 사람은 물론이고 프로그램을 실행할
-  수 있는 AI 도구도 쓸 수 있습니다. Claude Code용 플러그인을 설치하면 Claude가
-  설치된 판의 문법을 알고 설정을 쓰고, 재생에 쓰이는 파일은 저장하기 전에
-  검사를 거칩니다. 그래서 틀린 줄이 소리에 적용되지 않습니다. 설치 방법은
+  찾아 줍니다. 엔진이 직접 검사하며, 사람은 물론이고 프로그램을 실행할 수
+  있는 AI 도구도 쓸 수 있습니다. Claude Code용 플러그인을 설치하면 Claude가
+  설치된 판의 문법을 알고 설정을 씁니다. Claude가 재생에 쓰이는 파일을 고칠
+  때는 저장하기 전에 검사하므로, 검사에서 나온 틀린 줄은 소리에 적용되지
+  않습니다. 설치 방법은
   [위키](https://github.com/115dkk/EqualizerAPO-XT/wiki/Korean-AI-assistants)에
   있습니다.
   ([#642](https://github.com/115dkk/EqualizerAPO-XT/issues/642),
   [#704](https://github.com/115dkk/EqualizerAPO-XT/pull/704))
+
+## v2.118.1 — 2026-12-28
+
+- **`GraphicEQ:` 줄에 0 Hz 점이 있어도 소리가 망가지지 않습니다.** 곡선은
+  로그 주파수 축에서 계산하는데 이 축에는 0 Hz가 없어서, 그런 점이 하나만
+  있어도 출력 전체가 쓸 수 없는 값이 되었습니다. 이제 그 점만 빼고 나머지
+  점을 적용합니다.
+  ([#703](https://github.com/115dkk/EqualizerAPO-XT/pull/703))
 
 ## v2.118.0 — 2026-12-27
 

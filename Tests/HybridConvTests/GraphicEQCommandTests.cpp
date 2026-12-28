@@ -15,6 +15,7 @@
 	the binary through TestHarness registration.
 */
 
+#include <cmath>
 #include <string>
 
 #include "filters/GraphicEQCommand.h"
@@ -106,6 +107,22 @@ TEST_CASE(GraphicEQCommandTests, testUnpairedAndComma)
 	harness.expectEqual(nonFinite.nodes.size(), (size_t)1,
 		"an invalid GraphicEQ pair does not erase separately parsed finite pairs");
 	expectNode(nonFinite, 0, 1000.0, 2.0, "finite node after rejected pair");
+}
+
+TEST_CASE(GraphicEQCommandTests, testPointsWithoutALogarithmAreLeftOut)
+{
+	// "0 3" used to turn every gain below 1000 Hz, and with it the whole
+	// output, into NaN.
+	for (const wchar_t* const parameters : {L"0 3; 1000 -2; 8000 0", L"-20 3; 1000 -2; 8000 0"})
+	{
+		const GraphicEQCommand cmd = parse(parameters);
+		harness.expectTrue(cmd.valid, "the rest of the line still applies");
+		harness.require(cmd.nodes.size() == 2, "the point at or below 0 Hz is left out");
+		expectNode(cmd, 0, 1000.0, -2.0, "first point that is left");
+		GainCurveIterator curve(cmd.nodes);
+		for (const double frequency : {0.0, 20.0, 1000.0, 20000.0})
+			harness.expectTrue(std::isfinite(curve.gainAt(frequency)), "the curve has a gain everywhere");
+	}
 }
 
 // Asserts that parsing parameters then serializing the command reproduces the
