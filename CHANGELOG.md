@@ -14,6 +14,12 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+- **A `GraphicEQ:` line with a point at 0 Hz no longer breaks the sound.** The
+  curve is drawn on a logarithmic frequency axis, where 0 Hz has no place, and
+  such a point made the whole output invalid. It is now left out, like other
+  values the line cannot use, and the remaining points apply.
+  ([#703](https://github.com/115dkk/EqualizerAPO-XT/pull/703))
+
 ## v2.118.0 — 2026-12-27
 
 - **Outputs you do not use cost almost no CPU time.** On an audio interface with
