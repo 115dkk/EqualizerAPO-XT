@@ -6,7 +6,6 @@
 
 #include "ReadBack.h"
 
-#include <algorithm>
 #include <cwchar>
 #include <cwctype>
 #include <iterator>
@@ -188,6 +187,7 @@ optional<ReadBack> graphic(const wstring& parameters, const ReadBackContext&)
 	wstring decimalFrequency;
 	size_t numbers = 0;
 	bool brokenGroup = false;
+	bool withoutLogarithm = false;
 	for (const auto& group : groups)
 	{
 		size_t count = 0;
@@ -195,8 +195,10 @@ optional<ReadBack> graphic(const wstring& parameters, const ReadBackContext&)
 		{
 			if (text::toLower(word) == L"hz" || text::toLower(word) == L"db")
 				continue;
-			if (numeric_text::parseNumber(word))
+			if (const auto number = numeric_text::parseNumber(word))
 			{
+				if (numbers % 2 == 0 && *number <= 0)
+					withoutLogarithm = true;
 				if (!commaSeparates && numbers % 2 == 0 && threeDecimals(word) && decimalFrequency.empty())
 					decimalFrequency = word;
 				numbers++;
@@ -215,8 +217,8 @@ optional<ReadBack> graphic(const wstring& parameters, const ReadBackContext&)
 			+ L"\" is a decimal mark. Write thousands without separators.");
 	if (brokenGroup)
 		result.notes.emplace_back(L"The engine pairs numbers across semicolons. Write two numbers per group, as in \"25 -6; 50 -3\".");
-	if (std::any_of(parsed.nodes.begin(), parsed.nodes.end(), [](const auto& node) { return node.freq <= 0; }))
-		result.notes.emplace_back(L"GraphicEQ frequencies must be above 0 Hz or the output becomes NaN.");
+	if (withoutLogarithm)
+		result.notes.emplace_back(L"The engine leaves out points at or below 0 Hz. Frequencies must be above 0 Hz.");
 	return result;
 }
 

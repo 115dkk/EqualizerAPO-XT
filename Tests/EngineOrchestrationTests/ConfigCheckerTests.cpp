@@ -176,6 +176,8 @@ TEST_CASE(ConfigCheckerTests, testGraphicEQ)
 	expectAt(report, 2, Error, L"two numbers");
 	expectAt(checkText("GraphicEQ: 25 -3;; 50 0"), 1, Error, L"two numbers");
 	expectAt(report, 3, Error, L"above 0 Hz");
+	expectAt(checkText("GraphicEQ: 100 1; -20 3"), 1, Error, L"above 0 Hz");
+	clean("GraphicEQ: 0.5 0; 100 0; 200 -3");
 	expectAt(report, 4, Error, L"50");
 	clean("GraphicEQ: 50 Hz -6.12345678 dB; 25Hz -3dB\nGraphicEQ: 25 -3,25; 50 -1,5\nGraphicEQ: 25 -3 50 -1");
 }
