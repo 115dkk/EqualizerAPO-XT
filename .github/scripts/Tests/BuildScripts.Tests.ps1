@@ -474,6 +474,29 @@ Describe "extracted build script decisions" {
         $plan.ExcludedExtensions | Should -Contain ".obj"
     }
 
+    It "ships every file of the Claude Code plug-in template" {
+        # ConfigCheck.exe makes the plug-in from these (issue #642). The marketplace
+        # entry names no files, so one that is missing from the package shows up
+        # only on a user's machine.
+        $repo = Join-Path $PSScriptRoot "..\..\.."
+        $plan = & (Join-Path $PSScriptRoot "..\Package-Artifacts.ps1") `
+            -WorkspaceRoot $root -Platform x64 -SimdVariant avx2 -PlanOnly
+        $folder = (Resolve-Path (Join-Path $repo $plan.ClaudePluginFolder)).ProviderPath
+        $onDisk = @(Get-ChildItem -LiteralPath $folder -Recurse -File -Force |
+                ForEach-Object { $_.FullName.Substring($folder.Length + 1) -replace '/', '\' })
+        ($plan.ClaudePluginFiles | Sort-Object) | Should -Be ($onDisk | Sort-Object)
+        # Artifact uploads leave hidden files out.
+        $onDisk | Where-Object { $_ -match '(^|\\)\.' } | Should -BeNullOrEmpty
+
+        $marketplace = Get-Content -Raw (Join-Path $repo ".claude-plugin/marketplace.json") | ConvertFrom-Json
+        $entry = $marketplace.plugins[0]
+        $entry.name | Should -Be (Get-Content -Raw (Join-Path $folder "plugin.json") | ConvertFrom-Json).name
+        $entry.source.command | Should -BeLike "*InstallPath*\ConfigCheck.exe`" claude-plugin"
+        # Claude Code's limits for the command of a command source.
+        $entry.source.command.Length | Should -BeLessOrEqual 500
+        $entry.source.command | Should -Not -Match "[^\x20-\x7E]| {4}"
+    }
+
     It "keeps the Qt build's precompiled headers and generated sources out of user artifacts" {
         # v2.38.0 to v2.48.0 shipped them: 887 MB of .pch and 119 MB of
         # moc_/qrc_ sources unpacked, a ~250 MB installer instead of ~65 MB.

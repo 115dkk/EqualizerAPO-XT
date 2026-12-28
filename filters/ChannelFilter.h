@@ -34,6 +34,7 @@ public:
 	bool getSelectChannels() override {return true;}
 	bool producesTailFromSilentInput() const override {return false;}
 	std::vector<std::wstring> initialize(float sampleRate, unsigned maxFrameCount, std::vector<std::wstring> channelNames) override;
+	std::vector<std::wstring> resultingChannels(const std::vector<std::wstring>& channelNames) const override;
 	void process(double** output, double** input, unsigned frameCount) override;
 
 private:

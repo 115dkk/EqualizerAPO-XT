@@ -56,6 +56,18 @@ MultiConvolutionFilter::~MultiConvolutionFilter()
 	cleanup();
 }
 
+vector<wstring> MultiConvolutionFilter::resultingChannels(const vector<wstring>& channelNames) const
+{
+	vector<wstring> targets;
+	for (const auto& mapping : mappings)
+	{
+		wstring name = ChannelLayout::resolveTarget(mapping.targetChannel, channelNames).name;
+		if (find(targets.begin(), targets.end(), name) == targets.end())
+			targets.push_back(std::move(name));
+	}
+	return targets;
+}
+
 vector<wstring> MultiConvolutionFilter::initialize(float sampleRate, unsigned maxFrameCount, vector<wstring> channelNames)
 {
 	cleanup();
@@ -68,16 +80,14 @@ vector<wstring> MultiConvolutionFilter::initialize(float sampleRate, unsigned ma
 	// following channel selection). Targets resolve like Copy's (name, alias or
 	// 1-based number, or a new virtual channel); duplicate targets share one
 	// slot and the later mapping overwrites the earlier one in process().
-	vector<wstring> outChannelNames;
+	const vector<wstring> outChannelNames = resultingChannels(channelNames);
 	plans.assign(mappings.size(), MappingPlan{0, -1, 0, 0});
 	for (size_t i = 0; i < mappings.size(); i++)
 	{
 		const ChannelLayout::Target target = ChannelLayout::resolveTarget(mappings[i].targetChannel, channelNames);
 
-		vector<wstring>::const_iterator it = find(outChannelNames.begin(), outChannelNames.end(), target.name);
-		plans[i].outputSlot = (unsigned)(it - outChannelNames.begin());
-		if (it == outChannelNames.end())
-			outChannelNames.push_back(target.name);
+		plans[i].outputSlot = (unsigned)(
+			find(outChannelNames.begin(), outChannelNames.end(), target.name) - outChannelNames.begin());
 
 		// The mapping convolves its target's own pre-command signal; a target
 		// that does not exist yet reads silence.

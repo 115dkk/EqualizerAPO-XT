@@ -52,9 +52,23 @@ unsigned SpatialObjectsFilter::prepareRate(float sampleRate, unsigned maxFrameCo
 	return static_cast<unsigned>(objectMax);
 }
 
-std::vector<std::wstring> SpatialObjectsFilter::initialize(float sampleRate, unsigned maxFrameCount,
-	std::vector<std::wstring> /*channelNames*/)
+std::vector<std::wstring> SpatialObjectsFilter::resultingChannels(const std::vector<std::wstring>& /*channelNames*/) const
 {
+	// In-place outputs address the live planes by exact name, even outside
+	// the selection. In particular, do not collapse SL and RL via aliases.
+	const SpeakerLayout layout(command_.speakers);
+	std::vector<std::wstring> outputs;
+	outputs.reserve(layout.size());
+	for (size_t c = 0; c < layout.size(); ++c)
+		outputs.push_back(layout[c].name);
+	return outputs;
+}
+
+std::vector<std::wstring> SpatialObjectsFilter::initialize(float sampleRate, unsigned maxFrameCount,
+	std::vector<std::wstring> channelNames)
+{
+	// Before the speakers move into the layout below.
+	std::vector<std::wstring> outputs = resultingChannels(channelNames);
 	const SpeakerLayout layout(std::move(command_.speakers));
 	const auto* feed = engine_ ? engine_->getObjectFeed() : nullptr;
 	ObjectMixerOptions options;
@@ -76,12 +90,8 @@ std::vector<std::wstring> SpatialObjectsFilter::initialize(float sampleRate, uns
 		tailLength_ += converter_.tapsPerPhase() - 1;
 		deviceScratch_.resize(layout.size() * maxFrameCount);
 	}
-	// In-place outputs address the live planes by exact name, even outside
-	// the selection. In particular, do not collapse SL and RL via aliases.
-	std::vector<std::wstring> outputs;
 	for (size_t c = 0; c < layout.size(); ++c)
 	{
-		outputs.push_back(layout[c].name);
 		if (options.maxFrames)
 			planes_[c] = scratch_.data() + c * options.maxFrames;
 		if (!devicePlanes_.empty())

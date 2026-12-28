@@ -80,7 +80,7 @@ $plan = [pscustomobject]@{
     # qt\ only in a packed install; tools\ and config\ are packaging content.
     RequiredFiles = @(
         "Editor.exe", "DeviceSelector.exe", "BenchmarkApp.exe", "EqualizerAPO.dll", "Benchmark.exe",
-        "EqualizerAPOHost.exe", "EqualizerAPOAsio.dll",
+        "EqualizerAPOHost.exe", "EqualizerAPOAsio.dll", "ConfigCheck.exe", "claude-plugin\plugin.json",
         "qt\platforms\qwindows.dll", "config\config.txt", "tools\Repair-EqualizerAPO.ps1"
     )
     ClassKeys     = @($contract.EQ_PREMIX_GUID, $contract.EQ_POSTMIX_GUID |
@@ -254,6 +254,7 @@ $script:audioBaseline = Get-AudioServiceState
 Write-Host "Audio service before the gate: $script:audioBaseline"
 $update = Join-Path $plan.InstallRoot "Update.exe"
 $editor = Join-Path $plan.InstallRoot "current\Editor.exe"
+$configCheck = Join-Path $plan.InstallRoot "current\ConfigCheck.exe"
 $updateRoundRan = $false
 
 $position = 0
@@ -299,6 +300,14 @@ foreach ($round in $plan.Rounds) {
                 break
             }
             Invoke-Checked $label $editor $plan.SelfTest $plan.TimeoutSeconds.SelfTest (Split-Path $editor -Parent)
+            # The configuration a new user starts with has nothing the engine
+            # would not do, and the plug-in folder can be written from the
+            # installed files (issue #642).
+            if (Test-Path -LiteralPath $configCheck) {
+                foreach ($arguments in @(@("check"), @("claude-plugin"))) {
+                    Invoke-Checked $label $configCheck $arguments $plan.TimeoutSeconds.SelfTest (Split-Path $configCheck -Parent)
+                }
+            }
         }
         "remove" {
             if (-not (Test-Path -LiteralPath $update)) {

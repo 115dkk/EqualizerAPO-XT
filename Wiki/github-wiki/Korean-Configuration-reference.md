@@ -579,7 +579,7 @@ Eval: sin(a)^2 + cos(a)^2 == 1
 # 정규식으로 장치 이름 맞추기
 Eval: a=regexSearch("High Definition .*", deviceName); sizeof(a) > 0 ? "found" : "not found"
 # 레지스트리에서 설정 경로 읽기
-Eval: readRegString("HKEY_LOCAL_MACHINE\SOFTWARE\EqualizerAPO", "ConfigPath")
+Eval: readRegString("HKEY_LOCAL_MACHINE\\SOFTWARE\\EqualizerAPO", "ConfigPath")
 ```
 
 ### If / ElseIf / Else / EndIf

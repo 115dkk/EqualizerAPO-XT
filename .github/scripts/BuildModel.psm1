@@ -40,6 +40,7 @@ $script:Graph = @(
     @{ Name = "AudioRegressionTests";     Path = "Tests\AudioRegressionTests\AudioRegressionTests.vcxproj";      Tags = @("suite", "solution") }
     @{ Name = "EqualizerAPO";             Path = "EqualizerAPO\EqualizerAPO.vcxproj";                            Tags = @("product", "solution") }
     @{ Name = "Benchmark";                Path = "Benchmark\Benchmark.vcxproj";                                  Tags = @("product", "solution") }
+    @{ Name = "ConfigCheck";              Path = "ConfigCheck\ConfigCheck.vcxproj";                              Tags = @("product", "solution") }
     @{ Name = "VoicemeeterClient";        Path = "VoicemeeterClient\VoicemeeterClient.vcxproj";                  Tags = @("product", "solution") }
     @{ Name = "VstPreviewProbe";          Path = "Tests\VstPreviewProbe\VstPreviewProbe.vcxproj";                Tags = @("probe", "solution") }
     @{ Name = "EqualizerAPOAsio";         Path = "EqualizerAPOAsio\EqualizerAPOAsio.vcxproj";                    Tags = @("product", "solution", "win32") }

@@ -39,21 +39,31 @@ CopyFilter::CopyFilter(const vector<Assignment>& assignments)
 {
 }
 
+vector<wstring> CopyFilter::resultingChannels(const vector<wstring>& channelNames) const
+{
+	vector<wstring> targets;
+	for (const Assignment& a : assignments)
+	{
+		wstring name = ChannelLayout::resolveTarget(a.targetChannel, channelNames).name;
+		if (find(targets.begin(), targets.end(), name) == targets.end())
+			targets.push_back(std::move(name));
+	}
+	return targets;
+}
+
 vector<wstring> CopyFilter::initialize(float sampleRate, unsigned maxFrameCount, vector<wstring> channelNames)
 {
 	inputChannelCount = channelNames.size();
 	hasNonzeroConstant = false;
 	vector<InternalAssignment> preparedAssignments;
 	preparedAssignments.reserve(assignments.size());
-	vector<wstring> outChannelNames;
+	const vector<wstring> outChannelNames = resultingChannels(channelNames);
 
 	for (const Assignment& a : assignments)
 	{
 		const wstring channelName = ChannelLayout::resolveTarget(a.targetChannel, channelNames).name;
-		vector<wstring>::const_iterator it = find(outChannelNames.begin(), outChannelNames.end(), channelName);
-		const int targetChannel = static_cast<int>(it - outChannelNames.begin());
-		if (it == outChannelNames.end())
-			outChannelNames.push_back(channelName);
+		const int targetChannel = static_cast<int>(
+			find(outChannelNames.begin(), outChannelNames.end(), channelName) - outChannelNames.begin());
 
 		vector<InternalSummand> sourceSum;
 		sourceSum.reserve(a.sourceSum.size());

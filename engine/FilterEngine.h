@@ -79,6 +79,22 @@ private:
 	EngineHost value;
 };
 
+// Asks for a check load: the engine reads the configuration with its own
+// factories and reports what each line came to, and stops before anything
+// runs. No filter is initialized, no plug-in is loaded, no impulse response is
+// read, and nothing is published: neither a configuration to process nor
+// anything to other processes, whatever host the setup names. Every Device, If
+// and Stage gate stays open, because a line for another device or stage has to
+// be checked too. ConfigCheck is the reader (docs/adr/0004).
+struct ConfigCheckLoad
+{
+	// The bytes to read in place of one file's, wherever the load comes to that
+	// file: what is about to be saved there. No file is replaced when the path
+	// is empty.
+	std::wstring replacedPath;
+	std::string replacedBytes;
+};
+
 // Everything initialize() needs, in one value (audit #250 A6). The old shape
 // was three calls whose ordering lived only in comments (setPreMix and
 // setDeviceInfo before initialize) and whose adjacent same-typed parameters
@@ -130,6 +146,8 @@ struct EngineSetup
 	// ManageProcessorMinimum / EfficiencyCoreProcessing from the registry.
 	std::optional<bool> manageProcessorMinimum;
 	std::optional<bool> efficiencyCoreProcessing;
+	// Set for a check load, which needs customPath.
+	std::optional<ConfigCheckLoad> check;
 };
 
 #pragma AVRT_VTABLES_BEGIN
@@ -160,6 +178,21 @@ public:
 	// Takes the judged file: its handles are let go once the bytes are read,
 	// before the lines in it are parsed (issue #477).
 	void loadConfigFile(JudgedPath path);
+	// Whether path is being read right now: the current file or one that led to
+	// it. Known in a check load only.
+	bool isBeingChecked(const std::wstring& path) const;
+	// Whether any If is open at this line, here or in a file that led here.
+	bool isBelowIf() const {return !load.gates.ifGates.empty();}
+	// Whether path is the file ConfigCheckLoad::replacedPath names.
+	bool isReplacedForCheck(const std::wstring& path) const;
+	// Reads the replacing text as an included file. The file itself need not
+	// exist: it may be about to be saved for the first time.
+	void loadReplacementForCheck();
+	// A check load reads a file as often as it is included. Files that include
+	// each other's successors twice over would take it forever, so it stops
+	// looking at Include lines after a number no real configuration comes near.
+	bool mayFollowInclude();
+	bool wasCheckCutShort() const {return load.checkCutShort;}
 	ConfigFileReference::Target judgeIncludedFile(const std::wstring& configPath, const std::wstring& written);
 	void watchRegistryKey(const std::wstring& key);
 	void watchEvent(const std::wstring& name);
@@ -202,6 +235,7 @@ public:
 	// The APO itself, or a host measuring in its place (EngineSetup::sharedModeEndpoint).
 	bool actsAsSharedModeEndpoint() const {return host == EngineHost::Apo || sharedModeEndpoint;}
 	EngineHost getHost() const {return host;}
+	bool isCheckLoad() const {return checkLoad.has_value();}
 	const std::wstring& getSendNamePrefix() const {return sendNamePrefix;}
 	const std::wstring& getDeviceName() const {return deviceName;}
 	const std::wstring& getConnectionName() const {return connectionName;}
@@ -314,6 +348,7 @@ private:
 	unsigned outputPcmBits = 0;
 	bool sharedModeEndpoint = false;
 	EngineHost host = EngineHost::Test;
+	std::optional<ConfigCheckLoad> checkLoad;
 	std::wstring sendNamePrefix = L"Local\\EAPO.Send.";
 	std::wstring deviceName;
 	std::wstring connectionName;
@@ -390,6 +425,10 @@ private:
 		bool frozenDynamicAnalysis = false;
 		bool needsObjectFeed = false;
 		bool reloadCrashedPlugins = false;
+		// The files a check load is inside of, outermost first.
+		std::vector<std::wstring> filesBeingChecked;
+		unsigned includesFollowed = 0;
+		bool checkCutShort = false;
 	};
 	LoadSession load;
 	EngineParser parser;

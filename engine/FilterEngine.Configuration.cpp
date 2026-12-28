@@ -21,6 +21,7 @@
 #include "text/WideString.h"
 #include <cmath>
 #include <sstream>
+#include <filesystem>
 #include <fstream>
 #include <algorithm>
 #include <exception>
@@ -145,17 +146,17 @@ bool FilterEngine::hasIfGate() const
 
 bool FilterEngine::ifGatesOpen() const
 {
-	return load.gates.allIfOpen();
+	return isCheckLoad() || load.gates.allIfOpen();
 }
 
 bool FilterEngine::ifGateParentOpen() const
 {
-	return load.gates.parentIfOpen();
+	return isCheckLoad() || load.gates.parentIfOpen();
 }
 
 bool FilterEngine::ifBranchTaken() const
 {
-	return hasIfGate() && load.gates.ifGates.back().branchTaken;
+	return !isCheckLoad() && hasIfGate() && load.gates.ifGates.back().branchTaken;
 }
 
 void FilterEngine::setObjectFeedRequestHandler(std::function<void(bool)> handler)
@@ -334,6 +335,16 @@ bool FilterEngine::loadConfigWithPublishPermit(const wstring& customPath)
 				addFilters(move(newFilters));
 		}
 
+		if (isCheckLoad())
+		{
+			// There is nothing to process. Every later step hands something to the
+			// audio thread or to other processes.
+			load.commitActions.clear();
+			timer.stop();
+			configChannel.releasePublishPermit();
+			return true;
+		}
+
 		FilterConfigurationPtr config(AlignedMemory::construct<FilterConfiguration>(streamFormat(), move(load.filterInfos), (unsigned)load.routing.allChannelNames().size()));
 
 		load.filterInfos.clear();
@@ -402,7 +413,11 @@ uint32_t FilterEngine::loadConfigFile(const wstring& path)
 	TraceF(L"Loading configuration from %s", path.c_str());
 
 	ConfigurationFileReader::ReadResult result;
-	if (configReadRetryPolicy != nullptr)
+	if (isReplacedForCheck(path))
+	{
+		result.stream << checkLoad->replacedBytes;
+	}
+	else if (configReadRetryPolicy != nullptr)
 	{
 		result = ConfigurationFileReader::readWithRetryResult(path, configChannel.shutdownHandle(),
 			configReadDeadlineMilliseconds, *configReadRetryPolicy);
@@ -426,10 +441,50 @@ ConfigFileReference::Target FilterEngine::judgeIncludedFile(const wstring& confi
 	return ConfigurationFileReader::judgeWithRetry(configPath, written, configChannel.shutdownHandle());
 }
 
+bool FilterEngine::isReplacedForCheck(const wstring& path) const
+{
+	if (!isCheckLoad() || checkLoad->replacedPath.empty())
+		return false;
+	const std::filesystem::path read(path);
+	const std::filesystem::path replaced(checkLoad->replacedPath);
+	std::error_code error;
+	// By name too: the file that is about to be saved may not exist yet.
+	return read.lexically_normal() == replaced.lexically_normal()
+		|| std::filesystem::equivalent(read, replaced, error);
+}
+
+bool FilterEngine::isBeingChecked(const wstring& path) const
+{
+	return std::any_of(load.filesBeingChecked.cbegin(), load.filesBeingChecked.cend(), [&path](const wstring& file) {
+		std::error_code error;
+		return file == path || std::filesystem::equivalent(file, path, error);
+	});
+}
+
+void FilterEngine::loadReplacementForCheck()
+{
+	stringstream bytes;
+	bytes << checkLoad->replacedBytes;
+	loadConfigStream(checkLoad->replacedPath, move(bytes));
+}
+
+bool FilterEngine::mayFollowInclude()
+{
+	constexpr unsigned most = 2000;
+	if (!isCheckLoad() || load.includesFollowed++ < most)
+		return true;
+	load.checkCutShort = true;
+	return false;
+}
+
 void FilterEngine::loadConfigFile(JudgedPath path)
 {
-	stringstream bytes = ConfigurationFileReader::read(path);
 	const wstring name = path.path();
+	stringstream bytes;
+	if (isReplacedForCheck(name))
+		bytes << checkLoad->replacedBytes;
+	else
+		bytes = ConfigurationFileReader::read(path);
 	// The handles kept the judged file and its folders in place until the
 	// bytes were read; nothing reads the file by name afterwards. Held through
 	// the parse below, they stayed open while every filter in the file was set
@@ -458,6 +513,8 @@ void FilterEngine::loadConfigStream(const wstring& path, stringstream inputStrea
 	load.traceLine = 0;
 	load.traceLines = nullptr;
 	load.gates.beginFile();
+	if (isCheckLoad())
+		load.filesBeingChecked.push_back(path);
 
 	auto restoreIncludeFrame = [&]() {
 		load.routing.setCurrentChannelNames(move(savedChannelNames));
@@ -465,6 +522,8 @@ void FilterEngine::loadConfigStream(const wstring& path, stringstream inputStrea
 		load.traceFile = move(savedTraceFile);
 		load.traceLine = savedTraceLine;
 		load.traceLines = savedTraceLines;
+		if (isCheckLoad())
+			load.filesBeingChecked.pop_back();
 	};
 
 	try
@@ -478,17 +537,51 @@ void FilterEngine::loadConfigStream(const wstring& path, stringstream inputStrea
 		}
 
 		const vector<wstring> decodedLines = ConfigurationFileReader::decodeLines(inputStream);
+		std::shared_ptr<const vector<wstring>> checkedChannelNames;
+		std::shared_ptr<const vector<wstring>> checkedSelection;
 		load.traceLines = &decodedLines;
 		for (const wstring& line : decodedLines)
 		{
 			load.traceLine++;
 
+			ConfigLineFacts facts;
+			const bool reportsLine = isCheckLoad() && traceSink != nullptr && !text::trim(line).empty();
+			if (reportsLine)
+			{
+				facts.file = load.traceFile;
+				facts.line = load.traceLine;
+				facts.source = line;
+				const auto share = [](std::shared_ptr<const vector<wstring>>& shared, const vector<wstring>& names) {
+					if (shared == nullptr || *shared != names)
+						shared = std::make_shared<const vector<wstring>>(names);
+					return shared;
+				};
+				facts.channelNames = share(checkedChannelNames, load.routing.allChannelNames());
+				facts.selection = share(checkedSelection, load.routing.currentChannelNames());
+			}
+
 			const size_t pos = line.find(L':');
 			if (pos == wstring::npos)
+			{
+				if (reportsLine)
+					traceSink->addLine(facts);
 				continue;
+			}
 
 			wstring key = text::trim(line.substr(0, pos));
 			wstring value = line.substr(pos + 1);
+			LineOutcome::Kind lineKind = LineOutcome::Kind::NotMine;
+			facts.command = key;
+			facts.parameters = value;
+			// Taken as soon as an expression has run, so that the lines of an
+			// included file are not charged with what its own line read.
+			const auto takeUnsetVariables = [&]() {
+				if (reportsLine)
+				{
+					for (wstring& name : parser.takeUnsetVariables())
+						facts.unsetVariables.push_back(move(name));
+				}
+			};
 
 			// Factories may normalize parameters in place before returning NotMine;
 			// later factories deliberately receive that rewritten text. The engine
@@ -497,7 +590,7 @@ void FilterEngine::loadConfigStream(const wstring& path, stringstream inputStrea
 			for (auto it = factories.cbegin(); it != factories.cend(); it++)
 			{
 				IFilterFactory* factory = it->get();
-				if (!load.gates.allows(factory->gateBoundary()))
+				if (!isCheckLoad() && !load.gates.allows(factory->gateBoundary()))
 				{
 					if (!key.empty() && key[0] != L'#')
 					{
@@ -525,13 +618,30 @@ void FilterEngine::loadConfigStream(const wstring& path, stringstream inputStrea
 					reportParseError(key, text::fromUtf8(e.what()));
 				}
 
+				lineKind = outcome.kind;
+				takeUnsetVariables();
 				if (outcome.kind == LineOutcome::Kind::NotMine)
+				{
+					// What the next factory receives; the one that takes the line may
+					// go on to cut it up.
+					if (reportsLine)
+						facts.parameters = value;
 					continue;
+				}
 				if (outcome.kind == LineOutcome::Kind::Malformed)
 					reportParseError(key, outcome.reason);
 				else if (outcome.kind == LineOutcome::Kind::Produced)
 					addFilters(move(outcome.filters));
 				break;
+			}
+
+			if (reportsLine)
+			{
+				facts.outcome = lineKind == LineOutcome::Kind::Produced ? ConfigLineFacts::Outcome::Produced
+					: lineKind == LineOutcome::Kind::Malformed ? ConfigLineFacts::Outcome::Malformed
+					: lineKind == LineOutcome::Kind::Consumed ? ConfigLineFacts::Outcome::Consumed
+					: ConfigLineFacts::Outcome::Unclaimed;
+				traceSink->addLine(facts);
 			}
 		}
 
@@ -571,6 +681,14 @@ void FilterEngine::addFilters(FilterVector filters)
 			? vector<wstring>() : filter->getNamedChannels(load.routing.currentChannelNames());
 		ChannelRoutingPlan::Entry entry = load.routing.enter(allChannels, namedChannels);
 		filterInfo->inChannels = move(entry.inChannels);
+
+		if (isCheckLoad())
+		{
+			// Only the names go on to the next line; the filter is dropped here.
+			load.routing.leave(filter->resultingChannels(entry.initializeWith), filterInfo->inPlace,
+				filter->getSelectChannels());
+			continue;
+		}
 
 		vector<wstring> newChannelNames;
 		try
