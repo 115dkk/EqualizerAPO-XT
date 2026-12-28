@@ -1,6 +1,6 @@
 # Commands of Equalizer APO XT
 
-Every command there is, in the version installed here. Square brackets mark optional parts. The full documentation is the [configuration reference](https://github.com/115dkk/EqualizerAPO-XT/wiki/Configuration-reference).
+Every command there is, in the version this file came with. Square brackets mark optional parts. The full documentation is the [configuration reference](https://github.com/115dkk/EqualizerAPO-XT/wiki/Configuration-reference).
 
 Write numbers with a point as decimal mark and without thousands separators. File names may be relative to the file that holds the line and may be quoted. The audio service reads them with its own account, so `%USERPROFILE%` is not the user's folder there; write the path out. Network paths are refused.
 

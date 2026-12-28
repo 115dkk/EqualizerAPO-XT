@@ -1,5 +1,7 @@
 # The installed program writes the Claude Code plug-in
 
+Superseded by [ADR 0006](0006-the-claude-plugin-is-a-folder-of-the-repository.md): claude.ai refuses an entry with a `command` source.
+
 The plug-in teaches an AI the configuration syntax and starts the checker, so both have to match the engine that is installed. The marketplace entry in `.claude-plugin/marketplace.json` therefore holds no plug-in files. It has a `command` source that finds the installation in the registry and runs `ConfigCheck.exe claude-plugin`, which writes the plug-in folder from the files installed beside it and prints its path. Claude Code repeats this in the background once per session, so an update of the equalizer brings its plug-in along within a session or two. The checker itself is new at once, because the hook starts the installed program.
 
 ## Considered options

@@ -138,7 +138,7 @@ jobs:
           # leave bumped=true with a SHA that existed only on this runner, so
           # the build job failed later on an unrelated checkout error and the
           # version.h/CHANGELOG edits were lost.
-          git add version.h CHANGELOG.md CHANGELOG.ko.md
+          git add version.h CHANGELOG.md CHANGELOG.ko.md ConfigCheck/claude-plugin/.claude-plugin/plugin.json
           if ($LASTEXITCODE -ne 0) { throw "git add of the version bump failed" }
           # [skip ci] keeps the deploy-key push from starting a second run on
           # this commit; the current workflow keeps going regardless.

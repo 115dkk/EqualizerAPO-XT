@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  The configuration checker's sources: the check itself, the hook that answers
-  an AI's file edits, and the plug-in folder that installs the hook. ConfigCheck
+  The configuration checker's sources: the check itself and the hook that
+  answers an AI's file edits. ConfigCheck
   builds the shipped program from them and EngineOrchestrationTests compiles
   the same files to test them, so the list is written once. They link the engine
   but are not part of it: nothing here may get into Common.lib, which the audio
@@ -15,12 +15,10 @@
     </ClCompile>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClInclude Include="$(MSBuildThisFileDirectory)ClaudePlugin.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)ConfigChecker.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)EditReview.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)FolderSnapshot.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)ReadBack.h" />
-    <ClCompile Include="$(MSBuildThisFileDirectory)ClaudePlugin.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)ConfigChecker.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)EditReview.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)FolderSnapshot.cpp" />

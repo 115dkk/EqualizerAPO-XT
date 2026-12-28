@@ -14,6 +14,14 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+- **The Claude plugin can be added on claude.ai.** The plugin of 2.119.0 could
+  only be installed from a terminal; claude.ai refused it with "1 plugin failed
+  validation". Add the marketplace `115dkk/EqualizerAPO-XT` on the plugins page
+  and turn the plugin on, and Claude Code loads it with the same account. If you
+  installed it from a terminal, remove that marketplace and follow the
+  [wiki](https://github.com/115dkk/EqualizerAPO-XT/wiki/AI-assistants) again.
+  ([#642](https://github.com/115dkk/EqualizerAPO-XT/issues/642))
+
 ## v2.119.0 — 2026-12-28
 
 - **AI assistants can write configurations that work.** An AI usually gets some

@@ -1,7 +1,7 @@
 {
   "name": "eqapo-xt",
   "displayName": "Equalizer APO XT",
-  "version": "@VERSION@",
+  "version": "2.119.0",
   "description": "Teaches Claude the configuration syntax of Equalizer APO XT and checks the configurations it writes with the installed equalizer's own engine.",
   "author": {
     "name": "115dkk",

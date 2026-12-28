@@ -8,7 +8,7 @@
           {
             "type": "command",
             "if": "Write(//**/*.txt)",
-            "command": "@CONFIG_CHECK@",
+            "command": "${CLAUDE_PLUGIN_ROOT}/programs/eqapo-xt",
             "args": ["hook"],
             "timeout": 20,
             "statusMessage": "Checking the equalizer configuration"
@@ -16,7 +16,7 @@
           {
             "type": "command",
             "if": "Edit(//**/*.txt)",
-            "command": "@CONFIG_CHECK@",
+            "command": "${CLAUDE_PLUGIN_ROOT}/programs/eqapo-xt",
             "args": ["hook"],
             "timeout": 20,
             "statusMessage": "Checking the equalizer configuration"
@@ -28,7 +28,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "@CONFIG_CHECK@",
+            "command": "${CLAUDE_PLUGIN_ROOT}/programs/eqapo-xt",
             "args": ["hook"],
             "timeout": 20
           }
@@ -41,7 +41,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "@CONFIG_CHECK@",
+            "command": "${CLAUDE_PLUGIN_ROOT}/programs/eqapo-xt",
             "args": ["hook"],
             "timeout": 20
           }
@@ -54,7 +54,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "@CONFIG_CHECK@",
+            "command": "${CLAUDE_PLUGIN_ROOT}/programs/eqapo-xt",
             "args": ["hook"],
             "timeout": 20
           }

@@ -8,6 +8,15 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
 
 ## Unreleased
 
+- **Claude 플러그인을 claude.ai에서 설치할 수 있습니다.** 2.119.0의 플러그인은
+  터미널에서만 설치할 수 있었고, claude.ai에서는 '플러그인 1개 유효성 검사
+  실패'라는 오류가 나왔습니다. 플러그인 화면에서 마켓플레이스
+  `115dkk/EqualizerAPO-XT`를 추가하고 플러그인을 켜면, 같은 계정으로 로그인한
+  Claude Code에도 적용됩니다. 터미널에서 이미 설치했다면 그 마켓플레이스를
+  지우고 [위키](https://github.com/115dkk/EqualizerAPO-XT/wiki/Korean-AI-assistants)의
+  방법대로 다시 설치하십시오.
+  ([#642](https://github.com/115dkk/EqualizerAPO-XT/issues/642))
+
 ## v2.119.0 — 2026-12-28
 
 - **AI에게 맡긴 설정이 제대로 동작합니다.** AI가 쓴 Equalizer APO 설정에는
