@@ -46,25 +46,37 @@ Branches design(const ContourCommand& command, double rate)
 
 Branches design(const BassShapeCommand& command, double rate)
 {
-	const double a = command.amountPercent / 100.0;
-	if (command.mode == BassShapeCommand::Mode::Deep)
-	{
-		const double gain = std::pow(10.0, 21.4 * a / 20.0) - 1.0;
-		const Section band = rbj(BiQuad::BAND_PASS, 52.9, 0.69, rate);
-		return {{gain * 0.356, band}, {gain, band, onePole(false, 87.7, rate)}};
-	}
-	// A nonzero Punch setting tends to an all-pass at low amounts. The
-	// factory consumes exactly zero before this design is requested.
-	const Section band = rbj(BiQuad::BAND_PASS, 51.6, 0.85, rate);
-	const double m = 5.07 * (std::min)(1.0, a / 0.2);
-	const double gain = m + std::pow(10.0, 14.6 * a / 20.0) - 1.0;
-	return {{m - 2.0, band}, {-gain, band, onePole(false, 486.0, rate)}};
+	BassDesign parts = designBass(command, rate);
+	if (parts.steady.empty())
+		return parts.boost;
+	// Punch's low-pass carries the boost and a steady part. One branch with
+	// both gains does the work of two.
+	parts.steady.back().gain += parts.boost.back().gain;
+	return parts.steady;
 }
 
 Branches design(const TrebleLiftCommand& command, double rate)
 {
 	return {{1.5 * (command.amountPercent / 100.0), highPass2(command.frequencyHz, 1.0, rate)}};
 }
+}
+
+BassDesign designBass(const BassShapeCommand& command, double rate)
+{
+	const double a = command.amountPercent / 100.0;
+	if (command.mode == BassShapeCommand::Mode::Deep)
+	{
+		const double gain = std::pow(10.0, 21.4 * a / 20.0) - 1.0;
+		const Section band = rbj(BiQuad::BAND_PASS, 52.9, 0.69, rate);
+		return {{}, {{gain * 0.356, band}, {gain, band, onePole(false, 87.7, rate)}}};
+	}
+	// A nonzero Punch setting tends to an all-pass at low amounts. The
+	// factory consumes exactly zero before this design is requested.
+	const Section band = rbj(BiQuad::BAND_PASS, 51.6, 0.85, rate);
+	const Section low = onePole(false, 486.0, rate);
+	const double m = 5.07 * (std::min)(1.0, a / 0.2);
+	const double gain = std::pow(10.0, 14.6 * a / 20.0) - 1.0;
+	return {{{m - 2.0, band}, {-m, band, low}}, {{-gain, band, low}}};
 }
 
 Section highPass(double frequency, double rate)

@@ -44,6 +44,8 @@ TEST_CASE(EffectCommandTests, settingsIgnoreOrderAndCaseAndKeepValuesBeyondTheKn
 {
 	check<ContourCommand>(L"Contour", L" FREQUENCY=12,5kHz\tamount=150,25 ", L"Amount=150.25% Frequency=12500Hz");
 	check<BassShapeCommand>(L"BassShape", L"Amount=123% mode=pUnCh", L"Mode=Punch Amount=123%");
+	check<BassShapeCommand>(L"BassShape", L"COMPRESSION=37,5 Amount=50", L"Mode=Deep Amount=50% Compression=37.5%");
+	check<BassShapeCommand>(L"BassShape", L"Compression=0% Amount=50%", L"Mode=Deep Amount=50%");
 	check<TrebleLiftCommand>(L"TrebleLift", L"frequency=12345.6789123", L"Amount=30% Frequency=12345.67891Hz");
 	check<HarmonicsCommand>(L"Harmonics", L"FROM=0HZ dRiVe=-7,5DB Amount=0", L"Amount=0% Drive=-7.5dB From=0Hz");
 	check<StereoWidthCommand>(L"StereoWidth", L"above=3,5KHZ WIDTH=250", L"Width=250% Above=3500Hz");
@@ -56,7 +58,8 @@ TEST_CASE(EffectCommandTests, theFactoryReportsTheReasonForEachMalformedSetting)
 		{L"Contour", L"Amount", L"key=value"}, {L"Contour", L"=2", L"key=value"},
 		{L"Contour", L"Amount=", L"key=value"}, {L"Contour", L"Amount=1=2", L"key=value"},
 		{L"Contour", L"Mode=Deep", L"unknown"}, {L"BassShape", L"Mode=Soft", L"Deep or Punch"},
-		{L"BassShape", L"amount=1 AMOUNT=2", L"more than once"},
+		{L"BassShape", L"amount=1 AMOUNT=2", L"more than once"}, {L"BassShape", L"Compression=-1", L"negative"},
+		{L"TrebleLift", L"Compression=10", L"unknown"},
 		{L"TrebleLift", L"Amount=50Hz", L"finite"}, {L"TrebleLift", L"Frequency=0", L"positive"},
 		{L"Contour", L"Frequency=-1", L"positive"}, {L"Contour", L"Frequency=5%", L"finite"},
 		{L"Harmonics", L"From=-1Hz", L"negative"}, {L"Harmonics", L"Amount=-1%", L"negative"},

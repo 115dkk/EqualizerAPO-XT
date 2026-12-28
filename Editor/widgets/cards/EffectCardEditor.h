@@ -22,9 +22,9 @@ class QLabel;
 // A skin that wants one instrument to differ addresses it by two dynamic
 // properties: `effect` on the editor ("contour", "bassshape", "treblelift",
 // "harmonics", "stereowidth", "compressor", "limiter") and `parameter` on each
-// block, knob, value and the switch ("amount", "frequency", "drive", "from",
-// "width", "above", "threshold", "ratio", "attack", "release", "ceiling",
-// "mode").
+// block, knob, value and the switch ("amount", "compression", "frequency",
+// "drive", "from", "width", "above", "threshold", "ratio", "attack",
+// "release", "ceiling", "mode").
 class EffectCardEditor : public IFilterGUI
 {
 	Q_OBJECT

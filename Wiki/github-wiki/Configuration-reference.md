@@ -336,9 +336,11 @@ Five effects that can be used alone or one after another. The [Effects](Effects)
 
 Lowers the mids and lifts the highs. `Frequency` sets where the lift begins; the lower it is, the brighter the sound. At `Amount=100%` and 3500 Hz the response is about 5 dB down at 2 kHz and 4 dB up at 20 kHz.
 
-**Syntax:** `BassShape: [Mode=Deep|Punch] [Amount=30%]`
+**Syntax:** `BassShape: [Mode=Deep|Punch] [Amount=30%] [Compression=0%]`
 
 Boosts the low end. `Deep` is a wide lift around 50 Hz. `Punch` is smaller, reaches into the low mids and turns the phase by about 180° near 50 Hz. The boost is large at high settings: `Deep` peaks at about +7 dB at 30%, +12 dB at 50% and +23 dB at 100%, so lower [`Preamp:`](#preamp) to match. The analysis panel shows the peak.
+
+`Compression` turns down the low end that this line adds while it is loud, and nothing else. All selected channels follow the loudest of them. From 0% to 100% the level where it begins falls from -12 to -40 dBFS, and the added low end above that level is reduced by that percentage of the excess in dB. It reacts within about 10 ms and lets go over about 200 ms, without delaying the sound. Values above 100% work like 100%. The analysis panel shows the curve for quiet sound.
 
 **Syntax:** `TrebleLift: [Amount=30%] [Frequency=8000Hz]`
 

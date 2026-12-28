@@ -41,6 +41,9 @@ struct BassShapeCommand
 
 	Mode mode = Mode::Deep;
 	double amountPercent = 30.0;
+	// How much the added low end is turned down while it is loud. 100 is the
+	// most; serialize() leaves out the 0 of a line without it.
+	double compressionPercent = 0.0;
 
 	bool changesNothing() const { return amountPercent == 0.0; }
 	std::wstring serialize() const;

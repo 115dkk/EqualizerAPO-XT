@@ -28,7 +28,7 @@
 #include "filters/DynamicsCommand.h"
 #include "filters/EffectCommands.h"
 
-enum class EffectParameterId { Amount, Frequency, Drive, From, Width, Above,
+enum class EffectParameterId { Amount, Compression, Frequency, Drive, From, Width, Above,
 	Threshold, Ratio, Attack, Release, Ceiling };
 
 struct EffectParameter

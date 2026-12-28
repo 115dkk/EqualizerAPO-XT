@@ -310,6 +310,8 @@ SOURCES += main.cpp\
 	../filters/StereoWidthFilter.cpp \
 	../filters/effects/EffectDesign.cpp \
 	../filters/effects/ParallelTone.cpp \
+	../filters/effects/BassCompressor.cpp \
+	../filters/CompressedBassFilter.cpp \
 	../filters/effects/HarmonicsProcessor.cpp \
 	../filters/effects/HalfBand.cpp \
 	../filters/VelvetCommand.cpp \
@@ -784,6 +786,8 @@ HEADERS  += \
 	../filters/StereoWidthFilter.h \
 	../filters/effects/EffectDesign.h \
 	../filters/effects/ParallelTone.h \
+	../filters/effects/BassCompressor.h \
+	../filters/CompressedBassFilter.h \
 	../filters/effects/HarmonicsProcessor.h \
 	../filters/effects/HalfBand.h \
 	../filters/VelvetCommand.h \

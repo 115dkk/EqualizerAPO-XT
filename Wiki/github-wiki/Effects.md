@@ -74,7 +74,9 @@ Boosts the low end, in one of two ways.
 
 A small turn goes a long way here. The peak of Deep is about 7 dB at 30%, 12 dB at 50% and 23 dB at 100%. Unless you lower the [Preamp](Configuration-reference#preamp) to match, music with strong bass will distort. Small speakers and laptops can hardly play 50 Hz at all, so a high Deep setting strains them without much audible bass.
 
-Configuration line: `BassShape: Mode=Deep Amount=30%` (or `Mode=Punch`)
+**Compression** keeps heavy notes from sticking out. While the bass is loud it turns down what this card added, and only that: the bass that was in the recording and everything above it stay as they are. Soft bass still gets the whole boost. With Deep at 50%, a soft 50 Hz tone (-40 dBFS) comes out about 12 dB louder at any setting up to 50%, and a loud one (-10 dBFS) about 12 dB louder at 0%, 5 dB at 50% and hardly at all at 100%. Turn it up when one bass line booms over the rest of a song. The analysis graph shows the boost that soft bass gets.
+
+Configuration line: `BassShape: Mode=Deep Amount=30%` (or `Mode=Punch`), with `Compression=40%` for the compressor
 
 ## Treble lift
 

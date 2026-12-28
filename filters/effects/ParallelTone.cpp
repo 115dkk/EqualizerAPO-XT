@@ -24,18 +24,18 @@ bool Section::stable() const
 		&& std::abs(a2) < 1.0 && std::abs(a1) < 1.0 + a2;
 }
 
+bool usable(const Branches& branches)
+{
+	return std::all_of(branches.begin(), branches.end(), [](const Branch& branch) {
+		return std::isfinite(branch.gain) && branch.first.stable() && (!branch.second || branch.second->stable());
+	});
+}
+
 bool ParallelTone::prepare(const Branches& design, size_t channelCount)
 {
-	for (const auto& branch : design)
-	{
-		if (!std::isfinite(branch.gain) || !branch.first.stable() || (branch.second && !branch.second->stable()))
-		{
-			channels.assign(channelCount, Branches{});
-			return false;
-		}
-	}
-	channels.assign(channelCount, design);
-	return true;
+	const bool good = usable(design);
+	channels.assign(channelCount, good ? design : Branches{});
+	return good;
 }
 
 #pragma AVRT_CODE_BEGIN
@@ -47,15 +47,32 @@ double Section::process(double input) noexcept
 	return output;
 }
 
+bool atRest(const Branches& branches) noexcept
+{
+	return std::all_of(branches.begin(), branches.end(), [](const Branch& branch) {
+		return branch.first.atRest() && (!branch.second || branch.second->atRest());
+	});
+}
+
+double addTo(double start, Branches& branches, double dry) noexcept
+{
+	double total = start;
+	for (auto& branch : branches)
+	{
+		double value = branch.first.process(dry);
+		if (branch.second)
+			value = branch.second->process(value);
+		total += branch.gain * value;
+	}
+	return total;
+}
+
 void ParallelTone::process(double** output, double** input, unsigned frames) noexcept
 {
 	for (size_t ch = 0; ch < channels.size(); ++ch)
 	{
 		auto& branches = channels[ch];
-		if (silence::isSkippable(input[ch], frames)
-			&& std::all_of(branches.begin(), branches.end(), [](const Branch& branch) {
-				return branch.first.atRest() && (!branch.second || branch.second->atRest());
-			}))
+		if (silence::isSkippable(input[ch], frames) && atRest(branches))
 		{
 			std::fill_n(output[ch], frames, 0.0);
 			continue;
@@ -63,15 +80,7 @@ void ParallelTone::process(double** output, double** input, unsigned frames) noe
 		for (unsigned i = 0; i < frames; ++i)
 		{
 			const double dry = input[ch][i];
-			double sum = dry;
-			for (auto& branch : branches)
-			{
-				double value = branch.first.process(dry);
-				if (branch.second)
-					value = branch.second->process(value);
-				sum += branch.gain * value;
-			}
-			output[ch][i] = sum;
+			output[ch][i] = addTo(dry, branches, dry);
 		}
 	}
 }

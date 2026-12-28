@@ -60,7 +60,7 @@ TEST_CASE(EditorLogicTests, testEffectCardModelTemplatesAreTheDefaults)
 		QStringList parameters;
 	} effects[] = {
 		{ "Contour", "contour", "Amount=50% Frequency=3500Hz", { "amount", "frequency" } },
-		{ "BassShape", "bassshape", "Mode=Deep Amount=30%", { "amount" } },
+		{ "BassShape", "bassshape", "Mode=Deep Amount=30%", { "amount", "compression" } },
 		{ "TrebleLift", "treblelift", "Amount=30% Frequency=8000Hz", { "amount", "frequency" } },
 		{ "Harmonics", "harmonics", "Amount=30% Drive=0dB From=3000Hz", { "amount", "drive", "from" } },
 		{ "StereoWidth", "stereowidth", "Width=130% Above=0Hz", { "width", "above" } },
@@ -111,6 +111,11 @@ TEST_CASE(EditorLogicTests, testEffectCardModelEditsOneParameter)
 	expectFalse(bass.setMode(BassShapeCommand::Mode::Deep), "choosing the current mode changes nothing");
 	expectTrue(bass.setMode(BassShapeCommand::Mode::Punch), "choosing the other mode changes the line");
 	expectEqual(bass.serialize(), QStringLiteral("Mode=Punch Amount=65.5%"), "and keeps the amount");
+	expectEqual(bass.knobStep(Id::Compression), 0, "a line without a compression has none");
+	expectTrue(bass.setKnobStep(Id::Compression, 40), "turning it up changes the line");
+	expectEqual(bass.serialize(), QStringLiteral("Mode=Punch Amount=65.5% Compression=40%"), "and writes it");
+	expectTrue(bass.setValue(Id::Compression, bass.defaultValue(Id::Compression)), "a double-click takes it back");
+	expectEqual(bass.serialize(), QStringLiteral("Mode=Punch Amount=65.5%"), "to a line without it");
 }
 
 TEST_CASE(EditorLogicTests, testEffectCardModelKnobRanges)

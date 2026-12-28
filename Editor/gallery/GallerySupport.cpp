@@ -283,6 +283,7 @@ QList<GalleryRow> galleryRows()
 	rows.append({ QStringLiteral("effect_compressor"), QStringLiteral("Compressor: Threshold -16 dB Ratio 3 Attack 3 ms Release 120 ms") });
 	rows.append({ QStringLiteral("effect_compressor_extremes"), QStringLiteral("Compressor: Threshold -72.25 dB Ratio 30 Attack 0 ms Release 2500 ms") });
 	rows.append({ QStringLiteral("effect_limiter"), QStringLiteral("Limiter: Ceiling -3 dB Release 70 ms") });
+	rows.append({ QStringLiteral("effect_bassshape_compressed"), QStringLiteral("BassShape: Mode=Punch Amount=100% Compression=100%") });
 	// A delay between two samples, which shows more decimals than the others.
 	// Appended at the true end, so no earlier scene is renumbered.
 	rows.append({ QStringLiteral("delay_between_samples"), QStringLiteral("Delay: 1.0227 ms") });

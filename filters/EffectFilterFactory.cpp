@@ -10,6 +10,7 @@
 #include "filters/EffectFilterFactory.h"
 
 #include "engine/FilterEngine.h"
+#include "filters/CompressedBassFilter.h"
 #include "filters/EffectCommands.h"
 #include "filters/FilterFactoryRegistry.h"
 #include "filters/HarmonicsFilter.h"
@@ -41,7 +42,15 @@ LineOutcome EffectFilterFactory::createFilter(const std::wstring&, std::wstring&
 	if (command == L"Contour")
 		return makeEffect<ContourCommand, ToneEffectFilter>(command, parameters);
 	if (command == L"BassShape")
+	{
+		// The analysis sends one loud impulse, which the compressor would turn
+		// down. It shows the curve that quiet sound gets.
+		BassShapeCommand parsed;
+		if (BassShapeCommand::parse(command, parameters, parsed) && !parsed.changesNothing()
+			&& parsed.compressionPercent != 0.0 && !(engine() && engine()->isAnalysisMode()))
+			return LineOutcome::produced(singleFilter(makeFilter<CompressedBassFilter>(parsed)));
 		return makeEffect<BassShapeCommand, ToneEffectFilter>(command, parameters);
+	}
 	if (command == L"TrebleLift")
 		return makeEffect<TrebleLiftCommand, ToneEffectFilter>(command, parameters);
 	if (command == L"Harmonics")
