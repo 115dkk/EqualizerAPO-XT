@@ -6,29 +6,22 @@
 
 #pragma once
 
+#include <string>
+#include <vector>
+
 #include "engine/IFilterFactory.h"
 #include "DynamicsCommand.h"
 
+// One gain for all selected channels, from the loudest of them, so a peak on
+// one side does not move the stereo image. It looks at the sample it is about
+// to write and at none after it, so it adds no delay.
 #pragma AVRT_VTABLES_BEGIN
 class DynamicsFilter final : public IFilter
 {
 public:
 	explicit DynamicsFilter(const DynamicsCommand& settings) : config(settings) {}
 
-	std::vector<std::wstring> initialize(float sampleRate, unsigned, std::vector<std::wstring> names) override
-	{
-		channels = names.size();
-		threshold = std::pow(10.0, config.levelDb / 20.0);
-		exponent = 1.0 - 1.0 / config.ratio;
-		auto coefficient = [sampleRate](double ms) {
-			return ms == 0 ? 1.0 : -std::expm1(-1000.0 / (sampleRate * ms));
-		};
-		attack = config.limiter ? 1.0 : coefficient(config.attackMs);
-		release = coefficient(config.releaseMs);
-		envelope = 0;
-		return names;
-	}
-
+	std::vector<std::wstring> initialize(float sampleRate, unsigned maxFrameCount, std::vector<std::wstring> channelNames) override;
 	// Silent blocks still advance the detector's release.
 	void process(double** output, double** input, unsigned frameCount) override;
 

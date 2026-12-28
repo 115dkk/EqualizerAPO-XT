@@ -114,7 +114,7 @@ StereoWidth: Width=130% Above=0Hz
 
 `Limiter: Ceiling <dB> dB [Release <ms> ms]` Keeps every sample at or below the ceiling. Put it after everything that makes the sound louder.
 
-The level comes first and has to be there; the others may be in any order and have the defaults shown here. Neither adds delay, and the compressor does not make up the level it takes away.
+The settings may be in any order. The threshold or the ceiling has to be there; what else is left out has the value shown here. Neither adds delay, and the compressor does not make up the level it takes away.
 
 ```
 Compressor: Threshold -16 dB Ratio 3 Attack 3 ms Release 120 ms

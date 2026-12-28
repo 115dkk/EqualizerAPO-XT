@@ -137,6 +137,7 @@ set(EAPO_ENGINE_SOURCES
     ${EAPO_ROOT}/filters/loudnessCorrection/LoudnessCorrectionFilterFactoryPosix.cpp
     ${EAPO_ROOT}/filters/PreampCommand.cpp
     ${EAPO_ROOT}/filters/PreampFilter.cpp
+    ${EAPO_ROOT}/filters/DynamicsCommand.cpp
     ${EAPO_ROOT}/filters/DynamicsFilter.cpp
     ${EAPO_ROOT}/filters/PreampFilterFactory.cpp
     ${EAPO_ROOT}/filters/StageCommand.cpp

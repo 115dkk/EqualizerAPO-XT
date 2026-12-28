@@ -116,15 +116,15 @@ TEST_CASE(ConfigCheckerTests, testUnclaimedLines)
 
 TEST_CASE(ConfigCheckerTests, testDynamics)
 {
-	clean("Compressor: Threshold -16 dB\nCompressor: Threshold -16,5 DB Release 80 ms Ratio 4\nLimiter: Ceiling -1 dB\n"
+	clean("Compressor: Threshold -16 dB\nCompressor: Ratio 4:1 threshold -16,5 DB Release 80\nLimiter: Ceiling -1dB\n"
 		"Limiter: Ceiling +3 dB Release 0 ms\nPreamp: -3 dB");
 	// The parser refuses the whole line for one word it does not know, so the
 	// engine's own reason is what the writer needs.
 	const auto report = checkText("Limiter: Threshold -3 dB\nCompressor: Threshold -16 dB Knee 6 dB\n"
-		"Compressor: Ratio 3 Threshold -16 dB\nlimiter: Ceiling -3 dB\n");
-	expectAt(report, 1, Error, L"Ceiling <level> dB");
-	expectAt(report, 2, Error, L"Threshold <level> dB");
-	expectAt(report, 3, Error, L"Threshold <level> dB");
+		"Compressor: Ratio 3\nlimiter: Ceiling -3 dB\n");
+	expectAt(report, 1, Error, L"the settings are Ceiling, Release");
+	expectAt(report, 2, Error, L"unknown setting Knee");
+	expectAt(report, 3, Error, L"Threshold is missing");
 	expectAt(report, 4, Error, L"Limiter:");
 }
 

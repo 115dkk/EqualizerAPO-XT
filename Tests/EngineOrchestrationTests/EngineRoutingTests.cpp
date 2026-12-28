@@ -155,6 +155,31 @@ TEST_CASE(EngineOrchestrationTests, effectsRespectTheSelectionAndAddNoFixedDelay
 			harness.expectEqual(output[i], input[i], "no pre-echo or change on the unselected channel");
 }
 
+TEST_CASE(EngineOrchestrationTests, dynamicsRespectTheSelectionAndAddNoDelay)
+{
+	const auto config = writeConfig(harness, L"dynamics-left.txt",
+		"Channel: L\nCompressor: Threshold -40 dB Attack 0 ms\nLimiter: Ceiling -30 dB\n");
+	FilterEngine engine;
+	initializeEngine(engine, 48000, 2, 256, config);
+	harness.expectEqual(engine.getRealLatency(), 0u, "neither adds a delay");
+	std::vector<float> input(512), output(512);
+	input[38] = input[39] = 0.5f;
+	engine.process(output.data(), input.data(), 256);
+	harness.expect(output[38] > 0.0f && output[38] < 0.0317f, "the selected impulse is held at its own sample");
+	for (size_t i = 0; i < output.size(); ++i)
+		if (i != 38)
+			harness.expectEqual(output[i], input[i], "nothing before or after it, and the unselected channel as it was");
+
+	// The analysis would show the turned-down impulse as a lower level at every
+	// frequency.
+	FilterEngine analysis;
+	analysis.setAnalysisMode(true);
+	initializeEngine(analysis, 48000, 2, 256, config);
+	std::fill(output.begin(), output.end(), 0.0f);
+	analysis.process(output.data(), input.data(), 256);
+	harness.expect(output == input, "the analysis leaves both out");
+}
+
 TEST_CASE(EngineOrchestrationTests, harmonicsRunsOnlyDuringPlaybackAndDoesNotFreezeAnalysis)
 {
 	const auto config = writeConfig(harness, L"effects-analysis.txt", "Harmonics: Amount=100% From=0Hz\n");

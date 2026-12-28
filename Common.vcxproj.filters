@@ -678,6 +678,7 @@
     </ClCompile>
     <ClCompile Include="filters\DitherCommand.cpp"><Filter>filters</Filter></ClCompile>
     <ClCompile Include="filters\DitherFilter.cpp"><Filter>filters</Filter></ClCompile>
+    <ClCompile Include="filters\DynamicsCommand.cpp"><Filter>filters</Filter></ClCompile>
     <ClCompile Include="filters\DynamicsFilter.cpp"><Filter>filters</Filter></ClCompile>
     <ClCompile Include="filters\DitherFilterFactory.cpp"><Filter>filters</Filter></ClCompile>
     <ClCompile Include="filters\dither\AirwindowsDither.cpp"><Filter>filters\dither</Filter></ClCompile>

@@ -6,88 +6,29 @@
 
 #pragma once
 
-#include "parser/NumericText.h"
-#include "text/WideString.h"
-#include <cmath>
-#include <iomanip>
-#include <locale>
-#include <sstream>
 #include <string>
 
+// The Compressor and Limiter commands. A line is named settings in any order,
+// each once: "Threshold -16 dB Ratio 3 Attack 3 ms Release 120 ms" or
+// "Ceiling -3 dB Release 70 ms". The level has to be there; what else is left
+// out has its default. Names and units match in any case, and a number may go
+// without its unit.
 struct DynamicsCommand
 {
 	bool limiter = false;
+	// The compressor's Threshold or the limiter's Ceiling. Above 0 dB is fine:
+	// a later line can turn the sound down.
 	double levelDb = -16;
 	double ratio = 3;
 	double attackMs = 3;
 	double releaseMs = 120;
 
-	static bool parse(const std::wstring& command, const std::wstring& parameters, DynamicsCommand& result)
-	{
-		if (command != L"Compressor" && command != L"Limiter")
-			return false;
+	// What the picker inserts.
+	static DynamicsCommand defaults(bool limiter);
 
-		std::wistringstream in(numeric_text::normalizeDecimalComma(parameters));
-		in.imbue(std::locale::classic());
-		auto unit = [&](const wchar_t* expected) {
-			std::wstring suffix;
-			return (in >> suffix) && text::toLower(suffix) == expected;
-		};
-		auto number = [&](double& value) {
-			return (in >> value) && std::isfinite(value);
-		};
-
-		DynamicsCommand parsed;
-		parsed.limiter = command == L"Limiter";
-		if (parsed.limiter)
-			parsed.releaseMs = 70;
-		std::wstring key;
-		if (!(in >> key) || key != (parsed.limiter ? L"Ceiling" : L"Threshold")
-			|| !number(parsed.levelDb) || !unit(L"db"))
-			return false;
-		// Positive levels are valid before a later attenuation in the float chain.
-		const double linear = std::pow(10.0, parsed.levelDb / 20.0);
-		if (!std::isfinite(linear) || linear <= 0)
-			return false;
-
-		bool hasRatio = false;
-		bool hasAttack = false;
-		bool hasRelease = false;
-		while (in >> key)
-		{
-			if (!parsed.limiter && key == L"Ratio" && !hasRatio)
-			{
-				if (!number(parsed.ratio) || parsed.ratio < 1)
-					return false;
-				hasRatio = true;
-			}
-			else if (!parsed.limiter && key == L"Attack" && !hasAttack)
-			{
-				if (!number(parsed.attackMs) || parsed.attackMs < 0 || !unit(L"ms"))
-					return false;
-				hasAttack = true;
-			}
-			else if (key == L"Release" && !hasRelease)
-			{
-				if (!number(parsed.releaseMs) || parsed.releaseMs < 0 || !unit(L"ms"))
-					return false;
-				hasRelease = true;
-			}
-			else
-				return false;
-		}
-		result = parsed;
-		return true;
-	}
-
-	std::wstring serialize() const
-	{
-		std::wostringstream out;
-		out.imbue(std::locale::classic());
-		out << std::setprecision(15) << (limiter ? L"Ceiling " : L"Threshold ") << levelDb << L" dB";
-		if (!limiter)
-			out << L" Ratio " << ratio << L" Attack " << attackMs << L" ms";
-		out << L" Release " << releaseMs << L" ms";
-		return out.str();
-	}
+	// Answers a foreign command with false and an empty error. A refused line
+	// leaves result as it was.
+	static bool parse(const std::wstring& command, const std::wstring& parameters,
+		DynamicsCommand& result, std::wstring* error = nullptr);
+	std::wstring serialize() const;
 };

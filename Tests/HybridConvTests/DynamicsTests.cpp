@@ -8,6 +8,7 @@
 #include "filters/FilterFactoryRegistry.h"
 #include "Tests/TestHarness.h"
 #include <limits>
+#include <string>
 
 TEST_CASE(DynamicsTests, factory)
 {
@@ -54,6 +55,53 @@ TEST_CASE(DynamicsTests, syntax)
 		h.expect(!DynamicsCommand::parse(L"Compressor", bad, config), "reject invalid compressor");
 	h.expect(!DynamicsCommand::parse(L"Compressor", L"Threshold -16 dB Ratio 0 Attack 3 ms Release 120 ms", config),
 		"reject zero ratio");
+}
+
+TEST_CASE(DynamicsTests, readsWhatIsClear)
+{
+	test::HarnessAccess h;
+	DynamicsCommand config;
+	std::wstring error = L"stale";
+	h.require(DynamicsCommand::parse(L"Compressor", L"release 80ms RATIO 4:1 Threshold -20dB attack 1", config, &error),
+		"any order and case, attached and missing units");
+	h.expect(error.empty() && config.serialize() == L"Threshold -20 dB Ratio 4 Attack 1 ms Release 80 ms", "every value is read");
+	h.require(DynamicsCommand::parse(L"Limiter", L"Ceiling -1 Release 5", config), "a number without its unit");
+	h.expect(config.serialize() == L"Ceiling -1 dB Release 5 ms", "takes the only unit there is");
+	for (const bool limiter : {false, true})
+	{
+		const DynamicsCommand defaults = DynamicsCommand::defaults(limiter);
+		h.require(DynamicsCommand::parse(limiter ? L"Limiter" : L"Compressor", defaults.serialize(), config), "the template is a valid line");
+		h.expect(config.serialize() == defaults.serialize(), "and says the defaults");
+	}
+}
+
+TEST_CASE(DynamicsTests, saysWhatIsWrong)
+{
+	test::HarnessAccess h;
+	const struct { const wchar_t* command; const wchar_t* parameters; const wchar_t* reason; } lines[] = {
+		{L"Limiter", L"", L"Ceiling is missing, as in \"Ceiling -3 dB Release 70 ms\""},
+		{L"Compressor", L"Ratio 4", L"Threshold is missing"},
+		{L"Limiter", L"Threshold -3 dB", L"unknown setting Threshold; the settings are Ceiling, Release"},
+		{L"Compressor", L"Threshold loud", L"Threshold needs a number, not \"loud\""},
+		{L"Compressor", L"Threshold -16 dB Attack 3 s", L"unknown setting s"},
+		{L"Compressor", L"Threshold -16 dB Attack 3s", L"Attack needs a number, not \"3s\""},
+		{L"Compressor", L"Threshold -16 dB Ratio 0,5", L"Ratio must be at least 1"},
+		{L"Compressor", L"Threshold -16 dB threshold -3 dB", L"Threshold appears more than once"},
+		{L"Limiter", L"Ceiling 9000 dB", L"Ceiling is out of range"},
+		{L"Limiter", L"Ceiling -3 dB Release -1 ms", L"Release cannot be negative"},
+	};
+	for (const auto& line : lines)
+	{
+		DynamicsCommand config;
+		config.ratio = 7;
+		std::wstring error;
+		h.expect(!DynamicsCommand::parse(line.command, line.parameters, config, &error) && error.starts_with(line.reason),
+			"the reason of refused line " + std::to_string(&line - lines));
+		h.expect(config.ratio == 7, "a refused line changes nothing");
+	}
+	std::wstring error = L"stale";
+	DynamicsCommand config;
+	h.expect(!DynamicsCommand::parse(L"Preamp", L"-3 dB", config, &error) && error.empty(), "a foreign command has no error");
 }
 
 TEST_CASE(DynamicsTests, immediateRelease)

@@ -8,6 +8,26 @@
 #include "DynamicsFilter.h"
 #include "FilterFactoryRegistry.h"
 
+#include "engine/FilterEngine.h"
+
+#include <algorithm>
+#include <cmath>
+
+std::vector<std::wstring> DynamicsFilter::initialize(float sampleRate, unsigned, std::vector<std::wstring> channelNames)
+{
+	// The share of the way to the peak that the detector covers in one sample.
+	const auto coefficient = [sampleRate](double ms) {
+		return ms == 0 ? 1.0 : -std::expm1(-1000.0 / (sampleRate * ms));
+	};
+	channels = channelNames.size();
+	threshold = std::pow(10.0, config.levelDb / 20.0);
+	exponent = 1.0 - 1.0 / config.ratio;
+	attack = config.limiter ? 1.0 : coefficient(config.attackMs);
+	release = coefficient(config.releaseMs);
+	envelope = 0;
+	return channelNames;
+}
+
 #pragma AVRT_CODE_BEGIN
 void DynamicsFilter::process(double** output, double** input, unsigned frameCount)
 {
@@ -47,11 +67,13 @@ LineOutcome DynamicsFilterFactory::createFilter(const std::wstring&, std::wstrin
 	if (command != L"Compressor" && command != L"Limiter")
 		return LineOutcome::notMine();
 	DynamicsCommand config;
-	if (!DynamicsCommand::parse(command, parameters, config))
-		return LineOutcome::malformed(command == L"Limiter"
-			? L"Expected Ceiling <level> dB [Release <ms> ms]. Release must be nonnegative (default 70 ms)."
-			: L"Expected Threshold <level> dB [Ratio <ratio>] [Attack <ms> ms] [Release <ms> ms]. "
-			  L"Ratio must be at least 1 and times nonnegative (defaults 3, 3 ms, 120 ms).");
+	std::wstring error;
+	if (!DynamicsCommand::parse(command, parameters, config, &error))
+		return LineOutcome::malformed(error);
+	// The analysis sends one impulse through the configuration. Turned down by
+	// these filters it would show every frequency lower than it is played.
+	if (engine() != nullptr && engine()->isAnalysisMode())
+		return LineOutcome::consumed();
 	return LineOutcome::produced(singleFilter(makeFilter<DynamicsFilter>(config)));
 }
 

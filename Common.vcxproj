@@ -461,6 +461,7 @@
     <ClCompile Include="filters\SendLink.cpp" />
     <ClCompile Include="filters\DitherCommand.cpp" />
     <ClCompile Include="filters\DitherFilter.cpp" />
+    <ClCompile Include="filters\DynamicsCommand.cpp" />
     <ClCompile Include="filters\DynamicsFilter.cpp" />
     <ClCompile Include="filters\DitherFilterFactory.cpp" />
     <ClCompile Include="filters\dither\AirwindowsDither.cpp" />
