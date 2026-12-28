@@ -41,6 +41,7 @@ void EngineParser::reinitialize()
 void EngineParser::beginLoad()
 {
 	parser->ClearVar();
+	reportedUnset.clear();
 }
 
 void EngineParser::defineConst(const std::wstring& name, const mup::Value& value)
@@ -51,6 +52,18 @@ void EngineParser::defineConst(const std::wstring& name, const mup::Value& value
 void EngineParser::defineFunction(mup::ICallback* function)
 {
 	parser->DefineFun(function);
+}
+
+std::vector<std::wstring> EngineParser::takeUnsetVariables()
+{
+	std::vector<std::wstring> unset;
+	for (const auto& [name, token] : parser->GetVar())
+	{
+		mup::IValue* const value = token->AsIValue();
+		if (value != nullptr && value->GetType() == 'v' && reportedUnset.insert(name).second)
+			unset.push_back(name);
+	}
+	return unset;
 }
 
 mup::Value EngineParser::evaluate(const std::wstring& expression)

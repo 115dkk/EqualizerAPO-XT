@@ -81,6 +81,7 @@
     <ClCompile Include="ChildApoTests.cpp" />
     <ClCompile Include="..\..\EqualizerAPO\ChildApo.cpp" />
     <ClCompile Include="..\..\services\windows\EngineOptionChange.cpp" />
+    <ClCompile Include="CheckLoadTests.cpp" />
     <ClCompile Include="ConfigLoadTests.cpp" />
     <ClCompile Include="ConfigurationFileReaderTests.cpp" />
     <ClCompile Include="DeviceApoInfoTests.cpp" />

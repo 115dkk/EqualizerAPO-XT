@@ -63,6 +63,9 @@
     <ClCompile Include="SampleIoTests.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="CheckLoadTests.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="ConfigLoadTests.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>

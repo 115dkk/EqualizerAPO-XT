@@ -145,6 +145,7 @@ void FilterEngine::initialize(const EngineSetup& setup)
 		this->outputPcmBits = setup.outputPcmBits;
 		this->sharedModeEndpoint = setup.sharedModeEndpoint;
 		this->host = setup.host;
+		this->checkLoad = setup.check;
 		this->sendNamePrefix = setup.sendNamePrefix;
 		this->deviceName = setup.deviceName;
 		this->connectionName = setup.connectionName;
@@ -250,7 +251,7 @@ void FilterEngine::initialize(const EngineSetup& setup)
 		// behavior rather than fading in from the seeded empty configuration.
 		if (loaded)
 			transitionCounter = transitionLength;
-		if (!notificationWorker.joinable() && customPath.empty())
+		if (!notificationWorker.joinable() && customPath.empty() && !checkLoad)
 		{
 			notificationWorker = thread(notificationThread, this);
 			TraceF(L"Successfully created directory change notification thread for %s and its subtree", configPath.c_str());

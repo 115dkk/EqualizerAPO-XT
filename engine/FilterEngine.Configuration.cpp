@@ -21,6 +21,7 @@
 #include "text/WideString.h"
 #include <cmath>
 #include <sstream>
+#include <filesystem>
 #include <fstream>
 #include <algorithm>
 #include <exception>
@@ -145,17 +146,17 @@ bool FilterEngine::hasIfGate() const
 
 bool FilterEngine::ifGatesOpen() const
 {
-	return load.gates.allIfOpen();
+	return isCheckLoad() || load.gates.allIfOpen();
 }
 
 bool FilterEngine::ifGateParentOpen() const
 {
-	return load.gates.parentIfOpen();
+	return isCheckLoad() || load.gates.parentIfOpen();
 }
 
 bool FilterEngine::ifBranchTaken() const
 {
-	return hasIfGate() && load.gates.ifGates.back().branchTaken;
+	return !isCheckLoad() && hasIfGate() && load.gates.ifGates.back().branchTaken;
 }
 
 void FilterEngine::setObjectFeedRequestHandler(std::function<void(bool)> handler)
@@ -402,7 +403,11 @@ uint32_t FilterEngine::loadConfigFile(const wstring& path)
 	TraceF(L"Loading configuration from %s", path.c_str());
 
 	ConfigurationFileReader::ReadResult result;
-	if (configReadRetryPolicy != nullptr)
+	if (replacedForCheck(path))
+	{
+		result.stream << checkLoad->replacedBytes;
+	}
+	else if (configReadRetryPolicy != nullptr)
 	{
 		result = ConfigurationFileReader::readWithRetryResult(path, configChannel.shutdownHandle(),
 			configReadDeadlineMilliseconds, *configReadRetryPolicy);
@@ -426,10 +431,26 @@ ConfigFileReference::Target FilterEngine::judgeIncludedFile(const wstring& confi
 	return ConfigurationFileReader::judgeWithRetry(configPath, written, configChannel.shutdownHandle());
 }
 
+bool FilterEngine::replacedForCheck(const wstring& path) const
+{
+	if (!isCheckLoad() || checkLoad->replacedPath.empty())
+		return false;
+	const std::filesystem::path read(path);
+	const std::filesystem::path replaced(checkLoad->replacedPath);
+	std::error_code error;
+	// By name too: the file that is about to be saved may not exist yet.
+	return read.lexically_normal() == replaced.lexically_normal()
+		|| std::filesystem::equivalent(read, replaced, error);
+}
+
 void FilterEngine::loadConfigFile(JudgedPath path)
 {
-	stringstream bytes = ConfigurationFileReader::read(path);
 	const wstring name = path.path();
+	stringstream bytes;
+	if (replacedForCheck(name))
+		bytes << checkLoad->replacedBytes;
+	else
+		bytes = ConfigurationFileReader::read(path);
 	// The handles kept the judged file and its folders in place until the
 	// bytes were read; nothing reads the file by name afterwards. Held through
 	// the parse below, they stayed open while every filter in the file was set
@@ -483,12 +504,28 @@ void FilterEngine::loadConfigStream(const wstring& path, stringstream inputStrea
 		{
 			load.traceLine++;
 
+			ConfigLineFacts facts;
+			const bool reportsLine = isCheckLoad() && traceSink != nullptr && !text::trim(line).empty();
+			if (reportsLine)
+			{
+				facts.file = load.traceFile;
+				facts.line = load.traceLine;
+				facts.source = line;
+				facts.channelNames = load.routing.allChannelNames();
+				facts.selection = load.routing.currentChannelNames();
+			}
+
 			const size_t pos = line.find(L':');
 			if (pos == wstring::npos)
+			{
+				if (reportsLine)
+					traceSink->addLine(facts);
 				continue;
+			}
 
 			wstring key = text::trim(line.substr(0, pos));
 			wstring value = line.substr(pos + 1);
+			LineOutcome::Kind lineKind = LineOutcome::Kind::NotMine;
 
 			// Factories may normalize parameters in place before returning NotMine;
 			// later factories deliberately receive that rewritten text. The engine
@@ -497,7 +534,7 @@ void FilterEngine::loadConfigStream(const wstring& path, stringstream inputStrea
 			for (auto it = factories.cbegin(); it != factories.cend(); it++)
 			{
 				IFilterFactory* factory = it->get();
-				if (!load.gates.allows(factory->gateBoundary()))
+				if (!isCheckLoad() && !load.gates.allows(factory->gateBoundary()))
 				{
 					if (!key.empty() && key[0] != L'#')
 					{
@@ -525,6 +562,7 @@ void FilterEngine::loadConfigStream(const wstring& path, stringstream inputStrea
 					reportParseError(key, text::fromUtf8(e.what()));
 				}
 
+				lineKind = outcome.kind;
 				if (outcome.kind == LineOutcome::Kind::NotMine)
 					continue;
 				if (outcome.kind == LineOutcome::Kind::Malformed)
@@ -532,6 +570,18 @@ void FilterEngine::loadConfigStream(const wstring& path, stringstream inputStrea
 				else if (outcome.kind == LineOutcome::Kind::Produced)
 					addFilters(move(outcome.filters));
 				break;
+			}
+
+			if (reportsLine)
+			{
+				facts.command = key;
+				facts.parameters = value;
+				facts.outcome = lineKind == LineOutcome::Kind::Produced ? ConfigLineFacts::Outcome::Produced
+					: lineKind == LineOutcome::Kind::Malformed ? ConfigLineFacts::Outcome::Malformed
+					: lineKind == LineOutcome::Kind::Consumed ? ConfigLineFacts::Outcome::Consumed
+					: ConfigLineFacts::Outcome::Unclaimed;
+				facts.unsetVariables = parser.takeUnsetVariables();
+				traceSink->addLine(facts);
 			}
 		}
 
@@ -571,6 +621,14 @@ void FilterEngine::addFilters(FilterVector filters)
 			? vector<wstring>() : filter->getNamedChannels(load.routing.currentChannelNames());
 		ChannelRoutingPlan::Entry entry = load.routing.enter(allChannels, namedChannels);
 		filterInfo->inChannels = move(entry.inChannels);
+
+		if (isCheckLoad())
+		{
+			// Only the names go on to the next line; the filter is dropped here.
+			load.routing.leave(filter->resultingChannels(entry.initializeWith), filterInfo->inPlace,
+				filter->getSelectChannels());
+			continue;
+		}
 
 		vector<wstring> newChannelNames;
 		try

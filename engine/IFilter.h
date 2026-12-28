@@ -64,6 +64,12 @@ public:
 	// builds new filter objects instead of re-initializing the old ones. Callers
 	// must not initialize an existing filter again.
 	virtual std::vector<std::wstring> initialize(float sampleRate, unsigned maxFrameCount, std::vector<std::wstring> channelNames) = 0;
+	// The names initialize() returns for channelNames, without setting anything
+	// up. A check load (EngineSetup::check) asks this in place of calling
+	// initialize(), which may read impulse responses, load plug-ins and start
+	// threads. A filter whose initialize() returns other names than it was given
+	// overrides this and takes its answer from here, so the two cannot differ.
+	virtual std::vector<std::wstring> resultingChannels(const std::vector<std::wstring>& channelNames) const {return channelNames;}
 	// frameCount never exceeds the maxFrameCount passed to initialize(); the
 	// engine bypasses a host block that violates this contract (audit #467 TD-10).
 	virtual void process(double** output, double** input, unsigned frameCount) = 0;

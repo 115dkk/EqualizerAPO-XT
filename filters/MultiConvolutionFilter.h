@@ -60,6 +60,7 @@ public:
 	bool getAllChannels() override {return true;}
 	bool getInPlace() override {return false;}
 	std::vector<std::wstring> initialize(float sampleRate, unsigned maxFrameCount, std::vector<std::wstring> channelNames) override;
+	std::vector<std::wstring> resultingChannels(const std::vector<std::wstring>& channelNames) const override;
 	void process(double** output, double** input, unsigned frameCount) override;
 	void reportLatency(const std::vector<unsigned>& input, std::vector<unsigned>& output) const override;
 

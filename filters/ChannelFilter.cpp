@@ -60,6 +60,11 @@ vector<wstring> ChannelFilter::initialize(float sampleRate, unsigned maxFrameCou
 	return selectedChannelNames;
 }
 
+vector<wstring> ChannelFilter::resultingChannels(const vector<wstring>& channelNames) const
+{
+	return ChannelCommand::resolveSelection(words, channelNames, false);
+}
+
 #pragma AVRT_CODE_BEGIN
 void ChannelFilter::process(double** output, double** input, unsigned frameCount)
 {

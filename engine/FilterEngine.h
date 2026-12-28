@@ -79,6 +79,21 @@ private:
 	EngineHost value;
 };
 
+// Asks for a check load: the engine reads the configuration with its own
+// factories and reports what each line came to, and stops before anything
+// runs. No filter is initialized, no plug-in is loaded, and no impulse response
+// is read. Every Device, If and Stage gate stays open, because a line for
+// another device or stage has to be checked too. The engine is of no use for
+// processing afterwards. ConfigCheck is the reader (docs/adr/0004).
+struct ConfigCheckLoad
+{
+	// The bytes to read in place of one file's, wherever the load comes to that
+	// file: what is about to be saved there. No file is replaced when the path
+	// is empty.
+	std::wstring replacedPath;
+	std::string replacedBytes;
+};
+
 // Everything initialize() needs, in one value (audit #250 A6). The old shape
 // was three calls whose ordering lived only in comments (setPreMix and
 // setDeviceInfo before initialize) and whose adjacent same-typed parameters
@@ -130,6 +145,8 @@ struct EngineSetup
 	// ManageProcessorMinimum / EfficiencyCoreProcessing from the registry.
 	std::optional<bool> manageProcessorMinimum;
 	std::optional<bool> efficiencyCoreProcessing;
+	// Set for a check load, which needs customPath.
+	std::optional<ConfigCheckLoad> check;
 };
 
 #pragma AVRT_VTABLES_BEGIN
@@ -202,6 +219,7 @@ public:
 	// The APO itself, or a host measuring in its place (EngineSetup::sharedModeEndpoint).
 	bool actsAsSharedModeEndpoint() const {return host == EngineHost::Apo || sharedModeEndpoint;}
 	EngineHost getHost() const {return host;}
+	bool isCheckLoad() const {return checkLoad.has_value();}
 	const std::wstring& getSendNamePrefix() const {return sendNamePrefix;}
 	const std::wstring& getDeviceName() const {return deviceName;}
 	const std::wstring& getConnectionName() const {return connectionName;}
@@ -297,6 +315,7 @@ private:
 	using FilterConfigurationPtr = std::unique_ptr<FilterConfiguration, FilterConfigurationDeleter>;
 
 	void addFilters(FilterVector filters);
+	bool replacedForCheck(const std::wstring& path) const;
 	static void notificationThread(FilterEngine* engine);
 	void finishTransitionIfReady();
 	// The single choreography behind the four public process() overloads;
@@ -314,6 +333,7 @@ private:
 	unsigned outputPcmBits = 0;
 	bool sharedModeEndpoint = false;
 	EngineHost host = EngineHost::Test;
+	std::optional<ConfigCheckLoad> checkLoad;
 	std::wstring sendNamePrefix = L"Local\\EAPO.Send.";
 	std::wstring deviceName;
 	std::wstring connectionName;
