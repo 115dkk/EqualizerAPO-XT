@@ -196,8 +196,8 @@ Describe "Invoke-EditorOffscreenTest.ps1 planning" {
 
     It "keeps the switch and move latency budgets" {
         $switch = PlanFor "skin-switch"
-        $switch.ExtraEnv["EAPO_SWITCH_WARN_MS"] | Should -Be "2500"
-        $switch.ExtraEnv["EAPO_SWITCH_LIMIT_MS"] | Should -Be "5000"
+        $switch.ExtraEnv["EAPO_SWITCH_ROW_WARN_MS"] | Should -Be "10"
+        $switch.ExtraEnv["EAPO_SWITCH_ROW_LIMIT_MS"] | Should -Be "20"
         $move = PlanFor "card-move"
         $move.ExtraEnv["EAPO_MOVE_WARN_MS"] | Should -Be "250"
         $move.ExtraEnv["EAPO_MOVE_LIMIT_MS"] | Should -Be "1000"

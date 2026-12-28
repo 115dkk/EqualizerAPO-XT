@@ -81,12 +81,14 @@ $gates = @{
     }
     "skin-switch" = [pscustomobject]@{
         Arguments  = @("--skin-switch-test")
-        # Keep the measured 100+ row card rebuild within a useful regression
-        # budget (see the historical notes in git for the 8s -> 5s tightening).
+        # Milliseconds for each row of the document, which gets six more rows
+        # with every new command. Hosted runners take 6.5 to 13.7 ms per row:
+        # a fixed 5 s, set when the document had about 140 rows, failed a slow
+        # one at 372 rows.
         ExtraEnv   = @{
             QT_FORCE_STDERR_LOGGING = "1"
-            EAPO_SWITCH_WARN_MS     = "2500"
-            EAPO_SWITCH_LIMIT_MS    = "5000"
+            EAPO_SWITCH_ROW_WARN_MS  = "10"
+            EAPO_SWITCH_ROW_LIMIT_MS = "20"
         }
         LogPath    = Join-Path $WorkspaceRoot "skin-switch-test.log"
         PostChecks = @()
