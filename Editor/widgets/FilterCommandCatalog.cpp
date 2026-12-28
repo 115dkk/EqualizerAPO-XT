@@ -107,6 +107,9 @@ const QList<CommandEntry>& commands()
 		{ "LoudnessCorrection", "loudness", "LOUD", "#eab308", "loudness", false, true,
 		  QT_TRANSLATE_NOOP("FilterCardModel", "Loudness"),
 		  QT_TRANSLATE_NOOP("FilterPickerView", "Compensates hearing at low listening levels") },
+		{ "LinkwitzTransform", "linkwitz", "LT", "#0ea5e9", "eq-lowpass", false, true,
+		  QT_TRANSLATE_NOOP("FilterCardModel", "Linkwitz transform"),
+		  QT_TRANSLATE_NOOP("FilterPickerView", "Moves a speaker's bass resonance down to extend the low end") },
 		{ "SubwooferRouting", "subwooferrouting", "SUB", "#84cc16", "subwoofer-routing", false, false,
 		  QT_TRANSLATE_NOOP("FilterCardModel", "Subwoofer routing"),
 		  QT_TRANSLATE_NOOP("FilterPickerView", "Applies crossover filtering and routes bass and source LFE per speaker group") },
@@ -296,6 +299,9 @@ const QList<TemplateEntry>& pickerTemplates()
 		{ QT_TRANSLATE_NOOP("LoudnessCorrectionFilterGUIFactory", "Loudness correction"), "LoudnessCorrectionFilterGUIFactory",
 		  "LoudnessCorrection: State 1 ReferenceLevel 0 ReferenceOffset 0 Attenuation 1.0", TemplateKind::Literal,
 		  QT_TRANSLATE_NOOP("LoudnessCorrectionFilterGUIFactory", "Advanced filters"), "LoudnessCorrectionFilterGUIFactory" },
+		{ QT_TRANSLATE_NOOP("LinkwitzTransformFilterGUIFactory", "Linkwitz transform"), "LinkwitzTransformFilterGUIFactory",
+		  "LinkwitzTransform: f0 50 Q0 0.7 fp 30 Qp 0.7", TemplateKind::Literal,
+		  QT_TRANSLATE_NOOP("LinkwitzTransformFilterGUIFactory", "Advanced filters"), "LinkwitzTransformFilterGUIFactory" },
 		// Effects. Every row has the catalogue's own section context: the
 		// pickers group by the translated text, so one section must be one
 		// string.

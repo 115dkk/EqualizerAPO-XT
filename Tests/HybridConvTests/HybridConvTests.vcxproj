@@ -104,6 +104,7 @@
     <ClCompile Include="IfCommandTests.cpp" />
     <ClCompile Include="IIRCommandTests.cpp" />
     <ClCompile Include="IncludeCommandTests.cpp" />
+    <ClCompile Include="LinkwitzTransformCommandTests.cpp" />
     <ClCompile Include="LoudnessCorrectionCommandTests.cpp" />
     <ClCompile Include="StageCommandTests.cpp" />
     <ClCompile Include="VSTPluginCommandTests.cpp" />
