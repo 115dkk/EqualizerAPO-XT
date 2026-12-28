@@ -6,7 +6,8 @@
 
 #pragma once
 
-#include <algorithm>
+#include "parser/NumericText.h"
+#include "text/WideString.h"
 #include <cmath>
 #include <iomanip>
 #include <locale>
@@ -21,35 +22,60 @@ struct DynamicsCommand
 	double attackMs = 3;
 	double releaseMs = 120;
 
-	static bool parse(const std::wstring& command, std::wstring parameters, DynamicsCommand& result)
+	static bool parse(const std::wstring& command, const std::wstring& parameters, DynamicsCommand& result)
 	{
 		if (command != L"Compressor" && command != L"Limiter")
 			return false;
 
-		std::replace(parameters.begin(), parameters.end(), L',', L'.');
-		std::wistringstream in(parameters);
+		std::wistringstream in(numeric_text::normalizeDecimalComma(parameters));
 		in.imbue(std::locale::classic());
-		auto token = [&](const wchar_t* expected) {
-			std::wstring word;
-			return (in >> word) && word == expected;
+		auto unit = [&](const wchar_t* expected) {
+			std::wstring suffix;
+			return (in >> suffix) && text::toLower(suffix) == expected;
 		};
-		auto number = [&](double& value, double low, double high) {
-			return (in >> value) && std::isfinite(value) && value >= low && value <= high;
+		auto number = [&](double& value) {
+			return (in >> value) && std::isfinite(value);
 		};
 
 		DynamicsCommand parsed;
 		parsed.limiter = command == L"Limiter";
-		if (!token(parsed.limiter ? L"Ceiling" : L"Threshold")
-			|| !number(parsed.levelDb, -96, 0) || !token(L"dB"))
+		if (parsed.limiter)
+			parsed.releaseMs = 70;
+		std::wstring key;
+		if (!(in >> key) || key != (parsed.limiter ? L"Ceiling" : L"Threshold")
+			|| !number(parsed.levelDb) || !unit(L"db"))
 			return false;
-		if (!parsed.limiter && (!token(L"Ratio") || !number(parsed.ratio, 1, 100)
-			|| !token(L"Attack") || !number(parsed.attackMs, 0, 1000) || !token(L"ms")))
+		// Positive levels are valid before a later attenuation in the float chain.
+		const double linear = std::pow(10.0, parsed.levelDb / 20.0);
+		if (!std::isfinite(linear) || linear <= 0)
 			return false;
-		if (!token(L"Release") || !number(parsed.releaseMs, 1, 5000) || !token(L"ms"))
-			return false;
-		in >> std::ws;
-		if (!in.eof())
-			return false;
+
+		bool hasRatio = false;
+		bool hasAttack = false;
+		bool hasRelease = false;
+		while (in >> key)
+		{
+			if (!parsed.limiter && key == L"Ratio" && !hasRatio)
+			{
+				if (!number(parsed.ratio) || parsed.ratio < 1)
+					return false;
+				hasRatio = true;
+			}
+			else if (!parsed.limiter && key == L"Attack" && !hasAttack)
+			{
+				if (!number(parsed.attackMs) || parsed.attackMs < 0 || !unit(L"ms"))
+					return false;
+				hasAttack = true;
+			}
+			else if (key == L"Release" && !hasRelease)
+			{
+				if (!number(parsed.releaseMs) || parsed.releaseMs < 0 || !unit(L"ms"))
+					return false;
+				hasRelease = true;
+			}
+			else
+				return false;
+		}
 		result = parsed;
 		return true;
 	}

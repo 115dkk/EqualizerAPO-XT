@@ -35,11 +35,39 @@ TEST_CASE(DynamicsTests, syntax)
 	h.expect(config.serialize() == L"Threshold -16.5 dB Ratio 3 Attack 0 ms Release 120 ms", "canonical compressor");
 	h.require(DynamicsCommand::parse(L"Limiter", L"Ceiling -3 dB Release 70 ms", config), "parse limiter");
 	h.expect(config.serialize() == L"Ceiling -3 dB Release 70 ms", "canonical limiter");
-	for (const auto* bad : {L"Ceiling 1 dB Release 70 ms", L"Ceiling nan dB Release 70 ms",
-		L"Ceiling -3 dB Release 0 ms", L"Ceiling -3 dB Release 70 ms extra", L"Ceiling -3 dB"})
+	h.require(DynamicsCommand::parse(L"Limiter", L"Ceiling -3 dB", config), "ceiling alone");
+	h.expect(config.releaseMs == 70, "limiter template release");
+	h.require(DynamicsCommand::parse(L"Compressor", L"Threshold +2,5 DB", config), "threshold alone");
+	h.expect(config.serialize() == L"Threshold 2.5 dB Ratio 3 Attack 3 ms Release 120 ms", "compressor defaults");
+	h.require(DynamicsCommand::parse(L"Limiter", L"Ceiling +1 db Release 0 MS", config), "positive ceiling and immediate release");
+	h.expect(config.levelDb == 1 && config.releaseMs == 0, "retain explicit zero");
+	h.require(DynamicsCommand::parse(L"Compressor", L"Threshold -10 Db Release 0,25 mS", config), "release alone");
+	h.expect(config.ratio == 3 && config.attackMs == 3 && config.releaseMs == .25, "fractional release");
+	h.require(DynamicsCommand::parse(L"Compressor", L"Threshold -10 dB Attack 2 ms", config), "attack alone");
+	h.expect(config.attackMs == 2 && config.releaseMs == 120, "omitted release resets to default");
+	for (const auto* bad : {L"Ceiling nan dB", L"Ceiling 1e999 dB", L"Ceiling -3 dB Release -1 ms",
+		L"Ceiling -3 dB Release 70 ms extra", L"Ceiling -3 dB Release", L"Ceiling -3 dB Ratio 2",
+		L"Ceiling -3 dB Release 1 ms Release 2 ms", L"Ceiling -3 dB Release 1 s"})
 		h.expect(!DynamicsCommand::parse(L"Limiter", bad, config), "reject invalid limiter");
+	for (const auto* bad : {L"Threshold 0 dB Ratio 0.99", L"Threshold 0 dB Attack -1 ms",
+		L"Threshold 0 dB Release -0.1 ms", L"Threshold 0 dB Attack inf ms", L"Threshold 0 dB Knee 1"})
+		h.expect(!DynamicsCommand::parse(L"Compressor", bad, config), "reject invalid compressor");
 	h.expect(!DynamicsCommand::parse(L"Compressor", L"Threshold -16 dB Ratio 0 Attack 3 ms Release 120 ms", config),
 		"reject zero ratio");
+}
+
+TEST_CASE(DynamicsTests, immediateRelease)
+{
+	test::HarnessAccess h;
+	DynamicsCommand config;
+	h.require(DynamicsCommand::parse(L"Limiter", L"Ceiling +3 dB Release 0 ms", config), "zero release");
+	DynamicsFilter filter(config);
+	filter.initialize(48000, 3, {L"C"});
+	double mono[] = {2, 1.1, .25};
+	double* channels[] = {mono};
+	filter.process(channels, channels, 3);
+	h.expect(std::abs(mono[0] - std::pow(10.0, 3.0 / 20.0)) < 1e-12, "limit above full scale");
+	h.expect(mono[1] == 1.1 && mono[2] == .25, "immediate release restores gain on the next sample");
 }
 
 TEST_CASE(DynamicsTests, linkedImpulse)
@@ -60,10 +88,11 @@ TEST_CASE(DynamicsTests, linkedImpulse)
 	h.expect(std::abs(b[2] - .05) < 1e-12 && b[3] == 0, "linked gain preserves balance");
 	h.expect(a[3] > .0005 && a[3] < .01, "release persists past impulse");
 
-	filter.initialize(48000, 6, {L"L", L"R"});
-	filter.process(input, input, 3);
+	DynamicsFilter split(config);
+	split.initialize(48000, 6, {L"L", L"R"});
+	split.process(input, input, 3);
 	double* tail[] = {left + 3, right + 3};
-	filter.process(tail, tail, 3);
+	split.process(tail, tail, 3);
 	for (int i = 0; i < 6; ++i)
 		h.expect(left[i] == a[i] && right[i] == b[i], "in-place split blocks match uninterrupted output");
 }

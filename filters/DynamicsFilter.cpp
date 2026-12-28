@@ -25,7 +25,7 @@ void DynamicsFilter::process(double** output, double** input, unsigned frameCoun
 		if (peak >= envelope)
 			envelope = attack == 1.0 ? peak : envelope + attack * (peak - envelope);
 		else
-			envelope += release * (peak - envelope);
+			envelope = release == 1.0 ? peak : envelope + release * (peak - envelope);
 		if (envelope < 1e-30)
 			envelope = 0;
 
@@ -49,8 +49,9 @@ LineOutcome DynamicsFilterFactory::createFilter(const std::wstring&, std::wstrin
 	DynamicsCommand config;
 	if (!DynamicsCommand::parse(command, parameters, config))
 		return LineOutcome::malformed(command == L"Limiter"
-			? L"Expected Ceiling [-96..0] dB Release [1..5000] ms"
-			: L"Expected Threshold [-96..0] dB Ratio [1..100] Attack [0..1000] ms Release [1..5000] ms");
+			? L"Expected Ceiling <level> dB [Release <ms> ms]. Release must be nonnegative (default 70 ms)."
+			: L"Expected Threshold <level> dB [Ratio <ratio>] [Attack <ms> ms] [Release <ms> ms]. "
+			  L"Ratio must be at least 1 and times nonnegative (defaults 3, 3 ms, 120 ms).");
 	return LineOutcome::produced(singleFilter(makeFilter<DynamicsFilter>(config)));
 }
 

@@ -14,23 +14,40 @@ sample across those channels drives a shared gain, so a peak on the left
 also lowers the right by the same factor. Each filter has its own detector.
 Neither filter buffers samples or adds lookahead.
 
+Only the threshold or ceiling is required. These shorter lines produce
+the same settings as the examples above.
+
+```text
+Compressor: Threshold -16 dB
+Limiter: Ceiling -3 dB
+```
+
+Write the level first, then add any optional fields in any order, once each.
+Units are case-insensitive. Both decimal points and decimal commas work.
+Positive dB levels are valid in the floating-point chain. For example, a
+limiter can precede a negative preamp that brings the signal below full scale.
+Use finite values. The level must convert to a finite, positive linear gain.
+
 ## Compressor
 
-The threshold runs from −96 to 0 dBFS. The ratio runs from 1 to 100.
+The ratio must be at least 1 and defaults to 3.
 At 3:1 a steady level 12 dB above threshold settles 4 dB above it.
-There is no automatic makeup gain. Attack (0–1000 ms) controls how quickly
+There is no automatic makeup gain. Attack (default 3 ms) controls how quickly
 the detector follows a rising peak. Set it to zero for an immediate response.
 A nonzero attack lets short peaks through.
 
 ## Limiter
 
-Set the ceiling between −96 and 0 dBFS. The detector rises immediately.
+The detector rises immediately when the signal exceeds the ceiling.
 Place this filter last if subsequent gain or mixing would exceed the ceiling.
 It limits sample peaks. Inter-sample peaks and clipping earlier in the
 signal chain are outside its scope.
 
-For both commands, release (1–5000 ms) controls how quickly the detector
-falls after a peak. Attack and release are one-pole time constants on linear
+## Timing
+
+Release controls how quickly the detector falls after a peak. It defaults
+to 120 ms for the compressor and 70 ms for the limiter. Both attack and
+release accept nonnegative times, including fractions of a millisecond.
+Zero means an immediate response. Positive times are one-pole time constants on linear
 amplitude. The detector covers about 63% of a step in one time constant.
-Very short release times can distort low frequencies. Use the parameter
-order and units shown above.
+Very short release times can distort low frequencies.
