@@ -123,6 +123,24 @@ TEST_CASE(BiQuadCommandTests, testTraceNotesAreAppendedInLogOrder)
 		"the Adding note follows it with the original text");
 }
 
+TEST_CASE(BiQuadCommandTests, testShelfSlopeAboveRbjMaximumIsClamped)
+{
+	wstring parameters = L"ON LSC 24 dB Fc 200 Hz Gain 3 dB";
+	BiQuadCommand command;
+	wstring error;
+	vector<wstring> notes;
+	harness.require(BiQuadCommand::parse(L"Filter", parameters, command, error, &notes),
+		"the parser accepts a low shelf with a 24 dB slope");
+	harness.expectTrue(error.empty(), "a slope above 12 dB is clamped, not rejected");
+	harness.expectNear(command.bandwidthOrQOrS, 1.0, 1e-12,
+		"the parser clamps the slope to the RBJ maximum of 12 dB before converting to S");
+	harness.requireEqual(notes.size(), (size_t)2, "the clamping adds its note before the Adding note");
+	harness.expectTrue(notes[0] == L"Clamping slope for filter of type low-shelf to the RBJ maximum of 12 dB",
+		"the clamping note names the filter type and the maximum");
+	harness.expectTrue(notes[1].find(L"Adding low-shelf filter") == 0,
+		"the Adding note follows it with the original text");
+}
+
 TEST_CASE(BiQuadCommandTests, testFactoryWritesCollectedTraceNotes)
 {
 	LineOutcome outcome;

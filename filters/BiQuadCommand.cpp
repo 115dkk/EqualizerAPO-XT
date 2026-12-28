@@ -369,8 +369,21 @@ bool BiQuadCommand::parse(const wstring& command, wstring& parameters,
 	else if (type == BiQuad::LOW_SHELF || type == BiQuad::HIGH_SHELF)
 	{
 		if (isBandwidthOrS)
+		{
+			// Ported from evoeram/equalizerAPO64 e3d0eaf0: the sqrt argument
+			// (A + 1/A)*(1/S - 1) + 2 in BiQuad::BiQuad is only non-negative for
+			// 0 < S <= 1 (0 < slope <= 12 dB); above that the shelf coefficients
+			// become NaN and the filter silently outputs garbage. Slopes at or
+			// below 0 dB were rejected above, so only the upper bound remains.
+			if (bandwidthOrQOrS > 12.0)
+			{
+				appendTraceNote(traceNotes, wstring(L"Clamping slope for filter of type ")
+					+ typeDescription + L" to the RBJ maximum of 12 dB");
+				bandwidthOrQOrS = 12.0;
+			}
 			// Maximum S is 1 for 12 dB
 			bandwidthOrQOrS /= 12.0;
+		}
 		if (typeString[typeString.length() - 1] != L'C')
 			isCornerFreq = true;
 	}
