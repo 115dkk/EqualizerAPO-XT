@@ -38,11 +38,11 @@ $qtApps = @("Editor", "DeviceSelector", "BenchmarkApp")
 # with the diagnose script. Neither was in the installed program folder
 # (audit #467, maintainer question 11), so they ship under tools\.
 $supportScripts = @("tools\Repair-EqualizerAPO.ps1", "tools\Diagnose-EqualizerAPO.ps1")
-# What ConfigCheck.exe makes the Claude Code plug-in from, shipped beside it as
-# claude-plugin\ (issue #642). Without it "ConfigCheck claude-plugin" fails on
-# the user's machine, so its files are named here and a miss is an error.
+# The command reference of this version, which the Claude plug-in reads through
+# programs\eqapo-xt.exe (issue #642). The plug-in itself comes from the
+# repository. The path is the one version 2.119 shipped it at.
 $claudePluginFolder = "ConfigCheck\claude-plugin"
-$claudePluginFiles = @("plugin.json", "README.md", "hooks\hooks.json", "skills\config\SKILL.md", "skills\config\reference.md")
+$claudePluginFiles = @("skills\config\reference.md")
 # Everything the Qt build leaves in release\ that is not part of the program:
 # object files and symbols, and the precompiled headers, moc/rcc sources and
 # their headers that qmake writes next to the executable. From v2.38.0 to

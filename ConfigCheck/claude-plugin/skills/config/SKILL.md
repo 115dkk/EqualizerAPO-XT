@@ -5,20 +5,21 @@ description: Write, change, check or explain configurations for Equalizer APO an
 
 # Equalizer APO XT configurations
 
-A configuration is a text file of lines in the form `Command: parameters`. The engine is forgiving: it passes over most mistakes without a message and without effect, and a line that half works sounds wrong with no trace of why. Do not write this syntax from memory or by analogy with other equalizers. Use what is below and in [reference.md](reference.md); a command that is in neither does not exist.
+A configuration is a text file of lines in the form `Command: parameters`. The engine is forgiving: it passes over most mistakes without a message and without effect, and a line that half works sounds wrong with no trace of why. Do not write this syntax from memory or by analogy with other equalizers. Use what is below and the command reference; a command that is in neither does not exist.
 
 ## Before you write
 
-1. Run `"@CONFIG_CHECK@" info` (in PowerShell with `& ` in front). It prints the configuration folder and the devices on this computer.
-2. Read `config.txt` there and the files it includes. They are the user's setup; keep what you were not asked to change.
-3. **Saving is applying.** The engine reloads `config.txt` and every included file the moment it is saved, while sound is playing. Never raise the level by surprise: put a negative `Preamp:` in front of filters that boost, at least as large as the highest total boost.
+1. Run `"${CLAUDE_PLUGIN_ROOT}/programs/eqapo-xt.exe" info` (in PowerShell with `& ` in front). It prints the configuration folder and the devices on this computer.
+2. Run `"${CLAUDE_PLUGIN_ROOT}/programs/eqapo-xt.exe" reference`. It prints every command that the installed version knows. If it cannot run here or says that the equalizer is not installed, read [reference.md](reference.md) instead, which describes the newest version, and tell the user that nothing was checked.
+3. Read `config.txt` there and the files it includes. They are the user's setup; keep what you were not asked to change.
+4. **Saving is applying.** The engine reloads `config.txt` and every included file the moment it is saved, while sound is playing. Never raise the level by surprise: put a negative `Preamp:` in front of filters that boost, at least as large as the highest total boost.
 
 Put a new correction into a file of its own in the configuration folder and add one `Include:` line to `config.txt`. That is easy to switch off: the user puts `#` in front of the line.
 
 ## While you write
 
 - A hook checks what Write and Edit are about to save with the engine itself. If it refuses a file that is playing, nothing was saved: correct the lines it names and save the whole change again. Make edits that belong together, such as `If:` and its `EndIf:`, in one save.
-- After a shell command or a script wrote a configuration, run `"@CONFIG_CHECK@" check <file>` yourself. The hook sees only some of those.
+- After a shell command or a script wrote a configuration, run `"${CLAUDE_PLUGIN_ROOT}/programs/eqapo-xt.exe" check <file>` yourself. The hook sees only some of those.
 - The check knows whether the engine does what the line says. It does not know whether that sounds good. Say what you changed and let the user listen.
 - Save as UTF-8. In Windows PowerShell 5.1, `>` and `Out-File` write UTF-16, and the engine ignores such a file entirely.
 
@@ -86,4 +87,4 @@ Channel: all
 
 Filter text exported by Room EQ Wizard or AutoEq can be saved as it is and included. The check covers it too: a frequency such as `62.125 Hz` in an export means 62125 Hz to the engine.
 
-Read [reference.md](reference.md) before you use a command or a filter type that is not shown here.
+Look into the command reference before you use a command or a filter type that is not shown here.

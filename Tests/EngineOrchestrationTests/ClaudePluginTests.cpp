@@ -3,11 +3,11 @@
 	Copyright (C) 2026 115dkk
 	SPDX-License-Identifier: GPL-2.0-or-later
 
-	The Claude Code plug-in ConfigCheck writes (ConfigCheck/claude-plugin): the
-	folder is complete and names this program, and what it teaches an AI is what
-	the engine does. Every example in it is checked with the checker it installs,
-	and every command the engine knows has to be in its reference, so a new
-	command cannot be left out.
+	The Claude plug-in (ConfigCheck/claude-plugin): what it teaches an AI is what
+	the engine does. Every example in it is checked with the checker, and every
+	command the engine knows has to be in its reference, so a new command cannot
+	be left out. Its manifest, hooks and program are covered by
+	.github/scripts/Tests/ClaudePlugin.Tests.ps1.
 */
 
 #include <filesystem>
@@ -17,10 +17,8 @@
 #include <string>
 #include <vector>
 
-#include "ConfigCheck/ClaudePlugin.h"
 #include "ConfigCheck/ConfigChecker.h"
 #include "ConfigCheck/FolderSnapshot.h"
-#include "SubwooferRouting/Json.h"
 #include "filters/FilterFactoryRegistry.h"
 #include "text/WideString.h"
 
@@ -30,7 +28,7 @@ namespace
 {
 namespace fs = std::filesystem;
 
-fs::path pluginTemplate()
+fs::path pluginFolder()
 {
 	return fs::absolute(fs::path(__FILE__)).parent_path().parent_path().parent_path() / "ConfigCheck" / "claude-plugin";
 }
@@ -73,44 +71,6 @@ std::vector<std::string> examplesIn(const std::string& markdown)
 }
 }
 
-TEST_CASE(ClaudePluginTests, testTheFolderIsWrittenForThisProgram)
-{
-	const fs::path target = testSubdirectory(L"claude-plugin");
-	trackTestSubdirectory(target.wstring());
-	fs::create_directories(target / "skills" / "old");
-	std::ofstream(target / "skills" / "old" / "SKILL.md") << "from an earlier version";
-	std::ofstream(target / "mine.txt") << "put here by the user";
-	std::ofstream(target.parent_path() / "outside.txt") << "not in the folder";
-	trackWrittenFile((target.parent_path() / "outside.txt").wstring());
-	std::ofstream(target / "written-by-configcheck.txt") << "skills/old/SKILL.md\n../outside.txt\n";
-	const std::wstring program = L"C:\\Users\\\xD64D \xAE38\xB3D9\\EqualizerAPO-XT\\current\\ConfigCheck.exe";
-	eapo::configcheck::writeClaudePlugin(pluginTemplate().wstring(), target.wstring(), program);
-
-	const auto manifest = subroute::parseJson(contentOf(target / ".claude-plugin" / "plugin.json"));
-	harness.require(manifest.succeeded(), "plugin.json is JSON");
-	harness.expectTrue(manifest.value->at("name").asString() == "eqapo-xt", "it has the name the marketplace uses");
-	const auto hooks = subroute::parseJson(contentOf(target / "hooks" / "hooks.json"));
-	harness.require(hooks.succeeded(), "hooks.json is JSON");
-	const subroute::Json& handler = hooks.value->at("hooks").at("PreToolUse").at(0).at("hooks").at(0);
-	harness.expectTrue(handler.at("command").asString() == text::toUtf8(program), "the hook starts this program");
-	harness.expectTrue(contentOf(target / "skills" / "config" / "SKILL.md").find(text::toUtf8(program)) != std::string::npos,
-		"and so does the skill");
-	for (const auto& entry : fs::recursive_directory_iterator(target))
-	{
-		if (entry.is_regular_file())
-			harness.expectTrue(contentOf(entry.path()).find("@CONFIG_CHECK@") == std::string::npos
-				&& contentOf(entry.path()).find("@VERSION@") == std::string::npos
-				&& contentOf(entry.path()).find('\r') == std::string::npos, "no marker and no carriage return is left over");
-	}
-	harness.expectTrue(!fs::exists(target / "skills" / "old" / "SKILL.md"), "a file of an earlier version is gone");
-	harness.expectTrue(fs::exists(target / "mine.txt") && fs::exists(target.parent_path() / "outside.txt"),
-		"a file this program did not write there is not");
-
-	const auto written = fs::last_write_time(target / "hooks" / "hooks.json");
-	eapo::configcheck::writeClaudePlugin(pluginTemplate().wstring(), target.wstring(), program);
-	harness.expectTrue(fs::last_write_time(target / "hooks" / "hooks.json") == written, "writing it again changes nothing");
-}
-
 TEST_CASE(ClaudePluginTests, testEveryExampleIsRight)
 {
 	const fs::path folder = testSubdirectory(L"claude-plugin-examples");
@@ -122,7 +82,7 @@ TEST_CASE(ClaudePluginTests, testEveryExampleIsRight)
 	int count = 0;
 	for (const char* const document : {"SKILL.md", "reference.md"})
 	{
-		for (const std::string& example : examplesIn(contentOf(pluginTemplate() / "skills" / "config" / document)))
+		for (const std::string& example : examplesIn(contentOf(pluginFolder() / "skills" / "config" / document)))
 		{
 			++count;
 			eapo::configcheck::CheckRequest request;
@@ -140,7 +100,7 @@ TEST_CASE(ClaudePluginTests, testEveryExampleIsRight)
 
 TEST_CASE(ClaudePluginTests, testEveryCommandIsInTheReference)
 {
-	const std::string reference = contentOf(pluginTemplate() / "skills" / "config" / "reference.md");
+	const std::string reference = contentOf(pluginFolder() / "skills" / "config" / "reference.md");
 	// The words of the headings, so that "EndIf" does not stand in for "If".
 	std::set<std::string> headings;
 	std::istringstream lines(reference);

@@ -1,0 +1,11 @@
+#!/bin/sh
+# Claude Code on Windows starts the eqapo-xt.exe beside this file. A shell there,
+# and every other system the plug-in follows the account to, starts this one.
+case "$(uname -s)" in
+MINGW* | MSYS* | CYGWIN*) exec "${0%/*}/eqapo-xt.exe" "$@" ;;
+esac
+if [ "$1" = hook ]; then
+	exit 0
+fi
+echo "Equalizer APO XT runs on Windows, and this is not the computer it is installed on." >&2
+exit 3

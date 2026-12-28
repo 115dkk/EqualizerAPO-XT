@@ -5,14 +5,13 @@
 
 	ConfigCheck.exe: says which lines of a configuration the engine will not do
 	as written. People and scripts use "check"; Claude Code runs "hook" around
-	its file edits and "claude-plugin" to get the plug-in (issue #642).
+	its file edits, through the plug-in in ConfigCheck/claude-plugin (issue #642).
 */
 
 #include <cstdio>
 #include <exception>
 #include <filesystem>
 #include <iterator>
-#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -23,7 +22,6 @@
 #include <windows.h>
 #include <objbase.h>
 
-#include "ClaudePlugin.h"
 #include "ConfigChecker.h"
 #include "EditReview.h"
 #include "devices/AbstractAPOInfo.h"
@@ -154,17 +152,6 @@ int hook(const std::wstring& folder)
 	return success;
 }
 
-int claudePlugin()
-{
-	if (pathutil::environmentVariable(L"LOCALAPPDATA").empty())
-		throw std::runtime_error("LOCALAPPDATA is not set, so there is no folder for the plug-in");
-	const std::wstring target = pathutil::joinPath(userFolder(), L"claude-plugin");
-	eapo::configcheck::writeClaudePlugin(pathutil::joinPath(pathutil::exeDirectory(), L"claude-plugin"),
-		target, pathutil::exePath());
-	print(stdout, target);
-	return success;
-}
-
 int info(const std::wstring& folder)
 {
 	if (folder.empty())
@@ -188,8 +175,7 @@ int usage(FILE* stream)
 		L"                               Exit code 0: no errors, 1: errors, 3: could not check.\n"
 		L"ConfigCheck info               Prints the configuration file and the names of the devices\n"
 		L"                               that Device: patterns are compared with.\n"
-		L"ConfigCheck hook               Answers one Claude Code hook event from standard input.\n"
-		L"ConfigCheck claude-plugin      Writes the Claude Code plug-in and prints its folder.\n\n"
+		L"ConfigCheck hook               Answers one Claude Code hook event from standard input.\n\n"
 		L"--folder <folder> in front of a command replaces the configuration folder of this computer.");
 	return stream == stdout ? success : failed;
 }
@@ -211,8 +197,6 @@ int run(std::vector<std::wstring> arguments)
 		return usage(stderr);
 	if (command == L"hook")
 		return hook(configFolder(chosenFolder));
-	if (command == L"claude-plugin")
-		return claudePlugin();
 	if (command == L"info")
 		return info(configFolder(chosenFolder));
 	return usage(command == L"--help" || command == L"-h" || command == L"/?" || command == L"--version" ? stdout : stderr);
