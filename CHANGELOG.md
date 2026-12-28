@@ -14,6 +14,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.118.1 — 2026-12-28
+
 - **A `GraphicEQ:` line with a point at 0 Hz no longer breaks the sound.** The
   curve is drawn on a logarithmic frequency axis, where 0 Hz has no place, and
   such a point made the whole output invalid. It is now left out, like other
