@@ -147,6 +147,15 @@
     <ClInclude Include="filters\IIRFilterFactory.h">
       <Filter>filters</Filter>
     </ClInclude>
+    <ClInclude Include="filters\LinkwitzTransformCommand.h">
+      <Filter>filters</Filter>
+    </ClInclude>
+    <ClInclude Include="filters\LinkwitzTransformFilter.h">
+      <Filter>filters</Filter>
+    </ClInclude>
+    <ClInclude Include="filters\LinkwitzTransformFilterFactory.h">
+      <Filter>filters</Filter>
+    </ClInclude>
     <ClInclude Include="filters\IncludeCommand.h">
       <Filter>filters</Filter>
     </ClInclude>
@@ -730,6 +739,15 @@
       <Filter>filters</Filter>
     </ClCompile>
     <ClCompile Include="filters\IIRFilterFactory.cpp">
+      <Filter>filters</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\LinkwitzTransformCommand.cpp">
+      <Filter>filters</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\LinkwitzTransformFilter.cpp">
+      <Filter>filters</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\LinkwitzTransformFilterFactory.cpp">
       <Filter>filters</Filter>
     </ClCompile>
     <ClCompile Include="filters\IncludeCommand.cpp">

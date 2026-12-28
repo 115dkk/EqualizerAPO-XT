@@ -278,6 +278,9 @@ SOURCES += main.cpp\
 	../filters/IIRFilterFactory.cpp \
 	../filters/IncludeCommand.cpp \
 	../filters/IncludeFilterFactory.cpp \
+	../filters/LinkwitzTransformCommand.cpp \
+	../filters/LinkwitzTransformFilter.cpp \
+	../filters/LinkwitzTransformFilterFactory.cpp \
 	../filters/ChannelFilter.cpp \
 	../filters/ConvolutionFilter.cpp \
 	../filters/ImpulseResponseConvolver.cpp \
@@ -369,6 +372,8 @@ SOURCES += main.cpp\
 	../filters/loudnessCorrection/LoudnessCorrectionFilterFactory.cpp \
 	../filters/loudnessCorrection/VolumeController.cpp \
 	guis/LoudnessCorrectionFilterGUIDialog.cpp \
+	guis/LinkwitzTransformFilterGUI.cpp \
+	guis/LinkwitzTransformFilterGUIFactory.cpp \
 	helpers/CrashHandler.cpp \
 	helpers/QtSndfileHandle.cpp \
 	gallery/GalleryAnalysisPointer.cpp \
@@ -843,6 +848,8 @@ HEADERS  += \
 	../filters/loudnessCorrection/LoudnessCorrectionFilterFactory.h \
 	../filters/loudnessCorrection/VolumeController.h \
 	guis/LoudnessCorrectionFilterGUIDialog.h \
+	guis/LinkwitzTransformFilterGUI.h \
+	guis/LinkwitzTransformFilterGUIFactory.h \
 	helpers/CrashHandler.h \
 	diagnostics/ToolbarPixelProbe.h \
 	diagnostics/FrameHitTestProbe.h \

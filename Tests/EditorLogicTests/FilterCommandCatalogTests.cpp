@@ -49,7 +49,7 @@ QString commandWordOfTemplate(const FilterCommandCatalog::TemplateEntry& entry)
 TEST_CASE(EditorLogicTests, testFilterCommandCatalogRoster)
 {
 	const QList<FilterCommandCatalog::CommandEntry>& entries = FilterCommandCatalog::commands();
-	requireEqual(int(entries.size()), 33, "the catalog covers every decorated command");
+	requireEqual(int(entries.size()), 34, "the catalog covers every decorated command");
 
 	QSet<QString> keywords;
 	for (const FilterCommandCatalog::CommandEntry& entry : entries)
@@ -162,7 +162,7 @@ TEST_CASE(EditorLogicTests, testFilterCommandCatalogIconsExistOnDisk)
 TEST_CASE(EditorLogicTests, testFilterCommandCatalogTemplateRoster)
 {
 	const QList<FilterCommandCatalog::TemplateEntry>& templates = FilterCommandCatalog::pickerTemplates();
-	requireEqual(int(templates.size()), 43, "the picker roster holds every template");
+	requireEqual(int(templates.size()), 44, "the picker roster holds every template");
 
 	// The unnamed General group leads every picker: Comment first, because
 	// Return inserts the first entry and a gallery check picks it, and then
@@ -259,6 +259,7 @@ TEST_CASE(EditorLogicTests, testFilterCommandCatalogChannelSelectionTargets)
 		QStringLiteral("Velvet"), QStringLiteral("Filter"), QStringLiteral("GraphicEQ"),
 		QStringLiteral("Include"), QStringLiteral("Convolution"), QStringLiteral("MultiConvolution"),
 		QStringLiteral("VSTPlugin"), QStringLiteral("LoudnessCorrection"),
+		QStringLiteral("LinkwitzTransform"),
 		QStringLiteral("Contour"), QStringLiteral("BassShape"), QStringLiteral("TrebleLift"),
 		QStringLiteral("Harmonics"), QStringLiteral("StereoWidth")};
 	for (const FilterCommandCatalog::CommandEntry& entry : FilterCommandCatalog::commands())

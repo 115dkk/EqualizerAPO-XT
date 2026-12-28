@@ -135,6 +135,9 @@ set(EAPO_ENGINE_SOURCES
     ${EAPO_ROOT}/filters/IIRFilterFactory.cpp
     ${EAPO_ROOT}/filters/IncludeCommand.cpp
     ${EAPO_ROOT}/filters/IncludeFilterFactory.cpp
+    ${EAPO_ROOT}/filters/LinkwitzTransformCommand.cpp
+    ${EAPO_ROOT}/filters/LinkwitzTransformFilter.cpp
+    ${EAPO_ROOT}/filters/LinkwitzTransformFilterFactory.cpp
     ${EAPO_ROOT}/filters/loudnessCorrection/LoudnessCorrectionCommand.cpp
     ${EAPO_ROOT}/filters/loudnessCorrection/LoudnessCorrectionFilterFactoryPosix.cpp
     ${EAPO_ROOT}/filters/PreampCommand.cpp
