@@ -19,7 +19,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
   the card adds, and leaves the bass of the recording and everything above it
   alone. It is off until you turn it up, and existing lines sound as before.
   Derived from the bass compressor of DDALKKAK EQ by tetomikubobim.
-  ([#674](https://github.com/115dkk/EqualizerAPO-XT/issues/674))
+  ([#674](https://github.com/115dkk/EqualizerAPO-XT/issues/674),
+  [#707](https://github.com/115dkk/EqualizerAPO-XT/pull/707))
 
 ## v2.120.0 — 2026-12-28
 

@@ -13,7 +13,8 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
   위의 소리는 그대로 둡니다. 노브를 올리기 전에는 꺼져 있으므로 지금 쓰는
   설정의 소리는 달라지지 않습니다. tetomikubobim님의 딸깍EQ(DDALKKAK EQ)에 있는
   저음 컴프레서에서 파생했습니다.
-  ([#674](https://github.com/115dkk/EqualizerAPO-XT/issues/674))
+  ([#674](https://github.com/115dkk/EqualizerAPO-XT/issues/674),
+  [#707](https://github.com/115dkk/EqualizerAPO-XT/pull/707))
 
 ## v2.120.0 — 2026-12-28
 
