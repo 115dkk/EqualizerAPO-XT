@@ -65,9 +65,13 @@ void GraphicEQCommand::parse(const wstring& parameters)
 		wsmatch gainMatch = *it++;
 		double freq = numeric_text::parseDouble(freqMatch.str(0));
 		double gain = numeric_text::parseDouble(gainMatch.str(0));
-		if (!std::isfinite(freq))
+		// The curve is drawn over the logarithm of the frequency, which a point at
+		// or below 0 Hz does not have. It used to make every gain, and with it the
+		// whole output, NaN. Just above 0 Hz the curve would reach the gain of
+		// the next point anyway, so leaving the pair out loses nothing.
+		if (!std::isfinite(freq) || freq <= 0.0)
 		{
-			LogFStatic(L"GraphicEQ frequency must be finite; ignoring pair %s %s",
+			LogFStatic(L"GraphicEQ frequency must be above 0 Hz; ignoring pair %s %s",
 				freqMatch.str(0).c_str(), gainMatch.str(0).c_str());
 			continue;
 		}
