@@ -18,7 +18,7 @@ Preamp: -6.5 dB
 
 ### Filter
 
-`Filter [<n>]: ON <type> Fc <frequency> Hz [Gain <gain> dB] [Q <q> | BW Oct <octaves>]`
+`Filter [<n>]: ON <type> Fc <frequency> Hz [Gain <gain> dB] [Q <q> | BW Oct <octaves>] [Order <n>]`
 
 The number is not used. `OFF` instead of `ON` turns the line off.
 
@@ -43,7 +43,9 @@ Filter 6: ON AP Fc 900 Hz Q 0.707 Order 2
 Filter 7: ON AP Fc 900 Hz Order 1
 ```
 
-For steeper slopes stack passes at the same `Fc`. Butterworth 24 dB per octave: `Q 0.5412` and `Q 1.3066`. Linkwitz-Riley 24 dB per octave: `Q 0.7071` twice.
+An optional trailing `Order <n>` (1-16, all types except `AP`) turns the filter into a cascade of sections: one order is 6 dB per octave of slope, so `ON HP Fc 30 Hz Order 4` is a 24 dB/oct high pass. Without an explicit `Q` / `BW Oct` the cascade spreads Butterworth section Q factors and keeps `Fc` at -3 dB; an explicit one is used by every section, and gain-type filters split their gain so the cascade peaks at the written gain. `AP` keeps its own `Order 1` / `Order 2` reading described below.
+
+For steeper slopes than the cascade covers, or for a Linkwitz-Riley alignment, stack passes at the same `Fc`. Butterworth 24 dB per octave: `Q 0.5412` and `Q 1.3066`. Linkwitz-Riley 24 dB per octave: `Q 0.7071` twice.
 
 A section with your own coefficients, for one sample rate only: `Filter: ON IIR Order <m> Coefficients <b0> ... <bm> <a0> ... <am>`
 

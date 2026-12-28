@@ -162,7 +162,7 @@ TEST_CASE(EditorLogicTests, testFilterCommandCatalogIconsExistOnDisk)
 TEST_CASE(EditorLogicTests, testFilterCommandCatalogTemplateRoster)
 {
 	const QList<FilterCommandCatalog::TemplateEntry>& templates = FilterCommandCatalog::pickerTemplates();
-	requireEqual(int(templates.size()), 44, "the picker roster holds every template");
+	requireEqual(int(templates.size()), 45, "the picker roster holds every template");
 
 	// The unnamed General group leads every picker: Comment first, because
 	// Return inserts the first entry and a gallery check picks it, and then

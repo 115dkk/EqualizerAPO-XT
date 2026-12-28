@@ -14,6 +14,20 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+- **Higher-order biquad filters.** Every BiQuad filter type except the
+  all-pass now accepts an `Order` token (1-16): `Filter: ON HP Fc 30 Hz
+  Order 4` is a 24 dB/oct high pass built as a cascade of sections. A cascade
+  without an explicit Q/bandwidth spreads Butterworth section Q factors so Fc
+  stays the -3 dB point; an explicit Q is used by every section, and
+  gain-type filters split their gain so the cascade peaks at the written
+  gain. A low-pass or high-pass written with a dB/oct slope (`ON LP 24dB Fc
+  100 Hz`) maps the slope to the order. The Editor's filter row gained an
+  Order spin box, and the picker gained a "Higher-order IIR filter" template
+  for the coefficient line. The all-pass keeps its `Order 1` / `Order 2`
+  vocabulary. Compatibility note: a `24dB`-style slope on LP/HP/BP/NO and an
+  `Order` token on a non-all-pass filter used to be ignored; they now change
+  the filter, so configurations carrying such tokens sound different.
+  ([evoeram/equalizerAPO64](https://github.com/evoeram/equalizerAPO64))
 - **Linkwitz transform.** A new `LinkwitzTransform:` filter reshapes the bass of
   a closed speaker system: a driver in a box tuned to `f0` with Q `Q0` behaves
   like one in a bigger box tuned to `fp` with Q `Qp`, which extends the low end

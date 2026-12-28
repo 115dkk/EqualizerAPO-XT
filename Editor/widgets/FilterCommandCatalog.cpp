@@ -264,6 +264,14 @@ const QList<TemplateEntry>& pickerTemplates()
 		{ QT_TRANSLATE_NOOP("BiQuadFilterGUIFactory", "Notch filter"), "BiQuadFilterGUIFactory",
 		  "Filter: ON NO Fc 100 Hz", TemplateKind::Literal,
 		  QT_TRANSLATE_NOOP("BiQuadFilterGUIFactory", "Parametric filters"), "BiQuadFilterGUIFactory" },
+		// The coefficient line the IIR card edits: no biquad knob row can
+		// create it, so this template is its only route in from the UI (the
+		// engine also accepts it from a hand-written config). The default
+		// coefficients are a pass-through, which the card's order and
+		// coefficient scrub fields then reshape.
+		{ QT_TRANSLATE_NOOP("FilterCommandCatalog", "Higher-order IIR filter"), "FilterCommandCatalog",
+		  "Filter: ON IIR Order 2 Coefficients 1 0 0 1 0 0", TemplateKind::Literal,
+		  QT_TRANSLATE_NOOP("BiQuadFilterGUIFactory", "Parametric filters"), "BiQuadFilterGUIFactory" },
 		// Phase & Time. The all-pass pair moved out of "Parametric filters"
 		// by design (the factory's comment records why); the section holds
 		// the phase-shaping tools wherever their command lives.

@@ -55,5 +55,6 @@ LineOutcome BiQuadFilterFactory::createFilter(const wstring& configPath, wstring
 	}
 
 	return LineOutcome::produced(singleFilter(makeFilter<BiQuadFilter>(
-		cmd.type, cmd.dbGain, cmd.freq, cmd.bandwidthOrQOrS, cmd.isBandwidthOrS, cmd.isCornerFreq)));
+		cmd.type, cmd.dbGain, cmd.freq, cmd.bandwidthOrQOrS, cmd.isBandwidthOrS, cmd.isCornerFreq,
+		cmd.order, cmd.qGiven)));
 }

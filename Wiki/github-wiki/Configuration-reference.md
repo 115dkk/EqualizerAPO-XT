@@ -89,6 +89,28 @@ section below, not a row kept here for an importer's sake.
 | NO | Notch filter | X |  | O | `ON NO Fc 800 Hz` |
 | AP | All-pass filter (see below) | X |  | X for `Order 2` | `ON AP Fc 900 Hz Q 0.707`<br>`ON AP Fc 900 Hz Order 1` |
 
+#### Order
+
+Every type except the all-pass accepts an `Order` token, a number from 1 to 16
+that turns the single 2nd-order section into a cascade:
+
+```
+Filter <n>: ON HP Fc 30.0 Hz Order 4
+Filter <n>: ON PK Fc 100 Hz Gain 6 dB Q 1.0 Order 8
+```
+
+One order is 6 dB/oct of ideal asymptotic slope, so a low-pass written
+`ON LP 24dB Fc 100 Hz` is the same filter as `ON LP Fc 100 Hz Order 4`. Orders
+above 2 are implemented as a cascade of 2nd-order sections (a cascade of odd
+order starts with one 1st-order section). A cascade without an explicit
+`Q` / `BW Oct` distributes Butterworth section Q factors, which keeps Fc the
+-3 dB point of the whole filter; an explicitly given Q or bandwidth is used by
+every section. Gain-type filters (PK/LS/HS) split their gain between the
+sections, so the cascade peaks at the written gain. A band-pass or notch is
+built from 2nd-order sections only, so its order is rounded down to an even
+number. The Editor's filter row exposes the order as a spin box next to the
+width controls.
+
 #### All-pass
 
 The all-pass is in this table because it is written the same way as the filters

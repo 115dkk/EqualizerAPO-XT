@@ -8,6 +8,20 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
 
 ## Unreleased
 
+- **고차 바이쿼드 필터.** 올패스를 제외한 모든 BiQuad 타입이 이제 `Order`
+  토큰(1–16)을 받습니다. `Filter: ON HP Fc 30 Hz Order 4`는 섹션 캐스케이드로
+  만든 24 dB/oct 하이패스입니다. 명시적인 Q/대역폭이 없는 LP/HP 캐스케이드는
+  섹션에 버터워스 Q 값을 분배해 Fc를 전체 필터의 -3 dB 지점으로 유지하고,
+  명시적인 Q는 모든 섹션에서 쓰이며, 게인 타입 필터는 게인을 섹션에 나눠서
+  캐스케이드 전체가 쓰인 게인만큼 피크를 만듭니다(홀수 차수는 다음 짝수로
+  올라갑니다). dB/oct 기울기로 쓴 로우패스/하이패스 (`ON LP 24dB Fc 100 Hz`)는
+  기울기를 차수로 해석합니다. Editor의 필터 행에는 Order 스핀박스가 생겼고,
+  픽커에는 계수 줄을 만드는 "Higher-order IIR filter" 템플릿이 생겼습니다.
+  올패스는 기존의 `Order 1` / `Order 2` 어휘를 유지합니다. 호환성 참고:
+  LP/HP/BP/NO의 `24dB` 식 기울기와 올패스가 아닌 필터의 `Order` 토큰은 이전에는
+  무시되었지만, 이제는 필터를 바꾸므로 그런 토큰을 담은 설정은 소리가
+  달라집니다.
+  ([evoeram/equalizerAPO64](https://github.com/evoeram/equalizerAPO64))
 - **링크비츠 변환.** 새 `LinkwitzTransform:` 필터는 폐쇄형 스피커 시스템의 저음을
   다시 빚습니다. `f0`에 공진하고 Q가 `Q0`인 드라이버가 `fp`에 공진하고 Q가
   `Qp`인 더 큰 박스의 드라이버처럼 울려 저음대를 늘립니다. 0 Hz에서의 부스트는

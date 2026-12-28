@@ -21,6 +21,7 @@
 
 #include "BiQuadCommand.h"
 
+#include <algorithm>
 #include <cmath>
 #include <numbers>
 #include <regex>
@@ -215,6 +216,10 @@ bool BiQuadCommand::parse(const wstring& command, wstring& parameters,
 	bool orderWasExplicit = false;
 	bool frequencyGiven = false;
 	bool malformed = false;
+	// Ported from evoeram/equalizerAPO64: the cascade order every type takes,
+	// default 2 (a single 2nd-order section, as the lines always parsed).
+	unsigned order = 2;
+	bool qGiven = false;
 
 	found = regex_search(parameters, match, regexFreq);
 	if (found)
@@ -256,6 +261,7 @@ bool BiQuadCommand::parse(const wstring& command, wstring& parameters,
 	{
 		wstring qString = match.str(1);
 		bandwidthOrQOrS = numeric_text::parseDouble(qString);
+		qGiven = true;
 		stream << " and Q " << bandwidthOrQOrS;
 	}
 
@@ -269,6 +275,7 @@ bool BiQuadCommand::parse(const wstring& command, wstring& parameters,
 			wstring bwString = match.str(1);
 			bandwidthOrQOrS = numeric_text::parseDouble(bwString);
 			isBandwidthOrS = true;
+			qGiven = true;
 			stream << " and bandwidth " << bandwidthOrQOrS << " octaves";
 		}
 	}
@@ -276,38 +283,63 @@ bool BiQuadCommand::parse(const wstring& command, wstring& parameters,
 	found = regex_search(parameters, match, regexSlope);
 	if (found)
 	{
-		if (!(type == BiQuad::LOW_SHELF || type == BiQuad::HIGH_SHELF))
-			appendTraceNote(traceNotes, wstring(L"Ignoring slope for filter of type ") + typeDescription);
-		else
+		if (type == BiQuad::LOW_SHELF || type == BiQuad::HIGH_SHELF)
 		{
 			wstring slopeString = match.str(1);
 			bandwidthOrQOrS = numeric_text::parseDouble(slopeString);
 			isBandwidthOrS = true;
+			qGiven = true;
 			stream << " and slope " << bandwidthOrQOrS << " dB";
 		}
+		else if (type == BiQuad::LOW_PASS || type == BiQuad::HIGH_PASS || type == BiQuad::BAND_PASS
+			|| type == BiQuad::NOTCH)
+		{
+			// Filter types with an explicit slope in dB/oct (like "LP 24dB")
+			// are mapped to the filter order, as upstream does: one order is
+			// 6 dB/oct of ideal asymptotic slope.
+			wstring slopeString = match.str(1);
+			const double slope = numeric_text::parseDouble(slopeString);
+			const long rounded = std::lround(slope / 6.0);
+			order = static_cast<unsigned>(std::max(1L, std::min(16L, rounded)));
+			stream << " with slope " << slope << " dB/oct";
+		}
+		else
+			appendTraceNote(traceNotes, wstring(L"Ignoring slope for filter of type ") + typeDescription);
 	}
 
 	found = regex_search(parameters, match, regexOrder);
 	if (found)
 	{
-		if (type != BiQuad::ALL_PASS)
-			appendTraceNote(traceNotes, wstring(L"Ignoring order for filter of type ") + typeDescription);
+		const wstring orderString = match.str(1);
+		const long parsedOrder = wcstol(orderString.c_str(), nullptr, 10);
+		if (parsedOrder < 1)
+		{
+			noteError(L"the order must be at least 1");
+			malformed = true;
+		}
 		else
 		{
-			const wstring orderString = match.str(1);
-			const long order = wcstol(orderString.c_str(), nullptr, 10);
-			if (order == 1)
-			{
-				type = BiQuad::ALL_PASS_1;
-				typeDescription = typeLogDescription(type);
-				stream << L" as a 1st-order section";
-			}
-			else if (order != 2)
-			{
-				noteError(L"the order must be 1 or 2");
-				malformed = true;
-			}
+			order = static_cast<unsigned>(std::min(16L, parsedOrder));
 			orderWasExplicit = true;
+			if (type == BiQuad::ALL_PASS)
+			{
+				// The all-pass keeps its own vocabulary: the card edits 1st and
+				// 2nd order, and an all-pass cascade has no reading the card
+				// could show back. Everything above 2 stays an error.
+				if (order == 1)
+				{
+					type = BiQuad::ALL_PASS_1;
+					typeDescription = typeLogDescription(type);
+					stream << L" as a 1st-order section";
+				}
+				else if (order != 2)
+				{
+					noteError(L"the order must be 1 or 2");
+					malformed = true;
+				}
+			}
+			else
+				stream << L" and order " << order;
 		}
 	}
 
@@ -320,6 +352,17 @@ bool BiQuadCommand::parse(const wstring& command, wstring& parameters,
 		appendTraceNote(traceNotes, wstring(L"Ignoring width for filter of type ") + typeDescription);
 		bandwidthOrQOrS = 0;
 		isBandwidthOrS = false;
+	}
+
+	// Band-pass and notch are built from 2nd-order sections only, so their
+	// order must be even (BiQuadFilter would otherwise round it down again;
+	// normalizing here keeps the command the single description of the line).
+	if (type == BiQuad::BAND_PASS || type == BiQuad::NOTCH)
+	{
+		if (order & 1)
+			order &= ~1u;
+		if (order < 2)
+			order = 2;
 	}
 
 	if (!std::isfinite(freq) || !std::isfinite(gain) || !std::isfinite(bandwidthOrQOrS))
@@ -403,6 +446,8 @@ bool BiQuadCommand::parse(const wstring& command, wstring& parameters,
 	out.isBandwidthOrS = isBandwidthOrS;
 	out.isCornerFreq = isCornerFreq;
 	out.orderWasExplicit = orderWasExplicit;
+	out.order = order;
+	out.qGiven = qGiven;
 	out.enabled = true;
 	return true;
 }

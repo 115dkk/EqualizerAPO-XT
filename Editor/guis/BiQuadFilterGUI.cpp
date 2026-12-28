@@ -61,7 +61,8 @@ BiQuadFilterGUI::BiQuadFilterGUI(const BiQuadCommand& command)
 		{ ui->typeComboBox, 0, 0, 1, 2 },
 		{ ui->freqDial, 1, 0, 2, 1 }, { ui->freqComboBox, 1, 1 }, { ui->freqSpinBox, 2, 1 },
 		{ ui->gainDial, 3, 0, 2, 1 }, { ui->gainLabel, 3, 1 }, { ui->gainSpinBox, 4, 1 },
-		{ ui->qDial, 5, 0, 2, 1 }, { ui->qComboBox, 5, 1 }, { ui->qSpinBox, 6, 1 } });
+		{ ui->qDial, 5, 0, 2, 1 }, { ui->qComboBox, 5, 1 }, { ui->qSpinBox, 6, 1 },
+		{ ui->orderLabel, 7, 1 }, { ui->orderSpinBox, 8, 1 } });
 	if (PhoneReflow::cards())
 		ui->gridLayout->setColumnStretch(1, 1);
 	// Gain boosts or cuts around 0 dB; frequency and Q are one-directional.
@@ -113,6 +114,10 @@ BiQuadFilterGUI::BiQuadFilterGUI(const BiQuadCommand& command)
 		ui->qSpinBox->setValue(command.bandwidthOrQOrS);
 
 	ui->gainSpinBox->setValue(command.dbGain);
+	// A line without "Order" parses as order 2, the single 2nd-order section
+	// every BiQuad line always was, so the box showing 2 is the honest reading
+	// of the file, not a synthesized value.
+	ui->orderSpinBox->setValue(int(command.order));
 	previousFrequency = ui->freqSpinBox->value();
 	previousGain = ui->gainSpinBox->value();
 	previousQ = ui->qSpinBox->value();
@@ -187,6 +192,11 @@ void BiQuadFilterGUI::store(QString& command, QString& parameters)
 		parameters += QString(" Q %1").arg(ui->qSpinBox->value());
 	else if (mode == 'B')
 		parameters += QString(" BW Oct %1").arg(ui->qSpinBox->value());
+
+	// Order 2 is what a line without the token means, so it is not written
+	// back out; anything else is explicit.
+	if (ui->orderSpinBox->value() != 2)
+		parameters += QString(" Order %1").arg(ui->orderSpinBox->value());
 }
 
 void BiQuadFilterGUI::on_freqDial_valueChanged(int value)
@@ -226,9 +236,7 @@ void BiQuadFilterGUI::on_qSpinBox_valueChanged(double value)
 void BiQuadFilterGUI::on_gainDial_valueChanged(int value)
 {
 	ui->gainSpinBox->setValue(value * 0.1);
-}
-
-void BiQuadFilterGUI::on_gainSpinBox_valueChanged(double value)
+}void BiQuadFilterGUI::on_gainSpinBox_valueChanged(double value)
 {
 	if (value == previousGain)
 		return;
@@ -237,6 +245,11 @@ void BiQuadFilterGUI::on_gainSpinBox_valueChanged(double value)
 	ui->gainDial->setValue(round(value / 0.1));
 	ui->gainDial->blockSignals(previousValue);
 
+	emit updateModel();
+}
+
+void BiQuadFilterGUI::on_orderSpinBox_valueChanged(int value)
+{
 	emit updateModel();
 }
 

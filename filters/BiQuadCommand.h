@@ -44,6 +44,17 @@ struct BiQuadCommand
 	// default hidden in the grammar cannot be changed later and cannot be read
 	// off the file, so the Editor uses this to fill it in.
 	bool orderWasExplicit = false;
+	// Effective cascade order, normalized the way BiQuadFilter normalizes it:
+	// clamped to 1..16, and band-pass/notch rounded down to an even order of
+	// at least 2 because those types are built from 2nd-order sections only
+	// (ported from evoeram/equalizerAPO64). An all-pass written with
+	// "Order 1" carries type ALL_PASS_1 and order 1; every other type keeps
+	// its type and cascades.
+	unsigned order = 2;
+	// Whether a width token (Q or bandwidth) was written out loud. A cascade
+	// without one spreads Butterworth Q factors over its sections so Fc stays
+	// the -3 dB point; an explicitly given Q is used for every section.
+	bool qGiven = false;
 	// The grammar currently only accepts lines beginning with "ON"; OFF lines do
 	// not parse. The flag is carried so callers do not have to re-derive it.
 	bool enabled = true;

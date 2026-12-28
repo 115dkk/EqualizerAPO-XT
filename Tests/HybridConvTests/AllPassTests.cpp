@@ -567,12 +567,14 @@ TEST_CASE(AllPassTests, testOrderParsing)
 	harness.expectFalse(parse(L"ON AP Fc 100 Hz Order 3", command), "Order 3 is rejected");
 	harness.expectFalse(parse(L"ON AP Fc 100 Hz Order 0", command), "Order 0 is rejected");
 
-	// The order is meaningless on the other biquad types and is ignored there
-	// rather than changing what they are.
+	// The order is a cascade instruction on the other biquad types now
+	// (ported from evoeram/equalizerAPO64); it changes how many sections run,
+	// never what type the filter is.
 	harness.require(parse(L"ON PK Fc 1000 Hz Gain 3 dB Q 1 Order 1", command),
 		"an order on a peaking filter still parses");
 	harness.expectEqual(static_cast<int>(command.type), static_cast<int>(BiQuad::PEAKING),
 		"and leaves it a peaking filter");
+	harness.expectTrue(command.orderWasExplicit, "and the order is recorded on the command");
 }
 
 // An all-pass with no width is an error, unlike LP/HP/BP/NO which fall back to
