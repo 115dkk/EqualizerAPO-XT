@@ -63,6 +63,7 @@ struct Dial
 
 constexpr int LogSteps = LogKnobScale::Steps;
 constexpr Dial Amount{{Id::Amount, "amount", "%", 0, 0, 100, false}};
+constexpr Dial Compression{{Id::Compression, "compression", "%", 0, 0, 100, false}};
 constexpr Dial ContourFrequency{{Id::Frequency, "frequency", "Hz", 0, 0, LogSteps, false}, {1000.0, 20000.0}};
 constexpr Dial TrebleFrequency{{Id::Frequency, "frequency", "Hz", 0, 0, LogSteps, false}, {2000.0, 20000.0}};
 constexpr Dial Drive{{Id::Drive, "drive", "dB", 1, -DriveSteps, DriveSteps, true}};
@@ -78,7 +79,7 @@ constexpr Dial Attack{{Id::Attack, "attack", "ms", 1, 0, LogSteps + 1, false}, {
 constexpr Dial Release{{Id::Release, "release", "ms", 0, 0, LogSteps + 1, false}, {5.0, 2000.0}};
 
 QList<Dial> dialsOf(const ContourCommand&) { return {Amount, ContourFrequency}; }
-QList<Dial> dialsOf(const BassShapeCommand&) { return {Amount}; }
+QList<Dial> dialsOf(const BassShapeCommand&) { return {Amount, Compression}; }
 QList<Dial> dialsOf(const TrebleLiftCommand&) { return {Amount, TrebleFrequency}; }
 QList<Dial> dialsOf(const HarmonicsCommand&) { return {Amount, Drive, From}; }
 QList<Dial> dialsOf(const StereoWidthCommand&) { return {Width, Above}; }
@@ -100,9 +101,9 @@ auto fieldOf(const ContourCommand&, Id id)
 {
 	return id == Id::Amount ? &ContourCommand::amountPercent : &ContourCommand::frequencyHz;
 }
-auto fieldOf(const BassShapeCommand&, Id)
+auto fieldOf(const BassShapeCommand&, Id id)
 {
-	return &BassShapeCommand::amountPercent;
+	return id == Id::Compression ? &BassShapeCommand::compressionPercent : &BassShapeCommand::amountPercent;
 }
 auto fieldOf(const TrebleLiftCommand&, Id id)
 {
@@ -134,6 +135,7 @@ int stepFromValue(const Dial& dial, double value)
 	switch (dial.shown.id)
 	{
 	case Id::Amount:
+	case Id::Compression:
 	case Id::Width:
 		return static_cast<int>(std::lround(std::clamp(value, 0.0, double(dial.shown.knobMaximum))));
 	case Id::Drive:
@@ -164,6 +166,7 @@ double valueFromStep(const Dial& dial, int step)
 	switch (dial.shown.id)
 	{
 	case Id::Amount:
+	case Id::Compression:
 	case Id::Width:
 		return step;
 	case Id::Drive:

@@ -120,6 +120,53 @@ TEST_CASE(EffectFilterTests, onlyPunchTurnsPhaseAtArbitrarilySmallNonzeroAmounts
 	harness.expect(mono(L"Contour", L"Frequency=1e-50", dry) == dry, "a degenerate pole bypasses all branches");
 }
 
+TEST_CASE(EffectFilterTests, bassCompressorTurnsDownOnlyTheAddedLowEndWhileItIsLoud)
+{
+	// The last second of three, when the detector has settled.
+	const auto levelOf = [](const std::wstring& settings, double hz, double amplitude) {
+		Samples data(3 * 48000);
+		for (size_t i = 0; i < data.size(); ++i)
+			data[i] = amplitude * std::sin(radians * hz * static_cast<double>(i));
+		if (!settings.empty())
+			data = mono(L"BassShape", settings, std::move(data));
+		const Samples last(data.end() - 48000, data.end());
+		return 20.0 * std::log10(std::abs(spectrum(last, hz)) / 24000.0);
+	};
+	for (const std::wstring mode : {L"Mode=Deep Amount=60", L"Mode=Punch Amount=60"})
+	{
+		const auto held = mode + L" Compression=80";
+		harness.expect(levelOf(mode, 50, 0.2) - levelOf(held, 50, 0.2) > 3.0, "a loud low note is held");
+		harness.expectNear(levelOf(held, 50, 0.0005), levelOf(mode, 50, 0.0005), 0.1, "a quiet one is boosted as before");
+		harness.expectNear(levelOf(held, 8000, 0.2), levelOf(mode, 8000, 0.2), 0.05, "the highs do not move");
+		double before = levelOf(mode, 50, 0.2);
+		for (const wchar_t* amount : {L" Compression=25", L" Compression=50", L" Compression=75", L" Compression=100"})
+		{
+			const double now = levelOf(mode + amount, 50, 0.2);
+			harness.expect(now < before, "more compression, less added bass");
+			before = now;
+		}
+		harness.expectNear(levelOf(mode + L" Compression=250", 50, 0.2), before, 1e-9, "100% is the most");
+	}
+	harness.expect(levelOf(L"Mode=Deep Amount=60 Compression=100", 50, 0.5) > levelOf(L"", 50, 0.5),
+		"the bass that was there is not turned down");
+}
+
+TEST_CASE(EffectFilterTests, bassCompressorMovesAllChannelsTogether)
+{
+	auto filter = prepare(L"BassShape", L"Amount=60 Compression=80", 48000, {L"L", L"R"}, 480);
+	Channels data(2, Samples(48000));
+	for (size_t i = 0; i < data[0].size(); ++i)
+	{
+		data[0][i] = 0.5 * std::sin(radians * 50.0 * static_cast<double>(i));
+		data[1][i] = data[0][i] / 64.0;
+	}
+	render(*filter, data, 480);
+	bool same = true;
+	for (size_t i = 0; i < data[0].size(); ++i)
+		same = same && test::nearlyEqual(data[1][i] * 64.0, data[0][i], 1e-9);
+	harness.expect(same, "the quiet side gets the gain of the loud one, so the image stays");
+}
+
 Samples steadySine(double frequency, double amplitude, const std::wstring& settings = L"Amount=100 From=0")
 {
 	// All test frequencies are multiples of 1 kHz. Take one coherent 48-sample
@@ -284,7 +331,8 @@ TEST_CASE(EffectFilterTests, extremeSettingsRemainStableAcrossRatesAndBlockSizes
 	struct Setting { const wchar_t* key; const wchar_t* text; };
 	const Setting cases[] = {
 		{L"Contour", L"Amount=180 Frequency=22000"}, {L"BassShape", L"Amount=150"},
-		{L"BassShape", L"Mode=Punch Amount=150"}, {L"TrebleLift", L"Amount=180 Frequency=1e8"},
+		{L"BassShape", L"Mode=Punch Amount=150"}, {L"BassShape", L"Amount=150 Compression=100"},
+		{L"BassShape", L"Mode=Punch Amount=150 Compression=60"}, {L"TrebleLift", L"Amount=180 Frequency=1e8"},
 		{L"Harmonics", L"Amount=180 From=1e8 Drive=60dB"}, {L"StereoWidth", L"Width=300 Above=1e8"}
 	};
 	for (float rate : {8000.f, 11025.f, 22050.f, 44100.f, 48000.f, 96000.f, 192000.f, 384000.f})

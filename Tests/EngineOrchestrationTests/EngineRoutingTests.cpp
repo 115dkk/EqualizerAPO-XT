@@ -180,6 +180,26 @@ TEST_CASE(EngineOrchestrationTests, dynamicsRespectTheSelectionAndAddNoDelay)
 	harness.expect(output == input, "the analysis leaves both out");
 }
 
+TEST_CASE(EngineOrchestrationTests, analysisShowsBassShapeWithoutItsCompressor)
+{
+	const auto render = [&](const char* line, bool analysis) {
+		const auto config = writeConfig(harness, L"bass-analysis.txt", line);
+		FilterEngine engine;
+		engine.setAnalysisMode(analysis);
+		initializeEngine(engine, 48000, 2, 4096, config);
+		std::vector<float> input(8192), output(8192);
+		input[0] = input[1] = 1.0f;
+		for (size_t i = 200; i < input.size(); ++i)
+			input[i] = 0.5f;
+		engine.process(output.data(), input.data(), 4096);
+		return output;
+	};
+	const char* const plain = "BassShape: Mode=Deep Amount=60%\n";
+	const char* const held = "BassShape: Mode=Deep Amount=60% Compression=100%\n";
+	harness.expect(render(plain, true) == render(held, true), "the graph shows the curve of quiet sound");
+	harness.expect(render(plain, false) != render(held, false), "playback is compressed");
+}
+
 TEST_CASE(EngineOrchestrationTests, harmonicsRunsOnlyDuringPlaybackAndDoesNotFreezeAnalysis)
 {
 	const auto config = writeConfig(harness, L"effects-analysis.txt", "Harmonics: Amount=100% From=0Hz\n");

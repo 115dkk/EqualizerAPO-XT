@@ -1036,161 +1036,172 @@ Wählen Sie eine andere Datei oder ändern Sie die Konfiguration des Geräts.</t
 <context>
     <name>EffectCardEditor</name>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="48"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="49"/>
         <source>Amount</source>
         <extracomment>Caption over an effect card&apos;s main knob, in percent.</extracomment>
         <translation>Stärke</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="51"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="54"/>
+        <source>Compression</source>
+        <extracomment>Caption over the Bass shape card&apos;s second knob, in percent: how much the added bass is turned down while it is loud, as an audio compressor does. Not file compression.</extracomment>
+        <translation>Kompression</translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="57"/>
         <source>Frequency</source>
         <extracomment>Caption over the knob of the frequency an effect starts at.</extracomment>
         <translation>Frequenz</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="55"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="61"/>
         <source>Drive</source>
         <extracomment>Caption over the Harmonics card&apos;s knob for the level into the harmonic generator, in dB.</extracomment>
         <translation>Drive</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="59"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="65"/>
         <source>From</source>
         <extracomment>Caption over the Harmonics card&apos;s frequency knob: harmonics are made from what lies above this frequency (&quot;from 3000 Hz up&quot;).</extracomment>
         <translation>Ab</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="62"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="68"/>
         <source>Width</source>
         <extracomment>Caption over the Stereo width card&apos;s main knob, in percent.</extracomment>
         <translation>Breite</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="66"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="72"/>
         <source>Above</source>
         <extracomment>Caption over the Stereo width card&apos;s frequency knob: only what lies above this frequency is widened (&quot;above 200 Hz&quot;).</extracomment>
         <translation>Über</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="70"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="76"/>
         <source>Threshold</source>
         <extracomment>Caption over the Compressor card&apos;s knob for the level above which the sound is turned down, in dB.</extracomment>
         <translation>Schwellwert</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="74"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="80"/>
         <source>Ratio</source>
         <extracomment>Caption over the Compressor card&apos;s knob for how strongly it turns the sound down (&quot;3 : 1&quot;).</extracomment>
         <translation>Verhältnis</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="78"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="84"/>
         <source>Attack</source>
         <extracomment>Caption over the Compressor card&apos;s knob for how fast it reacts to a louder sound, in ms.</extracomment>
         <translation>Attack</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="82"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="88"/>
         <source>Release</source>
         <extracomment>Caption over the Compressor and Limiter cards&apos; knob for how fast the level comes back after a loud sound, in ms.</extracomment>
         <translation>Release</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="86"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="92"/>
         <source>Ceiling</source>
         <extracomment>Caption over the Limiter card&apos;s knob for the level no sample goes over, in dB.</extracomment>
         <translation>Obergrenze</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="126"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="147"/>
         <source>Deep is a wide lift around 50 Hz; Punch is smaller and reaches into the low mids.</source>
         <translation>„Tief“ hebt einen breiten Bereich um 50 Hz an. „Druckvoll“ hebt die Bässe weniger stark an, erfasst aber auch die unteren Mitten.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="130"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="151"/>
         <source>Mode</source>
         <extracomment>Caption over the Bass shape card&apos;s Deep/Punch switch.</extracomment>
         <translation>Modus</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="140"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="161"/>
         <source>Deep</source>
         <extracomment>A mode of the Bass shape card: a deep, wide bass lift. Short: it is one half of a two-way switch.</extracomment>
         <translation>Tief</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="143"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="164"/>
         <source>Punch</source>
         <extracomment>A mode of the Bass shape card: a tight, punchy bass. Short: it is one half of a two-way switch.</extracomment>
         <translation>Druckvoll</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="252"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="273"/>
         <source>How much the mids are lowered and the highs lifted.</source>
         <translation>Regelt, wie stark die Mitten abgesenkt und die Höhen angehoben werden.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="254"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="275"/>
         <source>How loud the added harmonics are.</source>
         <translation>Regelt die Lautstärke der hinzugefügten Harmonischen.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="256"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="277"/>
         <source>How much the highs are lifted.</source>
         <translation>Regelt, wie stark die Höhen angehoben werden.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="257"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="278"/>
         <source>How much the low end is boosted.</source>
         <translation>Regelt, wie stark die Bässe angehoben werden.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="259"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="280"/>
+        <source>Turns the added bass down while it is loud, so that heavy notes do not stick out. The rest of the sound stays as it is; 0% is off.</source>
+        <translation>Senkt die hinzugefügten Bässe ab, solange sie laut sind, damit kräftige Töne nicht herausstechen. Der übrige Klang bleibt unverändert. Bei 0 % ist die Funktion aus.</translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="282"/>
         <source>The frequency from which the highs are lifted.</source>
         <translation>Legt fest, ab welcher Frequenz die Höhen angehoben werden.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="261"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="284"/>
         <source>The level into the harmonic generator; raising it brings harmonics out of quieter passages.</source>
         <translation>Regelt den Eingangspegel des Obertongenerators. Bei höherem Pegel treten die Harmonischen auch in leisen Passagen deutlicher hervor.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="263"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="286"/>
         <source>Harmonics are made from the sound above this frequency; 0 Hz means the whole signal.</source>
         <translation>Nur Signalanteile oberhalb dieser Frequenz dienen zur Erzeugung von Harmonischen. Bei 0 Hz wird das gesamte Signal verwendet.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="265"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="288"/>
         <source>100% leaves the stereo image as it is, 0% is mono, and more than 100% widens it.</source>
         <translation>Bei 100 % bleibt das Stereobild unverändert, bei 0 % wird es zu Mono. Werte über 100 % verbreitern das Stereobild.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="267"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="290"/>
         <source>Only the sound above this frequency changes; 0 Hz means the whole signal.</source>
         <translation>Die Stereobreite ändert sich nur oberhalb dieser Frequenz. Bei 0 Hz gilt die Einstellung für das gesamte Signal.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="269"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="292"/>
         <source>Sound louder than this is turned down.</source>
         <translation>Senkt den Pegel von Signalen oberhalb dieses Werts ab.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="271"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="294"/>
         <source>How strongly loud sound is turned down: at 3 : 1, 12 dB over the threshold becomes 4 dB.</source>
         <translation>Regelt, wie stark laute Passagen abgesenkt werden. Bei einem Verhältnis von 3 : 1 liegt ein Signal, das den Schwellwert um 12 dB überschreitet, danach nur noch 4 dB darüber.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="273"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="296"/>
         <source>How fast loud sound is turned down; 0 ms is at once.</source>
         <translation>Regelt, wie schnell der Pegel bei lauten Passagen abgesenkt wird. Bei 0 ms wird er sofort abgesenkt.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="275"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="298"/>
         <source>How fast the level comes back after a loud sound; 0 ms is at once.</source>
         <translation>Regelt, wie schnell der Pegel nach einer lauten Passage wieder ansteigt. Bei 0 ms steigt er sofort wieder an.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="277"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="300"/>
         <source>No sample leaves this row louder than this.</source>
         <translation>Am Ausgang dieses Filters überschreitet kein Sample diesen Pegel.</translation>
     </message>

@@ -106,7 +106,7 @@ Harmonics: Amount=30% Drive=0dB From=3000Hz
 StereoWidth: Width=130% Above=0Hz
 ```
 
-`BassShape` boosts a lot: `Deep` peaks at about +7 dB at 30% and +12 dB at 50%. `Mode` is `Deep` or `Punch`. `StereoWidth` at 100% changes nothing; at 0% everything over `Above` is mono.
+`BassShape` boosts a lot: `Deep` peaks at about +7 dB at 30% and +12 dB at 50%. `Mode` is `Deep` or `Punch`. It also takes `Compression=<0..100>%` (default 0), which turns only the added bass down while it is loud. `StereoWidth` at 100% changes nothing; at 0% everything over `Above` is mono.
 
 ### Compressor and Limiter
 

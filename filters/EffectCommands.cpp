@@ -161,7 +161,8 @@ bool BassShapeCommand::parse(const std::wstring& command, const std::wstring& te
 			parsed.mode = value == L"punch" ? Mode::Punch : Mode::Deep;
 			return true;
 		};
-		if (!readSettings(text, {{L"Amount", Unit::Percent, &parsed.amountPercent}}, error, readMode))
+		if (!readSettings(text, {{L"Amount", Unit::Percent, &parsed.amountPercent},
+			{L"Compression", Unit::Percent, &parsed.compressionPercent}}, error, readMode))
 			return false;
 		return knownMode || fail(error, L"Mode must be Deep or Punch");
 	});
@@ -169,7 +170,8 @@ bool BassShapeCommand::parse(const std::wstring& command, const std::wstring& te
 
 std::wstring BassShapeCommand::serialize() const
 {
-	return (mode == Mode::Deep ? L"Mode=Deep Amount=" : L"Mode=Punch Amount=") + number(amountPercent) + L"%";
+	return (mode == Mode::Deep ? L"Mode=Deep Amount=" : L"Mode=Punch Amount=") + number(amountPercent) + L"%"
+		+ (compressionPercent != 0.0 ? L" Compression=" + number(compressionPercent) + L"%" : L"");
 }
 
 bool TrebleLiftCommand::parse(const std::wstring& command, const std::wstring& text, TrebleLiftCommand& out, std::wstring* error)

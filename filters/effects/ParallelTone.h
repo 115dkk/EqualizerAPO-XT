@@ -36,6 +36,12 @@ struct Branch
 
 using Branches = std::vector<Branch>;
 
+// Every coefficient is stable and every gain finite.
+bool usable(const Branches& branches);
+bool atRest(const Branches& branches) noexcept;
+// Runs one sample of the signal through the branches and adds them to start.
+double addTo(double start, Branches& branches, double dry) noexcept;
+
 class ParallelTone
 {
 public:

@@ -14,6 +14,14 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+- **Bass shape: heavy bass notes no longer have to stick out.** The card has a
+  new Compression knob. While the bass is loud it turns down the low end that
+  the card adds, and leaves the bass of the recording and everything above it
+  alone. It is off until you turn it up, and existing lines sound as before.
+  Derived from the bass compressor of DDALKKAK EQ by tetomikubobim.
+  ([#674](https://github.com/115dkk/EqualizerAPO-XT/issues/674),
+  [#707](https://github.com/115dkk/EqualizerAPO-XT/pull/707))
+
 ## v2.120.1 — 2026-12-28
 
 - **The Claude plugin can be added on claude.ai.** The plugin of 2.119.0 could

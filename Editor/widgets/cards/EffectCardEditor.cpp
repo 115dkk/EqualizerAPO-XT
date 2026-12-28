@@ -47,6 +47,11 @@ FieldCaptionText parameterCaption(EffectParameterId id)
 	case EffectParameterId::Amount:
 		//: Caption over an effect card's main knob, in percent.
 		return { QStringLiteral("AMOUNT"), EffectCardEditor::tr("Amount") };
+	case EffectParameterId::Compression:
+		//: Caption over the Bass shape card's second knob, in percent: how
+		//: much the added bass is turned down while it is loud, as an audio
+		//: compressor does. Not file compression.
+		return { QStringLiteral("COMP"), EffectCardEditor::tr("Compression") };
 	case EffectParameterId::Frequency:
 		//: Caption over the knob of the frequency an effect starts at.
 		return { QStringLiteral("FREQ"), EffectCardEditor::tr("Frequency") };
@@ -271,6 +276,8 @@ QString EffectCardEditor::parameterToolTip(EffectParameterId id) const
 		if (effect == QLatin1String("treblelift"))
 			return tr("How much the highs are lifted.");
 		return tr("How much the low end is boosted.");
+	case EffectParameterId::Compression:
+		return tr("Turns the added bass down while it is loud, so that heavy notes do not stick out. The rest of the sound stays as it is; 0% is off.");
 	case EffectParameterId::Frequency:
 		return tr("The frequency from which the highs are lifted.");
 	case EffectParameterId::Drive:

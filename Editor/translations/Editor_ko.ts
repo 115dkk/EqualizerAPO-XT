@@ -1049,161 +1049,172 @@ Select a different file or change the device configuration.</source>
 <context>
     <name>EffectCardEditor</name>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="48"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="49"/>
         <source>Amount</source>
         <extracomment>Caption over an effect card&apos;s main knob, in percent.</extracomment>
         <translation>양</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="51"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="54"/>
+        <source>Compression</source>
+        <extracomment>Caption over the Bass shape card&apos;s second knob, in percent: how much the added bass is turned down while it is loud, as an audio compressor does. Not file compression.</extracomment>
+        <translation>컴프레서</translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="57"/>
         <source>Frequency</source>
         <extracomment>Caption over the knob of the frequency an effect starts at.</extracomment>
         <translation>주파수</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="55"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="61"/>
         <source>Drive</source>
         <extracomment>Caption over the Harmonics card&apos;s knob for the level into the harmonic generator, in dB.</extracomment>
         <translation>드라이브</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="59"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="65"/>
         <source>From</source>
         <extracomment>Caption over the Harmonics card&apos;s frequency knob: harmonics are made from what lies above this frequency (&quot;from 3000 Hz up&quot;).</extracomment>
         <translation>시작 주파수</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="62"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="68"/>
         <source>Width</source>
         <extracomment>Caption over the Stereo width card&apos;s main knob, in percent.</extracomment>
         <translation>폭</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="66"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="72"/>
         <source>Above</source>
         <extracomment>Caption over the Stereo width card&apos;s frequency knob: only what lies above this frequency is widened (&quot;above 200 Hz&quot;).</extracomment>
         <translation>적용 주파수</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="70"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="76"/>
         <source>Threshold</source>
         <extracomment>Caption over the Compressor card&apos;s knob for the level above which the sound is turned down, in dB.</extracomment>
         <translation>기준 레벨</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="74"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="80"/>
         <source>Ratio</source>
         <extracomment>Caption over the Compressor card&apos;s knob for how strongly it turns the sound down (&quot;3 : 1&quot;).</extracomment>
         <translation>비율</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="78"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="84"/>
         <source>Attack</source>
         <extracomment>Caption over the Compressor card&apos;s knob for how fast it reacts to a louder sound, in ms.</extracomment>
         <translation>어택</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="82"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="88"/>
         <source>Release</source>
         <extracomment>Caption over the Compressor and Limiter cards&apos; knob for how fast the level comes back after a loud sound, in ms.</extracomment>
         <translation>릴리스</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="86"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="92"/>
         <source>Ceiling</source>
         <extracomment>Caption over the Limiter card&apos;s knob for the level no sample goes over, in dB.</extracomment>
         <translation>상한</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="126"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="147"/>
         <source>Deep is a wide lift around 50 Hz; Punch is smaller and reaches into the low mids.</source>
         <translation>‘깊게’를 선택하면 50 Hz 부근의 넓은 대역을 강조합니다. ‘단단하게’를 선택하면 저음을 덜 강조하는 대신 중저역까지 올립니다.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="130"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="151"/>
         <source>Mode</source>
         <extracomment>Caption over the Bass shape card&apos;s Deep/Punch switch.</extracomment>
         <translation>방식</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="140"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="161"/>
         <source>Deep</source>
         <extracomment>A mode of the Bass shape card: a deep, wide bass lift. Short: it is one half of a two-way switch.</extracomment>
         <translation>깊게</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="143"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="164"/>
         <source>Punch</source>
         <extracomment>A mode of the Bass shape card: a tight, punchy bass. Short: it is one half of a two-way switch.</extracomment>
         <translation>단단하게</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="252"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="273"/>
         <source>How much the mids are lowered and the highs lifted.</source>
         <translation>중역을 얼마나 낮추고 고역을 얼마나 올릴지 정합니다.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="254"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="275"/>
         <source>How loud the added harmonics are.</source>
         <translation>추가할 배음의 음량을 조절합니다.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="256"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="277"/>
         <source>How much the highs are lifted.</source>
         <translation>고역을 얼마나 올릴지 정합니다.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="257"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="278"/>
         <source>How much the low end is boosted.</source>
         <translation>저음을 얼마나 올릴지 정합니다.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="259"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="280"/>
+        <source>Turns the added bass down while it is loud, so that heavy notes do not stick out. The rest of the sound stays as it is; 0% is off.</source>
+        <translation>저음이 클 때 이 카드가 추가한 저음만 줄여, 큰 저음이 튀지 않게 합니다. 나머지 소리는 그대로이고, 0%이면 꺼집니다.</translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="282"/>
         <source>The frequency from which the highs are lifted.</source>
         <translation>어느 주파수부터 고역을 올릴지 정합니다.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="261"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="284"/>
         <source>The level into the harmonic generator; raising it brings harmonics out of quieter passages.</source>
         <translation>배음을 만들 때 쓰는 입력 레벨입니다. 값을 높이면 조용한 구간에서도 배음이 뚜렷해집니다.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="263"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="286"/>
         <source>Harmonics are made from the sound above this frequency; 0 Hz means the whole signal.</source>
         <translation>이 주파수보다 높은 소리로 배음을 만듭니다. 0 Hz로 설정하면 전체 신호를 사용합니다.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="265"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="288"/>
         <source>100% leaves the stereo image as it is, 0% is mono, and more than 100% widens it.</source>
         <translation>100%에서는 원래 스테레오 폭을 유지하고 0%에서는 모노가 됩니다. 100%를 넘으면 음상이 더 넓어집니다.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="267"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="290"/>
         <source>Only the sound above this frequency changes; 0 Hz means the whole signal.</source>
         <translation>이 주파수보다 높은 대역에서만 스테레오 폭이 바뀝니다. 0 Hz로 설정하면 전체 신호에 적용합니다.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="269"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="292"/>
         <source>Sound louder than this is turned down.</source>
         <translation>이보다 큰 소리를 줄입니다.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="271"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="294"/>
         <source>How strongly loud sound is turned down: at 3 : 1, 12 dB over the threshold becomes 4 dB.</source>
         <translation>큰 소리를 얼마나 줄일지 정합니다. 3 : 1이면 기준보다 12 dB 큰 소리가 4 dB 큰 소리로 줄어듭니다.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="273"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="296"/>
         <source>How fast loud sound is turned down; 0 ms is at once.</source>
         <translation>큰 소리를 얼마나 빨리 줄일지 정합니다. 0 ms로 설정하면 즉시 줄입니다.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="275"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="298"/>
         <source>How fast the level comes back after a loud sound; 0 ms is at once.</source>
         <translation>큰 소리가 지나간 뒤 원래 크기로 얼마나 빨리 돌아갈지 정합니다. 0 ms로 설정하면 즉시 돌아갑니다.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="277"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="300"/>
         <source>No sample leaves this row louder than this.</source>
         <translation>소리가 이 크기를 넘지 못하게 합니다.</translation>
     </message>

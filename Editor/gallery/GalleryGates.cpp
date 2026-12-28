@@ -706,13 +706,15 @@ int runSwitchTest(const QStringList& arguments)
 	tabWindow.resize(640, 160);
 	tabWindow.show();
 
-	// Generous ceiling: a healthy switch is well under a second offscreen,
-	// the regression class this guards against cost multiple seconds per
+	// A switch builds every row again, and the document grows with each new
+	// command, so the budget is per row. The default is a generous ceiling:
+	// the regression class this guards against cost several times a healthy
 	// switch, and CI runners are slow and variable. Overridable for local
 	// tuning.
+	const int rowCount = int(lines.size());
 	SwitchRun run(verdict, table, scene.scrollArea(), captionButton, probeWindow, probeToolBar,
-		makeTimingBudget(qEnvironmentVariableIntValue("EAPO_SWITCH_LIMIT_MS"), 8000,
-			qEnvironmentVariableIntValue("EAPO_SWITCH_WARN_MS")));
+		makeTimingBudget(rowCount * qEnvironmentVariableIntValue("EAPO_SWITCH_ROW_LIMIT_MS"), rowCount * 60,
+			rowCount * qEnvironmentVariableIntValue("EAPO_SWITCH_ROW_WARN_MS")));
 	run.documentTabs = documentTabs;
 	QApplication::processEvents();
 	verdict.add(checkSwitchToolbar(probeWindow, probeToolBar, QStringLiteral("baseline (before any switch)")));

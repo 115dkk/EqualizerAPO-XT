@@ -80,6 +80,8 @@ set(EAPO_ENGINE_SOURCES
     ${EAPO_ROOT}/filters/StereoWidthFilter.cpp
     ${EAPO_ROOT}/filters/effects/EffectDesign.cpp
     ${EAPO_ROOT}/filters/effects/ParallelTone.cpp
+    ${EAPO_ROOT}/filters/effects/BassCompressor.cpp
+    ${EAPO_ROOT}/filters/CompressedBassFilter.cpp
     ${EAPO_ROOT}/filters/effects/HarmonicsProcessor.cpp
     ${EAPO_ROOT}/filters/effects/HalfBand.cpp
     ${EAPO_ROOT}/filters/VelvetCommand.cpp

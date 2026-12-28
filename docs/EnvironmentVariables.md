@@ -23,8 +23,9 @@ variables and do not belong in this list.
 - `EAPO_GATE_LOG` sends `Logging` output from a headless gate or gallery to
   the named UTF-8 file. When it is unset, empty, or cannot be opened, that
   output goes to `NUL`; Qt messages continue to use stderr.
-- `EAPO_SWITCH_LIMIT_MS` / `EAPO_SWITCH_WARN_MS` - override the
-  skin-switch stopwatch gate in `--skin-switch-test` (defaults live in
+- `EAPO_SWITCH_ROW_LIMIT_MS` / `EAPO_SWITCH_ROW_WARN_MS` - override the
+  skin-switch stopwatch gate in `--skin-switch-test`, in milliseconds for each
+  row of its document (defaults live in
   `Editor/gallery/GalleryGates.cpp`; `.github/scripts/Invoke-EditorOffscreenTest.ps1`
   passes CI's values). Raise them when judging on a loaded machine.
 - `EAPO_MOVE_LIMIT_MS` / `EAPO_MOVE_WARN_MS` — the same budget for the
@@ -40,8 +41,8 @@ variables and do not belong in this list.
   (process, system and memory counters, the commonest stacks, the other
   threads at the moment the threshold was crossed, and the CPU time other
   processes used from then on). Without it the gate starts sampling at
-  its warning budget (`EAPO_SWITCH_WARN_MS`, `EAPO_MOVE_WARN_MS`) or at a
-  multiple of the median of the operations it has timed so far (1.5 for
+  its warning budget (`EAPO_SWITCH_ROW_WARN_MS` times the rows,
+  `EAPO_MOVE_WARN_MS`) or at a multiple of the median of the operations it has timed so far (1.5 for
   skin switches, 2 for card moves), whichever is lower.
 - `EAPO_STALL_SELFTEST` — `1` makes the first two watched operations stall on
   purpose (a 900 ms sleep, then a 600 ms busy loop), to check that the

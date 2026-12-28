@@ -7,6 +7,8 @@
 
 #include <cstdio>
 
+#include <algorithm>
+
 #include <QAbstractButton>
 #include <QApplication>
 #include <QDir>
@@ -1065,7 +1067,9 @@ void checkSwitchCard(const QString& skin)
 		? table->findChildren<QWidget*>(QStringLiteral("EffectCardParamBlock")) : QList<QWidget*>();
 	const QList<SegmentedControl*> switches = table != nullptr
 		? table->findChildren<SegmentedControl*>() : QList<SegmentedControl*>();
-	if (!exposed || blocks.size() != 2 || switches.size() != 2)
+	const auto modeBlock = std::find_if(blocks.begin(), blocks.end(),
+		[](const QWidget* block) { return block->property("parameter").toString() == QLatin1String("mode"); });
+	if (!exposed || blocks.size() < 2 || modeBlock == blocks.end() || switches.size() != 2)
 	{
 		report(scenario, false, QStringLiteral("no Bass shape and all-pass cards with a switch each"));
 		return;
@@ -1082,12 +1086,19 @@ void checkSwitchCard(const QString& skin)
 		heights.append(QStringLiteral("%1 px of %2%3").arg(shown).arg(needed)
 			.arg(stacked ? QStringLiteral(" stacked") : QString()));
 	}
-	const QRect first = blocks[0]->geometry();
-	const QRect second = blocks[1]->geometry();
-	const bool sameLine = first.top() <= second.bottom() && second.top() <= first.bottom();
-	const int offset = qAbs(first.center().y() - second.center().y());
-	report(scenario, whole && (!sameLine || offset <= 1),
-		QStringLiteral("switches %1; on the knob's line %2, %3 px off its centre")
+	const QRect mode = (*modeBlock)->geometry();
+	bool sameLine = false;
+	int offset = 0;
+	for (const QWidget* block : blocks)
+	{
+		const QRect knob = block->geometry();
+		if (block == *modeBlock || knob.top() > mode.bottom() || mode.top() > knob.bottom())
+			continue;
+		sameLine = true;
+		offset = qMax(offset, qAbs(knob.center().y() - mode.center().y()));
+	}
+	report(scenario, whole && offset <= 1,
+		QStringLiteral("switches %1; on a knob's line %2, %3 px off its centre")
 			.arg(heights.join(QStringLiteral(", ")), yesNo(sameLine)).arg(offset));
 }
 

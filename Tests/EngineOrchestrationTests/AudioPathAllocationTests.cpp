@@ -161,6 +161,7 @@ TEST_CASE(EngineOrchestrationTests, testFilterEngineProcessDoesNotAllocate)
 		"Convolution: \"" + toNarrow(irPath) + "\"\n"
 		"Contour: Amount=50%\n"
 		"BassShape: Mode=Punch Amount=30%\n"
+		"BassShape: Mode=Deep Amount=50% Compression=80%\n"
 		"TrebleLift: Amount=30%\n"
 		"Harmonics: Amount=30% From=3000Hz\n"
 		"StereoWidth: Width=130% Above=150Hz\n"

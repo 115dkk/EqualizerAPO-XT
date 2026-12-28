@@ -195,6 +195,8 @@
     <ClInclude Include="filters\StereoWidthFilter.h" />
     <ClInclude Include="filters\effects\EffectDesign.h" />
     <ClInclude Include="filters\effects\ParallelTone.h" />
+    <ClInclude Include="filters\effects\BassCompressor.h" />
+    <ClInclude Include="filters\CompressedBassFilter.h" />
     <ClInclude Include="filters\effects\HarmonicsProcessor.h" />
     <ClInclude Include="filters\effects\HalfBand.h" />
     <ClInclude Include="filters\VelvetCommand.h" />
@@ -443,6 +445,8 @@
     <ClCompile Include="filters\StereoWidthFilter.cpp" />
     <ClCompile Include="filters\effects\EffectDesign.cpp" />
     <ClCompile Include="filters\effects\ParallelTone.cpp" />
+    <ClCompile Include="filters\effects\BassCompressor.cpp" />
+    <ClCompile Include="filters\CompressedBassFilter.cpp" />
     <ClCompile Include="filters\effects\HarmonicsProcessor.cpp" />
     <ClCompile Include="filters\effects\HalfBand.cpp" />
     <ClCompile Include="filters\VelvetCommand.cpp" />

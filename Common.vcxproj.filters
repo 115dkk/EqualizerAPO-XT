@@ -85,6 +85,8 @@
     <ClInclude Include="filters\StereoWidthFilter.h"><Filter>filters</Filter></ClInclude>
     <ClInclude Include="filters\effects\EffectDesign.h"><Filter>filters\effects</Filter></ClInclude>
     <ClInclude Include="filters\effects\ParallelTone.h"><Filter>filters\effects</Filter></ClInclude>
+    <ClInclude Include="filters\effects\BassCompressor.h"><Filter>filters\effects</Filter></ClInclude>
+    <ClInclude Include="filters\CompressedBassFilter.h"><Filter>filters</Filter></ClInclude>
     <ClInclude Include="filters\effects\HarmonicsProcessor.h"><Filter>filters\effects</Filter></ClInclude>
     <ClInclude Include="filters\effects\HalfBand.h"><Filter>filters\effects</Filter></ClInclude>
     <ClInclude Include="filters\VelvetCommand.h"><Filter>filters</Filter></ClInclude>
@@ -640,6 +642,8 @@
     <ClCompile Include="filters\StereoWidthFilter.cpp"><Filter>filters</Filter></ClCompile>
     <ClCompile Include="filters\effects\EffectDesign.cpp"><Filter>filters\effects</Filter></ClCompile>
     <ClCompile Include="filters\effects\ParallelTone.cpp"><Filter>filters\effects</Filter></ClCompile>
+    <ClCompile Include="filters\effects\BassCompressor.cpp"><Filter>filters\effects</Filter></ClCompile>
+    <ClCompile Include="filters\CompressedBassFilter.cpp"><Filter>filters</Filter></ClCompile>
     <ClCompile Include="filters\effects\HarmonicsProcessor.cpp"><Filter>filters\effects</Filter></ClCompile>
     <ClCompile Include="filters\effects\HalfBand.cpp"><Filter>filters\effects</Filter></ClCompile>
     <ClCompile Include="filters\VelvetCommand.cpp"><Filter>filters</Filter></ClCompile>
