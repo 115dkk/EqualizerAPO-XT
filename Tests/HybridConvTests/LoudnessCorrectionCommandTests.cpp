@@ -84,14 +84,75 @@ TEST_CASE(LoudnessCorrectionCommandTests, testSerialization)
 	cmd.referenceLevel = -20.0f;
 	cmd.referenceOffset = 5.0f;
 	cmd.attenuation = 1.0f;
+	// The optional shelf and subsonic parameters are always written, so a
+	// rewritten line carries its full meaning.
 	harness.expectTrue(
-		cmd.serialize() == L"State 1 ReferenceLevel -20 ReferenceOffset 5 Attenuation 1.0",
-		"attenuation 1 keeps the historical '1.0' spelling");
+		cmd.serialize() == L"State 1 ReferenceLevel -20 ReferenceOffset 5 Attenuation 1.0"
+			L" LowShelfFreq 75 LowShelfSlope 0.52 LowShelfGainRatio 0.55"
+			L" HighShelfFreq 10000 HighShelfSlope 0.9 HighShelfGainRatio 0.225"
+			L" SubsonicState 0 SubsonicCutoff 25 SubsonicOrder 2 SubsonicQ 0.7071",
+		"the defaults serialize after the historical parameters");
 
 	cmd.attenuation = 0.35f;
 	harness.expectTrue(
-		cmd.serialize() == L"State 1 ReferenceLevel -20 ReferenceOffset 5 Attenuation 0.35",
+		cmd.serialize() == L"State 1 ReferenceLevel -20 ReferenceOffset 5 Attenuation 0.35"
+			L" LowShelfFreq 75 LowShelfSlope 0.52 LowShelfGainRatio 0.55"
+			L" HighShelfFreq 10000 HighShelfSlope 0.9 HighShelfGainRatio 0.225"
+			L" SubsonicState 0 SubsonicCutoff 25 SubsonicOrder 2 SubsonicQ 0.7071",
 		"fractional attenuation uses the shortest form");
+}
+
+// The optional shelf and subsonic parameters (ported from
+// evoeram/equalizerAPO64 52e8faa4): a line without them keeps the hardcoded
+// defaults, and provided values round-trip like the required ones.
+TEST_CASE(LoudnessCorrectionCommandTests, testOptionalShelfAndSubsonicParameters)
+{
+	LoudnessCorrectionCommand cmd;
+
+	harness.expectTrue(
+		LoudnessCorrectionCommand::parse(L"LoudnessCorrection", L"State 1 ReferenceLevel 0 ReferenceOffset 0", cmd),
+		"a line without the optional parameters parses");
+	harness.expectTrue(cmd.lowShelfFreq == 75.0 && cmd.lowShelfSlope == 0.52
+		&& cmd.lowShelfGainRatio == 0.55 && cmd.highShelfFreq == 10000.0
+		&& cmd.highShelfSlope == 0.9 && cmd.highShelfGainRatio == 0.225,
+		"missing shelf parameters keep the hardcoded defaults");
+	harness.expectTrue(!cmd.subsonicState && cmd.subsonicCutoff == 25.0
+		&& cmd.subsonicOrder == 2 && cmd.subsonicQ == 0.7071,
+		"missing subsonic parameters keep the hardcoded defaults");
+
+	harness.expectTrue(
+		LoudnessCorrectionCommand::parse(L"LoudnessCorrection",
+			L"State 1 ReferenceLevel 0 ReferenceOffset 0"
+			L" LowShelfFreq 60 LowShelfSlope 0,7 LowShelfGainRatio 0.6"
+			L" HighShelfFreq 9000 HighShelfSlope 1.1 HighShelfGainRatio 0.3"
+			L" SubsonicState 1 SubsonicCutoff 30 SubsonicOrder 4 SubsonicQ 0,5", cmd),
+		"a line with every optional parameter parses");
+	harness.expectTrue(cmd.lowShelfFreq == 60.0 && cmd.lowShelfSlope == 0.7
+		&& cmd.lowShelfGainRatio == 0.6 && cmd.highShelfFreq == 9000.0
+		&& cmd.highShelfSlope == 1.1 && cmd.highShelfGainRatio == 0.3,
+		"the shelf parameters are read, including decimal commas");
+	harness.expectTrue(cmd.subsonicState && cmd.subsonicCutoff == 30.0
+		&& cmd.subsonicOrder == 4 && cmd.subsonicQ == 0.5,
+		"the subsonic parameters are read");
+
+	// The cascade stays within the range the filter allocates for.
+	harness.expectTrue(
+		LoudnessCorrectionCommand::parse(L"LoudnessCorrection",
+			L"State 1 ReferenceLevel 0 ReferenceOffset 0 SubsonicOrder 99 SubsonicQ -1", cmd),
+		"an out-of-range subsonic order still parses");
+	harness.expectTrue(cmd.subsonicOrder == 8 && cmd.subsonicQ == 0.7071,
+		"the order is clamped to 8 and a non-positive Q falls back to Butterworth");
+
+	const wstring parameters = L"State 1 ReferenceLevel 0 ReferenceOffset 0"
+		L" LowShelfFreq 60 SubsonicState 1 SubsonicCutoff 30 SubsonicOrder 4";
+	LoudnessCorrectionCommand first;
+	harness.expectTrue(LoudnessCorrectionCommand::parse(L"LoudnessCorrection", parameters, first),
+		"the round-trip input parses");
+	LoudnessCorrectionCommand second;
+	harness.expectTrue(LoudnessCorrectionCommand::parse(L"LoudnessCorrection", first.serialize(), second),
+		"the serialized form parses");
+	harness.expectTrue(first.serialize() == second.serialize(),
+		"serialize/parse round trip is stable");
 }
 
 TEST_CASE(LoudnessCorrectionCommandTests, testRoundTrip)

@@ -44,6 +44,23 @@ wstring LoudnessCorrectionCommand::serialize() const
 		swprintf(buffer, sizeof(buffer) / sizeof(buffer[0]), L"%g", attenuation);
 	result += buffer;
 
+	// The optional parameters are always written: a rewritten line then
+	// carries its full meaning, and a line without them keeps the defaults.
+	auto number = [&buffer](double value) {
+		swprintf(buffer, sizeof(buffer) / sizeof(buffer[0]), L"%g", value);
+		return wstring(buffer);
+	};
+	result += L" LowShelfFreq " + number(lowShelfFreq);
+	result += L" LowShelfSlope " + number(lowShelfSlope);
+	result += L" LowShelfGainRatio " + number(lowShelfGainRatio);
+	result += L" HighShelfFreq " + number(highShelfFreq);
+	result += L" HighShelfSlope " + number(highShelfSlope);
+	result += L" HighShelfGainRatio " + number(highShelfGainRatio);
+	result += L" SubsonicState " + std::to_wstring(subsonicState ? 1 : 0);
+	result += L" SubsonicCutoff " + number(subsonicCutoff);
+	result += L" SubsonicOrder " + std::to_wstring(subsonicOrder);
+	result += L" SubsonicQ " + number(subsonicQ);
+
 	return result;
 }
 
@@ -77,6 +94,45 @@ bool LoudnessCorrectionCommand::parse(const wstring& command, const wstring& par
 		out.attenuation = static_cast<float>(numeric_text::readNumber(match.str(1)).value);
 	else
 		out.attenuation = 1.0f;
+
+	// The shelf and subsonic parameters are optional; a missing one keeps the
+	// hardcoded default, so old lines keep working unchanged. The number
+	// shape is the same as Attenuation's, plus plain integers for the order.
+	static const wregex regexLowShelfFreq(L"\\s*LowShelfFreq\\s+(([-+0-9]+)((\\.|,)[0-9]+)?)");
+	static const wregex regexLowShelfSlope(L"\\s*LowShelfSlope\\s+(([-+0-9]+)((\\.|,)[0-9]+)?)");
+	static const wregex regexLowShelfGainRatio(L"\\s*LowShelfGainRatio\\s+(([-+0-9]+)((\\.|,)[0-9]+)?)");
+	static const wregex regexHighShelfFreq(L"\\s*HighShelfFreq\\s+(([-+0-9]+)((\\.|,)[0-9]+)?)");
+	static const wregex regexHighShelfSlope(L"\\s*HighShelfSlope\\s+(([-+0-9]+)((\\.|,)[0-9]+)?)");
+	static const wregex regexHighShelfGainRatio(L"\\s*HighShelfGainRatio\\s+(([-+0-9]+)((\\.|,)[0-9]+)?)");
+	static const wregex regexSubsonicState(L"\\s*SubsonicState\\s+(0|1)");
+	static const wregex regexSubsonicCutoff(L"\\s*SubsonicCutoff\\s+(([-+0-9]+)((\\.|,)[0-9]+)?)");
+	static const wregex regexSubsonicOrder(L"\\s*SubsonicOrder\\s+([0-9]+)");
+	static const wregex regexSubsonicQ(L"\\s*SubsonicQ\\s+(([-+0-9]+)((\\.|,)[0-9]+)?)");
+
+	auto readOptional = [&parameters, &match](const wregex& pattern, double* value) {
+		if (regex_search(parameters, match, pattern))
+			*value = numeric_text::readNumber(match.str(1)).value;
+	};
+	readOptional(regexLowShelfFreq, &out.lowShelfFreq);
+	readOptional(regexLowShelfSlope, &out.lowShelfSlope);
+	readOptional(regexLowShelfGainRatio, &out.lowShelfGainRatio);
+	readOptional(regexHighShelfFreq, &out.highShelfFreq);
+	readOptional(regexHighShelfSlope, &out.highShelfSlope);
+	readOptional(regexHighShelfGainRatio, &out.highShelfGainRatio);
+	if (regex_search(parameters, match, regexSubsonicState))
+		out.subsonicState = wcstol(match.str(1).c_str(), nullptr, 10) != 0;
+	readOptional(regexSubsonicCutoff, &out.subsonicCutoff);
+	if (regex_search(parameters, match, regexSubsonicOrder))
+		out.subsonicOrder = static_cast<int>(wcstol(match.str(1).c_str(), nullptr, 10));
+	readOptional(regexSubsonicQ, &out.subsonicQ);
+
+	// Keep the cascade within the range the filter allocates for.
+	if (out.subsonicOrder < 1)
+		out.subsonicOrder = 1;
+	if (out.subsonicOrder > 8)
+		out.subsonicOrder = 8;
+	if (out.subsonicQ <= 0.0)
+		out.subsonicQ = 0.7071;
 
 	return true;
 }

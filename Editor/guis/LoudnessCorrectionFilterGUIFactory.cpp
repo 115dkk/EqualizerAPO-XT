@@ -42,26 +42,22 @@ void LoudnessCorrectionFilterGUIFactory::initialize(FilterTable* filterTable)
 
 IFilterGUI* LoudnessCorrectionFilterGUIFactory::createFilterGUI(QString& command, QString& parameters)
 {
-	LoudnessCorrectionFilterGUI* result = nullptr;
-
 	// Parse through the shared codec so the GUI accepts exactly what the
 	// engine accepts.
 	LoudnessCorrectionCommand cmd;
-	if (LoudnessCorrectionCommand::parse(command.toStdWString(), parameters.toStdWString(), cmd))
-	{
-		result = new LoudnessCorrectionFilterGUI(cmd.referenceLevel, cmd.referenceOffset, cmd.attenuation);
+	if (!LoudnessCorrectionCommand::parse(command.toStdWString(), parameters.toStdWString(), cmd))
+		return nullptr;
 
 #ifdef Q_OS_WIN
-		if (timer == nullptr)
-		{
-			timer = new QTimer(this);
-			connect(timer, SIGNAL(timeout()), this, SLOT(checkVolume()));
-			timer->start(10);
-		}
-#endif
+	if (timer == nullptr)
+	{
+		timer = new QTimer(this);
+		connect(timer, SIGNAL(timeout()), this, SLOT(checkVolume()));
+		timer->start(10);
 	}
+#endif
 
-	return result;
+	return new LoudnessCorrectionFilterGUI(cmd);
 }
 
 void LoudnessCorrectionFilterGUIFactory::checkVolume()
