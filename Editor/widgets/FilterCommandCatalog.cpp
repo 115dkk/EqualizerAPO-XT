@@ -110,6 +110,9 @@ const QList<CommandEntry>& commands()
 		{ "LinkwitzTransform", "linkwitz", "LT", "#0ea5e9", "eq-lowpass", false, true,
 		  QT_TRANSLATE_NOOP("FilterCardModel", "Linkwitz transform"),
 		  QT_TRANSLATE_NOOP("FilterPickerView", "Moves a speaker's bass resonance down to extend the low end") },
+		{ "Liveprog", "liveprog", "LIVE", "#10b981", "code-line", false, true,
+		  QT_TRANSLATE_NOOP("FilterCardModel", "Liveprog"),
+		  QT_TRANSLATE_NOOP("FilterPickerView", "Runs an EEL (Liveprog) script on the selected channels") },
 		{ "SubwooferRouting", "subwooferrouting", "SUB", "#84cc16", "subwoofer-routing", false, false,
 		  QT_TRANSLATE_NOOP("FilterCardModel", "Subwoofer routing"),
 		  QT_TRANSLATE_NOOP("FilterPickerView", "Applies crossover filtering and routes bass and source LFE per speaker group") },
@@ -302,6 +305,11 @@ const QList<TemplateEntry>& pickerTemplates()
 		{ QT_TRANSLATE_NOOP("LinkwitzTransformFilterGUIFactory", "Linkwitz transform"), "LinkwitzTransformFilterGUIFactory",
 		  "LinkwitzTransform: f0 50 Q0 0.7 fp 30 Qp 0.7", TemplateKind::Literal,
 		  QT_TRANSLATE_NOOP("LinkwitzTransformFilterGUIFactory", "Advanced filters"), "LinkwitzTransformFilterGUIFactory" },
+		// The template names a script the shipped config folder does not have
+		// yet; the row is the command shape, and Browse fills in the script.
+		{ QT_TRANSLATE_NOOP("LiveprogFilterGUIFactory", "Liveprog (EEL script)"), "LiveprogFilterGUIFactory",
+		  "Liveprog: scripts/example.eel", TemplateKind::Literal,
+		  QT_TRANSLATE_NOOP("LiveprogFilterGUIFactory", "Advanced filters"), "LiveprogFilterGUIFactory" },
 		// Effects. Every row has the catalogue's own section context: the
 		// pickers group by the translated text, so one section must be one
 		// string.

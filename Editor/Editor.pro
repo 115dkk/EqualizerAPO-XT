@@ -281,6 +281,75 @@ SOURCES += main.cpp\
 	../filters/LinkwitzTransformCommand.cpp \
 	../filters/LinkwitzTransformFilter.cpp \
 	../filters/LinkwitzTransformFilterFactory.cpp \
+	../filters/liveprog/LiveprogCommand.cpp \
+	../filters/liveprog/LiveprogFilter.cpp \
+	../filters/liveprog/LiveprogFilterFactory.cpp \
+	../filters/liveprog/LiveprogScript.cpp \
+# Vendored EEL2 virtual machine (see ThirdPartyNotices.txt).
+	../filters/liveprog/eel2/cpthread.c \
+	../filters/liveprog/eel2/fft.c \
+	../filters/liveprog/eel2/nseel-compiler.c \
+	../filters/liveprog/eel2/nseel-ram.c \
+	../filters/liveprog/eel2/numericSys/codelet.c \
+	../filters/liveprog/eel2/numericSys/cpoly.c \
+	../filters/liveprog/eel2/numericSys/FFTConvolver.c \
+	../filters/liveprog/eel2/numericSys/FilterDesign/cos_fib_paraunitary.c \
+	../filters/liveprog/eel2/numericSys/FilterDesign/eqnerror.c \
+	../filters/liveprog/eel2/numericSys/FilterDesign/firls.c \
+	../filters/liveprog/eel2/numericSys/FilterDesign/generalFdesign.c \
+	../filters/liveprog/eel2/numericSys/FilterDesign/polyphaseASRC.c \
+	../filters/liveprog/eel2/numericSys/FilterDesign/polyphaseFilterbank.c \
+	../filters/liveprog/eel2/numericSys/HPFloat/atox.c \
+	../filters/liveprog/eel2/numericSys/HPFloat/constant.c \
+	../filters/liveprog/eel2/numericSys/HPFloat/cxaop.c \
+	../filters/liveprog/eel2/numericSys/HPFloat/cxbasic.c \
+	../filters/liveprog/eel2/numericSys/HPFloat/cxconstant.c \
+	../filters/liveprog/eel2/numericSys/HPFloat/cxconvf.c \
+	../filters/liveprog/eel2/numericSys/HPFloat/cxexp.c \
+	../filters/liveprog/eel2/numericSys/HPFloat/cxhypb.c \
+	../filters/liveprog/eel2/numericSys/HPFloat/cxidiv.c \
+	../filters/liveprog/eel2/numericSys/HPFloat/cxpow.c \
+	../filters/liveprog/eel2/numericSys/HPFloat/cxprcmp.c \
+	../filters/liveprog/eel2/numericSys/HPFloat/cxtrig.c \
+	../filters/liveprog/eel2/numericSys/HPFloat/hpaconf.c \
+	../filters/liveprog/eel2/numericSys/HPFloat/prcxpr.c \
+	../filters/liveprog/eel2/numericSys/HPFloat/print.c \
+	../filters/liveprog/eel2/numericSys/HPFloat/prxpr.c \
+	../filters/liveprog/eel2/numericSys/HPFloat/sfmod.c \
+	../filters/liveprog/eel2/numericSys/HPFloat/shift.c \
+	../filters/liveprog/eel2/numericSys/HPFloat/xadd.c \
+	../filters/liveprog/eel2/numericSys/HPFloat/xchcof.c \
+	../filters/liveprog/eel2/numericSys/HPFloat/xdiv.c \
+	../filters/liveprog/eel2/numericSys/HPFloat/xevtch.c \
+	../filters/liveprog/eel2/numericSys/HPFloat/xexp.c \
+	../filters/liveprog/eel2/numericSys/HPFloat/xfmod.c \
+	../filters/liveprog/eel2/numericSys/HPFloat/xfrac.c \
+	../filters/liveprog/eel2/numericSys/HPFloat/xhypb.c \
+	../filters/liveprog/eel2/numericSys/HPFloat/xivhypb.c \
+	../filters/liveprog/eel2/numericSys/HPFloat/xivtrg.c \
+	../filters/liveprog/eel2/numericSys/HPFloat/xlog.c \
+	../filters/liveprog/eel2/numericSys/HPFloat/xmul.c \
+	../filters/liveprog/eel2/numericSys/HPFloat/xneg.c \
+	../filters/liveprog/eel2/numericSys/HPFloat/xprcmp.c \
+	../filters/liveprog/eel2/numericSys/HPFloat/xpwr.c \
+	../filters/liveprog/eel2/numericSys/HPFloat/xsigerr.c \
+	../filters/liveprog/eel2/numericSys/HPFloat/xsqrt.c \
+	../filters/liveprog/eel2/numericSys/HPFloat/xtodbl.c \
+	../filters/liveprog/eel2/numericSys/HPFloat/xtoflt.c \
+	../filters/liveprog/eel2/numericSys/HPFloat/xtrig.c \
+	../filters/liveprog/eel2/numericSys/libsamplerate/samplerate.c \
+	../filters/liveprog/eel2/numericSys/libsamplerate/src_linear.c \
+	../filters/liveprog/eel2/numericSys/libsamplerate/src_sinc.c \
+	../filters/liveprog/eel2/numericSys/MersenneTwister.c \
+	../filters/liveprog/eel2/numericSys/quadprog.c \
+	../filters/liveprog/eel2/numericSys/SolveLinearSystem/inv.c \
+	../filters/liveprog/eel2/numericSys/SolveLinearSystem/mldivide.c \
+	../filters/liveprog/eel2/numericSys/SolveLinearSystem/mrdivide.c \
+	../filters/liveprog/eel2/numericSys/SolveLinearSystem/pinv.c \
+	../filters/liveprog/eel2/numericSys/SolveLinearSystem/qr_fact.c \
+	../filters/liveprog/eel2/numericSys/solvopt.c \
+	../filters/liveprog/eel2/s_str.c \
+	../filters/liveprog/eel2/y.tab.c \
 	../filters/ChannelFilter.cpp \
 	../filters/ConvolutionFilter.cpp \
 	../filters/ImpulseResponseConvolver.cpp \
@@ -374,6 +443,9 @@ SOURCES += main.cpp\
 	guis/LoudnessCorrectionFilterGUIDialog.cpp \
 	guis/LinkwitzTransformFilterGUI.cpp \
 	guis/LinkwitzTransformFilterGUIFactory.cpp \
+	guis/LiveprogFilterGUI.cpp \
+	guis/LiveprogFilterGUIDialog.cpp \
+	guis/LiveprogFilterGUIFactory.cpp \
 	helpers/CrashHandler.cpp \
 	helpers/QtSndfileHandle.cpp \
 	gallery/GalleryAnalysisPointer.cpp \
@@ -850,6 +922,9 @@ HEADERS  += \
 	guis/LoudnessCorrectionFilterGUIDialog.h \
 	guis/LinkwitzTransformFilterGUI.h \
 	guis/LinkwitzTransformFilterGUIFactory.h \
+	guis/LiveprogFilterGUI.h \
+	guis/LiveprogFilterGUIDialog.h \
+	guis/LiveprogFilterGUIFactory.h \
 	helpers/CrashHandler.h \
 	diagnostics/ToolbarPixelProbe.h \
 	diagnostics/FrameHitTestProbe.h \
@@ -1106,6 +1181,15 @@ include(skins/minimal/minimal.pri)
 include(skins/flat/flat.pri)
 include(skins/rack/rack.pri)
 include(skins/matrix/matrix.pri)
+# The vendored EEL2 C sources (see Common.vcxproj) are third-party code
+# compiled as-is, so they do not get the project's /WX: the C-only warning
+# level goes to zero after the common.pri include (these are the only .c
+# files in the app; the C++ flags carry their own copy of the warning level,
+# so this cannot silence the project's own /WX-judged code). The defines
+# mirror Common.vcxproj's vendored entries: the VM's stdout hook and the CRT
+# deprecation suppressions the upstream code relies on.
+win32: QMAKE_CFLAGS_WARN_ON = -W0
+win32: QMAKE_CFLAGS += /DCUSTOM_CMD /D_CRT_SECURE_NO_WARNINGS /D_CRT_NONSTDC_NO_WARNINGS
 win32: QMAKE_LIBDIR += $$LIBSNDFILE_LIB $$FFTW_LIB $$MUPARSERX_LIB $$VELOPACK_LIB
 HEADERS += widgets/cards/VstCardBackend.h
 win32: SOURCES += widgets/cards/VstCardBackendWin.cpp

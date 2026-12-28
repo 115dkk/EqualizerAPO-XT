@@ -103,6 +103,19 @@ LoudnessCorrection: State 1 ReferenceLevel -20 ReferenceOffset 0 SubsonicState 1
 LinkwitzTransform: f0 50 Q0 0.7 fp 30 Qp 0.7
 ```
 
+### Liveprog
+
+`Liveprog: <script.eel> [key=value ...]` Runs an EEL script (a "liveprog" script) as a filter. The script's `@sample` section runs once per frame: the channel samples arrive in the `spl0`, `spl1`, ... variables (write the processed samples back into them), and `srate` holds the device sample rate. An optional `@init` section runs once when the configuration loads. The script path is relative to the configuration file; quote it when it contains spaces.
+
+A script declares editable parameters in its header, one per line, and the config line assigns them with `key=value` (a decimal point or comma):
+
+```
+Liveprog: bass.eel gain=-4 freq=80
+Liveprog: "my booster.eel" gain=0.5
+```
+
+A script without an `@sample` section fails its own line; a script that later fails to compile (or produces NaN/inf) passes the signal through untouched and reports the reason in the log.
+
 ### Contour, BassShape, TrebleLift, Harmonics, StereoWidth
 
 Ready-made tone effects. Settings are `Key=value` without blanks, in any order; one that is left out keeps its default, shown here.

@@ -23,6 +23,7 @@
 #include "filters/LinkwitzTransformCommand.h"
 #include "filters/PreampCommand.h"
 #include "filters/SendCommand.h"
+#include "filters/liveprog/LiveprogCommand.h"
 #include "filters/loudnessCorrection/LoudnessCorrectionCommand.h"
 #include "parser/NumericText.h"
 #include "text/WideString.h"
@@ -182,6 +183,16 @@ optional<ReadBack> linkwitz(const wstring& parameters, const ReadBackContext&)
 	if (!LinkwitzTransformCommand::parse(L"LinkwitzTransform", parameters, parsed))
 		return {};
 	return compare(L"LinkwitzTransform", words(parameters), parsed.serialize());
+}
+
+optional<ReadBack> liveprog(const wstring& parameters, const ReadBackContext&)
+{
+	LiveprogCommand parsed;
+	if (!LiveprogCommand::parse(L"Liveprog", parameters, parsed))
+		return {};
+	// The round trip keeps the path as written (re-quoted when it holds
+	// spaces) and every key=value pair in order.
+	return compare(L"Liveprog", words(parameters), parsed.serialize());
 }
 
 optional<ReadBack> graphic(const wstring& parameters, const ReadBackContext&)
@@ -463,7 +474,7 @@ const std::map<wstring, Reader>& readers()
 	static const std::map<wstring, Reader> table = {
 		{L"Filter", filter}, {L"Preamp", preamp}, {L"Delay", delay}, {L"GraphicEQ", graphic},
 		{L"Copy", copy}, {L"Send", send}, {L"LoudnessCorrection", loudness},
-		{L"LinkwitzTransform", linkwitz},
+		{L"LinkwitzTransform", linkwitz}, {L"Liveprog", liveprog},
 		{L"Else", [](const wstring& value, const ReadBackContext&) { return branch(value, true); }},
 		{L"EndIf", [](const wstring& value, const ReadBackContext&) { return branch(value, false); }},
 		// A complete expression, pattern or list of names. Unknown names and

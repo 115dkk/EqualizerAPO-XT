@@ -76,6 +76,9 @@ QString matrixBusLetter(const QString& type)
 	// single-letter mono face.
 	case FilterCardKind::Linkwitz:
 		return QStringLiteral("K");
+	// "J" for the jotted script: every other plausible letter is taken.
+	case FilterCardKind::Liveprog:
+		return QStringLiteral("J");
 	case FilterCardKind::Dither:
 		return QStringLiteral("T");
 	case FilterCardKind::SpatialObjects:

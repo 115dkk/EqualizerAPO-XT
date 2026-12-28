@@ -747,6 +747,222 @@
     <ClCompile Include="filters\LinkwitzTransformFilter.cpp">
       <Filter>filters</Filter>
     </ClCompile>
+    <ClCompile Include="filters\liveprog\LiveprogCommand.cpp">
+      <Filter>filters\liveprog</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\liveprog\LiveprogFilter.cpp">
+      <Filter>filters\liveprog</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\liveprog\LiveprogFilterFactory.cpp">
+      <Filter>filters\liveprog</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\liveprog\LiveprogScript.cpp">
+      <Filter>filters\liveprog</Filter>
+    </ClCompile>
+    <ClInclude Include="filters\liveprog\LiveprogCommand.h">
+      <Filter>filters\liveprog</Filter>
+    </ClInclude>
+    <ClInclude Include="filters\liveprog\LiveprogFilter.h">
+      <Filter>filters\liveprog</Filter>
+    </ClInclude>
+    <ClInclude Include="filters\liveprog\LiveprogFilterFactory.h">
+      <Filter>filters\liveprog</Filter>
+    </ClInclude>
+    <ClInclude Include="filters\liveprog\LiveprogScript.h">
+      <Filter>filters\liveprog</Filter>
+    </ClInclude>
+    <ClCompile Include="filters\liveprog\eel2\cpthread.c">
+      <Filter>filters\liveprog\eel2</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\liveprog\eel2\fft.c">
+      <Filter>filters\liveprog\eel2</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\liveprog\eel2\nseel-compiler.c">
+      <Filter>filters\liveprog\eel2</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\liveprog\eel2\nseel-ram.c">
+      <Filter>filters\liveprog\eel2</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\liveprog\eel2\s_str.c">
+      <Filter>filters\liveprog\eel2</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\liveprog\eel2\y.tab.c">
+      <Filter>filters\liveprog\eel2</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\liveprog\eel2\numericSys\FFTConvolver.c">
+      <Filter>filters\liveprog\eel2</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\liveprog\eel2\numericSys\MersenneTwister.c">
+      <Filter>filters\liveprog\eel2</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\liveprog\eel2\numericSys\codelet.c">
+      <Filter>filters\liveprog\eel2</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\liveprog\eel2\numericSys\cpoly.c">
+      <Filter>filters\liveprog\eel2</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\liveprog\eel2\numericSys\quadprog.c">
+      <Filter>filters\liveprog\eel2</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\liveprog\eel2\numericSys\solvopt.c">
+      <Filter>filters\liveprog\eel2</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\liveprog\eel2\numericSys\FilterDesign\cos_fib_paraunitary.c">
+      <Filter>filters\liveprog\eel2</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\liveprog\eel2\numericSys\FilterDesign\eqnerror.c">
+      <Filter>filters\liveprog\eel2</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\liveprog\eel2\numericSys\FilterDesign\firls.c">
+      <Filter>filters\liveprog\eel2</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\liveprog\eel2\numericSys\FilterDesign\generalFdesign.c">
+      <Filter>filters\liveprog\eel2</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\liveprog\eel2\numericSys\FilterDesign\polyphaseASRC.c">
+      <Filter>filters\liveprog\eel2</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\liveprog\eel2\numericSys\FilterDesign\polyphaseFilterbank.c">
+      <Filter>filters\liveprog\eel2</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\liveprog\eel2\numericSys\libsamplerate\samplerate.c">
+      <Filter>filters\liveprog\eel2</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\liveprog\eel2\numericSys\libsamplerate\src_linear.c">
+      <Filter>filters\liveprog\eel2</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\liveprog\eel2\numericSys\libsamplerate\src_sinc.c">
+      <Filter>filters\liveprog\eel2</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\liveprog\eel2\numericSys\SolveLinearSystem\inv.c">
+      <Filter>filters\liveprog\eel2</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\liveprog\eel2\numericSys\SolveLinearSystem\mldivide.c">
+      <Filter>filters\liveprog\eel2</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\liveprog\eel2\numericSys\SolveLinearSystem\mrdivide.c">
+      <Filter>filters\liveprog\eel2</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\liveprog\eel2\numericSys\SolveLinearSystem\pinv.c">
+      <Filter>filters\liveprog\eel2</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\liveprog\eel2\numericSys\SolveLinearSystem\qr_fact.c">
+      <Filter>filters\liveprog\eel2</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\liveprog\eel2\numericSys\HPFloat\atox.c">
+      <Filter>filters\liveprog\eel2</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\liveprog\eel2\numericSys\HPFloat\constant.c">
+      <Filter>filters\liveprog\eel2</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\liveprog\eel2\numericSys\HPFloat\cxaop.c">
+      <Filter>filters\liveprog\eel2</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\liveprog\eel2\numericSys\HPFloat\cxbasic.c">
+      <Filter>filters\liveprog\eel2</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\liveprog\eel2\numericSys\HPFloat\cxconstant.c">
+      <Filter>filters\liveprog\eel2</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\liveprog\eel2\numericSys\HPFloat\cxconvf.c">
+      <Filter>filters\liveprog\eel2</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\liveprog\eel2\numericSys\HPFloat\cxexp.c">
+      <Filter>filters\liveprog\eel2</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\liveprog\eel2\numericSys\HPFloat\cxhypb.c">
+      <Filter>filters\liveprog\eel2</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\liveprog\eel2\numericSys\HPFloat\cxidiv.c">
+      <Filter>filters\liveprog\eel2</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\liveprog\eel2\numericSys\HPFloat\cxpow.c">
+      <Filter>filters\liveprog\eel2</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\liveprog\eel2\numericSys\HPFloat\cxprcmp.c">
+      <Filter>filters\liveprog\eel2</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\liveprog\eel2\numericSys\HPFloat\cxtrig.c">
+      <Filter>filters\liveprog\eel2</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\liveprog\eel2\numericSys\HPFloat\hpaconf.c">
+      <Filter>filters\liveprog\eel2</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\liveprog\eel2\numericSys\HPFloat\prcxpr.c">
+      <Filter>filters\liveprog\eel2</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\liveprog\eel2\numericSys\HPFloat\print.c">
+      <Filter>filters\liveprog\eel2</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\liveprog\eel2\numericSys\HPFloat\prxpr.c">
+      <Filter>filters\liveprog\eel2</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\liveprog\eel2\numericSys\HPFloat\sfmod.c">
+      <Filter>filters\liveprog\eel2</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\liveprog\eel2\numericSys\HPFloat\shift.c">
+      <Filter>filters\liveprog\eel2</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\liveprog\eel2\numericSys\HPFloat\xadd.c">
+      <Filter>filters\liveprog\eel2</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\liveprog\eel2\numericSys\HPFloat\xchcof.c">
+      <Filter>filters\liveprog\eel2</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\liveprog\eel2\numericSys\HPFloat\xdiv.c">
+      <Filter>filters\liveprog\eel2</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\liveprog\eel2\numericSys\HPFloat\xevtch.c">
+      <Filter>filters\liveprog\eel2</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\liveprog\eel2\numericSys\HPFloat\xexp.c">
+      <Filter>filters\liveprog\eel2</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\liveprog\eel2\numericSys\HPFloat\xfmod.c">
+      <Filter>filters\liveprog\eel2</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\liveprog\eel2\numericSys\HPFloat\xfrac.c">
+      <Filter>filters\liveprog\eel2</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\liveprog\eel2\numericSys\HPFloat\xhypb.c">
+      <Filter>filters\liveprog\eel2</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\liveprog\eel2\numericSys\HPFloat\xivhypb.c">
+      <Filter>filters\liveprog\eel2</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\liveprog\eel2\numericSys\HPFloat\xivtrg.c">
+      <Filter>filters\liveprog\eel2</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\liveprog\eel2\numericSys\HPFloat\xlog.c">
+      <Filter>filters\liveprog\eel2</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\liveprog\eel2\numericSys\HPFloat\xmul.c">
+      <Filter>filters\liveprog\eel2</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\liveprog\eel2\numericSys\HPFloat\xneg.c">
+      <Filter>filters\liveprog\eel2</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\liveprog\eel2\numericSys\HPFloat\xprcmp.c">
+      <Filter>filters\liveprog\eel2</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\liveprog\eel2\numericSys\HPFloat\xpwr.c">
+      <Filter>filters\liveprog\eel2</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\liveprog\eel2\numericSys\HPFloat\xsigerr.c">
+      <Filter>filters\liveprog\eel2</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\liveprog\eel2\numericSys\HPFloat\xsqrt.c">
+      <Filter>filters\liveprog\eel2</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\liveprog\eel2\numericSys\HPFloat\xtodbl.c">
+      <Filter>filters\liveprog\eel2</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\liveprog\eel2\numericSys\HPFloat\xtoflt.c">
+      <Filter>filters\liveprog\eel2</Filter>
+    </ClCompile>
+    <ClCompile Include="filters\liveprog\eel2\numericSys\HPFloat\xtrig.c">
+      <Filter>filters\liveprog\eel2</Filter>
+    </ClCompile>
     <ClCompile Include="filters\LinkwitzTransformFilterFactory.cpp">
       <Filter>filters</Filter>
     </ClCompile>
@@ -1059,6 +1275,12 @@
     </Filter>
     <Filter Include="filters\loudnessCorrection">
       <UniqueIdentifier>{c473f978-6002-42aa-adf5-3b5f10868d2d}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="filters\liveprog">
+      <UniqueIdentifier>{7a3d2c11-94b6-4f05-8e21-3c6f5a9d0e74}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="filters\liveprog\eel2">
+      <UniqueIdentifier>{e5b9f8a2-41c7-4d63-9a58-2f7d0c1b6e39}</UniqueIdentifier>
     </Filter>
     <Filter Include="filters\subwooferRouting">
       <UniqueIdentifier>{79d2e3c6-5f68-4e60-9dbe-43972105c4b9}</UniqueIdentifier>

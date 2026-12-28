@@ -158,7 +158,7 @@ TEST_CASE(FilterFactoryRegistryTests, testEveryBuildRegistersExactlyTheSupported
 		L"BassShape", L"Contour", L"Harmonics", L"StereoWidth", L"TrebleLift",
 		L"Channel", L"Compressor", L"Convolution", L"Copy", L"Delay", L"Device", L"Dither",
 		L"Else", L"ElseIf", L"EndIf", L"Eval", L"Filter", L"GraphicEQ", L"Hilbert",
-		L"If", L"Include", L"LinkwitzTransform", L"Limiter", L"LoudnessCorrection",
+		L"If", L"Include", L"LinkwitzTransform", L"Limiter", L"Liveprog", L"LoudnessCorrection",
 		L"MultiConvolution", L"NewChannel", L"Preamp", L"Send", L"SpatialObjects", L"Stage",
 		L"SubwooferRouting", L"VSTPlugin", L"Velvet"
 	};

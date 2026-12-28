@@ -15,6 +15,7 @@
 #include "services/security/ConfigFileReference.h"
 #include "filters/MultiConvolutionCommand.h"
 #include "filters/VSTPluginCommand.h"
+#include "filters/liveprog/LiveprogCommand.h"
 #include "filters/subwooferRouting/SubwooferRoutingCommand.h"
 
 #include <QDir>
@@ -39,6 +40,7 @@ bool isReferenceCommand(const QString& keyword)
         || keyword == QStringLiteral("Convolution")
         || keyword == QStringLiteral("MultiConvolution")
         || keyword == QStringLiteral("VSTPlugin")
+        || keyword == QStringLiteral("Liveprog")
         || keyword == QStringLiteral("SubwooferRouting");
 }
 
@@ -70,6 +72,15 @@ QString referencePath(const QString& keyword, const QString& parameters)
             || command.form != SubwooferRoutingCommand::Form::Profile)
             return QString();
         return QString::fromStdWString(command.payload);
+    }
+    if (keyword == QStringLiteral("Liveprog"))
+    {
+        // Only the script is a file reference; the key=value tail is
+        // parameters and must never leak into the path.
+        LiveprogCommand command;
+        if (!LiveprogCommand::parse(L"Liveprog", parameters.toStdWString(), command))
+            return QString();
+        return QString::fromStdWString(command.scriptPath);
     }
     return parameters;
 }

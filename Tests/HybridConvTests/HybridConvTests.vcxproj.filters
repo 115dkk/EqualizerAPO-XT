@@ -104,6 +104,9 @@
     <ClCompile Include="LinkwitzTransformCommandTests.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="LiveprogCommandTests.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="LoudnessCorrectionCommandTests.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>

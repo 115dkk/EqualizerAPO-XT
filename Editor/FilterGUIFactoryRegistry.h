@@ -59,6 +59,7 @@ namespace FilterGUIFactoryOrder
 	constexpr int SubwooferRouting = 15;
 	constexpr int Dither = 16;
 	constexpr int LinkwitzTransform = 17;
+	constexpr int Liveprog = 18;
 }
 
 class FilterGUIFactoryRegistry

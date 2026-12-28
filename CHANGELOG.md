@@ -14,6 +14,18 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+- **Liveprog: EEL script filters.** A new `Liveprog:` filter runs an EEL
+  ("liveprog") script on the selected channels: the script's `@sample` section
+  processes the samples in `spl0..splN` once per frame, an optional `@init`
+  section runs once at load, and `srate` carries the sample rate. A script
+  declares editable parameters in its header (`gain:0<-24,24,0.5>Volume gain`,
+  optionally with a `{list,of,choices}` picker); the Editor shows the script's
+  name, description and tags, a parameter dialog, and a Browse button, and the
+  config line carries the assignments (`Liveprog: scripts/bass.eel gain=-4`).
+  A script without an `@sample` section fails its own line; one that fails to
+  compile or emits NaN/inf passes the signal through untouched.
+  ([evoeram/equalizerAPO64 `176bb88`](https://github.com/evoeram/equalizerAPO64/commit/176bb88c),
+  [`2a9d98b`](https://github.com/evoeram/equalizerAPO64/commit/2a9d98be))
 - **Linkwitz transform.** A new `LinkwitzTransform:` filter reshapes the bass of
   a closed speaker system: a driver in a box tuned to `f0` with Q `Q0` behaves
   like one in a bigger box tuned to `fp` with Q `Qp`, which extends the low end

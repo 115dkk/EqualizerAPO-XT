@@ -8,6 +8,18 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
 
 ## Unreleased
 
+- **Liveprog: EEL 스크립트 필터.** 새 `Liveprog:` 필터는 선택한 채널에서 EEL
+  ("liveprog") 스크립트를 실행합니다. 스크립트의 `@sample` 절이 프레임마다
+  `spl0..splN` 표본을 처리하고, 선택인 `@init` 절은 불러올 때 한 번 실행되며,
+  `srate`는 표본률을 담습니다. 스크립트는 머리말에서 편집 가능한 매개변수를
+  선언하고(`gain:0<-24,24,0.5>Volume gain`, 선택으로 `{list,of,choices}` 목록
+  고르기), Editor는 스크립트 이름·설명·태그와 매개변수 대화상자, 찾아보기
+  단추를 보여 주며, 설정 줄은 배정을 담습니다
+  (`Liveprog: scripts/bass.eel gain=-4`). `@sample` 절이 없는 스크립트는 그
+  줄 자체가 실패하고, 컴파일에 실패하거나 NaN/inf를 내놓는 스크립트는 신호를
+  그대로 통과시킵니다.
+  ([evoeram/equalizerAPO64 `176bb88`](https://github.com/evoeram/equalizerAPO64/commit/176bb88c),
+  [`2a9d98b`](https://github.com/evoeram/equalizerAPO64/commit/2a9d98be))
 - **링크비츠 변환.** 새 `LinkwitzTransform:` 필터는 폐쇄형 스피커 시스템의 저음을
   다시 빚습니다. `f0`에 공진하고 Q가 `Q0`인 드라이버가 `fp`에 공진하고 Q가
   `Qp`인 더 큰 박스의 드라이버처럼 울려 저음대를 늘립니다. 0 Hz에서의 부스트는

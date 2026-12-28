@@ -79,6 +79,17 @@ TEST_CASE(ClaudePluginTests, testEveryExampleIsRight)
 	for (const char* const name : {"room.wav", "brir.wav", "room44.wav", "room48.wav", "headphones.txt"})
 		std::ofstream(folder / name) << "";
 
+	// The EEL scripts the Liveprog examples name must be real runnable
+	// scripts: the check loads the example configuration, so an empty file
+	// would fail its own line for having no @sample section.
+	const char* const script =
+		"desc: Test booster\n"
+		"gain:0<-24,24,0.5>Volume gain (dB)\n"
+		"@sample\n"
+		"spl0 = spl0;\n";
+	std::ofstream(folder / "bass.eel") << script;
+	std::ofstream(folder / "my booster.eel") << script;
+
 	int count = 0;
 	for (const char* const document : {"SKILL.md", "reference.md"})
 	{
