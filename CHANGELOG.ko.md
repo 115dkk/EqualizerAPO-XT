@@ -8,6 +8,28 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
 
 ## Unreleased
 
+- **링크비츠 변환.** 새 `LinkwitzTransform:` 필터는 폐쇄형 스피커 시스템의 저음을
+  다시 빚습니다. `f0`에 공진하고 Q가 `Q0`인 드라이버가 `fp`에 공진하고 Q가
+  `Qp`인 더 큰 박스의 드라이버처럼 울려 저음대를 늘립니다. 0 Hz에서의 부스트는
+  `40*log10(f0/fp)` dB입니다. Editor 행에는 F0/Q0/Fp/Qp 조절이 생기고 최대
+  부스트를 함께 보여 줍니다. `f0`가 표본률의 나이퀴스트 이상이면 폭주하는
+  필터를 만드는 대신 나이퀴스트 바로 아래로 제한하고 경고를 남깁니다.
+  ([evoeram/equalizerAPO64 `0dee4d9`](https://github.com/evoeram/equalizerAPO64/commit/0dee4d9de2aebabecff2aee25936356b65d1c910),
+  [`5fcd099`](https://github.com/evoeram/equalizerAPO64/commit/5fcd099f0478945db34fbe3d442ed7fd2f4f91fb))
+- **라우드니스 보정: 셸프 조형과 서브소닉 필터.** Editor의 "Shelves…" 절은 두
+  라우드니스 셸프가 어디서 얼마나 세게 고치는지 옮길 수 있게 하고(`LowShelfFreq`,
+  `LowShelfSlope`, `LowShelfGainRatio`, `HighShelfFreq`, `HighShelfSlope`,
+  `HighShelfGainRatio`), 켤 수 있는 `Subsonic filter` 묶음은 하이패스
+  캐스케이드(`SubsonicState`, `SubsonicCutoff`, `SubsonicOrder`, `SubsonicQ`)를
+  더해 셸프가 중립점에 있을 때에도 돌게 합니다. 새 매개변수는 모두 선택이고,
+  이 매개변수가 없는 줄은 그전과 똑같이 울립니다.
+  ([evoeram/equalizerAPO64 `52e8faa`](https://github.com/evoeram/equalizerAPO64/commit/52e8faa4f5a722c9f01dda9ee96acba8236136ce))
+- **12 dB를 넘는 셸프 슬로프가 더 이상 무음을 만들지 않습니다.** 셸프 계수
+  공식은 슬로프가 RBJ 최대인 12 dB까지일 때만 성립하고, 그 값을 넘으면 NaN
+  계수를 만들어 필터 출력이 쓰레기가 됐습니다. 파서는 이런 슬로프를 12 dB로
+  제한하고 흔적에 그 사실을 남깁니다.
+  ([evoeram/equalizerAPO64 `e3d0eaf`](https://github.com/evoeram/equalizerAPO64/commit/e3d0eaf0f61127176c6c50a2e3c33725126133f3))
+
 ## v2.121.0 — 2026-12-28
 
 - **저음 강화: 큰 저음이 튀지 않게 할 수 있습니다.** 카드에 컴프레서 노브가
