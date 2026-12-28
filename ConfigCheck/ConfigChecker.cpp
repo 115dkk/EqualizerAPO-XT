@@ -27,10 +27,15 @@
 #include "filters/ChannelCommand.h"
 #include "filters/CopyCommand.h"
 #include "filters/DeviceCommand.h"
+#include "filters/DitherCommand.h"
 #include "filters/FilterFactoryRegistry.h"
+#include "filters/HilbertCommand.h"
 #include "filters/MultiConvolutionCommand.h"
+#include "filters/NewChannelCommand.h"
 #include "filters/SendCommand.h"
+#include "filters/StageCommand.h"
 #include "filters/VSTPluginCommand.h"
+#include "parser/NumericText.h"
 #include "services/security/ConfigFileReference.h"
 #include "text/WideString.h"
 
@@ -170,6 +175,63 @@ wstring otherCommand(const wstring& word)
 	return message;
 }
 
+bool hasUnit(const wstring& rest)
+{
+	std::wistringstream stream(text::toLower(rest));
+	wstring word;
+	bool afterNumber = false;
+	bool afterQ = false;
+	while (stream >> word)
+	{
+		const auto value = numeric_text::readNumber(word);
+		if ((afterQ && value.length) || (word.starts_with(L'q') && numeric_text::parseNumber(word.substr(1))))
+			return true;
+		if (afterNumber || value.length)
+		{
+			const auto unit = word.substr(value.length);
+			if (unit == L"db" || unit == L"hz" || unit == L"khz" || unit == L"ms" || unit == L"%")
+				return true;
+		}
+		afterNumber = value.length == word.size();
+		afterQ = word == L"q";
+	}
+	return false;
+}
+
+bool looksLikeParameters(const wstring& command, const wstring& rest)
+{
+	if (rest.empty() || rest.find_first_of(L"0123456789=") != wstring::npos)
+		return true;
+	const auto first = text::toLower(firstWord(rest));
+	if (first == L"all" || first == L"on" || first == L"off" || StageCommand::isKnownStage(first))
+		return true;
+	if (command == L"Dither")
+	{
+		DitherCommand dither;
+		wstring error;
+		return DitherCommand::parse(command, rest, dither, error);
+	}
+	if (command == L"Channel")
+	{
+		static const auto positions = ChannelLayout::getChannelNames(18, allPositions);
+		ChannelCommand selector;
+		ChannelCommand::parse(command, rest, selector);
+		return !ChannelCommand::selectedIndices(selector.channels, positions).empty();
+	}
+	const size_t dot = rest.find_last_of(L'.');
+	return dot != wstring::npos && dot + 1 < rest.size() && std::iswalnum(rest[dot + 1]);
+}
+
+wstring branchName(const wstring& key)
+{
+	const auto lower = text::toLower(key);
+	if (lower == L"end" || lower == L"endif")
+		return L"EndIf";
+	if (lower == L"elif" || lower == L"elseif" || lower == L"else if")
+		return L"ElseIf";
+	return {};
+}
+
 // The same decision determines both the severity of an unclaimed line and
 // whether a file full of almost-correct commands should be checked at all.
 wstring intendedCommand(const wstring& line)
@@ -182,12 +244,19 @@ wstring intendedCommand(const wstring& line)
 	const auto& commands = FilterFactoryRegistry::knownConfigCommands();
 	if (colon == wstring::npos)
 	{
-		const auto known = closest(word, commands, 0);
+		auto known = branchName(word);
+		if (known.empty())
+			known = closest(word, commands, 0);
 		// Many commands are everyday words, and a note may begin with one.
-		const wstring rest = line.substr(word.size());
-		const bool used = text::trim(rest).empty() || rest.find_first_of(L"0123456789=") != wstring::npos;
-		if (!known.empty() && used)
+		const wstring rest = text::trim(line.substr(word.size()));
+		if (!known.empty() && looksLikeParameters(known, rest))
 			return L"The colon is missing. Write " + quote(known + L":") + L" even when there are no parameters.";
+		if (!hasUnit(rest))
+			return {};
+	}
+	else if (key.find_first_of(L"\u200b\u200c\u200d\u2060\ufeff") != wstring::npos)
+	{
+		return L"The command name contains an invisible character. Retype the name before the colon.";
 	}
 	if (text::toLower(word) != L"equalizer" || line.find_first_of(L"0123456789") != wstring::npos)
 	{
@@ -197,7 +266,9 @@ wstring intendedCommand(const wstring& line)
 	}
 	if (colon == wstring::npos)
 		return {};
-	const auto known = closest(key, commands, key.size() < 5 ? 1 : 2);
+	auto known = branchName(key);
+	if (known.empty())
+		known = closest(key, commands, key.size() < 4 ? 0 : key.size() < 5 ? 1 : 2);
 	if (!known.empty())
 		return L"The engine ignores " + quote(key) + L". Write " + quote(known + L":") + L" instead.";
 	return {};
@@ -248,6 +319,7 @@ bool isUtf16(const string& bytes)
 struct Trace : ConfigLoadTraceSink
 {
 	vector<ConfigLineFacts> lines;
+	vector<wstring> deviceChannels;
 	vector<ConfigLoadTraceEntry> errors;
 	std::map<wstring, set<wstring>> includes;
 	bool cutShort = false;
@@ -321,6 +393,10 @@ Trace load(const wstring& path, const wstring& file, const string& bytes, unsign
 	setup.outputChannelCount = channels;
 	setup.channelMask = channels == 2 ? ChannelLayout::getDefaultChannelMask(2) : allPositions;
 	setup.maxFrameCount = 64;
+	setup.deviceName = L"High Definition Audio Device (USB)";
+	setup.connectionName = L"Speakers";
+	setup.deviceGuid = L"{01234567-89ab-cdef-0123-456789abcdef}";
+	trace.deviceChannels = ChannelLayout::getChannelNames(channels, setup.channelMask);
 	setup.customPath = path;
 	setup.check = ConfigCheckLoad{file, bytes};
 	engine.setLoadTraceSink(&trace);
@@ -348,12 +424,31 @@ struct Diagnostics
 	}
 };
 
-void engineError(const ConfigLoadTraceEntry& entry, Diagnostics& out)
+bool dependsOnDevice(const wstring& source)
+{
+	return source.find(L"deviceName") != wstring::npos || source.find(L"connectionName") != wstring::npos
+		|| source.find(L"deviceGuid") != wstring::npos;
+}
+
+bool expressionFailed(const ConfigLoadTraceEntry& entry)
+{
+	return entry.kind == Kind::Eval || entry.kind == Kind::InlineValue
+		|| (entry.kind == Kind::ParseError && entry.text.starts_with(L"condition could not be evaluated"));
+}
+
+void engineError(const ConfigLoadTraceEntry& entry, bool failedExpression, Diagnostics& out)
 {
 	if (text::trim(entry.source).starts_with(L'#'))
 		return;
+	const auto severity = failedExpression && dependsOnDevice(entry.source) ? Warning : Error;
 	if (entry.kind == Kind::ParseError)
 	{
+		// Copy reports only its first unknown source, NewChannel combines
+		// names, and Stage includes comment words. Check them individually
+		// before intersecting the results from the two layouts.
+		if ((entry.text.starts_with(L"Copy source channel ") && entry.text.ends_with(L" does not exist here"))
+			|| entry.text.starts_with(L"invalid channel name(s): ") || entry.text.starts_with(L"unknown stage \""))
+			return;
 		// Keep the reason around a long quoted path, notably the file-open
 		// error after it. Only source excerpts are limited to 160 characters.
 		wstring reason = entry.text;
@@ -364,10 +459,7 @@ void engineError(const ConfigLoadTraceEntry& entry, Diagnostics& out)
 		else
 			reason = excerpt(reason);
 		const wstring message = L"The engine rejects this line: " + reason + (reason.ends_with(L'.') ? L"" : L".");
-		if (entry.text.starts_with(L"Copy source channel ") && entry.text.ends_with(L" does not exist here"))
-			out.missing(entry, message);
-		else
-			out.add(entry, Error, message);
+		out.add(entry, severity, message);
 	}
 	else if (entry.kind == Kind::Eval || entry.kind == Kind::InlineValue)
 	{
@@ -378,16 +470,31 @@ void engineError(const ConfigLoadTraceEntry& entry, Diagnostics& out)
 			message += L": " + excerpt(entry.text);
 		if (!message.ends_with(L'.'))
 			message += L'.';
-		out.add(entry, Error, message);
+		out.add(entry, severity, message);
 	}
 }
 
 bool hasDecimalComma(const wstring& value)
 {
 	for (size_t i = 1; i + 1 < value.size(); i++)
-		if (value[i] == L',' && std::iswdigit(value[i - 1]) && std::iswdigit(value[i + 1]))
+	{
+		if (value[i] == L'#' && std::iswspace(value[i - 1]))
+			break;
+		if (value[i] != L',' || !std::iswdigit(value[i - 1]) || !std::iswdigit(value[i + 1]))
+			continue;
+		size_t end = i + 2;
+		while (end < value.size() && std::iswdigit(value[end]))
+			end++;
+		if (end - i - 1 != 3)
 			return true;
+	}
 	return false;
+}
+
+void warnComment(const ConfigLineFacts& line, Diagnostics& out)
+{
+	out.add(line, Warning, L"A # starts a comment only at the start of a line. This line works, but on others the text after # becomes "
+		L"part of a name or a path. Give the comment a line of its own.");
 }
 
 void checkReading(const ConfigLineFacts& line, bool decimalComma, Diagnostics& out)
@@ -395,7 +502,7 @@ void checkReading(const ConfigLineFacts& line, bool decimalComma, Diagnostics& o
 	if (line.command.starts_with(L"Filter"))
 	{
 		const auto suffix = text::trim(line.command.substr(6));
-		if (!suffix.empty() && !digits(suffix))
+		if (line.outcome != Outcome::Produced && !suffix.empty() && !digits(suffix))
 			out.add(line, Error, L"The engine reads " + quote(line.command) + L" as a Filter line. Use \"Filter:\" or \"Filter 1:\".");
 		if (line.outcome == Outcome::Consumed)
 		{
@@ -419,8 +526,7 @@ void checkReading(const ConfigLineFacts& line, bool decimalComma, Diagnostics& o
 		return;
 	if (reading->lost.front().starts_with(L'#'))
 	{
-		out.add(line, Warning, L"A # starts a comment only at the start of a line. This line works, but on others the text after # becomes "
-			L"part of a name or a path. Give the comment a line of its own.");
+		warnComment(line, out);
 		return;
 	}
 	wstring message = L"Only part of this line is read: the engine takes it as " + quote(reading->reading)
@@ -448,10 +554,60 @@ wstring likelyChannel(const wstring& name)
 	return {};
 }
 
+bool numericPrefix(const ConfigLineFacts& line, const wstring& word, Diagnostics& out)
+{
+	if (word.empty() || !std::iswdigit(word.front()) || digits(word))
+		return false;
+	out.add(line, Error, L"The engine reads only the channel number at the start of " + quote(word)
+		+ L". Use a number alone or a name that starts with a letter.");
+	return true;
+}
+
+wstring otherCase(const ConfigLineFacts& line, const wstring& word, size_t first = 0)
+{
+	const auto upper = text::toUpper(word);
+	for (size_t i = first; i < line.channelNames->size(); i++)
+	{
+		const auto& name = (*line.channelNames)[i];
+		if (name != word && text::toUpper(name) == upper)
+			return name;
+	}
+	return {};
+}
+
+void checkSource(const ConfigLineFacts& line, const wstring& role, const wstring& word, Diagnostics& out)
+{
+	if (numericPrefix(line, word, out) || ChannelLayout::getChannelIndex(word, *line.channelNames, true) >= 0)
+		return;
+	wstring message = role + L" channel " + quote(word) + L" does not exist here.";
+	auto suggestion = otherCase(line, word);
+	if (suggestion.empty())
+		suggestion = likelyChannel(word);
+	if (!suggestion.empty())
+		message += L" Did you mean " + quote(suggestion) + L"?";
+	out.missing(line, message);
+}
+
+bool startsComment(const wstring& word)
+{
+	return word.starts_with(L'#');
+}
+
 void checkSelection(const ConfigLineFacts& line, Diagnostics& out)
 {
 	ChannelCommand selector;
 	ChannelCommand::parse(line.command, line.parameters, selector);
+	const auto comment = std::find_if(selector.channels.begin(), selector.channels.end(), startsComment);
+	if (comment != selector.channels.end())
+	{
+		selector.channels.erase(comment, selector.channels.end());
+		if (selector.channels.empty())
+		{
+			out.add(line, Error, L"Channel has no selector before #. Name the channels before starting a separate comment line.");
+			return;
+		}
+		warnComment(line, out);
+	}
 	// Use the union for this sentence so it stays the same for both loads.
 	static const auto positions = ChannelLayout::getChannelNames(maxChannels, allPositions);
 	// A virtual channel can occupy slot 129 in the synthetic wide load.
@@ -463,75 +619,135 @@ void checkSelection(const ConfigLineFacts& line, Diagnostics& out)
 		&& ChannelCommand::selectedIndices(selector.channels, positions).empty();
 	for (const auto& word : selector.channels)
 	{
+		if (numericPrefix(line, word, out))
+			continue;
+		// SUB can select the physical LFE on one device and nothing on
+		// another. Neither spelling selects a lower-case virtual "sub".
+		const auto differentCase = otherCase(line, word);
+		if (!differentCase.empty())
+		{
+			out.add(line, Error, L"Channel reads names in capitals, so it cannot select " + quote(differentCase)
+				+ L". Create it as " + quote(word) + L".");
+			continue;
+		}
 		if (selects(word))
 			continue;
-		const auto differentCase = std::find_if(line.channelNames->begin(), line.channelNames->end(), [&](const auto& name) {
-			return text::toUpper(name) == word;
-		});
 		wstring message = quote(word) + L" names no channel here.";
 		const auto suggestion = likelyChannel(word);
-		if (differentCase != line.channelNames->end())
-			message = L"Channel reads names in capitals, so it cannot select " + quote(*differentCase) + L". Create it as " + quote(word) + L".";
-		else if (!suggestion.empty())
+		if (!suggestion.empty())
 			message += L" Did you mean " + quote(suggestion) + L"?";
 		if (none)
 			message += L" No channel is selected, so the filters below do nothing.";
-		if (digits(word) || differentCase != line.channelNames->end())
+		if (digits(word))
 			out.add(line, Error, message);
 		else
 			out.missing(line, message);
 	}
 }
 
-void checkTarget(const ConfigLineFacts& line, const wstring& target, const set<wstring>& later, Diagnostics& out)
+void checkNewChannels(const ConfigLineFacts& line, const vector<wstring>& deviceChannels, Diagnostics& out)
 {
-	if (ChannelLayout::resolveTarget(target, *line.channelNames).index >= 0 || later.contains(target))
+	NewChannelCommand parsed;
+	NewChannelCommand::parse(line.command, line.parameters, parsed);
+	for (const auto& name : parsed.names)
+	{
+		const auto problem = NewChannelCommand::judgeName(name, deviceChannels);
+		if (problem != NewChannelCommand::Problem::None)
+			out.add(line, Error, L"The engine rejects this line: " + quote(name) + L" " + NewChannelCommand::describe(problem) + L".");
+		if (startsComment(name))
+			out.add(line, Error, L"NewChannel takes # and the words after it as channel names. Give the comment a line of its own.");
+	}
+}
+
+void checkTarget(const ConfigLineFacts& line, const wstring& target, size_t deviceCount,
+	const set<wstring>& later, Diagnostics& out)
+{
+	if (numericPrefix(line, target, out) || ChannelLayout::resolveTarget(target, *line.channelNames).index >= 0)
+		return;
+	const auto differentCase = otherCase(line, target, deviceCount);
+	if (!differentCase.empty())
+	{
+		out.add(line, Error, quote(target) + L" creates a second virtual channel. Match the case of " + quote(differentCase) + L".");
+		return;
+	}
+	if (later.contains(target))
 		return;
 	const auto suggestion = likelyChannel(target);
 	if (!suggestion.empty())
 		out.add(line, Warning, quote(target) + L" creates a new virtual channel that nothing plays. Did you mean " + quote(suggestion) + L"?");
+	else if (text::toUpper(target) == L"ALL")
+		out.add(line, Warning, quote(target) + L" creates a new virtual channel that nothing plays. Assign each output separately.");
 }
 
-void checkRouting(const ConfigLineFacts& line, const set<wstring>& later, Diagnostics& out)
+void checkAssignments(const ConfigLineFacts& line, const vector<Assignment>& assignments,
+	size_t deviceCount, const set<wstring>& later, Diagnostics& out)
 {
-	if (line.command == L"Channel")
-		checkSelection(line, out);
-	else if (line.command == L"Copy")
+	for (const auto& assignment : assignments)
 	{
-		for (const auto& assignment : parseCopyAssignments(line.parameters))
+		const auto& target = assignment.targetChannel;
+		if (line.command == L"Copy")
+			checkTarget(line, target, deviceCount, later, out);
+		else
 		{
-			const auto& target = assignment.targetChannel;
-			checkTarget(line, target, later, out);
-			for (const auto& term : assignment.sourceSum)
+			// A Send names channels on another device. We can only suggest
+			// its likely spelling, not check that device's channel list.
+			const auto suggestion = likelyChannel(target);
+			if (!suggestion.empty())
+				out.add(line, Warning, L"Send names " + quote(target) + L" on the receiving device. Did you mean " + quote(suggestion) + L"?");
+		}
+		for (const auto& term : assignment.sourceSum)
+		{
+			if (!term.channel.empty())
+				checkSource(line, line.command + L" source", term.channel, out);
+			else if (term.factor != 0 || term.isDecibel)
 			{
-				if (term.channel.empty() && (term.factor != 0 || term.isDecibel))
-				{
-					const wstring value = serializeCopyAssignments({{target, {term}}});
-					out.add(line, Warning, quote(value) + L" writes a constant (a DC offset). To scale the channel write "
-						+ quote(value + L"*" + target) + L".");
-				}
+				const wstring value = serializeCopyAssignments({{target, {term}}});
+				out.add(line, Warning, quote(value) + L" writes a constant (a DC offset). To scale the channel write "
+					+ quote(value + L"*" + target) + L".");
 			}
 		}
 	}
+}
+
+void checkRouting(const ConfigLineFacts& line, const vector<wstring>& deviceChannels, const set<wstring>& later, Diagnostics& out)
+{
+	if ((line.command == L"Copy" || line.command == L"Send" || line.command == L"MultiConvolution")
+		&& std::any_of(line.parameters.begin(), line.parameters.end(), [](wchar_t c) { return c != L' ' && std::iswspace(c); }))
+		out.add(line, Error, L"Whitespace such as a tab can become part of a channel name. Use ordinary blanks between assignments.");
+	if (line.command == L"Channel")
+		checkSelection(line, out);
+	else if (line.command == L"NewChannel")
+		checkNewChannels(line, deviceChannels, out);
+	else if (line.command == L"Copy")
+		checkAssignments(line, parseCopyAssignments(line.parameters), deviceChannels.size(), later, out);
 	else if (line.command == L"MultiConvolution")
 	{
 		MultiConvolutionCommand command;
-		if (MultiConvolutionCommand::parse(line.command, line.parameters, command))
+		if (!MultiConvolutionCommand::parse(line.command, line.parameters, command))
+			return;
+		if (command.isSimpleForm() && command.mappings.front().targetChannel.find(L'=') != wstring::npos)
+			out.add(line, Error, L"MultiConvolution takes " + quote(command.mappings.front().targetChannel)
+				+ L" as one channel name, not a mapping. Use an impulse response channel number as in \"L=0\".");
+		else if (line.outcome == Outcome::Produced)
 			for (const auto& mapping : command.mappings)
-				checkTarget(line, mapping.targetChannel, later, out);
+				checkTarget(line, mapping.targetChannel, deviceChannels.size(), later, out);
 	}
 	else if (line.command == L"Send")
 	{
 		SendCommand command;
 		if (SendCommand::parse(line.command, line.parameters, command))
-		{
-			for (const auto& assignment : command.assignments)
-			{
-				for (const auto& term : assignment.sourceSum)
-					if (ChannelLayout::getChannelIndex(term.channel, *line.channelNames, true) < 0)
-						out.missing(line, L"Send source channel " + quote(term.channel) + L" does not exist here.");
-			}
-		}
+			checkAssignments(line, command.assignments, deviceChannels.size(), later, out);
+	}
+	else if (line.command == L"Hilbert")
+	{
+		HilbertCommand command;
+		if (!HilbertCommand::parse(line.command, line.parameters, command))
+			return;
+		for (const auto& name : command.shiftedChannels)
+			if (name != L"ALL")
+				checkSource(line, L"Hilbert Shift", name, out);
+		for (const auto& name : command.alignedChannels)
+			checkSource(line, L"Hilbert Align", name, out);
 	}
 }
 
@@ -579,21 +795,56 @@ bool recordAssignments(const wstring& expression, set<wstring>& known)
 	return assigned;
 }
 
-void checkExpression(const ConfigLineFacts& line, const set<wstring>& known, Diagnostics& out)
+void checkExpression(const ConfigLineFacts& line, const set<wstring>& known, bool failed, Diagnostics& out)
 {
-	for (const auto& name : line.unsetVariables)
+	if (!failed)
 	{
-		wstring message = quote(name) + L" has no value here and compares as false.";
-		const auto suggestion = closest(name, known, name.size() < 5 ? 1 : 2);
-		if (!suggestion.empty() && suggestion != name)
-			message += L" Did you mean " + quote(suggestion) + L"?";
-		out.missing(line, message);
+		for (const auto& name : line.unsetVariables)
+		{
+			wstring message = quote(name) + L" has no value here: == is false and != is true.";
+			if (name.size() >= 3)
+			{
+				const auto suggestion = closest(name, known, name.size() < 5 ? 1 : 2);
+				if (!suggestion.empty() && suggestion != name)
+					message += L" Did you mean " + quote(suggestion) + L"?";
+			}
+			if (line.source.find(L"!=") != wstring::npos)
+				out.add(line, Warning, message);
+			else
+				out.missing(line, message);
+		}
 	}
-	const auto count = std::count(line.source.begin(), line.source.end(), L'`');
+	// InlineExpression treats a backtick immediately after a backslash as
+	// literal, even if another backslash precedes that one.
+	size_t count = 0;
+	for (size_t i = 0; i < line.source.size(); i++)
+		if (line.source[i] == L'`' && (i == 0 || line.source[i - 1] != L'\\'))
+			count++;
 	if (count % 2 != 0)
 		out.add(line, Error, L"An unmatched backtick leaves an expression unfinished. Put a backtick on each side.");
 	if (count && (line.command == L"If" || line.command == L"ElseIf" || line.command == L"Device"))
 		out.add(line, Error, L"Backticks are not replaced in " + quote(line.command) + L". Write the expression or device pattern without backticks.");
+}
+
+void checkStage(const ConfigLineFacts& line, Diagnostics& out)
+{
+	StageCommand parsed;
+	StageCommand::parse(line.command, line.parameters, parsed);
+	if (parsed.stages.empty() || startsComment(parsed.stages.front()))
+	{
+		out.add(line, Error, L"An empty Stage matches nothing, so the lines below are skipped. Specify pre-mix, post-mix or capture.");
+		return;
+	}
+	for (const auto& stage : parsed.stages)
+	{
+		if (startsComment(stage))
+		{
+			warnComment(line, out);
+			break;
+		}
+		if (!StageCommand::isKnownStage(stage))
+			out.add(line, Error, L"The engine rejects this line: unknown stage " + quote(stage) + L"; the stages are pre-mix, post-mix and capture.");
+	}
 }
 
 struct Devices
@@ -601,20 +852,38 @@ struct Devices
 	const CheckRequest& request;
 	std::optional<vector<wstring>> names;
 
-	void check(const ConfigLineFacts& line, Diagnostics& out)
+	void check(const ConfigLineFacts& line, bool insideIf, Diagnostics& out)
 	{
 		const auto parsed = DeviceCommand::fromPattern(line.parameters);
+		if (insideIf && !parsed.matches(L""))
+			out.add(line, Error, L"Device applies even when the If is false, and a device mismatch skips EndIf and leaves later lines inside the If. Put the If inside the Device block.");
 		if (parsed.patterns.empty())
+		{
 			out.add(line, Error, L"An empty Device pattern matches nothing, so the lines below are skipped. Use \"Device: all\" for all devices.");
-		else if (line.parameters.find(L'"') != wstring::npos)
-			out.add(line, Error, L"Device compares quotes literally. Remove the quotes around the pattern.");
-		else if (line.parameters.find(L"# ") != wstring::npos || line.parameters.ends_with(L'#'))
-			out.add(line, Error, L"Device treats the trailing # and comment as part of the pattern, so it will not match. Put the comment on its own line.");
-		else if (request.deviceStrings && !parsed.matches(L""))
+			return;
+		}
+		DeviceCommand usable;
+		bool quoted = false;
+		bool comment = false;
+		for (const auto& group : parsed.patterns)
+		{
+			if (std::any_of(group.begin(), group.end(), startsComment))
+				comment = true;
+			else if (std::any_of(group.begin(), group.end(), [](const auto& word) { return word.find(L'"') != wstring::npos; }))
+				quoted = true;
+			else
+				usable.patterns.push_back(group);
+		}
+		const auto severity = usable.patterns.empty() ? Error : Warning;
+		if (quoted)
+			out.add(line, severity, L"Device compares quotes literally. Remove the quotes around the pattern.");
+		if (comment)
+			out.add(line, severity, L"Device treats the trailing # and comment as part of the pattern, so it will not match. Put the comment on its own line.");
+		if (!usable.patterns.empty() && request.deviceStrings && !usable.matches(L""))
 		{
 			if (!names)
 				names = request.deviceStrings();
-			if (std::any_of(names->begin(), names->end(), [&](const auto& name) { return parsed.matches(name); }))
+			if (std::any_of(names->begin(), names->end(), [&](const auto& name) { return usable.matches(name); }))
 				return;
 			wstring message = L"This pattern matches no device on this computer.";
 			vector<wstring> examples;
@@ -634,17 +903,46 @@ struct Devices
 void checkPlugin(const ConfigLineFacts& line, Diagnostics& out)
 {
 	const auto parsed = VSTPluginCommand::parse(line.parameters);
-	if (!parsed.valid || parsed.hasBusContract)
+	if (!parsed.valid)
 		return;
-	const auto words = text::splitQuoted(line.parameters, L' ');
-	if (words.size() % 2 != 0)
-		out.add(line, Error, L"The last VSTPlugin word has no value. Write a value after each key.");
-	for (size_t i = 0; i + 1 < words.size(); i += 2)
+	if (parsed.hasBusContract)
 	{
-		if (words[i] == L"InputChannels" || words[i] == L"OutputChannels")
-			out.add(line, Error, quote(words[i]) + L" does not route channels without Input and Output. Specify both bus layouts.");
-		if (words[i] == L"StereoInput" && words[i + 1] != L"0" && words[i + 1] != L"1")
-			out.add(line, Error, L"Use \"StereoInput 1\" for stereo input or \"StereoInput 0\" to turn it off.");
+		for (const auto& name : parsed.inputChannels)
+			if (name != L"-")
+				checkSource(line, L"VSTPlugin InputChannels", name, out);
+		for (const auto& name : parsed.outputChannels)
+			if (name != L"-")
+				checkSource(line, L"VSTPlugin OutputChannels", name, out);
+		return;
+	}
+	const auto words = text::splitQuoted(line.parameters, L' ');
+	for (size_t i = 0; i < words.size(); )
+	{
+		const auto& key = words[i++];
+		if (i == words.size())
+		{
+			out.add(line, Error, L"The last VSTPlugin word has no value. Write a value after each key.");
+			break;
+		}
+		const auto& value = words[i++];
+		if (key == L"Library" || key == L"ChunkData")
+			continue;
+		if (key == L"InputChannels" || key == L"OutputChannels")
+			out.add(line, Error, quote(key) + L" does not route channels without Input and Output. Specify both bus layouts.");
+		else if (key == L"StereoInput")
+		{
+			if (value != L"0" && value != L"1" && value != L"true" && value != L"false")
+				out.add(line, Error, L"Use \"StereoInput 1\" for stereo input or \"StereoInput 0\" to turn it off.");
+		}
+		else
+		{
+			// In the legacy ParamName form the second word is the actual
+			// parameter name. Let the codec tell us whether it used that name.
+			const bool triple = i < words.size() && !numeric_text::parseNumber(value) && parsed.paramMap.contains(value);
+			const auto& number = triple ? words[i++] : value;
+			if (number.find(L',') != wstring::npos && numeric_text::parseNumber(number))
+				out.add(line, Error, L"VSTPlugin stops reading a parameter value at the decimal comma. Use a decimal point.");
+		}
 	}
 }
 
@@ -658,9 +956,13 @@ vector<Finding> analyze(const Trace& trace, Devices& devices, bool complete)
 	Diagnostics out;
 	out.complete = complete;
 	const auto files = trace.filesToCheck(devices.request);
+	set<std::pair<wstring, int>> failedExpressions;
+	for (const auto& error : trace.errors)
+		if (expressionFailed(error))
+			failedExpressions.emplace(error.file, error.line);
 	for (const auto& error : trace.errors)
 		if (files.contains(error.file))
-			engineError(error, out);
+			engineError(error, failedExpressions.contains({error.file, error.line}), out);
 
 	set<wstring> decimalComma;
 	set<wstring> later;
@@ -668,10 +970,11 @@ vector<Finding> analyze(const Trace& trace, Devices& devices, bool complete)
 	{
 		if (files.contains(it->file))
 		{
-			if (it->command.starts_with(L"Filter") && hasDecimalComma(it->parameters))
+			if ((it->command.starts_with(L"Filter") || it->command == L"Preamp" || it->command == L"Delay"
+				|| it->command == L"LoudnessCorrection" || it->command == L"GraphicEQ") && hasDecimalComma(it->parameters))
 				decimalComma.insert(it->file);
-			if (it->outcome != Outcome::Malformed)
-				checkRouting(*it, later, out);
+			if (!failedExpressions.contains({it->file, it->line}))
+				checkRouting(*it, trace.deviceChannels, later, out);
 		}
 		rememberNames(*it, later);
 	}
@@ -679,6 +982,7 @@ vector<Finding> analyze(const Trace& trace, Devices& devices, bool complete)
 	set<wstring> known = {L"inputChannelCount", L"outputChannelCount", L"sampleRate", L"deviceName",
 		L"connectionName", L"deviceGuid", L"stage", L"pi", L"e"};
 	std::map<wstring, int> notes;
+	std::map<wstring, int> ifDepth;
 	for (const auto& line : trace.lines)
 	{
 		const bool condition = line.command == L"If" || line.command == L"ElseIf";
@@ -702,13 +1006,20 @@ vector<Finding> analyze(const Trace& trace, Devices& devices, bool complete)
 			}
 			continue;
 		}
-		checkExpression(line, known, out);
+		const bool failed = failedExpressions.contains({line.file, line.line});
+		checkExpression(line, known, failed, out);
 		if (condition && assigned)
 			out.add(line, Warning, L"A single = assigns a value in this condition. Use == to compare values.");
+		if (line.command == L"If")
+			ifDepth[line.file]++;
+		else if (line.command == L"EndIf" && ifDepth[line.file] > 0)
+			ifDepth[line.file]--;
 		if (line.command == L"Device")
-			devices.check(line, out);
-		if (line.command == L"Stage" && text::trim(line.parameters).empty())
-			out.add(line, Error, L"An empty Stage matches nothing, so the lines below are skipped. Specify pre-mix, post-mix or capture.");
+			devices.check(line, ifDepth[line.file] > 0, out);
+		if (failed)
+			continue;
+		if (line.command == L"Stage")
+			checkStage(line, out);
 		if (line.command == L"VSTPlugin")
 			checkPlugin(line, out);
 		checkReading(line, decimalComma.contains(line.file), out);

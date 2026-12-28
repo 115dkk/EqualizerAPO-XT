@@ -190,7 +190,7 @@ public:
 	void loadReplacementForCheck();
 	// A check load reads a file as often as it is included. Files that include
 	// each other's successors twice over would take it forever, so it stops
-	// following includes after a number no real configuration comes near.
+	// looking at Include lines after a number no real configuration comes near.
 	bool mayFollowInclude();
 	bool wasCheckCutShort() const {return load.checkCutShort;}
 	ConfigFileReference::Target judgeIncludedFile(const std::wstring& configPath, const std::wstring& written);

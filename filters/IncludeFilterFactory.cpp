@@ -54,6 +54,10 @@ LineOutcome IncludeFilterFactory::createFilter(const wstring& configPath, wstrin
 	if (!IncludeCommand::parse(command, parameters, cmd))
 		return LineOutcome::notMine();
 
+	// Counted before the file is looked at: opening it takes the most time.
+	if (!engine()->mayFollowInclude())
+		return LineOutcome::consumed();
+
 	// Read by the rule every file a line names shares (audit #348 A1):
 	// relative to the including config file, quotes and %VARIABLES% taken
 	// the way Convolution always took them.
@@ -74,8 +78,6 @@ LineOutcome IncludeFilterFactory::createFilter(const wstring& configPath, wstrin
 	}
 	if (recursionDepth >= RECURSION_LIMIT)
 		return LineOutcome::malformed(L"not included: includes are nested more than " + std::to_wstring(RECURSION_LIMIT) + L" deep");
-	if (!engine()->mayFollowInclude())
-		return LineOutcome::consumed();
 
 	// A nested setup failure skips endOfFile; restore the saved depth so the
 	// next load starts at the root (audit #566 TD-82).

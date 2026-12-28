@@ -96,7 +96,7 @@ TEST_CASE(ConfigCheckerTests, testUnclaimedLines)
 		"Volume: 10\nEqualizer 1: 20 2\nthis is prose\n");
 	expectAt(report, 1, Error, L"Preamp:");
 	expectAt(report, 2, Error, L"Preamp:");
-	expectAt(report, 3, Error, L"Copy:");
+	expectAt(report, 3, Warning, L"does nothing");
 	for (int line : {4, 5, 6})
 		expectAt(report, line, Error, L"colon is missing");
 	expectAt(report, 7, Error, L"Filter: ON PK");
@@ -116,7 +116,7 @@ TEST_CASE(ConfigCheckerTests, testUnclaimedLines)
 
 TEST_CASE(ConfigCheckerTests, testFilterGrammar)
 {
-	const auto report = checkText("Filter bank: ON LP Fc 100 Hz\nFilter: PK Fc 200 Hz\nFilter: on LP Fc 100 Hz\n"
+	const auto report = checkText("Filter bank: OFF LP Fc 100 Hz\nFilter: PK Fc 200 Hz\nFilter: on LP Fc 100 Hz\n"
 		"Filter: ON HP Fc 100 Hz Gain 1 dB\nFilter: ON BP Fc 500 Hz Gain -1 dB\n"
 		"Filter: ON AP Order 1 Fc 100 Hz Q 1\nFilter: ON LS Fc 200 Hz Gain 2 dB BW Oct 1\n"
 		"Filter: ON LP Fc 100 Hz Order 1\nFilter: ON LP 12dB Fc 100 Hz\nFilter: ON LP Fc 100 Hz Width 2\n");
@@ -256,6 +256,157 @@ TEST_CASE(ConfigCheckerTests, testLegacyPlugin)
 	for (const auto& finding : report.findings)
 		harness.expectTrue(finding.source.size() <= 160, "source excerpts are bounded");
 	clean(start + "StereoInput 1 \"A parameter\" 0.5\n" + start + "Input Stereo InputChannels L,R Output Stereo OutputChannels L,R");
+}
+
+TEST_CASE(ConfigCheckerTests, testAcceptedFilterLabelsAndPunctuation)
+{
+	clean("Filter Bass: ON LP Fc 80 Hz\nFilter #1: ON LP Fc 80 Hz\nFilters: ON LP Fc 80 Hz\n"
+		"Filter: ON PK Fc 80 Hz, Gain -2 dB; Q 1 .\nPreamp: -2 dB ,; .\nDelay: 2 ms ; .\nCopy: L=R ;");
+	clean(text::toUtf8(L"Filter: ON LP Fc 1\u00a0200 Hz\nPreamp: 1\u00a0dB\nFilter: ON LP Fc 320\u00a0Hz"));
+	expectAt(checkText("Filter Bass: invalid"), 1, Error, L"Filter Bass");
+}
+
+TEST_CASE(ConfigCheckerTests, testPunctuationAndDecimalMarks)
+{
+	clean("GraphicEQ: (25,-6.0); 50: -3; 80=2\nGraphicEQ: 25 -3.0, 50 0\n"
+		"Delay: 1,000 ms\nFilter: ON LS Fc 200 Hz Gain -2,5 dB\nFilter: ON LP Fc 8.000 Hz");
+	const auto report = checkText("GraphicEQ: 1,234 5; 100 2\nDelay: 1,250 samples\nFilter: ON LP Fc 8.000 Hz\n"
+		"Filter: ON LP Fc 1,250 Hz\nDelay: 1,000 ms");
+	expectAt(report, 1, Error, L"decimal mark");
+	expectAt(report, 2, Error, L"decimal mark");
+	expectAt(report, 3, Error, L"three decimal places");
+	expectAt(report, 5, Error, L"decimal mark");
+	clean("GraphicEQ: 25 -3,125; 100 1\nDelay: 0.125 samples\nFilter: ON LP Fc 1000 Hz");
+}
+
+TEST_CASE(ConfigCheckerTests, testAssignmentsUseParsedFactors)
+{
+	const std::string send = "Send: {01234567-89ab-cdef-0123-456789abcdef} ";
+	clean("Copy: L=+R R=L++3dB*R\nCopy: L=0.00005*R R=1e6*L\n" + send + "L=+R R=L++3dB*R\n"
+		+ send + "L=0.00005*R R=1e6*L");
+	expectAt(checkText("Copy: L=R+"), 1, Error, L"Only part");
+	expectAt(checkText(send + "L=R+"), 1, Error, L"Only part");
+}
+
+TEST_CASE(ConfigCheckerTests, testInlineComments)
+{
+	const auto report = checkText("Channel: L # left\nStage: pre-mix # x\nFilter: ON HP Fc 50 Hz # Gain -3 dB\n"
+		"Copy: L=R R=L # swapped\nGraphicEQ: 25 -3 50 0 # x\n");
+	harness.expectEqual(report.findings.size(), size_t{5}, "no extra diagnostics for comment words");
+	for (int i = 1; i <= 5; i++)
+		expectAt(report, i, Warning, L"line of its own");
+	const auto errors = checkText("Copy: L=R R=L # was L=0.5*L\nGraphicEQ: 25 -3 50 0 # 10 3\nNewChannel: MIX # my mix\n"
+		"Channel: WRONG # left\nStage: wrong # x\n");
+	expectAt(errors, 1, Error, L"text after #");
+	expectAt(errors, 2, Error, L"text after #");
+	expectAt(errors, 3, Error, L"channel names");
+	expectAt(errors, 4, Error, L"WRONG");
+	expectAt(errors, 5, Error, L"unknown stage");
+}
+
+TEST_CASE(ConfigCheckerTests, testExpressionExceptions)
+{
+	const auto warning = checkText("If: v != 1\nEndIf:\n");
+	expectAt(warning, 1, Warning, L"has no value here: == is false and != is true");
+	harness.expectTrue(!warning.hasErrors() && describe(warning.findings).find(L"Did you mean") == std::wstring::npos,
+		"an inequality can be true and short variable names get no guess");
+	expectAt(checkText("If: v == 1\nEndIf:"), 1, Error, L"has no value here");
+	const auto bad = checkText("Eval: unknown + (\n");
+	expectAt(bad, 1, Error, L"could not be evaluated");
+	harness.expectEqual(bad.findings.size(), size_t{1}, "a failed expression has no extra unset-variable finding");
+	clean("Eval: \"a\\`b\"\nPreamp: `deviceName == \"High Definition Audio Device (USB)\" ? 0 : 999` dB\n"
+		"Preamp: `connectionName == \"Speakers\" ? 0 : 999` dB\nPreamp: `deviceGuid == \"{01234567-89ab-cdef-0123-456789abcdef}\" ? 0 : 999` dB");
+	const auto dependent = checkText("Eval: deviceName + (\nIf: connectionName + (\nEndIf:\nPreamp: `deviceGuid + (` dB");
+	harness.expectFalse(dependent.hasErrors(), "device-dependent evaluation errors should never block the save");
+	for (int i : {1, 2, 4})
+		expectAt(dependent, i, Warning, L"could not be evaluated");
+}
+
+TEST_CASE(ConfigCheckerTests, testDevicePatternsAndIf)
+{
+	const auto groups = checkText("Device: \"Speakers\"; USB\nDevice: C#; Speakers # comment\nDevice: ASIO #bad; all\n");
+	harness.expectEqual(groups.findings.size(), size_t{3}, "one warning per questionable pattern");
+	expectAt(groups, 1, Warning, L"quotes literally");
+	expectAt(groups, 2, Warning, L"trailing #");
+	expectAt(groups, 3, Warning, L"trailing #");
+	clean("Device: C#\nDevice: Speakers\nIf: 0\nDevice: all\nEndIf:\nDevice: USB");
+	expectAt(checkText("Device: \"USB\"; bogus #no"), 1, Error, L"trailing #");
+	expectAt(checkText("If: 0\nIf: 1\nEndIf:\nDevice: USB\nEndIf:\n"), 4, Error, L"Put the If inside the Device block");
+	writeConfig(harness, L"device-child.txt", "Device: USB\n");
+	const auto root = testFilePath(L"device-parent.txt");
+	clean(checkConfiguration({root, "If: 0\nInclude: device-child.txt\nEndIf:", root, Extent::Tree}));
+}
+
+TEST_CASE(ConfigCheckerTests, testAllChannelNamesAreChecked)
+{
+	const auto missing = checkText("Copy: L=L+0.7*C+0.7*BL\nNewChannel: C 1X\nCopy: L=L+BL+FR+BL\n");
+	expectAt(missing, 1, Error, L"\"BL\"");
+	expectAt(missing, 1, Error, L"Did you mean \"RL\"");
+	expectAt(missing, 2, Error, L"\"1X\" starts with a digit");
+	expectAt(missing, 3, Error, L"\"FR\"");
+	harness.expectEqual(missing.findings.size(), size_t{4}, "one finding per name, not just the first or one per layout");
+	writeConfig(harness, L"routing-ir.wav", "placeholder");
+	const auto cases = checkText("Copy: sub=L\nChannel: sub\nNewChannel: Mix Sum\nCopy: Mix=L\nMultiConvolution: Sum=0 routing-ir.wav\n");
+	expectAt(cases, 2, Error, L"cannot select \"sub\"");
+	expectAt(cases, 4, Error, L"second virtual channel");
+	expectAt(cases, 5, Error, L"second virtual channel");
+	clean("NewChannel: Mix\nCopy: MIX=L\nChannel: mix\nMultiConvolution: MIX=0 routing-ir.wav");
+}
+
+TEST_CASE(ConfigCheckerTests, testRoutingSpelling)
+{
+	writeConfig(harness, L"map-ir.wav", "placeholder");
+	const auto report = checkText("Copy:\tL=R\nSend:\t{01234567-89ab-cdef-0123-456789abcdef} L=R\n"
+		"MultiConvolution:\tL=0 map-ir.wav\nMultiConvolution: L=L map-ir.wav\nMultiConvolution: L=0.5 map-ir.wav\n"
+		"Channel: 2ndL 1-2 7.1\nCopy: 2ndL=R L=1-2\nCopy: ALL=L\n");
+	for (int i : {1, 2, 3})
+		expectAt(report, i, Error, L"ordinary blanks");
+	for (int i : {4, 5})
+		expectAt(report, i, Error, L"not a mapping");
+	for (const auto* token : {L"2NDL", L"1-2", L"7.1"})
+		expectAt(report, 6, Error, token);
+	expectAt(report, 7, Error, L"2ndL");
+	expectAt(report, 7, Error, L"1-2");
+	expectAt(report, 8, Warning, L"virtual channel");
+	clean("Channel: 1 2\nCopy: 1=2\nMultiConvolution: L=0 map-ir.wav");
+}
+
+TEST_CASE(ConfigCheckerTests, testOtherChannelConsumers)
+{
+	const auto plugin = writeConfig(harness, L"checker-bus.dll", "not a plug-in");
+	const std::string start = "VSTPlugin: Library \"" + text::toUtf8(plugin) + "\" ";
+	const std::string send = "Send: {01234567-89ab-cdef-0123-456789abcdef} ";
+	const auto report = checkText(start + "Input Stereo InputChannels BL,- Output Stereo OutputChannels -,FR\n"
+		"Hilbert: Shift=FL Align=BR\n" + send + "FL=L BL=L l=R\n");
+	expectAt(report, 1, Error, L"InputChannels channel \"BL\"");
+	expectAt(report, 1, Error, L"OutputChannels channel \"FR\"");
+	expectAt(report, 2, Error, L"Shift channel \"FL\"");
+	expectAt(report, 2, Error, L"Align channel \"BR\"");
+	for (const auto* name : {L"FL", L"BL", L"l"})
+		expectAt(report, 3, Warning, std::wstring(L"Send names \"") + name + L"\"");
+	clean(start + "Input Stereo InputChannels L,- Output Stereo OutputChannels -,R\nHilbert: Shift=L Align=R\n" + send + "MIX=R");
+	clean(start + "StereoInput true\n" + start + "StereoInput false\n" + start + "ParamName Gain 0.5\n");
+	expectAt(checkText(start + "Gain 0,5"), 1, Error, L"decimal comma");
+	expectAt(checkText(start + "ParamName Gain 0,5"), 1, Error, L"decimal comma");
+}
+
+TEST_CASE(ConfigCheckerTests, testNotesVersusMissingColons)
+{
+	const auto notes = checkText("Bass left Dec 28\nEQ off L\nGain staging fixed\nIf needed, call me.\nChannel surfing tonight\nCpy: L=R\n");
+	harness.expectEqual(notes.findings.size(), size_t{6}, "notes are not commands");
+	for (int i = 1; i <= 6; i++)
+		expectAt(notes, i, Warning, L"Start it with #");
+	const auto commands = checkText("Include child.txt\nChannel L R\nStage pre-mix\nFilter ON PK\nDither TPDF\nDevice all\n"
+		"Bass Dec 28 +3 dB\nEQ 120Hz\nGain 2.5 kHz\nEcho 5ms\nVolume 50%\nPEQ Q 3\n");
+	for (int i = 1; i <= 6; i++)
+		expectAt(commands, i, Error, L"colon is missing");
+	for (int i = 7; i <= 12; i++)
+		expectAt(commands, i, Error, L"no command");
+	const auto branches = checkText("End:\nEndif:\nElif: 1\nElseif: 1\nElse If: 1\n");
+	for (int i = 1; i <= 5; i++)
+		expectAt(branches, i, Error, i <= 2 ? L"EndIf:" : L"ElseIf:");
+	for (const wchar_t invisible : {L'\u200b', L'\u200c', L'\u200d', L'\u2060', L'\ufeff'})
+		expectAt(checkText(text::toUtf8(std::wstring(L"Pre") + invisible + L"amp: -6 dB")), 1, Error, L"invisible character");
 }
 
 TEST_CASE(ConfigCheckerTests, testRecognitionAndEncoding)

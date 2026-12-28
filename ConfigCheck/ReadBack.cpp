@@ -52,10 +52,38 @@ wstring comparisonKey(const wstring& word)
 	return word;
 }
 
+// Room EQ Wizard uses a non-breaking space both as a separator and
+// inside a number. Only a space between digits is a thousands separator.
+wstring normalizeSpaces(const wstring& value)
+{
+	wstring result;
+	result.reserve(value.size());
+	for (size_t i = 0; i < value.size(); i++)
+	{
+		if (value[i] != L'\u00a0')
+			result += value[i];
+		else if (i == 0 || i + 1 == value.size() || !std::iswdigit(value[i - 1]) || !std::iswdigit(value[i + 1]))
+			result += L' ';
+	}
+	return result;
+}
+
+bool punctuation(const wstring& word)
+{
+	return word.find_first_not_of(L",;.") == wstring::npos;
+}
+
+bool threeDecimals(const wstring& token)
+{
+	return token.size() >= 5 && token[token.size() - 4] == L','
+		&& token.find_first_not_of(L"0123456789", token.size() - 3) == wstring::npos;
+}
+
 // Split attached units and keys too ("Fc100Hz", "-3dB"). Keep a malformed
 // number such as 1.234.5 together so it cannot match two different numbers.
-vector<wstring> words(const wstring& text)
+vector<wstring> words(const wstring& value)
 {
+	const auto text = normalizeSpaces(value);
 	vector<wstring> result;
 	for (size_t i = 0; i < text.size(); )
 	{
@@ -84,7 +112,9 @@ vector<wstring> words(const wstring& text)
 					break;
 			}
 		}
-		result.push_back(text.substr(start, i - start));
+		const auto word = text.substr(start, i - start);
+		if (!punctuation(word))
+			result.push_back(word);
 	}
 	return result;
 }
@@ -124,14 +154,15 @@ optional<ReadBack> preamp(const wstring& parameters, const ReadBackContext&)
 	return compare(L"Preamp", written, parsed.serialize());
 }
 
-optional<ReadBack> delay(const wstring& parameters, const ReadBackContext&)
+optional<ReadBack> delay(const wstring& parameters, const ReadBackContext& context)
 {
 	DelayCommand parsed;
 	if (!DelayCommand::parse(parameters, parsed))
 		return {};
 	const auto written = words(text::toLower(parameters));
 	auto result = compare(L"Delay", written, parsed.serialize());
-	if (!written.empty() && written.front().ends_with(L",000") && parsed.delay >= 1)
+	if (!written.empty() && threeDecimals(written.front())
+		&& (!parsed.isMs || (!context.decimalComma && written.front().ends_with(L",000") && parsed.delay >= 1)))
 		result.notes.push_back(L"The comma in \"" + written.front() + L"\" is a decimal mark. The engine reads \""
 			+ result.reading + L"\"; write thousands without separators.");
 	return result;
@@ -152,7 +183,10 @@ optional<ReadBack> graphic(const wstring& parameters, const ReadBackContext&)
 	if (!parsed.valid || parsed.nodes.empty())
 		return {};
 	vector<wstring> written;
-	const auto groups = text::split(parameters, L';', false);
+	const bool commaSeparates = parameters.find(L'.') != wstring::npos;
+	const auto groups = text::split(text::replaceCharacters(parameters, commaSeparates ? L",:=()" : L":=()", L" "), L';', false);
+	wstring decimalFrequency;
+	size_t numbers = 0;
 	bool brokenGroup = false;
 	for (const auto& group : groups)
 	{
@@ -162,7 +196,12 @@ optional<ReadBack> graphic(const wstring& parameters, const ReadBackContext&)
 			if (text::toLower(word) == L"hz" || text::toLower(word) == L"db")
 				continue;
 			if (numeric_text::parseNumber(word))
+			{
+				if (!commaSeparates && numbers % 2 == 0 && threeDecimals(word) && decimalFrequency.empty())
+					decimalFrequency = word;
+				numbers++;
 				count++;
+			}
 			written.push_back(word);
 		}
 		// A final semicolon is harmless. In the middle, even an empty
@@ -171,6 +210,9 @@ optional<ReadBack> graphic(const wstring& parameters, const ReadBackContext&)
 			brokenGroup = true;
 	}
 	auto result = compare(L"GraphicEQ", written, parsed.serialize());
+	if (!decimalFrequency.empty())
+		result.notes.push_back(L"The comma in the frequency \"" + decimalFrequency.substr(0, 80)
+			+ L"\" is a decimal mark. Write thousands without separators.");
 	if (brokenGroup)
 		result.notes.emplace_back(L"The engine pairs numbers across semicolons. Write two numbers per group, as in \"25 -6; 50 -3\".");
 	if (std::any_of(parsed.nodes.begin(), parsed.nodes.end(), [](const auto& node) { return node.freq <= 0; }))
@@ -188,7 +230,7 @@ wstring assignmentKey(const wstring& word)
 		return word;
 	wstring result = word.substr(0, equals + 1);
 	bool first = true;
-	for (const auto& term : text::split(word.substr(equals + 1), L'+', false))
+	for (const auto& term : text::split(word.substr(equals + 1), L'+'))
 	{
 		if (!first)
 			result += L'+';
@@ -215,6 +257,32 @@ wstring assignmentKey(const wstring& word)
 		if (star != wstring::npos)
 			result += term.substr(star + 1);
 	}
+	if (word.ends_with(L'+'))
+		result += L'+';
+	return result;
+}
+
+// The writer adds .0 to numbers without a point. With scientific notation
+// that can come after the exponent, so compare the actual parsed factors.
+wstring assignmentKey(const Assignment& assignment)
+{
+	wstring result = assignment.targetChannel + L"=";
+	bool first = true;
+	for (const auto& term : assignment.sourceSum)
+	{
+		if (!first)
+			result += L'+';
+		first = false;
+		if (term.channel.empty() || term.isDecibel || term.factor != 1.0)
+		{
+			result += number(term.factor);
+			if (term.isDecibel)
+				result += L"dB";
+			if (!term.channel.empty())
+				result += L'*';
+		}
+		result += term.channel;
+	}
 	return result;
 }
 
@@ -223,25 +291,17 @@ ReadBack compareAssignments(const vector<wstring>& written, const vector<Assignm
 	ReadBack result;
 	result.reading = reading;
 	std::multiset<wstring> remaining;
-	for (const auto& assignment : text::split(serializeCopyAssignments(parsed), L' '))
+	for (const auto& assignment : parsed)
 		remaining.insert(assignmentKey(assignment));
 	for (const auto& word : written)
 	{
+		if (punctuation(word))
+			continue;
 		const auto found = remaining.find(assignmentKey(word));
 		if (found == remaining.end())
 			result.lost.push_back(word);
 		else
 			remaining.erase(found);
-	}
-	for (const auto& assignment : parsed)
-	{
-		for (const auto& term : assignment.sourceSum)
-		{
-			if (!term.channel.empty() && std::iswdigit(term.channel.front())
-				&& term.channel.find_first_not_of(L"0123456789") != wstring::npos)
-				result.notes.push_back(L"The engine reads only the channel number at the start of \"" + term.channel.substr(0, 80)
-					+ L"\". Use a decimal point for a constant or write a factor followed by \"*\" and a channel.");
-		}
 	}
 	return result;
 }
@@ -324,7 +384,7 @@ optional<ReadBack> filter(const wstring& parameters, const ReadBackContext& cont
 	if (!BiQuadCommand::parse(L"Filter", remaining, parsed, error, &trace))
 		return {};
 
-	auto written = words(text::replaceCharacters(parameters, L"\u00a0", L""));
+	auto written = words(parameters);
 	if (written.size() < 2)
 		return {};
 	const wstring type = written[1];
@@ -374,7 +434,7 @@ optional<ReadBack> branch(const wstring& parameters, bool otherwise)
 	ReadBack result;
 	result.reading = otherwise ? L"Else:" : L"EndIf:";
 	const wstring trailing = text::trim(parameters);
-	if (!trailing.empty())
+	if (!punctuation(trailing))
 	{
 		result.lost.push_back(trailing);
 		if (otherwise && !trailing.starts_with(L'#'))
@@ -426,6 +486,25 @@ std::optional<ReadBack> readBack(const std::wstring& command, const std::wstring
 	const auto it = readers().find(FilterFactoryRegistry::canonicalCommand(command));
 	if (it == readers().end() || !it->second)
 		return {};
-	return it->second(parameters, context);
+	const auto full = it->second(parameters, context);
+	if (!full)
+		return {};
+	// A # is not a comment delimiter to the engine. Assess the intended
+	// command without the note, then check whether the note changed it.
+	for (size_t pos = parameters.find(L'#'); pos != wstring::npos; pos = parameters.find(L'#', pos + 1))
+	{
+		if (pos != 0 && !std::iswspace(parameters[pos - 1]))
+			continue;
+		auto prefix = it->second(parameters.substr(0, pos), context);
+		if (!prefix || full->reading != prefix->reading)
+		{
+			auto result = *full;
+			result.notes = {L"The engine uses part of the text after #. Give the comment a line of its own."};
+			return result;
+		}
+		prefix->lost.push_back(parameters.substr(pos));
+		return prefix;
+	}
+	return full;
 }
 }
