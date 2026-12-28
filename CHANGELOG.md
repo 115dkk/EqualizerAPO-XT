@@ -20,7 +20,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
   and turn the plugin on, and Claude Code loads it with the same account. If you
   installed it from a terminal, remove that marketplace and follow the
   [wiki](https://github.com/115dkk/EqualizerAPO-XT/wiki/AI-assistants) again.
-  ([#642](https://github.com/115dkk/EqualizerAPO-XT/issues/642))
+  ([#642](https://github.com/115dkk/EqualizerAPO-XT/issues/642),
+  [#706](https://github.com/115dkk/EqualizerAPO-XT/pull/706))
 
 ## v2.119.0 — 2026-12-28
 

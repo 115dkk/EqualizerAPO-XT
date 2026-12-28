@@ -15,7 +15,8 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
   Claude Code에도 적용됩니다. 터미널에서 이미 설치했다면 그 마켓플레이스를
   지우고 [위키](https://github.com/115dkk/EqualizerAPO-XT/wiki/Korean-AI-assistants)의
   방법대로 다시 설치하십시오.
-  ([#642](https://github.com/115dkk/EqualizerAPO-XT/issues/642))
+  ([#642](https://github.com/115dkk/EqualizerAPO-XT/issues/642),
+  [#706](https://github.com/115dkk/EqualizerAPO-XT/pull/706))
 
 ## v2.119.0 — 2026-12-28
 
