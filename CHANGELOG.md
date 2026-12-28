@@ -14,6 +14,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.120.1 — 2026-12-28
+
 - **The Claude plugin can be added on claude.ai.** The plugin of 2.119.0 could
   only be installed from a terminal; claude.ai refused it with "1 plugin failed
   validation". Add the marketplace `115dkk/EqualizerAPO-XT` on the plugins page
