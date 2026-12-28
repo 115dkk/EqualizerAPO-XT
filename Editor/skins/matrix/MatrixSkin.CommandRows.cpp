@@ -53,7 +53,6 @@ QString matrixBusLetter(const QString& type)
 	case FilterCardKind::GraphicEq:
 		return QStringLiteral("G");
 	case FilterCardKind::Copy:
-	case FilterCardKind::Compressor:
 	case FilterCardKind::Channel:
 	case FilterCardKind::NewChannel:
 	case FilterCardKind::Send:
@@ -72,7 +71,6 @@ QString matrixBusLetter(const QString& type)
 	case FilterCardKind::Stage:
 		return QStringLiteral("S");
 	case FilterCardKind::Loudness:
-	case FilterCardKind::Limiter:
 		return QStringLiteral("L");
 	case FilterCardKind::Dither:
 		return QStringLiteral("T");
@@ -86,12 +84,14 @@ QString matrixBusLetter(const QString& type)
 		return QStringLiteral("H");
 	case FilterCardKind::Velvet:
 		return QStringLiteral("N");
-	// The five effects are one family on the board.
+	// The effects are one family on the board.
 	case FilterCardKind::Contour:
 	case FilterCardKind::BassShape:
 	case FilterCardKind::TrebleLift:
 	case FilterCardKind::Harmonics:
 	case FilterCardKind::StereoWidth:
+	case FilterCardKind::Compressor:
+	case FilterCardKind::Limiter:
 		return QStringLiteral("X");
 	case FilterCardKind::Comment:
 		return QStringLiteral("#");

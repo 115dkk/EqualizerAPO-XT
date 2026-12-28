@@ -41,6 +41,12 @@ void FlowLayout::setLinesCentred(bool centred)
 	invalidate();
 }
 
+void FlowLayout::setColumnsAligned(bool aligned)
+{
+	m_columnsAligned = aligned;
+	invalidate();
+}
+
 void FlowLayout::addItem(QLayoutItem* item)
 {
 	itemList.append(item);
@@ -123,8 +129,41 @@ QSize FlowLayout::minimumSize() const
 	return size;
 }
 
+int FlowLayout::layOutColumns(const QRect& rect, bool testOnly) const
+{
+	QList<QLayoutItem*> shown;
+	QSize cell;
+	for (QLayoutItem* item : itemList)
+	{
+		if (item->widget() != nullptr && item->widget()->isHidden())
+			continue;
+		shown.append(item);
+		cell = cell.expandedTo(item->sizeHint());
+	}
+	const QRect area = rect.marginsRemoved(contentsMargins());
+	const int spaceX = horizontalSpacing();
+	int columns = qMax(1, int(shown.size()));
+	while (columns > 1 && (shown.size() % columns != 0 || columns * (cell.width() + spaceX) - spaceX > area.width()))
+		columns--;
+	const int lines = (int(shown.size()) + columns - 1) / columns;
+	if (!testOnly)
+	{
+		for (int index = 0; index < shown.size(); ++index)
+		{
+			const QSize size(cell.width(), shown[index]->sizeHint().height());
+			const QPoint corner = area.topLeft() + QPoint(index % columns * (cell.width() + spaceX),
+				index / columns * (cell.height() + verticalSpacing()) + (m_linesCentred ? (cell.height() - size.height()) / 2 : 0));
+			shown[index]->setGeometry(QRect(corner, size));
+		}
+	}
+	return rect.height() - area.height() + qMax(0, lines * (cell.height() + verticalSpacing()) - verticalSpacing());
+}
+
 int FlowLayout::doLayout(const QRect& rect, bool testOnly) const
 {
+	if (m_columnsAligned)
+		return layOutColumns(rect, testOnly);
+
 	int left, top, right, bottom;
 	getContentsMargins(&left, &top, &right, &bottom);
 	const QRect effectiveRect = rect.adjusted(+left, +top, -right, -bottom);

@@ -6,11 +6,11 @@
 
 /*
 	EffectCardModel is the state behind the cards of Contour, BassShape,
-	TrebleLift, Harmonics and StereoWidth, kept Qt-widget-free so
-	EditorLogicTests can pin the written bytes. It hides which command the
-	line is, the engine's codec (filters/EffectCommands) and how a knob's
-	steps stand for values: the card walks parameters() and asks for a value,
-	a knob step or a line.
+	TrebleLift, Harmonics, StereoWidth, Compressor and Limiter, kept
+	Qt-widget-free so EditorLogicTests can pin the written bytes. It hides
+	which command the line is, the engine's codecs (filters/EffectCommands and
+	filters/DynamicsCommand) and how a knob's steps stand for values: the card
+	walks parameters() and asks for a value, a knob step or a line.
 
 	A line the engine refuses still opens the card, on the command's defaults
 	and with the engine's message; the first edit writes a canonical line and
@@ -25,9 +25,11 @@
 #include <QList>
 #include <QString>
 
+#include "filters/DynamicsCommand.h"
 #include "filters/EffectCommands.h"
 
-enum class EffectParameterId { Amount, Frequency, Drive, From, Width, Above };
+enum class EffectParameterId { Amount, Frequency, Drive, From, Width, Above,
+	Threshold, Ratio, Attack, Release, Ceiling };
 
 struct EffectParameter
 {
@@ -45,7 +47,7 @@ struct EffectParameter
 class EffectCardModel
 {
 public:
-	// command is one of the five keywords.
+	// command is one of the seven keywords.
 	EffectCardModel(const QString& command, const QString& parameters);
 
 	// The command keyword as the line spells it ("BassShape").
@@ -83,7 +85,7 @@ public:
 
 private:
 	using Command = std::variant<ContourCommand, BassShapeCommand, TrebleLiftCommand,
-		HarmonicsCommand, StereoWidthCommand>;
+		HarmonicsCommand, StereoWidthCommand, DynamicsCommand>;
 
 	bool edited(bool valueChanged);
 

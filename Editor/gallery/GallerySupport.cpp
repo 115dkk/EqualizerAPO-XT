@@ -278,6 +278,11 @@ QList<GalleryRow> galleryRows()
 	rows.append({ QStringLiteral("effect_stereowidth"), QStringLiteral("StereoWidth: Width=130% Above=0Hz") });
 	rows.append({ QStringLiteral("effect_harmonics_extremes"), QStringLiteral("Harmonics: Amount=100% Drive=6dB From=0Hz") });
 	rows.append({ QStringLiteral("effect_invalid"), QStringLiteral("TrebleLift: Amount=loud") });
+	// The compressor has the most knobs of any card. The second one spells
+	// values beyond the knobs, with the longest texts its fields show.
+	rows.append({ QStringLiteral("effect_compressor"), QStringLiteral("Compressor: Threshold -16 dB Ratio 3 Attack 3 ms Release 120 ms") });
+	rows.append({ QStringLiteral("effect_compressor_extremes"), QStringLiteral("Compressor: Threshold -72.25 dB Ratio 30 Attack 0 ms Release 2500 ms") });
+	rows.append({ QStringLiteral("effect_limiter"), QStringLiteral("Limiter: Ceiling -3 dB Release 70 ms") });
 	// A delay between two samples, which shows more decimals than the others.
 	// Appended at the true end, so no earlier scene is renumbered.
 	rows.append({ QStringLiteral("delay_between_samples"), QStringLiteral("Delay: 1.0227 ms") });
