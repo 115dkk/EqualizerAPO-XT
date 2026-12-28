@@ -14,6 +14,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.120.0 — 2026-12-28
+
 - **A compressor and a limiter.** Raising quiet passages with a preamp also
   pushed the loud ones past full scale, and only a plug-in could prevent that.
   The new Compressor card turns down what is louder than its threshold, and the
