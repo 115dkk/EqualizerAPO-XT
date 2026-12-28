@@ -607,7 +607,7 @@ Eval: sin(a)^2 + cos(a)^2 == 1
 # Matching the device name with a regular expression
 Eval: a=regexSearch("High Definition .*", deviceName); sizeof(a) > 0 ? "found" : "not found"
 # Reading the configuration path from the registry
-Eval: readRegString("HKEY_LOCAL_MACHINE\SOFTWARE\EqualizerAPO", "ConfigPath")
+Eval: readRegString("HKEY_LOCAL_MACHINE\\SOFTWARE\\EqualizerAPO", "ConfigPath")
 ```
 
 ### If / ElseIf / Else / EndIf

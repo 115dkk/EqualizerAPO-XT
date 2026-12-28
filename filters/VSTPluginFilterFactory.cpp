@@ -39,6 +39,9 @@ LineOutcome VSTPluginFilterFactory::createFilter(const wstring& configPath, wstr
 
 	if (command == L"VSTPlugin")
 	{
+		// A check load wants the file to be there but must not run its code.
+		const bool checking = engine() != nullptr && engine()->isCheckLoad();
+		const Mode mode = checking ? Mode::ParseOnly : this->mode;
 		const VSTPluginCommand pluginCommand = VSTPluginCommand::parse(parameters);
 		if (!pluginCommand.valid)
 			return LineOutcome::malformed(pluginCommand.error);
@@ -46,7 +49,7 @@ LineOutcome VSTPluginFilterFactory::createFilter(const wstring& configPath, wstr
 		const auto file = ConfigFileReference::library(L"", pluginCommand.libraryPath, configPath);
 		// ParseOnly deliberately constructs
 		// the filter description without requiring the binary to be present.
-		if (!file && (mode == Mode::LoadBinary || !file.refusal.empty()))
+		if (!file && (mode == Mode::LoadBinary || checking || !file.refusal.empty()))
 			return LineOutcome::malformed(file.problem(L"plug-in library"));
 
 		shared_ptr<VSTPluginLibrary> library = pluginCommand.libraryPath.empty()

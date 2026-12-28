@@ -15,7 +15,9 @@
 
 #pragma once
 
+#include <memory>
 #include <string>
+#include <vector>
 
 struct ConfigLoadTraceEntry
 {
@@ -83,6 +85,42 @@ struct ConfigLoadTraceEntry
 	bool error = false;
 };
 
+// What one line of a configuration came to in a check load (EngineSetup::check).
+// Every line that is not blank is reported once, after the engine is done with
+// it, including the lines no command claims: the engine passes over those
+// without a word, and a check is the one reader that has to know.
+struct ConfigLineFacts
+{
+	enum class Outcome
+	{
+		// No factory took the line, or it has no colon: the engine ignores it.
+		Unclaimed,
+		Consumed,
+		Malformed,
+		Produced,
+	};
+
+	std::wstring file;
+	int line = 0;
+	std::wstring source;
+	// The trimmed text before the first colon; empty when there is no colon.
+	std::wstring command;
+	// The text after the colon as the command that took the line received it:
+	// `expression` segments are replaced, except in the lines that run before
+	// they are (Device, the If family, and Eval itself).
+	std::wstring parameters;
+	Outcome outcome = Outcome::Unclaimed;
+	// The channel names that existed and those that were selected when the line
+	// was read, before its own effect. Shared by the lines they hold for, which
+	// are usually all of them.
+	std::shared_ptr<const std::vector<std::wstring>> channelNames;
+	std::shared_ptr<const std::vector<std::wstring>> selection;
+	// Variables the line's expressions read although nothing had assigned them,
+	// each named once per load. Such a variable has no value: it compares as
+	// false and is written into the line as "void".
+	std::vector<std::wstring> unsetVariables;
+};
+
 // Receives entries during FilterEngine::loadConfig. Calls arrive on whichever
 // thread loads the configuration. With a caller-supplied custom path the load
 // runs synchronously inside initialize()/loadConfig() and no registry
@@ -93,4 +131,6 @@ class ConfigLoadTraceSink
 public:
 	virtual ~ConfigLoadTraceSink() = default;
 	virtual void addEntry(const ConfigLoadTraceEntry& entry) = 0;
+	// Called in a check load only.
+	virtual void addLine(const ConfigLineFacts& /*line*/) {}
 };

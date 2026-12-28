@@ -54,12 +54,28 @@ LineOutcome IncludeFilterFactory::createFilter(const wstring& configPath, wstrin
 	if (!IncludeCommand::parse(command, parameters, cmd))
 		return LineOutcome::notMine();
 
+	// Counted before the file is looked at: opening it takes the most time.
+	if (!engine()->mayFollowInclude())
+		return LineOutcome::consumed();
+
 	// Read by the rule every file a line names shares (audit #348 A1):
 	// relative to the including config file, quotes and %VARIABLES% taken
 	// the way Convolution always took them.
 	ConfigFileReference::Target file = engine()->judgeIncludedFile(configPath, cmd.path);
-	if (!file)
+	// Only missing, and about to be saved: a check load has its text.
+	const bool aboutToExist = !file && file.refusal.empty() && engine()->isReplacedForCheck(file.path.path());
+	if (!file && !aboutToExist)
 		return LineOutcome::malformed(file.problem(L"configuration file"));
+	if (engine()->isBeingChecked(file.path.path()))
+	{
+		// A file may include itself as a loop that an If ends. A check load keeps
+		// every If open, so the loop would never end, and its lines are being
+		// read already.
+		if (engine()->isBelowIf())
+			return LineOutcome::consumed();
+		return LineOutcome::malformed(L"this file is already being read here, so it would repeat itself "
+			+ std::to_wstring(RECURSION_LIMIT) + L" times");
+	}
 	if (recursionDepth >= RECURSION_LIMIT)
 		return LineOutcome::malformed(L"not included: includes are nested more than " + std::to_wstring(RECURSION_LIMIT) + L" deep");
 
@@ -68,7 +84,10 @@ LineOutcome IncludeFilterFactory::createFilter(const wstring& configPath, wstrin
 	const int outerDepth = recursionDepth;
 	// cppcheck-suppress redundantAssignment ; runs when the scope ends, after the nested load has changed the depth
 	SCOPE_EXIT { recursionDepth = outerDepth; };
-	engine()->loadConfigFile(std::move(file.path));
+	if (aboutToExist)
+		engine()->loadReplacementForCheck();
+	else
+		engine()->loadConfigFile(std::move(file.path));
 	return LineOutcome::consumed();
 }
 

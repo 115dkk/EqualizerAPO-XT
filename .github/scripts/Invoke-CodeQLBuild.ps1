@@ -23,6 +23,7 @@ $targets = @(
     [pscustomobject]@{ Project = "EqualizerAPO\EqualizerAPO.vcxproj"; Target = "ClCompile"; Platform = "x64" },
     [pscustomobject]@{ Project = "VoicemeeterClient\VoicemeeterClient.vcxproj"; Target = "ClCompile"; Platform = "x64" },
     [pscustomobject]@{ Project = "Benchmark\Benchmark.vcxproj"; Target = "ClCompile"; Platform = "x64" },
+    [pscustomobject]@{ Project = "ConfigCheck\ConfigCheck.vcxproj"; Target = "ClCompile"; Platform = "x64" },
     [pscustomobject]@{ Project = "EqualizerAPOAsio\EqualizerAPOAsio.vcxproj"; Target = "ClCompile"; Platform = "x64" },
     [pscustomobject]@{ Project = "EqualizerAPOHost\EqualizerAPOHost.vcxproj"; Target = "ClCompile"; Platform = "x64" },
     [pscustomobject]@{ Project = "VST3\SubwooferRouting\SubwooferRoutingVst3.vcxproj"; Target = "ClCompile"; Platform = "x64" },

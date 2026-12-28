@@ -14,6 +14,18 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+- **AI assistants can write configurations that work.** An AI usually gets some
+  lines of an Equalizer APO configuration wrong, and the equalizer passes over
+  most mistakes without a message. The new `ConfigCheck.exe` finds lines that
+  will not do what they say, checked by the engine itself, for you or any
+  assistant that can run a program. With the plugin for Claude Code, Claude
+  knows the syntax of the installed version. When Claude edits a file that is in
+  use, the text is checked before it is saved, and a wrong line that the check
+  finds does not reach your ears. How to set it up is in the
+  [wiki](https://github.com/115dkk/EqualizerAPO-XT/wiki/AI-assistants).
+  ([#642](https://github.com/115dkk/EqualizerAPO-XT/issues/642),
+  [#704](https://github.com/115dkk/EqualizerAPO-XT/pull/704))
+
 ## v2.118.1 — 2026-12-28
 
 - **A `GraphicEQ:` line with a point at 0 Hz no longer breaks the sound.** The

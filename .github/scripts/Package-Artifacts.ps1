@@ -11,6 +11,7 @@ $artifactName = "EqualizerAPO-$Platform-$SimdVariant"
 $requiredFiles = @(
     "EqualizerAPO\$Platform\Release\EqualizerAPO.dll",
     "Benchmark\$Platform\Release\Benchmark.exe",
+    "ConfigCheck\$Platform\Release\ConfigCheck.exe",
     "VoicemeeterClient\$Platform\Release\VoicemeeterClient.exe",
     # ASIO (docs/architecture/asio-host-study.md): the wrapper driver a DAW
     # loads and the engine host it starts on demand.
@@ -37,6 +38,11 @@ $qtApps = @("Editor", "DeviceSelector", "BenchmarkApp")
 # with the diagnose script. Neither was in the installed program folder
 # (audit #467, maintainer question 11), so they ship under tools\.
 $supportScripts = @("tools\Repair-EqualizerAPO.ps1", "tools\Diagnose-EqualizerAPO.ps1")
+# What ConfigCheck.exe makes the Claude Code plug-in from, shipped beside it as
+# claude-plugin\ (issue #642). Without it "ConfigCheck claude-plugin" fails on
+# the user's machine, so its files are named here and a miss is an error.
+$claudePluginFolder = "ConfigCheck\claude-plugin"
+$claudePluginFiles = @("plugin.json", "README.md", "hooks\hooks.json", "skills\config\SKILL.md", "skills\config\reference.md")
 # Everything the Qt build leaves in release\ that is not part of the program:
 # object files and symbols, and the precompiled headers, moc/rcc sources and
 # their headers that qmake writes next to the executable. From v2.38.0 to
@@ -56,6 +62,8 @@ $plan = [pscustomobject]@{
     Vst3PluginModule = $vst3PluginModule
     QtApps = $qtApps
     SupportScripts = $supportScripts
+    ClaudePluginFolder = $claudePluginFolder
+    ClaudePluginFiles = $claudePluginFiles
     ExcludedExtensions = $excludeExtensions
     QtPluginFolders = $qtPluginFolders
 }
@@ -91,6 +99,13 @@ foreach ($script in $supportScripts) {
     $source = Join-Path $WorkspaceRoot $script
     if (-not (Test-Path $source)) { throw "Required file not found: $script" }
     Copy-Item $source -Destination (Join-Path $artifactPath "tools") -Force
+}
+foreach ($file in $claudePluginFiles) {
+    $source = Join-Path $WorkspaceRoot (Join-Path $claudePluginFolder $file)
+    if (-not (Test-Path $source)) { throw "Required file not found: $claudePluginFolder\$file" }
+    $target = Join-Path $artifactPath (Join-Path "claude-plugin" $file)
+    New-Item -ItemType Directory -Force -Path (Split-Path $target -Parent) | Out-Null
+    Copy-Item $source -Destination $target -Force
 }
 
 $vst3Source = Join-Path $WorkspaceRoot $vst3PluginModule

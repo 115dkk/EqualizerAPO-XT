@@ -7,7 +7,9 @@
 #pragma once
 
 #include <memory>
+#include <set>
 #include <string>
+#include <vector>
 
 namespace mup
 {
@@ -33,7 +35,12 @@ public:
 	void defineConst(const std::wstring& name, const mup::Value& value);
 	void defineFunction(mup::ICallback* function);
 	mup::Value evaluate(const std::wstring& expression);
+	// Variables the expressions evaluated since the last call read although
+	// nothing had assigned them; each name is given once per load. The parser
+	// creates such a variable on the spot, without a value and without an error.
+	std::vector<std::wstring> takeUnsetVariables();
 
 private:
 	std::unique_ptr<mup::ParserX> parser;
+	std::set<std::wstring> reportedUnset;
 };
