@@ -17,6 +17,9 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
   있습니다. xing-cg님이 작성했습니다.
   ([#681](https://github.com/115dkk/EqualizerAPO-XT/issues/681),
   [#682](https://github.com/115dkk/EqualizerAPO-XT/pull/682))
+
+## v2.119.0 — 2026-12-28
+
 - **AI에게 맡긴 설정이 제대로 동작합니다.** AI가 쓴 Equalizer APO 설정에는
   틀린 줄이 섞이기 쉽고, 이퀄라이저는 틀린 줄을 대부분 아무 말 없이
   지나갑니다. 새로 추가한 `ConfigCheck.exe`는 적힌 대로 동작하지 않을 줄을
