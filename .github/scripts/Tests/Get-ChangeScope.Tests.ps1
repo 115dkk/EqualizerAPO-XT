@@ -51,7 +51,8 @@ Describe "Get-ChangeScope" {
 
     It "does not call <_> a document" -ForEach @(
         'engine/Engine.cpp', 'version.h', '.github/workflows/build.yml', '.github/scripts/README.md',
-        'android/runtime/licenses/README.md', 'Setup/config/config.txt', 'Editor/docs/Page.cpp') {
+        'android/runtime/licenses/README.md', 'Setup/config/config.txt', 'Editor/docs/Page.cpp',
+        'Wiki/github-wiki/Configuration-reference.md') {
         $path = $_
         Get-Scope { Add-File $path } | Should -BeFalse
     }

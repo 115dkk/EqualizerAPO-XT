@@ -443,6 +443,14 @@ bool FilterEngine::replacedForCheck(const wstring& path) const
 		|| std::filesystem::equivalent(read, replaced, error);
 }
 
+bool FilterEngine::isBeingChecked(const wstring& path) const
+{
+	return std::any_of(load.filesBeingChecked.cbegin(), load.filesBeingChecked.cend(), [&path](const wstring& file) {
+		std::error_code error;
+		return file == path || std::filesystem::equivalent(file, path, error);
+	});
+}
+
 void FilterEngine::loadConfigFile(JudgedPath path)
 {
 	const wstring name = path.path();
@@ -479,6 +487,8 @@ void FilterEngine::loadConfigStream(const wstring& path, stringstream inputStrea
 	load.traceLine = 0;
 	load.traceLines = nullptr;
 	load.gates.beginFile();
+	if (isCheckLoad())
+		load.filesBeingChecked.push_back(path);
 
 	auto restoreIncludeFrame = [&]() {
 		load.routing.setCurrentChannelNames(move(savedChannelNames));
@@ -486,6 +496,8 @@ void FilterEngine::loadConfigStream(const wstring& path, stringstream inputStrea
 		load.traceFile = move(savedTraceFile);
 		load.traceLine = savedTraceLine;
 		load.traceLines = savedTraceLines;
+		if (isCheckLoad())
+			load.filesBeingChecked.pop_back();
 	};
 
 	try

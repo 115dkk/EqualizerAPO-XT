@@ -1,0 +1,65 @@
+{
+  "description": "Checks Equalizer APO configuration text with the installed engine",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "if": "Write(//**/*.txt)",
+            "command": "@CONFIG_CHECK@",
+            "args": ["hook"],
+            "timeout": 20,
+            "statusMessage": "Checking the equalizer configuration"
+          },
+          {
+            "type": "command",
+            "if": "Edit(//**/*.txt)",
+            "command": "@CONFIG_CHECK@",
+            "args": ["hook"],
+            "timeout": 20,
+            "statusMessage": "Checking the equalizer configuration"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "@CONFIG_CHECK@",
+            "args": ["hook"],
+            "timeout": 20
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "@CONFIG_CHECK@",
+            "args": ["hook"],
+            "timeout": 20
+          }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "@CONFIG_CHECK@",
+            "args": ["hook"],
+            "timeout": 20
+          }
+        ]
+      }
+    ]
+  }
+}

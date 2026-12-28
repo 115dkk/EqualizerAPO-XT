@@ -82,6 +82,9 @@
     <ClCompile Include="..\..\EqualizerAPO\ChildApo.cpp" />
     <ClCompile Include="..\..\services\windows\EngineOptionChange.cpp" />
     <ClCompile Include="CheckLoadTests.cpp" />
+    <ClCompile Include="ClaudePluginTests.cpp" />
+    <ClCompile Include="EditReviewTests.cpp" />
+    <ClCompile Include="ConfigCheckerTests.cpp" />
     <ClCompile Include="ConfigLoadTests.cpp" />
     <ClCompile Include="ConfigurationFileReaderTests.cpp" />
     <ClCompile Include="DeviceApoInfoTests.cpp" />
@@ -166,6 +169,7 @@
           DestinationFiles="$(OutDir)TestChildApo.dll" />
   </Target>
   <Import Project="..\..\services\install\InstallSources.props" />
+  <Import Project="..\..\ConfigCheck\ConfigCheckSources.props" />
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>

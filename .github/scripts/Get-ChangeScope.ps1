@@ -12,6 +12,10 @@
 # android/runtime ships some of it, and a file beside code may be a test's
 # input. The jobs that do read documents (prepare-matrix's lints and Pester) run
 # on every pull request, whatever this says.
+#
+# The configuration reference is the exception among the documents: the suite
+# checks every example in it with the engine (ConfigCheckerTests), so a change to
+# it is tested like code.
 [CmdletBinding()]
 param(
   [Parameter(Mandatory)][string]$EventName,
@@ -22,6 +26,7 @@ $ErrorActionPreference = 'Stop'
 
 function Test-DocumentPath {
   param([Parameter(Mandatory)][string]$Path)
+  if ($Path -ceq 'Wiki/github-wiki/Configuration-reference.md') { return $false }
   return $Path -cmatch '^(docs|Wiki|\.github/ISSUE_TEMPLATE)/' -or $Path -cmatch '^(\.github/)?[^/]+\.md$'
 }
 

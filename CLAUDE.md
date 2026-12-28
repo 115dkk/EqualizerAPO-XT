@@ -25,13 +25,14 @@ EqualizerAPO-XT는 Windows용 시스템 전체 이퀄라이저인 Equalizer APO 
 
 ## 저장소 구조
 
-- `EqualizerAPO.sln`: Visual Studio 솔루션입니다. `Common`, `EqualizerAPO`, `SubwooferRoutingCore`, `SubwooferRoutingVst3`, `Benchmark`, `VoicemeeterClient`, `Installer`, `EqualizerAPOAsio`, `EqualizerAPOHost`, `TestVst2Plugin`, `TestVst3Plugin`, `FakeAsioDriver`, `TestChildApo`, `HybridConvTests`, `EditorLogicTests`, `EngineOrchestrationTests`, `AudioRegressionTests`, `AsioTests`, `VstPreviewProbe`, `AsioProbe`, `ApoHostProbe`, `CaptureProbe`, `SpatialProbe` 프로젝트를 묶습니다. Qt 앱(Editor, DeviceSelector, BenchmarkApp)은 솔루션에 없고 `.pro`로만 빌드합니다.
+- `EqualizerAPO.sln`: Visual Studio 솔루션입니다. `Common`, `EqualizerAPO`, `SubwooferRoutingCore`, `SubwooferRoutingVst3`, `Benchmark`, `VoicemeeterClient`, `Installer`, `EqualizerAPOAsio`, `EqualizerAPOHost`, `ConfigCheck`, `TestVst2Plugin`, `TestVst3Plugin`, `FakeAsioDriver`, `TestChildApo`, `HybridConvTests`, `EditorLogicTests`, `EngineOrchestrationTests`, `AudioRegressionTests`, `AsioTests`, `VstPreviewProbe`, `AsioProbe`, `ApoHostProbe`, `CaptureProbe`, `SpatialProbe` 프로젝트를 묶습니다. Qt 앱(Editor, DeviceSelector, BenchmarkApp)은 솔루션에 없고 `.pro`로만 빌드합니다.
 - `Common.vcxproj`: 필터 엔진, 필터 구현, 파서 확장, 헬퍼 코드를 포함하는 정적 라이브러리입니다.
 - `EqualizerAPO/`: Windows Audio Processing Object DLL 프로젝트입니다. ATL 기반이므로 `atls.lib`가 필요합니다.
 - `Editor/`: Qt 기반 설정 편집기입니다. `.pro`, `.ui`, 리소스, 번역 파일, 필터별 GUI가 있습니다.
 - `DeviceSelector/`: Qt 기반 장치 선택 도구입니다.
 - `Benchmark/`: 오디오 처리 성능 측정용 콘솔 프로그램입니다.
 - `BenchmarkApp/`: Qt 기반 벤치마크 창(EQ APO XT Benchmark)입니다. Editor의 문제 해결 메뉴가 열고, 측정 코드는 `diagnostics/benchmark/`에 있습니다.
+- `ConfigCheck/`: 설정에서 적힌 대로 동작하지 않을 줄을 찾는 콘솔 프로그램입니다([#642](https://github.com/115dkk/EqualizerAPO-XT/issues/642)). `ConfigChecker`는 엔진의 검사 전용 적재(`EngineSetup::check`)로 설정을 읽고, `ReadBack`은 엔진이 읽은 뜻을 원래 줄과 비교합니다. `EditReview`는 Claude Code의 훅 이벤트에 답하고, `ClaudePlugin`은 `claude-plugin/`의 템플릿으로 플러그인 폴더를 만듭니다. 마켓플레이스 항목은 저장소 루트의 `.claude-plugin/marketplace.json`입니다. 소스 목록은 `ConfigCheckSources.props`에 있고 `EngineOrchestrationTests`가 같은 소스를 컴파일해 시험합니다. 엔진 라이브러리(`Common.vcxproj`)에는 넣지 않습니다. 결정의 이유는 `docs/adr/0004`와 `0005`에, 용어는 [CONTEXT.md](CONTEXT.md)에 있습니다.
 - `VoicemeeterClient/`: Voicemeeter 연동용 보조 프로그램입니다.
 - `EqualizerAPOAsio/`, `EqualizerAPOHost/`: DAW가 불러오는 ASIO 래퍼 드라이버 DLL과, 래퍼가 필요할 때 띄우는 엔진 호스트입니다. 둘이 공유하는 소스는 `asio/`에 있습니다.
 - `Installer/`: Win32 전용 자동 감지 설치기(`EqualizerAPO-XT-Setup.exe`)입니다.
@@ -194,7 +195,7 @@ PR은 CI가 모두 통과하면 사람의 리뷰를 기다리지 않고 squash�
 
 기본 신호 처리에 지연을 붙이는 변경은 받지 않습니다. 오디오 처리를 바꾸기 전에 [docs/LatencyPolicy.ko.md](docs/LatencyPolicy.ko.md)의 '지킬 것'을 읽으십시오. 고정 지연을 붙이는 필터는 `IFilter::reportLatency`를 재정의하고, 샘플 위치를 비교하는 테스트를 함께 넣으십시오.
 
-필터를 추가하거나 바꿀 때는 런타임 구현, factory, 설정 파싱, Editor GUI, 리소스 파일, 프로젝트 파일 포함 여부를 함께 확인하십시오. 엔진 소스를 추가했다면 `Common.vcxproj`와 `Editor/Editor.pro`뿐 아니라 `android/engine/CMakeLists.txt`의 소스 목록에도 넣으십시오. Windows에서만 쓰는 소스라면 그 목록에 넣지 마십시오.
+필터를 추가하거나 바꿀 때는 런타임 구현, factory, 설정 파싱, Editor GUI, 리소스 파일, 프로젝트 파일 포함 여부를 함께 확인하십시오. 새 명령이나 문법은 `ConfigCheck/ReadBack.cpp`의 표와 AI가 읽는 `ConfigCheck/claude-plugin/skills/config/reference.md`에도 추가하십시오(빠지면 시험이 실패합니다). `initialize()`가 채널 이름을 바꾸는 필터는 `IFilter::resultingChannels`도 재정의하십시오. 엔진 소스를 추가했다면 `Common.vcxproj`와 `Editor/Editor.pro`뿐 아니라 `android/engine/CMakeLists.txt`의 소스 목록에도 넣으십시오. Windows에서만 쓰는 소스라면 그 목록에 넣지 마십시오.
 
 GUI 변경은 Qt `.ui`, `.qrc`, `.pro`, 번역 파일 영향을 확인합니다. 번역 파일은 요청이나 실제 문자열 변경이 있을 때만 건드립니다.
 

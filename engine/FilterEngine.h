@@ -177,6 +177,11 @@ public:
 	// Takes the judged file: its handles are let go once the bytes are read,
 	// before the lines in it are parsed (issue #477).
 	void loadConfigFile(JudgedPath path);
+	// Whether path is being read right now: the current file or one that led to
+	// it. Known in a check load only.
+	bool isBeingChecked(const std::wstring& path) const;
+	// Whether any If is open at this line, here or in a file that led here.
+	bool isBelowIf() const {return !load.gates.ifGates.empty();}
 	ConfigFileReference::Target judgeIncludedFile(const std::wstring& configPath, const std::wstring& written);
 	void watchRegistryKey(const std::wstring& key);
 	void watchEvent(const std::wstring& name);
@@ -410,6 +415,8 @@ private:
 		bool frozenDynamicAnalysis = false;
 		bool needsObjectFeed = false;
 		bool reloadCrashedPlugins = false;
+		// The files a check load is inside of, outermost first.
+		std::vector<std::wstring> filesBeingChecked;
 	};
 	LoadSession load;
 	EngineParser parser;

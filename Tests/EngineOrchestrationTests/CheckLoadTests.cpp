@@ -169,6 +169,28 @@ TEST_CASE(CheckLoadTests, testTheTextAboutToBeSavedStandsInForTheFile)
 	}
 }
 
+TEST_CASE(CheckLoadTests, testAFileThatIncludesItselfIsReadOnce)
+{
+	// Two such lines would double the work at each of a hundred levels.
+	const std::wstring loop = writeConfig(harness, L"check-loop.txt",
+		"Eval: count = count + 1\n"
+		"If: count < 3\n"
+		"Include: check-loop.txt\n"
+		"Include: check-loop.txt\n"
+		"EndIf:\n"
+		"Preamp: loud\n");
+	{
+		FilterEngine engine;
+		const CheckCollector check = checkLoad(engine, loop);
+		harness.expectEqual(static_cast<int>(check.lines.size()), 6, "a loop that an If ends is read once");
+		harness.expectTrue(!check.rejected(3) && check.rejected(6), "and only its broken line is rejected");
+	}
+	const std::wstring endless = writeConfig(harness, L"check-endless.txt",
+		"Preamp: -1 dB\nInclude: check-endless.txt\n");
+	FilterEngine engine;
+	harness.expectTrue(checkLoad(engine, endless).rejected(2), "a loop without an end is a mistake");
+}
+
 TEST_CASE(CheckLoadTests, testChannelNamesMatchAnOrdinaryLoad)
 {
 	// Not audio: the line still declares its channels in an ordinary load.

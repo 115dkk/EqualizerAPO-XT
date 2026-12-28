@@ -60,6 +60,16 @@ LineOutcome IncludeFilterFactory::createFilter(const wstring& configPath, wstrin
 	ConfigFileReference::Target file = engine()->judgeIncludedFile(configPath, cmd.path);
 	if (!file)
 		return LineOutcome::malformed(file.problem(L"configuration file"));
+	if (engine()->isBeingChecked(file.path.path()))
+	{
+		// A file may include itself as a loop that an If ends. A check load keeps
+		// every If open, so the loop would never end, and its lines are being
+		// read already.
+		if (engine()->isBelowIf())
+			return LineOutcome::consumed();
+		return LineOutcome::malformed(L"this file is already being read here, so it would repeat itself "
+			+ std::to_wstring(RECURSION_LIMIT) + L" times");
+	}
 	if (recursionDepth >= RECURSION_LIMIT)
 		return LineOutcome::malformed(L"not included: includes are nested more than " + std::to_wstring(RECURSION_LIMIT) + L" deep");
 
