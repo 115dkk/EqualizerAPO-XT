@@ -60,6 +60,16 @@ LineOutcome LoudnessCorrectionFilterFactory::createFilter(const wstring& configP
 	filterParameters.referenceLevel = cmd.referenceLevel;
 	filterParameters.referenceOffset = cmd.referenceOffset;
 	filterParameters.attenuation = cmd.attenuation;
+	filterParameters.lowShelfFreq = cmd.lowShelfFreq;
+	filterParameters.lowShelfSlope = cmd.lowShelfSlope;
+	filterParameters.lowShelfGainRatio = cmd.lowShelfGainRatio;
+	filterParameters.highShelfFreq = cmd.highShelfFreq;
+	filterParameters.highShelfSlope = cmd.highShelfSlope;
+	filterParameters.highShelfGainRatio = cmd.highShelfGainRatio;
+	filterParameters.subsonicState = cmd.subsonicState;
+	filterParameters.subsonicCutoff = cmd.subsonicCutoff;
+	filterParameters.subsonicOrder = cmd.subsonicOrder;
+	filterParameters.subsonicQ = cmd.subsonicQ;
 	return LineOutcome::produced(singleFilter(
 		makeFilter<LoudnessCorrectionFilter>(filterParameters)));
 }

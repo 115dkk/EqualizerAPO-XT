@@ -59,6 +59,12 @@ LoudnessCorrectionFilter::~LoudnessCorrectionFilter()
 	stopParameterUpdateThread();
 }
 
+bool LoudnessCorrectionFilter::isSubsonicActive() const
+{
+	return _parameters.state && _parameters.subsonicState
+		&& _parameters.subsonicCutoff > 0.0f && _parameters.subsonicOrder > 0;
+}
+
 void LoudnessCorrectionFilter::stopParameterUpdateThread()
 {
 	_parameterUpdateStopEvent.set();
@@ -110,6 +116,23 @@ std::vector<std::wstring> LoudnessCorrectionFilter::initialize(float sampleRate,
 			highShelf.frequency, _sampleRate, highShelf.q, false);
 	}
 
+	// The subsonic sections do not follow the volume, so they are built once
+	// here: a cascade of 12 dB/oct second-order high-pass sections per channel.
+	_subsonicBiquads.clear();
+	if (isSubsonicActive())
+	{
+		_subsonicBiquads.resize(_channelCount);
+		for (unsigned i = 0; i < _channelCount; i++)
+		{
+			_subsonicBiquads[i].reserve(_parameters.subsonicOrder);
+			for (int s = 0; s < _parameters.subsonicOrder; s++)
+			{
+				_subsonicBiquads[i].push_back(BiQuad(BiQuad::HIGH_PASS, 0.0,
+					_parameters.subsonicCutoff, _sampleRate, _parameters.subsonicQ, false));
+			}
+		}
+	}
+
 	// Seed both slots before the update thread starts. process() only copies a
 	// slot after the update thread published a full set, so these values never
 	// reach the audio, but they keep every slot readable at any time.
@@ -131,16 +154,19 @@ std::vector<std::wstring> LoudnessCorrectionFilter::initialize(float sampleRate,
 LoudnessCorrectionFilter::LowShelf LoudnessCorrectionFilter::lowShelfFor(const FilterParameters& parameters, double volume)
 {
 	LowShelf shelf;
+	shelf.frequency = parameters.lowShelfFreq;
+	shelf.q = parameters.lowShelfSlope;
 	const double volDiff = parameters.referenceLevel - parameters.referenceOffset - volume;
 	if (volDiff > 0)
 	{
 		// old: gain=volDiff*0.55*_parameters.attenuation;
-		shelf.gain = volDiff * 0.55 / (1 - 0.55) * parameters.attenuation;
+		shelf.gain = volDiff * parameters.lowShelfGainRatio / (1 - parameters.lowShelfGainRatio)
+			* parameters.attenuation;
 		shelf.preAmp = -shelf.gain;
 	}
 	else if (volDiff < 0)
 	{
-		shelf.gain = volDiff * 0.55 * exp(volDiff / 90.0) * parameters.attenuation;
+		shelf.gain = volDiff * parameters.lowShelfGainRatio * exp(volDiff / 90.0) * parameters.attenuation;
 	}
 	// At the reference point both stay 0. The out-parameter version this
 	// replaced left preAmp unwritten there, so initialize() computed the
@@ -152,11 +178,16 @@ LoudnessCorrectionFilter::HighShelf LoudnessCorrectionFilter::highShelfFor(
 	const FilterParameters& parameters, double volume)
 {
 	HighShelf shelf;
+	shelf.frequency = parameters.highShelfFreq;
+	shelf.q = parameters.highShelfSlope;
 	const double volDiff = parameters.referenceLevel - parameters.referenceOffset - volume;
 	if (volDiff > 0)
-		shelf.gain = volDiff * 0.225 * exp(-volDiff / 100.0) * parameters.attenuation;
+		shelf.gain = volDiff * parameters.highShelfGainRatio * exp(-volDiff / 100.0) * parameters.attenuation;
 	else if (volDiff < 0)
-		shelf.gain = volDiff * 0.175 * exp(volDiff / 80.0) * parameters.attenuation;
+		// The falling-volume factor keeps its original relative value
+		// (0.175/0.225), so the default gain ratio preserves the old gain.
+		shelf.gain = volDiff * parameters.highShelfGainRatio * (0.175 / 0.225)
+			* exp(volDiff / 80.0) * parameters.attenuation;
 	return shelf;
 }
 
@@ -267,12 +298,14 @@ void LoudnessCorrectionFilter::process(double** output, double** input, unsigned
 		_neutral = published.neutral;
 		_coefficientConsumedEvent.set();
 	}
+	const bool subsonicActive = isSubsonicActive();
 	for (unsigned i = 0; i < _channelCount; i++)
 	{
 		double* inputChannel = input[i];
 		double* outputChannel = output[i];
 		if (silence::isSkippable(inputChannel, frameCount)
-			&& _lowShelfBiquads[i].atRest() && _highShelfBiquads[i].atRest())
+			&& _lowShelfBiquads[i].atRest() && _highShelfBiquads[i].atRest()
+			&& (!subsonicActive || _subsonicBiquads[i].empty()))
 		{
 			std::fill_n(outputChannel, frameCount, 0.0);
 			continue;
@@ -282,13 +315,28 @@ void LoudnessCorrectionFilter::process(double** output, double** input, unsigned
 			_tempResult = _lowShelfBiquads[i].process(inputChannel[j]);
 			_lowShelfBiquads[i].removeDenormals();
 			_tempResult *= _attFactor;
-			outputChannel[j] = _highShelfBiquads[i].process(_tempResult);
+			_tempResult = _highShelfBiquads[i].process(_tempResult);
 			_highShelfBiquads[i].removeDenormals();
 
+			// the subsonic filter must not be bypassed by the "neutral" state
+			// of the loudness shelves
+			if (subsonicActive)
+			{
+				for (auto& section : _subsonicBiquads[i])
+				{
+					_tempResult = section.process(_tempResult);
+					section.removeDenormals();
+				}
+				outputChannel[j] = _tempResult;
+			}
 			// if there is nearly no loudness correction necessary => set output=input to achive best quality
-			if (_neutral)
+			else if (_neutral)
 			{
 				outputChannel[j] = inputChannel[j];
+			}
+			else
+			{
+				outputChannel[j] = _tempResult;
 			}
 		}
 	}
