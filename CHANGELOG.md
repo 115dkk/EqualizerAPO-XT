@@ -14,6 +14,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.119.0 — 2026-12-28
+
 - **AI assistants can write configurations that work.** An AI usually gets some
   lines of an Equalizer APO configuration wrong, and the equalizer passes over
   most mistakes without a message. The new `ConfigCheck.exe` finds lines that
