@@ -101,15 +101,25 @@ double LiveprogFilterGUI::parameterValue(const std::wstring& key, double fallbac
 
 void LiveprogFilterGUI::updateLabels()
 {
-	// A script that did not parse (missing file or no @sample section) keeps
-	// only its parameters-less shell: the name row shows the reference and
-	// the parameter button stays off.
-	if (pathText.isEmpty() || !scriptInfo.hasSampleSection)
+	// A script that did not parse keeps only its parameters-less shell: the
+	// name row shows what went wrong and the parameter button stays off. An
+	// empty reference means nothing was picked; a set reference that still
+	// did not parse points at a missing or non-liveprog file, and showing it
+	// makes the broken line visible instead of hiding it as "no script".
+	if (pathText.isEmpty())
 	{
 		nameLabel->setText(tr("<no script selected>"));
 		descLabel->setText(QString());
 		descLabel->setToolTip(QString());
 		nameLabel->setToolTip(QString());
+		paramsButton->setEnabled(false);
+	}
+	else if (!scriptInfo.hasSampleSection)
+	{
+		nameLabel->setText(pathText);
+		nameLabel->setToolTip(tr("This file could not be read as a liveprog script (missing, unreadable, or without an @sample section)"));
+		descLabel->setText(QString());
+		descLabel->setToolTip(QString());
 		paramsButton->setEnabled(false);
 	}
 	else
