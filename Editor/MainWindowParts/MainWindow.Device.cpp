@@ -43,6 +43,7 @@
 #include "Editor/MainWindowParts/OpenDocument.h"
 #include "ui_MainWindow.h"
 #include "devices/AbstractAPOInfo.h"
+#include <bit>
 #include <memory>
 
 using std::find;
@@ -72,7 +73,10 @@ void MainWindow::deviceSelected(int index)
 		const GUIChannelHelper::ChannelConfigurationInfo* selectedInfo = nullptr;
 		for (const GUIChannelHelper::ChannelConfigurationInfo& info : infos)
 		{
-			if (info.channelMask == static_cast<int>(apoInfo->getChannelMask()))
+			// A mask that names only the first channels (a wide ASIO
+			// interface) is not that layout; the channel count says more.
+			if (info.channelMask == static_cast<int>(apoInfo->getChannelMask())
+				&& std::popcount(static_cast<unsigned>(info.channelMask)) == static_cast<int>(apoInfo->getChannelCount()))
 			{
 				selectedInfo = &info;
 				break;

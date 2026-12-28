@@ -303,11 +303,19 @@ An ASIO stream is a device like any other for `Device:` lines. Its string is
 `ASIO <driver name> {driver CLSID}`, so `Device: ASIO` selects every ASIO
 stream and `Device: Topping` selects one interface. Without a `Device:` line a
 filter applies to ASIO streams as well as to endpoints. Channel names follow
-the channel count the way they do for endpoints (2 -> `L R`, 6 -> 5.1,
-8 -> 7.1, otherwise `1`, `2`, ...); the engine sees every physical channel of
-the interface, so `Channel:` names do not move when the application opens
-only some of them. `Stage: capture` blocks apply to the input direction,
-everything else to the output direction.
+the channel count (`ChannelLayout::getAsioChannelMask`): 2 -> `L R`, 4 -> quad,
+6 -> 5.1, 8 -> 7.1. An interface with another count names its first channels
+and numbers the rest: 7 or more than 8 -> `L R C LFE SL SR 7 8 ...`, 3 or
+5 -> `L R 3 ...`. Numbers work beside the names on every interface. The engine
+sees every physical channel of the interface, so `Channel:` names do not move
+when the application opens only some of them.
+
+A wide interface has one surround pair, on channels 5 and 6, and `RL`/`RR` mean
+the same two channels as `SL`/`SR`. A 7.1 set on such an interface has to
+address its channels 7 and 8 by number.
+
+`Stage: capture` blocks apply to the input direction, everything else to the
+output direction.
 
 The Editor lists an installed ASIO device in its device menu; its toolbar
 badge shows the rate and channel count of the last stream once one has run

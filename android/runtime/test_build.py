@@ -259,9 +259,11 @@ class RuntimeBuildTests(unittest.TestCase):
             if not shutil.which('git') or subprocess.run(git + ['rev-parse', '--verify', '--quiet', f'refs/tags/{tag}'],
                                                          capture_output=True).returncode:
                 self.skipTest(f'local checkout has no accessible release tag {tag}')
-        records = {record['file']: record for record in builder.inputs.values()}
+        # The cached file is named by release; the URL ends in the header's path.
+        records = {name: record for record in builder.inputs.values() for name in HEADERS
+                   if record.get('urls', [''])[0].endswith('/' + name)}
         for name in HEADERS:
-            record = records.get(Path(name).name)
+            record = records.get(name)
             self.assertIsNotNone(record, f'missing pinned header: {name}')
             path = builder.cache / record['id'] / record['file']
             if headers is None:
@@ -332,7 +334,7 @@ class RuntimeBuildTests(unittest.TestCase):
 
     def test_header_pins_must_follow_the_host_release(self):
         builder = self.relay_builder(HEADERS)
-        record = next(item for item in builder.inputs.values() if item['file'] == 'EditWire.h')
+        record = next(item for item in builder.inputs.values() if item['id'] == 'product-edit-wire')
         record['urls'] = ['https://raw.githubusercontent.com/115dkk/EqualizerAPO-XT/main/vst/winehost/EditWire.h']
         with self.assertRaisesRegex(ValueError, 'EditWire.h'):
             builder.check_relay(RELAY)

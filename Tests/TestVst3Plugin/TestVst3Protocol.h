@@ -28,6 +28,14 @@ struct UiThreadCounters
 using ReadUiThreadCounters = void (*)(UiThreadCounters*);
 constexpr char uiThreadCountersExport[] = "GetUiThreadCounters";
 
+// EAPO_TEST_VST3_PANEL=1 gives the editor a picture the panel tests can check:
+// red, green after a left click that also edits the gain, and a blue popup
+// window at the editor's right edge that a right click opens and another one
+// closes. EAPO_TEST_VST3_PANEL=fault raises an access violation on the click;
+// alpha paints the popup half transparent, premultiplied.
+constexpr int panelPopupWidth = 100;
+constexpr int panelPopupHeight = 60;
+
 namespace mode
 {
 constexpr wchar_t panelOrder[] = L"PanelOrder.vst3";
@@ -41,6 +49,9 @@ constexpr wchar_t controllerState[] = L"ControllerState.vst3";
 constexpr wchar_t busInfoMismatch[] = L"BusInfoMismatch.vst3";
 constexpr wchar_t upmixer[] = L"Upmixer.vst3";
 constexpr wchar_t declaredUpmixer[] = L"DeclaredUpmixer.vst3";
+// Takes every layout the upmixer takes, but comes up with 7.1 on both sides:
+// a plug-in that can run stereo into 7.1 without being made for it.
+constexpr wchar_t symmetricUpmixer[] = L"SymmetricUpmixer.vst3";
 constexpr wchar_t rejectSetup[] = L"RejectSetup.vst3";
 constexpr wchar_t rejectActive[] = L"RejectActive.vst3";
 constexpr wchar_t rejectProcessing[] = L"RejectProcessing.vst3";

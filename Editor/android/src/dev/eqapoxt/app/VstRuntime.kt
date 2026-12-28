@@ -183,13 +183,18 @@ internal object VstRuntimeFiles {
                     directory(incoming)
                     extract(incoming, id, size, archive, progress)
                     createLinks(incoming)
+                    linkPhoneFonts(incoming)
                     directory(File(incoming, "home"))
                     directory(File(incoming, "tmp"))
-                    val registryText = registryText(registry())
+                    val prefix = File(incoming, "wine-prefix")
+                    val registryText = registryText(registry()) + File(prefix, "machine-registry.txt").readText()
                     val registryFile = File(incoming, "wine-prefix/system.reg")
                     // These are generated locally, never supplied by the archive or its links.
                     if (Files.exists(registryFile.toPath(), NOFOLLOW_LINKS)) throw Invalid()
                     write(registryFile, registryText.toByteArray(Charsets.UTF_8))
+                    val userRegistry = File(prefix, "user.reg")
+                    if (Files.exists(userRegistry.toPath(), NOFOLLOW_LINKS)) throw Invalid()
+                    write(userRegistry, File(prefix, "user-registry.txt").readBytes())
                     val destination = File(incoming, plugins)
                     if (Files.exists(destination.toPath(), NOFOLLOW_LINKS)) throw Invalid()
                     val old = runtimeDirectories(root).map { File(it, plugins) }
@@ -354,6 +359,16 @@ internal object VstRuntimeFiles {
         }
         val drives = File(root, "wine-prefix/dosdevices").list() ?: throw Invalid()
         if (drives.toSet() != setOf("c:")) throw Invalid()
+    }
+
+    /** Plug-in editors draw text with these; a phone that lacks one goes without it. */
+    private fun linkPhoneFonts(root: File) {
+        val folder = File(root, "wine-prefix/drive_c/windows/fonts")
+        for (name in File(root, "wine-prefix/phone-fonts.txt").readLines()) {
+            if (!name.matches(Regex("[A-Za-z0-9-]+\\.tt[cf]"))) throw Invalid()
+            val font = File("/system/fonts", name)
+            if (font.isFile) Files.createSymbolicLink(File(folder, name).toPath(), font.toPath())
+        }
     }
 
     fun registryText(registers: String): String {

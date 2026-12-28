@@ -46,37 +46,35 @@ QFont titleFont(const QWidget* widget)
 	bold.setPointSizeF(bold.pointSizeF() + 1.0);
 	return bold;
 }
+}
 
-// The banner's action: accent text in a 48 px tall target.
-class BannerButton : public QAbstractButton
+PhoneTextButton::PhoneTextButton(QWidget* parent)
+	: QAbstractButton(parent)
 {
-public:
-	using QAbstractButton::QAbstractButton;
-	QSize sizeHint() const override
-	{
-		QFont bold = font();
-		bold.setWeight(QFont::DemiBold);
-		return QSize(QFontMetrics(bold).horizontalAdvance(text()) + 32, PhoneLayout::TouchTarget);
-	}
+}
 
-protected:
-	void paintEvent(QPaintEvent*) override
-	{
-		const SkinTokens& tokens = activeTokens();
-		QPainter painter(this);
-		painter.setRenderHint(QPainter::Antialiasing);
-		const QRectF cap = QRectF(rect()).adjusted(2, 6, -2, -6);
-		const qreal radius = PhoneStyle::controlRadius(tokens, cap.height());
-		painter.setPen(QPen(QColor(tokens.accent), 1.2));
-		painter.setBrush(isDown() ? QColor(tokens.cardHover) : QColor(Qt::transparent));
-		painter.drawRoundedRect(cap.adjusted(0.6, 0.6, -0.6, -0.6), radius, radius);
-		QFont bold = font();
-		bold.setWeight(QFont::DemiBold);
-		painter.setFont(bold);
-		painter.setPen(QColor(tokens.accent));
-		painter.drawText(rect(), Qt::AlignCenter, text());
-	}
-};
+QSize PhoneTextButton::sizeHint() const
+{
+	QFont bold = font();
+	bold.setWeight(QFont::DemiBold);
+	return QSize(QFontMetrics(bold).horizontalAdvance(text()) + 32, PhoneLayout::TouchTarget);
+}
+
+void PhoneTextButton::paintEvent(QPaintEvent*)
+{
+	const SkinTokens& tokens = activeTokens();
+	QPainter painter(this);
+	painter.setRenderHint(QPainter::Antialiasing);
+	const QRectF cap = QRectF(rect()).adjusted(2, 6, -2, -6);
+	const qreal radius = PhoneStyle::controlRadius(tokens, cap.height());
+	painter.setPen(QPen(QColor(tokens.accent), 1.2));
+	painter.setBrush(isDown() ? QColor(tokens.cardHover) : QColor(Qt::transparent));
+	painter.drawRoundedRect(cap.adjusted(0.6, 0.6, -0.6, -0.6), radius, radius);
+	QFont bold = font();
+	bold.setWeight(QFont::DemiBold);
+	painter.setFont(bold);
+	painter.setPen(QColor(tokens.accent));
+	painter.drawText(rect(), Qt::AlignCenter, text());
 }
 
 PhoneIconButton::PhoneIconButton(QWidget* parent)
@@ -183,7 +181,8 @@ void PhoneTitleButton::paintEvent(QPaintEvent*)
 		pen.setCapStyle(Qt::RoundCap);
 		pen.setJoinStyle(Qt::RoundJoin);
 		painter.setPen(pen);
-		const QPointF tip(14, height() / 2.0);
+		// Without a name the arrow is the whole button and stands in its middle.
+		const QPointF tip(text().isEmpty() ? width() / 2.0 - 7 : 14, height() / 2.0);
 		painter.drawLine(tip, tip + QPointF(14, 0));
 		painter.drawPolyline(QPolygonF({ tip + QPointF(6, -6), tip, tip + QPointF(6, 6) }));
 	}
@@ -388,7 +387,7 @@ ProcessingBanner::ProcessingBanner(ProcessingControl* control, QWidget* parent)
 	QSizePolicy policy(QSizePolicy::Expanding, QSizePolicy::Preferred);
 	policy.setHeightForWidth(true);
 	setSizePolicy(policy);
-	button = new BannerButton(this);
+	button = new PhoneTextButton(this);
 	button->setObjectName(QStringLiteral("PhoneProcessingBannerButton"));
 	connect(button, &QAbstractButton::clicked, this, &ProcessingBanner::act);
 	if (control != nullptr)

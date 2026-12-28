@@ -1,6 +1,8 @@
 QT = core
 CONFIG += console c++20
 CONFIG -= app_bundle
+# As in common.pri, which this project does not include.
+DEFINES += QT_NO_CONTEXTLESS_CONNECT
 TEMPLATE = app
 TARGET = PortableStateTests
 INCLUDEPATH += $$PWD/../..

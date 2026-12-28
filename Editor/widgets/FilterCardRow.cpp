@@ -178,10 +178,12 @@ FilterCardRow::FilterCardRow(FilterTable* table, int number, FilterTable::Item* 
 					PhoneStyle::holdControlHeight(widget, tool != nullptr && widget->maximumWidth() >= control ? control : 0);
 				continue;
 			}
-			// A one-line row of choices stands as tall as the fields.
+			// A one-line row of choices stands as tall as the fields. A part that
+			// stacks its options is two lines tall and keeps its own height.
 			if (auto* segments = qobject_cast<SegmentedControl*>(widget))
 			{
-				if (slim && segments->sizeHint().height() < control + control / 2)
+				const bool oneLine = SkinManager::instance()->segmentedControlAxis(int(segments->labels().size())) == Qt::Horizontal;
+				if (slim && oneLine && segments->sizeHint().height() < control + control / 2)
 					segments->setFixedHeight(control);
 				continue;
 			}

@@ -43,6 +43,20 @@ void VSTRowDocument::clearLayouts()
 	clearFill();
 }
 
+void VSTRowDocument::pluginReplaced()
+{
+	if (busModel.startedAsUpmixer())
+		clearLayouts();
+}
+
+void VSTRowDocument::startAsUpmixer()
+{
+	if (busModel.contract())
+		return;
+	busModel.startAsUpmixer();
+	fillModel.setContract(busModel.contract());
+}
+
 void VSTRowDocument::setSelectedChannels(std::vector<std::wstring> names)
 {
 	fillModel.setSelectedChannels(std::move(names));

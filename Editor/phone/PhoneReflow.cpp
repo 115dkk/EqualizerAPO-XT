@@ -58,6 +58,7 @@ QWidget* wrap(QBoxLayout* row, QWidget* parent, int horizontalSpacing, int verti
 	host->setObjectName(QStringLiteral("PhoneWrapRow"));
 	host->setStyleSheet(QStringLiteral("#PhoneWrapRow { background: transparent; }"));
 	auto* flow = new FlowLayout(host, 0, horizontalSpacing, verticalSpacing);
+	flow->setLinesCentred(true);
 	for (QWidget* widget : takeWidgets(row, host))
 	{
 		widget->setParent(host);
@@ -75,6 +76,7 @@ void wrapInPlace(QWidget* host, int horizontalSpacing, int verticalSpacing)
 	const QList<QWidget*> widgets = takeWidgets(old, host);
 	delete old;
 	auto* flow = new FlowLayout(host, 0, horizontalSpacing, verticalSpacing);
+	flow->setLinesCentred(true);
 	for (QWidget* widget : widgets)
 		flow->addWidget(widget);
 }

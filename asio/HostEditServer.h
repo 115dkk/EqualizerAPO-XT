@@ -20,11 +20,15 @@
 
 namespace eapo::asio
 {
+	struct PanelEnvironment;
+
 	struct HostEditOptions
 	{
 		std::wstring endpoint;
 		uint32_t frameTimeoutMs = 10000;
 		uint32_t idleTimeoutMs = 10 * 60 * 1000;
+		// Not owned. Null for a host that shows no plug-in editors.
+		PanelEnvironment* panels = nullptr;
 	};
 
 	class HostEditServer

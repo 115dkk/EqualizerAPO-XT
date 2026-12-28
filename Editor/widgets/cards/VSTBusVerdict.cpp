@@ -26,6 +26,11 @@ bool VSTBusFacts::anyAuto() const
 	return requestedInput == VST3BusLayout::Auto || requestedOutput == VST3BusLayout::Auto;
 }
 
+bool VSTBusFacts::spreadsStereo() const
+{
+	return accepted && VST3BusWidths{negotiatedInputChannels, negotiatedOutputChannels}.spreadsStereo();
+}
+
 // The texts keep the translation context of the card they were written for.
 VSTBusVerdict VSTBusVerdict::describe(const VSTBusFacts& facts)
 {
@@ -90,7 +95,13 @@ VSTBusVerdict VSTBusVerdict::describe(const VSTBusFacts& facts)
 	// negotiated result the informative fact, so the verdict prints what
 	// actually engaged; an arrangement outside the config grammar honestly
 	// reads as a channel count.
-	if (facts.anyAuto())
+	if (facts.anyAuto() && !facts.negotiatedInput && !facts.negotiatedOutput
+		&& facts.negotiatedInputChannels == 0 && facts.negotiatedOutputChannels == 0)
+	{
+		// Nothing is known about what engaged, so nothing is claimed.
+		verdict.readout = Readout::Single;
+	}
+	else if (facts.anyAuto())
 	{
 		verdict.readout = Readout::Pair;
 		verdict.verdictInput = facts.negotiatedInput
@@ -107,5 +118,7 @@ VSTBusVerdict VSTBusVerdict::describe(const VSTBusFacts& facts)
 	// Informational: it rides the status line without a severity.
 	if (facts.migratedLegacyStereoInput)
 		verdict.statusText = QCoreApplication::translate("VSTCardEditor", "The legacy Stereo input option now reads as Input Stereo, Output Auto and will be saved that way.");
+	else if (facts.startedAsUpmixer)
+		verdict.statusText = QCoreApplication::translate("VSTCardEditor", "By default this plugin takes stereo in and puts out more channels, so its input starts as Stereo. Change it if that is wrong.");
 	return verdict;
 }

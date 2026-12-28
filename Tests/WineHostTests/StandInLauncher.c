@@ -34,7 +34,17 @@ typedef struct
 	uint32_t editOpenStatus;
 	uint32_t editStallKind;
 	uint32_t editExitKind;
+	uint32_t editPanel; /* a PanelMode */
 } Control;
+
+/* What the edit stand-in does with the plug-in editor requests. */
+enum PanelMode
+{
+	panelAbsent = 0, /* a host from before these requests */
+	panelSmall = 1, /* a 4x3 canvas */
+	panelLarge = 2, /* a 1024x640 canvas, 2.5 MiB */
+	panelMalformed = 3 /* a dirty rectangle past the canvas */
+};
 
 static volatile sig_atomic_t stopping;
 static char cleanupPath[1200];
@@ -126,7 +136,7 @@ static int processAlive(pid_t pid)
 
 static Control readControl(const char* payload)
 {
-	Control control = {1.0, 0, 1, 0, -1, -1, 0, 0, 0, EAPO_WINE_HOST_VERSION, -1, 0, 0, 0, 0};
+	Control control = {1.0, 0, 1, 0, -1, -1, 0, 0, 0, EAPO_WINE_HOST_VERSION, -1, 0, 0, 0, 0, 0};
 	char path[1200];
 	if (snprintf(path, sizeof(path), "%s/tmp/winehost-control", payload) >= (int)sizeof(path))
 		return control;
@@ -164,7 +174,9 @@ static Control readControl(const char* payload)
 			continue;
 		if (sscanf(line, "edit_stall_kind=%" SCNu32, &control.editStallKind) == 1)
 			continue;
-		(void)sscanf(line, "edit_exit_kind=%" SCNu32, &control.editExitKind);
+		if (sscanf(line, "edit_exit_kind=%" SCNu32, &control.editExitKind) == 1)
+			continue;
+		(void)sscanf(line, "edit_panel=%" SCNu32, &control.editPanel);
 	}
 	fclose(file);
 	return control;
@@ -326,6 +338,52 @@ static int sendEditReply(uint32_t status, const EditBuffer* payload)
 			(void*)payload->data, payload->size) == 1);
 }
 
+typedef struct
+{
+	uint32_t width;
+	uint32_t height;
+	uint64_t frame;
+	uint32_t edits;
+	uint32_t left;
+	uint32_t top;
+	uint32_t dirtyWidth;
+	uint32_t dirtyHeight;
+} PanelPicture;
+
+/* A picture is larger than EditBuffer. It goes out in pieces of uneven size with
+ * pauses between them, as a pipe delivers it. */
+static int sendPanelPicture(const PanelPicture* picture)
+{
+	const size_t pixelBytes = (size_t)picture->dirtyWidth * picture->dirtyHeight * 4;
+	unsigned char* pixels = malloc(pixelBytes == 0 ? 1 : pixelBytes);
+	if (pixels == NULL)
+		return 0;
+	for (size_t pixel = 0; pixel < pixelBytes / 4; ++pixel)
+	{
+		pixels[pixel * 4] = (unsigned char)pixel;
+		pixels[pixel * 4 + 1] = (unsigned char)(pixel >> 8);
+		pixels[pixel * 4 + 2] = (unsigned char)(pixel >> 16);
+		pixels[pixel * 4 + 3] = 255;
+	}
+	EditBuffer fields = {{0}, 0};
+	int ok = editPutU32(&fields, 0) && editPutU32(&fields, (uint32_t)(36 + pixelBytes))
+		&& editPutU32(&fields, picture->width) && editPutU32(&fields, picture->height)
+		&& editPutU64(&fields, picture->frame) && editPutU32(&fields, picture->edits)
+		&& editPutU32(&fields, picture->left) && editPutU32(&fields, picture->top)
+		&& editPutU32(&fields, picture->dirtyWidth) && editPutU32(&fields, picture->dirtyHeight)
+		&& transfer(STDOUT_FILENO, 1, fields.data, fields.size) == 1;
+	for (size_t sent = 0; ok && sent < pixelBytes;)
+	{
+		const size_t rest = pixelBytes - sent;
+		const size_t piece = rest < 300001 ? rest : 300001;
+		sleepUs(1000);
+		ok = transfer(STDOUT_FILENO, 1, pixels + sent, piece) == 1;
+		sent += piece;
+	}
+	free(pixels);
+	return ok;
+}
+
 static int captureEditOpen(const char* payloadRoot, const unsigned char* payload, uint32_t bytes)
 {
 	char path[1200];
@@ -356,6 +414,9 @@ static int runEdit(int argc, char** argv, const char* payloadRoot)
 	int hello = 0;
 	int opened = 0;
 	double gain = 0.25; /* parameter 10, the one writable parameter */
+	int panelOpen = 0;
+	uint64_t panelFrame = 0;
+	uint32_t panelEdits = 0;
 	for (;;)
 	{
 		unsigned char header[editHeaderBytes];
@@ -389,6 +450,7 @@ static int runEdit(int argc, char** argv, const char* payloadRoot)
 		EditBuffer reply = {{0}, 0};
 		uint32_t status = 0;
 		int valid = 1;
+		int replied = 0;
 		switch (kind)
 		{
 		case 1:
@@ -446,11 +508,54 @@ static int runEdit(int argc, char** argv, const char* payloadRoot)
 		case 6:
 			valid = hello && bytes == 0;
 			break;
+		case 7:
+			valid = control.editPanel != panelAbsent && opened && !panelOpen && bytes == 8
+				&& editPutU32(&reply, control.editPanel == panelLarge ? 1024 : 4)
+				&& editPutU32(&reply, control.editPanel == panelLarge ? 640 : 3);
+			panelOpen = panelOpen || valid;
+			break;
+		case 8:
+			valid = control.editPanel != panelAbsent && panelOpen && bytes >= 16;
+			if (valid)
+			{
+				/* Each input counts as an edit; a canvas the client knows is not sent again. */
+				PanelPicture picture = {4, 3, 0, 0, 0, 0, 0, 0};
+				if (control.editPanel == panelLarge)
+				{
+					picture.width = 1024;
+					picture.height = 640;
+				}
+				const uint32_t inputs = editReadU32(payload + 12);
+				panelEdits += inputs;
+				if (editReadU64(payload + 4) != panelFrame || panelFrame == 0 || inputs != 0)
+				{
+					++panelFrame;
+					picture.dirtyWidth = picture.width;
+					picture.dirtyHeight = picture.height;
+				}
+				if (control.editPanel == panelMalformed)
+					picture.left = 1;
+				picture.frame = panelFrame;
+				picture.edits = panelEdits;
+				replied = sendPanelPicture(&picture);
+				if (!replied)
+				{
+					free(payload);
+					return 2;
+				}
+			}
+			break;
+		case 9:
+			valid = control.editPanel != panelAbsent && panelOpen && bytes == 0;
+			panelOpen = panelOpen && !valid;
+			break;
 		default:
 			valid = 0;
 			break;
 		}
 		free(payload);
+		if (replied)
+			continue;
 		if (!valid)
 		{
 			status = 1;

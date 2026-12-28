@@ -106,6 +106,16 @@ int ChannelLayout::getDefaultChannelMask(int channelCount)
 	return channelMask;
 }
 
+int ChannelLayout::getAsioChannelMask(int channelCount)
+{
+	const int channelMask = getDefaultChannelMask(channelCount);
+	if (channelMask != 0)
+		return channelMask;
+	if (channelCount > 6)
+		return KSAUDIO_SPEAKER_5POINT1_SURROUND;
+	return channelCount > 2 ? KSAUDIO_SPEAKER_STEREO : 0;
+}
+
 vector<wstring> ChannelLayout::getChannelNames(int channelCount, int channelMask)
 {
 	vector<wstring> channelNames;

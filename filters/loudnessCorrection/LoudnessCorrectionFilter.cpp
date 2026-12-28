@@ -21,8 +21,10 @@
 #include "LoudnessCorrectionFilter.h"
 
 #include "VolumeController.h"
+#include "dsp/SilentChannels.h"
 #include "services/logging/Logging.h"
 
+#include <algorithm>
 #include <math.h>
 #include <numbers>
 
@@ -269,6 +271,12 @@ void LoudnessCorrectionFilter::process(double** output, double** input, unsigned
 	{
 		double* inputChannel = input[i];
 		double* outputChannel = output[i];
+		if (silence::isSkippable(inputChannel, frameCount)
+			&& _lowShelfBiquads[i].atRest() && _highShelfBiquads[i].atRest())
+		{
+			std::fill_n(outputChannel, frameCount, 0.0);
+			continue;
+		}
 		for (unsigned j = 0; j < frameCount; j++)
 		{
 			_tempResult = _lowShelfBiquads[i].process(inputChannel[j]);

@@ -11,7 +11,7 @@ VSTBusModel::VSTBusModel(const std::optional<VST3BusContract>& contract, bool le
 {
 	if (!currentContract && legacyStereoInput)
 	{
-		currentContract = VST3BusContract{VST3BusLayout::Stereo, VST3BusLayout::Auto};
+		currentContract = upmixerContract();
 		migratedLegacy = true;
 	}
 }
@@ -36,14 +36,33 @@ bool VSTBusModel::migratedLegacyStereoInput() const noexcept
 	return migratedLegacy;
 }
 
+VST3BusContract VSTBusModel::upmixerContract() noexcept
+{
+	return VST3BusContract{VST3BusLayout::Stereo, VST3BusLayout::Auto};
+}
+
+void VSTBusModel::startAsUpmixer()
+{
+	currentContract = upmixerContract();
+	migratedLegacy = false;
+	upmixerStart = true;
+}
+
+bool VSTBusModel::startedAsUpmixer() const noexcept
+{
+	return upmixerStart;
+}
+
 void VSTBusModel::setLayouts(VST3BusLayout input, VST3BusLayout output)
 {
 	currentContract = VST3BusContract{input, output};
 	migratedLegacy = false;
+	upmixerStart = false;
 }
 
 void VSTBusModel::clear()
 {
 	currentContract.reset();
 	migratedLegacy = false;
+	upmixerStart = false;
 }

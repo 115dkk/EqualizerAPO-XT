@@ -159,7 +159,7 @@ TEST_CASE(EditorLogicTests, testFilterCardDescriptors)
 	expectEqual(velvet.title, "Velvet decorrelator", "Velvet card title");
 	expectTrue(velvet.summary.isEmpty(), "Velvet header must not paraphrase its parameters");
 	expectEqual(FilterCardModel::badgeIconResource("velvet", "VEL"),
-		":/icons/modern/waveform.svg", "Velvet uses the sparse-waveform pictogram");
+		":/icons/modern/effect-velvet.svg", "Velvet has a pictogram of its own");
 
 	FilterCardDescriptor copy = FilterCardModel::describeLine("Copy: VL=L VR=R L=VL R=VR");
 	expectEqual(copy.badge, "CPY", "copy card badge");

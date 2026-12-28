@@ -86,9 +86,11 @@ public:
 
 private slots:
 	void openPanel();
+	void openParameters();
 	void panelButtonClicked();
 	void pluginStateChanged();
 	void pluginLoadFinished();
+	void newPluginLoaded(VST3BusWidths defaults);
 	void pathCommitted(const QString& text);
 	void selectFile();
 	void importToConfig();

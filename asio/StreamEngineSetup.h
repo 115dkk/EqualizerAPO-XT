@@ -17,12 +17,13 @@
 #include <string>
 
 #include "asio/StreamProcessor.h"
+#include "audio/ChannelLayout.h"
 #include "engine/FilterEngine.h"
 
 namespace eapo::asio
 {
-	// One lane: as many channels in as out, no mask, the stream's buffer as
-	// the largest block, post-mix, capture for the input lane, and the
+	// One lane: as many channels in as out, the mask an ASIO channel count
+	// stands for, the stream's buffer as the largest block, post-mix, capture for the input lane, and the
 	// target's name and CLSID for the Device: line under the connection
 	// name "ASIO". An empty configPath is the registry's ConfigPath with the
 	// change watcher.
@@ -35,7 +36,7 @@ namespace eapo::asio
 			.inputChannelCount = channels,
 			.realChannelCount = channels,
 			.outputChannelCount = channels,
-			.channelMask = 0,
+			.channelMask = static_cast<unsigned>(ChannelLayout::getAsioChannelMask(static_cast<int>(channels))),
 			.maxFrameCount = format.frames,
 			.customPath = configPath,
 			.preMix = false,

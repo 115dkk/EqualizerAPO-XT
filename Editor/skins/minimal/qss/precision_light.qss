@@ -465,8 +465,9 @@ QWidget#VSTCardEditor, QWidget#PreampCardValueBlock, QWidget#DelayCardValueBlock
 QWidget#IIRCardEditor, QWidget#IIRCardOrderBlock, QWidget#IIRCardCoefficientBlock,
 QWidget#AllPassCardEditor, QWidget#AllPassCardParamBlock, QWidget#AllPassCardValueBlock,
 QWidget#AllPassCardOrderBlock,
+QWidget#EffectCardEditor, QWidget#EffectCardParamBlock, QWidget#EffectCardValueBlock,
 QLabel#IIRCardCaption, QLabel#IIRCardCoefficientCaption,
-QLabel#AllPassCardCaption,
+QLabel#AllPassCardCaption, QLabel#EffectCardCaption,
 QLabel#PreampCardCaption { background: transparent; border: 0; }
 
 /* ===== Graphic EQ card =====
@@ -522,10 +523,12 @@ QToolButton#UpdateToastClose:pressed {
     background: @TEXT@; color: @SURFACE@; border: 1px solid transparent;
 }
 QToolButton#UpdateToastClose:focus { border: 1px solid @ACCENT@; }
-QLabel#AllPassCardCaption,
+QLabel#AllPassCardCaption, QLabel#EffectCardCaption,
 QLabel#PreampCardCaption {
     color: @MUTED@; font-weight: 700;
     text-transform: uppercase; letter-spacing: 2px; font-size: 10pt;
+    padding-left: 5px;
+    qproperty-indent: 0;
 }
 /* Every value field in the list is the same part: the Filter line's
    figure (valueScrub, above) - the brightest ink, bold, set from the left,
@@ -534,13 +537,20 @@ QLabel#PreampCardCaption {
    typed into. The knob cards' readouts (Preamp, Delay, All-pass) were
    boxed input fields in body ink, centred, and stood out from every other
    number in the list. Same 35 px as the figure: 25 px of text, 4 px of
-   padding and the hairline above and below. */
+   padding and the hairline above and below.
+   One text edge: the figure is set 5 px inside its field, where the Filter
+   figure and a selector's word stand, the caption above it takes the same
+   5 px, and the field typed into is set from the left as well, so the
+   figure stays where it was when the box closes round it. A label with a
+   border adds an indent of its own (half an x), which is why the indent is
+   stated. */
 QLabel#EditableValue {
     background: transparent; color: #000000;
     border: 1px solid transparent; border-radius: 0;
-    padding: 4px 2px; min-height: 25px;
+    padding: 4px 2px 4px 4px; min-height: 25px;
     font-family: @MONO_STACK@; font-weight: 700;
     qproperty-alignment: 'AlignLeft | AlignVCenter';
+    qproperty-indent: 0;
 }
 QLabel#EditableValue:hover { background: @CARD_HOVER@; border-color: @BORDER@; }
 QLabel#EditableValue:disabled { background: transparent; color: @MUTED@; }
@@ -550,6 +560,28 @@ QLineEdit#EditableValueEditor {
     border: 1px solid @ACCENT@; border-radius: 0;
     padding: 4px 2px; min-height: 25px;
     font-family: @MONO_STACK@; font-weight: 700;
+    qproperty-alignment: 'AlignLeft | AlignVCenter';
+}
+/* ===== Effect cards: one column per parameter =====
+   Contour, BassShape, TrebleLift, Harmonics and StereoWidth are one table.
+   A column is the drum, 14 px and a value field held to a nine-letter
+   caption and the longest figure ("20000 Hz", "-20.0 dB"), so the columns
+   stand at the same x in every one of these lines and pack to the left. In a
+   row, where three of them share the line, the field is held to the figure;
+   it may give up 8 px on a crowded line. A caption longer than the field
+   widens its column instead of being cut.
+   The two-way switch is a column of the same width: the knob after it stands
+   where every second knob stands, and the mark's travel is the column's half,
+   whatever the words are. Its caption is set from the left like every caption
+   here, on the box's edge, and so is the all-pass card's Order. Its line is
+   the figure's 35 px and the field in it the list's 24 px cap
+   (MinimalSkin::paintSegmentedControl), so caption and word share the lines
+   of the caption and the figure beside them. */
+EditableValue#EffectCardValue { min-width: 96px; max-width: 96px; }
+QFrame#FilterCardRow[inlineRow="true"] EditableValue#EffectCardValue { min-width: 80px; max-width: 88px; }
+QWidget#AllPassCardOrderBlock QLabel#AllPassCardCaption,
+QWidget#EffectCardParamBlock[parameter="mode"] QLabel#EffectCardCaption {
+    padding-left: 0; qproperty-alignment: 'AlignLeft | AlignVCenter';
 }
 /* ===== Reference line (Include / Convolution / MultiConvolution / VST
    bodies - MinimalReferenceCardView) =====
@@ -738,6 +770,8 @@ QLabel#DitherFieldCaption, QLabel#SpatialFieldCaption {
    captions' ink and register, without their capitals so the unit reads "ms". */
 QLabel#SendLatencyDefault {
     color: @MUTED@; background: transparent;
+    padding-left: 5px;
+    qproperty-indent: 0;
     font-family: @MONO_STACK@;
     font-size: 9pt; letter-spacing: 1px;
 }
@@ -1093,14 +1127,18 @@ QFrame#FilterCardRow[inlineRow="true"] QComboBox[filterSelector="true"] {
 /* The Preamp, Delay and all-pass drums are 74 px boxes in their cards; in
    a row they take the Filter drums' 66 px height and 64 px width, so those
    lines are as tall as a Filter line. The 45 px drum, its travel rule and
-   the 14 px hover readout of a bare drum still fit. */
+   the 14 px hover readout of a bare drum still fit. An effect line that runs
+   out of width gives its drums up to 14 px, as a Filter line does: the
+   travel rule folds and the figure stays. */
 QFrame#FilterCardRow[inlineRow="true"] AudioKnob#PreampCardKnob,
 QFrame#FilterCardRow[inlineRow="true"] AudioKnob#DelayCardKnob,
 QFrame#FilterCardRow[inlineRow="true"] AudioKnob#SendLatencyKnob,
 QFrame#FilterCardRow[inlineRow="true"] AudioKnob#AllPassCardFrequencyKnob,
+QFrame#FilterCardRow[inlineRow="true"] AudioKnob#EffectCardKnob,
 QFrame#FilterCardRow[inlineRow="true"] AudioKnob#AllPassCardWidthKnob {
     min-width: 64px; max-width: 64px; min-height: 66px; max-height: 66px;
 }
+QFrame#FilterCardRow[inlineRow="true"] AudioKnob#EffectCardKnob { min-width: 50px; }
 /* Hover is one background step above what the part stands on. In a card
    the editor's parts stand on the body strip and their hover is the card
    step; in a row they stand on the frame, which already rises to the
@@ -1160,6 +1198,16 @@ QFrame#FilterCardRow QLineEdit#NewChannelAdd {
 }
 QFrame#FilterCardRow SegmentedControl {
     min-height: 24px; max-height: 24px;
+}
+/* The effect cards' switch: one column wide (74 + 14 + 96 in a card,
+   64 + 14 + 88 in a row). The row's value blocks stand 3 px closer to their
+   captions, the switch's block does not, so its line is 3 px shorter
+   there. */
+QFrame#FilterCardRow SegmentedControl#EffectCardModeSegment {
+    min-width: 184px; max-width: 184px; min-height: 35px; max-height: 35px;
+}
+QFrame#FilterCardRow[inlineRow="true"] SegmentedControl#EffectCardModeSegment {
+    min-width: 166px; max-width: 166px; min-height: 32px; max-height: 32px;
 }
 /* The list cursor's reverse number cell in a row keeps the power cap's
    height. */

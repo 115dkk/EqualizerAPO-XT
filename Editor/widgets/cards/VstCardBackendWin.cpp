@@ -18,6 +18,7 @@ public:
 	{
 		connect(&session, &VSTPluginSession::statusChanged, this, &VstCardBackend::statusChanged);
 		connect(&session, &VSTPluginSession::loadFinished, this, &VstCardBackend::loadFinished);
+		connect(&session, &VSTPluginSession::newPluginLoaded, this, &VstCardBackend::newPluginLoaded);
 		connect(&session, &VSTPluginSession::stateChanged, this, &VstCardBackend::stateChanged);
 		connect(&session, &VSTPluginSession::embedStateChanged, this, &VstCardBackend::embedStateChanged);
 		connect(&session, &VSTPluginSession::automated, this, &VstCardBackend::automated);

@@ -45,6 +45,9 @@ public:
 	virtual ~WindowsService() = default;
 	DWORD getState();
 	void waitFor(DWORD state, ULONGLONG deadline);
+	// Waits until the service has stopped. The Windows audio service is ended
+	// by force when it is stuck stopping (see the definition).
+	void waitForStop(ULONGLONG deadline);
 	void start();
 	DWORD stop();
 	std::vector<std::wstring> getActiveDependentServices();
@@ -52,6 +55,8 @@ public:
 	DWORD getStartType();
 
 private:
+	SERVICE_STATUS_PROCESS queryStatus();
+	void endStuckProcess();
 	void fail(const std::wstring& functionName, DWORD error);
 
 	winutil::UniqueServiceHandle serviceHandle;

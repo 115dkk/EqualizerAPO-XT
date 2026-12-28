@@ -31,6 +31,8 @@ struct VSTBusFacts
 	VST3BusLayout requestedOutput = VST3BusLayout::Auto;
 	// The legacy StereoInput flag was read as Input Stereo / Output Auto.
 	bool migratedLegacyStereoInput = false;
+	// The layouts are where a newly chosen upmixer starts, not a choice.
+	bool startedAsUpmixer = false;
 	bool instanceLoaded = false;
 	// The ABI the loader established; read only while instanceLoaded (the
 	// file extension is not format evidence).
@@ -41,7 +43,8 @@ struct VSTBusFacts
 	bool accepted = false;
 	// What engaged, read only for an accepted request with an Auto
 	// direction: the negotiated arrangement (nullopt when it is outside the
-	// config grammar) and the instance's channel count for each side.
+	// config grammar) and the instance's channel count for each side. Zero
+	// where the host does not report them (Android).
 	std::optional<VST3BusLayout> negotiatedInput;
 	std::optional<VST3BusLayout> negotiatedOutput;
 	int negotiatedInputChannels = 0;
@@ -50,6 +53,9 @@ struct VSTBusFacts
 	// The selectors may act and the verdict comes from a live negotiation.
 	bool negotiates() const;
 	bool anyAuto() const;
+	// The accepted request gave the plug-in a stereo input beside a wider
+	// output: what an upmixer runs on.
+	bool spreadsStereo() const;
 };
 
 struct VSTBusVerdict

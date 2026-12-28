@@ -92,12 +92,13 @@ with the trade stated beside it.
 
 | Choice | Delay | Where |
 |---|---|---|
-| `Delay: <t> ms` or `<n> samples` | Exactly that, on the selected channels. | Configuration |
+| `Delay: <t> ms` or `<n> samples` | Exactly that, on the selected channels. A delay between two samples is interpolated, and the 31 samples the interpolator looks ahead are taken out of the delay itself. A delay under 11 samples has no room for that and is rounded to a whole sample. | Configuration |
 | A VST plugin that reports latency | What the plugin reports, on every channel leaving the filter. | Configuration |
 | `Hilbert:` | 512 samples on the shifted channels and on the channels named in `Align=`. | Configuration |
 | `Send:` `Latency=` | D between the sending and the receiving device. Default: two processing periods of the sender. With `Compensate=` (default on) the sender's own channels are delayed by D so both devices stay together. | Configuration, Send card |
 | "Resample received audio" | None beyond D: the resampler's 48-frame delay is counted inside D. The smallest D that can be asked for grows by that much. | Device Selector |
 | `SpatialObjects:` | None at 48 kHz. At other device rates, conversion delays only the object audio (2.42 ms at 44.1 kHz, 2.22 ms at 96 kHz). The channels passing through are not delayed. | Configuration |
+| `Harmonics:` | None for the sound itself. Only the added harmonics pass the oversampling filters and arrive about 5 samples later (48 kHz, up to 10 kHz). | The configuration file |
 | A linear-phase impulse response | Half its length. A property of the response. | The file the user loads |
 | An impulse response at another sample rate than the device | None when the response starts quiet or is minimum phase: it is converted without moving in time. Any other response starts later by the conversion's pre-ring (116 frames, 2.42 ms, for a 44.1 kHz file on a 48 kHz device). Like the row above, that is part of the response the engine plays and is not in `getRealLatency()`. | The file the user loads |
 | ASIO wrapper: buffered (default) or "Remove the buffer" | Buffered adds one ASIO buffer and reports it to the application. Removing it adds none; a block that is not ready in time is then played unprocessed. | Device Selector |

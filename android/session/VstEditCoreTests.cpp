@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "VstEditCore.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -14,6 +15,7 @@
 #include <vector>
 
 #include "SubwooferRouting/Json.h"
+#include "vst/winehost/EditBridgeReply.h"
 #ifdef EAPO_VST_WINE_HOST
 #include "vst/winehost/HostEditClient.h"
 #endif
@@ -80,6 +82,12 @@ struct Script
 	uint32_t openedChannels = 0;
 	unsigned made = 0;
 	std::function<void(unsigned)> onOpen;
+	std::optional<ReplyStatus> panelOpenFailure;
+	double openedScale = 0;
+	std::vector<unsigned> panelsOpened;
+	std::vector<unsigned> panelsClosed;
+	std::vector<PanelExchangeRequest> exchanges;
+	PanelExchangeReply picture;
 };
 
 class FakeClient final : public VstEditClient
@@ -132,6 +140,29 @@ public:
 	}
 
 	std::u16string read() override { return script->body; }
+
+	PanelSize panelOpen(double scale) override
+	{
+		script->openedScale = scale;
+		if (script->panelOpenFailure)
+		{
+#ifdef EAPO_VST_WINE_HOST
+			throw eapo::vst::winehost::HostEditError(*script->panelOpenFailure, "panel refused");
+#else
+			throw std::runtime_error("panel refused");
+#endif
+		}
+		script->panelsOpened.push_back(identity);
+		return {360, 240};
+	}
+
+	PanelExchangeReply panelExchange(const PanelExchangeRequest& request) override
+	{
+		script->exchanges.push_back(request);
+		return script->picture;
+	}
+
+	void panelClose() override { script->panelsClosed.push_back(identity); }
 
 	void close() noexcept override
 	{
@@ -306,6 +337,164 @@ void sweepUsesStrictIdleLimit()
 	require(status(core.read(handle)) == ReplyStatus::NotOpen, "Swept handle remained usable");
 }
 
+// A 3x2 canvas whose changed 2x1 rectangle starts at (1, 1).
+PanelExchangeReply smallPicture()
+{
+	PanelExchangeReply picture;
+	picture.width = 3;
+	picture.height = 2;
+	picture.frame = 5;
+	picture.edits = 9;
+	picture.left = 1;
+	picture.top = 1;
+	picture.dirtyWidth = 2;
+	picture.dirtyHeight = 1;
+	picture.pixels = {1, 2, 3, 255, 4, 5, 6, 255};
+	return picture;
+}
+
+eapo::vst::editbridge::PanelUpdate updateOf(const std::vector<uint8_t>& reply)
+{
+	require(status(reply) == ReplyStatus::Ok, "PanelExchange did not return Ok");
+	const auto update = eapo::vst::editbridge::decodePanelUpdate(std::span(reply).subspan(4));
+	require(update.has_value(), "PanelExchange reply did not decode");
+	return *update;
+}
+
+void panelRowsGoIntoThePicture()
+{
+	auto script = std::make_shared<Script>();
+	VstEditCore core(factory(script), [] { return int64_t{0}; });
+	const uint64_t handle = openedHandle(core.open(L"x", L"", 48000, 2));
+	const auto opened = core.panelOpen(handle, 1.5);
+	require(status(opened) == ReplyStatus::Ok && script->openedScale == 1.5, "PanelOpen did not reach the client");
+	const auto size = decodePanelOpenReply(std::span(opened).subspan(4));
+	require(size && size->width == 360 && size->height == 240, "PanelOpen size did not pass through");
+	require(core.panelIsOpen(handle), "The opened panel is not reported");
+
+	script->picture = smallPicture();
+	PanelExchangeRequest request;
+	request.waitMs = 25;
+	request.knownFrame = 4;
+	request.inputs = {{PanelInputType::PointerDown, 7, 8, 0}};
+	std::vector<uint8_t> picture(24, 77);
+	const auto update = updateOf(core.panelExchange(handle, *encodePanelExchangeRequest(request), picture));
+	require(update == eapo::vst::editbridge::PanelUpdate{3, 2, 5, 9, 1, 1, 2, 1, 0}, "The update fields are wrong");
+	require(script->exchanges.size() == 1 && script->exchanges[0].waitMs == 25
+		&& script->exchanges[0].knownFrame == 4 && script->exchanges[0].inputs == request.inputs,
+		"The exchange request did not reach the client");
+	std::vector<uint8_t> expected(24, 77);
+	const std::vector<uint8_t> row = {1, 2, 3, 255, 4, 5, 6, 255};
+	std::copy(row.begin(), row.end(), expected.begin() + 16);
+	require(picture == expected, "The changed row is not at its place in the canvas");
+
+	require(status(core.panelClose(handle)) == ReplyStatus::Ok && status(core.panelClose(handle)) == ReplyStatus::Ok,
+		"Closing a panel twice did not return Ok");
+	require(script->panelsClosed == std::vector<unsigned>{1} && !core.panelIsOpen(handle),
+		"The panel was not closed exactly once");
+	require(status(core.panelExchange(handle, *encodePanelExchangeRequest(request), picture)) == ReplyStatus::NotOpen,
+		"An exchange without a panel did not return NotOpen");
+	require(status(core.list(handle)) == ReplyStatus::Ok, "An exchange without a panel removed the session");
+}
+
+void missedPictureIsAskedForAgain()
+{
+	auto script = std::make_shared<Script>();
+	VstEditCore core(factory(script), [] { return int64_t{0}; });
+	const uint64_t handle = openedHandle(core.open(L"x", L"", 48000, 2));
+	require(status(core.panelOpen(handle, 1)) == ReplyStatus::Ok, "PanelOpen failed");
+	script->picture = smallPicture();
+	PanelExchangeRequest request;
+	request.knownFrame = 4;
+	const auto encoded = *encodePanelExchangeRequest(request);
+	std::vector<uint8_t> small(23, 77);
+	const auto missed = updateOf(core.panelExchange(handle, encoded, small));
+	require(missed.flags == 1 && missed.width == 3 && missed.height == 2, "A canvas over the buffer is not flagged");
+	require(small == std::vector<uint8_t>(23, 77), "A canvas over the buffer was copied");
+	std::vector<uint8_t> enough(24);
+	require(updateOf(core.panelExchange(handle, encoded, enough)).flags == 0, "A canvas of the buffer's size was flagged");
+	require(updateOf(core.panelExchange(handle, encoded, enough)).flags == 0, "The flag came back");
+	require(script->exchanges.size() == 3 && script->exchanges[0].knownFrame == 4
+		&& script->exchanges[1].knownFrame == 0 && script->exchanges[2].knownFrame == 4,
+		"The exchange after a missed picture did not ask for the whole canvas, or a later one did");
+
+	// Nothing changed, so there is nothing to fit.
+	script->picture.left = script->picture.top = 0;
+	script->picture.dirtyWidth = script->picture.dirtyHeight = 0;
+	script->picture.pixels.clear();
+	require(updateOf(core.panelExchange(handle, encoded, {})).flags == 0, "An unchanged canvas was flagged");
+}
+
+void malformedPanelTrafficIsRefused()
+{
+	auto script = std::make_shared<Script>();
+	VstEditCore core(factory(script), [] { return int64_t{0}; });
+	const uint64_t handle = openedHandle(core.open(L"x", L"", 48000, 2));
+	require(status(core.panelOpen(handle, 1)) == ReplyStatus::Ok, "PanelOpen failed");
+	std::vector<uint8_t> picture(24, 77);
+	require(status(core.panelExchange(handle, std::vector<uint8_t>(15), picture)) == ReplyStatus::BadRequest
+		&& script->exchanges.empty(), "A malformed request reached the client");
+	require(status(core.panelExchange(99, *encodePanelExchangeRequest({}), picture)) == ReplyStatus::NotOpen,
+		"An unknown handle did not return NotOpen");
+	script->picture = smallPicture();
+	script->picture.left = 2;
+	require(status(core.panelExchange(handle, *encodePanelExchangeRequest({}), picture)) == ReplyStatus::PluginFailed
+		&& picture == std::vector<uint8_t>(24, 77), "A rectangle past the canvas was accepted");
+	require(!core.panelIsOpen(handle) && status(core.list(handle)) == ReplyStatus::NotOpen,
+		"A malformed picture did not end the session");
+}
+
+void openingAPanelClosesTheOneLeftOpen()
+{
+	auto script = std::make_shared<Script>();
+	VstEditCore core(factory(script), [] { return int64_t{0}; });
+	const uint64_t first = openedHandle(core.open(L"one", L"", 48000, 2));
+	const uint64_t second = openedHandle(core.open(L"two", L"", 48000, 2));
+	require(status(core.panelOpen(first, 1)) == ReplyStatus::Ok && status(core.panelOpen(second, 1)) == ReplyStatus::Ok,
+		"PanelOpen failed");
+	require(script->panelsClosed == std::vector<unsigned>{1} && !core.panelIsOpen(first) && core.panelIsOpen(second),
+		"The panel left open was not closed first");
+	require(status(core.panelOpen(second, 2)) == ReplyStatus::Ok
+		&& script->panelsClosed == std::vector<unsigned>({1, 2}), "Opening a panel again did not close it first");
+	require(status(core.list(first)) == ReplyStatus::Ok, "Closing the other panel ended its session");
+}
+
+void panelExchangesKeepTheSessionFromTheSweep()
+{
+	auto script = std::make_shared<Script>();
+	int64_t now = 0;
+	VstEditCore core(factory(script), [&] { return now; }, VstEditCore::Limits(2, 50));
+	const uint64_t handle = openedHandle(core.open(L"x", L"", 48000, 2));
+	require(status(core.panelOpen(handle, 1)) == ReplyStatus::Ok, "PanelOpen failed");
+	script->picture = smallPicture();
+	std::vector<uint8_t> picture(24);
+	for (int step = 0; step < 5; ++step)
+	{
+		now += 40;
+		(void)updateOf(core.panelExchange(handle, *encodePanelExchangeRequest({}), picture));
+		require(core.sweep() == 1, "The sweep closed a session whose panel is used");
+	}
+	require(core.panelIsOpen(handle), "The panel is not open after 200 ms of exchanges");
+	now += 51;
+	require(core.sweep() == 0 && !core.panelIsOpen(handle), "Asking for the panel counted as a use");
+}
+
+#ifdef EAPO_VST_WINE_HOST
+void refusedPanelKeepsTheSession()
+{
+	auto script = std::make_shared<Script>();
+	VstEditCore core(factory(script), [] { return int64_t{0}; });
+	const uint64_t handle = openedHandle(core.open(L"x", L"", 48000, 2));
+	for (const ReplyStatus refusal : {ReplyStatus::BadRequest, ReplyStatus::Unsupported})
+	{
+		script->panelOpenFailure = refusal;
+		require(status(core.panelOpen(handle, 1)) == refusal && !core.panelIsOpen(handle),
+			"The host's refusal did not pass through");
+		require(status(core.list(handle)) == ReplyStatus::Ok, "The refusal ended the session");
+	}
+}
+#endif
+
 void nullFactoryIsUnsupported()
 {
 	VstEditCore absent({}, [] { return int64_t{0}; });
@@ -382,6 +571,14 @@ int main()
 	run("transport failure removal", transportFailureRemovesSession);
 	run("LRU eviction", thirdOpenEvictsLeastRecentlyUsed);
 	run("idle sweep", sweepUsesStrictIdleLimit);
+	run("panel rows go into the picture", panelRowsGoIntoThePicture);
+	run("a missed picture is asked for again", missedPictureIsAskedForAgain);
+	run("malformed panel traffic", malformedPanelTrafficIsRefused);
+	run("opening a panel closes the one left open", openingAPanelClosesTheOneLeftOpen);
+	run("panel exchanges keep the session from the sweep", panelExchangesKeepTheSessionFromTheSweep);
+#ifdef EAPO_VST_WINE_HOST
+	run("a refused panel keeps the session", refusedPanelKeepsTheSession);
+#endif
 	run("unsupported factory", nullFactoryIsUnsupported);
 	run("self-test writable selection", selfTestSelectsWritableParameter);
 #ifdef EAPO_VST_WINE_HOST

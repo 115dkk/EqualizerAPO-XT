@@ -81,6 +81,7 @@
     <ClCompile Include="DriftResamplerTests.cpp" />
     <ClCompile Include="ReceiverKeepaliveTests.cpp" />
     <ClCompile Include="TailKeepaliveTests.cpp" />
+    <ClCompile Include="AppSessionsTests.cpp" />
     <ClCompile Include="..\..\EqualizerAPOHost\KeepaliveFill.cpp" />
     <ClCompile Include="..\..\EqualizerAPOHost\Keepalive.cpp" />
     <ClCompile Include="..\..\EqualizerAPOHost\AppSessions.cpp" />

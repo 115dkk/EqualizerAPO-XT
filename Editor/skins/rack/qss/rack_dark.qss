@@ -597,14 +597,20 @@ QWidget#PreampCardValueBlock, QWidget#DelayCardValueBlock,
 QWidget#IIRCardEditor, QWidget#IIRCardOrderBlock, QWidget#IIRCardCoefficientBlock,
 QWidget#AllPassCardEditor, QWidget#AllPassCardParamBlock, QWidget#AllPassCardValueBlock,
 QWidget#AllPassCardOrderBlock,
+QWidget#EffectCardEditor, QWidget#EffectCardParamBlock, QWidget#EffectCardValueBlock,
 QLabel#IIRCardCaption, QLabel#IIRCardCoefficientCaption,
-QLabel#AllPassCardCaption,
+QLabel#AllPassCardCaption, QLabel#EffectCardCaption,
 QLabel#PreampCardCaption { background: transparent; border: 0; }
-QLabel#AllPassCardCaption,
+QLabel#AllPassCardCaption, QLabel#EffectCardCaption,
 QLabel#PreampCardCaption {
     color: @MUTED@; font-weight: 700;
     text-transform: uppercase; letter-spacing: 2px; font-size: 9pt;
 }
+/* A powered-down unit fades its engravings together, at the density of the
+   mode selectors, and its segments go dim rather than turn to panel ink. */
+QFrame#FilterCardRow[filterEnabled="false"] QLabel#AllPassCardCaption,
+QFrame#FilterCardRow[filterEnabled="false"] QLabel#EffectCardCaption,
+QFrame#FilterCardRow[filterEnabled="false"] QLabel#PreampCardCaption { color: #4E4A40; }
 /* Value readouts are LED display windows set into the plate. */
 QLabel#EditableValue {
     background: #0B0F0C; color: #86F2BA;
@@ -612,12 +618,22 @@ QLabel#EditableValue {
     padding: 4px 8px;
     font-family: @MONO_STACK@; font-weight: 700;
 }
+QFrame#FilterCardRow[filterEnabled="false"] QLabel#EditableValue { color: #3A6B51; background: #0A0C0B; }
 
 QLineEdit#EditableValueEditor {
     background: #0B0F0C; color: #86F2BA; border: 1px solid @ACCENT@;
     border-radius: 2px; padding: 4px 8px;
     font-family: @MONO_STACK@; font-weight: 700;
 }
+/* An effect's window is cut to its reading: eight digits (-20.0 dB,
+   20000 Hz) and the bezel, one width for all five units, so the second
+   knob stands in one column from unit to unit. */
+EditableValue#EffectCardValue { min-width: 96px; max-width: 96px; }
+/* The upright toggle is taller than a display window, and its block is
+   centred in the row: the room above its caption puts the engraving back on
+   the line of the knobs' captions. */
+QWidget#EffectCardParamBlock[parameter="mode"] QLabel#EffectCardCaption { padding-top: 10px; }
+QWidget#AllPassCardOrderBlock QLabel#AllPassCardCaption { padding-top: 9px; }
 /* ── Reference units (Include / Convolution / MultiConvolution / VST) ────
    The card body is a service face painted by RackReferenceCardView directly
    on the brushed plate (bezel status lamp, engraved identity printing,
@@ -1498,6 +1514,13 @@ QFrame#FilterCardRow[inlineRow="true"] AudioKnob#PreampCardKnob,
 QFrame#FilterCardRow[inlineRow="true"] AudioKnob#DelayCardKnob,
 QFrame#FilterCardRow[inlineRow="true"] AudioKnob#SendLatencyKnob,
 QFrame#FilterCardRow[inlineRow="true"] AudioKnob#AllPassCardFrequencyKnob,
+QFrame#FilterCardRow[inlineRow="true"] AudioKnob#EffectCardKnob,
 QFrame#FilterCardRow[inlineRow="true"] AudioKnob#AllPassCardWidthKnob {
     min-width: 66px; max-width: 66px; min-height: 66px; max-height: 66px;
 }
+/* Three effect instruments and the channel badges share one line, so the
+   window keeps its eight digits and gives up part of its bezel; the last
+   one still stands clear of the badges. */
+QFrame#FilterCardRow[inlineRow="true"] EditableValue#EffectCardValue { min-width: 76px; max-width: 76px; }
+QFrame#FilterCardRow[inlineRow="true"] EditableValue#EffectCardValue QLabel#EditableValue { padding: 4px 4px; }
+QFrame#FilterCardRow[inlineRow="true"] EditableValue#EffectCardValue QLineEdit#EditableValueEditor { padding: 4px 2px; }

@@ -13,6 +13,13 @@ Describe "Invoke-EditorOffscreenTest.ps1 planning" {
         $plan.EditorFlags | Should -Be @("--selftest-vst")
     }
 
+    It "hands the VST self-test the VST3 fixture its upmixer part chooses, and keeps the log" {
+        $plan = PlanFor "selftest-vst"
+        $plan.ExtraEnv["EAPO_GALLERY_VST3_PLUGIN"] |
+            Should -Be "C:\ws\Tests\TestVst3Plugin\x64\Release\TestVst3Plugin.vst3"
+        $plan.LogPath | Should -Be "C:\ws\selftest-vst.log"
+    }
+
     It "declares every script Editor flag in the C++ table" {
         $scriptText = Get-Content -LiteralPath $scriptPath -Raw
         $gateNames = @(

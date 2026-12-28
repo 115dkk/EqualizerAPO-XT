@@ -364,6 +364,11 @@ void MinimalFilterPickerView::galleryShowcase(GalleryShowcase kind)
 		queryEdit->setText(QStringLiteral("control"));
 		return;
 	}
+	if (kind == GalleryShowcase::EffectsSearch)
+	{
+		queryEdit->setText(effectsSectionName());
+		return;
+	}
 	if (kind == GalleryShowcase::EmptySearch)
 	{
 		// A term no template matches: the index prints its NO MATCH line and

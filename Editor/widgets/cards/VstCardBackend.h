@@ -58,6 +58,11 @@ public:
 	virtual void requestEmbed(bool enable) = 0;
 	virtual bool embedPending() const = 0;
 	virtual bool requestPanel(QWidget* parent) = 0;
+	// The plug-in's own editor shown from another process (VstEditorPanel.h).
+	// Where it exists, requestPanel keeps opening the parameter list and the
+	// card offers both; requestEditor returns false when no view opened.
+	virtual bool editorAvailable() const { return false; }
+	virtual bool requestEditor(QWidget*) { return false; }
 	virtual QString libraryPermissionWarning() const = 0;
 	virtual QString chunkPermissionWarning() = 0;
 	virtual void negotiate(VSTBusFacts& facts, const std::optional<VST3BusContract>& contract,
@@ -68,6 +73,12 @@ public:
 signals:
 	void statusChanged();
 	void loadFinished();
+	// replaceLibrary put a plug-in into the row that the row did not hold
+	// before. It comes ahead of the stateChanged that stores the line, so a
+	// default the row picks for the new plug-in is stored with it. defaults
+	// is VSTPluginInstance::defaultBusWidths. Only a backend that can
+	// negotiate a bus layout sends it.
+	void newPluginLoaded(VST3BusWidths defaults);
 	void stateChanged();
 	void embedStateChanged();
 	void automated();

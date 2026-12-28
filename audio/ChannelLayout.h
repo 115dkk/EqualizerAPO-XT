@@ -26,6 +26,13 @@ class ChannelLayout
 {
 public:
 	static int getDefaultChannelMask(int channelCount);
+	// The mask of an ASIO stream, which has only a channel count to go by.
+	// Counts with a default layout keep it. An interface with another count
+	// names its first channels like the widest of 5.1 and stereo that fits
+	// and numbers the rest, so "Copy: C=L" does on a 20-output interface what
+	// it does on a 5.1 endpoint (#696). The engine host and the Editor's
+	// device record both read this one rule.
+	static int getAsioChannelMask(int channelCount);
 	static std::vector<std::wstring> getChannelNames(int channelCount, int channelMask);
 	// The position of a channel named by word: a name, an alias (SL/RL,
 	// SR/RR, SUB for LFE) or a 1-based number. -1 when it names none.

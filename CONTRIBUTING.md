@@ -21,42 +21,49 @@ the maintainer is far more likely to read and answer it in person.
 
 ## When a pull request is closed
 
-A pull request is closed in these nine cases only.
+A pull request is closed in these ten cases only.
 
 - **A. Trolling:** a pull request made to prank or harass. The author is also
   blocked, without exception.
-- **B. A pull request that changes nothing that matters:** one that, once
+- **B. Using pull requests for something other than changing the project:**
+  for example, a pull request whose description holds nothing but an advert
+  for illegal gambling or betting, or one that slips a link to an illegal
+  betting site into a document. As with A, the author is also blocked, without
+  exception.
+- **C. A pull request that contains serious false statements:** for example,
+  one that claims to add a feature that was never added, makes up measurements
+  or logs, claims to fix a bug that does not exist, or presents someone else's
+  code as the author's own. If it is judged deliberate, or the author has opened
+  three or more such pull requests, the author is blocked from the repository.
+  Saying that a test passed when it was not run may be a mistake and is not
+  taken as deliberate by itself, but the pull request may still be closed.
+- **D. A pull request that changes nothing that matters:** one that, once
   merged, makes no difference to users, to the maintainer or to anyone reading
   the documents. Adding a single English article to a document nobody reads,
   or changing only whitespace or line breaks for no reason, are examples. A
   fix to a wrong command, a broken link or a typo in a document users actually
   read is not this case, however small.
-- **C. Using pull requests for something other than changing the project:**
-  for example, a pull request whose description holds nothing but an advert
-  for illegal gambling or betting, or one that slips a link to an illegal
-  betting site into a document. As with A, the author is also blocked, without
-  exception.
-- **D. A flat violation of the latency policy:** a pull request that breaks
+- **E. A flat violation of the latency policy:** a pull request that breaks
   rule 1 (add no delay in the default state) or rule 3 (no hidden buffering to
   cover a problem) under "What to keep" in the
   [latency policy](docs/LatencyPolicy.md). A pull request that misses one of
   the other rules (an option with its cost stated, channel alignment, latency
   reporting, sample-position tests and so on) is not closed; it gets a change
   request.
-- **E. A change that has to drop backward compatibility:** for example, one
+- **F. A change that has to drop backward compatibility:** for example, one
   after which existing configuration files or saved settings can no longer be
   read.
-- **F. A port to another language or framework:** a rewrite in Rust, a
+- **G. A port to another language or framework:** a rewrite in Rust, a
   web-view frontend and the like.
-- **G. Work XT has already finished, submitted again**
-- **H. A feature or app wholly unrelated to EqualizerAPO-XT:** a pull request
+- **H. Work XT has already finished, submitted again**
+- **I. A feature or app wholly unrelated to EqualizerAPO-XT:** a pull request
   that suddenly adds video playback, or puts a new app unrelated to this
   project into the repository. The project covers system-wide audio
   processing on Windows: the APO engine, the Editor, the Device Selector, the
   ASIO wrapper, plug-in hosting and the tools around them. The Android port
   (a beta, described in the README) brings the same engine and Editor to a
   phone and is part of the project too.
-- **I. Anything else that tries to take the project the opposite way from the
+- **J. Anything else that tries to take the project the opposite way from the
   direction it has set**
 
 ## Review and merging
@@ -160,6 +167,38 @@ dependencies and Qt.
 For a pull request that changes audio processing, read the
 [latency policy](docs/LatencyPolicy.md)'s "What to keep" first.
 
+## Code rules
+
+Code in this repository follows [docs/CodeRules.md](docs/CodeRules.md). It
+covers seven things:
+
+1. passing the compiler and cppcheck;
+2. ownership and object lifetime (RAII), including objects that come from
+   Windows, C libraries and plug-in SDKs;
+3. keeping implementation out of headers;
+4. classes as a tool: no Java-style helper classes, and the forms of
+   inheritance that are not accepted;
+5. the architecture and the deep-module method it is designed by;
+6. line endings;
+7. the mistakes that are easy to make in Qt code.
+
+A pull request that does not follow them is not closed for it. One of two
+things happens:
+
+- **A change request.** The review names the rule and the place, and you fix
+  it. As everywhere in this document, a change request means the pull request
+  will be merged.
+- **The maintainer fixes it.** For a small repair, a rule you could not have
+  checked without building, or a pull request with no answer (see "When there
+  is no answer"), the maintainer stacks commits on your branch that rewrite
+  the code to follow the rules. This can change how your code is organised:
+  a body moved from a header to a source file, a helper class turned into
+  functions, a hand-released resource wrapped in an owner. What your change
+  does is kept, and your name stays on the merged commit.
+
+If you disagree with a rule, say so in the pull request or open an issue. The
+rules can change; a pull request is not where they are bypassed.
+
 ## Rules you may miss
 
 These are welcome, but if you miss them the maintainer fixes them at merge
@@ -176,8 +215,7 @@ time.
 - C++ sources are UTF-8 (the build passes `/utf-8`). Keep new code and
   comments to ASCII where you can, and do not add or remove a byte order mark
   in a file you edit. Leave the line endings to git: the repository
-  stores sources with LF, and a checkout gets the line endings your own git
-  settings ask for (`core.autocrlf`). `.gitattributes` marks the sources as
-  text, so a file you saved with CRLF is still stored with LF when you commit
-  it.
+  stores text with LF, and a checkout gets the line endings your own git
+  settings ask for (`core.autocrlf`). `.gitattributes` covers every text file,
+  so one you saved with CRLF is still stored with LF when you commit it.
 - A single compiler warning or cppcheck finding fails CI.

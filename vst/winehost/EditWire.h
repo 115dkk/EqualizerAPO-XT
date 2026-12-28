@@ -36,7 +36,12 @@ namespace eapo::vst::editwire
 		List = 3,
 		Set = 4,
 		Read = 5,
-		Close = 6
+		Close = 6,
+		// A host without panel support answers these with BadRequest and keeps
+		// the session, so they need no new protocol version.
+		PanelOpen = 7,
+		PanelExchange = 8,
+		PanelClose = 9
 	};
 
 	enum class ReplyStatus : uint32_t
@@ -51,6 +56,15 @@ namespace eapo::vst::editwire
 	inline constexpr uint32_t parameterFlagWritable = 1u << 0;
 	inline constexpr uint32_t parameterFlagReadOnly = 1u << 1;
 	inline constexpr uint32_t parameterFlagHidden = 1u << 2;
+
+	inline constexpr double minPanelScale = 0.5;
+	inline constexpr double maxPanelScale = 4.0;
+	inline constexpr uint32_t maxPanelSide = 8192;
+	// A whole canvas of this size fits maxEditPayload.
+	inline constexpr uint32_t maxPanelCanvasWidth = 4096;
+	inline constexpr uint32_t maxPanelCanvasHeight = 4000;
+	inline constexpr uint32_t maxPanelWaitMs = 250;
+	inline constexpr uint32_t maxPanelInputs = 256;
 
 	struct FrameHeader
 	{
@@ -94,6 +108,65 @@ namespace eapo::vst::editwire
 	{
 		double value = 0.0;
 		std::u16string display;
+	};
+
+	struct PanelOpenRequest
+	{
+		double scale = 1.0;
+	};
+
+	// The editor's size in physical pixels.
+	struct PanelSize
+	{
+		uint32_t width = 0;
+		uint32_t height = 0;
+	};
+
+	enum class PanelInputType : uint32_t
+	{
+		PointerMove = 1,
+		PointerDown = 2,
+		PointerUp = 3,
+		Wheel = 4,
+		KeyDown = 5,
+		KeyUp = 6,
+		Text = 7
+	};
+
+	struct PanelInput
+	{
+		PanelInputType type = PanelInputType::PointerMove;
+		// Canvas pixels. A drag may leave the canvas on any side.
+		int32_t x = 0;
+		int32_t y = 0;
+		// PointerDown and PointerUp: 0 left, 1 right. Wheel: 120 per notch.
+		// KeyDown and KeyUp: virtual key. Text: one UTF-16 unit. PointerMove: 0.
+		int32_t value = 0;
+
+		bool operator==(const PanelInput&) const = default;
+	};
+
+	struct PanelExchangeRequest
+	{
+		uint32_t waitMs = 0;
+		// The last frame number received; any other value asks for a whole canvas.
+		uint64_t knownFrame = 0;
+		std::vector<PanelInput> inputs;
+	};
+
+	struct PanelExchangeReply
+	{
+		uint32_t width = 0;
+		uint32_t height = 0;
+		uint64_t frame = 0;
+		// Counts edits made in the plug-in's editor and wraps around.
+		uint32_t edits = 0;
+		int32_t left = 0;
+		int32_t top = 0;
+		uint32_t dirtyWidth = 0;
+		uint32_t dirtyHeight = 0;
+		// dirtyWidth * dirtyHeight pixels as B,G,R,255, rows top down.
+		std::vector<uint8_t> pixels;
 	};
 
 	inline std::u16string wideToUtf16(std::wstring_view value)
@@ -191,6 +264,14 @@ namespace eapo::vst::editwire
 				return true;
 			}
 
+			bool putBytes(std::span<const uint8_t> value)
+			{
+				if (!canAppend(value.size()))
+					return false;
+				bytes_.insert(bytes_.end(), value.begin(), value.end());
+				return true;
+			}
+
 			std::vector<uint8_t> take() { return std::move(bytes_); }
 
 		private:
@@ -278,6 +359,16 @@ namespace eapo::vst::editwire
 				return true;
 			}
 
+			bool getBytes(size_t count, std::vector<uint8_t>& value)
+			{
+				if (remaining() < count)
+					return false;
+				const auto source = bytes_.subspan(offset_, count);
+				value.assign(source.begin(), source.end());
+				offset_ += count;
+				return true;
+			}
+
 			size_t remaining() const { return bytes_.size() - offset_; }
 			bool empty() const { return offset_ == bytes_.size(); }
 
@@ -314,6 +405,45 @@ namespace eapo::vst::editwire
 				return std::nullopt;
 			}
 		}
+	}
+
+	inline bool validPanelSide(uint32_t value) noexcept
+	{
+		return value >= 1 && value <= maxPanelSide;
+	}
+
+	inline bool validPanelInput(const PanelInput& input) noexcept
+	{
+		switch (input.type)
+		{
+		case PanelInputType::PointerMove:
+			return input.value == 0;
+		case PanelInputType::PointerDown:
+		case PanelInputType::PointerUp:
+			return input.value == 0 || input.value == 1;
+		case PanelInputType::Wheel:
+			// A wheel message carries its delta in 16 bits.
+			return input.value >= -32768 && input.value <= 32767;
+		case PanelInputType::KeyDown:
+		case PanelInputType::KeyUp:
+			return input.value >= 1 && input.value <= 254;
+		case PanelInputType::Text:
+			return input.value >= 0 && input.value <= 0xffff;
+		}
+		return false;
+	}
+
+	inline bool validPanelReply(const PanelExchangeReply& reply) noexcept
+	{
+		if (reply.width < 1 || reply.width > maxPanelCanvasWidth
+			|| reply.height < 1 || reply.height > maxPanelCanvasHeight
+			|| (reply.dirtyWidth == 0) != (reply.dirtyHeight == 0)
+			|| reply.left < 0 || reply.top < 0)
+			return false;
+		// Each value is at most 32 bits, so none of these sums wraps.
+		return uint64_t{static_cast<uint32_t>(reply.left)} + reply.dirtyWidth <= reply.width
+			&& uint64_t{static_cast<uint32_t>(reply.top)} + reply.dirtyHeight <= reply.height
+			&& (reply.dirtyWidth == 0 || reply.frame != 0);
 	}
 
 	inline std::optional<std::vector<uint8_t>> encodeFrame(
@@ -548,6 +678,139 @@ namespace eapo::vst::editwire
 	inline bool decodeCloseRequest(std::span<const uint8_t> payload) noexcept { return decodeEmptyPayload(payload); }
 	inline std::optional<std::vector<uint8_t>> encodeCloseReply() noexcept { return encodeEmptyPayload(); }
 	inline bool decodeCloseReply(std::span<const uint8_t> payload) noexcept { return decodeEmptyPayload(payload); }
+
+	inline std::optional<std::vector<uint8_t>> encodePanelOpenRequest(const PanelOpenRequest& request) noexcept
+	{
+		// The comparison is false for a NaN.
+		if (!(request.scale >= minPanelScale && request.scale <= maxPanelScale))
+			return std::nullopt;
+		return detail::encodeNoThrow([&](detail::Writer& writer) { return writer.putDouble(request.scale); });
+	}
+
+	inline std::optional<PanelOpenRequest> decodePanelOpenRequest(std::span<const uint8_t> payload) noexcept
+	{
+		return detail::decodeNoThrow<PanelOpenRequest>([&]() -> std::optional<PanelOpenRequest> {
+			detail::Reader reader(payload);
+			PanelOpenRequest request;
+			if (!reader.getDouble(request.scale) || !reader.empty()
+				|| !(request.scale >= minPanelScale && request.scale <= maxPanelScale))
+				return std::nullopt;
+			return request;
+		});
+	}
+
+	inline std::optional<std::vector<uint8_t>> encodePanelOpenReply(const PanelSize& size) noexcept
+	{
+		if (!validPanelSide(size.width) || !validPanelSide(size.height))
+			return std::nullopt;
+		return detail::encodeNoThrow([&](detail::Writer& writer) {
+			return writer.putU32(size.width) && writer.putU32(size.height);
+		});
+	}
+
+	inline std::optional<PanelSize> decodePanelOpenReply(std::span<const uint8_t> payload) noexcept
+	{
+		return detail::decodeNoThrow<PanelSize>([&]() -> std::optional<PanelSize> {
+			detail::Reader reader(payload);
+			PanelSize size;
+			if (!reader.getU32(size.width) || !reader.getU32(size.height) || !reader.empty()
+				|| !validPanelSide(size.width) || !validPanelSide(size.height))
+				return std::nullopt;
+			return size;
+		});
+	}
+
+	inline std::optional<std::vector<uint8_t>> encodePanelExchangeRequest(
+		const PanelExchangeRequest& request) noexcept
+	{
+		if (request.waitMs > maxPanelWaitMs || request.inputs.size() > maxPanelInputs)
+			return std::nullopt;
+		return detail::encodeNoThrow([&](detail::Writer& writer) {
+			if (!writer.putU32(request.waitMs) || !writer.putU64(request.knownFrame)
+				|| !writer.putU32(static_cast<uint32_t>(request.inputs.size())))
+				return false;
+			for (const PanelInput& input : request.inputs)
+			{
+				if (!validPanelInput(input) || !writer.putU32(static_cast<uint32_t>(input.type))
+					|| !writer.putU32(static_cast<uint32_t>(input.x))
+					|| !writer.putU32(static_cast<uint32_t>(input.y))
+					|| !writer.putU32(static_cast<uint32_t>(input.value)))
+					return false;
+			}
+			return true;
+		});
+	}
+
+	inline std::optional<PanelExchangeRequest> decodePanelExchangeRequest(
+		std::span<const uint8_t> payload) noexcept
+	{
+		return detail::decodeNoThrow<PanelExchangeRequest>([&]() -> std::optional<PanelExchangeRequest> {
+			detail::Reader reader(payload);
+			PanelExchangeRequest request;
+			uint32_t count = 0;
+			if (!reader.getU32(request.waitMs) || !reader.getU64(request.knownFrame) || !reader.getU32(count)
+				|| request.waitMs > maxPanelWaitMs || count > maxPanelInputs)
+				return std::nullopt;
+			request.inputs.reserve(count);
+			for (uint32_t index = 0; index < count; ++index)
+			{
+				uint32_t type = 0, x = 0, y = 0, value = 0;
+				if (!reader.getU32(type) || !reader.getU32(x) || !reader.getU32(y) || !reader.getU32(value))
+					return std::nullopt;
+				const PanelInput input{static_cast<PanelInputType>(type), static_cast<int32_t>(x),
+					static_cast<int32_t>(y), static_cast<int32_t>(value)};
+				if (!validPanelInput(input))
+					return std::nullopt;
+				request.inputs.push_back(input);
+			}
+			if (!reader.empty())
+				return std::nullopt;
+			return request;
+		});
+	}
+
+	inline std::optional<std::vector<uint8_t>> encodePanelExchangeReply(
+		const PanelExchangeReply& reply) noexcept
+	{
+		if (!validPanelReply(reply)
+			|| reply.pixels.size() != static_cast<size_t>(reply.dirtyWidth) * reply.dirtyHeight * 4)
+			return std::nullopt;
+		return detail::encodeNoThrow([&](detail::Writer& writer) {
+			return writer.putU32(reply.width) && writer.putU32(reply.height)
+				&& writer.putU64(reply.frame) && writer.putU32(reply.edits)
+				&& writer.putU32(static_cast<uint32_t>(reply.left))
+				&& writer.putU32(static_cast<uint32_t>(reply.top))
+				&& writer.putU32(reply.dirtyWidth) && writer.putU32(reply.dirtyHeight)
+				&& writer.putBytes(reply.pixels);
+		});
+	}
+
+	inline std::optional<PanelExchangeReply> decodePanelExchangeReply(
+		std::span<const uint8_t> payload) noexcept
+	{
+		return detail::decodeNoThrow<PanelExchangeReply>([&]() -> std::optional<PanelExchangeReply> {
+			detail::Reader reader(payload);
+			PanelExchangeReply reply;
+			uint32_t left = 0, top = 0;
+			if (!reader.getU32(reply.width) || !reader.getU32(reply.height) || !reader.getU64(reply.frame)
+				|| !reader.getU32(reply.edits) || !reader.getU32(left) || !reader.getU32(top)
+				|| !reader.getU32(reply.dirtyWidth) || !reader.getU32(reply.dirtyHeight))
+				return std::nullopt;
+			reply.left = static_cast<int32_t>(left);
+			reply.top = static_cast<int32_t>(top);
+			if (!validPanelReply(reply)
+				|| !reader.getBytes(static_cast<size_t>(reply.dirtyWidth) * reply.dirtyHeight * 4, reply.pixels)
+				|| !reader.empty())
+				return std::nullopt;
+			return reply;
+		});
+	}
+
+	inline std::optional<std::vector<uint8_t>> encodePanelCloseRequest() noexcept { return encodeEmptyPayload(); }
+	inline bool decodePanelCloseRequest(std::span<const uint8_t> payload) noexcept { return decodeEmptyPayload(payload); }
+	inline std::optional<std::vector<uint8_t>> encodePanelCloseReply() noexcept { return encodeEmptyPayload(); }
+	inline bool decodePanelCloseReply(std::span<const uint8_t> payload) noexcept { return decodeEmptyPayload(payload); }
+
 	inline std::optional<std::vector<uint8_t>> encodeFailure(std::u16string_view message) noexcept { return encodeText(message); }
 	inline std::optional<std::u16string> decodeFailure(std::span<const uint8_t> payload) noexcept { return decodeText(payload); }
 }

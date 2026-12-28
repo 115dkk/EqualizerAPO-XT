@@ -137,6 +137,26 @@ TEST_CASE(CommonLogicTests, testChannelLayout)
 	harness.expectTrue(surround[0] == L"L" && surround[1] == L"R" && surround[2] == L"C" && surround[3] == L"LFE",
 		"5.1 channel order should start L, R, C, LFE");
 
+	// #696: an ASIO interface's first channels carry names whatever its
+	// channel count, and never more names than it has channels.
+	for (int count : {1, 2, 4, 6, 8})
+		harness.expectEqual(ChannelLayout::getAsioChannelMask(count), ChannelLayout::getDefaultChannelMask(count),
+			"an ASIO count with a default layout keeps it");
+	harness.expectEqual(ChannelLayout::getAsioChannelMask(0), 0, "no channels, no mask");
+	for (int count = 1; count <= 64; count++)
+		harness.expectEqual((int)ChannelLayout::getChannelNames(count, ChannelLayout::getAsioChannelMask(count)).size(), count,
+			"one name per ASIO channel");
+	harness.expectTrue(ChannelLayout::getChannelNames(3, ChannelLayout::getAsioChannelMask(3))
+		== vector<wstring>({L"L", L"R", L"3"}), "three ASIO channels are a stereo pair and a number");
+	const vector<wstring> wide = ChannelLayout::getChannelNames(20, ChannelLayout::getAsioChannelMask(20));
+	harness.expectTrue(vector<wstring>(wide.begin(), wide.begin() + 8)
+		== vector<wstring>({L"L", L"R", L"C", L"LFE", L"SL", L"SR", L"7", L"8"}),
+		"twenty ASIO channels start like 5.1 and go on in numbers");
+	harness.expectEqual(ChannelLayout::getChannelIndex(L"RL", wide), 4, "the other spelling of the surround pair works too");
+	for (int channel = 0; channel < 20; channel++)
+		harness.expectEqual(ChannelLayout::getChannelIndex(std::to_wstring(channel + 1), wide), channel,
+			"a number still means the same ASIO channel");
+
 	// getChannelIndex by name, by 1-based number, and out-of-range / alias.
 	harness.expectEqual(ChannelLayout::getChannelIndex(L"L", stereo), 0, "L resolves to index 0");
 	harness.expectEqual(ChannelLayout::getChannelIndex(L"R", stereo), 1, "R resolves to index 1");

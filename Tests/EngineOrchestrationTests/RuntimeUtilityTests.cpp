@@ -438,6 +438,31 @@ TEST_CASE(EngineOrchestrationTests, testServiceWaitUsesOneDeadline)
 	harness.expectEqual(tick, 250ull, "last pause is capped to deadline");
 	harness.expect(servicecontrol::waitFor(1, 250ull, [] {return 1;}, clock, pause),
 		"already-completed transition needs no wait");
+
+	// A service stuck stopping is ended once, and only after its patience.
+	int state = 0;
+	int ended = 0;
+	const auto query = [&] {return state;};
+	const auto endProcess = [&] {ended++; state = 1;};
+	tick = 0;
+	harness.expect(servicecontrol::waitForStop(1, 150ull, 400ull, query, endProcess, clock, pause),
+		"a stuck service stops once its process is ended");
+	harness.expectEqual(ended, 1, "the process is ended once");
+	harness.expectEqual(tick, 150ull, "and not before the patience is over");
+	state = 1;
+	tick = 0;
+	harness.expect(servicecontrol::waitForStop(1, 150ull, 400ull, query, endProcess, clock, pause),
+		"a service that stops by itself is left alone");
+	harness.expectEqual(ended, 1, "a service that stops by itself is not ended");
+	state = 0;
+	tick = 0;
+	harness.expectFalse(servicecontrol::waitForStop(1, 400ull, 400ull, query, endProcess, clock, pause),
+		"without patience before the deadline the wait just times out");
+	harness.expectEqual(ended, 1, "and nothing is ended");
+	tick = 0;
+	harness.expectFalse(servicecontrol::waitForStop(1, 150ull, 400ull, query, [&] {ended++;}, clock, pause),
+		"a process that cannot be ended still times out");
+	harness.expectEqual(tick, 400ull, "at the deadline");
 }
 
 TEST_CASE(EngineOrchestrationTests, testEnvironmentReadAndUserLogPathAreNotTruncated)

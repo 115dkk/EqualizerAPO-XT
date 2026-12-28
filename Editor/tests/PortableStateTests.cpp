@@ -31,7 +31,7 @@ int main(int argc, char** argv)
 	check(!backend->loaded() && !backend->panelsAvailable(), "unavailable host has no panel");
 	check(backend->chunkData() == chunk && backend->paramMap() == parameters, "opaque state survives unavailable load");
 	int stateChanges = 0;
-	QObject::connect(backend.get(), &VstCardBackend::stateChanged, [&stateChanges] { ++stateChanges; });
+	QObject::connect(backend.get(), &VstCardBackend::stateChanged, backend.get(), [&stateChanges] { ++stateChanges; });
 	backend->requestPlugin();
 	backend->requestEmbed(true);
 	check(!backend->embedded() && !backend->embedPending() && !backend->requestPanel(nullptr), "no native panel can be opened");

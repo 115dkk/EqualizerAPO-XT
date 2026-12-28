@@ -13,71 +13,11 @@
 	is written. It reads the sheets from the source tree.
 */
 
-#include <QDir>
-#include <QFile>
-#include <QFileInfo>
 #include <QRegularExpression>
 
+#include "SkinSheets.h"
+
 #include "EditorLogicTestSupport.h"
-
-namespace
-{
-const char* const chipSheets[] = {
-	"Editor/skins/studio/qss/studio_dark.qss",
-	"Editor/skins/studio/qss/studio_light.qss",
-	"Editor/skins/minimal/qss/precision_dark.qss",
-	"Editor/skins/minimal/qss/precision_light.qss",
-	"Editor/skins/flat/qss/flat_dark.qss",
-	"Editor/skins/flat/qss/flat_light.qss",
-	"Editor/skins/rack/qss/rack_dark.qss",
-	"Editor/skins/rack/qss/rack_light.qss",
-	"Editor/skins/matrix/qss/matrix_dark.qss",
-	"Editor/skins/matrix/qss/matrix_light.qss",
-};
-
-QString readSheet(const char* relative)
-{
-	QDir repoRoot(QFileInfo(QString::fromUtf8(__FILE__)).absolutePath());
-	if (!repoRoot.cdUp() || !repoRoot.cdUp())
-		return QString();
-	QFile file(repoRoot.filePath(QLatin1String(relative)));
-	if (!file.open(QIODevice::ReadOnly | QIODevice::Text))
-		return QString();
-	return QString::fromUtf8(file.readAll());
-}
-
-// The selector groups of a sheet, each split at its commas and trimmed. A
-// group is the text in front of a declaration block; comments are removed
-// first. Sheets nest no blocks.
-QList<QStringList> selectorGroups(const QString& sheet)
-{
-	QString text = sheet;
-	static const QRegularExpression comment(QStringLiteral("/\\*.*?\\*/"),
-		QRegularExpression::DotMatchesEverythingOption);
-	text.remove(comment);
-	QList<QStringList> groups;
-	int at = 0;
-	while (true)
-	{
-		const int open = text.indexOf(QLatin1Char('{'), at);
-		if (open < 0)
-			break;
-		QStringList selectors;
-		for (const QString& selector : text.mid(at, open - at).split(QLatin1Char(',')))
-		{
-			const QString simplified = selector.simplified();
-			if (!simplified.isEmpty())
-				selectors.append(simplified);
-		}
-		groups.append(selectors);
-		const int close = text.indexOf(QLatin1Char('}'), open);
-		if (close < 0)
-			break;
-		at = close + 1;
-	}
-	return groups;
-}
-}
 
 TEST_CASE(EditorLogicTests, testChipSheetsDressChipRowsThroughOneHandle)
 {
@@ -89,15 +29,15 @@ TEST_CASE(EditorLogicTests, testChipSheetsDressChipRowsThroughOneHandle)
 	static const QRegularExpression byName(
 		QStringLiteral("#(StageChip|DitherChip|SpatialChip)(?![A-Za-z0-9_])(\\[stage=)?"));
 	const QString handle = QStringLiteral("QToolButton[chipRow=\"true\"]");
-	for (const char* path : chipSheets)
+	for (const char* path : SkinSheets::paths)
 	{
-		const QString sheet = readSheet(path);
+		const QString sheet = SkinSheets::read(path);
 		requireTrue(!sheet.isEmpty(), QStringLiteral("sheet can be read: ") + QLatin1String(path));
 		bool restRule = false;
 		bool checkedRule = false;
-		for (const QStringList& group : selectorGroups(sheet))
+		for (const SkinSheets::Rule& rule : SkinSheets::rules(sheet))
 		{
-			for (const QString& selector : group)
+			for (const QString& selector : rule.selectors)
 			{
 				for (QRegularExpressionMatchIterator it = byName.globalMatch(selector); it.hasNext();)
 				{

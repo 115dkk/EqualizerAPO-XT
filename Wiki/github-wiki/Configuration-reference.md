@@ -7,7 +7,7 @@ Configuration files are read line by line. Each meaningful line has the form:
 Command: Parameters
 ```
 
-Lines that do not name a supported command are inert text. That is how comments work — a line starting with `#` is simply not a recognised command — and unknown command names are ignored too. Command names are case-sensitive: `Preamp` is active, while `preamp` is not. Every filtering command — `Preamp`, `Filter`, `IIR`, `Delay`, `Copy`, `GraphicEQ`, both convolution commands, `VSTPlugin`, `Hilbert`, `Velvet`, `SubwooferRouting` and `LoudnessCorrection` — reports the file, line and reason for malformed input in `EqualizerAPO.log` and on the line itself in the Editor. Later lines still load. Only the control commands (`Include`, `Device`, `Stage`, `If`, `Eval`) report through their own messages.
+Lines that do not name a supported command are inert text. That is how comments work — a line starting with `#` is simply not a recognised command — and unknown command names are ignored too. Command names are case-sensitive: `Preamp` is active, while `preamp` is not. Every filtering command — `Preamp`, `Filter`, `IIR`, `Delay`, `Copy`, `GraphicEQ`, both convolution commands, `VSTPlugin`, `Hilbert`, `Velvet`, `Contour`, `BassShape`, `TrebleLift`, `Harmonics`, `StereoWidth`, `SubwooferRouting` and `LoudnessCorrection` — reports the file, line and reason for malformed input in `EqualizerAPO.log` and on the line itself in the Editor. Later lines still load. Only the control commands (`Include`, `Device`, `Stage`, `If`, `Eval`) report through their own messages.
 
 File paths in a configuration (`Include`, `Convolution`, `MultiConvolution`, `SubwooferRouting: Profile`, `VSTPlugin: Library`) may point anywhere on a local drive, absolute or relative to the file that names them. Network shares (`\\server\share\...`, also when written `\\?\UNC\server\share\...`), network drives and device paths (`\\.\pipe\...`, `\\?\GLOBALROOT\...`) are not opened: the audio service runs as LOCAL SERVICE and would authenticate to whatever host a configuration line names, so such a line is reported as an error on that line and skipped while the rest of the file still loads. A path is judged by where it leads: a symbolic link or junction on the way that points at a share is refused like the share. A local path written in the verbatim form (`\\?\C:\...`) counts as local. The one exception is a configuration that itself lives on a network share, which may reference files on that same share.
 
@@ -165,7 +165,18 @@ Delays the selected channels by `t` milliseconds or `n` samples. Prefer millisec
 Delay: 50.5 ms
 # Delays the audio by 480 samples (10 ms at 48 kHz)
 Delay: 480 samples
+# Half a sample later than 100 samples
+Delay: 100.5 samples
 ```
+
+The delay does not have to end on a sample. At 44.1 kHz one sample is 0.0227 ms, a phase shift of 41 degrees at 5 kHz, which matters between the bands of an active crossover.
+
+- A delay that comes to a whole number of samples (within a thousandth of one) moves the samples and changes nothing in them.
+- Any other delay is interpolated. From 31 samples up (0.7 ms at 44.1 kHz) the result stays within 0.001 dB up to 20 kHz.
+- From 11 to 31 samples the interpolator has less room and gets less accurate: at 11 samples the level is off by up to 0.25 dB below 20 kHz.
+- Below 11 samples (0.25 ms at 44.1 kHz) the delay is rounded to a whole sample.
+
+These figures are for sample rates of 44.1 kHz and above. The interpolation never adds delay of its own. Only the differences between channels matter in a crossover, so to delay a band by less than 31 samples precisely, add the same 1 ms to every channel.
 
 ### Copy
 **Syntax:**
@@ -286,7 +297,7 @@ VSTPlugin: Library "C:\Program Files\Common Files\VST3\Upmixer.vst3" Input Stere
 
 The older `StereoInput 1` spelling remains accepted. With no `Input`/`Output` pair and a stream wider than stereo, it marks a VST3 as an upmixer and asks the legacy automatic path for two input channels and the full device-width output. The card-based Editor maps that intent to `Input Stereo Output Auto`, shows a migration notice, and writes the explicit pair on its next save. From that save onward the strict contract behavior above applies: one contract instance, with unchanged passthrough if the pair is rejected. The **Legacy editor** instead preserves `StereoInput 1` verbatim. Do not combine `StereoInput` with `Input`/`Output`. Existing `ChunkData` and parameter state keep their normal `VSTPlugin` key/value form.
 
-The card-based Editor now provides **Input** and **Output** selectors beside the plug-in identity. For VST3 it probes the same negotiation as the audio engine, displays the actual pair when either side is `Auto`, and reports rejection as unchanged passthrough. The selectors lock while the plug-in is missing, loaded as VST2, or its panel is embedded. If a line carries layouts but the module loads as VST2, use **Options → Remove Input/Output layouts** to return to ordinary automatic negotiation.
+The card-based Editor now provides **Input** and **Output** selectors beside the plug-in identity. For VST3 it probes the same negotiation as the audio engine, displays the actual pair when either side is `Auto`, and reports rejection as unchanged passthrough. When you choose a VST3 plug-in that by default has a stereo input and a wider output, as upmixers do, and it accepts that at this row, the card starts the line with `Input Stereo Output Auto`; change it if that is not what you want. Lines that already exist keep their layouts, and so does a line whose layouts you set yourself. The selectors lock while the plug-in is missing, loaded as VST2, or its panel is embedded. If a line carries layouts but the module loads as VST2, use **Options → Remove Input/Output layouts** to return to ordinary automatic negotiation.
 
 The **Legacy editor** has plain **Input** and **Output** dropdowns for the same contract. Setting both back to `Auto` removes the keys from the line, and an explicit pair disables the legacy Stereo input toggle (the two spellings cannot be combined).
 
@@ -308,7 +319,7 @@ The Editor exposes the two channel roles separately and plots the phase and grou
 ### Velvet
 **Syntax:** `Velvet: [Mode=Dynamic|Static] [Amount=0%..100%] [Length=1ms..100ms] [Density=100/s..4000/s] [Evolution=0.1s..60s] [Transition=1ms..2000ms] [Decay=-120dB..0dB] [Variation=1..4294967295]`
 
-Runs an independently generated sparse velvet-noise FIR on every currently selected channel. It decorrelates input audio; it does not add a continuous noise signal. `Amount` is the dry/wet mix, `Length` is the FIR time spread, `Density` is the average impulse density, `Decay` sets the end-of-window gain, and `Variation` is the deterministic seed stored in the configuration.
+Runs an independently generated sparse velvet-noise FIR on every currently selected channel. The [Effects](Effects#velvet-decorrelator) page describes it in plain words. It decorrelates input audio; it does not add a continuous noise signal. `Amount` is the dry/wet mix, `Length` is the FIR time spread, `Density` is the average impulse density, `Decay` sets the end-of-window gain, and `Variation` is the deterministic seed stored in the configuration.
 
 `Mode=Dynamic` is the default. A new deterministic bank is generated every `Evolution` interval and replaces the active bank through an equal-power `Transition`; the transition may not exceed 90% of the evolution interval. `Mode=Static` keeps one bank. Each channel receives a separately generated, unit-energy sparse response, and processing performs no allocation after initialization.
 
@@ -317,6 +328,40 @@ Velvet: Mode=Dynamic Amount=100% Length=27.5625ms Density=1088.435/s Evolution=5
 ```
 
 The Editor keeps the primary controls compact, reveals dynamic controls only when they apply, and puts density, transition, decay and variation in an Advanced fold. The former impulse-tap preview and correlation readout have been removed. Frequency-response analysis freezes a dynamic filter to its deterministic static snapshot and labels the graph accordingly, so an evolving response is never presented as a stationary measurement.
+
+### Contour, BassShape, TrebleLift, Harmonics and StereoWidth
+Five effects that can be used alone or one after another. The [Effects](Effects) page explains in plain words what each one does and when it helps. Each takes whitespace-separated `Key=value` settings in any order; a setting that is left out keeps its default, and a line without settings uses all defaults. They work on the currently selected channels. Values beyond the range of a card's knob are accepted.
+
+**Syntax:** `Contour: [Amount=50%] [Frequency=3500Hz]`
+
+Lowers the mids and lifts the highs. `Frequency` sets where the lift begins; the lower it is, the brighter the sound. At `Amount=100%` and 3500 Hz the response is about 5 dB down at 2 kHz and 4 dB up at 20 kHz.
+
+**Syntax:** `BassShape: [Mode=Deep|Punch] [Amount=30%]`
+
+Boosts the low end. `Deep` is a wide lift around 50 Hz. `Punch` is smaller, reaches into the low mids and turns the phase by about 180° near 50 Hz. The boost is large at high settings: `Deep` peaks at about +7 dB at 30%, +12 dB at 50% and +23 dB at 100%, so lower [`Preamp:`](#preamp) to match. The analysis panel shows the peak.
+
+**Syntax:** `TrebleLift: [Amount=30%] [Frequency=8000Hz]`
+
+Lifts the highs above `Frequency`, with a slight dip just below it. `Amount=100%` lifts by about 8 dB.
+
+**Syntax:** `Harmonics: [Amount=30%] [Drive=0dB] [From=3000Hz]`
+
+Adds even harmonics of the sound above `From`; `From=0Hz` uses the whole signal. `Amount` is how loud the added harmonics are. `Drive` is the level into the harmonic generator: raising it brings harmonics out of quieter passages. The original sound passes through unchanged and without delay, so nothing is compressed. Because the result depends on how loud the sound is, a `Preamp:` above this line changes the effect.
+
+**Syntax:** `StereoWidth: [Width=130%] [Above=0Hz]`
+
+Scales the difference between left and right. 100% changes nothing, 0% is mono, and more than 100% widens the image; the sum of left and right stays the same. `Above` limits the change to what lies above that frequency, which keeps the bass centred. It works on the pairs L/R, SL/SR, RL/RR, TFL/TFR and TRL/TRR among the selected channels. If none of these is complete and exactly two channels are selected, those two are the pair. Other channels pass through.
+
+```
+BassShape: Mode=Deep Amount=20%
+Contour: Amount=40% Frequency=3500Hz
+Harmonics: Amount=30% Drive=0dB From=3000Hz
+StereoWidth: Width=130% Above=150Hz
+```
+
+The analysis panel shows Contour, BassShape and TrebleLift exactly. It measures with one impulse on every channel, so it cannot show Harmonics (left out of the measurement) or StereoWidth (left and right are the same there). At `Width=200%` a sound on one side only gets up to 3.5 dB louder, and one that is opposite in both channels 6 dB.
+
+These effects are derived from DDALKKAK EQ by tetomikubobim and are licensed under GPL version 3 or later.
 
 ### SubwooferRouting
 **Syntax:** `SubwooferRouting: State <compact JSON state>`
@@ -345,7 +390,7 @@ The depth is `auto` when it is omitted: the PCM depth the device receives, read 
 - `NJAD`: Airwindows NotJustAnotherDither, ported from its double-precision code (MIT). It adds no random noise; the rounding error is fed back so that its noise moves toward high frequencies. Low-level harmonics are not fully removed.
 - `Naturalize`: Airwindows NaturalizeDither, ported the same way. Airwindows ships it at 24 bits only; at other depths it runs the same method at that step size.
 
-Digital silence stays silent: a block whose peak stays below -120 dBFS comes out as exact zeros. The Editor's analysis graph leaves the dither out.
+Digital silence stays silent: a block whose peak stays below -120 dBFS on every channel comes out as exact zeros, and a channel that carries only exact zeros stays that way while the others play. The Editor's analysis graph leaves the dither out.
 
 On a playback device whose shared-mode format is 16-bit, Windows applies TPDF dither itself when it converts the output, so the equalizer skips its own dither there and says so in its log. ASIO entries are not affected.
 
@@ -410,7 +455,7 @@ Device: High Definition Audio Device Speakers; Benchmark
 ### Channel
 **Syntax:** `Channel: <Channel position 1> <Channel position 2> ...`
 
-Selects the channels that subsequent ordinary filtering commands apply to, including `Preamp`, `Filter`, `Delay`, `GraphicEQ`, `Convolution`, `VSTPlugin`, `Velvet` and `LoudnessCorrection`. Commands that name their own channels — `Copy`, `MultiConvolution`, `Hilbert` and `SubwooferRouting` — follow their own rules instead. Positions may be given by identifier (a 1–3 letter acronym) or by number (counted from 1). The supported configurations are listed below; for an unsupported configuration, channels can only be selected by number. Separate several channels with spaces. The special position `all` selects every channel. An ASIO stream names its channels from the channel count the same way (2 → `L R`, 6 → 5.1, 8 → 7.1, otherwise numbers), and the engine sees every physical channel of the interface, so the names do not move when the application opens only some of them.
+Selects the channels that subsequent ordinary filtering commands apply to, including `Preamp`, `Filter`, `Delay`, `GraphicEQ`, `Convolution`, `VSTPlugin`, `Velvet` and `LoudnessCorrection`. Commands that name their own channels — `Copy`, `MultiConvolution`, `Hilbert` and `SubwooferRouting` — follow their own rules instead. Positions may be given by identifier (a 1–3 letter acronym) or by number (counted from 1). The supported configurations are listed below; for an unsupported configuration, channels can only be selected by number. Separate several channels with spaces. The special position `all` selects every channel. An ASIO stream names its channels from the channel count the same way (2 → `L R`, 6 → 5.1, 8 → 7.1, more than 8 → `L R C LFE SL SR` and then numbers from 7), and the engine sees every physical channel of the interface, so the names do not move when the application opens only some of them. On an interface with more than 8 channels `RL RR` mean the same channels as `SL SR` (5 and 6); write 7 and 8 as numbers.
 
 | Configuration | L | R | C | LFE | RL | RR | RC | SL | SR |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |

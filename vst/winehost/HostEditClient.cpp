@@ -304,6 +304,43 @@ public:
 		return *body;
 	}
 
+	editwire::PanelSize panelOpen(double scale)
+	{
+		ensureActive();
+		const auto payload = editwire::encodePanelOpenRequest({scale});
+		if (!payload)
+			throw HostEditError(editwire::ReplyStatus::BadRequest, "the editor scale is out of range");
+		const std::vector<uint8_t> reply = request(editwire::RequestKind::PanelOpen, *payload, timeouts.openMs);
+		const auto size = editwire::decodePanelOpenReply(reply);
+		if (!size)
+			malformedReply("Wine edit host returned a malformed PanelOpen reply");
+		return *size;
+	}
+
+	editwire::PanelExchangeReply panelExchange(const editwire::PanelExchangeRequest& exchange)
+	{
+		ensureActive();
+		const auto payload = editwire::encodePanelExchangeRequest(exchange);
+		if (!payload)
+			throw HostEditError(editwire::ReplyStatus::BadRequest, "cannot encode the edit PanelExchange request");
+		const std::vector<uint8_t> reply = request(editwire::RequestKind::PanelExchange, *payload, timeouts.callMs);
+		auto exchanged = editwire::decodePanelExchangeReply(reply);
+		if (!exchanged)
+			malformedReply("Wine edit host returned a malformed PanelExchange reply");
+		return std::move(*exchanged);
+	}
+
+	void panelClose()
+	{
+		ensureActive();
+		const auto payload = editwire::encodePanelCloseRequest();
+		if (!payload)
+			throw HostEditError(editwire::ReplyStatus::BadRequest, "cannot encode the edit PanelClose request");
+		const std::vector<uint8_t> reply = request(editwire::RequestKind::PanelClose, *payload, timeouts.callMs);
+		if (!editwire::decodePanelCloseReply(reply))
+			malformedReply("Wine edit host returned a malformed PanelClose reply");
+	}
+
 	void closeSession() noexcept
 	{
 		if (finalized)
@@ -478,6 +515,21 @@ editwire::SetReply HostEditClient::set(uint32_t id, double normalized)
 std::u16string HostEditClient::read()
 {
 	return impl->read();
+}
+
+editwire::PanelSize HostEditClient::panelOpen(double scale)
+{
+	return impl->panelOpen(scale);
+}
+
+editwire::PanelExchangeReply HostEditClient::panelExchange(const editwire::PanelExchangeRequest& exchange)
+{
+	return impl->panelExchange(exchange);
+}
+
+void HostEditClient::panelClose()
+{
+	impl->panelClose();
 }
 
 void HostEditClient::close() noexcept

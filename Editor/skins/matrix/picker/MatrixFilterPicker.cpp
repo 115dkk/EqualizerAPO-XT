@@ -8,6 +8,8 @@
 #include "MatrixFilterPicker.h"
 #include "Editor/skins/shared/SkinPaint.h"
 
+#include <algorithm>
+
 #include <QFontMetrics>
 #include <QHash>
 #include <QKeyEvent>
@@ -83,9 +85,17 @@ void MatrixFilterPickerView::galleryShowcase(GalleryShowcase kind)
 	if (kind == GalleryShowcase::ControlSearch)
 	{
 		// The Control bus: its cells are the ones with a board annotation
-		// beside the name, which the resting board (opened on the densest
-		// bus) never shows.
+		// beside the name, which the resting board (opened on the parametric
+		// filters) never shows.
 		query = QStringLiteral("control");
+		applyQuery();
+		update();
+		return;
+	}
+
+	if (kind == GalleryShowcase::EffectsSearch)
+	{
+		query = effectsSectionName();
 		applyQuery();
 		update();
 		return;
@@ -126,7 +136,6 @@ void MatrixFilterPickerView::rebuildBuses(const QList<FilterPickerEntry>& entrie
 	buses.clear();
 
 	QHash<QString, int> busOf;
-	int generalBus = -1;
 	for (int i = 0; i < entries.size(); i++)
 	{
 		const FilterPickerEntry& entry = entries[i];
@@ -140,8 +149,6 @@ void MatrixFilterPickerView::rebuildBuses(const QList<FilterPickerEntry>& entrie
 			buses.append(bus);
 			busIndex = buses.size() - 1;
 			busOf.insert(key, busIndex);
-			if (general)
-				generalBus = busIndex;
 		}
 		Cell cell;
 		cell.entryIndex = i;
@@ -155,10 +162,8 @@ void MatrixFilterPickerView::rebuildBuses(const QList<FilterPickerEntry>& entrie
 		buses[busIndex].cells.append(cell);
 	}
 
-	// The catch-all bus parks at the bottom of the rail; real categories keep
-	// their first-appearance order.
-	if (generalBus >= 0 && generalBus != buses.size() - 1)
-		buses.append(buses.takeAt(generalBus));
+	// The buses keep the order the entries first name them in, the unnamed
+	// General group (comments and includes) at the top included.
 
 	// Stable board coordinates: bus letter + 1-based cell number. They never
 	// renumber while scanning.
@@ -169,18 +174,14 @@ void MatrixFilterPickerView::rebuildBuses(const QList<FilterPickerEntry>& entrie
 			buses[b].cells[c].coordinate = buses[b].letter + QString::number(c + 1);
 	}
 
-	// The board opens on the densest bus (the parametric filters in practice)
-	// so the instrument never opens onto a near-empty column.
-	activeBus = -1;
-	int bestCount = -1;
-	for (int b = 0; b < buses.size(); b++)
-	{
-		if (buses[b].cells.size() > bestCount)
-		{
-			bestCount = buses[b].cells.size();
-			activeBus = b;
-		}
-	}
+	// The board opens on the bus of the first Filter: line, the parametric
+	// filters, so the instrument never opens onto a near-empty column. Without
+	// such a line it opens on the first bus.
+	activeBus = buses.isEmpty() ? -1 : 0;
+	const auto firstFilter = std::find_if(entries.begin(), entries.end(),
+		[](const FilterPickerEntry& entry) { return entry.line.startsWith(QLatin1String("Filter:")); });
+	if (firstFilter != entries.end())
+		activeBus = busOf.value(firstFilter->path.join(QStringLiteral(" / ")), activeBus);
 	cursorRow = buses.isEmpty() ? -1 : 0;
 	hoverBus = -1;
 }

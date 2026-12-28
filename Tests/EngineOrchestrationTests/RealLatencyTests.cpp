@@ -104,6 +104,32 @@ TEST_CASE(EngineOrchestrationTests, testRealLatencyTracksSelectedAndConsecutiveD
 	expectLatency(harness, consecutive, {480, 0}, "consecutive delays");
 }
 
+TEST_CASE(EngineOrchestrationTests, stereoWidthPropagatesTheLongerDelayOnlyWithinEachPair)
+{
+	const std::string delayedLeft = "Channel: L\nDelay: 480 samples\nChannel: all\nStereoWidth: Width=0%\n";
+	const auto monoPath = writeConfig(harness, L"real-latency-width.txt", delayedLeft);
+	FilterEngine mono;
+	initializeEngine(mono, 48000, 2, 64, monoPath);
+	promoteConfiguration(mono, 2, 64);
+	expectLatency(harness, mono, {480, 480}, "mono mix");
+
+	const auto copyPath = writeConfig(harness, L"real-latency-width-copy.txt", delayedLeft + "Copy: L=R\n");
+	FilterEngine copy;
+	initializeEngine(copy, 48000, 2, 64, copyPath);
+	promoteConfiguration(copy, 2, 64);
+	expectLatency(harness, copy, {480, 480}, "only the mixed right channel survives");
+
+	const auto splitPath = writeConfig(harness, L"real-latency-width-split.txt",
+		"Channel: R\nDelay: 120 samples\nChannel: C\nDelay: 37 samples\n"
+		"Channel: all\nStereoWidth: Width=200% Above=150Hz\n");
+	FilterEngine split;
+	EngineSetup setup = testEngineSetup(48000, 3, 3, 64, splitPath);
+	setup.channelMask = 0x7;
+	split.initialize(setup);
+	promoteConfiguration(split, 3, 64);
+	expectLatency(harness, split, {120, 120, 37}, "high-band mix leaves centre alone");
+}
+
 TEST_CASE(EngineOrchestrationTests, testRealLatencyFollowsCopyMixesAndConstants)
 {
 	const std::wstring path = writeConfig(harness, L"real-latency-copy.txt",

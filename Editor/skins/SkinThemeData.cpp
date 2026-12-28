@@ -336,7 +336,8 @@ void registerBundledFonts(bool includeSarasa)
 	static bool resetConnected = false;
 	if (!resetConnected && QCoreApplication::instance() != nullptr)
 	{
-		QObject::connect(QCoreApplication::instance(), &QObject::destroyed, [] {
+		const QCoreApplication* const application = QCoreApplication::instance();
+		QObject::connect(application, &QObject::destroyed, application, [] {
 			commonAdded = false;
 			sarasaAdded = false;
 			resetConnected = false;

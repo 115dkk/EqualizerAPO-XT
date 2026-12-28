@@ -36,6 +36,15 @@ struct DelayCommand
 	// is the bool passed to the DelayFilter constructor.
 	bool isMs = true;
 
+	// The decimals an editor shows at least and accepts at most. A ten-thousandth
+	// of a millisecond is 0.0044 samples at 44.1 kHz.
+	struct Decimals
+	{
+		int shown;
+		int most;
+	};
+	static constexpr Decimals decimals(bool isMs) {return isMs ? Decimals{2, 4} : Decimals{0, 3};}
+
 	// Re-creates the canonical "<delay> ms" / "<delay> samples" parameter string
 	// for this command. This is the single owner of the Delay serialization
 	// format shared by the Editor's DelayFilterGUI::store() so the written

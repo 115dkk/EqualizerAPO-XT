@@ -55,6 +55,23 @@ BridgeReply callBridge(ReplyStatus failure, const char* method, const char* sign
 	}
 	return unavailable(failure);
 }
+
+std::span<const uint8_t> panelPicture(quint64 handle)
+{
+	QJniEnvironment env;
+	const jclass type = env.findClass(bridgeClass);
+	if (env.checkAndClearExceptions() || type == nullptr)
+		return {};
+	const QJniObject buffer = QJniObject::callStaticObjectMethod(type, "panelPicture", "(J)Ljava/nio/ByteBuffer;",
+		static_cast<jlong>(handle));
+	if (env.checkAndClearExceptions() || !buffer.isValid())
+		return {};
+	const void* data = env->GetDirectBufferAddress(buffer.object());
+	const jlong capacity = env->GetDirectBufferCapacity(buffer.object());
+	if (data == nullptr || capacity <= 0)
+		return {};
+	return {static_cast<const uint8_t*>(data), static_cast<size_t>(capacity)};
+}
 }
 
 namespace androidvsthostedit
@@ -93,6 +110,40 @@ namespace androidvsthostedit
 		try
 		{
 			callBridge(ReplyStatus::NotOpen, "close", "(Landroid/content/Context;J)[B", static_cast<jlong>(handle));
+		}
+		catch (...)
+		{
+		}
+	}
+
+	BridgeReply panelOpen(quint64 handle, double scale)
+	{
+		return callBridge(ReplyStatus::NotOpen, "panelOpen", "(Landroid/content/Context;JD)[B",
+			static_cast<jlong>(handle), static_cast<jdouble>(scale));
+	}
+
+	PanelExchange panelExchange(quint64 handle, std::span<const uint8_t> request)
+	{
+		QJniEnvironment env;
+		const auto size = static_cast<jsize>(request.size());
+		const QJniObject bytes = QJniObject::fromLocalRef(env->NewByteArray(size));
+		if (env.checkAndClearExceptions() || !bytes.isValid())
+			return {unavailable(ReplyStatus::PluginFailed), {}};
+		env->SetByteArrayRegion(bytes.object<jbyteArray>(), 0, size, reinterpret_cast<const jbyte*>(request.data()));
+		if (env.checkAndClearExceptions())
+			return {unavailable(ReplyStatus::PluginFailed), {}};
+		PanelExchange exchanged{callBridge(ReplyStatus::NotOpen, "panelExchange",
+			"(Landroid/content/Context;J[B)[B", static_cast<jlong>(handle), bytes.object()), {}};
+		if (exchanged.reply.status == static_cast<uint32_t>(ReplyStatus::Ok))
+			exchanged.picture = panelPicture(handle);
+		return exchanged;
+	}
+
+	void panelClose(quint64 handle) noexcept
+	{
+		try
+		{
+			callBridge(ReplyStatus::NotOpen, "panelClose", "(Landroid/content/Context;J)[B", static_cast<jlong>(handle));
 		}
 		catch (...)
 		{

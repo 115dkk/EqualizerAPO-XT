@@ -62,10 +62,19 @@
     <ClCompile Include="DelayCommandTests.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="DelayFilterTests.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="DeviceCommandTests.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="ExpressionCommandTests.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="EffectCommandTests.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="EffectFilterTests.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="FilterFactoryRegistryTests.cpp">
@@ -78,6 +87,9 @@
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="DitherTests.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="SilentChannelTests.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="IfCommandTests.cpp">
@@ -116,6 +128,9 @@
     <ClCompile Include="HostEditServerTests.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="HostPanelTests.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="NumericTextTests.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -146,6 +161,9 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="..\FakeRegistry.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="HostEditTestClient.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="Vst3ModuleFault.h">

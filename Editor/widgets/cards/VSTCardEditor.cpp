@@ -118,13 +118,14 @@ VSTCardEditor::VSTCardEditor(std::unique_ptr<VstCardBackend> backend, bool stere
 
 	// A phone shows the plug-in's parameters as a sheet (VstParameterPanel.h)
 	// when the backend can reach them; the desktop's Open panel stays hidden
-	// there (ReferenceCardView::setPhoneWidth).
+	// there (ReferenceCardView::setPhoneWidth), unless the backend can show the
+	// plug-in's own editor (VstCardBackend::editorAvailable).
 	if (PhoneLayout::active())
 	{
 		parametersButton = new QPushButton(tr("Parameters"), view);
 		parametersButton->setObjectName(QStringLiteral("VSTCardParametersButton"));
 		parametersButton->setVisible(false);
-		connect(parametersButton, &QPushButton::clicked, this, &VSTCardEditor::openPanel);
+		connect(parametersButton, &QPushButton::clicked, this, &VSTCardEditor::openParameters);
 		view->addActionButton(ReferenceCardView::ActionRole::Parameters, parametersButton);
 	}
 
@@ -235,6 +236,7 @@ VSTCardEditor::VSTCardEditor(std::unique_ptr<VstCardBackend> backend, bool stere
 		updateReferenceState();
 	});
 	connect(session.get(), &VstCardBackend::loadFinished, this, &VSTCardEditor::pluginLoadFinished);
+	connect(session.get(), &VstCardBackend::newPluginLoaded, this, &VSTCardEditor::newPluginLoaded);
 	connect(session.get(), &VstCardBackend::stateChanged, this, &VSTCardEditor::pluginStateChanged);
 	connect(session.get(), &VstCardBackend::automated, this, &VSTCardEditor::pluginStateChanged);
 	connect(session.get(), &VstCardBackend::embedStateChanged, this, &VSTCardEditor::embedStateChanged);
@@ -436,6 +438,14 @@ const VSTPluginSession* VSTCardEditor::pluginSession() const
 
 void VSTCardEditor::openPanel()
 {
+	// Where another process shows the plug-in's own editor, that is the panel.
+	if (session->editorAvailable() && session->requestEditor(this))
+		return;
+	openParameters();
+}
+
+void VSTCardEditor::openParameters()
+{
 	// A dialog that waits for the library's load leaves the card showing the
 	// loading state meanwhile.
 	if (session->requestPanel(this))
@@ -449,6 +459,33 @@ void VSTCardEditor::pluginLoadFinished()
 {
 	updateBusControls();
 	updateReferenceState();
+}
+
+// The session stores the line and announces the finished load right after
+// this, which draws what is decided here.
+void VSTCardEditor::newPluginLoaded(VST3BusWidths defaults)
+{
+	document.pluginReplaced();
+	if (!document.bus().contract() && defaults.spreadsStereo())
+	{
+		// The default says what the plug-in is, the negotiation whether it fits
+		// here: with the channels selected at this row, as the engine counts an
+		// Auto side. Without more than two there is nothing to spread into, and
+		// a plug-in that turns the layouts down stays on Auto, where it still
+		// runs.
+		const VST3BusContract upmixer = VSTBusModel::upmixerContract();
+		VSTBusFacts facts;
+		facts.hasContract = true;
+		facts.requestedInput = upmixer.input;
+		facts.requestedOutput = upmixer.output;
+		facts.instanceLoaded = true;
+		facts.isVST3 = true;
+		facts.embedded = session->embedded();
+		session->negotiate(facts, upmixer, document.fill().selectedChannels());
+		if (facts.spreadsStereo())
+			document.startAsUpmixer();
+	}
+	updateFillRails();
 }
 
 void VSTCardEditor::pluginStateChanged()
@@ -504,7 +541,7 @@ void VSTCardEditor::updateReferenceState()
 		else if (!state.missing)
 		{
 			// A present library can be retried once the pending load finishes.
-			state.nameClickable = session->panelsAvailable() && !status.loading;
+			state.nameClickable = (session->panelsAvailable() || session->editorAvailable()) && !status.loading;
 			if (status.critical && !status.text.isEmpty())
 			{
 				state.statusText = status.text;
@@ -513,10 +550,11 @@ void VSTCardEditor::updateReferenceState()
 			else if (parametersUnavailable)
 			{
 				// Information, not a fault: the plug-in plays; only its
-				// parameters cannot be reached, so the name opens nothing.
+				// parameters cannot be reached, so the name opens nothing but
+				// the plug-in's own editor.
 				state.statusText = status.text;
 				state.statusSeverity = ReferenceCardState::Severity::None;
-				state.nameClickable = false;
+				state.nameClickable = session->editorAvailable();
 			}
 		}
 	}
@@ -590,7 +628,8 @@ void VSTCardEditor::updateReferenceState()
 	selectButton->setText(locate ? tr("Locate...") : QString());
 	selectButton->setToolTip(locate ? tr("Locate the missing plugin library") : tr("Select VST plugin"));
 	openPanelButton->setEnabled(!state.missing && !state.checking && !reference->writtenPath().isEmpty()
-		&& session->panelsAvailable() && !session->loading());
+		&& (session->panelsAvailable() || session->editorAvailable()) && !session->loading());
+	view->setPhonePanelOffered(!state.missing && !state.checking && session->editorAvailable() && !session->loading());
 	embedAction->setEnabled(session->panelsAvailable());
 	// The phone's Parameters action exists only while the parameters can be
 	// reached.
@@ -638,6 +677,7 @@ void VSTCardEditor::updateBusControls()
 	facts.requestedInput = busModel.input();
 	facts.requestedOutput = busModel.output();
 	facts.migratedLegacyStereoInput = busModel.migratedLegacyStereoInput();
+	facts.startedAsUpmixer = busModel.startedAsUpmixer();
 	facts.instanceLoaded = session->loaded();
 	facts.isVST3 = session->loaded() && session->isVST3();
 	facts.embedded = session->embedded();
@@ -799,6 +839,9 @@ REGISTER_FILTER_CARD_EDITOR(VSTPlugin, [](FilterTable* filterTable, const QStrin
 	std::wstring refusal;
 	const bool usable = cmd.valid && !cmd.libraryPath.empty()
 		&& ConfigPathPolicy::allowsOpen(cmd.libraryPath, L"", refusal);
+	std::vector<std::wstring> deviceChannels;
+	if (filterTable != nullptr)
+		deviceChannels = filterTable->getChannelNames();
 	VSTCardEditor* editor;
 	if (usable)
 	{
@@ -808,15 +851,14 @@ REGISTER_FILTER_CARD_EDITOR(VSTPlugin, [](FilterTable* filterTable, const QStrin
 			? std::optional<VST3BusContract>(cmd.busContract) : std::nullopt;
 		editor = new VSTCardEditor(makeVstCardBackend(VstCardBackend::Row::Card, cmd.libraryPath, cmd.chunkData, cmd.paramMap),
 			cmd.hasBusContract ? false : cmd.stereoInput, busContract,
-			filterTable != nullptr ? filterTable->getChannelNames() : std::vector<std::wstring>(),
-			filterTable, nullptr,
+			std::move(deviceChannels), filterTable, nullptr,
 			cmd.hasBusContract ? cmd.inputChannels : std::vector<std::wstring>(),
 			cmd.hasBusContract ? cmd.outputChannels : std::vector<std::wstring>());
 	}
 	else
 	{
 		editor = new VSTCardEditor(makeVstCardBackend(VstCardBackend::Row::Card, L"", L"", {}),
-			false, std::nullopt, std::vector<std::wstring>(), filterTable);
+			false, std::nullopt, std::move(deviceChannels), filterTable);
 	}
 	return editor;
 })

@@ -81,7 +81,11 @@ variables and do not belong in this list.
   `EAPO_GALLERY_VST3_UPMIXER` — the test plug-ins the gallery's VST cards
   load (`TestVst2Plugin`, `TestVst3Plugin`, and a copy of the latter named
   `Upmixer.vst3`); `Invoke-EditorOffscreenTest.ps1` sets them. The
-  `--vst-untouched-test` gate loads `EAPO_GALLERY_VST2_PLUGIN` as well.
+  `--vst-untouched-test` gate loads `EAPO_GALLERY_VST2_PLUGIN` as well, and
+  `--selftest-vst` the two VST3 ones.
+- `EAPO_GALLERY_VST3_SYMMETRIC_UPMIXER` — a third copy for `--selftest-vst`
+  alone (`SymmetricUpmixer.vst3`), a plug-in that takes the upmixer's layouts
+  but does not come up with them; set by the same script.
 
 ## Editor field switches
 
@@ -112,6 +116,10 @@ Both are kill switches for the field and the control arms of the
 - `EAPO_XT_LOG_DIR` is read by `services/logging/LoggingPosix.cpp` in the
   Android engine. It names the directory for user log files. When it is unset,
   the engine uses `TMPDIR`, then `/data/local/tmp` if `TMPDIR` is unset too.
+- `EAPO_XT_VST_PLUGIN_DIR` is read by `vst/VSTPluginPath.h` on Linux and
+  Android. It names the plug-ins folder, from which a relative `Library` of a
+  `VSTPlugin` line is taken. The Android app sets it in its processing process
+  only. Unset, a relative name is taken from the working directory.
 - `EAPO_XT_VST_WORKER` is read by `vst/isolated/IsolatedVstRuntime.cpp` in the
   Android engine, unless the host was given its locations in code. It names
   the `vst-audio-worker` executable the isolated VST host starts for a
@@ -171,6 +179,12 @@ Both are kill switches for the field and the control arms of the
   `TestVst3Plugin` bundle to bind its live components to the thread of the
   first initialization. Its panel refuses attachment on another thread and
   exported counters record lifecycle violations. Used only by host tests.
+- `EAPO_TEST_VST3_PANEL` — set by `HybridConvTests` (`HostPanelTests.cpp`)
+  while it loads a fresh `TestVst3Plugin` bundle: `1` gives the fixture's
+  editor a solid red picture that a left click turns green, with a gain edit,
+  and a popup window that a right click opens and closes. `alpha` makes the
+  popup half transparent, and `fault` raises an access violation on the left
+  click. Not meant to be set by hand.
 - `EAPO_TEST_VST3_HOST_CONTEXT` — set to `notimpl` by `HybridConvTests`
   (`Vst3HostTests.cpp`) while it loads a fresh `TestVst3Plugin` bundle: the
   fixture's factory returns `kNotImplemented` from `setHostContext` without

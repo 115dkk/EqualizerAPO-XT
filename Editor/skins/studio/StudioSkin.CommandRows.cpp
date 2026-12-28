@@ -27,6 +27,39 @@ using namespace StudioBandColors;
 namespace
 {
 const char* const studioBandFamilies[] = { "peak", "shelf", "pass", "notch" };
+
+// Rows of plain glass: they carry no signal lamp and so no light of their own.
+bool isUnlitPane(FilterCardKind kind)
+{
+	return kind == FilterCardKind::Comment || kind == FilterCardKind::Text
+		|| kind == FilterCardKind::Include
+		|| kind == FilterCardKind::If || kind == FilterCardKind::Eval;
+}
+
+// A command the catalogue gives the neutral slate has no colour of its own.
+// Laid over a chip that slate is the muted ink on nearly nothing, which is how
+// the chip looks once the row is switched off. On a lit row the chip therefore
+// takes the row's own light, the lamp's and the arcs' accent.
+bool wearsRowLight(FilterCardKind kind, const QString& typeColor)
+{
+	return kind == FilterCardKind::Biquad
+		|| (!isUnlitPane(kind) && QColor(typeColor).hslSaturationF() < 0.25f);
+}
+
+// The effect cards' two-way switch is a 26 px cap beside 35 px value fields.
+// Centred as a whole, its shorter block put the caption 4 px under the row's
+// other captions. The nine pixels go under the caption and under the strip, so
+// the captions share one line and the strip stands level with the fields.
+void seatEffectModeSwitch(const QWidget* body)
+{
+	const QWidget* strip = body->findChild<QWidget*>(QStringLiteral("EffectCardModeSegment"));
+	QBoxLayout* block = strip != nullptr && strip->parentWidget() != nullptr
+		? qobject_cast<QBoxLayout*>(strip->parentWidget()->layout()) : nullptr;
+	if (block == nullptr)
+		return;
+	block->setSpacing(11);
+	block->setContentsMargins(0, 0, 0, 4);
+}
 }
 
 QString StudioSkin::cardFrameStyle(const CommandRowInfo& info, const SkinTokens& tokens) const
@@ -167,9 +200,7 @@ void StudioSkin::paintCardChrome(QPainter& painter, const QRect& rect, const Com
 
 	painter.setClipping(false);
 
-	if (info.kind() == FilterCardKind::Comment || info.kind() == FilterCardKind::Text
-		|| info.kind() == FilterCardKind::Include
-		|| info.kind() == FilterCardKind::If || info.kind() == FilterCardKind::Eval)
+	if (isUnlitPane(info.kind()))
 	{
 		// Unlit panes: the glass surface only, no lamp. The If/Eval state
 		// lives in the gutter's gate beam (paintScopeGutter), never as a
@@ -407,7 +438,7 @@ BadgeTreatment StudioSkin::badgeTreatment(const CommandRowInfo& info, const QStr
 		};
 	}
 
-	const QString baseInk = info.kind() == FilterCardKind::Biquad ? tokens.accent : typeColor;
+	const QString baseInk = wearsRowLight(info.kind(), typeColor) ? tokens.accent : typeColor;
 	QString style = QStringLiteral("QLabel#FilterTypeBadge { color: %1; background-color: %2; border: 1px solid %3; }")
 		.arg(baseInk, cssRgba(baseInk, dark ? 0.15 : 0.10), cssRgba(baseInk, dark ? 0.42 : 0.45));
 	if (info.kind() == FilterCardKind::Biquad)
@@ -421,7 +452,7 @@ BadgeTreatment StudioSkin::badgeTreatment(const CommandRowInfo& info, const QStr
 	}
 	const QColor ink = info.kind() == FilterCardKind::Biquad
 		? QColor(studioBandHex(studioBandFamilyForBadgeToken(badgeToken), dark))
-		: QColor(typeColor);
+		: QColor(baseInk);
 	return { style, ink };
 }
 
@@ -484,6 +515,8 @@ void StudioSkin::prepareCommandRow(const CommandRowInfo& info, QWidget* card, QW
 				tokens.monoFontFamily));
 		return;
 	}
+
+	seatEffectModeSwitch(body);
 
 	if (info.kind() != FilterCardKind::Biquad)
 		return;

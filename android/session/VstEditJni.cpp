@@ -7,6 +7,7 @@
 #include <chrono>
 #include <limits>
 #include <memory>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -50,6 +51,24 @@ std::wstring javaString(JNIEnv* env, jstring value)
 	}
 	env->ReleaseStringChars(value, characters);
 	return text::fromUtf16Le(bytes);
+}
+
+std::vector<uint8_t> javaBytes(JNIEnv* env, jbyteArray value)
+{
+	if (value == nullptr)
+		throw std::invalid_argument("The panel request is missing");
+	std::vector<uint8_t> bytes(static_cast<size_t>(env->GetArrayLength(value)));
+	env->GetByteArrayRegion(value, 0, static_cast<jsize>(bytes.size()), reinterpret_cast<jbyte*>(bytes.data()));
+	return bytes;
+}
+
+std::span<uint8_t> directBytes(JNIEnv* env, jobject buffer)
+{
+	void* data = buffer != nullptr ? env->GetDirectBufferAddress(buffer) : nullptr;
+	const jlong capacity = data != nullptr ? env->GetDirectBufferCapacity(buffer) : -1;
+	if (capacity < 0)
+		throw std::invalid_argument("The panel picture is not a direct buffer");
+	return {static_cast<uint8_t*>(data), static_cast<size_t>(capacity)};
 }
 
 jbyteArray byteArray(JNIEnv* env, const std::vector<uint8_t>& value)
@@ -112,6 +131,19 @@ public:
 	std::u16string read() override
 	{
 		return sessionCall([&] { return client.read(); });
+	}
+	eapo::vst::editwire::PanelSize panelOpen(double scale) override
+	{
+		return sessionCall([&] { return client.panelOpen(scale); });
+	}
+	eapo::vst::editwire::PanelExchangeReply panelExchange(
+		const eapo::vst::editwire::PanelExchangeRequest& request) override
+	{
+		return sessionCall([&] { return client.panelExchange(request); });
+	}
+	void panelClose() override
+	{
+		sessionCall([&] { client.panelClose(); });
 	}
 	void close() noexcept override { client.close(); }
 
@@ -194,6 +226,44 @@ extern "C" JNIEXPORT jbyteArray JNICALL
 Java_dev_eqapoxt_app_NativeVstEdit_nativeClose(JNIEnv* env, jobject, jlong handle)
 {
 	return editReply(env, [&] { return editCore().close(static_cast<uint64_t>(handle)); });
+}
+
+extern "C" JNIEXPORT jbyteArray JNICALL
+Java_dev_eqapoxt_app_NativeVstEdit_nativePanelOpen(JNIEnv* env, jobject, jlong handle, jdouble scale)
+{
+	return editReply(env, [&] { return editCore().panelOpen(static_cast<uint64_t>(handle), scale); });
+}
+
+// picture stays mapped for the whole call: the caller owns it and unmaps it on
+// the thread that makes this call.
+extern "C" JNIEXPORT jbyteArray JNICALL
+Java_dev_eqapoxt_app_NativeVstEdit_nativePanelExchange(JNIEnv* env, jobject, jlong handle, jbyteArray request,
+	jobject picture)
+{
+	return editReply(env, [&] {
+		return editCore().panelExchange(static_cast<uint64_t>(handle), javaBytes(env, request),
+			directBytes(env, picture));
+	});
+}
+
+extern "C" JNIEXPORT jbyteArray JNICALL
+Java_dev_eqapoxt_app_NativeVstEdit_nativePanelClose(JNIEnv* env, jobject, jlong handle)
+{
+	return editReply(env, [&] { return editCore().panelClose(static_cast<uint64_t>(handle)); });
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_dev_eqapoxt_app_NativeVstEdit_nativePanelIsOpen(JNIEnv* env, jobject, jlong handle)
+{
+	try
+	{
+		return editCore().panelIsOpen(static_cast<uint64_t>(handle)) ? JNI_TRUE : JNI_FALSE;
+	}
+	catch (...)
+	{
+		throwJava(env, "Unexpected native plug-in edit failure");
+	}
+	return JNI_FALSE;
 }
 
 extern "C" JNIEXPORT jint JNICALL

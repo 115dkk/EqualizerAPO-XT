@@ -2,8 +2,10 @@
 package dev.eqapoxt.app
 
 import android.content.Context
+import android.os.SharedMemory
 import java.io.File
 import java.io.IOException
+import java.nio.ByteBuffer
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
 import java.util.concurrent.ScheduledExecutorService
@@ -17,11 +19,38 @@ internal object VstEditSessions {
     }
     private var prepared = false // Executor thread only.
     private var sweep: ScheduledFuture<*>? = null // Executor thread only.
+    // Executor thread only, so nothing unmaps a picture while the native side copies into it.
+    private val pictures = VstPanelPictures<ByteBuffer> { SharedMemory.unmap(it) }
 
     fun <T> call(context: Context, action: () -> T): T = work.submit<T> {
         prepare(context)
         try { action() } finally { scheduleSweep() }
     }.get()
+
+    /** For use inside [call]. Takes over [picture], a mapping of the Editor's shared memory. */
+    fun openPanel(handle: Long, scale: Double, picture: ByteBuffer): ByteArray {
+        var kept = false
+        try {
+            val reply = NativeVstEdit.nativePanelOpen(handle, scale)
+            if (VstEditTransfer.status(reply) == VstEditTransfer.ok) {
+                pictures.put(handle, picture)
+                kept = true
+            }
+            return reply
+        } finally { if (!kept) SharedMemory.unmap(picture) }
+    }
+
+    /**
+     * For use inside [call]. An open panel exchanges without a pause, on the thread every other card's calls
+     * need too. It has one exchange under way at a time and the queue is first in, first out, so another call
+     * waits for one exchange at most: the Editor asks for a wait of up to 100 ms, and the host adds up to
+     * 20 ms for the paint after an input (500 ms once, for the first picture).
+     */
+    fun exchangePanel(handle: Long, request: ByteArray): ByteArray {
+        val picture = pictures[handle]
+            ?: return VstEditTransfer.failure(VstEditTransfer.notOpen, "No plug-in editor is open")
+        return NativeVstEdit.nativePanelExchange(handle, request, picture)
+    }
 
     fun submitSelfTest(context: Context, library: String): Future<String> = work.submit<String> {
         prepare(context)
@@ -36,6 +65,9 @@ internal object VstEditSessions {
 
     private fun scheduleSweep() {
         val open = try { NativeVstEdit.nativeSweep() } catch (_: Throwable) { 0 }
+        // A panel ends by its own close, with its session, by the sweep, by a new session that pushed its own
+        // out, or by another panel. No later call names such a handle, so ask about each after every call.
+        try { pictures.retain { NativeVstEdit.nativePanelIsOpen(it) } } catch (_: Throwable) {}
         if (open == 0) {
             sweep?.cancel(false)
             sweep = null

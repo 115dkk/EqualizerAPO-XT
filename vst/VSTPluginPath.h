@@ -12,5 +12,16 @@
 #include "vst/VSTPluginLibrary.h"
 namespace vstpath { inline std::wstring defaultPluginPath() { return VSTPluginLibrary::getDefaultPluginPath(); } }
 #else
-namespace vstpath { inline std::wstring defaultPluginPath() { return L""; } }
+#include <cstdlib>
+#include "text/WideString.h"
+// The app sets the folder for its processing process (ProcessingPaths.kt).
+// Without it a relative library name is taken from the working directory.
+namespace vstpath
+{
+	inline std::wstring defaultPluginPath()
+	{
+		const char* folder = std::getenv("EAPO_XT_VST_PLUGIN_DIR");
+		return folder != nullptr ? text::fromUtf8(folder) : std::wstring();
+	}
+}
 #endif

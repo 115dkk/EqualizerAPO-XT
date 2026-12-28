@@ -65,6 +65,7 @@ public:
 		const std::vector<std::wstring>& outputChannelNames) override;
 	std::optional<VST3BusLayout> getNegotiatedVST3InputLayout() const override;
 	std::optional<VST3BusLayout> getNegotiatedVST3OutputLayout() const override;
+	VST3BusWidths defaultBusWidths() const override { return vst3DefaultBusWidths; }
 	bool canProcessNow() const override;
 	int uniqueID() const override;
 	std::wstring getName() const override;
@@ -166,6 +167,7 @@ private:
 	int vst3OutputBusCount = 0;
 	int vst3InputChannelCount = 0;
 	int vst3OutputChannelCount = 0;
+	VST3BusWidths vst3DefaultBusWidths;
 	Steinberg::Vst::SpeakerArrangement vst3InputArrangement = Steinberg::Vst::SpeakerArr::kEmpty;
 	Steinberg::Vst::SpeakerArrangement vst3OutputArrangement = Steinberg::Vst::SpeakerArr::kEmpty;
 	std::vector<std::wstring> vst3InputChannelNameHints;

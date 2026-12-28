@@ -53,11 +53,14 @@ inline void restoreFpControlState(unsigned __int64 state) noexcept
 #endif
 }
 #else
+// The "memory" clobbers keep buffer loads and stores from moving across the
+// FPCR access. The asm names no memory operand, so without them the compiler
+// owes no ordering against memory at all (see MxcsrFtzDazGuard below).
 inline std::uint64_t captureFpControlState() noexcept
 {
 #if defined(__aarch64__)
 	std::uint64_t state;
-	__asm__ volatile("mrs %0, fpcr" : "=r"(state));
+	__asm__ volatile("mrs %0, fpcr" : "=r"(state) : : "memory");
 	return state;
 #else
 	return static_cast<std::uint64_t>(_mm_getcsr());
@@ -67,7 +70,7 @@ inline std::uint64_t captureFpControlState() noexcept
 inline void restoreFpControlState(std::uint64_t state) noexcept
 {
 #if defined(__aarch64__)
-	__asm__ volatile("msr fpcr, %0" :: "r"(state));
+	__asm__ volatile("msr fpcr, %0" :: "r"(state) : "memory");
 #else
 	_mm_setcsr(static_cast<unsigned>(state));
 #endif
@@ -89,6 +92,14 @@ inline void restoreFpControlState(std::uint64_t state) noexcept
 // which meant a configuration with N PEQs paid the load/store twice per block
 // per filter. Pulling the guard up to the engine boundary collapses that to
 // one pair per process invocation regardless of filter count.
+//
+// Only memory accesses and calls stay ordered with the mode change. A value
+// computed inside the scope purely in registers and used after it may be
+// evaluated outside the mode: at -O2, GCC on x64 and Clang on ARM64 both move
+// such a multiply across the MXCSR/FPCR write, while loads and stores through
+// a buffer stayed inside on both (checked 2026-12-21; MSVC not checked).
+// Filters read and write sample buffers behind calls, so their arithmetic runs
+// inside the scope. Keep new work under the guard the same way.
 class MxcsrFtzDazGuard
 {
 #ifdef _MSC_VER

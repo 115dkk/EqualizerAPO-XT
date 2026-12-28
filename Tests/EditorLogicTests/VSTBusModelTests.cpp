@@ -47,3 +47,29 @@ TEST_CASE(EditorLogicTests, testVSTBusModelMigratesAndEdits)
 	expectTrue(legacy.input() == VST3BusLayout::Auto && legacy.output() == VST3BusLayout::Auto,
 		QStringLiteral("a cleared model reads Auto/Auto again"));
 }
+
+TEST_CASE(EditorLogicTests, testVSTBusModelUpmixerStart)
+{
+	// The buses a plug-in comes up with: zDolbi Surround has a stereo input and
+	// a 7.1.4 output, OpenSpatial and zSonic a stereo input and a 5.1 output.
+	expectTrue((VST3BusWidths{2, 12}.spreadsStereo()), QStringLiteral("stereo into 7.1.4 is an upmixer"));
+	expectTrue((VST3BusWidths{2, 6}.spreadsStereo()), QStringLiteral("stereo into 5.1 is an upmixer"));
+	for (const VST3BusWidths& widths : {VST3BusWidths{}, VST3BusWidths{2, 2}, VST3BusWidths{16, 16},
+			VST3BusWidths{8, 2}, VST3BusWidths{1, 2}, VST3BusWidths{0, 8}})
+		expectFalse(widths.spreadsStereo(), QStringLiteral("%1 into %2 channels is not").arg(widths.input).arg(widths.output));
+
+	VSTBusModel model;
+	model.startAsUpmixer();
+	expectTrue(model.input() == VST3BusLayout::Stereo && model.output() == VST3BusLayout::Auto,
+		QStringLiteral("an upmixer starts with Input Stereo, Output Auto"));
+	expectTrue(model.startedAsUpmixer(), QStringLiteral("the start is flagged for the card"));
+	expectFalse(model.migratedLegacyStereoInput(), QStringLiteral("a start is not a migration"));
+
+	model.setLayouts(VST3BusLayout::Stereo, VST3BusLayout::Surround71);
+	expectFalse(model.startedAsUpmixer(), QStringLiteral("an edit makes the layouts the user's"));
+
+	model.startAsUpmixer();
+	model.clear();
+	expectFalse(model.contract().has_value() || model.startedAsUpmixer(),
+		QStringLiteral("removing the layouts removes the flag with them"));
+}

@@ -18,6 +18,7 @@
 #include "asio/DriverNameText.h"
 #include "asio/LoopbackChannels.h"
 #include "asio/PreferredBuffer.h"
+#include "asio/StreamEngineSetup.h"
 #include "asio/StreamFacts.h"
 #include "asio/WrapperRecord.h"
 #include "devices/AsioAPOInfo.h"
@@ -1086,6 +1087,16 @@ namespace
 		harness.expectEqual(out->getChannelCount(), 2u, "the output channel count comes from the facts");
 		harness.expectEqual(out->getChannelMask(), 3ul, "two channels derive the stereo mask");
 		harness.expectEqual(in->getChannelCount(), 0u, "the capture record reads its own count");
+		harness.expectEqual(in->getChannelMask(), 0ul, "and has no mask without channels");
+
+		// The Editor names a wide interface's channels as the engine does (#696).
+		format.channels[0] = 20;
+		eapo::asio::StreamFacts::write(registry, format);
+		const AsioAPOInfo wide(static_cast<AsioAPOInfo*>(out.get())->getTarget(), false, registry);
+		harness.expectEqual(wide.getChannelMask(), static_cast<unsigned long>(
+			eapo::asio::streamEngineSetup(format, eapo::asio::Direction::Output, L"").channelMask),
+			"the record and the engine setup share one mask");
+		harness.expect(wide.getChannelMask() != 0, "and twenty channels have one");
 
 		eapo::asio::StreamShape shape;
 		harness.expectFalse(eapo::asio::StreamFacts::read(registry, minidspClsid, shape), "a target never streamed has no facts");

@@ -404,6 +404,11 @@ void StudioFilterPickerView::galleryShowcase(GalleryShowcase kind)
 		searchEdit->setText(QStringLiteral("control"));
 		return;
 	}
+	else if (kind == GalleryShowcase::EffectsSearch)
+	{
+		searchEdit->setText(effectsSectionName());
+		return;
+	}
 	if (kind == GalleryShowcase::EmptySearch)
 	{
 		searchEdit->setText(QStringLiteral("zzz-no-match"));

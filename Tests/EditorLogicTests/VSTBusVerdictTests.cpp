@@ -108,6 +108,20 @@ TEST_CASE(EditorLogicTests, testVSTBusVerdictCoversEveryRow)
 	}
 
 	{
+		// Android: the host runs the plug-in but does not say on which buses.
+		VSTBusFacts facts = loadedVst3(VST3BusLayout::Auto, VST3BusLayout::Auto);
+		facts.accepted = true;
+		facts.negotiatedInput.reset();
+		facts.negotiatedOutput.reset();
+		facts.negotiatedInputChannels = 0;
+		facts.negotiatedOutputChannels = 0;
+		const VSTBusVerdict verdict = VSTBusVerdict::describe(facts);
+		expectTrue(verdict.readout == Readout::Single && verdict.verdictText.isEmpty()
+			&& verdict.tone == Tone::Neutral, "unknown buses claim nothing");
+		expectTrue(verdict.statusText.isEmpty(), "unknown buses are not a rejection");
+	}
+
+	{
 		VSTBusFacts facts = loadedVst3(VST3BusLayout::Stereo, VST3BusLayout::Surround51);
 		facts.accepted = true;
 		const VSTBusVerdict verdict = VSTBusVerdict::describe(facts);
@@ -142,6 +156,26 @@ TEST_CASE(EditorLogicTests, testVSTBusVerdictCoversEveryRow)
 			QStringLiteral("The legacy Stereo input option now reads as Input Stereo, Output Auto and will be saved that way."),
 			"a migrated StereoInput flag is explained");
 		expectTrue(verdict.statusSeverity == Severity::None, "the migration note carries no severity");
+	}
+
+	{
+		VSTBusFacts facts = loadedVst3(VST3BusLayout::Stereo, VST3BusLayout::Auto);
+		facts.negotiatedInputChannels = 2;
+		facts.negotiatedOutputChannels = 8;
+		expectFalse(facts.spreadsStereo(), "a refused request spreads nothing");
+		facts.accepted = true;
+		expectTrue(facts.spreadsStereo(), "a stereo input beside a wider output is an upmix");
+		facts.startedAsUpmixer = true;
+		const VSTBusVerdict verdict = VSTBusVerdict::describe(facts);
+		expectEqual(verdict.statusText,
+			QStringLiteral("By default this plugin takes stereo in and puts out more channels, so its input starts as Stereo. Change it if that is wrong."),
+			"the card says where the layouts came from");
+		expectTrue(verdict.statusSeverity == Severity::None, "the note carries no severity");
+		facts.negotiatedOutputChannels = 2;
+		expectFalse(facts.spreadsStereo(), "stereo to stereo is not");
+		facts.negotiatedInputChannels = 8;
+		facts.negotiatedOutputChannels = 8;
+		expectFalse(facts.spreadsStereo(), "nor is the same width on both sides");
 	}
 
 	{

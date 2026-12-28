@@ -435,14 +435,17 @@ namespace
 // asks for: the part in a column of its own, 6px of plate, then the two
 // legends stacked left-aligned, one line pitch apart, the pair centred in
 // the control's height and the whole assembly centred in its width.
-constexpr qreal rackTogglePartWidth = 18.0;
-constexpr qreal rackToggleGap = 6.0;
+constexpr qreal rackTogglePartWidth = 24.0;
+constexpr qreal rackToggleGap = 7.0;
+// The least distance between the two lines, which is the lever's travel.
+constexpr qreal rackTogglePitch = 21.0;
+constexpr int rackToggleHeight = 42;
 constexpr qreal rackToggleMargin = 2.0;
 
 QFont rackToggleLegendFont(const QString& family)
 {
 	QFont font(family);
-	font.setPixelSize(10);
+	font.setPixelSize(12);
 	font.setBold(true);
 	return font;
 }
@@ -461,7 +464,7 @@ RackToggleLayout rackToggleLayout(const QRectF& rect, const QStringList& labels,
 {
 	const QFontMetricsF metrics(legendFont);
 	RackToggleLayout layout;
-	layout.lineHeight = qCeil(metrics.height());
+	layout.lineHeight = qMax(rackTogglePitch, qreal(qCeil(metrics.height())));
 	qreal widest = 0.0;
 	for (const QString& label : labels)
 		widest = qMax(widest, metrics.horizontalAdvance(label));
@@ -492,9 +495,9 @@ QSize RackSkin::segmentedControlSizeHint(const QStringList& labels, const QFont&
 	for (const QString& label : labels)
 		widest = qMax(widest, metrics.horizontalAdvance(label));
 	const int width = qCeil(rackToggleMargin + rackTogglePartWidth + rackToggleGap + widest + rackToggleMargin);
-	// Never lower than the widget's own height, so no card changes height for
-	// the toggle; the two legend lines fit in the 26px of the lowest one.
-	const int height = qMax(26, qCeil(QFontMetricsF(font).height()) + 10);
+	// Taller than a value window on purpose: a toggle held to one line's height
+	// was judged ant-sized (2026-12-22).
+	const int height = qMax(rackToggleHeight, qCeil(QFontMetricsF(font).height()) + 10);
 	return QSize(width, height);
 }
 
@@ -509,7 +512,7 @@ QSize RackSkin::segmentedControlSizeHint(const QStringList& labels, const QFont&
 // chosen name. The tip's two rests are the centres of the two legend lines,
 // so the travel is one line pitch whatever the words are.
 //
-// Three verdicts of the maintainer (2026-11-26) shaped it:
+// Four verdicts of the maintainer (2026-11-26, the last 2026-12-22) shaped it:
 // - first, the key bank the two-option controls used to wear (two machined
 //   key caps with grain, a lamp in each, an interlock slide) was given far
 //   too much force for choosing one of two: tone it down, keep it Rack, make
@@ -522,7 +525,11 @@ QSize RackSkin::segmentedControlSizeHint(const QStringList& labels, const QFont&
 //   whether it was right. The maintainer showed the toggles of a Topping
 //   L30 II (a bat lever in an upright cutout, the position names in a column
 //   beside it) as the idea, with the note that it needed a correction to be
-//   Rack.
+//   Rack;
+// - fourth, that toggle squeezed into the 26px of one line was too narrow from
+//   top to bottom and ant-sized again, wherever it stood. Scaling the whole
+//   part by 1.4 was not enough by itself: it had to grow taller in proportion
+//   too. It now takes the height it needs, and the row makes room.
 //
 // The lever's place is the only thing that says which option is chosen
 // (shared article 1: a state is said once), so both names print in the same
@@ -634,14 +641,14 @@ void RackSkin::paintSegmentedControl(QPainter& painter, const SegmentedControlSt
 	// and with the lower word chosen the ball and the nut merged, while the
 	// cutout's tip stands plainly at the height of the chosen word.
 	// Proportions from the photo: the cutout about twice the lettering's cap
-	// height (about 7px here), the ball tip about 1.3 times it. The cutout is
-	// 13px wide and 23px tall and the 9px tip rests on the two line centres
-	// 13px apart, so the two rests never overlap. The bezel is 18x26: at 16px
-	// wide its 1px outline and the cutout's edge covered the whole ring, and
-	// on the dark finish the ring is what shows the track at rest. The odd
-	// widths are centred on a whole pixel column (partCenterX), which puts
+	// height (about 9px here), the ball tip about 1.4 times it. The cutout is
+	// 19px wide and 39px tall and the 13px tip rests on the two line centres
+	// 21px apart, so the two rests stand clear of each other. The bezel is 24x42: with a
+	// narrower ring its 1px outline and the cutout's edge covered the whole of
+	// it, and on the dark finish the ring is what shows the track at rest. The
+	// odd widths are centred on a whole pixel column (partCenterX), which puts
 	// every outline on a half pixel.
-	const qreal slotWidth = 13.0;
+	const qreal slotWidth = 19.0;
 	const QRectF slot(partCenterX - slotWidth / 2.0, layout.columnTop + 1.5, slotWidth,
 		layout.lineHeight * 2.0 - 3.0);
 	const QRectF bezel = slot.adjusted(-2.5, -1.5, 2.5, 1.5);
@@ -658,13 +665,13 @@ void RackSkin::paintSegmentedControl(QPainter& painter, const SegmentedControlSt
 	{
 		QPainterStateGuard slotState(&painter);
 		painter.setClipPath(slotPath);
-		QLinearGradient overhang(slot.topLeft(), QPointF(slot.left(), slot.top() + 4.0));
+		QLinearGradient overhang(slot.topLeft(), QPointF(slot.left(), slot.top() + 5.0));
 		overhang.setColorAt(0.0, withAlpha(shadowInk, dark ? 170 : 110));
 		overhang.setColorAt(1.0, withAlpha(shadowInk, 0));
-		painter.fillRect(QRectF(slot.left(), slot.top(), slot.width(), 4.0), overhang);
+		painter.fillRect(QRectF(slot.left(), slot.top(), slot.width(), 5.0), overhang);
 		// The work light caught on the lower lip: the cutout's own edge,
 		// shifted a pixel up, lit along its lower part.
-		painter.setClipRect(QRectF(slot.left(), slot.center().y() + 3.0, slot.width(), slot.height()),
+		painter.setClipRect(QRectF(slot.left(), slot.center().y() + 4.0, slot.width(), slot.height()),
 			Qt::IntersectClip);
 		painter.setBrush(Qt::NoBrush);
 		painter.setPen(QPen(withAlpha(lightInk, dark ? 70 : 170), 1.0));
@@ -686,18 +693,18 @@ void RackSkin::paintSegmentedControl(QPainter& painter, const SegmentedControlSt
 
 	const QPointF pivot(partCenterX, pivotY);
 	// The lever's bar from the pivot to the tip, outlined so it holds against
-	// the dark floor. The 9px tip covers most of it; what shows is the short
+	// the dark floor. The 13px tip covers most of it; what shows is the short
 	// neck that makes the part read as a thrown lever rather than a slider.
 	{
-		QLinearGradient stickFace(QPointF(pivot.x() - 2.0, 0.0), QPointF(pivot.x() + 2.0, 0.0));
+		QLinearGradient stickFace(QPointF(pivot.x() - 3.0, 0.0), QPointF(pivot.x() + 3.0, 0.0));
 		stickFace.setColorAt(0.0, leverTop);
 		stickFace.setColorAt(1.0, leverBottom);
 		painter.setPen(QPen(withAlpha(shadowInk, dark ? 220 : 150), 1.0));
 		painter.setBrush(stickFace);
-		painter.drawRect(QRectF(pivot.x() - 2.0, qMin(pivot.y(), tip.y()), 4.0, qAbs(tip.y() - pivot.y())));
+		painter.drawRect(QRectF(pivot.x() - 3.0, qMin(pivot.y(), tip.y()), 6.0, qAbs(tip.y() - pivot.y())));
 	}
-	const qreal tipRadius = 4.5;
-	QRadialGradient tipFace(tip - QPointF(0.8, 1.0), tipRadius * 1.6);
+	const qreal tipRadius = 6.5;
+	QRadialGradient tipFace(tip - QPointF(1.2, 1.5), tipRadius * 1.6);
 	tipFace.setColorAt(0.0, leverTop);
 	tipFace.setColorAt(1.0, leverBottom);
 	painter.setPen(QPen(withAlpha(shadowInk, dark ? 220 : 150), 1.0));
@@ -707,7 +714,7 @@ void RackSkin::paintSegmentedControl(QPainter& painter, const SegmentedControlSt
 	{
 		painter.setPen(Qt::NoPen);
 		painter.setBrush(withAlpha(lightInk, dark ? 120 : 220));
-		painter.drawEllipse(tip - QPointF(1.3, 1.5), 1.2, 1.2);
+		painter.drawEllipse(tip - QPointF(1.9, 2.2), 1.7, 1.7);
 	}
 }
 

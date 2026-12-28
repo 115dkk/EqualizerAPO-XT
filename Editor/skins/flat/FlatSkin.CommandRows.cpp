@@ -16,6 +16,7 @@
 #include <QtMath>
 
 #include "Editor/skins/shared/SkinPaint.h"
+#include "Editor/skins/flat/FlatPaint.h"
 #include "Editor/skins/flat/cards/FlatReferenceCardView.h"
 #include "Editor/widgets/FilterCardModel.h"
 
@@ -118,6 +119,34 @@ QString flatFriendlySentence(const QString& command, const QString& asWritten)
 	}
 	return sentence.arg(match.captured(1), value);
 }
+
+// The state lamp of a card's message (QLabel#CardValidationMessage), on the
+// message's first line in the padding the sheet keeps for it. A child of the
+// message, so it is shown and hidden with the words it belongs to.
+class FlatMessageLamp : public QWidget
+{
+public:
+	FlatMessageLamp(QLabel* message, const QColor& color)
+		: QWidget(message), lampColor(color)
+	{
+		setObjectName(QStringLiteral("FlatMessageLamp"));
+		setAttribute(Qt::WA_TransparentForMouseEvents);
+		message->ensurePolished();
+		resize(12, message->fontMetrics().height());
+	}
+
+protected:
+	void paintEvent(QPaintEvent*) override
+	{
+		QPainter painter(this);
+		if (!isEnabled())
+			painter.setOpacity(FlatPaint::disabledOpacity);
+		FlatPaint::lamp(painter, QPointF(5.0, height() / 2.0 + 0.5), lampColor);
+	}
+
+private:
+	const QColor lampColor;
+};
 }
 
 // Every command type is the same card: the card surface, a 1px line, the
@@ -193,6 +222,17 @@ void FlatSkin::prepareCommandRow(const CommandRowInfo& info, QWidget* card, QWid
 			if (auto* view = qobject_cast<FlatReferenceCardView*>(info.editor.reference))
 				view->setInlineRow(true);
 		}
+	}
+
+	// A card's own message is a state said once: a lamp and a sentence. Every
+	// message but Send's says why the line does nothing (the engine refuses
+	// it, or Windows keeps the spatial sound to itself). Send's line works,
+	// and its message asks for a look.
+	if (!info.legacyRow && card != nullptr && body != nullptr)
+	{
+		const QColor lamp(info.kind() == FilterCardKind::Send ? tokens.warning : tokens.danger);
+		for (QLabel* message : body->findChildren<QLabel*>(QStringLiteral("CardValidationMessage")))
+			new FlatMessageLamp(message, lamp);
 	}
 
 	if (info.legacyRow

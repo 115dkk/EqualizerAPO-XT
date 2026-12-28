@@ -29,12 +29,11 @@
 
 std::wstring DelayCommand::serialize() const
 {
-	// Format the magnitude with the C "%g" default (six significant digits, no
-	// trailing zeros). For every value the Delay GUI can produce (integer
-	// samples in [1, 10000] and millisecond values with at most two decimals in
-	// [0, 10000]) this matches the QString("%0").arg(double) text.
+	// Ten significant digits, no trailing zeros: a delay of any practical length
+	// keeps the decimals that place it between two samples. "%g" alone keeps six,
+	// which moves 1000.1234 ms by a sixth of a sample.
 	wchar_t buffer[64];
-	swprintf(buffer, sizeof(buffer) / sizeof(buffer[0]), L"%g", delay);
+	swprintf(buffer, sizeof(buffer) / sizeof(buffer[0]), L"%.10g", delay);
 
 	std::wstring result(buffer);
 	result += isMs ? L" ms" : L" samples";

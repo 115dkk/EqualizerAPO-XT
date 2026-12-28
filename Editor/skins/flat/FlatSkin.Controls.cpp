@@ -43,11 +43,15 @@ void FlatSkin::paintSegmentedControl(QPainter& painter, const SegmentedControlSt
 	for (const QWidget* w = dynamic_cast<const QWidget*>(painter.device()); w != nullptr && !inList;
 		w = w->parentWidget())
 		inList = w->objectName() == QLatin1String("FilterCardRow");
-	const qreal inset = inList ? qMax(0.0, (state.rect.height() - FlatPaint::listCapHeight) / 2.0) : 0.0;
-	const auto segmentRect = [&state, inset](double index) {
-			return state.segmentRect(index).adjusted(0.0, inset, 0.0, -inset);
+	// Whole pixels on both sides: in the 33 px box of the effect cards' mode
+	// switch an even split put the frame line across two rows of pixels.
+	const int spare = inList ? qMax(0, state.rect.height() - FlatPaint::listCapHeight) : 0;
+	const int insetTop = spare / 2;
+	const int insetBottom = spare - insetTop;
+	const auto segmentRect = [&state, insetTop, insetBottom](double index) {
+			return state.segmentRect(index).adjusted(0.0, insetTop, 0.0, -insetBottom);
 		};
-	const QRectF frame = QRectF(state.rect).adjusted(0.0, inset, 0.0, -inset);
+	const QRectF frame = QRectF(state.rect).adjusted(0.0, insetTop, 0.0, -insetBottom);
 	FlatPaint::box(painter, frame, QColor(tokens.card), QColor(tokens.borderStrong), FlatPaint::controlRadius);
 
 	// A cell under the pointer or the press that is not the choice takes the
@@ -90,6 +94,11 @@ void FlatSkin::paintSegmentedControl(QPainter& painter, const SegmentedControlSt
 		const QFont& font = arrival > 0.5 ? chosenFont : restFont;
 		painter.setFont(font);
 		painter.setPen(mixColor(QColor(tokens.text), onAccent, arrival));
+		// Switched off, the chosen cell's fill has faded already. Its word
+		// faded on top of that stood at 1.7:1 and could not be read; it keeps
+		// its ink, as the word on a switched-off chip does (2.9:1).
+		if (!state.enabled)
+			painter.setOpacity(FlatPaint::disabledOpacity + (1.0 - FlatPaint::disabledOpacity) * arrival);
 		painter.drawText(cell, Qt::AlignCenter,
 			QFontMetricsF(font).elidedText(state.labels.at(i), Qt::ElideRight, int(qMax(8.0, cell.width() - 6.0))));
 	}

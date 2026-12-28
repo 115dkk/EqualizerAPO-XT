@@ -30,6 +30,10 @@ class SegmentedControl : public QWidget
 public:
 	explicit SegmentedControl(QWidget* parent = nullptr);
 
+	// The space between a caption and the control below it. A part that stacks
+	// its options is taller than a value field, so its caption stands closer.
+	int captionSpacing() const;
+
 	void setLabels(const QStringList& labels);
 	const QStringList& labels() const;
 	void setCurrentIndex(int index);

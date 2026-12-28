@@ -108,9 +108,15 @@ void MatrixSkin::paintKnob(QPainter& painter, const QRect& rect, const KnobState
 		// 0 dB the gap plus this tick is the whole detent statement.
 		if (state.bipolar)
 		{
-			painter.setPen(QPen(state.enabled ? QColor(tokens.text) : QColor(trackColor), 1.0, Qt::SolidLine, Qt::FlatCap));
-			painter.drawLine(matrixRadialPoint(center, outerRadius + 1.0, 0.5),
-				matrixRadialPoint(center, outerRadius + 4.0, 0.5));
+			// Crisp (rule 7): an antialiased 1px line on the centre of an even
+			// box fell on two pixel columns at half the ink each. The mark
+			// takes the whole pixels the centre touches: two in an even box,
+			// one in an odd one.
+			const int left = qCeil(center.x() - 1.0);
+			const int right = qFloor(center.x() + 1.0);
+			const int top = qRound(center.y() - outerRadius - 4.0);
+			painter.fillRect(QRect(left, top, right - left, 3),
+				state.enabled ? QColor(tokens.text) : QColor(trackColor));
 		}
 
 		QColor bodyColor(state.enabled ? tokens.card : tokens.surface);
@@ -140,8 +146,11 @@ void MatrixSkin::paintKnob(QPainter& painter, const QRect& rect, const KnobState
 			const QRect cellRect(rect.center().x() - cellWidth / 2,
 				rect.bottom() - MatrixMetrics::knobCellHeight + 1, cellWidth, MatrixMetrics::knobCellHeight - 1);
 			painter.setFont(monoFont);
+			// On a cancelled card this copy takes the value cell's dead ink:
+			// the cell is the authority (rule 5), and at full muted ink the
+			// copy read stronger than the cell beside it.
 			if (!state.enabled)
-				painter.setPen(QColor(mutedColor));
+				painter.setPen(withAlpha(mutedColor, 140));
 			else if (state.dragging || state.hovered)
 				painter.setPen(accentColor);
 			else
@@ -290,8 +299,10 @@ void MatrixSkin::paintSegmentedControl(QPainter& painter, const SegmentedControl
 		// squeezed.
 		QFont cellFont(tokens.monoFontFamily);
 		cellFont.setPointSizeF(8.5);
+		// No added tracking: half a pixel on the mono face's whole-pixel
+		// advance put the letters at 7 and 8 px in turn, and DEEP read as
+		// "DE EP".
 		cellFont.setWeight(QFont::DemiBold);
-		cellFont.setLetterSpacing(QFont::AbsoluteSpacing, 0.5);
 		painter.setFont(cellFont);
 		const QFontMetrics cellMetrics(cellFont);
 		const auto drawLabels = [&](bool lit) {

@@ -13,20 +13,25 @@
 #include <QDrag>
 #include <QFile>
 #include <QHBoxLayout>
+#include <QInputMethodEvent>
 #include <QLabel>
 #include <QLineEdit>
 #include <QPointer>
 #include <QListWidget>
 #include <QPushButton>
+#include <QScreen>
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QScroller>
+#include <QSettings>
+#include <QShortcut>
 #include <QStyleFactory>
 #include <QStyleHints>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QTimer>
 #include <QVBoxLayout>
+#include <QWheelEvent>
 
 #include "Editor/CustomStyle.h"
 #include "Editor/FilterTable.h"
@@ -35,8 +40,13 @@
 #include "Editor/helpers/EditorSettingsStore.h"
 #include "Editor/phone/BottomSheet.h"
 #include "Editor/phone/PhoneLayout.h"
+#include "Editor/phone/PhoneScreen.h"
 #include "Editor/phone/PhonePicker.h"
 #include "Editor/phone/PhoneScroll.h"
+#include "Editor/phone/VstEditorCanvas.h"
+#include "Editor/phone/VstEditorView.h"
+#include "Editor/preview/PreviewEditorSource.h"
+#include "Editor/helpers/PointSizeDpi.h"
 #include "Editor/skins/ISkin.h"
 #include "Editor/skins/SkinThemeData.h"
 #include "Editor/widgets/AddCardRow.h"
@@ -45,6 +55,8 @@
 #include "Editor/widgets/FilterCommandCatalog.h"
 #include "Editor/widgets/FilterPickerModel.h"
 #include "Editor/widgets/FilterPickerView.h"
+#include "Editor/widgets/SegmentedControl.h"
+#include "services/settings/EditorSettings.h"
 
 namespace PhoneTouchCheck
 {
@@ -660,12 +672,22 @@ protected:
 	}
 };
 
+// A main window applies the stored skin when it is built, so a check that opens
+// one stores its skin first.
+void useSkin(const QString& skin)
+{
+	QSettings settings = EditorSettings::openStore();
+	EditorSettings::writeSkinChoice(settings, { skin, true });
+	settings.sync();
+	SkinManager::instance()->applySkin(skin, true);
+}
+
 // The main window's own card list (MainWindow::addTab) with a configuration
 // of many filters. A finger that rests on a card's header and then moves
 // scrolls the list: it neither drags the card nor holds the list still.
 void checkCardList(const QString& skin)
 {
-	SkinManager::instance()->applySkin(skin, true);
+	useSkin(skin);
 	const QString configPath = QDir(EditorSettingsStore::configDirectory()).filePath(QStringLiteral("touch-check.txt"));
 	{
 		QFile config(configPath);
@@ -720,8 +742,19 @@ void checkCardList(const QString& skin)
 		QTest::qWait(50);
 	};
 	auto header = [&]() {
-		FilterCardRow* card = nearest(&window, viewport, table->findChildren<FilterCardRow*>(), Height * 2 / 3);
-		return card != nullptr ? card->mapTo(&window, card->getHeaderRect().center()) : QPoint();
+		// The header on show nearest the lower third. A card itself can be
+		// too tall to be on show whole.
+		const QRect visible(viewport->mapTo(&window, QPoint(0, 0)), viewport->size());
+		QPoint best;
+		for (const FilterCardRow* card : table->findChildren<FilterCardRow*>())
+		{
+			const QRect area = card->getHeaderRect().translated(card->mapTo(&window, QPoint(0, 0)));
+			if (!card->isVisible() || !visible.contains(area))
+				continue;
+			if (best.isNull() || qAbs(area.center().y() - Height * 2 / 3) < qAbs(best.y() - Height * 2 / 3))
+				best = area.center();
+		}
+		return best;
 	};
 
 	{
@@ -802,6 +835,9 @@ void checkCardList(const QString& skin)
 			area->ensureWidgetVisible(addRow, 0, Height / 4);
 		QTest::qWait(QGuiApplication::styleHints()->mouseDoubleClickInterval() + 100);
 		int sheetScrolled = -1;
+		// A picker that fits in the sheet (the Matrix board) has nothing to
+		// scroll.
+		bool fits = false;
 		QString detail = QStringLiteral("the picker sheet did not open");
 		QTimer::singleShot(400, &window, [&]() {
 			const QPointer<BottomSheet> sheet = window.findChild<BottomSheet*>(QStringLiteral("FilterPickerSheet"));
@@ -826,6 +862,7 @@ void checkCardList(const QString& skin)
 			drag(&window, from, from - QPoint(0, pixels(listViewport, 25)), 8);
 			settle(listViewport);
 			sheetScrolled = listBar->value() - before;
+			fits = listBar->maximum() == 0;
 			detail = QStringLiteral("range %1 px, scrolled %2 px").arg(listBar->maximum()).arg(sheetScrolled);
 			if (sheet != nullptr)
 				sheet->dismiss();
@@ -833,7 +870,8 @@ void checkCardList(const QString& skin)
 		if (addRow != nullptr)
 			tap(&window, addRow->mapTo(&window, addRow->rect().center()));
 		QTest::qWait(300);
-		report(QStringLiteral("tap_add_then_drag_picker_%1").arg(skin), sheetScrolled > pixels(viewport, 5), detail);
+		report(QStringLiteral("tap_add_then_drag_picker_%1").arg(skin),
+			fits ? sheetScrolled == 0 : sheetScrolled > pixels(viewport, 5), detail);
 	}
 
 	// The Send card's routing board, eight channels wide: a sideways drag on it
@@ -996,12 +1034,360 @@ void checkSkinPicker(const QString& skin)
 	sheet->dismiss();
 	QTest::qWait(100);
 }
+
+// Cards with knobs and a two-way switch, in the window's own card list. A switch
+// that stacks its two words keeps the height both need, and
+// what stands beside the knob stands level with it.
+void checkSwitchCard(const QString& skin)
+{
+	const QString scenario = QStringLiteral("switch_card_%1").arg(skin);
+	useSkin(skin);
+	const QString configPath = QDir(EditorSettingsStore::configDirectory()).filePath(QStringLiteral("switch-check.txt"));
+	{
+		QFile config(configPath);
+		if (!config.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text))
+		{
+			report(scenario, false, QStringLiteral("cannot write %1").arg(configPath));
+			return;
+		}
+		config.write("BassShape: Mode=Deep Amount=30%\nFilter: ON AP Fc 900 Hz Q 0.7\n");
+	}
+	MainWindow window(QDir(EditorSettingsStore::configDirectory()), nullptr);
+	window.probe().suppressPreferenceWrites();
+	window.resize(Width, Height);
+	window.load(configPath);
+	window.show();
+	const bool exposed = QTest::qWaitForWindowExposed(&window);
+	QTest::qWait(300);
+
+	const FilterTable* table = window.probe().currentFilterTable();
+	const QList<QWidget*> blocks = table != nullptr
+		? table->findChildren<QWidget*>(QStringLiteral("EffectCardParamBlock")) : QList<QWidget*>();
+	const QList<SegmentedControl*> switches = table != nullptr
+		? table->findChildren<SegmentedControl*>() : QList<SegmentedControl*>();
+	if (!exposed || blocks.size() != 2 || switches.size() != 2)
+	{
+		report(scenario, false, QStringLiteral("no Bass shape and all-pass cards with a switch each"));
+		return;
+	}
+	bool whole = true;
+	QStringList heights;
+	for (const SegmentedControl* segments : switches)
+	{
+		const bool stacked = SkinManager::instance()->segmentedControlAxis(int(segments->labels().size())) == Qt::Vertical;
+		const int needed = segments->minimumSizeHint().height();
+		// What its block leaves of it on show, not the height it was given.
+		const int shown = qMin(segments->height(), segments->parentWidget()->height() - segments->y());
+		whole = whole && (!stacked || shown >= needed);
+		heights.append(QStringLiteral("%1 px of %2%3").arg(shown).arg(needed)
+			.arg(stacked ? QStringLiteral(" stacked") : QString()));
+	}
+	const QRect first = blocks[0]->geometry();
+	const QRect second = blocks[1]->geometry();
+	const bool sameLine = first.top() <= second.bottom() && second.top() <= first.bottom();
+	const int offset = qAbs(first.center().y() - second.center().y());
+	report(scenario, whole && (!sameLine || offset <= 1),
+		QStringLiteral("switches %1; on the knob's line %2, %3 px off its centre")
+			.arg(heights.join(QStringLiteral(", ")), yesNo(sameLine)).arg(offset));
+}
+
+// A plug-in's own editor in the phone's view (VstEditorView), over a window
+// whose list scrolls and whose Back shortcut counts. The stand-in plug-in keeps
+// what the view sends it. Its editor is 780 x 470, on this screen (ratio 2) a
+// picture of 1560 x 940; in this window it is shown at 384 / 1560, from
+// 236.3 px down in the picture's part of the view.
+struct EditorWindow
+{
+	using Input = VstEditorSource::Input;
+	QWidget window;
+	QScrollArea* list = nullptr;
+	PreviewEditorSource source;
+	int backs = 0;
+	int parameterSheets = 0;
+
+	EditorWindow()
+	{
+		window.resize(Width, Height);
+		list = new QScrollArea(&window);
+		auto* content = new QWidget;
+		content->setMinimumSize(Width - 40, 4 * Height);
+		list->setWidget(content);
+		auto* layout = new QVBoxLayout(&window);
+		layout->setContentsMargins(0, 0, 0, 0);
+		layout->addWidget(list);
+		attach(list->viewport());
+		auto* back = new QShortcut(QKeySequence(Qt::Key_Back), &window);
+		QObject::connect(back, &QShortcut::activated, back, [this]() { ++backs; });
+		window.show();
+		window.activateWindow();
+		if (!QTest::qWaitForWindowActive(&window))
+			report(QStringLiteral("editor_window"), false, QStringLiteral("the window did not become active"));
+		if (!openVstEditorPanel(&window, &source, [this]() { ++parameterSheets; }))
+			report(QStringLiteral("editor_window"), false, QStringLiteral("no view opened"));
+		source.answerOpened();
+		QTest::qWait(30);
+	}
+	EditorWindow(const EditorWindow&) = delete;
+	EditorWindow& operator=(const EditorWindow&) = delete;
+
+	VstEditorView* view() const { return window.findChild<VstEditorView*>(); }
+	VstEditorCanvas* canvas() const { return window.findChild<VstEditorCanvas*>(); }
+	// A point of the picture's part of the view, in the window.
+	QPoint at(int x, int y) const { return canvas()->mapTo(&window, QPoint(x, y)); }
+	QTest::QTouchEventWidgetSequence fingers() { return QTest::touchEvent(&window, touchscreen); }
+	void key(Qt::Key key) { QTest::keyClick(window.windowHandle(), key); }
+	void press(const char* name)
+	{
+		if (auto* button = window.findChild<QAbstractButton*>(QString::fromLatin1(name)))
+			button->click();
+	}
+
+	// What was sent since the last call, as words: "move 1,2", "down 1,2 0".
+	QString takeSent()
+	{
+		QStringList words;
+		for (const PreviewEditorSource::Sent& sent : source.sent)
+		{
+			const QString where = QStringLiteral("%1,%2").arg(sent.at.x()).arg(sent.at.y());
+			switch (sent.input)
+			{
+			case Input::PointerMove: words.append(QStringLiteral("move ") + where); break;
+			case Input::PointerDown: words.append(QStringLiteral("down %1 %2").arg(where).arg(sent.value)); break;
+			case Input::PointerUp: words.append(QStringLiteral("up %1 %2").arg(where).arg(sent.value)); break;
+			case Input::Wheel: words.append(QStringLiteral("wheel %1 %2").arg(where).arg(sent.value)); break;
+			case Input::KeyDown: words.append(QStringLiteral("key %1").arg(sent.value)); break;
+			case Input::KeyUp: words.append(QStringLiteral("keyup %1").arg(sent.value)); break;
+			case Input::Text: words.append(QStringLiteral("text %1").arg(sent.value)); break;
+			}
+		}
+		source.sent.clear();
+		return words.join(QStringLiteral("; "));
+	}
+	void expectSent(const char* scenario, const char* expected)
+	{
+		const QString sent = takeSent();
+		report(QString::fromLatin1(scenario), sent == QLatin1String(expected),
+			QStringLiteral("sent [%1]%2").arg(sent, sent == QLatin1String(expected) ? QString()
+				: QStringLiteral(", expected [%1]").arg(QLatin1String(expected))));
+	}
+	// The canvas pixel in the middle of the view.
+	QPointF middle() const
+	{
+		const VstEditorViewport::Point centre
+			= canvas()->picturePlace().toCanvas({ canvas()->width() / 2.0, canvas()->height() / 2.0 });
+		return QPointF(centre.x, centre.y);
+	}
+	// Two fingers come down on the middle of the view and move apart.
+	void spread(int from, int to)
+	{
+		const QPoint centre = at(canvas()->width() / 2, canvas()->height() / 2);
+		fingers().press(0, centre - QPoint(from, 0), &window).press(1, centre + QPoint(from, 0), &window);
+		for (int step = 1; step <= 8; ++step)
+		{
+			const QPoint reach(from + (to - from) * step / 8, 0);
+			fingers().move(0, centre - reach, &window).move(1, centre + reach, &window);
+			QTest::qWait(StepMs);
+		}
+		// One finger after the other, the second one moving meanwhile.
+		fingers().release(0, centre - QPoint(to, 0), &window).stationary(1);
+		fingers().move(1, centre + QPoint(to, 40), &window);
+		fingers().release(1, centre + QPoint(to, 40), &window);
+	}
+};
+
+void checkEditorPointer()
+{
+	EditorWindow editor;
+	report(QStringLiteral("editor_scale"), editor.source.startedAt == 2.0,
+		QStringLiteral("asked for scale %1 on a screen of ratio 2").arg(editor.source.startedAt));
+	{
+		press(&editor.window, editor.at(200, 360));
+		lift(&editor.window, editor.at(200, 360));
+		editor.expectSent("editor_tap", "move 812,502; down 812,502 0; up 812,502 0");
+	}
+	{
+		// The knob turns from where the finger landed, and on past the
+		// editor's upper edge.
+		press(&editor.window, editor.at(200, 360));
+		move(&editor.window, editor.at(240, 380));
+		move(&editor.window, editor.at(240, 10));
+		lift(&editor.window, editor.at(240, 10));
+		editor.expectSent("editor_drag", "move 812,502; down 812,502 0; move 975,583; move 975,-920; up 975,-920 0");
+	}
+	{
+		// A finger that rests presses without lifting.
+		press(&editor.window, editor.at(200, 360));
+		const bool pressed = QTest::qWaitFor([&]() { return editor.source.sent.size() >= 2; }, 20000);
+		editor.expectSent("editor_rest_presses", "move 812,502; down 812,502 0");
+		lift(&editor.window, editor.at(200, 360));
+		editor.expectSent("editor_rest_lifts", pressed ? "up 812,502 0" : "a press first");
+	}
+	{
+		// A second finger during a drag lets the button go before anything
+		// else, and neither finger turns the knob from then on.
+		press(&editor.window, editor.at(200, 360));
+		move(&editor.window, editor.at(240, 380));
+		editor.fingers().stationary(0).press(1, editor.at(100, 300), &editor.window);
+		editor.expectSent("editor_second_finger_releases", "move 812,502; down 812,502 0; move 975,583; up 975,583 0");
+		editor.fingers().move(0, editor.at(260, 400), &editor.window).move(1, editor.at(60, 260), &editor.window);
+		editor.fingers().release(1, editor.at(60, 260), &editor.window).stationary(0);
+		move(&editor.window, editor.at(300, 420));
+		lift(&editor.window, editor.at(300, 420));
+		editor.expectSent("editor_nothing_until_lifted", "");
+		editor.press("VstEditorFitButton");
+	}
+	{
+		editor.fingers().press(0, editor.at(180, 360), &editor.window).press(1, editor.at(220, 360), &editor.window);
+		editor.fingers().release(0, editor.at(180, 360), &editor.window).release(1, editor.at(220, 360), &editor.window);
+		editor.expectSent("editor_two_finger_tap", "move 812,502; down 812,502 1; up 812,502 1");
+	}
+	{
+		QTest::mouseClick(editor.window.windowHandle(), Qt::RightButton, {}, editor.at(200, 360));
+		QWheelEvent wheel(QPointF(200, 360), editor.canvas()->mapToGlobal(QPointF(200, 360)), QPoint(), QPoint(0, 120),
+			Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+		QCoreApplication::sendEvent(editor.canvas(), &wheel);
+		const QString sent = editor.takeSent();
+		report(QStringLiteral("editor_mouse"),
+			sent.endsWith(QLatin1String("move 812,502; down 812,502 1; up 812,502 1; wheel 812,502 120")),
+			QStringLiteral("sent [%1]").arg(sent));
+	}
+	const int scrolled = editor.list->verticalScrollBar()->value();
+	report(QStringLiteral("editor_keeps_list_still"), scrolled == 0, QStringLiteral("the list under it scrolled %1 px").arg(scrolled));
+}
+
+void checkEditorZoom()
+{
+	EditorWindow editor;
+	auto* fit = editor.window.findChild<QAbstractButton*>(QStringLiteral("VstEditorFitButton"));
+	const bool hidden = fit != nullptr && !fit->isVisible();
+	const double fitted = editor.canvas()->picturePlace().scale();
+	const QPointF before = editor.middle();
+	editor.spread(40, 120);
+	const double zoomed = editor.canvas()->picturePlace().scale();
+	const double drift = (editor.middle() - before).manhattanLength();
+	editor.expectSent("editor_pinch_sends_nothing", "");
+	report(QStringLiteral("editor_pinch_zooms"), zoomed > 1.9 * fitted && drift < 1 && hidden && fit->isVisible(),
+		QStringLiteral("scale %1 -> %2, middle moved %3 canvas px, fit button %4 -> %5").arg(fitted).arg(zoomed).arg(drift)
+			.arg(hidden ? QStringLiteral("hidden") : QStringLiteral("shown"),
+				fit != nullptr && fit->isVisible() ? QStringLiteral("shown") : QStringLiteral("hidden")));
+	{
+		// The phone turned on its side. The editor, wider than tall, asked for
+		// it as soon as its size was known.
+		report(QStringLiteral("editor_asks_for_landscape"), PhoneScreen::landscapeHeld(), QString());
+		editor.window.resize(Height, Width);
+		QTest::qWait(30);
+		const double moved = (editor.middle() - before).manhattanLength();
+		const double scale = editor.canvas()->picturePlace().scale();
+		report(QStringLiteral("editor_turn_keeps_middle"), moved < 1 && scale == zoomed,
+			QStringLiteral("middle moved %1 canvas px, scale %2").arg(moved).arg(scale));
+	}
+	if (fit != nullptr)
+		fit->click();
+	report(QStringLiteral("editor_fit_button"), editor.canvas()->fitted() && fit != nullptr && !fit->isVisible(),
+		QStringLiteral("scale %1").arg(editor.canvas()->picturePlace().scale()));
+	{
+		// On its side the picture fills the height, and the room list drops
+		// past the lower edge. The picture waits for the finger to lift, shows
+		// the list's end, and comes back when the list closes.
+		const VstEditorViewport& place = editor.canvas()->picturePlace();
+		press(&editor.window, editor.at(int(place.offset().x + 630 * place.scale()), int(381 * place.scale())));
+		const bool pressed = QTest::qWaitFor([&]() { return editor.source.sent.size() >= 2; }, 20000);
+		editor.source.showMenu(true);
+		const double held = place.offset().y;
+		lift(&editor.window, editor.at(int(place.offset().x + 630 * place.scale()), int(381 * place.scale())));
+		const double shown = place.offset().y;
+		const double end = shown + editor.source.canvas().height() * place.scale();
+		editor.source.showMenu(false);
+		const double after = place.offset().y;
+		report(QStringLiteral("editor_menu_comes_into_view"),
+			pressed && held == 0 && shown < 0 && qAbs(end - editor.canvas()->height()) < 1 && after == 0 && editor.canvas()->fitted(),
+			QStringLiteral("picture at %1 px while held, %2 px with the list (its end at %3 of %4 px), %5 px after").arg(held)
+				.arg(shown).arg(end).arg(editor.canvas()->height()).arg(after));
+	}
+}
+
+void checkEditorKeys()
+{
+	EditorWindow editor;
+	editor.key(Qt::Key_A);
+	editor.expectSent("editor_keys_wait_for_keyboard", "");
+	editor.press("VstEditorKeyboardButton");
+	{
+		QInputMethodEvent commit;
+		commit.setCommitString(QStringLiteral("aB\n"));
+		QCoreApplication::sendEvent(editor.canvas(), &commit);
+		editor.expectSent("editor_committed_text", "text 97; text 66; key 13; keyup 13");
+		QInputMethodEvent erase;
+		erase.setCommitString(QString(), -2, 2);
+		QCoreApplication::sendEvent(editor.canvas(), &erase);
+		editor.expectSent("editor_keyboard_erases", "key 8; keyup 8; key 8; keyup 8");
+	}
+	for (const Qt::Key key : { Qt::Key_Backspace, Qt::Key_Tab, Qt::Key_Escape, Qt::Key_Left, Qt::Key_Delete })
+		editor.key(key);
+	editor.expectSent("editor_keys", "key 8; keyup 8; key 9; keyup 9; key 27; keyup 27; key 37; keyup 37; key 46; keyup 46");
+
+	// Back: the keyboard, then the view, and never the window under it.
+	editor.key(Qt::Key_Back);
+	const bool stays = editor.view() != nullptr && !editor.canvas()->keyboard();
+	editor.key(Qt::Key_Back);
+	QTest::qWait(30);
+	const bool gone = editor.view() == nullptr;
+	report(QStringLiteral("editor_gives_screen_back"), !PhoneScreen::landscapeHeld(), QString());
+	report(QStringLiteral("editor_back"), stays && gone && editor.source.stops == 1 && editor.backs == 0,
+		QStringLiteral("first Back keeps the view %1, second closes it %2, stopped %3 times, window saw Back %4 times")
+			.arg(yesNo(stays), yesNo(gone)).arg(editor.source.stops).arg(editor.backs));
+	editor.key(Qt::Key_Back);
+	report(QStringLiteral("editor_back_returns_to_window"), editor.backs == 1,
+		QStringLiteral("window saw Back %1 times").arg(editor.backs));
+}
+
+void checkEditorEnds()
+{
+	{
+		EditorWindow editor;
+		// A sheet over the view hands the focus on when it closes; Back then
+		// still closes the view.
+		auto* sheet = new BottomSheet(&editor.window);
+		sheet->addRow(QStringLiteral("Row"), nullptr);
+		sheet->open();
+		QTest::qWait(30);
+		editor.key(Qt::Key_Back);
+		QTest::qWait(30);
+		const bool stays = editor.view() != nullptr;
+		editor.key(Qt::Key_Back);
+		QTest::qWait(30);
+		report(QStringLiteral("editor_back_after_sheet"), stays && editor.view() == nullptr && editor.backs == 0,
+			QStringLiteral("the sheet's Back keeps the view %1, the next closes it %2, window saw Back %3 times")
+				.arg(yesNo(stays), yesNo(editor.view() == nullptr)).arg(editor.backs));
+	}
+	{
+		EditorWindow editor;
+		editor.source.answerFailed(QStringLiteral("The plug-in stopped."));
+		editor.press("VstEditorOnwardButton");
+		press(&editor.window, editor.at(200, 100));
+		lift(&editor.window, editor.at(200, 100));
+		report(QStringLiteral("editor_failed"), editor.parameterSheets == 1 && editor.takeSent().isEmpty(),
+			QStringLiteral("parameters opened %1 times").arg(editor.parameterSheets));
+	}
+	{
+		EditorWindow editor;
+		editor.source.answerClosed();
+		QTest::qWait(30);
+		report(QStringLiteral("editor_closed_by_source"), editor.view() == nullptr && editor.source.stops == 0,
+			QStringLiteral("view gone %1, source called %2 times").arg(yesNo(editor.view() == nullptr)).arg(editor.source.stops));
+	}
+}
 }
 
 int run(const QStringList& arguments)
 {
 	touchGesture = arguments.contains(QStringLiteral("--touch-gesture"));
 	PhoneLayout::setPreviewActive(true);
+	// The device's point-size fix, as --phone-shots applies it: without it the
+	// text, and every control sized from it, is smaller than on a phone.
+	if (const QScreen* screen = QGuiApplication::primaryScreen();
+		screen != nullptr && qRound(screen->logicalDotsPerInchY()) != 96)
+		PointSizeDpi::install(*static_cast<QApplication*>(QCoreApplication::instance()));
 
 	QTemporaryDir temporary;
 	if (!temporary.isValid())
@@ -1028,6 +1414,12 @@ int run(const QStringList& arguments)
 		checkSkinPicker(QString::fromLatin1(skin));
 	for (const char* skin : { "flat", "matrix" })
 		checkCardList(QString::fromLatin1(skin));
+	for (const char* skin : { "flat", "rack", "studio", "minimal", "matrix" })
+		checkSwitchCard(QString::fromLatin1(skin));
+	checkEditorPointer();
+	checkEditorZoom();
+	checkEditorKeys();
+	checkEditorEnds();
 	std::printf("PHONE_TOUCH drag start %d px, press delay %d ms\n",
 		qRound(QGuiApplication::primaryScreen()->physicalDotsPerInchY() * PhoneScroll::DragStartMeters / 0.0254),
 		int(PhoneScroll::PressDelaySeconds * 1000));

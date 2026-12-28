@@ -12,6 +12,8 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 
+struct IAudioSessionManager2;
+
 namespace eapo::host
 {
 	// The audio sessions of one playback endpoint, seen from the host's MTA
@@ -26,11 +28,12 @@ namespace eapo::host
 		AppSessions& operator=(const AppSessions&) = delete;
 
 		HRESULT open(const std::wstring& endpointGuid);
+		HRESULT open(IAudioSessionManager2* manager);
 		HANDLE changed() const noexcept; // auto-reset; set on session creation and on any state change
-		// Re-enumerates the sessions, registers state notifications on any it
-		// has not seen, and reports whether one owned by another process is
-		// active. A session whose process id cannot be read counts as another
-		// process's. Failures return the HRESULT and leave otherActive false.
+		// Reports whether a session owned by another process is active, taking in
+		// the sessions created since the last call. A session whose process id
+		// cannot be read counts as another process's. Failures return the HRESULT
+		// and leave active false.
 		HRESULT otherActive(bool& active);
 
 	private:

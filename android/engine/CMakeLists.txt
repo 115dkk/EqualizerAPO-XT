@@ -26,8 +26,12 @@ endif()
 set(EAPO_ENGINE_SOURCES
     ${EAPO_ROOT}/asio/RateConverter.cpp
     ${EAPO_ROOT}/asio/RateConverter.h
+    ${EAPO_ROOT}/audio/ChannelPairs.cpp
     ${EAPO_ROOT}/audio/ChannelLayout.cpp
     ${EAPO_ROOT}/dsp/DelayLine.cpp
+    ${EAPO_ROOT}/dsp/FractionalDelay.cpp
+    ${EAPO_ROOT}/dsp/KaiserWindow.cpp
+    ${EAPO_ROOT}/dsp/SilentChannels.cpp
     ${EAPO_ROOT}/dsp/IrRateConversion.cpp
     ${EAPO_ROOT}/dsp/IrRateConversion.h
     ${EAPO_ROOT}/dsp/FftwPlanningPolicyPosix.cpp
@@ -69,6 +73,15 @@ set(EAPO_ENGINE_SOURCES
     ${EAPO_ROOT}/filters/HilbertCommand.cpp
     ${EAPO_ROOT}/filters/HilbertFilter.cpp
     ${EAPO_ROOT}/filters/HilbertFilterFactory.cpp
+    ${EAPO_ROOT}/filters/EffectCommands.cpp
+    ${EAPO_ROOT}/filters/EffectFilterFactory.cpp
+    ${EAPO_ROOT}/filters/ToneEffectFilter.cpp
+    ${EAPO_ROOT}/filters/HarmonicsFilter.cpp
+    ${EAPO_ROOT}/filters/StereoWidthFilter.cpp
+    ${EAPO_ROOT}/filters/effects/EffectDesign.cpp
+    ${EAPO_ROOT}/filters/effects/ParallelTone.cpp
+    ${EAPO_ROOT}/filters/effects/HarmonicsProcessor.cpp
+    ${EAPO_ROOT}/filters/effects/HalfBand.cpp
     ${EAPO_ROOT}/filters/VelvetCommand.cpp
     ${EAPO_ROOT}/filters/VelvetFilter.cpp
     ${EAPO_ROOT}/filters/VelvetFilterFactory.cpp
@@ -318,12 +331,16 @@ set(HYBRID_CONV_TEST_SOURCES
     ${EAPO_ROOT}/Tests/HybridConvTests/CopyCommandTests.cpp
     ${EAPO_ROOT}/Tests/HybridConvTests/SendCommandTests.cpp
     ${EAPO_ROOT}/Tests/HybridConvTests/DelayCommandTests.cpp
+    ${EAPO_ROOT}/Tests/HybridConvTests/DelayFilterTests.cpp
     ${EAPO_ROOT}/Tests/HybridConvTests/DeviceCommandTests.cpp
     ${EAPO_ROOT}/Tests/HybridConvTests/ExpressionCommandTests.cpp
+    ${EAPO_ROOT}/Tests/HybridConvTests/EffectCommandTests.cpp
+    ${EAPO_ROOT}/Tests/HybridConvTests/EffectFilterTests.cpp
     ${EAPO_ROOT}/Tests/HybridConvTests/FilterFactoryRegistryTests.cpp
     ${EAPO_ROOT}/Tests/HybridConvTests/GraphicEQCommandTests.cpp
     ${EAPO_ROOT}/Tests/HybridConvTests/HilbertVelvetTests.cpp
     ${EAPO_ROOT}/Tests/HybridConvTests/DitherTests.cpp
+    ${EAPO_ROOT}/Tests/HybridConvTests/SilentChannelTests.cpp
     ${EAPO_ROOT}/Tests/HybridConvTests/IfCommandTests.cpp
     ${EAPO_ROOT}/Tests/HybridConvTests/IIRCommandTests.cpp
     ${EAPO_ROOT}/Tests/HybridConvTests/IncludeCommandTests.cpp
@@ -350,6 +367,7 @@ set(ENGINE_ORCHESTRATION_TEST_SOURCES
     ${EAPO_ROOT}/Tests/EngineOrchestrationTests/EngineOrchestrationTests.cpp
     ${EAPO_ROOT}/Tests/EngineOrchestrationTests/EngineRoutingTests.cpp
     ${EAPO_ROOT}/Tests/EngineOrchestrationTests/DitherEngineTests.cpp
+    ${EAPO_ROOT}/Tests/EngineOrchestrationTests/SilentChannelEngineTests.cpp
     ${EAPO_ROOT}/Tests/EngineOrchestrationTests/BlockTimingTests.cpp
     ${EAPO_ROOT}/Tests/EngineOrchestrationTests/FanOutGovernorTests.cpp
     ${EAPO_ROOT}/Tests/EngineOrchestrationTests/NewChannelTests.cpp
@@ -372,7 +390,9 @@ eapo_android_test(QuantumAdapterTests
 target_compile_definitions(QuantumAdapterTests PRIVATE EAPO_QUANTUM_ADAPTER_TEST_MAIN)
 
 add_executable(EditWireTests
-    ${EAPO_ROOT}/Tests/WineHostTests/EditWireTests.cpp)
+    ${EAPO_ROOT}/Editor/widgets/cards/VstEditorExchange.cpp
+    ${EAPO_ROOT}/Tests/WineHostTests/EditWireTests.cpp
+    ${EAPO_ROOT}/Tests/WineHostTests/VstEditorExchangeTests.cpp)
 target_compile_options(EditWireTests PRIVATE -Wall -Wextra
     -include ${EAPO_ROOT}/Tests/AndroidTestCompat.h)
 target_include_directories(EditWireTests PRIVATE ${CMAKE_CURRENT_LIST_DIR}/compat ${EAPO_ROOT})

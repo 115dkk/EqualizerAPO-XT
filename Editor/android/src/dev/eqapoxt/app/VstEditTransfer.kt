@@ -12,6 +12,9 @@ internal object VstEditTransfer {
     const val pluginFailed = 3
     const val unsupported = 4
 
+    /** The desktop of the VST runtime, 2560x1600 at 4 bytes a pixel. Memory is only committed when touched. */
+    const val panelPictureBytes = 2560 * 1600 * 4
+
     private val requestName = Regex(
         "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\\.txt",
     )
@@ -23,6 +26,9 @@ internal object VstEditTransfer {
     fun newReplyName(): String = "${UUID.randomUUID()}.bin"
     fun isRequestName(name: String): Boolean = requestName.matches(name)
     fun isReplyName(name: String): Boolean = replyName.matches(name)
+
+    /** The range of EditWire.h; false for a NaN. */
+    fun isPanelScale(scale: Double): Boolean = scale in 0.5..4.0
 
     fun failure(status: Int, message: String): ByteArray {
         val text = message.toByteArray(Charsets.UTF_16LE)
@@ -38,5 +44,25 @@ internal object VstEditTransfer {
         var result = 0
         for (index in 0 until 4) result = result or ((reply[index].toInt() and 255) shl (index * 8))
         return result
+    }
+}
+
+/** The mapped picture of each open panel. [unmap] runs once for every mapping handed over. */
+internal class VstPanelPictures<T : Any>(private val unmap: (T) -> Unit) {
+    private val pictures = HashMap<Long, T>()
+
+    @Synchronized fun put(handle: Long, picture: T) {
+        release(handle)
+        pictures[handle] = picture
+    }
+
+    @Synchronized operator fun get(handle: Long): T? = pictures[handle]
+
+    @Synchronized fun release(handle: Long) {
+        pictures.remove(handle)?.let(unmap)
+    }
+
+    @Synchronized fun retain(isOpen: (Long) -> Boolean) {
+        for (handle in pictures.keys.toList()) if (!isOpen(handle)) release(handle)
     }
 }

@@ -185,6 +185,10 @@ public:
 	// subwoofer editor, the VST options menu) are not shown. A skin with a
 	// phone arrangement of its own overrides this.
 	virtual void setPhoneWidth(bool phoneWidth);
+	// The plug-in's own editor opens on the phone (Editor/phone/VstEditorView),
+	// so the phone arrangement shows the OpenPanel action after all. Takes
+	// effect with the next setState.
+	void setPhonePanelOffered(bool offered);
 
 	// Stores the state, lets the subclass apply it, and re-evaluates QSS
 	// against the refreshed dynamic properties (refKind/refMissing/
@@ -247,4 +251,5 @@ private:
 	QLabel* phoneBadge = nullptr;
 	QLabel* phoneDetail = nullptr;
 	QWidget* phoneActions = nullptr;
+	bool phonePanelOffered = false;
 };

@@ -772,6 +772,7 @@ ULONG EqualizerAPO::NonDelegatingRelease()
 	const LONG remaining = InterlockedDecrement(&refCount);
 	if (remaining == 0)
 	{
+		// COM only, and not a pattern to copy: docs/CodeRules.md, section 2.
 		delete this;
 		return 0;
 	}

@@ -1,8 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The VST parameter-edit pipe, compiled by the engine host and its integration tests. -->
+<!-- The VST edit pipe with the plug-in UI thread and editor panel behind it, compiled by the engine host and its integration tests. -->
 <Project>
   <ItemGroup>
     <ClInclude Include="$(MSBuildThisFileDirectory)HostEditServer.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)HostUiThread.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)HostPanel.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)VBlankWait.h" />
     <ClCompile Include="$(MSBuildThisFileDirectory)HostEditServer.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)HostUiThread.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)HostPanel.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)VBlankWait.cpp" />
   </ItemGroup>
 </Project>

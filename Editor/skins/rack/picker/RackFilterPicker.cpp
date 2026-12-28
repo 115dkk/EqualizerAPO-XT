@@ -249,6 +249,11 @@ void RackFilterPickerView::galleryShowcase(GalleryShowcase kind)
 		searchEdit->setText(QStringLiteral("CONTROL"));
 		return;
 	}
+	if (kind == GalleryShowcase::EffectsSearch)
+	{
+		searchEdit->setText(effectsSectionName());
+		return;
+	}
 	if (kind == GalleryShowcase::EmptySearch)
 	{
 		// A query no module matches: the LCD keeps the dead search term and

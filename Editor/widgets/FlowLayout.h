@@ -27,6 +27,10 @@ public:
 	explicit FlowLayout(int margin = 0, int hSpacing = 6, int vSpacing = 6);
 	~FlowLayout() override;
 
+	// Centres each item in the height of its line, as a QHBoxLayout does,
+	// instead of hanging it from the line's top.
+	void setLinesCentred(bool centred);
+
 	void addItem(QLayoutItem* item) override;
 	int horizontalSpacing() const;
 	int verticalSpacing() const;
@@ -42,9 +46,11 @@ public:
 
 private:
 	int doLayout(const QRect& rect, bool testOnly) const;
+	void placeLine(int first, int last, int x, int y, int lineHeight) const;
 	int smartSpacing(QStyle::PixelMetric pm) const;
 
 	QList<QLayoutItem*> itemList;
 	int m_hSpace;
 	int m_vSpace;
+	bool m_linesCentred = false;
 };

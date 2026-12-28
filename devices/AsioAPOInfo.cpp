@@ -96,7 +96,7 @@ unsigned AsioAPOInfo::getSampleRate() const
 
 unsigned long AsioAPOInfo::getChannelMask() const
 {
-	return channelCount == 0 ? 0 : ChannelLayout::getDefaultChannelMask(static_cast<int>(channelCount));
+	return static_cast<unsigned long>(ChannelLayout::getAsioChannelMask(static_cast<int>(channelCount)));
 }
 
 bool AsioAPOInfo::isInput() const

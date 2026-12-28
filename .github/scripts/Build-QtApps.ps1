@@ -116,7 +116,12 @@ function Build-QtProject([string] $name, [string] $project) {
         if ($LASTEXITCODE -ne 0) { throw "$name build failed" }
         $exe = "release\$name.exe"
         if (-not (Test-Path $exe)) { throw "$name executable was not produced" }
-        & $windeployqt $exe --release --no-opengl-sw
+        # Qt6Gui loads the D3D and DXC shader compilers by name, and only when
+        # something renders through QRhi on Direct3D. These widget apps paint
+        # with the raster engine, so the three DLLs (9 MB of every installer)
+        # would never be loaded. An app that starts using QRhi, QRhiWidget
+        # or Qt Quick has to revisit these two switches.
+        & $windeployqt $exe --release --no-opengl-sw --no-system-d3d-compiler --no-system-dxc-compiler
         if ($LASTEXITCODE -ne 0) { throw "$name windeployqt failed" }
         if (-not (Test-Path "release\platforms\qwindows.dll")) {
             throw "$name deployment is missing platforms\qwindows.dll"

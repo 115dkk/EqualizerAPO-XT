@@ -52,6 +52,11 @@ enum class FilterCardKind
 	Loudness,
 	SubwooferRouting,
 	SpatialObjects,
+	Contour,
+	BassShape,
+	TrebleLift,
+	Harmonics,
+	StereoWidth,
 	If,
 	Eval,
 };
@@ -91,6 +96,11 @@ inline constexpr auto filterCardKindNames()
 		{ FilterCardKind::Loudness, "loudness" },
 		{ FilterCardKind::SubwooferRouting, "subwooferrouting" },
 		{ FilterCardKind::SpatialObjects, "spatialobjects" },
+		{ FilterCardKind::Contour, "contour" },
+		{ FilterCardKind::BassShape, "bassshape" },
+		{ FilterCardKind::TrebleLift, "treblelift" },
+		{ FilterCardKind::Harmonics, "harmonics" },
+		{ FilterCardKind::StereoWidth, "stereowidth" },
 		{ FilterCardKind::If, "if" },
 		{ FilterCardKind::Eval, "eval" },
 	});

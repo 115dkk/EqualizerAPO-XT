@@ -79,6 +79,16 @@ const QString& FilterPickerView::pickerQuery() const
 	return pickerModel.query();
 }
 
+QString FilterPickerView::effectsSectionName() const
+{
+	for (const FilterPickerEntry& entry : pickerEntries())
+	{
+		if (entry.line.startsWith(QLatin1String("Contour:")) && !entry.path.isEmpty())
+			return entry.path.last();
+	}
+	return QString();
+}
+
 void FilterPickerView::setPickerQuery(const QString& query)
 {
 	pickerModel.setQuery(query);

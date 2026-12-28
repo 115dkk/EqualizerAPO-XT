@@ -130,6 +130,26 @@ ValueScrubBox::ValueScrubBox(QWidget* parent)
 	new ValueScrubController(this);
 }
 
+void ValueScrubBox::setMinimumDecimals(int decimals)
+{
+	minimumDecimals = decimals;
+	// The size hint and the text both depend on it.
+	setDecimals(this->decimals());
+}
+
+QString ValueScrubBox::textFromValue(double value) const
+{
+	QString text = QDoubleSpinBox::textFromValue(value);
+	if (minimumDecimals < 0)
+		return text;
+	int shown = decimals();
+	for (; shown > minimumDecimals && text.endsWith(locale().zeroDigit()); --shown)
+		text.chop(locale().zeroDigit().size());
+	if (shown == 0 && decimals() > 0)
+		text.chop(locale().decimalPoint().size());
+	return text;
+}
+
 ValueScrubIntBox::ValueScrubIntBox(QWidget* parent)
 	: QSpinBox(parent)
 {

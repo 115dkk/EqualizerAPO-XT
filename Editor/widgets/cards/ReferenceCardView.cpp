@@ -141,8 +141,8 @@ void ReferenceCardView::setPhoneWidth(bool phoneWidth)
 	badgeLayout->addWidget(phoneBadge, 0, Qt::AlignVCenter);
 	actions->addWidget(badgeSlot);
 	// Display order, as the hosts registered them.
-	const ActionRole order[] = { ActionRole::Parameters, ActionRole::Browse, ActionRole::OpenTarget, ActionRole::Import,
-		ActionRole::EditPath, ActionRole::Preset, ActionRole::OpenPanel, ActionRole::Options };
+	const ActionRole order[] = { ActionRole::OpenPanel, ActionRole::Parameters, ActionRole::Browse, ActionRole::OpenTarget,
+		ActionRole::Import, ActionRole::EditPath, ActionRole::Preset, ActionRole::Options };
 	for (const ActionRole role : order)
 	{
 		QAbstractButton* button = actionButton(role);
@@ -184,6 +184,11 @@ void ReferenceCardView::setPhoneWidth(bool phoneWidth)
 	if (stack->currentWidget() != pathEdit)
 		stack->setCurrentWidget(phonePage);
 	updatePhonePage();
+}
+
+void ReferenceCardView::setPhonePanelOffered(bool offered)
+{
+	phonePanelOffered = offered;
 }
 
 void ReferenceCardView::dressPhoneAction(QAbstractButton* button)
@@ -231,12 +236,12 @@ void ReferenceCardView::updatePhonePage()
 			? tokens.danger : tokens.mutedText));
 
 	// No plug-in window and no subwoofer editor window fit a phone, and the
-	// options menu only switches the panel's embedding.
-	for (const ActionRole role : { ActionRole::OpenPanel, ActionRole::Options })
-	{
-		if (QAbstractButton* button = actionButton(role))
-			button->hide();
-	}
+	// options menu only switches the panel's embedding. A panel the phone has
+	// a view of its own for stays on offer (setPhonePanelOffered).
+	if (QAbstractButton* button = actionButton(ActionRole::Options))
+		button->hide();
+	if (QAbstractButton* button = actionButton(ActionRole::OpenPanel))
+		button->setVisible(phonePanelOffered);
 }
 
 QWidget* ReferenceCardView::restingPage() const

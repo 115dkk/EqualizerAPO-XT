@@ -14,6 +14,194 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.118.1 — 2026-12-28
+
+- **A `GraphicEQ:` line with a point at 0 Hz no longer breaks the sound.** The
+  curve is drawn on a logarithmic frequency axis, where 0 Hz has no place, and
+  such a point made the whole output invalid. It is now left out, like other
+  values the line cannot use, and the remaining points apply.
+  ([#703](https://github.com/115dkk/EqualizerAPO-XT/pull/703))
+
+## v2.118.0 — 2026-12-27
+
+- **Outputs you do not use cost almost no CPU time.** On an audio interface with
+  20 outputs that plays on six, every filter also computed the 14 silent ones. A
+  channel that carries exact silence is now skipped by the convolutions,
+  GraphicEQ, the parametric and IIR filters, the effects, Velvet, loudness
+  correction and fractional delays. In that situation a GraphicEQ costs about a
+  third of what it did, and you no longer need a `Channel:` line to keep a
+  convolution off the unused outputs. The sound does not change: reverb tails
+  are computed to their last sample.
+  ([#696](https://github.com/115dkk/EqualizerAPO-XT/issues/696),
+  [#702](https://github.com/115dkk/EqualizerAPO-XT/pull/702))
+
+## v2.117.1 — 2026-12-27
+
+- **No more warning about the Windows audio service on an ASIO-only PC.** With
+  the service turned off, the Editor said at every start that sound will not
+  play until it is started. That is not true when Equalizer APO is installed
+  only on ASIO drivers, which play without the service, so the message no longer
+  appears there. It still does when any Windows device has Equalizer APO.
+  ([#696](https://github.com/115dkk/EqualizerAPO-XT/issues/696),
+  [#701](https://github.com/115dkk/EqualizerAPO-XT/pull/701))
+
+## v2.117.0 — 2026-12-27
+
+- **`Delay` no longer rounds to a whole sample.** In an active crossover two
+  bands could end up a full sample apart, which at 44.1 kHz is 41 degrees at
+  5 kHz. A delay between two samples, such as `Delay: 1.0227 ms` or
+  `Delay: 100.5 samples`, now comes out as written, and the Delay card accepts
+  the extra decimals. Delays that are a whole number of samples change nothing
+  in the signal, as before. A delay under 11 samples (0.25 ms at 44.1 kHz) is
+  too short for this and is still rounded; in a crossover, add the same 1 ms to
+  every channel. A value typed on a card with a decimal comma and three digits,
+  such as `1,023`, is no longer read as 1023.
+  ([#698](https://github.com/115dkk/EqualizerAPO-XT/issues/698),
+  [#700](https://github.com/115dkk/EqualizerAPO-XT/pull/700))
+
+## v2.116.1 — 2026-12-26
+
+- **Dither uses much less CPU, above all on interfaces with many outputs.** The
+  dither ran on every output of the device, so on a 20-output ASIO interface
+  that plays on six, the 14 unused outputs cost as much as the others and
+  carried a faint dither noise. Outputs with nothing on them are now skipped and
+  stay exactly silent. `NJAD`, `Naturalize` and `TPDF` also take about half the
+  time they did, and the sound of the outputs you use does not change.
+  ([#696](https://github.com/115dkk/EqualizerAPO-XT/issues/696),
+  [#699](https://github.com/115dkk/EqualizerAPO-XT/pull/699))
+
+## v2.116.0 — 2026-12-25
+
+- **Channel names now work on ASIO interfaces with many channels.** On an
+  interface with more than 8 channels, a line such as `Copy: C=L LFE=R SL=L SR=R`
+  copied nothing, because its channels could only be called `1`, `2`, `3` and so
+  on. The first six are now also `L R C LFE SL SR`, in the order a 5.1 device
+  has them, and numbers keep working. Lines such as `Channel: L`, which these
+  interfaces used to skip, now take effect there too. If your configuration made up a channel of
+  its own with one of these names, such as `Copy: C=1+2`, it now writes to the
+  real output; give the made-up channel another name.
+  ([#696](https://github.com/115dkk/EqualizerAPO-XT/issues/696),
+  [#697](https://github.com/115dkk/EqualizerAPO-XT/pull/697))
+
+## v2.115.0 — 2026-12-25
+
+- **You can now use a Windows plug-in's own editor on a phone.** On Android you
+  could only change a Windows plug-in through a list of sliders. The VST card
+  now has Open panel, which shows the panel the plug-in's maker designed. A wide
+  panel turns the screen to landscape, and closing it turns the screen back. One
+  finger works as the mouse: tap a switch, drag a knob. Two fingers zoom in on
+  small controls and move the picture without touching any of them, and a tap
+  with two fingers is a right click. The parameter list is still there, beside
+  Open panel and in the bar above the panel.
+  ([#694](https://github.com/115dkk/EqualizerAPO-XT/pull/694))
+
+## v2.114.1 — 2026-12-25
+
+- **A plug-in chosen on the phone now changes the sound.** On Android, a plug-in
+  picked in a VST card looked fine and its values could be changed, but the sound
+  passed by it untouched: the part that processes the audio looked for the plug-in
+  file in the wrong folder. Cards you already have work after the update; there is
+  no need to choose the plug-in again.
+  ([#695](https://github.com/115dkk/EqualizerAPO-XT/pull/695))
+- **VST3 cards on the phone no longer report a rejected layout by mistake.** Every
+  VST3 plug-in with input and output on Auto showed the error, even when nothing
+  was wrong. ([#695](https://github.com/115dkk/EqualizerAPO-XT/pull/695))
+
+## v2.114.0 — 2026-12-25
+
+- **The engine host can hand a plug-in's own editor to the Android version.**
+  Until now the Android version could only list and set the parameters of a
+  Windows plug-in. The engine host it runs can now open the plug-in's editor,
+  send its picture and take pointer and key input for it; the screen that shows
+  it in the app comes separately. Nothing changes for Windows users: on Windows
+  the host refuses these requests.
+  ([#693](https://github.com/115dkk/EqualizerAPO-XT/pull/693))
+
+## v2.113.0 — 2026-12-24
+
+- **The VST card now recognizes an upmixer by its buses instead of its name.**
+  v2.112.0 set Input to Stereo only for a VST3 plug-in whose name contains
+  "Upmix", so an upmixer called anything else still had to be set by hand. Now
+  the card looks at the layout the plug-in comes up with: when that is a stereo
+  input beside a wider output, and the plug-in accepts it on your device, Input
+  starts as Stereo and the card says why. A plug-in that has "Upmix" in its name
+  but comes up with the same width on both sides now stays on Auto. Existing
+  configurations, layouts you set yourself and the Legacy editor do not change.
+  ([#692](https://github.com/115dkk/EqualizerAPO-XT/pull/692))
+
+## v2.112.0 — 2026-12-24
+
+- **An upmixer you pick in a VST card starts with a stereo input.** Some
+  upmixers, OpenSpatial Upmixer among them, do not declare themselves as
+  upmixers, so on a 7.1 device they were given all eight channels and did not
+  upmix until you set Input to Stereo yourself. Now, when you choose a VST3
+  plug-in whose name contains "Upmix" and it accepts a stereo input beside a
+  wider output, the card sets Input to Stereo and says so. Change it if the
+  plug-in is something else. Existing configurations, layouts you set yourself
+  and the Legacy editor do not change.
+  ([#691](https://github.com/115dkk/EqualizerAPO-XT/pull/691))
+
+## v2.111.2 — 2026-12-23
+
+- **The installers are about 9 MB smaller.** They carried three Direct3D shader
+  compiler files (`d3dcompiler_47.dll`, `dxcompiler.dll`, `dxil.dll`) that no XT
+  program uses. Those files are no longer included. Nothing else changes.
+  ([#690](https://github.com/115dkk/EqualizerAPO-XT/pull/690))
+
+## v2.111.1 — 2026-12-22
+
+- **The Windows Audio service no longer hangs after the PC has been on for days.**
+  With the Device Selector's "Allow silent buffer modification" on for a device,
+  the resident host (`EqualizerAPOHost.exe`) left a record in the Windows Audio
+  service every time it checked which programs were playing. On a PC that had been
+  on for three days there were 2.09 million of them, and the service had grown to
+  830 MB. Updating or restarting the service then left it "stopping" while it
+  discarded them, with no sound. Nothing is left behind now. Versions 2.94.1 to
+  2.111.0 had this problem.
+  ([#688](https://github.com/115dkk/EqualizerAPO-XT/pull/688))
+- **An update recovers when the Windows Audio service will not stop.** So that a PC
+  which already has those records can take this update, the service's process is
+  ended and started again when it does not stop in time. The same applies when the
+  Editor or the Device Selector restarts the audio service.
+  ([#688](https://github.com/115dkk/EqualizerAPO-XT/pull/688))
+
+## v2.111.0 — 2026-12-22
+
+- **Five effects can be added as cards of their own.** Contour lowers the mids
+  and lifts the highs, Bass shape boosts the low end (Deep or Punch), Treble
+  lift raises the highs above a chosen frequency, Harmonics adds even
+  harmonics, and Stereo width narrows or widens the image, down to a chosen
+  frequency if you like. Use one alone or several in a row; none of them
+  delays the sound. Bass shape boosts by up to 23 dB at full Amount, so lower
+  the preamp to match. The wiki's new Effects page says what each one does. The
+  configuration lines are `Contour:`, `BassShape:`, `TrebleLift:`, `Harmonics:`
+  and `StereoWidth:`. They are derived from DDALKKAK EQ by tetomikubobim (GPL
+  version 3 or later); its bass compressor is not included.
+  ([#685](https://github.com/115dkk/EqualizerAPO-XT/pull/685))
+- **Include is near the top when you add a filter.** It was the 28th entry, after
+  every filter; now it stands second, right after Comment. The new effects and
+  the Velvet decorrelator have a section of their own, Effects, and Velvet has
+  its own icon instead of Convolution's. In the Matrix
+  skin the General group is now first instead of last.
+  ([#685](https://github.com/115dkk/EqualizerAPO-XT/pull/685))
+- **A switched-off card dims its values and captions too.** On cards with knobs,
+  such as Preamp, Delay, All-pass and Send, the numbers or captions stayed as
+  bright as on a running card. In Hardware Rack, two units had their engraved
+  names cut to `SPATIALO` and `SUBWOOFE`; they now show whole words. Soft Lab
+  shows a card's warning as plain text beside a coloured dot instead of a whole
+  sentence in red.
+  ([#685](https://github.com/115dkk/EqualizerAPO-XT/pull/685))
+- **Hardware Rack's two-way switches are larger.** The all-pass Order, Hilbert
+  direction, Velvet mode and Send Mix/Replace switches were so small that it was
+  hard to see which side was chosen. The lettering and the lever are bigger, and
+  the switch is about 1.6 times as tall.
+  ([#685](https://github.com/115dkk/EqualizerAPO-XT/pull/685))
+- **In the Android beta, Hardware Rack's two-way toggle no longer cuts off its
+  lower word.** The all-pass Order and the Hilbert direction toggles were
+  affected. A switch that shares a line with a knob also stands level with it
+  now, in every skin.
+  ([#685](https://github.com/115dkk/EqualizerAPO-XT/pull/685))
+
 ## v2.110.0 — 2026-12-20
 
 - **The ASIO loopback channels have names that tell them apart.** REW lists

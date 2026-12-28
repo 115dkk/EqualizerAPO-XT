@@ -91,12 +91,16 @@
     <ClCompile Include="CopyCommandTests.cpp" />
     <ClCompile Include="SendCommandTests.cpp" />
     <ClCompile Include="DelayCommandTests.cpp" />
+    <ClCompile Include="DelayFilterTests.cpp" />
     <ClCompile Include="DeviceCommandTests.cpp" />
     <ClCompile Include="ExpressionCommandTests.cpp" />
+    <ClCompile Include="EffectCommandTests.cpp" />
+    <ClCompile Include="EffectFilterTests.cpp" />
     <ClCompile Include="FilterFactoryRegistryTests.cpp" />
     <ClCompile Include="GraphicEQCommandTests.cpp" />
     <ClCompile Include="HilbertVelvetTests.cpp" />
     <ClCompile Include="DitherTests.cpp" />
+    <ClCompile Include="SilentChannelTests.cpp" />
     <ClCompile Include="IfCommandTests.cpp" />
     <ClCompile Include="IIRCommandTests.cpp" />
     <ClCompile Include="IncludeCommandTests.cpp" />
@@ -109,6 +113,7 @@
     <ClCompile Include="VstHostTests.cpp" />
     <ClCompile Include="Vst3HostTests.cpp" />
     <ClCompile Include="HostEditServerTests.cpp" />
+    <ClCompile Include="HostPanelTests.cpp" />
     <ClCompile Include="NumericTextTests.cpp" />
     <ClCompile Include="ParserPreampTests.cpp" />
     <ClCompile Include="DynamicsTests.cpp" />
@@ -125,6 +130,7 @@
     <ClInclude Include="..\LowIntegrityPipeClient.h" />
     <ClInclude Include="..\FakeRegistry.h" />
     <ClInclude Include="..\Vst3Bundle.h" />
+    <ClInclude Include="HostEditTestClient.h" />
     <ClInclude Include="Vst3ModuleFault.h" />
     <ClInclude Include="..\WavFixtures.h" />
     <ClInclude Include="..\..\VST3\SubwooferRouting\parameter_table.h" />

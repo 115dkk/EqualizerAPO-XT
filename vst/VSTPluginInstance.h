@@ -104,6 +104,9 @@ public:
 	// empty so diagnostics never claim a layout from channel count alone.
 	virtual std::optional<VST3BusLayout> getNegotiatedVST3InputLayout() const = 0;
 	virtual std::optional<VST3BusLayout> getNegotiatedVST3OutputLayout() const = 0;
+	// The main buses as the plug-in set them up by itself, before the host
+	// proposed anything. Zero where the format has no such default (VST2).
+	virtual VST3BusWidths defaultBusWidths() const { return {}; }
 	virtual bool canProcessNow() const = 0;
 	virtual int uniqueID() const = 0;
 	virtual std::wstring getName() const = 0;

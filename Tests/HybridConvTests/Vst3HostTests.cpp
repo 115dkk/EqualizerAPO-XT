@@ -1514,6 +1514,8 @@ TEST_CASE(Vst3HostTests, testStateRoundTripAndNativeEditor)
 	harness.expectTrue(instance.initialize(), "VST3 component initializes with mandatory host services");
 	harness.expectEqual(instance.numInputs(), 2, "VST3 component reports stereo input");
 	harness.expectEqual(instance.numOutputs(), 2, "VST3 component reports stereo output");
+	harness.expectTrue(instance.defaultBusWidths().input == 2 && instance.defaultBusWidths().output == 2,
+		"an ordinary stereo plug-in comes up with stereo on both sides");
 	harness.expectTrue(instance.prepareForProcessing(48000.0f, 16), "VST3 component prepares double input processing");
 
 	PluginState desired;
@@ -1844,11 +1846,17 @@ TEST_CASE(Vst3HostTests, testUpmixerNegotiation)
 		auto upmixerProbeOwner = VSTPluginInstance::create(upmixerLibrary, VSTPluginInstance::ProcessLevel::Realtime);
 		VSTPluginInstance& upmixerProbe = *upmixerProbeOwner;
 		harness.expectTrue(upmixerProbe.initialize(), "upmixer VST3 component initializes");
+		// initialize() proposes stereo on both sides, so the default has to be
+		// read before that and kept.
+		harness.expectEqual(upmixerProbe.numOutputs(), 2, "initialization proposes a stereo output");
+		harness.expectEqual(upmixerProbe.defaultBusWidths().input, 2, "the upmixer comes up with a stereo input");
+		harness.expectEqual(upmixerProbe.defaultBusWidths().output, 8, "beside a 7.1 output");
 		const std::vector<wstring> stereoNames = vst3BusLayoutChannelNames(VST3BusLayout::Stereo);
 		const std::vector<wstring> surround71Names = vst3BusLayoutChannelNames(VST3BusLayout::Surround71);
 		harness.expectTrue(negotiateChannels(upmixerProbe, 8, surround71Names),
 			"upmixer negotiates up to a 7.1 bus");
 		harness.expectEqual(upmixerProbe.numInputs(), 8, "negotiated upmixer input bus spans 8 channels");
+		harness.expectEqual(upmixerProbe.defaultBusWidths().input, 2, "a negotiation does not change the default");
 		harness.expectEqual(upmixerProbe.numOutputs(), 8, "negotiated upmixer output bus spans 8 channels");
 		harness.expectTrue(negotiateStereoInput(upmixerProbe, 2, 8, stereoNames, surround71Names),
 			"upmixer accepts the stereo-input/7.1-output layout");

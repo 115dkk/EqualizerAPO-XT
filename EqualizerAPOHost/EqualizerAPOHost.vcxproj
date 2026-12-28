@@ -101,12 +101,14 @@ if exist "$(MUPARSERX_LIB)\*.dll" copy /Y "$(MUPARSERX_LIB)\*.dll" "$(OutDir)"</
     <ClCompile Include="Keepalive.cpp" />
     <ClCompile Include="AppSessions.cpp" />
     <ClCompile Include="KeepaliveFill.cpp" />
+    <ClCompile Include="WinePanelEnvironment.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Keepalive.h" />
     <ClInclude Include="AppSessions.h" />
     <ClInclude Include="TailKeepalivePolicy.h" />
     <ClInclude Include="KeepaliveFill.h" />
+    <ClInclude Include="WinePanelEnvironment.h" />
   </ItemGroup>
   <Import Project="..\asio\AsioEngineHostSources.props" />
   <Import Project="..\asio\AsioHostControlSources.props" />

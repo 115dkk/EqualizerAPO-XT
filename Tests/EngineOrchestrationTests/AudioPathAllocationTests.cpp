@@ -159,7 +159,13 @@ TEST_CASE(EngineOrchestrationTests, testFilterEngineProcessDoesNotAllocate)
 		"Filter: ON PK Fc 1000 Hz Gain 3 dB Q 0.707\n"
 		"GraphicEQ: 20 0; 1000 -1; 20000 0\n"
 		"Convolution: \"" + toNarrow(irPath) + "\"\n"
+		"Contour: Amount=50%\n"
+		"BassShape: Mode=Punch Amount=30%\n"
+		"TrebleLift: Amount=30%\n"
+		"Harmonics: Amount=30% From=3000Hz\n"
+		"StereoWidth: Width=130% Above=150Hz\n"
 		"Delay: 1 ms\n"
+		"Delay: 1.01 ms\n"
 		"Copy: L=0.75*L+0.25*R R=R\n"
 		"VSTPlugin: Library \"" + toNarrow(vstPath) + "\" Gain 0.5\n";
 	const std::wstring config = writeConfig(harness, L"allocation-gate.txt", configText);
