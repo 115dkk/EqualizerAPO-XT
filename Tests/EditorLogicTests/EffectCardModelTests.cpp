@@ -3,8 +3,8 @@
 	Copyright (C) 2026 115dkk
 	SPDX-License-Identifier: GPL-2.0-or-later
 
-	The cards of Contour, BassShape, TrebleLift, Harmonics and StereoWidth:
-	their model reads and writes through the engine's codec, so these checks
+	The cards of Contour, BassShape, TrebleLift, Harmonics, StereoWidth,
+	Compressor and Limiter: their model reads and writes through the engine's codec, so these checks
 	pin the written bytes, the knob ranges, what a value beyond a knob keeps,
 	and what a line the engine refuses opens as. The commands' row identity
 	and picker templates are pinned beside it.
@@ -222,4 +222,96 @@ TEST_CASE(EditorLogicTests, testEffectCardModelRefusedLine)
 	expectFalse(bass.error().isEmpty(), "an unknown mode is refused");
 	expectTrue(bass.setMode(BassShapeCommand::Mode::Deep), "choosing the shown mode writes the line");
 	expectEqual(bass.serialize(), QStringLiteral("Mode=Deep Amount=30%"), "with the defaults");
+}
+
+TEST_CASE(EditorLogicTests, testEffectCardModelDynamics)
+{
+	const struct
+	{
+		const char* command = "";
+		const char* effect = "";
+		const char* defaults = "";
+		QStringList parameters;
+	} commands[] = {
+		{ "Compressor", "compressor", "Threshold -16 dB Ratio 3 Attack 3 ms Release 120 ms", { "threshold", "ratio", "attack", "release" } },
+		{ "Limiter", "limiter", "Ceiling -3 dB Release 70 ms", { "ceiling", "release" } },
+	};
+	for (const auto& entry : commands)
+	{
+		const QString command = QLatin1String(entry.command);
+		const EffectCardModel model = card(entry.command, entry.defaults);
+		expectTrue(model.error().isEmpty(), "the template is accepted: " + command);
+		expectEqual(model.serialize(), QLatin1String(entry.defaults), "and written back as it is: " + command);
+		expectEqual(model.command(), command, "the command keeps its spelling: " + command);
+		expectEqual(model.effect(), QLatin1String(entry.effect), "the card names itself: " + command);
+		expectEqual(parameterNames(model), entry.parameters, "the knobs in order: " + command);
+		expectFalse(model.hasMode(), "no mode: " + command);
+		const QString line = command + QStringLiteral(": ") + QLatin1String(entry.defaults);
+		int templates = 0;
+		for (const FilterCommandCatalog::TemplateEntry& candidate : FilterCommandCatalog::pickerTemplates())
+			if (QLatin1String(candidate.line) == line)
+			{
+				templates++;
+				expectEqual(FilterCommandCatalog::templatePath(candidate), QStringList(QStringLiteral("Effects")),
+					"the template stands in Effects: " + command);
+			}
+		expectEqual(templates, 1, "one picker template: " + command);
+		expectEqual(FilterCardModel::describeLine(line).type, QLatin1String(entry.effect), "the row's type: " + command);
+
+		// Without a level the engine refuses the line; the card opens on the
+		// values the picker inserts.
+		const EffectCardModel empty = card(entry.command, "");
+		expectFalse(empty.error().isEmpty(), "a line without a level is refused: " + command);
+		expectEqual(empty.serialize(), QLatin1String(entry.defaults), "and opens on the defaults: " + command);
+	}
+
+	EffectCardModel model = card("Compressor", "Threshold -16 dB");
+	const EffectParameter threshold = parameterOf(model, Id::Threshold);
+	model.setKnobStep(Id::Threshold, threshold.knobMinimum);
+	expectNear(model.value(Id::Threshold), -60.0, 0.0, "the threshold goes down to -60 dB");
+	model.setKnobStep(Id::Threshold, threshold.knobMinimum + 1);
+	expectNear(model.value(Id::Threshold), -59.5, 0.0, "in half decibels");
+	model.setKnobStep(Id::Threshold, threshold.knobMaximum);
+	expectNear(model.value(Id::Threshold), 0.0, 0.0, "and up to 0 dB");
+	model.setKnobStep(Id::Ratio, 0);
+	expectNear(model.value(Id::Ratio), 1.0, 0.0, "the ratio starts at 1");
+	model.setKnobStep(Id::Ratio, 1000);
+	expectNear(model.value(Id::Ratio), 20.0, 0.0, "and ends at 20");
+	const EffectParameter attack = parameterOf(model, Id::Attack);
+	model.setKnobStep(Id::Attack, attack.knobMinimum);
+	expectNear(model.value(Id::Attack), 0.0, 0.0, "the bottom step of the attack is 0 ms");
+	model.setKnobStep(Id::Attack, attack.knobMinimum + 1);
+	expectNear(model.value(Id::Attack), 0.1, 1e-12, "the next one 0.1 ms");
+	model.setKnobStep(Id::Attack, attack.knobMaximum);
+	expectNear(model.value(Id::Attack), 200.0, 0.0, "up to 200 ms");
+	const EffectParameter release = parameterOf(model, Id::Release);
+	model.setKnobStep(Id::Release, release.knobMinimum + 1);
+	expectNear(model.value(Id::Release), 5.0, 0.0, "the release starts at 5 ms above 0");
+	model.setKnobStep(Id::Release, release.knobMaximum);
+	expectNear(model.value(Id::Release), 2000.0, 0.0, "up to 2000 ms");
+
+	// Values beyond the knobs peg them and stay as written.
+	EffectCardModel loud = card("Limiter", "Ceiling 2,5 dB Release 0,25 ms");
+	const EffectParameter ceiling = parameterOf(loud, Id::Ceiling);
+	expectEqual(loud.knobStep(Id::Ceiling), ceiling.knobMaximum, "a ceiling above 0 dB pegs at the top");
+	expectEqual(loud.knobStep(Id::Release), 1, "a short release is not shown as 0 ms");
+	expectEqual(loud.displayDecimals(Id::Release), 2, "0.25 ms keeps its decimals");
+	expectEqual(loud.serialize(), QStringLiteral("Ceiling 2.5 dB Release 0.25 ms"), "and the line keeps both");
+	loud.setKnobStep(Id::Ceiling, ceiling.knobMaximum - 3);
+	expectEqual(loud.serialize(), QStringLiteral("Ceiling -0.3 dB Release 0.25 ms"), "the ceiling turns in tenths");
+	expectNear(loud.defaultValue(Id::Ceiling), -3.0, 0.0, "the limiter has defaults of its own");
+	expectNear(loud.defaultValue(Id::Release), 70.0, 0.0, "for both knobs");
+
+	// Typed values stop at what the engine refuses, so every line the card
+	// writes is accepted.
+	model.setValue(Id::Ratio, 0.2);
+	expectNear(model.value(Id::Ratio), 1.0, 0.0, "a ratio below 1 becomes 1");
+	model.setValue(Id::Attack, -4.0);
+	expectNear(model.value(Id::Attack), 0.0, 0.0, "a negative time becomes 0");
+	for (const double level : { -1e9, 1e9, 3.0 })
+	{
+		model.setValue(Id::Threshold, level);
+		expectTrue(card("Compressor", qPrintable(model.serialize())).error().isEmpty(), "every line the card writes is accepted");
+	}
+	expectNear(model.value(Id::Threshold), 3.0, 0.0, "a threshold above 0 dB is taken as typed");
 }

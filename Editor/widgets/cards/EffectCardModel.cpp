@@ -10,7 +10,6 @@
 #include <algorithm>
 #include <cmath>
 #include <string>
-#include <type_traits>
 
 namespace
 {
@@ -26,6 +25,14 @@ constexpr double DriveCeilingDb = 6.0;
 // A frequency the engine refuses at zero is clamped here instead.
 constexpr double LowestFrequency = 1.0;
 
+// The dynamics knobs reach the levels that music and speech have. Half a dB is
+// as fine as a threshold is set by ear; a ceiling is often set at -0.3 or -1.
+constexpr int ThresholdStepsPerDb = 2;
+constexpr int CeilingStepsPerDb = 10;
+
+// Beyond this a level has no gain a double can hold, and the engine refuses it.
+constexpr double LevelLimitDb = 6000.0;
+
 struct CommandName
 {
 	const char* command;
@@ -37,6 +44,15 @@ CommandName nameOf(const BassShapeCommand&) { return {"BassShape", "bassshape"};
 CommandName nameOf(const TrebleLiftCommand&) { return {"TrebleLift", "treblelift"}; }
 CommandName nameOf(const HarmonicsCommand&) { return {"Harmonics", "harmonics"}; }
 CommandName nameOf(const StereoWidthCommand&) { return {"StereoWidth", "stereowidth"}; }
+CommandName nameOf(const DynamicsCommand& command)
+{
+	return command.limiter ? CommandName{"Limiter", "limiter"} : CommandName{"Compressor", "compressor"};
+}
+
+// What a line that leaves everything out means.
+template<class Command>
+Command defaultsOf(const Command&) { return {}; }
+DynamicsCommand defaultsOf(const DynamicsCommand& command) { return DynamicsCommand::defaults(command.limiter); }
 
 // A parameter's knob: what the card shows, and the scale of a frequency.
 struct Dial
@@ -54,12 +70,22 @@ constexpr Dial Drive{{Id::Drive, "drive", "dB", 1, -DriveSteps, DriveSteps, true
 constexpr Dial From{{Id::From, "from", "Hz", 0, 0, LogSteps + 1, false}, {500.0, 20000.0}};
 constexpr Dial Width{{Id::Width, "width", "%", 0, 0, 200, true}};
 constexpr Dial Above{{Id::Above, "above", "Hz", 0, 0, LogSteps + 1, false}, {20.0, 2000.0}};
+constexpr Dial Threshold{{Id::Threshold, "threshold", "dB", 1, -60 * ThresholdStepsPerDb, 0, false}};
+constexpr Dial Ceiling{{Id::Ceiling, "ceiling", "dB", 1, -24 * CeilingStepsPerDb, 0, false}};
+constexpr Dial Ratio{{Id::Ratio, "ratio", ": 1", 1, 0, LogSteps, false}, {1.0, 20.0}};
+// The bottom step of a time is 0 ms, which means at once.
+constexpr Dial Attack{{Id::Attack, "attack", "ms", 1, 0, LogSteps + 1, false}, {0.1, 200.0}};
+constexpr Dial Release{{Id::Release, "release", "ms", 0, 0, LogSteps + 1, false}, {5.0, 2000.0}};
 
 QList<Dial> dialsOf(const ContourCommand&) { return {Amount, ContourFrequency}; }
 QList<Dial> dialsOf(const BassShapeCommand&) { return {Amount}; }
 QList<Dial> dialsOf(const TrebleLiftCommand&) { return {Amount, TrebleFrequency}; }
 QList<Dial> dialsOf(const HarmonicsCommand&) { return {Amount, Drive, From}; }
 QList<Dial> dialsOf(const StereoWidthCommand&) { return {Width, Above}; }
+QList<Dial> dialsOf(const DynamicsCommand& command)
+{
+	return command.limiter ? QList<Dial>{Ceiling, Release} : QList<Dial>{Threshold, Ratio, Attack, Release};
+}
 
 template<class Command>
 Dial dialOf(const Command& command, Id id)
@@ -91,6 +117,17 @@ auto fieldOf(const StereoWidthCommand&, Id id)
 {
 	return id == Id::Width ? &StereoWidthCommand::widthPercent : &StereoWidthCommand::aboveHz;
 }
+auto fieldOf(const DynamicsCommand&, Id id)
+{
+	return id == Id::Ratio ? &DynamicsCommand::ratio
+		: id == Id::Attack ? &DynamicsCommand::attackMs
+		: id == Id::Release ? &DynamicsCommand::releaseMs : &DynamicsCommand::levelDb;
+}
+
+int levelStepsPerDb(Id id)
+{
+	return id == Id::Ceiling ? CeilingStepsPerDb : ThresholdStepsPerDb;
+}
 
 int stepFromValue(const Dial& dial, double value)
 {
@@ -103,12 +140,20 @@ int stepFromValue(const Dial& dial, double value)
 		return static_cast<int>(std::lround(value < 0.0
 			? std::max(value / DriveFloorDb, -1.0) * DriveSteps
 			: std::min(value / DriveCeilingDb, 1.0) * DriveSteps));
+	case Id::Threshold:
+	case Id::Ceiling:
+		return static_cast<int>(std::lround(std::clamp(value * levelStepsPerDb(dial.shown.id),
+			double(dial.shown.knobMinimum), double(dial.shown.knobMaximum))));
 	case Id::From:
 	case Id::Above:
-		// Only 0 Hz stands at the bottom step, because it means the whole
-		// signal; a frequency below the sweep stands one step above it.
+	case Id::Attack:
+	case Id::Release:
+		// Only zero stands at the bottom step, because 0 Hz means the whole
+		// signal and 0 ms at once; a value below the sweep stands one step
+		// above it.
 		return value <= 0.0 ? 0 : 1 + dial.scale.stepOf(value);
 	case Id::Frequency:
+	case Id::Ratio:
 		break;
 	}
 	return dial.scale.stepOf(value);
@@ -123,13 +168,38 @@ double valueFromStep(const Dial& dial, int step)
 		return step;
 	case Id::Drive:
 		return step * (step < 0 ? DriveFloorDb : DriveCeilingDb) / DriveSteps;
+	case Id::Threshold:
+	case Id::Ceiling:
+		return double(step) / levelStepsPerDb(dial.shown.id);
 	case Id::From:
 	case Id::Above:
+	case Id::Attack:
+	case Id::Release:
 		return step <= 0 ? 0.0 : dial.scale.valueAt(step - 1);
 	case Id::Frequency:
+	case Id::Ratio:
 		break;
 	}
 	return dial.scale.valueAt(step);
+}
+
+// A typed value is held at what the engine refuses.
+double acceptable(Id id, double value)
+{
+	switch (id)
+	{
+	case Id::Drive:
+		return value;
+	case Id::Threshold:
+	case Id::Ceiling:
+		return std::clamp(value, -LevelLimitDb, LevelLimitDb);
+	case Id::Ratio:
+		return std::max(value, 1.0);
+	case Id::Frequency:
+		return value <= 0.0 ? LowestFrequency : value;
+	default:
+		return value <= 0.0 ? 0.0 : value;
+	}
 }
 }
 
@@ -150,7 +220,8 @@ EffectCardModel::EffectCardModel(const QString& command, const QString& paramete
 		return true;
 	};
 	(void)(claims(ContourCommand()) || claims(BassShapeCommand()) || claims(TrebleLiftCommand())
-		|| claims(HarmonicsCommand()) || claims(StereoWidthCommand()));
+		|| claims(HarmonicsCommand()) || claims(StereoWidthCommand())
+		|| claims(DynamicsCommand::defaults(false)) || claims(DynamicsCommand::defaults(true)));
 }
 
 QString EffectCardModel::command() const
@@ -184,7 +255,7 @@ double EffectCardModel::value(EffectParameterId id) const
 double EffectCardModel::defaultValue(EffectParameterId id) const
 {
 	return std::visit([id](const auto& command) {
-		const std::decay_t<decltype(command)> defaults;
+		const auto defaults = defaultsOf(command);
 		return defaults.*fieldOf(defaults, id);
 	}, current);
 }
@@ -213,10 +284,7 @@ bool EffectCardModel::setValue(EffectParameterId id, double value)
 {
 	if (!std::isfinite(value))
 		return false;
-	if (id == Id::Frequency && value <= 0.0)
-		value = LowestFrequency;
-	else if (id != Id::Drive && value <= 0.0)
-		value = 0.0;
+	value = acceptable(id, value);
 	return std::visit([this, id, value](auto& command) {
 		double& target = command.*fieldOf(command, id);
 		const bool changed = target != value;

@@ -11,6 +11,8 @@ What each card in the Effects section does to the sound. If you have been using 
 | [Treble lift](#treble-lift) | Raises everything above a chosen frequency. | the sound is dark or muffled |
 | [Harmonics](#harmonics) | Creates high frequencies that were not there and mixes them in. | there is little treble left to raise |
 | [Stereo width](#stereo-width) | Increases or reduces the difference between left and right. | the image is too narrow or too wide |
+| [Compressor](#compressor) | Turns loud passages down. | the difference between quiet and loud is too large, as in films at night |
+| [Limiter](#limiter) | Keeps every peak below a level you set. | something you added pushes the sound past full scale |
 | [Velvet decorrelator](#velvet-decorrelator) | Scatters each channel over a short time, differently for each one. | several speakers play the same sound and it collapses to a point |
 
 ## How is this different from an equalizer?
@@ -24,6 +26,7 @@ An **effect** gives you one fixed result on one or two knobs. How far it goes be
 | Contour, Bass shape, Treble lift | Nearly. These three also change the level of frequencies. Their curves are ready-made, so you turn one Amount knob instead of fitting several filters. |
 | Harmonics | No. It creates frequencies the sound did not have, and louder sound gets more of them. |
 | Stereo width | No. It compares left and right and changes their difference. An equalizer handles each channel on its own. |
+| Compressor, Limiter | No. They follow how loud the sound is from moment to moment. An equalizer changes quiet and loud alike. |
 | Velvet decorrelator | No. It spreads the sound over many moments in time. |
 
 So effects are for taste, not for correction. If accuracy is the goal, correct with the equalizer first and then add only as much effect as you want.
@@ -41,7 +44,7 @@ So effects are for taste, not for correction. If accuracy is the goal, correct w
 
 **Add one at a time.** Contour, Treble lift and Harmonics all add treble. With all three on, it is hard to tell which one is making it harsh.
 
-**Cards run from top to bottom.** An effect receives the sound as the cards above left it. Harmonics is the most sensitive to order: how much it adds depends on how loud its input is, so changing a Preamp above it changes the effect.
+**Cards run from top to bottom.** An effect receives the sound as the cards above left it. Harmonics, Compressor and Limiter are the most sensitive to order: what they do depends on how loud their input is, so changing a Preamp above them changes the effect. A limiter belongs at the very end.
 
 ## Contour
 
@@ -119,6 +122,36 @@ This one does not appear in the analysis graph either, because the analysis feed
 
 Configuration line: `StereoWidth: Width=130% Above=0Hz`
 
+## Compressor
+
+<img src="skinshot_en_studio_dark_effect_compressor_normal.png" width="640">
+
+Turns the sound down while it is loud and leaves it alone while it is quiet, so the two come closer together. In a film at night you can then turn the volume up until speech is clear without the explosions becoming too loud.
+
+* **Threshold** is where it begins. Louder sound is turned down, quieter sound is not touched.
+* **Ratio** is how strongly. At 3 : 1, a sound 12 dB over the threshold comes out 4 dB over it.
+* **Attack** is how fast it reacts. A short attack also softens drum hits; a longer one lets them through.
+* **Release** is how fast the level comes back. If you hear the background swell after every loud sound, make it longer.
+
+The result is quieter than before. If you want the loudness back, add a Preamp card below it, and a Limiter below that.
+
+All selected channels are turned down together, so the position of instruments does not move. It does not appear in the analysis graph, because its effect depends on how loud the sound is.
+
+Configuration line: `Compressor: Threshold -16 dB Ratio 3 Attack 3 ms Release 120 ms`
+
+## Limiter
+
+<img src="skinshot_en_studio_dark_effect_limiter_normal.png" width="640">
+
+Lets no peak go over the level you set. Put it at the very end when an equalizer, a Preamp or an effect raises the sound and it sometimes distorts.
+
+* **Ceiling** is the level no sample goes over. -1 dB is a common choice.
+* **Release** is how fast the level comes back after a peak.
+
+It works best when it only has to catch single peaks. If it is busy all the time, the sound becomes flat and rough; lower the Preamp instead. It cannot repair distortion that is already in the sound it receives. It does not appear in the analysis graph either.
+
+Configuration line: `Limiter: Ceiling -3 dB Release 70 ms`
+
 ## Velvet decorrelator
 
 <img src="skinshot_en_studio_dark_velvet_dynamic_normal.png" width="640">
@@ -148,4 +181,4 @@ The format of each setting and the rules for choosing channels are in the [Confi
 
 ## Credits
 
-Contour, Bass shape, Treble lift, Harmonics and Stereo width are derived from [DDALKKAK EQ](https://github.com/tetomikubobim/DDALKKAK-EQ_Customization_AutoEQ_Tool) by tetomikubobim and are distributed under GPL version 3 or later.
+The compressor and the limiter were written by [xing-cg](https://github.com/xing-cg). Contour, Bass shape, Treble lift, Harmonics and Stereo width are derived from [DDALKKAK EQ](https://github.com/tetomikubobim/DDALKKAK-EQ_Customization_AutoEQ_Tool) by tetomikubobim and are distributed under GPL version 3 or later.

@@ -8,6 +8,16 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
 
 ## Unreleased
 
+- **컴프레서와 리미터가 생겼습니다.** 작은 소리를 잘 들으려고 프리앰프를 올리면
+  큰 소리가 한계를 넘어 찌그러졌고, 이를 막으려면 플러그인을 따로 써야
+  했습니다. 새 컴프레서 카드는 기준보다 큰 소리를 줄이고, 리미터 카드는 소리가
+  정한 크기를 넘지 못하게 합니다. 선택한 채널을 모두 똑같이 줄이므로 좌우
+  균형이 바뀌지 않고, 소리를 늦추지도 않습니다. 각 노브가 하는 일은 위키의
+  [이펙터](https://github.com/115dkk/EqualizerAPO-XT/wiki/Korean-Effects) 문서에
+  있습니다. xing-cg님이 작성했습니다.
+  ([#681](https://github.com/115dkk/EqualizerAPO-XT/issues/681),
+  [#682](https://github.com/115dkk/EqualizerAPO-XT/pull/682))
+
 ## v2.119.0 — 2026-12-28
 
 - **AI에게 맡긴 설정이 제대로 동작합니다.** AI가 쓴 Equalizer APO 설정에는

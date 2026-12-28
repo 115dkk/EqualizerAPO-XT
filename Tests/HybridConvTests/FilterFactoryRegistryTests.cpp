@@ -156,9 +156,9 @@ TEST_CASE(FilterFactoryRegistryTests, testEveryBuildRegistersExactlyTheSupported
 	// The POSIX replacements also register LoudnessCorrection and VSTPlugin.
 	const set<wstring> expected = {
 		L"BassShape", L"Contour", L"Harmonics", L"StereoWidth", L"TrebleLift",
-		L"Channel", L"Convolution", L"Copy", L"Delay", L"Device", L"Dither",
+		L"Channel", L"Compressor", L"Convolution", L"Copy", L"Delay", L"Device", L"Dither",
 		L"Else", L"ElseIf", L"EndIf", L"Eval", L"Filter", L"GraphicEQ", L"Hilbert",
-		L"If", L"Include", L"LoudnessCorrection", L"MultiConvolution", L"NewChannel",
+		L"If", L"Include", L"Limiter", L"LoudnessCorrection", L"MultiConvolution", L"NewChannel",
 		L"Preamp", L"Send", L"SpatialObjects", L"Stage", L"SubwooferRouting",
 		L"VSTPlugin", L"Velvet"
 	};

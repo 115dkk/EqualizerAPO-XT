@@ -58,6 +58,8 @@ QString minimalTypeGlyph(const QString& type)
 	case FilterCardKind::TrebleLift:
 	case FilterCardKind::Harmonics:
 	case FilterCardKind::StereoWidth:
+	case FilterCardKind::Compressor:
+	case FilterCardKind::Limiter:
 		return QStringLiteral("fx");
 	case FilterCardKind::Comment:
 		return QStringLiteral("#");

@@ -52,7 +52,8 @@ namespace FilterFactoryPriority
 	constexpr int Send = 19;
 	constexpr int Dither = 20;
 	constexpr int SpatialObjects = 21;
-	constexpr int Effects = 23; // After Dynamics (priority 22).
+	constexpr int Dynamics = 22;
+	constexpr int Effects = 23;
 }
 
 class FilterFactoryRegistry

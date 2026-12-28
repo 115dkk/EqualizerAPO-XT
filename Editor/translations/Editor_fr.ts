@@ -166,64 +166,64 @@
 <context>
     <name>BiQuadFilterGUIFactory</name>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="239"/>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="242"/>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="245"/>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="248"/>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="251"/>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="254"/>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="257"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="260"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="263"/>
         <source>Parametric filters</source>
         <translation>Filtres paramétriques</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="237"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="243"/>
         <source>Peaking filter</source>
         <translation>Crête</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="240"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="246"/>
         <source>Low-pass filter</source>
         <translation>Passe-bas</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="243"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="249"/>
         <source>High-pass filter</source>
         <translation>Passe-haut</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="246"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="252"/>
         <source>Band-pass filter</source>
         <translation>Passe-bande</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="249"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="255"/>
         <source>Low-shelf filter</source>
         <translation>Plateau bas</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="252"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="258"/>
         <source>High-shelf filter</source>
         <translation>Plateau haut</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="255"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="261"/>
         <source>Notch filter</source>
         <translation>Coupe-bande</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="263"/>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="266"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="269"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="272"/>
         <source>Phase &amp; Time</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="261"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="267"/>
         <source>1st-order all-pass</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="264"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="270"/>
         <source>2nd-order all-pass</source>
         <translation type="unfinished"></translation>
     </message>
@@ -361,13 +361,13 @@
 <context>
     <name>ChannelFilterGUIFactory</name>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="334"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="346"/>
         <source>Channel (Select channels)</source>
         <translation>Channel (Sélection des canaux)</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="336"/>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="341"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="348"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="353"/>
         <source>Control</source>
         <translation>Contrôle</translation>
     </message>
@@ -399,7 +399,7 @@
 <context>
     <name>CommentFilterGUIFactory</name>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="213"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="219"/>
         <source>Comment</source>
         <translation>Commentaire</translation>
     </message>
@@ -588,12 +588,12 @@ Sélectionnez un autre fichier ou modifiez la configuration du périphérique.</
 <context>
     <name>ConvolutionFilterGUIFactory</name>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="284"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="290"/>
         <source>Convolution (Convolution with impulse response)</source>
         <translation>Convolution (Convolution avec réponse impulsionnelle)</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="286"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="292"/>
         <source>Advanced filters</source>
         <translation>Filtres avancés</translation>
     </message>
@@ -624,13 +624,13 @@ Sélectionnez un autre fichier ou modifiez la configuration du périphérique.</
 <context>
     <name>CopyFilterGUIFactory</name>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="227"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="233"/>
         <source>Copy (Copy between channels)</source>
         <translation>Copy (Copier entre les canaux)</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="229"/>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="235"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="241"/>
         <source>Basic filters</source>
         <translation>Filtres basiques</translation>
     </message>
@@ -693,7 +693,7 @@ Supprimer un terme (d&apos;addition)</translatorcomment>
 <context>
     <name>DefaultFilterPickerView</name>
     <message>
-        <location filename="../widgets/FilterPickerView.cpp" line="216"/>
+        <location filename="../widgets/FilterPickerView.cpp" line="226"/>
         <source>Search filters</source>
         <translation>Rechercher des filtres</translation>
     </message>
@@ -719,18 +719,18 @@ Supprimer un terme (d&apos;addition)</translatorcomment>
 <context>
     <name>DelayCardEditor</name>
     <message>
-        <location filename="../widgets/cards/DelayCardEditor.cpp" line="40"/>
+        <location filename="../widgets/cards/DelayCardEditor.cpp" line="39"/>
         <source>Time</source>
         <translation type="unfinished">Durée</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/DelayCardEditor.cpp" line="41"/>
+        <location filename="../widgets/cards/DelayCardEditor.cpp" line="40"/>
         <source>Samples</source>
         <translation type="unfinished">Échantillons</translation>
     </message>
     <message>
         <location filename="../widgets/cards/DelayCardEditor.cpp" line="34"/>
-        <location filename="../widgets/cards/DelayCardEditor.cpp" line="102"/>
+        <location filename="../widgets/cards/DelayCardEditor.cpp" line="103"/>
         <source>samples</source>
         <translation type="unfinished"></translation>
     </message>
@@ -739,7 +739,7 @@ Supprimer un terme (d&apos;addition)</translatorcomment>
     <name>DelayFilterGUI</name>
     <message>
         <location filename="../guis/DelayFilterGUI.ui" line="32"/>
-        <location filename="../guis/DelayFilterGUI.cpp" line="54"/>
+        <location filename="../guis/DelayFilterGUI.cpp" line="62"/>
         <source> ms</source>
         <translation> ms</translation>
     </message>
@@ -759,7 +759,7 @@ Supprimer un terme (d&apos;addition)</translatorcomment>
         <translation>Échantillons</translation>
     </message>
     <message>
-        <location filename="../guis/DelayFilterGUI.cpp" line="54"/>
+        <location filename="../guis/DelayFilterGUI.cpp" line="62"/>
         <source> samples</source>
         <translation> échantillons</translation>
     </message>
@@ -767,12 +767,12 @@ Supprimer un terme (d&apos;addition)</translatorcomment>
 <context>
     <name>DelayFilterGUIFactory</name>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="267"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="273"/>
         <source>Delay</source>
         <translation>Delay (Retard)</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="269"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="275"/>
         <source>Phase &amp; Time</source>
         <translation type="unfinished"></translation>
     </message>
@@ -958,12 +958,12 @@ Supprimer un terme (d&apos;addition)</translatorcomment>
 <context>
     <name>DeviceFilterGUIFactory</name>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="331"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="343"/>
         <source>Device (Select device)</source>
         <translation>Device (sélectionner un périphérique)</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="333"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="345"/>
         <source>Control</source>
         <translation>Contrôle</translation>
     </message>
@@ -1082,72 +1082,127 @@ Supprimer un terme (d&apos;addition)</translatorcomment>
         <translation>Au-dessus de</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="104"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="70"/>
+        <source>Threshold</source>
+        <extracomment>Caption over the Compressor card&apos;s knob for the level above which the sound is turned down, in dB.</extracomment>
+        <translation>Seuil</translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="74"/>
+        <source>Ratio</source>
+        <extracomment>Caption over the Compressor card&apos;s knob for how strongly it turns the sound down (&quot;3 : 1&quot;).</extracomment>
+        <translation>Ratio</translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="78"/>
+        <source>Attack</source>
+        <extracomment>Caption over the Compressor card&apos;s knob for how fast it reacts to a louder sound, in ms.</extracomment>
+        <translation>Attaque</translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="82"/>
+        <source>Release</source>
+        <extracomment>Caption over the Compressor and Limiter cards&apos; knob for how fast the level comes back after a loud sound, in ms.</extracomment>
+        <translation>Relâchement</translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="86"/>
+        <source>Ceiling</source>
+        <extracomment>Caption over the Limiter card&apos;s knob for the level no sample goes over, in dB.</extracomment>
+        <translation>Plafond</translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="126"/>
         <source>Deep is a wide lift around 50 Hz; Punch is smaller and reaches into the low mids.</source>
         <translation>Le mode Profond renforce une large bande autour de 50 Hz. Le mode Percutant accentue moins les graves, mais agit aussi sur les bas médiums.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="109"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="130"/>
         <source>Mode</source>
         <extracomment>Caption over the Bass shape card&apos;s Deep/Punch switch.</extracomment>
         <translation>Mode</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="119"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="140"/>
         <source>Deep</source>
         <extracomment>A mode of the Bass shape card: a deep, wide bass lift. Short: it is one half of a two-way switch.</extracomment>
         <translation>Profond</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="122"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="143"/>
         <source>Punch</source>
         <extracomment>A mode of the Bass shape card: a tight, punchy bass. Short: it is one half of a two-way switch.</extracomment>
         <translation>Percutant</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="228"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="252"/>
         <source>How much the mids are lowered and the highs lifted.</source>
         <translation>Règle l’atténuation des médiums et le renforcement des aigus.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="230"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="254"/>
         <source>How loud the added harmonics are.</source>
         <translation>Règle le niveau des harmoniques ajoutées.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="232"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="256"/>
         <source>How much the highs are lifted.</source>
         <translation>Règle l’intensité du renforcement des aigus.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="233"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="257"/>
         <source>How much the low end is boosted.</source>
         <translation>Règle l’intensité du renforcement des graves.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="235"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="259"/>
         <source>The frequency from which the highs are lifted.</source>
         <translation>Définit la fréquence à partir de laquelle les aigus sont renforcés.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="237"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="261"/>
         <source>The level into the harmonic generator; raising it brings harmonics out of quieter passages.</source>
         <translation>Règle le niveau d’entrée du générateur d’harmoniques. Augmentez-le pour faire ressortir les harmoniques même dans les passages calmes.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="239"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="263"/>
         <source>Harmonics are made from the sound above this frequency; 0 Hz means the whole signal.</source>
         <translation>Seules les fréquences supérieures à cette valeur servent à générer les harmoniques. À 0 Hz, tout le signal est utilisé.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="241"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="265"/>
         <source>100% leaves the stereo image as it is, 0% is mono, and more than 100% widens it.</source>
         <translation>À 100 %, l’image stéréo reste inchangée. À 0 %, le son passe en mono. Au-delà de 100 %, l’image stéréo s’élargit.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/EffectCardEditor.cpp" line="243"/>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="267"/>
         <source>Only the sound above this frequency changes; 0 Hz means the whole signal.</source>
         <translation>La largeur stéréo ne change qu’au-dessus de cette fréquence. À 0 Hz, le réglage s’applique à tout le signal.</translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="269"/>
+        <source>Sound louder than this is turned down.</source>
+        <translation>Atténue les sons dont le niveau dépasse cette valeur.</translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="271"/>
+        <source>How strongly loud sound is turned down: at 3 : 1, 12 dB over the threshold becomes 4 dB.</source>
+        <translation>Règle l’atténuation des sons forts. Avec un ratio de 3 : 1, un son qui dépasse le seuil de 12 dB ne le dépasse plus que de 4 dB.</translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="273"/>
+        <source>How fast loud sound is turned down; 0 ms is at once.</source>
+        <translation>Règle la vitesse à laquelle les sons forts sont atténués. À 0 ms, l’atténuation est immédiate.</translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="275"/>
+        <source>How fast the level comes back after a loud sound; 0 ms is at once.</source>
+        <translation>Règle la vitesse à laquelle le niveau revient à la normale après un son fort. À 0 ms, le retour est immédiat.</translation>
+    </message>
+    <message>
+        <location filename="../widgets/cards/EffectCardEditor.cpp" line="277"/>
+        <source>No sample leaves this row louder than this.</source>
+        <translation>À la sortie de ce filtre, aucun échantillon ne dépasse ce niveau.</translation>
     </message>
 </context>
 <context>
@@ -1219,40 +1274,40 @@ Supprimer un terme (d&apos;addition)</translatorcomment>
 <context>
     <name>ExpressionFilterGUIFactory</name>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="330"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="342"/>
         <source>Control</source>
         <translation type="unfinished">Contrôle</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="347"/>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="350"/>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="353"/>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="356"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="359"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="362"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="365"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="368"/>
         <source>Branching</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="345"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="357"/>
         <source>If (Begin conditional section)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="348"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="360"/>
         <source>ElseIf (Alternative condition)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="351"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="363"/>
         <source>Else (Fallback section)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="354"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="366"/>
         <source>EndIf (End conditional section)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="328"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="340"/>
         <source>Eval (Evaluate expression)</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1373,7 +1428,7 @@ Supprimer un terme (d&apos;addition)</translatorcomment>
     </message>
     <message>
         <location filename="../widgets/FilterCardModel.cpp" line="83"/>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="66"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="72"/>
         <source>Biquad</source>
         <translation>Biquad</translation>
     </message>
@@ -1408,97 +1463,107 @@ Supprimer un terme (d&apos;addition)</translatorcomment>
         <translation>Largeur stéréo</translation>
     </message>
     <message>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="66"/>
+        <source>Compressor</source>
+        <translation>Compresseur</translation>
+    </message>
+    <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="69"/>
+        <source>Limiter</source>
+        <translation>Limiteur</translation>
+    </message>
+    <message>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="75"/>
         <source>Graphic EQ</source>
         <translation>Égaliseur graphique</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="72"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="78"/>
         <source>Copy</source>
         <translation>Copier</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="75"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="81"/>
         <source>Channel</source>
         <translation>Canal</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="78"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="84"/>
         <source>New channel</source>
         <translation>Nouveau canal</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="81"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="87"/>
         <source>Send</source>
         <translation>Envoi</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="84"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="90"/>
         <source>Include</source>
         <translation>Inclure</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="87"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="93"/>
         <source>Convolution</source>
         <translation>Convolution</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="90"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="96"/>
         <source>MultiConvolution</source>
         <translation>Multi-convolution</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="93"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="99"/>
         <source>VST Plugin</source>
         <translation>Plugin VST</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="96"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="102"/>
         <source>Device</source>
         <translation>Périphérique</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="99"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="105"/>
         <source>Stage</source>
         <translation>Étape</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="102"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="108"/>
         <source>Loudness</source>
         <translation>Loudness</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="105"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="111"/>
         <source>Subwoofer routing</source>
         <translation>Routage du caisson de basses</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="110"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="116"/>
         <source>Spatial objects</source>
         <translation>Objets spatialisés</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="113"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="119"/>
         <source>If</source>
         <translation>Si</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="116"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="122"/>
         <source>Else if</source>
         <translation>Sinon si</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="119"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="125"/>
         <source>Else</source>
         <translation>Sinon</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="122"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="128"/>
         <source>End if</source>
         <translation>Fin si</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="125"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="131"/>
         <source>Eval</source>
         <translation>Évaluer</translation>
     </message>
@@ -1506,7 +1571,7 @@ Supprimer un terme (d&apos;addition)</translatorcomment>
 <context>
     <name>FilterCardRow</name>
     <message>
-        <location filename="../widgets/FilterCardRow.cpp" line="1622"/>
+        <location filename="../widgets/FilterCardRow.cpp" line="1624"/>
         <source>Expand filter card</source>
         <translation>Développer la carte du filtre</translation>
     </message>
@@ -1515,77 +1580,77 @@ Supprimer un terme (d&apos;addition)</translatorcomment>
         <translation type="vanished">Activer ou commenter cette commande</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCardRow.cpp" line="383"/>
+        <location filename="../widgets/FilterCardRow.cpp" line="385"/>
         <source>Add filter above this card</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCardRow.cpp" line="397"/>
+        <location filename="../widgets/FilterCardRow.cpp" line="399"/>
         <source>Remove filter</source>
         <translation>Supprimer le filtre</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCardRow.cpp" line="398"/>
+        <location filename="../widgets/FilterCardRow.cpp" line="400"/>
         <source>Remove this filter. %1 brings it back.</source>
         <translation>Supprimer ce filtre. %1 permet de le rétablir.</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCardRow.cpp" line="414"/>
+        <location filename="../widgets/FilterCardRow.cpp" line="416"/>
         <source>Edit raw command</source>
         <translation>Modifier la commande brute</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCardRow.cpp" line="1319"/>
+        <location filename="../widgets/FilterCardRow.cpp" line="1321"/>
         <source>This line was not applied: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCardRow.cpp" line="1622"/>
+        <location filename="../widgets/FilterCardRow.cpp" line="1624"/>
         <source>Collapse filter card</source>
         <translation>Replier la carte du filtre</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCardRow.cpp" line="1625"/>
+        <location filename="../widgets/FilterCardRow.cpp" line="1627"/>
         <source>Switch this line off. It stays in the file as a comment.</source>
         <translation>Désactiver cette ligne. Elle reste dans le fichier sous forme de commentaire.</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCardRow.cpp" line="1626"/>
+        <location filename="../widgets/FilterCardRow.cpp" line="1628"/>
         <source>Switch this line back on.</source>
         <translation>Réactiver cette ligne.</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCardRow.cpp" line="1317"/>
+        <location filename="../widgets/FilterCardRow.cpp" line="1319"/>
         <source>Equalizer APO could not prepare this filter, so the whole configuration was not applied and the previous settings keep playing. Check the file or plug-in this line uses, or switch the line off.</source>
         <translation>Equalizer APO n’a pas pu préparer ce filtre : la configuration entière n’a donc pas été appliquée et les réglages précédents continuent d’être lus. Vérifiez le fichier ou le plug-in qu’utilise cette ligne, ou désactivez la ligne.</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCardRow.cpp" line="550"/>
+        <location filename="../widgets/FilterCardRow.cpp" line="552"/>
         <source>More actions</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCardRow.cpp" line="1464"/>
+        <location filename="../widgets/FilterCardRow.cpp" line="1466"/>
         <source>Add filter below</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCardRow.cpp" line="1473"/>
+        <location filename="../widgets/FilterCardRow.cpp" line="1475"/>
         <source>Edit as text</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCardRow.cpp" line="1481"/>
+        <location filename="../widgets/FilterCardRow.cpp" line="1483"/>
         <source>Move up</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCardRow.cpp" line="1487"/>
+        <location filename="../widgets/FilterCardRow.cpp" line="1489"/>
         <source>Move down</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCardRow.cpp" line="1492"/>
+        <location filename="../widgets/FilterCardRow.cpp" line="1494"/>
         <source>Delete</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1593,57 +1658,69 @@ Supprimer un terme (d&apos;addition)</translatorcomment>
 <context>
     <name>FilterCommandCatalog</name>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="224"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="230"/>
         <source>Dither (Dither to the device&apos;s PCM depth)</source>
         <translation>Dither (Appliquer un dither à la résolution PCM du périphérique)</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="233"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="239"/>
         <source>NewChannel (Create virtual channels)</source>
         <translation>NewChannel (Créer des canaux virtuels)</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="296"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="302"/>
         <source>Contour</source>
         <translation>Contour</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="298"/>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="301"/>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="304"/>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="307"/>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="310"/>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="314"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="313"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="316"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="319"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="322"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="326"/>
         <source>Effects</source>
         <translation>Effets</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="299"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="305"/>
         <source>Bass shape</source>
         <translation>Profil des graves</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="302"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="308"/>
         <source>Treble lift</source>
         <translation>Renforcement des aigus</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="305"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="311"/>
         <source>Harmonics</source>
         <translation>Harmoniques</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="308"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="314"/>
         <source>Stereo width</source>
         <translation>Largeur stéréo</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="323"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="317"/>
+        <source>Compressor</source>
+        <translation>Compresseur</translation>
+    </message>
+    <message>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="320"/>
+        <source>Limiter</source>
+        <translation>Limiteur</translation>
+    </message>
+    <message>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="335"/>
         <source>Spatial objects (spatial sound on your speaker layout)</source>
         <translation>Objets spatialisés (son spatial adapté à la disposition de vos haut-parleurs)</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="339"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="351"/>
         <source>Send (Send channels to another endpoint)</source>
         <translation>Send (Envoyer des canaux à un autre point de terminaison)</translation>
     </message>
@@ -1706,67 +1783,77 @@ Supprimer un terme (d&apos;addition)</translatorcomment>
         <translation>Élargit ou resserre l’image stéréo</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="79"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="67"/>
+        <source>Turns loud passages down</source>
+        <translation>Atténue les passages forts</translation>
+    </message>
+    <message>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="70"/>
+        <source>Keeps peaks from going over a level you set</source>
+        <translation>Empêche les crêtes de dépasser le niveau choisi</translation>
+    </message>
+    <message>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="85"/>
         <source>Creates silent virtual channels and adds them to the selection</source>
         <translation>Crée des canaux virtuels silencieux et les ajoute à la sélection</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="82"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="88"/>
         <source>Hands channels to the equalizer of another playback endpoint</source>
         <translation>Envoie des canaux à l’égaliseur d’un autre point de terminaison de lecture</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="94"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="100"/>
         <source>Runs a VST audio plugin, with explicit VST3 input and output bus layouts</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="106"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="112"/>
         <source>Applies crossover filtering and routes bass and source LFE per speaker group</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="111"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="117"/>
         <source>Renders the spatial sound of games and apps to your own speaker layout</source>
         <translation>Restitue le son spatial des jeux et des applications selon la disposition de vos haut-parleurs</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="188"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="194"/>
         <source>Boosts or cuts a band around a center frequency</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="190"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="196"/>
         <source>Passes the lows and rolls off above the cutoff</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="192"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="198"/>
         <source>Passes the highs and rolls off below the cutoff</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="194"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="200"/>
         <source>Passes a band around the center and drops the rest</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="196"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="202"/>
         <source>Raises or lowers everything below the corner frequency</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="198"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="204"/>
         <source>Raises or lowers everything above the corner frequency</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="200"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="206"/>
         <source>Cuts a narrow band deeply and leaves the rest</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="202"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="208"/>
         <source>Changes phase and group delay around the center frequency. Level remains unchanged.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1781,72 +1868,72 @@ Supprimer un terme (d&apos;addition)</translatorcomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="73"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="79"/>
         <source>Mixes and routes the signal between channels</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="70"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="76"/>
         <source>Sets a gain for each graphic-EQ band</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="88"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="94"/>
         <source>Applies an impulse response, such as a room or reverb</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="91"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="97"/>
         <source>Convolves each channel&apos;s own signal with several IR channels</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="103"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="109"/>
         <source>Compensates hearing at low listening levels</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="76"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="82"/>
         <source>Selects which channels the following filters affect</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="97"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="103"/>
         <source>Limits the following filters to one device</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="100"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="106"/>
         <source>Chooses the processing stage for the following filters</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="85"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="91"/>
         <source>Loads another configuration file here</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="126"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="132"/>
         <source>Computes a variable from an expression</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="114"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="120"/>
         <source>Applies the following filters only when a condition holds</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="117"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="123"/>
         <source>Tries another condition when the previous one failed</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="120"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="126"/>
         <source>Runs when none of the conditions above matched</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="123"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="129"/>
         <source>Closes the conditional block</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1904,12 +1991,12 @@ Supprimer un terme (d&apos;addition)</translatorcomment>
         <translation type="vanished">Général</translation>
     </message>
     <message>
-        <location filename="../skins/flat/picker/FlatFilterPicker.cpp" line="421"/>
+        <location filename="../skins/flat/picker/FlatFilterPicker.cpp" line="426"/>
         <source>Nothing matches your search</source>
         <translation>Aucun résultat pour votre recherche</translation>
     </message>
     <message>
-        <location filename="../skins/flat/picker/FlatFilterPicker.cpp" line="422"/>
+        <location filename="../skins/flat/picker/FlatFilterPicker.cpp" line="427"/>
         <source>Try a shorter or different keyword</source>
         <translation>Essayez un mot-clé plus court ou différent</translation>
     </message>
@@ -1925,83 +2012,83 @@ Supprimer un terme (d&apos;addition)</translatorcomment>
 <context>
     <name>FlatSkin</name>
     <message>
-        <location filename="../skins/flat/FlatSkin.CommandRows.cpp" line="58"/>
+        <location filename="../skins/flat/FlatSkin.CommandRows.cpp" line="59"/>
         <source>Otherwise</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../skins/flat/FlatSkin.CommandRows.cpp" line="60"/>
+        <location filename="../skins/flat/FlatSkin.CommandRows.cpp" line="61"/>
         <source>End of the rule</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../skins/flat/FlatSkin.CommandRows.cpp" line="71"/>
+        <location filename="../skins/flat/FlatSkin.CommandRows.cpp" line="72"/>
         <source>Set %1 to %2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../skins/flat/FlatSkin.CommandRows.cpp" line="92"/>
+        <location filename="../skins/flat/FlatSkin.CommandRows.cpp" line="93"/>
         <source>If %1 is %2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../skins/flat/FlatSkin.CommandRows.cpp" line="94"/>
+        <location filename="../skins/flat/FlatSkin.CommandRows.cpp" line="95"/>
         <source>If %1 is not %2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../skins/flat/FlatSkin.CommandRows.cpp" line="96"/>
+        <location filename="../skins/flat/FlatSkin.CommandRows.cpp" line="97"/>
         <source>If %1 is at least %2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../skins/flat/FlatSkin.CommandRows.cpp" line="98"/>
+        <location filename="../skins/flat/FlatSkin.CommandRows.cpp" line="99"/>
         <source>If %1 is more than %2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../skins/flat/FlatSkin.CommandRows.cpp" line="100"/>
+        <location filename="../skins/flat/FlatSkin.CommandRows.cpp" line="101"/>
         <source>If %1 is at most %2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../skins/flat/FlatSkin.CommandRows.cpp" line="102"/>
+        <location filename="../skins/flat/FlatSkin.CommandRows.cpp" line="103"/>
         <source>If %1 is less than %2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../skins/flat/FlatSkin.CommandRows.cpp" line="107"/>
+        <location filename="../skins/flat/FlatSkin.CommandRows.cpp" line="108"/>
         <source>Otherwise, if %1 is %2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../skins/flat/FlatSkin.CommandRows.cpp" line="109"/>
+        <location filename="../skins/flat/FlatSkin.CommandRows.cpp" line="110"/>
         <source>Otherwise, if %1 is not %2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../skins/flat/FlatSkin.CommandRows.cpp" line="111"/>
+        <location filename="../skins/flat/FlatSkin.CommandRows.cpp" line="112"/>
         <source>Otherwise, if %1 is at least %2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../skins/flat/FlatSkin.CommandRows.cpp" line="113"/>
+        <location filename="../skins/flat/FlatSkin.CommandRows.cpp" line="114"/>
         <source>Otherwise, if %1 is more than %2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../skins/flat/FlatSkin.CommandRows.cpp" line="115"/>
+        <location filename="../skins/flat/FlatSkin.CommandRows.cpp" line="116"/>
         <source>Otherwise, if %1 is at most %2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../skins/flat/FlatSkin.CommandRows.cpp" line="117"/>
+        <location filename="../skins/flat/FlatSkin.CommandRows.cpp" line="118"/>
         <source>Otherwise, if %1 is less than %2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../skins/flat/FlatSkin.CommandRows.cpp" line="243"/>
-        <location filename="../skins/flat/FlatSkin.CommandRows.cpp" line="279"/>
+        <location filename="../skins/flat/FlatSkin.CommandRows.cpp" line="283"/>
+        <location filename="../skins/flat/FlatSkin.CommandRows.cpp" line="319"/>
         <source>Not applied to the audio.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2248,24 +2335,24 @@ Supprimer un terme (d&apos;addition)</translatorcomment>
 <context>
     <name>GraphicEQFilterGUIFactory</name>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="274"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="280"/>
         <source>15-band graphic equalizer</source>
         <translation>Égaliseur graphique à 15 bandes</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="276"/>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="279"/>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="282"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="285"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="288"/>
         <source>Graphic equalizers</source>
         <translation>Égaliseurs graphiques</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="277"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="283"/>
         <source>31-band graphic equalizer</source>
         <translation>Égaliseur graphique à 31 bandes</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="280"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="286"/>
         <source>Graphic equalizer with variable bands</source>
         <translation>Égaliseur graphique à bandes variables</translation>
     </message>
@@ -2492,7 +2579,7 @@ Modifiez les autorisations du fichier ou copiez le fichier dans le répertoire d
 <context>
     <name>IncludeFilterGUIFactory</name>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="215"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="221"/>
         <source>Include (Include configuration file)</source>
         <translation>Include (Inclure le fichier de configuration)</translation>
     </message>
@@ -2633,12 +2720,12 @@ Alexander Walch</translation>
 <context>
     <name>LoudnessCorrectionFilterGUIFactory</name>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="290"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="296"/>
         <source>Loudness correction</source>
         <translation>Correction du Loudness</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="292"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="298"/>
         <source>Advanced filters</source>
         <translation>Filtres avancés</translation>
     </message>
@@ -3122,22 +3209,22 @@ Chaque rechargement augmente la mémoire utilisée par le service audio jusqu’
         <translation>Impossible de rechercher des mises à jour. Vérifiez la connexion Internet et réessayez.</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="722"/>
+        <location filename="../MainWindow.cpp" line="736"/>
         <source>Windows audio service</source>
         <translation>Service audio Windows</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="723"/>
+        <location filename="../MainWindow.cpp" line="737"/>
         <source>The Windows audio service is not running. Sound will not play until it is started.</source>
         <translation>Le service audio Windows n’est pas en cours d’exécution. Aucun son ne sera lu tant qu’il n’aura pas été démarré.</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="739"/>
+        <location filename="../MainWindow.cpp" line="753"/>
         <source>Audio engine out of date</source>
         <translation>Moteur audio à mettre à jour</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="740"/>
+        <location filename="../MainWindow.cpp" line="754"/>
         <source>The audio engine is still running Equalizer APO %1, but %2 is installed. Windows audio has to restart before the new version takes over.
 
 Restart Windows audio now? Sound stops for a few seconds.</source>
@@ -3146,12 +3233,12 @@ Restart Windows audio now? Sound stops for a few seconds.</source>
 Redémarrer l’audio Windows maintenant ? Le son sera interrompu pendant quelques secondes.</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="770"/>
+        <location filename="../MainWindow.cpp" line="784"/>
         <source>Audio folder access</source>
         <translation>Accès au dossier pour le service audio</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="771"/>
+        <location filename="../MainWindow.cpp" line="785"/>
         <source>The Windows audio service cannot read this folder:
 %0
 
@@ -3162,36 +3249,36 @@ Run tools\Repair-EqualizerAPO.ps1 from the installation folder as administrator 
 Exécutez tools\Repair-EqualizerAPO.ps1 depuis le dossier d’installation en tant qu’administrateur pour rétablir l’accès.</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="776"/>
+        <location filename="../MainWindow.cpp" line="790"/>
         <source>Registry problem</source>
         <translation>Problème de registre</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="776"/>
+        <location filename="../MainWindow.cpp" line="790"/>
         <source>A registry value that is required for the operation of Equalizer APO is not set correctly.
 Do you want to run the Device Selector application to fix the problem?</source>
         <translation>Une valeur de registre requise pour le fonctionnement d’Equalizer APO n’est pas définie correctement.
 Voulez-vous exécuter l’application Device Selector (Sélecteur de périphérique) pour résoudre le problème?</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="789"/>
+        <location filename="../MainWindow.cpp" line="799"/>
         <source>APO not installed to device</source>
         <translation>APO non installé sur le périphérique</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="789"/>
+        <location filename="../MainWindow.cpp" line="799"/>
         <source>Equalizer APO has not been installed to the selected device.
 Do you want to run the Device Selector application to fix the problem?</source>
         <translation>Equalizer APO n’a pas été installé sur le périphérique sélectionné.
 Voulez-vous exécuter l’application Device Selector (Sélecteur de périphérique) pour résoudre le problème?</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="847"/>
+        <location filename="../MainWindow.cpp" line="857"/>
         <source>EQ inactive on some devices</source>
         <translation>EQ inactif sur certains périphériques</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="848"/>
+        <location filename="../MainWindow.cpp" line="858"/>
         <source>EqualizerAPO can only process IEEE_FLOAT 32/64-bit streams natively. The following installed devices currently use a different format, so audio passes through them without any filter being applied:
 
 %0
@@ -3204,12 +3291,12 @@ This is not a crash — sound still reaches the device, but no EQ. Switch the de
 Il ne s&apos;agit pas d&apos;un plantage : le son atteint toujours le périphérique, mais sans EQ. Si vous avez besoin de filtrage, réglez le format par défaut du périphérique sur un format IEEE_FLOAT 32 bits dans les Paramètres de son.</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="883"/>
+        <location filename="../MainWindow.cpp" line="893"/>
         <source>Audio enhancements disabled</source>
         <translation>Améliorations audio désactivées</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="883"/>
+        <location filename="../MainWindow.cpp" line="893"/>
         <source>Audio enhancements are not enabled for the device
 %0 %1.
 Do you want to run the Device Selector application to fix the problem?</source>
@@ -3218,18 +3305,18 @@ Do you want to run the Device Selector application to fix the problem?</source>
 Voulez-vous exécuter l’application Device Selector (Sélecteur de périphérique) pour résoudre le problème?</translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="925"/>
-        <location filename="../MainWindow.cpp" line="929"/>
+        <location filename="../MainWindow.cpp" line="935"/>
+        <location filename="../MainWindow.cpp" line="939"/>
         <source>Device Selector</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="926"/>
+        <location filename="../MainWindow.cpp" line="936"/>
         <source>The Device Selector was not opened. It needs administrator approval to manage audio devices; you can try again anytime via File &gt; APO settings.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../MainWindow.cpp" line="929"/>
+        <location filename="../MainWindow.cpp" line="939"/>
         <source>The Device Selector could not be opened:
 %1</source>
         <translation>Impossible d’ouvrir Device Selector :
@@ -3542,22 +3629,22 @@ Voulez-vous exécuter l’application Device Selector (Sélecteur de périphéri
         <translation>Personnalisé (±%1 dB)...</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Device.cpp" line="83"/>
+        <location filename="../MainWindowParts/MainWindow.Device.cpp" line="87"/>
         <source>From device (%1)</source>
         <translation>Depuis le périphérique (%1)</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Device.cpp" line="85"/>
+        <location filename="../MainWindowParts/MainWindow.Device.cpp" line="89"/>
         <source>From device (%1 channels)</source>
         <translation>Depuis le périphérique (%1 canaux)</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Device.cpp" line="87"/>
+        <location filename="../MainWindowParts/MainWindow.Device.cpp" line="91"/>
         <source>From device (? channels)</source>
         <translation>Depuis le périphérique (? canaux)</translation>
     </message>
     <message>
-        <location filename="../MainWindowParts/MainWindow.Device.cpp" line="91"/>
+        <location filename="../MainWindowParts/MainWindow.Device.cpp" line="95"/>
         <source>From device (?)</source>
         <translation>Depuis le périphérique (?)</translation>
     </message>
@@ -3762,7 +3849,7 @@ Voulez-vous exécuter l’application Device Selector (Sélecteur de périphéri
 <context>
     <name>MatrixFilterPickerView</name>
     <message>
-        <location filename="../skins/matrix/picker/MatrixFilterPicker.cpp" line="140"/>
+        <location filename="../skins/matrix/picker/MatrixFilterPicker.cpp" line="148"/>
         <source>General</source>
         <translation>Général</translation>
     </message>
@@ -3778,7 +3865,7 @@ Voulez-vous exécuter l’application Device Selector (Sélecteur de périphéri
 <context>
     <name>MinimalFilterPickerView</name>
     <message>
-        <location filename="../skins/minimal/picker/MinimalFilterPicker.cpp" line="380"/>
+        <location filename="../skins/minimal/picker/MinimalFilterPicker.cpp" line="385"/>
         <source>General</source>
         <translation>Général</translation>
     </message>
@@ -3923,12 +4010,12 @@ Voulez-vous exécuter l’application Device Selector (Sélecteur de périphéri
 <context>
     <name>MultiConvolutionFilterGUIFactory</name>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="287"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="293"/>
         <source>MultiConvolution (BRIR / multi-input synthesis convolution)</source>
         <translation>MultiConvolution (BRIR / convolution de synthèse multi-entrées)</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="289"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="295"/>
         <source>Advanced filters</source>
         <translation>Filtres avancés</translation>
     </message>
@@ -3993,25 +4080,26 @@ Voulez-vous exécuter l’application Device Selector (Sélecteur de périphéri
 <context>
     <name>PhoneAppBar</name>
     <message>
+        <location filename="../phone/PhoneAppBar.cpp" line="318"/>
         <location filename="../phone/PhoneAppBar.cpp" line="319"/>
-        <location filename="../phone/PhoneAppBar.cpp" line="320"/>
-        <location filename="../phone/PhoneAppBar.cpp" line="364"/>
+        <location filename="../phone/PhoneAppBar.cpp" line="363"/>
         <source>Menu</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../phone/PhoneAppBar.cpp" line="345"/>
-        <location filename="../phone/PhoneAppBar.cpp" line="353"/>
+        <location filename="../phone/PhoneAppBar.cpp" line="344"/>
+        <location filename="../phone/PhoneAppBar.cpp" line="352"/>
         <source>%1, unsaved changes</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../phone/PhoneAppBar.cpp" line="352"/>
+        <location filename="../phone/PhoneAppBar.cpp" line="351"/>
+        <location filename="../phone/VstEditorView.cpp" line="93"/>
         <source>Back from %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../phone/PhoneAppBar.cpp" line="364"/>
+        <location filename="../phone/PhoneAppBar.cpp" line="363"/>
         <source>Menu, %1</source>
         <translation>Menu, %1</translation>
     </message>
@@ -4046,13 +4134,13 @@ Voulez-vous exécuter l’application Device Selector (Sélecteur de périphéri
 <context>
     <name>PreampFilterGUIFactory</name>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="218"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="224"/>
         <source>Preamp (Preamplification)</source>
         <translation>Preamp (Préamplification)</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="220"/>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="226"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="232"/>
         <source>Basic filters</source>
         <translation>Filtres basiques</translation>
     </message>
@@ -4060,37 +4148,37 @@ Voulez-vous exécuter l’application Device Selector (Sélecteur de périphéri
 <context>
     <name>ProcessingBanner</name>
     <message>
-        <location filename="../phone/PhoneAppBar.cpp" line="428"/>
+        <location filename="../phone/PhoneAppBar.cpp" line="427"/>
         <source>Shizuku is required to capture audio.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../phone/PhoneAppBar.cpp" line="429"/>
+        <location filename="../phone/PhoneAppBar.cpp" line="428"/>
         <source>Set up</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../phone/PhoneAppBar.cpp" line="432"/>
+        <location filename="../phone/PhoneAppBar.cpp" line="431"/>
         <source>Shizuku is not running.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../phone/PhoneAppBar.cpp" line="433"/>
+        <location filename="../phone/PhoneAppBar.cpp" line="432"/>
         <source>Open Shizuku</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../phone/PhoneAppBar.cpp" line="436"/>
+        <location filename="../phone/PhoneAppBar.cpp" line="435"/>
         <source>Shizuku permission needed.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../phone/PhoneAppBar.cpp" line="437"/>
+        <location filename="../phone/PhoneAppBar.cpp" line="436"/>
         <source>Allow</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../phone/PhoneAppBar.cpp" line="441"/>
+        <location filename="../phone/PhoneAppBar.cpp" line="440"/>
         <source>Retry</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4098,23 +4186,23 @@ Voulez-vous exécuter l’application Device Selector (Sélecteur de périphéri
 <context>
     <name>ProcessingToggle</name>
     <message>
-        <location filename="../phone/PhoneAppBar.cpp" line="229"/>
-        <location filename="../phone/PhoneAppBar.cpp" line="237"/>
+        <location filename="../phone/PhoneAppBar.cpp" line="228"/>
+        <location filename="../phone/PhoneAppBar.cpp" line="236"/>
         <source>Off</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../phone/PhoneAppBar.cpp" line="233"/>
+        <location filename="../phone/PhoneAppBar.cpp" line="232"/>
         <source>On</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../phone/PhoneAppBar.cpp" line="235"/>
+        <location filename="../phone/PhoneAppBar.cpp" line="234"/>
         <source>Starting…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../phone/PhoneAppBar.cpp" line="244"/>
+        <location filename="../phone/PhoneAppBar.cpp" line="243"/>
         <source>Audio processing: %1</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4177,7 +4265,7 @@ Voulez-vous exécuter l’application Device Selector (Sélecteur de périphéri
 <context>
     <name>ReferenceCardView</name>
     <message>
-        <location filename="../widgets/cards/ReferenceCardView.cpp" line="217"/>
+        <location filename="../widgets/cards/ReferenceCardView.cpp" line="222"/>
         <source>Missing</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4342,17 +4430,17 @@ Voulez-vous exécuter l’application Device Selector (Sélecteur de périphéri
 <context>
     <name>SpatialFilterGUIFactory</name>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="270"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="276"/>
         <source>Hilbert transform</source>
         <translation type="unfinished">Transformée de Hilbert</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="272"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="278"/>
         <source>Phase &amp; Time</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="311"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="323"/>
         <source>Velvet decorrelator</source>
         <translation type="unfinished">Décorrélateur Velvet</translation>
     </message>
@@ -4540,12 +4628,12 @@ Voulez-vous exécuter l’application Device Selector (Sélecteur de périphéri
 <context>
     <name>StageFilterGUIFactory</name>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="342"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="354"/>
         <source>Stage (Select processing stage)</source>
         <translation>Stage (Sélectionner l&apos;étape de traitement)</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="344"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="356"/>
         <source>Control</source>
         <translation>Contrôle</translation>
     </message>
@@ -4871,13 +4959,13 @@ Voulez-vous exécuter l’application Device Selector (Sélecteur de périphéri
 <context>
     <name>SubwooferRoutingFilterGUIFactory</name>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="320"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="332"/>
         <source>Subwoofer routing (crossover + LFE routing)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="322"/>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="325"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="334"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="337"/>
         <source>Speaker management</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4946,14 +5034,14 @@ Voulez-vous exécuter l’application Device Selector (Sélecteur de périphéri
 <context>
     <name>VSTCardEditor</name>
     <message>
-        <location filename="../widgets/cards/VSTCardEditor.cpp" line="591"/>
-        <location filename="../widgets/cards/VSTCardEditor.cpp" line="697"/>
+        <location filename="../widgets/cards/VSTCardEditor.cpp" line="629"/>
+        <location filename="../widgets/cards/VSTCardEditor.cpp" line="737"/>
         <source>Select VST plugin</source>
         <translation>Sélectionner le plugin VST</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTCardEditor.cpp" line="131"/>
-        <location filename="../widgets/cards/VSTCardEditor.cpp" line="753"/>
+        <location filename="../widgets/cards/VSTCardEditor.cpp" line="132"/>
+        <location filename="../widgets/cards/VSTCardEditor.cpp" line="793"/>
         <source>Open panel</source>
         <translation>Ouvrir le panneau</translation>
     </message>
@@ -4963,27 +5051,27 @@ Voulez-vous exécuter l’application Device Selector (Sélecteur de périphéri
         <translation>Copier la bibliothèque dans le répertoire de configuration pour que le service audio puisse la lire</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTCardEditor.cpp" line="142"/>
+        <location filename="../widgets/cards/VSTCardEditor.cpp" line="143"/>
         <source>Embed panel in card</source>
         <translation>Intégrer le panneau dans la carte</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTCardEditor.cpp" line="148"/>
+        <location filename="../widgets/cards/VSTCardEditor.cpp" line="149"/>
         <source>Remove Input/Output layouts</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTCardEditor.cpp" line="149"/>
+        <location filename="../widgets/cards/VSTCardEditor.cpp" line="150"/>
         <source>Deletes the saved VST3 bus layouts from this line.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTCardEditor.cpp" line="155"/>
+        <location filename="../widgets/cards/VSTCardEditor.cpp" line="156"/>
         <source>Remove channel fill</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTCardEditor.cpp" line="156"/>
+        <location filename="../widgets/cards/VSTCardEditor.cpp" line="157"/>
         <source>Deletes the saved per-slot channel lists from this line.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -5004,7 +5092,7 @@ Voulez-vous exécuter l’application Device Selector (Sélecteur de périphéri
         <translation type="vanished">Le plugin a planté lors de l&apos;initialisation.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTCardEditor.cpp" line="474"/>
+        <location filename="../widgets/cards/VSTCardEditor.cpp" line="511"/>
         <source>No plugin selected</source>
         <translation>Aucun plugin sélectionné</translation>
     </message>
@@ -5013,58 +5101,58 @@ Voulez-vous exécuter l’application Device Selector (Sélecteur de périphéri
         <translation type="vanished">Illisible par le service audio</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTCardEditor.cpp" line="590"/>
+        <location filename="../widgets/cards/VSTCardEditor.cpp" line="628"/>
         <source>Locate...</source>
         <translation>Localiser...</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTCardEditor.cpp" line="591"/>
+        <location filename="../widgets/cards/VSTCardEditor.cpp" line="629"/>
         <source>Locate the missing plugin library</source>
         <translation>Localiser la bibliothèque de plugin manquante</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTBusVerdict.cpp" line="43"/>
+        <location filename="../widgets/cards/VSTBusVerdict.cpp" line="48"/>
         <source>The bus layout can be changed after the plugin loads.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTBusVerdict.cpp" line="51"/>
+        <location filename="../widgets/cards/VSTBusVerdict.cpp" line="56"/>
         <source>Input and Output layouts are only supported for VST3 plugins.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTBusVerdict.cpp" line="57"/>
+        <location filename="../widgets/cards/VSTBusVerdict.cpp" line="62"/>
         <source>This module loaded as VST2 and ignores the saved Input/Output layouts. Remove them via Options.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTBusVerdict.cpp" line="67"/>
+        <location filename="../widgets/cards/VSTBusVerdict.cpp" line="72"/>
         <source>Close the plugin panel to change the bus layout.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTBusVerdict.cpp" line="82"/>
+        <location filename="../widgets/cards/VSTBusVerdict.cpp" line="87"/>
         <source>The plugin rejected %1 in / %2 out. Audio passes through unchanged.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTBusVerdict.cpp" line="97"/>
-        <location filename="../widgets/cards/VSTBusVerdict.cpp" line="99"/>
+        <location filename="../widgets/cards/VSTBusVerdict.cpp" line="108"/>
+        <location filename="../widgets/cards/VSTBusVerdict.cpp" line="110"/>
         <source>%1 ch</source>
         <translation type="unfinished">%1 can.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTBusVerdict.cpp" line="109"/>
+        <location filename="../widgets/cards/VSTBusVerdict.cpp" line="120"/>
         <source>The legacy Stereo input option now reads as Input Stereo, Output Auto and will be saved that way.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTBusVerdict.cpp" line="116"/>
+        <location filename="../widgets/cards/VSTBusVerdict.cpp" line="122"/>
         <source>By default this plugin takes stereo in and puts out more channels, so its input starts as Stereo. Change it if that is wrong.</source>
         <translation>Par défaut, ce plugin reçoit une entrée stéréo et produit davantage de canaux : son entrée commence donc en Stereo. Modifiez-la si ce n&apos;est pas ce qu&apos;il faut.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTCardEditor.cpp" line="697"/>
+        <location filename="../widgets/cards/VSTCardEditor.cpp" line="737"/>
         <source>VST plugins (*.dll *.vst3)</source>
         <translation>Plugins VST (*.dll *.vst3)</translation>
     </message>
@@ -5073,7 +5161,7 @@ Voulez-vous exécuter l’application Device Selector (Sélecteur de périphéri
         <translation type="vanished">Le plugin a planté à l&apos;ouverture du panneau.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTCardEditor.cpp" line="753"/>
+        <location filename="../widgets/cards/VSTCardEditor.cpp" line="793"/>
         <source>Close panel</source>
         <translation type="unfinished"></translation>
     </message>
@@ -5086,12 +5174,14 @@ Change the file permissions or copy the files to the config directory.</source>
 Modifiez les autorisations des fichiers ou copiez les fichiers dans le dossier de configuration.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTCardEditor.cpp" line="585"/>
+        <location filename="../phone/VstEditorView.cpp" line="115"/>
+        <location filename="../widgets/cards/VSTCardEditor.cpp" line="623"/>
         <source>Loading plugin...</source>
         <translation>Chargement du plugin...</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTCardEditor.cpp" line="124"/>
+        <location filename="../phone/VstEditorView.cpp" line="84"/>
+        <location filename="../widgets/cards/VSTCardEditor.cpp" line="125"/>
         <source>Parameters</source>
         <translation type="unfinished"></translation>
     </message>
@@ -5099,7 +5189,7 @@ Modifiez les autorisations des fichiers ou copiez les fichiers dans le dossier d
 <context>
     <name>VSTPluginFilterGUI</name>
     <message>
-        <location filename="../widgets/cards/VSTPluginSession.cpp" line="761"/>
+        <location filename="../widgets/cards/VSTPluginSession.cpp" line="773"/>
         <source>The Editor closed unexpectedly while this plug-in&apos;s panel was open, so the panel was not reopened. Open it again from the card.</source>
         <translation>L&apos;éditeur s&apos;est fermé de manière inattendue alors que le panneau de ce plugin était ouvert. Le panneau n&apos;a donc pas été rouvert automatiquement. Rouvrez-le depuis la carte.</translation>
     </message>
@@ -5186,32 +5276,32 @@ Modifiez les autorisations des fichiers ou copiez les fichiers dans le dossier d
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTPluginSession.cpp" line="147"/>
+        <location filename="../widgets/cards/VSTPluginSession.cpp" line="148"/>
         <source>No file selected.</source>
         <translation>Aucun fichier sélectionné.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTPluginSession.cpp" line="229"/>
+        <location filename="../widgets/cards/VSTPluginSession.cpp" line="230"/>
         <source>File not found.</source>
         <translation>Fichier introuvable.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTPluginSession.cpp" line="770"/>
+        <location filename="../widgets/cards/VSTPluginSession.cpp" line="782"/>
         <source>Library could not be loaded.</source>
         <translation>La bibliothèque n&apos;a pas pu être chargée.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTPluginSession.cpp" line="235"/>
+        <location filename="../widgets/cards/VSTPluginSession.cpp" line="236"/>
         <source>Library does not contain needed functions.</source>
         <translation>La bibliothèque ne contient pas les fonctions nécessaires.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTPluginSession.cpp" line="244"/>
+        <location filename="../widgets/cards/VSTPluginSession.cpp" line="245"/>
         <source>Library has the wrong architecture. Only %1-bit libraries are supported.</source>
         <translation>La bibliothèque a une mauvaise architecture. Seules les bibliothèques %1 bits sont prises en charge.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTPluginSession.cpp" line="263"/>
+        <location filename="../widgets/cards/VSTPluginSession.cpp" line="264"/>
         <source>Plugin crashed during initialization.</source>
         <translation>Le plugin a planté lors de l&apos;initialisation.</translation>
     </message>
@@ -5226,7 +5316,7 @@ Modifiez les autorisations des fichiers ou copiez les fichiers dans le dossier d
         <translation>Plugins VST (*.dll *.vst3)</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTPluginSession.cpp" line="811"/>
+        <location filename="../widgets/cards/VSTPluginSession.cpp" line="823"/>
         <source>Plugin crashed when opening panel.</source>
         <translation>Le plugin a planté lors de l&apos;ouverture du panneau.</translation>
     </message>
@@ -5236,14 +5326,14 @@ Modifiez les autorisations des fichiers ou copiez les fichiers dans le dossier d
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTPluginSession.cpp" line="602"/>
+        <location filename="../widgets/cards/VSTPluginSession.cpp" line="614"/>
         <source>The library is not readable by the audio service.
 Change the file permissions or copy the file to the VSTPlugins directory.</source>
         <translation>La bibliothèque n&apos;est pas lisible par le service audio.
 Modifiez les autorisations du fichier ou copiez le fichier dans le répertoire VSTPlugins.</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VSTPluginSession.cpp" line="634"/>
+        <location filename="../widgets/cards/VSTPluginSession.cpp" line="646"/>
         <source>The plugin seemingly accesses these files not readable by the audio service:
 %0
 Change the file permissions or copy the files to the config directory.</source>
@@ -5268,12 +5358,12 @@ Modifiez les autorisations des fichiers ou copiez les fichiers dans le dossier d
 <context>
     <name>VSTPluginFilterGUIFactory</name>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="316"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="328"/>
         <source>VST plugin</source>
         <translation>Plugin VST</translation>
     </message>
     <message>
-        <location filename="../widgets/FilterCommandCatalog.cpp" line="318"/>
+        <location filename="../widgets/FilterCommandCatalog.cpp" line="330"/>
         <source>Plugins</source>
         <translation>Plugins</translation>
     </message>
@@ -5281,30 +5371,30 @@ Modifiez les autorisations des fichiers ou copiez les fichiers dans le dossier d
 <context>
     <name>VSTSlotFillBlock</name>
     <message>
-        <location filename="../skins/flat/FlatSkin.Controls.cpp" line="248"/>
+        <location filename="../skins/flat/FlatSkin.Controls.cpp" line="257"/>
         <source>Choose which channel goes into and comes out of each plugin slot.</source>
         <translation>Choisissez le canal qui entre dans chaque emplacement du plugin et celui qui en sort.</translation>
     </message>
     <message>
-        <location filename="../skins/flat/FlatSkin.Controls.cpp" line="255"/>
+        <location filename="../skins/flat/FlatSkin.Controls.cpp" line="264"/>
         <source>Out</source>
         <comment>row caption: the channels the plugin&apos;s output slots write</comment>
         <translation>Sortie</translation>
     </message>
     <message>
-        <location filename="../skins/flat/FlatSkin.Controls.cpp" line="256"/>
+        <location filename="../skins/flat/FlatSkin.Controls.cpp" line="265"/>
         <source>In</source>
         <comment>row caption: the channels fed into the plugin&apos;s input slots</comment>
         <translation>Entrée</translation>
     </message>
     <message>
-        <location filename="../skins/flat/FlatSkin.Controls.cpp" line="266"/>
+        <location filename="../skins/flat/FlatSkin.Controls.cpp" line="275"/>
         <source>Discard</source>
         <comment>an output slot whose sound is thrown away</comment>
         <translation>Ignorer</translation>
     </message>
     <message>
-        <location filename="../skins/flat/FlatSkin.Controls.cpp" line="267"/>
+        <location filename="../skins/flat/FlatSkin.Controls.cpp" line="276"/>
         <source>Silence</source>
         <comment>an input slot that gets no channel</comment>
         <translation>Silence</translation>
@@ -5336,7 +5426,7 @@ Modifiez les autorisations des fichiers ou copiez les fichiers dans le dossier d
 <context>
     <name>VSTSlotFillRail</name>
     <message>
-        <location filename="../skins/flat/FlatSkin.Controls.cpp" line="243"/>
+        <location filename="../skins/flat/FlatSkin.Controls.cpp" line="252"/>
         <location filename="../widgets/cards/VSTSlotFillBlock.cpp" line="195"/>
         <location filename="../widgets/cards/VSTSlotFillRail.cpp" line="248"/>
         <source>Channel fill</source>
@@ -5419,47 +5509,47 @@ Modifiez les autorisations des fichiers ou copiez les fichiers dans le dossier d
 <context>
     <name>VstCardBackendIsolated</name>
     <message>
-        <location filename="../widgets/cards/VstCardBackendIsolated.cpp" line="696"/>
+        <location filename="../widgets/cards/VstCardBackendIsolated.cpp" line="1177"/>
         <source>The parameters of this Windows plug-in could not be opened: %1</source>
         <translation>Impossible d’ouvrir les paramètres de ce plugin Windows : %1</translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VstCardBackendIsolated.cpp" line="593"/>
+        <location filename="../widgets/cards/VstCardBackendIsolated.cpp" line="1074"/>
         <source>The VST host is not available in this build.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VstCardBackendIsolated.cpp" line="675"/>
+        <location filename="../widgets/cards/VstCardBackendIsolated.cpp" line="1156"/>
         <source>The saved plug-in state could not be restored.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VstCardBackendIsolated.cpp" line="677"/>
+        <location filename="../widgets/cards/VstCardBackendIsolated.cpp" line="1158"/>
         <source>The plug-in parameters could not be read or changed.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VstCardBackendIsolated.cpp" line="679"/>
+        <location filename="../widgets/cards/VstCardBackendIsolated.cpp" line="1160"/>
         <source>The plug-in state could not be read.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VstCardBackendIsolated.cpp" line="681"/>
+        <location filename="../widgets/cards/VstCardBackendIsolated.cpp" line="1162"/>
         <source>The plug-in state is too large to store.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VstCardBackendIsolated.cpp" line="683"/>
+        <location filename="../widgets/cards/VstCardBackendIsolated.cpp" line="1164"/>
         <source>The plug-in is not loaded.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VstCardBackendIsolated.cpp" line="685"/>
+        <location filename="../widgets/cards/VstCardBackendIsolated.cpp" line="1166"/>
         <source>The saved plug-in state is invalid.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/cards/VstCardBackendIsolated.cpp" line="686"/>
+        <location filename="../widgets/cards/VstCardBackendIsolated.cpp" line="1167"/>
         <source>The plug-in could not be loaded.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -5467,22 +5557,22 @@ Modifiez les autorisations des fichiers ou copiez les fichiers dans le dossier d
 <context>
     <name>VstEditorView</name>
     <message>
-        <location filename="../phone/VstEditorView.cpp" line="87"/>
+        <location filename="../phone/VstEditorView.cpp" line="98"/>
         <source>Fit to screen</source>
         <translation>Adapter à l&apos;écran</translation>
     </message>
     <message>
-        <location filename="../phone/VstEditorView.cpp" line="89"/>
+        <location filename="../phone/VstEditorView.cpp" line="100"/>
         <source>Keyboard</source>
         <translation>Clavier</translation>
     </message>
     <message>
-        <location filename="../phone/VstEditorView.cpp" line="204"/>
+        <location filename="../phone/VstEditorView.cpp" line="246"/>
         <source>The panel stopped working.</source>
         <translation>Le panneau a cessé de fonctionner.</translation>
     </message>
     <message>
-        <location filename="../phone/VstEditorView.cpp" line="204"/>
+        <location filename="../phone/VstEditorView.cpp" line="246"/>
         <source>The panel could not be opened.</source>
         <translation>Le panneau n&apos;a pas pu être ouvert.</translation>
     </message>

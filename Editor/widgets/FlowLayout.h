@@ -31,6 +31,11 @@ public:
 	// instead of hanging it from the line's top.
 	void setLinesCentred(bool centred);
 
+	// Gives every item the width of the widest, so that the lines form columns,
+	// and breaks only into lines of equal length: four items stand in one line,
+	// two and two, or one under the other, and never three and one.
+	void setColumnsAligned(bool aligned);
+
 	void addItem(QLayoutItem* item) override;
 	int horizontalSpacing() const;
 	int verticalSpacing() const;
@@ -46,6 +51,7 @@ public:
 
 private:
 	int doLayout(const QRect& rect, bool testOnly) const;
+	int layOutColumns(const QRect& rect, bool testOnly) const;
 	void placeLine(int first, int last, int x, int y, int lineHeight) const;
 	int smartSpacing(QStyle::PixelMetric pm) const;
 
@@ -53,4 +59,5 @@ private:
 	int m_hSpace;
 	int m_vSpace;
 	bool m_linesCentred = false;
+	bool m_columnsAligned = false;
 };

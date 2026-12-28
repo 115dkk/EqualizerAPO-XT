@@ -7,7 +7,7 @@ Configuration files are read line by line. Each meaningful line has the form:
 Command: Parameters
 ```
 
-Lines that do not name a supported command are inert text. That is how comments work — a line starting with `#` is simply not a recognised command — and unknown command names are ignored too. Command names are case-sensitive: `Preamp` is active, while `preamp` is not. Every filtering command — `Preamp`, `Filter`, `IIR`, `Delay`, `Copy`, `GraphicEQ`, both convolution commands, `VSTPlugin`, `Hilbert`, `Velvet`, `Contour`, `BassShape`, `TrebleLift`, `Harmonics`, `StereoWidth`, `SubwooferRouting` and `LoudnessCorrection` — reports the file, line and reason for malformed input in `EqualizerAPO.log` and on the line itself in the Editor. Later lines still load. Only the control commands (`Include`, `Device`, `Stage`, `If`, `Eval`) report through their own messages.
+Lines that do not name a supported command are inert text. That is how comments work — a line starting with `#` is simply not a recognised command — and unknown command names are ignored too. Command names are case-sensitive: `Preamp` is active, while `preamp` is not. Every filtering command — `Preamp`, `Filter`, `IIR`, `Delay`, `Copy`, `GraphicEQ`, both convolution commands, `VSTPlugin`, `Hilbert`, `Velvet`, `Contour`, `BassShape`, `TrebleLift`, `Harmonics`, `StereoWidth`, `Compressor`, `Limiter`, `SubwooferRouting` and `LoudnessCorrection` — reports the file, line and reason for malformed input in `EqualizerAPO.log` and on the line itself in the Editor. Later lines still load. Only the control commands (`Include`, `Device`, `Stage`, `If`, `Eval`) report through their own messages.
 
 File paths in a configuration (`Include`, `Convolution`, `MultiConvolution`, `SubwooferRouting: Profile`, `VSTPlugin: Library`) may point anywhere on a local drive, absolute or relative to the file that names them. Network shares (`\\server\share\...`, also when written `\\?\UNC\server\share\...`), network drives and device paths (`\\.\pipe\...`, `\\?\GLOBALROOT\...`) are not opened: the audio service runs as LOCAL SERVICE and would authenticate to whatever host a configuration line names, so such a line is reported as an error on that line and skipped while the rest of the file still loads. A path is judged by where it leads: a symbolic link or junction on the way that points at a share is refused like the share. A local path written in the verbatim form (`\\?\C:\...`) counts as local. The one exception is a configuration that itself lives on a network share, which may reference files on that same share.
 
@@ -362,6 +362,26 @@ StereoWidth: Width=130% Above=150Hz
 The analysis panel shows Contour, BassShape and TrebleLift exactly. It measures with one impulse on every channel, so it cannot show Harmonics (left out of the measurement) or StereoWidth (left and right are the same there). At `Width=200%` a sound on one side only gets up to 3.5 dB louder, and one that is opposite in both channels 6 dB.
 
 These effects are derived from DDALKKAK EQ by tetomikubobim and are licensed under GPL version 3 or later.
+
+### Compressor and Limiter
+**Syntax:** `Compressor: Threshold <dB> dB [Ratio 3] [Attack 3 ms] [Release 120 ms]`
+**Syntax:** `Limiter: Ceiling <dB> dB [Release 70 ms]`
+
+The compressor turns loud passages down. Above `Threshold` the level rises only by one `Ratio`-th: at 3, a steady sound 12 dB over the threshold comes out 4 dB over it. The sound below the threshold stays as it is, and nothing is turned up to make good for the difference; add a [`Preamp:`](#preamp) line after it for that. The limiter lets no sample go over `Ceiling`.
+
+Both look at the loudest of the currently selected channels and turn all of them down by the same amount, so the stereo image stays where it is. For separate control, write one line under each `Channel:`. Neither delays the sound.
+
+The settings may be in any order. The threshold or the ceiling has to be there; what else is left out has the value shown above. `Ratio` is at least 1, and `4:1` means the same as `4`. Levels above 0 dB are allowed, for instance when a later `Preamp:` turns the sound down. `Attack` is how fast the compressor reacts to a louder sound and `Release` how fast the level comes back. Both are time constants: after that time about 63% of the way is done. 0 ms is at once. With an attack above 0 the start of a sudden sound gets through, and a very short release distorts low notes.
+
+Put the limiter last: what follows it can raise the level again. It limits samples, so the analog wave between two samples can still be a little higher, and it cannot undo clipping that happened earlier.
+
+```
+Preamp: 6 dB
+Compressor: Threshold -16 dB Ratio 3 Attack 3 ms Release 120 ms
+Limiter: Ceiling -1 dB
+```
+
+The analysis panel leaves both out. It shows how the level of each frequency changes, and here the change depends on how loud the sound is.
 
 ### SubwooferRouting
 **Syntax:** `SubwooferRouting: State <compact JSON state>`

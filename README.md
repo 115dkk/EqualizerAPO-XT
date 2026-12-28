@@ -262,6 +262,10 @@ Current work areas:
   The independent, MIT-licensed
   [Dynamic Velvet Decorrelator VST3](https://github.com/115dkk/Velvet-Noise-Decorrelator-VST3)
   exposes the same portable DSP outside EqualizerAPO-XT.
+- A compressor and a limiter: `Compressor:` turns loud passages down and
+  `Limiter:` keeps peaks below a level you set. Both turn all selected channels
+  down together, so the stereo image stays where it is, and neither delays the
+  sound.
 - Five effects, each a command and a card of its own: `Contour:` (mids down,
   highs up), `BassShape:` (deep or punchy low end), `TrebleLift:`,
   `Harmonics:` (even harmonics, with the original sound left untouched) and
@@ -411,6 +415,7 @@ ASIO is a trademark and software of Steinberg Media Technologies GmbH.
 
 - **Mephistos (DCinside)** - diagnosed why VST3 plugin panels showed no live meters or graphs in the Editor, built and shared a working WASAPI-loopback patch under the GPL, and provided the Open-XTC plugin used to verify the fix. The panel preview feed (`Editor/helpers/PanelPreviewFeeder`) is derived from that contribution.
 - **[tetomikubobim](https://github.com/tetomikubobim)** - wrote [DDALKKAK EQ](https://github.com/tetomikubobim/DDALKKAK-EQ_Customization_AutoEQ_Tool) (GPL version 3 or later). The Contour, Bass shape, Treble lift, Harmonics and Stereo width effects are derived from its engine.
+- **[xing-cg](https://github.com/xing-cg)** - wrote the compressor and the limiter ([#682](https://github.com/115dkk/EqualizerAPO-XT/pull/682)).
 - **[weirdsoup](https://github.com/weirdsoup)** - shared the source of Custom Audio Manager (MIT). Several of EqualizerAPO-XT's plug-in safeguards and diagnostics were adapted from it; they are listed with the notice in [ThirdPartyNotices.txt](ThirdPartyNotices.txt).
 
 ## Begging

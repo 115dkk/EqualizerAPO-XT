@@ -150,6 +150,8 @@ SOURCES += main.cpp\
 	../filters/SendLink.cpp \
 	../filters/DitherCommand.cpp \
 	../filters/DitherFilter.cpp \
+	../filters/DynamicsCommand.cpp \
+	../filters/DynamicsFilter.cpp \
 	../filters/DitherFilterFactory.cpp \
 	../filters/dither/AirwindowsDither.cpp \
 	../filters/dither/DitherKernels.cpp \
@@ -638,6 +640,8 @@ HEADERS  += \
 	../filters/SendLink.h \
 	../filters/DitherCommand.h \
 	../filters/DitherFilter.h \
+	../filters/DynamicsFilter.h \
+	../filters/DynamicsCommand.h \
 	../filters/DitherFilterFactory.h \
 	../filters/dither/AirwindowsDither.h \
 	../filters/dither/DitherKernels.h \
