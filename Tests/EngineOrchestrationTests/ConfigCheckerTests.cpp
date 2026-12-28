@@ -105,13 +105,27 @@ TEST_CASE(ConfigCheckerTests, testUnclaimedLines)
 	expectAt(checkText("Equalizer: 125 3"), 1, Error, L"GraphicEQ:");
 	expectAt(report, 10, Warning, L"Start it with #");
 	for (const std::string word : {"EQ", "PK", "Peak", "Peaking", "LowShelf", "HighShelf", "LowPass", "HighPass",
-		"Notch", "Gain", "Compressor", "Limiter", "Reverb", "Echo", "Balance", "Mute", "Crossfeed", "Bass", "Treble"})
+		"Notch", "Gain", "Reverb", "Echo", "Balance", "Mute", "Crossfeed", "Bass", "Treble"})
 	{
 		if (!FilterFactoryRegistry::knownConfigCommands().contains(text::fromUtf8(word)))
 			expectAt(checkText(word + ": 1"), 1, Error, L"no command");
 	}
 	clean("Filter Settings file\nRoom EQ V5\ndated: yesterday\nNotes:\nMore notes here\n\nEqualiser: Generic\n"
 		"Equalizer: Generic\nNo measurement\nAverage SPL\nMeasurement name\nTarget curve\nPreamp: -6 dB\n# EndIf");
+}
+
+TEST_CASE(ConfigCheckerTests, testDynamics)
+{
+	clean("Compressor: Threshold -16 dB\nCompressor: Threshold -16,5 DB Release 80 ms Ratio 4\nLimiter: Ceiling -1 dB\n"
+		"Limiter: Ceiling +3 dB Release 0 ms\nPreamp: -3 dB");
+	// The parser refuses the whole line for one word it does not know, so the
+	// engine's own reason is what the writer needs.
+	const auto report = checkText("Limiter: Threshold -3 dB\nCompressor: Threshold -16 dB Knee 6 dB\n"
+		"Compressor: Ratio 3 Threshold -16 dB\nlimiter: Ceiling -3 dB\n");
+	expectAt(report, 1, Error, L"Ceiling <level> dB");
+	expectAt(report, 2, Error, L"Threshold <level> dB");
+	expectAt(report, 3, Error, L"Threshold <level> dB");
+	expectAt(report, 4, Error, L"Limiter:");
 }
 
 TEST_CASE(ConfigCheckerTests, testFilterGrammar)

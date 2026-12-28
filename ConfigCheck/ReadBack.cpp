@@ -468,7 +468,7 @@ const std::map<wstring, Reader>& readers()
 		// These reject unknown settings or trailing input themselves.
 		{L"Dither", nullptr}, {L"Hilbert", nullptr}, {L"Velvet", nullptr}, {L"SpatialObjects", nullptr},
 		{L"Contour", nullptr}, {L"TrebleLift", nullptr}, {L"BassShape", nullptr},
-		{L"Harmonics", nullptr}, {L"StereoWidth", nullptr},
+		{L"Harmonics", nullptr}, {L"StereoWidth", nullptr}, {L"Compressor", nullptr}, {L"Limiter", nullptr},
 	};
 	return table;
 }

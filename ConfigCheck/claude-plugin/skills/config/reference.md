@@ -108,6 +108,19 @@ StereoWidth: Width=130% Above=0Hz
 
 `BassShape` boosts a lot: `Deep` peaks at about +7 dB at 30% and +12 dB at 50%. `Mode` is `Deep` or `Punch`. `StereoWidth` at 100% changes nothing; at 0% everything over `Above` is mono.
 
+### Compressor and Limiter
+
+`Compressor: Threshold <dB> dB [Ratio <n>] [Attack <ms> ms] [Release <ms> ms]` Turns the selected channels down together while the loudest of them is over the threshold. The ratio is at least 1.
+
+`Limiter: Ceiling <dB> dB [Release <ms> ms]` Keeps every sample at or below the ceiling. Put it after everything that makes the sound louder.
+
+The level comes first and has to be there; the others may be in any order and have the defaults shown here. Neither adds delay, and the compressor does not make up the level it takes away.
+
+```
+Compressor: Threshold -16 dB Ratio 3 Attack 3 ms Release 120 ms
+Limiter: Ceiling -3 dB Release 70 ms
+```
+
 ### Velvet
 
 Makes channels less alike, for a wider or more diffuse sound. Every setting is optional and needs its unit.
