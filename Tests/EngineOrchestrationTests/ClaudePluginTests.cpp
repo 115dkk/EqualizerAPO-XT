@@ -12,6 +12,8 @@
 
 #include <filesystem>
 #include <fstream>
+#include <set>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -77,6 +79,10 @@ TEST_CASE(ClaudePluginTests, testTheFolderIsWrittenForThisProgram)
 	trackTestSubdirectory(target.wstring());
 	fs::create_directories(target / "skills" / "old");
 	std::ofstream(target / "skills" / "old" / "SKILL.md") << "from an earlier version";
+	std::ofstream(target / "mine.txt") << "put here by the user";
+	std::ofstream(target.parent_path() / "outside.txt") << "not in the folder";
+	trackWrittenFile((target.parent_path() / "outside.txt").wstring());
+	std::ofstream(target / "written-by-configcheck.txt") << "skills/old/SKILL.md\n../outside.txt\n";
 	const std::wstring program = L"C:\\Users\\\xD64D \xAE38\xB3D9\\EqualizerAPO-XT\\current\\ConfigCheck.exe";
 	eapo::configcheck::writeClaudePlugin(pluginTemplate().wstring(), target.wstring(), program);
 
@@ -97,6 +103,8 @@ TEST_CASE(ClaudePluginTests, testTheFolderIsWrittenForThisProgram)
 				&& contentOf(entry.path()).find('\r') == std::string::npos, "no marker and no carriage return is left over");
 	}
 	harness.expectTrue(!fs::exists(target / "skills" / "old" / "SKILL.md"), "a file of an earlier version is gone");
+	harness.expectTrue(fs::exists(target / "mine.txt") && fs::exists(target.parent_path() / "outside.txt"),
+		"a file this program did not write there is not");
 
 	const auto written = fs::last_write_time(target / "hooks" / "hooks.json");
 	eapo::configcheck::writeClaudePlugin(pluginTemplate().wstring(), target.wstring(), program);
@@ -133,14 +141,23 @@ TEST_CASE(ClaudePluginTests, testEveryExampleIsRight)
 TEST_CASE(ClaudePluginTests, testEveryCommandIsInTheReference)
 {
 	const std::string reference = contentOf(pluginTemplate() / "skills" / "config" / "reference.md");
+	// The words of the headings, so that "EndIf" does not stand in for "If".
+	std::set<std::string> headings;
+	std::istringstream lines(reference);
+	for (std::string line; std::getline(lines, line);)
+	{
+		if (!line.starts_with("### "))
+			continue;
+		std::istringstream words(line.substr(4));
+		for (std::string word; words >> word;)
+			headings.insert(word.substr(0, word.find_first_of(",\r")));
+	}
 	for (const std::wstring& command : FilterFactoryRegistry::knownConfigCommands())
 	{
 		// Commands this suite registers for its own tests.
 		if (command.starts_with(L"EapoTest"))
 			continue;
 		const std::string name = text::toUtf8(command);
-		const size_t heading = reference.find("### ");
-		harness.expectTrue(heading != std::string::npos && reference.find(name) != std::string::npos,
-			"the reference has " + name);
+		harness.expectTrue(headings.contains(name), "the reference has a section on " + name);
 	}
 }

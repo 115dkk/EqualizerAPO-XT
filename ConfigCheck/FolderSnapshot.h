@@ -22,8 +22,10 @@ class FolderSnapshot
 public:
 	// Reads every .txt file below folder. Links to other folders are not
 	// followed, and files over a megabyte are left out: no configuration is
-	// written by hand at that size.
+	// written by hand at that size. A folder with more than that holds, by far,
+	// something else as well, and is not read to the end.
 	static FolderSnapshot take(const std::wstring& folder);
+	bool complete() const {return allRead;}
 
 	// Keeps the snapshot as name in folder, which is created when missing, and
 	// clears away the ones a crashed session left there more than a day ago.
@@ -38,8 +40,10 @@ public:
 private:
 	// Absolute path to bytes.
 	std::map<std::wstring, std::string> contents;
+	bool allRead = true;
 };
 
-// The bytes of a file, or nothing when it cannot be read.
+// The bytes of a file, or nothing when it cannot be read or is larger than the
+// engine accepts.
 std::optional<std::string> readFileBytes(const std::wstring& path);
 }

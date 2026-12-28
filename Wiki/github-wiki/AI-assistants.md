@@ -11,17 +11,17 @@ claude plugin marketplace add https://raw.githubusercontent.com/115dkk/Equalizer
 claude plugin install eqapo-xt@equalizer-apo-xt
 ```
 
-The second command shows a command line and asks whether it may run. It looks up the installation folder in the registry and starts the installed `ConfigCheck.exe`, which writes the plugin. After an update of the equalizer, the plugin updates itself in the next session.
+The second command shows a command line and asks whether it may run. It looks up the installation folder in the registry and starts the installed `ConfigCheck.exe`, which writes the plugin. After an update of the equalizer, the plugin follows by itself within a session or two.
 
 Then ask Claude for what you want, for example "put a correction for my headphones into Equalizer APO, only for the USB headset".
 
 * **Claude knows the syntax of your version.** The plugin brings a reference of every command.
-* **A mistake does not reach your ears.** The equalizer applies a file as soon as it is saved. When Claude is about to save a file in the configuration folder with a line the equalizer would not follow, the file is not saved, and Claude gets the reason and corrects it.
+* **A mistake does not reach your ears.** The equalizer applies `config.txt` and the files it includes as soon as they are saved. When Claude is about to save one of them with a line the equalizer would not follow, the file is not saved, and Claude gets the reason and corrects it.
 * **Your own lines stay out of it.** Only problems that Claude's change adds are reported.
-* **Files outside the configuration folder** are saved, and Claude is told what is wrong with them.
+* **Files that are not in use** are saved, and Claude is told what is wrong with them. That covers a new file in the configuration folder until `config.txt` includes it, and drafts anywhere else.
 * **Shell commands** are checked after they ran, when they name a text file or the configuration folder. What they wrote is already playing by then.
 
-The check runs on your computer and only reads files. It does not load your plug-ins, and it sends nothing anywhere.
+The check runs on your computer. It does not change your configuration, it does not load your plug-ins, and it makes no connection. What it finds goes to Claude, with the lines concerned.
 
 Without the marketplace, run `ConfigCheck.exe claude-plugin` in the installation folder. It prints the folder it wrote; start Claude Code with `claude --plugin-dir <folder>`.
 

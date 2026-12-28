@@ -9,7 +9,7 @@
     {
       "name": "eqapo-xt",
       "displayName": "Equalizer APO XT",
-      "description": "Teaches Claude the configuration syntax and checks every configuration it writes with the installed equalizer's own engine. Needs Equalizer APO XT on this computer.",
+      "description": "Teaches Claude the configuration syntax and checks the configurations it writes with the installed equalizer's own engine. Needs Equalizer APO XT on this computer.",
       "homepage": "https://github.com/115dkk/EqualizerAPO-XT/wiki/AI-assistants",
       "source": {
         "source": "command",

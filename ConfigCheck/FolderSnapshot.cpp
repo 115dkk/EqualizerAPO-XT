@@ -14,6 +14,7 @@
 #include <string_view>
 #include <system_error>
 
+#include "engine/ConfigurationFileReader.h"
 #include "text/WideString.h"
 
 namespace eapo::configcheck
@@ -23,6 +24,8 @@ namespace
 namespace fs = std::filesystem;
 
 constexpr uintmax_t largestFile = 1024 * 1024;
+constexpr size_t largestTotal = 16 * 1024 * 1024;
+constexpr size_t mostEntries = 20000;
 constexpr std::string_view signature = "EAPO snapshot 1\n";
 constexpr auto leftoverAge = std::chrono::hours(24);
 
@@ -79,6 +82,10 @@ fs::path snapshotPath(const std::wstring& folder, const std::wstring& name)
 
 std::optional<std::string> readFileBytes(const std::wstring& path)
 {
+	std::error_code error;
+	const uintmax_t size = fs::file_size(path, error);
+	if (error || size > configfile::kMaximumConfigurationBytes)
+		return std::nullopt;
 	std::ifstream stream(fs::path(path), std::ios::binary);
 	if (!stream)
 		return std::nullopt;
@@ -92,14 +99,24 @@ FolderSnapshot FolderSnapshot::take(const std::wstring& folder)
 {
 	FolderSnapshot snapshot;
 	std::error_code error;
+	size_t entries = 0;
+	size_t total = 0;
 	fs::recursive_directory_iterator entry(folder, fs::directory_options::skip_permission_denied, error);
 	for (const fs::recursive_directory_iterator end; !error && entry != end; entry.increment(error))
 	{
+		if (++entries > mostEntries || total > largestTotal)
+		{
+			snapshot.allRead = false;
+			break;
+		}
 		std::error_code ignored;
 		if (!entry->is_regular_file(ignored) || !isTextFile(entry->path()) || entry->file_size(ignored) > largestFile)
 			continue;
-		if (std::optional<std::string> bytes = readFileBytes(entry->path().wstring()))
-			snapshot.contents.emplace(entry->path().wstring(), std::move(*bytes));
+		std::optional<std::string> bytes = readFileBytes(entry->path().wstring());
+		if (!bytes)
+			continue;
+		total += bytes->size();
+		snapshot.contents.emplace(entry->path().wstring(), std::move(*bytes));
 	}
 	return snapshot;
 }

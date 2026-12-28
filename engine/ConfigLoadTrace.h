@@ -15,6 +15,7 @@
 
 #pragma once
 
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -104,13 +105,16 @@ struct ConfigLineFacts
 	std::wstring source;
 	// The trimmed text before the first colon; empty when there is no colon.
 	std::wstring command;
-	// The text after the colon, with `expression` segments already replaced.
+	// The text after the colon as the command that took the line received it:
+	// `expression` segments are replaced, except in the lines that run before
+	// they are (Device, the If family, and Eval itself).
 	std::wstring parameters;
 	Outcome outcome = Outcome::Unclaimed;
 	// The channel names that existed and those that were selected when the line
-	// was read, before its own effect.
-	std::vector<std::wstring> channelNames;
-	std::vector<std::wstring> selection;
+	// was read, before its own effect. Shared by the lines they hold for, which
+	// are usually all of them.
+	std::shared_ptr<const std::vector<std::wstring>> channelNames;
+	std::shared_ptr<const std::vector<std::wstring>> selection;
 	// Variables the line's expressions read although nothing had assigned them,
 	// each named once per load. Such a variable has no value: it compares as
 	// false and is written into the line as "void".

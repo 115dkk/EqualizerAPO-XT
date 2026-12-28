@@ -21,8 +21,9 @@
 namespace eapo::configcheck
 {
 // Brings targetFolder in line with templateFolder: every file is written there,
-// files the template no longer has are removed, and a file that is already
-// right is left alone. Two markers are replaced on the way:
+// files an earlier version wrote and this one does not have are removed, and a
+// file that is already right is left alone. Files this program did not write
+// are never touched. Two markers are replaced on the way:
 //   @CONFIG_CHECK@  the path of program (escaped for JSON in .json files)
 //   @VERSION@       the version of this build
 // The template's plugin.json goes to .claude-plugin\plugin.json.

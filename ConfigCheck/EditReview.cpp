@@ -95,36 +95,51 @@ std::wstring checkedBy()
 	return L"\nChecked by the engine of Equalizer APO XT " + eapoDisplayVersionW() + L".";
 }
 
-// What one file came to: the findings it did not have before.
+// What saving text in one file changes: the findings that were not there
+// before, in that file and in the others of its configuration tree.
 struct Change
 {
 	std::vector<Finding> findings;
 	bool errors = false;
-	// The engine reads the file, or would if it were included.
+	// The engine is using the file (CheckReport::playing).
+	bool playing = false;
+	// The text is a configuration, or the engine takes it for one.
 	bool configuration = false;
 };
 
 Change compare(const std::wstring& path, const std::optional<std::string>& before, const std::string& after,
-	bool live, const ReviewSetup& setup)
+	const ReviewSetup& setup)
 {
 	CheckRequest request;
 	request.file = path;
 	request.content = after;
-	if (live)
+	request.extent = Extent::Tree;
+	if (!setup.configFolder.empty())
 		request.root = (fs::path(setup.configFolder) / L"config.txt").wstring();
-	request.deviceStrings = setup.deviceStrings;
+	// A text somewhere else on the disk is no reason to list this computer's
+	// devices to an AI.
+	if (isBelow(path, setup.configFolder))
+		request.deviceStrings = setup.deviceStrings;
 	const CheckReport now = checkConfiguration(request);
 
 	Change change;
-	change.configuration = now.looksLikeConfiguration || now.foundBelowRoot
-		|| (live && text::toLower(request.root) == text::toLower(path));
+	change.playing = now.playing;
+	change.configuration = now.playing || now.looksLikeConfiguration;
 	if (!change.configuration || now.findings.empty())
 		return change;
 
 	std::vector<Finding> old;
+	std::error_code error;
 	if (before)
 	{
 		request.content = before;
+		old = checkConfiguration(request).findings;
+	}
+	else if (now.playing && fs::is_regular_file(request.root, error))
+	{
+		// The file is new, but the tree around it is not.
+		request.file = request.root;
+		request.content.reset();
 		old = checkConfiguration(request).findings;
 	}
 	change.findings = newFindings(old, now.findings);
@@ -156,7 +171,7 @@ std::optional<std::string> afterEdit(const std::string& before, const Json& inpu
 		return std::nullopt;
 	const std::string wanted = withoutCarriageReturns(*oldText);
 	const std::string replacement = withoutCarriageReturns(*newText);
-	std::string content = withoutCarriageReturns(text::toUtf8(text::fromUtf8(before)));
+	const std::string content = withoutCarriageReturns(text::toUtf8(text::fromUtf8(before)));
 	if (wanted.empty())
 		return content.empty() ? std::optional<std::string>(replacement) : std::nullopt;
 
@@ -165,13 +180,24 @@ std::optional<std::string> afterEdit(const std::string& before, const Json& inpu
 	if (position == std::string::npos
 		|| (!all && content.find(wanted, position + 1) != std::string::npos))
 		return std::nullopt;
+	std::string edited;
+	size_t copied = 0;
 	do
 	{
-		content.replace(position, wanted.size(), replacement);
-		position = content.find(wanted, position + replacement.size());
+		edited.append(content, copied, position - copied);
+		edited += replacement;
+		copied = position + wanted.size();
+		position = content.find(wanted, copied);
 	}
 	while (all && position != std::string::npos);
-	return content;
+	edited.append(content, copied);
+	return edited;
+}
+
+// For a PowerShell string in single quotes.
+std::wstring quotedForPowerShell(const std::wstring& path)
+{
+	return L"'" + text::replaceCharacters(path, L"'", L"''") + L"'";
 }
 
 std::string reviewFileTool(const std::string& tool, const Json& input, const ReviewSetup& setup)
@@ -180,53 +206,54 @@ std::string reviewFileTool(const std::string& tool, const Json& input, const Rev
 	if (text::toLower(fs::path(path).extension().wstring()) != L".txt")
 		return {};
 
-	const bool live = isBelow(path, setup.configFolder);
+	const bool inFolder = isBelow(path, setup.configFolder);
+	const std::string* const written = tool == "Write" ? stringMember(&input, "content") : nullptr;
+	// Most text files have nothing to do with the equalizer.
+	if (written != nullptr && !inFolder && !looksLikeConfiguration(*written))
+		return {};
 	const std::wstring name = fileName(path);
 	const std::optional<std::string> before = readFileBytes(path);
 	// The file tools keep the encoding of a file that exists. Whatever is written
 	// into a UTF-16 configuration, the engine goes on ignoring all of it, and an
 	// AI that has just corrected every line has no way to see that.
-	if (before && before->starts_with("\xff\xfe") && compare(path, std::nullopt, *before, live, setup).configuration)
+	if (before && before->starts_with("\xff\xfe"))
 	{
+		const Change now = compare(path, std::nullopt, *before, setup);
+		if (!now.configuration)
+			return {};
+		const std::wstring literal = quotedForPowerShell(path);
 		const std::wstring message = name + L" is saved as UTF-16, and this tool keeps the encoding of a file that exists. "
-			L"The engine reads UTF-8 and ignores every line of this file. Convert it first, for example in PowerShell:\n"
-			L"    [IO.File]::WriteAllText('" + path + L"', [IO.File]::ReadAllText('" + path + L"'))\n"
+			L"The engine reads UTF-8 and ignores every line of this file. Convert it first, in PowerShell:\n"
+			L"    $text = [IO.File]::ReadAllText(" + literal + L"); [IO.File]::WriteAllText(" + literal + L", $text)\n"
 			L"Then make the change again." + checkedBy();
-		return answer("PreToolUse", live ? "permissionDecisionReason" : "additionalContext", message, live);
+		return answer("PreToolUse", now.playing ? "permissionDecisionReason" : "additionalContext", message, now.playing);
 	}
 
-	std::optional<std::string> after;
-	if (tool == "Edit")
-	{
-		after = afterEdit(before.value_or(std::string()), input);
-	}
-	else if (const std::string* const content = stringMember(&input, "content"))
-	{
-		after = *content;
-	}
-	if (!after)
+	const std::optional<std::string> after = written != nullptr ? std::optional(*written)
+		: tool == "Edit" ? afterEdit(before.value_or(std::string()), input) : std::nullopt;
+	if (!after || (!inFolder && !looksLikeConfiguration(*after)))
 		return {};
 
-	const Change change = compare(path, before, *after, live, setup);
+	const Change change = compare(path, before, *after, setup);
 	if (change.findings.empty())
 		return {};
-
-	if (live && change.errors)
+	if (change.playing && change.errors)
 	{
 		return answer("PreToolUse", "permissionDecisionReason",
-			name + L" was not saved. The equalizer applies a file in its configuration folder as soon as it is saved, "
-			L"and it would not do what these lines say:\n" + listed(change.findings)
+			name + L" was not saved. The equalizer is using this file and applies a change as soon as it is saved, "
+			L"and then it would not do what these lines say:\n" + listed(change.findings)
 			+ L"\nCorrect them and save again." + checkedBy(), true);
 	}
-	if (live)
+	if (change.playing)
 	{
 		return answer("PreToolUse", "additionalContext",
-			L"The equalizer reads " + name + L", but some lines may not do what was meant:\n"
+			L"The equalizer follows " + name + L", but some lines may not do what was meant:\n"
 			+ listed(change.findings) + checkedBy());
 	}
 	return answer("PreToolUse", "additionalContext",
-		name + L" is outside the equalizer's configuration folder, so it is not playing. "
-		L"As an Equalizer APO configuration it has these problems:\n" + listed(change.findings) + checkedBy());
+		name + L" was checked as an Equalizer APO configuration. It is not playing, because config.txt does not "
+		L"include it. If it is used, these lines will not do what they say, or may not:\n"
+		+ listed(change.findings) + checkedBy());
 }
 
 // A command can only be judged by its effect, but most commands have nothing
@@ -240,17 +267,21 @@ bool mayTouchConfiguration(const std::wstring& command, const std::wstring& work
 		|| isBelow(workingFolder, setup.configFolder);
 }
 
-// A tool_use_id names a file here, so only plain characters pass.
+// One command of one session. The ids name a file here, so only plain
+// characters pass.
 std::wstring snapshotName(const Json& event)
 {
+	const std::wstring command = wideMember(&event, "tool_use_id");
+	if (command.empty())
+		return {};
 	std::wstring name;
-	for (const wchar_t character : wideMember(&event, "tool_use_id"))
+	for (const wchar_t character : wideMember(&event, "session_id").substr(0, 60) + L"-" + command.substr(0, 100))
 	{
 		if ((character >= L'0' && character <= L'9') || (character >= L'A' && character <= L'Z')
 			|| (character >= L'a' && character <= L'z') || character == L'_' || character == L'-')
 			name += character;
 	}
-	return name.substr(0, 100);
+	return name;
 }
 
 void rememberFolder(const Json& event, const Json& input, const ReviewSetup& setup)
@@ -259,8 +290,10 @@ void rememberFolder(const Json& event, const Json& input, const ReviewSetup& set
 	if (setup.configFolder.empty() || name.empty()
 		|| !mayTouchConfiguration(wideMember(&input, "command"), wideMember(&event, "cwd"), setup))
 		return;
-	// A folder that could not be remembered is not compared afterwards.
-	(void)FolderSnapshot::take(setup.configFolder).keep(setup.stateFolder, name);
+	// A folder that could not be remembered as a whole is not compared afterwards.
+	const FolderSnapshot snapshot = FolderSnapshot::take(setup.configFolder);
+	if (snapshot.complete())
+		(void)snapshot.keep(setup.stateFolder, name);
 }
 
 std::string reviewCommand(const std::string& eventName, const Json& event, const ReviewSetup& setup)
@@ -279,16 +312,20 @@ std::string reviewCommand(const std::string& eventName, const Json& event, const
 		const auto old = before->files().find(path);
 		if (old != before->files().cend() && old->second == bytes)
 			continue;
-		Change change = compare(path, old == before->files().cend() ? std::nullopt : std::optional(old->second),
-			bytes, true, setup);
-		findings.insert(findings.end(), std::make_move_iterator(change.findings.begin()),
-			std::make_move_iterator(change.findings.end()));
+		const Change change = compare(path, old == before->files().cend() ? std::nullopt : std::optional(old->second),
+			bytes, setup);
+		// Two changed files of one tree can share a finding.
+		for (const Finding& finding : change.findings)
+		{
+			if (std::find(findings.cbegin(), findings.cend(), finding) == findings.cend())
+				findings.push_back(finding);
+		}
 	}
 	if (findings.empty())
 		return {};
 	return answer(eventName, "additionalContext",
-		L"Files in the equalizer's configuration folder changed while this command ran, and they are already in use. "
-		L"The equalizer does not do what these lines say, or may not:\n" + listed(findings) + checkedBy());
+		L"Files in the equalizer's configuration folder changed while this command ran. What config.txt includes is "
+		L"already playing. The equalizer does not do what these lines say, or may not:\n" + listed(findings) + checkedBy());
 }
 }
 

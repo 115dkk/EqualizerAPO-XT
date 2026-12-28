@@ -263,11 +263,13 @@ TEST_CASE(ConfigCheckerTests, testRecognitionAndEncoding)
 	harness.expectTrue(checkText("preamp: -6 dB\nPEQ 1: ON PK\n").looksLikeConfiguration, "near misses count");
 	harness.expectTrue(checkText("Preamp: 1\ntext\ntext\n# comment\n\n").looksLikeConfiguration, "blank lines and comments do not count");
 	harness.expectFalse(checkText("Preamp: 1\ntext\ntext\ntext\n").looksLikeConfiguration, "a stray command in prose does not count");
+	harness.expectFalse(checkText("If needed, call me.\n").looksLikeConfiguration, "a word that is also a command does not count");
+	harness.expectFalse(checkText("volume: 11\n").looksLikeConfiguration, "nor does a single near miss");
 	harness.expectFalse(checkText("# Preamp: 1\n\n").looksLikeConfiguration, "comments alone are not a configuration");
 	for (bool big : {false, true})
 	{
 		std::string bytes;
-		for (const char c : std::string("preamp: -6 dB\n"))
+		for (const char c : std::string("Preamp: -6 dB\n"))
 		{
 			bytes += big ? '\0' : c;
 			bytes += big ? c : '\0';
@@ -292,20 +294,20 @@ TEST_CASE(ConfigCheckerTests, testRootAndIncludes)
 	CheckRequest request{child, "Channel: MIX\nCopy: L=MIX\nIf: level == 1\nEndIf:\nInclude: checked-deep.txt\n", root};
 	const auto included = checkConfiguration(request);
 	clean(included);
-	harness.expectTrue(included.foundBelowRoot, "checked with the parent's variables and channels");
-	request.includedFiles = true;
+	harness.expectTrue(included.playing, "checked with the parent's variables and channels");
+	request.extent = Extent::WithIncludes;
 	const auto subtree = checkConfiguration(request);
 	harness.expectEqual(subtree.findings.size(), size_t{1}, "only the child subtree is checked, without duplicates");
 	expectAt(subtree, 1, Error, L"rejects");
-	request.includedFiles = false;
+	request.extent = Extent::File;
 	request.root.clear();
 	const auto alone = checkConfiguration(request);
-	harness.expectFalse(alone.hasErrors() || alone.foundBelowRoot, "unknown context is not an error");
+	harness.expectFalse(alone.hasErrors() || alone.playing, "unknown context is not an error");
 	for (int line : {1, 2, 3})
 		expectAt(alone, line, Warning, L"including file");
 	request.root = writeConfig(harness, L"checked-other.txt", "NewChannel: MIX\n");
 	const auto outside = checkConfiguration(request);
-	harness.expectTrue(outside.findings == alone.findings && !outside.foundBelowRoot, "a file not reached stands alone");
+	harness.expectTrue(outside.findings == alone.findings && !outside.playing, "a file not reached stands alone");
 	request.root = root;
 	request.content = "Channel: UNKNOWN\n";
 	const auto repeated = checkConfiguration(request);
@@ -334,7 +336,7 @@ TEST_CASE(ConfigCheckerTests, testShippedFiles)
 	const auto root = (folder / "config.txt").wstring();
 	for (const auto& file : fs::directory_iterator(folder))
 		if (file.path().extension() == ".txt")
-			clean(checkConfiguration({file.path().wstring(), {}, root, true}));
+			clean(checkConfiguration({file.path().wstring(), {}, root, Extent::WithIncludes}));
 }
 
 TEST_CASE(ConfigCheckerTests, testWikiExamples)
@@ -371,6 +373,10 @@ TEST_CASE(ConfigCheckerTests, testWikiExamples)
 		std::erase_if(result.findings, [](const Finding& finding) {
 			return finding.severity == Error && finding.message.starts_with(L"The engine rejects this line: The ")
 				&& finding.message.find(L"\" could not be opened: ") != std::wstring::npos;
+		});
+		// The registry example reads a key that only an installation has.
+		std::erase_if(result.findings, [](const Finding& finding) {
+			return finding.message.find(L"Error while opening registry key") != std::wstring::npos;
 		});
 		// The Copy tutorial intentionally demonstrates writing a DC offset.
 		// Pin that warning rather than making the checker miss the same input.

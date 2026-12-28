@@ -143,9 +143,11 @@ void FilterEngine::initialize(const EngineSetup& setup)
 		this->postMixInstalled = setup.postMixInstalled;
 		this->resampleReceived = setup.resampleReceived;
 		this->outputPcmBits = setup.outputPcmBits;
-		this->sharedModeEndpoint = setup.sharedModeEndpoint;
-		this->host = setup.host;
+		this->sharedModeEndpoint = setup.sharedModeEndpoint && !setup.check;
 		this->checkLoad = setup.check;
+		// Benchmark is the host that changes nothing on the machine, and a line
+		// such as Send acts only for a shared-mode endpoint.
+		this->host = isCheckLoad() ? EngineHost::Benchmark : static_cast<EngineHost>(setup.host);
 		this->sendNamePrefix = setup.sendNamePrefix;
 		this->deviceName = setup.deviceName;
 		this->connectionName = setup.connectionName;

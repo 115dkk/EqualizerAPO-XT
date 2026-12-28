@@ -81,10 +81,11 @@ private:
 
 // Asks for a check load: the engine reads the configuration with its own
 // factories and reports what each line came to, and stops before anything
-// runs. No filter is initialized, no plug-in is loaded, and no impulse response
-// is read. Every Device, If and Stage gate stays open, because a line for
-// another device or stage has to be checked too. The engine is of no use for
-// processing afterwards. ConfigCheck is the reader (docs/adr/0004).
+// runs. No filter is initialized, no plug-in is loaded, no impulse response is
+// read, and nothing is published: neither a configuration to process nor
+// anything to other processes, whatever host the setup names. Every Device, If
+// and Stage gate stays open, because a line for another device or stage has to
+// be checked too. ConfigCheck is the reader (docs/adr/0004).
 struct ConfigCheckLoad
 {
 	// The bytes to read in place of one file's, wherever the load comes to that
@@ -182,6 +183,16 @@ public:
 	bool isBeingChecked(const std::wstring& path) const;
 	// Whether any If is open at this line, here or in a file that led here.
 	bool isBelowIf() const {return !load.gates.ifGates.empty();}
+	// Whether path is the file ConfigCheckLoad::replacedPath names.
+	bool isReplacedForCheck(const std::wstring& path) const;
+	// Reads the replacing text as an included file. The file itself need not
+	// exist: it may be about to be saved for the first time.
+	void loadReplacementForCheck();
+	// A check load reads a file as often as it is included. Files that include
+	// each other's successors twice over would take it forever, so it stops
+	// following includes after a number no real configuration comes near.
+	bool mayFollowInclude();
+	bool wasCheckCutShort() const {return load.checkCutShort;}
 	ConfigFileReference::Target judgeIncludedFile(const std::wstring& configPath, const std::wstring& written);
 	void watchRegistryKey(const std::wstring& key);
 	void watchEvent(const std::wstring& name);
@@ -320,7 +331,6 @@ private:
 	using FilterConfigurationPtr = std::unique_ptr<FilterConfiguration, FilterConfigurationDeleter>;
 
 	void addFilters(FilterVector filters);
-	bool replacedForCheck(const std::wstring& path) const;
 	static void notificationThread(FilterEngine* engine);
 	void finishTransitionIfReady();
 	// The single choreography behind the four public process() overloads;
@@ -417,6 +427,8 @@ private:
 		bool reloadCrashedPlugins = false;
 		// The files a check load is inside of, outermost first.
 		std::vector<std::wstring> filesBeingChecked;
+		unsigned includesFollowed = 0;
+		bool checkCutShort = false;
 	};
 	LoadSession load;
 	EngineParser parser;

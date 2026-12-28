@@ -335,6 +335,16 @@ bool FilterEngine::loadConfigWithPublishPermit(const wstring& customPath)
 				addFilters(move(newFilters));
 		}
 
+		if (isCheckLoad())
+		{
+			// There is nothing to process. Every later step hands something to the
+			// audio thread or to other processes.
+			load.commitActions.clear();
+			timer.stop();
+			configChannel.releasePublishPermit();
+			return true;
+		}
+
 		FilterConfigurationPtr config(AlignedMemory::construct<FilterConfiguration>(streamFormat(), move(load.filterInfos), (unsigned)load.routing.allChannelNames().size()));
 
 		load.filterInfos.clear();
@@ -403,7 +413,7 @@ uint32_t FilterEngine::loadConfigFile(const wstring& path)
 	TraceF(L"Loading configuration from %s", path.c_str());
 
 	ConfigurationFileReader::ReadResult result;
-	if (replacedForCheck(path))
+	if (isReplacedForCheck(path))
 	{
 		result.stream << checkLoad->replacedBytes;
 	}
@@ -431,7 +441,7 @@ ConfigFileReference::Target FilterEngine::judgeIncludedFile(const wstring& confi
 	return ConfigurationFileReader::judgeWithRetry(configPath, written, configChannel.shutdownHandle());
 }
 
-bool FilterEngine::replacedForCheck(const wstring& path) const
+bool FilterEngine::isReplacedForCheck(const wstring& path) const
 {
 	if (!isCheckLoad() || checkLoad->replacedPath.empty())
 		return false;
@@ -451,11 +461,27 @@ bool FilterEngine::isBeingChecked(const wstring& path) const
 	});
 }
 
+void FilterEngine::loadReplacementForCheck()
+{
+	stringstream bytes;
+	bytes << checkLoad->replacedBytes;
+	loadConfigStream(checkLoad->replacedPath, move(bytes));
+}
+
+bool FilterEngine::mayFollowInclude()
+{
+	constexpr unsigned most = 2000;
+	if (!isCheckLoad() || load.includesFollowed++ < most)
+		return true;
+	load.checkCutShort = true;
+	return false;
+}
+
 void FilterEngine::loadConfigFile(JudgedPath path)
 {
 	const wstring name = path.path();
 	stringstream bytes;
-	if (replacedForCheck(name))
+	if (isReplacedForCheck(name))
 		bytes << checkLoad->replacedBytes;
 	else
 		bytes = ConfigurationFileReader::read(path);
@@ -511,6 +537,8 @@ void FilterEngine::loadConfigStream(const wstring& path, stringstream inputStrea
 		}
 
 		const vector<wstring> decodedLines = ConfigurationFileReader::decodeLines(inputStream);
+		std::shared_ptr<const vector<wstring>> checkedChannelNames;
+		std::shared_ptr<const vector<wstring>> checkedSelection;
 		load.traceLines = &decodedLines;
 		for (const wstring& line : decodedLines)
 		{
@@ -523,8 +551,13 @@ void FilterEngine::loadConfigStream(const wstring& path, stringstream inputStrea
 				facts.file = load.traceFile;
 				facts.line = load.traceLine;
 				facts.source = line;
-				facts.channelNames = load.routing.allChannelNames();
-				facts.selection = load.routing.currentChannelNames();
+				const auto share = [](std::shared_ptr<const vector<wstring>>& shared, const vector<wstring>& names) {
+					if (shared == nullptr || *shared != names)
+						shared = std::make_shared<const vector<wstring>>(names);
+					return shared;
+				};
+				facts.channelNames = share(checkedChannelNames, load.routing.allChannelNames());
+				facts.selection = share(checkedSelection, load.routing.currentChannelNames());
 			}
 
 			const size_t pos = line.find(L':');
@@ -538,6 +571,17 @@ void FilterEngine::loadConfigStream(const wstring& path, stringstream inputStrea
 			wstring key = text::trim(line.substr(0, pos));
 			wstring value = line.substr(pos + 1);
 			LineOutcome::Kind lineKind = LineOutcome::Kind::NotMine;
+			facts.command = key;
+			facts.parameters = value;
+			// Taken as soon as an expression has run, so that the lines of an
+			// included file are not charged with what its own line read.
+			const auto takeUnsetVariables = [&]() {
+				if (reportsLine)
+				{
+					for (wstring& name : parser.takeUnsetVariables())
+						facts.unsetVariables.push_back(move(name));
+				}
+			};
 
 			// Factories may normalize parameters in place before returning NotMine;
 			// later factories deliberately receive that rewritten text. The engine
@@ -575,8 +619,15 @@ void FilterEngine::loadConfigStream(const wstring& path, stringstream inputStrea
 				}
 
 				lineKind = outcome.kind;
+				takeUnsetVariables();
 				if (outcome.kind == LineOutcome::Kind::NotMine)
+				{
+					// What the next factory receives; the one that takes the line may
+					// go on to cut it up.
+					if (reportsLine)
+						facts.parameters = value;
 					continue;
+				}
 				if (outcome.kind == LineOutcome::Kind::Malformed)
 					reportParseError(key, outcome.reason);
 				else if (outcome.kind == LineOutcome::Kind::Produced)
@@ -586,13 +637,10 @@ void FilterEngine::loadConfigStream(const wstring& path, stringstream inputStrea
 
 			if (reportsLine)
 			{
-				facts.command = key;
-				facts.parameters = value;
 				facts.outcome = lineKind == LineOutcome::Kind::Produced ? ConfigLineFacts::Outcome::Produced
 					: lineKind == LineOutcome::Kind::Malformed ? ConfigLineFacts::Outcome::Malformed
 					: lineKind == LineOutcome::Kind::Consumed ? ConfigLineFacts::Outcome::Consumed
 					: ConfigLineFacts::Outcome::Unclaimed;
-				facts.unsetVariables = parser.takeUnsetVariables();
 				traceSink->addLine(facts);
 			}
 		}

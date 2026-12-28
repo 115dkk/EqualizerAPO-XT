@@ -9,7 +9,7 @@ A configuration is a text file of lines in the form `Command: parameters`. The e
 
 ## Before you write
 
-1. Run `"@CONFIG_CHECK@" info`. It prints the configuration folder and the devices on this computer.
+1. Run `"@CONFIG_CHECK@" info` (in PowerShell with `& ` in front). It prints the configuration folder and the devices on this computer.
 2. Read `config.txt` there and the files it includes. They are the user's setup; keep what you were not asked to change.
 3. **Saving is applying.** The engine reloads `config.txt` and every included file the moment it is saved, while sound is playing. Never raise the level by surprise: put a negative `Preamp:` in front of filters that boost, at least as large as the highest total boost.
 
@@ -17,7 +17,7 @@ Put a new correction into a file of its own in the configuration folder and add 
 
 ## While you write
 
-- A hook checks what Write and Edit are about to save with the engine itself. If it refuses a file in the configuration folder, nothing was saved: correct the lines it names and save the whole change again. Make edits that belong together, such as `If:` and its `EndIf:`, in one save.
+- A hook checks what Write and Edit are about to save with the engine itself. If it refuses a file that is playing, nothing was saved: correct the lines it names and save the whole change again. Make edits that belong together, such as `If:` and its `EndIf:`, in one save.
 - After a shell command or a script wrote a configuration, run `"@CONFIG_CHECK@" check <file>` yourself. The hook sees only some of those.
 - The check knows whether the engine does what the line says. It does not know whether that sounds good. Say what you changed and let the user listen.
 - Save as UTF-8. In Windows PowerShell 5.1, `>` and `Out-File` write UTF-16, and the engine ignores such a file entirely.
@@ -32,7 +32,7 @@ Put a new correction into a file of its own in the configuration folder and add 
 | `Fc 62.125 Hz` | `Fc 62.13 Hz` | Three digits after the point are read as thousands: 62125 Hz |
 | `Filter: ON LP Fc 80 Hz 24 dB` | two lines, `Q 0.5412` and `Q 1.3066` | A low or high pass is 12 dB per octave; stack them for more |
 | `Copy: L=0.5*L + 0.5*R` | `Copy: L=0.5*L+0.5*R` | A blank ends the assignment |
-| `Copy: L=0.5` | `Copy: L=0.5*L` | A number alone is a constant (DC), not a gain |
+| `Copy: L=0.5` | `Copy: L=0.5*L` | A number with a point is a constant (DC), and a whole number is a channel. Neither is a gain |
 | `Channel: FL FR` | `Channel: L R` | Channel names are L R C LFE RL RR SL SR (list in the reference) |
 | `Preamp: -6 dB # quiet` | `# quiet` on its own line | `#` only starts a comment at the start of a line |
 | `EndIf` | `EndIf:` | Every command needs its colon |
@@ -84,6 +84,6 @@ Filter: ON HPQ Fc 80 Hz Q 0.7071
 Channel: all
 ```
 
-Filter text exported by Room EQ Wizard or AutoEq can be saved as it is and included.
+Filter text exported by Room EQ Wizard or AutoEq can be saved as it is and included. The check covers it too: a frequency such as `62.125 Hz` in an export means 62125 Hz to the engine.
 
 Read [reference.md](reference.md) before you use a command or a filter type that is not shown here.

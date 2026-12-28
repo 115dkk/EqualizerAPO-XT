@@ -2,7 +2,7 @@
 
 Every command there is, in the version installed here. Square brackets mark optional parts. The full documentation is the [configuration reference](https://github.com/115dkk/EqualizerAPO-XT/wiki/Configuration-reference).
 
-Write numbers with a point as decimal mark and without thousands separators. File names may be relative to the file that holds the line, may be quoted, and may contain variables such as `%USERPROFILE%`. Network paths are refused.
+Write numbers with a point as decimal mark and without thousands separators. File names may be relative to the file that holds the line and may be quoted. The audio service reads them with its own account, so `%USERPROFILE%` is not the user's folder there; write the path out. Network paths are refused.
 
 ## Level and equalization
 
@@ -106,7 +106,7 @@ Harmonics: Amount=30% Drive=0dB From=3000Hz
 StereoWidth: Width=130% Above=0Hz
 ```
 
-`BassShape` boosts a lot: `Deep` peaks at about +7 dB at 30% and +12 dB at 50%. `Mode` is `Deep` or `Punch`. `StereoWidth` at 100% changes nothing and at 0% is mono.
+`BassShape` boosts a lot: `Deep` peaks at about +7 dB at 30% and +12 dB at 50%. `Mode` is `Deep` or `Punch`. `StereoWidth` at 100% changes nothing; at 0% everything over `Above` is mono.
 
 ### Velvet
 
@@ -120,7 +120,7 @@ Velvet: Mode=Static Amount=100% Length=27.5ms Density=1088/s Decay=-60dB Variati
 
 ### Hilbert
 
-Turns the phase of the channels in `Shift` by 90 degrees and delays those in `Align` by the same 512 samples. Without `Shift` it is every channel. Lists are separated by commas without blanks. `Direction` is `-90` or `+90`.
+Turns the phase of the channels in `Shift` by 90 degrees and delays those in `Align` by the same 512 samples. Without `Shift` it is every channel; `Align` needs a `Shift` that names other channels. Lists are separated by commas without blanks. `Direction` is `-90` or `+90`.
 
 ```
 Hilbert: Shift=SL,SR Align=L,R Direction=-90
@@ -128,7 +128,7 @@ Hilbert: Shift=SL,SR Align=L,R Direction=-90
 
 ### VSTPlugin
 
-`VSTPlugin: Library "<path>" [<parameter> <value> ...]` Loads a 64-bit VST2 (`.dll`) or VST3 (`.vst3`) effect. Only use a plug-in the user has, with its real path. Do not invent parameter names or `ChunkData`: the user sets the plug-in up in the Editor, which writes its state into the line. Leave the `ChunkData` of existing lines as it is.
+`VSTPlugin: Library "<path>" [<parameter> <value> ...]` Loads a 64-bit VST2 (`.dll`) or VST3 (`.vst3`) effect. Only use a plug-in the user has, with its full path: a relative one is looked for in the `VSTPlugins` folder of the installation, and variables are not replaced. Do not invent parameter names or `ChunkData`: the user sets the plug-in up in the Editor, which writes its state into the line. Leave the `ChunkData` of existing lines as it is.
 
 For a VST3 whose input and output differ, add both layouts: `Input <layout> Output <layout>` with `Auto`, `Mono`, `Stereo`, `4.0`, `4.1`, `5.0`, `5.1`, `6.1`, `7.1`, `7.1.2`, `7.1.4` or `13.1`. `InputChannels L,R` and `OutputChannels L,R,...` name one channel per slot and need a layout other than `Auto` on their side.
 
@@ -155,7 +155,7 @@ Copy: L=R R=L
 
 ### NewChannel
 
-`NewChannel: <name> ...` creates silent channels and adds them to the selection. Names start with a letter and contain none of `= * + - .`
+`NewChannel: <name> ...` creates silent channels and adds them to the selection. A name does not start with a digit, is not `ALL` or a channel of the device, and contains none of `= * + - .`
 
 ```
 NewChannel: SUB1 SUB2
@@ -183,7 +183,7 @@ SpatialObjects: Layout 7.1.4 Gain -3 dB
 
 ### Dither
 
-`Dither: <TPDF|NJAD|Naturalize|Off> [auto|8..32]` Runs once, after everything else, whatever its place. The last one counts.
+`Dither: <TPDF|NJAD|Naturalize|Off> [auto|8..32]` Runs once, after everything else, whatever its place. The last one counts. `auto` takes the depth of the device and does nothing where that is unknown or not whole numbers. On a 16-bit device Windows adds its own, so the line does nothing there.
 
 ```
 Dither: TPDF auto
@@ -201,7 +201,7 @@ Include: headphones.txt
 
 ### Device
 
-`Device: <words> [; <words> ...]` The lines below apply when all words of one group occur in the device's name, connection or GUID, in any order and case. No quotes. Ends at the next `Device:`; `Device: all` matches everything.
+`Device: <words> [; <words> ...]` The lines below apply when all words of one group occur in the device's name, connection or GUID, in any order and case. No quotes. A GUID keeps its braces. Ends at the next `Device:`; `Device: all` matches everything.
 
 ```
 Device: Speakers Realtek; ASIO Fireface
@@ -231,7 +231,7 @@ EndIf:
 
 ### Eval and expressions in backticks
 
-`Eval: name = value` sets a variable for the lines below. An expression in backticks is replaced by its value in any line except `Device`, `If` and `ElseIf`. Operators `+ - * / ^ == != < > <= >= and or`, functions such as `sin cos log10 ln exp sqrt abs min max`, constants `pi` and `e`.
+`Eval: name = value` sets a variable for the lines below. An expression in backticks is replaced by its value in any line except `Device` and the four of `If`. Operators `+ - * / ^ == != < > <= >= and or`, functions such as `sin cos log10 ln exp sqrt abs min max`, constants `pi` and `e`.
 
 ```
 Eval: target = 3

@@ -6,13 +6,18 @@
 
 #include "ClaudePlugin.h"
 
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <optional>
 #include <set>
+#include <sstream>
 #include <stdexcept>
 #include <string_view>
 #include <system_error>
+
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
 
 #include "FolderSnapshot.h"
 #include "SubwooferRouting/Json.h"
@@ -53,9 +58,10 @@ void writeWhenDifferent(const fs::path& path, const std::string& content)
 		return;
 	std::error_code error;
 	fs::create_directories(path.parent_path(), error);
-	// Two sessions may start at the same time, so nobody sees half a file.
+	// Two sessions may start at the same time. Each writes a file of its own and
+	// puts it in place whole, and both write the same.
 	fs::path unfinished = path;
-	unfinished += L".new";
+	unfinished += L".new-" + std::to_wstring(GetCurrentProcessId());
 	{
 		std::ofstream stream(unfinished, std::ios::binary | std::ios::trunc);
 		stream.write(content.data(), static_cast<std::streamsize>(content.size()));
@@ -64,22 +70,34 @@ void writeWhenDifferent(const fs::path& path, const std::string& content)
 			fail("could not write", unfinished);
 	}
 	fs::rename(unfinished, path, error);
-	if (error && readFileBytes(path.wstring()) != std::optional<std::string>(content))
-		fail("could not write", path);
-}
-
-void removeOthers(const fs::path& folder, const std::set<fs::path>& kept)
-{
-	std::error_code error;
-	std::set<fs::path> stale;
-	for (fs::recursive_directory_iterator entry(folder, error), end; !error && entry != end; entry.increment(error))
+	if (error)
 	{
 		std::error_code ignored;
-		if (entry->is_regular_file(ignored) && !kept.contains(entry->path().lexically_relative(folder)))
-			stale.insert(entry->path());
+		fs::remove(unfinished, ignored);
+		if (readFileBytes(path.wstring()) != std::optional<std::string>(content))
+			fail("could not write", path);
 	}
-	for (const fs::path& path : stale)
-		fs::remove(path, error);
+}
+
+// The files this program wrote into the folder, so that a later version removes
+// the ones it no longer has and nothing else.
+constexpr const wchar_t* listName = L"written-by-configcheck.txt";
+
+void removeOutdated(const fs::path& target, const std::set<std::string>& kept)
+{
+	std::istringstream list(readFileBytes((target / listName).wstring()).value_or(std::string()));
+	std::string line;
+	while (std::getline(list, line))
+	{
+		if (line.ends_with('\r'))
+			line.pop_back();
+		const fs::path relative(text::fromUtf8(line));
+		const bool inside = !line.empty() && relative.is_relative() && !relative.has_root_name()
+			&& std::none_of(relative.begin(), relative.end(), [](const fs::path& part) { return part == L".."; });
+		std::error_code ignored;
+		if (inside && !kept.contains(line))
+			fs::remove(target / relative, ignored);
+	}
 }
 }
 
@@ -89,16 +107,19 @@ void writeClaudePlugin(const std::wstring& templateFolder, const std::wstring& t
 	const std::string path = text::toUtf8(program);
 	const fs::path source(templateFolder);
 	const fs::path target(targetFolder);
-	std::set<fs::path> kept;
+	std::set<std::string> kept;
 
+	if (!source.is_absolute() || !target.is_absolute())
+		fail("not an absolute path:", source.is_absolute() ? target : source);
+	const DWORD attributes = GetFileAttributesW(target.c_str());
+	if (attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0)
+		fail("the plug-in folder is a link to another place:", target);
 	std::error_code error;
 	fs::recursive_directory_iterator entry(source, error);
 	if (error)
 		fail("could not read", source);
 	for (const fs::recursive_directory_iterator end; entry != end; entry.increment(error))
 	{
-		if (error)
-			fail("could not read", source);
 		if (!entry->is_regular_file())
 			continue;
 		std::optional<std::string> content = readFileBytes(entry->path().wstring());
@@ -117,10 +138,17 @@ void writeClaudePlugin(const std::wstring& templateFolder, const std::wstring& t
 		if (relative == fs::path("plugin.json"))
 			relative = fs::path(".claude-plugin") / relative;
 		writeWhenDifferent(target / relative, *content);
-		kept.insert(relative);
+		kept.insert(text::toUtf8(relative.generic_wstring()));
 	}
+	// An iterator that fails stands at the end, as if it had seen everything.
+	if (error)
+		fail("could not read", source);
 	if (kept.empty())
 		fail("no plug-in files in", source);
-	removeOthers(target, kept);
+	removeOutdated(target, kept);
+	std::string list;
+	for (const std::string& name : kept)
+		list += name + "\n";
+	writeWhenDifferent(target / listName, list);
 }
 }

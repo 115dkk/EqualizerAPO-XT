@@ -52,6 +52,18 @@ struct Finding
 	bool operator==(const Finding&) const = default;
 };
 
+// Which files' findings a report holds.
+enum class Extent
+{
+	File,
+	// Also the files that file includes.
+	WithIncludes,
+	// Also the files that lead to it. A change to one file can break a line in
+	// another: a channel its parent copies is gone, or a file that was never in
+	// use has just been included.
+	Tree,
+};
+
 struct CheckRequest
 {
 	// Absolute path of the file to check. It need not exist when content is set.
@@ -62,8 +74,7 @@ struct CheckRequest
 	// directly or not, file is checked in its place in that tree, with the
 	// channels and variables the lines before it made. Empty: file stands alone.
 	std::wstring root;
-	// Also report findings in the files that file includes.
-	bool includedFiles = false;
+	Extent extent = Extent::File;
 	// The device strings Device: patterns are compared with on this computer.
 	// Called at most once, and only when a Device: line needs it. Empty
 	// function: Device: patterns are not compared.
@@ -77,9 +88,11 @@ struct CheckReport
 	// Whether the text reads as a configuration at all: some of its lines are
 	// commands, and they are not a stray few in a page of prose.
 	bool looksLikeConfiguration = false;
-	// file was checked in its place below root.
-	bool foundBelowRoot = false;
-	// Set when file could not be read; findings is then empty.
+	// file is root or is included below it, so the engine uses what is saved
+	// there at once.
+	bool playing = false;
+	// Set when file could not be checked: it cannot be read, or its files include
+	// each other too often to follow. findings is then empty.
 	std::wstring readProblem;
 
 	bool hasErrors() const;
@@ -87,9 +100,12 @@ struct CheckReport
 
 CheckReport checkConfiguration(const CheckRequest& request);
 
+// CheckReport::looksLikeConfiguration for bytes alone, without loading them.
+bool looksLikeConfiguration(const std::string& bytes);
+
 // The findings of after that before did not have, in after's order. Lines move
-// when text above them changes, so a finding is recognized by its line's text
-// and its message; two equal ones count as two.
+// when text above them changes, so a finding is recognized by its file, its
+// line's text and its message; two equal ones count as two.
 std::vector<Finding> newFindings(const std::vector<Finding>& before, const std::vector<Finding>& after);
 
 // "config.txt:12: error: <message>\n    <source>" for each finding, the same

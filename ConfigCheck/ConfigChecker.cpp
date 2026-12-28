@@ -183,7 +183,10 @@ wstring intendedCommand(const wstring& line)
 	if (colon == wstring::npos)
 	{
 		const auto known = closest(word, commands, 0);
-		if (!known.empty())
+		// Many commands are everyday words, and a note may begin with one.
+		const wstring rest = line.substr(word.size());
+		const bool used = text::trim(rest).empty() || rest.find_first_of(L"0123456789=") != wstring::npos;
+		if (!known.empty() && used)
 			return L"The colon is missing. Write " + quote(known + L":") + L" even when there are no parameters.";
 	}
 	if (text::toLower(word) != L"equalizer" || line.find_first_of(L"0123456789") != wstring::npos)
@@ -204,6 +207,7 @@ bool looksLikeConfig(const vector<wstring>& lines)
 {
 	size_t total = 0;
 	size_t commands = 0;
+	size_t meant = 0;
 	for (const auto& raw : lines)
 	{
 		const auto line = text::trim(raw);
@@ -213,11 +217,13 @@ bool looksLikeConfig(const vector<wstring>& lines)
 		if (exportHeading(line))
 			continue;
 		const auto colon = line.find(L':');
-		if ((colon != wstring::npos && !FilterFactoryRegistry::canonicalCommand(line.substr(0, colon)).empty())
-			|| !intendedCommand(line).empty())
+		if (colon != wstring::npos && !FilterFactoryRegistry::canonicalCommand(line.substr(0, colon)).empty())
 			commands++;
+		else if (!intendedCommand(line).empty())
+			meant++;
 	}
-	return commands != 0 && 10 * commands >= 3 * total;
+	// One line that only resembles a command is more likely a note.
+	return (commands != 0 || meant >= 2) && 10 * (commands + meant) >= 3 * total;
 }
 
 vector<wstring> decodeUtf16(string bytes)
@@ -234,19 +240,22 @@ vector<wstring> decodeUtf16(string bytes)
 	return text::split(text::fromUtf16Le(bytes), L'\n');
 }
 
+bool isUtf16(const string& bytes)
+{
+	return bytes.starts_with("\xff\xfe") || bytes.starts_with("\xfe\xff") || bytes.find('\0') != string::npos;
+}
+
 struct Trace : ConfigLoadTraceSink
 {
 	vector<ConfigLineFacts> lines;
 	vector<ConfigLoadTraceEntry> errors;
 	std::map<wstring, set<wstring>> includes;
-	std::optional<ConfigLoadTraceEntry> substitution;
+	bool cutShort = false;
 
 	void addEntry(const ConfigLoadTraceEntry& entry) override
 	{
 		if (entry.error)
 			errors.push_back(entry);
-		if (entry.kind == Kind::InlineValue)
-			substitution = entry;
 	}
 
 	void addLine(const ConfigLineFacts& facts) override
@@ -256,14 +265,6 @@ struct Trace : ConfigLoadTraceSink
 		if (facts.command == L"Include" && facts.outcome == Outcome::Consumed)
 			includes[facts.file].insert(ConfigFileReference::resolve(facts.file, facts.parameters));
 		lines.push_back(facts);
-		if (facts.command.starts_with(L"Filter"))
-		{
-			// BiQuadCommand strips ON and the type and converts decimal commas
-			// in place. Recover its input, not its leftover suffix.
-			lines.back().parameters = substitution && substitution->file == facts.file && substitution->line == facts.line
-				? substitution->text : facts.source.substr(facts.source.find(L':') + 1);
-		}
-		substitution.reset();
 	}
 
 	bool reached(const wstring& file) const
@@ -282,10 +283,16 @@ struct Trace : ConfigLoadTraceSink
 	{
 		set<wstring> files = {request.file};
 		set<wstring> visited;
+		if (request.extent == Extent::Tree)
+		{
+			for (const auto& line : lines)
+				files.insert(line.file);
+			return files;
+		}
 		for (const auto& line : lines)
 			if (visited.insert(line.file).second && sameFile(line.file, request.file))
 				files.insert(line.file);
-		if (request.includedFiles)
+		if (request.extent == Extent::WithIncludes)
 		{
 			vector<wstring> pending(files.begin(), files.end());
 			while (!pending.empty())
@@ -319,6 +326,7 @@ Trace load(const wstring& path, const wstring& file, const string& bytes, unsign
 	engine.setLoadTraceSink(&trace);
 	engine.initialize(setup);
 	engine.setLoadTraceSink(nullptr);
+	trace.cutShort = engine.wasCheckCutShort();
 	return trace;
 }
 
@@ -449,7 +457,7 @@ void checkSelection(const ConfigLineFacts& line, Diagnostics& out)
 	// A virtual channel can occupy slot 129 in the synthetic wide load.
 	// Numeric selectors refer to device positions for this check.
 	const auto selects = [&](const wstring& word) {
-		return word == L"ALL" || ChannelLayout::getChannelIndex(word, digits(word) ? positions : line.channelNames, true) >= 0;
+		return word == L"ALL" || ChannelLayout::getChannelIndex(word, digits(word) ? positions : *line.channelNames, true) >= 0;
 	};
 	const bool none = std::none_of(selector.channels.begin(), selector.channels.end(), selects)
 		&& ChannelCommand::selectedIndices(selector.channels, positions).empty();
@@ -457,18 +465,18 @@ void checkSelection(const ConfigLineFacts& line, Diagnostics& out)
 	{
 		if (selects(word))
 			continue;
-		const auto differentCase = std::find_if(line.channelNames.begin(), line.channelNames.end(), [&](const auto& name) {
+		const auto differentCase = std::find_if(line.channelNames->begin(), line.channelNames->end(), [&](const auto& name) {
 			return text::toUpper(name) == word;
 		});
 		wstring message = quote(word) + L" names no channel here.";
 		const auto suggestion = likelyChannel(word);
-		if (differentCase != line.channelNames.end())
+		if (differentCase != line.channelNames->end())
 			message = L"Channel reads names in capitals, so it cannot select " + quote(*differentCase) + L". Create it as " + quote(word) + L".";
 		else if (!suggestion.empty())
 			message += L" Did you mean " + quote(suggestion) + L"?";
 		if (none)
 			message += L" No channel is selected, so the filters below do nothing.";
-		if (digits(word) || differentCase != line.channelNames.end())
+		if (digits(word) || differentCase != line.channelNames->end())
 			out.add(line, Error, message);
 		else
 			out.missing(line, message);
@@ -477,7 +485,7 @@ void checkSelection(const ConfigLineFacts& line, Diagnostics& out)
 
 void checkTarget(const ConfigLineFacts& line, const wstring& target, const set<wstring>& later, Diagnostics& out)
 {
-	if (ChannelLayout::resolveTarget(target, line.channelNames).index >= 0 || later.contains(target))
+	if (ChannelLayout::resolveTarget(target, *line.channelNames).index >= 0 || later.contains(target))
 		return;
 	const auto suggestion = likelyChannel(target);
 	if (!suggestion.empty())
@@ -520,7 +528,7 @@ void checkRouting(const ConfigLineFacts& line, const set<wstring>& later, Diagno
 			for (const auto& assignment : command.assignments)
 			{
 				for (const auto& term : assignment.sourceSum)
-					if (ChannelLayout::getChannelIndex(term.channel, line.channelNames, true) < 0)
+					if (ChannelLayout::getChannelIndex(term.channel, *line.channelNames, true) < 0)
 						out.missing(line, L"Send source channel " + quote(term.channel) + L" does not exist here.");
 			}
 		}
@@ -731,32 +739,48 @@ CheckReport check(const CheckRequest& request)
 		}
 		bytes = std::move(read.stream).str();
 	}
-	if (bytes.starts_with("\xff\xfe") || bytes.starts_with("\xfe\xff") || bytes.find('\0') != string::npos)
+	if (bytes.size() > configfile::kMaximumConfigurationBytes)
 	{
-		report.looksLikeConfiguration = looksLikeConfig(decodeUtf16(std::move(bytes)));
+		report.readProblem = configfile::configurationSizeProblem(request.file, bytes.size()) + L".";
+		return report;
+	}
+	report.looksLikeConfiguration = looksLikeConfiguration(bytes);
+	const bool isRoot = sameFile(request.file, request.root);
+	const bool tryRoot = !isRoot && !request.root.empty() && fs::is_regular_file(request.root);
+	report.playing = isRoot;
+	if (isUtf16(bytes))
+	{
+		// Only its place matters, not its text.
+		report.playing = isRoot || (tryRoot && load(request.root, request.file, {}, 2).reached(request.file));
 		report.findings.push_back({Error, request.file, 0, {},
 			L"The engine reads UTF-8 or the system code page and ignores every line of a UTF-16 file. "
 			L"Save as UTF-8; > and Out-File in Windows PowerShell 5.1 write UTF-16."});
 		return report;
 	}
-	report.looksLikeConfiguration = looksLikeConfig(ConfigurationFileReader::decodeLines(bytes));
-	const bool isRoot = sameFile(request.file, request.root);
-	const bool tryRoot = !isRoot && !request.root.empty() && fs::is_regular_file(request.root);
 	Devices devices{request, {}};
+	bool cutShort = false;
 	auto run = [&](unsigned channels) {
 		if (tryRoot)
 		{
 			const auto tree = load(request.root, request.file, bytes, channels);
+			cutShort |= tree.cutShort;
 			if (tree.reached(request.file))
 			{
-				report.foundBelowRoot = true;
+				report.playing = true;
 				return analyze(tree, devices, true);
 			}
 		}
-		return analyze(load(request.file, request.file, bytes, channels), devices, isRoot);
+		const auto alone = load(request.file, request.file, bytes, channels);
+		cutShort |= alone.cutShort;
+		return analyze(alone, devices, isRoot);
 	};
 	const auto stereo = run(2);
 	const auto wide = run(maxChannels);
+	if (cutShort)
+	{
+		report.readProblem = L"The files include each other so often that the check gave up.";
+		return report;
+	}
 	std::set_intersection(stereo.begin(), stereo.end(), wide.begin(), wide.end(), std::back_inserter(report.findings), order);
 	return report;
 }
@@ -781,15 +805,20 @@ CheckReport checkConfiguration(const CheckRequest& request)
 	}
 }
 
+bool looksLikeConfiguration(const std::string& bytes)
+{
+	return looksLikeConfig(isUtf16(bytes) ? decodeUtf16(bytes) : ConfigurationFileReader::decodeLines(bytes));
+}
+
 std::vector<Finding> newFindings(const std::vector<Finding>& before, const std::vector<Finding>& after)
 {
-	std::map<std::pair<wstring, wstring>, size_t> counts;
+	std::map<std::tuple<wstring, wstring, wstring>, size_t> counts;
 	for (const auto& finding : before)
-		counts[{finding.source, finding.message}]++;
+		counts[{finding.file, finding.source, finding.message}]++;
 	vector<Finding> result;
 	for (const auto& finding : after)
 	{
-		auto& count = counts[{finding.source, finding.message}];
+		auto& count = counts[{finding.file, finding.source, finding.message}];
 		if (count)
 			count--;
 		else

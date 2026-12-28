@@ -58,7 +58,9 @@ LineOutcome IncludeFilterFactory::createFilter(const wstring& configPath, wstrin
 	// relative to the including config file, quotes and %VARIABLES% taken
 	// the way Convolution always took them.
 	ConfigFileReference::Target file = engine()->judgeIncludedFile(configPath, cmd.path);
-	if (!file)
+	// Only missing, and about to be saved: a check load has its text.
+	const bool aboutToExist = !file && file.refusal.empty() && engine()->isReplacedForCheck(file.path.path());
+	if (!file && !aboutToExist)
 		return LineOutcome::malformed(file.problem(L"configuration file"));
 	if (engine()->isBeingChecked(file.path.path()))
 	{
@@ -72,13 +74,18 @@ LineOutcome IncludeFilterFactory::createFilter(const wstring& configPath, wstrin
 	}
 	if (recursionDepth >= RECURSION_LIMIT)
 		return LineOutcome::malformed(L"not included: includes are nested more than " + std::to_wstring(RECURSION_LIMIT) + L" deep");
+	if (!engine()->mayFollowInclude())
+		return LineOutcome::consumed();
 
 	// A nested setup failure skips endOfFile; restore the saved depth so the
 	// next load starts at the root (audit #566 TD-82).
 	const int outerDepth = recursionDepth;
 	// cppcheck-suppress redundantAssignment ; runs when the scope ends, after the nested load has changed the depth
 	SCOPE_EXIT { recursionDepth = outerDepth; };
-	engine()->loadConfigFile(std::move(file.path));
+	if (aboutToExist)
+		engine()->loadReplacementForCheck();
+	else
+		engine()->loadConfigFile(std::move(file.path));
 	return LineOutcome::consumed();
 }
 

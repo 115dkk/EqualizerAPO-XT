@@ -19,6 +19,7 @@
 #include <windows.h>
 
 #include "engine/ConfigLoadTrace.h"
+#include "runtime/ipc/SendRing.h"
 
 #include "EngineOrchestrationTestSupport.h"
 
@@ -127,7 +128,7 @@ TEST_CASE(CheckLoadTests, testNothingIsInitializedOrLoaded)
 	const std::wstring plugin = besideThisProgram(L"TestVst2Plugin.dll");
 	harness.require(GetFileAttributesW(plugin.c_str()) != INVALID_FILE_ATTRIBUTES, "TestVst2Plugin.dll is there");
 	harness.require(GetModuleHandleW(L"TestVst2Plugin.dll") == nullptr, "and no earlier test left it loaded");
-	const std::wstring notAudio = writeConfig(harness, L"check-not-audio.wav", "this is not an impulse response");
+	writeConfig(harness, L"check-not-audio.wav", "this is not an impulse response");
 	const std::wstring path = writeConfig(harness, L"check-side-effects.txt",
 		"EapoTestThrowOnSetup: now\n"
 		"VSTPlugin: Library \"" + toNarrow(plugin) + "\"\n"
@@ -191,6 +192,44 @@ TEST_CASE(CheckLoadTests, testAFileThatIncludesItselfIsReadOnce)
 	harness.expectTrue(checkLoad(engine, endless).rejected(2), "a loop without an end is a mistake");
 }
 
+TEST_CASE(CheckLoadTests, testIncludesThatMultiplyAreCutShort)
+{
+	// Each file includes the next one twice, so the last would be read 2^24 times.
+	for (int i = 0; i < 24; ++i)
+	{
+		const std::string next = "Include: check-many-" + std::to_string(i + 1) + ".txt\n";
+		writeConfig(harness, L"check-many-" + std::to_wstring(i) + L".txt", next + next);
+	}
+	writeConfig(harness, L"check-many-24.txt", "Preamp: -1 dB\n");
+	FilterEngine engine;
+	checkLoad(engine, testFilePath(L"check-many-0.txt"));
+	harness.expectTrue(engine.wasCheckCutShort(), "the check gives up and says so");
+	FilterEngine small;
+	checkLoad(small, testFilePath(L"check-many-20.txt"));
+	harness.expectFalse(small.wasCheckCutShort(), "a file that is included sixteen times is no reason to");
+}
+
+TEST_CASE(CheckLoadTests, testACheckTouchesNoOneElse)
+{
+	// As the audio service would set it up: a Send line opens a ring there.
+	const std::wstring path = writeConfig(harness, L"check-send.txt",
+		"Send: {01234567-89ab-cdef-0123-456789abcdef} L=L\n");
+	FilterEngine engine;
+	EngineSetup setup = testEngineSetup(48000, 2, 2, 64, path);
+	setup.host = EngineHost::Apo;
+	setup.sharedModeEndpoint = true;
+	setup.sendNamePrefix = L"Local\\EapoCheckLoadTest.";
+	setup.check = ConfigCheckLoad{};
+	engine.initialize(setup);
+	harness.expectFalse(engine.actsAsSharedModeEndpoint(), "the engine is not the endpoint's");
+	const HANDLE ring = OpenFileMappingW(FILE_MAP_READ, FALSE,
+		eapo::ipc::send::mappingName(setup.sendNamePrefix, L"{01234567-89ab-cdef-0123-456789abcdef}").c_str());
+	harness.expectTrue(ring == nullptr, "and no ring was opened");
+	if (ring != nullptr)
+		CloseHandle(ring);
+	harness.expectTrue(engine.loadConfig(path), "the engine can load again at once");
+}
+
 TEST_CASE(CheckLoadTests, testChannelNamesMatchAnOrdinaryLoad)
 {
 	// Not audio: the line still declares its channels in an ordinary load.
@@ -213,7 +252,7 @@ TEST_CASE(CheckLoadTests, testChannelNamesMatchAnOrdinaryLoad)
 		"the channels at the end are those of an ordinary load");
 	harness.expectTrue(!check.rejected(6), "a channel that MultiConvolution declared can be read");
 	harness.require(check.line(4) != nullptr, "the line after Channel: is reported");
-	harness.expectTrue(check.line(4)->selection == std::vector<std::wstring>({L"R", L"SUB1"}),
+	harness.expectTrue(*check.line(4)->selection == std::vector<std::wstring>({L"R", L"SUB1"}),
 		"the selection on a line is the one the line above made");
 }
 

@@ -171,11 +171,46 @@ TEST_CASE(EditReviewTests, testFilesThatAreNotPlayingAreOnlyCommentedOn)
 	harness.expectTrue(ask(write(test.elsewhere + L"\\notes.txt",
 		"Shopping list\nMilk: two bottles\nCopy: of the front door key\nBread and butter\n"), test.setup).silent,
 		"a text that is no configuration is left alone");
+	for (const char* const note : {"If needed, call me.\n", "Copy the key\nfor 2 people\nand the neighbours\n",
+		"Channel surfing tonight\n", "volume: 11\n"})
+		harness.expectTrue(ask(write(test.elsewhere + L"\\note.txt", note), test.setup).silent, std::string("a note is a note: ") + note);
 	harness.expectTrue(ask(write(test.elsewhere + L"\\eq.md", "Preamp: loud\n"), test.setup).silent,
 		"and so is another kind of file");
 	harness.expectTrue(ask(write(test.setup.configFolder + L"\\readme.txt",
 		"This folder holds my settings.\nThey are for the living room.\n"), test.setup).silent,
 		"prose in the configuration folder is prose");
+}
+
+TEST_CASE(EditReviewTests, testOnlyWhatIsPlayingIsRefused)
+{
+	const Folders test = folders(L"review-tree");
+	const std::wstring config = test.setup.configFolder + L"\\config.txt";
+	const std::wstring part = test.setup.configFolder + L"\\part.txt";
+	const std::wstring distant = test.elsewhere + L"\\far.txt";
+	const std::string include = "NewChannel: MIX\nEval: boost = 3\n";
+	save(config, include);
+
+	const Answer unused = ask(write(part, "Preamp: loud\n"), test.setup);
+	harness.expectTrue(!unused.refused && unused.mentions("does not include it"),
+		"a file nobody includes may be saved, with a note");
+	save(part, "Preamp: loud\n");
+	const Answer activated = ask(write(config, include + "Include: part.txt\n"), test.setup);
+	harness.expectTrue(activated.refused && activated.mentions("part.txt:1") && activated.mentions("loud"),
+		"the save that would bring it into use is refused");
+
+	save(config, include + "Include: part.txt\nInclude: " + text::toUtf8(distant) + "\nInclude: unborn.txt\n");
+	harness.expectTrue(ask(write(distant, "Preamp: loud\n"), test.setup).refused,
+		"a file that is included from another place is playing");
+	harness.expectTrue(ask(write(test.setup.configFolder + L"\\unborn.txt", "Preamp: `boost` dB\nCopy: L=L+MIX\n"),
+		test.setup).silent, "a file that is about to exist gets the variables and channels of its place");
+	harness.expectTrue(ask(edit(config, "NewChannel: MIX\n", "NewChannel: MIX\nDelay: 1 ms\n"), test.setup).silent,
+		"what was wrong in the tree before is not brought up");
+
+	save(part, "NewChannel: SUB1\n");
+	save(config, "Include: part.txt\nCopy: L=L+SUB1\n");
+	const Answer broken = ask(write(part, "# nothing here any more\n"), test.setup);
+	harness.expectTrue(broken.refused && broken.mentions("config.txt:2") && broken.mentions("SUB1"),
+		"a change that breaks a line in another file is refused");
 }
 
 TEST_CASE(EditReviewTests, testAWarningDoesNotStopTheSave)
@@ -200,6 +235,14 @@ TEST_CASE(EditReviewTests, testAShellCommandIsJudgedByWhatItChanged)
 	harness.expectTrue(!answer.silent && !answer.refused && answer.event == "PostToolUse", "afterwards the AI is told");
 	harness.expectTrue(answer.mentions("Preamp -6 dB") && !answer.mentions("loud"), "about what the command broke");
 	harness.expectTrue(ask(command("PostToolUse", "sed -i s/a/b/ config.txt"), test.setup).silent, "once");
+
+	std::string otherSession = command("PostToolUse", "sed -i s/a/b/ config.txt");
+	otherSession.replace(otherSession.find("\"session\""), 9, "\"another\"");
+	ask(command("PreToolUse", "touch config.txt"), test.setup);
+	save(config, "Preamp: loud\nPreamp -6 dB\nDelay: 6\n");
+	harness.expectTrue(ask(otherSession, test.setup).silent, "another session's command has nothing to compare");
+	harness.expectTrue(ask(command("PostToolUse", "touch config.txt"), test.setup).mentions("Delay: 6"), "this one still has");
+	save(config, "Preamp: loud\nPreamp -6 dB\n");
 
 	ask(command("PreToolUse", "echo x > config.txt"), test.setup);
 	save(config, "Preamp: loud\nPreamp -6 dB\nDelay: 5\n");
@@ -237,6 +280,11 @@ TEST_CASE(EditReviewTests, testAFileToolCannotRepairUtf16)
 	const Answer refused = ask(write(config, "Preamp: -3 dB\n"), test.setup);
 	harness.expectTrue(refused.refused && refused.mentions("UTF-16") && refused.mentions("WriteAllText"),
 		"even correct text is refused, with the way out");
+	const std::wstring quoted = testSubdirectory(L"review-utf16-tools-elsewhere\\O'Brien") + L"\\eq.txt";
+	save(quoted, asUtf16("Preamp: -6 dB\r\nDelay: 1 ms\r\n"));
+	trackWrittenFile(quoted);
+	harness.expectTrue(ask(write(quoted, "Preamp: -3 dB\n"), test.setup).mentions("O''Brien"),
+		"the command survives a quote in the path");
 	harness.expectTrue(ask(edit(config, "-6 dB", "-3 dB"), test.setup).refused, "and so is an edit");
 	const Answer note = ask(write(draft, "Preamp: -3 dB\n"), test.setup);
 	harness.expectTrue(!note.refused && note.mentions("UTF-16"), "a draft is saved with a note");

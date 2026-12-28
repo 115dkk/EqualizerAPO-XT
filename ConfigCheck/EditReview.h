@@ -11,9 +11,11 @@
 	https://code.claude.com/docs/en/hooks
 
 	- PreToolUse for Write and Edit: the text about to be saved is checked. The
-	  engine applies a file in the configuration folder the moment it is saved,
-	  so a save that would add a line the engine does not follow is refused
-	  there. Elsewhere, and for warnings, the AI is told and the save goes on.
+	  engine applies config.txt and the files it includes the moment they are
+	  saved, so a save that would add a line the engine does not follow is
+	  refused there. For other files, and for warnings, the AI is told and the
+	  save goes on. A change can break a line in another file, or bring one into
+	  use that was broken all along, so the whole tree is compared.
 	- PreToolUse for Bash and PowerShell: what a command writes cannot be read
 	  off the command, so the configuration folder is remembered.
 	- PostToolUse and PostToolUseFailure for the same command: the files that

@@ -123,7 +123,7 @@ int check(const std::wstring& folder, const std::vector<std::wstring>& arguments
 		CheckRequest request;
 		request.file = std::filesystem::absolute(file).wstring();
 		request.root = root;
-		request.includedFiles = true;
+		request.extent = eapo::configcheck::Extent::WithIncludes;
 		request.deviceStrings = deviceStrings;
 		const CheckReport report = eapo::configcheck::checkConfiguration(request);
 		if (!report.readProblem.empty())
@@ -156,6 +156,8 @@ int hook(const std::wstring& folder)
 
 int claudePlugin()
 {
+	if (pathutil::environmentVariable(L"LOCALAPPDATA").empty())
+		throw std::runtime_error("LOCALAPPDATA is not set, so there is no folder for the plug-in");
 	const std::wstring target = pathutil::joinPath(userFolder(), L"claude-plugin");
 	eapo::configcheck::writeClaudePlugin(pathutil::joinPath(pathutil::exeDirectory(), L"claude-plugin"),
 		target, pathutil::exePath());
