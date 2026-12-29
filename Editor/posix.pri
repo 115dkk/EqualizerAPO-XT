@@ -34,4 +34,10 @@ PRECOMPILED_HEADER = $$PWD/stableUnix.h
 INCLUDEPATH += $$PWD/guis
 SOURCES -= ConfigFileCodec.cpp helpers/VstChunkState.cpp guis/LoudnessCorrectionFilterGUIDialog.cpp
 HEADERS -= guis/LoudnessCorrectionFilterGUIDialog.h
+# Liveprog is Windows-only (the engine .so above has no Liveprog factory and
+# the vendored EEL2 is not built here), so its GUI has nothing to talk to:
+# the factory, the card dialog and the scanner's script reference all stay
+# out of the POSIX build.
+SOURCES -= guis/LiveprogFilterGUI.cpp guis/LiveprogFilterGUIDialog.cpp guis/LiveprogFilterGUIFactory.cpp
+HEADERS -= guis/LiveprogFilterGUI.h guis/LiveprogFilterGUIDialog.h guis/LiveprogFilterGUIFactory.h
 SOURCES += ConfigFileCodecUnix.cpp import/ImportFileSystemUnix.cpp

@@ -370,8 +370,12 @@ wstring biquadReading(const BiQuadCommand& parsed, const wstring& type)
 			reading += L" Q " + number(parsed.bandwidthOrQOrS);
 		else if (!shelf)
 			reading += L" BW Oct " + number(parsed.bandwidthOrQOrS);
-		if (parsed.orderWasExplicit)
-			reading += L" Order 2";
+		// The cascade port reads "Order N" (and maps a dB/oct slope to an
+		// order, which parse normalizes into parsed.order). Echo the order
+		// the engine actually builds whenever the line carries one, so an
+		// explicit token is never left unread.
+		if (parsed.orderWasExplicit || parsed.order != 2)
+			reading += L" Order " + std::to_wstring(parsed.order);
 	}
 	return reading;
 }
@@ -414,6 +418,11 @@ optional<ReadBack> filter(const wstring& parameters, const ReadBackContext& cont
 		|| parsed.type == BiQuad::HIGH_SHELF;
 	vector<wstring> notes;
 	bool ignoreZeroGain = false;
+	// The first number-in-front-of-dB pair on a cascaded type is the slope
+	// the engine maps to the cascade order (BiQuadCommand's slope branch),
+	// so its words are consumed, not lost. A later "Gain x dB" keeps the
+	// gain handling and its "the engine ignores gain" note.
+	bool slopeTaken = false;
 	for (size_t i = 2; i < written.size(); i++)
 	{
 		if (written[i] == L"Fc" && i + 1 < written.size())
@@ -437,6 +446,30 @@ optional<ReadBack> filter(const wstring& parameters, const ReadBackContext& cont
 		{
 			written.erase(written.begin() + i, written.begin() + i + 5);
 			i--;
+		}
+		else if (!slopeTaken && (parsed.type == BiQuad::LOW_PASS || parsed.type == BiQuad::HIGH_PASS
+			|| parsed.type == BiQuad::BAND_PASS || parsed.type == BiQuad::NOTCH))
+		{
+			// The engine's slope grammar is a number directly in front of
+			// "dB", attached ("LP 24dB") or space-separated ("LP 24 dB").
+			const wstring& token = written[i];
+			const bool attached = token.size() > 2
+				&& token.compare(token.size() - 2, 2, L"dB") == 0
+				&& numeric_text::parseNumber(token.substr(0, token.size() - 2)).has_value();
+			const bool spaced = !attached && numeric_text::parseNumber(token).has_value()
+				&& i + 1 < written.size() && written[i + 1] == L"dB";
+			if (attached)
+			{
+				written.erase(written.begin() + i);
+				slopeTaken = true;
+				i--;
+			}
+			else if (spaced)
+			{
+				written.erase(written.begin() + i, written.begin() + i + 2);
+				slopeTaken = true;
+				i--;
+			}
 		}
 	}
 	for (const auto& note : trace)

@@ -15,7 +15,12 @@
 #include "services/security/ConfigFileReference.h"
 #include "filters/MultiConvolutionCommand.h"
 #include "filters/VSTPluginCommand.h"
+// Liveprog is Windows-only: the POSIX engine (android/, linuxhost) never
+// compiles it, so the scanner that ships inside those Editors must not
+// reference it either.
+#ifdef _WIN32
 #include "filters/liveprog/LiveprogCommand.h"
+#endif
 #include "filters/subwooferRouting/SubwooferRoutingCommand.h"
 
 #include <QDir>
@@ -73,6 +78,7 @@ QString referencePath(const QString& keyword, const QString& parameters)
             return QString();
         return QString::fromStdWString(command.payload);
     }
+#ifdef _WIN32
     if (keyword == QStringLiteral("Liveprog"))
     {
         // Only the script is a file reference; the key=value tail is
@@ -82,6 +88,7 @@ QString referencePath(const QString& keyword, const QString& parameters)
             return QString();
         return QString::fromStdWString(command.scriptPath);
     }
+#endif
     return parameters;
 }
 

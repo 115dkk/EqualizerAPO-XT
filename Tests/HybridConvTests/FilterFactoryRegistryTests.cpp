@@ -154,14 +154,19 @@ TEST_CASE(FilterFactoryRegistryTests, testEveryBuildRegistersExactlyTheSupported
 {
 	// audit #669 TD-132: Keep this list independent of the linked factories.
 	// The POSIX replacements also register LoudnessCorrection and VSTPlugin.
-	const set<wstring> expected = {
+	set<wstring> expected = {
 		L"BassShape", L"Contour", L"Harmonics", L"StereoWidth", L"TrebleLift",
 		L"Channel", L"Compressor", L"Convolution", L"Copy", L"Delay", L"Device", L"Dither",
 		L"Else", L"ElseIf", L"EndIf", L"Eval", L"Filter", L"GraphicEQ", L"Hilbert",
-		L"If", L"Include", L"LinkwitzTransform", L"Limiter", L"Liveprog", L"LoudnessCorrection",
+		L"If", L"Include", L"LinkwitzTransform", L"Limiter", L"LoudnessCorrection",
 		L"MultiConvolution", L"NewChannel", L"Preamp", L"Send", L"SpatialObjects", L"Stage",
 		L"SubwooferRouting", L"VSTPlugin", L"Velvet"
 	};
+	// Liveprog is Windows-only: the POSIX engine builds (android/, linuxhost)
+	// do not compile the vendored EEL2, so no factory is registered there.
+#ifdef _WIN32
+	expected.insert(L"Liveprog");
+#endif
 	const set<wstring>& commands = FilterFactoryRegistry::knownConfigCommands();
 	for (const wstring& keyword : expected)
 		harness.expectTrue(commands.count(keyword) == 1, "missing registered command: " + narrow(keyword));

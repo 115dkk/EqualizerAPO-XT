@@ -307,9 +307,13 @@ const QList<TemplateEntry>& pickerTemplates()
 		  QT_TRANSLATE_NOOP("LinkwitzTransformFilterGUIFactory", "Advanced filters"), "LinkwitzTransformFilterGUIFactory" },
 		// The template names a script the shipped config folder does not have
 		// yet; the row is the command shape, and Browse fills in the script.
+		// Windows-only: the POSIX engine has no Liveprog factory, so there the
+		// template would insert a line nothing parses.
+#ifdef _WIN32
 		{ QT_TRANSLATE_NOOP("LiveprogFilterGUIFactory", "Liveprog (EEL script)"), "LiveprogFilterGUIFactory",
 		  "Liveprog: scripts/example.eel", TemplateKind::Literal,
 		  QT_TRANSLATE_NOOP("LiveprogFilterGUIFactory", "Advanced filters"), "LiveprogFilterGUIFactory" },
+#endif
 		// Effects. Every row has the catalogue's own section context: the
 		// pickers group by the translated text, so one section must be one
 		// string.
