@@ -70,9 +70,11 @@ if ($commonSources.Count -eq 0) {
 
 # qmake lists the engine sources as "../<path>.cpp" continuation lines. Anchoring
 # both ends keeps a ../ inside a comment or a variable assignment out of the set.
+# The Liveprog port shares C sources with the engine (the vendored EEL2), so the
+# pattern must match .c as well as .cpp.
 $proText = Get-Content -LiteralPath $proPath -Raw
 $editorSources = @(
-  [regex]::Matches($proText, '(?m)^\s*\.\./(\S+\.cpp)(?:\s*\\)?\s*$') |
+  [regex]::Matches($proText, '(?m)^\s*\.\./(\S+\.cpp|\S+\.c)(?:\s*\\)?\s*$') |
     ForEach-Object { $_.Groups[1].Value }
 )
 
@@ -111,7 +113,8 @@ Write-Host "Editor.pro compiles all $sharedCount shared engine sources from Comm
 # Linux. So every Common source must be in the CMake list, or have its POSIX
 # counterpart there (XPosix.cpp or XUnix.cpp beside X.cpp, and SendRingPosix
 # for SendRingWin32), or be named below as Windows-only with the reason.
-# A key that ends in '/' covers the sources directly in that folder.
+# A key that ends in '/' covers the sources in that folder and every folder
+# below it.
 $windowsOnlyEngineSources = [ordered]@{
   "stdafx.cpp" = "MSBuild's precompiled-header creator"
   "asio/AsioRegistration.cpp" = "registers ASIO drivers in the Windows registry"
@@ -143,6 +146,7 @@ $windowsOnlyEngineSources = [ordered]@{
   "filters/VSTPluginFilter.cpp" = "the filter of the in-process VST host"
   "filters/loudnessCorrection/LoudnessCorrectionFilter.cpp" = "follows the Windows endpoint volume"
   "filters/loudnessCorrection/VolumeController.cpp" = "reads the Windows endpoint volume"
+  "filters/liveprog/" = "Liveprog runs the vendored EEL2, which the POSIX engine builds do not compile (port)"
   "runtime/concurrency/CorePlacement.cpp" = "Windows CPU sets"
   "runtime/ipc/EngineBeacon.cpp" = "a Windows named section read by the Windows tools"
   "runtime/ipc/TailBeacon.cpp" = "a Windows named section read by the engine host"
@@ -170,8 +174,15 @@ if (Test-Path -LiteralPath $cmakePath) {
   function Test-WindowsOnlyEngineSource {
     param([string]$Source)
     if ($windowsOnlyEngineSources.Contains($Source)) { return $true }
-    $slash = $Source.LastIndexOf('/')
-    return $slash -ge 0 -and $windowsOnlyEngineSources.Contains($Source.Substring(0, $slash + 1))
+    # A key ending in '/' covers the whole subtree, so any ancestor prefix of
+    # the source that names a folder key counts (the Liveprog port added
+    # vendored EEL2 sources three levels below filters/liveprog/).
+    $index = $Source.IndexOf('/')
+    while ($index -ge 0) {
+      if ($windowsOnlyEngineSources.Contains($Source.Substring(0, $index + 1))) { return $true }
+      $index = $Source.IndexOf('/', $index + 1)
+    }
+    return $false
   }
   function Test-PosixCounterpart {
     param([string]$Source)

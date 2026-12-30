@@ -122,6 +122,15 @@
       <OptimizeReferences>true</OptimizeReferences>
     </Link>
   </ItemDefinitionGroup>
+  <!-- The vendored EEL2 pulls in dr_flac.h, whose SSE support detection (its
+       lines 1396-1428) enables DRFLAC_SUPPORT_SSE2/SSE41 on any MSVC 2005+,
+       ARM64 included, and then includes x86-only <smmintrin.h>, which is an
+       #error on ARM64. dr_libs offers exactly these opt-outs for that case. -->
+  <ItemDefinitionGroup Condition="'$(Platform)'=='ARM64'">
+    <ClCompile>
+      <PreprocessorDefinitions>DRFLAC_NO_SSE2;DRFLAC_NO_SSE41;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+  </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="devices\AbstractAPOInfo.h" />
     <ClInclude Include="devices\AsioEntryWriter.h" />
