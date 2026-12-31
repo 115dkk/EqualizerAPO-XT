@@ -118,6 +118,10 @@ BiQuadFilterGUI::BiQuadFilterGUI(const BiQuadCommand& command)
 	// every BiQuad line always was, so the box showing 2 is the honest reading
 	// of the file, not a synthesized value.
 	ui->orderSpinBox->setValue(int(command.order));
+	// Gain-type filters take even orders only (see on_orderSpinBox_valueChanged).
+	ui->orderSpinBox->setSingleStep(
+		type == BiQuad::PEAKING || type == BiQuad::LOW_SHELF || type == BiQuad::HIGH_SHELF ? 2 : 1);
+	previousOrder = ui->orderSpinBox->value();
 	previousFrequency = ui->freqSpinBox->value();
 	previousGain = ui->gainSpinBox->value();
 	previousQ = ui->qSpinBox->value();
@@ -236,7 +240,9 @@ void BiQuadFilterGUI::on_qSpinBox_valueChanged(double value)
 void BiQuadFilterGUI::on_gainDial_valueChanged(int value)
 {
 	ui->gainSpinBox->setValue(value * 0.1);
-}void BiQuadFilterGUI::on_gainSpinBox_valueChanged(double value)
+}
+
+void BiQuadFilterGUI::on_gainSpinBox_valueChanged(double value)
 {
 	if (value == previousGain)
 		return;
@@ -250,6 +256,29 @@ void BiQuadFilterGUI::on_gainDial_valueChanged(int value)
 
 void BiQuadFilterGUI::on_orderSpinBox_valueChanged(int value)
 {
+	// The engine builds what it can from the order the line carries: a
+	// gain-type filter has no 1st-order section, so it rounds up to the next
+	// even order, and an all-pass rejects anything above 2 (PR 708 review).
+	// Snap the box to the order that will actually be built, so the saved
+	// line never carries a token the engine would refuse or silently turn
+	// into its neighbour.
+	BiQuad::Type type = (BiQuad::Type)ui->typeComboBox->currentData().toInt();
+	int fixed = value;
+	if ((type == BiQuad::PEAKING || type == BiQuad::LOW_SHELF || type == BiQuad::HIGH_SHELF)
+		&& (fixed & 1))
+		fixed += 1;
+	else if (type == BiQuad::ALL_PASS && fixed > 2)
+		fixed = 2;
+	if (fixed != value)
+	{
+		bool previousSignals = ui->orderSpinBox->blockSignals(true);
+		ui->orderSpinBox->setValue(fixed);
+		ui->orderSpinBox->blockSignals(previousSignals);
+	}
+	if (fixed == previousOrder)
+		return;
+	previousOrder = fixed;
+
 	emit updateModel();
 }
 
@@ -312,6 +341,20 @@ void BiQuadFilterGUI::on_typeComboBox_currentIndexChanged(int index)
 	ui->gainDial->setVisible(gainVisible);
 	ui->gainLabel->setVisible(gainVisible);
 	ui->gainSpinBox->setVisible(gainVisible);
+
+	// Snap the order box to the new type's vocabulary (see
+	// on_orderSpinBox_valueChanged): gain-type filters only take even orders,
+	// the all-pass stops at 2.
+	ui->orderSpinBox->setSingleStep(
+		type == BiQuad::PEAKING || type == BiQuad::LOW_SHELF || type == BiQuad::HIGH_SHELF ? 2 : 1);
+	if (type == BiQuad::ALL_PASS)
+	{
+		if (ui->orderSpinBox->value() > 2)
+			ui->orderSpinBox->setValue(2);
+	}
+	else if ((type == BiQuad::PEAKING || type == BiQuad::LOW_SHELF || type == BiQuad::HIGH_SHELF)
+		&& (ui->orderSpinBox->value() & 1))
+		ui->orderSpinBox->setValue(ui->orderSpinBox->value() + 1);
 
 	previousType = type;
 

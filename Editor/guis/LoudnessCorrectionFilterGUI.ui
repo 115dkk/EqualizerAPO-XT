@@ -364,7 +364,7 @@
             <number>2</number>
            </property>
            <property name="toolTip">
-            <string>Cascade of 12 dB/oct second-order sections</string>
+            <string>Cascade of high-pass sections, 6 dB/oct per step (Butterworth Q spread unless Q is set)</string>
            </property>
           </widget>
          </item>

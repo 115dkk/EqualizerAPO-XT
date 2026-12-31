@@ -36,7 +36,8 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
   `HighShelfGainRatio`), 켤 수 있는 `Subsonic filter` 묶음은 하이패스
   캐스케이드(`SubsonicState`, `SubsonicCutoff`, `SubsonicOrder`, `SubsonicQ`)를
   더해 셸프가 중립점에 있을 때에도 돌게 합니다. 새 매개변수는 모두 선택이고,
-  이 매개변수가 없는 줄은 그전과 똑같이 울립니다.
+  이 매개변수가 없는 줄은 그전과 똑같이 울립니다.  `SubsonicOrder`는 BiQuad 필터의 `Order`와 같은 단위(1당 6 dB/oct)를 쓰고, `SubsonicQ`가 없으면 섹션에 버터워스 Q 값을 분배해 컷오프가 -3 dB 지점에 머뭅니다. 선반이 유한하지 않은 출력을 만드는 값(로우 셸프 게인 비율 1, 0 이하 셸프 기울기, 0 이하 셸프 주파수)을 담은 줄은 거부됩니다.
+
   ([evoeram/equalizerAPO64 `52e8faa`](https://github.com/evoeram/equalizerAPO64/commit/52e8faa4f5a722c9f01dda9ee96acba8236136ce))
 - **12 dB를 넘는 셸프 슬로프가 더 이상 무음을 만들지 않습니다.** 셸프 계수
   공식은 슬로프가 RBJ 최대인 12 dB까지일 때만 성립하고, 그 값을 넘으면 NaN

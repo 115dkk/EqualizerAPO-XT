@@ -124,7 +124,23 @@ bool LoudnessCorrectionCommand::parse(const wstring& command, const wstring& par
 	readOptional(regexSubsonicCutoff, &out.subsonicCutoff);
 	if (regex_search(parameters, match, regexSubsonicOrder))
 		out.subsonicOrder = static_cast<int>(wcstol(match.str(1).c_str(), nullptr, 10));
-	readOptional(regexSubsonicQ, &out.subsonicQ);
+	if (regex_search(parameters, match, regexSubsonicQ))
+	{
+		out.subsonicQ = numeric_text::readNumber(match.str(1)).value;
+		// A non-positive Q is reset below and counts as "not given": the
+		// sections then spread Butterworth Q factors like an omitted one.
+		out.subsonicQGiven = out.subsonicQ > 0.0;
+	}
+
+	// Reject only the values whose output cannot be finite (PR 708 review):
+	// a low-shelf gain ratio of 1 divides by zero in lowShelfFor, a shelf
+	// slope is the RBJ shelf "S" factor the BiQuad divides by (0 puts a pole
+	// on the unit circle, NaNs follow), and a shelf frequency of 0 or below
+	// has no prewarped counterpart. Everything else keeps parsing.
+	if (out.lowShelfGainRatio >= 1.0 || out.lowShelfSlope <= 0.0
+		|| out.highShelfSlope <= 0.0 || out.lowShelfFreq <= 0.0
+		|| out.highShelfFreq <= 0.0)
+		return false;
 
 	// Keep the cascade within the range the filter allocates for.
 	if (out.subsonicOrder < 1)

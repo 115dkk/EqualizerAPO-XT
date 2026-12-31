@@ -44,7 +44,12 @@ public:
 		// frequency, and below that they separate onto two different
 		// frequencies - so the one thing a cascade of 2nd-order sections cannot
 		// produce is a single 90-degree crossing.
-		ALL_PASS_1
+		ALL_PASS_1,
+		// A 1st-order high-pass section, the tail of an odd-order high-pass
+		// cascade (the subsonic filter of LoudnessCorrection builds one).
+		// Appended for the same reason as ALL_PASS_1: nothing may shift the
+		// values that already left this file.
+		HIGH_PASS_1
 	};
 
 	BiQuad() {}

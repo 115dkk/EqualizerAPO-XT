@@ -60,5 +60,6 @@ private:
 	double previousFrequency = 0.0;
 	double previousGain = 0.0;
 	double previousQ = 0.0;
+	int previousOrder = 2;
 	bool qIsBwOrS = false;
 };

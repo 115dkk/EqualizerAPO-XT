@@ -43,7 +43,12 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
   `HighShelfFreq`, `HighShelfSlope`, `HighShelfGainRatio`), and a checkable
   `Subsonic filter` group adds a high-pass cascade
   (`SubsonicState`, `SubsonicCutoff`, `SubsonicOrder`, `SubsonicQ`) that also
-  runs while the shelves sit at their neutral point. All new parameters are
+  runs while the shelves sit at their neutral point. `SubsonicOrder` shares
+  the `Order` unit, 6 dB/oct per step, and without a `SubsonicQ` the sections
+  spread Butterworth Q factors so the cutoff stays the -3 dB point. Lines
+  that name a value that would make the shelves' output non-finite (a low
+  shelf gain ratio of 1, a shelf slope of 0 or less, a shelf frequency of 0
+  or less) are rejected instead of accepted. All new parameters are
   optional; lines without them sound exactly as before.
   ([evoeram/equalizerAPO64 `52e8faa`](https://github.com/evoeram/equalizerAPO64/commit/52e8faa4f5a722c9f01dda9ee96acba8236136ce))
 - **A shelf slope above 12 dB no longer produces silence.** The shelf

@@ -33,23 +33,6 @@ namespace hn = hwy::HWY_NAMESPACE;
 
 namespace
 {
-// Q factors of the 2nd-order sections of a Butterworth filter of the given
-// order (poles are equally spaced on the unit circle; Q of a conjugate pole
-// pair = -1/(2*cos(theta))). Spreading them over a cascade keeps Fc the -3 dB
-// point of the whole filter, which a wall of identical sections would not.
-std::vector<double> butterworthSectionQs(unsigned order)
-{
-    std::vector<double> qs;
-    const unsigned pairs = order / 2;
-    qs.reserve(pairs);
-    for (unsigned k = 1; k <= pairs; k++)
-    {
-        const double theta = std::numbers::pi * (2.0 * k + order - 1.0) / (2.0 * order);
-        qs.push_back(-1.0 / (2.0 * std::cos(theta)));
-    }
-    return qs;
-}
-
 // First-order section (bilinear transform, prewarped at the corner
 // frequency), a0-normalized. Odd-order low/high-pass and all-pass cascades
 // start with one of these; their poles sit inside the unit circle for every
@@ -83,6 +66,19 @@ void firstOrderCoefficients(BiQuad::Type type, double freq, double srate,
 }
 }
 
+std::vector<double> butterworthSectionQs(unsigned order)
+{
+    std::vector<double> qs;
+    const unsigned pairs = order / 2;
+    qs.reserve(pairs);
+    for (unsigned k = 1; k <= pairs; k++)
+    {
+        const double theta = std::numbers::pi * (2.0 * k + order - 1.0) / (2.0 * order);
+        qs.push_back(-1.0 / (2.0 * std::cos(theta)));
+    }
+    return qs;
+}
+
 BiQuadFilter::BiQuadFilter(BiQuad::Type type, double dbGain, double freq, double bandwidthOrQOrS, bool isBandwidthOrS, bool isCornerFreq, unsigned order, bool qGiven)
     : type(type), dbGain(dbGain), freq(freq), bandwidthOrQOrS(bandwidthOrQOrS), isBandwidthOrS(isBandwidthOrS), isCornerFreq(isCornerFreq), order(order), sectionCount(1), qGiven(qGiven), channelCount(0)
 {
@@ -96,6 +92,12 @@ BiQuadFilter::BiQuadFilter(BiQuad::Type type, double dbGain, double freq, double
         order &= ~1u;
     if (order < 2 && (type == BiQuad::BAND_PASS || type == BiQuad::NOTCH))
         order = 2;
+    // gain-type filters have no 1st-order section, so an odd order would
+    // produce exactly the next even order's cascade; make that reading the
+    // stored one (parse logs it, PR 708 review)
+    if ((type == BiQuad::PEAKING || type == BiQuad::LOW_SHELF || type == BiQuad::HIGH_SHELF)
+        && (order & 1))
+        order += 1;
     this->order = order;
 
     sectionCount = (order + 1) / 2;
@@ -117,27 +119,28 @@ std::vector<std::wstring> BiQuadFilter::initialize(float sampleRate, unsigned ma
     if (sectionCount > 1 && (type == BiQuad::PEAKING || type == BiQuad::LOW_SHELF || type == BiQuad::HIGH_SHELF))
         stageGain = dbGain / sectionCount;
 
-    // Q distribution for multi-section cascades of Q-based filter types
+    // Q distribution for multi-section cascades of the filter types that
+    // actually have a Butterworth design: LP and HP only. A notch or
+    // band-pass cascade with Butterworth section Q factors widens the band
+    // far past what a single section of the same line shows (PR 708 review:
+    // "ON NO Fc 1000 Hz Order 4" spanned 399-2490 Hz), so those types - and
+    // the all-pass, whose cascade is a phase design - keep the line's own
+    // width in every section.
     std::vector<double> sectionQs;
     bool useSectionQs = false;
-    if (sectionCount > 1 && (type == BiQuad::LOW_PASS || type == BiQuad::HIGH_PASS || type == BiQuad::BAND_PASS
-        || type == BiQuad::NOTCH || type == BiQuad::ALL_PASS))
+    if (sectionCount > 1 && (type == BiQuad::LOW_PASS || type == BiQuad::HIGH_PASS))
     {
-        if (!isBandwidthOrS)
-        {
-            // An explicitly given Q is used for every section; otherwise
-            // distribute Butterworth Q factors so that Fc stays the -3 dB point
-            if (!qGiven)
-            {
-                sectionQs = butterworthSectionQs(order);
-                useSectionQs = true;
-            }
-        }
-        else
+        if (isBandwidthOrS)
         {
             // bandwidth in octaves -> equivalent Q per section
             const double p2n = pow(2.0, bandwidthOrQOrS);
             sectionQs.assign(order / 2, sqrt(p2n) / (p2n - 1.0));
+            useSectionQs = true;
+        }
+        else if (!qGiven)
+        {
+            // distribute Butterworth Q factors so that Fc stays the -3 dB point
+            sectionQs = butterworthSectionQs(order);
             useSectionQs = true;
         }
     }
@@ -152,6 +155,21 @@ std::vector<std::wstring> BiQuadFilter::initialize(float sampleRate, unsigned ma
         {
             double b0, b1c, b2c, a1c, a2c;
             firstOrderCoefficients(type, freq, sampleRate, b0, b1c, b2c, a1c, a2c);
+            // PR 708 review: above Nyquist the prewarped tangent leaves the
+            // first quadrant, and exactly at Nyquist (t - 1) / (t + 1) rounds
+            // to 1.0, putting the pole on the unit circle - an impulse made
+            // the output grow without bound. The 2nd-order sections pass the
+            // signal through in that case; the 1st-order section does the
+            // same, so one bad line still cannot turn the channel into NaN.
+            const bool stableFirstOrder = std::isfinite(b0) && std::isfinite(b1c)
+                && std::isfinite(a1c) && std::abs(a1c) < 1.0;
+            if (!stableFirstOrder)
+            {
+                LogF(L"Filter at %g Hz cannot be realised at a %g Hz sample rate (unstable or non-finite coefficients); passing the signal through",
+                    freq, static_cast<double>(sampleRate));
+                b0 = 1.0;
+                b1c = b2c = a1c = a2c = 0.0;
+            }
             for (unsigned i = 0; i < channelCount; i++)
             {
                 a0[base + i] = b0;

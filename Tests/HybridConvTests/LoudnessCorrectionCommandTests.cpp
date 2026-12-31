@@ -155,6 +155,60 @@ TEST_CASE(LoudnessCorrectionCommandTests, testOptionalShelfAndSubsonicParameters
 		"serialize/parse round trip is stable");
 }
 
+// Only the values whose output cannot stay finite are rejected (PR 708
+// review): a low-shelf gain ratio of 1 divides by zero in lowShelfFor, a
+// shelf slope is the RBJ shelf "S" factor the BiQuad divides by, and a
+// shelf frequency of 0 or below has no prewarped counterpart. Everything
+// interpretable around them keeps parsing.
+TEST_CASE(LoudnessCorrectionCommandTests, testNonFiniteShelfValuesAreRejected)
+{
+	LoudnessCorrectionCommand cmd;
+	const wchar_t* rejections[] = {
+		L"State 1 ReferenceLevel 0 ReferenceOffset 0 LowShelfGainRatio 1",
+		L"State 1 ReferenceLevel 0 ReferenceOffset 0 LowShelfGainRatio 1.5",
+		L"State 1 ReferenceLevel 0 ReferenceOffset 0 LowShelfSlope 0",
+		L"State 1 ReferenceLevel 0 ReferenceOffset 0 HighShelfSlope 0",
+		L"State 1 ReferenceLevel 0 ReferenceOffset 0 LowShelfFreq -5",
+		L"State 1 ReferenceLevel 0 ReferenceOffset 0 HighShelfFreq 0",
+	};
+	for (const wchar_t* parameters : rejections)
+	{
+		const std::string label = "a line with LowShelfGainRatio/Slope or HighShelfFreq/Slope out of range is rejected ("
+			+ std::to_string(&parameters - rejections + 1) + "/" + std::to_string(std::size(rejections)) + ")";
+		harness.expectFalse(LoudnessCorrectionCommand::parse(L"LoudnessCorrection", parameters, cmd), label);
+	}
+
+	// A fresh command: a rejected parse leaves the partial values behind, and
+	// this line must be judged on its own words, not on the rejects' leftovers.
+	LoudnessCorrectionCommand neighbours;
+	harness.expectTrue(
+		LoudnessCorrectionCommand::parse(L"LoudnessCorrection",
+			L"State 1 ReferenceLevel 0 ReferenceOffset 0"
+			L" LowShelfGainRatio 0.99 LowShelfSlope 0.1 HighShelfFreq 1", neighbours),
+		"the interpretable neighbours of the rejected values still parse");}
+
+// The cascade spreads Butterworth Q factors only when the line leaves the
+// width out; naming one - even an invalid one, which falls back to the
+// default - pins every section to it.
+TEST_CASE(LoudnessCorrectionCommandTests, testSubsonicQGivenTracksTheLine)
+{
+	LoudnessCorrectionCommand cmd;
+	const wstring base = L"State 1 ReferenceLevel 0 ReferenceOffset 0 SubsonicState 1 SubsonicCutoff 30";
+
+	harness.expectTrue(LoudnessCorrectionCommand::parse(L"LoudnessCorrection", base + L" SubsonicOrder 4", cmd),
+		"a line without SubsonicQ parses");
+	harness.expectTrue(!cmd.subsonicQGiven, "an omitted SubsonicQ counts as not given");
+
+	harness.expectTrue(LoudnessCorrectionCommand::parse(L"LoudnessCorrection", base + L" SubsonicOrder 4 SubsonicQ 0.5", cmd),
+		"a line with SubsonicQ parses");
+	harness.expectTrue(cmd.subsonicQGiven && cmd.subsonicQ == 0.5, "a given SubsonicQ counts as given");
+
+	harness.expectTrue(LoudnessCorrectionCommand::parse(L"LoudnessCorrection", base + L" SubsonicOrder 4 SubsonicQ -1", cmd),
+		"an invalid SubsonicQ still parses");
+	harness.expectTrue(!cmd.subsonicQGiven && cmd.subsonicQ == 0.7071,
+		"an invalid SubsonicQ counts as not given and falls back to the default");
+}
+
 TEST_CASE(LoudnessCorrectionCommandTests, testRoundTrip)
 {
 	const wstring cases[] = {

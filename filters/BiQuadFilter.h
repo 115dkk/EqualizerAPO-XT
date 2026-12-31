@@ -24,6 +24,14 @@
 #include <vector>
 #include <string>
 
+// Q factors of the 2nd-order sections of a Butterworth filter of the given
+// order (poles are equally spaced on the unit circle; Q of a conjugate pole
+// pair = -1/(2*cos(theta))). Spreading them over a cascade keeps Fc the -3 dB
+// point of the whole filter, which a wall of identical sections would not.
+// Shared with the subsonic cascade of LoudnessCorrection, whose orderless
+// sections would otherwise sit 3 dB too high at the cutoff.
+std::vector<double> butterworthSectionQs(unsigned order);
+
 #pragma AVRT_VTABLES_BEGIN
 class BiQuadFilter : public IFilter
 {

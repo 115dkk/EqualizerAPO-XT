@@ -90,7 +90,7 @@ Copy: L=L+XL R=R+XR
 
 ### LoudnessCorrection
 
-`LoudnessCorrection: State <0|1> ReferenceLevel <dB> ReferenceOffset <dB> [Attenuation <0..1>] [LowShelfFreq <Hz> LowShelfSlope <Q> LowShelfGainRatio <0..1> HighShelfFreq <Hz> HighShelfSlope <Q> HighShelfGainRatio <0..1> SubsonicState <0|1> SubsonicCutoff <Hz> SubsonicOrder <1..8> SubsonicQ <Q>]` Raises bass and treble as the Windows volume goes down. `ReferenceLevel` is the volume in dB at which the sound is 75 dB loud; the Editor calibrates it, so do not guess it. The two levels are whole numbers. The shelf parameters move where and how strongly each shelf corrects (defaults: 75 Hz / 0.52 / 0.55 and 10000 Hz / 0.9 / 0.225). `SubsonicState 1` adds a high-pass cascade (12 dB/oct per order) that also runs when the shelves sit at their neutral point.
+`LoudnessCorrection: State <0|1> ReferenceLevel <dB> ReferenceOffset <dB> [Attenuation <0..1>] [LowShelfFreq <Hz> LowShelfSlope <Q> LowShelfGainRatio <0..1> HighShelfFreq <Hz> HighShelfSlope <Q> HighShelfGainRatio <0..1> SubsonicState <0|1> SubsonicCutoff <Hz> SubsonicOrder <1..8> SubsonicQ <Q>]` Raises bass and treble as the Windows volume goes down. `ReferenceLevel` is the volume in dB at which the sound is 75 dB loud; the Editor calibrates it, so do not guess it. The two levels are whole numbers. The shelf parameters move where and how strongly each shelf corrects (defaults: 75 Hz / 0.52 / 0.55 and 10000 Hz / 0.9 / 0.225); a low shelf gain ratio of 1, a shelf slope of 0 or less, or a shelf frequency of 0 or less is rejected. `SubsonicState 1` adds a high-pass cascade that also runs when the shelves sit at their neutral point: 6 dB/oct per `SubsonicOrder` step (like `Order`), with Butterworth section Q factors unless `SubsonicQ` names one.
 
 ```
 LoudnessCorrection: State 1 ReferenceLevel -20 ReferenceOffset 0 Attenuation 1.0
@@ -99,7 +99,7 @@ LoudnessCorrection: State 1 ReferenceLevel -20 ReferenceOffset 0 SubsonicState 1
 
 ### LinkwitzTransform
 
-`LinkwitzTransform: f0 <Hz> Q0 <Q> fp <Hz> Qp <Q>` Reshapes the bass of a closed speaker system: a driver in a box of volume `f0` with Q factor `Q0` behaves like one in a bigger box tuned to `fp` with Q factor `Qp`. Pick `fp` below `f0` to extend the bass; the boost at 0 Hz is `40*log10(f0/fp)` dB, so watch the headroom. The keys are case-sensitive (`f0`, `Q0`, `fp`, `Qp`).
+`LinkwitzTransform: f0 <Hz> Q0 <Q> fp <Hz> Qp <Q>` Reshapes the bass of a closed speaker system: a driver whose free-air resonance sits at `f0` with Q factor `Q0` (`f0` is a frequency, not a volume) behaves like one in a bigger box tuned to `fp` with Q factor `Qp`. Pick `fp` below `f0` to extend the bass; the boost at 0 Hz is `40*log10(f0/fp)` dB, so watch the headroom. The keys are case-sensitive (`f0`, `Q0`, `fp`, `Qp`).
 
 ```
 LinkwitzTransform: f0 50 Q0 0.7 fp 30 Qp 0.7

@@ -70,6 +70,7 @@ LineOutcome LoudnessCorrectionFilterFactory::createFilter(const wstring& configP
 	filterParameters.subsonicCutoff = cmd.subsonicCutoff;
 	filterParameters.subsonicOrder = cmd.subsonicOrder;
 	filterParameters.subsonicQ = cmd.subsonicQ;
+	filterParameters.subsonicQGiven = cmd.subsonicQGiven;
 	return LineOutcome::produced(singleFilter(
 		makeFilter<LoudnessCorrectionFilter>(filterParameters)));
 }

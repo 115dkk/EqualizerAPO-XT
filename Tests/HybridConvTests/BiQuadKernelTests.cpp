@@ -352,6 +352,51 @@ TEST_CASE(BiQuadKernelTests, testBandPassOrderIsForcedEven)
 	harness.expectEqual((int)one.getOrder(), 2, "band-pass order 1 becomes 2");
 }
 
+// The 1st-order section of an odd-order low/high-pass sits outside the
+// 2nd-order fallback loop, and above Nyquist the prewarped tangent leaves
+// the first quadrant: an impulse used to make the output grow without
+// bound (PR 708 review). It now passes through like the 2nd-order sections.
+TEST_CASE(BiQuadKernelTests, testOddOrderCascadeAboveNyquistStaysBounded)
+{
+	constexpr unsigned length = 4096;
+	for (auto pair : {std::pair{BiQuad::LOW_PASS, 3u}, std::pair{BiQuad::HIGH_PASS, 1u}})
+	{
+		BiQuadFilter filter(pair.first, 0.0, 30000.0, 0.7, false, false, pair.second, false);
+		vector<wstring> names(1, L"L");
+		filter.initialize(44100.0f, length, names);
+
+		vector<double> in(length, 0.0), out(length, 0.0);
+		in[0] = 1.0;
+		double* inPtr[1] = {in.data()};
+		double* outPtr[1] = {out.data()};
+		filter.process(outPtr, inPtr, length);
+		bool bounded = true;
+		for (double sample : out)
+			bounded = bounded && std::isfinite(sample) && std::abs(sample) < 16.0;
+		char label[96];
+		snprintf(label, sizeof(label),
+			"an order %u cascade above Nyquist stays finite and bounded", pair.second);
+		harness.expect(bounded, label);
+	}
+}
+
+// A notch (and band-pass) cascade keeps the line's own width in every
+// section instead of spreading Butterworth Q factors: the latter widened
+// "ON NO Fc 1000 Hz Order 4" from 983-1017 Hz to 399-2490 Hz (PR 708
+// review). The section responses then multiply, so the cascade's gain in
+// dB is twice the single section's everywhere.
+TEST_CASE(BiQuadKernelTests, testNotchCascadeKeepsLineWidth)
+{
+	BiQuadFilter single(BiQuad::NOTCH, 0.0, 1000.0, 0.0, false, false, 2, false);
+	BiQuadFilter cascade(BiQuad::NOTCH, 0.0, 1000.0, 0.0, false, false, 4, false);
+	const double singleDb = 20.0 * std::log10(steadyStateGain(single, 1500.0, 48000.0f));
+	const double cascadeDb = 20.0 * std::log10(steadyStateGain(cascade, 1500.0, 48000.0f));
+	harness.expectNear(cascadeDb, 2.0 * singleDb, 0.5,
+		"a notch cascade applies the line's own Q in every section");
+	harness.expect(cascadeDb > -3.0,
+		"the notch cascade stays far above the Butterworth spread's width");
+}
+
 // A cascade of sections that each pass through (the Nyquist fallback) is
 // itself a pass-through: the fallback must hold per section, not just for
 // the first one.
@@ -398,7 +443,11 @@ TEST_CASE(BiQuadKernelTests, testCascadeServesEveryChannelOfEverySection)
 	vector<double*> inPtr(channels), outPtr(channels);
 	for (unsigned c = 0; c < channels; c++)
 	{
+		// in and out are vectors of vectors: in[c] is an element, not an
+		// offset from one object (cppcheck false positive, as in AsioTests).
+		// cppcheck-suppress objectIndex
 		inPtr[c] = in[c].data();
+		// cppcheck-suppress objectIndex
 		outPtr[c] = out[c].data();
 	}
 	filter.process(outPtr.data(), inPtr.data(), length);

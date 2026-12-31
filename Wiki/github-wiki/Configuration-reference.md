@@ -51,14 +51,29 @@ Preamp: -6.5 dB
 ```
 
 ### LoudnessCorrection
-**Syntax:** `LoudnessCorrection: State <0|1> ReferenceLevel <integer dB> ReferenceOffset <integer dB> [Attenuation <0..1>]`
+**Syntax:** `LoudnessCorrection: State <0|1> ReferenceLevel <integer dB> ReferenceOffset <integer dB> [Attenuation <0..1>] [LowShelfFreq <Hz> LowShelfSlope <Q> LowShelfGainRatio <0..1> HighShelfFreq <Hz> HighShelfSlope <Q> HighShelfGainRatio <0..1>] [SubsonicState <0|1> SubsonicCutoff <Hz> SubsonicOrder <1..8> SubsonicQ <Q>]`
 
 Tracks the Windows master volume of the default multimedia playback device and changes a 75 Hz low shelf and a 10 kHz high shelf to compensate for level-dependent hearing. The effective reference is `ReferenceLevel - ReferenceOffset`. Below it, the command increases low- and high-frequency compensation and reduces headroom to accommodate the bass boost; at the reference it is neutral.
 
 `ReferenceLevel` is the Windows master-volume level, in dB, that produces 75 dB at the listening position. The Editor's **Calibrate** dialog plays pink noise and helps set it with a sound-level meter. `ReferenceOffset` moves the effective reference without repeating calibration. `Attenuation` scales the correction from none (`0`) to full (`1`) and defaults to `1`. `State 0` bypasses the filter. After calibration, adjust listening volume with the Windows volume control so the command can follow it.
 
+The shelf and subsonic parameters are optional; a line without them keeps the hardcoded defaults (75 Hz / 0.52 / 0.55 and 10 kHz / 0.9 / 0.225; subsonic 25 Hz, order 2). `LowShelfFreq` and `HighShelfFreq` move each shelf's corner frequency, `LowShelfSlope` and `HighShelfSlope` set the shelf "S" factor the RBJ cookbook formula divides by (larger means a gentler shelf), and `LowShelfGainRatio` and `HighShelfGainRatio` scale how much of the loudness correction each shelf carries. Values that would make the shelves' output non-finite are rejected: a low shelf gain ratio of 1 or above, a shelf slope of 0 or less, a shelf frequency of 0 or less.
+
+`SubsonicState 1` adds a high-pass cascade that runs even when the shelves sit at their neutral point. `SubsonicCutoff` sets the corner frequency, `SubsonicOrder` the steepness at 6 dB/oct per step - the same unit as `Order`, built from 2nd-order sections plus a 1st-order tail when the order is odd - and `SubsonicQ` a fixed section Q. Without a `SubsonicQ` the sections spread Butterworth Q factors, which keeps the cutoff the -3 dB point of the whole cascade.
+
+In the Android and other POSIX builds there is no endpoint-volume tracking, so the line is accepted but passes the signal through unchanged.
+
 ```
 LoudnessCorrection: State 1 ReferenceLevel -20 ReferenceOffset 0 Attenuation 1.0
+```
+
+### LinkwitzTransform
+**Syntax:** `LinkwitzTransform: f0 <frequency Hz> Q0 <q> fp <frequency Hz> Qp <q>`
+
+Reshapes the bass of a closed speaker system. A driver whose free-air resonance sits at `f0` with Q factor `Q0` behaves like one in a bigger box tuned to `fp` with Q factor `Qp` (`f0` is a frequency, not a volume). Picking `fp` below `f0` extends the bass; the boost at 0 Hz is `40*log10(f0/fp)` dB, so watch the headroom. The keys are case-sensitive (`f0`, `Q0`, `fp`, `Qp`). The Editor exposes the four values as F0, Q0, Fp and Qp fields on the card.
+
+```
+LinkwitzTransform: f0 50 Q0 0.7 fp 30 Qp 0.7
 ```
 
 ### Filter
@@ -102,14 +117,18 @@ Filter <n>: ON PK Fc 100 Hz Gain 6 dB Q 1.0 Order 8
 One order is 6 dB/oct of ideal asymptotic slope, so a low-pass written
 `ON LP 24dB Fc 100 Hz` is the same filter as `ON LP Fc 100 Hz Order 4`. Orders
 above 2 are implemented as a cascade of 2nd-order sections (a cascade of odd
-order starts with one 1st-order section). A cascade without an explicit
-`Q` / `BW Oct` distributes Butterworth section Q factors, which keeps Fc the
--3 dB point of the whole filter; an explicitly given Q or bandwidth is used by
-every section. Gain-type filters (PK/LS/HS) split their gain between the
-sections, so the cascade peaks at the written gain. A band-pass or notch is
-built from 2nd-order sections only, so its order is rounded down to an even
-number. The Editor's filter row exposes the order as a spin box next to the
-width controls.
+order starts with one 1st-order section). A low-pass or high-pass cascade
+without an explicit `Q` / `BW Oct` distributes Butterworth section Q factors,
+which keeps Fc the -3 dB point of the whole filter; an explicitly given Q or
+bandwidth is used by every section. A band-pass or notch cascade keeps the
+line's own width in every section instead, so Fc is not the -3 dB point of a
+multi-section band-pass or notch. Gain-type filters (PK/LS/HS) split their
+gain between the sections, so the cascade peaks at the written gain, and an
+odd order on them realizes exactly the next even order's cascade - the engine
+rounds up and logs the rounding, and the Editor only offers even orders. A
+band-pass or notch is built from 2nd-order sections only, so its order is
+rounded down to an even number. The Editor's filter row exposes the order as
+a spin box next to the width controls.
 
 #### All-pass
 

@@ -339,7 +339,21 @@ bool BiQuadCommand::parse(const wstring& command, wstring& parameters,
 				}
 			}
 			else
+			{
+				// Gain-type filters are built from 2nd-order sections only: an
+				// odd order would realize exactly the next even order's
+				// cascade (BiQuadFilter rounds it up too), so say so instead
+				// of letting "Order 3" and "Order 4" be silently the same
+				// filter.
+				if ((type == BiQuad::PEAKING || type == BiQuad::LOW_SHELF || type == BiQuad::HIGH_SHELF)
+					&& (order & 1))
+				{
+					order += 1;
+					appendTraceNote(traceNotes, wstring(L"Rounding the order up to the next even number for filter of type ")
+						+ typeDescription + L", which is built from 2nd-order sections only");
+				}
 				stream << L" and order " << order;
+			}
 		}
 	}
 

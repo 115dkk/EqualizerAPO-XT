@@ -52,8 +52,13 @@ public:
 		double highShelfGainRatio = 0.225;
 		bool subsonicState = false;
 		double subsonicCutoff = 25.0;
+		// 6 dB/oct per step, like the "Order" token of a BiQuad filter: built
+		// from 2nd-order high-pass sections plus a 1st-order one when odd.
 		int subsonicOrder = 2;
 		double subsonicQ = 0.7071;
+		// False when the line left SubsonicQ out: the sections then spread
+		// Butterworth Q factors so the cutoff stays the -3 dB point.
+		bool subsonicQGiven = false;
 	};
 
 	// The low-shelf stage for one volume reading: the boost it applies and

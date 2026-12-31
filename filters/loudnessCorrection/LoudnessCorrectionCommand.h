@@ -51,6 +51,10 @@ struct LoudnessCorrectionCommand
 	double subsonicCutoff = 25.0;
 	int subsonicOrder = 2;
 	double subsonicQ = 0.7071;
+	// Parse-only, not part of the serialized line: a cascade whose line does
+	// not name a Q spreads Butterworth section Q factors instead of reusing
+	// the default in every section, the same reading an "Order" cascade gets.
+	bool subsonicQGiven = false;
 
 	// Canonical parameter string: "State <0|1> ReferenceLevel <int>
 	// ReferenceOffset <int> Attenuation <value> [shelf and subsonic

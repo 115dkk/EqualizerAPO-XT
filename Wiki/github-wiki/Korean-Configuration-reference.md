@@ -51,14 +51,29 @@ Preamp: -6.5 dB
 ```
 
 ### LoudnessCorrection
-**문법:** `LoudnessCorrection: State <0|1> ReferenceLevel <정수 dB> ReferenceOffset <정수 dB> [Attenuation <0..1>]`
+**문법:** `LoudnessCorrection: State <0|1> ReferenceLevel <정수 dB> ReferenceOffset <정수 dB> [Attenuation <0..1>] [LowShelfFreq <Hz> LowShelfSlope <Q> LowShelfGainRatio <0..1> HighShelfFreq <Hz> HighShelfSlope <Q> HighShelfGainRatio <0..1>] [SubsonicState <0|1> SubsonicCutoff <Hz> SubsonicOrder <1..8> SubsonicQ <Q>]`
 
 Windows 기본 멀티미디어 재생 장치의 마스터 볼륨을 따라 75 Hz 로셸프와 10 kHz 하이셸프를 바꾸는 라우드니스 보정입니다. 유효 기준은 `ReferenceLevel - ReferenceOffset`입니다. 이보다 볼륨이 낮으면 저역·고역 보정을 늘리고 저역 부스트만큼 헤드룸을 낮추며, 기준에서는 중립입니다.
 
 `ReferenceLevel`은 청취 위치에서 75 dB가 나오는 Windows 마스터 볼륨 레벨(dB)입니다. Editor의 **보정** 대화상자는 핑크 노이즈를 재생해 소음 측정기로 이 값을 맞추도록 돕습니다. `ReferenceOffset`은 다시 측정하지 않고 유효 기준을 옮깁니다. `Attenuation`은 보정량을 없음(`0`)부터 전부(`1`)까지 조절하며 기본값은 `1`입니다. `State 0`은 필터를 우회합니다. 보정 뒤에는 이 명령이 볼륨을 따라갈 수 있도록 Windows 볼륨 조절로 청취 음량을 바꾸세요.
 
+셸프와 서브소닉 매개 변수는 선택 사항이고, 없는 줄은 기존의 하드코딩 기본값(75 Hz / 0.52 / 0.55와 10 kHz / 0.9 / 0.225; 서브소닉 25 Hz, 차수 2)을 유지합니다. `LowShelfFreq`와 `HighShelfFreq`는 각 셸프의 코너 주파수를 옮기고, `LowShelfSlope`와 `HighShelfSlope`는 RBJ 쿡북 수식이 나누는 셸프 "S" 인자를 정하며(클수록 완만한 셸프), `LowShelfGainRatio`와 `HighShelfGainRatio`는 라우드니스 보정을 각 셸프가 얼마나 나르는지 정합니다. 선반의 출력을 유한하지 않게 만드는 값은 거부됩니다: 로우 셸프 게인 비율 1 이상, 0 이하의 셸프 기울기, 0 이하의 셸프 주파수.
+
+`SubsonicState 1`은 선반이 중립 지점에 있을 때에도 도는 하이패스 캐스케이드를 추가합니다. `SubsonicCutoff`가 코너 주파수이고, `SubsonicOrder`는 `Order`와 같은 단위인 1당 6 dB/oct(2차 섹션 캐스케이드, 홀수 차수는 1차 꼬리 하나)이며, `SubsonicQ`는 섹션마다 쓰는 고정 Q입니다. `SubsonicQ`가 없으면 섹션에 버터워스 Q 값을 분배해 컷오프가 캐스케이드 전체의 -3 dB 지점에 머뭅니다.
+
+Android를 포함한 POSIX 빌드에는 엔드포인트 볼륨 추적이 없으므로 줄은 받아 들이지만 신호를 그대로 통과시킵니다.
+
 ```
 LoudnessCorrection: State 1 ReferenceLevel -20 ReferenceOffset 0 Attenuation 1.0
+```
+
+### 링크비츠 변환
+**구문:** `LinkwitzTransform: f0 <주파수 Hz> Q0 <q> fp <주파수 Hz> Qp <q>`
+
+폐쇄형 스피커 시스템의 저음을 다듬습니다. 자유 공간 공진이 `f0`이고 Q 인자가 `Q0`인 드라이버(`f0`는 부피가 아니라 주파수입니다)가, `fp`로 튜닝되고 Q 인자가 `Qp`인 더 큰 박스의 드라이버처럼 동작합니다. `fp`를 `f0`보다 낮게 잡으면 저음이 확장되고, 0 Hz에서의 부스트는 `40*log10(f0/fp)` dB이므로 헤드룸을 살피십시오. 키는 대소문자를 구분합니다(`f0`, `Q0`, `fp`, `Qp`). Editor 카드는 네 값을 F0, Q0, Fp, Qp 필드로 보여줍니다.
+
+```
+LinkwitzTransform: f0 50 Q0 0.7 fp 30 Qp 0.7
 ```
 
 ### Filter
@@ -84,6 +99,10 @@ Filter <n>: ON <Type> Fc <주파수> Hz Gain <게인> dB BW Oct <대역폭>
 | HS 6dB<br>HS 12dB | 하이셸프 필터 (옥타브당 6/12 dB, 코너 주파수) | X | X |  | `ON HS 6dB Fc 12000 Hz Gain 10.0 dB`<br>`ON HS 12dB Fc 500 Hz Gain 5.0 dB` |
 | NO | 노치 필터 | X |  | O | `ON NO Fc 800 Hz` |
 | AP | 올패스 필터 (아래 참고) | X |  | `Order 2`에서 X | `ON AP Fc 900 Hz Q 0.707`<br>`ON AP Fc 900 Hz Order 1` |
+
+#### 차수
+
+올패스를 제외한 모든 타입이 `Order` 토큰(1~16)을 받아 하나의 2차 섹션을 캐스케이드로 만듭니다. 차수 하나는 이론적 점근 기울기 6 dB/oct이므로, `ON LP 24dB Fc 100 Hz`로 쓴 로우패스는 `ON LP Fc 100 Hz Order 4`와 같은 필터입니다. 2보다 큰 차수는 2차 섹션 캐스케이드로 구현되고(홀수 차수 캐스케이드는 1차 섹션 하나로 시작합니다), 나이퀴스트 위에서는 그 섹션이 신호를 통과시킵니다. 명시적인 `Q` / `BW Oct`가 없는 로우패스/하이패스 캐스케이드는 섹션에 버터워스 Q 값을 분배해 Fc를 전체 필터의 -3 dB 지점으로 유지하고, 명시적인 Q나 대역폭은 모든 섹션에서 쓰입니다. 대역통과와 노치 캐스케이드는 섹션마다 줄 자체의 폭을 유지하므로, 다중 섹션 대역통과/노치의 Fc는 -3 dB 지점이 아닙니다. 게인 타입(PK/LS/HS)은 게인을 섹션에 나눠 캐스케이드 전체가 쓰인 게인만큼 피크를 만들고, 홀수 차수는 다음 짝수 차수의 캐스케이드와 정확히 같아지므로 엔진이 올려서 기록하고 Editor는 짝수만 고릅니다. 대역통과와 노치는 2차 섹션으로만 만들어지므로 차수는 짝수로 내립니다. Editor의 필터 행은 폭 컨트롤 옆에 차수 스핀박스를 보여줍니다.
 
 #### 올패스
 

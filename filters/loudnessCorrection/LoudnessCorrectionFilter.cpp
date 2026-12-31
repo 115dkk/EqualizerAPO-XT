@@ -20,6 +20,7 @@
 #include "stdafx.h"
 #include "LoudnessCorrectionFilter.h"
 
+#include <filters/BiQuadFilter.h>
 #include "VolumeController.h"
 #include "dsp/SilentChannels.h"
 #include "services/logging/Logging.h"
@@ -117,18 +118,41 @@ std::vector<std::wstring> LoudnessCorrectionFilter::initialize(float sampleRate,
 	}
 
 	// The subsonic sections do not follow the volume, so they are built once
-	// here: a cascade of 12 dB/oct second-order high-pass sections per channel.
+	// here: a high-pass cascade per channel, 6 dB/oct per SubsonicOrder step
+	// like the "Order" token of a BiQuad filter - 2nd-order sections plus a
+	// 1st-order tail when the order is odd. Without an explicit SubsonicQ the
+	// sections spread Butterworth Q factors so the cutoff stays the -3 dB
+	// point of the whole cascade; with one, every section uses it
+	// (PR 708 review: the old 12 dB/oct step with one shared Q put the
+	// default cutoff 6 dB down instead of 3).
 	_subsonicBiquads.clear();
 	if (isSubsonicActive())
 	{
-		_subsonicBiquads.resize(_channelCount);
-		for (unsigned i = 0; i < _channelCount; i++)
+		if (_parameters.subsonicCutoff >= _sampleRate / 2.0f)
 		{
-			_subsonicBiquads[i].reserve(_parameters.subsonicOrder);
-			for (int s = 0; s < _parameters.subsonicOrder; s++)
+			LogF(L"Subsonic cutoff %g Hz cannot be realised at a %g Hz sample rate; the subsonic filter passes the signal through",
+				static_cast<double>(_parameters.subsonicCutoff), static_cast<double>(_sampleRate));
+		}
+		else
+		{
+			const int order = _parameters.subsonicOrder;
+			const unsigned sectionCount = static_cast<unsigned>((order + 1) / 2);
+			std::vector<double> sectionQs;
+			if (!_parameters.subsonicQGiven)
+				sectionQs = butterworthSectionQs(order);
+			_subsonicBiquads.resize(_channelCount);
+			for (unsigned i = 0; i < _channelCount; i++)
 			{
-				_subsonicBiquads[i].push_back(BiQuad(BiQuad::HIGH_PASS, 0.0,
-					_parameters.subsonicCutoff, _sampleRate, _parameters.subsonicQ, false));
+				_subsonicBiquads[i].reserve(sectionCount);
+				for (unsigned s = 0; s < sectionCount; s++)
+				{
+					const bool firstOrder = (order & 1) && s == sectionCount - 1;
+					const double q = _parameters.subsonicQGiven
+						? _parameters.subsonicQ : sectionQs[s];
+					_subsonicBiquads[i].push_back(BiQuad(
+						firstOrder ? BiQuad::HIGH_PASS_1 : BiQuad::HIGH_PASS, 0.0,
+						_parameters.subsonicCutoff, _sampleRate, q, false));
+				}
 			}
 		}
 	}
@@ -303,9 +327,17 @@ void LoudnessCorrectionFilter::process(double** output, double** input, unsigned
 	{
 		double* inputChannel = input[i];
 		double* outputChannel = output[i];
+		// With the subsonic filter on, the section list is never empty, so the
+		// old emptiness check always failed and silent channels were filtered
+		// sample by sample (PR 708 review). Resting sections pass the signal
+		// through unchanged, so a silent channel whose sections are at rest
+		// still skips straight to zeros.
+		const bool subsonicAtRest = !subsonicActive || std::all_of(
+			_subsonicBiquads[i].begin(), _subsonicBiquads[i].end(),
+			[](const BiQuad& section) { return section.atRest(); });
 		if (silence::isSkippable(inputChannel, frameCount)
 			&& _lowShelfBiquads[i].atRest() && _highShelfBiquads[i].atRest()
-			&& (!subsonicActive || _subsonicBiquads[i].empty()))
+			&& subsonicAtRest)
 		{
 			std::fill_n(outputChannel, frameCount, 0.0);
 			continue;
