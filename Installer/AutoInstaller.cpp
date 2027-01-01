@@ -388,8 +388,6 @@ bool launchSetup(const std::wstring& setupPath, bool silent, DWORD& exitCode)
     return true;
 }
 
-// hasFlag / flagValue moved to AutoInstallerLogic.
-
 // Mark the verified download as coming from the internet - the same
 // Zone.Identifier stream a browser writes. Defender's behavior heuristics
 // read launching an untagged, freshly downloaded executable as dropper
