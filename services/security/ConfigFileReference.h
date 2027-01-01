@@ -48,7 +48,6 @@ public:
 	size_t passedComponentCount() const { return passedComponents; }
 
 private:
-	friend class ConfigFileReference;
 	friend class ConfigPathPolicy;
 	JudgedPath(std::wstring name, std::vector<platform::UniqueFileHandle> pins, platform::FileHandle file,
 		size_t attributesOnlyPins, size_t passedComponents)
@@ -71,21 +70,20 @@ private:
 // takes the quotes, nothing is expanded, and a relative reference is taken
 // from the plug-in folder rather than the configuration's. resolveLibrary
 // holds that rule so the two sit side by side.
-class ConfigFileReference
+namespace ConfigFileReference
 {
-public:
 	// The written text as the engine reads it: surrounding whitespace and one
 	// pair of double quotes removed, then %VARIABLES% expanded.
-	static std::wstring normalize(const std::wstring& written);
+	std::wstring normalize(const std::wstring& written);
 
 	// The absolute, lexically normal path the written text names. Relative
 	// text is taken from the folder of configPath. Empty when nothing is
 	// written.
-	static std::wstring resolve(const std::wstring& configPath, const std::wstring& written);
+	std::wstring resolve(const std::wstring& configPath, const std::wstring& written);
 
 	// VSTPlugin's Library reference: an absolute reference as written, a
 	// relative one below pluginFolder. Empty when nothing is written.
-	static std::wstring resolveLibrary(const std::wstring& pluginFolder, const std::wstring& reference);
+	std::wstring resolveLibrary(const std::wstring& pluginFolder, const std::wstring& reference);
 
 	// The file a line names and whether the engine may open it.
 	struct Target
@@ -106,9 +104,7 @@ public:
 		std::wstring problem(const wchar_t* what) const;
 	};
 
-	// resolve() judged by ConfigPathPolicy::allowsOpen. A factory that opens a
-	// file a line names takes the path from here, so it cannot hold one that
-	// was not judged.
-	static Target target(const std::wstring& configPath, const std::wstring& written);
-	static Target library(const std::wstring& pluginFolder, const std::wstring& reference, const std::wstring& configPath);
-};
+	// Readers open only the file judged by ConfigPathPolicy.
+	Target target(const std::wstring& configPath, const std::wstring& written);
+	Target library(const std::wstring& pluginFolder, const std::wstring& reference, const std::wstring& configPath);
+}

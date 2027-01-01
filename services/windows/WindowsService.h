@@ -25,18 +25,17 @@
 #include "platform/windows/Win32Resource.h"
 #include "runtime/errors/WideError.h"
 
-class WindowsServiceControl
+namespace WindowsServiceControl
 {
-public:
-	static void restart(const std::wstring& serviceName, unsigned timeoutMs = 30000);
-	static bool stop(const std::wstring& serviceName, unsigned timeoutMs, bool* wasActive = nullptr);
-	static void start(const std::wstring& serviceName, unsigned timeoutMs);
+	void restart(const std::wstring& serviceName, unsigned timeoutMs = 30000);
+	bool stop(const std::wstring& serviceName, unsigned timeoutMs, bool* wasActive = nullptr);
+	void start(const std::wstring& serviceName, unsigned timeoutMs);
 	// Captures active dependents before stopping any of them. The output survives
 	// a partial stop failure so the caller can restore them in reverse order.
-	static void stopWithDependents(const std::wstring& serviceName, unsigned timeoutMs,
+	void stopWithDependents(const std::wstring& serviceName, unsigned timeoutMs,
 		bool* wasActive, std::vector<std::wstring>& activeDependents);
-	static std::vector<std::wstring> stoppedAutoStartDependents(const std::wstring& serviceName);
-};
+	std::vector<std::wstring> stoppedAutoStartDependents(const std::wstring& serviceName);
+}
 
 class WindowsService
 {

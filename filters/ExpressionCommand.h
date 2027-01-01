@@ -23,7 +23,7 @@
 #include <vector>
 
 // Single owner of the "Eval:" config-line grammar. Evaluation itself stays
-// with the engine factory, which owns the muparserx parser instance.
+// with the engine, which owns the muparserx parser instance.
 struct EvalCommand
 {
 	// Trimmed muparserx expression text.
@@ -36,12 +36,12 @@ struct EvalCommand
 	static bool parse(const std::wstring& command, const std::wstring& parameters, EvalCommand& out);
 };
 
-// Single owner of the inline `expression` grammar that ExpressionFilterFactory
-// applies to every non-comment config line before the other factories see it.
+// The engine substitutes inline expressions on non-comment lines before
+// offering their parameters to the processing commands.
 // A parameter string is a sequence of literal-text and expression segments:
 // backticks delimit expressions, and "\`" escapes a literal backtick on either
 // side of the delimiter.
-struct InlineExpression
+namespace InlineExpression
 {
 	struct Segment
 	{
@@ -58,16 +58,16 @@ struct InlineExpression
 	// literal; empty expressions ("``") are kept so the caller reports the
 	// evaluation error; the content of an unterminated expression at the end
 	// of the line is dropped.
-	static std::vector<Segment> split(const std::wstring& parameters);
+	std::vector<Segment> split(const std::wstring& parameters);
 
 	// True only when split() produces an expression segment. Editor row models
-	// and factories use this answer instead of interpreting backticks again.
-	static bool containsExpression(const std::wstring& parameters);
+	// and readers use this answer instead of interpreting backticks again.
+	bool containsExpression(const std::wstring& parameters);
 
 	// Re-creates a parameter string by re-escaping backticks in segment text.
 	// For any segment list produced by split(), split(join(segments)) yields
 	// the same list again. Hand-built segments round-trip too, except text
 	// ending in a lone backslash directly before an expression segment, which
 	// no source line can express.
-	static std::wstring join(const std::vector<Segment>& segments);
-};
+	std::wstring join(const std::vector<Segment>& segments);
+}
