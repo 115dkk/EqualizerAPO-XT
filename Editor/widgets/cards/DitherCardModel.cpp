@@ -34,9 +34,9 @@ namespace
 {
 	// The engine's reason for a refused line in the interface language: the
 	// engine itself only logs English. The English texts are the engine's.
-	QString problemText(const DitherCommand& parsed)
+	QString problemText(DitherProblem problem)
 	{
-		switch (parsed.problem)
+		switch (problem)
 		{
 		case DitherProblem::MissingAlgorithm:
 			return QCoreApplication::translate("DitherCardModel", "Dither needs an algorithm");
@@ -52,7 +52,7 @@ namespace
 		case DitherProblem::None:
 			break;
 		}
-		return QString::fromStdWString(parsed.error);
+		return {};
 	}
 }
 
@@ -73,7 +73,7 @@ bool DitherCardModel::load(const QString& parameters)
 	}
 	else
 	{
-		problem = problemText(parsed);
+		problem = problemText(parsed.problem);
 		// Read what the engine can, a token at a time, through the same
 		// codec: the first token alone as an algorithm, the second behind an
 		// algorithm the engine knows. Whitespace splits tokens there too.
@@ -128,7 +128,6 @@ void DitherCardModel::setAlgorithm(DitherAlgorithm algorithm)
 		command.depth = 0;
 		depthRead = true;
 	}
-	command.valid = true;
 	problem.clear();
 }
 
@@ -153,7 +152,6 @@ void DitherCardModel::setDepth(unsigned depth)
 	depthRead = true;
 	if (depth != writtenDepth)
 		writtenDepth = 0;
-	command.valid = true;
 	problem.clear();
 }
 

@@ -54,8 +54,7 @@ bool DitherCommand::parse(const std::wstring& command,
 
 	const auto reject = [&out, &error](DitherProblem problem, const wchar_t* reason) {
 		out.problem = problem;
-		out.error = reason;
-		error = out.error;
+		error = reason;
 		return false;
 	};
 	std::wistringstream stream(parameters);
@@ -85,7 +84,6 @@ bool DitherCommand::parse(const std::wstring& command,
 	if (tokens.size() == 2 && !parseDepth(tokens[1], out.depth))
 		return reject(DitherProblem::DepthOutOfRange, L"Dither depth must be auto or an integer from 8 to 32");
 
-	out.valid = true;
 	return true;
 }
 
