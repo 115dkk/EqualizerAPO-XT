@@ -493,7 +493,7 @@ namespace
 		const AsioTarget second = AsioRegistration::endpointTarget(cyrillic, L"\u0414\u0438\u043d\u0430\u043c\u0438\u043a", L"Eitr 2");
 		if (second.name != first.name)
 		{
-			std::printf("SameAsciiName: no ICU on this Windows, the names differ; skipped\n");
+			harness.skip("SameAsciiName requires ICU for matching transliterations");
 			return;
 		}
 		auto recordFor = [](const AsioTarget& target) {
