@@ -59,9 +59,9 @@ anything.
     (`IPtr<T>::adopt(new T(...))`).
 
   `delete this` is not one of them. See below.
-- **A raw pointer or a reference never owns.** It borrows something whose
-  owner outlives the borrower. If a function takes ownership, it takes a
-  `std::unique_ptr` (or the project's handle type) by value.
+- **A raw pointer, a reference or a `std::span` never owns.** It borrows
+  something whose owner outlives the borrower. If a function takes ownership,
+  it takes a `std::unique_ptr` (or the project's handle type) by value.
 - **`std::shared_ptr` is for something that really has several owners**, such
   as a device entry held by both the device list and a running device test.
   It is not a way to avoid deciding who owns an object.
@@ -506,3 +506,81 @@ locale.
 Qt belongs to the Editor, Device Selector and Benchmark window. Do not
 include a Qt header from the engine, and do not call a Qt API from the audio
 thread.
+
+## 8. Addresses, positions and ranges
+
+C++ lets an address be calculated like any other number and says nothing when
+the result is wrong. Most of these calculations can be written without an
+address.
+
+- **Count a position; do not subtract addresses.** `&line - lines` is defined
+  only while `line` is a reference to an element of `lines`. Leave one `&` out
+  of the loop and `line` is a copy somewhere else. It still compiles, the
+  subtraction is undefined behaviour, and the number means nothing. Use an
+  index or a counter:
+
+  ```cpp
+  for (size_t number = 0; const wchar_t* line : lines)
+  {
+      ++number;
+      // ...
+  }
+  ```
+
+- **Pass a range as a `std::span`, not as a pointer and a separate length**, so
+  that the two stay together on the way. That is all a span does for you. Read
+  the next part before you use one.
+- **Calculate with a pointer only where a pointer is demanded**: a SIMD load or
+  store, a C library, a call into Windows or a plug-in SDK. Write the
+  calculation in that call (`hn::LoadU(d, &a0[i])`) and do not carry the
+  result further.
+- **Check a number that comes from outside before it becomes an index, an
+  offset or a length.** Outside means a configuration line, a file, another
+  process, a plug-in or a script. Write the check so that it cannot wrap
+  around: `offset <= size && count <= size - offset`. The shorter
+  `offset + count <= size` also passes when the sum overflows.
+
+`IFilter::process(double** output, double** input, unsigned frameCount)` is the
+engine's interface and stays as it is.
+
+### `std::span` is not a safety feature
+
+A span is a pointer and a length that somebody wrote down. It does not own the
+memory, it does not know whether the length is true, and it does not check an
+index. Replacing a pointer with a span removes no undefined behaviour. Used
+without thought it is one more way to write it, and a harder one to spot in a
+review, because the code looks as if somebody had checked.
+
+All of these compile:
+
+| Code | What goes wrong |
+|---|---|
+| `s[i]` with `i >= s.size()` | Undefined behaviour. The release builds do not check it, and in C++20 `std::span` has no `at()`. |
+| `s.subspan(offset)`, `s.first(n)` or `s.last(n)` past the end | Undefined behaviour. With `offset` past the end the new length, `size() - offset`, wraps around to a huge number, and every later check against `size()` passes. |
+| `std::span(p, n)` with a wrong `n` | The span believes it. |
+| A span of a vector that grows or is destroyed afterwards | Once the vector has reallocated or gone, the span points at freed memory. |
+| `std::span<const double> s = makeSamples();` where the function returns a vector | The vector is gone at the end of that line. |
+
+The checks of section 1 do not find all of them. In a small trial cppcheck
+2.22.0 reported the last row and said nothing about the wrong length or the
+vector that grew. AddressSanitizer says nothing when the span of one channel
+runs into the next channel of the same buffer, because that memory is valid.
+
+So a change that uses a span does this:
+
+- **Know what makes the length true.** Make the span from the container or the
+  array itself. Where only a pointer and a length exist, as in a host's
+  callback or a C API, make the span once, at that point, after checking both.
+- **Check before `[]`, `first`, `last` and `subspan`**, unless the value is
+  already bounded by the `size()` of the same span. `translateMetadataObject`
+  in `spatial/ObjectMetadata.cpp` is the model: it compares every length the
+  data declares with what is left, and cuts only after that.
+- **A function that takes a span checks its length or states the length it
+  needs.** `VbapTable::pan` (`spatial/VbapTable.h`) says in the header how many
+  gains it writes.
+- **Do not keep a span after the call it was passed to**, unless its owner
+  outlives it. `filters/effects/HalfBand.h` keeps one, and it points at a
+  constant table.
+- **Do not turn existing pointer code into spans as a cleanup of its own.**
+  Change it when you work on that code for another reason, and check its
+  lengths then. "A span is safer" is not a reason for a change. The check is.

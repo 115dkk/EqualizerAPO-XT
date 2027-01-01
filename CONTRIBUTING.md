@@ -170,7 +170,7 @@ For a pull request that changes audio processing, read the
 ## Code rules
 
 Code in this repository follows [docs/CodeRules.md](docs/CodeRules.md). It
-covers seven things:
+covers eight things:
 
 1. passing the compiler and cppcheck;
 2. ownership and object lifetime (RAII), including objects that come from
@@ -180,7 +180,9 @@ covers seven things:
    inheritance that are not accepted;
 5. the architecture and the deep-module method it is designed by;
 6. line endings;
-7. the mistakes that are easy to make in Qt code.
+7. the mistakes that are easy to make in Qt code;
+8. addresses, positions and ranges, and why `std::span` does not make code safe
+   by itself.
 
 A pull request that does not follow them is not closed for it. One of two
 things happens:
