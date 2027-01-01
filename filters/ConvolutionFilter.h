@@ -42,7 +42,6 @@ public:
 	// MultiConvolutionFilter's (audit F058t).
 	static constexpr const wchar_t* kFrameCountMismatchLogPrefix =
 		L"ConvolutionFilter: frameCount";
-	bool getInPlace() override { return true; }
 	std::vector<std::wstring> initialize(float sampleRate, unsigned maxFrameCount, std::vector<std::wstring> channelNames) override;
 	void process(double** output, double** input, unsigned frameCount) override;
 

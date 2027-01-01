@@ -30,7 +30,6 @@ public:
 	explicit PreampFilter(double dbGain);
 	virtual ~PreampFilter() = default; 
 
-	bool getInPlace() override { return true; }
 	bool producesTailFromSilentInput() const override { return false; }
 
 	std::vector<std::wstring> initialize(float sampleRate, unsigned maxFrameCount, std::vector<std::wstring> channelNames) override;

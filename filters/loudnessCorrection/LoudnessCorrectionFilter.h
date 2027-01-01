@@ -62,10 +62,9 @@ public:
 	static HighShelf highShelfFor(const FilterParameters& parameters, double volume);
 
 	LoudnessCorrectionFilter(const FilterParameters& fParameters);
-	virtual ~LoudnessCorrectionFilter();
-	virtual bool getInPlace() {return true;}
-	virtual std::vector<std::wstring> initialize(float sampleRate, unsigned maxFrameCount, std::vector<std::wstring> channelNames);
-	virtual void process(double** output, double** input, unsigned frameCount);
+	~LoudnessCorrectionFilter() override;
+	std::vector<std::wstring> initialize(float sampleRate, unsigned maxFrameCount, std::vector<std::wstring> channelNames) override;
+	void process(double** output, double** input, unsigned frameCount) override;
 
 private:
 	// Complete coefficient set handed from the parameter update thread to the

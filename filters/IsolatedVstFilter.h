@@ -18,7 +18,6 @@ public:
 	explicit IsolatedVstFilter(VSTPluginCommand command);
 	~IsolatedVstFilter() override;
 	bool getInPlace() override { return false; }
-	bool producesTailFromSilentInput() const override { return true; }
 	static unsigned quantumFor(float sampleRate, unsigned maxFrameCount);
 	std::vector<std::wstring> initialize(float sampleRate, unsigned maxFrameCount,
 		std::vector<std::wstring> channelNames) override;

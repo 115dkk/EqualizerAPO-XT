@@ -23,7 +23,6 @@ class SpatialObjectsFilter : public IFilter
 public:
 	SpatialObjectsFilter(FilterEngine* engine, SpatialObjectsCommand command);
 	bool getAllChannels() override {return true;}
-	bool producesTailFromSilentInput() const override {return true;}
 	std::vector<std::wstring> initialize(float sampleRate, unsigned maxFrameCount,
 		std::vector<std::wstring> channelNames) override;
 	std::vector<std::wstring> resultingChannels(const std::vector<std::wstring>& channelNames) const override;
