@@ -34,6 +34,7 @@
 
 #include "BenchRunner.h"
 #include "BenchTarget.h"
+#include "diagnostics/benchmark/MeasurementRecord.h"
 #include "services/logging/Logging.h"
 #include "version.h"
 
@@ -46,15 +47,18 @@ const QString handshakeVersion = QStringLiteral("2025-11-25");
 const QString previousVersion = QStringLiteral("2025-06-18");
 const QJsonArray versions{ currentVersion, handshakeVersion, previousVersion };
 const QJsonObject capabilities{ { "tools", QJsonObject() } };
+constexpr auto& recordKeys = eapo::bench::recordFields;
 const QString instructions = QStringLiteral(
 	"Measures whether an Equalizer APO XT configuration plays on an audio device without dropouts. "
 	"Nothing is played: a test signal is processed at real-time pace and each buffer's processing time is recorded. "
-	"Call list_devices to choose a device, then measure. In the record, verdict.dropouts true means at least one "
-	"buffer took longer than limitMs. verdict.tight means no buffer went over but the slowest used more than 80% "
-	"of limitMs. verdict.clipping means the output went over full scale. When stopped is true the run was cut "
-	"short and the verdict fields say nothing. skippedLines lists configuration lines the engine "
+	"Call list_devices to choose a device, then measure. In the record, %1.%2 true means at least one "
+	"buffer took longer than %3. %1.%4 means no buffer went over but the slowest used more than 80% "
+	"of %3. %1.%5 means the output went over full scale. When %6 is true the run was cut "
+	"short and the %1 fields say nothing. %7 lists configuration lines the engine "
 	"could not use; they are left out of the measurement and of real playback. A measurement takes as long as "
-	"the seconds asked for and loads this machine's CPU, so do not run two at once.");
+	"the %8 asked for and loads this machine's CPU, so do not run two at once.")
+	.arg(recordKeys.verdict, recordKeys.dropouts, recordKeys.limitMs, recordKeys.tight,
+		recordKeys.clipping, recordKeys.stopped, recordKeys.skippedLines, recordKeys.seconds);
 
 // What a client may make this process hold. A request line longer than
 // maxLineBytes is refused; the reader stops reading while more than
@@ -101,18 +105,19 @@ QJsonArray toolDefinitions()
 		{ "kind", QJsonObject{ { "enum", QJsonArray{ "endpoint", "asio", "voicemeeter" } } } },
 		{ "direction", QJsonObject{ { "enum", QJsonArray{ "playback", "recording" } } } },
 		{ "default", flag }, { "installed", flag } });
-	const auto record = objectSchema({ { "schema", QJsonObject{ { "const", 1 } } }, { "product", text },
-		{ "measuredAt", text }, { "configuration", text },
-		{ "device", objectSchema({ { "guid", text }, { "name", text }, { "connection", text }, { "kind", text },
-			{ "sampleRate", integer }, { "channels", integer }, { "bufferFrames", integer } }) },
-		{ "seconds", number }, { "limitMs", number }, { "stopped", flag },
-		{ "verdict", objectSchema({ { "dropouts", flag }, { "tight", flag }, { "clipping", flag } }) },
-		{ "buffers", objectSchema({ { "count", integer }, { "overLimit", integer }, { "meanMs", number },
-			{ "medianMs", number }, { "p95Ms", number }, { "p99Ms", number }, { "slowestMs", number }, { "fastestMs", number } }) },
-		{ "coreLoadPercent", number }, { "peakMemoryBytes", integer }, { "latencyFrames", integer },
-		{ "latencyFramesByChannel", arrayOf(integer) },
-		{ "output", objectSchema({ { "peakDb", number }, { "samplesAboveFullScale", integer } }) },
-		{ "skippedLines", arrayOf(text) }, { "loadMs", number }, { "bufferMs", arrayOf(number) } });
+	const auto& f = recordKeys;
+	const auto record = objectSchema({ { f.schema, QJsonObject{ { "const", 1 } } }, { f.product, text },
+		{ f.measuredAt, text }, { f.configuration, text },
+		{ f.device, objectSchema({ { f.guid, text }, { f.name, text }, { f.connection, text }, { f.kind, text },
+			{ f.sampleRate, integer }, { f.channels, integer }, { f.bufferFrames, integer } }) },
+		{ f.seconds, number }, { f.limitMs, number }, { f.stopped, flag },
+		{ f.verdict, objectSchema({ { f.dropouts, flag }, { f.tight, flag }, { f.clipping, flag } }) },
+		{ f.buffers, objectSchema({ { f.count, integer }, { f.overLimit, integer }, { f.meanMs, number },
+			{ f.medianMs, number }, { f.p95Ms, number }, { f.p99Ms, number }, { f.slowestMs, number }, { f.fastestMs, number } }) },
+		{ f.coreLoadPercent, number }, { f.peakMemoryBytes, integer }, { f.latencyFrames, integer },
+		{ f.latencyFramesByChannel, arrayOf(integer) },
+		{ f.output, objectSchema({ { f.peakDb, number }, { f.samplesAboveFullScale, integer } }) },
+		{ f.skippedLines, arrayOf(text) }, { f.loadMs, number }, { f.bufferMs, arrayOf(number) } });
 	const auto response = objectSchema({ { "saved", flag }, { "wavPath", text }, { "includeFile", text }, { "includePath", text },
 		{ "includeLine", text }, { "reachedLimit", flag }, { "skippedLines", arrayOf(text) } });
 

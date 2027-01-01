@@ -12,6 +12,48 @@
 
 namespace eapo::bench
 {
+inline constexpr struct RecordFields
+{
+	const char* schema = "schema";
+	const char* product = "product";
+	const char* measuredAt = "measuredAt";
+	const char* configuration = "configuration";
+	const char* device = "device";
+	const char* name = "name";
+	const char* connection = "connection";
+	const char* guid = "guid";
+	const char* kind = "kind";
+	const char* sampleRate = "sampleRate";
+	const char* channels = "channels";
+	const char* bufferFrames = "bufferFrames";
+	const char* seconds = "seconds";
+	const char* limitMs = "limitMs";
+	const char* stopped = "stopped";
+	const char* verdict = "verdict";
+	const char* dropouts = "dropouts";
+	const char* tight = "tight";
+	const char* clipping = "clipping";
+	const char* buffers = "buffers";
+	const char* count = "count";
+	const char* overLimit = "overLimit";
+	const char* meanMs = "meanMs";
+	const char* medianMs = "medianMs";
+	const char* p95Ms = "p95Ms";
+	const char* p99Ms = "p99Ms";
+	const char* slowestMs = "slowestMs";
+	const char* fastestMs = "fastestMs";
+	const char* coreLoadPercent = "coreLoadPercent";
+	const char* peakMemoryBytes = "peakMemoryBytes";
+	const char* latencyFrames = "latencyFrames";
+	const char* latencyFramesByChannel = "latencyFramesByChannel";
+	const char* output = "output";
+	const char* peakDb = "peakDb";
+	const char* samplesAboveFullScale = "samplesAboveFullScale";
+	const char* skippedLines = "skippedLines";
+	const char* loadMs = "loadMs";
+	const char* bufferMs = "bufferMs";
+} recordFields;
+
 struct RecordSubject
 {
 	std::wstring configPath;
