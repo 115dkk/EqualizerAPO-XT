@@ -250,12 +250,14 @@ foreach ($work in $plan.Channels) {
         throw "Nothing packed for channel $($work.Channel) in $($work.OutputDir); run the Pack phase first."
     }
 
+    # --pre applies at creation only. Delta downloads must still select stable releases.
     vpk upload github `
         --repoUrl $plan.RepoUrl `
         --token $env:GITHUB_TOKEN `
         --outputDir $work.OutputDir `
         --channel $work.Channel `
         --publish `
+        --pre `
         --merge `
         --releaseName $plan.ReleaseName `
         --tag $Tag `

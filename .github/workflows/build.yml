@@ -1421,10 +1421,14 @@ jobs:
         "base_version=$baseVersion" >> $env:GITHUB_OUTPUT
         "pack_version=$packVersion" >> $env:GITHUB_OUTPUT
         "tag=$tag" >> $env:GITHUB_OUTPUT
-        .\.github\scripts\Publish-Release.ps1 `
+        $plan = .\.github\scripts\Publish-Release.ps1 `
           -Repository "${{ github.repository }}" `
           -Tag $tag `
-          -PackVersion $packVersion
+          -PackVersion $packVersion -PassThru
+        if ($plan.ReleaseExists -and -not $plan.Complete -and -not $plan.IsPrerelease) {
+          gh release edit $tag --repo "${{ github.repository }}" --prerelease
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        }
 
         Write-Host "Base version: $baseVersion"
         Write-Host "Release version: $packVersion"
@@ -1621,16 +1625,27 @@ jobs:
           exit $LASTEXITCODE
         }
 
-        # --prerelease=false: the clean X.Y.Z tag is a full release; make sure vpk's
-        # upload (which may default to prerelease) does not leave it marked as one.
         gh release edit "${{ steps.version.outputs.tag }}" `
           --repo "${{ github.repository }}" `
-          --notes-file $notesPath `
-          --prerelease=false `
-          --latest
+          --notes-file $notesPath
         if ($LASTEXITCODE -ne 0) {
           exit $LASTEXITCODE
         }
+
+    - name: Promote only a fully staged release
+      if: steps.version.outputs.complete != 'true'
+      shell: pwsh
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: |
+        $plan = .\.github\scripts\Publish-Release.ps1 `
+          -Repository "${{ github.repository }}" `
+          -Tag "${{ steps.version.outputs.tag }}" `
+          -PackVersion "${{ steps.version.outputs.pack_version }}" -PassThru
+        if (-not $plan.Ready) { throw "Release assets or notes are missing." }
+        gh release edit "${{ steps.version.outputs.tag }}" `
+          --repo "${{ github.repository }}" --draft=false --prerelease=false --latest
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
     # Every step above is gated on a `needs_*` output consumed as a string, so
     # a renamed output would skip its step while the job stays green (audit
@@ -1650,7 +1665,7 @@ jobs:
           throw ("Release ${{ steps.version.outputs.tag }} is incomplete after the release steps ran: " +
             "missing channels='$($plan.MissingChannels -join ',')', " +
             "needsSource=$($plan.NeedsSource), needsInstaller=$($plan.NeedsInstaller), " +
-            "needsChecksums=$($plan.NeedsChecksums), needsNotes=$($plan.NeedsNotes). " +
+            "needsChecksums=$($plan.NeedsChecksums), needsNotes=$($plan.NeedsNotes), prerelease=$($plan.IsPrerelease). " +
             "A release step was skipped or its outputs drifted; see Publish-Release.ps1.")
         }
         Write-Host "Release ${{ steps.version.outputs.tag }} is complete."

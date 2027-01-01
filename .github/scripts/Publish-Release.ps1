@@ -13,7 +13,7 @@ $ErrorActionPreference = "Stop"
 Import-Module (Join-Path $PSScriptRoot "ReleaseAssets.psm1") -Force
 
 if (-not $PSBoundParameters.ContainsKey("AssetNames")) {
-    $releaseJson = gh release view $Tag --repo $Repository --json assets,body 2>$null
+    $releaseJson = gh release view $Tag --repo $Repository --json assets,body,isPrerelease,isDraft 2>$null
     if ($LASTEXITCODE -eq 0) {
         $release = $releaseJson | ConvertFrom-Json
         $AssetNames = @($release.assets.name)
@@ -47,11 +47,13 @@ $needsInstaller = $AssetNames -notcontains (Get-UniversalSetupAssetName)
 $releaseShapeChanged = $missingChannels.Count -gt 0 -or $needsSource -or $needsInstaller
 $needsChecksums = $releaseShapeChanged -or $AssetNames -notcontains (Get-ChecksumsAssetName)
 $needsNotes = $releaseShapeChanged -or [string]::IsNullOrWhiteSpace($ReleaseNotes)
-$complete = -not $needsChecksums -and -not $needsNotes
+$ready = -not $needsChecksums -and -not $needsNotes
 
 $plan = [pscustomobject]@{
     ReleaseExists  = $releaseExists
-    Complete       = $complete
+    Ready          = $ready
+    Complete       = $ready -and -not ($release.isPrerelease -or $release.isDraft)
+    IsPrerelease   = [bool]$release.isPrerelease
     MissingChannels = @($missingChannels)
     NeedsSource    = $needsSource
     NeedsInstaller = $needsInstaller
