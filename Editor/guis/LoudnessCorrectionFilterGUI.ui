@@ -13,7 +13,7 @@
   <property name="windowTitle">
    <string notr="true"/>
   </property>
-  <layout class="QGridLayout" name="gridLayout" columnstretch="0,0,0,0,0,0,0,0,0,0,0,0,0,0,0">
+  <layout class="QGridLayout" name="gridLayout" columnstretch="0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0">
    <property name="leftMargin">
     <number>0</number>
    </property>
@@ -74,7 +74,20 @@
      </property>
     </widget>
    </item>
-   <item row="0" column="14">
+   <item row="0" column="14" rowspan="2">
+    <widget class="QPushButton" name="moreButton">
+     <property name="text">
+      <string>Shelves…</string>
+     </property>
+     <property name="checkable">
+      <bool>true</bool>
+     </property>
+     <property name="toolTip">
+      <string>Shelf shaping and subsonic filter settings</string>
+     </property>
+    </widget>
+   </item>
+   <item row="0" column="16">
     <spacer name="horizontalSpacer_4">
      <property name="orientation">
       <enum>Qt::Horizontal</enum>
@@ -86,6 +99,319 @@
       </size>
      </property>
     </spacer>
+   </item>
+   <item row="2" column="0" colspan="17">
+    <widget class="QWidget" name="shapingWidget" native="true">
+     <property name="visible">
+      <bool>false</bool>
+     </property>
+     <layout class="QHBoxLayout" name="shapingLayout">
+      <property name="leftMargin">
+       <number>0</number>
+      </property>
+      <property name="topMargin">
+       <number>0</number>
+      </property>
+      <property name="rightMargin">
+       <number>0</number>
+      </property>
+      <property name="bottomMargin">
+       <number>0</number>
+      </property>
+      <property name="spacing">
+       <number>10</number>
+      </property>
+      <item>
+       <widget class="QGroupBox" name="shelfGroup">
+        <property name="title">
+         <string>Shelf shaping</string>
+        </property>
+        <layout class="QGridLayout" name="shelfGroupLayout">
+         <item row="0" column="0">
+          <widget class="QLabel" name="lowShelfFreqLabel">
+           <property name="text">
+            <string>Low shelf frequency</string>
+           </property>
+          </widget>
+         </item>
+         <item row="1" column="0">
+          <widget class="ValueScrubBox" name="lowShelfFreqSpinBox">
+           <property name="suffix">
+            <string notr="true"> Hz</string>
+           </property>
+           <property name="decimals">
+            <number>1</number>
+           </property>
+           <property name="minimum">
+            <double>20.000000000000000</double>
+           </property>
+           <property name="maximum">
+            <double>500.000000000000000</double>
+           </property>
+           <property name="value">
+            <double>75.000000000000000</double>
+           </property>
+           <property name="toolTip">
+            <string>Cutoff frequency of the low shelf</string>
+           </property>
+          </widget>
+         </item>
+         <item row="0" column="1">
+          <widget class="QLabel" name="lowShelfSlopeLabel">
+           <property name="text">
+            <string>Low shelf slope</string>
+           </property>
+          </widget>
+         </item>
+         <item row="1" column="1">
+          <widget class="ValueScrubBox" name="lowShelfSlopeSpinBox">
+           <property name="decimals">
+            <number>2</number>
+           </property>
+           <property name="singleStep">
+            <double>0.010000000000000</double>
+           </property>
+           <property name="minimum">
+            <double>0.100000000000000</double>
+           </property>
+           <property name="maximum">
+            <double>2.000000000000000</double>
+           </property>
+           <property name="value">
+            <double>0.520000000000000</double>
+           </property>
+           <property name="toolTip">
+            <string>Shelf Q factor of the low shelf</string>
+           </property>
+          </widget>
+         </item>
+         <item row="0" column="2">
+          <widget class="QLabel" name="lowShelfGainRatioLabel">
+           <property name="text">
+            <string>Low shelf gain ratio</string>
+           </property>
+          </widget>
+         </item>
+         <item row="1" column="2">
+          <widget class="ValueScrubBox" name="lowShelfGainRatioSpinBox">
+           <property name="decimals">
+            <number>2</number>
+           </property>
+           <property name="singleStep">
+            <double>0.050000000000000</double>
+           </property>
+           <property name="minimum">
+            <double>0.050000000000000</double>
+           </property>
+           <property name="maximum">
+            <double>0.950000000000000</double>
+           </property>
+           <property name="value">
+            <double>0.550000000000000</double>
+           </property>
+           <property name="toolTip">
+            <string>Share of the correction the low shelf carries</string>
+           </property>
+          </widget>
+         </item>
+         <item row="0" column="3">
+          <widget class="QLabel" name="highShelfFreqLabel">
+           <property name="text">
+            <string>High shelf frequency</string>
+           </property>
+          </widget>
+         </item>
+         <item row="1" column="3">
+          <widget class="ValueScrubBox" name="highShelfFreqSpinBox">
+           <property name="suffix">
+            <string notr="true"> Hz</string>
+           </property>
+           <property name="decimals">
+            <number>0</number>
+           </property>
+           <property name="minimum">
+            <double>1000.000000000000000</double>
+           </property>
+           <property name="maximum">
+            <double>20000.000000000000000</double>
+           </property>
+           <property name="value">
+            <double>10000.000000000000000</double>
+           </property>
+           <property name="toolTip">
+            <string>Cutoff frequency of the high shelf</string>
+           </property>
+          </widget>
+         </item>
+         <item row="0" column="4">
+          <widget class="QLabel" name="highShelfSlopeLabel">
+           <property name="text">
+            <string>High shelf slope</string>
+           </property>
+          </widget>
+         </item>
+         <item row="1" column="4">
+          <widget class="ValueScrubBox" name="highShelfSlopeSpinBox">
+           <property name="decimals">
+            <number>2</number>
+           </property>
+           <property name="singleStep">
+            <double>0.010000000000000</double>
+           </property>
+           <property name="minimum">
+            <double>0.100000000000000</double>
+           </property>
+           <property name="maximum">
+            <double>2.000000000000000</double>
+           </property>
+           <property name="value">
+            <double>0.900000000000000</double>
+           </property>
+           <property name="toolTip">
+            <string>Shelf Q factor of the high shelf</string>
+           </property>
+          </widget>
+         </item>
+         <item row="0" column="5">
+          <widget class="QLabel" name="highShelfGainRatioLabel">
+           <property name="text">
+            <string>High shelf gain ratio</string>
+           </property>
+          </widget>
+         </item>
+         <item row="1" column="5">
+          <widget class="ValueScrubBox" name="highShelfGainRatioSpinBox">
+           <property name="decimals">
+            <number>2</number>
+           </property>
+           <property name="singleStep">
+            <double>0.050000000000000</double>
+           </property>
+           <property name="minimum">
+            <double>0.050000000000000</double>
+           </property>
+           <property name="maximum">
+            <double>0.950000000000000</double>
+           </property>
+           <property name="value">
+            <double>0.225000000000000</double>
+           </property>
+           <property name="toolTip">
+            <string>Share of the correction the high shelf carries</string>
+           </property>
+          </widget>
+         </item>
+        </layout>
+       </widget>
+      </item>
+      <item>
+       <widget class="QGroupBox" name="subsonicGroup">
+        <property name="title">
+         <string>Subsonic filter</string>
+        </property>
+        <property name="checkable">
+         <bool>true</bool>
+        </property>
+        <property name="checked">
+         <bool>false</bool>
+        </property>
+        <property name="toolTip">
+         <string>Removes inaudible content below the cutoff so the drivers are not asked to move for nothing</string>
+        </property>
+        <layout class="QGridLayout" name="subsonicGroupLayout">
+         <item row="0" column="0">
+          <widget class="QLabel" name="subsonicCutoffLabel">
+           <property name="text">
+            <string>Cutoff</string>
+           </property>
+          </widget>
+         </item>
+         <item row="1" column="0">
+          <widget class="ValueScrubBox" name="subsonicCutoffSpinBox">
+           <property name="suffix">
+            <string notr="true"> Hz</string>
+           </property>
+           <property name="decimals">
+            <number>1</number>
+           </property>
+           <property name="minimum">
+            <double>1.000000000000000</double>
+           </property>
+           <property name="maximum">
+            <double>120.000000000000000</double>
+           </property>
+           <property name="value">
+            <double>25.000000000000000</double>
+           </property>
+          </widget>
+         </item>
+         <item row="0" column="1">
+          <widget class="QLabel" name="subsonicOrderLabel">
+           <property name="text">
+            <string>Order</string>
+           </property>
+          </widget>
+         </item>
+         <item row="1" column="1">
+          <widget class="ValueScrubIntBox" name="subsonicOrderSpinBox">
+           <property name="minimum">
+            <number>1</number>
+           </property>
+           <property name="maximum">
+            <number>8</number>
+           </property>
+           <property name="value">
+            <number>2</number>
+           </property>
+           <property name="toolTip">
+            <string>Cascade of 12 dB/oct second-order sections</string>
+           </property>
+          </widget>
+         </item>
+         <item row="0" column="2">
+          <widget class="QLabel" name="subsonicQLabel">
+           <property name="text">
+            <string>Q</string>
+           </property>
+          </widget>
+         </item>
+         <item row="1" column="2">
+          <widget class="ValueScrubBox" name="subsonicQSpinBox">
+           <property name="decimals">
+            <number>3</number>
+           </property>
+           <property name="singleStep">
+            <double>0.010000000000000</double>
+           </property>
+           <property name="minimum">
+            <double>0.100000000000000</double>
+           </property>
+           <property name="maximum">
+            <double>5.000000000000000</double>
+           </property>
+           <property name="value">
+            <double>0.707100000000000</double>
+           </property>
+          </widget>
+         </item>
+        </layout>
+       </widget>
+      </item>
+      <item>
+       <spacer name="shapingStretch">
+        <property name="orientation">
+         <enum>Qt::Horizontal</enum>
+        </property>
+        <property name="sizeHint" stdset="0">
+         <size>
+          <width>0</width>
+          <height>20</height>
+         </size>
+        </property>
+       </spacer>
+      </item>
+     </layout>
+    </widget>
    </item>
    <item row="0" column="13">
     <widget class="QLabel" name="volumeLabel">

@@ -117,7 +117,7 @@ class ProcessingService : Service() {
             val result = remote.start(Process.myUid(), client)
             shared = requireNotNull(result.getParcelable("ring", SharedMemory::class.java)) { "Capture helper returned no ring" }
             val period = result.getInt("capturePeriodFrames")
-            check(result.getInt("helperUid") == 2000 && period > 0) { "Invalid capture helper response" }
+            check(result.getInt("helperUid") in ShellIdentity.PRIVILEGED_UIDS && period > 0) { "Invalid capture helper response" }
             requireCurrent(requested)
             val fd = NativeSession.nativeDupRingFd(requireNotNull(shared))
             check(fd >= 0) { NativeSession.nativeLastError() }

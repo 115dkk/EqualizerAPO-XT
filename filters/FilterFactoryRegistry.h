@@ -54,6 +54,8 @@ namespace FilterFactoryPriority
 	constexpr int SpatialObjects = 21;
 	constexpr int Dynamics = 22;
 	constexpr int Effects = 23;
+	constexpr int LinkwitzTransform = 24;
+	constexpr int Liveprog = 25;
 }
 
 class FilterFactoryRegistry

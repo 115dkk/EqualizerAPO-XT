@@ -11,16 +11,22 @@ import android.os.Build
 import android.os.Looper
 import android.os.Process
 
-/** Used only by the shell UserService; tested in the capture spike on One UI 9.
- * AudioPolicy's context AND AudioRecord's ActivityThread application must be shell-backed.
+/** Used only by the privileged UserService; tested in the capture spike on One UI 9.
+ * AudioPolicy's context AND AudioRecord's ActivityThread application must be
+ * privileged-backed (shell 2000 over adb, root 0 with a rooted server).
  */
 @SuppressLint("PrivateApi", "DiscouragedPrivateApi")
 internal object ShellIdentity {
     private const val PACKAGE = "com.android.shell"
 
+    /** Identities the capture helper may run under: Shizuku over adb (shell) or root. */
+    internal val PRIVILEGED_UIDS = setOf(2000, 0)
+
     @Suppress("DEPRECATION") // A shell UserService has no normal Android main-thread bootstrap.
     fun createContext(): Context {
-        check(Process.myUid() == 2000) { "Expected shell UID 2000, got ${Process.myUid()}" }
+        check(Process.myUid() in PRIVILEGED_UIDS) {
+            "Expected shell UID 2000 or root UID 0, got ${Process.myUid()}"
+        }
         if (Looper.getMainLooper() == null) Looper.prepareMainLooper()
         val type = Class.forName("android.app.ActivityThread")
         val thread = type.getMethod("currentActivityThread").invoke(null)

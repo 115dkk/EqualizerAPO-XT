@@ -83,7 +83,8 @@ object Processing {
         if (Shizuku.isPreV11()) return ProcessingStatus.Failed to "Update Shizuku"
         if (Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED)
             return ProcessingStatus.ShizukuPermissionNeeded to "Shizuku permission needed; request again if its dialog did not appear"
-        if (Shizuku.getUid() != 2000) return ProcessingStatus.Failed to "Start Shizuku over adb as shell UID 2000"
+        if (Shizuku.getUid() !in ShellIdentity.PRIVILEGED_UIDS) return ProcessingStatus.Failed to
+            "Run Shizuku as shell UID 2000 (over adb) or as root UID 0"
         return null
     }
 

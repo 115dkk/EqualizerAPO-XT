@@ -23,7 +23,7 @@
 #include "LoudnessCorrectionFilterGUI.h"
 #include "ui_LoudnessCorrectionFilterGUI.h"
 
-LoudnessCorrectionFilterGUI::LoudnessCorrectionFilterGUI(double refLevel, double refOffset, double att)
+LoudnessCorrectionFilterGUI::LoudnessCorrectionFilterGUI(const LoudnessCorrectionCommand& cmd)
 	: IFilterGUI(),
 	ui(std::make_unique<Ui::LoudnessCorrectionFilterGUI>())
 {
@@ -45,15 +45,42 @@ LoudnessCorrectionFilterGUI::LoudnessCorrectionFilterGUI(double refLevel, double
 		ui->gridLayout->setColumnStretch(1, 1);
 		// Calibration needs its dialog, which the POSIX build leaves out, and
 		// the master volume is its read-out; on a phone neither can do
-		// anything, so neither is shown.
+		// anything, so neither is shown. The shaping section has no room on a
+		// card either, so the line keeps its defaults there.
 		for (QWidget* widget : { static_cast<QWidget*>(ui->calibrateButton), static_cast<QWidget*>(ui->volumeLabel),
-			static_cast<QWidget*>(ui->volumeSpinBox) })
+			static_cast<QWidget*>(ui->volumeSpinBox), static_cast<QWidget*>(ui->moreButton),
+			static_cast<QWidget*>(ui->shapingWidget) })
 			widget->hide();
 	}
 
-	ui->refLevelSpinBox->setValue(static_cast<int>(refLevel));
-	ui->refOffsetSpinBox->setValue(static_cast<int>(refOffset));
-	ui->attSpinBox->setValue(att);
+	ui->refLevelSpinBox->setValue(static_cast<int>(cmd.referenceLevel));
+	ui->refOffsetSpinBox->setValue(static_cast<int>(cmd.referenceOffset));
+	ui->attSpinBox->setValue(cmd.attenuation);
+
+	ui->lowShelfFreqSpinBox->setValue(cmd.lowShelfFreq);
+	ui->lowShelfSlopeSpinBox->setValue(cmd.lowShelfSlope);
+	ui->lowShelfGainRatioSpinBox->setValue(cmd.lowShelfGainRatio);
+	ui->highShelfFreqSpinBox->setValue(cmd.highShelfFreq);
+	ui->highShelfSlopeSpinBox->setValue(cmd.highShelfSlope);
+	ui->highShelfGainRatioSpinBox->setValue(cmd.highShelfGainRatio);
+	ui->subsonicGroup->setChecked(cmd.subsonicState);
+	ui->subsonicCutoffSpinBox->setValue(cmd.subsonicCutoff);
+	ui->subsonicOrderSpinBox->setValue(cmd.subsonicOrder);
+	ui->subsonicQSpinBox->setValue(cmd.subsonicQ);
+
+	for (QDoubleSpinBox* box : { static_cast<QDoubleSpinBox*>(ui->lowShelfFreqSpinBox),
+		static_cast<QDoubleSpinBox*>(ui->lowShelfSlopeSpinBox),
+		static_cast<QDoubleSpinBox*>(ui->lowShelfGainRatioSpinBox),
+		static_cast<QDoubleSpinBox*>(ui->highShelfFreqSpinBox),
+		static_cast<QDoubleSpinBox*>(ui->highShelfSlopeSpinBox),
+		static_cast<QDoubleSpinBox*>(ui->highShelfGainRatioSpinBox),
+		static_cast<QDoubleSpinBox*>(ui->subsonicCutoffSpinBox),
+		static_cast<QDoubleSpinBox*>(ui->subsonicQSpinBox) })
+		connect(box, QOverload<double>::of(&QDoubleSpinBox::valueChanged), this,
+			&LoudnessCorrectionFilterGUI::shapingChanged);
+	connect(ui->subsonicOrderSpinBox, QOverload<int>::of(&QSpinBox::valueChanged), this,
+		&LoudnessCorrectionFilterGUI::shapingChanged);
+	connect(ui->subsonicGroup, &QGroupBox::toggled, this, &LoudnessCorrectionFilterGUI::shapingChanged);
 
 #ifdef Q_OS_WIN
 	connect(&timer, SIGNAL(timeout()), this, SLOT(updateVolume()));
@@ -74,6 +101,16 @@ void LoudnessCorrectionFilterGUI::store(QString& command, QString& parameters)
 	cmd.referenceLevel = static_cast<float>(ui->refLevelSpinBox->value());
 	cmd.referenceOffset = static_cast<float>(ui->refOffsetSpinBox->value());
 	cmd.attenuation = static_cast<float>(ui->attSpinBox->value());
+	cmd.lowShelfFreq = ui->lowShelfFreqSpinBox->value();
+	cmd.lowShelfSlope = ui->lowShelfSlopeSpinBox->value();
+	cmd.lowShelfGainRatio = ui->lowShelfGainRatioSpinBox->value();
+	cmd.highShelfFreq = ui->highShelfFreqSpinBox->value();
+	cmd.highShelfSlope = ui->highShelfSlopeSpinBox->value();
+	cmd.highShelfGainRatio = ui->highShelfGainRatioSpinBox->value();
+	cmd.subsonicState = ui->subsonicGroup->isChecked();
+	cmd.subsonicCutoff = ui->subsonicCutoffSpinBox->value();
+	cmd.subsonicOrder = ui->subsonicOrderSpinBox->value();
+	cmd.subsonicQ = ui->subsonicQSpinBox->value();
 	parameters = QString::fromStdWString(cmd.serialize());
 }
 
@@ -98,6 +135,16 @@ void LoudnessCorrectionFilterGUI::on_attSpinBox_valueChanged(double value)
 	ui->attDial->setValue(round(value * 100.0));
 	ui->attDial->blockSignals(previousValue);
 
+	emit updateModel();
+}
+
+void LoudnessCorrectionFilterGUI::on_moreButton_toggled(bool checked)
+{
+	ui->shapingWidget->setVisible(checked);
+}
+
+void LoudnessCorrectionFilterGUI::shapingChanged()
+{
 	emit updateModel();
 }
 

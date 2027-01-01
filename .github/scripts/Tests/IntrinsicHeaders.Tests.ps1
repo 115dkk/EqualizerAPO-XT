@@ -91,8 +91,16 @@ Describe 'x86 intrinsic headers' {
         # A listing that came back empty would let the suite pass without looking.
         $files.Count | Should -BeGreaterThan 100
 
+        # Vendored third-party sources are compiled as-is (see the EEL2 note in
+        # Common.vcxproj). dr_flac.h guards its SSE includes with its own
+        # DRFLAC_SUPPORT_SSE*/DRFLAC_NO_SSE* defines rather than an architecture
+        # macro, and the ARM64 build passes DRFLAC_NO_SSE2/SSE41 through
+        # Common.vcxproj, so the lint's syntactic check cannot judge them.
+        $vendored = 'filters/liveprog/eel2/'
+
         $offenses = [System.Collections.Generic.List[string]]::new()
         foreach ($relative in $files) {
+            if ($relative.StartsWith($vendored)) { continue }
             $path = Join-Path $script:RepoRoot $relative
             if (-not [System.IO.File]::ReadAllText($path).Contains('intrin.h')) {
                 continue

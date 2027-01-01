@@ -13,7 +13,7 @@ import android.util.Log
 import java.nio.ByteBuffer
 import java.util.concurrent.locks.LockSupport
 
-/** Shell-only producer. All FilterEngine/AAudio work belongs to the app process. */
+/** Privileged producer. All FilterEngine/AAudio work belongs to the app process. */
 class CaptureHelper() : CaptureBinder() {
     @Suppress("UNUSED_PARAMETER")
     constructor(context: Context) : this()
@@ -36,7 +36,9 @@ class CaptureHelper() : CaptureBinder() {
         val identity = Binder.clearCallingIdentity()
         try {
             stopLocked()
-            check(Process.myUid() == 2000) { "Capture requires shell UID 2000; actual UID ${Process.myUid()}" }
+            check(Process.myUid() in ShellIdentity.PRIVILEGED_UIDS) {
+                "Capture requires a privileged UID (shell 2000 or root 0); actual UID ${Process.myUid()}"
+            }
             error = ""
             var policy: CapturePolicy? = null
             var record: AudioRecord? = null

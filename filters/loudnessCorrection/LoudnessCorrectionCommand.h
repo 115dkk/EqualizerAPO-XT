@@ -35,15 +35,36 @@ struct LoudnessCorrectionCommand
 	// Optional in the grammar, limited to [0, 1]; defaults to full correction.
 	float attenuation = 1.0f;
 
+	// Optional shelf shaping and subsonic filter, all with the defaults of the
+	// original hardcoded behavior (ported from evoeram/equalizerAPO64
+	// 52e8faa4). The slopes are shelf Q factors; the gain ratios scale how
+	// much of the loudness correction each shelf carries. Carried as double so
+	// the default ratios reproduce the original hardcoded double arithmetic
+	// bit for bit.
+	double lowShelfFreq = 75.0;
+	double lowShelfSlope = 0.52;
+	double lowShelfGainRatio = 0.55;
+	double highShelfFreq = 10000.0;
+	double highShelfSlope = 0.9;
+	double highShelfGainRatio = 0.225;
+	bool subsonicState = false;
+	double subsonicCutoff = 25.0;
+	int subsonicOrder = 2;
+	double subsonicQ = 0.7071;
+
 	// Canonical parameter string: "State <0|1> ReferenceLevel <int>
-	// ReferenceOffset <int> Attenuation <value>". Attenuation formatting:
+	// ReferenceOffset <int> Attenuation <value> [shelf and subsonic
+	// parameters]". Attenuation formatting:
 	// exactly 0 or 1 is written as "0.0"/"1.0", other
 	// values with the C "%g" default, which matches QString::arg(double) for
-	// the spin box's two-decimal granularity.
+	// the spin box's two-decimal granularity. The shelf and subsonic
+	// parameters are always written so a rewritten line carries its full
+	// meaning; a line without them keeps the defaults.
 	std::wstring serialize() const;
 
 	// Returns true when command names a LoudnessCorrection line and the
 	// required State/ReferenceLevel/ReferenceOffset parameters parse; a
-	// missing Attenuation falls back to 1.0.
+	// missing Attenuation falls back to 1.0, and missing shelf or subsonic
+	// parameters fall back to the hardcoded defaults.
 	static bool parse(const std::wstring& command, const std::wstring& parameters, LoudnessCorrectionCommand& out);
 };

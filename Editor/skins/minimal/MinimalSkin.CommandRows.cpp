@@ -78,6 +78,8 @@ QString minimalTypeGlyph(const QString& type)
 	case FilterCardKind::Stage:
 	case FilterCardKind::Dither:
 	case FilterCardKind::Loudness:
+	case FilterCardKind::Linkwitz:
+	case FilterCardKind::Liveprog:
 	case FilterCardKind::SubwooferRouting:
 	case FilterCardKind::SpatialObjects:
 	case FilterCardKind::If:
