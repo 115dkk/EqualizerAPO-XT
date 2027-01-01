@@ -17,7 +17,7 @@ root=$(cd -- "$script_dir/../.." && pwd)
 # shellcheck source=../deps.lock
 . "$root/android/deps.lock"
 
-ndk=${ANDROID_NDK_ROOT:-/data/data/com.termux/files/home/qt-android/sdk/ndk/27.2.12479018}
+ndk=${ANDROID_NDK_ROOT:?Set ANDROID_NDK_ROOT to the Android NDK directory}
 toolchain_file="$ndk/build/cmake/android.toolchain.cmake"
 tool_bin="$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin"
 api=${ANDROID_PLATFORM_LEVEL:-30}
