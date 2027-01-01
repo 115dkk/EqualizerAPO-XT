@@ -15,6 +15,7 @@
 #include <windows.h>
 #include "text/WideString.h"
 #include "platform/windows/TextEncoding.h"
+#include "platform/windows/Win32Resource.h"
 
 #include <string>
 
@@ -292,6 +293,22 @@ TEST_CASE(EditorLogicTests, testPluginBundleUnreadableResourcesBlockImportButKee
 	requireTrue(temp.isValid(), "temporary bundle directory must be valid");
 	const QString bundle = makePluginBundle(temp.path());
 	const QString resources = bundle + "/Contents/Resources";
+	// A backup-enabled token can list the directory despite the deny ACE.
+	winutil::UniqueHandle token;
+	requireTrue(OpenProcessToken(GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, token.put()) != FALSE,
+		"open process token for the unreadable-resources check");
+	TOKEN_PRIVILEGES disabled{};
+	disabled.PrivilegeCount = 1;
+	requireTrue(LookupPrivilegeValueW(nullptr, SE_BACKUP_NAME, &disabled.Privileges[0].Luid) != FALSE,
+		"look up SeBackupPrivilege");
+	TOKEN_PRIVILEGES previous{};
+	DWORD length = 0;
+	requireTrue(AdjustTokenPrivileges(token.get(), FALSE, &disabled, sizeof(previous), &previous, &length) != FALSE,
+		"disable SeBackupPrivilege if present");
+	auto restorePrivilege = qScopeGuard([&] {
+		if (previous.PrivilegeCount && !AdjustTokenPrivileges(token.get(), FALSE, &previous, 0, nullptr, nullptr))
+			qFatal("Bundle unreadable resources: could not restore SeBackupPrivilege");
+	});
 	const auto changeAccess = [&](const QString& action, const QString& principal) {
 		QProcess process;
 		process.setProgram(qEnvironmentVariable("SystemRoot", "C:/Windows") + "/System32/icacls.exe");
@@ -318,10 +335,6 @@ TEST_CASE(EditorLogicTests, testPluginBundleUnreadableResourcesBlockImportButKee
 		return;
 	}
 	qInfo("Bundle unreadable resources: directory listing deny applied");
-	// The deny entry does not bind every process: one whose token has
-	// SeBackupPrivilege enabled lists the folder anyway (a CI runner did,
-	// audit #566 TD-86). The case is about what the scanner does with a folder
-	// it cannot list, so where the folder can be listed there is nothing to check.
 	if (!QDir(resources).entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot).isEmpty())
 	{
 		harness.skip("the deny entry does not stop this process from listing the folder; "
