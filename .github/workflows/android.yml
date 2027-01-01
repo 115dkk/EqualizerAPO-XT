@@ -711,6 +711,17 @@ jobs:
           cmake -S android/session -B build-host-session -G Ninja -DCMAKE_BUILD_TYPE=Release
           cmake --build build-host-session
 
+      - name: Build the QtCore Editor tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update > /dev/null
+          sudo apt-get install -y --no-install-recommends qt6-base-dev qmake6 > /dev/null
+          for suite in PortableStateTests AndroidResourceTests; do
+            mkdir -p "build-host-$suite"
+            (cd "build-host-$suite" && qmake6 "../Editor/tests/$suite.pro" && make -j"$(nproc)")
+          done
+
       # The suites refuse to run without a writable TMPDIR of their own.
       - name: Run the suites
         shell: bash
@@ -735,6 +746,8 @@ jobs:
           # The processing side of a Windows plug-in's parameter sheet: handles,
           # idle sweeps and lost sessions against a scripted edit client.
           ./build-host-session/vst_edit_core_tests
+          ./build-host-PortableStateTests/PortableStateTests
+          ./build-host-AndroidResourceTests/AndroidResourceTests Editor/Editor.qrc
 
       # The capture ring is written by Java (the helper under Shizuku) and
       # read by C++ (the session). Both sides run here against one file: the

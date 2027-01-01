@@ -6,5 +6,5 @@ TEMPLATE = app
 TARGET = AndroidResourceTests
 SOURCES += AndroidResourceTests.cpp
 RESOURCES += ../Editor.qrc
-# Match the Android qmake resource encoder so the ELF arrays can be compared.
+# Match the Android qmake resource encoder.
 QMAKE_RESOURCE_FLAGS += --no-zstd
