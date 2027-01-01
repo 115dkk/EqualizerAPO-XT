@@ -209,22 +209,26 @@ $qtLockPath = Join-Path $RepoRoot "android" "qt.lock"
 if ((Test-Path -LiteralPath $depsLockPath) -and (Test-Path -LiteralPath $qtLockPath)) {
   $depsLock = Read-ShellPins $depsLockPath
   $qtLock = Read-ShellPins $qtLockPath
+  $qtbase = (Get-Content -LiteralPath (Join-Path $RepoRoot ".github/astra-review/reference-sources.json") -Raw | ConvertFrom-Json).qtbase
   $muparserx = $manifest.DependencyReleases['115dkk/muparserx']
   $lockPins = @(
     @{ File = 'android/deps.lock'; Name = 'MUPARSERX_VERSION'; Actual = $depsLock['MUPARSERX_VERSION']; Expected = $muparserx.Tag; Source = "DependencyReleases['115dkk/muparserx'].Tag" }
     @{ File = 'android/deps.lock'; Name = 'MUPARSERX_SHA256'; Actual = $depsLock['MUPARSERX_SHA256']; Expected = $muparserx.Sha256[[string]$depsLock['MUPARSERX_ASSET']]; Source = "DependencyReleases['115dkk/muparserx'].Sha256 of the asset MUPARSERX_ASSET names" }
     @{ File = 'android/deps.lock'; Name = 'HIGHWAY_COMMIT'; Actual = $depsLock['HIGHWAY_COMMIT']; Expected = $manifest.Shared.HighwayCommit; Source = 'Shared.HighwayCommit' }
     @{ File = 'android/qt.lock'; Name = 'QT_VERSION'; Actual = $qtLock['QT_VERSION']; Expected = $manifest.Shared.QtVersion; Source = 'Shared.QtVersion' }
+    @{ File = 'android/qt.lock'; Name = 'QT_VERSION'; Actual = $qtLock['QT_VERSION']; Expected = $qtbase.version; Source = 'reference-sources.json qtbase.version' }
+    @{ File = 'android/qt.lock'; Name = 'QT_SOURCE_URL'; Actual = $qtLock['QT_SOURCE_URL']; Expected = $qtbase.url; Source = 'reference-sources.json qtbase.url' }
+    @{ File = 'android/qt.lock'; Name = 'QT_SOURCE_SHA256'; Actual = $qtLock['QT_SOURCE_SHA256']; Expected = $qtbase.sha256; Source = 'reference-sources.json qtbase.sha256' }
   )
   $lockErrors = 0
   foreach ($pin in $lockPins) {
     if ([string]::IsNullOrEmpty($pin.Actual) -or [string]::IsNullOrEmpty($pin.Expected) -or $pin.Actual -cne $pin.Expected) {
-      Write-Host "::error file=$($pin.File)::$($pin.Name) is '$($pin.Actual)' but .github/simd-variants.psd1 $($pin.Source) is '$($pin.Expected)'. Bump the two together."
+      Write-Host "::error file=$($pin.File)::$($pin.Name) is '$($pin.Actual)' but $($pin.Source) is '$($pin.Expected)'. Bump the two together."
       $lockErrors++
     }
   }
   if ($lockErrors -gt 0) {
-    throw "An Android lock file and .github/simd-variants.psd1 pin different versions of the same dependency."
+    throw "An Android lock file disagrees with the manifest or ASTRA reference pins."
   }
-  Write-Host "The $($lockPins.Count) pins the Android lock files share with the manifest match."
+  Write-Host "The $($lockPins.Count) pins the Android lock files share with the manifest and ASTRA match."
 }

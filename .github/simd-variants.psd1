@@ -10,6 +10,12 @@
 #   consumers import it with Import-PowerShellDataFile (the restricted-language data
 #   loader, so it is safe to import in CI).
 #
+# OTHER PINS
+#   .github/scripts/Build-DpfTestPlugins.ps1 (DPF sources and Mesa)
+#   .github/workflows/vst3-preview-probe.yml (XTC and RACE fixtures)
+#   .github/workflows/build.yml (Python, cppcheck, Pester and NumPy)
+#   .github/astra-review/reference-sources.json (qtbase, shared with android/qt.lock)
+#
 # CONSUMERS
 #   - .github/scripts/Provisioning.psm1     (shared download+verify / vcpkg /
 #                                            Qt provisioning; expands Variants +

@@ -123,6 +123,20 @@ Describe "Test-VariantSync.ps1" {
         $result.Output | Should -Match "channels match simd-variants.psd1"
     }
 
+    It "rejects different Qt source bytes in ASTRA and Android" {
+        $root = New-VariantFixture $script:Channels
+        $repo = Join-Path $PSScriptRoot "../../.."
+        $android = New-Item -ItemType Directory -Path "$root/android"
+        Copy-Item "$repo/android/deps.lock", "$repo/android/qt.lock" $android.FullName
+        $astra = New-Item -ItemType Directory -Path "$root/.github/astra-review"
+        $pins = Get-Content "$repo/.github/astra-review/reference-sources.json" -Raw | ConvertFrom-Json
+        $pins.qtbase.sha256 = "0" * 64
+        $pins | ConvertTo-Json | Set-Content "$astra/reference-sources.json"
+        $result = Invoke-VariantSync $root
+        $result.ExitCode | Should -Not -Be 0
+        $result.Output | Should -Match 'QT_SOURCE_SHA256'
+    }
+
     It "fails when the installer lacks a manifest channel" {
         $result = Invoke-VariantSync (New-VariantFixture ($script:Channels | Select-Object -Skip 1))
         $result.ExitCode | Should -Not -Be 0
