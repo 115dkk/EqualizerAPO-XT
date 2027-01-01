@@ -16,9 +16,10 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <dbghelp.h>
-#include <shlobj.h>
 
 #include "platform/windows/Win32Resource.h"
+#include "platform/windows/WindowsPath.h"
+#include "services/logging/Logging.h"
 #include "version.h"
 
 namespace
@@ -68,15 +69,12 @@ const wchar_t* snapshotBreadcrumb(wchar_t (&snapshot)[256]) noexcept
 // nothing else used.
 void prepareDumpDirectory()
 {
-	wchar_t base[MAX_PATH];
-	if (FAILED(SHGetFolderPathW(nullptr, CSIDL_LOCAL_APPDATA, nullptr, SHGFP_TYPE_CURRENT, base)))
+	const auto logs = Logging::userLogDirectory();
+	if (logs.empty())
 		return;
-	swprintf_s(dumpDirectory, L"%s\\EqualizerAPO", base);
-	CreateDirectoryW(dumpDirectory, nullptr);
-	swprintf_s(dumpDirectory, L"%s\\EqualizerAPO\\logs", base);
-	CreateDirectoryW(dumpDirectory, nullptr);
-	swprintf_s(dumpDirectory, L"%s\\EqualizerAPO\\logs\\crash", base);
-	CreateDirectoryW(dumpDirectory, nullptr);
+	const auto directory = pathutil::joinPath(logs, L"crash");
+	if (directory.size() < MAX_PATH && pathutil::createDirectoryRecursive(directory))
+		wcscpy_s(dumpDirectory, directory.c_str());
 }
 
 void writeReport(EXCEPTION_POINTERS* pointers, const wchar_t* reason)
@@ -93,7 +91,7 @@ void writeReport(EXCEPTION_POINTERS* pointers, const wchar_t* reason)
 
 	wchar_t artifactName[128];
 	CrashHandler::formatArtifactName(artifactName, productName, pid, tick, L"dmp");
-	wchar_t dumpPath[MAX_PATH];
+	wchar_t dumpPath[MAX_PATH + 128];
 	swprintf_s(dumpPath, L"%s\\%s", dumpDirectory, artifactName);
 
 	winutil::UniqueHandle dumpFile(
@@ -110,7 +108,7 @@ void writeReport(EXCEPTION_POINTERS* pointers, const wchar_t* reason)
 	}
 
 	CrashHandler::formatArtifactName(artifactName, productName, pid, tick, L"txt");
-	wchar_t textPath[MAX_PATH];
+	wchar_t textPath[MAX_PATH + 128];
 	swprintf_s(textPath, L"%s\\%s", dumpDirectory, artifactName);
 	winutil::UniqueHandle textFile(
 		CreateFileW(textPath, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr));

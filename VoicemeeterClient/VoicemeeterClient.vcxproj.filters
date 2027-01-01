@@ -14,6 +14,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="VoicemeeterClient.cpp" />
+    <ClCompile Include="..\services\diagnostics\CrashHandler.cpp" />
     <ClCompile Include="..\stdafx.cpp" />
   </ItemGroup>
   <ItemGroup>

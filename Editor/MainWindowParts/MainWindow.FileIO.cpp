@@ -35,7 +35,7 @@
 #include "Editor/phone/PhoneLayout.h"
 #include "Editor/phone/PhoneMessage.h"
 #include "services/logging/Logging.h"
-#include "Editor/helpers/CrashHandler.h"
+#include "services/diagnostics/CrashHandler.h"
 #include "audio/ChannelLayout.h"
 #include "Editor/helpers/GUIChannelHelper.h"
 #include "Editor/helpers/GUIHelper.h"

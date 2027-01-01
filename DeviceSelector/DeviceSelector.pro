@@ -19,7 +19,7 @@ QMAKE_CXXFLAGS_RELEASE += /O2
 PRECOMPILED_HEADER = stdafx.h
 
 SOURCES += \
-	../Editor/helpers/CrashHandler.cpp \
+	../services/diagnostics/CrashHandler.cpp \
 	../services/app/QtAppBootstrap.cpp \
 	../platform/qt/HoverProgress.cpp \
 	../platform/qt/TintedIcon.cpp \
@@ -60,7 +60,7 @@ SOURCES += \
 	stdafx.cpp
 
 HEADERS += \
-	../Editor/helpers/CrashHandler.h \
+	../services/diagnostics/CrashHandler.h \
 	../services/app/QtAppBootstrap.h \
 	../platform/qt/HoverProgress.h \
 	../platform/qt/MotionPreference.h \

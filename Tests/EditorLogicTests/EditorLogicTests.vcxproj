@@ -129,7 +129,7 @@
     <ClCompile Include="..\..\Editor\helpers\BackgroundProbe.cpp" />
     <ClCompile Include="InfrastructureTests.cpp" />
     <ClCompile Include="..\..\Editor\EditorGateArguments.cpp" />
-    <ClCompile Include="..\..\Editor\helpers\CrashHandler.cpp" />
+    <ClCompile Include="..\..\services\diagnostics\CrashHandler.cpp" />
     <ClCompile Include="FilterCardModelTests.cpp" />
     <ClCompile Include="FilterListModelTests.cpp" />
     <ClCompile Include="CommandRowFactsTests.cpp" />

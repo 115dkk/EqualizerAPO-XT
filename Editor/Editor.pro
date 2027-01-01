@@ -369,7 +369,7 @@ SOURCES += main.cpp\
 	../filters/loudnessCorrection/LoudnessCorrectionFilterFactory.cpp \
 	../filters/loudnessCorrection/VolumeController.cpp \
 	guis/LoudnessCorrectionFilterGUIDialog.cpp \
-	helpers/CrashHandler.cpp \
+	../services/diagnostics/CrashHandler.cpp \
 	helpers/QtSndfileHandle.cpp \
 	gallery/GalleryAnalysisPointer.cpp \
 	gallery/GalleryGates.cpp \
@@ -843,7 +843,7 @@ HEADERS  += \
 	../filters/loudnessCorrection/LoudnessCorrectionFilterFactory.h \
 	../filters/loudnessCorrection/VolumeController.h \
 	guis/LoudnessCorrectionFilterGUIDialog.h \
-	helpers/CrashHandler.h \
+	../services/diagnostics/CrashHandler.h \
 	diagnostics/ToolbarPixelProbe.h \
 	diagnostics/FrameHitTestProbe.h \
 	diagnostics/SkinSwitchStorm.h \

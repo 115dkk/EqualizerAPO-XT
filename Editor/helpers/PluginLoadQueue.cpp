@@ -5,7 +5,7 @@
 */
 
 #include "PluginLoadQueue.h"
-#include "CrashHandler.h"
+#include "services/diagnostics/CrashHandler.h"
 #include "platform/windows/ThreadWait.h"
 #include "vst/InstanceBringUp.h"
 

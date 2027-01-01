@@ -56,7 +56,7 @@
 #include "BenchMcp.h"
 #include "BenchTarget.h"
 #include "BenchWindow.h"
-#include "Editor/helpers/CrashHandler.h"
+#include "services/diagnostics/CrashHandler.h"
 #include "Editor/helpers/PluginUiThreadBridge.h"
 #include "filters/FilterFactoryRegistry.h"
 #include "DeviceSelector/DeviceCaption.h"

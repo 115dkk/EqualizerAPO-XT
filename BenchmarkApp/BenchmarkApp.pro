@@ -39,7 +39,7 @@ SOURCES += \
 	../DeviceSelector/skins/FlatDeviceSkin.cpp \
 	../DeviceSelector/skins/RackDeviceSkin.cpp \
 	../DeviceSelector/skins/MatrixDeviceSkin.cpp \
-	../Editor/helpers/CrashHandler.cpp \
+	../services/diagnostics/CrashHandler.cpp \
 	../services/app/QtAppBootstrap.cpp \
 	../Editor/helpers/PluginUiThreadBridge.cpp \
 	../services/audio/AudioFormatProbe.cpp \
@@ -76,7 +76,7 @@ HEADERS += \
 	../DeviceSelector/DisclosureHeader.h \
 	../DeviceSelector/SkinButton.h \
 	../DeviceSelector/skins/DeviceSkinPainter.h \
-	../Editor/helpers/CrashHandler.h \
+	../services/diagnostics/CrashHandler.h \
 	../services/app/QtAppBootstrap.h \
 	../Editor/helpers/PluginUiThreadBridge.h \
 	../services/audio/AudioFormatProbe.h \

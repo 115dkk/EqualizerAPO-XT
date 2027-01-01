@@ -17,7 +17,7 @@
     <ClCompile Include="VcRuntimeTests.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\Editor\helpers\CrashHandler.cpp">
+    <ClCompile Include="..\..\services\diagnostics\CrashHandler.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="EditorLogicTests.cpp">

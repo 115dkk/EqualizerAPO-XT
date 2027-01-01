@@ -4,7 +4,7 @@ SOURCES -= $$find(SOURCES, ^\.\./)
 HEADERS -= $$find(HEADERS, ^\.\./)
 SOURCES -= main.cpp EditorGates.cpp EditorGateArguments.cpp \
     $$find(SOURCES, ^gallery/) $$find(SOURCES, ^diagnostics/) \
-    helpers/CrashHandler.cpp helpers/FileDialogShellMenu.cpp \
+    ../services/diagnostics/CrashHandler.cpp helpers/FileDialogShellMenu.cpp \
     helpers/PanelFeedEngine.cpp helpers/PanelPreviewFeeder.cpp \
     helpers/PluginUiThreadBridge.cpp helpers/PluginLoadQueue.cpp \
     helpers/VstPanelCrashMarker.cpp helpers/VstChunkScan.cpp \

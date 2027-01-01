@@ -25,6 +25,7 @@
 #include "../services/registry/WindowsRegistry.h"
 #include "VoicemeeterClient.h"
 #include "services/logging/Logging.h"
+#include "services/diagnostics/CrashHandler.h"
 #include "../devices/VoicemeeterAPOInfo.h"
 
 #include "../devices/VoicemeeterDetection.h"
@@ -48,6 +49,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
 	_In_ LPWSTR lpCmdLine,
 	_In_ int nShowCmd)
 {
+	CrashHandler::install(L"VoicemeeterClient");
 	vector<wstring> outputs;
 	if (lpCmdLine[0] != 0)
 	{

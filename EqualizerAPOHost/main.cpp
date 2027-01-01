@@ -23,6 +23,7 @@
 #include "asio/StreamHost.h"
 #include "platform/windows/NamedPipeSecurity.h"
 #include "services/logging/Logging.h"
+#include "services/diagnostics/CrashHandler.h"
 #include "services/registry/WindowsRegistry.h"
 #include "vst/PluginResidency.h"
 #include "vst/PluginUiThread.h"
@@ -32,6 +33,7 @@
 
 int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int)
 {
+	CrashHandler::install(L"EqualizerAPOHost");
 	PluginResidency::keepLoadedForProcessLifetime(true);
 	Logging::useUserFile(L"EqualizerAPOHost.log", false, false, false);
 

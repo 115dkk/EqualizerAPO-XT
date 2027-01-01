@@ -76,7 +76,7 @@
 #include "dsp/FftwPlanningPolicy.h"
 #include "version.h"
 #include "services/app/QtAppBootstrap.h"
-#include "Editor/helpers/CrashHandler.h"
+#include "services/diagnostics/CrashHandler.h"
 #include "Editor/helpers/GUIHelper.h"
 #include "Editor/helpers/BackgroundProbe.h"
 #include "Editor/helpers/PluginLoadQueue.h"

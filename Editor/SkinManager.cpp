@@ -14,7 +14,7 @@
 #include <QWidget>
 
 #include "services/logging/Logging.h"
-#include "Editor/helpers/CrashHandler.h"
+#include "services/diagnostics/CrashHandler.h"
 #include "skins/ISkin.h"
 #include "skins/Skins.h"
 #include "Editor/skins/HeritageSkin.h"

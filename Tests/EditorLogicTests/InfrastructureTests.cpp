@@ -11,7 +11,7 @@
 #include <chrono>
 #include <future>
 #include <thread>
-#include "Editor/helpers/CrashHandler.h"
+#include "services/diagnostics/CrashHandler.h"
 #include "version.h"
 #include <stdexcept>
 
@@ -25,6 +25,7 @@
 #include <QFileInfo>
 #include <QLocale>
 #include <QObject>
+#include <QProcess>
 #include <QRegularExpression>
 #include <QTemporaryDir>
 
@@ -235,6 +236,26 @@ TEST_CASE(EditorLogicTests, testCrashBreadcrumbConcurrentWriters)
 	CrashHandler::copyBreadcrumb(snapshot);
 	expectEqual(QString::fromWCharArray(snapshot), QStringLiteral("opening file config.txt"),
 		QStringLiteral("snapshot records the complete last file action"));
+}
+
+TEST_CASE(EditorLogicTests, testUnhandledCrashLeavesLocalReport)
+{
+	QTemporaryDir local;
+	requireTrue(local.isValid(), "private child profile");
+	QProcess child;
+	auto environment = QProcessEnvironment::systemEnvironment();
+	environment.insert(QStringLiteral("LOCALAPPDATA"), local.path());
+	child.setProcessEnvironment(environment);
+	child.start(QCoreApplication::applicationFilePath(), {QStringLiteral("--crash-child")});
+	requireTrue(child.waitForFinished(), "crashing child exited");
+	const QDir crashes(local.filePath(QStringLiteral("EqualizerAPO/logs/crash")));
+	const auto reports = crashes.entryList({QStringLiteral("EqualizerAPOHost-*.txt")}, QDir::Files);
+	requireTrue(reports.size() == 1, "the host left one local crash report");
+	QFile report(crashes.filePath(reports.first()));
+	requireTrue(report.open(QIODevice::ReadOnly), "read crash report");
+	const auto bytes = report.readAll();
+	expectTrue(QString::fromUtf16(reinterpret_cast<const char16_t*>(bytes.constData()), bytes.size() / 2)
+		.contains(QStringLiteral("0xE0711001")), "the report identifies the child exception");
 }
 
 TEST_CASE(EditorLogicTests, testCrashArtifactNamesKeepEditorCompatibility)
