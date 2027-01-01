@@ -11,21 +11,21 @@
 
 namespace Skins
 {
+constexpr ISkin* (*implementations[])() = {studioSkin, minimalSkin, flatSkin, rackSkin, matrixSkin};
+static_assert(SkinIds::complete(implementations));
+
 QList<ISkin*> all()
 {
-#define SKIN(name, sheet) name##Skin(),
-	return { EAPO_SKIN_IDS(SKIN) };
-#undef SKIN
+	QList<ISkin*> result;
+	for (auto implementation : implementations)
+		result.append(implementation());
+	return result;
 }
 
 ISkin* byId(const QString& id)
 {
 	// Alias resolution and the studio fallback live in SkinThemeData so
 	// satellite tools resolve stored ids exactly like the Editor.
-	const QString resolved = SkinThemeData::resolveId(id);
-#define SKIN(name, sheet) if (resolved == QStringLiteral(#name)) return name##Skin();
-	EAPO_SKIN_IDS(SKIN)
-#undef SKIN
-	return studioSkin();
+	return implementations[SkinThemeData::indexOf(id)]();
 }
 }

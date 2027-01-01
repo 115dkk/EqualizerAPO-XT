@@ -20,17 +20,19 @@
 #include "Editor/skins/shared/SkinPaint.h"
 #include "services/app/SkinIds.h"
 
-#define DECLARE_PAINTER(name, sheet) const DeviceSkinPainter* name##DeviceSkinPainter();
-EAPO_SKIN_IDS(DECLARE_PAINTER)
-#undef DECLARE_PAINTER
+const DeviceSkinPainter* studioDeviceSkinPainter();
+const DeviceSkinPainter* minimalDeviceSkinPainter();
+const DeviceSkinPainter* flatDeviceSkinPainter();
+const DeviceSkinPainter* rackDeviceSkinPainter();
+const DeviceSkinPainter* matrixDeviceSkinPainter();
 
 const DeviceSkinPainter* DeviceSkinPainter::forSkin(const QString& skinId)
 {
-	const QString id = SkinThemeData::resolveId(skinId);
-#define PAINTER(name, sheet) if (id == QStringLiteral(#name)) return name##DeviceSkinPainter();
-	EAPO_SKIN_IDS(PAINTER)
-#undef PAINTER
-	return studioDeviceSkinPainter();
+	static constexpr const DeviceSkinPainter* (*painters[])() = {
+		studioDeviceSkinPainter, minimalDeviceSkinPainter, flatDeviceSkinPainter, rackDeviceSkinPainter, matrixDeviceSkinPainter
+	};
+	static_assert(SkinIds::complete(painters));
+	return painters[SkinThemeData::indexOf(skinId)]();
 }
 
 namespace

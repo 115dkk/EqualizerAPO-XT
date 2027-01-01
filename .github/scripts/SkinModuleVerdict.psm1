@@ -57,19 +57,15 @@ function Get-SkinModuleVerdict($Measurements) {
     }
 
     $rosterText = Get-SnapshotText $rosterPath
-    if (-not $rosterText.Contains('#define EAPO_SKIN_IDS(X)')) {
-        Add-Failure 'Could not locate EAPO_SKIN_IDS.'
-        $skinIds = @()
+    $table = [regex]::Match($rosterText, '(?s)constexpr\s+Entry\s+table\[\]\s*=\s*\{(?<rows>.*?)\};')
+    if (-not $table.Success) {
+        Add-Failure 'Could not locate SkinIds::table.'
     }
-    else {
-        $skinIds = @([regex]::Matches(
-            $rosterText,
-            '(?m)^\s*X\((?<id>\w+),') |
-            ForEach-Object { $_.Groups['id'].Value })
-    }
+    $entries = [regex]::Matches($table.Groups['rows'].Value, '\{\s*"(?<id>\w+)"\s*,\s*"(?<sheet>\w+)"\s*\}')
+    $skinIds = @($entries | ForEach-Object { $_.Groups['id'].Value })
 
     if ($skinIds.Count -eq 0) {
-        Add-Failure 'EAPO_SKIN_IDS did not yield any skin ids.'
+        Add-Failure 'SkinIds::table did not yield any skin ids.'
     }
 
     $moduleDirectories = @(Get-SnapshotChildren $skinRoot -Directory | Where-Object {
@@ -216,15 +212,11 @@ function Get-SkinModuleVerdict($Measurements) {
 
     $resourceText = (Get-SnapshotText $resourcePath).Replace('\', '/')
     $deviceResourceText = (Get-SnapshotText $deviceResourcePath).Replace('\', '/')
-    $qssAliases = @{
-        studio = @('studio_dark.qss', 'studio_light.qss')
-        minimal = @('precision_dark.qss', 'precision_light.qss')
-        flat = @('flat_dark.qss', 'flat_light.qss')
-        rack = @('rack_dark.qss', 'rack_light.qss')
-        matrix = @('matrix_dark.qss', 'matrix_light.qss')
-    }
-    foreach ($id in $qssAliases.Keys) {
-        foreach ($qss in $qssAliases[$id]) {
+    foreach ($skin in $entries) {
+        $id = $skin.Groups['id'].Value
+        $prefix = $skin.Groups['sheet'].Value
+        foreach ($mode in @('dark', 'light')) {
+            $qss = "${prefix}_${mode}.qss"
             $entry = "<file alias=`"skins/$qss`">skins/$id/qss/$qss</file>"
             if ($resourceText -notmatch [regex]::Escape($entry)) {
                 Add-Failure "Editor.qrc must preserve :/skins/$qss through '$entry'."

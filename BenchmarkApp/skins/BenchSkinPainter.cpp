@@ -12,17 +12,19 @@
 #include "Editor/skins/shared/SkinPaint.h"
 #include "services/app/SkinIds.h"
 
-#define DECLARE_PAINTER(name, sheet) const BenchSkinPainter* name##BenchSkinPainter();
-EAPO_SKIN_IDS(DECLARE_PAINTER)
-#undef DECLARE_PAINTER
+const BenchSkinPainter* studioBenchSkinPainter();
+const BenchSkinPainter* minimalBenchSkinPainter();
+const BenchSkinPainter* flatBenchSkinPainter();
+const BenchSkinPainter* rackBenchSkinPainter();
+const BenchSkinPainter* matrixBenchSkinPainter();
 
 const BenchSkinPainter* BenchSkinPainter::forSkin(const QString& skinId)
 {
-	const QString id = SkinThemeData::resolveId(skinId);
-#define PAINTER(name, sheet) if (id == QStringLiteral(#name)) return name##BenchSkinPainter();
-	EAPO_SKIN_IDS(PAINTER)
-#undef PAINTER
-	return studioBenchSkinPainter();
+	static constexpr const BenchSkinPainter* (*painters[])() = {
+		studioBenchSkinPainter, minimalBenchSkinPainter, flatBenchSkinPainter, rackBenchSkinPainter, matrixBenchSkinPainter
+	};
+	static_assert(SkinIds::complete(painters));
+	return painters[SkinThemeData::indexOf(skinId)]();
 }
 
 namespace

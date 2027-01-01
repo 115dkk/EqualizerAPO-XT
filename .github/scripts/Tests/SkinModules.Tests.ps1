@@ -14,7 +14,7 @@ BeforeAll {
     function New-SkinFixture {
         $script:root = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
         $ids = @('studio', 'minimal', 'flat', 'rack', 'matrix')
-        $roster = '#define EAPO_SKIN_IDS(X)'
+        $roster = 'inline constexpr Entry table[] = {'
         $project = ''; $editorQrc = ''; $deviceQrc = ''
         foreach ($id in $ids) {
             $stem = $id.Substring(0, 1).ToUpperInvariant() + $id.Substring(1) + 'Skin'
@@ -23,14 +23,14 @@ BeforeAll {
             Write-FixtureFile "Editor/skins/$id/$id.pri" ('HEADERS += $$PWD/' + $stem + '.h' + "`nSOURCES += " + '$$PWD/' + $stem + '.cpp')
             $project += "include(skins/$id/$id.pri)`n"
             $prefix = if ($id -eq 'minimal') { 'precision' } else { $id }
-            $roster += " \`nX($id, $prefix)"
+            $roster += "`n    {`"$id`", `"$prefix`"},"
             foreach ($mode in @('dark', 'light')) {
                 $qss = "${prefix}_${mode}.qss"
                 $editorQrc += "<file alias=`"skins/$qss`">skins/$id/qss/$qss</file>`n"
                 $deviceQrc += "<file alias=`"skins/$qss`">../Editor/skins/$id/qss/$qss</file>`n"
             }
         }
-        Write-FixtureFile 'services/app/SkinIds.h' $roster
+        Write-FixtureFile 'services/app/SkinIds.h' ($roster + "`n};")
         Write-FixtureFile 'Editor/Editor.pro' $project
         Write-FixtureFile 'Editor/Editor.qrc' $editorQrc
         Write-FixtureFile 'DeviceSelector/DeviceSelectorSkins.qrc' $deviceQrc
@@ -45,8 +45,8 @@ Describe 'Skin module gate on fixture trees' {
         $r.Text | Should -Match 'Skin module checks passed for 5 skins'
     }
     It 'rejects <Rule>' -ForEach @(
-        @{ Rule = 'missing roster'; Change = { Write-FixtureFile 'services/app/SkinIds.h' '// no roster' }; Message = 'Could not locate EAPO_SKIN_IDS' }
-        @{ Rule = 'empty roster'; Change = { Write-FixtureFile 'services/app/SkinIds.h' '#define EAPO_SKIN_IDS(X)' }; Message = 'did not yield any skin ids' }
+        @{ Rule = 'missing roster'; Change = { Write-FixtureFile 'services/app/SkinIds.h' '// no roster' }; Message = 'Could not locate SkinIds::table' }
+        @{ Rule = 'empty roster'; Change = { Write-FixtureFile 'services/app/SkinIds.h' 'inline constexpr Entry table[] = {};' }; Message = 'did not yield any skin ids' }
         @{ Rule = 'module mismatch'; Change = { Write-FixtureFile 'Editor/skins/extra/extra.pri' '// extra' }; Message = 'roster/module folder mismatch' }
         @{ Rule = 'missing folder'; Change = { Remove-Item (Join-Path $script:root 'Editor/skins/studio') -Recurse }; Message = "Skin 'studio' is missing" }
         @{ Rule = 'missing pri'; Change = { Remove-Item (Join-Path $script:root 'Editor/skins/studio/studio.pri') }; Message = 'is missing.*studio.pri' }
