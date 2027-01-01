@@ -18,8 +18,8 @@
              (the runner has no audio device), then saves the record and the
              impulse response. The record's peak output must be the sweep 6 dB
              down, and the impulse response must hold that gain. A build
-             whose link dropped the filter factories measures every
-             configuration as an empty one: the peak would be 0 dB.
+             that reads no command measures every configuration as an empty
+             one: the peak would be 0 dB.
 
     mcp      --mcp serves the same measurement to AI agents over stdin and
              stdout (Model Context Protocol). A client's exchange is played

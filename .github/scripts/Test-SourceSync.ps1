@@ -106,9 +106,9 @@ Write-Host "Editor.pro compiles all $sharedCount shared engine sources from Comm
 
 # audit #669 TD-132: android/engine/CMakeLists.txt is a third list of the
 # engine's sources, written by hand like Editor.pro's. A source added to
-# Common.vcxproj and forgotten there still builds everywhere; if it is a filter
-# factory that registers itself, its command is simply missing on Android and
-# Linux. So every Common source must be in the CMake list, or have its POSIX
+# Common.vcxproj and forgotten there builds on Windows, and the gap shows only
+# when something in the Android or Linux build refers to it. So every Common
+# source must be in the CMake list, or have its POSIX
 # counterpart there (XPosix.cpp or XUnix.cpp beside X.cpp, and SendRingPosix
 # for SendRingWin32), or be named below as Windows-only with the reason.
 # A key that ends in '/' covers the sources directly in that folder.

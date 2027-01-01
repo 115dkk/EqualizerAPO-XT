@@ -14,7 +14,7 @@ another by accident.
 | Install / uninstall orchestration | Return a `Result` enum | `services/install/ApoRegistration.h`, `services/install/ApoRegistration.cpp` |
 | VST plugin loading | Return `bool` | `vst/VSTPluginInstance.cpp`, `vst/VST2Instance.cpp`, `vst/VST3Instance.cpp` |
 | Aligned allocation (audio / real-time path) | Return `nullptr` and log | `runtime/memory/AlignedMemory.cpp` |
-| Configuration parsing | Report the line and keep loading | `filters/*Factory.cpp`, `ConfigLoadTrace.h` |
+| Configuration parsing | Report the line and keep loading | `filters/Read*.cpp`, `ConfigLoadTrace.h` |
 
 ## Why each layer differs
 
