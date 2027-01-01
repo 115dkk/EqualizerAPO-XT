@@ -12,8 +12,9 @@ param(
 $ErrorActionPreference = "Stop"
 Import-Module (Join-Path $PSScriptRoot "ReleaseAssets.psm1") -Force
 
+$release = $null
 if (-not $PSBoundParameters.ContainsKey("AssetNames")) {
-    $releaseJson = gh release view $Tag --repo $Repository --json assets,body,isPrerelease,isDraft 2>$null
+    $releaseJson = gh release view $Tag --repo $Repository --json assets,body,isPrerelease,isDraft 2>&1
     if ($LASTEXITCODE -eq 0) {
         $release = $releaseJson | ConvertFrom-Json
         $AssetNames = @($release.assets.name)
@@ -21,6 +22,10 @@ if (-not $PSBoundParameters.ContainsKey("AssetNames")) {
         $releaseExists = $true
     }
     else {
+        $message = ($releaseJson -join "`n").Trim()
+        if ($message -cne 'release not found') {
+            throw "gh release view $Tag failed ($LASTEXITCODE): $message"
+        }
         $global:LASTEXITCODE = 0
         $AssetNames = @()
         $ReleaseNotes = ""

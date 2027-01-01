@@ -1,5 +1,6 @@
 Describe "Publish-Release.ps1 resume planning" {
     BeforeAll {
+        $previousExitCode = $global:LASTEXITCODE
         $scriptPath = Join-Path $PSScriptRoot "..\Publish-Release.ps1"
         $manifestPath = Join-Path $PSScriptRoot "..\..\simd-variants.psd1"
         $channels = @((Import-PowerShellDataFile $manifestPath).Variants.Channel)
@@ -16,6 +17,8 @@ Describe "Publish-Release.ps1 resume planning" {
             $assets
         }
     }
+
+    AfterAll { $global:LASTEXITCODE = $previousExitCode }
 
     It "treats checksums plus notes and every channel as complete" {
         $plan = & $scriptPath -Repository owner/repo -Tag v9.9.9 -PackVersion 9.9.9 `
@@ -61,6 +64,18 @@ Describe "Publish-Release.ps1 resume planning" {
             -ReleaseNotes "" -PassThru
         $plan.Complete | Should -BeFalse
         $plan.NeedsNotes | Should -BeTrue
+    }
+
+    It "treats only release not found as absence" {
+        function gh {
+            $global:LASTEXITCODE = 1
+            Write-Error $problem -ErrorAction Continue
+        }
+        $problem = "release not found"
+        $invoke = { & $scriptPath -Repository owner/repo -Tag v9.9.9 -PackVersion 9.9.9 -PassThru }
+        (& $invoke).ReleaseExists | Should -BeFalse
+        $problem = "HTTP 403: access denied"
+        $invoke | Should -Throw "*HTTP 403*"
     }
 
     It "plans every phase for a new release" {
