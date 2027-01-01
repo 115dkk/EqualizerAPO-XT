@@ -329,6 +329,7 @@ set(HYBRID_CONV_TEST_SOURCES
     ${EAPO_ROOT}/Tests/HybridConvTests/ChannelCommandTests.cpp
     ${EAPO_ROOT}/Tests/HybridConvTests/CommonLogicTests.cpp
     ${EAPO_ROOT}/Tests/HybridConvTests/ConvolutionCommandTests.cpp
+    ${EAPO_ROOT}/Tests/HybridConvTests/IrRateConversionTests.cpp
     ${EAPO_ROOT}/Tests/HybridConvTests/MultiConvolutionTests.cpp
     ${EAPO_ROOT}/Tests/HybridConvTests/ParallelConvolutionTests.cpp
     ${EAPO_ROOT}/Tests/HybridConvTests/CopyCommandTests.cpp

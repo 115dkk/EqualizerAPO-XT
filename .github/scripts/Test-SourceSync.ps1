@@ -368,6 +368,44 @@ if ($uncompiledTests.Count -gt 0) {
 }
 Write-Host "The $suitesWithProject self-registering suites compile every test source in their folders."
 
+$portableSuites = @{
+  HybridConvTests = 'HYBRID_CONV_TEST_SOURCES'
+  EngineOrchestrationTests = 'ENGINE_ORCHESTRATION_TEST_SOURCES'
+}
+$windowsOnlyTests = @{
+  HybridConvTests = @(
+    'SubwooferRoutingVst3Tests.cpp', 'ConfigPathPolicyTests.cpp', 'LoudnessCorrectionCommandTests.cpp',
+    'VST3SpeakerMappingTests.cpp', 'VST3LifecycleTests.cpp', 'VstHostTests.cpp', 'Vst3HostTests.cpp',
+    'HostEditServerTests.cpp', 'HostPanelTests.cpp'
+  )
+  EngineOrchestrationTests = @(
+    'ApoFormatTests.cpp', 'AudioPathAllocationTests.cpp', 'ApoRegistrationTests.cpp', 'ChildApoTests.cpp',
+    'CheckLoadTests.cpp', 'ClaudePluginTests.cpp', 'EditReviewTests.cpp', 'ConfigCheckerTests.cpp',
+    'ConfigurationFileReaderTests.cpp', 'DeviceApoInfoTests.cpp', 'DevicePlanTests.cpp', 'DeviceTestPlanTests.cpp',
+    'DeviceTestReceiverTests.cpp', 'DeviceTestRunTests.cpp', 'DeviceVocabularyTests.cpp', 'EngineBeaconTests.cpp',
+    'TailBeaconTests.cpp', 'ProcessorFloorTests.cpp', 'CorePlacementTests.cpp', 'EngineOptionTests.cpp',
+    'EngineLifecycleTests.cpp', 'MeasurementRunTests.cpp', 'BenchmarkResultTests.cpp', 'MeasurementSessionTests.cpp',
+    'ImpulseResponseTests.cpp', 'InstallDiagnosticsTests.cpp', 'JudgedPathTests.cpp', 'NamedPipeSecurityTests.cpp',
+    'RegistryConformanceTests.cpp', 'RegistryTransactionTests.cpp', 'RuntimeUtilityTests.cpp', 'TextFileTests.cpp',
+    'SendRingTests.cpp', 'SendSeamTests.cpp', 'SendTests.cpp', 'SpatialCaptureTests.cpp', 'SpatialRenderTests.cpp',
+    'SpatialBeaconTests.cpp', 'SampleIoTests.cpp'
+  )
+}
+foreach ($suite in $portableSuites.Keys) {
+  $entries = $entriesByProject["Tests/$suite/$suite.vcxproj"]
+  if (-not $entries -or -not (Test-Path -LiteralPath $cmakePath)) { continue }
+  $list = $portableSuites[$suite]
+  $block = [regex]::Match($cmakeText, "(?s)\bset\s*\(\s*$list\b(.*?)\)").Groups[1].Value
+  # Only files in the suite itself are shared, not POSIX adapters or dependencies.
+  $portable = @([regex]::Matches($block, '\$\{EAPO_ROOT\}/Tests/' + $suite + '/([^/\s]+\.cpp)') |
+    ForEach-Object { $_.Groups[1].Value })
+  $windows = @($entries.Include | Where-Object { $_ -match '^[^/\\]+\.cpp$' })
+  $drift = Compare-Object $windows ($portable + $windowsOnlyTests[$suite]) -CaseSensitive
+  if ($drift) {
+    throw "$suite.vcxproj and $list plus Windows-only tests disagree: $($drift.InputObject -join ', ')"
+  }
+}
+
 # TECH_DEBT_AUDIT TD-72: the installation closure is listed three times. The
 # suites import services/install/InstallSources.props; the two Qt applications
 # list the same sources in their .pro files. Each application has to compile
