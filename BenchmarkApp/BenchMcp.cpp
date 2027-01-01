@@ -126,6 +126,8 @@ QJsonArray toolDefinitions()
 		{ "bufferFrames", frames } });
 	format["description"] = "Use this audio format instead of a device. Sample rate is in Hz.";
 	QJsonObject common{
+		// An assistant can measure a draft before saving it to the configuration folder.
+		// Any file the user who launched BenchmarkApp can read is therefore valid here.
 		{ "config", QJsonObject{ { "type", "string" }, { "description", "Configuration file path. Defaults to the installed config.txt." } } },
 		{ "device", QJsonObject{ { "type", "string" }, { "description", "GUID from list_devices. Defaults to the default playback device." } } },
 		{ "capture", QJsonObject{ { "type", "boolean" }, { "default", false }, { "description", "Select the recording entry for this GUID. Needs device." } } },
