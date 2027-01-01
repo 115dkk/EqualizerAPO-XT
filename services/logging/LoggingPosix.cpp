@@ -6,6 +6,7 @@
 
 #include "services/logging/Logging.h"
 
+#include <atomic>
 #include <cstdarg>
 #include <cstdlib>
 #include <cwchar>
@@ -19,15 +20,15 @@
 
 #include "text/WideString.h"
 
-std::atomic<bool> Logging::initialized{false};
-std::wstring Logging::logPath;
-std::atomic<bool> Logging::enableTrace{false};
-FILE* Logging::presetFP = nullptr;
-bool Logging::compact = false;
-bool Logging::useConsoleColors = false;
-
 namespace
 {
+std::atomic<bool> initialized{false};
+std::wstring logPath;
+std::atomic<bool> enableTrace{false};
+FILE* presetFP = nullptr;
+bool compact = false;
+bool useConsoleColors = false;
+
 std::mutex& logMutex()
 {
 	static std::mutex mutex;
@@ -173,7 +174,7 @@ void Logging::useFile(const std::wstring& path, bool trace, bool compactValue, b
 	initialized.store(true, std::memory_order_release);
 }
 
-bool Logging::useUserFile(const std::wstring& fileName, bool trace, bool compactValue, bool colors)
+bool Logging::useUserFile(const std::wstring& fileName, Rotation, bool trace, bool compactValue, bool colors)
 {
 	const std::wstring directory = userLogDirectory();
 	std::error_code error;

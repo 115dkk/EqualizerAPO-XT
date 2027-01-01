@@ -372,7 +372,7 @@ int main(int argc, char* argv[])
 	// and APO removal from devices. Otherwise hook messages can end up in
 	// %TEMP%\EqualizerAPO.log. Under elevation, both %LOCALAPPDATA% and
 	// %TEMP% belong to the elevated account.
-	QtAppBootstrap::startLogging(L"Editor.log", true);
+	QtAppBootstrap::startLogging(L"Editor.log", Logging::Rotation::AtStartup, true);
 
 	int hookResult = handleVelopackHook(argc, argv);
 	if (hookResult >= 0)

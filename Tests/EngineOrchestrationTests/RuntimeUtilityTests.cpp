@@ -243,7 +243,7 @@ TEST_CASE(EngineOrchestrationTests, testLogHelperUserDestination)
 	const std::wstring localRoot = testSubdirectory(L"LocalAppData");
 	SetEnvironmentVariableW(L"LOCALAPPDATA", localRoot.c_str());
 
-	harness.expect(Logging::useUserFile(L"Editor.log", true, false, false),
+	harness.expect(Logging::useUserFile(L"Editor.log", Logging::Rotation::AtStartup, true, false, false),
 		"user logger creates its product log directory");
 	LogFStatic(L"user destination");
 	const std::wstring path = localRoot + L"\\EqualizerAPO\\logs\\Editor.log";
@@ -274,9 +274,10 @@ TEST_CASE(EngineOrchestrationTests, testGuiLogsRotateOnlyAboveFourMiBAtStartup)
 		SetEnvironmentVariableW(L"LOCALAPPDATA", previous.empty() ? nullptr : previous.c_str());
 	};
 	constexpr std::streamoff limit = 4 * 1024 * 1024;
-	for (const auto* name : {L"Editor.log", L"DeviceSelector.log"})
+	for (const auto rotation : {Logging::Rotation::Keep, Logging::Rotation::AtStartup})
 	{
-		harness.require(Logging::useUserFile(name, true, true, false), "rotation fixture directory created");
+		const auto* name = L"RotationFixture.log";
+		harness.require(Logging::useUserFile(name, rotation, true, true, false), "rotation fixture directory created");
 		const auto path = Logging::currentPath();
 		const auto backup = path + L".1";
 		for (const std::streamoff size : {limit, limit + 1})
@@ -290,16 +291,17 @@ TEST_CASE(EngineOrchestrationTests, testGuiLogsRotateOnlyAboveFourMiBAtStartup)
 				std::ofstream oldBackup(backup, std::ios::binary | std::ios::trunc);
 				oldBackup << "old";
 			}
-			harness.require(Logging::useUserFile(name, true, true, false), "GUI logging restarts");
+			harness.require(Logging::useUserFile(name, rotation, true, true, false), "GUI logging restarts");
+			const bool rotated = rotation == Logging::Rotation::AtStartup && size > limit;
 			std::ifstream old(backup, std::ios::binary | std::ios::ate);
-			harness.expectEqual(static_cast<std::streamoff>(old.tellg()), size > limit ? size : std::streamoff(3),
+			harness.expectEqual(static_cast<std::streamoff>(old.tellg()), rotated ? size : std::streamoff(3),
 				"startup replaces one backup only when the log exceeds 4 MiB");
 			old.close();
 			LogFStatic(L"new session");
 			std::ifstream current(path, std::ios::binary | std::ios::ate);
 			const auto currentSize = static_cast<std::streamoff>(current.tellg());
-			harness.expect(size > limit ? currentSize < 128 : currentSize > limit,
-				"oversized log starts fresh; exact-limit log is kept");
+			harness.expect(rotated ? currentSize < 128 : currentSize > limit,
+				"only a caller requesting rotation starts an oversized log fresh");
 			current.close();
 			DeleteFileW(path.c_str());
 			DeleteFileW(backup.c_str());

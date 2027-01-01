@@ -58,7 +58,7 @@
 #include "BenchWindow.h"
 #include "services/diagnostics/CrashHandler.h"
 #include "Editor/helpers/PluginUiThreadBridge.h"
-#include "filters/FilterFactoryRegistry.h"
+#include "filters/ConfigCommands.h"
 #include "DeviceSelector/DeviceCaption.h"
 #include "services/app/QtAppBootstrap.h"
 #include "services/logging/Logging.h"
@@ -70,9 +70,8 @@ namespace
 {
 bool filtersAvailable()
 {
-	// A build that lost the filter factories would measure every
-	// configuration as an empty one and call it fine.
-	if (FilterFactoryRegistry::knownConfigCommands().empty())
+	// An empty table would measure every configuration as an empty one.
+	if (config::knownConfigCommands().empty())
 	{
 		fprintf(stderr, "BenchmarkApp: no filter is linked in, so nothing can be measured\n");
 		return false;
@@ -230,7 +229,7 @@ int main(int argc, char* argv[])
 	}
 	CrashHandler::install(L"BenchmarkApp");
 	// The engine's messages and Qt's warnings go to the app's own file.
-	QtAppBootstrap::startLogging(L"BenchmarkApp.log", false);
+	QtAppBootstrap::startLogging(L"BenchmarkApp.log", Logging::Rotation::Keep, false);
 	// Qt's plug-ins ship in a qt folder beside the executable.
 	QtAppBootstrap::addExecutableRelativePluginPath();
 

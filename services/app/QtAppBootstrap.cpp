@@ -80,9 +80,9 @@ void installMessageHandler()
 		previousMessageHandler = previous;
 }
 
-void startLogging(const wchar_t* fileName, bool enableTrace)
+void startLogging(const wchar_t* fileName, Logging::Rotation rotation, bool enableTrace)
 {
-	if (!Logging::useUserFile(fileName, enableTrace, false, false))
+	if (!Logging::useUserFile(fileName, rotation, enableTrace, false, false))
 		Logging::useDefaultApoLog();
 	installMessageHandler();
 }

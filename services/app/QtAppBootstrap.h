@@ -20,6 +20,7 @@
 #pragma once
 
 #include <QLocale>
+#include "services/logging/Logging.h"
 #include "services/registry/RegistryPaths.h"
 #include <QString>
 
@@ -54,7 +55,7 @@ void addExecutableRelativePluginPath(bool restricted = false);
 void installMessageHandler();
 
 // Select the satellite application's log before installing the Qt handler.
-void startLogging(const wchar_t* fileName, bool enableTrace);
+void startLogging(const wchar_t* fileName, Logging::Rotation rotation, bool enableTrace);
 
 // The skin the user picked in the Editor (registry interface/skin +
 // interface/dark; both default to the Editor's own defaults, so a machine

@@ -400,7 +400,7 @@ int main(int argc, char* argv[])
 
 	// Set up logging before handling any commands. DeviceSelector installs
 	// the APO on endpoints, so Editor.log cannot diagnose those failures.
-	QtAppBootstrap::startLogging(L"DeviceSelector.log", true);
+	QtAppBootstrap::startLogging(L"DeviceSelector.log", Logging::Rotation::AtStartup, true);
 
 	// Shared bootstrap: anchors the plugin path (a security concern for this
 	// elevated process) and, below, applies the language the user picked in

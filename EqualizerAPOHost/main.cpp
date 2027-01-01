@@ -35,7 +35,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int)
 {
 	CrashHandler::install(L"EqualizerAPOHost");
 	PluginResidency::keepLoadedForProcessLifetime(true);
-	Logging::useUserFile(L"EqualizerAPOHost.log", false, false, false);
+	Logging::useUserFile(L"EqualizerAPOHost.log", Logging::Rotation::Keep, false, false, false);
 
 	int argc = 0;
 	wchar_t** argv = CommandLineToArgvW(GetCommandLineW(), &argc);
