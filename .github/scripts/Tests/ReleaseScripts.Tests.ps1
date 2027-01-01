@@ -49,6 +49,12 @@ Describe "Get-PreviousInstallerAsset.ps1" {
         ($global:PrevInstFake.Calls | Where-Object { $_ -like "git diff*" }) | Should -Match "v1.9.0 abc123 .*Installer release platform/windows"
     }
 
+    It "uploads a reused installer with its public filename and the new tag" {
+        & "$PSScriptRoot/../Publish-Installer.ps1" -Repository owner/repo -Tag v2.0.0 `
+            -ReleaseSha abc123 -WorkspaceRoot $TestDrive
+        $global:PrevInstFake.Calls[-1] | Should -BeLike "gh release upload v2.0.0 *\EqualizerAPO-XT-Setup.exe --clobber --repo owner/repo"
+    }
+
     It "builds fresh when an input changed" {
         $global:PrevInstFake.DiffExit = 1
         $decision = Invoke-Decision $script:Output

@@ -58,13 +58,8 @@ mkdir -p "$cache" "$work" "$prefix"
 rm -f "$stamp"
 if [[ -z "${EAPO_VST_AUDIO_SOURCE:-}" ]]; then
     archive="$cache/vst-audio-$VST_AUDIO_COMMIT.tar.gz"
-    if [[ ! -f "$archive" ]]; then
-        curl --fail --location --retry 3 --user-agent 'EqualizerAPO-XT-dependency-fetcher' \
-            --output "$archive.part" "$VST_AUDIO_URL"
-        mv "$archive.part" "$archive"
-    fi
-    actual=$(sha256sum "$archive" | cut -d' ' -f1)
-    [[ "$actual" == "$VST_AUDIO_SHA256" ]] || { echo "SHA-256 mismatch for vst-audio archive" >&2; exit 1; }
+    . "$script_dir/fetch.sh"
+    fetch "${archive##*/}" "$VST_AUDIO_URL" "$VST_AUDIO_SHA256"
     mkdir -p "$source_dir"
     tar -xzf "$archive" -C "$source_dir" --strip-components=1
 fi
