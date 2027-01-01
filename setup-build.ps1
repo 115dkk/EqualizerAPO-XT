@@ -126,7 +126,7 @@ PowerShell or Developer Command Prompt (msbuild on PATH) in $workspace and run:
   .\.github\scripts\Build-QtApps.ps1 -WorkspaceRoot "$workspace" -Platform $($plan.Platform) -SimdVariant $($plan.Simd)
 
 Build-Solution.ps1 builds every MSBuild project and runs the runtime suites;
-Build-QtApps.ps1 builds the Editor and DeviceSelector with qmake.
+Build-QtApps.ps1 builds Editor, DeviceSelector and BenchmarkApp with qmake.
 "@
 } else {
     Write-Host "`n=== Setup Incomplete ===" -ForegroundColor Red

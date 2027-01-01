@@ -38,6 +38,6 @@
 
 ## 주의할 점
 
-Qt 앱(Editor, DeviceSelector)은 `.vcxproj`가 없고 qmake로만 빌드합니다. `EqualizerAPO.sln`에는 MSBuild 프로젝트만 있습니다. 두 `.pro` 파일은 x64 빌드에서 `EAPO_SIMD_FLAGS`(또는 SSE2 기준선의 `EAPO_SIMD_BASELINE=1`)가 없으면 qmake 단계에서 실패하며, `.github/scripts/Build-QtApps.ps1`이 변형에 맞는 값을 매니페스트에서 읽어 넘깁니다.
+Qt 앱 세 개(Editor, DeviceSelector, BenchmarkApp)는 qmake로만 빌드합니다. `EqualizerAPO.sln`에는 MSBuild 프로젝트만 있습니다. BenchmarkApp이 `Common.lib`와 `SubwooferRoutingCore.lib`를 링크하므로 `Build-Solution.ps1`을 먼저 실행하십시오. x64 빌드에는 `EAPO_SIMD_FLAGS`(SSE2는 `EAPO_SIMD_BASELINE=1`)가 필요합니다. `.github/scripts/Build-QtApps.ps1`이 매니페스트에서 변형에 맞는 값을 읽어 qmake에 전달합니다.
 
 받은 의존성은 Release 구성용입니다. 엔진을 쓰는 프로젝트의 Debug 구성은 이 라이브러리로 링크되지 않습니다(`EngineConsumer.props`에 적힌 결정입니다).
