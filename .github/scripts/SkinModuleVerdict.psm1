@@ -19,7 +19,7 @@ function Get-SkinModuleMeasurements([string] $RepositoryRoot) {
             }
         }
     }
-    foreach ($relative in @('Editor/Editor.pro', 'Editor/Editor.qrc', 'DeviceSelector/DeviceSelectorSkins.qrc')) {
+    foreach ($relative in @('Editor/Editor.pro', 'Editor/Editor.qrc', 'DeviceSelector/DeviceSelectorSkins.qrc', 'services/app/SkinIds.h')) {
         $path = Join-Path $RepositoryRoot $relative
         $files[$path] = [pscustomobject]@{ FullName = $path; Name = [IO.Path]::GetFileName($path); Extension = [IO.Path]::GetExtension($path); Parent = [IO.Path]::GetDirectoryName($path); Text = [IO.File]::ReadAllText($path) }
     }
@@ -42,7 +42,7 @@ function Get-SkinModuleVerdict($Measurements) {
     }
 
     $skinRoot = Join-Path $repositoryRoot 'Editor\skins'
-    $themeDataPath = Join-Path $skinRoot 'SkinThemeData.cpp'
+    $rosterPath = Join-Path $repositoryRoot 'services/app/SkinIds.h'
     $editorProjectPath = Join-Path $repositoryRoot 'Editor\Editor.pro'
     $resourcePath = Join-Path $repositoryRoot 'Editor\Editor.qrc'
     $deviceResourcePath = Join-Path $repositoryRoot 'DeviceSelector\DeviceSelectorSkins.qrc'
@@ -56,23 +56,20 @@ function Get-SkinModuleVerdict($Measurements) {
         return $Path.Replace('\', '/').TrimStart([char[]]@('.', '/'))
     }
 
-    $themeData = Get-SnapshotText $themeDataPath
-    $rosterStart = $themeData.IndexOf('const QVector<SkinEntry>& roster()')
-    $rosterEnd = if ($rosterStart -ge 0) { $themeData.IndexOf('QStringList ids()', $rosterStart) } else { -1 }
-    if ($rosterStart -lt 0 -or $rosterEnd -lt 0) {
-        Add-Failure 'Could not locate SkinThemeData::roster().'
+    $rosterText = Get-SnapshotText $rosterPath
+    if (-not $rosterText.Contains('#define EAPO_SKIN_IDS(X)')) {
+        Add-Failure 'Could not locate EAPO_SKIN_IDS.'
         $skinIds = @()
     }
     else {
-        $rosterText = $themeData.Substring($rosterStart, $rosterEnd - $rosterStart)
         $skinIds = @([regex]::Matches(
             $rosterText,
-            '\{\s*QStringLiteral\("(?<id>[^"]+)"\),\s*QStringLiteral\("') |
+            '(?m)^\s*X\((?<id>\w+),') |
             ForEach-Object { $_.Groups['id'].Value })
     }
 
     if ($skinIds.Count -eq 0) {
-        Add-Failure 'SkinThemeData::roster() did not yield any skin ids.'
+        Add-Failure 'EAPO_SKIN_IDS did not yield any skin ids.'
     }
 
     $moduleDirectories = @(Get-SnapshotChildren $skinRoot -Directory | Where-Object {

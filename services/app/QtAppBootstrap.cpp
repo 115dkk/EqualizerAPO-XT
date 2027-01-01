@@ -18,7 +18,6 @@
 */
 
 #include <string>
-#include "platform/windows/WindowsPath.h"
 #include "services/registry/RegistryPaths.h"
 #include "services/settings/EditorSettings.h"
 
@@ -29,10 +28,12 @@
 #include <QTranslator>
 
 #include "Editor/skins/SkinThemeData.h"
-#include "services/registry/WindowsRegistry.h"
+#include "QtAppBootstrap.h"
+
+#ifdef Q_OS_WIN
+#include "platform/windows/WindowsPath.h"
 #include "services/logging/Logging.h"
 #include "services/logging/TaggedLogger.h"
-#include "QtAppBootstrap.h"
 
 namespace
 {
@@ -124,11 +125,20 @@ void applyEditorTheme(QApplication& app, void (*setHeritageTheme)(),
 	enableCaption(!settings.value(QLatin1String(EditorSettings::Keys::NativeTitleBar), false).toBool());
 }
 
+}
+#endif
+
+namespace QtAppBootstrap
+{
 void applyUserLocale()
 {
 	QSettings settings = EditorSettings::openStore();
 	QVariant languageValue = settings.value(QLatin1String(EditorSettings::Keys::Language));
-	if (languageValue.isValid())
+	if (languageValue.isValid()
+#ifndef Q_OS_WIN
+		&& !languageValue.toString().isEmpty()
+#endif
+	)
 		QLocale::setDefault(QLocale(languageValue.toString()));
 	else
 		QLocale::setDefault(QLocale::system());

@@ -38,6 +38,7 @@
 #include "Editor/widgets/EditableValueText.h"
 #include "Editor/widgets/cards/FileReferenceController.h"
 #include "runtime/memory/AlignedMemory.h"
+#include "runtime/lifetime/ScopeExit.h"
 #include "runtime/concurrency/ShutdownSequence.h"
 
 TEST_CASE(EditorLogicTests, testEditorCheckRunRecognizesEverySupportedFlagSpelling)
@@ -313,8 +314,16 @@ TEST_CASE(EditorLogicTests, testTheSkinRosterIsTheOneList)
 		"a registry that stored the Stock Flat skin under its old id still opens it");
 	expectTrue(SkinThemeData::entry(QStringLiteral("soft")).id == QStringLiteral("flat"),
 		"and gets that skin's sheet and tokens, not Studio's");
+	static std::atomic<int> warnings = 0;
+	const auto previous = qInstallMessageHandler([](QtMsgType type, const QMessageLogContext&, const QString& message) {
+		if (type == QtWarningMsg && message.contains(QStringLiteral("no such skin")))
+			++warnings;
+	});
+	SCOPE_EXIT { qInstallMessageHandler(previous); };
 	expectTrue(SkinThemeData::resolveId(QStringLiteral("no such skin")) == roster.first().id,
 		"an unknown id falls back to the first entry rather than producing no skin at all");
+	SkinThemeData::entry(QStringLiteral("no such skin"));
+	expectEqual(warnings.load(), 1, "an unknown id is logged once with its original name");
 }
 
 TEST_CASE(EditorLogicTests, testSkinTokensCarryExplicitMode)

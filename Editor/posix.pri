@@ -14,6 +14,7 @@ HEADERS -= EditorGateArguments.h helpers/PluginLoadQueue.h helpers/PluginUiThrea
     widgets/cards/VSTPluginSession.h guis/VSTPluginFilterGUIDialog.h
 
 SOURCES += mainUnix.cpp helpers/EditorDeviceProviderUnix.cpp \
+    ../services/app/QtAppBootstrap.cpp ../services/app/EditorStartup.cpp \
     MainWindowParts/MainWindow.Unix.cpp widgets/cards/VstCardBackendUnavailable.cpp \
     ../platform/qt/TintedIcon.cpp
 HEADERS += helpers/EditorDeviceProvider.h helpers/EditorSettingsStore.h

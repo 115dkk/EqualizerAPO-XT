@@ -50,7 +50,6 @@
 #include "EditorGateArguments.h"
 #include "EditorGates.h"
 #include "MainWindow.h"
-#include "SkinManager.h"
 #include "import/LegacyMigration.h"
 #include "vst/PluginResidency.h"
 #include "services/logging/Logging.h"
@@ -77,7 +76,6 @@
 #include "version.h"
 #include "services/app/QtAppBootstrap.h"
 #include "services/diagnostics/CrashHandler.h"
-#include "Editor/helpers/GUIHelper.h"
 #include "Editor/helpers/BackgroundProbe.h"
 #include "Editor/helpers/PluginLoadQueue.h"
 #include "Editor/helpers/PluginUiThreadBridge.h"
@@ -374,9 +372,7 @@ int main(int argc, char* argv[])
 	// and APO removal from devices. Otherwise hook messages can end up in
 	// %TEMP%\EqualizerAPO.log. Under elevation, both %LOCALAPPDATA% and
 	// %TEMP% belong to the elevated account.
-	if (!Logging::useUserFile(L"Editor.log", true, false, false))
-		Logging::useDefaultApoLog();
-	QtAppBootstrap::installMessageHandler();
+	QtAppBootstrap::startLogging(L"Editor.log", true);
 
 	int hookResult = handleVelopackHook(argc, argv);
 	if (hookResult >= 0)
@@ -584,22 +580,9 @@ int main(int argc, char* argv[])
 		}
 
 		QSettings settings = EditorSettings::openStore();
-		if (legacyEditorMode)
-		{
-			SkinManager::instance()->applyHeritage();
-		}
-		else
-		{
-			const EditorSettings::SkinChoice choice = EditorSettings::readSkinChoice(settings, GUIHelper::isSystemDarkMode());
-			// applySkin also derives the application palette from the tokens.
-			SkinManager::instance()->applySkin(choice.id, choice.dark);
-		}
-
-		QtAppBootstrap::applyUserLocale();
-
 		QTranslator qtTranslator;
 		QTranslator editorTranslator;
-		QtAppBootstrap::installTranslators(application, QStringLiteral("Editor"), qtTranslator, editorTranslator);
+		QtAppBootstrap::startEditor(application, settings, legacyEditorMode, qtTranslator, editorTranslator);
 
 		// HKLM ConfigPath, else the stable XT config root, else the working
 		// directory: the same rule the file dialog's sidebar uses.

@@ -10,10 +10,9 @@
 #include <QTranslator>
 #include "MainWindow.h"
 #include "CustomStyle.h"
-#include "SkinManager.h"
+#include "services/app/QtAppBootstrap.h"
 #include "skins/SkinThemeData.h"
 #include "helpers/EditorSettingsStore.h"
-#include "helpers/GUIHelper.h"
 #include "helpers/PointSizeDpi.h"
 #include "helpers/SpinBoxEditFieldFix.h"
 #include "helpers/BackgroundProbe.h"
@@ -106,23 +105,14 @@ int main(int argc, char* argv[])
 		QSettings settings = EditorSettings::openStore();
 		const bool legacy = EditorSettings::adoptListMode(settings) == EditorSettings::ListMode::LegacyEditor;
 		SpinBoxEditFieldFix::installIfAffected(application);
-		if (legacy)
-			SkinManager::instance()->applyHeritage();
-		else
+		if (!legacy)
 		{
 			application.setStyle(new CustomStyle(QStyleFactory::create(QStringLiteral("Fusion"))));
 			SkinThemeData::registerBundledFonts(true);
-			const auto choice = EditorSettings::readSkinChoice(settings, GUIHelper::isSystemDarkMode());
-			SkinManager::instance()->applySkin(choice.id, choice.dark);
 		}
-		const QString language = settings.value(QLatin1String(EditorSettings::Keys::Language)).toString();
-		QLocale::setDefault(language.isEmpty() ? QLocale::system() : QLocale(language));
 		QTranslator qtTranslator;
 		QTranslator editorTranslator;
-		if (qtTranslator.load(QLocale(), QStringLiteral("qtbase"), QStringLiteral("_"), QStringLiteral(":/translations")))
-			application.installTranslator(&qtTranslator);
-		if (editorTranslator.load(QLocale(), QStringLiteral("Editor"), QStringLiteral("_"), QStringLiteral(":/translations")))
-			application.installTranslator(&editorTranslator);
+		QtAppBootstrap::startEditor(application, settings, legacy, qtTranslator, editorTranslator);
 		const QDir configDir(EditorSettingsStore::configDirectory());
 		MainWindow window(configDir, nullptr);
 		window.show();

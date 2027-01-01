@@ -11,6 +11,10 @@
 */
 
 #include "SkinThemeData.h"
+#include "services/app/SkinIds.h"
+
+#include <mutex>
+#include <set>
 
 #include <QApplication>
 #include <QColor>
@@ -390,13 +394,9 @@ const QVector<SkinEntry>& roster()
 	// Display order. Studio is first, and that is load-bearing twice over: it is
 	// the default skin and it is what an unknown id falls back to.
 	static const QVector<SkinEntry> entries = {
-		{ QStringLiteral("studio"), QStringLiteral("studio"), &studioTokens },
-		// The minimal skin's sheets are precision_light.qss / precision_dark.qss;
-		// the name predates the skin's rename and the files were left alone.
-		{ QStringLiteral("minimal"), QStringLiteral("precision"), &minimalTokens },
-		{ QStringLiteral("flat"), QStringLiteral("flat"), &flatTokens },
-		{ QStringLiteral("rack"), QStringLiteral("rack"), &rackTokens },
-		{ QStringLiteral("matrix"), QStringLiteral("matrix"), &matrixTokens },
+#define SKIN_ENTRY(name, sheet) { QStringLiteral(#name), QStringLiteral(#sheet), &name##Tokens },
+		EAPO_SKIN_IDS(SKIN_ENTRY)
+#undef SKIN_ENTRY
 	};
 	return entries;
 }
@@ -441,6 +441,14 @@ QString resolveId(const QString& id)
 		if (skin.id == id)
 			return id;
 	}
+	{
+		static std::mutex mutex;
+		static std::set<QString> reported;
+		const std::lock_guard lock(mutex);
+		if (!reported.insert(id).second)
+			return roster().first().id;
+	}
+	qWarning("Unknown skin \"%s\"; using Studio", qUtf8Printable(id));
 	return roster().first().id;
 }
 

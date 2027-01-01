@@ -10,24 +10,18 @@
 #include <cmath>
 
 #include "Editor/skins/shared/SkinPaint.h"
+#include "services/app/SkinIds.h"
 
-const BenchSkinPainter* studioBenchSkinPainter();
-const BenchSkinPainter* minimalBenchSkinPainter();
-const BenchSkinPainter* flatBenchSkinPainter();
-const BenchSkinPainter* rackBenchSkinPainter();
-const BenchSkinPainter* matrixBenchSkinPainter();
+#define DECLARE_PAINTER(name, sheet) const BenchSkinPainter* name##BenchSkinPainter();
+EAPO_SKIN_IDS(DECLARE_PAINTER)
+#undef DECLARE_PAINTER
 
 const BenchSkinPainter* BenchSkinPainter::forSkin(const QString& skinId)
 {
 	const QString id = SkinThemeData::resolveId(skinId);
-	if (id == QStringLiteral("minimal"))
-		return minimalBenchSkinPainter();
-	if (id == QStringLiteral("flat"))
-		return flatBenchSkinPainter();
-	if (id == QStringLiteral("rack"))
-		return rackBenchSkinPainter();
-	if (id == QStringLiteral("matrix"))
-		return matrixBenchSkinPainter();
+#define PAINTER(name, sheet) if (id == QStringLiteral(#name)) return name##BenchSkinPainter();
+	EAPO_SKIN_IDS(PAINTER)
+#undef PAINTER
 	return studioBenchSkinPainter();
 }
 

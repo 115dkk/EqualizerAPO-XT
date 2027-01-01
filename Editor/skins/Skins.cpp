@@ -7,43 +7,15 @@
 #include "Skins.h"
 #include "shared/SkinSupport.h"
 #include "SkinThemeData.h"
-#include "services/logging/Logging.h"
-
-namespace
-{
-// SkinThemeData::roster() defines the ids and their order. Return nullptr
-// for a missing implementation so Skins::all() can report the id instead
-// of silently substituting Studio.
-ISkin* implementationFor(const QString& id)
-{
-	if (id == QStringLiteral("studio"))
-		return studioSkin();
-	if (id == QStringLiteral("minimal"))
-		return minimalSkin();
-	if (id == QStringLiteral("flat"))
-		return flatSkin();
-	if (id == QStringLiteral("rack"))
-		return rackSkin();
-	if (id == QStringLiteral("matrix"))
-		return matrixSkin();
-	return nullptr;
-}
-}
+#include "services/app/SkinIds.h"
 
 namespace Skins
 {
 QList<ISkin*> all()
 {
-	QList<ISkin*> result;
-	for (const QString& id : SkinThemeData::ids())
-	{
-		ISkin* skin = implementationFor(id);
-		if (skin != nullptr)
-			result.append(skin);
-		else
-			LogFStatic(L"skin \"%s\" is in the roster but has no ISkin implementation", id.toStdWString().c_str());
-	}
-	return result;
+#define SKIN(name, sheet) name##Skin(),
+	return { EAPO_SKIN_IDS(SKIN) };
+#undef SKIN
 }
 
 ISkin* byId(const QString& id)
@@ -51,7 +23,9 @@ ISkin* byId(const QString& id)
 	// Alias resolution and the studio fallback live in SkinThemeData so
 	// satellite tools resolve stored ids exactly like the Editor.
 	const QString resolved = SkinThemeData::resolveId(id);
-	ISkin* skin = implementationFor(resolved);
-	return skin != nullptr ? skin : studioSkin();
+#define SKIN(name, sheet) if (resolved == QStringLiteral(#name)) return name##Skin();
+	EAPO_SKIN_IDS(SKIN)
+#undef SKIN
+	return studioSkin();
 }
 }
