@@ -388,7 +388,7 @@ $windowsOnlyTests = @{
     'ImpulseResponseTests.cpp', 'InstallDiagnosticsTests.cpp', 'JudgedPathTests.cpp', 'NamedPipeSecurityTests.cpp',
     'RegistryConformanceTests.cpp', 'RegistryTransactionTests.cpp', 'RuntimeUtilityTests.cpp', 'TextFileTests.cpp',
     'SendRingTests.cpp', 'SendSeamTests.cpp', 'SendTests.cpp', 'SpatialCaptureTests.cpp', 'SpatialRenderTests.cpp',
-    'SpatialBeaconTests.cpp', 'SampleIoTests.cpp'
+    'SpatialBeaconTests.cpp', 'SampleIoTests.cpp', 'VoicemeeterTests.cpp'
   )
 }
 foreach ($suite in $portableSuites.Keys) {

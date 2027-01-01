@@ -101,6 +101,8 @@
     <ClCompile Include="EngineOptionTests.cpp" />
     <ClCompile Include="EngineLifecycleTests.cpp" />
     <ClCompile Include="EngineOrchestrationTests.cpp" />
+    <ClCompile Include="VoicemeeterTests.cpp" />
+    <ClCompile Include="..\..\VoicemeeterClient\OutputBuffer.cpp" />
     <ClCompile Include="EngineRoutingTests.cpp" />
     <ClCompile Include="DitherEngineTests.cpp" />
     <ClCompile Include="SilentChannelEngineTests.cpp" />

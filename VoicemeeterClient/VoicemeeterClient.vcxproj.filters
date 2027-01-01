@@ -2,6 +2,7 @@
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
     <ClInclude Include="VoicemeeterClient.h" />
+    <ClInclude Include="OutputBuffer.h" />
     <ClInclude Include="..\stdafx.h" />
     <ClInclude Include="resource.h" />
     <ClInclude Include="..\runtime\memory\AlignedMemory.h">
@@ -14,6 +15,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="VoicemeeterClient.cpp" />
+    <ClCompile Include="OutputBuffer.cpp" />
     <ClCompile Include="..\services\diagnostics\CrashHandler.cpp" />
     <ClCompile Include="..\stdafx.cpp" />
   </ItemGroup>
