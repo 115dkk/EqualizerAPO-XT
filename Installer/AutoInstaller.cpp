@@ -668,7 +668,6 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, LPWSTR, int)
     const bool detectOnly = argv && hasFlag(argc, argv.get(), L"--detect-only");
     const bool silent = argv && hasFlag(argc, argv.get(), L"--silent");
     const wchar_t* outPath = argv ? flagValue(argc, argv.get(), L"--out") : nullptr;
-    const wchar_t* uiShotDir = argv ? flagValue(argc, argv.get(), L"--ui-shot") : nullptr;
 
     if (detectOnly)
     {
@@ -677,13 +676,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, LPWSTR, int)
         return reportDetection(channel, downloadUrl(channel), outPath, index);
     }
 
-    // COM is for WIC (--ui-shot) and shell handoffs; the install flow itself
-    // no longer needs it.
+    // Shell handoffs need a COM apartment.
     winutil::ComApartment apartment(COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
-
-    // Renders the window states as PNGs - the review evidence for UI changes.
-    if (uiShotDir != nullptr)
-        return InstallerUi::InstallerWindow::renderShots(uiShotDir) ? 0 : 1;
 
     wchar_t temp[MAX_PATH] = {};
     const DWORD tempLength = GetTempPathW(MAX_PATH, temp);

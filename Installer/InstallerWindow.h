@@ -6,7 +6,7 @@
 	The installer's window: a fixed-size, dark, Direct2D/DirectWrite-drawn
 	surface that renders the InstallerUi::Model as a four-step timeline with
 	a real progress bar and an in-window error panel. Everything it uses
-	ships with Windows (d2d1, dwrite, windowscodecs, dwmapi), so the
+	ships with Windows (d2d1, dwrite, dwmapi), so the
 	installer stays a single dependency-free binary.
 
 	Threading contract: create() and runMessageLoop() run on the main
@@ -53,8 +53,6 @@ enum ExitCode
 	kExitVerifyFailed = 4
 };
 
-// The DirectWrite formats one render pass needs; shared between the live
-// window and the --ui-shot offscreen renderer.
 struct TextFormats
 {
 	winutil::ComPtr<IDWriteTextFormat> title;
@@ -92,11 +90,6 @@ public:
 	// it. 0 is a failure: the window stays (or comes back) with the error
 	// panel until the user closes it or uses the panel's buttons.
 	void finish(unsigned closeDelayMs);
-
-	// Renders the fixed preview states as PNGs into outDir (--ui-shot).
-	// The caller must have initialized COM (WIC). Returns false when any
-	// state failed to render or save.
-	static bool renderShots(const std::wstring& outDir);
 
 private:
 	// DIP rectangle mirror so the header stays free of Direct2D types.
