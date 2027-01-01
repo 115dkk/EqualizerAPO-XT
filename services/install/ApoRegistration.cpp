@@ -42,7 +42,6 @@
 #include "services/registry/WindowsRegistry.h"
 #include "services/windows/AudioServiceNames.h"
 #include "services/windows/WindowsService.h"
-#include "services/windows/AudioServiceNames.h"
 #include "services/shell/StartMenuShortcuts.h"
 #include "services/install/ComSelfRegistration.h"
 #include "platform/windows/GuidText.h"

@@ -14,8 +14,10 @@
 #include <windows.h>
 
 #include "platform/windows/Win32Resource.h"
+#include "platform/windows/WindowsPath.h"
 #include "services/logging/TaggedLogger.h"
 
+#include <filesystem>
 #include <limits>
 
 namespace
@@ -23,10 +25,7 @@ namespace
 constexpr logging::TaggedLogger logLine(L"UpdateLeftovers");
 constexpr ULONGLONG kFileTimeTicksPerSecond = 10000000;
 
-bool isPathSeparator(wchar_t ch)
-{
-	return ch == L'\\' || ch == L'/';
-}
+using pathutil::joinPath;
 
 bool isAsciiAlphaNumeric(wchar_t ch)
 {
@@ -74,58 +73,13 @@ std::wstring absolutePath(const std::wstring& path)
 
 std::wstring trimTrailingSeparators(std::wstring path)
 {
-	while (path.size() > 1 && isPathSeparator(path.back()))
+	while (path.size() > 1 && (path.ends_with(L'\\') || path.ends_with(L'/')))
 	{
 		if (path.size() == 3 && path[1] == L':')
 			break;
 		path.pop_back();
 	}
 	return path;
-}
-
-std::wstring joinPath(const std::wstring& parent, std::wstring_view child)
-{
-	if (parent.empty())
-		return std::wstring(child);
-	std::wstring result = parent;
-	if (!isPathSeparator(result.back()))
-		result.push_back(L'\\');
-	result.append(child);
-	return result;
-}
-
-std::wstring leafName(const std::wstring& path)
-{
-	const size_t separator = path.find_last_of(L"\\/");
-	if (separator == std::wstring::npos)
-		return path;
-	if (separator + 1 == path.size())
-		return std::wstring();
-	return path.substr(separator + 1);
-}
-
-std::wstring parentPath(const std::wstring& path)
-{
-	const size_t separator = path.find_last_of(L"\\/");
-	if (separator == std::wstring::npos)
-		return std::wstring();
-	if (separator == 2 && path.size() >= 3 && path[1] == L':')
-		return path.substr(0, 3);
-	return path.substr(0, separator);
-}
-
-bool isDirectory(const std::wstring& path)
-{
-	const DWORD attributes = GetFileAttributesW(path.c_str());
-	return attributes != INVALID_FILE_ATTRIBUTES
-		&& (attributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
-}
-
-bool isFile(const std::wstring& path)
-{
-	const DWORD attributes = GetFileAttributesW(path.c_str());
-	return attributes != INVALID_FILE_ATTRIBUTES
-		&& (attributes & FILE_ATTRIBUTE_DIRECTORY) == 0;
 }
 
 ULONGLONG fileTimeValue(const FILETIME& value)
@@ -196,8 +150,8 @@ void forEachEntry(const std::wstring& directory, Function&& function)
 
 bool hasRollbackShape(const std::wstring& path)
 {
-	return isFile(joinPath(path, L"Update.exe"))
-		|| isDirectory(joinPath(path, L"current"));
+	return pathutil::fileExists(joinPath(path, L"Update.exe"))
+		|| pathutil::directoryExists(joinPath(path, L"current"));
 }
 
 void findTempEntries(const std::wstring& root, const FILETIME& now,
@@ -220,8 +174,9 @@ void findTempEntries(const std::wstring& root, const FILETIME& now,
 void findRollbackRoots(const std::wstring& root, const FILETIME& now,
 	std::chrono::seconds minimumAge, std::vector<std::wstring>& result)
 {
-	const std::wstring rootLeaf = leafName(root);
-	const std::wstring rootParent = parentPath(root);
+	const std::filesystem::path path(root);
+	const std::wstring rootLeaf = path.filename().native();
+	const std::wstring rootParent = path.parent_path().native();
 	if (rootLeaf.empty() || rootParent.empty())
 		return;
 	forEachEntry(rootParent, [&](const WIN32_FIND_DATAW& data) {
@@ -332,8 +287,10 @@ bool pathIsGone(const std::wstring& path)
 
 bool isRollbackPath(const std::wstring& root, const std::wstring& candidate)
 {
-	return equalsIgnoreCase(parentPath(root), parentPath(candidate))
-		&& UpdateLeftovers::isRollbackRootName(leafName(root), leafName(candidate));
+	const std::filesystem::path install(root);
+	const std::filesystem::path rollback(candidate);
+	return equalsIgnoreCase(install.parent_path().native(), rollback.parent_path().native())
+		&& UpdateLeftovers::isRollbackRootName(install.filename().native(), rollback.filename().native());
 }
 }
 
@@ -361,7 +318,7 @@ std::vector<std::wstring> UpdateLeftovers::find(const std::wstring& installRoot,
 {
 	std::vector<std::wstring> result;
 	const std::wstring root = trimTrailingSeparators(absolutePath(installRoot));
-	if (root.empty() || !isDirectory(root) || !isFile(joinPath(root, L"Update.exe")))
+	if (root.empty() || !pathutil::directoryExists(root) || !pathutil::fileExists(joinPath(root, L"Update.exe")))
 		return result;
 
 	FILETIME now{};
