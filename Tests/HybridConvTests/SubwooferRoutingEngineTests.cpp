@@ -20,7 +20,7 @@
 #include <windows.h>
 
 #include "engine/FilterEngine.h"
-#include "filters/FilterFactoryRegistry.h"
+#include "filters/ConfigCommands.h"
 #include "SubwooferRouting/Preset.h"
 #include "SubwooferRouting/StateCodec.h"
 #include "SubwooferRouting/State.h"
@@ -354,12 +354,12 @@ private:
 TEST_CASE(SubwooferRoutingEngineTests, testCommandRecognition)
 {
 	harness.expectTrue(
-		FilterFactoryRegistry::canonicalCommand(L"SubwooferRouting")
+		config::canonicalCommand(L"SubwooferRouting")
 			== std::wstring(L"SubwooferRouting"),
 		"SubwooferRouting must resolve to its canonical engine command");
 
 	const std::set<std::wstring>& commands =
-		FilterFactoryRegistry::knownConfigCommands();
+		config::knownConfigCommands();
 	harness.expectTrue(
 		commands.find(L"SubwooferRouting") != commands.end(),
 		"knownConfigCommands must contain SubwooferRouting");

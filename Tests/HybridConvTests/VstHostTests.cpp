@@ -54,7 +54,8 @@
 #include "vst/InstanceBringUp.h"
 #include "filters/VSTPluginCommand.h"
 #include "filters/VSTPluginFilter.h"
-#include "filters/VSTPluginFilterFactory.h"
+#include "engine/FilterEngine.h"
+#include "filters/ConfigReaders.h"
 #include "filters/loudnessCorrection/VolumeController.h"
 #include "Tests/TestDirectory.h"
 #include "Editor/helpers/VstPanelCall.h"
@@ -340,9 +341,10 @@ TEST_CASE(VstHostTests, onlyTheSameFileAndStateAreSkippedAfterAFault)
 	harness.require(CopyFileW((exeDirectory() + L"\\TestVst2Plugin.dll").c_str(), path.c_str(), FALSE) != FALSE,
 		"a private VST2 fixture can be replaced between loads");
 	const auto load = [&](const wstring& name, const wstring& state, bool fault, bool skipped = false) {
-		VSTPluginFilterFactory factory;
+		FilterEngine engine;
 		wstring command = L"VSTPlugin", parameters = L"Library \"" + name + L"\"" + state;
-		auto line = factory.createFilter(L"quarantine.txt", command, parameters);
+		ConfigLine input{engine, L"quarantine.txt", command, parameters};
+		auto line = config::readVSTPlugin(input);
 		harness.require(line.filters.size() == 1, "a quarantined plug-in keeps its filter");
 		if (skipped)
 			harness.expectTrue(GetModuleHandleW(name.c_str()) == nullptr, "quarantine skips loading the DLL itself");
@@ -944,12 +946,13 @@ TEST_CASE(VstHostTests, testProcessLifetimeResidency)
 	copyResidencyTestPlugin(dllPath, residentPath, "copy the process-resident test plugin");
 
 	{
-		VSTPluginFilterFactory factory;
+		FilterEngine engine;
 		wstring command = L"VSTPlugin";
 		wstring parameters = L"Library \"" + unloadPath + L"\"";
-		FilterVector filters = factory.createFilter(L"test-vst-unload.txt", command, parameters).filters;
+		ConfigLine input{engine, L"test-vst-unload.txt", command, parameters};
+		FilterVector filters = config::readVSTPlugin(input).filters;
 		harness.requireEqual(filters.size(), (size_t)1,
-			"the factory creates a filter while process-lifetime retention is off");
+			"the reader creates a filter while process-lifetime retention is off");
 		harness.require(GetModuleHandleW(unloadPath.c_str()) != nullptr,
 			"the unload-policy test module is loaded while its filter exists");
 	}
@@ -961,12 +964,13 @@ TEST_CASE(VstHostTests, testProcessLifetimeResidency)
 	PluginResidency::keepLoadedForProcessLifetime(true);
 	HMODULE loadedModule = nullptr;
 	{
-		VSTPluginFilterFactory factory;
+		FilterEngine engine;
 		wstring command = L"VSTPlugin";
 		wstring parameters = L"Library \"" + residentPath + L"\"";
-		FilterVector filters = factory.createFilter(L"test-vst-resident.txt", command, parameters).filters;
+		ConfigLine input{engine, L"test-vst-resident.txt", command, parameters};
+		FilterVector filters = config::readVSTPlugin(input).filters;
 		harness.requireEqual(filters.size(), (size_t)1,
-			"the factory creates a filter while process-lifetime retention is on");
+			"the reader creates a filter while process-lifetime retention is on");
 		loadedModule = GetModuleHandleW(residentPath.c_str());
 		harness.require(loadedModule != nullptr,
 			"the resident test module is loaded while its filter exists");
@@ -1084,11 +1088,12 @@ TEST_CASE(VstHostTests, testVst2IgnoresBusContract)
 	const wstring dir = exeDirectory();
 	const wstring dllPath = dir + L"\\TestVst2Plugin.dll";
 	{
-		VSTPluginFilterFactory factory;
+		FilterEngine engine;
 		wstring busCommand = L"VSTPlugin";
 		wstring busParameters = L"Library \"" + dllPath
 			+ L"\" Input Stereo Output 7.1";
-		FilterVector accepted = factory.createFilter(L"test-vst2-layout-ignore.txt", busCommand, busParameters).filters;
+		ConfigLine busLine{engine, L"test-vst2-layout-ignore.txt", busCommand, busParameters};
+		FilterVector accepted = config::readVSTPlugin(busLine).filters;
 		harness.expectEqual(accepted.size(), (size_t)1,
 			"VSTPlugin accepts Input/Output syntax for a loaded VST2 module");
 		if (!accepted.empty())

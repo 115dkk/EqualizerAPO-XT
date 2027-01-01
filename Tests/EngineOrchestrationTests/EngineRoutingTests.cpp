@@ -21,7 +21,7 @@
 
 #include "audio/io/SndfileRAII.h"
 #include "engine/ConfigLoadTrace.h"
-#include "filters/EffectFilterFactory.h"
+#include "filters/ConfigReaders.h"
 #include "Tests/WavFixtures.h"
 
 #include "EngineOrchestrationTestSupport.h"
@@ -208,10 +208,9 @@ TEST_CASE(EngineOrchestrationTests, harmonicsRunsOnlyDuringPlaybackAndDoesNotFre
 		FilterEngine engine;
 		engine.setAnalysisMode(analysis);
 		initializeEngine(engine, 48000, 2, 256, config);
-		EffectFilterFactory factory;
-		factory.initialize(&engine);
 		std::wstring command = L"Harmonics", parameters = L"Amount=100% From=0Hz";
-		const auto result = factory.createFilter(config, command, parameters);
+		ConfigLine input{engine, config, command, parameters};
+		const auto result = config::readEffect(input);
 		harness.expect(result.kind == (analysis ? LineOutcome::Kind::Consumed : LineOutcome::Kind::Produced)
 			&& result.filters.empty() == analysis, "analysis consumes the command without installing a filter");
 		const auto output = processDcBlock(engine, 0.25f, 0.25f, 256);

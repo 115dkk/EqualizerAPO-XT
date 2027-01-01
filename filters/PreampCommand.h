@@ -22,12 +22,12 @@
 #include <string>
 
 // Plain, Qt-free description of a parsed "Preamp:" config line. It holds the
-// user-facing dB value plus the two distinctions PreampFilterFactory::createFilter
+// user-facing dB value plus the two distinctions config::readPreamp
 // makes when turning the line into an engine filter:
 //   - valid  : the parameter parsed as "<number> dB". A malformed parameter
-//              leaves valid == false (the factory logs the warning).
+//              leaves valid == false (the reader reports the problem).
 //   - noOp   : the parameter was valid but the gain rounds to 0 dB, which the
-//              factory deliberately skips so the chain has no PreampFilter for it.
+//              reader deliberately skips so the chain has no PreampFilter for it.
 // With both flags a PreampCommand fully determines whether createFilter emits a
 // PreampFilter and with which gain.
 struct PreampCommand
@@ -43,7 +43,7 @@ struct PreampCommand
 		PreampCommand& out);
 
 	// Serializes this PreampCommand back into the canonical "<dB> dB" parameter
-	// string, the same form PreampFilterGUI::store() emits and that the factory
+	// string, the same form PreampFilterGUI::store() emits and that the reader
 	// parser accepts. Qt-free so both the Editor GUI and the round-trip tests can
 	// share it. The dB value is formatted with %g (six significant digits, trailing
 	// zeros stripped), matching what QString::arg(double) produces for these values.

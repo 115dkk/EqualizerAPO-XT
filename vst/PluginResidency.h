@@ -17,7 +17,7 @@
 	last filter that used it, which happens whenever a stream ends and its
 	pipeline is torn down, so the next stream start paid the whole load again.
 	With the policy on, the engine's plugin load site
-	(VSTPluginFilterFactory) hands each loaded library to a registry that is
+	(config::readVSTPlugin) hands each loaded library to a registry that is
 	never emptied: the first load still costs what it costs, and every later
 	stream start reuses the module.
 

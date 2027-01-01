@@ -19,7 +19,7 @@
 #include "Editor/widgets/routing/IRoutingRenderer.h"
 #include "Editor/widgets/FilterRowGuiPolicy.h"
 #include "filters/ExpressionCommand.h"
-#include "filters/FilterFactoryRegistry.h"
+#include "filters/ConfigCommands.h"
 
 #include "EditorLogicTestSupport.h"
 
@@ -76,15 +76,8 @@ TEST_CASE(EditorLogicTests, testCardEditsKeepSwitchedOffLinesOff)
 
 TEST_CASE(EditorLogicTests, testFilterCardDescriptors)
 {
-	// Every classification below runs through FilterCardModel::canonicalCommand,
-	// which asks the engine's registry. The registry is filled by file-scope
-	// statics in the *FilterFactory translation units, which nothing here
-	// references by name - that is why this project links Common.lib whole
-	// (/WHOLEARCHIVE) instead of on demand. Gate on the vocabulary so a
-	// dropped factory object shows up as one clear failure instead of thirty
-	// badge mismatches on cards that all fell back to raw text.
-	harness.require(!FilterFactoryRegistry::knownConfigCommands().empty(),
-		"knownConfigCommands() is empty; no filter factory translation unit is linked into this test binary");
+	// An empty command table would turn every card into raw text.
+	harness.require(!config::knownConfigCommands().empty(), "the engine command table is not empty");
 
 	// Raw-exposure cleanup round 2: the header summary never echoes or
 	// paraphrases a recognized command's parameters (a VSTPlugin header used

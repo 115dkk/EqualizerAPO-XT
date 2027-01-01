@@ -9,7 +9,7 @@
 	crossfeed with factors, summands, dB factors, constant values and virtual
 	channels - parse to the expected std::vector<Assignment> (the type a
 	CopyFilter is built from), that malformed chunks are dropped
-	exactly as the engine factory drops them, and that serializing a parsed set
+	exactly as the engine reader drops them, and that serializing a parsed set
 	of assignments reproduces the canonical parameter string so that
 	serialize(parse(line)) round-trips.
 
@@ -110,7 +110,7 @@ TEST_CASE(CopyCommandTests, testConstantValue)
 TEST_CASE(CopyCommandTests, testMalformedChunkDropped)
 {
 	// A token with no '=' is not an assignment and is dropped, matching the
-	// engine factory; the well-formed assignments around it survive.
+	// engine reader; the well-formed assignments around it survive.
 	vector<Assignment> assignments = parseCopyAssignments(L"L=R garbage C=C");
 	harness.requireEqual(assignments.size(), (size_t)2, "malformed chunk is dropped");
 	harness.expectTrue(assignments[0].targetChannel == L"L", "surviving target L");

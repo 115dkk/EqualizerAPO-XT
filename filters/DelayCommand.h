@@ -22,12 +22,12 @@
 #include <string>
 
 // Plain, Qt-free description of a parsed "Delay:" config line. It holds exactly
-// the two user-facing parameters that DelayFilterFactory::createFilter feeds
+// the two user-facing parameters that config::readDelay feeds
 // into the DelayFilter constructor (the delay amount and whether it is given in
 // milliseconds rather than samples), so a DelayCommand fully determines the
 // engine filter without going through a throwaway DelayFilter instance.
 //
-// The engine (DelayFilterFactory) and the Editor GUI share one parse routine
+// The engine and the Editor GUI share one parse routine
 // that fills this struct.
 struct DelayCommand
 {
@@ -52,7 +52,7 @@ struct DelayCommand
 	std::wstring serialize() const;
 
 	// Parses the "<delay> ms|samples" parameter text (decimal comma tolerated).
-	// Accepts a zero delay: DelayFilterFactory applies the engine's no-op gate,
+	// Accepts a zero delay: config::readDelay applies the engine's no-op gate,
 	// while the Editor GUIs parse here directly so a written "Delay: 0 ms" still
 	// opens its editor instead of dropping the row to the raw body.
 	static bool parse(const std::wstring& parameters, DelayCommand& out);

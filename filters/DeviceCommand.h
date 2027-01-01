@@ -23,7 +23,7 @@
 #include <vector>
 
 // Single owner of the "Device:" config-line grammar and its matching rules,
-// shared by the engine factory and the Editor GUI. The parameter string is a
+// shared by the engine reader and the Editor GUI. The parameter string is a
 // list of patterns separated by ';'; each pattern is a list of words separated
 // by spaces. A device matches when every word of any one pattern occurs in its
 // device string (case-insensitive); the single word "all" matches every device.

@@ -96,7 +96,7 @@
     <ClCompile Include="ExpressionCommandTests.cpp" />
     <ClCompile Include="EffectCommandTests.cpp" />
     <ClCompile Include="EffectFilterTests.cpp" />
-    <ClCompile Include="FilterFactoryRegistryTests.cpp" />
+    <ClCompile Include="ConfigCommandsTests.cpp" />
     <ClCompile Include="GraphicEQCommandTests.cpp" />
     <ClCompile Include="HilbertVelvetTests.cpp" />
     <ClCompile Include="DitherTests.cpp" />

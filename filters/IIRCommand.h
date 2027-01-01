@@ -24,9 +24,9 @@
 
 // Plain description of a parsed "Filter:" IIR config line ("ON IIR Order N
 // Coefficients b0 .. bN a0 .. aN"). It holds exactly what
-// IIRFilterFactory::createFilter feeds into the IIRFilter constructor.
+// config::readIIR feeds into the IIRFilter constructor.
 //
-// The codec owns parsing and serialization; the factory maps a parse reason to
+// The codec owns parsing and serialization; the reader maps a parse reason to
 // a Malformed LineOutcome.
 struct IIRCommand
 {

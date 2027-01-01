@@ -95,13 +95,12 @@ if ($offenders.Count -gt 0) {
 Write-Host "No per-project EnableEnhancedInstructionSet literals outside Directory.Build.props."
 
 # Audit #348 D2/TD-28/TD-33: the engine link contract - Common.lib and its
-# companions, /WHOLEARCHIVE, the *_LIB defaults and MUP_USE_WIDE_STRING - is
+# companions, the *_LIB defaults and MUP_USE_WIDE_STRING - is
 # written once, in EngineConsumer.props (the test suites reach it through
 # Tests/Tests.props). Hand copies in project files had drifted: the ARM64
-# Benchmark shipped without /WHOLEARCHIVE and the ARM64 APO without the
-# muparserx define. Fail on any copy outside comments. Common.vcxproj is the
-# one exception, because it builds the library the contract links.
-$contractLiterals = @('Common.lib', 'WHOLEARCHIVE', 'MUP_USE_WIDE_STRING', '_LIB Condition=')
+# APO shipped without the muparserx define. Fail on any copy outside comments.
+# Common.vcxproj is the one exception: it builds the library the contract links.
+$contractLiterals = @('Common.lib', 'MUP_USE_WIDE_STRING', '_LIB Condition=')
 $contractOffenders = @()
 foreach ($project in $projectFiles) {
   if ($project.Name -eq 'Common.vcxproj') { continue }

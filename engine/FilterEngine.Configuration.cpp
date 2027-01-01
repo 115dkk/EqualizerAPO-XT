@@ -39,11 +39,8 @@
 #include "ConfigurationFileReader.h"
 #include "FilterSetupFailure.h"
 #include "FilterEngine.h"
-// The individual filter factories self-register via REGISTER_FILTER_FACTORY, and
-// every consumer links Common.lib with /WHOLEARCHIVE, which forces each factory
-// translation unit into the link without the engine naming or including it. So
-// only the registry facade is needed here, not the 15 factory headers.
-#include "filters/FilterFactoryRegistry.h"
+#include "filters/ConfigReaders.h"
+#include "filters/StageCommand.h"
 
 using std::exception;
 using std::lock_guard;
@@ -240,7 +237,7 @@ bool FilterEngine::loadConfigWithPublishPermit(const wstring& customPath)
 	reportHostBlockTiming(L"since the previous configuration load");
 	timer.start();
 
-	// The factories build through the engine's load session. Move the previous
+	// The readers build through the engine's load session. Move the previous
 	// idle session aside so the whole load is transactional: any exception
 	// discards the partial filters/channel routing and restores registry
 	// watches, while the active configuration remains untouched. Audit #250
@@ -270,7 +267,7 @@ bool FilterEngine::loadConfigWithPublishPermit(const wstring& customPath)
 		// power plan and thread placement alone unless their setup asks.
 		// Test executables build engines with the real host kinds; they set
 		// EAPO_XT_TEST_NO_CPU_OPTIONS, which their child processes inherit.
-		// audit #669 TD-148: these two are applied here, before the factories
+		// audit #669 TD-148: these two are applied here, before the readers
 		// run, and a load that fails afterwards does not put them back. That
 		// is deliberate. They come from the registry, not from the
 		// configuration text: the user set them for the machine, and they
@@ -308,13 +305,8 @@ bool FilterEngine::loadConfigWithPublishPermit(const wstring& customPath)
 		processorFloorTiming.store(static_cast<bool>(processorFloorLease), std::memory_order_relaxed);
 #endif
 
-		for (auto it = factories.cbegin(); it != factories.cend(); it++)
-		{
-			IFilterFactory* factory = it->get();
-			FilterVector newFilters = factory->startOfConfiguration();
-			if (!newFilters.empty())
-				addFilters(move(newFilters));
-		}
+		setGate(ConfigGateKind::Stage, StageCommand::matchesByDefault(preMix, capture, postMixInstalled));
+		links.beginLoad(*this);
 
 		// A missing root still means an empty configuration. Any other open error
 		// leaves the running configuration unchanged (audit #566 TD-83).
@@ -327,13 +319,11 @@ bool FilterEngine::loadConfigWithPublishPermit(const wstring& customPath)
 				"could not open the root configuration file");
 		}
 
-		for (auto it = factories.cbegin(); it != factories.cend(); it++)
-		{
-			IFilterFactory* factory = it->get();
-			FilterVector newFilters = factory->endOfConfiguration();
-			if (!newFilters.empty())
-				addFilters(move(newFilters));
-		}
+		if (onLoadCommit)
+			deferUntilConfigurationCommit([this] {onLoadCommit(load.readFile);});
+		addFilters(links.finishLoad(*this));
+		if (load.dither)
+			addFilters(config::finishDither(*this, *load.dither));
 
 		if (isCheckLoad())
 		{
@@ -517,6 +507,7 @@ void FilterEngine::loadConfigStream(const wstring& path, stringstream inputStrea
 		load.filesBeingChecked.push_back(path);
 
 	auto restoreIncludeFrame = [&]() {
+		--load.includeDepth;
 		load.routing.setCurrentChannelNames(move(savedChannelNames));
 		load.gates = move(savedGates);
 		load.traceFile = move(savedTraceFile);
@@ -528,13 +519,8 @@ void FilterEngine::loadConfigStream(const wstring& path, stringstream inputStrea
 
 	try
 	{
-		for (auto it = factories.cbegin(); it != factories.cend(); it++)
-		{
-			IFilterFactory* factory = it->get();
-			FilterVector newFilters = factory->startOfFile(path);
-			if (!newFilters.empty())
-				addFilters(move(newFilters));
-		}
+		load.readFile = true;
+		++load.includeDepth;
 
 		const vector<wstring> decodedLines = ConfigurationFileReader::decodeLines(inputStream);
 		std::shared_ptr<const vector<wstring>> checkedChannelNames;
@@ -583,14 +569,12 @@ void FilterEngine::loadConfigStream(const wstring& path, stringstream inputStrea
 				}
 			};
 
-			// Factories may normalize parameters in place before returning NotMine;
-			// later factories deliberately receive that rewritten text. The engine
-			// alone enforces gates at the same boundaries as the historical factory
-			// order and records every executable line it stops (audit #467 TD-45).
-			for (auto it = factories.cbegin(); it != factories.cend(); it++)
+			// Readers may normalize parameters in place before returning NotMine.
+			// Only the engine enforces gates and records skipped lines (audit #467 TD-45).
+			ConfigLine input{*this, path, key, value};
+			for (const ConfigCommand& command : commands)
 			{
-				IFilterFactory* factory = it->get();
-				if (!isCheckLoad() && !load.gates.allows(factory->gateBoundary()))
+				if (!isCheckLoad() && !load.gates.allows(command.gate))
 				{
 					if (!key.empty() && key[0] != L'#')
 					{
@@ -604,7 +588,7 @@ void FilterEngine::loadConfigStream(const wstring& path, stringstream inputStrea
 				LineOutcome outcome = LineOutcome::notMine();
 				try
 				{
-					outcome = factory->createFilter(path, key, value);
+					outcome = command.read(input);
 				}
 				catch (const FilterSetupFailure&)
 				{
@@ -613,7 +597,7 @@ void FilterEngine::loadConfigStream(const wstring& path, stringstream inputStrea
 				catch (const exception& e)
 				{
 					// Stamped like reportParseError's log line, so an exception
-					// escaping a factory is as locatable as a parse error
+					// escaping a reader is as locatable as a parse error
 					// (audit #275 TD-03).
 					reportParseError(key, text::fromUtf8(e.what()));
 				}
@@ -622,7 +606,7 @@ void FilterEngine::loadConfigStream(const wstring& path, stringstream inputStrea
 				takeUnsetVariables();
 				if (outcome.kind == LineOutcome::Kind::NotMine)
 				{
-					// What the next factory receives; the one that takes the line may
+					// What the next reader receives; the one that takes the line may
 					// go on to cut it up.
 					if (reportsLine)
 						facts.parameters = value;
@@ -643,14 +627,6 @@ void FilterEngine::loadConfigStream(const wstring& path, stringstream inputStrea
 					: ConfigLineFacts::Outcome::Unclaimed;
 				traceSink->addLine(facts);
 			}
-		}
-
-		for (auto it = factories.cbegin(); it != factories.cend(); it++)
-		{
-			IFilterFactory* factory = it->get();
-			FilterVector newFilters = factory->endOfFile(path);
-			if (!newFilters.empty())
-				addFilters(move(newFilters));
 		}
 
 		for (const int line : load.gates.unclosedIfLines())

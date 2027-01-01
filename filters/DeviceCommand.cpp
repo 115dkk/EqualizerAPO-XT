@@ -34,8 +34,7 @@ bool DeviceCommand::matches(const wstring& deviceString) const
 	static const wregex regexGuid(L"\\{[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\\}");
 	wstring deviceStringNoGuid = regex_replace(deviceString, regexGuid, L"");
 
-	// Matching loop preserved from the engine factory: every word of a pattern
-	// must occur for the pattern to match; the first matching pattern wins.
+	// Every word must occur; the first matching pattern wins.
 	bool matches = false;
 
 	for (unsigned i = 0; i < patterns.size(); i++)
@@ -93,8 +92,7 @@ DeviceCommand DeviceCommand::fromPattern(const wstring& pattern)
 {
 	DeviceCommand result;
 
-	// Tokenizer preserved from the engine factory: split on spaces and
-	// semicolons, dropping empty words and empty patterns.
+	// Split on spaces and semicolons, dropping empty words and empty patterns.
 	wstring value = text::trim(pattern) + L";";
 
 	vector<wstring> currentList;

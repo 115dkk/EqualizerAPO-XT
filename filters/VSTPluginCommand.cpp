@@ -167,8 +167,8 @@ wstring serializeState(const wstring& chunkData, const std::unordered_map<wstrin
 
 VSTPluginCommand VSTPluginCommand::parse(const wstring& parameters)
 {
-	// The engine factory and the Editor GUI share this grammar; only the
-	// factory loads the binary.
+	// The engine reader and the Editor GUI share this grammar; only the
+	// reader loads the binary.
 	VSTPluginCommand cmd;
 	const vector<wstring> parts = text::splitQuoted(parameters, L' ');
 	bool sawInputKey = false;

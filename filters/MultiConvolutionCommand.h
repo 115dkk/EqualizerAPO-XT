@@ -22,7 +22,7 @@
 #include <vector>
 
 // Single owner of the "MultiConvolution:" config-line grammar, shared by the
-// engine factory and the Editor GUI. Two forms are accepted:
+// engine reader and the Editor GUI. Two forms are accepted:
 //
 //   MultiConvolution: <target>=<summand>[+<summand>...] [<target>=... ...] <path>
 //   MultiConvolution: <target> <path>                        (simple form)

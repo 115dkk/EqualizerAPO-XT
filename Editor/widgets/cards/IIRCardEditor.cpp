@@ -14,7 +14,6 @@
 #include "Editor/widgets/FlowLayout.h"
 #include "Editor/widgets/ValueScrubBox.h"
 #include "filters/IIRCommand.h"
-#include "filters/IIRFilterFactory.h"
 
 namespace
 {

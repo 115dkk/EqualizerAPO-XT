@@ -44,8 +44,7 @@ bool ChannelCommand::parse(const std::wstring& command, const std::wstring& para
 
 	out.channels.clear();
 
-	// Tokenizer preserved from the engine factory: split on whitespace and
-	// commas, upper-case every selector.
+	// Split on whitespace and commas, upper-case every selector.
 	std::wstring value = parameters + L" ";
 	std::wstring currentWord;
 	for (unsigned i = 0; i < value.length(); i++)

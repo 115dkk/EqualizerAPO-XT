@@ -14,7 +14,7 @@
 #include "filters/CopyCommand.h"
 #include "filters/DeviceCommand.h"
 #include "filters/ExpressionCommand.h"
-#include "filters/FilterFactoryRegistry.h"
+#include "filters/ConfigCommands.h"
 #include "filters/MultiConvolutionCommand.h"
 #include "filters/NewChannelCommand.h"
 #include "filters/SpatialObjectsCommand.h"
@@ -75,11 +75,11 @@ std::vector<ChannelFlowAtLine> computeChannelFlow(const std::vector<ChannelFlowL
 		flow.push_back(std::move(atLine));
 		ChannelFlowAtLine& current = flow.back();
 
-		const std::wstring keyword = FilterFactoryRegistry::canonicalCommand(text::trim(line.command));
+		const std::wstring keyword = config::canonicalCommand(text::trim(line.command));
 
 		// The Channel: selection does not reach Dither: the engine applies
 		// the line once, after every other filter, on every output channel
-		// (DitherFilterFactory::endOfConfiguration). So its row, switched on
+		// (config::finishDither). So its row, switched on
 		// or off, stands outside the channel group, at the If depth like a
 		// live Channel line, and sees the whole device. It changes nothing
 		// for the lines below it.
@@ -99,9 +99,8 @@ std::vector<ChannelFlowAtLine> computeChannelFlow(const std::vector<ChannelFlowL
 		if (keyword.empty())
 			continue;
 
-		// The same order the engine's factories see a line in
-		// (FilterFactoryPriority): Device, If, Stage, then Channel, Copy and
-		// NewChannel.
+		// The same order as config::configCommands(): Device, If, Stage,
+		// then Channel, Copy and NewChannel.
 		// A line a skipped Device: or Stage: block hides sees the flow and
 		// changes nothing.
 		if (keyword == L"Device")

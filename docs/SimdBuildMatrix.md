@@ -73,7 +73,7 @@ are built for every matrix entry. `Build-Solution.ps1` puts all four behind its
 `CanExecute` gate. CI supplies that value from the manifest's `RunnerCanExecute`:
 SSE2, AVX, AVX2 and ARM64 run them; AVX-512 and AVX10.1 only build them.
 
-`EditorLogicTests` links `Common.lib` whole-archive, so it too can execute the
+`EditorLogicTests` links `Common.lib`, so it too can execute the
 variant's instructions during static initialization, before `main`.
 GitHub-hosted x64 runners do not guarantee AVX-512 or AVX10.1; an incompatible
 runner could fail with an illegal instruction before a test reports a result.

@@ -610,8 +610,6 @@ TEST_CASE(EditorLogicTests, testMemoryHelperConstructReleasesStorageWhenConstruc
 		}
 	};
 
-	// The counters live in AlignedMemory itself; this binary links Common.lib
-	// whole-archive and therefore cannot substitute its own alloc()/free().
 	AlignedMemory::resetAllocationCountsForTesting();
 	bool threw = false;
 	try

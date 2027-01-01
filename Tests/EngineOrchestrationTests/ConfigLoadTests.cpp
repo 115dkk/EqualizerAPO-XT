@@ -23,10 +23,10 @@
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <mpParser.h>
 
 #include "engine/ConfigLoadTrace.h"
-#include "engine/IFilterFactory.h"
-#include "filters/FilterFactoryRegistry.h"
+#include "filters/ConfigCommands.h"
 #include "platform/windows/Win32Resource.h"
 #include "services/logging/Logging.h"
 #include "Tests/FakeRegistry.h"
@@ -36,8 +36,6 @@
 
 namespace
 {
-// A filter whose setup throws, for the one test below. Registered like any
-// factory, so every engine in this process has it; no other config names it.
 class ThrowingSetupFilter : public IFilter
 {
 public:
@@ -51,86 +49,54 @@ public:
 	}
 };
 
-class ThrowingSetupFactory : public IFilterFactory
+constexpr std::wstring_view throwOnSetup[] = {L"EapoTestThrowOnSetup"};
+constexpr std::wstring_view hookedMalformed[] = {L"EapoTestHookedMalformed"};
+constexpr std::wstring_view throwWhileParsing[] = {L"EapoTestThrowWhileParsing"};
+constexpr std::wstring_view replaceThisFile[] = {L"EapoTestReplaceThisFile"};
+
+LineOutcome readThrowOnSetup(ConfigLine& line)
 {
-public:
-	LineOutcome createFilter(const std::wstring&, std::wstring& command,
-		std::wstring&) override
-	{
-		if (command != L"EapoTestThrowOnSetup")
-			return LineOutcome::notMine();
-		return LineOutcome::produced(singleFilter(makeFilter<ThrowingSetupFilter>()));
-	}
-};
+	if (line.command != throwOnSetup[0])
+		return LineOutcome::notMine();
+	return LineOutcome::produced(singleFilter(makeFilter<ThrowingSetupFilter>()));
+}
 
-REGISTER_FILTER_FACTORY(1000, ThrowingSetupFactory, L"EapoTestThrowOnSetup")
-
-class HookedMalformedFactory : public IFilterFactory
+LineOutcome readHookedMalformed(ConfigLine& line)
 {
-public:
-	LineOutcome createFilter(const std::wstring&, std::wstring& command,
-		std::wstring&) override
-	{
-		if (command != L"EapoTestHookedMalformed")
-			return LineOutcome::notMine();
-		if (!initialized)
-			return LineOutcome::consumed();
-		return LineOutcome::malformed(L"onInitialize ran before parsing");
-	}
+	if (line.command != hookedMalformed[0])
+		return LineOutcome::notMine();
+	if (line.engine.getParser()->evaluate(L"sampleRate").GetFloat() != line.engine.getSampleRate())
+		return LineOutcome::consumed();
+	return LineOutcome::malformed(L"onInitialize ran before parsing");
+}
 
-protected:
-	void onInitialize(FilterEngine&) override
-	{
-		initialized = true;
-	}
-
-private:
-	bool initialized = false;
-};
-
-REGISTER_FILTER_FACTORY(1001, HookedMalformedFactory, L"EapoTestHookedMalformed")
-
-class ThrowingCreateFactory : public IFilterFactory
+LineOutcome readThrowWhileParsing(ConfigLine& line)
 {
-public:
-	LineOutcome createFilter(const std::wstring&, std::wstring& command,
-		std::wstring&) override
-	{
-		if (command != L"EapoTestThrowWhileParsing")
-			return LineOutcome::notMine();
-		throw std::runtime_error("the test factory refuses to parse");
-	}
-};
-
-REGISTER_FILTER_FACTORY(1003, ThrowingCreateFactory, L"EapoTestThrowWhileParsing")
+	if (line.command != throwWhileParsing[0])
+		return LineOutcome::notMine();
+	throw std::runtime_error("the test factory refuses to parse");
+}
 
 // Issue #477: replaces the file whose lines are being parsed the way the
 // Editor's QSaveFile commits a save (a rename over the original), while the
 // engine is still setting up that file. Records whether the rename went
 // through.
-class ReplaceWhileParsingFactory : public IFilterFactory
+DWORD replaceError = ERROR_INVALID_FUNCTION;
+
+LineOutcome readReplaceThisFile(ConfigLine& line)
 {
-public:
-	inline static DWORD lastError = ERROR_INVALID_FUNCTION;
-
-	LineOutcome createFilter(const std::wstring& configPath, std::wstring& command,
-		std::wstring&) override
+	if (line.command != replaceThisFile[0])
+		return LineOutcome::notMine();
+	const std::wstring saved = line.file + L".saving";
 	{
-		if (command != L"EapoTestReplaceThisFile")
-			return LineOutcome::notMine();
-		const std::wstring saved = configPath + L".saving";
-		{
-			std::ofstream stream(std::filesystem::path(saved), std::ios::binary | std::ios::trunc);
-			stream << "Preamp: -1 dB\n";
-		}
-		lastError = MoveFileExW(saved.c_str(), configPath.c_str(), MOVEFILE_REPLACE_EXISTING)
-			? ERROR_SUCCESS : GetLastError();
-		DeleteFileW(saved.c_str());
-		return LineOutcome::consumed();
+		std::ofstream stream(std::filesystem::path(saved), std::ios::binary | std::ios::trunc);
+		stream << "Preamp: -1 dB\n";
 	}
-};
-
-REGISTER_FILTER_FACTORY(1002, ReplaceWhileParsingFactory, L"EapoTestReplaceThisFile")
+	replaceError = MoveFileExW(saved.c_str(), line.file.c_str(), MOVEFILE_REPLACE_EXISTING)
+		? ERROR_SUCCESS : GetLastError();
+	DeleteFileW(saved.c_str());
+	return LineOutcome::consumed();
+}
 
 struct TraceCollector : ConfigLoadTraceSink
 {
@@ -202,6 +168,20 @@ std::wstring writeSparseFile(test::Harness& harness, const std::wstring& fileNam
 }
 }
 
+std::span<const ConfigCommand> testConfigCommands()
+{
+	static const auto commands = [] {
+		const auto defaults = config::configCommands();
+		std::vector<ConfigCommand> rows(defaults.begin(), defaults.end());
+		rows.push_back({throwOnSetup, ConfigGateBoundary::Stage, readThrowOnSetup});
+		rows.push_back({hookedMalformed, ConfigGateBoundary::Stage, readHookedMalformed});
+		rows.push_back({replaceThisFile, ConfigGateBoundary::Stage, readReplaceThisFile});
+		rows.push_back({throwWhileParsing, ConfigGateBoundary::Stage, readThrowWhileParsing});
+		return rows;
+	}();
+	return commands;
+}
+
 // The engine reports per-line facts while loading
 // (branch decisions, Eval values, swallowed lines) through an attached
 // ConfigLoadTraceSink so the Editor can echo them next to the config rows.
@@ -256,7 +236,7 @@ TEST_CASE(EngineOrchestrationTests, testConfigLoadTrace)
 	expectEntry(8, 12, ConfigLoadTraceEntry::Kind::InlineValue, ConfigLoadTraceEntry::Result::NotEvaluated, false, "inline value");
 	// The engine trims only the command key, not the parameter text, so the
 	// substituted string keeps the space after the colon - the entry reports
-	// exactly what the downstream factories saw.
+	// exactly what the downstream readers saw.
 	harness.expect(collector.entries[8].text == L" -5 dB", "inline substitution reports the resolved parameters");
 
 	// Consume the initial publication before asking the single-slot channel to
@@ -269,7 +249,7 @@ TEST_CASE(EngineOrchestrationTests, testConfigLoadTrace)
 		"detached sink receives nothing on a reload");
 }
 
-// Audit #467 TD-45: the load session, rather than three factories, owns the
+// Audit #467 TD-45: the load session, rather than three readers, owns the
 // Device/If/Stage gates. Every executable line hidden by one gate is traced.
 TEST_CASE(EngineOrchestrationTests, testNestedDeviceAndIfGatesTraceEverySkippedLine)
 {
@@ -387,7 +367,7 @@ TEST_CASE(EngineOrchestrationTests, testFailedLoadLeavesTheNextLoadWithOpenGates
 		"EapoTestThrowOnSetup: now\n");
 	const std::wstring next = writeConfig(harness, L"gate-rollback-next.txt",
 		"Preamp: -6.0206 dB\n");
-	FilterEngine engine;
+	FilterEngine engine(testConfigCommands());
 	initializeEngine(engine, 48000, 2, 480, initial);
 	processDcBlock(engine, 0.0f, 0.0f, 480);
 
@@ -493,8 +473,8 @@ TEST_CASE(EngineOrchestrationTests, testLegacySemicolonMappingsApplyStereoFir)
 }
 
 // The parse-error channel that replaced the engine's guess. What matters is the
-// pair of judgements: a factory's own broken line is reported, and a line no
-// factory claimed is not - because prose and notes are how 1.4.2 configurations
+// pair of judgements: a reader's own broken line is reported, and a line no
+// reader claimed is not - because prose and notes are how 1.4.2 configurations
 // carry comments, and reporting those would bury the real diagnostics.
 TEST_CASE(EngineOrchestrationTests, testParseErrorsAreReportedPerLineAndProseIsNot)
 {
@@ -503,7 +483,7 @@ TEST_CASE(EngineOrchestrationTests, testParseErrorsAreReportedPerLineAndProseIsN
 		"Channel:\n"                        // line 2: its own command, no channel
 		"Copy:\n"                           // line 3: its own command, no assignment
 		"GraphicEQ:\n"                      // line 4: its own command, no nodes
-		// The pre-S7 factories joined the reporting generation in audit #275
+		// The pre-S7 commands joined the reporting generation in audit #275
 		// (TD-03); the four lines below used to fail in silence or log-only.
 		"Filter 1: ON PK Fc 1000 Hz\n"      // line 5: peaking without gain or Q
 		"Filter 2: ON IIR Order 2\n"        // line 6: IIR without coefficients (one report, not a BiQuad echo)
@@ -526,7 +506,7 @@ TEST_CASE(EngineOrchestrationTests, testParseErrorsAreReportedPerLineAndProseIsN
 		if (entry.kind != ConfigLoadTraceEntry::Kind::ParseError)
 			continue;
 		harness.expect(entry.error, "a parse error is flagged as one");
-		harness.expect(!entry.text.empty(), "and carries a reason, which is the whole point of moving the diagnosis into the factory");
+		harness.expect(!entry.text.empty(), "the reader gives a reason");
 		harness.expect(entry.file == configPath, "stamped with the file it is in");
 		errorLines.push_back(entry.line);
 	}
@@ -546,13 +526,13 @@ TEST_CASE(EngineOrchestrationTests, testParseErrorsAreReportedPerLineAndProseIsN
 		"a configuration with eight unusable lines still loads, because the working lines below them have to run");
 }
 
-TEST_CASE(EngineOrchestrationTests, testFactoryExceptionReportsAnErrorOnItsConfigLine)
+TEST_CASE(EngineOrchestrationTests, testReaderExceptionReportsAnErrorOnItsConfigLine)
 {
 	const std::wstring configPath = writeConfig(harness, L"throwing-factory.txt",
 		"EapoTestThrowWhileParsing: now\n"
 		"Preamp: -6.0206 dB\n");
 	TraceCollector collector;
-	FilterEngine engine;
+	FilterEngine engine(testConfigCommands());
 	engine.setLoadTraceSink(&collector);
 	initializeEngine(engine, 48000, 2, 480, configPath);
 
@@ -562,12 +542,12 @@ TEST_CASE(EngineOrchestrationTests, testFactoryExceptionReportsAnErrorOnItsConfi
 		if (entry.kind == ConfigLoadTraceEntry::Kind::ParseError)
 			error = &entry;
 	}
-	harness.require(error != nullptr, "a factory exception is reported on the load trace");
-	harness.expectEqual(error->line, 1, "the factory exception is attached to its line");
-	harness.expect(error->file == configPath, "the factory exception names its configuration file");
-	harness.expect(error->error, "the factory exception is flagged as an error");
+	harness.require(error != nullptr, "a reader exception is reported on the load trace");
+	harness.expectEqual(error->line, 1, "the reader exception is attached to its line");
+	harness.expect(error->file == configPath, "the reader exception names its configuration file");
+	harness.expect(error->error, "the reader exception is flagged as an error");
 	harness.expect(error->text.find(L"the test factory refuses to parse") != std::wstring::npos,
-		"the factory exception carries its reason");
+		"the reader exception carries its reason");
 }
 
 TEST_CASE(EngineOrchestrationTests, testUnusableImpulseResponsesReportReasonsOnTheirConfigLines)
@@ -702,23 +682,23 @@ TEST_CASE(EngineOrchestrationTests, testByteOrderMarkDoesNotHideTheFirstCommand)
 	harness.expectNear(out[0], 0.5f, 1e-3f, "the first command after a byte order mark applies");
 }
 
-TEST_CASE(EngineOrchestrationTests, testFactoryInitializationHookKeepsParseReporting)
+TEST_CASE(EngineOrchestrationTests, testReaderSeesInitializedConstantsAndReportsParseErrors)
 {
 	const std::wstring configPath = writeConfig(harness, L"hooked-malformed.txt",
 		"EapoTestHookedMalformed: bad\n");
 	TraceCollector collector;
-	FilterEngine engine;
+	FilterEngine engine(testConfigCommands());
 	engine.setLoadTraceSink(&collector);
 	initializeEngine(engine, 48000, 2, 512, configPath);
 
 	harness.requireEqual(collector.entries.size(), size_t(1),
-		"a factory with onInitialize still reports its malformed line once");
+		"the reader reports its malformed line once");
 	harness.expect(collector.entries[0].kind == ConfigLoadTraceEntry::Kind::ParseError,
-		"the hooked factory outcome becomes a parse error");
+		"the outcome becomes a parse error");
 	harness.expect(collector.entries[0].text == L"onInitialize ran before parsing",
-		"onInitialize ran before the factory parsed its line");
+		"the engine defined the sample rate before reading the line");
 	harness.expectEqual(collector.entries[0].line, 1,
-		"the hooked factory error is stamped on its line");
+		"the error is stamped on its line");
 }
 
 // Audit #348 TD-18: a filter that throws while being set up rolls the whole
@@ -730,7 +710,7 @@ TEST_CASE(EngineOrchestrationTests, testFilterSetupFailureNamesItsLine)
 		"Preamp: -20 dB\n"               // line 1: fine
 		"EapoTestThrowOnSetup: now\n");  // line 2: its filter throws in initialize
 
-	FilterEngine engine;
+	FilterEngine engine(testConfigCommands());
 	initializeEngine(engine, 48000, 2, 480, good);
 	processDcBlock(engine, 0.0f, 0.0f, 480);
 	TraceCollector collector;
@@ -764,7 +744,7 @@ TEST_CASE(EngineOrchestrationTests, testFilterSetupFailureInsideAnIncludedFileRo
 		"Include: setup-include-bad-inner.txt\n"
 		"Preamp: -20 dB\n");
 
-	FilterEngine engine;
+	FilterEngine engine(testConfigCommands());
 	initializeEngine(engine, 48000, 2, 480, good);
 	processDcBlock(engine, 0.0f, 0.0f, 480);
 	TraceCollector collector;
@@ -841,7 +821,7 @@ TEST_CASE(EngineOrchestrationTests, testFailedLoadLogNamesTheIncludedSetupFailur
 		"EapoTestThrowOnSetup: now\n");
 	const std::wstring bad = writeConfig(harness, L"setup-log-bad-root.txt",
 		"Include: setup-log-bad-inner.txt\n");
-	FilterEngine engine;
+	FilterEngine engine(testConfigCommands());
 	initializeEngine(engine, 48000, 2, 480, good);
 	processDcBlock(engine, 0.0f, 0.0f, 480);
 
@@ -1132,10 +1112,10 @@ TEST_CASE(EngineOrchestrationTests, testIncludedFileCanBeReplacedWhileItsFilters
 	const std::wstring configPath = writeConfig(harness, L"includes-replaced-file.txt",
 		"Include: included-replaced-while-parsing.txt\n");
 
-	ReplaceWhileParsingFactory::lastError = ERROR_INVALID_FUNCTION;
-	FilterEngine engine;
+	replaceError = ERROR_INVALID_FUNCTION;
+	FilterEngine engine(testConfigCommands());
 	initializeEngine(engine, 48000, 2, 480, configPath);
-	harness.expectEqual(ReplaceWhileParsingFactory::lastError, DWORD(ERROR_SUCCESS),
+	harness.expectEqual(replaceError, DWORD(ERROR_SUCCESS),
 		"a save of the included file goes through while the engine is still setting it up");
 }
 

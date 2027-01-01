@@ -20,14 +20,14 @@
 | S10 | 쓰이지 않는 `aeffectx.h` 직접 include 제거 | #223 | v2.26.3 |
 | S2 | `Common.vcxproj` 와 `Editor.pro` 소스 목록 어긋남을 잡는 CI lint | #223 | v2.26.3 |
 | (파생) | `MultiConvolution` 소스 2개가 `Editor.pro` 에 누락돼 있던 것 | #223 | v2.26.3 |
-| S1 | 명령어 분류를 `FilterFactoryRegistry::canonicalCommand` 하나로 통합 | #224 | v2.26.4 |
+| S1 | 명령어 분류를 `config::canonicalCommand` 하나로 통합 | #224 | v2.26.4 |
 | S8 | 골든 오디오 회귀를 블록 경계 넘게 구동 | #225 | (없음) |
 | S6 | RT 경로에서 뮤텍스·파일 입출력·힙 할당 제거 | #226 | v2.26.5 |
 | S5a | 레지스트리 포트와 인메모리 가짜 도입 | #227 | (없음) |
 | S5b | 설치·제거·재설치를 `RegistryTransaction` 안에서 수행 | #236 | |
 | S5d | audiodg 접근 검사와 부여를 `AudioEngineAccess` 한 곳으로 | #237 | (없음) |
 | S5c | 설치 결과를 값으로 보고하고 로그·`--diagnose`로 내보냄 | #238 | |
-| S7 | 설정 파싱 오류를 팩토리가 줄 단위로 보고 | #239 | |
+| S7 | 설정을 읽다가 오류가 나면 해당 줄에서 보고 | #239 | |
 | S4 | 스킨 명단을 `SkinThemeData::roster()` 하나로 | #241 | (없음) |
 | (작은 것) | 프로파일 라벨 선계산, 테스트 프로젝트 소스 목록 검사, Debug `/WHOLEARCHIVE` | #240 | |
 | S3 | 레인 좌표·눈금 라벨 상자·알파 토큰을 공용 어휘로 | #242 | (없음) |
@@ -111,11 +111,11 @@ S7 은 추측을 없앴습니다. 엔진은 '아는 명령인데 필터가 안 �
 구분할 수 없습니다. 그래서 손으로 관리하는 예외 목록이 필요했고, 무필터 경로가 있는 새 필터는
 누군가 그 목록을 기억할 때까지 거짓 경고를 냈습니다.
 
-이제 팩토리가 자기 줄의 파싱 결과를 직접 전달합니다. S7 때는 `ParseReportingFactory` 를 상속하는 방식이었고,
-지금은 `createFilter` 가 `LineOutcome::malformed(이유)` 를 돌려줍니다(`engine/IFilterFactory.h`). 이유가 로그와
-`ConfigLoadTrace` 양쪽으로 갑니다. 엔진 쪽에서는 추측 블록과 `commandsWithoutFilter()` 와
-등록 매크로의 세 번째 인자가 사라졌습니다. 아무 팩토리도 주장하지 않은 줄은 오류가 아닙니다.
-산문과 메모는 1.4.2 설정이 주석을 담는 방식이므로 그것까지 보고하면 진짜 진단이 묻힙니다.
+엔진은 `filters/ConfigCommands.cpp`의 표에 적힌 순서대로 각 함수에 한 줄을 전달합니다.
+명령어는 맞는데 매개변수가 잘못됐으면 그 함수가 `LineOutcome::malformed(이유)`를
+반환합니다(`engine/ConfigCommand.h`). 엔진은 이유를 로그와 `ConfigLoadTrace`에 기록합니다.
+어느 함수도 명령으로 인식하지 못한 줄은 오류로 처리하지 않습니다. 1.4.2 설정에서는
+일반 문장이나 메모도 주석으로 사용하므로, 이들까지 보고하면 실제 오류를 찾기 어렵습니다.
 
 **스킨이 그리는 표시는 아직 없습니다.** `CommandRowInfo::parseError` 로 UI 계층까지는 값이 오지만,
 다섯 스킨이 각자 어떻게 그릴지는 디자인 결정이라 갤러리 게이트가 있는 별도 라운드 몫입니다.
@@ -139,7 +139,7 @@ S4 가 없앤 것은 조용한 실패입니다. 스킨을 하나 추가하려면
 루트 구조 정리는 폴더 이름이 가리키는 클래스의 선언이 그 폴더에 없던 상태를 없앤 것입니다.
 `FilterEngine.h` 와 `FilterEngine.cpp` 는 루트에 있고 `FilterEngine.Process.cpp` 같은 본문은 `engine/` 에
 있었습니다. 16개 파일을 `engine/`(`FilterEngine`, `FilterConfiguration`, `ConfigurationFileReader`,
-`ConfigLoadTrace`, `IFilter`, `IFilterFactory`)과 `devices/`(`DeviceAPOInfo`, `AbstractAPOInfo`,
+`ConfigLoadTrace`, `IFilter` 등)과 `devices/`(`DeviceAPOInfo`, `AbstractAPOInfo`,
 `VoicemeeterAPOInfo`)로 옮기고 include 118곳과 프로젝트 파일 일곱 개를 고쳤습니다.
 `stdafx` 는 105개 파일이 포함하는 PCH 이고 `version.h` 는 CI 의 `Bump-Version.ps1` 이 직접 쓰는
 릴리스 계약이라 루트에 남겼습니다.
@@ -154,10 +154,9 @@ S4 가 없앤 것은 조용한 실패입니다. 스킨을 하나 추가하려면
 - `FilterConfiguration.cpp` 의 `typeid(*filter).name()` 은 이제 설정을 만들 때 한 번 풀어
   `FilterInfo::profileLabel` 에 담습니다. 오디오 스레드에 남은 마지막 첫-호출 할당이었고,
   프로파일링을 켠 순간 모든 필터 타입에 대해 동시에 일어나던 것입니다.
-- `HybridConvTests.vcxproj` 의 Debug 세 구성에 `/WHOLEARCHIVE` 가 들어갔습니다.
-  없으면 팩토리 자기등록이 링크에서 빠져 어휘가 비고, `FilterFactoryRegistryTests` 가 `require` 로
-  거기서 실행을 멈춥니다. CI 는 Release 만 빌드하므로 파이프라인에는 보이지 않았고,
-  Debug 로 디버깅하려는 사람만 막혔습니다.
+- 당시에는 Debug 빌드에서 명령 등록 코드가 링크에서 빠져 `HybridConvTests`가
+  실패했습니다. 그래서 Debug 세 구성에 `/WHOLEARCHIVE`를 추가했습니다.
+  지금은 표에서 각 함수를 직접 참조하므로 이 옵션이 필요 없습니다.
 - 테스트 프로젝트 네 개의 손으로 쓴 소스 목록은 이제 `Test-SourceSync.ps1` 이 검사합니다.
   Editor.pro 와의 동기화가 아닙니다. 그 목록은 의도적으로 부분집합입니다. 검사하는 것은 실제로
   깨지는 성질, 즉 목록에 있는 파일이 디스크에 있는지입니다. 이름이 바뀌거나 옮겨진 파일은 지금까지
@@ -200,15 +199,15 @@ S4 가 없앤 것은 조용한 실패입니다. 스킨을 하나 추가하려면
 - **건드리지 않은 줄의 원문 보존.** `FilterListModel` 이 편집되지 않은 줄을 그대로 돌려주는 덕분에 손으로 쓴
   1.4.2 설정이 열고 저장해도 주석·모르는 명령·순서·간격·대소문자를 유지합니다. 정규 포매터를 두자는 제안은
   이것을 파괴하므로 하면 안 됩니다.
-- **`filters/*Command.{h,cpp}` 공용 코덱.** Qt 를 모르는 `parse`/`serialize` 쌍을 엔진 팩토리와 구형 GUI 와
-  카드 편집기가 함께 씁니다. 아홉 번 성공한 패턴이고, S1 의 Preamp 는 이 패턴을 안 따른 예외였을 뿐입니다.
+- **`filters/*Command.{h,cpp}` 공용 코덱.** 엔진, 구형 GUI, 카드 편집기는 Qt에 의존하지 않는
+  `parse`와 `serialize`를 함께 사용합니다. S1 당시 Preamp만 예외였습니다.
 
   새 코덱은 `parse(command, parameters, out, error)` 한 가지 모양으로 만드십시오(감사 #566 TD-48). '내 줄이 아님'은
-  팩토리가 `parse` 를 부르기 전에 키워드로 판정합니다. 그래서 새 코덱의 `parse` 가 돌려주는 `false` 는 언제나
+  줄을 읽는 함수가 `parse`를 호출하기 전에 명령어로 판정합니다. 그래서 새 코덱의 `parse`가 반환하는 `false`는 언제나
   깨진 줄이라는 뜻입니다. 지금 있는 코덱은 `parse` 의 모양이 여럿이고 `false` 가 '내 줄이 아님'과 깨진 줄을 함께
-  뜻하지만, 위에 적은 대로 고치지 않습니다. 그 때문에 `filters/MultiConvolutionFilterFactory.cpp` 와
-  `filters/BiQuadFilterFactory.cpp` 는 `parse` 가 실패한 뒤 키워드를 다시 검사하고,
-  `filters/VSTPluginFilterFactory.cpp` 는 '내 줄이 아님'을 `return {};` 로 돌려줍니다. 셋 다 알려진 예외입니다.
+  뜻하지만, 위에 적은 대로 고치지 않습니다. 그 때문에 `filters/ReadMultiConvolution.cpp`와
+  `filters/ReadBiQuad.cpp`에서는 `parse`가 실패한 뒤 명령어를 다시 검사하고,
+  `filters/ReadVSTPlugin.cpp`에서는 다른 명령이면 `return {};`으로 알립니다. 셋 다 알려진 예외입니다.
 - **`FilterConfiguration` 의 매크로 디인터리브.** 1/2/6/8 채널 분기 매크로는 흔한 레이아웃에서 채널 수를
   컴파일 시간 상수로 만들려고 있습니다. 주석에 측정값이 있고 ARM64 에서 Highway 인터리브 저장이 스칼라보다
   느려서 뺐다는 기록까지 있습니다. 일반 루프로 바꾸면 쓰기 경로에서 측정된 2.8~5.1배를 도로 내놓습니다.

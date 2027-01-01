@@ -5,7 +5,7 @@
 
 	Round-trip tests for the "Preamp:" config-line grammar. These exercise the
 	single owning parse routine PreampCommand::parse (which both the
-	engine factory and the Editor GUI now share) and serializePreampCommand, the
+	engine reader and the Editor GUI now share) and serializePreampCommand, the
 	canonical "<dB> dB" serializer that PreampFilterGUI::store() routes through.
 
 	The tests assert three things:
@@ -90,7 +90,7 @@ TEST_CASE(ParserPreampTests, runParserPreampTests)
 	expectRoundTrip(L"-6.5 dB", -6.5, L"-6.5 dB");
 	expectRoundTrip(L"12.34 dB", 12.34, L"12.34 dB");
 
-	// 0 dB is valid but flagged as a no-op: the engine factory builds no
+	// 0 dB is valid but flagged as a no-op: the engine reader builds no
 	// PreampFilter for it, while the Editor still shows its GUI.
 	PreampCommand zero = parsePreamp(L"0 dB");
 	harness.expectTrue(zero.valid, "0 dB should parse as valid");
@@ -102,7 +102,7 @@ TEST_CASE(ParserPreampTests, runParserPreampTests)
 	harness.expectFalse(nonZero.noOp, "-6 dB should not be a no-op");
 
 	// Comma decimal mark is normalized to a period before parsing, matching the
-	// engine factory (numeric_text::normalizeDecimalComma), and serializes back
+	// engine reader (numeric_text::normalizeDecimalComma), and serializes back
 	// with a period.
 	expectRoundTrip(L"-6,5 dB", -6.5, L"-6.5 dB");
 	// The engine hands over line.substr(pos + 1) without trimming, so the

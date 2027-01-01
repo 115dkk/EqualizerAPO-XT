@@ -3,7 +3,7 @@
 	Copyright (C) 2026 115dkk
 	SPDX-License-Identifier: GPL-2.0-or-later
 
-	Logging contracts for the shared BiQuad command parser and the engine factory.
+	Logging contracts for the shared BiQuad command parser and the engine reader.
 */
 
 #include <cstdio>
@@ -12,7 +12,8 @@
 #include <vector>
 
 #include "filters/BiQuadCommand.h"
-#include "filters/BiQuadFilterFactory.h"
+#include "engine/FilterEngine.h"
+#include "filters/ConfigReaders.h"
 #include "services/logging/Logging.h"
 #include "../TestHarness.h"
 
@@ -123,22 +124,23 @@ TEST_CASE(BiQuadCommandTests, testTraceNotesAreAppendedInLogOrder)
 		"the Adding note follows it with the original text");
 }
 
-TEST_CASE(BiQuadCommandTests, testFactoryWritesCollectedTraceNotes)
+TEST_CASE(BiQuadCommandTests, testReaderWritesCollectedTraceNotes)
 {
 	LineOutcome outcome;
 	const wstring log = captureLog([&]() {
-		BiQuadFilterFactory factory;
+		FilterEngine engine;
 		wstring command = L"Filter";
 		wstring parameters = L"ON AP Fc 100 Hz Gain 6 dB Q 0.707";
-		outcome = factory.createFilter(L"BiQuadCommandTests.txt", command, parameters);
+		ConfigLine line{engine, L"BiQuadCommandTests.txt", command, parameters};
+		outcome = config::readBiQuad(line);
 	});
 
 	harness.expectTrue(outcome.kind == LineOutcome::Kind::Produced && outcome.filters.size() == 1,
-		"the factory produces the all-pass filter");
+		"the reader produces the all-pass filter");
 	const wstring expected =
 		L"(TRACE) Ignoring gain for filter of type all-pass\n"
 		L"(TRACE) Adding all-pass filter with frequency 100 Hz and Q 0.707\n";
 	harness.expectTrue(log == expected,
-		"the factory writes the parser notes with the original text and order");
+		"the reader writes the parser notes with the original text and order");
 }
 }

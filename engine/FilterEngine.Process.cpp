@@ -27,11 +27,6 @@
 #include "IInputTap.h"
 #include "runtime/concurrency/CorePlacement.h"
 #include "platform/SteadyClock.h"
-// Filter factory headers intentionally omitted: the factories self-register and
-// are pulled into the link via /WHOLEARCHIVE in the consumers; this hot-path TU
-// names none of them (see FilterEngine.Configuration.cpp). The muparserx and
-// registry/file helpers are omitted too: this TU never touches the parser or
-// configuration loading.
 
 #include "hwy/highway.h"
 

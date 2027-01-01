@@ -474,6 +474,7 @@ TEST_CASE(EngineOrchestrationTests, testImpulseResponseDistinguishesBadPathAndSe
 	expectNoScratch(harness, missing);
 	const auto path = writeConfig(harness, L"impulse-failure.wav", "original");
 	auto request = impulseRequest(config, 0.1);
+	request.commands = testConfigCommands();
 	bool changed = false;
 	request.progress = [&](double) {
 		if (!changed)

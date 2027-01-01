@@ -8,7 +8,6 @@
 #include <time.h>
 
 #include "engine/FilterEngine.h"
-#include "filters/FilterFactoryRegistry.h"
 #include "services/registry/InMemoryRegistry.h"
 #include "services/registry/RegistryPaths.h"
 #include "text/WideString.h"
@@ -17,63 +16,6 @@ namespace eapo::session
 {
 namespace
 {
-// FilterEngine has no load-success query. Observe its existing factory/commit
-// extension rather than guessing from file existence or parsing log messages.
-// The binding is only present during this session's FilterEngine construction;
-// unrelated engines get an inert factory. Registration adds no config keyword,
-// filter, audio work or latency. All these hooks run on configuration threads.
-struct LoadBinding
-{
-	std::atomic<bool>* loaded = nullptr;
-	std::atomic<uint64_t>* generation = nullptr;
-};
-thread_local LoadBinding constructingSession;
-
-class SessionLoadObserver final : public IFilterFactory
-{
-public:
-	SessionLoadObserver() : binding_(constructingSession) {}
-	FilterVector startOfConfiguration() override
-	{
-		readFile_ = false;
-		return {};
-	}
-	FilterVector startOfFile(const std::wstring&) override
-	{
-		readFile_ = true;
-		return {};
-	}
-	LineOutcome createFilter(const std::wstring&, std::wstring&, std::wstring&) override
-	{
-		return LineOutcome::notMine();
-	}
-	FilterVector endOfConfiguration() override
-	{
-		if (binding_.loaded != nullptr)
-		{
-			const bool readable = readFile_;
-			const LoadBinding binding = binding_;
-			engine()->deferUntilConfigurationCommit([binding, readable] {
-				binding.loaded->store(readable, std::memory_order_relaxed);
-				binding.generation->fetch_add(1, std::memory_order_relaxed);
-			});
-		}
-		return {};
-	}
-private:
-	LoadBinding binding_;
-	bool readFile_ = false;
-};
-REGISTER_FILTER_FACTORY(-1, SessionLoadObserver)
-
-struct BindingScope
-{
-	BindingScope(std::atomic<bool>& loaded, std::atomic<uint64_t>& generation)
-	{
-		constructingSession = {&loaded, &generation};
-	}
-	~BindingScope() { constructingSession = {}; }
-};
 static_assert(std::atomic<double>::is_always_lock_free);
 static_assert(std::atomic<uint64_t>::is_always_lock_free);
 }
@@ -135,10 +77,11 @@ void SessionCore::prepare(void* mapping, size_t bytes, uint32_t rate,
 	capture_.assign(static_cast<size_t>(ring.capacity()) * 2, 0);
 	dry_.assign(static_cast<size_t>(block) * 2, 0);
 	wet_.assign(static_cast<size_t>(block) * 2, 0);
-	{
-		BindingScope binding(configLoaded_, configGeneration_);
-		engine_ = std::make_unique<FilterEngine>();
-	}
+	engine_ = std::make_unique<FilterEngine>();
+	engine_->setLoadCommitCallback([this](bool readFile) {
+		configLoaded_.store(readFile, std::memory_order_relaxed);
+		configGeneration_.fetch_add(1, std::memory_order_relaxed);
+	});
 	EngineSetup setup{
 		.host = EngineHost::Android,
 		.sampleRate = static_cast<float>(rate),

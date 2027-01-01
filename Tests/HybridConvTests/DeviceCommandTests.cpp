@@ -4,7 +4,7 @@
 	SPDX-License-Identifier: GPL-2.0-or-later
 
 	Round-trip and matching tests for the shared "Device:" config-line codec
-	(filters/DeviceCommand.{h,cpp}), which the engine factory and the
+	(filters/DeviceCommand.{h,cpp}), which the engine reader and the
 	Editor GUI both consume.
 */
 

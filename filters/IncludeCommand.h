@@ -22,7 +22,7 @@
 #include <string>
 
 // Single owner of the "Include:" config-line grammar, shared by the engine
-// factory and the Editor GUI.
+// reader and the Editor GUI.
 struct IncludeCommand
 {
 	// Include path as the author wrote it, with only leading whitespace

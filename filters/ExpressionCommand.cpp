@@ -107,8 +107,7 @@ vector<InlineExpression::Segment> InlineExpression::split(const wstring& paramet
 		}
 	}
 
-	// An unterminated expression is dropped, like the factory dropped it; only
-	// pending literal text survives.
+	// An unterminated expression is dropped; only pending literal text survives.
 	if (!output.empty())
 		segments.push_back({false, output});
 

@@ -299,7 +299,7 @@
     <ClInclude Include="..\..\platform\windows\ThreadWait.h" />
     <ClInclude Include="..\..\filters\BiQuadCommand.h" />
     <ClInclude Include="..\..\filters\ChannelCommand.h" />
-    <ClInclude Include="..\..\filters\FilterFactoryRegistry.h" />
+    <ClInclude Include="..\..\filters\ConfigCommands.h" />
     <ClInclude Include="EditorLogicTestSupport.h" />
     <ClInclude Include="SkinSheets.h" />
     <ClInclude Include="..\..\Editor\analysis\AnalysisRequestFence.h" />

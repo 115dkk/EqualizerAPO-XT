@@ -25,13 +25,13 @@
 #include "filters/graphicEq/GainCurveIterator.h"
 
 // Plain, Qt-free description of a parsed "GraphicEQ:" config line. It holds the
-// node list (freq / dB-gain pairs) exactly as GraphicEQFilterFactory::createFilter
+// node list (freq / dB-gain pairs) exactly as config::readGraphicEQ
 // extracts it from the parameter string, already sorted by frequency the same
-// way the factory sorts before handing the nodes to the GraphicEQFilter
+// way the reader sorts before handing the nodes to the GraphicEQFilter
 // constructor. A GraphicEQCommand therefore fully determines the engine filter
 // without going through a throwaway GraphicEQFilter instance.
 //
-// The engine (GraphicEQFilterFactory) and the Editor GUI share one parse routine
+// The engine and the Editor GUI share one parse routine
 // that fills this struct.
 //
 // FilterNode is reused as the node element so the struct carries the identical

@@ -9,11 +9,10 @@ page records how it is built and what was measured.
 
 ## Where it runs
 
-`DitherFilterFactory` (`filters/DitherFilterFactory.cpp`) consumes every
-`Dither:` line the load reaches and remembers the last one; the engine's line
-dispatch has already skipped lines that a `Device:`, `If:` or `Stage:` gate
-excludes. In `endOfConfiguration`, after every other factory (its priority, 20,
-comes after Send's compensation filter, 19), it emits one `DitherFilter` that
+`config::readDither` (`filters/ReadDither.cpp`) records the last valid
+`Dither:` request in the load session. The engine has already skipped lines
+that a `Device:`, `If:` or `Stage:` gate excludes. At the end of the load,
+after Send's compensation filter, the engine adds one `DitherFilter` that
 sees every output channel. So the dither is the last processing step of the
 instance whatever the line's position, `Channel:` selections included.
 
@@ -27,7 +26,7 @@ instance whatever the line's position, `Channel:` selections included.
   codec scales by 2^(bits-1) and rounds with `lrint`
   (`asio/SampleCodec.cpp`), so a dithered value, which already sits on a step,
   reaches the driver unchanged.
-- **The Editor's analysis engine:** the factory emits nothing, so the response
+- **The Editor's analysis engine:** no filter is added, so the response
   graph never contains dither noise.
 
 `auto` reads `FilterEngine::getOutputPcmBits()`. The APO fills it at
@@ -139,7 +138,7 @@ VB-CABLE with no APO and reads the recording side.
   leaves 0.5) and its harmonics at -51 to -56 dB, and 23% of samples that already
   sat on a step moved by one (TPDF noise on every sample moves 25%). A second
   dither in the APO would only add noise, so on a playback device whose
-  shared-mode format is 16-bit the factory skips the dither and logs it
+  shared-mode format is 16-bit the engine skips the dither and logs it
   (`resolveDitherDepth`, maintainer's decision). ASIO is not affected.
 - **Near full scale** the engine's limiter lowers the signal: a pattern with
   values at full scale minus 768 steps came back scaled by 0.985, small values

@@ -30,7 +30,7 @@
 #include "runtime/memory/AlignedMemory.h"
 #include "audio/ChannelLayout.h"
 #include "FilterEngine.h"
-#include "filters/FilterFactoryRegistry.h"
+#include "filters/ConfigReaders.h"
 #include "filters/DeviceCommand.h"
 
 using std::lock_guard;
@@ -57,8 +57,8 @@ void FilterEngine::FilterConfigurationDeleter::operator()(FilterConfiguration* c
 	AlignedMemory::free(config);
 }
 
-FilterEngine::FilterEngine()
-	: factories(FilterFactoryRegistry::createFactories()),
+FilterEngine::FilterEngine(std::span<const ConfigCommand> commandTable)
+	: commands(commandTable),
 	  preMix(false),
 	  capture(false),
 	  postMixInstalled(true),
@@ -214,8 +214,10 @@ void FilterEngine::initialize(const EngineSetup& setup)
 
 		parser.reinitialize();
 
-		for (const auto& factory : factories)
-			factory->initialize(this);
+		config::defineDeviceConstants(*this);
+		config::defineExpressions(*this);
+		config::defineStageConstant(*this);
+		links.initialize(*this);
 
 		shouldLoadConfig = !customPath.empty() || configPath != L"";
 	}

@@ -85,7 +85,7 @@ vector<wstring> CopyFilter::initialize(float sampleRate, unsigned maxFrameCount,
 			}
 
 			const int sourceChannel = ChannelLayout::getChannelIndex(s.channel, channelNames, true);
-			// The factory reports and removes this case. Keeping the same defence here
+			// The reader reports and removes this case. Keeping the same defence here
 			// makes an unresolved name silence rather than a constant if a caller builds
 			// CopyFilter directly (audit #467 TD-03).
 			if (sourceChannel == -1)

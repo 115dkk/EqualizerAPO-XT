@@ -14,7 +14,8 @@
 #include <utility>
 #include <vector>
 
-#include "filters/EffectFilterFactory.h"
+#include "engine/FilterEngine.h"
+#include "filters/ConfigReaders.h"
 #include "../TestHarness.h"
 
 namespace
@@ -27,8 +28,9 @@ constexpr double radians = 2.0 * std::numbers::pi / 48000.0;
 
 FilterPtr prepare(std::wstring key, std::wstring text, float rate, const Names& names, unsigned block)
 {
-	EffectFilterFactory factory;
-	auto result = factory.createFilter(L"", key, text);
+	FilterEngine engine;
+	ConfigLine line{engine, L"", key, text};
+	auto result = config::readEffect(line);
 	harness.require(result.filters.size() == 1, "one active effect");
 	auto filter = std::move(result.filters.front());
 	harness.expect(filter->getInPlace() && !filter->getAllChannels(), "in-place on the current selection");

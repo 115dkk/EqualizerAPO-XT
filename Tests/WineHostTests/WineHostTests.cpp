@@ -32,7 +32,8 @@
 
 #include "Tests/TestHarness.h"
 #include "Tests/PluginFolderTests/PluginFolderFixtures.h"
-#include "filters/VSTPluginFilterFactory.h"
+#include "engine/FilterEngine.h"
+#include "filters/ConfigReaders.h"
 #include "filters/WineHostVstFilter.h"
 #include "services/logging/Logging.h"
 #include "text/WideString.h"
@@ -425,13 +426,14 @@ TEST_CASE(WineHostTests, factoryRejectsInvalidModulesBeforeStartingAHost)
 {
 	using namespace test::pluginFolder;
 	Fixture fixture;
-	VSTPluginFilterFactory factory;
+	FilterEngine engine;
 	std::wstring command = L"VSTPlugin";
 	std::wstring parameters = L"Library \"" + text::fromUtf8(fixture.plugin.string()) + L"\"";
 	const auto reject = [&](const Bytes& bytes, const wchar_t* reason)
 	{
 		writeBytes(fixture.plugin, bytes);
-		const auto outcome = factory.createFilter(L"", command, parameters);
+		ConfigLine line{engine, L"", command, parameters};
+		const auto outcome = config::readVSTPlugin(line);
 		harness.expect(outcome.kind == LineOutcome::Kind::Malformed && outcome.reason == reason,
 			"invalid plug-in line reports " + text::toUtf8(reason));
 		harness.expect(outcome.filters.empty() && !fs::exists(fixture.hostPidPath()), "no filter or host for a rejected file");
@@ -442,7 +444,8 @@ TEST_CASE(WineHostTests, factoryRejectsInvalidModulesBeforeStartingAHost)
 
 	EnvironmentValue unavailable("EAPO_XT_WINE_HOST_NATIVE", nullptr);
 	writeBytes(fixture.plugin, pe("GetPluginFactory"));
-	const auto outcome = factory.createFilter(L"", command, parameters);
+	ConfigLine line{engine, L"", command, parameters};
+	const auto outcome = config::readVSTPlugin(line);
 	harness.expect(outcome.filters.size() == 1 && dynamic_cast<WineHostVstFilter*>(outcome.filters.front().get()),
 		"a Windows plug-in still belongs to Wine when the runtime is unconfigured");
 }
@@ -460,10 +463,11 @@ TEST_CASE(WineHostTests, relativeLibraryIsTakenFromThePluginFolder)
 	const auto kindWith = [&](const char* folder)
 	{
 		EnvironmentValue pluginFolder("EAPO_XT_VST_PLUGIN_DIR", folder);
-		VSTPluginFilterFactory factory;
+		FilterEngine engine;
 		std::wstring command = L"VSTPlugin";
 		std::wstring parameters = written;
-		const auto outcome = factory.createFilter(L"", command, parameters);
+		ConfigLine line{engine, L"", command, parameters};
+		const auto outcome = config::readVSTPlugin(line);
 		return outcome.filters.size() == 1 && dynamic_cast<WineHostVstFilter*>(outcome.filters.front().get());
 	};
 	harness.expect(kindWith((fixture.root / "plugins").c_str()), "the file is found from the plug-ins folder");
@@ -480,17 +484,18 @@ TEST_CASE(WineHostTests, gainPluginThroughFactory)
 	control.latency = 37;
 	fixture.writeControl(control);
 	{
-		VSTPluginFilterFactory factory;
+		FilterEngine engine;
 		std::wstring command = L"VSTPlugin";
 		std::wstring parameters = L"Library \"" + text::fromUtf8(fixture.plugin.string()) + L"\"";
-		LineOutcome outcome = factory.createFilter(L"", command, parameters);
-		harness.require(outcome.kind == LineOutcome::Kind::Produced, "VST factory accepts the MZ library");
-		harness.requireEqual(outcome.filters.size(), size_t{1}, "VST factory produces one filter");
+		ConfigLine line{engine, L"", command, parameters};
+		LineOutcome outcome = config::readVSTPlugin(line);
+		harness.require(outcome.kind == LineOutcome::Kind::Produced, "VST reader accepts the MZ library");
+		harness.requireEqual(outcome.filters.size(), size_t{1}, "VST reader produces one filter");
 		auto* filter = dynamic_cast<WineHostVstFilter*>(outcome.filters.front().get());
-		harness.require(filter != nullptr, "VST factory selects WineHostVstFilter for an MZ library");
+		harness.require(filter != nullptr, "VST reader selects WineHostVstFilter for an MZ library");
 		const unsigned latency = initialize(harness, *filter);
 		harness.requireEqual(latency, 2 * quantum + static_cast<unsigned>(control.latency),
-			"factory-selected Wine filter reports adapter, pipe and plug-in latency");
+			"Wine filter reports adapter, pipe and plug-in latency");
 		const auto measuredBefore = WineHostVstFilter::blockTotals();
 		Planes input(channels, quantum);
 		Planes output(channels, quantum);

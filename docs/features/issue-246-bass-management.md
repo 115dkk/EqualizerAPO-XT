@@ -70,9 +70,9 @@ source path를 참조하면 된다.
 
 새 네이티브 명령은 다음 등록 경로를 모두 지나야 한다.
 
-1. `FilterFactoryRegistry`의 명령/우선순위
+1. `filters/ConfigCommands.cpp`의 명령어와 실행 순서
 2. `BassManagementCommand` 파서
-3. `BassManagementFilterFactory`
+3. `config::readBassManagement`
 4. `BassManagementFilter : IFilter`
 5. `FilterGUIFactoryRegistry`의 템플릿과 legacy 진입점
 6. `FilterCardEditorRegistry`의 현대 카드
@@ -202,7 +202,7 @@ BassManagementCore/
 
 filters/bassManagement/
   BassManagementCommand.*
-  BassManagementFilterFactory.*
+  ReadBassManagement.cpp
   BassManagementFilter.*
 
 Editor/widgets/bassmanagement/
@@ -406,31 +406,23 @@ manual trim으로 바꿀 수 있다.
 
 ## 7. XT 네이티브 필터
 
-### 7.1 명령과 factory
+### 7.1 설정 명령을 읽는 함수
 
 추가 파일:
 
 - `filters/bassManagement/BassManagementCommand.h/.cpp`
-- `filters/bassManagement/BassManagementFilterFactory.h/.cpp`
+- `filters/bassManagement/ReadBassManagement.cpp`
 - `filters/bassManagement/BassManagementFilter.h/.cpp`
 
-`FilterFactoryPriority`에 `BassManagement`를 processing filter 구간에 추가하고 뒤 번호를
-연속적으로 이동한다.
+`filters/ConfigReaders.h`에 `readBassManagement`를 선언한다.
+`filters/ConfigCommands.cpp`의 표에서 오디오 필터가 모인 곳에 `BassManagement` 행을
+추가하고 이 함수를 지정한다.
 
-```cpp
-REGISTER_FILTER_FACTORY(
-    FilterFactoryPriority::BassManagement,
-    BassManagementFilterFactory,
-    L"BassManagement")
-```
-
-factory 처리:
-
-1. 명령이 다르면 빈 vector로 통과
-2. `State`면 JSON payload parse/validate
-3. `Profile`이면 config 파일 기준으로 경로를 해석하고 JSON load/validate
-4. 실패하면 `reportParseError()`로 실제 원인을 보고
-5. 성공하면 immutable state를 소유한 `BassManagementFilter` 한 개 생성
+1. 다른 명령이면 `LineOutcome::notMine()`을 반환한다.
+2. `State`면 JSON을 읽고 검증한다.
+3. `Profile`이면 설정 파일을 기준으로 경로를 해석한 뒤 JSON을 읽고 검증한다.
+4. 실패하면 `LineOutcome::malformed(이유)`를 반환한다.
+5. 성공하면 불변 상태를 소유한 `BassManagementFilter` 하나를 만들어 `LineOutcome::produced`로 반환한다.
 
 경로의 quote, 환경 변수, 상대 경로는 기존 convolution/reference 경로와 같은 규칙을
 사용한다.
@@ -758,7 +750,7 @@ command로 인식하게 한다.
 3. 공통 state/codec/validation/migration 구현
 4. #246 preset과 processing graph compiler 구현
 5. core DSP와 focused unit test 구현
-6. XT native command/factory/filter 연결
+6. XT 명령어를 읽는 함수와 필터 연결
 7. native parser/engine/config reload 통합 테스트
 8. Editor GUI factory, descriptor, 기본 카드, profile 흐름 구현
 9. 두 routing adapter와 전체 편집기 구현

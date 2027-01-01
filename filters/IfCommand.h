@@ -24,7 +24,7 @@
 // Single owner of the If/ElseIf/Else/EndIf config-line family grammar: which
 // commands belong to the family and how the condition expression is extracted.
 // The branch state machine (nesting, false-branch consumption) stays with the
-// engine factory.
+// engine reader.
 struct IfCommand
 {
 	enum class Kind

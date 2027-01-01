@@ -23,7 +23,7 @@
 #include <vector>
 
 // Single owner of the "Channel:" config-line grammar, shared by the engine
-// factory and the Editor GUI. Channel selectors are upper-cased names or
+// reader and the Editor GUI. Channel selectors are upper-cased names or
 // position numbers separated by whitespace and/or commas.
 struct ChannelCommand
 {

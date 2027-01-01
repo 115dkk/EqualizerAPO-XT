@@ -47,6 +47,7 @@ struct SessionRequest
 	double seconds = 30.0;
 	std::vector<float> input;
 	std::function<bool(const SessionProgress&)> progress;
+	std::span<const ConfigCommand> commands = config::configCommands();
 };
 
 struct SessionResult

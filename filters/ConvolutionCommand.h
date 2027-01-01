@@ -22,7 +22,7 @@
 #include <string>
 
 // Single owner of the "Convolution:" config-line grammar, shared by the engine
-// factory and the Editor GUI.
+// reader and the Editor GUI.
 struct ConvolutionCommand
 {
 	// Impulse response path as the author wrote it (whitespace-trimmed only).

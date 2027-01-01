@@ -31,14 +31,14 @@ using FilterCardEditorCreator = IFilterGUI* (*)(FilterTable* filterTable, const 
 // FilterLineCard.h). Receives the command as written, like the creator.
 using FilterCardEditorAccepts = bool (*)(const QString& command, const QString& parameters);
 
-// Self-registration for the modern card editors, mirroring the engine's
-// REGISTER_FILTER_FACTORY and the Editor's REGISTER_FILTER_GUI_FACTORY: each
+// Self-registration for the modern card editors, mirroring the Editor's
+// REGISTER_FILTER_GUI_FACTORY: each
 // card editor's .cpp is the single place it joins the roster, so adding a card
 // does not mean editing a hand-maintained if-chain in
 // FilterCardEditorFactory. Keys are the engine's own command keywords, spelled
-// exactly as the matching REGISTER_FILTER_FACTORY spells them ("Preamp",
+// exactly as in filters/ConfigCommands.cpp ("Preamp",
 // "GraphicEQ", "VSTPlugin", ...), because lookups arrive already resolved by
-// FilterCardModel::canonicalCommand. Unlike the two factory registries there is
+// FilterCardModel::canonicalCommand. Unlike the GUI factories there is
 // no ordering, because a resolved keyword matches at most one entry.
 class FilterCardEditorRegistry
 {

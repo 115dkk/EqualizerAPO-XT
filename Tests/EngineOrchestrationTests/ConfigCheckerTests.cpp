@@ -13,7 +13,7 @@
 
 #include "ConfigCheck/ConfigChecker.h"
 #include "ConfigCheck/ReadBack.h"
-#include "filters/FilterFactoryRegistry.h"
+#include "filters/ConfigCommands.h"
 #include "text/WideString.h"
 #include "EngineOrchestrationTestSupport.h"
 
@@ -67,9 +67,8 @@ fs::path sourceRoot()
 
 TEST_CASE(ConfigCheckerTests, testCoverage)
 {
-	for (const auto& command : FilterFactoryRegistry::knownConfigCommands())
-		if (!command.starts_with(L"EapoTest"))
-			harness.expectTrue(readBackCoverage(command) != ReadBackCoverage::Missing, "missing read-back decision for " + toNarrow(command));
+	for (const auto& command : config::knownConfigCommands())
+		harness.expectTrue(readBackCoverage(command) != ReadBackCoverage::Missing, "missing read-back decision for " + toNarrow(command));
 	harness.expectTrue(readBackCoverage(L"UnknownCommand") == ReadBackCoverage::Missing, "unknown commands need a decision");
 	const auto copy = readBack(L"Copy", L"L=0.5*L + 0.5*R");
 	harness.require(copy.has_value(), "Copy has a reading");
@@ -107,7 +106,7 @@ TEST_CASE(ConfigCheckerTests, testUnclaimedLines)
 	for (const std::string word : {"EQ", "PK", "Peak", "Peaking", "LowShelf", "HighShelf", "LowPass", "HighPass",
 		"Notch", "Gain", "Reverb", "Echo", "Balance", "Mute", "Crossfeed", "Bass", "Treble"})
 	{
-		if (!FilterFactoryRegistry::knownConfigCommands().contains(text::fromUtf8(word)))
+		if (!config::knownConfigCommands().contains(text::fromUtf8(word)))
 			expectAt(checkText(word + ": 1"), 1, Error, L"no command");
 	}
 	clean("Filter Settings file\nRoom EQ V5\ndated: yesterday\nNotes:\nMore notes here\n\nEqualiser: Generic\n"

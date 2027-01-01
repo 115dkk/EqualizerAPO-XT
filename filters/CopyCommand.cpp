@@ -35,7 +35,7 @@ using std::wstring;
 
 std::vector<Assignment> parseCopyAssignments(const wstring& parameters)
 {
-	// One parse shared by the engine factory and the Editor GUI factory; the
+	// One parse shared by the engine reader and the Editor GUI factory; the
 	// copy_crossfeed regression reference pins this exact grammar.
 	vector<Assignment> assignments;
 

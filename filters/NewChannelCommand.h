@@ -10,7 +10,7 @@
 #include <vector>
 
 // Single owner of the "NewChannel:" config-line grammar, shared by the engine
-// factory and the Editor's card and channel flow.
+// reader and the Editor's card and channel flow.
 //
 //   NewChannel: <name> [<name> ...]
 //
@@ -53,7 +53,7 @@ struct NewChannelCommand
 	static Problem judgeName(const std::wstring& name, const std::vector<std::wstring>& deviceChannels);
 
 	// Short English reason for a problem ("starts with a digit"); empty for
-	// None. The factory's parse error and the Editor's warning both use it.
+	// None. The reader's parse error and the Editor's warning both use it.
 	static std::wstring describe(Problem problem);
 
 	// Empty when every name is acceptable. Otherwise the reason the whole

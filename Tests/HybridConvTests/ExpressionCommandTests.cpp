@@ -4,7 +4,7 @@
 	SPDX-License-Identifier: GPL-2.0-or-later
 
 	Tests for the shared "Eval:" codec and the inline `expression` lexer
-	(filters/ExpressionCommand.{h,cpp}), which ExpressionFilterFactory
+	(filters/ExpressionCommand.{h,cpp}), which config::readExpression
 	consumes for every non-comment config line.
 */
 

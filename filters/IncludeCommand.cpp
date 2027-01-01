@@ -35,8 +35,7 @@ bool IncludeCommand::parse(const wstring& command, const wstring& parameters, In
 	if (command != L"Include")
 		return false;
 
-	// Leading-whitespace strip preserved from the engine factory. Trailing
-	// characters are kept: they belong to the path as written.
+	// Trailing whitespace belongs to the path as written.
 	size_t start = 0;
 	while (start < parameters.length() && iswspace(parameters[start]))
 		start++;

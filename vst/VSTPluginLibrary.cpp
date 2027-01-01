@@ -213,8 +213,8 @@ size_t VSTPluginLibrary::cachedLibraryCountForTesting()
 
 wstring VSTPluginLibrary::getDefaultPluginPath()
 {
-	// VSTPluginFilterFactory resolves relative library paths through this lazily
-	// initialised static, and the factory runs on both the GUI thread and the
+	// config::readVSTPlugin resolves relative library paths through this lazily
+	// initialised static, and the reader runs on both the GUI thread and the
 	// AnalysisThread, so the first-call assignment must be serialised too.
 	static std::mutex defaultPathMutex;
 	lock_guard<mutex> lock(defaultPathMutex);

@@ -17,7 +17,7 @@
 #include "filters/BiQuadCommand.h"
 #include "filters/CopyCommand.h"
 #include "filters/DelayCommand.h"
-#include "filters/FilterFactoryRegistry.h"
+#include "filters/ConfigCommands.h"
 #include "filters/GraphicEQCommand.h"
 #include "filters/IIRCommand.h"
 #include "filters/PreampCommand.h"
@@ -485,7 +485,7 @@ ReadBackCoverage readBackCoverage(const std::wstring& canonicalCommand)
 std::optional<ReadBack> readBack(const std::wstring& command, const std::wstring& parameters,
 	const ReadBackContext& context)
 {
-	const auto it = readers().find(FilterFactoryRegistry::canonicalCommand(command));
+	const auto it = readers().find(config::canonicalCommand(command));
 	if (it == readers().end() || !it->second)
 		return {};
 	const auto full = it->second(parameters, context);

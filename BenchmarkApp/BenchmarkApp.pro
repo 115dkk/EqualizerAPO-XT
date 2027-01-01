@@ -146,12 +146,7 @@ LIBS += dwmapi.lib Kernel32.lib version.lib Shlwapi.lib user32.lib advapi32.lib 
 LIBS += sndfile.lib libfftw3.lib muparserx.lib
 QMAKE_LIBDIR += $$LIBSNDFILE_LIB $$FFTW_LIB $$MUPARSERX_LIB
 
-# Whole-archive, as EngineConsumer.props does for the MSBuild hosts: the
-# filter factories register themselves from file-scope objects, and a link
-# that takes only referenced objects leaves the registry empty, so every
-# configuration line becomes an unknown command.
 LIBS += Common.lib SubwooferRoutingCore.lib
-QMAKE_LFLAGS += /WHOLEARCHIVE:Common.lib
 include($$PWD/../common.pri)
 contains(QT_ARCH, arm64) {
 	EAPO_COMMON_ARCH = ARM64

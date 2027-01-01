@@ -4,7 +4,7 @@
 	SPDX-License-Identifier: GPL-2.0-or-later
 
 	Round-trip tests for the shared "Include:" config-line codec
-	(filters/IncludeCommand.{h,cpp}), which the engine factory and the
+	(filters/IncludeCommand.{h,cpp}), which the engine reader and the
 	Editor GUI both consume.
 */
 

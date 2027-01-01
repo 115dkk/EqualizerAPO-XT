@@ -9,7 +9,7 @@
 #include <string>
 #include <vector>
 
-#include "engine/IFilterFactory.h"
+#include "engine/IFilter.h"
 #include "DynamicsCommand.h"
 
 // One gain for all selected channels, from the loudest of them, so a peak on
@@ -35,9 +35,3 @@ private:
 	double envelope = 0;
 };
 #pragma AVRT_VTABLES_END
-
-class DynamicsFilterFactory final : public IFilterFactory
-{
-public:
-	LineOutcome createFilter(const std::wstring&, std::wstring& command, std::wstring& parameters) override;
-};

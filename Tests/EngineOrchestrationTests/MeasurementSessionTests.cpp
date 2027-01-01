@@ -93,7 +93,9 @@ TEST_CASE(EngineOrchestrationTests, testMeasurementSessionKeepsOriginalStatement
 		"the error reported at end of file keeps the opening If's text");
 
 	const auto failure = writeConfig(harness, L"session-failure.txt", "  EapoTestThrowOnSetup: now \t\n");
-	const auto failed = eapo::bench::runSession(sessionRequest(failure));
+	auto failing = sessionRequest(failure);
+	failing.commands = testConfigCommands();
+	const auto failed = eapo::bench::runSession(failing);
 	harness.expect(!failed.loaded && failed.loadFailure.statement == L"EapoTestThrowOnSetup: now",
 		"the setup failure also carries the trimmed line");
 }

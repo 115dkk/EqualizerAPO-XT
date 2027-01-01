@@ -34,7 +34,7 @@
 #include "vst/PanelOpening.h"
 #include "vst/InstanceBringUp.h"
 #include "filters/VSTPluginFilter.h"
-#include "filters/VSTPluginFilterFactory.h"
+#include "filters/ConfigReaders.h"
 // After VSTPluginLibrary.h: the VST3 SDK defines a VST_VERSION macro that
 // would otherwise break the enum of the same name in the VST2 aeffectx.h.
 #include "pluginterfaces/vst/vstspeaker.h"
@@ -593,13 +593,14 @@ TEST_CASE(Vst3HostTests, bringUpRetainsTheInitializationExceptionText)
 		&& result.exceptionText == "second component refused initialization", "the C++ failure preserves what()");
 }
 
-TEST_CASE(Vst3HostTests, theFilterFactoryRetriesModuleRefusalsButNotFaults)
+TEST_CASE(Vst3HostTests, theReaderRetriesModuleRefusalsButNotFaults)
 {
-	VSTPluginFilterFactory factory;
+	FilterEngine engine;
 	test::checkModuleQuarantine(harness, L"Filter-", [&](const wstring& bundle) {
 		wstring command = L"VSTPlugin";
 		wstring parameters = L"Library \"" + bundle + L"\"";
-		auto line = factory.createFilter(L"module-reload.txt", command, parameters);
+		ConfigLine input{engine, L"module-reload.txt", command, parameters};
+		auto line = config::readVSTPlugin(input);
 		if (!line.filters.empty())
 			line.filters.front()->initialize(48000.0f, 4, {L"L", L"R"});
 	});
@@ -621,7 +622,7 @@ TEST_CASE(Vst3HostTests, repeatedLoadsOfTheSameFaultingLineLeakOnlyOneAllocation
 			&& GetProcessHandleCount(GetCurrentProcess(), &handles), "process counters are available");
 		return Usage{counters.PrivateUsage, handles};
 	};
-	VSTPluginFilterFactory factory;
+	FilterEngine engine;
 	wstring command = L"VSTPlugin";
 	wstring parameters = L"Library \"" + library->getLibPath() + L"\"";
 	const Usage before = measure();
@@ -629,7 +630,8 @@ TEST_CASE(Vst3HostTests, repeatedLoadsOfTheSameFaultingLineLeakOnlyOneAllocation
 	for (int n = 1; n <= 200; ++n)
 	{
 		{
-			auto line = factory.createFilter(L"fault-reload.txt", command, parameters);
+			ConfigLine input{engine, L"fault-reload.txt", command, parameters};
+			auto line = config::readVSTPlugin(input);
 			harness.require(line.filters.size() == 1, "a faulting line still produces a filter");
 			line.filters.front()->initialize(48000.0f, 4, {L"L", L"R"});
 			double in = 0.25, outLeft = 0.0, outRight = 0.0;
@@ -658,10 +660,11 @@ TEST_CASE(Vst3HostTests, aProcessFaultBlocksTheNextFilterBeforeTheFirstIsDestroy
 	const auto attempts = reinterpret_cast<unsigned (*)()>(GetProcAddress(
 		GetModuleHandleW(mode.c_str()), "GetComponentInitializeCount"));
 	harness.require(attempts != nullptr, "the fixture counts component initializations");
-	VSTPluginFilterFactory factory;
+	FilterEngine engine;
 	const auto load = [&](const wstring& state) {
 		wstring command = L"VSTPlugin", parameters = L"Library \"" + library->getLibPath() + L"\"" + state;
-		auto line = factory.createFilter(L"overlap.txt", command, parameters);
+		ConfigLine input{engine, L"overlap.txt", command, parameters};
+		auto line = config::readVSTPlugin(input);
 		harness.require(line.filters.size() == 1, "the line retains a filter for pass-through");
 		line.filters.front()->initialize(48000.0f, 4, {L"L", L"R"});
 		return std::move(line.filters.front());
@@ -1494,11 +1497,12 @@ return;
 		shared_ptr<VSTPluginLibrary> rawVst3Library = VSTPluginLibrary::getInstance(rawVst3Module);
 		harness.expectTrue(VSTPluginLibrary::load(rawVst3Library->getLibPath()).succeeded() && rawVst3Library->isVST3(),
 			"loaded module ABI recognizes VST3 even when the file extension is .dll");
-		VSTPluginFilterFactory rawFactory;
+		FilterEngine rawEngine;
 		wstring rawCommand = L"VSTPlugin";
 		wstring rawParameters = L"Library \"" + rawVst3Module
 			+ L"\" Input Stereo Output Stereo";
-		harness.expectEqual(rawFactory.createFilter(L"raw-vst3.txt", rawCommand, rawParameters).filters.size(),
+		ConfigLine rawLine{rawEngine, L"raw-vst3.txt", rawCommand, rawParameters};
+		harness.expectEqual(config::readVSTPlugin(rawLine).filters.size(),
 			(size_t)1, "VSTPlugin Input/Output accepts a loaded raw .dll VST3 module");
 	}
 	else

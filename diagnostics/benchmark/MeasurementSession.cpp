@@ -175,7 +175,7 @@ SessionResult runSession(const SessionRequest& request)
 			peakMemory = (std::max)(peakMemory, current - memoryBeforeEngine);
 	};
 
-	FilterEngine engine;
+	FilterEngine engine(request.commands);
 	LoadTraceCollector trace;
 	engine.setLoadTraceSink(&trace);
 	EngineSetup setup = request.setup;

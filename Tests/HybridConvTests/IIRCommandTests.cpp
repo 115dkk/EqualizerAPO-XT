@@ -4,7 +4,7 @@
 	SPDX-License-Identifier: GPL-2.0-or-later
 
 	Round-trip tests for the shared "Filter:" IIR config-line codec
-	(filters/IIRCommand.{h,cpp}), which the engine factory consumes.
+	(filters/IIRCommand.{h,cpp}), which the engine reader consumes.
 */
 
 #include <string>

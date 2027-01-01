@@ -28,7 +28,7 @@
 #include "filters/CopyCommand.h"
 #include "filters/DeviceCommand.h"
 #include "filters/DitherCommand.h"
-#include "filters/FilterFactoryRegistry.h"
+#include "filters/ConfigCommands.h"
 #include "filters/HilbertCommand.h"
 #include "filters/MultiConvolutionCommand.h"
 #include "filters/NewChannelCommand.h"
@@ -166,7 +166,7 @@ wstring otherCommand(const wstring& word)
 	const auto found = spellings.find(text::toLower(word));
 	if (found == spellings.end())
 		return {};
-	const wstring known = closest(word, FilterFactoryRegistry::knownConfigCommands(), 0);
+	const wstring known = closest(word, config::knownConfigCommands(), 0);
 	if (!known.empty())
 		return L"The engine ignores this line. Write " + quote(known + L":") + L" instead.";
 	wstring message = L"XT has no command called " + quote(word) + L".";
@@ -241,7 +241,7 @@ wstring intendedCommand(const wstring& line)
 	const wstring word = firstWord(key);
 	if (word.empty())
 		return {};
-	const auto& commands = FilterFactoryRegistry::knownConfigCommands();
+	const auto& commands = config::knownConfigCommands();
 	if (colon == wstring::npos)
 	{
 		auto known = branchName(word);
@@ -288,7 +288,7 @@ bool looksLikeConfig(const vector<wstring>& lines)
 		if (exportHeading(line))
 			continue;
 		const auto colon = line.find(L':');
-		if (colon != wstring::npos && !FilterFactoryRegistry::canonicalCommand(line.substr(0, colon)).empty())
+		if (colon != wstring::npos && !config::canonicalCommand(line.substr(0, colon)).empty())
 			commands++;
 		else if (!intendedCommand(line).empty())
 			meant++;

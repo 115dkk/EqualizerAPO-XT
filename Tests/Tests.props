@@ -9,7 +9,7 @@
     wants (warning level, subsystem, debug information, Release hardening).
     The test projects that link no engine import that file alone.
   - The engine link contract (library-path defaults, Common.lib and its
-    companions, /WHOLEARCHIVE, muparserx's Debug/Release spelling and
+    companions, muparserx's Debug/Release spelling and
     MUP_USE_WIDE_STRING), in the repo root's EngineConsumer.props, which the
     product executables import too (audit #348 D2).
   - The runtime files a suite needs next to its .exe (below).

@@ -12,7 +12,7 @@ used VST plugins.
   `FilterTable::updateGuis()`.
 - `MainWindow`'s background `AnalysisThread` (`Editor/AnalysisThread.cpp`) builds
   its own `FilterEngine` for the analysis graph. That engine resolves the same
-  VST plugins through `VSTPluginFilterFactory`.
+  VST plugins through `config::readVSTPlugin`.
 
 Both paths funnel into `VSTPluginLibrary::getInstance()`, which read/modified the
 static `instanceMap` (a plain `std::unordered_map`) with no lock. Concurrent
@@ -20,7 +20,7 @@ static `instanceMap` (a plain `std::unordered_map`) with no lock. Concurrent
 shared mutables had the same problem:
 
 - `VSTPluginLibrary::getDefaultPluginPath()` lazily assigns the static
-  `defaultPluginPath` string. The factory calls it for relative library paths, so
+  `defaultPluginPath` string. The reader calls it for relative library paths, so
   it runs on both threads too.
 - A single library instance is shared by both threads (same path → same object),
   and both call `AbstractLibrary::initialize()`, which lazily `LoadLibrary`s and

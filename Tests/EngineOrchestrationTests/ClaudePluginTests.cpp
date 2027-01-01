@@ -19,7 +19,7 @@
 
 #include "ConfigCheck/ConfigChecker.h"
 #include "ConfigCheck/FolderSnapshot.h"
-#include "filters/FilterFactoryRegistry.h"
+#include "filters/ConfigCommands.h"
 #include "text/WideString.h"
 
 #include "EngineOrchestrationTestSupport.h"
@@ -112,11 +112,8 @@ TEST_CASE(ClaudePluginTests, testEveryCommandIsInTheReference)
 		for (std::string word; words >> word;)
 			headings.insert(word.substr(0, word.find_first_of(",\r")));
 	}
-	for (const std::wstring& command : FilterFactoryRegistry::knownConfigCommands())
+	for (const std::wstring& command : config::knownConfigCommands())
 	{
-		// Commands this suite registers for its own tests.
-		if (command.starts_with(L"EapoTest"))
-			continue;
 		const std::string name = text::toUtf8(command);
 		harness.expectTrue(headings.contains(name), "the reference has a section on " + name);
 	}

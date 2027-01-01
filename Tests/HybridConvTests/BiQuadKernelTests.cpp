@@ -21,7 +21,7 @@
 
 #include "filters/BiQuad.h"
 #include "filters/BiQuadFilter.h"
-#include "filters/BiQuadFilterFactory.h"
+#include "filters/BiQuadCommand.h"
 #include "filters/BiQuadKernelPlan.h"
 #include "dsp/MxcsrGuard.h"
 #include "../TestHarness.h"

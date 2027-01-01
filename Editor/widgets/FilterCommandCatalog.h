@@ -37,7 +37,7 @@
 namespace FilterCommandCatalog
 {
 // One row per command keyword the Editor decorates. `keyword` is the
-// engine's canonical spelling (FilterFactoryRegistry), plus the Editor-only
+// engine's canonical spelling (config::canonicalCommand), plus the Editor-only
 // "#" pseudo-command for pure comment lines.
 struct CommandEntry
 {

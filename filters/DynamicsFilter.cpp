@@ -6,9 +6,7 @@
 
 #include "stdafx.h"
 #include "DynamicsFilter.h"
-#include "FilterFactoryRegistry.h"
 
-#include "engine/FilterEngine.h"
 
 #include <algorithm>
 #include <cmath>
@@ -61,20 +59,3 @@ void DynamicsFilter::process(double** output, double** input, unsigned frameCoun
 	}
 }
 #pragma AVRT_CODE_END
-
-LineOutcome DynamicsFilterFactory::createFilter(const std::wstring&, std::wstring& command, std::wstring& parameters)
-{
-	if (command != L"Compressor" && command != L"Limiter")
-		return LineOutcome::notMine();
-	DynamicsCommand config;
-	std::wstring error;
-	if (!DynamicsCommand::parse(command, parameters, config, &error))
-		return LineOutcome::malformed(error);
-	// The analysis sends one impulse through the configuration. Turned down by
-	// these filters it would show every frequency lower than it is played.
-	if (engine() != nullptr && engine()->isAnalysisMode())
-		return LineOutcome::consumed();
-	return LineOutcome::produced(singleFilter(makeFilter<DynamicsFilter>(config)));
-}
-
-REGISTER_FILTER_FACTORY(FilterFactoryPriority::Dynamics, DynamicsFilterFactory, L"Compressor", L"Limiter")

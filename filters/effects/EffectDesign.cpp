@@ -71,7 +71,7 @@ BassDesign designBass(const BassShapeCommand& command, double rate)
 		return {{}, {{gain * 0.356, band}, {gain, band, onePole(false, 87.7, rate)}}};
 	}
 	// A nonzero Punch setting tends to an all-pass at low amounts. The
-	// factory consumes exactly zero before this design is requested.
+	// reader consumes exactly zero before this design is requested.
 	const Section band = rbj(BiQuad::BAND_PASS, 51.6, 0.85, rate);
 	const Section low = onePole(false, 486.0, rate);
 	const double m = 5.07 * (std::min)(1.0, a / 0.2);

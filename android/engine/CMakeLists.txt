@@ -45,36 +45,35 @@ set(EAPO_ENGINE_SOURCES
     ${EAPO_ROOT}/engine/FilterEngine.Configuration.cpp
     ${EAPO_ROOT}/engine/FilterEngine.Process.cpp
     ${EAPO_ROOT}/engine/FilterEngine.Runtime.cpp
-    ${EAPO_ROOT}/engine/IFilter.cpp
-    ${EAPO_ROOT}/filters/FilterFactoryRegistry.cpp
+    ${EAPO_ROOT}/filters/ConfigCommands.cpp
     ${EAPO_ROOT}/filters/BiQuad.cpp
     ${EAPO_ROOT}/filters/BiQuadCommand.cpp
     ${EAPO_ROOT}/filters/BiQuadFilter.cpp
-    ${EAPO_ROOT}/filters/BiQuadFilterFactory.cpp
+    ${EAPO_ROOT}/filters/ReadBiQuad.cpp
     ${EAPO_ROOT}/filters/ChannelCommand.cpp
     ${EAPO_ROOT}/filters/ChannelFilter.cpp
-    ${EAPO_ROOT}/filters/ChannelFilterFactory.cpp
+    ${EAPO_ROOT}/filters/ReadChannel.cpp
     ${EAPO_ROOT}/filters/NewChannelCommand.cpp
     ${EAPO_ROOT}/filters/NewChannelFilter.cpp
-    ${EAPO_ROOT}/filters/NewChannelFilterFactory.cpp
+    ${EAPO_ROOT}/filters/ReadNewChannel.cpp
     ${EAPO_ROOT}/filters/ConvolutionCommand.cpp
     ${EAPO_ROOT}/filters/ConvolutionFilter.cpp
     ${EAPO_ROOT}/filters/ImpulseResponseConvolver.cpp
     ${EAPO_ROOT}/services/security/ConfigFileReferencePosix.cpp
     ${EAPO_ROOT}/services/security/ConfigPathPolicyPosix.cpp
-    ${EAPO_ROOT}/filters/ConvolutionFilterFactory.cpp
+    ${EAPO_ROOT}/filters/ReadConvolution.cpp
     ${EAPO_ROOT}/filters/IrCache.cpp
     ${EAPO_ROOT}/filters/MultiConvolutionCommand.cpp
     ${EAPO_ROOT}/filters/MultiConvolutionFilter.cpp
-    ${EAPO_ROOT}/filters/MultiConvolutionFilterFactory.cpp
+    ${EAPO_ROOT}/filters/ReadMultiConvolution.cpp
     ${EAPO_ROOT}/filters/subwooferRouting/SubwooferRoutingCommand.cpp
     ${EAPO_ROOT}/filters/subwooferRouting/SubwooferRoutingFilter.cpp
-    ${EAPO_ROOT}/filters/subwooferRouting/SubwooferRoutingFilterFactory.cpp
+    ${EAPO_ROOT}/filters/subwooferRouting/ReadSubwooferRouting.cpp
     ${EAPO_ROOT}/filters/HilbertCommand.cpp
     ${EAPO_ROOT}/filters/HilbertFilter.cpp
-    ${EAPO_ROOT}/filters/HilbertFilterFactory.cpp
+    ${EAPO_ROOT}/filters/ReadHilbert.cpp
     ${EAPO_ROOT}/filters/EffectCommands.cpp
-    ${EAPO_ROOT}/filters/EffectFilterFactory.cpp
+    ${EAPO_ROOT}/filters/ReadEffect.cpp
     ${EAPO_ROOT}/filters/ToneEffectFilter.cpp
     ${EAPO_ROOT}/filters/HarmonicsFilter.cpp
     ${EAPO_ROOT}/filters/StereoWidthFilter.cpp
@@ -86,14 +85,14 @@ set(EAPO_ENGINE_SOURCES
     ${EAPO_ROOT}/filters/effects/HalfBand.cpp
     ${EAPO_ROOT}/filters/VelvetCommand.cpp
     ${EAPO_ROOT}/filters/VelvetFilter.cpp
-    ${EAPO_ROOT}/filters/VelvetFilterFactory.cpp
+    ${EAPO_ROOT}/filters/ReadVelvet.cpp
     ${EAPO_ROOT}/filters/velvet/VelvetProcessor.cpp
     ${EAPO_ROOT}/filters/CopyCommand.cpp
     ${EAPO_ROOT}/filters/CopyFilter.cpp
-    ${EAPO_ROOT}/filters/CopyFilterFactory.cpp
+    ${EAPO_ROOT}/filters/ReadCopy.cpp
     ${EAPO_ROOT}/filters/SendCommand.cpp
     ${EAPO_ROOT}/filters/SendFilter.cpp
-    ${EAPO_ROOT}/filters/SendFilterFactory.cpp
+    ${EAPO_ROOT}/filters/ReadSend.cpp
     ${EAPO_ROOT}/filters/SendLink.cpp
     ${EAPO_ROOT}/filters/DitherCommand.h
     ${EAPO_ROOT}/filters/DitherCommand.cpp
@@ -101,15 +100,14 @@ set(EAPO_ENGINE_SOURCES
     ${EAPO_ROOT}/filters/DynamicsFilter.h
     ${EAPO_ROOT}/filters/DynamicsCommand.h
     ${EAPO_ROOT}/filters/DitherFilter.cpp
-    ${EAPO_ROOT}/filters/DitherFilterFactory.h
-    ${EAPO_ROOT}/filters/DitherFilterFactory.cpp
+    ${EAPO_ROOT}/filters/ReadDither.cpp
     ${EAPO_ROOT}/filters/dither/AirwindowsDither.h
     ${EAPO_ROOT}/filters/dither/AirwindowsDither.cpp
     ${EAPO_ROOT}/filters/dither/DitherKernels.h
     ${EAPO_ROOT}/filters/dither/DitherKernels.cpp
     ${EAPO_ROOT}/filters/SpatialObjectsCommand.cpp
     ${EAPO_ROOT}/filters/SpatialObjectsFilter.cpp
-    ${EAPO_ROOT}/filters/SpatialObjectsFilterFactory.cpp
+    ${EAPO_ROOT}/filters/ReadSpatialObjects.cpp
     ${EAPO_ROOT}/spatial/SpeakerLayout.cpp
     ${EAPO_ROOT}/spatial/VbapTable.cpp
     ${EAPO_ROOT}/spatial/LowFrequencyNormalizer.cpp
@@ -120,33 +118,34 @@ set(EAPO_ENGINE_SOURCES
     ${EAPO_ROOT}/runtime/ipc/SpatialBeacon.cpp
     ${EAPO_ROOT}/filters/DelayCommand.cpp
     ${EAPO_ROOT}/filters/DelayFilter.cpp
-    ${EAPO_ROOT}/filters/DelayFilterFactory.cpp
+    ${EAPO_ROOT}/filters/ReadDelay.cpp
     ${EAPO_ROOT}/filters/DeviceCommand.cpp
-    ${EAPO_ROOT}/filters/DeviceFilterFactory.cpp
+    ${EAPO_ROOT}/filters/ReadDevice.cpp
     ${EAPO_ROOT}/filters/ExpressionCommand.cpp
-    ${EAPO_ROOT}/filters/ExpressionFilterFactory.cpp
+    ${EAPO_ROOT}/filters/ReadExpression.cpp
     ${EAPO_ROOT}/filters/GraphicEQCommand.cpp
     ${EAPO_ROOT}/filters/GraphicEQFilter.cpp
-    ${EAPO_ROOT}/filters/GraphicEQFilterFactory.cpp
+    ${EAPO_ROOT}/filters/ReadGraphicEQ.cpp
     ${EAPO_ROOT}/filters/IfCommand.cpp
-    ${EAPO_ROOT}/filters/IfFilterFactory.cpp
+    ${EAPO_ROOT}/filters/ReadIf.cpp
     ${EAPO_ROOT}/filters/IIRCommand.cpp
     ${EAPO_ROOT}/filters/IIRFilter.cpp
-    ${EAPO_ROOT}/filters/IIRFilterFactory.cpp
+    ${EAPO_ROOT}/filters/ReadIIR.cpp
     ${EAPO_ROOT}/filters/IncludeCommand.cpp
-    ${EAPO_ROOT}/filters/IncludeFilterFactory.cpp
+    ${EAPO_ROOT}/filters/ReadInclude.cpp
     ${EAPO_ROOT}/filters/loudnessCorrection/LoudnessCorrectionCommand.cpp
-    ${EAPO_ROOT}/filters/loudnessCorrection/LoudnessCorrectionFilterFactoryPosix.cpp
+    ${EAPO_ROOT}/filters/loudnessCorrection/ReadLoudnessCorrectionPosix.cpp
     ${EAPO_ROOT}/filters/PreampCommand.cpp
     ${EAPO_ROOT}/filters/PreampFilter.cpp
     ${EAPO_ROOT}/filters/DynamicsCommand.cpp
     ${EAPO_ROOT}/filters/DynamicsFilter.cpp
-    ${EAPO_ROOT}/filters/PreampFilterFactory.cpp
+    ${EAPO_ROOT}/filters/ReadDynamics.cpp
+    ${EAPO_ROOT}/filters/ReadPreamp.cpp
     ${EAPO_ROOT}/filters/StageCommand.cpp
-    ${EAPO_ROOT}/filters/StageFilterFactory.cpp
+    ${EAPO_ROOT}/filters/ReadStage.cpp
     ${EAPO_ROOT}/filters/VSTPluginCommand.cpp
     ${EAPO_ROOT}/filters/VSTChannelPlan.cpp
-    ${EAPO_ROOT}/filters/VSTPluginFilterFactoryPosix.cpp
+    ${EAPO_ROOT}/filters/ReadVSTPluginPosix.cpp
     ${EAPO_ROOT}/filters/graphicEq/GainCurveIterator.cpp
     ${EAPO_ROOT}/libHybridConv-0.1.1/libHybridConv_eapo.cpp
     ${EAPO_ROOT}/parser/NumericText.cpp
@@ -340,7 +339,7 @@ set(HYBRID_CONV_TEST_SOURCES
     ${EAPO_ROOT}/Tests/HybridConvTests/ExpressionCommandTests.cpp
     ${EAPO_ROOT}/Tests/HybridConvTests/EffectCommandTests.cpp
     ${EAPO_ROOT}/Tests/HybridConvTests/EffectFilterTests.cpp
-    ${EAPO_ROOT}/Tests/HybridConvTests/FilterFactoryRegistryTests.cpp
+    ${EAPO_ROOT}/Tests/HybridConvTests/ConfigCommandsTests.cpp
     ${EAPO_ROOT}/Tests/HybridConvTests/GraphicEQCommandTests.cpp
     ${EAPO_ROOT}/Tests/HybridConvTests/HilbertVelvetTests.cpp
     ${EAPO_ROOT}/Tests/HybridConvTests/DitherTests.cpp

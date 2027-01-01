@@ -19,9 +19,8 @@ console binary. Three constraints define which sources may join its list
    generated meta-object code - `Q_OBJECT`, signals, slots - cannot be
    compiled here. `Q_DECLARE_TR_FUNCTIONS` is fine (it needs no moc), which
    is how `FilterCardModel` translates.
-3. **No engine sources.** The suite links `Common.lib` whole-archive for the
-   filter factories; adding an engine `.cpp` to the source list would define
-   the same symbols twice and break the link.
+3. **No engine sources.** The suite links `Common.lib`, including the command
+   table. Do not compile a second copy of an engine `.cpp` in the suite.
 4. **No `EapoVariantArch`, by decision (audit #348).** The suite's own
    sources, the Editor analysis code included (`Editor/analysis/*.cpp`), are
    compiled for the baseline instruction set, while the shipped Editor is
@@ -48,7 +47,7 @@ Precedents: `FilterListModel` (signal-free from the start) and
 ## The other suites
 
 - **HybridConvTests / EngineOrchestrationTests / AudioRegressionTests** are
-  Qt-free consoles linking `Common.lib` whole-archive; shared scaffolding
+  Qt-free consoles linking `Common.lib`; shared scaffolding
   lives in `Tests/Tests.props`. The test projects that link no engine (the
   capture and APO-host probes, FakeAsioDriver, the two VST fixtures) import
   only `Tests/TestScaffold.props`, the compile, link and hardening half.
@@ -89,7 +88,7 @@ cleanups, then reports the checks and aligned-memory balance. The tests live by 
 | `DeviceVocabularyTests.cpp` | install value names, device test pipe name, install-state comparison, Voicemeeter strips, process search |
 | `EngineLifecycleTests.cpp` | process() without a configuration, first-load publication, swap channel, channel expansion, crossfade, failed reload, config watcher |
 | `EngineRoutingTests.cpp` | Channel, Copy, MultiConvolution mapping, real BRIR crossfeed |
-| `ConfigLoadTests.cpp` | load trace, parse and setup errors, Include, network paths, registry port, analysis mode |
+| `ConfigLoadTests.cpp` | load trace, parse and setup errors, Include, network paths, registry port, analysis mode. Tests needing extra commands pass their own table to `FilterEngine`; the table and its keyword arrays must outlive the engine. |
 
 Add a new case with `TEST_CASE`, not a declaration in the support header or a
 call in `main()`. Add a new topic `.cpp` to the suite's `.vcxproj` as a

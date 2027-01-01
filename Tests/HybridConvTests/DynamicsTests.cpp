@@ -5,20 +5,22 @@
 */
 
 #include "filters/DynamicsFilter.h"
-#include "filters/FilterFactoryRegistry.h"
+#include "engine/FilterEngine.h"
+#include "filters/ConfigReaders.h"
 #include "Tests/TestHarness.h"
 #include <cmath>
 #include <limits>
 #include <string>
 
-TEST_CASE(DynamicsTests, factory)
+TEST_CASE(DynamicsTests, reader)
 {
 	test::HarnessAccess h;
 	std::wstring command = L"Limiter";
 	std::wstring parameters = L"Ceiling -3 dB Release 70 ms";
-	h.expect(FilterFactoryRegistry::knownConfigCommands().count(command) == 1, "limiter registered");
-	DynamicsFilterFactory factory;
-	auto outcome = factory.createFilter(L"", command, parameters);
+	h.expect(config::knownConfigCommands().count(command) == 1, "limiter registered");
+	FilterEngine engine;
+	ConfigLine line{engine, L"", command, parameters};
+	auto outcome = config::readDynamics(line);
 	h.require(outcome.filters.size() == 1, "limiter creates one filter");
 	auto& filter = outcome.filters.front();
 	filter->initialize(48000, 1, {L"C"});

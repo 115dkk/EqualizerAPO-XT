@@ -555,7 +555,7 @@ void measure(const ImpulseRequest& request, Store& store, Result& result)
 
 	for (unsigned inputChannel = 0; inputChannel < result.inputChannels; ++inputChannel)
 	{
-		FilterEngine engine;
+		FilterEngine engine(request.commands);
 		LoadTraceCollector trace;
 		engine.setLoadTraceSink(&trace);
 		EngineSetup setup = request.setup;

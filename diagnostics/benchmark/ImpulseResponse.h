@@ -22,6 +22,7 @@ struct ImpulseRequest
 	double maxSeconds = 10.0;
 	std::function<bool(double)> progress;
 	unsigned long long scratchByteLimit = 0; // tests: the scratch and the output behave as a disk with this many bytes free in total; 0 = the real disk
+	std::span<const ConfigCommand> commands = config::configCommands();
 };
 
 struct ImpulseResult

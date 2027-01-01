@@ -3,7 +3,7 @@
   <!--
     EqualizerAPOHost.exe: the engine host for ASIO streams
     (docs/architecture/asio-host-study.md). A windowless x64/ARM64 process
-    that links the engine whole-archive like Benchmark and VoicemeeterClient
+    that links the engine like Benchmark and VoicemeeterClient
     and follows the variant /arch; the 32-bit wrapper talks to this 64-bit
     host through the ring, so there is no Win32 build.
   -->

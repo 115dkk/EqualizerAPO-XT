@@ -33,7 +33,9 @@
 #include <vector>
 
 #include "services/security/ConfigFileReference.h"
-#include "IFilterFactory.h"
+#include "filters/ConfigCommands.h"
+#include "filters/DitherCommand.h"
+#include "filters/SendLinks.h"
 #include "ChannelRoutingPlan.h"
 #include "FilterConfiguration.h"
 #include "ConfigSwapChannel.h"
@@ -80,7 +82,7 @@ private:
 };
 
 // Asks for a check load: the engine reads the configuration with its own
-// factories and reports what each line came to, and stops before anything
+// readers and reports what each line came to, and stops before anything
 // runs. No filter is initialized, no plug-in is loaded, no impulse response is
 // read, and nothing is published: neither a configuration to process nor
 // anything to other processes, whatever host the setup names. Every Device, If
@@ -154,7 +156,7 @@ struct EngineSetup
 class FilterEngine
 {
 public:
-	FilterEngine();
+	explicit FilterEngine(std::span<const ConfigCommand> commands = config::configCommands());
 	~FilterEngine();
 
 	void initialize(const EngineSetup& setup);
@@ -196,8 +198,7 @@ public:
 	ConfigFileReference::Target judgeIncludedFile(const std::wstring& configPath, const std::wstring& written);
 	void watchRegistryKey(const std::wstring& key);
 	void watchEvent(const std::wstring& name);
-	// The factory that installs the tap lives as long as the engine, so the tap
-	// must outlive processing. The tap runs after the configuration read and its
+	// SendLinks owns the tap for the lifetime of the engine. It runs after the configuration read and its
 	// virtual-channel zero fill (rather than literally immediately after read),
 	// which keeps targets at indices >= realChannelCount from being wiped.
 	void setInputTap(IInputTap* tap) {inputTap.store(tap, std::memory_order_release);}
@@ -280,22 +281,21 @@ public:
 	// the APO runtime never attaches one.
 	void setLoadTraceSink(ConfigLoadTraceSink* sink) {traceSink = sink;}
 	// Analysis owns a deterministic view of time-varying filters. Set before
-	// initialize(), so factories can freeze their dynamic state while loading.
+	// initialize(), so readers can freeze their dynamic state while loading.
 	void setAnalysisMode(bool enabled) {analysisMode = enabled;}
 	bool isAnalysisMode() const {return analysisMode;}
 	void markFrozenDynamicAnalysis() {load.frozenDynamicAnalysis = true;}
 	bool usedFrozenDynamicAnalysis() const {return load.frozenDynamicAnalysis;}
-	// Factories report an evaluation fact for the line currently being
+	// Readers report an evaluation fact for the line currently being
 	// parsed; the engine stamps the file/line position. No-op without a sink.
 	void traceLoadEvent(ConfigLoadTraceEntry entry);
-	// A factory saying "this line was mine and its parameters are wrong". Stamps
+	// A reader saying "this line was mine and its parameters are wrong". Stamps
 	// the current file and line, logs it, and passes it to the trace sink so the
 	// Editor can mark the row. The dispatch loop calls this for a Malformed
 	// LineOutcome. A nonzero line stamps that line of the current file instead: an If that
 	// the end of its file shows to be unclosed is reported on its own line.
 	void reportParseError(const std::wstring& command, const std::wstring& reason, int line = 0);
-	// Device, If and Stage keep no load state in their factory objects. These
-	// operations mutate the current LoadSession, so an exception discards every
+	// These operations mutate the current LoadSession, so an exception discards every
 	// unfinished gate together with the rest of that load (audit #467 TD-45).
 	void setGate(ConfigGateKind kind, bool open);
 	void pushIfGate(bool open, bool branchTaken);
@@ -305,10 +305,14 @@ public:
 	bool ifGatesOpen() const;
 	bool ifGateParentOpen() const;
 	bool ifBranchTaken() const;
+	int includeDepth() const {return load.includeDepth;}
+	void requestDither(const DitherCommand& request) {load.dither = request;}
+	SendLinks& sendLinks() {return links;}
+	void setLoadCommitCallback(std::function<void(bool readFile)> callback) {onLoadCommit = std::move(callback);}
 	// Side effects that must happen only after the complete configuration has
 	// been published. Send uses this for ring metadata and closure.
 	void deferUntilConfigurationCommit(std::function<void()> action);
-	// The 1-based line of the current file the load is at, for a factory that
+	// The 1-based line of the current file the load is at, for a reader that
 	// has to report on a line later (the If family).
 	int loadTraceLine() const
 	{
@@ -339,7 +343,9 @@ private:
 	template <typename IoTraits, typename SampleType>
 	void processImpl(SampleType output, SampleType input, unsigned frameCount);
 
-	std::vector<std::unique_ptr<IFilterFactory>> factories;
+	std::span<const ConfigCommand> commands;
+	SendLinks links;
+	std::function<void(bool)> onLoadCommit;
 
 	bool preMix;
 	bool capture;
@@ -411,11 +417,14 @@ private:
 		// (audit #348 F1); its lastInPlace carries across loads.
 		ChannelRoutingPlan routing;
 		ConfigGateStack gates;
+		int includeDepth = -1;
+		bool readFile = false;
+		std::optional<DitherCommand> dither;
 		std::vector<std::function<void()>> commitActions;
 		std::unordered_set<std::wstring> watchRegistryKeys;
 		std::unordered_set<std::wstring> watchEvents;
 		// Position of the line loadConfigFile is currently feeding to the
-		// factories; saved/restored across Include recursion together with the
+		// readers; saved/restored across Include recursion together with the
 		// channel names and gates. Only meaningful while a sink is attached.
 		std::wstring traceFile;
 		int traceLine = 0;

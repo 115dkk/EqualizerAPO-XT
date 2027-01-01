@@ -34,7 +34,7 @@ using FilterGUIFactoryCreator = std::unique_ptr<IFilterGUIFactory>(*)();
 // first factory whose createFilterGUI() handles the line wins, so the order is
 // significant and these constants preserve the historical sequence.
 //
-// This mirrors the engine's FilterFactoryPriority (filters/FilterFactoryRegistry.h)
+// This mirrors the engine's table (filters/ConfigCommands.cpp)
 // but the Editor roster is its own set: it has a Comment GUI and folds every
 // "Filter ..." line into one BiQuad GUI rather than the engine's IIR+BiQuad pair.
 // Changing a value here changes the matching order, so keep the numbering

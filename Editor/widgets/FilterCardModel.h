@@ -124,8 +124,8 @@ public:
 	static QString commandIconResource(const QString& command, const QString& parameters = QString());
 	static QString commandForLine(const QString& line, QString* parameters);
 	// The engine's own answer to "is this key a command the engine runs, and
-	// which one": FilterFactoryRegistry::canonicalCommand brought across the Qt
-	// boundary, empty when no factory claims the key. Every Editor decision that
+	// which one": config::canonicalCommand brought across the Qt
+	// boundary, empty when no reader claims the key. Every Editor decision that
 	// hinges on a line being a command asks this, so the card model, the card
 	// editor registry and the engine cannot end up with three different answers.
 	// Two properties carry the weight: only the first whitespace-delimited token

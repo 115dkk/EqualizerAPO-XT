@@ -17,7 +17,7 @@
 #include "asio/RateConverter.h"
 #include "EqualizerAPO/ApoFormat.h"
 #include "filters/SpatialObjectsFilter.h"
-#include "filters/SpatialObjectsFilterFactory.h"
+#include "filters/ConfigReaders.h"
 #include "platform/windows/Win32Event.h"
 #include "services/logging/Logging.h"
 #include "services/registry/RegistryPaths.h"
@@ -615,7 +615,7 @@ TEST_CASE(EngineOrchestrationTests, testSpatialRenderCrossfade)
 
 TEST_CASE(EngineOrchestrationTests, testSpatialObjectsRejectsEachGainOutsideTheInclusivePreampRange)
 {
-	SpatialObjectsFilterFactory factory;
+	FilterEngine engine;
 	std::wstring command = L"SpatialObjects";
 	struct InvalidGain
 	{
@@ -628,7 +628,8 @@ TEST_CASE(EngineOrchestrationTests, testSpatialObjectsRejectsEachGainOutsideTheI
 		InvalidGain{L"Objects", L"201"}})
 	{
 		std::wstring parameters = std::wstring(L"Layout 7.1 ") + gain.option + L" " + gain.value + L" dB";
-		const auto result = factory.createFilter({}, command, parameters);
+		ConfigLine input{engine, L"", command, parameters};
+		const auto result = config::readSpatialObjects(input);
 		harness.expectTrue(result.kind == LineOutcome::Kind::Malformed, "out-of-range spatial gain is a line error");
 		harness.expectTrue(result.reason.find(gain.option) != std::wstring::npos && result.reason.find(gain.value) != std::wstring::npos,
 			"the error identifies the offending gain and value");
@@ -636,7 +637,8 @@ TEST_CASE(EngineOrchestrationTests, testSpatialObjectsRejectsEachGainOutsideTheI
 	for (const auto* value : {L"+200", L"-200"})
 	{
 		std::wstring parameters = std::wstring(L"Layout 7.1 Gain ") + value + L" dB Bed " + value + L" dB Objects " + value + L" dB";
-		const auto result = factory.createFilter({}, command, parameters);
+		ConfigLine input{engine, L"", command, parameters};
+		const auto result = config::readSpatialObjects(input);
 		harness.expectTrue(result.kind == LineOutcome::Kind::Produced && result.filters.size() == 1,
 			"each spatial gain accepts the limits even if their sum exceeds them");
 	}

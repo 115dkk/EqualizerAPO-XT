@@ -4,7 +4,7 @@
 	SPDX-License-Identifier: GPL-2.0-or-later
 
 	The check load (EngineSetup::check): the engine reads a configuration with
-	its own factories and reports what every line came to, and nothing runs. The
+	its own readers and reports what every line came to, and nothing runs. The
 	tests hold it to that: lines behind a closed Device, If or Stage are read
 	too, no filter is initialized, no plug-in is loaded, the text about to be
 	saved stands in for the file, and the channel names on every line are the
@@ -135,7 +135,7 @@ TEST_CASE(CheckLoadTests, testNothingIsInitializedOrLoaded)
 		"VSTPlugin: Library \"" + toNarrow(plugin) + ".missing.dll\"\n"
 		"Convolution: check-not-audio.wav\n"
 		"Convolution: check-missing.wav\n");
-	FilterEngine engine;
+	FilterEngine engine(testConfigCommands());
 	const CheckCollector check = checkLoad(engine, path);
 
 	harness.expectTrue(GetModuleHandleW(L"TestVst2Plugin.dll") == nullptr, "the plug-in's code did not run");
