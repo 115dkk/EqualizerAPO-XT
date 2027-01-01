@@ -433,18 +433,13 @@ public:
         }
         // An unpredictable, fresh directory per run; never reuse a name
         // planted by another process (audit #467 TD-56).
-        UCHAR random[16] = {};
+        UCHAR random[downloadRandomBytes] = {};
         if (BCryptGenRandom(nullptr, random, sizeof(random), BCRYPT_USE_SYSTEM_PREFERRED_RNG) != 0)
         {
             error = L"Could not create a temporary file for the download.";
             return nullptr;
         }
-        std::wstring directory = std::wstring(temp) + L"EqualizerAPO-XT-";
-        for (UCHAR byte : random)
-        {
-            directory += L"0123456789abcdef"[byte >> 4];
-            directory += L"0123456789abcdef"[byte & 0xf];
-        }
+        const std::wstring directory = std::wstring(temp) + makeDownloadFolderName(random);
         if (!CreateDirectoryW(directory.c_str(), nullptr))
         {
             error = L"Could not create a temporary file for the download.";
