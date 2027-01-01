@@ -116,6 +116,29 @@ BiQuad::BiQuad(Type type, double dbGain, double freq, double srate, double bandw
 		a2 = 0;
 		break;
 	}
+	case HIGH_PASS_1:
+	{
+		// Bilinear transform of s / (s + w0), prewarped: with
+		// K = tan(w0 / 2) the section is (1 - z^-1) / ((1 + K) + (K - 1) z^-1),
+		// a0-normalized to (1 - z^-1) / (1 + K) over 1 + c z^-1 with
+		// c = (K - 1) / (K + 1) - the same c the 1st-order all-pass carries,
+		// so the zero at DC, the gain of 1 at Nyquist and the -3 dB point at
+		// Fc all fall out of the same prewarp. b2 and a2 stay zero like in
+		// ALL_PASS_1: the section rides the existing 2nd-order state rather
+		// than costing it a new class.
+		//
+		// Stability matches ALL_PASS_1 too: 0 < Fc < Nyquist gives K > 0, so
+		// |c| < 1 and the pole at z = -c is inside the unit circle.
+		double K = tan(std::numbers::pi_v<double> * freq / srate);
+		double c = (K - 1) / (K + 1);
+		b0 = 1 / (1 + K);
+		b1 = -1 / (1 + K);
+		b2 = 0;
+		a0 = 1;
+		a1 = c;
+		a2 = 0;
+		break;
+	}
 	case PEAKING:
 		b0 = 1 + (alpha * A);
 		b1 = -2 * cs;

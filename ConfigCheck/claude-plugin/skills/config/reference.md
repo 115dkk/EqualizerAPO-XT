@@ -18,7 +18,7 @@ Preamp: -6.5 dB
 
 ### Filter
 
-`Filter [<n>]: ON <type> Fc <frequency> Hz [Gain <gain> dB] [Q <q> | BW Oct <octaves>]`
+`Filter [<n>]: ON <type> Fc <frequency> Hz [Gain <gain> dB] [Q <q> | BW Oct <octaves>] [Order <n>]`
 
 The number is not used. `OFF` instead of `ON` turns the line off.
 
@@ -43,7 +43,9 @@ Filter 6: ON AP Fc 900 Hz Q 0.707 Order 2
 Filter 7: ON AP Fc 900 Hz Order 1
 ```
 
-For steeper slopes stack passes at the same `Fc`. Butterworth 24 dB per octave: `Q 0.5412` and `Q 1.3066`. Linkwitz-Riley 24 dB per octave: `Q 0.7071` twice.
+An optional trailing `Order <n>` (1-16, all types except `AP`) turns the filter into a cascade of sections: one order is 6 dB per octave of slope, so `ON HP Fc 30 Hz Order 4` is a 24 dB/oct high pass. Without an explicit `Q` / `BW Oct` the cascade spreads Butterworth section Q factors and keeps `Fc` at -3 dB; an explicit one is used by every section, and gain-type filters split their gain so the cascade peaks at the written gain. `AP` keeps its own `Order 1` / `Order 2` reading described below.
+
+For steeper slopes than the cascade covers, or for a Linkwitz-Riley alignment, stack passes at the same `Fc`. Butterworth 24 dB per octave: `Q 0.5412` and `Q 1.3066`. Linkwitz-Riley 24 dB per octave: `Q 0.7071` twice.
 
 A section with your own coefficients, for one sample rate only: `Filter: ON IIR Order <m> Coefficients <b0> ... <bm> <a0> ... <am>`
 
@@ -88,10 +90,19 @@ Copy: L=L+XL R=R+XR
 
 ### LoudnessCorrection
 
-`LoudnessCorrection: State <0|1> ReferenceLevel <dB> ReferenceOffset <dB> [Attenuation <0..1>]` Raises bass and treble as the Windows volume goes down. `ReferenceLevel` is the volume in dB at which the sound is 75 dB loud; the Editor calibrates it, so do not guess it. The two levels are whole numbers.
+`LoudnessCorrection: State <0|1> ReferenceLevel <dB> ReferenceOffset <dB> [Attenuation <0..1>] [LowShelfFreq <Hz> LowShelfSlope <Q> LowShelfGainRatio <0..1> HighShelfFreq <Hz> HighShelfSlope <Q> HighShelfGainRatio <0..1> SubsonicState <0|1> SubsonicCutoff <Hz> SubsonicOrder <1..8> SubsonicQ <Q>]` Raises bass and treble as the Windows volume goes down. `ReferenceLevel` is the volume in dB at which the sound is 75 dB loud; the Editor calibrates it, so do not guess it. The two levels are whole numbers. The shelf parameters move where and how strongly each shelf corrects (defaults: 75 Hz / 0.52 / 0.55 and 10000 Hz / 0.9 / 0.225); a low shelf gain ratio of 1, a shelf slope of 0 or less, or a shelf frequency of 0 or less is rejected. `SubsonicState 1` adds a high-pass cascade that also runs when the shelves sit at their neutral point: 6 dB/oct per `SubsonicOrder` step (like `Order`), with Butterworth section Q factors unless `SubsonicQ` names one.
 
 ```
 LoudnessCorrection: State 1 ReferenceLevel -20 ReferenceOffset 0 Attenuation 1.0
+LoudnessCorrection: State 1 ReferenceLevel -20 ReferenceOffset 0 SubsonicState 1 SubsonicCutoff 25 SubsonicOrder 2
+```
+
+### LinkwitzTransform
+
+`LinkwitzTransform: f0 <Hz> Q0 <Q> fp <Hz> Qp <Q>` Reshapes the bass of a closed speaker system: a driver whose free-air resonance sits at `f0` with Q factor `Q0` (`f0` is a frequency, not a volume) behaves like one in a bigger box tuned to `fp` with Q factor `Qp`. Pick `fp` below `f0` to extend the bass; the boost at 0 Hz is `40*log10(f0/fp)` dB, so watch the headroom. The keys are case-sensitive (`f0`, `Q0`, `fp`, `Qp`).
+
+```
+LinkwitzTransform: f0 50 Q0 0.7 fp 30 Qp 0.7
 ```
 
 ### Contour, BassShape, TrebleLift, Harmonics, StereoWidth

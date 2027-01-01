@@ -45,6 +45,7 @@ private slots:
 	void on_qSpinBox_valueChanged(double value);
 	void on_gainDial_valueChanged(int value);
 	void on_gainSpinBox_valueChanged(double value);
+	void on_orderSpinBox_valueChanged(int value);
 	void on_typeComboBox_currentIndexChanged(int index);
 	void on_freqComboBox_currentIndexChanged(int index);
 	void on_qComboBox_currentIndexChanged(int index);
@@ -59,5 +60,6 @@ private:
 	double previousFrequency = 0.0;
 	double previousGain = 0.0;
 	double previousQ = 0.0;
+	int previousOrder = 2;
 	bool qIsBwOrS = false;
 };

@@ -107,6 +107,9 @@ const QList<CommandEntry>& commands()
 		{ "LoudnessCorrection", "loudness", "LOUD", "#eab308", "loudness", false, true,
 		  QT_TRANSLATE_NOOP("FilterCardModel", "Loudness"),
 		  QT_TRANSLATE_NOOP("FilterPickerView", "Compensates hearing at low listening levels") },
+		{ "LinkwitzTransform", "linkwitz", "LT", "#0ea5e9", "eq-lowpass", false, true,
+		  QT_TRANSLATE_NOOP("FilterCardModel", "Linkwitz transform"),
+		  QT_TRANSLATE_NOOP("FilterPickerView", "Moves a speaker's bass resonance down to extend the low end") },
 		{ "SubwooferRouting", "subwooferrouting", "SUB", "#84cc16", "subwoofer-routing", false, false,
 		  QT_TRANSLATE_NOOP("FilterCardModel", "Subwoofer routing"),
 		  QT_TRANSLATE_NOOP("FilterPickerView", "Applies crossover filtering and routes bass and source LFE per speaker group") },
@@ -261,6 +264,14 @@ const QList<TemplateEntry>& pickerTemplates()
 		{ QT_TRANSLATE_NOOP("BiQuadFilterGUIFactory", "Notch filter"), "BiQuadFilterGUIFactory",
 		  "Filter: ON NO Fc 100 Hz", TemplateKind::Literal,
 		  QT_TRANSLATE_NOOP("BiQuadFilterGUIFactory", "Parametric filters"), "BiQuadFilterGUIFactory" },
+		// The coefficient line the IIR card edits: no biquad knob row can
+		// create it, so this template is its only route in from the UI (the
+		// engine also accepts it from a hand-written config). The default
+		// coefficients are a pass-through, which the card's order and
+		// coefficient scrub fields then reshape.
+		{ QT_TRANSLATE_NOOP("FilterCommandCatalog", "Higher-order IIR filter"), "FilterCommandCatalog",
+		  "Filter: ON IIR Order 2 Coefficients 1 0 0 1 0 0", TemplateKind::Literal,
+		  QT_TRANSLATE_NOOP("BiQuadFilterGUIFactory", "Parametric filters"), "BiQuadFilterGUIFactory" },
 		// Phase & Time. The all-pass pair moved out of "Parametric filters"
 		// by design (the factory's comment records why); the section holds
 		// the phase-shaping tools wherever their command lives.
@@ -296,6 +307,9 @@ const QList<TemplateEntry>& pickerTemplates()
 		{ QT_TRANSLATE_NOOP("LoudnessCorrectionFilterGUIFactory", "Loudness correction"), "LoudnessCorrectionFilterGUIFactory",
 		  "LoudnessCorrection: State 1 ReferenceLevel 0 ReferenceOffset 0 Attenuation 1.0", TemplateKind::Literal,
 		  QT_TRANSLATE_NOOP("LoudnessCorrectionFilterGUIFactory", "Advanced filters"), "LoudnessCorrectionFilterGUIFactory" },
+		{ QT_TRANSLATE_NOOP("LinkwitzTransformFilterGUIFactory", "Linkwitz transform"), "LinkwitzTransformFilterGUIFactory",
+		  "LinkwitzTransform: f0 50 Q0 0.7 fp 30 Qp 0.7", TemplateKind::Literal,
+		  QT_TRANSLATE_NOOP("LinkwitzTransformFilterGUIFactory", "Advanced filters"), "LinkwitzTransformFilterGUIFactory" },
 		// Effects. Every row has the catalogue's own section context: the
 		// pickers group by the translated text, so one section must be one
 		// string.

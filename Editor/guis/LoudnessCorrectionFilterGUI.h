@@ -24,6 +24,7 @@
 #include <QTimer>
 
 #include "Editor/IFilterGUI.h"
+#include "filters/loudnessCorrection/LoudnessCorrectionCommand.h"
 #ifdef Q_OS_WIN
 #include "filters/loudnessCorrection/VolumeController.h"
 #endif
@@ -37,7 +38,7 @@ class LoudnessCorrectionFilterGUI : public IFilterGUI
 	Q_OBJECT
 
 public:
-	explicit LoudnessCorrectionFilterGUI(double refLevel, double refOffset, double att);
+	explicit LoudnessCorrectionFilterGUI(const LoudnessCorrectionCommand& cmd);
 	~LoudnessCorrectionFilterGUI();
 
 	void store(QString& command, QString& parameters) override;
@@ -47,6 +48,8 @@ private slots:
 	void on_refOffsetSpinBox_valueChanged(int arg1);
 	void on_attDial_valueChanged(int value);
 	void on_attSpinBox_valueChanged(double arg1);
+	void on_moreButton_toggled(bool checked);
+	void shapingChanged();
 #ifdef Q_OS_WIN
 	void on_calibrateButton_clicked();
 #endif

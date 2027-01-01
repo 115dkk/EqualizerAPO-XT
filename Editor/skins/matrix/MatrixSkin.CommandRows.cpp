@@ -72,6 +72,10 @@ QString matrixBusLetter(const QString& type)
 		return QStringLiteral("S");
 	case FilterCardKind::Loudness:
 		return QStringLiteral("L");
+	// Not "L" (taken by loudness) and not "I" (include): "K" keeps the
+	// single-letter mono face.
+	case FilterCardKind::Linkwitz:
+		return QStringLiteral("K");
 	case FilterCardKind::Dither:
 		return QStringLiteral("T");
 	case FilterCardKind::SpatialObjects:

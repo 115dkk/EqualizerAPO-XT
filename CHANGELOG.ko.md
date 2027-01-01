@@ -8,6 +8,43 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
 
 ## Unreleased
 
+- **고차 바이쿼드 필터.** 올패스를 제외한 모든 BiQuad 타입이 이제 `Order`
+  토큰(1–16)을 받습니다. `Filter: ON HP Fc 30 Hz Order 4`는 섹션 캐스케이드로
+  만든 24 dB/oct 하이패스입니다. 명시적인 Q/대역폭이 없는 LP/HP 캐스케이드는
+  섹션에 버터워스 Q 값을 분배해 Fc를 전체 필터의 -3 dB 지점으로 유지하고,
+  명시적인 Q는 모든 섹션에서 쓰이며, 게인 타입 필터는 게인을 섹션에 나눠서
+  캐스케이드 전체가 쓰인 게인만큼 피크를 만듭니다(홀수 차수는 다음 짝수로
+  올라갑니다). dB/oct 기울기로 쓴 로우패스/하이패스 (`ON LP 24dB Fc 100 Hz`)는
+  기울기를 차수로 해석합니다. Editor의 필터 행에는 Order 스핀박스가 생겼고,
+  픽커에는 계수 줄을 만드는 "Higher-order IIR filter" 템플릿이 생겼습니다.
+  올패스는 기존의 `Order 1` / `Order 2` 어휘를 유지합니다. 호환성 참고:
+  LP/HP/BP/NO의 `24dB` 식 기울기와 올패스가 아닌 필터의 `Order` 토큰은 이전에는
+  무시되었지만, 이제는 필터를 바꾸므로 그런 토큰을 담은 설정은 소리가
+  달라집니다.
+  ([evoeram/equalizerAPO64](https://github.com/evoeram/equalizerAPO64))
+- **링크비츠 변환.** 새 `LinkwitzTransform:` 필터는 폐쇄형 스피커 시스템의 저음을
+  다시 빚습니다. `f0`에 공진하고 Q가 `Q0`인 드라이버가 `fp`에 공진하고 Q가
+  `Qp`인 더 큰 박스의 드라이버처럼 울려 저음대를 늘립니다. 0 Hz에서의 부스트는
+  `40*log10(f0/fp)` dB입니다. Editor 행에는 F0/Q0/Fp/Qp 조절이 생기고 최대
+  부스트를 함께 보여 줍니다. `f0`가 표본률의 나이퀴스트 이상이면 폭주하는
+  필터를 만드는 대신 나이퀴스트 바로 아래로 제한하고 경고를 남깁니다.
+  ([evoeram/equalizerAPO64 `0dee4d9`](https://github.com/evoeram/equalizerAPO64/commit/0dee4d9de2aebabecff2aee25936356b65d1c910),
+  [`5fcd099`](https://github.com/evoeram/equalizerAPO64/commit/5fcd099f0478945db34fbe3d442ed7fd2f4f91fb))
+- **라우드니스 보정: 셸프 조형과 서브소닉 필터.** Editor의 "Shelves…" 절은 두
+  라우드니스 셸프가 어디서 얼마나 세게 고치는지 옮길 수 있게 하고(`LowShelfFreq`,
+  `LowShelfSlope`, `LowShelfGainRatio`, `HighShelfFreq`, `HighShelfSlope`,
+  `HighShelfGainRatio`), 켤 수 있는 `Subsonic filter` 묶음은 하이패스
+  캐스케이드(`SubsonicState`, `SubsonicCutoff`, `SubsonicOrder`, `SubsonicQ`)를
+  더해 셸프가 중립점에 있을 때에도 돌게 합니다. 새 매개변수는 모두 선택이고,
+  이 매개변수가 없는 줄은 그전과 똑같이 울립니다.  `SubsonicOrder`는 BiQuad 필터의 `Order`와 같은 단위(1당 6 dB/oct)를 쓰고, `SubsonicQ`가 없으면 섹션에 버터워스 Q 값을 분배해 컷오프가 -3 dB 지점에 머뭅니다. 선반이 유한하지 않은 출력을 만드는 값(로우 셸프 게인 비율 1, 0 이하 셸프 기울기, 0 이하 셸프 주파수)을 담은 줄은 거부됩니다.
+
+  ([evoeram/equalizerAPO64 `52e8faa`](https://github.com/evoeram/equalizerAPO64/commit/52e8faa4f5a722c9f01dda9ee96acba8236136ce))
+- **12 dB를 넘는 셸프 슬로프가 더 이상 무음을 만들지 않습니다.** 셸프 계수
+  공식은 슬로프가 RBJ 최대인 12 dB까지일 때만 성립하고, 그 값을 넘으면 NaN
+  계수를 만들어 필터 출력이 쓰레기가 됐습니다. 파서는 이런 슬로프를 12 dB로
+  제한하고 흔적에 그 사실을 남깁니다.
+  ([evoeram/equalizerAPO64 `e3d0eaf`](https://github.com/evoeram/equalizerAPO64/commit/e3d0eaf0f61127176c6c50a2e3c33725126133f3))
+
 ## v2.121.0 — 2026-12-28
 
 - **저음 강화: 큰 저음이 튀지 않게 할 수 있습니다.** 카드에 컴프레서 노브가

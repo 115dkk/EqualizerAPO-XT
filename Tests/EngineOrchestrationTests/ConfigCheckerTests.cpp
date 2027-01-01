@@ -133,7 +133,7 @@ TEST_CASE(ConfigCheckerTests, testFilterGrammar)
 	const auto report = checkText("Filter bank: OFF LP Fc 100 Hz\nFilter: PK Fc 200 Hz\nFilter: on LP Fc 100 Hz\n"
 		"Filter: ON HP Fc 100 Hz Gain 1 dB\nFilter: ON BP Fc 500 Hz Gain -1 dB\n"
 		"Filter: ON AP Order 1 Fc 100 Hz Q 1\nFilter: ON LS Fc 200 Hz Gain 2 dB BW Oct 1\n"
-		"Filter: ON LP Fc 100 Hz Order 1\nFilter: ON LP 12dB Fc 100 Hz\nFilter: ON LP Fc 100 Hz Width 2\n");
+		"Filter: ON LP Fc 100 Hz Width 2\n");
 	expectAt(report, 1, Error, L"as a Filter line");
 	for (int line : {2, 3})
 		expectAt(report, line, Error, L"ON in capitals");
@@ -141,12 +141,13 @@ TEST_CASE(ConfigCheckerTests, testFilterGrammar)
 	expectAt(report, 5, Error, L"ignores Gain");
 	expectAt(report, 6, Error, L"ignores width");
 	expectAt(report, 7, Error, L"ignores bandwidth");
-	expectAt(report, 8, Error, L"ignores order");
-	expectAt(report, 9, Error, L"ignores slope");
-	expectAt(report, 10, Error, L"Width");
+	expectAt(report, 8, Error, L"Width");
+	// An explicit order (or a dB/oct slope, which maps to one) on a cascaded
+	// filter type is a supported reading now, not an ignored token.
 	clean("Filter 1: OFF PK\nFilter2: ON None\nFilter: ON HP Fc 200Hz Gain 0 dB\n"
 		"Filter: ON BP Fc 200Hz Gain 0 dB\nFilter: ON Modal Fc 100H z Gain 3 dB Q 5 T60 target 100 ms\n"
-		"Filter: ON PK Fc `500*2` Hz Gain `-2*3` dB Q 1.23456789\nFilter: ON LS 6dB Fc 50Hz Gain 1dB");
+		"Filter: ON PK Fc `500*2` Hz Gain `-2*3` dB Q 1.23456789\nFilter: ON LS 6dB Fc 50Hz Gain 1dB\n"
+		"Filter: ON LP Fc 100 Hz Order 1\nFilter: ON HP Fc 100 Hz Order 16\nFilter: ON LP 12dB Fc 100 Hz");
 }
 
 TEST_CASE(ConfigCheckerTests, testFilterLocale)

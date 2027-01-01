@@ -523,6 +523,41 @@ TEST_CASE(AllPassTests, testFirstOrderAllPassBehaviour)
 	}
 }
 
+// The other 1st-order section: the high-pass tail an odd-order high-pass
+// cascade ends with (the LoudnessCorrection subsonic filter builds one).
+// Same prewarp as the 1st-order all-pass, so the same harness pins it:
+// zero at DC, gain 1 at Nyquist, -3 dB at Fc, pole inside the unit circle.
+TEST_CASE(AllPassTests, testFirstOrderHighPassSection)
+{
+	for (double srate : kSampleRates)
+	{
+		for (double fc : {20.0, 100.0, 1000.0, 10000.0, srate * 0.45})
+		{
+			const Coefficients c = coefficientsOf(BiQuad(BiQuad::HIGH_PASS_1, 0.0, fc, srate, 0.0, false));
+			std::ostringstream label;
+			label << "srate " << srate << ", Fc " << fc << " Hz";
+
+			harness.expect(allFinite(c), "1st-order high-pass coefficients are finite, " + label.str());
+			harness.expect(c.b2 == 0.0 && c.a2 == 0.0,
+				"the 1st-order high-pass leaves the second-order taps at exactly zero, " + label.str());
+			harness.expect(std::abs(c.a1) < 1.0, "the pole stays inside the unit circle, " + label.str());
+
+			const std::complex<double> atDC = responseAt(c, 0.0, srate);
+			harness.expect(std::abs(atDC) < 1e-12, "the high-pass blocks DC, " + label.str());
+
+			BiQuad magnitude(BiQuad::HIGH_PASS_1, 0.0, fc, srate, 0.0, false);
+			const double atFc = magnitude.gainAt(fc, srate);
+			harness.expectNear(atFc, -3.0103, 0.01, "gain at Fc is -3 dB, " + label.str());
+
+			// 0.4999*srate sits close enough to z = -1 that evaluating the
+			// response there costs real double-precision rounding (2e-6 at
+			// Fc 0.45*srate), so the tolerance is what that conditioning costs.
+			harness.expectNear(std::abs(responseAt(c, srate * 0.4999, srate)), 1.0, 1e-5,
+				"gain at Nyquist is 1, " + label.str());
+		}
+	}
+}
+
 // The grammar the order arrives in.
 TEST_CASE(AllPassTests, testOrderParsing)
 {
@@ -567,12 +602,14 @@ TEST_CASE(AllPassTests, testOrderParsing)
 	harness.expectFalse(parse(L"ON AP Fc 100 Hz Order 3", command), "Order 3 is rejected");
 	harness.expectFalse(parse(L"ON AP Fc 100 Hz Order 0", command), "Order 0 is rejected");
 
-	// The order is meaningless on the other biquad types and is ignored there
-	// rather than changing what they are.
+	// The order is a cascade instruction on the other biquad types now
+	// (ported from evoeram/equalizerAPO64); it changes how many sections run,
+	// never what type the filter is.
 	harness.require(parse(L"ON PK Fc 1000 Hz Gain 3 dB Q 1 Order 1", command),
 		"an order on a peaking filter still parses");
 	harness.expectEqual(static_cast<int>(command.type), static_cast<int>(BiQuad::PEAKING),
 		"and leaves it a peaking filter");
+	harness.expectTrue(command.orderWasExplicit, "and the order is recorded on the command");
 }
 
 // An all-pass with no width is an error, unlike LP/HP/BP/NO which fall back to

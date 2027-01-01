@@ -40,6 +40,25 @@ public:
 		float referenceLevel = 0.0f;
 		float referenceOffset = 0.0f;
 		float attenuation = 1.0f;
+		// Optional shelf shaping and subsonic filter; the defaults are the
+		// values the original code hardcoded (ported from
+		// evoeram/equalizerAPO64 52e8faa4). Double like the original
+		// arithmetic, so the defaults reproduce it bit for bit.
+		double lowShelfFreq = 75.0;
+		double lowShelfSlope = 0.52;
+		double lowShelfGainRatio = 0.55;
+		double highShelfFreq = 10000.0;
+		double highShelfSlope = 0.9;
+		double highShelfGainRatio = 0.225;
+		bool subsonicState = false;
+		double subsonicCutoff = 25.0;
+		// 6 dB/oct per step, like the "Order" token of a BiQuad filter: built
+		// from 2nd-order high-pass sections plus a 1st-order one when odd.
+		int subsonicOrder = 2;
+		double subsonicQ = 0.7071;
+		// False when the line left SubsonicQ out: the sections then spread
+		// Butterworth Q factors so the cutoff stays the -3 dB point.
+		bool subsonicQGiven = false;
 	};
 
 	// The low-shelf stage for one volume reading: the boost it applies and
@@ -111,8 +130,13 @@ private:
 	double _attFactor = 1.0;
 	std::vector<BiQuad> _lowShelfBiquads;
 	std::vector<BiQuad> _highShelfBiquads;
+	// Subsonic high-pass cascade: one section chain per channel, fixed at
+	// initialize() time (cutoff, order and Q do not follow the volume).
+	std::vector<std::vector<BiQuad>> _subsonicBiquads;
 
 	bool _neutral = true;
 	double _tempResult = 0.0;
+
+	bool isSubsonicActive() const;
 };
 #pragma AVRT_VTABLES_END

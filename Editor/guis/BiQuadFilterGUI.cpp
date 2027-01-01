@@ -61,7 +61,8 @@ BiQuadFilterGUI::BiQuadFilterGUI(const BiQuadCommand& command)
 		{ ui->typeComboBox, 0, 0, 1, 2 },
 		{ ui->freqDial, 1, 0, 2, 1 }, { ui->freqComboBox, 1, 1 }, { ui->freqSpinBox, 2, 1 },
 		{ ui->gainDial, 3, 0, 2, 1 }, { ui->gainLabel, 3, 1 }, { ui->gainSpinBox, 4, 1 },
-		{ ui->qDial, 5, 0, 2, 1 }, { ui->qComboBox, 5, 1 }, { ui->qSpinBox, 6, 1 } });
+		{ ui->qDial, 5, 0, 2, 1 }, { ui->qComboBox, 5, 1 }, { ui->qSpinBox, 6, 1 },
+		{ ui->orderLabel, 7, 1 }, { ui->orderSpinBox, 8, 1 } });
 	if (PhoneReflow::cards())
 		ui->gridLayout->setColumnStretch(1, 1);
 	// Gain boosts or cuts around 0 dB; frequency and Q are one-directional.
@@ -113,6 +114,14 @@ BiQuadFilterGUI::BiQuadFilterGUI(const BiQuadCommand& command)
 		ui->qSpinBox->setValue(command.bandwidthOrQOrS);
 
 	ui->gainSpinBox->setValue(command.dbGain);
+	// A line without "Order" parses as order 2, the single 2nd-order section
+	// every BiQuad line always was, so the box showing 2 is the honest reading
+	// of the file, not a synthesized value.
+	ui->orderSpinBox->setValue(int(command.order));
+	// Gain-type filters take even orders only (see on_orderSpinBox_valueChanged).
+	ui->orderSpinBox->setSingleStep(
+		type == BiQuad::PEAKING || type == BiQuad::LOW_SHELF || type == BiQuad::HIGH_SHELF ? 2 : 1);
+	previousOrder = ui->orderSpinBox->value();
 	previousFrequency = ui->freqSpinBox->value();
 	previousGain = ui->gainSpinBox->value();
 	previousQ = ui->qSpinBox->value();
@@ -187,6 +196,11 @@ void BiQuadFilterGUI::store(QString& command, QString& parameters)
 		parameters += QString(" Q %1").arg(ui->qSpinBox->value());
 	else if (mode == 'B')
 		parameters += QString(" BW Oct %1").arg(ui->qSpinBox->value());
+
+	// Order 2 is what a line without the token means, so it is not written
+	// back out; anything else is explicit.
+	if (ui->orderSpinBox->value() != 2)
+		parameters += QString(" Order %1").arg(ui->orderSpinBox->value());
 }
 
 void BiQuadFilterGUI::on_freqDial_valueChanged(int value)
@@ -236,6 +250,34 @@ void BiQuadFilterGUI::on_gainSpinBox_valueChanged(double value)
 	bool previousValue = ui->gainDial->blockSignals(true);
 	ui->gainDial->setValue(round(value / 0.1));
 	ui->gainDial->blockSignals(previousValue);
+
+	emit updateModel();
+}
+
+void BiQuadFilterGUI::on_orderSpinBox_valueChanged(int value)
+{
+	// The engine builds what it can from the order the line carries: a
+	// gain-type filter has no 1st-order section, so it rounds up to the next
+	// even order, and an all-pass rejects anything above 2 (PR 708 review).
+	// Snap the box to the order that will actually be built, so the saved
+	// line never carries a token the engine would refuse or silently turn
+	// into its neighbour.
+	BiQuad::Type type = (BiQuad::Type)ui->typeComboBox->currentData().toInt();
+	int fixed = value;
+	if ((type == BiQuad::PEAKING || type == BiQuad::LOW_SHELF || type == BiQuad::HIGH_SHELF)
+		&& (fixed & 1))
+		fixed += 1;
+	else if (type == BiQuad::ALL_PASS && fixed > 2)
+		fixed = 2;
+	if (fixed != value)
+	{
+		bool previousSignals = ui->orderSpinBox->blockSignals(true);
+		ui->orderSpinBox->setValue(fixed);
+		ui->orderSpinBox->blockSignals(previousSignals);
+	}
+	if (fixed == previousOrder)
+		return;
+	previousOrder = fixed;
 
 	emit updateModel();
 }
@@ -299,6 +341,20 @@ void BiQuadFilterGUI::on_typeComboBox_currentIndexChanged(int index)
 	ui->gainDial->setVisible(gainVisible);
 	ui->gainLabel->setVisible(gainVisible);
 	ui->gainSpinBox->setVisible(gainVisible);
+
+	// Snap the order box to the new type's vocabulary (see
+	// on_orderSpinBox_valueChanged): gain-type filters only take even orders,
+	// the all-pass stops at 2.
+	ui->orderSpinBox->setSingleStep(
+		type == BiQuad::PEAKING || type == BiQuad::LOW_SHELF || type == BiQuad::HIGH_SHELF ? 2 : 1);
+	if (type == BiQuad::ALL_PASS)
+	{
+		if (ui->orderSpinBox->value() > 2)
+			ui->orderSpinBox->setValue(2);
+	}
+	else if ((type == BiQuad::PEAKING || type == BiQuad::LOW_SHELF || type == BiQuad::HIGH_SHELF)
+		&& (ui->orderSpinBox->value() & 1))
+		ui->orderSpinBox->setValue(ui->orderSpinBox->value() + 1);
 
 	previousType = type;
 

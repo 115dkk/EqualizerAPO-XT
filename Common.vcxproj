@@ -235,6 +235,9 @@
     <ClInclude Include="filters\IIRCommand.h" />
     <ClInclude Include="filters\IIRFilter.h" />
     <ClInclude Include="filters\IIRFilterFactory.h" />
+    <ClInclude Include="filters\LinkwitzTransformCommand.h" />
+    <ClInclude Include="filters\LinkwitzTransformFilter.h" />
+    <ClInclude Include="filters\LinkwitzTransformFilterFactory.h" />
     <ClInclude Include="filters\IncludeCommand.h" />
     <ClInclude Include="filters\IncludeFilterFactory.h" />
     <ClInclude Include="filters\loudnessCorrection\LoudnessCorrectionCommand.h" />
@@ -485,6 +488,9 @@
     <ClCompile Include="filters\IIRCommand.cpp" />
     <ClCompile Include="filters\IIRFilter.cpp" />
     <ClCompile Include="filters\IIRFilterFactory.cpp" />
+    <ClCompile Include="filters\LinkwitzTransformCommand.cpp" />
+    <ClCompile Include="filters\LinkwitzTransformFilter.cpp" />
+    <ClCompile Include="filters\LinkwitzTransformFilterFactory.cpp" />
     <ClCompile Include="filters\IncludeCommand.cpp" />
     <ClCompile Include="filters\IncludeFilterFactory.cpp" />
     <ClCompile Include="filters\loudnessCorrection\LoudnessCorrectionCommand.cpp" />
