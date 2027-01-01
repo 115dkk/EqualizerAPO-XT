@@ -27,6 +27,8 @@ namespace eapo::ipc::tail
 	// One section per playback endpoint, named prefix + the endpoint GUID in
 	// lower case with braces, the way the Child APOs subkeys are spelled.
 	inline constexpr wchar_t kMappingPrefix[] = L"Global\\EqualizerAPO-XT.Tail.";
+	// OWNER RIGHTS lets another instance of the same endpoint write the same times.
+	inline constexpr wchar_t kSecurity[] = L"D:P(A;;GA;;;SY)(A;;GA;;;LS)(A;;GA;;;BA)(A;;GA;;;OW)(A;;0x5;;;AU)";
 	inline constexpr std::size_t kMappingNameCapacity = 128;
 	// False when the name does not fit or the GUID is empty; out is then an
 	// empty string.

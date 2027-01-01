@@ -85,6 +85,7 @@ SOURCES += main.cpp\
 	../runtime/ipc/SendRing.cpp \
 	../runtime/ipc/SendResampler.cpp \
 	../runtime/ipc/EngineBeacon.cpp \
+	../runtime/ipc/NamedSection.cpp \
 	../runtime/ipc/TailBeacon.cpp \
 	../runtime/ipc/SpatialBeacon.cpp \
 	../runtime/ipc/SendRingWin32.cpp \
@@ -585,6 +586,7 @@ HEADERS  += \
 	../runtime/ipc/SendRing.h \
 	../runtime/ipc/SendResampler.h \
 	../runtime/ipc/EngineBeacon.h \
+	../runtime/ipc/NamedSection.h \
 	../runtime/ipc/TailBeacon.h \
 	../runtime/ipc/SpatialBeacon.h \
 	../runtime/ipc/SendRingWin32.h \

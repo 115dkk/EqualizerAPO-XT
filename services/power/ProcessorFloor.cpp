@@ -22,7 +22,7 @@
 #include <stdexcept>
 #include <thread>
 #include <shlobj.h>
-#include <sddl.h>
+#include "runtime/ipc/NamedSection.h"
 #include "platform/windows/Win32Resource.h"
 #include "services/logging/Logging.h"
 #pragma comment(lib, "Shell32.lib")
@@ -139,12 +139,11 @@ namespace eapo::power
 					// openBackupDirectory), and creating it here first would leave it
 					// unprotected.
 					directory = std::wstring(shared.get()) + L"\\EqualizerAPO-XT Power";
-					winutil::UniqueLocalPtr<void> descriptor;
 					// Administrators and SYSTEM: full control. Users: modify, inherited
 					// by the files, so one account can replace or delete another's marker.
-					if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(
-						L"D:(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)(A;OICI;0x1301bf;;;BU)",
-						SDDL_REVISION_1, descriptor.put(), nullptr))
+					const auto descriptor = ipc::securityDescriptor(
+						L"D:(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)(A;OICI;0x1301bf;;;BU)");
+					if (!descriptor)
 						return false;
 					SECURITY_ATTRIBUTES attributes{sizeof(SECURITY_ATTRIBUTES), descriptor.get(), FALSE};
 					const bool made = CreateDirectoryW(directory.c_str(), &attributes) || GetLastError() == ERROR_ALREADY_EXISTS;
@@ -210,8 +209,8 @@ namespace eapo::power
 				// audit #669 TD-121: audiodg runs as LOCAL SERVICE, other hosts as
 				// the user. Authenticated users need only wait and release (0x100001).
 				constexpr wchar_t security[] = L"D:P(A;;GA;;;SY)(A;;GA;;;LS)(A;;GA;;;BA)(A;;0x00100001;;;AU)";
-				winutil::UniqueLocalPtr<void> descriptor;
-				if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(security, SDDL_REVISION_1, descriptor.put(), nullptr))
+				const auto descriptor = ipc::securityDescriptor(security);
+				if (!descriptor)
 					return GetLastError();
 				SECURITY_ATTRIBUTES attributes{sizeof(SECURITY_ATTRIBUTES), descriptor.get(), FALSE};
 				ownership.reset(CreateMutexW(&attributes, FALSE, name));

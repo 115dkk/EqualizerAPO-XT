@@ -8,9 +8,12 @@
 #include <cstring>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "runtime/ipc/EngineBeacon.h"
+#include "runtime/ipc/SpatialBeacon.h"
+#include "runtime/ipc/TailBeacon.h"
 #include "services/windows/AudioEngineRestart.h"
 #include "services/windows/AudioServiceNames.h"
 #include "services/windows/WindowsService.h"
@@ -26,6 +29,15 @@ namespace beacon = eapo::ipc::beacon;
 std::wstring mappingName(const wchar_t* suffix)
 {
 	return L"Local\\EAPO.EngineBeacon.Tests." + std::to_wstring(GetCurrentProcessId()) + L"." + suffix;
+}
+
+TEST_CASE(EngineOrchestrationTests, testBeaconSectionPermissions)
+{
+	constexpr std::wstring_view single = L"D:P(A;;GA;;;SY)(A;;GA;;;LS)(A;;GA;;;BA)(A;;0x5;;;AU)";
+	constexpr std::wstring_view shared = L"D:P(A;;GA;;;SY)(A;;GA;;;LS)(A;;GA;;;BA)(A;;GA;;;OW)(A;;0x5;;;AU)";
+	harness.expectTrue(beacon::kSecurity == single, "one engine writer without an owner grant");
+	harness.expectTrue(eapo::ipc::tail::kSecurity == shared, "tail writers can reopen as owner");
+	harness.expectTrue(eapo::ipc::spatial::kSecurity == shared, "spatial writers can reopen as owner");
 }
 
 TEST_CASE(EngineOrchestrationTests, testEngineBeaconWireFormat)

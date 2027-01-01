@@ -9,7 +9,7 @@
 
 #include <atomic>
 #include <cstring>
-#include <sddl.h>
+#include "runtime/ipc/NamedSection.h"
 #include <tlhelp32.h>
 
 #include "version.h"
@@ -23,7 +23,6 @@ namespace eapo::ipc::beacon
 		// Section rights, not file rights: 0x5 = SECTION_QUERY | SECTION_MAP_READ.
 		// FILE_MAP_COPY is not a DACL right. SYSTEM, LOCAL SERVICE and admins
 		// receive full access; other authenticated users cannot write or change ACLs.
-		constexpr wchar_t kSecurity[] = L"D:P(A;;GA;;;SY)(A;;GA;;;LS)(A;;GA;;;BA)(A;;0x5;;;AU)";
 		static_assert((SECTION_QUERY | SECTION_MAP_READ) == 0x5);
 		static_assert(sizeof(Region) == 24 && offsetof(Region, processId) == 20);
 		static_assert(std::atomic_ref<std::uint32_t>::is_always_lock_free);
@@ -63,19 +62,9 @@ namespace eapo::ipc::beacon
 
 	DWORD Publication::create(const EngineVersion& version, const wchar_t* mappingName) noexcept
 	{
-		if (mappingName == nullptr || *mappingName == L'\0')
-			return ERROR_INVALID_NAME;
-		winutil::UniqueLocalPtr<void> descriptor;
-		if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(kSecurity, SDDL_REVISION_1, descriptor.put(), nullptr))
-			return GetLastError();
-		SECURITY_ATTRIBUTES security{sizeof(SECURITY_ATTRIBUTES), descriptor.get(), FALSE};
-		mapping_.reset(CreateFileMappingW(INVALID_HANDLE_VALUE, &security, PAGE_READWRITE, 0, sizeof(Region), mappingName));
-		const DWORD error = GetLastError();
-		if (!mapping_ || error == ERROR_ALREADY_EXISTS)
+		const DWORD error = createSection(mappingName, kSecurity, sizeof(Region), Writers::Exclusive, mapping_, view_);
+		if (error != ERROR_SUCCESS)
 			return error;
-		view_.reset(MapViewOfFile(mapping_.get(), FILE_MAP_WRITE, 0, 0, sizeof(Region)));
-		if (!view_)
-			return GetLastError();
 		Region encoded;
 		encode(encoded, version, GetCurrentProcessId());
 		auto* region = static_cast<Region*>(view_.get());

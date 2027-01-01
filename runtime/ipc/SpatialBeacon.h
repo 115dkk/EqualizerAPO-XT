@@ -56,6 +56,7 @@ namespace eapo::ipc::spatial
 
 #ifdef _WIN32
 	using tail::kMappingNameCapacity;
+	inline constexpr wchar_t kSecurity[] = L"D:P(A;;GA;;;SY)(A;;GA;;;LS)(A;;GA;;;BA)(A;;GA;;;OW)(A;;0x5;;;AU)";
 	using tail::mappingNameFor;
 
 	struct WriterSlot;

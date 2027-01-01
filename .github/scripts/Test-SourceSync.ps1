@@ -145,6 +145,7 @@ $windowsOnlyEngineSources = [ordered]@{
   "filters/loudnessCorrection/VolumeController.cpp" = "reads the Windows endpoint volume"
   "runtime/concurrency/CorePlacement.cpp" = "Windows CPU sets"
   "runtime/ipc/EngineBeacon.cpp" = "a Windows named section read by the Windows tools"
+  "runtime/ipc/NamedSection.cpp" = "Windows section mappings and security descriptors"
   "runtime/ipc/TailBeacon.cpp" = "a Windows named section read by the engine host"
   "text/TextFile.cpp" = "whole-file text writing for the Windows registry export"
 }

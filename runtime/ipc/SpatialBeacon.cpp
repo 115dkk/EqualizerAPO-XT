@@ -15,7 +15,7 @@
 #ifdef _WIN32
 #include <atomic>
 #include <cstring>
-#include <sddl.h>
+#include "runtime/ipc/NamedSection.h"
 #include <type_traits>
 #include "spatial/ObjectFeed.h"
 #endif
@@ -66,7 +66,6 @@ namespace eapo::ipc::spatial
 			std::array<WriterSlot, 8> writers;
 		};
 		constexpr uint64_t kSignature = (uint64_t{1} << 32) | 0x53504145; // EAPS, layout 1
-		constexpr wchar_t kSecurity[] = L"D:P(A;;GA;;;SY)(A;;GA;;;LS)(A;;GA;;;BA)(A;;GA;;;OW)(A;;0x5;;;AU)";
 		static_assert(std::is_trivially_copyable_v<Snapshot> && sizeof(ObjectView) == 36);
 		static_assert(sizeof(Snapshot) == 2368 && offsetof(Snapshot, objects) == 64);
 		static_assert(sizeof(WriterSlot) == 2376 && sizeof(Region) == 19016);
@@ -113,16 +112,9 @@ namespace eapo::ipc::spatial
 
 	DWORD Publication::create(const wchar_t* name) noexcept
 	{
-		winutil::UniqueLocalPtr<void> descriptor;
-		if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(kSecurity, SDDL_REVISION_1, descriptor.put(), nullptr))
-			return GetLastError();
-		SECURITY_ATTRIBUTES security{sizeof(SECURITY_ATTRIBUTES), descriptor.get(), FALSE};
-		mapping_.reset(CreateFileMappingW(INVALID_HANDLE_VALUE, &security, PAGE_READWRITE, 0, sizeof(Region), name));
-		if (!mapping_)
-			return GetLastError();
-		view_.reset(MapViewOfFile(mapping_.get(), FILE_MAP_WRITE, 0, 0, sizeof(Region)));
-		if (!view_)
-			return GetLastError();
+		const DWORD error = createSection(name, kSecurity, sizeof(Region), Writers::Shared, mapping_, view_);
+		if (error != ERROR_SUCCESS)
+			return error;
 		auto& region = *static_cast<Region*>(view_.get());
 		uint64_t signature = 0;
 		if (!std::atomic_ref<uint64_t>(region.signature).compare_exchange_strong(signature, kSignature)
