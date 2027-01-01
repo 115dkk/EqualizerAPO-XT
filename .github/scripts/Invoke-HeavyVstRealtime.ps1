@@ -90,15 +90,10 @@ foreach ($secretVariable in "HEAVY_REVERB_URL", "HEAVY_REVERB_SHA256", "UPMIXER_
     Remove-Item -LiteralPath "Env:$secretVariable" -ErrorAction SilentlyContinue
 }
 
-# The VB-CABLE pin is the manifest's unless a manual run names another one
-# (TECH_DEBT_AUDIT TD-108).
-$driverPins = (Import-PowerShellDataFile -Path (Join-Path $PSScriptRoot "..\simd-variants.psd1")).Shared
-if (-not $VbCableUrl) { $VbCableUrl = $driverPins.VbCable.Url }
-if (-not $VbCableSha256) { $VbCableSha256 = $driverPins.VbCable.Sha256 }
-
-$renderConnection = "CABLE Input"
-$captureConnection = "CABLE Output"
-$apoLog = "C:\Windows\ServiceProfiles\LocalService\AppData\Local\Temp\EqualizerAPO.log"
+$cable = Get-CableSettings $VbCableUrl $VbCableSha256
+$renderConnection = $cable.Render
+$captureConnection = $cable.Capture
+$apoLog = Get-ApoLogPath
 # Where a VST3 installer puts its bundle, for all users and for one user. The
 # plug-in is found as the bundle its installer added, so no file here names it.
 $vst3Folders = @((Join-Path $env:CommonProgramFiles "VST3"), (Join-Path $env:LOCALAPPDATA "Programs\Common\VST3"))
@@ -121,12 +116,6 @@ $summary = [ordered]@{
 }
 
 function Write-Phase([string] $title) { Write-Host ""; Write-Host "== $title" }
-
-# The endpoint lookup and the wait are the harness's (TECH_DEBT_AUDIT
-# TD-108); this names the pair of connections this check plays through.
-function Wait-CableEndpoints([int] $timeoutSeconds) {
-    return Wait-EndpointPair -RenderConnection $renderConnection -CaptureConnection $captureConnection -TimeoutSeconds $timeoutSeconds
-}
 
 function Get-LogLength {
     if (Test-Path -LiteralPath $apoLog) { return (Get-Item -LiteralPath $apoLog).Length }
@@ -166,81 +155,18 @@ Write-Phase "runner"
 Get-PSDrive -PSProvider FileSystem | ForEach-Object { Write-Host ("drive {0}: free {1:N1} GB" -f $_.Name, ($_.Free / 1GB)) }
 Write-Host "cores $($summary.runner.cores), $($summary.runner.cpu)"
 
-Write-Phase "audio services"
-foreach ($service in @("AudioEndpointBuilder", "AudioSrv")) {
-    try { Set-Service -Name $service -StartupType Automatic -ErrorAction Stop } catch { Write-Warning "Set-Service ${service}: $($_.Exception.Message)" }
-    try { Start-Service -Name $service -ErrorAction Stop } catch { Write-Warning "Start-Service ${service}: $($_.Exception.Message)" }
-}
-# Recording needs microphone consent for desktop apps (the capture gate does the same).
-foreach ($root in @("HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone",
-                    "HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone")) {
-    foreach ($key in @($root, "$root\NonPackaged")) {
-        New-Item -Path $key -Force | Out-Null
-        Set-ItemProperty -Path $key -Name Value -Value "Allow" -Type String
-    }
-}
-
-# ---------------------------------------------------------------------------
-Write-Phase "virtual cable"
-$endpoints = Wait-CableEndpoints 1
-if (-not $endpoints) {
-    $work = Join-Path ([System.IO.Path]::GetTempPath()) "vbcable-heavy"
-    New-Item -ItemType Directory -Force -Path $work | Out-Null
-    $zip = Join-Path $work "vbcable.zip"
-    $attempt = 0
-    do {
-        $attempt++
-        try { Invoke-WebRequest -Uri $VbCableUrl -OutFile $zip -UseBasicParsing -TimeoutSec 120; break }
-        catch {
-            if ($attempt -ge 3) {
-                Write-Host "::error title=heavy-vst infrastructure::VB-CABLE could not be downloaded ($($_.Exception.Message))"
-                exit $InfrastructureExitCode
-            }
-            Start-Sleep -Seconds 15
-        }
-    } while ($true)
-    $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
-    if ($hash -ne $VbCableSha256.ToUpperInvariant()) { throw "VB-CABLE download hash $hash does not match the pinned $VbCableSha256" }
-    $unpacked = Join-Path $work "unpacked"
-    Expand-Archive -LiteralPath $zip -DestinationPath $unpacked -Force
-    $catalog = Get-ChildItem -LiteralPath $unpacked -Filter "vbaudio_cable64_win7.cat" -Recurse | Select-Object -First 1
-    if ($catalog) {
-        $signature = Get-AuthenticodeSignature -LiteralPath $catalog.FullName
-        if ($signature.SignerCertificate) {
-            $cer = Join-Path $work "vbaudio-signer.cer"
-            Export-Certificate -Cert $signature.SignerCertificate -FilePath $cer -Force | Out-Null
-            Import-Certificate -FilePath $cer -CertStoreLocation Cert:\LocalMachine\TrustedPublisher | Out-Null
-        }
-    }
-    $setup = Get-ChildItem -LiteralPath $unpacked -Filter "VBCABLE_Setup_x64.exe" -Recurse | Select-Object -First 1
-    if (-not $setup) { throw "VBCABLE_Setup_x64.exe not found in the pack" }
-    $setupRun = Invoke-ExternalProgram $setup.FullName @("-i", "-h") 240 $setup.DirectoryName
-    Write-Host "VB-CABLE setup exit code $($setupRun.ExitCode)"
-    try { Restart-Service -Name AudioEndpointBuilder -Force -ErrorAction Stop } catch { Write-Warning "Restart AudioEndpointBuilder: $($_.Exception.Message)" }
-    try { Start-Service -Name AudioSrv -ErrorAction Stop } catch { Write-Warning "Start-Service AudioSrv: $($_.Exception.Message)" }
-    $endpoints = Wait-CableEndpoints 90
-    if (-not $endpoints) { throw "VB-CABLE produced no active '$renderConnection' / '$captureConnection' endpoints" }
-}
+Write-Phase "audio services and virtual cable"
+$rig = Initialize-ApoCable -Cable $cable -Gate heavy-vst -InfrastructureExitCode $InfrastructureExitCode
+$endpoints = $rig.Endpoints
 Write-Host "render endpoint  $($endpoints.Render)"
 Write-Host "capture endpoint $($endpoints.Capture)"
 
 # ---------------------------------------------------------------------------
 Write-Phase "stage the product"
-$current = Join-Path $StageRoot "current"
-if (Test-Path -LiteralPath $current) { Remove-Item -LiteralPath $current -Recurse -Force }
-New-Item -ItemType Directory -Force -Path $current | Out-Null
-Copy-Item -Path (Join-Path $ArtifactPath "*") -Destination $current -Recurse -Force
-foreach ($file in @("EqualizerAPO.dll", "Editor.exe", "DeviceSelector.exe", "Benchmark.exe")) {
-    if (-not (Test-Path -LiteralPath (Join-Path $current $file))) { throw "artifact lacks $file" }
-}
-$hook = Invoke-ExternalProgram (Join-Path $current "Editor.exe") @("--veloapp-install") 180 $current
-if ($hook.ExitCode -ne 0) { throw "Editor.exe --veloapp-install exited with $($hook.ExitCode)" }
-$configDir = (Get-ItemProperty -Path "Registry::HKEY_LOCAL_MACHINE\SOFTWARE\EqualizerAPO").ConfigPath
-if (-not $configDir) { throw "the install hook left no ConfigPath" }
-New-Item -ItemType Directory -Force -Path $configDir | Out-Null
-$configFile = Join-Path $configDir "config.txt"
-Set-Config $configFile "Preamp: -20 dB`r`n"
-& reg add "HKLM\SOFTWARE\EqualizerAPO" /v EnableTrace /t REG_SZ /d true /f | Out-Null
+$stage = Install-ApoTestProduct -StageRoot $StageRoot -ArtifactPath $ArtifactPath -AdditionalFiles Benchmark.exe
+$current = $stage.Current
+$configDir = $stage.App.ConfigPath
+$configFile = $stage.ConfigFile
 $global:LASTEXITCODE = 0
 
 # The cable's own rate, before any APO: a response at another rate loads as a
