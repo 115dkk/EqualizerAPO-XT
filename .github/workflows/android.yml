@@ -767,10 +767,6 @@ jobs:
             --variant "linux-${{ matrix.machine }}" --config-dir configs --ref-dir references \
             --out-dir "$RUNNER_TEMP/audio-regression"
 
-  # Publishes the beta the editor job built and checked, only when every
-  # other job of the run passed. The only job that may write to the
-  # repository: it creates the android-v... tag and prerelease and deletes the
-  # releases (not the tags) of the older betas.
       # audit #669 TD-126: the phone layout's one automatic check,
       # --phone-touch-check (docs/PhoneLayout.md), is part of the Linux host
       # Editor, which no job built: the sources under Editor/preview were not
@@ -812,6 +808,10 @@ jobs:
           export LD_LIBRARY_PATH="$GITHUB_WORKSPACE/build-host-engine:$GITHUB_WORKSPACE/deps/host/x86_64/lib:$GITHUB_WORKSPACE/deps/qt/host/x86_64/lib"
           ./build-host-editor/Editor --phone-touch-check
 
+  # Publishes the beta the editor job built and checked, only when every
+  # other job of the run passed. The only job that may write to the
+  # repository: it creates the android-v... tag and prerelease and deletes the
+  # releases (not the tags) of the older betas.
   beta-release:
     name: Android beta prerelease
     if: github.event_name == 'workflow_dispatch' && inputs.beta_release && github.ref == 'refs/heads/main'

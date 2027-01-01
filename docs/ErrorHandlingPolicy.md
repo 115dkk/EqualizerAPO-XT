@@ -35,7 +35,7 @@ running.
 
 The thrown types share one base, `WideError` (`runtime/errors/WideError.h`):
 `RegistryError`, `DeviceException`, `WindowsServiceError`,
-`AccessQueryException`, DeviceSelector's `ReceiveException` and
+`AccessQueryException`, `ComError`, `DeviceTestReceiver`'s `ReceiveException` and
 VoicemeeterClient's `InitError`. It derives from `std::exception`, keeps the
 wide message for `getMessage()` and gives `what()` the same text in UTF-8. The
 device adapters' `install`, `uninstall` and `reinstall` (`AbstractAPOInfo`)
