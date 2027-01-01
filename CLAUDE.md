@@ -189,7 +189,7 @@ PR은 CI가 모두 통과하면 사람의 리뷰를 기다리지 않고 squash�
 
 먼저 관련 `.vcxproj`, `.pro`, 소스 파일을 읽고 기존 방식에 맞춥니다.
 
-코드를 쓰기 전에 [docs/CodeRules.ko.md](docs/CodeRules.ko.md)를 읽으십시오. 소유권과 객체 수명(RAII), 헤더와 소스의 분리, 헬퍼 클래스와 상속의 제한, 아키텍처와 딥 모듈, 줄 끝, Qt에서 하기 쉬운 실수가 정리되어 있습니다. 외부 기여를 리뷰할 때도 이 문서를 기준으로 삼으십시오.
+코드를 쓰기 전에 [docs/CodeRules.ko.md](docs/CodeRules.ko.md)를 읽으십시오. 소유권과 객체 수명(RAII), 헤더와 소스의 분리, 헬퍼 클래스와 상속의 제한, 아키텍처와 딥 모듈, 줄 끝, Qt에서 하기 쉬운 실수, 주소 계산과 `std::span`을 쓸 때 지킬 것이 정리되어 있습니다. 외부 기여를 리뷰할 때도 이 문서를 기준으로 삼으십시오.
 
 공용 오디오 처리 변경은 `FilterEngine`, `FilterConfiguration`, `IFilter`, `filters/`, `audio/`, `dsp/`, `runtime/`의 영향 범위를 같이 확인합니다.
 
