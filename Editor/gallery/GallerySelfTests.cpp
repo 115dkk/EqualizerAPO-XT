@@ -60,6 +60,7 @@
 #include "Editor/skins/Skins.h"
 #include "Editor/skins/rack/cards/RackReferenceCardView.h"
 #include "Editor/widgets/ButtonName.h"
+#include "Editor/widgets/ChannelFlow.h"
 #include "Editor/widgets/FilterCardRow.h"
 #include "Editor/widgets/cards/IIRCardEditor.h"
 #include "Editor/widgets/cards/VSTCardEditor.h"
@@ -1565,6 +1566,57 @@ void hilbertAddFieldTakesAChannelOnEnter(GateVerdict& verdict, const QString& co
 	}
 }
 
+// The Hilbert card's chips outlive a channel flow that offers nothing new.
+// The flow is walked again for every row when a line anywhere is inserted,
+// moved, switched or routed differently; chips replaced by that walk take the
+// keyboard focus with them.
+void hilbertChipsOutliveAnUnchangedFlow(GateVerdict& verdict, const QString& configPath, const std::shared_ptr<GalleryAPOInfo>& stereo)
+{
+	SkinManager::instance()->applySkin(QStringLiteral("studio"), true);
+	RowScene scene;
+	const QList<FilterCardRow*> rows = scene.buildGateRows(configPath,
+		{ QStringLiteral("Copy: VX=L"), QStringLiteral("Hilbert: Shift=L Direction=-90") }, stereo, 0x3);
+	settleEvents();
+	const auto chips = [&rows]() {
+		return rows.size() == 2 ? rows[1]->findChildren<QToolButton*>(QStringLiteral("ChannelChip")) : QList<QToolButton*>();
+	};
+	const auto offers = [&chips](const QString& channel) {
+		int count = 0;
+		for (const QToolButton* chip : chips())
+			count += chip->text() == channel ? 1 : 0;
+		return count;
+	};
+	const QList<QToolButton*> before = chips();
+	if (!verdict.expect(offers(QStringLiteral("VX")) == 2,
+		QStringLiteral("Hilbert card: VX, created above the line, is offered %1 times (expected once per row of chips)").arg(offers(QStringLiteral("VX")))))
+		return;
+	QMetaObject::invokeMethod(scene.table(), "updateChannels", Qt::DirectConnection);
+	settleEvents();
+	verdict.expect(chips() == before,
+		QStringLiteral("Hilbert card: walking the same channel flow again replaced the chips"));
+
+	ChannelFlowAtLine wider;
+	wider.namesInScope = { L"L", L"R", L"VX", L"VY" };
+	rows[1]->setChannelFlow(wider);
+	settleEvents();
+	verdict.expect(offers(QStringLiteral("VY")) == 2, QStringLiteral("Hilbert card: a channel that came into scope is not offered"));
+
+	// Without a device the flow names nothing: both roles still offer every
+	// channel the line names.
+	RowScene deviceless;
+	const QList<FilterCardRow*> alone = deviceless.buildGateRows(configPath,
+		{ QStringLiteral("Hilbert: Shift=SL,SR Align=L,R Direction=-90") });
+	settleEvents();
+	QStringList offered;
+	for (const QToolButton* chip : alone.size() == 1
+		? alone[0]->findChildren<QToolButton*>(QStringLiteral("ChannelChip")) : QList<QToolButton*>())
+		offered.append(chip->text());
+	offered.sort();
+	verdict.expect(offered == QStringList({ QStringLiteral("ALL"), QStringLiteral("L"), QStringLiteral("L"), QStringLiteral("R"),
+		QStringLiteral("R"), QStringLiteral("SL"), QStringLiteral("SL"), QStringLiteral("SR"), QStringLiteral("SR") }),
+		QStringLiteral("Hilbert card: without a device its chips are %1").arg(offered.join(QLatin1Char(' '))));
+}
+
 // Part 5: the channel-mapping section of the Send and MultiConvolution
 // cards. It is open unless the user folded it. Folding is a view state:
 // the line stays as it is and the document is not marked edited. The
@@ -1771,6 +1823,7 @@ int SkinGallery::runRoutingEditTest()
 	rejectedRoutingTextNeverNotifies(verdict, configPath, stereo);
 	allReleasesOnTheNextPick(verdict, configPath, stereo);
 	hilbertAddFieldTakesAChannelOnEnter(verdict, configPath, stereo);
+	hilbertChipsOutliveAnUnchangedFlow(verdict, configPath, stereo);
 	routingSectionFoldIsAViewState(verdict, configPath, stereo);
 	buttonNameFollowsItsLabel(verdict);
 	return verdict.finish();

@@ -326,6 +326,12 @@ void HilbertCardEditor::store(QString& command, QString& parameters)
 
 void HilbertCardEditor::setChannelFlow(const ChannelFlowAtLine& flow)
 {
+	// The first flow always builds the chips: only then does the card stand in
+	// the list, whose sheet decides their size. After that they stay, and with
+	// them the keyboard focus, while the names in scope are the same.
+	if (namesInScope == flow.namesInScope)
+		return;
+	namesInScope = flow.namesInScope;
 	for (const std::wstring& channel : flow.namesInScope)
 		if (std::find(deviceChannels.begin(), deviceChannels.end(), channel)
 			== deviceChannels.end())
