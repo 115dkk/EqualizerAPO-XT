@@ -135,7 +135,7 @@ namespace eapo::spatial
 	}
 
 	bool ObjectMixer::addStream(unsigned stream, uint32_t objects, const uint8_t* properties, const float* planar,
-		std::span<std::array<double, 3>> directions) noexcept
+		std::span<ObjectBearing> bearings) noexcept
 	{
 		if (!frames_ || stream >= streams_.size() || !objects || objects > maxObjectsPerBlock
 			|| !properties || !planar || streams_[stream].added)
@@ -163,9 +163,18 @@ namespace eapo::spatial
 				gain *= record.gain;
 			if (record.type == 1)
 			{
+				ObjectBearing* const bearing = k < bearings.size() ? &bearings[k] : nullptr;
+				// A new mixer meets objects that hold a position they will not
+				// repeat; the mixer before it left that position here.
+				if (fresh && bearing && bearing->known && bearing->identity == record.identity
+					&& !hasFlag(record, ObjectFlag::Fresh))
+				{
+					slot.direction = bearing->direction;
+					slot.positioned = true;
+				}
 				addDynamic(slot, record, pcm, gain, fresh, silent, state.normalizer);
-				if (k < directions.size())
-					directions[k] = slot.direction;
+				if (bearing)
+					*bearing = {record.identity, slot.positioned, slot.direction};
 			}
 			else if (!silent)
 				addStatic(record.type, pcm, gain);

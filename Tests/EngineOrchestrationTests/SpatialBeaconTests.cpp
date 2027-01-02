@@ -268,6 +268,14 @@ TEST_CASE(EngineOrchestrationTests, testSpatialBeaconEngine)
 	process();
 	harness.expect(result.objects[0].x == -0.25f, "no position update keeps the rendered bearing");
 	harness.expect(room.x == 0 && room.y == 0 && room.z == 0, "a room centre has no bearing to draw");
+	harness.require(engine.loadConfig(path), "queue a crossfade while the object holds its position");
+	for (unsigned i = 0; i < 20; ++i)
+	{
+		harness.require(source.capture() == CaptureOutcome::Captured, "capture the held position");
+		process();
+		harness.expect(result.objects[0].x == -0.25f && result.objects[0].z == -0.75f,
+			"the next configuration takes over the position an object holds");
+	}
 	for (unsigned i = 0; i < 49; ++i)
 		process();
 	harness.require(result.state == State::Receiving && !result.objectCount, "status persists but objects are current");

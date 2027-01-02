@@ -206,7 +206,7 @@ namespace eapo::ipc::spatial
 					0, 0, 0, record.gain, peak};
 				if (view.rendered && record.type == 1)
 				{
-					const auto& direction = view.directions[k];
+					const auto& direction = view.bearings[k].direction;
 					shown.x = static_cast<float>(direction[0]);
 					shown.y = static_cast<float>(direction[2]);
 					shown.z = static_cast<float>(-direction[1]);
