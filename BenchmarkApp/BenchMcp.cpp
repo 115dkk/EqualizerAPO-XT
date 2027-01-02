@@ -889,16 +889,17 @@ void readLines(std::stop_token stop, Server& server, Inbox& inbox)
 	{
 		for (DWORD position = 0; position < count; )
 		{
-			const void* newline = std::memchr(bytes + position, '\n', count - position);
-			const DWORD end = newline != nullptr ? static_cast<DWORD>(static_cast<const char*>(newline) - bytes) : count;
+			DWORD end = position;
+			while (end < count && bytes[end] != '\n')
+				++end;
 			if (!oversized && line.size() + qsizetype(end - position) > maxLineBytes)
 			{
 				oversized = true;
 				line = QByteArray();
 			}
 			if (!oversized)
-				line.append(bytes + position, qsizetype(end - position));
-			if (newline == nullptr)
+				line.append(&bytes[position], qsizetype(end - position));
+			if (end == count)
 				break;
 			post(line, oversized);
 			line = QByteArray();

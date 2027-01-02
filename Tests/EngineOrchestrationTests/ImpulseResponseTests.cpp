@@ -70,8 +70,7 @@ std::vector<float> processInBlocks(const std::wstring& configPath, const std::ve
 	for (size_t firstSample = 0; firstSample < input.size();
 		firstSample += static_cast<size_t>(impulseBufferFrames) * impulseChannels)
 	{
-		engine.process(output.data() + firstSample,
-			const_cast<float*>(input.data() + firstSample), impulseBufferFrames);
+		engine.process(&output[firstSample], const_cast<float*>(&input[firstSample]), impulseBufferFrames);
 	}
 	return output;
 }

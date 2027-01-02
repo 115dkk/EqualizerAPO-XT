@@ -414,10 +414,10 @@ bool makeJunction(const wstring& linkPath, const wstring& substitute, bool exist
 	const USHORT names[4] = {0, static_cast<USHORT>(substituteBytes),
 		static_cast<USHORT>(substituteBytes + sizeof(wchar_t)), static_cast<USHORT>(printBytes)};
 	std::memcpy(buffer.data(), &tag, sizeof(tag));
-	std::memcpy(buffer.data() + 4, &dataLength, sizeof(dataLength));
-	std::memcpy(buffer.data() + 8, names, sizeof(names));
-	std::memcpy(buffer.data() + 16, substitute.data(), substituteBytes);
-	std::memcpy(buffer.data() + 16 + substituteBytes + sizeof(wchar_t), print.data(), printBytes);
+	std::memcpy(&buffer[4], &dataLength, sizeof(dataLength));
+	std::memcpy(&buffer[8], names, sizeof(names));
+	std::memcpy(&buffer[16], substitute.data(), substituteBytes);
+	std::memcpy(&buffer[16 + substituteBytes + sizeof(wchar_t)], print.data(), printBytes);
 
 	DWORD returned = 0;
 	return DeviceIoControl(directory.get(), FSCTL_SET_REPARSE_POINT, buffer.data(), static_cast<DWORD>(buffer.size()),
@@ -681,10 +681,10 @@ TEST_CASE(ConfigPathPolicyTests, testPinnedLeafSymlinkResidual)
 		const USHORT length = static_cast<USHORT>(buffer.size() - 8);
 		const USHORT names[4] = {0, static_cast<USHORT>(bytes), static_cast<USHORT>(bytes + sizeof(wchar_t)), static_cast<USHORT>(bytes)};
 		std::memcpy(buffer.data(), &tag, sizeof(tag));
-		std::memcpy(buffer.data() + 4, &length, sizeof(length));
-		std::memcpy(buffer.data() + 8, names, sizeof(names));
-		std::memcpy(buffer.data() + 20, substitute.data(), bytes);
-		std::memcpy(buffer.data() + 20 + bytes + sizeof(wchar_t), substitute.data(), bytes);
+		std::memcpy(&buffer[4], &length, sizeof(length));
+		std::memcpy(&buffer[8], names, sizeof(names));
+		std::memcpy(&buffer[20], substitute.data(), bytes);
+		std::memcpy(&buffer[20 + bytes + sizeof(wchar_t)], substitute.data(), bytes);
 		DWORD returned = 0;
 		const bool set = DeviceIoControl(attributes.get(), FSCTL_SET_REPARSE_POINT, buffer.data(),
 			static_cast<DWORD>(buffer.size()), nullptr, 0, &returned, nullptr) != FALSE;

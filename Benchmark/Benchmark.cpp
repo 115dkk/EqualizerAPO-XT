@@ -155,7 +155,7 @@ int main(int argc, char** argv)
 			sf_count_t numRead = 0;
 			while (numRead < frameCount)
 			{
-				const sf_count_t read = sf_readf_float(inFile.get(), buf.data() + numRead * channelCount, frameCount - numRead);
+				const sf_count_t read = sf_readf_float(inFile.get(), &buf[numRead * channelCount], frameCount - numRead);
 				if (read <= 0)
 				{
 					cerr << "Reading " << input << " stopped after " << numRead << " of " << frameCount
@@ -410,7 +410,7 @@ int main(int argc, char** argv)
 			sf_count_t numWritten = 0;
 			while (numWritten < frameCount)
 			{
-				const sf_count_t written = sf_writef_float(outFile.get(), buf2.data() + numWritten * channelCount, frameCount - numWritten);
+				const sf_count_t written = sf_writef_float(outFile.get(), &buf2[numWritten * channelCount], frameCount - numWritten);
 				if (written <= 0)
 				{
 					cerr << "Writing " << output.string() << " stopped after " << numWritten << " of " << frameCount

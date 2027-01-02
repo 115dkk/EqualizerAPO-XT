@@ -101,7 +101,7 @@ struct MemoryStore
 
 	void read(Count firstSample, float* block, size_t count) const
 	{
-		std::copy_n(samples.data() + static_cast<size_t>(firstSample), count, block);
+		std::copy_n(samples.begin() + static_cast<size_t>(firstSample), count, block);
 	}
 };
 
@@ -445,12 +445,12 @@ void assembleBlock(Store& store, const Result& result, unsigned maximumFrames,
 		store.read(offset * outputs, block.data(), static_cast<size_t>(available) * outputs);
 		for (unsigned frame = 0; frame < available; ++frame)
 		{
-			const float* source = block.data() + static_cast<size_t>(frame) * outputs;
-			float* row = target + static_cast<size_t>(frame) * channels;
+			const size_t source = static_cast<size_t>(frame) * outputs;
+			const size_t row = static_cast<size_t>(frame) * channels;
 			if (matrix)
-				std::copy_n(source, outputs, row + static_cast<size_t>(input) * outputs);
+				std::copy_n(block.begin() + source, outputs, &target[row + static_cast<size_t>(input) * outputs]);
 			else
-				row[input] = source[input];
+				target[row + input] = block[source + input];
 		}
 	}
 }
@@ -464,7 +464,7 @@ void assemble(const ImpulseRequest&, MemoryStore& store, ImpulseResult& result, 
 	{
 		const unsigned count = (std::min)(chunkFrames, result.frames - first);
 		assembleBlock(store, result, maximumFrames, responses, block, first, count, true,
-			result.matrix.data() + static_cast<size_t>(first) * channels);
+			&result.matrix[static_cast<size_t>(first) * channels]);
 		first += count;
 	}
 }

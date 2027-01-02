@@ -164,7 +164,7 @@ TEST_CASE(EngineOrchestrationTests, testFileLogKeepsLinesWrittenAtOnce)
 		int writer = -1;
 		int line = -1;
 		const size_t at = text.find("writer ");
-		if (at != std::string::npos && sscanf_s(text.c_str() + at, "writer %d line %d", &writer, &line) == 2)
+		if (at != std::string::npos && sscanf_s(&text[at], "writer %d line %d", &writer, &line) == 2)
 		{
 			whole++;
 			seen.insert({writer, line});

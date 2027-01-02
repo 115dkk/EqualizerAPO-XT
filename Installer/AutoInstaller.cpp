@@ -263,7 +263,7 @@ DownloadResult download(const std::wstring& url, const ByteSink& sink,
         const DWORD chunkSize = available < 64 * 1024 ? available : 64 * 1024;
         buffer.resize(chunkSize);
         DWORD read = 0;
-        if (!WinHttpReadData(request.get(), &buffer[0], chunkSize, &read) || read == 0)
+        if (!WinHttpReadData(request.get(), buffer.data(), chunkSize, &read) || read == 0)
         {
             error = L"The download was interrupted.";
             goto cleanup;
@@ -311,14 +311,14 @@ bool sha256OfFile(HANDLE file, std::wstring& outHexLower, std::wstring& error)
     for (;;)
     {
         DWORD read = 0;
-        if (!ReadFile(file, &buffer[0], static_cast<DWORD>(buffer.size()), &read, nullptr))
+        if (!ReadFile(file, buffer.data(), static_cast<DWORD>(buffer.size()), &read, nullptr))
         {
             error = L"Could not read the downloaded installer for verification.";
             goto cleanup;
         }
         if (read == 0)
             break;
-        if (BCryptHashData(hash.get(), reinterpret_cast<PUCHAR>(&buffer[0]), read, 0) != 0)
+        if (BCryptHashData(hash.get(), reinterpret_cast<PUCHAR>(buffer.data()), read, 0) != 0)
         {
             error = L"Could not hash the downloaded installer.";
             goto cleanup;
@@ -366,7 +366,7 @@ bool launchSetup(const std::wstring& setupPath, bool silent, DWORD& exitCode)
 
     // CreateProcessW may modify the command-line buffer, so pass a writable copy.
     std::wstring mutableCommand = commandLine;
-    if (!CreateProcessW(setupPath.c_str(), &mutableCommand[0], nullptr, nullptr, FALSE,
+    if (!CreateProcessW(setupPath.c_str(), mutableCommand.data(), nullptr, nullptr, FALSE,
             0, nullptr, nullptr, &startup, proc.put()))
     {
         return false;

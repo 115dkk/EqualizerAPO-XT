@@ -25,6 +25,7 @@
 #include <fstream>
 #include <filesystem>
 #include <sstream>
+#include <string_view>
 #include <vector>
 #include <ObjBase.h>
 #include <aclapi.h>
@@ -185,18 +186,19 @@ vector<wstring> WindowsRegistry::readMultiValue(const wstring& key, const wstrin
 	while (length > 0 && buf[length - 1] == L'\0')
 		length--;
 
+	const std::wstring_view values(buf.data(), length);
 	size_t start = 0;
 	for (size_t i = 0; i < length; i++)
 	{
 		if (buf[i] == L'\0')
 		{
-			result.push_back(wstring(buf.data() + start, i - start));
+			result.emplace_back(values.substr(start, i - start));
 			start = i + 1;
 		}
 	}
 
 	if (length > start)
-		result.push_back(wstring(buf.data() + start, length - start));
+		result.emplace_back(values.substr(start));
 
 	return result;
 }
