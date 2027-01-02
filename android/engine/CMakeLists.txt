@@ -286,6 +286,8 @@ if(EAPO_VST_WINE_HOST)
     endforeach()
     eapo_android_test(WineHostTests
         ${CMAKE_CURRENT_LIST_DIR}/AndroidAllocationGate.cpp
+        ${EAPO_ROOT}/vst/winehost/EditRecovery.cpp
+        ${EAPO_ROOT}/Tests/WineHostTests/EditRecoveryTests.cpp
         ${EAPO_ROOT}/Tests/WineHostTests/HostEditClientTests.cpp
         ${EAPO_ROOT}/Tests/WineHostTests/WineHostTests.cpp)
     target_compile_definitions(WineHostTests PRIVATE
