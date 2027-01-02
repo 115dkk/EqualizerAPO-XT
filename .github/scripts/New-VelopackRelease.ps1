@@ -261,12 +261,15 @@ foreach ($work in $plan.Channels) {
     }
 
     # Without --publish vpk creates a draft and adds the other channels to it.
-    # Complete-Release.ps1 publishes it when everything is attached.
+    # Complete-Release.ps1 publishes it when everything is attached. --pre keeps
+    # a draft that a failed job left behind out of the next release's deltas:
+    # "vpk download" sees drafts and skips only prereleases.
     vpk upload github `
         --repoUrl $plan.RepoUrl `
         --token $env:GITHUB_TOKEN `
         --outputDir $work.OutputDir `
         --channel $work.Channel `
+        --pre `
         --merge `
         --releaseName $plan.ReleaseName `
         --tag $Tag `
