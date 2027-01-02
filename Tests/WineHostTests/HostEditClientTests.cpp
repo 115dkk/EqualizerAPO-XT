@@ -447,8 +447,9 @@ TEST_CASE(WineHostTests, editClientReadsALargePictureThatArrivesInPieces)
 	size_t wrong = 0;
 	for (size_t pixel = 0; pixel < 655360; ++pixel)
 	{
-		const uint8_t* bytes = reply.pixels.data() + pixel * 4;
-		if ((bytes[0] | bytes[1] << 8 | bytes[2] << 16) != static_cast<int>(pixel) || bytes[3] != 255)
+		const size_t at = pixel * 4;
+		if ((reply.pixels[at] | reply.pixels[at + 1] << 8 | reply.pixels[at + 2] << 16) != static_cast<int>(pixel)
+			|| reply.pixels[at + 3] != 255)
 			++wrong;
 	}
 	harness.expectEqual(wrong, size_t{0}, "no pixel is lost, repeated or shifted between pieces");

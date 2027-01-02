@@ -90,10 +90,10 @@ public:
 	{
 		if (index >= strings.size())
 			throw PluginFileProblem::NotAModule;
-		const unsigned char* start = strings.data() + index;
-		const size_t room = strings.size() - static_cast<size_t>(index);
-		return room >= wanted.size() + 1 && std::memcmp(start, wanted.data(), wanted.size()) == 0
-			&& start[wanted.size()] == 0;
+		const size_t start = static_cast<size_t>(index);
+		return strings.size() - start >= wanted.size() + 1
+			&& std::memcmp(&strings[start], wanted.data(), wanted.size()) == 0
+			&& strings[start + wanted.size()] == 0;
 	}
 
 	static uint64_t field(const std::vector<unsigned char>& bytes, size_t offset, unsigned size)
