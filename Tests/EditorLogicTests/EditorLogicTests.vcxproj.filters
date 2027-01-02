@@ -77,6 +77,9 @@
     <ClCompile Include="..\..\Editor\analysis\ImpulseMeasurement.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Editor\widgets\cards\SubwooferRoutingCardState.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\Editor\widgets\subwooferrouting\SubwooferRoutingStateReads.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>

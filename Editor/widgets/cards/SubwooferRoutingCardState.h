@@ -10,6 +10,8 @@
 
 #include <QString>
 
+namespace subroute { struct SubwooferRoutingState; }
+
 // SubwooferRoutingCardEditor reads the routing state into this summary and
 // turns it into the reference card's state (ReferenceCardState).
 //
@@ -45,6 +47,11 @@ struct SubwooferRoutingCardState
 	QString warningText;
 	QString errorText;
 };
+
+namespace subwooferroutingeditor
+{
+SubwooferRoutingCardState summarizeProfile(const subroute::SubwooferRoutingState& state, unsigned deviceSampleRate);
+}
 
 namespace SubwooferRoutingCardText
 {
