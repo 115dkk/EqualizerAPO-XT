@@ -56,14 +56,16 @@ TEST_CASE(EditorLogicTests, aRefusedStateSurvivesPanelReadsUntilAnEdit)
 	const auto bundle = test::prepareVst3Bundle(pathutil::exeDirectory(), L"TestVst3PluginModule.vst3",
 		L"EditorRefusedState.vst3", testvst3::mode::refuseState);
 	requireTrue(!bundle.empty(), "the state refusal fixture is staged");
-	enum class Action { Accept, EditAndAccept, EmbedAndClose };
+	enum class Action { Accept, EditAndAccept, EmbedAndClose, ZoomAndAccept };
 	for (bool vst3 : {false, true})
 	{
 		const auto library = VSTPluginLibrary::getInstance(vst3 ? bundle : pathutil::exeDirectory() + L"\\TestVst2Plugin.dll");
 		const std::wstring saved = vst3 ? L"VFNUMwAAAAAAANA/" : L"!";
 		const std::unordered_map<std::wstring, float> parameters{{L"Gain", 0.25f}};
-		for (Action action : {Action::Accept, Action::EditAndAccept, Action::EmbedAndClose})
+		for (Action action : {Action::Accept, Action::EditAndAccept, Action::EmbedAndClose, Action::ZoomAndAccept})
 		{
+			if (action == Action::ZoomAndAccept && !vst3)
+				continue;
 			auto load = PluginLoadQueue::loadNow(library, {saved, parameters});
 			auto effect = load.createInstance(library);
 			requireTrue(effect != nullptr, "the plug-in loads before refusing the saved settings");
@@ -86,6 +88,19 @@ TEST_CASE(EditorLogicTests, aRefusedStateSurvivesPanelReadsUntilAnEdit)
 				expectTrue(readback.readAndStore(*effect, chunk, params, true) && !chunk.empty() && chunk != saved,
 					"OK stores the new settings after an edit");
 				expectFalse(readback.restoreRefused(), "storing an edit clears the refusal");
+			}
+			else if (action == Action::ZoomAndAccept)
+			{
+				// The editor's zoom is the controller's own: no parameter and no edit
+				// call tells of it.
+				winutil::UniqueWindowHandle parent(CreateWindowExW(0, L"STATIC", L"", WS_OVERLAPPED,
+					0, 0, 640, 480, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr));
+				short width = 0, height = 0;
+				requireTrue(effect->startEditing(parent.get(), &width, &height), "the editor opens");
+				SendMessageW(GetWindow(GetWindow(parent.get(), GW_CHILD), GW_CHILD), WM_APP + 78, 0, 0);
+				expectTrue(readback.readAndStore(*effect, chunk, params, true) && chunk != saved,
+					"OK stores a change that is not a parameter");
+				effect->stopEditing();
 			}
 			else
 				expectTrue(!readback.readAndStore(*effect, chunk, params, true) && chunk == saved && params == parameters,

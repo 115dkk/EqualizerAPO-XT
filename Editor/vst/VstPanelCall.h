@@ -57,11 +57,13 @@ struct VstPanelReadback
 		semanticStateAvailable = vstPanelCallGuarded([&] {
 			return effect.readWritableParameterValues(committedWritableParameters);
 		});
-		// VST2 has no semantic snapshot. Its opening chunk, not the refused
-		// line, is the reference for the first real edit (audit #711 TD-216).
+		// What the plug-in opened with, not the refused line, is the reference for
+		// the first real edit (audit #711 TD-216). Beside writable parameters it
+		// counts only if two reads agree: some states change with every read.
 		openingChunk.clear();
 		openingParams.clear();
-		rawBaselineAvailable = refused && !semanticStateAvailable && effect.readFromEffect(openingChunk, openingParams);
+		rawBaselineAvailable = refused && effect.readFromEffect(openingChunk, openingParams)
+			&& (!semanticStateAvailable || opensAlikeTwice(effect));
 		committedParameterEditSequence = effect.parameterEditSequence();
 		return restored;
 	}
@@ -96,7 +98,7 @@ struct VstPanelReadback
 		if (!vststate::shouldStore(rawStateChanged,
 			semantic,
 			committedWritableParameters, writableParameters,
-			committedParameterEditSequence, editSequence, forceRawState && !refused))
+			committedParameterEditSequence, editSequence, forceRawState && (!refused || rawBaselineAvailable)))
 			return false;
 
 		refused = false;
@@ -110,6 +112,13 @@ struct VstPanelReadback
 	}
 
 private:
+	bool opensAlikeTwice(const VSTPluginInstance& effect) const
+	{
+		std::wstring chunk;
+		std::unordered_map<std::wstring, float> params;
+		return effect.readFromEffect(chunk, params) && vstChunksEquivalent(chunk, openingChunk) && params == openingParams;
+	}
+
 	bool refused = false;
 	bool rawBaselineAvailable = false;
 	std::wstring openingChunk;
