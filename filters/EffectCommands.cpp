@@ -14,7 +14,6 @@
 #include <cmath>
 #include <functional>
 #include <initializer_list>
-#include <iomanip>
 #include <locale>
 #include <set>
 #include <sstream>
@@ -26,14 +25,7 @@
 namespace
 {
 using std::wstring;
-
-wstring number(double value)
-{
-	std::wostringstream stream;
-	stream.imbue(std::locale::classic());
-	stream << std::setprecision(10) << value;
-	return stream.str();
-}
+using text::number;
 
 bool fail(wstring* error, const wstring& reason)
 {

@@ -16,6 +16,7 @@
 
 namespace text
 {
+	std::wstring number(double value, int significantDigits = 10);
 	std::wstring replaceCharacters(const std::wstring& value, const std::wstring& characters,
 		const std::wstring& replacement);
 	std::wstring replaceIllegalFilenameCharacters(const std::wstring& filename);
