@@ -106,12 +106,11 @@ namespace eapo::spatial
 		bool matches = false;
 		return winutil::guardedRead([&]
 		{
-			const auto* entry = base + layout.entryRva;
 			for (uint32_t i = 0; i < layout.prologueSize; ++i)
-				if (readAt<uint8_t>(entry + i) != layout.prologue[i])
+				if (readAt<uint8_t>(&base[size_t(layout.entryRva) + i]) != layout.prologue[i])
 					return;
 			for (uint32_t i = 0; i < layout.entrySlotCount; ++i)
-				if (readAt<const uint8_t*>(base + layout.entrySlotRva[i]) != entry)
+				if (readAt<const uint8_t*>(base + layout.entrySlotRva[i]) != &base[layout.entryRva])
 					return;
 			matches = true;
 		}) && matches;
@@ -325,18 +324,18 @@ namespace eapo::spatial
 				return CaptureOutcome::Invalid;
 			for (uint32_t i = 0; i < count; ++i)
 			{
-				const auto* blob = metadata + i * metadataSize;
-				const auto total = readAt<uint16_t>(blob);
+				const size_t offset = i * metadataSize;
+				const auto total = readAt<uint16_t>(&metadata[offset]);
 				if (total < minObjectMetadataBytes || total > metadataSize)
 					return CaptureOutcome::Invalid;
 				readAt(props + i * metadataRecordBytes, stream.metadataRecord.data(), metadataRecordBytes);
-				readAt(blob, stream.metadataBlob.data(), total);
+				readAt(&metadata[offset], stream.metadataBlob.data(), total);
 				// Reject a length that changed between sizing and copying the blob.
 				ObjectRecord translated;
 				if (readAt<uint16_t>(stream.metadataBlob.data()) != total
 					|| !translateMetadataObject(stream.metadataRecord.data(), {stream.metadataBlob.data(), total}, translated))
 					return CaptureOutcome::Invalid;
-				std::memcpy(stream.properties.data() + i * objectRecordBytes, &translated, objectRecordBytes);
+				std::memcpy(&stream.properties[i * objectRecordBytes], &translated, objectRecordBytes);
 			}
 		}
 		else
@@ -349,7 +348,7 @@ namespace eapo::spatial
 		auto& lengths = stream.lengths;
 		for (uint32_t i = 0; i < count; ++i)
 		{
-			const auto frames = readAt<uint32_t>(stream.properties.data() + i * objectRecordBytes + layout_.frameCountOffset);
+			const auto frames = readAt<uint32_t>(&stream.properties[i * objectRecordBytes + layout_.frameCountOffset]);
 			if (frames > maxFramesPerBlock || frames * 4 > stride)
 				return CaptureOutcome::Invalid;
 			common = i && common != frames ? 0 : frames;
@@ -378,13 +377,13 @@ namespace eapo::spatial
 			const uint32_t marker = 0;
 			std::memcpy(stream.ring.get() + start, &marker, sizeof(marker));
 		}
-		auto* record = stream.ring.get() + (skip ? 0 : start);
-		std::memcpy(record + sizeof(Header), stream.properties.data(), propertyBytes);
-		auto* samples = record + sizeof(Header) + propertyBytes;
+		const size_t record = skip ? 0 : start;
+		std::memcpy(&stream.ring[record + sizeof(Header)], stream.properties.data(), propertyBytes);
+		size_t sampleOffset = record + sizeof(Header) + propertyBytes;
 		for (uint32_t i = 0; i < count; ++i)
 		{
-			readAt(pcm + i * stride, samples, lengths[i]);
-			samples += lengths[i];
+			readAt(pcm + i * stride, stream.ring.get() + sampleOffset, lengths[i]);
+			sampleOffset += lengths[i];
 		}
 
 		std::atomic_thread_fence(std::memory_order_acquire);
@@ -397,7 +396,7 @@ namespace eapo::spatial
 		// No failure path after this point: the grant belongs to this record.
 		stream.clearSource = takeClear(stream, common);
 		const Header header{static_cast<uint32_t>(bytes), count, common, stream.clearSource, stream.sequence, captureTicks};
-		std::memcpy(record, &header, sizeof(header));
+		std::memcpy(&stream.ring[record], &header, sizeof(header));
 		++stream.sequence;
 		stream.write.store(write + skip + bytes, std::memory_order_release);
 		if (hasMetadata)

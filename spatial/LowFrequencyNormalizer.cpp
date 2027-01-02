@@ -138,22 +138,20 @@ namespace eapo::spatial
 		if (quiet && !state.live)
 			return;
 
-		// x = [history | input]. Accumulate one tap at a time so the frame
+		// Scratch = [history | input]. Accumulate one tap at a time so the frame
 		// loop can vectorize, including when the block is shorter than a tap tail.
-		double* x = scratch_.data();
-		std::copy_n(state.history.data(), taps - 1, x);
+		std::copy_n(state.history.begin(), taps - 1, scratch_.begin());
 		if (mix)
-			std::copy_n(mix, frames, x + (taps - 1));
+			std::copy_n(mix, frames, scratch_.begin() + (taps - 1));
 		else
-			std::fill_n(x + (taps - 1), frames, 0.0);
-		for (unsigned t = 0; t < taps; ++t)
+			std::fill_n(scratch_.begin() + (taps - 1), frames, 0.0);
+		for (size_t t = 0; t < taps; ++t)
 		{
 			const double coefficient = kernel[taps - 1 - t];
-			const double* input = x + t;
 			for (unsigned i = 0; i < frames; ++i)
-				mainSignal[i] += coefficient * input[i];
+				mainSignal[i] += coefficient * scratch_[t + i];
 		}
-		std::copy_n(x + frames, taps - 1, state.history.data());
+		std::copy_n(scratch_.begin() + frames, taps - 1, state.history.begin());
 		state.live = quiet ? state.live - (std::min)(state.live, frames) : taps - 1;
 	}
 

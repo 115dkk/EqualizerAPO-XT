@@ -55,8 +55,8 @@ TEST_CASE(EngineOrchestrationTests, testEngineBeaconWireFormat)
 		harness.expectTrue(!beacon::decode(&region, size), "short buffers are rejected");
 	harness.expectTrue(!beacon::decode(nullptr, sizeof(region)), "null data is rejected");
 	std::array<unsigned char, sizeof(region) + 1> unaligned{};
-	std::memcpy(unaligned.data() + 1, &region, sizeof(region));
-	harness.expectTrue(beacon::decode(unaligned.data() + 1, sizeof(region)) == version, "decoding does not require aligned input");
+	std::memcpy(&unaligned[1], &region, sizeof(region));
+	harness.expectTrue(beacon::decode(&unaligned[1], sizeof(region)) == version, "decoding does not require aligned input");
 	region.magic = 0;
 	harness.expectTrue(!beacon::decode(&region, sizeof(region)), "wrong magic is rejected");
 	beacon::encode(region, version, 1234);

@@ -141,15 +141,15 @@ namespace
 
 		void set(size_t index, const ObjectRecord& record)
 		{
-			uint8_t* bytes = properties.data() + index * objectRecordBytes;
-			std::memcpy(bytes, &record.identity, 4);
-			std::memcpy(bytes + 4, &record.frames, 4);
-			std::memcpy(bytes + 8, &record.type, 4);
-			std::memcpy(bytes + 12, &record.flags, 4);
-			std::memcpy(bytes + 16, &record.x, 4);
-			std::memcpy(bytes + 20, &record.y, 4);
-			std::memcpy(bytes + 24, &record.z, 4);
-			std::memcpy(bytes + 28, &record.gain, 4);
+			const size_t offset = index * objectRecordBytes;
+			std::memcpy(&properties[offset], &record.identity, 4);
+			std::memcpy(&properties[offset + 4], &record.frames, 4);
+			std::memcpy(&properties[offset + 8], &record.type, 4);
+			std::memcpy(&properties[offset + 12], &record.flags, 4);
+			std::memcpy(&properties[offset + 16], &record.x, 4);
+			std::memcpy(&properties[offset + 20], &record.y, 4);
+			std::memcpy(&properties[offset + 24], &record.z, 4);
+			std::memcpy(&properties[offset + 28], &record.gain, 4);
 		}
 
 		void add(ObjectMixer& mixer, unsigned stream = 0) const
@@ -474,7 +474,7 @@ TEST_CASE(EngineOrchestrationTests, testSpatialNormalizerBlockSizes)
 		stage.reset();
 		auto output = input;
 		for (unsigned i = 0; i < count; i += frames)
-			stage.process(0, output.data() + i, m1.data() + i, m2.data() + i, (std::min)(frames, count - i));
+			stage.process(0, &output[i], &m1[i], &m2[i], (std::min)(frames, count - i));
 		return output;
 	};
 	const auto reference = render(1);
@@ -519,7 +519,7 @@ static void checkStaticBed(test::Harness& harness, const SpeakerLayout& layout)
 	for (uint32_t i = 0; i < packet.objects; ++i)
 	{
 		packet.set(i, {i, blockFrames, 1u << (i + 1)});
-		std::fill_n(packet.pcm.data() + size_t(i) * blockFrames, blockFrames, static_cast<float>(i + 1));
+		std::fill_n(packet.pcm.begin() + size_t(i) * blockFrames, blockFrames, static_cast<float>(i + 1));
 	}
 	for (double strength : {0.0, 0.5})
 	{

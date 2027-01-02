@@ -200,12 +200,12 @@ namespace eapo::ipc::send
 		const size_t channelCount = static_cast<size_t>(channels_);
 		for (uint32_t frame = 0; frame < accepted; frame++)
 		{
-			double* destination = ring_.data() + static_cast<size_t>(producerFrame_) * channelCount;
+			const size_t offset = static_cast<size_t>(producerFrame_) * channelCount;
 			for (uint32_t channel = 0; channel < channels_; channel++)
 			{
 				const float sample = channels != nullptr && channels[channel] != nullptr
 					? channels[channel][frame] : 0.0f;
-				destination[channel] = std::isfinite(sample) ? static_cast<double>(sample) : 0.0;
+				ring_[offset + channel] = std::isfinite(sample) ? static_cast<double>(sample) : 0.0;
 			}
 			if (++producerFrame_ == capacityFrames_)
 				producerFrame_ = 0;
@@ -303,13 +303,15 @@ namespace eapo::ipc::send
 
 			for (uint32_t inputFrame = 0; inputFrame < advance; inputFrame++)
 			{
-				const double* input = ring_.data() + static_cast<size_t>(consumerFrame_) * channelCount;
-				double* history = history_.data() + static_cast<size_t>(historyNext_) * channelCount;
+				const size_t inputOffset = static_cast<size_t>(consumerFrame_) * channelCount;
+				const size_t historyOffset = static_cast<size_t>(historyNext_) * channelCount;
 				for (uint32_t channel = 0; channel < channels_; channel++)
 				{
-					nonzeroHistory_[channel] += static_cast<uint32_t>(input[channel] != 0.0);
-					nonzeroHistory_[channel] -= static_cast<uint32_t>(history[channel] != 0.0);
-					history[channel] = input[channel];
+					const double input = ring_[inputOffset + channel];
+					double& history = history_[historyOffset + channel];
+					nonzeroHistory_[channel] += static_cast<uint32_t>(input != 0.0);
+					nonzeroHistory_[channel] -= static_cast<uint32_t>(history != 0.0);
+					history = input;
 				}
 				if (++consumerFrame_ == capacityFrames_)
 					consumerFrame_ = 0;

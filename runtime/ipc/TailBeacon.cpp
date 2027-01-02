@@ -42,8 +42,8 @@ namespace eapo::ipc::tail
 		}
 		// Only the GUID part is folded: the audio engine reports endpoint GUIDs
 		// in upper case, the registry stores them in lower case.
-		for (wchar_t* character = out + wcslen(prefix); *character != L'\0'; ++character)
-			*character = static_cast<wchar_t>(std::towlower(*character));
+		for (size_t i = wcslen(prefix); out[i] != L'\0'; ++i)
+			out[i] = static_cast<wchar_t>(std::towlower(out[i]));
 		return true;
 	}
 

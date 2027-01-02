@@ -65,14 +65,13 @@ namespace eapo::spatial
 				const size_t width = fieldWidth(tag);
 				if (!width || width > fields.size() - 1)
 					return false;
-				const auto* value = fields.data() + 1;
 				if (tag == 0x09)
 				{
-					if (read16(value) > 0x7FFF || read16(value + 2) > 0x7FFF || read16(value + 4) > 0x7FFF)
+					if (read16(&fields[1]) > 0x7FFF || read16(&fields[3]) > 0x7FFF || read16(&fields[5]) > 0x7FFF)
 						return false;
-					position = value;
+					position = &fields[1];
 				}
-				else if (tag == 0x10 && (value[0] != 0x0B || value[1] != 0xFF || value[2] != 0x7F))
+				else if (tag == 0x10 && (fields[1] != 0x0B || fields[2] != 0xFF || fields[3] != 0x7F))
 					return false;
 				fields = fields.subspan(1 + width);
 			}
@@ -85,9 +84,9 @@ namespace eapo::spatial
 		if (!record || metadata.size() < minObjectMetadataBytes)
 			return false;
 		const auto total = read16(metadata.data());
-		const auto count = read16(metadata.data() + 4);
+		const auto count = read16(&metadata[4]);
 		if (total < minObjectMetadataBytes || total > maxObjectMetadataBytes || total > metadata.size()
-			|| read16(metadata.data() + 2) != 0x5A02 || !count)
+			|| read16(&metadata[2]) != 0x5A02 || !count)
 			return false;
 
 		auto items = metadata.first(total).subspan(minObjectMetadataBytes);
@@ -98,7 +97,7 @@ namespace eapo::spatial
 			if (items.size() < headerBytes)
 				return false;
 			const auto bytes = read32(items.data());
-			if (bytes < headerBytes || bytes > items.size() || bytes != read16(items.data() + 4) + 4u)
+			if (bytes < headerBytes || bytes > items.size() || bytes != read16(&items[4]) + 4u)
 				return false;
 			if (!readFields(items.subspan(headerBytes, bytes - headerBytes), items[6], position))
 				return false;

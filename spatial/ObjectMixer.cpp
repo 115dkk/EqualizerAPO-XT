@@ -243,16 +243,17 @@ namespace eapo::spatial
 	{
 		if (from == 0.0 && to == 0.0)
 			return;
-		double* dst = buses_[bus].data() + channel * frames_;
+		auto& dst = buses_[bus];
+		const size_t offset = channel * frames_;
 		if (!used_[bus][channel])
 		{
-			std::fill_n(dst, frames_, 0.0);
+			std::fill_n(dst.begin() + offset, frames_, 0.0);
 			used_[bus][channel] = true;
 		}
 		if (from == to)
 		{
 			for (unsigned i = 0; i < frames_; ++i)
-				dst[i] += pcm[i] * to;
+				dst[offset + i] += pcm[i] * to;
 		}
 		else
 		{
@@ -260,7 +261,7 @@ namespace eapo::spatial
 			for (unsigned i = 0; i < frames_; ++i)
 			{
 				from += increment;
-				dst[i] += pcm[i] * from;
+				dst[offset + i] += pcm[i] * from;
 			}
 		}
 	}
@@ -270,13 +271,13 @@ namespace eapo::spatial
 		for (unsigned c = 0; c < channels_; ++c)
 		{
 			const size_t offset = size_t(c) * frames_;
-			double* main = buses_[0].data() + offset;
+			auto& main = buses_[0];
 			if (!used_[0][c])
-				std::fill_n(main, frames_, 0.0);
-			stream.normalizer.process(c, main, used_[1][c] ? buses_[1].data() + offset : nullptr,
-				used_[2][c] ? buses_[2].data() + offset : nullptr, frames_);
+				std::fill_n(main.begin() + offset, frames_, 0.0);
+			stream.normalizer.process(c, &main[offset], used_[1][c] ? &buses_[1][offset] : nullptr,
+				used_[2][c] ? &buses_[2][offset] : nullptr, frames_);
 			for (unsigned i = 0; i < frames_; ++i)
-				output_[offset + i] += main[i];
+				output_[offset + i] += main[offset + i];
 		}
 		used_ = {};
 	}
@@ -296,7 +297,7 @@ namespace eapo::spatial
 		}
 		const auto& source = output_.empty() ? buses_[0] : output_;
 		for (size_t c = 0; c < channels_; ++c)
-			std::copy_n(source.data() + c * frames_, frames_, output[c]);
+			std::copy_n(source.begin() + c * frames_, frames_, output[c]);
 		frames_ = 0;
 	}
 
