@@ -7,11 +7,9 @@
 #pragma once
 
 #include "Editor/IFilterGUI.h"
-#include "ReferenceCardView.h"
+#include "ConvolutionReadout.h"
 
 class FilterTable;
-class FileReferenceController;
-class QToolButton;
 
 // Modern card body for a "Convolution:" line, the card-mode counterpart of the
 // legacy guis/ConvolutionFilterGUI. Presents the impulse response as a named
@@ -27,20 +25,6 @@ public:
 
 	void store(QString& command, QString& parameters) override;
 
-private slots:
-	void chooseFile();
-	void pathCommitted(const QString& text);
-	void importToConfig();
-
 private:
-	unsigned currentDeviceSampleRate() const;
-	void updateFileInfo();
-
-	FilterTable* filterTable = nullptr;
-	FileReferenceController* reference = nullptr;
-	ReferenceCardView* view = nullptr;
-	// What the view shows, so the audio-service answer can be laid over it.
-	ReferenceCardState shownState;
-	QToolButton* chooseButton = nullptr;
-	QToolButton* importButton = nullptr;
+	ConvolutionReadout impulse;
 };

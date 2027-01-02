@@ -390,6 +390,7 @@ SOURCES += main.cpp\
 	widgets/cards/ChannelSelectionModel.cpp \
 	widgets/cards/ConvolutionFileInfo.cpp \
 	widgets/cards/ConvolutionCardEditor.cpp \
+	widgets/cards/ConvolutionReadout.cpp \
 	widgets/cards/SubwooferRoutingCardEditor.cpp \
 	widgets/subwooferrouting/SubwooferRoutingDefaults.cpp \
 	widgets/subwooferrouting/SubwooferRoutingEditorDialog.cpp \
