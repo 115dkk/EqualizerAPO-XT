@@ -450,6 +450,8 @@ SOURCES += main.cpp\
 	widgets/cards/VSTSlotFillRail.cpp \
 	widgets/cards/VSTRowDocument.cpp \
 	widgets/cards/VSTPluginSession.cpp \
+	widgets/cards/VSTPluginStatus.cpp \
+	widgets/cards/VSTLibraryReplacement.cpp \
 	widgets/cards/VSTPanelIntent.cpp \
 	widgets/cards/VSTCardEditor.cpp \
 	widgets/ElidedLabel.cpp \
@@ -896,6 +898,8 @@ HEADERS  += \
 	widgets/cards/VSTSlotFillRail.h \
 	widgets/cards/VSTRowDocument.h \
 	widgets/cards/VSTPluginSession.h \
+	widgets/cards/VSTPluginStatus.h \
+	widgets/cards/VSTLibraryReplacement.h \
 	widgets/cards/VSTAutomatedRead.h \
 	widgets/cards/VSTPanelIntent.h \
 	widgets/cards/VSTCardEditor.h \

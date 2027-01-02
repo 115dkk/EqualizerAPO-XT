@@ -42,7 +42,9 @@
 #include "Editor/vst/PluginLoadQueue.h"
 #include "Editor/vst/VstPanelCall.h"
 #include "Editor/widgets/cards/VSTAutomatedRead.h"
+#include "Editor/widgets/cards/VSTLibraryReplacement.h"
 #include "Editor/widgets/cards/VSTPanelIntent.h"
+#include "Editor/widgets/cards/VSTPluginStatus.h"
 #include "vst/PanelOpening.h"
 #include "vst/VSTPluginInstance.h"
 #include "vst/VSTPluginLibrary.h"
@@ -64,18 +66,7 @@ public:
 		Legacy
 	};
 
-	// The outcome of the last load attempt or panel opening.
-	struct Status
-	{
-		// The loaded plug-in's name, or why loading or opening failed.
-		QString text;
-		bool critical = false;
-		// No library selected, or the file is not there.
-		bool libraryMissing = false;
-		// The library is being loaded on the loader thread. The text stays empty;
-		// the row decides how to present the transient state.
-		bool loading = false;
-	};
+	using Status = VSTPluginStatus;
 
 	VSTPluginSession(Row row, std::shared_ptr<VSTPluginLibrary> library, std::wstring chunkData,
 		std::unordered_map<std::wstring, float> paramMap);
@@ -194,6 +185,7 @@ private:
 	// system work (none selected, or held by this process already).
 	void initPlugin();
 	void applyLoadResult(PluginLoadQueue::Result load);
+	QString libraryFileName() const;
 	// Runs after every requested load: the row refreshes, then whatever the
 	// user asked for while it loaded happens.
 	void finishLoad();
@@ -254,11 +246,7 @@ private:
 	double embeddedScale = 1.0;
 	std::function<void(bool shown)> showEmbedHost;
 	QPointer<QWidget> pendingDialogParent;
-	bool replacementPending = false;
-	int replacementOldId = 0;
-	// The replaced library's file name: all there is to know a plug-in by when
-	// its file was missing and it never said its ID.
-	QString replacementOldFile;
+	VSTLibraryReplacement replacement;
 	// finishPendingReplacement found another plug-in; finishLoad announces it.
 	bool newPluginLanded = false;
 	QElapsedTimer lastReadTimer;
