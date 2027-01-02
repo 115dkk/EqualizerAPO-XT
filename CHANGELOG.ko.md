@@ -15,25 +15,30 @@ TheFireKahuna의 equalizerAPO64 트리에서 포크된 뒤(마지막 업스트�
   끝나지 않았으면 다음에 열 때 다시 묻습니다. 등록에 실패하면 무엇 때문인지도
   표시합니다. 설치 파일은 평소처럼 여십시오. **관리자 권한으로 실행**할 필요가
   없습니다.
-  ([#716](https://github.com/115dkk/EqualizerAPO-XT/issues/716))
+  ([#716](https://github.com/115dkk/EqualizerAPO-XT/issues/716),
+  [#717](https://github.com/115dkk/EqualizerAPO-XT/pull/717))
 - **ASIO: 샘플레이트를 변환할 때의 CPU 사용량이 절반 아래로 줄었습니다.** 앱이
   44.1kHz로 재생하고 20채널 인터페이스가 88.2kHz로 동작할 때, 앱의 프로세스 안에서
   ASIO 항목이 하는 일이 오디오 1초당 1억 7천만 사이클에서 7,500만 사이클로
   줄었습니다(SSE2 빌드, 모의 드라이버, Core i5-12600KF의 효율 코어에서 측정). 소리는
   마지막 비트까지 같습니다.
-  ([#696](https://github.com/115dkk/EqualizerAPO-XT/issues/696))
+  ([#696](https://github.com/115dkk/EqualizerAPO-XT/issues/696),
+  [#717](https://github.com/115dkk/EqualizerAPO-XT/pull/717))
 - **ASIO: 아무도 쓰지 않는 입력을 열지 않습니다.** 재생용 항목이 인터페이스의 모든
   입력을 드라이버에 요청했습니다. 이제 앱이 쓰는 입력만 열고, 녹음 쪽에도 EQ를
   설치했을 때만 전부 엽니다.
-  ([#696](https://github.com/115dkk/EqualizerAPO-XT/issues/696))
+  ([#696](https://github.com/115dkk/EqualizerAPO-XT/issues/696),
+  [#717](https://github.com/115dkk/EqualizerAPO-XT/pull/717))
 - **Editor가 ASIO 인터페이스의 샘플레이트 변경을 따라갑니다.** 시작할 때 읽은 값을
   계속 써서, 새 샘플레이트에 맞는 컨볼루션 파일을 변환되는 것으로 표시했습니다. 이제
   앱이 그 항목으로 다시 재생하면 샘플레이트 표시와 그래프, 카드가 바로 바뀝니다.
-  ([#696](https://github.com/115dkk/EqualizerAPO-XT/issues/696))
+  ([#696](https://github.com/115dkk/EqualizerAPO-XT/issues/696),
+  [#717](https://github.com/115dkk/EqualizerAPO-XT/pull/717))
 - **장치 선택기가 ASIO 드라이버만 바꿨을 때도 결과를 알려 줍니다.** 전에는 아무 말
   없이 닫혀서 비정상 종료된 것처럼 보였습니다. 이제 APO가 설치되었다는 사실과 앱에서
   골라야 할 항목의 이름을 표시합니다.
-  ([#696](https://github.com/115dkk/EqualizerAPO-XT/issues/696))
+  ([#696](https://github.com/115dkk/EqualizerAPO-XT/issues/696),
+  [#717](https://github.com/115dkk/EqualizerAPO-XT/pull/717))
 
 ## v2.121.2 — 2027-01-02
 
