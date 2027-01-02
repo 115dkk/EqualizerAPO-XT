@@ -8,7 +8,7 @@ fork started on 2026-05-22.
 
 Versions are bumped automatically by CI from Conventional Commits message
 types, so some version numbers were skipped (1.7, 1.9, 1.12.1, 1.14, 1.16,
-1.23, 1.25, 2.30.1, 2.31, 2.32, 2.53, 2.54.12, 2.55.0, and 2.61.5 were never released). Tags up to v1.10.1 carried a `-main.<run>` suffix; from v1.11.0 on,
+1.23, 1.25, 2.30.1, 2.31, 2.32, 2.53, 2.54.12, 2.55.0, 2.61.5, and 2.121.1 were never released). Tags up to v1.10.1 carried a `-main.<run>` suffix; from v1.11.0 on,
 tags are clean `vX.Y.Z` names. Installers for every version are on the
 [Releases page](https://github.com/115dkk/EqualizerAPO-XT/releases).
 
@@ -16,6 +16,10 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## v2.121.2 — 2027-01-02
 
+- **v2.121.1 was not published; this release carries its changes.** Its
+  installers were built, but the step that writes the release notes failed, so
+  the release never went public. The changes listed under v2.121.1 ship in this
+  release.
 - **Sounds that stand still keep their place when the configuration changes.**
   Saving a change while spatial audio played moved every still sound to the
   front, where it stayed until it moved again.
