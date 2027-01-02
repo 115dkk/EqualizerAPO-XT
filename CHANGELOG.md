@@ -14,6 +14,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.121.1 — 2027-01-02
+
 - **A VST plug-in that crashes while it is being closed no longer takes the
   audio engine down.** v2.106.2 covered a plug-in that crashes while it opens.
   The engine now also survives a crash while processing stops, while the
