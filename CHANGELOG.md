@@ -14,6 +14,8 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+## v2.121.2 — 2027-01-02
+
 - **Sounds that stand still keep their place when the configuration changes.**
   Saving a change while spatial audio played moved every still sound to the
   front, where it stayed until it moved again.
