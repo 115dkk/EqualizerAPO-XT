@@ -341,7 +341,7 @@ ASIOError FakeAsioDriver::createBuffers(ASIOBufferInfo* bufferInfos, long numCha
 	callbacks_ = *callbacks;
 	callbackSet_ = callbacks;
 	if (createBuffersHook_ != nullptr)
-		createBuffersHook_(callbackSet_);
+		createBuffersHook_(callbackSet_, {bufferInfos, static_cast<size_t>(numChannels)});
 	bufferSize_ = bufferSize;
 	hostSupportsTimeInfo_ = callbacks_.asioMessage != nullptr && callbacks_.bufferSwitchTimeInfo != nullptr
 		&& callbacks_.asioMessage(kAsioSelectorSupported, kAsioSupportsTimeInfo, nullptr, nullptr) == 1

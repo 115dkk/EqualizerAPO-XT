@@ -1229,8 +1229,23 @@ namespace eapo::asio
 			return error;
 		}
 
+		auto unwind = [this](bool closeProcessor) noexcept {
+			if (retireCallbacks("a failed createBuffers"))
+				finishBufferCleanup(true, closeProcessor);
+			else
+				deferBufferCleanup(true, closeProcessor);
+		};
+
 		for (size_t i = 0; i < channels_.size(); i++)
 		{
+			// A wrapped driver can report success with a missing half; the bridge and
+			// loopback read both unconditionally (testMissingDriverBuffer, audit #711 TD-201).
+			if (!targetInfos_[i].buffers[0] || !targetInfos_[i].buffers[1])
+			{
+				unwind(false);
+				setError("The wrapped driver did not provide both buffers for every channel");
+				return ASE_HWMalfunction;
+			}
 			channels_[i].targetBuffers[0] = targetInfos_[i].buffers[0];
 			channels_[i].targetBuffers[1] = targetInfos_[i].buffers[1];
 		}
@@ -1241,13 +1256,6 @@ namespace eapo::asio
 				channel.hostInfo->buffers[1] = channel.hostBuffers[1];
 			}
 		});
-
-		auto unwind = [this](bool closeProcessor) noexcept {
-			if (retireCallbacks("a failed createBuffers"))
-				finishBufferCleanup(true, closeProcessor);
-			else
-				deferBufferCleanup(true, closeProcessor);
-		};
 
 		// audit #566 TD-93: frame selection and conversion use the same device
 		// rate snapshot. Only an unavailable initial rate needs a late query.

@@ -1037,12 +1037,13 @@ TEST_CASE(ResamplingTests, testMissingDeviceRateForwardsWithoutConversion)
 TEST_CASE(ResamplingTests, testFakeEndpointEntry)
 {
 	wasapi::EndpointSetup setup;
-	setup.client = std::make_unique<asiotest::FakeEndpointClient>(5);
+	auto endpoint = std::make_unique<asiotest::FakeEndpointClient>(5);
 	setup.friendlyName = L"Rate bridge test endpoint";
 	setup.channels = 2;
 	setup.channelMask = SPEAKER_FRONT_LEFT | SPEAKER_FRONT_RIGHT;
 	setup.sampleRate = 48000;
-	setup.minPeriodHns = wasapi::hnsFromFrames(256, setup.sampleRate);
+	endpoint->minimumPeriod = wasapi::hnsFromFrames(256, setup.sampleRate);
+	setup.client = std::move(endpoint);
 	setup.container = {ASIOSTFloat32LSB, 32, 32, true};
 	auto* target = new WasapiExclusiveTarget(std::move(setup), {});
 	auto* observed = new ObservedTarget(target);

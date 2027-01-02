@@ -23,6 +23,7 @@
 #include <fstream>
 #include <limits>
 #include <memory>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -1155,14 +1156,26 @@ namespace
 		unsigned minPeriodFrames)
 	{
 		eapo::asio::wasapi::EndpointSetup setup;
+		client->minimumPeriod = eapo::asio::wasapi::hnsFromFrames(minPeriodFrames, 48000);
 		setup.client = std::move(client);
 		setup.friendlyName = L"Deterministic endpoint";
 		setup.channels = 2;
 		setup.channelMask = SPEAKER_FRONT_LEFT | SPEAKER_FRONT_RIGHT;
 		setup.sampleRate = 48000;
-		setup.minPeriodHns = eapo::asio::wasapi::hnsFromFrames(minPeriodFrames, setup.sampleRate);
 		setup.container = {ASIOSTFloat32LSB, 32, 32, true};
 		return setup;
+	}
+
+	TEST_CASE(AsioTests, testUnavailableDevicePeriod)
+	{
+		auto endpoint = std::make_unique<asiotest::FakeEndpointClient>(5);
+		endpoint->periodResult = E_FAIL;
+		eapo::asio::WasapiExclusiveTarget target({}, fakeRenderSetup(std::move(endpoint), 256));
+		harness.expectEqual(target.init(nullptr), ASIOFalse, "a failed recording period query refuses initialization");
+		char message[eapo::asio::errorMessageBytes] = {};
+		target.getErrorMessage(message);
+		harness.expect(std::strstr(message, "recording") && std::strstr(message, "period") && std::strstr(message, "0x80004005"),
+			"the failure names the recording endpoint, query and HRESULT");
 	}
 
 	struct EndpointSampleHost
@@ -1740,7 +1753,7 @@ namespace
 		auto microphone = std::make_unique<asiotest::FakeEndpointClient>(5);
 		asiotest::FakeEndpointClient* observed = microphone.get();
 		auto capture = fakeRenderSetup(std::move(microphone), 256);
-		capture.defaultPeriodHns = eapo::asio::wasapi::hnsFromFrames(480, 48000);
+		observed->defaultPeriod = eapo::asio::wasapi::hnsFromFrames(480, 48000);
 		capture.containerId = twoDevices ? micContainer : dacContainer;
 		capture.deviceName = twoDevices ? L"UMIK-2" : L"TOPPING USB DAC";
 		capture.channels = 1;
@@ -2364,7 +2377,7 @@ namespace
 	ASIOCallbacks* failedCreateEnteredCallback = nullptr;
 	bool failedCreateCallbackEntered = false;
 
-	void enterFailedCreateCallback(ASIOCallbacks* callbacks)
+	void enterFailedCreateCallback(ASIOCallbacks* callbacks, std::span<ASIOBufferInfo>)
 	{
 		failedCreateEnteredCallback = callbacks;
 		failedCreateCallbackEntered = eapo::asio::CallbackTrampolines::testEnter(callbacks);
@@ -3729,6 +3742,25 @@ namespace
 		harness.expectEqual(rig.host->createBuffers(w, 16), ASE_OK, "the reopen after the rate change succeeds");
 		harness.expectNear(rig.processor->openedWith.sampleRate, 96000.0, 0.0, "the reopen carries the new rate");
 		w->disposeBuffers();
+	}
+
+	TEST_CASE(AsioTests, testMissingDriverBuffer)
+	{
+		ScriptedRig rig(manualRig, FakeAsioConfig(), StreamOptions(), asiotest::HostStub::Options());
+		rig.host->openChannels(1, 1);
+		harness.requireEqual(rig.wrapper->init(nullptr), ASIOTrue, "the driver initializes");
+		rig.fake->setCreateBuffersHookForTesting([](ASIOCallbacks*, std::span<ASIOBufferInfo> buffers) {
+			buffers.front().buffers[0] = nullptr;
+		});
+		harness.requireEqual(rig.host->createBuffers(rig.wrapper, 64), ASE_HWMalfunction, "reject a missing input buffer");
+		rig.fake->setCreateBuffersHookForTesting([](ASIOCallbacks*, std::span<ASIOBufferInfo> buffers) {
+			buffers.back().buffers[1] = nullptr;
+		});
+		harness.requireEqual(rig.host->createBuffers(rig.wrapper, 64), ASE_HWMalfunction, "reject a missing second output buffer");
+		harness.expectEqual(rig.counters().disposeBuffersCalls, 2ul, "dispose each incomplete buffer set");
+		harness.expectEqual(rig.processor->opens, 0u, "never open the processor over missing buffers");
+		rig.fake->setCreateBuffersHookForTesting(nullptr);
+		harness.expectEqual(rig.host->createBuffers(rig.wrapper, 64), ASE_OK, "complete buffers can still open");
 	}
 
 	TEST_CASE(AsioTests, testRejectedFormatsAndOpenFailures)

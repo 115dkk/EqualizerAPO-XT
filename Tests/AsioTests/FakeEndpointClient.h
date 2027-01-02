@@ -32,6 +32,16 @@ namespace asiotest
 			stop();
 		}
 
+		HRESULT periodResult = S_OK;
+		REFERENCE_TIME minimumPeriod = 0;
+		REFERENCE_TIME defaultPeriod = 0;
+		HRESULT getDevicePeriod(REFERENCE_TIME& normal, REFERENCE_TIME& minimum) noexcept override
+		{
+			normal = defaultPeriod;
+			minimum = minimumPeriod;
+			return periodResult;
+		}
+
 		HRESULT isFormatSupported(const WAVEFORMATEX* format) noexcept override
 		{
 			if (format == nullptr || supportedRates_.empty())

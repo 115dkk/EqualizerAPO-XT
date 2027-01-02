@@ -15,6 +15,7 @@
 
 #include <atomic>
 #include <cstdint>
+#include <span>
 #include <vector>
 
 #include "Tests/FakeAsioDriver/FakeAsioControl.h"
@@ -69,7 +70,7 @@ public:
 
 	static long instanceCount() noexcept;
 	ASIOCallbacks* callbackSetForTesting() const noexcept {return callbackSet_;}
-	using CreateBuffersHook = void (*)(ASIOCallbacks*);
+	using CreateBuffersHook = void (*)(ASIOCallbacks*, std::span<ASIOBufferInfo>);
 	void setCreateBuffersHookForTesting(CreateBuffersHook hook) noexcept {createBuffersHook_ = hook;}
 	// Called at the top of stop(), while the driver still runs: a test can
 	// pump the period a real driver serves while the host is inside ASIOStop.

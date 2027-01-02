@@ -694,6 +694,11 @@ namespace eapo::asio
 				*client_.put() = client;
 			}
 
+			HRESULT getDevicePeriod(REFERENCE_TIME& normal, REFERENCE_TIME& minimum) noexcept override
+			{
+				return client_->GetDevicePeriod(&normal, &minimum);
+			}
+
 			HRESULT isFormatSupported(const WAVEFORMATEX* format) noexcept override
 			{
 				return client_ != nullptr ? client_->IsFormatSupported(AUDCLNT_SHAREMODE_EXCLUSIVE, format, nullptr) : E_FAIL;
@@ -927,8 +932,6 @@ namespace eapo::asio
 			port.channels = setup.channels;
 			port.channelMask = setup.channelMask;
 			port.deviceRate = setup.sampleRate;
-			port.minPeriodHns = setup.minPeriodHns;
-			port.defaultPeriodHns = setup.defaultPeriodHns;
 			port.container = setup.container;
 			port.containerId = setup.containerId;
 			port.haveContainer = port.endpoint != nullptr;
@@ -1064,8 +1067,18 @@ namespace eapo::asio
 			return false;
 		}
 
-		client->GetDevicePeriod(&port.defaultPeriodHns, &port.minPeriodHns);
 		port.endpoint = std::make_unique<RealEndpointClient>(port.device.get(), client.get(), port.capture);
+		return port.readPeriod(message);
+	}
+
+	bool WasapiExclusiveTarget::Port::readPeriod(char* message)
+	{
+		const HRESULT hr = endpoint->getDevicePeriod(defaultPeriodHns, minPeriodHns);
+		if (FAILED(hr))
+		{
+			std::snprintf(message, errorMessageBytes, "The %s endpoint reports no device period (0x%08lx)", capture ? "recording" : "playback", static_cast<unsigned long>(hr));
+			return false;
+		}
 		return true;
 	}
 
@@ -1115,13 +1128,15 @@ namespace eapo::asio
 				}
 				pairRateChosen = true;
 			}
-			for (const Port& port : ports_)
+			for (Port& port : ports_)
 			{
 				if (port.endpoint != nullptr && (port.channels == 0 || (!pairRateChosen && port.deviceRate != rate_) || !port.haveContainer))
 				{
 					setError("The injected endpoints do not share a usable stream format");
 					return ASIOFalse;
 				}
+				if (port.endpoint != nullptr && !port.readPeriod(errorMessage_))
+					return ASIOFalse;
 			}
 			followerMode_ = twoClocks();
 			errorMessage_[0] = '\0';

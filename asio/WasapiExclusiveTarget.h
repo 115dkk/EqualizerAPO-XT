@@ -85,6 +85,7 @@ namespace eapo::asio
 		{
 		public:
 			virtual ~IEndpointClient() = default;
+			virtual HRESULT getDevicePeriod(REFERENCE_TIME& normal, REFERENCE_TIME& minimum) noexcept = 0;
 			virtual HRESULT isFormatSupported(const WAVEFORMATEX* format) noexcept = 0;
 			virtual HRESULT initialize(const WAVEFORMATEX* format, REFERENCE_TIME period, UINT32 expectedFrames,
 				UINT32& actualFrames, REFERENCE_TIME& latency) noexcept = 0;
@@ -113,8 +114,6 @@ namespace eapo::asio
 			unsigned channels = 0;
 			unsigned long channelMask = 0;
 			unsigned sampleRate = 0;
-			REFERENCE_TIME minPeriodHns = 0;
-			REFERENCE_TIME defaultPeriodHns = 0;   // GetDevicePeriod's default; 0: unknown
 			Container container;
 			GUID containerId = GUID_NULL;   // PKEY_Device_ContainerId: the physical device the endpoint belongs to
 		};
@@ -478,6 +477,7 @@ namespace eapo::asio
 			unsigned bridge = 1;
 			wasapi::OutputStager stager;                // output: ASIO periods interleaved into block so far
 
+			bool readPeriod(char* message);
 			void closeStream() noexcept;
 			void releasePlanes() noexcept;
 			void closeDevice() noexcept;
