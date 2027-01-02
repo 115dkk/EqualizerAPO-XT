@@ -628,12 +628,12 @@ public:
 	virtual void paintKnob(QPainter& painter, const QRect& rect, const KnobState& state, const SkinTokens& tokens) const;
 	// The height, from the box's top, of what paintKnob draws into a box of
 	// that size in any state: the lowest row it paints plus 1. The phone
-	// crops a knob's widget to it (AudioKnob::cropToInk). The default
-	// measures it by painting every state (enabled and disabled, hovered,
+	// crops a knob's widget to it (AudioKnob::cropToInk). Measure the
+	// height by painting every state (enabled and disabled, hovered,
 	// focused and dragged, bipolar and unipolar, at the minimum, the middle
 	// and the maximum, with and without a value text), so a skin need not
 	// state it.
-	virtual int knobInkHeight(const QSize& box, const SkinTokens& tokens) const;
+	int knobInkHeight(const QSize& box, const SkinTokens& tokens) const;
 
 	// The pointer gesture AudioKnob uses for this skin's knobs. Default:
 	// Rotary, the gesture of every arc knob. A skin answers VerticalDrag when
@@ -745,11 +745,11 @@ public:
 	virtual SkinControlContract controlContract() const { return {}; }
 
 	// The phone layout's control metrics, given what PhoneStyle measured on
-	// the skin's sheet. The default holds one-line controls and the header's
+	// the skin's sheet. This holds one-line controls and the header's
 	// controls at a line of text plus 1 px of padding and 1 px of border
 	// above and below, and keeps the power switch's desktop proportion
 	// (docs/PhoneLayout.md).
-	virtual PhoneControlMetrics phoneControlMetrics(const PhoneControlProbe& probe, const SkinTokens& tokens) const;
+	PhoneControlMetrics phoneControlMetrics(const PhoneControlProbe& probe, const SkinTokens& tokens) const;
 
 	// The persistent "add card" row at the end of the filter list (shared
 	// insertion contract, docs/skins/README.md). The AddCardRow widget owns
@@ -899,10 +899,8 @@ public:
 	// field over one sectioned list. Ownership passes to the caller via the
 	// usual QWidget parent mechanism.
 	//
-	// tokens is passed like every other hook's (audit #275 B1, the S3
-	// treatment): the views these hooks build used to reach for
-	// SkinManager::instance() in their constructors and paintEvents, which
-	// works only while the singleton happens to hold the skin being asked.
+	// Use the caller's tokens: the active skin may differ from the skin
+	// building this view (audit #275 B1).
 	virtual FilterPickerView* createFilterPicker(QWidget* parent, const SkinTokens& tokens) const;
 
 	// The reference-card body view for rows that point at an external file
