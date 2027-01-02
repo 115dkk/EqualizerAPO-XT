@@ -420,7 +420,7 @@ TEST_CASE(VstHostTests, bringUpRestoresVst2GainAndReportsPreparationAndStateFaul
 		auto effect = VSTPluginInstance::create(loaded.library, VSTPluginInstance::ProcessLevel::Realtime);
 		VSTPluginInstance::NegotiationRequest negotiation;
 		const bool overflow = mode && wcscmp(mode, L"overflow") == 0;
-		vst::ProcessingSetup setup{48000.0f, 4, VSTPluginInstance::InputWidth::Float, {}, [&] {
+		vst::ProcessingSetup setup{48000.0f, 4, VSTPluginInstance::InputWidth::Float, {}, [&](VSTPluginInstance&) {
 			if (overflow)
 				RaiseException(EXCEPTION_STACK_OVERFLOW, 0, 0, nullptr);
 			return effect->writeToEffect(state, {});

@@ -333,6 +333,7 @@
     <ClInclude Include="vst\FaultQuarantine.h" />
     <ClInclude Include="vst\InstanceBringUp.h" />
     <ClInclude Include="vst\PanelOpening.h" />
+    <ClInclude Include="vst\PluginOpening.h" />
     <ClInclude Include="vst\winehost\EditWire.h" />
     <ClInclude Include="vst\VSTPluginInstance.h" />
     <ClInclude Include="vst\VST3BusLayout.h" />
@@ -535,6 +536,7 @@
     <ClCompile Include="vst\FaultQuarantine.cpp" />
     <ClCompile Include="vst\InstanceBringUp.cpp" />
     <ClCompile Include="vst\PanelOpening.cpp" />
+    <ClCompile Include="vst\PluginOpening.cpp" />
     <ClCompile Include="vst\VSTPluginInstance.cpp" />
     <ClCompile Include="vst\VST2Instance.cpp" />
     <ClCompile Include="vst\VST3Instance.cpp" />

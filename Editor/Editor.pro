@@ -343,6 +343,7 @@ SOURCES += main.cpp\
 	../vst/FaultQuarantine.cpp \
 	../vst/InstanceBringUp.cpp \
 	../vst/PanelOpening.cpp \
+	../vst/PluginOpening.cpp \
 	../vst/VSTPluginInstance.cpp \
 	../vst/VST2Instance.cpp \
 	../vst/VST3Instance.cpp \
@@ -781,6 +782,7 @@ HEADERS  += \
 	../vst/FaultQuarantine.h \
 	../vst/InstanceBringUp.h \
 	../vst/PanelOpening.h \
+	../vst/PluginOpening.h \
 	../vst/VSTPluginInstance.h \
 	../vst/VST3Instance.h \
 	../vst/VST3HostContext.h \

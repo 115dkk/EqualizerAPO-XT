@@ -797,7 +797,7 @@ bool VSTPluginSession::endIfDetached()
 	// audit #669 TD-90: the feeder, lease and dialog all borrow the wrapper.
 	// Release them before dropping it, without reading or closing the plug-in.
 	const bool watching = !scaleWatchWindow.isNull();
-	if (!discardDetachedPanelInstance(effect, loadedKey, currentChunkData, currentParamMap, [this] {
+	if (!discardDetachedPanelInstance(effect, [this] {
 		previewFeeder.stop();
 		releasePanelProcessing();
 		if (activeDialog)

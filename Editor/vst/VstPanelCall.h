@@ -6,22 +6,18 @@
 
 #pragma once
 
-#include "vst/FaultQuarantine.h"
 #include "vst/PanelOpening.h"
 #include "vst/PluginCallGuard.h"
 #include "vst/VSTStateSemantic.h"
 #include "VstChunkState.h"
 
 // audit #669 TD-90: the session owns the wrapper, but a detached wrapper
-// has no plug-in left. The panel may restore edits made since the load.
+// has no plug-in left.
 template<class ReleaseBorrowers>
-bool discardDetachedPanelInstance(VSTPluginInstancePtr& effect, const vst::FaultKey& loadedKey,
-	const std::wstring& chunk, const std::unordered_map<std::wstring, float>& parameters,
-	const ReleaseBorrowers& releaseBorrowers)
+bool discardDetachedPanelInstance(VSTPluginInstancePtr& effect, const ReleaseBorrowers& releaseBorrowers)
 {
 	if (!effect || !effect->detached())
 		return false;
-	loadedKey.withState({chunk, parameters}).record();
 	releaseBorrowers();
 	effect.reset();
 	return true;

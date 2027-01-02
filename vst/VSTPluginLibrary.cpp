@@ -153,10 +153,9 @@ VSTPluginLibrary::LoadResult VSTPluginLibrary::load(const wstring& libPath, cons
 {
 	auto library = getInstance(libPath);
 	const auto status = path != nullptr ? library->initialize(*path) : library->initialize();
-	// Keep the existing load diagnostic for callers that only consume status.
-	// The fault belongs to this attempt, not to the shared library object.
+	// The callers have words for a module that does not load, not for its cause.
 	if (status == InitializeResult::PluginFault)
-		return {std::move(library), InitializeResult::LoadingFailed, true};
+		return {std::move(library), InitializeResult::LoadingFailed};
 	if (succeeded(status))
 		retainIfKeepingLoaded(library);
 	return {std::move(library), status};
@@ -385,6 +384,7 @@ AbstractLibrary::InitializeResult VSTPluginLibrary::customInitialize(const Judge
 		factory2.take();
 		static_cast<void>(factory.release());
 		vst3ModuleInitialized = false;
+		moduleKey.recordModule();
 		if (fault.result)
 			LogF(L"VST3 plugin %s threw a C++ exception during initialization in %s.", libPath.c_str(), fault.step);
 		else
@@ -407,8 +407,8 @@ bool VSTPluginLibrary::releasePluginFactory() noexcept
 		// Reverse of customInitialize: detach the host context while the factory
 		// is alive, drop the factory, then let the module tear itself down.
 		// audit #711 TD-181: FaultExitDll.vst3 dies here, both refused and after
-		// it ran (aModuleThatDiesInExitDllStaysOut). Raw calls only: an owner
-		// would call the module again while unwinding.
+		// it ran (aModuleThatDiesStaysOutWhateverItsState). Raw calls only: an
+		// owner would call the module again while unwinding.
 		const PluginCallResult result = pluginCallGuarded([&] {
 			if (factory && vst3FactoryHostContext != nullptr)
 			{

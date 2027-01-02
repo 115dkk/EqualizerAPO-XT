@@ -48,10 +48,11 @@ class VSTPluginInstance
 public:
 	enum class ProcessLevel { User = 1, Realtime = 2 };
 	// Picks the format once. This header deliberately includes no VST SDK.
-	// The key names the module and the saved state the instance stands for; a
-	// fault while the plug-in is being left is recorded under it.
+	// The key names the module and the saved state the instance stands for.
+	// Outside tests and probes, vst::openInstance is the only caller.
 	static VSTPluginInstancePtr create(const std::shared_ptr<VSTPluginLibrary>& library,
 		VSTPluginInstance::ProcessLevel processLevel, vst::FaultKey key = {});
+	// For a host whose saved state moves on while the instance lives.
 	void setFaultKey(vst::FaultKey key) { faultKey = std::move(key); }
 	bool isVST3() const;
 
@@ -65,13 +66,22 @@ public:
 		StructuredException
 	};
 	bool initialize();
-	void detachAfterSetupFault()
+	// Drops every plug-in object without a call into the plug-in.
+	void detach()
 	{
 		if (!isDetached)
 		{
 			isDetached = true;
 			detachImpl();
 		}
+	}
+	// The state is refused from now on, here and in every other host of this
+	// process. A fault while processing goes through detach() alone: the user
+	// can choose to have those retried.
+	void detachAfterSetupFault()
+	{
+		faultKey.record();
+		detach();
 	}
 	bool detached() const noexcept { return isDetached; }
 	const PluginSetupFault& setupFault() const { return lastSetupFault; }

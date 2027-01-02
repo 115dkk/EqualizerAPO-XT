@@ -531,7 +531,7 @@ TEST_CASE(Vst3HostTests, bringUpAppliesTheSavedGainToBothChannels)
 	VSTPluginInstance::NegotiationRequest negotiation;
 	const wstring state = encodeState({testvst3::stateMagic, 0.25});
 	vst::ProcessingSetup setup{48000.0f, 4, VSTPluginInstance::InputWidth::Double, {},
-		[&] { return effect->writeToEffect(state, {}); }, true};
+		[&](VSTPluginInstance&) { return effect->writeToEffect(state, {}); }, true};
 	const auto result = vst::bringUpInstance(*effect, {true, &negotiation, &setup});
 	harness.require(result && result.prepared && effect->canProcessNow(), "bring-up starts a prepared instance");
 	double left[] = {1.0}, right[] = {-0.5}, outLeft[] = {0.0}, outRight[] = {0.0};
@@ -569,7 +569,7 @@ TEST_CASE(Vst3HostTests, bringUpNamesTheFailedStepAndDistinguishesRefusalFromFau
 		auto effect = VSTPluginInstance::create(library, VSTPluginInstance::ProcessLevel::Realtime);
 		VSTPluginInstance::NegotiationRequest negotiation;
 		vst::ProcessingSetup setup{48000.0f, 16, VSTPluginInstance::InputWidth::Double, {},
-			[&] { return effect->writeToEffect(state, {}); }, true};
+			[&](VSTPluginInstance&) { return effect->writeToEffect(state, {}); }, true};
 		const auto result = vst::bringUpInstance(*effect, {true, &negotiation, &setup});
 		harness.expectTrue(result.containedByInstance == (scenario.failure != Failure::Refused),
 			"only a fault detaches the VST3 instance");
@@ -744,7 +744,7 @@ TEST_CASE(Vst3HostTests, aPrepareFaultNeverCallsVst3TerminateOrRelease)
 		auto effect = VSTPluginInstance::create(library, VSTPluginInstance::ProcessLevel::Realtime);
 		bool restored = false;
 		vst::ProcessingSetup setup{48000.0f, 4, VSTPluginInstance::InputWidth::Double, {},
-			[&] { restored = true; return effect->writeToEffect({}, {}); }, true, true};
+			[&](VSTPluginInstance&) { restored = true; return effect->writeToEffect({}, {}); }, true, true};
 		const auto result = vst::bringUpInstance(*effect, {true, nullptr, &setup});
 		const auto failure = mode == testvst3::mode::throwPrepare ? vst::BringUpFailure::CppException
 			: vst::BringUpFailure::StructuredException;
@@ -850,13 +850,14 @@ TEST_CASE(Vst3HostTests, anEditorThatDiesWhileItClosesIsNeverCalledAgain)
 	harness.expectEqual(teardowns(), 0, "neither the component nor the window procedure it left is entered again");
 }
 
-TEST_CASE(Vst3HostTests, aModuleThatDiesInExitDllStaysOut)
+TEST_CASE(Vst3HostTests, aModuleThatDiesStaysOutWhateverItsState)
 {
 	FilterEngine engine;
-	for (const wchar_t* mode : {testvst3::mode::noClassesFaultExitDll, testvst3::mode::faultExitDll})
+	for (const wchar_t* mode : {testvst3::mode::throwCountClasses, testvst3::mode::noClassesFaultExitDll,
+		testvst3::mode::faultExitDll})
 	{
-		const wstring bundle = prepareBundle(exeDirectory(), mode, mode);
-		harness.require(!bundle.empty(), "the ExitDll fault bundle is assembled");
+		const wstring bundle = prepareBundle(exeDirectory(), (wstring(L"Module-") + mode).c_str(), mode);
+		harness.require(!bundle.empty(), "the module fault bundle is assembled");
 		const winutil::UniqueModule module(LoadLibraryW(test::vst3BundleModulePath(bundle, mode).c_str()));
 		const auto inits = reinterpret_cast<int (*)()>(GetProcAddress(module.get(), "GetModuleInitAttempts"));
 		harness.require(inits != nullptr, "the fixture counts InitDll calls");
@@ -864,12 +865,12 @@ TEST_CASE(Vst3HostTests, aModuleThatDiesInExitDllStaysOut)
 		{
 			wstring command = L"VSTPlugin";
 			wstring parameters = L"Library \"" + bundle + L"\" ChunkData " + encodeState({testvst3::stateMagic, gain});
-			ConfigLine input{engine, L"exit-dll.txt", command, parameters};
+			ConfigLine input{engine, L"module-fault.txt", command, parameters};
 			auto line = config::readVSTPlugin(input);
 			if (!line.filters.empty())
 				line.filters.front()->initialize(48000.0f, 4, {L"L", L"R"});
 		}
-		harness.expectEqual(inits(), 1, "a module that died while unloading is not initialized again, whatever its state");
+		harness.expectEqual(inits(), 1, "a module that died while loading or unloading is not initialized again");
 	}
 }
 

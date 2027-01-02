@@ -87,10 +87,9 @@
 #include "Tests/ProbeSupport/CommandLine.h"
 #include "Tests/ProbeSupport/ToneMeter.h"
 #include "Tests/ProbeSupport/WasapiEndpoint.h"
-#include "vst/VSTPluginInstance.h"
 #include "vst/PluginCallGuard.h"
+#include "vst/PluginOpening.h"
 #include "Tests/PluginUiThreadRunner.h"
-#include "vst/VSTPluginLibrary.h"
 
 using winutil::ComApartment;
 using winutil::ComPtr;
@@ -160,26 +159,32 @@ const wchar_t* layoutLabel(const std::optional<VST3BusLayout>& layout)
 	return layout ? vst3BusLayoutName(*layout) : L"unnamed";
 }
 
+// A probe opens a plug-in as the hosts do; only its exit code says what failed.
+vst::PluginLoad loadForProbe(const std::wstring& path, const vst::FaultKey::State& state)
+{
+	const auto file = ConfigFileReference::library(L"", path, L"");
+	return file.refusal.empty() ? vst::loadPlugin(path, file.path, state) : vst::PluginLoad{};
+}
+
 int runPluginProbe(const std::wstring& pluginPath, double seconds, float sampleRate, bool expectNonsilent,
 	const PluginProbeLayout& layout)
 {
 	StepClock clock;
-	std::shared_ptr<VSTPluginLibrary> library = VSTPluginLibrary::getInstance(pluginPath);
-	const auto libraryResult = VSTPluginLibrary::load(library->getLibPath()).status;
+	const auto load = loadForProbe(pluginPath, {{}, {}});
 	clock.lap(L"library initialize");
-	if (!AbstractLibrary::succeeded(libraryResult))
+	if (!load.succeeded())
 	{
-		wprintf(L"FAIL: library initialize returned %d for %s\n", static_cast<int>(libraryResult), pluginPath.c_str());
+		wprintf(L"FAIL: library initialize returned %d for %s\n", static_cast<int>(load.status), pluginPath.c_str());
 		return 2;
 	}
 
-	auto instanceOwner = VSTPluginInstance::create(library, VSTPluginInstance::ProcessLevel::User);
-	VSTPluginInstance& instance = *instanceOwner;
-	if (!instance.initialize())
+	const auto opened = vst::openInstance(load.library, load.key, VSTPluginInstance::ProcessLevel::User);
+	if (!opened.result)
 	{
 		wprintf(L"FAIL: plugin instance initialize failed\n");
 		return 2;
 	}
+	VSTPluginInstance& instance = *opened.instance;
 	clock.lap(L"instance initialize");
 	wprintf(L"INFO: loaded '%s' (%hs)\n", instance.getName().c_str(), instance.isVST3() ? "VST3" : "VST2");
 
@@ -188,15 +193,16 @@ int runPluginProbe(const std::wstring& pluginPath, double seconds, float sampleR
 	request.stereoInput = layout.stereoInput;
 	if (layout.input != VST3BusLayout::Auto || layout.output != VST3BusLayout::Auto)
 		request.contract = VST3BusContract{layout.input, layout.output};
-	const auto negotiated = instance.negotiate(request);
-	if (!negotiated.accepted)
+	vst::InstanceMetadata buses;
+	const auto negotiated = vst::bringUpInstance(instance, {false, &request, nullptr, &buses});
+	if (!negotiated)
 	{
 		wprintf(L"FAIL: plugin negotiation: %s\n", negotiated.reason.c_str());
 		return 2;
 	}
 	clock.lap(L"negotiate channels");
-	const int inputChannelCount = negotiated.inputs;
-	const int outputChannelCount = negotiated.outputs;
+	const int inputChannelCount = buses.inputs;
+	const int outputChannelCount = buses.outputs;
 	wprintf(L"INFO: negotiated %d in (%s) / %d out (%s)\n",
 		inputChannelCount, layoutLabel(instance.getNegotiatedVST3InputLayout()),
 		outputChannelCount, layoutLabel(instance.getNegotiatedVST3OutputLayout()));
@@ -207,7 +213,8 @@ int runPluginProbe(const std::wstring& pluginPath, double seconds, float sampleR
 	}
 
 	// The preview supplies floats; the instance selects the plug-in width.
-	if (!instance.prepareForProcessing(sampleRate, blockFrames, VSTPluginInstance::InputWidth::Float))
+	const vst::ProcessingSetup setup{sampleRate, blockFrames, VSTPluginInstance::InputWidth::Float};
+	if (!vst::bringUpInstance(instance, {false, nullptr, &setup}))
 	{
 		wprintf(L"FAIL: prepare for processing\n");
 		return 2;
@@ -565,21 +572,20 @@ constexpr double audiblePeak = 0.01;
 
 int runMonitorProbe(const std::wstring& pluginPath, double seconds, bool expectLive)
 {
-	std::shared_ptr<VSTPluginLibrary> library = VSTPluginLibrary::getInstance(pluginPath);
-	const auto libraryResult = VSTPluginLibrary::load(library->getLibPath()).status;
-	if (!AbstractLibrary::succeeded(libraryResult))
+	const auto load = loadForProbe(pluginPath, {{}, {}});
+	if (!load.succeeded())
 	{
-		wprintf(L"FAIL: library initialize returned %d for %s\n", static_cast<int>(libraryResult), pluginPath.c_str());
+		wprintf(L"FAIL: library initialize returned %d for %s\n", static_cast<int>(load.status), pluginPath.c_str());
 		return 2;
 	}
-	auto instanceOwner = VSTPluginInstance::create(library, VSTPluginInstance::ProcessLevel::User);
-	VSTPluginInstance& instance = *instanceOwner;
-	if (!instance.initialize())
+	const VSTPluginInstance::NegotiationRequest stereo;
+	const auto opened = vst::openInstance(load.library, load.key, VSTPluginInstance::ProcessLevel::User, {true, &stereo});
+	if (!opened.result)
 	{
 		wprintf(L"FAIL: plugin instance initialize failed\n");
 		return 2;
 	}
-	instance.negotiate({});
+	VSTPluginInstance& instance = *opened.instance;
 	wprintf(L"INFO: loaded '%s' (%hs), %d in / %d out\n", instance.getName().c_str(),
 		instance.isVST3() ? "VST3" : "VST2", instance.numInputs(), instance.numOutputs());
 
@@ -593,7 +599,9 @@ int runMonitorProbe(const std::wstring& pluginPath, double seconds, bool expectL
 	// lifecycle the way it does for VST2 effects.
 	options.requireVst3EditorSession = false;
 	options.monitorEnabled = true;
-	if (!engine.start(&instance, options))
+	const bool capturing = engine.open(options);
+	const vst::ProcessingSetup setup{engine.sampleRate(), PanelFeedEngine::maxBlockFrames, VSTPluginInstance::InputWidth::Float};
+	if (!capturing || !vst::bringUpInstance(instance, {false, nullptr, &setup}) || !engine.attach(&instance))
 	{
 		wprintf(L"FAIL: PanelFeedEngine did not start\n");
 		return 5;
@@ -828,29 +836,22 @@ VSTPluginInstance::NegotiationRequest panelNegotiationRequest(const VSTPluginCom
 bool preparePanelInstance(VSTPluginInstance& instance, const VSTPluginCommand& command,
 	bool restoreState, std::wstring& reason)
 {
-	const auto negotiated = instance.negotiate(panelNegotiationRequest(command, instance));
-	if (!negotiated.accepted)
-	{
-		reason = L"plug-in negotiation failed: " + negotiated.reason;
-		return false;
-	}
+	const auto negotiation = panelNegotiationRequest(command, instance);
+	vst::ProcessingSetup setup{48000.0f, 8192, VSTPluginInstance::InputWidth::Float};
 	if (restoreState)
 	{
-		const auto restored = instance.writeToEffect(command.chunkData, command.paramMap);
-		if (!restored)
-		{
-			reason = L"plug-in state restore failed";
-			if (restored.reason != nullptr)
-				reason += L": " + std::wstring(restored.reason);
-			return false;
-		}
+		setup.restore = [&command](VSTPluginInstance& restored) {
+			return restored.writeToEffect(command.chunkData, command.paramMap);
+		};
 	}
-	if (!instance.prepareForProcessing(48000.0f, 8192, VSTPluginInstance::InputWidth::Float))
-	{
-		reason = L"prepareForProcessing failed";
-		return false;
-	}
-	return true;
+	const auto result = vst::bringUpInstance(instance, {false, &negotiation, &setup});
+	if (result)
+		return true;
+	reason = result.step == vst::BringUpStep::Negotiate ? L"plug-in negotiation failed"
+		: result.step == vst::BringUpStep::Restore ? L"plug-in state restore failed" : L"prepareForProcessing failed";
+	if (!result.reason.empty())
+		reason += L": " + result.reason;
+	return false;
 }
 
 struct JuceWindowRecord
@@ -894,12 +895,12 @@ std::vector<JuceWindowRecord> inspectOwnJuceWindows()
 class PersistentLoader
 {
 public:
-	PersistentLoader(std::wstring path, PanelThreadIds& threadIds)
+	PersistentLoader(const VSTPluginCommand& command, PanelThreadIds& threadIds)
 		: ready(CreateEventW(nullptr, TRUE, FALSE, nullptr)),
 		release(CreateEventW(nullptr, TRUE, FALSE, nullptr)),
 		inspectRequest(CreateEventW(nullptr, FALSE, FALSE, nullptr)),
 		inspectDone(CreateEventW(nullptr, FALSE, FALSE, nullptr)),
-		worker([this, path = std::move(path), &threadIds]() { run(path, threadIds); })
+		worker([this, &command, &threadIds]() { run(command, threadIds); })
 	{
 	}
 
@@ -915,10 +916,10 @@ public:
 		CloseHandle(inspectDone);
 	}
 
-	AbstractLibrary::InitializeResult wait()
+	vst::PluginLoad wait()
 	{
 		pumpUntilSignaled(ready);
-		return status;
+		return load;
 	}
 
 	std::vector<JuceWindowRecord> inspect()
@@ -941,12 +942,13 @@ public:
 	}
 
 private:
-	void run(const std::wstring& path, PanelThreadIds& threadIds)
+	void run(const VSTPluginCommand& command, PanelThreadIds& threadIds)
 	{
 		threadIds.loader.store(GetCurrentThreadId(), std::memory_order_release);
-		status = VSTPluginLibrary::load(path).status;
+		load = loadForProbe(command.libraryPath, {command.chunkData, command.paramMap});
+		const bool loaded = load.succeeded();
 		SetEvent(ready);
-		if (!AbstractLibrary::succeeded(status))
+		if (!loaded)
 			return;
 		HANDLE events[] = {release, inspectRequest};
 		for (;;)
@@ -970,7 +972,7 @@ private:
 	HANDLE release = nullptr;
 	HANDLE inspectRequest = nullptr;
 	HANDLE inspectDone = nullptr;
-	AbstractLibrary::InitializeResult status = AbstractLibrary::InitializeResult::LoadingFailed;
+	vst::PluginLoad load;
 	bool stopped = false;
 	std::mutex recordsMutex;
 	std::vector<JuceWindowRecord> records;
@@ -980,7 +982,7 @@ private:
 class WorkerInstance
 {
 public:
-	WorkerInstance(const std::shared_ptr<VSTPluginLibrary>& library, const VSTPluginCommand& command,
+	WorkerInstance(const vst::PluginLoad& load, const VSTPluginCommand& command,
 		PanelThreadIds& threadIds, test::PluginUiThreadRunner& uiRunner,
 		WorkerDestroyTiming destroyTiming, int cycles)
 		: uiRunner(uiRunner), ready(CreateEventW(nullptr, TRUE, FALSE, nullptr)),
@@ -988,8 +990,8 @@ public:
 		inspectRequest(CreateEventW(nullptr, FALSE, FALSE, nullptr)),
 		inspectDone(CreateEventW(nullptr, FALSE, FALSE, nullptr)),
 		finished(CreateEventW(nullptr, TRUE, FALSE, nullptr)),
-		worker([this, library, &command, &threadIds, destroyTiming, cycles]() {
-			run(library, command, threadIds, destroyTiming, cycles);
+		worker([this, load, &command, &threadIds, destroyTiming, cycles]() {
+			run(load, command, threadIds, destroyTiming, cycles);
 		})
 	{
 	}
@@ -1044,7 +1046,7 @@ private:
 			});
 	}
 
-	void run(const std::shared_ptr<VSTPluginLibrary>& library, const VSTPluginCommand& command,
+	void run(const vst::PluginLoad& load, const VSTPluginCommand& command,
 		PanelThreadIds& threadIds, WorkerDestroyTiming destroyTiming, int cycles)
 	{
 		threadIds.worker.store(GetCurrentThreadId(), std::memory_order_release);
@@ -1054,10 +1056,11 @@ private:
 		{
 			for (int cycle = 0; cycle < cycles; cycle++)
 			{
-				instance = timedPanelPhase(L"worker-create", [&]() {
-					return VSTPluginInstance::create(library, VSTPluginInstance::ProcessLevel::User);
+				auto opened = timedPanelPhase(L"worker-initialize", [&]() {
+					return vst::openInstance(load.library, load.key, VSTPluginInstance::ProcessLevel::User);
 				});
-				if (!timedPanelPhase(L"worker-initialize", [&]() { return instance->initialize(); }))
+				instance = std::move(opened.instance);
+				if (!opened.result)
 				{
 					reason = L"worker plug-in instance initialize failed";
 					break;
@@ -1321,65 +1324,38 @@ int runPanelProbe(const PanelOptions& options)
 		printJuceWindows(threadIds, mainJuceWindows, loader.get(), instanceWorker.get());
 	});
 
-	std::shared_ptr<VSTPluginLibrary> library = VSTPluginLibrary::getInstance(command.libraryPath);
-	const auto loadResult = timedPanelPhase(L"load", [&]() {
+	const vst::PluginLoad load = timedPanelPhase(L"load", [&]() {
 		if (options.loadThread == PanelLoadThread::Worker)
 		{
-			loader = std::make_unique<PersistentLoader>(command.libraryPath, threadIds);
+			loader = std::make_unique<PersistentLoader>(command, threadIds);
 			return loader->wait();
 		}
 		threadIds.loader.store(threadIds.main, std::memory_order_release);
-		return VSTPluginLibrary::load(command.libraryPath).status;
+		return loadForProbe(command.libraryPath, {command.chunkData, command.paramMap});
 	});
-	if (!AbstractLibrary::succeeded(loadResult))
+	if (!load.succeeded())
 	{
-		wprintf(L"FAIL: library load returned %d\n", static_cast<int>(loadResult));
+		wprintf(L"FAIL: library load returned %d\n", static_cast<int>(load.status));
 		return 2;
 	}
 
 	VSTPluginInstancePtr instance;
 	const auto setUpMainInstance = [&]() {
-		instance = timedPanelPhase(L"create", [&]() {
-			return VSTPluginInstance::create(library, VSTPluginInstance::ProcessLevel::User);
+		auto opened = timedPanelPhase(L"initialize", [&]() {
+			return vst::openInstance(load.library, load.key, VSTPluginInstance::ProcessLevel::User);
 		});
-		const bool initialized = timedPanelPhase(L"initialize", [&]() {
-			return instance->initialize();
-		});
-		if (!initialized)
+		instance = std::move(opened.instance);
+		if (!opened.result)
 		{
 			reason = L"main plug-in instance initialize failed";
 			return false;
 		}
-		const auto negotiated = timedPanelPhase(L"negotiate", [&]() {
-			return instance->negotiate(panelNegotiationRequest(command, *instance));
+		return timedPanelPhase(L"prepare", [&]() {
+			return preparePanelInstance(*instance, command, true, reason);
 		});
-		if (!negotiated.accepted)
-		{
-			reason = L"plug-in negotiation failed: " + negotiated.reason;
-			return false;
-		}
-		const auto restored = timedPanelPhase(L"state", [&]() {
-			return instance->writeToEffect(command.chunkData, command.paramMap);
-		});
-		if (!restored)
-		{
-			reason = L"plug-in state restore failed";
-			if (restored.reason != nullptr)
-				reason += L": " + std::wstring(restored.reason);
-			return false;
-		}
-		const bool prepared = timedPanelPhase(L"prepare", [&]() {
-			return instance->prepareForProcessing(48000.0f, 8192, VSTPluginInstance::InputWidth::Float);
-		});
-		if (!prepared)
-		{
-			reason = L"prepareForProcessing failed";
-			return false;
-		}
-		return true;
 	};
 	const auto setUpWorkerInstance = [&]() {
-		instanceWorker = std::make_unique<WorkerInstance>(library, command, threadIds,
+		instanceWorker = std::make_unique<WorkerInstance>(load, command, threadIds,
 			uiRunner,
 			options.workerDestroyTiming, options.workerCycles);
 		return instanceWorker->wait(reason);

@@ -16,7 +16,7 @@ PanelOpenResult openPanel(VSTPluginInstance& effect, const PanelProcessFormat& f
 {
 	PanelOpenResult result;
 	const ProcessingSetup setup{format.sampleRate, format.maxBlockFrames, VSTPluginInstance::InputWidth::Float,
-		{}, [&] {
+		{}, [&](VSTPluginInstance&) {
 			steps.restoreState();
 			return VSTPluginInstance::StateRestoreResult{};
 		}, false, true};

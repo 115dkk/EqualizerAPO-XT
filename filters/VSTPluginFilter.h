@@ -76,9 +76,10 @@ private:
 	// false, so a step can end initialize() with `return passThrough(...)`.
 	template<class... Args>
 	bool passThrough(const wchar_t* format, Args... args);
-	// Brings one instance to the bus layout this line asks for.
-	bool negotiateInstance(VSTPluginInstance* effect, unsigned targetChannelCount,
-		const std::vector<std::wstring>& outputChannelNames, bool upmixerLayout, bool initialize);
+	// Brings one instance to the bus layout this line asks for; a null effect
+	// is opened first.
+	bool negotiateInstance(VSTPluginInstancePtr& effect, unsigned targetChannelCount,
+		const std::vector<std::wstring>& outputChannelNames, bool upmixerLayout);
 	// Creates, initializes and negotiates the full-width first instance.
 	bool createFirstInstance(InitContext& context, const std::vector<std::wstring>& channelNames);
 	// Snapshots the metadata validated by the instance's negotiation.

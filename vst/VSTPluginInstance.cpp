@@ -275,13 +275,12 @@ bool VSTPluginInstance::detachIfQuarantined()
 	// The objects stay behind in the module, like those of the one that died.
 	if (library)
 		library->abandon();
-	detachAfterSetupFault();
+	detach();
 	return true;
 }
 
 void VSTPluginInstance::abandonPlugin(const wchar_t* step, const PluginCallResult& fault)
 {
-	faultKey.record();
 	if (library)
 		library->abandon();
 	detachAfterSetupFault();

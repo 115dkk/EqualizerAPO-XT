@@ -35,8 +35,8 @@ public:
 	bool empty() const { return path.empty(); }
 	bool quarantined() const;
 	void record() const noexcept;
-	// For a module that died in its own unload code: no state was involved, so
-	// no other state permits a retry.
+	// For a module that died in its own load or unload code: no state was
+	// involved, so no other state permits a retry.
 	void recordModule() const noexcept;
 	std::shared_ptr<std::atomic_bool> acquireProcessingFlag() const;
 	void releaseProcessingFlag(std::shared_ptr<std::atomic_bool>& flag) const;

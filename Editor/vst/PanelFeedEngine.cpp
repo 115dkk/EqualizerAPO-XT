@@ -312,28 +312,6 @@ float PanelFeedEngine::sampleRate() const
 	return state != nullptr ? static_cast<float>(state->mixFormat->nSamplesPerSec) : 0.0f;
 }
 
-bool PanelFeedEngine::start(VSTPluginInstance* effect, const Options& options)
-{
-	if (!open(options))
-		return false;
-	if (effect == nullptr)
-	{
-		stop();
-		return false;
-	}
-	// VST3 requires setupProcessing with the processor deactivated.
-	if (!vstPanelCallGuarded([&] {
-		return effect->prepareForProcessing(sampleRate(), maxBlockFrames,
-			VSTPluginInstance::InputWidth::Float);
-	}))
-	{
-		stop();
-		return false;
-	}
-
-	return attach(effect);
-}
-
 bool PanelFeedEngine::attach(VSTPluginInstance* effect)
 {
 	auto s = std::move(state);

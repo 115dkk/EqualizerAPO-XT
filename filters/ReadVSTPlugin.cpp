@@ -18,8 +18,7 @@
 */
 
 #include "stdafx.h"
-#include "vst/VSTPluginInstance.h"
-#include "vst/VSTPluginLibrary.h"
+#include "vst/PluginOpening.h"
 #include "services/logging/Logging.h"
 #include "engine/FilterEngine.h"
 #include "VSTPluginCommand.h"
@@ -54,60 +53,50 @@ static LineOutcome readPlugin(const FilterEngine* engine, const wstring& configP
 		if (library == nullptr)
 			return LineOutcome::malformed(L"expected Library followed by the path of a plugin");
 
-		vst::FaultKey key;
+		vst::PluginLoad load;
 		if (loadBinary)
-			key = vst::FaultKey(file.path, pluginCommand.chunkData, pluginCommand.paramMap);
-		// audit #669 TD-90: skip even module initialization on a hit. Keep
-		// the filter so the same channel selection passes through unchanged.
-		bool create = true;
-		if (loadBinary && !key.quarantined())
 		{
-			create = false;
 			Logging::log(__FILE__, __LINE__, engine, true, L"Adding VST plugin %s", library->getLibPath().c_str());
-			const auto loaded = VSTPluginLibrary::load(pluginCommand.libraryPath, &file.path);
-			if (!loaded.succeeded())
-			{
-				if (loaded.faulted)
-					key.record();
-				const auto res = loaded.status;
-				// These four were already diagnosed, but only into the log. They
-				// are reported now so the Editor can mark the line: a plugin of
-				// the wrong architecture is the single most common VST mistake,
-				// and it is invisible on screen.
-				if (res == AbstractLibrary::InitializeResult::FileNotFound)
-					return LineOutcome::malformed(L"the plugin \"" + library->getLibPath() + L"\" was not found");
-				if (res == AbstractLibrary::InitializeResult::LoadingFailed)
-					return LineOutcome::malformed(L"the plugin \"" + library->getLibPath() + L"\" could not be loaded");
-				if (res == AbstractLibrary::InitializeResult::FunctionsMissing)
-					return LineOutcome::malformed(L"\"" + library->getLibPath() + L"\" is not a VST plugin: it does not export the entry points");
+			load = vst::loadPlugin(pluginCommand.libraryPath, file.path, {pluginCommand.chunkData, pluginCommand.paramMap});
+		}
+		// audit #669 TD-90: a quarantined line keeps its filter, so the same
+		// channel selection passes through unchanged.
+		if (loadBinary && !load.quarantined && !load.succeeded())
+		{
+			const auto res = load.status;
+			// These four were already diagnosed, but only into the log. They
+			// are reported now so the Editor can mark the line: a plugin of
+			// the wrong architecture is the single most common VST mistake,
+			// and it is invisible on screen.
+			if (res == AbstractLibrary::InitializeResult::FileNotFound)
+				return LineOutcome::malformed(L"the plugin \"" + library->getLibPath() + L"\" was not found");
+			if (res == AbstractLibrary::InitializeResult::LoadingFailed)
+				return LineOutcome::malformed(L"the plugin \"" + library->getLibPath() + L"\" could not be loaded");
+			if (res == AbstractLibrary::InitializeResult::FunctionsMissing)
+				return LineOutcome::malformed(L"\"" + library->getLibPath() + L"\" is not a VST plugin: it does not export the entry points");
 #ifdef _WIN64
-				const wstring bitDepth = L"64";
+			const wstring bitDepth = L"64";
 #else
-				const wstring bitDepth = L"32";
+			const wstring bitDepth = L"32";
 #endif
-				if (res == AbstractLibrary::InitializeResult::WrongArchitecture)
-					return LineOutcome::malformed(L"the plugin \"" + library->getLibPath()
-						+ L"\" is built for the other architecture; a " + bitDepth + L"-bit plugin is needed here");
-				return LineOutcome::malformed(L"the plugin \"" + library->getLibPath() + L"\" could not be initialised");
-			}
-			create = true;
+			if (res == AbstractLibrary::InitializeResult::WrongArchitecture)
+				return LineOutcome::malformed(L"the plugin \"" + library->getLibPath()
+					+ L"\" is built for the other architecture; a " + bitDepth + L"-bit plugin is needed here");
+			return LineOutcome::malformed(L"the plugin \"" + library->getLibPath() + L"\" could not be initialised");
 		}
 
-		if (create)
-		{
-			const bool reload = engine && engine->reloadCrashedPlugins();
-			// At runtime initialize() has inspected the loaded module's actual ABI.
-			// Explicit layouts affect VST3 only; a loaded VST2 module quietly takes
-			// the existing VST2 path. Parser-only callers retain the contract so a
-			// future Editor can inspect it without loading the binary here.
-			if (pluginCommand.hasBusContract && (!loadBinary || library->isVST3()))
-				filter = makeFilter<VSTPluginFilter>(library, pluginCommand.chunkData,
-					pluginCommand.paramMap, pluginCommand.busContract,
-					pluginCommand.inputChannels, pluginCommand.outputChannels, std::move(key), reload);
-			else
-				filter = makeFilter<VSTPluginFilter>(library, pluginCommand.chunkData,
-					pluginCommand.paramMap, pluginCommand.stereoInput, std::move(key), reload);
-		}
+		const bool reload = engine && engine->reloadCrashedPlugins();
+		// At runtime initialize() has inspected the loaded module's actual ABI.
+		// Explicit layouts affect VST3 only; a loaded VST2 module quietly takes
+		// the existing VST2 path. Parser-only callers retain the contract so a
+		// future Editor can inspect it without loading the binary here.
+		if (pluginCommand.hasBusContract && (!loadBinary || library->isVST3()))
+			filter = makeFilter<VSTPluginFilter>(library, pluginCommand.chunkData,
+				pluginCommand.paramMap, pluginCommand.busContract,
+				pluginCommand.inputChannels, pluginCommand.outputChannels, std::move(load.key), reload);
+		else
+			filter = makeFilter<VSTPluginFilter>(library, pluginCommand.chunkData,
+				pluginCommand.paramMap, pluginCommand.stereoInput, std::move(load.key), reload);
 	}
 
 	if (filter == nullptr)

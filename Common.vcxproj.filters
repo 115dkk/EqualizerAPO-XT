@@ -368,6 +368,9 @@
     <ClInclude Include="vst\PanelOpening.h">
       <Filter>vst</Filter>
     </ClInclude>
+    <ClInclude Include="vst\PluginOpening.h">
+      <Filter>vst</Filter>
+    </ClInclude>
     <ClInclude Include="vst\winehost\EditWire.h">
       <Filter>vst</Filter>
     </ClInclude>
@@ -847,6 +850,9 @@
       <Filter>vst</Filter>
     </ClCompile>
     <ClCompile Include="vst\PanelOpening.cpp">
+      <Filter>vst</Filter>
+    </ClCompile>
+    <ClCompile Include="vst\PluginOpening.cpp">
       <Filter>vst</Filter>
     </ClCompile>
     <ClCompile Include="vst\VSTPluginInstance.cpp">

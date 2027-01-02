@@ -61,9 +61,6 @@ public:
 	PanelFeedEngine();
 	~PanelFeedEngine();
 
-	// Call before activation: start prepares the plug-in for the mix format.
-	// A caller that prepares the plug-in itself uses open and attach instead.
-	bool start(VSTPluginInstance* effect, const Options& options);
 	// Open capture without calling a plug-in; its rate is available on success.
 	bool open(const Options& options);
 	float sampleRate() const;

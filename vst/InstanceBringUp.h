@@ -16,7 +16,8 @@ struct ProcessingSetup
 	int blockFrames = 0;
 	VSTPluginInstance::InputWidth width = VSTPluginInstance::InputWidth::Double;
 	std::shared_ptr<VSTPluginInstance::ProcessingWorkspace> workspace;
-	std::function<VSTPluginInstance::StateRestoreResult()> restore;
+	// Empty for a caller without a saved state.
+	std::function<VSTPluginInstance::StateRestoreResult(VSTPluginInstance&)> restore;
 	bool start = false;
 	// A panel still opens without a feed. The engine logs a refused state
 	// once per line and starts with the plug-in's defaults.

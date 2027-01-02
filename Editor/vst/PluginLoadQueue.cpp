@@ -7,14 +7,14 @@
 #include "PluginLoadQueue.h"
 #include "services/diagnostics/CrashHandler.h"
 #include "platform/windows/ThreadWait.h"
-#include "vst/InstanceBringUp.h"
+#include "vst/PluginOpening.h"
 
-#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <deque>
 #include <mutex>
+#include <optional>
 #include <thread>
 #include <unordered_map>
 #include <utility>
@@ -45,29 +45,14 @@ struct Callback
 	std::function<void(PluginLoadQueue::Result)> deliver;
 };
 
-struct ModuleLoad
+PluginLoadQueue::Result loadJudged(const std::wstring& path, const ConfigFileReference::Target& file,
+	const vst::FaultKey::State& state)
 {
-	vst::FaultKey module;
-	VSTPluginLibrary::LoadResult result;
-
-	// audit #669 TD-90: judge the actual module once and keep it pinned
-	// from the quarantine check through LoadLibrary, just as the engine does.
-	template<class Wanted>
-	void run(const std::wstring& path, const Wanted& wanted)
-	{
-		const auto file = ConfigFileReference::library(L"", path, L"");
-		if (!file.refusal.empty())
-			return;
-		module = vst::FaultKey(file.path, {}, {});
-		if (wanted(module))
-			result = VSTPluginLibrary::load(path, &file.path);
-	}
-
-	PluginLoadQueue::Result forState(vst::FaultKey::State state) const
-	{
-		return {result.status, module.withState(state)};
-	}
-};
+	if (!file.refusal.empty())
+		return {};
+	auto load = vst::loadPlugin(path, file.path, state);
+	return {load.status, std::move(load.key)};
+}
 
 class Queue;
 
@@ -233,54 +218,54 @@ private:
 			const std::wstring path = request->library->getLoadPath();
 			TraceFStatic(L"Loading plug-in library %s on the plug-in loader thread", path.c_str());
 			const auto started = std::chrono::steady_clock::now();
-			ModuleLoad load;
-			bool delivered = false;
-			try
+			// audit #669 TD-90: the file is judged once and stays pinned from the
+			// first quarantine check through LoadLibrary. Every row has its own
+			// state and gets its own answer; the rows after the first find the
+			// module loaded, the ones that came while it was loading included.
+			std::optional<ConfigFileReference::Target> file;
+			std::vector<PluginLoadQueue::Result> results;
+			while (const auto state = nextState(*request, results))
 			{
-				CrashHandler::setBreadcrumb(L"loading plug-in " + path);
-				load.run(request->library->getLibPath(), [&](const vst::FaultKey& module) {
-					std::lock_guard<std::mutex> lock(mutex);
-					if (std::any_of(request->callbacks.begin(), request->callbacks.end(), [&](const Callback& callback) {
-						return !module.withState(callback.state).quarantined();
-					}))
-						return true;
-					// Do not let a later row with a different state join a skipped load.
-					deliver(*request, load);
-					delivered = true;
-					return false;
-				});
-			}
-			catch (...)
-			{
-				load.result = {};
-			}
-			const long long elapsedMs = std::chrono::duration_cast<std::chrono::milliseconds>(
-				std::chrono::steady_clock::now() - started).count();
-			LogFStatic(L"Plug-in library %s loaded in %lld ms, result %d", path.c_str(), elapsedMs, static_cast<int>(load.result.status));
-
-			// cppcheck does not see the callback above set this through its
-			// reference capture.
-			// cppcheck-suppress knownConditionTrueFalse
-			if (!delivered)
-			{
-				std::lock_guard<std::mutex> lock(mutex);
-				deliver(*request, load);
+				PluginLoadQueue::Result result;
+				try
+				{
+					CrashHandler::setBreadcrumb(L"loading plug-in " + path);
+					if (!file)
+						file = ConfigFileReference::library(L"", request->library->getLibPath(), L"");
+					result = loadJudged(request->library->getLibPath(), *file, *state);
+				}
+				catch (...)
+				{
+					// The result stays LoadingFailed.
+				}
+				if (results.empty())
+				{
+					const long long elapsedMs = std::chrono::duration_cast<std::chrono::milliseconds>(
+						std::chrono::steady_clock::now() - started).count();
+					LogFStatic(L"Plug-in library %s loaded in %lld ms, result %d", path.c_str(), elapsedMs, static_cast<int>(result.status));
+				}
+				results.push_back(std::move(result));
 			}
 		}
 	}
 
-	void deliver(Request& request, const ModuleLoad& load)
+	// The state of the next row without a result. Once every row has one they
+	// are delivered under the same lock, so that no row can join in between.
+	std::optional<vst::FaultKey::State> nextState(Request& request, std::vector<PluginLoadQueue::Result>& results)
+	{
+		std::lock_guard<std::mutex> lock(mutex);
+		if (results.size() < request.callbacks.size())
+			return request.callbacks[results.size()].state;
+		deliver(request, results);
+		return std::nullopt;
+	}
+
+	void deliver(Request& request, std::vector<PluginLoadQueue::Result>& results)
 	{
 		// Posting under the lock keeps the receiver alive until the events
 		// are queued: its destructor takes the same lock.
 		std::vector<Callback> callbacks = std::move(request.callbacks);
 		requests.erase(request.library.get());
-		// Record even if the row or the application went away during the load.
-		if (load.result.faulted)
-		{
-			for (const auto& callback : callbacks)
-				load.module.withState(callback.state).record();
-		}
 		if (receiver == nullptr)
 		{
 			pendingDeliveries--;
@@ -289,11 +274,10 @@ private:
 		}
 		// Every delivery runs on the UI thread, so the count needs no atomic.
 		auto remaining = std::make_shared<size_t>(callbacks.size());
-		for (Callback& callback : callbacks)
+		for (size_t row = 0; row < callbacks.size(); ++row)
 		{
-			auto result = load.forState(callback.state);
 			QMetaObject::invokeMethod(receiver,
-				[this, callback = std::move(callback), remaining, result]() {
+				[this, callback = std::move(callbacks[row]), remaining, result = std::move(results[row])]() {
 					callback.deliver(result);
 					if (--*remaining == 0)
 					{
@@ -340,29 +324,22 @@ Queue& queue()
 PluginLoadQueue::Result PluginLoadQueue::loadNow(const std::shared_ptr<VSTPluginLibrary>& library,
 	vst::FaultKey::State state)
 {
-	ModuleLoad load;
-	load.run(library->getLibPath(), [&](const vst::FaultKey& module) { return !module.withState(state).quarantined(); });
-	auto result = load.forState(state);
-	if (load.result.faulted)
-		result.key.record();
-	return result;
+	const std::wstring path = library->getLibPath();
+	return loadJudged(path, ConfigFileReference::library(L"", path, L""), state);
 }
 
 VSTPluginInstancePtr PluginLoadQueue::Result::createInstance(const std::shared_ptr<VSTPluginLibrary>& library)
 {
-	// audit #669 TD-90: an earlier row in this very delivery may have
-	// faulted while initializing its instance on the UI thread.
-	if (key.quarantined())
-		status = AbstractLibrary::InitializeResult::LoadingFailed;
 	if (!AbstractLibrary::succeeded(status))
 		return {};
-	auto effect = VSTPluginInstance::create(library, VSTPluginInstance::ProcessLevel::User, key);
-	const auto result = vst::bringUpInstance(*effect);
-	if (result)
-		return effect;
-	if (result.containedByInstance)
-		key.record();
-	return {};
+	auto opened = vst::openInstance(library, key, VSTPluginInstance::ProcessLevel::User);
+	// audit #669 TD-90: an earlier row in this very delivery may have
+	// faulted while initializing its instance on the UI thread.
+	if (!opened.instance)
+		status = AbstractLibrary::InitializeResult::LoadingFailed;
+	if (!opened.result)
+		return {};
+	return std::move(opened.instance);
 }
 
 void PluginLoadQueue::enqueue(const std::shared_ptr<VSTPluginLibrary>& library, vst::FaultKey::State state,
