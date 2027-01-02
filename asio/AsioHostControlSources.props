@@ -3,6 +3,8 @@
 <Project>
   <ItemGroup>
     <ClInclude Include="$(MSBuildThisFileDirectory)HostControlServer.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)HostPipe.h" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)HostPipe.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)HostControlServer.cpp" />
   </ItemGroup>
 </Project>

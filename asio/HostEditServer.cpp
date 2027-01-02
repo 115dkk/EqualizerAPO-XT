@@ -17,9 +17,9 @@
 #include <utility>
 
 #include "asio/HostPanel.h"
+#include "asio/HostPipe.h"
 #include "asio/HostUiThread.h"
 #include "filters/VSTPluginCommand.h"
-#include "platform/windows/NamedPipeSecurity.h"
 #include "services/logging/Logging.h"
 #include "services/security/ConfigFileReference.h"
 #include "vst/FaultQuarantine.h"
@@ -1008,106 +1008,16 @@ void HostEditServer::serveSession(const std::shared_ptr<SessionControl>& control
 int HostEditServer::run() noexcept
 {
 	const std::wstring pipeName = HostNames::pipe(options_.endpoint) + L".edit";
-	winutil::pipes::PipeSecurity security(winutil::pipes::userOnlySddl(winutil::pipes::currentUserSid()));
-	if (!security.valid())
-	{
-		LogFStatic(L"VST edit host: the pipe security descriptor could not be built (error %lu)", security.error());
-		return 2;
-	}
-	const auto createInstance = [&](bool first) {
-		winutil::UniqueHandle pipe(CreateNamedPipeW(pipeName.c_str(),
-			PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED | (first ? FILE_FLAG_FIRST_PIPE_INSTANCE : 0),
-			PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT, PIPE_UNLIMITED_INSTANCES,
-			64 * 1024, 64 * 1024, 0, security.attributes()));
-		if (!pipe)
-		{
-			const DWORD error = GetLastError();
-			if (error == ERROR_ACCESS_DENIED)
-				LogFStatic(L"VST edit host: another program already holds %s", pipeName.c_str());
-			else
-				LogFStatic(L"VST edit host: the pipe could not be created (error %lu)", error);
-		}
-		return pipe;
-	};
-
 	LogFStatic(L"VST edit host: listening on %s", pipeName.c_str());
-	int result = 0;
-	winutil::UniqueHandle next = createInstance(true);
-	if (!next)
-		return 2;
-	while (!stopping_.load(std::memory_order_acquire))
-	{
+	const int result = serveHostPipe(HostPipe::Edit, pipeName, stopping_, [this](winutil::UniqueHandle& pipe) {
 		reapFinishedWorkers();
-		winutil::UniqueHandle pipe = std::move(next);
-		winutil::UniqueHandle event(CreateEventW(nullptr, TRUE, FALSE, nullptr));
-		if (!event)
-		{
-			result = 2;
-			break;
-		}
-		OVERLAPPED overlapped = {};
-		overlapped.hEvent = event.get();
-		bool connected = ConnectNamedPipe(pipe.get(), &overlapped) != FALSE;
-		const DWORD connectError = connected ? ERROR_SUCCESS : GetLastError();
-		if (connectError == ERROR_PIPE_CONNECTED)
-			connected = true;
-		else if (!connected && connectError != ERROR_IO_PENDING)
-			LogFStatic(L"VST edit host: the pipe could not accept a connection (error %lu)", connectError);
-
-		DWORD transferred = 0;
-		while (connectError == ERROR_IO_PENDING && !stopping_.load(std::memory_order_acquire))
-		{
-			const DWORD waited = WaitForSingleObject(event.get(), 250);
-			if (waited == WAIT_OBJECT_0)
-			{
-				connected = GetOverlappedResult(pipe.get(), &overlapped, &transferred, FALSE) != FALSE;
-				if (!connected)
-					LogFStatic(L"VST edit host: a pipe connection failed (error %lu)", GetLastError());
-				break;
-			}
-			if (waited == WAIT_FAILED)
-			{
-				result = 2;
-				break;
-			}
-		}
-		if (result != 0 || stopping_.load(std::memory_order_acquire))
-		{
-			if (!connected && connectError == ERROR_IO_PENDING)
-			{
-				CancelIoEx(pipe.get(), &overlapped);
-				GetOverlappedResult(pipe.get(), &overlapped, &transferred, TRUE);
-			}
-			break;
-		}
-
-		// audit #669 TD-131: keep the name owned even if the client leaves
-		// before ConnectNamedPipe or the worker closes its handle at once.
-		next = createInstance(false);
-		if (!next)
-		{
-			result = 2;
-			break;
-		}
-		if (!connected)
-			continue;
-		std::wstring refusal;
-		if (!winutil::pipes::allowHostPipeClient(pipe.get(), refusal))
-		{
-			if (!refusal.empty())
-				LogFStatic(L"%s", refusal.c_str());
-			DisconnectNamedPipe(pipe.get());
-			continue;
-		}
-
 		if (activeSessions_.load(std::memory_order_acquire) >= maxEditSessions)
 		{
 			sendFailure(pipe.get(), ReplyStatus::BadRequest,
 				L"The host already has four edit sessions.", options_.frameTimeoutMs);
 			// This thread accepts the next connection, so the wait is short.
 			awaitClientClose(pipe.get(), (std::min)(options_.frameTimeoutMs, 2000u));
-			DisconnectNamedPipe(pipe.get());
-			continue;
+			return true;
 		}
 
 		try
@@ -1141,10 +1051,10 @@ int HostEditServer::run() noexcept
 		catch (...)
 		{
 			LogFStatic(L"VST edit host: a session worker could not be started");
-			result = 2;
-			break;
+			return false;
 		}
-	}
+		return true;
+	});
 
 	stopping_.store(true, std::memory_order_release);
 	requestStop();
