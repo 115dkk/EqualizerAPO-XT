@@ -61,6 +61,7 @@
 #include "Editor/skins/rack/cards/RackReferenceCardView.h"
 #include "Editor/widgets/ButtonName.h"
 #include "Editor/widgets/FilterCardRow.h"
+#include "Editor/widgets/cards/IIRCardEditor.h"
 #include "Editor/widgets/cards/VSTCardEditor.h"
 #include "Editor/widgets/cards/VSTPluginSession.h"
 #include "Editor/widgets/cards/VSTSlotFillBlock.h"
@@ -1164,6 +1165,19 @@ QLineEdit* retype(RoutingView* view, const QString& target, const QString& token
 	return editor;
 }
 
+void numberedIirKeepsItsCommand(GateVerdict& verdict, const QString& configPath, const std::shared_ptr<GalleryAPOInfo>& stereo)
+{
+	SkinManager::instance()->applySkin(QStringLiteral("minimal"), true);
+	RowScene scene;
+	scene.buildGateRows(configPath, { QStringLiteral("Filter 99: ON IIR Order 1 Coefficients 1 0 0.5 0") }, stereo, 0x3);
+	auto* card = scene.table()->findChild<IIRCardEditor*>();
+	if (!verdict.expect(card != nullptr, QStringLiteral("numbered IIR line has no coefficient editor")))
+		return;
+	QString command, parameters;
+	card->store(command, parameters);
+	verdict.expect(command == QStringLiteral("Filter 99"), QStringLiteral("IIR stored its command as '%1'").arg(command));
+}
+
 // Part 1: the minimal step list over an empty Copy on a stereo endpoint.
 void stepListEditsFollowTheTokenGrammar(GateVerdict& verdict, const QString& configPath, const std::shared_ptr<GalleryAPOInfo>& stereo)
 {
@@ -1750,6 +1764,7 @@ int SkinGallery::runRoutingEditTest()
 	auto stereo = std::make_shared<GalleryAPOInfo>(
 		L"Speakers", L"Example Audio", false, true, 2, 0x3);
 
+	numberedIirKeepsItsCommand(verdict, configPath, stereo);
 	stepListEditsFollowTheTokenGrammar(verdict, configPath, stereo);
 	retypedMultiConvolutionPortStaysAPort(verdict, configPath, stereo);
 	cardBodyNeverScrollsOnItsOwn(verdict, configPath);

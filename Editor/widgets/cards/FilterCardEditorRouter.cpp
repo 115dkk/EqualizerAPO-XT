@@ -27,7 +27,7 @@ IFilterGUI* CardEditors::createFilter(FilterTable*, const QString& command, cons
 	{
 		IIRCommand cmd;
 		if (IIRCommand::parse(wideCommand, wideParameters, cmd))
-			return new IIRCardEditor(cmd.order, cmd.coefficients);
+			return new IIRCardEditor(cmd.order, cmd.coefficients, command);
 		break;
 	}
 	case FilterLineCard::AllPass:

@@ -21,14 +21,13 @@ class ValueScrubIntBox;
 // vectors as labeled rows of scrub fields. Changing the order re-fits the
 // rows in place; every edit serializes through the shared IIRCommand codec so the
 // engine parser and the card agree on one format. BiQuad "Filter" lines never
-// reach this editor - the registry lambda rejects them and they keep their
-// legacy knob GUI through the fallback chain.
+// reach this editor: filterLineCard selects the coefficient form only.
 class IIRCardEditor : public IFilterGUI
 {
 	Q_OBJECT
 
 public:
-	explicit IIRCardEditor(unsigned order, const std::vector<double>& coefficients, QWidget* parent = nullptr);
+	explicit IIRCardEditor(unsigned order, const std::vector<double>& coefficients, const QString& command, QWidget* parent = nullptr);
 
 	void store(QString& command, QString& parameters) override;
 
@@ -49,5 +48,6 @@ private:
 	std::vector<double> feedforward;
 	std::vector<double> feedback;
 	unsigned order = 1;
+	QString commandName;
 	bool updating = false;
 };
