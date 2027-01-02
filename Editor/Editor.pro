@@ -237,6 +237,7 @@ SOURCES += main.cpp\
 	diagnostics/FrameHitTestProbe.cpp \
 	diagnostics/SkinSwitchStorm.cpp \
 	ConfigFileCodec.cpp \
+	ConfigFileCodecWindows.cpp \
 	guis/StageFilterGUI.cpp \
 	widgets/ResizeCorner.cpp \
 	analysis/AnalysisRequestFence.cpp \

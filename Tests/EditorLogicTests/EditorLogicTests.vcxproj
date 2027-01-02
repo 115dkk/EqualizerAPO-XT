@@ -167,6 +167,7 @@
     <ClCompile Include="..\..\services\update\UpdateSession.cpp" />
     <ClCompile Include="..\..\services\update\UpdateLeftovers.cpp" />
     <ClCompile Include="..\..\Editor\ConfigFileCodec.cpp" />
+    <ClCompile Include="..\..\Editor\ConfigFileCodecWindows.cpp" />
     <ClCompile Include="..\..\Editor\analysis\AnalysisResponse.cpp" />
     <ClCompile Include="..\..\Editor\analysis\AnalysisRequestFence.cpp" />
     <ClCompile Include="..\..\Editor\analysis\ImpulseMeasurement.cpp" />

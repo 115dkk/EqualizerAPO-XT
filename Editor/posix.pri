@@ -33,6 +33,6 @@ LIBS += $$EAPO_POSIX_ENGINE
 CONFIG += precompile_header
 PRECOMPILED_HEADER = $$PWD/stableUnix.h
 INCLUDEPATH += $$PWD/guis
-SOURCES -= ConfigFileCodec.cpp vst/VstChunkState.cpp guis/LoudnessCorrectionFilterGUIDialog.cpp
+SOURCES -= ConfigFileCodecWindows.cpp vst/VstChunkState.cpp guis/LoudnessCorrectionFilterGUIDialog.cpp
 HEADERS -= guis/LoudnessCorrectionFilterGUIDialog.h
 SOURCES += ConfigFileCodecUnix.cpp import/ImportFileSystemUnix.cpp

@@ -4,52 +4,8 @@
 	SPDX-License-Identifier: GPL-2.0-or-later
 */
 #include "ConfigFileCodec.h"
-#include "engine/ConfigurationFileReader.h"
 #include "services/logging/Logging.h"
-#include <QFile>
 #include <QSaveFile>
-
-QList<QString> ConfigFileCodec::decodeLines(const std::string& bytes)
-{
-	QList<QString> lines;
-	for (const auto& line : ConfigurationFileReader::decodeLines(bytes))
-		lines.append(QString::fromStdWString(line));
-	return lines;
-}
-
-QByteArray ConfigFileCodec::encodeLines(const QList<QString>& lines)
-{
-	QByteArray bytes;
-	bool first = true;
-	for (const QString& line : lines)
-	{
-		if (!first)
-			bytes.append("\r\n");
-		first = false;
-		bytes.append(line.toUtf8());
-	}
-	return bytes;
-}
-
-ConfigFileCodec::ReadResult ConfigFileCodec::readConfig(const QString& path)
-{
-	ReadResult result;
-	QFile file(path);
-	if (!file.open(QIODevice::ReadOnly))
-	{
-		result.errorMessage = file.errorString();
-		return result;
-	}
-	const QByteArray bytes = file.readAll();
-	if (file.error() != QFileDevice::NoError)
-	{
-		result.errorMessage = file.errorString();
-		return result;
-	}
-	result.lines = decodeLines(bytes.toStdString());
-	result.ok = true;
-	return result;
-}
 
 ConfigFileCodec::WriteResult ConfigFileCodec::writeConfig(const QString& path, const QList<QString>& lines)
 {

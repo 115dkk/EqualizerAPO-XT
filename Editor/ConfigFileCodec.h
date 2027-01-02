@@ -34,10 +34,7 @@ class FileSharingRetryPolicy;
 // stays in the Editor, which inspects the results returned here.
 namespace ConfigFileCodec
 {
-// Outcome of a read attempt. ok == false means the file could not be opened
-// or could not be read completely; errorMessage then holds the formatted
-// system error string the caller should surface. A locked file is retried
-// internally and never reported as a failure.
+// On failure, the dialog shows errorMessage and no partial lines are editable.
 struct ReadResult
 {
 	bool ok = false;
