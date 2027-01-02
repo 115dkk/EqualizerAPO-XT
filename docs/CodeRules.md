@@ -184,14 +184,9 @@ namespace, and plain data is a `struct`.
 
 ### Java-style helpers are not accepted
 
-The upstream code arrived with a `helpers/` folder of classes that held only
-static functions. This fork took them apart and moved each function to the
-module that owns its subject (`audio/`, `dsp/`, `platform/`, `runtime/`,
-`services/`, `text/`). They are not coming back.
-
 - Use a namespace for stateless functions, not a class of `static` methods.
 - No `XxxHelper`, `XxxUtil`, `XxxUtils` or `XxxManager` that collects
-  unrelated functions, and no new `helpers/` or `utils/` folder. Put a
+  unrelated functions, and no catch-all folder named `helpers` or `utils`. Put a
   function where its subject lives; if no such module exists, that is the
   design question to answer.
 - No getter and setter pair for every field of what is really a `struct`.
@@ -202,11 +197,10 @@ module that owns its subject (`audio/`, `dsp/`, `platform/`, `runtime/`,
   configuration command is a function in the table in `filters/ConfigCommands.cpp`,
   not a class with a single method.
 
-`GUIHelper` and `GUIChannelHelper` in `Editor/helpers/` are older classes of
-this kind that have not been taken apart yet. Do not add functions to them
-and do not copy their shape. The folder still has that name; new Editor code
-goes into the folder of its subject (`Editor/widgets/`, `Editor/skins/`,
-`Editor/analysis/` and so on).
+The same rules apply in the Editor. Put a widget in `Editor/widgets/`, a
+file dialog in `Editor/dialogs/` and plug-in panel code in `Editor/vst/`.
+The legacy row readers live in `Editor/guis/LegacyRows.cpp` and the card
+table in `Editor/widgets/cards/CardEditors.cpp`.
 
 ### Inheritance
 

@@ -178,16 +178,10 @@ traits 구조체를 만드십시오. `Win32Resource.h`에 있는 traits를 본�
 
 ### 자바식 헬퍼는 받지 않습니다
 
-업스트림 코드에는 정적 함수만 모은 클래스들이 `helpers/` 폴더에 들어 있었습니다.
-이 포크는 그것을 전부 해체해, 함수마다 그 주제를 다루는 모듈(`audio/`, `dsp/`,
-`platform/`, `runtime/`, `services/`, `text/`)로 옮겼습니다. 다시 들이지
-않습니다.
-
 - 상태가 필요 없는 함수는 클래스를 만들지 말고 네임스페이스에 모으십시오.
 - 서로 관계없는 함수를 모은 `XxxHelper`, `XxxUtil`, `XxxUtils`, `XxxManager`를
-  만들지 말고, `helpers/`나 `utils/` 폴더도 새로 만들지 마십시오. 함수는 그
-  주제를 다루는 모듈에 두십시오. 그런 모듈이 없다면, 어디에 둘지가 바로 답해야
-  할 설계 문제입니다.
+  만들지 마십시오. `helpers`나 `utils` 같은 범용 폴더도 만들지 마십시오.
+  함수는 해당 기능을 구현하는 모듈에 두십시오.
 - 실제로는 `struct`인 것의 필드마다 getter와 setter를 만들지 마십시오.
 - 구현이 하나뿐이고 테스트 대역도 없는 인터페이스는 만들지 마십시오.
   인터페이스는 플랫폼, 플러그인 형식, 테스트가 바꿔 끼우는 이음매
@@ -196,10 +190,10 @@ traits 구조체를 만드십시오. `Win32Resource.h`에 있는 traits를 본�
   한 줄을 읽는 함수로 구현하고 `filters/ConfigCommands.cpp`의 표에 추가하십시오.
   함수 하나를 위해 클래스를 만들지 마십시오.
 
-`Editor/helpers/`의 `GUIHelper`와 `GUIChannelHelper`는 아직 해체하지 않은 옛
-클래스입니다. 여기에 함수를 추가하지 말고, 같은 모양으로 새 클래스를 만들지도
-마십시오. 폴더 이름은 그대로 남아 있지만, 새 Editor 코드는 그 주제에 맞는
-폴더(`Editor/widgets/`, `Editor/skins/`, `Editor/analysis/` 등)에 두십시오.
+Editor에도 같은 규칙을 적용합니다. 위젯은 `Editor/widgets/`, 파일 대화 상자는
+`Editor/dialogs/`, 플러그인 패널 코드는 `Editor/vst/`에 두십시오.
+기존 편집기에서 설정을 한 줄씩 읽는 함수는 `Editor/guis/LegacyRows.cpp`에,
+명령별 카드를 지정하는 표는 `Editor/widgets/cards/CardEditors.cpp`에 있습니다.
 
 ### 상속
 

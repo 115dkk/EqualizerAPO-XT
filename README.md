@@ -413,7 +413,7 @@ ASIO is a trademark and software of Steinberg Media Technologies GmbH.
 
 ## Special Thanks
 
-- **Mephistos (DCinside)** - diagnosed why VST3 plugin panels showed no live meters or graphs in the Editor, built and shared a working WASAPI-loopback patch under the GPL, and provided the Open-XTC plugin used to verify the fix. The panel preview feed (`Editor/helpers/PanelPreviewFeeder`) is derived from that contribution.
+- **Mephistos (DCinside)** - diagnosed why VST3 plugin panels showed no live meters or graphs in the Editor, built and shared a working WASAPI-loopback patch under the GPL, and provided the Open-XTC plugin used to verify the fix. The panel preview feed (`Editor/vst/PanelPreviewFeeder`) is derived from that contribution.
 - **[tetomikubobim](https://github.com/tetomikubobim)** - wrote [DDALKKAK EQ](https://github.com/tetomikubobim/DDALKKAK-EQ_Customization_AutoEQ_Tool) (GPL version 3 or later). The Contour, Bass shape, Treble lift, Harmonics and Stereo width effects are derived from its engine.
 - **[xing-cg](https://github.com/xing-cg)** - wrote the compressor and the limiter ([#682](https://github.com/115dkk/EqualizerAPO-XT/pull/682)).
 - **[weirdsoup](https://github.com/weirdsoup)** - shared the source of Custom Audio Manager (MIT). Several of EqualizerAPO-XT's plug-in safeguards and diagnostics were adapted from it; they are listed with the notice in [ThirdPartyNotices.txt](ThirdPartyNotices.txt).

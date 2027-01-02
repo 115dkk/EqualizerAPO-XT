@@ -66,21 +66,20 @@ source path를 참조하면 된다.
 - `engine/FilterEngine.Runtime.cpp`
 - `filters/CopyFilter.cpp`
 
-### 2.2 네이티브 필터의 기존 연결 경로
+### 2.2 네이티브 필터 추가 방법
 
-새 네이티브 명령은 다음 등록 경로를 모두 지나야 한다.
+네이티브 명령을 추가할 때 다음 항목을 함께 구현한다.
 
 1. `filters/ConfigCommands.cpp`의 명령어와 실행 순서
 2. `BassManagementCommand` 파서
 3. `config::readBassManagement`
 4. `BassManagementFilter : IFilter`
-5. `FilterGUIFactoryRegistry`의 템플릿과 legacy 진입점
-6. `FilterCardEditorRegistry`의 현대 카드
+5. `FilterCommandCatalog.cpp`의 템플릿과 `LegacyRows.cpp`의 행 편집기
+6. `CardEditors.cpp`의 카드 생성 함수 표
 7. `FilterCardModel`의 타입, 배지, 제목, 요약, 아이콘
 8. `Common.vcxproj`, `Editor/Editor.pro`, 테스트 프로젝트의 소스 목록
 
-정적 등록 매크로가 명령 목록의 단일 진실 공급원이다. 별도 중앙 명령 문자열 목록을 만들지
-않는다.
+엔진 명령은 `filters/ConfigCommands.cpp`에서만 등록한다.
 
 ### 2.3 VST3 호스트의 4.1 배치 결함을 먼저 고쳐야 한다
 
@@ -531,16 +530,12 @@ factory metadata를 포함한다.
 
 ## 10. XT Editor 통합
 
-### 10.1 GUI factory와 filter picker
+### 10.1 행 편집기와 필터 선택 메뉴
 
-추가 파일:
+`Editor/guis/LegacyRows.cpp`의 표에 `BassManagement:` 줄을 읽는 함수를 추가한다.
+새 필터를 삽입한 직후에도 편집기가 열리도록 매개변수가 없는 줄도 처리한다.
 
-- `Editor/guis/BassManagementFilterGUIFactory.h/.cpp`
-
-factory는 `BassManagement:` 명령을 claim한다. 빈 parameter도 claim해야 새 필터를 삽입했을
-때 body 없는 행으로 떨어지지 않는다.
-
-`createFilterTemplates()`는 `Speaker management` 카테고리에 완성된 기본 `State`를 넣는다.
+`FilterCommandCatalog::pickerTemplates()`의 `Speaker management` 항목에 기본 `State`를 추가한다.
 선택 장치 레이아웃을 알 수 있으면 그 채널로 기본 상태를 만들고, 알 수 없으면 안전한
 stereo 상태를 만든 뒤 카드에서 채널을 선택하게 한다.
 
@@ -551,10 +546,10 @@ stereo 상태를 만든 뒤 카드에서 채널을 선택하게 한다.
 - `Editor/widgets/cards/BassManagementCardEditor.h/.cpp`
 - `Editor/widgets/cards/BassManagementCardView.h/.cpp`
 
-등록:
+`Editor/widgets/cards/CardEditors.cpp`의 표에 다음 항목을 추가한다.
 
 ```cpp
-REGISTER_FILTER_CARD_EDITOR(BassManagement, ...)
+{ "BassManagement", createBassManagement },
 ```
 
 `FilterCardModel`에는 다음 descriptor를 추가한다.
@@ -752,7 +747,7 @@ command로 인식하게 한다.
 5. core DSP와 focused unit test 구현
 6. XT 명령어를 읽는 함수와 필터 연결
 7. native parser/engine/config reload 통합 테스트
-8. Editor GUI factory, descriptor, 기본 카드, profile 흐름 구현
+8. Editor의 행 편집기, 명령 정보, 기본 카드, 프로필 처리 구현
 9. 두 routing adapter와 전체 편집기 구현
 10. 다섯 스킨 전용 card view 구현
 11. VST3 processor/controller/editor 구현
@@ -805,8 +800,8 @@ command로 인식하게 한다.
 `EditorLogicTests`에서 다음을 고정한다.
 
 - engine canonical command가 `BassManagement`를 인식
-- GUI factory가 빈 행과 유효 State/Profile을 claim
-- card registry가 올바른 editor 생성
+- 매개변수가 비었거나 유효한 State 또는 Profile이 지정된 줄에서 행 편집기가 열리는지 확인
+- 명령에 맞는 카드가 열리는지 확인
 - descriptor, badge, icon, summary
 - inline/profile store round trip
 - routing adapter의 두 matrix 왕복
