@@ -20,6 +20,8 @@
 #include "ConfigCheck/ConfigChecker.h"
 #include "ConfigCheck/FolderSnapshot.h"
 #include "filters/ConfigCommands.h"
+#include "filters/DynamicsCommand.h"
+#include "filters/EffectCommands.h"
 #include "text/WideString.h"
 
 #include "EngineOrchestrationTestSupport.h"
@@ -96,6 +98,34 @@ TEST_CASE(ClaudePluginTests, testEveryExampleIsRight)
 		}
 	}
 	harness.expectTrue(count >= 20, "the examples were found");
+}
+
+TEST_CASE(ClaudePluginTests, testTheReferenceShowsTheCodecsDefaults)
+{
+	const auto examples = examplesIn(contentOf(pluginFolder() / "skills" / "config" / "reference.md"));
+	const auto expect = [&](const std::string& command, const auto& defaults) {
+		const auto expected = command + ": " + text::toUtf8(defaults.serialize());
+		for (const auto& example : examples)
+		{
+			std::istringstream lines(example);
+			for (std::string line; std::getline(lines, line);)
+			{
+				if (line.starts_with(command + ":"))
+				{
+					harness.expectEqual(line, expected, "the reference gives the default " + command + " settings");
+					return;
+				}
+			}
+		}
+		harness.fail("missing default settings for " + command);
+	};
+	expect("Contour", ContourCommand{});
+	expect("BassShape", BassShapeCommand{});
+	expect("TrebleLift", TrebleLiftCommand{});
+	expect("Harmonics", HarmonicsCommand{});
+	expect("StereoWidth", StereoWidthCommand{});
+	expect("Compressor", DynamicsCommand::defaults(false));
+	expect("Limiter", DynamicsCommand::defaults(true));
 }
 
 TEST_CASE(ClaudePluginTests, testEveryCommandIsInTheReference)
