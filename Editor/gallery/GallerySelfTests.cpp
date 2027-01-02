@@ -17,6 +17,7 @@
 #include <algorithm>
 #include <climits>
 #include <cstdio>
+#include <future>
 #include <memory>
 #include <string>
 #include <vector>
@@ -34,7 +35,10 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QElapsedTimer>
+#include <QFile>
+#include <QFileInfo>
 #include <QKeyEvent>
+#include <QLabel>
 #include <QLineEdit>
 #include <QMouseEvent>
 #include <QPaintDevice>
@@ -62,13 +66,19 @@
 #include "Editor/widgets/ButtonName.h"
 #include "Editor/widgets/ChannelFlow.h"
 #include "Editor/widgets/FilterCardRow.h"
+#include "Editor/widgets/cards/BackgroundProbe.h"
+#include "Editor/widgets/cards/FileReferenceController.h"
 #include "Editor/widgets/cards/IIRCardEditor.h"
+#include "Editor/widgets/cards/ReferenceCardView.h"
 #include "Editor/widgets/cards/VSTCardEditor.h"
 #include "Editor/widgets/cards/VSTPluginSession.h"
 #include "Editor/widgets/cards/VSTSlotFillBlock.h"
 #include "Editor/widgets/cards/VSTSlotFillRail.h"
 #include "Editor/widgets/routing/IRoutingRenderer.h"
 #include "Editor/widgets/routing/RoutingSectionHead.h"
+#include "engine/ConfigurationFileReader.h"
+#include "runtime/lifetime/ScopeExit.h"
+#include "services/security/AudioEngineAccess.h"
 #include "vst/VST3BusLayout.h"
 
 using namespace SkinGalleryDetail;
@@ -1617,6 +1627,120 @@ void hilbertChipsOutliveAnUnchangedFlow(GateVerdict& verdict, const QString& con
 		QStringLiteral("Hilbert card: without a device its chips are %1").arg(offered.join(QLatin1Char(' '))));
 }
 
+// The legacy Include and Convolution rows while nobody has answered yet what
+// became of their file (audit #467 TD-59): a path on a sleeping drive must
+// not hold the window up, so the row is built without the answer, claims no
+// missing file, and looks the way it always did once the answer is there.
+void legacyRowsWaitForTheirFile(GateVerdict& verdict, const QString& configPath, const std::shared_ptr<GalleryAPOInfo>& stereo)
+{
+	const QStringList lines = { QStringLiteral("Include: missing.txt"), QStringLiteral("Include: example.txt"),
+		QStringLiteral("Convolution: missing.wav"), QStringLiteral("Convolution: example.wav"),
+		QStringLiteral("Include:"), QStringLiteral("Convolution: example.txt") };
+	const auto looks = [](const RowScene& scene) {
+		QStringList result;
+		for (const char* name : { "errorLabel", "labelError", "labelLengthValue", "labelSampleRateValue" })
+			for (const QLabel* label : scene.table()->findChildren<QLabel*>(QLatin1String(name)))
+				result.append(QStringLiteral("%1=%2").arg(QLatin1String(name),
+					label->isVisibleTo(scene.table()) ? label->text() : QStringLiteral("hidden")));
+		return result;
+	};
+	// Where the process may not grant it (an elevated one), the healthy files
+	// of this folder read as closed to the audio service; the row then shows
+	// that text, late like every other.
+	const QDir folder = QFileInfo(configPath).dir();
+	for (const char* name : { "example.txt", "example.wav" })
+		AudioEngineAccess::grantOwnedFileReadAccess(QDir::toNativeSeparators(folder.filePath(QLatin1String(name))).toStdWString());
+	RowScene answered;
+	answered.buildRows(configPath, lines, stereo, 0x3, FilterTable::LegacyEditor);
+	const QStringList expected = looks(answered);
+	qWarning("RoutingEditTest: legacy rows answered at once: %s", qPrintable(expected.join(QStringLiteral("; "))));
+	if (!verdict.expect(expected.filter(QStringLiteral("File not found")).size() == 2
+		&& expected.filter(QStringLiteral("No file selected")).size() == 1,
+		QStringLiteral("legacy rows: unexpected texts with the file answered at once")))
+		return;
+
+	FileReferenceController::Policy background;
+	background.checkAudioService = false;
+	FileReferenceController::installPolicy(background);
+	SCOPE_EXIT{ installGalleryFileReferencePolicy(); };
+	const auto settledLooks = [&looks](const RowScene& scene, const QStringList& wanted) {
+		QElapsedTimer waited;
+		waited.start();
+		while (looks(scene) != wanted && waited.elapsed() < 10000)
+			settleFor(20);
+		return looks(scene);
+	};
+	// The file thread stands still for as long as the sleeping drive would.
+	QObject context;
+	const auto blockFileThread = [&context](std::promise<void>& release) {
+		BackgroundProbe::run(BackgroundProbe::Kind::File, &context,
+			[released = release.get_future().share()]() { released.wait(); }, []() {});
+	};
+
+	RowScene scene;
+	{
+		std::promise<void> release;
+		blockFileThread(release);
+		scene.buildRows(configPath, lines, stereo, 0x3, FilterTable::LegacyEditor);
+		const QStringList waiting = looks(scene);
+		release.set_value();
+		verdict.expect(waiting.filter(QStringLiteral("=hidden")).size() == waiting.size() - 1
+			&& waiting.filter(QStringLiteral("No file selected")).size() == 1,
+			QStringLiteral("legacy rows: before the file thread answered they said: %1").arg(waiting.join(QStringLiteral("; "))));
+	}
+	const QStringList late = settledLooks(scene, expected);
+	verdict.expect(late == expected, QStringLiteral("legacy rows: the late answer shows '%1' (expected '%2')")
+		.arg(late.join(QStringLiteral("; ")), expected.join(QStringLiteral("; "))));
+
+	// Leaving the path field without a change asks again and blinks nothing.
+	{
+		std::promise<void> release;
+		blockFileThread(release);
+		for (QLineEdit* path : scene.table()->findChildren<QLineEdit*>(QStringLiteral("pathLineEdit")))
+			QMetaObject::invokeMethod(path, "editingFinished", Qt::DirectConnection);
+		const QStringList asking = looks(scene);
+		release.set_value();
+		verdict.expect(asking == expected, QStringLiteral("legacy rows: asking about the same file again changed the row to '%1'")
+			.arg(asking.join(QStringLiteral("; "))));
+	}
+	const QStringList again = settledLooks(scene, expected);
+	verdict.expect(again == expected, QStringLiteral("legacy rows: after the second answer they say '%1'")
+		.arg(again.join(QStringLiteral("; "))));
+}
+
+// The engine reads a linked Subwoofer Routing profile up to its limit for a
+// configuration file and no further; the card reads the same bytes and says
+// the same about a larger file.
+void subwooferCardRefusesAProfileOverTheEngineLimit(GateVerdict& verdict, const QString& configPath)
+{
+	const QDir folder = QFileInfo(configPath).dir();
+	const QByteArray json = subwooferRoutingPresetJson();
+	for (const bool over : { false, true })
+	{
+		const QString name = over ? QStringLiteral("over.swxt.json") : QStringLiteral("limit.swxt.json");
+		const qint64 size = qint64(configfile::kMaximumConfigurationBytes) + (over ? 1 : 0);
+		QFile profile(folder.filePath(name));
+		const QByteArray bytes = json + QByteArray(size - json.size(), '\n');
+		if (!verdict.expect(!json.isEmpty() && profile.open(QIODevice::WriteOnly) && profile.write(bytes) == size,
+			QStringLiteral("could not write %1").arg(name)))
+			return;
+		profile.close();
+		RowScene scene;
+		const QList<FilterCardRow*> rows = scene.buildGateRows(configPath,
+			{ QStringLiteral("SubwooferRouting: Profile ") + name });
+		const ReferenceCardView* view = rows.size() == 1 ? rows[0]->findChild<ReferenceCardView*>() : nullptr;
+		if (!verdict.expect(view != nullptr, QStringLiteral("the Subwoofer Routing row has no reference card")))
+			return;
+		const QString status = view->state().statusText;
+		if (over)
+			verdict.expect(status == QStringLiteral("Linked profile could not be read: over.swxt.json") && view->state().readout.isEmpty(),
+				QStringLiteral("a profile over the engine's limit says '%1'").arg(status));
+		else
+			verdict.expect(status.isEmpty() && !view->state().readout.isEmpty(),
+				QStringLiteral("a profile at the engine's limit says '%1'").arg(status));
+	}
+}
+
 // Part 5: the channel-mapping section of the Send and MultiConvolution
 // cards. It is open unless the user folded it. Folding is a view state:
 // the line stays as it is and the document is not marked edited. The
@@ -1824,6 +1948,8 @@ int SkinGallery::runRoutingEditTest()
 	allReleasesOnTheNextPick(verdict, configPath, stereo);
 	hilbertAddFieldTakesAChannelOnEnter(verdict, configPath, stereo);
 	hilbertChipsOutliveAnUnchangedFlow(verdict, configPath, stereo);
+	legacyRowsWaitForTheirFile(verdict, configPath, stereo);
+	subwooferCardRefusesAProfileOverTheEngineLimit(verdict, configPath);
 	routingSectionFoldIsAViewState(verdict, configPath, stereo);
 	buttonNameFollowsItsLabel(verdict);
 	return verdict.finish();

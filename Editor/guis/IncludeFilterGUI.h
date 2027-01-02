@@ -25,6 +25,7 @@
 
 #include "Editor/IFilterGUI.h"
 #include "Editor/FilterTable.h"
+#include "Editor/widgets/cards/ReferenceProbeRequests.h"
 
 namespace Ui {
 class IncludeFilterGUI;
@@ -46,9 +47,17 @@ private slots:
 	void on_openFileToolButton_clicked();
 
 private:
+	struct FileState
+	{
+		bool exists = false;
+		bool readable = true;
+	};
+
 	void updateFileInfo();
+	void showFileInfo();
 	QFileInfo includedFile() const;
 
 	std::unique_ptr<Ui::IncludeFilterGUI> ui;
 	FilterTable* filterTable;
+	FileAnswer<FileState> fileState;
 };

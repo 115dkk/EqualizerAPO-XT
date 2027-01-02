@@ -42,6 +42,10 @@ struct GalleryRow
 // The representative rows every skin is judged on (see GallerySupport.cpp).
 QList<GalleryRow> galleryRows();
 
+// The built-in #246 profile as the codec writes it, which the Subwoofer
+// Routing rows and their linked-profile fixture hold; empty on failure.
+QByteArray subwooferRoutingPresetJson();
+
 // Synthetic audio endpoints for the Device rows. Offscreen runners have no
 // audio devices and the Device card only grows chips for enumerated
 // endpoints, so without these the card renders as a lone master chip and the

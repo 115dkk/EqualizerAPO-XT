@@ -99,32 +99,33 @@ void IncludeFilterGUI::on_openFileToolButton_clicked()
 		filterTable->openConfig(includedFile().absoluteFilePath());
 }
 
+// The file can lie on a drive that sleeps or is not connected, so the
+// background file thread looks at it, as it does for the card (audit #711
+// TD-59). Until it has answered the row says nothing about the file.
 void IncludeFilterGUI::updateFileInfo()
 {
-	QString error = "";
-
-	QString path = ui->pathLineEdit->text();
-	if (path.length() == 0)
-	{
-		error = tr("No file selected");
-	}
-	else
-	{
-		const QFileInfo fileInfo = includedFile();
-		if (!fileInfo.exists())
-		{
-			error = tr("File not found");
-		}
-		else
-		{
+	const QString path = QDir::toNativeSeparators(includedFile().absoluteFilePath());
+	fileState.ask(this, path, [path] {
+		FileState state;
+		state.exists = QFileInfo::exists(path);
 #ifdef Q_OS_WIN
-			path = QDir::toNativeSeparators(fileInfo.absoluteFilePath());
-
-			if (!AudioEngineAccess::isReadableByAudioEngine(path.toStdWString()))
-				error = tr("The file is not readable for the audio service.\nChange the file permissions or copy the file to the config directory.");
+		state.readable = !state.exists || AudioEngineAccess::isReadableByAudioEngine(path.toStdWString());
 #endif
-		}
-	}
+		return state;
+	}, [this] { showFileInfo(); }, FileReferenceController::probesPresenceInBackground());
+	showFileInfo();
+}
+
+void IncludeFilterGUI::showFileInfo()
+{
+	const std::optional<FileState>& state = fileState.known();
+	QString error;
+	if (ui->pathLineEdit->text().isEmpty())
+		error = tr("No file selected");
+	else if (state ? !state->exists : includedFile().filePath().isEmpty())
+		error = tr("File not found");
+	else if (state && !state->readable)
+		error = tr("The file is not readable for the audio service.\nChange the file permissions or copy the file to the config directory.");
 
 	ui->errorLabel->setVisible(error.length() > 0);
 	ui->errorLabel->setText(error);
