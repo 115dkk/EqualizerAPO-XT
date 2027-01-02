@@ -210,7 +210,7 @@ void renderMultiAndMono(unsigned channelCount, vector<double>& multiOut, vector<
 
 		multi.process(outputPtrs.data(), inputPtrs.data(), frameCount);
 		for (unsigned c = 0; c < channelCount; c++)
-			memcpy(multiOut.data() + ((size_t)c * blockCount + block) * frameCount,
+			memcpy(&multiOut[((size_t)c * blockCount + block) * frameCount],
 				outputPtrs[c], frameCount * sizeof(double));
 
 		for (unsigned c = 0; c < channelCount; c++)
@@ -218,7 +218,7 @@ void renderMultiAndMono(unsigned channelCount, vector<double>& multiOut, vector<
 			double* outPtr[1] = {outputPtrs[c]};
 			double* inPtr[1] = {inputPtrs[c]};
 			monos[c].process(outPtr, inPtr, frameCount);
-			memcpy(monoOut.data() + ((size_t)c * blockCount + block) * frameCount,
+			memcpy(&monoOut[((size_t)c * blockCount + block) * frameCount],
 				outputPtrs[c], frameCount * sizeof(double));
 		}
 	}

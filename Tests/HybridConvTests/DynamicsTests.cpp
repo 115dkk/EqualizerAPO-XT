@@ -93,14 +93,15 @@ TEST_CASE(DynamicsTests, saysWhatIsWrong)
 		{L"Limiter", L"Ceiling 9000 dB", L"Ceiling is out of range"},
 		{L"Limiter", L"Ceiling -3 dB Release -1 ms", L"Release cannot be negative"},
 	};
-	for (const auto& line : lines)
+	for (size_t index = 0; const auto& line : lines)
 	{
 		DynamicsCommand config;
 		config.ratio = 7;
 		std::wstring error;
 		h.expect(!DynamicsCommand::parse(line.command, line.parameters, config, &error) && error.starts_with(line.reason),
-			"the reason of refused line " + std::to_string(&line - lines));
+			"the reason of refused line " + std::to_string(index));
 		h.expect(config.ratio == 7, "a refused line changes nothing");
+		++index;
 	}
 	std::wstring error = L"stale";
 	DynamicsCommand config;

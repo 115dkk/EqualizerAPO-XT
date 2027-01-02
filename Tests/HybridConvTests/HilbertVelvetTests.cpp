@@ -201,10 +201,10 @@ TEST_CASE(HilbertVelvetTests, testVelvetStreamIsBlockSizeInvariant)
 		const std::size_t count = std::min(
 			blocks[block++ % 6], Frames - offset);
 		const double* input[] = {
-			left.data() + offset, right.data() + offset
+			&left[offset], &right[offset]
 		};
 		double* output[] = {
-			splitLeft.data() + offset, splitRight.data() + offset
+			&splitLeft[offset], &splitRight[offset]
 		};
 		split.process(output, input, count);
 		offset += count;

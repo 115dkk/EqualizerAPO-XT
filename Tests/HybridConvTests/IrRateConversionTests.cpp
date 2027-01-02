@@ -49,7 +49,11 @@ namespace
 
 	void checkPeakAndSum(const Channel& y, size_t peak)
 	{
-		harness.expectEqual(static_cast<size_t>(std::max_element(y.begin(), y.end()) - y.begin()), peak,
+		size_t maximum = 0;
+		for (size_t i = 1; i < y.size(); ++i)
+			if (y[i] > y[maximum])
+				maximum = i;
+		harness.expectEqual(maximum, peak,
 			"an impulse peaks at its device-rate position");
 		harness.expectNear(std::accumulate(y.begin(), y.end(), 0.0), 1, 1e-6, "an impulse keeps unity DC gain");
 	}

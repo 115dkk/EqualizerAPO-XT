@@ -44,7 +44,7 @@ void render(IFilter& filter, Channels& data, unsigned block)
 	for (size_t offset = 0; offset < data.front().size(); offset += block)
 	{
 		for (size_t ch = 0; ch < data.size(); ++ch)
-			pointers[ch] = data[ch].data() + offset;
+			pointers[ch] = &data[ch][offset];
 		filter.process(pointers.data(), pointers.data(),
 			static_cast<unsigned>(std::min<size_t>(block, data.front().size() - offset)));
 	}

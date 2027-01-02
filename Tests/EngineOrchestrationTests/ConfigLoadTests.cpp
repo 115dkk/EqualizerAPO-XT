@@ -452,7 +452,7 @@ TEST_CASE(EngineOrchestrationTests, testLegacySemicolonMappingsApplyStereoFir)
 	for (size_t channel = 0; channel < taps.size(); ++channel)
 		input[arrivals[channel] * 2 + channel] = 1.0;
 	for (unsigned offset = 0; offset < frames; offset += 128)
-		engine.process(output.data() + offset * 2, input.data() + offset * 2, 128);
+		engine.process(&output[offset * 2], &input[offset * 2], 128);
 
 	double maxError = 0.0;
 	bool allFinite = true;

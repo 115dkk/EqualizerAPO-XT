@@ -258,7 +258,7 @@ void renderInBlocks(BiQuadFilter& filter, unsigned totalFrames, unsigned blockFr
 			// bound to input.data() before the loop - an indirection cppcheck's dataflow does not follow
 			input[i] = (written + i == 0) ? 1.0 : 0.0;
 		filter.process(outPtr, inPtr, blockFrames);
-		memcpy(out.data() + written, output.data(), blockFrames * sizeof(double));
+		memcpy(&out[written], output.data(), blockFrames * sizeof(double));
 		written += blockFrames;
 	}
 }

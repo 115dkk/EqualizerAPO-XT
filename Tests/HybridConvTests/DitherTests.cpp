@@ -396,7 +396,7 @@ void expectAirwindowsMatchForEveryDigit(unsigned depth, const std::string& name)
 	// Uneven blocks, in place, as the engine runs them.
 	for (std::size_t start = 0; start < block.size(); start += 479)
 	{
-		byBlock.process(block.data() + start, block.data() + start,
+		byBlock.process(&block[start], &block[start],
 			(std::min)(block.size() - start, std::size_t{479}));
 	}
 	std::size_t sampleMismatches = 0;

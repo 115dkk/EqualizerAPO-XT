@@ -589,7 +589,7 @@ std::vector<float> runEngineOverBlocks(const std::wstring& configPath, unsigned 
 	for (unsigned b = 0; b < blockCount; ++b)
 	{
 		size_t offset = (size_t)b * blockFrames * channels;
-		engine.process(output.data() + offset, input.data() + offset, blockFrames);
+		engine.process(&output[offset], &input[offset], blockFrames);
 	}
 	return output;
 }
@@ -807,7 +807,7 @@ bool runCase(const TestCase& tc, const Options& opts, bool& outFailed)
 		for (unsigned offset = 0; offset < tc.frames; offset += tc.blockFrames)
 		{
 			const size_t sampleOffset = (size_t)offset * tc.channels;
-			engine.process(output.data() + sampleOffset, input.data() + sampleOffset, tc.blockFrames);
+			engine.process(&output[sampleOffset], &input[sampleOffset], tc.blockFrames);
 		}
 	}
 	catch (const std::exception& e)
