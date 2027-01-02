@@ -150,8 +150,9 @@ private:
 class EditServerFixture
 {
 public:
-	explicit EditServerFixture(eapo::asio::PanelEnvironment* panels = nullptr)
-		: endpoint(makeEndpoint()), options(makeOptions(endpoint, panels)), server(options, activity),
+	explicit EditServerFixture(eapo::asio::PanelEnvironment* panels = nullptr, uint32_t frameTimeoutMs = HostEditOptions{}.frameTimeoutMs,
+		eapo::asio::HostUiThread* uiThread = nullptr)
+		: endpoint(makeEndpoint()), options(makeOptions(endpoint, panels, frameTimeoutMs, uiThread)), server(options, activity),
 		thread([this] { result.store(server.run(), std::memory_order_release); })
 	{
 	}
@@ -195,11 +196,14 @@ private:
 			+ std::to_wstring(serial.fetch_add(1, std::memory_order_relaxed));
 	}
 
-	static HostEditOptions makeOptions(const wstring& endpoint, eapo::asio::PanelEnvironment* panels)
+	static HostEditOptions makeOptions(const wstring& endpoint, eapo::asio::PanelEnvironment* panels,
+		uint32_t frameTimeoutMs, eapo::asio::HostUiThread* uiThread)
 	{
 		HostEditOptions value;
 		value.endpoint = endpoint;
 		value.panels = panels;
+		value.frameTimeoutMs = frameTimeoutMs;
+		value.uiThread = uiThread;
 		return value;
 	}
 };

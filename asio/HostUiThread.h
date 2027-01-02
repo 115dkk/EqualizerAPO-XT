@@ -46,6 +46,9 @@ namespace eapo::asio
 		// A structured exception in the work is contained here and reaches the
 		// caller as std::runtime_error.
 		bool call(const std::function<void()>& work) override;
+		// Only for owned work. On expiry the caller returns immediately; the UI
+		// thread runs abandon instead of queued work or after work already started.
+		bool call(const std::function<void()>& work, ULONGLONG deadline, std::function<void()> abandon);
 		bool post(std::function<void()> work) override;
 
 		// The object whose thread this is, or null on any other thread.
@@ -65,6 +68,8 @@ namespace eapo::asio
 			std::mutex mutex;
 			std::condition_variable condition;
 			bool done = false;
+			bool expired = false;
+			std::function<void()> abandon;
 			std::exception_ptr error;
 		};
 		struct Task

@@ -20,14 +20,14 @@
 #include "asio/HostPipe.h"
 #include "asio/HostUiThread.h"
 #include "filters/VSTPluginCommand.h"
+#include "runtime/lifetime/ScopeExit.h"
 #include "services/logging/Logging.h"
 #include "services/security/ConfigFileReference.h"
 #include "vst/FaultQuarantine.h"
 #include "vst/PluginCallGuard.h"
-#include "vst/InstanceBringUp.h"
+#include "vst/PluginOpening.h"
 #include "vst/PluginUiThread.h"
 #include "vst/VSTPluginInstance.h"
-#include "vst/VSTPluginLibrary.h"
 #include "vst/winehost/EditWire.h"
 
 namespace eapo::asio
@@ -202,28 +202,87 @@ namespace
 		return payload && sendFrame(pipe, status, *payload, timeoutMs);
 	}
 
-	class EditPlugin
+	class EditPlugin : public std::enable_shared_from_this<EditPlugin>
 	{
 	public:
-		explicit EditPlugin(const std::wstring& fileName) : fileName(fileName) {}
-		~EditPlugin() { close(); }
+		EditPlugin(const std::wstring& fileName, HostUiThread* ui, ULONGLONG deadline)
+			: deadline(deadline), fileName(fileName), ui(ui) {}
 
-		// Every call into the plug-in runs on the thread that shows editors,
-		// with its guard there. Without a runner that is this thread.
+		// audit #711 TD-215: a plug-in can block the UI thread past the request
+		// deadline (aBlockedInputLosesOnlyItsSession). Only owned inputs and
+		// results may cross this boundary.
 		template<class Call>
-		bool guarded(const wchar_t* step, const Call& call)
+		auto onUi(Call call, const wchar_t* step = nullptr)
 		{
-			bool returned = false;
-			const bool accepted = PluginUiThread::run([&] {
-				if (panelFailed())
+			using Result = std::optional<decltype(call(*this))>;
+			auto answer = std::make_shared<Result>();
+			auto work = [self = shared_from_this(), answer, step, call = std::move(call)] {
+				if (!step)
+				{
+					answer->emplace(call(*self));
 					return;
-				const PluginCallResult result = pluginCallGuarded(call);
-				if (result)
-					returned = true;
-				else
-					abandon(step, result.exceptionCode);
+				}
+				if (self->panelFailed())
+					return;
+				const auto result = pluginCallGuarded([&] { answer->emplace(call(*self)); });
+				if (!result)
+					self->abandon(step, result.exceptionCode);
+			};
+			if (ui == nullptr)
+				PluginUiThread::run(work);
+			else if (!ui->call(work, deadline, [self = shared_from_this()] {
+				if (self->panel)
+				{
+					self->panel->abandon();
+					self->dropAbandonedPanel();
+				}
+				self->leaveInstance();
+			}))
+			{
+				timedOut = true;
+				faultKey.record();
+				LogFStatic(L"VST edit host: %s did not finish on the UI thread before the request deadline",
+					fileName.c_str());
+				return Result{};
+			}
+			return std::move(*answer);
+		}
+
+		template<class Call>
+		auto guarded(const wchar_t* step, Call call)
+		{
+			return onUi(std::move(call), step);
+		}
+
+		bool close()
+		{
+			if (timedOut)
+				return false;
+			if (!instance && !panel)
+				return true;
+			if (panelFailed())
+			{
+				reclaimAfterPanelFault();
+				return true;
+			}
+			if (!closePanel())
+				return false;
+			return onUi([](EditPlugin& plugin) {
+				const bool released = plugin.instance->releasePlugin();
+				plugin.instance.reset();
+				return released;
+			}).value_or(false);
+		}
+
+		void reclaimAfterPanelFault()
+		{
+			if (timedOut || (!panel && !instance))
+				return;
+			onUi([](EditPlugin& plugin) {
+				plugin.dropAbandonedPanel();
+				plugin.leaveInstance();
+				return true;
 			});
-			return accepted && returned;
 		}
 
 		void logFault(const wchar_t* step, unsigned long exceptionCode) const
@@ -246,93 +305,80 @@ namespace
 			leaveInstance();
 		}
 
-		bool close()
-		{
-			if (panelFailed())
-			{
-				reclaimAfterPanelFault();
-				return true;
-			}
-			if (!closePanel())
-				return false;
-			bool released = true;
-			return PluginUiThread::run([&] {
-				if (!instance)
-					return;
-				released = instance->releasePlugin();
-				instance.reset();
-			}) && released;
-		}
-
-		// The panel's idle call or a window message faulted since the session
-		// last looked, or a call did while the panel was open. From then on the
-		// session answers PluginFailed.
 		bool panelFailed() const noexcept { return panelFault.load(std::memory_order_acquire); }
 
-		// The UI thread only closes the windows and raises panelFault, because
-		// the session thread owns the instance. The rest of abandon() is here.
-		void reclaimAfterPanelFault()
+		struct PanelOpening
 		{
-			PluginUiThread::run([&] { dropAbandonedPanel(); });
-			leaveInstance();
-		}
+			PanelSize size;
+			HostPanel::Opening status = HostPanel::Opening::NoWindow;
+		};
 
-		bool openPanel(PanelEnvironment& environment, double scale, PanelSize& size, HostPanel::Opening& opening)
+		std::optional<PanelOpening> openPanel(PanelEnvironment* environment, double scale)
 		{
-			PluginUiThread::run([&] {
-				panel = std::make_unique<HostPanel>(environment, *instance,
-					[this](const wchar_t* step, unsigned long exceptionCode) {
-						faultKey.record();
-						logFault(step, exceptionCode);
-						panelFault.store(true, std::memory_order_release);
+			if (!onUi([environment](EditPlugin& plugin) {
+				plugin.panel = std::make_unique<HostPanel>(*environment, *plugin.instance,
+					[&plugin](const wchar_t* step, unsigned long exceptionCode) {
+						plugin.faultKey.record();
+						plugin.logFault(step, exceptionCode);
+						plugin.panelFault.store(true, std::memory_order_release);
 					});
+				return true;
+			}))
+				return {};
+			auto opening = guarded(L"startEditing", [scale](EditPlugin& plugin) {
+				PanelOpening opened;
+				opened.status = plugin.panel->open(scale, opened.size);
+				return opened;
 			});
-			if (!guarded(L"startEditing", [&] { opening = panel->open(scale, size); }))
-				return false;
-			if (opening != HostPanel::Opening::Opened)
-				PluginUiThread::run([&] { panel.reset(); });
-			return true;
+			if (opening && opening->status != HostPanel::Opening::Opened &&
+				!onUi([](EditPlugin& plugin) { plugin.panel.reset(); return true; }))
+				return {};
+			return opening;
 		}
 
-		// False when the plug-in faulted or could not be left.
 		bool closePanel()
 		{
 			if (!panel)
 				return true;
-			const ULONGLONG deadline = GetTickCount64() + modalLoopEndMs;
+			const ULONGLONG modalDeadline = GetTickCount64() + modalLoopEndMs;
+			enum class Closing { Waiting, Closed, Failed };
 			while (true)
 			{
-				bool waiting = false;
-				bool closed = false;
-				PluginUiThread::run([&] {
+				const auto status = onUi([modalDeadline](EditPlugin& plugin) {
 					const HostUiThread* uiThread = HostUiThread::current();
 					// A menu or message box of the plug-in is up: its code is on
 					// the stack below and returns into the editor.
-					if (!panelFailed() && uiThread != nullptr && uiThread->insideNestedLoop())
+					if (!plugin.panelFailed() && uiThread != nullptr && uiThread->insideNestedLoop())
 					{
-						if (GetTickCount64() < deadline)
+						if (GetTickCount64() < modalDeadline)
 						{
-							panel->endModalLoops();
-							waiting = true;
-							return;
+							plugin.panel->endModalLoops();
+							return Closing::Waiting;
 						}
 						LogFStatic(L"VST edit host: %s stayed in a message loop, so its editor was abandoned",
-							fileName.c_str());
-						panel->abandon();
-						panelFault.store(true, std::memory_order_release);
-						dropAbandonedPanel();
-						leaveInstance();
-						return;
+							plugin.fileName.c_str());
+						plugin.panel->abandon();
+						plugin.panelFault.store(true, std::memory_order_release);
+						plugin.dropAbandonedPanel();
+						plugin.leaveInstance();
+						return Closing::Failed;
 					}
-					closed = guarded(L"stopEditing", [&] { panel->close(); });
-					panel.reset();
+					const bool closed = plugin.guarded(L"stopEditing", [](EditPlugin& target) {
+						target.panel->close();
+						return true;
+					}).value_or(false);
+					plugin.panel.reset();
+					return closed ? Closing::Closed : Closing::Failed;
 				});
-				if (!waiting)
-					return closed;
+				if (status != Closing::Waiting)
+					return status == Closing::Closed;
 				Sleep(panelCaptureIntervalMs);
 			}
 		}
 
+		ULONGLONG deadline;
+		bool timedOut = false;
+		VSTPluginCommand command;
 		::vst::FaultKey faultKey;
 		VSTPluginInstancePtr instance;
 		std::shared_ptr<VSTPluginInstance::ProcessingWorkspace> workspace;
@@ -357,7 +403,8 @@ namespace
 				*workspace = {};
 		}
 
-		const std::wstring& fileName;
+		const std::wstring fileName;
+		HostUiThread* ui;
 		std::atomic<bool> panelFault{false};
 	};
 
@@ -365,19 +412,28 @@ namespace
 	{
 	public:
 		EditSession(HANDLE pipe, const HostEditOptions& options, const std::atomic<bool>& serverStopping)
-			: pipe(pipe), options_(options), serverStopping_(serverStopping), plugin(pluginFileName) {}
+			: pipe(pipe), options_(options), serverStopping_(serverStopping) {}
 
 		bool awaitingHello() const { return !helloCompleted; }
-		bool closing() const { return closeRequested; }
-		void finish() { plugin.close(); }
+		bool closing() const { return closeRequested || (plugin && plugin->timedOut); }
+		void finish()
+		{
+			if (plugin && !plugin->timedOut)
+			{
+				plugin->deadline = GetTickCount64() + options_.frameTimeoutMs;
+				plugin->close();
+			}
+		}
 
-		void dispatch(RequestKind kind, std::span<const uint8_t> payload)
+		void dispatch(RequestKind kind, std::span<const uint8_t> payload, ULONGLONG frameDeadline)
 		{
 			try
 			{
-				if (plugin.panelFailed() && kind != RequestKind::Close)
+				if (plugin)
+					plugin->deadline = frameDeadline;
+				if (plugin && plugin->panelFailed() && kind != RequestKind::Close)
 				{
-					plugin.reclaimAfterPanelFault();
+					plugin->reclaimAfterPanelFault();
 					callFailed();
 					return;
 				}
@@ -392,7 +448,7 @@ namespace
 					else
 						closeRequested = true;
 					break;
-				case RequestKind::Open: handleOpen(payload); break;
+				case RequestKind::Open: handleOpen(payload, frameDeadline); break;
 				case RequestKind::List: handleList(payload); break;
 				case RequestKind::Set: handleSet(payload); break;
 				case RequestKind::Read: handleRead(payload); break;
@@ -441,10 +497,9 @@ namespace
 				closeRequested = true;
 		}
 
-		void handleOpen(std::span<const uint8_t> payload)
+		void handleOpen(std::span<const uint8_t> payload, ULONGLONG frameDeadline)
 		{
-			auto& instance = plugin.instance;
-			if (!helloCompleted || instance)
+			if (!helloCompleted || (plugin && plugin->instance))
 			{
 				sendFailure(pipe, ReplyStatus::BadRequest, L"The edit session cannot open another plug-in.", options_.frameTimeoutMs);
 				return;
@@ -465,45 +520,47 @@ namespace
 				sendFailure(pipe, ReplyStatus::BadRequest, L"The VSTPlugin command is invalid.", options_.frameTimeoutMs);
 				return;
 			}
-			EditPlugin opening(pluginFileName);
-			const auto file = ConfigFileReference::library(L"", candidateCommand.libraryPath, L"");
-			opening.faultKey = ::vst::FaultKey(file.path, candidateCommand.chunkData, candidateCommand.paramMap);
-			VSTPluginLibrary::LoadResult loaded;
-			if (!file || opening.faultKey.quarantined() || !opening.guarded(L"load", [&] {
-				loaded = VSTPluginLibrary::load(candidateCommand.libraryPath, &file.path);
-			}) || !loaded.succeeded())
+			auto opening = std::make_shared<EditPlugin>(pluginFileName, options_.uiThread, frameDeadline);
+			SCOPE_EXIT { if (opening) opening->close(); };
+			opening->command = std::move(candidateCommand);
+			const auto& command = opening->command;
+			const auto file = std::make_shared<ConfigFileReference::Target>(
+				ConfigFileReference::library(L"", command.libraryPath, L""));
+			opening->faultKey = ::vst::FaultKey(file->path, command.chunkData, command.paramMap);
+			std::optional<::vst::PluginLoad> loaded;
+			if (*file)
+				loaded = opening->onUi([file](EditPlugin& target) {
+					return ::vst::loadPlugin(target.command.libraryPath, file->path,
+						{target.command.chunkData, target.command.paramMap});
+				});
+			if (!loaded || !loaded->succeeded())
 			{
-				if (loaded.faulted)
-					opening.faultKey.record();
 				sendFailure(pipe, ReplyStatus::PluginFailed, L"The plug-in library could not be loaded.", options_.frameTimeoutMs);
 				return;
 			}
-			auto& candidate = opening.instance;
-			if (!opening.guarded(L"create", [&] {
-				candidate = VSTPluginInstance::create(loaded.library, VSTPluginInstance::ProcessLevel::User, opening.faultKey);
-			}) || !candidate)
-			{
-				sendFailure(pipe, ReplyStatus::PluginFailed, L"The plug-in instance could not be initialized.", options_.frameTimeoutMs);
-				return;
-			}
-			VSTPluginInstance::NegotiationRequest negotiation;
-			negotiation.channelCount = static_cast<int>(request->channels);
-			negotiation.stereoInput = candidateCommand.stereoInput;
-			if (candidateCommand.hasBusContract)
-				negotiation.contract = candidateCommand.busContract;
-			opening.workspace = std::make_shared<VSTPluginInstance::ProcessingWorkspace>();
-			const ::vst::ProcessingSetup setup{static_cast<float>(request->sampleRate), editBlockFrames,
-				VSTPluginInstance::InputWidth::Float, opening.workspace, [&] {
-					return candidate->writeToEffect(candidateCommand.chunkData, candidateCommand.paramMap);
-				}};
-			::vst::BringUpResult result;
-			if (!PluginUiThread::run([&] {
-				result = ::vst::bringUpInstance(*candidate, {true, &negotiation, &setup});
-			}))
+			const auto broughtUp = opening->onUi([library = loaded->library, channels = request->channels,
+				rate = request->sampleRate](EditPlugin& target) {
+				VSTPluginInstance::NegotiationRequest negotiation;
+				negotiation.channelCount = static_cast<int>(channels);
+				negotiation.stereoInput = target.command.stereoInput;
+				if (target.command.hasBusContract)
+					negotiation.contract = target.command.busContract;
+				target.workspace = std::make_shared<VSTPluginInstance::ProcessingWorkspace>();
+				const ::vst::ProcessingSetup setup{static_cast<float>(rate), editBlockFrames,
+					VSTPluginInstance::InputWidth::Float, target.workspace, [&target](VSTPluginInstance& restored) {
+						return restored.writeToEffect(target.command.chunkData, target.command.paramMap);
+					}};
+				auto opened = ::vst::openInstance(library, target.faultKey, VSTPluginInstance::ProcessLevel::User,
+					{true, &negotiation, &setup});
+				target.instance = std::move(opened.instance);
+				return opened.result;
+			});
+			if (!broughtUp)
 			{
 				callFailed();
 				return;
 			}
+			const auto& result = *broughtUp;
 			if (!result)
 			{
 				using Step = ::vst::BringUpStep;
@@ -524,60 +581,56 @@ namespace
 					step = L"restore";
 					message = L"The plug-in refused its saved state.";
 				}
-				if (result.containedByInstance)
-					opening.faultKey.record();
-				if (result.containedByInstance && candidate->setupFault().result)
+				if (result.containedByInstance && opening->instance->setupFault().result)
 				{
 					// Preserve the code the session's SEH guard reports for an
 					// MSVC C++ throw (EH_EXCEPTION_NUMBER in ehdata_values.h).
 					constexpr unsigned long cppExceptionCode = 0xE06D7363;
-					opening.logFault(step, result.failure == ::vst::BringUpFailure::CppException
+					opening->logFault(step, result.failure == ::vst::BringUpFailure::CppException
 						? cppExceptionCode : result.exceptionCode);
 				}
 				sendFailure(pipe, ReplyStatus::PluginFailed, message, options_.frameTimeoutMs);
 				return;
 			}
-			std::wstring name;
-			if (!opening.guarded(L"getName", [&] { name = candidate->getName(); }))
+			const auto name = opening->guarded(L"getName", [](EditPlugin& target) { return target.instance->getName(); });
+			if (!name)
 			{
 				callFailed();
 				return;
 			}
 			const auto reply = eapo::vst::editwire::encodeOpenReply(
-				toWireText(name, maxReplyStringUnits));
+				toWireText(*name, maxReplyStringUnits));
 			if (!reply || !sendFrame(pipe, ReplyStatus::Ok, *reply, options_.frameTimeoutMs))
 			{
 				closeRequested = true;
 				return;
 			}
-			command = std::move(candidateCommand);
-			instance = std::move(candidate);
-			plugin.faultKey = std::move(opening.faultKey);
-			plugin.workspace = std::move(opening.workspace);
+			plugin = std::move(opening);
 		}
 
 		void handleList(std::span<const uint8_t> payload)
 		{
-			auto& instance = plugin.instance;
 			if (!helloCompleted || !eapo::vst::editwire::decodeListRequest(payload))
 			{
 				sendFailure(pipe, ReplyStatus::BadRequest, L"The List request is malformed.", options_.frameTimeoutMs);
 				return;
 			}
-			if (!instance)
+			if (!plugin || !plugin->instance)
 			{
 				sendFailure(pipe, ReplyStatus::NotOpen, L"No plug-in is open.", options_.frameTimeoutMs);
 				return;
 			}
-			std::vector<VSTPluginInstance::ParameterInfo> listed;
-			bool supported = false;
-			if (!plugin.guarded(L"listParameters", [&] {
-				supported = instance->listParameters(listed);
-			}))
+			const auto result = plugin->guarded(L"listParameters", [](EditPlugin& target) {
+				std::vector<VSTPluginInstance::ParameterInfo> listed;
+				const bool supported = target.instance->listParameters(listed);
+				return std::pair(supported, std::move(listed));
+			});
+			if (!result)
 			{
 				callFailed();
 				return;
 			}
+			const auto& [supported, listed] = *result;
 			if (!supported)
 			{
 				sendFailure(pipe, ReplyStatus::Unsupported, L"The plug-in does not expose a parameter list.", options_.frameTimeoutMs);
@@ -618,7 +671,6 @@ namespace
 
 		void handleSet(std::span<const uint8_t> payload)
 		{
-			auto& instance = plugin.instance;
 			if (!helloCompleted)
 			{
 				sendFailure(pipe, ReplyStatus::BadRequest, L"Hello must complete before Set.", options_.frameTimeoutMs);
@@ -630,21 +682,28 @@ namespace
 				sendFailure(pipe, ReplyStatus::BadRequest, L"The Set request is malformed.", options_.frameTimeoutMs);
 				return;
 			}
-			if (!instance)
+			if (!plugin || !plugin->instance)
 			{
 				sendFailure(pipe, ReplyStatus::NotOpen, L"No plug-in is open.", options_.frameTimeoutMs);
 				return;
 			}
-			double actual = 0.0;
-			std::wstring display;
-			bool supported = false;
-			if (!plugin.guarded(L"setParameter", [&] {
-				supported = instance->setParameter(request->id, request->value, actual, display);
-			}))
+			struct Changed
+			{
+				double actual = 0.0;
+				std::wstring display;
+				bool supported = false;
+			};
+			const auto result = plugin->guarded(L"setParameter", [request](EditPlugin& target) {
+				Changed changed;
+				changed.supported = target.instance->setParameter(request->id, request->value, changed.actual, changed.display);
+				return changed;
+			});
+			if (!result)
 			{
 				callFailed();
 				return;
 			}
+			const auto& [actual, display, supported] = *result;
 			if (!supported)
 			{
 				sendFailure(pipe, ReplyStatus::Unsupported, L"The parameter is not writable.", options_.frameTimeoutMs);
@@ -665,26 +724,24 @@ namespace
 
 		void handleRead(std::span<const uint8_t> payload)
 		{
-			auto& instance = plugin.instance;
 			if (!helloCompleted || !eapo::vst::editwire::decodeReadRequest(payload))
 			{
 				sendFailure(pipe, ReplyStatus::BadRequest, L"The Read request is malformed.", options_.frameTimeoutMs);
 				return;
 			}
-			if (!instance)
+			if (!plugin || !plugin->instance)
 			{
 				sendFailure(pipe, ReplyStatus::NotOpen, L"No plug-in is open.", options_.frameTimeoutMs);
 				return;
 			}
-			bool read = false;
-			if (!plugin.guarded(L"readFromEffect", [&] {
-				read = instance->readFromEffect(command.chunkData, command.paramMap);
-			}) || !read)
+			if (!plugin->guarded(L"readFromEffect", [](EditPlugin& target) {
+				return target.instance->readFromEffect(target.command.chunkData, target.command.paramMap);
+			}).value_or(false))
 			{
 				callFailed();
 				return;
 			}
-			const auto reply = eapo::vst::editwire::encodeReadReply(toWireText(command.serialize()));
+			const auto reply = eapo::vst::editwire::encodeReadReply(toWireText(plugin->command.serialize()));
 			if (!reply)
 				sendFailure(pipe, ReplyStatus::PluginFailed, L"The plug-in state is too large.", options_.frameTimeoutMs);
 			else if (!sendFrame(pipe, ReplyStatus::Ok, *reply, options_.frameTimeoutMs))
@@ -697,7 +754,7 @@ namespace
 				sendFailure(pipe, ReplyStatus::BadRequest, L"The Close request is malformed.", options_.frameTimeoutMs);
 			else
 			{
-				if (!plugin.close())
+				if (plugin && !plugin->close())
 				{
 					callFailed();
 					closeRequested = true;
@@ -719,7 +776,7 @@ namespace
 				sendFailure(pipe, ReplyStatus::Unsupported, L"This host cannot show plug-in editors.", options_.frameTimeoutMs);
 			else if (!decoded)
 				sendFailure(pipe, ReplyStatus::BadRequest, L"The panel request is malformed.", options_.frameTimeoutMs);
-			else if (!plugin.instance)
+			else if (!plugin || !plugin->instance)
 				sendFailure(pipe, ReplyStatus::NotOpen, L"No plug-in is open.", options_.frameTimeoutMs);
 			else
 				return false;
@@ -730,7 +787,7 @@ namespace
 		{
 			if (refusePanelRequest(decoded))
 				return true;
-			if (plugin.panel)
+			if (plugin->panel)
 				return false;
 			sendFailure(pipe, ReplyStatus::NotOpen, L"No plug-in editor is open.", options_.frameTimeoutMs);
 			return true;
@@ -741,19 +798,19 @@ namespace
 			const auto request = eapo::vst::editwire::decodePanelOpenRequest(payload);
 			if (refusePanelRequest(request.has_value()))
 				return;
-			if (plugin.panel)
+			if (plugin->panel)
 			{
 				sendFailure(pipe, ReplyStatus::BadRequest, L"The plug-in editor is already open.", options_.frameTimeoutMs);
 				return;
 			}
-			PanelSize size;
-			HostPanel::Opening opening = HostPanel::Opening::NoWindow;
-			if (!plugin.openPanel(*options_.panels, request->scale, size, opening))
+			const auto opened = plugin->openPanel(options_.panels, request->scale);
+			if (!opened)
 			{
 				callFailed();
 				return;
 			}
 			const wchar_t* refusal = nullptr;
+			const auto opening = opened->status;
 			switch (opening)
 			{
 			case HostPanel::Opening::Opened: break;
@@ -770,7 +827,7 @@ namespace
 				return;
 			}
 			panelPainted = false;
-			const auto reply = eapo::vst::editwire::encodePanelOpenReply(size);
+			const auto reply = eapo::vst::editwire::encodePanelOpenReply(opened->size);
 			if (!reply || !sendFrame(pipe, ReplyStatus::Ok, *reply, options_.frameTimeoutMs))
 				closeRequested = true;
 		}
@@ -781,36 +838,41 @@ namespace
 			if (refuseWithoutPanel(request.has_value()))
 				return;
 			const ULONGLONG deadline = GetTickCount64() + request->waitMs;
-			if (!request->inputs.empty() && !plugin.guarded(L"panel input", [&] { plugin.panel->deliver(request->inputs); }))
+			if (!request->inputs.empty() && !plugin->guarded(L"panel input", [inputs = request->inputs](EditPlugin& target) {
+				target.panel->deliver(inputs);
+				return true;
+			}))
 			{
 				callFailed();
 				return;
 			}
-			if (!panelPainted || !request->inputs.empty())
-				awaitPanelPaint(panelPainted ? inputPaintMs : firstPaintMs);
+			if ((!panelPainted || !request->inputs.empty()) && !awaitPanelPaint(panelPainted ? inputPaintMs : firstPaintMs))
+			{
+				callFailed();
+				return;
+			}
 			panelPainted = true;
 
-			PanelExchangeReply exchanged;
+			std::optional<PanelExchangeReply> exchanged;
 			while (true)
 			{
-				bool captured = false;
-				PluginUiThread::run([&] {
-					if (plugin.panelFailed())
-						return;
-					plugin.panel->capture(request->knownFrame, exchanged);
-					captured = true;
+				exchanged = plugin->onUi([knownFrame = request->knownFrame](EditPlugin& target) {
+					PanelExchangeReply picture;
+					if (!target.panelFailed())
+						target.panel->capture(knownFrame, picture);
+					return picture;
 				});
-				if (!captured)
+				if (!exchanged || plugin->panelFailed())
 				{
 					callFailed();
 					return;
 				}
 				const ULONGLONG now = GetTickCount64();
-				if (!exchanged.pixels.empty() || now >= deadline || serverStopping_.load(std::memory_order_acquire))
+				if (!exchanged->pixels.empty() || now >= deadline || serverStopping_.load(std::memory_order_acquire))
 					break;
 				Sleep(static_cast<DWORD>((std::min<ULONGLONG>)(deadline - now, panelCaptureIntervalMs)));
 			}
-			const auto reply = eapo::vst::editwire::encodePanelExchangeReply(exchanged);
+			const auto reply = eapo::vst::editwire::encodePanelExchangeReply(*exchanged);
 			if (!reply)
 				sendFailure(pipe, ReplyStatus::PluginFailed, L"The editor picture is too large.", options_.frameTimeoutMs);
 			else if (!sendFrame(pipe, ReplyStatus::Ok, *reply, options_.frameTimeoutMs))
@@ -820,25 +882,26 @@ namespace
 		// Posted messages are taken before input, and input before painting, so a
 		// capture right after the input would still show the old picture. The
 		// wait is on this thread; the UI thread keeps working.
-		void awaitPanelPaint(ULONGLONG limitMs)
+		bool awaitPanelPaint(ULONGLONG limitMs)
 		{
 			const ULONGLONG deadline = GetTickCount64() + limitMs;
-			bool pending = true;
-			while (pending && !serverStopping_.load(std::memory_order_acquire))
+			while (!serverStopping_.load(std::memory_order_acquire))
 			{
-				PluginUiThread::run([&] { pending = HostPanel::workPending(); });
-				if (GetTickCount64() >= deadline)
-					return;
-				if (pending)
-					Sleep(1);
+				const auto pending = plugin->onUi([](EditPlugin&) { return HostPanel::workPending(); });
+				if (!pending)
+					return false;
+				if (!*pending || GetTickCount64() >= deadline)
+					break;
+				Sleep(1);
 			}
+			return true;
 		}
 
 		void handlePanelClose(std::span<const uint8_t> payload)
 		{
 			if (refuseWithoutPanel(eapo::vst::editwire::decodePanelCloseRequest(payload)))
 				return;
-			if (!plugin.closePanel())
+			if (!plugin->closePanel())
 			{
 				callFailed();
 				return;
@@ -851,13 +914,12 @@ namespace
 		HANDLE pipe;
 		const HostEditOptions& options_;
 		const std::atomic<bool>& serverStopping_;
-		VSTPluginCommand command;
 		bool helloCompleted = false;
 		bool extendedStatus = false;
 		bool closeRequested = false;
 		bool panelPainted = false;
 		std::wstring pluginFileName;
-		EditPlugin plugin;
+		std::shared_ptr<EditPlugin> plugin;
 	};
 
 	class ActivityFinishScope
@@ -985,7 +1047,7 @@ void HostEditServer::serveSession(const std::shared_ptr<SessionControl>& control
 		if (!payload.empty() && !readExact(pipe, payload, frameDeadline))
 			break;
 
-		session.dispatch(static_cast<RequestKind>(header->kindOrStatus), payload);
+		session.dispatch(static_cast<RequestKind>(header->kindOrStatus), payload, frameDeadline);
 	}
 
 	session.finish();

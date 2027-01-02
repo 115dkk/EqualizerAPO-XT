@@ -276,6 +276,8 @@ public:
 	}
 	void deliver(HWND panel, const PanelInput& input, POINT screen) override
 	{
+		if (heldInput)
+			heldInput();
 		HWND target = panel;
 		POINT client = screen;
 		ScreenToClient(target, &client);
@@ -295,6 +297,7 @@ public:
 	}
 
 	std::atomic<HWND> window{nullptr};
+	std::function<void()> heldInput;
 };
 
 // The host's own order: the thread and its runner before the server, and away
@@ -302,11 +305,11 @@ public:
 class PanelHost
 {
 public:
-	explicit PanelHost(test::Harness& harness)
+	explicit PanelHost(test::Harness& harness, uint32_t frameTimeoutMs = HostEditOptions{}.frameTimeoutMs)
 	{
 		harness.require(thread.start(), "the UI thread starts");
 		PluginUiThread::setRunner(&thread);
-		server.emplace(&panels);
+		server.emplace(&panels, frameTimeoutMs, &thread);
 	}
 	~PanelHost()
 	{
@@ -652,6 +655,35 @@ TEST_CASE(HostPanelTests, aSessionThatLeavesInsideTheEditorsModalLoopEndsItFirst
 	harness.expect(panelOutlivedLoop, "the panel stays until the loop below has returned");
 	harness.expect(!IsWindow(window), "and is gone afterwards");
 	closeSession(harness, client);
+}
+
+TEST_CASE(HostPanelTests, aBlockedInputLosesOnlyItsSession)
+{
+	const auto release = makeEvent();
+	std::atomic<bool> inputReturned{false};
+	PanelHost host(harness, 1000);
+	SCOPE_EXIT { SetEvent(release.get()); };
+	const auto path = panelBundle(harness, L"PanelSlowInput.vst3");
+	EditClient client = openPanelFixture(harness, host, path);
+	openPanel(harness, client);
+	const HWND window = host.panels.window;
+	host.thread.call([&] {
+		host.panels.heldInput = [&] {
+			WaitForSingleObject(release.get(), 5000);
+			inputReturned.store(true);
+		};
+	});
+	const Frame reply = request(harness, client, RequestKind::PanelExchange,
+		encodePanelExchangeRequest({0, 0, {{PanelInputType::PointerDown, 180, 110, 0}}}));
+	expectStatus(harness, reply, ReplyStatus::PluginFailed, "a stalled UI call expires with the request");
+	harness.expect(!inputReturned.load(), "the reply arrives while the UI is still blocked");
+	client.close();
+	harness.expect(host.server->waitForSessions(0), "the worker can leave while input is still blocked");
+	SetEvent(release.get());
+	host.thread.call([] {});
+	harness.expect(!IsWindow(window), "the late input abandons the panel on the UI thread");
+	EditClient retry = openFixture(harness, *host.server, path, {}, ReplyStatus::PluginFailed);
+	closeSession(harness, retry);
 }
 
 TEST_CASE(HostPanelTests, anEditorThatNeverLeavesItsModalLoopIsAbandoned)

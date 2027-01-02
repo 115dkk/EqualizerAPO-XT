@@ -54,6 +54,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int)
 	// so both have to be initialized on the thread that shows the editor: the
 	// runner is in place before any stream can open.
 	eapo::asio::HostUiThread uiThread;
+	eapo::asio::HostUiThread* editUi = nullptr;
 	if (arguments.editPipe)
 	{
 		if (uiThread.start())
@@ -65,6 +66,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int)
 				uiThread.call([] {});
 			}
 			PluginUiThread::setRunner(&uiThread);
+			editUi = &uiThread;
 		}
 		else
 			LogFStatic(L"Engine host: the plug-in UI thread could not be started");
@@ -89,6 +91,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int)
 	{
 		eapo::asio::HostEditOptions editOptions;
 		editOptions.endpoint = arguments.endpoint;
+		editOptions.uiThread = editUi;
 		if (winutil::pipes::hostRunsUnderWine())
 			editOptions.panels = &winePanels;
 		editServer.emplace(editOptions, activity);

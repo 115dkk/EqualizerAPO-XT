@@ -6,6 +6,7 @@
 
 #include "asio/HostUiThread.h"
 
+#include <chrono>
 #include <stdexcept>
 #include <system_error>
 #include <utility>
@@ -97,16 +98,34 @@ bool HostUiThread::enqueue(Task task)
 
 bool HostUiThread::call(const std::function<void()>& work)
 {
+	return call(work, 0, {});
+}
+
+bool HostUiThread::call(const std::function<void()>& work, ULONGLONG deadline, std::function<void()> abandon)
+{
 	if (isUiThread())
 	{
 		work();
 		return true;
 	}
 	const auto completion = std::make_shared<Completion>();
+	completion->abandon = std::move(abandon);
 	if (!enqueue({work, completion}))
 		return false;
 	std::unique_lock<std::mutex> lock(completion->mutex);
-	completion->condition.wait(lock, [&] { return completion->done; });
+	const auto done = [&] { return completion->done; };
+	if (deadline != 0)
+	{
+		const ULONGLONG now = GetTickCount64();
+		const auto remaining = std::chrono::milliseconds(deadline > now ? deadline - now : 0);
+		if (!completion->condition.wait_for(lock, remaining, done))
+		{
+			completion->expired = true;
+			return false;
+		}
+	}
+	else
+		completion->condition.wait(lock, done);
 	if (completion->error)
 		std::rethrow_exception(completion->error);
 	return true;
@@ -138,14 +157,19 @@ bool HostUiThread::runNext()
 		queued_.pop_front();
 	}
 	std::exception_ptr error;
+	bool expired = false;
+	if (task.completion)
+	{
+		std::lock_guard<std::mutex> lock(task.completion->mutex);
+		expired = task.completion->expired;
+	}
 	++workDepth_;
 	// Guarded apart from the dispatch around it: a fault that unwound past
 	// this function would leave the caller waiting for its completion.
 	const PluginCallResult result = pluginCallGuarded([&] {
-		try { task.work(); }
+		try { if (!expired) task.work(); }
 		catch (...) { error = std::current_exception(); }
 	});
-	--workDepth_;
 	if (!result)
 	{
 		LogFStatic(L"Engine host: work on the plug-in UI thread raised 0x%08lX", result.exceptionCode);
@@ -153,13 +177,23 @@ bool HostUiThread::runNext()
 	}
 	if (task.completion)
 	{
-		std::lock_guard<std::mutex> lock(task.completion->mutex);
-		task.completion->error = error;
-		task.completion->done = true;
-		task.completion->condition.notify_one();
+		std::unique_lock lock(task.completion->mutex);
+		if (task.completion->expired)
+		{
+			lock.unlock();
+			if (task.completion->abandon)
+				task.completion->abandon();
+		}
+		else
+		{
+			task.completion->error = error;
+			task.completion->done = true;
+			task.completion->condition.notify_one();
+		}
 	}
 	else if (error && result)
 		LogFStatic(L"Engine host: posted work on the plug-in UI thread threw an exception");
+	--workDepth_;
 	return true;
 }
 

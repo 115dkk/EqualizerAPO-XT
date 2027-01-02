@@ -21,6 +21,7 @@
 namespace eapo::asio
 {
 	struct PanelEnvironment;
+	class HostUiThread;
 
 	struct HostEditOptions
 	{
@@ -29,6 +30,7 @@ namespace eapo::asio
 		uint32_t idleTimeoutMs = 10 * 60 * 1000;
 		// Not owned. Null for a host that shows no plug-in editors.
 		PanelEnvironment* panels = nullptr;
+		HostUiThread* uiThread = nullptr;
 	};
 
 	class HostEditServer
