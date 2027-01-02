@@ -63,6 +63,9 @@ namespace eapo::vst::editwire
 
 	inline constexpr double minPanelScale = 0.5;
 	inline constexpr double maxPanelScale = 4.0;
+	// PanelOpen reports the size the editor asked for, which can be more than a
+	// picture holds: the client then opens it again at a smaller scale.
+	inline constexpr uint32_t maxPanelSide = 8192;
 	// A whole canvas of this size fits maxEditPayload.
 	inline constexpr uint32_t maxPanelCanvasWidth = 4096;
 	inline constexpr uint32_t maxPanelCanvasHeight = 4000;
@@ -418,6 +421,12 @@ namespace eapo::vst::editwire
 		}
 	}
 
+	inline bool validPanelSide(uint32_t value) noexcept
+	{
+		return value >= 1 && value <= maxPanelSide;
+	}
+
+	// Whether a picture holds all of it.
 	inline bool validPanelSize(PanelSize size) noexcept
 	{
 		return size.width >= 1 && size.width <= maxPanelCanvasWidth
@@ -712,7 +721,7 @@ namespace eapo::vst::editwire
 
 	inline std::optional<std::vector<uint8_t>> encodePanelOpenReply(const PanelSize& size) noexcept
 	{
-		if (!validPanelSize(size))
+		if (!validPanelSide(size.width) || !validPanelSide(size.height))
 			return std::nullopt;
 		return detail::encodeNoThrow([&](detail::Writer& writer) {
 			return writer.putU32(size.width) && writer.putU32(size.height);
@@ -725,7 +734,7 @@ namespace eapo::vst::editwire
 			detail::Reader reader(payload);
 			PanelSize size;
 			if (!reader.getU32(size.width) || !reader.getU32(size.height) || !reader.empty()
-				|| !validPanelSize(size))
+				|| !validPanelSide(size.width) || !validPanelSide(size.height))
 				return std::nullopt;
 			return size;
 		});

@@ -411,10 +411,10 @@ namespace
 			: pipe(pipe), options_(options), serverStopping_(serverStopping) {}
 
 		bool awaitingHello() const { return !helloCompleted; }
-		bool closing() const { return closeRequested || (plugin && plugin->timedOut); }
+		bool closing() const { return closeRequested; }
 		void finish()
 		{
-			if (plugin && !plugin->timedOut)
+			if (plugin)
 			{
 				plugin->deadline = GetTickCount64() + options_.frameTimeoutMs;
 				plugin->close();
@@ -425,6 +425,10 @@ namespace
 		{
 			try
 			{
+				// A plug-in that ran out of time belongs to the UI thread alone. The
+				// client still closes its session and waits for the answer.
+				if (plugin && plugin->timedOut)
+					plugin.reset();
 				if (kind == RequestKind::Open || kind == RequestKind::PanelOpen)
 					frameDeadline = frameDeadline - options_.frameTimeoutMs + openTimeoutMs;
 				if (plugin)
@@ -824,7 +828,6 @@ namespace
 			case HostPanel::Opening::NoEditor: refusal = L"The plug-in has no editor of its own."; break;
 			case HostPanel::Opening::AnotherPanelOpen: refusal = L"Another plug-in editor is open."; break;
 			case HostPanel::Opening::NoWindow: refusal = L"This host cannot show plug-in editors."; break;
-			case HostPanel::Opening::TooLarge: refusal = L"The plug-in editor is too large to capture."; break;
 			}
 			if (refusal != nullptr)
 			{

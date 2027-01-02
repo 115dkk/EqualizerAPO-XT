@@ -15,7 +15,7 @@
 #include "VstEditorPanel.h"
 #include "VstForeignRuntime.h"
 #include "VstParameterPanel.h"
-#include "vst/winehost/EditRecovery.h"
+#include "EditRecovery.h"
 #include "phone/AndroidVstHostEdit.h"
 #include "services/logging/Logging.h"
 #include "vst/isolated/EditSession.h"

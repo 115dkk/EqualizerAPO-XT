@@ -221,6 +221,13 @@ BridgeReply EditRecovery::openPanel(double& scale, Fit fit, editwire::PanelSize&
 	}
 	if (!decoded)
 		return windowsFailure(u"The plug-in host returned an invalid editor size.");
+	// audit #711 TD-199: a picture would hold only a part of this editor.
+	if (!editwire::validPanelSize(*decoded))
+	{
+		releasePanel();
+		return {static_cast<uint32_t>(ReplyStatus::Unsupported),
+			editwire::encodeFailure(u"The plug-in editor is too large to show.").value_or(std::vector<uint8_t>())};
+	}
 	size = *decoded;
 	return reply;
 }

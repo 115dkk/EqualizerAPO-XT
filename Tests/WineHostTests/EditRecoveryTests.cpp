@@ -3,7 +3,7 @@
 	SPDX-License-Identifier: GPL-2.0-or-later
 */
 #include "../TestHarness.h"
-#include "vst/winehost/EditRecovery.h"
+#include "Editor/widgets/cards/EditRecovery.h"
 
 namespace
 {
@@ -73,5 +73,39 @@ TEST_CASE(WineHostTests, editRecoveryReplaysOnlyUnstoredValuesAndResumesOnce)
 	edit.exchanged();
 	harness.expect(hasStatus(edit.showPanel(scale, fit, size, lost), ReplyStatus::Ok) && next == 6,
 		"a successful exchange permits another recovery");
+}
+
+TEST_CASE(WineHostTests, editorTooLargeForAPictureOpensSmallerOrNotAtAll)
+{
+	PanelSize atFullScale{5000, 2000};
+	PanelSize atHalfScale{2500, 1000};
+	int shown = 0;
+	EditHost host;
+	host.open = [](const std::wstring&, const std::wstring&) { return BridgeReply{0, {1, 0, 0, 0, 0, 0, 0, 0}}; };
+	host.list = [](uint64_t) { return BridgeReply{0, *encodeListReply({})}; };
+	host.close = [](uint64_t) {};
+	host.panelOpen = [&](uint64_t, double scale) {
+		++shown;
+		return BridgeReply{0, *encodePanelOpenReply(scale == 1 ? atFullScale : atHalfScale)};
+	};
+	host.panelClose = [&](uint64_t) { --shown; };
+	EditRecovery edit(std::move(host), L"a.dll", [] { return false; });
+	SavedState state;
+	std::vector<Parameter> parameters;
+	harness.require(hasStatus(edit.load(state, parameters, false), ReplyStatus::Ok), "the session opens");
+	const auto fit = [](PanelSize, double scale) { return scale > 0.5 ? std::optional(0.5) : std::nullopt; };
+
+	double scale = 1;
+	PanelSize size;
+	harness.expect(hasStatus(edit.showPanel(scale, fit, size), ReplyStatus::Ok) && scale == 0.5 && size.width == 2500,
+		"an editor over the picture size opens at the scale that fits");
+	harness.expectEqual(shown, 1, "one panel stays open");
+	edit.closePanel();
+
+	atHalfScale = atFullScale;
+	scale = 1;
+	harness.expect(hasStatus(edit.showPanel(scale, fit, size), ReplyStatus::Unsupported),
+		"one that ignores the scale is refused, not shown in part");
+	harness.expectEqual(shown, 0, "and its panel is closed");
 }
 }

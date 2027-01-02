@@ -4,7 +4,7 @@
 */
 #pragma once
 
-#include "EditBridgeReply.h"
+#include "vst/winehost/EditBridgeReply.h"
 
 #include <functional>
 #include <map>

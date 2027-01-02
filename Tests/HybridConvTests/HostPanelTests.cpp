@@ -391,8 +391,8 @@ struct ClientCanvas
 	{
 		if (x >= width || y >= height)
 			return false;
-		const uint8_t* pixel = pixels.data() + (static_cast<size_t>(y) * width + x) * 4;
-		return pixel[0] == blue && pixel[1] == green && pixel[2] == red && pixel[3] == 255;
+		const size_t at = (static_cast<size_t>(y) * width + x) * 4;
+		return pixels[at] == blue && pixels[at + 1] == green && pixels[at + 2] == red && pixels[at + 3] == 255;
 	}
 
 	uint32_t width = 0;
@@ -693,8 +693,10 @@ TEST_CASE(HostPanelTests, aBlockedInputLosesOnlyItsSession)
 	expectStatus(harness, request(harness, queued, RequestKind::Read, encodeReadRequest()),
 		ReplyStatus::PluginFailed, "a request waiting behind another session also expires");
 	harness.expect(!inputReturned.load(), "the reply arrives while the UI is still blocked");
-	client.close();
-	queued.close();
+	expectStatus(harness, request(harness, client, RequestKind::PanelClose, encodePanelCloseRequest()),
+		ReplyStatus::NotOpen, "the session goes on answering without its plug-in");
+	closeSession(harness, client);
+	closeSession(harness, queued);
 	harness.expect(host.server->waitForSessions(0), "the worker can leave while input is still blocked");
 	SetEvent(release.get());
 	host.thread.call([] {});

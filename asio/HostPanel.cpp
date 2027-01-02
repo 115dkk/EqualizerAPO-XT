@@ -23,6 +23,7 @@ namespace
 {
 	using vst::editwire::maxPanelCanvasHeight;
 	using vst::editwire::maxPanelCanvasWidth;
+	using vst::editwire::maxPanelSide;
 	using vst::editwire::PanelExchangeReply;
 	using vst::editwire::PanelInput;
 	using vst::editwire::PanelSize;
@@ -179,11 +180,7 @@ HostPanel::Opening HostPanel::open(double scale, PanelSize& size)
 		takeDown();
 		return Opening::NoEditor;
 	}
-	if (!setEditorSize(width, height))
-	{
-		close();
-		return Opening::TooLarge;
-	}
+	setEditorSize(width, height);
 	instance_.setSizeWindowFunc([this](int newWidth, int newHeight) { setEditorSize(newWidth, newHeight); });
 	instance_.setAutomateFunc([edits = edits_] { edits->fetch_add(1, std::memory_order_relaxed); });
 	SetTimer(window_.get(), idleTimer, idleIntervalMs, nullptr);
@@ -192,11 +189,6 @@ HostPanel::Opening HostPanel::open(double scale, PanelSize& size)
 	GetClientRect(window_.get(), &client);
 	size.width = static_cast<uint32_t>(client.right);
 	size.height = static_cast<uint32_t>(client.bottom);
-	if (!validPanelSize(size))
-	{
-		close();
-		return Opening::NoWindow;
-	}
 	return Opening::Opened;
 }
 
@@ -217,14 +209,12 @@ SIZE HostPanel::physicalSize(int logicalWidth, int logicalHeight) const noexcept
 	return {std::lround(logicalWidth * scale_), std::lround(logicalHeight * scale_)};
 }
 
-bool HostPanel::setEditorSize(int logicalWidth, int logicalHeight)
+void HostPanel::setEditorSize(int logicalWidth, int logicalHeight)
 {
 	const SIZE size = physicalSize(logicalWidth, logicalHeight);
-	if (!vst::editwire::validPanelSize({static_cast<uint32_t>(size.cx), static_cast<uint32_t>(size.cy)}))
-		return false;
-	SetWindowPos(window_.get(), nullptr, 0, 0, size.cx, size.cy,
+	SetWindowPos(window_.get(), nullptr, 0, 0,
+		std::clamp<int>(size.cx, 1, maxPanelSide), std::clamp<int>(size.cy, 1, maxPanelSide),
 		SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
-	return true;
 }
 
 void HostPanel::deliver(std::span<const PanelInput> inputs)

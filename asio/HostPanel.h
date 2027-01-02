@@ -47,7 +47,7 @@ namespace eapo::asio
 	class HostPanel
 	{
 	public:
-		enum class Opening { Opened, NoEditor, AnotherPanelOpen, NoWindow, TooLarge };
+		enum class Opening { Opened, NoEditor, AnotherPanelOpen, NoWindow };
 		// Reports a fault that no caller sees: one raised by the idle call or by
 		// a window message. The panel is abandoned already.
 		using FaultSink = std::function<void(const wchar_t* step, unsigned long code)>;
@@ -101,7 +101,7 @@ namespace eapo::asio
 		void fail(const wchar_t* step, unsigned long code);
 		void detachFromPlugin() noexcept;
 		void takeDown() noexcept;
-		bool setEditorSize(int logicalWidth, int logicalHeight);
+		void setEditorSize(int logicalWidth, int logicalHeight);
 		SIZE physicalSize(int logicalWidth, int logicalHeight) const noexcept;
 		void drawWindow(HWND window, const RECT& source, POINT target);
 
