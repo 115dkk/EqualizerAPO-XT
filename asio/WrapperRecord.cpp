@@ -95,6 +95,18 @@ namespace eapo::asio
 			return (std::min)(value, 100u);
 		}
 
+		// One second exceeds ASIO buffer periods without cutting a legitimate
+		// wait. In-process tests can set longer budgets without parsing a record.
+		uint32_t boundedDeadlineUs(unsigned long value) noexcept
+		{
+			return (std::min)(value, 1000000ul);
+		}
+
+		uint32_t boundedReadyTimeoutMs(unsigned long value) noexcept
+		{
+			return (std::min)(value, 60000ul);
+		}
+
 		void applyRegistryValueToRecord(WrapperRecord& record, EntryOptionFieldId id, uint32_t value)
 		{
 			switch (id)
@@ -168,12 +180,8 @@ namespace eapo::asio
 				else if (field.id == EntryOptionFieldId::allowResampling)
 					applyRegistryValueToRecord(record, field.id, readDwordOr(registry, key, deviceSampleRateValue, 0));
 			}
-			// audit #669 TD-142: a one-period limit needs the stream format,
-			// unknown here. One second exceeds ASIO host buffer periods without
-			// cutting a legitimate wait. Explicit deadlines set in code (including
-			// the tests' 20 seconds) do not pass through the registry record.
-			record.options.deadlineUs = (std::min)(readDwordOr(registry, key, deadlineValue, defaults.deadlineUs), 1000000ul);
-			record.options.readyTimeoutMs = readDwordOr(registry, key, readyTimeoutValue, defaults.readyTimeoutMs);
+			record.options.deadlineUs = boundedDeadlineUs(readDwordOr(registry, key, deadlineValue, defaults.deadlineUs));
+			record.options.readyTimeoutMs = boundedReadyTimeoutMs(readDwordOr(registry, key, readyTimeoutValue, defaults.readyTimeoutMs));
 			record.options.lingerMs = readDwordOr(registry, key, lingerValue, defaults.lingerMs);
 			record.targetKind = readDwordOr(registry, key, targetKindValue, 0) == 1 ? TargetKind::WasapiExclusive : TargetKind::AsioDriver;
 			record.renderEndpoint = registry.valueExists(key, renderEndpointValue) ? registry.readValue(key, renderEndpointValue) : L"";
@@ -222,6 +230,16 @@ namespace eapo::asio
 
 		bool parseEntryOptionText(StreamOptions& options, const std::wstring& key, const std::wstring& value)
 		{
+			if (key == L"deadline")
+			{
+				options.deadlineUs = boundedDeadlineUs(std::wcstoul(value.c_str(), nullptr, 10));
+				return true;
+			}
+			if (key == L"ready")
+			{
+				options.readyTimeoutMs = boundedReadyTimeoutMs(std::wcstoul(value.c_str(), nullptr, 10));
+				return true;
+			}
 			for (const EntryOptionField& field : entryOptionFields)
 			{
 				if (field.textKey != nullptr && key == field.textKey)

@@ -281,6 +281,28 @@ namespace
 		harness.expectFalse(record.options.inputReserve, "a record without InputReserve has no reserve");
 	}
 
+	TEST_CASE(DeviceRecordTests, testStreamWaitLimits)
+	{
+		test::FakeRegistry registry;
+		const auto clsid = AsioRegistration::wrapperClsidFor(toppingClsid);
+		const auto key = eapo::asio::WrapperRecords::recordKey(clsid);
+		registry.seedKey(key);
+		registry.seedString(key, L"TargetClsid", toppingClsid);
+		eapo::asio::WrapperRecord record;
+		harness.require(eapo::asio::WrapperRecords::read(registry, clsid, record), "read a record without a ready timeout");
+		harness.expectEqual(record.options.readyTimeoutMs, 20000u, "a cold start gets twenty seconds by default");
+		registry.writeDWORDValue(key, L"ReadyTimeoutMs", 0xfffffffful);
+		harness.require(eapo::asio::WrapperRecords::read(registry, clsid, record), "read an excessive ready timeout");
+		harness.expectEqual(record.options.readyTimeoutMs, 60000u, "the registry cannot make the host wait indefinitely");
+		harness.expectEqual(registry.readDWORDValue(key, L"ReadyTimeoutMs"), 0xfffffffful, "reading preserves the stored timeout");
+
+		eapo::asio::StreamOptions text;
+		harness.expect(eapo::asio::WrapperRecords::parseEntryOptionText(text, L"ready", L"60001"), "the factory accepts ready");
+		harness.expectEqual(text.readyTimeoutMs, 60000u, "the text timeout stops at one minute");
+		harness.expect(eapo::asio::WrapperRecords::parseEntryOptionText(text, L"deadline", L"1000001"), "the factory accepts deadline");
+		harness.expectEqual(text.deadlineUs, 1000000u, "the text deadline stops at one second");
+	}
+
 	TEST_CASE(DeviceRecordTests, testApplyingAndReinstallingAnEndpointAsioEntryKeepHandSetTimingValues)
 	{
 		test::FakeRegistry registry;
