@@ -44,7 +44,7 @@ int serveHostPipe(HostPipe kind, const std::wstring& name, std::atomic<bool>& st
 	if (!next)
 		return 2;
 
-	while (control || !stopping.load(std::memory_order_acquire))
+	while (true)
 	{
 		auto pipe = std::move(next);
 		winutil::UniqueHandle event(CreateEventW(nullptr, TRUE, FALSE, nullptr));
@@ -64,7 +64,7 @@ int serveHostPipe(HostPipe kind, const std::wstring& name, std::atomic<bool>& st
 		while (connectError == ERROR_IO_PENDING)
 		{
 			DWORD transferred = 0;
-			const DWORD waited = WaitForSingleObject(event.get(), control ? 1000 : 250);
+			const DWORD waited = WaitForSingleObject(event.get(), 250);
 			if (waited == WAIT_OBJECT_0)
 			{
 				connected = GetOverlappedResult(pipe.get(), &overlapped, &transferred, FALSE) != FALSE;
@@ -89,8 +89,6 @@ int serveHostPipe(HostPipe kind, const std::wstring& name, std::atomic<bool>& st
 		// Keep the name owned before either the client or a worker can release this instance.
 		if (!stopping.load(std::memory_order_acquire))
 			next = createInstance(false);
-		if (!control && !next)
-			return stopping.load(std::memory_order_acquire) ? 0 : 2;
 		if (connected)
 		{
 			std::wstring refusal;
@@ -111,6 +109,5 @@ int serveHostPipe(HostPipe kind, const std::wstring& name, std::atomic<bool>& st
 		if (!next)
 			return 2;
 	}
-	return 0;
 }
 }
