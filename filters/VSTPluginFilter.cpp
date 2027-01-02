@@ -125,9 +125,9 @@ std::vector<std::wstring> VSTPluginFilter::initialize(float sampleRate, unsigned
 		faultKey = vst::FaultKey(ConfigFileReference::library(L"", libPath, L"").path, chunkData, paramMap);
 	// With the reload option on, a fault while processing must not mark the
 	// key: the audio thread then sets a flag only this filter holds. A key
-	// already marked (a bring-up fault, or a processing fault from before the
-	// option was turned on) still keeps the plug-in off.
-	const bool keyFaulted = reloadAfterProcessingFault && faultKey.quarantined();
+	// already marked (a bring-up or teardown fault, or a processing fault from
+	// before the option was turned on) still keeps the plug-in off.
+	const bool keyFaulted = faultKey.quarantined();
 	processFault = reloadAfterProcessingFault ? std::make_shared<std::atomic_bool>(false)
 		: faultKey.acquireProcessingFlag();
 	if (keyFaulted || processFault->load(std::memory_order_relaxed))
@@ -274,7 +274,7 @@ bool VSTPluginFilter::createFirstInstance(InitContext& context, const std::vecto
 {
 	try
 	{
-		context.firstEffect = VSTPluginInstance::create(library, VSTPluginInstance::ProcessLevel::Realtime);
+		context.firstEffect = VSTPluginInstance::create(library, VSTPluginInstance::ProcessLevel::Realtime, faultKey);
 	}
 	catch (const std::bad_alloc&)
 	{
@@ -401,7 +401,7 @@ bool VSTPluginFilter::createRemainingInstances(InitContext& context, const std::
 	{
 		try
 		{
-			effects.push_back(VSTPluginInstance::create(library, VSTPluginInstance::ProcessLevel::Realtime));
+			effects.push_back(VSTPluginInstance::create(library, VSTPluginInstance::ProcessLevel::Realtime, faultKey));
 		}
 		catch (const std::bad_alloc&)
 		{

@@ -80,6 +80,12 @@ constexpr wchar_t faultInitDll[] = L"FaultInitDll.vst3";
 constexpr wchar_t faultGetPluginFactory[] = L"FaultGetPluginFactory.vst3";
 constexpr wchar_t faultNegotiation[] = L"FaultNegotiation.vst3";
 constexpr wchar_t faultActive[] = L"FaultActive.vst3";
+constexpr wchar_t faultDeactivate[] = L"FaultDeactivate.vst3";
+constexpr wchar_t faultTerminate[] = L"FaultTerminate.vst3";
+constexpr wchar_t faultRemoved[] = L"FaultRemoved.vst3";
+constexpr wchar_t faultExitDll[] = L"FaultExitDll.vst3";
+// The factory lists no class, so the host refuses the module after InitDll.
+constexpr wchar_t noClassesFaultExitDll[] = L"NoClasses-FaultExitDll.vst3";
 constexpr wchar_t faultPrepare[] = L"FaultPrepare.vst3";
 constexpr wchar_t throwPrepare[] = L"ThrowPrepare.vst3";
 constexpr wchar_t faultLatency[] = L"FaultLatency.vst3";

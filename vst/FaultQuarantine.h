@@ -35,11 +35,16 @@ public:
 	bool empty() const { return path.empty(); }
 	bool quarantined() const;
 	void record() const noexcept;
+	// For a module that died in its own unload code: no state was involved, so
+	// no other state permits a retry.
+	void recordModule() const noexcept;
 	std::shared_ptr<std::atomic_bool> acquireProcessingFlag() const;
 	void releaseProcessingFlag(std::shared_ptr<std::atomic_bool>& flag) const;
 	bool operator<(const FaultKey& other) const;
 
 private:
+	FaultKey moduleOnly() const;
+
 	std::wstring path;
 	uint64_t size = 0;
 	uint64_t lastWrite = 0;

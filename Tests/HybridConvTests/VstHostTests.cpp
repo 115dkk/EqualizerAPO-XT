@@ -96,7 +96,7 @@ protected:
 		return true;
 	}
 
-	InitializeResult customInitialize() override
+	InitializeResult customInitialize(const JudgedPath&) override
 	{
 		++customInitializeCount;
 		return InitializeResult::FunctionsMissing;
@@ -494,6 +494,37 @@ TEST_CASE(VstHostTests, testEngineFaultContainment)
 			"VST2 crash is logged once, with its library path");
 		harness.expectTrue(log.find(library->getLibPath()) != wstring::npos, "VST2 crash log identifies the library");
 	}
+}
+
+// audit #711 TD-181
+TEST_CASE(VstHostTests, aVst2TeardownFaultIsQuarantinedAndNeverRepeated)
+{
+	const wstring path = exeDirectory() + L"\\TeardownVst2Plugin.dll";
+	harness.require(CopyFileW((exeDirectory() + L"\\TestVst2Plugin.dll").c_str(), path.c_str(), FALSE) != FALSE,
+		"the teardown fixture is staged under its own name, because it stays mapped");
+	const auto loaded = VSTPluginLibrary::load(path);
+	harness.require(loaded.succeeded(), "the teardown fixture loads");
+	const auto closes = reinterpret_cast<int (*)()>(GetProcAddress(GetModuleHandleW(path.c_str()), "GetFaultedCloseCount"));
+	harness.require(closes != nullptr, "the VST2 fixture counts close calls after a fault");
+	float gain = 0.25f;
+	for (const wchar_t* mode : {L"suspend", L"close"})
+	{
+		for (const bool applied : {true, false})
+		{
+			VSTPluginFilter filter(loaded.library, encodeChunk({kChunkMagic, kChunkVersion, gain, 0.0f}), {});
+			SetEnvironmentVariableW(L"EAPO_TEST_VST_METADATA", mode);
+			filter.initialize(48000.0f, 1, {L"L", L"R"});
+			SetEnvironmentVariableW(L"EAPO_TEST_VST_METADATA", nullptr);
+			double in = 1.0, left = 0.0, right = 0.0;
+			double* input[] = {&in, &in};
+			double* output[] = {&left, &right};
+			filter.process(output, input, 1);
+			harness.expectNear(left, applied ? gain : 1.0, 0.0,
+				"the state that died on the way out passes audio through from then on");
+		}
+		gain *= 2.0f;
+	}
+	harness.expectEqual(closes(), 0, "an effect that died in suspend is not closed");
 }
 
 TEST_CASE(VstHostTests, testNonFiniteOutputContainment)

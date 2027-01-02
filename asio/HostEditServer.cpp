@@ -253,7 +253,15 @@ namespace
 				reclaimAfterPanelFault();
 				return true;
 			}
-			return closePanel() && (!instance || guarded(L"destroy", [&] { instance.reset(); }));
+			if (!closePanel())
+				return false;
+			bool released = true;
+			return PluginUiThread::run([&] {
+				if (!instance)
+					return;
+				released = instance->releasePlugin();
+				instance.reset();
+			}) && released;
 		}
 
 		// The panel's idle call or a window message faulted since the session
@@ -464,7 +472,7 @@ namespace
 			}
 			auto& candidate = opening.instance;
 			if (!opening.guarded(L"create", [&] {
-				candidate = VSTPluginInstance::create(loaded.library, VSTPluginInstance::ProcessLevel::User);
+				candidate = VSTPluginInstance::create(loaded.library, VSTPluginInstance::ProcessLevel::User, opening.faultKey);
 			}) || !candidate)
 			{
 				sendFailure(pipe, ReplyStatus::PluginFailed, L"The plug-in instance could not be initialized.", options_.frameTimeoutMs);

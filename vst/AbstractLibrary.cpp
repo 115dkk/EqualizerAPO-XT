@@ -111,17 +111,14 @@ AbstractLibrary::InitializeResult AbstractLibrary::initialize(const JudgedPath& 
 			return InitializeResult::LoadingFailed;
 		}
 
-		if (!loadFunctions())
-		{
-			customUninitialize();
-			module.reset();
-			return InitializeResult::FunctionsMissing;
-		}
-
-		const auto res = customInitialize();
+		const auto res = loadFunctions() ? customInitialize(path) : InitializeResult::FunctionsMissing;
 		if (!succeeded(res))
 		{
-			customUninitialize();
+			if (!customUninitialize())
+			{
+				static_cast<void>(module.release());
+				return InitializeResult::PluginFault;
+			}
 			module.reset();
 			return res;
 		}
@@ -134,15 +131,16 @@ AbstractLibrary::InitializeResult AbstractLibrary::initialize(const JudgedPath& 
 	return InitializeResult::AlreadyLoaded;
 }
 
-AbstractLibrary::InitializeResult AbstractLibrary::customInitialize()
+AbstractLibrary::InitializeResult AbstractLibrary::customInitialize(const JudgedPath&)
 {
 	// overwrite if needed
 	return InitializeResult::AlreadyLoaded;
 }
 
-void AbstractLibrary::customUninitialize() noexcept
+bool AbstractLibrary::customUninitialize() noexcept
 {
 	// overwrite if needed
+	return true;
 }
 
 DWORD AbstractLibrary::holdForLoad(HANDLE leaf, winutil::UniqueHandle& held)

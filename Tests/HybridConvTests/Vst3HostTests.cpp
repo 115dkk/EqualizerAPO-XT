@@ -790,6 +790,89 @@ TEST_CASE(Vst3HostTests, aLatencyFaultAfterRestorePassesAudioThroughAndLogsOnce)
 }
 #endif
 
+// audit #711 TD-181: audiodg stops and releases every plug-in of a replaced
+// configuration, and one that dies there must take nothing else with it.
+TEST_CASE(Vst3HostTests, aTeardownFaultLeavesTheEngineAndTheConfigurationUsable)
+{
+	for (const wchar_t* mode : {testvst3::mode::faultDeactivate, testvst3::mode::faultTerminate})
+	{
+		const auto library = loadScenarioLibrary(mode, mode);
+		const auto module = GetModuleHandleW(mode);
+		const auto attempts = reinterpret_cast<unsigned (*)()>(GetProcAddress(module, "GetComponentInitializeCount"));
+		const auto teardowns = reinterpret_cast<int (*)()>(GetProcAddress(module, "GetFaultedTeardownCount"));
+		harness.require(attempts && teardowns, "the VST3 fixture counts initialization and teardown after faults");
+		test::TestDirectory config(L"Vst3Teardown");
+		EngineSetup setup{EngineHost::Test};
+		setup.customPath = config.trackFile(L"teardown.txt");
+		setup.inputChannelCount = setup.realChannelCount = setup.outputChannelCount = 4;
+		setup.maxFrameCount = 4;
+		PluginState state;
+		state.gain = 0.5;
+		std::ofstream(setup.customPath, std::ios::binary) << "VSTPlugin: Library \""
+			<< wintext::toNarrowString(library->getLibPath(), CP_UTF8) << "\" ChunkData "
+			<< wintext::toNarrowString(encodeState(state), CP_UTF8) << "\nCopy: 1=0.5*1 2=0.5*2 3=0.5*3 4=0.5*4\n";
+		for (int load = 0; load < 2; ++load)
+		{
+			FilterEngine engine;
+			engine.initialize(setup);
+			double input[] = {1.0, 1.0, 1.0, 1.0}, output[4] = {};
+			engine.process(output, input, 1);
+			const double expected = load == 0 ? 0.25 : 0.5;
+			harness.expectTrue(std::all_of(std::begin(output), std::end(output), [&](double sample) { return sample == expected; }),
+				"only the first load applies the plug-in; both loads apply Copy");
+		}
+		harness.expectEqual(attempts(), 2u, "the two stereo instances of the first load are the only ones");
+		harness.expectEqual(teardowns(), 0, "neither instance is entered after the first one died");
+		config.removeAll();
+	}
+}
+
+TEST_CASE(Vst3HostTests, anEditorThatDiesWhileItClosesIsNeverCalledAgain)
+{
+	const auto library = loadScenarioLibrary(testvst3::mode::faultRemoved, testvst3::mode::faultRemoved);
+	const auto teardowns = reinterpret_cast<int (*)()>(GetProcAddress(
+		GetModuleHandleW(testvst3::mode::faultRemoved), "GetFaultedTeardownCount"));
+	harness.require(teardowns != nullptr, "the VST3 fixture counts calls after a fault");
+	const vst::FaultKey key(ConfigFileReference::library(L"", library->getLibPath(), L"").path, L"", {});
+	auto instance = VSTPluginInstance::create(library, VSTPluginInstance::ProcessLevel::User, key);
+	harness.require(instance->initialize(), "the editor fixture initializes");
+	winutil::UniqueWindowHandle parent(CreateWindowExW(0, L"STATIC", L"", WS_OVERLAPPED,
+		0, 0, 640, 480, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr));
+	short width = 0, height = 0;
+	harness.require(instance->startEditing(parent.get(), &width, &height), "the editor opens");
+	const HWND pluginWindow = GetWindow(GetWindow(parent.get(), GW_CHILD), GW_CHILD);
+	harness.require(pluginWindow != nullptr, "the editor shows its window");
+	harness.expectFalse(instance->stopEditingSafely(), "closing the editor reports the fault");
+	harness.expectTrue(instance->detached() && key.quarantined(), "the state that was open is quarantined");
+	SendMessageW(pluginWindow, WM_TIMER, 1, 0);
+	instance.reset();
+	parent.reset();
+	harness.expectEqual(teardowns(), 0, "neither the component nor the window procedure it left is entered again");
+}
+
+TEST_CASE(Vst3HostTests, aModuleThatDiesInExitDllStaysOut)
+{
+	FilterEngine engine;
+	for (const wchar_t* mode : {testvst3::mode::noClassesFaultExitDll, testvst3::mode::faultExitDll})
+	{
+		const wstring bundle = prepareBundle(exeDirectory(), mode, mode);
+		harness.require(!bundle.empty(), "the ExitDll fault bundle is assembled");
+		const winutil::UniqueModule module(LoadLibraryW(test::vst3BundleModulePath(bundle, mode).c_str()));
+		const auto inits = reinterpret_cast<int (*)()>(GetProcAddress(module.get(), "GetModuleInitAttempts"));
+		harness.require(inits != nullptr, "the fixture counts InitDll calls");
+		for (const double gain : {0.5, 0.25})
+		{
+			wstring command = L"VSTPlugin";
+			wstring parameters = L"Library \"" + bundle + L"\" ChunkData " + encodeState({testvst3::stateMagic, gain});
+			ConfigLine input{engine, L"exit-dll.txt", command, parameters};
+			auto line = config::readVSTPlugin(input);
+			if (!line.filters.empty())
+				line.filters.front()->initialize(48000.0f, 4, {L"L", L"R"});
+		}
+		harness.expectEqual(inits(), 1, "a module that died while unloading is not initialized again, whatever its state");
+	}
+}
+
 TEST_CASE(Vst3HostTests, testEngineFaultContainment)
 {
 #ifndef __SANITIZE_ADDRESS__

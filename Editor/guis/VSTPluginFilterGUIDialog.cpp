@@ -68,7 +68,7 @@ VSTPluginFilterGUIDialog::~VSTPluginFilterGUIDialog()
 		return;
 	// Unconditional: a VST3 startEditing that failed after creating its view
 	// still needs it released before this dialog's frame goes away.
-	pluginCallGuarded([&] { effect->stopEditing(); });
+	effect->stopEditingSafely();
 	effect->setSizeWindowFunc(nullptr);
 }
 

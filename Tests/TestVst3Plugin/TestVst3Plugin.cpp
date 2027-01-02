@@ -98,9 +98,23 @@ bool faultCreateInstanceMode = false;
 bool faultGetPluginFactoryMode = false;
 bool faultNegotiationMode = false;
 bool faultActiveMode = false;
+bool faultDeactivateMode = false;
+bool faultTerminateMode = false;
+bool faultRemovedMode = false;
+bool faultExitDllMode = false;
+bool noClassesMode = false;
 bool faultPrepareMode = false;
 bool throwPrepareMode = false;
 std::atomic<int> faultedTeardownCount{0};
+// Set by the modes that die on the way out. Every later call into a component or
+// an editor window of this module then counts in faultedTeardownCount.
+std::atomic<bool> diedInTeardown{false};
+
+void dieInTeardown()
+{
+	diedInTeardown = true;
+	RaiseException(EXCEPTION_ACCESS_VIOLATION, 0, 0, nullptr);
+}
 bool faultLatencyMode = false;
 bool faultStateMode = false;
 bool refuseStateMode = false;
@@ -353,6 +367,8 @@ public:
 	}
 	tresult PLUGIN_API removed() override
 	{
+		if (faultRemovedMode)
+			dieInTeardown();
 		if (popup != nullptr)
 			DestroyWindow(popup);
 		popup = nullptr;
@@ -534,6 +550,8 @@ private:
 
 	static LRESULT CALLBACK windowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam)
 	{
+		if (diedInTeardown)
+			++faultedTeardownCount;
 		TestView* view = reinterpret_cast<TestView*>(GetWindowLongPtrW(window, GWLP_USERDATA));
 		LRESULT panelResult = 0;
 		if (view != nullptr && panelMode && view->handlePanelMessage(message, panelResult))
@@ -634,7 +652,7 @@ public:
 	uint32 PLUGIN_API addRef() override { return retain(); }
 	uint32 PLUGIN_API release() override
 	{
-		if (faulted)
+		if (faulted || diedInTeardown)
 			++faultedTeardownCount;
 		return drop();
 	}
@@ -694,8 +712,10 @@ public:
 	}
 	tresult PLUGIN_API terminate() override
 	{
-		if (faulted)
+		if (faulted || diedInTeardown)
 			++faultedTeardownCount;
+		if (faultTerminateMode)
+			dieInTeardown();
 		if (uiThreadCounted)
 		{
 			std::lock_guard<std::mutex> lock(uiThreadMutex);
@@ -745,6 +765,10 @@ public:
 	}
 	tresult PLUGIN_API setActive(TBool state) override
 	{
+		if (diedInTeardown)
+			++faultedTeardownCount;
+		if (!state && faultDeactivateMode)
+			dieInTeardown();
 		if (state && faultActiveMode)
 			RaiseException(EXCEPTION_ACCESS_VIOLATION, 0, 0, nullptr);
 		if (state && rejectActiveMode)
@@ -1657,7 +1681,7 @@ public:
 		}
 		if (throwCountClassesMode)
 			throw std::runtime_error("fault during countClasses");
-		return 2;
+		return noClassesMode ? 0 : 2;
 	}
 	tresult PLUGIN_API getClassInfo(int32 index, PClassInfo* info) override
 	{
@@ -1809,6 +1833,11 @@ extern "C" __declspec(dllexport) bool InitDll()
 	fpStateProcessMode = wcsstr(moduleName, testvst3::mode::fpStateProcess) != nullptr;
 	stackOverflowProcessMode = wcsstr(moduleName, testvst3::mode::stackOverflowProcess) != nullptr;
 	faultActiveMode = wcsstr(moduleName, testvst3::mode::faultActive) != nullptr;
+	faultDeactivateMode = wcsstr(moduleName, testvst3::mode::faultDeactivate) != nullptr;
+	faultTerminateMode = wcsstr(moduleName, testvst3::mode::faultTerminate) != nullptr;
+	faultRemovedMode = wcsstr(moduleName, testvst3::mode::faultRemoved) != nullptr;
+	faultExitDllMode = wcsstr(moduleName, testvst3::mode::faultExitDll) != nullptr;
+	noClassesMode = wcsstr(moduleName, testvst3::mode::noClassesFaultExitDll) != nullptr;
 	faultPrepareMode = wcsstr(moduleName, testvst3::mode::faultPrepare) != nullptr;
 	throwPrepareMode = wcsstr(moduleName, testvst3::mode::throwPrepare) != nullptr;
 	faultLatencyMode = wcsstr(moduleName, testvst3::mode::faultLatency) != nullptr;
@@ -1875,6 +1904,8 @@ extern "C" __declspec(dllexport) bool InitDll()
 
 extern "C" __declspec(dllexport) bool ExitDll()
 {
+	if (faultExitDllMode)
+		dieInTeardown();
 	if (loadedModulePath[0] != L'\0')
 	{
 		wchar_t markerPath[MAX_PATH + 6] = {};

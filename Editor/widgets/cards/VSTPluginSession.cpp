@@ -417,12 +417,15 @@ void VSTPluginSession::finishPendingReplacement()
 		// What the panel will restore is the empty state: if this plug-in already
 		// faulted with it, stop here, before a panel prepares it again. The
 		// instance is alive and nothing borrows it yet, so it is destroyed normally.
-		if (effect != nullptr && loadedKey.withState({currentChunkData, currentParamMap}).quarantined())
+		const vst::FaultKey emptyState = loadedKey.withState({currentChunkData, currentParamMap});
+		if (effect != nullptr && emptyState.quarantined())
 		{
 			effect.reset();
 			setLoadFailed();
 			emit statusChanged();
 		}
+		if (effect != nullptr)
+			effect->setFaultKey(emptyState);
 		const QString newFile = QFileInfo(QString::fromStdWString(pluginLibrary->getLibPath())).fileName();
 		newPluginLanded = effect != nullptr
 			&& (replacementOldId != 0 || newFile.compare(replacementOldFile, Qt::CaseInsensitive) != 0);
@@ -494,6 +497,11 @@ void VSTPluginSession::openDialog(QWidget* dialogParent)
 		this, &VSTPluginSession::onIdle);
 	previewFeeder.stop();
 	releasePanelProcessing();
+	if (endIfDetached())
+		return;
+	activeDialog = nullptr;
+	dialog.reset();
+	endIfDetached();
 }
 
 bool VSTPluginSession::setEmbedded(bool enable, QWidget* host)
@@ -567,12 +575,13 @@ bool VSTPluginSession::setEmbedded(bool enable, QWidget* host)
 			if (!effect)
 				return false;
 			releasePanelProcessing();
-			pluginCallGuarded([&] { effect->stopEditing(); });
+			effect->stopEditingSafely();
 			effect->setSizeWindowFunc(nullptr);
 		}
 		clearPanelMarker();
 		disconnect(QAbstractEventDispatcher::instance(), &QAbstractEventDispatcher::aboutToBlock,
 			this, &VSTPluginSession::onIdle);
+		endIfDetached();
 	}
 	const bool result = isEmbedded;
 	if (stateStoredOnClose)
@@ -702,6 +711,7 @@ bool VSTPluginSession::readAndStoreState(bool automated, bool forceRawState, boo
 	automatedRead.stateReadEnded();
 	if (endIfDetached() || !stored)
 		return false;
+	effect->setFaultKey(loadedKey.withState({currentChunkData, currentParamMap}));
 	if (announce)
 	{
 		if (automated)

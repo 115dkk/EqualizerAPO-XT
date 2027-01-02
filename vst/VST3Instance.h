@@ -86,6 +86,7 @@ public:
 	void processReplacing(float** inputArray, float** outputArray, int frameCount) override;
 	void process(float** inputArray, float** outputArray, int frameCount) override;
 	void stopProcessing() override;
+	bool releasePlugin() override;
 
 	bool startEditingImpl(HWND hWnd, short* width, short* height, double scaleFactor) override;
 	bool rescaleEditorImpl(double scaleFactor) override;
@@ -112,7 +113,6 @@ private:
 	static constexpr unsigned vst3ParameterEditQueueSize = 1024;
 
 	InitializationFailure lastInitializationFailure = InitializationFailure::Refused;
-	void releaseVST3();
 	void configureVST3Buses(int requestedChannelCount,
 		const std::vector<std::wstring>& channelNames);
 	void configureVST3Buses(int requestedInputChannelCount, int requestedOutputChannelCount,

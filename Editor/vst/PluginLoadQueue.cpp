@@ -356,7 +356,7 @@ VSTPluginInstancePtr PluginLoadQueue::Result::createInstance(const std::shared_p
 		status = AbstractLibrary::InitializeResult::LoadingFailed;
 	if (!AbstractLibrary::succeeded(status))
 		return {};
-	auto effect = VSTPluginInstance::create(library, VSTPluginInstance::ProcessLevel::User);
+	auto effect = VSTPluginInstance::create(library, VSTPluginInstance::ProcessLevel::User, key);
 	const auto result = vst::bringUpInstance(*effect);
 	if (result)
 		return effect;

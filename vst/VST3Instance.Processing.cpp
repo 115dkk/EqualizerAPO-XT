@@ -223,7 +223,7 @@ VST3Instance::VST3Instance(const std::shared_ptr<VSTPluginLibrary>& library, VST
 
 VST3Instance::~VST3Instance()
 {
-	releaseVST3();
+	releasePlugin();
 }
 
 bool VST3Instance::onVST3ParameterEdit(ParamID id, ParamValue value)
