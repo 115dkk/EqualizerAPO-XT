@@ -46,7 +46,7 @@ public:
 		{
 			if (buffer == NULL)
 				return Steinberg::kInvalidArgument;
-			memcpy(buffer, data.data() + position, available);
+			memcpy(buffer, &data[position], available);
 		}
 		position += available;
 		if (numBytesRead != NULL)
@@ -68,7 +68,7 @@ public:
 			return Steinberg::kOutOfMemory;
 		if (position + numBytes > data.size() && !grow(position + numBytes))
 			return Steinberg::kOutOfMemory;
-		memcpy(data.data() + position, buffer, numBytes);
+		memcpy(&data[position], buffer, numBytes);
 		position += numBytes;
 		if (numBytesWritten != NULL)
 			*numBytesWritten = numBytes;

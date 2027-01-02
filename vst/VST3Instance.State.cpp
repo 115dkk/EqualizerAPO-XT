@@ -123,11 +123,11 @@ namespace
 		vector<char> combined(sizeof(header) + component.size() + controller.size() + parameterBytes);
 		memcpy(combined.data(), &header, sizeof(header));
 		if (!component.empty())
-			memcpy(combined.data() + sizeof(header), component.data(), component.size());
+			memcpy(&combined[sizeof(header)], component.data(), component.size());
 		if (!controller.empty())
-			memcpy(combined.data() + sizeof(header) + component.size(), controller.data(), controller.size());
+			memcpy(&combined[sizeof(header) + component.size()], controller.data(), controller.size());
 		if (!parameters.empty())
-			memcpy(combined.data() + sizeof(header) + component.size() + controller.size(),
+			memcpy(&combined[sizeof(header) + component.size() + controller.size()],
 				parameters.data(), parameterBytes);
 		return combined;
 	}
@@ -153,7 +153,7 @@ namespace
 		controller.assign(combined.begin() + controllerStart, combined.begin() + controllerStart + header.controllerSize);
 		parameters.resize(header.parameterCount);
 		if (!parameters.empty())
-			memcpy(parameters.data(), combined.data() + controllerStart + header.controllerSize, (size_t)parameterBytes);
+			memcpy(parameters.data(), &combined[controllerStart + header.controllerSize], (size_t)parameterBytes);
 	}
 }
 

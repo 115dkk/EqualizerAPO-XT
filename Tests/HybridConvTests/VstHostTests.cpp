@@ -202,8 +202,8 @@ bool latencyStreamMatches(const shared_ptr<VSTPluginLibrary>& library, unsigned 
 	vector<double> outRight(streamLength, -1.0);
 	for (unsigned offset = 0; offset < streamLength; offset += blockSize)
 	{
-		double* input[2] = {inLeft.data() + offset, inRight.data() + offset};
-		double* output[2] = {outLeft.data() + offset, outRight.data() + offset};
+		double* input[2] = {&inLeft[offset], &inRight[offset]};
+		double* output[2] = {&outLeft[offset], &outRight[offset]};
 		filter.process(output, input, blockSize);
 	}
 

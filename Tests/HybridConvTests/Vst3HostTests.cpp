@@ -1205,14 +1205,14 @@ TEST_CASE(Vst3HostTests, testRestoreBeyondEditRing)
 	header.parameterCount = parameterCount;
 	std::vector<char> blob(sizeof(header) + sizeof(component) + parameterCount * sizeof(CombinedStateParameter));
 	memcpy(blob.data(), &header, sizeof(header));
-	memcpy(blob.data() + sizeof(header), &component, sizeof(component));
+	memcpy(&blob[sizeof(header)], &component, sizeof(component));
 	for (uint32_t i = 0; i < parameterCount; i++)
 	{
 		CombinedStateParameter parameter;
 		// The component's gain parameter id is 100 (TestVst3Plugin).
 		parameter.id = i + 1 == parameterCount ? 100 : 1000 + i;
 		parameter.value = i + 1 == parameterCount ? 0.625 : 0.5;
-		memcpy(blob.data() + sizeof(header) + sizeof(component) + i * sizeof(parameter), &parameter, sizeof(parameter));
+		memcpy(&blob[sizeof(header) + sizeof(component) + i * sizeof(parameter)], &parameter, sizeof(parameter));
 	}
 
 	const int changesBefore = receivedChanges();
@@ -2358,8 +2358,8 @@ TEST_CASE(Vst3HostTests, testUnwrittenChannelLatency)
 				double* outputs[3];
 				for (int channel = 0; channel < 3; channel++)
 				{
-					inputs[channel] = inputData[channel].data() + offset;
-					outputs[channel] = outputData[channel].data() + offset;
+					inputs[channel] = &inputData[channel][offset];
+					outputs[channel] = &outputData[channel][offset];
 				}
 				filter.process(outputs, inputs, blockSize);
 			}
@@ -2631,7 +2631,7 @@ TEST_CASE(Vst3HostTests, testChannelFillReachesUnselectedChannels)
 			for (unsigned block = 0; block < 2; ++block)
 			{
 				const size_t offset = static_cast<size_t>(block) * frames * channels;
-				engine.process(rendered.output.data() + offset, input.data() + offset, frames);
+				engine.process(&rendered.output[offset], &input[offset], frames);
 			}
 			rendered.latency = engine.getRealLatencyByChannel();
 		}
@@ -2824,8 +2824,8 @@ TEST_CASE(Vst3HostTests, testRestoringParametersWithoutAControllerReachesTheProc
 	parameter.value = 0.625;
 	std::vector<char> blob(sizeof(header) + sizeof(component) + sizeof(parameter));
 	memcpy(blob.data(), &header, sizeof(header));
-	memcpy(blob.data() + sizeof(header), &component, sizeof(component));
-	memcpy(blob.data() + sizeof(header) + sizeof(component), &parameter, sizeof(parameter));
+	memcpy(&blob[sizeof(header)], &component, sizeof(component));
+	memcpy(&blob[sizeof(header) + sizeof(component)], &parameter, sizeof(parameter));
 	const int before = receivedChanges();
 	harness.expectTrue(static_cast<bool>(instance->writeToEffect(encodeBytes(blob), {})),
 		"restoring a parameter snapshot succeeds without a controller");

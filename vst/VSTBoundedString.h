@@ -17,6 +17,6 @@ namespace vsttext
 template<size_t Size>
 std::string boundedString(const char (&value)[Size])
 {
-	return std::string(value, std::find(value, value + Size, '\0'));
+	return std::string(value, std::ranges::find(value, '\0'));
 }
 }
