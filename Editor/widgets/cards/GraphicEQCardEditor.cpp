@@ -70,7 +70,7 @@ GraphicEQCardEditor::GraphicEQCardEditor(const vector<FilterNode>& nodes, const 
 	modeCombo->addItem(tr("31-band"));
 	modeCombo->addItem(tr("variable"));
 	modeCombo->setToolTip(tr("Band layout"));
-	connect(modeCombo, SIGNAL(currentIndexChanged(int)), this, SLOT(modeSelected(int)));
+	connect(modeCombo, &QComboBox::currentIndexChanged, this, &GraphicEQCardEditor::modeSelected);
 	controlsLayout->addWidget(modeCombo);
 
 	const struct
@@ -78,13 +78,13 @@ GraphicEQCardEditor::GraphicEQCardEditor(const vector<FilterNode>& nodes, const 
 		QToolButton** member = nullptr;
 		const char* icon = nullptr;
 		QString toolTip;
-		const char* slot = nullptr;
+		void (GraphicEQCardEditor::*slot)() = nullptr;
 	} actions[] = {
-		{ &importButton, ":/icons/modern/folder-open.svg", tr("Import"), SLOT(importTriggered()) },
-		{ &exportButton, ":/icons/modern/save.svg", tr("Export"), SLOT(exportTriggered()) },
-		{ &invertButton, ":/icons/invert_response.svg", tr("Invert response"), SLOT(invertTriggered()) },
-		{ &normalizeButton, ":/icons/normalize_response.svg", tr("Normalize response"), SLOT(normalizeTriggered()) },
-		{ &resetButton, ":/icons/reset_response.svg", tr("Reset response"), SLOT(resetTriggered()) }
+		{ &importButton, ":/icons/modern/folder-open.svg", tr("Import"), &GraphicEQCardEditor::importTriggered },
+		{ &exportButton, ":/icons/modern/save.svg", tr("Export"), &GraphicEQCardEditor::exportTriggered },
+		{ &invertButton, ":/icons/invert_response.svg", tr("Invert response"), &GraphicEQCardEditor::invertTriggered },
+		{ &normalizeButton, ":/icons/normalize_response.svg", tr("Normalize response"), &GraphicEQCardEditor::normalizeTriggered },
+		{ &resetButton, ":/icons/reset_response.svg", tr("Reset response"), &GraphicEQCardEditor::resetTriggered }
 	};
 	for (const auto& action : actions)
 	{
@@ -96,7 +96,7 @@ GraphicEQCardEditor::GraphicEQCardEditor(const vector<FilterNode>& nodes, const 
 		nameButtonByToolTip(button);
 		button->setIconSize(QSize(16, 16));
 		button->setProperty("modernIcon", QString::fromLatin1(action.icon));
-		connect(button, SIGNAL(clicked()), this, action.slot);
+		connect(button, &QToolButton::clicked, this, action.slot);
 		controlsLayout->addWidget(button);
 		*action.member = button;
 	}

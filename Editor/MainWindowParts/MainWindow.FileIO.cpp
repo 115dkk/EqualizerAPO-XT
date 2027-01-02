@@ -94,7 +94,7 @@ void MainWindow::load(QString path)
 	QFileInfo fileInfo(path);
 	FilterTable* filterTable = addTab(fileInfo.fileName(), QDir::toNativeSeparators(fileInfo.absoluteFilePath()), path, lines);
 
-	connect(filterTable, SIGNAL(linesChanged()), this, SLOT(linesChanged()));
+	connect(filterTable, &FilterTable::linesChanged, this, &MainWindow::linesChanged);
 
 	TraceF(L"Loading took %.1f ms", timer.nsecsElapsed() / 1e6);
 

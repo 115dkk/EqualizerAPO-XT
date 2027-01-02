@@ -315,7 +315,7 @@ void MainWindow::updateRecentFiles()
 				for (const QString& recentFile : recentFiles)
 				{
 					QAction* newAction = new QAction(recentFile, ui->menuFile);
-					connect(newAction, SIGNAL(triggered(bool)), this, SLOT(recentFileSelected()));
+					connect(newAction, &QAction::triggered, this, &MainWindow::recentFileSelected);
 					newActions.append(newAction);
 				}
 				ui->menuFile->insertActions(action, newActions);
@@ -394,13 +394,13 @@ void MainWindow::setupRedesignActions()
 	legacyAction->setCheckable(true);
 	legacyAction->setData(QVariantMap{ { QStringLiteral("mode"), static_cast<int>(FilterTable::LegacyEditor) } });
 	interfaceModeActionGroup->addAction(legacyAction);
-	connect(interfaceModeActionGroup, SIGNAL(triggered(QAction*)), this, SLOT(interfaceModeSelected(QAction*)));
+	connect(interfaceModeActionGroup, &QActionGroup::triggered, this, &MainWindow::interfaceModeSelected);
 
 	interfaceMenu->addSeparator();
 	darkThemeAction = interfaceMenu->addAction(tr("Dark theme"));
 	darkThemeAction->setCheckable(true);
 	darkThemeAction->setShortcut(QKeySequence(QStringLiteral("Ctrl+Alt+D")));
-	connect(darkThemeAction, SIGNAL(toggled(bool)), this, SLOT(darkThemeToggled(bool)));
+	connect(darkThemeAction, &QAction::toggled, this, &MainWindow::darkThemeToggled);
 
 	// Heritage is unskinned, but both submenus remain available to restart
 	// into a modern presentation.
@@ -425,7 +425,7 @@ void MainWindow::setupRedesignActions()
 	customRangeAction->setCheckable(true);
 	customRangeAction->setData(0.0);
 	knobRangeActionGroup->addAction(customRangeAction);
-	connect(knobRangeActionGroup, SIGNAL(triggered(QAction*)), this, SLOT(knobRangeSelected(QAction*)));
+	connect(knobRangeActionGroup, &QActionGroup::triggered, this, &MainWindow::knobRangeSelected);
 
 	// The graph position is chosen explicitly via the dropdown in the analysis
 	// panel's control bar (graphPositionComboBox), so no position action here.
@@ -434,7 +434,7 @@ void MainWindow::setupRedesignActions()
 	fullscreenGraphAction = interfaceMenu->addAction(tr("Fullscreen graph"));
 	fullscreenGraphAction->setCheckable(true);
 	fullscreenGraphAction->setShortcut(QKeySequence(QStringLiteral("Ctrl+Alt+F")));
-	connect(fullscreenGraphAction, SIGNAL(triggered()), this, SLOT(toggleGraphFullscreen()));
+	connect(fullscreenGraphAction, &QAction::triggered, this, &MainWindow::toggleGraphFullscreen);
 
 	// Escape hatch for the custom window chrome: machines where the
 	// frameless caption misbehaves can restore the stock Windows title bar
@@ -443,7 +443,7 @@ void MainWindow::setupRedesignActions()
 	QAction* nativeTitleAction = interfaceMenu->addAction(tr("Native title bar"));
 	nativeTitleAction->setCheckable(true);
 	nativeTitleAction->setChecked(!useCustomFrame);
-	connect(nativeTitleAction, SIGNAL(toggled(bool)), this, SLOT(nativeTitleBarToggled(bool)));
+	connect(nativeTitleAction, &QAction::toggled, this, &MainWindow::nativeTitleBarToggled);
 
 	// The Windows file dialog instead of the skinned one, for users who
 	// want Explorer's own view there (issue #508). Read each time a dialog
@@ -557,13 +557,8 @@ void MainWindow::applyRedesignPreferences()
 	{
 		SkinManager::instance()->applySkin(skinId, skinDark);
 		skinId = SkinManager::instance()->currentSkinId();
-		// The toolbar/menu dressing must not depend on applySkin actually
-		// running: a same-skin re-apply emits no skinChanged (see
-		// ISkin::styleMainToolbar's contract), which used to leave the
-		// toolbar on the .ui's legacy .ico icons and without the skin's
-		// chrome in every session that never switched skins - the "default
-		// icons appear sometimes" report. dressSkinChrome is idempotent and
-		// cheap, so run it directly.
+		// Reapplying the current skin emits no skinChanged, but the toolbar
+		// and menu still need the skin's icons at startup.
 		dressSkinChrome();
 	}
 

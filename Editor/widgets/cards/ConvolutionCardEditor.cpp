@@ -54,7 +54,7 @@ ConvolutionCardEditor::ConvolutionCardEditor(FilterTable* filterTable, const QSt
 
 	view = SkinManager::instance()->createReferenceCardView(ReferenceCardKind::Convolution, this);
 	rowBody.reference = view;
-	connect(view, SIGNAL(pathCommitted(QString)), this, SLOT(pathCommitted(QString)));
+	connect(view, &ReferenceCardView::pathCommitted, this, &ConvolutionCardEditor::pathCommitted);
 	layout->addWidget(view);
 
 	const SkinTokens& tokens = SkinManager::instance()->tokens();
@@ -63,7 +63,7 @@ ConvolutionCardEditor::ConvolutionCardEditor(FilterTable* filterTable, const QSt
 	chooseButton = new QToolButton(view);
 	chooseButton->setObjectName(QStringLiteral("FilterCardIconButton"));
 	chooseButton->setIcon(TintedIcon::make(QStringLiteral(":/icons/modern/folder-open.svg"), actionColor, 18));
-	connect(chooseButton, SIGNAL(clicked()), this, SLOT(chooseFile()));
+	connect(chooseButton, &QToolButton::clicked, this, &ConvolutionCardEditor::chooseFile);
 	view->addActionButton(ReferenceCardView::ActionRole::Browse, chooseButton);
 
 	importButton = new QToolButton(view);
@@ -71,7 +71,7 @@ ConvolutionCardEditor::ConvolutionCardEditor(FilterTable* filterTable, const QSt
 	importButton->setIcon(TintedIcon::make(QStringLiteral(":/icons/modern/import.svg"), actionColor, 18));
 	importButton->setToolTip(tr("Copy this file into the config directory"));
 	importButton->setVisible(false);
-	connect(importButton, SIGNAL(clicked()), this, SLOT(importToConfig()));
+	connect(importButton, &QToolButton::clicked, this, &ConvolutionCardEditor::importToConfig);
 	view->addActionButton(ReferenceCardView::ActionRole::Import, importButton);
 
 	// No in-body path pencil: it duplicated the header's raw-line editor and

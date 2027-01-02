@@ -57,8 +57,8 @@ IncludeCardEditor::IncludeCardEditor(FilterTable* filterTable, const QString& pa
 
 	view = SkinManager::instance()->createReferenceCardView(ReferenceCardKind::Include, this);
 	rowBody.reference = view;
-	connect(view, SIGNAL(nameActivated()), this, SLOT(openFile()));
-	connect(view, SIGNAL(pathCommitted(QString)), this, SLOT(pathCommitted(QString)));
+	connect(view, &ReferenceCardView::nameActivated, this, &IncludeCardEditor::openFile);
+	connect(view, &ReferenceCardView::pathCommitted, this, &IncludeCardEditor::pathCommitted);
 	layout->addWidget(view);
 
 	const SkinTokens& tokens = SkinManager::instance()->tokens();
@@ -67,7 +67,7 @@ IncludeCardEditor::IncludeCardEditor(FilterTable* filterTable, const QString& pa
 	chooseButton = new QToolButton(view);
 	chooseButton->setObjectName(QStringLiteral("FilterCardIconButton"));
 	chooseButton->setIcon(TintedIcon::make(QStringLiteral(":/icons/modern/folder-open.svg"), actionColor, 18));
-	connect(chooseButton, SIGNAL(clicked()), this, SLOT(chooseFile()));
+	connect(chooseButton, &QToolButton::clicked, this, &IncludeCardEditor::chooseFile);
 	view->addActionButton(ReferenceCardView::ActionRole::Browse, chooseButton);
 
 	importButton = new QToolButton(view);
@@ -75,14 +75,14 @@ IncludeCardEditor::IncludeCardEditor(FilterTable* filterTable, const QString& pa
 	importButton->setIcon(TintedIcon::make(QStringLiteral(":/icons/modern/import.svg"), actionColor, 18));
 	importButton->setToolTip(tr("Copy this file and its dependencies into the config directory"));
 	importButton->setVisible(false);
-	connect(importButton, SIGNAL(clicked()), this, SLOT(importToConfig()));
+	connect(importButton, &QToolButton::clicked, this, &IncludeCardEditor::importToConfig);
 	view->addActionButton(ReferenceCardView::ActionRole::Import, importButton);
 
 	editButton = new QToolButton(view);
 	editButton->setObjectName(QStringLiteral("FilterCardIconButton"));
 	editButton->setIcon(TintedIcon::make(QStringLiteral(":/icons/modern/pencil.svg"), actionColor, 18));
 	editButton->setToolTip(tr("Edit the included file in the editor"));
-	connect(editButton, SIGNAL(clicked()), this, SLOT(openFile()));
+	connect(editButton, &QToolButton::clicked, this, &IncludeCardEditor::openFile);
 	view->addActionButton(ReferenceCardView::ActionRole::OpenTarget, editButton);
 
 	// Let the active skin decorate this Include body (the row is recreated on

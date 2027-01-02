@@ -25,7 +25,7 @@ EditableValue::EditableValue(QWidget* parent)
 	editField->setObjectName(QStringLiteral("EditableValueEditor"));
 	editField->setAlignment(Qt::AlignCenter);
 	editField->hide();
-	connect(editField, SIGNAL(editingFinished()), this, SLOT(commitEdit()));
+	connect(editField, &QLineEdit::editingFinished, this, &EditableValue::commitEdit);
 
 	stack->addWidget(displayLabel);
 	stack->addWidget(editField);

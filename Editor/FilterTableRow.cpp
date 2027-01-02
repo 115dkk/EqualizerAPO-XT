@@ -58,7 +58,7 @@ FilterTableRow::FilterTableRow(FilterTable* table, int number, FilterTable::Item
 
 	if (gui != nullptr)
 	{
-		connect(gui, SIGNAL(updateModel()), this, SLOT(updateModel()));
+		connect(gui, &IFilterGUI::updateModel, this, &FilterTableRow::updateModel);
 		ui->stackedWidget->addWidget(gui);
 	}
 	else

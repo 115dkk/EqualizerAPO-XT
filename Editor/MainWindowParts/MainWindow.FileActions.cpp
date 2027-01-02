@@ -151,7 +151,7 @@ void MainWindow::on_actionNew_triggered()
 {
 	FilterTable* filterTable = addTab(tr("Unsaved"), "", "", QList<QString>());
 
-	connect(filterTable, SIGNAL(linesChanged()), this, SLOT(linesChanged()));
+	connect(filterTable, &FilterTable::linesChanged, this, &MainWindow::linesChanged);
 	ui->tabWidget->setCurrentIndex(ui->tabWidget->count() - 1);
 	updateDirtyStatus();
 }

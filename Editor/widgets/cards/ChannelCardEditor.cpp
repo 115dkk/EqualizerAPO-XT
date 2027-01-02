@@ -45,7 +45,7 @@ ChannelCardEditor::ChannelCardEditor(const QString& parameters, QWidget* parent)
 	// Stable QSS handle for the master chip, parallel to the Device card's
 	// "allDevices" property; skins style ALL differently from a single seat.
 	allChip->setProperty("allChannels", true);
-	connect(allChip, SIGNAL(toggled(bool)), this, SLOT(allToggled(bool)));
+	connect(allChip, &QToolButton::toggled, this, &ChannelCardEditor::allToggled);
 	layout->addWidget(allChip, 0, phone ? Qt::AlignTop : Qt::Alignment());
 
 	if (phone)
@@ -65,7 +65,7 @@ ChannelCardEditor::ChannelCardEditor(const QString& parameters, QWidget* parent)
 	customEdit->setPlaceholderText(tr("Add channel"));
 	customEdit->setToolTip(tr("Add a custom or virtual channel name (e.g. VSL)"));
 	customEdit->setMaximumWidth(124);
-	connect(customEdit, SIGNAL(returnPressed()), this, SLOT(customEntered()));
+	connect(customEdit, &QLineEdit::returnPressed, this, &ChannelCardEditor::customEntered);
 	if (phoneColumn != nullptr)
 		phoneColumn->addWidget(customEdit, 0, Qt::AlignLeft);
 	else

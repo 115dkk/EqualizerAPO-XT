@@ -69,7 +69,7 @@ ReferenceCardView::ReferenceCardView(QWidget* parent)
 	pathEdit = new QLineEdit(this);
 	pathEdit->setObjectName(QStringLiteral("RefPathEdit"));
 	pathEdit->installEventFilter(this);
-	connect(pathEdit, SIGNAL(editingFinished()), this, SLOT(editCommitted()));
+	connect(pathEdit, &QLineEdit::editingFinished, this, &ReferenceCardView::editCommitted);
 	stack->addWidget(pathEdit);
 
 	stack->setCurrentWidget(content);

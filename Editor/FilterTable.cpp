@@ -145,14 +145,8 @@ void FilterTable::releaseRowFocus(QWidget* row)
 
 void FilterTable::clearRows()
 {
-	// The view stays where it was across a rebuild. Deleting every row
-	// collapses the scroll range, and the rebuilt rows used to come back with
-	// the view thrown to the top of the document - on a long document every
-	// multi-row edit, undo or skin switch cost a scroll back down to the spot
-	// being edited. Captured here, not in updateGuis(): the skin switch
-	// tears the rows down first and rebuilds later, by which time the range
-	// is already gone. Only a table that still has rows has a position
-	// worth keeping (the second teardown of that sequence finds none).
+	// A skin switch clears the rows before updateGuis. Save the position
+	// before that first teardown collapses the scroll range.
 	if (gridLayout != nullptr && scrollArea != nullptr)
 	{
 		rebuildScrollX = scrollArea->horizontalScrollBar()->value();
@@ -267,7 +261,7 @@ void FilterTable::updateGuis()
 
 		QAction* addAction = new QAction(QIcon(":/icons/list-add-green.ico"), tr("Add filter"), toolBar);
 		addAction->setCheckable(true);
-		connect(addAction, SIGNAL(triggered()), this, SLOT(addActionTriggered()));
+		connect(addAction, &QAction::triggered, this, &FilterTable::addActionTriggered);
 		toolBar->addAction(addAction);
 
 		gridLayout->addWidget(toolBar, row++, 0, 1, 1, Qt::AlignLeft | Qt::AlignTop);
@@ -421,8 +415,8 @@ QWidget* FilterTable::buildRow(int index, Item* item, FilterCardDescriptor descr
 		// A card row writes its line through the document itself
 		// (FilterCardRow), so only the legacy GUIs announce their edit here.
 		if (!usesCardRows())
-			connect(gui, SIGNAL(updateModel()), this, SLOT(notifyLineEdited()));
-		connect(gui, SIGNAL(updateChannels()), this, SLOT(updateChannels()));
+			connect(gui, &IFilterGUI::updateModel, this, &FilterTable::notifyLineEdited);
+		connect(gui, &IFilterGUI::updateChannels, this, &FilterTable::updateChannels);
 	}
 	return rowWidget;
 }
@@ -512,11 +506,7 @@ void FilterTable::updateSingleRowGui(Item* item)
 			: FilterCardModel::describeLine(item->text);
 	buildRow(rowIndex, item, std::move(descriptor));
 
-	// The edited row may be a scope head (a Channel: or If: line whose enable
-	// state just flipped): the indent and channel scope of every row below it
-	// changes with it, which this in-place path used to leave stale until the
-	// next full rebuild. updateRowPosition is cheap (in-place, no widget
-	// rebuild) and only re-applies rows whose scope actually changed.
+	// Toggling Channel: or If: can change the scope of every following row.
 	if (usesCardRows() && !renumberRowsBelow(rowIndex + 1, documentPlan.rows))
 	{
 		updateGuis();

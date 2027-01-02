@@ -73,12 +73,6 @@ AllPassCardEditor::AllPassCardEditor(const BiQuadCommand& command, const QString
 	mainLayout->setContentsMargins(0, 0, 0, 0);
 	mainLayout->setSpacing(10);
 
-	// What the filter does is said by the card's tooltip. A standing sentence
-	// of prose in the body was the first thing this card was told reads as
-	// legacy chrome, and it is: no other card explains itself in a paragraph.
-	// A fixed "0.0 dB" magnitude readout stood at the row's tail after that;
-	// it said only that the level does not change, which the tooltip says,
-	// and was removed (maintainer's verdict, 2026-11-26).
 	setToolTip(tr("An all-pass changes phase and group delay around Fc. "
 		"The magnitude response stays at 0 dB, so this filter is invisible in the magnitude graph."));
 
@@ -96,10 +90,10 @@ AllPassCardEditor::AllPassCardEditor(const BiQuadCommand& command, const QString
 	frequencyValue->setObjectName(QStringLiteral("AllPassCardFrequencyValue"));
 	frequencyValue->setUnit(QStringLiteral("Hz"));
 	frequencyValue->setDecimals(2);
-	connect(frequencyValue, SIGNAL(valueChanged(double)), this, SLOT(frequencyValueChanged(double)));
+	connect(frequencyValue, &EditableValue::valueChanged, this, &AllPassCardEditor::frequencyValueChanged);
 	parameterRow->addWidget(buildKnobBlock(this, frequencyKnob,
 		QStringLiteral("AllPassCardFrequencyKnob"), frequencyCaption, frequencyValue));
-	connect(frequencyKnob, SIGNAL(valueChanged(int)), this, SLOT(frequencyKnobChanged(int)));
+	connect(frequencyKnob, &AudioKnob::valueChanged, this, &AllPassCardEditor::frequencyKnobChanged);
 	// Double-click defaults are the all-pass templates' (FilterCommandCatalog):
 	// Fc 100 Hz, and the filter's default Q in whichever spelling is shown.
 	connect(frequencyKnob, &AudioKnob::resetRequested, this, [this]() { setFrequency(100.0, true); });
@@ -117,17 +111,17 @@ AllPassCardEditor::AllPassCardEditor(const BiQuadCommand& command, const QString
 	widthValue = new EditableValue(this);
 	widthValue->setObjectName(QStringLiteral("AllPassCardWidthValue"));
 	widthValue->setDecimals(4);
-	connect(widthValue, SIGNAL(valueChanged(double)), this, SLOT(widthValueChanged(double)));
+	connect(widthValue, &EditableValue::valueChanged, this, &AllPassCardEditor::widthValueChanged);
 	widthBlock = buildKnobBlock(this, widthKnob,
 		QStringLiteral("AllPassCardWidthKnob"), widthModeCombo, widthValue);
 	rowBody.valueBlocks = {frequencyValue->parentWidget(), widthValue->parentWidget()};
 	parameterRow->addWidget(widthBlock);
-	connect(widthKnob, SIGNAL(valueChanged(int)), this, SLOT(widthKnobChanged(int)));
+	connect(widthKnob, &AudioKnob::valueChanged, this, &AllPassCardEditor::widthKnobChanged);
 	connect(widthKnob, &AudioKnob::resetRequested, this, [this]() {
 		const double q = BiQuadWidth::defaultQ(BiQuad::ALL_PASS);
 		setWidth(bandwidthMode() ? BiQuadWidth::bandwidthFromQ(q) : q, true);
 	});
-	connect(widthModeCombo, SIGNAL(currentIndexChanged(int)), this, SLOT(widthModeChanged(int)));
+	connect(widthModeCombo, &QComboBox::currentIndexChanged, this, &AllPassCardEditor::widthModeChanged);
 
 	// Both mode switches follow the knobs on the same row, captioned alike, so
 	// they read as a pair of settings rather than as one control stranded
@@ -166,9 +160,6 @@ AllPassCardEditor::AllPassCardEditor(const BiQuadCommand& command, const QString
 	connect(orderSegment, &SegmentedControl::currentIndexChanged, this, &AllPassCardEditor::orderChanged);
 	parameterRow->addWidget(orderBlock, 0, Qt::AlignVCenter);
 
-	// The card had a Graph switch here (Phase / Group delay) that asked the
-	// analysis panel for that reading. The panel has its own metric switch,
-	// so the card's copy was removed (maintainer's verdict, 2026-11-26).
 	parameterRow->addStretch(1);
 	// A phone wraps the blocks onto as many lines as its width needs.
 	if (QWidget* wrapped = PhoneReflow::wrap(parameterRow, this, 24, 12))

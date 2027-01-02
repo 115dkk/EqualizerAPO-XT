@@ -42,14 +42,14 @@ PreampCardEditor::PreampCardEditor(double dbGain, QWidget* parent)
 	EditableValue* editableValue = new EditableValue(this);
 	editableValue->setObjectName(QStringLiteral("PreampCardValue"));
 	editableValue->setUnit(QStringLiteral("dB"));
-	connect(editableValue, SIGNAL(valueChanged(double)), this, SLOT(valueChanged(double)));
+	connect(editableValue, &EditableValue::valueChanged, this, &PreampCardEditor::valueChanged);
 	QLabel* caption = new QLabel(tr("Gain"), this);
 	caption->setObjectName(QStringLiteral("PreampCardCaption"));
 	const double knobRange = EditorSettings::knobGainRange();
 	initializeScalarCard(QStringLiteral("PreampCardEditor"), QStringLiteral("PreampCardKnob"),
 		QStringLiteral("PreampCardValueBlock"), caption, editableValue, QString(), true,
 		gainToKnobValue(-knobRange), gainToKnobValue(knobRange));
-	connect(scalarKnob(), SIGNAL(valueChanged(int)), this, SLOT(knobChanged(int)));
+	connect(scalarKnob(), &AudioKnob::valueChanged, this, &PreampCardEditor::knobChanged);
 	// A double-click on the knob is the neutral gain, the template's 0 dB.
 	connect(scalarKnob(), &AudioKnob::resetRequested, this, [this]() { setGain(0.0, true); });
 
@@ -79,11 +79,7 @@ void PreampCardEditor::store(QString& command, QString& parameters)
 		return;
 	}
 
-	// Serialize through the shared PreampCommand codec, like the legacy GUI and
-	// the Delay card do, so one line cannot come back in two different formats
-	// depending on which editor the user happened to have open. The card used to
-	// write a fixed single decimal here, which silently rounded away anything
-	// finer (a -6.25 dB line became -6.2 dB on the first knob touch).
+	// Preserve the codec's precision even when the knob displays only one decimal.
 	PreampCommand cmd;
 	cmd.dbGain = currentGain;
 	cmd.valid = true;

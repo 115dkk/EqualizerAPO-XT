@@ -32,18 +32,18 @@ DelayCardEditor::DelayCardEditor(double delay, bool isMs, QWidget* parent)
 	EditableValue* editableValue = new EditableValue(this);
 	editableValue->setObjectName(QStringLiteral("DelayCardValue"));
 	editableValue->setUnit(msMode ? QStringLiteral("ms") : tr("samples"));
-	connect(editableValue, SIGNAL(valueChanged(double)), this, SLOT(valueChanged(double)));
+	connect(editableValue, &EditableValue::valueChanged, this, &DelayCardEditor::valueChanged);
 	unitCombo = new QComboBox(this);
 	unitCombo->setObjectName(QStringLiteral("DelayCardUnit"));
 	unitCombo->setProperty("paramSelector", true);
 	unitCombo->addItem(tr("Time"));
 	unitCombo->addItem(tr("Samples"));
 	unitCombo->setCurrentIndex(msMode ? 0 : 1);
-	connect(unitCombo, SIGNAL(currentIndexChanged(int)), this, SLOT(unitChanged(int)));
+	connect(unitCombo, &QComboBox::currentIndexChanged, this, &DelayCardEditor::unitChanged);
 	initializeScalarCard(QStringLiteral("DelayCardEditor"), QStringLiteral("DelayCardKnob"),
 		QStringLiteral("DelayCardValueBlock"), unitCombo, editableValue, QString(),
 		false, 0, LogKnobScale::Steps);
-	connect(scalarKnob(), SIGNAL(valueChanged(int)), this, SLOT(knobChanged(int)));
+	connect(scalarKnob(), &AudioKnob::valueChanged, this, &DelayCardEditor::knobChanged);
 	// A double-click is no delay at all, the template's 0 ms; the knob's
 	// lowest step would write 1 ms.
 	connect(scalarKnob(), &AudioKnob::resetRequested, this, [this]() { setDelay(0.0, true); });

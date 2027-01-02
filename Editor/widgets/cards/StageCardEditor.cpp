@@ -53,7 +53,7 @@ StageCardEditor::StageCardEditor(const QString& parameters, QWidget* parent)
 		QToolButton* chip = rows.chip(label, tip);
 		chip->setChecked(model.isSelected(token));
 		chip->setProperty("stage", property);
-		connect(chip, SIGNAL(toggled(bool)), this, SLOT(chipToggled()));
+		connect(chip, &QToolButton::toggled, this, &StageCardEditor::chipToggled);
 		chips.push_back({chip, token});
 		return chip;
 	};
