@@ -90,13 +90,6 @@ QString stateBody(const std::wstring& chunk, const VstCardBackend::Parameters& p
 	return QString::fromStdWString(command.serialize());
 }
 
-// The one refusal of PanelOpen that passes: the host shows one editor at a time,
-// and one that was cut off can hold its place for a moment (HostEditServer.cpp).
-bool anotherEditorOpen(const BridgeReply& reply)
-{
-	return editwire::decodeFailure(reply.payload) == u"Another plug-in editor is open.";
-}
-
 struct WindowsSession
 {
 	explicit WindowsSession(quint64 handle) : handle(handle) {}
@@ -203,6 +196,7 @@ struct PreparedSnapshot
 	// so those copies cannot copy a large wstring on the GUI thread. The worker
 	// never accesses it after publication; the sole receiver moves its values.
 	std::shared_ptr<SnapshotValues> values;
+	EditError isolatedError = EditError::None;
 };
 }
 
@@ -491,8 +485,7 @@ public:
 			// this plug-in or this host has no editor to show, and asking again
 			// changes nothing.
 			failEditor(reply, windowsSession != nullptr
-				&& (hasStatus(reply, ReplyStatus::BadRequest) || hasStatus(reply, ReplyStatus::Unsupported))
-				&& !anotherEditorOpen(reply));
+				&& (hasStatus(reply, ReplyStatus::BadRequest) || hasStatus(reply, ReplyStatus::Unsupported)));
 			return;
 		}
 		editor->sentEditorSize = toSize(editor->exchange->editorSize());
@@ -543,10 +536,10 @@ public:
 		if (snapshot.state.size() > maximumStateBytes)
 		{
 			resetSessions();
-			return {false, "The plug-in state is too large to store.", {}};
+			return {false, {}, {}, EditError::StateTooLarge};
 		}
 		if (!snapshot.loaded)
-			return {false, snapshot.error.substr(0, snapshot.error.find_first_of("\r\n")), {}};
+			return {false, {}, {}, snapshot.error};
 		try
 		{
 			auto values = std::make_shared<SnapshotValues>();
@@ -563,7 +556,7 @@ public:
 		catch (...)
 		{
 			resetSessions();
-			return {false, "The plug-in state could not be read.", {}};
+			return {false, {}, {}, EditError::ReadState};
 		}
 	}
 
@@ -1103,11 +1096,11 @@ public:
 					}
 					catch (const std::exception&)
 					{
-						result.error = "The saved plug-in state is not valid base64.";
+						result.error = EditError::InvalidState;
 					}
 					if (target->cancelled(ticket))
 						return;
-					if (result.error.empty())
+					if (result.error == EditError::None)
 					{
 						std::vector<std::pair<std::string, double>> named;
 						for (const auto& [name, value] : savedParameters)
@@ -1124,7 +1117,7 @@ public:
 				{
 					logLoadException(file);
 					target->resetSessions();
-					result.error = "The plug-in could not be loaded.";
+					result.error = EditError::Load;
 				}
 			}
 			if (target->cancelled(ticket))
@@ -1149,22 +1142,25 @@ private:
 		return path.isEmpty() ? QString() : QDir(defaultPluginsDirectory()).absoluteFilePath(path);
 	}
 
-	QString errorText(const std::string& first) const
+	QString errorText(EditError error) const
 	{
-		// The worker sends only the session's plain first line, never details.
-		if (first == "The saved plug-in state could not be restored.")
+		switch (error)
+		{
+		case EditError::Restore:
 			return tr("The saved plug-in state could not be restored.");
-		if (first == "The plug-in parameters could not be read or changed.")
+		case EditError::Parameters:
 			return tr("The plug-in parameters could not be read or changed.");
-		if (first == "The plug-in state could not be read.")
+		case EditError::ReadState:
 			return tr("The plug-in state could not be read.");
-		if (first == "The plug-in state is too large to store.")
+		case EditError::StateTooLarge:
 			return tr("The plug-in state is too large to store.");
-		if (first == "The plug-in is not loaded.")
+		case EditError::NotLoaded:
 			return tr("The plug-in is not loaded.");
-		if (first == "The saved plug-in state is not valid base64.")
+		case EditError::InvalidState:
 			return tr("The saved plug-in state is invalid.");
-		return tr("The plug-in could not be loaded.");
+		default:
+			return tr("The plug-in could not be loaded.");
+		}
 	}
 
 	void applySnapshot(PreparedSnapshot snapshot)
@@ -1180,7 +1176,7 @@ private:
 			else
 			{
 				currentStatus.critical = true;
-				currentStatus.text = errorText(snapshot.error);
+				currentStatus.text = errorText(snapshot.isolatedError);
 			}
 			source.values.clear();
 			return;

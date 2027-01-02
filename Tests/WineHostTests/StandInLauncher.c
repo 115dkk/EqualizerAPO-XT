@@ -43,7 +43,9 @@ enum PanelMode
 	panelAbsent = 0, /* a host from before these requests */
 	panelSmall = 1, /* a 4x3 canvas */
 	panelLarge = 2, /* a 1024x640 canvas, 2.5 MiB */
-	panelMalformed = 3 /* a dirty rectangle past the canvas */
+	panelMalformed = 3, /* a dirty rectangle past the canvas */
+	panelBusyLegacy = 4,
+	panelBusy = 5
 };
 
 static volatile sig_atomic_t stopping;
@@ -412,6 +414,7 @@ static int runEdit(int argc, char** argv, const char* payloadRoot)
 	const Control control = readControl(payloadRoot);
 	signal(SIGPIPE, SIG_IGN);
 	int hello = 0;
+	int extended = 0;
 	int opened = 0;
 	double gain = 0.25; /* parameter 10, the one writable parameter */
 	int panelOpen = 0;
@@ -509,6 +512,12 @@ static int runEdit(int argc, char** argv, const char* payloadRoot)
 			valid = hello && bytes == 0;
 			break;
 		case 7:
+			if (control.editPanel == panelBusyLegacy || control.editPanel == panelBusy)
+			{
+				status = extended ? 5 : 4;
+				valid = editPutRawText(&reply, extended ? "Busy" : "Another plug-in editor is open.");
+				break;
+			}
 			valid = control.editPanel != panelAbsent && opened && !panelOpen && bytes == 8
 				&& editPutU32(&reply, control.editPanel == panelLarge ? 1024 : 4)
 				&& editPutU32(&reply, control.editPanel == panelLarge ? 640 : 3);
@@ -548,6 +557,10 @@ static int runEdit(int argc, char** argv, const char* payloadRoot)
 		case 9:
 			valid = control.editPanel != panelAbsent && panelOpen && bytes == 0;
 			panelOpen = panelOpen && !valid;
+			break;
+		case 10:
+			valid = hello && bytes == 0 && control.editPanel == panelBusy;
+			extended = valid;
 			break;
 		default:
 			valid = 0;

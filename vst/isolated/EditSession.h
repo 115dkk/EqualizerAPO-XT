@@ -20,10 +20,12 @@ struct EditParameter
 	double value = 0.0;
 };
 
+enum class EditError { None, Load, Restore, Parameters, ReadState, StateTooLarge, NotLoaded, InvalidState };
+
 struct EditSnapshot
 {
 	bool loaded = false;
-	std::string error;                      // why not; empty when loaded
+	EditError error = EditError::None;
 	uint32_t inputChannels = 0;
 	uint32_t outputChannels = 0;
 	uint32_t latency = 0;                   // frames reported by the plug-in

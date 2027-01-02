@@ -384,6 +384,14 @@ namespace
 				switch (kind)
 				{
 				case RequestKind::Hello: handleHello(payload); break;
+				case RequestKind::EnableExtendedStatus:
+					if (!helloCompleted || !payload.empty())
+						sendFailure(pipe, ReplyStatus::BadRequest, L"Invalid status request.", options_.frameTimeoutMs);
+					else if (sendFrame(pipe, ReplyStatus::Ok, {}, options_.frameTimeoutMs))
+						extendedStatus = true;
+					else
+						closeRequested = true;
+					break;
 				case RequestKind::Open: handleOpen(payload); break;
 				case RequestKind::List: handleList(payload); break;
 				case RequestKind::Set: handleSet(payload); break;
@@ -756,7 +764,9 @@ namespace
 			}
 			if (refusal != nullptr)
 			{
-				sendFailure(pipe, ReplyStatus::Unsupported, refusal, options_.frameTimeoutMs);
+				const auto status = extendedStatus && opening == HostPanel::Opening::AnotherPanelOpen
+					? ReplyStatus::EditorBusy : ReplyStatus::Unsupported;
+				sendFailure(pipe, status, refusal, options_.frameTimeoutMs);
 				return;
 			}
 			panelPainted = false;
@@ -843,6 +853,7 @@ namespace
 		const std::atomic<bool>& serverStopping_;
 		VSTPluginCommand command;
 		bool helloCompleted = false;
+		bool extendedStatus = false;
 		bool closeRequested = false;
 		bool panelPainted = false;
 		std::wstring pluginFileName;

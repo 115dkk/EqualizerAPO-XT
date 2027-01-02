@@ -91,7 +91,7 @@ std::optional<ReplyStatus> statusOf(std::span<const uint8_t> bytes)
 	if (bytes.size() < 4)
 		return std::nullopt;
 	const uint32_t status = readU32(bytes.first(4));
-	if (status > static_cast<uint32_t>(ReplyStatus::Unsupported))
+	if (status > static_cast<uint32_t>(ReplyStatus::EditorBusy))
 		return std::nullopt;
 	return static_cast<ReplyStatus>(status);
 }

@@ -41,7 +41,9 @@ namespace eapo::vst::editwire
 		// the session, so they need no new protocol version.
 		PanelOpen = 7,
 		PanelExchange = 8,
-		PanelClose = 9
+		PanelClose = 9,
+		// Older clients treat a status above Unsupported as a broken connection.
+		EnableExtendedStatus = 10
 	};
 
 	enum class ReplyStatus : uint32_t
@@ -50,7 +52,8 @@ namespace eapo::vst::editwire
 		BadRequest = 1,
 		NotOpen = 2,
 		PluginFailed = 3,
-		Unsupported = 4
+		Unsupported = 4,
+		EditorBusy = 5
 	};
 
 	inline constexpr uint32_t parameterFlagWritable = 1u << 0;

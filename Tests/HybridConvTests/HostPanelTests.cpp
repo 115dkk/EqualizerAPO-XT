@@ -552,7 +552,11 @@ TEST_CASE(HostPanelTests, onePanelPerHostUntilItsSessionLeaves)
 		ReplyStatus::BadRequest, "a session opens one panel only");
 	const Frame refused = request(harness, second, RequestKind::PanelOpen, encodePanelOpenRequest({1.0}));
 	expectStatus(harness, refused, ReplyStatus::Unsupported, "another session is refused meanwhile");
-	harness.expect(decodeFailure(refused.payload) == u"Another plug-in editor is open.", "the refusal says why");
+	harness.expect(decodeFailure(refused.payload) == u"Another plug-in editor is open.", "old clients recognize the refusal");
+	expectStatus(harness, requireExchange(harness, second, 10, encodeEmptyPayload(), "enable extended statuses"),
+		ReplyStatus::Ok, "the client can opt in to extended statuses");
+	const Frame busy = request(harness, second, RequestKind::PanelOpen, encodePanelOpenRequest({1.0}));
+	harness.expectEqual(busy.kindOrStatus, uint32_t{5}, "the host identifies a busy editor by status");
 	const HWND window = host.panels.window;
 	first.close();
 	harness.require(host.server->waitForSessions(1, waitMs), "the first session ends");

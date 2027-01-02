@@ -455,6 +455,29 @@ TEST_CASE(WineHostTests, editClientReadsALargePictureThatArrivesInPieces)
 	harness.expectEqual(client.list().size(), size_t{2}, "the pipe is still in step after the picture");
 }
 
+TEST_CASE(WineHostTests, editClientRecognizesBusyEditorsAcrossHostVersions)
+{
+	for (const int mode : {4, 5})
+	{
+		EditFixture fixture;
+		fixture.writeControl(0, 0, 0, mode);
+		HostEditClient client(fixture.locations());
+		(void)client.open(fixture.plugin.wstring(), L"", 48000.0, 2);
+		bool busy = false;
+		try
+		{
+			(void)client.panelOpen(1.0);
+		}
+		catch (const HostEditError& error)
+		{
+			busy = static_cast<uint32_t>(error.status) == 5
+				&& (mode == 4 || std::string(error.what()) == "Busy");
+		}
+		harness.expect(busy, mode == 4 ? "the pinned host reports an editor conflict" : "the new host can change its text");
+		harness.expectEqual(client.list().size(), size_t{2}, "the conflict leaves the session usable");
+	}
+}
+
 TEST_CASE(WineHostTests, editClientKeepsTheSessionOfAHostWithoutPanels)
 {
 	EditFixture fixture;

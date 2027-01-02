@@ -240,6 +240,17 @@ public:
 		const auto version = editwire::decodeHelloReply(reply);
 		if (!version || *version != editwire::editProtocolVersion)
 			malformedReply("Wine edit host returned an invalid Hello reply");
+		try
+		{
+			if (!request(editwire::RequestKind::EnableExtendedStatus, {}, timeouts.startupMs).empty())
+				malformedReply("Wine edit host returned an invalid status acknowledgement");
+			extendedStatus = true;
+		}
+		catch (const HostEditError& error)
+		{
+			if (!active || error.status != editwire::ReplyStatus::BadRequest)
+				throw;
+		}
 	}
 
 	std::u16string open(const std::wstring& libraryPath, const std::wstring& body,
@@ -390,7 +401,7 @@ private:
 			std::array<uint8_t, editwire::frameHeaderBytes> headerBytes{};
 			readExact(receive, headerBytes, deadline);
 			const auto header = editwire::decodeFrameHeader(headerBytes);
-			if (!header || header->kindOrStatus > static_cast<uint32_t>(editwire::ReplyStatus::Unsupported))
+			if (!header || header->kindOrStatus > static_cast<uint32_t>(editwire::ReplyStatus::EditorBusy))
 				throw TransportFailure("Wine edit host returned an invalid reply header");
 			std::vector<uint8_t> reply(header->bytes);
 			if (!reply.empty())
@@ -401,6 +412,10 @@ private:
 				const auto failure = editwire::decodeFailure(reply);
 				if (!failure)
 					throw TransportFailure("Wine edit host returned a malformed failure reply");
+				// Android pins host 2.114.0, which has no EditorBusy. Remove this comparison when the pin moves.
+				if (!extendedStatus && kind == editwire::RequestKind::PanelOpen
+					&& status == editwire::ReplyStatus::Unsupported && *failure == u"Another plug-in editor is open.")
+					throw HostEditError(editwire::ReplyStatus::EditorBusy, editwire::wireTextToUtf8(*failure));
 				throw HostEditError(status, editwire::wireTextToUtf8(*failure));
 			}
 			return reply;
@@ -476,6 +491,7 @@ private:
 	int send = -1;
 	int receive = -1;
 	bool active = false;
+	bool extendedStatus = false;
 	bool pluginOpen = false;
 	bool finalized = false;
 };
