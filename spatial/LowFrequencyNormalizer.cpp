@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <cmath>
 #include <numbers>
+#include <span>
 
 namespace eapo::spatial
 {
@@ -148,8 +149,9 @@ namespace eapo::spatial
 		for (size_t t = 0; t < taps; ++t)
 		{
 			const double coefficient = kernel[taps - 1 - t];
+			const auto input = std::span(scratch_).subspan(t, frames);
 			for (unsigned i = 0; i < frames; ++i)
-				mainSignal[i] += coefficient * scratch_[t + i];
+				mainSignal[i] += coefficient * input[i];
 		}
 		std::copy_n(scratch_.begin() + frames, taps - 1, state.history.begin());
 		state.live = quiet ? state.live - (std::min)(state.live, frames) : taps - 1;

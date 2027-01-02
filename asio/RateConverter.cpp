@@ -10,6 +10,7 @@
 #include <cmath>
 #include <cstring>
 #include <limits>
+#include <span>
 #include <stdexcept>
 
 namespace eapo::asio
@@ -139,7 +140,7 @@ namespace eapo::asio
 
 		for (uint32_t phase = 0; phase < localUp; phase++)
 		{
-			const size_t row = static_cast<size_t>(phase) * localTaps;
+			const auto row = std::span(localCoefficients).subspan(static_cast<size_t>(phase) * localTaps, localTaps);
 			for (uint32_t tap = 0; tap < localTaps; tap++)
 			{
 				const uint64_t point = phase + static_cast<uint64_t>(tap) * localUp;
@@ -149,20 +150,20 @@ namespace eapo::asio
 				const double window = besselI0(beta * windowRoot) * windowScale;
 				const double ideal = distance == 0.0
 					? angularCutoff / pi : std::sin(angularCutoff * distance) / (pi * distance);
-				localCoefficients[row + localTaps - 1u - tap] = ideal * window;
+				row[localTaps - 1u - tap] = ideal * window;
 			}
 
-			double phaseSum = fixedDotSum(&localCoefficients[row], localTaps);
+			double phaseSum = fixedDotSum(row.data(), localTaps);
 			for (uint32_t tap = 0; tap < localTaps; tap++)
-				localCoefficients[row + tap] /= phaseSum;
+				row[tap] /= phaseSum;
 			// Match the process() reduction order as well as its mathematical sum.
 			// The correction normally reaches exactly one on the first iteration.
 			for (uint32_t correction = 0; correction < 4; correction++)
 			{
-				phaseSum = fixedDotSum(&localCoefficients[row], localTaps);
+				phaseSum = fixedDotSum(row.data(), localTaps);
 				if (phaseSum == 1.0)
 					break;
-				localCoefficients[row + localTaps / 2u] += 1.0 - phaseSum;
+				row[localTaps / 2u] += 1.0 - phaseSum;
 			}
 		}
 
