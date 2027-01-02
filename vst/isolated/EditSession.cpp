@@ -6,13 +6,27 @@
 #include "EditSession.h"
 
 #include <algorithm>
+#include <exception>
+
+#include "services/logging/Logging.h"
 
 namespace eapo::vst::isolated
 {
 namespace
 {
-EditSnapshot failure(EditError error) noexcept
+EditSnapshot failure(EditError error, const char* reason = nullptr) noexcept
 {
+	if (reason)
+	{
+		try
+		{
+			LogFStatic(L"Isolated VST edit failed (EditError %u): %hs", static_cast<unsigned>(error), reason);
+		}
+		catch (...)
+		{
+			// Logging can allocate; the session must still report the original error.
+		}
+	}
 	EditSnapshot result;
 	result.error = error;
 	return result;
@@ -99,8 +113,12 @@ EditSnapshot EditSession::load(std::span<const uint8_t> state,
 		catch (...)
 		{
 			reset();
-			return failure(error);
+			throw;
 		}
+	}
+	catch (const std::exception& exception)
+	{
+		return failure(error, exception.what());
 	}
 	catch (...)
 	{
@@ -125,8 +143,12 @@ EditSnapshot EditSession::setParameter(uint32_t id, double value) noexcept
 		catch (...)
 		{
 			reset();
-			return failure(error);
+			throw;
 		}
+	}
+	catch (const std::exception& exception)
+	{
+		return failure(error, exception.what());
 	}
 	catch (...)
 	{
