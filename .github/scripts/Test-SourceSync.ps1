@@ -388,7 +388,7 @@ $windowsOnlyTests = @{
     'TailBeaconTests.cpp', 'ProcessorFloorTests.cpp', 'CorePlacementTests.cpp', 'EngineOptionTests.cpp',
     'EngineLifecycleTests.cpp', 'MeasurementRunTests.cpp', 'BenchmarkResultTests.cpp', 'MeasurementSessionTests.cpp',
     'ImpulseResponseTests.cpp', 'InstallDiagnosticsTests.cpp', 'JudgedPathTests.cpp', 'NamedPipeSecurityTests.cpp',
-    'RegistryConformanceTests.cpp', 'RegistryTransactionTests.cpp', 'RuntimeUtilityTests.cpp', 'TextFileTests.cpp',
+    'RegistryTransactionTests.cpp', 'RuntimeUtilityTests.cpp', 'TextFileTests.cpp',
     'SendRingTests.cpp', 'SendSeamTests.cpp', 'SendTests.cpp', 'SpatialCaptureTests.cpp', 'SpatialRenderTests.cpp',
     'SpatialBeaconTests.cpp', 'SampleIoTests.cpp', 'VoicemeeterTests.cpp'
   )
