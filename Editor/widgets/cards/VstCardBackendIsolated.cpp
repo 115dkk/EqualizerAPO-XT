@@ -1050,13 +1050,21 @@ private:
 				if (target->cancelled(ticket))
 					return;
 				PreparedSnapshot prepared;
+				const auto failed = [target, id](const char* reason) {
+					LogFStatic(L"[Editor] change of plug-in parameter %u failed: %hs", id, reason);
+					return target->failWindows(windowsFailure(u"The plug-in parameters could not be read or changed."));
+				};
 				try
 				{
 					prepared = target->changeWindows(id, value, readState, values);
 				}
+				catch (const std::exception& error)
+				{
+					prepared = failed(error.what());
+				}
 				catch (...)
 				{
-					prepared = target->failWindows(windowsFailure(u"The plug-in parameters could not be read or changed."));
+					prepared = failed("unknown exception");
 				}
 				if (!target->cancelled(ticket))
 					emit target->changeFinished(ticket, std::move(prepared));
@@ -1100,6 +1108,7 @@ private:
 			? std::clamp(scale, editwire::minPanelScale, editwire::maxPanelScale) : 1.0;
 		QMetaObject::invokeMethod(worker, [target = worker, ticket, load = generation, file = pluginFile(),
 			hostScale, inputs = editorInputs] {
+			QString reason;
 			try
 			{
 				auto run = std::make_unique<EditorRun>();
@@ -1109,12 +1118,21 @@ private:
 				run->scale = hostScale;
 				run->inputs = inputs;
 				target->startEditor(std::move(run));
+				return;
+			}
+			catch (const std::exception& error)
+			{
+				LogFStatic(L"[Editor] opening the editor for %ls failed: %hs", file.toStdWString().c_str(), error.what());
+				reason = fromUtf16(editbridge::firstLine(QString::fromUtf8(error.what()).toStdU16String())).trimmed();
 			}
 			catch (...)
 			{
-				target->dropEditor();
-				emit target->editorFailed(ticket, {}, false);
+				LogFStatic(L"[Editor] opening the editor for %ls failed: unknown exception", file.toStdWString().c_str());
 			}
+			target->dropEditor();
+			if (reason.isEmpty())
+				reason = QStringLiteral("The plug-in editor could not be shown.");
+			emit target->editorFailed(ticket, reason, false);
 		}, Qt::QueuedConnection);
 	}
 
@@ -1127,11 +1145,17 @@ private:
 			try
 			{
 				target->stopEditor(ticket);
+				return;
+			}
+			catch (const std::exception& error)
+			{
+				LogFStatic(L"[Editor] closing the plug-in editor failed: %hs", error.what());
 			}
 			catch (...)
 			{
-				target->dropEditor();
+				LogFStatic(L"[Editor] closing the plug-in editor failed: unknown exception");
 			}
+			target->dropEditor();
 		}, Qt::QueuedConnection);
 	}
 
