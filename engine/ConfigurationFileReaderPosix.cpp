@@ -9,11 +9,9 @@
 #include <cerrno>
 #include <cstdint>
 #include <sys/stat.h>
-#include <utility>
 #include <unistd.h>
 
 #include "services/security/ConfigPathPolicy.h"
-#include "services/logging/Logging.h"
 
 namespace
 {
@@ -62,20 +60,6 @@ const configfile::OpenedFileAccess posixAccess = {
 	static_cast<DWORD>(EIO),
 };
 
-}
-
-std::stringstream ConfigurationFileReader::readWithRetry(const std::wstring& path, HANDLE cancel,
-	DWORD deadlineMilliseconds)
-{
-	ReadResult result = readWithRetryResult(path, cancel, deadlineMilliseconds);
-	return std::move(result.stream);
-}
-
-std::stringstream ConfigurationFileReader::readWithRetry(const std::wstring& path, HANDLE cancel,
-	DWORD deadlineMilliseconds, const FileSharingRetryPolicy& retryPolicy)
-{
-	ReadResult result = readWithRetryResult(path, cancel, deadlineMilliseconds, retryPolicy);
-	return std::move(result.stream);
 }
 
 ConfigurationFileReader::ReadResult ConfigurationFileReader::readWithRetryResult(

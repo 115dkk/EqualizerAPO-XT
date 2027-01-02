@@ -1065,7 +1065,7 @@ CheckReport check(const CheckRequest& request)
 		// Only its place matters, not its text.
 		report.playing = isRoot || (tryRoot && load(request.root, request.file, {}, 2).reached(request.file));
 		report.findings.push_back({Error, request.file, 0, {},
-			L"The engine reads UTF-8 or the system code page and ignores every line of a UTF-16 file. "
+			L"On Windows the engine reads UTF-8 or the system code page and ignores every line of a UTF-16 file. "
 			L"Save as UTF-8; > and Out-File in Windows PowerShell 5.1 write UTF-16."});
 		return report;
 	}

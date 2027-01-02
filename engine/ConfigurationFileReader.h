@@ -82,6 +82,9 @@ public:
 	static ReadResult readWithRetryResult(const std::wstring& path, HANDLE cancel,
 		DWORD deadlineMilliseconds, const FileSharingRetryPolicy& retryPolicy);
 
+	// Windows retries legacy lines in the system ANSI code page and ignores
+	// UTF-16 commands. POSIX has no ANSI code page; it also accepts UTF-16LE
+	// with a BOM so a file copied from Windows can be used unchanged.
 	static std::vector<std::wstring> decodeLines(std::istream& input)
 	{
 #ifdef _WIN32
@@ -92,9 +95,7 @@ public:
 			std::getline(input, encodedLine);
 			if (!encodedLine.empty() && encodedLine.back() == '\r')
 				encodedLine.pop_back();
-			// Notepad's "UTF-8 with BOM" starts the file with EF BB BF. Kept, it decodes
-			// to U+FEFF in front of the first key, which no reader then claims, so the
-			// first command was dropped as prose without a report.
+			// A BOM would become part of the first command name.
 			if (lines.empty() && encodedLine.starts_with("\xEF\xBB\xBF"))
 				encodedLine.erase(0, 3);
 

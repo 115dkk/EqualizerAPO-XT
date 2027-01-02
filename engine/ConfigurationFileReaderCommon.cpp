@@ -20,6 +20,18 @@ std::stringstream failedStream()
 }
 }
 
+std::stringstream ConfigurationFileReader::readWithRetry(
+	const std::wstring& path, HANDLE cancel, DWORD deadlineMilliseconds)
+{
+	return readWithRetryResult(path, cancel, deadlineMilliseconds).stream;
+}
+
+std::stringstream ConfigurationFileReader::readWithRetry(const std::wstring& path, HANDLE cancel,
+	DWORD deadlineMilliseconds, const FileSharingRetryPolicy& retryPolicy)
+{
+	return readWithRetryResult(path, cancel, deadlineMilliseconds, retryPolicy).stream;
+}
+
 ConfigurationFileReader::ReadResult ConfigurationFileReader::readOpened(platform::FileHandle file,
 	const std::wstring& path, const configfile::OpenedFileAccess& access)
 {
