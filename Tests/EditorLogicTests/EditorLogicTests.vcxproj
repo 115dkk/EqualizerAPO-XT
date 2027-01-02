@@ -115,18 +115,18 @@
     <ClCompile Include="VSTBusVerdictTests.cpp" />
     <ClCompile Include="MainWindowStateTests.cpp" />
     <ClCompile Include="SingleInstanceTests.cpp" />
-    <ClCompile Include="..\..\Editor\helpers\SingleInstance.cpp" />
-    <ClInclude Include="..\..\Editor\helpers\SingleInstance.h" />
+    <ClCompile Include="..\..\Editor\SingleInstance.cpp" />
+    <ClInclude Include="..\..\Editor\SingleInstance.h" />
     <ClCompile Include="TroubleshootingNoticesTests.cpp" />
-    <ClInclude Include="..\..\Editor\helpers\TroubleshootingNotices.h" />
+    <ClInclude Include="..\..\Editor\diagnostics\TroubleshootingNotices.h" />
     <ClCompile Include="PanelMonitorGateTests.cpp" />
     <ClCompile Include="PluginUiThreadBridgeTests.cpp" />
     <ClCompile Include="PluginLoadQueueTests.cpp" />
-    <ClCompile Include="..\..\Editor\helpers\PluginUiThreadBridge.cpp" />
-    <ClCompile Include="..\..\Editor\helpers\PluginLoadQueue.cpp">
+    <ClCompile Include="..\..\Editor\vst\PluginUiThreadBridge.cpp" />
+    <ClCompile Include="..\..\Editor\vst\PluginLoadQueue.cpp">
       <AdditionalIncludeDirectories>@(QtPrivateHeader->'%(RootDir)%(Directory)..\..');@(QtPrivateHeader->'%(RootDir)%(Directory)..');%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
-    <ClCompile Include="..\..\Editor\helpers\BackgroundProbe.cpp" />
+    <ClCompile Include="..\..\Editor\widgets\cards\BackgroundProbe.cpp" />
     <ClCompile Include="InfrastructureTests.cpp" />
     <ClCompile Include="..\..\Editor\EditorGateArguments.cpp" />
     <ClCompile Include="..\..\services\diagnostics\CrashHandler.cpp" />
@@ -186,9 +186,9 @@
     <!-- AudioEngineAccess is an executable-side source (Editor/DeviceSelector),
          not a Common.lib member. InstallSources.props below supplies it because
          the chunk-scan helper's readability filter calls it. -->
-    <ClCompile Include="..\..\Editor\helpers\VstChunkScan.cpp" />
-    <ClCompile Include="..\..\Editor\helpers\VstChunkState.cpp" />
-    <ClCompile Include="..\..\Editor\helpers\VstPanelCrashMarker.cpp" />
+    <ClCompile Include="..\..\Editor\vst\VstChunkScan.cpp" />
+    <ClCompile Include="..\..\Editor\vst\VstChunkState.cpp" />
+    <ClCompile Include="..\..\Editor\vst\VstPanelCrashMarker.cpp" />
     <ClCompile Include="..\..\Editor\widgets\FilterCardModel.cpp" />
     <ClCompile Include="..\..\Editor\widgets\FilterRowGuiPolicy.cpp" />
     <ClCompile Include="..\..\Editor\widgets\CommandRowFacts.cpp" />
@@ -251,12 +251,12 @@
     <ClInclude Include="..\..\services\security\ConfigDirectoryHandles.h" />
     <ClInclude Include="..\..\Editor\skins\SkinThemeData.h" />
     <ClInclude Include="..\..\Editor\import\ImportManifest.h" />
-    <ClInclude Include="..\..\Editor\helpers\PluginUiThreadBridge.h" />
-    <ClInclude Include="..\..\Editor\helpers\PluginLoadQueue.h" />
-    <ClInclude Include="..\..\Editor\helpers\BackgroundProbe.h" />
-    <ClInclude Include="..\..\Editor\helpers\VstChunkScan.h" />
-    <ClInclude Include="..\..\Editor\helpers\VstChunkState.h" />
-    <ClInclude Include="..\..\Editor\helpers\VstPanelCrashMarker.h" />
+    <ClInclude Include="..\..\Editor\vst\PluginUiThreadBridge.h" />
+    <ClInclude Include="..\..\Editor\vst\PluginLoadQueue.h" />
+    <ClInclude Include="..\..\Editor\widgets\cards\BackgroundProbe.h" />
+    <ClInclude Include="..\..\Editor\vst\VstChunkScan.h" />
+    <ClInclude Include="..\..\Editor\vst\VstChunkState.h" />
+    <ClInclude Include="..\..\Editor\vst\VstPanelCrashMarker.h" />
     <ClInclude Include="..\..\Installer\AutoInstallerLogic.h" />
     <ClInclude Include="..\..\Installer\InstallerUiModel.h" />
     <ClInclude Include="..\..\Editor\widgets\FilterCardModel.h" />

@@ -76,12 +76,12 @@
 #include "version.h"
 #include "services/app/QtAppBootstrap.h"
 #include "services/diagnostics/CrashHandler.h"
-#include "Editor/helpers/BackgroundProbe.h"
-#include "Editor/helpers/PluginLoadQueue.h"
-#include "Editor/helpers/PluginUiThreadBridge.h"
-#include "Editor/helpers/SingleInstance.h"
+#include "Editor/widgets/cards/BackgroundProbe.h"
+#include "Editor/vst/PluginLoadQueue.h"
+#include "Editor/vst/PluginUiThreadBridge.h"
+#include "Editor/SingleInstance.h"
 #include <QScopeGuard>
-#include "Editor/helpers/SpinBoxEditFieldFix.h"
+#include "Editor/widgets/SpinBoxEditFieldFix.h"
 #include "services/settings/EditorSettings.h"
 #include "Editor/skins/SkinThemeData.h"
 

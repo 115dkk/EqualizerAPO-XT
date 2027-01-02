@@ -7,7 +7,7 @@
 /*
 	The VST panel-preview probe: a disposable console harness behind the
 	vst3-preview-probe workflow. It validates the two premises of the panel
-	preview feed (Editor/helpers/PanelPreviewFeeder) on a real machine.
+	preview feed (Editor/vst/PanelPreviewFeeder) on a real machine.
 
 	  --plugin <path>    loads a VST3/VST2 plugin through the same
 	                     VSTPluginInstance choreography the Editor preview
@@ -80,7 +80,7 @@
 #include <utility>
 #include <vector>
 
-#include "Editor/helpers/PanelFeedEngine.h"
+#include "Editor/vst/PanelFeedEngine.h"
 #include "engine/ConfigurationFileReader.h"
 #include "filters/VSTPluginCommand.h"
 #include "platform/windows/ComPtr.h"

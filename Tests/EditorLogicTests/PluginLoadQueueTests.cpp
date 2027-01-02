@@ -5,8 +5,8 @@
 */
 
 #include "EditorLogicTestSupport.h"
-#include "Editor/helpers/PluginLoadQueue.h"
-#include "Editor/helpers/VstPanelCall.h"
+#include "Editor/vst/PluginLoadQueue.h"
+#include "Editor/vst/VstPanelCall.h"
 #include "Editor/widgets/cards/VSTPluginSession.h"
 #include "vst/PanelOpening.h"
 #include "../HybridConvTests/Vst3ModuleFault.h"

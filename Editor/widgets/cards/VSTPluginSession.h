@@ -38,9 +38,9 @@
 #include <QPointer>
 #include <QString>
 
-#include "Editor/helpers/PanelPreviewFeeder.h"
-#include "Editor/helpers/PluginLoadQueue.h"
-#include "Editor/helpers/VstPanelCall.h"
+#include "Editor/vst/PanelPreviewFeeder.h"
+#include "Editor/vst/PluginLoadQueue.h"
+#include "Editor/vst/VstPanelCall.h"
 #include "Editor/widgets/cards/VSTAutomatedRead.h"
 #include "Editor/widgets/cards/VSTPanelIntent.h"
 #include "vst/PanelOpening.h"

@@ -28,7 +28,7 @@
 #include "audio/ChannelLayout.h"
 #include "devices/AbstractAPOInfo.h"
 #include "Editor/FilterTable.h"
-#include "Editor/helpers/BackgroundProbe.h"
+#include "Editor/widgets/cards/BackgroundProbe.h"
 #include "Editor/SkinManager.h"
 #include "Editor/skins/ISkin.h"
 #include "Editor/widgets/AudioKnob.h"

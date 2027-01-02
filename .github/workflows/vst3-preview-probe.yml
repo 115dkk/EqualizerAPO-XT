@@ -7,7 +7,7 @@
 #   any plugin UI that visualizes audio (level meters, analyzers, the Open-XTC
 #   channel-separation display) sat dead while the sliders worked - reported by
 #   Mephistos on DCinside (gall.dcinside.com/mgallery/board/view/?id=speakers
-#   &no=522148). The fix is Editor/helpers/PanelPreviewFeeder: WASAPI loopback
+#   &no=522148). The fix is Editor/vst/PanelPreviewFeeder: WASAPI loopback
 #   into the preview instance, processed output discarded.
 #
 #   The feeder itself is Qt GUI code; what CAN be validated headless are its
@@ -55,7 +55,7 @@
 #   (gall.dcinside.com/mgallery/board/view/?id=speakers&no=522492): that
 #   plugin's calibration view generates pink noise inside its processor, and
 #   the Editor discarded every processed sample, so calibration was mute.
-#   The feed now has a monitor half (Editor/helpers/PanelFeedEngine +
+#   The feed now has a monitor half (Editor/vst/PanelFeedEngine +
 #   PanelMonitorGate): when the system mix has been silent long enough and
 #   the plugin still produces output - a self-generated signal by definition
 #   - the engine plays that output through the default render endpoint, and

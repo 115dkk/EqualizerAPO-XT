@@ -16,7 +16,7 @@
     51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 */
 
-#include "Editor/helpers/SndfilePath.h"
+#include "Editor/audio/SndfilePath.h"
 #include "MultiConvolutionCardEditor.h"
 
 #include <algorithm>

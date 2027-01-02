@@ -57,7 +57,7 @@
 #include "BenchTarget.h"
 #include "BenchWindow.h"
 #include "services/diagnostics/CrashHandler.h"
-#include "Editor/helpers/PluginUiThreadBridge.h"
+#include "Editor/vst/PluginUiThreadBridge.h"
 #include "filters/ConfigCommands.h"
 #include "DeviceSelector/DeviceCaption.h"
 #include "services/app/QtAppBootstrap.h"

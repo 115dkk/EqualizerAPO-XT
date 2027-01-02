@@ -30,7 +30,7 @@
 #include "services/logging/Logging.h"
 #include "audio/ChannelLayout.h"
 #include "services/audio/AudioFormatProbe.h"
-#include "Editor/helpers/BackgroundProbe.h"
+#include "Editor/widgets/cards/BackgroundProbe.h"
 #include "Editor/helpers/GUIChannelHelper.h"
 #include "Editor/helpers/GUIHelper.h"
 #include "Editor/phone/PhoneLayout.h"

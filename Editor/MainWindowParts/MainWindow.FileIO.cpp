@@ -40,7 +40,7 @@
 #include "Editor/helpers/GUIChannelHelper.h"
 #include "Editor/helpers/GUIHelper.h"
 #ifdef Q_OS_WIN
-#include "Editor/helpers/SingleInstance.h"
+#include "Editor/SingleInstance.h"
 #endif
 #include "version.h"
 #include "FilterTable.h"

@@ -10,7 +10,7 @@
 
 #include "EditorLogicTestSupport.h"
 
-#include "Editor/helpers/PanelMonitorGate.h"
+#include "Editor/vst/PanelMonitorGate.h"
 
 namespace
 {

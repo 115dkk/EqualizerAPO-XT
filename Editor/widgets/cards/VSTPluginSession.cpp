@@ -33,10 +33,10 @@
 
 #include "services/security/AudioEngineAccess.h"
 #include "Editor/guis/VSTPluginFilterGUIDialog.h"
-#include "Editor/helpers/BackgroundProbe.h"
-#include "Editor/helpers/VstChunkScan.h"
-#include "Editor/helpers/VstPanelCall.h"
-#include "Editor/helpers/VstPanelCrashMarker.h"
+#include "Editor/widgets/cards/BackgroundProbe.h"
+#include "Editor/vst/VstChunkScan.h"
+#include "Editor/vst/VstPanelCall.h"
+#include "Editor/vst/VstPanelCrashMarker.h"
 
 using std::unordered_map;
 using std::wstring;

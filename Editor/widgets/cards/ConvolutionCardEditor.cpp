@@ -4,7 +4,7 @@
 	SPDX-License-Identifier: GPL-2.0-or-later
 */
 
-#include "Editor/helpers/SndfilePath.h"
+#include "Editor/audio/SndfilePath.h"
 #include "ConvolutionCardEditor.h"
 
 #include <memory>

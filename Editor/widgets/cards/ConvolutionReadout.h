@@ -15,8 +15,8 @@
 #include <QToolButton>
 
 #include "Editor/FilterTable.h"
-#include "Editor/helpers/BackgroundProbe.h"
-#include "Editor/helpers/SndfilePath.h"
+#include "Editor/widgets/cards/BackgroundProbe.h"
+#include "Editor/audio/SndfilePath.h"
 #include "audio/io/SndfileRAII.h"
 #include "dsp/IrRateConversion.h"
 #include "ConvolutionFileInfo.h"

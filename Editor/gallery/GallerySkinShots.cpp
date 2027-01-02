@@ -80,7 +80,7 @@
 #include "Editor/SkinManager.h"
 #include "Editor/analysis/AnalysisMetric.h"
 #include "Editor/analysis/AnalysisResponse.h"
-#include "Editor/helpers/FileDialogShellMenu.h"
+#include "Editor/dialogs/FileDialogShellMenu.h"
 #include "Editor/helpers/GUIHelper.h"
 #include "Editor/skins/ISkin.h"
 #include "Editor/skins/SkinThemeData.h"

@@ -26,7 +26,7 @@
 #include "TitleBarSkin.h"
 #include "Editor/phone/PhoneLayout.h"
 #ifdef Q_OS_WIN
-#include "Editor/helpers/WindowFrameHitTest.h"
+#include "Editor/widgets/WindowFrameHitTest.h"
 #endif
 
 void DialogChrome::attach(QDialog* dialog)

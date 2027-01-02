@@ -5,7 +5,7 @@
 #-------------------------------------------------
 
 QT       += core gui
-# QGuiApplicationPrivate::qtGuiThreadPool (helpers/PluginLoadQueue.cpp).
+# QGuiApplicationPrivate::qtGuiThreadPool (vst/PluginLoadQueue.cpp).
 win32: QT += gui-private
 
 greaterThan(QT_MAJOR_VERSION, 4): QT += widgets
@@ -174,19 +174,19 @@ SOURCES += main.cpp\
 	guis/IncludeFilterGUIFactory.cpp \
 	helpers/GUIHelper.cpp \
 	../platform/qt/TintedIcon.cpp \
-	helpers/FileDialogShellMenu.cpp \
-	helpers/PanelFeedEngine.cpp \
-	helpers/PanelPreviewFeeder.cpp \
-	helpers/PluginUiThreadBridge.cpp \
-	helpers/PluginLoadQueue.cpp \
-	helpers/BackgroundProbe.cpp \
-	helpers/PointSizeDpi.cpp \
-	helpers/SpinBoxEditFieldFix.cpp \
+	dialogs/FileDialogShellMenu.cpp \
+	vst/PanelFeedEngine.cpp \
+	vst/PanelPreviewFeeder.cpp \
+	vst/PluginUiThreadBridge.cpp \
+	vst/PluginLoadQueue.cpp \
+	widgets/cards/BackgroundProbe.cpp \
+	widgets/PointSizeDpi.cpp \
+	widgets/SpinBoxEditFieldFix.cpp \
 	../services/app/QtAppBootstrap.cpp \
 	../services/app/EditorStartup.cpp \
-	helpers/VstChunkScan.cpp \
-	helpers/VstChunkState.cpp \
-	helpers/VstPanelCrashMarker.cpp \
+	vst/VstChunkScan.cpp \
+	vst/VstChunkState.cpp \
+	vst/VstPanelCrashMarker.cpp \
 	widgets/ResizingLineEdit.cpp \
 	widgets/ChannelGraphScene.cpp \
 	widgets/ChannelGraphItem.cpp \
@@ -220,7 +220,7 @@ SOURCES += main.cpp\
 	guis/MultiConvolutionFilterGUI.cpp \
 	guis/SpatialFilterGUIFactory.cpp \
 	guis/SubwooferRoutingFilterGUIFactory.cpp \
-	helpers/DisableWheelFilter.cpp \
+	widgets/DisableWheelFilter.cpp \
 	widgets/EscapableLineEdit.cpp \
 	MainWindow.cpp \
 	MainWindowParts/MainWindow.Analysis.cpp \
@@ -372,7 +372,7 @@ SOURCES += main.cpp\
 	../filters/loudnessCorrection/VolumeController.cpp \
 	guis/LoudnessCorrectionFilterGUIDialog.cpp \
 	../services/diagnostics/CrashHandler.cpp \
-	helpers/QtSndfileHandle.cpp \
+	audio/QtSndfileHandle.cpp \
 	gallery/GalleryAnalysisPointer.cpp \
 	gallery/GalleryGates.cpp \
 	gallery/GalleryKnobSpecimen.cpp \
@@ -554,24 +554,24 @@ HEADERS  += \
 	FilterGUIFactoryRegistry.h \
 	../services/settings/EditorSettings.h \
 	helpers/GUIHelper.h \
-	helpers/FileDialogShellMenu.h \
-	helpers/PanelFeedEngine.h \
-	helpers/PanelMonitorGate.h \
-	helpers/PanelPreviewFeeder.h \
-	helpers/PluginUiThreadBridge.h \
-	helpers/PluginLoadQueue.h \
-	helpers/BackgroundProbe.h \
-	helpers/TroubleshootingNotices.h \
-	helpers/WindowFrameHitTest.h \
-	helpers/PointSizeDpi.h \
-	helpers/SpinBoxEditFieldFix.h \
+	dialogs/FileDialogShellMenu.h \
+	vst/PanelFeedEngine.h \
+	vst/PanelMonitorGate.h \
+	vst/PanelPreviewFeeder.h \
+	vst/PluginUiThreadBridge.h \
+	vst/PluginLoadQueue.h \
+	widgets/cards/BackgroundProbe.h \
+	diagnostics/TroubleshootingNotices.h \
+	widgets/WindowFrameHitTest.h \
+	widgets/PointSizeDpi.h \
+	widgets/SpinBoxEditFieldFix.h \
 	../services/app/QtAppBootstrap.h \
 	../platform/qt/MotionPreference.h \
 	../platform/qt/TintedIcon.h \
-	helpers/VstChunkScan.h \
-	helpers/VstChunkState.h \
-	helpers/VstPanelCall.h \
-	helpers/VstPanelCrashMarker.h \
+	vst/VstChunkScan.h \
+	vst/VstChunkState.h \
+	vst/VstPanelCall.h \
+	vst/VstPanelCrashMarker.h \
 	stable.h \
 	IFilterGUI.h \
 	guis/PreampFilterGUI.h \
@@ -700,8 +700,8 @@ HEADERS  += \
 	guis/MultiConvolutionFilterGUI.h \
 	guis/SpatialFilterGUIFactory.h \
 	guis/SubwooferRoutingFilterGUIFactory.h \
-	helpers/AnalysisWorkerRecovery.h \
-	helpers/DisableWheelFilter.h \
+	analysis/AnalysisWorkerRecovery.h \
+	widgets/DisableWheelFilter.h \
 	widgets/EscapableLineEdit.h \
 	../version.h \
 	../stdafx.h \
@@ -830,7 +830,7 @@ HEADERS  += \
 	diagnostics/ToolbarPixelProbe.h \
 	diagnostics/FrameHitTestProbe.h \
 	diagnostics/SkinSwitchStorm.h \
-	helpers/QtSndfileHandle.h \
+	audio/QtSndfileHandle.h \
 	EditorGates.h \
 	EditorGateArguments.h \
 	SkinGallery.h \
@@ -1086,8 +1086,8 @@ win32: QMAKE_LIBDIR += $$LIBSNDFILE_LIB $$FFTW_LIB $$MUPARSERX_LIB $$VELOPACK_LI
 HEADERS += widgets/cards/VstCardBackend.h
 win32: SOURCES += widgets/cards/VstCardBackendWin.cpp
 # One Editor per session; the POSIX Editor has its own main and no such rule.
-win32: HEADERS += helpers/SingleInstance.h
-win32: SOURCES += helpers/SingleInstance.cpp
+win32: HEADERS += SingleInstance.h
+win32: SOURCES += SingleInstance.cpp
 android: include(android.pri)
 linux:!android: include(linuxhost.pri)
 

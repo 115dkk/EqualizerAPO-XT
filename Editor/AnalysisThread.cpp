@@ -31,9 +31,9 @@
 #include "dsp/FftwPlanningPolicy.h"
 #include "engine/FilterEngine.h"
 #include "Editor/analysis/ImpulseMeasurement.h"
-#include "helpers/AnalysisWorkerRecovery.h"
+#include "analysis/AnalysisWorkerRecovery.h"
 #ifdef Q_OS_WIN
-#include "helpers/PluginUiThreadBridge.h"
+#include "vst/PluginUiThreadBridge.h"
 #endif
 #include "services/logging/Logging.h"
 #include "AnalysisThread.h"

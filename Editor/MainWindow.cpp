@@ -55,17 +55,17 @@
 #include "services/update/UpdateSession.h"
 #endif
 #include "Editor/widgets/UpdateToast.h"
-#include "Editor/helpers/BackgroundProbe.h"
+#include "Editor/widgets/cards/BackgroundProbe.h"
 #ifdef Q_OS_WIN
-#include "Editor/helpers/TroubleshootingNotices.h"
+#include "Editor/diagnostics/TroubleshootingNotices.h"
 #include <algorithm>
 #include "platform/windows/WindowsPath.h"
 #endif
 #include "Editor/helpers/GUIChannelHelper.h"
 // Complete type for frameChildForwarder's destructor in ~MainWindow.
 #ifdef Q_OS_WIN
-#include "Editor/helpers/WindowFrameHitTest.h"
-#include "Editor/helpers/SingleInstance.h"
+#include "Editor/widgets/WindowFrameHitTest.h"
+#include "Editor/SingleInstance.h"
 #endif
 #include "Editor/phone/PhoneLayout.h"
 #include "Editor/widgets/SkinComboBox.h"
@@ -74,7 +74,7 @@
 #include "version.h"
 #include "FilterTable.h"
 #include "MainWindow.h"
-#include "Editor/helpers/EditorDeviceProvider.h"
+#include "Editor/devices/EditorDeviceProvider.h"
 #include "Editor/MainWindowParts/OpenDocument.h"
 #include "Editor/widgets/cards/FileReferenceController.h"
 #ifdef Q_OS_WIN

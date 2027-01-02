@@ -5,7 +5,7 @@
 */
 
 #include "EditorLogicTestSupport.h"
-#include "Editor/helpers/TroubleshootingNotices.h"
+#include "Editor/diagnostics/TroubleshootingNotices.h"
 
 #include <limits>
 

@@ -34,7 +34,7 @@
 
 #include <memory>
 
-#include "Editor/helpers/PanelMonitorGate.h"
+#include "Editor/vst/PanelMonitorGate.h"
 
 class VSTPluginInstance;
 

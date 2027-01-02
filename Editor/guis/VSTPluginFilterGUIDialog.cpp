@@ -21,7 +21,7 @@
 #include <QPushButton>
 #include "VSTPluginFilterGUIDialog.h"
 #include "ui_VSTPluginFilterGUIDialog.h"
-#include "Editor/helpers/VstPanelCall.h"
+#include "Editor/vst/VstPanelCall.h"
 
 VSTPluginFilterGUIDialog::VSTPluginFilterGUIDialog(QWidget* parent, VSTPluginInstance* effect, bool autoApply)
 	: QDialog(parent, Qt::WindowCloseButtonHint),

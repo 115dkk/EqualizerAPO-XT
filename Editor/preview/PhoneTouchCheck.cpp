@@ -48,7 +48,7 @@
 #include "Editor/phone/VstEditorCanvas.h"
 #include "Editor/phone/VstEditorView.h"
 #include "Editor/preview/PreviewEditorSource.h"
-#include "Editor/helpers/PointSizeDpi.h"
+#include "Editor/widgets/PointSizeDpi.h"
 #include "Editor/skins/ISkin.h"
 #include "Editor/skins/SkinThemeData.h"
 #include "Editor/widgets/AddCardRow.h"

@@ -4,14 +4,14 @@
 	SPDX-License-Identifier: GPL-2.0-or-later
 */
 
-// One Editor per session (Editor/helpers/SingleInstance.h): the mutex a
+// One Editor per session (Editor/SingleInstance.h): the mutex a
 // running Editor holds, the WM_COPYDATA payload a second start sends, and
 // the hand-over to a marked window, here against a hidden window of this
 // process instead of a second Editor.
 
 #include "EditorLogicTestSupport.h"
 
-#include "Editor/helpers/SingleInstance.h"
+#include "Editor/SingleInstance.h"
 
 #include <QByteArray>
 #include <optional>

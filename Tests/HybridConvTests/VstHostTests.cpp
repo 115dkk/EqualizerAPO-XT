@@ -58,7 +58,7 @@
 #include "filters/ConfigReaders.h"
 #include "filters/loudnessCorrection/VolumeController.h"
 #include "Tests/TestDirectory.h"
-#include "Editor/helpers/VstPanelCall.h"
+#include "Editor/vst/VstPanelCall.h"
 #include "services/logging/Logging.h"
 #include "../TestHarness.h"
 #include "platform/windows/WindowsPath.h"

@@ -14,7 +14,7 @@
 #include <QObject>
 #include <QTimer>
 
-#include "Editor/helpers/PanelFeedEngine.h"
+#include "Editor/vst/PanelFeedEngine.h"
 
 class VSTPluginInstance;
 

@@ -41,7 +41,7 @@ SOURCES += \
 	../DeviceSelector/skins/MatrixDeviceSkin.cpp \
 	../services/diagnostics/CrashHandler.cpp \
 	../services/app/QtAppBootstrap.cpp \
-	../Editor/helpers/PluginUiThreadBridge.cpp \
+	../Editor/vst/PluginUiThreadBridge.cpp \
 	../services/audio/AudioFormatProbe.cpp \
 	main.cpp \
 	BenchFixtures.cpp \
@@ -66,7 +66,7 @@ HEADERS += \
 	../Editor/skins/rack/RackTitleBarChrome.h \
 	../Editor/skins/studio/StudioTitleBarChrome.h \
 	../platform/qt/TintedIcon.h \
-	../Editor/helpers/WindowFrameHitTest.h \
+	../Editor/widgets/WindowFrameHitTest.h \
 	../Editor/widgets/DialogChrome.h \
 	../Editor/phone/PhoneLayout.h \
 	../Editor/widgets/TitleBar.h \
@@ -78,7 +78,7 @@ HEADERS += \
 	../DeviceSelector/skins/DeviceSkinPainter.h \
 	../services/diagnostics/CrashHandler.h \
 	../services/app/QtAppBootstrap.h \
-	../Editor/helpers/PluginUiThreadBridge.h \
+	../Editor/vst/PluginUiThreadBridge.h \
 	../services/audio/AudioFormatProbe.h \
 	BenchFixtures.h \
 	BenchMcp.h \

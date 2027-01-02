@@ -72,7 +72,7 @@ HEADERS += \
 	../Editor/skins/matrix/MatrixTitleBarChrome.h \
 	../Editor/skins/rack/RackTitleBarChrome.h \
 	../Editor/skins/studio/StudioTitleBarChrome.h \
-	../Editor/helpers/WindowFrameHitTest.h \
+	../Editor/widgets/WindowFrameHitTest.h \
 	../Editor/widgets/DialogChrome.h \
 	../Editor/phone/PhoneLayout.h \
 	../Editor/widgets/TitleBar.h \

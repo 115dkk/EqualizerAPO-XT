@@ -46,7 +46,7 @@
 #include "Editor/widgets/WindowOutline.h"
 #include "services/settings/EditorSettings.h"
 #ifdef Q_OS_WIN
-#include "Editor/helpers/WindowFrameHitTest.h"
+#include "Editor/widgets/WindowFrameHitTest.h"
 #endif
 #include "MainWindow.h"
 #include "ui_MainWindow.h"

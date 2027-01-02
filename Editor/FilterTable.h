@@ -39,7 +39,7 @@
 // the card editors that take a FilterTable* do not compile the card model,
 // the picker, the device classes and the legacy factory interfaces.
 #include "engine/ConfigLoadTrace.h"
-#include "Editor/helpers/DisableWheelFilter.h"
+#include "Editor/widgets/DisableWheelFilter.h"
 #include "Editor/import/ImportManifest.h"
 #include "Editor/widgets/FilterListModel.h"
 #include "Editor/widgets/FilterListUndo.h"

@@ -45,7 +45,7 @@
 
 #include "services/registry/IRegistry.h"
 #include "Editor/SkinManager.h"
-#include "Editor/helpers/FileDialogShellMenu.h"
+#include "Editor/dialogs/FileDialogShellMenu.h"
 #ifdef Q_OS_WIN
 #include "Editor/import/LegacyMigration.h"
 #endif
