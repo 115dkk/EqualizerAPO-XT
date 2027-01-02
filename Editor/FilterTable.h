@@ -248,10 +248,7 @@ signals:
 	// history. Cut and drag-moves do not announce: the lines live on in the
 	// clipboard or at the drop. The window offers an undo on it (#456).
 	void linesRemoved(int count);
-	// The two calls FilterTable used to make through a stored MainWindow*
-	// (audit #275 B6) - the linesChanged shape, applied to the last two
-	// couplings, so the table stands without a MainWindow (offscreen gates,
-	// any future harness).
+	// The offscreen gates run a table without a MainWindow (audit #275 B6).
 	void configOpenRequested(const QString& path);
 	void analysisUpdateRequested();
 	void filesImported(const QVector<EqAPO::Import::PlacedFile>& placed);

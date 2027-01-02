@@ -73,7 +73,7 @@ inline IrConversionVerdict convertedIrVerdict(const QString& fullPath, const SF_
 }
 
 // A file the audio service cannot read, or one in a place it does not open,
-// is offered for import (see updateFileInfo); the problem outranks the
+// is offered for import; the problem outranks the
 // sample-rate warning on the status line.
 inline void updateConvolutionReadout(FileReferenceController* reference, FilterTable* filterTable,
 	ReferenceCardView* view, ReferenceCardState& shownState, QToolButton* chooseButton,
@@ -142,7 +142,7 @@ inline void updateConvolutionReadout(FileReferenceController* reference, FilterT
 		// files with no meaningful ACL story - its policy skips the probe.
 		if (FileReferenceController::checksAudioService())
 		{
-			// The audio-service verdict arrives later (showAudioServiceProblem);
+			// The audio-service verdict arrives later;
 			// where the file lives is a path comparison, answered now.
 			askAudioService = true;
 			const QString configDir = QDir::cleanPath(QFileInfo(filterTable->getConfigPath()).absolutePath());

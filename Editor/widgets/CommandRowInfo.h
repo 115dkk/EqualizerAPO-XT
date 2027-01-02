@@ -53,11 +53,9 @@ struct CommandRowDecorations
 // Identifies a command row for per-command-type chrome decisions.
 struct CommandRowInfo
 {
-	// FilterCardModel descriptor type ("biquad", "include", "vst", "copy", ...).
+	// FilterCardModel descriptor type.
 	QString type;
-	// The kind type names, for branching. Derived from type on every call
-	// rather than stored, because nine places write type (the card editors set
-	// it by hand) and a second stored field could disagree with it.
+	// Card editors also set type directly, so a stored kind could disagree.
 	FilterCardKind kind() const
 	{
 		return filterCardKindFromType(type);
@@ -82,15 +80,8 @@ struct CommandRowInfo
 	// through branch rows and terminate them on the EndIf row, independent of
 	// the channel-group indent that depth carries.
 	int logicDepth = 0;
-	// LANE GEOMETRY, resolved by the row widget that owns the layout.
-	//
-	// Four skins used to recompute the same three expressions from depth,
-	// logicDepth and tokens.channelGroupIndent - the card's left edge, the centre
-	// of an indent band, and the "branch and tail rows mount one unit deeper"
-	// rule. The arithmetic is not a design decision, and having it in four places
-	// meant a change to the indent could move the card face without moving the
-	// lanes drawn beside it. A skin now answers what a lane looks like; where it
-	// is comes with the row.
+	// The row resolves both the card edge and the lane positions so the
+	// skin's gutter painting stays aligned with the layout.
 	//
 	// laneUnit is one indent band's width, laneCount how many bands are drawn to
 	// the left of the card face, and cardLeft the x the face starts at. All in

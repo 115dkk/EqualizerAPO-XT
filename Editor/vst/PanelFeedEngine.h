@@ -61,16 +61,8 @@ public:
 	PanelFeedEngine();
 	~PanelFeedEngine();
 
-	// Call before the plugin is activated: capturing prepares the instance
-	// for the mix format, and VST3 setupProcessing is only legal while the
-	// processor is still deactivated. Returns false when the feed could not
-	// start (no endpoint, unexpected mix format); the panel then simply has
-	// no live audio, as before the feed existed.
-	// Call before startEditing(): capturing prepares the instance for the
-	// mix format, and VST3 setupProcessing is only legal while the processor
-	// is still deactivated. The first pump() can only fire once the event
-	// loop runs again, by which time the caller's editor session holds the
-	// Processing state.
+	// Call before activation: start prepares the plug-in for the mix format.
+	// A caller that prepares the plug-in itself uses open and attach instead.
 	bool start(VSTPluginInstance* effect, const Options& options);
 	// Open capture without calling a plug-in; its rate is available on success.
 	bool open(const Options& options);

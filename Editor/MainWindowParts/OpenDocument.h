@@ -7,10 +7,7 @@
 /*
 	One open configuration tab's document (audit #422 D5): the title and path
 	its tab shows, whether it has unsaved changes, and its instant-mode save
-	debounce. MainWindow used to read these back from the tab text (a
-	trailing '*'), the tab tooltip and a timer child found by name; the tab
-	now only shows what this holds. DocumentState and the recent-files rule
-	have no widgets, so EditorLogicTests pins them.
+	debounce. The tab displays the document state, not the other way around.
 */
 
 #pragma once

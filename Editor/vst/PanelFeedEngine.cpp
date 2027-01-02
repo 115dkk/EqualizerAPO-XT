@@ -321,12 +321,7 @@ bool PanelFeedEngine::start(VSTPluginInstance* effect, const Options& options)
 		stop();
 		return false;
 	}
-	// Compatibility start() retains the preparation-before-editor contract.
-	// Before the dialog's startEditing: the feed prepares the instance for
-	// the loopback mix format, which must happen while the processor is
-	// still deactivated.
-	// VST3 setupProcessing is only legal while the processor is deactivated,
-	// which is why start() must precede the activation - see the header.
+	// VST3 requires setupProcessing with the processor deactivated.
 	if (!vstPanelCallGuarded([&] {
 		return effect->prepareForProcessing(sampleRate(), maxBlockFrames,
 			VSTPluginInstance::InputWidth::Float);

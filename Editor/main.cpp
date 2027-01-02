@@ -349,9 +349,7 @@ void launchDeviceSelector(const std::wstring& exeDir)
 	const std::wstring deviceSelector = pathutil::joinPath(exeDir, L"DeviceSelector.exe");
 
 	HINSTANCE result = ShellExecuteW(nullptr, L"open", deviceSelector.c_str(), L"/i", exeDir.c_str(), SW_SHOWNORMAL);
-	// The Editor is a GUI-subsystem program, so the stderr line this used to
-	// write went nowhere and a first run that never opened the Device Selector
-	// left no trace (audit #348 TD-49).
+	// A GUI launch has no console for stderr (audit #348 TD-49).
 	if (reinterpret_cast<INT_PTR>(result) <= 32)
 	{
 		const DWORD gle = GetLastError();

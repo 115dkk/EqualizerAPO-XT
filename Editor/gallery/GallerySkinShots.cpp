@@ -345,11 +345,7 @@ QWidget* buildAnalysisPanelReplica(QWidget* parent)
 
 	EqGraphView* graph = new EqGraphView(panel);
 	graph->setObjectName(QStringLiteral("ModernAnalysisGraph"));
-	// Fed the same synthetic spectrum as the standalone graph shots. Left
-	// empty, this replica used to draw a flat line across the middle, because
-	// a response with no data read as a perfectly flat 0 dB one - a measurement
-	// the analyzer had never taken. An unanalyzed graph now draws no trace at
-	// all, which is correct and which would make this shot an empty pane.
+	// An unanalyzed graph draws no trace, so use the standalone shots' spectrum.
 	graph->setResponse(galleryAnalysisResponse(), QStringLiteral("All"));
 	dockLayout->addWidget(bar);
 	dockLayout->addWidget(graph, 1);
@@ -1731,9 +1727,7 @@ void renderGraphScenes(SkinRenderContext& ctx)
 		segment.setLabels({ QStringLiteral("Mag"), QStringLiteral("Phase"), QStringLiteral("GD") });
 		segment.resize(230, segment.sizeHint().height());
 		// Window activation offscreen hands the lone control the keyboard
-		// focus, and it arrives after show(), so clearing it does not hold:
-		// every shot used to be a focused one. The control takes no focus
-		// here; the focused states below ask for it through the preview hook.
+		// focus after show(). Only the preview hook should request focus.
 		segment.setFocusPolicy(Qt::NoFocus);
 		segment.show();
 		// setPreviewState rather than setCurrentIndex: the indicator animates,

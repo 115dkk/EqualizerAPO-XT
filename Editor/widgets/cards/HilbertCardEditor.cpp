@@ -269,14 +269,7 @@ HilbertCardEditor::HilbertCardEditor(const HilbertCommand& command,
 	directionLayout->addWidget(direction);
 	modeRow->addWidget(directionBlock);
 
-	// A Graph switch (Phase / Group delay) stood here. It asked the analysis
-	// panel for that reading and did not touch the filter; the panel has its
-	// own metric switch, so the card's copy was removed with the all-pass
-	// card's (maintainer's verdict, 2026-11-26).
-	// The four readouts share the switch row: the channel selectors below make
-	// the card tall already, and a separate footer row of fixed figures spent
-	// another line on nothing (the same judgement that folded the all-pass
-	// card's footer into its knob row).
+	// The readouts share a row with the switches to leave room for the channel selectors.
 	modeRow->addSpacing(6);
 	modeRow->addWidget(readoutBlock(this, tr("Phase"), phaseValue));
 	modeRow->addWidget(readoutBlock(this, tr("Latency"), latencyValue));

@@ -42,9 +42,8 @@ enum class Kind
 
 // Runs work on the probe thread (COM initialized there for the
 // multithreaded apartment), then done on the UI thread unless context was
-// destroyed meanwhile. Work runs in request order. Call on the UI thread
-// while a QCoreApplication exists.
-// Request order is preserved within each kind; the two kinds run independently.
+// destroyed meanwhile. Each kind runs its own requests in order. Call on
+// the UI thread while a QCoreApplication exists.
 void run(Kind kind, QObject* context, std::function<void()> work, std::function<void()> done);
 inline void run(QObject* context, std::function<void()> work, std::function<void()> done)
 {

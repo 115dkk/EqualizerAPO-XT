@@ -175,9 +175,7 @@ IFilterGUI* readDelay(FilterTable&, QString& command, QString& parameters)
 
 	if (command == "Delay")
 	{
-		// Parse through the shared codec rather than the engine factory: the
-		// factory's no-op gate rejects a 0 delay (the insert template's own
-		// "Delay: 0 ms"), but the GUI must still open for it.
+		// The insert template's "Delay: 0 ms" is a no-op but still editable.
 		DelayCommand cmd;
 		if (DelayCommand::parse(parameters.toStdWString(), cmd))
 			result = new DelayFilterGUI(cmd.delay, cmd.isMs);
@@ -192,9 +190,6 @@ IFilterGUI* readCopy(FilterTable& table, QString& command, QString& parameters)
 
 	if (command == "Copy")
 	{
-		// Parse the routing with the same shared parser the engine factory uses,
-		// straight into the Qt-free std::vector<Assignment>; no CopyFilter is
-		// built to read it back.
 		std::vector<Assignment> assignments = parseCopyAssignments(parameters.toStdWString());
 		result = new CopyFilterGUI(assignments, &table);
 	}
@@ -208,9 +203,6 @@ IFilterGUI* readGraphicEQ(FilterTable& table, QString& command, QString& paramet
 
 	if (command == "GraphicEQ")
 	{
-		// Parse the node list with the same shared parser the engine factory uses,
-		// straight into the Qt-free struct, instead of building a throwaway
-		// GraphicEQFilter (with its IR/FFT setup) just to read its nodes back.
 		GraphicEQCommand cmd;
 		cmd.parse(parameters.toStdWString());
 		result = new GraphicEQFilterGUI(cmd.nodes, table.legacyRowPath(), &table);
@@ -234,15 +226,8 @@ IFilterGUI* readConvolution(FilterTable& table, QString& command, QString& param
 
 IFilterGUI* readMultiConvolution(FilterTable& table, QString& command, QString& parameters)
 {
-	// Claim any "MultiConvolution" line by its keyword, even one that has no
-	// channel and path yet. The Insert menu drops a bare "MultiConvolution:"
-	// template with empty parameters; MultiConvolutionCommand::parse rejects that
-	// (it needs both tokens), but ConvolutionCommand::parse is lenient enough to
-	// accept a bare "Convolution:" for exactly this reason. This chain runs
-	// when no card editor took the line (the legacy list, or a card creator
-	// that returned nothing: FilterTable::createFilterGUI decides the card
-	// first and builds no legacy GUI for a card-covered line), so returning
-	// null here would leave such a row with no editor at all.
+	// The insert template has no channel or path yet, so even a line that
+	// fails to parse needs the editor.
 	if (command != QStringLiteral("MultiConvolution"))
 		return nullptr;
 

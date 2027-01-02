@@ -19,9 +19,9 @@ enum class RowGuiDecision
 	// Modern cards: the row hosts the active skin's routing view directly
 	// (createRowGui answers no GUI on purpose).
 	SkinRoutingView,
-	// Modern cards: a registered card editor answers the command directly.
+	// Modern cards: the card table has a creator for this line.
 	CardEditor,
-	// Run the legacy readers. In modern mode its GUI is the row's
+	// Run the legacy readers. In modern mode the GUI is the row's
 	// editor as it stands; in legacy mode it is decorated (a construction
 	// mechanic, not a decision).
 	LegacyChain,
@@ -32,7 +32,7 @@ enum class RowGuiDecision
 // descriptor must be non-null when modernCards is true (it is unused in
 // legacy mode). routingRendererAvailable and cardEditorAvailable are the two
 // environment facts the caller resolves (active skin's renderer, card editor
-// registry, asked with rowGuiCardKey's key); injecting them keeps the
+// table, queried with rowGuiCardKey's key); injecting them keeps the
 // decision testable without either.
 RowGuiDecision decideRowGui(bool modernCards, const QString& line,
 	const FilterCardDescriptor* descriptor,
@@ -41,8 +41,8 @@ RowGuiDecision decideRowGui(bool modernCards, const QString& line,
 // What the card editor lookup is asked about a line: the key before the
 // first colon (trimmed) and the parameter text after it, untouched. In card
 // mode a commented command line is asked about under its uncommented key -
-// one leading '#' comes off, as in the legacy comment reader - so "# Include: a.txt" gets the decision
-// "Include: a.txt" gets. In legacy mode the key stays as written.
+// one leading '#' comes off, as in the legacy comment reader. In legacy
+// mode the key stays as written.
 struct RowGuiCardKey
 {
 	QString command;
