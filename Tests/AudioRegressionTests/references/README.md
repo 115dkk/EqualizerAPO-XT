@@ -185,6 +185,14 @@ dynamic renewal and host-block invariance.
 because no older build implements `NewChannel`. It uses `ImpulseStereo`, 48000 Hz,
 2 channels, 256 frames in 64-frame blocks.
 
+## `tone_converted_ir`
+
+This stereo impulse runs Contour, compressed BassShape, a 100.5-sample delay
+and `ir_short.wav`. The engine converts that 48 kHz response to 44.1 kHz.
+The x64 AVX2 runner generated `tone_converted_ir.raw` in a separate reference
+directory using one 4096-frame block. All variants compare 256-frame blocks
+against this same file.
+
 ## VST (not covered)
 
 The VST processing filter is intentionally not given a regression case. It

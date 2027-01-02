@@ -54,6 +54,8 @@ constexpr std::wstring_view hookedMalformed[] = {L"EapoTestHookedMalformed"};
 constexpr std::wstring_view throwWhileParsing[] = {L"EapoTestThrowWhileParsing"};
 constexpr std::wstring_view replaceThisFile[] = {L"EapoTestReplaceThisFile"};
 
+// ConfigCommand::read requires a mutable ConfigLine even for a reader that only tests the key.
+// cppcheck-suppress constParameterCallback
 LineOutcome readThrowOnSetup(ConfigLine& line)
 {
 	if (line.command != throwOnSetup[0])
@@ -70,6 +72,8 @@ LineOutcome readHookedMalformed(ConfigLine& line)
 	return LineOutcome::malformed(L"onInitialize ran before parsing");
 }
 
+// The test reader has the same signature as ConfigCommand::read.
+// cppcheck-suppress constParameterCallback
 LineOutcome readThrowWhileParsing(ConfigLine& line)
 {
 	if (line.command != throwWhileParsing[0])
@@ -77,10 +81,7 @@ LineOutcome readThrowWhileParsing(ConfigLine& line)
 	throw std::runtime_error("the test factory refuses to parse");
 }
 
-// Issue #477: replaces the file whose lines are being parsed the way the
-// Editor's QSaveFile commits a save (a rename over the original), while the
-// engine is still setting up that file. Records whether the rename went
-// through.
+// The Editor commits a save by renaming over the file being parsed.
 DWORD replaceError = ERROR_INVALID_FUNCTION;
 
 LineOutcome readReplaceThisFile(ConfigLine& line)
