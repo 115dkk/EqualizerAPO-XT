@@ -7,6 +7,7 @@
 
 #pragma once
 
+#include <array>
 #include <atomic>
 #include <vector>
 
@@ -33,9 +34,13 @@ namespace eapo::spatial
 			bool rendered = false, formatMismatch = false;
 			uint32_t generation = 0;
 			ObjectCapture::Block block;
+			// Dynamic objects only, while rendered. A record can hold the previous
+			// position, so only the mixer knows the bearing for this period.
+			std::array<std::array<double, 3>, maxObjectsPerBlock> directions{};
 		};
 		unsigned streamCount() const noexcept {return static_cast<unsigned>(streams_.size());}
 		const StreamBlock& stream(unsigned index) const noexcept {return streams_[index].view;}
+		auto& renderDirections(unsigned index) noexcept {return streams_[index].view.directions;}
 		void grant(unsigned stream, uint32_t frames = 0) noexcept;
 		// Both configurations in a crossfade report the same view. Latch each
 		// outcome until advance so the publisher counts that block only once.

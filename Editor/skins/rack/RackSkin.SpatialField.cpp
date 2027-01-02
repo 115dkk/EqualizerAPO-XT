@@ -58,6 +58,10 @@ void RackSkin::paintSpatialField(QPainter& painter, const SpatialFieldState& sta
 	painter.drawLine(QPointF(square.center().x(), square.top()), QPointF(square.center().x(), square.bottom()));
 	painter.drawLine(QPointF(square.left(), square.center().y()), QPointF(square.right(), square.center().y()));
 
+	// A height speaker sits outside the rim.
+	const auto point = [&](const QPointF& plan, double height) {
+		return spatialFieldPoint(square, plan, height > 0.1 ? -5.0 : 0.0);
+	};
 	for (const SpatialFieldState::Speaker& speaker : state.speakers)
 	{
 		QColor segment = off;
@@ -72,8 +76,7 @@ void RackSkin::paintSpatialField(QPainter& painter, const SpatialFieldState& sta
 			painter.drawRect(QRectF(square.left() - 2.0, square.bottom() - 3.0, 6.0, 4.0));
 			continue;
 		}
-		// A segment lying along the rim; a height speaker sits outside it.
-		const QPointF at = spatialFieldPoint(square, speaker.plan, speaker.height > 0.1 ? -5.0 : 0.0);
+		const QPointF at = point(speaker.plan, speaker.height);
 		QPainterStateGuard turn(&painter);
 		painter.translate(at);
 		painter.rotate(qRadiansToDegrees(std::atan2(speaker.plan.x(), speaker.plan.y())));
@@ -84,7 +87,7 @@ void RackSkin::paintSpatialField(QPainter& painter, const SpatialFieldState& sta
 		return;
 	for (const SpatialFieldState::Object& object : state.objects)
 	{
-		const QPointF at = spatialFieldPoint(square, object.plan, 6.0);
+		const QPointF at = point(object.plan, object.height);
 		const QColor glow = object.level > 0.5 ? bright : dim;
 		// The tail: a third of the way back to the centre.
 		QColor tail = glow;
@@ -97,8 +100,9 @@ void RackSkin::paintSpatialField(QPainter& painter, const SpatialFieldState& sta
 		painter.drawRect(QRectF(at.x() - half, at.y() - half, 2 * half, 2 * half));
 		if (qAbs(object.height) > 0.1)
 		{
-			const qreal reach = 2.0 + 5.0 * qAbs(object.height);
-			const qreal from = object.height > 0 ? at.y() - half - 2.0 - reach : at.y() + half + 2.0;
+			const qreal room = object.height > 0 ? at.y() - glassRect.top() : glassRect.bottom() - at.y();
+			const qreal reach = qMin(2.0 + 5.0 * qAbs(object.height), room - half - 1.0);
+			const qreal from = object.height > 0 ? at.y() - half - 1.0 - reach : at.y() + half + 1.0;
 			painter.drawRect(QRectF(at.x() - 0.75, from, 1.5, reach));
 		}
 	}

@@ -64,7 +64,7 @@ void MinimalSkin::paintSpatialField(QPainter& painter, const SpatialFieldState& 
 	painter.setRenderHint(QPainter::TextAntialiasing, true);
 	for (const SpatialFieldState::Object& object : state.objects)
 	{
-		const QPoint at = spatialFieldPoint(square, object.plan, 6.0).toPoint();
+		const QPoint at = spatialFieldPoint(square, object.plan).toPoint();
 		const int half = object.level > 0.5 ? 3 : 2;
 		painter.fillRect(QRect(at.x() - half, at.y() - half, 2 * half + 1, 2 * half + 1), ink);
 		QString label = QString::number(object.number);

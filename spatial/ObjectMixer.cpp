@@ -91,7 +91,8 @@ namespace eapo::spatial
 		const double up = std::clamp(z, 0.0, 1.0);
 		const double radius = (std::max)(std::abs(right), std::abs(front));
 		if (radius == 0.0)
-			return up == 0.0 ? std::array{0.0, 1.0, 0.0} : std::array{0.0, 0.0, 1.0};
+			// VBAP falls back to front for a zero vector; the field shows no bearing.
+			return {0.0, 0.0, up == 0.0 ? 0.0 : 1.0};
 
 		// Channel mixes put their speakers at the room corners. Map each floor
 		// corner to the layout's own speaker, not a point between two speakers.
@@ -133,7 +134,8 @@ namespace eapo::spatial
 		std::fill_n(destination.data(), channels_ * frames_, 0.0);
 	}
 
-	bool ObjectMixer::addStream(unsigned stream, uint32_t objects, const uint8_t* properties, const float* planar) noexcept
+	bool ObjectMixer::addStream(unsigned stream, uint32_t objects, const uint8_t* properties, const float* planar,
+		std::span<std::array<double, 3>> directions) noexcept
 	{
 		if (!frames_ || stream >= streams_.size() || !objects || objects > maxObjectsPerBlock
 			|| !properties || !planar || streams_[stream].added)
@@ -160,7 +162,11 @@ namespace eapo::spatial
 			if (options_.applyObjectGain && std::isfinite(record.gain))
 				gain *= record.gain;
 			if (record.type == 1)
+			{
 				addDynamic(slot, record, pcm, gain, fresh, silent, state.normalizer);
+				if (k < directions.size())
+					directions[k] = slot.direction;
+			}
 			else if (!silent)
 				addStatic(record.type, pcm, gain);
 		}

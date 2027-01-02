@@ -8,6 +8,7 @@
 #pragma once
 
 #include <array>
+#include <span>
 #include <vector>
 
 #include "spatial/LowFrequencyNormalizer.h"
@@ -44,7 +45,8 @@ namespace eapo::spatial
 		// One 32-byte record and one plane of float samples per object.
 		// Rejects invalid indices, duplicate streams, null pointers and counts
 		// outside 1..maxObjectsPerBlock without changing the mix.
-		bool addStream(unsigned stream, uint32_t objects, const uint8_t* properties, const float* planar) noexcept;
+		bool addStream(unsigned stream, uint32_t objects, const uint8_t* properties, const float* planar,
+			std::span<std::array<double, 3>> directions = {}) noexcept;
 		// Overwrites output[channel][0..frames) for every layout channel.
 		void endBlock(double* const* output) noexcept;
 		// Forget slots and filter histories for one stream or all of them.
@@ -65,7 +67,7 @@ namespace eapo::spatial
 			uint32_t identity = 0;
 			uint32_t type = 0;
 			bool positioned = false;
-			std::array<double, 3> direction{0.0, 1.0, 0.0};
+			std::array<double, 3> direction{};
 			Gains previous{};
 		};
 		struct Stream

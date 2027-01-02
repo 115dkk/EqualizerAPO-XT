@@ -51,6 +51,17 @@ Snapshot receiving(float x)
 }
 }
 
+TEST_CASE(EditorLogicTests, testSpatialFieldBearings)
+{
+	const auto corner = SpatialFieldRefresh::position({0, 1, 1, 4, 0.5f, 0, -0.8660254f, 1, 1});
+	expectTrue(qAbs(corner.plan.x() - 0.5) < 1e-7 && qAbs(corner.plan.y() - 0.8660254) < 1e-7,
+		"the front right floor speaker stands at 30 degrees");
+	const auto raised = SpatialFieldRefresh::position({0, 1, 1, 4, 0.25f, 0.3535534f, -0.25f, 1, 1});
+	expectTrue(qAbs(raised.plan.x() - 0.70710678) < 1e-7 && qAbs(raised.plan.y() - 0.70710678) < 1e-7
+		&& qAbs(raised.height - 0.70710678) < 1e-7, "a near object at TFR lands on its dot, with height separate");
+	expectTrue(SpatialFieldRefresh::position({}).plan.isNull(), "the centre has no bearing");
+}
+
 TEST_CASE(EditorLogicTests, testSpatialFieldRefreshIdleReadsDoNotRepaint)
 {
 	ViewCounter view;

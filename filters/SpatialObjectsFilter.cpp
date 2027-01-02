@@ -156,7 +156,7 @@ void SpatialObjectsFilter::process(double** output, double**, unsigned frameCoun
 				continue;
 			if (!mixed)
 				mixer_->beginBlock(objectFrames);
-			if (mixer_->addStream(i, block.objects, block.properties, block.samples))
+			if (mixer_->addStream(i, block.objects, block.properties, block.samples, feed->renderDirections(i)))
 			{
 				feed->noteRendered(i);
 				mixed = true;

@@ -640,7 +640,7 @@ void ISkin::paintSpatialField(QPainter& painter, const SpatialFieldState& state,
 	if (!state.enabled)
 		painter.setOpacity(0.45);
 
-	const QRectF square = spatialFieldSquare(frame.adjusted(10, 10, -10, -10));
+	const QRectF square = spatialFieldSquare(frame.adjusted(14, 14, -14, -14));
 	painter.setBrush(Qt::NoBrush);
 	painter.setPen(QPen(QColor(tokens.graphGridMajor), 1.0));
 	painter.drawEllipse(square);
@@ -668,7 +668,7 @@ void ISkin::paintSpatialField(QPainter& painter, const SpatialFieldState& state,
 		return;
 	for (const SpatialFieldState::Object& object : state.objects)
 	{
-		const QPointF at = spatialFieldPoint(square, object.plan, 4.0);
+		const QPointF at = spatialFieldPoint(square, object.plan);
 		const qreal radius = 2.5 + 3.5 * object.level;
 		painter.setPen(Qt::NoPen);
 		painter.setBrush(QColor(tokens.accent));

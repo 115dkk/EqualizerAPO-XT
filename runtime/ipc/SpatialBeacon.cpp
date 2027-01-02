@@ -50,7 +50,7 @@ namespace eapo::ipc::spatial
 	}
 
 #ifdef _WIN32
-	// Layout 1. A pipeline rebuild can briefly leave two instances on the same
+	// Layout 2. A pipeline rebuild can briefly leave two instances on the same
 	// endpoint. Give each a single-writer slot; never arbitrate on the audio thread.
 	struct WriterSlot
 	{
@@ -65,7 +65,7 @@ namespace eapo::ipc::spatial
 			uint64_t signature; // Magic followed by layout, installed together.
 			std::array<WriterSlot, 8> writers;
 		};
-		constexpr uint64_t kSignature = (uint64_t{1} << 32) | 0x53504145; // EAPS, layout 1
+		constexpr uint64_t kSignature = (uint64_t{2} << 32) | 0x53504145; // EAPS, layout 2
 		static_assert(std::is_trivially_copyable_v<Snapshot> && sizeof(ObjectView) == 36);
 		static_assert(sizeof(Snapshot) == 2368 && offsetof(Snapshot, objects) == 64);
 		static_assert(sizeof(WriterSlot) == 2376 && sizeof(Region) == 19016);
@@ -201,17 +201,16 @@ namespace eapo::ipc::spatial
 				firstFrame += frames;
 				if (block.sourceCleared)
 					clearedPeak_ = (std::max)(clearedPeak_, peak);
-				auto shown = record;
-				if (shown.flags & static_cast<uint32_t>(ObjectFlag::RoomPosition))
+				auto& shown = current_.objects[current_.objectCount++];
+				shown = {i, record.identity, record.type, record.flags & ~static_cast<uint32_t>(ObjectFlag::RoomPosition),
+					0, 0, 0, record.gain, peak};
+				if (view.rendered && record.type == 1)
 				{
-					// Readers know one convention: right, up, back around the listener.
-					shown.flags &= ~static_cast<uint32_t>(ObjectFlag::RoomPosition);
-					shown.x = 2 * record.x - 1;
-					shown.y = record.z;
-					shown.z = 2 * record.y - 1;
+					const auto& direction = view.directions[k];
+					shown.x = static_cast<float>(direction[0]);
+					shown.y = static_cast<float>(direction[2]);
+					shown.z = static_cast<float>(-direction[1]);
 				}
-				current_.objects[current_.objectCount++] = {i, shown.identity, shown.type, shown.flags,
-					shown.x, shown.y, shown.z, shown.gain, peak};
 			}
 		}
 		current_.renderedBlocks += rendered;
