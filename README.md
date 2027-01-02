@@ -20,10 +20,10 @@ Current work areas:
    [#671](https://github.com/115dkk/EqualizerAPO-XT/pull/671): a VST3 plug-in
    that crashes while it starts does not end the audio engine, and a
    configuration file that cannot be read does not clear the running one. The
-   next audit ([#711](https://github.com/115dkk/EqualizerAPO-XT/issues/711)) is
-   being handled in
-   [#712](https://github.com/115dkk/EqualizerAPO-XT/pull/712), and findings that
-   can change a screen follow in a pull request of their own. A plug-in that
+   next audit ([#711](https://github.com/115dkk/EqualizerAPO-XT/issues/711)) was
+   handled in [#712](https://github.com/115dkk/EqualizerAPO-XT/pull/712) and, for
+   the findings that change a screen, in
+   [#713](https://github.com/115dkk/EqualizerAPO-XT/pull/713). A plug-in that
    crashes while it closes does not end the engine either, and configuration
    commands and the Editor's cards are each looked up in one table of
    functions. The filter factories and the general-purpose helper classes are

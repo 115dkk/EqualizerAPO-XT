@@ -21,8 +21,9 @@ EqualizerAPO-XT는 Windows용 시스템 전체 이퀄라이저인 [Equalizer APO
    VST3 플러그인이 시작하다가 비정상 종료해도 오디오 엔진은 종료되지 않고,
    설정 파일을 읽지 못해도 적용 중이던 설정은 그대로 유지됩니다. 그다음 감사
    ([#711](https://github.com/115dkk/EqualizerAPO-XT/issues/711))는
-   [#712](https://github.com/115dkk/EqualizerAPO-XT/pull/712)에서 처리하고
-   있고, 화면이 달라질 수 있는 항목은 이어지는 PR에서 처리합니다. 플러그인이
+   [#712](https://github.com/115dkk/EqualizerAPO-XT/pull/712)와, 화면이 달라지는
+   항목을 모은 [#713](https://github.com/115dkk/EqualizerAPO-XT/pull/713)에서
+   처리했습니다. 플러그인이
    닫히다가 비정상 종료해도 엔진은 종료되지 않으며, 설정 명령의 목록과 Editor
    카드의 목록은 각각 함수 표 하나에 있습니다. 필터 팩토리와 범용 헬퍼 클래스는
    모두 없앴습니다.
