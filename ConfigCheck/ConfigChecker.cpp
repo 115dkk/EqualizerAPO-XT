@@ -54,7 +54,6 @@ using Kind = ConfigLoadTraceEntry::Kind;
 using Outcome = ConfigLineFacts::Outcome;
 using enum Severity;
 
-constexpr unsigned allPositions = 0x3ffff;
 constexpr unsigned maxChannels = 128;
 
 // Plug-in state can be both large and private. Drop the payload even when
@@ -214,7 +213,7 @@ bool looksLikeParameters(const wstring& command, const wstring& rest)
 	}
 	if (command == L"Channel")
 	{
-		static const auto positions = ChannelLayout::getChannelNames(18, allPositions);
+		static const auto positions = ChannelLayout::getChannelNames(ChannelLayout::namedPositionCount, ChannelLayout::namedPositionMask);
 		ChannelCommand selector;
 		ChannelCommand::parse(command, rest, selector);
 		return !ChannelCommand::selectedIndices(selector.channels, positions).empty();
@@ -392,7 +391,7 @@ Trace load(const wstring& path, const wstring& file, const string& bytes, unsign
 	setup.inputChannelCount = channels;
 	setup.realChannelCount = channels;
 	setup.outputChannelCount = channels;
-	setup.channelMask = channels == 2 ? ChannelLayout::getDefaultChannelMask(2) : allPositions;
+	setup.channelMask = channels == 2 ? ChannelLayout::getDefaultChannelMask(2) : ChannelLayout::namedPositionMask;
 	setup.maxFrameCount = 64;
 	setup.deviceName = L"High Definition Audio Device (USB)";
 	setup.connectionName = L"Speakers";
@@ -549,7 +548,7 @@ wstring likelyChannel(const wstring& name)
 	const auto alias = aliases.find(upper);
 	if (alias != aliases.end())
 		return alias->second;
-	static const auto positions = ChannelLayout::getChannelNames(18, allPositions);
+	static const auto positions = ChannelLayout::getChannelNames(ChannelLayout::namedPositionCount, ChannelLayout::namedPositionMask);
 	if (upper != name && ChannelLayout::getChannelIndex(upper, positions, true) >= 0)
 		return upper;
 	return {};
@@ -610,7 +609,7 @@ void checkSelection(const ConfigLineFacts& line, Diagnostics& out)
 		warnComment(line, out);
 	}
 	// Use the union for this sentence so it stays the same for both loads.
-	static const auto positions = ChannelLayout::getChannelNames(maxChannels, allPositions);
+	static const auto positions = ChannelLayout::getChannelNames(maxChannels, ChannelLayout::namedPositionMask);
 	// A virtual channel can occupy slot 129 in the synthetic wide load.
 	// Numeric selectors refer to device positions for this check.
 	const auto selects = [&](const wstring& word) {

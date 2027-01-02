@@ -39,7 +39,7 @@ namespace
 	// then the floor position, with "back" written R for rear as RL/RC are.
 	// Windows has no top-side bits, so the middle pair of a 7.1.6 layout
 	// (VST3's TSL/TSR) cannot come from a channel mask.
-	constexpr std::array<std::pair<std::wstring_view, int>, 16> channelPositions{
+	constexpr std::array channelPositions{
 		std::pair{ std::wstring_view{ L"L" }, SPEAKER_FRONT_LEFT },
 		std::pair{ std::wstring_view{ L"R" }, SPEAKER_FRONT_RIGHT },
 		std::pair{ std::wstring_view{ L"C" }, SPEAKER_FRONT_CENTER },
@@ -58,6 +58,14 @@ namespace
 		std::pair{ std::wstring_view{ L"TRR" }, SPEAKER_TOP_BACK_RIGHT }
 	};
 }
+
+const int ChannelLayout::namedPositionCount = static_cast<int>(channelPositions.size());
+const int ChannelLayout::namedPositionMask = [] {
+	int mask = 0;
+	for (const auto& position : channelPositions)
+		mask |= position.second;
+	return mask;
+}();
 
 ChannelLayout::AnalysisLayout ChannelLayout::analysisLayout(unsigned deviceChannelCount,
 	unsigned deviceChannelMask, int selectedMask)

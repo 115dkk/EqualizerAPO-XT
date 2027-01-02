@@ -24,6 +24,8 @@
 
 namespace ChannelLayout
 {
+	extern const int namedPositionCount;
+	extern const int namedPositionMask;
 	int getDefaultChannelMask(int channelCount);
 	// The mask of an ASIO stream, which has only a channel count to go by.
 	// Counts with a default layout keep it. An interface with another count
