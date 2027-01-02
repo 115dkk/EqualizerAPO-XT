@@ -8,10 +8,12 @@ SOURCES -= main.cpp EditorGates.cpp EditorGateArguments.cpp \
     vst/PanelFeedEngine.cpp vst/PanelPreviewFeeder.cpp \
     vst/PluginUiThreadBridge.cpp vst/PluginLoadQueue.cpp \
     vst/VstPanelCrashMarker.cpp vst/VstChunkScan.cpp \
-    widgets/cards/VSTPluginSession.cpp guis/VSTPluginFilterGUIDialog.cpp \
+    widgets/cards/VSTPluginSession.cpp widgets/cards/VSTPluginStatus.cpp \
+    widgets/cards/VSTLibraryReplacement.cpp guis/VSTPluginFilterGUIDialog.cpp \
     import/CallerProfileCheck.cpp import/LegacyMigration.cpp
 HEADERS -= EditorGateArguments.h vst/PluginLoadQueue.h vst/PluginUiThreadBridge.h vst/PanelPreviewFeeder.h \
-    widgets/cards/VSTPluginSession.h guis/VSTPluginFilterGUIDialog.h
+    widgets/cards/VSTPluginSession.h widgets/cards/VSTPluginStatus.h widgets/cards/VSTLibraryReplacement.h \
+    guis/VSTPluginFilterGUIDialog.h
 
 SOURCES += mainUnix.cpp devices/EditorDeviceProviderUnix.cpp \
     ../services/app/QtAppBootstrap.cpp ../services/app/EditorStartup.cpp \
