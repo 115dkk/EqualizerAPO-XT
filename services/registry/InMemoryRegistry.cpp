@@ -7,7 +7,9 @@
 #include "services/registry/InMemoryRegistry.h"
 
 #include <algorithm>
+#include <cwctype>
 #include <fstream>
+#include <string_view>
 
 #include "services/registry/RegistryError.h"
 #include "text/WideString.h"
@@ -18,6 +20,29 @@ namespace
 {
 	throw RegistryError(L"Registry key is missing: " + key);
 }
+
+size_t rootEnd(const std::wstring& key)
+{
+	const size_t separator = key.find(L'\\');
+	if (separator == std::wstring::npos)
+		throw RegistryError(L"Key " + key + L" has invalid format");
+	const auto root = text::toUpper(key.substr(0, separator));
+	if (root != L"HKEY_CLASSES_ROOT" && root != L"HKEY_CURRENT_CONFIG" && root != L"HKEY_CURRENT_USER"
+		&& root != L"HKEY_LOCAL_MACHINE" && root != L"HKEY_USERS")
+		throw RegistryError(L"Unknown root key " + root);
+	return separator;
+}
+
+bool below(const std::wstring& key, const std::wstring& parent)
+{
+	return key.size() > parent.size() && key[parent.size()] == L'\\'
+		&& std::ranges::equal(parent, std::wstring_view(key).substr(0, parent.size()), {}, std::towlower, std::towlower);
+}
+}
+
+bool InMemoryRegistry::NameLess::operator()(const std::wstring& left, const std::wstring& right) const
+{
+	return std::ranges::lexicographical_compare(left, right, {}, std::towlower, std::towlower);
 }
 
 const InMemoryRegistry::Values& InMemoryRegistry::requireKey(const std::wstring& key) const
@@ -89,13 +114,10 @@ std::vector<std::wstring> InMemoryRegistry::enumSubKeys(const std::wstring& key)
 	std::lock_guard lock(mutex_);
 	(void)requireKey(key);
 	std::vector<std::wstring> result;
-	const std::wstring prefix = key + L"\\";
 	for (const auto& entry : keys_)
 	{
-		if (!entry.first.starts_with(prefix)) continue;
-		const std::wstring remainder = entry.first.substr(prefix.size());
-		const std::wstring child = remainder.substr(0, remainder.find(L'\\'));
-		if (std::find(result.begin(), result.end(), child) == result.end()) result.push_back(child);
+		if (below(entry.first, key) && entry.first.find(L'\\', key.size() + 1) == std::wstring::npos)
+			result.push_back(entry.first.substr(key.size() + 1));
 	}
 	return result;
 }
@@ -110,6 +132,7 @@ std::vector<std::wstring> InMemoryRegistry::enumValues(const std::wstring& key) 
 
 bool InMemoryRegistry::keyExists(const std::wstring& key) const
 {
+	rootEnd(key);
 	std::lock_guard lock(mutex_);
 	return keys_.contains(key);
 }
@@ -124,9 +147,8 @@ bool InMemoryRegistry::keyEmpty(const std::wstring& key) const
 {
 	std::lock_guard lock(mutex_);
 	const Values& values = requireKey(key);
-	const std::wstring prefix = key + L"\\";
 	return values.empty() && std::none_of(keys_.begin(), keys_.end(), [&](const auto& entry) {
-		return entry.first.starts_with(prefix);
+		return below(entry.first, key);
 	});
 }
 
@@ -146,7 +168,11 @@ void InMemoryRegistry::writeQWORDValue(const std::wstring& key, const std::wstri
 void InMemoryRegistry::writeMultiValue(const std::wstring& key, const std::wstring& name,
 	const std::vector<std::wstring>& values)
 {
-	std::lock_guard lock(mutex_); requireKey(key)[name] = values;
+	auto end = values.end();
+	while (end != values.begin() && (end - 1)->empty())
+		--end;
+	std::lock_guard lock(mutex_);
+	requireKey(key)[name] = std::vector<std::wstring>(values.begin(), end);
 }
 void InMemoryRegistry::deleteValue(const std::wstring& key, const std::wstring& name)
 {
@@ -155,13 +181,18 @@ void InMemoryRegistry::deleteValue(const std::wstring& key, const std::wstring& 
 }
 void InMemoryRegistry::createKey(const std::wstring& key)
 {
-	std::lock_guard lock(mutex_); keys_.try_emplace(key);
+	size_t separator = rootEnd(key);
+	std::lock_guard lock(mutex_);
+	do
+	{
+		separator = key.find(L'\\', separator + 1);
+		keys_.try_emplace(key.substr(0, separator));
+	} while (separator != std::wstring::npos);
 }
 void InMemoryRegistry::deleteKey(const std::wstring& key)
 {
 	std::lock_guard lock(mutex_);
-	const std::wstring prefix = key + L"\\";
-	if (std::any_of(keys_.begin(), keys_.end(), [&](const auto& entry) { return entry.first.starts_with(prefix); }))
+	if (std::any_of(keys_.begin(), keys_.end(), [&](const auto& entry) { return below(entry.first, key); }))
 		throw RegistryError(L"Registry key has subkeys");
 	if (keys_.erase(key) == 0) missing(key);
 }

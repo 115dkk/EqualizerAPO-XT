@@ -360,7 +360,7 @@ set(HYBRID_CONV_TEST_SOURCES
 eapo_android_test(HybridConvTests ${HYBRID_CONV_TEST_SOURCES})
 
 # audit #669 TD-171: Include portable engine and header-only tests plus the
-# POSIX adapters. Exclude Windows APO/device registration, registry, ACLs,
+# POSIX adapters. Exclude Windows APO/device registration, the live registry, ACLs,
 # named pipes and mappings, CPU placement, power services and benchmarks.
 # SpatialBeacon.cpp builds here, but SpatialBeaconTests needs Win32 mappings.
 set(ENGINE_ORCHESTRATION_TEST_SOURCES
@@ -379,6 +379,7 @@ set(ENGINE_ORCHESTRATION_TEST_SOURCES
     ${EAPO_ROOT}/Tests/EngineOrchestrationTests/ProcessorFloorGovernorTests.cpp
     ${EAPO_ROOT}/Tests/EngineOrchestrationTests/RealtimeFanOutTests.cpp
     ${EAPO_ROOT}/Tests/EngineOrchestrationTests/RealLatencyTests.cpp
+    ${EAPO_ROOT}/Tests/EngineOrchestrationTests/RegistryConformanceTests.cpp
     ${EAPO_ROOT}/Tests/EngineOrchestrationTests/SendResamplerTests.cpp
     ${EAPO_ROOT}/Tests/EngineOrchestrationTests/posix/SendRingPosixTests.cpp
     ${EAPO_ROOT}/Tests/EngineOrchestrationTests/SpatialObjectTests.cpp
