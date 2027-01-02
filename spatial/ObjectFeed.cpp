@@ -50,11 +50,15 @@ namespace eapo::spatial
 			const ObjectRecord record = decodeObjectRecord(&view.block.properties[k * objectRecordBytes]);
 			constexpr auto fresh = static_cast<uint32_t>(ObjectFlag::Fresh);
 			constexpr auto valid = static_cast<uint32_t>(ObjectFlag::PositionValid);
+			constexpr auto ends = static_cast<uint32_t>(ObjectFlag::Ends);
 			if (record.identity != held.identity || (record.flags & fresh))
-				held = {record.identity};
+				held.flags = 0;
+			held.identity = record.identity;
 			if ((record.flags & valid) && std::isfinite(record.x) && std::isfinite(record.y) && std::isfinite(record.z))
 				held = {record.identity, valid | (record.flags & static_cast<uint32_t>(ObjectFlag::RoomPosition)),
-					record.x, record.y, record.z};
+					record.x, record.y, record.z, held.revision + 1};
+			if (record.flags & ends)
+				held.flags = 0;
 		}
 	}
 
@@ -117,6 +121,8 @@ namespace eapo::spatial
 				++view.generation;
 				state.idle = 0;
 				state.delivered = false;
+				for (ObjectPosition& held : view.positions)
+					held.flags = 0;
 				released_.fetch_add(1, std::memory_order_relaxed);
 			}
 		}

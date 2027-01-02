@@ -66,6 +66,7 @@ namespace eapo::spatial
 			bool used = false;
 			uint32_t identity = 0;
 			uint32_t type = 0;
+			uint32_t revision = 0;
 			bool positioned = false;
 			std::array<double, 3> direction{};
 			Gains previous{};

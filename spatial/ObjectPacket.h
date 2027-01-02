@@ -41,6 +41,9 @@ namespace eapo::spatial
 		uint32_t identity = 0;
 		uint32_t flags = 0; // PositionValid once it is known, with RoomPosition.
 		float x = 0, y = 0, z = 0;
+		// Counts the reports in this place of the list, whatever object made them,
+		// so that a mixer that missed a block notices.
+		uint32_t revision = 0;
 	};
 
 	constexpr size_t objectRecordBytes = 32;

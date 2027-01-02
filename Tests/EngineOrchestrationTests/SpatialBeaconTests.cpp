@@ -10,6 +10,7 @@
 #include <cstring>
 #include <latch>
 #include <numbers>
+#include <optional>
 #include <string>
 #include <thread>
 
@@ -299,15 +300,14 @@ TEST_CASE(EngineOrchestrationTests, testSpatialHeldPositionReachesEveryMixer)
 	engine.setObjectFeed(&feed);
 	constexpr unsigned frames = 480;
 	initializeEngine(engine, 48000, 2, frames, writeConfig(harness, L"spatial-held-51.txt", "SpatialObjects: Layout 5.1\n"));
-	source.input.setAudio(1, frames, 1);
-	auto& record = source.input.audio.records[0];
 	Snapshot result;
 	uint64_t ticks = 0;
-	const auto process = [&](uint32_t flags) {
-		// The rear right corner of the room, reported once.
-		record = {81, frames, 1, flags, 1.0f, 1.0f, 0.0f, 1.0f};
-		if (!flags)
-			record.x = record.y = 0;
+	// A rear corner of the room, or a record that leaves the position out.
+	const auto process = [&](std::optional<float> corner, unsigned objectFrames) {
+		source.input.setAudio(1, objectFrames, 1);
+		source.input.audio.records[0] = {81, objectFrames, 1,
+			corner ? 4u | static_cast<uint32_t>(eapo::spatial::ObjectFlag::RoomPosition) : 0u,
+			corner.value_or(0.0f), corner ? 1.0f : 0.0f, 0.0f, 1.0f};
 		std::fill(source.input.audio.pcm.begin(), source.input.audio.pcm.end(), 0.125f);
 		harness.require(source.capture() == CaptureOutcome::Captured, "capture the object");
 		feed.advance();
@@ -320,15 +320,22 @@ TEST_CASE(EngineOrchestrationTests, testSpatialHeldPositionReachesEveryMixer)
 		return std::abs(result.objects[0].x - std::sin(radians)) < 1e-6
 			&& std::abs(result.objects[0].z + std::cos(radians)) < 1e-6;
 	};
-	process(4u | static_cast<uint32_t>(eapo::spatial::ObjectFlag::RoomPosition));
+	process(1.0f, frames);
 	harness.require(result.renderedBlocks == 0, "Windows plays the block that carries the position");
-	process(0);
+	process({}, frames);
 	harness.expect(result.renderedBlocks == 1 && standsAt(110), "the first rendered block knows the position all the same");
 	harness.require(engine.loadConfig(writeConfig(harness, L"spatial-held-71.txt", "SpatialObjects: Layout 7.1\n")),
 		"queue a crossfade to another layout");
 	for (unsigned i = 0; i < 20; ++i)
-		process(0);
+		process({}, frames);
 	harness.expect(standsAt(150), "the new layout places the held corner on its own rear speaker");
+
+	const auto rendered = result.renderedBlocks;
+	process(0.0f, frames / 2);
+	harness.require(result.renderedBlocks == rendered, "a block of another length is left to Windows");
+	for (unsigned i = 0; i < 3; ++i)
+		process({}, frames);
+	harness.expect(result.renderedBlocks > rendered && standsAt(-150), "a move in a block the mixer did not render is not lost");
 }
 
 TEST_CASE(EngineOrchestrationTests, testSpatialBeaconUnpublishedCounters)

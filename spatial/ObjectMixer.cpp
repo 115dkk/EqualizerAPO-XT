@@ -163,15 +163,19 @@ namespace eapo::spatial
 				gain *= record.gain;
 			if (record.type == 1)
 			{
-				// This mixer never heard the position an object holds if the object
-				// reported it before the mixer's first block.
-				if (!slot.positioned && !hasFlag(record, ObjectFlag::PositionValid)
-					&& k < positions.size() && positions[k].flags && positions[k].identity == record.identity)
+				if (k < positions.size())
 				{
-					record.flags |= positions[k].flags;
-					record.x = positions[k].x;
-					record.y = positions[k].y;
-					record.z = positions[k].z;
+					// An object reports its position once and holds it. A block this
+					// mixer did not render can have carried the report.
+					const ObjectPosition& held = positions[k];
+					if (held.flags && held.identity == record.identity && held.revision != slot.revision)
+					{
+						record.flags |= held.flags;
+						record.x = held.x;
+						record.y = held.y;
+						record.z = held.z;
+					}
+					slot.revision = held.revision;
 				}
 				addDynamic(slot, record, pcm, gain, fresh, silent, state.normalizer);
 				if (k < directions.size())
