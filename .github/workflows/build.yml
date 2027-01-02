@@ -1293,7 +1293,9 @@ jobs:
           -Repository "${{ github.repository }}" `
           -Tag $tag `
           -PackVersion $packVersion -PassThru
-        if ($plan.ReleaseExists -and -not $plan.Complete -and -not $plan.IsPrerelease) {
+        # A public release that lacks files was not made by these steps. Take it
+        # out of "latest" while they complete it.
+        if ($plan.ReleaseExists -and -not $plan.Complete -and -not $plan.IsPrerelease -and -not $plan.IsDraft) {
           gh release edit $tag --repo "${{ github.repository }}" --prerelease
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         }
@@ -1441,20 +1443,16 @@ jobs:
           exit $LASTEXITCODE
         }
 
-    - name: Promote only a fully staged release
+    - name: Publish the finished draft
       if: steps.version.outputs.complete != 'true'
       shell: pwsh
       env:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       run: |
-        $plan = .\.github\scripts\Publish-Release.ps1 `
+        .\.github\scripts\Complete-Release.ps1 `
           -Repository "${{ github.repository }}" `
           -Tag "${{ steps.version.outputs.tag }}" `
-          -PackVersion "${{ steps.version.outputs.pack_version }}" -PassThru
-        if (-not $plan.Ready) { throw "Release assets or notes are missing." }
-        gh release edit "${{ steps.version.outputs.tag }}" `
-          --repo "${{ github.repository }}" --draft=false --prerelease=false --latest
-        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          -PackVersion "${{ steps.version.outputs.pack_version }}"
 
     # Every step above is gated on a `needs_*` output consumed as a string, so
     # a renamed output would skip its step while the job stays green (audit
@@ -1474,7 +1472,7 @@ jobs:
           throw ("Release ${{ steps.version.outputs.tag }} is incomplete after the release steps ran: " +
             "missing channels='$($plan.MissingChannels -join ',')', " +
             "needsSource=$($plan.NeedsSource), needsInstaller=$($plan.NeedsInstaller), " +
-            "needsChecksums=$($plan.NeedsChecksums), needsNotes=$($plan.NeedsNotes), prerelease=$($plan.IsPrerelease). " +
+            "needsChecksums=$($plan.NeedsChecksums), needsNotes=$($plan.NeedsNotes), draft=$($plan.IsDraft), prerelease=$($plan.IsPrerelease). " +
             "A release step was skipped or its outputs drifted; see Publish-Release.ps1.")
         }
         Write-Host "Release ${{ steps.version.outputs.tag }} is complete."

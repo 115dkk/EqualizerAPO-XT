@@ -28,6 +28,16 @@ function Get-FeedAssetName {
     "releases.$Channel.json"
 }
 
+# Every file vpk uploads for a channel: the packages, the Setup.exe and the feed.
+function Test-ChannelAssetName {
+    param(
+        [Parameter(Mandatory)] [string] $Channel,
+        [Parameter(Mandatory)] [string] $Name
+    )
+    $Name -eq (Get-FeedAssetName -Channel $Channel) -or
+        $Name.StartsWith("$(Get-VelopackPackId -Channel $Channel)-", [StringComparison]::Ordinal)
+}
+
 function Get-SourceZipAssetName {
     param([Parameter(Mandatory)] [string] $PackVersion)
     "$script:ProductPrefix-source-$PackVersion.zip"
@@ -70,5 +80,5 @@ function Format-ChecksumLines {
 }
 
 Export-ModuleMember -Function Get-VelopackPackId, Get-SetupAssetName,
-Get-UniversalSetupAssetName, Get-FeedAssetName, Get-SourceZipAssetName,
+Get-UniversalSetupAssetName, Get-FeedAssetName, Test-ChannelAssetName, Get-SourceZipAssetName,
 Get-ChecksumsAssetName, Select-PreviousReleaseTag, Format-ChecksumLines

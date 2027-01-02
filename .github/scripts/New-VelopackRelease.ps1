@@ -238,6 +238,16 @@ foreach ($work in $plan.Channels) {
     }
 }
 
+if ($plan.Publishes) {
+    $left = (& (Join-Path $PSScriptRoot "Publish-Release.ps1") -Repository $Repository -Tag $Tag `
+        -PackVersion $PackVersion -ManifestPath $ManifestPath -PassThru).StaleAssets
+    foreach ($name in $left) {
+        Write-Host "Removing $name, which a broken upload left on $Tag"
+        gh release delete-asset $Tag $name --yes --repo $Repository
+        if ($LASTEXITCODE -ne 0) { throw "Could not remove $name from $Tag" }
+    }
+}
+
 foreach ($work in $plan.Channels) {
     if (-not $plan.Publishes) { break }
     if ($work.Skipped) {
@@ -250,14 +260,13 @@ foreach ($work in $plan.Channels) {
         throw "Nothing packed for channel $($work.Channel) in $($work.OutputDir); run the Pack phase first."
     }
 
-    # --pre applies at creation only. Delta downloads must still select stable releases.
+    # Without --publish vpk creates a draft and adds the other channels to it.
+    # Complete-Release.ps1 publishes it when everything is attached.
     vpk upload github `
         --repoUrl $plan.RepoUrl `
         --token $env:GITHUB_TOKEN `
         --outputDir $work.OutputDir `
         --channel $work.Channel `
-        --publish `
-        --pre `
         --merge `
         --releaseName $plan.ReleaseName `
         --tag $Tag `

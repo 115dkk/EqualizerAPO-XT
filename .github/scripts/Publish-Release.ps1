@@ -13,11 +13,15 @@ $ErrorActionPreference = "Stop"
 Import-Module (Join-Path $PSScriptRoot "ReleaseAssets.psm1") -Force
 
 $release = $null
+$everyAsset = @($AssetNames)
 if (-not $PSBoundParameters.ContainsKey("AssetNames")) {
     $releaseJson = gh release view $Tag --repo $Repository --json assets,body,isPrerelease,isDraft 2>&1
     if ($LASTEXITCODE -eq 0) {
         $release = $releaseJson | ConvertFrom-Json
-        $AssetNames = @($release.assets.name)
+        # GitHub keeps the entry of an upload that broke off, in the state
+        # "starter": the name is there and the file is not.
+        $everyAsset = @($release.assets.name)
+        $AssetNames = @($release.assets | Where-Object state -eq "uploaded" | ForEach-Object name)
         $ReleaseNotes = [string]$release.body
         $releaseExists = $true
     }
@@ -46,6 +50,12 @@ foreach ($channel in @($manifest.Variants.Channel)) {
     }
 }
 
+# What a broken upload left of a missing channel. vpk uploads a channel whole
+# and GitHub refuses a name the release already has, so these go first.
+$staleAssets = @(foreach ($channel in $missingChannels) {
+    $everyAsset | Where-Object { $_ -and (Test-ChannelAssetName -Channel $channel -Name $_) }
+})
+
 $sourceName = Get-SourceZipAssetName -PackVersion $PackVersion
 $needsSource = $AssetNames -notcontains $sourceName
 $needsInstaller = $AssetNames -notcontains (Get-UniversalSetupAssetName)
@@ -59,7 +69,9 @@ $plan = [pscustomobject]@{
     Ready          = $ready
     Complete       = $ready -and -not ($release.isPrerelease -or $release.isDraft)
     IsPrerelease   = [bool]$release.isPrerelease
+    IsDraft        = [bool]$release.isDraft
     MissingChannels = @($missingChannels)
+    StaleAssets    = $staleAssets
     NeedsSource    = $needsSource
     NeedsInstaller = $needsInstaller
     NeedsChecksums = $needsChecksums
