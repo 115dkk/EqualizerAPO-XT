@@ -143,8 +143,8 @@ std::vector<double> runEngine(
 		const size_t offset =
 			static_cast<size_t>(block) * kBlockFrames * channels;
 		engine.process(
-			output.data() + offset,
-			input.data() + offset,
+			&output[offset],
+			&input[offset],
 			kBlockFrames);
 	}
 
@@ -632,8 +632,8 @@ void testInvalidStateDoesNotMute(const SuiteFixture& fixture)
 		const size_t offset =
 			static_cast<size_t>(block) * kBlockFrames * kFiveChannels;
 		engine.process(
-			output.data() + offset,
-			input.data() + offset,
+			&output[offset],
+			&input[offset],
 			kBlockFrames);
 	}
 

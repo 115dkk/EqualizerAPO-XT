@@ -49,11 +49,11 @@ wstring encodeChunk(const std::string& json)
 
 	std::vector<std::uint8_t> bytes(sizeof(magic) + sizeof(length) + json.size());
 	std::memcpy(bytes.data(), &magic, sizeof(magic));
-	std::memcpy(bytes.data() + sizeof(magic), &length, sizeof(length));
+	std::memcpy(&bytes[sizeof(magic)], &length, sizeof(length));
 	if (!json.empty())
 	{
 		std::memcpy(
-			bytes.data() + sizeof(magic) + sizeof(length),
+			&bytes[sizeof(magic) + sizeof(length)],
 			json.data(),
 			json.size());
 	}

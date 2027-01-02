@@ -184,7 +184,7 @@ public:
 		for (std::size_t channel = 0; channel < inputs.size(); ++channel)
 		{
 			const std::size_t offset = channel * prepareSpec.maximumBlockSize;
-			std::memcpy(native.data() + offset, inputs[channel], frameCount * sizeof(Sample));
+			std::memcpy(&native[offset], inputs[channel], frameCount * sizeof(Sample));
 
 			if constexpr (std::is_same_v<Sample, float>)
 			{
@@ -288,7 +288,7 @@ public:
 				continue;
 			}
 			const std::size_t offset = channel * prepareSpec.maximumBlockSize;
-			std::memcpy(destinations[channel], native.data() + offset, frameCount * sizeof(Sample));
+			std::memcpy(destinations[channel], &native[offset], frameCount * sizeof(Sample));
 		}
 	}
 
@@ -299,11 +299,6 @@ public:
 		{
 			const std::size_t offset = output.targetChannelIndex * prepareSpec.maximumBlockSize;
 			Sample* const destination = destinations[output.targetChannelIndex];
-			Sample* samples = destination;
-			if constexpr (std::is_same_v<Sample, float>)
-			{
-				samples = floatConversionPlanes.data() + offset;
-			}
 			for (std::size_t frame = 0; frame < frameCount; ++frame)
 			{
 				double value = output.mode == OutputMode::Add ? preservedInputs[offset + frame] : 0.0;
@@ -311,11 +306,15 @@ public:
 				{
 					value += runtimePaths[term.sourcePathIndex].scratch[frame] * term.gainLinear;
 				}
-				samples[frame] = static_cast<Sample>(value * headroom.appliedTrimLinear);
+				const Sample sample = static_cast<Sample>(value * headroom.appliedTrimLinear);
+				if constexpr (std::is_same_v<Sample, float>)
+					floatConversionPlanes[offset + frame] = sample;
+				else
+					destination[frame] = sample;
 			}
 			if constexpr (std::is_same_v<Sample, float>)
 			{
-				std::memcpy(destination, samples, frameCount * sizeof(float));
+				std::memcpy(destination, &floatConversionPlanes[offset], frameCount * sizeof(float));
 			}
 		}
 	}

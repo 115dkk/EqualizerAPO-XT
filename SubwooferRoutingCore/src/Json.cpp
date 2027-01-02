@@ -587,9 +587,8 @@ private:
 
 #if defined(__cpp_lib_to_chars) && __cpp_lib_to_chars >= 201611L
 		double value = 0.0;
-		const char* first = text_.data() + start;
-		const char* last = text_.data() + offset_;
-		const auto conversion = std::from_chars(first, last, value);
+		const auto number = text_.substr(start, offset_ - start);
+		const auto conversion = std::from_chars(number.data(), number.data() + number.size(), value);
 
 		if (conversion.ec == std::errc::result_out_of_range
 			|| !std::isfinite(value))
@@ -601,7 +600,7 @@ private:
 		}
 
 		if (conversion.ec != std::errc()
-			|| conversion.ptr != last)
+			|| conversion.ptr != number.data() + number.size())
 		{
 			return fail(
 				JsonParseErrorCode::InvalidNumber,
@@ -610,8 +609,6 @@ private:
 		}
 #else
 		const std::string number(text_.substr(start, offset_ - start));
-		const char* first = number.c_str();
-		const char* last = first + number.size();
 		char* convertedEnd = nullptr;
 		const locale_t locale = cNumberLocale();
 		if (locale == nullptr)
@@ -622,7 +619,7 @@ private:
 				"C numeric locale is unavailable");
 		}
 		errno = 0;
-		const double value = strtod_l(first, &convertedEnd, locale);
+		const double value = strtod_l(number.c_str(), &convertedEnd, locale);
 
 		if (errno == ERANGE || !std::isfinite(value))
 		{
@@ -632,7 +629,7 @@ private:
 				"JSON number is outside the supported double range");
 		}
 
-		if (convertedEnd != last)
+		if (*convertedEnd != '\0')
 		{
 			return fail(
 				JsonParseErrorCode::InvalidNumber,
